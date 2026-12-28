@@ -727,6 +727,7 @@ async fn point_loma_grid_fresh_signed_in_stock_spawn_and_reset() {
     assert!((room.physics.bodies[other].translation() - initial).norm() > 100.);
     for _ in 0..120 { room.tick(0.); }
     assert_trial_contacts_silent(&room.physics, h);
+    assert_trial_contacts_silent(&room.physics, other);
     room.physics.recover_vehicle_for_player(&a).unwrap();
     for _ in 0..120 { room.tick(0.); }
     let end = room.physics.bodies[h].translation();
@@ -734,6 +735,7 @@ async fn point_loma_grid_fresh_signed_in_stock_spawn_and_reset() {
     assert_trial_contacts_silent(&room.physics, h);
     assert_eq!(room.physics.map_revision(), Some(revision.as_str()));
     assert_eq!(room.mixed_live.as_ref().unwrap().installation()["halted"], false);
+    assert_trial_contacts_silent(&room.physics, other);
     eprintln!("Point Loma stock BRZ grid {initial:?}, after recovery {end:?}");
     drop(room);
     cleanup(s).await;

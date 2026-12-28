@@ -401,9 +401,10 @@ export function ModelInstances({
     for (const item of items) {
       const id = item.id, asset = item.model!.asset, building = isCityBuilding(asset);
       if (!modelAsset(asset)) {
-        // The bridges already draw at distance. The home has no public proxy,
-        // so let it appear at close range even on the lowest detail setting.
-        const radius = detail === "low" ? 25 : range;
+        // The locked Logan home has no proxy. Keep it visible across the
+        // approach on low detail without extending the rest of the city.
+        const lowRange = asset === "logan-home-05" ? 48 : 25;
+        const radius = detail === "low" ? lowRange : range;
         if (!roomModelUrl(item, true) && footprintDistance(item, local) < radius * (fullSet.has(id) ? 1.25 : 1))
           nearRoom.push(id);
         continue;

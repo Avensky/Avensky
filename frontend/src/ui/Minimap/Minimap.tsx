@@ -1,4 +1,4 @@
-import { cityFreeDrive, closestStops, relativePosition, type CityPoint, type CityStop } from "./cityChart";
+import { loganRevision, departureName, districtLabels, bayView, cityFit, cityScale, cityFreeDrive, closestStops, relativePosition, type CityPoint, type CityStop } from "./cityChart";
 import { projectMinimapContact } from "./minimapContacts";
 import { useCityChart } from "./cityChartStore";
 import { armSummitTrial, leaveSummitTrial, summitReadout, useSummitTrial } from "./summitTrialSession";
@@ -109,15 +109,16 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
   circular?: boolean; tacticalMap?: boolean; phoneMap?: boolean;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
-  const [aspect, setAspect] = useState(1);
-  const [pan, setPan] = useState<{ x: number; z: number } | "follow" | null>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const aspect = size.height > 0 ? size.width / size.height : 1;
+  const [pan, setPan] = useState<{ x: number; z: number } | "follow" | "city" | null>(null);
   useEffect(() => {
     if (!phoneMap || !viewport.current || typeof ResizeObserver === "undefined") return;
-    const size = new ResizeObserver(([{ contentRect: { width, height } }]) => {
-      if (width > 0 && height > 0) setAspect(width / height);
+    const observer = new ResizeObserver(([{ contentRect: { width, height } }]) => {
+      if (width > 0 && height > 0) setSize({ width, height });
     });
-    size.observe(viewport.current);
-    return () => size.disconnect();
+    observer.observe(viewport.current);
+    return () => observer.disconnect();
   }, [phoneMap]);
   const [placesOpen,setPlacesOpen] = useState(false);
   const placesButton = useRef<HTMLButtonElement>(null);
@@ -269,9 +270,13 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
     }
     return {x: (left+right)/2, z: (top+bottom)/2, range: Math.max(150,Math.max(right-left,bottom-top)*1.15)};
   }, [showCircuit,circuit,circular,harbor,trialCourse,activeService,activeTrail,activePlace,directions,trails,x,z]);
-  const range = overview ? lapRange ?? overview.range : driverRange,
+  // The M map opens on the whole installation, including a late chart response.
+  // A manual pan, place or zoom takes ownership until Full map is pressed.
+  const fullCity = phoneMap && !!streets && (pan === "city" || (pan === null && !overview));
+  const range = fullCity && streets ? cityFit(streets.width, streets.depth, aspect)
+      : overview ? lapRange ?? overview.range : driverRange,
     setRange = overview ? setLapRange : setDriverRange,
-    center = pan === "follow" ? null : pan ?? overview,
+    center = fullCity ? streets : pan === "follow" || pan === "city" ? null : pan ?? overview,
     px = center?.x ?? (harbor && !circular && !phoneMap ? 0 : x ?? 0),
     pz = center?.z ?? (harbor && !circular && !phoneMap ? 0 : z ?? 0),
     span = range * Math.max(1, aspect),
@@ -280,6 +285,13 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
     cell = extent / 2,
     cx = Math.floor(px / cell),
     cz = Math.floor(pz / cell);
+  const mapUnit = size.width > 0 ? span / size.width : range / 390;
+  const inBay = phoneMap && !!streets && plan?.revision === loganRevision;
+  const startName = inBay && plan ? departureName(plan.start, plan.homes) : "";
+  const labels = inBay && plan ? districtLabels(plan.revision, {x:px, z:pz},
+    size.width, size.height, mapUnit, plan.homes, plan.start,
+    x === null || z === null ? null : {x,z}, plan.stops.find(s => s.placeId === "point-loma-start")) : [];
+  const scaleBar = phoneMap && streets && size.width > 0 ? cityScale(mapUnit, size.width, mile) : null;
   const visibleRoads = useMemo(
     () =>
       graph.roads.filter(
@@ -291,6 +303,15 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
   );
   function showPosition(point: CityPoint | "follow", distance = 600) {
     setPan(point); setRange(distance); setNotice("");
+  }
+  function zoom(factor: number, anchor?: CityPoint) {
+    const maximum = phoneMap ? Math.max(12800, overview?.range ?? 0, streets?.range ?? 0) : 1600;
+    const next = factor < 1 ? Math.max(150, range * factor) : Math.min(maximum, range * factor);
+    if (anchor) {
+      setPan({ x: anchor.x + (px - anchor.x) * next / range, z: anchor.z + (pz - anchor.z) * next / range });
+    } else if (fullCity) setPan({ x: px, z: pz });
+    else if (phoneMap && plan && !streets && pan === null && !overview) setPan("follow");
+    setRange(next);
   }
   function markStop(stop: CityStop) {
     if (x === null || z === null || (tacticalMap && !tacticalInputAllowed())) return;
@@ -321,7 +342,7 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
     if(tacticalMap&&!tacticalInputAllowed())return;
     if (cityStops.length) {
       const closest = closestStops(cityStops, point)[0];
-      if (Math.hypot(point.x - closest.x, point.z - closest.z) < range * .025) {
+      if (Math.hypot(point.x - closest.x, point.z - closest.z) < Math.max(12 * mapUnit, range * .015)) {
         markStop(closest);
         return;
       }
@@ -347,6 +368,11 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
           viewBox={`${px - span / 2} ${pz - depth / 2} ${span} ${depth}`}
           role="img"
           aria-label={phoneMap && cityPin ? "City map. Drag to pan or tap to mark a location." : phoneMap ? "Road map. Drag to pan or tap a road to route." : "GPS map; tap to place a personal ping. Nearby roads also set a GPS destination."}
+          onWheel={e => {
+            if (!phoneMap || !streets || press.current || !e.deltaY) return;
+            const point = mapPoint(e.currentTarget, e.clientX, e.clientY);
+            if (point) zoom(e.deltaY > 0 ? 1.25 : .8, point);
+          }}
           onPointerDown={e=>{
             if(press.current){press.current.cancelled=true;return;}
             if(e.button!==0||!e.isPrimary)return;
@@ -362,6 +388,7 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
             const matrix = e.currentTarget.getScreenCTM();
             if (!matrix) return;
             const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
+            if (fullCity) setRange(range);
             setPan({ x: px + p.point.x - point.x, z: pz + p.point.z - point.y });
           }}
           onPointerCancel={()=>{press.current=null;}}
@@ -376,7 +403,8 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
           {harbor && <g fill="#41504f">{harbor.objects.filter(o=>o.piece==="coastal-land").map(o=><rect key={o.id}
              x={o.position[0]-o.size[0]/2} y={o.position[2]-o.size[2]/2} width={o.size[0]} height={o.size[2]}/>)}</g>}
           {streets && <g aria-label="Free Drive streets" pointerEvents="none" stroke="#92afbd"
-            fill="none" strokeWidth={Math.max(streets.step + .4, range / (circular ? 105 : 450))}>
+            fill="none" strokeLinecap={phoneMap && mapUnit > streets.step ? "square" : "butt"}
+            strokeWidth={Math.max(streets.step + .4, phoneMap ? mapUnit * 1.5 : range / (circular ? 105 : 450))}>
             {streets.strips.map(strip => strip.z <= pz + depth / 2 && strip.z + 1000 + streets.step >= pz - depth / 2
               ? <path key={strip.z} d={strip.d}/> : null)}
           </g>}
@@ -424,22 +452,31 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
               <path d="M0 -.55V.14M0 .32V.55" stroke="#322511" strokeWidth=".23"/>
             </g>
           ))}
+          {labels.length > 0 && <g aria-label="Bay landmarks" pointerEvents="none">
+            {labels.map(l => <g key={l.name + l.z} transform={`translate(${l.x} ${l.z}) scale(${mapUnit})`}>
+              <line x2={l.dx} y2={l.dy} stroke="#a4cddd" strokeWidth="1" />
+              <circle r="2.2" fill="#bde4f2" stroke="#07121d"/>
+              <text x={l.dx} y={l.dy} dominantBaseline="central" textAnchor={l.dx < 0 ? "end" : "start"}
+                fontSize="12" fontWeight="600" fill={l.name === "I-5" ? "#ffda95" : "#d1efff"}
+                stroke="#07121d" strokeWidth="3.5" strokeLinejoin="round" paintOrder="stroke">{l.name}</text>
+            </g>)}
+          </g>}
           {plan && <g pointerEvents="none">
             {cityStops.map(stop => stop === activeStop ? null : <g key={stop.placeId}
-              transform={`translate(${stop.x} ${stop.z}) scale(${range / 390})`}>
+              transform={`translate(${stop.x} ${stop.z}) scale(${mapUnit})`}>
               <title>{stop.name}</title>
               <circle r={stop.fuel ? 7 : 4} fill={stop.fuel ? "#95ebbb" : "#b9e5fa"} stroke="#07121d" strokeWidth="1.5"/>
               {stop.fuel && <text y="3.5" textAnchor="middle" fontSize="10" fontWeight="bold" fill="#07121d">F</text>}
             </g>)}
             {plan.homes.map(home => <g key={home.name} aria-label={home.name + " garage"}
-              transform={`translate(${home.x} ${home.z}) scale(${range / (circular ? 175 : 390)})`}>
+              transform={`translate(${home.x} ${home.z}) scale(${phoneMap ? mapUnit * 1.2 : range / (circular ? 175 : 390)})`}>
               <title>{home.name} garage</title>
               <path d="M-6 -1L0 -6L6 -1V5H-6Z" fill="#76dfb8" stroke="#102630" strokeWidth="1.2"/>
               <rect x="-3" y="0" width="6" height="4" fill="#102630"/>
               {!circular && <text x="0" y="-10" textAnchor="middle" fontSize="9" fill="white"
                 stroke="#07121d" strokeWidth="3" paintOrder="stroke">{home.name}</text>}
             </g>)}
-            <g aria-label="Drive start" transform={`translate(${plan.start.x} ${plan.start.z}) scale(${range / (circular ? 175 : 390)})`}>
+            <g aria-label="Drive start" transform={`translate(${plan.start.x} ${plan.start.z}) scale(${phoneMap ? mapUnit * 1.2 : range / (circular ? 175 : 390)})`}>
               <title>Drive start</title>
               <circle r="7" fill="none" stroke="#ffd07a" strokeWidth="1.5"/>
               {!circular && <text x="0" y="19" textAnchor="middle" fontSize="9" fill="#ffd07a" stroke="#07121d"
@@ -450,9 +487,9 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
             <circle
               cx={stopMarker?.x ?? destination.x}
               cy={stopMarker?.z ?? destination.z}
-              r={range / (activeStop && circular ? 36 : 65)}
+              r={phoneMap ? mapUnit * 7 : range / (activeStop && circular ? 36 : 65)}
               fill="#ffb75b"
-              stroke={activeStop ? "#241809" : "none"} strokeWidth={range / 300}
+              stroke={activeStop ? "#241809" : "none"} strokeWidth={phoneMap ? mapUnit : range / 300}
             >{activeStop && <title>{activeStop.name}</title>}</circle>
           )}
           {currentPing && <g pointerEvents="none" aria-label="Personal ping, not shared" transform={`translate(${currentPing.x} ${currentPing.z}) scale(${range/95})`}>
@@ -477,7 +514,7 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
           {x !== null && z !== null && (
             <g
               aria-label="Your position and heading"
-              transform={`translate(${x} ${z}) scale(${range / (!circular && city ? 325 : 170)}) rotate(${180 - (yaw ?? 0)})`}
+              transform={`translate(${x} ${z}) scale(${phoneMap && city ? mapUnit * 1.6 : range / (!circular && city ? 325 : 170)}) rotate(${180 - (yaw ?? 0)})`}
             >
               <path
                 d="M0 -7L5 6 0 3-5 6z"
@@ -489,6 +526,13 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
           )}
         </svg>
         <span className="map-north">N</span>
+        {scaleBar && <span className="city-scale" aria-label={"Map scale · " + scaleBar.label}>
+          {scaleBar.label}<span style={{ width: scaleBar.pixels }} />
+        </span>}
+        {phoneMap && (plan?.loading || plan?.retry) && <div className="city-load" role="status">
+          {plan.loading ? "Loading city streets…" : <>Street overview unavailable
+            <button type="button" onClick={plan.retry}>Retry</button></>}
+        </div>}
         {!phoneMap && (dispatch ? <DispatchReadout x={x} z={z} miles={mile}><MissionReadout /></DispatchReadout> : <MissionReadout />)}
       </div>
       {harbor && !gate && !circular && !phoneMap && <small className="harbor-chart-key">F · FUEL ·  R · REPAIR ·  DARK SECTORS · UNSURVEYED</small>}
@@ -516,6 +560,12 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
           }}><small>{place.category}</small>{place.name}</button>)}
       </div>}
       <div className="gps-controls">
+        {phoneMap && streets && <button type="button" data-full-city aria-pressed={fullCity}
+          onClick={() => { setPlacesOpen(false); setPan("city"); setNotice(""); }}>Full map</button>}
+        {inBay && <button type="button" data-bay-view aria-label="Show Barrio Logan, Downtown edge, Coronado Bridge and I-5"
+          onClick={() => { const area = bayView(aspect); setPlacesOpen(false); showPosition(area, area.range); }}>Bay</button>}
+        {phoneMap && plan && <button type="button" data-follow-driver aria-pressed={pan === "follow"}
+          onClick={() => { setPlacesOpen(false); showPosition("follow"); }}>Follow</button>}
         {!circular && hasDirectory && <button type="button" ref={placesButton} data-map-places aria-expanded={placesOpen}
           onClick={()=>{if (!tacticalMap || tacticalInputAllowed()) setPlacesOpen(!placesOpen);}}>{services.length ? (places.length ? "Places & routes" : "Routes") : "Places"}</button>}
         {fuel && <button type="button" data-nearest-fuel aria-label={"Nearest fuel · " + fuel.name}
@@ -537,12 +587,11 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
         {tacticalMap&&<button type="button" data-map-cursor aria-label="Place personal ping at map cursor" onClick={()=>selectPoint({x:px-range/2+cursor.u*range,z:pz-depth/2+cursor.v*depth},tacticalSession())}>PING</button>}
         {tacticalMap&&<button type="button" onClick={()=>{useTacticalStore.getState().clearPing();setNotice("");}}>CLEAR PING</button>}
         {phoneMap && plan && <>
-          {streets && <button type="button" onClick={() => showPosition(streets, streets.range)}>City</button>}
           <button type="button" onClick={() => showPosition(plan.start)}>Start</button>
           {plan.homes.map(home => <button type="button" key={home.name} aria-label={"Show " + home.name + " garage"}
             onClick={() => showPosition(home)}>{home.name === "Imperial Beach" ? "IB" : "Logan"}</button>)}
         </>}
-        {phoneMap ? <button type="button" onClick={() => { if (plan) showPosition("follow"); else { setPan("follow"); setNotice(""); } }}>Center</button> :
+        {phoneMap ? !plan && <button type="button" onClick={() => { setPan("follow"); setNotice(""); }}>Center</button> :
         <button
           aria-label="GPS destination ahead"
           disabled={x === null || !hasRoads}
@@ -560,13 +609,13 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
         </button>
         <button
           data-tactical-zoom="in" aria-label="Map zoom in"
-          onClick={() => setRange(Math.max(150, range / 2))}
+          onClick={() => zoom(.5)}
         >
           +
         </button>
         <button
           data-tactical-zoom="out" aria-label="Map zoom out"
-          onClick={() => setRange(Math.min(phoneMap ? Math.max(12800, overview?.range ?? 0, streets?.range ?? 0) : 1600, range * 2))}
+          onClick={() => zoom(2)}
         >
           −
         </button>
@@ -581,6 +630,8 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
                   + (activeStop.fuel ? mile ? " · Stop within 39 ft for fuel" : " · Stop within 12 m for fuel" : "")
             : cityPin && x !== null && z !== null && destination
               ? "Pin · " + relativePosition({x,z}, destination, mile)
+            : startName && fullCity && !destination && plan && x !== null && z !== null
+              ? "Start · " + startName + "  /  " + relativePosition(plan.start, {x,z}, mile)
             : cityPosition && x !== null && z !== null && !destination
               ? (Math.hypot(x - cityPosition.x, z - cityPosition.z) < 120 ? cityPosition.name + " garage" :
                 relativePosition(cityPosition, {x,z}, mile) + " of " + cityPosition.name)

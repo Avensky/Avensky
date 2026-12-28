@@ -13,6 +13,9 @@ export function announceGarageOrigin(origin?: string) {
     case "imperial_beach":
       createScreenNotice().show("Home garage", "status", "Imperial Beach");
       break;
+    case "logan_street":
+      createScreenNotice().show("Garage unavailable. Starting on the street by the house.", "status", "Barrio Logan");
+      break;
     case "regional_start":
       createScreenNotice().show("Garage unavailable. You started at the public spawn.", "status", "Free Drive");
       break;

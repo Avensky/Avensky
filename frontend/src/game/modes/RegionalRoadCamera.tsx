@@ -120,6 +120,12 @@ export default function RegionalRoadCamera({target}: {target: GarageDepartureTar
       <div className="road-camera-speed"><span>Subaru BRZ</span><strong ref={speed}>—</strong> MPH
         <span ref={contacts} /></div>
       <div className="road-camera-guide">WASD to drive · Esc for menu</div>
+      <button type="button" className="road-camera-map" onClick={() => {
+        const ui = useUIStore.getState();
+        if (ui.isModeLoading || ui.overlay !== null) return;
+        useInputStore.getState().releaseControls();
+        ui.setOverlay("survey_map");
+      }}>Map · M</button>
     </>}
   </div>;
 }

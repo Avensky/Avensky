@@ -420,6 +420,39 @@ impl MixedRoom {
         }
         Ok(())
     }
+    // Public street just west of the family driveway. Load only the verified
+    // street on this release, with the entire other driver's window intact.
+    // No entitlement to the private bay or a caller-provided pose is needed.
+    pub(crate) fn logan_street(
+        &mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str,
+    ) -> Option<RigidBodyHandle> {
+        if !self.race || self.manifest != POINT_LOMA_MANIFEST || self.halted
+            || model != "brz" || w.active_map_id() != Some("binational_practice")
+            || !self.valid_structures(w)
+        {
+            return None;
+        }
+        self.street_departure(w, id, model, team, [2964., 29.86, 1644., -std::f32::consts::FRAC_PI_2])
+    }
+    fn street_departure(
+        &mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str, street: [f32; 4],
+    ) -> Option<RigidBodyHandle> {
+        for car in w.vehicles.values() {
+            let body = w.bodies.get(car.body)?;
+            let p = body.translation();
+            let speed = body.linvel().norm();
+            if (p.x - street[0]).hypot(p.z - street[2]) < 12. + speed * 2. + speed * speed / 12. {
+                return None;
+            }
+        }
+        let mut wanted = self.active.clone();
+        wanted.extend(race_pages(street[0], street[2], 0., 0.)?);
+        if !self.ring.room_fits(&wanted, self.reserve) { return None; }
+        self.swap(w, &wanted).ok()?;
+        let config = crate::vehicle_setup::config_for_vehicle(model)?;
+        w.spawn_vehicle_at_site(id.into(), model, team, config, None, Some(street)).ok()
+    }
+
     pub(crate) fn spawn_point_loma(
         &mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str,
     ) -> Result<RigidBodyHandle> {
@@ -799,6 +832,26 @@ mod tests {
         }
         fs::write(dir.join("manifest.json"), &manifest).unwrap();
         (dir, hex(&manifest), keys)
+    }
+
+    #[test]
+    fn street_departure_keeps_other_driver_and_checks_the_pavement() {
+        let (dir, pin, _) = fixture(true);
+        let (mut w, mut room) = open(&dir, &pin).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+        room.race = true;
+        room.ring.enable_free_drive();
+        assert!(room.logan_street(&mut w, "a", "brz", "red").is_none(), "unrelated revision");
+        assert!(room.street_departure(&mut w, "a", "brz", "red", [4., 12., 250., 0.]).is_none());
+        let street = [4., 1., 250., -std::f32::consts::FRAC_PI_2];
+        let a = room.street_departure(&mut w, "a", "brz", "red", street).unwrap();
+        let before = *w.bodies[a].translation();
+        assert!(room.street_departure(&mut w, "b", "brz", "blue", street).is_none());
+        let b = room.street_departure(&mut w, "b", "brz", "blue", [4., 1., 325., 0.]).unwrap();
+        assert_eq!(*w.bodies[a].translation(), before);
+        assert_ne!(a, b);
+        assert!((w.bodies[a].rotation() * Vector::z()).x < -0.99);
+        assert!(room.before_step(&mut w));
     }
 
     #[test]

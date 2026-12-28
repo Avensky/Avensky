@@ -28,3 +28,17 @@
 .road-camera-speed strong { font-size: 2.4em; font-style: italic; color: #76f2d3; }
 .road-camera-guide { top: 1rem; right: 1rem; font-size: .8em; }
 @media (max-width: 560px) { .road-camera-guide { display: none; } }
+
+.road-camera-map {
+  pointer-events: auto;
+  position: absolute;
+  bottom: 1rem;
+  left: 1rem;
+  min-height: 44px;
+  padding: 0 1em;
+  color: white;
+  background: #101c20ea;
+  border: 1px solid #76f2d3;
+  font: inherit;
+  cursor: pointer;
+}

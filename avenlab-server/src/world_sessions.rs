@@ -366,6 +366,15 @@ impl WorldRuntime {
                         origin = Some(label);
                     }
                 }
+                // Use local public pavement if the family bay is unavailable.
+                // A moved-in player's other residence keeps its own fallback.
+                if home_spawn.is_none() && !matches!(candidate, Some((_, "imperial_beach")))
+                    && let Some(live) = self.mixed_live.as_mut()
+                    && let Some(body) = live.logan_street(&mut self.physics, id, vehicle, team.as_str())
+                {
+                    home_spawn = Some(body);
+                    origin = Some("logan_street");
+                }
             }
             match home_spawn {
                 Some(body) => body,
