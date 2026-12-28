@@ -1,9 +1,9 @@
 import type { BufferGeometry } from "three";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import {
-  checkedBytes, decodeSector, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, validManifest, type SurfaceManifest,
+  checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, validManifest, type SurfaceManifest,
 } from "./regionalSurface";
-import { finishPavement } from "./regionalPavement";
+import { roadProcessor } from "./regionalRoadProcessor";
 
 export type Layer = { layer: number; geometry: BufferGeometry };
 
@@ -49,43 +49,42 @@ export function streamRoadSectors(
   const paintBySector = new Map(Object.entries(manifest.road_paint ?? {})
     .map(([key, digest]) => [sectors[key][0], digest]));
   const paintFiles = new Set(paintBySector.values());
-  const raw = new Map<string, Layer[]>();
+  const raw = new Map<string, ArrayBuffer>();
+  const prepare = roadProcessor(signal);
   const loaded = new Map<string, Layer[]>();
   const pending = new Map<string, AbortController>();
   const retryAt = new Map<string, number>();
   const dispose = (layers: Layer[]) => layers.forEach(({ geometry }) => geometry.dispose());
-  const generated = new WeakSet<Layer>();
   const clear = (key: string) => {
     const old = loaded.get(key);
     if (!old) return;
     display?.(key, []);
-    dispose(old.filter(part => generated.has(part)));
+    dispose(old);
     loaded.delete(key);
   };
   let wanted = new Set<string>();
-  function compose(key: string) {
+  async function compose(key: string) {
     const base = raw.get(key);
     if (!base) return;
     const paintKey = paintBySector.get(key);
     const paint = paintKey ? raw.get(paintKey) : undefined;
+    const layers = await prepare(base, paint);
+    // A later, complete overlay can win the race against the base. An evicted
+    // sector can also be requested again with a fresh copy of its base bytes.
+    if (signal.aborted || !wanted.has(key) || raw.get(key) !== base
+      || (paintKey && raw.get(paintKey) !== paint)) {
+      dispose(layers);
+      return;
+    }
     const old = loaded.get(key);
-    // A late asphalt overlay may reseat dirt. Refresh that geometry's identity
-    // so the overhead camera cannot reuse its earlier raster coordinates.
-    const original = [...base, ...(paint ?? [])];
-    const layers = finishPavement(original.map(part =>
-      old && part.layer === 1 && paint?.some(p => p.layer === 2)
-        ? { layer: 1, geometry: part.geometry.clone() } : part));
-    for (const part of layers) if (!original.includes(part)) generated.add(part);
     loaded.set(key, layers);
     display?.(key, layers);
-    // The new draw retains the original meshes. Release only replaced estimates.
-    if (old) dispose(old.filter(part => generated.has(part) && !layers.includes(part)));
+    if (old) dispose(old);
   }
 
   signal.addEventListener("abort", () => {
     for (const request of pending.values()) request.abort();
     for (const key of loaded.keys()) clear(key);
-    for (const layers of raw.values()) dispose(layers);
     raw.clear();
     pending.clear();
     retryAt.clear();
@@ -96,21 +95,13 @@ export function streamRoadSectors(
     try {
       const data = await readSurface(digest, request.signal);
       if (request.signal.aborted || !wanted.has(digest)) return;
-      const paint = paintFiles.has(digest);
-      const layers = decodeSector(data, paint);
-      // Share the WebGL palette: ground, asphalt, white markings, yellow markings.
-      if (paint) for (const part of layers) part.layer++;
-      raw.set(digest, layers);
-      if (paint) {
-        for (const [surface, marking] of paintBySector) if (marking === digest) compose(surface);
-      } else compose(digest);
+      raw.set(digest, data);
+      if (paintFiles.has(digest)) {
+        for (const [surface, marking] of paintBySector) if (marking === digest) await compose(surface);
+      } else await compose(digest);
       retryAt.delete(digest);
     } catch {
-      const failed = raw.get(digest);
-      if (failed) {
-        raw.delete(digest);
-        dispose(failed);
-      }
+      raw.delete(digest);
       if (!request.signal.aborted && wanted.has(digest)) retryAt.set(digest, performance.now() + 5000);
     } finally {
       pending.delete(digest);
@@ -126,10 +117,9 @@ export function streamRoadSectors(
         const paint = paintBySector.get(digest);
         if (paint) wanted.add(paint);
       }
-      for (const [digest, layers] of raw) {
+      for (const digest of raw.keys()) {
         if (wanted.has(digest)) continue;
         clear(digest);
-        dispose(layers);
         raw.delete(digest);
       }
       for (const [digest, request] of pending) if (!wanted.has(digest)) request.abort();

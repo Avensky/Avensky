@@ -67,3 +67,44 @@ test("preserve authored paint, skip bare dirt and avoid duplicate estimates", ()
   const layers = finishPavement([road]);
   assert.equal(finishPavement(layers).length,3);
 });
+
+test("authored dashes mask only their own pavement, including gaps between dashes", () => {
+  const roads = [strip(2,-4,4,0,100), strip(2,8,16,0,100), strip(2,-4,4,0,100,7)];
+  const dashes = [30,40,50].map(z => strip(3,-.1,.1,z,z+3,.025));
+  const result = finishPavement([...roads, ...dashes]);
+  const yellow = points(result.find(l => l.layer === 4));
+  const present = new Set();
+  for (let i=0; i<yellow.count; i++) {
+    const z = yellow.getZ(i);
+    if (z < 30 || z > 53) {
+      if (yellow.getY(i) < 1 && yellow.getX(i) < 4) present.add("beyond");
+      continue;
+    }
+    if (yellow.getX(i) > 8) present.add("parallel");
+    else if (yellow.getY(i) > 6) present.add("upper");
+    else present.add("duplicate");
+  }
+  assert.deepEqual([...present].sort(), ["beyond","parallel","upper"]);
+  assert.ok(dashes.every(part => result.includes(part)));
+  const count = result.length;
+  assert.equal(finishPavement(result).length,count);
+});
+
+test("a short wide strip retains both edges at the middle without painting its ends across the lanes", () => {
+  const layers = finishPavement([strip(2,-10,10,0,24)]);
+  const white = points(layers.find(l => l.layer === 3));
+  const edges = new Set();
+  for (let i=0; i<white.count; i++) {
+    if (Math.abs(white.getX(i)) > 9.5) edges.add(white.getZ(i));
+  }
+  for (let z=0; z<24; z++) assert.ok(edges.has(z));
+});
+
+test("a 28 m freeway gets dashed dividers while a square paved area is left clear", () => {
+  const freeway = finishPavement([strip(2,-14,14,0,100)]);
+  const p = points(freeway.find(l => l.layer === 3));
+  let interior = false;
+  for (let i=0; i<p.count; i++) if (Math.abs(p.getX(i)) < 12) interior = true;
+  assert.ok(interior);
+  assert.equal(finishPavement([strip(2,-14,14,0,28)]).length,1);
+});
