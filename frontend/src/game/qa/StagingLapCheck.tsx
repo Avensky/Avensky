@@ -27,18 +27,27 @@ function saveReport(report: LapReport) {
   const url = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "IB-Coronado-BRZ-" + (report.routeKind ?? "drive") + "-" + report.startedAt.replace(/[:.]/g, "-") + ".json";
+  link.download = "Avensky-BRZ-" + (report.routeKind ?? "drive") + "-" + report.startedAt.replace(/[:.]/g, "-") + ".json";
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function Measurements({ report }: { report: LapReport }) {
-  const { bridge, palm, turn } = report.checkpoints;
+  const { bridge, palm, turn, pointLoma } = report.checkpoints;
   return <section className="staging-lap-report">
     <h2>{report.routeKind === "palm" ? "Palm crest measurements" : "Loop measurements"}</h2>
     {report.error && <p role="alert">{report.error}</p>}
     {report.issues.map(issue => <p key={issue}>{issue}</p>)}
-    {report.routeKind === "palm"
+    {pointLoma ? <>
+      <p>Timed lap {(report.lapDistanceM/1609.344).toFixed(2)} mi · {pointLoma.lapSeconds ? pointLoma.lapSeconds.toFixed(2)+" s" : report.status === "driving" ? "In progress" : "Untimed"}</p>
+      {pointLoma.frames > 0 && <p>Peak {pointLoma.peakMph.toFixed(1)} mph · Minimum tire contact {pointLoma.minGrounded}/4</p>}
+      <p>{Object.entries(pointLoma.underpasses).map(([name,n])=>name+" · "+n+" samples").join(" / ")}</p>
+      <table><caption>Suspension travel and load</caption>
+        <thead><tr><th>Wheel</th><th>Travel</th><th>Load</th></tr></thead>
+        <tbody>{Object.entries(pointLoma.wheels).map(([name,w])=>
+          <tr key={name}><th scope="row">{name}</th><td>{range(w.compressionMm,"mm")}</td><td>{range(w.normalForceN,"N")}</td></tr>)}</tbody>
+      </table>
+    </> : report.routeKind === "palm"
       ? <p>Palm crest suspension travel {range(palm.compressionMm, "mm")}. Wheel load {range(palm.normalForceN, "N")}.</p>
       : <>
         <p>Coronado Bridge left front travel {range(bridge.compressionMm, "mm")}. Wheel load {range(bridge.normalForceN, "N")}.</p>
@@ -122,7 +131,7 @@ export default function StagingLapCheck() {
   async function start() {
     if (owner.current || !guide) return;
     if (!guide.size || guide.size > 16000000) {
-      setError("Choose the reviewed loop guide or Palm crest guide.");
+      setError("Choose a reviewed BRZ guide.");
       return;
     }
     const task = new AbortController();
@@ -148,8 +157,8 @@ export default function StagingLapCheck() {
   const previous = history.filter(report => report.startedAt !== progress?.startedAt);
   return <main className="staging-lap">
     <section>
-      <h1>IB–Coronado BRZ drive</h1>
-      <p>Choose the loop or Palm crest guide to drive from your staging Garage. Keep this tab open during the drive.</p>
+      <h1>San Diego–Baja BRZ drive</h1>
+      <p>The Point Loma guide starts at the circuit grid in Free Drive. IB and Palm guides require the earlier garage route build. Keep this tab open during the drive.</p>
       <section aria-label="Staging room">
         <h2>Staging room</h2>
         <button type="button" disabled={running || roomTask !== null} onClick={() => void checkRoom()}>Check room status</button>
@@ -171,7 +180,7 @@ export default function StagingLapCheck() {
       <p role="status">{progress?.status ?? (running ? "Connecting" : "Ready")}{progress?.phase ? " · " + progress.phase : ""}</p>
       {progress && <>
         <dl>
-          <div><dt>Distance driven</dt><dd>{(progress.distanceM / 1000).toFixed(2)} km</dd></div>
+          <div><dt>Distance driven</dt><dd>{(progress.distanceM / 1609.344).toFixed(2)} mi</dd></div>
           <div><dt>Speed</dt><dd>{progress.speedMph.toFixed(1)} mph</dd></div>
           <div><dt>Simulation time</dt><dd>{duration(progress.elapsedSeconds)}</dd></div>
         </dl>

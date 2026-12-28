@@ -1,5 +1,15 @@
 import type { WebGLRenderer } from "three";
 
+export function privateRegionalStaging() {
+  return typeof location !== "undefined" && location.origin === "https://staging.avensky.com" &&
+    Boolean(import.meta.env?.VITE_PRIVATE_REGIONAL_SURFACE_SHA256);
+}
+
+// Explicitly skip WebGL on staging even if a software driver can create a context.
+export function stagingRoadViewRequested() {
+  return privateRegionalStaging() && new URLSearchParams(location.search).has("garage-safe");
+}
+
 // Cache per renderer. Restricted devices can hide the driver name.
 const constrained = new WeakMap<WebGLRenderer, boolean>();
 export function softwareGarage(renderer: WebGLRenderer) {

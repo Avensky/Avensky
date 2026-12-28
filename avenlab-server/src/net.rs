@@ -426,12 +426,8 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                         let _ = tx.send(response.to_string());
                     }
                     "spawn_request" => {
-                        let vehicle = value
-                            .get("vehicle")
-                            .and_then(Value::as_str)
-                            .unwrap_or_default();
                         let map = value.get("map").and_then(Value::as_str).unwrap_or_default();
-                        if let Err(message) = server.spawn_with_ride(&player, map, vehicle, value.get("garage_departure").and_then(Value::as_str), value.get("ride")).await {
+                        if let Err(message) = server.spawn_request(&player, &value).await {
                             let _ = tx.send(
                                 json!({"type":"spawn_error","map":map,"message":message})
                                     .to_string(),

@@ -13,7 +13,17 @@ const PALM = {
   kind:'palm',digest:'eff9970237c3f3550767260801a0c3f1fe84f6211ddb5e7ca62b3e1e4f5a051e',
   label:'garage-connected-clockwise',last:9770,palm:[9455,9505],apex:9480,
 };
-const profiles = [CW,PALM];
+const POINT_LOMA = {
+  kind:'point-loma', label:'point-loma-forward', last:14550, firstCrossing:161, crossing:14344,
+  digest:'efd19c8fbea0e07f08eab9f2cd61bd751aa341c64367cd67e85be7f7d88e5e4c',
+  grid:'point-loma',
+  release:{
+    manifest:'d9d4cc503932af299a2be07db0b65a7da645462234b87f99931b7e263dda543f',
+    collision:'3120008244452b3ae9a5c2d899f2563d4e42435ff78ba9e3e4a63b926ee2e14c',
+    mapRevision:RELEASE.mapRevision,
+  },
+};
+const profiles = [CW,PALM,POINT_LOMA];
 export const reviewedRouteDigests = Object.freeze(profiles.map(spec => spec.digest));
 const mph = mps => mps * 2.2369362920544;
 const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
@@ -57,7 +67,7 @@ async function loadRoute(bytes) {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   const digest = Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('');
   const spec = profiles.find(spec => spec.digest === digest);
-  check(spec, 'Choose a reviewed private Garage-connected route guide.');
+  check(spec, 'Choose a reviewed Point Loma, IB or Palm guide.');
   const [label, ,rows] = JSON.parse(new TextDecoder().decode(bytes));
   check(label === spec.label && rows.length === spec.last + 1, 'Unexpected verified guide layout.');
   return {rows,spec};
@@ -111,7 +121,7 @@ function connection(signal) {
   }
   async function request(action, fields) {
     const request_id = 'loop-' + ++requestNumber;
-    const response = next(p => p.type === 'social_result' && p.request_id === request_id);
+    const response = next(p => p.type === 'social_result' && p.request_id === request_id, action==='world_join'?30000:15000);
     send({type:'social_request',action,request_id,...fields});
     const packet = await response;
     check(packet.ok, 'Staging declined '+ action + '. ' + serverFeedback(packet.message));
@@ -127,17 +137,17 @@ function connection(signal) {
     }};
 }
 
-async function verify(driver, world) {
+async function verify(driver, world, release=RELEASE) {
   const receipt = await driver.request('regional_installation_get',{world_id:world});
   check(receipt.world_id === world && receipt.main_world_id === world &&
-    receipt.map_revision === RELEASE.mapRevision && receipt.native?.source === 'regional_mixed' &&
-    receipt.native.manifest_sha256 === RELEASE.manifest && receipt.native.collision_sha256 === RELEASE.collision &&
+    receipt.map_revision === release.mapRevision && receipt.native?.source === 'regional_mixed' &&
+    receipt.native.manifest_sha256 === release.manifest && receipt.native.collision_sha256 === release.collision &&
     receipt.native.speed_limit_mps === 20 && receipt.native.halted === false,
     'Staging did not report the reviewed native room, collision and map revision.');
-  return {...RELEASE, worldId:world, speedLimitMps:receipt.native.speed_limit_mps};
+  return {...release, worldId:world, speedLimitMps:receipt.native.speed_limit_mps};
 }
 
-async function depart(driver,report) {
+async function depart(driver,report,spec) {
   const state = (driver.latest.get('social_state') || await driver.next(p=>p.type==='social_state')).data;
   check(state.profile?.active_character_id, 'Select the existing tester character in the Garage first.');
   const world = state.regional_world_id;
@@ -145,20 +155,31 @@ async function depart(driver,report) {
   const worldId=value=>Number.isSafeInteger(value)?value:null;
   report.departure={regionalWorldId:world,mainWorldId:worldId(state.main_world_id),garageWorldId:worldId(state.garage_world_id),
     currentWorldId:worldId(state.current_world_id),selectedCharacter:true};
+  if(spec.grid) {
+    const details=worldInspection(state);
+    check(details.mainWorldId===world && details.map==='binational_practice' && details.listed &&
+      details.locked===false && details.mode===null,'Point Loma requires the active regional Free Drive room.');
+  }
   const ticket = crypto.randomUUID();
   const joined = await driver.request('world_join',{world_id:world,garage_departure:ticket});
   check(joined.world_id===world && joined.map==='binational_practice','Unexpected Free Drive destination.');
   const ownsDeparture=joined.garage_departure===ticket;
   let entered=false;
   try {
-    await verify(driver,world);
+    check(!spec.grid || ownsDeparture, 'The grid requires a fresh Garage departure.');
+    await verify(driver,world,spec.release);
     const spawn = driver.next(p=>p.type==='spawn_ready' || p.type==='spawn_error');
-    driver.send({type:'spawn_request',map:joined.map,vehicle:'brz',mode:'sandbox',...(ownsDeparture?{garage_departure:ticket}:{})});
+    driver.send({type:'spawn_request',map:joined.map,vehicle:'brz',mode:'sandbox',...(spec.grid?{staging_grid:spec.grid}:{}),...(ownsDeparture?{garage_departure:ticket}:{})});
     const result=await spawn;
-    check(result.type==='spawn_ready' && result.vehicle==='brz','The normal Garage BRZ spawn failed. '+serverFeedback(result.message));
+    check(result.type==='spawn_ready' && result.vehicle==='brz',spec.grid?'The staging grid did not accept the BRZ. Check for an occupied start or a changed release.':'The normal Garage BRZ spawn failed. '+serverFeedback(result.message));
+    if(spec.grid) {
+      check(result.newly_spawned===true,'The staging grid requires a new BRZ.');
+      // Hold the vehicle while the server confirms the release and departure.
+      driver.send({type:'input',seq:1,dt:1/30,throttle:0,brake:1,steer:0,handbrake:1,vehicleMask:1,playerMask:0,debug_mask:2});
+    }
     await driver.next(p=>p.type==='snapshot' && driver.vehicle()?.wheels?.length===4 &&
       driver.vehicle().wheels.every(w=>w.grounded));
-    const identity=await verify(driver,world);
+    const identity=await verify(driver,world,spec.release);
     entered=true;
     return identity;
   } finally {
@@ -302,7 +323,7 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
   const journal=()=>onJournal(structuredClone(report));
   function input(throttle,brake,steer,handbrake) {
     driver.send({type:'input',seq:++seq,dt:1/30,throttle,brake,steer,handbrake,vehicleMask:1,playerMask:0,debug_mask:2});
-    controlsBySequence.set(seq,{brake,handbrake});
+    controlsBySequence.set(seq,{brake,handbrake,sentTick:driver.latest.get('snapshot')?.data.tick});
     if(controlsBySequence.size>180) controlsBySequence.delete(controlsBySequence.keys().next().value);
   }
   const stop=()=>{if (started && driver) try{input(0,1,0,1);}catch{}};
@@ -312,19 +333,27 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
     report.routeSHA256=spec.digest; report.routeKind=spec.kind; report.phase='Joining Garage Free Drive'; publish();
     if(spec.palm) report.checkpoints.palm=palmStats();
     driver=connection(signal);
-    report.identity=await depart(driver,report);
+    const circuit=spec===POINT_LOMA;
+    const lap=circuit ? {
+      wheels:Object.fromEntries(['FL','FR','RL','RR'].map(key=>[key,makeWheelStats()])),
+      frames:0,minGrounded:4,peakMph:0,maxLaneErrorM:0,maxSampleGapTicks:0,lapSeconds:null,
+      underpasses:{Voltaire:0,Famosa:0},acknowledged:0,maxInputDelayTicks:0,
+    } : null;
+    if(lap) report.checkpoints.pointLoma=lap;
+    report.identity=await depart(driver,report,spec);
     const car=driver.vehicle(), start=car.position;
     const spawnOffset=distance(start,rows[0][0]);
-    report.garageStartOffsetM=spawnOffset;
+    if(circuit) report.gridStartOffsetM=spawnOffset;
+    else report.garageStartOffsetM=spawnOffset;
     check(car.vehicle_id==='brz' && spawnOffset<2.5,
-      'The selected character’s normal Garage driveway is '+spawnOffset.toFixed(1)+' m from this guide. A continuous feeder from this driveway is needed.');
+      circuit?'The server did not place the BRZ on the Point Loma grid.':'The selected character’s normal Garage driveway is '+spawnOffset.toFixed(1)+' m from this guide. A continuous feeder from this driveway is needed.');
     const lead=rows.find(row=>distance(row[0],rows[0][0])>4);
     check(Math.cos(Math.atan2(lead[0][0]-start[0],lead[0][2]-start[2])-yaw(car.rotation))>.65,
-      'Garage vehicle is facing away from the guide.');
-    seq=car.last_input_seq || 0;
+      'The BRZ is facing away from the guide.');
+    seq=Math.max(circuit?1:0,car.last_input_seq || 0);
     started=true;
     globalThis.addEventListener?.('pagehide',stop);
-    report.status='driving'; report.phase='Garage approach'; publish(); journal();
+    report.status='driving'; report.phase=circuit?'Point Loma grid':'Garage approach'; publish(); journal();
     const length=[0];
     for(let j=1;j<rows.length;j++) length.push(length[j-1]+distance(rows[j][0],rows[j-1][0]));
     const poseByTick=new Map(), debugByTick=new Map();
@@ -393,11 +422,29 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
       }
       if (report.crossings.length) report.lapDistanceM=(report.crossings[1]?.distanceM??report.distanceM)-report.crossings[0].distanceM;
       const bridge=inWindow(index,spec.bridge), turn=inWindow(index,spec.turn), palm=inWindow(index,spec.palm);
-      report.phase=bridge?'Coronado Bridge':turn?'I-5 South braking':palm?'Northbound Palm crest':
+      const timed=lap && report.crossings.length===1;
+      const pass=timed && (Math.abs(index-1289)<=32?'Voltaire':Math.abs(index-1858)<=32?'Famosa':null);
+      if(timed){
+        const grounded=current.wheels.filter(w=>w.grounded===true).length;
+        lap.frames++;
+        lap.minGrounded=Math.min(lap.minGrounded,grounded);
+        lap.peakMph=Math.max(lap.peakMph,mph(speed));
+        lap.maxLaneErrorM=Math.max(lap.maxLaneErrorM,best);
+        lap.maxSampleGapTicks=Math.max(lap.maxSampleGapTicks,dt);
+        const ack=controlsBySequence.get(current.last_input_seq);
+        if(ack){lap.acknowledged++;lap.maxInputDelayTicks=Math.max(lap.maxInputDelayTicks,frameTick-ack.sentTick);}
+        if(pass){
+          check(Math.abs(p[1]-rows[index][0][1])<2.5,'The BRZ left the lower road at '+pass+'.');
+          lap.underpasses[pass]++;
+        }
+      }
+      if(lap && report.crossings.length===2) lap.lapSeconds=(report.crossings[1].tick-report.crossings[0].tick)/60;
+      report.phase=lap?(pass?'Nimitz under '+pass:timed?'Point Loma and Ocean Beach':lap.lapSeconds?'Runout':'Grid approach'):
+        bridge?'Coronado Bridge':turn?'I-5 South braking':palm?'Northbound Palm crest':
         spec.palm?'Palm approach and runout':report.crossings.length?'Clockwise lap':'Garage approach';
-      if(bridge || palm){
+      if(bridge || palm || timed){
         const corners=wheelCorners(current.wheels,p,current.rotation,'position');
-        const stats=bridge?{FL:report.checkpoints.bridge}:report.checkpoints.palm.wheels;
+        const stats=timed?lap.wheels:bridge?{FL:report.checkpoints.bridge}:report.checkpoints.palm.wheels;
         const apexOffsetM=palm?distance(p,rows[spec.apex][0]):null;
         if(corners) for(const [key,wheelStats] of Object.entries(stats)) wheelFrame(wheelStats,frameTick,speed,corners[key]);
         if(palm){
@@ -424,15 +471,17 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
       const ending=index>=rows.length-8;
       if(ending && speed<.15) restTick??=frameTick;else restTick=null;
       if(restTick!==null && frameTick-restTick>=120)break;
-      check(ending || frameTick-progressTick<=300,'The BRZ stopped making progress.');
+      check(frameTick-progressTick<=(ending?900:300),'The BRZ stopped making progress.');
       const facing=yaw(current.rotation);
       let j=Math.min(index+1,rows.length-1);
-      while(j<rows.length-1 && length[j]-length[index]<clamp(3.1+.45*speed,3.1,11.5))j++;
+      const lookahead=circuit?Math.max(3.6,3+.64*speed)-1.15:clamp(3.1+.45*speed,3.1,11.5);
+      while(j<rows.length-1 && length[j]-length[index]<lookahead)j++;
       const tx=rows[j][0][0]-p[0], tz=rows[j][0][2]-p[2];
       const lateral=tx*Math.cos(facing)-tz*Math.sin(facing);
       const along=tx*Math.sin(facing)+tz*Math.cos(facing)+1.22;
       const steer=clamp(-Math.atan(5.2*lateral/Math.max(.25,lateral*lateral+along*along))/.6,-1,1);
-      const delta=rows[index][2]-speed;
+      const target=circuit?Math.min(rows.length-1,index+Math.round(.38*speed/.5)):index;
+      const delta=rows[target][2]-speed;
       const brake=ending?1:clamp(-.30*delta,0,1), handbrake=ending && speed<.5?1:0;
       const pending=driver.next(packet=>packet.type==='snapshot' && packet.data.tick>frameTick,5000);
       input(ending?0:clamp(.45*delta,0,1),brake,ending && speed<.5?0:steer,handbrake);
@@ -440,8 +489,17 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
       await pending;
     }
     stop();
-    await verify(driver,report.identity.worldId);
-    if(spec.palm) {
+    await verify(driver,report.identity.worldId,spec.release);
+    if(lap) {
+      check(report.crossings.length===2 && lap.lapSeconds>0 && report.lapDistanceM>=7000 &&
+        report.lapDistanceM<7200 && lap.underpasses.Voltaire && lap.underpasses.Famosa && lap.acknowledged,
+        'The two forward crossings, live controls and both underpasses were not verified.');
+      if(lap.minGrounded<4) report.issues.push('At least one sampled tire lost contact.');
+      if(Object.values(lap.wheels).some(w=>!w.debugSamples)) report.issues.push('Incomplete native wheel telemetry.');
+      if(Object.values(lap.wheels).some(w=>w.debugAirborneSamples || w.compressionRatio?.[1]>=.999))
+        report.issues.push('Review wheel travel and contact in the suspension samples.');
+      report.phase='Point Loma lap finished';
+    } else if(spec.palm) {
       const palm=report.checkpoints.palm;
       check(palm.frames>0 && palm.peakElevation,'The upper Palm crest was not traversed.');
       palm.status='passed';

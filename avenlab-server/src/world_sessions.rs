@@ -319,6 +319,9 @@ impl WorldRuntime {
         self.game.remove_entity(id);
     }
     pub fn spawn(&mut self, id: &str, vehicle: &str) -> Result<(), String> {
+        self.spawn_for_departure(id, vehicle, false)
+    }
+    pub(crate) fn spawn_for_departure(&mut self, id: &str, vehicle: &str, point_loma_grid: bool) -> Result<(), String> {
         let entity = self
             .game
             .entities
@@ -332,7 +335,10 @@ impl WorldRuntime {
         if newly_spawned && let Some(live) = &self.mixed_live {
             live.admit_vehicle(vehicle,self.physics.vehicles.len())?;
         }
-        let handle = if let Some(current) = self.physics.vehicles.get(id) {
+        let handle = if point_loma_grid {
+            let live = self.mixed_live.as_mut().ok_or("Point Loma is not installed.")?;
+            live.spawn_point_loma(&mut self.physics, id, vehicle, team.as_str())?
+        } else if let Some(current) = self.physics.vehicles.get(id) {
             if entity.vehicle_id.as_deref() != Some(vehicle) {
                 return Err("Your active vehicle differs from this request. Leave the current world, then return from Garage to change cars.".into());
             }
