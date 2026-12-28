@@ -20,6 +20,43 @@ Choose audience **per step**, not per entire quest. An omitted audience means `s
 
 An instanced step must name its reason, admission conditions, participants, world state, completion boundary, and return destination. Examples include replaying an origin in a historical city state or a pivotal authored scene incompatible with the present world. A race needs a phase only when its required course state cannot coexist with shared play. Ordinary inconvenience, NPC popularity, romance, and losing a claim are insufficient reasons. Release the phase at the earliest valid boundary and return to shared play.
 
+## Tunnel discovery and guild access
+
+**Design direction · December 27, 2026.** These are future quests in the shared San Diego–Baja world. The first test is a service call at the Point Loma motor pool. A mechanic can get there to fix a crew van, a musician to soundcheck for the night shift, and a friend simply to see the place.
+
+### One career can find every shared destination
+
+For each tunnel destination selected for discovery, give **every main career at least one service quest on site**. A character follows one career line. The [career service table](CAREER_AND_JOBS_PIPELINE.md#service-calls-at-shared-tunnel-destinations) gives alternate ways in. A side gig, a guild, a host and an expansion purchase are all optional. Leave room for secrets beyond these shared stops.
+
+1. **Offer the work.** A contact gives a reason to go and a way in on the first visit. The Act 1 family garage delivery in *Three Stripes* is one possible introduction. A different employer can issue a work pass for the same door. Never require a prior discovery to obtain that pass.
+2. **Reach the actual site.** Use the same destination ID and service area across variants. Check arrival on the correct underground level, including the walk from parking. Give oversized vehicles a surface handoff. A drive across the hill above the room earns nothing.
+3. **Do the service.** Confirm the specific action at the worksite and the handoff to its crew. A prior visitor can go straight to the job. A busy station offers a wait or retry. Keep clues, directions and the current objective in Mission Log.
+4. **Return independently.** The proposed pilot awards the worker a reusable route pass after service. Show the shortcut on that character’s GPS once the route has been traveled and its return path validated. Keep the physical exit available throughout.
+
+Record **place visited** once per character and destination, **service completed** against the authorized job attempt, and **access** against the door’s current rules. A visit can precede the job. A second introduction or reconnect cannot repeat a discovery reward. Repeat shifts can still pay under their own receipts. A work pass never opens a private guild room.
+
+### Guests and guild clubhouses
+
+Let someone with access invite friends on foot, as passengers or in a convoy, even with no active quest. A host can show friends the view, meet up or explore. At the gate the server checks each person against the venue’s rules. A shareable code can admit a visitor where allowed. A keycard checks the holder’s current permissions for that guild and room. Keep visit history when access expires.
+
+| Space | Admission | What a visit allows |
+| --- | --- | --- |
+| Public tunnel and emergency refuge | Always available independently of quests and guilds | Stop, use the call box, meet up or leave safely |
+| Restricted service corridor | Work pass, earned access or a permitted guest visit | Explore together. Only eligible participants who do the work earn job credit |
+| Open club | Walk-in social lobby and open enrollment | Attend an open meet without joining. Joining grants that guild’s member privileges |
+| Closed club | Invitation or approval to join. Hosts can admit visitors to designated spaces only if club rules allow | A hosted visit ends without enrolling the guest or copying the host’s card |
+| Underground meeting room | Membership in the specific guild that controls the room | Members can meet privately, even when several clubs share a building |
+
+Give each guild a shared home in the world. A street entrance and common parking can serve several clubs. Separate basement doors keep their meeting rooms distinct. A member of two guilds can use both authorized doors with one card. Leaving one guild removes only its permissions. Recheck access after a host disconnects, a pass expires or a member leaves. Always allow a safe way out, including after reconnect.
+
+**Open decision — membership limit.** Support involvement in multiple guilds independently of career choice. Compare a small active-membership cap with more flexible enrollment before choosing a number or enforcement rule. Visits and pending invitations should use no membership slots. A limit must never force an automatic resignation.
+
+### Optional world events
+
+**Outbreak** is the preferred first world-event concept for this map. A fictional pandemic changes familiar places. A family garage becomes a supply stop, a crew requests a rescue convoy, and a tunnel refuge receives evacuees. Give careers different work at those same sites. Preserve ordinary discovery and access outside the event. Define closure warnings, alternate routes, shared event state, recovery and restoration before activating a district.
+
+Keep an ordinary pump room, a staffed research station and a secret passage distinct even when their shutters look alike. Emergency signs stay reliable. Zombies, overgrown districts with plant creatures, werewolves, deep-sea encounters and blackouts are ideas for later review. Event scope, release order and packaging remain open.
+
 ## Authoring and delivery sequence
 
 ### 1. Brief: experience, stakes, and world consequence
@@ -149,6 +186,10 @@ Waiting and blocking must not consume an unearned reward. An authored loss may c
 For a necessary phase, snapshot each consenting participant's admitted state and safe shared return anchor. Validate chapter compatibility; offer helpers a clearly described role instead of assuming everyone shares the leader's timeline. No forced transfer of uninvolved party members. Reserve destination capacity before transfer, track one active simulation membership, and persist a transfer ID. Reconnecting restores the recorded side of that transfer. If the old room is unavailable, admit an appropriate shared room and safe anchor with the same character and vehicle; never duplicate the actor or lose possessions. If all suitable destinations are full, retain a recoverable transfer-wait state. Reject phase completion events in shared-world attempts and vice versa.
 
 ## Acceptance walkthroughs
+
+**One site, different jobs.** Two characters with different main careers and no side gigs or guilds independently reach the same motor pool. One previously rode in as a guest. Both finish their own service, earn one discovery each and can return. Retry a receipt after disconnect and approach from the road above. Check for duplicate grants and false arrivals.
+
+**A social visit without a job.** Bring a passenger and a second car through a permitted door. Verify the visitors can interact without receiving the host's quest progress or permanent pass. Try an open meet, a denied closed-club visit and two guild doors in one building. Remove one membership, disconnect the host and reconnect inside. The other membership and a usable exit survive.
 
 **A and B compete, then return.** Both accept the first delivery in the same Harbor Gate room. A claims the current shipment first; B sees it consumed and enters Waiting. A receives only the eligible outcome. B leaves for another activity, returns after the normal respawn, and claims the new generation. Disconnect A at delivery commit, retry the completion, and submit A's old collection event through B: balances and outcomes remain correct, with no extra grant.
 
