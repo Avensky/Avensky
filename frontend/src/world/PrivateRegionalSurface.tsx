@@ -4,7 +4,7 @@ import { Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import { requestSocial } from "../net/socialClient";
 import type { MapSnapshot } from "../store/world/worldStore";
-import { checkedBytes, decodeSector, privateSurfaceEnabled, matchesRoom, sectorsNear, validManifest, type SurfaceManifest } from "./regionalSurface";
+import { checkedBytes, decodeSector, privateSurfaceEnabled, matchesRoom, sectorsNear, selectSurfacePin, validManifest, type SurfaceManifest } from "./regionalSurface";
 
 const base = "/models/regional-surface/";
 const assetPath = (hash: string) => base + hash + ".bin";
@@ -86,7 +86,7 @@ function AdmittedSurface({ map }: { map: MapSnapshot }) {
     if (world == null || !revision) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
-    let cached: SurfaceManifest | null = null;
+    let cached: { pin: string; manifest: SurfaceManifest } | null = null;
     async function enter() {
       try {
         const receipt = await requestSocial("regional_installation_get", {world_id: world});
@@ -95,14 +95,17 @@ function AdmittedSurface({ map }: { map: MapSnapshot }) {
           setManifest(null);
           return;
         }
-        if (!cached) {
-          const bytes = await surfaceBytes(pin, controller.signal);
+        const selected = selectSurfacePin(pin, receipt, world!, revision!);
+        if (!selected) throw Error("Unverified regional installation");
+        if (!cached || cached.pin !== selected) {
+          if (cached) setManifest(null);
+          const bytes = await surfaceBytes(selected, controller.signal);
           const data: unknown = JSON.parse(new TextDecoder().decode(bytes));
           if (!validManifest(data)) throw Error("Invalid private surface manifest");
-          cached = data;
+          cached = { pin: selected, manifest: data };
         }
         if (controller.signal.aborted) return;
-        setManifest(matchesRoom(cached, receipt, world!, revision!) ? cached : null);
+        setManifest(matchesRoom(cached.manifest, receipt, world!, revision!) ? cached.manifest : null);
         // The normal provider can halt a resident ring after admission.
         timer = setTimeout(enter, 12000);
       } catch {

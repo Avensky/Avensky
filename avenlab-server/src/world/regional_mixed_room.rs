@@ -24,7 +24,7 @@ const REQUIRED_PARKING_BAYS: [&str; 2] = ["residence-logan-home-bay", "residence
 const RACE_SPEED: f32 = 20.0;
 const RACE_MANIFEST: &str = "46e8f286c2ce06a270cd74ee6e7d72558b2b0fc2e02d8cf914942291614dddcf";
 
-const POINT_LOMA_MANIFEST: &str = "4b7216e913b60e4701d3570008369da12d808b497ea883f594002bd3f900b94f";
+const POINT_LOMA_MANIFEST: &str = "d9d4cc503932af299a2be07db0b65a7da645462234b87f99931b7e263dda543f";
 
 fn race_enabled(approved: &str, request: Option<&str>) -> bool {
     matches!(approved, RACE_MANIFEST | POINT_LOMA_MANIFEST) && request == Some(approved)

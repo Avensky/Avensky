@@ -10,6 +10,30 @@ export const digestPattern = /^[0-9a-f]{64}$/;
 export function privateSurfaceEnabled(mapId: string, visible: boolean, registered: boolean, pin: string | undefined) {
   return visible && registered && mapId === "binational_practice" && !!pin && digestPattern.test(pin);
 }
+
+// Both installations use the same authored map revision. Select a second
+// trusted visual digest only from the signed-in regional installation receipt.
+const pointLoma = {
+  revision: "60cf963c1bfc50b45c19c9d8dadf60392f7368ac81520fa9ee47d3c4ea159f87",
+  manifest: "d9d4cc503932af299a2be07db0b65a7da645462234b87f99931b7e263dda543f",
+  collision: "3120008244452b3ae9a5c2d899f2563d4e42435ff78ba9e3e4a63b926ee2e14c",
+  visual: "0b2c2a0b49d2c9f16e51b81ac9253af395b55d3d4f565cdb4df15f25ec5693af",
+};
+
+export function selectSurfacePin(
+  pin: string | undefined, receipt: Record<string, unknown>, world: number, revision: string,
+) {
+  const native = receipt.native as Record<string, unknown> | undefined;
+  if (!pin || !digestPattern.test(pin) || native?.source !== "regional_mixed" || native.halted !== false
+    || receipt.map !== "binational_practice" || receipt.world_id !== world || receipt.map_revision !== revision) return null;
+  if (native.manifest_sha256 !== pointLoma.manifest && native.collision_sha256 !== pointLoma.collision) {
+    return pin === pointLoma.visual ? null : pin;
+  }
+  return native.manifest_sha256 === pointLoma.manifest && native.collision_sha256 === pointLoma.collision
+    && revision === pointLoma.revision && receipt.main_world_id === world
+    && typeof receipt.profile_id === "string" && receipt.profile_id.length > 0 ? pointLoma.visual : null;
+}
+
 export function validManifest(value: unknown): value is SurfaceManifest {
   if (!value || typeof value !== "object") return false;
   const m = value as SurfaceManifest;
