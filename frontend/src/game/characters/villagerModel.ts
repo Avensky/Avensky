@@ -216,7 +216,10 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const releaseFaceShapes = rookDorian ? addRookFaceShapes(root) : addVillagerFaceShapes(root, female, animateFace);
   const faceLook = prepareVillagerFaceLook(root);
   const eyeShape = prepareActorEyeShape(root, female, Boolean(rookDorian));
-  const applyFaceLook = (shape?: string, eyes?: string) => { faceLook(shape); eyeShape.apply(eyes); };
+  const applyFaceLook = (appearance: CharacterLook["appearance"]) => {
+    faceLook(appearance.face_shape);
+    eyeShape.apply(appearance.eye_shape, appearance.brow_style, appearance.brow_adjustments);
+  };
   const wardrobe = prepareWardrobe(root);
   const trialGarments = female ? prepareWardrobeGarments(root, garments, fullBody, detachedCorset, removedClothing) : undefined;
   // Vesper's bare thighs need the same minimum clearance as a slim skirt.
@@ -367,14 +370,14 @@ function applyHairPalette(model: ReturnType<typeof prepareVillager>, look: Chara
 
 export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, look: CharacterLook) {
   model.applyBrowStyle(look.appearance.brow_style, look.brow ?? look.appearance.hair_palette?.roots
-    ?? (look.appearance.hair_color !== "original" ? look.hair : undefined));
+    ?? (look.appearance.hair_color !== "original" ? look.hair : undefined), look.appearance.brow_adjustments);
   if (model.rookDorian) {
     applyRookDorianColors([...model.materials, ...[...model.pieceMaterials.values()].flatMap(palette => [...palette])], look);
     applyRookOriginalOutfitColors(model.pieceMaterials, look);
     model.layers?.applyDyes(look.rookWardrobe);
     applyHairPalette(model, look);
     model.applyFaceColors(look);
-    model.applyFaceLook(look.appearance.face_shape, look.appearance.eye_shape);
+    model.applyFaceLook(look.appearance);
     model.faceAccessories.setGlasses(look.appearance.glasses);
     model.faceAccessories.setColors(clothingColors(look, "glasses"));
     return;
@@ -384,7 +387,7 @@ export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, loo
     ? { ...look.wardrobe, waist: look.corset.waist } : look.wardrobe;
   model.wardrobe.apply(savedWardrobe, model.detachedCorset ? 0 : look.overEase);
   model.applyFaceColors(look);
-  model.applyFaceLook(look.appearance.face_shape, look.appearance.eye_shape);
+  model.applyFaceLook(look.appearance);
   model.applyTattoo?.(look.appearance.tattoo);
   model.faceAccessories.setGlasses(look.appearance.glasses);
   model.faceAccessories.setColors(clothingColors(look, "glasses"));

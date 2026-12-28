@@ -1,0 +1,45 @@
+.welcome-creator .creator-panel[data-appearance-field="brow_style"] {
+  display: flex; flex-direction: column; overflow: clip;
+}
+.creator-brows {
+  min-height: 0; overflow-x: hidden; overflow-y: auto;
+  touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; pointer-events: auto;
+  color: var(--garage-menu-ink);
+  font: 600 calc(clamp(.8rem, 1.1vw, 1rem) * var(--menu-text-scale, 1))/1.2 system-ui, sans-serif;
+}
+.creator-brow-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(4px, .6vw, 9px); margin-bottom: .5rem;
+}
+.creator-panel .creator-brow-grid .creator-option {
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 2px;
+  padding: .4rem .15rem; text-align: center; overflow-wrap: anywhere; touch-action: pan-y;
+}
+.creator-brow-preview {
+  display: block; width: 100%; height: 100%; padding: 8%; box-sizing: border-box;
+  color: var(--garage-menu-ink); pointer-events: none;
+}
+.creator-brow-grid .creator-brow-preview { width: 86%; height: auto; padding: 0; }
+.creator-brow-grid [aria-pressed="true"] .creator-brow-preview { color: var(--garage-menu-accent); }
+.creator-panel .creator-brow-grid .creator-check {
+  inset: .1rem .3rem auto auto; transform: none; font-size: .82rem;
+}
+.creator-brow-control {
+  display: grid; grid-template-columns: minmax(0, 1fr) 44px 3em 44px;
+  align-items: center; min-height: 48px; overflow-wrap: anywhere;
+}
+.creator-brow-control output { text-align: center; font-variant-numeric: tabular-nums; }
+.creator-brow-control .creator-mix-button { padding: 0; touch-action: pan-y; }
+.creator-brows .creator-brow-reset {
+  min-height: 44px; margin-top: .35rem; display: grid; place-items: center; touch-action: pan-y;
+}
+.creator-brows [role="button"]:is(:focus, [data-wardrobe-navigation-focus]) {
+  --frame-line-color: var(--garage-menu-accent); --frame-line-width: 2px;
+  background: color-mix(in srgb, var(--garage-menu-row) 80%, var(--garage-menu-accent));
+}
+@media (orientation: portrait) {
+  .welcome-creator .creator-panel[data-appearance-field="brow_style"] { max-height: min(48dvh, 100%); }
+  .character-page--editor.character-page--body:has(.creator-brows) {
+    grid-template-rows: minmax(0, 1fr) auto minmax(0, 48%) auto;
+  }
+}

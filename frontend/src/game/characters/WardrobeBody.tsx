@@ -4,6 +4,7 @@ import { ItemPreviewActions, type ItemActions } from "./WardrobeItemPreview";
 import { AppearanceHeading } from "./AppearanceHeading";
 import "../welcome/characterCreator.css";
 import { CreatorColors } from "../welcome/CreatorColors";
+import { BrowPreview, CreatorBrows } from "../welcome/CreatorBrows";
 import { CreatorEyes } from "../welcome/CreatorEyes";
 import { creatorColorChannels, colorChannelLabels, type ColorChannel } from "../welcome/creatorColorChannels";
 import { useRookDorian } from "./rookVisualState";
@@ -21,7 +22,7 @@ import { DEFAULT_HAIR_GROOM, HAIR_PIECES, type HairPiece } from "./fittedWardrob
 import "./wardrobeBody.css";
 
 const sections = {
-  hairstyle: "Hairstyle", hair: "Hair color", brows: "Eyebrow color", eyes: "Eyes",
+  hairstyle: "Hairstyle", hair: "Hair color", browStyle: "Eyebrows", brows: "Eyebrow color", eyes: "Eyes",
   tattoo: "Tattoos", skin: "Skin tone", makeup: "Makeup",
 };
 type BodySection = keyof typeof sections;
@@ -29,7 +30,7 @@ const selectedOption = '[data-creator-option][aria-pressed="true"]';
 
 type AppliedValue = { label?: string; color?: string };
 function BodyTile({ feature, channel, title, tint, option, applied, note, characterId, preview, ...button }: {
-  feature: BodySection; channel?: string; title: string; tint?: string; option?: string; note?: string;
+  feature: Exclude<BodySection, "browStyle">; channel?: string; title: string; tint?: string; option?: string; note?: string;
   applied?: AppliedValue; characterId?: string; preview?: ReactNode;
 } & Omit<ComponentProps<typeof GameButton>, "children">) {
   return <GameButton {...button} variant="custom" className="wardrobe-body-category chamfered-frame" aria-label={title} aria-description={note ?? applied?.label}>
@@ -56,7 +57,7 @@ export function WardrobeBody({ onRootBack, choice, baseChoice, onChange, disable
   const groom = appearance.hair_groom ?? DEFAULT_HAIR_GROOM;
   const look = characterLook(choice);
   const style = installedHairStyles(choice.id).find(item => item.id === appearance.hair);
-  const colorStep = section && section !== "hairstyle" && section !== "tattoo" && section !== "eyes" ? section : null;
+  const colorStep = section && section !== "hairstyle" && section !== "tattoo" && section !== "eyes" && section !== "browStyle" ? section : null;
   const channels = colorStep ? creatorColorChannels(colorStep, appearance.hair, choice.id) : [];
   const field = channels.length === 1 ? channels[0] : channel;
   const chooseChannel = channels.length > 1 && !field;
@@ -92,7 +93,7 @@ export function WardrobeBody({ onRootBack, choice, baseChoice, onChange, disable
 
   useImperativeHandle(navigation, () => ({ back }));
   if (dorian && section === "tattoo") setSection(null);
-  useLayoutEffect(() => { focusWardrobeFeature(section); }, [section]);
+  useLayoutEffect(() => { focusWardrobeFeature(section === "browStyle" ? "brows" : section); }, [section]);
   useLayoutEffect(() => () => focusWardrobeFeature(null), []);
   useLayoutEffect(() => {
     const target = focusTarget.current;
@@ -125,6 +126,7 @@ export function WardrobeBody({ onRootBack, choice, baseChoice, onChange, disable
     eyes: { color: look?.iris, label: [EYE_TYPES.find(item => item.id === eyes.type)?.label,
       EYE_COLORS.find(item => item.id === eyes.color)?.label].filter(Boolean).join(" · ") },
     skin: { color: look?.skin, label: options.skin.find(item => item.id === appearance.skin)?.label },
+    browStyle: { label: options.brow_style.find(item => item.id === (appearance.brow_style ?? "original"))?.label },
     brows: { color: look?.brow ?? hairBase, label: options.brow_color.find(item => item.id === (appearance.brow_color ?? "original"))?.label },
     makeup: { label: (["makeup", "eyeshadow", "eyeliner"] as const).flatMap(key => {
       const value = key === "makeup" ? characterMakeupValue(choice.id, appearance.makeup) : appearance[key];
@@ -144,10 +146,11 @@ export function WardrobeBody({ onRootBack, choice, baseChoice, onChange, disable
     <AppearanceHeading title={title ?? sectionTitle} section={section ? "body" : "root"} parent={section ? parentTitle : "Garage"} onBack={section ? back : onRootBack} busy={disabled} />
     {!section ? <div className="wardrobe-body-list">
       <div className="wardrobe-body-grid" data-controller-row data-controller-columns="auto" role="group" aria-label="Body features">
-        {(Object.keys(sections) as BodySection[]).filter(id => !dorian || id !== "tattoo").map(id => <BodyTile key={id} feature={id} title={sections[id]} applied={applied[id]} characterId={choice.id}
+        {(Object.keys(sections) as BodySection[]).filter(id => !dorian || id !== "tattoo").map(id => <BodyTile key={id} feature={id === "browStyle" ? "brows" : id} title={sections[id]} applied={applied[id]} characterId={choice.id}
           channel={!dorian && id === "eyes" ? "eye_color" : undefined} tint={id === "eyes" ? look?.iris : dorian ? applied[id].color : undefined}
           option={id === "eyes" ? appearance.eye_color ?? "original" : undefined}
-          preview={!dorian && id === "eyes" ? <EyeAppearancePreview appearance={appearance} characterId={choice.id} /> : undefined}
+          preview={id === "browStyle" ? <BrowPreview styleId={appearance.brow_style} />
+            : !dorian && id === "eyes" ? <EyeAppearancePreview appearance={appearance} characterId={choice.id} /> : undefined}
           note={id === "tattoo" && !tattoosAvailable ? "Server update required" : undefined}
           data-body-section={id} disabled={disabled || (id === "tattoo" && !tattoosAvailable)} onPress={() => openSection(id)} />)}
       </div>
@@ -193,6 +196,7 @@ export function WardrobeBody({ onRootBack, choice, baseChoice, onChange, disable
           setHairDetail(id);
         }} />}
       {section === "eyes" && <CreatorEyes choice={choice} busy={disabled} wardrobe onChoice={(_next, change) => onChange(change)} />}
+      {section === "browStyle" && <CreatorBrows appearance={appearance} busy={disabled} onChange={onChange} />}
       {section === "tattoo" && <div className="creator-options wardrobe-body-grid wardrobe-tattoo-options" data-controller-row data-controller-columns="auto">
         {options.tattoo.map(option => <CreatorOption key={option.id} id={option.id} label={option.label}
           selected={option.id === (appearance.tattoo ?? "none")} busy={disabled || !tattoosAvailable}

@@ -153,7 +153,13 @@
   "brow_style": [
     {"id": "original", "label": "Natural"},
     {"id": "arched", "label": "Soft arch"},
-    {"id": "straight", "label": "Straight"}
+    {"id": "straight", "label": "Straight"},
+    {"id": "rounded", "label": "Rounded"},
+    {"id": "angled", "label": "Angled"},
+    {"id": "lifted", "label": "Lifted tail"},
+    {"id": "tapered", "label": "Tapered"},
+    {"id": "bold", "label": "Bold"},
+    {"id": "slim", "label": "Slim"}
   ],
   "brow_color": [
     { "id": "original", "label": "Match hair" },

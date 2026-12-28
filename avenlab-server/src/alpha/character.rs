@@ -185,6 +185,8 @@ pub struct CharacterAppearance {
     eye_shape: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     brow_style: Option<String>,
+    #[serde(default, deserialize_with = "BrowAdjustments::present", skip_serializing_if = "Option::is_none")]
+    brow_adjustments: Option<BrowAdjustments>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     eye_color: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -205,6 +207,29 @@ pub struct CharacterAppearance {
     hair_palette: Option<HairPalette>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     hair_groom: Option<HairGroom>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+struct BrowAdjustments {
+    thickness: serde_json::Number,
+    height: serde_json::Number,
+    spacing: serde_json::Number,
+    curvature: serde_json::Number,
+}
+
+impl BrowAdjustments {
+    // A derived struct also accepts a positional array. Match the named fields
+    // required by the browser, and distinguish a missing key from explicit null.
+    fn present<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Option<Self>, D::Error> {
+        let fields = serde_json::Map::deserialize(de)?;
+        Self::deserialize(serde_json::Value::Object(fields)).map(Some).map_err(serde::de::Error::custom)
+    }
+
+    fn is_valid(&self) -> bool {
+        [&self.thickness, &self.height, &self.spacing, &self.curvature].into_iter()
+            .all(|value| value.as_f64().is_some_and(|v| (-1.0..=1.0).contains(&v)))
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -384,6 +409,7 @@ impl CharacterChoice {
                 headwear: look.headwear.clone(), color: look.color.clone(),
                 accent: look.accent.clone(), eye_type: look.eye_type.clone(), eye_color: look.eye_color.clone(),
                 eye_effect: look.eye_effect.clone(), eye_shape: look.eye_shape.clone(), brow_style: look.brow_style.clone(),
+                brow_adjustments: look.brow_adjustments.clone(),
                 brow_color: look.brow_color.clone(), glasses: look.glasses.clone(),
                 tattoo: look.tattoo.clone(), makeup: look.makeup.clone(),
                 eyeshadow: look.eyeshadow.clone(), eyeliner: look.eyeliner.clone(),
@@ -530,7 +556,9 @@ impl CharacterChoice {
                     return false;
                 }
             }
-            if !appearance.accent.as_deref().is_none_or(hex_color) || !appearance.hair_palette.as_ref().is_none_or(HairPalette::is_valid) {
+            if !appearance.accent.as_deref().is_none_or(hex_color)
+                || !appearance.hair_palette.as_ref().is_none_or(HairPalette::is_valid)
+                || !appearance.brow_adjustments.as_ref().is_none_or(BrowAdjustments::is_valid) {
                 return false;
             }
             [
@@ -684,6 +712,52 @@ mod wardrobe_tests {
                 assert!(!serde_json::from_value::<CharacterChoice>(value).unwrap().is_equippable());
             }
         }
+    }
+
+    #[test]
+    fn eyebrow_presets_and_adjustments_survive_saves_and_public_projection() {
+        for (body, outfit) in [("mara-vega", "dockwear"), ("jules-okafor", "race-crew")] {
+            for style in ["original", "arched", "straight", "rounded", "angled", "lifted", "tapered", "bold", "slim"] {
+                let value = json!({"id":body,"outfit":outfit,"appearance":{
+                    "hair":"natural","hair_color":"original","skin":"original","headwear":"none","color":"original",
+                    "brow_style":style,"brow_color":"espresso","eye_shape":"hooded",
+                    "brow_adjustments":{"thickness":1,"height":-1,"spacing":0.3,"curvature":-0.6}
+                }});
+                let saved: CharacterChoice = serde_json::from_value(value.clone()).unwrap();
+                assert!(saved.is_equippable(), "{body}/{style}");
+                assert_eq!(serde_json::to_value(&saved).unwrap(), value);
+                assert_eq!(serde_json::to_value(saved.public_cosmetics().unwrap()).unwrap(), value);
+            }
+        }
+    }
+
+    #[test]
+    fn eyebrow_adjustments_require_four_bounded_numbers() {
+        let base = json!({"id":"mara-vega","outfit":"dockwear","appearance":{
+            "hair":"natural","hair_color":"original","skin":"original","headwear":"none","color":"original",
+            "brow_adjustments":{"thickness":0,"height":0,"spacing":0,"curvature":0}
+        }});
+        for key in ["thickness", "height", "spacing", "curvature"] {
+            for invalid in [json!(-1.01), json!(1.01), json!("0"), json!(null)] {
+                let mut bad = base.clone();
+                bad["appearance"]["brow_adjustments"][key] = invalid;
+                if let Ok(choice) = serde_json::from_value::<CharacterChoice>(bad) {
+                    assert!(!choice.is_equippable());
+                    assert!(choice.public_cosmetics().is_none());
+                }
+            }
+            let mut missing = base.clone();
+            missing["appearance"]["brow_adjustments"].as_object_mut().unwrap().remove(key);
+            assert!(serde_json::from_value::<CharacterChoice>(missing).is_err());
+        }
+        for invalid in [json!(null), json!([0, 0, 0, 0])] {
+            let mut bad = base.clone();
+            bad["appearance"]["brow_adjustments"] = invalid;
+            assert!(serde_json::from_value::<CharacterChoice>(bad).is_err());
+        }
+        let mut extra = base;
+        extra["appearance"]["brow_adjustments"]["extra"] = json!(0);
+        assert!(serde_json::from_value::<CharacterChoice>(extra).is_err());
     }
 
     #[test]

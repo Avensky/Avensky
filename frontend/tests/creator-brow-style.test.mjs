@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { MeshStandardMaterial, ShaderLib } from "three";
 import { readFileSync } from "node:fs";
+import { browProfile, browTransform } from "../src/game/characters/browShape.ts";
 import { prepareBrowStyle } from "../src/game/characters/browStyle.ts";
 import { tintNativeIrisPixels } from "../src/game/characters/irisPigment.ts";
 
@@ -44,7 +45,13 @@ test("Vesper's painted brow responds to both controls without replacing her skin
   apply("straight");
   assert.ok(shader.uniforms.browStyleStrength.value < 0);
   assert.equal(shader.uniforms.bakedBrowTintStrength.value, 0);
+  apply("angled", "#633c80", { height: 1, thickness: -.5, spacing: -.3, curvature: -1 });
+  assert.ok(shader.uniforms.browCurve.value.y > 0 && shader.uniforms.browCurve.value.x < 0);
+  const size = shader.uniforms.browSize.value;
+  assert.ok(size.x < 1 && size.z > 0 && size.w < 0);
   apply(); assert.equal(shader.uniforms.browStyleStrength.value, 0);
+  assert.deepEqual(size.toArray(), [1, 0, 0, 0]);
+  assert.deepEqual(shader.uniforms.browCurve.value.toArray(), [0, 0, 0]);
   face.dispose();
 });
 
@@ -65,4 +72,16 @@ test("the 2D pigment chip leaves the same outer iris ring unchanged for every ti
   const sample = (image, x, y) => image.slice(4 * (y * width + x), 4 * (y * width + x) + 4);
   for (const [x, y] of [[0, 20], [39, 20], [20, 39], [20, 0]]) assert.deepEqual(sample(result, x, y), sample(original, x, y));
   assert.notDeepEqual(sample(result, 31, 20), sample(original, 31, 20));
+});
+
+test("every preset has a distinct profile and the lowest Straight brow eases clear of the eyelid", () => {
+  const shapes = catalog.brow_style.map(({ id }) =>
+    [.012, .025, .038, .05].map(x => browTransform(browProfile(id), x)));
+  assert.equal(new Set(shapes.map(profile => JSON.stringify(profile))).size, 9);
+  const low = { height: -1, curvature: -1, thickness: 1, spacing: -1 };
+  for (let x = .001; x <= .054; x += .001) {
+    const fitted = browTransform(browProfile("straight", low), x);
+    assert.ok(fitted.lift > -.0055 && x + fitted.shift > 0);
+    assert.ok(fitted.lift < browTransform(browProfile("straight", { ...low, height: -.9 }), x).lift);
+  }
 });

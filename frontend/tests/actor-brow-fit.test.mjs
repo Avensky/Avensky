@@ -42,26 +42,31 @@ test("each style clears the front skin, preserving the lashes, free strands and 
   assert.equal(one.browMaterial, a.brow.material);
   assert.equal(a.brow.geometry, b.brow.geometry);
   assert.notEqual(a.brow.geometry, c.brow.geometry);
-  assert.equal(strand.hasAttribute("browFit"), false);
-  const fit = a.brow.geometry.getAttribute("browFit");
-  assert.deepEqual([...fit.array.slice(4, 8)], [0, 0, 0, 0]);
-  assert.equal(fit.getY(2), 0);
-  assert.ok(c.brow.geometry.getAttribute("browFit").getY(0) > fit.getY(0) + .004);
+  const original = a.brow.geometry;
+  assert.equal(original.getAttribute("position").getZ(2), strand.getAttribute("position").getZ(2));
+  assert.ok(c.brow.geometry.getAttribute("position").getZ(0) > original.getAttribute("position").getZ(0) + .004);
   const select = prepareBrowStyle([a.brow.material], true, false, one.browMaterial);
   const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader };
   a.brow.material.onBeforeCompile(shader, null);
-  assert.match(shader.vertexShader, /attribute vec4 browFit/);
-  assert.ok(shader.vertexShader.indexOf("transformed.z +=") < shader.vertexShader.indexOf("#include <skinning_vertex>"));
-  for (const [style, channel] of [["natural", 1], ["arched", 2], ["straight", 3]]) {
+  // Skinned and shadow passes see the same geometry, with no second shader offset.
+  assert.equal(shader.vertexShader, ShaderLib.standard.vertexShader);
+  for (const style of ["original", "arched", "straight", "rounded", "angled", "lifted", "tapered", "bold", "slim"]) {
     select(style);
-    const lift = shader.uniforms.browStyleStrength.value * fit.getX(0);
-    const gap = .099 + fit.array[channel] - (.1 + .5 * lift);
-    assert.ok(gap > .0007 && gap < .001, style);
+    one.apply(undefined, style);
+    const fitted = a.brow.geometry.getAttribute("position");
+    const lift = fitted.getY(0) - 1.56;
+    const gap = fitted.getZ(0) - (.1 + .5 * lift);
+    assert.ok(gap > .0007 && gap < .0011, style);
+    assert.deepEqual([...fitted.array.slice(3, 6)], [...strand.getAttribute("position").array.slice(3, 6)]);
+    if (style === "arched") assert.ok(Math.abs(lift - .0045) < 1e-6);
+    if (style === "straight") assert.ok(Math.abs(lift + .0035) < 1e-6);
   }
+  one.apply();
+  assert.equal(a.brow.geometry, original);
   let disposed = 0;
   a.brow.geometry.addEventListener("dispose", () => disposed++);
   one.apply("hooded");
-  assert.ok(a.brow.geometry.hasAttribute("browFit"));
+  assert.ok(a.brow.geometry.getAttribute("position").getZ(0) > .1);
   assert.notEqual(a.brow.geometry, b.brow.geometry);
   assert.equal(disposed, 0);
   two.dispose();
@@ -87,7 +92,7 @@ test("native blink and brow raise use independent morph indices without changing
   const { root, brow } = actor(skin, strands, true);
   brow.morphTargetInfluences[0] = .32;
   const eyes = prepareActorEyeShape(root, false, true);
-  assert.ok(brow.geometry.getAttribute("browFit").getY(0) > .0027);
+  assert.ok(brow.geometry.getAttribute("position").getZ(0) > .1037);
   assert.equal(brow.morphTargetInfluences[0], .32);
   eyes.dispose();
   assert.equal(brow.geometry, strands);
@@ -111,4 +116,50 @@ test("a low brow tip never enters the blink or eyelid morph on either villager o
     }
     eyes.dispose(); release();
   }
+});
+
+test("slider changes affect only the chosen actor, preserve eye geometry and reset without drift", () => {
+  const skin = forehead();
+  const source = new BufferGeometry().setAttribute("position", attr([
+    .031, 1.56, .099, .031, 1.566, .099, -.031, 1.56, .099, -.031, 1.566, .099,
+  ])).setAttribute("uv", new Float32BufferAttribute(new Float32Array(8).fill(.9), 2));
+  const a = actor(skin, source), b = actor(skin, source);
+  const [first, second] = [a, b].map(({ root }) => prepareActorEyeShape(root, true));
+  const neutral = { height: 0, thickness: 0, curvature: 0, spacing: 0 };
+  const original = b.brow.geometry;
+  first.apply("round", "bold");
+  const lids = a.face.geometry;
+  function adjust(patch) {
+    first.apply("round", "bold", { ...neutral, ...patch });
+    assert.equal(a.face.geometry, lids);
+    assert.equal(b.brow.geometry, original);
+    return a.brow.geometry.getAttribute("position");
+  }
+  const base = adjust({});
+  const tall = adjust({ height: 1 });
+  assert.ok(tall.getY(0) > base.getY(0) + .002);
+  const wide = adjust({ spacing: 1 });
+  assert.ok(wide.getX(0) > base.getX(0) && wide.getX(2) < base.getX(2));
+  const thin = adjust({ thickness: -1 });
+  assert.ok(thin.getY(1) < base.getY(1) && thin.getY(0) > base.getY(0));
+  assert.ok(adjust({ curvature: -1 }).getY(1) < base.getY(1));
+  assert.deepEqual([...adjust({}).array], [...base.array]);
+  first.apply();
+  assert.equal(a.brow.geometry, original);
+  first.dispose(); second.dispose();
+  assert.equal(a.brow.geometry, source);
+});
+
+test("a long card crossing a ridge clears the skin even when both endpoints already clear", () => {
+  const skin = new BufferGeometry().setAttribute("position", attr([
+    .020, 1.55, .09, .030, 1.55, .105, .030, 1.59, .105, .040, 1.55, .09,
+  ])).setIndex([0, 1, 2, 1, 3, 2]);
+  const source = new BufferGeometry().setAttribute("position", attr([
+    .024, 1.56, .100, .036, 1.56, .100, .024, 1.562, .100,
+  ]));
+  const a = actor(skin, source, true);
+  const eyes = prepareActorEyeShape(a.root, false, true);
+  const p = a.brow.geometry.getAttribute("position");
+  assert.ok((p.getZ(0) + p.getZ(1)) / 2 > .105);
+  eyes.dispose();
 });
