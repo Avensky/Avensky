@@ -148,6 +148,30 @@ test('both genders expose three supported looks that survive public hub validati
   }
 });
 
+test('both starter faces can combine lip, lid and cheek colors and remove just the blush', () => {
+  const { makeup, eyeshadow, blush } = catalog.CHARACTER_APPEARANCE_OPTIONS;
+  for (const [id, outfit] of [['mara-vega', 'dockwear'], ['jules-okafor', 'night-run']]) {
+    const face = overrides => catalog.characterLook({ id, outfit, appearance: {
+      ...catalog.characterAppearance(null), makeup: 'mocha', eyeshadow: 'champagne', eyeliner: 'azure', ...overrides,
+    } });
+    const previous = face({});
+    assert.equal(previous.blush, undefined);
+    assert.equal(previous.lipstick, makeup.find(option => option.id === 'mocha').color);
+    assert.equal(previous.eyeshadow, eyeshadow.find(option => option.id === 'champagne').color);
+    assert(catalog.characterMakeupOptions(id).some(option => option.id === 'mocha'));
+    for (const option of blush) {
+      const look = face({ blush: option.id });
+      if (option.id === 'none') assert.equal(look.blush, undefined);
+      else assert.match(look.blush, /^#[0-9a-f]{6}$/i);
+      assert.equal(look.blush, option.color);
+      assert.equal(look.lipstick, previous.lipstick);
+      assert.equal(look.eyeshadow, previous.eyeshadow);
+      assert.equal(look.appearance.eyeliner, 'azure');
+    }
+    assert.equal(face({ blush: 'unknown' }).blush, undefined);
+  }
+});
+
 test('fallback male previews disable unsupported Looks without resetting the saved face and react to the accepted body', async () => {
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const previous = new Map();

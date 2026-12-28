@@ -6,7 +6,7 @@ import "../welcome/characterCreator.css";
 import { CreatorColors } from "../welcome/CreatorColors";
 import { BrowPreview, CreatorBrows } from "../welcome/CreatorBrows";
 import { CreatorEyes } from "../welcome/CreatorEyes";
-import { creatorColorChannels, colorChannelLabels, type ColorChannel } from "../welcome/creatorColorChannels";
+import { creatorColorChannels, colorChannelLabels, isMakeupChannel, makeupChannels, type ColorChannel } from "../welcome/creatorColorChannels";
 import { useRookDorian } from "./rookVisualState";
 import { CreatorHairstyles } from "../welcome/CreatorHairstyles";
 import { CreatorOption } from "../welcome/CreatorOption";
@@ -119,6 +119,7 @@ export function WardrobeBody({ onRootBack, choice, baseChoice, onChange, disable
   const hairBase = look?.hair ?? DEFAULT_HAIR_PALETTE.base;
   const eyes = resolveEyeAppearance(appearance);
   const shownDye = (piece ? groom.pieces[piece] : undefined) ?? appearanceHairPalette(appearance);
+  const lipstick = characterMakeupValue(choice.id, appearance.makeup);
   const applied: Record<BodySection, AppliedValue> = {
     tattoo: { label: options.tattoo.find(item => item.id === (appearance.tattoo ?? "none"))?.label },
     hairstyle: { label: hairstylePreviewLabel(choice.id, appearance.hair) },
@@ -128,15 +129,16 @@ export function WardrobeBody({ onRootBack, choice, baseChoice, onChange, disable
     skin: { color: look?.skin, label: options.skin.find(item => item.id === appearance.skin)?.label },
     browStyle: { label: options.brow_style.find(item => item.id === (appearance.brow_style ?? "original"))?.label },
     brows: { color: look?.brow ?? hairBase, label: options.brow_color.find(item => item.id === (appearance.brow_color ?? "original"))?.label },
-    makeup: { label: (["makeup", "eyeshadow", "eyeliner"] as const).flatMap(key => {
-      const value = key === "makeup" ? characterMakeupValue(choice.id, appearance.makeup) : appearance[key];
+    makeup: { label: makeupChannels.flatMap(key => {
+      const value = key === "makeup" ? lipstick : appearance[key];
+      if (!value || value === "none" || (key === "makeup" && value === "rose")) return [];
       const items = key === "makeup" ? characterMakeupOptions(choice.id, value) : options[key];
-      return items.filter(item => item.id !== "none" && item.id !== "rose" && item.id === value).map(item => item.label);
+      return items.filter(item => item.id === value).map(item => colorChannelLabels[key] + " " + item.label);
     }).join(", ") || "No makeup" },
   };
   const channelTint: Partial<Record<ColorChannel, string>> = {
     base: shownDye?.base ?? hairBase, roots: shownDye?.roots ?? hairBase, highlights: shownDye?.highlights ?? hairBase,
-    tips: shownDye?.tips ?? hairBase, makeup: look?.lipstick, eyeshadow: look?.eyeshadow,
+    tips: shownDye?.tips ?? hairBase, makeup: look?.lipstick, eyeshadow: look?.eyeshadow, blush: look?.blush,
   };
   const colorChoice = piece ? { ...choice, appearance: { ...appearance,
     hair_palette: shownDye ?? { ...DEFAULT_HAIR_PALETTE,
@@ -179,7 +181,7 @@ export function WardrobeBody({ onRootBack, choice, baseChoice, onChange, disable
     </div> : chooseChannel && colorStep ? <div className="wardrobe-body-list">
       <div className="wardrobe-body-grid" data-controller-row data-controller-columns="auto" role="group" aria-label={title + " channels"}>
         {channels.map(key => <BodyTile key={key} feature={colorStep} channel={key} title={colorChannelLabels[key]} characterId={choice.id}
-          tint={channelTint[key]} option={key === "eyeliner" ? appearance.eyeliner : undefined}
+          tint={channelTint[key]} option={key === "makeup" ? lipstick : isMakeupChannel(key) ? appearance[key] ?? "none" : undefined}
           data-creator-channel={key} disabled={disabled} onPress={() => {
             focusTarget.current = selectedOption; setChannel(key);
           }} />)}

@@ -13,7 +13,7 @@ import { authoredEye } from "../characters/authoredEyes";
 import { assetAvailable } from "../../assets/runtimeAssets";
 import "./creatorColors.css";
 
-import { creatorColorChannels, colorChannelLabels as labels, type ColorChannel, type ColorStep } from "./creatorColorChannels";
+import { creatorColorChannels, isMakeupChannel, colorChannelLabels as labels, type ColorChannel, type ColorStep } from "./creatorColorChannels";
 
 type Swatch = { id: string; label: string; color?: string };
 const ponytailThemes = { ...BRAIDED_PONYTAIL_THEMES, ...HAIR_COLOR_THEMES };
@@ -47,7 +47,7 @@ export function CreatorColors({ step, choice, onChoice, busy, onContinue, wardro
   const mix = channel === "highlights" ? "highlightStrength" : channel === "tips" ? "tipBlend" : undefined;
   const mixLabel = channel === "highlights" ? "Highlight strength" : "Tip blend";
   let values: Swatch[], active: string, change: (option: Swatch) => Partial<CharacterAppearance>;
-  if (channel === "brow_color" || channel === "skin" || channel === "eye_color" || channel === "makeup" || channel === "eyeshadow" || channel === "eyeliner") {
+  if (channel === "brow_color" || channel === "skin" || channel === "eye_color" || isMakeupChannel(channel)) {
     active = channel === "makeup" ? characterMakeupValue(choice.id, appearance.makeup)
       : appearance[channel] ?? (channel === "brow_color" || channel === "skin" || channel === "eye_color" ? "original" : "none");
     // The catalog is identical in both surfaces. A missing staged texture stays

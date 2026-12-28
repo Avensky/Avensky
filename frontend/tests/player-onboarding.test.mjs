@@ -333,7 +333,10 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     assert.equal(activeStep(), "Makeup");
     assert.equal(previews.at(-1).creatorFrame, "makeup");
     await act(async () => panelAction("previous_option"));
-    assert.equal(activeChannel(), "Eyeliner");
+    assert.equal(activeChannel(), "Blush");
+    assert.equal(button("Bare").getAttribute("aria-pressed"), "true");
+    await select("Apricot");
+    assert.equal(previews.at(-1).choice.appearance.blush, "apricot");
     await act(async () => panelAction("next_option"));
     assert.equal(activeChannel(), "Lipstick");
     assert.equal(button("Bare").getAttribute("aria-pressed"), "true");
@@ -471,6 +474,7 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     assert.equal(fox.appearance.makeup, "black");
     assert.equal(fox.appearance.eyeshadow, "smoke");
     assert.equal(fox.appearance.eyeliner, "cat-eye");
+    assert.equal(fox.appearance.blush, "apricot");
     assert.equal(create.name,"Track Fox");
     assert.equal(create.style,"night-shift");
     assert.equal(create.body,"male");

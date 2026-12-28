@@ -202,6 +202,8 @@ pub struct CharacterAppearance {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     eyeliner: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    blush: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     face_shape: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     hair_palette: Option<HairPalette>,
@@ -413,6 +415,7 @@ impl CharacterChoice {
                 brow_color: look.brow_color.clone(), glasses: look.glasses.clone(),
                 tattoo: look.tattoo.clone(), makeup: look.makeup.clone(),
                 eyeshadow: look.eyeshadow.clone(), eyeliner: look.eyeliner.clone(),
+                blush: look.blush.clone(),
                 face_shape: look.face_shape.clone(), hair_palette: look.hair_palette.clone(),
                 hair_groom: look.hair_groom.clone(),
             }),
@@ -578,6 +581,7 @@ impl CharacterChoice {
                 ("makeup", appearance.makeup.as_deref()),
                 ("eyeshadow", appearance.eyeshadow.as_deref()),
                 ("eyeliner", appearance.eyeliner.as_deref()),
+                ("blush", appearance.blush.as_deref()),
                 ("face_shape", appearance.face_shape.as_deref()),
             ]
             .into_iter()
@@ -623,6 +627,27 @@ mod wardrobe_tests {
         let mut invalid = saved;
         invalid.outfit = "not-installed-in-the-catalog".into();
         assert!(invalid.public_cosmetics().is_none());
+    }
+
+    #[test]
+    fn blush_round_trips_independently_of_other_makeup() {
+        for (body, outfit) in [("mara-vega", "dockwear"), ("jules-okafor", "race-crew")] {
+            let mut entry = json!({"id":body,"outfit":outfit,"appearance":{
+                "hair":"natural","hair_color":"original","skin":"original","headwear":"none","color":"original",
+                "makeup":"mocha","eyeshadow":"champagne","eyeliner":"kohl"
+            }});
+            for shade in ["peach", "rose", "apricot", "berry", "terracotta", "mauve", "none"] {
+                entry["appearance"]["blush"] = json!(shade);
+                let saved: CharacterChoice = serde_json::from_value(entry.clone()).unwrap();
+                assert!(saved.is_equippable(), "{body}/{shade}");
+                assert_eq!(serde_json::to_value(&saved).unwrap(), entry);
+                assert_eq!(serde_json::to_value(saved.public_cosmetics().unwrap()).unwrap(), entry);
+            }
+            entry["appearance"]["blush"] = json!("champagne");
+            let invalid: CharacterChoice = serde_json::from_value(entry).unwrap();
+            assert!(!invalid.is_equippable());
+            assert!(invalid.public_cosmetics().is_none());
+        }
     }
 
     #[test]

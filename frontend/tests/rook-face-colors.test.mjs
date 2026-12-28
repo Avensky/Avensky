@@ -3,12 +3,13 @@ import test from "node:test";
 import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Texture } from "three";
 import { createServer } from "vite";
 
-let vite, face, catalog;
+let vite, face, villager, catalog;
 test.before(async () => {
   vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false },
     optimizeDeps: { noDiscovery: true, include: [] }, appType: "custom", logLevel: "error",
     define: { __STAGING_ASSET_RELEASE__: "null", __ROOK_DORIAN_ENABLED__: "true" } });
   face = await vite.ssrLoadModule("/src/game/characters/rookFaceColors.ts");
+  villager = await vite.ssrLoadModule("/src/game/characters/villagerFace.ts");
   catalog = await vite.ssrLoadModule("/src/game/characters/characterCatalog.ts");
 });
 test.after(async () => { await vite?.close(); });
@@ -46,7 +47,7 @@ test("native makeup composes with actor-owned skin effects and keeps authored te
     const untouchedTeeth = a.teeth.onBeforeCompile;
     a.apply(look({ makeup: "red", eyeshadow: "copper", eyeliner: "cat-eye", brow_color: "blond" }));
     assert.equal(a.shader.uniforms.existingActorSetting.value, 7);
-    assert.match(a.owned.customProgramCacheKey(), /^existing-native-skin\|rook-native-makeup-v1$/);
+    assert.match(a.owned.customProgramCacheKey(), /^existing-native-skin\|rook-native-makeup-v2$/);
     assert(a.shader.uniforms.rookLipStrength.value > 0);
     assert(a.shader.uniforms.rookShadowStrength.value > 0);
     assert.equal(a.shader.uniforms.rookLinerStyle.value, 2);
@@ -101,15 +102,52 @@ test("brows select a visible pigment once, match hair, and reset the authored ti
 test("native face pigment uniforms are isolated between live actors", () => {
   const a = setup(), b = setup();
   try {
-    a.apply(look({ makeup: "red", eyeliner: "classic", brow_color: "copper" }));
-    b.apply(look({ makeup: "plum", eyeshadow: "slate", brow_color: "ash" }));
+    a.apply(look({ makeup: "red", eyeliner: "classic", brow_color: "copper", blush: "peach" }));
+    b.apply(look({ makeup: "plum", eyeshadow: "slate", brow_color: "ash", blush: "mauve" }));
+    assert.notStrictEqual(a.shader.uniforms.blushPigment.value, b.shader.uniforms.blushPigment.value);
     assert.notStrictEqual(a.shader.uniforms.rookLipStrength, b.shader.uniforms.rookLipStrength);
     assert.notStrictEqual(a.browShader.uniforms.rookBrowPigment.value, b.browShader.uniforms.rookBrowPigment.value);
     const otherLip = b.shader.uniforms.rookLipPigment.value.clone();
     a.apply(look({ makeup: "none", eyeliner: "none" }));
     assert.equal(a.shader.uniforms.rookLipStrength.value, 0);
+    assert.equal(a.shader.uniforms.blushStrength.value, 0);
+    assert(b.shader.uniforms.blushStrength.value > 0);
     assert(b.shader.uniforms.rookLipStrength.value > 0);
     assert(b.shader.uniforms.rookLipPigment.value.equals(otherLip));
     assert.equal(b.browShader.uniforms.rookBrowStrength.value, 1);
   } finally { a.close(); b.close(); }
+});
+
+test("Dorian, Vesper and fallback skin support independent blush and eyeliner changes", () => {
+  const liners = ["none", "classic", "cat-eye", "graphic", "flick", "kohl", "azure"];
+  for (const rig of ["dorian", "vesper", "fallback"]) {
+    const native = rig === "dorian";
+    const skin = new MeshStandardMaterial({ name: native ? "Rook_SkinFace" : "MAT_SkinFace" });
+    const mesh = new Mesh(undefined, skin);
+    const apply = native ? face.prepareRookFaceColors(mesh) : villager.prepareVillagerFaceColors([skin], rig === "vesper");
+    try {
+      const shader = { uniforms: {}, vertexShader: "#include <begin_vertex>", fragmentShader: "#include <map_fragment>" };
+      skin.onBeforeCompile(shader);
+      const { blushStrength, blushPigment, rookLinerStyle, linerStyle } = shader.uniforms;
+      const liner = native ? rookLinerStyle : linerStyle;
+      const version = skin.version;
+      for (const option of catalog.CHARACTER_APPEARANCE_OPTIONS.blush) {
+        for (const [index, eyeliner] of liners.entries()) {
+          const appearance = { ...catalog.characterAppearance(null), blush: option.id, eyeliner };
+          const choice = rig === "vesper" ? catalog.DEFAULT_CHARACTER : { id: "jules-okafor", outfit: "night-run" };
+          apply(catalog.characterLook({ ...choice, appearance }));
+          assert.equal(liner.value, index);
+          assert.equal(blushStrength.value > 0, option.id !== "none");
+          if (option.color) assert(blushPigment.value.equals(new Color(option.color)));
+        }
+      }
+      apply(look({ blush: "none", eyeliner: "azure" }));
+      assert.equal(blushStrength.value, 0);
+      assert.equal(liner.value, 6);
+      apply(look({ blush: "unknown", eyeliner: "unknown" }));
+      assert.equal(blushStrength.value, 0);
+      assert.equal(liner.value, 0);
+      assert.equal(skin.version, version, "pigment changes reuse the compiled material");
+    } finally { apply.dispose(); mesh.geometry.dispose(); skin.dispose(); }
+  }
 });

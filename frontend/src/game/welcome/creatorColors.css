@@ -18,6 +18,16 @@
 }
 .creator-color-channels .menu-secondary-hint { padding-inline: 2px; }
 .creator-color-channels .menu-secondary-hint:empty { display: none; }
+.creator-panel[data-creator-step="makeup"] { container-type: inline-size; }
+@container (max-width: 300px) {
+  .creator-panel[data-creator-step="makeup"] .creator-color-channels { --secondary-tab-padding: 4px 2px; }
+  /* Keep both controller hints beside the choices on narrow screens. */
+  .creator-panel[data-creator-step="makeup"] .creator-color-channels:has(.menu-secondary-hint:not(:empty)) {
+    display: grid; grid-template-columns: auto 1fr 1fr auto;
+  }
+  .creator-color-channels .menu-secondary-hint:first-child { grid-area: 1 / 1 / 3 / 2; }
+  .creator-color-channels .menu-secondary-hint:last-child { grid-area: 1 / 4 / 3 / 5; }
+}
 
 /* One card layout is used by creation and Wardrobe. Labels remain visible on
    touch/controller surfaces; texture previews do not create a WebGL canvas. */
