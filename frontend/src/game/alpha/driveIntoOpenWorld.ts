@@ -86,6 +86,14 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
         // Only a matching server acknowledgement can identify the actual start.
         const confirmed = origin ? { ...target, origin } : target;
         if (origin) cinematic?.commit(confirmed);
+        if (origin && !roadView && !stagingRoadViewRequested()) {
+          const map = useWorldStore.getState().map;
+          if (map?.combat_world_id === world.id) {
+            void import("../modes/preloadWorldApproach").then(runtime => {
+              if (useWorldStore.getState().map === map) runtime.preloadDepartureHome(map, origin);
+            }).catch(() => { /* Optional art can retry in the world renderer. */ });
+          }
+        }
         onManualSpawn?.(confirmed);
       },
     }) === true;

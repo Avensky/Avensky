@@ -348,6 +348,7 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
             return Err("Candidate anchor lacks native surface support".into());
         }
     }
+    world.native_mixed_ground = true;
     Ok((world, room))
 }
 impl MixedRoom {
@@ -741,6 +742,7 @@ mod tests {
         assert_eq!(room.installation()["resident_cells"], keys.len());
         assert!(room.admit_vehicle("brz", 1).is_ok());
         assert!(room.admit_vehicle("brz", 2).is_err());
+        assert!(world.native_mixed_ground);
         let ray = Ray::new(point![100., 3., 100.], -Vector::y());
         assert!(
             world

@@ -49,3 +49,10 @@ test("mark only the designated garage bays and give the driver's direction from 
   assert.equal(relativePosition(pins[0], { x: 0, z: -1609 }, true), "1.0 mi N");
   assert.equal(relativePosition(pins[0], pins[0], true), "Here");
 });
+
+test("garage pins use the same fixed grid origin as the parking service", () => {
+  const map = { layout: {kind: "fixed_grid", origin: [2, -3]}, cell: [30,20],
+    authored_layout: {objects: [{id: "residence-logan-home-bay", position: [10,0,9]}]} };
+  const [home] = residentialPins(map);
+  assert.deepEqual([home.x,home.z], [70,-51]);
+});

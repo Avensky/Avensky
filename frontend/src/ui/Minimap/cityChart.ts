@@ -5,10 +5,13 @@ export type CityMark = CityPoint & { name: string };
 export const cityFreeDrive = (id: string | undefined, match: boolean) => id === "binational_practice" && !match;
 
 export function residentialPins(map: MapSnapshot): CityMark[] {
+  const anchor = map.layout?.kind === "fixed_grid" ? map.layout.origin : undefined;
+  const dx = anchor ? anchor[0] * map.cell[0] : 0;
+  const dz = anchor ? anchor[1] * map.cell[1] : 0;
   return (map.authored_layout?.objects ?? []).flatMap(item => {
     const name = item.id === "residence-logan-home-bay" ? "Barrio Logan" :
       item.id === "residence-imperial-beach-bay" ? "Imperial Beach" : null;
-    return name ? [{ name, x: item.position[0], z: item.position[2] }] : [];
+    return name ? [{ name, x: item.position[0] + dx, z: item.position[2] + dz }] : [];
   });
 }
 
