@@ -1,4 +1,5 @@
 import { Float32BufferAttribute, MathUtils, SkinnedMesh, Vector3, type BufferGeometry, type Object3D } from "three";
+import { prepareBrowFit } from "./browFit";
 import { driverEyeFit } from "./driverFaceRig";
 import { acquireSharedFaceGeometry } from "./sharedFaceGeometry";
 
@@ -9,6 +10,7 @@ type Channels = { left?: number; right?: number; both?: number; squintLeft?: num
 function lidGeometry(source: BufferGeometry, fit: Fit, channels: Channels, shape: Shape, native: boolean, lash: boolean) {
   const geometry = source.clone();
   const positions = source.getAttribute("position");
+  const strandUv = lash && !native && source.getAttribute("uv");
   geometry.morphTargetsRelative = true;
   // Skin and lashes use each rig's own path to full closure. Concentrate Round
   // above the pupil and Hooded farther along the upper lid, retaining both corners.
@@ -20,6 +22,7 @@ function lidGeometry(source: BufferGeometry, fit: Fit, channels: Channels, shape
     const rest = new Float32BufferAttribute(new Float32Array(positions.count * 3), 3);
     rest.name = "creator-eyelid-fit";
     for (let i = 0; i < positions.count; i++) {
+      if (strandUv && strandUv.getX(i) >= .8) continue;
       base.fromBufferAttribute(positions, i);
       const left = base.x > 0;
       const side = Math.abs(base.x) - fit.x;
@@ -57,7 +60,7 @@ function lidGeometry(source: BufferGeometry, fit: Fit, channels: Channels, shape
 
 /** Switch immutable fitted geometry on shape edits; every actor keeps its
  * current animation weights, texture maps and geometry lease independently. */
-export function prepareActorEyeShape(root: Object3D, female: boolean) {
+export function prepareActorEyeShape(root: Object3D, female: boolean, dorian = false) {
   const fit = driverEyeFit(root, female);
   const parts: { mesh: SkinnedMesh; source: BufferGeometry; native: boolean; lash: boolean; channels: Channels; count: number; release?: () => void }[] = [];
   root.traverse(mesh => {
@@ -75,10 +78,14 @@ export function prepareActorEyeShape(root: Object3D, female: boolean) {
     if (!source.getAttribute("position") || (count && !source.morphTargetsRelative)) return;
     parts.push({ mesh, source, native, lash: name === "Rook_Lashes" || name === "MAT_LashBrow", channels, count });
   });
+  // A lid edit replaces both the forehead and the shared lash/brow mesh.
+  // Fit against the selected eyelids, including portraits without blink targets.
+  let brows = prepareBrowFit(root, dorian);
   let current: Shape | undefined;
   function apply(value?: string) {
     const shape = value === "round" || value === "hooded" ? value : undefined;
     if (shape === current) return;
+    brows?.dispose();
     current = shape;
     for (const part of parts) {
       const { mesh, source, native, lash, channels, count } = part;
@@ -96,6 +103,16 @@ export function prepareActorEyeShape(root: Object3D, female: boolean) {
       }
       old?.();
     }
+    brows = prepareBrowFit(root, dorian);
   }
-  return { apply, dispose: () => apply() };
+  function dispose() {
+    brows?.dispose();
+    for (const { mesh, source, count, release } of parts) {
+      if (!release) continue;
+      mesh.geometry = source;
+      if (mesh.morphTargetInfluences) mesh.morphTargetInfluences.length = count;
+      release();
+    }
+  }
+  return { apply, browMaterial: brows?.material, dispose };
 }

@@ -263,6 +263,7 @@ export function addVillagerFaceShapes(root: Object3D, female = true, animate = t
     const material = mesh.material.name;
     const skin = material === "MAT_SkinFace";
     const lash = material === "MAT_LashBrow";
+    const strandUv = lash && mesh.geometry.getAttribute("uv");
     const eye = material === "MAT_Cornea" || material === "MAT_Eyes";
     const details = material === "MAT_Details";
     const alternative = female && skin;
@@ -316,6 +317,8 @@ export function addVillagerFaceShapes(root: Object3D, female = true, animate = t
             * softBand(Math.abs(y - fit.y - .017), .005, .026);
           brow[offset + 1] = .008 * eyebrow * eyeWidth * front;
         }
+        // The outer brow overlaps the lid mask in Y, especially on the male rig.
+        if (strandUv && strandUv.getX(i) >= .8) continue;
         const eyeball = eye || (details && y > fit.y - .018);
         const lid = eyeWidth * softBand(Math.abs(y - fit.y + .003), .012, .024) * front;
         if (eyeball || skin || lash) {

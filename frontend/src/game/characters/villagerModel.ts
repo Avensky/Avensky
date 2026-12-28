@@ -215,7 +215,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   root.userData.skirtHandRoom = skirtRoom;
   const releaseFaceShapes = rookDorian ? addRookFaceShapes(root) : addVillagerFaceShapes(root, female, animateFace);
   const faceLook = prepareVillagerFaceLook(root);
-  const eyeShape = prepareActorEyeShape(root, female);
+  const eyeShape = prepareActorEyeShape(root, female, Boolean(rookDorian));
   const applyFaceLook = (shape?: string, eyes?: string) => { faceLook(shape); eyeShape.apply(eyes); };
   const wardrobe = prepareWardrobe(root);
   const trialGarments = female ? prepareWardrobeGarments(root, garments, fullBody, detachedCorset, removedClothing) : undefined;
@@ -243,7 +243,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   }
   const disposeVillageNeckBows = female ? prepareVillageNeckBows(root) : undefined;
   const applyFaceColors = rookDorian ? prepareRookFaceColors(root) : prepareVillagerFaceColors(materials.values(), female);
-  const applyBrowStyle = prepareBrowStyle(materials.values(), female, Boolean(rookDorian));
+  const applyBrowStyle = prepareBrowStyle(materials.values(), female, Boolean(rookDorian), eyeShape.browMaterial);
   const curlyScalp = fittedHair?.userData.curlyScalp as string | undefined;
   const locs = fittedHair?.name === "RCut_08";
   const face = (locs || curlyScalp || fittedHair?.name === "Space_Buns")
