@@ -940,7 +940,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.equal(document.activeElement.dataset.bodySection, 'hair');
     await body.open('makeup');
     assert.deepEqual([...document.querySelectorAll('[data-creator-channel]')].map(node => node.getAttribute('aria-label')),
-      ['Lipstick', 'Eyeshadow', 'Eyeliner']);
+      ['Lipstick', 'Eyeshadow', 'Eyeliner', 'Blush']);
     const beforeBrowsing = drafts.at(-1);
     await click('[data-creator-channel=eyeliner]');
     assert(find('[data-color-field=eyeliner]'));
@@ -954,6 +954,13 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.equal(preview.getState().camera, 'Makeup');
     await move('back');
     assert.equal(document.activeElement.dataset.creatorChannel, 'eyeliner');
+    await click('[data-creator-channel=blush]');
+    assert.equal(find('[data-creator-option=none]').getAttribute('aria-pressed'), 'true');
+    await click('[data-creator-option=apricot]');
+    assert.equal(drafts.at(-1).appearance.blush, 'apricot');
+    assert.equal(drafts.at(-1).appearance.eyeliner, 'cat-eye');
+    await move('back');
+    assert.equal(document.activeElement.dataset.creatorChannel, 'blush');
     await move('back');
     assert.equal(document.activeElement.dataset.bodySection, 'makeup');
     await body.pick('hairstyle', 'Space_Buns');

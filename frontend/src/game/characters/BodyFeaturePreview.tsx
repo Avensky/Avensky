@@ -16,6 +16,7 @@ type Feature = "hairstyle" | "hair" | "eyes" | "makeup" | "skin" | "brows";
 type Sheet = { src: string; columns: number; rows: number };
 type Cell = { sheet: Sheet; index: number; reference?: string };
 const overviewSheet = { src: overview, columns: 3, rows: 2 };
+const rookPhotoSheet = { src: rookPhotos, columns: 3, rows: 2 };
 const hairSheet = { src: hair, columns: 2, rows: 2 };
 const skinSheet = { src: complexion, columns: 3, rows: 1 };
 const tattooSheet = { src: tattoo, columns: 2, rows: 1 };
@@ -53,8 +54,17 @@ function rookCell(feature: keyof typeof rookOverview, channel?: string, option?:
   return { sheet: rookSheet, index, reference };
 }
 
-// Paths follow the lash line of the eyeliner photograph, in its native cell coordinates.
+// New styles use the bare liner cell on Rook. Coordinates follow each atlas's own lash line.
+const linerColors: Record<string, string> = { flick: "#3f2216", kohl: "#161218", azure: "#205dbb" };
+const rookLiners: Record<string, string> = {
+  flick: "M77 106 Q97 71 168 84 Q193 88 208 75 Q194 95 165 87 Q102 74 77 106Z",
+  kohl: "M77 106 Q98 65 164 79 Q181 83 190 91 Q179 111 149 114 Q113 117 77 106 Q135 119 173 102 L181 91 Q126 68 77 106Z",
+  azure: "M77 106 Q101 66 164 79 Q199 89 222 64 Q204 96 178 93 Q121 69 77 106Z",
+};
 const liners: Record<string, string> = {
+  flick: "M71 128 Q121 76 164 106 Q189 124 193 124 Q203 124 214 114 Q204 130 191 129 Q133 69 71 128Z",
+  kohl: "M71 128 Q117 74 165 102 Q183 113 197 130 Q161 158 71 128 Q151 148 184 130 Q135 78 71 128Z",
+  azure: "M71 128 Q117 76 164 102 Q188 121 194 121 Q210 119 230 98 Q211 133 191 133 Q133 76 71 128Z",
   classic: "M71 128 Q120 78 165 107 Q181 116 193 131 Q182 117 160 109 Q121 88 71 128Z",
   "cat-eye": "M71 128 Q117 78 162 104 Q184 119 192 124 Q205 126 226 105 Q210 132 193 133 Q174 113 156 108 Q120 89 71 128Z",
   graphic: "M71 128 Q117 78 162 104 Q184 119 192 124 Q205 126 226 103 Q210 132 193 133 Q174 113 156 108 Q120 89 71 128Z M159 141 Q190 146 214 127 Q192 153 166 147Z",
@@ -82,17 +92,21 @@ export function BodyFeaturePreview({ feature, channel, tint, option, palette, ch
   if (channel && feature === "eyes" && characterId === ROOK_ID) return <NativeEyePreview id={option ?? "original"} color={tint} wardrobe />;
   const { sheet, index, reference }: Cell = feature === "tattoo"
     ? { sheet: tattooSheet, index: option === "none" ? 0 : 1 }
-    : characterId === ROOK_ID && !channel ? { sheet: { src: rookPhotos, columns: 3, rows: 2 }, index: rookPhotoIndex[feature] }
+    : channel === "blush" ? characterId === ROOK_ID
+      ? { sheet: rookPhotoSheet, index: rookPhotoIndex.skin } : { sheet: overviewSheet, index: overviewIndex.makeup }
+    : characterId === ROOK_ID && !channel ? { sheet: rookPhotoSheet, index: rookPhotoIndex[feature] }
     : characterId === ROOK_ID && feature !== "eyes" ? rookCell(feature, channel, option)
     : (channel && pigments[channel]) || { sheet: overviewSheet, index: overviewIndex[feature] };
   const x = index % sheet.columns * 256, y = Math.floor(index / sheet.columns) * 192;
-  const liner = sheet !== rookSheet && channel === "eyeliner" && option && liners[option];
+  const liner = channel === "eyeliner" && option ? (sheet === rookSheet ? rookLiners : liners)[option] : undefined;
   return <svg className="wardrobe-feature-preview" data-body-preview={feature} aria-hidden="true" focusable="false"
     width="100%" height="100%" viewBox={x + " " + y + " 256 192"} preserveAspectRatio="xMidYMid slice"
     style={{ display: "block", pointerEvents: "none" }}>
     {reference && <rect x={x} y={y} width="256" height="192" fill={tint || reference} />}
     {channel === "presets" && palette && <PresetPigment x={x} y={y} palette={palette} />}
     <image href={sheet.src} width={sheet.columns * 256} height={sheet.rows * 192} />
-    {liner && <path transform={"translate(" + x + " " + y + ")"} d={liner} fill="#201b1b" />}
+    {channel === "blush" && tint && <ellipse rx="53" ry="23" fill={tint} opacity=".6" style={{ filter: "blur(12px)" }}
+      transform={sheet === rookPhotoSheet ? "translate(356 260) rotate(16)" : "translate(139 304) rotate(-17)"} />}
+    {liner && option && <path transform={"translate(" + x + " " + y + ")"} d={liner} fill={linerColors[option] ?? "#201b1b"} />}
   </svg>;
 }

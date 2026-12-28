@@ -131,15 +131,16 @@ test("male and female creation share the wardrobe's labeled appearance previews,
         ["Skin tone", "skin", "skin", "pearl"],
         ["Eyes", "brows", "brow_color", "blond"],
         ["Eyes", "eyes", "eye_type", "dorian-eye-16"],
-        ["Makeup", "makeup", "makeup", "berry"],
-        ["Makeup", "makeup", "eyeshadow", "copper"],
-        ["Makeup", "makeup", "eyeliner", "cat-eye"],
+        ["Makeup", "makeup", "makeup", "mocha"],
+        ["Makeup", "makeup", "eyeshadow", "champagne"],
+        ["Makeup", "makeup", "eyeliner", "azure"],
+        ["Makeup", "makeup", "blush", "rose"],
       ];
       const inventories = new Map();
       for (const [label, , channel, value] of selections) {
         await jump(label);
         if (label === "Eyes") await tap(section(channel));
-        if (channel === "eyeshadow" || channel === "eyeliner") {
+        if (label === "Makeup" && channel !== "makeup") {
           await tap(document.querySelector(`.creator-color-channels [data-creator-channel="${channel}"]`));
         }
         inventories.set(channel, snapshot(channel));
@@ -150,6 +151,20 @@ test("male and female creation share the wardrobe's labeled appearance previews,
           assert.deepEqual(new Set(inventories.get(channel).map(item => item.id)),
             new Set(["original", "rook-native", "vesper-native", ...authoredEyes]), `${body} offers both named native eyes and all 18 authored types`);
           assert.ok(option(channel, "original"), "the original character eyes stay available");
+        }
+        if (channel === "eyeliner") {
+          const liner = id => option(channel, id).querySelector("[data-body-preview] path");
+          assert.equal(liner("none"), null);
+          assert.equal(new Set(["kohl", "flick", "azure"].map(id => liner(id).getAttribute("d"))).size, 3);
+          assert.equal(liner("azure").getAttribute("fill"), "#205dbb");
+        }
+        if (channel === "blush") {
+          assert.equal(option(channel, "none").getAttribute("aria-pressed"), "true", "old looks start bare");
+          assert.equal(option(channel, "none").querySelector("ellipse"), null);
+          for (const id of ["peach", "rose", "apricot", "berry", "terracotta", "mauve"]) {
+            const tile = option(channel, id);
+            assert.ok(tile.querySelector("[data-body-preview] ellipse") && tile.querySelector(".creator-appearance-color"));
+          }
         }
         await tap(option(channel, value));
         if (channel === "eye_type") Object.assign(expected.appearance, eyeAppearancePatch(expected.appearance, channel, value));
@@ -165,6 +180,7 @@ test("male and female creation share the wardrobe's labeled appearance previews,
 
       const dress = wardrobe(create.state.choice);
       await render(dress.element);
+      assert.match(document.querySelector('[data-body-section="makeup"]').getAttribute("aria-description"), /Blush Rose/);
       for (const [, section, channel, value] of selections) {
         const before = dress.state.changes.length;
         await tap(document.querySelector(`[data-body-section="${section}"]`));

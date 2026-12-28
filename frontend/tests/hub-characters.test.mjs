@@ -71,6 +71,26 @@ test("hub cosmetics validate atomically and survive the real transport lifecycle
         assert.equal(payload(bad), undefined);
       }
     });
+    await t.test("both actors keep independent makeup through local saves, outfits and the hub", async () => {
+      const { writeLocalCharacter, readLocalCharacter } = await vite.ssrLoadModule("/src/game/characters/deviceCharacter.ts");
+      const { readLocalOutfits, writeLocalOutfit } = await vite.ssrLoadModule("/src/game/characters/localOutfits.ts");
+      for (const [id, outfit] of [["mara-vega", "dockwear"], ["jules-okafor", "race-crew"]]) {
+        const appearance = { hair: "natural", hair_color: "original", skin: "original", headwear: "none", color: "original",
+          makeup: "mocha", eyeshadow: "champagne", eyeliner: "azure" };
+        const packet = character => identities(1, [{ id: "owner", character }]);
+        for (const look of [appearance, { ...appearance, blush: "terracotta" }, { ...appearance, blush: "none" }]) {
+          const choice = { id, outfit, appearance: look };
+          writeLocalCharacter(choice);
+          assert.deepEqual(readLocalCharacter(), choice);
+          writeLocalOutfit(id, choice);
+          assert.deepEqual(readLocalOutfits()[id], choice);
+          assert.deepEqual(decodeHubCharacters(packet(choice), 7)?.characters.owner, choice);
+        }
+        for (const blush of ["champagne", "#bb5566", {}, null]) {
+          assert.equal(decodeHubCharacters(packet({ id, outfit, appearance: { ...appearance, blush } }), 7), null);
+        }
+      }
+    });
     await t.test("only Tied Locs can use the same male export on Vesper", () => {
       const withCut = hair => identities(1, [{ id: "owner", character: { ...look,
         appearance: { ...look.appearance, hair, hair_groom: undefined } } }]);
