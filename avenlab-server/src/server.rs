@@ -806,7 +806,7 @@ impl Server {
             | "rookie_cup_invite" | "rookie_cup_accept" | "rookie_cup_decline") {
             return self.handle_team_race(player, action, &value).await;
         }
-        if matches!(action, "parking_get" | "parking_reserve" | "parking_return" | "parking_release") {
+        if matches!(action, "parking_get" | "parking_reserve" | "parking_return" | "parking_release" | "residence_grant" | "residence_revoke") {
             return self.handle_parking(player, action, &value).await;
         }
         if matches!(action, "uri_get" | "uri_talk" | "uri_accept" | "uri_cancel") {
@@ -820,6 +820,7 @@ impl Server {
                 .to_string()
         };
         let result = match action {
+            "residence_get" | "residence_move" => return self.personal_residence(player, action, &value).await,
             "garage_layout_get" | "garage_layout_save" => return self.personal_garage(player, action, &value).await,
             "character_create" | "character_create_styled" | "character_select" | "character_delete" | "character_voice_equip" => self.handle_character_slots(player, &value).await?,
             "roster_save" | "world_approve" | "world_set_main" => self.author(player, action, &value).await?,
