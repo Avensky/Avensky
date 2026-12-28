@@ -34,3 +34,25 @@ export function resolveAssetUrl(
   // The release ID already versions caches. Discard legacy per-model query stamps.
   return ASSET_ROUTE + "/" + release.id + path.split("/").map(encodeURIComponent).join("/");
 }
+
+// The page and portrait worker both embed the staging index. Store each
+// directory once, then restore exact lookup keys without widening access.
+export type PackedAssetRelease = { id: string; directories: Record<string, string[]> };
+
+export function packAssetPaths(id: string, paths: string[]): PackedAssetRelease {
+  const directories: Record<string, string[]> = Object.create(null);
+  for (const path of paths) {
+    const offset = path.lastIndexOf("/") + 1;
+    (directories[path.slice(0, offset)] ??= []).push(path.slice(offset));
+  }
+  return { id, directories };
+}
+
+export function unpackAssetPaths(release: PackedAssetRelease | AssetRelease | null): AssetRelease | null {
+  if (!release || "paths" in release) return release;
+  const paths: Record<string, true> = Object.create(null);
+  for (const [directory, names] of Object.entries(release.directories)) {
+    for (const name of names) paths[directory + name] = true;
+  }
+  return { id: release.id, paths };
+}

@@ -82,3 +82,19 @@ test('sector decoder preserves position, winding and rejects invalid face indice
   assert.throws(()=>decodeSector(bytes),/face/);
   assert.throws(()=>decodeSector(bytes.slice(0,22)),/bounds/);
 });
+
+test('the compact staging index preserves every approved path and rejects unlisted neighbors', async () => {
+  const {packAssetPaths,unpackAssetPaths,resolveAssetUrl,hasAssetUrl} = await import('../src/assets/assetPaths.ts');
+  const {readFileSync} = await import('node:fs');
+  const catalog = JSON.parse(readFileSync(new URL('../scripts/staging-point-loma-room.json', import.meta.url)));
+  const paths = [...Object.keys(catalog), '/models/car/Body A.glb', '/textures/car/color.png'];
+  const packed = packAssetPaths('road', paths);
+  const decoded = unpackAssetPaths(JSON.parse(JSON.stringify(packed)));
+  assert.deepEqual(Object.keys(decoded.paths).sort(), [...paths].sort());
+  assert.equal(resolveAssetUrl('/models/car/Body A.glb?t=2',decoded), '/__staging-assets/road/models/car/Body%20A.glb');
+  assert.equal(hasAssetUrl('/models/regional-surface/'+id('0')+'.bin',decoded),false);
+  assert.equal(hasAssetUrl('/models/car/../body.glb',decoded),false);
+  assert.equal(unpackAssetPaths(decoded),decoded);
+  assert.equal(unpackAssetPaths(null),null);
+  assert.ok(JSON.stringify(packed).length < JSON.stringify(decoded).length);
+});

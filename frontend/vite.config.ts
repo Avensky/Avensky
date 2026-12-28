@@ -16,7 +16,7 @@ import { cacheStagingReact } from "./scripts/staging-react-cache.mts";
 import { prepareBuild } from "./scripts/prepare-build.mjs";
 import { prepareRadio } from "./scripts/prepare-radio.mjs";
 import { publicRoot, releaseOutput, stagingRelease, type StagingRelease } from "./scripts/staging-release.mjs";
-import { isStreamedAsset } from "./src/assets/assetPaths.ts";
+import { isStreamedAsset, packAssetPaths } from "./src/assets/assetPaths.ts";
 import { resolveDeploymentEnvironment } from "./src/net/deploymentEnvironment.ts";
 
 const frontend = fileURLToPath(new URL(".", import.meta.url));
@@ -96,9 +96,7 @@ function assetDefines(release: StagingRelease | null) {
     : hasModel(garmentFile(style.url)));
   return {
     __FITTED_HAIR_IDS__: JSON.stringify(activeHair.map(style => style.id)),
-    __STAGING_ASSET_RELEASE__: JSON.stringify(release && {
-      id: release.id, paths: Object.fromEntries(Object.keys(release.assets).map(path => [path, true])),
-    }),
+    __STAGING_ASSET_RELEASE__: JSON.stringify(release && packAssetPaths(release.id, Object.keys(release.assets))),
     __HEROES_VEHICLE_PREVIEWS__: JSON.stringify(heroesVehiclePreviews),
     __ROOK_LAYER_ASSET_PATHS__: JSON.stringify(installedRookLayers),
     __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(activeImports
@@ -228,7 +226,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
           });
           mkdirSync(new URL(".", releaseOutput), { recursive: true });
           const temporary = new URL(releaseOutput.href + "." + process.pid);
-          writeFileSync(temporary, JSON.stringify(release, null, 2) + "\n");
+          writeFileSync(temporary, JSON.stringify(release) + "\n");
           renameSync(temporary, releaseOutput);
         },
       },
