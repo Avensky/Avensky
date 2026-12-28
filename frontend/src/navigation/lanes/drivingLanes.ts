@@ -9,6 +9,7 @@ import measured from "./highwayCenterlines.json" with { type: "json" };
 import { districtAsphalt, downtownPavement, downtownAsphaltSlabs } from "../../worldBuilder/roads/threeCityStreet.ts";
 import { viaductRoadForPiece } from "../../worldBuilder/generation/threeCityViaductIds.ts";
 import { freewayRampId } from "../../worldBuilder/generation/freewayInterchange.ts";
+import { SEA_ROAD, insideLine, outsideLine, seaWidth, slabOffset } from "../../worldBuilder/roads/underwaterSection.ts";
 import { excavationRun } from "../../worldBuilder/generation/excavationProfile.ts";
 import type { LayoutObject, V3 } from "../../worldBuilder/document/layoutDocument.ts";
 import { roadAsset } from "../../worldBuilder/roads/roadCatalog.ts";
@@ -269,6 +270,17 @@ export function drivingCorridors(item: LayoutObject): Corridor[] {
     const end = (sign: number) => local((u + (alongX ? sign * width / 2 : 0)) * w,
       (v + height / 2) * h, (t + (alongX ? 0 : sign * depth / 2)) * d);
     return [{ road: item.id, a: end(-1), b: end(1), width: alongX ? depth * d : width * w, flow: "both" }];
+  }
+  if (item.piece === "excavated-road" && item.id.startsWith(SEA_ROAD.prefix)) {
+    // Both level and inclined spans run along X. Keep GPS on the four
+    // motor lanes even though the floor also supports the protected path.
+    const slab = item.parts[0];
+    if (slab?.shape !== "box" || slab.solid === false) return [];
+    const cross = d / seaWidth, top = (slab.position[1] + slab.size[1] / 2) * h;
+    const end = (sign: number) => local(sign * w / 2, top + sign * (slab.rise ?? 0) * h / (2 * slab.size[0]),
+      -slabOffset * cross);
+    return [{road:item.id, a:end(-1), b:end(1), flow:"both", width:2 * outsideLine * cross,
+      centers:[.5, 1.5].map(i => (insideLine + i * SEA_ROAD.lane) * cross), endpointsOnly:true}];
   }
   if (item.piece === "excavated-road" || item.piece === "trolley-track" || item.piece === "exchange-ramp") {
     const run = excavationRun(item);
