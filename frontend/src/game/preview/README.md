@@ -185,6 +185,10 @@ directly, including on devices that hide the renderer. Both Enter World and
 Drive use the normal garage spawn and server checks. The overhead view uses
 a BRZ loaner if necessary and leaves the saved favorite alone. If the
 renderer stops during boarding, choose Enter World again to retry.
+If the tab crashes during the first 30 seconds of garage startup, reload
+that tab within two minutes of startup for one overhead attempt. A
+tab-local timestamp clears on normal navigation or after 30 seconds.
+When tab storage is unavailable, use `?garage-safe` directly.
 
 Remove `?garage-safe` to return to the usual 3D view on hardware. Use
 `?garage-3d` to test 3D on a software driver with a working WebGL context.
