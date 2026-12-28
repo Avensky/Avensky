@@ -21,7 +21,10 @@ type Result<T> = std::result::Result<T, String>;
 const FRAME: [f64; 2] = [484724.3651178514, -3619815.3866035114];
 const TRIAL_SPEED: f32 = 3.0;
 const REQUIRED_PARKING_BAYS: [&str; 2] = ["residence-logan-home-bay", "residence-imperial-beach-bay"];
-const RACE_SPEED: f32 = 20.0;
+// This room only admits the stock BRZ. Match its actual gearing rather than
+// imposing an independent pilot speed cap on every physics tick.
+const RACE_SPEED: f32 = crate::vehicle_setup::BRZ.max_speed;
+const POINT_LOMA_GRID: [f32; 4] = [-6380.15897, 24.56686, -2298.46397, 2.4916];
 const RACE_MANIFEST: &str = "46e8f286c2ce06a270cd74ee6e7d72558b2b0fc2e02d8cf914942291614dddcf";
 
 const POINT_LOMA_MANIFEST: &str = "d9d4cc503932af299a2be07db0b65a7da645462234b87f99931b7e263dda543f";
@@ -159,12 +162,14 @@ fn race_window(x: f32, z: f32, vx: f32, vz: f32, include_braking: bool) -> Optio
     let start = [FRAME[0] + f64::from(x) + 0.25, -FRAME[1] - f64::from(z) - 0.25];
     let dt = f64::from(SIMULATION_DT);
     // 3.20 m encloses the existing zero-speed StopBounds footprint (~3.184 m).
-    let radius = 3.20 + f64::from(RACE_SPEED) * dt + 0.05;
     let (east, north) = (f64::from(vx), -f64::from(vz));
     let speed = east.hypot(north);
-    if !speed.is_finite() {
+    if !speed.is_finite() || speed > f64::from(RACE_SPEED) + 0.001 {
         return None;
     }
+    // Retain the legacy margin at low speed. At freeway speed account for
+    // the full distance the body can travel during the next simulation tick.
+    let radius = 3.20 + speed.max(20.0) * dt + 0.05;
     let mut keys = sweep(start, start, radius)?;
     if speed < 0.001 {
         return Some(keys);
@@ -191,14 +196,28 @@ fn race_window(x: f32, z: f32, vx: f32, vz: f32, include_braking: bool) -> Optio
             let dn = f64::from(n) - 5. - (start[1] + 0.25);
             (dx * north - dn * east).abs() <= (radius + 5.001) * (east.abs() + north.abs())
         }));
-        if keys.len() > 25 {
+        if keys.len() > super::circuit_mixed::BRAKING_KEYS {
             return None;
         }
         previous = next;
     }
     Some(keys)
 }
+#[derive(serde::Serialize)]
+struct StreetStop {
+    id: String,
+    x: f32,
+    #[serde(skip)]
+    y: f32,
+    z: f32,
+}
+
+fn at_pump(p: Vector<f32>, [x, y, z]: [f32; 3]) -> bool {
+    (p.x - x).hypot(p.z - z) <= 12. && (p.y - y).abs() < 2.
+}
+
 pub(crate) struct MixedRoom {
+    stops: Vec<StreetStop>,
     ring: MixedRing,
     structures: Vec<(ColliderHandle, Collider, Isometry<f32>)>,
     pins: Keys,
@@ -251,6 +270,11 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
         serde_json::from_slice(&pinned(dir, "prefabs.json", &m.prefabs_sha256, 32 << 20)?)
             .map_err(|e| e.to_string())?;
     bind_prefabs(layout, prefabs)?;
+    let race = race_enabled(approved, std::env::var("AVENLAB_STAGING_RACE_SHA256").ok().as_deref());
+    let frontages = layout.objects.iter()
+        .filter(|o| race && !o.solid && o.piece == "lane-paint"
+            && o.id.starts_with("civic-") && o.id.ends_with("-frontage"))
+        .map(|o| (o.id.clone(), o.position)).collect::<Vec<_>>();
     let mut pads = Vec::new();
     for marker_id in REQUIRED_PARKING_BAYS {
         let mut matches = layout
@@ -317,19 +341,25 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
         }
         structures.push((handle, collider.clone(), *body.position()));
     }
+    let stops = frontages.into_iter().filter_map(|(id, marker)| {
+        let [x, y, z] = catalog.street_stop(marker)?;
+        Some(StreetStop { id, x, y, z })
+    }).collect();
     let mut room = MixedRoom {
+        stops,
         structures,
         ring: MixedRing::new(catalog),
         pins: pins.clone(),
         active: Keys::new(),
         manifest: approved.to_owned(),
-        race: race_enabled(approved, std::env::var("AVENLAB_STAGING_RACE_SHA256").ok().as_deref()),
+        race,
         collision: m.collision_sha256,
         tiles,
         reserve,
         previous: BTreeMap::new(),
         halted: false,
     };
+    if race { room.ring.enable_free_drive(); }
     room.swap(&mut world, &pins)?;
     for [x, y, z] in pads {
         let ray = Ray::new(point![x, y + 0.4, z], -Vector::y());
@@ -374,8 +404,15 @@ impl MixedRoom {
         self.ring.road_overview()
     }
     pub(crate) fn installation(&self) -> Value {
-        json!({"source":"regional_mixed","manifest_sha256":self.manifest,"collision_sha256":self.collision,"reviewed_cells":self.tiles,
-            "resident_cells":self.active.len(),"halted":self.halted,"speed_limit_mps":self.speed_limit()})
+        let mut receipt = json!({"source":"regional_mixed","manifest_sha256":self.manifest,"collision_sha256":self.collision,"reviewed_cells":self.tiles,
+            "resident_cells":self.active.len(),"halted":self.halted,"speed_limit_mps":self.speed_limit()});
+        if self.race && !self.halted {
+            receipt["civic_stops"] = json!(self.stops);
+            if self.manifest == POINT_LOMA_MANIFEST {
+                receipt["point_loma_start"] = json!([POINT_LOMA_GRID[0], POINT_LOMA_GRID[2]]);
+            }
+        }
+        receipt
     }
     pub(crate) fn admit_vehicle(&self, model: &str, count: usize) -> Result<()> {
         if self.halted || model != "brz" || count >= 2 {
@@ -394,7 +431,7 @@ impl MixedRoom {
             return Err("Point Loma needs the pinned race room with an empty grid.".into());
         }
         let config = crate::vehicle_setup::config_for_vehicle(model).ok_or("Unknown vehicle.")?;
-        let grid = [-6380.15897, 24.56686, -2298.46397, 2.4916];
+        let grid = POINT_LOMA_GRID;
         let mut wanted = self.pins.clone();
         wanted.extend(race_pages(grid[0], grid[2], 0., 0.).ok_or("Invalid Point Loma grid.")?);
         // Normal residency takes over before the first physics step, including on reset.
@@ -465,11 +502,11 @@ impl MixedRoom {
                 continue;
             }
             // Never truncate the corridor for a moving car. Limit horizontal
-            // speed to one with a fully admissible braking path (0.04 m/s
+            // speed to one with a fully admissible braking path (<0.04 m/s
             // resolution at the race cap). Leave steering and suspension alone.
             let (mut low, mut high) = (0., 1.);
             let mut best = None;
-            for _ in 0..9 {
+            for _ in 0..11 {
                 let fraction = (low + high) * 0.5;
                 if let Some(keys) = candidate(fraction) {
                     low = fraction;
@@ -569,6 +606,24 @@ impl MixedRoom {
             if !safe {
                 w.relocate_vehicle(id, *old);
                 Self::stop(w, id);
+                continue;
+            }
+            // Match the 3 L/s stop-only fuel service used at authored bays.
+            // A pit stop never resets wear, heat, boost, gear or ignition.
+            if !self.race || body.linvel().norm() > 0.5 || v.yard_custody
+                || v.carried_by.is_some() || w.is_defeated(id) { continue; }
+            let [x, y, z, _] = POINT_LOMA_GRID;
+            let grid = self.manifest == POINT_LOMA_MANIFEST && at_pump(p, [x, y, z]);
+            if grid || self.stops.iter().any(|s| s.id.ends_with("-fuel-frontage")
+                && at_pump(p, [s.x, s.y, s.z]))
+            {
+                let car = w.vehicles.get_mut(id).unwrap();
+                let before = car.powertrain.fuel_liters;
+                let after = (before + 3. * SIMULATION_DT).min(car.config.resources.fuel_capacity_liters);
+                car.powertrain.fuel_liters = after;
+                if let Some(health) = w.vehicle_health.get_mut(id) {
+                    health.stats.gain_fuel(after - before);
+                }
             }
         }
     }
@@ -671,8 +726,7 @@ mod tests {
         assert!(!room.halted);
     }
 
-    #[test]
-    fn regional_mixed_candidate_uses_real_tiles_and_rejects_modified_revisions() {
+    fn fixture(highway: bool) -> (PathBuf, String, Keys) {
         let dir =
             std::env::temp_dir().join(format!("avensky-mixed-fixture-{}", uuid::Uuid::new_v4()));
         fs::create_dir(&dir).unwrap();
@@ -695,6 +749,16 @@ mod tests {
         for [x, _, z] in positions {
             keys.extend(pages(x as f32, z as f32, 0., 0.).unwrap());
         }
+        if highway {
+            // A level test road and a perpendicular approach across its origin.
+            for e in -48_i32..=48 {
+                for n in -180_i32..=48 {
+                    if e.abs() <= 5 || n.abs() <= 4 {
+                        keys.insert((484720 + 10 * e, 3619820 + 10 * n));
+                    }
+                }
+            }
+        }
         let mut b = b"AVMIX001".to_vec();
         for offset in FRAME {
             b.extend(offset.to_le_bytes());
@@ -704,7 +768,7 @@ mod tests {
         for &(e, n) in &keys {
             b.extend(e.to_le_bytes());
             b.extend(n.to_le_bytes());
-            b.extend(1_u32.to_le_bytes());
+            b.extend((if highway { 2_u32 } else { 1_u32 }).to_le_bytes());
             b.extend(4_u32.to_le_bytes());
             b.extend(2_u32.to_le_bytes());
             let x = (e as f64 - FRAME[0]) as f32;
@@ -734,7 +798,81 @@ mod tests {
             fs::write(dir.join(file), bytes).unwrap();
         }
         fs::write(dir.join("manifest.json"), &manifest).unwrap();
-        let pin = hex(&manifest);
+        (dir, hex(&manifest), keys)
+    }
+
+    #[test]
+    fn regional_highway_crossing_and_station_do_not_force_braking() {
+        let (dir, pin, _) = fixture(true);
+        let (mut w, mut room) = open(&dir, &pin).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+        assert_eq!(room.speed_limit(), TRIAL_SPEED);
+        assert!(room.installation().get("point_loma_start").is_none());
+        room.race = true;
+        room.ring.enable_free_drive();
+        w.set_combat_allowed(false);
+        let a = w.spawn_vehicle_for_player("a".into(), [0.; 3], "brz", "red").unwrap();
+        let b = w.spawn_vehicle_for_player("b".into(), [0.; 3], "brz", "blue").unwrap();
+        let max = w.vehicles["a"].config.max_speed;
+        assert_eq!(room.speed_limit(), max);
+        // Both cars reserve their entire braking path through the same
+        // intersection, even while the next tick changes the required tiles.
+        for offset in 0..15 {
+            let t = offset as f32;
+            w.bodies[a].set_translation(vector![4., 1.9, -24. + t], true);
+            w.bodies[b].set_translation(vector![-34. + t, 1.9, 4.], true);
+            w.bodies[a].set_linvel(vector![0., 0., max], true);
+            w.bodies[b].set_linvel(vector![max, 0., 0.], true);
+            assert!(room.before_step(&mut w));
+            assert_eq!(w.bodies[a].linvel().z, max);
+            assert_eq!(w.bodies[b].linvel().x, max);
+            assert!(room.active.len() > 25);
+            for car in [a, b] {
+                let p = w.bodies[car].translation();
+                let v = w.bodies[car].linvel();
+                assert!(race_pages(p.x, p.z, v.x, v.z).unwrap().is_subset(&room.active));
+            }
+        }
+        room.stops.push(StreetStop { id: "civic-test-fuel-frontage".into(), x: 4., y: 1., z: -10. });
+        w.vehicles.get_mut("a").unwrap().powertrain.fuel_liters = 5.;
+        room.after_step(&mut w);
+        assert_eq!(w.vehicles["a"].powertrain.fuel_liters, 5.);
+        w.bodies[a].set_linvel(Vector::zeros(), true);
+        w.bodies[b].set_linvel(Vector::zeros(), true);
+        assert!(room.before_step(&mut w));
+        room.stops[0].y = 7.;
+        room.after_step(&mut w);
+        assert_eq!(w.vehicles["a"].powertrain.fuel_liters, 5.);
+        room.stops[0].y = 1.;
+        room.after_step(&mut w);
+        assert!((w.vehicles["a"].powertrain.fuel_liters - 5.05).abs() < 0.001);
+    }
+
+    #[test]
+    fn regional_brz_drives_beyond_pilot_speed_in_native_room() {
+        let (dir, pin, _) = fixture(true);
+        let (mut w, mut room) = open(&dir, &pin).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+        room.race = true;
+        room.ring.enable_free_drive();
+        w.set_combat_allowed(false);
+        let h = w.spawn_vehicle_for_player("a".into(), [0.; 3], "brz", "red").unwrap();
+        let mut reached = false;
+        for tick in 0..1320 {
+            if tick >= 120 { w.vehicles.get_mut("a").unwrap().throttle = 1.; }
+            assert!(room.before_step(&mut w));
+            w.step(SIMULATION_DT);
+            room.after_step(&mut w);
+            let speed = w.bodies[h].linvel().z;
+            reached |= speed > 32.;
+            if reached { assert!(speed > 30., "unexpected braking at tick {tick}: {speed}"); }
+        }
+        assert!(reached, "BRZ failed to pass 71 mph on the supported straight");
+    }
+
+    #[test]
+    fn regional_mixed_candidate_uses_real_tiles_and_rejects_modified_revisions() {
+        let (dir, pin, keys) = fixture(false);
         let (drive, installed) = open(&dir, &pin).unwrap();
         check_limited_corridor(drive, installed);
         let (mut world, mut room) = open(&dir, &pin).unwrap();

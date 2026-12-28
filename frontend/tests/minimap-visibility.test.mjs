@@ -233,6 +233,44 @@ test('minimap team radio shows allies and only enemies detected by living teamma
    assert.equal(document.querySelector('.gps-map polyline'),null);
    await act(async()=>{root.render(null);world.setState({map:null});});
   });
+  await t.test('Free Drive lists nearby street pins and marks the nearest fuel without drawing a route',async()=>{
+   const {useWorldStore:world}=await load('store/world/worldStore.ts');
+   const {useNavigationStore:gps}=await load('store/world/navigationStore.ts');
+   const {useCityChart:chart}=await load('ui/Minimap/cityChartStore.ts');
+   const previous=pose.getState(), oldInterval=window.setInterval;
+   window.setInterval=()=>0;
+   const map={map_id:"binational_practice",combat_world_id:4,map_revision:"r",collider_chunks:[]};
+   const stops=[
+    {placeId:"civic-far-fuel-frontage",name:"Far stop",x:850,z:200,fuel:true},
+    {placeId:"civic-near-fuel-frontage",name:"Near stop",x:550,z:10,fuel:true},
+    {placeId:"civic-park-frontage",name:"Park",x:50,z:10,fuel:false},
+   ];
+   try {
+    await act(async()=>{
+     world.setState({map});
+     chart.setState({view:{key:"test",world:4,revision:"r",homes:[],start:{x:0,z:0},stops,streets:null}});
+     root.render(h(Minimap,{forceExpanded:true,phoneMap:true}));
+    });
+    await act(async()=>pose.setState({x:0,y:1,z:0,yaw:0}));
+    const toggle=document.querySelector('[data-map-places]');
+    await act(async()=>toggle.click());
+    const places=[...document.querySelectorAll('[data-gps-place]')];
+    assert.equal(places.length,3);
+    assert.match(places[0].textContent,/Park/);
+    await act(async()=>places[0].click());
+    assert.equal(gps.getState().destination.placeId,stops[2].placeId);
+    assert.equal(document.activeElement,toggle);
+    await act(async()=>document.querySelector('[data-nearest-fuel]').click());
+    assert.deepEqual(gps.getState().destination,{placeId:stops[1].placeId,x:550,z:10});
+    assert.match(document.querySelector('.gps-status').textContent,/Near stop.*Stop within/);
+    assert.equal(document.querySelector('.gps-map polyline'),null);
+    await act(async()=>world.setState({map:{...map,map_revision:"other"}}));
+    assert.equal(document.querySelector('[data-nearest-fuel]'),null);
+   } finally {
+    await act(async()=>{root.render(null);chart.setState({view:null});world.setState({map:null});gps.getState().setDestination(null);pose.setState(previous);});
+    window.setInterval=oldInterval;
+   }
+  });
   await t.test('the full GPS directory selects a civic curb, labels the route and restores focus',async()=>{
    const {useWorldStore:world}=await load('store/world/worldStore.ts');
    const {useNavigationStore:gps}=await load('store/world/navigationStore.ts');

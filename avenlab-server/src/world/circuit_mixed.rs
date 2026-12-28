@@ -10,6 +10,12 @@ pub type Key = (i32, i32); // 10 m east/north window corner, north varies downwa
 pub type Revision = [u8; 32];
 pub const LIMIT: usize = 20_480;
 const MAX_KEYS: usize = 25;
+// The verified Free Drive room can have two 62 m/s cars. A diagonal
+// stopping path spans about 100 ten-metre cells per car. Bound the old
+// and incoming paths plus the permanent anchors independently of the
+// unchanged hard triangle budget. Trials and client plans retain 25.
+pub(crate) const BRAKING_KEYS: usize = 128;
+const FREE_DRIVE_KEYS: usize = MAX_KEYS + 4 * BRAKING_KEYS;
 const MAX_BYTES: usize = 192 * 1024 * 1024;
 const MAX_CATALOG: usize = 20_000;
 // Paged catalogs index geometry in memory and cook only live windows.
@@ -231,9 +237,41 @@ impl Catalog {
     }
     pub(crate) fn frame(&self) -> [f64;2] { self.frame }
     pub(crate) fn tile_count(&self) -> usize { self.tiles.len() }
+
+    // Match a civic frontage to an actual road triangle near its elevation.
+    // The overlay also contains sites beyond the installed street network.
+    // Never send those sites to GPS or refuel a driver on a different deck.
+    pub(crate) fn street_stop(&self, [x, y, z]: [f32; 3]) -> Option<[f32; 3]> {
+        let east = ((self.frame[0] + f64::from(x)) / 10.).floor() as i32 * 10;
+        let north = ((-self.frame[1] - f64::from(z)) / 10.).ceil() as i32 * 10;
+        let mut best = None;
+        let mut distance = 25.0;
+        // Include seam owners one cell beyond the search radius.
+        for dx in -4..=4 {
+            for dn in -4..=4 {
+                let Some(tile) = self.tiles.get(&(east + dx * 10, north + dn * 10)) else { continue };
+                if tile.kind == TileKind::Ground { continue; }
+                let Some(TileMesh::Indexed(road)) = tile.colliders.last() else { continue };
+                for face in &road.faces {
+                    let [a,b,c] = face.map(|i| road.points[i as usize]);
+                    let p = (a.coords + b.coords + c.coords) / 3.;
+                    let d = (p.x - x).hypot(p.z - z);
+                    if d < distance && (y - p.y).abs() < 2. {
+                        best = Some([p.x, p.y, p.z]);
+                        distance = d;
+                    }
+                }
+            }
+        }
+        best
+    }
     pub fn kind(&self, key: Key) -> Option<TileKind> { self.tiles.get(&key).map(|t|t.kind) }
     pub fn revision(&self) -> Revision { self.revision }
     fn closure(&self, initial: &Set<Key>) -> Result<Set<Key>> {
+        self.bounded_closure(initial, MAX_KEYS)
+    }
+    fn bounded_closure(&self, initial: &Set<Key>, cap: usize) -> Result<Set<Key>> {
+        if initial.len() > cap { return Err("window cap"); }
         let mut keys = initial.clone();
         let mut queue: Vec<_> = keys.iter().copied().collect();
         while let Some(k) = queue.pop() {
@@ -241,7 +279,7 @@ impl Catalog {
             if let Some(os) = self.owners.get(&k) {
                 for &o in os { if keys.insert(o) { queue.push(o); } }
             }
-            if keys.len()>MAX_KEYS { return Err("window cap"); }
+            if keys.len()>cap { return Err("window cap"); }
         }
         Ok(keys)
     }
@@ -259,6 +297,7 @@ pub struct MixedRing {
     catalog: Catalog,
     road_overview: Option<(u8, String)>,
     live: Map<Key, Live>,
+    room_limit: usize,
     epoch: u64,
 }
 pub struct Plan {
@@ -280,7 +319,10 @@ impl Plan {
 impl MixedRing {
     pub fn new(catalog: Catalog)->Self {
         let road_overview = catalog.road_overview();
-        Self { catalog, road_overview, live:Map::new(), epoch:0 }
+        Self { catalog, road_overview, live:Map::new(), epoch:0, room_limit:MAX_KEYS }
+    }
+    pub(crate) fn enable_free_drive(&mut self) {
+        self.room_limit = FREE_DRIVE_KEYS;
     }
     pub(crate) fn road_overview(&self) -> Option<&(u8, String)> {
         self.road_overview.as_ref()
@@ -290,6 +332,9 @@ impl MixedRing {
         self.catalog.closure(&needs.values().flatten().chain(pins).copied().collect())
     }
     fn preflight(&self, keys:&Set<Key>, reserve:usize)->Result<usize> {
+        self.bounded_peak(keys, reserve, MAX_KEYS)
+    }
+    fn bounded_peak(&self, keys:&Set<Key>, reserve:usize, cap:usize)->Result<usize> {
         if !(MIN_RESERVE..=LIMIT).contains(&reserve) { return Err("reserve"); }
         let mut peak=reserve;
         let mut count=self.live.len();
@@ -300,7 +345,7 @@ impl MixedRing {
                 peak=peak.checked_add(self.catalog.tiles.get(k).ok_or("unreviewed tile")?.faces).ok_or("capacity")?;
             }
         }
-        if peak>LIMIT || count>MAX_KEYS { return Err("atomic peak"); }
+        if peak>LIMIT || count>cap { return Err("atomic peak"); }
         Ok(peak)
     }
     pub fn prepare(&mut self, needs:&Needs, pins:&Set<Key>, reserve:usize)->Result<Plan> {
@@ -322,13 +367,13 @@ impl MixedRing {
             &plan.pins!=pins || !plan.ready.iter().eq(needs.keys()) ||
             self.requested(needs,pins)?!=plan.keys { return Err("stale or incomplete"); }
         if !self.validate_live(s.colliders) { return Err("live binding"); }
-        self.apply(s,&plan.keys,reserve)
+        self.apply(s,&plan.keys,reserve,MAX_KEYS)
     }
     /// Read-only planning for alternative braking windows. Only sync_room can
     /// publish the final union, after validating the live collision bindings.
     pub(crate) fn room_fits(&self, requested: &Set<Key>, reserve: usize) -> bool {
-        self.catalog.closure(requested)
-            .and_then(|keys| self.preflight(&keys, reserve))
+        self.catalog.bounded_closure(requested, self.room_limit)
+            .and_then(|keys| self.bounded_peak(&keys, reserve, self.room_limit))
             .is_ok()
     }
     /// Server-authoritative collision paging for an already installed full map.
@@ -339,17 +384,17 @@ impl MixedRing {
         requested: &Set<Key>,
         reserve: usize,
     ) -> Result<usize> {
-        let keys = self.catalog.closure(requested)?;
+        let keys = self.catalog.bounded_closure(requested, self.room_limit)?;
         if !self.validate_live(scene.colliders) {
             return Err("live binding");
         }
         if keys.iter().eq(self.live.keys()) {
-            return self.preflight(&keys, reserve);
+            return self.bounded_peak(&keys, reserve, self.room_limit);
         }
-        self.apply(scene, &keys, reserve)
+        self.apply(scene, &keys, reserve, self.room_limit)
     }
-    fn apply(&mut self, s: &mut Scene, keys: &Set<Key>, reserve: usize) -> Result<usize> {
-        let peak = self.preflight(keys, reserve)?;
+    fn apply(&mut self, s: &mut Scene, keys: &Set<Key>, reserve: usize, cap: usize) -> Result<usize> {
+        let peak = self.bounded_peak(keys, reserve, cap)?;
         let mut pending = Vec::new();
         for &key in keys {
             if !self.live.contains_key(&key) {
@@ -545,6 +590,16 @@ mod tests {
         assert_eq!(c.tile_count(), count as usize);
         let too_many = (0..=MAX_KEYS).map(|i| ((i as i32)*10, 0)).collect();
         assert_eq!(c.closure(&too_many).err(), Some("window cap"));
+        assert!(c.street_stop([3., 0., 4.]).is_some());
+        assert!(c.street_stop([3., 6., 4.]).is_none());
+        assert!(c.street_stop([3., 0., -100.]).is_none());
+        let mut ring = MixedRing::new(c);
+        assert!(!ring.room_fits(&too_many, 16));
+        ring.enable_free_drive();
+        assert!(ring.room_fits(&too_many, 16));
+        assert!(!ring.room_fits(&too_many, LIMIT - 1));
+        assert!(!ring.room_fits(&Set::from([(-10, 0)]), 16));
+        assert!(ring.prepare(&Needs::new(), &too_many, 16).is_err());
         b[28..32].copy_from_slice(&count.to_le_bytes());
         assert_eq!(load(&b).err(), Some("catalog cap"));
         b[28..32].copy_from_slice(&0u32.to_le_bytes());

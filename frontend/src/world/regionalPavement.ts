@@ -2,7 +2,7 @@ import { BufferGeometry, Float32BufferAttribute } from "three";
 
 type Layer = { layer: number; geometry: BufferGeometry };
 type Span = { lo: number; hi: number; left: number; right: number };
-type Band = Span & { spans: Span[] };
+type Band = Span & { spans: Span[]; overlap?: boolean };
 type Rows = Map<number, Band[]>;
 
 const height = (s: Span, u: number) => s.left + (s.right - s.left) * (u - s.lo) / (s.hi - s.lo);
@@ -44,8 +44,14 @@ function sections(roads: Layer[], east: boolean): Rows {
     const bands: Band[] = [];
     for (const s of spans.sort((a, b) => a.lo - b.lo)) {
       const band = bands.find(b => s.lo <= b.hi + .025 && Math.abs(b.right - s.left) < .12);
-      if (!band) bands.push({ ...s, spans: [s] });
-      else if (s.hi > band.hi) {
+      if (!band) {
+        bands.push({ ...s, spans: [s] });
+        continue;
+      }
+      // Triangles in a road strip share edges. A real overlap can be two
+      // approaches meeting, so the outside width is no longer a lane count.
+      if (Math.min(band.hi, s.hi) - s.lo > .15) band.overlap = true;
+      if (s.hi > band.hi) {
         band.hi = s.hi;
         band.right = s.right;
         band.spans.push(s);
@@ -89,6 +95,19 @@ function seatGround(ground: BufferGeometry, rows: Rows) {
   }
 }
 
+function sameLevelOverlap(a: Band, b: Band) {
+  const lo = Math.max(a.lo, b.lo), hi = Math.min(a.hi, b.hi);
+  if (lo > hi) return false;
+  const u = (lo + hi) / 2;
+  return Math.abs(elevation(a, u) - elevation(b, u)) < .85;
+}
+
+// Correct each local width for the angle of travel. A constant-width bend
+// gets a wider cross section as it turns across the sample grid.
+function roadWidth(a: Band, b: Band, distance: number) {
+  return (width(a) + width(b)) / (2 * Math.hypot(1, (center(b) - center(a)) / distance));
+}
+
 function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[], markings: Rows) {
   function nearby(row: number, a: Band, reach: number) {
     return rows.get(row)?.find(b => Math.abs(center(a) - center(b)) <= reach &&
@@ -99,13 +118,7 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
   // gaps in dashed lines. Never let one marked approach hide a whole sector.
   const covered = new WeakSet<Band>();
   for (const [r, paint] of markings) for (const a of rows.get(r) ?? []) {
-    const painted = paint.some(mark => {
-      const lo = Math.max(mark.lo, a.lo), hi = Math.min(mark.hi, a.hi);
-      if (lo > hi) return false;
-      const u = (lo + hi) / 2;
-      return Math.abs(elevation(a, u) - elevation(mark, u)) < .85;
-    });
-    if (!painted) continue;
+    if (!paint.some(mark => sameLevelOverlap(a, mark))) continue;
     covered.add(a);
     for (const direction of [-1, 1]) {
       let last = a;
@@ -117,7 +130,15 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
       }
     }
   }
-  for (const [r, bands] of rows) for (const a of bands) {
+  // Separate graded approaches can coincide without touching in the mesh.
+  // Ignore a second deck overhead, but keep the conflict area of a junction
+  // clear on both approaches. Leave authored paint unchanged.
+  for (const bands of rows.values()) for (const a of bands) {
+    if (a.overlap || bands.some(b => a !== b && sameLevelOverlap(a, b))) covered.add(a);
+  }
+
+  const laneWidths = new WeakMap<Band, number>();
+  for (const [r, bands] of [...rows].sort(([a], [b]) => a - b)) for (const a of bands) {
     if (covered.has(a)) continue;
     const b = nearby(r + 1, a, 1.7);
     if (!b || covered.has(b)) continue;
@@ -157,11 +178,22 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
     };
     stripe(white, 0, .26);
     stripe(white, 1, -.26);
-    if (w >= 5.8 && w <= 10.5) {
+    // Keep the shoulders on a taper, but don't fan out guessed dividers
+    // across it. Carry one width through small mesh fluctuations so a few
+    // centimetres of drift cannot change the lane count mid-dash.
+    const approach = prior ? roadWidth(prior, a, 3) : w;
+    const departure = after ? roadWidth(b, after, 3) : w;
+    if (Math.max(w, approach, departure) - Math.min(w, approach, departure) > .18) continue;
+    const previous = laneWidths.get(a) ?? w;
+    const phase = ((r % 10) + 10) % 10;
+    const continuingDash = phase > 0 && phase < 3;
+    const stable = continuingDash || Math.abs(previous - w) <= .4 ? previous : w;
+    laneWidths.set(b, stable);
+    if (stable >= 5.8 && stable <= 10.5) {
       stripe(yellow, .5, -.13);
       stripe(yellow, .5, .13);
-    } else if (w > 10.5 && ((r % 10) + 10) % 10 < 3) {
-      const lanes = Math.max(2, Math.round((w - 1.6) / 3.6));
+    } else if (stable > 10.5 && phase < 3) {
+      const lanes = Math.max(2, Math.round((stable - 1.6) / 3.6));
       for (let lane = 1; lane < lanes; lane++) stripe(white, lane / lanes, 0);
     }
   }

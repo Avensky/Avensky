@@ -1,4 +1,5 @@
-import { cityFreeDrive, relativePosition, type CityPoint } from "./cityChart";
+import { cityFreeDrive, closestStops, relativePosition, type CityPoint, type CityStop } from "./cityChart";
+import { projectMinimapContact } from "./minimapContacts";
 import { useCityChart } from "./cityChartStore";
 import { armSummitTrial, leaveSummitTrial, summitReadout, useSummitTrial } from "./summitTrialSession";
 import { useViaductLap, lapReadout } from "./viaductLapSession";
@@ -175,7 +176,12 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
   const services = cityServiceRoutes(directed);
   const {route: activeService, stop: serviceStop} = selectedServiceStop(directed, destination) ?? {};
   const serviceLine = useMemo(() => activeService ? linePoints(activeService.points) : "", [activeService]);
-  const hasDirectory = places.length > 0 || services.length > 0;
+  const cityStops = useMemo(() => phoneMap && plan && x !== null && z !== null
+    ? closestStops(plan.stops, {x,z}) : [], [phoneMap, plan, x, z]);
+  const fuel = cityStops.find(stop => stop.fuel);
+  const activeStop = destination?.placeId ? plan?.stops.find(stop => stop.placeId === destination.placeId
+    && stop.x === destination.x && stop.z === destination.z) : undefined;
+  const hasDirectory = cityStops.length > 0 || places.length > 0 || services.length > 0;
   const activePlace = destination?.placeId ? places.find(p=>p.placeId===destination.placeId) : undefined;
   const trails=useMemo(()=>trailStops(directed),[directed]);
   const activeTrail=trails.find(t=>t.trailId===destination?.trailId);
@@ -286,6 +292,18 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
   function showPosition(point: CityPoint | "follow", distance = 600) {
     setPan(point); setRange(distance); setNotice("");
   }
+  function markStop(stop: CityStop) {
+    if (x === null || z === null || (tacticalMap && !tacticalInputAllowed())) return;
+    set({ placeId: stop.placeId, x: stop.x, z: stop.z });
+    setShowCircuit(false);
+    const fit = Math.max(Math.abs(stop.x - x) / Math.max(1, aspect), Math.abs(stop.z - z) * Math.min(1, aspect));
+    showPosition({ x: (x + stop.x) / 2, z: (z + stop.z) / 2 }, Math.max(300, fit * 1.25));
+    if (placesOpen) {
+      setPlacesOpen(false);
+      placesButton.current?.focus({ preventScroll: true });
+    }
+  }
+  const stopMarker = activeStop && circular ? projectMinimapContact(activeStop, px, pz, range, true) : null;
   const cityPin = !!streets && !hasRoads;
   const cityPosition = plan && x !== null && z !== null && plan.homes.length
     ? plan.homes.map(home => ({ home, distance: Math.hypot(home.x - x, home.z - z) }))
@@ -301,6 +319,13 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
     if(!map||key!==tacticalSession())return;
     if(!Number.isFinite(point.x)||!Number.isFinite(point.z))return;
     if(tacticalMap&&!tacticalInputAllowed())return;
+    if (cityStops.length) {
+      const closest = closestStops(cityStops, point)[0];
+      if (Math.hypot(point.x - closest.x, point.z - closest.z) < range * .025) {
+        markStop(closest);
+        return;
+      }
+    }
     if(!phoneMap&&key&&tacticalInputAllowed()){
       if(!placePersonalMapPing(point,key)){setNotice("WAIT BEFORE PINGING");return;}
       setNotice("PERSONAL PING · NOT SHARED");
@@ -400,6 +425,12 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
             </g>
           ))}
           {plan && <g pointerEvents="none">
+            {cityStops.map(stop => stop === activeStop ? null : <g key={stop.placeId}
+              transform={`translate(${stop.x} ${stop.z}) scale(${range / 390})`}>
+              <title>{stop.name}</title>
+              <circle r={stop.fuel ? 7 : 4} fill={stop.fuel ? "#95ebbb" : "#b9e5fa"} stroke="#07121d" strokeWidth="1.5"/>
+              {stop.fuel && <text y="3.5" textAnchor="middle" fontSize="10" fontWeight="bold" fill="#07121d">F</text>}
+            </g>)}
             {plan.homes.map(home => <g key={home.name} aria-label={home.name + " garage"}
               transform={`translate(${home.x} ${home.z}) scale(${range / (circular ? 175 : 390)})`}>
               <title>{home.name} garage</title>
@@ -417,11 +448,12 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
           </g>}
           {destination && (
             <circle
-              cx={destination.x}
-              cy={destination.z}
-              r={range / 65}
+              cx={stopMarker?.x ?? destination.x}
+              cy={stopMarker?.z ?? destination.z}
+              r={range / (activeStop && circular ? 36 : 65)}
               fill="#ffb75b"
-            />
+              stroke={activeStop ? "#241809" : "none"} strokeWidth={range / 300}
+            >{activeStop && <title>{activeStop.name}</title>}</circle>
           )}
           {currentPing && <g pointerEvents="none" aria-label="Personal ping, not shared" transform={`translate(${currentPing.x} ${currentPing.z}) scale(${range/95})`}>
             <title>Personal ping · not shared</title><path d="M0 -8 6 -2 0 7 -6 -2Z" fill="var(--app-accent,#efb265)" stroke="#121212" strokeWidth="1.3"/><circle cy="-2" r="2" fill="#121212"/>
@@ -460,8 +492,14 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
         {!phoneMap && (dispatch ? <DispatchReadout x={x} z={z} miles={mile}><MissionReadout /></DispatchReadout> : <MissionReadout />)}
       </div>
       {harbor && !gate && !circular && !phoneMap && <small className="harbor-chart-key">F · FUEL ·  R · REPAIR ·  DARK SECTORS · UNSURVEYED</small>}
-      {!circular && placesOpen && hasDirectory && <div className="gps-place-list" ref={directory} role="group" aria-label="District places and routes"
+      {!circular && placesOpen && hasDirectory && <div className="gps-place-list" ref={directory} role="group" aria-label={cityStops.length ? "Nearby places" : "District places and routes"}
         onKeyDown={e=>{if (e.key==="Escape") {e.preventDefault();e.stopPropagation();setPlacesOpen(false);placesButton.current?.focus();}}}>
+        {cityStops.length > 0 && <small className="city-stop-guide">Nearest first · Straight-line distance</small>}
+        {x !== null && z !== null && cityStops.map(stop => <button type="button" key={stop.placeId}
+          data-gps-place aria-pressed={stop === activeStop} onClick={() => markStop(stop)}>
+          <small>{stop.fuel ? "Fuel" : "Street pin"} · {relativePosition({x,z}, stop, mile)}</small>
+          {stop.name}
+        </button>)}
         {services.map(route=><button key={route.id} type="button" data-gps-place aria-pressed={activeService?.id===route.id}
           onClick={()=>{
             if (tacticalMap && !tacticalInputAllowed()) return;
@@ -480,6 +518,8 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
       <div className="gps-controls">
         {!circular && hasDirectory && <button type="button" ref={placesButton} data-map-places aria-expanded={placesOpen}
           onClick={()=>{if (!tacticalMap || tacticalInputAllowed()) setPlacesOpen(!placesOpen);}}>{services.length ? (places.length ? "Places & routes" : "Routes") : "Places"}</button>}
+        {fuel && <button type="button" data-nearest-fuel aria-label={"Nearest fuel · " + fuel.name}
+          title={"Nearest fuel · " + fuel.name} onClick={() => markStop(fuel)}>Fuel</button>}
         {dispatch && !circular && <YardNavigation />}
         {!circular && summit && <button type="button" aria-pressed={!!trial} onClick={()=>{
           if(tacticalMap && !tacticalInputAllowed())return;
@@ -535,6 +575,10 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
         {notice || (trial && summitReadout(trial)) || (timing && lapReadout(lapReading,timing.gates.length)) ||
           (!map
             ? "MAP UNAVAILABLE"
+            : activeStop && x !== null && z !== null
+              ? circular ? relativePosition({x,z}, activeStop, mile)
+                : activeStop.name + " · " + relativePosition({x,z}, activeStop, mile)
+                  + (activeStop.fuel ? mile ? " · Stop within 39 ft for fuel" : " · Stop within 12 m for fuel" : "")
             : cityPin && x !== null && z !== null && destination
               ? "Pin · " + relativePosition({x,z}, destination, mile)
             : cityPosition && x !== null && z !== null && !destination
