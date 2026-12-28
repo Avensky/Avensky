@@ -89,14 +89,38 @@ function seatGround(ground: BufferGeometry, rows: Rows) {
   }
 }
 
-function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[]) {
+function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[], markings: Rows) {
   function nearby(row: number, a: Band, reach: number) {
     return rows.get(row)?.find(b => Math.abs(center(a) - center(b)) <= reach &&
       Math.abs(width(a) - width(b)) <= 1.4 && Math.abs(a.left - b.left) < reach * .38);
   }
+  // A sector can contain several parallel ramps and stacked decks. Respect
+  // painted lane groups independently and pad along the same road to cover
+  // gaps in dashed lines. Never let one marked approach hide a whole sector.
+  const covered = new WeakSet<Band>();
+  for (const [r, paint] of markings) for (const a of rows.get(r) ?? []) {
+    const painted = paint.some(mark => {
+      const lo = Math.max(mark.lo, a.lo), hi = Math.min(mark.hi, a.hi);
+      if (lo > hi) return false;
+      const u = (lo + hi) / 2;
+      return Math.abs(elevation(a, u) - elevation(mark, u)) < .85;
+    });
+    if (!painted) continue;
+    covered.add(a);
+    for (const direction of [-1, 1]) {
+      let last = a;
+      for (let i = 1; i <= 6; i++) {
+        const adjacent = nearby(r + direction * i, last, 1.7);
+        if (!adjacent) break;
+        covered.add(adjacent);
+        last = adjacent;
+      }
+    }
+  }
   for (const [r, bands] of rows) for (const a of bands) {
+    if (covered.has(a)) continue;
     const b = nearby(r + 1, a, 1.7);
-    if (!b) continue;
+    if (!b || covered.has(b)) continue;
     // Prefer cross sections perpendicular to travel. Do not draw through a
     // widening junction, across a short end cap or over a disconnected span.
     const prior = nearby(r - 3, a, 4), after = nearby(r + 4, b, 4);
@@ -104,9 +128,22 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[])
     const slope = (center(after ?? b) - center(prior ?? a)) / (1 + (prior ? 3 : 0) + (after ? 3 : 0));
     if (east ? Math.abs(slope) >= 1 : Math.abs(slope) > 1) continue;
     const factor = Math.hypot(1, slope), w = (width(a) + width(b)) / (2 * factor);
-    if (w < 3.3 || w > 26 || Math.abs(width(a) - width(b)) > .65) continue;
-    const extent = Math.ceil(width(a) * .8);
-    if (!nearby(r - extent, a, extent * 1.3) && !nearby(r + extent, a, extent * 1.3)) continue;
+    if (w < 3.3 || w > 34 || Math.abs(width(a) - width(b)) > .65) continue;
+    // Count the continuous run on both sides. Demand more length for a
+    // wide freeway so a broad plaza or the end of a road is not striped.
+    const extent = Math.ceil(width(a) * (w > 26 ? 1.8 : 1.02));
+    let run = 1;
+    for (const direction of [-1, 1]) {
+      let last = direction === -1 ? a : b;
+      for (let i = 1; run < extent; i++) {
+        const row = (direction === -1 ? r : r + 1) + direction * i;
+        const adjacent = nearby(row, last, 1.7);
+        if (!adjacent || Math.abs(width(adjacent) - width(a)) > 2) break;
+        run++;
+        last = adjacent;
+      }
+    }
+    if (run < extent) continue;
     const stripe = (out: number[], fraction: number, offset: number) => {
       const point = (s: Band, row: number, side: number) => {
         const u = s.lo + fraction * width(s) + (offset + side * .075) * factor;
@@ -137,10 +174,12 @@ export function finishPavement(layers: Layer[]) {
   if (!roads.length) return layers;
   const north = sections(roads, false);
   for (const { layer, geometry } of layers) if (layer === 1) seatGround(geometry, north);
-  if (layers.some(l => l.layer === 3 || l.layer === 4)) return layers;
+  const paint = layers.filter(l => l.layer === 3 || l.layer === 4);
+  // Decoded paint is indexed. Already composed estimates are triangle lists.
+  if (paint.some(l => !l.geometry.getIndex())) return layers;
   const white: number[] = [], yellow: number[] = [];
-  paintRuns(north, false, white, yellow);
-  paintRuns(sections(roads, true), true, white, yellow);
+  paintRuns(north, false, white, yellow, sections(paint, false));
+  paintRuns(sections(roads, true), true, white, yellow, sections(paint, true));
   for (const [i, vertices] of [white, yellow].entries()) {
     if (!vertices.length) continue;
     const geometry = new BufferGeometry();
