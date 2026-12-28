@@ -12,6 +12,9 @@ pub const LIMIT: usize = 20_480;
 const MAX_KEYS: usize = 25;
 const MAX_BYTES: usize = 192 * 1024 * 1024;
 const MAX_CATALOG: usize = 20_000;
+// Paged catalogs index geometry in memory and cook only live windows.
+// Keep the eager loader, dependency count and all residency limits independent.
+const MAX_PAGED_TILES: usize = 200_000;
 const MAX_FACES: usize = 800;
 const MAX_VERTICES: usize = 2_400;
 const MIN_RESERVE: usize = 4;
@@ -189,7 +192,8 @@ impl Catalog {
         let frame = [r.f64()?,r.f64()?];
         let count = r.u32()? as usize;
         let nd = r.u32()? as usize;
-        if count == 0 || count > MAX_CATALOG || nd > MAX_CATALOG { return Err("catalog cap"); }
+        let tile_limit = if paged { MAX_PAGED_TILES } else { MAX_CATALOG };
+        if count == 0 || count > tile_limit || nd > MAX_CATALOG { return Err("catalog cap"); }
         let mut tiles = Map::new();
         for _ in 0..count {
             let key = r.key()?;
@@ -415,6 +419,33 @@ mod tests {
         assert!(Catalog::decode(&b,[7;32],InteractionGroups::all(),2,1).is_err());
         assert!(open(&b[..b.len()-1]).is_err());
         let mut trailing=b;trailing.push(0);assert!(open(&trailing).is_err());
+    }
+    #[test]
+    fn paged_capacity_is_independent_of_live_and_dependency_limits() {
+        let mut b = fixture();
+        b.truncate(32);
+        let count = MAX_CATALOG as u32 + 1;
+        b[24..28].copy_from_slice(&count.to_le_bytes());
+        for n in 0..count {
+            let x = (n as i32) * 10;
+            b.extend(x.to_le_bytes());
+            b.extend(0i32.to_le_bytes());
+            b.extend(2u32.to_le_bytes());
+            put_mesh(&mut b, x as f32, 0., 0.);
+        }
+        let load = |s: &[u8]| Catalog::decode_paged(
+            s, Sha256::digest(s).into(), InteractionGroups::all(), 2, 1,
+        );
+        assert_eq!(open(&b).err(), Some("catalog cap"));
+        let c = load(&b).unwrap();
+        assert_eq!(c.tile_count(), count as usize);
+        let too_many = (0..=MAX_KEYS).map(|i| ((i as i32)*10, 0)).collect();
+        assert_eq!(c.closure(&too_many).err(), Some("window cap"));
+        b[28..32].copy_from_slice(&count.to_le_bytes());
+        assert_eq!(load(&b).err(), Some("catalog cap"));
+        b[28..32].copy_from_slice(&0u32.to_le_bytes());
+        b[24..28].copy_from_slice(&(MAX_PAGED_TILES as u32 + 1).to_le_bytes());
+        assert_eq!(load(&b).err(), Some("catalog cap"));
     }
     #[test]
     fn dependency_and_retired_epoch() {
