@@ -1,3 +1,4 @@
+import type { BrowAdjustments } from "./browShape";
 import { getRookLayer, rookLayerAvailable, type RookWardrobe } from "./rookWardrobe";
 import { validRookWardrobe } from "./rookWardrobeValidation";
 import type { HairPalette } from "./fittedWardrobe/hairColors";
@@ -23,6 +24,7 @@ type OptionalAppearanceField = "eye_shape" | "eye_effect" | "brow_style" | "eye_
 export type CharacterAppearance = Record<Exclude<CharacterStyleField, OptionalAppearanceField>, string>
   & Partial<Record<OptionalAppearanceField, string>> & {
     hair_palette?: HairPalette; hair_groom?: HairGroom; accent?: string; item_colors?: Record<string, PieceColors>; personality?: CharacterPersonality; animation_fit?: AnimationFit;
+    brow_adjustments?: BrowAdjustments;
     bra_style?: "push-up";
     briefs_style?: BriefsStyle;
   };

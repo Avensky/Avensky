@@ -238,6 +238,56 @@ test("Eyes opens each field without editing the draft, and shape, brows and glow
   });
 });
 
+test("brow adjustments and nine styles are shared across creation and Wardrobe without changing pigment", async () => {
+  await appearanceUI(async ({ render, tap, option, creator, wardrobe, creatorChoice, style }) => {
+    const pick = id => tap(option("brow_style", id));
+    const shapes = () => [...document.querySelectorAll(".creator-brow-grid [data-creator-option]")].map(tile => {
+      assert.ok(tile.textContent.includes(tile.getAttribute("aria-label")));
+      return tile.querySelector("svg path").getAttribute("d");
+    });
+    const panelAction = async detail => act(async () => window.dispatchEvent(new CustomEvent("avenlab:panel-action", { detail })));
+    for (const body of ["female", "male"]) {
+      const seed = creatorChoice(style, body);
+      seed.appearance = { ...seed.appearance, brow_color: "copper", eye_shape: "hooded" };
+      const create = creator(seed, body, "eyes");
+      await render(create.element);
+      await tap(section("brow_style"));
+      const gallery = shapes();
+      assert.equal(new Set(gallery).size, 9);
+      await panelAction("right");
+      assert.equal(document.activeElement, option("brow_style", "arched"));
+      assert.deepEqual(create.state.changes, [], "browsing to the adjustment rows preserves the current shape");
+      await panelAction("activate");
+      assert.equal(create.state.choice.appearance.brow_style, "arched");
+      for (const id of ["thickness-up", "height-down", "spacing-down", "curvature-up"]) await pick(id);
+      await pick("rounded");
+      const custom = { thickness: .1, height: -.1, spacing: -.1, curvature: .1 };
+      assert.deepEqual(create.state.choice.appearance, { ...seed.appearance, brow_style: "rounded", brow_adjustments: custom });
+      await panelAction("back");
+      assert.equal(document.activeElement, section("brow_style"));
+
+      const dress = wardrobe(create.state.choice);
+      await render(dress.element);
+      await tap(document.querySelector('[data-body-section="browStyle"]'));
+      assert.deepEqual(shapes(), gallery);
+      assert.equal(document.activeElement, option("brow_style", "rounded"));
+      assert.deepEqual(dress.state.changes, []);
+      await pick("lifted");
+      for (let i = 0; i < 10; i++) await pick("height-down");
+      assert.deepEqual(dress.state.choice.appearance.brow_adjustments, { ...custom, height: -1 });
+      assert.equal(option("brow_style", "height-down").getAttribute("aria-disabled"), "true");
+      await pick("reset-adjustments");
+      const result = dress.state.choice.appearance;
+      assert.equal(result.brow_adjustments, undefined);
+      assert.equal(result.brow_style, "lifted");
+      assert.equal(result.brow_color, "copper");
+      assert.equal(result.eye_shape, "hooded");
+      await act(async () => { dress.navigation.current.back(); });
+      assert.equal(document.activeElement.dataset.bodySection, "browStyle");
+    }
+  });
+});
+
 test("native Rook's old no-makeup value stays bare without rewriting the save, with an explicit Rose option", async () => {
   await appearanceUI(async ({ render, tap, option, creator, wardrobe, creatorChoice, style }) => {
     const seed = creatorChoice(style, "male");

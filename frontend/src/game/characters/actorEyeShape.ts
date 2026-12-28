@@ -1,4 +1,5 @@
 import { Float32BufferAttribute, MathUtils, SkinnedMesh, Vector3, type BufferGeometry, type Object3D } from "three";
+import { browProfile, type BrowAdjustments } from "./browShape";
 import { prepareBrowFit } from "./browFit";
 import { driverEyeFit } from "./driverFaceRig";
 import { acquireSharedFaceGeometry } from "./sharedFaceGeometry";
@@ -82,12 +83,15 @@ export function prepareActorEyeShape(root: Object3D, female: boolean, dorian = f
   // Fit against the selected eyelids, including portraits without blink targets.
   let brows = prepareBrowFit(root, dorian);
   let current: Shape | undefined;
-  function apply(value?: string) {
+  let browKey = JSON.stringify(browProfile());
+  function apply(value?: string, style?: string, adjustments?: BrowAdjustments) {
     const shape = value === "round" || value === "hooded" ? value : undefined;
-    if (shape === current) return;
+    const profile = browProfile(style, adjustments);
+    const key = JSON.stringify(profile);
+    if (shape === current && key === browKey) return;
     brows?.dispose();
-    current = shape;
-    for (const part of parts) {
+    // A brow-only adjustment leaves the fitted lids and live animation intact.
+    if (shape !== current) for (const part of parts) {
       const { mesh, source, native, lash, channels, count } = part;
       const old = part.release;
       if (shape) {
@@ -103,7 +107,9 @@ export function prepareActorEyeShape(root: Object3D, female: boolean, dorian = f
       }
       old?.();
     }
-    brows = prepareBrowFit(root, dorian);
+    current = shape;
+    browKey = key;
+    brows = prepareBrowFit(root, dorian, profile);
   }
   function dispose() {
     brows?.dispose();

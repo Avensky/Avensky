@@ -7,6 +7,7 @@ import { createServer } from "vite";
 const palette = { base: "#38261b", roots: "#110f15", highlights: "#b08c43", tips: "#a84c69", highlightStrength: .42, tipBlend: .77 };
 const look = { id: "mara-vega", outfit: "dockwear", driver_id: "brz-female", prop: "shop-bag",
   appearance: { hair: "Flora_01", hair_color: "original", skin: "mahogany", headwear: "none", color: "#123456",
+    brow_style: "tapered", brow_adjustments: { thickness: 1, height: -.6, spacing: -1, curvature: 0 },
     hair_palette: palette, hair_groom: { pieces: { crown: palette }, volume: .3, thickness: -.2, bangs: false, crown_braid: true },
     item_colors: { "dockwear:skirt": { color: "#654321" } }, animation_fit: "fitted" },
   garments: { shoes: "local-wave-wedges" }, wardrobeTrial: { set: "gothic-04", shirt: "none", waist: "over", cut: "original" },
@@ -95,6 +96,10 @@ test("hub cosmetics validate atomically and survive the real transport lifecycle
       const baseline = hub.getState().characters;
       const invalid = [];
       for (const mutate of [
+        choice => { choice.appearance.brow_adjustments.spacing = 1.01; },
+        choice => { choice.appearance.brow_adjustments.curvature = NaN; },
+        choice => { delete choice.appearance.brow_adjustments.height; },
+        choice => { choice.appearance.brow_adjustments.unknown = 0; },
         choice => { choice.appearance.hair_palette.tipBlend = 4; },
         choice => { choice.appearance.hair_groom.volume = -1; },
         choice => { choice.appearance.hair_groom.pieces.extra = palette; },

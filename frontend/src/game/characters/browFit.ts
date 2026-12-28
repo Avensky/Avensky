@@ -1,7 +1,7 @@
-import { Float32BufferAttribute, MathUtils, MeshStandardMaterial, SkinnedMesh, Vector3, type Object3D } from "three";
+import { MeshStandardMaterial, SkinnedMesh, Vector3, type Object3D } from "three";
 import { faceMesh, rookDorianRoot } from "./driverFaceRig";
 import { acquireSharedFaceGeometry } from "./sharedFaceGeometry";
-import { browLift } from "./browStyle";
+import { browProfile, browTransform, type BrowProfile } from "./browShape";
 
 // Actor-local metres, +Z toward the viewer. Sample only the expression endpoints
 // that move this patch of the face. Never pose the actor or read its live weights.
@@ -59,52 +59,110 @@ function forehead(mesh: SkinnedMesh, names: string[], low: number, high: number)
   };
 }
 
-function fitStrands(skin: SkinnedMesh, strands: SkinnedMesh, native: boolean) {
+// Fit thickness around the local strand centre, including brows with uneven
+// density. Pool both sides into 2 mm bins and interpolate between them.
+function centreLine(mesh: SkinnedMesh, vertices: number[]) {
+  const position = mesh.geometry.getAttribute("position");
+  const sums = new Map<number, { y: number; count: number }>();
+  for (const i of vertices) {
+    const column = Math.round(Math.abs(position.getX(i)) / .002);
+    for (let j = column - 1; j <= column + 1; j++) {
+      const bin = sums.get(j) ?? { y: 0, count: 0 };
+      bin.y += position.getY(i);
+      bin.count++;
+      sums.set(j, bin);
+    }
+  }
+  return (x: number) => {
+    const column = Math.floor(x / .002);
+    const a = sums.get(column)!, b = sums.get(column + 1)!;
+    const t = x / .002 - column;
+    return (1 - t) * a.y / a.count + t * b.y / b.count;
+  };
+}
+
+function fitStrands(skin: SkinnedMesh, strands: SkinnedMesh, native: boolean, profile: BrowProfile) {
   const source = strands.geometry, position = source.getAttribute("position"), uv = source.getAttribute("uv");
-  const fit = new Float32BufferAttribute(new Float32Array(position.count * 4), 4);
+  const geometry = source.clone(), fitted = geometry.getAttribute("position");
   const vertices: number[] = [];
   for (let i = 0; i < position.count; i++) {
     // Both villagers share the strand atlas. Dorian's brows are their own mesh.
-    if (!native && uv.getX(i) < .8) continue;
-    const x = Math.abs(position.getX(i));
-    fit.setX(i, MathUtils.smoothstep(x, .009, .036) * (1 - MathUtils.smoothstep(x, .041, .054)));
-    // Retain Dorian's original arch slope where clear. The villagers' longer
-    // cards bridge several skin triangles and need their full initial depth.
-    if (native) fit.setZ(i, -.25 * browLift.arched * fit.getX(i));
-    vertices.push(i);
+    if (native || uv.getX(i) >= .8) vertices.push(i);
+  }
+  if (!vertices.length) return geometry;
+  const centre = centreLine(strands, vertices);
+  for (const i of vertices) {
+    const x = position.getX(i), y = position.getY(i);
+    const { shift, lift, scale } = browTransform(profile, Math.abs(x));
+    fitted.setXY(i, x + Math.sign(x) * shift, y + lift + (scale - 1) * (y - centre(Math.abs(x))));
   }
 
   const open = native && skin.morphTargetDictionary?.["rook-neutral-eyelids"] !== undefined ? ["rook-neutral-eyelids"] : [];
   const blink = native ? ["eyeBlinkLeft", "eyeBlinkRight"] : ["blink"];
   const raise = native ? ["browInnerUp", "browOuterUpLeft", "browOuterUpRight"] : ["brow"];
   const expressions = native ? [[], raise, ["browDownLeft", "browDownRight"]] : [[], raise];
-  const lifts = [0, browLift.arched, browLift.straight];
-  // Allow for skin curvature between adjacent strand vertices, in metres.
-  const clearance = .0008;
+  // Compute against the *final* XY rather than interpolating old depth values
+  // across a change of spacing or thickness. Keep the authored strand relief
+  // as the hair moves around the forehead, subject to all expression limits.
+  const clearance = .00095;
+  const index = source.index;
+  const count = index?.count ?? position.count;
+  const at = (i: number) => index ? index.getX(i) : i;
   for (const expression of expressions) for (const eyes of [[], blink]) {
     const names = [...open, ...expression, ...eyes];
     if (names.some(name => skin.morphTargetDictionary?.[name] === undefined)) continue;
     const points = pose(strands, names);
     let low = Infinity, high = -Infinity;
     for (const i of vertices) {
-      low = Math.min(low, points[i].y);
-      high = Math.max(high, points[i].y);
+      const y = points[i].y;
+      points[i].x += fitted.getX(i) - position.getX(i);
+      points[i].y += fitted.getY(i) - position.getY(i);
+      low = Math.min(low, y, points[i].y);
+      high = Math.max(high, y, points[i].y);
     }
-    const depth = forehead(skin, names, low + browLift.straight, high + browLift.arched);
+    const depth = forehead(skin, names, low, high);
     for (const i of vertices) {
       const { x, y, z } = points[i];
-      for (let j = 0; j < lifts.length; j++) {
-        const required = depth(x, y + lifts[j] * fit.getX(i)) + clearance - z;
-        const offset = i * 4 + j + 1;
-        fit.array[offset] = Math.max(fit.array[offset], required);
+      const target = depth(x, y);
+      if (!Number.isFinite(target)) continue;
+      if (!expression.length && !eyes.length) {
+        const original = depth(position.getX(i), position.getY(i));
+        if (Number.isFinite(original)) fitted.setZ(i, position.getZ(i) + target - original);
+      }
+      fitted.setZ(i, Math.max(fitted.getZ(i), position.getZ(i) + target + clearance - z));
+    }
+    // Long strand triangles can cut across a convex ridge despite both tips
+    // clearing it. Probe only long edges and lift their endpoints together.
+    function bridge(a: number, b: number) {
+      const p = points[a], q = points[b];
+      const dx = q.x - p.x, dy = q.y - p.y;
+      const span = Math.max(Math.abs(dx), Math.abs(dy));
+      if (span < .0011) return;
+      const divisions = Math.ceil(span / .0011);
+      const za = p.z + fitted.getZ(a) - position.getZ(a);
+      const zb = q.z + fitted.getZ(b) - position.getZ(b);
+      let lift = 0;
+      for (let step = 1; step < divisions; step++) {
+        const t = step / divisions;
+        lift = Math.max(lift, depth(p.x + t * dx, p.y + t * dy) + .00075 - (za + t * (zb - za)));
+      }
+      if (lift > 0) {
+        fitted.setZ(a, fitted.getZ(a) + lift);
+        fitted.setZ(b, fitted.getZ(b) + lift);
       }
     }
+    for (let i = 0; i + 2 < count; i += 3) {
+      const a = at(i), b = at(i + 1), c = at(i + 2);
+      if (!native && (uv.getX(a) < .8 || uv.getX(b) < .8 || uv.getX(c) < .8)) continue;
+      bridge(a, b); bridge(b, c); bridge(c, a);
+    }
   }
-  return source.clone().setAttribute("browFit", fit);
+  geometry.boundingBox = geometry.boundingSphere = null;
+  return geometry;
 }
 
 /** Sample the current eyelid shape before computing strand clearance. */
-export function prepareBrowFit(root: Object3D, native: boolean) {
+export function prepareBrowFit(root: Object3D, native: boolean, profile = browProfile()) {
   const head = native ? rookDorianRoot(root) : faceMesh(root);
   const parts: SkinnedMesh[] = [];
   head?.traverse(mesh => { if (mesh instanceof SkinnedMesh) parts.push(mesh); });
@@ -114,8 +172,8 @@ export function prepareBrowFit(root: Object3D, native: boolean) {
   if ([skin, strands].some(m => !m.geometry.hasAttribute("position") ||
     (m.geometry.morphAttributes.position?.length && !m.geometry.morphTargetsRelative))) return;
   const source = strands.geometry;
-  const key = JSON.stringify(["brows", native, skin.geometry.uuid, skin.morphTargetDictionary, strands.morphTargetDictionary]);
-  const lease = acquireSharedFaceGeometry(source, key, () => fitStrands(skin, strands, native));
+  const key = JSON.stringify(["brows", native, profile, skin.geometry.uuid, skin.morphTargetDictionary, strands.morphTargetDictionary]);
+  const lease = acquireSharedFaceGeometry(source, key, () => fitStrands(skin, strands, native, profile));
   strands.geometry = lease.geometry;
   return { material: strands.material, dispose() { strands.geometry = source; lease.release(); } };
 }
