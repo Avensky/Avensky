@@ -1,4 +1,4 @@
-import { garageContextAvailable, softwareGarage, softwareDpr } from "./garageBudget";
+import { garageContextAvailable, privateRegionalStaging, softwareGarage, softwareDpr } from "./garageBudget";
 import { useCallback, Component, useState, Suspense, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { Canvas, useFrame, useLoader, useThree, type RootState } from "@react-three/fiber";
 import { Box3, Mesh, PerspectiveCamera, type Material, type WebGLRenderTarget } from "three";
@@ -204,6 +204,17 @@ export function LiveGarage({ host }: { host: HTMLElement }) {
   const camera = useMemo(() => new PerspectiveCamera(55, 1, .05, 150), []);
   const [limit, setLimit] = useState<number>();
   const [unavailable,setUnavailable] = useState(false);
+  useLayoutEffect(() => {
+    if (unavailable || !privateRegionalStaging()) return;
+    const lost = () => {
+      host.setAttribute("data-garage-unavailable", "");
+      setUnavailable(true);
+      revealGarage(host);
+    };
+    // webglcontextlost does not bubble. Only observe the garage, never the world.
+    host.addEventListener("webglcontextlost", lost, true);
+    return () => host.removeEventListener("webglcontextlost", lost, true);
+  }, [host, unavailable]);
   const attach = useCallback((canvas: HTMLCanvasElement | null) => {
     if (!canvas || canvas.dataset.garageChecked) return;
     canvas.dataset.garageChecked = "true";

@@ -1,6 +1,6 @@
 import { ScreenNotice } from "../../components/menus/ScreenNotice";
 import { useScreenNotice } from "../../components/menus/useScreenNotice";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ControlGlyph } from "../../components/controller/ControlGlyph";
 import { MenuIcon } from "../../components/menus/MenuIcon";
 import { GameButton } from "../../components/GameButton";
@@ -10,6 +10,7 @@ import type { MenuAction } from "../../controls/inputRouting";
 import { useUIStore } from "../../store";
 import { registerGarageMenuMarker } from "../preview/garageMenuMarkers";
 import { useGarageParking } from "../preview/garageParkingStore";
+import { stagingRoadViewRequested } from "../preview/garageBudget";
 import { useGarageParkingVehicle } from "../preview/garageParkingVehicle";
 import { GarageDriveOverlay } from "./GarageDriveOverlay";
 import { GarageOrbitSurface } from "../preview/GarageOrbitSurface";
@@ -22,6 +23,11 @@ import { confirmedResume } from "../preview/worldGarageResume";
 import "./garageMainMenu.css";
 
 const GarageEditor = lazy(() => import("../../worldBuilder/garage/GarageEditor"));
+
+function watchGarage(ready: () => void) {
+  window.addEventListener("avensky:garage-ready", ready);
+  return () => window.removeEventListener("avensky:garage-ready", ready);
+}
 
 // Keep marker registration stable while focus, controller hints or status change.
 const stationRefs = MAIN_MENU_ITEMS.map(({ id }) => (element: HTMLDivElement | null) => {
@@ -48,6 +54,7 @@ export function MainMenu() {
 }
 
 function GarageStations() {
+  const roadView = useSyncExternalStore(watchGarage, stagingRoadViewRequested, () => false);
   const vehicle = useGarageParkingVehicle();
   const resumedAt = useSocialStore(({ view }) => {
     if (!view?.world_resume || !view.main_world_id || (view.regional_world_id != null && view.regional_world_id !== view.main_world_id)) return null;
@@ -200,7 +207,9 @@ function GarageStations() {
         </div>)}
       </div>
     </section>
-    {resumedAt && !joining && !error && stationNotice?.index !== selectedIndex &&
+    {roadView && !joining && !error && stationNotice?.index !== selectedIndex &&
+      <p className="garage-menu-notice" role="status">Overhead view · {vehicle.loaner ? "BRZ loaner" : "Subaru BRZ"}</p>}
+    {!roadView && resumedAt && !joining && !error && stationNotice?.index !== selectedIndex &&
       <p className="garage-menu-notice" role="status">Saved checkpoint · {resumedAt.district_id.replaceAll("_", " ")} · {resumedAt.kind}. Your arrival point may differ.</p>}
     <ScreenNotice message={joining ? undefined : error} role="alert" />
     {joining && <p className="garage-menu-notice"><MenuLoadingStatus>Entering the Harbor…</MenuLoadingStatus></p>}
@@ -209,7 +218,14 @@ function GarageStations() {
     </p>}
     <GameButton variant="custom" className="garage-menu-drive" data-garage-drive-start
       aria-label={vehicle.loaner ? "Drive loaner BRZ" : "Drive " + vehicle.name}
-      disabled={joining} onPress={() => useGarageParking.getState().start()}>
+      disabled={joining} onPress={() => {
+        if (!stagingRoadViewRequested()) return useGarageParking.getState().start();
+        // Without a rendered bay there is no parking physics to reach the door.
+        // F, controller X and Drive must use the same admission as Enter World.
+        const ui = useUIStore.getState();
+        ui.setActiveMenuIndex(MAIN_MENU_ITEMS.findIndex(item => item.id === "enter_world"));
+        ui.activateActiveMenuSelection();
+      }}>
       <ControlGlyph controller="X" keyboard="F" />{vehicle.loaner ? "Drive loaner BRZ" : "Drive"}
     </GameButton>
     <GameButton variant="custom" className="garage-menu-continue" aria-label="Continue"

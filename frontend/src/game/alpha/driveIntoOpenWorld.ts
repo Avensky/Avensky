@@ -32,6 +32,20 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
   // The cold regional collision load precedes both the join reply and map snapshot.
   const admissionMs = regional ? 30_000 : undefined;
   const lease = cinematic ? garageAdmission(cinematic.signal, admissionMs) : undefined;
+  // The WebGL canvas can disappear while the actor is boarding. A failed
+  // garage publishes garage-ready too, so never leave its ticket waiting on
+  // an apron callback that was unmounted. Retry uses the verified road view.
+  const lostMessage = "The 3D garage stopped. Choose Enter World again for the overhead view.";
+  let removeWatch: (() => void) | undefined;
+  let outside = roadView ? undefined : cinematic?.outside;
+  if (regional && outside && typeof window !== "undefined") {
+    const lost = new Promise<never>((_, reject) => {
+      const check = () => { if (stagingRoadViewRequested()) reject(Error(lostMessage)); };
+      window.addEventListener("avensky:garage-ready", check);
+      removeWatch = () => window.removeEventListener("avensky:garage-ready", check);
+    });
+    outside = Promise.race([outside, lost]);
+  }
   let entered = false;
   try {
     const [world] = await Promise.all([
@@ -40,10 +54,11 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
         if (world.map !== "binational_practice" || world.id !== view?.regional_world_id)
           throw Error("The regional world changed. Return to the Garage.");
         await installedSnapshot(world, cinematic.signal, admissionMs);
-      } : undefined, lease?.join),
-      roadView ? undefined : cinematic?.outside,
+      } : undefined, lease?.join, admissionMs),
+      outside,
     ]);
     if (!world) return;
+    if (regional && cinematic && !roadView && stagingRoadViewRequested()) throw Error(lostMessage);
     const inDestination = () => {
       if (!current()) return false;
       if (cinematic && (useNetworkStore.getState().room_id !== world.id || useWorldStore.getState().map?.map_id !== world.map))
@@ -68,6 +83,7 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
       driverView: true, onSpawnReady: onManualSpawn ? () => onManualSpawn(target) : undefined,
     }) === true;
   } finally {
+    removeWatch?.();
     lease?.finish(entered);
   }
 }

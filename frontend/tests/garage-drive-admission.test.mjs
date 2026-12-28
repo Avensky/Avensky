@@ -461,6 +461,79 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     assert.deepEqual(transitions, ["sandbox"]);
   });
 
+  await t.test("software staging falls back before the garage loads without changing hardware or other origins", async t => {
+    const { garageContextAvailable } = await load("game/preview/garageBudget");
+    t.after(() => { delete globalThis.location; });
+    const canvas = name => ({ getContext: () => ({
+      isContextLost: () => false, getExtension: () => null, getParameter: () => name,
+    }) });
+    const software = canvas("ANGLE (Google, Vulkan SwiftShader Device)");
+    globalThis.location = new URL("https://example.org/");
+    assert.equal(garageContextAvailable(software), true);
+    globalThis.location = new URL("https://staging.avensky.com/");
+    assert.equal(garageContextAvailable(software), false);
+    assert.equal(garageContextAvailable(canvas("AMD Radeon")), true);
+    assert.equal(garageContextAvailable(canvas("WebGL")), true);
+    location.search = "?garage-3d";
+    assert.equal(garageContextAvailable(software), true);
+    assert.equal(garageContextAvailable({ getContext: () => null }), false);
+  });
+
+  await t.test("a renderer lost during boarding releases the ticket and retries from the Garage with a temporary BRZ", async t => {
+    const { socket, nextRequest, transitions } = start(t, { favorite: "sierra" });
+    const regional = { ...hub, id: 14, map: "binational_practice" };
+    social.setState({ view: { ...social.getState().view, worlds: [regional],
+      regional_world_id: regional.id, main_world_id: regional.id } });
+    network.setState({ room_id: regional.id });
+    worldState.getState().setMap({ map_id: regional.map });
+    globalThis.location = new URL("https://staging.avensky.com/");
+    globalThis.window = new EventTarget();
+    let unavailable = false;
+    globalThis.document = { querySelector: selector =>
+      unavailable && selector.includes("data-garage-unavailable") ? {} : null };
+    t.after(() => {
+      parking.getState().completeDeparture();
+      delete globalThis.location; delete globalThis.window; delete globalThis.document;
+    });
+    const accept = join => receiveSocialResult({ request_id: join.request_id, ok: true,
+      data: { world_id: regional.id, map: regional.map, garage_departure: join.garage_departure } });
+    assert.equal(garageParkingVehicle("sierra").heroId, "sierra");
+    ui.getState().activateActiveMenuSelection();
+    const first = await nextRequest();
+    accept(first);
+    await nextTurn();
+    window.dispatchEvent(new Event("avensky:garage-ready"));
+    await nextTurn();
+    assert.equal(socket.sent.length, 1);
+    unavailable = true;
+    window.dispatchEvent(new Event("avensky:garage-ready"));
+    const cancel = await nextRequest();
+    assert.deepEqual([cancel.action, cancel.entered, cancel.garage_departure],
+      ["garage_departure_finish", false, first.garage_departure]);
+    receiveSocialResult({ request_id: cancel.request_id, ok: true, data: { released: true } });
+    await nextTurn();
+    assert.match(ui.getState().mainWorldError, /overhead view/);
+    assert.equal(garageParkingVehicle("sierra").loaner, true);
+    assert.deepEqual(transitions, []);
+    ui.getState().activateActiveMenuSelection();
+    const second = await nextRequest();
+    assert.notEqual(second.garage_departure, first.garage_departure);
+    accept(second);
+    const spawn = await nextRequest();
+    assert.equal(spawn.vehicle, "brz");
+    assert.equal(spawn.garage_departure, second.garage_departure);
+    assert.equal(spawn.staging_grid, undefined);
+    assert.equal(parking.getState().departureTarget.roadView, true);
+    socket.receive({ ...validSpawn("brz"), map: regional.map });
+    const committed = await nextRequest();
+    assert.equal(committed.entered, true);
+    receiveSocialResult({ request_id: committed.request_id, ok: true });
+    assert.deepEqual(transitions, ["sandbox"]);
+    assert.equal(loadouts.getState().defaultHero, "sierra");
+    unavailable = false;
+    assert.equal(garageParkingVehicle("sierra").heroId, "sierra");
+  });
+
   await t.test("private staging can explicitly skip a slow WebGL garage and still requires regional BRZ admission", async t => {
     const { socket, nextRequest, transitions } = start(t, { favorite: "brz" });
     const { stagingRoadViewRequested } = await load("game/preview/garageBudget");
