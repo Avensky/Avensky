@@ -1359,6 +1359,13 @@ impl PhysicsWorld {
         &mut self, id: String, vehicle_id: &str, team: &str, config: VehicleConfig,
         runway_id: Option<&str>,
     ) -> Result<RigidBodyHandle, String> {
+        self.spawn_vehicle_at_site(id, vehicle_id, team, config, runway_id, None)
+    }
+
+    pub(crate) fn spawn_vehicle_at_site(
+        &mut self, id: String, vehicle_id: &str, team: &str, config: VehicleConfig,
+        runway_id: Option<&str>, road_grid: Option<[f32; 4]>,
+    ) -> Result<RigidBodyHandle, String> {
         if self.vehicles.contains_key(&id){return Err("Vehicle already spawned".into());}
         if runway_id.is_some() && !config.is_aircraft() {
             return Err("Choose an aircraft for this runway.".into());
@@ -1368,7 +1375,13 @@ impl PhysicsWorld {
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.query_pipeline.update(&self.colliders);
         let construction_spawn = self.construction_spawn_pose(vehicle_id, RigidBodyHandle::invalid(), config).transpose()?;
-        let (spawn_x, spawn_z, spawn_yaw, road_surface_y) = if let Some((pose, top)) = construction_spawn {
+        let (spawn_x, spawn_z, spawn_yaw, road_surface_y) = if let Some([x, road, z, yaw]) = road_grid {
+            let pose = Isometry::new(vector![x, config.spawn_height(road), z], vector![0., yaw, 0.]);
+            if !self.road_spawn_clear(config, pose, road) {
+                return Err("The staging grid is obstructed or lacks wheel support.".into());
+            }
+            (x, z, yaw, road)
+        } else if let Some((pose, top)) = construction_spawn {
             (pose.translation.x, pose.translation.z, std::f32::consts::FRAC_PI_2, top)
         } else if config.is_vessel() {
             self.validate_vessel_for_region(vehicle_id)?;

@@ -362,6 +362,24 @@ impl MixedRoom {
         }
         Ok(())
     }
+    pub(crate) fn spawn_point_loma(
+        &mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str,
+    ) -> Result<RigidBodyHandle> {
+        // Just before Nimitz / Chatsworth, only on this verified collision revision.
+        if !self.race || self.manifest != POINT_LOMA_MANIFEST || self.halted
+            || model != "brz" || !w.vehicles.is_empty() || w.active_map_id() != Some("binational_practice")
+            || !self.valid_structures(w)
+        {
+            return Err("Point Loma needs the pinned race room with an empty grid.".into());
+        }
+        let config = crate::vehicle_setup::config_for_vehicle(model).ok_or("Unknown vehicle.")?;
+        let grid = [-6380.15897, 24.56686, -2298.46397, 2.4916];
+        let mut wanted = self.pins.clone();
+        wanted.extend(race_pages(grid[0], grid[2], 0., 0.).ok_or("Invalid Point Loma grid.")?);
+        // Normal residency takes over before the first physics step, including on reset.
+        self.swap(w, &wanted)?;
+        w.spawn_vehicle_at_site(id.into(), model, team, config, None, Some(grid))
+    }
     fn stop(w: &mut PhysicsWorld, id: &str) {
         crate::hub::park(w, id);
         if let Some(v) = w.vehicles.get(id)

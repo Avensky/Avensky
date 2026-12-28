@@ -46,7 +46,8 @@ class GameSocket extends EventTarget {
 test("driving out of the garage uses the admitted Harbor and the parked car", async t => {
   const cache = await mkdtemp(join(tmpdir(), "avensky-drive-admission-"));
   const vite = await createServer({ appType: "custom", logLevel: "error", plugins: [transportPlugin],
-    define: { __STAGING_ASSET_RELEASE__: JSON.stringify({id:"fixture",paths:{"/models/vehicles/flying/drones/hornet-quadcopter/model.glb":true,
+    define: { "import.meta.env.VITE_PRIVATE_REGIONAL_SURFACE_SHA256": JSON.stringify("a".repeat(64)),
+      __STAGING_ASSET_RELEASE__: JSON.stringify({id:"fixture",paths:{"/models/vehicles/flying/drones/hornet-quadcopter/model.glb":true,
       "/models/vehicles/land/sports-cars/supra-1998/model.glb":true}}) },
     cacheDir: cache, optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, hmr: false, ws: false } });
@@ -458,5 +459,66 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     socket.receive(validSpawn("sierra"));
     await retry;
     assert.deepEqual(transitions, ["sandbox"]);
+  });
+
+  await t.test("private staging can explicitly skip a slow WebGL garage and still requires regional BRZ admission", async t => {
+    const { socket, nextRequest, transitions } = start(t, { favorite: "brz" });
+    const { stagingRoadViewRequested } = await load("game/preview/garageBudget");
+    const { mountGarage } = await vite.ssrLoadModule("/src/game/preview/LiveGarage.tsx");
+    t.after(() => { delete globalThis.location; delete globalThis.document; delete globalThis.window; });
+    globalThis.location = new URL("https://example.org/?garage-safe");
+    assert.equal(stagingRoadViewRequested(), false);
+    globalThis.location = new URL("https://staging.avensky.com/");
+    assert.equal(stagingRoadViewRequested(), false);
+    location.search = "?garage-safe";
+    globalThis.window = Object.assign(new EventTarget(), { navigator: {}, WebGL2RenderingContext: class {}, AbortController });
+    const documentElement = Object.assign(new EventTarget(), { dataset: {} });
+    globalThis.document = Object.assign(new EventTarget(), { documentElement, querySelector: () => null });
+    const host = { dataset: {} };
+    mountGarage(host);
+    assert.equal(host.dataset.garageUnavailable, "");
+    assert.equal(host.dataset.garageReady, "true");
+    delete globalThis.window;
+    delete globalThis.document;
+
+    let target;
+    const enter = hero => driveIntoOpenWorld(hero, () => true, {
+      signal: new AbortController().signal, outside: new Promise(() => {}), commit: value => { target = value; },
+    });
+    await assert.rejects(enter("brz"), /regional main world/);
+    const regional = { ...hub, id: 14, map: "binational_practice" };
+    social.setState({ view: { ...social.getState().view, worlds: [hub, regional],
+      regional_world_id: regional.id, main_world_id: regional.id } });
+    await assert.rejects(enter("sierra"), /Choose the BRZ/);
+    assert.equal(socket.sent.length, 0);
+    worldState.setState({ map: null });
+    const timers = [], nativeTimer = setTimeout, warmedBefore = warmed.length;
+    t.mock.method(globalThis, "setTimeout", (fn, ms, ...args) => {
+      timers.push(ms);
+      return nativeTimer(fn, ms, ...args);
+    });
+    const finished = enter("brz");
+    const join = await nextRequest();
+    assert.equal(join.world_id, regional.id);
+    assert.equal(timers.filter(ms => ms === 30_000).length, 2, "both admission and the snapshot have time to load");
+    receiveSocialResult({ request_id: join.request_id, ok: true,
+      data: { world_id: regional.id, map: regional.map, garage_departure: join.garage_departure } });
+    await nextTurn();
+    assert.equal(socket.sent.length, 1, "wait for the admitted map");
+    network.setState({ room_id: regional.id });
+    worldState.getState().setMap({ map_id: regional.map });
+    const spawn = await nextRequest();
+    assert.equal(spawn.garage_departure, join.garage_departure);
+    assert.equal(spawn.vehicle, "brz");
+    assert.equal(target.roadView, true);
+    assert.deepEqual(transitions, []);
+    socket.receive({ ...validSpawn("brz"), map: regional.map });
+    await finished;
+    assert.equal(warmed.length, warmedBefore);
+    assert.deepEqual(transitions, ["sandbox"]);
+    const committed = await nextRequest();
+    assert.equal(committed.entered, true);
+    assert.equal(timers.at(-1), 12000, "the subsequent social request retains its normal deadline");
+    receiveSocialResult({ request_id: committed.request_id, ok: true });
   });
 });

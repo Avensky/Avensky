@@ -179,7 +179,11 @@ On SwiftShader, llvmpipe and other detected software drivers the shared room
 caps the backing buffer at 900,000 pixels, skips the bloom and planar passes,
 and uses one direct light per decorative bank. The emissive surfaces, glow
 quads and fixture probe remain. Hardware keeps its existing quality settings.
-Use `?garage-safe` to force this path if the browser hides its renderer.
+On private regional staging, open `https://staging.avensky.com/?garage-safe`
+to skip the 3D garage on slow devices. Sign in normally, select the BRZ and
+choose Enter World for a live overhead view. The same main world, driving
+controls and server admission checks apply. Reopen the site without the
+query to restore 3D. Elsewhere, `?garage-safe` forces the software budget.
 Run `node --test tests/garage-budget.test.mjs` to compare 12 direct lights
 with one on a 12-bulb work light and check the pixel ceiling.
 
@@ -187,3 +191,17 @@ For a staging-only visual review use `?vehicle-review=landcruiser` or
 `?vehicle-review=sierra`. This mounts the Vehicle chooser on the live garage
 without starting the character roster or the game connection. Check normal
 character entry separately. This shortcut cannot verify profile saves.
+
+### Point Loma circuit on private staging
+
+With the corrected Point Loma room active as the regional main world, use
+`?ib-loop-check` on staging. Check room status, choose the reviewed private
+Point Loma guide and start the BRZ lap. Keep the tab open. The guide stays
+local. The server chooses a fixed starting position for this run and requires
+an empty grid, a fresh signed-in departure and the pinned collision release.
+Ordinary Enter World departures still use the garage pads.
+
+The clock runs from the first forward crossing to the second. The runout
+allows the BRZ to stop. Inspect tire contact, travel and load along with the
+Voltaire and Famosa samples. A stopped or interrupted run is incomplete.
+A grid lap does not verify the drive from the garage to the circuit.

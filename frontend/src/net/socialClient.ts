@@ -90,6 +90,7 @@ export function setSocialConnection(next: WebSocket | null) {
 export function requestSocial(
   action: string,
   fields: Record<string, unknown> = {},
+  timeoutMs = 12000,
 ): Promise<Record<string, unknown>> {
   const socket = connection;
   if (!socket || socket.readyState !== WebSocket.OPEN)
@@ -103,7 +104,7 @@ export function requestSocial(
       reject(
         new Error("The server did not respond. Refresh before trying again."),
       );
-    }, 12000);
+    }, timeoutMs);
     pending.set(request_id, { resolve, reject, timer });
     try {
       socket.send(

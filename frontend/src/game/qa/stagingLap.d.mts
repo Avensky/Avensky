@@ -5,7 +5,8 @@ interface Suspension {
 
 export interface LapReport {
   startedAt: string;
-  routeKind?: "clockwise" | "palm";
+  routeKind?: "clockwise" | "palm" | "point-loma";
+  lapDistanceM: number;
   status: string;
   phase: string;
   elapsedSeconds: number;
@@ -14,6 +15,14 @@ export interface LapReport {
   issues: string[];
   error?: string;
   checkpoints: {
+    pointLoma?: {
+      wheels: Record<string,Suspension>;
+      lapSeconds: number | null;
+      peakMph: number;
+      minGrounded: number;
+      frames: number;
+      underpasses: Record<string,number>;
+    };
     bridge: Suspension;
     palm: Suspension & {
       crestWheelForces?: {
