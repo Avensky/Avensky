@@ -14,26 +14,20 @@ _FETCH_ZIP_SIZE = 107140248
 _FETCH_HELPER = "operator/install_frozen_room.py"
 _FETCH_HELPER_SHA = "37bad760fe34bbad150d466b63923d6bb0d174598ea01759512921fa8b882f30"
 _FETCH_ROOM = "/data/staging/regional-releases/46e8f286c2ce06a270cd74ee6e7d72558b2b0fc2e02d8cf914942291614dddcf/normal"
-_FETCH_READER = Path("/usr/local/lib/avensky/staging-verifier/deploy/staging-assets/object-store.mjs")
 _FETCH_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-# Only object bytes are written to stdout; root owns the private destination file.
-_FETCH_NODE = r"""
-import {pathToFileURL} from 'node:url';
-import {once} from 'node:events';
-const [reader, digest, limit] = process.argv.slice(1), size = Number(limit);
-try {
-  const {signedObjectReader} = await import(pathToFileURL(reader).href);
-  const r = await signedObjectReader()('staging/objects/' + digest, {signal: AbortSignal.timeout(180000)});
-  if (r.status !== 200 || !r.body || (r.headers.has('content-length') && Number(r.headers.get('content-length')) !== size)) throw Error();
-  let count = 0;
-  for await (const block of r.body) {
-    count += block.length;
-    if (count > size) throw Error();
-    if (!process.stdout.write(block)) await once(process.stdout, 'drain');
-  }
-  if (count !== size) throw Error();
-} catch { process.exitCode = 1; }
+# Run after dropping privileges, since runuser can reset file size limits.
+# stdout is the ZIP descriptor opened by the operator, never a path under /root.
+_FETCH_EXEC = """
+import os, resource, sys
+limit = int(sys.argv[1])
+resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
+try:
+    os.execvp("aws", sys.argv[2:])
+except FileNotFoundError:
+    sys.exit(127)
+except PermissionError:
+    sys.exit(126)
 """
 
 # Python 3.8–3.10 lack hashlib.file_digest. This exact installer only uses it with SHA-256.
@@ -68,17 +62,31 @@ def _fetch_archive_into(target, local_zip):
                 raise RuntimeError("The local release ZIP grew during the read.")
         return
     try:
-        if not _FETCH_READER.is_file():
-            raise FileNotFoundError()
         account = pwd.getpwnam("avensky-assets")
-        args = ["/usr/sbin/runuser", "-u", account.pw_name, "--", "/usr/bin/env", "-i",
-                "HOME=" + account.pw_dir, "PATH=/usr/bin:/bin", "AVENSKY_ASSET_BUCKET=caring-vegan",
-                "AWS_PROFILE=avensky-staging-reader", "/usr/bin/node", "--input-type=module", "-e",
-                _FETCH_NODE, str(_FETCH_READER), _FETCH_ZIP_SHA, str(_FETCH_ZIP_SIZE)]
-        subprocess.run(args, stdin=subprocess.DEVNULL, stdout=target, stderr=subprocess.DEVNULL,
-                       env={"PATH": _FETCH_PATH}, timeout=240, check=True)
-    except (KeyError, OSError, subprocess.SubprocessError):
-        raise RuntimeError("The staging reader could not retrieve the frozen package. Supply the verified local ZIP to retry.") from None
+    except KeyError:
+        raise RuntimeError("The avensky-assets staging reader account is missing.") from None
+    args = ["/usr/sbin/runuser", "-u", account.pw_name, "--", "/usr/bin/env", "-i",
+            "HOME=" + account.pw_dir, "PATH=/usr/local/bin:/usr/bin:/bin",
+            "AWS_PROFILE=avensky-staging-reader", "AWS_PAGER=",
+            "/usr/bin/python3", "-I", "-S", "-c", _FETCH_EXEC, str(_FETCH_ZIP_SIZE),
+            "aws", "s3", "cp", "s3://caring-vegan/staging/objects/" + _FETCH_ZIP_SHA, "-",
+            "--region", "us-west-2", "--only-show-errors"]
+    try:
+        # Keep signed URLs and credential details out of console errors.
+        result = subprocess.run(args, cwd="/", stdin=subprocess.DEVNULL, stdout=target,
+                                stderr=subprocess.DEVNULL, env={"PATH": _FETCH_PATH}, timeout=240)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("The staging ZIP download timed out after 240 seconds.") from None
+    except OSError:
+        raise RuntimeError("Could not start runuser for the staging ZIP download.") from None
+    if result.returncode in (126, 127):
+        raise RuntimeError("The staging reader cannot run the AWS CLI. Check /usr/local/bin/aws or /usr/bin/aws.")
+    if result.returncode:
+        raise RuntimeError(
+            f"The read-only staging ZIP download failed (exit {result.returncode}). "
+            "Check the avensky-staging-reader profile or retry with --archive and the verified ZIP."
+        )
+
 
 def fetch_install(local_zip=None, verify_only=False):
     """Return the in-container release directory after verification or installation."""
