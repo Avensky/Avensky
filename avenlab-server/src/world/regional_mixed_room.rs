@@ -24,8 +24,10 @@ const REQUIRED_PARKING_BAYS: [&str; 2] = ["residence-logan-home-bay", "residence
 const RACE_SPEED: f32 = 20.0;
 const RACE_MANIFEST: &str = "46e8f286c2ce06a270cd74ee6e7d72558b2b0fc2e02d8cf914942291614dddcf";
 
+const POINT_LOMA_MANIFEST: &str = "4b7216e913b60e4701d3570008369da12d808b497ea883f594002bd3f900b94f";
+
 fn race_enabled(approved: &str, request: Option<&str>) -> bool {
-    approved == RACE_MANIFEST && request == Some(RACE_MANIFEST)
+    matches!(approved, RACE_MANIFEST | POINT_LOMA_MANIFEST) && request == Some(approved)
 }
 pub(crate) fn configured() -> Result<Option<(PathBuf, String)>> {
     match (
@@ -505,6 +507,11 @@ mod tests {
         assert!(!race_enabled(RACE_MANIFEST, Some("true")));
         assert!(!race_enabled("different", Some(RACE_MANIFEST)));
         assert!(race_enabled(RACE_MANIFEST, Some(RACE_MANIFEST)));
+        assert!(race_enabled(POINT_LOMA_MANIFEST, Some(POINT_LOMA_MANIFEST)));
+        assert!(!race_enabled(POINT_LOMA_MANIFEST, Some(RACE_MANIFEST)));
+        assert!(!race_enabled(RACE_MANIFEST, Some(POINT_LOMA_MANIFEST)));
+        assert!(!race_enabled(POINT_LOMA_MANIFEST, None));
+        assert!(!race_enabled("unreviewed", Some("unreviewed")));
         for (vx, vz) in [(20., 0.), (0., 20.), (-14., -14.)] {
             let start = pages(100., 100., 0., 0.).unwrap();
             let ahead = race_pages(100., 100., vx, vz).unwrap();
