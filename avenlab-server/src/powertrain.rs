@@ -269,7 +269,13 @@ impl Powertrain {
             && axle.max(speed) * rpm_per_mps < 0.95 * config.redline_rpm
     }
 
-    pub fn advance_drive(&mut self, config: ResourceConfig, mut demand: Demand, dt: f32, road: bool) {
+    pub fn advance_drive(&mut self, config: ResourceConfig, demand: Demand, dt: f32, road: bool) {
+        self.advance_with_shift_policy(config, demand, dt, road, false);
+    }
+
+    pub(crate) fn advance_with_shift_policy(
+        &mut self, config: ResourceConfig, mut demand: Demand, dt: f32, road: bool, coast_hold: bool,
+    ) {
         if !dt.is_finite() || dt <= 0.0 || dt > 0.1 {
             return;
         }
@@ -316,7 +322,7 @@ impl Powertrain {
         // Hold the ratio for this step only. A timed gear request would delay
         // kickdown when the driver gets back on the gas. Keep real pedal load,
         // torque, fuel and RPM in the same authoritative drivetrain step.
-        let hold = self.hold_on_lift(config, demand, dt, road);
+        let hold = self.hold_on_lift(config, demand, dt, road && coast_hold);
         if hold { self.model.manual_gear = Some(self.model.gear); }
         let applied = self.model.advance_with_road(config.model, demand, modifiers, dt, input);
         if hold { self.model.manual_gear = None; }
@@ -492,7 +498,7 @@ mod tests {
     fn regional_brz_automatic_lift_preserves_second_third_and_fourth_at_45_mph() {
         let c = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
         let tick = |p: &mut Powertrain, throttle: f32, dt: f32| {
-            p.advance_drive(c.resources, demand(throttle, 20.), dt, true);
+            p.advance_with_shift_policy(c.resources, demand(throttle, 20.), dt, true, true);
         };
         for hz in [60, 120] {
             let dt = 1. / hz as f32;
@@ -538,7 +544,7 @@ mod tests {
     fn regional_brz_lift_keeps_braking_downshifts_and_overrev_protection() {
         let c = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
         let tick = |p: &mut Powertrain, pedal: f32, speed: f32| {
-            p.advance_drive(c.resources, demand(pedal, speed), 1. / 120., true);
+            p.advance_with_shift_policy(c.resources, demand(pedal, speed), 1. / 120., true, true);
         };
         let mut p = Powertrain::new(c.resources);
         p.gear = 2;

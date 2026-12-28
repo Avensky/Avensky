@@ -287,10 +287,14 @@ impl PhysicsWorld {
             }
             let base_top_speed = if vehicle.powertrain.thermal_recovery { (vehicle.config.max_speed * 0.35).min(8.0) } else { vehicle.config.max_speed * ram_speed / engine_resources.reduction };
             let base_top_speed = if limping { base_top_speed.min(crate::roadside::LIMP_SPEED) } else { base_top_speed };
-            if !disabled { vehicle.powertrain.advance_drive(engine_resources, Demand {
+            // A partial pedal is used to balance a powered slide. Keep the
+            // existing shift schedule there and outside regional Free Drive.
+            let coast_hold = regional_free_drive && (engine_throttle <= 0.05
+                || (handbrake < 0.05 && local_velocity.x.abs() < 0.15 * longitudinal_speed.abs()));
+            if !disabled { vehicle.powertrain.advance_with_shift_policy(engine_resources, Demand {
                 throttle:engine_throttle, longitudinal_speed,
                 wheel_radius: vehicle.config.wheel_radius, engine_force: vehicle.config.engine_force, top_speed:base_top_speed,
-            }, dt, !vehicle.config.tracked && !wheels.is_empty()); }
+            }, dt, !vehicle.config.tracked && !wheels.is_empty(), coast_hold); }
             if vehicle.config.tracked{
                 let consuming=vehicle.ram.active()&&vehicle.powertrain.running&&!vehicle.powertrain.thermal_recovery;
                 if consuming{vehicle.powertrain.nos_remaining_s=(vehicle.powertrain.nos_remaining_s-dt).max(0.0);}
