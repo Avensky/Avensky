@@ -19,7 +19,7 @@ const silhouettes: Record<string, string> = {
 };
 
 export function BrowPreview({ styleId = "original" }: { styleId?: string }) {
-  return <svg className="creator-brow-preview" data-body-preview="brows" viewBox="0 0 110 36" aria-hidden="true">
+  return <svg className="creator-brow-preview" data-body-preview="browStyle" viewBox="0 0 110 36" aria-hidden="true">
     <path fill="currentColor" d={silhouettes[styleId] ?? silhouettes.original} />
   </svg>;
 }

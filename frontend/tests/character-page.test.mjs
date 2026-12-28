@@ -590,9 +590,11 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await click('#character-editor-tab-body');
     const bodyCards = [...document.querySelectorAll('.wardrobe-body-category[data-body-section]')];
     assert.deepEqual(bodyCards.map(card => card.getAttribute('aria-label')),
-      ['Hairstyle', 'Hair color', 'Eyebrow color', 'Eyes', 'Tattoos', 'Skin tone', 'Makeup']);
+      ['Hairstyle', 'Hair color', 'Eyebrows', 'Eyebrow color', 'Eyes', 'Tattoos', 'Skin tone', 'Makeup']);
     const previews = bodyCards.map(card => card.querySelector('[data-body-preview="' + card.dataset.bodySection + '"]'));
-    const illustrated = previews.filter(picture => picture.dataset.bodyPreview !== 'eyes');
+    assert.ok(previews.find(picture => picture.dataset.bodyPreview === 'browStyle').querySelector('path[d]'),
+      'the eyebrow tile draws the selected silhouette');
+    const illustrated = previews.filter(picture => !['eyes', 'browStyle'].includes(picture.dataset.bodyPreview));
     assert.ok(illustrated.every(picture => picture?.querySelector('image')?.getAttribute('href')));
     assert.equal(previews.find(picture => picture.dataset.bodyPreview === 'eyes').dataset.nativeEye, 'original',
       'the Eyes overview uses the character’s native iris detail');
@@ -609,6 +611,8 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.ok(find('[data-eye-texture=dorian-eye-17] img').getAttribute('src').endsWith('dorian-eye-17.v1.webp'));
     t.mock.timers.enable({ apis: ['setTimeout'] });
     await body.pick('eyes', 'dorian-eye-12');
+    await body.pick('browStyle', 'lifted');
+    await body.pick('browStyle', 'thickness-up');
     await body.pick('brows', 'copper');
     await body.pick('skin', 'deep');
     await body.pick('hair', 'espresso', true);
@@ -746,6 +750,8 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.equal(requests.length, 2, 'equip also sends pending changes in a single write');
     assert.equal(requests[1].character.appearance.eye_type, 'dorian-eye-12');
     assert.equal(requests[1].character.appearance.eye_color, 'original');
+    assert.equal(requests[1].character.appearance.brow_style, 'lifted');
+    assert.deepEqual(requests[1].character.appearance.brow_adjustments, { thickness: .1, height: 0, spacing: 0, curvature: 0 });
     assert.equal(requests[1].character.appearance.brow_color, 'copper');
     assert.equal(requests[1].character.appearance.skin, 'deep');
     assert.equal(requests[1].character.appearance.hair_color, 'espresso');
@@ -1457,7 +1463,12 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
       if (entry === 'wardrobe') {
         const bodyTiles = [...document.querySelectorAll('[data-body-section]')];
         assert.deepEqual(bodyTiles.map(tile => tile.getAttribute('aria-label')),
-          ['Hairstyle', 'Hair color', 'Eyebrow color', 'Eyes', 'Tattoos', 'Skin tone', 'Makeup']);
+          ['Hairstyle', 'Hair color', 'Eyebrows', 'Eyebrow color', 'Eyes', 'Tattoos', 'Skin tone', 'Makeup']);
+        await act(async () => document.querySelector('[data-body-section="browStyle"]').click());
+        assert.equal(preview.getState().camera, 'Eyes');
+        assert.equal(document.querySelectorAll('.creator-brow-grid [data-creator-option]').length, 9);
+        await controller('back');
+        assert.equal(document.activeElement.dataset.bodySection, 'browStyle');
         const hairColor = document.querySelector('[data-body-section="hair"]');
         await act(async () => hairColor.click());
         assert.equal(preview.getState().camera, 'Hair');
