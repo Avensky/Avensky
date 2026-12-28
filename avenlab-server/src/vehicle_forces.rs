@@ -151,6 +151,33 @@ impl ImpulseAccumulator {
     }
 }
 
+// The regional road network uses real distances. Keep the stock tank and
+// shaft-work calculation, without the accelerated fuel clock of short matches.
+fn road_trip_resources(
+    config: &crate::vehicle_state::VehicleConfig,
+    regional_free_drive: bool,
+) -> crate::powertrain::ResourceConfig {
+    let mut resources = config.resources;
+    if !regional_free_drive || !config.wheeled_ground() {
+        return resources;
+    }
+    if resources.fuel_rate_multiplier > 1.0 {
+        resources.fuel_rate_multiplier = 1.0;
+        // At 120 Hz, 0.8 L/h rounds to zero per f32 subtraction on a
+        // full 50 L tank. 1.8 L/h still registers on the 72 L cars.
+        if resources.idle_liters_per_hour > 0.0 {
+            resources.idle_liters_per_hour = resources.idle_liters_per_hour.max(1.8);
+        }
+    }
+    if config.road_hull == Some(crate::road_hulls::RoadHull::Brz) {
+        // Sustained second and third gear used to trigger repeated thermal
+        // recovery. Scale the fitted radiator, retaining upgrade differences
+        // and the shared overheat, damage and reduced-power thresholds.
+        resources.cooling_multiplier *= 2.0;
+    }
+    resources
+}
+
 impl PhysicsWorld {
     /// Sense and solve each substep. Snapshot geometry is refreshed separately
     /// after Rapier finishes integrating the outer step.
@@ -160,6 +187,7 @@ impl PhysicsWorld {
         // Competitive combat keeps the factory response used by damage/guard
         // mechanics; the room's existing server-owned mode is authoritative.
         let free_driving = !self.combat_allowed();
+        let regional_free_drive = free_driving && self.active_map_id() == Some("binational_practice");
         // The final tire solve owns road eligibility for the next frame.
         self.drafting.paved.clear();
         self.drafting.drift_road.clear();
@@ -249,7 +277,7 @@ impl PhysicsWorld {
                 && vehicle.cockpit.enabled && vehicle.cockpit.gear == 8 {
                 vehicle.throttle.clamp(0., 1.)
             } else if pivot_demand { steer_input.abs() * 0.85 } else { throttle };
-            let mut engine_resources=vehicle.config.resources;
+            let mut engine_resources = road_trip_resources(&vehicle.config, regional_free_drive);
             if vehicle.config.tracked||guarding||limping{vehicle.powertrain.boost_requested=false;}
             // Ram softens the extra stress with a bounded net heat budget; it must
             // not turn the unchanged radiator into an ability-powered cooler.
@@ -1053,6 +1081,65 @@ mod tests {
     use super::*;
     use crate::aven_tire::steering::SteeringState;
     use crate::vehicle_setup::BRZ;
+
+    #[test]
+    fn regional_brz_can_hold_freeway_load_without_exhausting_fuel_or_overheating() {
+        let car = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
+        let resources = road_trip_resources(&car, true);
+        // Fixed-speed bench loads, six minutes each. Even 20 m/s represents
+        // 7.2 km, just over one 4.42 mi Point Loma lap.
+        for speed in [20.0, 25.0, 30.0, 45.0, car.max_speed] {
+            let mut engine = Powertrain::new(car.resources);
+            let demand = Demand {
+                throttle: 1.0,
+                longitudinal_speed: speed,
+                wheel_radius: car.wheel_radius,
+                engine_force: car.engine_force,
+                top_speed: car.max_speed,
+            };
+            assert_eq!(engine.fuel_liters, 50.0);
+            for _ in 0..360 * 120 {
+                engine.advance_drive(resources, demand, 1.0 / 120.0, true);
+                assert!(!engine.thermal_recovery, "heat intervention at {speed} m/s");
+            }
+            let used = 50.0 - engine.fuel_liters;
+            assert!((1.0..8.0).contains(&used), "used {used} L at {speed} m/s");
+            assert!(engine.running);
+            engine.temperature_c = car.resources.overheat_c + 1.0;
+            engine.advance_drive(resources, demand, 1.0 / 120.0, true);
+            assert!(engine.thermal_recovery);
+            engine.fuel_liters = 0.0;
+            engine.advance_drive(resources, demand, 1.0 / 120.0, true);
+            assert!(!engine.running);
+            assert_eq!(engine.fuel_liters, 0.0);
+        }
+    }
+
+    #[test]
+    fn regional_free_drive_keeps_idle_burn_and_match_fuel_rules_separate() {
+        let mut world = PhysicsWorld::new();
+        world.select_map("binational_practice").unwrap();
+        world.set_combat_allowed(false);
+        world.spawn_vehicle_for_player("driver".into(), [0.; 3], "brz", "red").unwrap();
+        let full = world.vehicles["driver"].powertrain.fuel_liters;
+        world.apply_vehicle_forces(1.0 / 120.0);
+        let remaining = world.vehicles["driver"].powertrain.fuel_liters;
+        assert!(remaining < full, "idling should use fuel on a full tank");
+        world.set_combat_allowed(true);
+        world.apply_vehicle_forces(1.0 / 120.0);
+        let match_use = remaining - world.vehicles["driver"].powertrain.fuel_liters;
+        assert!(match_use > full - remaining);
+        let car = &world.vehicles["driver"].config;
+        let original = road_trip_resources(car, false);
+        assert_eq!(original.fuel_rate_multiplier, BRZ.resources.fuel_rate_multiplier);
+        assert_eq!(original.cooling_multiplier, 1.13);
+        let tank = crate::vehicle_setup::config_for_vehicle("tank").unwrap();
+        assert_eq!(road_trip_resources(&tank, true).fuel_rate_multiplier,
+                   tank.resources.fuel_rate_multiplier);
+        let camaro = crate::vehicle_setup::config_for_vehicle("camaro").unwrap();
+        assert_eq!(road_trip_resources(&camaro, true).cooling_multiplier,
+                   camaro.resources.cooling_multiplier);
+    }
 
     #[test]
     fn grounded_wheels_follow_the_contact_plane_instead_of_chassis_roll() {

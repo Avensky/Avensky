@@ -108,3 +108,64 @@ test("a 28 m freeway gets dashed dividers while a square paved area is left clea
   assert.ok(interior);
   assert.equal(finishPavement([strip(2,-14,14,0,28)]).length,1);
 });
+
+function taper(minZ, maxZ, left, right, nextLeft, nextRight) {
+  const piece = strip(2,left,right,minZ,maxZ);
+  const p = points(piece);
+  p.setX(1,nextLeft);
+  p.setX(2,nextRight);
+  return piece;
+}
+
+function estimatedVertices(roads) {
+  return finishPavement(roads).filter(l => l.layer >= 3 && !l.geometry.getIndex()).flatMap(piece => {
+    const p = points(piece);
+    return Array.from({length:p.count}, (_,i) => [p.getX(i), p.getY(i), p.getZ(i)]);
+  });
+}
+
+test("a merging ramp cannot pull the freeway dividers sideways through the gore", () => {
+  const road = strip(2,-7,7,0,150);
+  const ramp = taper(0,100,12,16,3,7);
+  const paint = estimatedVertices([road,ramp]);
+  assert.ok(paint.some(([x,,z]) => x > 10 && z < 20));
+  assert.ok(paint.some(([x,,z]) => Math.abs(x) < 6 && z > 115));
+  // From z=56 until 100 the ramp and freeway footprints overlap.
+  assert.ok(!paint.some(([,,z]) => z > 57 && z < 99));
+});
+
+test("crossing asphalt at nearly the same height stays clear, the upper bridge keeps its lines", () => {
+  const roads = [strip(2,-6,6,-80,80), strip(2,-70,70,-5,5,.2), strip(2,-6,6,-80,80,7)];
+  const paint = estimatedVertices(roads);
+  const crossing = paint.filter(([x,,z]) => Math.abs(x) < 6 && Math.abs(z) < 5);
+  assert.ok(crossing.length > 0 && crossing.every(([,y]) => y > 6));
+  assert.ok(paint.some(([x,y]) => Math.abs(x) > 30 && y < 1));
+  assert.ok(paint.some(([,y,z]) => Math.abs(z) > 30 && y < 1));
+});
+
+test("stable lanes survive small width changes and stop before a widening approach", () => {
+  const paint = estimatedVertices([
+    taper(0,40,0,14.1,0,14.3), taper(40,80,0,14.3,0,18.3), strip(2,0,18.3,80,140),
+  ]);
+  const dashes = paint.filter(([x,,z]) => x > 1 && x < 13 && z < 35);
+  assert.ok(dashes.length > 0);
+  assert.ok(dashes.every(([x]) => Math.abs(x-4.7) < .2 || Math.abs(x-9.45) < .2));
+  assert.ok(!paint.some(([x,,z]) => z > 45 && z < 75 && x > 1 && x < 13));
+  assert.ok(paint.some(([x,,z]) => z > 45 && z < 75 && x < 1));
+  assert.ok(paint.some(([x,,z]) => z > 100 && x > 1 && x < 14));
+});
+
+test("a bend with constant lane width keeps dividers through a change of heading", () => {
+  const curve = Array.from({length:14}, (_,i) => {
+    const a = .15 + i * .04, b = a + .04;
+    const p = [[93,a],[93,b],[107,b],[107,a]].flatMap(([r,t]) => [r*Math.cos(t), 0, r*Math.sin(t)]);
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new Float32BufferAttribute(p,3));
+    geometry.setIndex([0,1,2,0,2,3]);
+    return { layer:2, geometry };
+  });
+  const paint = estimatedVertices(curve);
+  for (const row of [30,40,50]) {
+    assert.ok(paint.some(([x,,z]) => z === row && Math.abs(Math.hypot(x,z)-100) < 6));
+  }
+});
