@@ -1,7 +1,7 @@
 import type { BufferGeometry } from "three";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import {
-  checkedBytes, decodeSector, matchesRoom, privateSurfaceEnabled, sectorsNear, validManifest,
+  checkedBytes, decodeSector, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, validManifest,
 } from "./regionalSurface";
 
 type Layer = { layer: number; geometry: BufferGeometry };
@@ -20,7 +20,9 @@ export async function openRoadViewSurface(
   if (!pin || !privateSurfaceEnabled(String(receipt.map), true, stagingAssetsEnabled, pin)) {
     throw new Error("This release has no private road surface for the admitted map.");
   }
-  const bytes = await readSurface(pin, signal);
+  const selected = selectSurfacePin(pin, receipt, world, revision);
+  if (!selected) throw new Error("Unverified regional installation");
+  const bytes = await readSurface(selected, signal);
   signal.throwIfAborted();
   const manifest: unknown = JSON.parse(new TextDecoder().decode(bytes));
   if (!validManifest(manifest) || !matchesRoom(manifest, receipt, world, revision)) {
@@ -65,7 +67,8 @@ export async function openRoadViewSurface(
 
   return {
     matches(next: Record<string, unknown>) {
-      return !signal.aborted && matchesRoom(manifest, next, world, revision);
+      return !signal.aborted && selectSurfacePin(pin, next, world, revision) === selected
+        && matchesRoom(manifest, next, world, revision);
     },
     update(x: number, z: number) {
       if (signal.aborted || !Number.isFinite(x) || !Number.isFinite(z)) return;

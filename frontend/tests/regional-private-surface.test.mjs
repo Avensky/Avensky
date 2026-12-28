@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { privateSurfaceEnabled, validManifest, matchesRoom, sectorsNear, decodeSector } from '../src/world/regionalSurface.ts';
+import { privateSurfaceEnabled, selectSurfacePin, validManifest, matchesRoom, sectorsNear, decodeSector } from '../src/world/regionalSurface.ts';
 
 const id = (digit) => digit.repeat(64);
 const manifest = {
@@ -12,6 +12,44 @@ const room = {
   map: manifest.map_id, map_revision: manifest.map_revision, world_id: 17,
   native:{source:'regional_mixed',halted:false,manifest_sha256:id('b'),collision_sha256:id('c')},
 };
+const configured = 'a169d16f53832e886383da466c87f6f7420b1b9e6097e71738b1da5ac88460dc';
+const visual = 'a69d36a4cff03e626fa21da4e5f2afe5e3f2492583bcbc5ec0ae16b695d39ed5';
+const pointLoma = {
+  ...room, main_world_id: 17, profile_id: 'driver',
+  map_revision: '60cf963c1bfc50b45c19c9d8dadf60392f7368ac81520fa9ee47d3c4ea159f87',
+  native: { ...room.native,
+    manifest_sha256: '4b7216e913b60e4701d3570008369da12d808b497ea883f594002bd3f900b94f',
+    collision_sha256: '735c0f0889730a8eb98acd3cf097480e1b893c7c999a0ac8a058583f2ca5b558',
+  },
+};
+test('the native installation selects the visual pin even when the map revision stays the same', () => {
+  const previous = { ...pointLoma, native: room.native, visual_sha256: visual };
+  const selected = [previous, pointLoma, previous].map(receipt =>
+    selectSurfacePin(configured, receipt, 17, pointLoma.map_revision));
+  assert.deepEqual(selected, [configured, visual, configured]);
+  assert.equal(selectSurfacePin(visual, previous, 17, pointLoma.map_revision), null);
+  assert.equal(selectSurfacePin(configured, room, 17, room.map_revision), configured);
+});
+test('Point Loma requires regional opt-in and the complete signed-in main-world receipt', () => {
+  for (const pin of [undefined, '', 'invalid']) {
+    assert.equal(selectSurfacePin(pin, pointLoma, 17, pointLoma.map_revision), null);
+  }
+  for (const patch of [
+    { main_world_id: 18 }, { world_id: 18 }, { profile_id: null }, { profile_id: '' },
+    { map: 'harbor_loop' }, { map_revision: id('f') }, { native: null },
+  ]) {
+    assert.equal(selectSurfacePin(configured, { ...pointLoma, ...patch }, 17, pointLoma.map_revision), null);
+  }
+  assert.equal(selectSurfacePin(configured, { ...pointLoma, map_revision: id('f') }, 17, id('f')), null);
+});
+test('partial native matches, a stopped room and a different provider fail before downloading', () => {
+  for (const patch of [
+    { manifest_sha256: id('f') }, { collision_sha256: id('f') }, { halted: true }, { source: 'strand' },
+  ]) {
+    const receipt = { ...pointLoma, native: { ...pointLoma.native, ...patch } };
+    assert.equal(selectSurfacePin(configured, receipt, 17, pointLoma.map_revision), null);
+  }
+});
 test('hidden, unregistered and unpinned builds never mount the private loader', () => {
   assert.equal(privateSurfaceEnabled('binational_practice',true,true,id('a')),true);
   assert.equal(privateSurfaceEnabled('binational_practice',false,true,id('a')),false);
