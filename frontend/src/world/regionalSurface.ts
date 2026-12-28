@@ -15,9 +15,9 @@ export function privateSurfaceEnabled(mapId: string, visible: boolean, registere
 // trusted visual digest only from the signed-in regional installation receipt.
 const pointLoma = {
   revision: "60cf963c1bfc50b45c19c9d8dadf60392f7368ac81520fa9ee47d3c4ea159f87",
-  manifest: "4b7216e913b60e4701d3570008369da12d808b497ea883f594002bd3f900b94f",
-  collision: "735c0f0889730a8eb98acd3cf097480e1b893c7c999a0ac8a058583f2ca5b558",
-  visual: "a69d36a4cff03e626fa21da4e5f2afe5e3f2492583bcbc5ec0ae16b695d39ed5",
+  manifest: "d9d4cc503932af299a2be07db0b65a7da645462234b87f99931b7e263dda543f",
+  collision: "3120008244452b3ae9a5c2d899f2563d4e42435ff78ba9e3e4a63b926ee2e14c",
+  visual: "0b2c2a0b49d2c9f16e51b81ac9253af395b55d3d4f565cdb4df15f25ec5693af",
 };
 
 export function selectSurfacePin(

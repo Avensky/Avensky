@@ -13,13 +13,13 @@ const room = {
   native:{source:'regional_mixed',halted:false,manifest_sha256:id('b'),collision_sha256:id('c')},
 };
 const configured = 'a169d16f53832e886383da466c87f6f7420b1b9e6097e71738b1da5ac88460dc';
-const visual = 'a69d36a4cff03e626fa21da4e5f2afe5e3f2492583bcbc5ec0ae16b695d39ed5';
+const visual = '0b2c2a0b49d2c9f16e51b81ac9253af395b55d3d4f565cdb4df15f25ec5693af';
 const pointLoma = {
   ...room, main_world_id: 17, profile_id: 'driver',
   map_revision: '60cf963c1bfc50b45c19c9d8dadf60392f7368ac81520fa9ee47d3c4ea159f87',
   native: { ...room.native,
-    manifest_sha256: '4b7216e913b60e4701d3570008369da12d808b497ea883f594002bd3f900b94f',
-    collision_sha256: '735c0f0889730a8eb98acd3cf097480e1b893c7c999a0ac8a058583f2ca5b558',
+    manifest_sha256: 'd9d4cc503932af299a2be07db0b65a7da645462234b87f99931b7e263dda543f',
+    collision_sha256: '3120008244452b3ae9a5c2d899f2563d4e42435ff78ba9e3e4a63b926ee2e14c',
   },
 };
 test('the native installation selects the visual pin even when the map revision stays the same', () => {

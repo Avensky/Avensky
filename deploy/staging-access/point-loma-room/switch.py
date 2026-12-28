@@ -21,8 +21,8 @@ CONFIG = Path("/etc/avensky/staging-game.compose.yaml")
 HELPER = Path("/usr/local/lib/avensky/staging_game.py")
 PROJECT = "avensky-staging"
 VOLUME = "avensky-staging_avensky_staging_data"
-PIN = "4b7216e913b60e4701d3570008369da12d808b497ea883f594002bd3f900b94f"
-COLLISION = "735c0f0889730a8eb98acd3cf097480e1b893c7c999a0ac8a058583f2ca5b558"
+PIN = "d9d4cc503932af299a2be07db0b65a7da645462234b87f99931b7e263dda543f"
+COLLISION = "3120008244452b3ae9a5c2d899f2563d4e42435ff78ba9e3e4a63b926ee2e14c"
 ROOM = "/data/staging/regional-releases/" + PIN + "/normal"
 WANTED = {"AVENLAB_STAGING_MIXED_DIR": ROOM, "AVENLAB_STAGING_MIXED_SHA256": PIN,
           "AVENLAB_STAGING_RACE_SHA256": PIN}

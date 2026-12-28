@@ -9,11 +9,11 @@ import sys
 import tempfile
 import zipfile
 
-_FETCH_ZIP_SHA = "11f5bad402de3bb2e2812ffa22b7dc3040a5e43adf0208fb04784792a179973f"
-_FETCH_ZIP_SIZE = 125796432
+_FETCH_ZIP_SHA = "5c556cdca0c59875d305d4dc8773e716691532eadf36a70e6295fb46223022be"
+_FETCH_ZIP_SIZE = 125796690
 _FETCH_HELPER = "operator/install_frozen_room.py"
-_FETCH_HELPER_SHA = "9d5545dc369c4b720144f0dd0c3706383431232cfd9b6bf7e9631bf288e4329f"
-_FETCH_ROOM = "/data/staging/regional-releases/4b7216e913b60e4701d3570008369da12d808b497ea883f594002bd3f900b94f/normal"
+_FETCH_HELPER_SHA = "173736fcd7e9fb864d910d2623658a91b6d23a9a95608bd5029fce99b7765040"
+_FETCH_ROOM = "/data/staging/regional-releases/d9d4cc503932af299a2be07db0b65a7da645462234b87f99931b7e263dda543f/normal"
 _FETCH_READER = Path("/usr/local/lib/avensky/staging-verifier/deploy/staging-assets/object-store.mjs")
 _FETCH_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
