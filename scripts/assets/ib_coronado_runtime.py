@@ -1,4 +1,4 @@
-"""Render-object delivery for the frozen private IB–Coronado staging release."""
+"""Render-object delivery for the private Point Loma extension of the IB–Coronado room."""
 import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
@@ -12,13 +12,13 @@ import zipfile
 
 from world_delivery import ACL, BUCKET, ROOT, error_code, layouts, policy, read_file, session
 
-CATALOG = Path(__file__).resolve().parents[2] / "frontend/scripts/staging-ib-coronado-garage-room.json"
-CATALOG_PIN = "00da26666448db69d8d8ee55ae55cf93ae6b7acb3e5afa81cf911ffbbe0f9fe2"
-ZIP_PIN = "3167828443033c6d93775f37415b32ccfa290c4bdd6b116ee332541218f4bc01"
-ZIP_BYTES = 107140248
-VISUAL = "a169d16f53832e886383da466c87f6f7420b1b9e6097e71738b1da5ac88460dc"
-NATIVE = "46e8f286c2ce06a270cd74ee6e7d72558b2b0fc2e02d8cf914942291614dddcf"
-COLLISION = "3145e473aa2fcf345a56e43b58d827225af20f08755a5c9b47ed370e3157b121"
+CATALOG = Path(__file__).resolve().parents[2] / "frontend/scripts/staging-point-loma-room.json"
+CATALOG_PIN = "a97c2d0b7a07c33cb53f0fa1642ef0f69f8343be5042c3a6f3376695607a71b0"
+ZIP_PIN = "11f5bad402de3bb2e2812ffa22b7dc3040a5e43adf0208fb04784792a179973f"
+ZIP_BYTES = 125796432
+VISUAL = "a69d36a4cff03e626fa21da4e5f2afe5e3f2492583bcbc5ec0ae16b695d39ed5"
+NATIVE = "4b7216e913b60e4701d3570008369da12d808b497ea883f594002bd3f900b94f"
+COLLISION = "735c0f0889730a8eb98acd3cf097480e1b893c7c999a0ac8a058583f2ca5b558"
 ABSENT = {"404", "NoSuchKey", "403", "AccessDenied"}
 
 
@@ -27,7 +27,7 @@ def catalog():
     if hashlib.sha256(raw).hexdigest() != CATALOG_PIN:
         raise ValueError("Frozen catalog differs")
     rows = [dict(url=url, **entry) for url, entry in json.loads(raw).items()]
-    if len(rows) != 370 or len({r["sha256"] for r in rows}) != 370:
+    if len(rows) != 1167 or len({r["sha256"] for r in rows}) != 1167:
         raise ValueError("Unexpected object set")
     for batch in batches(rows):
         keys = [ROOT + r["sha256"] for r in batch]
@@ -104,12 +104,12 @@ def main():
     args = p.parse_args()
     rows = catalog()
     if args.validate:
-        print("370 frozen runtime files validated for publication.")
+        print("1167 frozen runtime files validated for publication.")
         return
     with tempfile.TemporaryDirectory() as temp:
         source = Path(temp) / "private-room.zip"
         key = ROOT + ZIP_PIN
-        # The matching private sender uploads as soon as the separate exact-key ticket is issued.
+        # Only an exact, previously uploaded private archive can supply this release.
         # Wait only for an unavailable input. A present but incorrect ZIP fails immediately.
         for attempt in range(30):
             with source.open("wb") as out:
@@ -134,4 +134,4 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
-        raise SystemExit("IB–Coronado runtime delivery failed (" + error_code(exc) + ")") from None
+        raise SystemExit("Point Loma runtime delivery failed (" + error_code(exc) + ")") from None
