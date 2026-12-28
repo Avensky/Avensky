@@ -523,9 +523,12 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     assert.equal(spawn.vehicle, "brz");
     assert.equal(spawn.garage_departure, second.garage_departure);
     assert.equal(spawn.staging_grid, undefined);
+    assert.equal(spawn.garage_start, "home");
     assert.equal(parking.getState().departureTarget.roadView, true);
-    socket.receive({ ...validSpawn("brz"), map: regional.map });
+    assert.equal(parking.getState().departureTarget.origin, undefined);
+    socket.receive({ ...validSpawn("brz"), map: regional.map, newly_spawned: true, garage_origin: "family_garage" });
     const committed = await nextRequest();
+    assert.equal(parking.getState().departureTarget.origin, "family_garage");
     assert.equal(committed.entered, true);
     receiveSocialResult({ request_id: committed.request_id, ok: true });
     assert.deepEqual(transitions, ["sandbox"]);
@@ -584,9 +587,11 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     assert.equal(spawn.garage_departure, join.garage_departure);
     assert.equal(spawn.vehicle, "brz");
     assert.equal(target.roadView, true);
+    assert.equal(spawn.garage_start, "home");
     assert.deepEqual(transitions, []);
-    socket.receive({ ...validSpawn("brz"), map: regional.map });
+    socket.receive({ ...validSpawn("brz"), map: regional.map, newly_spawned: false, garage_origin: "family_garage" });
     await finished;
+    assert.equal(target.origin, undefined, "resuming a live car must not announce a new garage start");
     assert.equal(warmed.length, warmedBefore);
     assert.deepEqual(transitions, ["sandbox"]);
     const committed = await nextRequest();

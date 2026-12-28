@@ -4,7 +4,7 @@ use crate::{
     social::{accounts::AccountAccess, actions::SocialAction, database, model::*, security},
     spawn::Team,
     state::{InputPacket},
-    world_sessions::WorldRuntime,
+    world_sessions::{SpawnSite, WorldRuntime},
 };
 use serde_json::{Value, json};
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
@@ -32,6 +32,12 @@ tokio::task_local! {
     static STRAND_LIVE_DIR: PathBuf;
     static STRAND_PILOT: bool;
 }
+enum GarageStart {
+    Team,
+    Home,
+    PointLoma,
+}
+
 pub struct Server {
     private_staging: bool,
     marina_collection_enabled: bool,
@@ -553,13 +559,18 @@ impl Server {
         self.spawn_with_ride(player, map, vehicle, departure, None).await
     }
     pub async fn spawn_with_ride(&self, player: &str, map: &str, vehicle: &str, departure: Option<&str>, ride: Option<&serde_json::Value>) -> Result<(), String> {
-        self.spawn_from_garage(player, map, vehicle, departure, ride, false).await
+        self.spawn_from_garage(player, map, vehicle, departure, ride, GarageStart::Team).await
     }
     pub(crate) async fn spawn_request(&self, player: &str, request: &Value) -> Result<(), String> {
         let map = request["map"].as_str().unwrap_or_default();
         let vehicle = request["vehicle"].as_str().unwrap_or_default();
         let departure = request["garage_departure"].as_str();
         let Some(grid) = request.get("staging_grid") else {
+            if self.private_staging && map == "binational_practice" && vehicle == "brz"
+                && request["mode"] == "sandbox" && request["garage_start"] == "home"
+            {
+                return self.spawn_from_garage(player, map, vehicle, departure, request.get("ride"), GarageStart::Home).await;
+            }
             return self.spawn_with_ride(player, map, vehicle, departure, request.get("ride")).await;
         };
         // A named diagnostic on a frozen installation. No coordinates or ride overrides.
@@ -571,10 +582,11 @@ impl Server {
         {
             return Err("Invalid staging grid request.".into());
         }
-        self.spawn_from_garage(player, map, vehicle, departure, None, true).await
+        self.spawn_from_garage(player, map, vehicle, departure, None, GarageStart::PointLoma).await
     }
     async fn spawn_from_garage(&self, player: &str, map: &str, vehicle: &str, departure: Option<&str>,
-        ride: Option<&Value>, point_loma_grid: bool) -> Result<(), String> {
+        ride: Option<&Value>, start: GarageStart) -> Result<(), String> {
+        let point_loma_grid = matches!(start, GarageStart::PointLoma);
         let map = installed_map_id(map);
         let _operation = self.operations.lock().await;
         let current = {
@@ -689,7 +701,16 @@ impl Server {
             if !initial || !practice || current != Some(room.game.room_id) || !room.game.clients.contains_key(player) {
                 return Err("Point Loma requires a fresh Free Drive departure.".into());
             }
-            room.spawn_for_departure(player, vehicle, true)?;
+            room.spawn_for_departure(player, vehicle, SpawnSite::PointLoma)?;
+        } else if matches!(start, GarageStart::Home) && initial && practice && room.mixed_live.is_some()
+            && current == Some(room.game.room_id) && room.game.clients.contains_key(player)
+            && let Some(actor) = profile.as_deref()
+        {
+            let site = {
+                let data = self.data.lock().await;
+                if data.regional_entry() == current { room.garage_departure_site(&data, actor) } else { None }
+            };
+            room.spawn_for_departure(player, vehicle, SpawnSite::Home(site))?;
         } else {
             room.spawn(player, vehicle)?;
         }

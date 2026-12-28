@@ -7,5 +7,6 @@ export type GarageDepartureTarget = {
   vehicle: string;
   ownerId: string;
   roadView?: true;
+  origin?: string;
   careerId?: string | null;
 };

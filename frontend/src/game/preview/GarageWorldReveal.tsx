@@ -9,6 +9,7 @@ import { worldEntryPresentation, worldEntrySession } from "../modes/tools/worldE
 import { useDriverShaderPreparation } from "../modes/tools/useDriverShaderPreparation";
 import { garageDepartureAudio, useGarageParking } from "./garageParkingStore";
 import { departureDaylight } from "./garageDepartureLight";
+import { announceGarageOrigin } from "./garageOrigin";
 
 /** A failed world presentation returns to the same garage with a concrete retry.
  * The server's already confirmed session and the saved career stay intact. */
@@ -96,7 +97,9 @@ export function GarageWorldReveal({ surface }: { surface: RefObject<HTMLDivEleme
         if (presentation() !== "ready") { holdGarage(); return; }
         if (useUIStore.getState().isModeLoading) useUIStore.getState().finishModeLoading();
         garageDepartureAudio()?.handoff();
-        useGarageParking.getState().completeDeparture();
+        const { departureTarget, completeDeparture } = useGarageParking.getState();
+        completeDeparture();
+        announceGarageOrigin(departureTarget?.origin);
       };
       const reduced = usePreferencesStore.getState().reducedMotion ||
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;

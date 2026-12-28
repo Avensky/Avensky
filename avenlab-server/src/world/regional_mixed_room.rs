@@ -151,8 +151,11 @@ fn pages(x: f32, z: f32, vx: f32, vz: f32) -> Option<Keys> {
 
 // Load the next tick's footprint in every direction and a braking corridor
 // along the current velocity. Recompute before each step as steering changes.
-// A missing or over-budget page still stops the vehicles before advancing.
+// Every moving car must have a verified reaction and braking corridor.
 fn race_pages(x: f32, z: f32, vx: f32, vz: f32) -> Option<Keys> {
+    race_window(x, z, vx, vz, true)
+}
+fn race_window(x: f32, z: f32, vx: f32, vz: f32, include_braking: bool) -> Option<Keys> {
     let start = [FRAME[0] + f64::from(x) + 0.25, -FRAME[1] - f64::from(z) - 0.25];
     let dt = f64::from(SIMULATION_DT);
     // 3.20 m encloses the existing zero-speed StopBounds footprint (~3.184 m).
@@ -168,13 +171,26 @@ fn race_pages(x: f32, z: f32, vx: f32, vz: f32) -> Option<Keys> {
     }
     let delay = 0.30 + dt;
     let peak = speed + 2.0 * delay;
-    let distance = delay * (speed + peak) * 0.5 + peak * peak / 12.0;
+    let reaction = delay * (speed + peak) * 0.5;
+    let distance = if include_braking {
+        reaction + peak * peak / 12.0
+    } else {
+        reaction
+    };
     let segments = (distance / 8.0).ceil() as usize;
     let mut previous = start;
     for i in 1..=segments {
         let factor = distance * i as f64 / (segments as f64 * speed);
         let next = [start[0] + east * factor, start[1] + north * factor];
-        keys.extend(sweep(previous, next, radius)?);
+        // sweep covers the segment's axis-aligned box. On a diagonal its
+        // corners can touch tiles the moving footprint never enters. The
+        // remaining separating axis is perpendicular to travel. Project the
+        // 10 m tile and the full square footprint, rounding out by 1 mm.
+        keys.extend(sweep(previous, next, radius)?.into_iter().filter(|&(e, n)| {
+            let dx = f64::from(e) + 5. - (start[0] - 0.25);
+            let dn = f64::from(n) - 5. - (start[1] + 0.25);
+            (dx * north - dn * east).abs() <= (radius + 5.001) * (east.abs() + north.abs())
+        }));
         if keys.len() > 25 {
             return None;
         }
@@ -352,6 +368,10 @@ impl MixedRoom {
         self.active = self.ring.resident();
         Ok(())
     }
+    pub(crate) fn road_overview(&self) -> Option<&(u8, String)> {
+        if self.halted { return None; }
+        self.ring.road_overview()
+    }
     pub(crate) fn installation(&self) -> Value {
         json!({"source":"regional_mixed","manifest_sha256":self.manifest,"collision_sha256":self.collision,"reviewed_cells":self.tiles,
             "resident_cells":self.active.len(),"halted":self.halted,"speed_limit_mps":self.speed_limit()})
@@ -409,6 +429,66 @@ impl MixedRoom {
             .sum::<usize>();
         w.colliders.len() == self.structures.len() + self.ring.live_collider_count() + vehicles
     }
+
+    // An unreviewed outer tile or a full changeover budget used to park both
+    // cars immediately. Keep every occupied cell and reserve each driver's
+    // reaction distance at their original speed before granting extra range.
+    // BTreeMap order makes a shared budget independent of hash iteration.
+    fn retry_race_window(&mut self, w: &mut PhysicsWorld, occupied: &Keys) -> bool {
+        let mut wanted = occupied.clone();
+        let mut drivers = Vec::new();
+        for (id, pose) in &self.previous {
+            let handle = w.vehicles[id].body;
+            let p = pose.translation.vector;
+            let v = *w.bodies[handle].linvel();
+            let Some(mut immediate) = race_window(p.x, p.z, v.x, v.z, false) else {
+                return false;
+            };
+            immediate.extend(wanted.iter().copied());
+            if self.ring.room_fits(&immediate, self.reserve) {
+                wanted = immediate;
+                drivers.push((id, handle, p, v));
+            } else {
+                // Missing support now or before we could react is a hard stop.
+                Self::stop(w, id);
+            }
+        }
+        for (id, handle, p, mut v) in drivers {
+            let candidate = |fraction: f32| {
+                let mut keys = race_pages(p.x, p.z, v.x * fraction, v.z * fraction)?;
+                keys.extend(wanted.iter().copied());
+                self.ring.room_fits(&keys, self.reserve).then_some(keys)
+            };
+            if let Some(full) = candidate(1.) {
+                wanted = full;
+                continue;
+            }
+            // Never truncate the corridor for a moving car. Limit horizontal
+            // speed to one with a fully admissible braking path (0.04 m/s
+            // resolution at the race cap). Leave steering and suspension alone.
+            let (mut low, mut high) = (0., 1.);
+            let mut best = None;
+            for _ in 0..9 {
+                let fraction = (low + high) * 0.5;
+                if let Some(keys) = candidate(fraction) {
+                    low = fraction;
+                    best = Some(keys);
+                } else {
+                    high = fraction;
+                }
+            }
+            if let Some(keys) = best {
+                wanted = keys;
+                v.x *= low;
+                v.z *= low;
+                w.bodies[handle].set_linvel(v, true);
+            } else {
+                Self::stop(w, id);
+            }
+        }
+        self.swap(w, &wanted).is_ok()
+    }
+
     pub(crate) fn before_step(&mut self, w: &mut PhysicsWorld) -> bool {
         if !self.valid_structures(w) {
             self.halted = true;
@@ -451,6 +531,14 @@ impl MixedRoom {
             wanted.extend(next);
         }
         if self.swap(w, &wanted).is_err() {
+            // Only retry a range/budget refusal. Failed cooking or invalid
+            // live bindings still take the original fail-closed path.
+            if self.race
+                && !self.ring.room_fits(&wanted, self.reserve)
+                && self.retry_race_window(w, &occupied)
+            {
+                return true;
+            }
             let ids: Vec<_> = w.vehicles.keys().cloned().collect();
             for id in ids {
                 Self::stop(w, &id);
@@ -543,6 +631,46 @@ mod tests {
     }
 
     #[test]
+    fn diagonal_braking_keeps_the_full_swept_footprint_without_empty_corners() {
+        // The old union of eight-metre segment boxes charged 19 cells here.
+        let corridor = race_pages(4., 4., 14., 14.).unwrap();
+        assert_eq!(corridor.len(), 13);
+        assert!(!corridor.contains(&(484720, 3619800)));
+        for (vx, vz) in [(14., 14.), (-14., 14.), (14., -14.), (-14., -14.)] {
+            let required = race_pages(4., 4., vx, vz).unwrap();
+            for tick in 0..=120 {
+                let t = tick as f32 / 60.;
+                let footprint = pages(4. + vx * t, 4. + vz * t, 0., 0.).unwrap();
+                assert!(footprint.is_subset(&required));
+            }
+        }
+    }
+
+    // Exercise the real paged catalog, native BRZ bodies and both drivers
+    // without publishing private terrain or changing production admission.
+    fn check_limited_corridor(mut w: PhysicsWorld, mut room: MixedRoom) {
+        room.race = true;
+        let red = w.spawn_vehicle_for_player("a".into(), [0.; 3], "brz", "red").unwrap();
+        let blue = w.spawn_vehicle_for_player("b".into(), [0.; 3], "brz", "blue").unwrap();
+        w.bodies[red].set_linvel(vector![8.5, 0.2, 0.], true);
+        w.bodies[blue].set_linvel(vector![0., 0., 2.], true);
+        assert!(!room.ring.room_fits(&race_pages(4., 4., 8.5, 0.).unwrap(), room.reserve));
+        assert!(room.before_step(&mut w));
+        let speed = w.bodies[red].linvel().x;
+        assert!((7.0..8.5).contains(&speed), "unexpected limited speed {speed}");
+        assert_eq!(w.bodies[red].linvel().y, 0.2);
+        assert_eq!(w.bodies[blue].linvel().z, 2.);
+        assert!(race_pages(4., 4., speed, 0.).unwrap().is_subset(&room.active));
+
+        // The west edge is inside red's reaction distance at 20 m/s.
+        w.bodies[red].set_linvel(vector![-20., 0., 0.], true);
+        assert!(room.before_step(&mut w));
+        assert_eq!(w.bodies[red].linvel().norm(), 0.);
+        assert_eq!(w.bodies[blue].linvel().z, 2.);
+        assert!(!room.halted);
+    }
+
+    #[test]
     fn regional_mixed_candidate_uses_real_tiles_and_rejects_modified_revisions() {
         let dir =
             std::env::temp_dir().join(format!("avensky-mixed-fixture-{}", uuid::Uuid::new_v4()));
@@ -606,6 +734,8 @@ mod tests {
         }
         fs::write(dir.join("manifest.json"), &manifest).unwrap();
         let pin = hex(&manifest);
+        let (drive, installed) = open(&dir, &pin).unwrap();
+        check_limited_corridor(drive, installed);
         let (mut world, mut room) = open(&dir, &pin).unwrap();
         assert_eq!(room.installation()["source"], "regional_mixed");
         assert_eq!(room.installation()["resident_cells"], keys.len());

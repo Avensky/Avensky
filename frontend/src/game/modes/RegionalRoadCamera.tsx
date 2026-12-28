@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useGarageParking } from "../preview/garageParkingStore";
+import { announceGarageOrigin } from "../preview/garageOrigin";
 import type { GarageDepartureTarget } from "../preview/garageDepartureTarget";
 import { worldEntrySession } from "./tools/worldEntryReadiness";
 import { publishSnapshotForRender } from "../../net/rustSocket";
@@ -104,6 +105,7 @@ export default function RegionalRoadCamera({target}: {target: GarageDepartureTar
         painted = true;
         if (useUIStore.getState().isModeLoading) useUIStore.getState().finishModeLoading();
         useGarageParking.getState().completeDeparture();
+        announceGarageOrigin(target.origin);
       }
     }
     void verify();
