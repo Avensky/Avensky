@@ -61,7 +61,7 @@ export function applyTrialPaint(root:Object3D,id:string,style:TrialStyle) {
     const restore=mesh.material;
     const adapt=(source:MeshStandardMaterial)=>{
       if (!(source instanceof MeshStandardMaterial) || !source.visible || !match.test(source.name) ||
-        /glass|lens|tyre|tire|brake|emblem|badge|window|carbon.?decal|rim|reflector|sticker/i.test(source.name))return source;
+        /glass|lens|tyre|tire|brake|emblem|badge|window|carbon.?decal|(?:^|[^a-z])rims?(?:$|[^a-z])|reflector|sticker/i.test(source.name))return source;
       const frame=inverse?.clone().multiply(mesh.matrixWorld);
       const key=frame?.elements.join(",")??"plain";
       const variants=copies.get(source)??new Map<string,MeshStandardMaterial>();

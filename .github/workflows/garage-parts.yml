@@ -155,7 +155,7 @@ jobs:
           REQUIRE_GARAGE_GLB: "1"
         run: |
           set -o pipefail
-          node --test --test-concurrency=1 tests/normalized-fleet.test.mjs tests/trial-surfaces.test.mjs tests/garage-exterior.test.mjs tests/avensky-equipment.test.mjs tests/vehicle-browser-loading.test.mjs tests/garage-bay-travel.test.mjs tests/naval-marina-fleet.test.mjs
+          node --test --test-concurrency=1 tests/normalized-fleet.test.mjs tests/trial-surfaces.test.mjs tests/garage-exterior.test.mjs tests/avensky-equipment.test.mjs tests/workshop-search.test.mjs tests/vehicle-wheel-studio.test.mjs tests/vehicle-browser-loading.test.mjs tests/garage-bay-travel.test.mjs tests/naval-marina-fleet.test.mjs
           node scripts/audit-wheel-clearance.mjs
           node scripts/benchmark-fitted-wheels.mjs --check | tee wheel-cost.txt
           npm install --prefix "$RUNNER_TEMP/fleet-bench" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.66.1

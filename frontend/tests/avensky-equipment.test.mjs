@@ -69,6 +69,17 @@ test("all Avensky finishes round trip and only touch body paint on shared multi-
   }
 });
 
+test("a Primary panel takes an Avensky design while a painted rim keeps its own finish",()=>{
+  const car=new Group(),shell=new MeshStandardMaterial({name:"Primary"}),rim=new MeshStandardMaterial({name:"Rim_Paint"});
+  const panel=new Mesh(new BoxGeometry(),[shell,rim]);
+  car.add(panel);
+  const release=applyTrialPaint(car,rallyBase,trialDesign(liveries[0]));
+  assert.notEqual(panel.material[0],shell);
+  assert.equal(panel.material[1],rim);
+  release();
+  assert.equal(panel.material[0],shell);
+});
+
 test("suppress only dedicated badge leaves and preserve the shared grille, gauges and glass",()=>{
   const root=new Group(), material=new MeshStandardMaterial({name:"emblem"});
   const parts=["Front Logo","Logo.002","rear_badge","front_grille","logo_holder","badge_light","steering_wheel"].map(name=>{

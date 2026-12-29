@@ -21,16 +21,18 @@ test("AE86 matches both Trueno names and the new workshop labels across grouping
       assert.deepEqual(ids(query, { mode }), ["ae86"], query + " / " + mode);
     }
   }
+  assert.deepEqual(ids("Avensky Coast"), ["brz"]);
+  assert.deepEqual(ids("Avensky Mesa 86"), ["ae86"]);
   assert.deepEqual(ids("Sports coupes"), ["ae86", "brz", "stage-supra-1998"]);
   assert.deepEqual(ids("Japanese icons Track day"), ["brz", "stage-supra-1998"]);
   assert.deepEqual(ids("Chevrolet American muscle"), ["camaro"]);
 });
 
 test("collection searches keep access, counts and the original selected vehicle", () => {
-  const { groups, accessModes, results } = search("Japanese icons", { mode: "Make", group: "Toyota", access: "garage" });
+  const { groups, accessModes, results } = search("Japanese icons", { mode: "Make", group: "Mesa", access: "garage" });
   assert.equal(results.length, 1);
   assert.equal(results[0], entries[0]);
-  assert.equal(groups.find(option => option.value === "Subaru").count, 1);
+  assert.equal(groups.find(option => option.value === "Coast").count, 1);
   assert.equal(accessModes.find(option => option.value === "trial").count, 1);
   assert.deepEqual(ids("Classics", { access: "trial" }), ["stage-supra-1998"]);
   assert.deepEqual(ids("Sail & paddle", { access: "preview" }, "sea"), ["stage-marina-solo-wood-kayak"]);
