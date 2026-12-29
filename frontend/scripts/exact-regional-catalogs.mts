@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 import { deflateRawSync } from "node:zlib";
 import type { Plugin } from "vite";
 
+const frontendImporter = fileURLToPath(new URL("../vite.config.ts", import.meta.url));
+const packedInflater = "virtual:exact-regional-inflate";
 const catalogs = new Set([
   "../../avenlab-server/src/assets/roads/road-colliders.json",
   "../../avenlab-server/src/assets/models/commercial-buildings.json",
@@ -30,13 +32,19 @@ export function exactRegionalCatalogs(): Plugin {
     configResolved(config) {
       release = config.command === "build";
     },
+    async resolveId(id) {
+      // The source JSON is in the Rust tree, outside frontend/node_modules.
+      // Resolve the existing dependency from the frontend with Vite's normal
+      // browser conditions instead of hard-coding a Node package entry.
+      if (id === packedInflater) return this.resolve("fflate", frontendImporter, { skipSelf: true });
+    },
     transform(_code, id) {
       if (!catalogs.has(id.replaceAll("\\", "/"))) return;
       const source = readFileSync(id, "utf8");
       JSON.parse(source);
       if (release && Buffer.byteLength(source, "utf8") >= EXACT_REGIONAL_PACK_THRESHOLD) {
         const packed = packExactRegionalCatalog(source);
-        return { code: `import { inflateSync } from "fflate";
+        return { code: `import { inflateSync } from "${packedInflater}";
 const encoded = atob(${JSON.stringify(packed)});
 const bytes = new Uint8Array(encoded.length);
 for (let i = 0; i < encoded.length; i++) bytes[i] = encoded.charCodeAt(i);
