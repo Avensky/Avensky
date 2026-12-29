@@ -29,6 +29,8 @@ import { prepareGaragePointLights } from "./garagePointLights";
 import { loadTrialPreview } from "./loadTrialPreview";
 import { disposeVehicleAsset } from "./disposeVehicleAsset";
 import { prepareHarborRib } from "../../vehicles/harborRibModel";
+import { prepareReviewLampDraw } from "../../vehicles/tools/reviewLampDraw";
+import { VehicleFlags } from "../../store/input/protocol/inputMasks";
 import { prepareTrialSurfaces } from "../../vehicles/tools/trialSurfaces";
 import centers from "./roadCenters.json";
 import { roadMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
@@ -97,6 +99,23 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   },[view,vehicle.id]);
   const hologram = illustrated || storageFor(vehicle)!=="Garage" || display.scale < 1 || needsProjection(vehicle.dimensions);
   const invalidate = useThree(s => s.invalidate);
+  // Keep the measured light overlay separate from the original showroom
+  // meshes. Paint, inspection and disposal operate on the source alone.
+  const lampMount = useRef<Group>(null);
+  useLayoutEffect(() => {
+    const mount = lampMount.current;
+    if (illustrated || !road || !mount) return;
+    const lights = prepareReviewLampDraw(vehicle.id, display.model);
+    if (!lights) return;
+    lights.update(VehicleFlags.HEADLIGHTS, 0);
+    mount.add(lights.mesh);
+    invalidate();
+    return () => {
+      mount.remove(lights.mesh);
+      lights.dispose();
+      invalidate();
+    };
+  }, [display, illustrated, road, vehicle.id, invalidate]);
   const suspension = useRef<ReturnType<typeof suspensionRig>>(null);
   useLayoutEffect(() => {
     if (!display.archiveSupra) return;
@@ -190,6 +209,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     <group name="selection-vehicle-glb" userData={{ model:vehicle.id,details,showroomBounds: display.showroomBounds }} scale={display.scale} position={display.offset} dispose={null}>
       {road && road.kind!=="Motorcycle" && <pointLight position={lamp} intensity={view==="Engine"?8:view==="Rims"?rimPower:cabinPower(vehicle.id)} distance={2.4} color="#fff5ea"/>}
       <primitive object={display.model} />
+      {!illustrated && road && <group ref={lampMount} visible={view === "Exterior"} />}
       <VehicleDragVolume bounds={display.bounds}/>
     </group>
   </group>;
