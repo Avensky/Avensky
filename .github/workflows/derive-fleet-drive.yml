@@ -24,7 +24,7 @@ on:
         description: "Approved source group"
         required: true
         type: choice
-        options: [fleet, detail]
+        options: [fleet, detail, road]
       pins:
         description: "Publish only, comma-separated vehicle:sha256:bytes from reviewed dry run"
         type: string
