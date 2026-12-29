@@ -116,5 +116,31 @@ def guides(archive):
                points=[[x, round((height(a,x)+height(b,x))/2, 2)] for x in xs])
 
 
+def inventory(archive, graph=False):
+    """Index street edges without confusing similar names, crossings or decks."""
+    from collections import Counter
+    counts, near, streams = Counter(), Counter(), []
+    for key, name, kind, points in streets(archive, True):
+        if kind.startswith("H"):
+            if name.endswith(" Riv") and any(-117.25 <= x <= -117.0 and 32.53 <= y <= 32.80 for x,y in points):
+                streams.append([name, [projected(p) for p in points]])
+            continue
+        counts[kind] += 1
+        if any(-117.195 <= x <= -117.04 and 32.535 <= y <= 32.73 for x,y in points):
+            near[kind] += 1
+        if graph:
+            # Never infer lane counts, structure height or permitted turns
+            # from centerlines. Explicit review fields survive the export.
+            print(json.dumps({"id":key, "name":name, "mtfcc":kind, "lonlat":points,
+                              "lanes":None, "level":None, "turns":None}, separators=(",", ":")))
+    return dict(county=counts, bayWindow=near, rivers=streams)
+
+
 if __name__ == "__main__":
-    print(json.dumps(list(guides(sys.argv[1])), separators=(",", ":")))
+    path = sys.argv[1]
+    if "--index" in sys.argv:
+        inventory(path, True)
+    elif "--coverage" in sys.argv:
+        print(json.dumps(inventory(path), separators=(",", ":")))
+    else:
+        print(json.dumps(list(guides(path)), separators=(",", ":")))
