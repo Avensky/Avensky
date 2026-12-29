@@ -828,6 +828,9 @@ fn tacoma_baja_drop_recovers_contact_and_clears_the_floor() {
         ("right", 30., 0.55, 0., -6.),
     ] {
         let mut w = PhysicsWorld::new();
+        // The engine requires a world before it can register a rigid body.
+        // Reuse the existing isolated ride-test fixture below the test deck.
+        w.select_map("road_precision").unwrap();
         let h = w.spawn_vehicle_with_config("p".into(), id, "red", c).unwrap();
         w.colliders.insert(ColliderBuilder::cuboid(60., 0.25, 180.)
             .translation(vector![0., ground - 0.25, 0.])

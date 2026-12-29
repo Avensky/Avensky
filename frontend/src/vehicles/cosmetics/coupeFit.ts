@@ -18,7 +18,13 @@ function lateral(x:number, y:number, z:number, body:CoupeBody) {
   const liner=body==="base" && !front
     ? smooth((.38-d)/.10)*smooth((.79-y)/.06)*smooth((1.09-Math.abs(x))/.132)
     : 0;
-  return Math.sign(x)*spread*side*shoulder*(1-liner);
+  // With a full-width replacement rim, the steered front shoulder sweeps
+  // the rim of the opening at the hydraulic stop. Keep that inner lip
+  // in place and blend out to the narrower skin beyond the swept circle.
+  const edge=body==="base" && front
+    ? smooth((Math.hypot(d,y-.42)-.366)/.075)
+    : 1;
+  return Math.sign(x)*spread*side*shoulder*(1-liner)*edge;
 }
 
 function fitPanel(root:Object3D, mesh:Mesh, body:CoupeBody) {
