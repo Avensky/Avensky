@@ -1,5 +1,6 @@
 import { createRegionalHorizon } from "./regionalHorizon";
 import { bayColors } from "./bayColors";
+import { detailPalmMaterials } from "./palmMaterials";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { admittedSurfaces } from "../reviews/driveFrame";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -9,7 +10,7 @@ import { DoubleSide, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Vecto
 import { stagingAssetsEnabled } from "../assets/runtimeAssets";
 import { requestSocial } from "../net/socialClient";
 import type { MapSnapshot } from "../store/world/worldStore";
-import { bindPalmInstallation, privateSurfaceEnabled, matchesRoom, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest } from "./regionalSurface";
+import { bindPalmInstallation, palmCrossings, privateSurfaceEnabled, matchesRoom, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest } from "./regionalSurface";
 import { readSurface, streamRoadSectors } from "./roadViewSurface";
 
 const pin = import.meta.env.VITE_PRIVATE_REGIONAL_SURFACE_SHA256;
@@ -50,6 +51,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
         color, side: DoubleSide, roughness: .88,
         emissive: color === 0xffeab1 ? color : 0, emissiveIntensity: .65,
       }))];
+    const releaseDetail = palmCrossings.has(manifest) ? detailPalmMaterials(materials) : undefined;
     const life = new AbortController();
     const loaded = new Map<string, Mesh[]>();
     const road = streamRoadSectors(manifest, life.signal, (key, layers) => {
@@ -83,6 +85,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
       }
       life.abort();
       materials.forEach(material => material.dispose());
+      releaseDetail?.();
     };
   }, [manifest, readyRef]);
   useFrame(({camera, scene}, delta) => {
