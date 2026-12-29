@@ -6,7 +6,7 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveAssetUrl } from "../src/assets/assetPaths.ts";
-import { deliveryModels, verifyStagingGlb, verifyStagingRevision } from '../src/assets/fleetDeliveryCheck.ts';
+import { deliveryModels, verifyStagingGlb, verifyStagingRevision } from "../src/assets/fleetDeliveryCheck.ts";
 import { collectApprovedPrivateAssets, sealRelease, validateRelease, stagingRelease, sealStagingFleet, trackedAssets } from "../scripts/staging-release.mjs";
 import { checkPrebuiltColliders } from "../scripts/prebuilt-colliders.mjs";
 import { assetGateway } from "../../deploy/staging-assets/gateway.mjs";
@@ -505,8 +505,11 @@ test("staging Mini pins the original in every source and substitutes exactly one
   assert.throws(() => select(base, tracked, approved, { ...receipt, readbackVerified: false }), /Mini derivative/);
   assert.throws(() => select(base, tracked, approved, receipt, {}), /Mini source/);
   assert.throws(() => select(sealRelease({ assets: withMini(tracked, changed) })), /conflicts/);
-  const other = deliveryModels[1].url;
-  assert.throws(() => select(base, tracked, { ...approved, [other]: changed }), /conflicts/);
+  // The overlap must stay explicit even after unrelated fleet LFS retirements.
+  const other = "/models/vehicles/land/compact-cars/conflict-fixture/model.glb";
+  const withOther = { ...tracked, [other]: source };
+  const otherBase = sealRelease({ assets: withOther });
+  assert.throws(() => select(otherBase, withOther, { ...approved, [other]: changed }), /conflicts/);
 });
 
 test("fleet delivery probes verify active revision, ranges, full digest, and reject stale or partial bytes", async () => {
