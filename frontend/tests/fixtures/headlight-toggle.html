@@ -4,7 +4,7 @@
 <pre id="results">Measuring lamp changes…</pre>
 <script type="module">
 import {
-  AmbientLight, BoxGeometry, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, PerspectiveCamera,
+  AmbientLight, BoxGeometry, PlaneGeometry, BufferAttribute, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, PerspectiveCamera,
   PointLight, REVISION, Scene, SpotLight, WebGLRenderer, WebGLRenderTarget, InstancedMesh, OrthographicCamera,
 } from 'three';
 import { prepareRoadLampSurface } from '/src/vehicles/tools/roadLampSurface.ts';
@@ -155,6 +155,36 @@ function checkLensPixels() {
       }
     }
     if (passed < 11) throw Error('Missing stock lens profiles');
+    // Check a single broad imported clear cover over a pale reflector.
+    // Its outer glass must remain clear even when the projector lights up.
+    const cover = new PlaneGeometry(.32, .16);
+    cover.setAttribute('lensRole', new BufferAttribute(new Uint8Array(4).fill(1), 1));
+    const lamp = prepareRoadLampSurface(cover, 1);
+    const assembly = new InstancedMesh(lamp.geometry, lamp.material, 1);
+    const close = new OrthographicCamera(-.16, .16, .12, -.12, .01, 2);
+    close.position.z = 1;
+    scene.add(assembly);
+    try {
+      const read = (night) => {
+        lamp.state.setXYZW(0, night, 0, 0, 0);
+        lamp.upload();
+        renderer.render(scene, close);
+        renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
+        return [0, .027, .038, .08].map(x => {
+          const i = 4 * (w * (h / 2) + w / 2 + Math.round(x * w / .32));
+          return [pixels[i + 2], pixels[i + 3]];
+        });
+      };
+      const [core, trim, ring, glass] = read(1);
+      if (core[0] < 190 || ring[0] < 170 || trim[0] > ring[0] / 2 || glass[1] !== 0)
+        throw Error('Projector ring lost contrast or fogged the outer cover');
+      if (read(2)[1][0] <= trim[0] || read(0).some(([,alpha]) => alpha))
+        throw Error('Beam switch or light release failed');
+    } finally {
+      scene.remove(assembly);
+      assembly.dispose();
+      lamp.dispose();
+    }
     return passed;
   } finally {
     target.dispose();
