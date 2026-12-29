@@ -11,6 +11,8 @@ on:
       - 'scripts/assets/ninja_drive_maps.py'
       - 'scripts/assets/fleet_drive_maps.py'
       - 'scripts/assets/fleet_detail_maps.py'
+      - 'scripts/assets/fleet_geometry.py'
+      - 'scripts/assets/test_fleet_geometry.py'
       - 'scripts/assets/test_fleet_drive.py'
       - 'scripts/assets/ninja-drive-requirements.txt'
   workflow_dispatch:
@@ -24,7 +26,7 @@ on:
         description: "Approved source group"
         required: true
         type: choice
-        options: [fleet, detail, road]
+        options: [fleet, detail, road, geometry]
       pins:
         description: "Publish only, comma-separated vehicle:sha256:bytes from reviewed dry run"
         type: string
@@ -50,6 +52,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/texture-env"
           "$RUNNER_TEMP/texture-env/bin/python" -m pip install --only-binary=:all: -r scripts/assets/ninja-drive-requirements.txt
           "$RUNNER_TEMP/texture-env/bin/python" -m unittest discover -v -s scripts/assets -p test_fleet_drive.py
+          "$RUNNER_TEMP/texture-env/bin/python" -m unittest discover -v -s scripts/assets -p test_fleet_geometry.py
   trigger:
     needs: test
     if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
