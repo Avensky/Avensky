@@ -1,0 +1,145 @@
+import {
+  DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping,
+  type MeshStandardMaterial,
+} from "three";
+
+// One 256 KiB tile before mipmaps. R = crushed aggregate, G = cement paste
+// and air voids, B/A = two larger scales of mineral and weathering variation.
+function aggregateTile() {
+  const size=256, mask=size-1;
+  const pixels=new Uint8Array(size*size*4);
+  let seed=715450;
+  function random() {
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return seed/4294967296;
+  }
+  const at=(x: number,y: number)=>4*((x&mask)+size*(y&mask));
+  const ease=(t: number)=>t*t*(3-2*t);
+  const mix=(a: number,b: number,t: number)=>a+(b-a)*t;
+  function field(n: number) {
+    const values=Array.from({length:n*n},()=>random()*255);
+    const value=(x: number,y: number)=>values[x%n+(y%n)*n];
+    return (x: number,y: number)=>{
+      const u=x*n/size,v=y*n/size,i=Math.floor(u),j=Math.floor(v),s=ease(u-i);
+      return mix(mix(value(i,j),value(i+1,j),s),mix(value(i,j+1),value(i+1,j+1),s),ease(v-j));
+    };
+  }
+  const fines=field(64), stone=field(24), clouds=field(7);
+  for(let y=0; y<size; ++y) for(let x=0; x<size; ++x) {
+    const i=at(x,y), sand=fines(x,y)-127;
+    pixels[i]=128+70*(random()-random())+.31*sand;
+    pixels[i+1]=133+25*(random()-random())+.16*sand;
+    pixels[i+2]=stone(x,y);
+    pixels[i+3]=clouds(x,y);
+  }
+  // Wrap the footprints of individual grains as well as the noise fields.
+  for (let j=0; j<16500; ++j) {
+    const pore=j<1750, x=Math.floor(random()*size), y=Math.floor(random()*size);
+    const radius=pore ? .55+random() : .7+1.44*random();
+    const tone=pore ? 12+56*random() : random()<.53 ? 42+58*random() : 167+86*random();
+    const stretch=.68+random()*.86, skew=.83*(random()-.5);
+    for (let a=-2; a<=2; ++a) for(let b=-2; b<=2; ++b) {
+      const dx=a+skew*b, f=1-(dx*dx+stretch*b*b)/(radius*radius);
+      if (f<=0) continue;
+      const i=at(x+a,y+b)+(pore ? 1 : 0);
+      pixels[i]=mix(pixels[i],tone,.89*f);
+    }
+  }
+  const texture=new DataTexture(pixels,size,size);
+  texture.name="Palm pavement aggregate";
+  texture.wrapS=texture.wrapT=RepeatWrapping;
+  texture.magFilter=LinearFilter;
+  texture.minFilter=LinearMipmapLinearFilter;
+  texture.generateMipmaps=true;
+  texture.anisotropy=4;
+  texture.needsUpdate=true;
+  return texture;
+}
+
+// Work in local metres relative to Palm with one orientation across sector
+// and material seams. Preserve Three's batching and instance transforms.
+const position = `
+  vec4 palmVertex=vec4(transformed,1.0);
+  #ifdef USE_BATCHING
+    palmVertex=batchingMatrix*palmVertex;
+  #endif
+  #ifdef USE_INSTANCING
+    palmVertex=instanceMatrix*palmVertex;
+  #endif
+  vPalm=(modelMatrix*palmVertex).xyz-vec3(6900.0,0.0,14600.0);
+`;
+
+const asphalt = `
+  float chip=texture2D(palmGrain,vPalm.xz*.68).r-.5;
+  float tone=1.0+1.62*chip+.38*mineral+.29*weathering;
+  palmRoughness=-.095+.14*chip+.06*weathering;
+  palmHeight=.0024*chip+.0011*mineral;
+`;
+
+const concrete = `
+  // Blend projections around the fluted shafts, slab edges and deck soffit.
+  vec3 w=abs(cross(dFdx(vPalm),dFdy(vPalm)));
+  w/=max(max(w.x,w.y),max(w.z,1e-12));
+  w*=w;
+  w*=w;
+  w/=max(dot(w,vec3(1.0)),1e-8);
+  vec3 p=vPalm*.91;
+  float pore=dot(w,vec3(texture2D(palmGrain,p.zy).g,
+    texture2D(palmGrain,p.xz).g,texture2D(palmGrain,p.xy).g))-.5;
+  float tone=1.0+1.06*pore+.20*mineral+.16*weathering;
+  palmRoughness=.04+.11*pore+.06*mineral;
+  palmHeight=.002*pore+.0006*mineral;
+`;
+
+// Derive shallow relief from the filtered height. Capping the slope avoids
+// glints at grazing angles, and mipmaps integrate distant stones into asphalt.
+const relief = `
+  if (nearPalm) {
+    vec3 pu=dFdx(-vViewPosition), pv=dFdy(-vViewPosition);
+    vec3 ru=cross(pv,normal), rv=cross(normal,pu);
+    float determinantPalm=dot(pu,ru);
+    vec3 gradPalm=dFdx(palmHeight)*ru+dFdy(palmHeight)*rv;
+    float divisor=max(max(abs(determinantPalm),1e-12),length(gradPalm)*4.0);
+    normal=normalize(normal-sign(determinantPalm)*palmWeight*gradPalm/divisor);
+  }
+`;
+
+function detail(material: MeshStandardMaterial, tile: DataTexture, road: boolean) {
+  material.customProgramCacheKey=()=>road ? "palm-asphalt-v1" : "palm-concrete-v1";
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.palmGrain={value:tile};
+    shader.vertexShader="varying vec3 vPalm;\n"+shader.vertexShader.replace(
+      "#include <project_vertex>", "#include <project_vertex>\n"+position);
+    shader.fragmentShader="varying vec3 vPalm;\nuniform sampler2D palmGrain;\n"+shader.fragmentShader
+      .replace("#include <map_fragment>", `#include <map_fragment>
+        // Uniform branch avoids sampling textures while driving elsewhere.
+        bool nearPalm=all(lessThan(abs(cameraPosition.xz-vec2(6900.0,14600.0)),vec2(680.0,840.0)));
+        float palmHeight=0.0, palmRoughness=0.0, palmWeight=0.0;
+        if (nearPalm) {
+          vec2 ave=abs(vPalm.xz-vec2(-22.0,68.0))-vec2(368.0,70.0);
+          vec2 freeway=abs(vPalm.xz-vec2(157.0,-10.0))-vec2(186.0,511.0);
+          float edgePalm=min(max(ave.x,ave.y),max(freeway.x,freeway.y));
+          palmWeight=(1.0-smoothstep(0.0,36.0,edgePalm))
+            *(1.0-smoothstep(95.0,220.0,length(vViewPosition)));
+          vec2 broad=(mat2(.917,.399,-.399,.917)*vPalm.xz+vPalm.y*vec2(.48,.84))*.048;
+          vec2 stains=texture2D(palmGrain,broad).ba-.5;
+          float mineral=stains.x, weathering=stains.y;
+          ${road ? asphalt : concrete}
+          diffuseColor.rgb*=mix(1.0,clamp(tone,.48,1.73),palmWeight);
+        }
+      `)
+      .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+        roughnessFactor=clamp(roughnessFactor+palmWeight*palmRoughness,.04,1.0);
+      `)
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n"+relief);
+  };
+}
+
+// Both signed WebGL views own their own material array and one shared tile.
+// Paint, earth, foliage, lenses and water keep their existing shader programs.
+export function detailPalmMaterials(materials: readonly MeshStandardMaterial[]) {
+  const tile=aggregateTile();
+  detail(materials[1],tile,true);
+  detail(materials[6],tile,false);
+  return ()=>tile.dispose();
+}
