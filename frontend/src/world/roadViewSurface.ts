@@ -1,7 +1,7 @@
 import type { BufferGeometry } from "three";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import {
-  checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
+  bindPalmInstallation, palmInstallations, checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
 } from "./regionalSurface";
 import { coastalScene } from "./coastalScene.ts";
 import { roadProcessor } from "./regionalRoadProcessor";
@@ -26,16 +26,17 @@ export async function openRoadViewSurface(
   if (!selected) throw new Error("Unverified regional installation");
   const bytes = await readSurface(selected, signal);
   signal.throwIfAborted();
-  const manifest: unknown = JSON.parse(new TextDecoder().decode(bytes));
-  if (!validManifest(manifest) || !matchesRoom(manifest, receipt, world, revision)) {
+  const decoded: unknown = JSON.parse(new TextDecoder().decode(bytes));
+  if (!validManifest(decoded) || !matchesRoom(decoded, receipt, world, revision)) {
     throw new Error("The road surface does not match the installed world.");
   }
+  const manifest = bindPalmInstallation(decoded, receipt);
   return {
     manifest,
     ...streamRoadSectors(manifest, signal),
     matches(next: Record<string, unknown>) {
       return !signal.aborted && selectSurfacePin(pin, next, world, revision) === selected
-        && matchesRoom(manifest, next, world, revision);
+        && matchesRoom(manifest, next, world, revision) && bindPalmInstallation(manifest, next) === manifest;
     },
   };
 }
@@ -72,7 +73,7 @@ export function streamRoadSectors(
     if (!base) return;
     const paintKey = paintBySector.get(key);
     const paint = paintKey ? raw.get(paintKey) : undefined;
-    const layers = await prepare(base, paint, usesCoastalFrame(manifest));
+    const layers = await prepare(base, paint, usesCoastalFrame(manifest), palmInstallations.has(manifest));
     // A later, complete overlay can win the race against the base. An evicted
     // sector can also be requested again with a fresh copy of its base bytes.
     if (signal.aborted || !wanted.has(key) || raw.get(key) !== base

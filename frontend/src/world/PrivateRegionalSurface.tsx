@@ -9,7 +9,7 @@ import { DoubleSide, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Vecto
 import { stagingAssetsEnabled } from "../assets/runtimeAssets";
 import { requestSocial } from "../net/socialClient";
 import type { MapSnapshot } from "../store/world/worldStore";
-import { privateSurfaceEnabled, matchesRoom, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest } from "./regionalSurface";
+import { bindPalmInstallation, privateSurfaceEnabled, matchesRoom, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest } from "./regionalSurface";
 import { readSurface, streamRoadSectors } from "./roadViewSurface";
 
 const pin = import.meta.env.VITE_PRIVATE_REGIONAL_SURFACE_SHA256;
@@ -141,6 +141,7 @@ function AdmittedSurface({ map }: { map: MapSnapshot }) {
           cached = { pin: selected, manifest: data };
         }
         if (controller.signal.aborted) return;
+        cached.manifest = bindPalmInstallation(cached.manifest, receipt);
         setManifest(matchesRoom(cached.manifest, receipt, world!, revision!) ? cached.manifest : null);
         // The normal provider can halt a resident ring after admission.
         timer = setTimeout(enter, 12000);

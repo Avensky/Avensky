@@ -1,5 +1,5 @@
 import { inspectPavement } from "./installedPavement.mjs";
-// Normal signed-in staging Free Drive. Geometry is an operator-supplied private file.
+// Normal signed-in staging Free Drive. Exit 5A uses the built-in guides. Full laps use a private guide.
 const RELEASE = Object.freeze({
   manifest: '46e8f286c2ce06a270cd74ee6e7d72558b2b0fc2e02d8cf914942291614dddcf',
   collision: '3145e473aa2fcf345a56e43b58d827225af20f08755a5c9b47ed370e3157b121',
@@ -61,6 +61,41 @@ function serverFeedback(value) {
   if(typeof value==='string' && /^The [\w -]{1,32} world slot is busy\. Join its queue\.$/.test(value))
     return 'The selected world slot is busy. Join its queue.';
   return 'The game returned an unrecognized admission reason.';
+}
+
+// Generated from the same lane as the installed overlay. Only the fixed grid
+// name crosses the wire. Uploaded guides still go through loadRoute.
+async function exitRoute(lane) {
+  check(lane==='inside' || lane==='outside', 'Choose an Exit 5A lane.');
+  const { palmLane } = await import('../../world/palmFreeDrive.ts');
+  const points=palmLane(lane);
+  const last=points.length-1, station=[0];
+  check(last>100 && points.every(p=>p.length===3 && p.every(Number.isFinite)), 'Invalid Exit 5A path.');
+  for(let i=1;i<=last;i++) {
+    const step=distance(points[i-1],points[i]);
+    check(step>0 && step<1, 'Discontinuous Exit 5A path.');
+    station.push(station[i-1]+step);
+  }
+  // Identify the sharpest right turn without a second copy of the alignment.
+  // A positive signed bend goes from south (+Z) to west (-X).
+  let apex=0, bend=0;
+  for(let i=8;i<=last-8;i++) {
+    const a=points[i-8], b=points[i], c=points[i+8];
+    const x=b[0]-a[0], z=b[2]-a[2], u=c[0]-b[0], v=c[2]-b[2];
+    const angle=Math.atan2(x*v-z*u,x*u+z*v);
+    if(angle>bend) { bend=angle; apex=i; }
+  }
+  check(bend>.15 && apex>60 && last-apex>60, 'Missing Exit 5A turn or runout.');
+  const start=apex-50, end=apex+50;
+  const rows=points.map((p,i)=>{
+    const s=station[i], toTurn=Math.max(0,station[start]-s,s-station[end]);
+    const toStop=Math.max(0,station[last]-s-4);
+    // 9 m/s cruise, 4.5 m/s through the bend. Begin braking before
+    // the bend and again before the final four metres of runout.
+    return [p,null,Math.min(9,Math.sqrt(4.5**2+3*toTurn),Math.max(2,Math.sqrt(3*toStop)))];
+  });
+  const grid='exit-5a-'+lane;
+  return {rows,spec:{kind:grid,grid,exitLane:lane,bend:[start,end],release:{...POINT_LOMA.release,exit5a:true}}};
 }
 
 async function loadRoute(bytes) {
@@ -152,6 +187,8 @@ function verifyReceipt(receipt, world, release, expectedLimit) {
     approvedLimits.includes(receipt.native.speed_limit_mps) && receipt.native.halted === false &&
     (expectedLimit === undefined || expectedLimit === receipt.native.speed_limit_mps),
     'Staging did not report the reviewed native room, collision and map revision.');
+  check(!release.exit5a || receipt.native.exit_5a===true,
+    'Exit 5A is not active in this staging room. Check the native road installation.');
   return {...release, worldId:world, speedLimitMps:receipt.native.speed_limit_mps};
 }
 
@@ -166,7 +203,7 @@ async function depart(driver,report,spec) {
   if(spec.grid) {
     const details=worldInspection(state);
     check(details.mainWorldId===world && details.map==='binational_practice' && details.listed &&
-      details.locked===false && details.mode===null,'Point Loma requires the active regional Free Drive room.');
+      details.locked===false && details.mode===null,'The grid requires the active regional Free Drive room.');
   }
   const ticket = crypto.randomUUID();
   const joined = await driver.request('world_join',{world_id:world,garage_departure:ticket});
@@ -257,6 +294,7 @@ function wheelDebug(stats,tick,wheel) {
   if (wheel.normal_force<50) stats.lowLoadSamples++;
   if (!wheel.grounded) stats.debugAirborneSamples++;
   if(stats.lastDebugTick!==null) stats.longestDebugGapTicks=Math.max(stats.longestDebugGapTicks,tick-stats.lastDebugTick);
+  stats.firstDebugTick??=tick;
   stats.lastDebugTick=tick;
 }
 function sampleBrakes(stats, speed, controls, meters, tick) {
@@ -371,7 +409,7 @@ export async function inspectStagingWorld({signal,expectedWorldId,checkPavement=
     busy=false;
   }
 }
-export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint=()=>{}, onJournal=()=>{}, signal}={}) {
+export async function runStagingLap({routeBytes, exitLane, onProgress=()=>{}, onCheckpoint=()=>{}, onJournal=()=>{}, signal}={}) {
   check(!busy,'A staging lap is already running.');
   busy=true;
   const report={version:1,source:'hosted-staging',status:'preparing',phase:'Checking private route',startedAt:new Date().toISOString(),
@@ -391,9 +429,17 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
   }
   const stop=()=>{if (started && driver) try{input(0,1,0,1);}catch{}};
   try {
-    const {rows,spec}=await loadRoute(routeBytes);
+    check(exitLane===undefined || routeBytes===undefined, 'Choose a grid or a private guide separately.');
+    const {rows,spec}=exitLane===undefined ? await loadRoute(routeBytes) : await exitRoute(exitLane);
     check(!signal?.aborted,'Drive stopped by the tester.');
-    report.routeSHA256=spec.digest; report.routeKind=spec.kind; report.phase='Joining Garage Free Drive'; publish();
+    if(spec.digest) report.routeSHA256=spec.digest;
+    const exit=spec.exitLane ? {
+      lane:spec.exitLane,frames:0,minGrounded:4,maxLaneErrorM:0,maxSampleGapTicks:0,acknowledged:0,
+      bendFrames:0,westboundFrames:0,peakMph:0,travelM:0,lengthM:0,
+      wheels:Object.fromEntries(['FL','FR','RL','RR'].map(key=>[key,makeWheelStats()])),
+    } : null;
+    if(exit) report.checkpoints.exit5a=exit;
+    report.routeKind=spec.kind; report.phase='Joining Garage Free Drive'; publish();
     if(spec.palm) report.checkpoints.palm=palmStats();
     driver=connection(signal);
     const circuit=spec===POINT_LOMA;
@@ -406,19 +452,20 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
     report.identity=await depart(driver,report,spec);
     const car=driver.vehicle(), start=car.position;
     const spawnOffset=distance(start,rows[0][0]);
-    if(circuit) report.gridStartOffsetM=spawnOffset;
+    if(spec.grid) report.gridStartOffsetM=spawnOffset;
     else report.garageStartOffsetM=spawnOffset;
-    check(car.vehicle_id==='brz' && spawnOffset<2.5,
-      circuit?'The server did not place the BRZ on the Point Loma grid.':'The selected character’s normal Garage driveway is '+spawnOffset.toFixed(1)+' m from this guide. A continuous feeder from this driveway is needed.');
+    check(car.vehicle_id==='brz' && spawnOffset<(exit?1.5:2.5),
+      exit?'The BRZ did not start on the selected Exit 5A lane.':circuit?'The server did not place the BRZ on the Point Loma grid.':'The selected character’s normal Garage driveway is '+spawnOffset.toFixed(1)+' m from this guide. A continuous feeder from this driveway is needed.');
     const lead=rows.find(row=>distance(row[0],rows[0][0])>4);
     check(Math.cos(Math.atan2(lead[0][0]-start[0],lead[0][2]-start[2])-yaw(car.rotation))>.65,
       'The BRZ is facing away from the guide.');
-    seq=Math.max(circuit?1:0,car.last_input_seq || 0);
+    seq=Math.max(spec.grid?1:0,car.last_input_seq || 0);
     started=true;
     globalThis.addEventListener?.('pagehide',stop);
-    report.status='driving'; report.phase=circuit?'Point Loma grid':'Garage approach'; publish(); journal();
+    report.status='driving'; report.phase=exit?'Exit 5A grid':circuit?'Point Loma grid':'Garage approach'; publish(); journal();
     const length=[0];
     for(let j=1;j<rows.length;j++) length.push(length[j-1]+distance(rows[j][0],rows[j-1][0]));
+    if(exit) exit.lengthM=length.at(-1);
     const poseByTick=new Map(), debugByTick=new Map();
     const readDebug=packet=>{
       if(packet.type!=='debug' || packet.world_id!==report.identity.worldId || !Array.isArray(packet.data?.wheels)) return;
@@ -479,7 +526,19 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
         const error=distance(p,rows[j][0]);if(error<best){best=error;candidate=j;}
       }
       index=Math.max(index,candidate);
-      check(best<=3,'The BRZ left the recorded lane.');
+      if(exit) {
+        exit.frames++;
+        exit.travelM=length[index];
+        exit.minGrounded=Math.min(exit.minGrounded,current.wheels.filter(w=>w.grounded===true).length);
+        exit.peakMph=Math.max(exit.peakMph,mph(speed));
+        exit.maxLaneErrorM=Math.max(exit.maxLaneErrorM,best);
+        exit.maxSampleGapTicks=Math.max(exit.maxSampleGapTicks,dt);
+        if(controlsBySequence.has(current.last_input_seq)) exit.acknowledged++;
+        if(inWindow(index,spec.bend)) exit.bendFrames++;
+        if(index>spec.bend[1]) exit.westboundFrames++;
+        check(Math.abs(p[1]-rows[index][0][1])<2.5,'The BRZ left the expected road level at Exit 5A.');
+      }
+      check(best<=(exit?1.65:3),'The BRZ left the recorded lane.');
       if (length[index]-progressAt>.18) {progressAt=length[index];progressTick=frameTick;}
       const nearGate=Math.abs(index-spec.firstCrossing)<12 || Math.abs(index-spec.crossing)<12;
       if (gate && nearGate) {
@@ -508,12 +567,13 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
         }
       }
       if(lap && report.crossings.length===2) lap.lapSeconds=(report.crossings[1].tick-report.crossings[0].tick)/60;
-      report.phase=lap?(pass?'Nimitz under '+pass:timed?'Point Loma and Ocean Beach':lap.lapSeconds?'Runout':'Grid approach'):
+      report.phase=exit?(index<spec.bend[0]?'I-5 South exit ramp':index<=spec.bend[1]?'Right turn onto Palm':'Palm Avenue westbound'):
+        lap?(pass?'Nimitz under '+pass:timed?'Point Loma and Ocean Beach':lap.lapSeconds?'Runout':'Grid approach'):
         bridge?'Coronado Bridge':turn?'I-5 South braking':palm?'Northbound Palm crest':
         spec.palm?'Palm approach and runout':report.crossings.length?'Clockwise lap':'Garage approach';
-      if(bridge || palm || timed){
+      if(bridge || palm || timed || exit){
         const corners=wheelCorners(current.wheels,p,current.rotation,'position');
-        const stats=timed?lap.wheels:bridge?{FL:report.checkpoints.bridge}:report.checkpoints.palm.wheels;
+        const stats=exit?exit.wheels:timed?lap.wheels:bridge?{FL:report.checkpoints.bridge}:report.checkpoints.palm.wheels;
         const apexOffsetM=palm?distance(p,rows[spec.apex][0]):null;
         if(corners) for(const [key,wheelStats] of Object.entries(stats)) wheelFrame(wheelStats,frameTick,speed,corners[key]);
         if(palm){
@@ -545,13 +605,13 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
       check(frameTick-progressTick<=(ending?900:300),'The BRZ stopped making progress.');
       const facing=yaw(current.rotation);
       let j=Math.min(index+1,rows.length-1);
-      const lookahead=circuit?Math.max(3.6,3+.64*speed)-1.15:clamp(3.1+.45*speed,3.1,11.5);
+      const lookahead=spec.grid?Math.max(3.6,3+.64*speed)-1.15:clamp(3.1+.45*speed,3.1,11.5);
       while(j<rows.length-1 && length[j]-length[index]<lookahead)j++;
       const tx=rows[j][0][0]-p[0], tz=rows[j][0][2]-p[2];
       const lateral=tx*Math.cos(facing)-tz*Math.sin(facing);
       const along=tx*Math.sin(facing)+tz*Math.cos(facing)+1.22;
       const steer=clamp(-Math.atan(5.2*lateral/Math.max(.25,lateral*lateral+along*along))/.6,-1,1);
-      const target=circuit?Math.min(rows.length-1,index+Math.round(.38*speed/.5)):index;
+      const target=spec.grid?Math.min(rows.length-1,index+Math.round(.38*speed/.5)):index;
       const delta=rows[target][2]-speed;
       const brake=ending?1:clamp(-.30*delta,0,1), handbrake=ending && speed<.5?1:0;
       const pending=driver.next(packet=>packet.type==='snapshot' && packet.data.tick>frameTick,5000);
@@ -561,7 +621,17 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
     }
     stop();
     await verify(driver,report.identity.worldId,spec.release,report.identity.speedLimitMps);
-    if(lap) {
+    if(exit) {
+      check(exit.bendFrames && exit.westboundFrames && exit.acknowledged && exit.lengthM-exit.travelM<4.5,
+        'The turn, westbound runout or live controls were not verified.');
+      const wheels=Object.values(exit.wheels);
+      if(exit.minGrounded<4 || wheels.some(w=>w.debugAirborneSamples || w.normalForceN?.[0]<=0))
+        report.issues.push('A tire lost contact or load on Exit 5A.');
+      if(wheels.some(w=>w.samples!==exit.frames || !w.debugSamples || w.longestDebugGapTicks>12 ||
+         w.firstDebugTick-initialTick>12 || tick-w.lastDebugTick>12))
+        report.issues.push('Incomplete wheel telemetry on Exit 5A.');
+      report.phase='Stopped on westbound Palm Avenue';
+    } else if(lap) {
       check(report.crossings.length===2 && lap.lapSeconds>0 && report.lapDistanceM>=7000 &&
         report.lapDistanceM<7200 && lap.underpasses.Voltaire && lap.underpasses.Famosa && lap.acknowledged,
         'The two forward crossings, live controls and both underpasses were not verified.');

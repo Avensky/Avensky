@@ -1,3 +1,4 @@
+import { palmHeight, palmTurn, rampStripe } from "./palmFreeDrive.ts";
 import { bayLaneProfiles } from "../worldBuilder/roads/bayLaneProfiles.ts";
 import { BufferGeometry, Float32BufferAttribute } from "three";
 
@@ -246,7 +247,7 @@ function paintHighChannel(rows: Rows, covered: WeakSet<Band>, white: number[], y
   }
 }
 
-function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[], markings: Rows, coastal: boolean) {
+function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[], markings: Rows, coastal: boolean, exit5a: boolean) {
   function nearby(row: number, a: Band, reach: number) {
     return rows.get(row)?.find(b => Math.abs(center(a) - center(b)) <= reach &&
       Math.abs(width(a) - width(b)) <= 1.4 && Math.abs(a.left - b.left) < reach * .38);
@@ -289,6 +290,8 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
     if (east ? Math.abs(slope) >= 1 : Math.abs(slope) > 1) continue;
     const factor = Math.hypot(1, slope), w = (width(a) + width(b)) / (2 * factor);
     const x = east ? r : center(a), z = east ? center(a) : r;
+    if (exit5a && ((z >= 14090 && z <= 14649 && Math.abs(x-rampStripe(z,0)[0]) < 6) ||
+        (x >= 6760 && x <= 6936 && Math.abs(z-14656.4) < 6))) continue;
     // The high diagonal span is handled once on Z cuts, including at
     // clipped edges where taking the transverse heading flips the median.
     if (coastal && z >= 2500 && z < 3020 && Math.min(a.left,a.right) > 59 &&
@@ -484,7 +487,40 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
 
 // Called once per decoded sector, never on a driving frame. Both renderers
 // consume the same palette (1 ground, 2 asphalt, 3 white, 4 yellow).
-export function finishPavement(layers: Layer[], coastal = false) {
+// Sample actual spans at both sides of each stripe. Never bridge a gap
+// or project onto an unrelated level. The paths are the same two 3.65 m
+// lanes used by both live BRZ checks.
+function paintExit(north: Rows, west: Rows, white: number[], yellow: number[]) {
+  function stripe(rows: Rows, east: boolean, row: number, a: number, b: number, y: number, out: number[]) {
+    const point = (r: number, u: number) => {
+      const band = rows.get(r)?.find(s => s.lo <= u && u <= s.hi && Math.abs(elevation(s, u)-y) < 1.2);
+      if (!band) return;
+      const h = elevation(band, u) + .025;
+      return east ? [r, h, u] : [u, h, r];
+    };
+    const l = point(row, a-.075), h = point(row, a+.075);
+    const m = point(row+1, b-.075), n = point(row+1, b+.075);
+    if (l && h && m && n) out.push(...l, ...m, ...h, ...h, ...m, ...n);
+  }
+  for (const z of north.keys()) {
+    if (z < 14090 || z > 14651) continue;
+    for (const offset of [-3.65, 0, 3.65]) {
+      if (offset && (z < 14175 || z >= 14642)) continue;
+      if (!offset && (z < 14643 ? z % 10 >= 3 : z % 3 !== 0)) continue;
+      const at = (r: number) => r < palmTurn.z ? rampStripe(r, offset)[0] :
+        palmTurn.x + Math.sqrt(palmTurn.radius**2 - (r-palmTurn.z)**2);
+      stripe(north, false, z, at(z), at(z+1), rampStripe(z, 0)[1], offset > 0 ? yellow : white);
+    }
+  }
+  for (const x of west.keys()) {
+    if (x < 6760 || x > 6927 || (x <= palmTurn.x ? x % 10 >= 3 : x % 3 !== 0)) continue;
+    const at = (r: number) => r <= palmTurn.x ? palmTurn.z+palmTurn.radius : palmTurn.z + Math.sqrt(palmTurn.radius**2 - (r-palmTurn.x)**2);
+    const y = palmHeight(x);
+    stripe(west, true, x, at(x), at(x+1), y, white);
+  }
+}
+
+export function finishPavement(layers: Layer[], coastal = false, exit5a = false) {
   const roads = layers.filter(l => l.layer === 2);
   if (!roads.length) return layers;
   const north = sections(roads, false);
@@ -493,8 +529,10 @@ export function finishPavement(layers: Layer[], coastal = false) {
   // Decoded paint is indexed. Already composed estimates are triangle lists.
   if (paint.some(l => !l.geometry.getIndex())) return layers;
   const white: number[] = [], yellow: number[] = [];
-  paintRuns(north, false, white, yellow, sections(paint, false), coastal);
-  paintRuns(sections(roads, true), true, white, yellow, sections(paint, true), coastal);
+  const east = sections(roads, true);
+  paintRuns(north, false, white, yellow, sections(paint, false), coastal, exit5a);
+  paintRuns(east, true, white, yellow, sections(paint, true), coastal, exit5a);
+  if (exit5a) paintExit(north, east, white, yellow);
   for (const [i, vertices] of [white, yellow].entries()) {
     if (!vertices.length) continue;
     const geometry = new BufferGeometry();

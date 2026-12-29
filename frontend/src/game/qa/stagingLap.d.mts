@@ -6,7 +6,7 @@ interface Suspension {
 export interface LapReport {
   identity?: { manifest: string; collision: string; mapRevision: string; worldId: number } | null;
   startedAt: string;
-  routeKind?: "clockwise" | "palm" | "point-loma";
+  routeKind?: "clockwise" | "palm" | "point-loma" | "exit-5a-inside" | "exit-5a-outside";
   lapDistanceM: number;
   status: string;
   phase: string;
@@ -16,6 +16,18 @@ export interface LapReport {
   issues: string[];
   error?: string;
   checkpoints: {
+    exit5a?: {
+      lane: "inside" | "outside";
+      frames: number;
+      minGrounded: number;
+      maxLaneErrorM: number;
+      bendFrames: number;
+      westboundFrames: number;
+      peakMph: number;
+      travelM: number;
+      lengthM: number;
+      wheels: Record<string, Suspension>;
+    };
     pointLoma?: {
       wheels: Record<string,Suspension>;
       lapSeconds: number | null;
@@ -37,11 +49,13 @@ export interface LapReport {
 }
 
 export function runStagingLap(options: {
-  routeBytes: ArrayBuffer | Uint8Array;
   signal: AbortSignal;
   onProgress(report: LapReport): void;
   onJournal(report: LapReport): void;
-}): Promise<LapReport>;
+} & (
+  | { routeBytes: ArrayBuffer | Uint8Array; exitLane?: never }
+  | { exitLane: "inside" | "outside"; routeBytes?: never }
+)): Promise<LapReport>;
 
 export interface StagingRoomStatus {
   regionalWorldId: number | null;

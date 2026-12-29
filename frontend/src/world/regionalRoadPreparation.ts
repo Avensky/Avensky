@@ -1,13 +1,14 @@
 import { BufferAttribute, BufferGeometry } from "three";
 import { decodeSector } from "./regionalSurface.ts";
+import { palmX } from "./palmFreeDrive.ts";
 import { finishPavement } from "./regionalPavement.ts";
 
-export type SurfaceJob = { id: number; surface: ArrayBuffer; paint?: ArrayBuffer; coastal?: boolean };
+export type SurfaceJob = { id: number; surface: ArrayBuffer; paint?: ArrayBuffer; coastal?: boolean; exit5a?: boolean };
 export type PreparedRoad = { layer: number; geometry: BufferGeometry };
 
 // The input is a worker's copy or a private copy used by the fallback.
 // The decoded ground attribute aliases its bytes. Never edit the raw cache.
-export function prepareRoad({ surface, paint, coastal }: SurfaceJob): PreparedRoad[] {
+export function prepareRoad({ surface, paint, coastal, exit5a }: SurfaceJob): PreparedRoad[] {
   const layers = decodeSector(surface);
   if (paint) {
     try {
@@ -18,7 +19,18 @@ export function prepareRoad({ surface, paint, coastal }: SurfaceJob): PreparedRo
       // A malformed optional overlay must not take down verified pavement.
     }
   }
-  return finishPavement(layers, coastal);
+  let affected = false;
+  if (coastal && exit5a) for (const { geometry } of layers) {
+    const sphere = geometry.boundingSphere!;
+    if (sphere.center.x + sphere.radius < 6750 || sphere.center.x - sphere.radius > 7040 ||
+        sphere.center.z + sphere.radius < 14080 || sphere.center.z - sphere.radius > 14670) continue;
+    affected = true;
+    const p = geometry.getAttribute("position");
+    for (let i=0; i<p.count; i++) p.setX(i, palmX(p.getX(i), p.getZ(i)));
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+  }
+  return finishPavement(layers, coastal, affected);
 }
 
 export function packRoad(layers: PreparedRoad[]) {

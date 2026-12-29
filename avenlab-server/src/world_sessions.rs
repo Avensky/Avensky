@@ -33,6 +33,7 @@ pub struct CompletedRound {
 pub(crate) enum SpawnSite {
     Team,
     PointLoma,
+    Exit5a { inside: bool },
     Home(Option<([f32; 4], &'static str)>),
 }
 
@@ -342,7 +343,10 @@ impl WorldRuntime {
             live.admit_vehicle(vehicle,self.physics.vehicles.len())?;
         }
         let mut origin = None;
-        let handle = if matches!(site, SpawnSite::PointLoma) {
+        let handle = if let SpawnSite::Exit5a { inside } = site {
+            let live = self.mixed_live.as_mut().ok_or("Exit 5A is not installed.")?;
+            live.spawn_exit_5a(&mut self.physics, id, vehicle, team.as_str(), inside)?
+        } else if matches!(site, SpawnSite::PointLoma) {
             let live = self.mixed_live.as_mut().ok_or("Point Loma is not installed.")?;
             live.spawn_point_loma(&mut self.physics, id, vehicle, team.as_str())?
         } else if let Some(current) = self.physics.vehicles.get(id) {

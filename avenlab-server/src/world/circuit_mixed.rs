@@ -38,6 +38,7 @@ pub struct Catalog {
     frame: [f64;2],
     tiles: Map<Key, Tile>,
     owners: Map<Key, Set<Key>>,
+    widened: Map<Key, Set<Key>>,
 }
 struct Reader<'a>(Cursor<&'a [u8]>);
 impl Reader<'_> {
@@ -233,10 +234,41 @@ impl Catalog {
                 }
             }
         }
-        Ok(Self { revision:approved,frame,tiles,owners })
+        Ok(Self { revision:approved,frame,tiles,owners,widened:Map::new() })
     }
     pub(crate) fn frame(&self) -> [f64;2] { self.frame }
     pub(crate) fn tile_count(&self) -> usize { self.tiles.len() }
+
+    // Transform verified, paged geometry before any mesh is cooked. Every
+    // shared vertex uses the same mapping, including adjoining dirt. Register
+    // any crossed east/west boundaries as residency dependencies so the old
+    // owner is present before a wheel can reach its extended triangle.
+    pub(crate) fn widen_road_x(&mut self, bounds: [f64; 4], map: impl Fn(f64, f64) -> f64) -> Result<()> {
+        let [west, north, east, south] = bounds;
+        let mut affected = Set::new();
+        for (&key, tile) in &mut self.tiles {
+            let left = key.0 as f64 - self.frame[0];
+            let top = -(key.1 as f64) - self.frame[1];
+            if left + 20. < west || left - 10. > east || top + 20. < north || top - 10. > south { continue; }
+            for layer in &mut tile.colliders {
+                let TileMesh::Indexed(mesh) = layer else { return Err("expected paged mesh") };
+                for p in &mut mesh.points {
+                    let x = map(p.x.into(), p.z.into()) as f32;
+                    if x == p.x { continue; }
+                    if !x.is_finite() || (p.x - x).abs() > 5. { return Err("invalid widening"); }
+                    p.x = x;
+                    if (x as f64) < left - 0.003 { affected.insert(((key.0-10, key.1), key)); }
+                    if x as f64 > left + 10.003 { affected.insert(((key.0+10, key.1), key)); }
+                }
+            }
+        }
+        for (adjacent, owner) in affected {
+            if self.tiles.contains_key(&adjacent) {
+                self.widened.entry(adjacent).or_default().insert(owner);
+            }
+        }
+        Ok(())
+    }
 
     // Match a civic frontage to an actual road triangle near its elevation.
     // The overlay also contains sites beyond the installed street network.
@@ -273,6 +305,14 @@ impl Catalog {
     fn bounded_closure(&self, initial: &Set<Key>, cap: usize) -> Result<Set<Key>> {
         if initial.len() > cap { return Err("window cap"); }
         let mut keys = initial.clone();
+        // A lateral pad reaches one adjacent cell. Only original seam
+        // dependencies propagate from there, never a chain of other pads.
+        if !self.widened.is_empty() {
+            for k in initial {
+                if let Some(owners) = self.widened.get(k) { keys.extend(owners); }
+            }
+            if keys.len() > cap { return Err("window cap"); }
+        }
         let mut queue: Vec<_> = keys.iter().copied().collect();
         while let Some(k) = queue.pop() {
             if !self.tiles.contains_key(&k) { return Err("unreviewed tile"); }
