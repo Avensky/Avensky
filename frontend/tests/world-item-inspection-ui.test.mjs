@@ -161,3 +161,25 @@ test("a failed selected model exposes a retry without creating or editing a worl
     assert.equal(requests[1].aborted,true);
   });
 });
+
+test("aircraft details select only the requested file and cancel obsolete reads", async () => {
+  const installed = release();
+  installed.id = "a".repeat(64);
+  const { aircraftTiers } = await import("../src/assets/aircraftTransfer.ts");
+  for (const tier of aircraftTiers) installed.paths[tier.url] = true;
+  await withLibrary({installed}, async ({requests,card,click,query,heading}) => {
+    await query("F-16");
+    assert.equal(requests.length, 0);
+    await click(card("F-16"));
+    assert.equal(heading(), "F-16");
+    assert.equal(requests.length, 1);
+    assert.ok(requests[0].url.endsWith("/f16/model.glb"));
+    const select = document.querySelector(".ww-staging-detail select");
+    assert.deepEqual([...select.options].map(o => o.textContent), ["Full detail", "Medium detail", "Far detail"]);
+    await act(async () => { select.value = "2"; select.dispatchEvent(new Event("change", {bubbles:true})); });
+    assert.equal(requests[0].aborted, true);
+    assert.equal(requests.length, 2);
+    assert.ok(requests[1].url.endsWith("/f16/lod-far.glb"));
+    assert.equal(requests[1].credentials, "same-origin");
+  });
+});

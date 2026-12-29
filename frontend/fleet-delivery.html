@@ -9,6 +9,8 @@
     body{background:#14202b;color:#eef5f9;font:16px/1.5 system-ui;margin:8vh auto;max-width:44rem;padding:1rem}
     h1{font-size:1.65rem} output{display:block;border-top:1px solid #486071;padding:1rem 0}
     code{font-size:.85rem;overflow-wrap:anywhere;color:#c1d6e7}
+    button{background:#b4e7fa;color:#14202b;border:0;border-radius:.5rem;padding:.7rem 1rem;font:inherit;cursor:pointer}
+    button:disabled{opacity:.55;cursor:wait}
     [data-state=pass]{color:#96e4af}[data-state=fail]{color:#ffb5a8}
   </style>
 </head>
@@ -17,6 +19,14 @@
   <code id="revision"></code>
   <p id="overall" role="status">Checking the active staging release…</p>
   <div id="checks" aria-live="polite"></div>
+  <h2>Aircraft detail levels</h2>
+  <p>Check all three levels for each aircraft. A successful run reads 35.83 MB and renders nine models in this tab.</p>
+  <button id="aircraft" disabled>Check aircraft</button>
+  <output id="flight" aria-live="polite"></output>
+  <h2>Shared vehicle surfaces</h2>
+  <p>Check the normal map shared by nine vehicles. Reads up to 136 MB, one vehicle at a time.</p>
+  <button id="normals" disabled>Check shared image</button>
+  <output id="normal-result" aria-live="polite"></output>
   <script type="module">
     import { deliveryModels, verifyStagingGlb, verifyStagingRevision } from "./src/assets/fleetDeliveryCheck.ts";
     import { assetReleaseId } from "./src/assets/runtimeAssets.ts";
@@ -28,6 +38,41 @@
           !garage.startsWith("/__staging-assets/" + assetReleaseId + "/")) throw Error();
       document.querySelector("#revision").textContent = "Commit " + commit + " · Asset release " + assetReleaseId;
       await verifyStagingRevision(commit, garage);
+      const button = document.querySelector("#aircraft");
+      const output = document.querySelector("#flight");
+      const normals = document.querySelector("#normals");
+      const normalResult = document.querySelector("#normal-result");
+      button.disabled = normals.disabled = false;
+      normals.onclick = async () => {
+        button.disabled = normals.disabled = true;
+        normalResult.dataset.state = "pending";
+        normalResult.textContent = "Preparing vehicle check…";
+        try {
+          const { inspectFleetNormals } = await import("./src/assets/inspectFleetNormals.ts");
+          await inspectFleetNormals(commit, garage, summary => { normalResult.textContent = summary; });
+          normalResult.dataset.state = "pass";
+        } catch (e) {
+          normalResult.dataset.state = "fail";
+          normalResult.textContent = "Shared image check failed. " + (e instanceof Error ? e.message : "Reload to retry.");
+        } finally {
+          button.disabled = normals.disabled = false;
+        }
+      };
+      button.onclick = async () => {
+        button.disabled = normals.disabled = true;
+        output.dataset.state = "pending";
+        output.textContent = "Preparing renderer…";
+        try {
+          const { inspectAircraftDelivery } = await import("./src/assets/inspectAircraftDelivery.ts");
+          await inspectAircraftDelivery(commit, garage, assetReleaseId, summary => { output.textContent = summary; });
+          output.dataset.state = "pass";
+        } catch (e) {
+          output.dataset.state = "fail";
+          output.textContent = "Aircraft check failed. " + (e instanceof Error ? e.message : "Reload to retry.");
+        } finally {
+          button.disabled = normals.disabled = false;
+        }
+      };
       const results = await Promise.all(deliveryModels.map(async entry => {
         const row = document.createElement("output");
         document.querySelector("#checks").append(row);
