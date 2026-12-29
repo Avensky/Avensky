@@ -26,4 +26,4 @@ jobs:
           REQUIRE_GARAGE_GLB: "1"
         run: |
           node --test tests/coupe-fit.test.mjs
-          node --test --test-name-pattern="^brz body" tests/garage-panel-body-kits.test.mjs
+          node --test --test-name-pattern="^brz (body|registration)" tests/garage-panel-body-kits.test.mjs tests/garage-plates.test.mjs

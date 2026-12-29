@@ -106,6 +106,8 @@ pub struct HeroAppearance {
     pub trunk_accent: String,
     #[serde(rename = "hoodArt", skip_serializing_if = "is_factory")]
     pub hood_art: String,
+    #[serde(rename = "coupeBody", skip_serializing_if = "is_factory")]
+    pub coupe_body: String,
     #[serde(rename = "hoodShell", skip_serializing_if = "is_factory")]
     pub hood_shell: String,
     #[serde(rename = "hoodVents", skip_serializing_if = "is_factory")]
@@ -153,6 +155,7 @@ impl Default for HeroAppearance {
             hood_color: "factory".into(), trunk_color: "factory".into(),
             hood_accent: "factory".into(), trunk_accent: "factory".into(),
             wrap_crop: "factory".into(), hood_crop: "factory".into(), trunk_crop: "factory".into(),
+            coupe_body: "factory".into(),
             spoiler: "factory".into(), exhaust: "factory".into(),
             front_bumper: "factory".into(), rear_bumper: "factory".into(),
             hood_shell: "factory".into(), hood_vents: "factory".into(),
@@ -178,6 +181,11 @@ impl HeroAppearance {
     }
 
     pub fn validate(&self, vehicle: &str, owned: &std::collections::BTreeSet<String>) -> Result<(),String> {
+        if !is_factory(&self.coupe_body)
+            && (vehicle != "brz" || !matches!(self.coupe_body.as_str(), "base" | "wide"))
+        {
+            return Err("Choose a body profile that fits this coupe.".into());
+        }
         let full_kit = matches!(vehicle, "brz" | "camaro");
         let bumpers = full_kit || vehicle == "supra-1998";
         for (choice, supported) in [(&self.spoiler, full_kit), (&self.exhaust, full_kit),
@@ -283,6 +291,26 @@ mod tests {
              assert_eq!(a.wing_speed(vehicle,stock,tuned),if fraction>0.0 { stock*1.2 } else { tuned });
          }
      }
+ }
+
+ #[test]
+ fn coupe_body_is_cosmetic_scoped_and_optional_on_the_wire() {
+     let owned = std::collections::BTreeSet::from(["factory".to_string()]);
+     let original: HeroAppearance = serde_json::from_value(json!({})).unwrap();
+     assert!(json!(original).get("coupeBody").is_none());
+     for profile in ["factory", "base", "wide", "", "track", "other"] {
+         let part: HeroAppearance = serde_json::from_value(json!({"coupeBody":profile})).unwrap();
+         for id in ["brz", "camaro", "ae86", "gt86", "mini"] {
+             let fits = profile == "factory" || (id == "brz" && matches!(profile, "base" | "wide"));
+             assert_eq!(part.validate(id, &owned).is_ok(), fits);
+             assert_eq!(part.wing_speed(id, 62.0, 62.0), 62.0);
+         }
+         let saved = json!(part);
+         assert_eq!(saved.get("coupeBody").is_some(), profile != "factory");
+         let restored: HeroAppearance = serde_json::from_value(saved).unwrap();
+         assert_eq!(restored.coupe_body, profile);
+     }
+     assert!(serde_json::from_value::<HeroAppearance>(json!({"coupeBody":4})).is_err());
  }
 
  #[test]

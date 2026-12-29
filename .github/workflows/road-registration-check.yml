@@ -3,6 +3,7 @@ on:
   push:
     branches: ['vehicle/garage-visibility-and-warm-selector-20261228']
     paths:
+      - 'avenlab-server/src/alpha/appearance.rs'
       - 'avenlab-server/src/vehicle_setup.rs'
       - 'avenlab-server/src/server/tests.rs'
       - 'avenlab-server/src/assets/prop-only-road.json'
@@ -18,4 +19,4 @@ jobs:
         with:
           persist-credentials: false
           lfs: false
-      - run: cargo test --locked --manifest-path avenlab-server/Cargo.toml staging_regional_road_trials -- --show-output
+      - run: cargo test --locked --manifest-path avenlab-server/Cargo.toml -- staging_regional_road_trials alpha::appearance::tests --show-output
