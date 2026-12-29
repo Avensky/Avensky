@@ -13,8 +13,8 @@ function lateral(x:number, y:number, z:number, body:CoupeBody) {
   const side=smooth((Math.abs(x)-.86)/.154);
   const shoulder=smooth((.59-d)/.21)*smooth((.855-y)/.18)*smooth((y-.07)/.12);
   const spread=body==="base" ? (front ? -.042 : -.052) : (front ? .022 : .030);
-  // Preserve the rear tire envelope cut by fitWheelWells. A narrower
-  // shoulder must not pull the inner tub back into the compressed tire.
+  // Taper into the fixed rear tub near full compression. Both inner
+  // liners stay on BODY_CHASSIS in the original fitWheelWells pose.
   const liner=body==="base" && !front
     ? smooth((.38-d)/.10)*smooth((.79-y)/.06)*smooth((1.09-Math.abs(x))/.132)
     : 0;

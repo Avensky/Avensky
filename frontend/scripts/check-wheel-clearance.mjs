@@ -103,6 +103,7 @@ export function checkWheelClearance(scene, model, outfit) {
     return trees.get(g);
   }
   let checks = 0;
+  const hits = new Map();
   const [min, max] = wheelWidthRange(model);
   const treads = new Map();
   const rack = [-1, -.95, -.5, -.2, 0, .2, .5, .95, 1];
@@ -167,7 +168,10 @@ export function checkWheelClearance(scene, model, outfit) {
                   intersectsTriangles: (a, b) =>
                     a.getArea() > 1e-10 && b.getArea() > 1e-10 && a.intersectsTriangle(b),
                 });
-                assert(!hit, `${model} ${hub.name} ${width}/${rimWidth} at ${height} mm, rack ${input}, camber ${tilt} touches ${m.name}`);
+                if (hit) {
+                  const key = hub.name + "/" + m.name;
+                  if (!hits.has(key)) hits.set(key, `${model} ${hub.name} ${width}/${rimWidth} at ${height} mm, rack ${input}, camber ${tilt} touches ${m.name}`);
+                }
               }
             }
           }
@@ -178,5 +182,6 @@ export function checkWheelClearance(scene, model, outfit) {
   }
   releaseOutfit?.();
   restore?.();
+  assert(!hits.size, [...hits.values()].join("\n"));
   console.log(model, checks, 'steering and compression checks passed');
 }

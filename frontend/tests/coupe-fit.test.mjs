@@ -65,7 +65,7 @@ test("full coupe fits all corners, restores geometry and keeps lights, UVs and p
     }
     for (const [m,o] of originals) {
       assert.ok(m.parent===o.parent && m.visible===o.visible,m.name+" pivot and visibility");
-      if (/glass|lamp|light|mirror|tyre|window|lens|seat|door|caliper|wheel|hood/i.test(m.name+" "+m.material.name))
+      if (/BODY_CHASSIS|glass|lamp|light|mirror|tyre|window|lens|seat|door|caliper|wheel|hood/i.test(m.name+" "+m.material.name))
         assert.ok(m.geometry===o.geometry,m.name+" protected part");
     }
   }
