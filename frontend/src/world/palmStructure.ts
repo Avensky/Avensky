@@ -1,6 +1,8 @@
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import plan from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
 
+import northPlan from "../../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
+
 type P = [number, number, number];
 type Layer = { layer: number; geometry: BufferGeometry };
 type Profile = [number, number][];
@@ -35,16 +37,17 @@ function structure() {
   }
 
   // Circular concrete shaft with a short flared capital and bearing collar.
-  function pier(x: number, z: number, base: number, top: number, radius: number) {
+  function pier(x: number, z: number, base: number, top: number, radius: number, fluted=false) {
     const ring: Profile = [[radius,base],[radius,top-1.13],[radius*1.32,top-.36],[radius*1.32,top-.12],[radius*1.12,top-.12],[radius*1.12,top]];
     function point(i: number, [r,y]: number[]): P {
       const t = i * Math.PI / 12;
+      if(fluted && i%2) r*=.86;
       return [x+r*Math.cos(t),y,z+r*Math.sin(t)];
     }
     for (let i=0; i<24; i++) {
       for (let j=1; j<ring.length; j++) {
         const a = ring[j-1], b = ring[j];
-        quad(j===5 ? shadow : concrete, point(i,a),point(i,b),point(i+1,b),point(i+1,a));
+        quad(j===5 || (fluted && j===1 && i%2) ? shadow : concrete, point(i,a),point(i,b),point(i+1,b),point(i+1,a));
       }
       tri(shadow,[x,top,z],point(i+1,ring[5]),point(i,ring[5]));
     }
@@ -67,8 +70,13 @@ function structure() {
       sweep(shadow, [[.302,-.235],[.324,-.21],[.324,-.17]]);
     }
     if (ramp) {
-      sweep(concrete, [[.01,.075],[.01,.24],[.14,.46],[.17,.75],[.31,.75],[.31,.075]]);
-      sweep(steel, [[.13,.75],[.13,.83],[.31,.83],[.31,.75]]);
+      sweep(concrete, [[.01,.075],[.01,.24],[.1,.34],[.31,.34],[.31,.075]]);
+      for(const h of [.58,.88]) sweep(steel, [[.13,h],[.13,h+.069],[.23,h+.069],[.23,h]]);
+      const posts=Math.ceil(Math.hypot(a[0]-b[0],a[2]-b[2])/2.8);
+      for(let i=0;i<posts;i++) {
+        const [x,y,z]=at(.18,.33,i/posts);
+        block(steel,x,y,z,.068,.56,.068);
+      }
       return;
     }
     sweep(concrete, [[0,0],[0,.19],[.26,.19],[.26,kind==="divider" ? -.18 : .075]]);
@@ -121,15 +129,66 @@ export function palmBridge(north: number, south: number): Layer[] {
     brush.edge(line(a,south),line(b,south),0,1,"divider");
     brush.edge(s0,s1,0,1,"walk");
   }
-  // Solid abutments at the banks. Three transverse bents stand off the
-  // outside shoulders and in the freeway median, leaving both decks open.
+  // Sloping panels flank the outside shoulders. Only the median bent
+  // uses free-standing columns between the two traffic directions.
   for (const x of [7015.635,7128]) {
     brush.block(concrete,x,1.3,mid,1.16,palmY(x)-2.61,span);
+  }
+  for (const [heel,toe] of [[7036,7047],[7112,7100.3]]) {
+    slopePaving(brush,heel,toe,north,outer,2.12,palmY(heel)-1.36);
   }
   for (const x of [7040,7073,7107]) {
     const bearing = palmY(x)-2.15;
     brush.block(concrete,x,bearing,mid,1.85,.88,span-1.35);
-    for (const z of [north+3.5,mid,outer-3.5]) brush.pier(x,z,1.35,bearing,.76);
+    if (x===7073) {
+      for (const z of [north+3.5,mid,outer-3.5]) brush.pier(x,z,1.35,bearing,.76,true);
+    } else {
+      brush.block(concrete,x,bearing-3.1,mid,1.55,3.2,span-1.5);
+    }
+  }
+  return brush.layers();
+}
+
+function slopePaving(brush:ReturnType<typeof structure>, heel:number, toe:number,
+  near:number, far:number, bottom:number, top:number) {
+  const at=(s:number,z:number,bias=0):P=>[toe+(heel-toe)*s,bottom+(top-bottom)*s+bias,z];
+  brush.quad(concrete,at(0,near),at(0,far),at(1,far),at(1,near));
+  for(const z of [near,far]) brush.tri(shadow,at(0,z),at(1,z),[heel,bottom,z]);
+  for(let i=1;i<24;i++) {
+    const s=i/24;
+    brush.quad(shadow,at(s,near,.011),at(s,far,.011),at(s+.003,far,.011),at(s+.003,near,.011));
+  }
+  for(let z=near+.8;z<far;z+=.8)
+    brush.quad(shadow,at(0,z,.012),at(1,z,.012),at(1,z+.016,.012),at(0,z+.016,.012));
+}
+
+// The northbound flyover's terminal spans continue the indexed deck.
+// Stop the rails at the earthwork before the second ramp joins it.
+export function northBridge() {
+  const brush=structure();
+  const {upper,piers}=northPlan;
+  const edge=([z,l,r,y,h]:number[],d:number):P=>d<0?[l,y,z]:[r,h,z];
+  for(let i=1;i<upper.length;i++) {
+    const a=upper[i-1], b=upper[i];
+    if(a[0]<14460) continue;
+    const l=edge(a,-1), r=edge(a,1), u=edge(b,-1), v=edge(b,1);
+    brush.quad(shadow,lift(l,-drop),lift(r,-drop),lift(v,-drop),lift(u,-drop));
+    brush.edge(l,u,-1,0,"ramp");
+    brush.edge(r,v,1,0,"ramp");
+  }
+  for(const [x,z,r,h] of piers) {
+    if(z<=upper[upper.length-1][0]) brush.pier(x,z,1.55,h+.03,r,z===14535);
+  }
+  // Follow the actual western shoulder in the long approach. A narrow
+  // median barrier screens the column bases without narrowing a lane.
+  for(let i=1;i<plan.north.length;i++) {
+    const a=plan.north[i-1], b=plan.north[i];
+    const wall=([z,x,y]:number[],u:number,h:number):P=>[x-8.95-u,y+h,z];
+    const profile=[[0,-.36],[0,.19],[.19,.46],[.25,.92],[.53,.92],[.7,-.36]];
+    for(let j=1;j<profile.length;j++) {
+      const [u,y]=profile[j-1], [v,k]=profile[j];
+      brush.quad(concrete,wall(a,u,y),wall(b,u,y),wall(b,v,k),wall(a,v,k));
+    }
   }
   return brush.layers();
 }
@@ -237,7 +296,7 @@ export function flyoverStructure(sectors: readonly Layer[][], medianZ: number): 
   // main piers. Do not leave a support behind when its deck has streamed out.
   const crossings = fit.piers ?? [[7035.34,medianZ,1.18],[7002.65,14678.5,1.08]];
   const west = incoming.findIndex(([x])=>x>=6900);
-  const supports = [...crossings, [6969,14689,.95],[7071.4,14626,.93],[7099.9,14576,.89]];
+  const supports = [...crossings, [6969,14689,.95],...northPlan.piers.filter(([,z])=>z>=14576)];
   if (approachLoaded && west>0) {
     const [a,,z]=incoming[west-1], [b,,v]=incoming[west];
     supports.push([6900,z+(v-z)*(6900-a)/(b-a),.98]);

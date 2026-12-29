@@ -71,7 +71,9 @@ test('Crossing geometry requires the separate installed grade revision',()=>{
   assert.ok(!palmCrossings.has(old));
   const prior=bindPalmInstallation(old,{native:{...native,palm_crossing:1}});
   assert.ok(!palmCrossings.has(prior));
-  const active=bindPalmInstallation(old,{native:{...native,palm_crossing:1,palm_avenue:2}});
+  const avenue={...native,palm_crossing:1,palm_avenue:2};
+  assert.ok(!palmCrossings.has(bindPalmInstallation(old,{native:avenue})));
+  const active=bindPalmInstallation(old,{native:{...avenue,palm_north:1}});
   assert.ok(palmCrossings.has(active));
   assert.ok(!palmCrossings.has(bindPalmInstallation(active,{native})));
 });

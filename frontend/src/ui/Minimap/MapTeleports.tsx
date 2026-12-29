@@ -46,7 +46,7 @@ export function MapTeleports({sites,roomKey,centerX,centerZ,unit,selected,choose
     {sites.map((site,i)=>{
       const left=(site.x-centerX)/unit, top=(site.z-centerZ)/unit;
       // Opposite leader directions keep the two adjacent lanes selectable.
-      const dx=i===0 || i===3 ? -27 : 27;
+      const dx=i===0 || i===3 || i===4 || i===6 ? (i===6 ? -64 : -27) : 27;
       return <div key={site.id} className="dev-travel-pin" style={{left:"calc(50% + "+left+"px)",top:"calc(50% + "+top+"px)"}}>
         <span style={{left:Math.min(0,dx), width:Math.abs(dx)}}/>
         <button type="button" style={{left:dx}} disabled={moving} aria-label={"Select "+site.label}

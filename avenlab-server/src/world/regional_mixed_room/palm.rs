@@ -8,6 +8,30 @@ use std::sync::LazyLock;
 static PROFILE: LazyLock<Vec<[f64; 6]>> =
     LazyLock::new(|| serde_json::from_str(include_str!("../palm.json")).expect("Exit 5A profile"));
 
+#[derive(serde::Deserialize)]
+struct North {
+    routes: Routes,
+}
+
+#[derive(serde::Deserialize)]
+struct Routes {
+    left: Vec<[f32; 3]>,
+    straight: Vec<[f32; 3]>,
+    #[cfg(test)]
+    #[serde(rename = "outsideLeft")]
+    outside_left: Vec<[f32; 3]>,
+}
+
+static NORTH: LazyLock<North> = LazyLock::new(||
+    serde_json::from_str(include_str!("../palmNorth.json")).expect("Palm northbound guides")
+);
+
+pub(super) fn north_grid(left: bool) -> [f32; 4] {
+    let path = if left { &NORTH.routes.left } else { &NORTH.routes.straight };
+    let [x, y, z] = path[0];
+    [x, y, z, (path[1][0] - x).atan2(path[1][2] - z)]
+}
+
 fn widen(x: f64, z: f64) -> f64 {
     if !(6909.0..=7039.0).contains(&x) || !(14120.0..=14660.0).contains(&z) {
         return x;
@@ -70,13 +94,19 @@ mod tests {
 
     // Use both live guides. No transforms after spawn and no tire, engine,
     // traction, gravity or residency overrides. One run per empty room.
-    fn drive(dir: &Path, path: &[[f32; 3]], inside: bool) -> bool {
+    fn drive(dir: &Path, path: &[[f32; 3]], inside: bool, lane: &str) -> bool {
         let (mut w, mut room) = open(dir, POINT_LOMA_MANIFEST).unwrap();
         assert_eq!(room.installation()["exit_5a"], true);
         w.set_combat_allowed(false);
-        let h = room.spawn_exit_5a(&mut w, "pilot", "brz", "red", inside).unwrap();
+        let north = lane.starts_with("north-");
+        let h = if north {
+            assert_eq!(room.installation()["palm_north"], 1);
+            room.spawn_palm_north(&mut w, "pilot", "brz", "red", inside)
+        } else {
+            room.spawn_exit_5a(&mut w, "pilot", "brz", "red", inside)
+        }.unwrap();
         let n = path.len();
-        assert!(n > 1000);
+        assert!(n > if north { 120 } else { 1000 });
         let mut stations = vec![0_f32];
         for pair in path.windows(2) {
             let step = (pair[1][0]-pair[0][0]).hypot(pair[1][2]-pair[0][2]);
@@ -111,7 +141,8 @@ mod tests {
             let remaining = stations[n-1] - stations[index];
             let ending = remaining < 4.;
             let settle = tick < (2./SIMULATION_DT) as usize;
-            let bend = (p.x - 6919.3).hypot(p.z - 14646.5);
+            let bend = if north { (p.x - 7160.).hypot(p.z - 14659.5) }
+                else { (p.x - 6919.3).hypot(p.z - 14646.5) };
             let goal = (4.5_f32.powi(2) + 3. * (bend-29.).max(0.)).sqrt()
                 .min(9.).min((3. * (remaining-6.).max(0.)).sqrt().max(2.));
             let mut j = index;
@@ -145,11 +176,11 @@ mod tests {
             if ending && speed < 0.15 { rest += 1; } else { rest = 0; }
             if rest >= (2./SIMULATION_DT) as usize { break; }
         }
-        let lane = if inside { "inside" } else { "outside" };
         let progress = stations[index];
         let stopped = rest >= (2./SIMULATION_DT) as usize;
         println!("\nExit5A lane={lane} ticks={ticks} distance={distance:.2} progress={progress:.2} error={error:.2} airborne={airborne} offroad={offroad} speed={speed:.2} stopped={stopped}");
-        stopped && !room.halted && airborne == 0 && offroad == 0 && progress > 700. && distance >= progress - 5.
+        stopped && !room.halted && airborne == 0 && offroad == 0 && distance >= progress - 5.
+            && if north { progress > 100. && progress >= stations[n-1] - 4.5 } else { progress > 700. }
     }
 
     #[test]
@@ -158,8 +189,25 @@ mod tests {
         let dir = std::env::var("AVENLAB_PALM_TEST_DIR").unwrap();
         let bytes = std::fs::read(std::env::var("AVENLAB_PALM_LANES").unwrap()).unwrap();
         let paths: [Vec<[f32; 3]>; 2] = serde_json::from_slice(&bytes).unwrap();
-        let inside = drive(Path::new(&dir), &paths[0], true);
-        let outside = drive(Path::new(&dir), &paths[1], false);
-        assert!(inside && outside);
+        let dir = Path::new(&dir);
+        let inside = drive(dir, &paths[0], true, "inside");
+        let outside = drive(dir, &paths[1], false, "outside");
+        let routes = &super::NORTH.routes;
+        let north = [
+            ("north-left", &routes.left, true),
+            ("north-outside", &routes.outside_left, false),
+            ("north-straight", &routes.straight, false),
+        ].map(|(name, guide, left)| {
+            let mut path = vec![guide[0]];
+            for segment in guide.windows(2) {
+                let [a, b] = [segment[0], segment[1]];
+                let n = ((b[0]-a[0]).hypot(b[2]-a[2]) * 2.).ceil() as usize;
+                for i in 1..=n {
+                    path.push(std::array::from_fn(|j| a[j]+(b[j]-a[j])*(i as f32/n as f32)));
+                }
+            }
+            drive(dir, &path, left, name)
+        });
+        assert!(inside && outside && north.into_iter().all(|ok| ok));
     }
 }

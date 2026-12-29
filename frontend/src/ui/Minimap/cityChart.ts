@@ -18,9 +18,11 @@ export function residentialPins(map: MapSnapshot): CityMark[] {
 }
 
 export type DevelopmentPoint = CityPoint & { id: string; label: string };
-const developmentIds = ["exit-5a-inside","exit-5a-outside","palm-signal","palm-east"];
+const southIds = ["exit-5a-inside","exit-5a-outside","palm-signal","palm-east"];
 
-// Only display the four server-owned sites from this signed-in installation.
+const northIds = ["palm-north-left","palm-north-straight","palm-underpass","palm-west"];
+
+// Only display the server-owned sites from this signed-in installation.
 // Marker positions are for drawing. Travel sends only the selected name.
 export function installedTeleports(map: MapSnapshot, data: Record<string,unknown>, pin: string | undefined, origin: string): DevelopmentPoint[] {
   const world = map.combat_world_id, revision = map.map_revision;
@@ -28,11 +30,14 @@ export function installedTeleports(map: MapSnapshot, data: Record<string,unknown
   const native = data.native as Record<string,unknown> | undefined;
   if (native?.exit_5a !== true || native.palm_crossing !== 1 || !Array.isArray(native.palm_teleports) ||
       selectSurfacePin(pin, data, world, revision) !== "0b2c2a0b49d2c9f16e51b81ac9253af395b55d3d4f565cdb4df15f25ec5693af") return [];
+  const developmentIds = native.palm_north===1 && native.palm_avenue===2 ? [...southIds,...northIds] : southIds;
   const sites = new Map<string,DevelopmentPoint>();
   for (const site of native.palm_teleports) {
     if (!site || !developmentIds.includes(site.id) || sites.has(site.id) ||
         !Number.isFinite(site.x) || !Number.isFinite(site.z) ||
-        site.x<6800 || site.x>7100 || site.z<14000 || site.z>14720 ||
+        (northIds.includes(site.id)
+          ? site.x<7050 || site.x>7238 || site.z<14647 || site.z>14740
+          : site.x<6800 || site.x>7100 || site.z<14000 || site.z>14720) ||
         typeof site.label!=="string" || !site.label.trim() || site.label.length>72) return [];
     sites.set(site.id, {id:site.id, label:site.label, x:site.x, z:site.z});
   }

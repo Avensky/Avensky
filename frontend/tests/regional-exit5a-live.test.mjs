@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runStagingLap } from '../src/game/qa/stagingLap.mjs';
+import { northDrive } from '../src/game/qa/palmNorthDrive.ts';
 import { palmLane } from '../src/world/palmFreeDrive.ts';
 
 // Drive protocol only. The fake server follows the guide exactly; no physics is implied.
-test('Exit 5A uses fixed signed staging grids and rechecks the active overlay',async t=>{
+test('Palm drives use fixed signed staging grids and recheck the active overlay',async t=>{
   const originalSocket=globalThis.WebSocket, originalLocation=globalThis.location;
   t.after(()=>{
     globalThis.WebSocket=originalSocket;
@@ -20,7 +21,7 @@ test('Exit 5A uses fixed signed staging grids and rechecks the active overlay',a
       manifest_sha256:'d9d4cc503932af299a2be07db0b65a7da645462234b87f99931b7e263dda543f',
       collision_sha256:'3120008244452b3ae9a5c2d899f2563d4e42435ff78ba9e3e4a63b926ee2e14c'}};
   const sent=[];
-  let enabled=0, elevated=false, fresh=true;
+  let requestedLane, enabled=0, northChecks=0, elevated=false, fresh=true, wrongWay=false;
   globalThis.WebSocket=class extends EventTarget {
     static OPEN=1; readyState=1; checks=0; i=0; tick=0;
     constructor(){
@@ -34,7 +35,7 @@ test('Exit 5A uses fixed signed staging grids and rechecks the active overlay',a
     frame(seq){
       const path=this.path, p=path[this.i], last=path.length-1;
       const a=path[Math.max(0,this.i-1)], b=path[Math.min(last,this.i+1)];
-      const angle=Math.atan2(b[0]-a[0],b[2]-a[2]), c=Math.cos(angle), s=Math.sin(angle);
+      const angle=Math.atan2(b[0]-a[0],b[2]-a[2])+(wrongWay && this.i>100 ? Math.PI : 0), c=Math.cos(angle), s=Math.sin(angle);
       const wheels=[[-1,1],[1,1],[-1,-1],[1,-1]].map(([x,z],id)=>({
         id,position:[p[0]+x*c+z*s,p[1],p[2]+z*c-x*s],grounded:true,
       }));
@@ -50,17 +51,22 @@ test('Exit 5A uses fixed signed staging grids and rechecks the active overlay',a
     send(raw){
       const p=JSON.parse(raw); sent.push(p);
       if(p.type==='spawn_request'){
-        this.path=palmLane(p.staging_grid.slice('exit-5a-'.length));
+        this.path=p.staging_grid.startsWith('palm-north-')
+          ? northDrive(requestedLane).rows.map(row=>row[0])
+          : palmLane(p.staging_grid.slice('exit-5a-'.length));
         return this.packet({type:'spawn_ready',newly_spawned:true,vehicle:'brz'});
       }
       if(p.type==='input') return queueMicrotask(()=>this.frame(p.seq));
-      if(p.action==='regional_installation_get') receipt.native.exit_5a=++this.checks<=enabled;
+      if(p.action==='regional_installation_get') {
+        receipt.native.exit_5a=++this.checks<=enabled;
+        receipt.native.palm_north=this.checks<=northChecks?1:0;
+      }
       const data=p.action==='world_join'?{world_id,map,garage_departure:fresh?p.garage_departure:null}:receipt;
       this.packet({type:'social_result',request_id:p.request_id,ok:true,data});
     }
     close(){this.readyState=3;}
   };
-  const drive=exitLane=>{sent.length=0;return runStagingLap({exitLane});};
+  const drive=(exitLane,options={})=>{requestedLane=exitLane;sent.length=0;return runStagingLap({exitLane,...options});};
   assert.equal((await drive('other')).status,'incomplete');
   assert.equal(sent.length,0);
   fresh=false;
@@ -93,5 +99,77 @@ test('Exit 5A uses fixed signed staging grids and rechecks the active overlay',a
     assert.ok(sent.some(p=>p.type==='input' && p.brake>0 && Math.abs(p.steer)>.05));
     assert.equal(sent.at(-2).handbrake,1);
     assert.equal(sent.at(-1).action,'world_leave');
+  }
+
+  assert.match((await drive('left',{routeBytes:new Uint8Array(1)})).error,/separately/);
+  assert.equal(sent.length,0);
+  fresh=false;
+  assert.match((await drive('straight')).error,/fresh Garage/);
+  assert.ok(!sent.some(p=>p.type==='spawn_request'));
+  fresh=true;
+  northChecks=3;
+  assert.match((await drive('left')).error,/not active/);
+  receipt.native.palm_crossing=1;
+  receipt.native.palm_avenue=2;
+  for (northChecks=0; northChecks<3; northChecks++) {
+    const result=await drive('straight');
+    assert.equal(result.status,'incomplete');
+    assert.match(result.error,/I-5 North junction is not active/);
+    assert.equal(sent.some(p=>p.type==='spawn_request'),northChecks>0);
+    if(northChecks<2) assert.equal(sent.at(-1).entered,false);
+  }
+  elevated=true;
+  assert.match((await drive('left')).error,/road level/);
+  elevated=false;
+  wrongWay=true;
+  assert.match((await drive('outsideLeft')).error,/departure direction/);
+  wrongWay=false;
+  for(const lane of ['left','outsideLeft','straight']) {
+    const frames=[];
+    const result=await drive(lane,{onFrame:p=>frames.push(p)});
+    assert.equal(result.status,'completed',result.error);
+    assert.equal(result.routeKind,lane==='outsideLeft'?'palm-north-outside-left':'palm-north-'+lane);
+    assert.deepEqual(result.issues,[]);
+    assert.equal(result.checkpoints.exit5a,undefined);
+    const stats=result.checkpoints.palmNorth;
+    assert.equal(stats.lane,lane);
+    assert.equal(stats.minGrounded,4);
+    assert.ok(stats.signalFrames>20 && stats.outboundFrames>20);
+    assert.equal(stats.frames,frames.length);
+    if(lane!=='straight') assert.ok(sent.some(p=>p.type==='input' && p.brake>0 && p.steer<-.05));
+    assert.equal(frames.at(-1).speed,0);
+    assert.deepEqual(sent.find(p=>p.type==='spawn_request'),{
+      type:'spawn_request',map,mode:'sandbox',vehicle:'brz',staging_grid:lane==='left'?'palm-north-left':'palm-north-straight',
+      garage_departure:sent[0].garage_departure,
+    });
+    assert.ok(sent.some(p=>p.type==='input' && p.throttle>0));
+    assert.equal(sent.at(-2).handbrake,1);
+    assert.equal(sent.at(-1).action,'world_leave');
+  }
+});
+
+test('Northbound Palm guides start in their fixed lanes and clear the signal before stopping',()=>{
+  assert.throws(()=>northDrive('inside'),/I-5 North movement/);
+  for(const lane of ['left','outsideLeft','straight']) {
+    const {rows,signal:[start,end]}=northDrive(lane);
+    const first=rows[0][0], last=rows.at(-1)[0];
+    assert.equal(first[0],lane==='left'?7158.175:7161.825);
+    assert.equal(first[2],14720);
+    assert.ok(rows[1][0][2]<first[2]);
+    for(let i=1;i<rows.length;i++) {
+      const a=rows[i-1][0], b=rows[i][0], d=Math.hypot(b[0]-a[0],b[2]-a[2]);
+      assert.ok(d>0 && d<=.50001);
+      assert.ok(rows[i][2]>=2 && rows[i][2]<=9);
+    }
+    assert.ok(rows[start-1][0][2]>14671.5 && rows[start][0][2]<=14671.5);
+    assert.equal(rows[start][2],lane==='straight'?7:4.5);
+    assert.equal(rows[end][2],rows[start][2]);
+    assert.equal(rows.at(-1)[2],2);
+    if(lane==='straight') {
+      assert.ok(rows[end][0][2]<=14647.5 && last[2]<14200);
+    } else {
+      assert.ok(rows[end][0][0]<=7143 && last[0]<=7070);
+      assert.ok(Math.abs(last[2]-(lane==='left'?14655.525:14651.875))<.01);
+    }
   }
 });

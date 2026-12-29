@@ -83,7 +83,7 @@ async function fixture(t, urls) {
           export function TransferModel({ spec, children }) {
             return children(useAssetGLTF(spec.pin.url).scene);
           }
-          export const clearTransfer = spec => useAssetGLTF.clear(spec.pin.url);
+          TransferModel.clear = spec => useAssetGLTF.clear(spec.pin.url);
           useAssetGLTF.clear = path => cleared.push(assetUrl(path));
         `;
       },

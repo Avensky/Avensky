@@ -100,3 +100,27 @@ still need continuous connections to the rest of I-5 and east Palm.
 The signal fixtures and bridge soffits are visual, with collision on
 the road surfaces and terrain. Inspect those joins and the upper ramp
 separately before treating the rest of the interchange as complete.
+
+### Palm and I-5 North in Free Drive
+
+The northbound overlay requires the same signed regional room plus
+`palm_crossing=1`, `palm_avenue=2` and `palm_north=1`. The road worker,
+native paging and BRZ guides share the game coordinates in
+`avenlab-server/src/world/palmNorth.json`. The two ramps run side by side
+for 210 m before the inner and outer lanes taper onto the through road.
+The northbound exit opens into a left-only lane and a shared lane for
+a second left, the straight return and a right to Palm East. Westbound
+Palm also has a right turn to the return. These movements, the two
+bridge types and the gravel and planting layout follow the owner's
+reference views. The curvature, crossfalls, lane transition distances,
+pier spacing, hill and shoulder grades are game estimates. Signals show
+one fixed phase. The Main Street panel indicates the next exit only.
+
+On staging, use the development map in a stopped solo BRZ. Points 5
+and 6 face the signal in separate lanes. Point 7 looks north beneath
+Palm and point 8 faces west. The guided drives start about 49 m before
+the intersection. Use `?ib-loop-check#palm-north` for the two spans,
+then select the side, reverse and merge views. Recheck the rendered
+approach, both left turns and the straight merge separately. The native
+workflow also samples wheel support on both rights and the diverge.
+It does not certify a continuous route beyond this local freeway fit.

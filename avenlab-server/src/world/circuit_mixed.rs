@@ -276,7 +276,7 @@ impl Catalog {
         for (&key, tile) in &mut self.tiles {
             let x = key.0 as f64 - self.frame[0];
             let z = -(key.1 as f64) - self.frame[1];
-            if !(6490.0..=7240.0).contains(&x) || !(14480.0..=14910.0).contains(&z) { continue; }
+            if !(6490.0..=7240.0).contains(&x) || !(14080.0..=15110.0).contains(&z) { continue; }
             for (i, layer) in tile.colliders.iter_mut().enumerate() {
                 let road = i != 0 || tile.kind == TileKind::DeckOnly;
                 let TileMesh::Indexed(mesh) = layer else { return Err("expected paged crossing") };
@@ -306,9 +306,12 @@ impl Catalog {
         Ok(())
     }
 
-    // Clip fill with the same cell planes as the pavement. Existing surveyed
-    // dirt owns its cells, while the new cut supplies previously empty ground.
-    pub(crate) fn fill_crossing(&mut self, faces: &[[[f32; 3]; 3]], groups: InteractionGroups, tag: u128) -> Result<()> {
+    // Clip earthwork on the pavement cell planes. Baseline fill only supplies
+    // missing ground. A new embankment must also sit above surveyed dirt in
+    // occupied cells, in the same tagged mesh and within the same page caps.
+    pub(crate) fn fill_crossing(
+        &mut self, faces: &[[[f32; 3]; 3]], groups: InteractionGroups, tag: u128, raised: bool,
+    ) -> Result<()> {
         let mut fill = Self { frame:self.frame, revision:self.revision, tiles:Map::new(), owners:Map::new(), widened:Map::new() };
         fill.add_deck(faces, groups, tag)?;
         if self.tiles.len() + fill.tiles.len() > MAX_PAGED_TILES { return Err("catalog cap"); }
@@ -318,6 +321,19 @@ impl Catalog {
                     tile.kind = TileKind::GroundRoad;
                     tile.faces += ground.faces;
                     tile.colliders.insert(0, ground.colliders.remove(0));
+                } else if raised {
+                    let TileMesh::Indexed(dst) = &mut tile.colliders[0] else { return Err("expected paged ground") };
+                    let TileMesh::Indexed(src) = ground.colliders.remove(0) else { return Err("expected clipped ground") };
+                    if dst.tag != tag || dst.groups != groups { return Err("ground material"); }
+                    if dst.points.len() + src.points.len() > MAX_VERTICES
+                        || dst.faces.len() + src.faces.len() > MAX_FACES
+                    {
+                        return Err("mesh cap");
+                    }
+                    let offset = dst.points.len() as u32;
+                    dst.points.extend(src.points);
+                    dst.faces.extend(src.faces.into_iter().map(|face| face.map(|i| i + offset)));
+                    tile.faces += ground.faces;
                 }
             } else {
                 ground.kind = TileKind::Ground;
@@ -340,7 +356,7 @@ impl Catalog {
         for &input in triangles {
             if input.iter().any(|&[x, y, z]| {
                 !(6515.0..=7240.0).contains(&x) || !(-5.0..=50.0).contains(&y)
-                    || !(14450.0..=14940.0).contains(&z)
+                    || !(14100.0..=15100.0).contains(&z)
             }) { return Err("deck bounds"); }
             // Choose the same fan root for reversed or cyclic duplicates.
             let mut tri = input;

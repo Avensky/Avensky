@@ -9,6 +9,7 @@ on:
       - 'avenlab-server/src/world/regional_mixed_room/palm.rs'
       - 'avenlab-server/src/world/regional_mixed_room/teleport.rs'
       - 'avenlab-server/src/world/palm.json'
+      - 'avenlab-server/src/world/palmNorth.json'
       - 'avenlab-server/src/world/palmCrossing.json'
       - 'avenlab-server/src/world/regional_mixed_room/crossing.rs'
       - 'frontend/src/world/palmFreeDrive.ts'
@@ -131,7 +132,7 @@ jobs:
           except Exception:
               raise SystemExit("Point Loma read or integrity check failed.") from None
           PY
-      - name: Drive both lanes with the native BRZ
+      - name: Drive both exits and the freeway return with the native BRZ
         env:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
@@ -146,7 +147,7 @@ jobs:
           status=0
           cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_palm_exit_drive -- --ignored --nocapture >"$log" 2>&1 || status=$?
           # On failure keep the same strict output filter. Never upload or dump the raw log.
-          LC_ALL=C grep -aEx 'Exit5A lane=(inside|outside) ticks=[0-9]+ distance=-?[0-9]+([.][0-9]+)? progress=-?[0-9]+([.][0-9]+)? error=[0-9]+([.][0-9]+)? airborne=[0-9]+ offroad=[0-9]+ speed=-?[0-9]+([.][0-9]+)? stopped=(true|false)' "$log" || true
+          LC_ALL=C grep -aEx 'Exit5A lane=(inside|outside|north-left|north-outside|north-straight) ticks=[0-9]+ distance=-?[0-9]+([.][0-9]+)? progress=-?[0-9]+([.][0-9]+)? error=[0-9]+([.][0-9]+)? airborne=[0-9]+ offroad=[0-9]+ speed=-?[0-9]+([.][0-9]+)? stopped=(true|false)' "$log" || true
           if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log"; then
             echo '::error::The native Palm drive failed or did not run exactly once.'
             exit 1
@@ -155,7 +156,7 @@ jobs:
           export AVENLAB_STAGING_MIXED_SHA256="$AVENLAB_STAGING_RACE_SHA256"
           cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_teleport_solo_stock_brz_keeps_body_gauges_and_original_reset -- --ignored --nocapture >"$log" 2>&1 || status=$?
           if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log"; then
-            echo '::error::The four live-map teleport fixtures failed or were skipped.'
+            echo '::error::The eight live-map teleport fixtures failed or were skipped.'
             exit 1
           fi
           cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_palm_avenue_wheel_support -- --ignored --nocapture >"$log" 2>&1 || status=$?
@@ -164,7 +165,7 @@ jobs:
             exit 1
           fi
           echo 'Palm Avenue approaches and freeway slips have four-wheel support.'
-          echo 'Palm map passed all four 25-second idle holds, launch, vehicle state and recovery.'
+          echo 'Palm map passed all eight 25-second idle holds, launch, vehicle state and recovery.'
       - name: Remove private inputs and test log
         if: always()
         env:

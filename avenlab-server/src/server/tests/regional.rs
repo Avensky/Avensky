@@ -831,7 +831,7 @@ async fn regional_teleport_solo_stock_brz_keeps_body_gauges_and_original_reset()
     s.handle(&other, json!({"action":"world_leave"})).await.unwrap();
     let receipt = s.handle(&driver, json!({"action":"regional_installation_get","world_id":entry})).await.unwrap();
     let sites = receipt["native"]["palm_teleports"].as_array().unwrap();
-    assert_eq!(sites.len(), 4);
+    assert_eq!(sites.len(), 8);
     let original = tokio::fs::read(&s.path).await.unwrap();
     let inputs = s.connections.lock().await[&driver].input_tx.clone();
     let packet = |seq, throttle| crate::state::InputPacket {

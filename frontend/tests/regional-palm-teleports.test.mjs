@@ -34,3 +34,13 @@ test("Stable pin numbers, with no unknown, duplicate, incomplete or invalid dest
     assert.deepEqual(read([{...sites[0],...override},...sites.slice(1)]),[]);
   }
 });
+
+test("Northbound map pins require the full northbound installation",()=>{
+  const north=["palm-north-left","palm-north-straight","palm-underpass","palm-west"]
+    .map((id,i)=>({id,label:id,x:[7158.175,7161.825,7101.425,7220][i],z:[14720,14720,14726,14652][i]}));
+  const all=[...sites,...north];
+  const read=(updates={})=>installedTeleports(map,{...receipt,native:{...native,palm_north:1,palm_avenue:2,palm_teleports:all,...updates}},pin,origin);
+  assert.deepEqual(read(),all);
+  for(const change of [{palm_north:0},{palm_avenue:1},{palm_teleports:all.slice(1)},
+    {palm_teleports:[...all.slice(0,-1),{...north[3],z:15050}]}]) assert.deepEqual(read(change),[]);
+});

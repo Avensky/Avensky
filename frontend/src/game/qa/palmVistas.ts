@@ -15,6 +15,15 @@ export const palmVistas = {
   freeway: { title:"I-5 below Palm", eye:[7043,14.15,14674.25], aim:[7085,4.2,14733], focus:[7079,14727], fov:58 },
   garden: { title:"Bike path", eye:[6943,12.3,14671.8], aim:[6973,11.5,14680.2], focus:[6982,14677], fov:54 },
   split: { title:"Freeway lanes", eye:[6655,8.65,14674], aim:[6754,6.5,14665], focus:[6730,14658], fov:40 },
+  exit: { title:"Exit 5A north", eye:[7155.7,5.32,14913], aim:[7148,6.6,14852], focus:[7141,14884], fov:49 },
+  climb: { title:"Climb to Palm", eye:[7159,7.8,14797], aim:[7159,12,14674], focus:[7160,14710], fov:43 },
+  signal: { title:"Northbound signal", eye:[7161.825,12.29,14693], aim:[7155,13,14648], focus:[7160,14660], fov:55 },
+  return: { title:"Palm looking west", eye:[7195,11.52,14652], aim:[7145,14,14649], focus:[7125,14655], fov:49 },
+  north: { title:"Stacked bridges", eye:[7101.425,4.47,14726], aim:[7085,7.4,14641], focus:[7088,14660], fov:42 },
+  under: { title:"Main Street sign", eye:[7095,4.27,14693], aim:[7087,10,14651], focus:[7088,14660], fov:60 },
+  side: { title:"Ramp hillside", eye:[7082.7,4.32,14531], aim:[7107,7.1,14524], focus:[7081,14575], fov:61 },
+  reverse: { title:"Looking back", eye:[7079.8,4.52,14531], aim:[7087,7.9,14631], focus:[7086,14632], fov:50 },
+  merge: { title:"I-5 north merge", eye:[7102,7.92,14421], aim:[7078,6.7,14296], focus:[7062,14300], fov:43 },
   saturn: { title:"Saturn Boulevard", eye:[6565,5.7,14652], aim:[6502,1.8,14652], focus:[6516,14660], fov:44 },
 } satisfies Record<string,Vista>;
 export type PalmVista = keyof typeof palmVistas;

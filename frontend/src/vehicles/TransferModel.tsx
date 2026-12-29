@@ -42,8 +42,7 @@ export function TransferModel({ spec, children }: {
   return children(scene);
 }
 
-export function clearTransfer(spec: DrivingTransfer) {
+TransferModel.clear = function clearTransfer(spec: DrivingTransfer) {
   const key = assetUrl(spec.pin.url), loader = loaders.get(key);
   if (loader) useLoader.clear(loader, key);
-}
-
+};
