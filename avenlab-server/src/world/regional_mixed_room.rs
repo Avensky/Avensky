@@ -521,6 +521,18 @@ impl MixedRoom {
             if self.ring.room_fits(&immediate, self.reserve) {
                 wanted = immediate;
                 drivers.push((id, handle, p, v));
+            } else if v.x.hypot(v.z) <= 0.5
+                && let Some(mut crawl) = pages(p.x, p.z, v.x, v.z)
+                && {
+                    // At rest the fast-road prefetch margin can extend 40 cm
+                    // past the installed edge even when the car can turn back.
+                    // Require the full all-directions reaction + braking sweep
+                    // used by the trial at this speed, including both drivers.
+                    crawl.extend(wanted.iter().copied());
+                    self.ring.room_fits(&crawl, self.reserve)
+                }
+            {
+                wanted = crawl;
             } else {
                 // Missing support now or before we could react is a hard stop.
                 Self::stop(w, id);
@@ -946,6 +958,58 @@ mod tests {
         room.ring.enable_free_drive();
         w.set_combat_allowed(false);
         (w, room)
+    }
+
+    #[test]
+    fn regional_brz_can_crawl_back_from_the_outer_prefetch_margin() {
+        let (dir, pin, _) = fixture(false);
+        let (mut w, mut room) = open(&dir, &pin).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+        room.race = true;
+        room.ring.enable_free_drive();
+        let h = w.spawn_vehicle_for_player("a".into(), [0.; 3], "brz", "red").unwrap();
+        let p = vector![-1., 1.895, 4.];
+        w.bodies[h].set_translation(p, true);
+        let crawl = pages(p.x, p.z, 0.2, 0.).unwrap();
+        let fast = race_pages(p.x, p.z, 0.2, 0.).unwrap();
+        assert!(room.ring.room_fits(&crawl, room.reserve));
+        assert!(!room.ring.room_fits(&fast, room.reserve));
+        for vx in [0., 0.2] {
+            w.bodies[h].set_linvel(vector![vx, 0., 0.], true);
+            w.vehicles.get_mut("a").unwrap().throttle = 0.5;
+            assert!(room.before_step(&mut w));
+            room.after_step(&mut w);
+            assert_eq!(w.bodies[h].linvel().x, vx);
+            assert_eq!(w.vehicles["a"].throttle, 0.5);
+            assert_eq!(w.vehicles["a"].handbrake, 0.);
+            assert!(pages(p.x, p.z, vx, 0.).unwrap().is_subset(&room.active));
+        }
+        w.bodies[h].set_linvel(vector![-3., 0., 0.], true);
+        assert!(room.before_step(&mut w));
+        assert_eq!(w.bodies[h].linvel().norm(), 0.);
+    }
+
+    #[test]
+    fn regional_low_speed_tread_meets_the_lip_before_the_ray() {
+        let (mut w, mut room) = shoulder_room();
+        let h = room.street_departure(&mut w, "a", "brz", "red", [0., 1., 11.7, 0.]).unwrap();
+        let c = w.vehicles["a"].config;
+        let gap = 0.1;
+        let edge_z = (-3619800. - FRAME[1]) as f32;
+        let z = edge_z - c.front_axle_z - gap;
+        w.bodies[h].set_translation(vector![0., c.nominal_chassis_y(1.), z], true);
+        assert!(room.before_step(&mut w));
+        let lift = 0.065 - (c.wheel_radius - (c.wheel_radius.powi(2) - gap * gap).sqrt());
+        for speed in [0., 12.] {
+            w.bodies[h].set_linvel(vector![0., 0., speed], true);
+            w.refresh_vehicle_wheel_snapshots();
+            for wheel in &w.wheels[&h] {
+                let expected = c.suspension_sag
+                    + if wheel.steer && speed == 0. { lift } else { 0. };
+                assert!((wheel.compression - expected).abs() < 0.005,
+                    "speed {speed}, compression {} vs {expected}", wheel.compression);
+            }
+        }
     }
 
     #[test]
