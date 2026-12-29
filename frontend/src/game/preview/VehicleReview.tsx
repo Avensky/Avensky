@@ -6,6 +6,7 @@ import { useAppTheme } from "../../theme";
 import "../../theme/theme.css";
 import { HeroWorkshop } from "../heroes/HeroWorkshop";
 import { GarageMenuBackdrop } from "../welcome/GarageMenuBackdrop";
+import { coastInstalled } from "../../vehicles/coastInstalled";
 import { VehiclePreview } from "./VehiclePreview";
 
 // Staging visual check. Use the real station, camera and released vehicle
@@ -14,7 +15,13 @@ export default function VehicleReview({model}:{model:string}) {
   useAppTheme();
   const [ready,setReady]=useState(false);
   const [active,setActive]=useState(false);
-  const id=HEROES.find(h=>h.vehicle===model)?.id ?? HEROES[0].id;
+  // Preserve old review links as one-off looks on the same hero. Nothing
+  // is added to the roster or written to the signed-in player's account.
+  const kit: "v1" | "v2" | undefined = model === "stage-coast-86-v1" ? "v1" : model === "stage-coast-86-v2" ? "v2" : undefined;
+  const body = coastInstalled && (kit || model === "gt86" || model === "frs" || model === "fr-s")
+    ? {coast_base: model === "frs" || model === "fr-s" ? "frs" : "gt86", coast_kit: kit ?? "stock"} as const
+    : undefined;
+  const id=HEROES.find(h=>h.vehicle===(body ? "brz" : model))?.id ?? HEROES[0].id;
   useLayoutEffect(()=>{
     useUIStore.setState({screen:"heroes",workshopEntry:"vehicle",overlay:null});
     useAlphaStore.getState().preview(id);
@@ -27,7 +34,7 @@ export default function VehicleReview({model}:{model:string}) {
   return <div className="canvas-container"><div className="game-viewport">
     <GarageMenuBackdrop visible/>
     {active && <>
-      <HeroWorkshop reviewHero={id} reviewTrial={model}/>
+      <HeroWorkshop reviewHero={id} reviewTrial={body ? undefined : model} reviewBody={body}/>
       <FullCanvas preview paused roomReady={ready}>
         <VehiclePreview previewScreen="heroes" stationary heroLayout awaitingHero onRoomReadyChange={setReady}/>
       </FullCanvas>

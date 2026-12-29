@@ -77,6 +77,50 @@ async fn trunk_prop_is_cosmetic_persists_only_on_the_brz_and_resets_without_losi
 }
 
 #[tokio::test]
+async fn coast_brz_save_updates_the_active_car_and_disk_without_changing_the_chassis() {
+    let s = alpha_server();
+    let (player, identity, _) = client(&s, "Coast driver").await;
+    let profile = identity["profile_id"].as_str().unwrap();
+    let joined = mode(&s, &player, "sandbox", "brz").await;
+    s.spawn(&player, joined["map"].as_str().unwrap(), "brz").await.unwrap();
+    let runtime = s.runtime(&player).await.unwrap();
+    let save = |hero: &str, appearance: Value| json!({
+        "action":"hero_loadout_save", "hero":hero, "vehicle":"brz", "appearance":appearance
+    });
+    let style = json!({"body":"#112233", "trunkProp":"blue-bottle", "coast_base":"frs", "coast_kit":"v2"});
+    let saved = s.handle(&player, save("brz", style)).await.unwrap();
+    let confirmed = &saved["hero_loadouts"]["brz"];
+    assert_eq!(confirmed["coast_kit"], "v2");
+    assert_eq!(confirmed["coast_base"], "frs");
+    // The hero determines the chassis even if a client sends a spoofed vehicle field.
+    for choice in [json!({"coast_kit":"v1"}), json!({"coast_base":"gt86"})] {
+        assert!(s.handle(&player, save("camaro", choice)).await.is_err());
+    }
+    for bad in [json!({"coast_base":"other"}), json!({"coast_kit":"v3"}),
+        json!({"coast_base":false}), json!({"coast_kit":null})] {
+        assert!(s.handle(&player, save("brz", bad)).await.is_err());
+    }
+    let disk: SocialData = serde_json::from_slice(&tokio::fs::read(&s.path).await.unwrap()).unwrap();
+    let restored = &disk.profiles[profile].progression.hero_loadouts["brz"];
+    assert_eq!(&json!(restored), confirmed);
+    assert_eq!(&s.saved_appearance(&player, "brz").await, restored);
+    {
+        let room = runtime.lock().await;
+        let car = &room.game.entities[&player];
+        assert_eq!(car.vehicle_id.as_deref(), Some("brz"));
+        assert_eq!(&car.appearance, restored);
+    }
+    let stock = json!({"body":"#112233", "trunkProp":"blue-bottle"});
+    let reset = s.handle(&player, save("brz", stock)).await.unwrap();
+    let look = &reset["hero_loadouts"]["brz"];
+    assert!(look.get("coast_base").is_none() && look.get("coast_kit").is_none());
+    assert_eq!(look["body"], "#112233");
+    assert_eq!(look["trunkProp"], "blue-bottle");
+    assert_eq!(&json!(&runtime.lock().await.game.entities[&player].appearance), look);
+    cleanup(s).await;
+}
+
+#[tokio::test]
 async fn garage_panel_art_persists_per_vehicle_and_resets_independently() {
     let s = server(1, 10);
     let (player, identity, _) = client(&s, "Panel driver").await;

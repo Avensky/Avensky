@@ -1,3 +1,4 @@
+import { DrivingCoast } from "./CoastExterior";
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
 import { extractBrzWheels, seatBrzContact } from "./tools/brzWheelRig";
@@ -172,6 +173,8 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
           <primitive object={vehicleVisualRoot} />
           {!isVehiclePreview && <BrzDriverCockpit model={vehicleVisualRoot} entityId={entityId} />}
         </group>
+        <DrivingCoast stock={vehicleVisualRoot} entityId={entityId} setup={isVehiclePreview}
+          body={vehicleGroupRef} wheels={extractedWheels}/>
         {isVehiclePreview &&
           wheels.map((wheel, i) =>
             wheel ? (
