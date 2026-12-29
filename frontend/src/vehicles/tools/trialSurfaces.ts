@@ -1,3 +1,4 @@
+import { fitModel3Glazing } from "./model3Glazing.ts";
 import { editionSurface } from "./avenskyEditions.ts";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "../../game/preview/windowTones.ts";
 import { Color, DoubleSide, MeshBasicMaterial, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
@@ -212,6 +213,11 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
     if (Array.isArray(next) && Array.isArray(original) ? original.some((m,i) => m !== next[i]) : next !== original) {
       saved.set(mesh, original);
       mesh.material = next;
+    }
+    const releaseGlazing = fitModel3Glazing(id, mesh);
+    if (releaseGlazing) {
+      saved.set(mesh, original);
+      releaseTrim.push(releaseGlazing);
     }
   });
   return () => {

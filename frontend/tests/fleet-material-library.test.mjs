@@ -1,3 +1,4 @@
+import "./model3-glazing.mjs";
 import "./driving-model-coverage.mjs";
 import "./fleet-normal-coverage.mjs";
 import "./fleet-image-coverage.mjs";
