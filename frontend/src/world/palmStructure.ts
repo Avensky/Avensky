@@ -134,7 +134,7 @@ export function palmBridge(north: number, south: number): Layer[] {
   for (const x of [7015.635,7128]) {
     brush.block(concrete,x,1.3,mid,1.16,palmY(x)-2.61,span);
   }
-  for (const [heel,toe] of [[7036,7047],[7112,7100.5]]) {
+  for (const [heel,toe] of [[7036,7047],[7112,7100.3]]) {
     slopePaving(brush,heel,toe,north,outer,2.12,palmY(heel)-1.36);
   }
   for (const x of [7040,7073,7107]) {

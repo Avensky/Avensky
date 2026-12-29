@@ -77,7 +77,7 @@ export function palmNorthGarden() {
   }
 
   const toeXs=[...new Set([...plan.hill,...crossing.bike].map(row=>row[0])
-    .filter(x=>x<=ridge[ridge.length-1][0]))].sort((a,b)=>a-b);
+    .filter(x=>x<=ridge[ridge.length-1][0][0]))].sort((a,b)=>a-b);
   function tie(x: number): [P,P] {
     const [,y,crest,,edge,,,fall]=samplePalm(crossing.stations,x);
     const [,h,z]=samplePalm(crossing.bike,x);
@@ -244,6 +244,13 @@ export function palmNorthGarden() {
       }
     }
   }
+  // Edge of the flyover bank follows the freeway curve. The palms
+  // alternate in depth so the fluted and cylindrical posts remain visible.
+  for(let z=14480;z<14574;z+=7.8) {
+    const x=samplePalm(crossing.north,z)[1]+16.7+Math.sin(z*.42)*1.17;
+    grove(x,z,6.35+random()*2.12);
+  }
+  riprap(7096,14495,62);
   riprap(7115,14552,89);
   riprap(-7.4,14531,99,true);
   for (let z=14536; z<14629; z+=6.5) {
@@ -270,5 +277,16 @@ export function palmNorthGarden() {
     }
   }
 
+  // Carry the flowering slope down to the portal. Leave an unplanted
+  // shoulder next to the solid line and a gap under the bicycle deck.
+  for(let i=0;i<11;i++) {
+    const z=14679.5+i*1.57;
+    const edge=samplePalm(crossing.north,z)[1]+9;
+    for(const d of [4.3,7.1,10.4]) {
+      ground(edge+d,z,1.55,p=>bush(p,1.25+random()*.38,d===7.1 || random()<.58));
+    }
+  }
+  for(const [x,z,h] of [[7114,14683,9.3],[7119,14686,8.5],[7125,14691,8.8],
+                         [7100,14542,7.9],[7099,14522,7.65],[7095,14507,7.55]]) grove(x,z,h);
   return finish();
 }

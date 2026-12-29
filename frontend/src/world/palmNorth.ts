@@ -148,7 +148,7 @@ function junction(g:Brush) {
     }
   }
   const pole=7142.5, h=17.95, z=14644.5;
-  g.post(steel,pole,7,z,.15,h-6.68);
+  g.post(steel,pole,1.4,z,.15,h-1.08);
   g.box(steel,(pole+7165)/2,h,z,7165-pole,.155,.16);
   for(const x of [7157.9,7162.1]) {
     g.box(steel,x,h-.31,z,.09,.7,.09);
