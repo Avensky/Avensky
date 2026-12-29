@@ -43,6 +43,8 @@ test('Palm rises across two separate lower decks under the I-5 north entrance',t
   }
   assert.equal(crossingY(7054,2.5,14633,true),2.5);
   assert.ok(crossingY(7054,5,14674,false)<2);
+  assert.equal(crossingY(6990,4.1,14510,true),4.1);
+  assert.ok(Math.abs(crossingY(6990,10.95,14665.387,true)-11.29)<.01);
   assert.equal(crossingY(6928,10.9,14648,true),10.9);
 });
 

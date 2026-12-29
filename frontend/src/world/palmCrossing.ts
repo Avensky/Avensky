@@ -17,9 +17,11 @@ export function crossingY(x:number, y:number, z:number, road:boolean) {
     const cut = ease((x-7029)/14)*ease((z-14559)/16)*ease((7110-x)/12);
     return y - cut*Math.max(0, y-1.95);
   }
-  if (x>=7005.63 && x<=7015.64 && z>=14655.38 && z<=14665.39 && y>=10 && y<=11.1)
+  const pad=x>=7005.63 && x<=7015.64 && z>=14655.38 && z<=14665.39;
+  const apron=x>=6985.63 && x<=6995.64 && z>=14665.38 && z<=14667.15;
+  if ((pad || apron) && y>=10 && y<=11.1)
     return 11.47 + (x-7005.635)*.006 - Math.abs(z-14659.5)*.015;
-  if (x<=7118 && z<=14694.5 && y>4 && (z<14651 || y>12))
+  if (x<=7118 && z<=14694.5 && y>4 && (x>7040 || y>12))
     return y + 5.3*ease((x-6958)/82)*ease((z-14500)/82);
   return y;
 }

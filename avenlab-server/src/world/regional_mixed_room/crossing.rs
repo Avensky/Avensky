@@ -31,11 +31,12 @@ pub(super) fn grade(x: f64, y: f64, z: f64, road: bool) -> f64 {
         let cut = ease((x-7029.)/14.) * ease((z-14559.)/16.) * ease((7110.-x)/12.);
         return y - cut*(y-1.95).max(0.);
     }
-    if (7005.63..=7015.64).contains(&x) && (14655.38..=14665.39).contains(&z)
-        && (10.0..=11.1).contains(&y) {
+    let pad = (7005.63..=7015.64).contains(&x) && (14655.38..=14665.39).contains(&z);
+    let apron = (6985.63..=6995.64).contains(&x) && (14665.38..=14667.15).contains(&z);
+    if (pad || apron) && (10.0..=11.1).contains(&y) {
         return 11.47 + (x-7005.635)*0.006 - (z-14659.5).abs()*0.015;
     }
-    if x <= 7118. && z <= 14694.5 && y > 4. && (z < 14651. || y > 12.) {
+    if x <= 7118. && z <= 14694.5 && y > 4. && (x > 7040. || y > 12.) {
         return y + 5.3*ease((x-6958.)/82.)*ease((z-14500.)/82.);
     }
     y
@@ -89,5 +90,7 @@ fn regional_palm_separates_all_three_levels() {
     assert!(grade(7035., 15., 14659., true) - 11.8 - 0.9 > 5.);
     assert_eq!(grade(7055., 2.5, 14635., true), 2.5);
     assert!(grade(7050., 6.4, 14675., false) < 2.);
+    assert_eq!(grade(6990., 4.1, 14510., true), 4.1);
+    assert!((grade(6990., 10.95, 14665.387, true)-11.29).abs() < 0.01);
     assert_eq!(grade(6927., 10.8, 14649., true), 10.8);
 }
