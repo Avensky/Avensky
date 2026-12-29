@@ -9,7 +9,8 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
   const fitted = brz || profile === lensProfiles.camaro;
   return new ShaderMaterial({
     uniforms:{hinge:{value:new Vector3(...AE_HINGE)},redMask:{value:mask}},
-    defines: { ...(mask ? { PROFILE_RED_MASK:1 } : {}), ...(ae86 ? { AE86_OPTICS:1 } : {}),
+    defines: { ...(profile instanceof BufferGeometry ? { MEASURED_COVER:1 } : {}),
+      ...(mask ? { PROFILE_RED_MASK:1 } : {}), ...(ae86 ? { AE86_OPTICS:1 } : {}),
       ...(fitted ? { PROJECTOR_OPTICS:1 } : ae86 ? {} : { FITTED_LENSES:1 }),
       ...(profile === lensProfiles.supra ? { SUPRA_PLATE:1 } : {}) },
     transparent:true,depthWrite:false,side:DoubleSide,forceSinglePass:true,
@@ -144,6 +145,18 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
             #endif
             lit.rgb=mix(vec3(.94,.86,.70),vec3(.93,.97,1.),max(core,halo));
             lit.a=min(1.,.12+.88*core+.71*halo+.23/(1.+radius*16.));
+            #ifdef MEASURED_COVER
+              // These imported covers often span chrome and several bulbs.
+              // Confine the BRZ ring to its projector. Resolve the separator
+              // at inspection distance and filter it out at driving distance.
+              float footprint=max(.0005,fwidth(radius));
+              float detail=1.-smoothstep(.003,.012,footprint);
+              float edge=1.-smoothstep(.044,.050+min(.008,footprint),radius);
+              float gap=smoothstep(.017,.027,radius)*(1.-smoothstep(.027,.035,radius));
+              float bezel=detail*gap*(optic.w>1.5 ? .35 : .82);
+              lit.rgb=mix(lit.rgb,vec3(.025,.037,.051),bezel);
+              lit.a=edge*max(bezel,min(1.,.045+.98*core+.94*halo));
+            #endif
           }
           if(role==5.){
             // Filter out subpixel LED spacing at driving distance.
