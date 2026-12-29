@@ -400,6 +400,10 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  };
  const launchTrial=async(craft:StagingTestVehicle)=>{
   if(launchPending.current||!hasFleetTrial(craft.id))return;
+  if(isCoastTrial(craft.id)){
+   const state=useVehicleBrowsePreview.getState();
+   if(state.fleetVehicle!==craft||state.fleetPhase!=="ready")return;
+  }
   launchPending.current=true;setLaunching(true);setLaunchError("");
   const profile=useSocialStore.getState().view?.profile;
   const generation=socialConnectionGeneration();
