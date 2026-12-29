@@ -6,12 +6,17 @@ import { Box3, BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, Sk
 type Part = [slot: string, vertices: number, indices: number, role: 1 | 4,
   left: number, right: number, bottom: number, top: number, back: number, front: number];
 
+export const sportProjectorLimit = .64;
+const sportCover: Part = ["Outer_glass", 5586, 0, 1, -.918, .918, .856, 1.075, 1.557, 1.710];
+
 const parts = new Map<string, Part[]>([
+  // The E46 rotates its lamps. Use actual vertex extrema, since rotating the
+  // accessor box projects empty corners beyond the three millimetre guard.
   ["review-bmw-m3-e46-m2-motoring", [
-    ["b:M_LightGlassNormal_OuterClear_Low1", 311, 1125, 1, .321, .773, .516, .648, 1.745, 2.018],
-    ["b:M_LightGlassNormal_OuterClear_Low1", 310, 1125, 1, -.773, -.321, .516, .648, 1.745, 2.018],
-    ["b:M_LightGlass_Red_Low1", 74, 249, 4, .476, .741, .595, .726, -2.264, -2.057],
-    ["b:M_LightGlass_Red_Low1", 74, 249, 4, -.741, -.476, .595, .726, -2.264, -2.057],
+    ["b:M_LightGlassNormal_OuterClear_Low1", 311, 1125, 1, .321, .773, .520, .647, 1.747, 2.018],
+    ["b:M_LightGlassNormal_OuterClear_Low1", 310, 1125, 1, -.773, -.321, .520, .647, 1.747, 2.018],
+    ["b:M_LightGlass_Red_Low1", 74, 249, 4, .476, .741, .597, .723, -2.261, -2.057],
+    ["b:M_LightGlass_Red_Low1", 74, 249, 4, -.741, -.476, .597, .723, -2.261, -2.057],
   ]],
   // The rear cover spans several chambers with different functions.
   ["review-wrx-sti-spec-c", [
@@ -26,17 +31,48 @@ const parts = new Map<string, Part[]>([
     ["projector_lamp", 1320, 0, 1, -.511, .511, .976, 1.024, 1.895, 1.911],
     ["red_ridges_tex", 1176, 0, 4, -.814, .814, .951, 1.137, -2.215, -2.197],
   ]],
-  // The front cover also spans the fender indicators.
   ["review-wrangler-sport-s-1941-2025", [
+    sportCover,
     ["Red_Glass", 1332, 0, 4, -.816, .815, .925, 1.062, -1.929, -1.814],
   ]],
 ]);
 
-function matches(part: Part, { min, max }: Box3) {
-  const [, , , , left, right, bottom, top, back, front] = part;
+function matches({ min, max }: Box3, [left, right, bottom, top, back, front]: number[]) {
   return Math.max(Math.abs(min.x - left), Math.abs(max.x - right),
     Math.abs(min.y - bottom), Math.abs(max.y - top),
     Math.abs(min.z - back), Math.abs(max.z - front)) < .003;
+}
+
+// The Sport S shares one unindexed primitive between two round headlights
+// and two fender indicators. A 12 cm gap separates the pairs. Check every
+// triangle, both pairs' mirrored extents and their welded vertex counts.
+export function sportProjectors(geometry: BufferGeometry, matrix: Matrix4) {
+  const position = geometry.getAttribute("position"), point = new Vector3();
+  if (geometry.index || position?.itemSize !== 3 || position.count !== sportCover[1]) return;
+  const groups = Array.from({ length: 4 }, () => ({
+    bounds: new Box3(), vertices: new Set<string>(), count: 0,
+  }));
+  const selected: number[] = [];
+  let group = 0;
+  for (let i = 0; i < position.count; i++) {
+    point.fromBufferAttribute(position, i).applyMatrix4(matrix);
+    const slot = (point.x < 0 ? 1 : 0) + (Math.abs(point.x) > sportProjectorLimit ? 2 : 0);
+    if (i % 3 !== 0 && slot !== group) return;
+    group = slot;
+    point.x = Math.abs(point.x);
+    groups[slot].bounds.expandByPoint(point);
+    groups[slot].vertices.add(point.x + "," + point.y + "," + point.z);
+    groups[slot].count++;
+    if (slot < 2) selected.push(i);
+  }
+  for (const [i, { bounds, vertices, count }] of groups.entries()) {
+    if (i < 2) {
+      if (count !== 512 * 3 || vertices.size !== 273 ||
+          !matches(bounds, [.382, .579, .878, 1.075, 1.602, 1.652])) return;
+    } else if (count !== 419 * 3 || vertices.size !== 230 ||
+        !matches(bounds, [.705, .918, .856, .920, 1.557, 1.710])) return;
+  }
+  return selected;
 }
 
 /** Owns only the overlay. The GLTF scene, materials and geometry stay shared. */
@@ -62,7 +98,8 @@ export function measureReviewLamps(id: string, root: Object3D) {
       box.expandByPoint(point.fromBufferAttribute(position, i).applyMatrix4(matrix));
     }
     for (const part of candidates) {
-      if (!matches(part, box)) continue;
+      const [, , , , ...bounds] = part;
+      if (!matches(box, bounds)) continue;
       if (!found.has(part)) found.set(part, []);
       found.get(part)!.push(mesh);
     }
@@ -75,11 +112,13 @@ export function measureReviewLamps(id: string, root: Object3D) {
     const mesh = found.get(part)![0], role = part[3];
     const position = mesh.geometry.getAttribute("position"), index = mesh.geometry.index;
     matrix.multiplyMatrices(local, mesh.matrixWorld);
+    const selected = part === sportCover ? sportProjectors(mesh.geometry, matrix) : undefined;
+    if (part === sportCover && !selected) return;
     // Weld coincident vertices only within one primitive. In particular,
     // both Jeeps supply unindexed triangles, including the paired lamps.
     const welded = new Map<string, number>(), remap: number[] = [];
-    for (let i = 0; i < position.count; i++) {
-      const { x, y, z } = point.fromBufferAttribute(position, i).applyMatrix4(matrix);
+    for (let i = 0; i < (selected?.length ?? position.count); i++) {
+      const { x, y, z } = point.fromBufferAttribute(position, selected?.[i] ?? i).applyMatrix4(matrix);
       if (Math.abs(x) < .2 || !Number.isFinite(x + y + z)) return;
       const key = x + "," + y + "," + z;
       if (!welded.has(key)) {
@@ -89,7 +128,7 @@ export function measureReviewLamps(id: string, root: Object3D) {
       }
       remap.push(welded.get(key)!);
     }
-    const count = index?.count ?? position.count;
+    const count = index?.count ?? remap.length;
     let sides = 0;
     for (let i = 0; i < count; i += 3) {
       const a = remap[index?.getX(i) ?? i], b = remap[index?.getX(i + 1) ?? i + 1];
