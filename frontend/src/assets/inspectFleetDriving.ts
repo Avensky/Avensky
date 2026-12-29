@@ -6,6 +6,7 @@ import {
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader, type GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import roadPins from "../../scripts/staging-fleet-road.json" with { type: "json" };
 import detail from "../../scripts/staging-fleet-detail.json" with { type: "json" };
 import drivers from "../../scripts/staging-fleet-driving.json" with { type: "json" };
 import { disposeVehicleAsset } from "../game/preview/disposeVehicleAsset.ts";
@@ -27,7 +28,8 @@ type Layout = {
   prefix: number; first: number; count: number; resize: Record<number, Dimensions>;
   palette?: number; normals?: number[]; blends?: number[];
   masks?: number[]; packed?: number[]; emissive?: number[];
-  jpeg?: number[]; sharedNormal?: number;
+  jpeg?: number[]; sharedNormal?: number; target?: 1024 | 2048;
+  aliases?: Record<number, number>;
 };
 type Profile = Layout & { slug: string; label: string; geometry: string };
 const profiles: Profile[] = [
@@ -55,6 +57,20 @@ const detailProfiles: Profile[] = [
     prefix: 2791780, first: 209, count: 22, blends: [12], resize: { 12: 4268 } },
 ];
 
+const roadProfiles: Profile[] = [
+  { slug: "bmw-m3-e46-m2-motoring", label: "M3 E46 M2 Motoring", geometry: "64c6ead16129a81ec6a60020012864188b6755a5508ea7043e7fc908c0089d2b",
+    prefix: 2031612, first: 689, count: 27, target: 1024, blends: [5], resize: { 5: 2134 } },
+  { slug: "wrx-sti-spec-c", label: "WRX STI Spec C", geometry: "7e3c750bc23186242cfed6499d21f8d268806f272f63efc781f99a8055c8ea1b",
+    prefix: 1081776, first: 406, count: 16, target: 1024, resize: { 0: 2048 } },
+  { slug: "civic-ek9-spoon", label: "Civic EK9 Spoon", geometry: "5436e74adaabe35c79aed2be3d21e391f807ca3a0f6da4a96b307c9477f0eb71",
+    prefix: 12754556, first: 571, count: 64, target: 1024, blends: [10],
+    aliases: { 18: 16, 25: 4, 28: 1, 46: 1, 53: 52 }, resize: { 10: 2048 } },
+  { slug: "wrangler-rubicon-4xe-2024", label: "Wrangler Rubicon 4xe", geometry: "43f6fb80cbd3b3776e99324ebd49ab4d56ba566fbef518f8abf6917dfc7c722e",
+    prefix: 27754708, first: 330, count: 33, target: 1024, jpeg: [14], masks: [25], resize: { 14: 2048, 25: 2048 } },
+  { slug: "wrangler-sport-s-1941-2025", label: "Wrangler Sport S", geometry: "1ff933be489a1d1fc8e19c5f7a111164f3417c7415da2f19e0ebfef90692fc10",
+    prefix: 23218372, first: 415, count: 59, target: 1024, masks: [56], resize: { 56: 2048 } },
+];
+
 class FleetFailure extends Error { override name = "FleetCheck"; }
 function requireCheck(ok: unknown, reason: string): asserts ok {
   if (!ok) throw new FleetFailure(reason);
@@ -68,11 +84,15 @@ export function fleetDetailPlan(entries: Pin[] = detail) {
   return plan(entries, detailProfiles);
 }
 
+export function fleetRoadPlan(entries: Pin[] = roadPins) {
+  return plan(entries, roadProfiles);
+}
+
 function plan(entries: Pin[], allowed: Profile[]) {
   requireCheck(entries.length > 0 && new Set(entries.map(entry => entry.url)).size === entries.length &&
     new Set(entries.map(entry => entry.sha256)).size === entries.length, "Missing or duplicate driving models");
   return entries.map(drive => {
-    const profile = allowed.find(p => drive.url === "/models/staging-driving/" + p.slug + "-2k.glb");
+    const profile = allowed.find(p => drive.url === "/models/staging-driving/" + p.slug + (p.target === 1024 ? "-1k.glb" : "-2k.glb"));
     requireCheck(profile, "Unexpected driving model");
     const id = "review-" + profile.slug;
     const vehicle = stagingTestVehicle(id), source = roadMetadata.get(id);
@@ -87,13 +107,13 @@ function plan(entries: Pin[], allowed: Profile[]) {
 
 function verifyFleetChoice(vehicle: StagingTestVehicle, candidate: string) {
   const selected = drivingModelUrl(vehicle);
-  requireCheck(selected === candidate, "The network vehicle did not select the reviewed 2K model");
+  requireCheck(selected === candidate, "The network vehicle did not select the reviewed driving model");
   return selected;
 }
 
-function dimensions(shape: Dimensions, candidate: boolean) {
+function dimensions(shape: Dimensions, candidate: boolean, target = 2048) {
   const [w, h] = typeof shape === "number" ? [shape, shape] : shape;
-  const scale = candidate ? 2048 / Math.max(w, h) : 1;
+  const scale = candidate ? target / Math.max(w, h) : 1;
   return [Math.round(w * scale), Math.round(h * scale)] as const;
 }
 
@@ -145,17 +165,27 @@ export async function fleetGlbSignature(bytes: ArrayBuffer, profile: Layout, can
     doc.bufferViews.slice(0, profile.first).every(v => v.buffer === 0 && (v.byteOffset ?? 0) >= 0 &&
       v.byteLength > 0 && (v.byteOffset ?? 0) + v.byteLength <= profile.prefix), "Unexpected geometry layout");
   const unchanged: string[] = [];
+  const offsets = doc.bufferViews.slice(profile.first).map(v => v.byteOffset);
   let cursor = profile.prefix;
   for (const [i, image] of doc.images.entries()) {
     const view = doc.bufferViews[image.bufferView], offset = view.byteOffset ?? 0;
     const start = bin + offset;
     requireCheck(image.bufferView === profile.first + i && image.uri === undefined && view.buffer === 0 &&
-      offset === Math.ceil(cursor / 4) * 4 && view.byteLength > 0 && offset + view.byteLength <= size,
-      "Invalid image range");
-    cursor = offset + view.byteLength;
+      view.byteLength > 0 && offset + view.byteLength <= size, "Invalid image range");
+    const donor = profile.aliases?.[i];
+    if (donor === undefined) {
+      requireCheck(offset === Math.ceil(cursor / 4) * 4, "Invalid image range");
+      cursor = offset + view.byteLength;
+    } else {
+      // A shared image has its own glTF binding and no additional payload.
+      requireCheck(donor >= 0 && donor < i && !Object.hasOwn(profile.resize, donor) &&
+        !Object.hasOwn(profile.resize, i) && offset === offsets[donor] &&
+        view.byteLength === doc.bufferViews[profile.first + donor].byteLength &&
+        image.mimeType === "image/png" && doc.images[donor].mimeType === image.mimeType, "Invalid shared PNG");
+    }
     view.byteOffset = 0;
     if (Object.hasOwn(profile.resize, i)) {
-      const [w, h] = dimensions(profile.resize[i], candidate);
+      const [w, h] = dimensions(profile.resize[i], candidate, profile.target);
       if (profile.jpeg?.includes(i)) {
         requireCheck(image.mimeType === "image/jpeg" &&
           jpegDimensions(new DataView(bytes, start, view.byteLength), w, h), "Wrong JPEG dimensions");
@@ -216,7 +246,7 @@ async function checkDecodes(parser: GLTFParser, profile: Profile, candidate: boo
       const material = await parser.getDependency("material", slot);
       const map: Texture | null = material[role];
       const image = map?.image;
-      const [w, h] = dimensions(shape, candidate && resized);
+      const [w, h] = dimensions(shape, candidate && resized, profile.target);
       const expected = profile.normals?.includes(index) ? "normalMap" :
         profile.packed?.includes(index) ? "roughnessMap" : profile.emissive?.includes(index) ? "emissiveMap" : "map";
       const color = role === "map" || role === "emissiveMap";
@@ -414,7 +444,9 @@ export function compareFleetViews(a: Frame[], b: Frame[]) {
 
 async function comparePair({ profile, vehicle, source, drive }: ReturnType<typeof fleetDrivingPlan>[number],
   progress: (status: string) => void) {
-  const selected = verifyFleetChoice(vehicle, drive.url);
+  const preview = roadProfiles.includes(profile);
+  if (preview) requireCheck(drivingModelUrl(vehicle) === vehicle.url, "Unexpected driving selection");
+  const selected = preview ? drive.url : verifyFleetChoice(vehicle, drive.url);
   const renderer = new WebGLRenderer({ alpha: true, antialias: false });
   const decoder = new DRACOLoader().setDecoderPath("/draco/").setWorkerLimit(2);
   try {
@@ -426,7 +458,7 @@ async function comparePair({ profile, vehicle, source, drive }: ReturnType<typeo
       .register(embeddedTextureImages);
     progress("Checking original");
     const original = await capture(source, false, profile, vehicle, renderer, loader);
-    progress("Checking selected 2K driving model");
+    progress(preview ? "Checking driving candidate" : "Checking selected driving model");
     const candidate = await capture({ ...drive, url: selected }, true, profile, vehicle, renderer, loader);
     progress("Comparing views");
     requireCheck(original.geometry === candidate.geometry, "Geometry changed");
@@ -443,10 +475,11 @@ async function comparePair({ profile, vehicle, source, drive }: ReturnType<typeo
     const metrics = "RGB " + rgb.toFixed(2) + " · alpha " + alpha.toFixed(2) + " · mask " + mask.toFixed(2) + "%";
     requireCheck(pass, "View limit exceeded · " + metrics);
     const resized = Object.keys(profile.resize).length;
-    const surfaces = profile.masks ? candidate.road.wheels + " wheels · " + profile.masks.length + " cutouts" :
-      candidate.road.windows + (candidate.road.windows === 1 ? " pane" : " panes") +
-        (profile.sharedNormal !== undefined ? " · normal image reused" : "");
-    return "Driving selector verified · 3 views · " + resized + " resized · " + (profile.count - resized) +
+    const surfaces = candidate.road.wheels + " wheels · " + candidate.road.windows +
+      (candidate.road.windows === 1 ? " pane" : " panes") +
+      (profile.masks ? " · " + profile.masks.length + (profile.masks.length === 1 ? " cutout" : " cutouts") : "") +
+      (profile.sharedNormal !== undefined ? " · normal image reused" : "");
+    return (preview ? "Candidate verified" : "Driving selector verified") + " · 3 views · " + resized + " resized · " + (profile.count - resized) +
       " unchanged · " + surfaces + " · " + metrics;
   } finally {
     decoder.dispose();
@@ -463,6 +496,10 @@ export async function inspectFleetDriving(commit: string, garage: string, update
 
 export async function inspectFleetDetail(commit: string, garage: string, update: (status: string) => void) {
   return inspectBatch(commit, garage, update, fleetDetailPlan());
+}
+
+export async function inspectFleetRoad(commit: string, garage: string, update: (status: string) => void) {
+  return inspectBatch(commit, garage, update, fleetRoadPlan());
 }
 
 async function inspectBatch(commit: string, garage: string, update: (status: string) => void,

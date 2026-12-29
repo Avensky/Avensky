@@ -1,15 +1,17 @@
+import { fitLensCoordinates } from "./fitLensCoordinates";
 import { ae86Optics } from "./ae86Lamps";
-import { DataTexture, DoubleSide, InstancedBufferAttribute, LinearFilter, RedFormat, ShaderMaterial, Vector3 } from "three";
+import { BufferGeometry, DataTexture, DoubleSide, InstancedBufferAttribute, LinearFilter, RedFormat, ShaderMaterial, Vector3 } from "three";
 import { AE_HINGE, bytes, lensGeometry, lensProfiles, type RoadLensProfile } from "./roadLamps";
 
-function surfaceMaterial(profile: RoadLensProfile, mask?:DataTexture) {
+function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTexture) {
   const ae86 = profile === lensProfiles.ae86;
   const brz = profile === lensProfiles.brz;
   const fitted = brz || profile === lensProfiles.camaro;
   return new ShaderMaterial({
     uniforms:{hinge:{value:new Vector3(...AE_HINGE)},redMask:{value:mask}},
     defines: { ...(mask ? { PROFILE_RED_MASK:1 } : {}), ...(ae86 ? { AE86_OPTICS:1 } : {}),
-      ...(fitted ? { PROJECTOR_OPTICS:1 } : {}), ...(profile === lensProfiles.supra ? { SUPRA_PLATE:1 } : {}) },
+      ...(fitted ? { PROJECTOR_OPTICS:1 } : ae86 ? {} : { FITTED_LENSES:1 }),
+      ...(profile === lensProfiles.supra ? { SUPRA_PLATE:1 } : {}) },
     transparent:true,depthWrite:false,side:DoubleSide,forceSinglePass:true,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3,toneMapped:false,
     vertexShader:`
@@ -20,8 +22,11 @@ function surfaceMaterial(profile: RoadLensProfile, mask?:DataTexture) {
       #if defined(AE86_OPTICS) || defined(PROJECTOR_OPTICS) || defined(SUPRA_PLATE)
         attribute float lostCovers;
       #endif
+      #ifdef FITTED_LENSES
+        attribute vec2 lensLocal;
+      #endif
       varying vec4 lightColor;
-      #ifdef PROJECTOR_OPTICS
+      #if defined(PROJECTOR_OPTICS) || defined(FITTED_LENSES)
         varying vec4 optic;
       #endif
       #ifdef AE86_OPTICS
@@ -69,6 +74,9 @@ function surfaceMaterial(profile: RoadLensProfile, mask?:DataTexture) {
           lightColor=turn<.5 ? tail : vec4(1.,.025,.009,turn>1.5 ? .94 : 0.);
         }
         if(code==10.) lightColor=vec4(.89,.81,.63,night>.5 ? .49 : 0.);
+        #ifdef FITTED_LENSES
+          optic = vec4(lensLocal, code, night);
+        #endif
         #ifdef PROJECTOR_OPTICS
           // Local metres, mirrored about the imported lamp centreline. Keep
           // the lower stops tied to the bumper, independent of the signals.
@@ -100,7 +108,7 @@ function surfaceMaterial(profile: RoadLensProfile, mask?:DataTexture) {
       }`,
     fragmentShader:`
       varying vec4 lightColor;
-      #ifdef PROJECTOR_OPTICS
+      #if defined(PROJECTOR_OPTICS) || defined(FITTED_LENSES)
         varying vec4 optic;
       #endif
       #ifdef AE86_OPTICS
@@ -115,7 +123,7 @@ function surfaceMaterial(profile: RoadLensProfile, mask?:DataTexture) {
       ${ae86 ? ae86Optics : ""}
       void main(){
         vec4 lit=lightColor;
-        #ifdef PROJECTOR_OPTICS
+        #if defined(PROJECTOR_OPTICS) || defined(FITTED_LENSES)
           if(lit.a<.01) discard;
           // One role per triangle. Perspective interpolation can land a few
           // ulps off the integer even on an otherwise uniform face.
@@ -123,10 +131,17 @@ function surfaceMaterial(profile: RoadLensProfile, mask?:DataTexture) {
           if(role==1.){
             // Light the projector and its ring while preserving the chrome
             // and dividers under the rest of the original clear cover.
-            float radius=length(optic.xy - ${brz ? "vec2(.668,.589)" : "vec2(.687,.742)"});
+            #ifdef FITTED_LENSES
+              float radius=length(optic.xy);
+            #else
+              float radius=length(optic.xy - ${brz ? "vec2(.668,.589)" : "vec2(.687,.742)"});
+            #endif
             float core=1.-smoothstep(.009,.038,radius);
             float halo=1.-smoothstep(.002,.009,abs(radius-.038));
             ${brz ? "if(optic.w>1.5) core=max(core,1.-smoothstep(.009,.048,length(optic.xy-vec2(.502,.572))));" : ""}
+            #ifdef FITTED_LENSES
+              if(optic.w>1.5) core=max(core,1.-smoothstep(.013,.054,radius));
+            #endif
             lit.rgb=mix(vec3(.94,.86,.70),vec3(.93,.97,1.),max(core,halo));
             lit.a=min(1.,.12+.88*core+.71*halo+.23/(1.+radius*16.));
           }
@@ -143,6 +158,18 @@ function surfaceMaterial(profile: RoadLensProfile, mask?:DataTexture) {
             vec2 facets=optic.xy*vec2(530.,890.);
             vec2 contrast=1.-smoothstep(vec2(1.),vec2(3.),fwidth(facets));
             float prism=dot(contrast*cos(facets),vec2(.078,.065));
+            #ifdef FITTED_LENSES
+              // The turn chamber takes priority over braking. Preserve its
+              // off phase, and keep the dim running lights free of hot LEDs.
+              if(lit.a>.8){
+                vec2 pitch=optic.xy/.019;
+                vec2 span=fwidth(pitch);
+                float detail=1.-smoothstep(.18,.55,max(span.x,span.y));
+                vec2 led=(fract(pitch+.5)-.5)*2.6;
+                float hot=mix(.12,1./(1.+5.*dot(led,led)),detail);
+                lit.rgb+=vec3(.28,.16,.055)*hot;
+              }
+            #endif
             lit.rgb*=.95+prism;
             lit.a*=.90+prism*.42;
           }
@@ -174,8 +201,8 @@ function surfaceMaterial(profile: RoadLensProfile, mask?:DataTexture) {
 }
 
 /** Shared measured lenses and beam states for road snapshots and garage tests. */
-export function prepareRoadLampSurface(profile: RoadLensProfile, capacity: number, trunkPivot?: Vector3) {
-  const geometry = lensGeometry(profile);
+export function prepareRoadLampSurface(profile: RoadLensProfile | BufferGeometry, capacity: number, trunkPivot?: Vector3) {
+  const geometry = profile instanceof BufferGeometry ? profile : lensGeometry(profile);
   const state = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
   const lift = new InstancedBufferAttribute(new Float32Array(capacity), 1);
   const covers = profile === lensProfiles.ae86 || profile === lensProfiles.brz || profile === lensProfiles.camaro || profile === lensProfiles.supra
@@ -183,12 +210,13 @@ export function prepareRoadLampSurface(profile: RoadLensProfile, capacity: numbe
   if (covers) geometry.setAttribute("lostCovers", covers);
   geometry.setAttribute("lampState", state);
   geometry.setAttribute("lift", lift);
-  const mask = profile.mask ? new DataTexture(bytes(profile.mask), 128, 128, RedFormat) : undefined;
+  const mask = !(profile instanceof BufferGeometry) && profile.mask ? new DataTexture(bytes(profile.mask), 128, 128, RedFormat) : undefined;
   if (mask) {
     mask.minFilter = mask.magFilter = LinearFilter;
     mask.needsUpdate = true;
   }
   const material = surfaceMaterial(profile, mask);
+  if (material.defines.FITTED_LENSES) geometry.setAttribute("lensLocal", fitLensCoordinates(geometry));
   if (trunkPivot && (profile === lensProfiles.brz || profile === lensProfiles.camaro)) {
     material.uniforms.hinge.value.copy(trunkPivot);
   }

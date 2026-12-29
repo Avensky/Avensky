@@ -163,3 +163,66 @@ class FleetDetailTests(TestCase):
         self.assertTrue(np.all(detail.area_rgba(rgb,(24,54)) == [31,53,85,129]))
         rgb = np.array([[[255,0,0,255],[0,0,255,255]]]*2, dtype=np.uint8)
         self.assertEqual(detail.area_rgba(rgb,(1,1)).tolist(), [[[188,0,188,255]]])
+
+
+class RoadTests(TestCase):
+    def test_untouched_png_alias_moves_with_its_donor(self):
+        binary = b"GEOMoriginalextra"
+        doc = {"buffers": [{"byteLength": len(binary)}],
+               "bufferViews": [dict(buffer=0, byteOffset=p, byteLength=n)
+                               for p, n in [(0, 4), (4, 8), (12, 5), (12, 5)]],
+               "accessors": [{"bufferView": 0}], "textures": [{"source": 0}],
+               "images": [dict(bufferView=i, mimeType="image/png") for i in (1, 2, 3)],
+               "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}]}
+        raw = maps.pack(doc, binary)
+        spec = runner.Source(sha256(raw).hexdigest(), len(raw), 4, 3, 1, (0,))
+        with mock.patch.dict(runner.SOURCES, {"example": spec}), mock.patch.object(
+                maps, "convert_png", return_value=b"rgb"), mock.patch.dict(maps.ALIASES, {"example": {2: 1}}):
+            small, _ = maps.derive("example", raw)
+            after, bits = maps.unpack(small)
+            self.assertEqual(bits, b"GEOMrgb\0extra")
+            self.assertEqual(after["bufferViews"][2], after["bufferViews"][3])
+            self.assertEqual(after["images"], doc["images"])
+            for key, val in (("byteLength", 4), ("byteOffset", 8), ("buffer", 1)):
+                bad = deepcopy(doc)
+                bad["bufferViews"][3][key] = val
+                with self.assertRaises(ValueError):
+                    maps.check_layout(bad, binary, spec, "example")
+            with self.assertRaises(ValueError):
+                maps.check_layout(doc, binary, spec, "unknown")
+
+    def test_road_session_is_explicit_and_scoped(self):
+        env = dict(GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="workflow_dispatch",
+                   BATCH="road", MODE="dry-run")
+        group = runner.requests(env)
+        self.assertEqual(set(group), {"m3", "spec_c", "spoon", "rubicon", "sport_s"})
+        self.assertNotIn("PutObject", json.dumps(runner.policy(group)))
+        self.assertEqual({(car, i) for car in group for i in runner.SOURCES[car].resize}, set(detail.ROAD_MAPS))
+        self.assertEqual(sum(len(runner.SOURCES[k].resize) for k in group), 6)
+        self.assertEqual(runner.memory_reduction("rubicon"), 24)
+        with self.assertRaises(ValueError):
+            runner.requests({**env, "GITHUB_EVENT_NAME": "push"})
+        publish = {**env, "MODE": "publish", "PINS": "spoon:" + "f"*64 + ":20000000"}
+        self.assertEqual(list(runner.requests(publish)), ["spoon"])
+        with self.assertRaises(ValueError):
+            runner.requests({**publish, "BATCH": "detail"})
+
+    def test_road_image_precision_and_restrictions(self):
+        with self.assertRaises(ValueError):
+            detail.layout("spoon", 23)  # Headlight glass stays untouched.
+        for name, i in detail.ROAD_MAPS:
+            size, mime, role = detail.layout(name, i)
+            masks, stream = {}, BytesIO()
+            mode = "RGBA" if role in ("mask", "blend") else "RGB"
+            source = Image.new(mode, size, (34, 60, 92, 255) if mode == "RGBA" else (34, 60, 92))
+            if role == "mask":
+                source.paste((0, 0, 0, 0), (0, 0, 1023, 2048))
+            source.save(stream, format="JPEG" if mime == "image/jpeg" else "PNG")
+            result = detail.convert(stream.getvalue(), name, i, masks)
+            with Image.open(BytesIO(result)) as image:
+                self.assertEqual(image.size, (1024, 1024))
+                self.assertEqual(image.mode, mode)
+            if role == "mask":
+                self.assertEqual(masks[str(i)], [128, 1025*2048, 1025*512])
+            else:
+                self.assertFalse(masks)

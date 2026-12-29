@@ -11,7 +11,7 @@
     code{font-size:.85rem;overflow-wrap:anywhere;color:#c1d6e7}
     button{background:#b4e7fa;color:#14202b;border:0;border-radius:.5rem;padding:.7rem 1rem;font:inherit;cursor:pointer}
     button:disabled{opacity:.55;cursor:wait}
-    #ninja-result,#driving-result,#detail-result{white-space:pre-line}
+    #ninja-result,#driving-result,#detail-result,#road-result{white-space:pre-line}
     [data-state=pass]{color:#96e4af}[data-state=fail]{color:#ffb5a8}
   </style>
 </head>
@@ -46,6 +46,11 @@
   <p>Compare steering, paint, glass and cutout edges in three views per vehicle. Reads up to 85 MB on demand. Use a desktop browser that supports textures at least 4268 pixels wide.</p>
   <button id="detail-fleet" disabled>Compare ZX-6R, Corvette and AE86</button>
   <output id="detail-result" aria-live="polite"></output>
+  <h2>Selective road textures</h2>
+  <p>M3 E46 M2 Motoring · WRX STI Spec C · Civic EK9 Spoon · Wrangler Rubicon 4xe · Wrangler Sport S</p>
+  <p>Compare original models with their driving versions across three views. Only selected images change to 1024 pixels. Reads up to 216 MB on demand.</p>
+  <button id="road-fleet" disabled>Compare road textures</button>
+  <output id="road-result" aria-live="polite"></output>
   <script type="module">
     import { deliveryModels, verifyStagingGlb, verifyStagingRevision } from "./src/assets/fleetDeliveryCheck.ts";
     import { assetReleaseId } from "./src/assets/runtimeAssets.ts";
@@ -57,6 +62,8 @@
           !garage.startsWith("/__staging-assets/" + assetReleaseId + "/")) throw Error();
       document.querySelector("#revision").textContent = "Commit " + commit + " · Asset release " + assetReleaseId;
       await verifyStagingRevision(commit, garage);
+      const coupe = document.querySelector("#coast-motion");
+      const coupeResult = document.querySelector("#coast-result");
       const button = document.querySelector("#aircraft");
       const output = document.querySelector("#flight");
       const normals = document.querySelector("#normals");
@@ -67,28 +74,24 @@
       const drivingResult = document.querySelector("#driving-result");
       const detail = document.querySelector("#detail-fleet");
       const detailResult = document.querySelector("#detail-result");
-      const coupe = document.querySelector("#coast-motion");
-      const coupeResult = document.querySelector("#coast-result");
+      const road = document.querySelector("#road-fleet");
+      const roadResult = document.querySelector("#road-result");
       function pending(value) {
         coupe.disabled = value;
-        button.disabled = normals.disabled = ninja.disabled = driving.disabled = detail.disabled = value;
+        button.disabled = normals.disabled = ninja.disabled = driving.disabled = detail.disabled = road.disabled = value;
       }
       pending(false);
-      coupe.onclick = async () => {
+      road.onclick = async () => {
         pending(true);
-        coupeResult.dataset.state = "pending";
-        const report = line => { coupeResult.textContent = line; };
-        report("Checking the active release…");
+        roadResult.dataset.state = "pending";
+        roadResult.textContent = "Preparing road texture comparison…";
         try {
-          await verifyStagingRevision(commit, garage);
-          const { inspectCoastMotion } = await import("./src/assets/inspectCoastMotion.ts");
-          const summary = await inspectCoastMotion(report);
-          await verifyStagingRevision(commit, garage);
-          report(summary);
-          coupeResult.dataset.state = "pass";
+          const { inspectFleetRoad } = await import("./src/assets/inspectFleetDriving.ts");
+          const passed = await inspectFleetRoad(commit, garage, line => { roadResult.textContent = line; });
+          roadResult.dataset.state = passed ? "pass" : "fail";
         } catch {
-          report("Coupe replay stopped. Last step — " + coupeResult.textContent);
-          coupeResult.dataset.state = "fail";
+          roadResult.dataset.state = "fail";
+          roadResult.textContent = "Check your staging sign-in and reload in a desktop browser.";
         } finally {
           pending(false);
         }
@@ -150,6 +153,25 @@
         } catch (e) {
           normalResult.dataset.state = "fail";
           normalResult.textContent = "Shared image check failed. " + (e instanceof Error ? e.message : "Reload to retry.");
+        } finally {
+          pending(false);
+        }
+      };
+      coupe.onclick = async () => {
+        pending(true);
+        coupeResult.dataset.state = "pending";
+        const report = line => { coupeResult.textContent = line; };
+        report("Checking the active release…");
+        try {
+          await verifyStagingRevision(commit, garage);
+          const { inspectCoastMotion } = await import("./src/assets/inspectCoastMotion.ts");
+          const summary = await inspectCoastMotion(report);
+          await verifyStagingRevision(commit, garage);
+          report(summary);
+          coupeResult.dataset.state = "pass";
+        } catch {
+          report("Coupe replay stopped. Last step — " + coupeResult.textContent);
+          coupeResult.dataset.state = "fail";
         } finally {
           pending(false);
         }

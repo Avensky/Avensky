@@ -6,11 +6,13 @@ export function archiveLens(slot:string, part:string){
   return slot==='wigeon_glass' && /headlightglass|^bumper_f|^tail_lights|^body002_1$|^bumper_r/.test(part);
 }
 
+export const CLEAR_LAMP_OPACITY = .14;
+
 export function clearLamp(m:Material){
   if(!(m instanceof MeshStandardMaterial)) return;
   applyFleetSurface(m, 'lamp-clear');
   m.transparent=true;
-  m.opacity=.14;
+  m.opacity=CLEAR_LAMP_OPACITY;
   m.alphaTest=0;
   m.depthWrite=false;
   m.side=DoubleSide;
@@ -18,17 +20,32 @@ export function clearLamp(m:Material){
   if(m instanceof MeshPhysicalMaterial) m.transmission=0;
 }
 
-// The lamp cover is independent of the reflector, emitter and cabin tint.
-export function frontCover(model:string,m:Material,part:string){
+// A material name can identify a cover in a multi-slot mesh. A mesh name
+// alone can identify it only on a single, explicitly optical material.
+const frontLensName = /^(?:head[ _.-]?(?:lamp|light)s?[ _.-]?(?:covers?|glass|lens(?:es)?)|(?:glass|lens(?:es)?)[ _.-]?headlights?)(?:[ _.-](?:left|right|l|r))?(?:[._-]\d+)?$/i;
+const coverSlot = /^(?:glass|glass_clear|lamp[ _.-]?(?:glass|covers?)|lens(?:es)?)(?:[._-]\d+)?$/i;
+
+export function frontCover(model:string, m:Material, part:string, single = true) {
   // This export shares one opaque metallic atlas slot across four lamp
   // covers. Preserve its UVs and keep it separate from the two cabin slots.
   if(model==="review-model-3-standard-source" && m.name==="AL_MATERIAL_00010")
     return m instanceof MeshStandardMaterial && !!m.map && m.metalness===1 && m.roughness===0;
   if(!(m instanceof MeshStandardMaterial) || m.map || m.alphaMap || m.alphaTest ||
     /rear|tail|amber|red|signal|marker|brake|indicator|bulb|housing|reflector/i.test(m.name+" "+part))return false;
-  if((model==="landcruiser"||model==="fortuner") && m.name==="lamp_glass")return true;
-  if(model==="sierra" && m.name==="glass_clear")return true;
-  return /^(?:head[ _.-]?(?:lamp|light)s?[ _.-]?(?:cover|glass|lens)|(?:glass|lens)[ _.-]?headlights?)(?:[._-]\d+)?$/i.test(m.name);
+  if (model === "brz") {
+    return /^(?:head[ _.-]?(?:lamp|light)s?[ _.-]?(?:cover|glass|lens)|(?:glass|lens)[ _.-]?headlights?)(?:[._-]\d+)?$/i.test(m.name);
+  }
+
+  const fitted = ((model === "landcruiser" || model === "fortuner") && m.name === "lamp_glass") ||
+    (model === "sierra" && m.name === "glass_clear");
+  if (!fitted && !frontLensName.test(m.name) && !(single && frontLensName.test(part) && coverSlot.test(m.name))) return false;
+  // Never bleach tinted prisms, cutouts, emitters or mixed vertex colors.
+  if (m.vertexColors || m.emissiveMap || (m.emissiveIntensity > 0 && m.emissive.getHex() !== 0) ||
+      m.userData.cabinWindow || (m.transparent && m.opacity <= CLEAR_LAMP_OPACITY) ||
+      /orange|ambar|blue|mirror|surround|frame|bezel|trim|grille|window|windshield|windscreen/i.test(m.name+" "+part)) return false;
+  const {r,g,b} = m.color;
+  const peak = Math.max(r,g,b);
+  return peak >= .03 && peak - Math.min(r,g,b) <= .04 * peak;
 }
 
 // Object coordinates keep the brushed finish on UV-less alloy imports.
