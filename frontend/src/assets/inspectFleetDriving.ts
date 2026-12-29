@@ -61,14 +61,14 @@ function requireCheck(ok: unknown, reason: string): asserts ok {
 }
 
 export function fleetDrivingPlan(entries: Pin[] = drivers) {
-  return plan(entries, profiles, verifyFleetChoice);
+  return plan(entries, profiles);
 }
 
 export function fleetDetailPlan(entries: Pin[] = detail) {
-  return plan(entries, detailProfiles, verifyDetailChoice);
+  return plan(entries, detailProfiles);
 }
 
-function plan(entries: Pin[], allowed: Profile[], choose: typeof verifyFleetChoice) {
+function plan(entries: Pin[], allowed: Profile[]) {
   requireCheck(entries.length > 0 && new Set(entries.map(entry => entry.url)).size === entries.length &&
     new Set(entries.map(entry => entry.sha256)).size === entries.length, "Missing or duplicate driving models");
   return entries.map(drive => {
@@ -81,7 +81,7 @@ function plan(entries: Pin[], allowed: Profile[], choose: typeof verifyFleetChoi
       /^[a-f0-9]{64}$/.test(drive.sha256) && drive.sha256 !== source.sha256 &&
       Number.isSafeInteger(drive.size) && drive.size > profile.prefix && drive.size < source.size,
       "Invalid source or candidate pin");
-    return { profile, vehicle, source, drive, choose };
+    return { profile, vehicle, source, drive };
   });
 }
 
@@ -89,11 +89,6 @@ function verifyFleetChoice(vehicle: StagingTestVehicle, candidate: string) {
   const selected = drivingModelUrl(vehicle);
   requireCheck(selected === candidate, "The network vehicle did not select the reviewed 2K model");
   return selected;
-}
-
-function verifyDetailChoice(vehicle: StagingTestVehicle, candidate: string) {
-  requireCheck(drivingModelUrl(vehicle) === vehicle.url, "Unexpected driving selection");
-  return candidate;
 }
 
 function dimensions(shape: Dimensions, candidate: boolean) {
@@ -417,10 +412,9 @@ export function compareFleetViews(a: Frame[], b: Frame[]) {
   return { pass: views.every(v => v.pass), rgb, alpha, mask };
 }
 
-async function comparePair({ profile, vehicle, source, drive, choose }: ReturnType<typeof fleetDrivingPlan>[number],
+async function comparePair({ profile, vehicle, source, drive }: ReturnType<typeof fleetDrivingPlan>[number],
   progress: (status: string) => void) {
-  const selected = choose(vehicle, drive.url);
-  const active = selected === drivingModelUrl(vehicle);
+  const selected = verifyFleetChoice(vehicle, drive.url);
   const renderer = new WebGLRenderer({ alpha: true, antialias: false });
   const decoder = new DRACOLoader().setDecoderPath("/draco/").setWorkerLimit(2);
   try {
@@ -432,13 +426,15 @@ async function comparePair({ profile, vehicle, source, drive, choose }: ReturnTy
       .register(embeddedTextureImages);
     progress("Checking original");
     const original = await capture(source, false, profile, vehicle, renderer, loader);
-    progress(active ? "Checking selected 2K driving model" : "Checking 2K candidate");
+    progress("Checking selected 2K driving model");
     const candidate = await capture({ ...drive, url: selected }, true, profile, vehicle, renderer, loader);
     progress("Comparing views");
     requireCheck(original.geometry === candidate.geometry, "Geometry changed");
     if (profile.sharedNormal !== undefined) {
       requireCheck(original.sharedNormal && candidate.sharedNormal &&
-        original.sharedNormal !== candidate.sharedNormal, "Independent normal wrappers required");
+        original.sharedNormal !== candidate.sharedNormal &&
+        original.sharedNormal.source !== candidate.sharedNormal.source, "Independent normal wrappers required");
+      requireCheck(original.sharedNormal.image === candidate.sharedNormal.image, "Shared normal decoded twice");
     }
     requireCheck(original.layout === candidate.layout, "Material or GLB metadata changed");
     requireCheck(original.retained === candidate.retained, "Unselected image changed");
@@ -447,10 +443,10 @@ async function comparePair({ profile, vehicle, source, drive, choose }: ReturnTy
     const metrics = "RGB " + rgb.toFixed(2) + " · alpha " + alpha.toFixed(2) + " · mask " + mask.toFixed(2) + "%";
     requireCheck(pass, "View limit exceeded · " + metrics);
     const resized = Object.keys(profile.resize).length;
-    const selection = active ? "Driving selector verified" : "Candidate verified";
     const surfaces = profile.masks ? candidate.road.wheels + " wheels · " + profile.masks.length + " cutouts" :
-      candidate.road.windows + " panes";
-    return selection + " · 3 views · " + resized + " resized · " + (profile.count - resized) +
+      candidate.road.windows + (candidate.road.windows === 1 ? " pane" : " panes") +
+        (profile.sharedNormal !== undefined ? " · normal image reused" : "");
+    return "Driving selector verified · 3 views · " + resized + " resized · " + (profile.count - resized) +
       " unchanged · " + surfaces + " · " + metrics;
   } finally {
     decoder.dispose();

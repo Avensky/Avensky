@@ -70,12 +70,20 @@ function complete(image: HTMLImageElement) {
 }
 
 export function installFleetNormalReuse(parser: Parser) {
-  if (!assetReleaseId || parser.options.path !== ASSET_ROUTE + "/" + assetReleaseId + "/models/staging-evaluation/vehicles/normalized/" ||
-      typeof HTMLImageElement === "undefined" || typeof WeakRef === "undefined" || !globalThis.crypto?.subtle) return;
+  if (!assetReleaseId || typeof HTMLImageElement === "undefined" || typeof WeakRef === "undefined" ||
+      !globalThis.crypto?.subtle) return;
+  const root = ASSET_ROUTE + "/" + assetReleaseId + "/models/";
+  const driving = parser.options.path === root + "staging-driving/";
+  if (driving) {
+    // Only the Corvette driving layout carries this audited normal at slot 0.
+    // Still require the same digest, normal-only bindings and sampler below.
+    if (parser.json.images?.length !== 33 || parser.json.images[0]?.bufferView !== 293) return;
+  } else if (parser.options.path !== root + "staging-evaluation/vehicles/normalized/") return;
 
   const load = parser.loadImageSource.bind(parser);
   parser.loadImageSource = async (index, loader) => {
-    if (loader !== parser.textureLoader || !await verified(parser, index)) return load(index, loader);
+    if ((driving && index !== 0) || loader !== parser.textureLoader || !await verified(parser, index))
+      return load(index, loader);
 
     // Coalesce concurrent decodes without retaining the first vehicle.
     while (pending) await pending;

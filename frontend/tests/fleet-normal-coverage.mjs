@@ -109,7 +109,29 @@ test("normalized fleet reuses only the pinned normal through the GLTFParser plug
   assert.equal(second.image, original);
   assert.equal((await load()).image, original);
 
+  // Mirror the audited slot in the driving document without any private bytes.
+  const driving = "/__staging-assets/" + id + "/models/staging-driving/";
+  function corvette(json) {
+    json.images.push(...Array.from({ length: 32 }, () => ({})));
+    json.images[0].bufferView = 293;
+    json.bufferViews = Array(294).fill(json.bufferViews[0]);
+  }
+  const driver = await load({ path: driving, edit: corvette });
+  assert.equal(decodes, 1);
+  assert.equal(driver.image, original);
+  assert.notEqual(driver, second);
+  assert.notEqual(driver.source, second.source);
+  driver.offset.y = 0.4;
+  driver.dispose();
+  assert.equal(second.offset.y, 0);
+  assert.equal(disposed, 0);
+
   for (const options of [
+    { path: driving }, { path: driving + "other/", edit: corvette },
+    { path: driving.replace(id, "b".repeat(64)), edit: corvette },
+    { path: driving, edit: corvette, byte: 24 },
+    { path: driving, edit: j => { corvette(j); j.samplers[0].wrapS = 33071; } },
+    { path: driving, edit: j => { corvette(j); j.materials[0].emissiveTexture = { index: 0 }; } },
     { path: "" }, { path: directory.replace(id, "b".repeat(64)) },
     { path: "https://example.org" + directory }, { path: directory + "unrelated/" },
     { byte: 24 }, { edit: j => j.samplers[0].wrapS = 33071 },
