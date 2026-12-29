@@ -1,4 +1,4 @@
-//! Sierra low-speed contact and beam-axle model. The ordinary ray remains
+//! Low-speed tire contact and Sierra beam-axle model. The ordinary ray remains
 //! authoritative on a plane, on moving decks and at road speed.
 use super::{kinematics, planar_wheel_basis};
 use crate::{
@@ -12,6 +12,8 @@ pub(super) struct Footprint<'a> {
     pub query: &'a QueryPipeline,
     pub bodies: &'a RigidBodySet,
     pub colliders: &'a ColliderSet,
+    // The regional BRZ borrows the tread geometry, never the Sierra axle.
+    pub shoulder: bool,
 }
 
 impl Footprint<'_> {
@@ -24,6 +26,9 @@ impl Footprint<'_> {
         wheel: &Wheel,
         ray_compression: Option<f32>,
     ) -> Option<(ColliderHandle, WheelGroundHit)> {
+        if self.shoulder && ray_compression.is_none() {
+            return None;
+        }
         let up = self.body.rotation() * Vector::y();
         if up.y <= 0. {
             return None;
@@ -51,6 +56,26 @@ impl Footprint<'_> {
         // An approximate sphere cast alone can report an early contact on
         // broad, perfectly flat road boxes. Resolve the closest point instead.
         let filter = QueryFilter::only_fixed().exclude_sensors().groups(groups);
+        // On native roads only let a shoulder tire roll onto a low asphalt
+        // lip. Require real dirt under the contact, with no intervening wall.
+        // The ordinary ray remains authoritative on air, asphalt and props.
+        let dirt = if self.shoulder {
+            let (h, hit) = self.query.cast_ray_and_get_normal(
+                self.bodies, self.colliders, &Ray::new(origin, -up),
+                wheel.ground_ray_length(), true, filter,
+            )?;
+            let c = &self.colliders[h];
+            if c.user_data != crate::loose_surface::Surface::Dirt as u128
+                || c.parent().is_some() || c.shape().as_trimesh().is_none()
+                || hit.normal.y < 0.7 || up.y < 0.85
+                || (hit.time_of_impact - (reach + wheel.radius)).abs() > 0.005
+            {
+                return None;
+            }
+            Some(origin - up * hit.time_of_impact)
+        } else {
+            None
+        };
         let center = start - up * reach;
         let bounds = Aabb::from_half_extents(center, Vector::repeat(radius));
         let side = self.body.rotation() * Vector::x();
@@ -61,7 +86,9 @@ impl Footprint<'_> {
                 let Some(collider) = self.colliders.get(handle) else {
                     return true;
                 };
-                if !filter.test(self.bodies, handle, collider) {
+                if !filter.test(self.bodies, handle, collider)
+                    || (self.shoulder && !crate::world::regional_mixed_room::native_pavement(collider))
+                {
                     return true;
                 }
                 // Project out along the strut, resolving the changing normal on
@@ -91,6 +118,12 @@ impl Footprint<'_> {
                         break;
                     }
                     if penetration.abs() < 0.0005 {
+                        if let Some(lower) = dirt {
+                            let rise = (projection.point - lower).dot(&up);
+                            if !(0.002..=wheel.max_length).contains(&rise) || normal.y < 0.7 {
+                                break;
+                            }
+                        }
                         if travel < length {
                             length = travel;
                             best = Some((handle, normal));
@@ -129,6 +162,11 @@ impl Footprint<'_> {
         reference: f32,
         ray: Option<(ColliderHandle, SuspensionContact)>,
     ) -> Option<(ColliderHandle, SuspensionContact)> {
+        if self.shoulder && ray.as_ref().is_none_or(|(h, _)| {
+            self.colliders[*h].user_data != crate::loose_surface::Surface::Dirt as u128
+        }) {
+            return ray;
+        }
         let Some((support, hit)) = self.edge(wheel, ray.as_ref().map(|(_, c)| c.compression))
         else {
             return ray;

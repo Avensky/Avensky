@@ -278,6 +278,7 @@ fn pickup_tread_rolls_onto_a_step_before_the_mount_crosses_in_both_directions() 
             vehicle_collision_groups(false),
         ).unwrap();
         let probe = pickup_suspension::Footprint {
+            shoulder: false,
             body, query: &w.query_pipeline, bodies: &w.bodies, colliders: &w.colliders,
         };
         let (support, hit) = probe.edge(wheel, Some(ray.compression)).expect("rounded contact");
