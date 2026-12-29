@@ -1,0 +1,27 @@
+[
+  {
+    "url": "/models/world/garage_special.glb",
+    "sha256": "f4686f981e5c165d03a8bca20628654bb20db50db5cb91ce67e1a5c583d086ce",
+    "size": 1364240
+  },
+  {
+    "url": "/models/world/garage.glb",
+    "sha256": "4cf798d2ff4e98851de2a125ce43ebeebe63b245bd86203a17ca354f34635d6d",
+    "size": 4039124
+  },
+  {
+    "url": "/models/world/harbor-street-props.glb",
+    "sha256": "93caa00afa83d34ea7e7120edaf6fa3c6eb80ff1d308cd7c09716a79da1a279c",
+    "size": 271156
+  },
+  {
+    "url": "/models/world/m2-browning.glb",
+    "sha256": "6383ead9a033fa2110a8aecf7e2e9f5b8690fd2063bcd99b1830abd83b9c601e",
+    "size": 58336
+  },
+  {
+    "url": "/models/world/props/DowntownObj_Props.glb",
+    "sha256": "99ae1923fec942c80e107e5c256754e566f98f078e5f3f57c3ad422df13c9972",
+    "size": 90585184
+  }
+]
