@@ -43,8 +43,9 @@ function matches({ min, max }: Box3, [left, right, bottom, top, back, front]: nu
 // The Sport S shares one unindexed primitive between two round headlights
 // and two fender indicators. A 12 cm gap separates the pairs. Check every
 // triangle, both pairs' mirrored extents and their welded vertex counts.
-function sportProjectors(geometry: BufferGeometry, matrix: Matrix4) {
+export function sportProjectors(geometry: BufferGeometry, matrix: Matrix4) {
   const position = geometry.getAttribute("position"), point = new Vector3();
+  if (geometry.index || position?.itemSize !== 3 || position.count !== sportCover[1]) return;
   const groups = Array.from({ length: 4 }, () => ({
     bounds: new Box3(), vertices: new Set<string>(), count: 0,
   }));
