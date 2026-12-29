@@ -426,14 +426,17 @@ test('interpolated hub poses steer the brake once and keep rear articulation dur
   final.wheels[0].rotation=final.wheels[0].rotation.map(v=>-v);
   const history=new PhysicsInterpolationBuffer();
   const collider={nominal_wheel_center_y:nominal};
-  history.setSnapshot('test',{...initial,collider},{tick:1,received_at_ms:0});
-  history.setSnapshot('test',{...final,collider},{tick:2,received_at_ms:40});
+  // Two 60 Hz ticks per packet. Keep receipt and simulation clocks aligned
+  // here so the expected fraction is independent of the jitter buffer.
+  const interval=1000/30;
+  history.setSnapshot('test',{...initial,collider},{tick:2,simulation_time_s:0,received_at_ms:0});
+  history.setSnapshot('test',{...final,collider},{tick:4,simulation_time_s:1/30,received_at_ms:interval});
   for(let step=0;step<=16;step++){
     const u=step/16;
-    const pose=history.getInterpolated('test',0,40*u);
+    const pose=history.getInterpolated('test',0,interval*u);
     assert.ok(solve.sample(pose));
     const [fl,fr,rl,rr]=solve.hubs;
-    assert.ok(Math.abs(fl.travel-(.02+.06*u))<1e-5);
+    assert.ok(Math.abs(fl.travel-(.02+.06*u))<1e-5, 'front travel at '+step+' was '+fl.travel);
     assert.ok(Math.abs(fr.travel-(.05-.06*u))<1e-5);
     assert.ok(Math.abs(rl.travel-(-.12+.14*u))<1e-5);
     assert.ok(Math.abs(rr.travel-(.08-.04*u))<1e-5);
