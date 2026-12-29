@@ -1,4 +1,6 @@
-import { useCallback, useLayoutEffect, useRef } from "react";
+import { noteParkedDetail } from "./vehicleBrowsePolicy";
+import { warmGarageWorkshopWhenIdle } from "../heroes/loadGarageWorkshop";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Group } from "three";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
@@ -60,10 +62,15 @@ export function GarageParkedVehicle({ onFootprint }: { onFootprint?: (size: Gara
 
   useLayoutEffect(() => {
     if (vehicle) {
+      noteParkedDetail(vehicleModelUrl(model));
       Object.assign(boardingCar, vehicle.footprint);
       onFootprint?.(vehicle.footprint);
     }
-  }, [onFootprint, vehicle]);
+  }, [onFootprint, vehicle, model]);
+
+  useEffect(() => {
+    if (vehicle && !departure) return warmGarageWorkshopWhenIdle();
+  }, [vehicle, departure]);
 
   if (!vehicle) return null;
   return <group name="garage-parked-vehicle" userData={{ model, tier: "full", driverDoor: vehicle.driverDoor }}>

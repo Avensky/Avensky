@@ -15,3 +15,19 @@ export function loadGarageWorkshop() {
     throw error;
   });
 }
+
+/** Warm just the station UI during idle time. Explicit activation still owns retry. */
+export function warmGarageWorkshopWhenIdle() {
+  if (typeof window === "undefined" || loading) return;
+  const connection = (window.navigator as Navigator & { connection?: { saveData?: boolean } })?.connection;
+  if (connection?.saveData) return;
+  const warm = () => {
+    if (!document.hidden) void loadGarageWorkshop().catch(() => {});
+  };
+  if (typeof window.requestIdleCallback === "function") {
+    const id = window.requestIdleCallback(warm, { timeout: 2000 });
+    return () => window.cancelIdleCallback(id);
+  }
+  const id = window.setTimeout(warm, 1200);
+  return () => window.clearTimeout(id);
+}

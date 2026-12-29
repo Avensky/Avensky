@@ -8,7 +8,7 @@ import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import { useCharacterPreviewStore } from "../characters/characterPreviewStore";
 import { useBrzCabinStudio, useVehicleStudioStore } from "../heroes/vehicleStudioStore";
 import { useGarageDrive } from "./garageDriveStore";
-import { hasVehicleBrowseModel } from "./vehicleBrowsePolicy";
+import { hasVehicleBrowseModel, isParkedDetail, forgetParkedDetail } from "./vehicleBrowsePolicy";
 import { VehiclePreviewModel } from "./VehiclePreviewModel";
 import { VehicleReferencePreview } from "./VehicleReferencePreview";
 
@@ -25,6 +25,7 @@ function rememberDetail(path: string) {
   if (recentDetails.size > 2) {
     const eldest = recentDetails.values().next().value!;
     recentDetails.delete(eldest);
+    forgetParkedDetail(eldest);
     useAssetGLTF.clear(eldest);
   }
 }
@@ -55,9 +56,13 @@ export function StagedVehiclePreviewModel({ browse, unavailable, ...props }: Com
   browse: boolean;
   unavailable: ReactNode;
 }) {
-  const [detailed, setDetailed] = useState(!browse);
-  const [settled, setSettled] = useState(false);
   const { model, lods } = vehicleAssetDefinition(props.model);
+  const [detailed, setDetailed] = useState(() => !browse ||
+    (props.garageCameraAnchors === true && props.active !== false && isParkedDetail(model)));
+  const [settled, setSettled] = useState(false);
+  useLayoutEffect(() => {
+    if (detailed && isParkedDetail(model)) rememberDetail(model);
+  }, [detailed, model]);
   const police = props.model === "enforcer" || props.model === "interceptor";
   const exterior = hasVehicleBrowseModel(props.model) && lods.near && assetAvailable(lods.near);
   const medium = !exterior && !(police && assetAvailable(model)) && lods.medium && assetAvailable(lods.medium) ? lods.medium : null;
@@ -103,6 +108,7 @@ export function StagedVehiclePreviewModel({ browse, unavailable, ...props }: Com
     ) : reference}
     {requestFull && <AssetBoundary fallback={unavailable} onError={() => {
       useVehicleBrowsePreview.setState({ detailFailure: props.model });
+      forgetParkedDetail(model);
       if (assetAvailable(model)) useAssetGLTF.clear(model);
     }}>
       <Suspense fallback={null}>

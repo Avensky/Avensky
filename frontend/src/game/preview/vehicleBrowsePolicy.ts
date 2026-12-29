@@ -8,3 +8,12 @@ const BROWSE_MODELS = new Set<string>([
 export function hasVehicleBrowseModel(model: string) {
   return BROWSE_MODELS.has(model);
 }
+
+// Remember a path only after the full GLTF and the parked car have committed.
+// Retain no scene, appearance, GPU resource or character across screens.
+let parkedDetail: string | undefined;
+export function noteParkedDetail(path: string) { parkedDetail = path; }
+export function isParkedDetail(path: string) { return parkedDetail === path; }
+export function forgetParkedDetail(path: string) {
+  if (parkedDetail === path) parkedDetail = undefined;
+}

@@ -186,8 +186,8 @@ test('a compact chooser loads its only installed tier after the selection settle
   assert.equal(fixture.studio.getState().availableVehicle, 'brz');
 });
 
-test('the parked car and chooser share a canvas and Customize reuses the parked full model', async t => {
-  const fixture = await vehicleBrowserFixture();
+test('the chooser reuses the parked full model without loading an exterior', async t => {
+  const fixture = await vehicleBrowserFixture({ holdFleetModule: true });
   t.after(() => fixture.close());
   await fixture.renderParked();
   await fixture.ready(() => fixture.full.entries.has(full('brz')));
@@ -195,16 +195,24 @@ test('the parked car and chooser share a canvas and Customize reuses the parked 
   const scene = fixture.scene();
   assert.equal(scene.getObjectByName('garage-parked-vehicle')?.userData.tier, 'full');
   await fixture.render();
-  await fixture.ready(() => fixture.lod.entries.has(near('brz')));
+  const detailed = fixture.renderedAsset();
   assert.equal(fixture.scene(), scene);
   assert.equal(scene.getObjectByName('garage-parked-vehicle'), undefined);
-  await fixture.settle(near('brz'));
-  assert.equal(fleet(fixture)?.userData.tier, 'near');
-  assert.equal(fixture.browse.getState().visibleVehicle, 'brz');
-  await fixture.customize();
+  assert.equal(fixture.fleetModule.requests, 0);
+  assert.equal(detailed?.name, full('brz'));
   assert.equal(fixture.studio.getState().availableVehicle, 'brz');
-  assert.deepEqual(fixture.trace, [{ kind: 'full', url: full('brz') }, { kind: 'lod', url: near('brz') }]);
+  await fixture.customize();
+  assert.equal(fixture.renderedAsset(), detailed);
+  assert.deepEqual(fixture.trace, [{ kind: 'full', url: full('brz') }]);
   assert.equal(fixture.loadouts.getState().defaultHero, 'brz');
+  await fixture.back();
+  await fixture.select('camaro');
+  await fixture.ready(() => fixture.fleetModule.requests === 1);
+  await fixture.fleetModule.settle();
+  await fixture.ready(() => fixture.lod.entries.has(near('camaro')));
+  assert.deepEqual(fullRequests(fixture).map(row => row.url), [full('brz')]);
+  await fixture.settle(near('camaro'));
+  assert.equal(fixture.renderedAsset()?.name, near('camaro'));
 });
 
 test('full inspection promotes in the same scene and Customize reuses its detailed object', async t => {

@@ -1,3 +1,4 @@
+import { forgetParkedDetail } from "./vehicleBrowsePolicy";
 import { Component, useLayoutEffect, useState, type ReactNode } from "react";
 import { useThree } from "@react-three/fiber";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
@@ -37,6 +38,7 @@ function UnavailableGarageVehicle({ model, error }: { model: VehicleModelId; err
   useLayoutEffect(() => {
     // Clear only the unsuccessful request. A completed source remains cached
     // across garage departure and the world, and across ordinary cancellation.
+    forgetParkedDetail(vehicleModelUrl(model));
     if (!worldEntryFailure(error).reloadRequired) useAssetGLTF.clear(vehicleModelUrl(model));
     useGarageParking.getState().failVehicleLoad(error);
     invalidate();
