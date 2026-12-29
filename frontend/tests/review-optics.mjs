@@ -31,12 +31,21 @@ test("Wrangler lamp glass stays separate from window tint and restores the origi
 test("only measured WRX inserts lose baked emission, including across repeated use", () => {
   const root = new Group(), glow = new MeshStandardMaterial({ name: "Light Bulb", emissiveIntensity: 60 });
   const bulb = piece("projectors", glow, 140, 576), spare = piece("other", glow, 140, 579);
-  root.add(bulb, spare);
+  const lights = new MeshStandardMaterial({ name: "Small Lights", emissive: 0xffffff, emissiveIntensity: 35 });
+  const leds = piece("inner", lights, 580, 3360), other = piece("different", lights, 580, 3357);
+  const side = piece("marker", new MeshStandardMaterial({ name: "Side Light", emissiveIntensity: 5 }), 576, 864);
+  root.add(bulb, spare, leds, other, side);
   for (let i = 0; i < 2; i++) {
     const restore = prepareTrialSurfaces("review-wrx-sti-sti", root);
     assert.equal(bulb.material.emissiveIntensity, 0);
     assert.equal(spare.material.emissiveIntensity, 60);
+    assert.equal(leds.material.emissiveIntensity, .35);
+    assert.equal(leds.material.emissive.getHex(), 0xffffff);
+    assert.equal(other.material.emissiveIntensity, 35);
+    assert.equal(side.material.emissiveIntensity, 5);
     restore();
+    assert.equal(leds.material, lights);
+    assert.equal(lights.emissiveIntensity, 35);
     assert.equal(bulb.material, glow);
     assert.equal(glow.emissiveIntensity, 60);
   }

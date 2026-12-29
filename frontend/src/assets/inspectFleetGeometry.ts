@@ -45,7 +45,7 @@ const measured = new Map<string, [number, number, number, number]>([
 
 function checkCovers(scene: Group, id: string, covers: number, inserts: number) {
   const restore = prepareTrialSurfaces(id, scene);
-  let clear = 0, dark = 0;
+  let clear = 0, dark = 0, daytime = 0;
   try {
     scene.traverse(node => {
       if (!(node instanceof Mesh)) return;
@@ -55,9 +55,11 @@ function checkCovers(scene: Group, id: string, covers: number, inserts: number) 
             "Owner tint on a lamp cover");
           clear++;
         }
+        if (id === "review-wrx-sti-sti" && m.name === "Small Lights" && m.emissiveIntensity === .35) daytime++;
         if (m.userData.opticalInsert && m.emissiveIntensity === 0) dark++;
       }
     });
+    if (id === "review-wrx-sti-sti") ensure(daytime === 1, "WRX daytime strip brightness");
     ensure(clear === covers && dark === inserts, "Clear covers " + clear + "/" + covers + " · unlit inserts " + dark + "/" + inserts);
   } finally {
     restore();
