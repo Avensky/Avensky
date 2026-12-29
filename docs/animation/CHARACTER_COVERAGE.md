@@ -575,3 +575,10 @@ physical controls and live multiplayer still require separate validation.
 
 The audit covers the five resolver families above. Dialogue, NPC-only behavior,
 individual vehicle fits and gameplay interactions outside those resolvers require separate review.
+
+
+## Core Motion intake 01 · catalogued, retarget held
+
+The companion manifest core-motion-intake-01.json records the first Core Motion locomotion batch. The private receipt is the exact 193,623,800-byte MC_Core_Motion_SourceFiles.zip archive (SHA-256 6eac87b735dedf3bf1930568d5d1442f802a96016cd70380945718d6b4f0342e); no source bytes or private rig geometry are in Git. The AWS ZIP central directory contained 1,373 members. This batch selects the UE5 skeleton export for the Dorian/Vesper walk loop, walk start/stop, 90-degree start turns and standing 90/180-degree turns, retaining root-motion and NoRM alternatives without inventing resolver IDs.
+
+The batch is catalogued only: 60 exact members are listed, 0 retargeted, 0 fitted, 0 visually reviewed, 0 staging-published and 0 device-verified. The authorized execution environment was unavailable, so no playback, contact, drawing or garment claim is made. Sample's 126 named candidates remain queued; its member index did not contain a standard hero locomotion candidate for this pass. Next smallest test: run the existing retarget job against the two approved pilot rigs, compare root continuity/foot locks/wrist and elbow travel, then attach the actual take hashes before any resolver-ID replacement.
