@@ -6,7 +6,7 @@ import catalog from '../scripts/pending-fleet.json' with {type:'json'};
 import {collectApprovedPrivateAssets,stagingRelease} from '../scripts/staging-release.mjs';
 import {VEHICLE_ASSETS} from '../src/vehicles/assetCatalog.ts';
 import {BoxGeometry, Group, Matrix4, Mesh, Vector3} from 'three';
-import {createFrontRig} from '../src/vehicles/tools/bajaFrontRig.ts';
+import {createFrontRig,createStrokeSection} from '../src/vehicles/tools/bajaFrontRig.ts';
 import {normalizedWheels} from '../src/vehicles/tools/normalizedWheels.ts';
 import {stagingTestVehicles, stagingTestVehicle} from '../src/vehicles/stagingTestVehicles.ts';
 
@@ -243,5 +243,73 @@ test('front rig rejects invalid mounts and rolls back the entire corner on a sin
     assert.equal(rig.sample(d,0),false);
     assert.ok(rig.carrier.equals(new Matrix4()));
     assert.ok(rig.links.every(l=>l.motion.equals(new Matrix4())&&!l.visible&&l.stroke===0));
+  }
+});
+
+test('split arms keep both seats rigid while an attached damper follows the lower arm',()=>{
+  const near=(a,b)=>assert.ok(a.distanceTo(b)<1e-9);
+  const v=(...args)=>new Vector3(...args);
+  const identity=new Matrix4();
+  for(const sign of [-1,1]){
+    const hub=v(sign,0,0), inner=v(0,0,0), outer=v(sign,0,0);
+    const arm={inner,outer,insertRadius:.01,workingSpan:[.25,.65]};
+    const rig=createFrontRig(hub,[arm],{travel:[-.2,.2],yaw:[-.6,.6]});
+    const link=rig.links[0], section=link.section;
+    const foot=v(.8*sign,0,.05), top=v(.8*sign,1,.05);
+    const spring=createStrokeSection(top,foot,[.15,.8]);
+    arm.workingSpan[1]=0;
+    let compression=false,extension=false;
+    for(const height of [-.2,-.1,.1,.2,0]){
+      for(const yaw of [-.6,.6,0]){
+        assert.ok(rig.sample(height,yaw));
+        const tip=outer.clone().applyMatrix4(rig.carrier);
+        const axis=tip.clone().normalize();
+        assert.ok(!link.visible && link.insert.equals(identity));
+        near(section.transformPoint(inner,v()),inner);
+        near(section.transformPoint(outer,v()),tip);
+        near(section.transformPoint(v(sign*.25,0,0),v()),axis.clone().multiplyScalar(.25));
+        near(section.transformPoint(v(sign*.65,0,0),v()),tip.clone().addScaledVector(axis,-.35));
+        near(section.transformPoint(v(sign*.45,0,0),v()),axis.clone().multiplyScalar(.45+link.stroke/2));
+        const bottom=section.transformPoint(foot,v());
+        near(bottom,foot.clone().applyMatrix4(link.motion));
+        assert.ok(spring.sample(bottom));
+        near(spring.transformPoint(top,v()),top);
+        near(spring.transformPoint(foot,v()),bottom);
+        const end=foot.clone().add(v(0,.1,0));
+        spring.transformPoint(end,end);
+        assert.ok(Math.abs(end.distanceTo(bottom)-.1)<1e-9);
+        compression ||= top.distanceTo(bottom)<.95;
+        extension ||= top.distanceTo(bottom)>1.05;
+      }
+    }
+    assert.ok(compression&&extension);
+    assert.ok(section.anchored.equals(identity)&&section.movingEnd.equals(identity));
+    assert.ok(spring.anchored.equals(identity)&&spring.movingEnd.equals(identity));
+  }
+});
+
+test('a collapsed working span restores every link, including previously sampled sections',()=>{
+  const v=y=>new Vector3(0,y,0), I=new Matrix4();
+  for(const bad of [[0,.7],[.1,.1],[.7,.6],[.1,1],[NaN,.4],[.3,Infinity]]){
+    assert.throws(()=>createStrokeSection(v(0),v(1),bad),RangeError);
+  }
+  const link={inner:v(0),outer:v(1),insertRadius:.01};
+  const rig=createFrontRig(v(1),[{...link,workingSpan:[.1,.9]},link,
+    {...link,workingSpan:[.25,.5]}],{travel:[-.4,.4],yaw:[-.1,.1]});
+  for(const invalid of [-.25,-.3,NaN]){
+    assert.ok(rig.sample(.15,0));
+    assert.ok(rig.links[1].visible);
+    assert.equal(rig.sample(invalid,0),false);
+    assert.ok(rig.carrier.equals(I));
+    for(const item of rig.links){
+      assert.ok(item.motion.equals(I)&&item.insert.equals(I)&&item.stroke===0&&!item.visible);
+      if(item.section) assert.ok(item.section.transformPoint(v(.4),v(0)).equals(v(.4)));
+    }
+  }
+  const damper=createStrokeSection(v(0),v(1),[.1,.8]);
+  for(const y of [NaN,Infinity,-1,0]){
+    assert.ok(damper.sample(v(1.2)));
+    assert.equal(damper.sample(v(y)),false);
+    assert.ok(damper.anchored.equals(I)&&damper.movingEnd.equals(I));
   }
 });
