@@ -11,7 +11,7 @@
     code{font-size:.85rem;overflow-wrap:anywhere;color:#c1d6e7}
     button{background:#b4e7fa;color:#14202b;border:0;border-radius:.5rem;padding:.7rem 1rem;font:inherit;cursor:pointer}
     button:disabled{opacity:.55;cursor:wait}
-    #ninja-result,#driving-result,#detail-result{white-space:pre-line}
+    #ninja-result,#driving-result,#detail-result,#road-result{white-space:pre-line}
     [data-state=pass]{color:#96e4af}[data-state=fail]{color:#ffb5a8}
   </style>
 </head>
@@ -42,6 +42,11 @@
   <p>Compare steering, paint, glass and cutout edges in three views per vehicle. Reads up to 85 MB on demand. Use a desktop browser that supports textures at least 4268 pixels wide.</p>
   <button id="detail-fleet" disabled>Compare ZX-6R, Corvette and AE86</button>
   <output id="detail-result" aria-live="polite"></output>
+  <h2>Selective road textures</h2>
+  <p>M3 E46 M2 Motoring · WRX STI Spec C · Civic EK9 Spoon · Wrangler Rubicon 4xe · Wrangler Sport S</p>
+  <p>Compare original models with their driving versions across three views. Only selected images change to 1024 pixels. Reads up to 216 MB on demand.</p>
+  <button id="road-fleet" disabled>Compare road textures</button>
+  <output id="road-result" aria-live="polite"></output>
   <script type="module">
     import { deliveryModels, verifyStagingGlb, verifyStagingRevision } from "./src/assets/fleetDeliveryCheck.ts";
     import { assetReleaseId } from "./src/assets/runtimeAssets.ts";
@@ -63,10 +68,27 @@
       const drivingResult = document.querySelector("#driving-result");
       const detail = document.querySelector("#detail-fleet");
       const detailResult = document.querySelector("#detail-result");
+      const road = document.querySelector("#road-fleet");
+      const roadResult = document.querySelector("#road-result");
       function pending(value) {
-        button.disabled = normals.disabled = ninja.disabled = driving.disabled = detail.disabled = value;
+        button.disabled = normals.disabled = ninja.disabled = driving.disabled = detail.disabled = road.disabled = value;
       }
       pending(false);
+      road.onclick = async () => {
+        pending(true);
+        roadResult.dataset.state = "pending";
+        roadResult.textContent = "Preparing road texture comparison…";
+        try {
+          const { inspectFleetRoad } = await import("./src/assets/inspectFleetDriving.ts");
+          const passed = await inspectFleetRoad(commit, garage, line => { roadResult.textContent = line; });
+          roadResult.dataset.state = passed ? "pass" : "fail";
+        } catch {
+          roadResult.dataset.state = "fail";
+          roadResult.textContent = "Check your staging sign-in and reload in a desktop browser.";
+        } finally {
+          pending(false);
+        }
+      };
       detail.onclick = async () => {
         pending(true);
         detailResult.dataset.state = "pending";
