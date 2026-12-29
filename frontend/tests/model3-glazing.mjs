@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial } from "three";
-import { orderModel3Materials } from "../src/assets/model3MaterialOrder.ts";
+import { orderFleetMaterials } from "../src/assets/model3MaterialOrder.ts";
 import { applyTrialPaint } from "../src/vehicles/cosmetics/trialFinish.ts";
 import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
 
@@ -29,6 +29,10 @@ for (const base of [true, false]) {
     const face = piece(base ? "AL_UNCLASSIFIED_00129" : "Object_305", mirror, 224, 1200);
     const decoy = piece("trim", mirror, 224, 1200);
     const front = piece("AL_UNCLASSIFIED_00102", glass, 950, 5688);
+    if (!base) for (const mesh of [panel, face]) {
+      const count = mesh.geometry.attributes.position.count;
+      mesh.geometry.setAttribute("normal", new BufferAttribute(new Float32Array(count * 3), 3));
+    }
     root.add(panel, face, decoy);
     if (base) root.add(front);
     const restoreOther = prepareTrialSurfaces("review-miata-mx5-mx5", root);
@@ -51,6 +55,7 @@ for (const base of [true, false]) {
       assert.equal(m.opacity, 1);
       assert.ok(m.depthWrite && !m.transparent && !m.userData.cabinWindow);
       assert.equal(m.side, DoubleSide);
+      assert.equal(m.flatShading, base);
     }
     assert.equal(panel.material[0], roof);
     assert.ok(roof.userData.opaqueRoof && (!base || front.material.userData.opaqueRoof));
@@ -92,13 +97,13 @@ test("the standard Model 3 starts all texture dependencies once and preserves ma
         return new Promise(resolve => ready.push(resolve));
       },
     };
-    orderModel3Materials(parser, "v2");
+    orderFleetMaterials(parser, "v2");
     assert.equal(parser.loadMaterial, load);
     json.meshes.length = 182;
-    orderModel3Materials(parser, "v1");
+    orderFleetMaterials(parser, "v1");
     assert.equal(parser.loadMaterial, load);
     json.meshes.length = 183;
-    orderModel3Materials(parser, "v1");
+    orderFleetMaterials(parser, "v1");
     const done = Promise.all([7, 0, 3].map(i => parser.loadMaterial(i)));
     assert.equal(ready.length, 23);
     while (ready.length > 1) ready.pop()();
@@ -108,4 +113,47 @@ test("the standard Model 3 starts all texture dependencies once and preserves ma
     await done;
     assert.deepEqual(built, [7, 0, 3]);
   }
+});
+
+test("Tacoma orders the nine bound textures without loading its spare slot", async () => {
+  const reads = [];
+  const json = { meshes: Array(152), accessors: Array(846), bufferViews: Array(669),
+    materials: Array(24), images: Array(10), textures: Array(10) };
+  json.images[0] = { bufferView: 659 };
+  json.materials[4] = { name: "Clear polycarbonate lamp cover" };
+  json.materials[21] = { name: "Tire_Truck" };
+  const parser = { json, options: { path: "/__staging-assets/v1/models/staging-driving/" },
+    loadMaterial: async i => i, getDependency: async (_, i) => reads.push(i) };
+  orderFleetMaterials(parser, "v1");
+  assert.deepEqual(await Promise.all([parser.loadMaterial(4), parser.loadMaterial(2)]), [4, 2]);
+  assert.deepEqual(reads, [1,2,3,4,5,6,7,8,9]);
+});
+
+test("Miata owner tint is confined to the window behind the pop-up covers", () => {
+  const glass = new MeshStandardMaterial({ name: "RLA_miata_glass", transparent: true });
+  const pair = piece("combined", glass, 8650, 49788);
+  const tail = piece("tail", glass, 204, 1092);
+  const source = pair.geometry;
+  source.attributes.position.setY(0, -.14);
+  source.attributes.position.setY(1, 1.1);
+  source.index.array.fill(1, 23808, 25980);
+  const group = new Group();
+  group.add(pair, tail);
+  const release = prepareTrialSurfaces("review-miata-mx5-mx5", group);
+  assert.deepEqual(pair.geometry.groups.map(g => g.count), [47616, 2172]);
+  const [covers, window] = pair.material;
+  assert.ok(window.userData.cabinWindow);
+  window.opacity = .8;
+  for (const m of [covers, tail.material]) {
+    assert.ok(m.transparent && !m.depthWrite && !m.userData.cabinWindow && m.opacity <= .14);
+  }
+  release();
+  assert.equal(pair.material, glass);
+  assert.equal(tail.material, glass);
+  assert.equal(pair.geometry, source);
+  source.index.setX(44, 1);
+  const reset = prepareTrialSurfaces("review-miata-mx5-mx5", group);
+  assert.equal(pair.geometry, source);
+  assert.ok(pair.material.userData.cabinWindow);
+  reset();
 });
