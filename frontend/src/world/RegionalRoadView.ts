@@ -1,3 +1,4 @@
+import { bayColors } from "./bayColors.ts";
 import type { BufferGeometry } from "three";
 
 type SectorLayer = { layer: number; geometry: BufferGeometry };
@@ -9,7 +10,8 @@ function rgba(r: number, g: number, b: number) {
   return littleEndian ? (255 << 24 | b << 16 | g << 8 | r) >>> 0 : (r << 24 | g << 16 | b << 8 | 255) >>> 0;
 }
 
-const surfaceColors = [[0, 0, 0], [153, 140, 107], [77, 87, 91], [239, 234, 208], [245, 192, 83], [143, 142, 93], [51, 118, 134]];
+const surfaceColors = [[0, 0, 0], [153, 140, 107], [77, 87, 91], [239, 234, 208], [245, 192, 83], [143, 142, 93], [51, 118, 134],
+  ...bayColors.map(c => [c >> 16, (c >> 8) & 255, c & 255])];
 const background = rgba(30, 45, 46);
 const tiltSin = .40;
 const tiltCos = Math.sqrt(1 - tiltSin*tiltSin);
@@ -42,7 +44,7 @@ function prepare(geometry: BufferGeometry, layer: number) {
     const length = Math.hypot(nx, ny, nz) || 1;
     // Fixed world light makes the two sides of a graded bank readable during turns.
     const light = (nx * -.47 + ny * .78 + nz * .41) * (ny < 0 ? -1 : 1) / length;
-    const shade = layer <= 2 || layer === 5 ? .73 + .29 * light : 1;
+    const shade = layer <= 2 || layer === 5 || layer >= 7 ? .73 + .29 * light : 1;
     colors[i] = rgba(Math.round(r*shade), Math.round(g*shade), Math.round(b*shade));
   }
   return { coords, faces, colors, minX, maxX, minY, maxY, minZ, maxZ, projected: new Float32Array(2 * points.count) };

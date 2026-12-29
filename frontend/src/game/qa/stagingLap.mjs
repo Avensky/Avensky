@@ -1,3 +1,4 @@
+import { inspectPavement } from "./installedPavement.mjs";
 // Normal signed-in staging Free Drive. Geometry is an operator-supplied private file.
 const RELEASE = Object.freeze({
   manifest: '46e8f286c2ce06a270cd74ee6e7d72558b2b0fc2e02d8cf914942291614dddcf',
@@ -142,6 +143,9 @@ function connection(signal) {
 const approvedLimits = [20, 62];
 async function verify(driver, world, release=RELEASE, expectedLimit) {
   const receipt = await driver.request('regional_installation_get',{world_id:world});
+  return verifyReceipt(receipt,world,release,expectedLimit);
+}
+function verifyReceipt(receipt, world, release, expectedLimit) {
   check(receipt.world_id === world && receipt.main_world_id === world &&
     receipt.map_revision === release.mapRevision && receipt.native?.source === 'regional_mixed' &&
     receipt.native.manifest_sha256 === release.manifest && receipt.native.collision_sha256 === release.collision &&
@@ -292,9 +296,42 @@ function worldInspection(state) {
   };
 }
 
+// Only an admitted client can request the installed collision overview.
+// A temporary admission is released before optional visual downloads.
+async function inspectRoads(driver, first, summary, signal) {
+  const world = summary.regionalWorldId;
+  check(world && world === summary.mainWorldId && summary.map === "binational_practice" &&
+    summary.listed && summary.locked === false && summary.mode === null &&
+    first.profile?.id && first.profile.active_character_id, "Select the active regional Free Drive room and character first.");
+  const ticket = crypto.randomUUID();
+  let receipt, identity, temporary = false;
+  try {
+    if (summary.currentWorldId !== world) {
+      const joined = await driver.request("world_join",{world_id:world,garage_departure:ticket});
+      temporary = joined?.garage_departure === ticket && joined.world_id === world;
+      check(joined?.world_id === world && joined.map === summary.map, "Unexpected Free Drive destination.");
+    }
+    receipt = await driver.request("regional_installation_get",{world_id:world,road_overview:true});
+    check(receipt?.map === summary.map && receipt.profile_id === first.profile.id,
+      "The signed-in room changed. Check the room again.");
+    const release = receipt.native?.manifest_sha256 === RELEASE.manifest ? RELEASE : POINT_LOMA.release;
+    identity = verifyReceipt(receipt,world,release);
+  } finally {
+    if (temporary) await driver.request("garage_departure_finish",{world_id:world,garage_departure:ticket,entered:false});
+  }
+  const pavement = inspectPavement(receipt.road_overview);
+  try {
+    pavement.widths = await (await import("./measureBayCuts.ts")).measureBayCuts(receipt,signal);
+  } catch {
+    pavement.widths = ["Road width samples unavailable."];
+  }
+  signal?.throwIfAborted();
+  return {...summary,pavement:{...pavement,identity}};
+}
+
 // Read exclusively by default. The optional selection is limited to the same signed
 // operator, career and unassigned regional entry just reviewed in this tab.
-export async function inspectStagingWorld({signal,expectedWorldId}={}) {
+export async function inspectStagingWorld({signal,expectedWorldId,checkPavement=false}={}) {
   check(!busy,'A staging game operation is already running.');
   check(!signal?.aborted,'Staging inspection stopped.');
   busy=true;
@@ -305,6 +342,10 @@ export async function inspectStagingWorld({signal,expectedWorldId}={}) {
     driver=connection(signal);
     const first=(driver.latest.get('social_state') || await driver.next(p=>p.type==='social_state')).data;
     const summary=worldInspection(first);
+    if(checkPavement) {
+      check(expectedWorldId===undefined,"Check the installed road separately from main world selection.");
+      return await inspectRoads(driver,first,summary,signal);
+    }
     if(expectedWorldId===undefined) {
       if(summary.eligible) inspectedSelection={world:summary.regionalWorldId,account:first.profile.id,career:first.profile.active_character_id};
       return summary;

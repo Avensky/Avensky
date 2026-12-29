@@ -1,6 +1,7 @@
 import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
 import { terrainPatch, validateTerrain } from "../document/terrainGrid.ts";
 import { bayLaneProfiles } from "./bayLaneProfiles.ts";
+import { placeApproachFixtures, type StreetApproaches } from "./bayStreetFixtures.ts";
 
 export type BayRoadInput = {
   id: string;
@@ -11,6 +12,8 @@ export type BayRoadInput = {
   leftShoulders?: number[];
   rightShoulders?: number[];
   startStation?: number;
+  // Authored inbound endpoints only, never inferred from an ordinary bend.
+  controls?: StreetApproaches;
 };
 
 const distance = (a: V3, b: V3) => Math.hypot(b[0] - a[0], b[2] - a[2]);
@@ -38,6 +41,10 @@ export function generateBayRoad(input: BayRoadInput) {
     });
   }
   const left = shoulders(input.leftShoulders), right = shoulders(input.rightShoulders);
+  if (input.controls !== undefined && (profile !== "localStreet" ||
+      [...left, ...right].some(w => w !== spec.shoulder))) {
+    throw Error("Use the two-lane local street with standard shoulders for approach controls.");
+  }
   const stations = [startStation];
   const normals = guide.slice(1).map((p, i) => {
     const a = guide[i], length = distance(a, p);
@@ -130,6 +137,12 @@ export function generateBayRoad(input: BayRoadInput) {
   }
   for (let i = 1; i < forward + backward; i++) {
     if (i !== backward) paint("dash-" + i, i * laneWidth + (i > backward ? median : 0), false, true);
+  }
+  if (input.controls !== undefined) {
+    // Each arm uses its own directed ribbon. The backward lane arrives at
+    // the guide start, the forward lane at the guide end.
+    objects.push(...placeApproachFixtures(id, input.controls, guide, lanes, (i, side, fraction) =>
+      offset(i, edge[i] + (side === "start" ? 0 : split + median) + fraction * laneWidth, .022)));
   }
   return { objects, lanes, endStation: stations.at(-1)! };
 }

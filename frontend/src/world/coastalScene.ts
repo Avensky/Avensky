@@ -8,7 +8,7 @@ type Builder = typeof import("./regionalBackdrop.ts").buildBackdrop;
 export function coastalScene(
   signal: AbortSignal, sectors: ReadonlyMap<string, Layer[]>,
   display?: (key: string, layers: Layer[]) => void,
-  load = async (): Promise<Builder> => (await import("./regionalBackdrop.ts")).buildBackdrop,
+  load = async (): Promise<Builder> => (await import("./baySurroundings.ts")).baySurroundings,
 ) {
   let build: Builder | undefined, current: Layer[] = [];
   let lastX = NaN, lastZ = NaN, lastUpdate = -Infinity, dirty = true;

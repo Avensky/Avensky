@@ -1,3 +1,4 @@
+import { bayLaneProfiles } from "../worldBuilder/roads/bayLaneProfiles.ts";
 import { BufferGeometry, Float32BufferAttribute } from "three";
 
 type Layer = { layer: number; geometry: BufferGeometry };
@@ -11,7 +12,7 @@ const width = (s: Span) => s.hi - s.lo;
 
 // Slice only the asphalt triangles. Keep gaps and stacked decks separate, even
 // when a lower road runs directly beneath a bridge. Units are world metres.
-function sections(roads: Layer[], east: boolean): Rows {
+export function sections(roads: Layer[], east: boolean): Rows {
   const cuts = new Map<number, Span[]>();
   for (const { geometry } of roads) {
     const p = geometry.getAttribute("position"), index = geometry.getIndex();
@@ -108,7 +109,87 @@ function roadWidth(a: Band, b: Band, distance: number) {
   return (width(a) + width(b)) / (2 * Math.hypot(1, (center(b) - center(a)) / distance));
 }
 
-function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[], markings: Rows) {
+// Approximate search windows only, centred on the I-5 Palm control
+// (-117.08720, 32.58336) and west SR-54 control (-117.10401, 32.65065)
+// in sanDiegoFreeways.json. Convert as in regionalRelief, in 1:1 metres.
+// These windows restrict estimates. They never position or create a road.
+function interchange(x: number, z: number) {
+  if (Math.abs(x - 7092) < 640 && Math.abs(z - 14712) < 640) return "palm";
+  if (Math.abs(x - 5521) < 800 && Math.abs(z - 7252) < 800) return "sweetwater";
+  return null;
+}
+
+// SR-75 reference (not draft) cuts from silver-strand-geographic-realignment.md
+// at 9559a36d. Invert review-silver-strand.py project(), then use the same
+// local frame as regionalRelief. The 160 m search margin is one sector.
+// Never place pavement on these interpolated positions.
+const strandCuts = [[-372,4812], [1162,7220], [2220,9628], [2982,12035], [3476,12356], [3989,14442]];
+const i5Cuts = [[5254,6470], [6684,10849], [7092,14712]];
+
+function corridorSlope(cuts: number[][], x: number, z: number) {
+  for (let i = 1; i < cuts.length; i++) {
+    const [ax, az] = cuts[i - 1], [bx, bz] = cuts[i];
+    if (z < az || z > bz) continue;
+    const slope = (bx - ax) / (bz - az);
+    if (Math.abs(x - ax - slope * (z - az)) <= 160) return slope;
+  }
+  return null;
+}
+
+export function onStrand(x: number, z: number) {
+  return corridorSlope(strandCuts, x, z) !== null;
+}
+
+function paintSite(x: number, z: number, east: boolean, slope: number): keyof typeof profiles | "strand" | "main" | "uncertain" | null {
+  const junction = interchange(x, z);
+  if (junction) return junction;
+  const strand = corridorSlope(strandCuts, x, z);
+  const heading = east ? Math.atan2(1, slope) : Math.atan(slope);
+  if (strand !== null && Math.abs(heading - Math.atan(strand)) < .5) {
+    // The published audit has multiple crossings at its Z=1260 cut.
+    if (Math.abs(z - 10108) < 100) return "uncertain";
+    return "strand";
+  }
+  const i5 = corridorSlope(i5Cuts, x, z);
+  if (!east && i5 !== null && Math.abs(slope - i5) < .4) return z > i5Cuts[1][1] ? "link" : "main";
+  return null;
+}
+
+const { i5Link, palmNorthFlyover, i5Through, i5Auxiliary, i5Taper, sr54Through, sr54Feed, sr54Taper } = bayLaneProfiles;
+const profiles = {
+  palm: [palmNorthFlyover, i5Link],
+  link: [i5Link],
+  sweetwater: [i5Through, i5Auxiliary, i5Taper, sr54Through, sr54Feed, sr54Taper],
+};
+
+// A 17.9 m cut can hold either three or four through lanes. Look for
+// the actual longitudinal mesh cuts at BOTH shoulders and every divider
+// through the whole sample, including above and below the current row.
+// A single transverse slice can mistake a triangle diagonal for a seam.
+function matchedDividers(site: keyof typeof profiles, bands: Band[], factor: number) {
+  const first = bands[0];
+  const w = width(first) / factor;
+  let match: number[] | undefined;
+  for (const spec of profiles[site]) {
+    if (spec.shoulder !== null && Math.abs(w - spec.width) > .08) continue;
+    const span = spec.forward * spec.laneWidth;
+    for (const start of first.spans) {
+      const offset = (start.hi - first.lo) / factor;
+      const right = w - offset - span;
+      if (Math.min(offset, right) < .15 || Math.max(offset, right) > 5.5) continue;
+      if (spec.shoulder !== null && Math.abs(offset - spec.shoulder) > .04) continue;
+      const cuts = Array.from({length: spec.forward + 1}, (_, i) => offset + i * spec.laneWidth);
+      if (!bands.every(b => !b.overlap && Math.abs(width(b) / factor - w) < .08 &&
+        cuts.every(c => b.spans.some(s => Math.abs((s.hi - b.lo) / factor - c) < .035)))) continue;
+      const interior = cuts.slice(1, -1);
+      if (match && (match.length !== interior.length || match.some((c, i) => Math.abs(c - interior[i]) > .035))) return [];
+      match = interior;
+    }
+  }
+  return match ?? [];
+}
+
+function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[], markings: Rows, coastal: boolean) {
   function nearby(row: number, a: Band, reach: number) {
     return rows.get(row)?.find(b => Math.abs(center(a) - center(b)) <= reach &&
       Math.abs(width(a) - width(b)) <= 1.4 && Math.abs(a.left - b.left) < reach * .38);
@@ -176,6 +257,56 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
       if (east) out.push(...l, ...h, ...nextL, ...h, ...nextH, ...nextL);
       else out.push(...l, ...nextL, ...h, ...h, ...nextL, ...nextH);
     };
+    const phase = ((r % 10) + 10) % 10;
+    const site = coastal && paintSite(east ? r : center(a), east ? center(a) : r, east, slope);
+    if (site === "strand" || site === "main") {
+      const spec = site === "strand" ? bayLaneProfiles.strand : i5Through;
+      // Demand aligned pavement of the registered width across eight
+      // consecutive cuts. A merge, taper, other deck or end cap breaks it.
+      const aligned = (start: Band) => {
+        let count = 0;
+        for (const direction of [1, -1]) {
+          for (let d = direction === 1 ? 0 : -1; count < 8; d += direction) {
+            const sample = rows.get(r + d)?.find(s =>
+              !s.overlap && Math.abs(center(s) - center(start) - d * slope) < .12 &&
+              Math.abs(s.left - start.left) < .75 && Math.abs(width(s) / factor - spec.width) < .08);
+            if (!sample) {
+              if (d === 0 || d === 1) return false;
+              break;
+            }
+            count++;
+          }
+        }
+        return count >= 8;
+      };
+      if (aligned(a)) {
+        if (site === "strand") {
+          // One shared deck. The separate bike path is outside the pavement.
+          const { median, shoulder, laneWidth } = bayLaneProfiles.strand;
+          for (const sign of [-1, 1]) {
+            stripe(white, .5, sign * (spec.width / 2 - shoulder - .09));
+            stripe(yellow, .5, sign * (median / 2 + .1));
+            if (phase < 3) stripe(white, .5, sign * (median / 2 + laneWidth));
+          }
+          continue;
+        }
+        // Mainline only. The opposing half establishes the median side.
+        // Never infer that side from a single ramp or the Palm link.
+        const pair = bands.filter(s => s !== a && Math.abs(s.left - a.left) < .9 &&
+          Math.abs(center(s) - center(a)) / factor > spec.width &&
+          Math.abs(center(s) - center(a)) / factor < spec.width + 12 && aligned(s));
+        if (pair.length === 1) {
+          const inside = Math.sign(center(pair[0]) - center(a));
+          const boundary = spec.width / 2 - spec.shoulder - .09;
+          stripe(yellow, .5, inside * boundary);
+          stripe(white, .5, -inside * boundary);
+          if (phase < 3) for (let i = 1; i < spec.forward; i++) {
+            stripe(white, .5, (i - spec.forward / 2) * spec.laneWidth);
+          }
+          continue;
+        }
+      }
+    }
     stripe(white, 0, .26);
     stripe(white, 1, -.26);
     // Keep the shoulders on a taper, but don't fan out guessed dividers
@@ -184,8 +315,16 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
     const approach = prior ? roadWidth(prior, a, 3) : w;
     const departure = after ? roadWidth(b, after, 3) : w;
     if (Math.max(w, approach, departure) - Math.min(w, approach, departure) > .18) continue;
+
+    if (site) {
+      // Keep tapered or ambiguous ramps clear of guessed double yellows
+      // and guessed lane counts. Native paint always wins via covered.
+      if (site !== "strand" && site !== "main" && site !== "uncertain" && phase < 3 && prior && after) {
+        for (const cut of matchedDividers(site, [a, b, prior, after], factor)) stripe(white, 0, cut);
+      }
+      continue;
+    }
     const previous = laneWidths.get(a) ?? w;
-    const phase = ((r % 10) + 10) % 10;
     const continuingDash = phase > 0 && phase < 3;
     const stable = continuingDash || Math.abs(previous - w) <= .4 ? previous : w;
     laneWidths.set(b, stable);
@@ -201,7 +340,7 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
 
 // Called once per decoded sector, never on a driving frame. Both renderers
 // consume the same palette (1 ground, 2 asphalt, 3 white, 4 yellow).
-export function finishPavement(layers: Layer[]) {
+export function finishPavement(layers: Layer[], coastal = false) {
   const roads = layers.filter(l => l.layer === 2);
   if (!roads.length) return layers;
   const north = sections(roads, false);
@@ -210,8 +349,8 @@ export function finishPavement(layers: Layer[]) {
   // Decoded paint is indexed. Already composed estimates are triangle lists.
   if (paint.some(l => !l.geometry.getIndex())) return layers;
   const white: number[] = [], yellow: number[] = [];
-  paintRuns(north, false, white, yellow, sections(paint, false));
-  paintRuns(sections(roads, true), true, white, yellow, sections(paint, true));
+  paintRuns(north, false, white, yellow, sections(paint, false), coastal);
+  paintRuns(sections(roads, true), true, white, yellow, sections(paint, true), coastal);
   for (const [i, vertices] of [white, yellow].entries()) {
     if (!vertices.length) continue;
     const geometry = new BufferGeometry();

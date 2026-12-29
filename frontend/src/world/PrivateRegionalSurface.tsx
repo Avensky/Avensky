@@ -1,6 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { bayColors } from "./bayColors";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { admittedSurfaces } from "../reviews/driveFrame";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
+import { bindPrivateSurfaceEntry } from "../game/modes/tools/worldEntryReadiness";
+import { useSocialStore } from "../store/social/socialStore";
 import { DoubleSide, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import { stagingAssetsEnabled } from "../assets/runtimeAssets";
 import { requestSocial } from "../net/socialClient";
@@ -10,7 +13,9 @@ import { readSurface, streamRoadSectors } from "./roadViewSurface";
 
 const pin = import.meta.env.VITE_PRIVATE_REGIONAL_SURFACE_SHA256;
 
-function Stream({ manifest }: { manifest: SurfaceManifest }) {
+type SectorReady = (x: number, z: number) => boolean;
+
+function Stream({ manifest, ready }: { manifest: SurfaceManifest; ready: RefObject<SectorReady | null> }) {
   const group = useRef<Group>(null);
   const cameraPosition = useRef(new Vector3());
   const update = useRef<((x: number, z: number) => void) | null>(null);
@@ -18,11 +23,15 @@ function Stream({ manifest }: { manifest: SurfaceManifest }) {
     const root = group.current;
     if (!root) return;
     const materials = [new MeshStandardMaterial({color: "#bba984"}),
-      new MeshStandardMaterial({color: "#414647", polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}),
+      new MeshStandardMaterial({color: "#414647", side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}),
       new MeshStandardMaterial({color: "#e9e6cd", roughness: 1, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}),
       new MeshStandardMaterial({color: "#e4b638", roughness: 1, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}),
       new MeshStandardMaterial({color: "#989563", roughness: 1}),
-      new MeshStandardMaterial({color: "#367a89", roughness: .47})];
+      new MeshStandardMaterial({color: "#367a89", roughness: .47}),
+      ...bayColors.map(color => new MeshStandardMaterial({
+        color, side: DoubleSide, roughness: .88,
+        emissive: color === 0xffeab1 ? color : 0, emissiveIntensity: .65,
+      }))];
     const life = new AbortController();
     const loaded = new Map<string, Mesh[]>();
     const road = streamRoadSectors(manifest, life.signal, (key, layers) => {
@@ -33,6 +42,7 @@ function Stream({ manifest }: { manifest: SurfaceManifest }) {
       root.add(...meshes);
       loaded.set(key, meshes);
     });
+    ready.current = road.ready;
     let lastUpdate = -Infinity;
     update.current = (x, z) => {
       const now = performance.now();
@@ -41,11 +51,12 @@ function Stream({ manifest }: { manifest: SurfaceManifest }) {
       road.update(x, z);
     };
     return () => {
+      ready.current = null;
       update.current = null;
       life.abort();
       materials.forEach(material => material.dispose());
     };
-  }, [manifest]);
+  }, [manifest, ready]);
   useFrame(({camera}) => {
     const p = camera.getWorldPosition(cameraPosition.current);
     update.current?.(p.x, p.z);
@@ -59,7 +70,18 @@ export function PrivateRegionalSurface({ map, visible }: { map: MapSnapshot; vis
 
 function AdmittedSurface({ map }: { map: MapSnapshot }) {
   const world = map.combat_world_id, revision = map.map_revision;
-  const [manifest, setManifest] = useState<SurfaceManifest | null>(null);
+  const scene = useThree(state => state.scene);
+  const regionalMain = useSocialStore(({ view }) => world != null &&
+    view?.regional_world_id === world && view.main_world_id === world);
+  const ready = useRef<SectorReady | null>(null);
+  // null waits for verification or a retry. A different native provider
+  // owns its own presentation and has no private road sectors to wait for.
+  const [manifest, setManifest] = useState<SurfaceManifest | null | false>(null);
+  useLayoutEffect(() => {
+    if (!regionalMain || !revision || map.regional_manifest || manifest === false) return;
+    return bindPrivateSurfaceEntry(scene, map, (x, z) =>
+      manifest?.map_revision === revision && ready.current?.(x, z) === true);
+  }, [scene, map, regionalMain, revision, manifest]);
   useLayoutEffect(() => {
     if (!manifest || manifest.map_revision !== map.map_revision) return;
     admittedSurfaces.set(map, manifest);
@@ -74,8 +96,10 @@ function AdmittedSurface({ map }: { map: MapSnapshot }) {
       try {
         const receipt = await requestSocial("regional_installation_get", {world_id: world});
         if (controller.signal.aborted) return;
+        if (receipt.world_id !== world || receipt.map !== map.map_id || receipt.map_revision !== revision)
+          throw Error("The regional installation changed");
         if ((receipt.native as {source?: string})?.source !== "regional_mixed") {
-          setManifest(null);
+          setManifest(false);
           return;
         }
         const selected = selectSurfacePin(pin, receipt, world!, revision!);
@@ -101,5 +125,5 @@ function AdmittedSurface({ map }: { map: MapSnapshot }) {
     void enter();
     return () => { controller.abort(); clearTimeout(timer); };
   }, [map.map_id, world, revision]);
-  return manifest && manifest.map_revision === revision ? <Stream manifest={manifest} /> : null;
+  return manifest && manifest.map_revision === revision ? <Stream manifest={manifest} ready={ready} /> : null;
 }

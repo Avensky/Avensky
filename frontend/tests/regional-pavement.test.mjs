@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BufferGeometry, Float32BufferAttribute } from "three";
-import { finishPavement } from "../src/world/regionalPavement.ts";
+import { finishPavement, onStrand } from "../src/world/regionalPavement.ts";
 
 function strip(layer, minX, maxX, minZ, maxZ, h = 0, grade = 0) {
   const geometry = new BufferGeometry();
@@ -168,4 +168,94 @@ test("a bend with constant lane width keeps dividers through a change of heading
   for (const row of [30,40,50]) {
     assert.ok(paint.some(([x,,z]) => z === row && Math.abs(Math.hypot(x,z)-100) < 6));
   }
+});
+
+function bayRibbon(x, z, widths, y = 0, grade = 0) {
+  const result = [];
+  for (const width of widths) {
+    result.push(strip(2, x, x + width, z, z + 100, y - z * grade, grade));
+    x += width;
+  }
+  return result;
+}
+
+function estimatedStripes(layers, x, z) {
+  const result = finishPavement(layers, true);
+  const lines = new Set();
+  for (const part of result.filter(p => p.layer >= 3 && !p.geometry.getIndex())) {
+    const positions = points(part);
+    for (let i = 0; i < positions.count; i += 6) {
+      if (positions.getZ(i) !== z) continue;
+      const middle = (positions.getX(i) + positions.getX(i + 2)) / 2 - x;
+      lines.add(Math.round(middle * 100) / 100);
+    }
+  }
+  return [...lines].sort((a,b) => a - b);
+}
+
+test("Palm and Sweetwater require repeated lane and shoulder cuts, not just a wide surface", () => {
+  const cases = [
+    [7092,14700,[.65,3.65,3.65,1.35],[4.3]],
+    [7092,14700,[3.45,3.65,3.65,3.65,3.5],[7.1,10.75]],
+    [5521,7250,[1.65,3.65,3.65,3.65,3.65,1.65],[5.3,8.95,12.6]],
+    [5521,7250,[3,3.65,3.65,3],[6.65]],
+    [5521,7250,[3,3.65,3.65,3.65,3.65,3.65,3.65,3],[6.65,10.3,13.95,17.6,21.25]],
+  ];
+  // The wide shoulder also fits a lane. Two different lane inventories
+  // match these seams, so the fallback must leave the interior clear.
+  const ambiguous = bayRibbon(7092,14700,[5.3,3.65,3.65,3.65,1.65]);
+  assert.deepEqual(estimatedStripes(ambiguous,7092,14720),[.26,17.64]);
+  for (const [x,z,widths,expected] of cases) {
+    const w = widths.reduce((sum,v) => sum + v, 0);
+    const edges = [.26, Math.round((w - .26) * 100) / 100];
+    const roads = bayRibbon(x,z,widths,5,.035);
+    const before = roads.map(r => points(r).array.slice());
+    assert.deepEqual(estimatedStripes(roads,x,z+20),[edges[0],...expected,edges[1]]);
+    assert.ok(roads.every(p => p.layer !== 4));
+    assert.deepEqual(roads.slice(0,widths.length).map(r => points(r).array),before);
+    assert.deepEqual(estimatedStripes(bayRibbon(x,z,[w]),x,z+20),edges);
+  }
+});
+
+test("the registered upper ramp keeps native paint separate from the lower approach", () => {
+  const surface = bayRibbon(7092,14700,[9],1);
+  const upper = bayRibbon(7092,14700,[.65,3.65,3.65,1.05],9);
+  const mark = strip(3,7096.2,7096.4,14700,14800,9.025);
+  const layers = [...surface,...upper,mark];
+  assert.deepEqual(estimatedStripes(layers,7092,14720),[.26,8.74]);
+  assert.ok(layers.includes(mark));
+  assert.ok(!layers.some(p => p.layer === 4));
+  const otherFrame = finishPavement(bayRibbon(7092,14700,[9]));
+  assert.ok(otherFrame.some(p => p.layer === 4));
+});
+
+test("the 19 m shared Strand has two lanes per direction and a painted median on the measured grade", () => {
+  const x = 2220, z = 9620;
+  assert.ok(onStrand(x,z));
+  assert.equal(onStrand(6100,z),false);
+  const layers = bayRibbon(x,z,[19],2,.04);
+  assert.deepEqual(estimatedStripes(layers,x,z+20),[2.49,5.75,9,10,13.25,16.51]);
+  const yellow = points(layers.find(p => p.layer === 4));
+  for (let i=0; i<yellow.count; ++i) {
+    assert.ok(Math.abs(Math.abs(yellow.getX(i)-x-9.5)-.5)<.08);
+    assert.ok(Math.abs(yellow.getY(i)-2-.025-.04*(yellow.getZ(i)-z))<.001);
+  }
+  assert.deepEqual(estimatedStripes(bayRibbon(x,z,[18]),x,z+20),[.26,17.74]);
+  assert.deepEqual(estimatedStripes(bayRibbon(2370,10080,[19]),2370,10100),[.26,18.74]);
+  const mark = strip(3,x+3,x+3.15,z,z+100,.025);
+  assert.deepEqual(estimatedStripes([...bayRibbon(x,z,[19]),mark],x,z+20),[]);
+});
+
+test("a paired I-5 mainline gets two median edges and four lanes each way, unlike the Palm link", () => {
+  const x = 6030, z = 8900;
+  const pair = (x,z,y) => [...bayRibbon(x,z,[17.9]),...bayRibbon(x+21,z,[17.9],y)];
+  const main = pair(x,z,0);
+  assert.deepEqual(estimatedStripes(main,x,z+20),[1.74,5.3,8.95,12.6,16.16,22.74,26.3,29.95,33.6,37.16]);
+  const yellow = points(main.find(p => p.layer === 4));
+  for (let i=0; i<yellow.count; ++i) {
+    assert.ok(Math.abs(yellow.getX(i)-x-16.16)<.08 || Math.abs(yellow.getX(i)-x-22.74)<.08);
+  }
+  const edges = [.26,17.64,21.26,38.64];
+  assert.deepEqual(estimatedStripes(pair(x,z,7),x,z+20),edges);
+  assert.deepEqual(estimatedStripes(pair(6830,12500,0),6830,12520),edges);
 });
