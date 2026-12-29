@@ -5,6 +5,7 @@ import { usePersonalGarage } from "../../store/social/personalGarage";
 import { useUIStore } from "../../store/menus/uiStore";
 import { MAIN_MENU_ITEMS } from "../menus/menuItems";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
+import { focusGarageMenuMarker } from "./garageMenuMarkers";
 import { garageMenuLandmarks } from "./garageMenuLandmarks";
 import { garageParkingPose, garageParkingFootprint } from "./garageParkingCamera";
 import { useGarageParking } from "./garageParkingStore";
@@ -66,7 +67,10 @@ export function useGarageWalk(pivot: RefObject<Group | null>, walker?: GarageWal
         const reach = car ? Math.max(2, garageParkingFootprint.width / 2 + 1.05) : 1.85;
         if (separation < reach && separation < best) { best = separation; nearest = index; }
       }
-      if (walker.approach(nearest)) useUIStore.getState().setActiveMenuIndex(nearest);
+      if (walker.approach(nearest)) {
+        useUIStore.getState().setActiveMenuIndex(nearest);
+        focusGarageMenuMarker(MAIN_MENU_ITEMS[nearest].id);
+      }
     }
     invalidate();
   }, -2);

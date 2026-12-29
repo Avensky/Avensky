@@ -240,6 +240,27 @@ test("manual garage controls share camera and park actions without confusing bra
         await key("KeyA", false);
       } finally { release(); }
     });
+
+    await t.test("walking up to Vehicle transfers Enter from Enter World without activating either on approach", async () => {
+      const { focusGarageMenuMarker, registerGarageMenuMarker } = await load("game/preview/garageMenuMarkers.ts");
+      const { newGarageWalker } = await load("game/preview/garageWalk.ts");
+      const { GameButton } = await load("components/GameButton.tsx");
+      const opened = [];
+      const station = id => h("div", { ref: node => registerGarageMenuMarker(id, node) },
+        h(GameButton, { "aria-label": id, variant: "custom", onPress: () => opened.push(id) }, id));
+      await act(async () => root.render(h(Fragment, null, station("enter_world"), station("vehicle"))));
+      button("enter_world").focus();
+      assert.equal(document.activeElement, button("enter_world"));
+      const actor = newGarageWalker(0, "local");
+      actor.step(1, 0, { x: 0, z: 1 }, 0, 1 / 60, []);
+      if (actor.approach(2)) focusGarageMenuMarker("vehicle");
+      assert.equal(document.activeElement, button("vehicle"));
+      assert.deepEqual(opened, []);
+      await act(async () => document.activeElement.dispatchEvent(new window.KeyboardEvent("keydown", {
+        key: "Enter", code: "Enter", bubbles: true, cancelable: true,
+      })));
+      assert.deepEqual(opened, ["vehicle"]);
+    });
   } finally {
     if (root) await act(async () => root.unmount());
     await vite?.close(); dom.window.close();
