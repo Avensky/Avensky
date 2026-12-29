@@ -4,7 +4,7 @@ import {JSDOM} from 'jsdom';
 import {act, createElement as h} from 'react';
 import {createServer} from 'vite';
 
-test('BRZ Body kits opens each installed Coast car and returns without saving a loadout', async () => {
+test('BRZ Coast body kits preview, inspect, save and restore without selecting a fleet car', async () => {
   const dom = new JSDOM('<div id="root"></div>', {url:'http://localhost/', pretendToBeVisual:true});
   const {window} = dom;
   const original = new Map();
@@ -21,19 +21,18 @@ test('BRZ Body kits opens each installed Coast car and returns without saving a 
     const {createRoot} = await import('react-dom/client');
     window.HTMLElement.prototype.scrollIntoView = () => {};
     const ids = ['stage-coast-86-v1','stage-coast-86-v2'];
-    const paths = Object.fromEntries(ids.map(id=>['/models/vehicles/land/sports-cars/'+id.slice(6)+'/model.glb',true]));
-    paths['/models/vehicles/land/sports-cars/brz/model.glb']=true;
-    server = await createServer({appType:'custom', logLevel:'error', cacheDir:'node_modules/.vite-coast-trials',
+    const paths = {
+      '/models/vehicles/land/sports-cars/brz/model.glb':true,
+      '/models/vehicles/land/sports-cars/coast-86-core/model.glb':true,
+      '/models/vehicles/land/sports-cars/coast-86-panels/model.glb':true,
+    };
+    server = await createServer({appType:'custom', logLevel:'error', cacheDir:'node_modules/.vite-coast-kit',
       define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id:'fixture',paths})},
       optimizeDeps:{noDiscovery:true, include:[]}, server:{middlewareMode:true, hmr:false, ws:false, watch:null}});
     const load = path => server.ssrLoadModule('/src/' + path);
-    const {stagingTestVehicles}=await load('vehicles/stagingTestVehicles.ts');
-    for (const id of ids) {
-      const car=stagingTestVehicles.find(row=>row.id===id);
-      assert.equal(car?.fleetGroup,'car');
-      assert.ok(paths[car.url]);
-      assert.deepEqual(car.wheels,[]);
-    }
+    const {coastInstalled,useCoastReady,useCoastError}=await load('vehicles/coastInstalled.ts');
+    assert.equal(coastInstalled,true);
+    const {useVehicleStudioStore:studio}=await load('game/heroes/vehicleStudioStore.ts');
     const client = await load('net/socialClient.ts');
     const requests = [];
     client.setSocialConnection({readyState:1, send:body => {
@@ -42,11 +41,12 @@ test('BRZ Body kits opens each installed Coast car and returns without saving a 
       queueMicrotask(() => client.receiveSocialResult({request_id:request.request_id, ok:true, data:{}}));
     }});
     const {useSocialStore} = await load('store/social/socialStore.ts');
-    const progression = {default_hero:'brz', hero_loadouts:{}, owned:['factory'], tier:'BRONZE',
+    const saved = {body:'#1456d9', spoiler:'sport', frontBumper:'track'};
+    const progression = {default_hero:'brz', hero_loadouts:{brz:saved}, owned:['factory'], tier:'BRONZE',
       prestige:0, level:1, xp:0, required_xp:100, credits:0};
     useSocialStore.setState({view:{profile:{id:'alice',name:'Alice',progression},alpha:{skins:[]},worlds:[{id:'local',staging_marina:true}]}});
     const {useHeroLoadouts:cache} = await load('vehicles/cosmetics/heroLoadouts.ts');
-    cache.getState().adopt('alice', 'brz');
+    cache.getState().adopt('alice', 'brz', progression.hero_loadouts);
     const {useUIStore} = await load('store/menus/uiStore.ts');
     useUIStore.setState({screen:'heroes', overlay:null, isModeLoading:false});
     const {HeroLoadoutSync, HeroWorkshop} = await load('game/heroes/HeroWorkshop.tsx');
@@ -54,38 +54,91 @@ test('BRZ Body kits opens each installed Coast car and returns without saving a 
     root = createRoot(get('#root'));
     await act(async () => root.render(h('div', null, h(HeroLoadoutSync), h(HeroWorkshop))));
     const click = selector => act(async () => {
-      const button = (selector.startsWith("[") || selector.startsWith("#") ? get(selector) : null) ?? [...document.querySelectorAll('button,[role=button]')].find(b => b.textContent === selector);
-      assert.ok(button && !button.disabled && !button.closest('[hidden]'), 'Expected an active button for ' + selector);
+      const button = (selector.startsWith("[") || selector.startsWith("#") || selector.startsWith(".") ? get(selector) : null) ?? [...document.querySelectorAll('button,[role=button]')].find(b => b.textContent === selector);
+      assert.ok(button && !button.disabled && button.getAttribute('aria-disabled')!=='true' && !button.closest('[hidden]'), 'Expected an active button for ' + selector);
       button.click();
     });
-    const {useVehicleBrowsePreview:store,settleFleetPreview}=await load('game/preview/vehicleBrowsePreviewStore.ts');
+    const {useVehicleBrowsePreview:store}=await load('game/preview/vehicleBrowsePreviewStore.ts');
     const {hasFleetTrial, vehicleEntry}=await load('game/heroes/workshopCatalog.ts');
-    const initial=JSON.stringify(cache.getState().loadouts);
-    for(const id of ids) {
-      await act(async()=>root.render(h('div', null, h(HeroLoadoutSync), h(HeroWorkshop,{key:id}))));
-      assert.ok(hasFleetTrial(id));
-      assert.equal(vehicleEntry(id).access,'trial');
-      await click('[data-hero="brz"]');
-      await click('#vehicle-studio-tab-paint, #vehicle-appearance-tab-paint');
-      await click('[data-look="kits"]');
-      assert.equal(document.querySelectorAll('[data-coast-trial]').length,2);
-      await click('[data-coast-trial="'+id+'"]');
-      const {fleetVehicle,fleetPhase,inspecting}=store.getState();
-      assert.equal(fleetVehicle.id,id);
-      assert.equal(fleetPhase,'loading');
-      assert.equal(inspecting,true);
-      const drive=()=>get('[data-fleet-launch="'+id+'"]');
-      assert.equal(drive()?.disabled,true);
-      await act(async()=>settleFleetPreview(fleetVehicle,'failed'));
-      assert.equal(drive()?.disabled,true);
-      await click('Retry 3D');
-      await act(async()=>settleFleetPreview(fleetVehicle,'ready'));
-      assert.equal(drive()?.disabled,false);
-      await click('‹ Catalog');
-      assert.equal(store.getState().inspecting,false);
-      assert.equal(JSON.stringify(cache.getState().loadouts),initial);
+    for (const id of ids) {
+      assert.equal(hasFleetTrial(id),false);
+      assert.equal(vehicleEntry(id),undefined);
     }
-    assert.equal(requests.filter(x=>x.appearance || x.type==='staging_fleet_select').length,0);
+    const saves=()=>requests.filter(row=>row.appearance);
+    const settle=()=>act(async()=>{await new Promise(resolve=>setTimeout(resolve,380));});
+    const draft=()=>cache.getState().draft.appearance;
+    const base=id=>click('[data-coast-base="'+id+'"]');
+    const kit=id=>click('[data-coast-kit="'+id+'"]');
+    const door=side=>click('[data-coast-door="door-'+side+'"]');
+    const apply='.look-commit [role=button]:last-child';
+    const discard='.look-commit [role=button]:first-child';
+    const originalLook=cache.getState().loadouts.brz;
+    await click('[data-hero="brz"]');
+    await click('#vehicle-studio-tab-paint, #vehicle-appearance-tab-paint');
+    await click('[data-look="kits"]');
+    await act(async()=>{
+      studio.getState().setAvailable('brz',['door-left','door-right']);
+      studio.getState().toggleFollow(true);
+    });
+    assert.equal(document.querySelectorAll('[data-coast-base]').length,3);
+    assert.equal(document.querySelectorAll('[data-coast-kit]').length,3);
+    assert.ok(get('[data-kit="frontBumper"][data-profile="track"][aria-pressed="true"]'));
+    await kit('v1');
+    assert.deepEqual(draft(),{...originalLook,coast_base:'gt86',coast_kit:'v1'});
+    assert.equal(get('[data-kit]'),null);
+    assert.equal(get('[data-coast-pending]').textContent,'Loading body parts…');
+    assert.equal(get(apply).getAttribute('aria-disabled'),'true');
+    await act(async()=>useCoastError.setState(true));
+    assert.match(get('[data-coast-pending]').textContent,/unavailable/i);
+    await click(discard);
+    assert.deepEqual(draft(),originalLook);
+    assert.equal(saves().length,0);
+    await act(async()=>{
+      useCoastError.setState(false);
+      useCoastReady.setState(true);
+    });
+    await kit('v2');
+    assert.equal(draft().coast_base,'gt86');
+    await base('frs');
+    const wide={...originalLook,coast_base:'frs',coast_kit:'v2'};
+    assert.deepEqual(draft(),wide);
+    for (const side of ['left','right']) {
+      await door(side);
+      assert.equal(studio.getState().parts['door-'+side],true);
+      assert.equal(studio.getState().detail,side+'Door');
+      assert.deepEqual(draft(),wide);
+      assert.ok(get('[data-editor="kits"]'));
+    }
+    assert.equal(saves().length,0);
+    assert.equal(store.getState().fleetVehicle,null);
+    await click(apply);
+    await settle();
+    assert.equal(saves().length,1);
+    assert.equal(saves()[0].hero,'brz');
+    assert.equal(saves()[0].appearance.coast_kit,'v2');
+    assert.equal(saves()[0].appearance.coast_base,'frs');
+    assert.deepEqual(cache.getState().loadouts.brz,wide);
+    await click('[data-look-back]');
+    assert.equal(studio.getState().parts['door-left'],false);
+    assert.equal(studio.getState().parts['door-right'],false);
+
+    await click('[data-look="kits"]');
+    await base('gt86');
+    assert.equal(draft().coast_kit,'v2');
+    await kit('stock');
+    assert.deepEqual(draft(),{...wide,coast_base:'gt86',coast_kit:'stock'});
+    assert.equal(get('[data-kit]'),null);
+    await click(discard);
+    assert.deepEqual(draft(),wide);
+    await base('brz');
+    assert.deepEqual(draft(),originalLook);
+    assert.ok(get('[data-kit="frontBumper"][data-profile="track"][aria-pressed="true"]'));
+    await click(apply);
+    await settle();
+    assert.equal(saves().length,2);
+    assert.deepEqual(cache.getState().loadouts.brz,originalLook);
+    assert.equal(store.getState().fleetVehicle,null);
+    assert.ok(requests.every(row=>row.action!=='staging_fleet_select' && row.type!=='staging_fleet_select'));
   } finally {
     if (root) await act(async () => root.unmount());
     await server?.close();

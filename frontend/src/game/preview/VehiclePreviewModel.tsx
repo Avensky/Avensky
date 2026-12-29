@@ -1,3 +1,4 @@
+import { CoastExterior } from "../../vehicles/CoastExterior";
 import { useVehicleBrowsePreview } from "./vehicleBrowsePreviewStore";
 import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
 import { usePatrolBar } from "../../vehicles/tools/usePatrolBar";
@@ -596,6 +597,15 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
             <pointLight color={inspectEngine||inspectView==="Rims"?"#f5f8ff":"#fff0dc"} {...inspectionLamp} decay={2}/>}
           {/* Keep the prepared car alive while omitting its meshes from scene traversal. */}
           {active && <primitive object={prepared.root} dispose={null} />}
+          {active && model === "brz" && !showroomPath &&
+            <CoastExterior garage studio={garageOpen} stock={prepared.root} style={studioAppearance} hinges={partRig}
+              floor={measurements.support.min.y} inside={() => {
+                const view = garageCamera(useGarageDrive.getState());
+                return inspectView === "Dashboard" || inspectView === "Seats" ||
+                  (garageOpen && (view === "Dashboard" || view === "Cockpit")) ||
+                  (!!previewPacks && useCharacterPreviewStore.getState().insideCar);
+              }}/>}
+
           {active && <VehicleDragVolume bounds={measurements.bounds} />}
           {active && diagnostics && garageOpen && vehicleSystems(model) === "road" && <GarageVehicleDiagnosticsScene vehicle={model} popup={popup} trunk={lampTrunk} />}
         </group>

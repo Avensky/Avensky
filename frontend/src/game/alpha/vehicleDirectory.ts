@@ -16,7 +16,7 @@ type Access = keyof typeof ACCESS_LABELS;
 type Description = [group: string, type: string, name?: string, aliases?: string];
 const models: Record<string, [Category, ...Description]> = {
   ae86: ["cars", "Sports cars", "Coupe", "Toyota AE86", "Corolla Trueno, Sprinter Trueno"],
-  brz: ["cars", "Sports cars", "Sports coupe", "Subaru BRZ"],
+  brz: ["cars", "Sports cars", "Sports coupe", "Subaru BRZ", "Coast 86 GT86 FR-S Rocket Bunny V1 V2 widebody"],
   camaro: ["cars", "Muscle cars", "Muscle car", "Chevrolet Camaro", "Chevy"],
   supra: ["cars", "Sports cars", "Sports coupe", "Toyota Supra"],
   mini: ["cars", "Compacts", "Hatchback", "MINI Cooper"],
@@ -35,8 +35,6 @@ const models: Record<string, [Category, ...Description]> = {
 };
 
 const fleet: Record<string, Description> = {
-  "stage-coast-86-v1": ["Sports cars", "Sports coupe", "Avensky Coast 86 · V1", "Rocket Bunny V1 BRZ GT86 FR-S widebody"],
-  "stage-coast-86-v2": ["Sports cars", "Sports coupe", "Avensky Coast 86 · V2", "Rocket Bunny V2 BRZ GT86 FR-S widebody"],
   "stage-supra-1998": ["Sports cars", "Sports coupe", "1998 Toyota Supra"],
   "stage-nissan-gt-r-black-edition": ["Patrol", "Patrol car", "Nissan GT-R Patrol", "police"],
   "stage-city-bus": ["Bus & van", "Transit bus", "City Bus", "passenger"],

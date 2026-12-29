@@ -19,6 +19,53 @@ test('factory slots restore older loadouts and keep the original payload shape',
   assert.deepEqual(heroAppearanceForSave(invalid), legacy);
 });
 
+test('BRZ Coast bodies and kits are independent, optional and limited to the saved BRZ', () => {
+  for (const coast_base of ['brz', 'gt86', 'frs']) {
+    for (const coast_kit of ['stock', 'v1', 'v2']) {
+      const choice = { ...legacy, coast_base, coast_kit };
+      const wire = heroAppearanceForSave(choice, 'brz');
+      assert.equal('coast_base' in wire, coast_base !== 'brz');
+      assert.equal('coast_kit' in wire, coast_kit !== 'stock');
+      assert.deepEqual(normalizeHeroAppearance(wire, 'brz'), { ...FACTORY_APPEARANCE, ...choice });
+      for (const other of ['camaro', 'ae86', 'gt86', 'frs', 'stage-coast-86-v1', 'stage-coast-86-v2']) {
+        assert.deepEqual(heroAppearanceForSave(choice, other), legacy);
+      }
+    }
+  }
+  for (const invalid of ['unknown', 'V1', true, 1, null]) {
+    assert.deepEqual(heroAppearanceForSave({ ...legacy, coast_base: invalid, coast_kit: invalid }, 'brz'), legacy);
+  }
+});
+
+test('queued BRZ saves retain Coast choices across profile adoption and stock resets', async () => {
+  const paint = { ...legacy, trunkProp: 'blue-bottle', hoodColor: '#112233' };
+  const choice = { ...paint, coast_base: 'frs', coast_kit: 'v2' };
+  const cache = useHeroLoadouts.getState();
+  const sent = [];
+  const queue = new HeroSaveQueue(async job => sent.push(job.appearance), () => {}, () => {}, 10000);
+  const save = appearance => queue.enqueue({ hero: 'brz', vehicle: 'brz', appearance, makeDefault: false });
+  try {
+    save(choice);
+    assert.ok(await queue.flush());
+    assert.deepEqual(sent[0], choice);
+    cache.adopt('owner', 'brz', { brz: sent[0], camaro: sent[0] });
+    const { brz, camaro } = useHeroLoadouts.getState().loadouts;
+    assert.equal(brz.coast_base, 'frs');
+    assert.equal(brz.coast_kit, 'v2');
+    assert.equal(camaro.coast_base, 'brz');
+    assert.equal(camaro.coast_kit, 'stock');
+    save({ ...brz, coast_kit: 'stock' });
+    assert.ok(await queue.flush());
+    assert.deepEqual(sent[1], { ...paint, coast_base: 'frs' });
+    save({ ...brz, coast_base: 'brz', coast_kit: 'stock' });
+    assert.ok(await queue.flush());
+    assert.deepEqual(sent[2], paint);
+  } finally {
+    queue.dispose();
+    cache.adopt(null);
+  }
+});
+
 test("BRZ trunk props survive a save, stay separate from paint and never grant nitrous", async () => {
   const paint = { ...legacy, trunkColor: "#779900", trunkAccent: "#553311", trunkArt: "heritage" };
   const bottle = { ...paint, trunkProp: "blue-bottle" };
