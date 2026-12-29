@@ -423,6 +423,19 @@ export function renderFleetViews(renderer: WebGLRenderer, rig: Group, root: Grou
     const camera = new PerspectiveCamera(42, width / height, .05, 50);
     renderer.setRenderTarget(target);
     renderer.setClearColor(0, 0);
+    if (vehicle.id === "review-corvette-stingray-harlows") {
+      let clear = 0, solid = 0;
+      root.traverse(node => {
+        if (!(node instanceof Mesh) || !Array.isArray(node.material)) return;
+        const [rear, front] = node.material;
+        if (!rear?.transparent || !front?.visible || !node.visible) return;
+        if (rear.name === "Light_glass" && front.userData.opticalCover && front.transparent &&
+            !front.depthWrite && front.opacity <= .14) clear++;
+        if (rear.name === "Light" && front.map === rear.map && front.normalMap === rear.normalMap &&
+            !front.transparent && front.depthWrite && front.depthTest) solid++;
+      });
+      requireCheck(clear === 1 && solid === 1, "Torrey cover or reflector mismatch");
+    }
     const factory = surfaceSignature(rig, images, cutouts);
     const frames: Frame[] = [];
     // Rear chase, side profile, then front three-quarter with metallic paint
@@ -481,10 +494,12 @@ async function capture(pin: Pin, candidate: boolean, profile: Profile, vehicle: 
   let phase = "Decoding textures";
   try {
     const sharedNormal = await checkDecodes(parser, profile, candidate, images, cutouts);
-    if (roadProfiles.includes(profile)) {
+    if (roadProfiles.includes(profile) || vehicle.id === "review-corvette-stingray-harlows") {
       phase = "Measuring lenses";
       const audit = auditReviewLamps(vehicle.id, scene);
       requireCheck(audit?.ok, "Measured lamp geometry changed");
+      if (vehicle.id === "review-corvette-stingray-harlows")
+        requireCheck(audit.headlights === 296 && !audit.brakes, "Torrey projector count changed");
       phase = "Preparing lamp geometry";
       const draw = prepareReviewLampDraw(vehicle.id, scene);
       requireCheck(draw, "Missing lamp surface");

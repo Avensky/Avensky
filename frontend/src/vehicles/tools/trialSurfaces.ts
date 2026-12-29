@@ -1,3 +1,4 @@
+import { torreyOptics } from "./torreyOptics.ts";
 import { c8Optics, reviewOptic } from "./reviewOptics.ts";
 import { fitModel3Glazing } from "./model3Glazing.ts";
 import { editionSurface } from "./avenskyEditions.ts";
@@ -282,7 +283,8 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       saved.set(mesh, original);
       mesh.material = next;
     }
-    const releaseGlazing = id === "review-miata-mx5-mx5" ? miataOptics(mesh) :
+    const releaseGlazing = id === "review-corvette-stingray-harlows" ? torreyOptics(mesh) :
+      id === "review-miata-mx5-mx5" ? miataOptics(mesh) :
       id === "review-corvette-stingray-c8-2019" ? c8Optics(mesh) : fitModel3Glazing(id, mesh);
     if (releaseGlazing) {
       saved.set(mesh, original);
