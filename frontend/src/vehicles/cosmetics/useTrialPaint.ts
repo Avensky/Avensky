@@ -61,7 +61,7 @@ export function useTrialPaint(root:Object3D,id:string) {
       }
     });
     invalidate();
-  },[root,id,tone]);
+  },[root,id,tone,invalidate]);
   useLayoutEffect(()=>{
     if (!roadMetadata.has(id)) return;
     const restore=choice.color ? applyTrialPaint(root,id,choice) : undefined;

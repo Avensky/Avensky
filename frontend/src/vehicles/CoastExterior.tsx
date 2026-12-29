@@ -30,6 +30,14 @@ type Source = {
 };
 type Props = Source & { style?: CoastStyle };
 
+// Three.js owns these scene objects. Mutate their render flags in the frame
+// callback only, and restore their previous state on unmount.
+function switchExterior(stock: Object3D, wheels: Source["wheels"], exterior: Object3D, first: boolean) {
+  stock.visible = first;
+  for (const w of wheels ?? []) if (w) w.carrier.visible = first;
+  exterior.visible = !first;
+}
+
 export function CoastExterior(props: Props) {
   const variant = coastVariant(props.style);
   if (!variant || !coastInstalled) return null;
@@ -85,9 +93,7 @@ function Mounted({ stock, floor, hinges, garage, studio, inside, body, wheels, e
 
   useFrame(() => {
     const first = inside ? inside() : !!wheels && !setup && own && useGameStore.getState().camera === "FIRST_PERSON";
-    stock.visible = first;
-    for (const w of wheels ?? []) if (w) w.carrier.visible = first;
-    rig.root.visible = !first;
+    switchExterior(stock, wheels, rig.root, first);
     if (first) return;
     const network = useMotionView.getState();
     const entity = garage || setup ? undefined : snapshotEntity(network.snapshot, entityId ?? network.playerId);
