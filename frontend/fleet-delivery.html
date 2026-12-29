@@ -11,7 +11,7 @@
     code{font-size:.85rem;overflow-wrap:anywhere;color:#c1d6e7}
     button{background:#b4e7fa;color:#14202b;border:0;border-radius:.5rem;padding:.7rem 1rem;font:inherit;cursor:pointer}
     button:disabled{opacity:.55;cursor:wait}
-    #ninja-result,#driving-result,#detail-result,#road-result{white-space:pre-line}
+    #ninja-result,#driving-result,#detail-result,#road-result,#images-result{white-space:pre-line}
     [data-state=pass]{color:#96e4af}[data-state=fail]{color:#ffb5a8}
   </style>
 </head>
@@ -32,6 +32,10 @@
   <p>Check the normal map shared by nine vehicles. Reads up to 136 MB, one vehicle at a time.</p>
   <button id="normals" disabled>Check shared image</button>
   <output id="normal-result" aria-live="polite"></output>
+  <h2>GR86 and Supra textures</h2>
+  <p>Render three GR86s and five Supras with image sharing off and on. Compare pixels and draw counts in three views per car. Reads 106.2 MB once for both passes.</p>
+  <button id="image-fleet" disabled>Compare shared textures</button>
+  <output id="images-result" aria-live="polite"></output>
   <h2>Cyberpunk Ninja driving detail</h2>
   <p>Compare the original 4K textures with the proposed 2K set in three views. Reads up to 192 MB, one model at a time. Use a desktop browser with enough memory for 4K textures.</p>
   <p>Each view must stay within 4 RGB levels and 2 alpha levels of mean absolute error on a 0–255 scale, with at most 1% silhouette disagreement.</p>
@@ -68,6 +72,8 @@
       const output = document.querySelector("#flight");
       const normals = document.querySelector("#normals");
       const normalResult = document.querySelector("#normal-result");
+      const images = document.querySelector("#image-fleet");
+      const imagesResult = document.querySelector("#images-result");
       const ninja = document.querySelector("#ninja");
       const ninjaResult = document.querySelector("#ninja-result");
       const driving = document.querySelector("#drive-fleet");
@@ -78,9 +84,24 @@
       const roadResult = document.querySelector("#road-result");
       function pending(value) {
         coupe.disabled = value;
-        button.disabled = normals.disabled = ninja.disabled = driving.disabled = detail.disabled = road.disabled = value;
+        button.disabled = normals.disabled = ninja.disabled = driving.disabled = detail.disabled = road.disabled = images.disabled = value;
       }
       pending(false);
+      images.onclick = async () => {
+        pending(true);
+        imagesResult.dataset.state = "pending";
+        imagesResult.textContent = "Preparing shared texture comparison…";
+        try {
+          const { inspectFleetImages } = await import("./src/assets/inspectFleetImages.ts");
+          const passed = await inspectFleetImages(commit, garage, line => { imagesResult.textContent = line; });
+          imagesResult.dataset.state = passed ? "pass" : "fail";
+        } catch {
+          imagesResult.dataset.state = "fail";
+          imagesResult.textContent = "Check your staging sign-in and reload in a desktop browser.";
+        } finally {
+          pending(false);
+        }
+      };
       road.onclick = async () => {
         pending(true);
         roadResult.dataset.state = "pending";
