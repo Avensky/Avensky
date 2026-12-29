@@ -11,7 +11,7 @@
     code{font-size:.85rem;overflow-wrap:anywhere;color:#c1d6e7}
     button{background:#b4e7fa;color:#14202b;border:0;border-radius:.5rem;padding:.7rem 1rem;font:inherit;cursor:pointer}
     button:disabled{opacity:.55;cursor:wait}
-    #ninja-result,#driving-result{white-space:pre-line}
+    #ninja-result,#driving-result,#detail-result{white-space:pre-line}
     [data-state=pass]{color:#96e4af}[data-state=fail]{color:#ffb5a8}
   </style>
 </head>
@@ -38,6 +38,10 @@
   <p>Each row shows the worst error across three views. Limits are 4/255 for RGB, 2/255 for alpha and 1% for silhouette disagreement.</p>
   <button id="drive-fleet" disabled>Compare driving models</button>
   <output id="driving-result" aria-live="polite"></output>
+  <h2>ZX-6R, Harlows Corvette and Project D AE86</h2>
+  <p>Compare steering, paint, glass and cutout edges in three views per vehicle. Reads up to 85 MB on demand. Use a desktop browser that supports textures at least 4268 pixels wide.</p>
+  <button id="detail-fleet" disabled>Compare ZX-6R, Corvette and AE86</button>
+  <output id="detail-result" aria-live="polite"></output>
   <script type="module">
     import { deliveryModels, verifyStagingGlb, verifyStagingRevision } from "./src/assets/fleetDeliveryCheck.ts";
     import { assetReleaseId } from "./src/assets/runtimeAssets.ts";
@@ -57,10 +61,27 @@
       const ninjaResult = document.querySelector("#ninja-result");
       const driving = document.querySelector("#drive-fleet");
       const drivingResult = document.querySelector("#driving-result");
+      const detail = document.querySelector("#detail-fleet");
+      const detailResult = document.querySelector("#detail-result");
       function pending(value) {
-        button.disabled = normals.disabled = ninja.disabled = driving.disabled = value;
+        button.disabled = normals.disabled = ninja.disabled = driving.disabled = detail.disabled = value;
       }
       pending(false);
+      detail.onclick = async () => {
+        pending(true);
+        detailResult.dataset.state = "pending";
+        detailResult.textContent = "Preparing three-vehicle comparison…";
+        try {
+          const { inspectFleetDetail } = await import("./src/assets/inspectFleetDriving.ts");
+          const passed = await inspectFleetDetail(commit, garage, line => { detailResult.textContent = line; });
+          detailResult.dataset.state = passed ? "pass" : "fail";
+        } catch {
+          detailResult.dataset.state = "fail";
+          detailResult.textContent = "Check your staging sign-in and reload in a desktop browser.";
+        } finally {
+          pending(false);
+        }
+      };
       driving.onclick = async () => {
         pending(true);
         drivingResult.dataset.state = "pending";

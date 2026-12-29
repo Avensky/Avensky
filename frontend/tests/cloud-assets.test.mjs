@@ -616,10 +616,10 @@ test("fleet driving comparisons keep each approved source and its separate candi
 test("fleet GLB checks isolate resized offsets while retaining geometry, small images and texture transforms", async () => {
   const { fleetGlbSignature } = await import("../src/assets/inspectFleetDriving.ts");
   const profile = { prefix: 4, first: 1, count: 2, resize: { 0: 4096 }, palette: 0 };
-  // Synthetic GLB containing PNG header fields only. WebGL and real image
+  // Synthetic GLB containing image header fields only. WebGL and real image
   // decoding are exercised separately on signed-in staging.
   function sample(candidate, { geometry = 1, small = 3, offset = 0, type = candidate ? 2 : 3,
-      edge = candidate ? 2048 : 4096 } = {}) {
+      edge = candidate ? 2048 : 4096, width = edge, height = edge, jpeg = false, layout = profile } = {}) {
     const n = candidate ? 36 : 44;
     const doc = {
       asset: { version: "2.0" }, buffers: [{ byteLength: n + 8 }],
@@ -628,7 +628,7 @@ test("fleet GLB checks isolate resized offsets while retaining geometry, small i
         { buffer: 0, byteOffset: 4, byteLength: n },
         { buffer: 0, byteOffset: 4 + n, byteLength: 4 },
       ],
-      images: [{ bufferView: 1, mimeType: "image/png" }, { bufferView: 2, mimeType: "image/jpeg" }],
+      images: [{ bufferView: 1, mimeType: jpeg ? "image/jpeg" : "image/png" }, { bufferView: 2, mimeType: "image/jpeg" }],
       textures: [{ source: 0 }],
       materials: [{ pbrMetallicRoughness: { baseColorTexture: {
         index: 0, extensions: { KHR_texture_transform: { offset: [offset, 0] } },
@@ -646,14 +646,22 @@ test("fleet GLB checks isolate resized offsets while retaining geometry, small i
     bytes.writeUInt32LE(8 + n, bin - 8);
     bytes.write("BIN", bin - 4);
     bytes[bin] = geometry;
-    bytes.writeUInt32BE(0x89504e47, png);
-    bytes.writeUInt32BE(0x0d0a1a0a, png + 4);
-    bytes.write("IHDR", png + 12);
-    bytes.writeUInt32BE(edge, png + 16);
-    bytes.writeUInt32BE(edge, png + 20);
-    bytes[png + 25] = type;
+    if (jpeg) {
+      // Progressive source, baseline candidate, with one metadata segment.
+      bytes.set([255, 216, 255, 225, 0, 4, 0, 0, 255, candidate ? 192 : 194, 0, 17, 8], png);
+      bytes.writeUInt16BE(height, png + 13);
+      bytes.writeUInt16BE(width, png + 15);
+      bytes[png + 17] = 3;
+    } else {
+      bytes.writeUInt32BE(0x89504e47, png);
+      bytes.writeUInt32BE(0x0d0a1a0a, png + 4);
+      bytes.write("IHDR", png + 12);
+      bytes.writeUInt32BE(width, png + 16);
+      bytes.writeUInt32BE(height, png + 20);
+      bytes[png + 25] = type;
+    }
     bytes[png + n] = small;
-    return fleetGlbSignature(bytes.buffer, profile, candidate);
+    return fleetGlbSignature(bytes.buffer, layout, candidate);
   }
   const baseline = await sample(false);
   assert.deepEqual(await sample(true), baseline);
@@ -663,6 +671,14 @@ test("fleet GLB checks isolate resized offsets while retaining geometry, small i
   assert.notEqual((await sample(true, { offset: .5 })).layout, baseline.layout);
   await assert.rejects(sample(true, { edge: 1024 }), /dimensions/);
   await assert.rejects(sample(true, { type: 6 }), /color type/);
+  const rectangle = { ...profile, palette: undefined, blends: [0], resize: { 0: [1600, 3200] } };
+  assert.deepEqual(await sample(false, { layout: rectangle, width: 1600, height: 3200, type: 6 }),
+    await sample(true, { layout: rectangle, width: 1024, height: 2048, type: 6 }));
+  await assert.rejects(sample(true, { layout: rectangle, type: 6 }), /PNG dimensions/);
+  const jpeg = { jpeg: true, layout: { ...profile, palette: undefined, jpeg: [0] } };
+  assert.deepEqual(await sample(false, jpeg), await sample(true, jpeg));
+  await assert.rejects(sample(true, { ...jpeg, edge: 4096 }), /JPEG dimensions/);
+  await assert.rejects(sample(true, { ...jpeg, jpeg: false }), /JPEG dimensions/);
 });
 
 test("every driving view must pass geometry, RGB, alpha and mask limits independently", async () => {
@@ -678,4 +694,42 @@ test("every driving view must pass geometry, RGB, alpha and mask limits independ
   assert.equal(check(view(0, 255, 1)).pass, false);
   assert.throws(() => check({ ...view(), triangles: 10 }), /Draw counts/);
   assert.throws(() => compareFleetViews(baseline, baseline.slice(1)), /Incomplete/);
+});
+
+test("the three detail candidates are independently registered and isolated from the previous driving set", async () => {
+  const { fleetDetailPlan, fleetDrivingPlan } = await import("../src/assets/inspectFleetDriving.ts");
+  const release = stagingRelease(), jobs = fleetDetailPlan();
+  assert.deepEqual(jobs.map(({ profile, drive }) => [profile.slug, drive.size, drive.sha256]), [
+    ["kawasaki-ninja-zx-6r", 12572380, "903657da84b3acab616ac965e2af8c8172031d4afbc827659fed9b6a9d9b3b2b"],
+    ["corvette-stingray-harlows", 17618792, "b47183b646accf965636932300077411c95c165bf7a12f3322f767c5dbf3c438"],
+    ["trueno-ae86-project-d", 4819904, "bc078d8f3495fbfd1da7d5ddca5f9d1fa2a83fc2943c7dfcf5ab78a5cfdb1fb0"],
+  ]);
+  assert.equal(jobs.reduce((n, j) => n + Object.keys(j.profile.resize).length, 0), 20);
+  assert.equal(jobs.reduce((n, j) => n + j.profile.count, 0), 68);
+  for (const { vehicle, drive, source } of jobs) {
+    assert.equal(vehicle.url, source.url);
+    assert.equal(drive.url, "/models/staging-driving/" + source.url.split("/").at(-1).replace(".glb", "-2k.glb"));
+    for (const { url, sha256, size } of [source, drive]) assert.deepEqual(release.assets[url], { sha256, size });
+    assert.throws(() => fleetDrivingPlan([drive]), /Unexpected/);
+  }
+  assert.throws(() => fleetDetailPlan([fleetDrivingPlan()[0].drive]), /Unexpected/);
+});
+
+test("fleet detail respects alpha cutoffs and requires distinct motorcycle axles", async () => {
+  const { checkFleetAlpha, checkFleetHubs } = await import("../src/assets/inspectFleetDriving.ts");
+  const cutout = { alphaTest: .5, transparent: false, depthWrite: true };
+  checkFleetAlpha(cutout, "MASK");
+  checkFleetAlpha({ ...cutout, alphaTest: .7 }, "MASK", .7);
+  checkFleetAlpha({ ...cutout, alphaTest: 0 }, "OPAQUE");
+  checkFleetAlpha({ alphaTest: 0, transparent: true, depthWrite: false }, "BLEND");
+  assert.throws(() => checkFleetAlpha(cutout, "BLEND"), /Alpha binding/);
+  assert.throws(() => checkFleetAlpha({ ...cutout, alphaTest: 0 }, "MASK"), /Alpha binding/);
+  assert.throws(() => checkFleetAlpha(cutout, "MASK", .6), /Alpha binding/);
+  const hub = (steers, left = false) => ({ definition: { left, steers }, spin: { children: [{}] } });
+  const bike = [hub(true), hub(false)];
+  checkFleetHubs(bike, true);
+  checkFleetHubs([...bike, hub(true, true), hub(false, true)], false);
+  assert.throws(() => checkFleetHubs(bike, false), /steering/);
+  assert.throws(() => checkFleetHubs([hub(false), hub(false, true)], true), /steering/);
+  assert.throws(() => checkFleetHubs([hub(true), { ...hub(false), spin: { children: [] } }], true), /steering/);
 });
