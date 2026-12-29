@@ -86,3 +86,12 @@ test("the CPU patch and distant lattice share world-locked vertices and upward f
   }
   assert.equal(area, 4096 * 4096);
 });
+
+test("the skyline reaches the far shore and distant footings use the rendered land",async()=>{
+  const {reliefSampler}=await import("../src/world/regionalBackdrop.ts");
+  const [land]=buildBackdrop(1024,2752,[],true,true);
+  const p=land.geometry.getAttribute("position"), y=reliefSampler(land.geometry);
+  assert.ok(p.count<32000 && Number.isFinite(y(250,385)));
+  for(let i=0; i<p.count; i+=107) assert.ok(Math.abs(y(p.getX(i),p.getZ(i))-p.getY(i))<.0001);
+  assert.ok(Number.isNaN(y(1024,6000)));
+});

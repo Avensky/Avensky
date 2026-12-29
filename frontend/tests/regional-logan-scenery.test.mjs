@@ -62,3 +62,12 @@ test("Chicano Park color panels and Downtown windows stay local in the road came
   assert.ok(points(bay,9).some(([x,y]) => x < 400 && y > 40));
   assert.deepEqual(loganScenery(2540,10490,[[park]],true), []);
 });
+
+test("a shared deck split between tiles never gets a parapet on its center seam",()=>{
+  const a=strip(928,1076,2765.5,2775,38);
+  const b=strip(928,1076,2775,2784.5,38);
+  assert.equal(points(loganScenery(1006,2775,[[a]],false),17).length,0);
+  const cap=points(loganScenery(1006,2775,[[b],[a]],false),17);
+  assert.ok(cap.length>100 && cap.every(([,,z])=>Math.abs(z-2775)>9.3));
+  assert.equal(points(loganScenery(1006,2775,[[a]],false),17).length,0);
+});

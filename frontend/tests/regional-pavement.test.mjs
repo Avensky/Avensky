@@ -1,3 +1,4 @@
+import { coastHeight } from "../src/world/regionalRelief.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BufferGeometry, Float32BufferAttribute } from "three";
@@ -258,4 +259,36 @@ test("a paired I-5 mainline gets two median edges and four lanes each way, unlik
   const edges = [.26,17.64,21.26,38.64];
   assert.deepEqual(estimatedStripes(pair(x,z,7),x,z+20),edges);
   assert.deepEqual(estimatedStripes(pair(6830,12500,0),6830,12520),edges);
+});
+
+test("high Coronado deck puts two island lanes north of the offset double yellow and three south", () => {
+  const deck = () => strip(2,950,1060,2765.5,2784.5,32);
+  const layers = finishPavement([deck()],true);
+  function offsets(layer, row) {
+    const vertices = points(layers.find(p=>p.layer===layer)), cuts = [];
+    for (let i=0; i<vertices.count; i+=6) {
+      if (vertices.getX(i) !== row) continue;
+      assert.ok(Math.abs(vertices.getY(i)-32.025)<.001);
+      cuts.push(Number(((vertices.getZ(i)+vertices.getZ(i+1))/2-2775).toFixed(3)));
+    }
+    return cuts.sort((a,b)=>a-b);
+  }
+  assert.deepEqual(offsets(4,1000),[-1.925,-1.725]);
+  assert.deepEqual(offsets(3,1000),[-9.035,-5.475,1.825,5.475,9.035]);
+  assert.deepEqual(offsets(3,1006),[-9.035,9.035]);
+  const mark = strip(3,950,1060,2770,2770.15,32.025);
+  assert.deepEqual(finishPavement([deck(),mark],true).map(l=>l.layer),[2,3]);
+  for (const road of [
+    strip(2,950,1060,2765.5,2784.5,3),
+    strip(2,950,1060,2765,2785,32),
+    strip(2,1790,1900,2090.5,2109.5,32),
+    strip(2,996.5,1015.5,2720,2830,32),
+  ]) assert.ok(!finishPavement([road],true).some(p=>p.layer===4));
+  assert.ok(!finishPavement([deck()],false).some(p=>p.layer===4));
+});
+
+test("the bridge fallback and its edge margins stay inside the submerged survey", () => {
+  for (let z=2470; z<=3040; z+=10) for (let x=40; x<=1160; x+=10) {
+    assert.ok(coastHeight(x,z)<-1);
+  }
 });

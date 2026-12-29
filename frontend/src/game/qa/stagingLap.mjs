@@ -306,7 +306,9 @@ async function inspectRoads(driver, first, summary, signal) {
   const ticket = crypto.randomUUID();
   let receipt, identity, temporary = false;
   try {
-    if (summary.currentWorldId !== world) {
+    check(summary.currentWorldId === null || summary.currentWorldId === world,
+      "Return to the Garage before checking pavement from another world.");
+    if (summary.currentWorldId === null) {
       const joined = await driver.request("world_join",{world_id:world,garage_departure:ticket});
       temporary = joined?.garage_departure === ticket && joined.world_id === world;
       check(joined?.world_id === world && joined.map === summary.map, "Unexpected Free Drive destination.");
@@ -317,7 +319,10 @@ async function inspectRoads(driver, first, summary, signal) {
     const release = receipt.native?.manifest_sha256 === RELEASE.manifest ? RELEASE : POINT_LOMA.release;
     identity = verifyReceipt(receipt,world,release);
   } finally {
-    if (temporary) await driver.request("garage_departure_finish",{world_id:world,garage_departure:ticket,entered:false});
+    if (temporary) {
+      const finished=await driver.request("garage_departure_finish",{world_id:world,garage_departure:ticket,entered:false});
+      check(finished?.released===true,"Unable to confirm that the temporary road check ended.");
+    }
   }
   const pavement = inspectPavement(receipt.road_overview);
   try {

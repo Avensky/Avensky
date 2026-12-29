@@ -22,6 +22,20 @@ export function roadRows(sectors: readonly Layer[][], east: boolean) {
       rows.set(x, prior ? prior.concat(bands) : bands);
     }
   }
+  // North/south sector cuts can run exactly along the middle of the
+  // deck. Merge only adjoining edges at the same height, leaving gaps,
+  // overlapping approaches and vertical separation intact.
+  for (const [row, bands] of rows) {
+    if (bands.length < 2) continue;
+    const merged:Band[]=[];
+    for(const b of [...bands].sort((a,b)=>a.lo-b.lo)) {
+      const i=merged.findIndex(a=>!a.overlap && !b.overlap && Math.abs(a.hi-b.lo)<.025 &&
+        Math.abs(a.right-b.left)<.12);
+      if (i<0) merged.push(b);
+      else merged[i]={...merged[i],hi:b.hi,right:b.right,spans:merged[i].spans.concat(b.spans)};
+    }
+    rows.set(row,merged);
+  }
   return rows;
 }
 

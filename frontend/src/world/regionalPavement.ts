@@ -140,7 +140,12 @@ export function onStrand(x: number, z: number) {
   return corridorSlope(strandCuts, x, z) !== null;
 }
 
-function paintSite(x: number, z: number, east: boolean, slope: number): keyof typeof profiles | "strand" | "main" | "uncertain" | null {
+function paintSite(x: number, z: number, east: boolean, slope: number): keyof typeof profiles | "strand" | "main" | "coronado" | "uncertain" | null {
+  // Restrict the shared deck to the submerged middle of the bay (see
+  // regional-relief.test.mjs). Both dry landings and ramps are excluded.
+  if (x >= 40 && x <= 1160 && z >= 2490 && z <= 3020) {
+    return east && Math.abs(slope) <= .8 ? "coronado" : "uncertain";
+  }
   const junction = interchange(x, z);
   if (junction) return junction;
   const strand = corridorSlope(strandCuts, x, z);
@@ -259,8 +264,8 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
     };
     const phase = ((r % 10) + 10) % 10;
     const site = coastal && paintSite(east ? r : center(a), east ? center(a) : r, east, slope);
-    if (site === "strand" || site === "main") {
-      const spec = site === "strand" ? bayLaneProfiles.strand : i5Through;
+    if (site === "strand" || site === "main" || site === "coronado") {
+      const spec = site === "main" ? i5Through : bayLaneProfiles[site];
       // Demand aligned pavement of the registered width across eight
       // consecutive cuts. A merge, taper, other deck or end cap breaks it.
       const aligned = (start: Band) => {
@@ -268,7 +273,8 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
         for (const direction of [1, -1]) {
           for (let d = direction === 1 ? 0 : -1; count < 8; d += direction) {
             const sample = rows.get(r + d)?.find(s =>
-              !s.overlap && Math.abs(center(s) - center(start) - d * slope) < .12 &&
+              !s.overlap && (site !== "coronado" || (!covered.has(s) && Math.min(s.left, s.right) >= 10)) &&
+              Math.abs(center(s) - center(start) - d * slope) < .12 &&
               Math.abs(s.left - start.left) < .75 && Math.abs(width(s) / factor - spec.width) < .08);
             if (!sample) {
               if (d === 0 || d === 1) return false;
@@ -280,6 +286,22 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
         return count >= 8;
       };
       if (aligned(a)) {
+        if (site === "coronado") {
+          // 9559a36d, coronado-bridge-geographic-fit.md. With X east
+          // and Z south the two island-bound lanes are on the low-Z
+          // side. Keep the reversible middle lane mainland-bound.
+          const { width, laneWidth, curbMargin, backward, forward } = bayLaneProfiles.coronado;
+          const north = curbMargin - width / 2;
+          const divider = north + backward * laneWidth;
+          for (const sign of [-1, 1]) {
+            stripe(white, .5, sign * (north + .09));
+            stripe(yellow, .5, divider + sign * .1);
+          }
+          if (phase < 3) for (let i = 1; i < backward + forward; i++) {
+            if (i !== backward) stripe(white, .5, north + i * laneWidth);
+          }
+          continue;
+        }
         if (site === "strand") {
           // One shared deck. The separate bike path is outside the pavement.
           const { median, shoulder, laneWidth } = bayLaneProfiles.strand;
@@ -319,7 +341,7 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
     if (site) {
       // Keep tapered or ambiguous ramps clear of guessed double yellows
       // and guessed lane counts. Native paint always wins via covered.
-      if (site !== "strand" && site !== "main" && site !== "uncertain" && phase < 3 && prior && after) {
+      if (site !== "strand" && site !== "main" && site !== "coronado" && site !== "uncertain" && phase < 3 && prior && after) {
         for (const cut of matchedDividers(site, [a, b, prior, after], factor)) stripe(white, 0, cut);
       }
       continue;

@@ -27,14 +27,14 @@ const bridge = bayLaneProfiles.coronado;
 
 // Objects batch by the shared 3D / road camera material number. These
 // are visual shells only, with no world IDs, road faces or game authority.
-export function loganScenery(x: number, z: number, sectors: readonly Layer[][], distant: boolean): Layer[] {
-  const range = distant ? 2048 : 160;
+export function loganScenery(x: number, z: number, sectors: readonly Layer[][], distant: boolean, relief = coastHeight): Layer[] {
+  const range = distant ? 3072 : 160;
   if (!sectors.length || x < -1100 - range || x > 3200 + range || z < -300 - range || z > 3400 + range) return [];
   const rows = roadRows(sectors, true);
   if (!rows.size) return [];
   const earth = sectors.flat().filter(s => s.layer === 1).map(s => s.geometry);
   const height = (cx: number, cz: number) => Math.abs(cx-x) < 400 && Math.abs(cz-z) < 400
-    ? groundAt(earth, cx, cz, coastHeight) : coastHeight(cx, cz);
+    ? groundAt(earth, cx, cz, relief) : relief(cx, cz);
   const batches = new Map<number, number[]>();
   function quad(layer: number, a: Point, b: Point, c: Point, d: Point) {
     let out = batches.get(layer);
@@ -77,7 +77,7 @@ export function loganScenery(x: number, z: number, sectors: readonly Layer[][], 
       if (!b || Math.abs(b.hi - b.lo - (a.hi - a.lo)) > .3) continue;
       const factor = Math.hypot(1, mid(b) - u);
       const width = (a.hi - a.lo) / factor;
-      if (width < 5 || width > bridge.width + 5) continue;
+      if (width < 5 || width > bridge.width + 5 || (ground < 0 && width < bridge.width - .5)) continue;
       const conflict = (span: Band, line: Band[]) => line.some(other => other !== span &&
         other.hi > span.lo - .5 && other.lo < span.hi + .5 &&
         Math.min(span.left,span.right) - Math.max(other.left,other.right) < 6.6 &&
@@ -128,7 +128,7 @@ export function loganScenery(x: number, z: number, sectors: readonly Layer[][], 
       low = Math.min(low, h);
       high = Math.max(high, h);
     }
-    if (low <= 0 || high - low > 4.8) return;
+    if (!Number.isFinite(low+high) || low <= 0 || high - low > 4.8) return;
     occupied.push({ x: cx, z: cz, w, d });
     return high;
   }

@@ -53,6 +53,7 @@ test("pavement admission verifies the installation, requests the overview and re
       const p=JSON.parse(raw);
       actions.push(p);
       const data=p.action==="regional_installation_get" ? receipt :
+        p.action==="garage_departure_finish" ? {released:true} :
         {world_id:8,map:receipt.map,garage_departure:p.garage_departure};
       this.packet({type:"social_result",request_id:p.request_id,ok:true,data});
     }
@@ -65,6 +66,11 @@ test("pavement admission verifies the installation, requests the overview and re
   assert.equal(actions[1].road_overview,true);
   assert.equal(actions[2].garage_departure,actions[0].garage_departure);
   assert.equal(actions[2].entered,false);
+  live.current_world_id=7;
+  const before=actions.length;
+  await assert.rejects(inspectStagingWorld({checkPavement:true}),/Return to the Garage/);
+  assert.equal(actions.length,before);
+  live.current_world_id=null;
   receipt.native.collision_sha256="0".repeat(64);
   await assert.rejects(inspectStagingWorld({checkPavement:true}),/reviewed native room/);
   assert.equal(actions.at(-1).action,"garage_departure_finish");

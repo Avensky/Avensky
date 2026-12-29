@@ -4,18 +4,34 @@ import { admittedSurfaces } from "../reviews/driveFrame";
 import { useFrame, useThree } from "@react-three/fiber";
 import { bindPrivateSurfaceEntry } from "../game/modes/tools/worldEntryReadiness";
 import { useSocialStore } from "../store/social/socialStore";
-import { DoubleSide, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
+import { DoubleSide, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Vector3 } from "three";
 import { stagingAssetsEnabled } from "../assets/runtimeAssets";
 import { requestSocial } from "../net/socialClient";
 import type { MapSnapshot } from "../store/world/worldStore";
-import { privateSurfaceEnabled, matchesRoom, selectSurfacePin, validManifest, type SurfaceManifest } from "./regionalSurface";
+import { privateSurfaceEnabled, matchesRoom, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest } from "./regionalSurface";
 import { readSurface, streamRoadSectors } from "./roadViewSurface";
 
 const pin = import.meta.env.VITE_PRIVATE_REGIONAL_SURFACE_SHA256;
 
 type SectorReady = (x: number, z: number) => boolean;
 
-function Stream({ manifest, ready }: { manifest: SurfaceManifest; ready: RefObject<SectorReady | null> }) {
+function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: RefObject<SectorReady | null> }) {
+  // A 2 km garage camera clips the district across the bay. Extend just
+  // the active mixed-room perspective, and return ownership on departure.
+  const get = useThree(state => state.get);
+  useLayoutEffect(() => {
+    const { camera } = get();
+    if (!usesCoastalFrame(manifest) || !(camera instanceof PerspectiveCamera) || camera.far >= 3800) return;
+    const prior = camera.far;
+    camera.far = 3800;
+    camera.updateProjectionMatrix();
+    return () => {
+      if (camera.far === 3800) {
+        camera.far = prior;
+        camera.updateProjectionMatrix();
+      }
+    };
+  }, [get, manifest]);
   const group = useRef<Group>(null);
   const cameraPosition = useRef(new Vector3());
   const update = useRef<((x: number, z: number) => void) | null>(null);
@@ -42,7 +58,7 @@ function Stream({ manifest, ready }: { manifest: SurfaceManifest; ready: RefObje
       root.add(...meshes);
       loaded.set(key, meshes);
     });
-    ready.current = road.ready;
+    readyRef.current = road.ready;
     let lastUpdate = -Infinity;
     update.current = (x, z) => {
       const now = performance.now();
@@ -51,12 +67,12 @@ function Stream({ manifest, ready }: { manifest: SurfaceManifest; ready: RefObje
       road.update(x, z);
     };
     return () => {
-      ready.current = null;
+      readyRef.current = null;
       update.current = null;
       life.abort();
       materials.forEach(material => material.dispose());
     };
-  }, [manifest, ready]);
+  }, [manifest, readyRef]);
   useFrame(({camera}) => {
     const p = camera.getWorldPosition(cameraPosition.current);
     update.current?.(p.x, p.z);
@@ -73,14 +89,14 @@ function AdmittedSurface({ map }: { map: MapSnapshot }) {
   const scene = useThree(state => state.scene);
   const regionalMain = useSocialStore(({ view }) => world != null &&
     view?.regional_world_id === world && view.main_world_id === world);
-  const ready = useRef<SectorReady | null>(null);
+  const readyRef = useRef<SectorReady | null>(null);
   // null waits for verification or a retry. A different native provider
   // owns its own presentation and has no private road sectors to wait for.
   const [manifest, setManifest] = useState<SurfaceManifest | null | false>(null);
   useLayoutEffect(() => {
     if (!regionalMain || !revision || map.regional_manifest || manifest === false) return;
     return bindPrivateSurfaceEntry(scene, map, (x, z) =>
-      manifest?.map_revision === revision && ready.current?.(x, z) === true);
+      manifest?.map_revision === revision && readyRef.current?.(x, z) === true);
   }, [scene, map, regionalMain, revision, manifest]);
   useLayoutEffect(() => {
     if (!manifest || manifest.map_revision !== map.map_revision) return;
@@ -125,5 +141,5 @@ function AdmittedSurface({ map }: { map: MapSnapshot }) {
     void enter();
     return () => { controller.abort(); clearTimeout(timer); };
   }, [map.map_id, world, revision]);
-  return manifest && manifest.map_revision === revision ? <Stream manifest={manifest} ready={ready} /> : null;
+  return manifest && manifest.map_revision === revision ? <Stream manifest={manifest} readyRef={readyRef} /> : null;
 }
