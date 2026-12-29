@@ -1,5 +1,6 @@
 import "./driving-model-coverage.mjs";
 import "./fleet-normal-coverage.mjs";
+import "./fleet-image-coverage.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicMaterial, Texture, LinearMipmapLinearFilter } from "three";

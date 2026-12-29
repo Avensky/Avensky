@@ -21,6 +21,7 @@ import { VehicleFlags } from "../store/input/protocol/inputMasks.ts";
 import { SERVICE_BRAKE_LAMP } from "../vehicles/tools/roadLensData.ts";
 import { splitRoadWheels } from "../vehicles/tools/packedRoadWheels.ts";
 import { prepareTrialSurfaces } from "../vehicles/tools/trialSurfaces.ts";
+import { sharedFleetImage } from "./fleetImageCache.ts";
 import { embeddedTextureImages } from "./embeddedTextureImages.ts";
 import { verifyStagingRevision } from "./fleetDeliveryCheck.ts";
 import { compareNinjaFrames } from "./inspectNinjaDrive.ts";
@@ -391,7 +392,7 @@ export function checkFleetHubs(wheels: Hub[], bike: boolean) {
     new Set(positions).size === expected, "Incomplete steering rig");
 }
 
-function render(renderer: WebGLRenderer, rig: Group, root: Group, vehicle: StagingTestVehicle,
+export function renderFleetViews(renderer: WebGLRenderer, rig: Group, root: Group, vehicle: StagingTestVehicle,
   images: Set<HTMLImageElement>, cutouts: Cutouts, lamps?: Lamps) {
   const bounds = new Box3().setFromObject(root, true);
   const center = bounds.getCenter(new Vector3());
@@ -452,8 +453,7 @@ function render(renderer: WebGLRenderer, rig: Group, root: Group, vehicle: Stagi
   }
 }
 
-async function capture(pin: Pin, candidate: boolean, profile: Profile, vehicle: StagingTestVehicle,
-  renderer: WebGLRenderer, loader: GLTFLoader) {
+export async function fetchFleetModel(pin: Pin) {
   const url = assetUrl(pin.url);
   requireCheck(url === "/__staging-assets/" + assetReleaseId + pin.url, "Incorrect release route");
   const response = await fetch(url, { mode: "same-origin", credentials: "same-origin",
@@ -463,6 +463,12 @@ async function capture(pin: Pin, candidate: boolean, profile: Profile, vehicle: 
     "Unexpected model response");
   const bytes = await response.arrayBuffer();
   requireCheck(bytes.byteLength === pin.size && await hash(bytes) === pin.sha256, "File digest mismatch");
+  return { bytes, url };
+}
+
+async function capture(pin: Pin, candidate: boolean, profile: Profile, vehicle: StagingTestVehicle,
+  renderer: WebGLRenderer, loader: GLTFLoader) {
+  const { bytes, url } = await fetchFleetModel(pin);
   const glb = await fleetGlbSignature(bytes, profile, candidate);
   requireCheck(glb.geometry === profile.geometry, "Geometry digest mismatch");
   const { scene, parser } = await loader.parseAsync(bytes, url.slice(0, url.lastIndexOf("/") + 1));
@@ -483,7 +489,7 @@ async function capture(pin: Pin, candidate: boolean, profile: Profile, vehicle: 
       lamps = { ...audit, draw };
     }
     phase = "Rendering vehicle";
-    return { ...glb, sharedNormal, ...render(renderer, rig, scene, vehicle, images, cutouts, lamps),
+    return { ...glb, sharedNormal, ...renderFleetViews(renderer, rig, scene, vehicle, images, cutouts, lamps),
       lights: lamps ? [lamps.headlights && "headlights", lamps.brakes && "brakes"].filter(Boolean).join(" + ") : "" };
   } catch (error) {
     if (error instanceof FleetFailure) throw error;
@@ -494,9 +500,9 @@ async function capture(pin: Pin, candidate: boolean, profile: Profile, vehicle: 
     lamps?.draw.dispose();
     disposeVehicleAsset(rig);
     renderer.renderLists.dispose();
-    // Never clear the 512-square normal, which may be in use by another vehicle.
     images.forEach(image => {
-      if (image.naturalWidth > 512 || image.naturalHeight > 512) image.removeAttribute("src");
+      if (!sharedFleetImage(image) && (image.naturalWidth > 512 || image.naturalHeight > 512))
+        image.removeAttribute("src");
     });
   }
 }

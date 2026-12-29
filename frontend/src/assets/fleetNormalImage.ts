@@ -1,4 +1,4 @@
-import { Texture } from "three";
+import { decodeFleetPng } from "./fleetImageCache.ts";
 import type { GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 
 import { ASSET_ROUTE } from "./assetPaths.ts";
@@ -59,16 +59,6 @@ async function verified(parser: Parser, index: number) {
   }
 }
 
-// This module belongs to one built release. Keep only a weak reference to the
-// decoded pixels, never a scene, buffer, parser or mutable Texture wrapper.
-let cached: { image: WeakRef<HTMLImageElement>; src: string } | undefined;
-let pending: Promise<void> | undefined;
-
-function complete(image: HTMLImageElement) {
-  return image.complete && image.naturalWidth === 512 && image.naturalHeight === 512 &&
-    image.src.startsWith("blob:");
-}
-
 export function installFleetNormalReuse(parser: Parser) {
   if (!assetReleaseId || typeof HTMLImageElement === "undefined" || typeof WeakRef === "undefined" ||
       !globalThis.crypto?.subtle) return;
@@ -85,23 +75,7 @@ export function installFleetNormalReuse(parser: Parser) {
     if ((driving && index !== 0) || loader !== parser.textureLoader || !await verified(parser, index))
       return load(index, loader);
 
-    // Coalesce concurrent decodes without retaining the first vehicle.
-    while (pending) await pending;
-    const image = cached?.image.deref();
-    if (image && image.src === cached?.src && complete(image)) {
-      // GLTFParser still assigns this vehicle's name, sampler and associations.
-      const texture = new Texture(image);
-      texture.userData = { ...parser.json.images[index].extras, mimeType: "image/png" };
-      texture.needsUpdate = true;
-      return texture;
-    }
-    const decoding = load(index, loader);
-    pending = decoding.then(texture => {
-      const original = texture.image;
-      if (original instanceof HTMLImageElement && complete(original)) {
-        cached = { image: new WeakRef(original), src: original.src };
-      }
-    }, () => {}).finally(() => { pending = undefined; });
-    return decoding;
+    return decodeFleetPng({ sha256: digest, width: 512, height: 512 },
+      parser.json.images[index].extras, () => load(index, loader));
   };
 }
