@@ -10,6 +10,12 @@ export const sportProjectorLimit = .64;
 const sportCover: Part = ["Outer_glass", 5586, 0, 1, -.918, .918, .856, 1.075, 1.557, 1.710];
 
 const parts = new Map<string, Part[]>([
+  // Main front polycarbonate shell and rear red cells only. The grille,
+  // fog lamps, reverse strip, roof stop and side markers have separate draws.
+  ["review-tacoma-trd-pro-2024", [
+    ["Clear polycarbonate lamp cover", 1440, 7464, 1, -.875, .877, .964, 1.173, 1.958, 2.355],
+    ["Plastic_Red_R0.15_SphericalNormalMap", 874, 3144, 4, -.833, .835, .911, 1.240, -2.694, -2.529],
+  ]],
   // The E46 rotates its lamps. Use actual vertex extrema, since rotating the
   // accessor box projects empty corners beyond the three millimetre guard.
   ["review-bmw-m3-e46-m2-motoring", [
