@@ -8,7 +8,8 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import drivers from "../../scripts/staging-ninja-drive.json" with { type: "json" };
 import { disposeVehicleAsset } from "../game/preview/disposeVehicleAsset.ts";
 import { checkRoadModel } from "../game/preview/fleetCheck.ts";
-import { normalizedRoad, roadMetadata, type StagingTestVehicle } from "../vehicles/stagingTestVehicles.ts";
+import { drivingModelUrl } from "../vehicles/drivingModelUrl.ts";
+import { stagingTestVehicle, roadMetadata, type StagingTestVehicle } from "../vehicles/stagingTestVehicles.ts";
 import { splitRoadWheels } from "../vehicles/tools/packedRoadWheels.ts";
 import { prepareTrialSurfaces } from "../vehicles/tools/trialSurfaces.ts";
 import { embeddedTextureImages } from "./embeddedTextureImages.ts";
@@ -216,15 +217,17 @@ async function inspect(pin: Pin, resolution: number, vehicle: StagingTestVehicle
   return { layout, ...render(renderer, scene, vehicle, resolution) };
 }
 
-// Only this opt-in diagnostic requests the second representation. Never persist
+// Only this opt-in diagnostic requests both representations. Never persist
 // pixels or publish diagnostics, URLs or loader errors outside this page.
 export async function inspectNinjaDrive(commit: string, garage: string, update: (status: string) => void) {
-  const vehicle = normalizedRoad.find(row => row.id === id);
+  const vehicle = stagingTestVehicle(id);
   const source = roadMetadata.get(id), drive = drivers[0];
   requireCheck(location.origin === "https://staging.avensky.com" && assetReleaseId &&
     garage.startsWith("/__staging-assets/" + assetReleaseId + "/") && vehicle && source &&
     source.url === sourcePath && vehicle.url === sourcePath && drivers.length === 1 &&
     drive.url === drivePath && drive.size < source.size, "Unexpected release or model");
+  const selected = drivingModelUrl(vehicle);
+  requireCheck(selected === drive.url, "The network vehicle did not select the 2K model");
 
   await verifyStagingRevision(commit, garage);
   const renderer = new WebGLRenderer({ alpha: true, antialias: false });
@@ -235,7 +238,7 @@ export async function inspectNinjaDrive(commit: string, garage: string, update: 
     const loader = new GLTFLoader().setDRACOLoader(decoder).setMeshoptDecoder(MeshoptDecoder)
       .register(embeddedTextureImages);
     const original = await inspect(source, 4096, vehicle, renderer, loader, update);
-    const candidate = await inspect(drive, 2048, vehicle, renderer, loader, update);
+    const candidate = await inspect({ ...drive, url: selected }, 2048, vehicle, renderer, loader, update);
     requireCheck(original.layout === candidate.layout &&
       JSON.stringify(original.road) === JSON.stringify(candidate.road), "Geometry, rig or material mismatch");
 
@@ -249,7 +252,8 @@ export async function inspectNinjaDrive(commit: string, garage: string, update: 
       c.source + "/" + c.drive + " pixels · RGB " + c.colorError.toFixed(2) + " · alpha " +
       c.alphaError.toFixed(2) + " · mask " + (100 * c.maskError).toFixed(2) + "%").join("\n");
     requireCheck(checks.every(c => c.pass), "Visual difference above limit.\n" + summary);
-    update("2 digests · 13 PNGs per model · 4 materials · 2 blended surfaces · 2 wheels · " +
+    update("Driving selector verified · 2K for driving, 4K for garage inspection\n" +
+      "2 digests · 13 PNGs per model · 4 materials · 2 blended surfaces · 2 wheels · " +
       candidate.road.finishes + " finishes · " + (source.size - drive.size).toLocaleString("en-US") +
       " fewer bytes\n" + summary);
   } catch (error) {

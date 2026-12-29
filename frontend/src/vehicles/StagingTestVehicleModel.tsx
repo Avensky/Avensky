@@ -21,7 +21,7 @@ import { VehicleFlags } from "../store/input/protocol/inputMasks";
 import { useCabinLayout } from "../game/heroes/cabinLayout";
 import { fitCabin } from "../game/preview/cabinMount";
 import { useConnectionView, useMotionView } from "../store/session/networkViews";
-import { useAssetGLTF } from "../assets/useAssetGLTF";
+import { DrivingModel } from "./DrivingModel";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
 import type { StagingTestVehicle } from "./stagingTestVehicles";
 import { prepareHarborRib } from "./harborRibModel";
@@ -31,8 +31,15 @@ import { prepareTatraBed, showTatraBed } from "./tatraBed";
 const bucketDirt = new SphereGeometry(1, 12, 6);
 const dirtMaterial = new MeshStandardMaterial({ color: "#785139", roughness: 1 });
 
-export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: string; vehicle: StagingTestVehicle }) {
-  const { scene } = useAssetGLTF(vehicle.url, "/draco/");
+type ModelProps = { entityId: string; vehicle: StagingTestVehicle };
+
+export function StagingTestVehicleModel(props: ModelProps) {
+  return <DrivingModel vehicle={props.vehicle}>
+    {scene => <VehicleBody {...props} scene={scene}/>}
+  </DrivingModel>;
+}
+
+function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }) {
   const archiveSupra = vehicle.id === "stage-supra-1998";
   const coast = isCoastTrial(vehicle.id);
   const bodyOrigin = vehicle.originY + (archiveSupra ? supra98Ground : 0);
