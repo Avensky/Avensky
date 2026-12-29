@@ -6,6 +6,7 @@ import {
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader, type GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import detail from "../../scripts/staging-fleet-detail.json" with { type: "json" };
 import drivers from "../../scripts/staging-fleet-driving.json" with { type: "json" };
 import { disposeVehicleAsset } from "../game/preview/disposeVehicleAsset.ts";
 import { checkRoadModel } from "../game/preview/fleetCheck.ts";
@@ -21,14 +22,17 @@ import { compareNinjaFrames } from "./inspectNinjaDrive.ts";
 import { assetReleaseId, assetUrl } from "./runtimeAssets.ts";
 
 type Pin = { url: string; size: number; sha256: string };
+type Dimensions = number | [width: number, height: number];
 type Layout = {
-  prefix: number; first: number; count: number; resize: Record<number, number>;
-  palette?: number; normal?: number; blends?: number[];
+  prefix: number; first: number; count: number; resize: Record<number, Dimensions>;
+  palette?: number; normals?: number[]; blends?: number[];
+  masks?: number[]; packed?: number[]; emissive?: number[];
+  jpeg?: number[]; sharedNormal?: number;
 };
 type Profile = Layout & { slug: string; label: string; geometry: string };
 const profiles: Profile[] = [
   { slug: "sprinter-2006", label: "Sprinter", geometry: "cf40deec93279c7fe8d4b79625d84edb4ba999d3d439c7d4a88faab2cc1fe003",
-    prefix: 1252592, first: 112, count: 9, normal: 7, blends: [0, 6, 8],
+    prefix: 1252592, first: 112, count: 9, normals: [7], blends: [0, 6, 8],
     resize: { 0:4096, 1:4096, 2:4096, 3:4096, 4:4096, 5:4096, 6:4096, 7:4096, 8:4096 } },
   { slug: "camry-xv70-hybrid", label: "Camry", geometry: "a8fcbc29c7e8f7f5f970dfdbb229b2f6666114107a89ad83c428f4b05b90ee85",
     prefix: 36080820, first: 1106, count: 18,
@@ -39,16 +43,36 @@ const profiles: Profile[] = [
     prefix: 44590096, first: 1386, count: 13, palette: 0, resize: { 0:4096 } },
 ];
 
+const detailProfiles: Profile[] = [
+  { slug: "kawasaki-ninja-zx-6r", label: "ZX-6R", geometry: "b7d58327bcf227c6805bf459ee4c813f9b78d7ac91688e0145bb081fa50eac01",
+    prefix: 9111088, first: 441, count: 13,
+    masks: [0, 7], normals: [1, 5, 8, 11], packed: [2, 6, 9, 12], emissive: [3],
+    resize: Object.fromEntries(Array.from({ length: 13 }, (_, i) => [i, 4096])) },
+  { slug: "corvette-stingray-harlows", label: "Harlows Corvette", geometry: "827009abbd12816ac0b0c59524d54c25dd17e8c2c79c8322de0d91ad55faa3f0",
+    prefix: 5435912, first: 293, count: 33, blends: [18, 20, 22, 28], normals: [0], sharedNormal: 0,
+    jpeg: [12, 13], resize: { 12: 4096, 13: 4096, 18: 2134, 20: [1600, 3200], 22: 2134, 28: 4096 } },
+  { slug: "trueno-ae86-project-d", label: "Project D AE86", geometry: "062cc412f45af8ff82f7cca202ddbe638e8d7b766bb2b46665d8ddff25a4655e",
+    prefix: 2791780, first: 209, count: 22, blends: [12], resize: { 12: 4268 } },
+];
+
 class FleetFailure extends Error { override name = "FleetCheck"; }
 function requireCheck(ok: unknown, reason: string): asserts ok {
   if (!ok) throw new FleetFailure(reason);
 }
 
 export function fleetDrivingPlan(entries: Pin[] = drivers) {
+  return plan(entries, profiles, verifyFleetChoice);
+}
+
+export function fleetDetailPlan(entries: Pin[] = detail) {
+  return plan(entries, detailProfiles, verifyDetailChoice);
+}
+
+function plan(entries: Pin[], allowed: Profile[], choose: typeof verifyFleetChoice) {
   requireCheck(entries.length > 0 && new Set(entries.map(entry => entry.url)).size === entries.length &&
     new Set(entries.map(entry => entry.sha256)).size === entries.length, "Missing or duplicate driving models");
   return entries.map(drive => {
-    const profile = profiles.find(p => drive.url === "/models/staging-driving/" + p.slug + "-2k.glb");
+    const profile = allowed.find(p => drive.url === "/models/staging-driving/" + p.slug + "-2k.glb");
     requireCheck(profile, "Unexpected driving model");
     const id = "review-" + profile.slug;
     const vehicle = stagingTestVehicle(id), source = roadMetadata.get(id);
@@ -57,7 +81,7 @@ export function fleetDrivingPlan(entries: Pin[] = drivers) {
       /^[a-f0-9]{64}$/.test(drive.sha256) && drive.sha256 !== source.sha256 &&
       Number.isSafeInteger(drive.size) && drive.size > profile.prefix && drive.size < source.size,
       "Invalid source or candidate pin");
-    return { profile, vehicle, source, drive };
+    return { profile, vehicle, source, drive, choose };
   });
 }
 
@@ -65,6 +89,17 @@ function verifyFleetChoice(vehicle: StagingTestVehicle, candidate: string) {
   const selected = drivingModelUrl(vehicle);
   requireCheck(selected === candidate, "The network vehicle did not select the reviewed 2K model");
   return selected;
+}
+
+function verifyDetailChoice(vehicle: StagingTestVehicle, candidate: string) {
+  requireCheck(drivingModelUrl(vehicle) === vehicle.url, "Unexpected driving selection");
+  return candidate;
+}
+
+function dimensions(shape: Dimensions, candidate: boolean) {
+  const [w, h] = typeof shape === "number" ? [shape, shape] : shape;
+  const scale = candidate ? 2048 / Math.max(w, h) : 1;
+  return [Math.round(w * scale), Math.round(h * scale)] as const;
 }
 
 async function hash(bytes: BufferSource) {
@@ -77,6 +112,25 @@ type Document = {
   bufferViews: { buffer: number; byteOffset?: number; byteLength: number }[];
   images: { mimeType: string; bufferView: number; uri?: string }[];
 };
+
+// Read dimensions from the first baseline or progressive JPEG frame header.
+// Embedded metadata can contain thumbnails, so walk markers by segment size.
+function jpegDimensions(view: DataView, width: number, height: number) {
+  if (view.byteLength < 4 || view.getUint16(0) !== 0xffd8) return false;
+  let p = 2;
+  while (p + 4 <= view.byteLength && view.getUint8(p++) === 0xff) {
+    while (p < view.byteLength && view.getUint8(p) === 0xff) p++;
+    if (p + 3 > view.byteLength) return false;
+    const marker = view.getUint8(p++), length = view.getUint16(p);
+    if (marker === 0xda || marker === 0xd9 || length < 2 || p + length > view.byteLength) return false;
+    if (marker === 0xc0 || marker === 0xc2) {
+      return length === 17 && view.getUint8(p + 2) === 8 && view.getUint8(p + 7) === 3 &&
+        view.getUint16(p + 3) === height && view.getUint16(p + 5) === width;
+    }
+    p += length;
+  }
+  return false;
+}
 
 // Compare the entire GLB document, including indices, attributes, samplers,
 // KHR_texture_transform and alpha settings. Normalize only relocated image
@@ -106,18 +160,27 @@ export async function fleetGlbSignature(bytes: ArrayBuffer, profile: Layout, can
     cursor = offset + view.byteLength;
     view.byteOffset = 0;
     if (Object.hasOwn(profile.resize, i)) {
-      const edge = candidate ? 2048 : profile.resize[i];
-      requireCheck(image.mimeType === "image/png" && view.byteLength >= 33 &&
-        data.getUint32(start) === 0x89504e47 && data.getUint32(start + 4) === 0x0d0a1a0a &&
-        data.getUint32(start + 12) === 0x49484452 && data.getUint32(start + 16) === edge &&
-        data.getUint32(start + 20) === edge, "Wrong PNG dimensions");
-      const type = data.getUint8(start + 25);
-      const expected = profile.blends?.includes(i) ? 6 : profile.palette === i ? 3 : 2;
-      requireCheck(type === expected || (candidate && profile.palette === i && type === 2),
-        "Unexpected PNG color type");
+      const [w, h] = dimensions(profile.resize[i], candidate);
+      if (profile.jpeg?.includes(i)) {
+        requireCheck(image.mimeType === "image/jpeg" &&
+          jpegDimensions(new DataView(bytes, start, view.byteLength), w, h), "Wrong JPEG dimensions");
+      } else {
+        requireCheck(image.mimeType === "image/png" && view.byteLength >= 33 &&
+          data.getUint32(start) === 0x89504e47 && data.getUint32(start + 4) === 0x0d0a1a0a &&
+          data.getUint32(start + 12) === 0x49484452 && data.getUint32(start + 16) === w &&
+          data.getUint32(start + 20) === h, "Wrong PNG dimensions");
+        const type = data.getUint8(start + 25);
+        const alpha = profile.blends?.includes(i) || profile.masks?.includes(i);
+        const expected = alpha ? 6 : profile.palette === i ? 3 : 2;
+        requireCheck(type === expected || (candidate && profile.palette === i && type === 2),
+          "Unexpected PNG color type");
+      }
       view.byteLength = 0;
     } else {
-      unchanged.push(await hash(new Uint8Array(bytes, start, view.byteLength)));
+      const digest = await hash(new Uint8Array(bytes, start, view.byteLength));
+      if (i === profile.sharedNormal) requireCheck(image.mimeType === "image/png" &&
+        digest === "06d4c37a1bc741039d34af2f57b7fb493a4b50a4f26a7f73d0f63a60916c0327", "Shared normal changed");
+      unchanged.push(digest);
     }
   }
   requireCheck(cursor === size, "Unexpected image tail");
@@ -131,36 +194,65 @@ export async function fleetGlbSignature(bytes: ArrayBuffer, profile: Layout, can
   };
 }
 
-async function checkDecodes(parser: GLTFParser, profile: Profile, candidate: boolean, images: Set<HTMLImageElement>) {
+type Alpha = { transparent: boolean; depthWrite: boolean; alphaTest: number };
+export function checkFleetAlpha(material: Alpha, mode: string, cutoff = .5) {
+  const blended = mode === "BLEND", masked = mode === "MASK";
+  requireCheck((blended || masked || mode === "OPAQUE") && material.transparent === blended &&
+    material.depthWrite !== blended && material.alphaTest === (masked ? cutoff : 0), "Alpha binding changed");
+}
+
+type Cutouts = Map<HTMLImageElement, number>;
+async function checkDecodes(parser: GLTFParser, profile: Profile, candidate: boolean,
+  images: Set<HTMLImageElement>, cutouts: Cutouts) {
   const verified = new Set<number>();
+  let sharedNormal: Texture | undefined;
   for (const [slot, entry] of parser.json.materials.entries()) {
-    const bindings = [entry.pbrMetallicRoughness?.baseColorTexture, entry.normalTexture];
-    for (const [role, binding] of bindings.entries()) {
+    const pbr = entry.pbrMetallicRoughness;
+    const bindings = [
+      ["map", pbr?.baseColorTexture], ["normalMap", entry.normalTexture],
+      ["roughnessMap", pbr?.metallicRoughnessTexture], ["emissiveMap", entry.emissiveTexture],
+    ] as const;
+    for (const [role, binding] of bindings) {
       if (!binding) continue;
       const index: number = parser.json.textures[binding.index].source;
-      if (!Object.hasOwn(profile.resize, index)) continue;
+      const resized = Object.hasOwn(profile.resize, index);
+      const shape = resized ? profile.resize[index] : index === profile.sharedNormal ? 512 : undefined;
+      if (!shape) continue;
       const material = await parser.getDependency("material", slot);
-      const normal = index === profile.normal;
-      const blend = profile.blends?.includes(index) ?? false;
-      const map: Texture | null = normal ? material.normalMap : material.map;
+      const map: Texture | null = material[role];
       const image = map?.image;
-      const edge = candidate ? 2048 : profile.resize[index];
-      requireCheck(normal === (role === 1) && (normal || (entry.alphaMode === "BLEND") === blend) &&
-        (!blend || (material.transparent && !material.depthWrite)) &&
-        map?.colorSpace === (normal ? NoColorSpace : SRGBColorSpace), "Texture role changed");
+      const [w, h] = dimensions(shape, candidate && resized);
+      const expected = profile.normals?.includes(index) ? "normalMap" :
+        profile.packed?.includes(index) ? "roughnessMap" : profile.emissive?.includes(index) ? "emissiveMap" : "map";
+      const color = role === "map" || role === "emissiveMap";
+      requireCheck(role === expected && map && map.colorSpace === (color ? SRGBColorSpace : NoColorSpace),
+        "Texture role changed");
       requireCheck(image instanceof HTMLImageElement && image.complete &&
-        image.naturalWidth === edge && image.naturalHeight === edge, "Image decode failed");
+        image.naturalWidth === w && image.naturalHeight === h, "Image decode failed");
+      if (role === "roughnessMap") {
+        requireCheck(material.metalnessMap?.image === image && material.metalnessMap.colorSpace === NoColorSpace,
+          "Packed material channels changed");
+      }
+      if (role === "map") {
+        const mode = profile.masks?.includes(index) ? "MASK" : profile.blends?.includes(index) ? "BLEND" : "OPAQUE";
+        requireCheck((entry.alphaMode ?? "OPAQUE") === mode, "Unexpected alpha mode");
+        checkFleetAlpha(material, mode, entry.alphaCutoff);
+        if (mode === "MASK") cutouts.set(image, entry.alphaCutoff ?? .5);
+      }
+      if (index === profile.sharedNormal) sharedNormal = map;
       verified.add(index);
       images.add(image);
     }
   }
-  requireCheck(verified.size === Object.keys(profile.resize).length, "Missing texture source");
+  const expected = Object.keys(profile.resize).length + Number(profile.sharedNormal !== undefined);
+  requireCheck(verified.size === expected && cutouts.size === (profile.masks?.length ?? 0), "Missing texture source");
+  return sharedNormal;
 }
 
 // Collect resolved runtime roles as well as the original GLB metadata. Vehicle
 // preparation can change glazing, transparency, map selection and paint masks.
-function surfaceSignature(root: Group, images: Set<HTMLImageElement>) {
-  const slots: unknown[] = [];
+function surfaceSignature(root: Group, images: Set<HTMLImageElement>, cutouts: Cutouts) {
+  const slots: unknown[] = [], visibleCutouts = new Set<HTMLImageElement>();
   root.traverse(node => {
     if (!(node instanceof Mesh)) return;
     for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
@@ -169,17 +261,24 @@ function surfaceSignature(root: Group, images: Set<HTMLImageElement>) {
         if (!(value instanceof Texture)) continue;
         const image = value.image as { width: number; height: number } | null;
         requireCheck(image && image.width > 0 && image.height > 0, "Broken material image");
-        if (image instanceof HTMLImageElement) images.add(image);
+        if (image instanceof HTMLImageElement) {
+          images.add(image);
+          if (key === "map" && cutouts.has(image) && material.visible && node.visible) {
+            checkFleetAlpha(material, "MASK", cutouts.get(image));
+            visibleCutouts.add(image);
+          }
+        }
         maps.push([key, value.channel, value.colorSpace, value.wrapS, value.wrapT, value.magFilter,
           value.minFilter, value.flipY, value.offset.toArray(), value.center.toArray(),
           value.repeat.toArray(), value.rotation]);
       }
       const finish = material instanceof MeshStandardMaterial
         ? [material.color.toArray(), material.roughness, material.metalness, material.normalScale.toArray()] : null;
-      slots.push([material.name, material.type, finish, material.opacity, material.alphaTest, material.transparent,
+      slots.push([material.name, material.type, material.visible, finish, material.opacity, material.alphaTest, material.transparent,
         material.depthWrite, material.side, !!material.userData.cabinWindow, maps]);
     }
   });
+  requireCheck(visibleCutouts.size === cutouts.size, "Missing rendered cutout");
   return JSON.stringify(slots);
 }
 
@@ -203,23 +302,36 @@ function draw(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, 
   return { pixels, triangles, calls };
 }
 
+type Hub = {
+  definition: { left: boolean; steers: boolean };
+  spin: { children: unknown[] };
+};
+
+export function checkFleetHubs(wheels: Hub[], bike: boolean) {
+  // Motorcycle wheels share a centerline, so the distinguishing axis is the
+  // steering axle. A four-wheeler also needs a left and right hub per axle.
+  const expected = bike ? 2 : 4;
+  const positions = wheels.map(({ definition: d }) => Number(d.steers) * 2 + Number(!bike && d.left));
+  requireCheck(wheels.length === expected && wheels.every(w => w.spin.children.length > 0) &&
+    new Set(positions).size === expected, "Incomplete steering rig");
+}
+
 function render(renderer: WebGLRenderer, rig: Group, root: Group, vehicle: StagingTestVehicle,
-  images: Set<HTMLImageElement>) {
+  images: Set<HTMLImageElement>, cutouts: Cutouts) {
   const bounds = new Box3().setFromObject(root, true);
   const center = bounds.getCenter(new Vector3());
   center.y -= vehicle.originY;
   const size = bounds.getSize(new Vector3());
   const distance = Math.max(size.z * 1.15, size.y * 2.7, size.x * 2.6);
   const road = checkRoadModel(root.clone(true), vehicle);
-  requireCheck(road.wheels === 4 && road.windows > 0 && road.finishes >= 4 && road.paintedParts > 0,
-    "Road fit, tint or paint mismatch");
+  const bike = roadMetadata.get(vehicle.id)?.kind === "Motorcycle";
+  requireCheck(road.wheels === (bike ? 2 : 4) && (bike || road.windows > 0) &&
+    road.finishes >= 4 && road.paintedParts > 0, "Road fit, tint or paint mismatch");
   const steering = new Group();
   rig.add(steering);
   let wheels = splitRoadWheels(root, vehicle.id, steering);
   if (!wheels.length) wheels = normalizedWheels(root, vehicle, steering);
-  requireCheck(wheels.length === 4 && wheels.every(w => w.spin.children.length > 0) &&
-    new Set(wheels.map(({ definition: d }) => Number(d.left) + 2 * Number(d.steers))).size === 4,
-    "Incomplete steering rig");
+  checkFleetHubs(wheels, bike);
   const hubs = wheels.map(w => [w.definition.center, w.definition.steers, w.definition.left, w.spin.children.length]);
   rig.position.y = -vehicle.originY;
   const restore = prepareTrialSurfaces(vehicle.id, root, steering);
@@ -234,7 +346,7 @@ function render(renderer: WebGLRenderer, rig: Group, root: Group, vehicle: Stagi
     const camera = new PerspectiveCamera(42, width / height, .05, 50);
     renderer.setRenderTarget(target);
     renderer.setClearColor(0, 0);
-    const factory = surfaceSignature(rig, images);
+    const factory = surfaceSignature(rig, images, cutouts);
     const frames: Frame[] = [];
     // Rear chase, side profile, then front three-quarter with metallic paint
     // and the front hubs turned. Keep the same poses for both representations.
@@ -249,11 +361,11 @@ function render(renderer: WebGLRenderer, rig: Group, root: Group, vehicle: Stagi
       }
       const reset = view === 2 ? applyTrialPaint(root, vehicle.id, { color: "#dd1100", finish: "Metallic" }) : undefined;
       try {
-        if (reset) painted = surfaceSignature(rig, images);
+        if (reset) painted = surfaceSignature(rig, images, cutouts);
         frames.push(draw(renderer, scene, camera, target));
       } finally { reset?.(); }
     }
-    requireCheck(painted !== factory && surfaceSignature(rig, images) === factory, "Paint or restore failed");
+    requireCheck(painted !== factory && surfaceSignature(rig, images, cutouts) === factory, "Paint or restore failed");
     return { frames, road, signature: JSON.stringify([road, hubs, factory, painted]) };
   } finally {
     renderer.setRenderTarget(null);
@@ -277,14 +389,18 @@ async function capture(pin: Pin, candidate: boolean, profile: Profile, vehicle: 
   requireCheck(glb.geometry === profile.geometry, "Geometry digest mismatch");
   const { scene, parser } = await loader.parseAsync(bytes, url.slice(0, url.lastIndexOf("/") + 1));
   const rig = new Group(), images = new Set<HTMLImageElement>();
+  const cutouts: Cutouts = new Map();
   rig.add(scene);
   try {
-    await checkDecodes(parser, profile, candidate, images);
-    return { ...glb, ...render(renderer, rig, scene, vehicle, images) };
+    const sharedNormal = await checkDecodes(parser, profile, candidate, images, cutouts);
+    return { ...glb, sharedNormal, ...render(renderer, rig, scene, vehicle, images, cutouts) };
   } finally {
     disposeVehicleAsset(rig);
     renderer.renderLists.dispose();
-    images.forEach(image => image.removeAttribute("src"));
+    // Never clear the 512-square normal, which may be in use by another vehicle.
+    images.forEach(image => {
+      if (image.naturalWidth > 512 || image.naturalHeight > 512) image.removeAttribute("src");
+    });
   }
 }
 
@@ -301,22 +417,29 @@ export function compareFleetViews(a: Frame[], b: Frame[]) {
   return { pass: views.every(v => v.pass), rgb, alpha, mask };
 }
 
-async function comparePair({ profile, vehicle, source, drive }: ReturnType<typeof fleetDrivingPlan>[number],
+async function comparePair({ profile, vehicle, source, drive, choose }: ReturnType<typeof fleetDrivingPlan>[number],
   progress: (status: string) => void) {
-  const selected = verifyFleetChoice(vehicle, drive.url);
+  const selected = choose(vehicle, drive.url);
+  const active = selected === drivingModelUrl(vehicle);
   const renderer = new WebGLRenderer({ alpha: true, antialias: false });
   const decoder = new DRACOLoader().setDecoderPath("/draco/").setWorkerLimit(2);
   try {
-    requireCheck(renderer.capabilities.maxTextureSize >= 4096, "4K textures unsupported");
+    const largest = Math.max(...Object.values(profile.resize)
+      .flatMap(shape => dimensions(shape, false)));
+    requireCheck(renderer.capabilities.maxTextureSize >= largest, "Source texture exceeds device limit");
     renderer.debug.onShaderError = () => { throw new FleetFailure("Shader error"); };
     const loader = new GLTFLoader().setDRACOLoader(decoder).setMeshoptDecoder(MeshoptDecoder)
       .register(embeddedTextureImages);
     progress("Checking original");
     const original = await capture(source, false, profile, vehicle, renderer, loader);
-    progress("Checking selected 2K driving model");
+    progress(active ? "Checking selected 2K driving model" : "Checking 2K candidate");
     const candidate = await capture({ ...drive, url: selected }, true, profile, vehicle, renderer, loader);
     progress("Comparing views");
     requireCheck(original.geometry === candidate.geometry, "Geometry changed");
+    if (profile.sharedNormal !== undefined) {
+      requireCheck(original.sharedNormal && candidate.sharedNormal &&
+        original.sharedNormal !== candidate.sharedNormal, "Independent normal wrappers required");
+    }
     requireCheck(original.layout === candidate.layout, "Material or GLB metadata changed");
     requireCheck(original.retained === candidate.retained, "Unselected image changed");
     requireCheck(original.signature === candidate.signature, "Steering, paint or surface mismatch");
@@ -324,8 +447,11 @@ async function comparePair({ profile, vehicle, source, drive }: ReturnType<typeo
     const metrics = "RGB " + rgb.toFixed(2) + " · alpha " + alpha.toFixed(2) + " · mask " + mask.toFixed(2) + "%";
     requireCheck(pass, "View limit exceeded · " + metrics);
     const resized = Object.keys(profile.resize).length;
-    return "Driving selector verified · 3 views · " + resized + " resized · " + (profile.count - resized) + " unchanged · " +
-      candidate.road.windows + " panes · " + metrics;
+    const selection = active ? "Driving selector verified" : "Candidate verified";
+    const surfaces = profile.masks ? candidate.road.wheels + " wheels · " + profile.masks.length + " cutouts" :
+      candidate.road.windows + " panes";
+    return selection + " · 3 views · " + resized + " resized · " + (profile.count - resized) +
+      " unchanged · " + surfaces + " · " + metrics;
   } finally {
     decoder.dispose();
     renderer.dispose();
@@ -336,9 +462,18 @@ async function comparePair({ profile, vehicle, source, drive }: ReturnType<typeo
 // Only safe numeric summaries leave each comparison. Never retain model bytes,
 // captures, raw exceptions or upstream URLs in the page or persistent storage.
 export async function inspectFleetDriving(commit: string, garage: string, update: (status: string) => void) {
+  return inspectBatch(commit, garage, update, fleetDrivingPlan());
+}
+
+export async function inspectFleetDetail(commit: string, garage: string, update: (status: string) => void) {
+  return inspectBatch(commit, garage, update, fleetDetailPlan());
+}
+
+async function inspectBatch(commit: string, garage: string, update: (status: string) => void,
+  jobs: ReturnType<typeof fleetDrivingPlan>) {
   requireCheck(location.origin === "https://staging.avensky.com" && assetReleaseId &&
     garage.startsWith("/__staging-assets/" + assetReleaseId + "/"), "Unexpected staging release");
-  const jobs = fleetDrivingPlan(), rows: string[] = [];
+  const rows: string[] = [];
   let passed = 0;
   const report = (line: string) => update([...rows, line].join("\n"));
   try {
@@ -364,6 +499,7 @@ export async function inspectFleetDriving(commit: string, garage: string, update
     report("Check stopped. Verify the staging revision and sign-in, then reload.");
     return false;
   }
-  report(passed + "/" + jobs.length + " passed · Each pass verifies 2 digests, 4 wheels and 4 paint finishes.");
+  const wheels = jobs.some(job => job.source.kind === "Motorcycle") ? "2 or 4 wheels" : "4 wheels";
+  report(passed + "/" + jobs.length + " passed · Each pass verifies 2 digests, " + wheels + " and 4 paint finishes.");
   return passed === jobs.length;
 }
