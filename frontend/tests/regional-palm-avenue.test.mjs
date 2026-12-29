@@ -78,3 +78,16 @@ test("The planted slope removes both old ramp ridges and leaves the low road int
   assert.equal(palmEarth(6968.635,1.2,14697.39),1.2);
   assert.equal(palmEarth(6968.635,10.1,14720),10.1);
 });
+
+test("The ramp mouth follows the original crown without a step across the right turns",()=>{
+  const mouth=plan.stations.filter(([x])=>x>=6919 && x<6936);
+  const heights=mouth.map(([x,y,c,n,,,,s])=>[x,y-(c-n)*s]);
+  for(let i=1;i<heights.length;i++) {
+    const [x,a]=heights[i-1], [u,b]=heights[i];
+    assert.ok(Math.abs(a-b)/(u-x)<.01);
+  }
+  // A tire near the outer edge of the approach crosses here at 10.797 m.
+  const i=heights.findIndex(([x])=>x>=6931.86);
+  const [x,y]=heights[i-1], [u,v]=heights[i];
+  assert.ok(Math.abs(y+(v-y)*(6931.86-x)/(u-x)-10.797)<.006);
+});
