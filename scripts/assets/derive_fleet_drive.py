@@ -1,4 +1,4 @@
-"""Private read-only preflight and exact, create-only publication for four fleet GLBs."""
+"""Private read-only preflight and exact, create-only publication for approved fleet GLBs."""
 from dataclasses import dataclass
 import json
 import os
@@ -31,23 +31,52 @@ SOURCES = {
     "fortuner": Source("0091825e35c28b9b1254774ae5475f7048821fa10c8abcbf66557e65460b460d",
                        55069708, 44590096, 13, 1386, (0,)),
 }
+FLEET = tuple(SOURCES)
+DETAIL = {
+    "zx6r": Source("1443076ce24b71edef4bec8f0255c1706e106c747b1129b52a647909b5f8d09b",
+                   20529236, 9111088, 13, 441, tuple(range(13))),
+    "harlows": Source("aa47571eee0a2c330d7a6f0a39c01afda7b72f6b7b743a7575110259ab2b0500",
+                      23370256, 5435912, 33, 293, (12, 13, 18, 20, 22, 28)),
+    "ae86": Source("6191489bb5e66be108f93188946191ba860b5eb6b8b9d02d691ed0f18fd3ca6d",
+                   5160616, 2791780, 22, 209, (12,)),
+}
+SOURCES.update(DETAIL)
+GEOMETRY = {
+    "zx6r": "b7d58327bcf227c6805bf459ee4c813f9b78d7ac91688e0145bb081fa50eac01",
+    "harlows": "827009abbd12816ac0b0c59524d54c25dd17e8c2c79c8322de0d91ad55faa3f0",
+    "ae86": "062cc412f45af8ff82f7cca202ddbe638e8d7b766bb2b46665d8ddff25a4655e",
+}
 PREFIX = "staging/objects/"
+
+
+def memory_reduction(name):
+    # One RGBA8 representation before mipmaps, including non-square maps.
+    if name == "harlows":
+        return round((3*(4096**2-2048**2) + 2*(2134**2-2048**2) +
+                      1600*3200 - 1024*2048) / 262144, 3)
+    if name == "ae86":
+        return round((4268**2-2048**2) / 262144, 3)
+    return 48 * len(SOURCES[name].resize) - (28 if name == "lc300" else 0)
 
 
 def requests(env):
     require(env.get("GITHUB_REF") == "refs/heads/main", "main only")
     event = env.get("GITHUB_EVENT_NAME")
     require(event in ("push", "workflow_dispatch"), "trigger")
+    batch = env.get("BATCH", "fleet")
+    require(batch in ("fleet", "detail"), "unrecognized batch")
+    require(batch == "fleet" or event == "workflow_dispatch", "manual detail check only")
+    group = FLEET if batch == "fleet" else tuple(DETAIL)
     pins = env.get("PINS", "")
     if env.get("MODE") == "dry-run":
         require(not pins, "unexpected pins")
-        return dict.fromkeys(SOURCES)
+        return dict.fromkeys(group)
     require(event == "workflow_dispatch" and env.get("MODE") == "publish", "manual only")
     plan = {}
     used = {src.sha for src in SOURCES.values()}
     for pin in pins.split(","):
         name, sha, length = pin.split(":")
-        require(name in SOURCES and name not in plan, "unknown or duplicate vehicle")
+        require(name in group and name not in plan, "unknown or duplicate vehicle")
         require(re.fullmatch("[0-9a-f]{64}", sha) and sha not in used, "digest")
         size = parse_size(length)
         require(SOURCES[name].prefix < size < SOURCES[name].size, "size")
@@ -73,10 +102,19 @@ def verify_candidate(name, pin, path, receipt):
     sha, size = digest(data), len(data)
     require(src.prefix < size < src.size and sha != src.sha, "no size reduction")
     require(pin is None or pin == (sha, size), "changed export")
-    require(set(receipt) == {"vehicle", "sha256", "size", "geometry", "maps", "saved", "mib"} and
+    keys = {"vehicle", "sha256", "size", "geometry", "maps", "saved", "mib"}
+    if name in DETAIL:
+        require(receipt["geometry"] == GEOMETRY[name], "geometry")
+    if name == "zx6r":
+        keys.add("masks")
+        require(set(receipt["masks"]) == {"0", "7"}, "missing cutout")
+        for threshold, before, after in receipt["masks"].values():
+            require(threshold == 128 and 0 <= before <= 4096**2 and 0 <= after <= 2048**2
+                    and abs(before - 4*after) <= 2, "cutout area")
+    require(set(receipt) == keys and
             receipt["vehicle"] == name and receipt["sha256"] == sha and receipt["size"] == size and
             receipt["maps"] == len(src.resize) and receipt["saved"] == src.size - size and
-            receipt["mib"] == 48 * len(src.resize) - (28 if name == "lc300" else 0) and
+            receipt["mib"] == memory_reduction(name) and
             re.fullmatch("[0-9a-f]{64}", receipt["geometry"]), "receipt")
 
 
@@ -88,7 +126,8 @@ def publish(client, name, pin, path, receipt):
     sha, size = pin
     src = SOURCES[name]
     key = PREFIX + sha
-    metadata = {"sha256": sha, "derived-from": src.sha, "derivation": "fleet-drive-linear-2k-v1",
+    recipe = "fleet-detail-2k-v1" if name in DETAIL else "fleet-drive-linear-2k-v1"
+    metadata = {"sha256": sha, "derived-from": src.sha, "derivation": recipe,
                 "geometry-sha256": receipt["geometry"]}
     try:
         client.put_object(Bucket=BUCKET, Key=key, Body=path.read_bytes(), IfNoneMatch="*",
@@ -120,10 +159,10 @@ def run(plan):
             # Decode in an isolated process with no cloud or checkout environment.
             child = subprocess.run([sys.executable, "-I", str(converter), name, str(original), str(candidate)],
                                    cwd=work, capture_output=True, timeout=240, text=True,
-                                   env={"LANG": "C.UTF-8", "OPENBLAS_NUM_THREADS": "1"})
+                                   env={"LANG": "C.UTF-8", "OPENBLAS_NUM_THREADS": "1", "JSIMD_FORCENONE": "1"})
             if child.returncode:
                 code = child.stdout.strip()
-                if re.fullmatch(r"stage=[0-9]{1,4}", code):
+                if re.fullmatch(r"stage=[0-9]{1,4}(?: detail=[0-9]{1,4})?", code):
                     print(name + " " + code, flush=True)
                 continue
             report = json.loads(child.stdout)

@@ -1,4 +1,4 @@
-"""Rebuild only embedded PNG views in four preapproved normalized models."""
+"""Rebuild only reviewed image views in approved normalized models."""
 from copy import deepcopy
 from hashlib import sha256
 from io import BytesIO
@@ -13,11 +13,14 @@ from PIL import Image
 # reviewed helpers, never code from the private model's working directory.
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-from derive_fleet_drive import SOURCES
+from derive_fleet_drive import DETAIL, SOURCES, memory_reduction
+import fleet_detail_maps as detail
 from ninja_drive_maps import DECODE, THRESHOLDS, pack, reduce_map, require, unpack
 
 
 def role(name, index):
+    if name in DETAIL:
+        return detail.layout(name, index)[2]
     if name == "sprinter":
         if index == 7:
             return "normal"
@@ -110,14 +113,20 @@ def check_layout(doc, binary, spec, name):
         require(v["buffer"] == 0 and v["byteOffset"] == cursor + (-cursor % 4), "alignment")
         cursor = v["byteOffset"] + v["byteLength"]
         if i in spec.resize:
-            require(image["mimeType"] == "image/png", "type")
+            mime = detail.layout(name, i)[1] if name in DETAIL else "image/png"
+            require(image["mimeType"] == mime, "type")
     require(cursor == len(binary), "unclaimed bytes")
     roles = {i: set() for i in spec.resize}
     for material in doc["materials"]:
         pbr = material.get("pbrMetallicRoughness", {})
-        slots = [(pbr.get("baseColorTexture"), "blend" if material.get("alphaMode") == "BLEND" else "color"),
+        alpha = material.get("alphaMode", "OPAQUE")
+        base = {"MASK": "mask", "BLEND": "blend", "OPAQUE": "color"}[alpha]
+        if name == "zx6r" and alpha == "MASK":
+            require(material.get("alphaCutoff", .5) == .5 and
+                    pbr.get("baseColorFactor", [1, 1, 1, 1])[3] == 1, "unexpected alpha threshold")
+        slots = [(pbr.get("baseColorTexture"), base),
                  (material.get("normalTexture"), "normal"), (material.get("occlusionTexture"), "other"),
-                 (material.get("emissiveTexture"), "other"), (pbr.get("metallicRoughnessTexture"), "other")]
+                 (material.get("emissiveTexture"), "emissive"), (pbr.get("metallicRoughnessTexture"), "linear")]
         for binding, use in slots:
             if binding:
                 source = doc["textures"][binding["index"]]["source"]
@@ -126,7 +135,9 @@ def check_layout(doc, binary, spec, name):
     require(all(kinds == {role(name, i)} for i, kinds in roles.items()), "unexpected texture use")
 
 
-def derive(name, raw):
+def derive(name, raw, masks=None):
+    if masks is None:
+        masks = {}
     spec = SOURCES[name]
     require(len(raw) == spec.size and sha256(raw).hexdigest() == spec.sha, "source")
     before, source = unpack(raw)
@@ -137,7 +148,7 @@ def derive(name, raw):
         p = v["byteOffset"]
         part = source[p:p+v["byteLength"]]
         if i in spec.resize:
-            part = convert_png(part, name, i)
+            part = (detail.convert(part, name, i, masks) if name in DETAIL else convert_png(part, name, i))
         binary.extend(bytes(-len(binary) % 4))
         v.update(byteOffset=len(binary), byteLength=len(part))
         binary.extend(part)
@@ -161,20 +172,25 @@ def derive(name, raw):
 if __name__ == "__main__":
     try:
         model, src, dst = sys.argv[1:]
-        glb, geometry = derive(model, Path(src).read_bytes())
+        masks = {}
+        glb, geometry = derive(model, Path(src).read_bytes(), masks)
         with Path(dst).open("xb") as f:
             f.write(glb)
         spec = SOURCES[model]
-        print(json.dumps(dict(vehicle=model, sha256=sha256(glb).hexdigest(), size=len(glb),
-                              geometry=geometry, maps=len(spec.resize), saved=spec.size-len(glb),
-                              mib=48*len(spec.resize) - (28 if model == "lc300" else 0))))
+        report = dict(vehicle=model, sha256=sha256(glb).hexdigest(), size=len(glb), geometry=geometry,
+                      maps=len(spec.resize), saved=spec.size-len(glb), mib=memory_reduction(model))
+        if masks:
+            report["masks"] = masks
+        print(json.dumps(report))
     except Exception as exc:
         # Report a line number in this reviewed module, never image or vendor data.
         tb = exc.__traceback__
-        line = 0
+        line = detail_line = 0
         while tb:
             if tb.tb_frame.f_code.co_filename == __file__:
                 line = tb.tb_lineno
+            if tb.tb_frame.f_code.co_filename == detail.__file__:
+                detail_line = tb.tb_lineno
             tb = tb.tb_next
-        print("stage=" + str(line))
+        print("stage=" + str(line) + " detail=" + str(detail_line))
         sys.exit(1)
