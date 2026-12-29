@@ -964,6 +964,10 @@ fn bottomed_road_fleet_baja_repeated_crests_and_crossed_axles() {
         let (mut gap, mut reserve) = (f32::INFINITY, f32::INFINITY);
         let (mut peak, mut accel) = (0_f32, 0_f32);
         let (mut light, mut longest, mut settled) = (0, 0, 0);
+        // Report geometric contact separately from the normal load. On
+        // rebound a wheel can touch pavement while its damper unloads it.
+        let mut off_surface = [0_u32; 4];
+        let mut light_contact = [0_u32; 4];
         let finish = FIRST + pitch * (N - 1) as f32 + 1.35 - c.rear_axle_z;
         for _ in 0..840 {
             let vy = w.bodies[h].linvel().y;
@@ -980,6 +984,11 @@ fn bottomed_road_fleet_baja_repeated_crests_and_crossed_axles() {
                 assert!(wheel.normal_force.is_finite() && wheel.normal_force >= 0.);
                 peak = peak.max(wheel.normal_force);
                 reserve = reserve.min(c.suspension_max_length - wheel.compression);
+                if !wheel.grounded {
+                    off_surface[j] += 1;
+                } else if wheel.normal_force <= 100. {
+                    light_contact[j] += 1;
+                }
                 let [wx, wy, wz] = wheel.world_center;
                 for (i, mask) in touched.iter_mut().enumerate() {
                     if (wz - FIRST - pitch * i as f32).abs() < 0.40
@@ -1011,7 +1020,7 @@ fn bottomed_road_fleet_baja_repeated_crests_and_crossed_axles() {
             } else { 0 };
             if settled >= 60 { break; }
         }
-        println!("BAJA rolling {mph} MPH lead={lead} masks={touched:?} split_mm={:?} gap_mm={:.2} reserve_mm={:.2} wheel_lb={:.0} up_g={accel:.2} longest_light_ticks={longest} settled={settled}",
+        println!("BAJA rolling {mph} MPH lead={lead} masks={touched:?} split_mm={:?} gap_mm={:.2} reserve_mm={:.2} wheel_lb={:.0} up_g={accel:.2} longest_light_ticks={longest} off_ticks={off_surface:?} low_load_ticks={light_contact:?} settled={settled}",
             split.map(|d| d * 1000.), gap * 1000., reserve * 1000., peak / 4.44822);
         for (i, mask) in touched.iter().enumerate() {
             let expected = if !crossed { 15 } else if side(i) < 0. { 5 } else { 10 };
@@ -1019,6 +1028,8 @@ fn bottomed_road_fleet_baja_repeated_crests_and_crossed_axles() {
         }
         assert!(!crossed || split.iter().all(|d| *d >= 0.020), "{split:?}");
         assert!(gap >= 0.05 && reserve >= 0.005 && peak <= 8500. * 4.44822 && accel <= 5.5);
+        assert_eq!(off_surface, [0; 4], "{mph} MPH lead={lead} lost tire contact");
+        assert!(!crossed || longest == 0, "unloaded tire under articulation");
         assert!(longest <= 24 && settled >= 60, "support loss or incomplete run");
     }
 }
