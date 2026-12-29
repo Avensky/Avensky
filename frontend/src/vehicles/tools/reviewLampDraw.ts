@@ -1,7 +1,7 @@
 import { InstancedMesh, type Object3D } from "three";
-import { VehicleFlags } from "../../store/input/protocol/inputMasks";
-import { prepareRoadLampSurface } from "./roadLampSurface";
-import { SERVICE_BRAKE_LAMP } from "./roadLamps";
+import { VehicleFlags } from "../../store/input/protocol/inputMasks.ts";
+import { prepareRoadLampSurface } from "./roadLampSurface.ts";
+import { SERVICE_BRAKE_LAMP } from "./roadLensData.ts";
 import { measureReviewLamps } from "./reviewLamps.ts";
 
 // These are independent projector and tail chambers only. No fog, turn,
