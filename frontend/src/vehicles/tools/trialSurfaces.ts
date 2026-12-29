@@ -1,3 +1,4 @@
+import { c8Optics, reviewOptic } from "./reviewOptics.ts";
 import { fitModel3Glazing } from "./model3Glazing.ts";
 import { editionSurface } from "./avenskyEditions.ts";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "../../game/preview/windowTones.ts";
@@ -164,8 +165,9 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       releaseTrim.push(() => lens.dispose());
       return;
     }
-    if (id === "review-tacoma-trd-pro-2024") {
-      const optic = trdOptic(mesh);
+    if (id === "review-tacoma-trd-pro-2024" || id === "review-wrangler-adventure-rubicon" ||
+        id === "review-wrx-sti-sti" || id === "review-granvia-hybrid" || id === "review-trueno-ae86-1985") {
+      const optic = id === "review-tacoma-trd-pro-2024" ? trdOptic(mesh) : reviewOptic(id, mesh);
       if (optic) {
         saved.set(mesh, mesh.material);
         mesh.material = optic;
@@ -262,7 +264,8 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       saved.set(mesh, original);
       mesh.material = next;
     }
-    const releaseGlazing = id === "review-miata-mx5-mx5" ? miataOptics(mesh) : fitModel3Glazing(id, mesh);
+    const releaseGlazing = id === "review-miata-mx5-mx5" ? miataOptics(mesh) :
+      id === "review-corvette-stingray-c8-2019" ? c8Optics(mesh) : fitModel3Glazing(id, mesh);
     if (releaseGlazing) {
       saved.set(mesh, original);
       releaseTrim.push(releaseGlazing);

@@ -22,7 +22,31 @@ function model3Lights(atlas = ""): Part[] {
 const miataLeft: Part = ["RLA_miata_brakelight", 622, 1644, 4, .333, .663, .531, .678, -1.881, -1.690];
 const miataRight: Part = ["RLA_miata_brakelight", 622, 1644, 4, -.670, -.340, .531, .678, -1.881, -1.690];
 
+const truenoBrakes: Part = ["AE86:MI_Light1", 726, 2820, 4, -.722, .722, .648, .778, -2.100, -1.959];
+const c8Brakes: Part = ["Brake Lights", 108, 294, 4, -.802, .802, .742, .871, -2.164, -1.933];
+
 const parts = new Map<string, Part[]>([
+  ["review-trueno-ae86-1985", [truenoBrakes]],
+  ["review-corvette-stingray-c8-2019", [
+    ["Headlights", 246, 1164, 1, -.744, .744, .602, .645, 1.851, 1.885],
+    c8Brakes,
+  ]],
+  ["review-wrangler-adventure-rubicon", [
+    ["t_light_d", 120, 480, 1, .3916, .5722, .9307, 1.1113, 1.851, 1.8673],
+    ["t_light_d", 120, 480, 1, -.5722, -.3916, .9307, 1.1113, 1.851, 1.8673],
+    ["t_light_d.001", 86, 258, 4, .6644, .825, .9162, 1.0981, -2.2527, -2.244],
+    ["t_light_d.001", 85, 255, 4, -.825, -.6644, .9162, 1.0981, -2.2527, -2.244],
+  ]],
+  ["review-wrx-sti-sti", [
+    ["Light Bulb", 140, 576, 1, -.7533, .7603, .7279, .7822, 2.0404, 2.0438],
+    ["Bright Lights.001", 812, 3072, 4, -.6712, .6813, .9614, 1.0973, -2.2257, -2.1454],
+  ]],
+  ["review-granvia-hybrid", [
+    ["Light_Mat", 601, 1128, 1, -.8184, .8184, .9204, .9703, 2.0306, 2.0451],
+    ["Light_Mat", 445, 840, 1, -.7162, .7162, .9026, .9488, 2.0852, 2.0984],
+    ["Red_Metal", 1178, 4866, 4, -.8882, .8882, .971, 1.1195, -2.5567, -2.1746],
+    ["Red_Metal", 1109, 3372, 4, -.7368, .7368, 1.0318, 1.1084, -2.6431, -2.5406],
+  ]],
   ["review-model-3-realistic-graphics", model3Lights()],
   ["review-model-3-standard-source", model3Lights("AL_MATERIAL_00001")],
   ["review-miata-mx5-mx5", [
@@ -144,41 +168,56 @@ export function measureReviewLamps(id: string, root: Object3D) {
     const welded = new Map<string, number>(), remap: number[] = [];
     for (let i = 0; i < (selected?.length ?? position.count); i++) {
       const { x, y, z } = point.fromBufferAttribute(position, selected?.[i] ?? i).applyMatrix4(matrix);
-      if (Math.abs(x) < .2 || !Number.isFinite(x + y + z)) return;
+      const high = part === c8Brakes && i < 24;
+      if (!Number.isFinite(x + y + z) || (high ?
+          Math.abs(x) > .283 || y < .847 || y > .874 || z > -2.122 : Math.abs(x) < .2)) return;
       const key = x + "," + y + "," + z;
       if (!welded.has(key)) {
         welded.set(key, roles.length);
         xyz.push(x, y, z);
-        roles.push(role);
+        roles.push(high ? 5 : role);
       }
       remap.push(welded.get(key)!);
     }
     // The Miata rear atlas also contains the neutral center and amber
     // turn chamber. Use only the red annulus and check its indexed island.
     const annulus = part === miataLeft || part === miataRight;
+    // The Trueno atlas holds trim, turn, red and reverse sections in order.
+    const trueno = part === truenoBrakes;
     const count = index?.count ?? remap.length;
     let used = 0;
     let sides = 0;
     for (let i = 0; i < count; i += 3) {
-      if (annulus) {
+      if (annulus || trueno) {
         if (!index) return;
-        const isRed = (v: number) => v >= 182 && v <= 311;
+        const isRed = (v: number) => trueno ? v >= 374 && v < 654 : v >= 182 && v <= 311;
         const red = isRed(index.getX(i));
         if (isRed(index.getX(i + 1)) !== red || isRed(index.getX(i + 2)) !== red ||
-            red !== (i >= 594 && i < 1062)) return;
+            red !== (trueno ? i >= 1308 && i < 2532 : i >= 594 && i < 1062)) return;
         if (!red) continue;
       }
       const a = remap[index?.getX(i) ?? i], b = remap[index?.getX(i + 1) ?? i + 1];
       const c = remap[index?.getX(i + 2) ?? i + 2];
       if (a === undefined || b === undefined || c === undefined) return;
       const x = xyz[a * 3], y = xyz[a * 3 + 1];
+      // The C8 high stop is the first isolated island. Only this strip may
+      // span the centerline. Keep it off when just the running lights are on.
+      if (part === c8Brakes) {
+        const high = i < 66;
+        if ((roles[a] === 5) !== high || (roles[b] === 5) !== high || (roles[c] === 5) !== high) return;
+        if (high) {
+          indices.push(a, b, c);
+          used++;
+          continue;
+        }
+      }
       if (x * xyz[b * 3] < 0 || x * xyz[c * 3] < 0) return;
       const area = (xyz[b * 3] - x) * (xyz[c * 3 + 1] - y) - (xyz[c * 3] - x) * (xyz[b * 3 + 1] - y);
       if (Math.abs(area) > 1e-10) sides |= x < 0 ? 1 : 2;
       indices.push(a, b, c);
       used++;
     }
-    if (annulus && used !== 156) return;
+    if ((annulus && used !== 156) || (trueno && used !== 408)) return;
     if (sides !== ((part[4] < 0 ? 1 : 0) | (part[5] > 0 ? 2 : 0))) return;
     if (role === 1) headlights += used;
     else brakes += used;
