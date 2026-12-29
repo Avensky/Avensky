@@ -1,0 +1,64 @@
+name: Pack standalone street tools
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/offline-street-tools.yml'
+  push:
+    branches: [data/strand-tiger-review]
+    paths:
+      - '.github/workflows/offline-street-tools.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci --prefer-offline
+      - name: Pack the same street generator used by World Editor
+        shell: bash
+        run: |
+          work="$RUNNER_TEMP/streets"
+          mkdir -p "$work"
+          node frontend/build-real-streets.mjs "$RUNNER_TEMP/reference"
+          frontend/node_modules/.bin/rolldown frontend/build-real-streets.mjs --platform node --format esm --file "$work/build-streets.mjs"
+          cp "$RUNNER_TEMP/reference/recipe.json" "$work/"
+          cp scripts/gis/logan-census.py "$work/"
+          cp scripts/gis/verify-street-index.py "$work/"
+          cp scripts/gis/test_street_index.py "$work/"
+          cp scripts/gis/street-inventory.md "$work/"
+          frontend/node_modules/.bin/rolldown scripts/gis/south-bay-ground.mjs --platform node --format esm --file "$work/south-bay-ground.mjs"
+          printf '%s\n' "$GITHUB_SHA" > "$work/revision.txt"
+          cp scripts/gis/offline-streets.md "$work/README.md"
+          for lib in three fflate; do
+            if test -f "frontend/node_modules/$lib/LICENSE"; then
+              cp "frontend/node_modules/$lib/LICENSE" "$work/$lib-LICENSE.txt"
+            fi
+          done
+      - name: Verify outside the checkout with no network permission
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/streets"
+          node --permission --allow-fs-read=. --allow-fs-write=. build-streets.mjs district recipe.json
+          diff -rq "$RUNNER_TEMP/reference" district
+          python3 -B test_street_index.py
+          echo '{"id":1,"name":"Sample","mtfcc":"S1400","lonlat":[[-117.16,32.696],[-117.16,32.697]]}' > input.ndjson
+          node --permission --allow-fs-read=. south-bay-ground.mjs input.ndjson > sample.ndjson
+          test -s sample.ndjson
+          rm input.ndjson sample.ndjson
+      - uses: actions/upload-artifact@v4
+        with:
+          name: avensky-street-tools
+          path: ${{ runner.temp }}/streets/
+          if-no-files-found: error
+          retention-days: 30
