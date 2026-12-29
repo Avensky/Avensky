@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fleetHydrationPlan, loadFleetHydrationPlan, inspectFleetAsset, hydrateFleetAsset, requireLocalCloudOnlyFleet } from '../scripts/hydrate-fleet-assets.mjs';
+import { fleetObjectKey, fleetHydrationPlan, loadFleetHydrationPlan, inspectFleetAsset, hydrateFleetAsset, requireLocalCloudOnlyFleet } from '../scripts/hydrate-fleet-assets.mjs';
 import {VEHICLE_ASSETS,VEHICLE_ASSET_GROUPS,vehicleModelUrl,vehicleLodUrl,vehicleVariantUrl} from '../src/vehicles/assetCatalog.ts';
 const publicRoot=new URL('../public/',import.meta.url);
 const publicDir=fileURLToPath(publicRoot);
@@ -119,4 +119,12 @@ test('symlinked local destination is never hydrated', {skip:process.platform==='
  fs.symlinkSync(outside,f.file);
  assert.throws(()=>hydrateFleetAsset(f.root,f.entry,()=>assert.fail('must not fetch')),/Unsafe vehicle file/);
  assert.equal(fs.readFileSync(outside,'utf8'),'leave unchanged');
+});
+
+test('fleet hydration selects only the exact content-addressed production or staging key',()=>{
+ const sha256='a'.repeat(64);
+ assert.equal(fleetObjectKey({sha256}),'production/sha256/'+sha256+'/asset');
+ assert.equal(fleetObjectKey({sha256},'staging'),'staging/objects/'+sha256);
+ assert.throws(()=>fleetObjectKey({sha256},'other'),/Unknown fleet store/);
+ assert.throws(()=>fleetObjectKey({sha256:'invalid'},'staging'),/Invalid approved fleet digest/);
 });
