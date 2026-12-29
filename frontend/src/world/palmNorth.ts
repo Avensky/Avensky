@@ -33,7 +33,7 @@ function pavement(g:Brush) {
     g.quad(2,edge(a,-1),edge(a,1),edge(b,1),edge(b,-1));
     for(let z=a[0];z<b[0];z++) {
       const p=samplePalm(rows,z), q=samplePalm(rows,Math.min(z+1,b[0]));
-      const dash=Math.floor(z)%9<3;
+      const dash=Math.floor(z)%10<3;
       const line=(color:number,fn:(r:Pt)=>number,w=.075)=>{
         g.quad(color,at(p,fn(p)-w),at(q,fn(q)-w),at(q,fn(q)+w),at(p,fn(p)+w));
       };
@@ -51,7 +51,13 @@ function pavement(g:Brush) {
       } else {
         if(z>=14633) continue;
         if(z>=14440) line(yellow,r=>r[1]+.53);
-        line(white,r=>r[2]-Math.min(1.23,(r[2]-r[1])*.25));
+        // The last 40 m borrow the mainline shoulder. Continue its 1.65 m
+        // inset at the tip rather than ending paint on the asphalt edge.
+        line(white,r=>{
+          const t=clamp((r[0]-entry[0][0])/(entry[1][0]-entry[0][0]));
+          const margin=Math.min(1.23,(r[2]-r[1])*.25);
+          return r[2]-margin-(1-t)*(1.65+entry[0][2]-entry[0][1]-margin);
+        });
       }
     }
   }

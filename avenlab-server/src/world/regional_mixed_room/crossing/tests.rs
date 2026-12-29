@@ -85,7 +85,7 @@ fn regional_palm_avenue_wheel_support() {
     // A guide follows the selected lane, including its transitions across
     // adjacent paged ribbons. Probe all four actual contact patches, not
     // merely the centerline or a synthetic surface-height query.
-    for route in north.routes.values() {
+    for route in north.routes.values().chain(std::iter::once(&loop_plan().route)) {
         for pair in route.windows(2) {
             let [a,b] = [pair[0],pair[1]];
             let (dx,dz) = (b[0]-a[0], b[2]-a[2]);
@@ -94,6 +94,12 @@ fn regional_palm_avenue_wheel_support() {
                 let k = i as f32 / steps as f32;
                 sample(std::array::from_fn(|j| a[j]+(b[j]-a[j])*k), [dx,dz]);
             }
+        }
+    }
+    for z in (14100..=14120).step_by(2) {
+        let z=z as f32;
+        for d in [-5.475,-1.825,1.825,5.475] {
+            sample([7044.84+0.0934*(z-14105.387)+d,5.8,z],[-0.0934,-1.]);
         }
     }
     // Also exercise the inner ramp returning from the upper crossing and
@@ -232,5 +238,5 @@ fn regional_palm_north_connections() {
     assert!(!replace_road(7099.,5.9,14576.));
     assert!(replace_road(7099.,5.9,14574.));
     assert!(north_bank(&p,&n,7106.,9.6,14520.) < 2.1);
-    assert_eq!(north_earth(&n).len(), n.banks.len()+20*(n.hill.len()-1));
+    assert_eq!(north_earth(&n).len(), n.banks.len()+20*(n.grid.len()-1));
 }

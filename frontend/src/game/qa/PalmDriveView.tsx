@@ -5,6 +5,7 @@ import {
   Quaternion, Scene, SphereGeometry, Vector3, WebGLRenderer, type BufferGeometry,
 } from "three";
 import { bayColors } from "../../world/bayColors";
+import { detailPalmMaterials } from "../../world/palmMaterials";
 import { roadRows } from "../../world/bayGround";
 import { palmVistas, type CameraMode as Mode } from "./palmVistas";
 import { createRegionalHorizon } from "../../world/regionalHorizon";
@@ -123,6 +124,7 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
       const view = await openRoadViewSurface(receipt, world, revision, signal, () => { dirty = true; });
       if (signal.aborted) return;
       if (!palmCrossings.has(view.manifest) || !view.matches(receipt)) return fail();
+      signal.addEventListener("abort", detailPalmMaterials(materials), { once: true });
       const gl = renderer = new WebGLRenderer({ canvas: element, antialias: true, alpha: false });
       gl.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
       gl.shadowMap.enabled = true;

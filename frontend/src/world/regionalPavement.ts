@@ -290,6 +290,7 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
     if (east ? Math.abs(slope) >= 1 : Math.abs(slope) > 1) continue;
     const factor = Math.hypot(1, slope), w = (width(a) + width(b)) / (2 * factor);
     const x = east ? r : center(a), z = east ? center(a) : r;
+    if (crossing && east && x>7034 && x<7056 && Math.abs(a.hi-14105.387)<1) continue;
     if (crossing && x>=6515.635 && x<=6935.635 && z>=14645.387 && z<=14705.387) continue;
     if (exit5a && ((z >= 14090 && z <= 14649 && Math.abs(x-rampStripe(z,0)[0]) < 6) ||
         (x >= 6760 && x <= 6936 && Math.abs(z-14656.4) < 6))) continue;

@@ -1,3 +1,4 @@
+import cycle from "../../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
 import crossing from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
 import plan from "../../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
 import { samplePalm } from "./palmAvenue.ts";
@@ -9,7 +10,7 @@ const tau = Math.PI*2;
 
 // Sample the actual triangles. A bilinear interpolation of two changing
 // slopes can put the roots well above a diagonal cut through a bank.
-function elevation(faces: number[][][], x: number, z: number) {
+export function elevation(faces: number[][][], x: number, z: number) {
   let y = -Infinity;
   for (const [a,b,c] of faces) {
     if (x<Math.min(a[0],b[0],c[0])-.001 || x>Math.max(a[0],b[0],c[0])+.001 ||
@@ -41,16 +42,7 @@ export function palmNorthGarden() {
   // These rings use the same eased cross section, diagonal and two pier
   // stations as the native dirt. Keep both road shoulders outside the mound.
   const hill: P[][] = [];
-  function section([x,n,ny,c,cy,s,sy]: number[]) {
-    const row: P[]=[];
-    for (let i=0; i<=10; ++i) {
-      const t=i<5 ? i/5 : (i-5)/5;
-      const f=t*t*(3-2*t);
-      row.push(i<5 ? [x,ny+(cy-ny)*f,n+(c-n)*t] : [x,cy+(sy-cy)*f,c+(s-c)*t]);
-    }
-    return row;
-  }
-  const ridge=plan.hill.map(section);
+  const ridge=plan.grid as P[][];
   for (let i=1; i<ridge.length; ++i) {
     const a=ridge[i-1], b=ridge[i];
     for (let j=0; j<10; ++j) {
@@ -100,6 +92,7 @@ export function palmNorthGarden() {
       const t=.22+.68*random(), z=c+((side ? s : n)-c)*t;
       const p=hillPoint(x,z);
       const [u,,v]=p;
+      if (x<6935.635 && Math.abs(z-samplePalm(cycle.route,x)[2])<3.7) continue;
       if (!Number.isFinite(p[1]) || Math.hypot(u-6900,v-14688.32)<2 ||
           Math.hypot(u-6969,v-14689)<2) continue;
       if (Math.abs(z-c)>4.4 && random()<.24) bush(p,.62+random()*.88,random()<.36);
@@ -110,7 +103,7 @@ export function palmNorthGarden() {
       if (Number.isFinite(pebble[1])) mound(pebble,.15+random()*.3,.24,gravel,random()<.8?sand:clay);
     }
   }
-  for (const [x,z,h] of [[6890,14678,4.8],[6910,14676,5.7],[6922,14678,4.3],
+  for (const [x,z,h] of [[6910,14676,5.7],[6922,14678,4.3],
     [6951,14701,4.7],[6971,14702,6.4],[6983,14696,5.2]]) {
     tree(hillPoint(x,z),h);
   }
@@ -173,6 +166,7 @@ export function palmNorthGarden() {
   // Observe the clear shoulder on both sides of every ramp and keep the
   // near corner free for the signal heads, crosswalks and driver sightlines.
   function room(x: number,z: number,r: number) {
+    if (x<7060 && x+r>7037 && z>14550 && z<14700) return false;
     if (x+r>=7137 && x-r<=7184 && z+r>=14634 && z-r<=14685) return false;
     if (z+r>14645 && z-r<14677) return false;
     if (!outside(x,z,2.1+1.1*r)) return false;
