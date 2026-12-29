@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Matrix3, Mesh, Vector3, type Object3D } from "three";
-import { coupePanels } from "./coupePanels.ts";
+import { coupeArches, coupePanels } from "./coupePanels.ts";
 import type { CoupeBody } from "./bodyKits.ts";
 
 // Use the same unscaled car frame as fitWheelWells. The overfenders are
@@ -78,7 +78,16 @@ function fitPanel(root:Object3D, mesh:Mesh, body:CoupeBody) {
   copy.setDrawRange(source.drawRange.start,source.drawRange.count);
   copy.computeBoundingBox();
   copy.computeBoundingSphere();
-  return {mesh,source,copy};
+  return {mesh,source,copy, release() {
+    if (mesh.geometry===copy) mesh.geometry=source;
+    // Only the fitted position and normal buffers belong to this layer.
+    // Keep the shared index and UVs resident for other cars and resets.
+    copy.setIndex(null);
+    for (const name of Object.keys(copy.attributes)) {
+      if (name!=="position" && name!=="normal") copy.deleteAttribute(name);
+    }
+    copy.dispose();
+  }};
 }
 
 export function fitCoupeBody(root:Object3D, body:CoupeBody) {
@@ -96,15 +105,12 @@ export function fitCoupeBody(root:Object3D, body:CoupeBody) {
   if (nose.index?.count!==10779 || nose.attributes.position.count!==10627) return;
   root.updateWorldMatrix(true,true);
   const layers=parts.map(m=>fitPanel(root,m,body));
-  if (layers.slice(0,4).some(layer=>!layer)) {
-    for(const layer of layers) layer?.copy.dispose();
+  if (coupeArches.some(name=>!layers.some(layer=>layer?.mesh.name===name))) {
+    for(const layer of layers) layer?.release();
     return;
   }
   for (const layer of layers) if (layer) layer.mesh.geometry=layer.copy;
   return ()=>{
-    for (const layer of layers) if (layer) {
-      if (layer.mesh.geometry===layer.copy) layer.mesh.geometry=layer.source;
-      layer.copy.dispose();
-    }
+    for (const layer of layers) layer?.release();
   };
 }

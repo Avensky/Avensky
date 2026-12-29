@@ -7,6 +7,13 @@ import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts";
 import { checkWheelClearance } from "../scripts/check-wheel-clearance.mjs";
 
+import { mountGarageWrap } from "../src/vehicles/cosmetics/garageWrap.ts";
+import { coastBuilds } from "../src/vehicles/cosmetics/bodyKits.ts";
+import { mountBodyKit } from "../src/vehicles/cosmetics/mountBodyKit.ts";
+import { mountWorkshopPaint } from "../src/vehicles/cosmetics/panelFinish.ts";
+import { panelMeshNames } from "../src/vehicles/cosmetics/fleetPanelFits.ts";
+import { batchStaticVehicleMeshes } from "../src/vehicles/tools/staticVehicleBatches.ts";
+
 async function coupe(t) {
   const raw=await readFile(new URL("../public"+vehicleModelUrl("brz"),import.meta.url));
   if (raw.toString("ascii",0,4)!=="glTF") {
@@ -16,13 +23,6 @@ async function coupe(t) {
   }
   return (await loadVehicleGeometry(raw)).scene;
 }
-
-import { mountGarageWrap } from "../src/vehicles/cosmetics/garageWrap.ts";
-import { coastBuilds } from "../src/vehicles/cosmetics/bodyKits.ts";
-import { mountBodyKit } from "../src/vehicles/cosmetics/mountBodyKit.ts";
-import { mountWorkshopPaint } from "../src/vehicles/cosmetics/panelFinish.ts";
-import { panelMeshNames } from "../src/vehicles/cosmetics/fleetPanelFits.ts";
-import { batchStaticVehicleMeshes } from "../src/vehicles/tools/staticVehicleBatches.ts";
 
 const arches=["Mesh73_body_0","Mesh194_body_0","Mesh167_body_0","Mesh168_body_0"];
 test("full coupe fits all corners, restores geometry and keeps lights, UVs and pivots",async t=>{
@@ -61,6 +61,10 @@ test("full coupe fits all corners, restores geometry and keeps lights, UVs and p
       }
       assert.ok(moved>10,name+" visible shoulder movement "+profile);
       const fitted=m.geometry;
+      fitted.addEventListener("dispose",()=>{
+        assert.ok(fitted.index===null && !fitted.attributes.uv,"release only instance-owned streams");
+        assert.ok(before.index && before.attributes.uv,"stock buffers survive the change");
+      });
       await kit.update({...coastBuilds[profile],body:"#223344"});
       assert.ok(m.geometry===fitted,"paint-only update must retain the fit");
     }
