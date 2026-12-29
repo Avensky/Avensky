@@ -457,3 +457,96 @@ test('interpolated hub poses steer the brake once and keep rear articulation dur
   assert.equal(solve.sample(history.getInterpolated('test')),false);
   assert.ok(solve.hubs.every(h=>h.travel===0&&h.yaw===0&&h.speed===0));
 });
+
+function rearFixture() {
+  const layout={id:'sleeve-test',frontTrack:1.8,rearTrack:2,frontAxle:1.5,rearAxle:-1.5,
+    wheelRadius:.375,originY:1.125};
+  const mounts=[
+    {steers:false,left:false,center:[1.1,.4,-1.53]},
+    {steers:true,left:true,center:[-.9,.4,1.5]},
+    {steers:false,left:true,center:[-.9,.4,-1.47]},
+    {steers:true,left:false,center:[.9,.4,1.5]},
+  ];
+  const fit={restGap:.04,socketDepth:.03,stemLength:.03,shoulderDepth:.005,
+    minimumEngagement:.014,radialClearance:.002};
+  const make=(right={})=>createWheelPoseSolver(layout,mounts,[-.14,.14],
+    {left:fit,right:{...fit,...right}});
+  const packet=(l,r)=>wheelFrame(layout,[.02,.04,l,r],[.2,.15],new Vector3(),new Quaternion());
+  return {mounts,make,packet};
+}
+
+test('rear beam stays rigid and both sliding carriers remain seated through opposed travel',()=>{
+  const {mounts,make,packet}=rearFixture(), solve=make();
+  const {beam,left,right}=solve.rear;
+  const a=new Vector3().fromArray(mounts[2].center), b=new Vector3().fromArray(mounts[0].center);
+  const identity=new Matrix4();
+  for(const [l,r] of [[0,0],[.07,.07],[-.1,.1],[.1,-.1],[-.04,.09],[0,0]]){
+    const pkt=packet(l,r);
+    pkt.wheels.reverse();
+    assert.ok(solve.sample(pkt));
+    const mid=a.clone().lerp(b,.5);
+    const destination=mid.clone().add(new Vector3(0,(l+r)/2,0));
+    assert.ok(mid.applyMatrix4(beam).distanceTo(destination)<1e-6);
+    assert.ok(Math.abs(a.clone().applyMatrix4(beam).distanceTo(b.clone().applyMatrix4(beam))-a.distanceTo(b))<1e-10);
+    const extra=(Math.hypot(2,r-l)-2)/2;
+    for(const [seat,hub,p,sign] of [[left,solve.hubs[2],a,-1],[right,solve.hubs[0],b,1]]){
+      assert.ok(p.clone().applyMatrix4(seat.carrier).distanceTo(hub.position)<1e-10);
+      assert.ok(Math.abs(seat.extension-extra)<1e-6 && seat.radialOffset<1e-6);
+      assert.ok(Math.abs(seat.engagement-(.02-extra))<1e-6);
+      const socket=p.clone().add(new Vector3(-sign*.15,0,0));
+      const shoulder=socket.clone().add(new Vector3(sign*.04,0,0));
+      const tip=shoulder.clone().add(new Vector3(-sign*.03,0,0)).applyMatrix4(seat.carrier);
+      const lip=socket.clone().add(new Vector3(sign*.03,0,0)).applyMatrix4(beam);
+      const axis=new Vector3(sign,0,0).applyQuaternion(hub.rotation);
+      assert.ok(Math.abs(lip.sub(tip).dot(axis)-seat.engagement)<1e-10);
+    }
+  }
+  assert.ok([beam,left.carrier,right.carrier].every(m=>m.equals(identity)));
+  assert.ok(solve.sample(packet(-.1,.1)));
+  assert.equal(solve.sample(undefined),false);
+  assert.ok([beam,left.carrier,right.carrier].every(m=>m.equals(identity)));
+  assert.throws(()=>make({radialClearance:NaN}),RangeError);
+  assert.throws(()=>make({restGap:.035-1e-6}),RangeError);
+  assert.throws(()=>make({stemLength:0}),RangeError);
+  assert.throws(()=>make({minimumEngagement:.03}),RangeError);
+  const short=make({minimumEngagement:.019});
+  assert.ok(short.sample(packet(.05,.05)));
+  assert.equal(short.sample(packet(-.1,.1)),false);
+  assert.ok(short.rear.beam.equals(identity));
+  for(const side of [short.rear.left,short.rear.right]){
+    assert.ok(side.carrier.equals(identity)&&side.radialOffset===0&&side.extension===0);
+    assert.ok(Math.abs(side.engagement-.02)<1e-10);
+  }
+  assert.ok(short.hubs.every(h=>h.travel===0&&h.speed===0&&h.yaw===0));
+});
+
+test('rear sleeve checks transverse clearance between valid interpolated endpoints',async t=>{
+  const vite=await createServer({configFile:false,server:{middlewareMode:true,hmr:false,ws:false},
+    appType:'custom',logLevel:'error',optimizeDeps:{noDiscovery:true,include:[]}});
+  t.after(()=>vite.close());
+  const {PhysicsInterpolationBuffer}=await vite.ssrLoadModule('/src/hooks/usePhysicsInterpolator.ts');
+  const {make,packet}=rearFixture();
+  const solve=make(), tight=make({radialClearance:.00005});
+  const start=packet(.1,-.1), end=packet(-.05,.05);
+  end.wheels.reverse();
+  const history=new PhysicsInterpolationBuffer(), ms=1000/30;
+  history.setSnapshot('axle',start,{tick:2,simulation_time_s:0,received_at_ms:0});
+  history.setSnapshot('axle',end,{tick:4,simulation_time_s:1/30,received_at_ms:ms});
+  let rejected=0;
+  for(let i=0;i<=32;i++){
+    const u=i/32, frame=history.getInterpolated('axle',0,ms*u);
+    assert.ok(solve.sample(frame));
+    const roll=Math.atan(-.1)*(1-u)+Math.atan(.05)*u;
+    const transverse=Math.abs((-.1+.15*u)*Math.cos(roll)-Math.sin(roll));
+    assert.ok(Math.abs(solve.rear.right.radialOffset-transverse)<1e-6);
+    const valid=tight.sample(frame);
+    if(i===0||i===32) assert.ok(valid);
+    if(i===10) assert.equal(valid,false);
+    if(!valid){
+      rejected++;
+      assert.ok(tight.hubs.every(h=>h.travel===0));
+      assert.ok([tight.rear.beam,tight.rear.left.carrier,tight.rear.right.carrier].every(m=>m.equals(new Matrix4())));
+    }
+  }
+  assert.ok(rejected>0&&rejected<31);
+});

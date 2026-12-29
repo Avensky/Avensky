@@ -1,4 +1,4 @@
-import { Quaternion, Vector3 } from "three";
+import { Matrix4, Quaternion, Vector3 } from "three";
 import type { PhysicsEntitySnapshot } from "../../store/session/networkStore.ts";
 import type { createFrontRig } from "./bajaFrontRig.ts";
 
@@ -34,6 +34,74 @@ function readRotation(q: Quaternion, raw: readonly number[]) {
   return true;
 }
 
+/** Distances in model metres. The sleeve and the sliding stem are rigid.
+ * The stem length includes the shoulder at the hub end. */
+export type RearSleeve = {
+  restGap: number;
+  socketDepth: number;
+  stemLength: number;
+  shoulderDepth: number;
+  minimumEngagement: number;
+  radialClearance: number;
+};
+
+function rearJoint(center: Vector3, side: -1 | 1, fit: RearSleeve) {
+  const { restGap, socketDepth, stemLength, shoulderDepth, minimumEngagement, radialClearance } = fit;
+  const minGap = Math.max(stemLength, socketDepth + shoulderDepth);
+  const reach = socketDepth + stemLength;
+  if (![restGap, socketDepth, stemLength, shoulderDepth, minimumEngagement, radialClearance, reach]
+      .every(x => Number.isFinite(x) && x > 0) || shoulderDepth >= stemLength ||
+      restGap <= minGap || reach - restGap < minimumEngagement) {
+    throw new RangeError("Invalid rear sleeve fit");
+  }
+  const state = {
+    carrier: new Matrix4(), extension: 0, radialOffset: 0, engagement: reach - restGap,
+  };
+  const delta = new Vector3(), translation = new Vector3();
+  function reset() {
+    state.carrier.identity();
+    state.extension = state.radialOffset = 0;
+    state.engagement = reach - restGap;
+  }
+  function sample(beam: Matrix4, inverse: Quaternion, rotation: Quaternion, position: Vector3) {
+    // The packet fixes track width. A rigid axle rotating about the midpoint
+    // comes up short. Resolve that difference in the rotated sleeve frame.
+    delta.copy(center).applyMatrix4(beam).sub(position).negate().applyQuaternion(inverse);
+    state.extension = side * delta.x;
+    state.radialOffset = Math.hypot(delta.y, delta.z);
+    const gap = restGap + state.extension;
+    state.engagement = reach - gap;
+    if (!(gap > minGap && state.engagement >= minimumEngagement &&
+          state.radialOffset < radialClearance)) return false;
+    translation.copy(center).applyQuaternion(rotation).negate().add(position);
+    state.carrier.makeRotationFromQuaternion(rotation).setPosition(translation);
+    return true;
+  }
+  return { state, sample, reset };
+}
+
+// Premultiply model-space rest transforms once. The beam owns the sockets.
+// Each carrier owns its stem and brake. Only the rim and tire child spins.
+function rearAssembly(left: Vector3, right: Vector3, fit: { left: RearSleeve; right: RearSleeve }) {
+  const midpoint = new Vector3().lerpVectors(left, right, .5);
+  const a = rearJoint(left, -1, fit.left), b = rearJoint(right, 1, fit.right);
+  const beam = new Matrix4(), origin = new Vector3(), translation = new Vector3();
+  const inverse = new Quaternion();
+  function reset() {
+    beam.identity();
+    a.reset();
+    b.reset();
+  }
+  function sample(l: Vector3, r: Vector3, roll: Quaternion) {
+    origin.lerpVectors(l, r, .5);
+    translation.copy(midpoint).applyQuaternion(roll).negate().add(origin);
+    beam.makeRotationFromQuaternion(roll).setPosition(translation);
+    inverse.copy(roll).invert();
+    return a.sample(beam, inverse, roll, l) && b.sample(beam, inverse, roll, r);
+  }
+  return { state: { beam, left: a.state, right: b.state }, sample, reset };
+}
+
 /**
  * Opt-in model-space motion only. Supply four verified neutral hub definitions.
  * Output stays in mount order. Apply rotation to the pivot exactly once, and
@@ -42,6 +110,7 @@ function readRotation(q: Quaternion, raw: readonly number[]) {
  */
 export function createWheelPoseSolver(
   layout: Layout, mounts: readonly Mount[], travel: readonly [number, number],
+  sleeves?: { left: RearSleeve; right: RearSleeve },
 ) {
   const { id, frontTrack, rearTrack, frontAxle, rearAxle, wheelRadius, originY } = layout;
   const [low, high] = travel;
@@ -75,11 +144,13 @@ export function createWheelPoseSolver(
   }));
   const rearLeft = refs.findIndex(r => r.key === 2);
   const rearRight = refs.findIndex(r => r.key === 3);
+  const axle = sleeves && rearAssembly(refs[rearLeft].center, refs[rearRight].center, sleeves);
   const body = new Vector3(), local = new Vector3(), inverse = new Quaternion();
   const vertical = new Vector3();
   const up = new Vector3(0, 1, 0), forward = new Vector3(0, 0, 1);
 
   function reset() {
+    axle?.reset();
     for (let i = 0; i < 4; i++) {
       const hub = hubs[i];
       hub.position.copy(refs[i].center);
@@ -147,7 +218,8 @@ export function createWheelPoseSolver(
     if (Math.abs(tilt - expected) > .001 + 2 * eps / rearTrack) return reset();
     q.setFromAxisAngle(forward, Math.abs(tilt) < 1e-7 ? 0 : tilt);
     right.rotation.copy(q);
+    if (axle && !axle.sample(left.position, right.position, q)) return reset();
     return true;
   }
-  return { hubs, sample, reset };
+  return { hubs, rear: axle?.state, sample, reset };
 }
