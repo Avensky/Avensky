@@ -13,9 +13,11 @@ function mirrorFace(mesh: Mesh, base: boolean, vertices: number, indices: number
     mesh.name === "Object_305" || mesh.name === "Object_365";
 }
 
-function roofFinish() {
+// The standard export omits normals. Preserve GLTFLoader's derivative
+// shading for these meshes or the garage's HDR pass can receive NaNs.
+function roofFinish(flatShading: boolean) {
   const material = new MeshStandardMaterial({
-    name: "Model 3 panoramic roof", color: "#19232e", metalness: .32, roughness: .17, side: DoubleSide,
+    name: "Model 3 panoramic roof", flatShading, color: "#19232e", metalness: .32, roughness: .17, side: DoubleSide,
   });
   material.userData.opaqueRoof = true;
   return material;
@@ -51,10 +53,11 @@ export function fitModel3Glazing(id: string, mesh: Mesh) {
   if (!base && id !== realistic) return;
   const source = mesh.material, geometry = mesh.geometry;
   if (!(source instanceof MeshStandardMaterial) || !geometry.index) return;
+  const flatShading = !geometry.hasAttribute("normal");
   const vertices = geometry.getAttribute("position")?.count, indices = geometry.index.count;
   if (source.name === "mirror_inside.0" && mirrorFace(mesh, base, vertices, indices)) {
     const face = new MeshStandardMaterial({
-      name: "Model 3 mirror face", color: new Color(.72, .78, .84),
+      name: "Model 3 mirror face", flatShading, color: new Color(.72, .78, .84),
       metalness: .93, roughness: .06, side: DoubleSide,
     });
     face.userData.mirrorFace = true;
@@ -63,14 +66,14 @@ export function fitModel3Glazing(id: string, mesh: Mesh) {
   }
   if (!source.userData.cabinWindow || source.name !== (base ? "AL_MATERIAL_00027" : "glass.1")) return;
   if (base && mesh.name === "AL_UNCLASSIFIED_00102" && vertices === 950 && indices === 5688) {
-    const roof = roofFinish();
+    const roof = roofFinish(flatShading);
     mesh.material = roof;
     return () => { roof.dispose(); };
   }
   if (mesh.name !== (base ? "AL_UNCLASSIFIED_00101" : "Object_239")) return;
   const split = partition(geometry, base);
   if (!split) return;
-  const roof = roofFinish();
+  const roof = roofFinish(flatShading);
   mesh.geometry = split;
   mesh.material = [roof, source];
   return () => {

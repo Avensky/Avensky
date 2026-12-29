@@ -61,6 +61,7 @@ function checkModel3Glazing(scene: Group, id: string) {
         if (!m.userData.opaqueRoof && !m.userData.mirrorFace) continue;
         ensure(m instanceof MeshStandardMaterial && !m.userData.cabinWindow && !m.transparent && m.depthWrite &&
           m.opacity === 1 && !m.alphaMap && m.visible && mesh.visible, "Unexpected Model 3 transparency");
+        ensure(m.flatShading === !mesh.geometry.hasAttribute("normal"), "Model 3 normal binding mismatch");
         if (m.userData.mirrorFace) {
           ensure(m.metalness >= .9 && m.roughness <= .08, "Dull Model 3 mirror");
           mirrors++;

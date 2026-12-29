@@ -29,6 +29,10 @@ for (const base of [true, false]) {
     const face = piece(base ? "AL_UNCLASSIFIED_00129" : "Object_305", mirror, 224, 1200);
     const decoy = piece("trim", mirror, 224, 1200);
     const front = piece("AL_UNCLASSIFIED_00102", glass, 950, 5688);
+    if (!base) for (const mesh of [panel, face]) {
+      const count = mesh.geometry.attributes.position.count;
+      mesh.geometry.setAttribute("normal", new BufferAttribute(new Float32Array(count * 3), 3));
+    }
     root.add(panel, face, decoy);
     if (base) root.add(front);
     const restoreOther = prepareTrialSurfaces("review-miata-mx5-mx5", root);
@@ -51,6 +55,7 @@ for (const base of [true, false]) {
       assert.equal(m.opacity, 1);
       assert.ok(m.depthWrite && !m.transparent && !m.userData.cabinWindow);
       assert.equal(m.side, DoubleSide);
+      assert.equal(m.flatShading, base);
     }
     assert.equal(panel.material[0], roof);
     assert.ok(roof.userData.opaqueRoof && (!base || front.material.userData.opaqueRoof));
