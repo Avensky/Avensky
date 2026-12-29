@@ -66,7 +66,7 @@ test('36 active private vehicles are sorted, illustrated and selectable when ins
   assert.equal(baja.craft.url,catalog.find(row=>row.id===baja.id).url);
   for(const [category,mode,group,query] of [
     ['all','Class','','Baja concept car'], ['cars','Class','Pickups','Tacoma Baja'],
-    ['cars','Make','Toyota','Baja'], ['cars','Collection','Off-road','desert truck'],
+    ['cars','Make','Avensky','Baja Trophy'], ['cars','Collection','Off-road','desert truck'],
     ['cars','Collection','Normalized fleet','Baja'],
   ]) {
     const {results}=workshopResults(road,category,{mode,group,query,access:'',anchor:0});

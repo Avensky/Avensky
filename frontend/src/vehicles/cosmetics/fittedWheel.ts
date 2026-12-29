@@ -65,8 +65,14 @@ function faceGeometry(style:Wheel['rim']) {
 function lathe(points:number[][]) {
   return new LatheGeometry(points.map(([r,z])=>new Vector2(r,z)),64).rotateX(Math.PI/2);
 }
-function treadMap(w:Wheel) {
+// Texture identity depends only on the resolved pattern. Each rig keeps its
+// own materials and can be torn down without invalidating another car.
+type Pattern = ReturnType<typeof treadOf>;
+const treads = new Map<Pattern,{map:CanvasTexture; users:number}>();
+function acquireTread(w:Wheel) {
   const tread=treadOf(w);
+  const pooled=treads.get(tread);
+  if(pooled){ pooled.users++; return pooled.map; }
   if (typeof document==='undefined'||typeof Path2D==='undefined'||tread==='slick') return null;
   const canvas=document.createElement('canvas');
   canvas.width=256;canvas.height=56;
@@ -78,7 +84,13 @@ function treadMap(w:Wheel) {
   const map=new CanvasTexture(canvas);
   map.wrapT=RepeatWrapping;
   map.repeat.y=44;
+  map.anisotropy=4;
+  treads.set(tread,{map,users:1});
   return map;
+}
+function releaseTread(pattern:Pattern) {
+  const item=treads.get(pattern);
+  if(item && --item.users===0){treads.delete(pattern);item.map.dispose();}
 }
 
 // Local radius and depth are both one. The hub transform supplies the actual
@@ -113,10 +125,18 @@ export function fittedWheel(w:Wheel, outer:number, depth:number, center:number, 
   const uv=road.attributes.uv;
   for (let i=0;i<uv.count;i++) uv.setXY(i,uv.getY(i),uv.getX(i));
   add(road,'#303134',0,.86);
-  materials[materials.length-1].map=treadMap(w);
+  const pattern=treadOf(w), tread=acquireTread(w);
+  const surface=materials[materials.length-1];
+  surface.map=tread;
+  // Sample the same greyscale groove map for relief under oblique light.
+  if(tread){ surface.bumpMap=tread; surface.bumpScale=.0016; }
+  let disposed=false;
   const geometry=mergeGeometries(parts,true);
   return {mesh:new Mesh(geometry,materials), dispose(){
+    if(disposed)return;
+    disposed=true;
     geometry.dispose();
-    for (const material of materials) { material.map?.dispose();material.dispose(); }
+    if(tread)releaseTread(pattern);
+    for (const material of materials) material.dispose();
   }};
 }

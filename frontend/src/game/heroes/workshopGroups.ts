@@ -7,22 +7,22 @@ export type CatalogPosition = CatalogFilters & { anchor: number; mode: GroupMode
 // Display order and collections belong to this station. Do not reclassify career
 // roles, change vehicle IDs, or expose uninstalled trials to the spawn menu.
 const road: Record<string, [make: string, ...collections: string[]]> = {
-  brz: ["Subaru", "Japanese icons", "Track day"],
-  supra: ["Toyota", "Japanese icons", "Track day"],
-  skyline34: ["Nissan", "Japanese icons", "Track day", "Classics"],
-  ae86: ["Toyota", "Japanese icons", "Classics"],
-  camaro: ["Chevrolet", "American muscle", "Track day"],
-  charger70: ["Dodge", "American muscle", "Classics"],
-  "stage-supra-1998": ["Toyota", "Japanese icons", "Track day", "Classics"],
-  mini: ["MINI", "City driving", "Track day"],
-  cx30: ["Mazda", "City driving", "Weekend trips"],
-  landcruiser: ["Toyota", "Off-road", "Weekend trips"],
-  fortuner: ["Toyota", "Off-road", "Weekend trips"],
-  sierra: ["GMC", "Off-road", "Weekend trips"],
-  "review-tacoma-baja": ["Toyota", "Off-road"],
-  enforcer: ["Marussia", "Emergency response"],
+  brz: ["Coast", "Japanese icons", "Track day"],
+  supra: ["Mesa", "Japanese icons", "Track day"],
+  skyline34: ["Summit", "Japanese icons", "Track day", "Classics"],
+  ae86: ["Mesa", "Japanese icons", "Classics"],
+  camaro: ["Pacific", "American muscle", "Track day"],
+  charger70: ["Heritage", "American muscle", "Classics"],
+  "stage-supra-1998": ["Mesa", "Japanese icons", "Track day", "Classics"],
+  mini: ["Metro", "City driving", "Track day"],
+  cx30: ["Laguna", "City driving", "Weekend trips"],
+  landcruiser: ["Mesa", "Off-road", "Weekend trips"],
+  fortuner: ["Mesa", "Off-road", "Weekend trips"],
+  sierra: ["Palisade", "Off-road", "Weekend trips"],
+  "review-tacoma-baja": ["Mesa", "Off-road"],
+  enforcer: ["Patrol", "Emergency response"],
   interceptor: ["Other", "Emergency response"],
-  "stage-nissan-gt-r-black-edition": ["Nissan", "Emergency response"],
+  "stage-nissan-gt-r-black-edition": ["Summit", "Emergency response"],
   timecar: ["Other", "Classics"],
 };
 const key = (item: VehicleEntry) => item.hero?.vehicle ?? item.id;
@@ -51,7 +51,7 @@ const collections: Record<string, string[]> = {
 function tags(item: VehicleEntry, mode: GroupMode): string[] {
   const details = road[key(item)];
   if(item.id.startsWith("review-")){
-    if(mode==="Make")return [roadMetadata.get(item.id)?.make ?? item.name.split(" ")[0]];
+    if(mode==="Make")return [roadMetadata.get(item.id)?.make ?? "Avensky"];
     if(mode==="Collection")return ["Normalized fleet", ...(details?.slice(1) ?? [])];
   }
   switch (mode) {

@@ -21,7 +21,7 @@ export function installedPreviews():VehicleEntry[]{
     const craft:StagingTestVehicle={id,label:name,url,dimensions,motion:'ground',wheels:[],
       fleetGroup:truck?'utility':'car',mass:0,maxSpeed:0,originY:0,clearance:0,frontAxle:0,rearAxle:0,
       frontTrack:0,rearTrack:0,wheelRadius:0,transform:undefined};
-    const terms=indexTerms(name,group,type,id,'private preview normalized',
+    const terms=indexTerms(name,row.aliases,group,type,id,'private preview normalized',
       /bomex|versus/.test(id)?'racing gauges JZA80':'',type==='Motorcycle'?'bike':'');
     return {id,name,group,type,category:truck?'trucks':'cars',terms,craft,access:'preview'};
   });

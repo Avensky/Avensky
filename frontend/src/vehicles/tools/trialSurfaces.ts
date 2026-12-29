@@ -1,3 +1,4 @@
+import { hideBrandMarks } from "../cosmetics/debrand.ts";
 import { airway, applyReflector, finishOptic, opticRole } from "./vehicleOptics.ts";
 import { editionSurface } from "./avenskyEditions.ts";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "../../game/preview/windowTones.ts";
@@ -41,7 +42,7 @@ function plainGrille(mesh: Mesh) {
 // A loaded trial owns its hierarchy, but in the world its materials may
 // still belong to the GLTF cache. Clone only the affected material slots.
 export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
-  const releaseTrim: Array<() => void> = [];
+  const releaseTrim: Array<() => void> = [hideBrandMarks(...roots)];
   const normalized = id.startsWith("review-");
   const owned = new Map<Material, Map<string, MeshStandardMaterial | MeshBasicMaterial>>();
   const saved = new Map<Mesh, Mesh["material"]>();

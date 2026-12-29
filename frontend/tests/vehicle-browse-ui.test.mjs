@@ -129,20 +129,20 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.deepEqual([...document.querySelectorAll('.hero-pick-tabs [role=tab]')].map(tab=>tab.textContent),
       ['ALL','ROAD','UTILITY','AIR','WATER','CONCEPTS']);
     assert.equal(document.querySelectorAll('[data-grid-item]').length,6);
-    assert.match(document.querySelector('.vehicle-identity').textContent,/Sports coupe.*Garage.*Subaru BRZ/);
-    assert.equal(document.querySelector(".hero-workshop-main-name").textContent, "Subaru BRZ");
-    assert.equal(reference().querySelector("strong").textContent, "Subaru BRZ");
+    assert.match(document.querySelector('.vehicle-identity').textContent,/Sports coupe.*Garage.*Avensky Coast 86/);
+    assert.equal(document.querySelector(".hero-workshop-main-name").textContent, "Avensky Coast 86");
+    assert.equal(reference().querySelector("strong").textContent, "Avensky Coast 86");
     await click('[data-open-layers]');
     await click('[data-layer-option=ground]');
     assert.ok(document.querySelector('[data-layer-option=trucks]'));
     assert.equal(document.querySelector('[data-layer-option=air]'),null);
     await click('[data-layer-option=cars]');
     await click('[data-layer-option="SUVs & crossovers"]');
-    await click('[data-layer-option=Toyota]');
+    await click('[data-layer-option=Mesa]');
     assert.deepEqual([...document.querySelectorAll('[data-grid-item]')].map(b=>b.dataset.hero).sort(),['logistics','mechanic']);
     assert.equal(document.querySelector('canvas'),canvas);
     await click('[data-open-layers]');
-    assert.equal(document.querySelector('[data-layer-option=Toyota]').getAttribute('aria-pressed'),'true');
+    assert.equal(document.querySelector('[data-layer-option=Mesa]').getAttribute('aria-pressed'),'true');
     await click('[data-layer-back]');
     assert.ok(document.querySelector('[data-layer-option=Pickups]'));
     await click('[data-layer-back]');
@@ -290,7 +290,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
     await click('[data-vehicle-group=Pickups]');
     assert.deepEqual(visibleIds(), ['sierra']);
     await groupMode('Make');
-    await click('[data-vehicle-group=Toyota]');
+    await click('[data-vehicle-group=Mesa]');
     assert.deepEqual(visibleIds().sort(), ['ae86','logistics','mechanic','stage-supra-1998','supra']);
     await groupMode('Collection');
     await click('[data-vehicle-group=Classics]');

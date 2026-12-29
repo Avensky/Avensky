@@ -14,6 +14,31 @@ type Access = keyof typeof ACCESS_LABELS;
 // The garage uses make/model labels. Keep the original hero and fleet names searchable
 // and leave network IDs, career roles and the match roster untouched.
 type Description = [group: string, type: string, name?: string, aliases?: string];
+const avensky: Record<string,string> = {
+  "ae86": "Mesa 86 Club",
+  "brz": "Coast 86",
+  "camaro": "Pacific V8",
+  "supra": "Solana S",
+  "mini": "Metro",
+  "charger70": "Pacific 70",
+  "skyline34": "Summit 34",
+  "cx30": "Laguna Cross",
+  "landcruiser": "Laguna Grand",
+  "fortuner": "Laguna Sport",
+  "sierra": "Palisade 1500",
+  "tank": "Vanguard",
+  "enforcer": "Enforcer",
+  "interceptor": "Interceptor",
+  "timecar": "Epoch",
+  "stage-supra-1998": "Solana 98",
+  "stage-nissan-gt-r-black-edition": "Summit Patrol",
+  "stage-tatra-815": "Quarry 8",
+};
+
+function garageLabel(id:string, name:string) {
+  return Object.hasOwn(avensky,id) ? "Avensky "+avensky[id] : name;
+}
+
 const models: Record<string, [Category, ...Description]> = {
   ae86: ["cars", "Sports cars", "Coupe", "Toyota AE86", "Corolla Trueno, Sprinter Trueno"],
   brz: ["cars", "Sports cars", "Sports coupe", "Subaru BRZ"],
@@ -95,7 +120,7 @@ function describeCraft(craft: StagingTestVehicle): Description {
       row.kind === "Pickup" ? "Pickups" : row.kind === "Motorcycle" ? "Motorcycles" :
       row.kind === "Race car" ? "Race cars" : /civic|trueno/.test(row.id) ? "Compacts" :
       /camry|model-3|wrx/.test(row.id) ? "Sedans" : "Sports cars";
-    return [group, row.kind, row.label, "normalized " + row.make +
+    return [group, row.kind, row.label, "normalized " + row.make + " " + row.aliases +
       (row.id === "review-tacoma-baja" ? " Baja concept car off-road desert racing trophy truck" :
        /bomex|versus/.test(row.id) ? " racing gauges JZA80" : row.kind === "Motorcycle" ? " bike" : "")];
   }
@@ -131,16 +156,18 @@ export function indexTerms(...values: string[]) {
 export function vehicleDirectory(heroes: readonly Hero[], vehicles: readonly StagingTestVehicle[], installed: ReadonlySet<string> = new Set()): VehicleEntry[] {
   return [
     ...heroes.map(hero => {
-      const [category, group, type, name = hero.name, aliases = ""] = models[hero.vehicle] ?? ["cars", "Cars", "Car"];
-      const terms = indexTerms(name, hero.name, hero.vehicle, hero.id, VEHICLE_CLASSES[category], group, type, aliases, hero.role, "garage customize");
+      const [category, group, type, original = hero.name, aliases = ""] = models[hero.vehicle] ?? ["cars", "Cars", "Car"];
+      const name=garageLabel(hero.vehicle,original);
+      const terms = indexTerms(name, original, hero.name, hero.vehicle, hero.id, VEHICLE_CLASSES[category], group, type, aliases, hero.role, "garage customize");
       return { id: hero.id, name, category, group, type, terms, hero, access: "garage" as const };
     }),
     ...vehicles.map(craft => {
       const category = fleetClass(craft);
-      const [group, type, name = craft.label, aliases = ""] = describeCraft(craft);
+      const [group, type, original = craft.label, aliases = ""] = describeCraft(craft);
+      const name=garageLabel(craft.id,original);
       const access = installed.has(craft.id) ? "trial" as const : "preview" as const;
       const domain = category === "air" ? "aircraft" : category === "sea" ? "marine boat" : "ground";
-      const terms = indexTerms(name, craft.label, craft.id, VEHICLE_CLASSES[category], craft.motion,
+      const terms = indexTerms(name, original, craft.label, craft.id, VEHICLE_CLASSES[category], craft.motion,
         group, type, aliases, domain, ACCESS_LABELS[access], category === "trucks" ? "utility" : "");
       return { id: craft.id, name, category, group, type, terms, craft, access };
     }),

@@ -1,3 +1,4 @@
+import { heroDesign, liveries } from "../../vehicles/cosmetics/avenskyFinishes";
 import { sharedUpgrades, wingGain } from "../../vehicles/cosmetics/sharedUpgrades";
 import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 import { buildFor, subscribeRide } from "../../net/rideSetup";
@@ -266,17 +267,29 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
             bodyColor={paintColor(look)} presets={presets} disabled={!canSave} preview={preview}/> :
           target !== "body" ? <VehiclePanelPaint key={target} title={targetLabels[target]} panel={target} current={current} applied={appearance}
             bodyColor={paintColor(look)} presets={presets} disabled={!canSave} preview={preview}/> : <>
+          {!["hawaii-rescue","louisiana","tank"].includes(vehicle) && <details className="look-market">
+            <summary>Avensky designs</summary>
+            <p>Apply paint and finish{panelPaint ? " with fitted panel graphics" : ""}. Keep wheels and plate.</p>
+            <div className="oem-grid" role="group" aria-label="Avensky designs" data-controller-row data-controller-columns="2">
+              {liveries.map(p=><GameButton key={p.name} variant="custom" className="oem-chip" disabled={!canSave}
+                data-design={p.name} aria-pressed={current.body===p.body && current.finish===p.finish && current.metallic===p.metallic}
+                style={{"--paint":p.body,borderBottomColor:p.accent} as CSSProperties}
+                onPress={()=>preview(heroDesign(p,panelPaint))}>
+                <strong>{p.name}</strong><small>{p.family} · {p.finish}</small>
+              </GameButton>)}
+            </div>
+          </details>}
           {books[0]?.colors.length > 0 ? <div className="look-palette" data-controller-row>
             {books.map(b => <GameButton key={b.key} variant="custom" data-palette={b.key}
               aria-pressed={palette===b.key} onPress={()=>setPalette(b.key)}>
-              {books.length > 1 ? b.key === "brz" ? "BRZ" : "FR-S" : "Factory"}
+              {books.length > 1 ? b.key === "brz" ? "Coast" : "Summit" : "Factory"}
             </GameButton>)}
             <GameButton variant="custom" data-palette="custom" aria-pressed={palette==="custom"}
               onPress={()=>setPalette("custom")}>Custom</GameButton>
           </div> : books[0] && <p>{books[0].note}</p>}
           {book ? <>
-            <p className="look-market">{book.reference} · Approximate preview</p>
-            <div className="oem-grid" role="group" aria-label={book.model+" factory paint"} data-controller-row data-controller-columns="2">
+            <p className="look-market">Avensky · Heritage palette</p>
+            <div className="oem-grid" role="group" aria-label="Avensky factory paint" data-controller-row data-controller-columns="2">
               {book.colors.map(p => <GameButton key={p.code} variant="custom" className="oem-chip" data-oem={p.code}
                 aria-pressed={selectedCode===p.code} disabled={!canSave}
                 style={{"--paint":p.body} as CSSProperties} title={p.name+" · "+p.code+(p.alternate?" / "+p.alternate:"")+" · "+p.label}

@@ -290,25 +290,26 @@ function installSet(root:Object3D, model:string, frame:Object3D, setup:Setup) {
     if (!(outer>1 && outer<2 && depth>.45 && depth<2 && Math.abs(mid+.5)<.4)) {
       release();return noop;
     }
-    const key=axle+[outer,depth,mid].map(x=>x.toFixed(3)).join('/');
+    const scale = model === "cx30" && axle === "rear" ? .76 : shell?.width ?? 1;
+    // Map each saved slider independently onto the space between the
+    // inner hardware and the fender. Never rewrite the saved wheel.
+    const wheel = setup[axle];
+    const width = model === "brz" ? (v:number) => 100 + (v-100)*.24
+      : model === "camaro" ? (v:number) => depth*100 + (v-100)*(axle === "front" ? .35 : .65)
+      : model === "ae86" ? (v:number) => 75 + (v-75)/2
+      : model === "timecar" && axle === "front" ? (v:number) => 75 + (v-75)*.8
+      : model === "enforcer" && axle === "front" ? (v:number) => 100 + (v-100)*.2 : null;
+    // Both lips sit inside the shoulder. The Charger has little room
+    // beyond stock at full travel, especially along the front links.
+    const chargerWidth = (v: number) => v <= 100 ? v : 100 + (v - 100) * (axle === "front" ? .20 : .24);
+    const fitted = model === "charger70" ? { ...wheel,
+      tireWidth: chargerWidth(wheel.tireWidth), rimWidth: chargerWidth(wheel.rimWidth) * depth * .86 }
+      : model === "mini" || model === "sierra" ? { ...wheel, rimWidth: wheel.rimWidth * depth * .94 }
+      : width ? { ...wheel, tireWidth:width(wheel.tireWidth), rimWidth:width(wheel.rimWidth) } : wheel;
+    // Pool only after applying the model and axle specific width limits.
+    const key=JSON.stringify([fitted,scale,outer.toFixed(4),depth.toFixed(4),mid.toFixed(4)]);
     let set=sets.get(key);
     if (!set) {
-      const scale = model === "cx30" && axle === "rear" ? .76 : shell?.width ?? 1;
-      // Map each saved slider independently onto the space between the
-      // inner hardware and the fender. Never rewrite the saved wheel.
-      const wheel = setup[axle];
-      const width = model === "brz" ? (v:number) => 100 + (v-100)*.24
-        : model === "camaro" ? (v:number) => depth*100 + (v-100)*(axle === "front" ? .35 : .65)
-        : model === "ae86" ? (v:number) => 75 + (v-75)/2
-        : model === "timecar" && axle === "front" ? (v:number) => 75 + (v-75)*.8
-        : model === "enforcer" && axle === "front" ? (v:number) => 100 + (v-100)*.2 : null;
-      // Both lips sit inside the shoulder. The Charger has little room
-      // beyond stock at full travel, especially along the front links.
-      const chargerWidth = (v: number) => v <= 100 ? v : 100 + (v - 100) * (axle === "front" ? .20 : .24);
-      const fitted = model === "charger70" ? { ...wheel,
-        tireWidth: chargerWidth(wheel.tireWidth), rimWidth: chargerWidth(wheel.rimWidth) * depth * .86 }
-        : model === "mini" || model === "sierra" ? { ...wheel, rimWidth: wheel.rimWidth * depth * .94 }
-        : width ? { ...wheel, tireWidth:width(wheel.tireWidth), rimWidth:width(wheel.rimWidth) } : wheel;
       set=fittedWheel(fitted,outer,depth,mid,scale);
       sets.set(key,set);
     }

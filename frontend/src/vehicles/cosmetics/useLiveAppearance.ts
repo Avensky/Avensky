@@ -1,3 +1,4 @@
+import { hideBrandMarks } from "./debrand";
 import {useWindowTint} from "./useWindowTint";
 import {applyWindowTone} from "../../game/preview/windowTones";
 import { useLayoutEffect } from "react";
@@ -141,6 +142,7 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
    originals.set(object,original);object.material=next;
   });
   applyWindowTone(glassMaterials.current,tone);
+  const restoreMarks = hideBrandMarks(root);
   const panels = mountWorkshopPaint(root,model);
   void panels?.update(appearance);
   applyShowroomPaint(root,model,"factory",appearance.body==="factory"?undefined:appearance.body);
@@ -163,6 +165,7 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
     cabin.dispose();
     if(useCabinControls.getState().sides===cabin.sides)useCabinControls.setState({driver:undefined,steering:false,sides:[]});
    }
+   restoreMarks();
    plate?.dispose();
    print?.dispose();
    panels?.dispose();

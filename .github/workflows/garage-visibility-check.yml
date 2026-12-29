@@ -23,12 +23,12 @@ jobs:
         run: |
           node scripts/garage-exterior.mjs > "$RUNNER_TEMP/queue.json"
           node -e "console.log(require(process.env.RUNNER_TEMP+'/queue.json').summary)"
-          node --test --test-concurrency=1 tests/garage-exterior.test.mjs tests/normalized-fleet.test.mjs tests/avensky-editions.test.mjs tests/garage-plates.test.mjs tests/trial-surfaces.test.mjs
+          node --test --test-concurrency=1 tests/garage-exterior.test.mjs tests/factory-paint.test.mjs tests/normalized-fleet.test.mjs tests/avensky-editions.test.mjs tests/garage-plates.test.mjs tests/trial-surfaces.test.mjs
           node --test --test-name-pattern="playable normalized fleet" tests/cloud-assets.test.mjs
       - name: Parked car and selector
         if: always()
         working-directory: frontend
-        run: node --test --test-concurrency=1 tests/vehicle-browser-loading.test.mjs tests/garage-parked-vehicle.test.mjs tests/heroes-vehicle-loading.test.mjs tests/garage-style-ui.test.mjs
+        run: node --test --test-concurrency=1 tests/vehicle-browser-loading.test.mjs tests/garage-parked-vehicle.test.mjs tests/heroes-vehicle-loading.test.mjs tests/garage-style-ui.test.mjs tests/vehicle-browse-ui.test.mjs
       - name: Typecheck
         if: always()
         working-directory: frontend

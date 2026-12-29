@@ -35,7 +35,7 @@ export function useChoice(id:string) {
 }
 
 function portraitKey(key:string, choice:TrialStyle, tone:string) {
-  return JSON.stringify([key,choice.color,choice.finish,tone]);
+  return JSON.stringify([key,choice.color,choice.finish,choice.design??"",tone]);
 }
 
 export function useTrialPortraitKey(id:string) {

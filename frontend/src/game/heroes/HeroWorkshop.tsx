@@ -642,7 +642,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
       {trial&&!referenceOnly&&!marinaAvailable&&!inspecting&&<span>Marina unavailable</span>}
       {canFitTrial&&<button type="button" className="menu-control" onClick={()=>setTrialShop("setup")}>Tires &amp; suspension</button>}
       {trial && inspecting && owner && !referenceOnly && <WorkPrintControls id={trial.id}/>}
-      {trial && inspecting && owner && !referenceOnly && <TrialPaint id={trial.id}/>}
+      {trial && inspecting && owner && !referenceOnly && <TrialPaint key={JSON.stringify([owner,trial.id])} id={trial.id}/>}
       <button type="button" ref={inspectButton} className="menu-control" aria-pressed={inspecting}
        onClick={inspecting?exitInspection:inspect}>{inspecting?"‹ Catalog":"Inspect 3D"}</button>
       {trial && hasCargoFit(trial.id) && !referenceOnly && <button type="button" className="menu-control"
@@ -669,8 +669,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
      }} catalogFirst={catalogFirst} onSwap={()=>useVehicleBrowsePreview.setState({catalogLeft:!catalogFirst})} position={catalogPosition} onPosition={setCatalogPosition} selected={trial?.id??hero} main={main}
      disabled={!owner&&!reviewHero} onChoose={chooseEntry} onInspect={item=>item.craft||reviewHero?inspect():openHero(item.id)}/>}
    </div>}
-   {editing&&definition&&<VehicleStudio name={definition.name} role={definition.role} note={definition.note} vehicleId={definition.vehicle} speedUnit="mph" stages={vehicleModStages[definition.vehicle]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} summary={studioSummary} tab={studioTab} changeTab={setStudioTab}
-     appearanceHud={styled?<VehicleLookSummary vehicle={definition.vehicle} name={definition.name} preview={!!lookDraft} appearance={shownAppearance} presets={paintPresets} glass={glassStyle}/>:undefined} footer={currentFooter} preview={vehicleReference} controls={<GaragePreviewControls vehicle={definition.vehicle}/>}>
+   {editing&&definition&&<VehicleStudio name={headerVehicle?.name??definition.name} role={definition.role} note={definition.note} vehicleId={definition.vehicle} speedUnit="mph" stages={vehicleModStages[definition.vehicle]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} summary={studioSummary} tab={studioTab} changeTab={setStudioTab}
+     appearanceHud={styled?<VehicleLookSummary vehicle={definition.vehicle} name={headerVehicle?.name??definition.name} preview={!!lookDraft} appearance={shownAppearance} presets={paintPresets} glass={glassStyle}/>:undefined} footer={currentFooter} preview={vehicleReference} controls={<GaragePreviewControls vehicle={definition.vehicle}/>}>
     {studioTab==="abilities"&&<HeroAbilityDetails heroId={definition.id}/>}
     {studioTab==="engine"&&systems==="road"&&<EngineShop key={definition.vehicle} vehicle={definition.vehicle}
      hood={hasBay(definition.vehicle)&&availableParts.includes("hood")} reduced={reducedMotion}
@@ -754,7 +754,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
        </section>
      : <GarageVehicleDiagnostics vehicle={definition.vehicle}/>)}
     {studioTab==="studio"&&<section className="vehicle-studio-card">
-     <header><small>PORTRAIT PREVIEW</small><h3>{definition.name}</h3></header>
+     <header><small>PORTRAIT PREVIEW</small><h3>{headerVehicle?.name??definition.name}</h3></header>
      <HeroPortrait hero={definition.id} appearance={appearance} className="vehicle-studio-portrait" windowTone={marine?DEFAULT_WINDOW_TONE:glassStyle}/>
      <p>The portrait refreshes with your current appearance.</p>
     </section>}

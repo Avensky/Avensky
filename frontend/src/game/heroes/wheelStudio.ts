@@ -1,14 +1,14 @@
 // Garage sketches are local to the workshop. Never derive traction or install
 // permissions from a donor name, an illustration or a width multiplier.
 export const RIMS = {
-  stock: 'Standard reference', brz: 'BRZ split spoke', ae86: 'AE86 classic eight',
-  camaro: 'Camaro twin five', cx30: 'CX-30 touring', charger70: 'Charger Heritage',
-  mini: 'Study · Mini · two-tone',
-  skyline34: 'Study · Skyline · silver star',
-  enforcer: 'Study · Enforcer · blade',
-  interceptor: 'Study · Interceptor · claw',
-  sierra: 'Study · Sierra · work alloy',
-  supra: 'Study · Supra · dark alloy',
+  stock: 'Standard reference', brz: 'Avensky · split spoke', ae86: 'Avensky · classic eight',
+  camaro: 'Avensky · twin five', cx30: 'Avensky · touring', charger70: 'Avensky · heritage',
+  mini: 'Avensky · two-tone',
+  skyline34: 'Avensky · silver star',
+  enforcer: 'Avensky · blade',
+  interceptor: 'Avensky · claw',
+  sierra: 'Avensky · work alloy',
+  supra: 'Avensky · dark alloy',
   wire: 'Concept · cross lace',
   aero: 'Concept · aero disc',
   trident: 'Concept · three spoke',
@@ -16,7 +16,7 @@ export const RIMS = {
   mesh: 'Concept mesh', turbine: 'Concept turbine', steel: 'Concept steel',
 } as const;
 export const TIRES = {
-  stock: 'Standard reference', brz: 'BRZ Street', ae86: 'AE86 Sport', cx30: 'CX-30 Touring',
+  stock: 'Standard reference', brz: 'Street', ae86: 'Sport', cx30: 'Touring',
 } as const;
 export const TREADS = {
   donor: 'Match tire', street: 'Street ribs', sport: 'Sport chevron', tour: 'Touring',
