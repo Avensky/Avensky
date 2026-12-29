@@ -1,14 +1,39 @@
 name: Fleet private hydration pilot
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/fleet-private-hydration.yml'
+      - 'frontend/scripts/hydrate-fleet-assets.mjs'
+      - 'frontend/scripts/verify-hydrated-fleet-preview.mjs'
+      - 'frontend/tests/fixtures/hydrated-hornet.*'
+      - 'frontend/scripts/fleet-cloud-only.json'
   push:
     branches: [main]
     paths:
       - '.github/workflows/fleet-private-hydration.yml'
       - 'frontend/scripts/hydrate-fleet-assets.mjs'
       - 'frontend/scripts/fleet-cloud-only.json'
+      - 'frontend/scripts/verify-hydrated-fleet-preview.mjs'
+      - 'frontend/tests/fixtures/hydrated-hornet.*'
 permissions: {}
 jobs:
+  synthetic-preview:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
+      - run: node frontend/scripts/verify-hydrated-fleet-preview.mjs --fixture
   staging-role:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -44,9 +69,14 @@ jobs:
           ref: ${{ github.sha }}
           lfs: false
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
+      - name: Install only locked, script-disabled preview dependencies before AWS login
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
       - id: scope
         name: Prepare isolated scratch copy and pin a single read-only object
         env: &isolated
@@ -143,6 +173,11 @@ jobs:
             console.log('Logical asset URL returned exact GLB bytes; scene and mesh present.');
           } finally { await new Promise(resolve=>server.close(resolve)); }
           JS
+      - name: Load the actual fleet URL through Vite, parse GLB and render a WebGL frame offline
+        env: *isolated
+        run: |
+          env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY -u AWS_SESSION_TOKEN \
+            node frontend/scripts/verify-hydrated-fleet-preview.mjs
       - name: Remove private scratch payloads
         if: always()
         env: *isolated

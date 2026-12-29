@@ -1,0 +1,46 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { vehicleModelUrl } from '../../src/vehicles/assetCatalog.ts';
+import { resolveAssetUrl } from '../../src/assets/assetPaths.ts';
+
+const [token, expected] = location.hash.slice(1).split('/');
+let stage = 'asset-fetch';
+async function render() {
+  const url = resolveAssetUrl(vehicleModelUrl('hornet-quadcopter'), null);
+  const response = await fetch(url,{redirect:'error'});
+  if (!response.ok) throw Error();
+  const buffer = await response.arrayBuffer();
+  const digest = await crypto.subtle.digest('SHA-256',buffer);
+  if (Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('')!==expected) throw Error();
+  stage='model-parse';
+  const manager = new THREE.LoadingManager();
+  manager.setURLModifier(()=>{throw Error('Unexpected external dependency');});
+  const model = (await new GLTFLoader(manager).parseAsync(buffer,'')).scene;
+  let meshes=0;
+  model.traverse(object=>{if (object.isMesh) meshes++;});
+  const sphere = new THREE.Box3().setFromObject(model,true).getBoundingSphere(new THREE.Sphere());
+  if (!(sphere.radius>0 && Number.isFinite(sphere.radius))) throw Error();
+  stage='webgl-render';
+  const scene = new THREE.Scene();
+  scene.add(model,new THREE.HemisphereLight(0xffffff,0xb5b5b5,2));
+  const light = new THREE.DirectionalLight(0xffffff,2);
+  light.position.set(3,6,5);
+  scene.add(light);
+  const camera = new THREE.PerspectiveCamera(45,1,sphere.radius/100,sphere.radius*10);
+  camera.position.set(1,1.4,2).setLength(3*sphere.radius).add(sphere.center);
+  camera.lookAt(sphere.center);
+  const renderer = new THREE.WebGLRenderer({alpha:true, antialias:false});
+  renderer.setSize(256,256);
+  renderer.setClearColor(0,0);
+  renderer.render(scene,camera);
+  const gl=renderer.getContext(), bytes=new Uint8Array(256*256*4);
+  gl.readPixels(0,0,256,256,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+  if (gl.getError()!==gl.NO_ERROR || gl.isContextLost()) throw Error();
+  let pixels=0;
+  for(let i=3;i<bytes.length;i+=4) if(bytes[i]>0) pixels++;
+  const triangles=renderer.info.render.triangles;
+  renderer.dispose();
+  return {ok:true,meshes,triangles,pixels};
+}
+const report = await render().catch(()=>({ok:false,stage}));
+await fetch('/__result/'+token,{method:'POST',body:JSON.stringify(report)});
