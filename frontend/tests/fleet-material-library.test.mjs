@@ -1,3 +1,4 @@
+import "./fleet-transfer-coverage.mjs";
 import "./model3-glazing.mjs";
 import "./driving-model-coverage.mjs";
 import "./fleet-normal-coverage.mjs";
@@ -189,3 +190,4 @@ test("TRD Pro headlight inserts and covers keep grille, markers and cabin materi
   assert.equal(main.material, insert);
   assert.equal(cover.material, poly);
 });
+

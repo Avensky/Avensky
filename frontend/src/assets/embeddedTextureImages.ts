@@ -1,4 +1,5 @@
-import { TextureLoader } from "three";
+import { omitUnusedMiataCoordinates } from "./miataCoordinates.ts";
+import { TextureLoader, type Object3D } from "three";
 import type { GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 
 import { installFleetImageReuse } from "./fleetSharedImages.ts";
@@ -26,8 +27,9 @@ function imagePlugin(parser: ImageParser, share: boolean) {
   const road = prepareRoadTextureSources(parser);
   return {
     name: "AvenskyEmbeddedTextureImages",
-    afterRoot() {
+    afterRoot(result?: { scene: Object3D }) {
       road?.apply();
+      if (share && result?.scene) omitUnusedMiataCoordinates(parser, result.scene, assetReleaseId);
       return null;
     },
     beforeRoot() {
@@ -53,3 +55,4 @@ function imagePlugin(parser: ImageParser, share: boolean) {
     },
   };
 }
+

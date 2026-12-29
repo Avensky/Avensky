@@ -36,6 +36,20 @@ const fleet = [
   source: "/models/staging-evaluation/vehicles/normalized/" + slug + ".glb",
   driving: "/models/staging-driving/" + slug + (packed.has(slug) ? "-packed.glb" : selective.has(slug) ? "-1k.glb" : "-2k.glb"),
 }));
+const transfers = [
+  "miata-mx5-mx5",
+  "wrx-sti-sti",
+  "wrangler-adventure-rubicon",
+  "granvia-hybrid",
+  "trueno-ae86-1985",
+  "corvette-stingray-c8-2019",
+].map(slug => {
+  const vehicle = stagingTestVehicle("review-" + slug);
+  const base = "/models/staging-driving/" + slug;
+  return { vehicle, source: vehicle.url, fallback: packed.has(slug) ? base + "-packed.glb" : vehicle.url,
+    driving: base + "-lossless.bin" };
+});
+const transferUrls = transfers.flatMap(row => [row.source, row.fallback, row.driving]);
 const sources = fleet.map(row => row.source);
 const derivatives = fleet.map(row => row.driving);
 const route = path => "/__staging-assets/" + id + path;
@@ -53,7 +67,7 @@ async function fixture(t, urls) {
     define: { __STAGING_ASSET_RELEASE__: JSON.stringify(release) },
     plugins: [{ name: "driving-loader", enforce: "pre",
       resolveId(path) {
-        if (path.endsWith("/assets/useAssetGLTF") || path === "virtual:driving-loader") return mock;
+        if (path.endsWith("/assets/useAssetGLTF") || path.endsWith("/TransferModel.tsx") || path === "virtual:driving-loader") return mock;
       },
       load(path) {
         if (path === mock) return `
@@ -66,6 +80,10 @@ async function fixture(t, urls) {
             if (failed.has(path)) throw Error("Fixture model unavailable");
             return { scene: { name } };
           }
+          export function TransferModel({ spec, children }) {
+            return children(useAssetGLTF(spec.pin.url).scene);
+          }
+          export const clearTransfer = spec => useAssetGLTF.clear(spec.pin.url);
           useAssetGLTF.clear = path => cleared.push(assetUrl(path));
         `;
       },
@@ -75,6 +93,8 @@ async function fixture(t, urls) {
   return {
     ...await vite.ssrLoadModule("/src/vehicles/DrivingModel.tsx"),
     ...await vite.ssrLoadModule("/src/vehicles/drivingModelUrl.ts"),
+    ...await vite.ssrLoadModule("/src/assets/fleetTransfer.ts"),
+    pins: (await vite.ssrLoadModule("/scripts/staging-fleet-transfer.json")).default,
     loader: await vite.ssrLoadModule("virtual:driving-loader"),
     metadata: (await vite.ssrLoadModule("/src/vehicles/stagingTestVehicles.ts")).roadMetadata,
     catalogs: [
@@ -129,8 +149,38 @@ test("only exact reviewed pairs opt in even when other matching basenames are re
   }
 });
 
-test("each driving model waits for the selected file, falls back only on failure and retries independently", async t => {
-  const { DrivingModel, loader } = await fixture(t, [...sources, ...derivatives]);
+test("compressed models require both files, the source and exact release metadata", async t => {
+  for (const urls of [null, transfers.flatMap(r => [r.source, r.fallback]), transfers.map(r => r.driving)]) {
+    const { drivingTransfer, drivingModelUrl } = await fixture(t, urls);
+    for (const { vehicle } of transfers) assert.equal(drivingTransfer(vehicle, drivingModelUrl(vehicle)), undefined);
+  }
+  const { drivingTransfer, drivingModelUrl, pins, metadata } = await fixture(t, transferUrls);
+  assert.equal(pins.length, transfers.length);
+  for (const { vehicle, driving, fallback } of transfers) {
+    const choose = () => drivingTransfer(vehicle, drivingModelUrl(vehicle));
+    assert.equal(choose().model, fallback);
+    assert.equal(choose().pin.url, driving);
+    assert.equal(drivingTransfer(vehicle, fallback + "?unexpected"), undefined);
+    assert.equal(drivingTransfer({ ...vehicle, url: "local.glb" }, fallback), undefined);
+    const index = pins.findIndex(row => row.url === driving);
+    const pin = pins[index], source = metadata.get(vehicle.id);
+    for (const change of [{ size: 1 }, { sha256: "0".repeat(64) }]) {
+      pins[index] = { ...pin, ...change };
+      assert.equal(choose(), undefined);
+      pins[index] = pin;
+      metadata.set(vehicle.id, { ...source, ...change });
+      assert.equal(choose(), undefined);
+      metadata.set(vehicle.id, source);
+    }
+    assert.equal(choose().pin.url, driving);
+  }
+});
+
+for (const [label, profiles, urls] of [
+  ["normal", fleet, [...sources, ...derivatives]],
+  ["compressed", transfers, transferUrls],
+]) test(label + " driving models wait for the selected file, fall back only on failure and retry independently", async t => {
+  const { DrivingModel, loader } = await fixture(t, urls);
   const dom = new JSDOM('<div id="app"></div>', { url: "http://localhost/" });
   const globals = { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true };
   const prior = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -140,7 +190,7 @@ test("each driving model waits for the selected file, falls back only on failure
     const { createRoot } = await import("react-dom/client");
     const app = document.getElementById("app");
     root = createRoot(app, { onCaughtError() {} });
-    for (const { vehicle, source, driving } of fleet) {
+    for (const { vehicle, source, driving, fallback = source } of profiles) {
       loader.requests.length = 0;
       loader.cleared.length = 0;
       const render = key => act(async () => root.render(createElement(Suspense, { key: vehicle.id, fallback: "loading" },
@@ -157,8 +207,13 @@ test("each driving model waits for the selected file, falls back only on failure
 
       loader.failed.add(driving);
       await render("remote");
-      assert.equal(app.textContent, route(source));
+      assert.equal(app.textContent, route(fallback));
       assert.deepEqual(loader.cleared, [route(driving)]);
+      if (fallback !== source) {
+        loader.failed.add(fallback);
+        await render("both failed");
+        assert.equal(app.textContent, route(source));
+      }
       loader.failed.clear();
       await render("retry");
       assert.equal(app.textContent, route(driving));
@@ -174,3 +229,4 @@ test("each driving model waits for the selected file, falls back only on failure
     }
   }
 });
+
