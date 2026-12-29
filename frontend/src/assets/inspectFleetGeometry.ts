@@ -33,6 +33,37 @@ const transferBatch = [
   { id: "review-corvette-stingray-c8-2019", narrowed: 0, images: 18, accessors: 461 },
 ];
 
+// Front triangles, stop triangles, independent covers and unlit inserts.
+// The Trueno's pop-ups stay closed. Only its rear red chambers are exposed.
+const measured = new Map<string, [number, number, number, number]>([
+  ["review-wrx-sti-sti", [192, 1024, 2, 3]],
+  ["review-wrangler-adventure-rubicon", [320, 171, 6, 0]],
+  ["review-granvia-hybrid", [656, 2746, 3, 0]],
+  ["review-trueno-ae86-1985", [0, 408, 1, 0]],
+  ["review-corvette-stingray-c8-2019", [388, 98, 3, 0]],
+]);
+
+function checkCovers(scene: Group, id: string, covers: number, inserts: number) {
+  const restore = prepareTrialSurfaces(id, scene);
+  let clear = 0, dark = 0;
+  try {
+    scene.traverse(node => {
+      if (!(node instanceof Mesh)) return;
+      for (const m of Array.isArray(node.material) ? node.material : [node.material]) {
+        if (m.userData.opticalCover) {
+          ensure(m.visible && m.transparent && !m.depthWrite && m.opacity <= .14 && !m.userData.cabinWindow,
+            "Owner tint on a lamp cover");
+          clear++;
+        }
+        if (m.userData.opticalInsert && m.emissiveIntensity === 0) dark++;
+      }
+    });
+    ensure(clear === covers && dark === inserts, "Clear covers " + clear + "/" + covers + " · unlit inserts " + dark + "/" + inserts);
+  } finally {
+    restore();
+  }
+}
+
 function checkTacomaOptics(scene: Group, id: string) {
   const restore = prepareTrialSurfaces(id, scene);
   let cool = 0, covers = 0;
@@ -119,15 +150,17 @@ async function capture(model: Model, vehicle: StagingTestVehicle, renderer: WebG
     }
     if (vehicle.id.startsWith("review-model-3-")) checkModel3Glazing(scene, vehicle.id);
     if (vehicle.id === "review-tacoma-trd-pro-2024") checkTacomaOptics(scene, vehicle.id);
+    const profile = measured.get(vehicle.id);
+    if (profile && (profile[2] || profile[3])) checkCovers(scene, vehicle.id, profile[2], profile[3]);
     const expected = vehicle.id === "review-tacoma-trd-pro-2024" ? [2488, 1048] :
-      miata ? [2048, 312] : vehicle.id.startsWith("review-model-3-") ? [579, 544] : undefined;
-    if (expected) {
-      const audit = auditReviewLamps(vehicle.id, scene);
-      ensure(audit?.ok && audit.headlights === expected[0] && audit.brakes === expected[1], "Lamp geometry changed");
-      const draw = prepareReviewLampDraw(vehicle.id, scene);
-      ensure(draw, "Missing lamp surface");
-      lamps = { ...audit, draw };
-    }
+      miata ? [2048, 312] : vehicle.id.startsWith("review-model-3-") ? [579, 544] : profile;
+    ensure(expected, "Unmeasured vehicle");
+    const audit = auditReviewLamps(vehicle.id, scene);
+    ensure(audit?.ok && audit.headlights === expected[0] && audit.brakes === expected[1],
+      "Lamp triangles " + audit?.headlights + " front · " + audit?.brakes + " rear");
+    const draw = prepareReviewLampDraw(vehicle.id, scene);
+    ensure(draw, "Missing lamp surface");
+    lamps = { ...audit, draw };
     // Include textures absent from the visible paint pass.
     for (let i = 0; i < parser.json.textures.length; i++) {
       const texture = await parser.getDependency("texture", i);
@@ -189,19 +222,22 @@ export async function inspectFleetGeometry(commit: string, garage: string, updat
           changedPixels(frame, after.frames[i], ["Rear", "Side", "Front"][i]));
         ensure(!changes.some(Boolean), "Changed pixels in rear, side, front · " + changes.join(", "));
         const reduction = previousSize - candidate.size;
+        const optics = measured.get(item.id);
+        const signals = !optics || optics[0] && optics[1] ? "Headlights and brakes" : optics[0] ? "Headlights" : "Brakes";
         const lit = Math.min(before.lampPixels, after.lampPixels);
         lines.push(label + "Pass · 3 identical views · " +
           (proof.narrowed ? proof.narrowed + " narrower index arrays · " : "") +
           (item.id === batch[0].id ? "15,021,552 fewer secondary UV bytes · " : "") +
           proof.images + " original images · " + (reduction / 1e6).toFixed(2) + " MB saved" +
           (item.id.startsWith("review-model-3-") ? " · Solid roof both sides · transparent windows · 3 reflective faces" : "") +
-          (lit ? " · Headlights and brakes ≥" + lit + " px/side" : ""));
+          (lit ? " · " + signals + " ≥" + lit + " px/side" : ""));
         passed++;
         saved += reduction;
         arrays += proof.accessors;
         images += proof.images;
       } catch (e) {
-        const why = e instanceof GeometryFailure || e instanceof ImageFailure ? e.message : "Check incomplete";
+        const why = e instanceof GeometryFailure || e instanceof ImageFailure ||
+          (e instanceof Error && e.name === "FleetCheck") ? e.message : "Check incomplete";
         lines.push(label + "Failed · " + phase + " · " + why);
       }
     }
