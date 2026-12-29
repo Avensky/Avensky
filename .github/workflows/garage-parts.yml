@@ -3,6 +3,15 @@ on:
   pull_request:
     paths:
       - "frontend/scripts/garage-*.mjs"
+      - "frontend/scripts/fleet-textures.mjs"
+      - "frontend/src/game/preview/cabinVisibility.ts"
+      - "frontend/src/game/preview/fleetCheck.ts"
+      - "frontend/tests/garage-exterior.test.mjs"
+      - "frontend/tests/vehicle-browser-loading.test.mjs"
+      - "frontend/src/game/preview/vehicleBrowsePolicy.ts"
+      - "frontend/src/game/preview/StagedVehiclePreviewModel.tsx"
+      - "frontend/src/game/preview/GarageParkedVehicle.tsx"
+      - "frontend/src/game/heroes/loadGarageWorkshop.ts"
       - "frontend/scripts/benchmark-*.mjs"
       - "frontend/scripts/audit-wheel-clearance.mjs"
       - "frontend/scripts/pending-fleet.json"
@@ -113,6 +122,7 @@ jobs:
       - name: Inventory catalog meshes
         run: |
           node frontend/scripts/garage-parts.mjs > garage-parts.json
+          node frontend/scripts/garage-exterior.mjs > garage-exterior.json
           node <<'NODE'
           for (const [id,{parts}] of Object.entries(require("./garage-parts.json"))) {
             const counts = {};
@@ -140,7 +150,7 @@ jobs:
           REQUIRE_GARAGE_GLB: "1"
         run: |
           set -o pipefail
-          node --test --test-concurrency=1 tests/normalized-fleet.test.mjs tests/trial-surfaces.test.mjs tests/garage-bay-travel.test.mjs tests/naval-marina-fleet.test.mjs
+          node --test --test-concurrency=1 tests/normalized-fleet.test.mjs tests/trial-surfaces.test.mjs tests/garage-exterior.test.mjs tests/vehicle-browser-loading.test.mjs tests/garage-bay-travel.test.mjs tests/naval-marina-fleet.test.mjs
           node scripts/audit-wheel-clearance.mjs
           node scripts/benchmark-fitted-wheels.mjs --check | tee wheel-cost.txt
           npm install --prefix "$RUNNER_TEMP/fleet-bench" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
@@ -171,6 +181,7 @@ jobs:
           name: garage-parts
           path: |
             garage-parts.json
+            garage-exterior.json
             garage-panels.json
             garage-swap-audit.json
           if-no-files-found: error

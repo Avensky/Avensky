@@ -1,0 +1,34 @@
+name: Vehicle visibility branch checks
+on:
+  push:
+    branches: ['vehicle/garage-visibility-and-warm-selector-20261228']
+permissions:
+  contents: read
+jobs:
+  garage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          lfs: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: frontend
+      - name: Catalog and material fixtures
+        working-directory: frontend
+        run: |
+          node scripts/garage-exterior.mjs > "$RUNNER_TEMP/queue.json"
+          node -e "console.log(require(process.env.RUNNER_TEMP+'/queue.json').summary)"
+          node --test --test-concurrency=1 tests/garage-exterior.test.mjs tests/avensky-editions.test.mjs tests/garage-plates.test.mjs tests/trial-surfaces.test.mjs
+      - name: Parked car and selector
+        if: always()
+        working-directory: frontend
+        run: node --test --test-concurrency=1 tests/vehicle-browser-loading.test.mjs tests/garage-parked-vehicle.test.mjs tests/heroes-vehicle-loading.test.mjs
+      - name: Typecheck
+        if: always()
+        working-directory: frontend
+        run: npm run typecheck
