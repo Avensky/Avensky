@@ -104,9 +104,16 @@ export function requireLocalCloudOnlyFleet(plan = loadFleetHydrationPlan(), root
   if (missing.length) throw Error('Cloud-only fleet assets need local hydration before dev previews. Run npm --prefix frontend run assets:fleet -- --cloud-only --bucket <private-production-bucket> using your authorized AWS profile. Missing: ' + missing.map(entry => entry.url).join(', '));
 }
 
+export function fleetObjectKey(entry, store = 'production') {
+  if (!/^[a-f0-9]{64}$/.test(entry?.sha256)) throw Error('Invalid approved fleet digest');
+  if (store === 'production') return 'production/sha256/' + entry.sha256 + '/asset';
+  if (store === 'staging') return 'staging/objects/' + entry.sha256;
+  throw Error('Unknown fleet store: ' + store);
+}
+
 function runCli(args) {
   const buckets = [], ids = [], explicitUrls = [];
-  let all = false, cloudOnly = false, check = false, region = 'us-west-2';
+  let all = false, cloudOnly = false, check = false, region = 'us-west-2', store = 'production';
   for (let i = 0; i < args.length; i++) {
     const value = () => {
       if (!args[i+1] || args[i+1].startsWith('--')) throw Error('Missing value for ' + args[i]);
@@ -120,12 +127,15 @@ function runCli(args) {
       case '--url': explicitUrls.push(value()); break;
       case '--bucket': buckets.push(value()); break;
       case '--region': region = value(); break;
+      case '--store': store = value(); break;
       default: throw Error('Unknown argument: ' + args[i]);
     }
   }
   if (!(all || cloudOnly || ids.length || explicitUrls.length))
     throw Error('Choose --vehicle <id>, --url <model-url>, --cloud-only or --all. Add --check for offline verification.');
   if (buckets.length > 1) throw Error('Provide at most one --bucket');
+  if (!['production','staging'].includes(store)) throw Error('Unknown fleet store: ' + store);
+  if (store === 'staging' && !check && !buckets.length) throw Error('Staging hydration requires an explicit authorized --bucket');
   const plan = loadFleetHydrationPlan();
   for (const id of ids) if (![...plan.values()].some(entry => entry.vehicle === id)) throw Error('Unknown vehicle: ' + id);
   for (const url of explicitUrls) if (!plan.has(url)) throw Error('Unknown vehicle URL: ' + url);
@@ -133,11 +143,11 @@ function runCli(args) {
   const root = fileURLToPath(publicRoot);
   const bucket = buckets[0] ?? process.env.AVENSKY_FLEET_ASSET_BUCKET;
   const download = (entry, destination) => {
-    if (!bucket || !/^[a-z0-9][a-z0-9.-]{0,61}[a-z0-9]$/.test(bucket)) throw Error('An authorized private production S3 bucket is required (--bucket or AVENSKY_FLEET_ASSET_BUCKET)');
+    if (!bucket || !/^[a-z0-9][a-z0-9.-]{0,61}[a-z0-9]$/.test(bucket)) throw Error('An authorized private S3 bucket is required (--bucket or AVENSKY_FLEET_ASSET_BUCKET)');
     if (!/^[a-z]{2}(?:-[a-z]+)+-\d+$/.test(region)) throw Error('Invalid AWS region');
     // AWS CLI uses the operator's existing credentials; no credentials, links or bytes are logged.
     execFileSync('aws', ['s3api', 'get-object', '--bucket', bucket, '--key',
-      'production/sha256/' + entry.sha256 + '/asset', '--region', region, '--no-cli-pager', destination], { stdio: ['ignore', 'ignore', 'inherit'] });
+      fleetObjectKey(entry, store), '--region', region, '--no-cli-pager', destination], { stdio: ['ignore', 'ignore', 'inherit'] });
   };
   let unresolved = 0;
   for (const entry of selected) {
