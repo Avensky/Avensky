@@ -4,6 +4,7 @@ interface Suspension {
 }
 
 export interface LapReport {
+  identity?: { manifest: string; collision: string; mapRevision: string; worldId: number } | null;
   startedAt: string;
   routeKind?: "clockwise" | "palm" | "point-loma";
   lapDistanceM: number;

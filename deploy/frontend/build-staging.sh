@@ -13,6 +13,14 @@ mv frontend/dist-staging snapshot/web
 node --input-type=module -e '
   import { writeFileSync, readFileSync } from "node:fs";
   const release = JSON.parse(readFileSync("frontend/.asset-release/staging.json", "utf8"));
+  const reviews = readFileSync("snapshot/web/reviews.html", "utf8");
+  const index = readFileSync("snapshot/web/index.html", "utf8");
+  const version = JSON.parse(readFileSync("snapshot/web/review-build.json", "utf8"));
+  if (!process.env.GITHUB_SHA || version.commit !== process.env.GITHUB_SHA ||
+      !index.includes("/reviews.html") || !reviews.includes("type=\"module\"")) {
+    throw new Error("Road review entry or revision missing from the staging build");
+  }
+  console.log("Packaged staging reviews for " + version.commit);
   const pin = process.env.VITE_PRIVATE_REGIONAL_SURFACE_SHA256;
   if (pin && (!/^[0-9a-f]{64}$/.test(pin)
     || release.assets?.["/models/regional-surface/" + pin + ".bin"]?.sha256 !== pin)) {

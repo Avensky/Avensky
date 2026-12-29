@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { inspectStagingWorld, runStagingLap, type LapReport, type StagingRoomStatus } from "./stagingLap.mjs";
+import { saveLap } from "../../reviews/archive";
 import "./stagingLap.css";
 
 const journalKey = "avensky.staging.brzLap.v1";
@@ -86,6 +87,7 @@ function RoomDetails({ room }: { room: StagingRoomStatus }) {
 }
 
 export default function StagingLapCheck() {
+  const [failedSave, setFailedSave] = useState(false);
   const [guide, setGuide] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
@@ -106,6 +108,7 @@ export default function StagingLapCheck() {
 
   function record(value: LapReport) {
     const next = [value, ...reports.current.filter(other => other.startedAt !== value.startedAt)].slice(0, 4);
+    void saveLap(value).then(() => setFailedSave(false), () => setFailedSave(true));
     reports.current = next;
     setHistory(next);
     try { sessionStorage.setItem(journalKey, JSON.stringify(next)); } catch { /* Current page still has the report. */ }
@@ -158,6 +161,8 @@ export default function StagingLapCheck() {
   return <main className="staging-lap">
     <section>
       <h1>San Diego–Baja BRZ drive</h1>
+      {!running && <a href="/reviews?laps">Review saved BRZ runs</a>}
+      {failedSave && <p role="alert">Browser archive unavailable. Download this report before closing the tab.</p>}
       <p>The Point Loma guide starts at the circuit grid in Free Drive. IB and Palm guides require the earlier garage route build. Keep this tab open during the drive.</p>
       <section aria-label="Staging room">
         <h2>Staging room</h2>

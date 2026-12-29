@@ -1,3 +1,4 @@
+import { stagingAssetsEnabled } from "../assets/runtimeAssets";
 import {SurveyMap} from "../ui/Minimap/SurveyMap";
 import {TacticalLifecycle,TacticalWheel} from "../ui/Tactical/TacticalWheel";
 import {MinimapSessionLifecycle} from "../ui/Minimap/MinimapSessionLifecycle";
@@ -79,6 +80,10 @@ const SocialPanel = lazy(() =>
   })),
 );
 const DebugMenu = lazy(() => import("../components/debugger/DebugMenu").then(module => ({ default: module.DebugMenu })));
+const reviewDrive = import.meta.env.MODE === "staging" && stagingAssetsEnabled &&
+  location.origin === "https://staging.avensky.com" && new URLSearchParams(location.search).has("review-drive");
+const DriveCapture = lazy(() => import("../reviews/DriveCapture"));
+const DriveWebGL = lazy(() => import("../reviews/DriveCapture").then(module => ({ default: module.DriveWebGL })));
 const RegionalRoadCamera = lazy(() => import("./modes/RegionalRoadCamera"));
 const DrivingOverlay = lazy(() => import("../ui/DrivingHUD").then(module => ({ default: module.DrivingOverlay })));
 
@@ -188,6 +193,7 @@ export function GameUI() {
           )}
           {screen === "sandbox" && (
             <WorldEntryScene screen={screen} editorOpen={overlay === "world_builder"} target={entryTarget}>
+              {reviewDrive && <Suspense fallback={null}><DriveWebGL /></Suspense>}
               {preparingWorld && <FirstFrameReady target={entryTarget} />}
               {garageHandoff && <GarageWorldReveal surface={surface} />}
             </WorldEntryScene>
@@ -195,6 +201,8 @@ export function GameUI() {
         </FullCanvas>
       )}
 
+      {reviewDrive && screen === "sandbox" && !overlay && !isModeLoading && !garageHandoff &&
+        <Suspense fallback={null}><DriveCapture /></Suspense>}
       {screen === "sandbox" && !isModeLoading && !garageHandoff && <HarborArrival />}
       {screen === "sandbox" && <HubFeedback />}
       {screen === "sandbox" && !overlay && <RegionalStreamStatus />}

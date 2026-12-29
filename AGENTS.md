@@ -14,6 +14,9 @@ Structure
 - packages/wardrobe-catalog/: shared wardrobe and appearance data.
 - docs/: alpha readiness, architecture, evidence, and asset provenance.
 - Use the existing versioned physics integration boundary rather than importing private engine sources.
+Cloud workflow for every Avensky agent
+- Work independently of the Windows workspace. Use connected GitHub for source and hosted runners for repeatable builds, tests and previews. Use the existing signed-in staging site for game reviews. Continue other work if a private input is unavailable. Keep current access, license and approval limits.
+- For road changes see [cloud reviews](docs/road-reviews.md). For other features run the relevant focused cloud checks. Record the commit and run link, the staging revision actually published and what remains unverified. Keep private game captures, credentials and licensed originals out of public artifacts, code and logs.
 Build and validation
 - Use Node 24, npm, stable Rust/Cargo and Git LFS.
 - Install: npm ci and npm --prefix frontend ci.

@@ -31,6 +31,7 @@ export async function openRoadViewSurface(
     throw new Error("The road surface does not match the installed world.");
   }
   return {
+    manifest,
     ...streamRoadSectors(manifest, signal),
     matches(next: Record<string, unknown>) {
       return !signal.aborted && selectSurfacePin(pin, next, world, revision) === selected
