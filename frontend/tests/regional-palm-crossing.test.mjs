@@ -26,7 +26,7 @@ test('Palm rises across two separate lower decks under the I-5 north entrance',t
     const z=14653.5;
     const hits=elevations(geometry,x,z);
     const top=Math.max(...hits);
-    assert.ok(onPalmDeck(x,z) && top>11 && top>=last && (!last || top-last<.04));
+    assert.ok(onPalmDeck(x,z) && Math.abs(top-(10.96+(x-6935.635)*.006))<.13 && top>=last && (!last || top-last<.04));
     last=top;
   }
   assert.equal(onPalmDeck(7010,14660),false);
@@ -34,7 +34,8 @@ test('Palm rises across two separate lower decks under the I-5 north entrance',t
   assert.ok(crossingY(7010,10.95,14660,true)>11.4);
   for (const x of [7058.7,7088]) {
     const hits=elevations(geometry,x,14659.5);
-    assert.equal(hits.length,2);
+    // Both halves meet at the crown and share one elevation.
+    assert.equal(new Set(hits.map(h=>h.toFixed(3))).size,2);
     assert.ok(Math.max(...hits)-.9-Math.min(...hits)>6);
   }
   for (const [x,y,z] of [[7035,15,14659],[7047,13.6,14651.5]]) {
