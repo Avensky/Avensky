@@ -6,14 +6,17 @@ import { Box3, BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, Sk
 type Part = [slot: string, vertices: number, indices: number, role: 1 | 4,
   left: number, right: number, bottom: number, top: number, back: number, front: number];
 
+export const sportProjectorLimit = .64;
 const sportCover: Part = ["Outer_glass", 5586, 0, 1, -.918, .918, .856, 1.075, 1.557, 1.710];
 
 const parts = new Map<string, Part[]>([
+  // The E46 rotates its lamps. Use actual vertex extrema, since rotating the
+  // accessor box projects empty corners beyond the three millimetre guard.
   ["review-bmw-m3-e46-m2-motoring", [
-    ["b:M_LightGlassNormal_OuterClear_Low1", 311, 1125, 1, .321, .773, .516, .648, 1.745, 2.018],
-    ["b:M_LightGlassNormal_OuterClear_Low1", 310, 1125, 1, -.773, -.321, .516, .648, 1.745, 2.018],
-    ["b:M_LightGlass_Red_Low1", 74, 249, 4, .476, .741, .595, .726, -2.264, -2.057],
-    ["b:M_LightGlass_Red_Low1", 74, 249, 4, -.741, -.476, .595, .726, -2.264, -2.057],
+    ["b:M_LightGlassNormal_OuterClear_Low1", 311, 1125, 1, .321, .773, .520, .647, 1.747, 2.018],
+    ["b:M_LightGlassNormal_OuterClear_Low1", 310, 1125, 1, -.773, -.321, .520, .647, 1.747, 2.018],
+    ["b:M_LightGlass_Red_Low1", 74, 249, 4, .476, .741, .597, .723, -2.261, -2.057],
+    ["b:M_LightGlass_Red_Low1", 74, 249, 4, -.741, -.476, .597, .723, -2.261, -2.057],
   ]],
   // The rear cover spans several chambers with different functions.
   ["review-wrx-sti-spec-c", [
@@ -53,7 +56,7 @@ export function sportProjectors(geometry: BufferGeometry, matrix: Matrix4) {
   let group = 0;
   for (let i = 0; i < position.count; i++) {
     point.fromBufferAttribute(position, i).applyMatrix4(matrix);
-    const slot = (point.x < 0 ? 1 : 0) + (Math.abs(point.x) > .64 ? 2 : 0);
+    const slot = (point.x < 0 ? 1 : 0) + (Math.abs(point.x) > sportProjectorLimit ? 2 : 0);
     if (i % 3 !== 0 && slot !== group) return;
     group = slot;
     point.x = Math.abs(point.x);

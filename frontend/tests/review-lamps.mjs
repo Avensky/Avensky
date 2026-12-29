@@ -128,3 +128,19 @@ test("Sport S rejects a joined cover, shifted projector or changed fender geomet
     assert.deepEqual(auditReviewLamps(sport, model), invalid);
   }
 });
+
+test("E46 selects measured lens extents without the inserts or inner rear panel", () => {
+  const id = "review-bmw-m3-e46-m2-motoring", model = new Group();
+  const glass = "b:M_LightGlassNormal_OuterClear_Low1", red = "b:M_LightGlass_Red_Low1";
+  for (const sign of [-1, 1]) {
+    const front = pane(glass, sign < 0 ? 310 : 311, sign * .3205, sign * .7725, .5197, .6471, 1.7468, 2.0175);
+    const rear = pane(red, 74, sign * .4757, sign * .7412, .5965, .723, -2.2612, -2.0573);
+    front.geometry.setIndex(Array.from({ length: 1125 }, (_, i) => i % 3));
+    rear.geometry.setIndex(Array.from({ length: 249 }, (_, i) => i % 3));
+    model.add(front, rear, pane(glass, 88, sign * .425, sign * .605, .557, .623, 1.856, 1.895));
+  }
+  model.add(pane(red, 46, -.508, .508, .596, .672, -2.274, -2.244));
+  assert.deepEqual(auditReviewLamps(id, model), { ok: true, headlights: 750, brakes: 166 });
+  model.children[0].position.y -= .01;
+  assert.deepEqual(auditReviewLamps(id, model), invalid);
+});
