@@ -17,6 +17,8 @@ export function isCabinWindow(id: string, slot: string): boolean {
 }
 
 export function isSolidPanel(slot: string) {
+  // "Polycarbonate" contains "carbon", but a clear lamp cover is not bodywork.
+  if (/polycarbonate[ ._-]+lamp[ ._-]+cover/i.test(slot)) return false;
   return /paint|body|chassis|bonnet|hood|bumper|fender|carbon|tyre|tire|rubber|wheel|rim|alloy|interior|internal|int_color|seat|engine|calliper|grilleNoAlpha|texturedA_|(?:base|coloured|speculartintg)[_ .-]?material/i.test(slot)
     && !/glass|window|light|lens|grilleAlpha|decal|badge|logo|sticker|livery|stripe|shadow|alphaTest/i.test(slot);
 }
