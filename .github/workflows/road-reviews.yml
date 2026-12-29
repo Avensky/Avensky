@@ -54,7 +54,7 @@ concurrency:
 
 jobs:
   capture:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
       GIT_LFS_SKIP_SMUDGE: '1'
@@ -76,8 +76,9 @@ jobs:
         run: node --test tests/regional-bay*.test.mjs tests/regional-road-study.test.mjs tests/review-drive.test.mjs tests/stagingLap.test.mjs
       - name: Install isolated Chromium tools
         run: |
-          npm install --prefix "$RUNNER_TEMP/review" --no-save --no-audit --no-fund playwright@1.56.1
-          "$RUNNER_TEMP/review/node_modules/.bin/playwright" install --with-deps --only-shell chromium
+          npm install --prefix "$RUNNER_TEMP/review" --ignore-scripts --no-save --no-audit --no-fund playwright-core@1.56.1
+          google-chrome --version
+          echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - name: Capture matched road studies and exercise Reviews
         env:
           NODE_PATH: ${{ runner.temp }}/review/node_modules

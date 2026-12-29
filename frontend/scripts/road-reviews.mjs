@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import sharp from 'sharp'
 import { createServer } from 'vite'
 
-const { chromium } = createRequire(import.meta.url)('playwright')
+const { chromium } = createRequire(import.meta.url)('playwright-core')
 const root = resolve(import.meta.dirname, '..')
 const output = resolve(process.argv[2] || join(root, 'dist/road-reviews'))
 const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
@@ -168,7 +168,7 @@ try {
   await mkdir(output, { recursive: true })
   await server.listen()
   const base = server.resolvedUrls.local[0]
-  browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+  browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome' })
   const errors = []
   async function open(options) {
     const page = await browser.newPage({ ...options, serviceWorkers: 'block' })
