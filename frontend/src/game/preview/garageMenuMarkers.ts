@@ -22,6 +22,15 @@ let markerRevision = 0;
 let requestFrame: (() => void) | undefined;
 let observer: ResizeObserver | undefined;
 
+// GameButton handles Enter and Space before the window's menu router.
+// A highlighted station must own focus too, even when the player walked
+// there without moving a pointer. Focusing never presses the button.
+export function focusGarageMenuMarker(station: GarageMenuStation) {
+  const button = markers.get(station)?.button;
+  if (!button?.isConnected || button.getAttribute("aria-disabled") === "true") return;
+  button.focus({ preventScroll: true });
+}
+
 function invalidateLayout() {
   markerRevision++;
   requestFrame?.();
