@@ -145,7 +145,7 @@ mod tests {
             assert_eq!(w.vehicles["a"].brake, 0.);
         }
         live.hold_palm_landing(h, start);
-        w.bodies[h].set_translation(start + 4. * Vector::z(), true);
+        w.bodies[h].set_translation(start + 4.0_f32 * Vector::<f32>::z(), true);
         live.hold_palm_brake(&mut w);
         assert!(live.palm_hold.is_none());
         assert_eq!(w.vehicles["a"].brake, 0.);
