@@ -145,15 +145,18 @@ function miataOptics(mesh: Mesh) {
   };
 }
 
-// The 1985 export blends even the seats and dashboard. Drawing them after
+// The 1985 and Pandem exports blend the seats and dashboard. Drawing them after
 // the combined windshield/quarter-window mesh erases the tint as the camera
 // orbits. Keep the cabin atlas cutouts in the depth-writing pass.
 const truenoTrim = /^AE86:MI_Cabin(?:_A|_Leather_[A-D]|_Cloth_A|_Suede_A)?1$/;
 const truenoSolids = new Set(["AE86:MI_Dashboard1", "AE86:MI_Exhaust1"]);
 
-// Each pane has separately wound inner and outer faces. The doors include
-// both in one draw. The hatch and fixed windows have paired draws.
-const truenoShells = new Map([[270, 1044], [153, 636], [242, 1164], [499, 2418], [336, 1386]]);
+// Both have separately wound inner and outer faces on every pane. Only the
+// 1985 combines both faces of a door in one draw. Pandem splits them, with
+// different inner geometry on the two sides.
+const fixedGlass = [[153, 636], [242, 1164], [499, 2418], [336, 1386]] as const;
+const truenoShells = new Map<number, number>([...fixedGlass, [270, 1044]]);
+const pandemShells = new Map<number, number>([...fixedGlass, [188, 348], [192, 348], [178, 696]]);
 
 // A loaded trial owns its hierarchy, but in the world its materials may
 // still belong to the GLTF cache. Clone only the affected material slots.
@@ -161,6 +164,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   const releaseTrim: Array<() => void> = [];
   const normalized = id.startsWith("review-");
   const trueno = id === "review-trueno-ae86-1985";
+  const shells = trueno ? truenoShells : id === "review-trueno-ae86-pandem-v1" ? pandemShells : undefined;
   const owned = new Map<Material, Map<string, MeshStandardMaterial | MeshBasicMaterial>>();
   const saved = new Map<Mesh, Mesh["material"]>();
   for (const root of roots) root.traverse(mesh => {
@@ -217,10 +221,10 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       const lens = tint === undefined && (frontCover(id, source, mesh.name, !multiple) ||
         id === supra && archiveLens(source.name, part));
       const reflector=id===supra && source.name==="Toyota_Supra_Light_2";
-      const cabin = trueno && truenoTrim.test(source.name);
-      const shell = trueno && source.name === "AE86:MI_Glass1" && !!mesh.geometry.index &&
-        truenoShells.get(mesh.geometry.getAttribute("position")?.count) === mesh.geometry.index.count;
-      const panel = normalized && (isSolidPanel(source.name) || cabin || (trueno && truenoSolids.has(source.name))) &&
+      const cabin = !!shells && truenoTrim.test(source.name);
+      const shell = shells && source.name === "AE86:MI_Glass1" && !!mesh.geometry.index &&
+        shells.get(mesh.geometry.getAttribute("position")?.count) === mesh.geometry.index.count;
+      const panel = normalized && (isSolidPanel(source.name) || cabin || (shells && truenoSolids.has(source.name))) &&
         (source.transparent || source.opacity < 1 || !source.depthWrite || !!source.alphaMap ||
           (source instanceof MeshPhysicalMaterial && source.transmission > 0));
       if (!panel && tint === undefined && !lens && !reflector && (protectedPart.test(source.name) || protectedPart.test(part) || source.alphaTest > 0)) return source;
