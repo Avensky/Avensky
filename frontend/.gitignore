@@ -36,3 +36,6 @@ dist-staging/
 # Generated from installed full-detail vehicle assets before dev/build.
 /public/models/heroes-generated/
 /public/models/characters/portraits-generated/
+
+# Temporary private fleet downloads, even if a process is interrupted.
+/public/models/vehicles/**/.fleet-hydration-*/

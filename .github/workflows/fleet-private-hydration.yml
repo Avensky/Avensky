@@ -1,0 +1,184 @@
+name: Fleet private hydration pilot
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/fleet-private-hydration.yml'
+      - 'frontend/scripts/hydrate-fleet-assets.mjs'
+      - 'frontend/scripts/verify-hydrated-fleet-preview.mjs'
+      - 'frontend/tests/fixtures/hydrated-hornet.*'
+      - 'frontend/scripts/fleet-cloud-only.json'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/fleet-private-hydration.yml'
+      - 'frontend/scripts/hydrate-fleet-assets.mjs'
+      - 'frontend/scripts/fleet-cloud-only.json'
+      - 'frontend/scripts/verify-hydrated-fleet-preview.mjs'
+      - 'frontend/tests/fixtures/hydrated-hornet.*'
+permissions: {}
+jobs:
+  synthetic-preview:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
+      - run: node frontend/scripts/verify-hydrated-fleet-preview.mjs --fixture
+  staging-role:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    environment: staging
+    permissions: {}
+    outputs:
+      arn: ${{ steps.config.outputs.arn }}
+    steps:
+      - id: config
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          [[ "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$ ]]
+          printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
+  verify-hydration:
+    needs: staging-role
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GIT_LFS_SKIP_SMUDGE: '1'
+      PILOT_URL: /models/vehicles/flying/drones/hornet-quadcopter/model.glb
+      PILOT_SHA: b6ab51b102d57bbcaf79cba268a5a9511af376b5d3f3400df2d372cf63d1630a
+      PILOT_SIZE: '129276'
+      PILOT_BUCKET: caring-vegan
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Install only locked, script-disabled preview dependencies before AWS login
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
+      - id: scope
+        name: Prepare isolated scratch copy and pin a single read-only object
+        env: &isolated
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          node --input-type=module <<'JS'
+          import { mkdirSync, copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+          import { dirname, join } from 'node:path';
+          import { loadFleetHydrationPlan, fleetObjectKey } from './frontend/scripts/hydrate-fleet-assets.mjs';
+          const root = join(process.env.RUNNER_TEMP, 'fleet-hydration');
+          mkdirSync(root);
+          const entry = loadFleetHydrationPlan().get(process.env.PILOT_URL);
+          if (entry?.sha256 !== process.env.PILOT_SHA || entry?.size !== Number(process.env.PILOT_SIZE))
+            throw Error('Approved fleet pilot changed; review the exact policy before reading');
+          const registry = JSON.parse(readFileSync('frontend/scripts/staging-private-asset-catalogs.json', 'utf8'));
+          for (const file of [...registry, 'frontend/scripts/staging-private-asset-catalogs.json',
+            'frontend/scripts/staging-release.mjs', 'frontend/scripts/hydrate-fleet-assets.mjs',
+            'frontend/scripts/fleet-cloud-only.json', 'frontend/public/models/vehicles/catalog.json',
+            'frontend/src/assets/assetPaths.ts']) {
+            const target = join(root,file);
+            mkdirSync(dirname(target),{recursive:true});
+            copyFileSync(file,target);
+          }
+          const pilot = join(root,'frontend/public'+entry.url);
+          mkdirSync(dirname(pilot),{recursive:true});
+          writeFileSync(pilot,'version https://git-lfs.github.com/spec/v1\noid sha256:'+entry.sha256+'\nsize '+entry.size+'\n');
+          const policy = { Version:'2012-10-17', Statement:[{ Effect:'Allow', Action:'s3:GetObject',
+            Resource:'arn:aws:s3:::'+process.env.PILOT_BUCKET+'/'+fleetObjectKey(entry,'staging') }] };
+          writeFileSync(process.env.GITHUB_OUTPUT,'policy='+JSON.stringify(policy)+'\n',{flag:'a'});
+          JS
+          if node "$RUNNER_TEMP/fleet-hydration/frontend/scripts/hydrate-fleet-assets.mjs" --url "$PILOT_URL" --check; then
+            echo 'Expected an unresolved LFS pointer before hydration.'
+            exit 1
+          fi
+      - id: reader
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.staging-role.outputs.arn }}
+          role-duration-seconds: 900
+          role-session-name: fleet-hydrate-${{ github.run_id }}
+          inline-session-policy: ${{ steps.scope.outputs.policy }}
+          output-env-credentials: false
+          output-credentials: true
+          mask-aws-account-id: true
+      - name: Verify authenticated CLI hydration from pointer and missing path
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.reader.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.reader.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.reader.outputs.aws-session-token }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          scratch="$RUNNER_TEMP/fleet-hydration"
+          cli="$scratch/frontend/scripts/hydrate-fleet-assets.mjs"
+          node "$cli" --url "$PILOT_URL" --store staging --bucket "$PILOT_BUCKET"
+          node "$cli" --url "$PILOT_URL" --check
+          # Delete the ephemeral test copy only; no checkout pointer or S3 object is removed.
+          rm -- "$scratch/frontend/public$PILOT_URL"
+          node "$cli" --url "$PILOT_URL" --store staging --bucket "$PILOT_BUCKET"
+          node "$cli" --url "$PILOT_URL" --check
+      - name: Check offline reuse, GLB scene and loopback logical asset URL
+        env: *isolated
+        run: |
+          scratch="$RUNNER_TEMP/fleet-hydration"
+          # The cached call has no AWS credentials or bucket; it must reuse exact local bytes.
+          env -u AVENSKY_FLEET_ASSET_BUCKET -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY -u AWS_SESSION_TOKEN \
+            node "$scratch/frontend/scripts/hydrate-fleet-assets.mjs" --url "$PILOT_URL"
+          node --input-type=module <<'JS'
+          import { createHash } from 'node:crypto';
+          import { readFileSync } from 'node:fs';
+          import { createServer } from 'node:http';
+          import { join } from 'node:path';
+          import assert from 'node:assert/strict';
+          const root=join(process.env.RUNNER_TEMP,'fleet-hydration','frontend','public');
+          const url=process.env.PILOT_URL, bytes=readFileSync(join(root,url.slice(1)));
+          assert.equal(bytes.toString('ascii',16,20),'JSON');
+          const json=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)));
+          assert.ok(json.meshes?.length>0);
+          assert.ok(json.scenes?.length>0);
+          const server=createServer((req,res)=>{
+            if(req.url!==url){res.writeHead(404).end();return;}
+            res.writeHead(200,{'Content-Type':'model/gltf-binary','Content-Length':bytes.length}).end(bytes);
+          });
+          await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+          try {
+            const response=await fetch('http://127.0.0.1:'+server.address().port+url);
+            assert.equal(response.status,200);
+            const body=Buffer.from(await response.arrayBuffer());
+            assert.equal(body.length,Number(process.env.PILOT_SIZE));
+            assert.equal(createHash('sha256').update(body).digest('hex'),process.env.PILOT_SHA);
+            console.log('Logical asset URL returned exact GLB bytes; scene and mesh present.');
+          } finally { await new Promise(resolve=>server.close(resolve)); }
+          JS
+      - name: Load the actual fleet URL through Vite, parse GLB and render a WebGL frame offline
+        env: *isolated
+        run: |
+          env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY -u AWS_SESSION_TOKEN \
+            node frontend/scripts/verify-hydrated-fleet-preview.mjs
+      - name: Remove private scratch payloads
+        if: always()
+        env: *isolated
+        run: rm -rf -- "$RUNNER_TEMP/fleet-hydration"
