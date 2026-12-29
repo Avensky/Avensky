@@ -176,9 +176,11 @@ function connection(signal) {
 // The reviewed race rooms originally ran at 20 m/s. The current server
 // reports vehicle_setup::BRZ.max_speed. Keep the 3 m/s trial out of lap QA.
 const approvedLimits = [20, 62];
-async function verify(driver, world, release=RELEASE, expectedLimit) {
+async function verify(driver, world, release=RELEASE, expectedLimit, onReceipt) {
   const receipt = await driver.request('regional_installation_get',{world_id:world});
-  return verifyReceipt(receipt,world,release,expectedLimit);
+  const verified=verifyReceipt(receipt,world,release,expectedLimit);
+  onReceipt?.(receipt);
+  return verified;
 }
 function verifyReceipt(receipt, world, release, expectedLimit) {
   check(receipt.world_id === world && receipt.main_world_id === world &&
@@ -192,7 +194,7 @@ function verifyReceipt(receipt, world, release, expectedLimit) {
   return {...release, worldId:world, speedLimitMps:receipt.native.speed_limit_mps};
 }
 
-async function depart(driver,report,spec) {
+async function depart(driver,report,spec,onReceipt) {
   const state = (driver.latest.get('social_state') || await driver.next(p=>p.type==='social_state')).data;
   check(state.profile?.active_character_id, 'Select the existing tester character in the Garage first.');
   const world = state.regional_world_id;
@@ -224,7 +226,7 @@ async function depart(driver,report,spec) {
     }
     await driver.next(p=>p.type==='snapshot' && driver.vehicle()?.wheels?.length===4 &&
       driver.vehicle().wheels.every(w=>w.grounded));
-    const identity=await verify(driver,world,spec.release,initial.speedLimitMps);
+    const identity=await verify(driver,world,spec.release,initial.speedLimitMps,onReceipt);
     entered=true;
     return identity;
   } finally {
@@ -336,7 +338,7 @@ function worldInspection(state) {
 
 // Only an admitted client can request the installed collision overview.
 // A temporary admission is released before optional visual downloads.
-async function inspectRoads(driver, first, summary, signal) {
+async function inspectRoads(driver, first, summary, signal, onView) {
   const world = summary.regionalWorldId;
   check(world && world === summary.mainWorldId && summary.map === "binational_practice" &&
     summary.listed && summary.locked === false && summary.mode === null &&
@@ -351,7 +353,7 @@ async function inspectRoads(driver, first, summary, signal) {
       temporary = joined?.garage_departure === ticket && joined.world_id === world;
       check(joined?.world_id === world && joined.map === summary.map, "Unexpected Free Drive destination.");
     }
-    receipt = await driver.request("regional_installation_get",{world_id:world,road_overview:true});
+    receipt = await driver.request("regional_installation_get",{world_id:world,...(onView?{}:{road_overview:true})});
     check(receipt?.map === summary.map && receipt.profile_id === first.profile.id,
       "The signed-in room changed. Check the room again.");
     const release = receipt.native?.manifest_sha256 === RELEASE.manifest ? RELEASE : POINT_LOMA.release;
@@ -361,6 +363,12 @@ async function inspectRoads(driver, first, summary, signal) {
       const finished=await driver.request("garage_departure_finish",{world_id:world,garage_departure:ticket,entered:false});
       check(finished?.released===true,"Unable to confirm that the temporary road check ended.");
     }
+  }
+  if (onView) {
+    signal?.throwIfAborted();
+    check(receipt.native?.palm_crossing===1 && receipt.native.exit_5a===true,"The installed world does not have the Palm crossing yet.");
+    onView(receipt);
+    return summary;
   }
   const pavement = inspectPavement(receipt.road_overview);
   try {
@@ -374,7 +382,7 @@ async function inspectRoads(driver, first, summary, signal) {
 
 // Read exclusively by default. The optional selection is limited to the same signed
 // operator, career and unassigned regional entry just reviewed in this tab.
-export async function inspectStagingWorld({signal,expectedWorldId,checkPavement=false}={}) {
+export async function inspectStagingWorld({signal,expectedWorldId,checkPavement=false,onView}={}) {
   check(!busy,'A staging game operation is already running.');
   check(!signal?.aborted,'Staging inspection stopped.');
   busy=true;
@@ -385,9 +393,9 @@ export async function inspectStagingWorld({signal,expectedWorldId,checkPavement=
     driver=connection(signal);
     const first=(driver.latest.get('social_state') || await driver.next(p=>p.type==='social_state')).data;
     const summary=worldInspection(first);
-    if(checkPavement) {
+    if(checkPavement || onView) {
       check(expectedWorldId===undefined,"Check the installed road separately from main world selection.");
-      return await inspectRoads(driver,first,summary,signal);
+      return await inspectRoads(driver,first,summary,signal,onView);
     }
     if(expectedWorldId===undefined) {
       if(summary.eligible) inspectedSelection={world:summary.regionalWorldId,account:first.profile.id,career:first.profile.active_character_id};
@@ -409,7 +417,7 @@ export async function inspectStagingWorld({signal,expectedWorldId,checkPavement=
     busy=false;
   }
 }
-export async function runStagingLap({routeBytes, exitLane, onProgress=()=>{}, onCheckpoint=()=>{}, onJournal=()=>{}, signal}={}) {
+export async function runStagingLap({routeBytes, exitLane, onReceipt, onFrame, onProgress=()=>{}, onCheckpoint=()=>{}, onJournal=()=>{}, signal}={}) {
   check(!busy,'A staging lap is already running.');
   busy=true;
   const report={version:1,source:'hosted-staging',status:'preparing',phase:'Checking private route',startedAt:new Date().toISOString(),
@@ -449,7 +457,7 @@ export async function runStagingLap({routeBytes, exitLane, onProgress=()=>{}, on
       underpasses:{Voltaire:0,Famosa:0},acknowledged:0,maxInputDelayTicks:0,
     } : null;
     if(lap) report.checkpoints.pointLoma=lap;
-    report.identity=await depart(driver,report,spec);
+    report.identity=await depart(driver,report,spec,exit ? onReceipt : undefined);
     const car=driver.vehicle(), start=car.position;
     const spawnOffset=distance(start,rows[0][0]);
     if(spec.grid) report.gridStartOffsetM=spawnOffset;
@@ -527,6 +535,7 @@ export async function runStagingLap({routeBytes, exitLane, onProgress=()=>{}, on
       }
       index=Math.max(index,candidate);
       if(exit) {
+        onFrame?.(current);
         exit.frames++;
         exit.travelM=length[index];
         exit.minGrounded=Math.min(exit.minGrounded,current.wheels.filter(w=>w.grounded===true).length);
@@ -658,6 +667,12 @@ export async function runStagingLap({routeBytes, exitLane, onProgress=()=>{}, on
     report.error=error instanceof Error?error.message:'Drive could not finish.';
   } finally {
     stop(); globalThis.removeEventListener?.('pagehide',stop);
+    // Only a confirmed fresh diagnostic departure belongs to this run.
+    // End it before closing the socket so a second lane can start immediately.
+    if (driver && exitLane && report.identity && !signal?.aborted) {
+      try { await driver.request("world_leave",{}); }
+      catch { report.issues.push("Garage return was not confirmed. Leave the current drive before the next start."); }
+    }
     driver?.close(); report.finishedAt=new Date().toISOString();
     busy=false;publish();journal();
   }

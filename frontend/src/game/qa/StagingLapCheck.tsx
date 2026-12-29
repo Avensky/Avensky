@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { inspectStagingWorld, runStagingLap, type LapReport, type StagingRoomStatus } from "./stagingLap.mjs";
 import { saveLap } from "../../reviews/archive";
 import "./stagingLap.css";
 
+import type { PalmFrame } from "./PalmDriveView";
+const Camera = lazy(async () => ({default:(await import("./PalmDriveView")).PalmDriveView}));
+type CameraMode = "chase" | "east" | "overview";
 const journalKey = "avensky.staging.brzLap.v1";
 
 function savedReports(): LapReport[] {
@@ -112,6 +115,12 @@ export default function StagingLapCheck() {
   const [roomError, setRoomError] = useState("");
   const [progress, setProgress] = useState<LapReport | null>(null);
   const [history, setHistory] = useState<LapReport[]>(savedReports);
+  const [receipt, setReceipt] = useState<Record<string,unknown>|null>(null);
+  const [mode, setMode] = useState<CameraMode>("east");
+  const [samples, setSamples] = useState(0);
+  const [sample, setSample] = useState(0);
+  const frame = useRef<PalmFrame|null>(null);
+  const trace = useRef<PalmFrame[]>([]);
   const reports = useRef(history);
   const owner = useRef<AbortController | null>(null);
 
@@ -121,6 +130,31 @@ export default function StagingLapCheck() {
     window.addEventListener("pagehide", abort);
     return () => { window.removeEventListener("pagehide", abort); abort(); };
   }, []);
+
+  const inspectView = useCallback(async (view: CameraMode, alreadyOpen = false) => {
+    setMode(view);
+    if (alreadyOpen || owner.current || view === "chase") return;
+    const task=new AbortController();
+    owner.current=task;
+    setRoomTask("checking");
+    setError("");
+    try {
+      await inspectStagingWorld({signal:task.signal,onView:setReceipt});
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to open the installed crossing.");
+    } finally {
+      setRoomTask(null);
+      owner.current=null;
+    }
+  }, []);
+  useEffect(() => {
+    if (location.origin !== "https://staging.avensky.com") return;
+    const id = window.setTimeout(() => {
+      if (location.hash==="#palm-east") void inspectView("east");
+      if (location.hash==="#palm-overview") void inspectView("overview");
+    },0);
+    return ()=>window.clearTimeout(id);
+  }, [inspectView]); // Open a read-only view on arrival, never start a drive from a link.
 
   function record(value: LapReport) {
     const next = [value, ...reports.current.filter(other => other.startedAt !== value.startedAt)].slice(0, 4);
@@ -158,11 +192,30 @@ export default function StagingLapCheck() {
     setError("");
     setProgress(null);
     setRunning(true);
+    frame.current=null;
+    trace.current=[];
+    setSample(0);
+    setSamples(0);
+    if(exitLane) setMode("chase"); else setReceipt(null);
     try {
       const route = exitLane ? {exitLane} : {routeBytes: await guide!.arrayBuffer()};
       if (task.signal.aborted) return;
       const result = await runStagingLap({ ...route, signal: task.signal,
+        onReceipt: setReceipt,
+        onFrame: pose=>{
+          frame.current=pose;
+          // Keep only the local car's pose in memory for the current run.
+          // Never copy a session, roster or raw server packets to the journal.
+          const last=trace.current.at(-1);
+          if ((!last || Math.hypot(last.position[0]-pose.position[0],last.position[2]-pose.position[2]) >= .45) && trace.current.length<2200) {
+            const {position,rotation,wheels}=pose;
+            const collider="collider" in pose ? pose.collider : undefined;
+            trace.current.push({position,rotation,wheels,...(collider ? {collider} : {})});
+          }
+        },
         onProgress: setProgress, onJournal: record });
+      setSamples(trace.current.length);
+      setSample(Math.max(0,trace.current.length-1));
       setProgress(result);
       record(result);
     } catch (reason) {
@@ -179,6 +232,24 @@ export default function StagingLapCheck() {
       <h1>San Diego–Baja BRZ drive</h1>
       {!running && <a href="/reviews?laps">Review saved BRZ runs</a>}
       {failedSave && <p role="alert">Browser archive unavailable. Download this report before closing the tab.</p>}
+      {location.origin === "https://staging.avensky.com" && <section aria-label="Palm Avenue cameras" className="palm-cameras">
+        <div className="staging-lap-actions">
+          <button type="button" aria-pressed={!!receipt && mode==="east"} disabled={!receipt && !!roomTask} onClick={()=>void inspectView("east",!!receipt)}>Palm looking east</button>
+          <button type="button" aria-pressed={!!receipt && mode==="overview"} disabled={!receipt && !!roomTask} onClick={()=>void inspectView("overview",!!receipt)}>Interchange overview</button>
+          {receipt && (running || samples>0) && <button type="button" aria-pressed={mode==="chase"} onClick={()=>setMode("chase")}>BRZ chase</button>}
+          {receipt && !running && <button type="button" onClick={()=>setReceipt(null)}>Close view</button>}
+        </div>
+        {receipt && <Suspense fallback={<p role="status">Loading road camera…</p>}>
+          <Camera receipt={receipt} mode={mode} frame={frame}/>
+        </Suspense>}
+        {receipt && mode==="chase" && !running && samples>1 && <label className="palm-scrub">
+          Review this drive · {progress?.checkpoints.exit5a?.lane} right
+          <input type="range" min={0} max={samples-1} value={sample} onChange={e=>{
+            const index=Number(e.currentTarget.value);
+            frame.current=trace.current[index]; setSample(index);
+          }}/>
+        </label>}
+      </section>}
       <p>Exit 5A starts in Free Drive without a file. For a full lap, use a local guide that matches the installed room.</p>
       <section aria-label="Staging room">
         <h2>Staging room</h2>

@@ -801,6 +801,9 @@ impl Server {
         if action == "regional_installation_get" {
             return self.regional_installation(player, &value).await;
         }
+        if action == "regional_teleport" {
+            return self.regional_teleport(player, &value).await;
+        }
         // Chat does not serialize profiles, republish social views or touch physics.
         if action == "dispatch" { return self.handle_dispatch(player, &value).await; }
         if action == "roadside" {

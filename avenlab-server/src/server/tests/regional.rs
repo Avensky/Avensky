@@ -756,3 +756,105 @@ async fn point_loma_grid_fresh_signed_in_stock_spawn_and_reset() {
     drop(room);
     cleanup(s).await;
 }
+
+#[tokio::test]
+async fn regional_teleport_rejects_untrusted_fields_and_non_mixed_rooms() {
+    let mut s = server(3, 8);
+    let (driver, _, _) = client(&s, "Map driver").await;
+    let entry = {
+        let mut data = s.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        let id = data.regional_entry().unwrap();
+        data.authored.main_world = Some(id);
+        id
+    };
+    let request = json!({"type":"social_request","action":"regional_teleport",
+        "world_id":entry,"point":"palm-east","request_id":"social-1"});
+    assert!(s.handle(&driver, request.clone()).await.is_err());
+    s.private_staging = true;
+    s.handle(&driver, json!({"action":"world_join","world_id":entry})).await.unwrap();
+    assert!(s.handle(&driver, request.clone()).await.is_err());
+    s.connections.lock().await.get_mut(&driver).unwrap().staging_session = Some("fixture".into());
+    let original = tokio::fs::read(&s.path).await.unwrap();
+    for key in ["position", "x", "z", "yaw", "profile_id", "player_id", "vehicle"] {
+        let mut bad = request.clone();
+        bad[key] = json!(1);
+        assert_eq!(s.handle(&driver, bad).await.unwrap_err(), "Invalid development point request.");
+    }
+    let mut stale = request.clone();
+    stale["world_id"] = json!(entry + 1);
+    assert!(s.handle(&driver, stale).await.is_err());
+    assert!(s.handle(&driver, request).await.is_err());
+    assert!(s.runtime(&driver).await.unwrap().lock().await.physics.vehicles.is_empty());
+    assert_eq!(tokio::fs::read(&s.path).await.unwrap(), original);
+    cleanup(s).await;
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned regional mixed room and matching staging race digest"]
+async fn regional_teleport_solo_stock_brz_keeps_body_gauges_and_original_reset() {
+    use crate::world::regional_mixed_room::paved_wheels;
+    use rapier3d::prelude::Vector;
+    let mut s = server(3, 8);
+    s.private_staging = true;
+    let entry = {
+        let mut data = s.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        let id = data.regional_entry().unwrap();
+        data.authored.main_world = Some(id);
+        id
+    };
+    let (driver, _, _) = client(&s, "Palm driver").await;
+    s.connections.lock().await.get_mut(&driver).unwrap().staging_session = Some("fixture".into());
+    let jump = |id: &str| json!({"action":"regional_teleport","world_id":entry,"point":id});
+    s.handle(&driver, json!({"action":"world_join","world_id":entry,"garage_departure":"grid-test"})).await.unwrap();
+    s.spawn_request(&driver, &point_loma_request()).await.unwrap();
+    assert!(s.handle(&driver, jump("palm-east")).await.is_err());
+    s.handle(&driver, json!({"action":"garage_departure_finish","world_id":entry,
+        "garage_departure":"grid-test","entered":true})).await.unwrap();
+    let shared = s.runtime(&driver).await.unwrap();
+    let (h, start) = {
+        let mut room = shared.lock().await;
+        for _ in 0..120 { room.tick(0.); }
+        let car = room.physics.vehicles.get_mut(&driver).unwrap();
+        car.powertrain.fuel_liters = 7.;
+        let h = car.body;
+        room.physics.bodies[h].set_linvel(Vector::z(), true);
+        (h, *room.physics.bodies[h].translation())
+    };
+    assert!(s.handle(&driver, jump("palm-east")).await.is_err());
+    shared.lock().await.physics.bodies[h].set_linvel(Vector::zeros(), true);
+    assert!(s.handle(&driver, jump("unknown")).await.is_err());
+    let (other, _, _) = client(&s, "Observer").await;
+    s.handle(&other, json!({"action":"world_join","world_id":entry})).await.unwrap();
+    assert!(s.handle(&driver, jump("palm-east")).await.is_err());
+    s.handle(&other, json!({"action":"world_leave"})).await.unwrap();
+    let receipt = s.handle(&driver, json!({"action":"regional_installation_get","world_id":entry})).await.unwrap();
+    let sites = receipt["native"]["palm_teleports"].as_array().unwrap();
+    assert_eq!(sites.len(), 4);
+    let original = tokio::fs::read(&s.path).await.unwrap();
+    for site in sites {
+        let id = site["id"].as_str().unwrap();
+        let fuel = shared.lock().await.physics.vehicles[&driver].powertrain.fuel_liters;
+        assert_eq!(s.handle(&driver, jump(id)).await.unwrap(), json!({"teleported":true,"point":id}));
+        let mut room = shared.lock().await;
+        let car = &room.physics.vehicles[&driver];
+        assert_eq!(car.body, h);
+        assert_eq!(car.powertrain.fuel_liters, fuel);
+        let pose = *room.physics.bodies[h].position();
+        assert_eq!(paved_wheels(&room.physics, car.config, pose), 4);
+        assert_eq!(pose.translation.x, site["x"].as_f64().unwrap() as f32);
+        assert_eq!(pose.translation.z, site["z"].as_f64().unwrap() as f32);
+        if id == "palm-east" { assert!((pose.rotation * Vector::z()).x > 0.99); }
+        for _ in 0..30 { room.tick(0.); }
+        assert!(!room.mixed_live.as_ref().unwrap().installation()["halted"].as_bool().unwrap());
+        assert!((room.physics.bodies[h].translation() - pose.translation.vector).norm() < 0.5);
+    }
+    assert_eq!(tokio::fs::read(&s.path).await.unwrap(), original);
+    let mut room = shared.lock().await;
+    room.physics.recover_vehicle_for_player(&driver).unwrap();
+    for _ in 0..30 { room.tick(0.); }
+    assert!((room.physics.bodies[h].translation() - start).norm() < 0.5);
+    drop(room);
+    cleanup(s).await;
+}

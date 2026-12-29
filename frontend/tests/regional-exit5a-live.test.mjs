@@ -65,6 +65,7 @@ test('Exit 5A uses fixed signed staging grids and rechecks the active overlay',a
   assert.equal(sent.length,0);
   fresh=false;
   assert.match((await drive('inside')).error,/fresh Garage/);
+  assert.ok(!sent.some(p=>p.action==='world_leave'));
   fresh=true;
   assert.match((await drive('outside')).error,/not active/);
   assert.equal(sent.at(-1).entered,false);
@@ -90,6 +91,7 @@ test('Exit 5A uses fixed signed staging grids and rechecks the active overlay',a
     });
     assert.ok(sent.some(p=>p.type==='input' && p.throttle>0));
     assert.ok(sent.some(p=>p.type==='input' && p.brake>0 && Math.abs(p.steer)>.05));
-    assert.equal(sent.at(-1).handbrake,1);
+    assert.equal(sent.at(-2).handbrake,1);
+    assert.equal(sent.at(-1).action,'world_leave');
   }
 });
