@@ -578,6 +578,8 @@ impl Server {
         // A named diagnostic on a frozen installation. No coordinates or ride overrides.
         let site = match grid.as_str() {
             Some("point-loma") => SpawnSite::PointLoma,
+            Some("palm-avenue-west") => SpawnSite::PalmAvenue { west: true },
+            Some("palm-avenue-east") => SpawnSite::PalmAvenue { west: false },
             Some("palm-north-left") => SpawnSite::PalmNorth { left: true },
             Some("palm-north-straight") => SpawnSite::PalmNorth { left: false },
             Some("exit-5a-inside") => SpawnSite::Exit5a { inside: true },

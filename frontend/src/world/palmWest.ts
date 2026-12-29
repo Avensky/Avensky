@@ -1,0 +1,170 @@
+import west from "../../../avenlab-server/src/world/palmWest.json" with { type:"json" };
+import { avenueBrush, guide } from "./palmAvenue.ts";
+import { gardenBrush } from "./palmGarden.ts";
+import { westSection } from "./palmWestSurface.ts";
+
+type P=number[];
+type Brush=ReturnType<typeof avenueBrush>;
+const {sections,junctions}=west;
+const at=(r:P,z:number,h=0)=>[r[0],r[1]-Math.abs(z-r[2])*r[7]+h,z];
+const edge=(r:P,d:number)=>d<0?r[3]:r[4];
+const move=([x,y,z]:P,dz:number,dy:number)=>[x,y+dy,z+dz];
+const point=(x:number,z:number,h=.035)=>at(westSection(x),z,h);
+
+export function onPalmWest(x:number,z:number) {
+  if(x<4199 || x>6515.636 || z<14520 || z>14765) return false;
+  if(x>=sections[0][0]) {
+    const [,,,n,s]=westSection(x);
+    if(z>=n && z<=s) return true;
+  }
+  // Side streets and the one-way beach branch taper independently.
+  return west.deck.some(([a,b,c])=>{
+    const side=(p:P,q:P)=>(q[2]-p[2])*(x-p[0])-(q[0]-p[0])*(z-p[2]);
+    return side(a,b)>=-1e-5 && side(b,c)>=-1e-5 && side(c,a)>=-1e-5;
+  });
+}
+
+function pavement(g:Brush) {
+  for(const [a,b,c] of west.deck) g.tri(2,a,b,c);
+  for(const [a,b,c] of west.soil) g.tri(5,a,b,c);
+  for(let i=1;i<sections.length;i++) {
+    const a=sections[i-1],b=sections[i];
+    for(const [l,r] of [[3,2],[2,4]]) g.quad(2,at(a,a[l]),at(a,a[r]),at(b,b[r]),at(b,b[l]));
+    const bed=(r:P,k:number)=>[r[0],r[1]-.65,r[k]];
+    g.quad(5,bed(a,3),bed(a,4),bed(b,4),bed(b,3));
+    for(const d of [-1,1]) {
+      const p=at(a,edge(a,d)),q=at(b,edge(b,d));
+      // Keep the same diagonal as the native shoulder on both sides.
+      const u=move(p,0,-.09),v=move(q,0,-.09),w=move(q,8*d,-.38),t=move(p,8*d,-.38);
+      if(d>0) g.quad(5,u,t,w,v);
+      else g.quad(5,u,v,w,t);
+    }
+  }
+}
+
+// Two lanes continue onto the Strand. The inside westbound lane crosses
+// to the beach. No eastbound arrow leads back up the one-way spur.
+function markings(g:Brush) {
+  const green=18, white=3, yellow=4;
+  const ramp=(x:number)=>Math.min(1,Math.max(0,(x-4300)/80));
+  for(let x=Math.ceil(sections[0][0]);x<6497;x+=2) {
+    const u=Math.min(6497,x+2),a=westSection(x),b=westSection(u),m=(x+u)*.5;
+    const cross=junctions.find(j=>Math.abs(m-j.x)<j.half+3);
+    const fork=m>4274 && m<4328;
+    function band(layer:number,l:number,r:number,w:number,h=.034) {
+      g.quad(layer,at(a,l-w/2,h),at(a,l+w/2,h),at(b,r+w/2,h),at(b,r-w/2,h));
+    }
+    for(const d of [-1,1]) {
+      const lane=(r:P,k:number)=>r[2]+d*(3.3+3.55*k);
+      const mouth=cross && (d>0?cross.south:cross.north);
+      const cycle=(r:P)=>lane(r,2)+d*3.55*ramp(r[0]);
+      const z=edge(a,d),v=edge(b,d);
+      const split=d>0 && fork;
+      if(!mouth && !split) {
+        const curb=(s:P,offset:number)=>at(s,edge(s,d)+d*offset,.13);
+        g.quad(7,curb(a,0),curb(a,2.15),curb(b,2.15),curb(b,0));
+        g.quad(7,at(a,z,-.11),curb(a,0),curb(b,0),at(b,v,-.11));
+        band(white,z-d*.42,v-d*.42,.11);
+        band(white,cycle(a),cycle(b),.14);
+        band(white,cycle(a)+d*.55,cycle(b)+d*.55,.095);
+      } else if(x%4===0) band(green,cycle(a)+d*1.42,cycle(b)+d*1.42,1.8,.047);
+      if(cross || fork) continue;
+      if(x%10<3) {
+        band(white,lane(a,1),lane(b,1),.135);
+        if(m>4315) band(white,lane(a,2),lane(b,2),.14);
+      }
+      // Turn bays open within the painted median, leaving all through
+      // lanes at their approach width. Break the island at every mouth.
+      const pocket=(d<0 && m<4368 && m>4327) || junctions.some(j=>j.half>=7 && (j.x-m)*d>0 && (j.x-m)*d<47);
+      if(pocket) band(white,lane(a,0),lane(b,0),.14);
+      band(yellow,a[2]+d*(pocket?.22:3.16),b[2]+d*(pocket?.22:3.16),.135);
+      if(!pocket) band(10,a[2]+d*1.52,b[2]+d*1.52,3.04,.092);
+    }
+  }
+  for(let i=1;i<west.beach.length;i++) {
+    const a=west.beach[i-1],b=west.beach[i];
+    if(b[0]>4284) break;
+    for(const d of [-1,1]) {
+      const p=(r:P,j:number)=>[r[0],r[d<0?1:3]+.046,r[d<0?2:4]-d*.47+j];
+      g.quad(d<0?4:3,p(a,-.075),p(a,.075),p(b,.075),p(b,-.075));
+    }
+  }
+  for(const {name,x,z,half,north,south} of junctions) {
+    for(const dir of [-1,1]) {
+      const length=dir>0?south:north;
+      if(!length) continue;
+      const origin=westSection(x),start=edge(origin,dir);
+      const lip=at(origin,start)[1], end=name==="9th" && dir>0?14715.387:z+dir*length;
+      const last=name==="9th" && dir>0?3.74:origin[1]-.14-.009*length;
+      const line=(s:number,k:number)=>[x+k,lip+(last-lip)*s+.043,start+(end-start)*s];
+      for(const d of [-1,1]) {
+        const k=d*(name==="9th"?1.6:.12);
+        g.quad(yellow,line(.19,k-.065),line(.19,k+.065),line(.98,k+.065),line(.98,k-.065));
+      }
+    }
+    if(half<7) continue;
+    for(const dir of [-1,1]) {
+      if(name==="Saturn" && dir<0) continue; // existing westbound station
+      const stop=x-dir*(half+5.5),c=westSection(stop)[2];
+      const p=(s:number,d:number)=>point(stop+dir*s,c+dir*d,.049);
+      g.quad(white,p(-.36,.4),p(-.36,14),p(0,14),p(0,.4));
+      for(let k=-15;k<=15;k++) g.quad(white,p(1,k),p(1,k+.46),p(3.75,k+.46),p(3.75,k));
+    }
+  }
+}
+
+function streetLife(g:Brush) {
+  const garden=gardenBrush(75009,true);
+  for(const {name,x,y,half} of junctions) {
+    if(half<7) continue;
+    for(const d of [-1,1] as const) {
+      if(name==="Saturn" && d<0) continue;
+      const u=x+d*(half+1.4),r=westSection(u),z=edge(r,d)+d*.85;
+      g.post(8,u,y-.5,z,.14,8.12);
+      g.box(8,u,y+7.4,(z+r[2])/2,.18,.18,Math.abs(z-r[2]));
+      for(const lane of [5.1,12.15]) {
+        const center=r[2]+d*lane;
+        g.box(16,u,y+5.75,center,.15,1.57,.72);
+        g.box(15,u-d*.14,y+5.79,center,.23,1.49,.64);
+        for(let k=0;k<3;k++) {
+          const h=y+6.06+.46*k,at=(t:number)=>[u-d*.27,h+.161*Math.cos(t),center+.161*Math.sin(t)];
+          for(let j=0;j<10;j++) g.tri(k?20:18,[u-d*.27,h,center],at(j*.62832),at((j+1)*.62832));
+        }
+      }
+      const text=name.toUpperCase()+(name==="Thermal"?" AVE":name==="Saturn"?" BLVD":" ST");
+      guide(g,u,y+7.55,r[2]+d*8.4,d,7.5,text,0);
+    }
+  }
+  const sign=westSection(4357);
+  g.post(8,sign[0],sign[1]-.6,sign[3]-.65,.17,8.85);
+  g.box(8,sign[0],sign[1]+7.93,sign[2]-9.3,.23,.2,18.7);
+  guide(g,sign[0]+.23,sign[1]+6.22,sign[2]-11.25,-1,8.04,"SILVER STRAND",2);
+  guide(g,sign[0]+.23,sign[1]+6.22,sign[2]-4.53,-1,5.04,"BEACH",1);
+  for(let x=4230,i=0;x<6486;x+=21,i++) {
+    const d=i%2?1:-1;
+    if(junctions.some(j=>Math.abs(j.x-x)<j.half+7) || (d>0 && x<4328)) continue;
+    const r=westSection(x),z=edge(r,d),h=at(r,z)[1];
+    if(i%3===0) {
+      g.post(8,x,h-.42,z+.46*d,.092,9.2);
+      g.box(8,x,h+8.65,z-1.07*d,.13,.12,3.25);
+      g.box(15,x,h+8.61,z-2.79*d,.48,.14,.88);
+      g.box(21,x,h+8.57,z-2.79*d,.36,.04,.65);
+    }
+    const wet=x>5510 && x<5890;
+    if(!wet) garden.palm([x,h-.26,z+d*4.9],5.9+garden.random()*3.9);
+    for(const u of [-2,1.9,4]) {
+      const p:[number,number,number]=[x+u,h-.31,z+d*(3.8+garden.random()*2.45)];
+      if(wet || u===4) garden.agave(p,.72+garden.random()*.51);
+      else garden.bush(p,.62+garden.random()*.55,i%3===1);
+    }
+  }
+  return garden.finish();
+}
+
+export function palmWest() {
+  const g=avenueBrush();
+  pavement(g);
+  markings(g);
+  const plants=streetLife(g);
+  return [...g.finish(),...plants];
+}

@@ -29,6 +29,10 @@ export const palmVistas = {
   cycle: { title:"Bike crossing", eye:[6859,12.27,14697.1], aim:[6879,11.8,14692.8], focus:[6880,14690], fov:63 },
   trail: { title:"Under the ramp", eye:[6879,12.98,14690.55], aim:[6894,12.42,14675.6], focus:[6895,14676], fov:66 },
   crown: { title:"Flyover hill", eye:[6902,14.05,14664.1], aim:[6954,17.7,14691], focus:[6948,14684], fov:56 },
+  fork: { title:"Beach and Silver Strand", eye:[4394,7.42,14626.7], aim:[4317,6.7,14617], focus:[4317,14617], fov:52 },
+  ninth: { title:"9th Street", eye:[4622,6.22,14640.4], aim:[4548,4.5,14639], focus:[4548,14646], fov:51 },
+  florence: { title:"Florence crest", eye:[5200,9.31,14661.6], aim:[5340,7.7,14663], focus:[5240,14661], fov:48 },
+  wetland: { title:"East toward 16th", eye:[5654,5.02,14668.3], aim:[5845,6.65,14669], focus:[5760,14669], fov:43 },
   saturn: { title:"Saturn Boulevard", eye:[6565,5.7,14652], aim:[6502,1.8,14652], focus:[6516,14660], fov:44 },
 } satisfies Record<string,Vista>;
 export type PalmVista = keyof typeof palmVistas;

@@ -1,0 +1,83 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import plan from "../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
+import west from "../../avenlab-server/src/world/palmWest.json" with { type: "json" };
+import { buildPalmWest } from "../src/worldBuilder/roads/palmWest.ts";
+import { palmWest, onPalmWest } from "../src/world/palmWest.ts";
+import { palmWestEarth, supersededWest, westSection } from "../src/world/palmWestSurface.ts";
+import { bindPalmInstallation, palmWestInstallations, palmCrossings } from "../src/world/regionalSurface.ts";
+
+test("Palm West regenerates on the existing Saturn seam, with a separate fork beyond 9th",()=>{
+  assert.deepEqual(buildPalmWest(plan.stations[0]),west);
+  assert.deepEqual(west.sections.at(-1),plan.stations[0]);
+  const [fork,eighth,ninth]=west.junctions;
+  assert.equal(fork.name,"Delaware");
+  assert.equal(ninth.name,"9th");
+  assert.equal(eighth.south,0);
+  assert.ok(Math.abs(ninth.x-fork.x-232)<2);
+  assert.equal(west.junctions.length,15);
+  for(const {x,y,z,north,south} of west.junctions) {
+    assert.ok(Math.abs(westSection(x)[1]-y)<.025);
+    assert.ok(palmWestEarth(x,20,z)<y-.45);
+    if(north) assert.ok(onPalmWest(x,z-north+3));
+    if(south) assert.ok(onPalmWest(x,z+south-3));
+  }
+  for(let i=1;i<west.sections.length;i++) {
+    const [x,y]=west.sections[i],[u,v]=west.sections[i-1];
+    assert.ok(x>u && x-u<=12.001 && Math.abs((y-v)/(x-u))<.035);
+  }
+  assert.equal(supersededWest(4548,14716),false);
+  assert.equal(supersededWest(4215,14585),false);
+  assert.equal(supersededWest(4350,14630),true);
+  assert.equal(supersededWest(7000,14660),false);
+});
+
+test("The old crossing receipt cannot replace the western corridor",()=>{
+  const manifest={
+    map_revision:"60cf963c1bfc50b45c19c9d8dadf60392f7368ac81520fa9ee47d3c4ea159f87",
+    manifest_sha256:"d9d4cc503932af299a2be07db0b65a7da645462234b87f99931b7e263dda543f",
+    collision_sha256:"3120008244452b3ae9a5c2d899f2563d4e42435ff78ba9e3e4a63b926ee2e14c",
+  };
+  const native={...manifest,source:"regional_mixed",halted:false,exit_5a:true,palm_crossing:1,palm_avenue:2,palm_north:1};
+  const old=bindPalmInstallation(manifest,{native});
+  assert.ok(palmCrossings.has(old) && !palmWestInstallations.has(old));
+  const live=bindPalmInstallation(old,{native:{...native,palm_west:1}});
+  assert.ok(palmWestInstallations.has(live));
+  assert.ok(!palmWestInstallations.has(bindPalmInstallation(live,{native})));
+  assert.ok(!palmWestInstallations.has(bindPalmInstallation(live,{native:{...native,palm_west:1,halted:true}})));
+});
+
+test("Both directions and both branches stay on the rendered deck with clearance at all four tires",t=>{
+  const layers=palmWest();
+  t.after(()=>layers.forEach(l=>l.geometry.dispose()));
+  for(const {geometry} of layers) assert.ok(geometry.attributes.position.array.every(Number.isFinite));
+  const p=layers.find(l=>l.layer===2).geometry.attributes.position;
+  const bins=new Map();
+  for(let i=0;i<p.count;i+=3) {
+    const v=[0,1,2].map(k=>p.getX(i+k));
+    for(let j=Math.floor(Math.min(...v));j<=Math.floor(Math.max(...v));j++) {
+      if(!bins.has(j)) bins.set(j,[]);
+      bins.get(j).push(i);
+    }
+  }
+  function surface(x,y,z) {
+    for(const i of bins.get(Math.floor(x))??[]) {
+      const u=p.getX(i),v=p.getZ(i),h=p.getY(i);
+      const a=p.getX(i+1)-u,b=p.getZ(i+1)-v,c=p.getX(i+2)-u,d=p.getZ(i+2)-v;
+      const r=((x-u)*d-(z-v)*c)/(a*d-b*c),s=((z-v)*a-(x-u)*b)/(a*d-b*c);
+      if(Math.min(r,s,1-r-s)>=-.0001 &&
+        Math.abs(y-h-r*(p.getY(i+1)-h)-s*(p.getY(i+2)-h))<.12) return true;
+    }
+    return false;
+  }
+  for(const route of Object.values(west.routes)) for(let i=1;i<route.length;i++) {
+    const a=route[i-1],b=route[i],dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz);
+    for(let j=0;j<=length;j+=.5) {
+      const [x,y,z]=a.map((n,k)=>n+(b[k]-n)*j/length);
+      if(x>6514) continue;
+      assert.ok(onPalmWest(x,z));
+      for(const f of [-1.3,1.3]) for(const w of [-.83,.83])
+        assert.ok(surface(x+(f*dx-w*dz)/length,y,z+(f*dz+w*dx)/length),String([x,y,z]));
+    }
+  }
+});

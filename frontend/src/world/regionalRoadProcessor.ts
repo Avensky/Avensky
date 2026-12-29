@@ -20,7 +20,7 @@ export function roadProcessor(signal: AbortSignal, start: () => Worker = startWo
   function local(task: Task) {
     try {
       const { surface, paint, id } = task.job;
-      task.resolve(prepareRoad({ surface: surface.slice(0), paint, id, coastal: task.job.coastal, exit5a: task.job.exit5a, crossing: task.job.crossing }));
+      task.resolve(prepareRoad({ surface: surface.slice(0), paint, id, coastal: task.job.coastal, exit5a: task.job.exit5a, crossing: task.job.crossing, west: task.job.west }));
     } catch (error) { task.reject(error); }
   }
   function close() {
@@ -55,9 +55,9 @@ export function roadProcessor(signal: AbortSignal, start: () => Worker = startWo
     clearTimeout(timeout);
     timeout = setTimeout(close, 8000);
   }
-  return (surface: ArrayBuffer, paint?: ArrayBuffer, coastal = false, exit5a = false, crossing = false) => new Promise<PreparedRoad[]>((resolve, reject) => {
+  return (surface: ArrayBuffer, paint?: ArrayBuffer, coastal = false, exit5a = false, crossing = false, west = false) => new Promise<PreparedRoad[]>((resolve, reject) => {
     if (signal.aborted) return reject(signal.reason);
-    const job = { id: ++next, surface, paint, coastal, exit5a, crossing };
+    const job = { id: ++next, surface, paint, coastal, exit5a, crossing, west };
     const task = { job, resolve, reject };
     if (!worker) return local(task);
     jobs.set(job.id, task);

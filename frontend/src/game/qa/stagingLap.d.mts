@@ -13,12 +13,12 @@ interface MovementReport {
   wheels: Record<string, Suspension>;
 }
 
-export type PalmMovement = "inside" | "outside" | "left" | "outsideLeft" | "straight";
+export type PalmMovement = "inside" | "outside" | "left" | "outsideLeft" | "straight" | "west" | "east";
 
 export interface LapReport {
   identity?: { manifest: string; collision: string; mapRevision: string; worldId: number } | null;
   startedAt: string;
-  routeKind?: "clockwise" | "palm" | "point-loma" | "exit-5a-inside" | "exit-5a-outside" | "palm-north-left" | "palm-north-outside-left" | "palm-north-straight";
+  routeKind?: "clockwise" | "palm" | "point-loma" | "exit-5a-inside" | "exit-5a-outside" | "palm-north-left" | "palm-north-outside-left" | "palm-north-straight" | "palm-avenue-west" | "palm-avenue-east";
   lapDistanceM: number;
   status: string;
   phase: string;
@@ -28,6 +28,11 @@ export interface LapReport {
   issues: string[];
   error?: string;
   checkpoints: {
+    palmAvenue?: MovementReport & {
+      lane: "west" | "east";
+      junctions: string[];
+      junctionCount: number;
+    };
     exit5a?: MovementReport & {
       lane: "inside" | "outside";
       bendFrames: number;

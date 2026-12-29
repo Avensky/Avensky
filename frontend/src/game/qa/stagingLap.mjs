@@ -66,6 +66,13 @@ function serverFeedback(value) {
 // Generated from the same lane as the installed overlay. Only the fixed grid
 // name crosses the wire. Uploaded guides still go through loadRoute.
 async function exitRoute(lane) {
+  if(lane==='west' || lane==='east') {
+    const { avenueDrive } = await import('./palmNorthDrive.ts');
+    const {rows,junctions,sign}=avenueDrive(lane);
+    const grid='palm-avenue-'+lane;
+    return {rows,spec:{kind:grid,grid,exitLane:lane,junctions,sign,
+      release:{...POINT_LOMA.release,exit5a:true,palmWest:true}}};
+  }
   if(lane==='left' || lane==='outsideLeft' || lane==='straight') {
     const { northDrive } = await import('./palmNorthDrive.ts');
     const {rows,signal} = northDrive(lane);
@@ -200,8 +207,10 @@ function verifyReceipt(receipt, world, release, expectedLimit) {
     'Staging did not report the reviewed native room, collision and map revision.');
   check(!release.exit5a || receipt.native.exit_5a===true,
     'Exit 5A is not active in this staging room. Check the native road installation.');
-  check(!release.palmNorth || (receipt.native.palm_crossing===1 && receipt.native.palm_avenue===2 &&
+  check(!(release.palmNorth || release.palmWest) || (receipt.native.palm_crossing===1 && receipt.native.palm_avenue===2 &&
     receipt.native.palm_north===1), 'The I-5 North junction is not active in this staging room.');
+  check(!release.palmWest || receipt.native.palm_west===1,
+    'The Palm Avenue route to the beach fork is not active in this staging room.');
   return {...release, worldId:world, speedLimitMps:receipt.native.speed_limit_mps};
 }
 
@@ -453,14 +462,18 @@ export async function runStagingLap({routeBytes, exitLane, onReceipt, onFrame, o
     check(!signal?.aborted,'Drive stopped by the tester.');
     if(spec.digest) report.routeSHA256=spec.digest;
     const north=spec.release?.palmNorth===true;
+    const avenue=spec.release?.palmWest===true;
+    const destination=spec.exitLane==='west'?'the beach and Silver Strand fork':'I-5';
     const straight=north && spec.exitLane==='straight';
     const exit=spec.exitLane ? {
       lane:spec.exitLane,frames:0,minGrounded:4,maxLaneErrorM:0,maxSampleGapTicks:0,acknowledged:0,
-      ...(north?{signalFrames:0,outboundFrames:0}:{bendFrames:0,westboundFrames:0}),
+      ...(avenue?{junctions:[],junctionCount:spec.junctions.length}:
+        north?{signalFrames:0,outboundFrames:0}:{bendFrames:0,westboundFrames:0}),
       peakMph:0,travelM:0,lengthM:0,
       wheels:Object.fromEntries(['FL','FR','RL','RR'].map(key=>[key,makeWheelStats()])),
     } : null;
-    if(north) report.checkpoints.palmNorth=exit;
+    if(avenue) report.checkpoints.palmAvenue=exit;
+    else if(north) report.checkpoints.palmNorth=exit;
     else if(exit) report.checkpoints.exit5a=exit;
     report.routeKind=spec.kind; report.phase='Joining Garage Free Drive'; publish();
     if(spec.palm) report.checkpoints.palm=palmStats();
@@ -478,6 +491,7 @@ export async function runStagingLap({routeBytes, exitLane, onReceipt, onFrame, o
     if(spec.grid) report.gridStartOffsetM=spawnOffset;
     else report.garageStartOffsetM=spawnOffset;
     check(car.vehicle_id==='brz' && spawnOffset<(exit?1.5:2.5),
+      avenue?'The BRZ did not start on the selected Palm Avenue lane.':
       north?'The BRZ did not start on the I-5 North exit.':exit?'The BRZ did not start on the selected Exit 5A lane.':circuit?'The server did not place the BRZ on the Point Loma grid.':'The selected character’s normal Garage driveway is '+spawnOffset.toFixed(1)+' m from this guide. A continuous feeder from this driveway is needed.');
     const lead=rows.find(row=>distance(row[0],rows[0][0])>4);
     check(Math.cos(Math.atan2(lead[0][0]-start[0],lead[0][2]-start[2])-yaw(car.rotation))>.65,
@@ -485,7 +499,7 @@ export async function runStagingLap({routeBytes, exitLane, onReceipt, onFrame, o
     seq=Math.max(spec.grid?1:0,car.last_input_seq || 0);
     started=true;
     globalThis.addEventListener?.('pagehide',stop);
-    report.status='driving'; report.phase=north?'I-5 North grid':exit?'Exit 5A grid':circuit?'Point Loma grid':'Garage approach'; publish(); journal();
+    report.status='driving'; report.phase=avenue?'Palm Avenue grid':north?'I-5 North grid':exit?'Exit 5A grid':circuit?'Point Loma grid':'Garage approach'; publish(); journal();
     const length=[0];
     for(let j=1;j<rows.length;j++) length.push(length[j-1]+distance(rows[j][0],rows[j-1][0]));
     if(exit) exit.lengthM=length.at(-1);
@@ -558,7 +572,11 @@ export async function runStagingLap({routeBytes, exitLane, onReceipt, onFrame, o
         exit.maxLaneErrorM=Math.max(exit.maxLaneErrorM,best);
         exit.maxSampleGapTicks=Math.max(exit.maxSampleGapTicks,dt);
         if(controlsBySequence.has(current.last_input_seq)) exit.acknowledged++;
-        if(north) {
+        if(avenue) {
+          check(Math.sin(yaw(current.rotation))*spec.sign>.65,'Wrong direction on Palm Avenue.');
+          const next=spec.junctions[exit.junctions.length];
+          if(next && Math.abs(p[0]-next.x)<=6) exit.junctions.push(next.name);
+        } else if(north) {
           if(inWindow(index,spec.signal)) exit.signalFrames++;
           const heading=yaw(current.rotation);
           if(index>spec.signal[1] && (straight?-Math.cos(heading):-Math.sin(heading))>.65) exit.outboundFrames++;
@@ -566,8 +584,8 @@ export async function runStagingLap({routeBytes, exitLane, onReceipt, onFrame, o
           if(inWindow(index,spec.bend)) exit.bendFrames++;
           if(index>spec.bend[1]) exit.westboundFrames++;
         }
-        check(Math.abs(p[1]-rows[index][0][1])<2.5,north?
-          'The BRZ left the expected road level at the I-5 North junction.':'The BRZ left the expected road level at Exit 5A.');
+        check(Math.abs(p[1]-rows[index][0][1])<2.5,avenue?'The BRZ left the expected road level on Palm Avenue.':
+          north?'The BRZ left the expected road level at the I-5 North junction.':'The BRZ left the expected road level at Exit 5A.');
       }
       check(best<=(exit?1.65:3),'The BRZ left the recorded lane.');
       if (length[index]-progressAt>.18) {progressAt=length[index];progressTick=frameTick;}
@@ -598,7 +616,8 @@ export async function runStagingLap({routeBytes, exitLane, onReceipt, onFrame, o
         }
       }
       if(lap && report.crossings.length===2) lap.lapSeconds=(report.crossings[1].tick-report.crossings[0].tick)/60;
-      report.phase=north?(index<spec.signal[0]?'I-5 North exit ramp':index<=spec.signal[1]?
+      report.phase=avenue?'Palm Avenue '+exit.lane+'bound toward '+(spec.junctions[exit.junctions.length]?.name ?? destination):
+        north?(index<spec.signal[0]?'I-5 North exit ramp':index<=spec.signal[1]?
           straight?'Straight across Palm Avenue':'Left turn onto Palm':straight?'I-5 North entrance ramp':'Palm Avenue westbound'):
         exit?(index<spec.bend[0]?'I-5 South exit ramp':index<=spec.bend[1]?'Right turn onto Palm':'Palm Avenue westbound'):
         lap?(pass?'Nimitz under '+pass:timed?'Point Loma and Ocean Beach':lap.lapSeconds?'Runout':'Grid approach'):
@@ -655,18 +674,20 @@ export async function runStagingLap({routeBytes, exitLane, onReceipt, onFrame, o
     stop();
     await verify(driver,report.identity.worldId,spec.release,report.identity.speedLimitMps);
     if(exit) {
-      const crossed=north ? exit.signalFrames && exit.outboundFrames : exit.bendFrames && exit.westboundFrames;
+      const crossed=avenue ? exit.junctions.length===exit.junctionCount && report.distanceM>=exit.lengthM-5 :
+        north ? exit.signalFrames && exit.outboundFrames : exit.bendFrames && exit.westboundFrames;
       check(crossed && exit.acknowledged && exit.lengthM-exit.travelM<4.5,
+        avenue?'The full Palm Avenue route, intersection sequence or live controls were not verified.':
         north?'The signal crossing, departure direction or live controls were not verified.':
           'The turn, westbound runout or live controls were not verified.');
-      const site=north?'the I-5 North route':'Exit 5A';
+      const site=avenue?'Palm Avenue':north?'the I-5 North route':'Exit 5A';
       const wheels=Object.values(exit.wheels);
       if(exit.minGrounded<4 || wheels.some(w=>w.debugAirborneSamples || w.normalForceN?.[0]<=0))
         report.issues.push('A tire lost contact or load on '+site+'.');
       if(wheels.some(w=>w.samples!==exit.frames || !w.debugSamples || w.longestDebugGapTicks>12 ||
          w.firstDebugTick-initialTick>12 || tick-w.lastDebugTick>12))
         report.issues.push('Incomplete wheel telemetry on '+site+'.');
-      report.phase=straight?'Stopped on the I-5 North return':'Stopped on westbound Palm Avenue';
+      report.phase=avenue?'Stopped at '+destination:straight?'Stopped on the I-5 North return':'Stopped on westbound Palm Avenue';
     } else if(lap) {
       check(report.crossings.length===2 && lap.lapSeconds>0 && report.lapDistanceM>=7000 &&
         report.lapDistanceM<7200 && lap.underpasses.Voltaire && lap.underpasses.Famosa && lap.acknowledged,

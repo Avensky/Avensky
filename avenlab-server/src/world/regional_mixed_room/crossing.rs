@@ -4,6 +4,12 @@ use super::{Catalog, Result};
 use rapier3d::prelude::*;
 use serde::Deserialize;
 
+mod west;
+
+pub(super) fn avenue_guide(westbound: bool) -> &'static [[f32; 3]] {
+    &west::plan().routes[if westbound { "west" } else { "east" }]
+}
+
 #[derive(Deserialize)]
 struct Crossing {
     south: Vec<[f32; 3]>,
@@ -126,7 +132,8 @@ fn replace_road(x: f64, y: f64, z: f64) -> bool {
     // and southbound carriageway are outside this northbound repair.
     let west = if z < 14200. { 7035.635 } else { 7045.635 };
     let loop_edge=if z<14575.387 { 6970. } else { 6955.635 };
-    (y<9. && (loop_edge..=7068.).contains(&x) && (14555.387..14635.387).contains(&z))
+    west::replace_road(x,z)
+        || (y<9. && (loop_edge..=7068.).contains(&x) && (14555.387..14635.387).contains(&z))
         || ((west..=7115.635).contains(&x) && (14105.387..14575.387).contains(&z))
         || ((6515.635..6935.635).contains(&x) && (north..south).contains(&z))
         || ((6985.63..=7015.64).contains(&x) && (14655.38..=14667.15).contains(&z)
@@ -144,6 +151,7 @@ fn at<const N: usize>(rows: &[[f32; N]], x: f32) -> Option<[f32; N]> {
 // Native dirt can run up to the old retaining wall or the upper deck.
 // Lower only affected vertices, including a margin around path shoulders.
 fn bank(p: &Crossing, x: f32, mut y: f32, z: f32) -> f32 {
+    y = west::bank(x,y,z);
     if let Some([_,h,c])=at(&cycle().route,x) && (z-c).abs()<6. { y=y.min(h-0.38); }
     if !(6515.6..=7238.).contains(&x) || !(14630.0..=14894.).contains(&z)
         || (x >= 6915.635 && z < 14645.387)
@@ -216,18 +224,24 @@ fn ribbon<const N: usize>(
     }
 }
 
+// Both sides of Saturn use the same two panels and diagonals, so the
+// crossfall and tire normals agree with the client even through a taper.
+fn avenue(faces: &mut Faces, rows: &[[f32; 8]], split: Option<[f32; 4]>) {
+    for w in rows.windows(2) {
+        let [mut a, b] = [w[0], w[1]];
+        // At the fork the outer three lanes continue on the two ramps.
+        if let Some([x,_,z,half]) = split && a[0] == x { a[4] = z-half; }
+        let point = |[x,y,center,_,_,_,_,fall]: [f32;8], z:f32| [x,y-(z-center).abs()*fall,z];
+        for (i,j) in [(3,2), (2,4)] {
+            quad(faces, point(a,a[i]), point(a,a[j]), point(b,b[j]), point(b,b[i]));
+        }
+    }
+}
+
 fn decks(p: &Crossing, n: &North) -> Faces {
     let mut faces = loop_plan().deck.clone();
     faces.extend_from_slice(&cycle().paving);
-    for w in p.stations.windows(2) {
-        let [mut a, b] = [w[0], w[1]];
-        // At the fork the outer three lanes continue on the two ramps.
-        if a[0] == p.flyover[0][0] { a[4] = p.flyover[0][2] - p.flyover[0][3]; }
-        let point = |[x,y,center,_,_,_,_,fall]: [f32;8], z:f32| [x,y-(z-center).abs()*fall,z];
-        for (i,j) in [(3,2), (2,4)] {
-            quad(&mut faces, point(a,a[i]), point(a,a[j]), point(b,b[j]), point(b,b[i]));
-        }
-    }
+    avenue(&mut faces, &p.stations, Some(p.flyover[0]));
     for branch in [&p.flyover, &p.low] {
         ribbon(&mut faces, branch, |[x,y,z,h]| [[x,y,z-h],[x,y,z+h]]);
     }
@@ -275,8 +289,9 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
     earth.extend_from_slice(&loop_plan().soil);
     ribbon(&mut earth,&cycle().route,|[x,h,z]|[[x,h-0.23,z-2.4],[x,h-0.23,z+2.4]]);
     catalog.fill_crossing(&earth, groups, dirt, true).map_err(str::to_owned)?;
-    catalog.add_deck(&decks(&layout, &north), groups, crate::weather::pavement::PAVEMENT_TAG)
-        .map_err(str::to_owned)
+    let pavement = crate::weather::pavement::PAVEMENT_TAG;
+    catalog.add_deck(&decks(&layout, &north), groups, pavement).map_err(str::to_owned)?;
+    west::install(catalog, groups, dirt, pavement)
 }
 
 // Fixed hardware is registered before the normal structural inventory is

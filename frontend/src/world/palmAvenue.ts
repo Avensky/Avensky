@@ -197,9 +197,10 @@ export const glyphs:Record<string,number[]> = {
   N:[17,25,25,21,19,19,17], O:[14,17,17,17,17,17,14], P:[30,17,17,30,16,16,16],
   R:[30,17,17,30,20,18,17], S:[15,16,16,14,1,1,30], T:[31,4,4,4,4,4,4],
   U:[17,17,17,17,17,17,14], V:[17,17,17,17,17,10,4], B:[30,17,17,30,17,17,30],
-  D:[30,17,17,17,17,17,30],
+  D:[30,17,17,17,17,17,30], C:[15,16,16,16,16,16,15], F:[31,16,16,30,16,16,16],
+  "9":[14,17,17,15,1,1,14], "1":[4,12,4,4,4,4,14], "6":[14,16,16,30,17,17,14],
 };
-function guide(g:Brush,x:number,y:number,z:number,heading:1|-1,width:number,name:string,arrows:number) {
+export function guide(g:Brush,x:number,y:number,z:number,heading:1|-1,width:number,name:string,arrows:number) {
   const front=x-heading*.081, scale=Math.min(.124,(width-.6)/(name.length*6-1));
   const at=(a:number,b:number)=>[front,y+b,z+heading*a];
   const rect=(a:number,b:number,w:number,h:number)=>
@@ -245,7 +246,7 @@ function furniture(g:Brush) {
     }
   };
   // The two directions have independent far-side signals and stop bars.
-  arm(6496,2.05,14641,14665);
+  arm(6496,2.05,14634.4,14665);
   for(const lane of avenueLanes(6524).wb) head(6496,2.05,lane.center,-1);
   guide(g,6496,9.50,14654,-1,8.7,"SATURN BLVD",0);
   arm(6939.5,10.9,14645.1,14667);

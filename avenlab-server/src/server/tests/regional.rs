@@ -657,6 +657,16 @@ async fn point_loma_grid_never_falls_back_to_regular_spawn() {
     let (driver, _, _) = client(&s, "Grid test").await;
     let request = point_loma_request();
     assert!(s.spawn_request(&driver, &request).await.is_err());
+    for grid in ["palm-avenue-west", "palm-avenue-east"] {
+        let mut avenue = request.clone();
+        avenue["staging_grid"] = json!(grid);
+        assert_eq!(s.spawn_request(&driver, &avenue).await.unwrap_err(), "Invalid staging grid request.");
+        s.private_staging = true;
+        assert_eq!(s.spawn_request(&driver, &avenue).await.unwrap_err(), "Join the staging main world from a signed-in garage first.");
+        avenue["position"] = json!([1, 2, 3]);
+        assert_eq!(s.spawn_request(&driver, &avenue).await.unwrap_err(), "Invalid staging grid request.");
+        s.private_staging = false;
+    }
     s.private_staging = true;
     assert!(s.spawn_request(&driver, &request).await.is_err());
     assert!(s.connections.lock().await[&driver].world_id.is_none());

@@ -276,7 +276,10 @@ impl Catalog {
         for (&key, tile) in &mut self.tiles {
             let x = key.0 as f64 - self.frame[0];
             let z = -(key.1 as f64) - self.frame[1];
-            if !(6490.0..=7240.0).contains(&x) || !(14080.0..=15110.0).contains(&z) { continue; }
+            // Include adjacent owners on both sides of the survey seams.
+            let interchange = (6490.0..=7240.0).contains(&x) && (14080.0..=15110.0).contains(&z);
+            let avenue = (4130.0..=6550.0).contains(&x) && (14500.0..=14785.0).contains(&z);
+            if !interchange && !avenue { continue; }
             for (i, layer) in tile.colliders.iter_mut().enumerate() {
                 let road = i != 0 || tile.kind == TileKind::DeckOnly;
                 let TileMesh::Indexed(mesh) = layer else { return Err("expected paged crossing") };
@@ -354,10 +357,15 @@ impl Catalog {
         let mut pieces = Map::<Key, Vec<[[f32; 3]; 3]>>::new();
         let mut remaining = 131_072usize; // bound clipping work even with oversized inputs
         for &input in triangles {
-            if input.iter().any(|&[x, y, z]| {
-                !(6515.0..=7240.0).contains(&x) || !(-5.0..=50.0).contains(&y)
-                    || !(14100.0..=15100.0).contains(&z)
-            }) { return Err("deck bounds"); }
+            // Each face must stay in one of the two authored areas. A west
+            // extension never grants the full freeway Z range to city streets.
+            let inside = |min_x, max_x, min_z, max_z| input.iter().all(|&[x, y, z]| {
+                (min_x..=max_x).contains(&x) && (-5.0..=50.0).contains(&y)
+                    && (min_z..=max_z).contains(&z)
+            });
+            if !inside(6515., 7240., 14100., 15100.) && !inside(4150., 6530., 14520., 14765.) {
+                return Err("deck bounds");
+            }
             // Choose the same fan root for reversed or cyclic duplicates.
             let mut tri = input;
             tri.sort_by_key(|p| p.map(f32::to_bits));

@@ -38,6 +38,8 @@ function saveReport(report: LapReport) {
 }
 
 function movementName(lane: PalmMovement) {
+  if (lane === "west") return "Palm Avenue west · I-5 to the beach and Silver Strand fork";
+  if (lane === "east") return "Palm Avenue east · Beach and Silver Strand fork to I-5";
   if (lane === "left") return "I-5 North · Inside left onto Palm Avenue West";
   if (lane === "outsideLeft") return "I-5 North · Outside left onto Palm Avenue West";
   if (lane === "straight") return "I-5 North · Straight across Palm Avenue";
@@ -45,8 +47,8 @@ function movementName(lane: PalmMovement) {
 }
 
 function Measurements({ report }: { report: LapReport }) {
-  const { bridge, palm, turn, pointLoma, exit5a, palmNorth } = report.checkpoints;
-  const movement = palmNorth ?? exit5a;
+  const { bridge, palm, turn, pointLoma, exit5a, palmNorth, palmAvenue } = report.checkpoints;
+  const movement = palmAvenue ?? palmNorth ?? exit5a;
   return <section className="staging-lap-report">
     <h2>{movement ? movementName(movement.lane) : report.routeKind === "palm" ? "Palm crest measurements" : "Loop measurements"}</h2>
     {report.error && <p role="alert">{report.error}</p>}
@@ -54,8 +56,10 @@ function Measurements({ report }: { report: LapReport }) {
     {movement ? <>
       <progress aria-label={movementName(movement.lane)} value={movement.travelM} max={movement.lengthM || 1} />
       <p>{(movement.travelM/1609.344).toFixed(2)} of {(movement.lengthM/1609.344).toFixed(2)} mi
+        {palmAvenue && <> · {palmAvenue.junctions.length}/{palmAvenue.junctionCount} intersections</>}
         {palmNorth && <> · {palmNorth.signalFrames} junction samples · {palmNorth.outboundFrames} {palmNorth.lane === "straight" ? "northbound" : "westbound"} samples</>}
         {exit5a && <> · {exit5a.bendFrames} turn samples · {exit5a.westboundFrames} westbound samples</>}</p>
+      {palmAvenue && palmAvenue.junctions.length > 0 && <p>{palmAvenue.junctions.join(" → ")}</p>}
       {movement.frames > 0 && <p>Peak {movement.peakMph.toFixed(1)} mph · Minimum tire contact {movement.minGrounded}/4 · Largest lane error {movement.maxLaneErrorM.toFixed(2)} m</p>}
     </> : pointLoma ? <>
       <p>Timed lap {(report.lapDistanceM/1609.344).toFixed(2)} mi · {pointLoma.lapSeconds ? pointLoma.lapSeconds.toFixed(2)+" s" : report.status === "driving" ? "In progress" : "Untimed"}</p>
@@ -210,6 +214,8 @@ export default function StagingLapCheck() {
     if(exitLane) setMode("chase"); else setReceipt(null);
     try {
       const route = exitLane ? {exitLane} : {routeBytes: await guide!.arrayBuffer()};
+      // Keep the full avenue available for replay in the same bounded trace.
+      const spacing = exitLane === "east" || exitLane === "west" ? 1.5 : .45;
       if (task.signal.aborted) return;
       const result = await runStagingLap({ ...route, signal: task.signal,
         onReceipt: setReceipt,
@@ -218,7 +224,7 @@ export default function StagingLapCheck() {
           // Keep only the local car's pose in memory for the current run.
           // Never copy a session, roster or raw server packets to the journal.
           const last=trace.current.at(-1);
-          if ((!last || Math.hypot(last.position[0]-pose.position[0],last.position[2]-pose.position[2]) >= .45) && trace.current.length<2200) {
+          if ((!last || Math.hypot(last.position[0]-pose.position[0],last.position[2]-pose.position[2]) >= spacing) && trace.current.length<2200) {
             const {position,rotation,wheels}=pose;
             const collider="collider" in pose ? pose.collider : undefined;
             trace.current.push({position,rotation,wheels,...(collider ? {collider} : {})});
@@ -237,7 +243,7 @@ export default function StagingLapCheck() {
     }
   }
 
-  const reviewed = progress?.checkpoints.palmNorth ?? progress?.checkpoints.exit5a;
+  const reviewed = progress?.checkpoints.palmAvenue ?? progress?.checkpoints.palmNorth ?? progress?.checkpoints.exit5a;
   const previous = history.filter(report => report.startedAt !== progress?.startedAt);
   return <main className="staging-lap">
     <section>
@@ -289,6 +295,14 @@ export default function StagingLapCheck() {
           <button type="button" disabled={running || roomTask !== null} onClick={() => void start("left")}>Drive inside left onto Palm West</button>
           <button type="button" disabled={running || roomTask !== null} onClick={() => void start("outsideLeft")}>Drive outside left onto Palm West</button>
           <button type="button" disabled={running || roomTask !== null} onClick={() => void start("straight")}>Drive straight to I-5 North</button>
+        </div>
+      </section>}
+      {location.origin === "https://staging.avensky.com" && <section aria-label="Full Palm Avenue">
+        <h2>Palm Avenue · I-5 to the beach and Silver Strand fork</h2>
+        <p>Follow the stock BRZ past each intersection. Keep this tab open until the car stops.</p>
+        <div className="staging-lap-actions">
+          <button type="button" disabled={running || roomTask !== null} onClick={() => void start("west")}>Drive west to the fork</button>
+          <button type="button" disabled={running || roomTask !== null} onClick={() => void start("east")}>Drive east to I-5</button>
         </div>
       </section>}
       <label htmlFor="lap-guide">Other routes · local guide</label>

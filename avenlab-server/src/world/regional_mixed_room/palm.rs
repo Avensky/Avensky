@@ -1,7 +1,7 @@
 //! A two-lane fit on the installed Exit 5A, not an additional deck.
 //! The coordinates are game controls in the existing one-metre world.
 //! The profile also drives the worker and the stock BRZ steering guides.
-use super::{Catalog, Result};
+use super::{crossing::avenue_guide, Catalog, Result};
 use std::sync::LazyLock;
 
 // z, original x, dx/dz, nominal height, west widening, east widening.
@@ -26,10 +26,17 @@ static NORTH: LazyLock<North> = LazyLock::new(||
     serde_json::from_str(include_str!("../palmNorth.json")).expect("Palm northbound guides")
 );
 
-pub(super) fn north_grid(left: bool) -> [f32; 4] {
-    let path = if left { &NORTH.routes.left } else { &NORTH.routes.straight };
+fn guide_grid(path: &[[f32; 3]]) -> [f32; 4] {
     let [x, y, z] = path[0];
     [x, y, z, (path[1][0] - x).atan2(path[1][2] - z)]
+}
+
+pub(super) fn north_grid(left: bool) -> [f32; 4] {
+    guide_grid(if left { &NORTH.routes.left } else { &NORTH.routes.straight })
+}
+
+pub(super) fn avenue_grid(west: bool) -> [f32; 4] {
+    guide_grid(avenue_guide(west))
 }
 
 fn widen(x: f64, z: f64) -> f64 {
@@ -92,21 +99,47 @@ mod tests {
     use rapier3d::prelude::*;
     use std::path::Path;
 
-    // Use both live guides. No transforms after spawn and no tire, engine,
+    fn resample(guide: &[[f32; 3]]) -> Vec<[f32; 3]> {
+        let mut path = vec![guide[0]];
+        for segment in guide.windows(2) {
+            let [a, b] = [segment[0], segment[1]];
+            let n = ((b[0]-a[0]).hypot(b[2]-a[2]) * 2.).ceil() as usize;
+            assert!(n > 0);
+            for i in 1..=n {
+                path.push(std::array::from_fn(|j| a[j]+(b[j]-a[j])*(i as f32/n as f32)));
+            }
+        }
+        path
+    }
+
+    enum Grid {
+        Exit { inside: bool },
+        North { left: bool },
+        Avenue { west: bool },
+    }
+
+    // Use the live guides. No transforms after spawn and no tire, engine,
     // traction, gravity or residency overrides. One run per empty room.
-    fn drive(dir: &Path, path: &[[f32; 3]], inside: bool, lane: &str) -> bool {
+    fn drive(dir: &Path, path: &[[f32; 3]], grid: Grid, lane: &str) -> bool {
         let (mut w, mut room) = open(dir, POINT_LOMA_MANIFEST).unwrap();
         assert_eq!(room.installation()["exit_5a"], true);
         w.set_combat_allowed(false);
-        let north = lane.starts_with("north-");
-        let h = if north {
-            assert_eq!(room.installation()["palm_north"], 1);
-            room.spawn_palm_north(&mut w, "pilot", "brz", "red", inside)
-        } else {
-            room.spawn_exit_5a(&mut w, "pilot", "brz", "red", inside)
+        let north = matches!(grid, Grid::North { .. });
+        let avenue = matches!(grid, Grid::Avenue { .. });
+        let h = match grid {
+            Grid::Avenue { west } => {
+                assert_eq!(room.installation()["palm_west"], 1);
+                room.spawn_palm_avenue(&mut w, "pilot", "brz", "red", west)
+            }
+            Grid::North { left } => {
+                assert_eq!(room.installation()["palm_north"], 1);
+                room.spawn_palm_north(&mut w, "pilot", "brz", "red", left)
+            }
+            Grid::Exit { inside } => room.spawn_exit_5a(&mut w, "pilot", "brz", "red", inside),
         }.unwrap();
         let n = path.len();
         assert!(n > if north { 120 } else { 1000 });
+        let direction = (path[n-1][0] - path[0][0]).signum();
         let mut stations = vec![0_f32];
         for pair in path.windows(2) {
             let step = (pair[1][0]-pair[0][0]).hypot(pair[1][2]-pair[0][2]);
@@ -123,10 +156,12 @@ mod tests {
         let mut offroad = 0;
         let mut speed = 0_f32;
         let mut previous = *w.bodies[h].translation();
-        for tick in 1..=(180. / SIMULATION_DT) as usize {
+        let timeout = if avenue { 540. } else { 180. };
+        for tick in 1..=(timeout / SIMULATION_DT) as usize {
             ticks = tick;
             let p = *w.bodies[h].translation();
             let f = w.bodies[h].rotation() * Vector::z();
+            if avenue && (!f.x.is_finite() || f.x * direction <= 0.65) { break; }
             speed = w.bodies[h].linvel().x.hypot(w.bodies[h].linvel().z);
             let step = (p.x - previous.x).hypot(p.z - previous.z);
             if !speed.is_finite() || !step.is_finite() || step > 0.5 { break; }
@@ -141,10 +176,12 @@ mod tests {
             let remaining = stations[n-1] - stations[index];
             let ending = remaining < 4.;
             let settle = tick < (2./SIMULATION_DT) as usize;
-            let bend = if north { (p.x - 7160.).hypot(p.z - 14659.5) }
-                else { (p.x - 6919.3).hypot(p.z - 14646.5) };
-            let goal = (4.5_f32.powi(2) + 3. * (bend-29.).max(0.)).sqrt()
-                .min(9.).min((3. * (remaining-6.).max(0.)).sqrt().max(2.));
+            let cruise = if avenue { 9. } else {
+                let bend = if north { (p.x - 7160.).hypot(p.z - 14659.5) }
+                    else { (p.x - 6919.3).hypot(p.z - 14646.5) };
+                (4.5_f32.powi(2) + 3. * (bend-29.).max(0.)).sqrt().min(9.)
+            };
+            let goal = cruise.min((3. * (remaining-6.).max(0.)).sqrt().max(2.));
             let mut j = index;
             let lookahead = (3. + 0.64*speed).max(3.6) - 1.15;
             while j+1 < n && stations[j]-stations[index] < lookahead { j += 1; }
@@ -162,8 +199,10 @@ mod tests {
             };
             if !room.before_step(&mut w) { break; }
             w.step(SIMULATION_DT);
+            let driven = *w.bodies[h].position();
             room.after_step(&mut w);
-            if room.halted { break; }
+            // A safety recovery must not count as continuous progress.
+            if room.halted || (avenue && *w.bodies[h].position() != driven) { break; }
             if !settle {
                 let tires = &w.wheels[&h];
                 if tires.len()!=4 || tires.iter().any(|v| !v.grounded || !v.normal_force.is_finite() || v.normal_force<=0.) {
@@ -180,7 +219,8 @@ mod tests {
         let stopped = rest >= (2./SIMULATION_DT) as usize;
         println!("\nExit5A lane={lane} ticks={ticks} distance={distance:.2} progress={progress:.2} error={error:.2} airborne={airborne} offroad={offroad} speed={speed:.2} stopped={stopped}");
         stopped && !room.halted && airborne == 0 && offroad == 0 && distance >= progress - 5.
-            && if north { progress > 100. && progress >= stations[n-1] - 4.5 } else { progress > 700. }
+            && progress >= stations[n-1] - 4.5
+            && progress > if avenue { 2700. } else if north { 100. } else { 700. }
     }
 
     #[test]
@@ -190,24 +230,53 @@ mod tests {
         let bytes = std::fs::read(std::env::var("AVENLAB_PALM_LANES").unwrap()).unwrap();
         let paths: [Vec<[f32; 3]>; 2] = serde_json::from_slice(&bytes).unwrap();
         let dir = Path::new(&dir);
-        let inside = drive(dir, &paths[0], true, "inside");
-        let outside = drive(dir, &paths[1], false, "outside");
+        let inside = drive(dir, &paths[0], Grid::Exit { inside: true }, "inside");
+        let outside = drive(dir, &paths[1], Grid::Exit { inside: false }, "outside");
         let routes = &super::NORTH.routes;
         let north = [
             ("north-left", &routes.left, true),
             ("north-outside", &routes.outside_left, false),
             ("north-straight", &routes.straight, false),
-        ].map(|(name, guide, left)| {
-            let mut path = vec![guide[0]];
-            for segment in guide.windows(2) {
-                let [a, b] = [segment[0], segment[1]];
-                let n = ((b[0]-a[0]).hypot(b[2]-a[2]) * 2.).ceil() as usize;
-                for i in 1..=n {
-                    path.push(std::array::from_fn(|j| a[j]+(b[j]-a[j])*(i as f32/n as f32)));
-                }
-            }
-            drive(dir, &path, left, name)
-        });
+        ].map(|(name, guide, left)| drive(dir, &resample(guide), Grid::North { left }, name));
         assert!(inside && outside && north.into_iter().all(|ok| ok));
+    }
+
+    #[test]
+    fn regional_palm_avenue_guides_span_the_fork_and_bridge() {
+        for west in [true, false] {
+            let guide = super::avenue_guide(west);
+            let [x, _, _, yaw] = super::avenue_grid(west);
+            let last = guide.last().unwrap()[0];
+            let (fork, bridge) = if west { (last, x) } else { (x, last) };
+            assert!((4150.0..=4350.0).contains(&fork));
+            assert!((7080.0..=7140.0).contains(&bridge));
+            let sign = if west { -1. } else { 1. };
+            assert!(yaw.sin() * sign > 0.8);
+            assert!(guide.windows(2).all(|pair| sign * (pair[1][0] - pair[0][0]) > 0.));
+            assert!(resample(guide).windows(2).all(|pair| {
+                let [a,b] = [pair[0],pair[1]];
+                let step = (b[0]-a[0]).hypot(b[2]-a[2]);
+                step > 0. && step < 0.502 && (b[1]-a[1]).abs() < 0.1 * step
+            }));
+        }
+    }
+
+    fn drive_avenue(west: bool, lane: &str) {
+        let dir = std::env::var("AVENLAB_PALM_TEST_DIR").unwrap();
+        let path = resample(super::avenue_guide(west));
+        assert!(drive(Path::new(&dir), &path, Grid::Avenue { west }, lane));
+    }
+
+    // Separate tests ensure a failed run never suppresses the other direction.
+    #[test]
+    #[ignore = "Requires the verified private staging installation"]
+    fn regional_palm_avenue_drive_west() {
+        drive_avenue(true, "avenue-west");
+    }
+
+    #[test]
+    #[ignore = "Requires the verified private staging installation"]
+    fn regional_palm_avenue_drive_east() {
+        drive_avenue(false, "avenue-east");
     }
 }
