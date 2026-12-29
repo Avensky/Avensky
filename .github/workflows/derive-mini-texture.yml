@@ -1,5 +1,8 @@
-name: Manual private Mini texture derivation
+name: Private Mini texture derivation
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/derive-mini-texture.yml']
   workflow_dispatch:
     inputs:
       mode:
@@ -30,8 +33,43 @@ concurrency:
   group: avensky-private-mini-derivation
   cancel-in-progress: false
 jobs:
+  trigger:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    outputs:
+      enabled: ${{ steps.select.outputs.enabled }}
+    steps:
+      - if: github.event_name == 'push'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: .github/workflows
+      - id: select
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            # Only the merge that adds this workflow may get an automatic read.
+            # Later edits and ambiguous history stop before credentials are requested.
+            if [[ ! "$BEFORE" =~ ^[0-9a-f]{40}$ ]] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              echo 'Cannot verify the previous main revision. Use a manual dry-run.'
+              exit 0
+            fi
+            path='.github/workflows/derive-mini-texture.yml'
+            added="$(git diff --no-renames --diff-filter=A --name-only "$BEFORE" "$GITHUB_SHA" -- "$path")"
+            [[ "$added" == "$path" ]] || exit 0
+          fi
+          echo 'enabled=true' >> "$GITHUB_OUTPUT"
   staging-role:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: trigger
+    if: needs.trigger.outputs.enabled == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     environment: staging
@@ -50,16 +88,16 @@ jobs:
           printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
   derive:
     needs: staging-role
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       id-token: write
     env:
-      DERIVE_MODE: ${{ inputs.mode }}
-      DERIVE_SOURCE_SHA: ${{ inputs.source_sha }}
-      DERIVE_SOURCE_BYTES: ${{ inputs.source_bytes }}
+      DERIVE_MODE: ${{ github.event_name == 'push' && 'dry-run' || inputs.mode }}
+      DERIVE_SOURCE_SHA: ${{ github.event_name == 'push' && 'b4bf7b1a364ce35d1f538b427bdb861935609afad01ac7704b00c6668098d93d' || inputs.source_sha }}
+      DERIVE_SOURCE_BYTES: ${{ github.event_name == 'push' && '15968192' || inputs.source_bytes }}
       DERIVE_EXPECTED_SHA: ${{ inputs.expected_derived_sha }}
       DERIVE_EXPECTED_BYTES: ${{ inputs.expected_derived_bytes }}
     steps:

@@ -1,4 +1,4 @@
-"""Manual, digest-pinned private Mini GLB derivation. No catalog activation."""
+"""Digest-pinned private Mini GLB derivation. Only manual runs may publish."""
 import base64
 from dataclasses import dataclass
 import hashlib
@@ -167,11 +167,17 @@ def run(plan):
         return receipt
     # TemporaryDirectory cleans both private files even when validation fails.
 
+def checked_plan(env):
+    require(env.get("GITHUB_REF") == "refs/heads/main", "main branch required")
+    event = env.get("GITHUB_EVENT_NAME")
+    require(event in {"workflow_dispatch", "push"}, "unsupported event")
+    plan = Plan.from_env(env)
+    require(event == "workflow_dispatch" or plan.mode == "dry-run", "publish requires manual dispatch")
+    return plan
+
 def main():
-    require(os.environ.get("GITHUB_REF") == "refs/heads/main", "main branch required")
-    require(os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch", "manual dispatch required")
     require(len(sys.argv) == 2 and sys.argv[1] in {"policy", "run"}, "usage: policy|run")
-    plan = Plan.from_env(os.environ)
+    plan = checked_plan(os.environ)
     if sys.argv[1] == "policy":
         print(json.dumps(session_policy(plan), separators=(",", ":")))
     else:

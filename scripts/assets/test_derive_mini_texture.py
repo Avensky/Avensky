@@ -2,7 +2,7 @@ import hashlib
 import unittest
 from derive_mini_texture import (
     BUCKET, IMAGE_SHA, SOURCE_BYTES, SOURCE_KEY, SOURCE_SHA, Plan, checksum,
-    session_policy, upload_verified,
+    checked_plan, session_policy, upload_verified,
 )
 
 def inputs(mode="dry-run", sha="", size=""):
@@ -50,6 +50,22 @@ class FakeStorage:
                 "Body": Stream(self.data)}
 
 class MiniRunnerTests(unittest.TestCase):
+    def test_main_push_allows_only_read_only_dry_run(self):
+        main_push = {"GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/main"}
+        plan = checked_plan({**main_push, **inputs()})
+        self.assertEqual(plan.mode, "dry-run")
+        self.assertIsNone(plan.destination)
+        self.assertEqual(len(session_policy(plan)["Statement"]), 1)
+        self.assertEqual(session_policy(plan)["Statement"][0]["Action"], "s3:GetObject")
+        publish = inputs("publish", "3"*64, "15579372")
+        with self.assertRaisesRegex(ValueError, "manual dispatch"):
+            checked_plan({**main_push, **publish})
+        for overrides in [{"GITHUB_EVENT_NAME": "pull_request"}, {"GITHUB_REF": "refs/heads/work"}]:
+            with self.assertRaises(ValueError):
+                checked_plan({**main_push, **inputs(), **overrides})
+        dispatched = checked_plan({**main_push, **publish, "GITHUB_EVENT_NAME": "workflow_dispatch"})
+        self.assertEqual(dispatched.mode, "publish")
+
     def test_dry_run_scope_is_source_get_only(self):
         plan = Plan.from_env(inputs())
         self.assertIsNone(plan.destination)
