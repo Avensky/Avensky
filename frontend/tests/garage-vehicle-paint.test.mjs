@@ -1,3 +1,4 @@
+import { bayFrame, inspectionNear, vehicleAimHeight, vehicleEye } from "../src/game/preview/workshopFraming.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BoxGeometry, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Texture } from "three";
@@ -137,4 +138,24 @@ test("Camaro overrides preserve the atlas and restore the exact factory material
   paint.dispose();
   glass.dispose();
   map.dispose();
+});
+
+test("exterior garage orbit clips the left rack before the whole turntable", () => {
+  const [x, y, z] = vehicleEye, span = Math.hypot(x, z), rise = y - vehicleAimHeight;
+  const range = Math.hypot(span, rise), near = inspectionNear(.1, range);
+  // In the authored room the pad is centered at (.93, 1.285). The
+  // fixed rack occupies x -6.06 to -4.46 and z -3.8 to 3.8.
+  for (const pixels of [375, 425, 480]) {
+    const heading = Math.atan2(x, z) - pixels * .006;
+    const rackDepth = range + (5.39 / Math.sin(heading)) * range / span;
+    assert.ok(rackDepth > .1 && rackDepth < near);
+    const atRack = 1.285 - 5.39 / Math.tan(heading);
+    assert.ok(Math.abs(atRack) < 3.8);
+  }
+  const hull = Math.hypot(bayFrame.radius, bayFrame.halfHeight * 2 - vehicleAimHeight);
+  const pad = Math.hypot(3.89, vehicleAimHeight);
+  for (const distance of [5, 6.5, 7.2, range, 10]) {
+    assert.ok(inspectionNear(.1, distance) < distance - Math.max(hull, pad));
+  }
+  assert.equal(inspectionNear(.1, 3), .1);
 });
