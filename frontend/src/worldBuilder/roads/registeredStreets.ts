@@ -1,0 +1,194 @@
+import traces from "./loganGuides.json" with { type: "json" };
+import { emptyLayout, parseLayout, type LayoutGroup, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
+import { terrainPatch, terrainIndices } from "../document/terrainGrid.ts";
+import { generateBayRoad } from "./bayRoadPieces.ts";
+import { compileBayRoads, type BaySection } from "./baySector.ts";
+import { bayLaneProfiles } from "./bayLaneProfiles.ts";
+import { coastHeight } from "../../world/regionalRelief.ts";
+
+type Trace = typeof traces[number];
+export const streetSources: readonly Trace[] = traces;
+export type StreetRecipe = {
+  fourLanes: string[];
+  lights: boolean;
+  stops: boolean;
+  crest: number;
+  spawn: "district" | "bridge";
+};
+export const streetDefaults: StreetRecipe = {
+  fourLanes: ["Cesar E Chavez Pkwy", "Main St", "National Ave"],
+  lights: true, stops: true, crest: 68, spawn: "district",
+};
+const source = "2025 Census TIGER/Line 06073 EDGES";
+const step = (a: number[], b: number[]) => Math.hypot(a[0]-b[0],a[1]-b[1]);
+const sub = (p:V3,q:V3,t:number): V3 => [p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1]),p[2]+t*(q[2]-p[2])];
+const dist = (p:V3,q:V3) => Math.hypot(p[0]-q[0],p[2]-q[2]);
+
+// Fit one shallow plane to the land survey so all intersecting ribbons and
+// the verge agree exactly. No samples from the high deck or the seabed.
+function districtLand(points: number[][]) {
+  const c = .773, s = Math.sqrt(1-c*c);
+  const across = ([x,z]:number[]) => x*c+z*s;
+  const inland = ([x,z]:number[]) => x*s-z*c;
+  const from = (u:number,v:number) => [c*u+s*v,s*u-c*v];
+  const us=points.map(across), vs=points.map(inland);
+  const u0=Math.min(...us)-38, u1=Math.max(...us)+38;
+  const v0=Math.min(...vs)-38, v1=Math.max(...vs)+38;
+  const sample=(v:number) => {
+    const ys = Array.from({length:11},(_,i)=>{
+      const [x,z]=from(u0+(u1-u0)*(i+1)/12,v);
+      return coastHeight(x,z);
+    }).sort((a,b)=>a-b);
+    return Math.max(2,ys[5]);
+  };
+  const base=sample(v0), slope=Math.max(0,Math.min(.035,(sample(v1)-base)/(v1-v0)));
+  const y = (x:number,z:number) => base+slope*(inland([x,z])-v0);
+  const ground = {positions:[] as number[], indices:[] as number[]};
+  const pieces:LayoutObject[]=[];
+  const corner=(u:number,v:number):V3=>{
+    const [x,z]=from(u,v);
+    return [x,y(x,z)-.025,z];
+  };
+  const nx=Math.ceil((u1-u0)/310), nz=Math.ceil((v1-v0)/310);
+  for(let i=0;i<nx;i++) for(let j=0;j<nz;j++) {
+    const u=(k:number)=>u0+(i+k)*(u1-u0)/nx, v=(k:number)=>v0+(j+k)*(v1-v0)/nz;
+    const rows=[[corner(u(0),v(0)),corner(u(0),v(1))],[corner(u(1),v(0)),corner(u(1),v(1))]];
+    const item=terrainPatch("lg-ground-"+i+"-"+j,"Graded verge",rows,"#8b9163","terrain-grid","dirt");
+    const first=ground.positions.length/3;
+    ground.positions.push(...rows.flat(2));
+    ground.indices.push(...terrainIndices(item.terrain!).map(k=>k+first));
+    pieces.push(item);
+  }
+  return {ground,pieces,y,slope};
+}
+
+function roadGuide(trace:Trace, crest:number) {
+  const xy=trace.points, stations=[0];
+  for(let i=1;i<xy.length;i++) stations.push(stations[i-1]+step(xy[i],xy[i-1]));
+  const length=stations.at(-1)!;
+  if (!trace.deck) return {guide:xy.map(([x,z]):V3=>[x,0,z]),stations,length};
+  // Resample the paired bridge by distance. A rounded parabolic crest
+  // joins two uniform inclines without a slope discontinuity.
+  const peak=length*.56, round=155;
+  const height=(d:number,run:number,end:number) =>
+    crest-(crest-end)/(run-round/2)*(d<round?d*d/(2*round):d-round/2);
+  const count=Math.ceil(length/10), guide:V3[]=[];
+  let k=1;
+  for(let i=0;i<=count;i++){
+    const at=length*(i/count);
+    while(k<xy.length-1 && stations[k]<at) k++;
+    const a=xy[k-1], b=xy[k], t=(at-stations[k-1])/(stations[k]-stations[k-1]);
+    const y=at<peak ? height(peak-at,peak,11) : height(at-peak,length-peak,22);
+    guide.push([a[0]+t*(b[0]-a[0]),y,a[1]+t*(b[1]-a[1])]);
+  }
+  return {guide,stations,length};
+}
+
+// A long shared strip must keep the exact edge normals across all editor
+// chunks. Split the final mesh, never regenerate the bend at a cut.
+function chunks(item:LayoutObject):LayoutObject[] {
+  if(!item.terrain || Math.max(...item.size)<=512) return [item];
+  const rows:V3[][]=[];
+  const world=item.terrain.points.map(p=>p.map((v,j)=>v*item.size[j]+item.position[j]) as V3);
+  for(let i=0;i<world.length;i+=2) rows.push([world[i],world[i+1]]);
+  const out:LayoutObject[]=[];
+  for(let a=0;a<rows.length-1;) {
+    let b=a+1;
+    while(b+1<rows.length && dist(rows[a][0],rows[b+1][0])<380) b++;
+    const next=terrainPatch(item.id+"-part-"+out.length,item.name,rows.slice(a,b+1),item.color,"terrain-grid",item.terrain.surface);
+    next.solid=item.solid;
+    if(item.terrain.traffic) next.terrain!.traffic=item.terrain.traffic;
+    out.push(next);
+    a=b;
+  }
+  return out;
+}
+
+export function buildRegisteredStreets(recipe:StreetRecipe=streetDefaults) {
+  if(!Array.isArray(recipe.fourLanes) || recipe.fourLanes.some(name=>!traces.some(t=>!t.deck && t.name===name)) ||
+    typeof recipe.stops!=="boolean" || typeof recipe.lights!=="boolean" || !["district","bridge"].includes(recipe.spawn)) {
+    throw Error("Choose street names and a starting point from the registered district.");
+  }
+  if(!Number.isFinite(recipe.crest)||recipe.crest<58||recipe.crest>74) throw Error("Choose a crest between 58 and 74 m.");
+  const local=traces.filter(t=>!t.deck);
+  const land=districtLand(local.flatMap(t=>t.points));
+  const owners=new Map<string,Set<string>>();
+  for(const line of local) for(const p of line.points){
+    const key=p.join(",");
+    if(!owners.has(key)) owners.set(key,new Set());
+    owners.get(key)!.add(line.name);
+  }
+  const junctions=Array.from(owners.values()).filter(names=>names.size>1).length;
+  const parts:LayoutObject[]=[...land.pieces], groups:LayoutGroup[]=[];
+  const starts:NonNullable<ReturnType<typeof emptyLayout>["spawns"]>=[];
+  const audit:{name:string;profile:string;metres:number;lanes:number;grade:number;crossings:number}[]=[];
+  const roads=traces.map((trace,index)=>{
+    const {name,deck}=trace;
+    const id="lg-r"+index;
+    const profile=deck?"coronado":recipe.fourLanes.includes(name)?"avenue":"localStreet";
+    const {guide,stations,length}=roadGuide(trace,recipe.crest);
+    const knots=deck?[]:trace.points.flatMap((p,i)=>(owners.get(p.join(","))!.size>1?[i]:[]));
+    const section:BaySection={id,profile,source:source+" / "+name,structure:deck?"span":"road",guide};
+    const built=generateBayRoad(section);
+    if(!deck) {
+      // Keep the through surface and lane graph continuous. Intersections
+      // clear the full width of the crossing street including its shoulders.
+      built.objects=built.objects.filter(o=>o.solid);
+      const boundaries=Array.from(new Set([0,...knots,guide.length-1]));
+      const controls=profile==="localStreet" ? {lamp:recipe.lights,stop:recipe.stops} : undefined;
+      for(let j=1;j<boundaries.length;j++){
+        const a=boundaries[j-1], b=boundaries[j], left=knots.includes(a), right=knots.includes(b);
+        const low=stations[a]+(left?9.5:0), high=stations[b]-(right?9.5:0);
+        if(high-low<12) continue;
+        const sample=(at:number)=>{
+          let i=a+1;
+          while(i<b && stations[i]<at)i++;
+          return sub(guide[i-1],guide[i],(at-stations[i-1])/(stations[i]-stations[i-1]));
+        };
+        const span=[sample(low),...guide.slice(a+1,b).filter((_,i)=>stations[a+i+1]>low+.1 && stations[a+i+1]<high-.1),sample(high)];
+        const paint=generateBayRoad({id:id+"-s"+j,profile,guide:span,startStation:low,
+          ...(controls?{controls:{...(left?{start:controls}:{}),...(right?{end:controls}:{})}}:{})});
+        built.objects.push(...paint.objects.filter(o=>!o.terrain||!o.solid));
+      }
+      // Apply the same cross slope to the edges, tyres, lamps and lines.
+      for(const p of built.lanes.flatMap(l=>l.points)) p[1]=land.y(p[0],p[2]);
+      for(const o of built.objects){
+        if(!o.terrain){o.position[1]+=land.y(o.position[0],o.position[2]);continue;}
+        const points=o.terrain.points.map(p=>p.map((v,j)=>v*o.size[j]+o.position[j]) as V3);
+        for(const p of points)p[1]+=land.y(p[0],p[2]);
+        const rows:V3[][]=[];
+        for(let i=0;i<points.length;i+=2)rows.push([points[i],points[i+1]]);
+        const fit=terrainPatch(o.id,o.name,rows,o.color,"terrain-grid",o.terrain.surface);
+        if(o.terrain.traffic)fit.terrain!.traffic=o.terrain.traffic;
+        o.position=fit.position; o.size=fit.size; o.terrain=fit.terrain;
+      }
+      for(const p of guide) p[1]=land.y(p[0],p[2]);
+    }
+    const grade=Math.max(...guide.slice(1).map((p,i)=>Math.abs(p[1]-guide[i][1])/dist(p,guide[i])));
+    if(grade>.06)throw Error(name+" exceeds the 6% draft grade limit.");
+    const items=built.objects.flatMap(chunks);
+    for(const o of items) o.name=name+" · "+o.name;
+    parts.push(...items);
+    groups.push({id,name,kind:"district",parentId:null,objectIds:items.map(o=>o.id)});
+    const spec=bayLaneProfiles[profile];
+    if(built.lanes.length!==spec.forward+spec.backward)throw Error(name+" has missing lanes.");
+    audit.push({name,profile,metres:Math.round(length),lanes:built.lanes.length,grade,crossings:knots.length});
+    if(recipe.spawn==="bridge"?deck:index===0) {
+      for(const [i,lane] of [built.lanes[spec.backward],built.lanes[0]].entries()) {
+        let d=deck?160:55;
+        for(let j=1;j<lane.points.length;j++){
+          const a=lane.points[j-1],b=lane.points[j],len=dist(a,b);
+          if(d>len){d-=len;continue;}
+          starts.push({id:i?"spawn-blue-1":"spawn-red-1",team:i?"blue":"red",position:sub(a,b,d/len),
+            yaw:Math.atan2(b[0]-a[0],b[2]-a[2])*180/Math.PI});
+          break;
+        }
+      }
+    }
+    return {section,built};
+  });
+  const sector=compileBayRoads(roads,land.ground);
+  const layout=parseLayout({...emptyLayout("binational_practice"),title:"Barrio Logan and Coronado Bridge",ground:false,
+    repeat:false,objects:parts,spawns:starts,groups});
+  return {layout,sector,audit,junctions,landGrade:land.slope,sections:roads.map(r=>r.section)};
+}
