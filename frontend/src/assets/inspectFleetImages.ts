@@ -103,6 +103,10 @@ export async function inspectFleetImages(commit: string, garage: string, update:
     rig.add(scene);
     try {
       const selected = await (reuse ? pooled : control).inspect(parser, layout);
+      if (reuse && layout.id.startsWith("review-gr86-zn8-xeno-")) {
+        const [inner, outer] = await Promise.all([21, 41].map(i => parser.getDependency("mesh", i)));
+        check(inner.isMesh && outer.isMesh && inner.id < outer.id, "Lamp layers out of order");
+      }
       const compare = views.compare(rig, originals && pairImages(originals, selected));
       const result = renderFleetViews(renderer, rig, scene, vehicle, images, new Map(), undefined, compare);
       return { ...result, selected };
@@ -136,8 +140,10 @@ export async function inspectFleetImages(commit: string, garage: string, update:
         const after = await capture(vehicle, layout, bytes, path, views, before.selected);
         check(before.signature === after.signature, "Surface, paint or steering changed");
         check(before.frames.length === 3 && after.frames.length === 3, "Missing view");
-        lines.push(pin.label + " · Pass · 3 identical image swaps · " + layout.slots.length +
-          " image slots" + views.summary());
+        const difference = views.summary();
+        check(!difference, "Independent render mismatch" + difference);
+        lines.push(pin.label + " · Pass · 3 identical views and swaps · " + layout.slots.length +
+          (layout.slots.length === 1 ? " image slot" : " image slots"));
       } finally {
         before.selected.forEach(image => image.removeAttribute("src"));
       }
@@ -147,7 +153,7 @@ export async function inspectFleetImages(commit: string, garage: string, update:
     await verifyStagingRevision(commit, garage);
     check(control.seen.size === 76 && pooled.seen.size === 25 && pooled.bindings() === 80 &&
       control.bindings() === pooled.bindings() && lines.length === 8, "Incomplete image comparison");
-    report("8/8 verified · 24 identical same-scene comparisons · 80 material bindings · " +
+    report("8/8 verified · 24 identical views · 24 exact image swaps · 80 material bindings · " +
       control.seen.size + " → " + pooled.seen.size + " decoded images");
     return true;
   } catch (e) {
