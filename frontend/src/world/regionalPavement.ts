@@ -506,6 +506,7 @@ function paintExit(north: Rows, west: Rows, white: number[], yellow: number[]) {
     if (z < 14090 || z > 14651) continue;
     for (const offset of [-3.65, 0, 3.65]) {
       if (offset && (z < 14175 || z >= 14642)) continue;
+      if (!offset && z >= 14641 && z < 14650) continue;
       if (!offset && (z < 14643 ? z % 10 >= 3 : z % 3 !== 0)) continue;
       const at = (r: number) => r < palmTurn.z ? rampStripe(r, offset)[0] :
         palmTurn.x + Math.sqrt(palmTurn.radius**2 - (r-palmTurn.z)**2);
@@ -520,9 +521,42 @@ function paintExit(north: Rows, west: Rows, white: number[], yellow: number[]) {
   }
 }
 
-export function finishPavement(layers: Layer[], coastal = false, exit5a = false) {
+// Extrude from actual upper-ramp triangles. The underside follows the
+// grade and ends at the abutment. Avoid facing the entire sector with a
+// second coplanar surface.
+function flyoverSlab(roads: Layer[], layers: Layer[]) {
+  const faces: number[] = [];
+  for (const {geometry} of roads) {
+    const p = geometry.getAttribute("position"), index = geometry.getIndex();
+    if (!index) continue;
+    const point = (i:number,drop:number) => [p.getX(i),p.getY(i)-drop,p.getZ(i)];
+    const edge = new Map<string,[number,number]>();
+    for(let i=0;i<index.count;i+=3) {
+      const a=index.getX(i), b=index.getX(i+1), c=index.getX(i+2);
+      const x=(p.getX(a)+p.getX(b)+p.getX(c))/3;
+      const z=(p.getZ(a)+p.getZ(b)+p.getZ(c))/3;
+      if (x<6970 || x>7116 || z<14518 || z>14694 || p.getY(a)<(z>14650?13:7)) continue;
+      faces.push(...point(a,.9),...point(c,.9),...point(b,.9));
+      for (const [l,r] of [[a,b],[b,c],[c,a]]) {
+        const key=l<r?l+"/"+r:r+"/"+l;
+        if (!edge.delete(key)) edge.set(key,[l,r]);
+      }
+    }
+    for(const [a,b] of edge.values()) faces.push(...point(a,0),...point(a,.9),...point(b,.9),
+      ...point(a,0),...point(b,.9),...point(b,0));
+  }
+  if (faces.length) {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position",new Float32BufferAttribute(faces,3));
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+    layers.push({layer:7,geometry});
+  }
+}
+export function finishPavement(layers: Layer[], coastal = false, exit5a = false, crossing = false) {
   const roads = layers.filter(l => l.layer === 2);
   if (!roads.length) return layers;
+  if (crossing) flyoverSlab(roads,layers);
   const north = sections(roads, false);
   for (const { layer, geometry } of layers) if (layer === 1) seatGround(geometry, north);
   const paint = layers.filter(l => l.layer === 3 || l.layer === 4);

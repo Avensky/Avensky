@@ -17,6 +17,7 @@ use std::{
 };
 
 mod palm;
+mod crossing;
 
 type Keys = BTreeSet<Key>;
 type Result<T> = std::result::Result<T, String>;
@@ -325,6 +326,7 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
     drop(bytes);
     if race && approved == POINT_LOMA_MANIFEST {
         palm::install(&mut catalog)?;
+        crossing::install(&mut catalog, groups)?;
     }
     let tiles = catalog.tile_count();
     let mut world = PhysicsWorld::from_editor_document(file).map_err(|e| e.to_string())?;
@@ -417,6 +419,7 @@ impl MixedRoom {
             receipt["civic_stops"] = json!(self.stops);
             if self.manifest == POINT_LOMA_MANIFEST {
                 receipt["exit_5a"] = json!(true);
+                receipt["palm_crossing"] = json!(1);
                 receipt["point_loma_start"] = json!([POINT_LOMA_GRID[0], POINT_LOMA_GRID[2]]);
             }
         }

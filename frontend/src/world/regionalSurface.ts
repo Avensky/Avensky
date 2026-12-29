@@ -22,6 +22,7 @@ const pointLoma = {
 
 // Keep the native overlay out of untrusted, decoded manifest fields. A
 // receipt is required even if a cached sector also exists in an older room.
+export const palmCrossings = new WeakSet<SurfaceManifest>();
 export const palmInstallations = new WeakSet<SurfaceManifest>();
 export function bindPalmInstallation(manifest: SurfaceManifest, receipt: Record<string, unknown>) {
   const native = receipt.native as Record<string, unknown> | undefined;
@@ -29,9 +30,11 @@ export function bindPalmInstallation(manifest: SurfaceManifest, receipt: Record<
     && native.source === "regional_mixed" && manifest.map_revision === pointLoma.revision
     && manifest.manifest_sha256 === pointLoma.manifest && native.manifest_sha256 === pointLoma.manifest
     && manifest.collision_sha256 === pointLoma.collision && native.collision_sha256 === pointLoma.collision;
-  if (palmInstallations.has(manifest) === active) return manifest;
+  const crossing = active && native?.palm_crossing === 1;
+  if (palmInstallations.has(manifest) === active && palmCrossings.has(manifest) === crossing) return manifest;
   const selected = { ...manifest };
   if (active) palmInstallations.add(selected);
+  if (crossing) palmCrossings.add(selected);
   return selected;
 }
 
