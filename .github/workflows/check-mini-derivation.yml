@@ -1,0 +1,20 @@
+name: Private Mini derivation runner checks
+on:
+  pull_request:
+    paths:
+      - scripts/assets/derive_mini_texture.py
+      - scripts/assets/test_derive_mini_texture.py
+      - .github/workflows/derive-mini-texture.yml
+      - .github/workflows/check-mini-derivation.yml
+permissions:
+  contents: read
+jobs:
+  synthetic-policy-and-publish-gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          lfs: false
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/assets -p test_derive_mini_texture.py
