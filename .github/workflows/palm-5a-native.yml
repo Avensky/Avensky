@@ -150,6 +150,14 @@ jobs:
             echo '::error::The native Palm drive failed or did not run exactly once.'
             exit 1
           fi
+          export AVENLAB_STAGING_MIXED_DIR="$AVENLAB_PALM_TEST_DIR"
+          export AVENLAB_STAGING_MIXED_SHA256="$AVENLAB_STAGING_RACE_SHA256"
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_teleport_solo_stock_brz_keeps_body_gauges_and_original_reset -- --ignored --nocapture >"$log" 2>&1 || status=$?
+          if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log"; then
+            echo '::error::The four live-map teleport fixtures failed or were skipped.'
+            exit 1
+          fi
+          echo 'Palm map passed all four landings, vehicle state and recovery.'
       - name: Remove private inputs and test log
         if: always()
         env:

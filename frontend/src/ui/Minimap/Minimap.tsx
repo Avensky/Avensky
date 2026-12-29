@@ -1,6 +1,7 @@
 import { bayLoopOrder, bayLoopView, loganRevision, departureName, districtLabels, bayView, cityFit, cityScale, cityFreeDrive, closestStops, relativePosition, type CityPoint, type CityStop } from "./cityChart";
 import { referenceNames, streetAt, streetLabels, streetReference } from "./streetReference";
 import { projectMinimapContact } from "./minimapContacts";
+import { MapTeleports } from "./MapTeleports";
 import { useCityChart } from "./cityChartStore";
 import { armSummitTrial, leaveSummitTrial, summitReadout, useSummitTrial } from "./summitTrialSession";
 import { useViaductLap, lapReadout } from "./viaductLapSession";
@@ -161,6 +162,9 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
   const city = useMotionView(s => cityFreeDrive(map?.map_id, !!s.snapshot?.match_state));
   const plan = useCityChart(s => city && s.view?.world === map?.combat_world_id && s.view?.revision === map?.map_revision ? s.view : null);
   const streets = plan?.streets;
+  const [travel,setTravel] = useState<{key:string;site:string}|null>(null);
+  const sites = phoneMap && streets && plan?.teleports?.length ? plan.teleports : null;
+  const showTravel = sites && plan && travel?.key===plan.key;
   const [guide, setGuide] = useState<{ chart: NonNullable<typeof streets>; reverse: boolean } | null>(null);
   const inBay = phoneMap && !!streets && plan?.revision === loganRevision;
   const loop = inBay && streets?.bay && guide && guide.chart === streets ? bayLoopOrder(streets.bay, guide.reverse) : null;
@@ -567,6 +571,10 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
             </g>
           )}
         </svg>
+        {showTravel && sites && plan && travel && <MapTeleports key={plan.key} roomKey={plan.key} sites={sites} selected={travel.site}
+          centerX={px} centerZ={pz} unit={mapUnit}
+          choose={site=>{setTravel({key:plan.key,site:site.id});showPosition({x:site.x-span*.22,z:site.z},range);}}
+          close={()=>setTravel(null)} finish={name=>{setTravel(null);showPosition("follow",280);setNotice("BRZ · "+name);}}/>}
         <span className="map-north">N</span>
         {scaleBar && <span className="city-scale" aria-label={"Map scale · " + scaleBar.label}>
           {scaleBar.label}<span style={{ width: scaleBar.pixels }} />
@@ -602,8 +610,15 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
           }}><small>{place.category}</small>{place.name}</button>)}
       </div>}
       <div className="gps-controls">
+        {sites && plan && <button type="button" data-teleports aria-pressed={!!showTravel} onClick={()=>{
+          if (showTravel) { setTravel(null); return; }
+          setPlacesOpen(false);
+          const fit = Math.max(780*Math.min(1,aspect),470/Math.max(1,aspect));
+          showPosition({x:6950-fit*Math.max(1,aspect)*.22,z:14380},fit);
+          setTravel({key:plan.key,site:sites[0].id});
+        }}>Teleport</button>}
         {phoneMap && streets && <button type="button" data-full-city aria-pressed={fullCity}
-          onClick={() => { setGuide(null); setComparison(null); setPlacesOpen(false); setPan("city"); setNotice(""); }}>Full map</button>}
+          onClick={() => { setTravel(null); setGuide(null); setComparison(null); setPlacesOpen(false); setPan("city"); setNotice(""); }}>Full map</button>}
         {inBay && streets?.bay && <button type="button" data-bay-loop aria-pressed={!!loop}
           onClick={() => {
             setPlacesOpen(false); setNotice("");

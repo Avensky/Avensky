@@ -50,6 +50,8 @@ export interface LapReport {
 
 export function runStagingLap(options: {
   signal: AbortSignal;
+  onReceipt?(receipt: Record<string,unknown>):void;
+  onFrame?(frame: {position:number[]; rotation:number[]; wheels?:unknown[]}):void;
   onProgress(report: LapReport): void;
   onJournal(report: LapReport): void;
 } & (
@@ -87,4 +89,5 @@ export function inspectStagingWorld(options: {
   signal: AbortSignal;
   expectedWorldId?: number;
   checkPavement?: boolean;
+  onView?(receipt: Record<string,unknown>):void;
 }): Promise<StagingRoomStatus>;

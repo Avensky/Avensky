@@ -18,6 +18,7 @@ use std::{
 
 mod palm;
 mod crossing;
+mod teleport;
 
 type Keys = BTreeSet<Key>;
 type Result<T> = std::result::Result<T, String>;
@@ -420,6 +421,7 @@ impl MixedRoom {
             if self.manifest == POINT_LOMA_MANIFEST {
                 receipt["exit_5a"] = json!(true);
                 receipt["palm_crossing"] = json!(1);
+                receipt["palm_teleports"] = teleport::points();
                 receipt["point_loma_start"] = json!([POINT_LOMA_GRID[0], POINT_LOMA_GRID[2]]);
             }
         }

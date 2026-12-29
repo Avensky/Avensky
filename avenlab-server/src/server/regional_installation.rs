@@ -33,6 +33,45 @@ impl Server {
         Ok(())
     }
 
+    // Called under the social operation lock. A development jump never joins
+    // a room, deploys a car, changes the reset point or commits profile data.
+    pub(super) async fn regional_teleport(&self, player: &str, request: &Value) -> Result<Value, String> {
+        if !self.private_staging {
+            return Err("Development points require private staging.".into());
+        }
+        let point = request["point"].as_str().ok_or("Choose a development point.")?;
+        if request.as_object().is_none_or(|fields| fields.keys().any(|key|
+            !matches!(key.as_str(), "type" | "action" | "request_id" | "world_id" | "point")))
+            || request.get("type").is_some_and(|v| v != "social_request")
+            || request.get("request_id").is_some_and(|v| !v.is_string())
+        {
+            return Err("Invalid development point request.".into());
+        }
+        let client = self.connections.lock().await.get(player).cloned().ok_or("Connection closed.")?;
+        let actor = client.profile_id.as_deref().ok_or("Choose a player profile first.")?;
+        let world = client.world_id.ok_or("Enter the regional world first.")?;
+        if client.staging_session.as_deref().is_none_or(str::is_empty)
+            || client.garage_departure.is_some() || request["world_id"].as_u64() != Some(world as u64)
+        {
+            return Err("Finish entering Free Drive from a signed-in staging garage first.".into());
+        }
+        let runtime = self.runtime(player).await?;
+        let mut room = runtime.lock().await;
+        {
+            let data = self.data.lock().await;
+            data.profile(actor)?;
+            if data.regional_entry() != Some(world) || data.authored.main_world != Some(world)
+                || room.game.room_id != world || !room.game.clients.contains_key(player)
+                || !data.worlds.get(&world).is_some_and(|w| w.mode.is_none() && w.map == "binational_practice")
+            {
+                return Err("Enter the current regional Free Drive world first.".into());
+            }
+        }
+        room.teleport_palm(player, point)?;
+        client.input_tx.send_replace(None);
+        Ok(json!({"teleported": true, "point": point}))
+    }
+
     pub(super) async fn regional_installation(&self, player: &str, request: &Value) -> Result<Value, String> {
         if !self.private_staging {
             return Err("Installation checks require private staging.".into());
