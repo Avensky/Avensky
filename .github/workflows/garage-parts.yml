@@ -127,6 +127,9 @@ jobs:
           }
           NODE
       - run: npm --prefix frontend ci --prefer-offline
+      - name: Verify reversible Coast 86 kit selection and wheel rigs
+        working-directory: frontend
+        run: node --test --test-concurrency=1 tests/garage-coast*.test.mjs tests/fleet-hologram.test.mjs tests/vehicle-catalog.test.mjs
       - name: Check wheel centers, brakes and replacement rims
         working-directory: frontend
         env:

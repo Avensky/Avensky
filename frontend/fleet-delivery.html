@@ -105,19 +105,25 @@
         document.querySelector("#checks").append(row);
         row.textContent = entry.label + " — checking full file and range…";
         try {
-          const verified = await verifyStagingGlb(entry, assetReleaseId);
-          row.textContent = entry.label + " — 200 full GET, 206 range, SHA-256 verified · " + verified.size + " bytes";
+          const coast = entry.label.startsWith("Coast 86 ");
+          const inspect = coast ? async bytes => {
+            row.textContent = entry.label + " — checking wheel assemblies…";
+            const { inspectCoastCar } = await import("./src/assets/inspectCoastCar.ts");
+            await inspectCoastCar(bytes);
+          } : undefined;
+          const verified = await verifyStagingGlb(entry, assetReleaseId, fetch, inspect);
+          row.textContent = entry.label + " — 200 full GET, 206 range, SHA-256 verified · " + verified.size + " bytes" + (coast ? " · four wheels and brakes verified" : "");
           row.dataset.state = "pass";
           return true;
         } catch {
-          row.textContent = entry.label + " — delivery or checksum failed";
+          row.textContent = entry.label + " — delivery, checksum or model check failed";
           row.dataset.state = "fail";
           return false;
         }
       }));
       await verifyStagingRevision(commit, garage);
       overall.dataset.state = results.every(Boolean) ? "pass" : "fail";
-      overall.textContent = results.every(Boolean) ? "Both models verified on this release." : "One or more models failed verification.";
+      overall.textContent = results.every(Boolean) ? results.length + " models verified on this release." : "One or more models failed verification.";
     }
     run().catch(() => {
       overall.dataset.state = "fail";

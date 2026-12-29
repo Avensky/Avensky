@@ -1,3 +1,4 @@
+import { isCoastTrial } from "../src/vehicles/coastTrials.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import sharp from "sharp";
@@ -18,8 +19,9 @@ const search = (category = "all", group = "", access = "", query = "") =>
 const matching = (...args) => search(...args).results.map(entry => entry.id);
 
 test("model names, legacy names, vehicle types and access are independent filters", () => {
-  assert.equal(entries.length, 50);
-  assert.equal(new Set(entries.map(item => item.id)).size, 50);
+  assert.equal(entries.length, heroes.length + stagingTestVehicles.length);
+  assert.deepEqual(matching("cars", "Sports cars", "", "Rocket Bunny"), ["stage-coast-86-v1","stage-coast-86-v2"]);
+  assert.equal(new Set(entries.map(item => item.id)).size, entries.length);
   assert.deepEqual(matching("all", "", "garage", "Fortuner mechanic Toyota"), ["mechanic"]);
   assert.deepEqual(matching("cars", "Sports cars", "trial", "Toyota"), ["stage-supra-1998"]);
   assert.deepEqual(matching("cars", "Sports cars", "garage", "Toyota"), ["supra"]);
@@ -52,7 +54,7 @@ test("counts keep the opposite filter and search, including zero matches", () =>
 test("fleet portraits decode independently with unique artwork and transparent margins", async () => {
   const hashes = new Set();
   let bytes = 0;
-  for (const {id} of stagingTestVehicles) {
+  for (const {id} of stagingTestVehicles.filter(v => !isCoastTrial(v.id))) {
     const file = new URL("../public/images/fleet/" + id + ".webp", import.meta.url);
     bytes += statSync(file).size;
     const {data, info} = await sharp(fileURLToPath(file)).ensureAlpha().raw().toBuffer({resolveWithObject: true});

@@ -1,3 +1,4 @@
+import { coastTrials, isCoastTrial } from "../../vehicles/coastTrials";
 import { TireControls } from "./TireControls";
 import { RideControls } from "./RideControls";
 import { SuspensionShop } from "./SuspensionShop";
@@ -208,6 +209,17 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const [trialShop,setTrialShop]=useState<false|"setup"|"kits">(false);
  const canFitTrial=trial?.id==="stage-supra-1998" && inspecting && !!owner && !referenceOnly && fleetPhase==="ready";
  const shopOpen=canFitTrial && !!trialShop;
+ const coastRequest=useRef<string|null>(null);
+ const openCoastTrial=(id:string)=>{
+  const craft=vehicleEntry(id)?.craft;
+  if(!craft||!isCoastTrial(id)||!hasFleetTrial(id)||lookDraft)return;
+  coastRequest.current=id;
+  setLaunchError("");
+  setRoleState("cars");
+  setCatalogPosition(initialCatalogPosition(id,"cars"));
+  setFleetChoice(craft);
+  setPage("heroes");
+ };
  const inspect=()=>{
   useVehicleBrowsePreview.setState({inspecting:true,...(trial&&fleetPhase!=="ready"?{fleetPhase:"loading" as const}:{})});
  };
@@ -231,8 +243,11 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   }
  };
  useLayoutEffect(()=>{
-  useVehicleBrowsePreview.setState({fleetVehicle:trial??null,fleetIllustration:illustrated,fleetPhase:"card"});
-  if(!trial)return;
+  const direct=!!trial && coastRequest.current===trial.id;
+  coastRequest.current=null;
+  useVehicleBrowsePreview.setState({fleetVehicle:trial??null,fleetIllustration:illustrated,
+   fleetPhase:direct?"loading":"card",...(direct?{inspecting:true,inspectionView:"Exterior" as const}:{})});
+  if(!trial||direct)return;
   // Give rapid taps time to settle. Inspect skips the delay.
   const timer=window.setTimeout(()=>{
    const state=useVehicleBrowsePreview.getState();
@@ -385,6 +400,10 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  };
  const launchTrial=async(craft:StagingTestVehicle)=>{
   if(launchPending.current||!hasFleetTrial(craft.id))return;
+  if(isCoastTrial(craft.id)){
+   const state=useVehicleBrowsePreview.getState();
+   if(state.fleetVehicle!==craft||state.fleetPhase!=="ready")return;
+  }
   launchPending.current=true;setLaunching(true);setLaunchError("");
   const profile=useSocialStore.getState().view?.profile;
   const generation=socialConnectionGeneration();
@@ -686,6 +705,14 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
     </div>}
     {studioTab==="performance"&&<VehicleMods navigation={upgradeNavigation} key={`${owner}:${definition.vehicle}`} vehicle={definition.vehicle} stages={vehicleModStages[definition.vehicle]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} onStagesChange={updateVehicleModStages} onSummaryChange={setPerformanceSummary} onFooterChange={setStudioFooterContent}/>}
     {styled&&<VehicleAppearance vehicle={definition.vehicle} key={JSON.stringify([owner,definition.vehicle])} navigation={lookNavigation} appearance={appearance}
+      kitTrials={definition.vehicle==="brz" && coastTrials.some(hasFleetTrial) ? <>
+       <div className="panel-color-title">Coast 86 · Fleet trials</div>
+       <div className="look-palette" data-controller-row>
+        {coastTrials.filter(hasFleetTrial).map(id=><GameButton key={id} variant="custom" data-coast-trial={id}
+         onPress={()=>openCoastTrial(id)}>Rocket Bunny {id.endsWith("v1")?"V1":"V2"}</GameButton>)}
+       </div>
+       <small>Inspect a separate car. Your saved BRZ stays unchanged.</small>
+      </>:null}
       draft={lookDraft} tryLook={tryLook} apply={edit} canSave={!!owner} presets={paintPresets} skins={unlocked} glass={glassStyle}
       portrait={<HeroPortrait hero={definition.id} appearance={appearance} className="vehicle-studio-portrait" windowTone={glassStyle}/>}
       panels={<>{partOptions.filter(item=>availableParts.includes(item)).map(renderPartButton)}
@@ -770,7 +797,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   ) : <SelectionFooter selectLabel={editing&&studioTab==="abilities"?"Toggle":undefined} hasPrimaryAction={!editing||studioTab!=="abilities"}>
   <div className="hero-workshop-actions" data-controller-row={stationEntry||undefined}>
    {trial?<ControllerAction button="A" type="button" className="menu-control" data-fleet-launch={trial.id}
-     disabled={!owner||!marinaAvailable||launching||referenceOnly||shopOpen} onClick={()=>void launchTrial(trial)}>
+     disabled={!owner||!marinaAvailable||launching||referenceOnly||shopOpen||(isCoastTrial(trial.id)&&fleetPhase!=="ready")} onClick={()=>void launchTrial(trial)}>
      {referenceOnly?"Preview only":trial.motion==="ground"?"Drive at marina":trial.motion==="boat"?"Sail at marina":"Fly at marina"}
    </ControllerAction>:!viewingReference&&<ControllerAction button="A" type="button" className="menu-control" disabled={!owner} tabIndex={stationEntry?0:-1} onClick={()=>{if(editing){setPage("heroes");setFocusRoster(true);}else openHero();}}>{stationEntry?(editing?"Done":"Customize"):(editing?"APPLY":"OPEN GARAGE")}</ControllerAction>}
    {!trial&&<HoldMainButton key={`${owner}:${hero}:${editing}:${viewingReference}:${main===hero}:${status==="error"}`} disabled={overlay!==null||viewingReference||!owner||!hero||main===hero||status==="error"} selected={hero!==null&&main===hero} onComplete={()=>mainChoice()}/>}

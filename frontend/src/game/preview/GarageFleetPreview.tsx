@@ -1,3 +1,6 @@
+import coastModels from "../../../scripts/staging-coast-86.json";
+import { isCoastTrial } from "../../vehicles/coastTrials";
+import { coastHubs } from "../../vehicles/tools/coastWheels";
 import { suspensionRig } from "./suspensionRig";
 import { observeSuspension, suspensionView } from "./suspensionPreview";
 import { prepareWorkshopHubs } from "../../vehicles/tools/workshopHubs";
@@ -45,9 +48,18 @@ export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle })
           controller.signal.throwIfAborted();
           return fleetMiniature(vehicle);
         })
-      : loadTrialPreview(vehicle.url, controller.signal);
+      : loadTrialPreview(vehicle.url, controller.signal, isCoastTrial(vehicle.id)
+        ? coastModels.find(car => car.url === vehicle.url)?.sha256 : undefined);
     request.then(result => {
       if (controller.signal.aborted) return disposeVehicleAsset(result);
+      if (isCoastTrial(vehicle.id)) {
+        try { coastHubs(result); }
+        catch {
+          disposeVehicleAsset(result);
+          settleFleetPreview(vehicle,"failed");
+          return;
+        }
+      }
       owned = result;
       setLoaded({vehicle,illustrated,scene:result});
     }, () => {
@@ -143,7 +155,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   },[display,road,vehicle]);
   const portraitKey=useTrialPaint(display.model, illustrated ? "" : vehicle.id);
   useEffect(()=>{
-    if(!painted || illustrated || view!=="Exterior" || (!road && vehicle.id!==patrolId)) return;
+    if(!painted || illustrated || view!=="Exterior" || (!road && vehicle.id!==patrolId && !isCoastTrial(vehicle.id))) return;
     const capture=new AbortController();
     const handle=window.setTimeout(()=>{
       // Keep the static fallback if the device cannot read the render target.
