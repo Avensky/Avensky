@@ -1,3 +1,4 @@
+import { torreyProjectors } from "./torreyOptics.ts";
 import { Box3, BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, SkinnedMesh, Vector3, type Object3D } from "three";
 
 // Match individual GLTF primitives in the normalized scene, before paint,
@@ -23,10 +24,12 @@ const miataLeft: Part = ["RLA_miata_brakelight", 622, 1644, 4, .333, .663, .531,
 const miataRight: Part = ["RLA_miata_brakelight", 622, 1644, 4, -.670, -.340, .531, .678, -1.881, -1.690];
 
 const truenoBrakes: Part = ["AE86:MI_Light1", 726, 2820, 4, -.722, .722, .648, .778, -2.100, -1.959];
+const torreyCover: Part = ["Light_glass", 1923, 6858, 1, -.93508, .86687, .58210, .86340, -2.18045, 2.15343];
 const c8Brakes: Part = ["Brake Lights", 108, 294, 4, -.802, .802, .742, .871, -2.164, -1.933];
 
 const parts = new Map<string, Part[]>([
   ["review-trueno-ae86-1985", [truenoBrakes]],
+  ["review-corvette-stingray-harlows", [torreyCover]],
   ["review-corvette-stingray-c8-2019", [
     ["Headlights", 246, 1164, 1, -.744, .744, .602, .645, 1.851, 1.885],
     c8Brakes,
@@ -159,15 +162,20 @@ export function measureReviewLamps(id: string, root: Object3D) {
   let headlights = 0, brakes = 0;
   for (const part of plan) {
     const mesh = found.get(part)![0], role = part[3];
-    const position = mesh.geometry.getAttribute("position"), index = mesh.geometry.index;
+    const position = mesh.geometry.getAttribute("position");
     matrix.multiplyMatrices(local, mesh.matrixWorld);
-    const selected = part === sportCover ? sportProjectors(mesh.geometry, matrix) : undefined;
-    if (part === sportCover && !selected) return;
+    const selected = part === sportCover ? sportProjectors(mesh.geometry, matrix) :
+      part === torreyCover ? torreyProjectors(mesh.geometry) : undefined;
+    if ((part === sportCover || part === torreyCover) && !selected) return;
+    // A selection already lists vertex IDs in triangle order.
+    const index = selected ? null : mesh.geometry.index;
     // Weld coincident vertices only within one primitive. In particular,
     // both Jeeps supply unindexed triangles, including the paired lamps.
     const welded = new Map<string, number>(), remap: number[] = [];
     for (let i = 0; i < (selected?.length ?? position.count); i++) {
       const { x, y, z } = point.fromBufferAttribute(position, selected?.[i] ?? i).applyMatrix4(matrix);
+      if (part === torreyCover && !(x > (i < 444 ? .626 : -.782) && x < (i < 444 ? .714 : -.694) &&
+          y > .629 && y < .682 && z > 1.853 && z < 1.894)) return;
       const high = part === c8Brakes && i < 24;
       if (!Number.isFinite(x + y + z) || (high ?
           Math.abs(x) > .283 || y < .847 || y > .874 || z > -2.122 : Math.abs(x) < .2)) return;
@@ -217,7 +225,8 @@ export function measureReviewLamps(id: string, root: Object3D) {
       indices.push(a, b, c);
       used++;
     }
-    if ((annulus && used !== 156) || (trueno && used !== 408)) return;
+    if ((annulus && used !== 156) || (trueno && used !== 408) ||
+        (part === torreyCover && used !== 296)) return;
     if (sides !== ((part[4] < 0 ? 1 : 0) | (part[5] > 0 ? 2 : 0))) return;
     if (role === 1) headlights += used;
     else brakes += used;

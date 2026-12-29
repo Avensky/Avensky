@@ -153,3 +153,59 @@ for (const variant of ["1985", "pandem-v1"]) test(`Trueno ${variant} draws cabin
   assert.equal(seat.material, trim);
   restore();
 });
+
+test("Torrey separates front buckets and covers, fits only the two projectors and restores both atlases", () => {
+  const id = "review-corvette-stingray-harlows", root = new Group();
+  const original = name => new MeshStandardMaterial({ name, transparent: true, depthWrite: false,
+    map: new Texture(), emissiveMap: new Texture(), normalMap: new Texture() });
+  const glass = original("Light_glass"), housing = original("Light"), turn = original("orange_glass");
+  const cover = piece("covers", glass, 1923, 6858), bucket = piece("lights", housing, 6304, 17268);
+  const marker = piece("turn", turn, 36, 96);
+  const g = cover.geometry, h = bucket.geometry;
+  const idx = g.index.array, p = g.attributes.position;
+  cover.rotation.x = Math.PI / 2;
+  cover.position.z = .00861;
+  for (let v=0;v<p.count;v++) p.setZ(v, -.7);
+  p.setXYZ(0, -.93508, -2.18906, -.8634);
+  p.setXYZ(205, .86687, 2.14482, -.58210);
+  idx.fill(205, 684, 6294);
+  for (const [first, last, v, x] of [[228,268,149,.64], [586,694,545,.64],
+    [712,752,623,-.76], [1070,1178,1019,-.76]]) {
+    p.setXYZ(v, x, 1.86, -.64);
+    p.setXYZ(v+1, x+.02, 1.86, -.64);
+    p.setXYZ(v+2, x, 1.86, -.67);
+    for (let t=first;t<last;t++) idx.set([v,v+1,v+2],3*t);
+  }
+  h.attributes.position.setY(1463, 1.8);
+  h.index.array.fill(1463, 3882, 17124);
+  root.add(cover, bucket, marker);
+  const measured = measureReviewLamps(id, root);
+  assert.equal(measured.headlights, 296);
+  assert.equal(measured.brakes, 0);
+  assert.equal(measured.geometry.index.count, 888);
+  measured.geometry.dispose();
+  const restore = prepareTrialSurfaces(id, root);
+  for (const [mesh, source, count] of [[cover,glass,5610], [bucket,housing,13242]]) {
+    assert.equal(mesh.material[0], source);
+    assert.equal(mesh.geometry.groups[1].count, count);
+    assert.ok(source.transparent && !source.depthWrite);
+  }
+  const front = bucket.material[1], lens = cover.material[1];
+  assert.ok(!front.transparent && front.depthWrite && front.depthTest);
+  for (const key of ["map","normalMap","emissiveMap"]) assert.equal(front[key], housing[key]);
+  assert.ok(lens.transparent && !lens.depthWrite && lens.userData.opticalCover);
+  assert.equal(lens.opacity, .14);
+  assert.equal(marker.material, turn);
+  restore();
+  assert.equal(cover.geometry, g);
+  assert.equal(bucket.geometry, h);
+  assert.equal(cover.material, glass);
+  assert.equal(bucket.material, housing);
+  idx[684] = 205;
+  assert.equal(measureReviewLamps(id, root), undefined);
+  idx[684] = 0;
+  const reset = prepareTrialSurfaces(id, root);
+  assert.equal(cover.material, glass);
+  assert.equal(cover.geometry, g);
+  reset();
+});
