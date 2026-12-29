@@ -5,7 +5,8 @@ import {readFile} from 'node:fs/promises';
 import catalog from '../scripts/pending-fleet.json' with {type:'json'};
 import {collectApprovedPrivateAssets,stagingRelease} from '../scripts/staging-release.mjs';
 import {VEHICLE_ASSETS} from '../src/vehicles/assetCatalog.ts';
-import {BoxGeometry, Group, Matrix4, Mesh} from 'three';
+import {BoxGeometry, Group, Matrix4, Mesh, Vector3} from 'three';
+import {createFrontRig} from '../src/vehicles/tools/bajaFrontRig.ts';
 import {normalizedWheels} from '../src/vehicles/tools/normalizedWheels.ts';
 import {stagingTestVehicles, stagingTestVehicle} from '../src/vehicles/stagingTestVehicles.ts';
 
@@ -166,4 +167,81 @@ test('Baja brakes steer intact on the upright while tires spin',()=>{
   other.updateMatrixWorld(true);
   normalizedWheels(other,{...vehicle,url:'/different.glb'},new Group());
   for(const name of names) assert.ok(other.getObjectByName(name));
+});
+
+test('front rig follows an offset hub without scaling links or accumulating pose changes',()=>{
+  const near=(a,b)=>assert.ok(a.distanceTo(b)<1e-9);
+  const limits={travel:[-.15,.12],yaw:[-.7,.55]};
+  for(const sign of [-1,1]){
+    const center=new Vector3(sign,.4,1.5);
+    const mounts=[.2,.5,.7].map(y=>({
+      inner:new Vector3(.2*sign,y,1.6),outer:new Vector3(.8*sign,y-.1,1.4),insertRadius:.01,
+    }));
+    const rig=createFrontRig(center,mounts,limits);
+    const delta=rig.carrier;
+    const I=new Matrix4();
+    let extended=false, retracted=false;
+    for(const yaw of [-.7,-.4,0,.25,.55]){
+      for(const travel of [-.15,-.05,0,.06,.12]){
+        assert.ok(rig.sample(travel,yaw));
+        assert.equal(rig.carrier,delta);
+        const moved=center.clone().setY(center.y+travel);
+        near(center.clone().applyMatrix4(delta),moved);
+        for(const [i,link] of rig.links.entries()){
+          const {inner,outer,insertRadius}=mounts[i];
+          const tip=outer.clone().sub(center).applyAxisAngle(new Vector3(0,1,0),yaw).add(moved);
+          const tail=inner.clone().applyMatrix4(link.motion);
+          near(outer.clone().applyMatrix4(link.motion),tip);
+          const axis=tip.clone().sub(inner).normalize();
+          near(tail,inner.clone().addScaledVector(axis,link.stroke));
+          assert.ok(Math.abs(tip.distanceTo(tail)-inner.distanceTo(outer))<1e-9);
+          assert.ok(Math.abs(link.motion.determinant()-1)<1e-9);
+          near(new Vector3().setFromMatrixScale(link.motion),new Vector3(1,1,1));
+          assert.equal(link.visible,link.stroke>0);
+          if(link.visible){
+            extended=true;
+            near(new Vector3(0,-.5,0).applyMatrix4(link.insert),inner.clone().addScaledVector(axis,-.003));
+            near(new Vector3(0,.5,0).applyMatrix4(link.insert),tail.clone().addScaledVector(axis,.005));
+            near(new Vector3().setFromMatrixScale(link.insert),
+              new Vector3(insertRadius,link.stroke+.008,insertRadius));
+          }else{
+            retracted ||= link.stroke<0;
+            assert.ok(link.insert.equals(I));
+          }
+        }
+      }
+    }
+    assert.ok(extended&&retracted);
+    const atRest=()=>assert.ok(rig.carrier.equals(I)&&rig.links.every(l=>
+      l.motion.equals(I)&&!l.visible&&l.insert.equals(I)&&l.stroke===0));
+    for(const [d,a] of [[NaN,0],[0,Infinity],[.13,0],[-.16,0],[0,-.71],[0,.56]]){
+      assert.ok(rig.sample(.12,.4));
+      assert.equal(rig.sample(d,a),false);
+      atRest();
+    }
+    assert.ok(rig.sample(-.15,-.7));
+    assert.ok(rig.sample(0,0));
+    atRest();
+  }
+});
+
+test('front rig rejects invalid mounts and rolls back the entire corner on a singular link',()=>{
+  const hub=new Vector3();
+  const limits={travel:[-.5,.5],yaw:[-1,1]};
+  const a={inner:new Vector3(),outer:new Vector3(1,0,0),insertRadius:.02};
+  const b={...a,outer:new Vector3(0,.25,0)};
+  for(const bad of [{...a,insertRadius:0},{...a,outer:hub},{...a,inner:new Vector3(NaN,0,0)}]){
+    assert.throws(()=>createFrontRig(hub,[bad],limits),RangeError);
+  }
+  assert.throws(()=>createFrontRig(hub,[a],{...limits,travel:[1,2]}),RangeError);
+  const rig=createFrontRig(hub,[a,b],limits);
+  b.outer.y=1;
+  for(const d of [-.25,-.5]){
+    assert.ok(rig.sample(.1,0));
+    assert.ok(rig.links[1].visible);
+    assert.ok(Number.isFinite(rig.links[1].insert.determinant()));
+    assert.equal(rig.sample(d,0),false);
+    assert.ok(rig.carrier.equals(new Matrix4()));
+    assert.ok(rig.links.every(l=>l.motion.equals(new Matrix4())&&!l.visible&&l.stroke===0));
+  }
 });
