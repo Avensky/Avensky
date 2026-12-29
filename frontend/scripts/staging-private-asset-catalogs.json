@@ -31,6 +31,7 @@
   "frontend/scripts/staging-fleet-driving.json",
   "frontend/scripts/staging-fleet-detail.json",
   "frontend/scripts/staging-fleet-road.json",
+  "frontend/scripts/staging-fleet-geometry.json",
   "frontend/scripts/staging-ib-coronado-race-room.json",
   "frontend/scripts/staging-ib-coronado-garage-room.json",
   "frontend/scripts/staging-point-loma-room.json",

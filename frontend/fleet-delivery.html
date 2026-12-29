@@ -11,7 +11,7 @@
     code{font-size:.85rem;overflow-wrap:anywhere;color:#c1d6e7}
     button{background:#b4e7fa;color:#14202b;border:0;border-radius:.5rem;padding:.7rem 1rem;font:inherit;cursor:pointer}
     button:disabled{opacity:.55;cursor:wait}
-    #ninja-result,#driving-result,#detail-result,#road-result,#images-result{white-space:pre-line}
+    #ninja-result,#driving-result,#detail-result,#road-result,#images-result,#geometry-result{white-space:pre-line}
     [data-state=pass]{color:#96e4af}[data-state=fail]{color:#ffb5a8}
   </style>
 </head>
@@ -28,6 +28,10 @@
   <p>Check all three levels for each aircraft. A successful run reads 35.83 MB and renders nine models in this tab.</p>
   <button id="aircraft" disabled>Check aircraft</button>
   <output id="flight" aria-live="polite"></output>
+  <h2>Lossless driving geometry</h2>
+  <p>Compare the Miata, both Model 3 variants and Tacoma TRD Pro with their originals. Check every geometry array, embedded image and three views per car. Reads 168.1 MB on demand.</p>
+  <button id="geometry-fleet" disabled>Compare driving geometry</button>
+  <output id="geometry-result" aria-live="polite"></output>
   <h2>Shared vehicle surfaces</h2>
   <p>Check the normal map shared by nine vehicles. Reads up to 136 MB, one vehicle at a time.</p>
   <button id="normals" disabled>Check shared image</button>
@@ -72,6 +76,8 @@
       const output = document.querySelector("#flight");
       const normals = document.querySelector("#normals");
       const normalResult = document.querySelector("#normal-result");
+      const geometry = document.querySelector("#geometry-fleet");
+      const geometryResult = document.querySelector("#geometry-result");
       const images = document.querySelector("#image-fleet");
       const imagesResult = document.querySelector("#images-result");
       const ninja = document.querySelector("#ninja");
@@ -84,9 +90,24 @@
       const roadResult = document.querySelector("#road-result");
       function pending(value) {
         coupe.disabled = value;
-        button.disabled = normals.disabled = ninja.disabled = driving.disabled = detail.disabled = road.disabled = images.disabled = value;
+        button.disabled = normals.disabled = ninja.disabled = driving.disabled = detail.disabled = road.disabled = images.disabled = geometry.disabled = value;
       }
       pending(false);
+      geometry.onclick = async () => {
+        pending(true);
+        geometryResult.dataset.state = "pending";
+        geometryResult.textContent = "Preparing geometry comparison…";
+        try {
+          const { inspectFleetGeometry } = await import("./src/assets/inspectFleetGeometry.ts");
+          const passed = await inspectFleetGeometry(commit, garage, line => { geometryResult.textContent = line; });
+          geometryResult.dataset.state = passed ? "pass" : "fail";
+        } catch {
+          geometryResult.dataset.state = "fail";
+          geometryResult.textContent = "Check your staging sign-in and reload in a desktop browser.";
+        } finally {
+          pending(false);
+        }
+      };
       images.onclick = async () => {
         pending(true);
         imagesResult.dataset.state = "pending";

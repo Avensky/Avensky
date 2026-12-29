@@ -1,0 +1,22 @@
+[
+  {
+    "url": "/models/staging-driving/miata-mx5-mx5-packed.glb",
+    "size": 27829120,
+    "sha256": "b07899b24c1fa80741006e02c1b019df82513ac30abb082f9bc1c61482dea6dd"
+  },
+  {
+    "url": "/models/staging-driving/model-3-realistic-graphics-packed.glb",
+    "size": 17920504,
+    "sha256": "67f87458b8e540e15152a0492d2aefe6f4dbba7c688835a92921889e35e33600"
+  },
+  {
+    "url": "/models/staging-driving/model-3-standard-source-packed.glb",
+    "size": 11677576,
+    "sha256": "b8dddd6bec624446714911a54d12e857dde3ad91a50b98772811edebc6634551"
+  },
+  {
+    "url": "/models/staging-driving/tacoma-trd-pro-2024-packed.glb",
+    "size": 13762736,
+    "sha256": "142bda459bac09a5640aaa2d9f9949d6136fb8a3d46740522a4e104c3248717b"
+  }
+]
