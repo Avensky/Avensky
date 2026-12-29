@@ -204,7 +204,7 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
       // Follow the simulated hub vertically even while leaning or on a bump.
       if (archiveSupra) pivot.position.y = samples[best].y + bodyOrigin;
       const steer = definition.steers ? (wheel.steer_angle ?? 0) : 0;
-      if (coast) {
+      if (coast && vehicle.motion === "ground") {
         // Keep the visual inside its tested travel without moving the body.
         const travel = samples[best].y + bodyOrigin - vehicle.wheelRadius;
         pivot.position.y = definition.center[1] + MathUtils.clamp(travel, -.055, .036);
