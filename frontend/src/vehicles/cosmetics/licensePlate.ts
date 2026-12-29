@@ -1,4 +1,5 @@
-import { CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type Object3D } from "three";
+import { discoverPlateMounts, type RegistrationMount } from "./plateDiscovery.ts";
+import { type Matrix4, CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type Object3D } from "three";
 import { plateHolders, registrationFace } from "./plateFits.ts";
 import { normalizePlate, type PlateStyle } from "./plateStyle.ts";
 
@@ -34,8 +35,24 @@ function drawPlate(ctx: CanvasRenderingContext2D, style: Required<PlateStyle>) {
   ctx.textAlign = "center";
   ctx.fillStyle = plateInk;
 
+  // Original split A marks flank the city header, outside the registration.
+  for (const x of [148,364]) {
+    ctx.beginPath();
+    ctx.moveTo(x - 15, 50);
+    ctx.lineTo(x - 1, 21);
+    ctx.lineTo(x + 3, 29);
+    ctx.lineTo(x - 7, 50);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x - 2, 43);
+    ctx.lineTo(x + 5, 32);
+    ctx.lineTo(x + 15, 50);
+    ctx.lineTo(x + 7, 50);
+    ctx.lineTo(x + 4, 43);
+    ctx.fill();
+  }
   ctx.font = "italic bold 44px Georgia, serif";
-  ctx.fillText("Avensky", 256, 53);
+  ctx.fillText("Avensky", 256, 53, 168);
   ctx.font = "bold 21px Arial, sans-serif";
   ctx.fillText("S A N   D I E G O", 256, 234);
   for (const x of [108, 404]) {
@@ -60,7 +77,7 @@ function drawPlate(ctx: CanvasRenderingContext2D, style: Required<PlateStyle>) {
   ctx.restore();
 }
 
-function faceGeometry(model: string, face: Face) {
+function faceGeometry(model: string, face: Face, toHost?: Matrix4) {
   const { x, y, z, width, height, slope, profile } = face;
   const side = Math.sign(z);
   const half = (profile?.length ?? 1) - 1;
@@ -77,6 +94,7 @@ function faceGeometry(model: string, face: Face) {
   if (model === "brz") geometry.translate(.000153, 0, .039132).rotateY(-Math.PI + .003444);
   if (model === "ae86") geometry.translate(0, .004961, 0);
   if (model === "supra") geometry.rotateX(-Math.PI / 2);
+  if (toHost) geometry.applyMatrix4(toHost);
   geometry.computeVertexNormals();
   return geometry;
 }
@@ -86,14 +104,26 @@ function faceGeometry(model: string, face: Face) {
 export function mountLicensePlate(root: Object3D, model: string, style?: PlateStyle) {
   const holders = plateHolders(model);
   if (!holders.length) return;
-  const plate = normalizePlate(style);
-  const mounts: { host: Mesh; face: Face }[] = [];
+  const mounts: RegistrationMount[] = [];
   for (const { mesh, vertices, indices, faces } of holders) {
     const host = root.getObjectByName(mesh);
     if (!(host instanceof Mesh) || host.geometry.attributes.position?.count !== vertices ||
         host.geometry.index?.count !== indices) return;
     for (const face of faces) mounts.push({ host, face });
   }
+  return installRegistration(mounts, model, style);
+}
+
+// Only for full-detail ground trials. A known topology mismatch must not
+// silently fall back to an inferred mount.
+export function mountTrialPlate(root: Object3D, model: string, style?: PlateStyle) {
+  if (plateHolders(model).length) return mountLicensePlate(root,model,style);
+  const { mounts } = discoverPlateMounts(root);
+  if (mounts.length) return installRegistration(mounts, model, style);
+}
+
+function installRegistration(mounts: RegistrationMount[], model: string, style?: PlateStyle) {
+  const plate = normalizePlate(style);
   const ctx = globalThis.document?.createElement("canvas").getContext("2d");
   if (!ctx) return;
   drawPlate(ctx, plate);
@@ -106,27 +136,27 @@ export function mountLicensePlate(root: Object3D, model: string, style?: PlateSt
   // Cover baked lettering as well as separate decals without hiding the
   // bumper or tailgate that may share their texture or draw call.
   const backing = new MeshStandardMaterial({color:0x23272c, roughness:.63, metalness:.26});
-  const meshes = mounts.map(({ host, face }) => {
-    const mesh = new Mesh(faceGeometry(model, registrationFace(face)), material);
+  const meshes = mounts.map(({ host, face, toHost }) => {
+    const mesh = new Mesh(faceGeometry(model, registrationFace(face), toHost), material);
     mesh.name = face.z < 0 ? "custom-rear-plate" : "custom-front-plate";
     host.add(mesh);
     return mesh;
   });
-  const masks = mounts.map(({host, face}) => {
+  const masks = mounts.map(({host, face, toHost}) => {
     const mask = new Mesh(faceGeometry(model, {
       ...face, z: face.z + Math.sign(face.z) * .7,
-    }), backing);
+    }, toHost), backing);
     mask.name = "registration-backing";
     host.add(mask);
     return mask;
   });
   // A rigid adapter supports the plate over a curved or narrower recess.
-  const supports = mounts.map(({host, face}) => {
+  const supports = mounts.map(({host, face, toHost}) => {
     const fit = registrationFace(face);
     const adapter = new Mesh(faceGeometry(model, {
       ...fit, width: fit.width + 4, height: fit.height + 4 / Math.hypot(1, fit.slope),
       z: fit.z - Math.sign(fit.z) * 1.1,
-    }), backing);
+    }, toHost), backing);
     adapter.name = "registration-adapter";
     host.add(adapter);
     return adapter;

@@ -1,3 +1,4 @@
+import { discoverPlateMounts } from "../../vehicles/cosmetics/plateDiscovery.ts";
 import { inspectCabin } from "./cabinVisibility.ts";
 import { airway, opticRole } from "../../vehicles/tools/vehicleOptics.ts";
 import { Group, Mesh, Box3, Vector3, MeshStandardMaterial, type Material } from "three";
@@ -105,6 +106,8 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
       } finally { reset(); }
       if([...original].some(([m,v])=>m.material!==v))throw Error("Paint restore failed");
     }
-    return {cabin:inspectCabin(root),exterior:exterior.report(),wheels:wheels.length,windows,paintedParts,finishes:Object.keys(finishes).length};
+    const { mounts,candidates }=row.kind==="Motorcycle" ? {mounts:[],candidates:0} : discoverPlateMounts(root);
+    const registration={candidates, fitted:mounts.length, review:row.kind!=="Motorcycle" && (!candidates||mounts.length!==candidates)};
+    return {registration,cabin:inspectCabin(root),exterior:exterior.report(),wheels:wheels.length,windows,paintedParts,finishes:Object.keys(finishes).length};
   } finally { release(); }
 }

@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { Box3, BufferGeometry, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from "three";
+import { Box3, BoxGeometry, PlaneGeometry, BufferGeometry, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from "three";
 import { roadModels } from "../scripts/garage-parts.mjs";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { plateHolders, registrationFace, plateSizeMm, supportsLicensePlate } from "../src/vehicles/cosmetics/plateFits.ts";
-import { mountLicensePlate } from "../src/vehicles/cosmetics/licensePlate.ts";
+import { mountLicensePlate, mountTrialPlate } from "../src/vehicles/cosmetics/licensePlate.ts";
 import { batchStaticVehicleMeshes } from "../src/vehicles/tools/staticVehicleBatches.ts";
 
 function stubCanvas(t) {
@@ -17,7 +17,7 @@ function stubCanvas(t) {
       assert.equal(name, "canvas");
       const canvas = {};
       canvas.getContext = () => ({
-        canvas, beginPath: noop, roundRect: noop, fillRect: noop, arc: noop, clearRect: noop,
+        canvas, moveTo: noop, lineTo: noop, beginPath: noop, roundRect: noop, fillRect: noop, arc: noop, clearRect: noop,
         clip: noop, fill: noop, stroke: noop, save: noop, restore: noop,
         createLinearGradient: () => ({ addColorStop: noop }),
         fillText(text) { calls.push([text, this.fillStyle]); },
@@ -169,3 +169,49 @@ for (const [model, path] of roadModels) {
     batches.dispose();
   });
 }
+
+test("a transformed independent registration can be covered without altering a shared bumper or lamp", t=>{
+  stubCanvas(t);
+  const scene=new Group(), car=new Group(), hatch=new Group();
+  scene.position.set(30,1,-2);
+  scene.scale.setScalar(.64);
+  scene.rotation.y=.45;
+  scene.add(car);
+  const body=new Mesh(new BoxGeometry(1.9,1.4,4),new MeshStandardMaterial());
+  car.add(body,hatch);
+  hatch.position.z=-2.02;
+  hatch.rotation.x=.1;
+  const donor=new Mesh(new PlaneGeometry(.51,.105),new MeshStandardMaterial({name:"ManufacturerPlateB_Material1"}));
+  donor.rotation.y=Math.PI;
+  hatch.add(donor);
+  const original=donor.material;
+  const cover=mountTrialPlate(car,"review-fixture");
+  assert.ok(cover);
+  const face=donor.getObjectByName("custom-rear-plate");
+  assert.ok(face);
+  assert.equal(donor.material,original);
+  const p=face.geometry.attributes.position;
+  const c=i=>new Vector3().fromBufferAttribute(p,i);
+  assert.ok(Math.abs(c(0).distanceTo(c(1))-.3048)<1e-6);
+  assert.ok(Math.abs(c(0).distanceTo(c(2))-.1524)<1e-6);
+  assert.equal(body.children.length,0);
+  cover.dispose();
+  assert.equal(donor.children.length,0);
+  for(const name of ["License Plate Lights","registration_plate_frame","plate_screw","brake_plate","plate background"]) {
+    donor.material.name=name;
+    assert.equal(mountTrialPlate(car,"review-fixture"),undefined);
+  }
+  donor.material.name="License Plate";
+  const trim=new Mesh(new BoxGeometry(.04,.12,.1),new MeshStandardMaterial());
+  trim.position.z=-2.05;car.add(trim);
+  assert.equal(mountTrialPlate(car,"review-fixture"),undefined,"blocked plate");
+  car.remove(trim);
+  donor.material=[original,new MeshStandardMaterial()];
+  assert.equal(mountTrialPlate(car,"review-fixture"),undefined,"shared primitive");
+  donor.material=original;
+  body.material.name="plate";
+  donor.visible=false;
+  assert.equal(mountTrialPlate(car,"review-fixture"),undefined,"entire body");
+  donor.visible=true;
+  assert.equal(mountTrialPlate(car,"brz"),undefined,"never override a topology mismatch");
+});

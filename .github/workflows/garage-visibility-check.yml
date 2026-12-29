@@ -27,7 +27,7 @@ jobs:
       - name: Parked car and selector
         if: always()
         working-directory: frontend
-        run: node --test --test-concurrency=1 tests/vehicle-browser-loading.test.mjs tests/garage-parked-vehicle.test.mjs tests/heroes-vehicle-loading.test.mjs
+        run: node --test --test-concurrency=1 tests/vehicle-browser-loading.test.mjs tests/garage-parked-vehicle.test.mjs tests/heroes-vehicle-loading.test.mjs tests/garage-style-ui.test.mjs
       - name: Typecheck
         if: always()
         working-directory: frontend

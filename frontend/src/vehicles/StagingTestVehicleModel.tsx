@@ -1,3 +1,4 @@
+import { mountTrialPlate } from "./cosmetics/licensePlate";
 import { seatSupra98Hub, supra98Ground } from "./tools/factoryWheelFit";
 import { fitWheelWells } from "./tools/wheelWell";
 import { normalizedWheels } from "./tools/normalizedWheels";
@@ -21,7 +22,7 @@ import { fitCabin } from "../game/preview/cabinMount";
 import { useConnectionView, useMotionView } from "../store/session/networkViews";
 import { useAssetGLTF } from "../assets/useAssetGLTF";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
-import type { StagingTestVehicle } from "./stagingTestVehicles";
+import { roadMetadata, type StagingTestVehicle } from "./stagingTestVehicles";
 import { prepareHarborRib } from "./harborRibModel";
 import { HAUL_TRUCK } from "./construction";
 import { prepareTatraBed, showTatraBed } from "./tatraBed";
@@ -125,6 +126,13 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
   useLayoutEffect(() => {
     if (vehicle.motion === "ground") return prepareTrialSurfaces(vehicle.id, root, steering);
   }, [root, steering, vehicle.id, vehicle.motion]);
+  const registration=useRef<ReturnType<typeof mountTrialPlate>>(undefined);
+  useLayoutEffect(() => {
+    if (vehicle.motion!=="ground" || fit || roadMetadata.get(vehicle.id)?.kind==="Motorcycle") return;
+    const installed = mountTrialPlate(root, vehicle.id);
+    registration.current = installed;
+    return () => { installed?.dispose(); registration.current = undefined; };
+  }, [root, vehicle.id, vehicle.motion, fit]);
   const patrol=usePatrolBar(root,vehicle.id);
   const local = useConnectionView(s=>!!s.playerId && s.playerId===entityId);
   useTrialPaint(root,local ? vehicle.id : "");
@@ -137,6 +145,7 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
     if (!body.current) return;
     body.current.visible = Boolean(pose);
     if (!pose) return roadParts?.reset();
+    registration.current?.setNight(Boolean(pose.vehicle_mask & VehicleFlags.HEADLIGHTS));
     patrol.current?.update(clock.elapsedTime,Boolean(pose.vehicle_mask & VehicleFlags.HEADLIGHTS),steadyPatrolLights());
     body.current.position.fromArray(pose.position);
     body.current.quaternion.fromArray(pose.rotation);

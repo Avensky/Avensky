@@ -1,4 +1,4 @@
-import { mountLicensePlate } from "../../vehicles/cosmetics/licensePlate";
+import { mountTrialPlate } from "../../vehicles/cosmetics/licensePlate";
 import { trialMirrors } from "./garageMirrors";
 import { suspensionRig } from "./suspensionRig";
 import { observeSuspension, suspensionView } from "./suspensionPreview";
@@ -123,7 +123,8 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
       ? prepareTrialSurfaces(vehicle.id, display.model) : undefined;
     const restoreMirrors = restoreSurfaces ? trialMirrors(display.model, vehicle.id) : undefined;
     const restoreAlloy = !illustrated ? garageAlloy(display.model,vehicle,road && road.kind!=="Motorcycle" ? cabin.current : undefined) : undefined;
-    const registration = display.archiveSupra ? mountLicensePlate(display.model, vehicle.id) : undefined;
+    const registration = !illustrated && vehicle.motion==="ground" && road?.kind!=="Motorcycle"
+      ? mountTrialPlate(display.model, vehicle.id) : undefined;
     const restoreLighting = prepareGaragePointLights(display.model, "vehicle");
     const restoreProjection = hologram ? projectShowroomModel(display.model) : undefined;
     return () => {

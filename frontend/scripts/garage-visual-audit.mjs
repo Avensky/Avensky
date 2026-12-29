@@ -32,6 +32,10 @@ for(const row of rows){
     result.sha256=hash;
     result.size=bytes.length;
     result.textures=textureReport(bytes);
+    const catalog=result.textures.exterior;
+    result.textures.exterior={status:catalog.status,unclassified:catalog.unclassified,
+      reviewCount:catalog.review.length,
+      counts:Object.fromEntries(Object.entries(catalog.parts).map(([name,ids])=>[name,ids.length]))};
     result.errors.push(...result.textures.problems);
     if(result.textures.missingUV.length || result.textures.unassigned)
       result.errors.push("Missing UVs or material assignments");
