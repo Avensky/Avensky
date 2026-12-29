@@ -208,6 +208,38 @@ test("manual garage controls share camera and park actions without confusing bra
       await act(async () => textKeyboard.setState({ session: null }));
       await key("KeyW", false); await act(async () => parking.getState().park());
     });
+
+    await t.test("on foot WASD, the left stick and touch move the actor and release cleanly", async () => {
+      const { GarageWalkControls } = await load("game/menus/GarageWalkControls.tsx");
+      const { bindWalker, walkInput } = await load("game/preview/garageWalkInput.ts");
+      const release = bindWalker(() => {});
+      try {
+        await act(async () => root.render(h(Fragment, null, h(Harness), h(GarageWalkControls))));
+        await poll();
+        const index = ui.getState().selectedMenuIndexById.main;
+        await key("KeyW"); await key("KeyD");
+        assert.ok(Math.abs(walkInput().x - Math.SQRT1_2) < .0001 && walkInput().y < 0);
+        assert.equal(ui.getState().selectedMenuIndexById.main, index);
+        await key("KeyW", false); await key("KeyD", false);
+        pad.axes[0] = 1;
+        await poll();
+        assert.equal(walkInput().x, 1);
+        assert.equal(ui.getState().selectedMenuIndexById.main, index);
+        pad.axes[0] = 0; await poll();
+        const padElement = document.querySelector(".garage-walk-pad");
+        const touch = type => {
+          const e = new window.Event(type, { bubbles:true });
+          Object.assign(e, { pointerId:8, button:0, clientX:30, clientY:0 });
+          padElement.dispatchEvent(e);
+        };
+        touch("pointerdown"); assert.equal(walkInput().x, 1);
+        touch("pointercancel"); assert.equal(walkInput().x, 0);
+        await key("KeyA");
+        await act(async () => window.dispatchEvent(new window.Event("blur")));
+        assert.deepEqual(walkInput(), { x:0, y:0 });
+        await key("KeyA", false);
+      } finally { release(); }
+    });
   } finally {
     if (root) await act(async () => root.unmount());
     await vite?.close(); dom.window.close();

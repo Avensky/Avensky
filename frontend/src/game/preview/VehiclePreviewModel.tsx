@@ -26,7 +26,7 @@ import {
   VEHICLE_MODEL_PATHS,
   type VehicleModelId,
 } from "../../vehicles/tools/vehicleModelPaths";
-import { fitPreviewToPlatform, measureDriverLean, measurePreviewBounds } from "./previewPlacement";
+import { fitPreviewToPlatform, previewShowroomBounds, measureDriverLean, measurePreviewBounds } from "./previewPlacement";
 import { PreviewContactShadow } from "./PreviewContactShadow";
 import { applyShowroomHighlights, applyShowroomPaint } from "./garageVehiclePaint";
 import { prepareGarageVehiclePaint } from "./garageVehiclePaint";
@@ -499,16 +499,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     return {position:new Vector3(0,station.roof-.12,station.seat[2]+.14),
       intensity:model==="sierra"?4.2:1.6,distance:1.85};
   },[station,model,details,inspectView,engineTab]);
-  const showroomBounds = useMemo(() => {
-    if (measurements.bounds.isEmpty()) return;
-    const { min, max } = measurements.bounds;
-    const { scale, position } = display;
-    // Some cars are centered on their wheels. Include mirrors and other off-center bodywork.
-    const x = Math.max(Math.abs(min.x * scale + position[0]), Math.abs(max.x * scale + position[0]));
-    const z = Math.max(Math.abs(min.z * scale + position[2]), Math.abs(max.z * scale + position[2]));
-    return { radius: Math.hypot(x, z), halfHeight: (max.y - min.y) * scale / 2,
-      centerY: (max.y + min.y) * scale / 2 + position[1] };
-  }, [measurements, display]);
+  const showroomBounds = useMemo(() => previewShowroomBounds(measurements, display), [measurements, display]);
   const driverScale = marine ? 1.35 : display.scale;
   const panels = useMemo(() => {
     const targets: NonNullable<VehiclePreviewDriverFit["panels"]> = {};

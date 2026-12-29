@@ -12,6 +12,7 @@ import { registerGarageMenuMarker } from "../preview/garageMenuMarkers";
 import { useGarageParking } from "../preview/garageParkingStore";
 import { stagingRoadViewRequested } from "../preview/garageBudget";
 import { useGarageParkingVehicle } from "../preview/garageParkingVehicle";
+import { GarageWalkControls } from "./GarageWalkControls";
 import { GarageDriveOverlay } from "./GarageDriveOverlay";
 import { GarageOrbitSurface } from "../preview/GarageOrbitSurface";
 import { createGarageStationNavigation } from "./garageStationNavigation";
@@ -62,6 +63,7 @@ function GarageStations() {
     return confirmedResume(view.world_resume, view.main_world_id, current?.map);
   });
 
+  const walkBlocked = useUIStore(state => !!state.overlay || state.isModeLoading);
   const selectedIndex = useUIStore(state => state.selectedMenuIndexById.main);
   const joining = useUIStore(state => state.mainWorldJoining);
   const error = useUIStore(state => state.mainWorldError);
@@ -75,6 +77,17 @@ function GarageStations() {
   if (stationNotice && stationNotice.index !== selectedIndex) setStationNotice(undefined);
   const showStationResult = useScreenNotice();
   const selectedStation = MAIN_MENU_ITEMS[selectedIndex];
+  useEffect(() => {
+    if (roadView || joining || loadedGarageWorkshop()) return;
+    // Warm only the shared station code. Each model still needs an explicit selection.
+    const warm = () => { void loadGarageWorkshop().catch(() => {}); };
+    if (window.requestIdleCallback) {
+      const handle = window.requestIdleCallback(warm, { timeout: 1800 });
+      return () => window.cancelIdleCallback?.(handle);
+    }
+    const handle = window.setTimeout(warm, 600);
+    return () => window.clearTimeout(handle);
+  }, [roadView, joining]);
   useEffect(() => {
     if (selectedStation?.id === "wardrobe" || selectedStation?.id === "vehicle")
       void loadGarageWorkshop().catch(() => {});
@@ -166,6 +179,7 @@ function GarageStations() {
       if (event.target instanceof HTMLElement) event.target.closest<HTMLElement>(".garage-station-button")?.focus({ preventScroll: true });
     }}>
     <GarageOrbitSurface />
+    {!roadView && !joining && !walkBlocked && <GarageWalkControls />}
     <GarageEntryHeader showBrand menu={{ busy: joining, onBack: back, onOpen: screen => {
       const ui=useUIStore.getState();
       if(screen==="character")ui.setScreen("heroes","character");

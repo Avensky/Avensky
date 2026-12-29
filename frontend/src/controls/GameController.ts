@@ -1,5 +1,6 @@
 import { activeMenuDevice, listenForMenuInput, reportMenuDevice } from "./activeMenuDevice";
 import { createMenuDirections, menuNeutral } from "./menuDirections";
+import { setWalkInput } from "../game/preview/garageWalkInput";
 import { readRosterSticks, releaseRosterSticks } from "../game/preview/rosterStickControls";
 import {barrageReady, requestTankBarrage} from "../combat/tankBarrage";
 import { hubMode, interactInHub, jumpInHub, releaseHubMove, setHubClimb, setHubMove, toggleHubRun, turnHubCamera } from "../game/hub/hubControls";
@@ -440,7 +441,10 @@ export function GameController() {
             navigationSticks = !readRosterSticks(axis(pad.axes[0], deadzone), axis(pad.axes[1], deadzone), turn, now);
           else {
             readRosterSticks(0, 0, turn, now);
-            navigationSticks = "stations";
+            const walking = !textOwnsPreview && !ui.mainWorldJoining && !ui.isModeLoading &&
+              setWalkInput("stick", axis(pad.axes[0], deadzone), axis(pad.axes[1], deadzone));
+            if (!walking) setWalkInput("stick", 0, 0);
+            navigationSticks = walking ? false : "stations";
           }
         } else releaseRosterSticks();
         // The current wheel owns directional aiming; Actions and Map keep the

@@ -115,6 +115,18 @@ export function measureDriverLean(root: Object3D, across: number, floor: number,
 // accounting for the preview's 90-degree vehicle heading. All models use the
 // same factor so their original relative sizes are retained.
 // Keep the floor contact and its shadow separate from this visual scale.
+export function previewShowroomBounds(measurements: ReturnType<typeof measurePreviewBounds>,
+  display: ReturnType<typeof fitPreviewToPlatform>) {
+  if (measurements.bounds.isEmpty()) return;
+  const { min, max } = measurements.bounds;
+  const { scale, position } = display;
+  // Some cars are centered on their wheels. Include mirrors and other off-center bodywork.
+  const x = Math.max(Math.abs(min.x * scale + position[0]), Math.abs(max.x * scale + position[0]));
+  const z = Math.max(Math.abs(min.z * scale + position[2]), Math.abs(max.z * scale + position[2]));
+  return { radius: Math.hypot(x, z), halfHeight: (max.y - min.y) * scale / 2,
+    centerY: (max.y + min.y) * scale / 2 + position[1] };
+}
+
 export function fitPreviewToPlatform({ bounds, support, centering, marine }: ReturnType<typeof measurePreviewBounds>, platform: readonly [number, number]) {
   if (bounds.isEmpty()) return { scale: 1, position: [0, 0, 0] as [number, number, number], footprint: [2, 4] as [number, number], shadowOffset: [0, 0] as [number, number] };
   const center = centering.getCenter(new Vector3());

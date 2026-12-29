@@ -12,6 +12,8 @@ import { usePersonalGarage } from "../../store/social/personalGarage";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
 import { garageRoomEditorCamera } from "./garageRoomEditorCamera";
 import { garageStationAnchor } from "./garageMenuLandmarks";
+import { newGarageWalker, WalkContext, type GarageWalker } from "./garageWalkInput";
+import { useGarageWalk } from "./useGarageWalk";
 import { garageMenuCamera } from "./garageMenuCamera";
 import { boardingCamera, departureCamera, insideDepartureCar } from "./garageBoarding";
 import { useGarageParkingVehicle } from "./garageParkingVehicle";
@@ -66,8 +68,9 @@ function bindActorInput(shot: ActorShot, actor: NonNullable<ActorShot["actor"]>)
   return () => { if (shot.actor === actor) delete shot.actor; };
 }
 
-function RosterActor({ choice, mode, creatorFrame, creatorEmotes, shot }: GarageCharacterSelection & { shot: ActorShot }) {
+function RosterActor({ choice, mode, creatorFrame, creatorEmotes, shot, walker }: GarageCharacterSelection & { shot: ActorShot; walker?: GarageWalker }) {
   const pivot = useRef<Group>(null);
+  useGarageWalk(pivot, walker);
   const actorAsset = useMemo(() => ({ rigId: choice.id, available: undefined as boolean | undefined }), [choice.id]);
   const portraitRig = useRef<{ shot: ActorShot; id: string; head: Object3D; waist: Object3D; eyes: boolean } | null>(null);
   const portraitPoints = useMemo(() => ({ position: new Vector3(), waist: new Vector3(), forward: new Vector3() }), []);
@@ -115,6 +118,9 @@ function RosterActor({ choice, mode, creatorFrame, creatorEmotes, shot }: Garage
         if (!rect.width || !rect.height || !pivot.current || useGarageParking.getState().departurePhase) return false;
         xy.set(2 * (clientX - rect.left) / rect.width - 1, 1 - 2 * (clientY - rect.top) / rect.height);
         ray.setFromCamera(xy, camera);
+        const { x, z } = pivot.current.position;
+        nearActor.min.set(x - .75, -.1, z - .75);
+        nearActor.max.set(x + .75, 2.05, z + .75);
         if (!ray.ray.intersectsBox(nearActor)) return false;
         // Test actual visible outfit geometry once on press. Captured moves use only their X delta.
         const actor = pivot.current.getObjectByName("garage-driver");
@@ -130,8 +136,10 @@ function RosterActor({ choice, mode, creatorFrame, creatorEmotes, shot }: Garage
     <PreviewContactShadow footprint={[.52, .46]} />
     <AssetBoundary resetKey={choice.id} fallback={<UnavailableRosterActor settled={settled} />}>
       <GarageIdleAnimation.Provider value={mode === "main" ? notifyGarageIdleAnimation : null}>
+        <WalkContext.Provider value={walker ?? null}>
         <Suspense fallback={null}><GarageDriver choice={choice} upright rosterPreview creatorEmotes={creatorEmotes}
           onSettled={settled} /></Suspense>
+        </WalkContext.Provider>
       </GarageIdleAnimation.Provider>
     </AssetBoundary>
   </group>;
@@ -152,6 +160,8 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes,
     const profile = s.view?.profile;
     return profile ? JSON.stringify([profile.id, profile.active_character_id]) : "local";
   });
+  const walker = useMemo(() => mode === "main" ? newGarageWalker(ROSTER_HEADING, parkingKey) : undefined,
+    [mode, parkingKey]);
   const station = useUIStore(state => mode === "main"
     ? MAIN_MENU_ITEMS[state.selectedMenuIndexById.main]?.id ?? "enter_world" : undefined);
   const roomEditorOpen = useGarageEditor(s => mode === "main" && s.page === "room");
@@ -168,12 +178,12 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes,
     if (departureView === "chase") return garageParkingCamera();
     if (departureView) return boardingCamera(model, departureView === "still");
     if (roomEditorOpen) return garageRoomEditorCamera(editorFrame);
-    if (station) return garageMenuCamera(station, garageStationAnchor(station, stationPose, garageParkingPose));
+    if (station) return garageMenuCamera(station, garageStationAnchor(station, stationPose, garageParkingPose), walker);
     return Object.assign(rosterCamera(mode === "main" ? "roster" : mode, creatorFrame), { rigId: creatorRig });
-  }, [departureView, driving, model, roomEditorOpen, editorFrame, mode, station, stationPose, creatorFrame, creatorRig]);
+  }, [departureView, driving, model, roomEditorOpen, editorFrame, mode, station, stationPose, creatorFrame, creatorRig, walker]);
   useLayoutEffect(() => {
     setGaragePreview({ shot, loadBayDetail: mode === "main" || homeVisit, demand: true, shadows: false, contents: <>
-      {choice && !driving && !roomEditorOpen && <RosterActor shot={shot} choice={choice} mode={mode} creatorFrame={creatorFrame} creatorEmotes={creatorEmotes} />}
+      {choice && !driving && !roomEditorOpen && <RosterActor walker={walker} shot={shot} choice={choice} mode={mode} creatorFrame={creatorFrame} creatorEmotes={creatorEmotes} />}
       {(mode === "main" || homeVisit) && <GarageMenuFurnishings />}
       {mode === "main" && <>
         {departure && <AssetBoundary resetKey={parkingKey} fallback={<UnavailableBoarding />}>
@@ -186,7 +196,7 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes,
         {!driving && !departure && !roomEditorOpen && <GarageMenuMarkers />}
       </>}
     </> });
-  }, [choice, mode, creatorFrame, creatorEmotes, shot, driving, rolling, departure, departureView, reduced, model, roomEditorOpen, parkingKey, homeVisit]);
+  }, [choice, mode, creatorFrame, creatorEmotes, shot, driving, rolling, departure, departureView, reduced, model, roomEditorOpen, parkingKey, homeVisit, walker]);
   // Reframe the same actor when switching panels. Release the scene only on leaving this preview.
   useLayoutEffect(() => () => setGaragePreview(null), []);
   useLayoutEffect(() => {

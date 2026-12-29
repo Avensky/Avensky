@@ -1,3 +1,5 @@
+import { setWalkInput } from "./garageWalkInput.ts";
+
 type Control = (x: number, y: number, turn: number, elapsed: number) => void;
 let controls: Control | undefined;
 let lastPoll = 0;
@@ -12,6 +14,7 @@ export function bindRosterSticks(control: Control) {
 }
 
 export function releaseRosterSticks() {
+  setWalkInput("stick", 0, 0);
   if (lastPoll) controls?.(0, 0, 0, 0);
   lastPoll = 0;
 }
