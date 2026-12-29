@@ -116,3 +116,26 @@
     z-index: 4;
   }
 }
+
+.city-streets .map-full .gps-controls [data-bay-loop],
+.city-streets .map-full .gps-controls [data-loop-direction] {
+  flex-basis: 78px;
+  padding-inline: 3px;
+  white-space: nowrap;
+  color: #ffd07a;
+}
+.city-streets .map-full .gps-status.city-loop-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 10px;
+  flex-shrink: 0;
+  height: auto;
+  white-space: normal;
+  font: 600 12px/1.4 system-ui, sans-serif;
+  text-transform: none;
+  letter-spacing: normal;
+  color: #e3f3fa;
+}
+.city-loop-key strong, .city-loop-key b { color: #ffd07a; }
+.city-loop-key span { white-space: nowrap; }

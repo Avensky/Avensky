@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { act, createElement, Suspense } from "react";
 import { JSDOM } from "jsdom";
 import { createServer } from "vite";
-import { normalizedRoad, roadMetadata } from "../src/vehicles/stagingTestVehicles.ts";
+import { normalizedRoad, roadMetadata, stagingTestVehicle } from "../src/vehicles/stagingTestVehicles.ts";
 
 const id = "b".repeat(64);
 const ninja = normalizedRoad.find(v => v.id === "review-kawasaki-ninja-cyberpunk");
@@ -46,6 +46,7 @@ async function fixture(t, urls) {
   t.after(() => vite.close());
   return {
     ...await vite.ssrLoadModule("/src/vehicles/DrivingModel.tsx"),
+    ...await vite.ssrLoadModule("/src/vehicles/drivingModelUrl.ts"),
     loader: await vite.ssrLoadModule("virtual:driving-loader"),
   };
 }
@@ -59,6 +60,7 @@ test("driving keeps original URLs offline and when either required release entry
 
 test("only the network Ninja opts into 2K and the original loads solely on failure", async t => {
   const { DrivingModel, drivingModelUrl, loader } = await fixture(t, [source, driving]);
+  assert.equal(drivingModelUrl(stagingTestVehicle(ninja.id)), driving);
   for (const row of normalizedRoad) assert.equal(drivingModelUrl(row), row === ninja ? driving : row.url);
   assert.equal(drivingModelUrl({ ...ninja, id: "another" }), source);
   assert.equal(drivingModelUrl({ ...ninja, url: "/other.glb" }), "/other.glb");

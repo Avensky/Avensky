@@ -1,3 +1,4 @@
+import { loopDistricts } from "./bayLoopStops.mjs";
 import { selectSurfacePin } from "../../world/regionalSurface.ts";
 import type { MapSnapshot } from "../../store/world/worldStore";
 
@@ -54,13 +55,55 @@ export function closestStops(stops: CityStop[], from: CityPoint) {
   return [...stops].sort((a,b) => distance(a) - distance(b));
 }
 
+// Keep the observed pavement separate from the suggested landmark order.
+// A scanline contains no lane direction, elevation or junction connectivity.
+export type BayDistrict = CityMark & { reverse?: string; dx: number; dy: number; pavement: string };
+
+function collectBayDistricts() {
+  const found = loopDistricts.map(() => ({ distance: Infinity, x: 0, z: 0, pavement: "" }));
+  return {
+    span(x: number, z: number, length: number, step: number) {
+      for (let i = 0; i < loopDistricts.length; ++i) {
+        const center = loopDistricts[i], mark = found[i];
+        if (Math.abs(z - center.z) > 600 || x > center.x + 600 || x + length < center.x - 600) continue;
+        // Pick a real cell centre. Tint only the local part of this same
+        // server-supplied run, keeping gaps between disjoint spans intact.
+        const at = Math.max(x, Math.min(x + length - step, Math.floor(center.x / step) * step)) + step / 2;
+        const distance = Math.hypot(at - center.x, z - center.z);
+        if (distance > 600) continue;
+        if (distance < mark.distance) { mark.x = at; mark.z = z; mark.distance = distance; }
+        const left = Math.max(x, Math.floor((center.x - 600) / step) * step);
+        const right = Math.min(x + length, Math.ceil((center.x + 600) / step) * step);
+        mark.pavement += "M" + left + " " + z + "h" + (right - left);
+      }
+    },
+    finish(): BayDistrict[] | undefined {
+      if (found.some(mark => !mark.pavement)) return;
+      return loopDistricts.map((district, i) => ({ ...district, x: found[i].x, z: found[i].z, pavement: found[i].pavement }));
+    },
+  };
+}
+
+export function bayLoopOrder(districts: BayDistrict[], reverse: boolean) {
+  if (!reverse || !districts.length) return districts;
+  return [districts[0], ...districts.slice(1).reverse()].map(p => ({ ...p, name: p.reverse ?? p.name }));
+}
+
+export function bayLoopView(districts: BayDistrict[], aspect: number) {
+  const xs = districts.map(p => p.x), zs = districts.map(p => p.z);
+  const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...zs), bottom = Math.max(...zs);
+  return { x: (left + right) / 2, z: (top + bottom) / 2,
+    range: cityFit(right - left + 2500, bottom - top + 2600, aspect) };
+}
+
 // Only world-space footprint spans, never a routing graph. Group scanlines
 // into stable 1 km strips so the dashboard can cull the rest of the city.
-export function decodeCityChart(value: unknown) {
+export function decodeCityChart(value: unknown, includeBay = false) {
   if (!Array.isArray(value) || value.length !== 2 || ![2, 4, 8, 16, 32, 64].includes(value[0])) return null;
   const [step, spans] = value as [number, unknown];
   if (typeof spans !== "string" || spans.length > 512 * 1024 || !spans.endsWith(";")) return null;
   const paths = new Map<number, string[]>();
+  const bay = includeBay ? collectBayDistricts() : undefined;
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (const run of spans.slice(0, -1).split(";")) {
     if (!/^-?\d{1,7},-?\d{1,7},[1-9]\d{0,6}$/.test(run)) return null;
@@ -72,10 +115,12 @@ export function decodeCityChart(value: unknown) {
     const path = paths.get(key) ?? [];
     path.push("M" + x + " " + (z + step / 2) + "h" + dx);
     paths.set(key, path);
+    bay?.span(x, z + step / 2, dx, step);
   }
   return {
     x: (minX + maxX) / 2, z: (minZ + maxZ) / 2,
     width: maxX - minX, depth: maxZ - minZ,
+    bay: bay?.finish(),
     range: Math.max(600, Math.max(maxX - minX, maxZ - minZ) * 1.12),
     step, strips: [...paths].map(([z, lines]) => ({ z, d: lines.join("") })),
   };
@@ -102,7 +147,9 @@ export function admittedCityChart(data: Record<string, unknown>, world: number, 
   const native = data.native as Record<string, unknown> | undefined;
   if (data.world_id !== world || data.map_revision !== revision || data.map !== "binational_practice" ||
     native?.source !== "regional_mixed" || native.halted !== false) return null;
-  return decodeCityChart(data.road_overview);
+  const bay = revision === loganRevision && data.main_world_id === world &&
+    typeof data.profile_id === "string" && data.profile_id.length > 0;
+  return decodeCityChart(data.road_overview, bay);
 }
 
 export function relativePosition(from: CityPoint, to: CityPoint, mile: boolean) {

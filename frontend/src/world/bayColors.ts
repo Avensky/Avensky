@@ -1,0 +1,7 @@
+// Additional materials for both regional cameras, starting at layer 7.
+// Keep the six surface, paint and coastal layers stable.
+export const bayColors = [
+  0xc1b6a3, 0x71818b, 0x517b93, 0xe6d6bb, 0xab5a40, 0x527444,
+  0x795039, 0x308492, 0x293b49, 0xe1a541, 0xe4e8df,
+  0x248962, 0x678245, 0x606b69, 0xffeab1, 0xbe4551, 0x3baebc, 0x776599,
+] as const;

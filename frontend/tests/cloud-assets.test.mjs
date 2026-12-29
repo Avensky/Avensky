@@ -547,3 +547,44 @@ test("fleet delivery probes verify active revision, ranges, full digest, and rej
   await assert.rejects(verifyStagingGlb(pin, id, requestFor("partial")), /Full request/);
   await assert.rejects(verifyStagingGlb(pin, id, requestFor("corrupt")), /SHA-256/);
 });
+
+test("the Ninja driving model is independently pinned and the 4K fleet source remains selected", () => {
+  const release = stagingRelease();
+  const source = JSON.parse(readFileSync(new URL("../scripts/pending-fleet.json", import.meta.url), "utf8"))
+    .find(row => row.id === "review-kawasaki-ninja-cyberpunk");
+  const models = JSON.parse(readFileSync(new URL("../scripts/staging-ninja-drive.json", import.meta.url), "utf8"));
+  assert.equal(models.length, 1);
+  const drive = models[0];
+  assert.equal(source.url, "/models/staging-evaluation/vehicles/normalized/kawasaki-ninja-cyberpunk.glb");
+  assert.equal(drive.url, "/models/staging-driving/kawasaki-ninja-cyberpunk-2k.glb");
+  assert.deepEqual(release.assets[source.url], {
+    size: 141501840, sha256: "91aa141131eb53269b8aa7931f9860fe821a9a5024a636e7424f1e50ad9de7a9",
+  });
+  assert.deepEqual(release.assets[drive.url], {
+    size: 49684852, sha256: "cba431add890a0ae5befd1c30199053575ff9fa71d1bc9893f2ebed20482e512",
+  });
+  assert.notEqual(drive.sha256, source.sha256);
+  assert.ok(drive.size < source.size);
+});
+
+test("Ninja frame comparison measures visible pixels, including alpha and silhouette changes", async () => {
+  const { compareNinjaFrames } = await import("../src/assets/inspectNinjaDrive.ts");
+  function frame(value, alpha) {
+    const pixels = new Uint8Array(400);
+    pixels.set([value, value, value, alpha]);
+    return pixels;
+  }
+  const source = frame(40, 255);
+  assert.deepEqual(compareNinjaFrames(source, frame(44, 253)), {
+    source: 1, drive: 1, colorError: 4, alphaError: 2, maskError: 0, pass: true,
+  });
+  assert.equal(compareNinjaFrames(source, frame(45, 255)).pass, false);
+  assert.equal(compareNinjaFrames(source, frame(40, 252)).pass, false);
+  const missing = frame(40, 255);
+  missing.set([0, 0, 0, 1], 4);
+  const result = compareNinjaFrames(missing, source);
+  assert.equal(result.maskError, .5);
+  assert.equal(result.pass, false);
+  assert.throws(() => compareNinjaFrames(source, frame(0, 0)), /Empty frame/);
+  assert.throws(() => compareNinjaFrames(source, new Uint8Array(4)), /dimensions/);
+});

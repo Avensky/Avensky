@@ -5,12 +5,14 @@ type Layer = { layer: number; geometry: BufferGeometry };
 
 // A shared, nonuniform lattice keeps the near and distant faces watertight.
 // The caller snaps both coordinates to 64 m, a multiple of every interval.
-function axis(center: number, distant: boolean) {
+function axis(center: number, distant: boolean, skyline: boolean) {
   const half = [];
   for (let r = 0; r < (distant ? 2048 : 160); ) {
     r += r < 320 ? 8 : r < 512 ? 16 : r < 1024 ? 32 : 64;
     half.push(r);
   }
+  // Four outer rings reach the opposite shore at low detail from the bridge.
+  if (distant && skyline) half.push(2304,2560,2816,3072);
   return [...half.map(r => center - r).reverse(), center, ...half.map(r => center + r)];
 }
 
@@ -120,8 +122,8 @@ function surface(layer: number, points: Float32Array, indices: Uint16Array) {
 }
 
 /** Visual infill only. Inputs are borrowed and never mutated. The caller owns the returned geometry. */
-export function buildBackdrop(x: number, z: number, sectors: Iterable<Layer[]>, distant: boolean): Layer[] {
-  const xs = axis(x, distant), zs = axis(z, distant), n = xs.length;
+export function buildBackdrop(x: number, z: number, sectors: Iterable<Layer[]>, distant: boolean, skyline = false): Layer[] {
+  const xs = axis(x, distant, skyline), zs = axis(z, distant, skyline), n = xs.length;
   const heights = new Float32Array(n * n);
   const caps = new Float32Array(n * n).fill(Infinity);
   const anchors = new Float32Array(n * n).fill(Infinity);
@@ -136,7 +138,7 @@ export function buildBackdrop(x: number, z: number, sectors: Iterable<Layer[]>, 
   blend(xs, zs, heights, caps, anchors);
 
   const points = new Float32Array(n * n * 3);
-  // The largest lattice has 169² vertices, so 16-bit indices suffice.
+  // The largest lattice has 177² vertices, so 16-bit indices suffice.
   const land = new Uint16Array((n - 1) * (n - 1) * 6);
   let sea: Uint16Array | undefined;
   let dryCount = 0, wetCount = 0;
@@ -166,4 +168,19 @@ export function buildBackdrop(x: number, z: number, sectors: Iterable<Layer[]>, 
     result.push(surface(6, water, sea.subarray(0, wetCount)));
   }
   return result;
+}
+
+// Interpolate the exact two triangles rendered in a relief cell. Avoid
+// indexing 60,000 faces on every camera move to ground a handful of lots.
+export function reliefSampler(geometry: BufferGeometry) {
+  const p = geometry.getAttribute("position"), n = Math.sqrt(p.count);
+  const xs = Array.from({length:n},(_,i)=>p.getX(i));
+  const zs = Array.from({length:n},(_,i)=>p.getZ(i*n));
+  return (x:number,z:number) => {
+    if (x<xs[0] || z<zs[0] || x>xs[n-1] || z>zs[n-1]) return NaN;
+    const i=cell(xs,x), j=cell(zs,z), a=i+j*n;
+    const u=(x-xs[i])/(xs[i+1]-xs[i]), v=(z-zs[j])/(zs[j+1]-zs[j]);
+    return u+v <= 1 ? (1-u-v)*p.getY(a)+u*p.getY(a+1)+v*p.getY(a+n)
+      : (u+v-1)*p.getY(a+n+1)+(1-u)*p.getY(a+n)+(1-v)*p.getY(a+1);
+  };
 }
