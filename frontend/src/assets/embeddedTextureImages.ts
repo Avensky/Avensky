@@ -3,6 +3,8 @@ import type { GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 
 import { installFleetImageReuse } from "./fleetSharedImages.ts";
 import { installFleetNormalReuse } from "./fleetNormalImage.ts";
+import { orderModel3Materials } from "./model3MaterialOrder.ts";
+import { assetReleaseId } from "./runtimeAssets.ts";
 import { prepareRoadTextureSources } from "./roadTextureSources.ts";
 
 type ImageParser = Pick<GLTFParser, "json" | "textureLoader" | "loadImageSource" | "associations" | "getDependency"> & {
@@ -38,6 +40,7 @@ function imagePlugin(parser: ImageParser, share: boolean) {
       }
       installFleetNormalReuse(parser);
       if (share) installFleetImageReuse(parser);
+      orderModel3Materials(parser, assetReleaseId);
       if (road) {
         const load = parser.loadImageSource.bind(parser);
         parser.loadImageSource = (index, loader) => {

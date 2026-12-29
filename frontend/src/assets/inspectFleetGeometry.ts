@@ -1,4 +1,4 @@
-import { Group, Mesh, MeshStandardMaterial, WebGLRenderer } from "three";
+import { DoubleSide, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3, WebGLRenderer } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import packed from "../../scripts/staging-fleet-geometry.json" with { type: "json" };
 import { disposeVehicleAsset } from "../game/preview/disposeVehicleAsset.ts";
@@ -39,6 +39,57 @@ function checkTacomaOptics(scene: Group, id: string) {
   }
 }
 
+function checkModel3Glazing(scene: Group, id: string) {
+  const restore = prepareTrialSurfaces(id, scene);
+  const glazing: Mesh[] = [];
+  let roof = 0, windows = 0, mirrors = 0;
+  try {
+    scene.updateMatrixWorld(true);
+    scene.traverse(mesh => {
+      if (!(mesh instanceof Mesh)) return;
+      const multiple = Array.isArray(mesh.material);
+      const slots = multiple ? mesh.material : [mesh.material];
+      for (const [slot, m] of slots.entries()) {
+        if (m.userData.cabinWindow || m.userData.opaqueRoof) {
+          if (!glazing.includes(mesh)) glazing.push(mesh);
+          ensure(mesh.visible && m.visible && m.side === DoubleSide, "Hidden glazing");
+        }
+        if (m.userData.cabinWindow) {
+          ensure(m.transparent && !m.depthWrite && m.opacity > 0 && m.opacity < 1, "Opaque Model 3 window");
+          windows++;
+        }
+        if (!m.userData.opaqueRoof && !m.userData.mirrorFace) continue;
+        ensure(m instanceof MeshStandardMaterial && !m.userData.cabinWindow && !m.transparent && m.depthWrite &&
+          m.opacity === 1 && !m.alphaMap && m.visible && mesh.visible, "Unexpected Model 3 transparency");
+        if (m.userData.mirrorFace) {
+          ensure(m.metalness >= .9 && m.roughness <= .08, "Dull Model 3 mirror");
+          mirrors++;
+        } else {
+          roof += (multiple ? mesh.geometry.groups[slot].count : mesh.geometry.index.count) / 3;
+        }
+      }
+    });
+    ensure(roof === 3120 && mirrors === 3 && windows === (id.endsWith("standard-source") ? 8 : 7),
+      "Model 3 roof triangles " + roof + " · windows " + windows + " · mirrors " + mirrors);
+    // Probe above both rows of seats from inside and outside. The same
+    // rays through the windshield and backlight must hit tintable glass.
+    const ray = new Raycaster();
+    for (const x of [-.28, .28]) for (const z of [0, -.93, .7, -1.76]) {
+      const solid = z === 0 || z === -.93;
+      for (const direction of [1, -1]) {
+        ray.set(new Vector3(x, direction === 1 ? .74 : 2, z), new Vector3(0, direction, 0));
+        const hit = ray.intersectObjects(glazing, false)[0];
+        ensure(hit?.object instanceof Mesh && hit.face, "Missing Model 3 pane at " + z);
+        const surface = hit.object.material;
+        const m = Array.isArray(surface) ? surface[hit.face.materialIndex] : surface;
+        ensure(solid ? m.userData.opaqueRoof : m.userData.cabinWindow, "Wrong Model 3 surface at " + z);
+      }
+    }
+  } finally {
+    restore();
+  }
+}
+
 type Model = Awaited<ReturnType<typeof fetchFleetModel>>;
 async function capture(model: Model, vehicle: StagingTestVehicle, renderer: WebGLRenderer) {
   const { bytes, url } = model;
@@ -48,6 +99,7 @@ async function capture(model: Model, vehicle: StagingTestVehicle, renderer: WebG
   rig.add(scene);
   let lamps: Parameters<typeof renderFleetViews>[6];
   try {
+    if (vehicle.id.startsWith("review-model-3-")) checkModel3Glazing(scene, vehicle.id);
     if (vehicle.id === "review-tacoma-trd-pro-2024") {
       checkTacomaOptics(scene, vehicle.id);
       const audit = auditReviewLamps(vehicle.id, scene);
@@ -116,6 +168,7 @@ export async function inspectFleetGeometry(commit: string, garage: string, updat
         const lit = Math.min(before.lampPixels, after.lampPixels);
         lines.push(label + "Pass · 3 identical views · " + proof.narrowed + " narrower index arrays · " +
           proof.images + " original images · " + (reduction / 1e6).toFixed(2) + " MB saved" +
+          (item.id.startsWith("review-model-3-") ? " · Solid roof both sides · transparent windows · 3 reflective faces" : "") +
           (lit ? " · Headlights and brakes ≥" + lit + " px/side" : ""));
         passed++;
         saved += reduction;
