@@ -35,5 +35,6 @@
   "frontend/scripts/staging-migrated-vehicles.json",
   "frontend/scripts/staging-migrated-wardrobe-wave1.json",
   "frontend/scripts/staging-migrated-wardrobe-wave2.json",
-  "frontend/scripts/staging-migrated-roads-wave1.json"
+  "frontend/scripts/staging-migrated-roads-wave1.json",
+  "frontend/scripts/staging-migrated-roads-wave2.json"
 ]
