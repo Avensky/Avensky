@@ -5,7 +5,8 @@ import {readFile} from 'node:fs/promises';
 import catalog from '../scripts/pending-fleet.json' with {type:'json'};
 import {collectApprovedPrivateAssets,stagingRelease} from '../scripts/staging-release.mjs';
 import {VEHICLE_ASSETS} from '../src/vehicles/assetCatalog.ts';
-import {BoxGeometry, Group, Matrix4, Mesh, Vector3} from 'three';
+import {BoxGeometry, Euler, Group, Matrix4, Mesh, Quaternion, Vector3} from 'three';
+import {createWheelPoseSolver} from '../src/vehicles/tools/bajaWheelPose.ts';
 import {createFrontRig,createStrokeSection} from '../src/vehicles/tools/bajaFrontRig.ts';
 import {normalizedWheels} from '../src/vehicles/tools/normalizedWheels.ts';
 import {stagingTestVehicles, stagingTestVehicle} from '../src/vehicles/stagingTestVehicles.ts';
@@ -312,4 +313,144 @@ test('a collapsed working span restores every link, including previously sampled
     assert.equal(damper.sample(v(y)),false);
     assert.ok(damper.anchored.equals(I)&&damper.movingEnd.equals(I));
   }
+});
+
+function wheelFrame(layout, offsets, yaw, body, rotation, nominal=layout.wheelRadius-layout.originY) {
+  const tilt=Math.atan2(offsets[3]-offsets[2],layout.rearTrack);
+  // Physical sides and serialized IDs differ. Permute the packet separately.
+  const wheels=['fr','fl','rr','rl'].map((id,i)=>{
+    const front=i<2, sign=i%2?1:-1;
+    const local=new Vector3(sign*(front?layout.frontTrack:layout.rearTrack)/2,
+      nominal+offsets[i],front?layout.frontAxle:layout.rearAxle);
+    const axis=front?new Vector3(0,1,0):new Vector3(0,0,1);
+    const angle=front?yaw[i]:tilt;
+    const q=rotation.clone().multiply(new Quaternion().setFromAxisAngle(axis,angle));
+    return {id,position:local.applyQuaternion(rotation).add(body).toArray().map(Math.fround),
+      rotation:q.toArray().map(Math.fround),steer_angle:front?Math.fround(angle):0,
+      grounded:i!==2,wheel_speed:3+i};
+  });
+  return {vehicle_id:layout.id,position:body.toArray().map(Math.fround),
+    rotation:rotation.toArray().map(Math.fround),wheels};
+}
+
+test('relative wheel travel preserves four authored hubs through shuffled float32 poses',()=>{
+  const layout=stagingTestVehicle('review-tacoma-baja');
+  const travel=[-.12,.08], yaw=[-.61,.47];
+  const mounts=[0,1,2,3].map(i=>{
+    const left=i%2===0, steers=i<2;
+    const center=[(left?-1:1)*(steers?1:1.1),.41+.002*i,steers?1.5:-1.5];
+    const outer=new Vector3().fromArray(center).multiplyScalar(.95);
+    const inner=outer.clone().setX(0);
+    const rig=steers?createFrontRig(new Vector3().fromArray(center),
+      [{inner,outer,insertRadius:.01,workingSpan:[.2,.7]}],{travel,yaw}):undefined;
+    return {left,steers,center,rig,yaw:steers?yaw:undefined};
+  });
+  const order=[3,0,2,1];
+  const solver=createWheelPoseSolver(layout,order.map(i=>mounts[i]),travel);
+  const body=new Vector3(32,31.2383,-41);
+  const q=new Quaternion().setFromEuler(new Euler(-.25,.93,2.8));
+  const sets=[[0,0,0,0],[-.12,.08,.08,-.12],[.08,-.12,-.12,.08],[.05,.06,.02,-.03]];
+  let samples=0;
+  for(const d of sets){
+    const packet=wheelFrame(layout,d,yaw,body,q);
+    const original=structuredClone(packet);
+    for(const a of [0,1,2,3]) for(const b of [0,1,2,3]) for(const c of [0,1,2,3]){
+      if(new Set([a,b,c]).size!==3) continue;
+      const wheels=[a,b,c,6-a-b-c].map(i=>packet.wheels[i]);
+      assert.ok(solver.sample({...packet,wheels}));
+      samples++;
+      for(const [index,i] of order.entries()){
+        const hub=solver.hubs[index], rest=new Vector3().fromArray(mounts[i].center);
+        const destination=rest.clone().setY(rest.y+d[i]);
+        assert.ok(hub.position.distanceTo(destination)<1e-5);
+        assert.equal(hub.speed,3+i);
+        const expected=new Quaternion().setFromAxisAngle(
+          i<2?new Vector3(0,1,0):new Vector3(0,0,1),
+          i<2?yaw[i]:Math.atan2(d[3]-d[2],layout.rearTrack));
+        assert.ok(hub.rotation.angleTo(expected)<1e-5);
+        if(i<2) assert.ok(rest.applyMatrix4(mounts[i].rig.carrier).distanceTo(destination)<1e-5);
+      }
+    }
+    assert.deepEqual(packet,original);
+  }
+  assert.equal(samples,96);
+  // Sparse network positions can each lose a fraction of a millimetre.
+  for(const d of sets.slice(1,3)){
+    for(const x of [-8192,8192]){
+      const far=wheelFrame(layout,d,yaw,new Vector3(x,17,-6000),q);
+      assert.ok(solver.sample(far));
+      solver.hubs.forEach((hub,k)=>assert.ok(Math.abs(hub.travel-d[order[k]])<.001));
+    }
+  }
+  const good=wheelFrame(layout,sets[3],yaw,body,q);
+  const identity=new Matrix4();
+  for(const corrupt of [
+    p=>p.wheels.pop(), p=>p.wheels[3]=p.wheels[2], p=>p.wheels[3].rotation.fill(0),
+    p=>p.wheels[3].position[0]+=1, p=>p.wheels[2].wheel_speed=NaN,
+    p=>p.position[1]-=.1,p=>p.vehicle_id='other',p=>p.rotation.fill(0),
+    p=>p.wheels[1].steer_angle=yaw[1]+.0001,p=>p.wheels[2].rotation=q.toArray(),
+    p=>p.wheels[0].position[0]=Infinity,p=>p.wheels=undefined,
+  ]){
+    assert.ok(solver.sample(good));
+    const bad=structuredClone(good);
+    corrupt(bad);
+    assert.equal(solver.sample(bad),false);
+    solver.hubs.forEach((hub,k)=>{
+      const mount=mounts[order[k]];
+      assert.deepEqual(hub.position.toArray(),mount.center);
+      assert.ok(hub.rotation.equals(new Quaternion())&&hub.travel===0&&hub.speed===0);
+      if(mount.rig) assert.ok(mount.rig.carrier.equals(identity));
+    });
+  }
+  assert.equal(solver.sample(null),false);
+  assert.throws(()=>createWheelPoseSolver(layout,[...mounts.slice(0,3),mounts[1]],travel),RangeError);
+});
+
+test('interpolated hub poses steer the brake once and keep rear articulation during droop',async t=>{
+  const vite=await createServer({configFile:false,server:{middlewareMode:true,hmr:false,ws:false},
+    appType:'custom',logLevel:'error',optimizeDeps:{noDiscovery:true,include:[]}});
+  t.after(()=>vite.close());
+  const {PhysicsInterpolationBuffer}=await vite.ssrLoadModule('/src/hooks/usePhysicsInterpolator.ts');
+  const layout=stagingTestVehicle('review-tacoma-baja');
+  const nominal=layout.wheelRadius-layout.originY+.02;
+  const within=[-.12,.12];
+  const mounts=[0,1,2,3].map(i=>({left:i%2===0,steers:i<2,
+    center:[i%2?1:-1,.4,i<2?1.6:-1.6]}));
+  const solve=createWheelPoseSolver(layout,mounts,within);
+  const initial=wheelFrame(layout,[.02,.05,-.12,.08],[-.5,-.35],
+    new Vector3(1,1,10),new Quaternion(),nominal);
+  const final=wheelFrame(layout,[.08,-.01,.02,.04],[.2,.3],
+    new Vector3(3,2,11),new Quaternion().setFromEuler(new Euler(.3,.4,1.7)),nominal);
+  final.wheels.reverse();
+  // Quaternion sign can change between snapshots without changing orientation.
+  final.wheels[0].rotation=final.wheels[0].rotation.map(v=>-v);
+  const history=new PhysicsInterpolationBuffer();
+  const collider={nominal_wheel_center_y:nominal};
+  history.setSnapshot('test',{...initial,collider},{tick:1,received_at_ms:0});
+  history.setSnapshot('test',{...final,collider},{tick:2,received_at_ms:40});
+  for(let step=0;step<=16;step++){
+    const u=step/16;
+    const pose=history.getInterpolated('test',0,40*u);
+    assert.ok(solve.sample(pose));
+    const [fl,fr,rl,rr]=solve.hubs;
+    assert.ok(Math.abs(fl.travel-(.02+.06*u))<1e-5);
+    assert.ok(Math.abs(fr.travel-(.05-.06*u))<1e-5);
+    assert.ok(Math.abs(rl.travel-(-.12+.14*u))<1e-5);
+    assert.ok(Math.abs(rr.travel-(.08-.04*u))<1e-5);
+    assert.ok(rl.rotation.equals(rr.rotation));
+    const start=Math.atan2(.20,layout.rearTrack), end=Math.atan2(.02,layout.rearTrack);
+    assert.ok(Math.abs(2*Math.atan2(rl.rotation.z,rl.rotation.w)-(start+(end-start)*u))<1e-5);
+    const pivot=new Group(),brake=new Group(),spin=new Group();
+    pivot.add(brake,spin);
+    brake.position.z=.1;
+    pivot.position.copy(fl.position);
+    pivot.quaternion.copy(fl.rotation);
+    spin.rotation.x=fl.speed*u;
+    const angle=-.5+.7*u;
+    const point=brake.getWorldPosition(new Vector3());
+    assert.ok(point.distanceTo(new Vector3(-1+.1*Math.sin(angle),.42+.06*u,1.6+.1*Math.cos(angle)))<1e-5);
+  }
+  history.clearVehicle('test');
+  assert.equal(solve.sample(history.getInterpolated('test')),false);
+  assert.ok(solve.hubs.every(h=>h.travel===0&&h.yaw===0&&h.speed===0));
 });
