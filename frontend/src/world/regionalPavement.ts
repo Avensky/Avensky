@@ -140,11 +140,24 @@ export function onStrand(x: number, z: number) {
   return corridorSlope(strandCuts, x, z) !== null;
 }
 
+// Native d9d4cc50 also has a narrower, 17.4 m Strand. Keep the same
+// four lane centres and median on either section. This is a fit test,
+// independent of whether the measured surface belongs to the Strand.
+export function strandShoulder(widthMetres: number): number | null {
+  if (Math.abs(widthMetres - 17.4) <= .2) return 1.6;
+  const { width, shoulder } = bayLaneProfiles.strand;
+  return Math.abs(widthMetres - width) <= .08 ? shoulder : null;
+}
+
 function paintSite(x: number, z: number, east: boolean, slope: number): keyof typeof profiles | "strand" | "main" | "coronado" | "uncertain" | null {
   // Restrict the shared deck to the submerged middle of the bay (see
   // regional-relief.test.mjs). Both dry landings and ramps are excluded.
   if (x >= 40 && x <= 1160 && z >= 2490 && z <= 3020) {
-    return east && Math.abs(slope) <= .8 ? "coronado" : "uncertain";
+    // The mainland approach turns through 45 degrees. On the steep
+    // northeast leg a Z cut runs from the island side to the mainland
+    // side in the same order as an X cut across the flatter leg.
+    const diagonal = slope < -.65 && Math.abs(x + .82 * (z - 2791) - 1006) < 45;
+    return diagonal || (east && Math.abs(slope) <= .8) ? "coronado" : "uncertain";
   }
   const junction = interchange(x, z);
   if (junction) return junction;
@@ -194,6 +207,45 @@ function matchedDividers(site: keyof typeof profiles, bands: Band[], factor: num
   return match ?? [];
 }
 
+// Verified high channel only. The raster edges of the installed bridge
+// jump laterally at grid boundaries. Use a smooth guide fitted to the
+// 521 measured one-metre cuts. Never widen the deck or modify collision.
+// Reject missing pavement and clip every stripe independently to its band.
+function paintHighChannel(rows: Rows, covered: WeakSet<Band>, white: number[], yellow: number[]) {
+  const profile = bayLaneProfiles.coronado;
+  const north = -profile.width/2 + profile.curbMargin;
+  const divider = north + profile.backward * profile.laneWidth;
+  const cross = (z: number) => {
+    const t = z - 2760;
+    const x = 1032.204 - .824424*t + .0000175144*t*t;
+    const scale = Math.hypot(1,.824424 - .0000350288*t);
+    const band = rows.get(z)?.find(s => !covered.has(s) && s.lo < x && s.hi > x &&
+      Math.abs(center(s)-x) < 4.5 && width(s)/scale > 12 && width(s)/scale < 21.5 &&
+      Math.min(s.left,s.right) > 59 && Math.max(s.left,s.right) < 78);
+    return band && {x,scale,band};
+  };
+  for (const z of rows.keys()) {
+    if (z < 2500 || z >= 3020) continue;
+    const a = cross(z), b = cross(z+1);
+    if (!a || !b || Math.abs(elevation(a.band,a.x)-elevation(b.band,b.x)) > .22) continue;
+    const stripe = (out: number[], offset: number) => {
+      const left = a.x + a.scale*(offset-.075), right = a.x + a.scale*(offset+.075);
+      const lo = b.x + b.scale*(offset-.075), hi = b.x + b.scale*(offset+.075);
+      if (left < a.band.lo || right > a.band.hi || lo < b.band.lo || hi > b.band.hi) return;
+      const l = [left,elevation(a.band,left)+.025,z], r = [right,elevation(a.band,right)+.025,z];
+      const u = [lo,elevation(b.band,lo)+.025,z+1], v = [hi,elevation(b.band,hi)+.025,z+1];
+      out.push(...l,...u,...r,...r,...u,...v);
+    };
+    for (const sign of [-1,1]) {
+      stripe(white,sign*(north+.09));
+      stripe(yellow,divider+sign*.1);
+    }
+    if (z%10 < 3) for (let i=1; i<profile.forward+profile.backward; i++) {
+      if (i !== profile.backward) stripe(white,north+i*profile.laneWidth);
+    }
+  }
+}
+
 function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[], markings: Rows, coastal: boolean) {
   function nearby(row: number, a: Band, reach: number) {
     return rows.get(row)?.find(b => Math.abs(center(a) - center(b)) <= reach &&
@@ -223,6 +275,7 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
     if (a.overlap || bands.some(b => a !== b && sameLevelOverlap(a, b))) covered.add(a);
   }
 
+  if (coastal && !east) paintHighChannel(rows, covered, white, yellow);
   const laneWidths = new WeakMap<Band, number>();
   for (const [r, bands] of [...rows].sort(([a], [b]) => a - b)) for (const a of bands) {
     if (covered.has(a)) continue;
@@ -235,7 +288,14 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
     const slope = (center(after ?? b) - center(prior ?? a)) / (1 + (prior ? 3 : 0) + (after ? 3 : 0));
     if (east ? Math.abs(slope) >= 1 : Math.abs(slope) > 1) continue;
     const factor = Math.hypot(1, slope), w = (width(a) + width(b)) / (2 * factor);
-    if (w < 3.3 || w > 34 || Math.abs(width(a) - width(b)) > .65) continue;
+    const x = east ? r : center(a), z = east ? center(a) : r;
+    // The high diagonal span is handled once on Z cuts, including at
+    // clipped edges where taking the transverse heading flips the median.
+    if (coastal && z >= 2500 && z < 3020 && Math.min(a.left,a.right) > 59 &&
+        Math.abs(x + .82*(z-2791) - 1007) < 25) continue;
+    const palmStreet = coastal && east && x > 4300 && x < 6450 && Math.abs(z - 14660) < 65 &&
+      Math.abs(slope) < .15 && Math.abs(w - 35.2) <= .2;
+    if (w < 3.3 || (w > 34 && !palmStreet) || Math.abs(width(a) - width(b)) > .65) continue;
     // Count the continuous run on both sides. Demand more length for a
     // wide freeway so a broad plaza or the end of a road is not striped.
     const extent = Math.ceil(width(a) * (w > 26 ? 1.8 : 1.02));
@@ -263,9 +323,69 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
       else out.push(...l, ...nextL, ...h, ...h, ...nextL, ...nextH);
     };
     const phase = ((r % 10) + 10) % 10;
-    const site = coastal && paintSite(east ? r : center(a), east ? center(a) : r, east, slope);
+    const withinStrandEnd = coastal && ((!east && Math.hypot(x+372, z-4812) < 160) ||
+      Math.hypot(x-4040, z-14645) < 180);
+    const site = coastal && (withinStrandEnd && strandShoulder(w) !== null ? "strand" : paintSite(x, z, east, slope));
+
+    // The installed d9d4cc50 cuts differ from the builder profiles.
+    // Require eight clear, constant-width rows on this same level. Reject
+    // changing edges, intersections, and breaks in the measured pavement.
+    const steady = (start: Band) => {
+      for (let d = -3; d <= 4; d++) {
+        if (!rows.get(r+d)?.some(s => !covered.has(s) &&
+          Math.abs(center(s) - center(start) - d * slope) < .14 &&
+          Math.abs(width(s) - width(start)) < .12 &&
+          Math.abs(s.left - start.left) < .6 && Math.abs(s.right - start.right) < .6)) return false;
+      }
+      return true;
+    };
+    if (palmStreet) {
+      if (steady(a)) {
+        // Reserve 4.8 m at the centre, then three 3.6 m traffic lanes,
+        // a 0.8 m buffer, a 2 m cycle lane and 1.6 m outside each way.
+        for (const side of [-1, 1]) {
+          stripe(yellow, .5, side * 2.4);
+          if (phase < 3) {
+            stripe(white, .5, side * 6);
+            stripe(white, .5, side * 9.6);
+          }
+          for (const edge of [13.2, 14, 16]) stripe(white, .5, side * edge);
+        }
+      }
+      continue;
+    }
+
+    // Restrict the measured four-lane pattern to aligned I-5 mainline
+    // cuts. Neither the wider Sweetwater merge nor the narrow parallel
+    // connectors inherit the through section.
+    const freewaySlope = coastal && !east ? corridorSlope(i5Cuts, x, z) : null;
+    if (freewaySlope !== null && z <= 11010 && Math.abs(slope - freewaySlope) < .36 &&
+        Math.abs(w - 15.6) <= .2 && steady(a)) {
+      const opposite = bands.filter(s => s !== a && Math.abs(s.left - a.left) < 1.6 &&
+        Math.abs(width(s) / factor - 15.6) <= .2 &&
+        Math.abs(Math.abs(center(s) - x) / factor - 27.2) < 2 && steady(s));
+      let inside = opposite.length === 1 ? Math.sign(center(opposite[0]) - x) : 0;
+      // The opposite half can be in another sector. Only extrapolate
+      // the two measured centres locally, with a matching heading.
+      const dz = z - 10849;
+      if (!opposite.length && Math.abs(dz) < 100 && Math.abs(slope - .265) < .1) {
+        const station = x - dz * .265;
+        if (Math.abs(station - 6666.07) < 5) inside = 1;
+        if (Math.abs(station - 6694.25) < 5) inside = -1;
+      }
+      for (const side of [-1, 1]) stripe(side === inside ? yellow : white, .5, side * 7.2);
+      if (phase < 3) for (const cut of [-3.6, 0, 3.6]) stripe(white, .5, cut);
+      continue;
+    }
     if (site === "strand" || site === "main" || site === "coronado") {
       const spec = site === "main" ? i5Through : bayLaneProfiles[site];
+      const verge = site === "strand" ? strandShoulder(w) : null;
+      // The installed oblique bridge has up to 0.8 m of extra deck per
+      // side. Keep its five lane centres fixed. Exclude partial raster
+      // cuts, sudden changes in width and same-level intersections.
+      const wideDeck = site === "coronado" && slope < -.65 &&
+        Math.abs(x + .82 * (z - 2791) - 1006) < 45 &&
+        w >= spec.width - .08 && w <= spec.width + 1.6;
       // Demand aligned pavement of the registered width across eight
       // consecutive cuts. A merge, taper, other deck or end cap breaks it.
       const aligned = (start: Band) => {
@@ -275,7 +395,9 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
             const sample = rows.get(r + d)?.find(s =>
               !s.overlap && (site !== "coronado" || (!covered.has(s) && Math.min(s.left, s.right) >= 10)) &&
               Math.abs(center(s) - center(start) - d * slope) < .12 &&
-              Math.abs(s.left - start.left) < .75 && Math.abs(width(s) / factor - spec.width) < .08);
+              Math.abs(s.left - start.left) < .75 &&
+              (site === "strand" ? verge !== null && strandShoulder(width(s) / factor) === verge &&
+                Math.abs(width(s) - width(start)) < .12 : Math.abs(width(s) / factor - spec.width) < .08));
             if (!sample) {
               if (d === 0 || d === 1) return false;
               break;
@@ -285,7 +407,7 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
         }
         return count >= 8;
       };
-      if (aligned(a)) {
+      if (aligned(a) || (wideDeck && Math.min(a.left, a.right) >= 10 && steady(a))) {
         if (site === "coronado") {
           // 9559a36d, coronado-bridge-geographic-fit.md. With X east
           // and Z south the two island-bound lanes are on the low-Z
@@ -304,9 +426,9 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
         }
         if (site === "strand") {
           // One shared deck. The separate bike path is outside the pavement.
-          const { median, shoulder, laneWidth } = bayLaneProfiles.strand;
+          const { median, laneWidth } = bayLaneProfiles.strand;
           for (const sign of [-1, 1]) {
-            stripe(white, .5, sign * (spec.width / 2 - shoulder - .09));
+            stripe(white, .5, sign * (median / 2 + 2 * laneWidth - .09));
             stripe(yellow, .5, sign * (median / 2 + .1));
             if (phase < 3) stripe(white, .5, sign * (median / 2 + laneWidth));
           }

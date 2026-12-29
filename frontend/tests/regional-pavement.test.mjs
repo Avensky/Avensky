@@ -2,7 +2,7 @@ import { coastHeight } from "../src/world/regionalRelief.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BufferGeometry, Float32BufferAttribute } from "three";
-import { finishPavement, onStrand } from "../src/world/regionalPavement.ts";
+import { finishPavement, onStrand, strandShoulder } from "../src/world/regionalPavement.ts";
 
 function strip(layer, minX, maxX, minZ, maxZ, h = 0, grade = 0) {
   const geometry = new BufferGeometry();
@@ -290,5 +290,94 @@ test("high Coronado deck puts two island lanes north of the offset double yellow
 test("the bridge fallback and its edge margins stay inside the submerged survey", () => {
   for (let z=2470; z<=3040; z+=10) for (let x=40; x<=1160; x+=10) {
     assert.ok(coastHeight(x,z)<-1);
+  }
+});
+
+test("the measured Strand keeps 2+2 lanes and the same median inside narrower shoulders", () => {
+  assert.equal(strandShoulder(17.4),1.6);
+  assert.equal(strandShoulder(19),2.4);
+  assert.equal(strandShoulder(18),null);
+  for (const [x,z] of [[1590,8000],[-372,4810],[4040,14640]]) {
+    const layers = bayRibbon(x,z-40,[17.4],3);
+    assert.deepEqual(estimatedStripes(layers,x,z),[1.69,4.95,8.2,9.2,12.45,15.71]);
+  }
+});
+
+test("separately streamed I-5 halves keep four lanes and put yellow toward the median", () => {
+  for (const [x,width,y,side] of [[6666.07,16.23,6.21,1],[6694.25,16.07,7,-1]]) {
+    const slope = .265, factor = Math.hypot(1,slope);
+    const road = taper(10810,10910,x-39*slope-width/2,x-39*slope+width/2,x+61*slope-width/2,x+61*slope+width/2);
+    for (let i=0;i<4;i++) points(road).setY(i,y);
+    const layers = [road], at = x+slope;
+    assert.deepEqual(estimatedStripes(layers,at,10850),[-7.2,-3.6,0,3.6,7.2].map(v=>Math.round(v*factor*100)/100));
+    const yellow = points(layers.find(p=>p.layer===4));
+    for (let i=0;i<yellow.count;i++) {
+      const offset = (yellow.getX(i)-x-(yellow.getZ(i)-10849)*slope)/factor;
+      assert.ok(Math.abs(offset-side*7.2)<.08);
+    }
+  }
+  for (const width of [3.7,6,18]) {
+    const ramp = bayRibbon(5500,7200,[width]);
+    assert.deepEqual(estimatedStripes(ramp,5500,7220),[.26,Math.round((width-.26)*100)/100]);
+    assert.ok(!ramp.some(p=>p.layer===4));
+  }
+});
+
+test("Palm reserves the middle and separates both cycle lanes without painting junctions or replacing native stripes", () => {
+  const z = 14659.66;
+  const palm = () => strip(2,5550,5750,z-17.6,z+17.6,2.68);
+  const offsets = (layers,x) => finishPavement(layers,true).flatMap(layer=>{
+    if (layer.layer < 3 || layer.geometry.getIndex()) return [];
+    const p = points(layer), cuts = [];
+    for (let i=0;i<p.count;i+=6) if (p.getX(i)===x) cuts.push(Math.round(((p.getZ(i)+p.getZ(i+1))/2-z)*100)/100);
+    return cuts;
+  }).sort((a,b)=>a-b);
+  assert.deepEqual(offsets([palm()],5650),[-16,-14,-13.2,-9.6,-6,-2.4,2.4,6,9.6,13.2,14,16]);
+  assert.deepEqual(offsets([palm(),strip(2,5645,5655,z-100,z+100,2.68)],5650),[]);
+  assert.deepEqual(offsets([palm(),strip(3,5550,5750,z,z+.15,2.705)],5650),[]);
+  assert.deepEqual(offsets([strip(2,5550,5750,1200,1235.2)],5650),[]);
+});
+
+test("Coronado diagonal uses the same lane directions when the stable cross sections switch axes",()=>{
+  const slope=-.82, factor=Math.hypot(1,slope);
+  const crossing=(width,height)=>{
+    const start=1006-50*slope, end=1006+50*slope, h=width*factor/2;
+    const deck=taper(2740,2840,start-h,start+h,end-h,end+h);
+    for(let i=0;i<4;i++) points(deck).setY(i,height);
+    return [deck];
+  };
+  for(const width of [19,20.5]) {
+    const layers=crossing(width,42);
+    const cuts=estimatedStripes(layers,1006,2790);
+    assert.equal(cuts.length,7);
+    assert.ok(layers.some(part=>part.layer===4));
+    for(const [i,v] of [-9.035,-5.475,-1.925,-1.725,1.825,5.475,9.035].entries()) {
+      assert.ok(Math.abs(cuts[i]-v*factor)<.01);
+    }
+  }
+  for(const layers of [crossing(15.4,42),crossing(19,3),crossing(23,72)]) {
+    assert.ok(!finishPavement(layers,true).some(part=>part.layer===4));
+  }
+});
+
+test("the high channel keeps a continuous divider across clipped cuts and never paints over open air",()=>{
+  const parts=[];
+  for (let z=2750;z<2830;z++) {
+    if (z===2799) continue;
+    const x=1032.2-.824*(z-2760);
+    const h=z%4<2 ? 8.5 : 13;
+    parts.push(taper(z,z+1,x-h,x+h,x-.824-h,x-.824+h));
+    for(let i=0;i<4;i++) points(parts.at(-1)).setY(i,72);
+  }
+  const layers=finishPavement(parts,true);
+  const median=points(layers.find(l=>l.layer===4));
+  assert.equal(median.count,77*2*6);
+  for(const layer of layers.filter(l=>l.layer>=3)) {
+    const p=points(layer);
+    for(let i=0;i<p.count;i++) {
+      const z=p.getZ(i), x=1032.2-.824*(z-2760);
+      assert.ok(z!==2799);
+      assert.ok(Math.abs(p.getX(i)-x)<=(z%4<2 ? 8.5 : 13));
+    }
   }
 });

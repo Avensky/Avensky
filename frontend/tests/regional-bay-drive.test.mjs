@@ -74,3 +74,24 @@ test("both complete registered frame pairs qualify, never a mixture",()=>{
   assert.ok(!usesCoastalFrame({...original,collision_sha256:"3120008244452b3ae9a5c2d899f2563d4e42435ff78ba9e3e4a63b926ee2e14c"}));
   assert.ok(!usesCoastalFrame({...original,map_revision:""}));
 });
+
+test("the installed 17.4 m Strand strip keeps the separate path at its reviewed offset",()=>{
+  const ground=strip(1,1590,8000,160,160,1.9);
+  const road=strip(2,1583.4,8000,17.4,145,1.94);
+  const layers=bayStreetFurniture(1590,8000,[[ground,road]],true);
+  const path=layers.find(l=>l.layer===18).geometry.getAttribute("position");
+  for(let i=0;i<path.count;i++) {
+    const offset=path.getX(i)-1583.4;
+    assert.ok(offset>11.09 && offset<14.11);
+  }
+});
+
+test("the installed I-5 halves can flank a sloped median but never a second level",()=>{
+  const scene=(height,base)=>bayStreetFurniture(6684,10849,[
+    [strip(1,6684,10849,160,160,base),strip(2,6666,10849,15.6,140,6.21)],
+    [strip(2,6693.2,10849,15.6,140,height)],
+  ],true);
+  assert.ok(has(scene(7,6.6),13));
+  assert.ok(!has(scene(12,6.6),13));
+  assert.ok(!has(scene(7,2),13));
+});

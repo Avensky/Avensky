@@ -1,7 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import { bayLaneProfiles } from "../worldBuilder/roads/bayLaneProfiles.ts";
 import { groundAt, roadRows, type Layer, type Band } from "./bayGround.ts";
-import { onStrand } from "./regionalPavement.ts";
+import { onStrand, strandShoulder } from "./regionalPavement.ts";
 
 type P = [number, number, number];
 const mid = (b: Band) => (b.lo + b.hi) / 2;
@@ -117,10 +117,12 @@ export function bayStreetFurniture(x:number, z:number, sectors:readonly Layer[][
         if (!(strand || palm || freeway || city)) continue;
         // The continuous parallel two-way Strand path needs an unambiguous
         // main deck, clear dry ground and no other native trail beside it.
-        if (strand && Math.abs(w-bayLaneProfiles.strand.width)<.35) {
+        const shoulder = strand ? strandShoulder(w) : null;
+        if (shoulder !== null) {
           // Reuse strandPathLayout at 9559a36d. The 3 m path begins 1.6 m
           // beyond the shoulder, on a perpendicular to the local tangent.
-          const tx=a.hi+3.1*scale;
+          // Keep the same centreline offset on the narrower installed deck.
+          const tx=a.hi+(3.1+bayLaneProfiles.strand.shoulder-shoulder)*scale;
           if (clear(tx,row,1.65*scale,1) && !bands.some(b=>b!==a && b.lo>a.hi && b.lo-a.hi<18)) {
             const heights=[-1.5,-1.4,-.06,.06,1.4,1.5].map(t=>ground(tx+t*scale,row));
             if (heights.every(h=>h>.15 && Math.abs(h-a.right)<1.5 && Math.abs(h-heights[2])<.55)) {
@@ -135,12 +137,13 @@ export function bayStreetFurniture(x:number, z:number, sectors:readonly Layer[][
         // No trees on a painted divider, bridge, intersection or split.
         if ((freeway || palm) && row%16===0) {
           const b=bands.find(b=>!b.overlap && b.lo-a.hi>5.6*scale && b.lo-a.hi<13*scale &&
-            Math.abs(b.left-a.right)<.5 && Math.abs(width(b)-width(a))<2);
+            Math.abs(b.left-a.right)<(freeway ? 1.35 : .5) && Math.abs(width(b)-width(a))<2);
           if (b && [-4,4].every(k=>rows.get(row+k)?.some(c=>Math.abs(c.lo-b.lo-k*slope)<.45 &&
             Math.abs(width(c)-width(b))<.6 && Math.abs(c.left-b.left)<.75))) {
             const m=(a.hi+b.lo)/2, mx=east?row:m, mz=east?m:row;
             const h=ground(mx,mz);
-            if (h>.15 && Math.abs(h-a.right)<.85 && clear(mx,mz,2.5)) brush.palm(mx,h,mz,row);
+            const tolerance = freeway ? 1.4 : .85;
+            if (h>.15 && Math.max(Math.abs(h-a.right),Math.abs(h-b.left))<tolerance && clear(mx,mz,2.5)) brush.palm(mx,h,mz,row);
           }
         }
         for (const side of [-1,1]) {
