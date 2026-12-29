@@ -1,3 +1,4 @@
+import { deflateRawSync, inflateRawSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
@@ -12,13 +13,32 @@ const catalogs = new Set([
  * float. Preserve the source text for the same JSON.parse used by Node and
  * network receipts; never relax the measured catalog fingerprints. */
 export function exactRegionalCatalogs(): Plugin {
+  let staging = false;
   return {
+    configResolved(config) {
+      staging = config.command === "build" && config.mode === "staging";
+    },
     name: "exact-regional-catalogs",
     enforce: "post",
     transform(_code, id) {
       if (!catalogs.has(id.replaceAll("\\", "/"))) return;
       const source = readFileSync(id, "utf8");
       JSON.parse(source);
+      // Preserve every numeric token. The receiver counts uncompressed JS
+      // bytes, including catalog literals, against its 512 MiB limit.
+      if (staging) {
+        const packed = deflateRawSync(source).toString("base64");
+        if (inflateRawSync(Buffer.from(packed, "base64")).toString("utf8") !== source) {
+          throw new Error("Catalog byte round trip failed");
+        }
+        if (packed.length < source.length) {
+          return {
+            code: `import { unpackCatalog } from "/src/assets/unpackCatalog.ts";
+              export default unpackCatalog(${JSON.stringify(packed)});`,
+            map: { mappings: "" },
+          };
+        }
+      }
       return { code: `export default JSON.parse(${JSON.stringify(source)});`, map: { mappings: "" } };
     },
   };
