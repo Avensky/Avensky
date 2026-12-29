@@ -115,6 +115,7 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     assert.deepEqual(draft(), camaro);
     await click('[data-look="color"]');
     if (get('[data-palette="custom"]')) await click('[data-palette="custom"]');
+    assert.equal(get('[data-coast-finish]'), null, 'Coast 86 stays off the Camaro');
     await click('.paint-chip:first-child');
     await click('.look-commit [role=button]:last-child');
     await click('.look-back');
@@ -297,6 +298,60 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     assert.equal(get(accessories), null);
     await back();
     await choose('brz');
+    // Try each pair on the saved BRZ with its existing wrap and wire wheels.
+    const pairs = [
+      ['Modern', '#618195', '#798189'], ['Classic', '#d36550', '#c5c8ce'], ['Vintage', '#81ad90', '#cbba9e'],
+    ];
+    const opening = requests.length;
+    await click('[data-look="color"]');
+    await click('[data-palette="custom"]');
+    assert.equal(document.querySelectorAll('[data-coast-finish]').length, pairs.length);
+    for (const [name, body, rimColor] of pairs) {
+      await click('[data-coast-finish="' + name + '"]');
+      assert.equal(get('[data-coast-finish][aria-pressed=true]').dataset.coastFinish, name);
+      assert.deepEqual(draft(), {...brz, body, rimColor});
+      await discard();
+      assert.deepEqual(draft(), brz);
+    }
+    await settle();
+    assert.equal(requests.length, opening, 'preview and discard are local');
+    await click('[data-coast-finish="Classic"]');
+    await apply();
+    await settle();
+    const classic = {...brz, body:'#d36550', rimColor:'#c5c8ce'};
+    assert.equal(requests.length, opening + 1);
+    assert.deepEqual(requests.at(-1).appearance, heroAppearanceForSave(classic, 'brz'));
+    assert.deepEqual(cache.getState().loadouts, {camaro:FACTORY_APPEARANCE, brz:classic});
+    await click('.look-back');
+    await back();
+    await choose('brz');
+    assert.deepEqual(draft(), classic);
+
+    const {initialWheels} = await load('game/heroes/wheelStudio.ts');
+    const {normalizeHeroAppearance} = await load('vehicles/cosmetics/heroLoadouts.ts');
+    const {coastFinishes, coastFinishPatch, matchesCoastFinish} = await load('vehicles/cosmetics/coastFinishes.ts');
+    const wheels = initialWheels('brz');
+    Object.assign(wheels.front, {lip:'#ffffff', rimWidth:95, face:'#c5c8ce'});
+    Object.assign(wheels.rear, {hardware:'#111111', tireWidth:105, face:'#112233'});
+    const fitted = {...classic, wheels};
+    const originalFit = structuredClone(fitted);
+    assert.equal(matchesCoastFinish(fitted, coastFinishes[1]), false, 'rear face must match too');
+    for (const pair of coastFinishes) {
+      const next = {...fitted, ...coastFinishPatch(fitted, pair)};
+      const saved = normalizeHeroAppearance(heroAppearanceForSave(next, 'brz'), 'brz');
+      assert.deepEqual(saved, {...classic, body:pair.body, wheels:{
+        front:{...wheels.front, face:pair.rim}, rear:{...wheels.rear, face:pair.rim},
+      }});
+      assert.ok(matchesCoastFinish(saved, pair));
+      assert.deepEqual(fitted, originalFit);
+    }
+
+    // Return to the previous custom colors with independent controls.
+    await paint('Cobalt blue');
+    await click('[aria-label="Expand rims"]');
+    await click('[aria-label="Rims: Cyan"]');
+    await settle();
+    assert.deepEqual(cache.getState().loadouts.brz, brz);
     const prior = requests.length;
     const studio = useVehicleStudioStore.getState;
     assert.equal(studio().parts.trunk, false);
@@ -334,6 +389,33 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     await apply();
     await settle();
     assert.deepEqual(requests.at(-1).appearance, heroAppearanceForSave(FACTORY_APPEARANCE));
+
+    // Open a fresh workshop with a saved, staggered custom wheel setup.
+    const staggered = {...fitted, ...coastFinishPatch(fitted, coastFinishes[1])};
+    await act(async () => root.render(null));
+    cache.getState().adopt('alice', 'brz', {brz:staggered});
+    await act(async () => root.render(h(HeroWorkshop)));
+    await click('[data-hero="brz"]');
+    await click('#vehicle-studio-tab-paint, #vehicle-appearance-tab-paint');
+    assert.equal(get('[aria-label="Expand rims"]'), null, 'equipped sets hide stock rim controls');
+    assert.deepEqual(draft(), staggered);
+    await click('[data-look="color"]');
+    await click('[data-palette="custom"]');
+    const savedCount = requests.length;
+    await click('[data-coast-finish="Modern"]');
+    assert.equal(draft().wheels.rear.face, '#798189');
+    await click('[data-coast-finish="Classic"]');
+    assert.deepEqual(draft(), staggered);
+    assert.equal(get('.look-commit [role=button]:last-child').getAttribute('aria-disabled'), 'true',
+      'returning to the saved pair disables Apply');
+    await settle();
+    assert.equal(requests.length, savedCount);
+    await click('[data-coast-finish="Vintage"]');
+    await apply();
+    await settle();
+    const vintage = {...staggered, ...coastFinishPatch(staggered, coastFinishes[2])};
+    assert.equal(requests.length, savedCount + 1);
+    assert.deepEqual(requests.at(-1).appearance, heroAppearanceForSave(vintage, 'brz'));
   } finally {
     if (root) await act(async () => root.unmount());
     await server?.close();
