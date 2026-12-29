@@ -6,7 +6,8 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveAssetUrl } from "../src/assets/assetPaths.ts";
-import { collectApprovedPrivateAssets, sealRelease, validateRelease, stagingRelease } from "../scripts/staging-release.mjs";
+import { deliveryModels, verifyStagingGlb, verifyStagingRevision } from "../src/assets/fleetDeliveryCheck.ts";
+import { collectApprovedPrivateAssets, sealRelease, validateRelease, stagingRelease, sealStagingFleet, trackedAssets } from "../scripts/staging-release.mjs";
 import { checkPrebuiltColliders } from "../scripts/prebuilt-colliders.mjs";
 import { assetGateway } from "../../deploy/staging-assets/gateway.mjs";
 import { checkDependencies, reusableVerifiedObject, verifyObject, verifyStoredObject } from "../../deploy/staging-assets/verify-release.mjs";
@@ -463,4 +464,86 @@ test("gateway serves only verified assets and keeps failures and redirects out o
     assert.equal(response.headers.get("location"), null);
     assert.doesNotMatch(await response.text(), /secret|private.invalid/);
   }
+});
+
+
+test("staging Mini pins the original in every source and substitutes exactly one verified GLB", () => {
+  const load = name => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
+  const receipt = load("../scripts/staging-mini-receipt.json");
+  const catalog = load("../src/vehicles/generated/assetCatalog.json");
+  const source = receipt.source;
+  const mini = receipt.url;
+  const tracked = trackedAssets();
+  const approved = collectApprovedPrivateAssets(load("../scripts/staging-private-asset-catalogs.json")
+    .map(p => load("../../" + p)));
+  const base = sealRelease({ assets: tracked });
+  const previous = sealRelease({ assets: { ...tracked, ...approved } });
+  const runtime = stagingRelease();
+  assert.equal(mini, catalog.assets.mini.model);
+  assert.equal(mini, load("../public/models/vehicles/catalog.json").assets.mini.model);
+  assert.deepEqual(tracked[mini], source);
+  assert.deepEqual(approved[mini], source);
+  assert.deepEqual(runtime.assets[mini], receipt.derived);
+  assert.equal(source.size - runtime.assets[mini].size, 388820);
+  assert.deepEqual(validateRelease(previous), previous);
+  assert.notEqual(previous.id, runtime.id);
+  assert.deepEqual(runtime.assets, { ...previous.assets, [mini]: receipt.derived });
+  assert.deepEqual(sealStagingFleet(base, tracked, approved, receipt, catalog), runtime);
+  assert.deepEqual(base.assets[mini], source);
+  for (const expected of deliveryModels) {
+    assert.deepEqual(runtime.assets[expected.url], { sha256: expected.sha256, size: expected.size });
+    assert.equal(resolveAssetUrl(expected.url, { id: runtime.id, paths: runtime.assets }),
+      "/__staging-assets/" + runtime.id + expected.url);
+  }
+  const changed = { ...source, size: source.size + 1 };
+  const withMini = (entries, value) => ({ ...entries, [mini]: value });
+  const select = (b=base, t=tracked, a=approved, r=receipt, c=catalog) => sealStagingFleet(b, t, a, r, c);
+  assert.throws(() => select(base, withMini(tracked, changed)), /Mini source/);
+  assert.throws(() => select(base, tracked, withMini(approved, changed)), /conflicts/);
+  assert.throws(() => select(base, tracked, approved, { ...receipt, source: changed }), /Mini source/);
+  assert.throws(() => select(base, tracked, approved, { ...receipt, derived: changed }), /Mini derivative/);
+  assert.throws(() => select(base, tracked, approved, { ...receipt, readbackVerified: false }), /Mini derivative/);
+  assert.throws(() => select(base, tracked, approved, receipt, {}), /Mini source/);
+  assert.throws(() => select(sealRelease({ assets: withMini(tracked, changed) })), /conflicts/);
+  // The overlap must stay explicit even after unrelated fleet LFS retirements.
+  const other = "/models/vehicles/land/compact-cars/conflict-fixture/model.glb";
+  const withOther = { ...tracked, [other]: source };
+  const otherBase = sealRelease({ assets: withOther });
+  assert.throws(() => select(otherBase, withOther, { ...approved, [other]: changed }), /conflicts/);
+});
+
+test("fleet delivery probes verify active revision, ranges, full digest, and reject stale or partial bytes", async () => {
+  const commit = "c".repeat(40), id = "a".repeat(64);
+  const garage = "/__staging-assets/" + id + "/models/world/garage_special.glb";
+  const metadata = async url => Response.json(url === "/review-build.json" ? {commit} : {model: garage});
+  await verifyStagingRevision(commit, garage, metadata);
+  await assert.rejects(verifyStagingRevision("d".repeat(40), garage, metadata), /revision/);
+  await assert.rejects(verifyStagingRevision(commit, garage + "x", metadata), /revision/);
+  const glb = Buffer.alloc(24);
+  glb.write("glTF"); glb.writeUInt32LE(2, 4); glb.writeUInt32LE(glb.length, 8);
+  glb.writeUInt32LE(4, 12); glb.write("JSON{}  ", 16);
+  const pin = { ...deliveryModels[0], size: glb.length, sha256: createHash("sha256").update(glb).digest("hex") };
+  function requestFor(scenario) {
+    return async (url, options) => {
+      assert.equal(url, "/__staging-assets/" + id + pin.url);
+      assert.equal(options.redirect, "error");
+      assert.equal(options.mode, "same-origin");
+      assert.equal(options.credentials, "same-origin");
+      assert.equal(options.cache, "no-store");
+      if (options.headers?.Range === "bytes=0-19") {
+        return new Response(glb.subarray(0,20), {
+          status: 206, headers: { "Content-Range": "bytes 0-19/" + (scenario === "bad-range" ? 99 : glb.length),
+            "Content-Length": "20" },
+        });
+      }
+      const full = Buffer.from(glb);
+      if (scenario === "corrupt") full[23] ^= 1;
+      return new Response(full, { status: scenario === "partial" ? 206 : 200,
+        headers: { "Content-Length": String(full.length) } });
+    };
+  }
+  assert.deepEqual(await verifyStagingGlb(pin, id, requestFor("valid")), { size: glb.length, sha256: pin.sha256 });
+  await assert.rejects(verifyStagingGlb(pin, id, requestFor("bad-range")), /Range request/);
+  await assert.rejects(verifyStagingGlb(pin, id, requestFor("partial")), /Full request/);
+  await assert.rejects(verifyStagingGlb(pin, id, requestFor("corrupt")), /SHA-256/);
 });

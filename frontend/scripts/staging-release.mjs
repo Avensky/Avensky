@@ -98,8 +98,7 @@ export function metadataRevision(assets) {
   return digest(JSON.stringify([sealRelease({ assets }).id, metadataInputs.map(textDigest)]));
 }
 
-function baseStagingRelease(prebuiltFile) {
-  const assets = trackedAssets();
+function baseStagingRelease(prebuiltFile, assets) {
   if (!prebuiltFile) return sealRelease({ assets });
   const prebuilt = JSON.parse(readFileSync(prebuiltFile, "utf8"));
   if (prebuilt.source !== metadataRevision(assets)) {
@@ -158,16 +157,45 @@ export function approvedPrivateAssets() {
   return collectApprovedPrivateAssets(catalogs);
 }
 
-export function stagingRelease(prebuiltFile) {
-  const release = baseStagingRelease(prebuiltFile);
-  const approved = approvedPrivateAssets();
+// The original remains the LFS, offline hydration and garage-fit input. Only
+// newly sealed staging releases use the reviewed, lossless Mini derivative.
+// This is deliberately one fixed URL, never an arbitrary override registry.
+const miniPath = "/models/vehicles/land/compact-cars/mini/model.glb";
+const miniInput = { sha256: "b4bf7b1a364ce35d1f538b427bdb861935609afad01ac7704b00c6668098d93d", size: 15968192 };
+const miniOutput = { sha256: "94e73a3770b3b8b393d3d4014cb3b53c77d633ca4ed6ee61c8635f3056415013", size: 15579372 };
+const matches = (entry, pin) => entry?.sha256 === pin.sha256 && entry?.size === pin.size;
+
+export function sealStagingFleet(release, tracked, approved, receipt, catalog) {
+  // Validate every existing overlap before selecting a runtime representation.
   for (const [path, entry] of Object.entries(approved)) {
     const existing = release.assets[path];
     if (existing && (existing.sha256 !== entry.sha256 || existing.size !== entry.size)) {
       throw new Error("Approved private asset conflicts with tracked release for " + path);
     }
   }
-  return validateRelease(sealRelease({ ...release, assets: { ...release.assets, ...approved } }));
+  if (catalog?.assets?.mini?.model !== miniPath || receipt?.url !== miniPath ||
+      ![tracked[miniPath], approved[miniPath], release.assets[miniPath], receipt?.source].every(entry => matches(entry, miniInput))) {
+    throw new Error("Mini source or catalog does not match the verified input");
+  }
+  if (!matches(receipt?.derived, miniOutput) || miniOutput.size >= miniInput.size ||
+      receipt.published !== true || receipt.readbackVerified !== true || receipt.publishRun !== 52442688431 ||
+      receipt.dryRun !== 52442503798 ||
+      receipt.imageSha256 !== "55a9b55306c40675fd99ed2d35aef88f89cadb63a604e80d1978611c33518145" ||
+      receipt.canonicalImage !== 2 || receipt.duplicateImage !== 4 ||
+      receipt.sourceViews !== 184 || receipt.derivedViews !== 183 || receipt.removedBinBytes !== 388764) {
+    throw new Error("Mini derivative receipt does not match the verified output");
+  }
+  const assets = { ...release.assets, ...approved, [miniPath]: { ...miniOutput } };
+  return validateRelease(sealRelease({ ...release, assets }));
+}
+
+export function stagingRelease(prebuiltFile) {
+  const tracked = trackedAssets();
+  const release = baseStagingRelease(prebuiltFile, tracked);
+  const approved = approvedPrivateAssets();
+  const receipt = JSON.parse(readFileSync(new URL("./staging-mini-receipt.json", import.meta.url), "utf8"));
+  const catalog = JSON.parse(readFileSync(new URL("../src/vehicles/generated/assetCatalog.json", import.meta.url), "utf8"));
+  return sealStagingFleet(release, tracked, approved, receipt, catalog);
 }
 
 export function localGlbEntry(path) {
