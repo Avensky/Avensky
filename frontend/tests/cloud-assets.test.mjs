@@ -588,3 +588,94 @@ test("Ninja frame comparison measures visible pixels, including alpha and silhou
   assert.throws(() => compareNinjaFrames(source, frame(0, 0)), /Empty frame/);
   assert.throws(() => compareNinjaFrames(source, new Uint8Array(4)), /dimensions/);
 });
+
+test("fleet driving comparisons keep each approved source and its separate candidate pinned", async () => {
+  const { fleetDrivingPlan } = await import("../src/assets/inspectFleetDriving.ts");
+  const release = stagingRelease(), plan = fleetDrivingPlan();
+  assert.equal(plan.length, 4);
+  assert.equal(plan.reduce((n, item) => n + Object.keys(item.profile.resize).length, 0), 14);
+  assert.deepEqual(plan.map(({ drive }) => [drive.size, drive.sha256]), [
+    [11119012, "58e9b1e0c9d3c4d062c4be60dc558984db485c582f190b1b990289a18e9601bb"],
+    [47179664, "39159d377d5df12493af2b49f110a80233adaf38b8b5f9855ff66deefad02283"],
+    [49778228, "884cdef2778bb4dda03cfd5d7a5615e0983dc84759d00da21d7df58b2dcd1eb5"],
+    [53066576, "27e656555f1993dbd114507a94ba7c86e351ce296bae53840bde9a0ffa1771ae"],
+  ]);
+  for (const { source, vehicle, drive } of plan) {
+    assert.equal(vehicle.url, source.url);
+    assert.equal(drive.url, "/models/staging-driving/" + source.url.split("/").at(-1).replace(".glb", "-2k.glb"));
+    for (const { url, sha256, size } of [source, drive]) assert.deepEqual(release.assets[url], { sha256, size });
+  }
+  const { source, drive } = plan[0];
+  assert.throws(() => fleetDrivingPlan([]), /Missing/);
+  assert.throws(() => fleetDrivingPlan([drive, drive]), /duplicate/);
+  assert.throws(() => fleetDrivingPlan([{ ...drive, url: source.url }]), /Unexpected/);
+  assert.throws(() => fleetDrivingPlan([{ ...drive, sha256: source.sha256 }]), /pin/);
+  assert.throws(() => fleetDrivingPlan([{ ...drive, size: source.size }]), /pin/);
+});
+
+test("fleet GLB checks isolate resized offsets while retaining geometry, small images and texture transforms", async () => {
+  const { fleetGlbSignature } = await import("../src/assets/inspectFleetDriving.ts");
+  const profile = { prefix: 4, first: 1, count: 2, resize: { 0: 4096 }, palette: 0 };
+  // Synthetic GLB containing PNG header fields only. WebGL and real image
+  // decoding are exercised separately on signed-in staging.
+  function sample(candidate, { geometry = 1, small = 3, offset = 0, type = candidate ? 2 : 3,
+      edge = candidate ? 2048 : 4096 } = {}) {
+    const n = candidate ? 36 : 44;
+    const doc = {
+      asset: { version: "2.0" }, buffers: [{ byteLength: n + 8 }],
+      bufferViews: [
+        { buffer: 0, byteLength: 4 },
+        { buffer: 0, byteOffset: 4, byteLength: n },
+        { buffer: 0, byteOffset: 4 + n, byteLength: 4 },
+      ],
+      images: [{ bufferView: 1, mimeType: "image/png" }, { bufferView: 2, mimeType: "image/jpeg" }],
+      textures: [{ source: 0 }],
+      materials: [{ pbrMetallicRoughness: { baseColorTexture: {
+        index: 0, extensions: { KHR_texture_transform: { offset: [offset, 0] } },
+      } } }],
+    };
+    const text = JSON.stringify(doc), length = 4 * Math.ceil(text.length / 4);
+    const bin = 28 + length, png = bin + 4;
+    const bytes = Buffer.alloc(bin + 8 + n);
+    bytes.write("glTF");
+    bytes.writeUInt32LE(2, 4);
+    bytes.writeUInt32LE(bytes.length, 8);
+    bytes.writeUInt32LE(length, 12);
+    bytes.write("JSON", 16);
+    bytes.write(text.padEnd(length), 20);
+    bytes.writeUInt32LE(8 + n, bin - 8);
+    bytes.write("BIN", bin - 4);
+    bytes[bin] = geometry;
+    bytes.writeUInt32BE(0x89504e47, png);
+    bytes.writeUInt32BE(0x0d0a1a0a, png + 4);
+    bytes.write("IHDR", png + 12);
+    bytes.writeUInt32BE(edge, png + 16);
+    bytes.writeUInt32BE(edge, png + 20);
+    bytes[png + 25] = type;
+    bytes[png + n] = small;
+    return fleetGlbSignature(bytes.buffer, profile, candidate);
+  }
+  const baseline = await sample(false);
+  assert.deepEqual(await sample(true), baseline);
+  assert.deepEqual(await sample(true, { type: 3 }), baseline);
+  assert.notEqual((await sample(true, { geometry: 2 })).geometry, baseline.geometry);
+  assert.notEqual((await sample(true, { small: 4 })).retained, baseline.retained);
+  assert.notEqual((await sample(true, { offset: .5 })).layout, baseline.layout);
+  await assert.rejects(sample(true, { edge: 1024 }), /dimensions/);
+  await assert.rejects(sample(true, { type: 6 }), /color type/);
+});
+
+test("every driving view must pass geometry, RGB, alpha and mask limits independently", async () => {
+  const { compareFleetViews } = await import("../src/assets/inspectFleetDriving.ts");
+  const view = (value = 0, alpha = 255, edge = 0) => ({
+    pixels: Uint8Array.of(value, value, value, alpha, 0, 0, 0, edge), triangles: 12, calls: 3,
+  });
+  const baseline = [view(), view(), view()];
+  const check = v => compareFleetViews(baseline, [view(), view(), v]);
+  assert.deepEqual(check(view(4, 253)), { pass: true, rgb: 4, alpha: 2, mask: 0 });
+  assert.equal(check(view(5)).pass, false);
+  assert.equal(check(view(0, 252)).pass, false);
+  assert.equal(check(view(0, 255, 1)).pass, false);
+  assert.throws(() => check({ ...view(), triangles: 10 }), /Draw counts/);
+  assert.throws(() => compareFleetViews(baseline, baseline.slice(1)), /Incomplete/);
+});
