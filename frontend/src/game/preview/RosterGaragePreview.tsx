@@ -160,7 +160,7 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes,
     const profile = s.view?.profile;
     return profile ? JSON.stringify([profile.id, profile.active_character_id]) : "local";
   });
-  const walker = useMemo(() => mode === "main" ? newGarageWalker(ROSTER_HEADING) : undefined,
+  const walker = useMemo(() => mode === "main" ? newGarageWalker(ROSTER_HEADING, parkingKey) : undefined,
     [mode, parkingKey]);
   const station = useUIStore(state => mode === "main"
     ? MAIN_MENU_ITEMS[state.selectedMenuIndexById.main]?.id ?? "enter_world" : undefined);

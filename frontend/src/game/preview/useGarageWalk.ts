@@ -24,7 +24,6 @@ export function useGarageWalk(pivot: RefObject<Group | null>, walker?: GarageWal
   const room = useMemo(() => ({
     obstacles: garageWalkObstacles(layout, garageParkingPose, garageParkingFootprint),
     stations: garageMenuLandmarks(layout, garageParkingPose), forward: new Vector3(),
-    near: -1,
   }), [layout]);
 
   useLayoutEffect(() => {
@@ -37,10 +36,10 @@ export function useGarageWalk(pivot: RefObject<Group | null>, walker?: GarageWal
     if (!active) return;
     advanceGarageWalk(walker, 0, 0, room.obstacles);
     actor.position.set(walker.x, 0, walker.z);
-    actor.rotation.y = walker.yaw;
+    actor.rotation.set(0, walker.yaw, 0);
     const release = bindWalker(invalidate);
     invalidate();
-    return () => { release(); walker.moving = false; };
+    return () => { release(); walker.stop(); };
   }, [active, invalidate, pivot, room, walker]);
 
   useFrame(({ camera }, delta) => {
@@ -49,27 +48,14 @@ export function useGarageWalk(pivot: RefObject<Group | null>, walker?: GarageWal
     const { x, y } = walkInput();
     const speed = Math.hypot(x, y);
     if (speed < .01) {
-      walker.moving = false;
-      walker.yaw = actor.rotation.y;
+      walker.stop(actor.rotation.y);
       return;
     }
     const forward = camera.getWorldDirection(room.forward).setY(0).normalize();
-    if (!walker.following) {
-      walker.heading = Math.atan2(-forward.x, -forward.z) + getGarageMotion().yaw;
-      walker.following = true;
-    }
-    const dt = Math.min(.085, delta), step = 1.53 * dt;
-    const dx = (-forward.z * x - forward.x * y) * step;
-    const dz = (forward.x * x - forward.z * y) * step;
-    const beforeX = walker.x, beforeZ = walker.z;
-    const moved = advanceGarageWalk(walker, dx, dz, room.obstacles);
-    walker.moving = moved > .0001;
-    walker.distance += moved;
+    walker.step(x, y, forward, getGarageMotion().yaw, delta, room.obstacles);
     actor.position.set(walker.x, 0, walker.z);
     if (walker.moving) {
-      const turn = Math.atan2(walker.x - beforeX, walker.z - beforeZ) - walker.yaw;
-      walker.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-17 * dt));
-      actor.rotation.y = walker.yaw;
+      actor.rotation.set(0, walker.yaw, 0);
       // Approaching a station highlights it. Only an explicit press opens it.
       let nearest = -1, best = Infinity;
       for (const [index, item] of MAIN_MENU_ITEMS.entries()) {
@@ -80,10 +66,7 @@ export function useGarageWalk(pivot: RefObject<Group | null>, walker?: GarageWal
         const reach = car ? Math.max(2, garageParkingFootprint.width / 2 + 1.05) : 1.85;
         if (separation < reach && separation < best) { best = separation; nearest = index; }
       }
-      if (nearest !== room.near) {
-        room.near = nearest;
-        if (nearest >= 0) useUIStore.getState().setActiveMenuIndex(nearest);
-      }
+      if (walker.approach(nearest)) useUIStore.getState().setActiveMenuIndex(nearest);
     }
     invalidate();
   }, -2);

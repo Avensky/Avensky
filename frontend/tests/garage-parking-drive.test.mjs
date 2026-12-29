@@ -4,7 +4,7 @@ import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
 import { approachBay, bodySpan, fitsGarage, initialGaragePose, moveGarageCar, rearClearOfBays } from "../src/game/preview/garageParkingPhysics.ts";
 import { GARAGE_BAY_DOORS } from "../src/game/preview/garageDoorLayout.ts";
-import { advanceGarageWalk, garageWalkObstacles } from "../src/game/preview/garageWalk.ts";
+import { advanceGarageWalk, garageWalkObstacles, newGarageWalker } from "../src/game/preview/garageWalk.ts";
 import { GARAGE_FLOOR_BOUNDS, garageParkingObstacles, DEFAULT_GARAGE_LAYOUT as GARAGE_WORKSHOP } from "../src/game/preview/garageServiceLayout.ts";
 
 const coupe = { width: 2.03, length: 4.34, height: 1.24 };
@@ -181,6 +181,36 @@ test("angled panels allow tangential travel and thin props cannot be crossed", (
   advanceGarageWalk(p, 0, 7, [{ ...box, yaw: 0, halfLength: .02 }]);
   assert.ok(Math.abs(p.z + .30) < 1e-5);
   assert.equal(advanceGarageWalk(p, NaN, 0, []), 0);
+});
+
+test("walking follows the view, respects the walls and only highlights each station on approach", async () => {
+  const { garageMenuCamera } = await import("../src/game/preview/garageMenuCamera.ts");
+  const { PerspectiveCamera, Vector3 } = await import("three");
+  const walker = newGarageWalker(0, "local");
+  const shot = garageMenuCamera("vehicle", undefined, walker);
+  assert.equal(shot.framingRevision, 0);
+  const forward = { x: 1, z: 0 };
+  for (let i = 0; i < 60; ++i) walker.step(0, -1, forward, .2, 1 / 60, []);
+  assert.ok(Math.abs(walker.x - 1.53) < .0001 && !walker.z);
+  assert.equal(shot.framingRevision, 1);
+  for (const [width, height] of [[390, 844], [1280, 720]]) {
+    const lens = new PerspectiveCamera();
+    shot.frame(lens, width, height);
+    shot.orbit(lens, .2, 0);
+    const bearing = lens.getWorldDirection(new Vector3()).setY(0).normalize();
+    assert.ok(bearing.x > .9999);
+    assert.ok(lens.position.x >= GARAGE_FLOOR_BOUNDS.minX);
+  }
+  assert.equal(walker.approach(1), true);
+  assert.equal(walker.approach(1), false);
+  assert.equal(walker.approach(-1), false);
+  assert.equal(walker.approach(1), true);
+  for (let i = 0; i < 500; ++i) walker.step(0, -1, forward, .2, .05, []);
+  assert.equal(walker.moving, false);
+  assert.ok(walker.x < GARAGE_FLOOR_BOUNDS.maxX);
+  const distance = walker.distance;
+  walker.stop();
+  assert.equal(walker.distance, distance);
 });
 
 test("both walking rigs follow ground distance and return to idle without advancing at a wall", async () => {

@@ -73,3 +73,39 @@ export function advanceGarageWalk(pose: WalkPose, deltaX: number, deltaZ: number
   }
   return walked;
 }
+
+// A walk belongs to one character. The camera, pose mixer and input hook share
+// this controller, so following the actor does not re-render the menu each frame.
+export function newGarageWalker(yaw: number, owner: string) {
+  return {
+    x: 0, z: 0, yaw, owner, heading: 2.94, following: false, moving: false, distance: 0, near: -1,
+    stop(facing?: number) {
+      this.moving = false;
+      if (facing !== undefined) this.yaw = facing;
+    },
+    approach(station: number) {
+      if (this.near === station) return false;
+      this.near = station;
+      return station >= 0;
+    },
+    step(x: number, y: number, forward: { x: number; z: number }, orbitYaw: number, delta: number,
+      obstacles: readonly GarageParkingObstacle[]) {
+      if (!this.following) {
+        this.heading = Math.atan2(-forward.x, -forward.z) + orbitYaw;
+        this.following = true;
+      }
+      const dt = Math.min(.085, delta), step = 1.53 * dt;
+      const dx = (-forward.z * x - forward.x * y) * step;
+      const dz = (forward.x * x - forward.z * y) * step;
+      const beforeX = this.x, beforeZ = this.z;
+      const moved = advanceGarageWalk(this, dx, dz, obstacles);
+      this.moving = moved > .0001;
+      this.distance += moved;
+      if (this.moving) {
+        const turn = Math.atan2(this.x - beforeX, this.z - beforeZ) - this.yaw;
+        this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-17 * dt));
+      }
+    },
+  };
+}
+export type GarageWalker = ReturnType<typeof newGarageWalker>;

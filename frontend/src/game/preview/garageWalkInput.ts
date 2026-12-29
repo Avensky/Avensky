@@ -1,9 +1,8 @@
 import { createContext } from "react";
 
-export function newGarageWalker(yaw: number) {
-  return { x: 0, z: 0, yaw, heading: 2.94, following: false, moving: false, distance: 0 };
-}
-export type GarageWalker = ReturnType<typeof newGarageWalker>;
+import type { GarageWalker } from "./garageWalk.ts";
+export { newGarageWalker, type GarageWalker } from "./garageWalk.ts";
+
 export const WalkContext = createContext<GarageWalker | null>(null);
 
 type Input = "keyboard" | "stick" | "touch";

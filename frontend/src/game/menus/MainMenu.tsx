@@ -83,7 +83,7 @@ function GarageStations() {
     const warm = () => { void loadGarageWorkshop().catch(() => {}); };
     if (window.requestIdleCallback) {
       const handle = window.requestIdleCallback(warm, { timeout: 1800 });
-      return () => window.cancelIdleCallback(handle);
+      return () => window.cancelIdleCallback?.(handle);
     }
     const handle = window.setTimeout(warm, 600);
     return () => window.clearTimeout(handle);

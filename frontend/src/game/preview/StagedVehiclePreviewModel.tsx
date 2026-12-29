@@ -7,7 +7,7 @@ import { FACTORY_APPEARANCE, useHeroLoadouts } from "../../vehicles/cosmetics/he
 import { CoastExterior } from "../../vehicles/CoastExterior";
 import { PreviewContactShadow } from "./PreviewContactShadow";
 import { VehicleDragVolume } from "./PreviewTurntable";
-import { fitPreviewToPlatform } from "./previewPlacement";
+import { fitPreviewToPlatform, previewShowroomBounds } from "./previewPlacement";
 import { assetAvailable } from "../../assets/runtimeAssets";
 import { vehicleAssetDefinition } from "../../vehicles/assetCatalog";
 import { publishVehicleBrowsePreview, useVehicleBrowsePreview } from "./vehicleBrowsePreviewStore";
@@ -77,10 +77,11 @@ function BayExterior({ model, platform, onSettled, active = true }: ComponentPro
     onSettled?.(model);
     return publishVehicleBrowsePreview(model);
   }, [active, car, invalidate, model, onSettled, style]);
+  const showroomBounds = useMemo(() => car && display && previewShowroomBounds(car.measurements, display), [car, display]);
   if (!car || !display || !active) return null;
   return <>
     <PreviewContactShadow footprint={display.footprint} offset={display.shadowOffset} />
-    <group name="selection-vehicle-glb" position={display.position} scale={display.scale} userData={{ model }}>
+    <group name="selection-vehicle-glb" position={display.position} scale={display.scale} userData={{ model, showroomBounds }}>
       <primitive object={car.root} dispose={null} />
       {model === "brz" && <CoastExterior garage stock={car.root} style={style}
         floor={car.measurements.support.min.y} hinges={car.hinges} parkedWheels={car.wheels?.wheels} />}
