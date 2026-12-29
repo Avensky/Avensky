@@ -182,7 +182,9 @@ static STAGING_TEST_VEHICLES: std::sync::LazyLock<Vec<StagingTestVehicle>> =
             .expect("valid staging vehicle catalog");
         let normalized: Vec<StagingTestVehicle> = serde_json::from_str(include_str!("assets/normalized-road.json"))
             .expect("valid normalized road fleet");
-        trials.extend(normalized);
+        let prop_only: Vec<String> = serde_json::from_str(include_str!("assets/prop-only-road.json"))
+            .expect("valid prop reference list");
+        trials.extend(normalized.into_iter().filter(|row| !prop_only.contains(&row.id)));
         trials
     });
 

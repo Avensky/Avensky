@@ -36,7 +36,10 @@ def batch(index):
         raise ValueError('unexpected catalog or batch')
     changes = revisions()
     selected = []
+    prop_only = set(json.loads((ROOT / 'avenlab-server/src/assets/prop-only-road.json').read_text()))
     for row in json.loads(raw)[10*index:10*index+10]:
+        if row['id'] in prop_only:
+            continue
         target = changes.get(row['id'], row)
         if row['sha256'] not in (target.get('source'),target['sha256']):
             raise ValueError('Unexpected fleet revision source')

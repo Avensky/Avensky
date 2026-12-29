@@ -8,6 +8,7 @@ on:
       - 'frontend/scripts/garage-visual-audit.mjs'
       - 'frontend/scripts/fleet-textures.mjs'
       - 'frontend/scripts/pending-fleet.json'
+      - 'avenlab-server/src/assets/prop-only-road.json'
       - 'frontend/src/vehicles/engine/fleetBays.json'
       - 'frontend/src/vehicles/engine/engineHardware.ts'
       - 'frontend/src/vehicles/engine/enginePose.ts'
@@ -101,6 +102,8 @@ jobs:
           import json,re,os
           rows=json.load(open('frontend/scripts/pending-fleet.json'))
           assert len(rows)==len({r['id'] for r in rows})==37
+          prop_only=set(json.load(open('avenlab-server/src/assets/prop-only-road.json')))
+          rows=[r for r in rows if r['id'] not in prop_only]
           batch=rows[int(os.environ['BATCH'])::8]
           assert all(re.fullmatch('review-[a-z0-9-]+',r['id']) for r in batch)
           json.dump(batch,open('batch.json','w'))

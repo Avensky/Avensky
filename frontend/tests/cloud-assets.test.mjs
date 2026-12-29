@@ -159,7 +159,7 @@ test("the verified BRZ bank resolves only through the private release gateway on
   assert.equal(resolveAssetUrl(url, { id: release.id, paths: release.assets }), "/__staging-assets/" + release.id + url);
 });
 
-test("the 96 World Builder and 37 normalized fleet models are addressable in the private staging release", () => {
+test("the 96 World Builder and 36 playable normalized fleet models are addressable in the private staging release", () => {
   const release = stagingRelease();
   const catalog = JSON.parse(readFileSync(new URL("../scripts/staging-world-models.json", import.meta.url), "utf8"));
   const prefix = "/models/staging-evaluation/";
@@ -167,7 +167,10 @@ test("the 96 World Builder and 37 normalized fleet models are addressable in the
   assert.equal(vehicles.length, 37);
   assert.equal(new Set(vehicles.map(item => item.sha256)).size, 37);
   assert.ok(vehicles.every(item => item.url.startsWith(prefix + "vehicles/normalized/")));
-  const evaluation = [...catalog, ...vehicles];
+  const source=vehicles.find(item=>item.id==="review-wrx-sti-spec-c");
+  assert.ok(source);
+  assert.equal(release.assets[source.url],undefined);
+  const evaluation = [...catalog, ...vehicles.filter(item=>item!==source)];
   const runtime = { id: release.id, paths: release.assets };
   assert.equal(catalog.length, 96);
   assert.equal(new Set(catalog.map(item => item.url)).size, 96);

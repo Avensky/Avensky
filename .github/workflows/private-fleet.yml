@@ -57,6 +57,7 @@ jobs:
           sparse-checkout: |
             scripts/assets
             frontend/scripts
+            avenlab-server/src/assets
       - name: Restrict session to this batch
         id: scope
         env:

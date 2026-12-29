@@ -23,7 +23,8 @@ async function review(t,paths){
   t.after(()=>vite.close());
   return vite.ssrLoadModule('/src/game/heroes/normalizedFleet.ts');
 }
-test('37 private vehicles are sorted, illustrated and selectable when installed',async t=>{
+const retired = "review-wrx-sti-spec-c";
+test('36 active private vehicles are sorted, illustrated and selectable when installed',async t=>{
   const pending=collectApprovedPrivateAssets([catalog]);
   const vite=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false,ws:false},
     optimizeDeps:{noDiscovery:true,include:[]},define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id:'trials',paths:pending})}});
@@ -33,14 +34,21 @@ test('37 private vehicles are sorted, illustrated and selectable when installed'
   const {roadMetadata}=await vite.ssrLoadModule('/src/vehicles/stagingTestVehicles.ts');
   const fleet=availableFleet();
   const ids=new Set(fleet.map(v=>v.id));
-  assert.equal(ids.size,37);
-  assert.equal(fleet.length,37);
+  assert.equal(ids.size,36);
+  assert.equal(fleet.length,36);
+  assert.ok(!ids.has(retired) && !roadMetadata.has(retired));
+  assert.ok(ids.has("review-wrx-sti-sti"));
   assert.deepEqual(fleet,[...fleet].sort((a,b)=>a.label.localeCompare(b.label,'en',{numeric:true})));
   const {assets}=stagingRelease();
   assert.ok(assets['/textures/vehicles/normalized-portraits.webp']?.size);
   const entries=vehicleDirectory([],fleet,ids);
   for(const [index,row] of catalog.entries()){
     const item=entries.find(v=>v.id===row.id);
+    if (row.id===retired) {
+      assert.equal(item,undefined);
+      assert.equal(assets[row.url],undefined);
+      continue;
+    }
     assert.equal(item.access,'trial');
     assert.equal(roadMetadata.get(row.id).index,index);
     assert.ok(item.craft.mass>0 && item.craft.frontAxle>item.craft.rearAxle);
@@ -73,11 +81,12 @@ test('pending previews require exact local bytes and never accept a renamed mode
   assert.equal(await api.openFleetFiles([new File([new Uint8Array(row.size)],row.url.split('/').pop())]),0);
   if(process.env.FLEET_EXPORTS){
     for(const entry of catalog){
+      if (entry.id===retired) continue;
       const file=entry.url.split('/').pop();
       const bytes=await readFile(process.env.FLEET_EXPORTS+'/'+file);
       assert.equal(await api.openFleetFiles([new File([bytes],file)]),1,file);
     }
-    assert.equal(api.installedPreviews().length,37);
+    assert.equal(api.installedPreviews().length,36);
   }
 });
 

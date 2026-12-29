@@ -1,0 +1,21 @@
+name: Road registration branch checks
+on:
+  push:
+    branches: ['vehicle/garage-visibility-and-warm-selector-20261228']
+    paths:
+      - 'avenlab-server/src/vehicle_setup.rs'
+      - 'avenlab-server/src/server/tests.rs'
+      - 'avenlab-server/src/assets/prop-only-road.json'
+      - '.github/workflows/road-registration-check.yml'
+permissions:
+  contents: read
+jobs:
+  regional:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          lfs: false
+      - run: cargo test --locked --manifest-path avenlab-server/Cargo.toml staging_regional_road_trials -- --show-output

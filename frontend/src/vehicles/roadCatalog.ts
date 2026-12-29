@@ -1,3 +1,4 @@
+import propOnly from "../../../avenlab-server/src/assets/prop-only-road.json" with {type:"json"};
 import manifest from "../../scripts/pending-fleet.json" with {type:"json"};
 
 // Display metadata only. The approved manifest, asset URLs and server IDs
@@ -10,7 +11,8 @@ const models: Record<string,string> = {
   "review-supra-jza80-versus": "Solana GT-S",
   "review-corvette-stingray-harlows": "Torrey V8",
 };
-export const roadCatalog = manifest.map(row => {
+// Do not compact portrait IDs. The atlas still uses the original source order.
+export const roadCatalog = manifest.filter(row => !propOnly.includes(row.id)).map(row => {
   const model = models[row.id];
   return model ? {...row, make:"Avensky", label:"Avensky " + model} : row;
 });

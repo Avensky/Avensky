@@ -59,6 +59,8 @@ test("queue covers registered vehicles and keeps alias-level overrides",()=>{
   assert.ok(list.some(r=>r.id==="brz" && r.nitrous==="seat or model-specific"));
   assert.ok(list.some(r=>r.motion==="boat") && list.some(r=>r.motion==="plane"));
   assert.ok(list.every(r=>r.url.endsWith(".glb")));
+  assert.ok(!list.some(r=>r.id==="review-wrx-sti-spec-c"));
+  assert.equal(list.filter(r=>r.id==="review-wrx-sti-sti").length,1);
   assert.equal(new Set(list.map(r=>r.id+"/"+r.tier)).size,list.length);
 });
 

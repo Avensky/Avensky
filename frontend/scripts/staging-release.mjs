@@ -147,13 +147,17 @@ function approvedPrivateAssets() {
   if (!Array.isArray(files) || !files.length || new Set(files).size !== files.length) {
     throw new Error("Invalid private asset catalog registry");
   }
+  const propOnly = new Set(JSON.parse(readFileSync(new URL("../../avenlab-server/src/assets/prop-only-road.json", import.meta.url), "utf8")));
   const catalogs = files.map(path => {
     if (typeof path !== "string"
       || !/^(?:frontend\/scripts|packages\/wardrobe-catalog)\/[a-z0-9_./-]+\.json$/.test(path)
       || path.split("/").some(part => part === "." || part === "..")) {
       throw new Error("Unsafe private asset catalog path: " + String(path));
     }
-    return JSON.parse(readFileSync(new URL("../../" + path, import.meta.url), "utf8"));
+    const catalog = JSON.parse(readFileSync(new URL("../../" + path, import.meta.url), "utf8"));
+    if (path !== "frontend/scripts/pending-fleet.json") return catalog;
+    for (const id of propOnly) if (!catalog.some(row=>row.id===id)) throw Error("Unknown prop reference "+id);
+    return catalog.filter(row=>!propOnly.has(row.id));
   });
   return collectApprovedPrivateAssets(catalogs);
 }
