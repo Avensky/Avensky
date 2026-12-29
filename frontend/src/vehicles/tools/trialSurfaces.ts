@@ -64,9 +64,10 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       }
       // A multi-material shell can share a name with its window or badge.
       const part = multiple ? "" : mesh.name;
-      const lens=frontCover(id,source,part) || id===supra && archiveLens(source.name,part);
-      const reflector=id===supra && source.name==="Toyota_Supra_Light_2";
       const tint = isCabinWindow(id, source.name) ? WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity : undefined;
+      const lens = tint === undefined && (frontCover(id, source, mesh.name, !multiple) ||
+        id === supra && archiveLens(source.name, part));
+      const reflector=id===supra && source.name==="Toyota_Supra_Light_2";
       const panel = normalized && isSolidPanel(source.name) &&
         (source.transparent || source.opacity < 1 || !source.depthWrite || !!source.alphaMap ||
           (source instanceof MeshPhysicalMaterial && source.transmission > 0));

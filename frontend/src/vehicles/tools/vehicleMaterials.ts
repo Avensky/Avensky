@@ -176,7 +176,7 @@ export function prepareVehicleVisual(scene: Group, model: string) {
     if (redundantWindow(object, model)) object.visible = false;
     if (model === "camaro" && isCamaroFenderDecal(object)) object.visible = false;
     const repair = (source: Material) => {
-      const lens=frontCover(model,source,object.name) || model==="supra-1998" && archiveLens(source.name,object.name);
+      const lens=frontCover(model, source, object.name, !Array.isArray(object.material)) || model==="supra-1998" && archiveLens(source.name,object.name);
       // These two exports reuse roof paint and black body paint on the spokes.
       // Split only the wheel variant, leaving the original trim and tire maps intact.
       const spoke=/^SPIN_(?:FL|FR|RL|RR)_GEO/i.test(object.name) &&
