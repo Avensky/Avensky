@@ -13,6 +13,9 @@ const fleet = [
   "camry-xv70-hybrid",
   "land-cruiser-lc300-vxr",
   "fortuner-sigma4",
+  "kawasaki-ninja-zx-6r",
+  "corvette-stingray-harlows",
+  "trueno-ae86-project-d",
 ].map(slug => ({
   vehicle: stagingTestVehicle("review-" + slug),
   source: "/models/staging-evaluation/vehicles/normalized/" + slug + ".glb",
@@ -59,7 +62,10 @@ async function fixture(t, urls) {
     ...await vite.ssrLoadModule("/src/vehicles/drivingModelUrl.ts"),
     loader: await vite.ssrLoadModule("virtual:driving-loader"),
     metadata: (await vite.ssrLoadModule("/src/vehicles/stagingTestVehicles.ts")).roadMetadata,
-    approved: (await vite.ssrLoadModule("/scripts/staging-fleet-driving.json")).default,
+    catalogs: [
+      (await vite.ssrLoadModule("/scripts/staging-fleet-driving.json")).default,
+      (await vite.ssrLoadModule("/scripts/staging-fleet-detail.json")).default,
+    ],
   };
 }
 
@@ -74,7 +80,7 @@ test("only exact reviewed pairs opt in even when other matching basenames are re
   const urls = normalizedRoad.flatMap(row => [
     row.url, "/models/staging-driving/" + row.id.slice("review-".length) + "-2k.glb",
   ]);
-  const { drivingModelUrl, metadata, approved } = await fixture(t, urls);
+  const { drivingModelUrl, metadata, catalogs } = await fixture(t, urls);
   for (const row of normalizedRoad) {
     const expected = fleet.find(item => item.vehicle.id === row.id);
     assert.equal(drivingModelUrl(row), expected?.driving ?? row.url);
@@ -87,6 +93,8 @@ test("only exact reviewed pairs opt in even when other matching basenames are re
     if (vehicle.id === "review-kawasaki-ninja-cyberpunk") continue;
     // Mutate only the isolated Vite fixture's copies of the two catalogs.
     const row = metadata.get(vehicle.id);
+    const approved = catalogs.find(rows => rows.some(pin => pin.url === driving));
+    assert.ok(approved, "Missing pin for " + driving);
     const index = approved.findIndex(pin => pin.url === driving);
     const pin = approved[index];
     for (const change of [{ sha256: "0".repeat(64) }, { size: 1 }]) {

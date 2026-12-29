@@ -1,3 +1,4 @@
+import detail from "../../scripts/staging-fleet-detail.json" with { type: "json" };
 import approved from "../../scripts/staging-fleet-driving.json" with { type: "json" };
 import { assetAvailable, stagingAssetsEnabled } from "../assets/runtimeAssets.ts";
 import { roadMetadata, type StagingTestVehicle } from "./stagingTestVehicles.ts";
@@ -20,6 +21,15 @@ const reviewed = [
   { slug: "fortuner-sigma4",
     sourceSize: 55069708, sourceSha: "0091825e35c28b9b1254774ae5475f7048821fa10c8abcbf66557e65460b460d",
     driveSize: 53066576, driveSha: "27e656555f1993dbd114507a94ba7c86e351ce296bae53840bde9a0ffa1771ae" },
+  { slug: "kawasaki-ninja-zx-6r",
+    sourceSize: 20529236, sourceSha: "1443076ce24b71edef4bec8f0255c1706e106c747b1129b52a647909b5f8d09b",
+    driveSize: 12572380, driveSha: "903657da84b3acab616ac965e2af8c8172031d4afbc827659fed9b6a9d9b3b2b" },
+  { slug: "corvette-stingray-harlows",
+    sourceSize: 23370256, sourceSha: "aa47571eee0a2c330d7a6f0a39c01afda7b72f6b7b743a7575110259ab2b0500",
+    driveSize: 17618792, driveSha: "b47183b646accf965636932300077411c95c165bf7a12f3322f767c5dbf3c438" },
+  { slug: "trueno-ae86-project-d",
+    sourceSize: 5160616, sourceSha: "6191489bb5e66be108f93188946191ba860b5eb6b8b9d02d691ed0f18fd3ca6d",
+    driveSize: 4819904, driveSha: "bc078d8f3495fbfd1da7d5ddca5f9d1fa2a83fc2943c7dfcf5ab78a5cfdb1fb0" },
 ];
 
 // The network renderer opts in. Garage inspection, local imports and trial
@@ -36,7 +46,7 @@ export function drivingModelUrl(vehicle: Pick<StagingTestVehicle, "id" | "url">)
   if (original?.url !== vehicle.url || original.sha256 !== pair.sourceSha || original.size !== pair.sourceSize)
     return vehicle.url;
   const url = "/models/staging-driving/" + pair.slug + "-2k.glb";
-  const candidate = approved.find(row => row.url === url);
+  const candidate = approved.find(row => row.url === url) ?? detail.find(row => row.url === url);
   return candidate?.sha256 === pair.driveSha && candidate.size === pair.driveSize && assetAvailable(url)
     ? url : vehicle.url;
 }
