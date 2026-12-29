@@ -62,6 +62,11 @@ const parts = new Map<string, Part[]>([
     ["Clear polycarbonate lamp cover", 1440, 7464, 1, -.875, .877, .964, 1.173, 1.958, 2.355],
     ["Plastic_Red_R0.15_SphericalNormalMap", 874, 3144, 4, -.833, .835, .911, 1.240, -2.694, -2.529],
   ]],
+  // The TT27 retains the TRD lamp assemblies on a raised, shifted body.
+  ["review-tacoma-baja", [
+    ["Clear polycarbonate lamp cover", 1440, 7464, 1, -.88416, .88670, 1.22884, 1.43711, 2.11628, 2.51351],
+    ["Plastic_Red_R0.15_SphericalNormalMap", 874, 3144, 4, -.83252, .83457, 1.17530, 1.50503, -2.53540, -2.37081],
+  ]],
   // The E46 rotates its lamps. Use actual vertex extrema, since rotating the
   // accessor box projects empty corners beyond the three millimetre guard.
   ["review-bmw-m3-e46-m2-motoring", [
@@ -127,9 +132,15 @@ export function sportProjectors(geometry: BufferGeometry, matrix: Matrix4) {
   return selected;
 }
 
+function lampPlan(id: string, root: Object3D) {
+  // The original Baja still loads when the optional truck is unavailable.
+  if (id === "review-tacoma-baja" && !root.getObjectByName("TT27_Sprung")) return;
+  return parts.get(id);
+}
+
 /** Owns only the overlay. The GLTF scene, materials and geometry stay shared. */
 export function measureReviewLamps(id: string, root: Object3D) {
-  const plan = parts.get(id);
+  const plan = lampPlan(id, root);
   if (!plan) return;
   root.updateWorldMatrix(true, true);
   const local = root.parent ? root.parent.matrixWorld.clone().invert() : new Matrix4();
@@ -240,7 +251,7 @@ export function measureReviewLamps(id: string, root: Object3D) {
 
 // Return only aggregate counts to the signed-in staging comparison.
 export function auditReviewLamps(id: string, root: Object3D) {
-  if (!parts.has(id)) return null;
+  if (!lampPlan(id, root)) return null;
   const measured = measureReviewLamps(id, root);
   if (!measured) return { ok: false, headlights: 0, brakes: 0 };
   const { geometry, headlights, brakes } = measured;

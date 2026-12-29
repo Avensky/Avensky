@@ -2,12 +2,17 @@ import { pairedBounds, unpackAxles } from "./packedRoadWheels.ts";
 import { Box3, Group, Mesh, SkinnedMesh, Vector3, type Object3D } from "three";
 import { roadMetadata, type StagingTestVehicle } from "../stagingTestVehicles.ts";
 import { registerWheelHub } from "./wheelAxis.ts";
+import { bajaWheels } from "./bajaWheels.ts";
 
 // These exports have no reliable node names. Match round components against
 // each measured axle, then use the outer tyre's own center for the spin axis.
 export function normalizedWheels(root:Object3D, vehicle:StagingTestVehicle, steering:Group) {
   const row=roadMetadata.get(vehicle.id);
   if (!row || vehicle.motion!=="ground") return [];
+  if (vehicle.id==="review-tacoma-baja") {
+    const wheels=bajaWheels(root,steering);
+    if (wheels) return wheels;
+  }
   unpackAxles(root,vehicle.id);
   const bike=row.kind==="Motorcycle";
   const hubs=[true,false].flatMap(steers=>(bike?[0]:[-1,1]).map(side=>({

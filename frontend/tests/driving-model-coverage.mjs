@@ -36,6 +36,8 @@ const fleet = [
   source: "/models/staging-evaluation/vehicles/normalized/" + slug + ".glb",
   driving: "/models/staging-driving/" + slug + (packed.has(slug) ? "-packed.glb" : selective.has(slug) ? "-1k.glb" : "-2k.glb"),
 }));
+const baja = stagingTestVehicle("review-tacoma-baja");
+const trophy = "/models/staging-detail/tacoma-baja-27.glb";
 const transfers = [
   "miata-mx5-mx5",
   "wrx-sti-sti",
@@ -93,6 +95,8 @@ async function fixture(t, urls) {
   return {
     ...await vite.ssrLoadModule("/src/vehicles/DrivingModel.tsx"),
     ...await vite.ssrLoadModule("/src/vehicles/drivingModelUrl.ts"),
+    ...await vite.ssrLoadModule("/src/vehicles/tacomaBaja.ts"),
+    trophyPins: (await vite.ssrLoadModule("/scripts/staging-baja-detail.json")).default,
     ...await vite.ssrLoadModule("/src/assets/fleetTransfer.ts"),
     pins: (await vite.ssrLoadModule("/scripts/staging-fleet-transfer.json")).default,
     loader: await vite.ssrLoadModule("virtual:driving-loader"),
@@ -149,6 +153,28 @@ test("only exact reviewed pairs opt in even when other matching basenames are re
   }
 });
 
+test("No. 27 replaces only the pinned Baja in released garage and driving views", async t => {
+  for (const urls of [null, [baja.url], [trophy]]) {
+    const { bajaDetail, drivingModelUrl } = await fixture(t, urls);
+    assert.equal(bajaDetail(baja), undefined);
+    assert.equal(drivingModelUrl(baja), baja.url);
+  }
+  const { bajaDetail, drivingModelUrl, metadata, trophyPins } = await fixture(t, [baja.url, trophy]);
+  const row = metadata.get(baja.id), pin = trophyPins[0];
+  assert.equal(bajaDetail(baja).url, trophy);
+  assert.equal(drivingModelUrl(baja), trophy);
+  assert.equal(bajaDetail({ ...baja, id: "review-tacoma-trd-pro-2024" }), undefined);
+  assert.equal(bajaDetail({ ...baja, url: trophy }), undefined);
+  for (const diff of [{size: 1}, {sha256: "0".repeat(64)}]) {
+    metadata.set(baja.id, { ...row, ...diff });
+    assert.equal(bajaDetail(baja), undefined);
+    metadata.set(baja.id, row);
+    trophyPins[0] = { ...pin, ...diff };
+    assert.equal(drivingModelUrl(baja), baja.url);
+    trophyPins[0] = pin;
+  }
+});
+
 test("compressed models require both files, the source and exact release metadata", async t => {
   for (const urls of [null, transfers.flatMap(r => [r.source, r.fallback]), transfers.map(r => r.driving)]) {
     const { drivingTransfer, drivingModelUrl } = await fixture(t, urls);
@@ -177,6 +203,7 @@ test("compressed models require both files, the source and exact release metadat
 });
 
 for (const [label, profiles, urls] of [
+  ["No. 27", [{ vehicle: baja, source: baja.url, driving: trophy }], [baja.url, trophy]],
   ["normal", fleet, [...sources, ...derivatives]],
   ["compressed", transfers, transferUrls],
 ]) test(label + " driving models wait for the selected file, fall back only on failure and retry independently", async t => {

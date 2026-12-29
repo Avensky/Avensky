@@ -1,3 +1,5 @@
+import { isTrophyTruck, trophyFit } from "./tacomaBaja";
+import { updateBajaSuspension } from "./tools/bajaWheels";
 import { seatSupra98Hub, supra98Ground } from "./tools/factoryWheelFit";
 import { fitWheelWells } from "./tools/wheelWell";
 import { prepareReviewLampDraw } from "./tools/reviewLampDraw";
@@ -41,6 +43,7 @@ export function StagingTestVehicleModel(props: ModelProps) {
 
 function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }) {
   const archiveSupra = vehicle.id === "stage-supra-1998";
+  const trophy = useMemo(() => isTrophyTruck(vehicle.id, scene), [vehicle.id, scene]);
   const bodyOrigin = vehicle.originY + (archiveSupra ? supra98Ground : 0);
   const roadParts = usePilotRoadParts(archiveSupra ? "supra-1998" : undefined, entityId, false);
   const bottleStyle = useKits(s => s[vehicle.id]?.style);
@@ -213,13 +216,14 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       // Steering is a sibling of the shell under the same origin shift.
       // Follow the simulated hub vertically even while leaning or on a bump.
       if (archiveSupra) pivot.position.y = samples[best].y + bodyOrigin;
+      else if (trophy) updateBajaSuspension(pivot, samples[best].y + bodyOrigin + trophyFit.wheelRadius - vehicle.wheelRadius);
       pivot.rotation.set(0, definition.steers ? (wheel.steer_angle ?? 0) : 0, 0);
       const angle = MathUtils.euclideanModulo(spin.rotation.x + (wheel.wheel_speed ?? 0) * Math.min(delta, .05), 2*Math.PI);
       spin.rotation.set(angle, 0, 0);
     }
   });
   return <group ref={body} visible={false} dispose={null}>
-    <group position={[0,-bodyOrigin,0]}>
+    <group position={[0,-bodyOrigin,trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle)/2 : 0]}>
       {fit ? <group rotation={[0, fit.yaw, 0]}>
         <group position={fit.position} scale={fit.scale}><primitive object={root}/></group>
       </group> : <primitive object={root}/>}

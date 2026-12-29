@@ -8,7 +8,7 @@ import { FLEET_SURFACES } from "./fleetMaterialLibrary.ts";
 import { sportProjectorLimit, sportProjectors } from "./reviewLamps.ts";
 import { CLEAR_LAMP_OPACITY, archiveLens, clearLamp, frontCover, finishBareRim, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
 import { repairArchiveSupra } from "./assetMaterialRepairs.ts";
-import { isCabinWindow, isSolidPanel } from "./normalizedSurfaces.ts";
+import { bajaGlazing, isCabinWindow, isSolidPanel } from "./normalizedSurfaces.ts";
 
 const patrol = "stage-nissan-gt-r-black-edition";
 const supra = "stage-supra-1998";
@@ -164,6 +164,8 @@ const pandemShells = new Map<number, number>([...fixedGlass, [188, 348], [192, 3
 export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   const releaseTrim: Array<() => void> = [];
   const normalized = id.startsWith("review-");
+  const baja = id === "review-tacoma-baja" && roots.some(root => root.getObjectByName("TT27_Sprung"));
+  const tacoma = id === "review-tacoma-trd-pro-2024" || baja;
   const trueno = id === "review-trueno-ae86-1985";
   const shells = trueno ? truenoShells : id === "review-trueno-ae86-pandem-v1" ? pandemShells : undefined;
   const owned = new Map<Material, Map<string, MeshStandardMaterial | MeshBasicMaterial>>();
@@ -181,9 +183,9 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       releaseTrim.push(() => lens.dispose());
       return;
     }
-    if (id === "review-tacoma-trd-pro-2024" || id === "review-wrangler-adventure-rubicon" ||
+    if (tacoma || id === "review-wrangler-adventure-rubicon" ||
         id === "review-wrx-sti-sti" || id === "review-granvia-hybrid" || trueno) {
-      const optic = id === "review-tacoma-trd-pro-2024" ? trdOptic(mesh) : reviewOptic(id, mesh);
+      const optic = tacoma ? trdOptic(mesh) : reviewOptic(id, mesh);
       if (optic) {
         saved.set(mesh, mesh.material);
         mesh.material = optic;
@@ -218,14 +220,15 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       }
       // A multi-material shell can share a name with its window or badge.
       const part = multiple ? "" : mesh.name;
-      const tint = isCabinWindow(id, source.name) ? WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity : undefined;
+      const glazing = baja && !multiple ? bajaGlazing(mesh, source.name) : undefined;
+      const tint = glazing !== "roof" && isCabinWindow(id, source.name) ? WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity : undefined;
       const lens = tint === undefined && (frontCover(id, source, mesh.name, !multiple) ||
         id === supra && archiveLens(source.name, part));
       const reflector=id===supra && source.name==="Toyota_Supra_Light_2";
       const cabin = !!shells && truenoTrim.test(source.name);
-      const shell = shells && source.name === "AE86:MI_Glass1" && !!mesh.geometry.index &&
+      const shell = glazing === "paired" || shells && source.name === "AE86:MI_Glass1" && !!mesh.geometry.index &&
         shells.get(mesh.geometry.getAttribute("position")?.count) === mesh.geometry.index.count;
-      const panel = normalized && (isSolidPanel(source.name) || cabin || (shells && truenoSolids.has(source.name))) &&
+      const panel = glazing === "roof" || normalized && (isSolidPanel(source.name) || cabin || (shells && truenoSolids.has(source.name))) &&
         (source.transparent || source.opacity < 1 || !source.depthWrite || !!source.alphaMap ||
           (source instanceof MeshPhysicalMaterial && source.transmission > 0));
       if (!panel && tint === undefined && !lens && !reflector && (protectedPart.test(source.name) || protectedPart.test(part) || source.alphaTest > 0)) return source;
@@ -257,6 +260,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
         material.alphaTest = cabin && material.map ? .5 : 0;
         material.alphaMap = null;
         if (material instanceof MeshPhysicalMaterial) material.transmission = 0;
+        if (glazing === "roof") material.userData.opaqueRoof = true;
         if (panel || tint !== undefined) material.side = DoubleSide;
         if (tint !== undefined) {
           material.map = null;

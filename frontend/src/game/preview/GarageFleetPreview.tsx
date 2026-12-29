@@ -1,3 +1,4 @@
+import { bajaDetail, isTrophyTruck, trophyFit } from "../../vehicles/tacomaBaja";
 import { suspensionRig } from "./suspensionRig";
 import { observeSuspension, suspensionView } from "./suspensionPreview";
 import { prepareWorkshopHubs } from "../../vehicles/tools/workshopHubs";
@@ -37,6 +38,18 @@ import centers from "./roadCenters.json";
 import { roadMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 import { VehicleDragVolume } from "./PreviewTurntable";
 
+async function loadInspection(vehicle: StagingTestVehicle, signal: AbortSignal) {
+  const upgrade = bajaDetail(vehicle);
+  if (upgrade) {
+    try {
+      return await loadTrialPreview(upgrade.url, signal, upgrade.sha256);
+    } catch {
+      signal.throwIfAborted();
+    }
+  }
+  return loadTrialPreview(vehicle.url, signal);
+}
+
 export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle }) {
   const illustrated = useVehicleBrowsePreview(state => state.fleetIllustration);
   const [loaded, setLoaded] = useState<{vehicle:StagingTestVehicle;illustrated:boolean;scene:Group}>();
@@ -48,7 +61,7 @@ export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle })
           controller.signal.throwIfAborted();
           return fleetMiniature(vehicle);
         })
-      : loadTrialPreview(vehicle.url, controller.signal);
+      : loadInspection(vehicle, controller.signal);
     request.then(result => {
       if (controller.signal.aborted) return disposeVehicleAsset(result);
       owned = result;
@@ -77,9 +90,10 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     // These centers were measured in scene coordinates alongside the portraits.
     // A new file digest always falls back to the exact geometry scan.
     const row = !illustrated && !archiveSupra ? roadMetadata.get(vehicle.id) : undefined;
-    const center = row && (centers as Record<string, number[]>)[row.sha256];
+    const trophy = !!row && isTrophyTruck(vehicle.id, model);
+    const center = trophy ? trophyFit.center : row && (centers as Record<string, number[]>)[row.sha256];
     const bounds = row && center
-      ? new Box3().setFromCenterAndSize(new Vector3().fromArray(center), new Vector3().fromArray(row.dimensions))
+      ? new Box3().setFromCenterAndSize(new Vector3().fromArray(center), new Vector3().fromArray(trophy ? trophyFit.dimensions : row.dimensions))
       : new Box3().setFromObject(model, true);
     const size = bounds.getSize(new Vector3());
     if (bounds.isEmpty() || !Number.isFinite(size.lengthSq()) || !size.lengthSq()) throw Error("Invalid model dimensions");
@@ -90,7 +104,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     const showroomBounds = { radius: diameter * scale / 2, halfHeight, centerY: halfHeight };
     const offset = bounds.getCenter(new Vector3()).multiplyScalar(-scale);
     offset.y = -bounds.min.y * scale;
-    return { model, scale, offset, bounds, showroomBounds, archiveSupra };
+    return { model, scale, offset, bounds, showroomBounds, archiveSupra, trophy };
   }, [scene, vehicle.id, illustrated]);
   const road=roadMetadata.get(vehicle.id);
   const view=useVehicleBrowsePreview(s=>s.inspecting?s.inspectionView:"Exterior");
@@ -154,10 +168,11 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     const views=vehicleDetailViews(display.bounds,display.bounds,vehicle.id);
     const shot=views.wheel;
     if(shot){
-      shot.at.set(-vehicle.frontTrack/2,vehicle.wheelRadius,vehicle.frontAxle);
+      const fit = display.trophy ? trophyFit : vehicle;
+      shot.at.set(-fit.frontTrack/2,fit.wheelRadius,fit.frontAxle);
       shot.eye.copy(shot.at).add(new Vector3(-2,.2,.48));
-      shot.rise=vehicle.wheelRadius*3.1;
-      shot.span=vehicle.wheelRadius*4;
+      shot.rise=fit.wheelRadius*3.1;
+      shot.span=fit.wheelRadius*4;
     }
     return views;
   },[display,road,vehicle]);

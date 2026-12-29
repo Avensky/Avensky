@@ -16,6 +16,11 @@ on:
       - 'frontend/scripts/garage-audit-metrics.mjs'
       - 'frontend/src/vehicles/tools/fleetMaterialLibrary.ts'
       - 'frontend/scripts/pending-fleet.json'
+      - 'frontend/scripts/staging-baja-detail.json'
+      - 'frontend/scripts/staging-private-asset-catalogs.json'
+      - 'frontend/src/vehicles/tacomaBaja.ts'
+      - 'frontend/src/vehicles/tools/bajaWheels.ts'
+      - 'frontend/src/game/preview/GarageFleetPreview.tsx'
       - 'frontend/src/vehicles/engine/fleetBays.json'
       - 'frontend/src/vehicles/engine/engineHardware.ts'
       - 'frontend/src/vehicles/engine/enginePose.ts'
@@ -138,10 +143,17 @@ jobs:
           assert len(rows)==len({r['id'] for r in rows})==37
           assert 0<=int(os.environ['BATCH'])<8
           batch=rows[int(os.environ['BATCH'])::8]
+          assets=json.load(open('asset-release.json'))['assets']
+          [trophy]=json.load(open('frontend/scripts/staging-baja-detail.json'))
+          for row in batch:
+              if row['id']=='review-tacoma-baja' and trophy['url'] in assets:
+                  entry=assets[trophy['url']]
+                  assert all(entry[k]==trophy[k] for k in ('size','sha256'))
+                  row.update({k:trophy[k] for k in ('url','size','sha256')})
           assert len(batch) in (4,5)
           assert all(re.fullmatch('review-[a-z0-9-]+',r['id']) for r in batch)
           json.dump(batch,open('batch.json','w'))
-          atlas=json.load(open('asset-release.json'))['assets']['/textures/vehicles/normalized-portraits.webp']
+          atlas=assets['/textures/vehicles/normalized-portraits.webp']
           ids=[r['sha256'] for r in batch]+[atlas['sha256']]
           assert all(re.fullmatch('[a-f0-9]{64}',i) for i in ids)
           prefix='arn:aws:s3:::caring-vegan/staging/objects/'

@@ -1,3 +1,17 @@
+import type { Mesh } from "three";
+
+// On the TT27, each side window, the windshield and both rear panes
+// have separate inside and outside walls. The sixth glass draw is the roof.
+export function bajaGlazing(mesh: Mesh, slot: string) {
+  const v = mesh.geometry.getAttribute("position")?.count, i = mesh.geometry.index?.count;
+  if (slot === "Glass_Window_HeavilyTinted" && mesh.parent?.name === "cab_09" && v === 136 && i === 540)
+    return "roof";
+  if (slot === "Glass_Window_LightTinted" && (v === 234 && i === 960 || v === 209 && i === 846))
+    return "paired";
+  if (slot === "Glass_Window_DarkTinted" && (v === 580 && i === 2448 || v === 142 && i === 576))
+    return "paired";
+}
+
 // Exported material slots are more reliable than node names. A door mesh
 // often includes its trim, paint and window under the very same name.
 const glazing = /mm_windows\d*$|^trueno:MAT_Glass_203$|:MI_Glass1$|Window(?:Inside|C)?_Material1$|^m:MAT_Glass_013$|:M_Glass_WindowFront_Low1$|^(Windshield|Other Glasses than Windshield|Dark Engine View Glass|windows|ClearGlass|Sierra_Window|univ-glass|RLA_miata_glass(_int)?|Vitre|Window Glass|Glass_Window_(LightTinted|HeavilyTinted|DarkTinted))$/i;

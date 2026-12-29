@@ -1,5 +1,7 @@
+import { auditReviewLamps } from "../../vehicles/tools/reviewLamps.ts";
+import { bajaDetail, isTrophyTruck, trophyFit } from "../../vehicles/tacomaBaja.ts";
 import { checkTruenoCabin } from "./checkTruenoCabin.ts";
-import { Group, Mesh, Box3, Vector3 } from "three";
+import { Group, Mesh, Box3, MeshStandardMaterial, Vector3 } from "three";
 import { applyTrialPaint, finishes } from "../../vehicles/cosmetics/trialFinish.ts";
 import { normalizedWheels } from "../../vehicles/tools/normalizedWheels.ts";
 import { splitRoadWheels } from "../../vehicles/tools/packedRoadWheels.ts";
@@ -13,10 +15,12 @@ import centers from "./roadCenters.json" with {type:"json"};
 export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
   const row=roadMetadata.get(vehicle.id);
   if (!row || row.index<0) throw Error("Missing portrait slot");
-  const center=(centers as Record<string,number[]>)[row.sha256];
+  const trophy=isTrophyTruck(vehicle.id,root);
+  if (bajaDetail(vehicle) && !trophy) throw Error("Missing No. 27 hierarchy");
+  const center=trophy ? trophyFit.center : (centers as Record<string,number[]>)[row.sha256];
   const bounds=new Box3().setFromObject(root,true);
   const size=bounds.getSize(new Vector3());
-  if (!center || size.distanceTo(new Vector3().fromArray(row.dimensions))>.003 ||
+  if (!center || size.distanceTo(new Vector3().fromArray(trophy ? trophyFit.dimensions : row.dimensions))>.003 ||
       bounds.getCenter(new Vector3()).distanceTo(new Vector3().fromArray(center))>.003)
     throw Error("Model dimensions differ from catalog");
   const span=Math.hypot(size.x,size.z);
@@ -29,11 +33,13 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
   root.add(steering);
   if(wheels.length!==(row.kind==="Motorcycle"?2:4) || !wheels.every(w=>w.definition.center.every(Number.isFinite)))
     throw Error("Incomplete wheel rig");
+  if (trophy && ["SPARE_L","SPARE_R"].some(name=>!root.getObjectByName(name)?.children.length || steering.getObjectByName(name)))
+    throw Error("No. 27 spare tire placement");
   const release=prepareTrialSurfaces(row.id,root);
   try {
     checkTruenoCabin(root,row.id);
     const original=new Map<Mesh,Mesh["material"]>();
-    let windows=0, opticalCovers=0;
+    let windows=0, opticalCovers=0, flake=0, roof=0;
     root.traverse(mesh=>{
       if(!(mesh instanceof Mesh))return;
       original.set(mesh,mesh.material);
@@ -42,11 +48,20 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
           if(!m.transparent || m.depthWrite || m.userData.cabinWindow)throw Error("Optical cover mismatch");
           opticalCovers++;
         }
+        if (trophy && m.userData.opaqueRoof && !m.transparent && m.depthWrite && !m.transmission) roof++;
+        if (trophy && m instanceof MeshStandardMaterial && m.name==="Midnight blue | TRD metallic" &&
+            m.normalMap && m.roughnessMap && m.metalnessMap && mesh.geometry.hasAttribute("uv")) flake++;
         if (!m.userData.cabinWindow)continue;
         if (!m.transparent || m.depthWrite || m.opacity!==WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity)throw Error("Tint mismatch");
         windows++;
       }
     });
+    if(trophy){
+      if(windows!==5 || roof!==1)throw Error("No. 27 glazing mismatch");
+      if(flake!==15)throw Error("No. 27 paint maps missing");
+      const lamps=auditReviewLamps(row.id,root);
+      if(!lamps?.ok || lamps.headlights!==2488 || lamps.brakes!==1048)throw Error("No. 27 lamp mismatch");
+    }
     if(!windows && row.kind!=="Motorcycle" && row.id!=="review-tacoma-baja")throw Error("Missing glazing");
     if(row.id==="review-model-3-standard-source" && opticalCovers!==4)throw Error("Missing optical covers");
     let paintedParts=0;
@@ -56,11 +71,12 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
         const changed=[...original].filter(([m,v])=>m.material!==v);
         if(!changed.length)throw Error("No paintable panels");
         paintedParts=changed.length;
+        if(trophy && changed.length!==15)throw Error("No. 27 paint coverage");
         if(row.id==="review-model-3-standard-source" && (changed.length!==9 ||
           changed.some(([m])=>Array.isArray(m.material) || m.material.vertexColors)))throw Error("Model 3 shell coverage");
       } finally { reset(); }
       if([...original].some(([m,v])=>m.material!==v))throw Error("Paint restore failed");
     }
-    return {wheels:wheels.length,windows,paintedParts,finishes:Object.keys(finishes).length};
+    return {wheels:wheels.length,windows,paintedParts,finishes:Object.keys(finishes).length, trophy};
   } finally { release(); }
 }
