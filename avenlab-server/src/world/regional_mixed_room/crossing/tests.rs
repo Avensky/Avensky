@@ -51,7 +51,7 @@ fn regional_palm_fork_and_southbound_merge_share_their_edges() {
             assert!(gap.abs() < 0.002 && (sy-y).abs() < 0.002);
         }
     }
-    assert!(decks(&p).iter().all(|[a,b,c]|
+    assert!(decks(&p, &north_plan()).iter().all(|[a,b,c]|
         ((b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2])).abs() > 0.001));
 }
 
@@ -81,6 +81,31 @@ fn regional_palm_avenue_wheel_support() {
         assert_eq!(paved_wheels(&w,config,pose),4,"tread at {x} {z}");
         assert!(w.vehicle_pose_clear(RigidBodyHandle::invalid(),config,pose),"hull at {x} {z}");
     };
+    let north = north_plan();
+    // A guide follows the selected lane, including its transitions across
+    // adjacent paged ribbons. Probe all four actual contact patches, not
+    // merely the centerline or a synthetic surface-height query.
+    for route in north.routes.values() {
+        for pair in route.windows(2) {
+            let [a,b] = [pair[0],pair[1]];
+            let (dx,dz) = (b[0]-a[0], b[2]-a[2]);
+            let steps = (dx.hypot(dz)/2.).ceil() as usize;
+            for i in 0..steps {
+                let k = i as f32 / steps as f32;
+                sample(std::array::from_fn(|j| a[j]+(b[j]-a[j])*k), [dx,dz]);
+            }
+        }
+    }
+    // Also exercise the inner ramp returning from the upper crossing and
+    // its own taper. Continue onto the through lane, clear of the seam.
+    for z in (14120..=14575).step_by(3) {
+        let z = z as f32;
+        let [_, cx, h] = at(&p.north,z).unwrap();
+        let [_,x1,x2,a,b] = at(&north.upper,z.max(14170.)).unwrap();
+        let t = ease(((z as f64)-14170.)/60.) as f32;
+        let x = cx+5.475 + t*((x1+x2)*0.5-cx-5.475);
+        sample([x,h+t*((a+b)*0.5-h),z],[-0.16,-1.]);
+    }
     // Saturn receiving lanes, the five-lane approach and the four bridge lanes.
     for (x,west,east,width) in [(6524.,6,3,3.35),(6560.,6,3,3.35),(6660.,3,5,3.5),
         (6700.,3,5,3.5),(6750.,3,5,3.5),(6800.,3,2,3.5),(6888.,3,2,3.5),
@@ -152,4 +177,60 @@ fn regional_palm_bike_path_has_a_continuous_south_bank() {
     assert!(bank(&p,6968.635,17.22,14697.39) < 2.);
     assert_eq!(bank(&p,6968.635,1.2,14697.39),1.2);
     assert_eq!(bank(&p,6968.635,10.1,14720.),10.1);
+}
+
+#[test]
+fn regional_palm_north_connections() {
+    let p = plan();
+    let n = north_plan();
+    assert!(p.bike.windows(2).any(|w| [w[0][0],w[1][0]] == n.opening));
+    for (r,z) in [(n.exit[0],14671.5), (*n.entry.last().unwrap(),14647.5)] {
+        assert_eq!(r[0],z);
+        assert!(r[1] > n.opening[0] && r[2] < n.opening[1]);
+        for (x,h) in [(r[1],r[3]),(r[2],r[4])] {
+            let [_,y,crest,_,_,_,_,fall] = at(&p.stations,x).unwrap();
+            assert!((h-(y-(z-crest).abs()*fall)).abs() < 0.002);
+        }
+    }
+    for rows in [&n.exit, &n.entry, &n.upper] {
+        for w in rows.windows(2) {
+            let (a,b) = (w[0],w[1]);
+            assert!(a[0] < b[0] && a[1] < a[2] && b[1] < b[2]);
+            for j in [3,4] {
+                assert!((a[j]-b[j]).abs() < (b[0]-a[0])*0.06);
+            }
+        }
+    }
+    for &[z,w,e,a,b] in &n.upper {
+        if z <= 14440. && z > 14170. {
+            let [_,west,_,h,_] = at(&n.entry,z).unwrap();
+            assert!((e-west).abs() < 0.002 && (b-h).abs() < 0.002);
+        }
+        if z <= 14230. {
+            let [_,main,h] = at(&p.north,z).unwrap();
+            assert!((w-main-8.95).abs() < 0.002 && (a-h).abs() < 0.002);
+        }
+    }
+    for &[z,x,_,y,_] in &n.exit {
+        if z >= 14884. {
+            let [_,main,h] = at(&p.north,z).unwrap();
+            assert!((x-main-8.95).abs() < 0.002 && (y-h).abs() < 0.002);
+        }
+    }
+    for name in ["left", "outsideLeft", "straight", "eastRight", "westRight", "diverge"] {
+        let route = &n.routes[name];
+        assert!(route.len() >= 2);
+        for pair in route.windows(2) {
+            let [a,b] = [pair[0],pair[1]];
+            assert!((b[1]-a[1]).abs() <= 0.065*(b[0]-a[0]).hypot(b[2]-a[2]));
+        }
+    }
+    let [x,y,z] = *n.routes["straight"].last().unwrap();
+    let [_,main,h] = at(&p.north,z).unwrap();
+    assert!((x-main-5.475).abs() < 0.002 && (y-h).abs() < 0.002);
+    assert!(!replace_road(7035.9,4.26,14390.));
+    assert!(!replace_road(7099.,5.9,14576.));
+    assert!(replace_road(7099.,5.9,14574.));
+    assert!(north_bank(&p,&n,7106.,9.6,14520.) < 2.1);
+    assert_eq!(north_earth(&n).len(), n.banks.len()+20*(n.hill.len()-1));
 }
