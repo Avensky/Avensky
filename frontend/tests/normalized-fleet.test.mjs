@@ -6,6 +6,7 @@ import catalog from '../scripts/pending-fleet.json' with {type:'json'};
 import {collectApprovedPrivateAssets,stagingRelease} from '../scripts/staging-release.mjs';
 import {VEHICLE_ASSETS} from '../src/vehicles/assetCatalog.ts';
 import {BoxGeometry, Euler, Group, Matrix4, Mesh, Quaternion, Vector3} from 'three';
+import {bindWheelView} from '../src/vehicles/tools/bajaWheelView.ts';
 import {createWheelPoseSolver} from '../src/vehicles/tools/bajaWheelPose.ts';
 import {createFrontRig,createStrokeSection} from '../src/vehicles/tools/bajaFrontRig.ts';
 import {normalizedWheels} from '../src/vehicles/tools/normalizedWheels.ts';
@@ -549,4 +550,69 @@ test('rear sleeve checks transverse clearance between valid interpolated endpoin
     }
   }
   assert.ok(rejected>0&&rejected<31);
+});
+
+test('fitted wheel view preserves model centers, isolates spin and releases all four together',()=>{
+  const layout={id:'rig',frontTrack:2,rearTrack:1.8,frontAxle:1.3,rearAxle:-1.4,wheelRadius:.4,originY:1};
+  const root=new Group();
+  const mounts=[0,1,2,3].map(i=>({left:i%2===0,steers:i<2,
+    center:[i%2?1:-1,.4,i<2?1.3:0]}));
+  const views=mounts.map((definition,i)=>{
+    const pivot=new Group(),spin=new Group(),brake=new Group();
+    pivot.position.set((i%2?1:-1)+.01,.41,i<2?1.31:-1.41);
+    spin.rotation.x=.15;
+    brake.position.x=.09;
+    brake.add(new Group(),new Group());
+    spin.add(new Group());
+    root.add(pivot);pivot.add(spin,brake);
+    return {definition,pivot,spin,brake,center:pivot.position.clone(),rest:spin.quaternion.clone(),
+      rollingParts:spin.children.slice(),brakeParts:brake.children.slice()};
+  });
+  const solve=createWheelPoseSolver(layout,mounts,[-.12,.12]);
+  assert.throws(()=>bindWheelView(solve,mounts,views.slice(1)),RangeError);
+  assert.throws(()=>bindWheelView(solve,mounts,[...views.slice(0,3),views[0]]),RangeError);
+  const unexpected=new Group();
+  views[1].spin.add(unexpected);
+  assert.throws(()=>bindWheelView(solve,mounts,views),RangeError);
+  views[1].spin.remove(unexpected);
+  const driver=bindWheelView(solve,mounts,[views[2],views[1],views[3],views[0]]);
+  const offsets=[.035,-.02,.08,-.1], yaw=[.36,.28];
+  const pose=wheelFrame(layout,offsets,yaw,new Vector3(5,1,-10),
+    new Quaternion().setFromEuler(new Euler(.28,-.9,-.13)));
+  pose.wheels[3].wheel_speed=-6;
+  pose.wheels.reverse();
+  function atRest(){
+    for(const {pivot,spin,center,rest} of views){
+      assert.ok(pivot.position.equals(center));
+      assert.ok(pivot.quaternion.equals(new Quaternion()));
+      assert.ok(spin.quaternion.equals(rest));
+    }
+    assert.ok(solve.hubs.every(h=>h.travel===0));
+  }
+  assert.ok(driver.sample(pose,.2));
+  root.updateMatrixWorld(true);
+  for(const [i,{pivot,spin,center,brake}] of views.entries()){
+    assert.equal(pivot.position.x,center.x);assert.equal(pivot.position.z,center.z);
+    assert.ok(Math.abs(pivot.position.y-center.y-offsets[i])<1e-5);
+    const roll=Math.atan2(offsets[3]-offsets[2],layout.rearTrack);
+    const q=new Quaternion().setFromAxisAngle(i<2?new Vector3(0,1,0):new Vector3(0,0,1),i<2?yaw[i]:roll);
+    assert.ok(pivot.quaternion.angleTo(q)<1e-5);
+    assert.ok(brake.getWorldQuaternion(new Quaternion()).angleTo(q)<1e-5);
+    const phase=.15+.05*(i===3?-6:3+i);
+    assert.ok(spin.quaternion.angleTo(new Quaternion().setFromAxisAngle(new Vector3(1,0,0),phase))<1e-6);
+  }
+  const prior=views.map(v=>v.pivot.matrixWorld.clone());
+  for(let i=0;i<200;i++)assert.ok(driver.sample(pose,.016));
+  root.updateMatrixWorld(true);
+  views.forEach((v,i)=>assert.ok(v.pivot.matrixWorld.equals(prior[i])));
+  for(const bad of [null,{...pose,vehicle_id:'other'},{...pose,wheels:pose.wheels.slice(1)}]){
+    assert.equal(driver.sample(bad,.01),false);atRest();
+    assert.ok(driver.sample(pose,.01));
+  }
+  const brake=views[3].brake, part=brake.children[0];
+  brake.remove(part);
+  assert.equal(driver.sample(pose,.01),false);atRest();
+  brake.add(part);assert.ok(driver.sample(pose,.01));
+  assert.equal(driver.sample(pose,NaN),false);atRest();
+  assert.ok(driver.sample(pose,0));driver.reset();atRest();
 });
