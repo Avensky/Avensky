@@ -134,3 +134,22 @@ fn regional_palm_avenue_wheel_support() {
         last = next;
     }
 }
+
+#[test]
+fn regional_palm_bike_path_has_a_continuous_south_bank() {
+    let p = plan();
+    for x in [6955.635,6959.635,6968.635,6975.635] {
+        let [_,_,z] = at(&p.bike,x).unwrap();
+        let mut h = bank(&p,x,20.,z);
+        for d in 1..=22 {
+            let next = bank(&p,x,20.,z+d as f32);
+            assert!(next <= h && h-next < 0.7);
+            h = next;
+        }
+        assert!(h < 1.8);
+    }
+    assert!(bank(&p,6959.635,16.07,14685.39) < 8.);
+    assert!(bank(&p,6968.635,17.22,14697.39) < 2.);
+    assert_eq!(bank(&p,6968.635,1.2,14697.39),1.2);
+    assert_eq!(bank(&p,6968.635,10.1,14720.),10.1);
+}

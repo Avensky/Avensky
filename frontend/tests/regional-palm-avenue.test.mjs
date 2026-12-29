@@ -61,3 +61,33 @@ test("Avenue markings and fixtures are finite, bounded, and drawn without visual
     assert.ok(Number.isFinite(geometry.boundingSphere.radius));
   }
 });
+
+test("The planted slope removes both old ramp ridges and leaves the low road intact",()=>{
+  for(const x of [6955.635,6959.635,6968.635,6975.635]) {
+    const [,y,z]=samplePalm(plan.bike,x);
+    let h=palmEarth(x,20,z);
+    for(let d=1;d<=22;d++) {
+      const next=palmEarth(x,20,z+d);
+      assert.ok(next<=h && h-next<.7);
+      h=next;
+    }
+    assert.ok(h<1.8 && palmEarth(x,20,z)<y-.3);
+  }
+  assert.ok(palmEarth(6959.635,16.07,14685.39)<8);
+  assert.ok(palmEarth(6968.635,17.22,14697.39)<2);
+  assert.equal(palmEarth(6968.635,1.2,14697.39),1.2);
+  assert.equal(palmEarth(6968.635,10.1,14720),10.1);
+});
+
+test("The ramp mouth follows the original crown without a step across the right turns",()=>{
+  const mouth=plan.stations.filter(([x])=>x>=6919 && x<6936);
+  const heights=mouth.map(([x,y,c,n,,,,s])=>[x,y-(c-n)*s]);
+  for(let i=1;i<heights.length;i++) {
+    const [x,a]=heights[i-1], [u,b]=heights[i];
+    assert.ok(Math.abs(a-b)/(u-x)<.01);
+  }
+  // A tire near the outer edge of the approach crosses here at 10.797 m.
+  const i=heights.findIndex(([x])=>x>=6931.86);
+  const [x,y]=heights[i-1], [u,v]=heights[i];
+  assert.ok(Math.abs(y+(v-y)*(6931.86-x)/(u-x)-10.797)<.006);
+});

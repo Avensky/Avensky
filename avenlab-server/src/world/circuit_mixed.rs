@@ -276,7 +276,7 @@ impl Catalog {
         for (&key, tile) in &mut self.tiles {
             let x = key.0 as f64 - self.frame[0];
             let z = -(key.1 as f64) - self.frame[1];
-            if !(6490.0..=7165.0).contains(&x) || !(14480.0..=14910.0).contains(&z) { continue; }
+            if !(6490.0..=7240.0).contains(&x) || !(14480.0..=14910.0).contains(&z) { continue; }
             for (i, layer) in tile.colliders.iter_mut().enumerate() {
                 let road = i != 0 || tile.kind == TileKind::DeckOnly;
                 let TileMesh::Indexed(mesh) = layer else { return Err("expected paged crossing") };

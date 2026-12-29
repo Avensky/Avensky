@@ -88,8 +88,13 @@ fn bank(p: &Crossing, x: f32, mut y: f32, z: f32) -> f32 {
             y = y.min(h-0.38);
         }
     }
-    if let Some([_, h, center]) = at(&p.bike, x) && (center-z).abs() <= 5.5 {
-        y = y.min(h-0.38);
+    if let Some([_, h, center]) = at(&p.bike, x) {
+        if (center-z).abs() <= 5.5 { y = y.min(h-0.38); }
+        // Match palmEarth and the gravel slope under the upper connector.
+        if x <= 7015.635 && z >= center && z <= (14701.+0.25*(x-6935.635)).min(14712.) {
+            let fall = ((z-center-2.85)/15.15).clamp(0.,1.);
+            y = y.min(h-0.38-(h-1.88)*fall);
+        }
     }
     if let Some([_, h, center, ..]) = at(&p.low_join, x) && (center-z).abs() <= 7.15 {
         y = y.min(h-0.38);
