@@ -2,9 +2,13 @@ import "./driving-model-coverage.mjs";
 import "./fleet-normal-coverage.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MeshStandardMaterial, MeshBasicMaterial, Texture, LinearMipmapLinearFilter } from "three";
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicMaterial, Texture, LinearMipmapLinearFilter } from "three";
+import { prepareLampLenses } from "../src/vehicles/tools/lampLenses.ts";
+import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
+import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts";
+import { garageSurfaces } from "../src/vehicles/tools/garageSurfaces.ts";
 import { applyFleetSurface, FLEET_SURFACES, sharedFleetRoughness } from "../src/vehicles/tools/fleetMaterialLibrary.ts";
-import { finishWheel, finishBareRim, clearLamp, missingWheelFinish } from "../src/vehicles/tools/fleetFinish.ts";
+import { finishWheel, finishBareRim, clearLamp, frontCover, missingWheelFinish } from "../src/vehicles/tools/fleetFinish.ts";
 
 test("fleet role presets retain texture and UV ownership", () => {
   const map = new Texture(), normal = new Texture();
@@ -61,4 +65,81 @@ test("legacy neutral wheel finish and lamp presets preserve repaired appearance"
   assert.equal(glass.depthWrite, false);
   [wheel,rim,bare,glass,basic,authored].forEach(m=>m.dispose());
   authored.map.dispose();
+});
+
+test("a shared cover gets an independent clear front in the garage and on the road", () => {
+  const root = new Group(), geo = new BoxGeometry(), normal = new Texture();
+  const source = new MeshPhysicalMaterial({ name: "Glass", normalMap: normal, transmission: 1, roughness: .7 });
+  const panels = ["HEADLIGHT_LENS_LEFT", "HEADLIGHT_LENS_RIGHT", "TAILLIGHT_LENS_LEFT"].map(name => {
+    const panel = new Mesh(geo, source);
+    panel.name = name;
+    root.add(panel);
+    return panel;
+  });
+  function check([a, b, tail]) {
+    assert.equal(a.material, b.material);
+    assert.notEqual(a.material, tail.material);
+    assert.equal(a.material.opacity, .14);
+    assert.equal(a.material.roughness, .09);
+    assert.ok(a.material.transparent && !a.material.depthWrite);
+    assert.equal(a.material.transmission, 0);
+    assert.equal(a.material.normalMap, normal);
+    assert.equal(a.geometry.attributes.uv, geo.attributes.uv);
+    assert.equal(tail.material.opacity, .32);
+    assert.equal(tail.material.transmission, 1);
+  }
+  const preview = prepareVehicleVisual(root, "camaro");
+  try { check(preview.root.children); } finally { preview.dispose(); }
+  const release = prepareLampLenses(root, "camaro");
+  let disposals = 0;
+  panels[0].material.addEventListener("dispose", () => disposals++);
+  try { check(panels); } finally { release(); }
+  assert.equal(disposals, 1);
+  assert.ok(panels.every(m => m.material === source));
+  assert.equal(source.opacity, 1);
+  assert.equal(source.transmission, 1);
+  geo.dispose(); source.dispose(); normal.dispose();
+});
+
+test("only isolated neutral covers opt in, preserving authored artwork and optics", () => {
+  const source = new MeshStandardMaterial({ name: "LampCovers.002" });
+  assert.equal(frontCover("ae86", source, "HeadlightLenses"), true);
+  assert.equal(frontCover("ae86", source, "LightLenses"), false);
+  assert.equal(frontCover("brz", source, "HeadlightLenses"), false);
+  assert.equal(frontCover("camaro", source, "HEADLIGHT_LENS_LEFT", false), false);
+  for (const [model, name] of [["mini", "HeadlightLens"], ["sierra", "glass_clear"],
+      ["landcruiser", "lamp_glass"], ["fortuner", "lamp_glass"]]) {
+    source.name = name;
+    assert.ok(frontCover(model, source, "GLASS_GEO"));
+    assert.equal(frontCover(model, source, "rear_lamp"), false);
+  }
+  const map = new Texture(), geo = new BoxGeometry(), root = new Group();
+  const options = [{ color: 0xffa011 }, { map }, { emissive: 0xffffff }, { alphaTest: .5 },
+    { alphaMap: map }, { vertexColors: true }, { transparent: true, opacity: .08 }];
+  const originals = options.map(option => new MeshStandardMaterial({ name: "HeadlightLens", ...option }));
+  const clear = new MeshStandardMaterial({ name: "HeadlightLens", transparent: true, opacity: .56 });
+  const mesh = new Mesh(geo, [clear, ...originals]);
+  root.add(mesh);
+  const restore = prepareTrialSurfaces("review-trueno-ae86-project-d", root);
+  try {
+    assert.equal(mesh.material[0].opacity, .14);
+    originals.forEach((material, i) => assert.equal(mesh.material[i+1], material));
+  } finally { restore(); }
+  assert.equal(mesh.material[0], clear);
+  for (const material of [source, clear, ...originals]) material.dispose();
+  geo.dispose(); map.dispose();
+});
+
+test("simplified garage lenses use the clear preset at the measured front and preserve BRZ", () => {
+  for (const [model, opacity] of [["mini", .14], ["brz", .16]]) {
+    const material = new MeshStandardMaterial();
+    garageSurfaces(material, model, "glass");
+    const shader = { uniforms: {}, vertexShader: "#include <begin_vertex>", fragmentShader: "#include <lights_physical_fragment>" };
+    material.onBeforeCompile(shader, {});
+    assert.equal(shader.uniforms.frontCoverOpacity.value, opacity);
+    assert.ok(shader.fragmentShader.includes("uniform float frontCoverOpacity;"));
+    assert.ok(shader.fragmentShader.includes("abs(lamp.z)<.32 && spread<.15"));
+    assert.ok(shader.fragmentShader.includes("vec4(.70,.82,.91,frontCoverOpacity)"));
+    material.dispose();
+  }
 });
