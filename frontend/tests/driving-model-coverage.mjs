@@ -7,7 +7,15 @@ import { createServer } from "vite";
 import { normalizedRoad, roadMetadata, stagingTestVehicle } from "../src/vehicles/stagingTestVehicles.ts";
 
 const id = "b".repeat(64);
+const selective = new Set([
+  "bmw-m3-e46-m2-motoring",
+  "wrx-sti-spec-c",
+  "civic-ek9-spoon",
+  "wrangler-rubicon-4xe-2024",
+  "wrangler-sport-s-1941-2025",
+]);
 const fleet = [
+  ...selective,
   "kawasaki-ninja-cyberpunk",
   "sprinter-2006",
   "camry-xv70-hybrid",
@@ -19,7 +27,7 @@ const fleet = [
 ].map(slug => ({
   vehicle: stagingTestVehicle("review-" + slug),
   source: "/models/staging-evaluation/vehicles/normalized/" + slug + ".glb",
-  driving: "/models/staging-driving/" + slug + "-2k.glb",
+  driving: "/models/staging-driving/" + slug + (selective.has(slug) ? "-1k.glb" : "-2k.glb"),
 }));
 const sources = fleet.map(row => row.source);
 const derivatives = fleet.map(row => row.driving);
@@ -63,6 +71,7 @@ async function fixture(t, urls) {
     loader: await vite.ssrLoadModule("virtual:driving-loader"),
     metadata: (await vite.ssrLoadModule("/src/vehicles/stagingTestVehicles.ts")).roadMetadata,
     catalogs: [
+      (await vite.ssrLoadModule("/scripts/staging-fleet-road.json")).default,
       (await vite.ssrLoadModule("/scripts/staging-fleet-driving.json")).default,
       (await vite.ssrLoadModule("/scripts/staging-fleet-detail.json")).default,
     ],
@@ -78,7 +87,9 @@ test("driving keeps original URLs offline and when either required release entry
 
 test("only exact reviewed pairs opt in even when other matching basenames are released", async t => {
   const urls = normalizedRoad.flatMap(row => [
-    row.url, "/models/staging-driving/" + row.id.slice("review-".length) + "-2k.glb",
+    row.url,
+    "/models/staging-driving/" + row.id.slice("review-".length) + "-2k.glb",
+    "/models/staging-driving/" + row.id.slice("review-".length) + "-1k.glb",
   ]);
   const { drivingModelUrl, metadata, catalogs } = await fixture(t, urls);
   for (const row of normalizedRoad) {
@@ -91,7 +102,7 @@ test("only exact reviewed pairs opt in even when other matching basenames are re
     const otherSource = sources.find(url => url !== source);
     assert.equal(drivingModelUrl({ ...vehicle, url: otherSource }), otherSource);
     if (vehicle.id === "review-kawasaki-ninja-cyberpunk") continue;
-    // Mutate only the isolated Vite fixture's copies of the two catalogs.
+    // Mutate only the isolated Vite fixture's catalog copies.
     const row = metadata.get(vehicle.id);
     const approved = catalogs.find(rows => rows.some(pin => pin.url === driving));
     assert.ok(approved, "Missing pin for " + driving);
@@ -109,7 +120,7 @@ test("only exact reviewed pairs opt in even when other matching basenames are re
   }
 });
 
-test("each driving model waits for 2K, falls back only on failure and retries independently", async t => {
+test("each driving model waits for the selected file, falls back only on failure and retries independently", async t => {
   const { DrivingModel, loader } = await fixture(t, [...sources, ...derivatives]);
   const dom = new JSDOM('<div id="app"></div>', { url: "http://localhost/" });
   const globals = { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true };

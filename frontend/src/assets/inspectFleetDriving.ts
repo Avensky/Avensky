@@ -327,6 +327,52 @@ function draw(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, 
   return { pixels, triangles, calls };
 }
 
+type LampDraw = NonNullable<ReturnType<typeof import("../vehicles/tools/reviewLampDraw").prepareReviewLampDraw>>;
+type Lamps = { headlights: number; brakes: number; draw: LampDraw };
+
+// Compare the actual network lamp mesh against the same unlit vehicle. Verify
+// both sides independently, including a second render after releasing the brake.
+function checkLights(lamps: Lamps, rig: Group, camera: PerspectiveCamera, center: Vector3,
+  distance: number, frame: () => Frame) {
+  const { draw: lamp, headlights, brakes } = lamps;
+  function changed(a: Uint8Array, b: Uint8Array, red: boolean) {
+    const sides = [0, 0];
+    for (let i = 0; i < a.length; i += 4) {
+      const delta = red ? (b[i] - b[i + 1]) - (a[i] - a[i + 1]) :
+        b[i] + b[i + 1] + b[i + 2] - a[i] - a[i + 1] - a[i + 2];
+      if (delta > 12) sides[Number((i / 4) % width >= width / 2)]++;
+    }
+    return Math.min(...sides);
+  }
+  rig.add(lamp.mesh);
+  const counts: number[] = [];
+  try {
+    for (const rear of [false, true]) {
+      if (!(rear ? brakes : headlights)) continue;
+      camera.position.set(0, .035, rear ? -1 : 1).setLength(distance).add(center);
+      camera.lookAt(center);
+      lamp.update(0, 0);
+      const off = frame();
+      lamp.update(rear ? 0 : 2, rear ? 4096 : 0);
+      const on = frame();
+      requireCheck(on.calls === off.calls + 1, "Lamp draw count changed");
+      const pixels = changed(off.pixels, on.pixels, rear);
+      requireCheck(pixels > 0, rear ? "Brake pair obscured" : "Headlight pair obscured");
+      counts.push(pixels);
+      if (!rear) {
+        lamp.update(0, 8);
+        const high = frame();
+        requireCheck(changed(off.pixels, high.pixels, false) > 0, "High beams obscured");
+      }
+      lamp.update(0, 0);
+      const reset = frame();
+      requireCheck(reset.calls === off.calls && reset.pixels.every((v, i) => v === off.pixels[i]),
+        "Lights stayed on");
+    }
+  } finally { rig.remove(lamp.mesh); }
+  return Math.min(...counts);
+}
+
 type Hub = {
   definition: { left: boolean; steers: boolean };
   spin: { children: unknown[] };
@@ -342,7 +388,7 @@ export function checkFleetHubs(wheels: Hub[], bike: boolean) {
 }
 
 function render(renderer: WebGLRenderer, rig: Group, root: Group, vehicle: StagingTestVehicle,
-  images: Set<HTMLImageElement>, cutouts: Cutouts) {
+  images: Set<HTMLImageElement>, cutouts: Cutouts, lamps?: Lamps) {
   const bounds = new Box3().setFromObject(root, true);
   const center = bounds.getCenter(new Vector3());
   center.y -= vehicle.originY;
@@ -391,7 +437,10 @@ function render(renderer: WebGLRenderer, rig: Group, root: Group, vehicle: Stagi
       } finally { reset?.(); }
     }
     requireCheck(painted !== factory && surfaceSignature(rig, images, cutouts) === factory, "Paint or restore failed");
-    return { frames, road, signature: JSON.stringify([road, hubs, factory, painted]) };
+    const lampPixels = lamps ? checkLights(lamps, rig, camera, center, distance,
+      () => draw(renderer, scene, camera, target)) : 0;
+    return { frames, road, lampPixels, signature: JSON.stringify([road, hubs, factory, painted,
+      lamps?.headlights, lamps?.brakes]) };
   } finally {
     renderer.setRenderTarget(null);
     target.dispose();
@@ -416,10 +465,22 @@ async function capture(pin: Pin, candidate: boolean, profile: Profile, vehicle: 
   const rig = new Group(), images = new Set<HTMLImageElement>();
   const cutouts: Cutouts = new Map();
   rig.add(scene);
+  let lamps: Lamps | undefined;
   try {
     const sharedNormal = await checkDecodes(parser, profile, candidate, images, cutouts);
-    return { ...glb, sharedNormal, ...render(renderer, rig, scene, vehicle, images, cutouts) };
+    if (roadProfiles.includes(profile)) {
+      const { auditReviewLamps } = await import("../vehicles/tools/reviewLamps.ts");
+      const { prepareReviewLampDraw } = await import("../vehicles/tools/reviewLampDraw.ts");
+      const audit = auditReviewLamps(vehicle.id, scene);
+      requireCheck(audit?.ok, "Measured lamp geometry changed");
+      const draw = prepareReviewLampDraw(vehicle.id, scene);
+      requireCheck(draw, "Missing lamp surface");
+      lamps = { ...audit, draw };
+    }
+    return { ...glb, sharedNormal, ...render(renderer, rig, scene, vehicle, images, cutouts, lamps),
+      lights: lamps ? [lamps.headlights && "headlights", lamps.brakes && "brakes"].filter(Boolean).join(" + ") : "" };
   } finally {
+    lamps?.draw.dispose();
     disposeVehicleAsset(rig);
     renderer.renderLists.dispose();
     // Never clear the 512-square normal, which may be in use by another vehicle.
@@ -444,9 +505,7 @@ export function compareFleetViews(a: Frame[], b: Frame[]) {
 
 async function comparePair({ profile, vehicle, source, drive }: ReturnType<typeof fleetDrivingPlan>[number],
   progress: (status: string) => void) {
-  const preview = roadProfiles.includes(profile);
-  if (preview) requireCheck(drivingModelUrl(vehicle) === vehicle.url, "Unexpected driving selection");
-  const selected = preview ? drive.url : verifyFleetChoice(vehicle, drive.url);
+  const selected = verifyFleetChoice(vehicle, drive.url);
   const renderer = new WebGLRenderer({ alpha: true, antialias: false });
   const decoder = new DRACOLoader().setDecoderPath("/draco/").setWorkerLimit(2);
   try {
@@ -458,7 +517,7 @@ async function comparePair({ profile, vehicle, source, drive }: ReturnType<typeo
       .register(embeddedTextureImages);
     progress("Checking original");
     const original = await capture(source, false, profile, vehicle, renderer, loader);
-    progress(preview ? "Checking driving candidate" : "Checking selected driving model");
+    progress("Checking selected driving model");
     const candidate = await capture({ ...drive, url: selected }, true, profile, vehicle, renderer, loader);
     progress("Comparing views");
     requireCheck(original.geometry === candidate.geometry, "Geometry changed");
@@ -479,8 +538,9 @@ async function comparePair({ profile, vehicle, source, drive }: ReturnType<typeo
       (candidate.road.windows === 1 ? " pane" : " panes") +
       (profile.masks ? " · " + profile.masks.length + (profile.masks.length === 1 ? " cutout" : " cutouts") : "") +
       (profile.sharedNormal !== undefined ? " · normal image reused" : "");
-    return (preview ? "Candidate verified" : "Driving selector verified") + " · 3 views · " + resized + " resized · " + (profile.count - resized) +
-      " unchanged · " + surfaces + " · " + metrics;
+    return "Driving selector verified · 3 views · " + resized + " resized · " + (profile.count - resized) +
+      " unchanged · " + surfaces + (candidate.lights ? " · " + candidate.lights + " ≥" +
+        Math.min(original.lampPixels, candidate.lampPixels) + " px/side" : "") + " · " + metrics;
   } finally {
     decoder.dispose();
     renderer.dispose();
