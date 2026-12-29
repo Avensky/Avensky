@@ -1,0 +1,402 @@
+[
+  {
+    "url": "/models/roads/highway/highway_33_wide_bend45_rise10/collision.glb",
+    "sha256": "f573a6e792b9e6f96c267e7387a2a7fa49a62646024dbdd0437b378bb73bad82",
+    "size": 19244
+  },
+  {
+    "url": "/models/roads/highway/highway_33_wide_bend45_rise10/lod0.glb",
+    "sha256": "0a18940090d617af8cd78bfdc6db493846b184a2de39145d2ec65a78b162a588",
+    "size": 518012
+  },
+  {
+    "url": "/models/roads/highway/highway_33_wide_bend45_rise10/lod1.glb",
+    "sha256": "32b2aebddf32f0109a4d2c6e63e8712118b1716c1b5df3289218910759f6ecd0",
+    "size": 248228
+  },
+  {
+    "url": "/models/roads/highway/highway_33_wide_bend45_rise10/lod2.glb",
+    "sha256": "82fe0d0c0dd6b614bbece20c3b16eaa9a06c2566cdaba7c60dbd4f969af6e34c",
+    "size": 141300
+  },
+  {
+    "url": "/models/roads/highway/highway_34_wide_bend88_level/collision.glb",
+    "sha256": "ab47746f27879d2425b58cc903a2b8fa5fb120f5070c7a7404be358a7a27af18",
+    "size": 16648
+  },
+  {
+    "url": "/models/roads/highway/highway_34_wide_bend88_level/lod0.glb",
+    "sha256": "e77ee2c8ba89bd93ae692758f880ef43b976d1823c362bc13a3ae6dbf11b3ccf",
+    "size": 433856
+  },
+  {
+    "url": "/models/roads/highway/highway_34_wide_bend88_level/lod1.glb",
+    "sha256": "e9ddaace8add4f2bd71c4aa1d23cf1b7adbf11175d2d83184c69fa880244d994",
+    "size": 229008
+  },
+  {
+    "url": "/models/roads/highway/highway_34_wide_bend88_level/lod2.glb",
+    "sha256": "510b5e7e2bae6d396f4126fa16a9a2410e6c79e352072107a71832ec5ab0e7ee",
+    "size": 116056
+  },
+  {
+    "url": "/models/roads/highway/highway_35_wide_bend90_rise10/collision.glb",
+    "sha256": "d2ffce34deeb649043fa56898f4e223e69cb5c8b73a52bbb13fba9cbd83d1560",
+    "size": 23052
+  },
+  {
+    "url": "/models/roads/highway/highway_35_wide_bend90_rise10/lod0.glb",
+    "sha256": "4109003e451ffbbdf5b76d906c82f22633c0f619f44c629bf7360cdfd3cc7857",
+    "size": 532704
+  },
+  {
+    "url": "/models/roads/highway/highway_35_wide_bend90_rise10/lod1.glb",
+    "sha256": "8e10170eaefb5cee6769de24ddaec5927ae24b4bcd4654d5706a6ecf41f57f2d",
+    "size": 297496
+  },
+  {
+    "url": "/models/roads/highway/highway_35_wide_bend90_rise10/lod2.glb",
+    "sha256": "6dc4d91edb6dddc3154ea6dae64259c774403c2d0bc045ec21c2ef88e743485b",
+    "size": 166192
+  },
+  {
+    "url": "/models/roads/highway/highway_36_wide_bend88_level/collision.glb",
+    "sha256": "5faf8747f0261ab6eb370e97a03c43f309e8481ddb47f0b37d9e264962f32af7",
+    "size": 16628
+  },
+  {
+    "url": "/models/roads/highway/highway_36_wide_bend88_level/lod0.glb",
+    "sha256": "a9fa122e7b23e89b9f811e7b401821c2c2e2a9e5a05b8603e5852ec2e109d0f3",
+    "size": 433192
+  },
+  {
+    "url": "/models/roads/highway/highway_36_wide_bend88_level/lod1.glb",
+    "sha256": "9afd6883a4843504019da87cc07961697202069715fcbabc882ad4460447628e",
+    "size": 227556
+  },
+  {
+    "url": "/models/roads/highway/highway_36_wide_bend88_level/lod2.glb",
+    "sha256": "a1054a558adac79e56880b6b822c1851343d6caaafff2e387eb5cf2d5e7cd371",
+    "size": 116672
+  },
+  {
+    "url": "/models/roads/highway/highway_37_wide_bend44_level/collision.glb",
+    "sha256": "c3a24de7c77f592e34d120092b9608077ee8c350711afdb2b1e26320c799470a",
+    "size": 14240
+  },
+  {
+    "url": "/models/roads/highway/highway_37_wide_bend44_level/lod0.glb",
+    "sha256": "1c6887e26db351e7c4e9ecf6f626bda45e89b3a89d3a9a6ad823f6393fafed8e",
+    "size": 427108
+  },
+  {
+    "url": "/models/roads/highway/highway_37_wide_bend44_level/lod1.glb",
+    "sha256": "5b24f73eaa02c6815d3be28261f4a0be60ca60a8335d6ea96ce7c0439d029f43",
+    "size": 219328
+  },
+  {
+    "url": "/models/roads/highway/highway_37_wide_bend44_level/lod2.glb",
+    "sha256": "d0f34194748bf90f092c266d30ae55c6edd06e7e83b52d962cad913fd57728a9",
+    "size": 112416
+  },
+  {
+    "url": "/models/roads/highway/highway_38_wide_bend45_rise10/collision.glb",
+    "sha256": "ea1f7cc5a1c82db702c969a07466a16859ece6008c9f8b94603ebfa56e215d88",
+    "size": 20028
+  },
+  {
+    "url": "/models/roads/highway/highway_38_wide_bend45_rise10/lod0.glb",
+    "sha256": "5818cf33b9a8a3c90d4bfb3b885c7358b5c33e0cd2b49924eee30eb1a94c203d",
+    "size": 516760
+  },
+  {
+    "url": "/models/roads/highway/highway_38_wide_bend45_rise10/lod1.glb",
+    "sha256": "f8b2f12b127febfda96595b16ba2421c76350486320ac444565eed836a981538",
+    "size": 254328
+  },
+  {
+    "url": "/models/roads/highway/highway_38_wide_bend45_rise10/lod2.glb",
+    "sha256": "144f6e723570050f3e9b560a48e4c669f0764b255b9e432a0b2d92cbe20484f9",
+    "size": 142424
+  },
+  {
+    "url": "/models/roads/highway/highway_39_wide_bend44_level/collision.glb",
+    "sha256": "4de6334051d3010297998c83fa4df26b2dd57754a43d8202efc00edd300c22bf",
+    "size": 14236
+  },
+  {
+    "url": "/models/roads/highway/highway_39_wide_bend44_level/lod0.glb",
+    "sha256": "904ab382bb06c75a67260edffeb8f305ef16f5272750f6636ebb89e4b7147ea8",
+    "size": 426048
+  },
+  {
+    "url": "/models/roads/highway/highway_39_wide_bend44_level/lod1.glb",
+    "sha256": "f95bc6a06e558a95d67f9243d7e58913b3fcdd4ce575e1770b3ed5f4ae8e77a7",
+    "size": 217400
+  },
+  {
+    "url": "/models/roads/highway/highway_39_wide_bend44_level/lod2.glb",
+    "sha256": "cfa33f51bcf105952ea80864e0d5a6db2df69cbd45761155677b8b6d16923c00",
+    "size": 111304
+  },
+  {
+    "url": "/models/roads/highway/highway_40_ramp_straight_rise10/collision.glb",
+    "sha256": "c63cd2943857e22a711df8064c3791b5355697fbda904e4a6fe70c31c3fd2bb7",
+    "size": 10588
+  },
+  {
+    "url": "/models/roads/highway/highway_40_ramp_straight_rise10/lod0.glb",
+    "sha256": "ea700aed2ca1552c7316fd5a3614d3feb860c72f25ba6e6f1af382c457349cab",
+    "size": 236180
+  },
+  {
+    "url": "/models/roads/highway/highway_40_ramp_straight_rise10/lod1.glb",
+    "sha256": "b07d5d776c045529fb1d31408c7f84711f2e81bbb511c6a1995b56080d5c0baa",
+    "size": 111652
+  },
+  {
+    "url": "/models/roads/highway/highway_40_ramp_straight_rise10/lod2.glb",
+    "sha256": "58c2ab032075246d9340befd9c89b40016691f11dff3ab264d72ff6b68dce916",
+    "size": 44632
+  },
+  {
+    "url": "/models/roads/highway/highway_41_ramp_bend88_rise10/collision.glb",
+    "sha256": "5169a8537aab6f93b9343621a1bc014bce011c2ae3ff556b91cb0e364a0f6c04",
+    "size": 13080
+  },
+  {
+    "url": "/models/roads/highway/highway_41_ramp_bend88_rise10/lod0.glb",
+    "sha256": "68eb18134594d2c65e82ff3d58f852b7e764a82e9dddd270cd05a7e947961874",
+    "size": 243244
+  },
+  {
+    "url": "/models/roads/highway/highway_41_ramp_bend88_rise10/lod1.glb",
+    "sha256": "c8a788339591a387955fe5e73d645788e7b9fc6f8e7fc4109972d3f51ad1b5ac",
+    "size": 116636
+  },
+  {
+    "url": "/models/roads/highway/highway_41_ramp_bend88_rise10/lod2.glb",
+    "sha256": "f49380a8c29e8eae6836dc9db62137843fdab6c404f9e0e573812fc93408fd1d",
+    "size": 53196
+  },
+  {
+    "url": "/models/roads/highway/highway_42_ramp_straight_rise20/collision.glb",
+    "sha256": "2f1c044b295c4ec432e79a4fe34fa38486bc531c612b2236b56dc3691ed52467",
+    "size": 14944
+  },
+  {
+    "url": "/models/roads/highway/highway_42_ramp_straight_rise20/lod0.glb",
+    "sha256": "a6feb2f16567782a45a9ee9970acc95e063c5ee5e3fd05db8dee410dd1b0701e",
+    "size": 354608
+  },
+  {
+    "url": "/models/roads/highway/highway_42_ramp_straight_rise20/lod1.glb",
+    "sha256": "b5060830ec184195673320df9232c9ade484b03ab3a488eb15b1e48a3667aa4e",
+    "size": 152172
+  },
+  {
+    "url": "/models/roads/highway/highway_42_ramp_straight_rise20/lod2.glb",
+    "sha256": "48faa50c50d536e2ce5f6e49f35ac3c4e6034d8e5e3959abba622ddde002f6ea",
+    "size": 70260
+  },
+  {
+    "url": "/models/roads/highway/highway_43_ramp_bend89_rise20/collision.glb",
+    "sha256": "5c299417b529066322427777cb0558fcee6db834b7b447cde297476cb04012af",
+    "size": 21156
+  },
+  {
+    "url": "/models/roads/highway/highway_43_ramp_bend89_rise20/lod0.glb",
+    "sha256": "d44686109d95727d5200d4162c36d621818e27cac42c27a48a769819c926f301",
+    "size": 390560
+  },
+  {
+    "url": "/models/roads/highway/highway_43_ramp_bend89_rise20/lod1.glb",
+    "sha256": "1be226ffb5d441dbf3253f6f075b1ae77df95e36b9944182c3029d3e84a28ba4",
+    "size": 190236
+  },
+  {
+    "url": "/models/roads/highway/highway_43_ramp_bend89_rise20/lod2.glb",
+    "sha256": "7305390894939f574872eb94c7f4a7918e827020040b065e248ff177cdef7eb2",
+    "size": 88680
+  },
+  {
+    "url": "/models/roads/highway/highway_44_narrow_straight_level/collision.glb",
+    "sha256": "be5243eb0cc659f8b11c338840edd01a05abd1193974530134e6d81d924600ff",
+    "size": 11492
+  },
+  {
+    "url": "/models/roads/highway/highway_44_narrow_straight_level/lod0.glb",
+    "sha256": "c4c5c445be5473f3f8baa316dd933cb984d98ccde0bfe72594248f376139c64f",
+    "size": 245556
+  },
+  {
+    "url": "/models/roads/highway/highway_44_narrow_straight_level/lod1.glb",
+    "sha256": "486f457f73c8dd7b7fc8da89274b23c5e5fa1dc97f4de30a45d542ed74e2db5f",
+    "size": 117688
+  },
+  {
+    "url": "/models/roads/highway/highway_44_narrow_straight_level/lod2.glb",
+    "sha256": "73c467452f037121357d669d6eded60ad98dbb6e87c0e1701b0d28f24406143c",
+    "size": 52352
+  },
+  {
+    "url": "/models/roads/highway/highway_45_narrow_bend45_level/collision.glb",
+    "sha256": "7bb6473222d2fdbc8d0517a7fc5485685333778d3bc0e75bab59ea1748e90763",
+    "size": 15352
+  },
+  {
+    "url": "/models/roads/highway/highway_45_narrow_bend45_level/lod0.glb",
+    "sha256": "f612991823bffa6ab0171613515f9893b483a4804306b139e4b37f395d42ad0c",
+    "size": 371288
+  },
+  {
+    "url": "/models/roads/highway/highway_45_narrow_bend45_level/lod1.glb",
+    "sha256": "6be08634a1ccc7672d4783438ff707c12ed64bc19bc8da73a3796bac9784ac86",
+    "size": 155712
+  },
+  {
+    "url": "/models/roads/highway/highway_45_narrow_bend45_level/lod2.glb",
+    "sha256": "16f9ed6db67411ec3e4ff10d2799b05fa53486f5f22166c7bacc9c4fc3be2dcc",
+    "size": 68632
+  },
+  {
+    "url": "/models/roads/highway/highway_46_narrow_bend90_level/collision.glb",
+    "sha256": "c93bc898fe4a4e426db430f5bb3e497521cfeb2cd5fe3197228aa83d473bb810",
+    "size": 18040
+  },
+  {
+    "url": "/models/roads/highway/highway_46_narrow_bend90_level/lod0.glb",
+    "sha256": "46d26c83666a6a77dcaf5efb8302f6b4e526f9fd4a1a60ef59c0959ff7154f03",
+    "size": 378932
+  },
+  {
+    "url": "/models/roads/highway/highway_46_narrow_bend90_level/lod1.glb",
+    "sha256": "7d365229413b4e8b286b1d79686fab835bd6346de13d71e1d6e10618d45edd70",
+    "size": 188564
+  },
+  {
+    "url": "/models/roads/highway/highway_46_narrow_bend90_level/lod2.glb",
+    "sha256": "26dda7bf289530d0e3aa92c29db8b6c107d0b56a56f171b0ca5229130e2a0dfc",
+    "size": 80052
+  },
+  {
+    "url": "/models/roads/highway/highway_47_narrow_straight_rise10/collision.glb",
+    "sha256": "3bedf0e218dd6d66bc8c1d17653305f63c4629ce6955d853a7851f9b0ecec4bc",
+    "size": 13188
+  },
+  {
+    "url": "/models/roads/highway/highway_47_narrow_straight_rise10/lod0.glb",
+    "sha256": "d5f30b1c1b7e285e4e8dee16b2fa8eef1e5bbe98bb4f030ecabf6484a743475a",
+    "size": 339480
+  },
+  {
+    "url": "/models/roads/highway/highway_47_narrow_straight_rise10/lod1.glb",
+    "sha256": "1529268e5c3d74d2cbbda3266480e3e7da5899c99a55c09cab9a1a9da6aa5c36",
+    "size": 141708
+  },
+  {
+    "url": "/models/roads/highway/highway_47_narrow_straight_rise10/lod2.glb",
+    "sha256": "6c8a0b758cd1a91b05febc27e8116f8843da16b39c8b3841bf0ddf389de8a806",
+    "size": 68368
+  },
+  {
+    "url": "/models/roads/highway/highway_48_narrow_bend45_rise10/collision.glb",
+    "sha256": "bac1e0a94f0d7461d40e9e1caf186a545012db03a847ffb951d5f76f8cbc6743",
+    "size": 16256
+  },
+  {
+    "url": "/models/roads/highway/highway_48_narrow_bend45_rise10/lod0.glb",
+    "sha256": "b310eef05ee441b6cccb9a6a64f278c00c0600523d50f0ae2515e50d4cca36bf",
+    "size": 380976
+  },
+  {
+    "url": "/models/roads/highway/highway_48_narrow_bend45_rise10/lod1.glb",
+    "sha256": "84a20c299338e27bf7991ec2aefc487b527041fedd368704923cb463afa74eb2",
+    "size": 162196
+  },
+  {
+    "url": "/models/roads/highway/highway_48_narrow_bend45_rise10/lod2.glb",
+    "sha256": "d8baf369c9a753f2e1fa00e44193fc97836a185e8c1501ab47f33067e13597d6",
+    "size": 71372
+  },
+  {
+    "url": "/models/roads/highway/highway_49_narrow_bend90_rise10/collision.glb",
+    "sha256": "5b9c583a4860ab86493a938a3f00080ede80ef1aaedc9f881f58191c1bf2ba6e",
+    "size": 20512
+  },
+  {
+    "url": "/models/roads/highway/highway_49_narrow_bend90_rise10/lod0.glb",
+    "sha256": "0503a83fb3ec4c7a0f3dd151b2d573f38808eac7ddfc67872b0f18368c7583fa",
+    "size": 387680
+  },
+  {
+    "url": "/models/roads/highway/highway_49_narrow_bend90_rise10/lod1.glb",
+    "sha256": "4e9462b6ef24ae433e668ef1fcf541105037f7ab052884ac0b7c61051b7d74d4",
+    "size": 195028
+  },
+  {
+    "url": "/models/roads/highway/highway_49_narrow_bend90_rise10/lod2.glb",
+    "sha256": "acfcc84e60c21df8bced681b759adf181dfce2a0cf3bc91c13f1f4aade1690d6",
+    "size": 85080
+  },
+  {
+    "url": "/models/roads/highway/highway_50_narrow_straight_level/collision.glb",
+    "sha256": "e3173bb57bcc34f16f6078c6c62f2a6bc8a0e87b38e7058aebb4f44333e316c0",
+    "size": 11488
+  },
+  {
+    "url": "/models/roads/highway/highway_50_narrow_straight_level/lod0.glb",
+    "sha256": "67e7c4bb99d647afbcc8e6f6d4aabb0895c935233989cbf113f28f5a5910d198",
+    "size": 245508
+  },
+  {
+    "url": "/models/roads/highway/highway_50_narrow_straight_level/lod1.glb",
+    "sha256": "17d82f3a15fc1b11d3ec342f385795823970f4b49b79b171ff74858c50db4090",
+    "size": 117216
+  },
+  {
+    "url": "/models/roads/highway/highway_50_narrow_straight_level/lod2.glb",
+    "sha256": "b4482475d611d7176cb5b820d7947ab16ddada52ad1467a6f3c42e9377f4871e",
+    "size": 51376
+  },
+  {
+    "url": "/models/roads/highway/highway_51_narrow_bend45_level/collision.glb",
+    "sha256": "96804e43ad459e69aa5fc1b8b57965d20668cf778f4cc2734fe74b4029a762b9",
+    "size": 15408
+  },
+  {
+    "url": "/models/roads/highway/highway_51_narrow_bend45_level/lod0.glb",
+    "sha256": "d872b4bb2864d5c1f59a2f6b93dfefc01749124133c0d4c137fcd2965207ea3e",
+    "size": 371036
+  },
+  {
+    "url": "/models/roads/highway/highway_51_narrow_bend45_level/lod1.glb",
+    "sha256": "f164bd3a3fd3ef4213df9d0b47365b974fed0aa4030d4a4efe3ca6033e4cfc7f",
+    "size": 155724
+  },
+  {
+    "url": "/models/roads/highway/highway_51_narrow_bend45_level/lod2.glb",
+    "sha256": "78e1a6eb2b542271b7273a3c497930d21d9a69cf3cf25b74cbedb14b6e7f5f0f",
+    "size": 68620
+  },
+  {
+    "url": "/models/roads/highway/highway_52_narrow_bend90_level/collision.glb",
+    "sha256": "0e1b658c10ab62670b146ccfdcb766db67e5459f50579564a34d4ee3dce68c21",
+    "size": 17936
+  },
+  {
+    "url": "/models/roads/highway/highway_52_narrow_bend90_level/lod0.glb",
+    "sha256": "a550eb22f0a61305dc6f94fa45358b0b59fc2991ac62a3dcf09d5a74c509deb4",
+    "size": 379644
+  },
+  {
+    "url": "/models/roads/highway/highway_52_narrow_bend90_level/lod1.glb",
+    "sha256": "b7dcd3f77dcbf31fd39cfbe6f32e989736fc6972b81f45aab858278781b2b8d2",
+    "size": 190076
+  },
+  {
+    "url": "/models/roads/highway/highway_52_narrow_bend90_level/lod2.glb",
+    "sha256": "e490499cf89c3ea93ecd54df3c3baa5d4eb4633d5ea94158c2249054e746fd79",
+    "size": 80052
+  }
+]
