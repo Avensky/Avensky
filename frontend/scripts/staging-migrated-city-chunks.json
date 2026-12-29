@@ -1,0 +1,67 @@
+[
+  {
+    "url": "/models/blocks/block_01/block_01.glb",
+    "sha256": "124378687039296fc1cd0f7c3bf477254aeb5c734d8b8c7f99ebc83b7846bb29",
+    "size": 9869088
+  },
+  {
+    "url": "/models/chuncks/chunck_0,0_2x2_blocks_centered_reduced.glb",
+    "sha256": "0941b8bf7babd71e6e90111c4c2b9496ca6384bc216446b36e6582f5b9e8cef2",
+    "size": 2711668
+  },
+  {
+    "url": "/models/chuncks/chunck_0,0_2x2_blocks_centered_textures1024.glb",
+    "sha256": "e0769176665a458930136c59b37e1b1cf24d5f1977c6aa7e8e47645314eb25f9",
+    "size": 13515792
+  },
+  {
+    "url": "/models/chuncks/chunck_0,0_2x2_blocks_centered_textures512.glb",
+    "sha256": "282f0ef1efadead94c0097bc866f440a0516112283feff8c7dd171dd3d806f6c",
+    "size": 9635612
+  },
+  {
+    "url": "/models/chuncks/chunck_0,0_2x2_blocks_centered.glb",
+    "sha256": "f556dc10ec85cfa4ccfa9e7cba8fd4ca159137b6b222c30f90540b3efdab2095",
+    "size": 20809088
+  },
+  {
+    "url": "/models/chuncks/chunck_0,0_2x2_blocks.glb",
+    "sha256": "50b7ec3aa8af521bd1b70b3e673fc59748c1f6a83cce60ceae3047147562776b",
+    "size": 20724196
+  },
+  {
+    "url": "/models/chuncks/chunck_0,0_2x2_roads_textures1024.glb",
+    "sha256": "3a15372dc184b9d3e5d4ceb4a8ad7d0d9a4e3cbb49f33170a7635784331a2c4e",
+    "size": 415568
+  },
+  {
+    "url": "/models/chuncks/chunck_0,0_2x2_roads_textures512.glb",
+    "sha256": "45859eff4d42287b99649fd580794c7b029ff88ba3d2029fe2bc4efd9aabea55",
+    "size": 318860
+  },
+  {
+    "url": "/models/chuncks/chunck_0,0_2x2_roads.glb",
+    "sha256": "56e0056a2f60f5aaecac366cfb715dfb58679288d6afda7c2afde4bd86991422",
+    "size": 762780
+  },
+  {
+    "url": "/models/chuncks/chunck_0,0_optimized_draco.glb",
+    "sha256": "25389692a8b43ec940cf1d0528c27fc4a3a45b5aaa7a60404d595980dbf16176",
+    "size": 28145076
+  },
+  {
+    "url": "/models/world/city_rtx.glb",
+    "sha256": "a1f9c7197216703763f2943bff9d3b6663ac4ba274f73fc701121f00883f859e",
+    "size": 63623852
+  },
+  {
+    "url": "/models/world/city_time_square.glb",
+    "sha256": "f7436052ac69ffb0fb78c6b95f3b85f5d1abb9b060948b537f7c8b1b07645ff9",
+    "size": 39858548
+  },
+  {
+    "url": "/models/world/city.glb",
+    "sha256": "a1f9c7197216703763f2943bff9d3b6663ac4ba274f73fc701121f00883f859e",
+    "size": 63623852
+  }
+]
