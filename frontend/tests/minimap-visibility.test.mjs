@@ -240,7 +240,7 @@ test('minimap team radio shows allies and only enemies detected by living teamma
    const previous=pose.getState(), oldInterval=window.setInterval;
    window.setInterval=()=>0;
    const map={map_id:"binational_practice",combat_world_id:4,map_revision:"r",collider_chunks:[]};
-   const {decodeCityChart}=await load('ui/Minimap/cityChart.ts');
+   const {admittedCityChart,decodeCityChart,loganRevision}=await load('ui/Minimap/cityChart.ts');
    const streets=decodeCityChart([2,"-5000,-2000,5000;4999,-2000,5000;"]);
    const view=()=>document.querySelector(".gps-map").getAttribute("viewBox").split(" ").map(Number);
    const resize=globalThis.ResizeObserver;
@@ -294,6 +294,24 @@ test('minimap team radio shows allies and only enemies detected by living teamma
     assert.deepEqual(gps.getState().destination,{placeId:stops[1].placeId,x:550,z:10});
     assert.match(document.querySelector('.gps-status').textContent,/Near stop.*Stop within/);
     assert.equal(document.querySelector('.gps-map polyline'),null);
+    assert.equal(document.querySelector("[data-bay-loop]"), null);
+    const pavement = admittedCityChart({ map:map.map_id, world_id:4, main_world_id:4, profile_id:"driver",
+      map_revision:loganRevision, native:{source:"regional_mixed",halted:false},
+      road_overview:[2,"822,1482,1;3602,2750,1;7322,2825,1;7322,2020,1;5245,1270,1;4000,795,1;1125,-425,1;1387,503,1;"] },4,loganRevision);
+    await act(async()=>{
+     world.setState({map:{...map,map_revision:loganRevision}});
+     chart.setState({view:{...chart.getState().view,revision:loganRevision,streets:pavement}});
+    });
+    const savedPin=gps.getState().destination;
+    await act(async()=>document.querySelector("[data-bay-loop]").click());
+    assert.equal(document.querySelectorAll('[aria-label="Bay Loop landmarks"] title').length,8);
+    assert.match(document.querySelector(".city-loop-key").textContent,/Clockwise.*I-5 South.*Imperial Beach.*Orange/);
+    await act(async()=>document.querySelector("[data-loop-direction]").click());
+    assert.match(document.querySelector(".city-loop-key").textContent,/Counterclockwise.*Pomona.*Imperial Beach.*I-5 North/);
+    assert.equal(document.querySelector('.gps-map polyline'),null);
+    assert.deepEqual(gps.getState().destination,savedPin);
+    await act(async()=>full.click());
+    assert.equal(document.querySelector(".city-loop-key"),null);
     await act(async()=>world.setState({map:{...map,map_revision:"other"}}));
     assert.equal(document.querySelector('[data-nearest-fuel]'),null);
    } finally {

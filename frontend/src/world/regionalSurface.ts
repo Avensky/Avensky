@@ -23,9 +23,10 @@ const pointLoma = {
 // The estimates use the 1:1 coastal frame only. A matching public map
 // ID by itself is insufficient to position the shoreline.
 export function usesCoastalFrame(manifest: SurfaceManifest) {
-  return manifest.manifest_sha256 === pointLoma.manifest
-    && manifest.collision_sha256 === pointLoma.collision
-    && manifest.map_revision === pointLoma.revision;
+  if (manifest.map_revision !== pointLoma.revision) return false;
+  return (manifest.manifest_sha256 === pointLoma.manifest && manifest.collision_sha256 === pointLoma.collision)
+    || (manifest.manifest_sha256 === "46e8f286c2ce06a270cd74ee6e7d72558b2b0fc2e02d8cf914942291614dddcf"
+      && manifest.collision_sha256 === "3145e473aa2fcf345a56e43b58d827225af20f08755a5c9b47ed370e3157b121");
 }
 
 export function selectSurfacePin(
