@@ -909,3 +909,116 @@ fn bottomed_road_fleet_tacoma_baja_lands_with_stroke_in_reserve() {
     }
     assert!(failed.is_empty(), "Baja landing failures {failed:?}");
 }
+
+// Fixed, non-playable suspension bench. Only set speed once, so a loss of
+// momentum, missed pad or unsettled axle cannot pass by teleporting the truck.
+#[test]
+fn bottomed_road_fleet_baja_repeated_crests_and_crossed_axles() {
+    const N: usize = 5;
+    const FLOOR: f32 = 30.;
+    const FIRST: f32 = 6.;
+    let id = "review-tacoma-baja";
+    let c = crate::vehicle_setup::staging_fleet_config(id).unwrap();
+    let shape = crate::road_hulls::shape(&c);
+    let dt = DT / 2.;
+    let rest = c.nominal_chassis_y(FLOOR);
+    let [x, y, z] = c.chassis_com_offset;
+    let offset = Isometry::translation(x, y, z);
+
+    // Opposite pads one wheelbase apart twist the two axles simultaneously.
+    // The wide rows separate front and rear impacts by half a cycle.
+    for (mph, lead) in [(14., -1_f32), (14., 1.), (30., 0.), (45., 0.)] {
+        let crossed = lead != 0.;
+        let pitch = c.wheelbase() * if crossed { 1. } else { 2. };
+        let rise = if crossed { 0.052 } else { 0.066 };
+        let side = |i: usize| if i % 2 == 0 { lead } else { -lead };
+        let groups = InteractionGroups::new(Group::GROUP_1, Group::GROUP_2);
+        let mut w = PhysicsWorld::new();
+        w.colliders.insert(ColliderBuilder::cuboid(16., 0.25, 160.)
+            .translation(vector![0., FLOOR - 0.25, 0.])
+            .user_data(crate::weather::pavement::PAVEMENT_TAG)
+            .collision_groups(groups).build());
+        for i in 0..N {
+            let mut vertices = Vec::new();
+            let width = if crossed { 0.85 } else { 3. };
+            for x in [-width, width] {
+                for s in [-1., 1.] {
+                    vertices.push(point![x, 0., s * 1.35]);
+                    vertices.push(point![x, rise, s * 0.50]);
+                }
+            }
+            w.colliders.insert(ColliderBuilder::convex_hull(&vertices).unwrap()
+                .translation(vector![side(i) * 1.13, FLOOR, FIRST + pitch * i as f32])
+                .user_data(crate::weather::pavement::PAVEMENT_TAG)
+                .collision_groups(groups).build());
+        }
+        let h = w.spawn_vehicle_at_site("p".into(), id, "red", c, None,
+            Some([0., FLOOR, 0., 0.])).unwrap();
+        w.bodies[h].set_position(Isometry::translation(0., rest, 0.), true);
+        for _ in 0..120 { w.step(dt); }
+        w.simulation_time_s = 12.;
+        w.bodies[h].set_linvel(Vector::z() * (mph / MPH), true);
+
+        let mut touched = [0_u8; N];
+        let mut split = [0_f32; 2];
+        let (mut gap, mut reserve) = (f32::INFINITY, f32::INFINITY);
+        let (mut peak, mut accel) = (0_f32, 0_f32);
+        let (mut light, mut longest, mut settled) = (0, 0, 0);
+        let finish = FIRST + pitch * (N - 1) as f32 + 1.35 - c.rear_axle_z;
+        for _ in 0..840 {
+            let vy = w.bodies[h].linvel().y;
+            w.step(dt);
+            check_hubs(id, &w, h);
+            let body = &w.bodies[h];
+            let wheels = &w.wheels[&h];
+            assert!(body.linvel().iter().chain(body.angvel().iter()).all(|v| v.is_finite()));
+            // Conservative even on the approaches. Every pad lies below this plane.
+            gap = gap.min(shape.compute_aabb(&(body.position() * offset)).mins.y - FLOOR - rise);
+            accel = accel.max((body.linvel().y - vy) / (dt * 9.81));
+            for (j, wheel) in wheels.iter().enumerate() {
+                assert!((0.0..=c.suspension_max_length).contains(&wheel.compression));
+                assert!(wheel.normal_force.is_finite() && wheel.normal_force >= 0.);
+                peak = peak.max(wheel.normal_force);
+                reserve = reserve.min(c.suspension_max_length - wheel.compression);
+                let [wx, wy, wz] = wheel.world_center;
+                for (i, mask) in touched.iter_mut().enumerate() {
+                    if (wz - FIRST - pitch * i as f32).abs() < 0.40
+                        && (!crossed || (wx - side(i) * 1.13).abs() < 0.85)
+                        && (wy - wheel.radius - FLOOR - rise).abs() < 0.005
+                        && wheel.grounded && wheel.normal_force > 100. {
+                        *mask |= 1 << j;
+                    }
+                }
+            }
+            let loaded = wheels.iter().all(|q| q.grounded && q.normal_force > 100.);
+            light = if loaded { 0 } else { light + 1 };
+            longest = longest.max(light);
+            if loaded && crossed {
+                let front = wheels[0].compression - wheels[1].compression;
+                let rear = wheels[2].compression - wheels[3].compression;
+                split[0] = split[0].max(front.min(-rear));
+                split[1] = split[1].max(rear.min(-front));
+                // A shared rear orientation must point along the actual line of hubs.
+                let [x, y, z, q] = wheels[2].world_rotation;
+                assert_eq!(wheels[2].world_rotation, wheels[3].world_rotation);
+                let axis = vector![1. - 2. * (y*y + z*z), 2. * (x*y + q*z), 2. * (x*z - q*y)];
+                let hubs = Point::from(wheels[3].world_center) - Point::from(wheels[2].world_center);
+                assert!((axis - hubs.normalize()).norm() < 0.001);
+            }
+            settled = if body.translation().z > finish && loaded
+                && (body.translation().y - rest).abs() < 0.025 && body.linvel().y.abs() < 0.1 {
+                settled + 1
+            } else { 0 };
+            if settled >= 60 { break; }
+        }
+        println!("BAJA rolling {mph} MPH lead={lead} masks={touched:?} split_mm={:?} gap_mm={:.2} reserve_mm={:.2} wheel_lb={:.0} up_g={accel:.2} longest_light_ticks={longest} settled={settled}",
+            split.map(|d| d * 1000.), gap * 1000., reserve * 1000., peak / 4.44822);
+        for (i, mask) in touched.iter().enumerate() {
+            let expected = if !crossed { 15 } else if side(i) < 0. { 5 } else { 10 };
+            assert_eq!(*mask, expected, "{mph} MPH lead={lead} pad {i}");
+        }
+        assert!(!crossed || split.iter().all(|d| *d >= 0.020), "{split:?}");
+        assert!(gap >= 0.05 && reserve >= 0.005 && peak <= 8500. * 4.44822 && accel <= 5.5);
+        assert!(longest <= 24 && settled >= 60, "support loss or incomplete run");
+    }
+}
