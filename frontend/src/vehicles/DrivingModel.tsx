@@ -1,3 +1,5 @@
+import { drivingTransfer } from "../assets/fleetTransfer.ts";
+import { TransferModel, clearTransfer } from "./TransferModel.tsx";
 import type { ReactNode } from "react";
 import type { Group } from "three";
 import { drivingModelUrl } from "./drivingModelUrl.ts";
@@ -16,11 +18,16 @@ function LoadedModel({ url, children }: { url: string; children: Display }) {
 export function DrivingModel({ vehicle, children }: { vehicle: Vehicle; children: Display }) {
   const url = drivingModelUrl(vehicle);
   const original = <LoadedModel url={vehicle.url}>{children}</LoadedModel>;
-  if (url === vehicle.url) return original;
+  const transfer = drivingTransfer(vehicle, url);
 
   // An unresolved request suspends in VehicleRoster. Only an error mounts
   // the original. Its own failure still reaches the roster's outer boundary.
-  return <AssetBoundary resetKey={url} fallback={original} onError={() => useAssetGLTF.clear(url)}>
+  const model = url === vehicle.url ? original : <AssetBoundary resetKey={url} fallback={original} onError={() => useAssetGLTF.clear(url)}>
     <LoadedModel url={url}>{children}</LoadedModel>
   </AssetBoundary>;
+  if (!transfer) return model;
+  return <AssetBoundary resetKey={transfer.pin.url} fallback={model} onError={() => clearTransfer(transfer)}>
+    <TransferModel spec={transfer}>{children}</TransferModel>
+  </AssetBoundary>;
 }
+

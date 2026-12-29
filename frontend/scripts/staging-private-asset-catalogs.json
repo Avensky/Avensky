@@ -32,6 +32,7 @@
   "frontend/scripts/staging-fleet-detail.json",
   "frontend/scripts/staging-fleet-road.json",
   "frontend/scripts/staging-fleet-geometry.json",
+  "frontend/scripts/staging-fleet-transfer.json",
   "frontend/scripts/staging-ib-coronado-race-room.json",
   "frontend/scripts/staging-ib-coronado-garage-room.json",
   "frontend/scripts/staging-point-loma-room.json",
@@ -47,3 +48,4 @@
   "frontend/scripts/staging-migrated-city-chunks.json",
   "frontend/scripts/staging-coast-86.json"
 ]
+

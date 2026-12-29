@@ -11,7 +11,7 @@
     code{font-size:.85rem;overflow-wrap:anywhere;color:#c1d6e7}
     button{background:#b4e7fa;color:#14202b;border:0;border-radius:.5rem;padding:.7rem 1rem;font:inherit;cursor:pointer}
     button:disabled{opacity:.55;cursor:wait}
-    #ninja-result,#driving-result,#detail-result,#road-result,#images-result,#geometry-result{white-space:pre-line}
+    #ninja-result,#driving-result,#detail-result,#road-result,#images-result,#geometry-result,#transfer-result{white-space:pre-line}
     [data-state=pass]{color:#96e4af}[data-state=fail]{color:#ffb5a8}
   </style>
 </head>
@@ -28,6 +28,10 @@
   <p>Check all three levels for each aircraft. A successful run reads 35.83 MB and renders nine models in this tab.</p>
   <button id="aircraft" disabled>Check aircraft</button>
   <output id="flight" aria-live="polite"></output>
+  <h2>Lossless driving downloads</h2>
+  <p>Check the Miata, WRX STI, Wrangler Adventure Rubicon, Granvia Hybrid, 1985 Trueno and C8 Stingray. Verify both checksums and compare three rendered views per car with the originals. Reads 195.2 MB on demand.</p>
+  <button id="transfer-fleet" disabled>Compare driving downloads</button>
+  <output id="transfer-result" aria-live="polite"></output>
   <h2>Lossless driving geometry</h2>
   <p>Compare the Miata, both Model 3 variants and Tacoma TRD Pro with their originals. Check every geometry array, embedded image and three views per car. Reads 168.1 MB on demand.</p>
   <button id="geometry-fleet" disabled>Compare driving geometry</button>
@@ -76,6 +80,8 @@
       const output = document.querySelector("#flight");
       const normals = document.querySelector("#normals");
       const normalResult = document.querySelector("#normal-result");
+      const transfer = document.querySelector("#transfer-fleet");
+      const transferResult = document.querySelector("#transfer-result");
       const geometry = document.querySelector("#geometry-fleet");
       const geometryResult = document.querySelector("#geometry-result");
       const images = document.querySelector("#image-fleet");
@@ -90,16 +96,16 @@
       const roadResult = document.querySelector("#road-result");
       function pending(value) {
         coupe.disabled = value;
-        button.disabled = normals.disabled = ninja.disabled = driving.disabled = detail.disabled = road.disabled = images.disabled = geometry.disabled = value;
+        button.disabled = normals.disabled = ninja.disabled = driving.disabled = detail.disabled = road.disabled = images.disabled = geometry.disabled = transfer.disabled = value;
       }
       pending(false);
-      geometry.onclick = async () => {
+      async function compareModels(geometryResult, transferMode) {
         pending(true);
         geometryResult.dataset.state = "pending";
         geometryResult.textContent = "Preparing geometry comparison…";
         try {
           const { inspectFleetGeometry } = await import("./src/assets/inspectFleetGeometry.ts");
-          const passed = await inspectFleetGeometry(commit, garage, line => { geometryResult.textContent = line; });
+          const passed = await inspectFleetGeometry(commit, garage, line => { geometryResult.textContent = line; }, transferMode);
           geometryResult.dataset.state = passed ? "pass" : "fail";
         } catch {
           geometryResult.dataset.state = "fail";
@@ -107,7 +113,9 @@
         } finally {
           pending(false);
         }
-      };
+      }
+      geometry.onclick = () => compareModels(geometryResult, false);
+      transfer.onclick = () => compareModels(transferResult, true);
       images.onclick = async () => {
         pending(true);
         imagesResult.dataset.state = "pending";
@@ -279,3 +287,4 @@
   </script>
 </body>
 </html>
+

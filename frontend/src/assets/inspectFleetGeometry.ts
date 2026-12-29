@@ -7,7 +7,9 @@ import { auditReviewLamps } from "../vehicles/tools/reviewLamps.ts";
 import { prepareTrialSurfaces } from "../vehicles/tools/trialSurfaces.ts";
 import { drivingModelUrl } from "../vehicles/drivingModelUrl.ts";
 import { roadMetadata, stagingTestVehicle, type StagingTestVehicle } from "../vehicles/stagingTestVehicles.ts";
-import { embeddedTextureImages } from "./embeddedTextureImages.ts";
+import { miataCoordinates } from "./miataCoordinates.ts";
+import { drivingTransfer, readFleetTransfer } from "./fleetTransfer.ts";
+import { baselineTextureImages, embeddedTextureImages } from "./embeddedTextureImages.ts";
 import { verifyStagingRevision } from "./fleetDeliveryCheck.ts";
 import { compareGeometry, ensure, GeometryFailure } from "./fleetGeometryProof.ts";
 import { sharedFleetImage } from "./fleetImageCache.ts";
@@ -20,6 +22,15 @@ const batch = [
   { id: "review-model-3-realistic-graphics", narrowed: 176, images: 22, accessors: 727 },
   { id: "review-model-3-standard-source", narrowed: 184, images: 23, accessors: 532 },
   { id: "review-tacoma-trd-pro-2024", narrowed: 110, images: 10, accessors: 846 },
+];
+
+const transferBatch = [
+  batch[0],
+  { id: "review-wrx-sti-sti", narrowed: 0, images: 11, accessors: 470 },
+  { id: "review-wrangler-adventure-rubicon", narrowed: 0, images: 10, accessors: 672 },
+  { id: "review-granvia-hybrid", narrowed: 0, images: 10, accessors: 2497 },
+  { id: "review-trueno-ae86-1985", narrowed: 0, images: 17, accessors: 412 },
+  { id: "review-corvette-stingray-c8-2019", narrowed: 0, images: 18, accessors: 461 },
 ];
 
 function checkTacomaOptics(scene: Group, id: string) {
@@ -92,23 +103,31 @@ function checkModel3Glazing(scene: Group, id: string) {
 }
 
 type Model = Awaited<ReturnType<typeof fetchFleetModel>>;
-async function capture(model: Model, vehicle: StagingTestVehicle, renderer: WebGLRenderer) {
+async function capture(model: Model, vehicle: StagingTestVehicle, renderer: WebGLRenderer, baseline = false) {
   const { bytes, url } = model;
-  const { scene, parser } = await new GLTFLoader().register(embeddedTextureImages)
+  const miata = vehicle.id === batch[0].id;
+  const { scene, parser } = await new GLTFLoader().register(miata && baseline ? baselineTextureImages : embeddedTextureImages)
     .parseAsync(bytes, url.slice(0, url.lastIndexOf("/") + 1));
   const rig = new Group(), images = new Set<HTMLImageElement>();
   rig.add(scene);
   let lamps: Parameters<typeof renderFleetViews>[6];
   try {
+    if (miata) {
+      const uv = miataCoordinates(scene);
+      ensure(uv.safe && uv.primary === 147 && uv.extra === (baseline ? 374 : 0) && uv.bytes === (baseline ? 15021552 : 0),
+        "Miata UV sets " + uv.primary + " primary, " + uv.extra + " secondary, " + uv.bytes + " bytes, safe " + uv.safe);
+    }
     if (vehicle.id.startsWith("review-model-3-")) checkModel3Glazing(scene, vehicle.id);
     if (vehicle.id === "review-tacoma-trd-pro-2024") checkTacomaOptics(scene, vehicle.id);
     const expected = vehicle.id === "review-tacoma-trd-pro-2024" ? [2488, 1048] :
-      vehicle.id === "review-miata-mx5-mx5" ? [2048, 312] : [579, 544];
-    const audit = auditReviewLamps(vehicle.id, scene);
-    ensure(audit?.ok && audit.headlights === expected[0] && audit.brakes === expected[1], "Lamp geometry changed");
-    const draw = prepareReviewLampDraw(vehicle.id, scene);
-    ensure(draw, "Missing lamp surface");
-    lamps = { ...audit, draw };
+      miata ? [2048, 312] : vehicle.id.startsWith("review-model-3-") ? [579, 544] : undefined;
+    if (expected) {
+      const audit = auditReviewLamps(vehicle.id, scene);
+      ensure(audit?.ok && audit.headlights === expected[0] && audit.brakes === expected[1], "Lamp geometry changed");
+      const draw = prepareReviewLampDraw(vehicle.id, scene);
+      ensure(draw, "Missing lamp surface");
+      lamps = { ...audit, draw };
+    }
     // Include textures absent from the visible paint pass.
     for (let i = 0; i < parser.json.textures.length; i++) {
       const texture = await parser.getDependency("texture", i);
@@ -126,7 +145,8 @@ async function capture(model: Model, vehicle: StagingTestVehicle, renderer: WebG
   }
 }
 
-export async function inspectFleetGeometry(commit: string, garage: string, update: (summary: string) => void) {
+export async function inspectFleetGeometry(commit: string, garage: string, update: (summary: string) => void, transfer = false) {
+  const items = transfer ? transferBatch : batch;
   ensure(location.origin === "https://staging.avensky.com" && assetReleaseId &&
     garage.startsWith("/__staging-assets/" + assetReleaseId + "/"), "Unexpected release");
   const renderer = new WebGLRenderer({ alpha: true, antialias: false });
@@ -136,13 +156,16 @@ export async function inspectFleetGeometry(commit: string, garage: string, updat
   let passed = 0, saved = 0, arrays = 0, images = 0;
   try {
     ensure(packed.length === batch.length, "Unexpected geometry catalog size");
-    for (const item of batch) {
+    for (const item of items) {
       await verifyStagingRevision(commit, garage);
       const vehicle = stagingTestVehicle(item.id), original = roadMetadata.get(item.id);
       ensure(vehicle && original && vehicle.url === original.url, "Unexpected vehicle profile");
       const selected = drivingModelUrl(vehicle);
-      const candidate = packed.find(pin => pin.url === selected);
-      ensure(candidate && selected !== original.url && candidate.size < original.size, "Driving model not selected");
+      const delivery = transfer ? drivingTransfer(vehicle, selected) : undefined;
+      const candidate = delivery?.pin ?? packed.find(pin => pin.url === selected);
+      const previousSize = delivery?.size ?? original.size;
+      ensure(candidate && (transfer ? delivery : selected !== original.url) && candidate.size < previousSize,
+        "Driving model not selected for " + original.label);
       let phase = "Reading original";
       const label = original.label + " · ";
       const step = (next: string) => { phase = next; report(label + next + "…"); };
@@ -150,13 +173,13 @@ export async function inspectFleetGeometry(commit: string, garage: string, updat
         step(phase);
         const source = await fetchFleetModel(original);
         step("Reading driving model");
-        const drive = await fetchFleetModel(candidate);
+        const drive = delivery ? await readFleetTransfer(delivery, true) : await fetchFleetModel(candidate);
         step("Comparing attributes, indices and images");
         const proof = compareGeometry(source.bytes, drive.bytes);
         ensure(proof.narrowed === item.narrowed && proof.images === item.images &&
           proof.accessors === item.accessors, "Unexpected model layout");
         step("Rendering original");
-        const before = await capture(source, vehicle, renderer);
+        const before = await capture(source, vehicle, renderer, true);
         step("Rendering driving model");
         const after = await capture(drive, vehicle, renderer);
         ensure(before.signature === after.signature, "Vehicle surfaces or wheel rig changed");
@@ -165,9 +188,11 @@ export async function inspectFleetGeometry(commit: string, garage: string, updat
         const changes = before.frames.map((frame, i) =>
           changedPixels(frame, after.frames[i], ["Rear", "Side", "Front"][i]));
         ensure(!changes.some(Boolean), "Changed pixels in rear, side, front · " + changes.join(", "));
-        const reduction = original.size - candidate.size;
+        const reduction = previousSize - candidate.size;
         const lit = Math.min(before.lampPixels, after.lampPixels);
-        lines.push(label + "Pass · 3 identical views · " + proof.narrowed + " narrower index arrays · " +
+        lines.push(label + "Pass · 3 identical views · " +
+          (proof.narrowed ? proof.narrowed + " narrower index arrays · " : "") +
+          (item.id === batch[0].id ? "15,021,552 fewer secondary UV bytes · " : "") +
           proof.images + " original images · " + (reduction / 1e6).toFixed(2) + " MB saved" +
           (item.id.startsWith("review-model-3-") ? " · Solid roof both sides · transparent windows · 3 reflective faces" : "") +
           (lit ? " · Headlights and brakes ≥" + lit + " px/side" : ""));
@@ -181,9 +206,9 @@ export async function inspectFleetGeometry(commit: string, garage: string, updat
       }
     }
     await verifyStagingRevision(commit, garage);
-    report(passed + "/" + batch.length + " verified · " + arrays + " matching arrays · " +
+    report(passed + "/" + items.length + " verified · " + arrays + " matching arrays · " +
       images + " matching images · " + saved.toLocaleString("en-US") + " fewer bytes");
-    return passed === batch.length;
+    return passed === items.length;
   } catch {
     report("Check stopped. Verify the staging release and sign-in, then reload.");
     return false;
@@ -192,3 +217,4 @@ export async function inspectFleetGeometry(commit: string, garage: string, updat
     renderer.forceContextLoss();
   }
 }
+
