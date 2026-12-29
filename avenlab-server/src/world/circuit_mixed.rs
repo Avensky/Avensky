@@ -38,6 +38,7 @@ pub struct Catalog {
     frame: [f64;2],
     tiles: Map<Key, Tile>,
     owners: Map<Key, Set<Key>>,
+    widened: Map<Key, Set<Key>>,
 }
 struct Reader<'a>(Cursor<&'a [u8]>);
 impl Reader<'_> {
@@ -233,7 +234,7 @@ impl Catalog {
                 }
             }
         }
-        Ok(Self { revision:approved,frame,tiles,owners })
+        Ok(Self { revision:approved,frame,tiles,owners,widened:Map::new() })
     }
     pub(crate) fn frame(&self) -> [f64;2] { self.frame }
     pub(crate) fn tile_count(&self) -> usize { self.tiles.len() }
@@ -256,14 +257,14 @@ impl Catalog {
                     if x == p.x { continue; }
                     if !x.is_finite() || (p.x - x).abs() > 5. { return Err("invalid widening"); }
                     p.x = x;
-                    if (x as f64) < left { affected.insert(((key.0-10, key.1), key)); }
-                    if x as f64 > left + 10. { affected.insert(((key.0+10, key.1), key)); }
+                    if (x as f64) < left - 0.003 { affected.insert(((key.0-10, key.1), key)); }
+                    if x as f64 > left + 10.003 { affected.insert(((key.0+10, key.1), key)); }
                 }
             }
         }
         for (adjacent, owner) in affected {
             if self.tiles.contains_key(&adjacent) {
-                self.owners.entry(adjacent).or_default().insert(owner);
+                self.widened.entry(adjacent).or_default().insert(owner);
             }
         }
         Ok(())
@@ -304,6 +305,14 @@ impl Catalog {
     fn bounded_closure(&self, initial: &Set<Key>, cap: usize) -> Result<Set<Key>> {
         if initial.len() > cap { return Err("window cap"); }
         let mut keys = initial.clone();
+        // A lateral pad reaches one adjacent cell. Only original seam
+        // dependencies propagate from there, never a chain of other pads.
+        if !self.widened.is_empty() {
+            for k in initial {
+                if let Some(owners) = self.widened.get(k) { keys.extend(owners); }
+            }
+            if keys.len() > cap { return Err("window cap"); }
+        }
         let mut queue: Vec<_> = keys.iter().copied().collect();
         while let Some(k) = queue.pop() {
             if !self.tiles.contains_key(&k) { return Err("unreviewed tile"); }

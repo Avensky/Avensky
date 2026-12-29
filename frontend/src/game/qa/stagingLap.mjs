@@ -1,5 +1,5 @@
 import { inspectPavement } from "./installedPavement.mjs";
-// Normal signed-in staging Free Drive. Geometry is an operator-supplied private file.
+// Normal signed-in staging Free Drive. Exit 5A uses the built-in guides. Full laps use a private guide.
 const RELEASE = Object.freeze({
   manifest: '46e8f286c2ce06a270cd74ee6e7d72558b2b0fc2e02d8cf914942291614dddcf',
   collision: '3145e473aa2fcf345a56e43b58d827225af20f08755a5c9b47ed370e3157b121',

@@ -38,19 +38,25 @@ export function rampStripe(z: number, offset: number): Point {
   return [axis(z) + offset * Math.hypot(1, slope), section(z).y, z];
 }
 
-export function palmPath(offset: number) {
+export const palmTurn = { x: 6919.3, z: 14646.5, radius: 9.9 };
+export function palmHeight(x: number) {
+  return 11 - Math.max(0, 6890-x)*.016 - Math.max(0, 6850-x)*.014;
+}
+
+function palmPath(offset: number) {
   const path: Point[] = [];
   for (let z = 14090; z < 14646.5; z += .5) path.push(rampStripe(z, offset));
   // Both concentric turns share the same centre. The inside lane stays
   // on the north side of Palm, the outside lane lands alongside it.
-  const r = 9.9 + offset, steps = Math.ceil(Math.PI*r);
+  const r = palmTurn.radius + offset, steps = Math.ceil(Math.PI*r);
   for (let i = 0; i <= steps; i++) {
     const theta = Math.PI*.5*i/steps;
-    path.push([6920 + r*Math.cos(theta), 10.8 + .2*Math.sin(theta), 14646.5 + r*Math.sin(theta)]);
+    path.push([palmTurn.x + r*Math.cos(theta), 10.8 + .2*Math.sin(theta), palmTurn.z + r*Math.sin(theta)]);
   }
-  for (let x = 6919.5; x >= 6760; x -= .5) {
-    const y = x >= 6890 ? 11 : 11 - (6890-x)*.016 - Math.max(0, 6850-x)*.014;
-    path.push([x, y, 14656.4 + offset]);
+  const count = Math.ceil(2*(palmTurn.x-6760));
+  for (let i=1; i<=count; i++) {
+    const x = palmTurn.x - (palmTurn.x-6760)*i/count;
+    path.push([x, palmHeight(x), palmTurn.z + r]);
   }
   return path;
 }

@@ -179,7 +179,7 @@ export default function StagingLapCheck() {
       <h1>San Diego–Baja BRZ drive</h1>
       {!running && <a href="/reviews?laps">Review saved BRZ runs</a>}
       {failedSave && <p role="alert">Browser archive unavailable. Download this report before closing the tab.</p>}
-      <p>The Point Loma guide starts at the circuit grid in Free Drive. IB and Palm guides require the earlier garage route build. Keep this tab open during the drive.</p>
+      <p>Exit 5A starts in Free Drive without a file. For a full lap, use a local guide that matches the installed room.</p>
       <section aria-label="Staging room">
         <h2>Staging room</h2>
         <button type="button" disabled={running || roomTask !== null} onClick={() => void checkRoom()}>Check room status</button>

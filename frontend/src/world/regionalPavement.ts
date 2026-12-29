@@ -1,4 +1,4 @@
-import { rampStripe } from "./palmFreeDrive.ts";
+import { palmHeight, palmTurn, rampStripe } from "./palmFreeDrive.ts";
 import { bayLaneProfiles } from "../worldBuilder/roads/bayLaneProfiles.ts";
 import { BufferGeometry, Float32BufferAttribute } from "three";
 
@@ -507,15 +507,15 @@ function paintExit(north: Rows, west: Rows, white: number[], yellow: number[]) {
     for (const offset of [-3.65, 0, 3.65]) {
       if (offset && (z < 14175 || z >= 14642)) continue;
       if (!offset && (z < 14643 ? z % 10 >= 3 : z % 3 !== 0)) continue;
-      const at = (r: number) => r < 14646.5 ? rampStripe(r, offset)[0] :
-        6920 + Math.sqrt(9.9**2 - (r-14646.5)**2);
+      const at = (r: number) => r < palmTurn.z ? rampStripe(r, offset)[0] :
+        palmTurn.x + Math.sqrt(palmTurn.radius**2 - (r-palmTurn.z)**2);
       stripe(north, false, z, at(z), at(z+1), rampStripe(z, 0)[1], offset > 0 ? yellow : white);
     }
   }
   for (const x of west.keys()) {
-    if (x < 6760 || x > 6927 || (x <= 6920 ? x % 10 >= 3 : x % 3 !== 0)) continue;
-    const at = (r: number) => r <= 6920 ? 14656.4 : 14646.5 + Math.sqrt(9.9**2 - (r-6920)**2);
-    const y = 11 - Math.max(0, 6890-x)*.016 - Math.max(0, 6850-x)*.014;
+    if (x < 6760 || x > 6927 || (x <= palmTurn.x ? x % 10 >= 3 : x % 3 !== 0)) continue;
+    const at = (r: number) => r <= palmTurn.x ? palmTurn.z+palmTurn.radius : palmTurn.z + Math.sqrt(palmTurn.radius**2 - (r-palmTurn.x)**2);
+    const y = palmHeight(x);
     stripe(west, true, x, at(x), at(x+1), y, white);
   }
 }

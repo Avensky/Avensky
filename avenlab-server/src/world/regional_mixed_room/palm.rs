@@ -105,7 +105,7 @@ mod tests {
             let remaining = stations[n-1] - stations[index];
             let ending = remaining < 4.;
             let settle = tick < (2./SIMULATION_DT) as usize;
-            let bend = (p.x - 6920.).hypot(p.z - 14646.5);
+            let bend = (p.x - 6919.3).hypot(p.z - 14646.5);
             let goal = (4.5_f32.powi(2) + 3. * (bend-29.).max(0.)).sqrt()
                 .min(9.).min((3. * (remaining-6.).max(0.)).sqrt().max(2.));
             let mut j = index;

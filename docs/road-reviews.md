@@ -65,3 +65,25 @@ shoulder measurements are unavailable here. The exit assumes 3.65 m
 lanes, a 30 m turn radius and a 10.5 m rise. The receiving pair runs
 beside a reserved bicycle strip. All dimensions are estimates for editing.
 See the [source terms](https://gis.sangis.org/Documents/documents/SanGIS%20Legal%20Notice.pdf).
+
+### Exit 5A in Free Drive
+
+[Open the stock BRZ drives on staging](https://staging.avensky.com/?ib-loop-check).
+Leave any other game tab first. Choose **Drive inside right**, wait for
+the car to stop, and repeat with **Drive outside right**. The staging
+grid requires the current signed-in regional main world, the Point Loma
+installation with the Exit 5A fit active, and an empty start. Ordinary
+Garage departures keep their own starting positions.
+
+Free Drive fits the two approved right turns to the installed grade.
+The centre turn radius is 9.9 m to stay within the available junction.
+The original editor's 30 m study and its left pocket remain separate.
+The profile in `avenlab-server/src/world/palm.json` supplies the game
+fit to both the server and the surface worker. It adjusts the original
+road and adjacent soil together. The raw archive stays unchanged.
+
+Check all four wheels, lane error, turn samples, westbound progress and
+the final stop. A partial drive or missing telemetry still needs review.
+The main-branch native drive uses the same guides against the pinned
+room files and reports aggregates only. Live staging admission and a
+rendered Free Drive inspection remain separate checks.
