@@ -289,7 +289,31 @@ pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
         config.chassis_half_extents[2] = 1.42;
         config.chassis_com_offset[2] = -0.51;
     }
-    config.center_of_mass_height = if light { entry.origin_y * 0.8 } else { entry.origin_y * 0.85 };
+    // Model pivots can sit high in the cab. Use handling heights measured
+    // from the ground and assign trail tires by fitment, independent of mass.
+    let trail_height = match id {
+        "review-sierra-2500-hd-double-cab" => Some(0.80),
+        "review-tacoma-baja" => Some(0.75),
+        "review-tacoma-trd-pro-2024" => Some(0.68),
+        "review-fortuner-sigma4" => Some(FORTUNER.center_of_mass_height),
+        "review-land-cruiser-lc300-vxr" => Some(LAND_CRUISER.center_of_mass_height),
+        "review-wrangler-adventure-rubicon" | "review-wrangler-rubicon-4xe-2024"
+        | "review-wrangler-unlimited-rubicon-2013" | "review-wrangler-sport-s-1941-2025" => Some(0.69),
+        _ => None,
+    };
+    config.all_terrain_tires = trail_height.is_some() || id == "stage-tatra-815";
+    if let Some(height) = trail_height {
+        config.center_of_mass_height = height;
+        config.differential = SIERRA.differential;
+        // Leave 155 mm above the loaded hub before the stop, with 125 mm
+        // of droop. The hub is still 235 mm below the mount at equilibrium.
+        config.suspension_rest_length = 0.080;
+        config.suspension_max_length = 0.280;
+        config.suspension_sag = 0.125;
+        config.suspension_damping_ratio = 0.90;
+    } else {
+        config.center_of_mass_height = entry.origin_y * if light { 0.8 } else { 0.85 };
+    }
     config.wheel_y = config.wheel_radius + config.suspension_rest_length
         + config.suspension_max_length - config.suspension_sag - entry.origin_y;
     // The two motorcycle meshes use a narrow paired contact patch per axle

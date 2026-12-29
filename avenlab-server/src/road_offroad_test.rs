@@ -1,0 +1,144 @@
+//! Server replays with the garage chassis and one surface tag per contact.
+use crate::loose_surface::Surface;
+use crate::physics::{PhysicsWorld, SIMULATION_DT};
+use crate::vehicle_setup::{config_for_vehicle, staging_fleet_config};
+use rapier3d::prelude::*;
+
+fn launch(id: &str, tag: u128, at: bool) -> (f32, f32) {
+    let mut w = crate::support::tests::blank_world();
+    let mut c = staging_fleet_config(id).or_else(|| config_for_vehicle(id)).unwrap();
+    c.all_terrain_tires = at;
+    let h = w.spawn_vehicle_with_config("driver".into(), id, "red", c).unwrap();
+    crate::support::tests::place(&mut w, "driver", 0., 0.);
+    for (_, collider) in w.colliders.iter_mut() {
+        if collider.parent() != Some(h) {
+            collider.user_data = tag;
+        }
+    }
+    w.vehicles.get_mut("driver").unwrap().powertrain.engine_requested = true;
+    for _ in 0..120 { w.step(SIMULATION_DT); }
+    w.simulation_time_s = 12.;
+    let start = w.bodies[h].translation().z;
+    w.vehicles.get_mut("driver").unwrap().throttle = 1.;
+    for _ in 0..240 { w.step(SIMULATION_DT); }
+    (w.bodies[h].translation().z - start, w.bodies[h].linvel().z * 2.2369363)
+}
+
+#[test]
+fn dirt_launch_improves_on_the_same_truck_without_extra_pavement_speed() {
+    let dirt = Surface::for_piece("terrain-dirt") as u128;
+    let road = crate::weather::pavement::PAVEMENT_TAG;
+    for id in ["review-sierra-2500-hd-double-cab", "review-tacoma-baja", "sierra", "brz"] {
+        let c = staging_fleet_config(id).or_else(|| config_for_vehicle(id)).unwrap();
+        let street = launch(id, dirt, false);
+        let paved = launch(id, road, false);
+        assert!(street.0 > 1. && paved.0 > 1., "{id}");
+        if id == "brz" {
+            assert!(!c.all_terrain_tires && street.0 < paved.0);
+            eprintln!("{id} 4 s dirt {street:?}, paved {paved:?} (m, mph)");
+            continue;
+        }
+        assert!(c.all_terrain_tires);
+        let trail = launch(id, dirt, true);
+        let paved_at = launch(id, road, true);
+        eprintln!("{id} 4 s dirt street {street:?}, AT {trail:?}, paved street {paved:?}, AT {paved_at:?} (m, mph)");
+        assert!(trail.0 > street.0 && trail.1 > street.1, "{id}");
+        assert!((paved.0 - paved_at.0).abs() < 0.01 && (paved.1 - paved_at.1).abs() < 0.01, "{id}");
+    }
+}
+
+#[test]
+fn trail_fitment_is_independent_of_donor_mass() {
+    for id in ["review-wrangler-sport-s-1941-2025", "review-wrangler-unlimited-rubicon-2013",
+        "review-wrangler-rubicon-4xe-2024", "review-wrangler-adventure-rubicon",
+        "review-fortuner-sigma4", "review-land-cruiser-lc300-vxr", "review-tacoma-trd-pro-2024",
+        "review-sierra-2500-hd-double-cab", "review-tacoma-baja"] {
+        let c = staging_fleet_config(id).unwrap();
+        assert!(c.all_terrain_tires && c.suspension_max_length - c.suspension_sag >= 0.15, "{id}");
+        assert!(c.center_of_mass_height < 0.5 * c.front_track_width.min(c.rear_track_width), "{id}");
+    }
+    for id in ["stage-city-bus", "review-sprinter-2006", "review-granvia-hybrid", "stage-forklift"] {
+        assert!(!staging_fleet_config(id).unwrap().all_terrain_tires, "{id}");
+    }
+}
+
+#[test]
+fn sierra_2500_stays_upright_over_one_sided_bumps() {
+    fn run(side: f32, speed: f32, rise: f32, legacy: bool) -> (f32, f32, usize) {
+        const ID: &str = "review-sierra-2500-hd-double-cab";
+        let mut w: PhysicsWorld = crate::support::tests::blank_world();
+        let mut c = crate::vehicle_setup::staging_fleet_config(ID).unwrap();
+        if legacy {
+            // Recreate the heavy fleet default before building the rigid body.
+            c.center_of_mass_height = c.nominal_chassis_y(0.) * 0.85;
+            let donor = crate::vehicle_setup::SIERRA;
+            c.suspension_rest_length = donor.suspension_rest_length;
+            c.suspension_max_length = donor.suspension_max_length;
+            c.suspension_sag = donor.suspension_sag;
+        }
+        let h = w.spawn_vehicle_with_config("driver".into(), ID, "red", c).unwrap();
+        let x = side * c.front_track_width * 0.5;
+        let pavement = |x: f32, z: f32, half_width: f32, half_length: f32, height: f32| {
+            ColliderBuilder::cuboid(half_width, 0.25, half_length)
+                .translation(vector![x, 29.75 + height, z])
+                .user_data(crate::weather::pavement::PAVEMENT_TAG)
+                .collision_groups(InteractionGroups::new(Group::GROUP_1, Group::GROUP_2))
+                .build()
+        };
+        w.colliders.insert(pavement(0., 0., 60., 90., 0.));
+        w.colliders.insert(pavement(x, 6., 0.65, 0.9, rise));
+        w.bodies[h].set_position(Isometry::translation(0., c.nominal_chassis_y(30.), 0.), true);
+        w.vehicles.get_mut("driver").unwrap().powertrain.engine_requested = true;
+        for _ in 0..90 {
+            w.step(SIMULATION_DT);
+        }
+        w.simulation_time_s = 12.;
+        w.bodies[h].set_linvel(Vector::z() * speed, true);
+        let mut crossed = [false; 2];
+        let mut peak = 0_f32;
+        let mut min_up = 1_f32;
+        let mut lift_ticks = 0;
+        for tick in 0..150 {
+            w.vehicles.get_mut("driver").unwrap().steer = if tick < 45 { -side * 0.18 } else { 0. };
+            w.step(SIMULATION_DT);
+            let rot = w.bodies[h].rotation();
+            let up = (rot * Vector::y()).y;
+            let roll = (rot * Vector::x()).y.atan2(up).to_degrees().abs();
+            assert!(roll.is_finite() && up.is_finite());
+            peak = peak.max(roll);
+            min_up = min_up.min(up);
+            let wheels = &w.wheels[&h];
+            lift_ticks += usize::from(wheels.iter().any(|wheel| !wheel.grounded));
+            for wheel in wheels {
+                let p = wheel.world_center;
+                if wheel.grounded && (p[0] - x).abs() < 0.65 && (p[2] - 6.).abs() < 0.9 {
+                    crossed[usize::from(!wheel.steer)] = true;
+                }
+            }
+        }
+        if !legacy {
+            let z = w.bodies[h].translation().z;
+            assert_eq!(crossed, [true; 2], "side={side} speed={speed} rise={rise}");
+            assert!(z > 18., "side={side} speed={speed} rise={rise} z={z}");
+            assert!(min_up > 0.90, "side={side} speed={speed} rise={rise} up={min_up}");
+            assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));
+        }
+        (peak, min_up, lift_ticks)
+    }
+
+    let mut old_roll = 0.;
+    let mut new_roll = 0.;
+    for (speed, rise) in [(16., 0.06), (22., 0.10)] {
+        for side in [-1., 1.] {
+            let old = run(side, speed, rise, true);
+            let new = run(side, speed, rise, false);
+            eprintln!(
+                "Sierra 2500 side={side:+} v={speed}m/s bump={rise}m roll={:.2}->{:.2}deg up={:.3}->{:.3} lift_ticks={}->{}",
+                old.0, new.0, old.1, new.1, old.2, new.2
+            );
+            old_roll += old.0;
+            new_roll += new.0;
+        }
+    }
+    assert!(new_roll < old_roll, "summed peak roll {old_roll} -> {new_roll}");
+}
