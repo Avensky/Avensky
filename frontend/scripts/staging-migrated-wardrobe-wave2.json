@@ -1,0 +1,347 @@
+[
+  {
+    "url": "/models/characters/female/props/bag-black-gold/bag-black-gold-garage.glb",
+    "sha256": "cde2a48fad47bd65c070e7444443159ea89c81de08d8dcd075af7f34287337c0",
+    "size": 9962636
+  },
+  {
+    "url": "/models/characters/female/props/bag-black-gold/bag-black-gold-mobile.glb",
+    "sha256": "11aeac3ef91ebc37d5bd6513662c273d6d4a5aef495b911ca9f535c16d70d5a0",
+    "size": 2944952
+  },
+  {
+    "url": "/models/characters/female/wardrobe/armor/armor-01.garage.glb",
+    "sha256": "873b6de0673af4db644c62413fbd23fd406613713559a4a565829a90f84c6be3",
+    "size": 1028484
+  },
+  {
+    "url": "/models/characters/female/wardrobe/armor/armor-01.mobile.glb",
+    "sha256": "ef1b34e92ea708f3acd50639a73e2eae8cf6a81a2bf1400b846b65f5d181c289",
+    "size": 592000
+  },
+  {
+    "url": "/models/characters/female/wardrobe/armor/armor-02.garage.glb",
+    "sha256": "b61edb13dd5c59ba51d0f15975185012f6eed74b4c98631c5a8756367fe79826",
+    "size": 1021088
+  },
+  {
+    "url": "/models/characters/female/wardrobe/armor/armor-02.mobile.glb",
+    "sha256": "6c5fbca18075a5428dcb157602de529cc7a506ecacb6e91b20e626a6b0372a13",
+    "size": 571544
+  },
+  {
+    "url": "/models/characters/female/wardrobe/armor/armor-03.garage.glb",
+    "sha256": "64bc45105a70df5b808b638297df5c3a28f77cc2af7fb329cb0dc6b800604ac4",
+    "size": 1047032
+  },
+  {
+    "url": "/models/characters/female/wardrobe/armor/armor-03.mobile.glb",
+    "sha256": "4da584a4bec52a76a3ffa2f0d4e214dc9eff2fc2dad3e970fd8ff0ab8a94092e",
+    "size": 840252
+  },
+  {
+    "url": "/models/characters/female/wardrobe/armor/armor-04.garage.glb",
+    "sha256": "fd09810f3b2cf7806e906b70574a26fadf8d0584b14f019ca5ee7bc14031c972",
+    "size": 1123328
+  },
+  {
+    "url": "/models/characters/female/wardrobe/armor/armor-04.mobile.glb",
+    "sha256": "d8f0638dce75a45325155e9662977648047f8b0504d79408a200da01766257a5",
+    "size": 655816
+  },
+  {
+    "url": "/models/characters/female/wardrobe/armor/armor-05.garage.glb",
+    "sha256": "92568bb67d9177e793472e15fc691298032b02c29d9747bc6a06c9dbfa68446a",
+    "size": 1000784
+  },
+  {
+    "url": "/models/characters/female/wardrobe/armor/armor-05.mobile.glb",
+    "sha256": "47951c4f152831710e049c54760605a3e084320d95388bd97ee5df2da0a4a567",
+    "size": 556952
+  },
+  {
+    "url": "/models/characters/female/wardrobe/bracers/bracer-01.garage.glb",
+    "sha256": "c741cbd4c2063dc189d82e2dcc2285ff6b60609fc0b3ca45c79505f206d31041",
+    "size": 944828
+  },
+  {
+    "url": "/models/characters/female/wardrobe/bracers/bracer-01.mobile.glb",
+    "sha256": "66638bb2e78ab496e739342c4553ece390005def06d469f170f87842185427e4",
+    "size": 542080
+  },
+  {
+    "url": "/models/characters/female/wardrobe/coat/coat-01.garage.glb",
+    "sha256": "e9c836cb6e859644bb85a183d600135e6c5e36b7bce83e7130387741fc1d4a50",
+    "size": 957792
+  },
+  {
+    "url": "/models/characters/female/wardrobe/coat/coat-01.mobile.glb",
+    "sha256": "711a0e6b370d253b2169fc360284c67b13a00ebcddaf5b1c308960a9913cdd4d",
+    "size": 489160
+  },
+  {
+    "url": "/models/characters/female/wardrobe/corsets/gothic-high-collar.garage.glb",
+    "sha256": "53a9504e323979b17c6385b7abbcbf1660dc8e6fd987cc7b43c9426c8bae8b27",
+    "size": 5561348
+  },
+  {
+    "url": "/models/characters/female/wardrobe/corsets/gothic-high-collar.mobile.glb",
+    "sha256": "bbd40e7e4fff3b708d9eb2a51995ecef1b9476d8aec0bfceedcf7ed3b465f90d",
+    "size": 2982708
+  },
+  {
+    "url": "/models/characters/female/wardrobe/corsets/gothic-laced-bodice.garage.glb",
+    "sha256": "c8730b06d9d0a1c5131a9a9a4a0a140d7ed7bdd86f761a0ee5d8984dd3daa4c0",
+    "size": 3973044
+  },
+  {
+    "url": "/models/characters/female/wardrobe/corsets/gothic-laced-bodice.mobile.glb",
+    "sha256": "38ca05c11c2f28d6a311bc45fe2e669523ee3c4fc253a0e9a343688ad45a98d5",
+    "size": 2333572
+  },
+  {
+    "url": "/models/characters/female/wardrobe/corsets/gothic-underbust-vest-original-cut.garage.glb",
+    "sha256": "98f1d409641367cd3a169a1664e893926e5e38950e3162b0a07a78fb5cd4104a",
+    "size": 6198484
+  },
+  {
+    "url": "/models/characters/female/wardrobe/corsets/gothic-underbust-vest-original-cut.mobile.glb",
+    "sha256": "f76c94c43757438b430622b95616759ec2f691e3273662d1bbcb113bdf60be57",
+    "size": 3617796
+  },
+  {
+    "url": "/models/characters/female/wardrobe/corsets/gothic-underbust-vest-tucked.garage.glb",
+    "sha256": "6195899387bfe161f14ccfab5441ca696fa8802199a0ceb27834f3eca7334997",
+    "size": 5087116
+  },
+  {
+    "url": "/models/characters/female/wardrobe/corsets/gothic-underbust-vest-tucked.mobile.glb",
+    "sha256": "941ae3652d1e35e540201983c2aff8bf0305c761eb10e7afbf98731beb870fd1",
+    "size": 3021156
+  },
+  {
+    "url": "/models/characters/female/wardrobe/corsets/gothic-underbust-vest.garage.glb",
+    "sha256": "dd53b01dc49d0029b41d9f19ac710dbc9e9b5597587f47b29484f8e395583f70",
+    "size": 6198472
+  },
+  {
+    "url": "/models/characters/female/wardrobe/corsets/gothic-underbust-vest.mobile.glb",
+    "sha256": "5fdabfba636a1979a1a02f379e50ba9d96f44048a9a5e09e05e4df64933bc260",
+    "size": 3619960
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/dress-01.garage.glb",
+    "sha256": "1c6a31577ea974ae8702b068f06e2a8b695a7b59c0f2eb7cc5b438fe51f7ac6c",
+    "size": 1181148
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/dress-01.mobile.glb",
+    "sha256": "5f1c631cbb69a9a3fdef0779ee0cd2696151726c1d50412cd7c6b2807b293264",
+    "size": 672548
+  },
+  {
+    "url": "/models/characters/female/wardrobe/harness/pack7-harness-01.glb",
+    "sha256": "5c7174f3db19cf36af526459a0b63e9163e8d4ccf36f71b2ee86bbbbd7402497",
+    "size": 2344992
+  },
+  {
+    "url": "/models/characters/female/wardrobe/harness/pack7-harness-02.glb",
+    "sha256": "e69bf11cd195e8bb4dc73f1394cf511ca25b942d2382c8edca4a1d95b109f390",
+    "size": 8071672
+  },
+  {
+    "url": "/models/characters/female/wardrobe/harness/pack7-harness-03.glb",
+    "sha256": "4708da0630f10a7c88367585c6a4158158ed022b50254a22bc4d584da8afd2b7",
+    "size": 2927112
+  },
+  {
+    "url": "/models/characters/female/wardrobe/harness/pack7-harness-04.glb",
+    "sha256": "e7f6ec83c975a8cd202bb1f1acbb55a50f47dcfa65e4e5c2a210683a487d5214",
+    "size": 5021608
+  },
+  {
+    "url": "/models/characters/female/wardrobe/harness/pack7-harness-05.glb",
+    "sha256": "7e0c76ea4b7afd62b672e08acf9ead2ae78c4d6b6712c614ce1cc816b0cbc17c",
+    "size": 2478972
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hats/hood-04.garage.glb",
+    "sha256": "509b8813835e1f4262e1e2732afee0c5dd2bb46ca33eede2d8a5f710df6c2517",
+    "size": 909008
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hats/hood-04.mobile.glb",
+    "sha256": "e62a4671b3ba226467ad79289b4862b1a4068dc6cd7aaa968278900ef8983238",
+    "size": 473544
+  },
+  {
+    "url": "/models/characters/female/wardrobe/kaftan/medieval-kaftan-02.garage.glb",
+    "sha256": "af61ce572a6fd0cbd0761466e7ab1e57224ca1bb3a1048f754fe3728d439cae1",
+    "size": 999456
+  },
+  {
+    "url": "/models/characters/female/wardrobe/kaftan/medieval-kaftan-02.mobile.glb",
+    "sha256": "a9c145fd53ff2677c9a608f5d69780c5df1e0b835fbfc7632286854f2cab405a",
+    "size": 429012
+  },
+  {
+    "url": "/models/characters/female/wardrobe/kaftan/medieval-kaftan-03.garage.glb",
+    "sha256": "f4fa447610d6b5b14e36f9459303cea5dd83f911f12f391eb43933a49f7e2141",
+    "size": 918520
+  },
+  {
+    "url": "/models/characters/female/wardrobe/kaftan/medieval-kaftan-03.mobile.glb",
+    "sha256": "a23cda567a4e0a3d952db993fb43c879c16282f123fe72b93259b6bb5fb2d14e",
+    "size": 417528
+  },
+  {
+    "url": "/models/characters/female/wardrobe/kaftan/medieval-kaftan-04.garage.glb",
+    "sha256": "0e076ecc61486af2754c7030eb7e289bddb741b608125cd16ae03b6cd7c881da",
+    "size": 950588
+  },
+  {
+    "url": "/models/characters/female/wardrobe/kaftan/medieval-kaftan-04.mobile.glb",
+    "sha256": "132d53b6ae543689716581dd845fc50a547e871462c80901c6aca1594e59240f",
+    "size": 447736
+  },
+  {
+    "url": "/models/characters/female/wardrobe/kaftan/medieval-kaftan-05.garage.glb",
+    "sha256": "37ecbec8a58c3aa6eaa20fcc76432aabbacd30dbb9c99166c444026741ca991b",
+    "size": 920116
+  },
+  {
+    "url": "/models/characters/female/wardrobe/kaftan/medieval-kaftan-05.mobile.glb",
+    "sha256": "a059e291132c35d966d15e082b56be7ecea55b2d9991be2c1740a0480936cce5",
+    "size": 450532
+  },
+  {
+    "url": "/models/characters/female/wardrobe/skirts/skirt-02.garage.glb",
+    "sha256": "7f7e34b3cffbba95d945051f2737ffdea1c8b0dd8721fd7384eb5554e49baa0c",
+    "size": 879564
+  },
+  {
+    "url": "/models/characters/female/wardrobe/skirts/skirt-02.mobile.glb",
+    "sha256": "87791802f2a1e15d1bbc8977d4c4a0800c6924ef33932d7fb922ac3098ad6fde",
+    "size": 541860
+  },
+  {
+    "url": "/models/characters/female/wardrobe/skirts/skirt-04.garage.glb",
+    "sha256": "df338379bee72dcf23de724b2ca04a32850ba13f631c7e5511fac26907de0097",
+    "size": 1103980
+  },
+  {
+    "url": "/models/characters/female/wardrobe/skirts/skirt-04.mobile.glb",
+    "sha256": "13be731c700cecaf114fa276f0d34def064cae7f143760163af808810a9a0a6a",
+    "size": 638400
+  },
+  {
+    "url": "/models/characters/female/wardrobe/socks/pack7-socks-02.glb",
+    "sha256": "6cee31c9fffc619a9303f2c429109fb5fe0dbfa2108894f10ef4ea99b1869d52",
+    "size": 1382612
+  },
+  {
+    "url": "/models/characters/female/wardrobe/socks/pack7-socks-04.glb",
+    "sha256": "b1b13d0646296f346f71398f3407c303188aab81d97f9ef88fdea09d3570db2b",
+    "size": 1567828
+  },
+  {
+    "url": "/models/characters/female/wardrobe/tops/pack7-top-01.glb",
+    "sha256": "cbbc700cd41318f50b54d2013244c41a3f7862dfdfc99f4ab43b1e3a8f3ab6e9",
+    "size": 2543916
+  },
+  {
+    "url": "/models/characters/female/wardrobe/tops/pack7-top-02.glb",
+    "sha256": "a75f6d20913a3ac980c222a9908b9b233fe74307bc56c56ce8f596f4f8a66e17",
+    "size": 1862988
+  },
+  {
+    "url": "/models/characters/female/wardrobe/tops/pack7-top-03.glb",
+    "sha256": "6ac0c41c78744a16f84c2a66169769b7c7bfbc815cf6fe4367640c92f2213ff3",
+    "size": 3072456
+  },
+  {
+    "url": "/models/characters/female/wardrobe/tops/pack7-top-04.glb",
+    "sha256": "8ce4bd3e7ac767b78a9d7ce11c1cdb7deaa1356545cbcbf03c5bd4fb36e93efe",
+    "size": 3046416
+  },
+  {
+    "url": "/models/characters/villagers/villager-female/villager-female.garage.glb",
+    "sha256": "d9d139faaef9b34a0b0b92fe1eb9b7c2d15dceae54f3e19776fdee65dc69c686",
+    "size": 4192432
+  },
+  {
+    "url": "/models/characters/villagers/villager-female/villager-female.glb",
+    "sha256": "f155a394e2a0d40d081c32f62adedb0930f8da82b65477aab6633098d0e72bdd",
+    "size": 21097900
+  },
+  {
+    "url": "/models/characters/villagers/villager-female/villager-female.portrait.glb",
+    "sha256": "488bb531fcd3529e15dfabdf5e44beb1c7d327da18c5b7932a807fb291dbf592",
+    "size": 5499572
+  },
+  {
+    "url": "/models/characters/villagers/villager-male/villager-male-base.glb",
+    "sha256": "2ee607cb2d3b36f5c594068dbb6d29a440c34310e4a85176a041353dee8fed60",
+    "size": 13328168
+  },
+  {
+    "url": "/models/characters/villagers/villager-male/villager-male.glb",
+    "sha256": "7064be29916b18762c5c8df289d1fd662cbfa08397918133a4f21f34c9d9c0c3",
+    "size": 20177128
+  },
+  {
+    "url": "/models/characters/wardrobe/gothic-01.garage.glb",
+    "sha256": "9bf110a896db1a9595db93be862930193f132183acd6c368b3f8eb687ae98e47",
+    "size": 6831532
+  },
+  {
+    "url": "/models/characters/wardrobe/gothic-01.mobile.glb",
+    "sha256": "19f2143b2473385d08f54dbe57a0ad8197ad0d15f8cc88ae738aa753af87bb18",
+    "size": 2991320
+  },
+  {
+    "url": "/models/characters/wardrobe/gothic-02.garage.glb",
+    "sha256": "ee8243f659b62bfd59820e090ffac411fc23c68d9f063b2c8cc0739fe3019b4b",
+    "size": 7381872
+  },
+  {
+    "url": "/models/characters/wardrobe/gothic-02.mobile.glb",
+    "sha256": "4de5f4d97dcd25a99ce740ab5daa3de57af88602d59728a0cbbdabc503b3b3d8",
+    "size": 3274404
+  },
+  {
+    "url": "/models/characters/wardrobe/gothic-03.garage.glb",
+    "sha256": "6a8bfef4ea81e181ff815082720a6a08f53111d0b8383fd643a0be952e20ba09",
+    "size": 8464256
+  },
+  {
+    "url": "/models/characters/wardrobe/gothic-03.mobile.glb",
+    "sha256": "b01c53ec6b42e1823256002a7b0c2fe9dc917617bf0c6e2a9b42aea75a2a99f7",
+    "size": 3315168
+  },
+  {
+    "url": "/models/characters/wardrobe/gothic-04.garage.glb",
+    "sha256": "702aae9bfed9798f365d3d2fbe4da836e3e5d39588df17cdea7a6a9147272199",
+    "size": 6680176
+  },
+  {
+    "url": "/models/characters/wardrobe/gothic-04.mobile.glb",
+    "sha256": "7081a13c590ff2090725c6f960c7fcffb18c4c59a92f31b5218d3a4fbe4c99b0",
+    "size": 2878488
+  },
+  {
+    "url": "/models/characters/wardrobe/gothic-05.garage.glb",
+    "sha256": "7da86a4cc6bdc95f6a3079b396822f05c8a40135ad604db90b1f391d7dcb2588",
+    "size": 6680304
+  },
+  {
+    "url": "/models/characters/wardrobe/gothic-05.mobile.glb",
+    "sha256": "5bed626633a1ff1f49305cb87225d5f2ff5cf9e18bef5a52cbd2c0d9ec9120d1",
+    "size": 2938788
+  },
+  {
+    "url": "/models/characters/warrior-wardrobe.glb",
+    "sha256": "4b09d777164dbf66ebb41e21a4dddb0001692c82cdb27a64966d0f83080728fe",
+    "size": 7917676
+  }
+]
