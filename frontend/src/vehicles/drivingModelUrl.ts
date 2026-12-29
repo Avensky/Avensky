@@ -1,3 +1,4 @@
+import { bajaDetail } from "./tacomaBaja.ts";
 import packed from "../../scripts/staging-fleet-geometry.json" with { type: "json" };
 import road from "../../scripts/staging-fleet-road.json" with { type: "json" };
 import detail from "../../scripts/staging-fleet-detail.json" with { type: "json" };
@@ -61,10 +62,12 @@ const reviewed = [
     driveSize: 34903052, driveSha: "acf664e4480af2f11847e6183f7d79018eaea0155afa08eebe6c8e579fcf01f9" },
 ];
 
-// The network renderer opts in. Garage inspection, local imports and trial
-// admission keep the original URL and its independent source digest.
+// The Baja upgrade also serves inspection. Other derivatives are driving only.
+// Admission and local imports keep the registered source and digest.
 export function drivingModelUrl(vehicle: Pick<StagingTestVehicle, "id" | "url">) {
   if (!stagingAssetsEnabled || !assetAvailable(vehicle.url)) return vehicle.url;
+  const baja = bajaDetail(vehicle);
+  if (baja) return baja.url;
   if (vehicle.id === "review-kawasaki-ninja-cyberpunk" && vehicle.url === source)
     return assetAvailable(driving) ? driving : vehicle.url;
 

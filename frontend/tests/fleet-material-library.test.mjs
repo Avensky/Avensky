@@ -1,3 +1,5 @@
+import "./baja-surfaces.test.mjs";
+import "./baja-wheels.test.mjs";
 import "./review-optics.mjs";
 import "./fleet-transfer-coverage.mjs";
 import "./model3-glazing.mjs";

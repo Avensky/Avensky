@@ -13,7 +13,7 @@ const shells:Record<string,RegExp>={
   "review-sierra-2500-hd-double-cab":/^Material\.001$/,
   "review-corvette-stingray-harlows":/^(Main_Decal|Second_Decal|wing_paint)$/,
   "review-model-3-standard-source":/^(?:Vertex finish)?$/,
-  "review-tacoma-baja":/^color_6383466$/,
+  "review-tacoma-baja":/^(?:color_6383466|Midnight blue \| TRD metallic)$/,
   "review-tacoma-trd-pro-2024":/^Deep Ocean Blue/,
 };
 const body=/pa+int|mm_ext|body color|carrosserie|^primary|smallspecmap_primary|MI_1163010001/i;
