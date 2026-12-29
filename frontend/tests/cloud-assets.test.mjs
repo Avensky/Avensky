@@ -17,7 +17,8 @@ import { addPiece, emptyLayout, parseLayout, pieceById } from "../src/worldBuild
 
 import { stagingScenery } from "../src/worldBuilder/props/stagingScenery.ts";
 import { marinaCollectionEnabled } from "../src/vehicles/marinaCollection.ts";
-import { stagingTestVehicles } from "../src/vehicles/stagingTestVehicles.ts";
+import { normalizedRoad, stagingTestVehicles } from "../src/vehicles/stagingTestVehicles.ts";
+import { filterVehicles, vehicleDirectory } from "../src/game/alpha/vehicleDirectory.ts";
 import { stagingFlightMap } from "../src/worldBuilder/generation/stagingFlightMap.ts";
 
 const path = "/models/city/a, b.glb";
@@ -158,6 +159,19 @@ test("the verified BRZ bank resolves only through the private release gateway on
     size: 253100,
   });
   assert.equal(resolveAssetUrl(url, { id: release.id, paths: release.assets }), "/__staging-assets/" + release.id + url);
+});
+
+test("fleet names omit the game prefix while make and model searches still work", () => {
+  const entries = vehicleDirectory([], [...stagingTestVehicles, ...normalizedRoad]);
+  for (const entry of entries) assert.doesNotMatch(entry.name, /^Avensky\b/i);
+  const editions = filterVehicles(entries, "all", "Avensky");
+  assert.deepEqual(editions.map(entry => entry.name).sort(), [
+    "Mesa 86", "Mission 500", "Palomar R", "Solana GT", "Solana GT-S", "Torrey V8",
+  ]);
+  for (const entry of editions) {
+    assert.equal(entry.craft.label, entry.name);
+    assert.ok(filterVehicles(entries, "all", entry.name).includes(entry));
+  }
 });
 
 test("the 96 World Builder and 37 normalized fleet models are addressable in the private staging release", () => {

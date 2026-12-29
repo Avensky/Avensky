@@ -16,7 +16,7 @@ const cars = [
 for (const [key,label,panel,name,badge] of cars) test(label+" keeps its road profile and reversible finish",()=>{
   const id = "review-"+key;
   const car = normalizedRoad.find(v=>v.id===id);
-  assert.equal(car.label,"Avensky "+label);
+  assert.equal(car.label,label);
   assert.equal(roadMetadata.get(id).make,"Avensky");
   assert.ok(isFleetGround(car) && car.mass>0 && car.maxSpeed>0 && car.frontAxle>car.rearAxle);
   const root = new Group();

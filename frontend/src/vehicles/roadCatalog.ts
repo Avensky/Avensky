@@ -12,5 +12,6 @@ const models: Record<string,string> = {
 };
 export const roadCatalog = manifest.map(row => {
   const model = models[row.id];
-  return model ? {...row, make:"Avensky", label:"Avensky " + model} : row;
+  // Keep the make for catalog filters and portrait selection.
+  return model ? { ...row, make: "Avensky", label: model } : row;
 });
