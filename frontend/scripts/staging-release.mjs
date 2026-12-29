@@ -18,19 +18,44 @@ export function localAsset(path) {
   return new URL(path.slice(1).split("/").map(encodeURIComponent).join("/"), publicRoot);
 }
 
+// A retired LFS pointer is replaced by a Git-tracked source pin. Compare it to
+// the independently approved private catalog before hydration or release use.
+export function fleetSourcePins(approved, rows = JSON.parse(
+  readFileSync(new URL("./fleet-cloud-only.json", import.meta.url), "utf8"))) {
+  if (!Array.isArray(rows)) throw Error("Invalid fleet source policy");
+  const pins = {};
+  for (const row of rows) {
+    const path = row?.url;
+    if (typeof path !== "string" || !/^\/models\/vehicles\/(?:[a-z0-9-]+\/){3}[a-z0-9-]+\.glb$/.test(path)
+        || Object.hasOwn(pins, path) || !sha256.test(row.sha256)
+        || !Number.isSafeInteger(row.size) || row.size < 20
+        || approved[path]?.sha256 !== row.sha256 || approved[path]?.size !== row.size)
+      throw Error("Invalid or conflicting fleet source pin: " + String(path));
+    pins[path] = { sha256: row.sha256, size: row.size };
+  }
+  return pins;
+}
+
+// Preserve the source inventory across LFS retirement, including the prebuilt
+// metadata fingerprint. A private pin cannot shadow a tracked model.
 export function trackedAssets() {
   const tracked = git(["ls-files", "-z", "--", "frontend/public/models", "frontend/public/textures"])
     .split("\0").map(file => file.slice("frontend/public".length)).filter(isAssetPath);
   const lfs = new Map(JSON.parse(git(["lfs", "ls-files", "--json"])).files.map(file => [
     file.name, { sha256: file.oid, size: file.size },
   ]));
-  return Object.fromEntries(tracked.sort().map(path => {
+  const assets = Object.fromEntries(tracked.sort().map(path => {
     const pointer = lfs.get("frontend/public" + path);
     if (pointer) return [path, pointer];
     if (path.endsWith(".glb")) throw new Error("Expected a Git LFS entry for " + path);
     const bytes = readFileSync(localAsset(path));
     return [path, { sha256: digest(bytes), size: bytes.length }];
   }));
+  for (const [path, pin] of Object.entries(fleetSourcePins(approvedPrivateAssets()))) {
+    if (Object.hasOwn(assets, path)) throw Error("Cloud-only vehicle still tracked by Git: " + path);
+    assets[path] = pin;
+  }
+  return assets;
 }
 
 export function sealRelease({ assets, previews = {}, wardrobeRevisions = [] }) {

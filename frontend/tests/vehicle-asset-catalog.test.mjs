@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fleetObjectKey, fleetHydrationPlan, loadFleetHydrationPlan, inspectFleetAsset, hydrateFleetAsset, requireLocalCloudOnlyFleet } from '../scripts/hydrate-fleet-assets.mjs';
+import { approvedPrivateAssets, fleetSourcePins, metadataRevision, sealRelease, stagingRelease, trackedAssets } from '../scripts/staging-release.mjs';
 import {VEHICLE_ASSETS,VEHICLE_ASSET_GROUPS,vehicleModelUrl,vehicleLodUrl,vehicleVariantUrl} from '../src/vehicles/assetCatalog.ts';
 const publicRoot=new URL('../public/',import.meta.url);
 const publicDir=fileURLToPath(publicRoot);
@@ -127,4 +128,48 @@ test('fleet hydration selects only the exact content-addressed production or sta
  assert.equal(fleetObjectKey({sha256},'staging'),'staging/objects/'+sha256);
  assert.throws(()=>fleetObjectKey({sha256},'other'),/Unknown fleet store/);
  assert.throws(()=>fleetObjectKey({sha256:'invalid'},'staging'),/Invalid approved fleet digest/);
+});
+
+test('Hornet retirement preserves original source inventory, prebuilt revision and final staging seal',t=>{
+ const url=vehicleModelUrl('hornet-quadcopter');
+ // Independent pin from LFS blob 3eed622d, verified by authenticated pilot 52443169726.
+ const source={sha256:'b6ab51b102d57bbcaf79cba268a5a9511af376b5d3f3400df2d372cf63d1630a',size:129276};
+ const approved=approvedPrivateAssets();
+ const pins=fleetSourcePins(approved);
+ assert.deepEqual(pins,{[url]:source});
+ assert.deepEqual(approved[url],source);
+ assert.deepEqual([...plan.values()].filter(e=>e.cloudOnly).map(e=>e.url),[url]);
+ const after=trackedAssets();
+ assert.deepEqual(after[url],source);
+ const before={...after,[url]:source};
+ assert.equal(metadataRevision(before),metadataRevision(after));
+ assert.equal(sealRelease({assets:before}).id,sealRelease({assets:after}).id);
+ const root=fs.mkdtempSync(join(tmpdir(),'fleet-prebuilt-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const oldFile=join(root,'before.json');
+ fs.writeFileSync(oldFile,JSON.stringify({source:metadataRevision(before),release:sealRelease({assets:before})}));
+ const runtime=stagingRelease();
+ assert.deepEqual(runtime.assets[url],source);
+ // Works also when another reviewed runtime derivative (e.g. Mini) is active.
+ assert.deepEqual(stagingRelease(oldFile),runtime);
+ const pin={url,...source};
+ for(const invalid of [[pin,pin],[{...pin,size:pin.size+1}],[{...pin,sha256:'1'.repeat(64)}],[{...pin,url:'/models/../foreign.glb'}]])
+   assert.throws(()=>fleetSourcePins(approved,invalid),/fleet source pin/);
+ assert.throws(()=>fleetSourcePins({},[pin]),/fleet source pin/);
+});
+
+test('unrelated dev can start offline, packaged local builds require exact hydrated bytes',t=>{
+ const f=fixture(t,{cloudOnly:true});
+ const warn=t.mock.method(console,'warn',()=>{});
+ requireLocalCloudOnlyFleet(f.plan,f.root,'dev');
+ assert.equal(warn.mock.callCount(),1);
+ assert.ok(warn.mock.calls[0].arguments[0].includes(f.url));
+ assert.throws(()=>requireLocalCloudOnlyFleet(f.plan,f.root,'local'),/need local hydration/);
+ assert.equal(hydrateFleetAsset(f.root,f.entry,(_,out)=>fs.writeFileSync(out,f.bytes)),'hydrated');
+ requireLocalCloudOnlyFleet(f.plan,f.root,'local');
+ requireLocalCloudOnlyFleet(f.plan,f.root,'dev');
+ assert.equal(warn.mock.callCount(),1);
+ fs.writeFileSync(f.file,'broken');
+ for(const mode of ['local','dev'])
+   assert.throws(()=>requireLocalCloudOnlyFleet(f.plan,f.root,mode),/nonmatching/);
 });
