@@ -1,4 +1,5 @@
 import junction from "../../../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
+import avenue from "../../../../avenlab-server/src/world/palmWest.json" with { type: "json" };
 
 type Movement = "left" | "outsideLeft" | "straight";
 const distance = (a: number[], b: number[]) => Math.hypot(a[0]-b[0], a[2]-b[2]);
@@ -6,16 +7,14 @@ const distance = (a: number[], b: number[]) => Math.hypot(a[0]-b[0], a[2]-b[2]);
 // The same fixed guides supply the native grid and the hosted steering test.
 // Uniform half-metre steps keep the steering lookahead and stop window in sync
 // with Exit 5A. Preserve both endpoints, the elevation and each linear segment.
-export function northDrive(lane: Movement) {
-  if (lane !== "left" && lane !== "outsideLeft" && lane !== "straight") throw Error("Choose an I-5 North movement.");
-  const controls = junction.routes[lane];
+function sampleGuide(controls: number[][]) {
   if (controls.length < 3 || controls.some(p => p.length !== 3 || !p.every(Number.isFinite))) {
-    throw Error("Invalid I-5 North guide.");
+    throw Error("Invalid Palm Avenue guide.");
   }
   const stations = [0];
   for (let i=1; i<controls.length; i++) {
     const step = distance(controls[i-1], controls[i]);
-    if (!(step > 0)) throw Error("Repeated point on the I-5 North guide.");
+    if (!(step > 0)) throw Error("Repeated point on the Palm Avenue guide.");
     stations.push(stations[i-1]+step);
   }
   const length = stations[stations.length-1], count = Math.ceil(length/.5);
@@ -29,6 +28,31 @@ export function northDrive(lane: Movement) {
     points.push(a.map((v,k) => v+(b[k]-v)*t));
   }
   points.push(controls[controls.length-1]);
+  return {points, count, length};
+}
+
+export function avenueDrive(lane: "west" | "east") {
+  if (lane !== "west" && lane !== "east") throw Error("Choose a Palm Avenue direction.");
+  const {points, count, length} = sampleGuide(avenue.routes[lane]);
+  const west = lane === "west", sign = west ? -1 : 1;
+  const fork = points[west ? count : 0][0], bridge = points[west ? 0 : count][0];
+  if (fork < 4150 || fork > 4350 || bridge < 7080 || bridge > 7140 ||
+      points.some(([x],i) => i > 0 && (x-points[i-1][0])*sign <= 0)) {
+    throw Error("Incomplete Palm Avenue guide between I-5 and the beach fork.");
+  }
+  const junctions = avenue.junctions.filter(({x}) => x >= fork && x <= bridge);
+  if (!junctions.length) throw Error("Missing Palm Avenue intersections.");
+  if (west) junctions.reverse();
+  const rows = points.map((p,i) => {
+    const runout = Math.max(0,(count-i)*length/count-6);
+    return [p,null,Math.min(9,Math.max(2,Math.sqrt(3*runout)))] as const;
+  });
+  return {rows, junctions, sign};
+}
+
+export function northDrive(lane: Movement) {
+  if (lane !== "left" && lane !== "outsideLeft" && lane !== "straight") throw Error("Choose an I-5 North movement.");
+  const {points, count, length} = sampleGuide(junction.routes[lane]);
 
   // Bound the signal with the south curb, west turn tangent and north curb.
   // A through drive must continue beyond the intersection in the north lane.

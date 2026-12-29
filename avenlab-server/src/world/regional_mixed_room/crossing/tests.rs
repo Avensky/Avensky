@@ -2,6 +2,58 @@ use super::*;
 use super::super::{POINT_LOMA_MANIFEST, native_pavement, open, paved_wheels, race_pages};
 
 #[test]
+fn regional_palm_west_rebuilds_deck_only_pages_and_joins_saturn() {
+    use sha2::{Digest, Sha256};
+
+    let west = west::plan();
+    assert_eq!(west.sections.last(), plan().stations.first());
+    assert!(west.sections.windows(2).all(|w| {
+        let [a,b] = [w[0],w[1]];
+        b[0] > a[0] && (b[1]-a[1]).abs() < (b[0]-a[0])*0.05
+    }));
+    for &[x,h,c,n,s,mn,ms,g] in &west.sections {
+        assert!(n < mn && mn <= c && c <= ms && ms < s);
+        assert!((0.0..=0.02).contains(&g));
+        assert!(west::bank(x,h,c) <= h-0.5);
+    }
+    for name in ["east", "west", "strand", "beach"] {
+        let path = &west.routes[name];
+        assert!(path.len() >= 2 && path.windows(2).all(|w| {
+            let [a,b] = [w[0],w[1]];
+            (a[1]-b[1]).abs() < 0.06*(a[0]-b[0]).hypot(a[2]-b[2])
+        }));
+    }
+    assert!(avenue_guide(false).last().unwrap()[0] - avenue_guide(false)[0][0] > 2800.);
+    assert!(avenue_guide(true)[0][0] - avenue_guide(true).last().unwrap()[0] > 2800.);
+    assert!(!west::replace_road(4215.63,14592.));
+    assert!(west::replace_road(4215.64,14592.));
+    assert!(west::replace_road(4548.,14715.38));
+    assert!(!west::replace_road(4548.,14715.39));
+    assert!(west::replace_road(6518.,14619.));
+
+    // One synthetic legacy road triangle with no surrounding ground.
+    // Run the real clipper in public CI without opening the private pack.
+    let mut bytes = b"AVMIX001".to_vec();
+    for value in super::super::FRAME { bytes.extend(value.to_le_bytes()); }
+    for word in [1u32,0,489270,3605170,2,3,1] { bytes.extend(word.to_le_bytes()); }
+    for point in [[4546f32,9.,14646.],[4546.,9.,14654.],[4554.,9.,14646.]] {
+        for value in point { bytes.extend(value.to_le_bytes()); }
+    }
+    for i in 0..3u32 { bytes.extend(i.to_le_bytes()); }
+    let groups = InteractionGroups::all();
+    let mut catalog = Catalog::decode_paged(&bytes,Sha256::digest(&bytes).into(),groups,2,1).unwrap();
+    catalog.grade_crossing(|_,y,_,_| y, replace_road).unwrap();
+    assert_eq!(catalog.tile_count(),0);
+    west::install(&mut catalog,groups,2,1).unwrap();
+    for &[x,_,z] in west.routes.values().flatten() {
+        if x > 6511. { continue; }
+        for key in race_pages(x,z,0.,0.).unwrap() {
+            assert!(catalog.kind(key).is_some(), "missing approach page at {x} {z}");
+        }
+    }
+}
+
+#[test]
 fn regional_palm_separates_all_three_levels() {
     let p = plan();
     assert!(p.stations.windows(2).all(|w| w[1][0] > w[0][0]
@@ -76,16 +128,19 @@ fn regional_palm_avenue_wheel_support() {
         assert!(native_pavement(&w.colliders[handle]) && hit.normal.y > 0.9, "surface at {x} {z}");
         let forward = vector![dx,0.,dz];
         let tangent = forward-hit.normal*forward.dot(&hit.normal);
-        let y = ray.origin.y-hit.time_of_impact + config.nominal_chassis_y(0.)/hit.normal.y;
+        let surface_y = ray.origin.y-hit.time_of_impact;
+        let y = surface_y + config.nominal_chassis_y(0.)/hit.normal.y;
         let pose = Isometry::from_parts(vector![x,y,z].into(), Rotation::face_towards(&tangent,&hit.normal));
         assert_eq!(paved_wheels(&w,config,pose),4,"tread at {x} {z}");
         assert!(w.vehicle_pose_clear(RigidBodyHandle::invalid(),config,pose),"hull at {x} {z}");
+        surface_y
     };
     let north = north_plan();
     // A guide follows the selected lane, including its transitions across
     // adjacent paged ribbons. Probe all four actual contact patches, not
     // merely the centerline or a synthetic surface-height query.
-    for route in north.routes.values().chain(std::iter::once(&loop_plan().route)) {
+    let west = west::plan();
+    for route in north.routes.values().chain(std::iter::once(&loop_plan().route)).chain(west.routes.values()) {
         for pair in route.windows(2) {
             let [a,b] = [pair[0],pair[1]];
             let (dx,dz) = (b[0]-a[0], b[2]-a[2]);
@@ -93,6 +148,30 @@ fn regional_palm_avenue_wheel_support() {
             for i in 0..steps {
                 let k = i as f32 / steps as f32;
                 sample(std::array::from_fn(|j| a[j]+(b[j]-a[j])*k), [dx,dz]);
+            }
+        }
+    }
+    // The powered runs stop short of the fork. Check both sides of the
+    // Silver Strand tie-in, including the original pavement across the seam.
+    let [x,h,c,_,_,_,_,fall] = west.sections[0];
+    for side in [-1.,1.] {
+        for d in -5..=5 {
+            let dx = d as f32;
+            sample([x+dx,h-7.*fall,c+side*7.+0.4*dx],[side,0.4*side]);
+        }
+    }
+    // Probe both lane centers on every authored side-street approach. Use
+    // the previous ray height so an unexpected step cannot hide in the grade.
+    for j in &west.junctions {
+        for (dir,length) in [(-1.,j.north),(1.,j.south)] {
+            for lane in [-1.75,1.75] {
+                let mut h = j.y;
+                for d in (0..(length as usize).saturating_sub(4)).step_by(2) {
+                    let point = [j.x+lane,h,j.z+dir*d as f32];
+                    let next = sample(point,[0.,dir]);
+                    assert!((next-h).abs() < 0.15,"leg grade at {point:?}");
+                    h = next;
+                }
             }
         }
     }

@@ -1,5 +1,5 @@
 name: Palm Exit 5A native drive
-run-name: Check both Palm lanes at ${{ github.sha }}
+run-name: Drive Palm Avenue both ways and test Exit 5A at ${{ github.sha }}
 on:
   workflow_dispatch:
   push:
@@ -7,15 +7,19 @@ on:
     paths:
       - '.github/workflows/palm-5a-native.yml'
       - 'avenlab-server/src/server/tests/regional.rs'
+      - 'avenlab-server/src/world/regional_mixed_room.rs'
       - 'avenlab-server/src/world/regional_mixed_room/crossing/tests.rs'
+      - 'avenlab-server/src/world/regional_mixed_room/crossing/west.rs'
       - 'avenlab-server/src/world/regional_mixed_room/palm.rs'
       - 'avenlab-server/src/world/regional_mixed_room/teleport.rs'
       - 'avenlab-server/src/world/palm.json'
       - 'avenlab-server/src/world/palmNorth.json'
+      - 'avenlab-server/src/world/palmWest.json'
       - 'avenlab-server/src/world/palmLoop.json'
       - 'avenlab-server/src/world/palmCycle.json'
       - 'avenlab-server/src/world/palmCrossing.json'
       - 'avenlab-server/src/world/regional_mixed_room/crossing.rs'
+      - 'avenlab-server/src/world/regional_mixed_room/crossing/west.rs'
       - 'frontend/src/world/palmFreeDrive.ts'
 permissions: {}
 jobs:
@@ -136,7 +140,7 @@ jobs:
           except Exception:
               raise SystemExit("Point Loma read or integrity check failed.") from None
           PY
-      - name: Drive both exits and the freeway return with the native BRZ
+      - name: Drive Palm Avenue, both exits and the freeway return with the native BRZ
         env:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
@@ -150,6 +154,20 @@ jobs:
           log="$RUNNER_TEMP/palm-5a-native/drive.log"
           status=0
           failed=0
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_palm_avenue_drive_ -- --ignored --nocapture --test-threads=1 >"$log" 2>&1 || status=$?
+          # Publish only the named movement and aggregate counts, even on failure.
+          for direction in west east; do
+            if ! LC_ALL=C grep -aEx "Exit5A lane=avenue-$direction ticks=[0-9]+ distance=[0-9]+([.][0-9]+)? progress=[0-9]+([.][0-9]+)? error=[0-9]+([.][0-9]+)? airborne=[0-9]+ offroad=[0-9]+ speed=[0-9]+([.][0-9]+)? stopped=(true|false)" "$log"; then
+              echo "::error::Missing native BRZ result for Palm Avenue $direction."
+              failed=1
+            fi
+          done
+          if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 2 passed; 0 failed;' "$log"; then
+            echo '::error::The two full Palm Avenue BRZ drives failed or were skipped.'
+            LC_ALL=C grep -aoE 'src/world/regional_mixed_room/palm\.rs:[0-9]+:[0-9]+' "$log" || true
+            failed=1
+          fi
+          status=0
           cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_palm_exit_drive -- --ignored --nocapture >"$log" 2>&1 || status=$?
           # On failure keep the same strict output filter. Never upload or dump the raw log.
           LC_ALL=C grep -aEx 'Exit5A lane=(inside|outside|north-left|north-outside|north-straight) ticks=[0-9]+ distance=-?[0-9]+([.][0-9]+)? progress=-?[0-9]+([.][0-9]+)? error=[0-9]+([.][0-9]+)? airborne=[0-9]+ offroad=[0-9]+ speed=-?[0-9]+([.][0-9]+)? stopped=(true|false)' "$log" || true

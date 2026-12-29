@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runStagingLap } from '../src/game/qa/stagingLap.mjs';
-import { northDrive } from '../src/game/qa/palmNorthDrive.ts';
+import { avenueDrive, northDrive } from '../src/game/qa/palmNorthDrive.ts';
+import avenue from '../../avenlab-server/src/world/palmWest.json' with { type: 'json' };
 import { palmLane } from '../src/world/palmFreeDrive.ts';
 
 // Drive protocol only. The fake server follows the guide exactly; no physics is implied.
@@ -21,7 +22,7 @@ test('Palm drives use fixed signed staging grids and recheck the active overlay'
       manifest_sha256:'d9d4cc503932af299a2be07db0b65a7da645462234b87f99931b7e263dda543f',
       collision_sha256:'3120008244452b3ae9a5c2d899f2563d4e42435ff78ba9e3e4a63b926ee2e14c'}};
   const sent=[];
-  let requestedLane, enabled=0, northChecks=0, elevated=false, fresh=true, wrongWay=false;
+  let requestedLane, enabled=0, northChecks=0, avenueChecks=0, elevated=false, fresh=true, wrongWay=false;
   globalThis.WebSocket=class extends EventTarget {
     static OPEN=1; readyState=1; checks=0; i=0; tick=0;
     constructor(){
@@ -51,7 +52,9 @@ test('Palm drives use fixed signed staging grids and recheck the active overlay'
     send(raw){
       const p=JSON.parse(raw); sent.push(p);
       if(p.type==='spawn_request'){
-        this.path=p.staging_grid.startsWith('palm-north-')
+        this.path=p.staging_grid.startsWith('palm-avenue-')
+          ? avenueDrive(p.staging_grid.slice('palm-avenue-'.length)).rows.map(row=>row[0])
+          : p.staging_grid.startsWith('palm-north-')
           ? northDrive(requestedLane).rows.map(row=>row[0])
           : palmLane(p.staging_grid.slice('exit-5a-'.length));
         return this.packet({type:'spawn_ready',newly_spawned:true,vehicle:'brz'});
@@ -60,6 +63,7 @@ test('Palm drives use fixed signed staging grids and recheck the active overlay'
       if(p.action==='regional_installation_get') {
         receipt.native.exit_5a=++this.checks<=enabled;
         receipt.native.palm_north=this.checks<=northChecks?1:0;
+        receipt.native.palm_west=this.checks<=avenueChecks?1:0;
       }
       const data=p.action==='world_join'?{world_id,map,garage_departure:fresh?p.garage_departure:null}:receipt;
       this.packet({type:'social_result',request_id:p.request_id,ok:true,data});
@@ -140,6 +144,41 @@ test('Palm drives use fixed signed staging grids and recheck the active overlay'
     assert.equal(frames.at(-1).speed,0);
     assert.deepEqual(sent.find(p=>p.type==='spawn_request'),{
       type:'spawn_request',map,mode:'sandbox',vehicle:'brz',staging_grid:lane==='left'?'palm-north-left':'palm-north-straight',
+      garage_departure:sent[0].garage_departure,
+    });
+    assert.ok(sent.some(p=>p.type==='input' && p.throttle>0));
+    assert.equal(sent.at(-2).handbrake,1);
+    assert.equal(sent.at(-1).action,'world_leave');
+  }
+
+  for (avenueChecks=0; avenueChecks<3; avenueChecks++) {
+    const result=await drive('west');
+    assert.equal(result.status,'incomplete');
+    assert.match(result.error,/beach fork is not active/);
+    assert.equal(sent.some(p=>p.type==='spawn_request'),avenueChecks>0);
+    if(avenueChecks<2) assert.equal(sent.at(-1).entered,false);
+  }
+  elevated=true;
+  assert.match((await drive('east')).error,/road level/);
+  elevated=false;
+  wrongWay=true;
+  assert.match((await drive('west')).error,/Wrong direction/);
+  wrongWay=false;
+  for(const lane of ['west','east']) {
+    const result=await drive(lane);
+    assert.equal(result.status,'completed',result.error);
+    assert.equal(result.routeKind,'palm-avenue-'+lane);
+    assert.deepEqual(result.issues,[]);
+    const stats=result.checkpoints.palmAvenue;
+    assert.equal(stats.lane,lane);
+    assert.equal(stats.minGrounded,4);
+    assert.ok(stats.lengthM>2700 && stats.lengthM-stats.travelM<4.5);
+    const [start,end]=[avenue.routes[lane][0][0],avenue.routes[lane].at(-1)[0]].sort((a,b)=>a-b);
+    const names=avenue.junctions.filter(({x})=>x>=start && x<=end).map(j=>j.name);
+    assert.ok(names.length>1);
+    assert.deepEqual(stats.junctions,lane==='west'?names.reverse():names);
+    assert.deepEqual(sent.find(p=>p.type==='spawn_request'),{
+      type:'spawn_request',map,mode:'sandbox',vehicle:'brz',staging_grid:'palm-avenue-'+lane,
       garage_departure:sent[0].garage_departure,
     });
     assert.ok(sent.some(p=>p.type==='input' && p.throttle>0));

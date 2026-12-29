@@ -2,15 +2,16 @@ import { BufferAttribute, BufferGeometry } from "three";
 import { decodeSector } from "./regionalSurface.ts";
 import { crossingY } from "./palmCrossing.ts";
 import { clearPalmFaces, palmEarth } from "./palmSurface.ts";
+import { palmWestEarth } from "./palmWestSurface.ts";
 import { palmX } from "./palmFreeDrive.ts";
 import { finishPavement } from "./regionalPavement.ts";
 
-export type SurfaceJob = { id: number; surface: ArrayBuffer; paint?: ArrayBuffer; coastal?: boolean; exit5a?: boolean; crossing?: boolean };
+export type SurfaceJob = { id: number; surface: ArrayBuffer; paint?: ArrayBuffer; coastal?: boolean; exit5a?: boolean; crossing?: boolean; west?: boolean };
 export type PreparedRoad = { layer: number; geometry: BufferGeometry };
 
 // The input is a worker's copy or a private copy used by the fallback.
 // The decoded ground attribute aliases its bytes. Never edit the raw cache.
-export function prepareRoad({ surface, paint, coastal, exit5a, crossing }: SurfaceJob): PreparedRoad[] {
+export function prepareRoad({ surface, paint, coastal, exit5a, crossing, west }: SurfaceJob): PreparedRoad[] {
   const layers = decodeSector(surface);
   if (paint) {
     try {
@@ -24,17 +25,20 @@ export function prepareRoad({ surface, paint, coastal, exit5a, crossing }: Surfa
   let affected = false;
   if (coastal && exit5a) for (const { geometry, layer } of layers) {
     const sphere = geometry.boundingSphere!;
-    if (sphere.center.x + sphere.radius < 6450 || sphere.center.x - sphere.radius > 7240 ||
+    if (sphere.center.x + sphere.radius < (west && crossing ? 4180 : 6450) || sphere.center.x - sphere.radius > 7240 ||
         sphere.center.z + sphere.radius < 14080 || sphere.center.z - sphere.radius > 15120) continue;
+    if (sphere.center.x + sphere.radius < 6450 &&
+        (sphere.center.z + sphere.radius < 14500 || sphere.center.z - sphere.radius > 14770)) continue;
     affected = true;
-    if (crossing && layer!==1) clearPalmFaces(geometry);
+    if (crossing && layer!==1) clearPalmFaces(geometry, west);
     const p = geometry.getAttribute("position");
     for (let i=0; i<p.count; i++) {
       const x=p.getX(i), z=p.getZ(i);
       p.setX(i, palmX(x,z));
       if (crossing) {
         const grade = crossingY(x,p.getY(i),z,layer!==1);
-        p.setY(i,layer===1 ? palmEarth(x,grade,z) : grade);
+        const surfaceY=layer===1 ? palmEarth(x,grade,z) : grade;
+        p.setY(i,west && layer===1 ? palmWestEarth(x,surfaceY,z) : surfaceY);
       }
     }
     geometry.computeVertexNormals();

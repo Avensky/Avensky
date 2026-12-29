@@ -113,10 +113,10 @@ function detail(material: MeshStandardMaterial, tile: DataTexture, road: boolean
     shader.fragmentShader="varying vec3 vPalm;\nuniform sampler2D palmGrain;\n"+shader.fragmentShader
       .replace("#include <map_fragment>", `#include <map_fragment>
         // Uniform branch avoids sampling textures while driving elsewhere.
-        bool nearPalm=all(lessThan(abs(cameraPosition.xz-vec2(6900.0,14600.0)),vec2(680.0,840.0)));
+        bool nearPalm=all(lessThan(abs(cameraPosition.xz-vec2(5790.0,14600.0)),vec2(1790.0,840.0)));
         float palmHeight=0.0, palmRoughness=0.0, palmWeight=0.0;
         if (nearPalm) {
-          vec2 ave=abs(vPalm.xz-vec2(-22.0,68.0))-vec2(368.0,70.0);
+          vec2 ave=abs(vPalm.xz-vec2(-1190.0,48.0))-vec2(1536.0,122.0);
           vec2 freeway=abs(vPalm.xz-vec2(157.0,-10.0))-vec2(186.0,511.0);
           float edgePalm=min(max(ave.x,ave.y),max(freeway.x,freeway.y));
           palmWeight=(1.0-smoothstep(0.0,36.0,edgePalm))

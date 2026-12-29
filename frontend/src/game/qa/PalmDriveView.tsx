@@ -221,7 +221,7 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
           const next = choice === "chase"
             ? !moving ? "Waiting for the BRZ…" : carFailed ? "Stock BRZ unavailable" : !car ? "Loading the stock BRZ…"
               : !view.ready(center.x,center.z) ? "Loading pavement…" : ""
-            : ["split","saturn","exit","climb","merge"].includes(choice)
+            : ["fork","ninth","florence","wetland","split","saturn","exit","climb","merge"].includes(choice)
               ? view.ready(...vista.focus) ? "" : "Loading Palm Avenue…"
               : !crossingReady ? "Loading the Palm approach and upper crossing…" : "";
           if (message !== next) { setStatus(next); message = next; }
