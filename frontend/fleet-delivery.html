@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Avensky staging · Fleet delivery</title>
+  <style>
+    body{background:#14202b;color:#eef5f9;font:16px/1.5 system-ui;margin:8vh auto;max-width:44rem;padding:1rem}
+    h1{font-size:1.65rem} output{display:block;border-top:1px solid #486071;padding:1rem 0}
+    code{font-size:.85rem;overflow-wrap:anywhere;color:#c1d6e7}
+    [data-state=pass]{color:#96e4af}[data-state=fail]{color:#ffb5a8}
+  </style>
+</head>
+<body>
+  <h1>Fleet delivery check</h1>
+  <code id="revision"></code>
+  <p id="overall" role="status">Checking the active staging release…</p>
+  <div id="checks" aria-live="polite"></div>
+  <script type="module">
+    import { deliveryModels, verifyStagingGlb, verifyStagingRevision } from "./src/assets/fleetDeliveryCheck.ts";
+    import { assetReleaseId } from "./src/assets/runtimeAssets.ts";
+    const overall = document.querySelector("#overall");
+    async function run() {
+      const commit = __REVIEW_COMMIT__;
+      const garage = __GARAGE_MODEL_URL__;
+      if (location.origin !== "https://staging.avensky.com" || !assetReleaseId ||
+          !garage.startsWith("/__staging-assets/" + assetReleaseId + "/")) throw Error();
+      document.querySelector("#revision").textContent = "Commit " + commit + " · Asset release " + assetReleaseId;
+      await verifyStagingRevision(commit, garage);
+      const results = await Promise.all(deliveryModels.map(async entry => {
+        const row = document.createElement("output");
+        document.querySelector("#checks").append(row);
+        row.textContent = entry.label + " — checking full file and range…";
+        try {
+          const verified = await verifyStagingGlb(entry, assetReleaseId);
+          row.textContent = entry.label + " — 200 full GET, 206 range, SHA-256 verified · " + verified.size + " bytes";
+          row.dataset.state = "pass";
+          return true;
+        } catch {
+          row.textContent = entry.label + " — delivery or checksum failed";
+          row.dataset.state = "fail";
+          return false;
+        }
+      }));
+      await verifyStagingRevision(commit, garage);
+      overall.dataset.state = results.every(Boolean) ? "pass" : "fail";
+      overall.textContent = results.every(Boolean) ? "Both models verified on this release." : "One or more models failed verification.";
+    }
+    run().catch(() => {
+      overall.dataset.state = "fail";
+      overall.textContent = "Could not verify the active release. Check your staging sign-in and reload.";
+    });
+  </script>
+</body>
+</html>

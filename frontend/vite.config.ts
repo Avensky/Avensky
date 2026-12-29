@@ -157,7 +157,10 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         input: [
           fileURLToPath(new URL("./src/game/welcome/garageRoomElement.ts", import.meta.url)),
           fileURLToPath(new URL("./index.html", import.meta.url)),
-          ...(staging ? [fileURLToPath(new URL("./reviews.html", import.meta.url))] : []),
+          ...(staging ? [
+            fileURLToPath(new URL("./reviews.html", import.meta.url)),
+            fileURLToPath(new URL("./fleet-delivery.html", import.meta.url)),
+          ] : []),
           fileURLToPath(new URL("./previews/wardrobe-asset.html", import.meta.url)),
           fileURLToPath(new URL("./previews/geographic-city.html", import.meta.url)),
           fileURLToPath(new URL("./previews/binational-atlas.html", import.meta.url)),
