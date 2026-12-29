@@ -63,11 +63,10 @@ fn trail_fitment_is_independent_of_donor_mass() {
 }
 
 #[test]
-fn sierra_2500_stays_upright_over_one_sided_bumps() {
-    fn run(side: f32, speed: f32, rise: f32, legacy: bool) -> (f32, f32, usize) {
-        const ID: &str = "review-sierra-2500-hd-double-cab";
+fn trucks_stay_upright_over_one_sided_bumps() {
+    fn run(id: &str, tag: u128, side: f32, speed: f32, rise: f32, legacy: bool) -> (f32, f32, usize) {
         let mut w: PhysicsWorld = crate::support::tests::blank_world();
-        let mut c = crate::vehicle_setup::staging_fleet_config(ID).unwrap();
+        let mut c = crate::vehicle_setup::staging_fleet_config(id).unwrap();
         if legacy {
             // Recreate the heavy fleet default before building the rigid body.
             c.center_of_mass_height = c.nominal_chassis_y(0.) * 0.85;
@@ -76,17 +75,17 @@ fn sierra_2500_stays_upright_over_one_sided_bumps() {
             c.suspension_max_length = donor.suspension_max_length;
             c.suspension_sag = donor.suspension_sag;
         }
-        let h = w.spawn_vehicle_with_config("driver".into(), ID, "red", c).unwrap();
+        let h = w.spawn_vehicle_with_config("driver".into(), id, "red", c).unwrap();
         let x = side * c.front_track_width * 0.5;
-        let pavement = |x: f32, z: f32, half_width: f32, half_length: f32, height: f32| {
+        let surface = |x: f32, z: f32, half_width: f32, half_length: f32, height: f32| {
             ColliderBuilder::cuboid(half_width, 0.25, half_length)
                 .translation(vector![x, 29.75 + height, z])
-                .user_data(crate::weather::pavement::PAVEMENT_TAG)
+                .user_data(tag)
                 .collision_groups(InteractionGroups::new(Group::GROUP_1, Group::GROUP_2))
                 .build()
         };
-        w.colliders.insert(pavement(0., 0., 60., 90., 0.));
-        w.colliders.insert(pavement(x, 6., 0.65, 0.9, rise));
+        w.colliders.insert(surface(0., 0., 60., 90., 0.));
+        w.colliders.insert(surface(x, 6., 0.65, 0.9, rise));
         w.bodies[h].set_position(Isometry::translation(0., c.nominal_chassis_y(30.), 0.), true);
         w.vehicles.get_mut("driver").unwrap().powertrain.engine_requested = true;
         for _ in 0..90 {
@@ -126,18 +125,25 @@ fn sierra_2500_stays_upright_over_one_sided_bumps() {
         (peak, min_up, lift_ticks)
     }
 
+    let sierra = "review-sierra-2500-hd-double-cab";
+    let paved = crate::weather::pavement::PAVEMENT_TAG;
     let mut old_roll = 0.;
     let mut new_roll = 0.;
     for (speed, rise) in [(16., 0.06), (22., 0.10)] {
         for side in [-1., 1.] {
-            let old = run(side, speed, rise, true);
-            let new = run(side, speed, rise, false);
+            let old = run(sierra, paved, side, speed, rise, true);
+            let new = run(sierra, paved, side, speed, rise, false);
             eprintln!(
                 "Sierra 2500 side={side:+} v={speed}m/s bump={rise}m roll={:.2}->{:.2}deg up={:.3}->{:.3} lift_ticks={}->{}",
                 old.0, new.0, old.1, new.1, old.2, new.2
             );
             old_roll += old.0;
             new_roll += new.0;
+            for id in [sierra, "review-tacoma-baja"] {
+                let dirt = run(id, Surface::Dirt as u128, side, speed, rise, false);
+                eprintln!("{id} dirt side={side:+} v={speed}m/s bump={rise}m roll={:.2}deg up={:.3} lift_ticks={}",
+                    dirt.0, dirt.1, dirt.2);
+            }
         }
     }
     assert!(new_roll < old_roll, "summed peak roll {old_roll} -> {new_roll}");
