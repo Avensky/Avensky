@@ -1,0 +1,29 @@
+name: Coupe body and wheel fit
+on:
+  push:
+    branches: ['vehicle/garage-visibility-and-warm-selector-20261228']
+permissions:
+  contents: read
+jobs:
+  fit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          lfs: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: frontend
+      - name: Load the existing full-detail coupe only
+        run: git lfs pull --include="frontend/public/models/vehicles/land/sports-cars/brz/model.glb" --exclude=""
+      - name: Check mounts and wheel travel
+        working-directory: frontend
+        env:
+          REQUIRE_GARAGE_GLB: "1"
+        run: |
+          node --test tests/coupe-fit.test.mjs
+          node --test --test-name-pattern="^brz body" tests/garage-panel-body-kits.test.mjs
