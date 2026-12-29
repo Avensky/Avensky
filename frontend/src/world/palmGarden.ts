@@ -20,7 +20,7 @@ function sample(rows: number[][], x: number, col: number) {
 
 // A crossing and its approach vegetation each own one batch per regional
 // material. A private seed keeps their placement independent of load order.
-export function gardenBrush(seed: number) {
+export function gardenBrush(seed: number, compact = false) {
   const batches = new Map<number, number[]>();
   function tri(color: number, a: Point, b: Point, c: Point) {
     let data = batches.get(color);
@@ -55,7 +55,7 @@ export function gardenBrush(seed: number) {
     stem(trunk(-.11), trunk(.09), .43*size, .235*size);
     stem(trunk(.09), trunk(.9), .235*size, .16*size);
     stem(trunk(.9), trunk(1), .16*size, .33*size);
-    for (const h of [.17,.45,.67,.88]) {
+    for (const h of compact ? [.24,.78] : [.17,.45,.67,.88]) {
       const radius = .235 - .075*(h-.09)/.81;
       stem(trunk(h),trunk(h+.012),(radius+.014)*size,(radius-.004)*size,stone);
     }
@@ -68,6 +68,7 @@ export function gardenBrush(seed: number) {
         skirt(.49 + random()*.22,-.85-random()*.85,0));
     }
     for (let i = 0; i < 17; ++i) {
+      if (compact && i%4===2) continue;
       const angle = phase + i*2.39996, a = Math.cos(angle), b = Math.sin(angle);
       const rise = -.64 + i*.134, reach = (1.29 - Math.abs(rise)*.35)*(.86+.14*random());
       const point = (d: number, h: number, side = 0): Point =>
@@ -109,17 +110,17 @@ export function gardenBrush(seed: number) {
   function tree([x,y,z]: Point, h: number) {
     const fork: Point = [x-.27,y+.51*h,z+.16];
     stem([x,y-.7,z],fork,.34,.20);
-    for (let i = 0; i < 5; ++i) {
+    for (let i = 0; i < (compact ? 4 : 5); ++i) {
       const a = i*2.4, scale = h*(.17+random()*.09);
       const crown: Point = [x+scale*Math.cos(a), y+h*(.66+.07*i), z+scale*Math.sin(a)];
       stem(fork,crown,.125,.052,bark,4);
       mound(crown, .28*h,.31*h,leaf,i%2 ? leaf : lime);
-      mound([crown[0]-.68,crown[1]+.07*h,crown[2]+.5], .2*h,.22*h, leaf, lime);
+      if (!compact || i===3) mound([crown[0]-.68,crown[1]+.07*h,crown[2]+.5], .2*h,.22*h, leaf, lime);
     }
   }
 
   function bush([x,y,z]: Point, r: number, bloom: boolean) {
-    for (let i = 0; i < 4; ++i) {
+    for (let i = 0; i < (compact ? 3 : 4); ++i) {
       const a = i*2.4;
       const u=x+.42*r*Math.cos(a), v=z+.42*r*Math.sin(a), h=r*(.65+.32*random());
       mound([u,y+.06*r,v],r*.73,h,leaf,i%2 ? lime : leaf);
@@ -138,6 +139,7 @@ export function gardenBrush(seed: number) {
   // Blue-green agaves with a folded center rib and progressively steeper leaves.
   function agave([x,y,z]: Point, r: number) {
     for (let i = 0; i < 16; ++i) {
+      if (compact && i%3===2) continue;
       const theta=2.4*i, a=Math.cos(theta), b=Math.sin(theta);
       const d=r*(1-i*.044), h=r*(.28+i*.061), width=.15*r;
       const root: Point = [x,y-.13,z];
@@ -307,6 +309,13 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
         if ((north || x>7001) && random()<.64) bush(bank(x,north,7.1+random()*2.5),1.2+random()*.82,false);
       }
     }
+  }
+
+  // Keep the raised flower beds on the upper bank. The I-5 verge is a
+  // separate surface several metres below the east end of the bridge.
+  for (const north of [true,false]) for (const x of [7129.8,7132.1,7134.6]) {
+    bush(bank(x,north,3.3),1.12,true);
+    agave(bank(x-.47,north,5.5),.93);
   }
 
   // Fill up to the underside of the rising east-to-north connector. Keep
