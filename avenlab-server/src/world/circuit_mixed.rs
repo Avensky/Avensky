@@ -175,6 +175,32 @@ fn mesh(r: &mut Reader, groups: InteractionGroups, tag: u128, paged: bool) -> Re
         Ok(TileMesh::Native(indexed.cook()?))
     }
 }
+// Clip in f64 before rounding to the physics mesh. Always traverse an
+// intersected edge from its low coordinate so adjacent faces share the
+// same vertex even if they visit the edge in opposite directions.
+fn clip_deck(poly: &[[f64; 3]], axis: usize, edge: f64, lower: bool) -> Vec<[f64; 3]> {
+    let mut out = Vec::with_capacity(poly.len() + 1);
+    let Some(mut a) = poly.last().copied() else { return out };
+    let inside = |v: f64| if lower { v >= edge } else { v <= edge };
+    for &b in poly {
+        if inside(a[axis]) != inside(b[axis]) {
+            let (p, q) = if a[axis] < b[axis] { (a, b) } else { (b, a) };
+            let t = (edge - p[axis]) / (q[axis] - p[axis]);
+            let mut cut: [f64; 3] = std::array::from_fn(|i| p[i] + t * (q[i] - p[i]));
+            cut[axis] = edge;
+            out.push(cut);
+        }
+        if inside(b[axis]) { out.push(b); }
+        a = b;
+    }
+    out
+}
+
+fn deck_area([a, b, c]: [[f32; 3]; 3]) -> f64 {
+    let delta = |p: [f32; 3], i: usize| f64::from(p[i]) - f64::from(a[i]);
+    delta(b, 2) * delta(c, 0) - delta(b, 0) * delta(c, 2)
+}
+
 impl Catalog {
     /// AVMIX001: magic; x/z frame offsets (f64); tile and dependency counts;
     /// sorted or unsorted 10m keys (i32,i32), kind (u32: 1 ground, 2 deck,
@@ -238,6 +264,115 @@ impl Catalog {
     }
     pub(crate) fn frame(&self) -> [f64;2] { self.frame }
     pub(crate) fn tile_count(&self) -> usize { self.tiles.len() }
+
+    // Authoritative additions are installed once before MixedRing snapshots
+    // the overview. Each cell keeps one paged road mesh, including lower
+    // pavement. Never alter terrain or publish a partially clipped deck.
+    pub(crate) fn add_deck(
+        &mut self, triangles: &[[[f32; 3]; 3]], groups: InteractionGroups, tag: u128,
+    ) -> Result<()> {
+        if triangles.is_empty() || triangles.len() > LIMIT { return Err("deck size"); }
+        let [ox, oz] = self.frame;
+        let mut pieces = Map::<Key, Vec<[[f32; 3]; 3]>>::new();
+        let mut remaining = 131_072usize; // bound clipping work even with oversized inputs
+        for &input in triangles {
+            if input.iter().any(|&[x, y, z]| {
+                !(6935.0..=7240.0).contains(&x) || !(-5.0..=50.0).contains(&y)
+                    || !(14450.0..=14940.0).contains(&z)
+            }) { return Err("deck bounds"); }
+            // Choose the same fan root for reversed or cyclic duplicates.
+            let mut tri = input;
+            tri.sort_by_key(|p| p.map(f32::to_bits));
+            let area = deck_area(tri);
+            if area.abs() <= 1e-7 { return Err("degenerate deck"); }
+            if area < 0. { tri.swap(1, 2); }
+            let points = tri.map(|p| p.map(f64::from));
+            let span = |axis: usize, offset: f64| {
+                let ids = points.map(|p| ((p[axis] + offset) / 10.).floor() as i32);
+                *ids.iter().min().unwrap()..=*ids.iter().max().unwrap()
+            };
+            let mut covered = false;
+            for i in span(0, ox) {
+                for j in span(2, oz) {
+                    remaining = remaining.checked_sub(1).ok_or("deck work cap")?;
+                    let key = (10 * i, -10 * j);
+                    let x = f64::from(key.0) - ox;
+                    let z = -f64::from(key.1) - oz;
+                    let poly = clip_deck(&points, 0, x, true);
+                    let poly = clip_deck(&poly, 0, x + 10., false);
+                    let poly = clip_deck(&poly, 2, z, true);
+                    let poly = clip_deck(&poly, 2, z + 10., false);
+                    for k in 2..poly.len() {
+                        let mut face = [poly[0], poly[k-1], poly[k]].map(|p| p.map(|v| v as f32));
+                        let area = deck_area(face);
+                        if area.abs() <= 1e-7 { continue; } // edge-only or collapsed by f32
+                        if area < 0. { face.swap(1, 2); }
+                        pieces.entry(key).or_default().push(face);
+                        covered = true;
+                    }
+                }
+            }
+            if !covered { return Err("empty deck face"); }
+        }
+
+        let additional = pieces.keys().filter(|k| !self.tiles.contains_key(*k)).count();
+        if self.tiles.len() + additional > MAX_PAGED_TILES { return Err("catalog cap"); }
+        let mut staged = Map::new();
+        for (key, additions) in pieces {
+            let mut mesh = IndexedMesh { points: vec![], faces: vec![], groups, tag };
+            if let Some(tile) = self.tiles.get(&key) {
+                if tile.kind != TileKind::DeckOnly {
+                    let TileMesh::Indexed(soil) = &tile.colliders[0] else { return Err("expected paged mesh") };
+                    if soil.tag == tag { return Err("deck material"); }
+                }
+                if tile.kind != TileKind::Ground {
+                    let Some(TileMesh::Indexed(road)) = tile.colliders.last() else { return Err("expected paged mesh") };
+                    if road.groups != groups || road.tag != tag { return Err("deck material"); }
+                    mesh.points.clone_from(&road.points);
+                    mesh.faces.clone_from(&road.faces);
+                }
+            }
+
+            let mut vertices = Map::<[u32; 3], u32>::new();
+            for (i, p) in mesh.points.iter().enumerate() {
+                vertices.insert([p.x, p.y, p.z].map(f32::to_bits), i as u32);
+            }
+            let mut seen = Set::new();
+            for mut f in mesh.faces.iter().copied() {
+                f.sort_unstable();
+                seen.insert(f);
+            }
+            for triangle in additions {
+                let face = triangle.map(|p| {
+                    *vertices.entry(p.map(f32::to_bits)).or_insert_with(|| {
+                        let index = mesh.points.len() as u32;
+                        mesh.points.push(point![p[0], p[1], p[2]]);
+                        index
+                    })
+                });
+                let mut ordered = face;
+                ordered.sort_unstable();
+                if seen.insert(ordered) { mesh.faces.push(face); }
+                if mesh.faces.len() > MAX_FACES || mesh.points.len() > MAX_VERTICES {
+                    return Err("mesh cap");
+                }
+            }
+            staged.insert(key, mesh);
+        }
+        for (key, mesh) in staged {
+            let tile = self.tiles.entry(key).or_insert_with(|| Tile {
+                kind: TileKind::DeckOnly, colliders: Vec::new(), faces: 0,
+            });
+            if tile.kind == TileKind::Ground {
+                tile.kind = TileKind::GroundRoad;
+            } else {
+                tile.colliders.pop();
+            }
+            tile.colliders.push(TileMesh::Indexed(mesh));
+            tile.faces = tile.colliders.iter().map(TileMesh::faces).sum();
+        }
+        Ok(())
+    }
 
     // Transform verified, paged geometry before any mesh is cooked. Every
     // shared vertex uses the same mapping, including adjoining dirt. Register
@@ -590,6 +725,67 @@ mod tests {
     fn open(b:&[u8])->Result<Catalog> {
         Catalog::decode(b,Sha256::digest(b).into(),InteractionGroups::all(),2,1)
     }
+    #[test]
+    fn palm_deck_clips_welds_and_pages_without_replacing_lower_roads() {
+        let mut b = b"AVMIX001".to_vec();
+        for a in [-6970.25f64, -14650.25] { b.extend(a.to_le_bytes()); }
+        for n in [2u32, 0] { b.extend(n.to_le_bytes()); }
+        for (east, kind) in [(-20i32, 1u32), (-10, 3)] {
+            b.extend(east.to_le_bytes());
+            b.extend(0i32.to_le_bytes());
+            b.extend(kind.to_le_bytes());
+            let x = 6970.25 + east as f32;
+            put_mesh(&mut b, x, 0., 14650.25);
+            if kind == 3 { put_mesh(&mut b, x, 2., 14650.25); }
+        }
+        let groups = InteractionGroups::all();
+        let mut catalog = Catalog::decode_paged(&b, Sha256::digest(&b).into(), groups, 2, 1).unwrap();
+        let a = [6957.25, 12., 14653.25];
+        let b = [6957.25, 12., 14662.25];
+        let c = [6963.25, 12., 14662.25];
+        let d = [6963.25, 12., 14653.25];
+        let deck = [[a, b, c], [d, c, a], [c, b, a]];
+        for x in [f32::NAN, 6934., 7241.] {
+            assert!(catalog.add_deck(&[deck[0], [[x, 12., 14654.], b, c]], groups, 1).is_err());
+            assert_eq!(catalog.tile_count(), 2);
+            assert_eq!(catalog.kind((-20, 0)), Some(TileKind::Ground));
+        }
+        catalog.add_deck(&deck, groups, 1).unwrap();
+        let first: usize = catalog.tiles.values().map(|t| t.faces).sum();
+        catalog.add_deck(&deck, groups, 1).unwrap();
+        assert_eq!(catalog.tiles.values().map(|t| t.faces).sum::<usize>(), first);
+        assert_eq!(catalog.tile_count(), 4);
+        assert_eq!(catalog.kind((-20, 0)), Some(TileKind::GroundRoad));
+        assert_eq!(catalog.kind((-10, -10)), Some(TileKind::DeckOnly));
+        let mut area = 0.;
+        for (&key, tile) in &catalog.tiles {
+            let Some(TileMesh::Indexed(road)) = tile.colliders.last() else { panic!() };
+            assert!(road.points.iter().all(|p| in_tile(p, key, catalog.frame)));
+            for face in &road.faces {
+                let points = face.map(|i| road.points[i as usize]).map(|p| [p.x,p.y,p.z]);
+                assert!(deck_area(points) > 0.);
+                if points[0][1] == 12. { area += deck_area(points) / 2.; }
+            }
+        }
+        assert!((area - 54.).abs() < 0.01);
+        let keys = catalog.tiles.keys().copied().collect();
+        let mut ring = MixedRing::new(catalog);
+        assert!(ring.road_overview().is_some());
+        assert!(!ring.room_fits(&keys, LIMIT - first + 1));
+        let (mut cols, mut bodies, mut islands, mut query) = (
+            ColliderSet::new(), RigidBodySet::new(), IslandManager::new(), QueryPipeline::new(),
+        );
+        let mut scene = Scene { colliders:&mut cols, bodies:&mut bodies, islands:&mut islands, query:&mut query };
+        assert_eq!(ring.sync_room(&mut scene, &keys, 4).unwrap(), first + 4);
+        assert_eq!(scene.colliders.len(), 6);
+        for (x,y,z,tag,hit) in [(6958.,20.,14661.,1,12.),(6962.,8.,14655.,1,2.),(6958.,8.,14655.,2,0.)] {
+            let ray = Ray::new(point![x,y,z], vector![0.,-1.,0.]);
+            let (h, t) = scene.query.cast_ray(scene.bodies, scene.colliders, &ray, 30., true, QueryFilter::only_fixed()).unwrap();
+            assert_eq!(scene.colliders[h].user_data, tag);
+            assert!((y - t - hit).abs() < 0.001);
+        }
+    }
+
     #[test]
     fn free_drive_chart_includes_unloaded_bridge_and_excludes_ground() {
         let mut catalog = open(&fixture()).unwrap();
