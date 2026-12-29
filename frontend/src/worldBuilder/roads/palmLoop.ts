@@ -32,7 +32,7 @@ export function buildPalmLoop(plan:Plan) {
   // The sides are always in travel order, from the yellow edge to white.
   // Shoulder and toe positions are measured from the pavement edges.
   let previous:P[]=[];
-  function section(row:P[],outer:number,inner:number) {
+  function section(row:P,outer:number,inner:number) {
     const [x,y,z,dx,dz]=row, w=Math.hypot(dx,dz);
     const p=(side:number,d:number,h:number)=>[x+dx*side*(1+d/w),h,z+dz*side*(1+d/w)];
     const profile=[p(1,outer,Math.min(1.85,y-.6)),p(1,outer*.16,y-.32),p(1,0,y-.21),
