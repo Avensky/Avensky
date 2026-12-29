@@ -31,6 +31,7 @@ const StagingModelLibrary = import.meta.env.MODE === "staging"
 const regionalCover = new URL("../../assets/worlds/san-diego-baja.webp", import.meta.url).href;
 const harborTemplate = { id: HARBOR_LOOP_ID, name: "Harbor Loop", desc: "Archived coastal workshop." };
 const flightTemplateMap = { id: STAGING_FLIGHT_TEMPLATE, name: STAGING_FLIGHT_NAME, desc: "Runway, helipad and launch berths." };
+const PalmExit = lazy(()=>import("./PalmExit"));
 const RealStreets = lazy(()=>import("./RealStreets"));
 
 type Page = "list" | "create" | "manage" | "delete" | "clear-archive";
@@ -42,7 +43,8 @@ export function WorldProjectsPanel() {
   const inspectionReturnId = useRef("");
   const [tab, setTab] = useState("My world"), [page, setPage] = useState<Page>("list");
   const previousPage = useRef<Page>("list");
-  const [streetTools, setStreetTools] = useState(false);
+  const [palmOpen,setPalmOpen]=useState(false);
+  const [streetTools,setStreetTools] = useState(false);
   const [districtId, setDistrictId] = useState("downtown");
   const [showTemplates, setShowTemplates] = useState(false), [showTestMaps, setShowTestMaps] = useState(false);
   const [showSurvey, setShowSurvey] = useState(false);
@@ -252,6 +254,8 @@ export function WorldProjectsPanel() {
             {page === "list" && tab === "My world" && <>
               <div className="ww-project-section-heading"><div><h3>Update drafts</h3><p>Working copies for changes to the shared world.</p></div>
                 <WorldButton onPress={() => newProject()} disabled={refreshing || !firstTemplate}>Create update draft</WorldButton></div>
+              <WorldButton expanded={palmOpen} onPress={()=>setPalmOpen(open=>!open)}>I-5 South · Exit 5A to Palm</WorldButton>
+              {palmOpen && <Suspense fallback={<p role="status">Opening Exit 5A…</p>}><PalmExit run={run}/></Suspense>}
               <WorldButton expanded={streetTools} onPress={()=>setStreetTools(open=>!open)}>Real streets · Barrio Logan</WorldButton>
               {streetTools && <Suspense fallback={<p role="status">Opening street tools…</p>}><RealStreets run={run}/></Suspense>}
               {overview.current.length > 0 ? projectRows(overview.current) : <div className="ww-project-empty">

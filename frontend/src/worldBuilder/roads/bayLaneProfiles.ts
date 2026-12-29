@@ -14,6 +14,10 @@ export const bayLaneProfiles = {
   i5Link:      { ...divided, forward: 3, width: 17.9, shoulder: null },
   i5Auxiliary: { ...divided, forward: 6, width: 27.9, shoulder: 3 },
   i5Taper:     { ...divided, forward: 5, width: 24.25, shoulder: 3 },
+  // Exit 5A separates from the southbound link as a pair of lanes.
+  // A third lane opens on the left before the signal at Palm.
+  palmSouthExit: { ...divided, forward: 2, width: null, shoulder: null },
+  palmTerminal:  { ...divided, forward: 3, width: null, shoulder: null },
   // Palm R4 flyover only. Keep both shoulders explicit at each station.
   // Its two lanes say nothing about the Palm through-road or other ramps.
   palmNorthFlyover: { ...divided, forward: 2, width: null, shoulder: null },
