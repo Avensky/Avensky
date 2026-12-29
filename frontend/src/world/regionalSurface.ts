@@ -20,6 +20,14 @@ const pointLoma = {
   visual: "0b2c2a0b49d2c9f16e51b81ac9253af395b55d3d4f565cdb4df15f25ec5693af",
 };
 
+// The estimates use the 1:1 coastal frame only. A matching public map
+// ID by itself is insufficient to position the shoreline.
+export function usesCoastalFrame(manifest: SurfaceManifest) {
+  return manifest.manifest_sha256 === pointLoma.manifest
+    && manifest.collision_sha256 === pointLoma.collision
+    && manifest.map_revision === pointLoma.revision;
+}
+
 export function selectSurfacePin(
   pin: string | undefined, receipt: Record<string, unknown>, world: number, revision: string,
 ) {

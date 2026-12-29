@@ -19,7 +19,9 @@ function Stream({ manifest }: { manifest: SurfaceManifest }) {
     const materials = [new MeshStandardMaterial({color: "#bba984"}),
       new MeshStandardMaterial({color: "#414647", polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}),
       new MeshStandardMaterial({color: "#e9e6cd", roughness: 1, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}),
-      new MeshStandardMaterial({color: "#e4b638", roughness: 1, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2})];
+      new MeshStandardMaterial({color: "#e4b638", roughness: 1, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}),
+      new MeshStandardMaterial({color: "#989563", roughness: 1}),
+      new MeshStandardMaterial({color: "#367a89", roughness: .47})];
     const life = new AbortController();
     const loaded = new Map<string, Mesh[]>();
     const road = streamRoadSectors(manifest, life.signal, (key, layers) => {

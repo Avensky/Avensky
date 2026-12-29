@@ -2,11 +2,46 @@
 
 ## Current shared-world review
 
-The owner's [December 13 checkpoint](world-builder/single-world-staging.md)
-uses the existing **San Diego–Baja** world with Barrio Logan as the single
-development target. Freeway connections and elevations come first; new
-railroad/trolley expansion follows the accepted road release. The requested
-Logan house/garage remains planned until its road frontage is established.
+The shared world uses Barrio Logan as its departure area. The private
+regional installation loads its own geometry and leaves the compressed
+editor scene out. An uploaded package, an active listener and a completed
+local lap cannot establish that the selected world contains the reviewed
+road sections. Keep [#730](https://github.com/Avensky/Avensky/issues/730)
+open until both directions are checked through the normal garage.
+
+The Point Loma client can add estimated relief and water to the confirmed
+one-to-one frame. The visible horizon is cosmetic. Ground samples constrain
+the blend and lower surfaces cap its height. This does not add driving
+collision, buildings, road width, piers or the public underwater connection.
+
+### Road section review
+
+Use the named freeway sections in the atlas to check the directional road
+pieces before export. The atlas is a study on a compressed horizontal survey.
+For the full-scale authoring path, supply one ordered metre guide per
+carriageway to `generateBayRoad` along with its reviewed profile. Supply the
+two shoulder series for the Palm link. The same cuts produce the solid lanes,
+non-driving shoulders, navigation guides and grade-following paint. Preserve
+manual custom sections as studies until their lane inventory is confirmed.
+
+The private installed package predates this generator. It contains sparse
+pavement and optional marking layers. Its width-based display estimates cannot
+prove lane count. Compare the native pavement and collision with the generated
+cuts at each change in lane count and at each landing before replacing it.
+The 3+3 I-5 link and the 4+4 South Bay mainline have sections with identical
+outside width. The 2+2 Strand and the 3+2 bridge also differ on a common
+width. Keep the Sweetwater 4+2 auxiliary approach per direction separate
+from the two-lane feeds and the lower eastbound connector.
+
+Palm R4c was a local review. At Saturn, follow the gradual rise along Palm.
+Confirm that the eastbound northbound entrance diverges from the middle-right
+lane, rises on a bank, crosses above Palm, then curves and descends beside I-5.
+Inspect the other level from below and verify that the bank ends at the
+abutment. Keep the westbound bike crossing, yield line, shoulder and merge
+clear. Verify all eight directional ramp movements, both I-5 South to Palm West
+lanes, all four through approaches and northbound terminal clearance. Require
+matching wheel data at the crest. Record the room revision and driver view,
+including the Logan garage exit, surface streets, bridge and freeway markings.
 
 To inspect an item, open staging **Garage → World Editor → World updates →
 Inspect items** and select it. **Inspect shopping mall** is the direct mall
@@ -19,9 +54,8 @@ The current departure prefers the server's valid shared regional room on
 `binational_practice`. Record the actual room ID and effective saved document
 before acceptance; neither is established merely by publishing a source map.
 The geographic reference is Barrio Logan / Logan Avenue beside Chicano Park.
-No physical Logan house, garage or new arrival point is installed by this
-checkpoint. Earlier Harbor Gate and standalone generator instructions below
-document their own pilots and compatibility paths, not alternate final worlds.
+Confirm the Logan home and departure in the selected package. Earlier Harbor
+Gate and standalone generator instructions below document their own pilots.
 
 Your selected character boards the parked car in the same personal menu garage. The camera settles into the driver’s seat as the car passes the shutter. With reduced motion enabled, the garage shot stays fixed; gameplay still starts in first person. Manual garage departure also enters first person. Choose Vehicle in the Garage first if you want a different road car. Stop on clear, level ground before getting out. The same car stays in the room under its parking brake. Walk, run, or jump nearby, select your parked road car, and approach either side to get back in. Other players can see you on foot. Earlier Harbor Gate pilots arrive outside the three shared bays at **AVENSKY TECH Yard**, with a crane and amber start gantry beyond the business lot; do not infer that the current regional room has those same arrival coordinates.
 
