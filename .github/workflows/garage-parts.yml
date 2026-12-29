@@ -48,6 +48,8 @@ on:
       - "avenlab-server/src/vehicle_setup.rs"
       - "avenlab-server/src/vehicle_tuning.rs"
       - "frontend/src/vehicles/cosmetics/*Panel*.ts"
+      - "frontend/src/vehicles/cosmetics/*Rally*.ts"
+      - "frontend/src/vehicles/cosmetics/*TrialPaint.*"
       - "frontend/src/vehicles/cosmetics/garage*.ts"
       - "frontend/src/vehicles/cosmetics/useGarageStyle.ts"
       - "frontend/src/vehicles/cosmetics/useLiveAppearance.ts"
@@ -129,9 +131,9 @@ jobs:
           }
           NODE
       - run: npm --prefix frontend ci --prefer-offline
-      - name: Verify reversible Coast 86 kit selection and wheel rigs
+      - name: Verify reversible Coast 86 and WRX kit selection and wheel rigs
         working-directory: frontend
-        run: node --test --test-concurrency=1 tests/garage-coast*.test.mjs tests/fleet-hologram.test.mjs tests/vehicle-catalog.test.mjs
+        run: node --test --test-concurrency=1 tests/garage-coast*.test.mjs tests/garage-wrx*.test.mjs tests/fleet-hologram.test.mjs tests/vehicle-catalog.test.mjs
       - name: Check wheel centers, brakes and replacement rims
         working-directory: frontend
         env:
