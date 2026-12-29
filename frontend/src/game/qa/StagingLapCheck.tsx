@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { inspectStagingWorld, runStagingLap, type LapReport, type StagingRoomStatus } from "./stagingLap.mjs";
+import { inspectStagingWorld, runStagingLap, type LapReport, type PalmMovement, type StagingRoomStatus } from "./stagingLap.mjs";
 import { saveLap } from "../../reviews/archive";
 import "./stagingLap.css";
 
@@ -12,7 +12,7 @@ const journalKey = "avensky.staging.brzLap.v1";
 function savedReports(): LapReport[] {
   try {
     const saved: unknown = JSON.parse(sessionStorage.getItem(journalKey) ?? "[]");
-    if (Array.isArray(saved)) return saved.filter(report => report && typeof report.startedAt === "string").slice(0, 4);
+    if (Array.isArray(saved)) return saved.filter(report => report && typeof report.startedAt === "string").slice(0, 5);
   } catch { /* The drive also works when tab storage is unavailable. */ }
   return [];
 }
@@ -37,25 +37,35 @@ function saveReport(report: LapReport) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function movementName(lane: PalmMovement) {
+  if (lane === "left") return "I-5 North · Inside left onto Palm Avenue West";
+  if (lane === "outsideLeft") return "I-5 North · Outside left onto Palm Avenue West";
+  if (lane === "straight") return "I-5 North · Straight across Palm Avenue";
+  return "Exit 5A · " + lane + " right";
+}
+
 function Measurements({ report }: { report: LapReport }) {
-  const { bridge, palm, turn, pointLoma, exit5a } = report.checkpoints;
+  const { bridge, palm, turn, pointLoma, exit5a, palmNorth } = report.checkpoints;
+  const movement = palmNorth ?? exit5a;
   return <section className="staging-lap-report">
-    <h2>{exit5a ? "Exit 5A · " + exit5a.lane + " right" : report.routeKind === "palm" ? "Palm crest measurements" : "Loop measurements"}</h2>
+    <h2>{movement ? movementName(movement.lane) : report.routeKind === "palm" ? "Palm crest measurements" : "Loop measurements"}</h2>
     {report.error && <p role="alert">{report.error}</p>}
     {report.issues.map(issue => <p key={issue}>{issue}</p>)}
-    {exit5a ? <>
-      <progress aria-label="Exit 5A travel" value={exit5a.travelM} max={exit5a.lengthM || 1} />
-      <p>{(exit5a.travelM/1609.344).toFixed(2)} of {(exit5a.lengthM/1609.344).toFixed(2)} mi · {exit5a.bendFrames} turn samples · {exit5a.westboundFrames} westbound samples</p>
-      {exit5a.frames > 0 && <p>Peak {exit5a.peakMph.toFixed(1)} mph · Minimum tire contact {exit5a.minGrounded}/4 · Largest lane error {exit5a.maxLaneErrorM.toFixed(2)} m</p>}
+    {movement ? <>
+      <progress aria-label={movementName(movement.lane)} value={movement.travelM} max={movement.lengthM || 1} />
+      <p>{(movement.travelM/1609.344).toFixed(2)} of {(movement.lengthM/1609.344).toFixed(2)} mi
+        {palmNorth && <> · {palmNorth.signalFrames} junction samples · {palmNorth.outboundFrames} {palmNorth.lane === "straight" ? "northbound" : "westbound"} samples</>}
+        {exit5a && <> · {exit5a.bendFrames} turn samples · {exit5a.westboundFrames} westbound samples</>}</p>
+      {movement.frames > 0 && <p>Peak {movement.peakMph.toFixed(1)} mph · Minimum tire contact {movement.minGrounded}/4 · Largest lane error {movement.maxLaneErrorM.toFixed(2)} m</p>}
     </> : pointLoma ? <>
       <p>Timed lap {(report.lapDistanceM/1609.344).toFixed(2)} mi · {pointLoma.lapSeconds ? pointLoma.lapSeconds.toFixed(2)+" s" : report.status === "driving" ? "In progress" : "Untimed"}</p>
       {pointLoma.frames > 0 && <p>Peak {pointLoma.peakMph.toFixed(1)} mph · Minimum tire contact {pointLoma.minGrounded}/4</p>}
       <p>{Object.entries(pointLoma.underpasses).map(([name,n])=>name+" · "+n+" samples").join(" / ")}</p>
     </> : null}
-    {(exit5a || pointLoma) ? (
+    {(movement || pointLoma) ? (
       <table><caption>Suspension travel and load</caption>
         <thead><tr><th>Wheel</th><th>Travel</th><th>Load</th></tr></thead>
-        <tbody>{Object.entries((exit5a ?? pointLoma)!.wheels).map(([name,w])=>
+        <tbody>{Object.entries((movement ?? pointLoma)!.wheels).map(([name,w])=>
           <tr key={name}><th scope="row">{name}</th><td>{range(w.compressionMm,"mm")}</td><td>{range(w.normalForceN,"N")}</td></tr>)}</tbody>
       </table>
     ) : report.routeKind === "palm"
@@ -158,7 +168,7 @@ export default function StagingLapCheck() {
   }, [inspectView]); // Open a read-only view on arrival, never start a drive from a link.
 
   function record(value: LapReport) {
-    const next = [value, ...reports.current.filter(other => other.startedAt !== value.startedAt)].slice(0, 4);
+    const next = [value, ...reports.current.filter(other => other.startedAt !== value.startedAt)].slice(0, 5);
     void saveLap(value).then(() => setFailedSave(false), () => setFailedSave(true));
     reports.current = next;
     setHistory(next);
@@ -182,7 +192,7 @@ export default function StagingLapCheck() {
     }
   }
 
-  async function start(exitLane?: "inside" | "outside") {
+  async function start(exitLane?: PalmMovement) {
     if (owner.current || (!exitLane && !guide)) return;
     if (!exitLane && guide && (!guide.size || guide.size > 16000000)) {
       setError("Choose a reviewed BRZ guide.");
@@ -227,6 +237,7 @@ export default function StagingLapCheck() {
     }
   }
 
+  const reviewed = progress?.checkpoints.palmNorth ?? progress?.checkpoints.exit5a;
   const previous = history.filter(report => report.startedAt !== progress?.startedAt);
   return <main className="staging-lap">
     <section>
@@ -244,14 +255,14 @@ export default function StagingLapCheck() {
           <Camera receipt={receipt} mode={mode} frame={frame}/>
         </Suspense>}
         {receipt && mode==="chase" && !running && samples>1 && <label className="palm-scrub">
-          Review this drive · {progress?.checkpoints.exit5a?.lane} right
+          Review this drive{reviewed && " · " + movementName(reviewed.lane)}
           <input type="range" min={0} max={samples-1} value={sample} onChange={e=>{
             const index=Number(e.currentTarget.value);
             frame.current=trace.current[index]; setSample(index);
           }}/>
         </label>}
       </section>}
-      <p>Exit 5A starts in Free Drive without a file. For a full lap, use a local guide that matches the installed room.</p>
+      <p>Palm Avenue drives start in Free Drive without a file. For a full lap, use a local guide that matches the installed room.</p>
       <section aria-label="Staging room">
         <h2>Staging room</h2>
         <button type="button" disabled={running || roomTask !== null} onClick={() => void checkRoom()}>Check room status</button>
@@ -269,6 +280,15 @@ export default function StagingLapCheck() {
         <div className="staging-lap-actions">
           <button type="button" disabled={running || roomTask !== null} onClick={() => void start("inside")}>Drive inside right</button>
           <button type="button" disabled={running || roomTask !== null} onClick={() => void start("outside")}>Drive outside right</button>
+        </div>
+      </section>}
+      {location.origin === "https://staging.avensky.com" && <section aria-label="I-5 North at Palm Avenue">
+        <h2>I-5 North at Palm Avenue</h2>
+        <p>Take the exit in a stock BRZ. Turn left onto westbound Palm Avenue or cross the intersection to rejoin I-5 North.</p>
+        <div className="staging-lap-actions">
+          <button type="button" disabled={running || roomTask !== null} onClick={() => void start("left")}>Drive inside left onto Palm West</button>
+          <button type="button" disabled={running || roomTask !== null} onClick={() => void start("outsideLeft")}>Drive outside left onto Palm West</button>
+          <button type="button" disabled={running || roomTask !== null} onClick={() => void start("straight")}>Drive straight to I-5 North</button>
         </div>
       </section>}
       <label htmlFor="lap-guide">Other routes · local guide</label>

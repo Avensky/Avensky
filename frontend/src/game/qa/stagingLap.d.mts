@@ -3,10 +3,22 @@ interface Suspension {
   normalForceN?: number[] | null;
 }
 
+interface MovementReport {
+  frames: number;
+  minGrounded: number;
+  maxLaneErrorM: number;
+  peakMph: number;
+  travelM: number;
+  lengthM: number;
+  wheels: Record<string, Suspension>;
+}
+
+export type PalmMovement = "inside" | "outside" | "left" | "outsideLeft" | "straight";
+
 export interface LapReport {
   identity?: { manifest: string; collision: string; mapRevision: string; worldId: number } | null;
   startedAt: string;
-  routeKind?: "clockwise" | "palm" | "point-loma" | "exit-5a-inside" | "exit-5a-outside";
+  routeKind?: "clockwise" | "palm" | "point-loma" | "exit-5a-inside" | "exit-5a-outside" | "palm-north-left" | "palm-north-outside-left" | "palm-north-straight";
   lapDistanceM: number;
   status: string;
   phase: string;
@@ -16,17 +28,15 @@ export interface LapReport {
   issues: string[];
   error?: string;
   checkpoints: {
-    exit5a?: {
+    exit5a?: MovementReport & {
       lane: "inside" | "outside";
-      frames: number;
-      minGrounded: number;
-      maxLaneErrorM: number;
       bendFrames: number;
       westboundFrames: number;
-      peakMph: number;
-      travelM: number;
-      lengthM: number;
-      wheels: Record<string, Suspension>;
+    };
+    palmNorth?: MovementReport & {
+      lane: "left" | "outsideLeft" | "straight";
+      signalFrames: number;
+      outboundFrames: number;
     };
     pointLoma?: {
       wheels: Record<string,Suspension>;
@@ -56,7 +66,7 @@ export function runStagingLap(options: {
   onJournal(report: LapReport): void;
 } & (
   | { routeBytes: ArrayBuffer | Uint8Array; exitLane?: never }
-  | { exitLane: "inside" | "outside"; routeBytes?: never }
+  | { exitLane: PalmMovement; routeBytes?: never }
 )): Promise<LapReport>;
 
 export interface StagingRoomStatus {
