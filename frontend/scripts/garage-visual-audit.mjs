@@ -1,9 +1,11 @@
+import { batchMetrics, expectsEngine } from "./garage-audit-metrics.mjs";
 import { textureReport } from "./fleet-textures.mjs";
 import { chromium } from 'playwright-core';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, symlinkSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 
+const hosted = process.env.GITHUB_ACTIONS === "true";
 const rows=JSON.parse(readFileSync('batch.json'));
 const release=JSON.parse(readFileSync('asset-release.json'));
 const start=()=>chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader","--use-angle=swiftshader"]});
@@ -59,7 +61,27 @@ for(const row of rows){
     await page.waitForTimeout(2800);
     await page.locator('.vehicle-choice[aria-pressed=true] img[src^="data:image/"]').waitFor({timeout:5000}).catch(()=>{});
     const shot=async view=>{
-      const frame=await page.screenshot({path:"captures/"+row.id+"-"+view+".jpg",quality:89,timeout:45000});
+      const frame=await page.screenshot({
+        type:"jpeg",quality:89,timeout:45000,
+        ...(hosted ? {} : {path:"captures/"+row.id+"-"+view+".jpg"}),
+      });
+      // Decode the actual canvas composite in memory. A ready flag alone can
+      // remain set after a renderer/context failure. Reject a blank center.
+      const visible=await page.evaluate(async encoded=>{
+        const bytes=Uint8Array.from(atob(encoded), c=>c.charCodeAt(0));
+        const image=await createImageBitmap(new Blob([bytes],{type:"image/jpeg"}));
+        const ctx=new OffscreenCanvas(32,18).getContext("2d");
+        ctx.drawImage(image,image.width/4,image.height/4,image.width/2,image.height/2,0,0,32,18);
+        image.close();
+        const pixels=ctx.getImageData(0,0,32,18).data;
+        let min=765,max=0;
+        for(let n=0;n<pixels.length;n+=4){
+          const light=pixels[n]+pixels[n+1]+pixels[n+2];
+          min=Math.min(min,light); max=Math.max(max,light);
+        }
+        return max-min>6;
+      },frame.toString("base64"));
+      if(!visible)result.errors.push("Blank inspection frame");
       result.shots.push(view);
       if(view==="Rims"){
         // Sample the fixed inspection camera, inside the tire. Flag outliers
@@ -85,13 +107,13 @@ for(const row of rows){
           const review=mean>145||bright/count>.035?"highlights":dark/count>.65?"shadows":null;
           return {mean,dark:dark/count,bright:bright/count,review};
         },frame.toString("base64"));
-        if(result.wheel.review)console.log("::notice::"+row.id+" check wheel "+result.wheel.review);
+        if(!hosted && result.wheel.review)console.log("::notice::"+row.id+" check wheel "+result.wheel.review);
       }
     };
     await shot("browse");
     result.profile=await page.locator('.vehicle-choice[aria-pressed=true] img[src^="data:image/"]').count()>0;
     await page.getByRole("button",{name:"Inspect 3D",exact:true}).click();
-    const expectBay=row.kind!=="Motorcycle" && !row.id.startsWith("review-model-3-");
+    const expectBay=expectsEngine(row);
     result.bay=bays[row.id];
     if(!result.bay || (await page.locator("[data-inspection-view=Engine]").count()===1)!==expectBay)
       result.errors.push("Engine option mismatch");
@@ -115,16 +137,26 @@ for(const row of rows){
     if(!raw)throw Error("Fleet check: "+await item.innerText());
     result.integration=JSON.parse(raw);
     if(!result.profile)result.errors.push("Missing generated portrait");
-    if(await page.locator("[data-atlas]").getAttribute("data-atlas")!=="Verified")
+    result.atlasVerified=await page.locator("[data-atlas]").getAttribute("data-atlas")==="Verified";
+    if(!result.atlasVerified)
       result.errors.push("Portrait atlas not verified");
   }catch(error){
     result.errors.push(error.message.split("\n")[0].slice(0,135));
-    await page.screenshot({path:"captures/"+row.id+"-diagnostic.jpg",timeout:5000}).catch(()=>{});
+    if(!hosted)await page.screenshot({path:"captures/"+row.id+"-diagnostic.jpg",timeout:5000}).catch(()=>{});
   }finally{
-    console.log(JSON.stringify(result));
-    writeFileSync("captures/report-"+process.env.BATCH+".json",JSON.stringify(results,null,2));
+    if(!hosted){
+      console.log(JSON.stringify(result));
+      writeFileSync("captures/report-"+process.env.BATCH+".json",JSON.stringify(results,null,2));
+    }
     rmSync(local,{force:true});
     await browser.close().catch(()=>{});
   }
 }
-if(results.some(r=>r.errors.length))process.exitCode=1;
+const metrics=batchMetrics(rows,results);
+if(hosted){
+  console.log(JSON.stringify(metrics));
+  if(process.env.GITHUB_STEP_SUMMARY)
+    writeFileSync(process.env.GITHUB_STEP_SUMMARY, "### Published garage batch " + process.env.BATCH +
+      "\n\n" + Object.entries(metrics).map(([k,v])=>"- "+k+" "+v).join("\n")+"\n",{flag:"a"});
+}
+if(metrics.failed)process.exitCode=1;
