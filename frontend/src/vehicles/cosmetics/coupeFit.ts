@@ -22,7 +22,7 @@ function lateral(x:number, y:number, z:number, body:CoupeBody) {
   // the rim of the opening at the hydraulic stop. Keep that inner lip
   // in place and blend out to the narrower skin beyond the swept circle.
   const edge=body==="base" && front
-    ? smooth((Math.hypot(d,y-.42)-.366)/.075)
+    ? smooth((Math.hypot(d,y-.42)-.346)/.042)
     : 1;
   return Math.sign(x)*spread*side*shoulder*(1-liner)*edge;
 }

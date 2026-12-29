@@ -158,19 +158,34 @@ export function mountGarageWrap(root: Object3D, model: string, id?: string,
   if (!wrap || !supportsGarageWraps(model)) return;
   const handle = acquireGaragePrint(wrap.url);
   let live = true, restore: (() => void) | undefined;
+  let project: (() => () => void) | undefined;
   const ready = handle.image.then(texture => {
     if (!live) return false;
-    restore = applyPanelPrint(root, model, WRAP_FITS[wrap.source], texture, studio, crop, wrap.id);
+    project = () => applyPanelPrint(root, model, WRAP_FITS[wrap.source], texture, studio, crop, wrap.id);
+    restore = project();
     invalidate?.();
     return true;
   }, () => {
     if (live) console.warn("Unable to load garage wrap", wrap.id);
     return false;
   });
-  return { ready, dispose() {
-    if (!live) return;
-    live = false;
-    restore?.();
-    handle.release();
-  } };
+  return {
+    ready,
+    // Each print borrows the fitted positions. Remove its UV wrapper
+    // before replacing those positions, then reuse the decoded texture.
+    refit<T>(update: () => T): T {
+      if (!live || !project) return update();
+      restore?.();
+      restore = undefined;
+      try { return update(); }
+      finally { if (live && project) restore = project(); }
+    },
+    dispose() {
+      if (!live) return;
+      live = false;
+      restore?.();
+      project = undefined;
+      handle.release();
+    }
+  };
 }

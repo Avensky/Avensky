@@ -1,7 +1,7 @@
 // Full-detail client rendering. The only output is aggregate QA data.
 // No model bytes, images or individual frames leave the local browser.
 import {
-  AmbientLight, DirectionalLight, OrthographicCamera, Scene,
+  AmbientLight, DirectionalLight, Mesh, OrthographicCamera, Scene,
   WebGLRenderer, WebGLRenderTarget
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -11,6 +11,7 @@ import { embeddedTextureImages } from "../../src/assets/embeddedTextureImages.ts
 import { prepareVehicleVisual } from "../../src/vehicles/tools/vehicleMaterials.ts";
 import { mountWorkshopPaint } from "../../src/vehicles/cosmetics/panelFinish.ts";
 import { vehicleModelUrl } from "../../src/vehicles/assetCatalog.ts";
+import { coupePanels } from "../../src/vehicles/cosmetics/coupePanels.ts";
 import { coastBuilds } from "../../src/vehicles/cosmetics/bodyKits.ts";
 
 function changed(a,b) {
@@ -47,6 +48,14 @@ export async function measure() {
     return pixels;
   }
   const views=[];
+  const panelNames=[...coupePanels,"TRUNK_SPOILER","MUFFLER_LEFT_01"];
+  const parts=panelNames.map(name=>car.root.getObjectByName(name));
+  const before=parts.map(m=>m?.geometry);
+  const diagnostics={
+    missing:panelNames.filter((_,i)=>!parts[i]),
+    meshes:parts.filter(m=>m instanceof Mesh).length,
+    fitted:[],visible:[],
+  };
   try {
     for (const side of [1,-1]) {
       await workshop.update({});
@@ -57,12 +66,14 @@ export async function measure() {
       const arches=draw(side);
       await workshop.update(coastBuilds.wide);
       const complete=draw(side);
+      diagnostics.fitted=panelNames.filter((name,i)=>parts[i]?.geometry!==before[i]);
+      diagnostics.visible.push(complete.reduce((n,v,i)=>n+Number(i%4===3 && v>0),0));
       await workshop.update({});
       const restored=draw(side);
       views.push({base:changed(original,base),wide:changed(original,arches),
         trim:changed(arches,complete),build:changed(base,complete),reset:changed(original,restored)});
     }
-    return {views,drawCounts:[...calls],contextError:renderer.getContext().getError()};
+    return {views,diagnostics,drawCounts:[...calls],contextError:renderer.getContext().getError()};
   } finally {
     workshop.dispose();
     car.dispose();

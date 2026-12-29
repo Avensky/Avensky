@@ -40,22 +40,35 @@ export function useGarageStyle(root: Object3D | undefined, model: string,
     return release;
   }, [root, model, trunkProp, rig, invalidate, bottleStyle]);
   const panels = useRef<ReturnType<typeof mountWorkshopPaint>>(undefined);
+  const print = useRef<ReturnType<typeof mountGarageWrap>>(undefined);
+  const fitted = useRef<string>("");
   const coat = model === "camaro" && !!appearance?.body && appearance.body !== "factory";
   useLayoutEffect(() => {
     if (!root) return;
     const next = mountWorkshopPaint(root, model, invalidate);
     panels.current = next;
-    return () => { next?.dispose(); panels.current = undefined; };
+    return () => {
+      print.current?.dispose();
+      print.current = undefined;
+      next?.dispose();
+      panels.current = undefined;
+    };
   }, [root, model, invalidate, rig]);
   useLayoutEffect(() => {
-    void panels.current?.update(appearance);
+    const shape = [appearance?.coupeBody, appearance?.frontBumper, appearance?.rearBumper,
+      appearance?.spoiler, appearance?.exhaust, appearance?.hoodShell, appearance?.hoodVents].join("/");
+    const update = () => panels.current?.update(appearance);
+    if (shape !== fitted.current && print.current) void print.current.refit(update);
+    else void update();
+    fitted.current = shape;
     invalidate();
   }, [root, model, appearance, invalidate, rig]);
   useLayoutEffect(() => {
     if (!root) return;
     const layer = mountGarageWrap(root, model, wrap, { studio: true, invalidate, crop: wrapCrop });
+    print.current = layer;
     invalidate();
-    return layer?.dispose;
+    return () => { layer?.dispose(); print.current = undefined; };
   }, [root, model, wrap, wrapCrop, invalidate, rig, coat]);
   useLayoutEffect(() => {
     if (!root) return;

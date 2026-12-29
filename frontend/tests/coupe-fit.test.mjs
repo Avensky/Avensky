@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
-import { Vector3, Group } from "three";
+import { Vector3, Group, Texture, TextureLoader } from "three";
 import { vehicleModelUrl } from "../src/vehicles/assetCatalog.ts";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts";
@@ -17,6 +17,7 @@ async function coupe(t) {
   return (await loadVehicleGeometry(raw)).scene;
 }
 
+import { mountGarageWrap } from "../src/vehicles/cosmetics/garageWrap.ts";
 import { coastBuilds } from "../src/vehicles/cosmetics/bodyKits.ts";
 import { mountBodyKit } from "../src/vehicles/cosmetics/mountBodyKit.ts";
 import { mountWorkshopPaint } from "../src/vehicles/cosmetics/panelFinish.ts";
@@ -71,6 +72,22 @@ test("full coupe fits all corners, restores geometry and keeps lights, UVs and p
   }
   await kit.update({});
   for (const [m,o] of originals) assert.ok(m.geometry===o.geometry,m.name+" stock reset");
+  const download=t.mock.method(TextureLoader.prototype,"loadAsync",async()=>new Texture());
+  await kit.update(coastBuilds.base);
+  const wrap=mountGarageWrap(root,"brz","jade-dynasty");
+  assert.ok(await wrap.ready);
+  for(const style of [coastBuilds.wide,{},coastBuilds.base,{}]) {
+    await wrap.refit(()=>kit.update(style));
+    for(const name of arches) {
+      const m=root.getObjectByName(name);
+      assert.ok(m.geometry.attributes.avenskyPanel,name+" print retained");
+      assert.equal(m.geometry.attributes.position===originals.get(m).geometry.attributes.position,
+        !style.coupeBody,name+" no stacked offsets");
+    }
+  }
+  assert.equal(download.mock.callCount(),1);
+  wrap.dispose();
+  for (const [m,o] of originals) assert.ok(m.geometry===o.geometry,m.name+" unwrap");
   await kit.update(coastBuilds.wide);
   kit.dispose();
   for (const [m,o] of originals) assert.ok(m.geometry===o.geometry,m.name+" dispose");

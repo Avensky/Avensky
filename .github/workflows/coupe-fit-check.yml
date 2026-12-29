@@ -31,6 +31,7 @@ jobs:
           REQUIRE_GARAGE_GLB: "1"
         run: |
           node --test tests/coupe-fit.test.mjs
+          node --test --test-name-pattern="a late download|stretched door art|each illustration" tests/garage-wrap.test.mjs
       - name: Check full-model mounts, glass and door regressions
         if: always()
         working-directory: frontend

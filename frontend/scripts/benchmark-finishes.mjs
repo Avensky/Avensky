@@ -6,8 +6,11 @@ import assert from "node:assert/strict";
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH||"playwright-core");
 const coupe=process.argv.includes("--coupe");
 const file=coupe?"tests/fixtures/coupe-render.mjs":"tests/fixtures/avensky-finishes.mjs";
-const server=await createServer({configFile:false,server:{host:"127.0.0.1",port:0},
-  optimizeDeps:{entries:[file]}});
+const server=await createServer({configFile:false,resolve:{dedupe:["three"]},server:{host:"127.0.0.1",port:0},
+  optimizeDeps:{entries:[file],force:coupe,include:coupe?[
+    "three","three/examples/jsm/loaders/DRACOLoader.js","three/examples/jsm/loaders/GLTFLoader.js",
+    "three/examples/jsm/libs/meshopt_decoder.module.js","three/examples/jsm/utils/SkeletonUtils.js",
+  ]:[]}});
 let browser;
 try {
   await server.listen();

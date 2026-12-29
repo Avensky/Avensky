@@ -4,6 +4,7 @@
 type Face = {
   x: number; y: number; z: number; width: number; height: number;
   slope: number; profile?: readonly number[];
+  adapterDrop?: number;
 };
 function face(x: number, y: number, z: number, width: number, height: number,
   slope = 0, profile?: readonly number[]): Face {
@@ -29,7 +30,9 @@ const fits: Record<string, ReturnType<typeof holder>[]> = {
     face(0, -.35, -1810.5, 510, 101, .172, [0, 7.8]),
     face(0, -279.45, 1935, 510, 101, -.012, [0, -7.7]))],
   cx30: [holder("bottom001_2", 83, 318,
-    face(0, -78, -2063, 509, 93, .456),
+    // Seat the taller face below the tailgate lip. Leave the original
+    // artwork mask in its own recess and follow the slope on the adapter.
+    { ...face(0, -78, -2063, 509, 93, .456), adapterDrop: 24 },
     face(0, -462, 2120, 508, 104, 0, [0, -1, -4, -7, -11, -16, -22, -30, -37]))],
   fortuner: [
     holder("BODYWORK_GEO_14", 381, 1038, face(9, 58, -2320, 462, 110)),
@@ -60,6 +63,7 @@ export const plateSizeMm = { width: 304.8, height: 152.4 } as const;
 export function registrationFace(holder: Face): Face {
   const side = Math.sign(holder.z);
   const crown = Math.max(0, ...(holder.profile ?? []).map(d => side * d));
-  return face(holder.x, holder.y, holder.z + side * (crown + 3),
+  const drop = holder.adapterDrop ?? 0;
+  return face(holder.x, holder.y - drop, holder.z - holder.slope * drop + side * (crown + 3),
     plateSizeMm.width, plateSizeMm.height / Math.hypot(1, holder.slope), holder.slope);
 }
