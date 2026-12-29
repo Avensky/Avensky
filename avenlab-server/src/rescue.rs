@@ -7,6 +7,7 @@ use serde::Serialize;
 use serde_json::{Value,json};
 
 mod dispatch;
+mod rejoin;
 mod righting;
 use dispatch::{DRIVER_WAIT, DRIVER_WINDOW, Response};
 
@@ -218,6 +219,7 @@ impl WorldRuntime {
         let speed = self.physics.bodies[car.body].linvel().norm();
         match command {
             "status" => {}
+            "rejoin" => return self.rejoin_pavement(id),
             "road" | "air_down" => {
                 if speed > 0.6 || car.throttle.abs() > 0.05 { return Err("Stop and lift off the throttle first.".into()); }
                 self.physics.vehicles.get_mut(id).unwrap().tires.aired_down = command == "air_down";
@@ -438,6 +440,9 @@ impl WorldRuntime {
     }
 
     pub fn service_roadside(&mut self) {
+        if self.mixed_live.is_some() && self.game.tick % 6 == 0 {
+            self.remember_pavement();
+        }
         let requests: Vec<_> = self.physics.vehicles.iter()
             .filter(|(_,v)|v.tires.request.is_some()).map(|(id,_)|id.clone()).collect();
         for id in &requests { self.service_request(id); }
@@ -516,6 +521,7 @@ mod tests {
     use super::*;
 
     mod dispatch_tests;
+    mod rejoin;
     mod righting;
     mod cable_visibility;
 

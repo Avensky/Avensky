@@ -202,6 +202,13 @@ impl WorldRuntime {
         {
             return Err(NO_SPACE.into());
         }
+        self.finish_roadside_placement(id, pose, NO_SPACE)
+    }
+
+    pub(super) fn finish_roadside_placement(
+        &mut self, id: &str, pose: Isometry<f32>, blocked: &str,
+    ) -> Result<(), String> {
+        let config = self.physics.vehicles[id].config;
         // Walkers have no Rapier body. Protect their full standing height.
         let (half, center) = config.clearance_box();
         for feet in self
@@ -214,13 +221,14 @@ impl WorldRuntime {
             let d = pose.inverse_transform_point(&point).coords - Vector::from(center);
             if d.x.abs() < half[0] + 0.45 && d.y.abs() < half[1] + 1. && d.z.abs() < half[2] + 0.45
             {
-                return Err(NO_SPACE.into());
+                return Err(blocked.into());
             }
         }
         // Keep the same body, fuel, condition, damage, and broken panels.
         self.physics.relocate_vehicle(id, pose);
         let vehicle = self.physics.vehicles.get_mut(id).unwrap();
         vehicle.tires.request = None;
+        vehicle.tires.road_return = None;
         vehicle.tires.depth = 0.;
         vehicle.tires.sink = [0.; 4];
         vehicle.rotors = Default::default();

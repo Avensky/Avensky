@@ -29,6 +29,8 @@ pub struct Tires {
     pub depth: f32,
     pub sink: [f32; 4],
     pub request: Option<crate::rescue::Request>,
+    // Last proven pavement on this body. Never serialized or supplied by a client.
+    pub(crate) road_return: Option<(rapier3d::prelude::Isometry<f32>, f64)>,
 }
 
 pub fn soft(s: Surface) -> bool { matches!(s, Surface::Mud | Surface::Sand) }
