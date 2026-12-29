@@ -23,6 +23,10 @@
   <p>Check all three levels for each aircraft. A successful run reads 35.83 MB and renders nine models in this tab.</p>
   <button id="aircraft" disabled>Check aircraft</button>
   <output id="flight" aria-live="polite"></output>
+  <h2>Shared vehicle surfaces</h2>
+  <p>Check the normal map shared by nine vehicles. Reads up to 136 MB, one vehicle at a time.</p>
+  <button id="normals" disabled>Check shared image</button>
+  <output id="normal-result" aria-live="polite"></output>
   <script type="module">
     import { deliveryModels, verifyStagingGlb, verifyStagingRevision } from "./src/assets/fleetDeliveryCheck.ts";
     import { assetReleaseId } from "./src/assets/runtimeAssets.ts";
@@ -36,9 +40,26 @@
       await verifyStagingRevision(commit, garage);
       const button = document.querySelector("#aircraft");
       const output = document.querySelector("#flight");
-      button.disabled = false;
+      const normals = document.querySelector("#normals");
+      const normalResult = document.querySelector("#normal-result");
+      button.disabled = normals.disabled = false;
+      normals.onclick = async () => {
+        button.disabled = normals.disabled = true;
+        normalResult.dataset.state = "pending";
+        normalResult.textContent = "Preparing vehicle check…";
+        try {
+          const { inspectFleetNormals } = await import("./src/assets/inspectFleetNormals.ts");
+          await inspectFleetNormals(commit, garage, summary => { normalResult.textContent = summary; });
+          normalResult.dataset.state = "pass";
+        } catch (e) {
+          normalResult.dataset.state = "fail";
+          normalResult.textContent = "Shared image check failed. " + (e instanceof Error ? e.message : "Reload to retry.");
+        } finally {
+          button.disabled = normals.disabled = false;
+        }
+      };
       button.onclick = async () => {
-        button.disabled = true;
+        button.disabled = normals.disabled = true;
         output.dataset.state = "pending";
         output.textContent = "Preparing renderer…";
         try {
@@ -49,7 +70,7 @@
           output.dataset.state = "fail";
           output.textContent = "Aircraft check failed. " + (e instanceof Error ? e.message : "Reload to retry.");
         } finally {
-          button.disabled = false;
+          button.disabled = normals.disabled = false;
         }
       };
       const results = await Promise.all(deliveryModels.map(async entry => {

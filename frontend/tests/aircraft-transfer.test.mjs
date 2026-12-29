@@ -77,6 +77,9 @@ test("ignored, unsatisfiable, encoded, truncated and corrupt ranges retry just o
     () => new Response("unbounded"), () => new Response(null, {status:416}),
     () => new Response(Buffer.alloc(48), {status:206,headers}),
     () => new Response(Buffer.alloc(47), {status:206,headers}),
+    () => new Response(new ReadableStream({
+      start(controller) { controller.error(new TypeError("Interrupted range")); }
+    }), {status:206,headers}),
     () => new Response(Buffer.alloc(48), {status:206,headers:{...headers,"content-encoding":"gzip"}}),
     () => new Response(Buffer.alloc(48), {status:206,headers:{...headers,"content-range":"bytes 1-48/64"}}),
   ]) {

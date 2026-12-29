@@ -80,7 +80,10 @@ export function createAircraftReader(release: string, request: typeof fetch = fe
           if ([200, 206, 416, 502].includes(response.status)) throw new InvalidRange();
           throw Error("Aircraft range request denied or unavailable");
         }
-        const data = await response.arrayBuffer();
+        const data = await response.arrayBuffer().catch(() => {
+          signal.throwIfAborted();
+          throw new InvalidRange();
+        });
         if (data.byteLength !== hi - lo) throw new InvalidRange();
         bytes.set(new Uint8Array(data), lo);
       };
