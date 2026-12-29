@@ -25,6 +25,7 @@ export interface LapReport {
     };
     bridge: Suspension;
     palm: Suspension & {
+      status?: string;
       crestWheelForces?: {
         apexOffsetM: number;
         wheels: Record<string, { grounded: boolean; normalForceN: number; compressionMm: number }>;

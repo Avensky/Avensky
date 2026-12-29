@@ -137,12 +137,16 @@ function connection(signal) {
     }};
 }
 
-async function verify(driver, world, release=RELEASE) {
+// The reviewed race rooms originally ran at 20 m/s. The current server
+// reports vehicle_setup::BRZ.max_speed. Keep the 3 m/s trial out of lap QA.
+const approvedLimits = [20, 62];
+async function verify(driver, world, release=RELEASE, expectedLimit) {
   const receipt = await driver.request('regional_installation_get',{world_id:world});
   check(receipt.world_id === world && receipt.main_world_id === world &&
     receipt.map_revision === release.mapRevision && receipt.native?.source === 'regional_mixed' &&
     receipt.native.manifest_sha256 === release.manifest && receipt.native.collision_sha256 === release.collision &&
-    receipt.native.speed_limit_mps === 20 && receipt.native.halted === false,
+    approvedLimits.includes(receipt.native.speed_limit_mps) && receipt.native.halted === false &&
+    (expectedLimit === undefined || expectedLimit === receipt.native.speed_limit_mps),
     'Staging did not report the reviewed native room, collision and map revision.');
   return {...release, worldId:world, speedLimitMps:receipt.native.speed_limit_mps};
 }
@@ -167,7 +171,7 @@ async function depart(driver,report,spec) {
   let entered=false;
   try {
     check(!spec.grid || ownsDeparture, 'The grid requires a fresh Garage departure.');
-    await verify(driver,world,spec.release);
+    const initial=await verify(driver,world,spec.release);
     const spawn = driver.next(p=>p.type==='spawn_ready' || p.type==='spawn_error');
     driver.send({type:'spawn_request',map:joined.map,vehicle:'brz',mode:'sandbox',...(spec.grid?{staging_grid:spec.grid}:{}),...(ownsDeparture?{garage_departure:ticket}:{})});
     const result=await spawn;
@@ -179,7 +183,7 @@ async function depart(driver,report,spec) {
     }
     await driver.next(p=>p.type==='snapshot' && driver.vehicle()?.wheels?.length===4 &&
       driver.vehicle().wheels.every(w=>w.grounded));
-    const identity=await verify(driver,world,spec.release);
+    const identity=await verify(driver,world,spec.release,initial.speedLimitMps);
     entered=true;
     return identity;
   } finally {
@@ -218,7 +222,20 @@ function makeWheelStats() {
 function palmStats() {
   return {status:'approaching',wheels:Object.fromEntries(['FL','FR','RL','RR'].map(key=>[key,makeWheelStats()])),
     minGrounded:4,allWheelAirborneSamples:0,frames:0,elevationM:null,peakElevation:null,compressionMm:null,normalForceN:null,
-    crestSample:null,crestWheelForces:null};
+    crestSample:null,crestWheelForces:null,debugContactLost:false};
+}
+function reviewPalm(palm, issues) {
+  const { crestSample, crestWheelForces } = palm;
+  const stats = Object.values(palm.wheels);
+  const complete = Number.isSafeInteger(crestSample?.tick) && crestWheelForces?.tick === crestSample.tick &&
+    stats.every(w => w.samples === palm.frames && w.debugSamples > 0);
+  const lostContact = palm.minGrounded < 4 || palm.debugContactLost;
+  const unloaded = stats.some(w => w.normalForceN && w.normalForceN[0] <= 0) ||
+    (complete && Object.values(crestWheelForces.wheels).some(w => w.normalForceN <= 0));
+  if (!complete) issues.push('Missing matching four-wheel suspension data at the Palm crest tick.');
+  if (lostContact) issues.push('At least one tire lost contact in the Palm crest window.');
+  if (unloaded) issues.push('At least one tire had zero or negative load in the Palm crest window.');
+  palm.status = lostContact || unloaded ? 'failed' : complete ? 'passed' : 'unverified';
 }
 function wheelFrame(stats,tick,speed,wheel) {
   if (!wheel) return;
@@ -365,19 +382,25 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
         if(debugByTick.size>30) debugByTick.delete(debugByTick.keys().next().value);
         return;
       }
-      const own=packet.data.wheels.filter(w=>w.player_id===driver.self());
+      const player=driver.self();
+      if(player==null) return;
+      const own=packet.data.wheels.filter(w=>w?.player_id===player);
+      if(pose.palm && own.some(w=>w.grounded===false)) report.checkpoints.palm.debugContactLost=true;
       const corners=wheelCorners(own,pose.position,pose.rotation,'center');
       if(corners) for(const [key,stats] of Object.entries(pose.stats)) {
         const wheel=corners[key];
         wheelDebug(stats,packet.tick,wheel);
         if(pose.palm){
           const palm=report.checkpoints.palm;
-          palm.compressionMm=extend(palm.compressionMm,wheel.compression*1000);
+          if(Number.isFinite(wheel.compression)) palm.compressionMm=extend(palm.compressionMm,wheel.compression*1000);
           palm.normalForceN=extend(palm.normalForceN,wheel.normal_force);
         }
       }
-      if(corners && pose.palm && (!report.checkpoints.palm.crestWheelForces ||
-          pose.apexOffsetM<report.checkpoints.palm.crestWheelForces.apexOffsetM)) {
+      // The nearest chassis snapshot owns the measurement. A nearby debug
+      // packet cannot stand in for missing telemetry at that tick.
+      if(corners && pose.palm && packet.tick===report.checkpoints.palm.crestSample?.tick &&
+          Object.values(corners).every(w => typeof w.grounded==='boolean' &&
+            Number.isFinite(w.normal_force) && Number.isFinite(w.compression) && Number.isFinite(w.compression*1000))) {
         report.checkpoints.palm.crestWheelForces={tick:packet.tick,apexOffsetM:pose.apexOffsetM,
           wheels:Object.fromEntries(Object.entries(corners).map(([corner,w])=>[corner,
             {grounded:w.grounded,normalForceN:w.normal_force,compressionMm:w.compression*1000}]))};
@@ -401,7 +424,7 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
       const current=driver.vehicle(), p=current?.position;
       check(current?.vehicle_id==='brz' && current.wheels?.length===4,'The BRZ snapshot disappeared.');
       const frameTick=frame.data.tick, dt=frameTick-tick, traveled=distance(previous,p);
-      check(dt>=0 && dt<60 && traveled<=dt/60*22+.15,'Discontinuous hosted vehicle snapshots.');
+      check(dt>=0 && dt<60 && traveled<=dt/60*(report.identity.speedLimitMps+2)+.15,'Discontinuous hosted vehicle snapshots.');
       const speed=Math.abs(current.speed);
       const before=report.distanceM;
       report.distanceM+=traveled; report.samples++; report.elapsedSeconds=(frameTick-initialTick)/60; report.speedMph=mph(speed);
@@ -451,13 +474,15 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
           const result=report.checkpoints.palm;
           result.status='measuring';result.frames++;
           result.elevationM=extend(result.elevationM,p[1]);
-          const grounded=current.wheels.filter(w=>w.grounded).length;
+          const grounded=current.wheels.filter(w=>w.grounded===true).length;
           result.minGrounded=Math.min(grounded,result.minGrounded);
           if(!grounded) result.allWheelAirborneSamples++;
           if(!result.peakElevation || p[1]>result.peakElevation.elevationM)
             result.peakElevation={elevationM:p[1],tick:frameTick,speedMph:mph(speed),groundedWheels:grounded};
-          if(!result.crestSample || apexOffsetM<result.crestSample.apexOffsetM)
+          if(!result.crestSample || apexOffsetM<result.crestSample.apexOffsetM) {
             result.crestSample={tick:frameTick,apexOffsetM,speedMph:mph(speed),elevationM:p[1],groundedWheels:grounded};
+            result.crestWheelForces=null;
+          }
         }
         poseByTick.set(frameTick,{stats,position:p,rotation:current.rotation,palm,apexOffsetM});
         if(poseByTick.size>30) poseByTick.delete(poseByTick.keys().next().value);
@@ -489,7 +514,7 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
       await pending;
     }
     stop();
-    await verify(driver,report.identity.worldId,spec.release);
+    await verify(driver,report.identity.worldId,spec.release,report.identity.speedLimitMps);
     if(lap) {
       check(report.crossings.length===2 && lap.lapSeconds>0 && report.lapDistanceM>=7000 &&
         report.lapDistanceM<7200 && lap.underpasses.Voltaire && lap.underpasses.Famosa && lap.acknowledged,
@@ -502,9 +527,8 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
     } else if(spec.palm) {
       const palm=report.checkpoints.palm;
       check(palm.frames>0 && palm.peakElevation,'The upper Palm crest was not traversed.');
-      palm.status='passed';
-      if(Object.values(palm.wheels).some(w=>!w.debugSamples)) report.issues.push('Missing native suspension samples at the Palm crest.');
-      report.phase='Northbound Palm pass finished';
+      reviewPalm(palm,report.issues);
+      report.phase='Northbound Palm drive finished';
     } else {
       check(report.crossings.length===2 && report.lapDistanceM>=35700 && report.lapDistanceM<36000,
         'Full forward start/finish crossings were not verified.');

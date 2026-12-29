@@ -48,7 +48,7 @@ function Measurements({ report }: { report: LapReport }) {
           <tr key={name}><th scope="row">{name}</th><td>{range(w.compressionMm,"mm")}</td><td>{range(w.normalForceN,"N")}</td></tr>)}</tbody>
       </table>
     </> : report.routeKind === "palm"
-      ? <p>Palm crest suspension travel {range(palm.compressionMm, "mm")}. Wheel load {range(palm.normalForceN, "N")}.</p>
+      ? <p>Palm crest suspension {palm.status ?? "unverified"}. Travel {range(palm.compressionMm, "mm")}. Wheel load {range(palm.normalForceN, "N")}.</p>
       : <>
         <p>Coronado Bridge left front travel {range(bridge.compressionMm, "mm")}. Wheel load {range(bridge.normalForceN, "N")}.</p>
         <p>I-5 South turn {turn.onset

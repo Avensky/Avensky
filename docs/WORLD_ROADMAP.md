@@ -21,17 +21,21 @@ Read [AGENTS.md](../AGENTS.md) first. The newer shared-world direction in these 
 
 ## Continuous-world infrastructure priority
 
-The owner's latest [single-world and staging checkpoint](world-builder/single-world-staging.md)
-sets the immediate geography order: connect the shared world's freeways, ramps
-and elevations, then expand railroad/trolley tracks. Preserve the existing
-San Diego–Baja world containing Barrio Logan. Update drafts change that world;
-they are not additional release destinations. Review assets through staging
-Inspect items and accept routes in the same deployed shared world. The Logan
-house/garage is a planned property with a pedestrian connection into the house
-and vehicle doors toward Logan Avenue/Chicano Park; its parcel and elevation
-remain unassigned until the road frontage is verified. Older district/template
-descriptions below are reusable implementation history, not a new rollout of
-separate worlds. Current independent streaming, door and asset claims continue.
+The first [Bay Loop](../frontend/src/worldBuilder/generation/unifiedDistrictAtlas.json)
+starts at the family garage in Barrio Logan. Connect Logan Avenue and Chicano
+Park to Downtown, the Coronado Bridge, Coronado, the full Silver Strand and
+Imperial Beach. Return via Palm Avenue and I-5. The same milestone includes
+a short, public [underwater highway](world-builder/underwater-highway.md)
+between Imperial Beach and the Downtown waterfront. Both directions must
+work during a bridge closure. The tunnel is still planned.
+
+The staging room has garage markers in Logan and Imperial Beach. Preserve
+each career’s move-in and the server’s parking checks. Verify the driveway,
+doors and streets from the BRZ in the [same shared world](world-builder/single-world-staging.md).
+The district plan and earlier renders alone cannot establish which buildings,
+street connections or tunnel approaches are playable. Review models in Inspect
+items, then check the installed route in Enter World. Keep road grades and
+overpass clearance ahead of new rail expansion.
 
 The owner reaffirmed the original Infinite City goal on December 13, 2026:
 **one continuous San Diego–Baja world with bounded active regions**. Follow

@@ -1,8 +1,9 @@
 import type { BufferGeometry } from "three";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import {
-  checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, validManifest, type SurfaceManifest,
+  checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
 } from "./regionalSurface";
+import { coastalScene } from "./coastalScene.ts";
 import { roadProcessor } from "./regionalRoadProcessor";
 
 export type Layer = { layer: number; geometry: BufferGeometry };
@@ -55,12 +56,14 @@ export function streamRoadSectors(
   const pending = new Map<string, AbortController>();
   const retryAt = new Map<string, number>();
   const dispose = (layers: Layer[]) => layers.forEach(({ geometry }) => geometry.dispose());
+  const scene = usesCoastalFrame(manifest) ? coastalScene(signal, loaded, display) : undefined;
   const clear = (key: string) => {
     const old = loaded.get(key);
     if (!old) return;
     display?.(key, []);
     dispose(old);
     loaded.delete(key);
+    scene?.invalidate();
   };
   let wanted = new Set<string>();
   async function compose(key: string) {
@@ -78,6 +81,7 @@ export function streamRoadSectors(
     }
     const old = loaded.get(key);
     loaded.set(key, layers);
+    scene?.invalidate();
     display?.(key, layers);
     if (old) dispose(old);
   }
@@ -125,6 +129,7 @@ export function streamRoadSectors(
       for (const [digest, request] of pending) if (!wanted.has(digest)) request.abort();
       for (const digest of retryAt.keys()) if (!wanted.has(digest)) retryAt.delete(digest);
       const now = performance.now();
+      scene?.tick(x, z, now);
       for (const digest of wanted) {
         if (pending.size >= 4) break;
         if (raw.has(digest) || pending.has(digest) || (retryAt.get(digest) ?? 0) > now) continue;
@@ -133,7 +138,11 @@ export function streamRoadSectors(
         void load(digest, request);
       }
     },
-    layers(): Iterable<Layer[]> { return loaded.values(); },
+    *layers(): Iterable<Layer[]> {
+      const surroundings = scene?.current();
+      if (surroundings?.length) yield surroundings;
+      yield* loaded.values();
+    },
     ready(x: number, z: number) {
       if (signal.aborted || !Number.isFinite(x) || !Number.isFinite(z)) return false;
       // Sector bounds cover the authored mesh and can extend beyond its 160 m cell.
