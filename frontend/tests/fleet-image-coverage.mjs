@@ -7,6 +7,7 @@ import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
 import { sharedImages, sharedLayouts } from "../src/assets/fleetImageCatalog.ts";
 import { changedPixels, pairedViews, withOriginalImages } from "../src/assets/fleetImageParity.ts";
+import { preserveXenoLampOrder } from "../src/assets/fleetLampOrder.ts";
 import { roadCatalog } from "../src/vehicles/roadCatalog.ts";
 
 test("shared image catalog covers 76 slots on eight active normalized models", () => {
@@ -243,4 +244,41 @@ test("independent draw-order differences require exact sequence and pixel replay
   assert.throws(() => views.compare(rig, new Map())(0, render([b, a], 1)), /replay changed/);
   assert.throws(() => views.compare(rig, new Map())(0, render([a, b], 1)), /same order/);
   assert.equal(sort, null);
+});
+
+test("Xeno lamp housing waits for its emissive mesh even when the housing texture is warm", async () => {
+  for (const wide of [false, true]) {
+    const id = "review-gr86-zn8-xeno-" + (wide ? "wide" : "rz");
+    const json = { meshes: [], materials: [], textures: [], accessors: [] };
+    for (const [mesh, material, image] of [[21, wide ? 9 : 8, 8], [41, 27, 38]]) {
+      json.meshes[mesh] = { primitives: [{ material, attributes: { POSITION: mesh } }] };
+      json.accessors[mesh] = { count: 3, min: [0, 0, 0], max: [1, 1, 1] };
+      json.materials[material] = { alphaMode: "BLEND", pbrMetallicRoughness: { baseColorTexture: { index: material } } };
+      json.textures[material] = { source: image };
+    }
+    const calls = [], first = Promise.withResolvers();
+    const parser = {
+      json,
+      loadMesh: async i => { calls.push(i); return i; },
+      getDependency(kind, i) {
+        calls.push(kind + i);
+        return kind === "mesh" ? first.promise : Promise.resolve();
+      },
+    };
+    const original = parser.loadMesh;
+    preserveXenoLampOrder(parser, "review-gr86-zn8-pandem-v1");
+    assert.equal(parser.loadMesh, original);
+    json.accessors[41].max[0] = 2;
+    preserveXenoLampOrder(parser, id);
+    assert.equal(parser.loadMesh, original);
+    json.accessors[41].max[0] = 1;
+    preserveXenoLampOrder(parser, id);
+    const housing = parser.loadMesh(41);
+    await nextTurn();
+    assert.deepEqual(calls, ["mesh21", "material27"]);
+    assert.equal(await parser.loadMesh(11), 11);
+    first.resolve(await parser.loadMesh(21));
+    assert.equal(await housing, 41);
+    assert.deepEqual(calls.slice(2), [11, 21, 41]);
+  }
 });

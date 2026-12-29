@@ -1,5 +1,6 @@
 import type { GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 import { ASSET_ROUTE } from "./assetPaths.ts";
+import { preserveXenoLampOrder } from "./fleetLampOrder.ts";
 import { decodeFleetPng } from "./fleetImageCache.ts";
 import { sharedImages, sharedLayouts, type SharedSlot } from "./fleetImageCatalog.ts";
 import { assetReleaseId } from "./runtimeAssets.ts";
@@ -67,6 +68,7 @@ export function installFleetImageReuse(parser: Parser) {
   const images = parser.json.images;
   const layout = sharedLayouts.find(row => images?.length === row.count && images[0]?.bufferView === row.first);
   if (!layout) return;
+  preserveXenoLampOrder(parser, layout.id);
   const load = parser.loadImageSource.bind(parser);
   parser.loadImageSource = async (index, loader) => {
     const slot = layout.slots.find(([image]) => image === index);
