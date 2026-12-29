@@ -76,7 +76,7 @@ export function exteriorReport(doc) {
     rim: /rim(?:s|material)?(?:[^a-z]|$)|alloy|wheel.?face|spoke/i,
     wheel: /wheel|disk|hub/i,
     plate: /(?:manufacturer|licen[cs]e|registration|number|lisence)[ _.-]?plate|(?:^|[ _.:-])plate(?:$|[ ._-])/i,
-    badge: /emblem|badge|logo|crest|nameplate/i,
+    badge: /emblem|badge|logo|crest|name.?plate|wordmark|sponsor|insignia/i,
     prop: /roll.?cage|harness|strut.?bar|gauge.?pod|fire.?extinguisher|spare.?wheel|window.?net/i,
   };
   const parts = Object.fromEntries(Object.keys(tags).map(k=>[k,[]]));

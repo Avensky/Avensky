@@ -29,6 +29,12 @@ jobs:
         if: always()
         working-directory: frontend
         run: node --test --test-concurrency=1 tests/vehicle-browser-loading.test.mjs tests/garage-parked-vehicle.test.mjs tests/heroes-vehicle-loading.test.mjs tests/garage-style-ui.test.mjs tests/vehicle-browse-ui.test.mjs
+      - name: Render synthetic finishes, rolling gear and auxiliary lighting
+        if: always()
+        working-directory: frontend
+        run: |
+          npm install --prefix "$RUNNER_TEMP/fleet-bench" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
+          PLAYWRIGHT_PATH="$RUNNER_TEMP/fleet-bench/node_modules/playwright-core" CHROME_BIN="$(which google-chrome)" node scripts/benchmark-finishes.mjs
       - name: Typecheck
         if: always()
         working-directory: frontend

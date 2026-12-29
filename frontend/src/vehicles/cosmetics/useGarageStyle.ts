@@ -1,4 +1,4 @@
-import { hideBrandMarks } from "./debrand";
+import { prepareRoadFinish } from "./debrand";
 import { useKits } from "../nitrousInventory.ts";
 import { mountLicensePlate } from "./licensePlate";
 import { mountGarageCargo } from "./garageCargo";
@@ -16,7 +16,7 @@ export function useGarageStyle(root: Object3D | undefined, model: string,
   const { wheels, wrap, wrapCrop, rimStyle, rimColor, trunkProp, plateText, plateColor, plateInk } = appearance ?? {};
   const bottleStyle = useKits(s => s[model]?.style);
   useLayoutEffect(() => {
-    if(root)return hideBrandMarks(root);
+    if(root)return prepareRoadFinish(root);
   },[root,model,rig]);
   const plate = useRef<ReturnType<typeof mountLicensePlate>>(undefined);
   useLayoutEffect(() => {

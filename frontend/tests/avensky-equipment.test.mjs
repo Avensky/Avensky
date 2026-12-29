@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, Texture, ShaderLib, Box3, Vector3 } from "three";
 import { liveries, trialDesign, heroDesign } from "../src/vehicles/cosmetics/avenskyFinishes.ts";
 import { applyTrialPaint } from "../src/vehicles/cosmetics/trialFinish.ts";
-import { hideBrandMarks } from "../src/vehicles/cosmetics/debrand.ts";
+import { prepareRoadFinish } from "../src/vehicles/cosmetics/debrand.ts";
 import { mountRallyLamps, rallyBase } from "../src/vehicles/cosmetics/rallyKit.ts";
 import { readRunningGear, installRunningGear, standardGear, wheelSeats } from "../src/vehicles/cosmetics/trialWheels.ts";
 import { fittedWheel } from "../src/vehicles/cosmetics/fittedWheel.ts";
@@ -74,10 +74,30 @@ test("suppress only dedicated badge leaves and preserve the shared grille, gauge
   const parts=["Front Logo","Logo.002","rear_badge","front_grille","logo_holder","badge_light","steering_wheel"].map(name=>{
     const mesh=new Mesh(new BoxGeometry(),material);mesh.name=name;root.add(mesh);return mesh;
   });
-  const release=hideBrandMarks(root);
+  const release=prepareRoadFinish(root);
   assert.deepEqual(parts.map(p=>p.visible),[false,false,false,true,true,true,true]);
   assert.equal(material.visible,true);
   release();assert.ok(parts.every(m=>m.visible));
+});
+
+test("badge masks are local and calibrated rubber retains textured tread and color",()=>{
+  const root=new Group(), slot=new MeshStandardMaterial({name:"MakerBadgeA_Material1",alphaTest:.25});
+  const body=new MeshStandardMaterial({name:"Car Paint"});
+  const rubber=new MeshStandardMaterial({name:"Tire Rubber",map:new Texture(),metalness:.9,roughness:.25});
+  const protectedMesh=new Mesh(new BoxGeometry(),slot);
+  protectedMesh.name="grille support";
+  const old=[body,slot,rubber],panel=new Mesh(new BoxGeometry(),old);
+  root.add(protectedMesh,panel);
+  const release=prepareRoadFinish(root);
+  assert.equal(panel.material[1].visible,false);
+  assert.equal(panel.material[0],body);
+  assert.equal(protectedMesh.material.visible,true);
+  assert.equal(panel.material[2].metalness,0);
+  assert.equal(panel.material[2].map,rubber.map);
+  assert.ok(panel.material[2].roughness>.7);
+  assert.equal(rubber.metalness,.9);
+  release();
+  assert.equal(panel.material,old);
 });
 
 test("a complete four-corner swap keeps hub centers, rolling radii, brake hardware and factory restore",()=>{
