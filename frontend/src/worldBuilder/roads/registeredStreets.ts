@@ -1,3 +1,4 @@
+import { colliderBox } from "../generation/excavation.ts";
 import traces from "./loganGuides.json" with { type: "json" };
 import { emptyLayout, parseLayout, type LayoutGroup, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { terrainPatch, terrainIndices } from "../document/terrainGrid.ts";
@@ -104,6 +105,76 @@ function chunks(item:LayoutObject):LayoutObject[] {
   return out;
 }
 
+// One-way lanes only join at explicit row boundaries in the game's GPS.
+// Split the ACTUAL directed ribbons at their intersections, preserving the
+// surface diagonal and keeping every grade-separated span independent.
+function splitAtJunctions(roads:Parameters<typeof compileBayRoads>[0], sockets: number[][]) {
+  const lanes=roads.flatMap(({section,built})=>section.structure!=="road"?[]:built.lanes.map(lane=>({
+    section, lane, item:built.objects.find(item=>item.id===lane.id)!,
+    cuts:lane.points.slice(1).map(()=>[] as number[]),
+  })));
+  const matched=new Set<number>();
+  for(const [i,a] of lanes.entries())for(const b of lanes.slice(i+1)){
+    if(a.section===b.section)continue;
+    for(let j=0;j<a.cuts.length;j++) for(let k=0;k<b.cuts.length;k++){
+      const p=a.lane.points[j],q=b.lane.points[k];
+      const u=a.lane.points[j+1],v=b.lane.points[k+1];
+      const ax=u[0]-p[0],az=u[2]-p[2],bx=v[0]-q[0],bz=v[2]-q[2];
+      const det=ax*bz-bx*az;
+      if(Math.abs(det)<.00001)continue;
+      const x=q[0]-p[0],z=q[2]-p[2];
+      const t=(x*bz-z*bx)/det, s=(x*az-z*ax)/det;
+      if(t<0||t>1||s<0||s>1)continue;
+      const here=sub(p,u,t),there=sub(q,v,s);
+      const at=sockets.findIndex(([cx,cz])=>Math.hypot(here[0]-cx,here[2]-cz)<12);
+      if(at<0 || Math.abs(here[1]-there[1])>.025)continue;
+      matched.add(at);
+      a.cuts[j].push(t);
+      b.cuts[k].push(s);
+    }
+  }
+  if(matched.size!==sockets.length) throw Error("Review the unconnected at-grade turns.");
+  for(const {lane,item,cuts} of lanes) {
+    const t=item.terrain!;
+    const rows:V3[]=[], points:V3[]=[];
+    for(let j=0;j<cuts.length;j++) {
+      const length=dist(lane.points[j],lane.points[j+1]);
+      let last=0;
+      for(const f of new Set([0,...cuts[j].sort((a,b)=>a-b)])) {
+        if(f>0 && ((f-last)*length<.04 || (1-f)*length<.04))continue;
+        for(const k of [2*j,2*j+1])rows.push(sub(t.points[k],t.points[k+2],f));
+        points.push(sub(lane.points[j],lane.points[j+1],f));
+        last=f;
+      }
+    }
+    t.points=[...rows,...t.points.slice(-2)];
+    lane.points=[...points,lane.points.at(-1)!];
+  }
+}
+
+// Keep the physical road and GPS mesh independent of the support objects.
+// Test the whole distance to each cross street, including between its knots.
+function bridgeSupports(section:BaySection, roads:BaySection[]) {
+  const result:LayoutObject[]=[];
+  const guide=section.guide;
+  const blocked=(p:V3)=>roads.some(road=>road.structure==="road" && road.guide.slice(1).some((q,j)=>{
+    const a=road.guide[j],dx=q[0]-a[0],dz=q[2]-a[2];
+    const t=((p[0]-a[0])*dx+(p[2]-a[2])*dz)/(dx*dx+dz*dz);
+    return dist(p,sub(a,q,Math.max(0,Math.min(1,t))))<16;
+  }));
+  for(let i=0;i<guide.length;i++) {
+    if(i%9 && i!==guide.length-1)continue;
+    const p=guide[i], [x,y,z]=p;
+    if(blocked(p))continue;
+    const a=guide[Math.max(0,i-1)],b=guide[Math.min(i+1,guide.length-1)];
+    const yaw=Math.atan2(b[0]-a[0],b[2]-a[2])*180/Math.PI;
+    const base=Math.min(-1,coastHeight(x,z)-1);
+    result.push(colliderBox(section.id+"-pier-"+i,"bridge-pier",[x,base,z],[4,y-base-1.2,3.8],"#879399",yaw),
+      colliderBox(section.id+"-cap-"+i,"bridge-cap",[x,y-1.2,z],[17,1.1,3.8],"#647985",yaw));
+  }
+  return result;
+}
+
 export function buildRegisteredStreets(recipe:StreetRecipe=streetDefaults) {
   if(!Array.isArray(recipe.fourLanes) || recipe.fourLanes.some(name=>!traces.some(t=>!t.deck && t.name===name)) ||
     typeof recipe.stops!=="boolean" || typeof recipe.lights!=="boolean" || !["district","bridge"].includes(recipe.spawn)) {
@@ -118,7 +189,8 @@ export function buildRegisteredStreets(recipe:StreetRecipe=streetDefaults) {
     if(!owners.has(key)) owners.set(key,new Set());
     owners.get(key)!.add(line.name);
   }
-  const junctions=Array.from(owners.values()).filter(names=>names.size>1).length;
+  const sockets=Array.from(owners).filter(([,names])=>names.size>1).map(([k])=>k.split(",").map(Number));
+  const junctions=sockets.length;
   const parts:LayoutObject[]=[...land.pieces], groups:LayoutGroup[]=[];
   const starts:NonNullable<ReturnType<typeof emptyLayout>["spawns"]>=[];
   const audit:{name:string;profile:string;metres:number;lanes:number;grade:number;crossings:number}[]=[];
@@ -129,6 +201,13 @@ export function buildRegisteredStreets(recipe:StreetRecipe=streetDefaults) {
     const {guide,stations,length}=roadGuide(trace,recipe.crest);
     const knots=deck?[]:trace.points.flatMap((p,i)=>(owners.get(p.join(","))!.size>1?[i]:[]));
     const section:BaySection={id,profile,source:source+" / "+name,structure:deck?"span":"road",guide};
+    // A trace ending at a junction ends at its centre. Complete the
+    // crossing apron so the far lane can be reached in either direction.
+    if(!deck) {
+      const extend=(a:V3,b:V3)=>sub(a,b,-8/dist(a,b));
+      section.guide=[...(knots.includes(0)?[extend(guide[0],guide[1])]:[]),...guide,
+        ...(knots.includes(guide.length-1)?[extend(guide.at(-1)!,guide.at(-2)!)]:[])];
+    }
     const built=generateBayRoad(section);
     if(!deck) {
       // Keep the through surface and lane graph continuous. Intersections
@@ -162,14 +241,11 @@ export function buildRegisteredStreets(recipe:StreetRecipe=streetDefaults) {
         if(o.terrain.traffic)fit.terrain!.traffic=o.terrain.traffic;
         o.position=fit.position; o.size=fit.size; o.terrain=fit.terrain;
       }
-      for(const p of guide) p[1]=land.y(p[0],p[2]);
+      for(const p of section.guide) p[1]=land.y(p[0],p[2]);
     }
     const grade=Math.max(...guide.slice(1).map((p,i)=>Math.abs(p[1]-guide[i][1])/dist(p,guide[i])));
     if(grade>.06)throw Error(name+" exceeds the 6% draft grade limit.");
-    const items=built.objects.flatMap(chunks);
-    for(const o of items) o.name=name+" · "+o.name;
-    parts.push(...items);
-    groups.push({id,name,kind:"district",parentId:null,objectIds:items.map(o=>o.id)});
+
     const spec=bayLaneProfiles[profile];
     if(built.lanes.length!==spec.forward+spec.backward)throw Error(name+" has missing lanes.");
     audit.push({name,profile,metres:Math.round(length),lanes:built.lanes.length,grade,crossings:knots.length});
@@ -187,6 +263,20 @@ export function buildRegisteredStreets(recipe:StreetRecipe=streetDefaults) {
     }
     return {section,built};
   });
+  splitAtJunctions(roads,sockets);
+  for(const [i,{section,built}] of roads.entries()) {
+    const items=built.objects.flatMap(chunks);
+    if(section.structure==="span")items.push(...bridgeSupports(section,roads.map(r=>r.section)));
+    const name=traces[i].name;
+    for(const o of items){
+      if(o.solid) o.name=name+" · "+o.name;
+      // Cut serialization overhead below the transport limit without
+      // moving tyre surfaces by more than a tenth of a millimetre.
+      for(const values of [o.position,o.size])for(let k=0;k<3;k++)values[k]=+values[k].toFixed(4);
+    }
+    parts.push(...items);
+    groups.push({id:section.id,name,kind:"district",parentId:null,objectIds:items.map(o=>o.id)});
+  }
   const sector=compileBayRoads(roads,land.ground);
   const layout=parseLayout({...emptyLayout("binational_practice"),title:"Barrio Logan and Coronado Bridge",ground:false,
     repeat:false,objects:parts,spawns:starts,groups});

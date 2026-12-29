@@ -1,16 +1,19 @@
+import trace from "../../worldBuilder/roads/strandTrace.json" with { type: "json" };
 import guides from "../../worldBuilder/roads/loganGuides.json" with { type: "json" };
 import { cityFit, type CityPoint } from "./cityChart.ts";
 
 // 2025 Census TIGER/Line centerlines in the native 1:1 frame. Each source
 // part starts a new path. Neither crossings nor name matches create turns.
-export const referenceNames = [...new Set(guides.map(g => g.name))].sort();
-const parts = guides.map(g => ({
+const strand={name:"Silver Strand",points:trace,deck:false};
+const all=[...guides,strand];
+export const referenceNames = [...new Set(all.map(g => g.name))].sort();
+const parts = all.map(g => ({
   ...g, d: "M" + g.points.map(([x, z]) => x + " " + z).join("L"),
 }));
 
 export function streetReference(name: string, aspect: number) {
-  const lines = name === "district" ? parts.filter(p => !p.deck)
-    : name ? parts.filter(p => p.name === name) : parts;
+  const lines = name === "district" ? parts.filter(p => !p.deck && p.name!==strand.name)
+    : name ? parts.filter(p => p.name === name) : parts.filter(p=>p.name!==strand.name);
   if (!lines.length) return null;
   let west = Infinity, north = Infinity, east = -Infinity, south = -Infinity;
   for (const line of lines) for (const [x,z] of line.points) {

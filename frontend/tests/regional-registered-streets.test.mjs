@@ -16,6 +16,9 @@ test("registered TIGER streets make one graded district with a separate five-lan
   assert.ok(audit.slice(0,-1).every(row=>row.crossings===4));
   const bridge=audit.at(-1);
   assert.equal(bridge.lanes,5);
+  const piers=layout.objects.filter(o=>o.piece==="bridge-pier");
+  assert.ok(piers.length>=20);
+  assert.ok(piers.every(p=>p.solid && p.position[1]<0));
   assert.equal(bridge.crossings,0);
   assert.ok(bridge.metres>2300 && bridge.metres<3000);
   assert.ok(sections.at(-1).guide.every(p=>p[1]>=10.99));
@@ -24,7 +27,9 @@ test("registered TIGER streets make one graded district with a separate five-lan
   assert.ok(layout.objects.every(o=>Math.max(...o.size)<=512));
   const map=buildDrivingMap(layout.objects);
   const road=lane=>lane.road.split("-")[1];
-  assert.ok(map.lanes.some(l=>l.next.some(i=>road(l)!==road(map.lanes[i]))),"at-grade turns");
+  const joins = new Set(map.lanes.flatMap(l=>l.next.filter(i=>road(l)!==road(map.lanes[i]))
+    .map(i=>[road(l),road(map.lanes[i])].sort().join("-"))));
+  assert.equal(joins.size,16,"GPS must reach every cross street at grade");
   for(const l of map.lanes) for(const i of l.next){
     assert.equal(road(l)==="r8",road(map.lanes[i])==="r8","no false bridge turn");
   }
