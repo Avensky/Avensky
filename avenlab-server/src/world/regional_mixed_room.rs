@@ -16,6 +16,8 @@ use std::{
     sync::Arc,
 };
 
+mod palm;
+
 type Keys = BTreeSet<Key>;
 type Result<T> = std::result::Result<T, String>;
 const FRAME: [f64; 2] = [484724.3651178514, -3619815.3866035114];
@@ -309,7 +311,7 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
     }
     let groups = InteractionGroups::new(Group::GROUP_1, Group::GROUP_2);
     let bytes = pinned(dir, "collision.bin", &m.collision_sha256, 192 << 20)?;
-    let catalog = Catalog::decode_paged(
+    let mut catalog = Catalog::decode_paged(
         &bytes,
         digest(&m.collision_sha256)?,
         groups,
@@ -321,6 +323,9 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
         return Err("Native mixed frame mismatch".into());
     }
     drop(bytes);
+    if race && approved == POINT_LOMA_MANIFEST {
+        palm::install(&mut catalog)?;
+    }
     let tiles = catalog.tile_count();
     let mut world = PhysicsWorld::from_editor_document(file).map_err(|e| e.to_string())?;
     // Count the actual static geometry (a primitive consumes one inventory
@@ -411,6 +416,7 @@ impl MixedRoom {
         if self.race && !self.halted {
             receipt["civic_stops"] = json!(self.stops);
             if self.manifest == POINT_LOMA_MANIFEST {
+                receipt["exit_5a"] = json!(true);
                 receipt["point_loma_start"] = json!([POINT_LOMA_GRID[0], POINT_LOMA_GRID[2]]);
             }
         }
@@ -458,17 +464,26 @@ impl MixedRoom {
     pub(crate) fn spawn_point_loma(
         &mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str,
     ) -> Result<RigidBodyHandle> {
-        // Just before Nimitz / Chatsworth, only on this verified collision revision.
+        self.spawn_staging_grid(w, id, model, team, POINT_LOMA_GRID)
+    }
+    pub(crate) fn spawn_exit_5a(
+        &mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str, inside: bool,
+    ) -> Result<RigidBodyHandle> {
+        self.spawn_staging_grid(w, id, model, team, palm::grid(inside))
+    }
+    fn spawn_staging_grid(
+        &mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str, grid: [f32; 4],
+    ) -> Result<RigidBodyHandle> {
+        // Only a named start on the verified collision revision.
         if !self.race || self.manifest != POINT_LOMA_MANIFEST || self.halted
             || model != "brz" || !w.vehicles.is_empty() || w.active_map_id() != Some("binational_practice")
             || !self.valid_structures(w)
         {
-            return Err("Point Loma needs the pinned race room with an empty grid.".into());
+            return Err("This start needs the pinned race room with an empty grid.".into());
         }
         let config = crate::vehicle_setup::config_for_vehicle(model).ok_or("Unknown vehicle.")?;
-        let grid = POINT_LOMA_GRID;
         let mut wanted = self.pins.clone();
-        wanted.extend(race_pages(grid[0], grid[2], 0., 0.).ok_or("Invalid Point Loma grid.")?);
+        wanted.extend(race_pages(grid[0], grid[2], 0., 0.).ok_or("Invalid staging grid.")?);
         // Normal residency takes over before the first physics step, including on reset.
         self.swap(w, &wanted)?;
         w.spawn_vehicle_at_site(id.into(), model, team, config, None, Some(grid))

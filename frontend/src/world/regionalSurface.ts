@@ -20,6 +20,21 @@ const pointLoma = {
   visual: "0b2c2a0b49d2c9f16e51b81ac9253af395b55d3d4f565cdb4df15f25ec5693af",
 };
 
+// Keep the native overlay out of untrusted, decoded manifest fields. A
+// receipt is required even if a cached sector also exists in an older room.
+export const palmInstallations = new WeakSet<SurfaceManifest>();
+export function bindPalmInstallation(manifest: SurfaceManifest, receipt: Record<string, unknown>) {
+  const native = receipt.native as Record<string, unknown> | undefined;
+  const active = native?.exit_5a === true && native.halted === false
+    && native.source === "regional_mixed" && manifest.map_revision === pointLoma.revision
+    && manifest.manifest_sha256 === pointLoma.manifest && native.manifest_sha256 === pointLoma.manifest
+    && manifest.collision_sha256 === pointLoma.collision && native.collision_sha256 === pointLoma.collision;
+  if (palmInstallations.has(manifest) === active) return manifest;
+  const selected = { ...manifest };
+  if (active) palmInstallations.add(selected);
+  return selected;
+}
+
 // The estimates use the 1:1 coastal frame only. A matching public map
 // ID by itself is insufficient to position the shoreline.
 export function usesCoastalFrame(manifest: SurfaceManifest) {

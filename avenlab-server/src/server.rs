@@ -35,7 +35,7 @@ tokio::task_local! {
 enum GarageStart {
     Team,
     Home,
-    PointLoma,
+    Grid(SpawnSite),
 }
 
 pub struct Server {
@@ -576,7 +576,13 @@ impl Server {
             return self.spawn_with_ride(player, map, vehicle, departure, request.get("ride")).await;
         };
         // A named diagnostic on a frozen installation. No coordinates or ride overrides.
-        if grid.as_str() != Some("point-loma") || !self.private_staging
+        let site = match grid.as_str() {
+            Some("point-loma") => SpawnSite::PointLoma,
+            Some("exit-5a-inside") => SpawnSite::Exit5a { inside: true },
+            Some("exit-5a-outside") => SpawnSite::Exit5a { inside: false },
+            _ => return Err("Invalid staging grid request.".into()),
+        };
+        if !self.private_staging
             || request["mode"].as_str() != Some("sandbox") || map != "binational_practice"
             || vehicle != "brz" || departure.is_none_or(str::is_empty)
             || request.as_object().is_none_or(|fields| fields.keys().any(|key|
@@ -584,17 +590,17 @@ impl Server {
         {
             return Err("Invalid staging grid request.".into());
         }
-        self.spawn_from_garage(player, map, vehicle, departure, None, GarageStart::PointLoma).await
+        self.spawn_from_garage(player, map, vehicle, departure, None, GarageStart::Grid(site)).await
     }
     async fn spawn_from_garage(&self, player: &str, map: &str, vehicle: &str, departure: Option<&str>,
         ride: Option<&Value>, start: GarageStart) -> Result<(), String> {
-        let point_loma_grid = matches!(start, GarageStart::PointLoma);
+        let diagnostic = matches!(start, GarageStart::Grid(_));
         let map = installed_map_id(map);
         let _operation = self.operations.lock().await;
         let current = {
             let clients = self.connections.lock().await;
             let client = clients.get(player).ok_or("The connection closed.")?;
-            if point_loma_grid && (client.staging_session.is_none() || client.profile_id.is_none() || client.world_id.is_none()) {
+            if diagnostic && (client.staging_session.is_none() || client.profile_id.is_none() || client.world_id.is_none()) {
                 return Err("Join the staging main world from a signed-in garage first.".into());
             }
             if departure.is_some() && client.garage_departure.as_deref() != departure {
@@ -604,9 +610,9 @@ impl Server {
         };
         if let Some(world_id) = current {
             let data=self.data.lock().await;
-            if point_loma_grid && (data.regional_entry() != Some(world_id) || data.authored.main_world != Some(world_id)
+            if diagnostic && (data.regional_entry() != Some(world_id) || data.authored.main_world != Some(world_id)
                 || !data.worlds.get(&world_id).is_some_and(|w| w.mode.is_none() && w.map == map)) {
-                return Err("Point Loma requires regional Free Drive as the main world.".into());
+                return Err("The staging grid requires regional Free Drive as the main world.".into());
             }
             let matches=data.worlds.get(&world_id).is_some_and(|world|world.map==map ||
                 (map=="streaming_endless_city" && world.mode.is_some_and(|m|m.bucket()==0) &&
@@ -699,11 +705,11 @@ impl Server {
             if let Some(value) = ride { c = crate::vehicle_tuning::practice_ride(vehicle, c, value)?; }
             Some(c)
         } else { None };
-        if point_loma_grid {
+        if let GarageStart::Grid(site) = start {
             if !initial || !practice || current != Some(room.game.room_id) || !room.game.clients.contains_key(player) {
-                return Err("Point Loma requires a fresh Free Drive departure.".into());
+                return Err("The staging grid requires a fresh Free Drive departure.".into());
             }
-            room.spawn_for_departure(player, vehicle, SpawnSite::PointLoma)?;
+            room.spawn_for_departure(player, vehicle, site)?;
         } else if matches!(start, GarageStart::Home) && initial && practice && room.mixed_live.is_some()
             && current == Some(room.game.room_id) && room.game.clients.contains_key(player)
             && let Some(actor) = profile.as_deref()

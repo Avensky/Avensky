@@ -238,6 +238,37 @@ impl Catalog {
     pub(crate) fn frame(&self) -> [f64;2] { self.frame }
     pub(crate) fn tile_count(&self) -> usize { self.tiles.len() }
 
+    // Transform verified, paged geometry before any mesh is cooked. Every
+    // shared vertex uses the same mapping, including adjoining dirt. Register
+    // any crossed east/west boundaries as residency dependencies so the old
+    // owner is present before a wheel can reach its extended triangle.
+    pub(crate) fn widen_road_x(&mut self, bounds: [f64; 4], map: impl Fn(f64, f64) -> f64) -> Result<()> {
+        let [west, north, east, south] = bounds;
+        let mut affected = Set::new();
+        for (&key, tile) in &mut self.tiles {
+            let left = key.0 as f64 - self.frame[0];
+            let top = -(key.1 as f64) - self.frame[1];
+            if left + 20. < west || left - 10. > east || top + 20. < north || top - 10. > south { continue; }
+            for layer in &mut tile.colliders {
+                let TileMesh::Indexed(mesh) = layer else { return Err("expected paged mesh") };
+                for p in &mut mesh.points {
+                    let x = map(p.x.into(), p.z.into()) as f32;
+                    if x == p.x { continue; }
+                    if !x.is_finite() || (p.x - x).abs() > 5. { return Err("invalid widening"); }
+                    p.x = x;
+                    if (x as f64) < left { affected.insert(((key.0-10, key.1), key)); }
+                    if x as f64 > left + 10. { affected.insert(((key.0+10, key.1), key)); }
+                }
+            }
+        }
+        for (adjacent, owner) in affected {
+            if self.tiles.contains_key(&adjacent) {
+                self.owners.entry(adjacent).or_default().insert(owner);
+            }
+        }
+        Ok(())
+    }
+
     // Match a civic frontage to an actual road triangle near its elevation.
     // The overlay also contains sites beyond the installed street network.
     // Never send those sites to GPS or refuel a driver on a different deck.
