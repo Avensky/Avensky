@@ -24,6 +24,17 @@ two shoulder series for the Palm link. The same cuts produce the solid lanes,
 non-driving shoulders, navigation guides and grade-following paint. Preserve
 manual custom sections as studies until their lane inventory is confirmed.
 
+Use `buildBaySector` in `frontend/src/worldBuilder/roads/baySector.ts`
+to export registered pieces. Give each section its source, profile, structure
+and guide. Check the available width at every station for retained pavement.
+The output pairs the AVSURF01 visual road mesh with AVMARK01 paint, the
+matching triangle list for collision authoring and directed lane paths.
+The preflight samples the ground every two metres along each lane and shoulder,
+allowing 35 cm below the road and 2 mm above for numerical tolerance. A deck
+with earth within 1 m fails the initial fill check. These are provisional
+game tolerances. Clearances for vehicles underneath still need a separate
+check with the lower road and the full bridge structure.
+
 The private installed package predates this generator. It contains sparse
 pavement and optional marking layers. Its width-based display estimates cannot
 prove lane count. Compare the native pavement and collision with the generated

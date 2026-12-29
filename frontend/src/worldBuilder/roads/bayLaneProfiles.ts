@@ -9,6 +9,9 @@ export const bayLaneProfiles = {
   i5Link:      { ...divided, forward: 3, width: 17.9, shoulder: null },
   i5Auxiliary: { ...divided, forward: 6, width: 27.9, shoulder: 3 },
   i5Taper:     { ...divided, forward: 5, width: 24.25, shoulder: 3 },
+  // Palm R4 flyover only. Keep both shoulders explicit at each station.
+  // Its two lanes say nothing about the Palm through-road or other ramps.
+  palmNorthFlyover: { ...divided, forward: 2, width: null, shoulder: null },
   sr54Through: { ...divided, forward: 4, width: 20.6, shoulder: 3 },
   sr54Feed:    { ...divided, forward: 2, width: 13.3, shoulder: 3 },
   sr54Taper:   { ...divided, forward: 3, width: 16.95, shoulder: 3 },
@@ -27,6 +30,7 @@ export type BayLaneProfile = (typeof bayLaneProfiles)[keyof typeof bayLaneProfil
 export function bayLaneFit(profile: BayLaneProfile, width: number) {
   if (!Number.isFinite(width) || width <= 0) return "invalid";
   const lanes = (profile.forward + profile.backward) * profile.laneWidth;
-  if (width < lanes) return "too-narrow";
+  if (width < lanes + profile.median) return "too-narrow";
+  if (profile.width === null) return "check-shoulders";
   return width < profile.width ? "below-nominal" : "fits";
 }
