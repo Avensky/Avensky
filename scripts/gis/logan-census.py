@@ -13,7 +13,7 @@ BASE = "tl_2025_06073_edges"
 WEST, SOUTH, EAST, NORTH = -117.17, 32.682, -117.123, 32.707
 
 
-def streets(archive):
+def streets(archive, county=False):
     with zipfile.ZipFile(archive) as data:
         db = data.read(BASE + ".dbf")
         shapes = data.read(BASE + ".shp")
@@ -38,19 +38,19 @@ def streets(archive):
         if words < 22:
             continue
         xmin, ymin, xmax, ymax, n, length = struct.unpack_from("<ddddII", shapes, start+4)
-        if xmax < WEST or xmin > EAST or ymax < SOUTH or ymin > NORTH:
+        if not county and (xmax < WEST or xmin > EAST or ymax < SOUTH or ymin > NORTH):
             continue
         row = db[offset+i*size:offset+(i+1)*size]
         def read(key):
             return row[slice(*cols[key])].strip().decode("utf-8", errors="replace")
         kind, name = read("MTFCC"), read("FULLNAME")
-        if kind not in ("S1100", "S1200", "S1400", "S1630", "S1640"):
+        if kind not in ("S1100", "S1200", "S1400", "S1630", "S1640", "H3010", "H3020"):
             continue
         if n != 1 or 48 + length*16 != words*2 or length < 2:
             raise ValueError("Review multipart geometry before import")
         points = [[round(v, 6) for v in xy] for xy in struct.iter_unpack("<dd", shapes[start+48:pos])]
         x, y = points[length // 2]
-        if x < -117.149 or y < 32.691:
+        if not county and (x < -117.149 or y < 32.691):
             if kind == "S1400" and not ("75" in name or "Br" in name):
                 continue
         yield [int(read("TLID")), name, kind, points]
