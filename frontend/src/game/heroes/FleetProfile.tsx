@@ -1,4 +1,3 @@
-import { isCoastTrial } from "../../vehicles/coastTrials";
 import {useTrialPortraitKey} from "../../vehicles/cosmetics/useTrialPaint";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { roadMetadata } from "../../vehicles/stagingTestVehicles";
@@ -72,7 +71,7 @@ export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {
   // The private atlas predates the six editions. Use the neutral profile
   // until this player's finish has been rendered by the garage.
   const row = roadMetadata.get(craft.id);
-  if (!portrait && (row?.make === "Avensky" || isCoastTrial(craft.id))) return <FleetProfile craft={craft}/>;
+  if (!portrait && row?.make === "Avensky") return <FleetProfile craft={craft}/>;
   const slot = row?.index;
   if (!portrait && slot !== undefined) {
     const atlas = "/textures/vehicles/normalized-portraits.webp";
