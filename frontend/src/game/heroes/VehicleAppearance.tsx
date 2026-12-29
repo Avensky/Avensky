@@ -292,7 +292,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
               <div className="sample-grid" role="group" aria-label="Coast 86 body and rim colors" data-controller-row data-controller-columns="3">
                 {coastFinishes.map(pair => <GameButton key={pair.name} variant="custom" className="look-sample"
                   data-coast-finish={pair.name} aria-pressed={matchesCoastFinish(current, pair)} disabled={!canSave}
-                  onPress={()=>preview(coastFinishPatch(current, pair))}>
+                  onPress={()=>preview(coastFinishPatch(appearance, pair))}>
                   <i aria-hidden="true" style={{background:`linear-gradient(115deg, ${pair.body} 65%, ${pair.rim} 65%)`}}/>
                   <span>{pair.name}</span>{matchesCoastFinish(appearance, pair) && <Tick/>}
                 </GameButton>)}

@@ -16,13 +16,15 @@ export function matchesCoastFinish(look: HeroAppearance, pair: Pair) {
     : look.rimColor?.toLowerCase() === pair.rim);
 }
 
-export function coastFinishPatch(look: HeroAppearance, pair: Pair): Partial<HeroAppearance> {
+export function coastFinishPatch(applied: HeroAppearance, pair: Pair): Partial<HeroAppearance> {
   // Like a custom paint chip, exit the collection skin. Fitted wheels use
   // separate face colors, so leave their fallback rim color untouched.
   const paint = { body: pair.body, skin: "factory" };
-  const { wheels } = look;
+  // Work from the applied axles on every preview. Re-selecting the saved
+  // pair must restore the same reference for the garage dirty check.
+  const { wheels } = applied;
   if (!wheels) return { ...paint, rimColor: pair.rim };
-  if (wheels.front.face === pair.rim && wheels.rear.face === pair.rim) return paint;
+  if (wheels.front.face === pair.rim && wheels.rear.face === pair.rim) return { ...paint, wheels };
   return { ...paint, wheels: {
     front: { ...wheels.front, face: pair.rim },
     rear: { ...wheels.rear, face: pair.rim },

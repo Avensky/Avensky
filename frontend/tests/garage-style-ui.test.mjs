@@ -389,6 +389,31 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     await apply();
     await settle();
     assert.deepEqual(requests.at(-1).appearance, heroAppearanceForSave(FACTORY_APPEARANCE));
+
+    // Open a fresh workshop with a saved, staggered custom wheel setup.
+    const staggered = {...fitted, ...coastFinishPatch(fitted, coastFinishes[1])};
+    await act(async () => root.render(null));
+    cache.getState().adopt('alice', 'brz', {brz:staggered});
+    await act(async () => root.render(h(HeroWorkshop)));
+    await choose('brz');
+    assert.deepEqual(draft(), staggered);
+    await click('[data-look="color"]');
+    await click('[data-palette="custom"]');
+    const savedCount = requests.length;
+    await click('[data-coast-finish="Modern"]');
+    assert.equal(draft().wheels.rear.face, '#798189');
+    await click('[data-coast-finish="Classic"]');
+    assert.deepEqual(draft(), staggered);
+    assert.equal(get('.look-commit [role=button]:last-child').getAttribute('aria-disabled'), 'true',
+      'returning to the saved pair disables Apply');
+    await settle();
+    assert.equal(requests.length, savedCount);
+    await click('[data-coast-finish="Vintage"]');
+    await apply();
+    await settle();
+    const vintage = {...staggered, ...coastFinishPatch(staggered, coastFinishes[2])};
+    assert.equal(requests.length, savedCount + 1);
+    assert.deepEqual(requests.at(-1).appearance, heroAppearanceForSave(vintage, 'brz'));
   } finally {
     if (root) await act(async () => root.unmount());
     await server?.close();
