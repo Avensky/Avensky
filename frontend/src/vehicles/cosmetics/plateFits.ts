@@ -5,6 +5,7 @@ type Face = {
   x: number; y: number; z: number; width: number; height: number;
   slope: number; profile?: readonly number[];
   adapterDrop?: number;
+  adapterDepth?: number;
 };
 function face(x: number, y: number, z: number, width: number, height: number,
   slope = 0, profile?: readonly number[]): Face {
@@ -33,7 +34,8 @@ const fits: Record<string, ReturnType<typeof holder>[]> = {
     // Seat the taller face below the tailgate lip. Leave the original
     // artwork mask in its own recess and follow the slope on the adapter.
     { ...face(0, -78, -2063, 509, 93, .456), adapterDrop: 24 },
-    face(0, -462, 2120, 508, 104, 0, [0, -1, -4, -7, -11, -16, -22, -30, -37]))],
+    // Extend the front bracket beyond the lower bumper return.
+    { ...face(0, -462, 2120, 508, 104, 0, [0, -1, -4, -7, -11, -16, -22, -30, -37]), adapterDepth: 18 })],
   fortuner: [
     holder("BODYWORK_GEO_14", 381, 1038, face(9, 58, -2320, 462, 110)),
     holder("TRIM_GEO_7", 21, 66, face(0, -395, 2402.5, 462, 111)),
@@ -64,6 +66,6 @@ export function registrationFace(holder: Face): Face {
   const side = Math.sign(holder.z);
   const crown = Math.max(0, ...(holder.profile ?? []).map(d => side * d));
   const drop = holder.adapterDrop ?? 0;
-  return face(holder.x, holder.y - drop, holder.z - holder.slope * drop + side * (crown + 3),
+  return face(holder.x, holder.y - drop, holder.z - holder.slope * drop + side * (crown + 3 + (holder.adapterDepth ?? 0)),
     plateSizeMm.width, plateSizeMm.height / Math.hypot(1, holder.slope), holder.slope);
 }

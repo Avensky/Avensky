@@ -95,14 +95,18 @@ test("full coupe fits all corners, restores geometry and keeps lights, UVs and p
   car.dispose();
 });
 
-for(const profile of ["factory","base","wide"]) test(profile+" coupe steering, camber and suspension travel",async t=>{
+for(const [label,profile] of [
+  ["factory",undefined],["base",coastBuilds.base],["wide",coastBuilds.wide],
+  ["base with track trim",{...coastBuilds.wide,coupeBody:"base"}],
+  ["wide with stock trim",{coupeBody:"wide"}],
+]) test(label+" coupe steering, camber and suspension travel",async t=>{
   const scene=await coupe(t);
   if (!scene) return;
   checkWheelClearance(scene,"brz",root=>{
     const kit=mountBodyKit(root,"brz");
     const original=root.getObjectByName(arches[0]).geometry;
-    kit.update(coastBuilds[profile]);
-    assert.equal(original===root.getObjectByName(arches[0]).geometry,profile==="factory","test the installed width");
+    kit.update(profile);
+    assert.equal(original===root.getObjectByName(arches[0]).geometry,!profile,"test the installed width");
     return kit.dispose;
   });
 });

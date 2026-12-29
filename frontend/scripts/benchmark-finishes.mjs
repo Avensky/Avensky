@@ -35,7 +35,8 @@ try {
   if(coupe) {
     assert.equal(stats.contextError,0);
     assert.equal(stats.views.length,2);
-    assert.ok(stats.drawCounts.every(c=>c>0));
+    assert.deepEqual(stats.diagnostics.missing,[]);
+    assert.ok(stats.drawCounts.length===1 && stats.drawCounts[0]>0,"width and kit must preserve draw count");
     for(const v of stats.views) {
       assert.ok(v.base>100 && v.wide>100 && v.trim>20 && v.build>200,"visible changes in each view");
       assert.equal(v.reset,0,"factory reset must restore the image");

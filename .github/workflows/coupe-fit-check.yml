@@ -40,3 +40,13 @@ jobs:
           AVENSKY_BRZ_GLB: public/models/vehicles/land/sports-cars/brz/model.glb
         run: |
           node --test --test-concurrency=1 --test-name-pattern="^brz (body|registration|swaps)|^installed BRZ|^BRZ side|^FR-S keeps" tests/garage-panel-body-kits.test.mjs tests/garage-panel-hood.test.mjs tests/garage-plates.test.mjs tests/brz-fleet-windows.test.mjs tests/brz-doors.test.mjs tests/brz-wheel-pivot.test.mjs
+      - name: Check seated drivers, pedal travel and sightlines with the existing rigs
+        if: always()
+        env:
+          AVENSKY_BRZ_GLB: public/models/vehicles/land/sports-cars/brz/model.glb
+          AVENSKY_HERO_GLB: public/models/characters/villagers/villager-female/villager-female.portrait.glb
+          AVENSKY_ROOK_GLB: public/models/characters/villagers/villager-male/villager-male.glb
+        run: |
+          git lfs pull --include="frontend/$AVENSKY_HERO_GLB,frontend/$AVENSKY_ROOK_GLB" --exclude=""
+          cd frontend
+          node --test --test-concurrency=1 tests/local-hero-seat.test.mjs tests/brz-rook-clearance.test.mjs tests/brz-pedal-geometry.test.mjs tests/brz-gauge-clearance.test.mjs
