@@ -106,7 +106,7 @@ async fn regional_strand_offroad_normal_entry() {
 // room and calls its scheduler, not a test-installed collision exchange.
 #[tokio::test]
 async fn regional_strand_live_normal_entry() {
-    {
+    for (lead, other) in [(("gt86", "v1"), ("frs", "v2")), (("frs", "v2"), ("gt86", "v1"))] {
         let mut s = server(3, 8);
         s.private_staging = true;
         let entry = {
@@ -116,7 +116,10 @@ async fn regional_strand_live_normal_entry() {
         };
         let (a, _, _) = client(&s, "Streamed driver A").await;
         let (b, _, _) = client(&s, "Streamed driver B").await;
-        for id in [&a,&b] {
+        let looks = [(&a, lead), (&b, other)];
+        for (id, (base, kit)) in looks {
+            s.handle(id, json!({"action":"hero_loadout_save","hero":"brz","make_default":false,
+                "appearance":{"coast_base":base,"coast_kit":kit}})).await.unwrap();
             s.handle(id,json!({"action":"world_join","world_id":entry})).await.unwrap();
             s.spawn(id,"binational_practice","brz").await.unwrap();
         }
@@ -124,6 +127,15 @@ async fn regional_strand_live_normal_entry() {
         assert!(Arc::ptr_eq(&shared,&s.runtime(&b).await.unwrap()));
         let mut room=shared.lock().await;
         assert!(room.hub.is_none());
+        let check_looks = |room: &crate::world_sessions::WorldRuntime| {
+            for (id, (base, kit)) in looks {
+                let car = &room.game.entities[id];
+                assert_eq!(car.vehicle_id.as_deref(), Some("brz"));
+                assert_eq!(car.appearance.coast_base, base);
+                assert_eq!(car.appearance.coast_kit, kit);
+            }
+        };
+        check_looks(&room);
         let layout=room.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
         assert_eq!(layout.objects.len(),511);
         assert_eq!(layout.objects.iter().filter(|o|o.terrain.is_some() && !o.solid).count(),351);
@@ -156,6 +168,10 @@ async fn regional_strand_live_normal_entry() {
             if reached && speed<0.2 { stopped=true; break; }
         }
         assert!(changed && reached && stopped,"must cross a real resident-window seam under power and brake");
+        check_looks(&room);
+        drop(room);
+        drop(shared);
+        cleanup(s).await;
     }
     // A failed private pack must refuse ordinary admission, not silently
     // replace it with an old map.

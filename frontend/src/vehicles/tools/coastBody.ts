@@ -115,3 +115,18 @@ export function assembleCoast(core: Object3D, modules: Object3D) {
   return { root, wheels, radius, doors, hood, trunk, choose, paint,
     dispose() { for (const material of materials.values()) material.dispose(); } };
 }
+
+/** Share the same physical hinge mapping across the garage, world and delivery check. */
+export function followCoastDoors(doors: ReturnType<typeof assembleCoast>["doors"], stock: Object3D,
+  hinges?: readonly { part: string; pivot: Object3D }[]) {
+  for (const d of doors) {
+    const hinge = hinges?.find(h => (h.part === "door-left" || h.part === "door-right") &&
+      Math.sign(h.pivot.position.x) === d.side);
+    const pivot = hinge?.pivot ?? stock.getObjectByName(d.side > 0 ? "brz-door-left" : "brz-door-right");
+    d.move(pivot?.rotation.y ?? 0);
+  }
+}
+
+export function coastDriverView(camera: string, local: boolean, walking: boolean, selecting: boolean) {
+  return local && !walking && !selecting && camera === "FIRST_PERSON";
+}
