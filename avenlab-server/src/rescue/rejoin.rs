@@ -46,6 +46,32 @@ impl WorldRuntime {
         }
     }
 
+    // Only the signed staging action can request a named development point.
+    // Include retained bodies and spectators in the single-occupant check.
+    pub(crate) fn teleport_palm(&mut self, id: &str, point: &str) -> Result<(), String> {
+        if !self.bay_free_drive() || self.game.clients.len() != 1
+            || self.game.entities.len() != 1 || self.physics.vehicles.len() != 1
+        {
+            return Err("Development points require a solo regional Free Drive.".into());
+        }
+        let car = self.physics.vehicles.get(id).ok_or("Get into your stock BRZ first.")?;
+        if !self.game.entities.get(id).is_some_and(|e|
+            e.vehicle_id.as_deref() == Some("brz") && e.body_handle == car.body)
+            || !self.physics.bodies.contains(car.body) || !self.ready_to_right(id)
+            || self.overturned(id) || self.hub_feet(id).is_some() || self.club.trials.contains_key(id)
+            || self.driver_job(id).is_some() || car.tires.request.is_some() || car.throttle.abs() > 0.05
+        {
+            return Err("Stop your stock BRZ and finish any job or tow first.".into());
+        }
+        let live = self.mixed_live.as_mut().ok_or("Palm Avenue is unavailable.")?;
+        let pose = live.palm_destination(&mut self.physics, id, point)?;
+        // Walkers were excluded above. Preserve fuel, damage, the body handle
+        // and the original reset, and discard the outgoing road and tire state.
+        self.finish_roadside_placement(id, pose, "The development point is blocked.")?;
+        self.send_regional_state(id);
+        Ok(())
+    }
+
     pub(super) fn rejoin_pavement(&mut self, id: &str) -> Result<Value, String> {
         // ready_to_right also excludes carried vehicles, cargo, trailers,
         // yard holds, disabled bodies, fast motion and ride jobs.

@@ -32,6 +32,12 @@ pub(super) fn install(catalog: &mut Catalog) -> Result<()> {
     catalog.widen_road_x([6909., 14120., 7039., 14660.], widen).map_err(str::to_owned)
 }
 
+// Inside approach before the right turn, in the widened lane.
+pub(super) fn signal() -> [f32; 4] {
+    let &[z, x, slope, y, west, east] = PROFILE.iter().find(|p| p[0] == 14620.).expect("Palm signal approach");
+    [(x + 0.5 * (east - west) - 1.825 * slope.hypot(1.)) as f32, y as f32, z as f32, slope.atan() as f32]
+}
+
 pub(super) fn grid(inside: bool) -> [f32; 4] {
     let [z, x, slope, y, ..] = PROFILE[0];
     let offset = if inside { -1.825 } else { 1.825 };

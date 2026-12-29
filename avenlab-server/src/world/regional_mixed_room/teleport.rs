@@ -1,0 +1,124 @@
+//! Named Palm Avenue review points on the signed staging collision release.
+use super::*;
+
+fn sites() -> [(&'static str, &'static str, [f32; 4]); 4] {
+    [
+        ("exit-5a-inside", "Exit 5A · Inside lane", palm::grid(true)),
+        ("exit-5a-outside", "Exit 5A · Outside lane", palm::grid(false)),
+        ("palm-signal", "Palm Avenue · Signal approach", palm::signal()),
+        // Keep the complete stationary window north of the southern tile seam.
+        ("palm-east", "Palm Avenue · Looking east", [6888., 10.9, 14661.65, std::f32::consts::FRAC_PI_2]),
+    ]
+}
+
+pub(super) fn points() -> Value {
+    Value::Array(sites().into_iter().map(|(id, label, [x, _, z, _])|
+        json!({"id":id, "label":label, "x":x, "z":z})).collect())
+}
+
+impl MixedRoom {
+    pub(crate) fn palm_destination(
+        &mut self, w: &mut PhysicsWorld, id: &str, point: &str,
+    ) -> Result<Isometry<f32>> {
+        if !self.race || self.halted || self.manifest != POINT_LOMA_MANIFEST
+            || !w.native_mixed_ground || w.active_map_id() != Some("binational_practice")
+            || w.vehicles.len() != 1 || !w.vehicles.contains_key(id) || !self.valid_structures(w)
+        {
+            return Err("Palm Avenue needs the current staging road installation.".into());
+        }
+        let (_, _, grid) = sites().into_iter().find(|s| s.0 == point)
+            .ok_or("Unknown Palm Avenue point.")?;
+        self.load_destination(w, id, grid)
+    }
+
+    fn load_destination(
+        &mut self, w: &mut PhysicsWorld, id: &str, grid: [f32; 4],
+    ) -> Result<Isometry<f32>> {
+        // Keep the occupied pages live until all target checks pass. The
+        // normal before_step retires the old window after a successful move.
+        let previous = self.active.clone();
+        let mut wanted = previous.clone();
+        wanted.extend(race_pages(grid[0], grid[2], 0., 0.).ok_or("Invalid road point.")?);
+        self.swap(w, &wanted).map_err(|_| "Road tiles are unavailable at this point.")?;
+        let Some(pose) = supported_pose(w, id, grid) else {
+            if self.swap(w, &previous).is_err() {
+                self.halted = true;
+            }
+            return Err("No clear four-wheel landing at this point.".into());
+        };
+        self.previous.remove(id);
+        self.supported.remove(id);
+        Ok(pose)
+    }
+}
+
+fn supported_pose(w: &PhysicsWorld, id: &str, [x, hint, z, yaw]: [f32; 4]) -> Option<Isometry<f32>> {
+    let car = w.vehicles.get(id)?;
+    let config = car.config;
+    // Probe just the named elevation, never the highest surface of a stack.
+    let ray = Ray::new(point![x, hint + 0.5, z], -Vector::y());
+    let (handle, hit) = w.query_pipeline.cast_ray_and_get_normal(
+        &w.bodies, &w.colliders, &ray, 1., true, QueryFilter::only_fixed().exclude_sensors(),
+    )?;
+    if !native_pavement(&w.colliders[handle]) || hit.normal.y < 0.9 || hit.time_of_impact <= 0.01 {
+        return None;
+    }
+    let road = ray.origin.y - hit.time_of_impact;
+    let forward = vector![yaw.sin(), 0., yaw.cos()];
+    let tangent = forward - hit.normal * forward.dot(&hit.normal);
+    let clearance = config.nominal_chassis_y(0.).max(0.05 - config.chassis_floor_y());
+    let pose = Isometry::from_parts(
+        vector![x, road + clearance / hit.normal.y, z].into(),
+        Rotation::face_towards(&tangent, &hit.normal),
+    );
+    (paved_wheels(w, config, pose) == 4
+        && w.vehicle_recovery_support(config, pose, road)
+        && w.vehicle_pose_clear(car.body, config, pose)
+        && !w.coast.as_ref().is_some_and(|c| c.hazard(&pose.translation.vector, road).is_some()))
+        .then_some(pose)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn palm_teleports_match_the_two_grids_and_the_eastbound_sightline() {
+        let [inside, outside, signal, east] = sites();
+        assert_eq!(inside.2, palm::grid(true));
+        assert_eq!(outside.2, palm::grid(false));
+        assert!(inside.2[0] < outside.2[0]);
+        assert!((signal.2[0] - 6930.).abs() < 0.1 && signal.2[3] < 0.);
+        assert!(east.2[3].sin() > 0.99);
+        let receipt = points();
+        for (id, label, [x, _, z, _]) in sites() {
+            let rows = receipt.as_array().unwrap();
+            assert_eq!(rows.iter().filter(|r| r["id"] == id).count(), 1);
+            assert!(rows.contains(&json!({"id":id, "label":label, "x":x, "z":z})));
+        }
+    }
+
+    #[test]
+    fn palm_teleport_restores_pages_on_wrong_deck_and_checks_real_support() {
+        let (mut w, mut live) = recovery_fixture();
+        let h = w.spawn_vehicle_for_player("a".into(), [0.; 3], "brz", "red").unwrap();
+        let start = *w.bodies[h].position();
+        let old = live.active.clone();
+        assert!(live.installation().get("palm_teleports").is_none());
+        assert!(live.palm_destination(&mut w, "a", "palm-east").is_err());
+        assert!(live.load_destination(&mut w, "a", [4., 11., 250., 0.]).is_err());
+        assert_eq!(live.active, old);
+        assert_eq!(*w.bodies[h].position(), start);
+        assert!(!live.halted);
+        let pose = live.load_destination(&mut w, "a", [4., 1., 250., std::f32::consts::FRAC_PI_2]).unwrap();
+        assert!(live.recovery_ready(pose.translation.vector));
+        assert_eq!(paved_wheels(&w, w.vehicles["a"].config, pose), 4);
+        assert!((pose.rotation * Vector::z()).x > 0.99);
+        assert_eq!(*w.bodies[h].position(), start);
+        w.relocate_vehicle("a", pose);
+        assert!(live.before_step(&mut w));
+        w.step(SIMULATION_DT);
+        live.after_step(&mut w);
+        assert!((w.bodies[h].translation().z - 250.).abs() < 0.1);
+    }
+}
