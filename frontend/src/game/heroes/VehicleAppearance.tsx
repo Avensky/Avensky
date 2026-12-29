@@ -20,6 +20,7 @@ import { useImperativeHandle, useLayoutEffect, useRef, useState, type CSSPropert
 import { useGarageDrive } from "../preview/garageDriveStore";
 import { GameButton } from "../../components/GameButton";
 import { FACTORY_APPEARANCE, type HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
+import { coastFinishes, coastFinishPatch, matchesCoastFinish } from "../../vehicles/cosmetics/coastFinishes";
 import { PAINT_FINISHES } from "../../vehicles/cosmetics/paintFinishes";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES, type WindowTone } from "../preview/windowTones";
 import type { VehicleDetail } from "../preview/vehicleDetailViews";
@@ -286,6 +287,17 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
               </GameButton>)}
             </div>
           </> : <>
+            {vehicle==="brz" && <>
+              <p className="look-market">Coast 86 · Body and rim faces</p>
+              <div className="sample-grid" role="group" aria-label="Coast 86 body and rim colors" data-controller-row data-controller-columns="3">
+                {coastFinishes.map(pair => <GameButton key={pair.name} variant="custom" className="look-sample"
+                  data-coast-finish={pair.name} aria-pressed={matchesCoastFinish(current, pair)} disabled={!canSave}
+                  onPress={()=>preview(coastFinishPatch(current, pair))}>
+                  <i aria-hidden="true" style={{background:`linear-gradient(115deg, ${pair.body} 65%, ${pair.rim} 65%)`}}/>
+                  <span>{pair.name}</span>{matchesCoastFinish(appearance, pair) && <Tick/>}
+                </GameButton>)}
+              </div>
+            </>}
             <PaintSwatches name="Paint" value={current.body} applied={appearance.body} sample={paintColor(look)}
               presets={presets} disabled={!canSave} onChange={body=>preview({body,skin:"factory"})}/>
             <div className="look-caption" aria-live="polite"><strong>{paintName(look)}</strong>
