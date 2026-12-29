@@ -8,7 +8,9 @@
     "size_bytes": 193623800,
     "sha256": "6eac87b735dedf3bf1930568d5d1442f802a96016cd70380945718d6b4f0342e",
     "central_directory_members": 1373,
-    "receipt": "existing private bridge receipt; no source bytes committed"
+    "receipt": "existing private bridge receipt; no source bytes committed",
+    "full_received_bytes_hash_verified": false,
+    "hash_basis": "bridge receipt metadata; archive bytes were not reread in this executor"
   },
   "selection": {
     "export": "UE5_Skel",
@@ -696,7 +698,7 @@
     "next": "reconcile Sample social, prop and household members after the Core locomotion retarget pass"
   },
   "evidence": {
-    "catalogued": "AWS S3 ZIP central-directory range read; exact member names and archive receipt verified.",
+    "catalogued": "AWS S3 ZIP central-directory range read; exact member names and bridge receipt metadata verified.",
     "retargeted": 0,
     "fitted": 0,
     "visually_reviewed": 0,
