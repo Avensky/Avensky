@@ -30,14 +30,6 @@ type Source = {
 };
 type Props = Source & { style?: CoastStyle };
 
-// Three.js owns these scene objects. Mutate their render flags in the frame
-// callback only, and restore their previous state on unmount.
-function switchExterior(stock: Object3D, wheels: Source["wheels"], exterior: Object3D, first: boolean) {
-  stock.visible = first;
-  for (const w of wheels ?? []) if (w) w.carrier.visible = first;
-  exterior.visible = !first;
-}
-
 export function CoastExterior(props: Props) {
   const variant = coastVariant(props.style);
   if (!variant || !coastInstalled) return null;
@@ -62,8 +54,8 @@ export function DrivingCoast(props: Source) {
   return <CoastExterior {...props} style={own && (changing || props.setup) ? preview : saved}/>;
 }
 
-function Mounted({ stock, floor, hinges, garage, studio, inside, body, wheels, entityId, setup, style, variant }:
-  Props & { variant:number }) {
+function Mounted(props: Props & { variant:number }) {
+  const { stock, studio, wheels, entityId, style, variant } = props;
   const [core, panels] = useLoader(GLTFLoader, [assetUrl(coastCore), assetUrl(coastPanels)]);
   const rig = useMemo(() => assembleCoast(core.scene, panels.scene), [core, panels]);
   const invalidate = useThree(s => s.invalidate);
@@ -91,40 +83,52 @@ function Mounted({ stock, floor, hinges, garage, studio, inside, body, wheels, e
     return () => { roots.forEach((item,i) => { item.visible = was[i]; }); invalidate(); };
   }, [stock, wheels, invalidate]);
 
-  useFrame(() => {
-    const first = inside ? inside() : !!wheels && !setup && own && useGameStore.getState().camera === "FIRST_PERSON";
-    switchExterior(stock, wheels, rig.root, first);
-    if (first) return;
-    const network = useMotionView.getState();
-    const entity = garage || setup ? undefined : snapshotEntity(network.snapshot, entityId ?? network.playerId);
-    const collider = entity?.collider;
-    const reference = floor ?? (collider?.nominal_wheel_center_y ?? 0) - (collider?.wheel_radius ?? .33);
-    rig.root.position.y = reference;
-    rig.choose(variant, entity?.health?.road_parts ?? 0);
-    for (const d of rig.doors) {
-      const key = d.side > 0 ? "left" : "right";
-      const hinge = hinges?.find(h => h.part === (key === "left" ? "door-left" : "door-right"));
-      const pivot = hinge?.pivot ?? stock.getObjectByName("brz-door-" + key);
-      d.move(pivot?.rotation.y ?? 0);
-    }
-    rig.hood.rotation.x = hinges?.find(h => h.part === "hood")?.pivot.rotation.x ?? 0;
-    rig.trunk.rotation.x = hinges?.find(h => h.part === "trunk")?.pivot.rotation.x ?? 0;
-    if (!body?.current || !wheels || setup) return;
-    const pose = body.current;
-    data.inverse.copy(pose.quaternion).invert();
-    for (let i=0; i<rig.wheels.length; ++i) {
-      const original = wheels[i];
-      if (!original) continue;
-      const {pivot, spin, definition} = rig.wheels[i];
-      const center = data.point.copy(original.carrier.position).sub(pose.position).applyQuaternion(data.inverse);
-      const travel = center.y - original.radius - reference;
-      // The stock arch has less bump clearance than the flared arch.
-      pivot.position.y = definition.center[1] + MathUtils.clamp(travel, -.055, variant < 4 ? .020 : .036);
-      data.rotation.copy(data.inverse).multiply(original.carrier.quaternion);
-      pivot.quaternion.copy(data.rotation);
-      pivot.rotation.set(0, MathUtils.clamp(pivot.rotation.y, -.6, .6), 0);
-      spin.quaternion.copy(original.spin.quaternion);
-    }
-  });
+  useFrame(() => advanceExterior(rig, data, own, props));
   return <primitive object={rig.root} dispose={null}/>;
+}
+
+// The renderer owns these mutable scene objects. Advance them together after
+// the source vehicle's wheel, hinge and camera controllers have run.
+function advanceExterior(
+  rig: ReturnType<typeof assembleCoast>, data: { inverse: Quaternion; rotation: Quaternion; point: Vector3 },
+  own: boolean, {variant, stock, floor, hinges, garage, inside, body, wheels, entityId, setup}: Source & {variant:number},
+) {
+  const first = inside ? inside() : !!wheels && !setup && own && useGameStore.getState().camera === "FIRST_PERSON";
+  stock.visible = first;
+  for (const w of wheels ?? []) if (w) w.carrier.visible = first;
+  rig.root.visible = !first;
+  if (first) return;
+  const network = useMotionView.getState();
+  const entity = garage || setup ? undefined : snapshotEntity(network.snapshot, entityId ?? network.playerId);
+  const collider = entity?.collider;
+  const reference = floor ?? (collider?.nominal_wheel_center_y ?? 0) - (collider?.wheel_radius ?? .33);
+  rig.root.position.y = reference;
+  rig.choose(variant, entity?.health?.road_parts ?? 0);
+  for (const d of rig.doors) {
+    // The imported L/R names use the opposite convention to the BRZ cockpit.
+    // Pair hinges by physical side for the studio and the boarding animation.
+    const key = d.side > 0 ? "left" : "right";
+    const hinge = hinges?.find(h => (h.part === "door-left" || h.part === "door-right") &&
+      Math.sign(h.pivot.position.x) === d.side);
+    const pivot = hinge?.pivot ?? stock.getObjectByName("brz-door-" + key);
+    d.move(pivot?.rotation.y ?? 0);
+  }
+  rig.hood.rotation.x = hinges?.find(h => h.part === "hood")?.pivot.rotation.x ?? 0;
+  rig.trunk.rotation.x = hinges?.find(h => h.part === "trunk")?.pivot.rotation.x ?? 0;
+  if (!body?.current || !wheels || setup) return;
+  const pose = body.current;
+  data.inverse.copy(pose.quaternion).invert();
+  for (let i=0; i<rig.wheels.length; ++i) {
+    const original = wheels[i];
+    if (!original) continue;
+    const {pivot, spin, definition} = rig.wheels[i];
+    const center = data.point.copy(original.carrier.position).sub(pose.position).applyQuaternion(data.inverse);
+    const travel = center.y - original.radius - reference;
+    // The stock arch has less bump clearance than the flared arch.
+    pivot.position.y = definition.center[1] + MathUtils.clamp(travel, -.055, variant < 4 ? .020 : .036);
+    data.rotation.copy(data.inverse).multiply(original.carrier.quaternion);
+    pivot.quaternion.copy(data.rotation);
+    pivot.rotation.set(0, MathUtils.clamp(pivot.rotation.y, -.6, .6), 0);
+    spin.quaternion.copy(original.spin.quaternion);
+  }
 }

@@ -100,6 +100,7 @@
           pending(false);
         }
       };
+      const components = new Map();
       const results = await Promise.all(deliveryModels.map(async entry => {
         const row = document.createElement("output");
         document.querySelector("#checks").append(row);
@@ -107,12 +108,16 @@
         try {
           const coast = entry.label.startsWith("Coast 86 ");
           const inspect = coast ? async bytes => {
+            if (entry.url.includes("/coast-86-core/") || entry.url.includes("/coast-86-panels/")) {
+              components.set(entry.url.includes("/coast-86-core/") ? "core" : "panels", bytes);
+              return;
+            }
             row.textContent = entry.label + " — checking wheel assemblies…";
             const { inspectCoastCar } = await import("./src/assets/inspectCoastCar.ts");
             await inspectCoastCar(bytes);
           } : undefined;
           const verified = await verifyStagingGlb(entry, assetReleaseId, fetch, inspect);
-          row.textContent = entry.label + " — 200 full GET, 206 range, SHA-256 verified · " + verified.size + " bytes" + (coast ? " · four wheels and brakes verified" : "");
+          row.textContent = entry.label + " — 200 full GET, 206 range, SHA-256 verified · " + verified.size + " bytes" + (coast && !entry.url.match(/coast-86-(core|panels)/) ? " · four wheels and brakes verified" : "");
           row.dataset.state = "pass";
           return true;
         } catch {
@@ -121,6 +126,23 @@
           return false;
         }
       }));
+      if (deliveryModels.some(entry => entry.url.includes("/coast-86-core/") || entry.url.includes("/coast-86-panels/"))) {
+        const stats = document.createElement("output");
+        document.querySelector("#checks").append(stats);
+        try {
+          if (components.size !== 2) throw Error("Missing body package");
+          const { inspectCoastUpgrade } = await import("./src/assets/inspectCoastCar.ts");
+          await inspectCoastUpgrade(components.get("core"), components.get("panels"));
+          stats.textContent = "GT86, FR-S, Rocket Bunny V1 and V2 · four distinct fits, both doors and four wheel assemblies verified";
+          stats.dataset.state = "pass";
+        } catch {
+          stats.textContent = "Coast 86 assembly or door check failed";
+          stats.dataset.state = "fail";
+          results.push(false);
+        } finally {
+          components.clear();
+        }
+      }
       await verifyStagingRevision(commit, garage);
       overall.dataset.state = results.every(Boolean) ? "pass" : "fail";
       overall.textContent = results.every(Boolean) ? results.length + " models verified on this release." : "One or more models failed verification.";

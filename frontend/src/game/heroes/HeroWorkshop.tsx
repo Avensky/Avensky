@@ -123,9 +123,10 @@ function cycleStationHeader(root: HTMLElement, direction: number) {
  * chrome. Appearance edits save to the authenticated player's vehicle loadout. */
 export { HeroLoadoutSync } from "./HeroLoadoutSync";
 
-export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,reviewHero,reviewTrial}:{
+export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,reviewHero,reviewTrial,reviewBody}:{
  reviewHero?:string;
  reviewTrial?:string;
+ reviewBody?:Pick<HeroAppearance,"coast_base"|"coast_kit">;
  onCharacterViewChange?:(tab:CharacterTab|null)=>void;
  onCharacterPreviewChange?:(choice:CharacterChoice|null)=>void;
 }={}){
@@ -259,7 +260,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const paintable=systems!=="tracked";
  const shipLightPreview=vehicle==="louisiana";
  const saved=useHeroLoadouts(s=>definition?s.loadouts[definition.vehicle]:undefined);
- const [editedAppearance,setAppearance]=useState<HeroAppearance>({...FACTORY_APPEARANCE});
+ const [editedAppearance,setAppearance]=useState<HeroAppearance>(()=>({...FACTORY_APPEARANCE,...(reviewHero?reviewBody:undefined)}));
  const appearance=chosen?editedAppearance:saved??FACTORY_APPEARANCE;
  const [status,setStatus]=useState<HeroSaveStatus>("idle"),[message,setMessage]=useState("");
  const root=useRef<HTMLElement>(null);
