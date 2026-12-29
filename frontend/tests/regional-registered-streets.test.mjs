@@ -16,6 +16,9 @@ test("registered TIGER streets make one graded district with a separate five-lan
   assert.ok(audit.slice(0,-1).every(row=>row.crossings===4));
   const bridge=audit.at(-1);
   assert.equal(bridge.lanes,5);
+  const piers=layout.objects.filter(o=>o.piece==="bridge-pier");
+  assert.ok(piers.length>=20);
+  assert.ok(piers.every(p=>p.solid && p.position[1]<0));
   assert.equal(bridge.crossings,0);
   assert.ok(bridge.metres>2300 && bridge.metres<3000);
   assert.ok(sections.at(-1).guide.every(p=>p[1]>=10.99));

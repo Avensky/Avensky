@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { strToU8, zipSync } from "fflate";
 import { WorldButton } from "../components/WorldEditorChrome";
 import { streetDefaults, streetSources, buildRegisteredStreets } from "../roads/registeredStreets.ts";
+import { estimateStrandGrade } from "../roads/strandGrade.ts";
 import { lakeMap } from "../generation/lakeAster.ts";
 import { checkLiveDistrict } from "../generation/liveDistrict.ts";
 import { createWorldProject } from "../state/builderActions";
@@ -26,6 +27,7 @@ export default function RealStreets({run}:{run:(work:()=>Promise<unknown>, label
     change(next);
     try { localStorage.setItem(key,JSON.stringify(next)); } catch { /* Session only. */ }
   };
+  const strand=useMemo(()=>estimateStrandGrade(),[]);
   const result=useMemo(()=>{
     try {
       const street=buildRegisteredStreets(recipe);
@@ -43,6 +45,7 @@ export default function RealStreets({run}:{run:(work:()=>Promise<unknown>, label
     const {sector,layout,audit,sections}=result;
     const json=(v:unknown)=>strToU8(JSON.stringify(v));
     const files=zipSync({
+      "strand-grade.json":json(strand),
       "layout.json":json(layout), "recipe.json":json(recipe), "street-checks.json":json(audit),
       "sections.json":json(sections),"inventory.json":json(sector.inventory),
       "surface.bin":new Uint8Array(sector.surface),"paint.bin":new Uint8Array(sector.paint),
@@ -84,6 +87,10 @@ export default function RealStreets({run}:{run:(work:()=>Promise<unknown>, label
     </details>
     {typeof result==="string"?<p role="alert">{result}</p>:<>
       <p role="status">{result.junctions} junctions · {(result.audit.reduce((n,r)=>n+r.metres,0)/1000).toFixed(1)} km · maximum grade {(100*Math.max(...result.audit.map(r=>r.grade))).toFixed(1)}%</p>
+      <details><summary>Silver Strand · {(strand.qa.coveredM/1000).toFixed(2)} km estimated</summary>
+        <p>IB to Coronado · {strand.qa.forward} + {strand.qa.backward} lanes · peak grade {strand.qa.maxGradePct.toFixed(2)}% · {strand.gaps.length} gaps.</p>
+        <p>Road files include the separate Strand profile and ground. One carriageway guides both directions. Dry underpasses still need review.</p>
+      </details>
       <p>Creates a new local update draft for San Diego–Baja. Your current streets and Free Drive stay unchanged.</p>
       <div className="ww-action-row">
         <WorldButton className="ww-primary" onPress={()=>void run(create,"Building street draft…")}>Build editable streets</WorldButton>

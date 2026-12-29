@@ -26,7 +26,7 @@ jobs:
           node frontend/build-real-streets.mjs "$RUNNER_TEMP/repeat" "$RUNNER_TEMP/streets/recipe.json"
           diff -rq "$RUNNER_TEMP/streets" "$RUNNER_TEMP/repeat"
       - name: Check street joins and grade separation
-        run: node --test frontend/tests/regional-registered-streets.test.mjs frontend/tests/regional-bay-sector.test.mjs frontend/tests/regional-relief.test.mjs frontend/tests/regional-backdrop.test.mjs frontend/tests/regional-horizon.test.mjs
+        run: node --test frontend/tests/regional-registered-streets.test.mjs frontend/tests/regional-bay-sector.test.mjs frontend/tests/regional-relief.test.mjs frontend/tests/regional-backdrop.test.mjs frontend/tests/regional-horizon.test.mjs frontend/tests/regional-strand-grade.test.mjs frontend/tests/regional-street-reference.test.mjs
       - name: Check types
         if: always()
         run: npm --prefix frontend run typecheck

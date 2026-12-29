@@ -1,3 +1,4 @@
+import { colliderBox } from "../generation/excavation.ts";
 import traces from "./loganGuides.json" with { type: "json" };
 import { emptyLayout, parseLayout, type LayoutGroup, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { terrainPatch, terrainIndices } from "../document/terrainGrid.ts";
@@ -151,6 +152,29 @@ function splitAtJunctions(roads:Parameters<typeof compileBayRoads>[0], sockets: 
   }
 }
 
+// Keep the physical road and GPS mesh independent of the support objects.
+// Test the whole distance to each cross street, including between its knots.
+function bridgeSupports(section:BaySection, roads:BaySection[]) {
+  const result:LayoutObject[]=[];
+  const guide=section.guide;
+  const blocked=(p:V3)=>roads.some(road=>road.structure==="road" && road.guide.slice(1).some((q,j)=>{
+    const a=road.guide[j],dx=q[0]-a[0],dz=q[2]-a[2];
+    const t=((p[0]-a[0])*dx+(p[2]-a[2])*dz)/(dx*dx+dz*dz);
+    return dist(p,sub(a,q,Math.max(0,Math.min(1,t))))<16;
+  }));
+  for(let i=0;i<guide.length;i++) {
+    if(i%9 && i!==guide.length-1)continue;
+    const p=guide[i], [x,y,z]=p;
+    if(blocked(p))continue;
+    const a=guide[Math.max(0,i-1)],b=guide[Math.min(i+1,guide.length-1)];
+    const yaw=Math.atan2(b[0]-a[0],b[2]-a[2])*180/Math.PI;
+    const base=Math.min(-1,coastHeight(x,z)-1);
+    result.push(colliderBox(section.id+"-pier-"+i,"bridge-pier",[x,base,z],[4,y-base-1.2,3.8],"#879399",yaw),
+      colliderBox(section.id+"-cap-"+i,"bridge-cap",[x,y-1.2,z],[17,1.1,3.8],"#647985",yaw));
+  }
+  return result;
+}
+
 export function buildRegisteredStreets(recipe:StreetRecipe=streetDefaults) {
   if(!Array.isArray(recipe.fourLanes) || recipe.fourLanes.some(name=>!traces.some(t=>!t.deck && t.name===name)) ||
     typeof recipe.stops!=="boolean" || typeof recipe.lights!=="boolean" || !["district","bridge"].includes(recipe.spawn)) {
@@ -242,6 +266,7 @@ export function buildRegisteredStreets(recipe:StreetRecipe=streetDefaults) {
   splitAtJunctions(roads,sockets);
   for(const [i,{section,built}] of roads.entries()) {
     const items=built.objects.flatMap(chunks);
+    if(section.structure==="span")items.push(...bridgeSupports(section,roads.map(r=>r.section)));
     const name=traces[i].name;
     for(const o of items){
       if(o.solid) o.name=name+" · "+o.name;

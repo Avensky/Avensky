@@ -73,9 +73,12 @@ CHAINS = [
 ]
 
 
+STRAND = [195749444,195709785,195709786,601660051,601660050,195680175,195345066,195680179,195690205,195659783,195659782,195682288,195682287,195709674,195742330,195682279,195682264,195709647,195709646,195682271,195410124,195682301,195682300,195682295,623527807,652232532,652232533,632902764,195704542]
+
+
 def projected(pt):
     # Same near-origin metre approximation as loganScenery.ts. Use the
-    # approved frame only within the Logan crop. No address interpolation.
+    # approved frame as an estimate in the county crop. No address interpolation.
     lon, lat = pt
     dz = (32.716 - lat) * 110855
     dx = (lon + 117.163) * (93714 + .0094 * dz) - .00154 * dz
@@ -140,6 +143,11 @@ if __name__ == "__main__":
     path = sys.argv[1]
     if "--index" in sys.argv:
         inventory(path, True)
+    elif "--strand" in sys.argv:
+        records = {k:(name,points) for k,name,_,points in streets(path,True) if k in STRAND}
+        print(json.dumps(trace(records,STRAND), separators=(",", ":")))
+    elif "--rivers" in sys.argv:
+        print(json.dumps(inventory(path)["rivers"], separators=(",", ":")))
     elif "--coverage" in sys.argv:
         print(json.dumps(inventory(path), separators=(",", ":")))
     else:
