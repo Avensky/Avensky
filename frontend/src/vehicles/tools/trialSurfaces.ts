@@ -2,7 +2,7 @@ import { c8Optics, reviewOptic } from "./reviewOptics.ts";
 import { fitModel3Glazing } from "./model3Glazing.ts";
 import { editionSurface } from "./avenskyEditions.ts";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "../../game/preview/windowTones.ts";
-import { Color, DoubleSide, MeshBasicMaterial, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
+import { Color, DoubleSide, FrontSide, MeshBasicMaterial, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
 import { FLEET_SURFACES } from "./fleetMaterialLibrary.ts";
 import { sportProjectorLimit, sportProjectors } from "./reviewLamps.ts";
 import { CLEAR_LAMP_OPACITY, archiveLens, clearLamp, frontCover, finishBareRim, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
@@ -145,11 +145,22 @@ function miataOptics(mesh: Mesh) {
   };
 }
 
+// The 1985 export blends even the seats and dashboard. Drawing them after
+// the combined windshield/quarter-window mesh erases the tint as the camera
+// orbits. Keep the cabin atlas cutouts in the depth-writing pass.
+const truenoTrim = /^AE86:MI_Cabin(?:_A|_Leather_[A-D]|_Cloth_A|_Suede_A)?1$/;
+const truenoSolids = new Set(["AE86:MI_Dashboard1", "AE86:MI_Exhaust1"]);
+
+// Each pane has separately wound inner and outer faces. The doors include
+// both in one draw. The hatch and fixed windows have paired draws.
+const truenoShells = new Map([[270, 1044], [153, 636], [242, 1164], [499, 2418], [336, 1386]]);
+
 // A loaded trial owns its hierarchy, but in the world its materials may
 // still belong to the GLTF cache. Clone only the affected material slots.
 export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   const releaseTrim: Array<() => void> = [];
   const normalized = id.startsWith("review-");
+  const trueno = id === "review-trueno-ae86-1985";
   const owned = new Map<Material, Map<string, MeshStandardMaterial | MeshBasicMaterial>>();
   const saved = new Map<Mesh, Mesh["material"]>();
   for (const root of roots) root.traverse(mesh => {
@@ -166,7 +177,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       return;
     }
     if (id === "review-tacoma-trd-pro-2024" || id === "review-wrangler-adventure-rubicon" ||
-        id === "review-wrx-sti-sti" || id === "review-granvia-hybrid" || id === "review-trueno-ae86-1985") {
+        id === "review-wrx-sti-sti" || id === "review-granvia-hybrid" || trueno) {
       const optic = id === "review-tacoma-trd-pro-2024" ? trdOptic(mesh) : reviewOptic(id, mesh);
       if (optic) {
         saved.set(mesh, mesh.material);
@@ -206,7 +217,10 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       const lens = tint === undefined && (frontCover(id, source, mesh.name, !multiple) ||
         id === supra && archiveLens(source.name, part));
       const reflector=id===supra && source.name==="Toyota_Supra_Light_2";
-      const panel = normalized && isSolidPanel(source.name) &&
+      const cabin = trueno && truenoTrim.test(source.name);
+      const shell = trueno && source.name === "AE86:MI_Glass1" && !!mesh.geometry.index &&
+        truenoShells.get(mesh.geometry.getAttribute("position")?.count) === mesh.geometry.index.count;
+      const panel = normalized && (isSolidPanel(source.name) || cabin || (trueno && truenoSolids.has(source.name))) &&
         (source.transparent || source.opacity < 1 || !source.depthWrite || !!source.alphaMap ||
           (source instanceof MeshPhysicalMaterial && source.transmission > 0));
       if (!panel && tint === undefined && !lens && !reflector && (protectedPart.test(source.name) || protectedPart.test(part) || source.alphaTest > 0)) return source;
@@ -221,7 +235,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
         (source.transparent || source.opacity < 1 || !source.depthWrite || source.alphaMap ||
           (source instanceof MeshPhysicalMaterial && source.transmission > 0));
       if (!alloy && !lens && !wheel && !window && !body && id !== supra) return source;
-      const role = wheel ?? (lens ? "lens" : window ? "window" : body ? "solid" : "archive");
+      const role = wheel ?? (lens ? "lens" : shell ? "pairedWindow" : window ? "window" : body ? "solid" : "archive");
       let variants = owned.get(source);
       if (!variants) { variants = new Map(); owned.set(source, variants); }
       const previous = variants.get(role);
@@ -235,7 +249,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
         material.transparent = window;
         material.opacity = window ? WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity : 1;
         material.depthWrite = !window;
-        material.alphaTest = 0;
+        material.alphaTest = cabin && material.map ? .5 : 0;
         material.alphaMap = null;
         if (material instanceof MeshPhysicalMaterial) material.transmission = 0;
         if (panel || tint !== undefined) material.side = DoubleSide;
@@ -247,7 +261,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
         if (window) {
           material.userData.cabinWindow = true;
           material.color.set(WINDOW_TONES[DEFAULT_WINDOW_TONE].color);
-          material.side = DoubleSide;
+          material.side = shell ? FrontSide : DoubleSide;
           material.forceSinglePass = true;
           if (material instanceof MeshStandardMaterial) {
             material.metalness = 0;
