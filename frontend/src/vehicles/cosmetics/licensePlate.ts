@@ -1,5 +1,5 @@
 import { discoverPlateMounts, type RegistrationMount } from "./plateDiscovery.ts";
-import { type Matrix4, CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type Object3D } from "three";
+import { type Matrix4, BoxGeometry, CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type Object3D } from "three";
 import { plateHolders, registrationFace } from "./plateFits.ts";
 import { normalizePlate, type PlateStyle } from "./plateStyle.ts";
 
@@ -109,7 +109,24 @@ export function mountLicensePlate(root: Object3D, model: string, style?: PlateSt
     const host = root.getObjectByName(mesh);
     if (!(host instanceof Mesh) || host.geometry.attributes.position?.count !== vertices ||
         host.geometry.index?.count !== indices) return;
-    for (const face of faces) mounts.push({ host, face });
+    for (const face of faces) {
+      // The taller CX-30 front plate crosses the projecting lower bumper.
+      // Fit its rigid spacer in the holder frame, independent of world pose.
+      if (model==="cx30" && face.z>0) {
+        const bumper=root.getObjectByName("bottom001");
+        if (bumper instanceof Mesh) {
+          host.updateWorldMatrix(true,false);
+          bumper.updateWorldMatrix(true,false);
+          if (!bumper.geometry.boundingBox) bumper.geometry.computeBoundingBox();
+          const local=host.matrixWorld.clone().invert().multiply(bumper.matrixWorld);
+          const front=bumper.geometry.boundingBox!.clone().applyMatrix4(local).max.z;
+          const adapterDepth=Math.max(0, front*1000-face.z);
+          mounts.push({host,face:{...face,adapterDepth}});
+          continue;
+        }
+      }
+      mounts.push({host,face});
+    }
   }
   return installRegistration(mounts, model, style);
 }
@@ -151,12 +168,21 @@ function installRegistration(mounts: RegistrationMount[], model: string, style?:
     return mask;
   });
   // A rigid adapter supports the plate over a curved or narrower recess.
+  const spacers:Mesh[]=[];
   const supports = mounts.map(({host, face, toHost}) => {
     const fit = registrationFace(face);
     const adapter = new Mesh(faceGeometry(model, {
       ...fit, width: fit.width + 4, height: fit.height + 4 / Math.hypot(1, fit.slope),
       z: fit.z - Math.sign(fit.z) * 1.1,
     }, toHost), backing);
+    if (face.adapterDepth && face.adapterDepth>0) {
+      const depth=fit.z-face.z-1.1;
+      const spacer=new Mesh(new BoxGeometry(.28,.09,depth/1000),backing);
+      spacer.name="registration-spacer";
+      spacer.position.set(face.x/1000,face.y/1000,(face.z+depth/2)/1000);
+      host.add(spacer);
+      spacers.push(spacer);
+    }
     adapter.name = "registration-adapter";
     host.add(adapter);
     return adapter;
@@ -171,7 +197,7 @@ function installRegistration(mounts: RegistrationMount[], model: string, style?:
     },
     setNight(night: boolean) { material.emissiveIntensity = night ? .42 : 0; },
     dispose() {
-      for (const mesh of [...meshes, ...masks, ...supports]) {
+      for (const mesh of [...meshes, ...masks, ...supports, ...spacers]) {
         mesh.removeFromParent();
         mesh.geometry.dispose();
       }

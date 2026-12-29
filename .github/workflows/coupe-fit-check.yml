@@ -45,8 +45,11 @@ jobs:
         env:
           AVENSKY_BRZ_GLB: public/models/vehicles/land/sports-cars/brz/model.glb
           AVENSKY_HERO_GLB: public/models/characters/villagers/villager-female/villager-female.portrait.glb
-          AVENSKY_ROOK_GLB: public/models/characters/villagers/villager-male/villager-male.glb
         run: |
-          git lfs pull --include="frontend/$AVENSKY_HERO_GLB,frontend/$AVENSKY_ROOK_GLB" --exclude=""
+          git lfs pull --include="frontend/$AVENSKY_HERO_GLB" --exclude=""
           cd frontend
+          # The stock male fallback lacks Rook's skin and shoes. Do not
+          # substitute it in tests that require the separate actor.
+          rook=public/models/characters/male/rook/rook-dorian.v1.glb
+          if [ -s "$rook" ]; then export AVENSKY_ROOK_GLB="$rook"; fi
           node --test --test-concurrency=1 tests/local-hero-seat.test.mjs tests/brz-rook-clearance.test.mjs tests/brz-pedal-geometry.test.mjs tests/brz-gauge-clearance.test.mjs

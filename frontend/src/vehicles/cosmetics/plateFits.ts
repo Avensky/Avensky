@@ -35,7 +35,7 @@ const fits: Record<string, ReturnType<typeof holder>[]> = {
     // artwork mask in its own recess and follow the slope on the adapter.
     { ...face(0, -78, -2063, 509, 93, .456), adapterDrop: 24 },
     // Extend the front bracket beyond the lower bumper return.
-    { ...face(0, -462, 2120, 508, 104, 0, [0, -1, -4, -7, -11, -16, -22, -30, -37]), adapterDepth: 18 })],
+    face(0, -462, 2120, 508, 104, 0, [0, -1, -4, -7, -11, -16, -22, -30, -37]))],
   fortuner: [
     holder("BODYWORK_GEO_14", 381, 1038, face(9, 58, -2320, 462, 110)),
     holder("TRIM_GEO_7", 21, 66, face(0, -395, 2402.5, 462, 111)),

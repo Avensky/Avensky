@@ -152,6 +152,7 @@ for (const [model, path] of roadModels) {
     assert.ok(mounted);
     scene.updateMatrixWorld(true);
     assert.ok(scene.getObjectByName("custom-rear-plate"));
+    if (model==="cx30") assert.ok(scene.getObjectByName("registration-spacer"));
     for (const holder of holders) for (const face of holder.faces) {
       const mesh = scene.getObjectByName(face.z < 0 ? "custom-rear-plate" : "custom-front-plate");
       assert.equal(mesh?.parent?.name, holder.mesh);
@@ -166,6 +167,7 @@ for (const [model, path] of roadModels) {
     }
     mounted.dispose();
     assert.equal(scene.getObjectByName("custom-rear-plate"), undefined);
+    assert.equal(scene.getObjectByName("registration-spacer"), undefined);
     batches.dispose();
   });
 }
