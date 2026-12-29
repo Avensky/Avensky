@@ -1,5 +1,11 @@
 name: Staging vehicle visual audit
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/garage-visual-audit.yml'
+      - 'frontend/scripts/garage-visual-audit.mjs'
+      - 'frontend/scripts/garage-audit-metrics.mjs'
+      - 'frontend/tests/garage-audit-metrics.test.mjs'
   workflow_dispatch:
   push:
     branches: [main]
@@ -7,6 +13,8 @@ on:
       - '.github/workflows/garage-visual-audit.yml'
       - 'frontend/scripts/garage-visual-audit.mjs'
       - 'frontend/scripts/fleet-textures.mjs'
+      - 'frontend/scripts/garage-audit-metrics.mjs'
+      - 'frontend/src/vehicles/tools/fleetMaterialLibrary.ts'
       - 'frontend/scripts/pending-fleet.json'
       - 'frontend/src/vehicles/engine/fleetBays.json'
       - 'frontend/src/vehicles/engine/engineHardware.ts'
@@ -23,6 +31,43 @@ on:
       - 'frontend/src/vehicles/tools/fleetFinish.ts'
 permissions: {}
 jobs:
+  audit-contract:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          lfs: false
+          persist-credentials: false
+      - run: |
+          node --check frontend/scripts/garage-visual-audit.mjs
+          node --test frontend/tests/garage-audit-metrics.test.mjs
+  published-build:
+    needs: audit-contract
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.find.outputs.run }}
+    steps:
+      - id: find
+        name: Locate a successful staging run for this exact revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in {1..60}; do
+            run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy-staging.yml --branch main --commit "$GITHUB_SHA" --status success --json databaseId --jq '.[0].databaseId // empty')
+            if [[ "$run" =~ ^[0-9]+$ ]]; then
+              printf 'run=%s\n' "$run" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 12
+          done
+          echo "::error::No successful staging run found for this commit."
+          exit 1
   staging-role:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -42,7 +87,7 @@ jobs:
           fi
           printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
   verify:
-    needs: staging-role
+    needs: [staging-role, published-build]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -63,18 +108,14 @@ jobs:
           ref: ${{ github.sha }}
           lfs: false
           persist-credentials: false
-      - name: Wait for the published staging build of this commit
+      - name: Check publication and load the same staging bundle in every batch
         env:
           GH_TOKEN: ${{ github.token }}
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+          PUBLISHED_RUN: ${{ needs.published-build.outputs.run }}
         run: |
-          for i in {1..60}; do
-            run=$(gh run list --workflow deploy-staging.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq '.[0].databaseId // empty')
-            if [[ -n "$run" ]]; then break; fi
-            sleep 12
-          done
-          test -n "$run"
+          run="$PUBLISHED_RUN"
           gh run download "$run" -n staging-published
           gh run download "$run" -n staging-frontend
           node -e "if(require('./published.json').commit!==process.env.GITHUB_SHA)process.exit(1)"
@@ -85,9 +126,9 @@ jobs:
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
         run: |
           git lfs pull --include="frontend/public/models/world/garage_special.glb,frontend/public/images/heroes/**,frontend/public/draco/**,frontend/public/images/logo*,frontend/public/textures/vehicles/normalized-portraits.webp"
-          mkdir qa captures
+          mkdir qa
           npm install --prefix qa --ignore-scripts playwright-core@1.55.0
-          cp frontend/scripts/{garage-visual-audit,fleet-textures}.mjs qa/
+          cp frontend/scripts/{garage-visual-audit,garage-audit-metrics,fleet-textures}.mjs qa/
       - id: scope
         env: *isolated
         run: |
@@ -95,7 +136,9 @@ jobs:
           import json,re,os
           rows=json.load(open('frontend/scripts/pending-fleet.json'))
           assert len(rows)==len({r['id'] for r in rows})==37
+          assert 0<=int(os.environ['BATCH'])<8
           batch=rows[int(os.environ['BATCH'])::8]
+          assert len(batch) in (4,5)
           assert all(re.fullmatch('review-[a-z0-9-]+',r['id']) for r in batch)
           json.dump(batch,open('batch.json','w'))
           atlas=json.load(open('asset-release.json'))['assets']['/textures/vehicles/normalized-portraits.webp']
@@ -138,11 +181,19 @@ jobs:
       - if: always()
         env: *isolated
         run: rm -rf "$RUNNER_TEMP/fleet"
-      - if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: garage-review-${{ matrix.batch }}-${{ github.run_attempt }}
-          path: |
-            captures/*.jpg
-            captures/report-*.json
-          retention-days: 2
+  results:
+    if: always() && github.ref == 'refs/heads/main'
+    needs: [published-build, verify]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Require all eight rendering batches
+        env:
+          BATCH_STATUS: ${{ needs.verify.result }}
+          RELEASE_STATUS: ${{ needs.published-build.result }}
+        run: |
+          if [[ "$RELEASE_STATUS" != success || "$BATCH_STATUS" != success ]]; then
+            echo "Garage audit incomplete. Inspect the release and batch counters." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "All 37 garage models passed the automated rendering and integration checks on $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"

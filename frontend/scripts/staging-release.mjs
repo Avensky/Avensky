@@ -141,7 +141,7 @@ export function collectApprovedPrivateAssets(catalogs) {
   return assets;
 }
 
-function approvedPrivateAssets() {
+export function approvedPrivateAssets() {
   const files = JSON.parse(readFileSync(new URL("./staging-private-asset-catalogs.json", import.meta.url), "utf8"));
   if (!Array.isArray(files) || !files.length || new Set(files).size !== files.length) {
     throw new Error("Invalid private asset catalog registry");

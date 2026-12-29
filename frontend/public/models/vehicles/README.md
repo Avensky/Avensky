@@ -18,11 +18,28 @@ Each vehicle lives at `<group>/<subgroup>/<vehicle-id>/`:
 
 LOD selection consults the registry. When a tier is absent, the shared loader returns the primary model; it never requests a fabricated filename. Fleet art's existing seed fallback and distance policy are unchanged. Do not rename gameplay IDs, collider piece IDs or physics profiles when moving visual files.
 
-To add a vehicle: create its family/subgroup/ID folder, register its actual primary/LOD/variant URLs in the catalog, and then register gameplay or world-editor behavior separately. Assets do not become playable merely by existing in this directory. Keep all GLBs in Git LFS.
+To add a vehicle: create its family/subgroup/ID folder, register its actual primary/LOD/variant URLs in the catalog, and then register gameplay or world-editor behavior separately. Assets do not become playable merely by existing in this directory. Register approved private staging metadata for every GLB. Keep the LFS pointer until its S3-only retirement is explicitly reviewed and added to the cloud-only policy.
 
 The manifests under `flying/` and `fleet/` preserve source provenance and preparation measurements. Their URLs refer to this layout. Physics colliders remain in the server catalog, separate from visual LODs.
 
 Land LOD bake: `python scripts/bake-vehicle-lods.py frontend/public/models/vehicles frontend/public/models/vehicles --models brz` (run from repository root; see script dependencies). Flight export: pass `--output-dir frontend/public/models/vehicles/flying` to `prepare-flight-models.py`.
+
+## On-demand fleet hydration
+
+Approved private asset catalogs pin all registered vehicle paths by SHA-256 and encoded size. A credentialed developer or cloud runner may fetch only the vehicle IDs / GLB URLs it needs from the content-addressed permanent private S3 store:
+
+```sh
+# Set AVENSKY_FLEET_ASSET_BUCKET to your authorized permanent private bucket.
+# AWS_PROFILE or the runner's existing AWS role supplies credentials.
+npm --prefix frontend run assets:fleet -- --vehicle brz
+npm --prefix frontend run assets:fleet -- --vehicle brz --check
+# Prepare every explicitly retired URL for local Vite previews:
+npm --prefix frontend run assets:fleet -- --cloud-only
+```
+
+Use `--url /models/vehicles/.../model.glb` for one file, or `--all` for every registered vehicle GLB. The CLI can also take `--bucket` and `--region` (default us-west-2). The default store is production. An explicitly authorized staging replica can be used with `--store staging --bucket <private-staging-bucket>`; the path is still pinned by the same approved digest. This is the only store reachable by the existing main-only GitHub staging role (which is intentionally not granted permanent-bucket access). An offline `--check` has a nonzero exit if the requested paths are still LFS pointers or missing. Hydration verifies GLB magic/version/encoded length and full SHA-256 before atomic installation. It will not overwrite edited data, write through symlinks, publish assets, or fetch unregistered URLs. No private AWS credentials or bucket are embedded in this repository.
+
+`frontend/scripts/fleet-cloud-only.json` starts empty. A subsequent reviewed retirement must add each specific URL, remove only its LFS pointer from Git, and add a path-specific ignore rule to keep downloaded assets out of Git. The catalog tests enforce exact metadata, tracked-vs-cloud-only inventory, valid local bytes/pointers and the ignore rule. Local predev explicitly checks cloud-only payloads before any vehicle preview generation; staging remains credential-free during frontend build and streams its manifest-approved private assets without hydration. A cloud-only entry is not a license to remove or replace the original in OneDrive or private S3. The first pilot should cover just a small independently verified asset and verify local hydration, local preview, and staging delivery before more retirements.
 
 ## Source and texture residency audit
 

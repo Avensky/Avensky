@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { batchMetrics, expectsEngine } from "../scripts/garage-audit-metrics.mjs";
+
+const rows = JSON.parse(readFileSync(new URL("../scripts/pending-fleet.json", import.meta.url)));
+const record = row => ({
+  id: row.id, size: row.size, sha256: row.sha256,
+  shots: expectsEngine(row) ? ["browse","Rims","Engine"] : ["browse","Rims"],
+  wheel: {mean: 30}, errors: [], profile: true, requested: true, atlasVerified: true,
+  bay: "test", mounted: row.id + ":test", privateDiagnostic: "must stay private",
+  integration: {wheels: row.kind === "Motorcycle" ? 2 : 4, paintedParts: 1, finishes: 4},
+});
+
+test("the release roster partitions exactly once, with numeric-only public counters", () => {
+  assert.equal(rows.length, 37);
+  const seen = new Set();
+  let engines = 0;
+  for (let batch=0; batch<8; batch++) {
+    const subset = rows.filter((_, i) => i % 8 === batch);
+    for (const row of subset) seen.add(row.id);
+    const report = batchMetrics(subset, subset.map(record));
+    assert.ok(Object.values(report).every(Number.isSafeInteger));
+    assert.equal(report.passed, subset.length);
+    assert.equal(report.failed, 0);
+    assert.equal(report.paintChecks, 4 * subset.length);
+    engines += report.engines;
+  }
+  assert.equal(seen.size, 37);
+  assert.equal(engines, 33);
+});
+test("missing or invalid checks never count as a rendered vehicle", () => {
+  const row = rows.find(expectsEngine);
+  for (const patch of [{requested:false}, {atlasVerified:false}, {sha256:"bad"}, {mounted:"wrong"},
+    {profile:false}, {errors:["shader diagnostic blob"]}, {shots:["browse","Rims"]},
+    {integration:{wheels:4, paintedParts:0, finishes:4}}, {wheel:{mean:NaN}}]) {
+    const report = batchMetrics([row], [{...record(row), ...patch}]);
+    assert.equal(report.failed, 1);
+    assert.equal(report.passed, 0);
+    assert.ok(Object.values(report).every(Number.isSafeInteger));
+  }
+  assert.throws(()=>batchMetrics([row],[]));
+  assert.throws(()=>batchMetrics([],[]));
+  assert.throws(()=>batchMetrics([row,row],[record(row),record(row)]));
+});
+test("hosted checks never upload captures or diagnostics", () => {
+  const workflow=readFileSync(new URL("../../.github/workflows/garage-visual-audit.yml", import.meta.url),"utf8");
+  assert.doesNotMatch(workflow, /upload-artifact|captures\//);
+  assert.match(workflow,/fleetMaterialLibrary\.ts/);
+  assert.match(workflow,/batch: \[0,1,2,3,4,5,6,7\]/);
+  assert.match(workflow,/require\('\.\/published\.json'\)\.commit!==process.env.GITHUB_SHA/);
+});
