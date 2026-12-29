@@ -93,3 +93,33 @@ test("a cold parked car stays hidden until the world's full source is ready and 
     delete globalThis.IS_REACT_ACT_ENVIRONMENT;
   }
 });
+
+test("opening Vehicle keeps the parked object and skips the fleet tier and promotion timer", async t => {
+  const { vehicleBrowserFixture } = await import("./helpers/vehicle-browser-fixture.mjs");
+  // Hold the optional fleet module forever. The chooser must still be usable.
+  const fixture = await vehicleBrowserFixture({ holdFleetModule: true });
+  t.after(() => fixture.close());
+  const { vehicleModelUrl } = await fixture.load("vehicles/assetCatalog.ts");
+  const path = vehicleModelUrl("brz");
+  await fixture.renderParked();
+  await fixture.ready(() => fixture.full.entries.has(path));
+  await fixture.settle(path);
+  const scene = fixture.scene(), original = scene.getObjectByName("garage-parked-vehicle").children[0].children[0];
+  assert.ok(original);
+  assert.equal(scene.getObjectByName("garage-parked-vehicle")?.userData.tier, "full");
+  await fixture.render();
+  assert.equal(fixture.scene(), scene);
+  assert.equal(scene.getObjectByName("garage-parked-vehicle"), undefined);
+  assert.equal(fixture.fleetModule.requests, 0);
+  assert.ok(scene.getObjectByName("selection-vehicle-glb")?.children[0] === original, "the prepared bay object is reused");
+  assert.equal(fixture.browse.getState().visibleVehicle, "brz");
+  assert.equal(fixture.studio.getState().availableVehicle, null);
+  assert.equal(scene.getObjectByName("loading:Summoning vehicle"), undefined);
+  await fixture.customize();
+  assert.equal(fixture.studio.getState().availableVehicle, "brz");
+  const editable = fixture.renderedAsset();
+  await fixture.back();
+  assert.ok(fixture.renderedAsset() === editable);
+  assert.deepEqual(fixture.trace, [{ kind: "full", url: path }]);
+  assert.equal(fixture.loadouts.getState().defaultHero, "brz");
+});

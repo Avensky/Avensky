@@ -4,15 +4,15 @@ import { airAction, AIR_ACTIONS, createParkourPlayback, PARKOUR_CLIPS, parkourCl
 import { createHubBalance } from "./hubBalance";
 import { createGreetingClock, GREETING_CLIPS } from "./hubGreetingMotion";
 import { fitRunning } from "./fitRunning";
-import { fitMotion, fitUprightWalk, fitVesperWalk, vesperWalkStride } from "./fitMotion";
+import { measureHubGait } from "./measureHubGait";
 import { createHubSkirt } from "./hubSkirt";
-import { walkSource } from "./walkSource";
+export { measureHubGait } from "./measureHubGait";
 import { createHubHandContacts } from "./hubHandContacts";
 import { AnimationMixer, MathUtils, Vector3, type Object3D } from "three";
 import { HAIL_CAB, PICKUP_THANKS } from "../characters/everydayEmotes";
 import { buildEmoteClips, type Emote } from "../characters/garageEmotes";
 import type { HubActor } from "./hubStore";
-import { DEFAULT_GAIT_RIG, gaitCycleDistance, gaitPhase, gaitWrists, sampleHubGait, type GaitFootRig, type GaitRig } from "./hubGait";
+import { DEFAULT_GAIT_RIG, gaitCycleDistance, gaitPhase, sampleHubGait, type GaitFootRig, type GaitRig } from "./hubGait";
 import { createHubMotionPresentation, type HubMotionActor } from "./hubMotionPresentation";
 import { createHubVaultEmotes, displayedVaultProgress, vaultBlend, VAULT_CROSS_END, VAULT_MIN_HEIGHT, VAULT_MAX_HEIGHT, DEFAULT_VAULT_HEIGHT, VAULT_MOTIONS, DEFAULT_VAULT_RIG, type VaultRig, type VaultMotion } from "./hubVaultMotion";
 import { createHubJumpEmotes, sampleJumpAirWeights, sampleJumpTransitionWeights,
@@ -35,41 +35,6 @@ const createMotionState = (): MotionState => ({
 // Three evaluates every track for any positive action weight. End a completed
 // fade instead of evaluating invisible gait/gesture tracks indefinitely.
 const FINISHED_FADE_WEIGHT = 1e-6;
-
-export function measureHubGait(root: Object3D): GaitRig {
-  root.updateWorldMatrix(true, true);
-  const feet = { ...DEFAULT_GAIT_RIG.feet };
-  let complete = true;
-  for (const side of ["l", "r"] as const) {
-    const joints = ["thigh", "calf", "foot", "ball"].map(name => root.getObjectByName(`${name}_${side}`));
-    if (joints.some(joint => !joint)) { complete = false; continue; }
-    const [hip, knee, ankle, toe] = joints.map(joint => root.worldToLocal(joint!.getWorldPosition(new Vector3())));
-    const length = hip.distanceTo(knee) + knee.distanceTo(ankle);
-    if (!(length > 0 && Number.isFinite(length))) { complete = false; continue; }
-    feet[side] = { hip: hip.toArray(), ankle: ankle.toArray(), length,
-      toe: toe.sub(ankle).toArray(), heel: [0, -Math.max(.05, ankle.y + root.position.y), -.07 * length / .81],
-    } satisfies GaitFootRig;
-  }
-  const rig: GaitRig = { scale: (feet.l.length + feet.r.length) / 1.62, feet, skirtRoom: root.userData.skirtHandRoom };
-  const name = root.userData.animationRigName;
-  if (complete && (name === "Dorian" || name === "Vesper")) {
-    // Fit once at the review speed. Gameplay advances the normalized keys
-    // by resolved ground travel, so the clip cannot move the actor.
-    rig.runner = name;
-    const speed = 1.05;
-    const upright = fitUprightWalk(fitMotion(walkSource, rig, {
-      loop: true, speed, maxStride: name === "Vesper" ? vesperWalkStride(rig) : undefined,
-    }));
-    const walk = name === "Vesper"
-      ? fitVesperWalk(upright, root.getObjectByName("wardrobe-pants-04")?.visible ? "pants-04" : undefined)
-      : upright;
-    rig.walk = {
-      distance: speed * walk.duration,
-      keys: walk.keys.map(([phase, pose]) => [phase, { ...pose, wrists: gaitWrists(phase) }]),
-    };
-  }
-  return rig;
-}
 
 /** Fit this character's two original arms to collision-derived rail contact
  * targets once at rig creation, without new models or per-frame allocations.

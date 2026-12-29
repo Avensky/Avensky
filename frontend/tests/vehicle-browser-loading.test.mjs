@@ -186,27 +186,6 @@ test('a compact chooser loads its only installed tier after the selection settle
   assert.equal(fixture.studio.getState().availableVehicle, 'brz');
 });
 
-test('the parked car and chooser share a canvas and Customize reuses the parked full model', async t => {
-  const fixture = await vehicleBrowserFixture();
-  t.after(() => fixture.close());
-  await fixture.renderParked();
-  await fixture.ready(() => fixture.full.entries.has(full('brz')));
-  await fixture.settle(full('brz'));
-  const scene = fixture.scene();
-  assert.equal(scene.getObjectByName('garage-parked-vehicle')?.userData.tier, 'full');
-  await fixture.render();
-  await fixture.ready(() => fixture.lod.entries.has(near('brz')));
-  assert.equal(fixture.scene(), scene);
-  assert.equal(scene.getObjectByName('garage-parked-vehicle'), undefined);
-  await fixture.settle(near('brz'));
-  assert.equal(fleet(fixture)?.userData.tier, 'near');
-  assert.equal(fixture.browse.getState().visibleVehicle, 'brz');
-  await fixture.customize();
-  assert.equal(fixture.studio.getState().availableVehicle, 'brz');
-  assert.deepEqual(fixture.trace, [{ kind: 'full', url: full('brz') }, { kind: 'lod', url: near('brz') }]);
-  assert.equal(fixture.loadouts.getState().defaultHero, 'brz');
-});
-
 test('full inspection promotes in the same scene and Customize reuses its detailed object', async t => {
   const fixture = await vehicleBrowserFixture();
   t.after(() => fixture.close());

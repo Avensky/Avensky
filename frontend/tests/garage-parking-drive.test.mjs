@@ -4,7 +4,8 @@ import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
 import { approachBay, bodySpan, fitsGarage, initialGaragePose, moveGarageCar, rearClearOfBays } from "../src/game/preview/garageParkingPhysics.ts";
 import { GARAGE_BAY_DOORS } from "../src/game/preview/garageDoorLayout.ts";
-import { DEFAULT_GARAGE_LAYOUT as GARAGE_WORKSHOP } from "../src/game/preview/garageServiceLayout.ts";
+import { advanceGarageWalk, garageWalkObstacles } from "../src/game/preview/garageWalk.ts";
+import { GARAGE_FLOOR_BOUNDS, garageParkingObstacles, DEFAULT_GARAGE_LAYOUT as GARAGE_WORKSHOP } from "../src/game/preview/garageServiceLayout.ts";
 
 const coupe = { width: 2.03, length: 4.34, height: 1.24 };
 const pickup = { width: 2.41, length: 5.81, height: 1.95 };
@@ -142,4 +143,82 @@ test("holding the exit sends one deployment, and canceled and failed admissions 
   } finally {
     await server.close();
   }
+});
+
+test("walking slides along walls without phantom steps", () => {
+  const p = { x: 0, z: 0, yaw: 1 };
+  advanceGarageWalk(p, 20, 0, []);
+  assert.ok(Math.abs(p.x - GARAGE_FLOOR_BOUNDS.maxX + .28) < 1e-5);
+  assert.equal(advanceGarageWalk(p, 1, 0, []), 0);
+  assert.ok(Math.abs(advanceGarageWalk(p, 1, 2, []) - 2) < 1e-5);
+  assert.equal(p.yaw, 1);
+  advanceGarageWalk(p, 0, 15, []);
+  assert.ok(p.z < GARAGE_FLOOR_BOUNDS.maxZ - .28);
+});
+
+test("walking respects the current layout and the live parking footprint", () => {
+  const car = initialGaragePose(), size = { width: 2, length: 4 };
+  const walls = garageWalkObstacles(GARAGE_WORKSHOP, car, size);
+  assert.deepEqual(walls.slice(0, -1), garageParkingObstacles(GARAGE_WORKSHOP));
+  const p = { x: 0, z: car.z, yaw: 0 };
+  advanceGarageWalk(p, -8, 0, walls);
+  assert.ok(Math.abs(p.x - car.x - 1.28) < 1e-5);
+  size.width = 2.4;
+  assert.equal(advanceGarageWalk(p, 0, 0, walls), 0);
+  assert.ok(Math.abs(p.x - car.x - 1.48) < 1e-5);
+  car.x = 2;
+  assert.ok(advanceGarageWalk(p, -.5, 0, walls) > .49);
+});
+
+test("angled panels allow tangential travel and thin props cannot be crossed", () => {
+  const h = Math.SQRT1_2;
+  const p = { x: 2 * h, z: -2 * h, yaw: 0 };
+  const box = { x: 0, z: 0, yaw: Math.PI / 4, halfWidth: 1, halfLength: 2 };
+  advanceGarageWalk(p, -h, 3 * h, [box]);
+  assert.ok(Math.abs((p.x - p.z) * h - 1.28) < 1e-5);
+  assert.ok(Math.abs((p.x + p.z) * h - 1) < 1e-5);
+  Object.assign(p, { x: 0, z: -3 });
+  advanceGarageWalk(p, 0, 7, [{ ...box, yaw: 0, halfLength: .02 }]);
+  assert.ok(Math.abs(p.z + .30) < 1e-5);
+  assert.equal(advanceGarageWalk(p, NaN, 0, []), 0);
+});
+
+test("both walking rigs follow ground distance and return to idle without advancing at a wall", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+  const { AnimationMixer, Vector3 } = await import("three");
+  const server = await createServer({ root: fileURLToPath(new URL("../", import.meta.url)),
+    server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
+  try {
+    const { garageWalkingCycle } = await server.ssrLoadModule("/src/game/characters/garageWalkingCycle.ts");
+    const { RosterEmotePlayback } = await server.ssrLoadModule("/src/game/characters/rosterEmotePlayback.ts");
+    const { buildEmoteClips, garageBreathing } = await server.ssrLoadModule("/src/game/characters/garageEmotes.ts");
+    for (const [gender, name] of [["female", "Vesper"], ["male", "Dorian"]]) {
+      const { scene } = await new GLTFLoader().parseAsync(await readFile(
+        new URL("./fixtures/villager-" + gender + "-rig.json", import.meta.url), "utf8"), "");
+      scene.userData.animationRigName = name;
+      const cycle = garageWalkingCycle(scene);
+      assert.ok(cycle.stride > .3 && cycle.stride < 2.5);
+      const mixer = new AnimationMixer(scene);
+      const rest = garageBreathing();
+      const bake = emote => buildEmoteClips(scene, [emote])[0];
+      const idle = mixer.clipAction(bake(rest)).play();
+      const player = new RosterEmotePlayback(mixer, idle, bake);
+      player.select(cycle.emote);
+      const foot = scene.getObjectByName("foot_l");
+      const at = () => foot.getWorldPosition(new Vector3());
+      for (let i = 0; i < 12; i++) player.update(1/60, .2);
+      const first = at();
+      player.update(1/60, .7);
+      const second = at();
+      assert.ok(first.distanceTo(second) > .04, name);
+      player.update(1/60, .7);
+      assert.ok(at().distanceTo(second) < 1e-5);
+      player.select(rest);
+      player.update(1/60);
+      assert.ok(Number.isFinite(at().length()));
+      mixer.stopAllAction();
+      mixer.uncacheRoot(scene);
+    }
+  } finally { await server.close(); }
 });

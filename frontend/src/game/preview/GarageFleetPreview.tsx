@@ -160,17 +160,17 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     }
     return views;
   },[display,road,vehicle]);
+  const inspecting = useVehicleBrowsePreview(s=>s.inspecting);
   const portraitKey=useTrialPaint(display.model, illustrated ? "" : vehicle.id);
   useEffect(()=>{
-    if(!painted || illustrated || view!=="Exterior" || (!road && vehicle.id!==patrolId)) return;
+    if(!inspecting || !painted || illustrated || view!=="Exterior" || (!road && vehicle.id!==patrolId)) return;
     const capture=new AbortController();
     const handle=window.setTimeout(()=>{
       // Keep the static fallback if the device cannot read the render target.
       void capturePatrolPortrait(renderer, display.model, world.environment,vehicle.id,portraitKey,capture.signal).catch(()=>{});
     },420);
     return ()=>{capture.abort();window.clearTimeout(handle);};
-  },[display,illustrated,painted,renderer,vehicle.id,world,road,view,portraitKey]);
-  const inspecting = useVehicleBrowsePreview(s=>s.inspecting);
+  },[display,illustrated,painted,renderer,vehicle.id,world,road,view,portraitKey,inspecting]);
   useWorkPrint(display.model, illustrated || !inspecting ? "" : vehicle.id, true);
   useLayoutEffect(()=>{
     if(!road || view!=="Engine" || !trialEngine(vehicle.id))return;

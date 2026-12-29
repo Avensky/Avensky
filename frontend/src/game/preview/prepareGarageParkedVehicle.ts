@@ -13,13 +13,14 @@ import { measurePreviewBounds } from "./previewPlacement";
 export function prepareGarageParkedVehicle(scene: Group, model: VehicleModelId) {
   const doorRig = model === "brz" || model === "camaro" ? createHubVehicleRig(scene, model) : undefined;
   const visual = doorRig ?? prepareVehicleVisual(scene, model);
-  const { bounds, support } = measurePreviewBounds(visual.root, model);
+  const measurements = measurePreviewBounds(visual.root, model);
+  const { bounds, support } = measurements;
   if (bounds.isEmpty()) { visual.dispose(); throw Error("The garage vehicle has no visible body."); }
   const center = bounds.getCenter(new Vector3()), size = bounds.getSize(new Vector3());
   prepareGarageVehiclePaint(visual.root, model);
   prepareGaragePointLights(visual.root);
   return {
-    ...visual,
+    ...visual, measurements,
     hinges: doorRig?.hinges,
     wheels: model === "brz" ? prepareBrzGarageWheels(visual.root) : undefined,
     offset: [-center.x, -support.min.y, -center.z] as [number, number, number],

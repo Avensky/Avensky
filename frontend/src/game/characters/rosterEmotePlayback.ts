@@ -58,7 +58,7 @@ export class RosterEmotePlayback {
   }
 
   /** Returns true once when the chosen gesture has settled back to rest. */
-  update(step: number) {
+  update(step: number, walkPhase?: number) {
     const active = this.active;
     if (!active) return false;
     // Even a stalled GPU must present intermediate poses. Advance both sides
@@ -66,7 +66,7 @@ export class RosterEmotePlayback {
     // Once it settles, the clip uses real elapsed time again.
     if (this.outgoing.size) step = Math.min(step, EMOTE_FADE_SECONDS / 5);
     this.elapsed += step;
-    const blend = MathUtils.smoothstep(this.elapsed, 0, EMOTE_FADE_SECONDS);
+    const blend = MathUtils.smoothstep(this.elapsed, 0, walkPhase === undefined ? EMOTE_FADE_SECONDS : .14);
     let outgoingWeight = 0;
     for (const [action, start] of this.outgoing) {
       if (blend === 1) { action.stop(); this.outgoing.delete(action); }
@@ -76,7 +76,11 @@ export class RosterEmotePlayback {
         outgoingWeight += weight;
       }
     }
-    const remaining = active.getClip().duration - active.time - step;
+    if (walkPhase !== undefined) {
+      active.paused = true;
+      active.time = walkPhase * active.getClip().duration;
+    }
+    const remaining = walkPhase === undefined ? active.getClip().duration - active.time - step : Infinity;
     const weight = Math.min(this.startWeight + (1 - this.startWeight) * blend,
       MathUtils.smoothstep(remaining, 0, EMOTE_FADE_SECONDS));
     active.setEffectiveWeight(weight);

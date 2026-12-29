@@ -1,4 +1,6 @@
 import { MathUtils, Vector3, type Box3, type PerspectiveCamera } from "three";
+import type { GarageWalker } from "./garageWalkInput";
+import { GARAGE_FLOOR_BOUNDS } from "./garageServiceLayout.ts";
 import type { GarageEntryShot } from "./LiveGarage";
 import { garageOrbitDirection, garageOrbitDistance, placeGarageOrbit } from "./garageCameraTravel.ts";
 import { GARAGE_MENU_LANDMARKS, type GarageMenuStation } from "./garageMenuLandmarks.ts";
@@ -11,7 +13,7 @@ const stationEyes = {
   world_editor: { wide: [3.00, 2.1, 3.95], tall: [-3.0, 2.55, 5.55], tallFov: 77, tallStationWeight: .55 },
 } as const;
 
-export function garageMenuCamera(station: GarageMenuStation, anchor: readonly [number, number, number] = GARAGE_MENU_LANDMARKS[station]): GarageEntryShot {
+export function garageMenuCamera(station: GarageMenuStation, anchor: readonly [number, number, number] = GARAGE_MENU_LANDMARKS[station], walker?: GarageWalker): GarageEntryShot {
   const landmark = new Vector3(...anchor);
   const base = GARAGE_MENU_LANDMARKS[station];
   const bearingChange = Math.atan2(landmark.x, landmark.z) - Math.atan2(base[0], base[2]);
@@ -20,6 +22,19 @@ export function garageMenuCamera(station: GarageMenuStation, anchor: readonly [n
   let distance = 2.57, heading = 2.94, elevation = .17, stationWeight = .5;
 
   function orbit(camera: PerspectiveCamera, yaw: number, pitch: number, bounds?: Box3) {
+    if (walker?.following) {
+      target.set(walker.x, .96, walker.z);
+      const ray = garageOrbitDirection(actorRay, walker.heading - yaw, MathUtils.clamp(.32 + pitch, .12, .92));
+      camera.position.copy(target).addScaledVector(ray, 3.5);
+      const room = GARAGE_FLOOR_BOUNDS;
+      camera.position.x = MathUtils.clamp(camera.position.x, room.minX + .13, room.maxX - .13);
+      camera.position.z = MathUtils.clamp(camera.position.z, room.minZ + .13, room.maxZ - .22);
+      const trail = Math.hypot(camera.position.x - target.x, camera.position.z - target.z);
+      camera.position.y = Math.max(camera.position.y, 3.15 - .25 * trail);
+      if (bounds) camera.position.clamp(bounds.min, bounds.max);
+      camera.lookAt(target);
+      return;
+    }
     if (station === "enter_world") {
       placeGarageOrbit(camera, target, distance, heading - yaw, elevation + pitch, bounds);
       return;
@@ -40,11 +55,15 @@ export function garageMenuCamera(station: GarageMenuStation, anchor: readonly [n
 
   return {
     subject: "ready",
+    get framingRevision() { return walker?.following ? 1 : 0; },
     frame(camera, width, height) {
       const aspect = width / height;
       const portrait = aspect < 1;
       let centerX = .50, centerY = portrait ? .36 : .49;
-      if (station === "enter_world") {
+      if (walker?.following) {
+        camera.fov = portrait ? 72 : 56;
+        centerY = portrait ? .40 : .48;
+      } else if (station === "enter_world") {
         target.set(landmark.x * .50 / landmark.z, 1.17, .50);
         camera.fov = portrait ? 80 : 66;
         centerX = portrait ? .52 : .56;

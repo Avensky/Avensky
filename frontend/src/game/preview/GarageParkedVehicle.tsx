@@ -8,7 +8,7 @@ import { FACTORY_APPEARANCE, useHeroLoadouts } from "../../vehicles/cosmetics/he
 import { useGarageParkingVehicle } from "./garageParkingVehicle";
 import { useGarageStyle } from "../../vehicles/cosmetics/useGarageStyle";
 import { PreviewContactShadow } from "./PreviewContactShadow";
-import { prepareGarageParkedVehicle } from "./prepareGarageParkedVehicle";
+import { acquireBayVehicle } from "./bayVehicle";
 import { useCommittedResource } from "../characters/useCommittedResource";
 
 import { boardingCar, boardingDoor, parkedDriverStation } from "./garageBoarding";
@@ -27,7 +27,7 @@ export function GarageParkedVehicle({ onFootprint, inside }: { inside?: () => bo
   const door = useRef<{ set(open: number): void; dispose(): void } | null>(null);
   const appearance = useHeroLoadouts(state => state.loadouts[model]) ?? FACTORY_APPEARANCE;
   const { scene } = useAssetGLTF(vehicleModelUrl(model), "/draco/");
-  const prepare = useCallback(() => prepareGarageParkedVehicle(scene, model), [scene, model]);
+  const prepare = useCallback(() => acquireBayVehicle(scene, model), [scene, model]);
   const vehicle = useCommittedResource(prepare);
   const invalidate = useThree(state => state.invalidate);
   const host = useRef<Group>(null);

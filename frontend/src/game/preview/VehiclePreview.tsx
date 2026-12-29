@@ -147,6 +147,7 @@ export function VehiclePreview({
   // Selection and its loading status respond immediately. Keep the last painted
   // vehicle in the same Suspense boundary while the next model is being decoded.
   const displayedVehicleId = useDeferredValue(vehicleId);
+  const [detailSession] = useState(() => new Set<string>());
   const lastVehicle = useRef(vehicleId);
   useLayoutEffect(() => {
     if (lastVehicle.current !== vehicleId) {
@@ -621,7 +622,7 @@ export function VehiclePreview({
               </AssetBoundary>}
             {!fleetVehicle && displayedVehicleId && (!characterOnly || settledVehicle === displayedVehicleId) && <Suspense fallback={null}>
               <AssetBoundary key={displayedVehicleId} fallback={unavailable}>
-                <StagedVehiclePreviewModel browse={workshop && !garageOpen && !vehicleEmotes && !fullInspection} unavailable={unavailable}
+                <StagedVehiclePreviewModel session={detailSession} browse={workshop && !garageOpen && !vehicleEmotes && !fullInspection} unavailable={unavailable}
                   platform={DEFAULT_PREVIEW_PLATFORM} model={displayedVehicleId} driver={activeDriver} previewPacks={vehicleEmotes}
                   motion={motion} onDriverFit={reportDriverFit} onSettled={vehicleReady} allowDriver={roomReady}
                   garageOpen={garageOpen} garageCameraAnchors={workshop} reducedMotion={reducedMotion} active={!characterOnly} diagnostics={!wardrobeOpen}
