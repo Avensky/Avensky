@@ -1,14 +1,15 @@
 import { BufferAttribute, BufferGeometry } from "three";
 import { decodeSector } from "./regionalSurface.ts";
+import { crossingY } from "./palmCrossing.ts";
 import { palmX } from "./palmFreeDrive.ts";
 import { finishPavement } from "./regionalPavement.ts";
 
-export type SurfaceJob = { id: number; surface: ArrayBuffer; paint?: ArrayBuffer; coastal?: boolean; exit5a?: boolean };
+export type SurfaceJob = { id: number; surface: ArrayBuffer; paint?: ArrayBuffer; coastal?: boolean; exit5a?: boolean; crossing?: boolean };
 export type PreparedRoad = { layer: number; geometry: BufferGeometry };
 
 // The input is a worker's copy or a private copy used by the fallback.
 // The decoded ground attribute aliases its bytes. Never edit the raw cache.
-export function prepareRoad({ surface, paint, coastal, exit5a }: SurfaceJob): PreparedRoad[] {
+export function prepareRoad({ surface, paint, coastal, exit5a, crossing }: SurfaceJob): PreparedRoad[] {
   const layers = decodeSector(surface);
   if (paint) {
     try {
@@ -20,17 +21,21 @@ export function prepareRoad({ surface, paint, coastal, exit5a }: SurfaceJob): Pr
     }
   }
   let affected = false;
-  if (coastal && exit5a) for (const { geometry } of layers) {
+  if (coastal && exit5a) for (const { geometry, layer } of layers) {
     const sphere = geometry.boundingSphere!;
-    if (sphere.center.x + sphere.radius < 6750 || sphere.center.x - sphere.radius > 7040 ||
-        sphere.center.z + sphere.radius < 14080 || sphere.center.z - sphere.radius > 14670) continue;
+    if (sphere.center.x + sphere.radius < 6750 || sphere.center.x - sphere.radius > 7155 ||
+        sphere.center.z + sphere.radius < 14080 || sphere.center.z - sphere.radius > 14900) continue;
     affected = true;
     const p = geometry.getAttribute("position");
-    for (let i=0; i<p.count; i++) p.setX(i, palmX(p.getX(i), p.getZ(i)));
+    for (let i=0; i<p.count; i++) {
+      const x=p.getX(i), z=p.getZ(i);
+      p.setX(i, palmX(x,z));
+      if (crossing) p.setY(i, crossingY(x,p.getY(i),z,layer!==1));
+    }
     geometry.computeVertexNormals();
     geometry.computeBoundingSphere();
   }
-  return finishPavement(layers, coastal, affected);
+  return finishPavement(layers, coastal, affected, !!crossing && affected);
 }
 
 export function packRoad(layers: PreparedRoad[]) {

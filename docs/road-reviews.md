@@ -87,3 +87,16 @@ the final stop. A partial drive or missing telemetry still needs review.
 The main-branch native drive uses the same guides against the pinned
 room files and reports aggregates only. Live staging admission and a
 rendered Free Drive inspection remain separate checks.
+
+### Stacked crossing at Palm
+
+A separate native `palm_crossing` receipt activates the fitted crossing.
+The eastbound view from the west signal rises above both I-5 through
+carriageways. The existing entrance to I-5 North passes above Palm and
+the freeway. The approach shoulders, bank, pier locations, deck grades
+and static green turn indications are estimates for this staging pass.
+The new through sections are local to this crossing. Their outer ends
+still need continuous connections to the rest of I-5 and east Palm.
+The signal fixtures and bridge soffits are visual, with collision on
+the road surfaces and terrain. Inspect those joins and the upper ramp
+separately before treating the rest of the interchange as complete.

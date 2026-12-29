@@ -8,6 +8,8 @@ on:
       - '.github/workflows/palm-5a-native.yml'
       - 'avenlab-server/src/world/regional_mixed_room/palm.rs'
       - 'avenlab-server/src/world/palm.json'
+      - 'avenlab-server/src/world/palmCrossing.json'
+      - 'avenlab-server/src/world/regional_mixed_room/crossing.rs'
       - 'frontend/src/world/palmFreeDrive.ts'
 permissions: {}
 jobs:

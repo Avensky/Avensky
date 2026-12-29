@@ -1,9 +1,10 @@
 import type { BufferGeometry } from "three";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import {
-  bindPalmInstallation, palmInstallations, checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
+  bindPalmInstallation, palmCrossings, palmInstallations, checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
 } from "./regionalSurface";
 import { coastalScene } from "./coastalScene.ts";
+import { onPalmDeck, palmCrossing } from "./palmCrossing.ts";
 import { roadProcessor } from "./regionalRoadProcessor";
 
 export type Layer = { layer: number; geometry: BufferGeometry };
@@ -47,6 +48,7 @@ export function streamRoadSectors(
   manifest: SurfaceManifest, signal: AbortSignal,
   display?: (key: string, layers: Layer[]) => void,
 ) {
+  const crossing = palmCrossings.has(manifest);
   const sectors = manifest.sectors;
   const sectorBounds = Object.values(sectors);
   const paintBySector = new Map(Object.entries(manifest.road_paint ?? {})
@@ -73,7 +75,7 @@ export function streamRoadSectors(
     if (!base) return;
     const paintKey = paintBySector.get(key);
     const paint = paintKey ? raw.get(paintKey) : undefined;
-    const layers = await prepare(base, paint, usesCoastalFrame(manifest), palmInstallations.has(manifest));
+    const layers = await prepare(base, paint, usesCoastalFrame(manifest), palmInstallations.has(manifest), crossing);
     // A later, complete overlay can win the race against the base. An evicted
     // sector can also be requested again with a fresh copy of its base bytes.
     if (signal.aborted || !wanted.has(key) || raw.get(key) !== base
@@ -117,6 +119,16 @@ export function streamRoadSectors(
   return {
     update(x: number, z: number) {
       if (signal.aborted || !Number.isFinite(x) || !Number.isFinite(z)) return;
+      if (crossing) {
+        const key = "palm-crossing";
+        const local = x >= 6530 && x <= 7640 && z >= 14160 && z <= 15290;
+        if (local && !loaded.has(key)) {
+          const layers = palmCrossing();
+          loaded.set(key,layers);
+          display?.(key,layers);
+          scene?.invalidate();
+        } else if (!local) clear(key);
+      }
       wanted = new Set<string>();
       for (const digest of sectorsNear(manifest, x, z)) {
         wanted.add(digest);
@@ -147,6 +159,7 @@ export function streamRoadSectors(
     },
     ready(x: number, z: number) {
       if (signal.aborted || !Number.isFinite(x) || !Number.isFinite(z)) return false;
+      if (crossing && loaded.has("palm-crossing") && onPalmDeck(x,z)) return true;
       // Sector bounds cover the authored mesh and can extend beyond its 160 m cell.
       return sectorBounds.some(([digest, min, max]) =>
         x >= min[0] && x <= max[0] && z >= min[1] && z <= max[1] && !!loaded.get(digest)?.length);
