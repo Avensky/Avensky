@@ -18,6 +18,10 @@ export function measure(){
   body.name="Front";car.add(body);
   const lamps=mountRallyLamps(car,rallyBase);
   if(!lamps)throw Error("Expected both auxiliary mounts");
+  // Three allocates its own renderer textures. Measure the same scene with
+  // no rolling gear, then require an exact return to that baseline.
+  renderer.render(scene,camera);
+  const baseline=renderer.info.memory.textures;
   const wheels=[];
   for(const [i,rim] of ["rally","wire","mesh","turbine"].entries()){
     const rig=fittedWheel({...initialWheels("brz").front,rim,tread:"at"},1.4,1,0);
@@ -49,12 +53,16 @@ export function measure(){
     }
     release();
   }
-  const liveTreadTextures=renderer.info.memory.textures;
+  const liveTreadTextures=renderer.info.memory.textures-baseline;
+  const treadMaps=new Set(wheels.map(rig=>rig.mesh.material.at(-1).map));
+  if(treadMaps.has(null))throw Error("Missing tire artwork");
+  let disposed=0;
+  for(const map of treadMaps)map.addEventListener("dispose",()=>disposed++);
   for(const rig of wheels){rig.mesh.removeFromParent();rig.dispose();}
   lamps.dispose();
   renderer.render(scene,camera);
-  const stats={designs:liveries.length,uniquePaints:signatures.size,rimSets:wheels.length,liveTreadTextures,
-    afterRemoval:renderer.info.memory.textures,contextError:gl.getError(),lightChange,
+  const stats={baseline,treadMaps:treadMaps.size,disposed,designs:liveries.length,uniquePaints:signatures.size,rimSets:wheels.length,liveTreadTextures,
+    afterRemoval:renderer.info.memory.textures-baseline,contextError:gl.getError(),lightChange,
     coldCalls:first.calls,warmCalls:warm.calls,coldReadbackMs:first.ms,warmReadbackMs:warm.ms};
   body.geometry.dispose();body.material.dispose();renderer.dispose();
   return stats;

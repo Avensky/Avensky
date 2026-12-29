@@ -6,7 +6,16 @@ import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
 import { opticRole } from "../src/vehicles/tools/vehicleOptics.ts";
 import { prepareLampLenses } from "../src/vehicles/tools/lampLenses.ts";
 import { exteriorReport } from "../scripts/fleet-textures.mjs";
-import { queue } from "../scripts/garage-exterior.mjs";
+import { queue,referenceProps } from "../scripts/garage-exterior.mjs";
+
+test("prop sources produce only role IDs and cannot donate a body or an atlas",()=>{
+  const names=["body","rally_lamp_L","auxiliary_light_R","rear_wing","exhaust","window","mirror_glass","wiper","roll_cage"];
+  const report=referenceProps({nodes:names.map((name,mesh)=>({name,mesh})),images:[{uri:"ignore"}]});
+  assert.deepEqual(report.auxiliary,[1,2]);assert.deepEqual(report.spoiler,[3]);
+  assert.deepEqual(report.exhaust,[4]);assert.deepEqual(report.wiper,[7]);
+  assert.deepEqual(report.cage,[8]);
+  assert.ok(!Object.hasOwn(report,"body")&&!Object.hasOwn(report,"images"));
+});
 
 test("glass and masks retain separate roles within the same hood assembly",()=>{
   const make=(name,params={})=>new MeshStandardMaterial({name,...params});

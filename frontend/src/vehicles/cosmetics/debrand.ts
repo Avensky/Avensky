@@ -3,7 +3,7 @@ import { Mesh, MeshStandardMaterial, type Material, type Object3D } from "three"
 // Never change the shared source material. An emblem texture can also be
 // used on a grille, gauge or lamp. Leave these for a verified UV mask.
 const isolated=/^(?:(?:front|rear|back|left|right|side|trunk|wheel|rim|hood|body|steering|center|cap|door|bumper)[ _.:-]*)*(?:logos?|badges?|emblems?|wordmarks?|sponsor[ _.-]?decals?)(?:[ ._-]*\d+)?$/i;
-const shared=/light|glass|lens|ornament|opening|rotor|brake|disc|caliper|surround|housing|holder|mount|grill|gauge|dash|display|screen|safety|steering.?wheel|bumper.?support/i;
+const shared=/police|sheriff|patrol|emergency|rescue|light|glass|lens|ornament|opening|rotor|brake|disc|caliper|surround|housing|holder|mount|grill|gauge|dash|display|screen|safety|steering.?wheel|bumper.?support/i;
 export const brandHint=/logo|badge|emblem|wordmark|crest|name.?plate|sponsor|insignia/i;
 const dedicated=/(?:badge[s]?|logo[s]?|emblem[s]?|wordmark|sponsor[ _.-]?decal)[a-z]?(?:[_. -]?(?:material|alpha|max)?[a-z]?\d*)?$/i;
 const rubber=/(?:^|[:_. -])(?:tire|tyre)(?:[ _.:-]?(?:material|rubber|black|mat|tread))?(?:[_.]\d+)?$/i;
@@ -22,7 +22,10 @@ export function prepareRoadFinish(...roots:Object3D[]) {
     }
     function adapt(source:Material) {
       if(!source.visible || shared.test(node.name+" "+source.name))return source;
-      const overlay=dedicated.test(source.name) && (Array.isArray(old) || source.alphaTest>0 ||
+      // A generic body badge can also be a service insignia. Only cover
+      // identified branding on a shared body, and flag the rest for review.
+      const ambiguous=Array.isArray(old) && /^body(?:[_. ]*\d+)?$/i.test(node.name) && /^badges?$/i.test(source.name);
+      const overlay=!ambiguous && dedicated.test(source.name) && (Array.isArray(old) || source.alphaTest>0 ||
         source.transparent || brandHint.test(node.name)) &&
         !/paint|bodywork|atlas|interior.?trim|housing|tread|license|plate/i.test(source.name);
       // Rubber is dielectric. Respect artwork, tread maps and authored PBR

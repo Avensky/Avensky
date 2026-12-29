@@ -30,6 +30,8 @@ try {
   assert.equal(stats.designs,6);
   assert.equal(stats.rimSets,4);
   assert.equal(stats.liveTreadTextures,1);
+  assert.equal(stats.treadMaps,1);
+  assert.equal(stats.disposed,1);
   assert.equal(stats.afterRemoval,0);
   assert.equal(stats.contextError,0);
   assert.ok(stats.lightChange>0);

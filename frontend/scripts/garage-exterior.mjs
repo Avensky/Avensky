@@ -1,6 +1,6 @@
 // Local-only queue. No downloads or credentials. Feed the existing public
 // checkout and, optionally, a directory of already verified digest objects.
-import { readFile } from "node:fs/promises";
+import { open, readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,6 +16,46 @@ import roster from "./staging-roster-models.json" with {type:"json"};
 import craft from "./staging-air-water-models.json" with {type:"json"};
 import marina from "./staging-marina-fleet.json" with {type:"json"};
 import fleet from "./pending-fleet.json" with {type:"json"};
+import references from "../../avenlab-server/src/assets/prop-only-road.json" with {type:"json"};
+
+// Inventory separate prop roles on an already verified private source. Never
+// enqueue its shell for rendering, paint conversion, game download or spawn.
+export function referenceProps(doc) {
+  const roles={
+    auxiliary:/light[_. -]?rig|auxiliary[_. -]?(?:lamp|light)|rally[_. -]?(?:lamp|light)/i,
+    spoiler:/spoiler|rear[_. -]?wing/i, exhaust:/exhaust|muffler|tailpipe/i,
+    wiper:/wiper/i, mirror:/wing[_. -]?mirror|side[_. -]?mirror/i,
+    mudflap:/mud[_. -]?flap/i, cage:/roll[_. -]?cage/i,
+  };
+  const slots=Object.fromEntries(Object.keys(roles).map(key=>[key,[]]));
+  for(const [index,node] of (doc.nodes??[]).entries()){
+    if(!Number.isInteger(node.mesh))continue;
+    const label=(node.name??"")+" "+(doc.meshes?.[node.mesh]?.name??"");
+    for(const [role,match] of Object.entries(roles))if(match.test(label))slots[role].push(index);
+  }
+  return slots;
+}
+async function propSurvey(directory,id){
+  if(!directory)return {id,status:"reference only"};
+  const source=fleet.find(row=>row.id===id);
+  if(!source||!/^[a-f0-9]{64}$/.test(source.sha256))throw Error("Unknown prop source");
+  let file;
+  try{
+    file=await open(resolve(directory,source.sha256),"r");
+    const head=Buffer.alloc(20);
+    if((await file.read(head,0,20,0)).bytesRead!==20 || head.toString("ascii",0,4)!=="glTF" ||
+      head.readUInt32LE(4)!==2 || head.readUInt32LE(8)!==source.size ||
+      (await file.stat()).size!==source.size || head.toString("ascii",16,20)!=="JSON")throw Error("Invalid reference header");
+    const size=head.readUInt32LE(12);
+    if(size>4_500_000||size+20>source.size)throw Error("Invalid reference chunk");
+    const json=Buffer.alloc(size);
+    if((await file.read(json,0,size,20)).bytesRead!==size)throw Error("Incomplete reference header");
+    return {id,status:"metadata only",parts:referenceProps(JSON.parse(json.toString("utf8")))};
+  }catch(e){
+    if(e.code==="ENOENT")return {id,status:"reference unavailable"};
+    throw Error("Cannot inspect prop reference "+id);
+  }finally{await file?.close();}
+}
 
 export function queue() {
   const rows=[];
@@ -66,7 +106,8 @@ export async function audit(directory) {
     }
   }
   const assets=[...reports.values()], index=new Map([...reports.keys()].map((url,i)=>[url,i]));
-  return {summary:{assignments:jobs.length,files:assets.length,scanned:assets.filter(x=>x.sha256).length},
+  return {propReferences:await Promise.all(references.map(id=>propSurvey(directory,id))),
+    summary:{assignments:jobs.length,files:assets.length,scanned:assets.filter(x=>x.sha256).length},
     variants:jobs.map(({url,...row})=>({...row,asset:index.get(url)})),assets};
 }
 

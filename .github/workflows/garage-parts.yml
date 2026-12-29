@@ -20,6 +20,7 @@ on:
       - "frontend/scripts/audit-wheel-clearance.mjs"
       - "frontend/scripts/pending-fleet.json"
       - "frontend/tests/fixtures/headlight-toggle.html"
+      - "frontend/tests/fixtures/avensky-finishes.mjs"
       - "frontend/tests/normalized-fleet.test.mjs"
       - "frontend/tests/trial-surfaces.test.mjs"
       - "frontend/src/vehicles/tools/*.ts"
@@ -159,6 +160,7 @@ jobs:
           node scripts/benchmark-fitted-wheels.mjs --check | tee wheel-cost.txt
           npm install --prefix "$RUNNER_TEMP/fleet-bench" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
           PLAYWRIGHT_PATH="$RUNNER_TEMP/fleet-bench/node_modules/playwright-core" CHROME_BIN="$(which google-chrome)" node scripts/benchmark-headlights.mjs | tee headlight-cost.txt
+          PLAYWRIGHT_PATH="$RUNNER_TEMP/fleet-bench/node_modules/playwright-core" CHROME_BIN="$(which google-chrome)" node scripts/benchmark-finishes.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: vehicle-benchmarks
