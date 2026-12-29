@@ -11,6 +11,7 @@
     code{font-size:.85rem;overflow-wrap:anywhere;color:#c1d6e7}
     button{background:#b4e7fa;color:#14202b;border:0;border-radius:.5rem;padding:.7rem 1rem;font:inherit;cursor:pointer}
     button:disabled{opacity:.55;cursor:wait}
+    #ninja-result{white-space:pre-line}
     [data-state=pass]{color:#96e4af}[data-state=fail]{color:#ffb5a8}
   </style>
 </head>
@@ -27,6 +28,11 @@
   <p>Check the normal map shared by nine vehicles. Reads up to 136 MB, one vehicle at a time.</p>
   <button id="normals" disabled>Check shared image</button>
   <output id="normal-result" aria-live="polite"></output>
+  <h2>Cyberpunk Ninja driving detail</h2>
+  <p>Compare the original 4K textures with the proposed 2K set in three views. Reads up to 192 MB, one model at a time. Use a desktop browser with enough memory for 4K textures.</p>
+  <p>Each view must stay within 4 RGB levels and 2 alpha levels of mean absolute error on a 0–255 scale, with at most 1% silhouette disagreement.</p>
+  <button id="ninja" disabled>Compare Ninja models</button>
+  <output id="ninja-result" aria-live="polite"></output>
   <script type="module">
     import { deliveryModels, verifyStagingGlb, verifyStagingRevision } from "./src/assets/fleetDeliveryCheck.ts";
     import { assetReleaseId } from "./src/assets/runtimeAssets.ts";
@@ -42,9 +48,30 @@
       const output = document.querySelector("#flight");
       const normals = document.querySelector("#normals");
       const normalResult = document.querySelector("#normal-result");
-      button.disabled = normals.disabled = false;
+      const ninja = document.querySelector("#ninja");
+      const ninjaResult = document.querySelector("#ninja-result");
+      function pending(value) {
+        button.disabled = normals.disabled = ninja.disabled = value;
+      }
+      pending(false);
+      ninja.onclick = async () => {
+        pending(true);
+        ninjaResult.dataset.state = "pending";
+        ninjaResult.textContent = "Preparing driving comparison…";
+        try {
+          const { inspectNinjaDrive } = await import("./src/assets/inspectNinjaDrive.ts");
+          await inspectNinjaDrive(commit, garage, summary => { ninjaResult.textContent = summary; });
+          ninjaResult.dataset.state = "pass";
+        } catch (e) {
+          ninjaResult.dataset.state = "fail";
+          ninjaResult.textContent = "Ninja check failed. " + (e instanceof Error && e.name === "NinjaCheck"
+            ? e.message : "Check your staging sign-in and reload on a WebGL desktop browser.");
+        } finally {
+          pending(false);
+        }
+      };
       normals.onclick = async () => {
-        button.disabled = normals.disabled = true;
+        pending(true);
         normalResult.dataset.state = "pending";
         normalResult.textContent = "Preparing vehicle check…";
         try {
@@ -55,11 +82,11 @@
           normalResult.dataset.state = "fail";
           normalResult.textContent = "Shared image check failed. " + (e instanceof Error ? e.message : "Reload to retry.");
         } finally {
-          button.disabled = normals.disabled = false;
+          pending(false);
         }
       };
       button.onclick = async () => {
-        button.disabled = normals.disabled = true;
+        pending(true);
         output.dataset.state = "pending";
         output.textContent = "Preparing renderer…";
         try {
@@ -70,7 +97,7 @@
           output.dataset.state = "fail";
           output.textContent = "Aircraft check failed. " + (e instanceof Error ? e.message : "Reload to retry.");
         } finally {
-          button.disabled = normals.disabled = false;
+          pending(false);
         }
       };
       const results = await Promise.all(deliveryModels.map(async entry => {
