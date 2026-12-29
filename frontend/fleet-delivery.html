@@ -11,7 +11,7 @@
     code{font-size:.85rem;overflow-wrap:anywhere;color:#c1d6e7}
     button{background:#b4e7fa;color:#14202b;border:0;border-radius:.5rem;padding:.7rem 1rem;font:inherit;cursor:pointer}
     button:disabled{opacity:.55;cursor:wait}
-    #ninja-result{white-space:pre-line}
+    #ninja-result,#driving-result{white-space:pre-line}
     [data-state=pass]{color:#96e4af}[data-state=fail]{color:#ffb5a8}
   </style>
 </head>
@@ -33,6 +33,11 @@
   <p>Each view must stay within 4 RGB levels and 2 alpha levels of mean absolute error on a 0–255 scale, with at most 1% silhouette disagreement.</p>
   <button id="ninja" disabled>Compare Ninja models</button>
   <output id="ninja-result" aria-live="polite"></output>
+  <h2>Fleet driving detail</h2>
+  <p>Compare 4 driving models with their originals in rear, side and painted front views. The desktop check reads up to 370 MB, one model at a time.</p>
+  <p>Each row shows the worst error across three views. Limits are 4/255 for RGB, 2/255 for alpha and 1% for silhouette disagreement.</p>
+  <button id="drive-fleet" disabled>Compare driving models</button>
+  <output id="driving-result" aria-live="polite"></output>
   <script type="module">
     import { deliveryModels, verifyStagingGlb, verifyStagingRevision } from "./src/assets/fleetDeliveryCheck.ts";
     import { assetReleaseId } from "./src/assets/runtimeAssets.ts";
@@ -50,10 +55,27 @@
       const normalResult = document.querySelector("#normal-result");
       const ninja = document.querySelector("#ninja");
       const ninjaResult = document.querySelector("#ninja-result");
+      const driving = document.querySelector("#drive-fleet");
+      const drivingResult = document.querySelector("#driving-result");
       function pending(value) {
-        button.disabled = normals.disabled = ninja.disabled = value;
+        button.disabled = normals.disabled = ninja.disabled = driving.disabled = value;
       }
       pending(false);
+      driving.onclick = async () => {
+        pending(true);
+        drivingResult.dataset.state = "pending";
+        drivingResult.textContent = "Preparing fleet comparison…";
+        try {
+          const { inspectFleetDriving } = await import("./src/assets/inspectFleetDriving.ts");
+          const passed = await inspectFleetDriving(commit, garage, line => { drivingResult.textContent = line; });
+          drivingResult.dataset.state = passed ? "pass" : "fail";
+        } catch {
+          drivingResult.dataset.state = "fail";
+          drivingResult.textContent = "Check your staging sign-in and reload in a desktop browser.";
+        } finally {
+          pending(false);
+        }
+      };
       ninja.onclick = async () => {
         pending(true);
         ninjaResult.dataset.state = "pending";
