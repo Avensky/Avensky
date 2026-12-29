@@ -80,3 +80,51 @@ test("Spec C fits only indexed light glass in the two front recesses", () => {
   left.geometry.index.setX(2, 46);
   assert.deepEqual(auditReviewLamps(wrx, model), invalid);
 });
+
+const sport = "review-wrangler-sport-s-1941-2025";
+
+function sportModel() {
+  const model = new Group(), xyz = [];
+  // Synthetic fans with independent counts. Keep the first and last groups
+  // outside the center pair so a fixed prefix cannot pass the test.
+  function fan(side, triangles, vertices, inner, outer, bottom, top, rear, front) {
+    for (let i = 0; i < triangles; i++) {
+      const x = inner + (outer - inner) * ((i % (vertices - 2)) / (vertices - 3));
+      xyz.push(side * inner, bottom, rear, side * outer, bottom, rear, side * x, top, front);
+    }
+  }
+  fan(-1, 419, 230, .705, .918, .856, .920, 1.557, 1.710);
+  for (const sign of [-1, 1]) fan(sign, 512, 273, .382, .579, .878, 1.075, 1.602, 1.652);
+  fan(1, 419, 230, .705, .918, .856, .920, 1.557, 1.710);
+  const cover = new BufferGeometry();
+  const position = new Float32BufferAttribute(xyz, 3);
+  cover.setAttribute("position", position);
+  model.add(new Mesh(cover, new MeshBasicMaterial({ name: "Outer_glass" })),
+    pane("Red_Glass", 1332, -.816, .815, .925, 1.062, -1.929, -1.814));
+  return { model, position };
+}
+
+test("Sport S projectors include both round lenses and exclude both fender indicators", () => {
+  const { model, position } = sportModel();
+  assert.deepEqual(auditReviewLamps(sport, model), { ok: true, headlights: 1024, brakes: 444 });
+  const { geometry } = measureReviewLamps(sport, model);
+  const xyz = geometry.getAttribute("position"), roles = geometry.getAttribute("lensRole");
+  let left = 0, right = 0;
+  for (let i = 0; i < xyz.count; i++) {
+    if (roles.getX(i) !== 1) continue;
+    assert.ok(Math.abs(xyz.getX(i)) < .58);
+    if (xyz.getX(i) < 0) left++; else right++;
+  }
+  assert.deepEqual([left, right], [273, 273]);
+  geometry.dispose();
+  assert.equal(position.count, 5586);
+});
+
+test("Sport S rejects a joined cover, shifted projector or changed fender geometry", () => {
+  const firstLens = 419 * 3;
+  for (const [index, x] of [[firstLens, -.705], [firstLens, -.34], [2, -.804]]) {
+    const { model, position } = sportModel();
+    position.setX(index, x);
+    assert.deepEqual(auditReviewLamps(sport, model), invalid);
+  }
+});
