@@ -1,7 +1,7 @@
 import {GARAGE_FLOOR_BOUNDS} from "./garageServiceLayout";
 import { detailZoom, type vehicleDetailViews } from "./vehicleDetailViews";
 import { PORTRAIT_FOV, wardrobeEyeLine, wardrobePortraitDistance } from "./portraitFraming";
-import { vehicleEye, vehicleAimHeight, vehicleLens, vehiclePanelShift, vehicleFocusY, bayFrame, copyGarageView, createBayOpening, showroomZoom, type ShowroomBounds } from "./workshopFraming";
+import { inspectionNear, vehicleEye, vehicleAimHeight, vehicleLens, vehiclePanelShift, vehicleFocusY, bayFrame, copyGarageView, createBayOpening, showroomZoom, type ShowroomBounds } from "./workshopFraming";
 import { useUIStore, type MenuScreen } from "../../store/menus/uiStore";
 import { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { MathUtils, Matrix4, Quaternion, Spherical, Vector2, Vector3, type Group, type Object3D, type PerspectiveCamera as ThreePerspectiveCamera } from "three";
@@ -569,7 +569,11 @@ export function VehiclePreview({
     const currentX = camera.view?.offsetX ?? (roomCamera ? 0 : offsetX);
     const currentY = camera.view?.offsetY ?? (roomCamera ? 0 : offsetY);
     const cameraFov = aim.held ? aim.heldFov : lensFov;
-    const cameraNear = aim.held ? aim.heldNear : lensNear;
+    // Use the actual blended eye, including the arc around the left rack.
+    // Lens zoom and framing remain independent of the selected vehicle.
+    const orbitingBay = fullInspection && exteriorInspection && orbiting && !detailActive;
+    const cameraNear = aim.held ? aim.heldNear : orbitingBay
+      ? inspectionNear(lensNear, camera.position.distanceTo(pivot)) : lensNear;
     const reframing = Math.abs(currentX - offsetX) > .01 || Math.abs(currentY - offsetY) > .01
       || Math.abs(camera.zoom - lensZoom) > .0001 || Math.abs(camera.fov - cameraFov) > .01;
     const resize = camera.view?.fullWidth !== width || camera.view?.fullHeight !== height;

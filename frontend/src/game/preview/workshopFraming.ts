@@ -17,6 +17,14 @@ export type ShowroomBounds = { radius: number; halfHeight: number; centerY: numb
 // The camera belongs to the bay. Use the same fit during loading, in the
 // reduced preview and after the selected vehicle has finished decoding.
 export const bayFrame: ShowroomBounds = {radius:3.45, halfHeight:1.38, centerY:1.38};
+// An exterior orbit can pass behind the garage rack even when the eye is
+// clamped inside the room. Start drawing inside the clear space around the
+// pad. Its 3.89 m radius and the tallest vehicle fit within 4.2 m of the aim.
+// The nearest face of the left rack is 5.39 m from the bay center.
+export function inspectionNear(near: number, eyeDistance: number) {
+  return Math.max(near, eyeDistance - 4.6);
+}
+
 export function trialDisplayScale(diameter:number,height:number){
   return Math.min(1.32, 2*bayFrame.radius/diameter, 2*bayFrame.halfHeight/height);
 }
