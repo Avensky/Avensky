@@ -91,3 +91,46 @@ test("editable rise and radius retain both turns and swap the driver start",()=>
   }
   for(const radius of [23,37,NaN])assert.throws(()=>buildPalmExit({...palmExitDefaults,radius}),/radius/);
 });
+
+// A steering test independent of the sampled centre probes. Integrate the
+// rear axle of a kinematic bicycle at 60 Hz. No tyre dynamics or suspension.
+test("a coupe can steer through either right turn without leaving the pavement",()=>{
+  const top=pavement(draft.sector.roadTriangles);
+  const length=2.57, halfTrack=.78;
+  for(const {points,name,metres} of draft.paths) {
+    const at=[0];
+    for(let i=1;i<points.length;i++)
+      at.push(at[i-1]+Math.hypot(points[i][0]-points[i-1][0],points[i][2]-points[i-1][2]));
+    let [x,,z]=points[1],yaw=0,i=1,station=at[1],peakError=0,ticks=0;
+    while(station<metres-15 && ticks++<12000) {
+      // Project only onto the next segments. A stalled car cannot skip
+      // the turn by snapping to a later, spatially nearby guide point.
+      let best=Infinity;
+      for(let k=i;k<=Math.min(i+2,points.length-2);k++){
+        const [a,,b]=points[k], dx=points[k+1][0]-a,dz=points[k+1][2]-b;
+        const f=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz)));
+        const error=Math.hypot(x-a-f*dx,z-b-f*dz);
+        if(error<best){best=error;i=k;station=at[k]+f*(at[k+1]-at[k]);}
+      }
+      peakError=Math.max(peakError,best);
+      const d=metres-station;
+      const speed=Math.min(16,6+Math.max(0,d-330,210-d)*.12);
+      const goal=station+4+.4*speed;
+      let j=i;
+      while(at[j+1]<goal)j++;
+      const f=(goal-at[j])/(at[j+1]-at[j]);
+      const dx=points[j][0]+f*(points[j+1][0]-points[j][0])-x;
+      const dz=points[j][2]+f*(points[j+1][2]-points[j][2])-z;
+      const c=Math.cos(yaw),s=Math.sin(yaw);
+      const steer=Math.atan(2*length*(dx*c-dz*s)/(dx*dx+dz*dz));
+      assert.ok(Math.abs(steer)<.5);
+      for(const a of [0,length]) for(const b of [-halfTrack,halfTrack]) {
+        const y=top(x+a*s+b*c,z+a*c-b*s);
+        assert.ok(Number.isFinite(y),name+" unsupported at "+station);
+      }
+      x+=speed*s/60;z+=speed*c/60;yaw+=speed*Math.tan(steer)/(60*length);
+    }
+    console.log({name,ticks,peakError,station});
+    assert.ok(station>=metres-15 && peakError<.8 && Math.sin(yaw)<-.99);
+  }
+});

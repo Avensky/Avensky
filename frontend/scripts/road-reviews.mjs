@@ -13,7 +13,7 @@ const output = resolve(process.argv[2] || join(root, 'dist/road-reviews'))
 const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
 assert.match(revision, /^[a-f0-9]{40}$/)
 if (process.env.REVISION) assert.equal(revision, process.env.REVISION)
-const sites = { palm: 'Palm', i5: 'I-5', strand: 'Silver Strand', coronado: 'Coronado' }
+const sites = { exit5a: 'Exit 5A outside', exit5aInner: 'Exit 5A inside', palm: 'Palm', i5: 'I-5', strand: 'Silver Strand', coronado: 'Coronado' }
 const cameras = ['driver', 'aerial', 'profile']
 
 // Deliberately skip the game entry, private release config and public directory.
@@ -56,7 +56,8 @@ async function saveStill(name, data) {
 // Read WebGL pixels in the rendering task, before the back buffer can be cleared.
 async function capture(page, site) {
   const { info, stills, clip } = await page.evaluate(async ({ site, cameras }) => {
-    const { renderStudy, disposeStudy, studyInfo } = await import('/src/reviews/roadStudy.ts')
+    const { renderStudy, disposeStudy, studyInfo } = site.startsWith('exit5a')
+      ? await import('/src/reviews/exit5aStudy.ts') : await import('/src/reviews/roadStudy.ts')
     const canvas = document.querySelector('canvas')
     const stills = cameras.map(camera => {
       renderStudy(canvas, site, camera, 0.36)
@@ -145,7 +146,7 @@ function report(rows) {
       code,figcaption{color:#81e2cc;overflow-wrap:anywhere}p{max-width:80ch}
     </style>
     <h1>Road studies</h1><code>${revision}</code>
-    <p>Synthetic road builder geometry in Chromium. These views do not show the installed map,
+    <p>Editor drafts and synthetic road sections in Chromium. These views do not show the installed map,
     a multiplayer session, wheel contact or suspension. Compare matching filenames between revisions.</p>
     <p>Stills use 36% progress. Select an image for full resolution. The videos move the camera from
     12% to 84% of the camera range. Playback speed depends on the capture machine.</p>

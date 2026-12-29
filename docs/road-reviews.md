@@ -37,6 +37,10 @@ Reproduce the public data from the [2025 Census TIGER/Line county archive](https
 
 ## I-5 South to Imperial Beach
 
+[Open the Exit 5A cameras](https://staging.avensky.com/reviews.html?exit5a)
+to compare both turns without entering the game. Select Split, Climb,
+Signal, Turn or Palm West to jump to that section of the default draft.
+
 In **Garage → World Editor → My world → I-5 South · Exit 5A to Palm**, select
 Outside right or Inside right. Build the draft and use the editor test drive.
 Both starts face south in the exit lanes of the same five-lane approach.
@@ -50,7 +54,8 @@ binational_practice layout, two directed paths, the road surface,
 collision triangles for authoring, and separate markings. Run
 `node --test frontend/tests/regional-bay-palm-exit.test.mjs` to check
 the navigation graph, transport size, mesh decoding and geometric wheel
-support. Verify actual suspension in the matching native room separately.
+support. A 60 Hz kinematic steering test also drives a 2.57 m wheelbase
+through both turns. Verify actual suspension in the matching native room separately.
 
 Avensky modeled the road for gameplay. [County of San Diego ROADS_ALL](https://gis-public.sandiegocounty.gov/arcgis/rest/services/sdep_warehouse/ROADS_ALL/FeatureServer/0)
 supplies regional reference (131524 south to 28987 west, 116686 through).

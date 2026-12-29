@@ -4,6 +4,8 @@ import { disposeStudy, renderStudy, studyInfo } from "./roadStudy";
 import "./reviews.css";
 
 const sites = {
+  exit5a: ["Exit 5A · Outside", "I-5 South to Palm West", "Follow the curb lane into Imperial Beach. The left pocket ends at the light. Use World Editor → My world for the driveable draft."],
+  exit5aInner: ["Exit 5A · Inside", "Second right onto Palm", "Stay to the right of the left-turn pocket. Follow the inside turn into the lane beside the curb lane. The signal is static."],
   palm: ["Palm Avenue", "I-5 North flyover", "Two lanes climb to the deck. Check the crest, both shoulders and the open space below. The lower crossing is illustrative."],
   i5: ["Interstate 5", "Divided mainline", "Check four through lanes in each direction, the center separation and continuous edge lines."],
   strand: ["Silver Strand", "Coastal highway", "Check two lanes in each direction and room outside the edge lines on both sides."],
@@ -90,10 +92,12 @@ function SiteReview({ site, camera, items, write, remove, ready }: Actions & {
   useEffect(() => {
     const node = canvas.current!;
     let stopped = false;
-    const tick = requestAnimationFrame(() => {
+    const tick = requestAnimationFrame(async () => {
       try {
-        renderStudy(node, site, camera, position / 100);
-        setDetail(studyInfo(site));
+        const study=site.startsWith("exit5a")?await import("./exit5aStudy"):{renderStudy,studyInfo};
+        if(stopped)return;
+        study.renderStudy(node, site, camera, position / 100);
+        setDetail(study.studyInfo(site));
         setError("");
         if (!stored && ready) node.toBlob(jpeg => {
           if (stopped) return;
@@ -125,6 +129,10 @@ function SiteReview({ site, camera, items, write, remove, ready }: Actions & {
           <input id="rv-position" type="range" min="0" max="100" value={position} onChange={e => setPosition(+e.target.value)} />
           <button onClick={() => setPosition(36)}>Reset view</button>
         </div>
+        {site.startsWith("exit5a") && <div className="rv-row" role="group" aria-label="Exit landmarks">
+          {Object.entries({"Split":7,"Climb":24,"Signal":36,"Turn":56,"Palm West":88}).map(([label,value])=>
+            <button key={label} aria-pressed={position===value} onClick={()=>setPosition(value)}>{label}</button>)}
+        </div>}
         <div className="rv-facts">{detail && <>
           <span><b>{detail.laneCount}</b> travel lanes</span>
           <span><b>{Math.round(detail.length)} m</b> section</span>
@@ -228,8 +236,8 @@ function Journal({ items, page, write, remove }: Actions & {items: Item[]; page:
 
 export default function Reviews() {
   const [page, setPage] = useState<Page>(initialPage);
-  const [site, setSite] = useState<Site>("palm");
-  const [camera, setCamera] = useState<Camera>("driver");
+  const [site, setSite] = useState<Site>(()=>new URLSearchParams(location.search).has("exit5a")?"exit5a":"palm");
+  const [camera, setCamera] = useState<Camera>(()=>new URLSearchParams(location.search).has("exit5a")?"aerial":"driver");
   const [items, setItems] = useState<Item[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [update, setUpdate] = useState("");
