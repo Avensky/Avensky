@@ -34,3 +34,29 @@ The [hosted check](https://github.com/Avensky/Avensky/actions/workflows/real-str
 Eight street traces share 16 intersections. Local lanes and the district plane are editable estimates. The deck uses the paired bridge traces and a five-lane profile. Its supports are illustrative, with clearance beside the surveyed grid. Both ends still need ramp connections. The 2+2 Strand estimate follows one carriageway with a smoothed elevation profile. A dry survey can hide an underpass. Mark protected spans before grading. The estimate and river backdrop do not alter the installed collision.
 
 Reproduce the public data from the [2025 Census TIGER/Line county archive](https://www2.census.gov/geo/tiger/TIGER2025/EDGES/tl_2025_06073_edges.zip). Pass the local ZIP to `python3 scripts/gis/logan-census.py` and redirect stdout. The default writes the Logan and bridge guides. Use `--strand` for the Strand, `--rivers` for named local reaches, or `--index` for county street edges in geographical coordinates. The index leaves unknown lane counts, levels and turn permissions blank. It excludes addresses, paths and roads outside the selected road classes. These county records do not include Mexican streets.
+
+## I-5 South to Imperial Beach
+
+In **Garage → World Editor → My world → I-5 South · Exit 5A to Palm**, select
+Outside right or Inside right. Build the draft and use the editor test drive.
+Both starts face south in the exit lanes of the same five-lane approach.
+Drive through the split, climb to the three-lane terminal and turn right
+toward Imperial Beach. The left pocket stops at the bar. Signal colors
+are static. The eastbound leg, upper crossing and return ramps remain
+outside this draft. Keep the complete Free Drive package installed.
+
+The editor and Node 24 share `buildPalmExit`. Its output contains a
+binational_practice layout, two directed paths, the road surface,
+collision triangles for authoring, and separate markings. Run
+`node --test frontend/tests/regional-bay-palm-exit.test.mjs` to check
+the navigation graph, transport size, mesh decoding and geometric wheel
+support. Verify actual suspension in the matching native room separately.
+
+Avensky modeled the road for gameplay. [County of San Diego ROADS_ALL](https://gis-public.sandiegocounty.gov/arcgis/rest/services/sdep_warehouse/ROADS_ALL/FeatureServer/0)
+supplies regional reference (131524 south to 28987 west, 116686 through).
+The 1:1 controls are rounded design fits. The local R4c review informed
+the movement count. The exact R4c mesh, operating signals and installed
+shoulder measurements are unavailable here. The exit assumes 3.65 m
+lanes, a 30 m turn radius and a 10.5 m rise. The receiving pair runs
+beside a reserved bicycle strip. All dimensions are estimates for editing.
+See the [source terms](https://gis.sangis.org/Documents/documents/SanGIS%20Legal%20Notice.pdf).

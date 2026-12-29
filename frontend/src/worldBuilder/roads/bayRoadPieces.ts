@@ -12,6 +12,8 @@ export type BayRoadInput = {
   leftShoulders?: number[];
   rightShoulders?: number[];
   startStation?: number;
+  // A widening apron or pocket must not displace the retained lanes.
+  guideAtLaneCenter?: boolean;
   // Authored inbound endpoints only, never inferred from an ordinary bend.
   controls?: StreetApproaches;
 };
@@ -60,7 +62,7 @@ export function generateBayRoad(input: BayRoadInput) {
     return [(a[0] + b[0]) / denominator, (a[1] + b[1]) / denominator];
   });
   const trafficWidth = (forward + backward) * laneWidth + median;
-  const edge = guide.map((_, i) => (left[i] - right[i] - trafficWidth) / 2);
+  const edge = guide.map((_, i) => ((input.guideAtLaneCenter ? 0 : left[i] - right[i]) - trafficWidth) / 2);
   const offset = (i: number, u: number, lift = 0): V3 => [
     guide[i][0] + frames[i][0] * u, guide[i][1] + lift, guide[i][2] + frames[i][1] * u,
   ];
