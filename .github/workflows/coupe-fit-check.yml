@@ -18,12 +18,23 @@ jobs:
           node-version: 24
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: frontend
-      - name: Load the existing full-detail coupe only
-        run: git lfs pull --include="frontend/public/models/vehicles/land/sports-cars/brz/model.glb" --exclude=""
+      - name: Check customization, garage controls and portraits
+        working-directory: frontend
+        run: node --test --test-concurrency=1 tests/garage-loadout.test.mjs tests/portrait-bake-policy.test.mjs tests/workshop-search.test.mjs
+      - name: Load the existing coupe
+        if: always()
+        run: git lfs pull --include="frontend/public/models/vehicles/land/sports-cars/brz/model.glb,frontend/public/models/vehicles/land/sports-cars/brz/lod-near.glb,frontend/public/models/vehicles/land/sports-cars/brz/lod-medium.glb" --exclude=""
       - name: Check mounts and wheel travel
+        if: always()
         working-directory: frontend
         env:
           REQUIRE_GARAGE_GLB: "1"
         run: |
           node --test tests/coupe-fit.test.mjs
-          node --test --test-name-pattern="^brz (body|registration)" tests/garage-panel-body-kits.test.mjs tests/garage-plates.test.mjs
+      - name: Check full-model mounts, glass and door regressions
+        if: always()
+        working-directory: frontend
+        env:
+          REQUIRE_GARAGE_GLB: "1"
+        run: |
+          node --test --test-concurrency=1 --test-name-pattern="^brz (body|registration|swaps)|^installed BRZ|^BRZ side" tests/garage-panel-body-kits.test.mjs tests/garage-panel-hood.test.mjs tests/garage-plates.test.mjs tests/brz-fleet-windows.test.mjs tests/brz-doors.test.mjs

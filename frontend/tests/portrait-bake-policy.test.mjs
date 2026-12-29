@@ -71,6 +71,16 @@ test('live portraits stay cache-only after delayed timers and cancel menu jobs o
     const {useUIStore:ui}=await load('store/menus/uiStore.ts');
     const {FACTORY_APPEARANCE:factory}=await load('vehicles/cosmetics/heroLoadouts.ts');
     const probe=await vite.ssrLoadModule(bakeHook);
+    const keys=new Set([cache.portraitStyleKey("brz",factory)]);
+    for (const change of [{coupeBody:"base"},{coupeBody:"wide"},{frontBumper:"sport"},
+      {rearBumper:"track"},{exhaust:"track"},{spoiler:"sport"},{hoodShell:"cowl"},{hoodVents:"extractors"}]) {
+      const look={...factory,...change};
+      assert.ok(cache.needsStyledPortrait(look));
+      const key=cache.portraitStyleKey("brz",look);
+      assert.ok(!keys.has(key));
+      assert.deepEqual(JSON.parse(key)[8],change);
+      keys.add(key);
+    }
     const appearance={...factory,body:'#ef2244'};
     root=createRoot(document.getElementById('root'));
     const render=props=>act(async()=>root.render(h(HeroPortrait,{hero:'brz',appearance,...props})));

@@ -1,3 +1,4 @@
+import { coastBuilds } from "../src/vehicles/cosmetics/bodyKits.ts";
 import { PANEL_ART } from "../src/vehicles/cosmetics/panelPaint.ts";
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -17,6 +18,28 @@ test('factory slots restore older loadouts and keep the original payload shape',
   const invalid = { ...legacy, wrap: '/local-file', rimStyle: 'unknown', rimColor: '#ffeezz' };
   assert.deepEqual(normalizeHeroAppearance(invalid), restored);
   assert.deepEqual(heroAppearanceForSave(invalid), legacy);
+});
+
+test("Coast 86 profiles survive account reloads and leave non-kit choices intact",async()=>{
+  const paint={...legacy,plateText:"AV-86",hoodShell:"power",hoodVents:"louvers",rimColor:"#789abc"};
+  const cache=useHeroLoadouts.getState(),sent=[];
+  const queue=new HeroSaveQueue(async job=>sent.push(job.appearance),()=>{},()=>{},10000);
+  try {
+    for (const build of [coastBuilds.base,coastBuilds.wide,{coupeBody:"factory"}]) {
+      const next={...paint,...build};
+      queue.enqueue({hero:"brz",vehicle:"brz",appearance:next,makeDefault:false});
+      assert.ok(await queue.flush());
+      const saved=sent.at(-1);
+      assert.equal(saved.coupeBody,build.coupeBody==="factory"?undefined:build.coupeBody);
+      cache.adopt("driver","brz",{brz:saved,camaro:saved});
+      const {brz,camaro}=useHeroLoadouts.getState().loadouts;
+      assert.deepEqual(brz,{...FACTORY_APPEARANCE,...next});
+      assert.equal(camaro.coupeBody,"factory");
+    }
+    for(const coupeBody of ["track","GT86",{},undefined,null,42]) {
+      assert.deepEqual(heroAppearanceForSave({...legacy,coupeBody},"brz"),legacy);
+    }
+  } finally {queue.dispose();cache.adopt(null);}
 });
 
 test("BRZ trunk props survive a save, stay separate from paint and never grant nitrous", async () => {

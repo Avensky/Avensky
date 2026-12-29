@@ -4,7 +4,7 @@ import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 import { buildFor, subscribeRide } from "../../net/rideSetup";
 import { projectBuild } from "../../vehicles/engine/engineBuild";
 import { useSyncExternalStore } from "react";
-import { availableSlots, kitLabels } from "../../vehicles/cosmetics/bodyKits";
+import { availableSlots, coastBuilds, coupeBodies, kitLabels, type CoupeBody } from "../../vehicles/cosmetics/bodyKits";
 import { fitsHood, hoodShells, hoodVents, whiteRally } from "../../vehicles/cosmetics/hoodOptions";
 import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
 import { useKits } from "../../vehicles/nitrousInventory";
@@ -72,6 +72,7 @@ export function VehicleLookSummary({ name, preview, ...look }: Look & {name: str
     <dl>
       {paint && <div><dt>Paint ID</dt><dd>{paint.code}{paint.alternate && " · " + paint.alternate}</dd></div>}
       {scion && <div><dt>FR-S name</dt><dd>{scion.name}</dd></div>}
+      {look.vehicle==="brz" && <div><dt>Body</dt><dd>{coupeBodies[look.appearance.coupeBody ?? "factory"]}</dd></div>}
       <div><dt>Finish</dt><dd>{paint?.label ?? PAINT_FINISHES[look.appearance.finish]}</dd></div>
       <div><dt>Metallic</dt><dd>{Math.round(look.appearance.metallic*100)}%</dd></div>
       <div><dt>Glass</dt><dd>{WINDOW_TONES[look.glass].label}</dd></div>
@@ -346,6 +347,27 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
           </div><p>Saved for this car on this device</p>
         </>}
         {page==="kits" && <>
+          {vehicle==="brz" && <>
+            <div className="panel-color-title">Coast 86 · Body width</div>
+            <div className="look-palette" role="group" aria-label="Body width" data-controller-row>
+              {(Object.keys(coupeBodies) as CoupeBody[]).map(coupeBody=>
+                <GameButton key={coupeBody} variant="custom" disabled={!canSave}
+                  aria-pressed={(current.coupeBody ?? "factory")===coupeBody}
+                  onPress={()=>{preview({coupeBody});useVehicleStudioStore.getState().focusDetail("side",true);}}>
+                  {coupeBodies[coupeBody]}{(appearance.coupeBody ?? "factory")===coupeBody && <Tick/>}
+                </GameButton>)}
+            </div>
+            <div className="panel-color-title">Complete builds</div>
+            <div className="look-palette" role="group" aria-label="Coast 86 builds" data-controller-row>
+              {(["base","wide"] as const).map(id=>
+                <GameButton key={id} variant="custom" disabled={!canSave}
+                  aria-pressed={Object.entries(coastBuilds[id]).every(([slot,part])=>(current[slot as keyof typeof coastBuilds.base] ?? "factory")===part)}
+                  onPress={()=>{preview(coastBuilds[id]);useVehicleStudioStore.getState().focusDetail(null,true);}}>
+                  {id==="base" ? "86 base build" : "Coast 86 Wide kit"}
+                </GameButton>)}
+            </div>
+            <p>Builds set the arches, bumpers, spoiler and tips. Keep your paint, hood and wheels.</p>
+          </>}
           {kitSlots.includes("spoiler") && <WingReadout vehicle={vehicle} current={current}/>}
           {donors.length>0 && <>
             <div className="panel-color-title">Mix in saved upgrades</div>

@@ -1,5 +1,6 @@
 import { Vector3, Mesh, MathUtils, type Object3D } from "three";
 import { availableSlots, normalizeBodyKit, type BodyKit, type KitSlot, type KitStyle } from "./bodyKits.ts";
+import { fitCoupeBody } from "./coupeFit.ts";
 import { trimTravel } from "./kitClearance.ts";
 
 type Part = readonly [name:string, indices:number, vertices?:number];
@@ -101,11 +102,16 @@ export function mountBodyKit(root:Object3D,model:string) {
     if (along!==undefined && Math.abs(along)>.95) signs.set(m,Math.sign(along));
   }
   const restore=new Map<KitSlot,()=>void>();
+  let releaseBody:(()=>void)|undefined;
   let last=normalizeBodyKit();
   return {
     update(value?:BodyKit) {
       const next=normalizeBodyKit(value,model);
-      if (slots.every(s=>last[s]===next[s])) return;
+      if (last.coupeBody===next.coupeBody && slots.every(s=>last[s]===next[s])) return;
+      // A bumper is shared with the arch. Peel off the width layer before
+      // measuring clearance, then refit from the new, unmodified kit.
+      releaseBody?.();
+      releaseBody=undefined;
       // Re-fit only affected mounts. A changed rear skirt needs the stock
       // outlets during fitting, then the tips must clear the new skirt.
       const dirty = new Set(slots.filter(s=>last[s]!==next[s]));
@@ -132,9 +138,12 @@ export function mountBodyKit(root:Object3D,model:string) {
           }
         });
       }
+      if (model==="brz" && next.coupeBody!=="factory") releaseBody=fitCoupeBody(root,next.coupeBody);
       last=next;
     },
     dispose() {
+      releaseBody?.();
+      releaseBody=undefined;
       for (const reset of restore.values()) reset();
       restore.clear();
     },

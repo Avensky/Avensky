@@ -1,3 +1,4 @@
+import { coupePanels } from "./coupePanels.ts";
 import type { FleetPanelFit } from "./fleetPanelTypes.ts";
 import { sportPanelFits } from "./sportPanelFits.ts";
 import { suvPanelFits } from "./suvPanelFits.ts";
@@ -43,5 +44,7 @@ export function panelFit(model: string): FleetPanelFit | undefined {
 // Keep only the measured paint meshes out of static merges which would
 // reindex their vertices and move them into a different coordinate system.
 export function panelMeshNames(model: string) {
-  return panelFit(model)?.surfaces.map(s => s.mesh) ?? [];
+  const names = panelFit(model)?.surfaces.map(s => s.mesh) ?? [];
+  if (model === "brz") names.push(...coupePanels);
+  return names;
 }

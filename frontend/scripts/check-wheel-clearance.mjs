@@ -70,12 +70,13 @@ function rubberWidth(hub, meshes) {
   return (max - min) * 1000;
 }
 
-export function checkWheelClearance(scene, model) {
+export function checkWheelClearance(scene, model, outfit) {
   if (!Object.hasOwn(mounts, model)) return;
   const root = scene.clone(true);
   fitFactoryWheels(root, model);
   prepareWorkshopHubs(root, model);
   const restore = fitWheelWells(root, model);
+  const releaseOutfit = outfit?.(root);
   root.updateMatrixWorld(true);
   const hubs = ['FL', 'FR', 'RL', 'RR'].map(tag =>
     root.getObjectByName('WHEEL_' + tag) ?? root.getObjectByName(tag + '_WHEEL'));
@@ -175,6 +176,7 @@ export function checkWheelClearance(scene, model) {
     }
     if (release) release();
   }
+  releaseOutfit?.();
   restore?.();
   console.log(model, checks, 'steering and compression checks passed');
 }

@@ -22,6 +22,9 @@ test("AE86 matches both Trueno names and the new workshop labels across grouping
     }
   }
   assert.deepEqual(ids("Avensky Coast"), ["brz"]);
+  for (const term of ["GT86","Scion FR-S","FRS","Rocket Bunny","Coast 86 Wide","ZN6"]) {
+    assert.deepEqual(ids(term), ["brz"], term);
+  }
   assert.deepEqual(ids("Avensky Mesa 86"), ["ae86"]);
   assert.deepEqual(ids("Sports coupes"), ["ae86", "brz", "stage-supra-1998"]);
   assert.deepEqual(ids("Japanese icons Track day"), ["brz", "stage-supra-1998"]);

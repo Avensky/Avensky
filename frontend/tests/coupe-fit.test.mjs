@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
-import { Raycaster, Vector3 } from "three";
+import { Vector3, Group } from "three";
 import { vehicleModelUrl } from "../src/vehicles/assetCatalog.ts";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts";
@@ -17,49 +17,75 @@ async function coupe(t) {
   return (await loadVehicleGeometry(raw)).scene;
 }
 
-test("BRZ shell has painted shoulders over both sides of both axles",async t=>{
+import { coastBuilds } from "../src/vehicles/cosmetics/bodyKits.ts";
+import { mountBodyKit } from "../src/vehicles/cosmetics/mountBodyKit.ts";
+import { mountWorkshopPaint } from "../src/vehicles/cosmetics/panelFinish.ts";
+import { panelMeshNames } from "../src/vehicles/cosmetics/fleetPanelFits.ts";
+import { batchStaticVehicleMeshes } from "../src/vehicles/tools/staticVehicleBatches.ts";
+
+const arches=["Mesh73_body_0","Mesh194_body_0","Mesh167_body_0","Mesh168_body_0"];
+test("full coupe fits all corners, restores geometry and keeps lights, UVs and pivots",async t=>{
   const scene=await coupe(t);
   if (!scene) return;
-  const {root}=prepareVehicleVisual(scene,"brz");
-  root.updateMatrixWorld(true);
-  const p=new Vector3(), corners=new Set(), skin=[];
-  root.traverseVisible(m=>{
-    if (!m.isMesh) return;
-    const attr=m.geometry.attributes.position;
-    if (m.material.name==="body") skin.push(m);
-    const near=new Set(), outer=new Set(), zones=new Set();
-    for (let i=0;i<attr.count;i++) {
-      p.fromBufferAttribute(attr,i).applyMatrix4(m.matrixWorld);
-      const r=Math.hypot(p.z-(p.z>0?1.313:-1.299),p.y-.33);
-      if (r<.32 || r>.57 || p.y<.17 || Math.abs(p.x)<.855) continue;
-      const corner=(p.z>0?"F":"R")+(p.x>0?"+":"-");
-      near.add(corner);
-      zones.add(p.y>.635?"crown":p.y>.37?"side":"foot");
-      if (Math.abs(p.x)>.94) outer.add(corner);
-      if (/body/i.test(m.name)) corners.add(corner);
+  const car=prepareVehicleVisual(scene,"brz"), {root}=car;
+  const turntable=new Group();
+  turntable.position.set(12,3,-5);
+  turntable.rotation.y=1.3;
+  turntable.scale.setScalar(.75);
+  turntable.add(root);
+  const batches=batchStaticVehicleMeshes(root,{protectedNames:panelMeshNames("brz")});
+  const originals=new Map();
+  root.traverse(m=>{if(m.isMesh) originals.set(m,{geometry:m.geometry,parent:m.parent,visible:m.visible});});
+  const kit=mountWorkshopPaint(root,"brz");
+  assert.ok(kit);
+  const v=new Vector3();
+  for (const profile of ["base","wide","base","wide"]) {
+    await kit.update(coastBuilds[profile]);
+    for(const name of arches) {
+      const m=root.getObjectByName(name);
+      assert.ok(m,name+" after batching");
+      const before=originals.get(m).geometry, after=m.geometry;
+      assert.ok(after!==before,name+" fitted "+profile);
+      assert.ok(after.index===before.index && after.attributes.uv===before.attributes.uv);
+      const a=before.attributes.position,b=after.attributes.position;
+      const mat=root.matrixWorld.clone().invert().multiply(m.matrixWorld);
+      let moved=0;
+      for (let i=0;i<a.count;i++) {
+        const {x,y,z}=v.fromBufferAttribute(a,i).applyMatrix4(mat);
+        v.fromBufferAttribute(b,i).applyMatrix4(mat);
+        const delta=(Math.abs(v.x)-Math.abs(x))*(profile==="base"?-1:1);
+        assert.ok(delta>=-1e-5 && Math.abs(v.y-y)<1e-5 && Math.abs(v.z-z)<1e-5,name+" lateral only");
+        if(delta>.01) moved++;
+        assert.ok(Math.abs(v.fromBufferAttribute(after.attributes.normal,i).length()-1)<.01,name+" normals");
+      }
+      assert.ok(moved>10,name+" visible shoulder movement "+profile);
+      const fitted=m.geometry;
+      await kit.update({...coastBuilds[profile],body:"#223344"});
+      assert.ok(m.geometry===fitted,"paint-only update must retain the fit");
     }
-    if (near.size && !/tyre/i.test(m.material.name)) t.diagnostic(["arch-zone",m.name,m.parent.name,[...near].join(","),[...zones].join(","),outer.size?"outer":"inner"].join(" "));
-  });
-  assert.equal(corners.size,4);
-  // Does the visible shoulder have a second painted skin underneath?
-  const cast=new Raycaster();
-  for(const end of ["front","rear"]) for(const side of [-1,1]){
-    const cover=new Map();
-    for(let i=-9;i<=9;i++) for(let j=0;j<9;j++){
-      const a=i*.16, r=.354+.017*j;
-      cast.set(new Vector3(1.3*side,.33+Math.cos(a)*r,(end==="front"?1.313:-1.299)+Math.sin(a)*r),new Vector3(-side,0,0));
-      const hits=cast.intersectObjects(skin,false).filter(h=>h.distance<.50);
-      const outer=hits[0]?.object;
-      if (!outer) continue;
-      const under=hits.find(h=>h.object!==outer && h.distance>hits[0].distance+.004);
-      const names=outer.name+" over "+(under?.object.name??"open");
-      cover.set(names,(cover.get(names)??0)+1);
+    for (const [m,o] of originals) {
+      assert.ok(m.parent===o.parent && m.visible===o.visible,m.name+" pivot and visibility");
+      if (/glass|lamp|light|mirror|tyre|window|lens|seat|door|caliper|wheel|hood/i.test(m.name+" "+m.material.name))
+        assert.ok(m.geometry===o.geometry,m.name+" protected part");
     }
-    for(const [pair,n] of cover) t.diagnostic(["coverage",end,side,pair,n].join(" "));
   }
+  await kit.update({});
+  for (const [m,o] of originals) assert.ok(m.geometry===o.geometry,m.name+" stock reset");
+  await kit.update(coastBuilds.wide);
+  kit.dispose();
+  for (const [m,o] of originals) assert.ok(m.geometry===o.geometry,m.name+" dispose");
+  batches.dispose();
+  car.dispose();
 });
 
-test("BRZ reference wheels clear the full-detail shell",async t=>{
+for(const profile of ["factory","base","wide"]) test(profile+" coupe steering, camber and suspension travel",async t=>{
   const scene=await coupe(t);
-  if (scene) checkWheelClearance(scene,"brz");
+  if (!scene) return;
+  checkWheelClearance(scene,"brz",root=>{
+    const kit=mountBodyKit(root,"brz");
+    const original=root.getObjectByName(arches[0]).geometry;
+    kit.update(coastBuilds[profile]);
+    assert.equal(original===root.getObjectByName(arches[0]).geometry,profile==="factory","test the installed width");
+    return kit.dispose;
+  });
 });

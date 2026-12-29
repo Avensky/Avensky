@@ -41,7 +41,7 @@ function garageLabel(id:string, name:string) {
 
 const models: Record<string, [Category, ...Description]> = {
   ae86: ["cars", "Sports cars", "Coupe", "Toyota AE86", "Corolla Trueno, Sprinter Trueno"],
-  brz: ["cars", "Sports cars", "Sports coupe", "Subaru BRZ"],
+  brz: ["cars", "Sports cars", "Sports coupe", "Subaru BRZ", "Toyota GT86, Toyota 86, Scion FR-S, ZN6, Coast 86 Wide, Rocket Bunny widebody"],
   camaro: ["cars", "Muscle cars", "Muscle car", "Chevrolet Camaro", "Chevy"],
   supra: ["cars", "Sports cars", "Sports coupe", "Toyota Supra"],
   mini: ["cars", "Compacts", "Hatchback", "MINI Cooper"],
