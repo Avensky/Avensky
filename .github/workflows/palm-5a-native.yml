@@ -158,6 +158,12 @@ jobs:
             echo '::error::The four live-map teleport fixtures failed or were skipped.'
             exit 1
           fi
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_palm_avenue_wheel_support -- --ignored --nocapture >"$log" 2>&1 || status=$?
+          if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log"; then
+            echo '::error::The new Palm arterial wheel support test failed or was skipped.'
+            exit 1
+          fi
+          echo 'Palm Avenue approaches and freeway slips have four-wheel support.'
           echo 'Palm map passed all four 25-second idle holds, launch, vehicle state and recovery.'
       - name: Remove private inputs and test log
         if: always()

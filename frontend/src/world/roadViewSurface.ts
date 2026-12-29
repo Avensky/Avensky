@@ -4,6 +4,7 @@ import {
   bindPalmInstallation, palmCrossings, palmInstallations, checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
 } from "./regionalSurface";
 import { coastalScene } from "./coastalScene.ts";
+import { flyoverStructure } from "./palmStructure.ts";
 import { onPalmDeck, palmCrossing } from "./palmCrossing.ts";
 import { roadProcessor } from "./regionalRoadProcessor";
 
@@ -62,12 +63,14 @@ export function streamRoadSectors(
   const retryAt = new Map<string, number>();
   const dispose = (layers: Layer[]) => layers.forEach(({ geometry }) => geometry.dispose());
   const scene = usesCoastalFrame(manifest) ? coastalScene(signal, loaded, display) : undefined;
+  let bridgeDirty = false;
   const clear = (key: string) => {
     const old = loaded.get(key);
     if (!old) return;
     display?.(key, []);
     dispose(old);
     loaded.delete(key);
+    if (crossing) bridgeDirty = true;
     scene?.invalidate();
   };
   let wanted = new Set<string>();
@@ -86,6 +89,7 @@ export function streamRoadSectors(
     }
     const old = loaded.get(key);
     loaded.set(key, layers);
+    if (crossing) bridgeDirty = true;
     scene?.invalidate();
     display?.(key, layers);
     if (old) dispose(old);
@@ -122,13 +126,14 @@ export function streamRoadSectors(
       if (signal.aborted || !Number.isFinite(x) || !Number.isFinite(z)) return;
       if (crossing) {
         const key = "palm-crossing";
-        const local = x >= 6530 && x <= 7640 && z >= 14160 && z <= 15290;
+        const local = x >= 6230 && x <= 7640 && z >= 14160 && z <= 15290;
         if (local && !loaded.has(key)) {
           const layers = palmCrossing();
           loaded.set(key,layers);
+          bridgeDirty = true;
           display?.(key,layers);
           scene?.invalidate();
-        } else if (!local) clear(key);
+        } else if (!local) { clear(key); clear("palm-structure"); }
       }
       wanted = new Set<string>();
       for (const digest of sectorsNear(manifest, x, z)) {
@@ -144,6 +149,17 @@ export function streamRoadSectors(
       for (const [digest, request] of pending) if (!wanted.has(digest)) request.abort();
       for (const digest of retryAt.keys()) if (!wanted.has(digest)) retryAt.delete(digest);
       const now = performance.now();
+      // Combine open edges across sector seams once per stream change.
+      // The crossing owns a small bounded set of meshes on both cameras.
+      if (bridgeDirty && loaded.has("palm-crossing")) {
+        const key = "palm-structure";
+        const old = loaded.get(key);
+        const layers = flyoverStructure([...loaded.values()],14659.5);
+        loaded.set(key,layers);
+        display?.(key,layers);
+        if (old) dispose(old);
+        bridgeDirty = false;
+      }
       scene?.tick(x, z, now);
       for (const digest of wanted) {
         if (pending.size >= 4) break;

@@ -247,7 +247,7 @@ function paintHighChannel(rows: Rows, covered: WeakSet<Band>, white: number[], y
   }
 }
 
-function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[], markings: Rows, coastal: boolean, exit5a: boolean) {
+function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[], markings: Rows, coastal: boolean, exit5a: boolean, crossing:boolean) {
   function nearby(row: number, a: Band, reach: number) {
     return rows.get(row)?.find(b => Math.abs(center(a) - center(b)) <= reach &&
       Math.abs(width(a) - width(b)) <= 1.4 && Math.abs(a.left - b.left) < reach * .38);
@@ -290,6 +290,7 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
     if (east ? Math.abs(slope) >= 1 : Math.abs(slope) > 1) continue;
     const factor = Math.hypot(1, slope), w = (width(a) + width(b)) / (2 * factor);
     const x = east ? r : center(a), z = east ? center(a) : r;
+    if (crossing && x>=6515.635 && x<=6935.635 && z>=14645.387 && z<=14705.387) continue;
     if (exit5a && ((z >= 14090 && z <= 14649 && Math.abs(x-rampStripe(z,0)[0]) < 6) ||
         (x >= 6760 && x <= 6936 && Math.abs(z-14656.4) < 6))) continue;
     // The high diagonal span is handled once on Z cuts, including at
@@ -521,42 +522,9 @@ function paintExit(north: Rows, west: Rows, white: number[], yellow: number[]) {
   }
 }
 
-// Extrude from actual upper-ramp triangles. The underside follows the
-// grade and ends at the abutment. Avoid facing the entire sector with a
-// second coplanar surface.
-function flyoverSlab(roads: Layer[], layers: Layer[]) {
-  const faces: number[] = [];
-  for (const {geometry} of roads) {
-    const p = geometry.getAttribute("position"), index = geometry.getIndex();
-    if (!index) continue;
-    const point = (i:number,drop:number) => [p.getX(i),p.getY(i)-drop,p.getZ(i)];
-    const edge = new Map<string,[number,number]>();
-    for(let i=0;i<index.count;i+=3) {
-      const a=index.getX(i), b=index.getX(i+1), c=index.getX(i+2);
-      const x=(p.getX(a)+p.getX(b)+p.getX(c))/3;
-      const z=(p.getZ(a)+p.getZ(b)+p.getZ(c))/3;
-      if (x<6970 || x>7116 || z<14518 || z>14694 || p.getY(a)<(z>14650?13:7)) continue;
-      faces.push(...point(a,.9),...point(c,.9),...point(b,.9));
-      for (const [l,r] of [[a,b],[b,c],[c,a]]) {
-        const key=l<r?l+"/"+r:r+"/"+l;
-        if (!edge.delete(key)) edge.set(key,[l,r]);
-      }
-    }
-    for(const [a,b] of edge.values()) faces.push(...point(a,0),...point(a,.9),...point(b,.9),
-      ...point(a,0),...point(b,.9),...point(b,0));
-  }
-  if (faces.length) {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute("position",new Float32BufferAttribute(faces,3));
-    geometry.computeVertexNormals();
-    geometry.computeBoundingSphere();
-    layers.push({layer:7,geometry});
-  }
-}
 export function finishPavement(layers: Layer[], coastal = false, exit5a = false, crossing = false) {
   const roads = layers.filter(l => l.layer === 2);
   if (!roads.length) return layers;
-  if (crossing) flyoverSlab(roads,layers);
   const north = sections(roads, false);
   for (const { layer, geometry } of layers) if (layer === 1) seatGround(geometry, north);
   const paint = layers.filter(l => l.layer === 3 || l.layer === 4);
@@ -564,8 +532,8 @@ export function finishPavement(layers: Layer[], coastal = false, exit5a = false,
   if (paint.some(l => !l.geometry.getIndex())) return layers;
   const white: number[] = [], yellow: number[] = [];
   const east = sections(roads, true);
-  paintRuns(north, false, white, yellow, sections(paint, false), coastal, exit5a);
-  paintRuns(east, true, white, yellow, sections(paint, true), coastal, exit5a);
+  paintRuns(north, false, white, yellow, sections(paint, false), coastal, exit5a, crossing);
+  paintRuns(east, true, white, yellow, sections(paint, true), coastal, exit5a, crossing);
   if (exit5a) paintExit(north, east, white, yellow);
   for (const [i, vertices] of [white, yellow].entries()) {
     if (!vertices.length) continue;

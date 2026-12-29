@@ -6,13 +6,14 @@ import {
 } from "three";
 import { bayColors } from "../../world/bayColors";
 import { roadRows } from "../../world/bayGround";
+import { palmVistas, type CameraMode as Mode } from "./palmVistas";
 import { createRegionalHorizon } from "../../world/regionalHorizon";
 import { palmCrossings } from "../../world/regionalSurface";
 import { openRoadViewSurface, type Layer } from "../../world/roadViewSurface";
 import { loadPalmBrz, validPose, type PalmFrame } from "./palmDriveCar";
 
 export type { PalmFrame } from "./palmDriveCar";
-type Mode = "chase" | "east" | "overview";
+
 type Props = {
   receipt: Record<string, unknown>;
   frame: { current: PalmFrame | null };
@@ -20,17 +21,16 @@ type Props = {
 };
 
 // The generated bridge can appear before any downloaded pavement. Only
-// indexed native layer 2 contributes to roadRows. Probe both levels.
+// indexed native layer 2 contributes to roadRows. Wait for the actual ramp.
 function hasApproaches(sectors: Layer[][]) {
   const rows = roadRows(sectors, false);
-  let west = false, upper = false;
+  let upper = false;
   for (let z = 14652; z <= 14665; z++) {
     for (const band of rows.get(z) ?? []) for (const s of band.spans) {
-      if (s.lo <= 6900 && s.hi >= 6900 && Math.min(s.left, s.right) > 9 && Math.max(s.left, s.right) < 13) west = true;
       if (s.lo < 7118 && s.hi > 6965 && Math.min(s.left, s.right) > 14) upper = true;
     }
   }
-  return west && upper;
+  return upper;
 }
 
 function daylight(scene: Scene) {
@@ -185,11 +185,14 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
           const dt = Math.min(.1, (now-last)/1000);
           last = now;
           const choice = lens.current, pose = frame.current;
+          const vista = palmVistas[choice === "chase" ? "overview" : choice];
           const moving = validPose(pose);
           const chase = choice === "chase" && moving;
           if (choice !== priorMode) {
             dirty = true;
             streamAt = -Infinity;
+            camera.fov = choice === "chase" ? 52 : vista.fov;
+            camera.updateProjectionMatrix();
             if (choice !== "chase") crossingReady = hasApproaches([...view.layers()]);
             priorMode = choice;
           }
@@ -204,22 +207,21 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
             camera.position.y += 2.55;
             aim.copy(center).addScaledVector(forward, 8);
             aim.y += .46;
-          } else if (choice === "east") {
-            camera.position.set(6888, 12.6, 14662);
-            aim.set(7015, 13.8, 14662);
           } else {
-            camera.position.set(6875, 88, 14765);
-            aim.set(7015, 11, 14640);
+            camera.position.fromArray(vista.eye);
+            aim.fromArray(vista.aim);
           }
           if (now-streamAt > 145) {
-            view.update(chase ? center.x : 7002, chase ? center.z : 14659);
+            view.update(chase ? center.x : vista.focus[0], chase ? center.z : vista.focus[1]);
             streamAt = now;
           }
           sync();
           const next = choice === "chase"
             ? !moving ? "Waiting for the BRZ…" : carFailed ? "Stock BRZ unavailable" : !car ? "Loading the stock BRZ…"
               : !view.ready(center.x,center.z) ? "Loading pavement…" : ""
-            : !crossingReady ? "Loading the Palm approach and upper crossing…" : "";
+            : choice==="split" || choice==="saturn"
+              ? view.ready(...vista.focus) ? "" : "Loading Palm Avenue…"
+              : !crossingReady ? "Loading the Palm approach and upper crossing…" : "";
           if (message !== next) { setStatus(next); message = next; }
           if (!dirty && ++still > 48) return;
           if (dirty) still = 0;
@@ -241,7 +243,7 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
   }, [receipt, frame]);
 
   return <div style={{ position: "relative", margin: "12px 0", background: "#192226", borderRadius: 8, overflow: "hidden" }}>
-    <canvas ref={canvas} aria-label={mode === "chase" ? "Stock BRZ chase view" : mode === "east" ? "Palm Avenue looking east" : "Palm Avenue interchange overview"}
+    <canvas ref={canvas} aria-label={mode === "chase" ? "Stock BRZ chase view" : palmVistas[mode].title}
       data-testid="palm-drive-view" data-ready={!status} style={{ display: "block", width: "100%", height: "auto", aspectRatio: "16 / 9" }}/>
     {status && <span role="status" style={{ position: "absolute", left: 10, bottom: 10, padding: "6px 10px", borderRadius: 5, background: "#112328ed", color: "#f2f7f8", fontSize: 14 }}>{status}</span>}
   </div>;

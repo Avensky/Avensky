@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry } from "three";
 import { decodeSector } from "./regionalSurface.ts";
 import { crossingY } from "./palmCrossing.ts";
+import { clearPalmFaces, palmEarth } from "./palmSurface.ts";
 import { palmX } from "./palmFreeDrive.ts";
 import { finishPavement } from "./regionalPavement.ts";
 
@@ -23,14 +24,18 @@ export function prepareRoad({ surface, paint, coastal, exit5a, crossing }: Surfa
   let affected = false;
   if (coastal && exit5a) for (const { geometry, layer } of layers) {
     const sphere = geometry.boundingSphere!;
-    if (sphere.center.x + sphere.radius < 6750 || sphere.center.x - sphere.radius > 7155 ||
+    if (sphere.center.x + sphere.radius < 6450 || sphere.center.x - sphere.radius > 7155 ||
         sphere.center.z + sphere.radius < 14080 || sphere.center.z - sphere.radius > 14900) continue;
     affected = true;
+    if (crossing && layer!==1) clearPalmFaces(geometry);
     const p = geometry.getAttribute("position");
     for (let i=0; i<p.count; i++) {
       const x=p.getX(i), z=p.getZ(i);
       p.setX(i, palmX(x,z));
-      if (crossing) p.setY(i, crossingY(x,p.getY(i),z,layer!==1));
+      if (crossing) {
+        const grade = crossingY(x,p.getY(i),z,layer!==1);
+        p.setY(i,layer===1 ? palmEarth(x,grade,z) : grade);
+      }
     }
     geometry.computeVertexNormals();
     geometry.computeBoundingSphere();
