@@ -13,13 +13,13 @@ from PIL import Image
 # reviewed helpers, never code from the private model's working directory.
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-from derive_fleet_drive import DETAIL, SOURCES, memory_reduction
+from derive_fleet_drive import DETAIL, ROAD, SOURCES, memory_reduction
 import fleet_detail_maps as detail
 from ninja_drive_maps import DECODE, THRESHOLDS, pack, reduce_map, require, unpack
 
 
 def role(name, index):
-    if name in DETAIL:
+    if name in DETAIL or name in ROAD:
         return detail.layout(name, index)[2]
     if name == "sprinter":
         if index == 7:
@@ -113,7 +113,7 @@ def check_layout(doc, binary, spec, name):
         require(v["buffer"] == 0 and v["byteOffset"] == cursor + (-cursor % 4), "alignment")
         cursor = v["byteOffset"] + v["byteLength"]
         if i in spec.resize:
-            mime = detail.layout(name, i)[1] if name in DETAIL else "image/png"
+            mime = detail.layout(name, i)[1] if name in DETAIL or name in ROAD else "image/png"
             require(image["mimeType"] == mime, "type")
     require(cursor == len(binary), "unclaimed bytes")
     roles = {i: set() for i in spec.resize}
@@ -121,7 +121,8 @@ def check_layout(doc, binary, spec, name):
         pbr = material.get("pbrMetallicRoughness", {})
         alpha = material.get("alphaMode", "OPAQUE")
         base = {"MASK": "mask", "BLEND": "blend", "OPAQUE": "color"}[alpha]
-        if name == "zx6r" and alpha == "MASK":
+        if name in ("zx6r", "rubicon", "sport_s") and alpha == "MASK" and \
+                "baseColorTexture" in pbr and doc["textures"][pbr["baseColorTexture"]["index"]]["source"] in roles:
             require(material.get("alphaCutoff", .5) == .5 and
                     pbr.get("baseColorFactor", [1, 1, 1, 1])[3] == 1, "unexpected alpha threshold")
         slots = [(pbr.get("baseColorTexture"), base),
@@ -148,7 +149,7 @@ def derive(name, raw, masks=None):
         p = v["byteOffset"]
         part = source[p:p+v["byteLength"]]
         if i in spec.resize:
-            part = (detail.convert(part, name, i, masks) if name in DETAIL else convert_png(part, name, i))
+            part = (detail.convert(part, name, i, masks) if name in DETAIL or name in ROAD else convert_png(part, name, i))
         binary.extend(bytes(-len(binary) % 4))
         v.update(byteOffset=len(binary), byteLength=len(part))
         binary.extend(part)

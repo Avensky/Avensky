@@ -40,8 +40,26 @@ DETAIL = {
     "ae86": Source("6191489bb5e66be108f93188946191ba860b5eb6b8b9d02d691ed0f18fd3ca6d",
                    5160616, 2791780, 22, 209, (12,)),
 }
+ROAD = {
+    "m3": Source("20749d9f7d42f3fcbc54e43a28cc7a22dc25ad30aaecccc735ba1e75a0fe0e63",
+                      6155532, 2031612, 27, 689, (5,)),
+    "spec_c": Source("0665cb0cff3286f0835cefffe589f5983cbff17dca4f528194f8df01c5d601a4",
+                      5997348, 1081776, 16, 406, (0,)),
+    "spoon": Source("54af7aef858b1c3973af6355285b55ff6298b5edefc20b7cbab5fe2ef7f7cfb0",
+                      21419368, 12754556, 64, 571, (10,)),
+    "rubicon": Source("01bd9097c285407b7148b74194d3dc0fbad73d82d6c9b5620dba68f3a7c285d2",
+                      40471140, 27754708, 33, 330, (14, 25,)),
+    "sport_s": Source("574a0c91fbd99046fb30040cc6e58ce77aada2fd084dc8316bc8cfcb0caf0ace",
+                      36774948, 23218372, 59, 415, (56,)),
+}
 SOURCES.update(DETAIL)
+SOURCES.update(ROAD)
 GEOMETRY = {
+    "m3": "64c6ead16129a81ec6a60020012864188b6755a5508ea7043e7fc908c0089d2b",
+    "spec_c": "7e3c750bc23186242cfed6499d21f8d268806f272f63efc781f99a8055c8ea1b",
+    "spoon": "5436e74adaabe35c79aed2be3d21e391f807ca3a0f6da4a96b307c9477f0eb71",
+    "rubicon": "43f6fb80cbd3b3776e99324ebd49ab4d56ba566fbef518f8abf6917dfc7c722e",
+    "sport_s": "1ff933be489a1d1fc8e19c5f7a111164f3417c7415da2f19e0ebfef90692fc10",
     "zx6r": "b7d58327bcf227c6805bf459ee4c813f9b78d7ac91688e0145bb081fa50eac01",
     "harlows": "827009abbd12816ac0b0c59524d54c25dd17e8c2c79c8322de0d91ad55faa3f0",
     "ae86": "062cc412f45af8ff82f7cca202ddbe638e8d7b766bb2b46665d8ddff25a4655e",
@@ -51,6 +69,9 @@ PREFIX = "staging/objects/"
 
 def memory_reduction(name):
     # One RGBA8 representation before mipmaps, including non-square maps.
+    if name in ROAD:
+        edge = 2134 if name == "m3" else 2048
+        return round(len(ROAD[name].resize) * (edge**2 - 1024**2) / 262144, 3)
     if name == "harlows":
         return round((3*(4096**2-2048**2) + 2*(2134**2-2048**2) +
                       1600*3200 - 1024*2048) / 262144, 3)
@@ -64,9 +85,10 @@ def requests(env):
     event = env.get("GITHUB_EVENT_NAME")
     require(event in ("push", "workflow_dispatch"), "trigger")
     batch = env.get("BATCH", "fleet")
-    require(batch in ("fleet", "detail"), "unrecognized batch")
-    require(batch == "fleet" or event == "workflow_dispatch", "manual detail check only")
-    group = FLEET if batch == "fleet" else tuple(DETAIL)
+    groups = {"fleet": FLEET, "detail": tuple(DETAIL), "road": tuple(ROAD)}
+    require(batch in groups, "unrecognized batch")
+    require(batch == "fleet" or event == "workflow_dispatch", "manual batch only")
+    group = groups[batch]
     pins = env.get("PINS", "")
     if env.get("MODE") == "dry-run":
         require(not pins, "unexpected pins")
@@ -103,13 +125,15 @@ def verify_candidate(name, pin, path, receipt):
     require(src.prefix < size < src.size and sha != src.sha, "no size reduction")
     require(pin is None or pin == (sha, size), "changed export")
     keys = {"vehicle", "sha256", "size", "geometry", "maps", "saved", "mib"}
-    if name in DETAIL:
+    if name in GEOMETRY:
         require(receipt["geometry"] == GEOMETRY[name], "geometry")
-    if name == "zx6r":
+    masks = {"zx6r": {"0", "7"}, "rubicon": {"25"}, "sport_s": {"56"}}.get(name)
+    if masks:
         keys.add("masks")
-        require(set(receipt["masks"]) == {"0", "7"}, "missing cutout")
+        edge = 2048 if name in ROAD else 4096
+        require(set(receipt["masks"]) == masks, "missing cutout")
         for threshold, before, after in receipt["masks"].values():
-            require(threshold == 128 and 0 <= before <= 4096**2 and 0 <= after <= 2048**2
+            require(threshold == 128 and 0 <= before <= edge**2 and 0 <= after <= (edge//2)**2
                     and abs(before - 4*after) <= 2, "cutout area")
     require(set(receipt) == keys and
             receipt["vehicle"] == name and receipt["sha256"] == sha and receipt["size"] == size and
@@ -127,6 +151,8 @@ def publish(client, name, pin, path, receipt):
     src = SOURCES[name]
     key = PREFIX + sha
     recipe = "fleet-detail-2k-v1" if name in DETAIL else "fleet-drive-linear-2k-v1"
+    if name in ROAD:
+        recipe = "fleet-road-selective-1k-v1"
     metadata = {"sha256": sha, "derived-from": src.sha, "derivation": recipe,
                 "geometry-sha256": receipt["geometry"]}
     try:

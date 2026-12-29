@@ -1,4 +1,4 @@
-"""Map-specific filtering for the ZX-6R, Harlows Stingray and Project D."""
+"""Filter only the approved image slots for each driving representation."""
 from io import BytesIO
 
 import numpy as np
@@ -7,7 +7,20 @@ from PIL import Image
 from ninja_drive_maps import DECODE, THRESHOLDS, reduce_map, require
 
 
+# One lower mip for selected body, interior and engine maps only.
+ROAD_MAPS = {
+    ("m3", 5): ((2134, 2134), "image/png", "blend"),
+    ("spec_c", 0): ((2048, 2048), "image/png", "color"),
+    ("spoon", 10): ((2048, 2048), "image/png", "blend"),
+    ("rubicon", 14): ((2048, 2048), "image/jpeg", "color"),
+    ("rubicon", 25): ((2048, 2048), "image/png", "mask"),
+    ("sport_s", 56): ((2048, 2048), "image/png", "mask"),
+}
+
+
 def layout(name, index):
+    if (name, index) in ROAD_MAPS:
+        return ROAD_MAPS[name, index]
     if name == "zx6r":
         role = ("mask", "normal", "linear", "emissive", "color", "normal",
                 "linear", "mask", "normal", "linear", "color", "normal", "linear")[index]
@@ -94,6 +107,8 @@ def preserve_mask(alpha, small, threshold):
 def convert(raw, name, index, masks):
     (width, height), mime, kind = layout(name, index)
     target = (1024, 2048) if (width, height) == (1600, 3200) else (2048, 2048)
+    if (name, index) in ROAD_MAPS:
+        target = (1024, 1024)
     fmt = "JPEG" if mime == "image/jpeg" else "PNG"
     mode = "RGBA" if kind in ("mask", "blend") else "RGB"
     with Image.open(BytesIO(raw), formats=[fmt]) as image:
@@ -107,7 +122,7 @@ def convert(raw, name, index, masks):
                 require(np.max(np.abs(lengths-1)) < .007, "normal precision")
         elif kind in ("mask", "blend"):
             rgba = np.asarray(image)
-            if (width, height) == (4096, 4096):
+            if (width, height) == (target[0]*2, target[1]*2):
                 reduced = reduce_map(rgba, "blend")
             else:
                 reduced = area_rgba(rgba, target)
