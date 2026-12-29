@@ -119,7 +119,8 @@ function car(ctx: CanvasRenderingContext2D, x: number, y: number, angle: number,
   ctx.restore();
 }
 
-export function drawRoadView(ctx: CanvasRenderingContext2D, layers: Iterable<SectorLayer[]>, pose: Pose, others: Vehicle[] = []): void {
+export function drawRoadView(ctx: CanvasRenderingContext2D, layers: Iterable<SectorLayer[]>, pose: Pose, others: Vehicle[] = [],
+  beforeScale?: () => void): void {
   const { width, height } = ctx.canvas;
   if (!width || !height) return;
   // Bound software fill cost on large and high-density displays; the vehicle and scale stay sharp.
@@ -166,6 +167,7 @@ export function drawRoadView(ctx: CanvasRenderingContext2D, layers: Iterable<Sec
     car(ctx,x,y,pose.yaw-other.yaw,size,false,other.y !== undefined && covered(x,y,elevation));
   }
   car(ctx,cx,cy,0,size,true,covered(cx,cy,pose.y));
+  beforeScale?.();
   const ui = Math.max(.75,Math.min(width,height)/620);
   const tick = 10*pxPerM, sx = 16*ui, sy = height-16*ui;
   ctx.fillStyle = "rgba(15,28,30,.84)"; ctx.fillRect(sx-6*ui,sy-24*ui,tick+12*ui,31*ui);

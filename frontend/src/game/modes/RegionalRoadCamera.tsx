@@ -10,6 +10,7 @@ import { useWorldStore } from "../../store/world/worldStore";
 import { useUIStore } from "../../store/menus/uiStore";
 import { useInputStore } from "../../store/input/inputStore";
 import { drawRoadView } from "../../world/RegionalRoadView";
+import { driveFrame } from "../../reviews/driveFrame";
 import { openRoadViewSurface } from "../../world/roadViewSurface";
 import "./regionalRoadCamera.css";
 
@@ -93,7 +94,8 @@ export default function RegionalRoadCamera({target}: {target: GarageDepartureTar
       }
       const others = net.getOthers().filter(other => other.vehicle_id && other.room_id === car.room_id);
       try {
-        drawRoadView(ctx, road.layers(), point, others.map(pose));
+        drawRoadView(ctx, road.layers(), point, others.map(pose),
+          driveFrame.next && (() => driveFrame.next?.(node, road?.manifest)));
       } catch {
         return fail("The road view could not draw this sector. Try Enter World again.");
       }

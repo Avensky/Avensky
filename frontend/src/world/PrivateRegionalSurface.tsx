@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { admittedSurfaces } from "../reviews/driveFrame";
 import { useFrame } from "@react-three/fiber";
 import { DoubleSide, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import { stagingAssetsEnabled } from "../assets/runtimeAssets";
@@ -59,6 +60,11 @@ export function PrivateRegionalSurface({ map, visible }: { map: MapSnapshot; vis
 function AdmittedSurface({ map }: { map: MapSnapshot }) {
   const world = map.combat_world_id, revision = map.map_revision;
   const [manifest, setManifest] = useState<SurfaceManifest | null>(null);
+  useLayoutEffect(() => {
+    if (!manifest || manifest.map_revision !== map.map_revision) return;
+    admittedSurfaces.set(map, manifest);
+    return () => { admittedSurfaces.delete(map); };
+  }, [manifest, map]);
   useEffect(() => {
     if (world == null || !revision) return;
     const controller = new AbortController();

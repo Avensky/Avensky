@@ -143,7 +143,9 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   const release = staging && !localHubPreview ? stagingRelease(process.env.AVENSKY_PREBUILT_ASSETS) : null;
   return {
     publicDir: staging && command === "serve" && !localHubPreview ? false : undefined,
-    define: { ...assetDefines(release), __GARAGE_MODEL_URL__: JSON.stringify(release
+    define: { ...assetDefines(release),
+      __REVIEW_COMMIT__: JSON.stringify(staging ? process.env.GITHUB_SHA ?? "local" : "local"),
+      __GARAGE_MODEL_URL__: JSON.stringify(release
       ? "/__staging-assets/" + release.id + GARAGE_MODEL_PATH : GARAGE_MODEL_PATH) },
     // The road workbench has its own virtual bundle / preview build. Scanning all
     // preview HTML at app startup wasted work and attempted to resolve that bundle.
@@ -155,6 +157,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         input: [
           fileURLToPath(new URL("./src/game/welcome/garageRoomElement.ts", import.meta.url)),
           fileURLToPath(new URL("./index.html", import.meta.url)),
+          ...(staging ? [fileURLToPath(new URL("./reviews.html", import.meta.url))] : []),
           fileURLToPath(new URL("./previews/wardrobe-asset.html", import.meta.url)),
           fileURLToPath(new URL("./previews/geographic-city.html", import.meta.url)),
           fileURLToPath(new URL("./previews/binational-atlas.html", import.meta.url)),
@@ -175,6 +178,9 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
             // The startup image, preload and tab icon outlive a staging logout.
             // Serve the same SVG the public portal already allows without a cookie.
             if (staging && command === "build") html = html.replaceAll('"/images/logo.svg"', '"/__alpha/entry/logo.svg"');
+            // Caddy falls back to index.html. Leave before the garage starts.
+            if (staging && command === "build") html = html.replace("<head>", `<head>
+              <script>if(location.pathname==='/reviews'||location.pathname==='/reviews/')location.replace('/reviews.html'+location.search+location.hash)</script>`);
             return html.replace("<!-- staging garage -->", garageBackdrop());
           },
         },
@@ -182,6 +188,8 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
       release && {
         name: "staging-public-files",
         generateBundle(_, bundle) {
+          this.emitFile({ type: "asset", fileName: "review-build.json",
+            source: JSON.stringify({ commit: process.env.GITHUB_SHA ?? "local" }) });
           const entry = Object.values(bundle).find(chunk => chunk.type === "chunk" && chunk.isEntry &&
             chunk.facadeModuleId?.endsWith("/game/welcome/garageRoomElement.ts"));
           if (!entry || entry.type !== "chunk") throw new Error("Missing live garage entry");
