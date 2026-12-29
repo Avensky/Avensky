@@ -432,6 +432,19 @@ impl PhysicsWorld {
                     contact.normal_force = (contact.normal_force + helper).min(2.2 * fz_ref);
                 }
 
+                // Use a single resolved load for the strut, tire and telemetry.
+                // Don't interpret a moving carrier's velocity as landing speed.
+                if let Some(pickup) = vehicle.config.pickup.filter(|p| p.landing_damper) {
+                    if self.colliders[support].parent().is_none_or(|h| self.bodies[h].is_fixed()) {
+                        let fraction = if id.is_front() { pickup.empty_front } else { 1. - pickup.empty_front };
+                        let alignment = (body_ro.rotation() * Vector::y()).dot(&contact.ground_normal);
+                        contact.normal_force = pickup_suspension::landing_support(
+                            contact.normal_force, fz_ref * 2. * fraction, alignment,
+                            -contact.suspension_vel, wheel.max_length - contact.compression,
+                        );
+                    }
+                }
+
                 // On a vessel deck, or when parked on another moving road,
                 // measure tire speed relative to the support at the tire.
                 if let Some(ground) = self.colliders[support].parent() {

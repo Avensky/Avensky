@@ -12,6 +12,8 @@ use crate::powertrain::{Powertrain, ResourceConfig};
 pub struct Pickup {
     pub empty_front: f32,
     pub helper_rate: f32,
+    /// Optional high-speed compression circuit. Never set by player tuning.
+    pub landing_damper: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]

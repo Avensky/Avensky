@@ -810,3 +810,102 @@ fn tire_setup_is_bounded_and_default_is_neutral() {
     assert_eq!(reset.tire_setup,base.tire_setup);
     assert_eq!(reset.tire_setup.grip(false,1.,1.5),(1.,1.));
 }
+
+// Compare the registered Baja against its previous pickup response on a
+// single support slab. No map, imported model or saved setup is required.
+#[test]
+fn bottomed_road_fleet_tacoma_baja_lands_with_stroke_in_reserve() {
+    let id = "review-tacoma-baja";
+    let registered = crate::vehicle_setup::staging_fleet_config(id).unwrap();
+    assert!(registered.pickup.unwrap().landing_damper);
+    assert_eq!(registered.suspension_max_length, 0.205);
+    assert_eq!(registered.suspension_sag, 0.110);
+    assert!((registered.nominal_chassis_y(0.) - 1.2383).abs() < 1e-5);
+    for other in [crate::vehicle_setup::SIERRA,
+        crate::vehicle_setup::staging_fleet_config("review-tacoma-trd-pro-2024").unwrap()] {
+        assert!(!other.pickup.unwrap().landing_damper);
+    }
+    let shape = crate::road_hulls::shape(&registered);
+    let ground = 30.;
+    let rest = registered.nominal_chassis_y(ground);
+    let mut failed = Vec::new();
+    for (label, mph, height, pitch, roll, steer) in [
+        ("level", 0., 0.45, 0., 0., 0.),
+        ("running", 45., 0.75, 0., 0., 0.),
+        ("nose", 35., 0.60, 5., 0., 0.),
+        ("tail", 35., 0.60, -5., 0., 0.),
+        ("left", 30., 0.55, 0., 6., 0.),
+        ("right", 30., 0.55, 0., -6., 0.),
+        ("turn-l", 30., 0.50, 3., 4., 0.25),
+        ("turn-r", 30., 0.50, 3., -4., -0.25),
+    ] {
+        // Replay the historical six at 60 Hz, then sample every 120 Hz
+        // step as well so an intervening hard stop cannot disappear.
+        for (valve, rate) in [(false, 1), (true, 1), (true, 2)] {
+            if !valve && steer != 0. { continue; }
+            let mut c = registered;
+            c.pickup.as_mut().unwrap().landing_damper = valve;
+            let mut w = PhysicsWorld::new();
+            w.colliders.insert(ColliderBuilder::cuboid(60., 0.25, 180.)
+                .translation(vector![0., ground - 0.25, 0.])
+                .user_data(crate::weather::pavement::PAVEMENT_TAG)
+                .collision_groups(InteractionGroups::new(Group::GROUP_1, Group::GROUP_2)).build());
+            let h = w.spawn_vehicle_at_site("p".into(), id, "red", c, None,
+                Some([0., ground, 0., 0.])).unwrap();
+            let pose = Isometry::translation(0., rest + height, 0.) *
+                Rotation::from_euler_angles(f32::to_radians(pitch), 0., f32::to_radians(roll));
+            w.bodies[h].set_position(pose, true);
+            w.bodies[h].set_linvel(Vector::z() * (mph / MPH), true);
+            w.bodies[h].set_angvel(Vector::zeros(), true);
+            let mut gap = f32::INFINITY;
+            let mut first = None;
+            let mut last_loss = 0;
+            let mut peak = 0_f32;
+            let mut load = 0_f32;
+            let mut accel = 0_f32;
+            let mut up = 1_f32;
+            let dt = DT / rate as f32;
+            for tick in 0..240 * rate {
+                w.vehicles.get_mut("p").unwrap().steer = if tick < 36 * rate { steer } else { 0. };
+                let vy = w.bodies[h].linvel().y;
+                w.step(dt);
+                check_hubs(id, &w, h);
+                let body = &w.bodies[h];
+                let wheels = &w.wheels[&h];
+                let contacts = wheels.iter().filter(|wheel| wheel.grounded).count();
+                if contacts > 0 { first.get_or_insert(tick); }
+                if contacts < 4 { last_loss = tick; }
+                up = up.min((body.rotation() * Vector::y()).y);
+                let [x, y, z] = c.chassis_com_offset;
+                let hull = body.position() * Isometry::translation(x, y, z);
+                gap = gap.min(shape.compute_aabb(&hull).mins.y - ground);
+                accel = accel.max((body.linvel().y - vy) / (dt * 9.81));
+                for wheel in wheels {
+                    assert!((0.0..=c.suspension_max_length).contains(&wheel.compression));
+                    assert!(wheel.normal_force.is_finite() && wheel.normal_force >= 0.);
+                    peak = peak.max(wheel.compression);
+                    load = load.max(wheel.normal_force);
+                }
+                assert!(body.linvel().iter().chain(body.angvel().iter()).all(|v| v.is_finite()));
+            }
+            let body = &w.bodies[h];
+            let reserve = c.suspension_max_length - peak;
+            println!("BAJA {label} {mph} MPH valve={valve} hz={} first={first:?} last_loss={last_loss} gap_mm={:.2} reserve_mm={:.2} wheel_lb={:.0} up_g={accel:.2} upright={up:.4}",
+                rate * 60, gap * 1000., reserve * 1000., load / 4.44822);
+            if !valve {
+                assert!(reserve < 0.001, "{label}: control no longer reproduces bottoming");
+                continue;
+            }
+            assert!(first.is_some_and(|n| (2 * rate..=90 * rate).contains(&n)), "{label}: touchdown");
+            assert!(last_loss < 180 * rate && up > 0.94, "{label}: unstable");
+            assert!(body.translation().y + c.chassis_floor_y() - ground > 0.15);
+            assert!((body.translation().y - rest).abs() < 0.035 && body.linvel().y.abs() < 0.1, "{label}: settle");
+            if mph > 0. { assert!(body.translation().z > 15., "{label}: stalled"); }
+            if gap < 0.05 || reserve < 0.005 || peak <= c.suspension_sag
+                || load > 8500. * 4.44822 || accel > 5.5 {
+                failed.push((label, rate, gap, reserve, load, accel));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "Baja landing failures {failed:?}");
+}

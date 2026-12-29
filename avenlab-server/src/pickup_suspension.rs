@@ -177,6 +177,36 @@ impl Footprint<'_> {
     }
 }
 
+/// High-speed compression valve on the Baja pickup. Estimate the load
+/// needed to dissipate the closing energy over the remaining stroke, with
+/// 35 mm for the low-speed handoff and discrete contact sampling. The
+/// relief valve bounds the target at six static corner loads before ARB.
+pub(super) fn landing_support(
+    base: f32, static_load: f32, alignment: f32, closing: f32, remaining: f32,
+) -> f32 {
+    let speed = closing * alignment;
+    if alignment < 0.55 || speed <= 0.55 {
+        return base;
+    }
+    let stroke = ((remaining - 0.035) * alignment).max(0.015);
+    let target = static_load * (1. + speed * speed / (2. * 9.81 * stroke)).min(6.);
+    // Blend only the deficit to avoid stacking two spring/damper impulses.
+    let blend = ((speed - 0.55) / 0.55).min(1.);
+    base + blend * (target - base).max(0.)
+}
+
+#[test]
+fn bottomed_road_fleet_valve_preserves_crawl_rebound_and_relief_limit() {
+    for closing in [-4., 0., 0.55] {
+        assert_eq!(landing_support(8400., 5000., 1., closing, 0.), 8400.);
+    }
+    assert_eq!(landing_support(8400., 5000., 0.4, 8., 0.05), 8400.);
+    assert_eq!(landing_support(8400., 5000., 1., 9., 0.), 30000.);
+    let early = landing_support(8400., 5000., 1., 2., 0.18);
+    let late = landing_support(8400., 5000., 1., 2., 0.10);
+    assert!(8400. < early && early < late && late < 30000.);
+}
+
 /// A beam rotates about its centre. Spring seats 70% of the way out to
 /// each wheel see 70% of the wheel displacement and apply 70% of the
 /// roll moment. Keep the heave load, taper in on crossed axles, and never
