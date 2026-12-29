@@ -89,8 +89,8 @@ export function buildPalmExit(recipe = palmExitDefaults) {
   const widths=approachZ.map(z=>gap(z)+lane*ease((z+185)/80));
   const approach=piece("p5-ramp","palmSouthExit",approachZ.map(z=>point(exit(z),height(z),z)),
     widths,approachZ.map(()=>2),lead.endStation);
-  const mouth=piece("p5-stop","palmTerminal",[-100,turnZ-12,turnZ-2].map(z=>point(lane/2,rise,z)),
-    [2,2,2],[2,2,2],approach.endStation);
+  const mouth=piece("p5-stop","palmTerminal",[-100,-90,-80,-70,-60,turnZ-2].map(z=>point(lane/2,height(z),z)),
+    Array(6).fill(2),Array(6).fill(2),approach.endStation);
 
   // Tangent straight rows at both ends keep lane portals and cut normals
   // identical. A single constant-radius pair meets the two westbound lanes.
@@ -118,8 +118,8 @@ export function buildPalmExit(recipe = palmExitDefaults) {
   mark(mouth,"p5-stop-bar",[turnZ-3.2,turnZ-2.7].map(z=>[point(-lane,rise+.023,z),point(2*lane,rise+.023,z)]));
   // Painted arrows, separate from the collision and navigation ribbons.
   for(const [i,x] of [1.5*lane,.5*lane,-.5*lane].entries()) {
-    const z=turnZ-16, sign=i===0?1:-1;
-    const at=(lateral:number,forward:number)=>point(x+sign*lateral,rise+.024,z+forward);
+    const z=turnZ-11, sign=i===0?1:-1;
+    const at=(lateral:number,forward:number)=>point(x+sign*lateral,height(z+forward)+.024,z+forward);
     mark(mouth,"p5-shaft-"+i,[[at(-.22,-3),at(.22,-3)],[at(-.22,.2),at(.22,-.2)],
       [at(.24,.66),at(.46,.24)],[at(.78,.66),at(.78,.24)]]);
     mark(mouth,"p5-tip-"+i,[[at(.68,-.48),at(.68,1.38)],[at(1.58,.41),at(1.58,.49)]]);
