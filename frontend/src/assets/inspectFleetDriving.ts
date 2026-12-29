@@ -62,10 +62,9 @@ export function fleetDrivingPlan(entries: Pin[] = drivers) {
 }
 
 function verifyFleetChoice(vehicle: StagingTestVehicle, candidate: string) {
-  // Before activation the game keeps its approved full model. The comparison
-  // explicitly fetches a separate candidate and never changes the selection.
-  requireCheck(drivingModelUrl(vehicle) === vehicle.url, "Unexpected driving selection");
-  return candidate;
+  const selected = drivingModelUrl(vehicle);
+  requireCheck(selected === candidate, "The network vehicle did not select the reviewed 2K model");
+  return selected;
 }
 
 async function hash(bytes: BufferSource) {
@@ -314,7 +313,7 @@ async function comparePair({ profile, vehicle, source, drive }: ReturnType<typeo
       .register(embeddedTextureImages);
     progress("Checking original");
     const original = await capture(source, false, profile, vehicle, renderer, loader);
-    progress("Checking 2K candidate");
+    progress("Checking selected 2K driving model");
     const candidate = await capture({ ...drive, url: selected }, true, profile, vehicle, renderer, loader);
     progress("Comparing views");
     requireCheck(original.geometry === candidate.geometry, "Geometry changed");
@@ -325,7 +324,7 @@ async function comparePair({ profile, vehicle, source, drive }: ReturnType<typeo
     const metrics = "RGB " + rgb.toFixed(2) + " · alpha " + alpha.toFixed(2) + " · mask " + mask.toFixed(2) + "%";
     requireCheck(pass, "View limit exceeded · " + metrics);
     const resized = Object.keys(profile.resize).length;
-    return "3 views · " + resized + " resized · " + (profile.count - resized) + " unchanged · " +
+    return "Driving selector verified · 3 views · " + resized + " resized · " + (profile.count - resized) + " unchanged · " +
       candidate.road.windows + " panes · " + metrics;
   } finally {
     decoder.dispose();

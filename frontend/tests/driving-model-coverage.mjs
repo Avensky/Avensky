@@ -7,9 +7,19 @@ import { createServer } from "vite";
 import { normalizedRoad, roadMetadata, stagingTestVehicle } from "../src/vehicles/stagingTestVehicles.ts";
 
 const id = "b".repeat(64);
-const ninja = normalizedRoad.find(v => v.id === "review-kawasaki-ninja-cyberpunk");
-const source = "/models/staging-evaluation/vehicles/normalized/kawasaki-ninja-cyberpunk.glb";
-const driving = "/models/staging-driving/kawasaki-ninja-cyberpunk-2k.glb";
+const fleet = [
+  "kawasaki-ninja-cyberpunk",
+  "sprinter-2006",
+  "camry-xv70-hybrid",
+  "land-cruiser-lc300-vxr",
+  "fortuner-sigma4",
+].map(slug => ({
+  vehicle: stagingTestVehicle("review-" + slug),
+  source: "/models/staging-evaluation/vehicles/normalized/" + slug + ".glb",
+  driving: "/models/staging-driving/" + slug + "-2k.glb",
+}));
+const sources = fleet.map(row => row.source);
+const derivatives = fleet.map(row => row.driving);
 const route = path => "/__staging-assets/" + id + path;
 
 // The real release resolver and React error boundaries stay in place. Replace
@@ -48,23 +58,51 @@ async function fixture(t, urls) {
     ...await vite.ssrLoadModule("/src/vehicles/DrivingModel.tsx"),
     ...await vite.ssrLoadModule("/src/vehicles/drivingModelUrl.ts"),
     loader: await vite.ssrLoadModule("virtual:driving-loader"),
+    metadata: (await vite.ssrLoadModule("/src/vehicles/stagingTestVehicles.ts")).roadMetadata,
+    approved: (await vite.ssrLoadModule("/scripts/staging-fleet-driving.json")).default,
   };
 }
 
 test("driving keeps original URLs offline and when either required release entry is missing", async t => {
-  for (const urls of [null, [source], [driving]]) {
+  for (const urls of [null, sources, derivatives]) {
     const { drivingModelUrl } = await fixture(t, urls);
-    assert.equal(drivingModelUrl(ninja), source);
+    for (const { vehicle, source } of fleet) assert.equal(drivingModelUrl(vehicle), source);
   }
 });
 
-test("only the network Ninja opts into 2K and the original loads solely on failure", async t => {
-  const { DrivingModel, drivingModelUrl, loader } = await fixture(t, [source, driving]);
-  assert.equal(drivingModelUrl(stagingTestVehicle(ninja.id)), driving);
-  for (const row of normalizedRoad) assert.equal(drivingModelUrl(row), row === ninja ? driving : row.url);
-  assert.equal(drivingModelUrl({ ...ninja, id: "another" }), source);
-  assert.equal(drivingModelUrl({ ...ninja, url: "/other.glb" }), "/other.glb");
+test("only exact reviewed pairs opt in even when other matching basenames are released", async t => {
+  const urls = normalizedRoad.flatMap(row => [
+    row.url, "/models/staging-driving/" + row.id.slice("review-".length) + "-2k.glb",
+  ]);
+  const { drivingModelUrl, metadata, approved } = await fixture(t, urls);
+  for (const row of normalizedRoad) {
+    const expected = fleet.find(item => item.vehicle.id === row.id);
+    assert.equal(drivingModelUrl(row), expected?.driving ?? row.url);
+  }
+  for (const { vehicle, source, driving } of fleet) {
+    assert.equal(drivingModelUrl(vehicle), driving);
+    assert.equal(drivingModelUrl({ ...vehicle, id: "another" }), source);
+    const otherSource = sources.find(url => url !== source);
+    assert.equal(drivingModelUrl({ ...vehicle, url: otherSource }), otherSource);
+    if (vehicle.id === "review-kawasaki-ninja-cyberpunk") continue;
+    // Mutate only the isolated Vite fixture's copies of the two catalogs.
+    const row = metadata.get(vehicle.id);
+    const index = approved.findIndex(pin => pin.url === driving);
+    const pin = approved[index];
+    for (const change of [{ sha256: "0".repeat(64) }, { size: 1 }]) {
+      metadata.set(vehicle.id, { ...row, ...change });
+      assert.equal(drivingModelUrl(vehicle), source);
+      metadata.set(vehicle.id, row);
+      approved[index] = { ...pin, ...change };
+      assert.equal(drivingModelUrl(vehicle), source);
+      approved[index] = pin;
+    }
+    assert.equal(drivingModelUrl(vehicle), driving);
+  }
+});
 
+test("each driving model waits for 2K, falls back only on failure and retries independently", async t => {
+  const { DrivingModel, loader } = await fixture(t, [...sources, ...derivatives]);
   const dom = new JSDOM('<div id="app"></div>', { url: "http://localhost/" });
   const globals = { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true };
   const prior = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -74,27 +112,31 @@ test("only the network Ninja opts into 2K and the original loads solely on failu
     const { createRoot } = await import("react-dom/client");
     const app = document.getElementById("app");
     root = createRoot(app, { onCaughtError() {} });
-    const render = key => act(async () => root.render(createElement(Suspense, { fallback: "loading" },
-      createElement(DrivingModel, { key, vehicle: ninja }, scene => scene.name))));
-    const waiting = Promise.withResolvers();
-    loader.pending.set(driving, waiting.promise);
-    await render("driver");
-    assert.equal(app.textContent, "loading");
-    assert.deepEqual([...new Set(loader.requests)], [route(driving)]);
-    await act(async () => { loader.pending.clear(); waiting.resolve(); });
-    assert.equal(app.textContent, route(driving));
-    assert.ok(!loader.requests.includes(route(source)));
-    assert.deepEqual(loader.cleared, []);
+    for (const { vehicle, source, driving } of fleet) {
+      loader.requests.length = 0;
+      loader.cleared.length = 0;
+      const render = key => act(async () => root.render(createElement(Suspense, { key: vehicle.id, fallback: "loading" },
+        createElement(DrivingModel, { key, vehicle }, scene => scene.name))));
+      const waiting = Promise.withResolvers();
+      loader.pending.set(driving, waiting.promise);
+      await render("driver");
+      assert.equal(app.textContent, "loading");
+      assert.deepEqual([...new Set(loader.requests)], [route(driving)]);
+      await act(async () => { loader.pending.clear(); waiting.resolve(); });
+      assert.equal(app.textContent, route(driving));
+      assert.ok(!loader.requests.includes(route(source)));
+      assert.deepEqual(loader.cleared, []);
 
-    loader.failed.add(driving);
-    await render("remote");
-    assert.equal(app.textContent, route(source));
-    assert.deepEqual(loader.cleared, [route(driving)]);
-    loader.failed.clear();
-    await render("retry");
-    assert.equal(app.textContent, route(driving));
-    assert.equal(ninja.url, source);
-    assert.equal(roadMetadata.get(ninja.id).url, source);
+      loader.failed.add(driving);
+      await render("remote");
+      assert.equal(app.textContent, route(source));
+      assert.deepEqual(loader.cleared, [route(driving)]);
+      loader.failed.clear();
+      await render("retry");
+      assert.equal(app.textContent, route(driving));
+      assert.equal(vehicle.url, source);
+      assert.equal(roadMetadata.get(vehicle.id).url, source);
+    }
   } finally {
     if (root) await act(async () => root.unmount());
     dom.window.close();
