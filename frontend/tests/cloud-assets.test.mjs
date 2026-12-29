@@ -633,7 +633,7 @@ test("fleet GLB checks isolate resized offsets while retaining geometry, small i
   // Synthetic GLB containing image header fields only. WebGL and real image
   // decoding are exercised separately on signed-in staging.
   function sample(candidate, { geometry = 1, small = 3, offset = 0, type = candidate ? 2 : 3,
-      edge = candidate ? 2048 : 4096, width = edge, height = edge, jpeg = false, layout = profile } = {}) {
+      edge = candidate ? 2048 : 4096, width = edge, height = edge, jpeg = false, aliasOffset, layout = profile } = {}) {
     const n = candidate ? 36 : 44;
     const doc = {
       asset: { version: "2.0" }, buffers: [{ byteLength: n + 8 }],
@@ -648,6 +648,11 @@ test("fleet GLB checks isolate resized offsets while retaining geometry, small i
         index: 0, extensions: { KHR_texture_transform: { offset: [offset, 0] } },
       } } }],
     };
+    if (aliasOffset !== undefined) {
+      doc.images[1].mimeType = "image/png";
+      doc.images.push({ bufferView: 3, mimeType: "image/png" });
+      doc.bufferViews.push({ ...doc.bufferViews[2], byteOffset: n + 4 + aliasOffset });
+    }
     const text = JSON.stringify(doc), length = 4 * Math.ceil(text.length / 4);
     const bin = 28 + length, png = bin + 4;
     const bytes = Buffer.alloc(bin + 8 + n);
@@ -677,6 +682,12 @@ test("fleet GLB checks isolate resized offsets while retaining geometry, small i
     bytes[png + n] = small;
     return fleetGlbSignature(bytes.buffer, layout, candidate);
   }
+  const shared = { ...profile, count: 3, target: 1024, aliases: { 2: 1 } };
+  assert.deepEqual(await sample(false, { layout: shared, aliasOffset: 0 }),
+    await sample(true, { layout: shared, aliasOffset: 0, edge: 1024 }));
+  await assert.rejects(sample(true, { layout: shared, aliasOffset: 0 }), /dimensions/);
+  await assert.rejects(sample(false, { layout: shared, aliasOffset: -4 }), /shared PNG/);
+  await assert.rejects(sample(false, { layout: { ...shared, aliases: {} }, aliasOffset: 0 }), /image range/);
   const baseline = await sample(false);
   assert.deepEqual(await sample(true), baseline);
   assert.deepEqual(await sample(true, { type: 3 }), baseline);
@@ -746,4 +757,26 @@ test("fleet detail respects alpha cutoffs and requires distinct motorcycle axles
   assert.throws(() => checkFleetHubs(bike, false), /steering/);
   assert.throws(() => checkFleetHubs([hub(false), hub(false, true)], true), /steering/);
   assert.throws(() => checkFleetHubs([hub(true), { ...hub(false), spin: { children: [] } }], true), /steering/);
+});
+
+test("selective road textures keep separate source models, lamp images and reviewed driving pins", async () => {
+  const { fleetRoadPlan, fleetDetailPlan, fleetDrivingPlan } = await import("../src/assets/inspectFleetDriving.ts");
+  const release = stagingRelease(), jobs = fleetRoadPlan();
+  assert.deepEqual(jobs.map(({ profile }) => [profile.slug, Object.keys(profile.resize).map(Number)]), [
+    ["bmw-m3-e46-m2-motoring", [5]],
+    ["wrx-sti-spec-c", [0]],
+    ["civic-ek9-spoon", [10]],
+    ["wrangler-rubicon-4xe-2024", [14, 25]],
+    ["wrangler-sport-s-1941-2025", [56]],
+  ]);
+  for (const { vehicle, profile, source, drive } of jobs) {
+    assert.equal(vehicle.url, source.url);
+    assert.equal(profile.target, 1024);
+    assert.equal(drive.url, "/models/staging-driving/" + profile.slug + "-1k.glb");
+    for (const { url, sha256, size } of [source, drive]) assert.deepEqual(release.assets[url], { sha256, size });
+    assert.throws(() => fleetDetailPlan([drive]), /Unexpected/);
+    assert.throws(() => fleetDrivingPlan([drive]), /Unexpected/);
+  }
+  assert.throws(() => fleetRoadPlan([jobs[0].drive, jobs[0].drive]), /duplicate/);
+  assert.throws(() => fleetRoadPlan([fleetDetailPlan()[0].drive]), /Unexpected/);
 });
