@@ -14,7 +14,14 @@ const selective = new Set([
   "wrangler-rubicon-4xe-2024",
   "wrangler-sport-s-1941-2025",
 ]);
+const packed = new Set([
+  "miata-mx5-mx5",
+  "model-3-realistic-graphics",
+  "model-3-standard-source",
+  "tacoma-trd-pro-2024",
+]);
 const fleet = [
+  ...packed,
   ...selective,
   "kawasaki-ninja-cyberpunk",
   "sprinter-2006",
@@ -27,7 +34,7 @@ const fleet = [
 ].map(slug => ({
   vehicle: stagingTestVehicle("review-" + slug),
   source: "/models/staging-evaluation/vehicles/normalized/" + slug + ".glb",
-  driving: "/models/staging-driving/" + slug + (selective.has(slug) ? "-1k.glb" : "-2k.glb"),
+  driving: "/models/staging-driving/" + slug + (packed.has(slug) ? "-packed.glb" : selective.has(slug) ? "-1k.glb" : "-2k.glb"),
 }));
 const sources = fleet.map(row => row.source);
 const derivatives = fleet.map(row => row.driving);
@@ -71,6 +78,7 @@ async function fixture(t, urls) {
     loader: await vite.ssrLoadModule("virtual:driving-loader"),
     metadata: (await vite.ssrLoadModule("/src/vehicles/stagingTestVehicles.ts")).roadMetadata,
     catalogs: [
+      (await vite.ssrLoadModule("/scripts/staging-fleet-geometry.json")).default,
       (await vite.ssrLoadModule("/scripts/staging-fleet-road.json")).default,
       (await vite.ssrLoadModule("/scripts/staging-fleet-driving.json")).default,
       (await vite.ssrLoadModule("/scripts/staging-fleet-detail.json")).default,
@@ -90,6 +98,7 @@ test("only exact reviewed pairs opt in even when other matching basenames are re
     row.url,
     "/models/staging-driving/" + row.id.slice("review-".length) + "-2k.glb",
     "/models/staging-driving/" + row.id.slice("review-".length) + "-1k.glb",
+    "/models/staging-driving/" + row.id.slice("review-".length) + "-packed.glb",
   ]);
   const { drivingModelUrl, metadata, catalogs } = await fixture(t, urls);
   for (const row of normalizedRoad) {

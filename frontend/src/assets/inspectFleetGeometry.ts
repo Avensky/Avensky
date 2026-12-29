@@ -1,0 +1,108 @@
+import { Group, WebGLRenderer } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import packed from "../../scripts/staging-fleet-geometry.json" with { type: "json" };
+import { disposeVehicleAsset } from "../game/preview/disposeVehicleAsset.ts";
+import { drivingModelUrl } from "../vehicles/drivingModelUrl.ts";
+import { roadMetadata, stagingTestVehicle, type StagingTestVehicle } from "../vehicles/stagingTestVehicles.ts";
+import { embeddedTextureImages } from "./embeddedTextureImages.ts";
+import { verifyStagingRevision } from "./fleetDeliveryCheck.ts";
+import { compareGeometry, ensure, GeometryFailure } from "./fleetGeometryProof.ts";
+import { sharedFleetImage } from "./fleetImageCache.ts";
+import { changedPixels, ImageFailure } from "./fleetImageParity.ts";
+import { fetchFleetModel, renderFleetViews } from "./inspectFleetDriving.ts";
+import { assetReleaseId } from "./runtimeAssets.ts";
+
+const batch = [
+  { id: "review-miata-mx5-mx5", narrowed: 147, images: 12, accessors: 1076 },
+  { id: "review-model-3-realistic-graphics", narrowed: 176, images: 22, accessors: 727 },
+  { id: "review-model-3-standard-source", narrowed: 184, images: 23, accessors: 532 },
+  { id: "review-tacoma-trd-pro-2024", narrowed: 110, images: 10, accessors: 846 },
+];
+
+type Model = Awaited<ReturnType<typeof fetchFleetModel>>;
+async function capture(model: Model, vehicle: StagingTestVehicle, renderer: WebGLRenderer) {
+  const { bytes, url } = model;
+  const { scene, parser } = await new GLTFLoader().register(embeddedTextureImages)
+    .parseAsync(bytes, url.slice(0, url.lastIndexOf("/") + 1));
+  const rig = new Group(), images = new Set<HTMLImageElement>();
+  rig.add(scene);
+  try {
+    // Include textures absent from the visible paint pass.
+    for (let i = 0; i < parser.json.textures.length; i++) {
+      const texture = await parser.getDependency("texture", i);
+      const image = texture?.image;
+      ensure(image instanceof HTMLImageElement && image.complete &&
+        image.naturalWidth > 0 && image.naturalHeight > 0, "Missing texture " + i);
+      images.add(image);
+    }
+    return renderFleetViews(renderer, rig, scene, vehicle, images, new Map());
+  } finally {
+    disposeVehicleAsset(rig);
+    renderer.renderLists.dispose();
+    images.forEach(image => { if (!sharedFleetImage(image)) image.removeAttribute("src"); });
+  }
+}
+
+export async function inspectFleetGeometry(commit: string, garage: string, update: (summary: string) => void) {
+  ensure(location.origin === "https://staging.avensky.com" && assetReleaseId &&
+    garage.startsWith("/__staging-assets/" + assetReleaseId + "/"), "Unexpected release");
+  const renderer = new WebGLRenderer({ alpha: true, antialias: false });
+  renderer.debug.onShaderError = () => { throw new GeometryFailure("Shader error"); };
+  const lines: string[] = [];
+  const report = (status: string) => update([...lines, status].join("\n"));
+  let passed = 0, saved = 0, arrays = 0, images = 0;
+  try {
+    ensure(packed.length === batch.length, "Unexpected geometry catalog size");
+    for (const item of batch) {
+      await verifyStagingRevision(commit, garage);
+      const vehicle = stagingTestVehicle(item.id), original = roadMetadata.get(item.id);
+      ensure(vehicle && original && vehicle.url === original.url, "Unexpected vehicle profile");
+      const selected = drivingModelUrl(vehicle);
+      const candidate = packed.find(pin => pin.url === selected);
+      ensure(candidate && selected !== original.url && candidate.size < original.size, "Driving model not selected");
+      let phase = "Reading original";
+      const label = original.label + " · ";
+      const step = (next: string) => { phase = next; report(label + next + "…"); };
+      try {
+        step(phase);
+        const source = await fetchFleetModel(original);
+        step("Reading driving model");
+        const drive = await fetchFleetModel(candidate);
+        step("Comparing attributes, indices and images");
+        const proof = compareGeometry(source.bytes, drive.bytes);
+        ensure(proof.narrowed === item.narrowed && proof.images === item.images &&
+          proof.accessors === item.accessors, "Unexpected model layout");
+        step("Rendering original");
+        const before = await capture(source, vehicle, renderer);
+        step("Rendering driving model");
+        const after = await capture(drive, vehicle, renderer);
+        ensure(before.signature === after.signature, "Vehicle surfaces or wheel rig changed");
+        ensure(before.frames.length === 3 && after.frames.length === 3, "Missing render");
+        step("Comparing views");
+        const changes = before.frames.map((frame, i) =>
+          changedPixels(frame, after.frames[i], ["Rear", "Side", "Front"][i]));
+        ensure(!changes.some(Boolean), "Changed pixels in rear, side, front · " + changes.join(", "));
+        const reduction = original.size - candidate.size;
+        lines.push(label + "Pass · 3 identical views · " + proof.narrowed + " narrower index arrays · " +
+          proof.images + " original images · " + (reduction / 1e6).toFixed(2) + " MB saved");
+        passed++;
+        saved += reduction;
+        arrays += proof.accessors;
+        images += proof.images;
+      } catch (e) {
+        const why = e instanceof GeometryFailure || e instanceof ImageFailure ? e.message : "Check incomplete";
+        lines.push(label + "Failed · " + phase + " · " + why);
+      }
+    }
+    await verifyStagingRevision(commit, garage);
+    report(passed + "/" + batch.length + " verified · " + arrays + " matching arrays · " +
+      images + " matching images · " + saved.toLocaleString("en-US") + " fewer bytes");
+    return passed === batch.length;
+  } catch {
+    report("Check stopped. Verify the staging release and sign-in, then reload.");
+    return false;
+  } finally {
+    renderer.dispose();
+    renderer.forceContextLoss();
+  }
+}

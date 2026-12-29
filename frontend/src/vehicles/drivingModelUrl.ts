@@ -1,3 +1,4 @@
+import packed from "../../scripts/staging-fleet-geometry.json" with { type: "json" };
 import road from "../../scripts/staging-fleet-road.json" with { type: "json" };
 import detail from "../../scripts/staging-fleet-detail.json" with { type: "json" };
 import approved from "../../scripts/staging-fleet-driving.json" with { type: "json" };
@@ -10,6 +11,18 @@ const driving = "/models/staging-driving/kawasaki-ninja-cyberpunk-2k.glb";
 // Only reviewed pairs may opt in. A new registry row or a changed source must
 // never switch a vehicle just because its basename matches a released file.
 const reviewed = [
+  { slug: "miata-mx5-mx5", packed: true,
+    sourceSize: 42611340, sourceSha: "1f44d46be81b18078d6a8a3aac365be89c497e705ae4c988bef6ab33400ceb22",
+    driveSize: 27829120, driveSha: "b07899b24c1fa80741006e02c1b019df82513ac30abb082f9bc1c61482dea6dd" },
+  { slug: "model-3-realistic-graphics", packed: true,
+    sourceSize: 22854732, sourceSha: "ef3ae199a8ee2468f0fd45299c5f1452c217b9573f6ae4574b75abb63dc20461",
+    driveSize: 17920504, driveSha: "67f87458b8e540e15152a0492d2aefe6f4dbba7c688835a92921889e35e33600" },
+  { slug: "model-3-standard-source", packed: true,
+    sourceSize: 15382124, sourceSha: "cdf65b2f993d67bfa09c6f299aebfdc82d5e638a51c81184260fafe58a2775ef",
+    driveSize: 11677576, driveSha: "b8dddd6bec624446714911a54d12e857dde3ad91a50b98772811edebc6634551" },
+  { slug: "tacoma-trd-pro-2024", packed: true,
+    sourceSize: 16034672, sourceSha: "04e7929d2bc63f0a4b6d84ef77a98decaa1214cc3c786e00d079b522d24fb6db",
+    driveSize: 13762736, driveSha: "142bda459bac09a5640aaa2d9f9949d6136fb8a3d46740522a4e104c3248717b" },
   { slug: "sprinter-2006",
     sourceSize: 37398900, sourceSha: "294312cde319bd0895c4ed7a19ad6b100959f1511328fb160fc3ce5a7b0a0381",
     driveSize: 11119012, driveSha: "58e9b1e0c9d3c4d062c4be60dc558984db485c582f190b1b990289a18e9601bb" },
@@ -61,8 +74,10 @@ export function drivingModelUrl(vehicle: Pick<StagingTestVehicle, "id" | "url">)
   const original = roadMetadata.get(vehicle.id);
   if (original?.url !== vehicle.url || original.sha256 !== pair.sourceSha || original.size !== pair.sourceSize)
     return vehicle.url;
-  const url = "/models/staging-driving/" + pair.slug + (pair.selective ? "-1k.glb" : "-2k.glb");
-  const candidate = pair.selective ? road.find(row => row.url === url) :
+  const suffix = pair.packed ? "-packed.glb" : pair.selective ? "-1k.glb" : "-2k.glb";
+  const url = "/models/staging-driving/" + pair.slug + suffix;
+  const candidate = pair.packed ? packed.find(row => row.url === url) :
+    pair.selective ? road.find(row => row.url === url) :
     approved.find(row => row.url === url) ?? detail.find(row => row.url === url);
   return candidate?.sha256 === pair.driveSha && candidate.size === pair.driveSize && assetAvailable(url)
     ? url : vehicle.url;
