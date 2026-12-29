@@ -10,10 +10,37 @@ import { sharedFleetImage } from "./fleetImageCache.ts";
 import { sharedImages, sharedLayouts, type SharedLayout } from "./fleetImageCatalog.ts";
 import { fetchFleetModel, renderFleetViews } from "./inspectFleetDriving.ts";
 import { assetReleaseId } from "./runtimeAssets.ts";
+import { check, ImageFailure, pairedViews } from "./fleetImageParity.ts";
 
-class ImageFailure extends Error {}
-function check(ok: unknown, reason: string): asserts ok {
-  if (!ok) throw new ImageFailure(reason);
+// Compare all slots at native resolution, including materials hidden by paint.
+function pixels(image: HTMLImageElement) {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  try {
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    check(ctx, "Image readback unavailable");
+    ctx.drawImage(image, 0, 0);
+    return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  } finally {
+    canvas.width = canvas.height = 0;
+  }
+}
+
+function pairImages(control: Map<number, HTMLImageElement>, shared: Map<number, HTMLImageElement>) {
+  const pairs = new Map<HTMLImageElement, HTMLImageElement>();
+  for (const [index, image] of shared) {
+    const original = control.get(index);
+    check(original && original !== image && original.complete && original.naturalWidth === image.naturalWidth &&
+      original.naturalHeight === image.naturalHeight, "Invalid control at image " + index);
+    const a = pixels(original), b = pixels(image);
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) throw new ImageFailure("Decoded pixels changed at image " + index);
+    }
+    pairs.set(image, original);
+  }
+  check(pairs.size === control.size && pairs.size === shared.size, "Incomplete image pairs");
+  return pairs;
 }
 
 // Hold decoded images only for the duration of this test. Model buffers, scenes
@@ -23,6 +50,7 @@ function tracker(reuse: boolean) {
   const owners = new WeakMap<object, string>();
   let bindings = 0;
   async function inspect(parser: GLTFParser, layout: SharedLayout) {
+    const selected = new Map<number, HTMLImageElement>();
     for (const [index, pin, pairs] of layout.slots) {
       const expected = sharedImages[pin];
       let decoded: HTMLImageElement | undefined;
@@ -44,6 +72,7 @@ function tracker(reuse: boolean) {
         bindings++;
       }
       check(decoded, "Missing binding");
+      selected.set(index, decoded);
       if (reuse && first.has(pin)) {
         check(first.get(pin) === decoded, "Repeated decode at image " + index);
       } else {
@@ -52,6 +81,7 @@ function tracker(reuse: boolean) {
         first.set(pin, decoded);
       }
     }
+    return selected;
   }
   return { inspect, seen, bindings: () => bindings };
 }
@@ -66,17 +96,22 @@ export async function inspectFleetImages(commit: string, garage: string, update:
     .register(reuse ? embeddedTextureImages : baselineTextureImages);
   const control = tracker(false), pooled = tracker(true);
   async function capture(vehicle: StagingTestVehicle, layout: SharedLayout, bytes: ArrayBuffer,
-    path: string, reuse: boolean) {
+    path: string, views: ReturnType<typeof pairedViews>, originals?: Map<number, HTMLImageElement>) {
+    const reuse = !!originals;
     const { scene, parser } = await loader(reuse).parseAsync(bytes, path);
     const rig = new Group(), images = new Set<HTMLImageElement>();
     rig.add(scene);
     try {
-      await (reuse ? pooled : control).inspect(parser, layout);
-      return renderFleetViews(renderer, rig, scene, vehicle, images, new Map());
+      const selected = await (reuse ? pooled : control).inspect(parser, layout);
+      const compare = views.compare(rig, originals && pairImages(originals, selected));
+      const result = renderFleetViews(renderer, rig, scene, vehicle, images, new Map(), undefined, compare);
+      return { ...result, selected };
     } finally {
       disposeVehicleAsset(rig);
       renderer.renderLists.dispose();
-      images.forEach(image => { if (!sharedFleetImage(image)) image.removeAttribute("src"); });
+      images.forEach(image => {
+        if (!sharedFleetImage(image) && !control.seen.has(image)) image.removeAttribute("src");
+      });
     }
   }
 
@@ -94,23 +129,25 @@ export async function inspectFleetImages(commit: string, garage: string, update:
       const { bytes, url } = await fetchFleetModel(pin);
       const path = url.slice(0, url.lastIndexOf("/") + 1);
       step = pin.label + " · Original";
-      const before = await capture(vehicle, layout, bytes, path, false);
+      const views = pairedViews(renderer);
+      const before = await capture(vehicle, layout, bytes, path, views);
       step = pin.label + " · Shared";
-      const after = await capture(vehicle, layout, bytes, path, true);
-      check(before.signature === after.signature, "Surface, paint or steering changed");
-      check(before.frames.length === 3 && after.frames.length === 3 && before.frames.every((a, i) => {
-        const b = after.frames[i];
-        return a.calls === b.calls && a.triangles === b.triangles && a.pixels.length === b.pixels.length &&
-          a.pixels.every((v, j) => v === b.pixels[j]);
-      }), "Rendered pixels or draw counts changed");
-      lines.push(pin.label + " · Pass · 3 identical views · " + layout.slots.length + " image slots");
+      try {
+        const after = await capture(vehicle, layout, bytes, path, views, before.selected);
+        check(before.signature === after.signature, "Surface, paint or steering changed");
+        check(before.frames.length === 3 && after.frames.length === 3, "Missing view");
+        lines.push(pin.label + " · Pass · 3 identical image swaps · " + layout.slots.length +
+          " image slots" + views.summary());
+      } finally {
+        before.selected.forEach(image => image.removeAttribute("src"));
+      }
       report(lines.length + " of " + sharedLayouts.length + " verified");
     }
     step = "Checking totals";
     await verifyStagingRevision(commit, garage);
     check(control.seen.size === 76 && pooled.seen.size === 25 && pooled.bindings() === 80 &&
       control.bindings() === pooled.bindings() && lines.length === 8, "Incomplete image comparison");
-    report("8/8 verified · 24 identical views · 80 material bindings · " +
+    report("8/8 verified · 24 identical same-scene comparisons · 80 material bindings · " +
       control.seen.size + " → " + pooled.seen.size + " decoded images");
     return true;
   } catch (e) {

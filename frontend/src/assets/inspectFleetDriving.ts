@@ -313,7 +313,7 @@ function surfaceSignature(root: Group, images: Set<HTMLImageElement>, cutouts: C
 }
 
 const width = 640, height = 360;
-type Frame = { pixels: Uint8Array; triangles: number; calls: number };
+export type Frame = { pixels: Uint8Array; triangles: number; calls: number };
 
 function draw(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, target: WebGLRenderTarget): Frame {
   renderer.render(scene, camera);
@@ -393,7 +393,8 @@ export function checkFleetHubs(wheels: Hub[], bike: boolean) {
 }
 
 export function renderFleetViews(renderer: WebGLRenderer, rig: Group, root: Group, vehicle: StagingTestVehicle,
-  images: Set<HTMLImageElement>, cutouts: Cutouts, lamps?: Lamps) {
+  images: Set<HTMLImageElement>, cutouts: Cutouts, lamps?: Lamps,
+  compare?: (view: number, drawView: () => Frame) => Frame) {
   const bounds = new Box3().setFromObject(root, true);
   const center = bounds.getCenter(new Vector3());
   center.y -= vehicle.originY;
@@ -438,7 +439,8 @@ export function renderFleetViews(renderer: WebGLRenderer, rig: Group, root: Grou
       const reset = view === 2 ? applyTrialPaint(root, vehicle.id, { color: "#dd1100", finish: "Metallic" }) : undefined;
       try {
         if (reset) painted = surfaceSignature(rig, images, cutouts);
-        frames.push(draw(renderer, scene, camera, target));
+        const drawView = () => draw(renderer, scene, camera, target);
+        frames.push(compare ? compare(view, drawView) : drawView());
       } finally { reset?.(); }
     }
     requireCheck(painted !== factory && surfaceSignature(rig, images, cutouts) === factory, "Paint or restore failed");

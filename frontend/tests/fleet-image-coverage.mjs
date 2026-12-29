@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
-import { Texture, SRGBColorSpace, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from "three";
+import { Mesh, MeshStandardMaterial, Group, Texture, SRGBColorSpace, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
 import { sharedImages, sharedLayouts } from "../src/assets/fleetImageCatalog.ts";
+import { changedPixels, pairedViews, withOriginalImages } from "../src/assets/fleetImageParity.ts";
 import { roadCatalog } from "../src/vehicles/roadCatalog.ts";
 
 test("shared image catalog covers 76 slots on eight active normalized models", () => {
@@ -199,4 +200,47 @@ test("normalized fleet separates two concurrent paint image digests and isolates
   assert.equal((await pair())[0].image, replacement[0].image);
   assert.equal(decodes[0], before + 2);
   assert.equal(decodes[1], 1);
+});
+
+test("image swaps restore shared Sources and detect even one channel or draw change", () => {
+  const shared = {}, control = {}, map = new Texture(shared), normalMap = map.clone();
+  const mesh = new Mesh(undefined, new MeshStandardMaterial({ map, normalMap }));
+  const rig = new Group().add(mesh);
+  const versions = [map.version, normalMap.version];
+  assert.throws(() => withOriginalImages(rig, new Map([[shared, control]]), () => {
+    assert.equal(map.image, control);
+    assert.equal(normalMap.image, control);
+    throw Error("interrupt draw");
+  }), /interrupt draw/);
+  assert.equal(map.image, shared);
+  assert.equal(normalMap.image, shared);
+  assert.deepEqual([map.version, normalMap.version], versions.map(n => n + 2));
+  const frame = { calls: 1, triangles: 2, pixels: Uint8Array.of(255, 0, 255, 127) };
+  assert.equal(changedPixels(frame, { ...frame, pixels: Uint8Array.of(255, 0, 255, 128) }, "Side"), 1);
+  assert.throws(() => changedPixels(frame, { ...frame, calls: 2 }, "Side"), /draw counts/);
+  const views = pairedViews({});
+  const draw = () => map.image === control ? { ...frame, pixels: Uint8Array.of(255, 1, 255, 127) } : frame;
+  views.compare(rig)(0, draw);
+  assert.throws(() => views.compare(rig, new Map([[shared, control]]))(0, draw), /substitution changed pixels/);
+  assert.equal(map.image, shared);
+});
+
+test("independent draw-order differences require exact sequence and pixel replay", () => {
+  const a = new Mesh(), b = new Mesh(), rig = new Group().add(a, b);
+  let sort = null;
+  const renderer = { setOpaqueSort: fn => { sort = fn; }, setTransparentSort() {} };
+  const views = pairedViews(renderer);
+  const render = (objects, delta = 0) => () => {
+    const list = objects.map(object => ({ object }));
+    if (sort) list.sort(sort);
+    for (const { object } of list) object.onBeforeRender();
+    return { calls: 2, triangles: 2, pixels: Uint8Array.of(list[0].object === a ? 1 : 2, 0, 0, delta) };
+  };
+  views.compare(rig)(0, render([a, b]));
+  views.compare(rig, new Map())(0, render([b, a]));
+  assert.match(views.summary(), /replay exact/);
+  assert.equal(sort, null);
+  assert.throws(() => views.compare(rig, new Map())(0, render([b, a], 1)), /replay changed/);
+  assert.throws(() => views.compare(rig, new Map())(0, render([a, b], 1)), /same order/);
+  assert.equal(sort, null);
 });
