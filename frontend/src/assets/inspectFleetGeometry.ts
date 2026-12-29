@@ -1,4 +1,4 @@
-import { DoubleSide, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3, WebGLRenderer } from "three";
+import { DoubleSide, FrontSide, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3, WebGLRenderer } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import packed from "../../scripts/staging-fleet-geometry.json" with { type: "json" };
 import { disposeVehicleAsset } from "../game/preview/disposeVehicleAsset.ts";
@@ -83,6 +83,54 @@ function checkTacomaOptics(scene: Group, id: string) {
   }
 }
 
+function checkTruenoCabin(scene: Group, id: string) {
+  const restore = prepareTrialSurfaces(id, scene);
+  const panes: Mesh[] = [];
+  let cabin = 0, trim = 0;
+  try {
+    scene.updateMatrixWorld(true);
+    scene.traverse(mesh => {
+      if (!(mesh instanceof Mesh) || !(mesh.material instanceof MeshStandardMaterial)) return;
+      const m = mesh.material;
+      if (m.userData.cabinWindow) {
+        ensure(mesh.visible && m.visible && m.side === FrontSide && m.transparent && m.depthTest &&
+          !m.depthWrite && m.opacity > 0 && m.opacity < 1, "Invalid Trueno glass");
+        panes.push(mesh);
+      }
+      const masked = m.name.startsWith("AE86:MI_Cabin");
+      if (!masked && m.name !== "AE86:MI_Dashboard1" && m.name !== "AE86:MI_Exhaust1") return;
+      ensure(mesh.visible && m.visible && m.depthTest && m.depthWrite && !m.transparent &&
+        m.opacity === 1 && m.map && m.alphaTest === (masked ? .5 : 0), "Invalid depth or mask on " + m.name);
+      if (m.name === "AE86:MI_Exhaust1") trim++;
+      else cabin++;
+    });
+    ensure(panes.length === 6 && cabin === 24 && trim === 11,
+      "Trueno glass " + panes.length + " · interior " + cabin + " · trim " + trim);
+    // Stop at the centerline when looking in. A ray crossing two surfaces
+    // of the same window tints twice, and a missed ray leaves a bare opening.
+    const ray = new Raycaster();
+    function probe(origin: Vector3, end: Vector3, pane: string) {
+      ray.far = origin.distanceTo(end);
+      ray.set(origin, end.clone().sub(origin).normalize());
+      const hits = ray.intersectObjects(panes, false);
+      ensure(hits.length === 1, "Trueno " + pane + " · " + hits.length + " glass layers");
+    }
+    for (const sign of [-1, 1]) {
+      const windows: [string, Vector3, Vector3][] = [
+        ["quarter", new Vector3(0, 1.08, -.9), new Vector3(sign * 1.25, 1.08, -.9)],
+        ["door", new Vector3(0, 1.075, 0), new Vector3(sign * 1.25, 1.075, 0)],
+        [sign < 0 ? "hatch" : "windshield", new Vector3(.2, 1.08, 0), new Vector3(.2, 1.08, sign * 2.6)],
+      ];
+      for (const [name, inside, outside] of windows) {
+        probe(inside, outside, name + " from inside");
+        probe(outside, inside, name + " from outside");
+      }
+    }
+  } finally {
+    restore();
+  }
+}
+
 function checkModel3Glazing(scene: Group, id: string) {
   const restore = prepareTrialSurfaces(id, scene);
   const glazing: Mesh[] = [];
@@ -150,6 +198,7 @@ async function capture(model: Model, vehicle: StagingTestVehicle, renderer: WebG
       ensure(uv.safe && uv.primary === 147 && uv.extra === (baseline ? 374 : 0) && uv.bytes === (baseline ? 15021552 : 0),
         "Miata UV sets " + uv.primary + " primary, " + uv.extra + " secondary, " + uv.bytes + " bytes, safe " + uv.safe);
     }
+    if (vehicle.id === "review-trueno-ae86-1985") checkTruenoCabin(scene, vehicle.id);
     if (vehicle.id.startsWith("review-model-3-")) checkModel3Glazing(scene, vehicle.id);
     if (vehicle.id === "review-tacoma-trd-pro-2024") checkTacomaOptics(scene, vehicle.id);
     const profile = measured.get(vehicle.id);
@@ -231,6 +280,7 @@ export async function inspectFleetGeometry(commit: string, garage: string, updat
           (proof.narrowed ? proof.narrowed + " narrower index arrays · " : "") +
           (item.id === batch[0].id ? "15,021,552 fewer secondary UV bytes · " : "") +
           proof.images + " original images · " + (reduction / 1e6).toFixed(2) + " MB saved" +
+          (item.id === "review-trueno-ae86-1985" ? " · 24 solid cabin draws · 6 windows checked inside and out" : "") +
           (item.id.startsWith("review-model-3-") ? " · Solid roof both sides · transparent windows · 3 reflective faces" : "") +
           (lit ? " · " + signals + " ≥" + lit + " px/side" : ""));
         passed++;

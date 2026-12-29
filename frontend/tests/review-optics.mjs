@@ -1,7 +1,7 @@
 import { measureReviewLamps } from "../src/vehicles/tools/reviewLamps.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial } from "three";
+import { BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Group, Mesh, MeshStandardMaterial, Texture } from "three";
 import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
 
 function piece(name, material, vertices, indices) {
@@ -100,4 +100,52 @@ test("Trueno only lights the paired red regions of the rear atlas", () => {
   result.geometry.dispose();
   index.setX(2532, 375);
   assert.equal(run(), undefined);
+});
+
+test("red 1985 Trueno draws cabin cutouts before tint and one face of each paired pane", () => {
+  const root = new Group(), atlas = new Texture();
+  const blend = name => new MeshStandardMaterial({ name: "AE86:MI_" + name, side: DoubleSide,
+    transparent: true, depthWrite: false });
+  const trim = blend("Cabin_Leather_B1"), dashboard = blend("Dashboard1"), surround = blend("Exhaust1");
+  trim.map = atlas;
+  const glass = blend("Glass1"), grille = blend("Grid_A1");
+  glass.opacity = .24;
+  const seat = piece("seat", trim, 6, 6), back = piece("rear", trim, 6, 6);
+  const single = piece("other", glass, 499, 2415);
+  const panes = [[270, 1044], [153, 636], [242, 1164], [499, 2418], [336, 1386]]
+    .map(([v, i]) => piece("window", glass, v, i));
+  const dash = piece("dash", dashboard, 6, 6), frame = piece("door", surround, 6, 6);
+  const grid = piece("grille", grille, 6, 6);
+  root.add(single, ...panes, seat, back, dash, frame, grid);
+  const original = root.children.map(m => m.material);
+  for (let pass = 0; pass < 2; pass++) {
+    const restore = prepareTrialSurfaces("review-trueno-ae86-1985", root);
+    assert.equal(single.material.side, DoubleSide);
+    for (const pane of panes) {
+      const m = pane.material;
+      assert.equal(m, panes[0].material);
+      assert.ok(m.userData.cabinWindow && m.transparent && m.depthTest && !m.depthWrite);
+      assert.equal(m.side, FrontSide);
+      assert.equal(m.opacity, .32);
+    }
+    for (const node of [seat, back, dash, frame]) {
+      const m = node.material;
+      assert.ok(!m.transparent && m.depthWrite && m.depthTest && !m.userData.cabinWindow);
+      assert.equal(m.side, DoubleSide);
+      assert.equal(m.alphaTest, m.map === atlas ? .5 : 0);
+    }
+    assert.equal(seat.material, back.material);
+    assert.equal(seat.material.map, atlas);
+    assert.equal(grid.material, grille);
+    assert.ok(trim.transparent && !trim.depthWrite && !trim.alphaTest);
+    let disposed = 0;
+    for (const m of [panes[0].material, seat.material]) m.addEventListener("dispose", () => disposed++);
+    restore();
+    assert.equal(disposed, 2);
+    root.children.forEach((m, i) => assert.equal(m.material, original[i]));
+  }
+  const restore = prepareTrialSurfaces("review-trueno-ae86-project-d", root);
+  assert.equal(panes[0].material.side, DoubleSide);
+  assert.equal(seat.material, trim);
+  restore();
 });
