@@ -4,7 +4,7 @@ import "./fleet-image-coverage.mjs";
 import "./fleet-geometry-coverage.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicMaterial, Texture, LinearMipmapLinearFilter } from "three";
+import { BoxGeometry, BufferGeometry, BufferAttribute, Group, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicMaterial, Texture, LinearMipmapLinearFilter } from "three";
 import { prepareLampLenses } from "../src/vehicles/tools/lampLenses.ts";
 import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
 import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts";
@@ -144,4 +144,47 @@ test("simplified garage lenses use the clear preset at the measured front and pr
     assert.ok(shader.fragmentShader.includes("vec4(.70,.82,.91,frontCoverOpacity)"));
     material.dispose();
   }
+});
+
+test("TRD Pro headlight inserts and covers keep grille, markers and cabin materials independent", () => {
+  const root = new Group();
+  const insert = new MeshStandardMaterial({ name: "Light_White_E50.0_", emissive: 0xffffff,
+    emissiveIntensity: 3, transparent: true, opacity: .45 });
+  const poly = new MeshStandardMaterial({ name: "Clear polycarbonate lamp cover",
+    transparent: true, opacity: .18, depthWrite: false });
+  function part(name, source, vertices, indices) {
+    const group = new Group();
+    group.name = name;
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new BufferAttribute(new Float32Array(vertices * 3), 3));
+    geometry.setIndex(new BufferAttribute(new Uint16Array(indices), 1));
+    const mesh = new Mesh(geometry, source);
+    root.add(group.add(mesh));
+    return mesh;
+  }
+  const main = part("headlight_11", insert, 650, 2520);
+  const cover = part("headlight_17", poly, 1440, 7464);
+  const marker = part("headlight_09", poly, 488, 1656);
+  const grille = part("radiator_03", insert, 650, 2520);
+  const changed = part("headlight_11", insert, 651, 2520);
+  const other = prepareTrialSurfaces("review-tacoma-baja", root);
+  assert.equal(main.material, insert);
+  assert.equal(cover.material, poly);
+  other();
+  const restore = prepareTrialSurfaces("review-tacoma-trd-pro-2024", root);
+  assert.notEqual(main.material, insert);
+  assert.equal(main.material.emissiveIntensity, 0);
+  assert.equal(insert.emissiveIntensity, 3);
+  assert.equal(cover.material.opacity, .14);
+  assert.equal(cover.material.depthWrite, false);
+  assert.equal(marker.material, poly);
+  assert.equal(changed.material, insert);
+  assert.equal(grille.material, insert);
+  let disposed = 0;
+  main.material.addEventListener("dispose", () => disposed++);
+  cover.material.addEventListener("dispose", () => disposed++);
+  restore();
+  assert.equal(disposed, 2);
+  assert.equal(main.material, insert);
+  assert.equal(cover.material, poly);
 });

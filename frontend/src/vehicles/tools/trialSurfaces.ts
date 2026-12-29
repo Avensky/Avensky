@@ -13,6 +13,41 @@ const protectedPart = /lamp|light|lens|reflector|marker|mirror|indicator|badge|l
 const pane = /wind[_ .-]?(?:screen|shield)|window|^glass(?:[. _-]?\d+)?$|^wigeon_glass$|(?:front|rear|side|door|roof|clear)[_ .-]?glass/i;
 const solid = /paint|body|chassis|bonnet|hood|bumper|fender|carbon|tyre|tire|rubber|wheel|rim|alloy|(?:base|coloured|speculartintg)[_ .-]?material/i;
 
+// Do not dim a shared Tacoma material globally. Bumper auxiliary lights,
+// grille LEDs, trim and side markers share slots with the main headlights.
+const trdInserts = new Map<string, [string, number, number]>([
+  ["headlight_01", ["Light_White_E50.0_", 380, 1584]],
+  ["headlight_03", ["Light_White_E05.0_", 336, 1080]],
+  ["headlight_04", ["LightBulb_White_E100.0_", 244, 672]],
+  ["headlight_11", ["Light_White_E50.0_", 650, 2520]],
+  ["headlight_12", ["Light_White_E05.0_", 3984, 5976]],
+  ["headlight_14", ["LightBulb_White_E100.0_", 2328, 5616]],
+]);
+
+function trdOptic(mesh: Mesh) {
+  const source = mesh.material, part = mesh.parent?.name;
+  if (!(source instanceof MeshStandardMaterial) || !part || source.map || source.alphaMap ||
+      source.emissiveMap || source.vertexColors || source.alphaTest) return;
+  const vertices = mesh.geometry.getAttribute("position")?.count, indices = mesh.geometry.index?.count;
+  if (part === "headlight_17" && source.name === "Clear polycarbonate lamp cover" &&
+      vertices === 1440 && indices === 7464 && source.transparent && !source.depthWrite) {
+    const cover = source.clone();
+    clearLamp(cover);
+    return cover;
+  }
+  const insert = trdInserts.get(part);
+  if (!insert || source.name !== insert[0] || vertices !== insert[1] || indices !== insert[2] ||
+      source.emissive.getHex() !== 0xffffff || source.emissiveIntensity <= 0) return;
+  // The import bakes in full white emission even for parked vehicles.
+  // Keep the silver diodes visible. The fitted surface provides active light.
+  const diode = source.clone();
+  diode.emissiveIntensity = 0;
+  diode.color.set("#82919f");
+  diode.metalness = .52;
+  diode.roughness = .24;
+  return diode;
+}
+
 // One transparent draw also covers both fender indicators. Validate all four
 // islands in vehicle space, then shade only the two inner discs on this copy.
 function sportCover(root: Object3D, mesh: Mesh) {
@@ -80,6 +115,15 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   const saved = new Map<Mesh, Mesh["material"]>();
   for (const root of roots) root.traverse(mesh => {
     if (!(mesh instanceof Mesh) || saved.has(mesh)) return;
+    if (id === "review-tacoma-trd-pro-2024") {
+      const optic = trdOptic(mesh);
+      if (optic) {
+        saved.set(mesh, mesh.material);
+        mesh.material = optic;
+        releaseTrim.push(() => optic.dispose());
+        return;
+      }
+    }
     if (id === "review-wrangler-sport-s-1941-2025") {
       const cover = sportCover(root, mesh);
       if (cover) {

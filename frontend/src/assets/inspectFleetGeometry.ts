@@ -1,7 +1,10 @@
-import { Group, WebGLRenderer } from "three";
+import { Group, Mesh, MeshStandardMaterial, WebGLRenderer } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import packed from "../../scripts/staging-fleet-geometry.json" with { type: "json" };
 import { disposeVehicleAsset } from "../game/preview/disposeVehicleAsset.ts";
+import { prepareReviewLampDraw } from "../vehicles/tools/reviewLampDraw.ts";
+import { auditReviewLamps } from "../vehicles/tools/reviewLamps.ts";
+import { prepareTrialSurfaces } from "../vehicles/tools/trialSurfaces.ts";
 import { drivingModelUrl } from "../vehicles/drivingModelUrl.ts";
 import { roadMetadata, stagingTestVehicle, type StagingTestVehicle } from "../vehicles/stagingTestVehicles.ts";
 import { embeddedTextureImages } from "./embeddedTextureImages.ts";
@@ -19,6 +22,23 @@ const batch = [
   { id: "review-tacoma-trd-pro-2024", narrowed: 110, images: 10, accessors: 846 },
 ];
 
+function checkTacomaOptics(scene: Group, id: string) {
+  const restore = prepareTrialSurfaces(id, scene);
+  let cool = 0, covers = 0;
+  try {
+    scene.traverse(node => {
+      if (!(node instanceof Mesh) || !(node.material instanceof MeshStandardMaterial)) return;
+      const part = node.parent?.name, m = node.material;
+      if (part && /^headlight_(01|03|04|11|12|14)$/.test(part) && m.emissiveIntensity === 0) cool++;
+      if (part === "headlight_17" && m.transparent && m.opacity <= .14 && !m.depthWrite && !m.userData.cabinWindow)
+        covers++;
+    });
+    ensure(cool === 6 && covers === 1, "Tacoma projector inserts " + cool + "/6 · covers " + covers + "/1");
+  } finally {
+    restore();
+  }
+}
+
 type Model = Awaited<ReturnType<typeof fetchFleetModel>>;
 async function capture(model: Model, vehicle: StagingTestVehicle, renderer: WebGLRenderer) {
   const { bytes, url } = model;
@@ -26,7 +46,16 @@ async function capture(model: Model, vehicle: StagingTestVehicle, renderer: WebG
     .parseAsync(bytes, url.slice(0, url.lastIndexOf("/") + 1));
   const rig = new Group(), images = new Set<HTMLImageElement>();
   rig.add(scene);
+  let lamps: Parameters<typeof renderFleetViews>[6];
   try {
+    if (vehicle.id === "review-tacoma-trd-pro-2024") {
+      checkTacomaOptics(scene, vehicle.id);
+      const audit = auditReviewLamps(vehicle.id, scene);
+      ensure(audit?.ok && audit.headlights === 2488 && audit.brakes === 1048, "Tacoma lamp geometry changed");
+      const draw = prepareReviewLampDraw(vehicle.id, scene);
+      ensure(draw, "Missing Tacoma lamp surface");
+      lamps = { ...audit, draw };
+    }
     // Include textures absent from the visible paint pass.
     for (let i = 0; i < parser.json.textures.length; i++) {
       const texture = await parser.getDependency("texture", i);
@@ -35,8 +64,9 @@ async function capture(model: Model, vehicle: StagingTestVehicle, renderer: WebG
         image.naturalWidth > 0 && image.naturalHeight > 0, "Missing texture " + i);
       images.add(image);
     }
-    return renderFleetViews(renderer, rig, scene, vehicle, images, new Map());
+    return renderFleetViews(renderer, rig, scene, vehicle, images, new Map(), lamps);
   } finally {
+    lamps?.draw.dispose();
     disposeVehicleAsset(rig);
     renderer.renderLists.dispose();
     images.forEach(image => { if (!sharedFleetImage(image)) image.removeAttribute("src"); });
@@ -83,8 +113,10 @@ export async function inspectFleetGeometry(commit: string, garage: string, updat
           changedPixels(frame, after.frames[i], ["Rear", "Side", "Front"][i]));
         ensure(!changes.some(Boolean), "Changed pixels in rear, side, front · " + changes.join(", "));
         const reduction = original.size - candidate.size;
+        const lit = Math.min(before.lampPixels, after.lampPixels);
         lines.push(label + "Pass · 3 identical views · " + proof.narrowed + " narrower index arrays · " +
-          proof.images + " original images · " + (reduction / 1e6).toFixed(2) + " MB saved");
+          proof.images + " original images · " + (reduction / 1e6).toFixed(2) + " MB saved" +
+          (lit ? " · Headlights and brakes ≥" + lit + " px/side" : ""));
         passed++;
         saved += reduction;
         arrays += proof.accessors;
