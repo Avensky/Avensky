@@ -110,3 +110,13 @@ test('cloud-only policy cannot permit unknown paths or assets without private me
  assert.throws(()=>fleetHydrationPlan(f.catalog,f.approved,[f.url+'x']),/Unregistered/);
  assert.throws(()=>fleetHydrationPlan(f.catalog,f.approved,[f.url,f.url]),/policy/);
 });
+
+test('symlinked local destination is never hydrated', {skip:process.platform==='win32'}, t=>{
+ const f=fixture(t);
+ fs.mkdirSync(dirname(f.file),{recursive:true});
+ const outside=join(f.root,'sentinel');
+ fs.writeFileSync(outside,'leave unchanged');
+ fs.symlinkSync(outside,f.file);
+ assert.throws(()=>hydrateFleetAsset(f.root,f.entry,()=>assert.fail('must not fetch')),/Unsafe vehicle file/);
+ assert.equal(fs.readFileSync(outside,'utf8'),'leave unchanged');
+});
