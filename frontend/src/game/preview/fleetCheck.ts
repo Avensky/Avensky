@@ -1,3 +1,4 @@
+import { checkTruenoCabin } from "./checkTruenoCabin.ts";
 import { Group, Mesh, Box3, Vector3 } from "three";
 import { applyTrialPaint, finishes } from "../../vehicles/cosmetics/trialFinish.ts";
 import { normalizedWheels } from "../../vehicles/tools/normalizedWheels.ts";
@@ -30,6 +31,7 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
     throw Error("Incomplete wheel rig");
   const release=prepareTrialSurfaces(row.id,root);
   try {
+    checkTruenoCabin(root,row.id);
     const original=new Map<Mesh,Mesh["material"]>();
     let windows=0, opticalCovers=0;
     root.traverse(mesh=>{

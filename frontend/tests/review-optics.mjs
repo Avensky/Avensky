@@ -102,7 +102,7 @@ test("Trueno only lights the paired red regions of the rear atlas", () => {
   assert.equal(run(), undefined);
 });
 
-test("red 1985 Trueno draws cabin cutouts before tint and one face of each paired pane", () => {
+for (const variant of ["1985", "pandem-v1"]) test(`Trueno ${variant} draws cabin cutouts before tint and a single glass layer`, () => {
   const root = new Group(), atlas = new Texture();
   const blend = name => new MeshStandardMaterial({ name: "AE86:MI_" + name, side: DoubleSide,
     transparent: true, depthWrite: false });
@@ -112,15 +112,19 @@ test("red 1985 Trueno draws cabin cutouts before tint and one face of each paire
   glass.opacity = .24;
   const seat = piece("seat", trim, 6, 6), back = piece("rear", trim, 6, 6);
   const single = piece("other", glass, 499, 2415);
-  const panes = [[270, 1044], [153, 636], [242, 1164], [499, 2418], [336, 1386]]
+  const otherDoor = variant === "1985" ? piece("other", glass, 188, 348) : piece("other", glass, 270, 1044);
+  const doors = variant === "1985" ? [[270, 1044], [270, 1044]] :
+    [[188, 348], [178, 696], [192, 348], [178, 696]];
+  const panes = [...doors, [153, 636], [242, 1164], [499, 2418], [336, 1386]]
     .map(([v, i]) => piece("window", glass, v, i));
   const dash = piece("dash", dashboard, 6, 6), frame = piece("door", surround, 6, 6);
   const grid = piece("grille", grille, 6, 6);
-  root.add(single, ...panes, seat, back, dash, frame, grid);
+  root.add(single, ...panes, otherDoor, seat, back, dash, frame, grid);
   const original = root.children.map(m => m.material);
   for (let pass = 0; pass < 2; pass++) {
-    const restore = prepareTrialSurfaces("review-trueno-ae86-1985", root);
+    const restore = prepareTrialSurfaces("review-trueno-ae86-" + variant, root);
     assert.equal(single.material.side, DoubleSide);
+    assert.equal(otherDoor.material.side, DoubleSide);
     for (const pane of panes) {
       const m = pane.material;
       assert.equal(m, panes[0].material);
