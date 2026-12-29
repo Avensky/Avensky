@@ -1,5 +1,6 @@
 import { cityFreeDrive } from "./cityChart";
 import { Minimap } from "./Minimap";
+import { MapRecovery } from "./MapRecovery";
 import { liveDrivingMap, roadClosures } from "../../navigation/lanes/liveDrivingMap";
 import { useEffect, useId, useMemo } from "react";
 import { CharacterHeaderProfile } from "../../game/characters/CharacterHeaderProfile";
@@ -35,6 +36,7 @@ export function SurveyMap() {
       <header>
         <strong>San Diego–Baja</strong>
         <span>Free Drive · GPS</span>
+        <MapRecovery />
         <button autoFocus onClick={() => useUIStore.getState().closeOverlay()}>CLOSE · M</button>
         <CharacterHeaderProfile compact />
       </header>
