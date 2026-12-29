@@ -811,6 +811,45 @@ fn tire_setup_is_bounded_and_default_is_neutral() {
     assert_eq!(reset.tire_setup.grip(false,1.,1.5),(1.,1.));
 }
 
+// Each row is one 120 Hz solve, FL/FR/RL/RR. Preserve the contact mask
+// independently of load, including tires touching the ground at zero load.
+#[derive(Default)]
+struct BajaTrace(Vec<[i32; 11]>);
+
+impl BajaTrace {
+    fn step(&mut self, w: &mut PhysicsWorld, h: RigidBodyHandle, dt: f32, sag: f32, travel: f32) {
+        assert!((dt - 1.0 / 120.0).abs() < 1e-7);
+        let frame = crate::vehicle_forces::force_probe::sample(h, || { w.step(dt); });
+        let mut row = [0; 11];
+        for i in 0..4 {
+            let compression = frame.compression[i].unwrap_or(0.0);
+            let load = frame.loads[i];
+            assert!((0.0..=travel).contains(&compression));
+            assert!(load.is_finite() && load >= 0.0);
+            if frame.compression[i].is_some() {
+                row[0] |= 1 << i;
+            } else {
+                assert_eq!(load, 0.0, "unsupported wheel received normal force");
+            }
+            row[1 + i] = ((compression - sag) * 1e6).round() as i32;
+            row[5 + i] = (load * (100.0 / 4.44822)).round() as i32;
+        }
+        for (i, angle) in frame.steer.iter().enumerate() {
+            assert!(angle.is_finite());
+            row[9 + i] = (angle * 1e6).round() as i32;
+        }
+        self.0.push(row);
+    }
+
+    fn report(&self, case: &str) {
+        assert!(self.0.iter().any(|r| r[0] == 15 && r[5..9].iter().all(|&f| f > 0)));
+        println!("Baja120 {case} count={} mask travel_um[4] load_centi_lbf[4] steer_urad[2]", self.0.len());
+        for (i, rows) in self.0.chunks(12).enumerate() {
+            println!("Baja120 {case} {} {rows:?}", i * 12);
+        }
+    }
+}
+
 // Compare the registered Baja against its previous pickup response on a
 // single support slab. No map, imported model or saved setup is required.
 #[test]
@@ -865,10 +904,15 @@ fn bottomed_road_fleet_tacoma_baja_lands_with_stroke_in_reserve() {
             let mut accel = 0_f32;
             let mut up = 1_f32;
             let dt = DT / rate as f32;
+            let mut trace = BajaTrace::default();
             for tick in 0..240 * rate {
                 w.vehicles.get_mut("p").unwrap().steer = if tick < 36 * rate { steer } else { 0. };
                 let vy = w.bodies[h].linvel().y;
-                w.step(dt);
+                if valve && rate == 2 {
+                    trace.step(&mut w, h, dt, c.suspension_sag, c.suspension_max_length);
+                } else {
+                    w.step(dt);
+                }
                 check_hubs(id, &w, h);
                 let body = &w.bodies[h];
                 let wheels = &w.wheels[&h];
@@ -889,6 +933,10 @@ fn bottomed_road_fleet_tacoma_baja_lands_with_stroke_in_reserve() {
                 assert!(body.linvel().iter().chain(body.angvel().iter()).all(|v| v.is_finite()));
             }
             let body = &w.bodies[h];
+            if valve && rate == 2 {
+                assert_eq!(trace.0.len(), 480);
+                trace.report(label);
+            }
             let reserve = c.suspension_max_length - peak;
             println!("BAJA {label} {mph} MPH valve={valve} hz={} first={first:?} last_loss={last_loss} gap_mm={:.2} reserve_mm={:.2} wheel_lb={:.0} up_g={accel:.2} upright={up:.4}",
                 rate * 60, gap * 1000., reserve * 1000., load / 4.44822);
@@ -969,9 +1017,10 @@ fn bottomed_road_fleet_baja_repeated_crests_and_crossed_axles() {
         let mut off_surface = [0_u32; 4];
         let mut light_contact = [0_u32; 4];
         let finish = FIRST + pitch * (N - 1) as f32 + 1.35 - c.rear_axle_z;
+        let mut trace = BajaTrace::default();
         for _ in 0..840 {
             let vy = w.bodies[h].linvel().y;
-            w.step(dt);
+            trace.step(&mut w, h, dt, c.suspension_sag, c.suspension_max_length);
             check_hubs(id, &w, h);
             let body = &w.bodies[h];
             let wheels = &w.wheels[&h];
@@ -1020,6 +1069,7 @@ fn bottomed_road_fleet_baja_repeated_crests_and_crossed_axles() {
             } else { 0 };
             if settled >= 60 { break; }
         }
+        trace.report(&format!("rolling-{mph}-{lead}"));
         println!("BAJA rolling {mph} MPH lead={lead} masks={touched:?} split_mm={:?} gap_mm={:.2} reserve_mm={:.2} wheel_lb={:.0} up_g={accel:.2} longest_light_ticks={longest} off_ticks={off_surface:?} low_load_ticks={light_contact:?} settled={settled}",
             split.map(|d| d * 1000.), gap * 1000., reserve * 1000., peak / 4.44822);
         for (i, mask) in touched.iter().enumerate() {

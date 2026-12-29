@@ -26,6 +26,42 @@ mod pavement_seam;
 #[path = "pickup_suspension.rs"]
 mod pickup_suspension;
 
+// Single-vehicle test probe. Capture force inputs before integration can
+// refresh wheel centers or clear the last load on loss of contact.
+#[cfg(test)]
+pub(crate) mod force_probe {
+    use super::RigidBodyHandle;
+    use std::cell::RefCell;
+
+    pub(crate) struct Frame {
+        pub compression: [Option<f32>; 4],
+        pub loads: [f32; 4],
+        pub steer: [f32; 2],
+    }
+
+    thread_local! {
+        static ACTIVE: RefCell<Option<(RigidBodyHandle, Option<Frame>)>> = const { RefCell::new(None) };
+    }
+
+    pub(crate) fn sample(handle: RigidBodyHandle, step: impl FnOnce()) -> Frame {
+        ACTIVE.with(|slot| {
+            assert!(slot.replace(Some((handle, None))).is_none());
+            step();
+            slot.take().unwrap().1.expect("missing suspension solve")
+        })
+    }
+
+    pub(super) fn capture(handle: RigidBodyHandle, make: impl FnOnce() -> Frame) {
+        ACTIVE.with(|slot| {
+            if let Some((target, frame)) = slot.borrow_mut().as_mut() {
+                if handle == *target {
+                    assert!(frame.replace(make()).is_none(), "multiple solves in one sample");
+                }
+            }
+        });
+    }
+}
+
 static CONTACT_TRACE_ENABLED: OnceLock<bool> = OnceLock::new();
 static CONTACT_TRACE_TICK: AtomicU32 = AtomicU32::new(0);
 
@@ -518,6 +554,21 @@ impl PhysicsWorld {
             for wheel in wheels.iter_mut() {
                 wheel.normal_force = loads[WheelId::from_debug(&wheel.debug_id).index()];
             }
+            #[cfg(test)]
+            force_probe::capture(handle, || {
+                let mut steer = [0.0; 2];
+                for wheel in wheels.iter().filter(|wheel| wheel.steer) {
+                    let id = WheelId::from_debug(&wheel.debug_id);
+                    if id.is_front() {
+                        let (forward, _) = kinematics::wheel_basis_world(
+                            &wheel.debug_id, body_ro.rotation(), &fl, &fr,
+                        );
+                        let local = body_ro.rotation().inverse() * forward;
+                        steer[id.index()] = local.x.atan2(local.z);
+                    }
+                }
+                force_probe::Frame { compression, loads, steer }
+            });
             for (id, contact) in &suspension_contacts {
                 let force = loads[id.index()];
                 impulses.at_points.push((contact.ground_normal * force * dt, contact.apply_point));
