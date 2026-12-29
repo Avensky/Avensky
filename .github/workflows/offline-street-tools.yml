@@ -1,0 +1,92 @@
+name: Pack standalone street tools
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/offline-street-tools.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/src/worldBuilder/roads/**'
+      - 'frontend/build-real-streets.mjs'
+      - 'scripts/gis/verify-street-index.py'
+      - 'scripts/gis/south-bay-ground.mjs'
+      - 'scripts/gis/logan-census.py'
+      - 'scripts/gis/offline-streets.md'
+      - '.github/workflows/offline-street-tools.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci --prefer-offline
+      - name: Pack the same street generator used by World Editor
+        shell: bash
+        run: |
+          work="$RUNNER_TEMP/streets"
+          mkdir -p "$work"
+          node frontend/build-real-streets.mjs "$RUNNER_TEMP/reference"
+          (
+            cd frontend
+            node --input-type=module <<'JS'
+          import { readFileSync, existsSync, copyFileSync } from "node:fs";
+          import { rolldown } from "rolldown";
+          const out=process.env.RUNNER_TEMP+"/streets/";
+          const pack=await rolldown({
+            input:{'build-streets':'build-real-streets.mjs','south-bay-ground':'../scripts/gis/south-bay-ground.mjs'},
+            platform:"node",
+            plugins:[{name:"data-arrays", load(id){
+              if(!id.endsWith(".json"))return null;
+              const json=JSON.stringify(JSON.parse(readFileSync(id,"utf8")));
+              return {code:"export default JSON.parse("+JSON.stringify(json)+");",moduleType:"js"};
+            }}]
+          });
+          const {output}=await pack.write({dir:out,format:"esm",entryFileNames:"[name].mjs",chunkFileNames:"shared-[hash].mjs"});
+          const packages=new Set();
+          for(const chunk of output)for(const id of chunk.moduleIds??[]) {
+            const root=id.match(/^(.*\/node_modules\/((?:@[^/]+\/)?[^/]+))\//);
+            if(!root||packages.has(root[2]))continue;
+            packages.add(root[2]);
+            const license=["LICENSE","LICENSE.md","LICENSE.txt","LICENSE-MIT","LICENSE-MIT.txt"].find(f=>existsSync(root[1]+"/"+f));
+            if(!license)throw Error("Review license for "+root[2]);
+            copyFileSync(root[1]+"/"+license,out+root[2].replace("/","-")+"-LICENSE.txt");
+          }
+          console.log("Bundled dependencies", [...packages]);
+          await pack.close();
+          JS
+          )
+          cp "$RUNNER_TEMP/reference/recipe.json" "$work/"
+          cp scripts/gis/logan-census.py "$work/"
+          cp scripts/gis/verify-street-index.py "$work/"
+          cp scripts/gis/test_street_index.py "$work/"
+          cp scripts/gis/street-inventory.md "$work/"
+          printf '%s\n' "$GITHUB_SHA" > "$work/revision.txt"
+          cp scripts/gis/offline-streets.md "$work/README.md"
+      - name: Verify independent generation outside the checkout
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/streets"
+          node --permission --allow-fs-read=. --allow-fs-write=. build-streets.mjs district recipe.json
+          diff -rq "$RUNNER_TEMP/reference" district
+          python3 -B test_street_index.py
+          echo '{"id":1,"name":"Sample","mtfcc":"S1400","lonlat":[[-117.16,32.696],[-117.16,32.697]]}' > input.ndjson
+          node --permission --allow-fs-read=. south-bay-ground.mjs input.ndjson > sample.ndjson
+          test -s sample.ndjson
+          rm input.ndjson sample.ndjson
+      - uses: actions/upload-artifact@v4
+        with:
+          name: avensky-street-tools
+          path: ${{ runner.temp }}/streets/
+          if-no-files-found: error
+          retention-days: 30
