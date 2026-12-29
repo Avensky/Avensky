@@ -40,7 +40,8 @@ test("Palm landscaping keeps the approaches clear and follows both trail edges",
         continue;
       }
       assert.ok(z<=sample(layout.stations,x,3)+.003 || z>=sample(layout.stations,x,4)-.003);
-      if (x<layout.bike[0][0]) continue;
+      // Match the packed vertex at the first station (6935.635 rounds down).
+      if (x<Math.fround(layout.bike[0][0])) continue;
       const d=z-sample(layout.bike,x,2);
       if (y<sample(layout.bike,x,1)+3 && ![7,10,16,17,20].includes(layer)) assert.ok(Math.abs(d)>=1.49);
       if ((layer===10 || layer===20) && Math.abs(Math.abs(d)-1.5)<.003 &&
@@ -50,7 +51,7 @@ test("Palm landscaping keeps the approaches clear and follows both trail edges",
     }
   }
   for (const [x] of layout.bike) for (const side of [-1,1]) {
-    assert.ok(edges.has(Math.round(x*10)+"/"+side));
+    assert.ok(edges.has(Math.round(x*10)+"/"+side), `missing bike edge ${side} at ${x}`);
   }
 });
 

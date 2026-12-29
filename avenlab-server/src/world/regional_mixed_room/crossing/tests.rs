@@ -123,7 +123,10 @@ fn regional_palm_avenue_wheel_support() {
         // Ease over the shared edge and finish in the outer through lane.
         let k = ((z-14820.)/56.).clamp(0.,1.);
         let next = [x+(sx-7.1-x)*k,y,z];
-        for i in 1..=4 {
+        // Stop with the entire chassis on the installed mainline. Its
+        // southern end is one metre beyond the final merge taper vertex.
+        let samples = if z+2.5 > p.south.last().unwrap()[0] { 3 } else { 4 };
+        for i in 1..=samples {
             let t = i as f32*0.25;
             sample(std::array::from_fn(|j| last[j]+(next[j]-last[j])*t),
                 [next[0]-last[0],next[2]-last[2]]);
