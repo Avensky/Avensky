@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 import { gzipSync } from "node:zlib";
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Texture } from "three";
-import { expandFleetModel } from "../src/assets/fleetTransfer.ts";
+import { expandFleetModel } from "../src/assets/fleetTransferBytes.ts";
 import { miataCoordinates, omitUnusedMiataCoordinates } from "../src/assets/miataCoordinates.ts";
 
 test("driving model expansion verifies the transport, length and exact result", async () => {
