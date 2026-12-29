@@ -1,4 +1,5 @@
-import { DataTexture, RepeatWrapping, LinearFilter, DoubleSide, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, type Material } from 'three';
+import { DoubleSide, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, type Material } from 'three';
+import { applyFleetSurface, sharedFleetRoughness } from './fleetMaterialLibrary.ts';
 
 // The A80 uses the same grey placeholder on all of its optical covers.
 export function archiveLens(slot:string, part:string){
@@ -7,13 +8,11 @@ export function archiveLens(slot:string, part:string){
 
 export function clearLamp(m:Material){
   if(!(m instanceof MeshStandardMaterial)) return;
-  m.color.set('#dae9f1');
+  applyFleetSurface(m, 'lamp-clear');
   m.transparent=true;
   m.opacity=.14;
   m.alphaTest=0;
   m.depthWrite=false;
-  m.roughness=.09;
-  m.metalness=0;
   m.side=DoubleSide;
   m.forceSinglePass=true;
   if(m instanceof MeshPhysicalMaterial) m.transmission=0;
@@ -32,20 +31,6 @@ export function frontCover(model:string,m:Material,part:string){
   return /^(?:head[ _.-]?(?:lamp|light)s?[ _.-]?(?:cover|glass|lens)|(?:glass|lens)[ _.-]?headlights?)(?:[._-]\d+)?$/i.test(m.name);
 }
 
-let brushed:DataTexture|undefined;
-function brushedAlloy(){
-  if(brushed)return brushed;
-  const bytes=new Uint8Array(64*64*4);
-  for(let i=0;i<4096;i++){
-    const grain=192+((i*17+(i>>6)*31)%61);
-    bytes.set([255,grain,255,255],4*i);
-  }
-  brushed=new DataTexture(bytes,64,64);
-  brushed.wrapS=brushed.wrapT=RepeatWrapping;
-  brushed.magFilter=brushed.minFilter=LinearFilter;
-  brushed.needsUpdate=true;
-  return brushed;
-}
 // Object coordinates keep the brushed finish on UV-less alloy imports.
 export function machineAlloy(m:MeshStandardMaterial){
   const previous=m.onBeforeCompile;
@@ -73,9 +58,8 @@ export function finishBareRim(m:Material){
   if(!(m instanceof MeshStandardMaterial)||m.map||m.roughnessMap||m.metalnessMap||m.normalMap||
      !/^(?:rim|alloy)(?:[_. -]?(?:face|mat|metal|material))?(?:[_.-]\d+)?$/i.test(m.name))return;
   machineAlloy(m);
-  m.roughnessMap=brushedAlloy();
-  m.metalness=.78;
-  m.roughness=.36;
+  m.roughnessMap=sharedFleetRoughness('brushed-alloy');
+  applyFleetSurface(m, 'bare-rim', true);
 }
 
 // Only neutral, untextured export defaults. Whitewall markings, paint,
@@ -95,14 +79,12 @@ export function missingWheelFinish(m:Material,part:string){
 export function finishWheel(m:Material,role:'rubber'|'alloy'){
   if(!(m instanceof MeshStandardMaterial || m instanceof MeshBasicMaterial))return;
   const rubber=role==='rubber';
-  m.color.set(rubber?'#1d2023':'#8996a4');
+  applyFleetSurface(m, rubber ? 'tire-rubber' : 'rim-alloy');
   m.transparent=false;
   m.opacity=1;
   m.depthWrite=true;
   if(m instanceof MeshStandardMaterial){
-    if(!rubber && !m.roughnessMap && !m.normalMap){machineAlloy(m);m.roughnessMap=brushedAlloy();}
-    m.roughness=rubber?.88:.32;
-    m.metalness=rubber?0:.78;
+    if(!rubber && !m.roughnessMap && !m.normalMap){machineAlloy(m);m.roughnessMap=sharedFleetRoughness('brushed-alloy');}
     if(m instanceof MeshPhysicalMaterial)m.transmission=0;
   }
 }
