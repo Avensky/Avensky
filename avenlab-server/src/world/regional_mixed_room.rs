@@ -233,6 +233,7 @@ pub(crate) struct MixedRoom {
     reserve: usize,
     previous: BTreeMap<String, Isometry<f32>>,
     supported: BTreeMap<String, (RigidBodyHandle, Isometry<f32>)>,
+    palm_hold: Option<(RigidBodyHandle, Vector<f32>)>,
     halted: bool,
 }
 pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoom)> {
@@ -367,6 +368,7 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
         reserve,
         previous: BTreeMap::new(),
         supported: BTreeMap::new(),
+        palm_hold: None,
         halted: false,
     };
     if race { room.ring.enable_free_drive(); }
@@ -601,6 +603,7 @@ impl MixedRoom {
         if self.halted {
             return false;
         }
+        self.hold_palm_brake(w);
         self.previous.clear();
         self.supported.retain(|id, (handle, pose)| {
             w.vehicles.get(id).is_some_and(|v| v.body == *handle)
