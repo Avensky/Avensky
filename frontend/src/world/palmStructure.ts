@@ -1,0 +1,255 @@
+import { BufferGeometry, Float32BufferAttribute } from "three";
+import plan from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
+
+type P = [number, number, number];
+type Layer = { layer: number; geometry: BufferGeometry };
+type Profile = [number, number][];
+const concrete = 7, steel = 8, shadow = 20;
+const drop = 1.2;
+const lift = ([x,y,z]: P, h: number): P => [x,y+h,z];
+
+function palmY(x: number) {
+  const i = plan.palm.findIndex(row => row[0] >= x);
+  const [a,b] = [plan.palm[Math.max(0,i-1)], plan.palm[Math.max(1,i)]];
+  return a[1] + (b[1]-a[1])*(x-a[0])/(b[0]-a[0]);
+}
+
+// Keep all details in the existing double-sided regional material batches.
+function structure() {
+  const vertices = new Map<number, number[]>();
+  function tri(layer: number, a: P, b: P, c: P) {
+    let list = vertices.get(layer);
+    if (!list) vertices.set(layer, list = []);
+    list.push(...a,...b,...c);
+  }
+  function quad(layer: number, a: P, b: P, c: P, d: P) {
+    tri(layer,a,b,c);
+    tri(layer,a,c,d);
+  }
+  function block(layer: number, x: number, y: number, z: number, w: number, h: number, depth: number) {
+    const a: P = [x-w/2,y,z-depth/2], b: P = [x-w/2,y,z+depth/2];
+    const c: P = [x+w/2,y,z+depth/2], d: P = [x+w/2,y,z-depth/2];
+    for (const [p,q] of [[a,b],[b,c],[c,d],[d,a]]) quad(layer,p,q,lift(q,h),lift(p,h));
+    quad(layer,lift(a,h),lift(b,h),lift(c,h),lift(d,h));
+    quad(layer,d,c,b,a);
+  }
+
+  // Circular concrete shaft with a short flared capital and bearing collar.
+  function pier(x: number, z: number, base: number, top: number, radius: number) {
+    const ring: Profile = [[radius,base],[radius,top-1.13],[radius*1.32,top-.36],[radius*1.32,top-.12],[radius*1.12,top-.12],[radius*1.12,top]];
+    function point(i: number, [r,y]: number[]): P {
+      const t = i * Math.PI / 12;
+      return [x+r*Math.cos(t),y,z+r*Math.sin(t)];
+    }
+    for (let i=0; i<24; i++) {
+      for (let j=1; j<ring.length; j++) {
+        const a = ring[j-1], b = ring[j];
+        quad(j===5 ? shadow : concrete, point(i,a),point(i,b),point(i+1,b),point(i+1,a));
+      }
+      tri(shadow,[x,top,z],point(i+1,ring[5]),point(i,ring[5]));
+    }
+  }
+
+  // The normal points out from the deck. The folded steel rail has no
+  // inward overhang. The open mesh screen is reserved for the outer walks.
+  function edge(a: P, b: P, nx: number, nz: number, kind: "walk" | "divider" | "ramp") {
+    const at = (u: number, h: number, t: number): P =>
+      [a[0]+(b[0]-a[0])*t+nx*u, a[1]+(b[1]-a[1])*t+h, a[2]+(b[2]-a[2])*t+nz*u];
+    function sweep(layer: number, profile: Profile) {
+      for (let i=1; i<profile.length; i++) {
+        const [x,y] = profile[i-1], [u,v] = profile[i];
+        quad(layer, at(x,y,0), at(x,y,1), at(u,v,1), at(u,v,0));
+      }
+    }
+    const walk = kind === "walk", ramp = kind === "ramp";
+    if (kind !== "divider") {
+      sweep(concrete, [[0,-drop],[.11,-drop+.09],[.24,-.28],[.32,-.22],[.32,.08],[0,.08],[0,0]]);
+      sweep(shadow, [[.302,-.235],[.324,-.21],[.324,-.17]]);
+    }
+    if (ramp) {
+      sweep(concrete, [[.01,.075],[.01,.24],[.14,.46],[.17,.75],[.31,.75],[.31,.075]]);
+      sweep(steel, [[.13,.75],[.13,.83],[.31,.83],[.31,.75]]);
+      return;
+    }
+    sweep(concrete, [[0,0],[0,.19],[.26,.19],[.26,kind==="divider" ? -.18 : .075]]);
+    sweep(steel, [[.05,.43],[0,.48],[0,.54],[.05,.59],[0,.64],[0,.7],[.05,.75]]);
+    const top = walk ? 1.34 : .84;
+    sweep(steel, [[.045,top-.065],[.045,top],[.16,top],[.16,top-.065]]);
+    const length = Math.hypot(b[0]-a[0], b[2]-a[2]);
+    const posts = Math.ceil(length/2.8);
+    for (let i=0; i<posts; i++) {
+      const [x,y,z] = at(.105,.19,i/posts);
+      block(steel,x,y,z,.085,top-.215,.09);
+    }
+    if (!walk) return;
+    const wires = Math.ceil(length/.35);
+    for (let i=0; i<wires; i++) {
+      const p = i/wires, q = (i+1)/wires;
+      for (const [l,r] of [[p,q],[q,p]]) {
+        quad(steel,at(.11,.2,l),at(.11,.225,l),at(.11,1.3,r),at(.11,1.275,r));
+      }
+    }
+  }
+  function layers() {
+    return [...vertices].map(([layer, values]) => {
+      const geometry = new BufferGeometry();
+      geometry.setAttribute("position", new Float32BufferAttribute(values,3));
+      geometry.computeVertexNormals();
+      geometry.computeBoundingSphere();
+      return { layer, geometry };
+    });
+  }
+  return { tri, quad, block, pier, edge, layers };
+}
+
+// Palm carries the south bicycle path on the same slab as the traffic
+// lanes. The path's finish sits 3 cm above the concrete extension.
+export function palmBridge(north: number, south: number): Layer[] {
+  const brush = structure();
+  const outer = south+3.8, center = (north+south)/2, span = outer-north;
+  const mid = (north+outer)/2;
+  const line = (x: number, z: number): P => [x, palmY(x)-Math.abs(z-center)*.015, z];
+  const walk = (x: number, z: number): P => [x,palmY(x)-.17,z];
+  const stops = [7015.635, ...plan.palm.map(p=>p[0]).filter(x=>x>7015.635 && x<7128), 7128];
+  for (let i=1; i<stops.length; i++) {
+    const a = stops[i-1], b = stops[i];
+    const n0 = line(a,north), n1 = line(b,north);
+    const s0 = walk(a,outer), s1 = walk(b,outer);
+    brush.quad(concrete, walk(a,south), s0, s1, walk(b,south));
+    brush.quad(concrete, lift(n0,-drop),lift(n1,-drop),lift(s1,-drop),lift(s0,-drop));
+    brush.edge(n0,n1,0,-1,"walk");
+    brush.edge(line(a,south),line(b,south),0,1,"divider");
+    brush.edge(s0,s1,0,1,"walk");
+  }
+  // Solid abutments at the banks. Three transverse bents stand off the
+  // outside shoulders and in the freeway median, leaving both decks open.
+  for (const x of [7015.635,7128]) {
+    brush.block(concrete,x,1.3,mid,1.16,palmY(x)-2.61,span);
+  }
+  for (const x of [7040,7073,7107]) {
+    const bearing = palmY(x)-2.15;
+    brush.block(concrete,x,bearing,mid,1.85,.88,span-1.35);
+    for (const z of [north+3.5,mid,outer-3.5]) brush.pier(x,z,1.35,bearing,.76);
+  }
+  return brush.layers();
+}
+
+// These broad search windows locate the high connector only. Every surface
+// vertex and outer edge comes from the admitted geometry at the current grade.
+const guide = [[6935,22,14692],[6970,22,14689],[7003,22,14678],[7035,20,14659],
+  [7071,16,14626],[7100,11,14576],[7110,10,14525]];
+const fit = plan as typeof plan & { flyover?: number[][]; piers?: number[][] };
+
+function tangent(x: number, y: number, z: number) {
+  let closest = 100, direction: number[] | undefined;
+  for (let i=1; i<guide.length; i++) {
+    const [a,h,b] = guide[i-1], [u,k,v] = guide[i];
+    const dx = u-a, dz = v-b, len = dx*dx+dz*dz;
+    const t = Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/len));
+    const distance = (x-a-t*dx)**2 + (z-b-t*dz)**2;
+    if (distance >= closest || Math.abs(y-h-t*(k-h))>3.2) continue;
+    closest = distance;
+    direction = [dx/Math.sqrt(len),dz/Math.sqrt(len)];
+  }
+  return direction;
+}
+
+type Face = [P,P,P];
+const key = (p: P) => p.map(v=>Math.round(v*1000)).join(",");
+function level([a,b,c]: Face, x: number, z: number) {
+  const dx=b[0]-a[0], dz=b[2]-a[2], ux=c[0]-a[0], uz=c[2]-a[2];
+  const det=dx*uz-dz*ux;
+  if (Math.abs(det)<1e-7) return;
+  const u=((x-a[0])*uz-(z-a[2])*ux)/det, v=(dx*(z-a[2])-dz*(x-a[0]))/det;
+  if (Math.min(u,v,1-u-v)>=-.0001) return a[1]+u*(b[1]-a[1])+v*(c[1]-a[1]);
+}
+
+// Rebuild on residency changes only. Single-use vertex indices stop at a
+// sector boundary, so cancel the shared edges in world space across sectors.
+export function flyoverStructure(sectors: readonly Layer[][], medianZ: number): Layer[] {
+  const brush = structure();
+  const faces: Face[] = [], boundary = new Map<string,Face>();
+  const incoming = fit.flyover ?? [];
+  const join = incoming.at(-1)?.[0] ?? 6935.635;
+  let approachLoaded = false;
+  for (const layers of sectors) for (const { geometry, layer } of layers) {
+    if (layer !== 2) continue;
+    const p = geometry.getAttribute("position"), index = geometry.getIndex();
+    if (!index) {
+      // The authored frontage is present alongside Palm and the two I-5
+      // decks. Use its own profile so the adjacent lower slip stays clear.
+      if (!incoming.length || approachLoaded) continue;
+      const [x,y,z,w] = incoming[0];
+      for (let i=0; i<p.count; i++) {
+        if (Math.abs(p.getX(i)-x)<.01 && Math.abs(p.getY(i)-y)<.01 && Math.abs(p.getZ(i)-z)<=w+.01) {
+          approachLoaded = true;
+          break;
+        }
+      }
+      continue;
+    }
+    const sphere = geometry.boundingSphere;
+    if (sphere && (sphere.center.x+sphere.radius < join || sphere.center.x-sphere.radius > 7118 ||
+        sphere.center.z+sphere.radius < 14525 || sphere.center.z-sphere.radius > 14698)) continue;
+    const point = (i: number): P => [p.getX(i),p.getY(i),p.getZ(i)];
+    for (let i=0; i<index.count; i+=3) {
+      const l = index.getX(i), r = index.getX(i+1), s = index.getX(i+2);
+      const x = (p.getX(l)+p.getX(r)+p.getX(s))/3;
+      if (x < join-.001 || x > 7118) continue;
+      const z = (p.getZ(l)+p.getZ(r)+p.getZ(s))/3;
+      if (z < 14525 || z > 14698) continue;
+      const y = (p.getY(l)+p.getY(r)+p.getY(s))/3;
+      if (!tangent(x,y,z)) continue;
+      const a = point(l), b = point(r), c = point(s);
+      faces.push([a,b,c]);
+      for (const [u,v,w] of [[a,b,c],[b,c,a],[c,a,b]]) {
+        const first=key(u), second=key(v);
+        const id=first<second ? first+"/"+second : second+"/"+first;
+        if (!boundary.delete(id)) boundary.set(id,[u,v,w]);
+      }
+    }
+  }
+
+  for (const [a,b,c] of boundary.values()) {
+    const dx=b[0]-a[0], dz=b[2]-a[2], length=Math.hypot(dx,dz);
+    if (length < .002) continue;
+    const direction = tangent((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);
+    // Close cropped ends below grade. Never run a barrier across a seam.
+    if (!direction || Math.abs(dx*direction[0]+dz*direction[1]) < .72*length) {
+      brush.quad(concrete,a,b,lift(b,-drop),lift(a,-drop));
+      continue;
+    }
+    const side = (c[0]-a[0])*dz-(c[2]-a[2])*dx > 0 ? -1 : 1;
+    brush.edge(a,b,side*dz/length,-side*dx/length,"ramp");
+  }
+
+  if (approachLoaded) for (let i=1; i<incoming.length; i++) {
+    const edge = ([x,y,z,w]: number[], side: number): P => [x,y,z+side*w];
+    const a=incoming[i-1], b=incoming[i];
+    const n=edge(a,-1), s=edge(a,1), e=edge(b,-1), f=edge(b,1);
+    faces.push([n,s,f],[n,f,e]);
+    brush.edge(n,e,0,-1,"ramp");
+    brush.edge(s,f,0,1,"ramp");
+  }
+  for (const [a,b,c] of faces) brush.tri(concrete,lift(a,-drop),lift(c,-drop),lift(b,-drop));
+
+  // The wide median and the verge beyond the bicycle path take the two
+  // main piers. Do not leave a support behind when its deck has streamed out.
+  const crossings = fit.piers ?? [[7035.34,medianZ,1.18],[7002.65,14678.5,1.08]];
+  const west = incoming.findIndex(([x])=>x>=6900);
+  const supports = [...crossings, [6969,14689,.95],[7071.4,14626,.93],[7099.9,14576,.89]];
+  if (approachLoaded && west>0) {
+    const [a,,z]=incoming[west-1], [b,,v]=incoming[west];
+    supports.push([6900,z+(v-z)*(6900-a)/(b-a),.98]);
+  }
+  for (const [x,z,r] of supports) {
+    for (const face of faces) {
+      const h = level(face,x,z);
+      if (h === undefined) continue;
+      const base = Math.abs(z-medianZ)<1 ? palmY(x)-.09 : 1.2;
+      if (h-drop-base>2) brush.pier(x,z,base,h-drop+.035,r);
+      break;
+    }
+  }
+  return brush.layers();
+}
