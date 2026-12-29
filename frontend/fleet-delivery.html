@@ -106,18 +106,10 @@
         document.querySelector("#checks").append(row);
         row.textContent = entry.label + " — checking full file and range…";
         try {
-          const coast = entry.label.startsWith("Coast 86 ");
-          const inspect = coast ? async bytes => {
-            if (entry.url.includes("/coast-86-core/") || entry.url.includes("/coast-86-panels/")) {
-              components.set(entry.url.includes("/coast-86-core/") ? "core" : "panels", bytes);
-              return;
-            }
-            row.textContent = entry.label + " — checking wheel assemblies…";
-            const { inspectCoastCar } = await import("./src/assets/inspectCoastCar.ts");
-            await inspectCoastCar(bytes);
-          } : undefined;
+          const component = entry.label === "Coast 86 core" ? "core" : entry.label === "Coast 86 panels" ? "panels" : null;
+          const inspect = component ? async bytes => { components.set(component, bytes); } : undefined;
           const verified = await verifyStagingGlb(entry, assetReleaseId, fetch, inspect);
-          row.textContent = entry.label + " — 200 full GET, 206 range, SHA-256 verified · " + verified.size + " bytes" + (coast && !entry.url.match(/coast-86-(core|panels)/) ? " · four wheels and brakes verified" : "");
+          row.textContent = entry.label + " — 200 full GET, 206 range, SHA-256 verified · " + verified.size + " bytes";
           row.dataset.state = "pass";
           return true;
         } catch {
@@ -126,7 +118,7 @@
           return false;
         }
       }));
-      if (deliveryModels.some(entry => entry.url.includes("/coast-86-core/") || entry.url.includes("/coast-86-panels/"))) {
+      {
         const stats = document.createElement("output");
         document.querySelector("#checks").append(stats);
         try {

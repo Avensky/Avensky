@@ -1,22 +1,8 @@
-import { Group } from "three";
+import type { Group } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { disposeVehicleAsset } from "../game/preview/disposeVehicleAsset";
 import { assembleCoast } from "../vehicles/tools/coastBody";
-import { bindCoastWheels } from "../vehicles/tools/coastWheels";
-
-// Exercise the world rig on the exact bytes already verified by the diagnostic.
-// Never touch the player's loaded scene, account or selection.
-export async function inspectCoastCar(bytes: ArrayBuffer) {
-  const { scene } = await new GLTFLoader().parseAsync(bytes, "");
-  const steering = new Group();
-  try {
-    const hubs = bindCoastWheels(scene, steering);
-    checkWheels(hubs);
-  } finally {
-    disposeVehicleAsset(scene);
-    disposeVehicleAsset(steering);
-  }
-}
+import type { bindCoastWheels } from "../vehicles/tools/coastWheels";
 
 function checkWheels(hubs: ReturnType<typeof bindCoastWheels>) {
   for (const { definition, pivot, spin } of hubs) {
