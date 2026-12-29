@@ -15,6 +15,10 @@ async function modules(t) {
     ...await load("cockpit/brzDashShortcuts"),
     ...await load("tools/staticVehicleBatches"),
     ...await load("cockpit/sideMirrors"),
+    ...await load("cosmetics/mountBodyKit"),
+    ...await load("cosmetics/bodyKits"),
+    ...await load("cosmetics/fleetPanelFits"),
+    ...await vite.ssrLoadModule("/src/game/hub/hubVehicleRig.ts"),
   };
 }
 
@@ -157,6 +161,123 @@ test("installed BRZ slides both panes, swings the real trim, latch, mirrors and 
     for (const [mesh, geometry] of originals) assert.equal(mesh.geometry, geometry);
     mirrors.dispose(); batches.dispose();
     assert.ok(stock.every((o, i) => root.children[i] === o));
+  });
+
+// Compare transformed points in the vehicle frame, even when the whole car
+// is parked at a nonzero yaw. A moving pivot alone cannot prove that the
+// real pane, handle, mirror and camera stayed attached.
+test("installed BRZ keeps both doors and live mirrors registered after coupe kit swaps",
+  { skip: !brz && "Set AVENSKY_BRZ_GLB for the full coupe." }, async t => {
+    const { prepareBrzDoors, prepareBrzSideMirrors, batchStaticVehicleMeshes,
+      mountBodyKit, panelMeshNames, coastBuilds, createHubVehicleRig } = await modules(t);
+    const { loadVehicleGeometry } = await import("../scripts/load-vehicle-geometry.mjs");
+    const bytes = await readFile(brz);
+    const sides = ["left", "right"];
+    const styles = [coastBuilds.base, coastBuilds.wide, {}];
+    const up = new Vector3(0, 1, 0);
+    const names = {
+      left: ["Mesh140_body_0", "Mesh141_body_0", "Mesh142_mirror_0", "Mesh143_body_0"],
+      right: ["Mesh155_body_0", "Mesh156_body_0", "Mesh154_mirror_0", "Mesh151_body_0"],
+    };
+    function observations(root, mirrors) {
+      root.updateWorldMatrix(true, true);
+      const result = [];
+      for (const side of sides) {
+        const label = side.toUpperCase();
+        const parts = ["WINDOW_" + label, "WINDOW_" + label + "_TINT", "WINDOW_FRONT_" + label,
+          ...(mirrors ? [] : names[side])].map(name => {
+          const object = root.getObjectByName(name);
+          assert.ok(object?.isMesh, name);
+          return object;
+        });
+        if (mirrors) parts.push(mirrors[side].mirror, mirrors[side].camera);
+        for (const part of parts) {
+          const point = part.isMesh
+            ? new Vector3().fromBufferAttribute(part.geometry.attributes.position, 0)
+            : new Vector3();
+          const sample = () => root.worldToLocal(part.localToWorld(point.clone()));
+          result.push({ side, name: part.name, sample, start: sample() });
+        }
+      }
+      return result;
+    }
+    function verify(samples, active, hinge, angle) {
+      for (const { side, name, start, sample } of samples) {
+        const expected = start.clone();
+        if (side === active) expected.sub(hinge).applyAxisAngle(up, angle).add(hinge);
+        assert.ok(sample().distanceTo(expected) < .00001, name + " drifted during " + active);
+      }
+    }
+    function cycle(root, operateDoor) {
+      const arch = root.getObjectByName("Mesh73_body_0");
+      const original = arch.geometry;
+      const kit = mountBodyKit(root, "brz");
+      try {
+        for (const style of styles) {
+          kit.update(style);
+          const fitted = arch.geometry;
+          assert.equal(fitted === original, !style.coupeBody);
+          for (const side of sides) {
+            operateDoor(side);
+            assert.ok(arch.geometry === fitted, "door release preserved the fitted arch");
+          }
+        }
+      } finally { kit.dispose(); }
+    }
+    const hub = createHubVehicleRig((await loadVehicleGeometry(new Uint8Array(bytes))).scene, "brz");
+    try {
+      cycle(hub.root, side => {
+        const sign = side === "left" ? 1 : -1;
+        const door = hub.door(sign);
+        assert.ok(Math.abs(door.open + sign * Math.PI / 3) < 1e-7);
+        const parts = observations(hub.root);
+        for (const fraction of [.75, 1, 0]) {
+          const angle = door.open * fraction;
+          door.pivot.rotation.y = angle;
+          verify(parts, side, door.pivot.position, angle);
+        }
+      });
+    } finally { hub.dispose(); }
+
+    const root = (await loadVehicleGeometry(new Uint8Array(bytes))).scene.getObjectByName("VEHICLE_ROOT");
+    root.removeFromParent();
+    root.position.set(12, 3, -5);
+    root.rotation.y = 1.3;
+    const batches = batchStaticVehicleMeshes(root, { protectedNames: panelMeshNames("brz") });
+    const mirrors = prepareBrzSideMirrors(root);
+    const doors = prepareBrzDoors(root);
+    try {
+      doors.update(parked, .1, true, false);
+      cycle(root, side => {
+        const samples = observations(root, mirrors);
+        const order = root.children.slice();
+        const act = operate(doors);
+        act("door-" + side);
+        for (let i = 0; i < 5; i++) doors.update(parked, .1, true, false);
+        const pivot = root.getObjectByName("brz-door-" + side);
+        const angle = side === "left" ? -.87 : .87;
+        assert.ok(Math.abs(pivot.rotation.y - angle) < 1e-7);
+        verify(samples, side, pivot.position, angle);
+        const pane = root.getObjectByName("WINDOW_" + side.toUpperCase());
+        const glass = pane.geometry;
+        act("window-" + side);
+        doors.update(parked, .1, true, false);
+        assert.ok(pane.geometry !== glass);
+        act("window-" + side);
+        doors.update(parked, .1, true, true);
+        assert.ok(pane.geometry === glass);
+        doors.update({ ...parked, speedKph: 8 }, .1, true, false);
+        doors.update({ ...parked, speedKph: 8 }, .1, true, false);
+        assert.ok(!root.getObjectByName("brz-door-" + side));
+        verify(samples, side, pivot.position, 0);
+        assert.ok(root.children.length === order.length && order.every((m, i) => root.children[i] === m));
+        doors.update(parked, .1, true, false);
+      });
+    } finally {
+      doors.dispose();
+      mirrors.dispose();
+      batches.dispose();
+    }
   });
 
 function shortcutCanvas(t) {
