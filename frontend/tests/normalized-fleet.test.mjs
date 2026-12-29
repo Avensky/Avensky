@@ -5,7 +5,9 @@ import {readFile} from 'node:fs/promises';
 import catalog from '../scripts/pending-fleet.json' with {type:'json'};
 import {collectApprovedPrivateAssets,stagingRelease} from '../scripts/staging-release.mjs';
 import {VEHICLE_ASSETS} from '../src/vehicles/assetCatalog.ts';
-import {stagingTestVehicles} from '../src/vehicles/stagingTestVehicles.ts';
+import {BoxGeometry, Group, Matrix4, Mesh} from 'three';
+import {normalizedWheels} from '../src/vehicles/tools/normalizedWheels.ts';
+import {stagingTestVehicles, stagingTestVehicle} from '../src/vehicles/stagingTestVehicles.ts';
 
 test('private staging covers every registered vehicle and authored tier',()=>{
   const {assets}=stagingRelease();
@@ -98,4 +100,70 @@ test('private paint is reversible and leaves shared factory materials and glass 
     reset();
     assert.equal(painted.material,body);
   }
+});
+
+test('Baja brakes steer intact on the upright while tires spin',()=>{
+  const vehicle=stagingTestVehicle('review-tacoma-baja');
+  const source=new Group(), frame=new Group();
+  source.add(frame);
+  frame.scale.setScalar(.5);
+  frame.position.y=.1;
+  const names=['obj_152','obj_157','obj_162','obj_160'];
+  for(const [index,name] of names.entries()){
+    const front=index<2, sign=index%2 ? 1 : -1;
+    const x=sign*(front?vehicle.frontTrack:vehicle.rearTrack)/2+.012;
+    const z=front?vehicle.frontAxle:vehicle.rearAxle;
+    const tire=new Mesh(new BoxGeometry(.6,1.76,1.76));
+    tire.position.set(2*x,.68,2*z);
+    const brake=new Group();
+    brake.name=name;
+    brake.position.copy(tire.position);
+    brake.position.x-=sign*.12;
+    // Two round primitives with different centers and four narrow details.
+    for(let j=0;j<6;j++){
+      const piece=new Mesh(new BoxGeometry(.08,j<2 ? .56:.25,j<2 ? .56:.07));
+      piece.position.set(.01*j,.01*j,-.01*j);
+      brake.add(piece);
+    }
+    frame.add(tire,brake);
+  }
+  const spare=new Mesh(new BoxGeometry(.3,.88,.88));
+  spare.position.set(0,1.5,-1);
+  spare.name='spare';
+  source.add(spare);
+  source.updateMatrixWorld(true);
+  const same=(a,b)=>assert.ok(a.elements.every((v,i)=>Math.abs(v-b.elements[i])<1e-8));
+  const root=source.clone(), steering=new Group();
+  root.updateMatrixWorld(true);
+  const hubs=normalizedWheels(root,vehicle,steering);
+  assert.equal(hubs.length,4);
+  assert.equal(root.getObjectByName('spare').parent,root);
+  for(const {definition,pivot,spin} of hubs){
+    const name=names[(definition.steers?0:2)+(definition.left?0:1)];
+    const original=source.getObjectByName(name), brake=pivot.getObjectByName(name);
+    assert.equal(brake?.parent,pivot);
+    assert.equal(brake.children.length,6);
+    assert.equal(spin.children.length,1);
+    steering.updateMatrixWorld(true);
+    const offsets=original.children.map(piece=>new Matrix4().copy(pivot.matrixWorld).invert().multiply(piece.matrixWorld));
+    const tireRest=spin.children[0].matrixWorld.clone();
+    for(const turn of [0,-.66,.33,.66,0]){
+      pivot.rotation.y=definition.steers?turn:0;
+      for(const angle of [0,Math.PI/2,Math.PI,2*Math.PI]){
+        spin.rotation.x=angle;
+        steering.updateMatrixWorld(true);
+        brake.children.forEach((piece,i)=>same(piece.matrixWorld, pivot.matrixWorld.clone().multiply(offsets[i])));
+        if(angle===Math.PI) assert.ok(!spin.children[0].matrixWorld.equals(tireRest));
+      }
+    }
+    same(spin.children[0].matrixWorld,tireRest);
+    assert.equal(original.children.length,6);
+    brake.children.forEach((piece,i)=>same(piece.matrixWorld,original.children[i].matrixWorld));
+  }
+
+  // Unrelated sources must not acquire mounts by name alone.
+  const other=source.clone();
+  other.updateMatrixWorld(true);
+  normalizedWheels(other,{...vehicle,url:'/different.glb'},new Group());
+  for(const name of names) assert.ok(other.getObjectByName(name));
 });
