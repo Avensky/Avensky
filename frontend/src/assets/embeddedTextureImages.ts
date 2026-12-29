@@ -1,6 +1,7 @@
 import { TextureLoader } from "three";
 import type { GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 
+import { installFleetNormalReuse } from "./fleetNormalImage.ts";
 import { prepareRoadTextureSources } from "./roadTextureSources.ts";
 
 type ImageParser = Pick<GLTFParser, "json" | "textureLoader" | "loadImageSource" | "associations" | "getDependency"> & {
@@ -25,6 +26,7 @@ export function embeddedTextureImages(parser: ImageParser) {
         parser.loadImageSource = (index, loader) => load(index,
           loader === parser.textureLoader && parser.json.images[index].bufferView !== undefined ? images : loader);
       }
+      installFleetNormalReuse(parser);
       if (road) {
         const load = parser.loadImageSource.bind(parser);
         parser.loadImageSource = (index, loader) => {

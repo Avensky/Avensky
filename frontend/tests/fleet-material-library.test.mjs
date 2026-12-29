@@ -1,3 +1,4 @@
+import "./fleet-normal-coverage.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MeshStandardMaterial, MeshBasicMaterial, Texture, LinearMipmapLinearFilter } from "three";
