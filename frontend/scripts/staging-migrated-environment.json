@@ -1,0 +1,82 @@
+[
+  {
+    "url": "/models/world/mountains/a_forest_3_with_a_road_at_night_for_game.glb",
+    "sha256": "ba57bc2a8c20ea796ae287d50ad9ce7ca425a52497edef7bce79bdd9812e4bb4",
+    "size": 29086420
+  },
+  {
+    "url": "/models/world/mountains/cloudy_mountain.glb",
+    "sha256": "3566639717cc07435c59849ae2a04cbe26a39815f15bf30db81cb040c5ca79cb",
+    "size": 92063436
+  },
+  {
+    "url": "/models/world/mountains/forest_in_the_mountains.glb",
+    "sha256": "3be5ad87adcdcb7299a9972d4bdfd3471249c8add81c1aef3b5cb55e9dd31414",
+    "size": 11748668
+  },
+  {
+    "url": "/models/world/mountains/grassy_mountains_geo.glb",
+    "sha256": "8e7b77ffa2d73f31398a77f21e7c4fb9dfbfe923c09f9482879ff6a82906551f",
+    "size": 15068056
+  },
+  {
+    "url": "/models/world/mountains/icy_mountain.glb",
+    "sha256": "74e2d3c9e833eeaf2ab51aab8ceea45cf8ba070f7eb7202d22f5467061c17e15",
+    "size": 2800452
+  },
+  {
+    "url": "/models/world/mountains/lakeside_-_exterior_scene.glb",
+    "sha256": "e1ad39950ff48bc240705bcf656e0fa3474c02cc3327fb37007e3e9842dde744",
+    "size": 110570172
+  },
+  {
+    "url": "/models/world/mountains/landscape_forest__mountains.glb",
+    "sha256": "bedf24a5bf9a6307e4debbdff046b82c095f29135329cb1174afd4b6213674ab",
+    "size": 23790916
+  },
+  {
+    "url": "/models/world/mountains/mountain_low_poly_for_distant_mountains.glb",
+    "sha256": "961b898912d0e2891e241247179a228cd6c9e9432e14940f62e2ab4c3bc71f37",
+    "size": 11445220
+  },
+  {
+    "url": "/models/world/mountains/mountain_range_01.glb",
+    "sha256": "9111743c2214ad11027a983c32e2a1064bb0650981ecdf809a0c30672bd1c9d9",
+    "size": 79488588
+  },
+  {
+    "url": "/models/world/mountains/mountain_road.glb",
+    "sha256": "ccabe882e8e9a19dddd0732531122dcb073aff91038d75bf5b1867e4ffc24ced",
+    "size": 83962280
+  },
+  {
+    "url": "/models/world/mountains/mountains.glb",
+    "sha256": "0e4701c4ee48e4f20b092b74aaaa4ec9406c678fd9ec6fc6d8812323cee957a9",
+    "size": 34489732
+  },
+  {
+    "url": "/models/world/mountains/natural_canal.glb",
+    "sha256": "cae54c26b0cc82d02e4a4f8ba7b9fa5e5b257224f71ead6d4f8ffb3ec0b002bb",
+    "size": 162013372
+  },
+  {
+    "url": "/models/world/mountains/ponderosa_stand_sketchfab.glb",
+    "sha256": "816192a825efd77de263a80f2e88496ec5af41213df01ec1de0f97ca41067ccb",
+    "size": 37342068
+  },
+  {
+    "url": "/models/world/mountains/snow_mountain_pack_01.glb",
+    "sha256": "4b57e524b72d3be9cfbe54931c33ea6fac66bf65ddc81533884b7fab9b3f7dca",
+    "size": 32806404
+  },
+  {
+    "url": "/models/world/mountains/snowy-mountain.glb",
+    "sha256": "4de96d8b979d9563b9beb63879a43443f7e71be374c73b58f5fad168814f0f6a",
+    "size": 174444356
+  },
+  {
+    "url": "/models/world/mountains/tristennnoeckl_mountain_peak_2465.glb",
+    "sha256": "934fa696c237e795a8ffa3f42819c8466f07b2e37de2db321a2591d29a2cda11",
+    "size": 68768156
+  }
+]
