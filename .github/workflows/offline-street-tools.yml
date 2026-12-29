@@ -31,21 +31,43 @@ jobs:
           work="$RUNNER_TEMP/streets"
           mkdir -p "$work"
           node frontend/build-real-streets.mjs "$RUNNER_TEMP/reference"
-          frontend/node_modules/.bin/rolldown frontend/build-real-streets.mjs --platform node --format esm --file "$work/build-streets.mjs"
+          (
+            cd frontend
+            node --input-type=module <<'JS'
+          import { readFileSync, existsSync, copyFileSync } from "node:fs";
+          import { rolldown } from "rolldown";
+          const out=process.env.RUNNER_TEMP+"/streets/";
+          const pack=await rolldown({
+            input:{'build-streets':'build-real-streets.mjs','south-bay-ground':'../scripts/gis/south-bay-ground.mjs'},
+            platform:"node",
+            plugins:[{name:"data-arrays", load(id){
+              if(!id.endsWith(".json"))return null;
+              const json=JSON.stringify(JSON.parse(readFileSync(id,"utf8")));
+              return {code:"export default JSON.parse("+JSON.stringify(json)+");",moduleType:"js"};
+            }}]
+          });
+          const {output}=await pack.write({dir:out,format:"esm",entryFileNames:"[name].mjs",chunkFileNames:"shared-[hash].mjs"});
+          const packages=new Set();
+          for(const chunk of output)for(const id of chunk.moduleIds??[]) {
+            const root=id.match(/^(.*\/node_modules\/((?:@[^/]+\/)?[^/]+))\//);
+            if(!root||packages.has(root[2]))continue;
+            packages.add(root[2]);
+            const license=["LICENSE","LICENSE.md","LICENSE.txt","LICENSE-MIT","LICENSE-MIT.txt"].find(f=>existsSync(root[1]+"/"+f));
+            if(!license)throw Error("Review license for "+root[2]);
+            copyFileSync(root[1]+"/"+license,out+root[2].replace("/","-")+"-LICENSE.txt");
+          }
+          console.log("Bundled dependencies", [...packages]);
+          await pack.close();
+          JS
+          )
           cp "$RUNNER_TEMP/reference/recipe.json" "$work/"
           cp scripts/gis/logan-census.py "$work/"
           cp scripts/gis/verify-street-index.py "$work/"
           cp scripts/gis/test_street_index.py "$work/"
           cp scripts/gis/street-inventory.md "$work/"
-          frontend/node_modules/.bin/rolldown scripts/gis/south-bay-ground.mjs --platform node --format esm --file "$work/south-bay-ground.mjs"
           printf '%s\n' "$GITHUB_SHA" > "$work/revision.txt"
           cp scripts/gis/offline-streets.md "$work/README.md"
-          for lib in three fflate; do
-            if test -f "frontend/node_modules/$lib/LICENSE"; then
-              cp "frontend/node_modules/$lib/LICENSE" "$work/$lib-LICENSE.txt"
-            fi
-          done
-      - name: Verify outside the checkout with no network permission
+      - name: Verify independent generation outside the checkout
         shell: bash
         run: |
           cd "$RUNNER_TEMP/streets"
