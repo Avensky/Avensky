@@ -98,6 +98,11 @@ def convert_png(raw, name, index):
     return encoded
 
 
+# Five distinct Civic image slots reuse complete, untouched PNG ranges.
+# Preserve both the independent bindings and the shared bytes after relocation.
+ALIASES = {"spoon": {18: 16, 25: 4, 28: 1, 46: 1, 53: 52}}
+
+
 def check_layout(doc, binary, spec, name):
     views = doc["bufferViews"]
     require(len(views) == spec.first_view + spec.images and len(doc["images"]) == spec.images, "layout")
@@ -110,6 +115,12 @@ def check_layout(doc, binary, spec, name):
     for i, image in enumerate(doc["images"]):
         require("uri" not in image and image["bufferView"] == spec.first_view + i, "image")
         v = views[image["bufferView"]]
+        donor = ALIASES.get(name, {}).get(i)
+        if donor is not None:
+            require(0 <= donor < i and donor not in spec.resize and i not in spec.resize and
+                    image["mimeType"] == doc["images"][donor]["mimeType"] == "image/png" and
+                    v == views[spec.first_view + donor], "shared PNG range")
+            continue
         require(v["buffer"] == 0 and v["byteOffset"] == cursor + (-cursor % 4), "alignment")
         cursor = v["byteOffset"] + v["byteLength"]
         if i in spec.resize:
@@ -146,6 +157,10 @@ def derive(name, raw, masks=None):
     after = deepcopy(before)
     binary = bytearray(source[:spec.prefix])
     for i, v in enumerate(after["bufferViews"][spec.first_view:]):
+        donor = ALIASES.get(name, {}).get(i)
+        if donor is not None:
+            v["byteOffset"] = after["bufferViews"][spec.first_view + donor]["byteOffset"]
+            continue
         p = v["byteOffset"]
         part = source[p:p+v["byteLength"]]
         if i in spec.resize:

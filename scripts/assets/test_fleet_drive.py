@@ -166,6 +166,31 @@ class FleetDetailTests(TestCase):
 
 
 class RoadTests(TestCase):
+    def test_untouched_png_alias_moves_with_its_donor(self):
+        binary = b"GEOMoriginalextra"
+        doc = {"buffers": [{"byteLength": len(binary)}],
+               "bufferViews": [dict(buffer=0, byteOffset=p, byteLength=n)
+                               for p, n in [(0, 4), (4, 8), (12, 5), (12, 5)]],
+               "accessors": [{"bufferView": 0}], "textures": [{"source": 0}],
+               "images": [dict(bufferView=i, mimeType="image/png") for i in (1, 2, 3)],
+               "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}]}
+        raw = maps.pack(doc, binary)
+        spec = runner.Source(sha256(raw).hexdigest(), len(raw), 4, 3, 1, (0,))
+        with mock.patch.dict(runner.SOURCES, {"example": spec}), mock.patch.object(
+                maps, "convert_png", return_value=b"rgb"), mock.patch.dict(maps.ALIASES, {"example": {2: 1}}):
+            small, _ = maps.derive("example", raw)
+            after, bits = maps.unpack(small)
+            self.assertEqual(bits, b"GEOMrgb\0extra")
+            self.assertEqual(after["bufferViews"][2], after["bufferViews"][3])
+            self.assertEqual(after["images"], doc["images"])
+            for key, val in (("byteLength", 4), ("byteOffset", 8), ("buffer", 1)):
+                bad = deepcopy(doc)
+                bad["bufferViews"][3][key] = val
+                with self.assertRaises(ValueError):
+                    maps.check_layout(bad, binary, spec, "example")
+            with self.assertRaises(ValueError):
+                maps.check_layout(doc, binary, spec, "unknown")
+
     def test_road_session_is_explicit_and_scoped(self):
         env = dict(GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="workflow_dispatch",
                    BATCH="road", MODE="dry-run")
