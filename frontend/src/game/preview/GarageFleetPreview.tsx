@@ -1,3 +1,4 @@
+import { trialMirrors } from "./garageMirrors";
 import { suspensionRig } from "./suspensionRig";
 import { observeSuspension, suspensionView } from "./suspensionPreview";
 import { prepareWorkshopHubs } from "../../vehicles/tools/workshopHubs";
@@ -119,6 +120,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   useLayoutEffect(() => {
     const restoreSurfaces = !illustrated && vehicle.motion === "ground"
       ? prepareTrialSurfaces(vehicle.id, display.model) : undefined;
+    const restoreMirrors = restoreSurfaces ? trialMirrors(display.model, vehicle.id) : undefined;
     const restoreAlloy = !illustrated ? garageAlloy(display.model,vehicle,road && road.kind!=="Motorcycle" ? cabin.current : undefined) : undefined;
     const restoreLighting = prepareGaragePointLights(display.model, "vehicle");
     const restoreProjection = hologram ? projectShowroomModel(display.model) : undefined;
@@ -126,6 +128,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
       restoreProjection?.();
       restoreLighting();
       restoreAlloy?.();
+      restoreMirrors?.();
       restoreSurfaces?.();
     };
   }, [display, hologram, illustrated, vehicle, road, cabin]);

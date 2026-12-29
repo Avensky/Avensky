@@ -17,6 +17,9 @@ export function isCabinWindow(id: string, slot: string): boolean {
 }
 
 export function isSolidPanel(slot: string) {
+  // Never fill cutouts, layered graphics or motion-blur wheel overlays.
+  if (/alphaTest|alphaMask|grid|logo|stripe|decal|badge|livery|sticker|shadow|blur|grilleAlpha|marker|lens|glass|reflector|signal|mirror|emiss|light|window|_symbols|transparent/i.test(slot)) return false;
+  if (/MAT_Details_(?:MAT|EXT|INT|Disk)|:MI_Cabin|_mm_ext\d*$|(?:^|_)rims?(?:$|[: _])|^rim:|_TNR_Rim/i.test(slot)) return true;
   return /paint|body|chassis|bonnet|hood|bumper|fender|carbon|tyre|tire|rubber|wheel|rim|alloy|interior|internal|int_color|seat|engine|calliper|grilleNoAlpha|texturedA_|(?:base|coloured|speculartintg)[_ .-]?material/i.test(slot)
-    && !/glass|window|light|lens|grilleAlpha|decal|badge|logo|sticker|livery|stripe|shadow|alphaTest/i.test(slot);
+    && !/logo|stripe/i.test(slot);
 }

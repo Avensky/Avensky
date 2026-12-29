@@ -1,4 +1,6 @@
-import { Group, Mesh, Box3, Vector3 } from "three";
+import { inspectCabin } from "./cabinVisibility.ts";
+import { airway, opticRole } from "../../vehicles/tools/vehicleOptics.ts";
+import { Group, Mesh, Box3, Vector3, MeshStandardMaterial, type Material } from "three";
 import { applyTrialPaint, finishes } from "../../vehicles/cosmetics/trialFinish.ts";
 import { normalizedWheels } from "../../vehicles/tools/normalizedWheels.ts";
 import { splitRoadWheels } from "../../vehicles/tools/packedRoadWheels.ts";
@@ -7,6 +9,47 @@ import { roadMetadata, type StagingTestVehicle } from "../../vehicles/stagingTes
 import { bayFrame, trialDisplayScale } from "./workshopFraming.ts";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "./windowTones.ts";
 import centers from "./roadCenters.json" with {type:"json"};
+
+// Catch real post-load regressions separately from imported-name review hints.
+function trackExterior(root:Group) {
+  const slots: {mesh:Mesh,index:number,source:Material,part:string}[]=[];
+  root.traverseVisible(mesh=>{
+    if (!(mesh instanceof Mesh)) return;
+    const multi=Array.isArray(mesh.material);
+    const list: Material[]=Array.isArray(mesh.material)?mesh.material:[mesh.material];
+    list.forEach((source,index)=>slots.push({mesh,index,source,part:multi?"":mesh.name}));
+  });
+  const failures=new Set<string>(), review=new Set<string>();
+  const counts={window:0,mirror:0,head:0,tail:0,reflector:0,cutout:0};
+  function check(initial=false){
+    slots.forEach(({mesh,index,source,part},i)=>{
+      const m:Material=Array.isArray(mesh.material)?mesh.material[index]:mesh.material;
+      const role=opticRole(source.name,part,true);
+      const id="slot "+i;
+      if (airway.test(source.name+" "+part) && (source.alphaTest>0 ||
+          source instanceof MeshStandardMaterial && source.alphaMap)) {
+        if(initial)counts.cutout++;
+        if (m.alphaTest < source.alphaTest || (source instanceof MeshStandardMaterial && source.alphaMap &&
+            (!(m instanceof MeshStandardMaterial)||m.alphaMap!==source.alphaMap)))
+          failures.add("Lost air passage mask at "+id);
+      }
+      if (m.userData.cabinWindow || role==="window") {
+        if(initial)counts.window++;
+        if(!m.transparent || m.opacity>=1 || m.depthWrite)
+          (m.userData.cabinWindow ? failures : review).add("Opaque window at "+id);
+      } else if (role) {
+        if(initial)counts[role]++;
+        if ((role==="head"||role==="tail") && (!m.transparent || m.depthWrite || m.opacity>=1))
+          review.add("Check solid "+role+" cover at "+id);
+        if (role==="mirror" && (!(m instanceof MeshStandardMaterial) || m.roughness>.4 || m.metalness<.5))
+          review.add("Check mirror at "+id);
+        if (role==="reflector" && !m.userData.passiveReflector)
+          review.add("Check passive response at "+id);
+      }
+    });
+  }
+  return {check,report:()=>({counts,regressions:[...failures],review:[...review]})};
+}
 
 // Destructive rigging check. Call only on a freshly loaded diagnostic model.
 export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
@@ -28,8 +71,10 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
   root.add(steering);
   if(wheels.length!==(row.kind==="Motorcycle"?2:4) || !wheels.every(w=>w.definition.center.every(Number.isFinite)))
     throw Error("Incomplete wheel rig");
+  const exterior=trackExterior(root);
   const release=prepareTrialSurfaces(row.id,root);
   try {
+    exterior.check(true);
     const original=new Map<Mesh,Mesh["material"]>();
     let windows=0, opticalCovers=0;
     root.traverse(mesh=>{
@@ -51,6 +96,7 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
     for(const finish of Object.keys(finishes) as (keyof typeof finishes)[]){
       const reset=applyTrialPaint(root,row.id,{color:"#dd1100",finish});
       try {
+        exterior.check();
         const changed=[...original].filter(([m,v])=>m.material!==v);
         if(!changed.length)throw Error("No paintable panels");
         paintedParts=changed.length;
@@ -59,6 +105,6 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
       } finally { reset(); }
       if([...original].some(([m,v])=>m.material!==v))throw Error("Paint restore failed");
     }
-    return {wheels:wheels.length,windows,paintedParts,finishes:Object.keys(finishes).length};
+    return {cabin:inspectCabin(root),exterior:exterior.report(),wheels:wheels.length,windows,paintedParts,finishes:Object.keys(finishes).length};
   } finally { release(); }
 }

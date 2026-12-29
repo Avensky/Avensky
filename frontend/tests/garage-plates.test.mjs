@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { Box3, BufferGeometry, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from "three";
 import { roadModels } from "../scripts/garage-parts.mjs";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
-import { plateHolders, supportsLicensePlate } from "../src/vehicles/cosmetics/plateFits.ts";
+import { plateHolders, registrationFace, plateSizeMm, supportsLicensePlate } from "../src/vehicles/cosmetics/plateFits.ts";
 import { mountLicensePlate } from "../src/vehicles/cosmetics/licensePlate.ts";
 import { batchStaticVehicleMeshes } from "../src/vehicles/tools/staticVehicleBatches.ts";
 
@@ -38,9 +38,14 @@ test("registration edits reuse one canvas per car, follow lights and restore unt
   assert.equal(mountLicensePlate(group, "enforcer", { plateText: "AV1" }), undefined, "unverified topology");
   host.geometry.setAttribute("position", { count: 229 });
   host.geometry.setIndex({ count: 687 });
-  assert.equal(mountLicensePlate(group, "enforcer", {}), undefined);
+
   assert.equal(mountLicensePlate(group, "tank", { plateText: "AV1" }), undefined);
   assert.equal(calls.length, 0);
+  const factory = mountLicensePlate(group, "enforcer", {});
+  assert.equal(calls.at(-1)[0], "AVENSKY");
+  assert.equal(host.children.filter(o=>o.name==="registration-backing").length,2);
+  factory.dispose();
+  assert.equal(host.children.length,0);
   const original = host.material;
   const copy = group.clone();
   const plate = mountLicensePlate(group, "enforcer", { plateColor: "#202030" });
@@ -65,7 +70,8 @@ test("registration edits reuse one canvas per car, follow lights and restore unt
   for (const resource of [rear.geometry, front.geometry, map, material]) {
     resource.addEventListener("dispose", () => releases++);
   }
-  assert.equal(plate.update({}), false);
+  assert.equal(plate.update({}), true);
+  assert.equal(calls.at(-1)[0],"AVENSKY");
   plate.dispose();
   assert.equal(releases, 4);
   assert.equal(host.children.length, 0);
@@ -117,7 +123,14 @@ for (const [model, path] of roadModels) {
     for (const holder of holders) for (const face of holder.faces) {
       const mesh = scene.getObjectByName(face.z < 0 ? "custom-rear-plate" : "custom-front-plate");
       assert.equal(mesh?.parent?.name, holder.mesh);
-      checkFace(scene, mesh, model, face);
+      checkFace(scene, mesh, model, registrationFace(face));
+      const back = mesh.parent.children.find(o=>o.name==="registration-backing" &&
+        Math.sign(new Box3().setFromObject(o,true).getCenter(new Vector3()).z)===Math.sign(face.z));
+      assert.ok(back, "No backing on old registration");
+      const p=mesh.geometry.attributes.position;
+      const corner=i=>new Vector3().fromBufferAttribute(p,i);
+      assert.ok(Math.abs(corner(0).distanceTo(corner(1))*1000-plateSizeMm.width)<.001);
+      assert.ok(Math.abs(corner(0).distanceTo(corner(2))*1000-plateSizeMm.height)<.001);
     }
     mounted.dispose();
     assert.equal(scene.getObjectByName("custom-rear-plate"), undefined);

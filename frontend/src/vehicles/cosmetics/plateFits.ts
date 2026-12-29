@@ -52,3 +52,13 @@ export function supportsLicensePlate(model: string) {
 export function plateHolders(model: string) {
   return supportsLicensePlate(model) ? fits[model] : [];
 }
+
+// One rigid registration face. The vehicle-specific dimensions above describe
+// the old artwork that must be covered, not a scale factor for the registration.
+export const plateSizeMm = { width: 304.8, height: 152.4 } as const;
+export function registrationFace(holder: Face): Face {
+  const side = Math.sign(holder.z);
+  const crown = Math.max(0, ...(holder.profile ?? []).map(d => side * d));
+  return face(holder.x, holder.y, holder.z + side * (crown + 3),
+    plateSizeMm.width, plateSizeMm.height / Math.hypot(1, holder.slope), holder.slope);
+}

@@ -15,7 +15,8 @@ export function inspectionHood(root:Object3D,pose:ReturnType<typeof enginePose>)
     root.traverse(node=>{
       if(!(node instanceof Mesh))return;
       for(const m of (Array.isArray(node.material)?node.material:[node.material]) as Material[]){
-        if(seen.has(m))continue;
+        if(seen.has(m) || m.userData.cabinWindow || m.userData.mirrorFace || m.userData.passiveReflector ||
+            /window|windscreen|windshield|mirror|seat|roll[ _.-]?cage/i.test(m.name))continue;
         seen.add(m);
         const before=m.onBeforeCompile,key=m.customProgramCacheKey,id=key.call(m);
         m.customProgramCacheKey=()=>id+"-open-bay";

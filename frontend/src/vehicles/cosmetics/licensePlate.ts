@@ -1,14 +1,14 @@
 import { CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type Object3D } from "three";
-import { plateHolders } from "./plateFits.ts";
-import { normalizePlate, STOCK_PLATE, type PlateStyle } from "./plateStyle.ts";
+import { plateHolders, registrationFace } from "./plateFits.ts";
+import { normalizePlate, type PlateStyle } from "./plateStyle.ts";
 
 type Face = ReturnType<typeof plateHolders>[number]["faces"][number];
 
 // Artwork is drawn once per custom registration and shared by both ends.
-// Keep the wide holders' digits upright instead of stretching a US plate.
-function drawPlate(ctx: CanvasRenderingContext2D, style: Required<PlateStyle>, wide: boolean) {
+// All registrations have one physical size and one artwork aspect ratio.
+function drawPlate(ctx: CanvasRenderingContext2D, style: Required<PlateStyle>) {
   const { plateText, plateColor, plateInk } = style;
-  const height = wide ? 128 : 256;
+  const height = 256;
   if (ctx.canvas.width !== 512) ctx.canvas.width = 512;
   if (ctx.canvas.height !== height) ctx.canvas.height = height;
   ctx.clearRect(0, 0, 512, height);
@@ -33,30 +33,24 @@ function drawPlate(ctx: CanvasRenderingContext2D, style: Required<PlateStyle>, w
   ctx.stroke();
   ctx.textAlign = "center";
   ctx.fillStyle = plateInk;
-  if (wide) {
-    ctx.fillRect(8, 8, 66, height - 16);
-    ctx.fillStyle = plateColor;
-    ctx.font = "italic 900 34px Arial, sans-serif";
-    ctx.fillText("AV", 40, 76);
-  } else {
-    ctx.font = "italic bold 44px Georgia, serif";
-    ctx.fillText("Avensky", 256, 53);
-    ctx.font = "bold 21px Arial, sans-serif";
-    ctx.fillText("S A N   D I E G O", 256, 234);
-    for (const x of [108, 404]) {
-      for (const y of [31, 225]) {
-        ctx.fillStyle = "#252e39";
-        ctx.beginPath();
-        ctx.arc(x, y, 7, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#c5cbd0";
-        ctx.fillRect(x - 5, y - 1, 10, 2);
-      }
+
+  ctx.font = "italic bold 44px Georgia, serif";
+  ctx.fillText("Avensky", 256, 53);
+  ctx.font = "bold 21px Arial, sans-serif";
+  ctx.fillText("S A N   D I E G O", 256, 234);
+  for (const x of [108, 404]) {
+    for (const y of [31, 225]) {
+      ctx.fillStyle = "#252e39";
+      ctx.beginPath();
+      ctx.arc(x, y, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#c5cbd0";
+      ctx.fillRect(x - 5, y - 1, 10, 2);
     }
   }
   const registration = plateText || "AVENSKY";
-  const x = wide ? 284 : 256, y = wide ? 99 : 188, maxWidth = wide ? 400 : 456;
-  ctx.font = `900 ${wide ? 98 : 156}px Arial, sans-serif`;
+  const x = 256, y = 188, maxWidth = 456;
+  ctx.font = "900 156px Arial, sans-serif";
   ctx.fillStyle = "rgba(255,255,255,.48)";
   ctx.fillText(registration, x, y + 2, maxWidth);
   ctx.fillStyle = "rgba(0,0,0,.36)";
@@ -87,18 +81,12 @@ function faceGeometry(model: string, face: Face) {
   return geometry;
 }
 
-function customStyle(style?: PlateStyle) {
-  const plate = normalizePlate(style);
-  if (plate.plateText || plate.plateColor !== STOCK_PLATE.plateColor || plate.plateInk !== STOCK_PLATE.plateInk) return plate;
-}
-
 /** Keep all source geometry, UVs and material atlases intact. A mismatched
  * export or reduced-detail LOD receives no partial or floating override. */
 export function mountLicensePlate(root: Object3D, model: string, style?: PlateStyle) {
   const holders = plateHolders(model);
-  if (!holders.length || !style) return;
-  const plate = customStyle(style);
-  if (!plate) return;
+  if (!holders.length) return;
+  const plate = normalizePlate(style);
   const mounts: { host: Mesh; face: Face }[] = [];
   for (const { mesh, vertices, indices, faces } of holders) {
     const host = root.getObjectByName(mesh);
@@ -108,36 +96,45 @@ export function mountLicensePlate(root: Object3D, model: string, style?: PlateSt
   }
   const ctx = globalThis.document?.createElement("canvas").getContext("2d");
   if (!ctx) return;
-  const wide = mounts[0].face.width > mounts[0].face.height * 3;
-  drawPlate(ctx, plate, wide);
+  drawPlate(ctx, plate);
   const map = new CanvasTexture(ctx.canvas);
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 4;
   const material = new MeshStandardMaterial({
     map, roughness: .43, metalness: .06, alphaTest: .5, emissive: 0xfff1cd, emissiveMap: map, emissiveIntensity: 0,
   });
+  // Cover baked lettering as well as separate decals without hiding the
+  // bumper or tailgate that may share their texture or draw call.
+  const backing = new MeshStandardMaterial({color:0x23272c, roughness:.63, metalness:.26});
   const meshes = mounts.map(({ host, face }) => {
-    const mesh = new Mesh(faceGeometry(model, face), material);
+    const mesh = new Mesh(faceGeometry(model, registrationFace(face)), material);
     mesh.name = face.z < 0 ? "custom-rear-plate" : "custom-front-plate";
     host.add(mesh);
     return mesh;
   });
+  const masks = mounts.map(({host, face}) => {
+    const mask = new Mesh(faceGeometry(model, {
+      ...face, z: face.z + Math.sign(face.z) * .7,
+    }), backing);
+    mask.name = "registration-backing";
+    host.add(mask);
+    return mask;
+  });
   return {
     // Typing and swatch drags keep the same texture, material and meshes.
-    // Returning to factory releases them and reveals the original holder.
+    // Reset clears the custom layout and keeps donor lettering covered.
     update(style: PlateStyle) {
-      const next = customStyle(style);
-      if (!next) return false;
-      drawPlate(ctx, next, wide);
+      drawPlate(ctx, normalizePlate(style));
       map.needsUpdate = true;
       return true;
     },
     setNight(night: boolean) { material.emissiveIntensity = night ? .42 : 0; },
     dispose() {
-      for (const mesh of meshes) {
+      for (const mesh of [...meshes, ...masks]) {
         mesh.removeFromParent();
         mesh.geometry.dispose();
       }
+      backing.dispose();
       material.dispose();
       map.dispose();
     },

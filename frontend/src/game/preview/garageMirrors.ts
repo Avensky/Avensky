@@ -54,7 +54,7 @@ const faces = new Map<string, Face[]>([
 
 // One silver coating per owned preview. Three samples LiveGarage's existing
 // fixture probe as the camera moves. No mirror camera or screen texture.
-export function prepareGarageMirrors(root: Object3D, model: string, materials: Set<Material>) {
+export function prepareGarageMirrors(root: Object3D, model: string, materials: Set<Material>, originals?: Map<Mesh, Material>) {
   let mirror: MeshStandardMaterial | undefined;
   for (const [name, slot, vertices, indices] of faces.get(model) ?? []) {
     const mesh = root.getObjectByName(name);
@@ -70,6 +70,8 @@ export function prepareGarageMirrors(root: Object3D, model: string, materials: S
       mirror.onBeforeCompile = shader => { shader.fragmentShader = reflectBay(shader.fragmentShader, false); };
       materials.add(mirror);
     }
+    originals?.set(mesh, mesh.material);
+    mirror.userData.mirrorFace = true;
     mesh.material = mirror;
   }
   return mirror;
@@ -120,5 +122,18 @@ export function prepareGarageMirrorTrim(geometry: BufferGeometry, model: string,
         }
         #include <lights_physical_fragment>
       `);
+  };
+}
+
+/** Staging uses an alias for the same A80 GLB. The topology checks still apply. */
+export function trialMirrors(root: Object3D, id: string) {
+  const originals = new Map<Mesh, Material>();
+  const owned = new Set<Material>();
+  prepareGarageMirrors(root, id === "stage-supra-1998" ? "supra-1998" : id, owned, originals);
+  return () => {
+    for (const [mesh, source] of originals) mesh.material = source;
+    for (const material of owned) material.dispose();
+    originals.clear();
+    owned.clear();
   };
 }

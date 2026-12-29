@@ -48,6 +48,13 @@ export function editionSurface(id: string, source: Material) {
   if (spec.hidden?.includes(slot)) {
     copy.visible = false;
   } else if (mask) {
+    // Palomar R's exterior and interior atlases carry solid trim underneath
+    // the badge edits. Their normal panel pass is skipped by this override.
+    if (id === "review-bmw-m3-e46-gtr-2005" && !source.alphaTest && !source.alphaMap) {
+      copy.transparent = false;
+      copy.opacity = 1;
+      copy.depthWrite = true;
+    }
     // Some badges share a texture with working gauges or the radiator.
     // Limit the replacement to their UV islands, leaving the source untouched.
     const condition = mask.map(([x,y,r,b]) =>

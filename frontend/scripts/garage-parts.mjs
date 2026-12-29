@@ -1,4 +1,5 @@
 // Offline inventory only. Never import a donor car into a live driving bundle.
+import { exteriorReport } from "./fleet-textures.mjs";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -106,7 +107,8 @@ export function inventory(gltf, sha256) {
 export async function scan(path) {
   const bytes = await readFile(path);
   const sha256 = createHash("sha256").update(bytes).digest("hex");
-  return { sha256, bytes: bytes.length, parts: inventory(parseGlb(bytes), sha256) };
+  const doc = parseGlb(bytes);
+  return { sha256, bytes: bytes.length, parts: inventory(doc, sha256), exterior: exteriorReport(doc) };
 }
 
 export const roadModels = Object.entries(catalog.assets)

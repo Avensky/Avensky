@@ -33,11 +33,11 @@ export function VehiclePlateEditor({current, applied, disabled, preview}: {
   const savedCustom = saved.plateText || saved.plateColor !== STOCK_PLATE.plateColor || saved.plateInk !== STOCK_PLATE.plateInk;
   return <div className="plate-editor">
     <div data-controller-row>
-      <AssistedInput label="Plate text" placeholder={stock ? "Factory" : "AVENSKY"} value={current.plateText ?? ""}
+      <AssistedInput label="Plate text" placeholder="AVENSKY" value={current.plateText ?? ""}
         maxLength={PLATE_LIMIT} autoComplete="off" spellCheck={false} autoCapitalize="characters" disabled={disabled}
         aria-describedby="plate-help" onChange={text=>{ if (!disabled) preview({plateText:editPlateText(text)}); }}/>
     </div>
-    <p id="plate-help">Up to 8 letters, numbers, spaces or hyphens.</p>
+    <p id="plate-help">12 × 6 in · Up to 8 letters, numbers, spaces or hyphens.</p>
     <div className="plate-presets" role="group" aria-label="Plate colors" data-controller-row data-controller-columns="2">
       {palettes.map(([label, base, ink]) =>
         <GameButton variant="custom" key={label} aria-label={label} disabled={disabled}

@@ -24,7 +24,7 @@ export function garageAlloy(root:Object3D,car:StagingTestVehicle,cabin?:{value:n
   root.traverse(node=>{
     if(!(node instanceof Mesh))return;
     for(const m of Array.isArray(node.material)?node.material:[node.material]){
-      if(!(m instanceof MeshStandardMaterial)||seen.has(m)||m.transparent||
+      if(!(m instanceof MeshStandardMaterial)||seen.has(m)||m.transparent||m.userData.mirrorFace||m.userData.passiveReflector||
         /tire|tyre|rubber|brake|disc|rotor|caliper|badge|logo|decal|light|glass/i.test(m.name))continue;
       seen.add(m);
       const before=m.onBeforeCompile,key=m.customProgramCacheKey,program=key.call(m);

@@ -105,6 +105,12 @@ for(const row of rows){
       }
       await shot(view);
     }
+    if (expectBay) {
+      await page.locator('[data-inspection-view=Rims]').click();
+      await page.locator('canvas[data-engine-bay]').waitFor({state:"detached", timeout:5000});
+      await page.waitForTimeout(1450);
+      await shot("after-engine");
+    }
     // Rig and repaint a fresh copy after the visual checks. The diagnostic
     // does not save a profile or change the model in the garage.
     await page.goto("http://127.0.0.1:8312/?fleet-check="+row.id,{waitUntil:"domcontentloaded"});
@@ -114,6 +120,9 @@ for(const row of rows){
     const raw=await item.getAttribute("data-fleet-report",{timeout:5000});
     if(!raw)throw Error("Fleet check: "+await item.innerText());
     result.integration=JSON.parse(raw);
+    const exterior=result.integration.exterior;
+    if(!exterior) result.errors.push("Missing exterior diagnostics");
+    else result.errors.push(...exterior.regressions);
     if(!result.profile)result.errors.push("Missing generated portrait");
     if(await page.locator("[data-atlas]").getAttribute("data-atlas")!=="Verified")
       result.errors.push("Portrait atlas not verified");
