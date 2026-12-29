@@ -578,6 +578,8 @@ impl Server {
         // A named diagnostic on a frozen installation. No coordinates or ride overrides.
         let site = match grid.as_str() {
             Some("point-loma") => SpawnSite::PointLoma,
+            Some("palm-north-left") => SpawnSite::PalmNorth { left: true },
+            Some("palm-north-straight") => SpawnSite::PalmNorth { left: false },
             Some("exit-5a-inside") => SpawnSite::Exit5a { inside: true },
             Some("exit-5a-outside") => SpawnSite::Exit5a { inside: false },
             _ => return Err("Invalid staging grid request.".into()),

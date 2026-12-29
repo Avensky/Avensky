@@ -427,6 +427,7 @@ impl MixedRoom {
                 receipt["exit_5a"] = json!(true);
                 receipt["palm_crossing"] = json!(1);
                 receipt["palm_avenue"] = json!(2);
+                receipt["palm_north"] = json!(1);
                 receipt["palm_teleports"] = teleport::points();
                 receipt["point_loma_start"] = json!([POINT_LOMA_GRID[0], POINT_LOMA_GRID[2]]);
             }
@@ -481,6 +482,11 @@ impl MixedRoom {
         &mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str, inside: bool,
     ) -> Result<RigidBodyHandle> {
         self.spawn_staging_grid(w, id, model, team, palm::grid(inside))
+    }
+    pub(crate) fn spawn_palm_north(
+        &mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str, left: bool,
+    ) -> Result<RigidBodyHandle> {
+        self.spawn_staging_grid(w, id, model, team, palm::north_grid(left))
     }
     fn spawn_staging_grid(
         &mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str, grid: [f32; 4],

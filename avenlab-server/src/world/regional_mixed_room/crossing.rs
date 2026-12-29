@@ -21,6 +21,26 @@ struct Crossing {
     banks: Faces,
 }
 
+// The return from Palm and the existing flyover stay side by side before
+// joining I-5. Rows are [z, west X, east X, west Y, east Y] in increasing z.
+#[derive(Deserialize)]
+struct North {
+    exit: Vec<[f32; 5]>,
+    entry: Vec<[f32; 5]>,
+    upper: Vec<[f32; 5]>,
+    opening: [f32; 2],
+    fillets: Faces,
+    banks: Faces,
+    hill: Vec<[f32; 7]>,
+    piers: Vec<[f32; 4]>,
+    #[cfg(test)]
+    routes: std::collections::BTreeMap<String, Vec<Vertex>>,
+}
+
+fn north_plan() -> North {
+    serde_json::from_str(include_str!("../palmNorth.json")).expect("Palm northbound profile")
+}
+
 fn plan() -> Crossing {
     serde_json::from_str(include_str!("../palmCrossing.json")).expect("Palm crossing profile")
 }
@@ -57,7 +77,11 @@ fn quad(faces: &mut Faces, a: Vertex, b: Vertex, c: Vertex, d: Vertex) {
 fn replace_road(x: f64, y: f64, z: f64) -> bool {
     let north = if x < 6915.635 { 14635.387 } else { 14645.387 };
     let south = if x < 6535.635 { 14685.387 } else { 14705.387 };
-    ((6515.635..6935.635).contains(&x) && (north..south).contains(&z))
+    // Hand off at the two surveyed cell boundaries. The western exit
+    // and southbound carriageway are outside this northbound repair.
+    let west = if z < 14200. { 7035.635 } else { 7045.635 };
+    ((west..=7115.635).contains(&x) && (14105.387..14575.387).contains(&z))
+        || ((6515.635..6935.635).contains(&x) && (north..south).contains(&z))
         || ((6985.63..=7015.64).contains(&x) && (14655.38..=14667.15).contains(&z)
             && (10.0..=11.1).contains(&y))
 }
@@ -102,6 +126,44 @@ fn bank(p: &Crossing, x: f32, mut y: f32, z: f32) -> f32 {
     y
 }
 
+fn north_bank(p: &Crossing, n: &North, x: f32, mut h: f32, z: f32) -> f32 {
+    if !(14105.387..=14575.387).contains(&z) { return h; }
+    if let Some([_, center, y]) = at(&p.north, z) && (x-center).abs() <= 14. {
+        h = h.min(y-0.35);
+    }
+    for (rows, elevated) in [(&n.upper, true), (&n.entry, false)] {
+        if let Some([_, west, east, a, b]) = at(rows, z)
+            && (west-5.0..=east+5.0).contains(&x)
+        {
+            h = h.min(a.min(b)-0.35);
+            if elevated && z >= 14450. {
+                let cut = ease((f64::from(z)-14450.)/36.) as f32;
+                h = h.min(a-0.35-cut*(a-2.35));
+            }
+        }
+    }
+    h
+}
+
+// The toes stay flush with the embankments while the crest under the
+// first two spans rounds off. Match the visual mesh's strip diagonals.
+fn north_earth(n: &North) -> Faces {
+    let mut out = n.banks.clone();
+    for i in [1, 3] {
+        for step in 0..5 {
+            ribbon(&mut out, &n.hill, |row| {
+                let point = |t: f32| [
+                    row[0],
+                    row[i+1] + (row[i+3]-row[i+1])*ease(t.into()) as f32,
+                    row[i] + (row[i+2]-row[i])*t,
+                ];
+                [point(step as f32/5.), point((step+1) as f32/5.)]
+            });
+        }
+    }
+    out
+}
+
 fn ribbon<const N: usize>(
     faces: &mut Faces, rows: &[[f32; N]], edges: impl Fn([f32; N]) -> [Vertex; 2],
 ) {
@@ -112,7 +174,7 @@ fn ribbon<const N: usize>(
     }
 }
 
-fn decks(p: &Crossing) -> Faces {
+fn decks(p: &Crossing, n: &North) -> Faces {
     let mut faces = vec![];
     for w in p.stations.windows(2) {
         let [mut a, b] = [w[0], w[1]];
@@ -127,7 +189,17 @@ fn decks(p: &Crossing) -> Faces {
         ribbon(&mut faces, branch, |[x,y,z,h]| [[x,y,z-h],[x,y,z+h]]);
     }
     ribbon(&mut faces, &p.low_join, |[x,y,z,dx,dz]| [[x-dx,y,z-dz],[x+dx,y,z+dz]]);
-    ribbon(&mut faces, &p.bike, |[x,y,z]| [[x,y,z-1.5],[x,y,z+1.5]]);
+    // The corner returns carry the bike crossing at the exit grade.
+    // Remove the old raised path here or the front axle will hit a lip.
+    for pair in p.bike.windows(2) {
+        if [pair[0][0], pair[1][0]] != n.opening {
+            ribbon(&mut faces, pair, |[x,y,z]| [[x,y,z-1.5],[x,y,z+1.5]]);
+        }
+    }
+    for rows in [&n.exit, &n.entry, &n.upper] {
+        ribbon(&mut faces, rows, |[z,west,east,a,b]| [[west,a,z],[east,b,z]]);
+    }
+    faces.extend_from_slice(&n.fillets);
     for lane in [&p.south, &p.north] {
         ribbon(&mut faces, lane, |[z,x,y]| [[x-8.95,y,z],[x+8.95,y,z]]);
     }
@@ -136,13 +208,17 @@ fn decks(p: &Crossing) -> Faces {
 
 pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Result<()> {
     let layout = plan();
+    let north = north_plan();
     catalog.grade_crossing(|x,y,z,road| {
         let h = grade(x,y,z,road);
-        if road { h } else { bank(&layout, x as f32, h as f32, z as f32).into() }
+        if road { return h; }
+        let (x,z) = (x as f32, z as f32);
+        north_bank(&layout, &north, x, bank(&layout, x, h as f32, z), z).into()
     }, replace_road).map_err(str::to_owned)?;
-    catalog.fill_crossing(&layout.banks, groups, crate::loose_surface::Surface::Dirt as u128)
-        .map_err(str::to_owned)?;
-    catalog.add_deck(&decks(&layout), groups, crate::weather::pavement::PAVEMENT_TAG)
+    let dirt = crate::loose_surface::Surface::Dirt as u128;
+    catalog.fill_crossing(&layout.banks, groups, dirt, false).map_err(str::to_owned)?;
+    catalog.fill_crossing(&north_earth(&north), groups, dirt, true).map_err(str::to_owned)?;
+    catalog.add_deck(&decks(&layout, &north), groups, crate::weather::pavement::PAVEMENT_TAG)
         .map_err(str::to_owned)
 }
 
@@ -155,9 +231,14 @@ pub(super) fn structures(w: &mut super::PhysicsWorld, groups: InteractionGroups)
             .rotation(vector![0.,0.,angle]).build());
         w.colliders.insert_with_parent(shape.collision_groups(groups).build(), body, &mut w.bodies);
     };
-    for [x,z,radius,top] in p.piers {
+    for [x,z,radius,top] in p.piers.into_iter().chain(north_plan().piers) {
         let bottom = if (z-14659.5).abs() < 2.2 { 11.4 } else { 1.8 };
         fixed(vector![x,(top+bottom)*0.5,z], 0., ColliderBuilder::cylinder((top-bottom)*0.5, radius));
+    }
+    // Bearing columns below Palm stand in the freeway median, away from
+    // both the running lanes and the upper flyover crossing overhead.
+    for z in [14651., 14661.4, 14671.8] {
+        fixed(vector![7073.,5.49,z], 0., ColliderBuilder::cylinder(4.14, 0.76));
     }
     for rows in p.stations.windows(2) {
         let [a,b] = [rows[0],rows[1]];

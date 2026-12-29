@@ -1,13 +1,17 @@
 //! Named Palm Avenue review points on the signed staging collision release.
 use super::*;
 
-fn sites() -> [(&'static str, &'static str, [f32; 4]); 4] {
+fn sites() -> [(&'static str, &'static str, [f32; 4]); 8] {
     [
         ("exit-5a-inside", "Exit 5A · Inside lane", palm::grid(true)),
         ("exit-5a-outside", "Exit 5A · Outside lane", palm::grid(false)),
         ("palm-signal", "Palm Avenue · Signal approach", palm::signal()),
         // Keep the complete stationary window north of the southern tile seam.
         ("palm-east", "Palm Avenue · Looking east", [6888., 10.9, 14661.65, std::f32::consts::FRAC_PI_2]),
+        ("palm-north-left", "I-5 N · Left to Palm West", palm::north_grid(true)),
+        ("palm-north-straight", "I-5 N · Return to freeway", palm::north_grid(false)),
+        ("palm-underpass", "I-5 N · Under Palm", [7101.425, 2.58, 14726., std::f32::consts::PI + 0.17]),
+        ("palm-west", "Palm Avenue · Looking west", [7220., 8.56, 14652., -std::f32::consts::FRAC_PI_2]),
     ]
 }
 
@@ -105,7 +109,11 @@ mod tests {
 
     #[test]
     fn palm_teleports_match_the_two_grids_and_the_eastbound_sightline() {
-        let [inside, outside, signal, east] = sites();
+        let [inside, outside, signal, east, left, straight, under, west] = sites();
+        assert!(left.2[0] < straight.2[0] && (left.2[2] - straight.2[2]).abs() < 0.01);
+        assert!(left.2[3].cos() < -0.99 && straight.2[3].cos() < -0.99);
+        assert!(under.2[1] < 3. && under.2[3].cos() < -0.98);
+        assert!(west.2[3].sin() < -0.99);
         assert_eq!(inside.2, palm::grid(true));
         assert_eq!(outside.2, palm::grid(false));
         assert!(inside.2[0] < outside.2[0]);

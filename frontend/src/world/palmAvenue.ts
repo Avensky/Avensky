@@ -107,7 +107,7 @@ function streets(g:Brush) {
       const x=start+(end-start)*j/steps,u=start+(end-start)*(j+1)/steps;
       const a=avenueLanes(x,start>=6760),b=avenueLanes(u,start>=6760);
       const junction=x>6917 && x<6938;
-      if(x<6524) continue;
+      if(x<6524 || (x>=7139 && x<7181)) continue;
       for (const key of ["wb","eb"] as const) {
         if(junction && key==="wb") continue;
         const north=key==="wb", sign=north?1:-1;
@@ -162,7 +162,7 @@ function streets(g:Brush) {
   for(const x of [6650,6706]) {
     avenueLanes(x).eb.forEach((l,i)=>arrow(g,x,l.center,1,i<2?0:1));
   }
-  for(const [x,dir] of [[6524,-1],[6943,-1],[6915,1]] as const) {
+  for(const [x,dir] of [[6524,-1],[6943,-1],[6915,1],[7137,1],[7183,-1]] as const) {
     const section=avenueLanes(x);
     const lo=dir<0?section.n+2.64:section.ms,hi=dir<0?section.mn:section.s-2.16;
     band(g,white,x,x+dir*.5,(lo+hi)/2,(lo+hi)/2,hi-lo);
@@ -190,7 +190,9 @@ function branchPaint(g:Brush,rows:number[][],double:boolean) {
 
 // Roadside type is drawn as short horizontal runs on the physical panels.
 // Drivers see the same guide boards in the dashboard and review cameras.
-const glyphs:Record<string,number[]> = {
+export const glyphs:Record<string,number[]> = {
+  "3":[30,1,1,14,1,1,30], "4":[2,6,10,18,31,2,2], "/":[1,1,2,4,8,16,16],
+  X:[17,17,10,4,10,17,17], G:[14,17,16,23,17,17,14], W:[17,17,17,21,21,21,10],
   "5":[31,16,16,30,1,1,30], "-":[0,0,0,31,0,0,0], " ":[0,0,0,0,0,0,0],
   A:[14,17,17,31,17,17,17], E:[31,16,16,30,16,16,31], H:[17,17,17,31,17,17,17],
   I:[14,4,4,4,4,4,14], L:[16,16,16,16,16,16,31], M:[17,27,21,21,17,17,17],
@@ -233,7 +235,7 @@ function furniture(g:Brush) {
     g.post(steel,x,y+.45,z,.146,height);
     g.box(steel,x,y+height,z*.5+end*.5,.19,.19,Math.abs(end-z));
   };
-  const head=(x:number,y:number,z:number,heading:1|-1)=>{
+  const head=(x:number,y:number,z:number,heading:1|-1,stop=false)=>{
     g.box(steel,x,y+6.95,z,.09,.52,.09);
     g.box(16,x,y+5.78,z,.12,1.47,.71);
     g.box(housing,x-heading*.16,y+5.82,z,.29,1.39,.63);
@@ -241,7 +243,7 @@ function furniture(g:Brush) {
       const cy=y+6.08+i*.44, face=x-heading*.315;
       g.box(housing,face-heading*.09,cy+.155,z,.26,.04,.39);
       const edge=(k:number)=>[face,cy+.149*Math.cos(k*Math.PI/6),z+.149*Math.sin(k*Math.PI/6)];
-      for(let j=0;j<12;j++) g.tri(i===0?18:20,[face,cy,z],edge(j),edge(j+1));
+      for(let j=0;j<12;j++) g.tri(stop ? (i===2?22:20) : (i===0?18:20),[face,cy,z],edge(j),edge(j+1));
     }
   };
   // The two directions have independent far-side signals and stop bars.
@@ -252,6 +254,14 @@ function furniture(g:Brush) {
   arm(6915.4,10.88,14645.05,14660);
   for(const lane of avenueLanes(6942).wb.filter(l=>l.width>2.6)) head(6915.4,10.88,lane.center,-1);
   for(const lane of avenueLanes(6914).eb) head(6939.5,10.9,lane.center,1);
+  for(const [x,dir] of [[7137,-1],[7183,1]] as const) {
+    const mastZ=14644.8;
+    const base=avenueGrade(x,mastZ);
+    arm(x,base,mastZ,14669);
+    for(const lane of avenueLanes(x)[dir===1?"eb":"wb"]) {
+      if(lane.width>2.6) head(x,base,lane.center,dir,true);
+    }
+  }
   // Route choices appear before the gore, spanning the corresponding lanes.
   const x=6700, {eb,n,s}=avenueLanes(x);
   const h=avenueGrade(x,n);
@@ -265,7 +275,7 @@ function furniture(g:Brush) {
   guide(g,x-.21,h+6.42,eb[4].center,1,3.36,"I-5 SOUTH",1);
   for(let x=6534;x<7230;x+=39) {
     const {n,s}=avenueLanes(x);
-    if (x>=6900 && x<7140) continue;
+    if (x>=6900 && x<7181) continue;
     for(const d of [-1,1]) {
       if (d>0 && x>6720) continue;
       const z=(d>0?s:n)+d*.58, y=avenueGrade(x,z);

@@ -613,8 +613,8 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
         {sites && plan && <button type="button" data-teleports aria-pressed={!!showTravel} onClick={()=>{
           if (showTravel) { setTravel(null); return; }
           setPlacesOpen(false);
-          const fit = Math.max(780*Math.min(1,aspect),470/Math.max(1,aspect));
-          showPosition({x:6950-fit*Math.max(1,aspect)*.22,z:14380},fit);
+          const fit = Math.max(940*Math.min(1,aspect),620/Math.max(1,aspect));
+          showPosition({x:7040-fit*Math.max(1,aspect)*.19,z:14430},fit);
           setTravel({key:plan.key,site:sites[0].id});
         }}>Teleport</button>}
         {phoneMap && streets && <button type="button" data-full-city aria-pressed={fullCity}

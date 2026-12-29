@@ -126,7 +126,7 @@ export function streamRoadSectors(
       if (signal.aborted || !Number.isFinite(x) || !Number.isFinite(z)) return;
       if (crossing) {
         const key = "palm-crossing";
-        const local = x >= 6230 && x <= 7640 && z >= 14160 && z <= 15290;
+        const local = x >= 6230 && x <= 7640 && z >= 13860 && z <= 15290;
         if (local && !loaded.has(key)) {
           const layers = palmCrossing();
           loaded.set(key,layers);
