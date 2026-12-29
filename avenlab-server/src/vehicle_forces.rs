@@ -343,9 +343,11 @@ impl PhysicsWorld {
             vehicle.tires.sink = [0.; 4];
             let mut radii = [0.; 4];
             let mut pavement_grade = [None; 4];
-            let footprint = vehicle.config.pickup.map(|_| pickup_suspension::Footprint {
-                body: body_ro, query: &self.query_pipeline, bodies: &self.bodies, colliders: &self.colliders,
-            });
+            let footprint = (vehicle.config.pickup.is_some() || self.native_mixed_ground)
+                .then_some(pickup_suspension::Footprint {
+                    shoulder: self.native_mixed_ground && vehicle.config.pickup.is_none(),
+                    body: body_ro, query: &self.query_pipeline, bodies: &self.bodies, colliders: &self.colliders,
+                });
             for wheel in wheels.iter_mut() {
                 let id = WheelId::from_debug(&wheel.debug_id);
                 if !disabled { radii[id.index()] = wheel.radius; }
@@ -916,9 +918,11 @@ impl PhysicsWorld {
             let mut driven_contacts = 0;
             let mut support = 0.0;
             let mut trace_wheels = String::new();
-            let footprint = vehicle.config.pickup.map(|_| pickup_suspension::Footprint {
-                body, query: &self.query_pipeline, bodies: &self.bodies, colliders: &self.colliders,
-            });
+            let footprint = (vehicle.config.pickup.is_some() || self.native_mixed_ground)
+                .then_some(pickup_suspension::Footprint {
+                    shoulder: self.native_mixed_ground && vehicle.config.pickup.is_none(),
+                    body, query: &self.query_pipeline, bodies: &self.bodies, colliders: &self.colliders,
+                });
             for wheel in wheels.iter_mut() {
                 let origin = pos * wheel.offset;
                 if vehicle.carried_by.is_some() {

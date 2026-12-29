@@ -228,6 +228,7 @@ pub(crate) struct MixedRoom {
     tiles: usize,
     reserve: usize,
     previous: BTreeMap<String, Isometry<f32>>,
+    supported: BTreeMap<String, (RigidBodyHandle, Isometry<f32>)>,
     halted: bool,
 }
 pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoom)> {
@@ -357,6 +358,7 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
         tiles,
         reserve,
         previous: BTreeMap::new(),
+        supported: BTreeMap::new(),
         halted: false,
     };
     if race { room.ring.enable_free_drive(); }
@@ -568,6 +570,11 @@ impl MixedRoom {
             return false;
         }
         self.previous.clear();
+        self.supported.retain(|id, (handle, pose)| {
+            w.vehicles.get(id).is_some_and(|v| v.body == *handle)
+                && w.bodies.get(*handle).is_some_and(|b|
+                    (*b.translation() - pose.translation.vector).norm() <= 2.5)
+        });
         let mut occupied = self.pins.clone();
         let mut wanted = self.pins.clone();
         let speed_limit = self.speed_limit();
@@ -621,6 +628,42 @@ impl MixedRoom {
         }
         true
     }
+    pub(crate) fn recovery_ready(&self, p: Vector<f32>) -> bool {
+        self.race && !self.halted
+            && race_pages(p.x, p.z, 0., 0.).is_some_and(|ks| ks.is_subset(&self.active))
+    }
+
+    // A second wheel over a real void can strand the car in a tilted pose.
+    // Only retrace the immediately preceding supported part of this drive.
+    // An occupied street, another deck, or an unloaded tile is never eligible.
+    fn supported_return(
+        &self, w: &PhysicsWorld, id: &str, from: Isometry<f32>,
+    ) -> Option<Isometry<f32>> {
+        let &(handle, to) = self.supported.get(id)?;
+        let v = w.vehicles.get(id)?;
+        let delta = from.translation.vector - to.translation.vector;
+        if handle != v.body || v.carried_by.is_some() || v.yard_custody
+            || delta.norm() > 2.5 || delta.y.abs() > 0.5
+            || from.rotation.angle_to(&to.rotation) > 0.45
+            || !self.recovery_ready(to.translation.vector)
+            || wheel_support(w, v.config, to).nearby != 4
+            || !w.vehicle_pose_clear(handle, v.config, to)
+        {
+            return None;
+        }
+        let [cx, cy, cz] = v.config.chassis_com_offset;
+        let hull = crate::road_hulls::shape(&v.config);
+        let path = to * Isometry::translation(cx, cy, cz);
+        let clear = w.query_pipeline.cast_shape(
+            &w.bodies, &w.colliders, &path, &delta, &*hull,
+            rapier3d::parry::query::ShapeCastOptions {
+                max_time_of_impact: 1., ..Default::default()
+            },
+            QueryFilter::default().exclude_sensors().exclude_rigid_body(handle)
+                .groups(crate::physics::vehicle_collision_groups(false)),
+        ).is_none();
+        clear.then_some(to)
+    }
     pub(crate) fn after_step(&mut self, w: &mut PhysicsWorld) {
         let max_step = if self.race { RACE_SPEED * SIMULATION_DT + 0.05 } else { 0.25 };
         for (id, old) in &self.previous {
@@ -632,14 +675,28 @@ impl MixedRoom {
                 return;
             };
             let p = *body.translation();
-            let safe = p.iter().all(|v| v.is_finite())
+            let in_bounds = p.iter().all(|v| v.is_finite())
                 && (p.x - old.translation.x).hypot(p.z - old.translation.z) <= max_step
-                && pages(p.x, p.z, 0., 0.).is_some_and(|ks| ks.is_subset(&self.active))
-                && wheel_support(w, v.config, *body.position());
-            if !safe {
+                && pages(p.x, p.z, 0., 0.).is_some_and(|ks| ks.is_subset(&self.active));
+            if !in_bounds {
                 w.relocate_vehicle(id, *old);
                 Self::stop(w, id);
                 continue;
+            }
+            let pose = *body.position();
+            let support = wheel_support(w, v.config, pose);
+            let upright = (pose.rotation * Vector::y()).y >= 0.85;
+            // One unloaded corner on a driveway edge must not reset driver
+            // input every tick. Leave that wheel in droop and the other three
+            // entirely under the real tire solver. The trial remains strict.
+            if support.fixed < 4 && !(self.race && upright && support.nearby >= 3) {
+                let back = self.supported_return(w, id, *old).unwrap_or(*old);
+                w.relocate_vehicle(id, back);
+                Self::stop(w, id);
+                continue;
+            }
+            if self.race && upright && support.nearby == 4 {
+                self.supported.insert(id.clone(), (v.body, pose));
             }
             // Match the 3 L/s stop-only fuel service used at authored bays.
             // A pit stop never resets wear, heat, boost, gear or ignition.
@@ -661,34 +718,72 @@ impl MixedRoom {
         }
     }
 }
-// Query just above each wheel. A roof above the chassis must never count as
-// pavement; a catalog page containing only a partial strip is not full ground.
+// Keep the four vertical safety rays separate from the suspension. They
+// validate streamed support and must never push a tire up or create traction.
+#[derive(Default)]
+struct WheelSupport {
+    fixed: usize,
+    nearby: usize,
+    pavement: usize,
+}
+
+pub(crate) fn native_pavement(c: &Collider) -> bool {
+    c.parent().is_none() && c.user_data == crate::weather::pavement::PAVEMENT_TAG
+        && c.shape().as_trimesh().is_some()
+}
+
+pub(crate) fn paved_wheels(
+    w: &PhysicsWorld, c: crate::vehicle_state::VehicleConfig, pose: Isometry<f32>,
+) -> usize {
+    if !w.native_mixed_ground || (pose.rotation * Vector::y()).y < 0.85 {
+        return 0;
+    }
+    wheel_support(w, c, pose).pavement
+}
+
 fn wheel_support(
     w: &PhysicsWorld,
     c: crate::vehicle_state::VehicleConfig,
     pose: Isometry<f32>,
-) -> bool {
-    [
-        (c.front_track_width, c.front_axle_z),
-        (c.rear_track_width, c.rear_axle_z),
-    ]
-    .iter()
-    .all(|&(track, z)| {
-        [-0.5, 0.5].iter().all(|side| {
+) -> WheelSupport {
+    let mut result = WheelSupport::default();
+    let road_distance = 0.35 + c.wheel_radius + c.suspension_rest_length
+        + c.suspension_max_length - c.suspension_sag;
+    for (track, z) in [(c.front_track_width, c.front_axle_z), (c.rear_track_width, c.rear_axle_z)] {
+        for side in [-0.5, 0.5] {
             let p = pose * point![track * side, c.wheel_y, z];
             let ray = Ray::new(point![p.x, p.y + 0.35, p.z], -Vector::y());
-            w.query_pipeline
-                .cast_ray_and_get_normal(
-                    &w.bodies,
-                    &w.colliders,
-                    &ray,
-                    1.4,
-                    true,
-                    QueryFilter::only_fixed(),
-                )
-                .is_some_and(|(_, h)| h.normal.y > 0.65)
-        })
-    })
+            let Some((handle, hit)) = w.query_pipeline.cast_ray_and_get_normal(
+                &w.bodies, &w.colliders, &ray, 1.4, true, QueryFilter::only_fixed().exclude_sensors(),
+            ) else { continue; };
+            if hit.normal.y <= 0.65 { continue; }
+            result.fixed += 1;
+            // A roof, steep bank or distant lower roadway cannot qualify a
+            // partial crossing or a recovery. Use installed mesh tags only.
+            if (hit.time_of_impact - road_distance).abs() > 0.15 || hit.normal.y < 0.7 { continue; }
+            let collider = &w.colliders[handle];
+            if native_pavement(collider) {
+                result.pavement += 1;
+                result.nearby += 1;
+            } else if collider.parent().is_none() && collider.shape().as_trimesh().is_some()
+                && collider.user_data == crate::loose_surface::Surface::Dirt as u128
+            {
+                result.nearby += 1;
+            }
+        }
+    }
+    result
+}
+
+#[cfg(test)]
+pub(crate) fn recovery_fixture() -> (PhysicsWorld, MixedRoom) {
+    let (dir, pin, _) = tests::fixture(true);
+    let (mut world, mut room) = open(&dir, &pin).unwrap();
+    std::fs::remove_dir_all(dir).unwrap();
+    room.race = true;
+    room.ring.enable_free_drive();
+    world.set_combat_allowed(false);
+    (world, room)
 }
 
 #[cfg(test)]
@@ -759,7 +854,11 @@ mod tests {
         assert!(!room.halted);
     }
 
-    fn fixture(highway: bool) -> (PathBuf, String, Keys) {
+    pub(super) fn fixture(highway: bool) -> (PathBuf, String, Keys) {
+        fixture_road(highway, false)
+    }
+
+    fn fixture_road(highway: bool, shoulder: bool) -> (PathBuf, String, Keys) {
         let dir =
             std::env::temp_dir().join(format!("avensky-mixed-fixture-{}", uuid::Uuid::new_v4()));
         fs::create_dir(&dir).unwrap();
@@ -801,16 +900,21 @@ mod tests {
         for &(e, n) in &keys {
             b.extend(e.to_le_bytes());
             b.extend(n.to_le_bytes());
-            b.extend((if highway { 2_u32 } else { 1_u32 }).to_le_bytes());
+            let asphalt = highway && (!shoulder || n <= 3619800);
+            b.extend((if asphalt { 2_u32 } else { 1_u32 }).to_le_bytes());
             b.extend(4_u32.to_le_bytes());
             b.extend(2_u32.to_le_bytes());
             let x = (e as f64 - FRAME[0]) as f32;
             let z = (-f64::from(n) - FRAME[1]) as f32;
+            // A 65 mm road lip and an independent cutout in the next
+            // tile. Both use the real native packet decoder and page ring.
+            let y = if shoulder && asphalt { 1.065 } else { 1. };
+            let edge = if shoulder && (e,n) == (484730,3619790) { z + 3. } else { z };
             for p in [
-                [x, 1., z],
-                [x, 1., z + 10.],
-                [x + 10., 1., z],
-                [x + 10., 1., z + 10.],
+                [x, y, edge],
+                [x, y, z + 10.],
+                [x + 10., y, edge],
+                [x + 10., y, z + 10.],
             ] {
                 for v in p {
                     b.extend(v.to_le_bytes());
@@ -832,6 +936,74 @@ mod tests {
         }
         fs::write(dir.join("manifest.json"), &manifest).unwrap();
         (dir, hex(&manifest), keys)
+    }
+
+    fn shoulder_room() -> (PhysicsWorld, MixedRoom) {
+        let (dir, pin, _) = fixture_road(true, true);
+        let (mut w, mut room) = open(&dir, &pin).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+        room.race = true;
+        room.ring.enable_free_drive();
+        w.set_combat_allowed(false);
+        (w, room)
+    }
+
+    #[test]
+    fn regional_brz_rolls_from_dirt_onto_a_raised_paved_edge() {
+        let (mut w, mut room) = shoulder_room();
+        let h = room.street_departure(&mut w, "a", "brz", "red", [0., 1., 11.7, 0.]).unwrap();
+        let config = w.vehicles["a"].config;
+        assert_eq!(paved_wheels(&w, config, *w.bodies[h].position()), 0);
+        let mut split = false;
+        for tick in 0..360 {
+            if tick >= 60 { w.vehicles.get_mut("a").unwrap().throttle = 0.55; }
+            assert!(room.before_step(&mut w));
+            w.step(SIMULATION_DT);
+            room.after_step(&mut w);
+            let body = &w.bodies[h];
+            let count = paved_wheels(&w, config, *body.position());
+            split |= count == 2;
+            if tick >= 60 {
+                assert_eq!(w.vehicles["a"].handbrake, 0., "unexpected park at {tick}");
+            }
+            if body.translation().z >= 18.5 {
+                assert!(split);
+                assert_eq!(count, 4);
+                assert!(body.linvel().z > 1.);
+                return;
+            }
+        }
+        panic!("BRZ stalled at {:?}", w.bodies[h].translation());
+    }
+
+    #[test]
+    fn regional_corner_keeps_input_but_a_missing_axle_stays_guarded() {
+        let (mut w, mut room) = shoulder_room();
+        let h = room.street_departure(&mut w, "a", "brz", "red", [5.5, 1.065, 23.8, 0.]).unwrap();
+        let c = w.vehicles["a"].config;
+        let safe = *w.bodies[h].position();
+        assert_eq!(paved_wheels(&w, c, safe), 4);
+        w.vehicles.get_mut("a").unwrap().throttle = 0.4;
+        assert!(room.before_step(&mut w));
+        room.after_step(&mut w);
+        let mut corner = safe;
+        corner.translation.z += 0.7;
+        assert!(room.before_step(&mut w));
+        w.bodies[h].set_position(corner, true);
+        assert_eq!(paved_wheels(&w, c, corner), 3);
+        room.after_step(&mut w);
+        assert_eq!(*w.bodies[h].position(), corner);
+        assert_eq!(w.vehicles["a"].throttle, 0.4);
+        assert_eq!(w.vehicles["a"].handbrake, 0.);
+        assert!(room.before_step(&mut w));
+        let mut gap = corner;
+        gap.translation.x += 1.;
+        assert_eq!(paved_wheels(&w, c, gap), 2);
+        w.bodies[h].set_position(gap, true);
+        room.after_step(&mut w);
+        assert_eq!(*w.bodies[h].position(), safe);
+        assert_eq!(w.vehicles["a"].handbrake, 1.);
+        assert!(!room.recovery_ready(vector![5000., 1., 5000.]));
     }
 
     #[test]
