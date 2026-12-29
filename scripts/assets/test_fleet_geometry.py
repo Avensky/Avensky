@@ -96,3 +96,42 @@ class GeometryTests(TestCase):
             runner.verify_candidate("miata", pin, path, receipt)
             with self.assertRaises(ValueError):
                 runner.verify_candidate("miata", pin, path, {**receipt, "narrowed": 146})
+
+    def test_transfer_matches_entire_glb_and_stays_separate(self):
+        from unittest.mock import patch
+        env = dict(GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="workflow_dispatch",
+                   BATCH="transfer", MODE="dry-run")
+        group = runner.requests(env)
+        self.assertEqual(list(group), ["mx5", "sti", "adventure", "granvia", "trueno85", "c8"])
+        self.assertNotIn("PutObject", json.dumps(runner.policy(group)))
+        with self.assertRaises(ValueError):
+            runner.requests({**env, "GITHUB_EVENT_NAME": "push"})
+        pins = ",".join(f"{k}:{str(i)*64}:10000" for i, k in enumerate(group))
+        publish = {**env, "MODE": "publish", "PINS": pins}
+        policy = json.dumps(runner.policy(runner.requests(publish)))
+        self.assertLess(len(policy), 2048)
+        self.assertNotIn("*", policy)
+        self.assertNotIn("Delete", policy)
+        for invalid in ({"BATCH": "geometry"}, {"PINS": "mx5:" + runner.SOURCES["miata"].sha + ":10000"}):
+            with self.assertRaises(ValueError):
+                runner.requests({**publish, **invalid})
+
+        data = fixture()
+        spec = runner.Transfer(sha256(data).hexdigest(), len(data))
+        with TemporaryDirectory() as root, patch.dict(runner.SOURCES, {"mx5": spec}), \
+                patch.dict(runner.TRANSFER, {"mx5": spec}):
+            src, out = Path(root) / "source.glb", Path(root) / "payload.bin"
+            src.write_bytes(data)
+            report = runner.compress_transfer("mx5", src, out)
+            self.assertEqual(report, runner.compress_transfer("mx5", src, Path(root) / "second.bin"))
+            pin = (report["sha256"], report["size"])
+            runner.verify_candidate("mx5", pin, out, report)
+            with self.assertRaises(ValueError):
+                runner.verify_candidate("mx5", ("0"*64, pin[1]), out, report)
+            with self.assertRaises(ValueError):
+                runner.verify_candidate("mx5", pin, out, {**report, "expanded": "1"*64})
+            changed = runner.gzip.compress(data[:-1] + b"X", mtime=0)
+            out.write_bytes(changed)
+            with self.assertRaises(ValueError):
+                runner.verify_candidate("mx5", None, out, {**report, "sha256": sha256(changed).hexdigest(),
+                    "size": len(changed), "saved": len(data) - len(changed)})

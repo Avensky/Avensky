@@ -1,5 +1,6 @@
 """Private read-only preflight and exact, create-only publication for approved fleet GLBs."""
 from dataclasses import dataclass
+import gzip
 import json
 import os
 from pathlib import Path
@@ -67,6 +68,24 @@ PACKED = {
                        16034672, 14606620, 10, 659, ()), 110),
 }
 SOURCES.update({name: row[0] for name, row in PACKED.items()})
+# Transfer-only compression. MX-5 starts from the verified packed output.
+# Each expansion must reproduce every byte of the pinned GLB.
+@dataclass(frozen=True)
+class Transfer:
+    sha: str
+    size: int
+
+
+TRANSFER = {
+    "mx5": Transfer("b07899b24c1fa80741006e02c1b019df82513ac30abb082f9bc1c61482dea6dd", 27829120),
+    "sti": Transfer("f5900d22dc56231bb71c2efce29f768e157f70bceaaf7cb5d2e4f181beef9111", 23601548),
+    "adventure": Transfer("80c003d7dce2babf8501022ec61e0cffaad94f7812439b5b3b2ffbbd71842743", 21660176),
+    "granvia": Transfer("8bc5c3c64c4c9e97219e734b780c45b23499e7cbb54eee9345698ef6d87ba860", 20145076),
+    "trueno85": Transfer("6d27fee92ae80e22cc2bb3235acf58cd23ce84f3da692af50a4d18ef5607905b", 14424844),
+    "c8": Transfer("4b1a41c287bb09b08391de94a5f0a50c3882f2100029aaa4386c5ea2b5070725", 10207272),
+}
+SOURCES.update(TRANSFER)
+
 GEOMETRY = {
     "m3": "64c6ead16129a81ec6a60020012864188b6755a5508ea7043e7fc908c0089d2b",
     "spec_c": "7e3c750bc23186242cfed6499d21f8d268806f272f63efc781f99a8055c8ea1b",
@@ -95,6 +114,8 @@ def memory_reduction(name):
 
 def minimum_size(name):
     src = SOURCES[name]
+    if name in TRANSFER:
+        return 0  # The decoded file is verified in full.
     return src.size // 2 if name in PACKED else src.prefix
 
 
@@ -103,7 +124,8 @@ def requests(env):
     event = env.get("GITHUB_EVENT_NAME")
     require(event in ("push", "workflow_dispatch"), "trigger")
     batch = env.get("BATCH", "fleet")
-    groups = {"fleet": FLEET, "detail": tuple(DETAIL), "road": tuple(ROAD), "geometry": tuple(PACKED)}
+    groups = {"fleet": FLEET, "detail": tuple(DETAIL), "road": tuple(ROAD), "geometry": tuple(PACKED),
+              "transfer": tuple(TRANSFER)}
     require(batch in groups, "unrecognized batch")
     require(batch == "fleet" or event == "workflow_dispatch", "manual batch only")
     group = groups[batch]
@@ -142,6 +164,12 @@ def verify_candidate(name, pin, path, receipt):
     sha, size = digest(data), len(data)
     require(minimum_size(name) < size < src.size and sha != src.sha, "no size reduction")
     require(pin is None or pin == (sha, size), "changed export")
+    if name in TRANSFER:
+        require(receipt == dict(vehicle=name, sha256=sha, size=size, saved=src.size - size,
+                                expanded=src.sha), "transfer receipt")
+        expanded = gzip.decompress(data)
+        require(len(expanded) == src.size and digest(expanded) == src.sha, "transfer mismatch")
+        return
     if name in PACKED:
         require(set(receipt) == {"vehicle", "sha256", "size", "geometry", "saved", "narrowed"} and
                 receipt["vehicle"] == name and receipt["sha256"] == sha and receipt["size"] == size and
@@ -179,12 +207,16 @@ def publish(client, name, pin, path, receipt):
         recipe = "fleet-road-selective-1k-v1"
     if name in PACKED:
         recipe = "fleet-lossless-geometry-v1"
-    metadata = {"sha256": sha, "derived-from": src.sha, "derivation": recipe,
-                "geometry-sha256": receipt["geometry"]}
+    metadata = {"sha256": sha, "derived-from": src.sha}
+    if name in TRANSFER:
+        metadata["derivation"] = "fleet-transfer-gzip-v1"
+    else:
+        metadata.update({"derivation": recipe, "geometry-sha256": receipt["geometry"]})
     try:
         client.put_object(Bucket=BUCKET, Key=key, Body=path.read_bytes(), IfNoneMatch="*",
                           ACL="bucket-owner-full-control", ServerSideEncryption="AES256",
-                          ContentType="model/gltf-binary", ChecksumAlgorithm="SHA256",
+                          ContentType="application/octet-stream" if name in TRANSFER else "model/gltf-binary",
+                          ChecksumAlgorithm="SHA256",
                           ChecksumSHA256=checksum(sha), Metadata=metadata)
     except ClientError as exc:
         # A previously verified item from an interrupted batch is never overwritten.
@@ -194,6 +226,18 @@ def publish(client, name, pin, path, receipt):
     require(h.get("ContentLength") == size and h.get("ChecksumSHA256") == checksum(sha)
             and h.get("Metadata") == metadata and h.get("ServerSideEncryption") == "AES256", "readback")
     stream_verified(client, key, size, sha)
+
+
+def compress_transfer(name, original, candidate):
+    src = TRANSFER[name]
+    raw = original.read_bytes()
+    require(len(raw) == src.size and digest(raw) == src.sha and raw[:8] == b"glTF\x02\x00\x00\x00"
+            and int.from_bytes(raw[8:12], "little") == src.size, "transfer input")
+    content = gzip.compress(raw, compresslevel=6, mtime=0)
+    with candidate.open("xb") as out:
+        out.write(content)
+    return dict(vehicle=name, sha256=digest(content), size=len(content), expanded=src.sha,
+                saved=src.size - len(content))
 
 
 def run(plan):
@@ -209,16 +253,19 @@ def run(plan):
             candidate = Path(work) / (name + "-driving.glb")
             stream_verified(client, PREFIX + src.sha, src.size, src.sha, original)
             print("Verified input " + name, flush=True)
-            # Decode in an isolated process with no cloud or checkout environment.
-            child = subprocess.run([sys.executable, "-I", str(converter), name, str(original), str(candidate)],
-                                   cwd=work, capture_output=True, timeout=240, text=True,
-                                   env={"LANG": "C.UTF-8", "OPENBLAS_NUM_THREADS": "1", "JSIMD_FORCENONE": "1"})
-            if child.returncode:
-                code = child.stdout.strip()
-                if re.fullmatch(r"stage=[0-9]{1,4}(?: detail=[0-9]{1,4})?", code):
-                    print(name + " " + code, flush=True)
-                continue
-            report = json.loads(child.stdout)
+            if name in TRANSFER:
+                report = compress_transfer(name, original, candidate)
+            else:
+                # Decode in an isolated process with no cloud or checkout environment.
+                child = subprocess.run([sys.executable, "-I", str(converter), name, str(original), str(candidate)],
+                                       cwd=work, capture_output=True, timeout=240, text=True,
+                                       env={"LANG": "C.UTF-8", "OPENBLAS_NUM_THREADS": "1", "JSIMD_FORCENONE": "1"})
+                if child.returncode:
+                    code = child.stdout.strip()
+                    if re.fullmatch(r"stage=[0-9]{1,4}(?: detail=[0-9]{1,4})?", code):
+                        print(name + " " + code, flush=True)
+                    continue
+                report = json.loads(child.stdout)
             verify_candidate(name, pin, candidate, report)
             staged[name] = (candidate, report)
             print("Checked " + json.dumps(report, separators=(",", ":"), sort_keys=True), flush=True)
