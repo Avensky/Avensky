@@ -22,7 +22,7 @@ To add a vehicle: create its family/subgroup/ID folder, register its actual prim
 
 The manifests under `flying/` and `fleet/` preserve source provenance and preparation measurements. Their URLs refer to this layout. Physics colliders remain in the server catalog, separate from visual LODs.
 
-Land LOD bake: `python scripts/bake-vehicle-lods.py frontend/public/models/vehicles frontend/public/models/vehicles --models brz` (run from repository root; see script dependencies). Flight export: pass `--output-dir frontend/public/models/vehicles/flying` to `prepare-flight-models.py`.
+Land LOD bake: `python scripts/bake-vehicle-lods.py frontend/public/models/vehicles frontend/public/models/vehicles --models brz` (run from repository root; see script dependencies). For a new flight export, pass a scratch folder as `--output-dir` to `prepare-flight-models.py`.
 
 ## On-demand fleet hydration
 
@@ -39,9 +39,13 @@ npm --prefix frontend run assets:fleet -- --cloud-only
 
 Use `--url /models/vehicles/.../model.glb` for one file, or `--all` for every registered vehicle GLB. The CLI can also take `--bucket` and `--region` (default us-west-2). The default store is production. An explicitly authorized staging replica can be used with `--store staging --bucket <private-staging-bucket>`; the path is still pinned by the same approved digest. This is the only store reachable by the existing main-only GitHub staging role (which is intentionally not granted permanent-bucket access). An offline `--check` has a nonzero exit if the requested paths are still LFS pointers or missing. Hydration verifies GLB magic/version/encoded length and full SHA-256 before atomic installation. It will not overwrite edited data, write through symlinks, publish assets, or fetch unregistered URLs. The CLI takes no embedded credentials.
 
-The Hornet Quadcopter is the first cloud-only vehicle. Its original URL, SHA-256 and size are pinned in `frontend/scripts/fleet-cloud-only.json`. The release builder checks the pin against the separate private catalog, retaining the same source fingerprint and staging delivery URL. Only the local downloaded file is ignored.
+The cloud-only list includes the Hornet Quadcopter and the full, medium and far models for `military-helicopter-highpoly`, `f16` and `rafale`. The nine aircraft files total 91,941,036 bytes. These catalog aircraft are separate from the playable files under `/models/staging-air-water/`.
 
-Local development starts without credentials. A missing Hornet prints a reminder, and that preview is unavailable until hydrated. Before using the drone locally or running Blender's `scripts/validate-flight-models.py`, hydrate the flight assets required by that task, including `npm --prefix frontend run assets:fleet -- --vehicle hornet-quadcopter`. Local package builds require the exact verified file. An edited, corrupt or symlinked target fails verification without overwriting it. Staging continues to stream the approved object independently of local files. Reintroducing the pointer requires removing its policy pin and path-specific ignore rule together.
+Each original URL, SHA-256 and size is pinned in `frontend/scripts/fleet-cloud-only.json`. The release builder checks every pin against the private catalog, preserving the source fingerprint and staging URLs. Git ignores each downloaded path individually. To restore a pointer, remove its pin and matching ignore rule together and restore the original LFS pointer.
+
+Local development starts offline with a reminder about missing models. For a single aircraft, use `npm --prefix frontend run assets:fleet -- --vehicle f16` to fetch all three tiers. For all ten cloud-only files, run the `--cloud-only` command above, then verify offline with `npm --prefix frontend run assets:fleet -- --cloud-only --check`. Local package builds require the exact files. A corrupt, edited or symlinked target fails verification without being overwritten. Staging streams from private storage independently of local files.
+
+Blender's `scripts/validate-flight-models.py` reads **every** entry in the flight manifest. Hydrate the cloud-only files and ensure the other flight entries have real GLB contents before running it. When preparing a new flight export, use a separate output folder to avoid overwriting the ignored local copies.
 
 ## Source and texture residency audit
 
