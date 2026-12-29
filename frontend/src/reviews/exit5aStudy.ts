@@ -13,10 +13,20 @@ function model() {
       const pts=obj.terrain.points.map(p=>p.map((v,j)=>obj.position[j]+v*obj.size[j]) as V3);
       const indices=terrainIndices(obj.terrain);
       const soil=obj.terrain.surface==="dirt";
+      let bank=0x849054;
       for(let i=0;i<indices.length;i+=3) {
         const a=pts[indices[i]],b=pts[indices[i+1]],c=pts[indices[i+2]];
-        const side=Math.abs((c[1]-a[1])/(c[0]-a[0]||1));
-        const color=soil?(side>.12?0xa48e68:0x849054):obj.solid?0x424951:
+        // The two triangles in a terrain cell start on different edges.
+        // Measure both transverse edges of the quad once. A longitudinal
+        // grade on a nearly north-south edge is not a vertical dirt wall.
+        if(soil && i%6===0) {
+          const d=pts[indices[i+5]];
+          const slope=((c[1]-a[1])+(d[1]-b[1]))/((c[0]-a[0])+(d[0]-b[0]));
+          const amount=Math.min(1,Math.abs(slope)*1.6);
+          const red=Math.round(132+27*amount),green=Math.round(144-18*amount);
+          bank=red*65536+green*256+84;
+        }
+        const color=soil?bank:obj.solid?0x424951:
           obj.color==="#e4b638"?0xffbb32:0xfffcee;
         faces.push([a,b,c,color]);
       }
@@ -72,6 +82,21 @@ export function renderStudy(canvas:HTMLCanvasElement,site:string,camera:string,p
   const aerial=camera==="aerial";
   const eye:V3=camera==="driver"?at(s,1.46):aerial?[x+42,y+80,z-48]:[x+113,y+26,z-61];
   const look:V3=camera==="driver"?at(s+10,.68):at(s+9);
-  drawStudy(frame.image,frame.depth,faces,eye,look,aerial?74:82);
+  let view=faces;
+  if(aerial) {
+    // Mark the current lane and heading in the aerial view only.
+    const [u,,v]=at(s+1), length=Math.hypot(u-x,v-z);
+    const dx=(u-x)/length,dz=(v-z)/length;
+    const marker=(forward:number,right:number):V3=>{
+      const [a,h,b]=at(s+forward);
+      return [a-right*dz,h+.15,b+right*dx];
+    };
+    const tip=marker(2.7,0),tail=marker(-.9,0);
+    view=faces.concat([
+      [tip,marker(-2,-1.47),tail,0x34efdd],
+      [tip,tail,marker(-2,1.47),0x00bdaa],
+    ] as Face[]);
+  }
+  drawStudy(frame.image,frame.depth,view,eye,look,aerial?74:82);
   ctx.putImageData(frame.image,0,0);
 }
