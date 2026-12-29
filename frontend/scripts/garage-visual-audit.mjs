@@ -119,7 +119,18 @@ for(const row of rows){
     const item=page.locator("main li").first();
     const raw=await item.getAttribute("data-fleet-report",{timeout:5000});
     if(!raw)throw Error("Fleet check: "+await item.innerText());
-    result.integration=JSON.parse(raw);
+    const report=JSON.parse(raw);
+    // Keep the numerical fit candidates in the local inspector only.
+    if(report.cabin){
+      const cabin=report.cabin;
+      report.cabin={
+        contacts:cabin.glazingContacts.length, overlaps:cabin.possibleExhaustConflicts.length,
+        rays:cabin.rays, obstructed:cabin.possibleSightlineBlocks.length,
+        eyeAvailable:cabin.eyeAvailable, bottles:cabin.bottleCandidates.length,
+        exhaustParts:cabin.exhaustParts.length,
+      };
+    }
+    result.integration=report;
     const exterior=result.integration.exterior;
     if(!exterior) result.errors.push("Missing exterior diagnostics");
     else result.errors.push(...exterior.regressions);

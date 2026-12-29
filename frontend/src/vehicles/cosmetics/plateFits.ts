@@ -46,10 +46,11 @@ const fits: Record<string, ReturnType<typeof holder>[]> = {
 };
 
 export function supportsLicensePlate(model: string) {
-  return Object.hasOwn(fits, model);
+  return model === "stage-supra-1998" || Object.hasOwn(fits, model);
 }
 
 export function plateHolders(model: string) {
+  if (model === "stage-supra-1998") return fits["supra-1998"];
   return supportsLicensePlate(model) ? fits[model] : [];
 }
 

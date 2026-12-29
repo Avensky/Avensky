@@ -104,6 +104,38 @@ function checkFace(root, mesh, model, face) {
   }
 }
 
+test("every catalog mount uses one rigid size, including curved faces and the archive alias", t => {
+  stubCanvas(t);
+  assert.deepEqual(plateHolders("stage-supra-1998"),plateHolders("supra-1998"));
+  for (const [model] of [...roadModels,["stage-supra-1998"]]) {
+    const root=new Group();
+    const holders=plateHolders(model);
+    assert.ok(holders.length, model);
+    for (const {mesh,vertices,indices} of holders) {
+      const host=new Mesh(new BufferGeometry(),new MeshStandardMaterial());
+      host.name=mesh;
+      host.geometry.setAttribute("position",{count:vertices});
+      host.geometry.setIndex({count:indices});
+      root.add(host);
+    }
+    const registration=mountLicensePlate(root,model);
+    for (const {faces} of holders) for (const face of faces) {
+      const fit=registrationFace(face);
+      const sign=Math.sign(face.z);
+      const high=Math.max(0,...(face.profile??[]).map(n=>sign*n));
+      assert.ok(sign*(fit.z-face.z)-high>2,model+" clears original face");
+      const mesh=root.getObjectByName(sign<0?"custom-rear-plate":"custom-front-plate");
+      const p=mesh.geometry.attributes.position;
+      const corner=i=>new Vector3().fromBufferAttribute(p,i);
+      assert.ok(Math.abs(corner(0).distanceTo(corner(1))*1000-304.8)<.001,model+" width");
+      assert.ok(Math.abs(corner(0).distanceTo(corner(2))*1000-152.4)<.001,model+" height");
+      assert.ok(mesh.parent.getObjectByName("registration-adapter"));
+    }
+    registration.dispose();
+    for (const host of root.children) assert.equal(host.children.length,0);
+  }
+});
+
 for (const [model, path] of roadModels) {
   test(model + " registration covers its real mount after batching", async t => {
     const bytes = await readFile(path);

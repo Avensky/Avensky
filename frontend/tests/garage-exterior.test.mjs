@@ -133,3 +133,45 @@ test("unpainted rolling parts, transparent panels, plate and badge candidates su
   assert.equal(r.parts.plate.length,1);
   assert.equal(r.parts.badge.length,1);
 });
+
+test("an unnamed pipe merged into cabin trim still triggers glass contact without changing the indices",()=>{
+  const car=new Group();
+  car.position.set(20,2,1);
+  car.rotation.y=.59;
+  const glass=new Mesh(new BoxGeometry(1,.6,.01),new MeshStandardMaterial({name:"rear_window"}));
+  glass.position.z=-1;
+  const part=new Mesh(new BoxGeometry(.1,.1,1),new MeshStandardMaterial());
+  part.name="SM_Interior";
+  part.position.z=-1;
+  car.add(glass,part);
+  const original=[...glass.geometry.index.array];
+  const report=inspectCabin(car);
+  assert.equal(report.exhaustParts.length,0);
+  assert.deepEqual(report.glazingContacts,[[1,0]]);
+  assert.deepEqual([...glass.geometry.index.array],original);
+  part.position.x=2;
+  assert.deepEqual(inspectCabin(car).glazingContacts,[]);
+});
+
+test("default tires and rims get separate finishes without painting whitewalls or custom wheels",()=>{
+  const materials=["TireMaterial.002","RimMaterial.002","tyre_whitewall","Rim","Rim.1","Tire","steering_wheel"].map(name=>new MeshStandardMaterial({name}));
+  materials[3].map=new Texture();
+  materials[4].vertexColors=true;
+  materials[5].color.set("#403040");
+  const mesh=new Mesh(new BoxGeometry(),materials);
+  const undo=prepareTrialSurfaces("review-fixture",mesh);
+  assert.ok(mesh.material[0].color.r<.05 && mesh.material[0].metalness===0);
+  assert.ok(mesh.material[1].color.r>.1 && mesh.material[1].metalness>.7);
+  for(let i=2;i<materials.length;i++)assert.equal(mesh.material[i].color.getHex(),materials[i].color.getHex());
+  undo();
+  assert.equal(mesh.material,materials);
+  const source=[0,1,2,3].map(i=>new MeshStandardMaterial({name:"wheel."+i}));
+  for(const m of source)m.color.setRGB(.8,.8,.8);
+  const wheels=new Mesh(new BoxGeometry(),source);
+  const release=prepareTrialSurfaces("stage-supra-1998",wheels);
+  assert.equal(new Set(wheels.material.map(m=>m.color.getHex())).size,4);
+  assert.ok(wheels.material[0].color.r<.05);
+  assert.ok(wheels.material[1].metalness>.7);
+  release();
+  assert.equal(wheels.material,source);
+});

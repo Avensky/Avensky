@@ -61,6 +61,25 @@ export default function FleetCheckPage(){
     <p data-atlas={atlas}>Portrait sheet · {atlas}</p>
     <progress value={results.length} max={normalizedRoad.length}/>
     <p><small>Release {assetReleaseId}</small></p>
-    <ol>{results.map(r=><li data-fleet-report={JSON.stringify(r.report)} key={r.label} style={{color:r.error?"#ffab94":"#95efda"}}>{r.label} · {r.error??"Checked"} · {r.time} ms{r.report && ` · ${r.report.wheels} wheels · ${r.report.windows} panes · ${r.report.paintedParts} paintable parts · ${r.report.finishes} finishes · ${r.report.exterior.review.length} optics flags`}{r.report && <details><summary>Exterior review</summary>{r.report.exterior.review.join(" · ") || "No automatic flags. Verify sightlines, vent inserts, exhaust routing and beam response visually."}</details>}</li>)}</ol>
+    <ol>{results.map(({report,error,label,time})=>{
+      const cabin=report?.cabin;
+      const pairs=(rows:number[][])=>rows.map(row=>row.join(" → ")).join(", ");
+      return <li data-fleet-report={JSON.stringify(report)} key={label} style={{color:error?"#ffab94":"#95efda"}}>
+        {label} · {error??"Checked"} · {time} ms
+        {report && cabin && <>
+          { ` · ${report.wheels} wheels · ${report.windows} panes · ${report.paintedParts} paintable parts · ${report.finishes} finishes`}
+          <details>
+            <summary>{report.exterior.review.length} optics flags · {cabin.glazingContacts.length} glass contacts · {cabin.rays} sightline tests</summary>
+            {report.exterior.review.join(" · ") || "Verify vent inserts and beam response visually."}
+            <p>{cabin.exhaustParts.length ? "Check exhaust routing." : "No separate exhaust identified. Inspect merged parts."}</p>
+            {cabin.glazingContacts.length>0 && <p>Cabin part touching glass · {pairs(cabin.glazingContacts)}</p>}
+            {cabin.possibleExhaustConflicts.length>0 && <p>Exhaust bounds overlap · {pairs(cabin.possibleExhaustConflicts)}</p>}
+            {!cabin.eyeAvailable && <p>Driver eye unavailable. Sightlines unverified.</p>}
+            {cabin.possibleSightlineBlocks.length>0 && <p>Potential obstructions by part, target and sample · {pairs(cabin.possibleSightlineBlocks)}</p>}
+            <p>{cabin.bottleCandidates.length} possible bottle mounts awaiting fit review</p>
+          </details>
+        </>}
+      </li>;
+    })}</ol>
   </main>;
 }

@@ -120,6 +120,17 @@ export function mountLicensePlate(root: Object3D, model: string, style?: PlateSt
     host.add(mask);
     return mask;
   });
+  // A rigid adapter supports the plate over a curved or narrower recess.
+  const supports = mounts.map(({host, face}) => {
+    const fit = registrationFace(face);
+    const adapter = new Mesh(faceGeometry(model, {
+      ...fit, width: fit.width + 4, height: fit.height + 4 / Math.hypot(1, fit.slope),
+      z: fit.z - Math.sign(fit.z) * 1.1,
+    }), backing);
+    adapter.name = "registration-adapter";
+    host.add(adapter);
+    return adapter;
+  });
   return {
     // Typing and swatch drags keep the same texture, material and meshes.
     // Reset clears the custom layout and keeps donor lettering covered.
@@ -130,7 +141,7 @@ export function mountLicensePlate(root: Object3D, model: string, style?: PlateSt
     },
     setNight(night: boolean) { material.emissiveIntensity = night ? .42 : 0; },
     dispose() {
-      for (const mesh of [...meshes, ...masks]) {
+      for (const mesh of [...meshes, ...masks, ...supports]) {
         mesh.removeFromParent();
         mesh.geometry.dispose();
       }

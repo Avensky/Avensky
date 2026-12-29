@@ -1,15 +1,47 @@
-import { Box3, Mesh, Raycaster, Vector3, type Material, type Object3D } from "three";
+import { MeshBVH } from "three-mesh-bvh";
+import { Box3, BufferGeometry, Mesh, Raycaster, Vector3, type Material, type Object3D } from "three";
 
 type Part = { mesh: Mesh, id: number, box: Box3 };
 const exhaust = /exhaust|tail[_. -]?pipe|muffler|silencer|cat[_. -]?back/i;
 const bottle = /nitro(?:us)?|(?:^|[^a-z])(?:nos|n2o)(?:$|[^a-z])|bottle/i;
 const accessory = /gauge.?pod|fire.?extinguisher|window.?net|roll.?cage|spare.?wheel|tool.?box|strut.?bar/i;
 
+// Only the diagnostic page needs triangle-level confirmation. Give the BVH its
+// own index so it cannot change face order in the rendered model.
+function surface({mesh}: Part) {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", mesh.geometry.getAttribute("position"));
+  const index = mesh.geometry.getIndex();
+  if (index) geometry.setIndex(index.clone());
+  return geometry;
+}
+
+function glazingContacts(candidates:Part[], panes:Part[]) {
+  const contacts:number[][] = [];
+  for (const pane of panes) {
+    const possible = candidates.filter(p => p.id !== pane.id && pane.box.intersectsBox(p.box));
+    if (!possible.length || !pane.mesh.geometry.attributes.position?.count) continue;
+    const glass = surface(pane);
+    const bvh = new MeshBVH(glass);
+    const inverse = pane.mesh.matrixWorld.clone().invert();
+    for (const part of possible) {
+      if (!part.mesh.geometry.attributes.position?.count) continue;
+      const inside = surface(part);
+      const toGlass = inverse.clone().multiply(part.mesh.matrixWorld);
+      if (bvh.intersectsGeometry(inside, toGlass)) contacts.push([part.id, pane.id]);
+      inside.dispose();
+    }
+    glass.dispose();
+  }
+  return contacts;
+}
+
 // Diagnostic copy only. Bounds overlaps are leads, not confirmed penetrations.
 // Cast through visible surfaces from a real driver anchor when supplied.
 export function inspectCabin(root:Object3D, driverEye?:Vector3) {
   root.updateWorldMatrix(true,true);
   let index=0,eye=driverEye?.clone();
+  const cabinSolids:Part[]=[];
   const glass:Part[]=[], seats:Part[]=[], mirrors:Part[]=[], pipes:Part[]=[], gear:Part[]=[];
   const bottles:{part:number,center:number[],size:number[],axis:string}[]=[];
   const local=root.matrixWorld.clone().invert();
@@ -28,9 +60,11 @@ export function inspectCabin(root:Object3D, driverEye?:Vector3) {
     const seat=/bucket.?seat|seat.?back|driver.?seat|passenger.?seat|recaro|sparco/i.test(label);
     const pipe=exhaust.test(label), tank=bottle.test(label);
     const prop=pipe||tank||accessory.test(label);
-    if(!pane&&!mirror&&!seat&&!prop)return;
+    // Some export pipelines bake the pipe into a generic interior object.
+    const interior = /interior|cockpit|cabin|roll.?bar|header.?pipe/i.test(label);
+    if(!pane&&!mirror&&!seat&&!prop&&!interior)return;
     if(!node.geometry.boundingBox)node.geometry.computeBoundingBox();
-    const bounds=node.geometry.boundingBox;
+    const bounds:Box3|null=node.geometry.boundingBox;
     if(!bounds||bounds.isEmpty())return;
     const part={id,mesh:node,box:bounds.clone().applyMatrix4(node.matrixWorld)};
     if(pane)glass.push(part);
@@ -38,6 +72,7 @@ export function inspectCabin(root:Object3D, driverEye?:Vector3) {
     if(mirror)mirrors.push(part);
     if(pipe)pipes.push(part);
     if(prop)gear.push(part);
+    if(!pane&&!mirror&&(prop||interior))cabinSolids.push(part);
     if(tank){
       const box=bounds.clone().applyMatrix4(local.clone().multiply(node.matrixWorld));
       const v=box.getSize(new Vector3()).toArray();
@@ -66,6 +101,7 @@ export function inspectCabin(root:Object3D, driverEye?:Vector3) {
       }
     }
   }
-  return {exhaustParts:pipes.map(p=>p.id),bottleCandidates:bottles,possibleExhaustConflicts:overlaps,
+  return {glazingContacts:glazingContacts(cabinSolids,glass),
+    exhaustParts:pipes.map(p=>p.id),bottleCandidates:bottles,possibleExhaustConflicts:overlaps,
     eyeAvailable:!!eye,targets:glass.length+mirrors.length,rays,possibleSightlineBlocks:sightlines};
 }
