@@ -15,6 +15,10 @@ import { applyTrialPaint } from "../vehicles/cosmetics/trialFinish.ts";
 import { drivingModelUrl } from "../vehicles/drivingModelUrl.ts";
 import { roadMetadata, stagingTestVehicle, type StagingTestVehicle } from "../vehicles/stagingTestVehicles.ts";
 import { normalizedWheels } from "../vehicles/tools/normalizedWheels.ts";
+import { auditReviewLamps } from "../vehicles/tools/reviewLamps.ts";
+import { prepareReviewLampDraw } from "../vehicles/tools/reviewLampDraw.ts";
+import { VehicleFlags } from "../store/input/protocol/inputMasks.ts";
+import { SERVICE_BRAKE_LAMP } from "../vehicles/tools/roadLensData.ts";
 import { splitRoadWheels } from "../vehicles/tools/packedRoadWheels.ts";
 import { prepareTrialSurfaces } from "../vehicles/tools/trialSurfaces.ts";
 import { embeddedTextureImages } from "./embeddedTextureImages.ts";
@@ -327,7 +331,7 @@ function draw(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, 
   return { pixels, triangles, calls };
 }
 
-type LampDraw = NonNullable<ReturnType<typeof import("../vehicles/tools/reviewLampDraw").prepareReviewLampDraw>>;
+type LampDraw = NonNullable<ReturnType<typeof prepareReviewLampDraw>>;
 type Lamps = { headlights: number; brakes: number; draw: LampDraw };
 
 // Compare the actual network lamp mesh against the same unlit vehicle. Verify
@@ -353,7 +357,7 @@ function checkLights(lamps: Lamps, rig: Group, camera: PerspectiveCamera, center
       camera.lookAt(center);
       lamp.update(0, 0);
       const off = frame();
-      lamp.update(rear ? 0 : 2, rear ? 4096 : 0);
+      lamp.update(rear ? 0 : VehicleFlags.HEADLIGHTS, rear ? SERVICE_BRAKE_LAMP : 0);
       const on = frame();
       requireCheck(on.calls === off.calls + 1, "Lamp draw count changed");
       const pixels = changed(off.pixels, on.pixels, rear);
@@ -466,19 +470,26 @@ async function capture(pin: Pin, candidate: boolean, profile: Profile, vehicle: 
   const cutouts: Cutouts = new Map();
   rig.add(scene);
   let lamps: Lamps | undefined;
+  let phase = "Decoding textures";
   try {
     const sharedNormal = await checkDecodes(parser, profile, candidate, images, cutouts);
     if (roadProfiles.includes(profile)) {
-      const { auditReviewLamps } = await import("../vehicles/tools/reviewLamps.ts");
-      const { prepareReviewLampDraw } = await import("../vehicles/tools/reviewLampDraw.ts");
+      phase = "Measuring lenses";
       const audit = auditReviewLamps(vehicle.id, scene);
       requireCheck(audit?.ok, "Measured lamp geometry changed");
+      phase = "Preparing lamp geometry";
       const draw = prepareReviewLampDraw(vehicle.id, scene);
       requireCheck(draw, "Missing lamp surface");
       lamps = { ...audit, draw };
     }
+    phase = "Rendering vehicle";
     return { ...glb, sharedNormal, ...render(renderer, rig, scene, vehicle, images, cutouts, lamps),
       lights: lamps ? [lamps.headlights && "headlights", lamps.brakes && "brakes"].filter(Boolean).join(" + ") : "" };
+  } catch (error) {
+    if (error instanceof FleetFailure) throw error;
+    const kind = error instanceof TypeError ? "type" : error instanceof RangeError ? "range" :
+      error instanceof ReferenceError ? "reference" : "render";
+    throw new FleetFailure(phase + " failed (" + kind + ")");
   } finally {
     lamps?.draw.dispose();
     disposeVehicleAsset(rig);

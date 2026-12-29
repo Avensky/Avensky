@@ -780,3 +780,10 @@ test("selective road textures keep separate source models, lamp images and revie
   assert.throws(() => fleetRoadPlan([jobs[0].drive, jobs[0].drive]), /duplicate/);
   assert.throws(() => fleetRoadPlan([fleetDetailPlan()[0].drive]), /Unexpected/);
 });
+
+test("the staging comparison loads the production lamp renderer without starting the client", async () => {
+  const { prepareReviewLampDraw } = await import("../src/vehicles/tools/reviewLampDraw.ts");
+  const { Group } = await import("three");
+  assert.equal(prepareReviewLampDraw("review-unknown", new Group()), undefined);
+  assert.equal(prepareReviewLampDraw("review-wrx-sti-spec-c", new Group()), undefined);
+});

@@ -1,7 +1,7 @@
-import { fitLensCoordinates } from "./fitLensCoordinates";
-import { ae86Optics } from "./ae86Lamps";
+import { fitLensCoordinates } from "./fitLensCoordinates.ts";
+import { ae86Optics } from "./ae86Lamps.ts";
 import { BufferGeometry, DataTexture, DoubleSide, InstancedBufferAttribute, LinearFilter, RedFormat, ShaderMaterial, Vector3 } from "three";
-import { AE_HINGE, bytes, lensGeometry, lensProfiles, type RoadLensProfile } from "./roadLamps";
+import { AE_HINGE, bytes, lensGeometry, lensProfiles, type RoadLensProfile } from "./roadLensData.ts";
 
 function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTexture) {
   const ae86 = profile === lensProfiles.ae86;
