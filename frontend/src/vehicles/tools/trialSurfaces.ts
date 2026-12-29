@@ -1,7 +1,9 @@
 import { editionSurface } from "./avenskyEditions.ts";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "../../game/preview/windowTones.ts";
-import { DoubleSide, MeshBasicMaterial, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
-import { archiveLens, clearLamp, frontCover, finishBareRim, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
+import { Color, DoubleSide, MeshBasicMaterial, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
+import { FLEET_SURFACES } from "./fleetMaterialLibrary.ts";
+import { sportProjectorLimit, sportProjectors } from "./reviewLamps.ts";
+import { CLEAR_LAMP_OPACITY, archiveLens, clearLamp, frontCover, finishBareRim, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
 import { repairArchiveSupra } from "./assetMaterialRepairs.ts";
 import { isCabinWindow, isSolidPanel } from "./normalizedSurfaces.ts";
 
@@ -10,6 +12,38 @@ const supra = "stage-supra-1998";
 const protectedPart = /lamp|light|lens|reflector|marker|mirror|indicator|badge|logo|grill|decal|sticker|livery|stripe|numberplate|wiper|seal|gasket|frame|surround|glass[_ .-]?surr|(?:red|amber|ambar|blue|orange)[_ .-]?glass|glass[_ .-]?(?:red|amber|blue|orange)/i;
 const pane = /wind[_ .-]?(?:screen|shield)|window|^glass(?:[. _-]?\d+)?$|^wigeon_glass$|(?:front|rear|side|door|roof|clear)[_ .-]?glass/i;
 const solid = /paint|body|chassis|bonnet|hood|bumper|fender|carbon|tyre|tire|rubber|wheel|rim|alloy|(?:base|coloured|speculartintg)[_ .-]?material/i;
+
+// One transparent draw also covers both fender indicators. Validate all four
+// islands in vehicle space, then shade only the two inner discs on this copy.
+function sportCover(root: Object3D, mesh: Mesh) {
+  const source = mesh.material;
+  if (!(source instanceof MeshStandardMaterial) || source.name !== "Outer_glass" ||
+      !source.transparent || source.depthWrite || source.opacity !== .3 || source.alphaTest ||
+      source.map || source.alphaMap || source.vertexColors || source.color.getHex() !== 0xffffff) return;
+  mesh.updateWorldMatrix(true, false);
+  const local = mesh.matrixWorld.clone();
+  if (root.parent) local.premultiply(root.parent.matrixWorld.clone().invert());
+  if (!sportProjectors(mesh.geometry, local)) return;
+
+  const cover = source.clone(), preset = FLEET_SURFACES["lamp-clear"];
+  const key = source.customProgramCacheKey();
+  cover.customProgramCacheKey = () => key + "|sport-s-projector-cover";
+  cover.onBeforeCompile = function (shader, renderer) {
+    source.onBeforeCompile.call(this, shader, renderer);
+    shader.uniforms.sportFrame = { value: local };
+    shader.uniforms.sportClear = { value: new Color(preset.color) };
+    shader.vertexShader = "uniform mat4 sportFrame; varying float sportX;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>", "#include <begin_vertex>\n sportX = (sportFrame * vec4(position, 1.0)).x;");
+    shader.fragmentShader = "uniform vec3 sportClear; varying float sportX;\n" + shader.fragmentShader.replace(
+      "#include <lights_physical_fragment>", `
+        if (abs(sportX) <= ${sportProjectorLimit}) {
+          diffuseColor = vec4(sportClear, ${CLEAR_LAMP_OPACITY});
+          roughnessFactor = ${preset.roughness};
+        }
+        #include <lights_physical_fragment>`);
+  };
+  return cover;
+}
 
 // The Mission front badge is raised trim, sharing its draw call with
 // the grille rails. Replace only the center island with three flat faces
@@ -46,6 +80,15 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   const saved = new Map<Mesh, Mesh["material"]>();
   for (const root of roots) root.traverse(mesh => {
     if (!(mesh instanceof Mesh) || saved.has(mesh)) return;
+    if (id === "review-wrangler-sport-s-1941-2025") {
+      const cover = sportCover(root, mesh);
+      if (cover) {
+        saved.set(mesh, mesh.material);
+        mesh.material = cover;
+        releaseTrim.push(() => cover.dispose());
+        return;
+      }
+    }
     if (id === "review-camry-stock-car-nascar-2015") {
       const restore = plainGrille(mesh);
       if (restore) releaseTrim.push(restore);
