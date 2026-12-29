@@ -295,6 +295,7 @@ test('minimap team radio shows allies and only enemies detected by living teamma
     assert.match(document.querySelector('.gps-status').textContent,/Near stop.*Stop within/);
     assert.equal(document.querySelector('.gps-map polyline'),null);
     assert.equal(document.querySelector("[data-bay-loop]"), null);
+    assert.equal(document.querySelector("[data-street-reference]"), null);
     const pavement = admittedCityChart({ map:map.map_id, world_id:4, main_world_id:4, profile_id:"driver",
       map_revision:loganRevision, native:{source:"regional_mixed",halted:false},
       road_overview:[2,"822,1482,1;3602,2750,1;7322,2825,1;7322,2020,1;5245,1270,1;4000,795,1;1125,-425,1;1387,503,1;"] },4,loganRevision);
@@ -303,7 +304,32 @@ test('minimap team radio shows allies and only enemies detected by living teamma
      chart.setState({view:{...chart.getState().view,revision:loganRevision,streets:pavement}});
     });
     const savedPin=gps.getState().destination;
+    const compare = document.querySelector("[data-street-reference]");
+    const references = () => document.querySelector('[aria-label="Census street reference"]');
+    assert.equal(references(), null);
+    await act(async()=>compare.click());
+    assert.equal(compare.getAttribute("aria-pressed"), "true");
+    assert.equal(references().nextElementSibling.getAttribute("aria-label"), "Free Drive streets");
+    assert.match(document.querySelector(".city-reference-key").textContent, /Installed pavement.*2025 Census/);
+    const selection = document.querySelector('[aria-label="Zoom to a street"]');
+    assert.ok([...selection.options].some(o=>o.value==="Coronado Bridge"));
+    const overviewRange = view()[3];
+    await act(async()=>{
+      selection.value = "Logan Ave";
+      selection.dispatchEvent(new Event("change", {bubbles:true}));
+    });
+    assert.ok(view()[3] < overviewRange);
+    assert.deepEqual([...references().querySelectorAll("title")].map(t=>t.textContent), ["Logan Ave"]);
+    await act(async()=>measure(320,640));
+    assert.equal(view()[3], 2 * view()[2]);
+    const beforeHide = view();
+    await act(async()=>compare.click());
+    assert.equal(references(),null);
+    assert.deepEqual(view(),beforeHide);
+    assert.deepEqual(gps.getState().destination,savedPin);
+    await act(async()=>compare.click());
     await act(async()=>document.querySelector("[data-bay-loop]").click());
+    assert.equal(references(),null);
     assert.equal(document.querySelectorAll('[aria-label="Bay Loop landmarks"] title').length,8);
     assert.match(document.querySelector(".city-loop-key").textContent,/Clockwise.*I-5 South.*Imperial Beach.*Orange/);
     await act(async()=>document.querySelector("[data-loop-direction]").click());

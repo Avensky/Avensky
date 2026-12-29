@@ -95,3 +95,22 @@ test("the skyline reaches the far shore and distant footings use the rendered la
   for(let i=0; i<p.count; i+=107) assert.ok(Math.abs(y(p.getX(i),p.getZ(i))-p.getY(i))<.0001);
   assert.ok(Number.isNaN(y(1024,6000)));
 });
+
+test("exaggerated named river reaches leave protected road and terrain samples intact",async()=>{
+  const {carveChannels,riverDistance}=await import("../src/world/regionalRivers.ts");
+  const {default:reaches}=await import("../src/world/southBayChannels.json",{with:{type:"json"}});
+  const names=new Set(reaches.map(([n])=>n));
+  for(const name of ["Sweetwater Riv","Otay Riv","Tijuana Riv","San Diego Riv"]) {
+    assert.ok(names.has(name));
+    const [x,z]=reaches.find(([n])=>n===name)[1][0];
+    assert.equal(riverDistance(x,z),0);
+    const h=new Float32Array(9).fill(12),a=new Float32Array(9).fill(Infinity),c=a.slice();
+    a[1]=12;
+    c[3]=12;
+    const marine=new Uint8Array(9);marine[7]=1;
+    const water=carveChannels([x-8,x,x+8],[z-8,z,z+8],h,c,a,marine);
+    assert.equal(water[4],11.25);
+    assert.ok(h[4]<water[4]);
+    for(const i of [1,3,7]) { assert.equal(h[i],12); assert.ok(Number.isNaN(water[i])); }
+  }
+});

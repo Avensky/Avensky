@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry } from "three";
+import { carveChannels } from "./regionalRivers.ts";
 import { coastHeight } from "./regionalRelief.ts";
 
 type Layer = { layer: number; geometry: BufferGeometry };
@@ -136,6 +137,7 @@ export function buildBackdrop(x: number, z: number, sectors: Iterable<Layer[]>, 
     if (heights[i] < 0) marine[i] = 1;
   }
   blend(xs, zs, heights, caps, anchors);
+  const rivers = carveChannels(xs, zs, heights, caps, anchors, marine);
 
   const points = new Float32Array(n * n * 3);
   // The largest lattice has 177² vertices, so 16-bit indices suffice.
@@ -151,6 +153,18 @@ export function buildBackdrop(x: number, z: number, sectors: Iterable<Layer[]>, 
     const a = i - n - 1, b = i - 1, c = i - n;
     land[dryCount++] = a; land[dryCount++] = b; land[dryCount++] = c;
     land[dryCount++] = c; land[dryCount++] = b; land[dryCount++] = i;
+    if (rivers && [a,b,c,i].some(k=>Number.isFinite(rivers[k]))) {
+      const corners = [a,b,c,i];
+      // Fade each bank below ground. Omit the entire water face at roads,
+      // occupied banks and cuts, including corners between sample points.
+      if (xs[col]-xs[col-1] <= 32 && zs[row]-zs[row-1] <= 32 &&
+          corners.every(k=>anchors[k] === Infinity && caps[k] > Math.max(0, heights[k])+2)) {
+        sea ??= new Uint16Array(land.length);
+        sea[wetCount++] = a; sea[wetCount++] = b; sea[wetCount++] = c;
+        sea[wetCount++] = c; sea[wetCount++] = b; sea[wetCount++] = i;
+      }
+      continue;
+    }
     // Land hides the dry portion of a shoreline cell. Never flood a low
     // road, a sunken ground patch, or a cut below sea level on dry land.
     if ((marine[a] || marine[b] || marine[c] || marine[i]) &&
@@ -164,7 +178,9 @@ export function buildBackdrop(x: number, z: number, sectors: Iterable<Layer[]>, 
   const result = [surface(5, points, land)];
   if (sea) {
     const water = points.slice();
-    for (let j = 1; j < water.length; j += 3) water[j] = 0;
+    for (let k = 0; k < heights.length; k++) {
+      water[3*k+1] = rivers && Number.isFinite(rivers[k]) ? rivers[k] : 0;
+    }
     result.push(surface(6, water, sea.subarray(0, wetCount)));
   }
   return result;

@@ -1,4 +1,5 @@
 import { bayLoopOrder, bayLoopView, loganRevision, departureName, districtLabels, bayView, cityFit, cityScale, cityFreeDrive, closestStops, relativePosition, type CityPoint, type CityStop } from "./cityChart";
+import { referenceNames, streetAt, streetLabels, streetReference } from "./streetReference";
 import { projectMinimapContact } from "./minimapContacts";
 import { useCityChart } from "./cityChartStore";
 import { armSummitTrial, leaveSummitTrial, summitReadout, useSummitTrial } from "./summitTrialSession";
@@ -111,7 +112,7 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
   const viewport = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const aspect = size.height > 0 ? size.width / size.height : 1;
-  const [pan, setPan] = useState<{ x: number; z: number } | "follow" | "city" | "loop" | null>(null);
+  const [pan, setPan] = useState<{ x: number; z: number } | "follow" | "city" | "loop" | "streets" | null>(null);
   useEffect(() => {
     if (!phoneMap || !viewport.current || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(([{ contentRect: { width, height } }]) => {
@@ -164,6 +165,10 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
   const inBay = phoneMap && !!streets && plan?.revision === loganRevision;
   const loop = inBay && streets?.bay && guide && guide.chart === streets ? bayLoopOrder(streets.bay, guide.reverse) : null;
   const loopFit = loop && pan === "loop" ? bayLoopView(loop, aspect) : null;
+  const [comparison, setComparison] = useState<{ chart: NonNullable<typeof streets>; name: string } | null>(null);
+  const selected = inBay && comparison?.chart === streets ? comparison : null;
+  const reference = useMemo(() => selected ? streetReference(selected.name, aspect) : null, [selected, aspect]);
+  const streetFit = pan === "streets" ? reference : null;
   const gate=map?.map_id==="harbor_gate";
   const dispatch = useMotionView(s => map?.map_id === "harbor_loop" && map.land_tornado === true && !s.snapshot?.match_state);
   const harbor = gate || isHarbor(map?.map_id)?map?.authored_layout:undefined;
@@ -276,11 +281,11 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
   }, [showCircuit,circuit,circular,harbor,trialCourse,activeService,activeTrail,activePlace,directions,trails,x,z]);
   // The M map opens on the whole installation, including a late chart response.
   // A manual pan, place or zoom takes ownership until Full map is pressed.
-  const fullCity = phoneMap && !!streets && (pan === "city" || (pan === "loop" && !loop) || (pan === null && !overview));
-  const range = loopFit ? loopFit.range : fullCity && streets ? cityFit(streets.width, streets.depth, aspect)
+  const fullCity = phoneMap && !!streets && (pan === "city" || (pan === "loop" && !loop) || (pan === "streets" && !reference) || (pan === null && !overview));
+  const range = streetFit ? streetFit.range : loopFit ? loopFit.range : fullCity && streets ? cityFit(streets.width, streets.depth, aspect)
       : overview ? lapRange ?? overview.range : driverRange,
     setRange = overview ? setLapRange : setDriverRange,
-    center = fullCity ? streets : pan === "loop" ? loopFit : pan === "follow" || pan === "city" ? null : pan ?? overview,
+    center = fullCity ? streets : pan === "streets" ? streetFit : pan === "loop" ? loopFit : pan === "follow" || pan === "city" ? null : pan ?? overview,
     px = center?.x ?? (harbor && !circular && !phoneMap ? 0 : x ?? 0),
     pz = center?.z ?? (harbor && !circular && !phoneMap ? 0 : z ?? 0),
     span = range * Math.max(1, aspect),
@@ -291,7 +296,9 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
     cz = Math.floor(pz / cell);
   const mapUnit = size.width > 0 ? span / size.width : range / 390;
   const startName = inBay && plan ? departureName(plan.start, plan.homes) : "";
-  const labels = !loop && inBay && plan ? districtLabels(plan.revision, {x:px, z:pz},
+  const labels = reference && plan ? streetLabels(reference, { x: px, z: pz }, size.width, size.height,
+    mapUnit, [...plan.homes, plan.start, ...plan.stops, ...(x === null || z === null ? [] : [{ x, z }])])
+    : !loop && inBay && plan ? districtLabels(plan.revision, {x:px, z:pz},
     size.width, size.height, mapUnit, plan.homes, plan.start,
     x === null || z === null ? null : {x,z}, plan.stops.find(s => s.placeId === "point-loma-start")) : [];
   const scaleBar = phoneMap && streets && size.width > 0 ? cityScale(mapUnit, size.width, mile) : null;
@@ -304,15 +311,20 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
       ),
     [graph, cx, cz, cell, extent],
   );
+  function compareStreets(name: string) {
+    if (!inBay || !streets) return;
+    setGuide(null); setPlacesOpen(false); setNotice("");
+    setComparison({ chart: streets, name }); setPan("streets");
+  }
   function showPosition(point: CityPoint | "follow", distance = 600) {
-    setGuide(null); setPan(point); setRange(distance); setNotice("");
+    setComparison(null); setGuide(null); setPan(point); setRange(distance); setNotice("");
   }
   function zoom(factor: number, anchor?: CityPoint) {
     const maximum = phoneMap ? Math.max(12800, overview?.range ?? 0, streets?.range ?? 0) : 1600;
     const next = factor < 1 ? Math.max(150, range * factor) : Math.min(maximum, range * factor);
     if (anchor) {
       setPan({ x: anchor.x + (px - anchor.x) * next / range, z: anchor.z + (pz - anchor.z) * next / range });
-    } else if (fullCity || loopFit) setPan({ x: px, z: pz });
+    } else if (fullCity || loopFit || streetFit) setPan({ x: px, z: pz });
     else if (phoneMap && plan && !streets && pan === null && !overview) setPan("follow");
     setRange(next);
   }
@@ -343,6 +355,11 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
     if(!map||key!==tacticalSession())return;
     if(!Number.isFinite(point.x)||!Number.isFinite(point.z))return;
     if(tacticalMap&&!tacticalInputAllowed())return;
+    if (reference) {
+      const name = streetAt(reference, point, mapUnit);
+      if (name) compareStreets(name);
+      return;
+    }
     if (loop) {
       setGuide(null);
       if (loopFit) { setRange(range); setPan({ x: px, z: pz }); }
@@ -374,7 +391,7 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
           className="gps-map"
           viewBox={`${px - span / 2} ${pz - depth / 2} ${span} ${depth}`}
           role="img"
-          aria-label={phoneMap && cityPin ? "City map. Drag to pan or tap to mark a location." : phoneMap ? "Road map. Drag to pan or tap a road to route." : "GPS map; tap to place a personal ping. Nearby roads also set a GPS destination."}
+          aria-label={reference ? "Compare streets. Drag to pan or tap a dashed street to inspect it." : phoneMap && cityPin ? "City map. Drag to pan or tap to mark a location." : phoneMap ? "Road map. Drag to pan or tap a road to route." : "GPS map; tap to place a personal ping. Nearby roads also set a GPS destination."}
           onWheel={e => {
             if (!phoneMap || !streets || press.current || !e.deltaY) return;
             const point = mapPoint(e.currentTarget, e.clientX, e.clientY);
@@ -395,7 +412,7 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
             const matrix = e.currentTarget.getScreenCTM();
             if (!matrix) return;
             const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
-            if (fullCity || loopFit) setRange(range);
+            if (fullCity || loopFit || streetFit) setRange(range);
             setPan({ x: px + p.point.x - point.x, z: pz + p.point.z - point.y });
           }}
           onPointerCancel={()=>{press.current=null;}}
@@ -409,6 +426,11 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
         >
           {harbor && <g fill="#41504f">{harbor.objects.filter(o=>o.piece==="coastal-land").map(o=><rect key={o.id}
              x={o.position[0]-o.size[0]/2} y={o.position[2]-o.size[2]/2} width={o.size[0]} height={o.size[2]}/>)}</g>}
+          {reference && <g aria-label="Census street reference" pointerEvents="none" fill="none"
+            stroke="#fbb97f" strokeLinejoin="round" strokeDasharray="6 4">
+            {reference.lines.map((part, i) => <path key={i} d={part.d} vectorEffect="non-scaling-stroke"
+              strokeWidth={part.deck ? 3.5 : 2}><title>{part.name}</title></path>)}
+          </g>}
           {streets && <g aria-label="Free Drive streets" pointerEvents="none" stroke="#92afbd"
             fill="none" strokeLinecap={phoneMap && mapUnit > streets.step ? "square" : "butt"}
             strokeWidth={Math.max(streets.step + .4, phoneMap ? mapUnit * 1.5 : range / (circular ? 105 : 450))}>
@@ -463,12 +485,12 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
               <path d="M0 -.55V.14M0 .32V.55" stroke="#322511" strokeWidth=".23"/>
             </g>
           ))}
-          {labels.length > 0 && <g aria-label="Bay landmarks" pointerEvents="none">
+          {labels.length > 0 && <g aria-label={reference ? "Street names" : "Bay landmarks"} pointerEvents="none">
             {labels.map(l => <g key={l.name + l.z} transform={`translate(${l.x} ${l.z}) scale(${mapUnit})`}>
-              <line x2={l.dx} y2={l.dy} stroke="#a4cddd" strokeWidth="1" />
-              <circle r="2.2" fill="#bde4f2" stroke="#07121d"/>
+              <line x2={l.dx} y2={l.dy} stroke={reference ? "#fbb97f" : "#a4cddd"} strokeWidth="1" />
+              <circle r="2.2" fill={reference ? "#fbb97f" : "#bde4f2"} stroke="#07121d"/>
               <text x={l.dx} y={l.dy} dominantBaseline="central" textAnchor={l.dx < 0 ? "end" : "start"}
-                fontSize="12" fontWeight="600" fill={l.name === "I-5" ? "#ffda95" : "#d1efff"}
+                fontSize="12" fontWeight="600" fill={reference ? "#ffdab5" : l.name === "I-5" ? "#ffda95" : "#d1efff"}
                 stroke="#07121d" strokeWidth="3.5" strokeLinejoin="round" paintOrder="stroke">{l.name}</text>
             </g>)}
           </g>}
@@ -581,16 +603,23 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
       </div>}
       <div className="gps-controls">
         {phoneMap && streets && <button type="button" data-full-city aria-pressed={fullCity}
-          onClick={() => { setGuide(null); setPlacesOpen(false); setPan("city"); setNotice(""); }}>Full map</button>}
+          onClick={() => { setGuide(null); setComparison(null); setPlacesOpen(false); setPan("city"); setNotice(""); }}>Full map</button>}
         {inBay && streets?.bay && <button type="button" data-bay-loop aria-pressed={!!loop}
           onClick={() => {
             setPlacesOpen(false); setNotice("");
+            setComparison(null);
             setGuide(loop ? null : { chart: streets, reverse: false });
             setPan(loop ? "city" : "loop");
           }}>Bay Loop</button>}
         {loop && guide && <button type="button" data-loop-direction aria-pressed={guide.reverse}
           aria-label="Reverse Bay Loop landmark order"
           onClick={() => { setGuide({ ...guide, reverse: !guide.reverse }); setPan("loop"); }}>Reverse</button>}
+        {inBay && <button type="button" data-street-reference aria-pressed={!!reference}
+          aria-label="Compare Barrio Logan streets and Coronado Bridge"
+          onClick={() => {
+            if (reference) showPosition({ x: px, z: pz }, range);
+            else compareStreets("");
+          }}>Streets</button>}
         {inBay && <button type="button" data-bay-view aria-label="Show Barrio Logan, Downtown edge, Coronado Bridge and I-5"
           onClick={() => { const area = bayView(aspect); setPlacesOpen(false); showPosition(area, area.range); }}>Bay</button>}
         {phoneMap && plan && <button type="button" data-follow-driver aria-pressed={pan === "follow"}
@@ -653,7 +682,15 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
         <strong>{guide?.reverse ? "Counterclockwise" : "Clockwise"} landmarks</strong>
         {loop.map((mark, i) => <span key={mark.name}><b>{i + 1}</b> {mark.name}</span>)}
       </output>}
-      {!idlePrompt && !loop && <output className="gps-status" data-trails={trails.length ? "true" : undefined}>
+      {reference && selected && <div className="gps-status city-reference-key" role="group" aria-label="Street comparison">
+        <select value={selected.name} aria-label="Zoom to a street" onChange={e => compareStreets(e.target.value)}>
+          <option value="">Streets + bridge</option>
+          <option value="district">Barrio Logan</option>
+          {referenceNames.map(name => <option key={name}>{name}</option>)}
+        </select>
+        <span><b>Installed pavement</b> <b>2025 Census</b> Dashed lines may be missing in game.</span>
+      </div>}
+      {!idlePrompt && !loop && !reference && <output className="gps-status" data-trails={trails.length ? "true" : undefined}>
         {notice || (trial && summitReadout(trial)) || (timing && lapReadout(lapReading,timing.gates.length)) ||
           (!map
             ? "MAP UNAVAILABLE"

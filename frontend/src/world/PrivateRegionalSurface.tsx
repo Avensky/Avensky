@@ -1,3 +1,4 @@
+import { createRegionalHorizon } from "./regionalHorizon";
 import { bayColors } from "./bayColors";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { admittedSurfaces } from "../reviews/driveFrame";
@@ -33,6 +34,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
     };
   }, [get, manifest]);
   const group = useRef<Group>(null);
+  const horizon = useRef<ReturnType<typeof createRegionalHorizon> | null>(null);
   const cameraPosition = useRef(new Vector3());
   const update = useRef<((x: number, z: number) => void) | null>(null);
   useEffect(() => {
@@ -58,6 +60,11 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
       root.add(...meshes);
       loaded.set(key, meshes);
     });
+    const mountains = usesCoastalFrame(manifest) ? createRegionalHorizon() : null;
+    if (mountains) {
+      root.add(mountains.mesh);
+      horizon.current = mountains;
+    }
     readyRef.current = road.ready;
     let lastUpdate = -Infinity;
     update.current = (x, z) => {
@@ -69,13 +76,19 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
     return () => {
       readyRef.current = null;
       update.current = null;
+      if (mountains) {
+        horizon.current = null;
+        root.remove(mountains.mesh);
+        mountains.dispose();
+      }
       life.abort();
       materials.forEach(material => material.dispose());
     };
   }, [manifest, readyRef]);
-  useFrame(({camera}) => {
+  useFrame(({camera, scene}, delta) => {
     const p = camera.getWorldPosition(cameraPosition.current);
     update.current?.(p.x, p.z);
+    horizon.current?.update(p, scene.fog, delta);
   });
   return <group ref={group} name="reviewed-regional-surface" />;
 }
