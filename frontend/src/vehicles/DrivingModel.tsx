@@ -1,5 +1,5 @@
 import { drivingTransfer } from "../assets/fleetTransfer.ts";
-import { TransferModel, clearTransfer } from "./TransferModel.tsx";
+import { TransferModel } from "./TransferModel.tsx";
 import type { ReactNode } from "react";
 import type { Group } from "three";
 import { drivingModelUrl } from "./drivingModelUrl.ts";
@@ -26,7 +26,7 @@ export function DrivingModel({ vehicle, children }: { vehicle: Vehicle; children
     <LoadedModel url={url}>{children}</LoadedModel>
   </AssetBoundary>;
   if (!transfer) return model;
-  return <AssetBoundary resetKey={transfer.pin.url} fallback={model} onError={() => clearTransfer(transfer)}>
+  return <AssetBoundary resetKey={transfer.pin.url} fallback={model} onError={() => TransferModel.clear(transfer)}>
     <TransferModel spec={transfer}>{children}</TransferModel>
   </AssetBoundary>;
 }

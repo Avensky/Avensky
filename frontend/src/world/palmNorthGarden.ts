@@ -270,9 +270,9 @@ export function palmNorthGarden() {
   for (const [l,r,a,b] of [[7109,7135,14577,14643],[7118,7135,14680,14704],
     [7023,7041,14601,14643],[7023,7040,14680,14702]]) {
     for (let z=a; z<b; z+=5.1) for (let x=l; x<r; x+=5.2) {
-      const u=x+1.9*random(), v=z+1.6*random();
-      if (random()<.48) ground(u,v,1.75,p=>bush(p,.82+.61*random(),random()<.58));
-      else if (random()<.48) ground(u,v,1.1,p=>agave(p,.68+random()*.42));
+      const u=x+1.9*random(), v=z+1.6*random(), planting=random();
+      if (planting<.48) ground(u,v,1.75,p=>bush(p,.82+.61*random(),random()<.58));
+      else if (planting<.73) ground(u,v,1.1,p=>agave(p,.68+random()*.42));
       else ground(u,v,.65,p=>tuft(p,.6));
     }
   }
