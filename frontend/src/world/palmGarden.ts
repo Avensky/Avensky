@@ -18,11 +18,9 @@ function sample(rows: number[][], x: number, col: number) {
   return a[col] + (b[col] - a[col]) * (x - a[0]) / (b[0] - a[0]);
 }
 
-// Produce the same landscape in Free Drive, the road camera and the guided
-// drive. The admitted crossing stream owns these geometries until eviction.
-export function palmGarden(profile: Profile = plan as Profile): Layer[] {
-  const { bike, stations: edges } = profile;
-  if (!bike || !edges || bike.length < 2 || edges.length < 2) return [];
+// A crossing and its approach vegetation each own one batch per regional
+// material. A private seed keeps their placement independent of load order.
+export function gardenBrush(seed: number) {
   const batches = new Map<number, number[]>();
   function tri(color: number, a: Point, b: Point, c: Point) {
     let data = batches.get(color);
@@ -33,7 +31,6 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
     tri(color, a, b, c);
     tri(color, a, c, d);
   }
-  let seed = 7541;
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
@@ -156,6 +153,24 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
     }
   }
 
+  function finish(): Layer[] {
+    return [...batches].map(([layer, vertices]) => {
+      const geometry = new BufferGeometry();
+      geometry.setAttribute("position",new Float32BufferAttribute(vertices,3));
+      geometry.computeVertexNormals();
+      geometry.computeBoundingSphere();
+      return { layer, geometry };
+    });
+  }
+  return { tri, quad, random, mound, palm, tree, bush, agave, finish };
+}
+
+// Produce the same landscape in Free Drive, the road camera and the guided
+// drive. The admitted crossing stream owns these geometries until eviction.
+export function palmGarden(profile: Profile = plan as Profile): Layer[] {
+  const { bike, stations: edges } = profile;
+  if (!bike || !edges || bike.length < 2 || edges.length < 2) return [];
+  const { quad, random, mound, palm, tree, bush, agave, finish } = gardenBrush(7541);
   const northZ = (x: number) => sample(edges,x,3);
   const southZ = (x: number) => sample(edges,x,4);
   const edgeY = (x: number, north: boolean) => sample(edges,x,1)
@@ -164,6 +179,7 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
   const pathZ = (x: number) => sample(bike,x,2);
   const west = bike[0][0], east = bike[bike.length-1][0];
   const bridgeStart = 7015.635, bridgeEnd = 7128;
+  const approaches=[[west,bridgeStart],[bridgeEnd,7139],[7181,east]];
 
   // Width is measured along Z just as it is on the native top faces.
   // Asphalt dips under the ramp before the jointed concrete crossing.
@@ -171,16 +187,19 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
   function stripe(color: number, a: number, b: number, l: number, r: number, h: number) {
     quad(color,path(a,l,h),path(a,r,h),path(b,r,h),path(b,l,h));
   }
-  for (let i=1; i<bike.length; ++i) {
-    const a=bike[i-1][0], b=bike[i][0];
+  const segments = [...new Set([...bike.map(row=>row[0]),7139,7181])].sort((a,b)=>a-b);
+  for (let i=1; i<segments.length; ++i) {
+    const a=segments[i-1], b=segments[i];
     const paved = a < bridgeStart;
+    // palmNorthGarden paints the green crossing directly on the exit.
+    if (a>=7139 && b<=7181) continue;
     stripe(paved ? asphalt : sand, a,b,-1.5,1.5,0);
     for (const d of [-1.43,1.43]) stripe(paved ? white : stone,a,b,d-.045,d+.045,.012);
     if (!paved) for (let x=a; x<b-.05; x+=3.5) stripe(stone,x,x+.022,-1.5,1.5,.009);
     for (let x=a; x<b; x+=6) stripe(paved ? gold : asphalt,x,Math.min(x+1.8,b),-.04,.04,.016);
   }
   // A bicycle stencil drawn in local path coordinates, including both rims.
-  for (const x of [6949,6989,7054,7142]) {
+  for (const x of [6949,6989,7054,7134]) {
     const ink = x < bridgeStart ? white : asphalt;
     function line(a: number, b: number, c: number, d: number) {
       const scale = .033 / Math.hypot(c-a,d-b), u=(d-b)*scale, v=(a-c)*scale;
@@ -218,7 +237,7 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
   function wall(a: Point, b: Point) {
     quad(stone,a,b,[b[0],1.45,b[2]],[a[0],1.45,a[2]]);
   }
-  for (const [begin,end] of [[west,bridgeStart],[bridgeEnd,east]]) {
+  for (const [begin,end] of approaches) {
     for (const north of [true,false]) {
       const rows=[begin,end,...[...bike,...edges].map(row=>row[0]).filter(x=>x>begin && x<end)];
       for (let x=begin+2; x<end-.01; x+=2) if (rows.every(v=>Math.abs(v-x)>.05)) rows.push(x);
@@ -232,6 +251,7 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
         // Wing walls close the slopes into the two bridge abutments.
         for (const edge of [a,b]) {
           if (edge[0][0]!==begin && edge[0][0]!==end) continue;
+          if (edge[0][0]===7139 || edge[0][0]===7181) continue;
           for (let j=1; j<edge.length; ++j) wall(edge[j-1],edge[j]);
         }
       }
@@ -248,15 +268,15 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
     const z = southZ(x), y = edgeY(x,false)-.018;
     return [x,y+(pathY(x)-.018-y)*t,z+(pathZ(x)-1.5-z)*t];
   }
-  for (const [lo,hi] of [[west,bridgeStart],[bridgeEnd,east]]) {
+  for (const [lo,hi] of approaches) {
     const rows = [...new Set([lo,hi,...[...bike,...edges].map(r=>r[0]).filter(x=>x>lo && x<hi)])]
       .sort((a,b)=>a-b);
     for (let i=1; i<rows.length; ++i) {
       const a=rows[i-1], b=rows[i];
       quad(stone,strip(a,0),strip(a,1),strip(b,1),strip(b,0));
     }
-    wall(strip(lo,0),strip(lo,1));
-    wall(strip(hi,0),strip(hi,1));
+    if (lo!==7181) wall(strip(lo,0),strip(lo,1));
+    if (hi!==7139) wall(strip(hi,0),strip(hi,1));
   }
   for (const [x,h] of [[6957,7.7],[6962,10.5],[6975,8.8],[6980,6.9]]) {
     palm(strip(x,.53),h);
@@ -272,21 +292,19 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
   // fronds end above the gravel, leaving the trail and both road edges open.
   for (const [x,d,h] of [[6940,4.4,10],[6946,7.6,8.1],[6952,3.9,11.7],
     [6964,4.4,8.6],[6978,3.8,10.3],[6985,8.8,9.4],[6996,4.3,11.2],
-    [7136,4,8.5],[7156,4.7,9.7],[7180,5.6,8.7]]) palm(bank(x,true,d),h);
-  for (const [x,d,h] of [[6941,4.3,8.3],[6947,4.5,9.9],[6953,6.3,7.1],
-    [6961,4.4,8.7],[6967,4.1,6],[7135,4,9.2],[7144,5.7,7.8],[7165,4.6,10.5]]) {
+    [7133,4,8.5],[7189,5.6,8.7]]) palm(bank(x,true,d),h);
+  for (const [x,d,h] of [[7133,4,9.2],[7188,4.6,10.5]]) {
     palm(bank(x,false,d),h);
   }
   for (const [x,d,h] of [[6957,8,6.4],[6969,7.1,8],[6989,6,6.4],[7005,8,8.4],
-    [7144,6,7.8],[7169,7,6.2]]) tree(bank(x,true,d),h);
-  for (const [x,d,h] of [[6939,8,6.2],[6955,5.5,6.3],[6974,6,5.4],
-    [6984,6,5.8],[7153,6,7.8]]) tree(bank(x,false,d),h);
+    [7198,7,6.2]]) tree(bank(x,true,d),h);
+  for (const [x,d,h] of [[7203,6,7.8]]) tree(bank(x,false,d),h);
   for (const north of [true,false]) {
-    for (const [a,b] of [[west+2,bridgeStart-1.5],[bridgeEnd+2,7188]]) {
+    for (const [a,b] of [[west+2,bridgeStart-1.5],[bridgeEnd+2,7134],[7187,7212]]) {
       for (let x=a; x<b; x+=2.5+random()*1.7) {
         bush(bank(x,north,1.8+random()*.95),.74+random()*.76,random()<.58);
         if (random()<.6) agave(bank(x+1.17,north,1.28),.49+random()*.58);
-        if (random()<.64) bush(bank(x,north,7.1+random()*2.5),1.2+random()*.82,false);
+        if ((north || x>7001) && random()<.64) bush(bank(x,north,7.1+random()*2.5),1.2+random()*.82,false);
       }
     }
   }
@@ -380,11 +398,5 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
     }
   }
 
-  return [...batches].map(([layer, vertices]) => {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute("position",new Float32BufferAttribute(vertices,3));
-    geometry.computeVertexNormals();
-    geometry.computeBoundingSphere();
-    return { layer, geometry };
-  });
+  return finish();
 }
