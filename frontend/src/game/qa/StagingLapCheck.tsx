@@ -71,6 +71,7 @@ function Measurements({ report }: { report: LapReport }) {
 }
 
 function RoomDetails({ room }: { room: StagingRoomStatus }) {
+  const p = room.pavement;
   const matchingMain = room.regionalWorldId !== null && room.mainWorldId === room.regionalWorldId;
   return <div>
     <p>Active character <strong>{room.activeCharacterName ?? "unavailable"}</strong> · Game Master {room.gameMaster ? "yes" : "no"}</p>
@@ -83,6 +84,15 @@ function RoomDetails({ room }: { room: StagingRoomStatus }) {
       : room.mainWorldId !== null ? <p>A different main world is already selected.</p>
       : !room.gameMaster ? <p>The staging Game Master must select the regional Free Drive room before this drive can start.</p>
       : !room.eligible ? <p>The signed-in character or regional listing is unavailable for selection.</p> : null}
+    {p && <section aria-label="Installed road coverage">
+      <h3>Installed road coverage</h3>
+      <p role="status">{p.covered}/{p.total} areas with pavement · {p.joined}/{p.total} connected legs · {p.step} m cells</p>
+      {!!p.missing.length && <p>Missing pavement near {p.missing.join(", ")}.</p>}
+      {!!p.gaps.length && <p>Gaps between nearest samples on {p.gaps.join(" · ")}.</p>}
+      <p>The overhead map combines road levels. Check ramp connections, paint and tire contact in Free Drive.</p>
+      {p.widths.map((line,i) => <p key={i}>{line}</p>)}
+      <details><summary>Installed revision</summary><pre>{JSON.stringify(p.identity,null,2)}</pre></details>
+    </section>}
   </div>;
 }
 
@@ -92,7 +102,7 @@ export default function StagingLapCheck() {
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
   const [room, setRoom] = useState<StagingRoomStatus | null>(null);
-  const [roomTask, setRoomTask] = useState<"checking" | "selecting" | null>(null);
+  const [roomTask, setRoomTask] = useState<"checking" | "selecting" | "pavement" | null>(null);
   const [roomError, setRoomError] = useState("");
   const [progress, setProgress] = useState<LapReport | null>(null);
   const [history, setHistory] = useState<LapReport[]>(savedReports);
@@ -114,15 +124,15 @@ export default function StagingLapCheck() {
     try { sessionStorage.setItem(journalKey, JSON.stringify(next)); } catch { /* Current page still has the report. */ }
   }
 
-  async function checkRoom(expectedWorldId?: number) {
+  async function checkRoom(expectedWorldId?: number, checkPavement = false) {
     if (owner.current) return;
     const task = new AbortController();
     owner.current = task;
-    setRoomTask(expectedWorldId === undefined ? "checking" : "selecting");
+    setRoomTask(checkPavement ? "pavement" : expectedWorldId === undefined ? "checking" : "selecting");
     setRoomError("");
     setRoom(null);
     try {
-      setRoom(await inspectStagingWorld({ signal: task.signal, expectedWorldId }));
+      setRoom(await inspectStagingWorld({ signal: task.signal, expectedWorldId, checkPavement }));
     } catch (reason) {
       setRoomError(reason instanceof Error ? reason.message : "Could not check the staging room.");
     } finally {
@@ -167,7 +177,9 @@ export default function StagingLapCheck() {
       <section aria-label="Staging room">
         <h2>Staging room</h2>
         <button type="button" disabled={running || roomTask !== null} onClick={() => void checkRoom()}>Check room status</button>
-        {roomTask && <p role="status">{roomTask === "checking" ? "Checking the signed-in room…" : "Verifying the main world selection…"}</p>}
+        <button type="button" disabled={running || roomTask !== null} onClick={() => void checkRoom(undefined,true)}>Check installed pavement</button>
+        <p>The pavement check joins Free Drive briefly without spawning a car.</p>
+        {roomTask && <p role="status">{roomTask === "pavement" ? "Checking installed roads…" : roomTask === "checking" ? "Checking the signed-in room…" : "Verifying the main world selection…"}</p>}
         {roomError && <p role="alert">{roomError}</p>}
         {room && <RoomDetails room={room} />}
         {room?.eligible && room.regionalWorldId !== null && <button type="button" disabled={running || roomTask !== null}

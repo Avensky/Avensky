@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  bayView, districtLabels, loganRevision, departureName, admittedCityChart, cityFit, cityScale, cityFreeDrive, closestStops, decodeCityChart, installedStops, relativePosition, residentialPins,
+  bayLoopOrder, bayLoopView, bayView, districtLabels, loganRevision, departureName, admittedCityChart, cityFit, cityScale, cityFreeDrive, closestStops, decodeCityChart, installedStops, relativePosition, residentialPins,
 } from "../src/ui/Minimap/cityChart.ts";
 
 test("Free Drive opens the city map without revealing other modes", () => {
@@ -145,5 +145,39 @@ test("Bay map gives context to the real start without inventing street links or 
       assert.ok(Math.abs(p.x - focus.x) * 2 < focus.range * Math.max(1,aspect));
       assert.ok(Math.abs(p.z - focus.z) * 2 < focus.range / Math.min(1,aspect));
     }
+  }
+});
+
+test("Bay Loop fits both orientations and numbers only supplied pavement in the current installation", () => {
+  const spans = "822,1482,1;3602,2750,1;7322,2825,1;7322,2020,1;5245,1270,1;4000,795,1;1125,-425,1;1387,503,1;";
+  const reply = { world_id: 7, main_world_id: 7, map: "binational_practice", map_revision: loganRevision,
+    profile_id: "driver", native: {source: "regional_mixed", halted: false}, road_overview: [2, spans] };
+  const chart = admittedCityChart(reply, 7, loganRevision);
+  const forward = bayLoopOrder(chart.bay, false), back = bayLoopOrder(chart.bay, true);
+  assert.deepEqual(forward.map(p => p.name), ["Barrio Logan", "I-5 South", "Palm Ave West",
+    "Imperial Beach", "Coronado Cays", "Silver Strand", "Orange / Fourth", "Coronado Bridge"]);
+  assert.deepEqual(back.map(p => p.name), ["Barrio Logan", "Coronado Bridge", "Pomona / Third",
+    "Silver Strand", "Coronado Cays", "Imperial Beach", "Palm Ave East", "I-5 North"]);
+  assert.equal(back[1].pavement, forward[7].pavement);
+  for (const district of forward) {
+    assert.equal(district.pavement, "M" + (district.x - 1) + " " + district.z + "h2");
+    assert.ok(chart.strips.some(strip => strip.d.includes(district.pavement)));
+  }
+  for (const [w,h] of [[320,460],[375,170],[640,246],[1240,700]]) {
+    const fit = bayLoopView(forward, w/h), unit = fit.range / Math.min(w,h);
+    for (const p of forward) {
+      assert.ok(Math.abs((p.x - fit.x) / unit + p.dx) + 11 < w/2);
+      assert.ok(Math.abs((p.z - fit.z) / unit + p.dy) + 11 < h/2);
+      for (const other of forward) if (p !== other) {
+        const dx = (p.x - other.x) / unit + p.dx - other.dx;
+        const dy = (p.z - other.z) / unit + p.dy - other.dy;
+        assert.ok(Math.hypot(dx, dy) >= 22, p.name + " overlaps " + other.name);
+      }
+    }
+  }
+  for (const patch of [{main_world_id:8}, {profile_id:null}, {map_revision:"other"},
+    {road_overview:[2, spans.replace("7322,2020,1;", "")]},
+    {road_overview:[2, spans.replace("1387,503,1;", "")]}]) {
+    assert.equal(admittedCityChart({...reply, ...patch}, 7, patch.map_revision ?? loganRevision).bay, undefined);
   }
 });

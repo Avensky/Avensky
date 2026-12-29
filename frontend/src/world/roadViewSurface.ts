@@ -72,7 +72,7 @@ export function streamRoadSectors(
     if (!base) return;
     const paintKey = paintBySector.get(key);
     const paint = paintKey ? raw.get(paintKey) : undefined;
-    const layers = await prepare(base, paint);
+    const layers = await prepare(base, paint, usesCoastalFrame(manifest));
     // A later, complete overlay can win the race against the base. An evicted
     // sector can also be requested again with a fresh copy of its base bytes.
     if (signal.aborted || !wanted.has(key) || raw.get(key) !== base

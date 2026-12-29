@@ -57,9 +57,20 @@ export interface StagingRoomStatus {
   mode: string | null;
   eligible: boolean;
   selected: boolean;
+  pavement?: {
+    step: number;
+    total: number;
+    covered: number;
+    joined: number;
+    missing: string[];
+    gaps: string[];
+    widths: string[];
+    identity: { manifest: string; collision: string; mapRevision: string; worldId: number };
+  };
 }
 
 export function inspectStagingWorld(options: {
   signal: AbortSignal;
   expectedWorldId?: number;
+  checkPavement?: boolean;
 }): Promise<StagingRoomStatus>;

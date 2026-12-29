@@ -96,6 +96,9 @@ export function buildBaySector(sections: BaySection[], ground: Mesh) {
         !["road", "bank", "span"].includes(structure)) throw Error("Missing or ambiguous road ownership.");
     if (structure !== "span" && !indices.length) throw Error("Supply ground for land roads and approaches.");
     ids.add(id);
+    if (section.controls !== undefined && structure !== "road") {
+      throw Error("Street approaches need an at-grade road.");
+    }
     const { objects, lanes, endStation } = generateBayRoad(section);
     const spec = bayLaneProfiles[profile];
     if (section.availableWidths) {
@@ -109,12 +112,16 @@ export function buildBaySector(sections: BaySection[], ground: Mesh) {
         }
       }
     }
+    // Keep editable signs and light poles in the layout inventory. Their
+    // parts are never drive surfaces or terrain-grid paint triangles.
+    const fixtures: LayoutObject[] = [];
     for (const item of objects) {
+      if (!item.terrain) { fixtures.push(item); continue; }
       if (item.solid) validateSupport(item, ground, structure === "span");
       const target = item.solid ? roads : item.color === "#e4b638" ? yellow : white;
       writeMesh(target, item);
     }
-    return { id, source, profile, structure, lanes, endStation };
+    return { id, source, profile, structure, lanes, endStation, ...(fixtures.length ? { fixtures } : {}) };
   });
   return {
     inventory, roadTriangles: roads,

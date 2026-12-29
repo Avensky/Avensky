@@ -1,3 +1,4 @@
+import {coastTrials,isCoastTrial} from '../src/vehicles/coastTrials.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
@@ -8,14 +9,17 @@ import {needsProjection,projectShowroomModel} from '../src/game/preview/showroom
 import {disposeVehicleAsset} from '../src/game/preview/disposeVehicleAsset.ts';
 
 
-test('every fleet entry has a portrait and a dimensionally fitted preview without loading external art',()=>{
+test('all previews are dimensionally fitted and only static portraits ship in the public directory',()=>{
   const folder = new URL('../public/images/fleet/',import.meta.url);
   const portraits = readdirSync(folder).map(name => name.replace(/\.webp$/, ''));
   assert.equal(portraits.length,48);
-  assert.deepEqual([...portraits].sort(),stagingTestVehicles.map(v=>v.id).sort());
+  assert.deepEqual([...portraits].sort(),stagingTestVehicles.filter(v=>!isCoastTrial(v.id)).map(v=>v.id).sort());
+  assert.deepEqual(stagingTestVehicles.filter(v=>isCoastTrial(v.id)).map(v=>v.id),coastTrials);
   for (const vehicle of stagingTestVehicles) {
-    const data = readFileSync(new URL(vehicle.id+'.webp',folder));
-    assert.equal(data.toString('ascii',8,12),'WEBP');
+    if (!isCoastTrial(vehicle.id)) {
+      const data = readFileSync(new URL(vehicle.id+'.webp',folder));
+      assert.equal(data.toString('ascii',8,12),'WEBP');
+    }
     const model=fleetMiniature(vehicle);
     const size=new Box3().setFromObject(model).getSize(new Vector3()).toArray();
     size.forEach((n,i)=>assert.ok(n>0 && Math.abs(n-vehicle.dimensions[i])<.0001,vehicle.id));

@@ -44,7 +44,7 @@ test("world entry waits for the complete local presentation and recovers bounded
     const load = path => vite.ssrLoadModule(`/src/${path}`);
     const { default: Cameras } = await load("effects/Cameras.tsx");
     const { FirstFrameReady, WorldEntryReadinessDeadline } = await load("game/modes/tools/FirstFrameReady.ts");
-    const { captureWorldEntryTarget } = await load("game/modes/tools/worldEntryReadiness.ts");
+    const { captureWorldEntryTarget, bindPrivateSurfaceEntry } = await load("game/modes/tools/worldEntryReadiness.ts");
     const { VehiclePresentation } = await load("vehicles/VehicleReadiness.tsx");
     const { publishDriverEye } = await load("vehicles/drivers/driverEye.ts");
     const { ModeLoadingScreen } = await load("game/ModeLoadingScreen.tsx");
@@ -69,14 +69,17 @@ test("world entry waits for the complete local presentation and recovers bounded
       gl: { domElement: canvas, render() {}, setSize() {}, setPixelRatio() {}, getPixelRatio: () => 1 } });
     loadingRoot = createDOMRoot(document.getElementById("loading"));
     await act(async () => loadingRoot.render(h(ModeLoadingScreen)));
-    const begin = async ({ mode = "sandbox", camera = "FIRST_PERSON", occupied = true, hasBody = true, walkable = false, inspection = false, editorView = "chase", scoped = false } = {}) => {
+    const begin = async ({ mode = "sandbox", camera = "FIRST_PERSON", occupied = true, hasBody = true, walkable = false, inspection = false, editorView = "chase", scoped = false, regional = false } = {}) => {
       generation++;
+      const mapId = regional ? "binational_practice" : "harbor_gate";
       entity = { ...body, driver: occupied ? body.driver : undefined };
       await act(async () => {
-        social.setState({ view: { profile, worlds: [{ id: 7, map: "harbor_gate", walkable }],
+        social.setState({ view: { profile, worlds: [{ id: 7, map: mapId, walkable }],
+          ...(regional ? { main_world_id: 7, regional_world_id: 7 } : {}),
           alpha: { active: { world_id: 7, mode, hero: "brz" } } } });
-        network.setState({ connected: true, playerId: "driver", room_id: 7, worldMap: "harbor_gate", snapshot: hasBody ? { tick: generation, entities: [entity] } : null });
-        world.setState({ map: { map_id: "harbor_gate", cell: [100, 100],
+        network.setState({ connected: true, playerId: "driver", room_id: 7, worldMap: mapId, snapshot: hasBody ? { tick: generation, entities: [entity] } : null });
+        world.setState({ map: { map_id: mapId, cell: [100, 100],
+          ...(regional ? { combat_world_id: 7, map_revision: "a".repeat(64) } : {}),
           layout: { kind: "fixed_grid", origin: [0, 0] }, surface: { road_y: 0 }, collider_chunks: [] } });
         game.setState({ camera, editor: inspection });
         debug.setState({ interpolationEnabled: false });
@@ -125,6 +128,55 @@ test("world entry waits for the complete local presentation and recovers bounded
       const expected = new THREE.Vector3(body.position[0] + eye[0], body.position[1] + eye[1] - .8, body.position[2] + eye[2]);
       assert(store.getState().camera.position.distanceTo(expected) < 1e-6, "the first revealed camera must use the calibrated seat");
       await paint(); assert.equal(ui.getState().isModeLoading, false);
+    });
+
+    await t.test("private 3D entry checks the current car sector again before uncovering the cockpit", async () => {
+      await begin({ regional: true }); await render({ calibrated: true });
+      const scene = store.getState().scene, map = world.getState().map;
+      const stale = bindPrivateSurfaceEntry(scene, { ...map }, () => true);
+      await frames(); await paint(); assertCovered();
+      let loaded = false, checked;
+      const release = bindPrivateSurfaceEntry(scene, map, (x, z) => {
+        checked = [x, z];
+        return loaded;
+      });
+      stale();
+      try {
+        await frames(); await paint(); assertCovered();
+        assert.deepEqual(checked, [body.position[0], body.position[2]]);
+        loaded = true; await frames();
+        loaded = false; await paint(); assertCovered();
+        loaded = true; await frames(); assertCovered();
+        await paint(); assert.equal(ui.getState().isModeLoading, false);
+      } finally { release(); }
+    });
+
+    await t.test("private walking recovery checks the actor's feet instead of the parked car", async () => {
+      await begin({ regional: true, occupied: false, walkable: true });
+      const feet = [-55, .43, -268];
+      await act(async () => hub.setState({ world: 7, tick: 1, actors: {
+        driver: { id: "driver", feet, yaw: .3, speed: 0, grounded: true },
+      } }));
+      await render({ full: false });
+      const release = bindPrivateSurfaceEntry(store.getState().scene, world.getState().map,
+        (x, z) => x === feet[0] && z === feet[2]);
+      try {
+        await frames(); await paint();
+        assert.equal(ui.getState().isModeLoading, false);
+      } finally { release(); }
+    });
+
+    await t.test("a stalled road returns to retry and an unmounted stream cannot hold the next entry", async () => {
+      await begin({ regional: true }); await render({ calibrated: true });
+      const release = bindPrivateSurfaceEntry(store.getState().scene, world.getState().map, () => false);
+      try {
+        await frames(); await paint(); assertCovered();
+        await act(async () => [...deadlines.values()].at(-1)());
+        assert.equal(ui.getState().screen, "main");
+        assert.match(ui.getState().mainWorldError, /world.*could not finish loading/);
+      } finally { release(); }
+      await begin({ regional: true }); await render({ calibrated: true }); await frames(); await paint();
+      assert.equal(ui.getState().isModeLoading, false);
     });
 
     await t.test("a mounted car cannot release a default camera at the origin", async () => {

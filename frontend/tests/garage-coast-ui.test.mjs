@@ -27,13 +27,12 @@ test('BRZ Body kits opens each installed Coast car and returns without saving a 
       define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id:'fixture',paths})},
       optimizeDeps:{noDiscovery:true, include:[]}, server:{middlewareMode:true, hmr:false, ws:false, watch:null}});
     const load = path => server.ssrLoadModule('/src/' + path);
-    // Supply only a pair of test registrations for this isolated garage.
     const {stagingTestVehicles}=await load('vehicles/stagingTestVehicles.ts');
-    const sample=stagingTestVehicles.find(car=>car.id==='stage-supra-1998');
-    for(const id of ids) {
-      if(!stagingTestVehicles.some(car=>car.id===id))stagingTestVehicles.push({
-        ...sample,id,label:id,wheels:[],url:'/models/vehicles/land/sports-cars/'+id.slice(6)+'/model.glb'
-      });
+    for (const id of ids) {
+      const car=stagingTestVehicles.find(row=>row.id===id);
+      assert.equal(car?.fleetGroup,'car');
+      assert.ok(paths[car.url]);
+      assert.deepEqual(car.wheels,[]);
     }
     const client = await load('net/socialClient.ts');
     const requests = [];

@@ -1,4 +1,4 @@
-import { loganRevision, departureName, districtLabels, bayView, cityFit, cityScale, cityFreeDrive, closestStops, relativePosition, type CityPoint, type CityStop } from "./cityChart";
+import { bayLoopOrder, bayLoopView, loganRevision, departureName, districtLabels, bayView, cityFit, cityScale, cityFreeDrive, closestStops, relativePosition, type CityPoint, type CityStop } from "./cityChart";
 import { projectMinimapContact } from "./minimapContacts";
 import { useCityChart } from "./cityChartStore";
 import { armSummitTrial, leaveSummitTrial, summitReadout, useSummitTrial } from "./summitTrialSession";
@@ -111,7 +111,7 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
   const viewport = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const aspect = size.height > 0 ? size.width / size.height : 1;
-  const [pan, setPan] = useState<{ x: number; z: number } | "follow" | "city" | null>(null);
+  const [pan, setPan] = useState<{ x: number; z: number } | "follow" | "city" | "loop" | null>(null);
   useEffect(() => {
     if (!phoneMap || !viewport.current || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(([{ contentRect: { width, height } }]) => {
@@ -160,6 +160,10 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
   const city = useMotionView(s => cityFreeDrive(map?.map_id, !!s.snapshot?.match_state));
   const plan = useCityChart(s => city && s.view?.world === map?.combat_world_id && s.view?.revision === map?.map_revision ? s.view : null);
   const streets = plan?.streets;
+  const [guide, setGuide] = useState<{ chart: NonNullable<typeof streets>; reverse: boolean } | null>(null);
+  const inBay = phoneMap && !!streets && plan?.revision === loganRevision;
+  const loop = inBay && streets?.bay && guide && guide.chart === streets ? bayLoopOrder(streets.bay, guide.reverse) : null;
+  const loopFit = loop && pan === "loop" ? bayLoopView(loop, aspect) : null;
   const gate=map?.map_id==="harbor_gate";
   const dispatch = useMotionView(s => map?.map_id === "harbor_loop" && map.land_tornado === true && !s.snapshot?.match_state);
   const harbor = gate || isHarbor(map?.map_id)?map?.authored_layout:undefined;
@@ -272,11 +276,11 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
   }, [showCircuit,circuit,circular,harbor,trialCourse,activeService,activeTrail,activePlace,directions,trails,x,z]);
   // The M map opens on the whole installation, including a late chart response.
   // A manual pan, place or zoom takes ownership until Full map is pressed.
-  const fullCity = phoneMap && !!streets && (pan === "city" || (pan === null && !overview));
-  const range = fullCity && streets ? cityFit(streets.width, streets.depth, aspect)
+  const fullCity = phoneMap && !!streets && (pan === "city" || (pan === "loop" && !loop) || (pan === null && !overview));
+  const range = loopFit ? loopFit.range : fullCity && streets ? cityFit(streets.width, streets.depth, aspect)
       : overview ? lapRange ?? overview.range : driverRange,
     setRange = overview ? setLapRange : setDriverRange,
-    center = fullCity ? streets : pan === "follow" || pan === "city" ? null : pan ?? overview,
+    center = fullCity ? streets : pan === "loop" ? loopFit : pan === "follow" || pan === "city" ? null : pan ?? overview,
     px = center?.x ?? (harbor && !circular && !phoneMap ? 0 : x ?? 0),
     pz = center?.z ?? (harbor && !circular && !phoneMap ? 0 : z ?? 0),
     span = range * Math.max(1, aspect),
@@ -286,9 +290,8 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
     cx = Math.floor(px / cell),
     cz = Math.floor(pz / cell);
   const mapUnit = size.width > 0 ? span / size.width : range / 390;
-  const inBay = phoneMap && !!streets && plan?.revision === loganRevision;
   const startName = inBay && plan ? departureName(plan.start, plan.homes) : "";
-  const labels = inBay && plan ? districtLabels(plan.revision, {x:px, z:pz},
+  const labels = !loop && inBay && plan ? districtLabels(plan.revision, {x:px, z:pz},
     size.width, size.height, mapUnit, plan.homes, plan.start,
     x === null || z === null ? null : {x,z}, plan.stops.find(s => s.placeId === "point-loma-start")) : [];
   const scaleBar = phoneMap && streets && size.width > 0 ? cityScale(mapUnit, size.width, mile) : null;
@@ -302,14 +305,14 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
     [graph, cx, cz, cell, extent],
   );
   function showPosition(point: CityPoint | "follow", distance = 600) {
-    setPan(point); setRange(distance); setNotice("");
+    setGuide(null); setPan(point); setRange(distance); setNotice("");
   }
   function zoom(factor: number, anchor?: CityPoint) {
     const maximum = phoneMap ? Math.max(12800, overview?.range ?? 0, streets?.range ?? 0) : 1600;
     const next = factor < 1 ? Math.max(150, range * factor) : Math.min(maximum, range * factor);
     if (anchor) {
       setPan({ x: anchor.x + (px - anchor.x) * next / range, z: anchor.z + (pz - anchor.z) * next / range });
-    } else if (fullCity) setPan({ x: px, z: pz });
+    } else if (fullCity || loopFit) setPan({ x: px, z: pz });
     else if (phoneMap && plan && !streets && pan === null && !overview) setPan("follow");
     setRange(next);
   }
@@ -340,6 +343,10 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
     if(!map||key!==tacticalSession())return;
     if(!Number.isFinite(point.x)||!Number.isFinite(point.z))return;
     if(tacticalMap&&!tacticalInputAllowed())return;
+    if (loop) {
+      setGuide(null);
+      if (loopFit) { setRange(range); setPan({ x: px, z: pz }); }
+    }
     if (cityStops.length) {
       const closest = closestStops(cityStops, point)[0];
       if (Math.hypot(point.x - closest.x, point.z - closest.z) < Math.max(12 * mapUnit, range * .015)) {
@@ -388,7 +395,7 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
             const matrix = e.currentTarget.getScreenCTM();
             if (!matrix) return;
             const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
-            if (fullCity) setRange(range);
+            if (fullCity || loopFit) setRange(range);
             setPan({ x: px + p.point.x - point.x, z: pz + p.point.z - point.y });
           }}
           onPointerCancel={()=>{press.current=null;}}
@@ -407,6 +414,10 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
             strokeWidth={Math.max(streets.step + .4, phoneMap ? mapUnit * 1.5 : range / (circular ? 105 : 450))}>
             {streets.strips.map(strip => strip.z <= pz + depth / 2 && strip.z + 1000 + streets.step >= pz - depth / 2
               ? <path key={strip.z} d={strip.d}/> : null)}
+          </g>}
+          {loop && streets && <g aria-label="Bay Loop district pavement" pointerEvents="none"
+            fill="none" stroke="#ffd07a" strokeWidth={Math.max(streets.step + .4, mapUnit * 1.5)}>
+            {loop.map(mark => <path key={mark.name} d={mark.pavement} />)}
           </g>}
           <RoadLayer roads={visibleRoads} />
           {harbor && !gate && <HarborChart layout={harbor} range={range}/>}
@@ -473,15 +484,24 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
               <title>{home.name} garage</title>
               <path d="M-6 -1L0 -6L6 -1V5H-6Z" fill="#76dfb8" stroke="#102630" strokeWidth="1.2"/>
               <rect x="-3" y="0" width="6" height="4" fill="#102630"/>
-              {!circular && <text x="0" y="-10" textAnchor="middle" fontSize="9" fill="white"
+              {!circular && !loop && <text x="0" y="-10" textAnchor="middle" fontSize="9" fill="white"
                 stroke="#07121d" strokeWidth="3" paintOrder="stroke">{home.name}</text>}
             </g>)}
             <g aria-label="Drive start" transform={`translate(${plan.start.x} ${plan.start.z}) scale(${phoneMap ? mapUnit * 1.2 : range / (circular ? 175 : 390)})`}>
               <title>Drive start</title>
               <circle r="7" fill="none" stroke="#ffd07a" strokeWidth="1.5"/>
-              {!circular && <text x="0" y="19" textAnchor="middle" fontSize="9" fill="#ffd07a" stroke="#07121d"
+              {!circular && !loop && <text x="0" y="19" textAnchor="middle" fontSize="9" fill="#ffd07a" stroke="#07121d"
                 strokeWidth="3" paintOrder="stroke">Start</text>}
             </g>
+          </g>}
+          {loop && <g aria-label="Bay Loop landmarks" pointerEvents="none">
+            {loop.map((mark, i) => <g key={mark.name} transform={`translate(${mark.x} ${mark.z}) scale(${mapUnit})`}>
+              <title>{(i + 1) + " · " + mark.name}</title>
+              <line x2={mark.dx} y2={mark.dy} stroke="#ffd07a" strokeWidth="1.4" />
+              <circle cx={mark.dx} cy={mark.dy} r="10" fill="#ffd07a" stroke="#07121d" strokeWidth="1.5" />
+              <text x={mark.dx} y={mark.dy} textAnchor="middle" dominantBaseline="central"
+                fontSize="13" fontWeight="800" fill="#07121d">{i + 1}</text>
+            </g>)}
           </g>}
           {destination && (
             <circle
@@ -561,7 +581,16 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
       </div>}
       <div className="gps-controls">
         {phoneMap && streets && <button type="button" data-full-city aria-pressed={fullCity}
-          onClick={() => { setPlacesOpen(false); setPan("city"); setNotice(""); }}>Full map</button>}
+          onClick={() => { setGuide(null); setPlacesOpen(false); setPan("city"); setNotice(""); }}>Full map</button>}
+        {inBay && streets?.bay && <button type="button" data-bay-loop aria-pressed={!!loop}
+          onClick={() => {
+            setPlacesOpen(false); setNotice("");
+            setGuide(loop ? null : { chart: streets, reverse: false });
+            setPan(loop ? "city" : "loop");
+          }}>Bay Loop</button>}
+        {loop && guide && <button type="button" data-loop-direction aria-pressed={guide.reverse}
+          aria-label="Reverse Bay Loop landmark order"
+          onClick={() => { setGuide({ ...guide, reverse: !guide.reverse }); setPan("loop"); }}>Reverse</button>}
         {inBay && <button type="button" data-bay-view aria-label="Show Barrio Logan, Downtown edge, Coronado Bridge and I-5"
           onClick={() => { const area = bayView(aspect); setPlacesOpen(false); showPosition(area, area.range); }}>Bay</button>}
         {phoneMap && plan && <button type="button" data-follow-driver aria-pressed={pan === "follow"}
@@ -620,7 +649,11 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
           −
         </button>
       </div>
-      {!idlePrompt && <output className="gps-status" data-trails={trails.length ? "true" : undefined}>
+      {loop && <output className="gps-status city-loop-key">
+        <strong>{guide?.reverse ? "Counterclockwise" : "Clockwise"} landmarks</strong>
+        {loop.map((mark, i) => <span key={mark.name}><b>{i + 1}</b> {mark.name}</span>)}
+      </output>}
+      {!idlePrompt && !loop && <output className="gps-status" data-trails={trails.length ? "true" : undefined}>
         {notice || (trial && summitReadout(trial)) || (timing && lapReadout(lapReading,timing.gates.length)) ||
           (!map
             ? "MAP UNAVAILABLE"

@@ -39,5 +39,6 @@
   "frontend/scripts/staging-migrated-roads-wave2.json",
   "frontend/scripts/staging-migrated-world-wave1.json",
   "frontend/scripts/staging-migrated-environment.json",
-  "frontend/scripts/staging-migrated-city-chunks.json"
+  "frontend/scripts/staging-migrated-city-chunks.json",
+  "frontend/scripts/staging-coast-86.json"
 ]

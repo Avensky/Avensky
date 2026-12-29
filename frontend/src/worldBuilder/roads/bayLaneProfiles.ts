@@ -4,6 +4,9 @@
 const divided = { backward: 0, laneWidth: 3.65, median: 0, curbMargin: 0 } as const;
 
 export const bayLaneProfiles = {
+  // World Builder section-street-2. Keep roadProfiles' full catalog out
+  // of the pavement worker. The builder tests check this specification.
+  localStreet: { forward: 1, backward: 1, laneWidth: 3.35, width: 7.92, shoulder: .45, median: .32, curbMargin: 0 },
   i5Through:   { ...divided, forward: 4, width: 17.9, shoulder: 1.65 },
   // The link tapers from 17.9 to 14.3 m. Its edge margins vary by station.
   i5Link:      { ...divided, forward: 3, width: 17.9, shoulder: null },

@@ -1,3 +1,4 @@
+import coastModels from "../../../scripts/staging-coast-86.json";
 import { isCoastTrial } from "../../vehicles/coastTrials";
 import { coastHubs } from "../../vehicles/tools/coastWheels";
 import { suspensionRig } from "./suspensionRig";
@@ -47,7 +48,8 @@ export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle })
           controller.signal.throwIfAborted();
           return fleetMiniature(vehicle);
         })
-      : loadTrialPreview(vehicle.url, controller.signal);
+      : loadTrialPreview(vehicle.url, controller.signal, isCoastTrial(vehicle.id)
+        ? coastModels.find(car => car.url === vehicle.url)?.sha256 : undefined);
     request.then(result => {
       if (controller.signal.aborted) return disposeVehicleAsset(result);
       if (isCoastTrial(vehicle.id)) {
