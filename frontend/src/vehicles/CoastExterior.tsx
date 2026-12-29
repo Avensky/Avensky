@@ -14,7 +14,7 @@ import { useWindowTint } from "./cosmetics/useWindowTint";
 import { coastCore, coastPanels, coastInstalled, useCoastError, useCoastReady } from "./coastInstalled";
 import { useHubStore } from "../game/hub/hubStore";
 import { prepareGaragePointLights } from "../game/preview/garagePointLights";
-import { followGarageWheels, type GarageWheelSource } from "./tools/coastWheels";
+import { followCoastSpin, followGarageWheels, type GarageWheelSource } from "./tools/coastWheels";
 import { assembleCoast, coastVariant, coastDriverView, followCoastDoors, type CoastStyle } from "./tools/coastBody";
 import type { VehiclePartHinge } from "../game/preview/vehiclePartRig";
 
@@ -134,6 +134,6 @@ function advanceExterior(
     data.rotation.copy(data.inverse).multiply(original.carrier.quaternion);
     pivot.quaternion.copy(data.rotation);
     pivot.rotation.set(0, MathUtils.clamp(pivot.rotation.y, -.6, .6), 0);
-    spin.quaternion.copy(original.spin.quaternion);
+    followCoastSpin(spin, original.spin);
   }
 }

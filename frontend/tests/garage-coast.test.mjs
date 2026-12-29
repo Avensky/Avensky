@@ -5,7 +5,7 @@ import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import {carSource} from "./fixtures/hubTransitionCar.mjs";
 import assert from "node:assert/strict";
 import {BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3} from "three";
-import {bindCoastWheels, coastHubs, followGarageWheels} from "../src/vehicles/tools/coastWheels.ts";
+import {bindCoastWheels, coastHubs, followCoastSpin, followGarageWheels} from "../src/vehicles/tools/coastWheels.ts";
 import {assembleCoast,coastVariant,coastDriverView,followCoastDoors} from "../src/vehicles/tools/coastBody.ts";
 
 function car() {
@@ -210,4 +210,16 @@ test("replay exit and re-entry with both skeletons and each physical door",async
       }
     } finally {rig.dispose();fit.dispose();}
   } finally {await server.close();}
+});
+
+test("the modular rim spins on its own axle even when the source disc is tilted",()=>{
+  const source=new Group(), spin=new Group();
+  const across=new Vector3(1,0,0), tilted=new Vector3(1,.025,-.013).normalize();
+  for (const angle of [-5,-Math.PI,-.25,0,.25,Math.PI,5,2*Math.PI]) {
+    source.quaternion.setFromAxisAngle(tilted,angle);
+    followCoastSpin(spin,source);
+    assert.ok(across.clone().applyQuaternion(spin.quaternion).distanceTo(across)<1e-9);
+    const radial=new Vector3(0,1,0).applyQuaternion(spin.quaternion);
+    assert.ok(radial.distanceTo(new Vector3(0,Math.cos(angle),Math.sin(angle)))<1e-9);
+  }
 });

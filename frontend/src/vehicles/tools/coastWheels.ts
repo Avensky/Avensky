@@ -59,3 +59,10 @@ export function followGarageWheels(rig: { wheels: ReturnType<typeof bindCoastWhe
     wheel.spin.rotation.x = source.angle * source.radius / rig.radius;
   }
 }
+
+/** BRZ rotors have a slight tilt. Their fitted axes always point toward +X.
+ * Carry only the signed half-angle to the kit's straight local X axle. */
+export function followCoastSpin(spin: Group, source: Group) {
+  const { x, y, z, w } = source.quaternion;
+  spin.quaternion.set((x < 0 ? -1 : 1) * Math.hypot(x, y, z), 0, 0, w);
+}
