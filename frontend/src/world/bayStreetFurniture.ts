@@ -102,6 +102,10 @@ export function bayStreetFurniture(x:number, z:number, sectors:readonly Layer[][
       for (const a of bands) {
         const u=mid(a), cx=east?row:u, cz=east?u:row;
         if (a.overlap || !visible(cx,cz) || width(a)<5.4 || width(a)>43) continue;
+        // The hand-placed signal masts, palms and cycle crossings account
+        // for all new turn pockets here. Keep procedural lamps out of lanes.
+        if (cx >= 6480 && cx <= 7238 && cz > 14630 && cz < 14699 &&
+            sectors.some(group=>group.some(p=>p.layer===2 && !p.geometry.index))) continue;
         const match = (delta:number) => rows.get(row+delta)?.find(b=>!b.overlap &&
           Math.abs(mid(b)-u)<4.6 && Math.abs(width(b)-width(a))<.55 && Math.abs(b.left-a.left)<1);
         const prev=match(-4), next=match(4);

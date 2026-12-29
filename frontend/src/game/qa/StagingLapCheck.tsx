@@ -3,9 +3,10 @@ import { inspectStagingWorld, runStagingLap, type LapReport, type StagingRoomSta
 import { saveLap } from "../../reviews/archive";
 import "./stagingLap.css";
 
+import { palmViews, palmVistas, type CameraMode } from "./palmVistas";
 import type { PalmFrame } from "./PalmDriveView";
 const Camera = lazy(async () => ({default:(await import("./PalmDriveView")).PalmDriveView}));
-type CameraMode = "chase" | "east" | "overview";
+
 const journalKey = "avensky.staging.brzLap.v1";
 
 function savedReports(): LapReport[] {
@@ -150,8 +151,8 @@ export default function StagingLapCheck() {
   useEffect(() => {
     if (location.origin !== "https://staging.avensky.com") return;
     const id = window.setTimeout(() => {
-      if (location.hash==="#palm-east") void inspectView("east");
-      if (location.hash==="#palm-overview") void inspectView("overview");
+      const view = palmViews.find(key => location.hash === "#palm-"+key);
+      if (view) void inspectView(view);
     },0);
     return ()=>window.clearTimeout(id);
   }, [inspectView]); // Open a read-only view on arrival, never start a drive from a link.
@@ -234,8 +235,8 @@ export default function StagingLapCheck() {
       {failedSave && <p role="alert">Browser archive unavailable. Download this report before closing the tab.</p>}
       {location.origin === "https://staging.avensky.com" && <section aria-label="Palm Avenue cameras" className="palm-cameras">
         <div className="staging-lap-actions">
-          <button type="button" aria-pressed={!!receipt && mode==="east"} disabled={!receipt && !!roomTask} onClick={()=>void inspectView("east",!!receipt)}>Palm looking east</button>
-          <button type="button" aria-pressed={!!receipt && mode==="overview"} disabled={!receipt && !!roomTask} onClick={()=>void inspectView("overview",!!receipt)}>Interchange overview</button>
+          {palmViews.map(view=><button key={view} type="button" aria-pressed={!!receipt && mode===view}
+            disabled={!receipt && !!roomTask} onClick={()=>void inspectView(view,!!receipt)}>{palmVistas[view].title}</button>)}
           {receipt && (running || samples>0) && <button type="button" aria-pressed={mode==="chase"} onClick={()=>setMode("chase")}>BRZ chase</button>}
           {receipt && !running && <button type="button" onClick={()=>setReceipt(null)}>Close view</button>}
         </div>

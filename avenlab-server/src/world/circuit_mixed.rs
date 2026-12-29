@@ -265,21 +265,44 @@ impl Catalog {
     pub(crate) fn frame(&self) -> [f64;2] { self.frame }
     pub(crate) fn tile_count(&self) -> usize { self.tiles.len() }
 
-    pub(crate) fn grade_crossing(&mut self, grade: fn(f64, f64, f64, bool) -> f64) -> Result<()> {
+    // Replace only the old Palm ribbon inside the surveyed station limits.
+    // Keep all other decks in each cell, including the roads above and below.
+    pub(crate) fn grade_crossing(
+        &mut self,
+        grade: impl Fn(f64, f64, f64, bool) -> f64,
+        replace: impl Fn(f64, f64, f64) -> bool,
+    ) -> Result<()> {
+        let mut empty = Vec::new();
         for (&key, tile) in &mut self.tiles {
             let x = key.0 as f64 - self.frame[0];
             let z = -(key.1 as f64) - self.frame[1];
-            if !(6938.0..=7165.0).contains(&x) || !(14480.0..=14910.0).contains(&z) { continue; }
+            if !(6490.0..=7165.0).contains(&x) || !(14480.0..=14910.0).contains(&z) { continue; }
             for (i, layer) in tile.colliders.iter_mut().enumerate() {
                 let road = i != 0 || tile.kind == TileKind::DeckOnly;
                 let TileMesh::Indexed(mesh) = layer else { return Err("expected paged crossing") };
+                if road {
+                    let points = &mesh.points;
+                    mesh.faces.retain(|face| {
+                        let [a, b, c] = face.map(|i| points[i as usize]);
+                        let mean = |i: usize| (f64::from(a[i])+f64::from(b[i])+f64::from(c[i])) / 3.;
+                        !replace(mean(0), mean(1), mean(2))
+                    });
+                }
                 for p in &mut mesh.points {
                     let y = grade(p.x.into(), p.y.into(), p.z.into(), road) as f32;
                     if !y.is_finite() { return Err("invalid crossing elevation"); }
                     p.y = y;
                 }
             }
+            if tile.colliders.last().is_some_and(|m| m.faces() == 0) {
+                tile.colliders.pop();
+                tile.kind = TileKind::Ground;
+                if tile.colliders.is_empty() { empty.push(key); }
+            }
+            tile.faces = tile.colliders.iter().map(TileMesh::faces).sum();
         }
+        // Old deck-only cells are rebuilt by the new fill and deck clipping.
+        for key in empty { self.tiles.remove(&key); }
         Ok(())
     }
 
@@ -316,7 +339,7 @@ impl Catalog {
         let mut remaining = 131_072usize; // bound clipping work even with oversized inputs
         for &input in triangles {
             if input.iter().any(|&[x, y, z]| {
-                !(6935.0..=7240.0).contains(&x) || !(-5.0..=50.0).contains(&y)
+                !(6515.0..=7240.0).contains(&x) || !(-5.0..=50.0).contains(&y)
                     || !(14450.0..=14940.0).contains(&z)
             }) { return Err("deck bounds"); }
             // Choose the same fan root for reversed or cyclic duplicates.
@@ -784,7 +807,7 @@ mod tests {
         let c = [6963.25, 12., 14662.25];
         let d = [6963.25, 12., 14653.25];
         let deck = [[a, b, c], [d, c, a], [c, b, a]];
-        for x in [f32::NAN, 6934., 7241.] {
+        for x in [f32::NAN, 6514., 7241.] {
             assert!(catalog.add_deck(&[deck[0], [[x, 12., 14654.], b, c]], groups, 1).is_err());
             assert_eq!(catalog.tile_count(), 2);
             assert_eq!(catalog.kind((-20, 0)), Some(TileKind::Ground));

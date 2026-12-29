@@ -1,0 +1,312 @@
+import { BufferGeometry, Float32BufferAttribute } from "three";
+import plan from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
+
+type Pt = number[];
+type Layer = { layer:number; geometry:BufferGeometry };
+const concrete=7, steel=8, sand=10, white=3, yellow=4, green=18, housing=15;
+const clamp = (v:number)=>Math.max(0,Math.min(1,v));
+const along = (x:number,a:number,b:number)=>clamp((x-a)/(b-a));
+
+export function samplePalm(rows:number[][], x:number) {
+  let i=1;
+  while(i<rows.length-1 && rows[i][0]<x) i++;
+  const a=rows[i-1], b=rows[i], t=along(x,a[0],b[0]);
+  return a.map((v,j)=>v+(b[j]-v)*t);
+}
+export function avenueGrade(x:number,z:number) {
+  const [,y,crest,,,,,slope]=samplePalm(plan.stations,x);
+  return y-Math.abs(z-crest)*slope;
+}
+
+// North is decreasing Z. Pocket widths are continuous during the tapers.
+// Each approach keeps its through-lane indices while adding turning space.
+export function avenueLanes(x:number,split=x>6760) {
+  const [,,,n,edge,mn,ms]=samplePalm(plan.stations,x);
+  const s=split && x<6780 ? 14667.3-.1*along(x,6760,6780) : edge;
+  const right=along(x,6660,6580), left=along(x,6640,6560);
+  const third=along(x,6965,6935);
+  const wb=[right,1,1,third,left,left];
+  const eb=split ? [1,1] : [1,1,1,along(x,6580,6630),along(x,6580,6630)+.63*along(x,6735,6760)];
+  const buffer=split ? 2.2*along(x,6820,6840) : 2.2*along(x,6760,6735);
+  function lanes(lo:number,hi:number,weights:number[]) {
+    const unit=(hi-lo)/weights.reduce((a,b)=>a+b,0);
+    let z=lo;
+    return weights.map(weight=>{
+      const a=z;
+      z+=unit*weight;
+      return {lo:a,hi:z,center:(z+a)*.5,width:z-a};
+    });
+  }
+  return {wb:lanes(n+2.7,mn,wb),eb:lanes(ms,s-buffer,eb),n,s,mn,ms,buffer};
+}
+
+export function avenueBrush() {
+  const groups=new Map<number, number[]>();
+  const tri=(layer:number,a:Pt,b:Pt,c:Pt)=>{
+    let vertices=groups.get(layer);
+    if (!vertices) groups.set(layer,vertices=[]);
+    vertices.push(...a,...b,...c);
+  };
+  const quad=(l:number,a:Pt,b:Pt,c:Pt,d:Pt)=>{tri(l,a,b,c);tri(l,a,c,d);};
+  const box=(l:number,x:number,y:number,z:number,w:number,h:number,d:number)=>{
+    const a=x-w*.5,b=x+w*.5,c=z-d*.5,e=z+d*.5,t=y+h;
+    quad(l,[a,t,c],[a,t,e],[b,t,e],[b,t,c]);
+    quad(l,[a,y,c],[b,y,c],[b,y,e],[a,y,e]);
+    for(const [[u,v],[p,q]] of [[[a,c],[a,e]],[[a,e],[b,e]],[[b,e],[b,c]],[[b,c],[a,c]]])
+      quad(l,[u,y,v],[p,y,q],[p,t,q],[u,t,v]);
+  };
+  const post=(l:number,x:number,y:number,z:number,r:number,h:number)=>{
+    const at=(i:number,t:number)=>[x+r*Math.cos(i*Math.PI/5),y+t,z+r*Math.sin(i*Math.PI/5)];
+    for(let i=0;i<10;i++) {
+      quad(l,at(i,0),at(i,h),at(i+1,h),at(i+1,0));
+      tri(l,at(i,h),[x,y+h,z],at(i+1,h));
+    }
+  };
+  function finish():Layer[] {
+    return [...groups].map(([layer,positions])=>{
+      const geometry=new BufferGeometry();
+      geometry.setAttribute("position",new Float32BufferAttribute(positions,3));
+      geometry.computeVertexNormals();
+      geometry.computeBoundingSphere();
+      return {geometry,layer};
+    });
+  }
+  return {tri,quad,box,post,finish};
+}
+
+type Brush = ReturnType<typeof avenueBrush>;
+const pt=(x:number,z:number,h=.034)=>[x,avenueGrade(x,z)+h,z];
+function band(g:Brush,l:number,x:number,u:number,z:number,v:number,w:number,h=.034) {
+  const d=w/2;
+  g.quad(l,pt(x,z-d,h),pt(x,z+d,h),pt(u,v+d,h),pt(u,v-d,h));
+}
+function divider(g:Brush,x:number,u:number,z:number,v:number,h:number) {
+  const top=[pt(x,z,h),pt(u,v,h)];
+  g.quad(concrete,pt(x,z),pt(u,v),top[1],top[0]);
+}
+// Arrow stem, quarter-circle and caret use the local crown and grade.
+function arrow(g:Brush,x:number,z:number,dir:1|-1,turn=-1) {
+  const p=(s:number,d:number)=>pt(x+dir*s,z+dir*d,.05);
+  const end=turn===0?1.4:.1;
+  g.quad(white,p(-2.25,-.15),p(-2.25,.15),p(end,.15),p(end,-.15));
+  if(!turn) {
+    g.tri(white,p(2.45,0),p(.75,.7),p(.75,-.7));
+    return;
+  }
+  const a=(i:number,r:number)=>p(.1+Math.sin(i*Math.PI/12)*r,turn*(.82-Math.cos(i*Math.PI/12)*r));
+  for(let i=0;i<6;i++) g.quad(white,a(i,.67),a(i,.97),a(i+1,.97),a(i+1,.67));
+  g.tri(white,p(.92,turn*1.49),p(.16,turn*.52),p(1.65,turn*.52));
+}
+
+function streets(g:Brush) {
+  const rows=plan.stations;
+  for(let i=1;i<rows.length;i++) {
+    const start=rows[i-1][0],end=rows[i][0];
+    const steps=Math.ceil(end-start);
+    for(let j=0;j<steps;j++) {
+      const x=start+(end-start)*j/steps,u=start+(end-start)*(j+1)/steps;
+      const a=avenueLanes(x,start>=6760),b=avenueLanes(u,start>=6760);
+      const junction=x>6917 && x<6938;
+      if(x<6524) continue;
+      for (const key of ["wb","eb"] as const) {
+        if(junction && key==="wb") continue;
+        const north=key==="wb", sign=north?1:-1;
+        const z=north?a.n:a.s,v=north?b.n:b.s;
+        const t=north?2.7:a.buffer;
+        const apron=!north && x>6735 && x<6840;
+        const crossing=apron || (north && x>6573 && x<6610) || x<6540 || (!north && x>6895 && x<6945);
+        if(!apron) {
+          band(g,white,x,u,z+sign*t,v+sign*t,.135);
+          band(g,white,x,u,z+sign*.34,v+sign*.34,.12);
+          if(north) band(g,white,x,u,z+sign*(t-.48),v+sign*(t-.48),.105);
+          if(crossing && Math.floor(x)%4<2)
+            band(g,green,x,u,z+sign*1.27,v+sign*1.27,1.63,.044);
+        }
+        if(apron && Math.floor(x)%4<2) {
+          // The cycleway crosses the ramp throat and follows the through lanes.
+          const edge=(k:number)=>14666.93+(1-along(k,6735,6760))*13.27+along(k,6820,6840)*1.27;
+          band(g,green,x,u,edge(x),edge(u),1.41,.047);
+        }
+        const lanes=a[key],next=b[key];
+        for(let k=0;k<lanes.length-1;k++) {
+          if(lanes[k].width<.32 || lanes[k+1].width<.32) continue;
+          const pocket=north && x<6562 && (k===0||k===3||k===4);
+          const fork=!north && x>6700 && x<6760 && (k===1||k===3);
+          if(pocket || fork || Math.floor(x)%10<3)
+            band(g,white,x,u,lanes[k].hi,next[k].hi,.145);
+        }
+      }
+      const island=a.ms-a.mn>.55 && b.ms-b.mn>.55 && !junction;
+      if(island) {
+        g.quad(x>6995?concrete:sand,pt(x,a.mn,.14),pt(x,a.ms,.14),pt(u,b.ms,.14),pt(u,b.mn,.14));
+        divider(g,x,u,a.mn,b.mn,.14); divider(g,x,u,a.ms,b.ms,.14);
+      }
+      if (!junction) {
+        band(g,yellow,x,u,a.mn-.11,b.mn-.11,.128);
+        band(g,yellow,x,u,a.ms+.11,b.ms+.11,.128);
+      }
+    }
+  }
+  // Dual right turn dotted guide. Keep the crosswalk and bike stripes clear.
+  const bend=(i:number,r:number)=>{
+    const a=i*Math.PI/36;
+    return pt(6919.3+r*Math.cos(a),14646.5+r*Math.sin(a),.046);
+  };
+  for(let j=5;j<18;j+=3)
+    g.quad(white,bend(j,9.83),bend(j,9.97),bend(j+1,9.97),bend(j+1,9.83));
+  // A long dedicated right, three through lanes, then the double left.
+  for(const x of [6537,6557]) {
+    const lanes=avenueLanes(x).wb;
+    [1,0,0,0,-1,-1].forEach((turn,i)=>arrow(g,x,lanes[i].center,-1,turn));
+  }
+  for(const x of [6650,6706]) {
+    avenueLanes(x).eb.forEach((l,i)=>arrow(g,x,l.center,1,i<2?0:1));
+  }
+  for(const [x,dir] of [[6524,-1],[6943,-1],[6915,1]] as const) {
+    const section=avenueLanes(x);
+    const lo=dir<0?section.n+2.64:section.ms,hi=dir<0?section.mn:section.s-2.16;
+    band(g,white,x,x+dir*.5,(lo+hi)/2,(lo+hi)/2,hi-lo);
+    if(x===6524) for(let z=section.n+.6;z<section.s-.45;z+=1.05) band(g,white,x-5.65,x-2,z,z,.49);
+  }
+}
+
+function branchPaint(g:Brush,rows:number[][],double:boolean) {
+  for(let i=1;i<rows.length;i++) {
+    const a=rows[i-1],b=rows[i];
+    const n=Math.ceil(b[0]-a[0]);
+    const p=(j:number,d:number,inset=0)=>{
+      const t=j/n, mix=(k:number)=>a[k]+(b[k]-a[k])*t;
+      return [mix(0),mix(1)+.042,mix(2)+d*(mix(3)-.36)+inset];
+    };
+    for(let j=0;j<n;j++) {
+      const x=p(j,0)[0];
+      for(const d of [-1,0,1]) {
+        if (!d && (!double || Math.min(a[3],b[3])<3.25 || Math.floor(x)%10>=3)) continue;
+        g.quad(d<0?yellow:white,p(j,d,-.075),p(j,d,.075),p(j+1,d,.075),p(j+1,d,-.075));
+      }
+    }
+  }
+}
+
+// Roadside type is drawn as short horizontal runs on the physical panels.
+// Drivers see the same guide boards in the dashboard and review cameras.
+const glyphs:Record<string,number[]> = {
+  "5":[31,16,16,30,1,1,30], "-":[0,0,0,31,0,0,0], " ":[0,0,0,0,0,0,0],
+  A:[14,17,17,31,17,17,17], E:[31,16,16,30,16,16,31], H:[17,17,17,31,17,17,17],
+  I:[14,4,4,4,4,4,14], L:[16,16,16,16,16,16,31], M:[17,27,21,21,17,17,17],
+  N:[17,25,25,21,19,19,17], O:[14,17,17,17,17,17,14], P:[30,17,17,30,16,16,16],
+  R:[30,17,17,30,20,18,17], S:[15,16,16,14,1,1,30], T:[31,4,4,4,4,4,4],
+  U:[17,17,17,17,17,17,14], V:[17,17,17,17,17,10,4], B:[30,17,17,30,17,17,30],
+  D:[30,17,17,17,17,17,30],
+};
+function guide(g:Brush,x:number,y:number,z:number,heading:1|-1,width:number,name:string,arrows:number) {
+  const front=x-heading*.081, scale=Math.min(.124,(width-.6)/(name.length*6-1));
+  const at=(a:number,b:number)=>[front,y+b,z+heading*a];
+  const rect=(a:number,b:number,w:number,h:number)=>
+    g.quad(17,at(a,b),at(a+w,b),at(a+w,b+h),at(a,b+h));
+  g.box(15,x,y-.075,z,.15,2.01,width+.15);
+  g.box(green,x-heading*.07,y,z,.018,1.86,width);
+  for(const t of [.07,1.75]) rect(-width/2+.06,t,width-.12,.032);
+  for(const d of [-1,1]) rect(d*(width/2-.08),.07,.03,1.71);
+  [...name].forEach((c,i)=>{
+    const u=(6*i-(name.length*6-1)/2)*scale;
+    glyphs[c].forEach((bits,row)=>{
+      for(let a=0;a<5;a++) {
+        if(!(bits&(16>>a))) continue;
+        let b=a+1;
+        while(b<5 && (bits&(16>>b))) b++;
+        rect(u+a*scale,1.55-(row+1)*scale,(b-a)*scale,scale+.002);
+        a=b-1;
+      }
+    });
+  });
+  for(let i=0;i<arrows;i++) {
+    const c=3.54*(i-(arrows-1)/2);
+    rect(c-.055,.32,.11,.26);
+    g.tri(17,at(c,.14),at(c+.26,.4),at(c-.26,.4));
+  }
+}
+function furniture(g:Brush) {
+  const arm=(x:number,y:number,z:number,end:number)=>{
+    const height=7.42;
+    g.post(concrete,x,y-.32,z,.37,.81);
+    g.post(steel,x,y+.45,z,.146,height);
+    g.box(steel,x,y+height,z*.5+end*.5,.19,.19,Math.abs(end-z));
+  };
+  const head=(x:number,y:number,z:number,heading:1|-1)=>{
+    g.box(steel,x,y+6.95,z,.09,.52,.09);
+    g.box(16,x,y+5.78,z,.12,1.47,.71);
+    g.box(housing,x-heading*.16,y+5.82,z,.29,1.39,.63);
+    for(let i=0;i<3;i++) {
+      const cy=y+6.08+i*.44, face=x-heading*.315;
+      g.box(housing,face-heading*.09,cy+.155,z,.26,.04,.39);
+      const edge=(k:number)=>[face,cy+.149*Math.cos(k*Math.PI/6),z+.149*Math.sin(k*Math.PI/6)];
+      for(let j=0;j<12;j++) g.tri(i===0?18:20,[face,cy,z],edge(j),edge(j+1));
+    }
+  };
+  // The two directions have independent far-side signals and stop bars.
+  arm(6496,2.05,14641,14665);
+  for(const lane of avenueLanes(6524).wb) head(6496,2.05,lane.center,-1);
+  guide(g,6496,9.50,14654,-1,8.7,"SATURN BLVD",0);
+  arm(6939.5,10.9,14645.1,14667);
+  arm(6915.4,10.88,14645.05,14660);
+  for(const lane of avenueLanes(6942).wb.filter(l=>l.width>2.6)) head(6915.4,10.88,lane.center,-1);
+  for(const lane of avenueLanes(6914).eb) head(6939.5,10.9,lane.center,1);
+  // Route choices appear before the gore, spanning the corresponding lanes.
+  const x=6700, {eb,n,s}=avenueLanes(x);
+  const h=avenueGrade(x,n);
+  for(const z of [n-.95,s+.95]) {
+    g.post(concrete,x,h-.55,z,.46,1.12);
+    g.post(steel,x,h+.45,z,.18,8.19);
+  }
+  for (const dy of [6.5,8.35]) g.box(steel,x,h+dy,(s+n)/2,.19,.18,s-n+2.1);
+  guide(g,x-.21,h+6.42,(eb[0].center+eb[1].center)/2,1,6.86,"PALM AVE",2);
+  guide(g,x-.21,h+6.42,(eb[2].center+eb[3].center)/2,1,6.86,"I-5 NORTH",2);
+  guide(g,x-.21,h+6.42,eb[4].center,1,3.36,"I-5 SOUTH",1);
+  for(let x=6534;x<7230;x+=39) {
+    const {n,s}=avenueLanes(x);
+    if (x>=6900 && x<7140) continue;
+    for(const d of [-1,1]) {
+      if (d>0 && x>6720) continue;
+      const z=(d>0?s:n)+d*.58, y=avenueGrade(x,z);
+      g.post(steel,x,y-.78,z,.09,9.25);
+      g.box(steel,x,y+8.39,z-d*1.53,.115,.12,3.18);
+      g.box(housing,x,y+8.35,z-d*3.13,.45,.14,.79);
+      g.box(21,x,y+8.315,z-d*3.13,.37,.04,.69);
+    }
+  }
+}
+
+function southboundMerge(g:Brush) {
+  const rows=plan.lowJoin;
+  for(let i=1;i<rows.length;i++) {
+    const a=rows[i-1],b=rows[i];
+    const point=([x,y,z,dx,dz]:Pt,d:number,shift:number)=>{
+      const ratio=d+shift/Math.hypot(dx,dz);
+      return [x+dx*ratio,y+.041,z+dz*ratio];
+    };
+    for(const d of [-1,1]) {
+      if(d<0 && a[2]>=14820) continue;
+      const w=Math.min(.35,Math.hypot(b[3],b[4])*.5);
+      const strip=(row:Pt,r:number)=>point(row,d,-d*w+r);
+      g.quad(d<0?yellow:white,strip(a,-.07),strip(a,.07),strip(b,.07),strip(b,-.07));
+    }
+  }
+  for(let z=14821;z<14874;z+=6) {
+    const line=(r:number,d:number)=>{
+      const [,x,y]=samplePalm(plan.south,r);
+      return [x-7.3+d,y+.043,r];
+    };
+    g.quad(white,line(z,-.075),line(z+2,-.075),line(z+2,.075),line(z,.075));
+  }
+}
+
+export function avenuePaint() {
+  const g=avenueBrush();
+  streets(g);
+  branchPaint(g,plan.flyover,true);
+  branchPaint(g,plan.low,false);
+  southboundMerge(g);
+  furniture(g);
+  return g.finish();
+}
