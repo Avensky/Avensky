@@ -7,9 +7,8 @@ export function reviewOptic(id: string, mesh: Mesh) {
   const m = mesh.material;
   if (!(m instanceof MeshStandardMaterial)) return;
   const vertices = mesh.geometry.getAttribute("position")?.count, indices = mesh.geometry.index?.count;
-  function matches(name: string, v: number, i: number) {
-    return m.name === name && vertices === v && indices === i;
-  }
+  const matches = (name: string, v: number, i: number) =>
+    m.name === name && vertices === v && indices === i;
   let cover = false, insert = false;
   switch (id) {
     case "review-wrangler-adventure-rubicon":
