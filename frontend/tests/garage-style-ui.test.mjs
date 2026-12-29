@@ -395,7 +395,9 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     await act(async () => root.render(null));
     cache.getState().adopt('alice', 'brz', {brz:staggered});
     await act(async () => root.render(h(HeroWorkshop)));
-    await choose('brz');
+    await click('[data-hero="brz"]');
+    await click('#vehicle-studio-tab-paint, #vehicle-appearance-tab-paint');
+    assert.equal(get('[aria-label="Expand rims"]'), null, 'equipped sets hide stock rim controls');
     assert.deepEqual(draft(), staggered);
     await click('[data-look="color"]');
     await click('[data-palette="custom"]');
