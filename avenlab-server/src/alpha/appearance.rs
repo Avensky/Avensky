@@ -28,6 +28,14 @@ const PLATE_MODELS: &[&str] = &[
     "landcruiser", "mini", "sierra", "skyline34", "supra", "supra-1998", "timecar",
 ];
 
+fn is_brz_base(value: &str) -> bool {
+    value == "brz"
+}
+
+fn is_stock_kit(value: &str) -> bool {
+    value == "stock"
+}
+
 fn is_factory(value: &str) -> bool {
     value == "factory"
 }
@@ -122,6 +130,10 @@ pub struct HeroAppearance {
     pub trunk_art: String,
     #[serde(rename = "trunkProp", skip_serializing_if = "is_factory")]
     pub trunk_prop: String,
+    #[serde(skip_serializing_if = "is_brz_base")]
+    pub coast_base: String,
+    #[serde(skip_serializing_if = "is_stock_kit")]
+    pub coast_kit: String,
     #[serde(rename = "plateText", skip_serializing_if = "String::is_empty")]
     pub plate_text: String,
     #[serde(rename = "plateColor", skip_serializing_if = "is_factory")]
@@ -158,6 +170,8 @@ impl Default for HeroAppearance {
             hood_shell: "factory".into(), hood_vents: "factory".into(),
             hood_art: "factory".into(), trunk_art: "factory".into(),
             trunk_prop: "factory".into(),
+            coast_base: "brz".into(),
+            coast_kit: "stock".into(),
             plate_text: String::new(), plate_color: "factory".into(), plate_ink: "factory".into(),
             left_door_color: "factory".into(), right_door_color: "factory".into(),
             front_bumper_color: "factory".into(), rear_bumper_color: "factory".into(),
@@ -178,6 +192,10 @@ impl HeroAppearance {
     }
 
     pub fn validate(&self, vehicle: &str, owned: &std::collections::BTreeSet<String>) -> Result<(),String> {
+        if !matches!((vehicle, self.coast_base.as_str()), (_, "brz") | ("brz", "gt86" | "frs"))
+            || !matches!((vehicle, self.coast_kit.as_str()), (_, "stock") | ("brz", "v1" | "v2")) {
+            return Err("Choose a compatible Coast 86 body and kit.".into());
+        }
         let full_kit = matches!(vehicle, "brz" | "camaro");
         let bumpers = full_kit || vehicle == "supra-1998";
         for (choice, supported) in [(&self.spoiler, full_kit), (&self.exhaust, full_kit),
@@ -269,6 +287,25 @@ impl HeroAppearance {
 mod tests {
  use super::*;
  use serde_json::json;
+
+ #[test]
+ fn coast_choices_are_cosmetic_brz_only_and_omitted_at_stock() {
+     let owned = std::collections::BTreeSet::from(["factory".to_owned()]);
+     for base in ["brz", "gt86", "frs"] {
+         for kit in ["stock", "v1", "v2"] {
+             let look = HeroAppearance { coast_base: base.into(), coast_kit: kit.into(), ..Default::default() };
+             let wire = json!(&look);
+             assert_eq!(wire.get("coast_base").is_none(), base == "brz");
+             assert_eq!(wire.get("coast_kit").is_none(), kit == "stock");
+             assert_eq!(serde_json::from_value::<HeroAppearance>(wire).unwrap(), look);
+             assert!(look.validate("brz", &owned).is_ok());
+             assert_eq!(look.wing_speed("brz", 62.0, 62.0), 62.0);
+             for other in ["ae86", "camaro", "gt86", "frs", "stage-coast-86-v1", "stage-coast-86-v2"] {
+                 assert_eq!(look.validate(other, &owned).is_ok(), base == "brz" && kit == "stock");
+             }
+         }
+     }
+ }
 
  #[test]
  fn saved_wings_respect_road_budget_and_stock_restoration() {

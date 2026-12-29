@@ -2,9 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3} from "three";
 import {bindCoastWheels, coastHubs} from "../src/vehicles/tools/coastWheels.ts";
-import {coastTrials, isCoastTrial} from "../src/vehicles/coastTrials.ts";
-
-import {applyTrialPaint} from "../src/vehicles/cosmetics/trialFinish.ts";
+import {assembleCoast,coastVariant} from "../src/vehicles/tools/coastBody.ts";
 
 function car() {
   const body = new Group();
@@ -24,10 +22,7 @@ function car() {
   return body;
 }
 
-test("Coast trials bind only explicitly named cars and keep the closed exterior rigid",()=>{
-  assert.equal(coastTrials.length,2);
-  for(const id of coastTrials)assert.ok(isCoastTrial(id));
-  for(const id of ["brz","stage-supra-1998","stage-coast-86-v3",""])assert.equal(isCoastTrial(id),false);
+test("Coast wheels rotate independently of the closed exterior and calipers",()=>{
   const source=car(), body=source.clone(true), steering=new Group();
   const panel=body.getObjectByName("Body");
   const geometry=panel.geometry, before=geometry.attributes.position.array.slice();
@@ -67,21 +62,86 @@ test("a damaged final wheel does not leave the other three detached",()=>{
   }
 });
 
-test("Coast paint isolates each trial and restores source materials",()=>{
-  for (const id of coastTrials) {
-    const source=car(), instance=source.clone(true);
-    const paint=instance.getObjectByName("Body"), blue=paint.material;
-    const glass=new Mesh(new BoxGeometry(),new MeshStandardMaterial({name:"Window",transparent:true,opacity:.25}));
-    const lens=new Mesh(new BoxGeometry(),new MeshStandardMaterial({name:"HeadLens",transparent:true,opacity:.15}));
-    const rim=instance.getObjectByName("Rim");
-    instance.add(glass,lens);
-    const original=[glass.material,lens.material,rim.material];
-    const undo=applyTrialPaint(instance,id,{color:"#dec449",finish:"Metallic"});
-    assert.notEqual(paint.material,blue);
-    assert.equal(paint.material.color.getHexString(),"dec449");
-    assert.equal(blue,source.getObjectByName("Body").material);
-    for (const [i,object] of [glass,lens,rim].entries())assert.equal(object.material,original[i]);
-    undo();
-    assert.equal(paint.material,blue);
+function fixture(){
+  const core=car(),panels=new Group();
+  const extra=(name,mask)=>{
+    const m=new Mesh(new BoxGeometry(.2,.2,.2),new MeshStandardMaterial({name:"Body",color:"#204080"}));
+    m.userData={coastPart:name,coastMask:mask};
+    m.name=name+"_"+mask;
+    return m;
+  };
+  for(const side of [-1,1]){
+    const hinge=new Group();
+    hinge.name=side<0?"DoorL":"DoorR";
+    hinge.position.set(side*.8,0,.6);
+    hinge.userData.coastHinge=[.012,.6,.3,10];
+    const leaf=extra("Door",15);
+    leaf.position.set(-side*.8,0,-.6);
+    hinge.add(leaf);
+    core.add(hinge);
   }
+  core.traverse(mesh=>{
+    if(mesh.isMesh)mesh.userData={coastPart:"Fixed",coastMask:15};
+  });
+  for(const variant of [1,2,4,8]){
+    for(const part of ["Fender","Frontbumper","Rearfender","Rearbumper","Sideskirt","Trunk"])
+      panels.add(extra(part,variant));
+  }
+  return {core,panels};
+}
+
+test("four fits share one chassis, revert by base, and never include a second set of body panels",()=>{
+  const {core,panels}=fixture(), fit=assembleCoast(core,panels);
+  const same=fit.root.getObjectByName("DoorR");
+  assert.equal(coastVariant({}),0);
+  assert.equal(coastVariant({coast_base:"brz",coast_kit:"stock"}),0);
+  for (const [base,v] of [["gt86",1],["frs",2]]) {
+    for(const [kit,mask] of [["stock",v],["v1",4],["v2",8],["stock",v]]){
+      const index=coastVariant({coast_base:base,coast_kit:kit});
+      assert.equal(index,mask);
+      fit.choose(index,0);
+      for(const source of panels.children)assert.equal(fit.root.getObjectByName(source.name).visible,source.userData.coastMask===mask);
+      assert.equal(fit.root.getObjectByName("DoorR"),same);
+      assert.equal(fit.wheels.length,4);
+    }
+  }
+  fit.choose(4,3<<8);
+  assert.equal(same.visible,false);
+  fit.choose(4,0);
+  assert.equal(same.visible,true);
+  fit.paint({body:"#ff0088",rimColor:"#303030"},"clear");
+  assert.equal(fit.root.getObjectByName("Fender_4").material.color.getHexString(),"ff0088");
+  assert.equal(panels.getObjectByName("Fender_4").material.color.getHexString(),"204080");
+  assert.ok(panels.children.every(x=>x.visible));
+  fit.dispose();
+});
+
+test("door travel uses the measured release path, stays rigid and never drifts across repeated openings",()=>{
+  const {core,panels}=fixture(), fit=assembleCoast(core,panels);
+  const rest=fit.doors.map(d=>d.pivot.position.clone());
+  for (const variant of [1,2,4,8]) {
+    fit.choose(variant,0);
+    for (let n=0;n<20;n++) for(const deg of [0,.025,.25,.6,1,3,10,35,60,25,3,1,.6,.25,.025,0]){
+      for (const [k,d] of fit.doors.entries()){
+        d.move(deg*Math.PI/180);
+        assert.equal(d.pivot.rotation.y,-d.side*(deg===60?Math.PI/3:deg*Math.PI/180));
+        const diff=d.pivot.position.clone().sub(rest[k]);
+        if(!deg || deg>=10) assert.ok(diff.length()<1e-9);
+        else assert.ok(d.side*diff.x>0 && Math.abs(diff.z-.3*d.side*diff.x)<1e-9);
+        if(deg===.6)assert.ok(Math.abs(Math.abs(diff.x)-.012)<1e-9);
+        assert.ok(d.pivot.scale.equals(new Vector3(1,1,1)));
+        assert.deepEqual(d.pivot.children[0].position.toArray(),[-d.side*.8,0,-.6]);
+      }
+    }
+  }
+  fit.dispose();
+});
+
+test("partial downloads and missing hinge calibration leave the cached car alone",()=>{
+  const {core,panels}=fixture();
+  panels.remove(panels.getObjectByName("Fender_8"));
+  assert.throws(()=>assembleCoast(core,panels),/Incomplete/);
+  assert.equal(coastHubs(core).length,4);
+  core.getObjectByName("DoorR").userData.coastHinge=undefined;
+  assert.throws(()=>assembleCoast(core,panels),/hinge/);
 });

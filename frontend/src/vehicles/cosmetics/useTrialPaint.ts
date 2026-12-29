@@ -1,4 +1,3 @@
-import { isCoastTrial } from "../coastTrials";
 import { Mesh } from "three";
 import {useWindowTint} from "./useWindowTint";
 import {WINDOW_TONES} from "../../game/preview/windowTones";
@@ -21,7 +20,7 @@ function read(key:string) {
 }
 export function useChoice(id:string) {
   const owner = useSocialStore(s=>s.view?.profile.id ?? s.profileOwner);
-  const key = owner && (roadMetadata.has(id) || isCoastTrial(id)) ? "avensky.trialPaint.1."+owner+"."+id : "";
+  const key = owner && roadMetadata.has(id) ? "avensky.trialPaint.1."+owner+"."+id : "";
   const initial = useMemo(()=>key ? read(key) : factory,[key]);
   const choice = usePaint(s=>s[key] ?? initial);
   function change(next:TrialStyle) {
@@ -62,9 +61,9 @@ export function useTrialPaint(root:Object3D,id:string) {
       }
     });
     invalidate();
-  },[root,id,tone]);
+  },[root,id,tone,invalidate]);
   useLayoutEffect(()=>{
-    if (!roadMetadata.has(id) && !isCoastTrial(id)) return;
+    if (!roadMetadata.has(id)) return;
     const restore=choice.color ? applyTrialPaint(root,id,choice) : undefined;
     invalidate();
     return restore;

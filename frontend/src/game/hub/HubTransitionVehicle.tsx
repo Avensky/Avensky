@@ -1,3 +1,4 @@
+import { DrivingCoast } from "../../vehicles/CoastExterior";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, Vector3 } from "three";
@@ -46,6 +47,8 @@ function ReadyVehicle({ entity, model }: { entity: RosterEntity; model: "brz" | 
   }, -1.5); // Publish the exemption and body transform before HubCamera (-1).
   return <group ref={body} name={`hub-transition-car-${entity.id}`} visible={false}>
     <group ref={visual}>{rig && <primitive object={rig.root} dispose={null} />}</group>
+    {model === "brz" && rig && <DrivingCoast entityId={entity.id} stock={rig.root} hinges={rig.hinges}/>}
+
   </group>;
 }
 

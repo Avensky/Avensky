@@ -10,6 +10,7 @@ import {useCombatStore} from '../combat/combatStore';
 import {worldAim} from '../combat/turretPresentation';
 import {vehicleAsset} from '../worldBuilder/vehicles/vehicleCatalog';
 import {createFleetViewSelector,type FleetDetail} from './fleetDetail';
+import {coastInstalled} from './coastInstalled';
 import {remoteRoadDetail} from './damage/remoteRoadDetail';
 import type {RosterEntity} from './rosterSelector';
 import {normalizePaintFinish,type PaintFinish} from './cosmetics/paintFinishes';
@@ -147,7 +148,10 @@ export function RemoteFleet({cars,DetailedVehicle}:{
       const distance=me?point.distanceTo(local):point.distanceTo(camera.position);
       const level=views.choose(point,asset.size,distance,previous.current.get(car.id),low,scoped);
       if(level)chosen.set(car.id,level);
-      damage.consider(car,level,distance,pose.health?.road_parts);
+      const look=pose.appearance;
+      const upgraded=coastInstalled && car.vehicle_id==="brz" &&
+        (look?.coast_base==="gt86" || look?.coast_base==="frs" || look?.coast_kit==="v1" || look?.coast_kit==="v2");
+      damage.consider(car,level,distance,pose.health?.road_parts,upgraded);
     }
     if(damage.selected!==promoted)setPromoted(damage.selected);
     if(chosen.size!==previous.current.size || [...chosen].some(([id,tier])=>previous.current.get(id)!==tier)){

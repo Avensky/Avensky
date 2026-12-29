@@ -1,4 +1,3 @@
-import { isCoastTrial } from "../src/vehicles/coastTrials.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import sharp from "sharp";
@@ -19,9 +18,8 @@ const search = (category = "all", group = "", access = "", query = "") =>
 const matching = (...args) => search(...args).results.map(entry => entry.id);
 
 test("model names, legacy names, vehicle types and access are independent filters", () => {
-  assert.equal(entries.length, heroes.length + stagingTestVehicles.length);
-  assert.deepEqual(matching("cars", "Sports cars", "", "Rocket Bunny"), ["stage-coast-86-v1","stage-coast-86-v2"]);
-  assert.equal(new Set(entries.map(item => item.id)).size, entries.length);
+  assert.equal(entries.length, 50);
+  assert.equal(new Set(entries.map(item => item.id)).size, 50);
   assert.deepEqual(matching("all", "", "garage", "Fortuner mechanic Toyota"), ["mechanic"]);
   assert.deepEqual(matching("cars", "Sports cars", "trial", "Toyota"), ["stage-supra-1998"]);
   assert.deepEqual(matching("cars", "Sports cars", "garage", "Toyota"), ["supra"]);
@@ -35,6 +33,16 @@ test("model names, legacy names, vehicle types and access are independent filter
   assert.equal(matching("all", "", "trial").length, installed.size);
   assert.equal(matching("all", "", "preview").length, stagingTestVehicles.length - installed.size);
   assert.equal(matching("all", "", "", "quadcopter").length, 3);
+});
+
+test("Coast 86 searches lead to the BRZ garage without separate fleet cars", () => {
+  const brz = { id: "brz", vehicle: "brz", name: "BRZ", role: "dps" };
+  const cars = vehicleDirectory([...heroes, brz], stagingTestVehicles, installed);
+  assert.ok(!cars.some(car => car.id.startsWith("stage-coast-86-")));
+  for (const query of ["Coast 86", "GT86", "FR-S", "Rocket Bunny V1", "Rocket Bunny V2"]) {
+    const { results } = vehicleResults(cars, "cars", { group: "Sports cars", access: "", query });
+    assert.deepEqual(results.map(({ id, access }) => [id, access]), [["brz", "garage"]], query);
+  }
 });
 
 test("counts keep the opposite filter and search, including zero matches", () => {
@@ -54,7 +62,7 @@ test("counts keep the opposite filter and search, including zero matches", () =>
 test("fleet portraits decode independently with unique artwork and transparent margins", async () => {
   const hashes = new Set();
   let bytes = 0;
-  for (const {id} of stagingTestVehicles.filter(v => !isCoastTrial(v.id))) {
+  for (const {id} of stagingTestVehicles) {
     const file = new URL("../public/images/fleet/" + id + ".webp", import.meta.url);
     bytes += statSync(file).size;
     const {data, info} = await sharp(fileURLToPath(file)).ensureAlpha().raw().toBuffer({resolveWithObject: true});

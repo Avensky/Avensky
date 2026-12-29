@@ -1,3 +1,4 @@
+import { coastInstalled, useCoastReady, useCoastError } from "../../vehicles/coastInstalled";
 import { sharedUpgrades, wingGain } from "../../vehicles/cosmetics/sharedUpgrades";
 import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 import { buildFor, subscribeRide } from "../../net/rideSetup";
@@ -91,7 +92,6 @@ type GalleryProps = Look & {
   lights: ReactNode;
   portrait: ReactNode;
   cabin: ReactNode;
-  kitTrials?: ReactNode;
 };
 
 // These are category illustrations. The one live vehicle always supplies the actual preview.
@@ -112,7 +112,64 @@ function WingReadout({vehicle, current}: {vehicle:string; current:HeroAppearance
     {wingGain(vehicle,current.spoiler)>0 && (gain<.05 ? " · At upgrade limit" : " · +"+gain.toFixed(1)+" MPH from wing")}</p>;
 }
 
-export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, skins, styles, panels, lights, portrait, cabin, kitTrials}: GalleryProps) {
+const coastBases = [["brz", "Factory BRZ"], ["gt86", "GT86"], ["frs", "FR-S"]] as const;
+const coastKits = [["stock", "Stock"], ["v1", "Rocket Bunny V1"], ["v2", "Rocket Bunny V2"]] as const;
+const coastDoors = [["door-left", "Left door", "leftDoor"], ["door-right", "Right door", "rightDoor"]] as const;
+
+function CoastControls({ current, preview, canSave }: {
+  current: HeroAppearance;
+  preview: (patch: Partial<HeroAppearance>) => void;
+  canSave: boolean;
+}) {
+  const base = current.coast_base ?? "brz";
+  const kit = current.coast_kit ?? "stock";
+  const parts = useVehicleStudioStore(s => s.parts);
+  const available = useVehicleStudioStore(s => s.availableVehicle === "brz" ? s.availableParts : null);
+  const drivingOut = useGarageDrive(s => s.stage !== "idle");
+  useLayoutEffect(() => () => {
+    const { setPart } = useVehicleStudioStore.getState();
+    for (const [part] of coastDoors) setPart(part, false);
+  }, []);
+  const select = (coast_base: typeof coastBases[number][0], coast_kit: typeof coastKits[number][0]) => {
+    // Keep the saved BRZ accessories intact while their controls are hidden.
+    preview({ coast_base, coast_kit });
+    useVehicleStudioStore.getState().focusDetail(null, true);
+  };
+  return <>
+    <div className="panel-color-title">Coast 86 · Base model</div>
+    <div className="look-palette" role="group" aria-label="Base model" data-controller-row>
+      {coastBases.map(([id, label]) =>
+        <GameButton key={id} variant="custom" disabled={!canSave} data-coast-base={id}
+          aria-pressed={base === id} onPress={() => select(id, id === "brz" ? "stock" : kit)}>
+          {label}
+        </GameButton>)}
+    </div>
+    <div className="panel-color-title">Body kit</div>
+    <div className="look-palette" role="group" aria-label="Coast 86 body kit" data-controller-row>
+      {coastKits.map(([id, label]) =>
+        <GameButton key={id} variant="custom" disabled={!canSave} data-coast-kit={id}
+          aria-pressed={kit === id} onPress={() => select(base === "brz" && id !== "stock" ? "gt86" : base, id)}>
+          {label}
+        </GameButton>)}
+    </div>
+    <div className="panel-color-title">Inspect doors</div>
+    <div className="look-palette" role="group" aria-label="Inspect doors" data-controller-row>
+      {coastDoors.map(([part, label, shot]) =>
+        <GameButton key={part} variant="custom" data-coast-door={part}
+          disabled={drivingOut || !available?.includes(part)} aria-pressed={parts[part]}
+          onPress={() => {
+            const studio = useVehicleStudioStore.getState();
+            const open = !studio.parts[part];
+            studio.setPart(part, open);
+            studio.focusDetail(open ? shot : null, true);
+          }}>
+          {label} · {parts[part] ? "Open" : "Closed"}
+        </GameButton>)}
+    </div>
+  </>;
+}
+
+export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, skins, styles, panels, lights, portrait, cabin}: GalleryProps) {
   const layout = useCabinLayout(state => state[vehicle]);
   const bottleColor = useKits(s => s[vehicle]?.style.color);
   const cargo = hasCargoFit(vehicle);
@@ -135,8 +192,13 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const detail = useVehicleStudioStore(s=>s.detail);
   const [target, setTarget] = useState<PaintTarget>("body");
   const kitSlots = availableSlots(vehicle);
+  const coast = vehicle === "brz" && coastInstalled;
+  const coastBody = coast && ((current.coast_base ?? "brz") !== "brz" || (current.coast_kit ?? "stock") !== "stock");
+  const coastReady = useCoastReady();
+  const coastError = useCoastError();
+  const coastPending = !!draft && coastBody && (!coastReady || coastError);
   const savedLooks = useHeroLoadouts(s=>s.loadouts);
-  const donors = page==="kits" ? Object.entries(savedLooks).map(([id,look])=>({
+  const donors = page==="kits" && !coastBody ? Object.entries(savedLooks).map(([id,look])=>({
     id, patch:sharedUpgrades(id,vehicle,look)
   })).filter(({patch})=>Object.keys(patch).length) : [];
   const panelPaint = panelFit(vehicle);
@@ -237,7 +299,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
       </div>
       <div className="look-options" key={page}>
         {page==="color" && <>
-          {panelPaint && <div className="look-palette panel-targets" role="group" aria-label="Paint surface" data-controller-row>
+          {panelPaint && !coastBody && <div className="look-palette panel-targets" role="group" aria-label="Paint surface" data-controller-row>
             {targets.filter(id=>id==="parts" ? hasPartPaint(vehicle) : id==="body" || panelPaint[id]).map(id=>
               <GameButton key={id} variant="custom" data-paint-target={id} aria-pressed={target===id}
                 onPress={()=>{
@@ -250,7 +312,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
               <GameButton variant="custom" disabled={!canSave} data-look="white-rally"
                 onPress={()=>preview(whiteRally)}>White Camaro · Red rally stripes</GameButton>
             </div>}
-          {target==="hood" && fitsHood(vehicle) && <>
+          {!coastBody && target==="hood" && fitsHood(vehicle) && <>
             <div className="look-palette" role="group" aria-label="Hood shell" data-controller-row>
               {(Object.keys(hoodShells) as (keyof typeof hoodShells)[]).map(hoodShell=>
                 <GameButton key={hoodShell} variant="custom" disabled={!canSave}
@@ -345,8 +407,8 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
             </GameButton>)}
           </div><p>Saved for this car on this device</p>
         </>}
-        {page==="kits" && <>
-          {vehicle==="brz" && !draft && kitTrials}
+        {page==="kits" && coast && <CoastControls current={current} preview={preview} canSave={canSave}/>}
+        {page==="kits" && !coastBody && <>
           {kitSlots.includes("spoiler") && <WingReadout vehicle={vehicle} current={current}/>}
           {donors.length>0 && <>
             <div className="panel-color-title">Mix in saved upgrades</div>
@@ -376,7 +438,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
             </div>
           </>}
         </>}
-        {page==="kits" && kitSlots.map(slot=><div key={slot}>
+        {page==="kits" && !coastBody && kitSlots.map(slot=><div key={slot}>
           <div className="panel-color-title">{kitLabels[slot][0]}</div>
           <div className="look-palette" role="group" aria-label={kitLabels[slot][0]} data-controller-row>
             {(["factory","sport","track"] as const).map((style,i)=>
@@ -434,10 +496,13 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
         {page==="portrait" && portrait}
         {page==="restore" && <p>Restore factory paint, {kitSlots.length>0 && "body kits, "}{plateAvailable && "license plate, "}{panelPaint && "panel designs, "}{vehicle==="brz" && "trunk accessories, "}finish, wrap, rims, skin and seat selection? Window tint will return to light smoke.</p>}
       </div>
+      {coastPending && <p role="status" data-coast-pending>{coastError
+        ? "Body parts unavailable. Discard the preview or choose Factory BRZ."
+        : "Loading body parts…"}</p>}
       {(page==="kits" || page==="color" || page==="plate" || page==="finish" || page==="trunk-accessories" || page==="restore") && <div className="look-actions look-commit" data-controller-row>
         <GameButton variant="custom" onPress={()=>{if(page==="restore")back();else tryLook(null);}} disabled={!draft}>Discard</GameButton>
-        <GameButton variant="custom" disabled={!draft||!canSave} onPress={()=>{
-          if(!draft)return;
+        <GameButton variant="custom" disabled={!draft||!canSave||coastPending} onPress={()=>{
+          if(!draft||coastPending)return;
           apply(page==="plate" ? {...draft, ...normalizePlate(draft)} : draft);
           tryLook(null);
           if(page==="restore"){setCabinLayout(vehicle, "seat");saveTint(DEFAULT_WINDOW_TONE);back();}

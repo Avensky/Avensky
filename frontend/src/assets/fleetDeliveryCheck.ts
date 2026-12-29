@@ -5,10 +5,10 @@ export const deliveryModels = [
     sha256: "94e73a3770b3b8b393d3d4014cb3b53c77d633ca4ed6ee61c8635f3056415013", size: 15579372 },
   { label: "Hornet", url: "/models/vehicles/flying/drones/hornet-quadcopter/model.glb",
     sha256: "b6ab51b102d57bbcaf79cba268a5a9511af376b5d3f3400df2d372cf63d1630a", size: 129276 },
-  { label: "Coast 86 V1", url: "/models/vehicles/land/sports-cars/coast-86-v1/model.glb",
-    sha256: "0285616a5626e022891d530fb269415ed73fd703ae4f86ac3871532a115a6404", size: 4264016 },
-  { label: "Coast 86 V2", url: "/models/vehicles/land/sports-cars/coast-86-v2/model.glb",
-    sha256: "5ef7323c8a6cca826892fe7604f72c03001bbab434f239df5f66deb38ff627fa", size: 4340276 },
+  { label: "Coast 86 core", url: "/models/vehicles/land/sports-cars/coast-86-core/model.glb",
+    sha256: "06ed82850ccfa244f7f3c12012f0e3b38cfe4756bead0d0b6659c9dcbb060e9f", size: 2782060 },
+  { label: "Coast 86 panels", url: "/models/vehicles/land/sports-cars/coast-86-panels/model.glb",
+    sha256: "966c737978b7456f0b724079f8f5d9481d41129fc67b736486d5880ddb8bf5fe", size: 4259860 },
 ] as const;
 
 type Pin = { url: string; sha256: string; size: number };
