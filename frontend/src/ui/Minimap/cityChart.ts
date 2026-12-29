@@ -75,9 +75,27 @@ export function decodeCityChart(value: unknown) {
   }
   return {
     x: (minX + maxX) / 2, z: (minZ + maxZ) / 2,
+    width: maxX - minX, depth: maxZ - minZ,
     range: Math.max(600, Math.max(maxX - minX, maxZ - minZ) * 1.12),
     step, strips: [...paths].map(([z, lines]) => ({ z, d: lines.join("") })),
   };
+}
+
+// Range is the short side of the SVG viewBox. Fit the installed road bounds
+// to the real viewport so a portrait map can use its extra height.
+export function cityFit(width: number, depth: number, aspect: number) {
+  return Math.max(600, 1.12 * Math.max(width / Math.max(1, aspect), depth * Math.min(1, aspect)));
+}
+
+export function cityScale(metresPerPixel: number, viewportWidth: number, mile: boolean) {
+  const target = Math.min(144, viewportWidth * .3) * metresPerPixel;
+  const [unit, metres] = mile
+    ? target >= 402.336 ? ["mi", 1609.344] as const : ["ft", .3048] as const
+    : target >= 1000 ? ["km", 1000] as const : ["m", 1] as const;
+  const power = 10 ** Math.floor(Math.log10(target / metres));
+  const step = [5, 2.5, 2, 1].find(n => n * power * metres <= target) ?? 1;
+  const length = Number((power * step).toPrecision(3));
+  return { label: length + " " + unit, pixels: length * metres / metresPerPixel };
 }
 
 export function admittedCityChart(data: Record<string, unknown>, world: number, revision: string) {
@@ -95,4 +113,65 @@ export function relativePosition(from: CityPoint, to: CityPoint, mile: boolean) 
   const units = mile ? distance > 300 ? (distance / 1609.344).toFixed(1) + " mi" : Math.round(distance * 3.28084) + " ft"
     : distance > 999 ? (distance / 1000).toFixed(1) + " km" : Math.round(distance) + " m";
   return units + " " + direction;
+}
+
+// Labels are geographic context for the reviewed footprint, never extra
+// drivable lines or invented navigation targets. The northern connector only
+// reaches the edge of Downtown. Keep unrelated maps out of this coordinate frame.
+export const loganRevision = "60cf963c1bfc50b45c19c9d8dadf60392f7368ac81520fa9ee47d3c4ea159f87";
+
+export function bayView(aspect: number) {
+  return { x: 1260, z: 1780, range: cityFit(5300, 4400, aspect) };
+}
+
+export function departureName(start: CityPoint, homes: CityMark[]) {
+  const at = (x: number, z: number) => Math.hypot(x - start.x, z - start.z) < 45;
+  const home = homes.find(h => at(h.x, h.z));
+  if (home) return home.name;
+  if (at(2540, 10490)) return "Silver Strand";
+  if (at(-6380, -2298)) return "Point Loma";
+  return "";
+}
+
+type MapLabel = CityMark & { dx: number; dy: number };
+const bayLabels: MapLabel[] = [
+  { name: "Coronado Bridge", x: 1006, z: 2775, dx: -13, dy: 19 },
+  { name: "I-5", x: 3250, z: 2395, dx: 17, dy: 12 },
+  { name: "Downtown edge", x: -326, z: 650, dx: -12, dy: -9 },
+  { name: "Silver Strand", x: 1590, z: 8000, dx: -12, dy: 0 },
+  { name: "Palm Ave", x: 5650, z: 14645, dx: -12, dy: -31 },
+  { name: "I-5", x: 6545, z: 10485, dx: -12, dy: 0 },
+  { name: "I-5", x: 5500, z: 7205, dx: -12, dy: -6 },
+];
+
+// Offset the label from its surveyed anchor in CSS pixels. Try opposite
+// sides and nearby rows on narrow screens, reserving the actual start,
+// both house names and the driver's arrow first.
+export function districtLabels(
+  revision: string, center: CityPoint, width: number, height: number, unit: number,
+  homes: CityMark[], start: CityPoint, driver: CityPoint | null, grid?: CityPoint,
+) {
+  if (revision !== loganRevision || !(unit > 0) || width < 130 || height < 85) return [];
+  const x = (p: CityPoint) => width / 2 + (p.x - center.x) / unit;
+  const y = (p: CityPoint) => height / 2 + (p.z - center.z) / unit;
+  const busy = homes.map(h => [x(h) - 43, y(h) - 25, x(h) + 43, y(h) + 8]);
+  busy.push([x(start) - 22, y(start) - 9, x(start) + 22, y(start) + 26]);
+  if (driver) busy.push([x(driver) - 12, y(driver) - 12, x(driver) + 12, y(driver) + 12]);
+  const labels: MapLabel[] = [];
+  const source = grid ? [...bayLabels, { ...grid, name: "Point Loma", dx: 12, dy: -13 }] : bayLabels;
+  for (const p of source) {
+    if (x(p) < 0 || y(p) < 0 || x(p) > width || y(p) > height) continue;
+    if (labels.some(l => l.name === p.name && Math.hypot(x(p)-x(l), y(p)-y(l)) < 155)) continue;
+    const length = p.name.length * 7.5 + 4;
+    for (const [dx,dy] of [[p.dx,p.dy],[-p.dx,p.dy],[14,34],[-14,34],[14,-35],[-14,-35],[14,56],[-14,56]]) {
+      const left = x(p) + dx - (dx < 0 ? length : 0), top = y(p) + dy - 10;
+      const right = left + length, bottom = top + 20;
+      if (left < 3 || right > width-3 || top < 3 || bottom > height-3) continue;
+      if (busy.some(([a,b,c,d]) => left < c && right > a && top < d && bottom > b)) continue;
+      busy.push([left, top, right, bottom]);
+      labels.push({ ...p, dx, dy });
+      break;
+    }
+  }
+  return labels;
 }

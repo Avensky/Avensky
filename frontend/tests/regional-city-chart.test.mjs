@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  admittedCityChart, cityFreeDrive, closestStops, decodeCityChart, installedStops, relativePosition, residentialPins,
+  bayView, districtLabels, loganRevision, departureName, admittedCityChart, cityFit, cityScale, cityFreeDrive, closestStops, decodeCityChart, installedStops, relativePosition, residentialPins,
 } from "../src/ui/Minimap/cityChart.ts";
 
 test("Free Drive opens the city map without revealing other modes", () => {
@@ -102,4 +102,48 @@ test("Point Loma fuel requires the admitted grid and matching installed collisio
     assert.deepEqual(installedStops(map,{...reply,native:{...reply.native,...patch}},pin),[]);
   }
   assert.deepEqual(installedStops(map,{...reply,profile_id:""},pin),[]);
+});
+
+test("Full map fits the actual road extent on both phone orientations", () => {
+  const streets = decodeCityChart([2, "-5000,-2000,5000;4999,-2000,5000;"]);
+  assert.deepEqual([streets.width,streets.depth], [10000,20000]);
+  for (const aspect of [.5,1,2,3]) {
+    const range = cityFit(streets.width,streets.depth,aspect);
+    const zoom = Math.max(streets.width / (range * Math.max(1,aspect)),
+      streets.depth / (range / Math.min(1,aspect)));
+    assert.ok(zoom > .88 && zoom < .91);
+  }
+});
+
+test("scale bars measure real world distance across the fitted city and local details", () => {
+  for (const width of [320,700,1200]) for (const metres of [.25,2,20,100]) for (const miles of [true,false]) {
+    const scale = cityScale(metres,width,miles);
+    const [length,unit] = scale.label.split(" ");
+    const factor = {mi:1609.344,ft:.3048,km:1000,m:1}[unit];
+    assert.ok(miles ? ["ft","mi"].includes(unit) : ["m","km"].includes(unit));
+    assert.ok(scale.pixels <= width * .3 + .001 && scale.pixels > 0);
+    assert.ok(Math.abs(Number(length)*factor - metres * scale.pixels) < .001);
+  }
+});
+
+test("Bay map gives context to the real start without inventing street links or labelling other worlds", () => {
+  const home = { x: 2980, z: 1615, name: "Barrio Logan" };
+  const ib = { x: 4518, z: 14751, name: "Imperial Beach" };
+  const homes = [home,ib];
+  assert.equal(departureName(home, homes), "Barrio Logan");
+  assert.equal(departureName(ib, homes), "Imperial Beach");
+  assert.equal(departureName({x:2541,z:10480}, homes), "Silver Strand");
+  assert.equal(departureName({x:0,z:0}, homes), "");
+  assert.deepEqual(districtLabels("elsewhere", home, 400, 360, 10, homes, home, home), []);
+  for (const [width,height] of [[320,460],[640,246],[1240,700]]) {
+    const unit = 1.12 * Math.max(16000/width, 19800/height);
+    const labels = districtLabels(loganRevision, { x:-860,z:5600 }, width, height, unit, homes, home, home);
+    for (const name of ["Coronado Bridge","I-5","Downtown edge"]) assert.ok(labels.some(l => l.name === name));
+    const aspect = width / height;
+    const focus = bayView(aspect);
+    for (const p of [home, {x:-940,z:0}, {x:1006,z:2775}, {x:3250,z:2395}]) {
+      assert.ok(Math.abs(p.x - focus.x) * 2 < focus.range * Math.max(1,aspect));
+      assert.ok(Math.abs(p.z - focus.z) * 2 < focus.range / Math.min(1,aspect));
+    }
+  }
 });

@@ -240,6 +240,16 @@ test('minimap team radio shows allies and only enemies detected by living teamma
    const previous=pose.getState(), oldInterval=window.setInterval;
    window.setInterval=()=>0;
    const map={map_id:"binational_practice",combat_world_id:4,map_revision:"r",collider_chunks:[]};
+   const {decodeCityChart}=await load('ui/Minimap/cityChart.ts');
+   const streets=decodeCityChart([2,"-5000,-2000,5000;4999,-2000,5000;"]);
+   const view=()=>document.querySelector(".gps-map").getAttribute("viewBox").split(" ").map(Number);
+   const resize=globalThis.ResizeObserver;
+   let measure;
+   globalThis.ResizeObserver=class {
+    constructor(cb){measure=(width,height)=>cb([{contentRect:{width,height}}]);}
+    observe(){measure(320,640);}
+    disconnect(){}
+   };
    const stops=[
     {placeId:"civic-far-fuel-frontage",name:"Far stop",x:850,z:200,fuel:true},
     {placeId:"civic-near-fuel-frontage",name:"Near stop",x:550,z:10,fuel:true},
@@ -252,6 +262,24 @@ test('minimap team radio shows allies and only enemies detected by living teamma
      root.render(h(Minimap,{forceExpanded:true,phoneMap:true}));
     });
     await act(async()=>pose.setState({x:0,y:1,z:0,yaw:0}));
+    let retried=false;
+    await act(async()=>chart.setState({view:{...chart.getState().view,retry:()=>{retried=true;}}}));
+    await act(async()=>document.querySelector(".city-load button").click());
+    assert.ok(retried);
+    await act(async()=>chart.setState({view:{...chart.getState().view,retry:undefined,streets}}));
+    const full=document.querySelector("[data-full-city]");
+    assert.equal(full.getAttribute("aria-pressed"),"true");
+    assert.ok(document.querySelector(".city-scale"));
+    assert.equal(document.querySelectorAll('[aria-label="Free Drive streets"] path').length,2);
+    assert.deepEqual(view().map(Math.round),[-4600,-11200,11200,22400]);
+    await act(async()=>measure(640,320));
+    assert.deepEqual(view().map(Math.round),[-21400,-11200,44800,22400]);
+    await act(async()=>document.querySelector('[aria-label="Map zoom in"]').click());
+    assert.deepEqual(view().map(Math.round),[-10200,-5600,22400,11200]);
+    await act(async()=>document.querySelector("[data-follow-driver]").click());
+    assert.deepEqual(view(),[-600,-300,1200,600]);
+    await act(async()=>full.click());
+    assert.equal(full.getAttribute("aria-pressed"),"true");
     const toggle=document.querySelector('[data-map-places]');
     await act(async()=>toggle.click());
     const places=[...document.querySelectorAll('[data-gps-place]')];
@@ -259,6 +287,8 @@ test('minimap team radio shows allies and only enemies detected by living teamma
     assert.match(places[0].textContent,/Park/);
     await act(async()=>places[0].click());
     assert.equal(gps.getState().destination.placeId,stops[2].placeId);
+    assert.equal(full.getAttribute("aria-pressed"),"false");
+    assert.equal(view()[3],300);
     assert.equal(document.activeElement,toggle);
     await act(async()=>document.querySelector('[data-nearest-fuel]').click());
     assert.deepEqual(gps.getState().destination,{placeId:stops[1].placeId,x:550,z:10});
@@ -269,6 +299,7 @@ test('minimap team radio shows allies and only enemies detected by living teamma
    } finally {
     await act(async()=>{root.render(null);chart.setState({view:null});world.setState({map:null});gps.getState().setDestination(null);pose.setState(previous);});
     window.setInterval=oldInterval;
+    if(resize)globalThis.ResizeObserver=resize;else delete globalThis.ResizeObserver;
    }
   });
   await t.test('the full GPS directory selects a civic curb, labels the route and restores focus',async()=>{

@@ -1,6 +1,6 @@
 import { useLoader } from "@react-three/fiber";
 import { GarageGLTFLoader } from "../../worldBuilder/models/garageLoader";
-import { roomModelUrl } from "../../worldBuilder/models/roomModels";
+import { departureHomeUrl } from "../../worldBuilder/models/roomModels";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { assetAvailable } from "../../assets/runtimeAssets";
 import { useRenderSettingsStore } from "../../store/presentation/renderSettingsStore";
@@ -37,15 +37,6 @@ export function preloadWorldApproach(map: MapSnapshot) {
 // Start the same cached request used by RoomModelVisual while the garage
 // still covers the world. The house is large, so never fetch it for IB.
 export function preloadDepartureHome(map: MapSnapshot, origin: string) {
-  if (map.map_id !== "binational_practice" || (origin !== "family_garage" && origin !== "logan_home")) return;
-  const { environmentMode } = useRenderSettingsStore.getState();
-  if (environmentMode !== "glb" && environmentMode !== "hybrid") return;
-  for (const item of map.authored_layout?.objects ?? []) {
-    if (item.model?.asset !== "logan-home-05") continue;
-    const url = roomModelUrl(item);
-    if (url) {
-      useLoader.preload(GarageGLTFLoader, url);
-      return;
-    }
-  }
+  const url = departureHomeUrl(map, origin);
+  if (url) useLoader.preload(GarageGLTFLoader, url);
 }

@@ -567,7 +567,9 @@ impl Server {
         let departure = request["garage_departure"].as_str();
         let Some(grid) = request.get("staging_grid") else {
             if self.private_staging && map == "binational_practice" && vehicle == "brz"
-                && request["mode"] == "sandbox" && request["garage_start"] == "home"
+                && request["mode"] == "sandbox"
+                && (request["garage_start"] == "home"
+                    || (request.get("garage_start").is_none() && departure.is_some_and(|ticket| !ticket.is_empty())))
             {
                 return self.spawn_from_garage(player, map, vehicle, departure, request.get("ride"), GarageStart::Home).await;
             }
@@ -708,9 +710,11 @@ impl Server {
         {
             let site = {
                 let data = self.data.lock().await;
-                if data.regional_entry() == current { room.garage_departure_site(&data, actor) } else { None }
+                if data.regional_entry() == current && data.authored.main_world == current {
+                    SpawnSite::Home(room.garage_departure_site(&data, actor))
+                } else { SpawnSite::Team }
             };
-            room.spawn_for_departure(player, vehicle, SpawnSite::Home(site))?;
+            room.spawn_for_departure(player, vehicle, site)?;
         } else {
             room.spawn(player, vehicle)?;
         }

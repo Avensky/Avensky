@@ -21,6 +21,8 @@ test("room-only scenery survives cold entry, full detail and collision inspectio
     const load = name => vite.ssrLoadModule("/src/worldBuilder/models/" + name);
     const { ModelInstances, ModelMesh } = await load("ModelMeshes.tsx");
     const { GarageGLTFLoader } = await load("garageLoader.ts");
+    const { departureHomeUrl } = await load("roomModels.ts");
+    const { useRenderSettingsStore } = await vite.ssrLoadModule("/src/store/presentation/renderSettingsStore.ts");
     const { modelAsset } = await load("modelCatalog.ts");
     const { useEditorPreferences } = await vite.ssrLoadModule("/src/worldBuilder/state/editorPreferences.ts");
     useEditorPreferences.setState({ detail: "low" });
@@ -61,11 +63,27 @@ test("room-only scenery survives cold entry, full detail and collision inspectio
     assert.deepEqual(calls, []);
     const scene = await render(h(ModelInstances, { objects: items, exclude: null, collisionOnly: false, wireframe: false }));
     const urls = models.map(([, path]) => "/__staging-assets/fixture" + path);
-    assert.deepEqual(calls, urls.slice(0, 2), "the heavy home waits for the near-detail budget");
+    const map = { map_id: "binational_practice", layout: { kind: "fixed_grid", origin: [2, 3] }, authored_layout: { objects: items } };
+    const initial = useRenderSettingsStore.getState();
+    assert.equal(departureHomeUrl(map, "family_garage", initial), urls[2], "first arrival warms the 3D model");
+    assert.equal(departureHomeUrl(map, "logan_home", { ...initial, environmentMode: "hybrid" }), urls[2]);
+    for (const environmentMode of ["hidden", "collider", "geometry"]) {
+      assert.equal(departureHomeUrl(map, "logan_home", { ...initial, explicitEnvironmentMode: true, environmentMode }), undefined);
+    }
+    assert.equal(departureHomeUrl(map, "family_garage", { ...initial, chunkOverrides: { "2,3": "hidden" } }), undefined);
+    assert.equal(departureHomeUrl(map, "family_garage", { ...initial, beforeBenchmark: {} }), undefined);
+    assert.equal(departureHomeUrl(map, "imperial_beach", initial), undefined);
+    assert.equal(departureHomeUrl(map, "regional_start", initial), undefined);
+    assert.equal(departureHomeUrl({ ...map, authored_layout: { objects: [{ ...home, locked: false }] } }, "logan_home", initial), undefined);
+    root.getState().camera.position.z = 80;
+    await act(async () => { root.getState().advance(1, false); });
+    assert.deepEqual(calls, urls.slice(0, 2), "a distant camera still skips the heavy home on low detail");
     const mesh = scene.getObjectByName("prefab-" + bridge.id).getObjectByName("walls");
     assert.deepEqual(mesh.getWorldScale(new THREE.Vector3()).toArray(), [1, 1, 1]);
-    await act(async () => { root.getState().advance(1, false); });
-    assert.deepEqual(calls, urls);
+    root.getState().camera.position.z = 40;
+    // Live model visibility is sampled every fifteenth frame.
+    await act(async () => { for (let i = 2; i <= 16; i++) root.getState().advance(i, false); });
+    assert.deepEqual(calls, urls, "the approach gets the real home before the driveway");
     assert.ok(scene.getObjectByName("prefab-" + home.id).getObjectByName("walls"));
   } finally {
     await act(async () => { renderer.unmount(); });

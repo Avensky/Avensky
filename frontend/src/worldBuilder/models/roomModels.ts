@@ -1,4 +1,6 @@
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
+import { chunkKey, cityEnvironmentMode, useRenderSettingsStore } from "../../store/presentation/renderSettingsStore";
+import type { MapSnapshot } from "../../store/world/worldStore";
 import type { LayoutObject } from "../document/layoutDocument";
 
 // The native room keeps its collider definitions on the server. These locked
@@ -27,4 +29,18 @@ export function roomModelUrl(item: LayoutObject, proxy = false) {
   const visual = visuals.get(item.model.asset);
   if (!visual || visual.sha256 !== item.model.source_sha256 || (proxy && visual.nearOnly)) return;
   if (assetAvailable(visual.path)) return assetUrl(visual.path);
+}
+
+// Match CityScene's effective mode. A new profile stores "collider" even
+// though a first regional arrival draws the authored GLBs.
+export function departureHomeUrl(map: MapSnapshot, origin: string, settings = useRenderSettingsStore.getState()) {
+  if (map.map_id !== "binational_practice" || (origin !== "family_garage" && origin !== "logan_home")) return;
+  const [x, z] = map.layout.kind === "fixed_grid" ? map.layout.origin : [0, 0];
+  const mode = settings.chunkOverrides[chunkKey(x, z)] ?? cityEnvironmentMode(map.map_id, settings);
+  if (mode !== "glb" && mode !== "hybrid") return;
+  for (const item of map.authored_layout?.objects ?? []) {
+    if (item.model?.asset !== "logan-home-05") continue;
+    const url = roomModelUrl(item);
+    if (url) return url;
+  }
 }
