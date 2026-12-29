@@ -870,7 +870,18 @@ async fn regional_teleport_solo_stock_brz_keeps_body_gauges_and_original_reset()
             inputs.send_replace(Some(packet(seq, 0.6)));
             room.tick(0.);
             assert!(room.physics.vehicles[&driver].brake < 0.05);
-            inputs.send_replace(Some(packet(seq + 1, 0.)));
+            // The eastbound launch is now followed by more map points.
+            // Posting a release alone leaves the last throttle on the car
+            // until a simulation step consumes it. Stop as a player would.
+            for _ in 0..30 {
+                seq += 1;
+                let mut release = packet(seq, 0.);
+                release.brake = 1.;
+                inputs.send_replace(Some(release));
+                room.tick(0.);
+            }
+            assert!(room.physics.vehicles[&driver].throttle.abs() <= 0.05);
+            assert!(room.physics.bodies[h].linvel().norm() <= 0.4);
         }
     }
     assert_eq!(tokio::fs::read(&s.path).await.unwrap(), original);

@@ -124,3 +124,36 @@ then select the side, reverse and merge views. Recheck the rendered
 approach, both left turns and the straight merge separately. The native
 workflow also samples wheel support on both rights and the diverge.
 It does not certify a continuous route beyond this local freeway fit.
+
+### Fitting an overpass to its hills
+
+Use the Palm installation as a worked example for another crossing. Fit
+each site in its own metre frame. Do not copy Palm's heights to H Street,
+E Street, Palomar or Main.
+
+1. Trace the through pavement, including both shoulders, and fix the lower
+   opening first. Place the median bent outside wheel tracks. Start each
+   abutment behind the outermost acceleration lane or path. Flare the
+   sloped panels back from that opening to the bearing.
+2. Fit approach sections at the toes, abutment, intermediate piers and
+   summit. Each row records station, near toe and height, ridge and height,
+   far toe and height. Match the underside at the start of the bridge.
+   Roll the ridge down between piers to expose more of the shaft as the
+   ground falls away. Keep the free span open over traffic.
+3. Run bridgeApproach with the path alignment and a clear width on each
+   side of its centerline. Add stations around the crossing to prevent a
+   long triangle cutting across the trail. Palm uses 5 m each side for a
+   3 m paved trail, shoulders and a transition to the banks. Use the same
+   sampled grid and diagonal in collision and rendering. Plant on the
+   triangles after the clearance cut.
+4. Fit the loop to both road edges and grade by distance along the curve.
+   buildPalmLoop eases both ends of the descent, shares the freeway edge
+   and tapers after the crossing. Check the inside wheel tracks, throat,
+   underside and final merge. Verify both the approach and reverse views.
+
+The reusable builders live in frontend/src/worldBuilder/roads. The shared
+Palm data lives in avenlab-server/src/world. Regenerate palmNorth.grid
+with bridgeApproach(palmNorth.hill, palmCycle.route, 5) and palmLoop
+with buildPalmLoop(palmCrossing). The regional-palm-loop test compares
+both outputs. Palm's fitted heights are gameplay estimates from the
+reference views and installed road elevations.

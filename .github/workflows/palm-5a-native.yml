@@ -6,10 +6,14 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/palm-5a-native.yml'
+      - 'avenlab-server/src/server/tests/regional.rs'
+      - 'avenlab-server/src/world/regional_mixed_room/crossing/tests.rs'
       - 'avenlab-server/src/world/regional_mixed_room/palm.rs'
       - 'avenlab-server/src/world/regional_mixed_room/teleport.rs'
       - 'avenlab-server/src/world/palm.json'
       - 'avenlab-server/src/world/palmNorth.json'
+      - 'avenlab-server/src/world/palmLoop.json'
+      - 'avenlab-server/src/world/palmCycle.json'
       - 'avenlab-server/src/world/palmCrossing.json'
       - 'avenlab-server/src/world/regional_mixed_room/crossing.rs'
       - 'frontend/src/world/palmFreeDrive.ts'
@@ -145,27 +149,34 @@ jobs:
           umask 077
           log="$RUNNER_TEMP/palm-5a-native/drive.log"
           status=0
+          failed=0
           cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_palm_exit_drive -- --ignored --nocapture >"$log" 2>&1 || status=$?
           # On failure keep the same strict output filter. Never upload or dump the raw log.
           LC_ALL=C grep -aEx 'Exit5A lane=(inside|outside|north-left|north-outside|north-straight) ticks=[0-9]+ distance=-?[0-9]+([.][0-9]+)? progress=-?[0-9]+([.][0-9]+)? error=[0-9]+([.][0-9]+)? airborne=[0-9]+ offroad=[0-9]+ speed=-?[0-9]+([.][0-9]+)? stopped=(true|false)' "$log" || true
           if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log"; then
             echo '::error::The native Palm drive failed or did not run exactly once.'
-            exit 1
+            failed=1
           fi
+          status=0
           export AVENLAB_STAGING_MIXED_DIR="$AVENLAB_PALM_TEST_DIR"
           export AVENLAB_STAGING_MIXED_SHA256="$AVENLAB_STAGING_RACE_SHA256"
           cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_teleport_solo_stock_brz_keeps_body_gauges_and_original_reset -- --ignored --nocapture >"$log" 2>&1 || status=$?
           if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log"; then
             echo '::error::The eight live-map teleport fixtures failed or were skipped.'
-            exit 1
+            LC_ALL=C grep -aoE 'src/server/tests/regional\.rs:[0-9]+:[0-9]+' "$log" || true
+            failed=1
+          else
+            echo 'Palm map passed all eight 25-second idle holds, launch, vehicle state and recovery.'
           fi
+          status=0
           cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_palm_avenue_wheel_support -- --ignored --nocapture >"$log" 2>&1 || status=$?
           if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log"; then
             echo '::error::The new Palm arterial wheel support test failed or was skipped.'
+            LC_ALL=C grep -aoE 'src/world/regional_mixed_room/crossing/tests\.rs:[0-9]+:[0-9]+' "$log" || true
             exit 1
           fi
           echo 'Palm Avenue approaches and freeway slips have four-wheel support.'
-          echo 'Palm map passed all eight 25-second idle holds, launch, vehicle state and recovery.'
+          exit "${failed:-0}"
       - name: Remove private inputs and test log
         if: always()
         env:

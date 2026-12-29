@@ -62,7 +62,7 @@ export function palmSignals(): { layer: number; geometry: BufferGeometry }[] {
 
   // A single cantilever lands beyond the south edge of Palm. Both heads
   // face north and show a static turn aspect, with no traffic controller.
-  const base = 6935.25, z = 14668.66;
+  const base = 6935.25, z = 14668.08;
   box(concrete, base, 10.9, z, .58, .42, .58);
   box(steel, base, 11.32, z, .22, 6.74, .22);
   box(steel, (base+6926.95)/2, 17.86, z, base-6926.95, .16, .18);

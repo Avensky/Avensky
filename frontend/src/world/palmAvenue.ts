@@ -113,7 +113,8 @@ function streets(g:Brush) {
         const north=key==="wb", sign=north?1:-1;
         const z=north?a.n:a.s,v=north?b.n:b.s;
         const t=north?2.7:a.buffer;
-        const apron=!north && x>6735 && x<6840;
+        const loop=north && x>=7000 && x<7015.635;
+        const apron=(!north && x>=6735 && x<7181) || loop;
         const crossing=apron || (north && x>6573 && x<6610) || x<6540 || (!north && x>6895 && x<6945);
         if(!apron) {
           band(g,white,x,u,z+sign*t,v+sign*t,.135);
@@ -122,11 +123,7 @@ function streets(g:Brush) {
           if(crossing && Math.floor(x)%4<2)
             band(g,green,x,u,z+sign*1.27,v+sign*1.27,1.63,.044);
         }
-        if(apron && Math.floor(x)%4<2) {
-          // The cycleway crosses the ramp throat and follows the through lanes.
-          const edge=(k:number)=>14666.93+(1-along(k,6735,6760))*13.27+along(k,6820,6840)*1.27;
-          band(g,green,x,u,edge(x),edge(u),1.41,.047);
-        }
+        if(loop && Math.floor(x)%4<2) band(g,green,x,u,z+1.27,v+1.27,1.63,.044);
         const lanes=a[key],next=b[key];
         for(let k=0;k<lanes.length-1;k++) {
           if(lanes[k].width<.32 || lanes[k+1].width<.32) continue;
@@ -180,6 +177,7 @@ function branchPaint(g:Brush,rows:number[][],double:boolean) {
     };
     for(let j=0;j<n;j++) {
       const x=p(j,0)[0];
+      if(!double && x>=6867 && x<6877) continue;
       for(const d of [-1,0,1]) {
         if (!d && (!double || Math.min(a[3],b[3])<3.25 || Math.floor(x)%10>=3)) continue;
         g.quad(d<0?yellow:white,p(j,d,-.075),p(j,d,.075),p(j+1,d,.075),p(j+1,d,-.075));

@@ -25,16 +25,57 @@ struct Crossing {
 // joining I-5. Rows are [z, west X, east X, west Y, east Y] in increasing z.
 #[derive(Deserialize)]
 struct North {
+    // Lateral offset and fitted pavement height on the north tile edge.
+    crown: Vec<[f32; 2]>,
     exit: Vec<[f32; 5]>,
     entry: Vec<[f32; 5]>,
     upper: Vec<[f32; 5]>,
     opening: [f32; 2],
     fillets: Faces,
     banks: Faces,
-    hill: Vec<[f32; 7]>,
+    grid: Vec<[Vertex; 11]>,
     piers: Vec<[f32; 4]>,
     #[cfg(test)]
     routes: std::collections::BTreeMap<String, Vec<Vertex>>,
+}
+
+#[derive(Deserialize)]
+struct Loop {
+    center: [f64; 2],
+    rows: Vec<[f64; 5]>,
+    count: usize,
+    deck: Faces,
+    soil: Faces,
+    #[cfg(test)]
+    route: Vec<Vertex>,
+}
+
+#[derive(Deserialize)]
+struct Cycle {
+    route: Vec<Vertex>,
+    paving: Faces,
+}
+
+fn loop_plan() -> &'static Loop {
+    static PROFILE: std::sync::OnceLock<Loop> = std::sync::OnceLock::new();
+    PROFILE.get_or_init(|| serde_json::from_str(include_str!("../palmLoop.json")).expect("Palm loop"))
+}
+
+fn cycle() -> &'static Cycle {
+    static PROFILE: std::sync::OnceLock<Cycle> = std::sync::OnceLock::new();
+    PROFILE.get_or_init(|| serde_json::from_str(include_str!("../palmCycle.json")).expect("Palm cycleway"))
+}
+
+fn loop_cut(x: f64, y: f64, z: f64) -> f64 {
+    if !(6947.0..=7068.).contains(&x) || !(14548.0..=14647.).contains(&z) { return y; }
+    if x>=7037. && z>14555. { return y.min(1.85); }
+    let profile=loop_plan();
+    let [cx,cz]=profile.center;
+    let arc=1.5*std::f64::consts::PI;
+    let angle=(cx-x).atan2(z-cz).rem_euclid(std::f64::consts::TAU);
+    if angle>arc || (x-cx).hypot(z-cz)>53. { return y; }
+    let i=(angle*profile.count as f64/arc).ceil() as usize;
+    y.min(profile.rows[i.min(profile.count)][1]-0.45)
 }
 
 fn north_plan() -> North {
@@ -52,6 +93,10 @@ fn ease(t: f64) -> f64 {
 
 // Retain the upper connector and the I-5 cut outside the new pavement.
 pub(super) fn grade(x: f64, y: f64, z: f64, road: bool) -> f64 {
+    let y=if !road { loop_cut(x,y,z) }
+        else if y>12. && (6935.635..=7002.65).contains(&x) && (14672.0..=14695.).contains(&z) {
+            y+0.45*ease((x-6935.635)/25.)*ease((7002.65-x)/42.015)
+        } else { y };
     if !(6958.0..=7155.0).contains(&x) || !(14500.0..=14900.0).contains(&z) { return y; }
     if !road {
         // Set the bank back from the through lanes. Ease back into the
@@ -80,7 +125,9 @@ fn replace_road(x: f64, y: f64, z: f64) -> bool {
     // Hand off at the two surveyed cell boundaries. The western exit
     // and southbound carriageway are outside this northbound repair.
     let west = if z < 14200. { 7035.635 } else { 7045.635 };
-    ((west..=7115.635).contains(&x) && (14105.387..14575.387).contains(&z))
+    let loop_edge=if z<14575.387 { 6970. } else { 6955.635 };
+    (y<9. && (loop_edge..=7068.).contains(&x) && (14555.387..14635.387).contains(&z))
+        || ((west..=7115.635).contains(&x) && (14105.387..14575.387).contains(&z))
         || ((6515.635..6935.635).contains(&x) && (north..south).contains(&z))
         || ((6985.63..=7015.64).contains(&x) && (14655.38..=14667.15).contains(&z)
             && (10.0..=11.1).contains(&y))
@@ -97,6 +144,7 @@ fn at<const N: usize>(rows: &[[f32; N]], x: f32) -> Option<[f32; N]> {
 // Native dirt can run up to the old retaining wall or the upper deck.
 // Lower only affected vertices, including a margin around path shoulders.
 fn bank(p: &Crossing, x: f32, mut y: f32, z: f32) -> f32 {
+    if let Some([_,h,c])=at(&cycle().route,x) && (z-c).abs()<6. { y=y.min(h-0.38); }
     if !(6515.6..=7238.).contains(&x) || !(14630.0..=14894.).contains(&z)
         || (x >= 6915.635 && z < 14645.387)
     {
@@ -149,16 +197,10 @@ fn north_bank(p: &Crossing, n: &North, x: f32, mut h: f32, z: f32) -> f32 {
 // first two spans rounds off. Match the visual mesh's strip diagonals.
 fn north_earth(n: &North) -> Faces {
     let mut out = n.banks.clone();
-    for i in [1, 3] {
-        for step in 0..5 {
-            ribbon(&mut out, &n.hill, |row| {
-                let point = |t: f32| [
-                    row[0],
-                    row[i+1] + (row[i+3]-row[i+1])*ease(t.into()) as f32,
-                    row[i] + (row[i+2]-row[i])*t,
-                ];
-                [point(step as f32/5.), point((step+1) as f32/5.)]
-            });
+    for rows in n.grid.windows(2) {
+        let [a,b]=[rows[0],rows[1]];
+        for j in 0..10 {
+            quad(&mut out,a[j],a[j+1],b[j+1],b[j]);
         }
     }
     out
@@ -175,7 +217,8 @@ fn ribbon<const N: usize>(
 }
 
 fn decks(p: &Crossing, n: &North) -> Faces {
-    let mut faces = vec![];
+    let mut faces = loop_plan().deck.clone();
+    faces.extend_from_slice(&cycle().paving);
     for w in p.stations.windows(2) {
         let [mut a, b] = [w[0], w[1]];
         // At the fork the outer three lanes continue on the two ramps.
@@ -200,14 +243,25 @@ fn decks(p: &Crossing, n: &North) -> Faces {
         ribbon(&mut faces, rows, |[z,west,east,a,b]| [[west,a,z],[east,b,z]]);
     }
     faces.extend_from_slice(&n.fillets);
-    for lane in [&p.south, &p.north] {
+    // Match the crowned road at the cut, then meet the flat end of the
+    // ramp taper. Keep the same diagonal as the visible pavement.
+    let [z,x,_] = p.north[0];
+    let [end,cx,level] = p.north[1];
+    for strip in n.crown.windows(2) {
+        let [[l,a],[r,b]] = [strip[0],strip[1]];
+        quad(&mut faces, [x+l,a,z], [cx+l,level,end], [cx+r,level,end], [x+r,b,z]);
+    }
+    for lane in [p.south.as_slice(), &p.north[1..]] {
         ribbon(&mut faces, lane, |[z,x,y]| [[x-8.95,y,z],[x+8.95,y,z]]);
     }
     faces
 }
 
 pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Result<()> {
-    let layout = plan();
+    let mut layout = plan();
+    for [x,y,z] in layout.banks.iter_mut().flatten() {
+        *y=loop_cut((*x).into(),(*y).into(),(*z).into()) as f32;
+    }
     let north = north_plan();
     catalog.grade_crossing(|x,y,z,road| {
         let h = grade(x,y,z,road);
@@ -217,7 +271,10 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
     }, replace_road).map_err(str::to_owned)?;
     let dirt = crate::loose_surface::Surface::Dirt as u128;
     catalog.fill_crossing(&layout.banks, groups, dirt, false).map_err(str::to_owned)?;
-    catalog.fill_crossing(&north_earth(&north), groups, dirt, true).map_err(str::to_owned)?;
+    let mut earth=north_earth(&north);
+    earth.extend_from_slice(&loop_plan().soil);
+    ribbon(&mut earth,&cycle().route,|[x,h,z]|[[x,h-0.23,z-2.4],[x,h-0.23,z+2.4]]);
+    catalog.fill_crossing(&earth, groups, dirt, true).map_err(str::to_owned)?;
     catalog.add_deck(&decks(&layout, &north), groups, crate::weather::pavement::PAVEMENT_TAG)
         .map_err(str::to_owned)
 }
@@ -234,6 +291,9 @@ pub(super) fn structures(w: &mut super::PhysicsWorld, groups: InteractionGroups)
     for [x,z,radius,top] in p.piers.into_iter().chain(north_plan().piers) {
         let bottom = if (z-14659.5).abs() < 2.2 { 11.4 } else { 1.8 };
         fixed(vector![x,(top+bottom)*0.5,z], 0., ColliderBuilder::cylinder((top-bottom)*0.5, radius));
+    }
+    for [x,z,r,top] in [[6900.,14688.32,0.98,16.18],[6969.,14689.,0.95,20.7]] {
+        fixed(vector![x,(top+1.2)*0.5,z], 0., ColliderBuilder::cylinder((top-1.2)*0.5,r));
     }
     // Bearing columns below Palm stand in the freeway median, away from
     // both the running lanes and the upper flyover crossing overhead.

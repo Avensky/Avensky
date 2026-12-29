@@ -1,11 +1,14 @@
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import plan from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
+import north from "../../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
 import { avenuePaint, samplePalm } from "./palmAvenue.ts";
 import { palmGarden } from "./palmGarden.ts";
 import { palmNorthGarden } from "./palmNorthGarden.ts";
 import { palmBridge, northBridge } from "./palmStructure.ts";
 import { palmEmbankment } from "./palmEmbankment.ts";
 import { palmNorth, onNorthDeck } from "./palmNorth.ts";
+import { palmCycle } from "./palmCycle.ts";
+import { loopCut, onPalmBranch, palmLoop } from "./palmLoop.ts";
 import { palmSignals } from "./palmSignals.ts";
 
 type P = number[];
@@ -18,6 +21,9 @@ const ease = (v: number) => {
 // Same selective grade as regional_mixed_room/crossing.rs. Never raise
 // the through lanes or either low approach when the upper ramp climbs.
 export function crossingY(x:number, y:number, z:number, road:boolean) {
+  if (!road) y=loopCut(x,y,z);
+  if (road && y>12 && x>=6935.635 && x<=7002.65 && z>=14672 && z<=14695)
+    y+=.45*ease((x-6935.635)/25)*ease((7002.65-x)/42.015);
   if (x<6958 || x>7155 || z<14500 || z>14900) return y;
   if (!road) {
     const cut = ease((x-7029)/14)*ease((z-14559)/16)*ease((7110-x)/12);
@@ -29,7 +35,7 @@ export function crossingY(x:number, y:number, z:number, road:boolean) {
 }
 
 export function onPalmDeck(x:number, z:number) {
-  if (onNorthDeck(x,z)) return true;
+  if (onNorthDeck(x,z) || onPalmBranch(x,z)) return true;
   if (x>=6515.635 && x<=7238) {
     const [,,,north,south] = samplePalm(plan.stations,x);
     if(z>=north && z<=(x>6760 && x<6780 ? 14667.3 : south)) return true;
@@ -65,7 +71,8 @@ export function palmCrossing(): Layer[] {
   const quad = (layer:number,a:P,b:P,c:P,d:P) => {
     tri(layer,a,b,c); tri(layer,a,c,d);
   };
-  for(const [a,b,c] of plan.banks) tri(5,a,b,c);
+  const bank=([x,y,z]:P)=>[x,loopCut(x,y,z),z];
+  for(const [a,b,c] of plan.banks) tri(5,bank(a),bank(b),bank(c));
   // Identical top triangles and diagonal to the native collision page.
   for(let i=1;i<plan.stations.length;i++) {
     const a=plan.stations[i-1], b=plan.stations[i];
@@ -82,15 +89,30 @@ export function palmCrossing(): Layer[] {
   }
   for (const rows of [plan.south,plan.north]) for(let i=1;i<rows.length;i++) {
     const [a,b]=[rows[i-1],rows[i]];
-    const point=([z,x,y]:P,d:number,h=0)=>[x+d,y+h,z];
-    quad(2,point(a,-8.95),point(b,-8.95),point(b,8.95),point(a,8.95));
+    const crown=rows===plan.north && i===1;
+    const point=([z,x,y]:P,d:number,h=0)=>{
+      if(crown) {
+        const t=(z-a[0])/(b[0]-a[0]);
+        y=samplePalm(north.crown,d)[1]*(1-t)+b[2]*t;
+      }
+      return [x+d,y+h,z];
+    };
+    if(crown) {
+      for(let j=1;j<north.crown.length;j++) {
+        const l=north.crown[j-1][0],r=north.crown[j][0];
+        quad(2,point(a,l),point(b,l),point(b,r),point(a,r));
+      }
+    } else quad(2,point(a,-8.95),point(b,-8.95),point(b,8.95),point(a,8.95));
     for (const d of [-7.3,-3.65,0,3.65,7.3]) {
       const taper = rows===plan.north && d===7.3 &&
         ((a[0]>=14884 && b[0]<=14950) || (a[0]>=14130 && b[0]<=14230));
-      const dashed = taper || Math.abs(d)<7 || (rows===plan.south && d===-7.3 && b[0]>=14820);
-      for (let z=a[0];z<b[0];z+=dashed?10:b[0]-a[0]) {
+      const dashed = (rows===plan.south && d===-7.3 && b[0]>14622 && a[0]<14765) || taper || Math.abs(d)<7 || (rows===plan.south && d===-7.3 && b[0]>=14820);
+      // Use one dash phase across stations, including the final merge.
+      const start=dashed ? Math.floor(a[0]/10)*10 : a[0];
+      for (let z=start;z<b[0];z+=dashed?10:b[0]-a[0]) {
+        if(dashed && z+3<=a[0]) continue;
         const row=(v:number)=>a.map((u,j)=>u+(b[j]-u)*(v-a[0])/(b[0]-a[0]));
-        const p=row(z), q=row(dashed?Math.min(z+3,b[0]):b[0]);
+        const p=row(Math.max(z,a[0])), q=row(dashed?Math.min(z+3,b[0]):b[0]);
         // Leave the outside edge open along the southbound merge.
         if (rows===plan.south && d===-7.3 && z>=14819) continue;
         const median = d===(rows===plan.south?7.3:-7.3);
@@ -107,6 +129,7 @@ export function palmCrossing(): Layer[] {
     layers.push({layer, geometry});
   }
   layers.push(...palmSignals(), ...avenuePaint(), ...palmBridge(14647.5,14671.5),
-    ...palmGarden(), ...palmNorthGarden(), ...palmEmbankment(), ...palmNorth(), ...northBridge());
+    ...palmGarden(), ...palmNorthGarden(), ...palmEmbankment(), ...palmNorth(), ...northBridge(),
+    ...palmLoop(), ...palmCycle());
   return layers;
 }

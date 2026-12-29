@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import plan from '../../avenlab-server/src/world/palmCrossing.json' with { type: 'json' };
+import north from '../../avenlab-server/src/world/palmNorth.json' with { type: 'json' };
 import { avenueLanes } from '../src/world/palmAvenue.ts';
 import { crossingY, onPalmDeck, palmCrossing } from '../src/world/palmCrossing.ts';
 import { bindPalmInstallation, palmCrossings } from '../src/world/regionalSurface.ts';
@@ -23,7 +24,8 @@ test('Palm rises across two separate lower decks under the I-5 north entrance',t
   t.after(()=>layers.forEach(l=>l.geometry.dispose()));
   const geometry=layers.find(l=>l.layer===2).geometry;
   const strips = [plan.south,plan.north,plan.low,plan.flyover,plan.lowJoin].reduce((n,r)=>n+r.length-1,0);
-  assert.equal(geometry.getAttribute("position").count,6*(strips+2*(plan.stations.length-1)));
+  const crownExtras=north.crown.length-2; // one flat strip replaced by a set of crown strips
+  assert.equal(geometry.getAttribute("position").count,6*(strips+crownExtras+2*(plan.stations.length-1)));
   let last=0;
   for (let x=6936; x<=7075; ++x) {
     const z=14653.5;

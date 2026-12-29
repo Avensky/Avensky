@@ -61,3 +61,31 @@ test("The median on Palm opens all the way across the new signal",t=>{
     for(let i=0;i<p.count;i++) assert.ok(p.getX(i)<=7139 || p.getX(i)>=7181 || Math.abs(p.getZ(i)-14659.5)>2.6);
   }
 });
+
+test("The northbound crown, shoulder paint and earth meet the installed freeway",t=>{
+  const parts=palmCrossing();
+  t.after(()=>parts.forEach(({geometry})=>geometry.dispose()));
+  const [z,x,y]=plan.north[0], seam=Math.fround(z);
+  assert.ok(palmEarth(x,20,seam)<y-.3);
+  assert.equal(palmEarth(x,20,seam-.01),20);
+  const road=parts.find(p=>p.layer===2).geometry.getAttribute("position");
+  for(const [d,h] of north.crown) {
+    const fitted=[];
+    for(let i=0;i<road.count;i++) if(road.getZ(i)===seam && Math.abs(road.getX(i)-x-d)<.001)
+      fitted.push(road.getY(i));
+    assert.ok(fitted.length && fitted.every(v=>Math.abs(v-h)<.001));
+  }
+  const [tip,cx]=plan.north[1];
+  let ends=0;
+  for(const {geometry,layer} of parts) if(layer===3) {
+    const p=geometry.getAttribute("position");
+    const edges=new Set();
+    for(let i=0;i<p.count;i++) if(p.getZ(i)===tip && p.getX(i)>cx+7)
+      edges.add(p.getX(i));
+    if(!edges.size) continue;
+    assert.equal(edges.size,2);
+    assert.ok(Math.abs((Math.max(...edges)+Math.min(...edges))/2-cx-7.3)<.001);
+    ends++;
+  }
+  assert.equal(ends,2);
+});

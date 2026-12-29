@@ -245,6 +245,7 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
       for (let x=begin+2; x<end-.01; x+=2) if (rows.every(v=>Math.abs(v-x)>.05)) rows.push(x);
       const stations=[...new Set(rows)].sort((a,b)=>a-b);
       for(let i=1; i<stations.length; ++i) {
+        if(north && end===bridgeStart && stations[i]>6958) continue;
         const a=slope(stations[i-1],north), b=slope(stations[i],north);
         for (let j=1; j<a.length; ++j) {
           const hue = j===3 ? white : j===1 || j===5 ? stone : sand;
@@ -258,6 +259,7 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
         }
       }
       for (let x=begin+.6; x<end-.5; x+=.97+random()*.6) {
+        if(north && end===bridgeStart && x>6956) continue;
         const d=rill(x)+(random()-.5)*1.9, radius=.16+random()*.24;
         mound(bank(x,north,d),radius,radius*.89,stone,random()<.7 ? white : sand);
       }
@@ -293,17 +295,16 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
   // Keep tall crowns to either side of the raised connector. The nearest
   // fronds end above the gravel, leaving the trail and both road edges open.
   for (const [x,d,h] of [[6940,4.4,10],[6946,7.6,8.1],[6952,3.9,11.7],
-    [6964,4.4,8.6],[6978,3.8,10.3],[6985,8.8,9.4],[6996,4.3,11.2],
     [7133,4,8.5],[7189,5.6,8.7]]) palm(bank(x,true,d),h);
   for (const [x,d,h] of [[7133,4,9.2],[7188,4.6,10.5]]) {
     palm(bank(x,false,d),h);
   }
-  for (const [x,d,h] of [[6957,8,6.4],[6969,7.1,8],[6989,6,6.4],[7005,8,8.4],
-    [7198,7,6.2]]) tree(bank(x,true,d),h);
+  for (const [x,d,h] of [[7198,7,6.2]]) tree(bank(x,true,d),h);
   for (const [x,d,h] of [[7203,6,7.8]]) tree(bank(x,false,d),h);
   for (const north of [true,false]) {
     for (const [a,b] of [[west+2,bridgeStart-1.5],[bridgeEnd+2,7134],[7187,7212]]) {
       for (let x=a; x<b; x+=2.5+random()*1.7) {
+        if(north && x>6954 && x<bridgeStart) continue;
         bush(bank(x,north,1.8+random()*.95),.74+random()*.76,random()<.58);
         if (random()<.6) agave(bank(x+1.17,north,1.28),.49+random()*.58);
         if ((north || x>7001) && random()<.64) bush(bank(x,north,7.1+random()*2.5),1.2+random()*.82,false);
@@ -359,11 +360,15 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
     function grove(x: number, d: number): Point {
       const y=sample(low,x,1)-.05;
       const fall=Math.max(0,(d-1.8)/5.7);
-      return [x,y-.1*Math.min(d,1.8)-(y-2)*fall,sample(low,x,2)+sample(low,x,3)+d];
+      return [x,y-.1*Math.min(d,1.8)-(y-2)*fall,sample(low,x,2)+sample(low,x,3)+d+3.9*Math.max(0,Math.min(1,(6880-x)/20))];
     }
     const rows=low.filter(row=>row[0]>=6780 && row[0]<=6900);
     for (let i=1; i<rows.length; ++i) {
       const a=rows[i-1][0], b=rows[i][0];
+      if(a<6880) {
+        const rim=(x:number):Point=>[x,sample(low,x,1)-.26,sample(low,x,2)+sample(low,x,3)];
+        quad(stone,rim(a),grove(a,0),grove(b,0),rim(b));
+      }
       for (const [l,r,hue] of [[0,1.8,stone],[1.8,3.1,sand],[3.1,4.3,white],[4.3,7.5,stone]]) {
         quad(hue,grove(a,l),grove(a,r),grove(b,r),grove(b,l));
         if (i===1) wall(grove(a,l),grove(a,r));
