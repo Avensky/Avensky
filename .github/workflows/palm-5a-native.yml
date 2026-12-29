@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/palm-5a-native.yml'
       - 'avenlab-server/src/world/regional_mixed_room/palm.rs'
+      - 'avenlab-server/src/world/regional_mixed_room/teleport.rs'
       - 'avenlab-server/src/world/palm.json'
       - 'avenlab-server/src/world/palmCrossing.json'
       - 'avenlab-server/src/world/regional_mixed_room/crossing.rs'
@@ -157,7 +158,7 @@ jobs:
             echo '::error::The four live-map teleport fixtures failed or were skipped.'
             exit 1
           fi
-          echo 'Palm map passed all four landings, vehicle state and recovery.'
+          echo 'Palm map passed all four 25-second idle holds, launch, vehicle state and recovery.'
       - name: Remove private inputs and test log
         if: always()
         env:

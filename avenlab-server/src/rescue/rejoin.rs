@@ -63,11 +63,15 @@ impl WorldRuntime {
         {
             return Err("Stop your stock BRZ and finish any job or tow first.".into());
         }
+        let handle = car.body;
         let live = self.mixed_live.as_mut().ok_or("Palm Avenue is unavailable.")?;
         let pose = live.palm_destination(&mut self.physics, id, point)?;
         // Walkers were excluded above. Preserve fuel, damage, the body handle
         // and the original reset, and discard the outgoing road and tire state.
         self.finish_roadside_placement(id, pose, "The development point is blocked.")?;
+        if let Some(live) = &mut self.mixed_live {
+            live.hold_palm_landing(handle, pose.translation.vector);
+        }
         self.send_regional_state(id);
         Ok(())
     }

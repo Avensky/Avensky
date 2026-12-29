@@ -200,8 +200,8 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
           if (chase) {
             q.fromArray(pose.rotation);
             forward.set(0,0,1).applyQuaternion(q);
-            camera.position.copy(center).addScaledVector(forward, -6.4);
-            camera.position.y += 2.45;
+            camera.position.copy(center).addScaledVector(forward, -7.75);
+            camera.position.y += 2.55;
             aim.copy(center).addScaledVector(forward, 8);
             aim.y += .46;
           } else if (choice === "east") {

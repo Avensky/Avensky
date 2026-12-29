@@ -17,6 +17,27 @@ pub(super) fn points() -> Value {
 }
 
 impl MixedRoom {
+    pub(crate) fn hold_palm_landing(&mut self, body: RigidBodyHandle, point: Vector<f32>) {
+        self.palm_hold = Some((body, point));
+    }
+
+    // Input snapshots replace both pedals every tick, even while looking
+    // at the map. Use the normal service brake so the suspension can settle.
+    // Never change the player's parking brake, gear or original reset point.
+    pub(super) fn hold_palm_brake(&mut self, w: &mut PhysicsWorld) {
+        let Some((handle, start)) = self.palm_hold.take() else { return };
+        let Some(car) = w.vehicles.values_mut().find(|v| v.body == handle) else { return };
+        let Some(body) = w.bodies.get(handle) else { return };
+        if car.throttle.abs() > 0.05 || car.carried_by.is_some() || car.yard_custody
+            || (*body.translation() - start).norm() > 1.
+        {
+            return;
+        }
+        car.throttle = 0.;
+        car.brake = 1.;
+        self.palm_hold = Some((handle, start));
+    }
+
     pub(crate) fn palm_destination(
         &mut self, w: &mut PhysicsWorld, id: &str, point: &str,
     ) -> Result<Isometry<f32>> {
@@ -96,6 +117,38 @@ mod tests {
             assert_eq!(rows.iter().filter(|r| r["id"] == id).count(), 1);
             assert!(rows.contains(&json!({"id":id, "label":label, "x":x, "z":z})));
         }
+    }
+
+    #[test]
+    fn palm_teleport_holds_only_the_arriving_body_until_either_drive_direction() {
+        let (mut w, mut live) = recovery_fixture();
+        let h = w.spawn_vehicle_for_player("a".into(), [0.; 3], "brz", "red").unwrap();
+        let start = *w.bodies[h].translation();
+        for direction in [1., -1.] {
+            live.hold_palm_landing(h, start);
+            for throttle in [0., 0.02, -0.02, 0.] {
+                let car = w.vehicles.get_mut("a").unwrap();
+                car.throttle = throttle;
+                car.brake = 0.;
+                live.hold_palm_brake(&mut w);
+                assert_eq!(w.vehicles["a"].brake, 1.);
+                assert_eq!(w.vehicles["a"].throttle, 0.);
+            }
+            let car = w.vehicles.get_mut("a").unwrap();
+            car.throttle = direction;
+            car.brake = 0.;
+            live.hold_palm_brake(&mut w);
+            assert_eq!(w.vehicles["a"].brake, 0.);
+            assert_eq!(w.vehicles["a"].throttle, direction);
+            w.vehicles.get_mut("a").unwrap().throttle = 0.;
+            live.hold_palm_brake(&mut w);
+            assert_eq!(w.vehicles["a"].brake, 0.);
+        }
+        live.hold_palm_landing(h, start);
+        w.bodies[h].set_translation(start + 4.0_f32 * Vector::<f32>::z(), true);
+        live.hold_palm_brake(&mut w);
+        assert!(live.palm_hold.is_none());
+        assert_eq!(w.vehicles["a"].brake, 0.);
     }
 
     #[test]

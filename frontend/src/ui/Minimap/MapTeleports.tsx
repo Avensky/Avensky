@@ -55,7 +55,7 @@ export function MapTeleports({sites,roomKey,centerX,centerZ,unit,selected,choose
     })}
     <div className="dev-travel-box">
       <div><strong>I-5 · Palm Avenue</strong><button type="button" disabled={moving} aria-label="Close teleports" onClick={close}>×</button></div>
-      <label><span>Development · Stop the BRZ first</span>
+      <label><span>Stop first · Gas releases the hold</span>
         <select disabled={moving} value={selected} aria-label="Teleport point"
           onChange={e=>{const next=sites.find(s=>s.id===e.target.value);if(next)select(next);}}>
           {sites.map((s,i)=><option key={s.id} value={s.id}>{i+1} · {s.label}</option>)}

@@ -833,6 +833,13 @@ async fn regional_teleport_solo_stock_brz_keeps_body_gauges_and_original_reset()
     let sites = receipt["native"]["palm_teleports"].as_array().unwrap();
     assert_eq!(sites.len(), 4);
     let original = tokio::fs::read(&s.path).await.unwrap();
+    let inputs = s.connections.lock().await[&driver].input_tx.clone();
+    let packet = |seq, throttle| crate::state::InputPacket {
+        combat: None, r#type: "input".into(), seq, dt: 1. / 60.,
+        throttle, steer: 0., brake: 0., handbrake: 0., cockpit_mask: None,
+        parking_brake: None, cabin_mask: None, vehicleMask: 1, playerMask: 0, debug_mask: None,
+    };
+    let mut seq = 0;
     for site in sites {
         let id = site["id"].as_str().unwrap();
         let fuel = shared.lock().await.physics.vehicles[&driver].powertrain.fuel_liters;
@@ -846,9 +853,25 @@ async fn regional_teleport_solo_stock_brz_keeps_body_gauges_and_original_reset()
         assert_eq!(pose.translation.x, site["x"].as_f64().unwrap() as f32);
         assert_eq!(pose.translation.z, site["z"].as_f64().unwrap() as f32);
         if id == "palm-east" { assert!((pose.rotation * Vector::z()).x > 0.99); }
-        for _ in 0..30 { room.tick(0.); }
+        // Reproduce the ordinary client's released pedals for 25 seconds.
+        // Without this input, the one-shot landing brake masks grade rollback.
+        for _ in 0..1500 {
+            seq += 1;
+            inputs.send_replace(Some(packet(seq, 0.)));
+            room.tick(0.);
+            let delta = *room.physics.bodies[h].translation() - pose.translation.vector;
+            assert!(delta.x.hypot(delta.z) < 0.15);
+        }
         assert!(!room.mixed_live.as_ref().unwrap().installation()["halted"].as_bool().unwrap());
-        assert!((room.physics.bodies[h].translation() - pose.translation.vector).norm() < 0.5);
+        assert!(room.physics.wheels[&h].iter().all(|wheel| wheel.grounded));
+        assert_eq!(paved_wheels(&room.physics, room.physics.vehicles[&driver].config, *room.physics.bodies[h].position()), 4);
+        if id == "palm-east" {
+            seq += 1;
+            inputs.send_replace(Some(packet(seq, 0.6)));
+            room.tick(0.);
+            assert!(room.physics.vehicles[&driver].brake < 0.05);
+            inputs.send_replace(Some(packet(seq + 1, 0.)));
+        }
     }
     assert_eq!(tokio::fs::read(&s.path).await.unwrap(), original);
     let mut room = shared.lock().await;
