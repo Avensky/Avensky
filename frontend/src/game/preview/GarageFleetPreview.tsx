@@ -9,6 +9,7 @@ import {enginePose,trialEngine} from "../../vehicles/engine/enginePose";
 import {buildHardware} from "../../vehicles/engine/engineHardware";
 import {vehicleDetailViews} from "./vehicleDetailViews";
 import {storageFor} from "./vehicleStorage";
+import { useRallyEquipment } from "../../vehicles/cosmetics/useRallyEquipment";
 import { useTrialPaint } from "../../vehicles/cosmetics/useTrialPaint";
 import { trialDisplayScale } from "./workshopFraming";
 import { hasCargoFit } from "../../vehicles/nitrousFits";
@@ -162,6 +163,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   },[display,road,vehicle]);
   const inspecting = useVehicleBrowsePreview(s=>s.inspecting);
   const portraitKey=useTrialPaint(display.model, illustrated ? "" : vehicle.id);
+  useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
   useEffect(()=>{
     if(!inspecting || !painted || illustrated || view!=="Exterior" || (!road && vehicle.id!==patrolId)) return;
     const capture=new AbortController();

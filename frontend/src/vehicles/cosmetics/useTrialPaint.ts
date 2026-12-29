@@ -1,4 +1,6 @@
 import { Mesh } from "three";
+import { useWrxRallyChoice } from "./useWrxRally";
+import { rallyParts } from "./wrxRallyChoice";
 import {useWindowTint} from "./useWindowTint";
 import {WINDOW_TONES} from "../../game/preview/windowTones";
 import { useLayoutEffect, useMemo } from "react";
@@ -34,14 +36,16 @@ export function useChoice(id:string) {
   return {choice,change,key};
 }
 
-function portraitKey(key:string, choice:TrialStyle, tone:string) {
-  return JSON.stringify([key,choice.color,choice.finish,tone]);
+function usePortraitKey(id:string, key:string, choice:TrialStyle, tone:string) {
+  const rally = useWrxRallyChoice(id);
+  const parts = rally.key ? rallyParts.filter(part => rally.choice[part]) : [];
+  return JSON.stringify([key,choice.color,choice.finish,tone,...parts]);
 }
 
 export function useTrialPortraitKey(id:string) {
   const {choice,key}=useChoice(id);
   const {tone}=useWindowTint(id);
-  return portraitKey(key,choice,tone);
+  return usePortraitKey(id,key,choice,tone);
 }
 
 export function useTrialPaint(root:Object3D,id:string) {
@@ -68,6 +72,6 @@ export function useTrialPaint(root:Object3D,id:string) {
     invalidate();
     return restore;
   },[root,id,choice,invalidate]);
-  return portraitKey(key,choice,tone);
+  return usePortraitKey(id,key,choice,tone);
 }
 

@@ -1,13 +1,46 @@
+import { useState } from "react";
+import { GameButton } from "../../components/GameButton";
+import { useWrxRallyChoice } from "./useWrxRally";
+import { factoryRally, fullRally, rallyParts, WRX_STI } from "./wrxRallyChoice";
 import {useWindowTint} from "./useWindowTint";
 import {WINDOW_TONES,type WindowTone} from "../../game/preview/windowTones";
 import { finishes, type TrialStyle } from "./trialFinish";
 import { factory, useChoice } from "./useTrialPaint";
 
+const rallyLabels = {
+  lamps: "Light pods", flaps: "Mud flaps", wheels: "Wheels", spoiler: "Spoiler", livery: "Avensky livery",
+};
+
+function RallyControls() {
+  const { choice, change, key } = useWrxRallyChoice(WRX_STI);
+  const [open, setOpen] = useState(false);
+  if (!key) return null;
+  const fitted = rallyParts.filter(part => choice[part]).length;
+  return <details className="work-print" name="trial-finish" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary data-layer-back={open || undefined} style={{ minHeight: 44 }}>Rally</summary>
+    <div role="group" aria-label="Avensky Rally" data-controller-row data-controller-columns="2"
+      style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))", fontSize: 12, touchAction: "pan-y" }}>
+      <small style={{ gridColumn: "1 / -1" }}>Avensky Rally · This device</small>
+      <GameButton variant="menu" style={{ minHeight: 44 }} aria-pressed={fitted === rallyParts.length}
+        onPress={() => change(fullRally)}>Full kit</GameButton>
+      <GameButton variant="menu" style={{ minHeight: 44 }} aria-pressed={fitted === 0}
+        onPress={() => change(factoryRally)}>Factory</GameButton>
+      {rallyParts.map(part => <GameButton key={part} variant="menu" aria-pressed={choice[part]} data-rally-part={part}
+        style={{ minHeight: 44, gridColumn: part === "livery" ? "1 / -1" : undefined }}
+        onPress={() => change({ ...choice, [part]: !choice[part] })}>
+        {rallyLabels[part]}{choice[part] && <span aria-hidden="true"> ✓</span>}
+      </GameButton>)}
+    </div>
+  </details>;
+}
+
 export function TrialPaint({id}:{id:string}) {
   const {choice,change,key}=useChoice(id);
   const {tone,save}=useWindowTint(id);
   if (!key) return null;
-  return <details className="work-print">
+  return <>
+  {id === WRX_STI && <RallyControls key={key}/>}
+  <details className="work-print" name={id === WRX_STI ? "trial-finish" : undefined}>
     <summary>Body paint</summary>
     <div data-controller-row>
       <small>Local to this device</small>
@@ -25,5 +58,6 @@ export function TrialPaint({id}:{id:string}) {
       </select>
       <button type="button" className="menu-control" disabled={!choice.color} onClick={()=>change(factory)}>Restore factory</button>
     </div>
-  </details>;
+  </details>
+  </>;
 }

@@ -2,6 +2,7 @@ import { seatSupra98Hub, supra98Ground } from "./tools/factoryWheelFit";
 import { fitWheelWells } from "./tools/wheelWell";
 import { prepareReviewLampDraw } from "./tools/reviewLampDraw";
 import { normalizedWheels } from "./tools/normalizedWheels";
+import { useRallyEquipment } from "./cosmetics/useRallyEquipment";
 import { useTrialPaint } from "./cosmetics/useTrialPaint";
 import { hasCargoFit } from "./nitrousFits";
 import { useKits } from "./nitrousInventory.ts";
@@ -138,6 +139,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   const patrol=usePatrolBar(root,vehicle.id);
   const local = useConnectionView(s=>!!s.playerId && s.playerId===entityId);
   useTrialPaint(root,local ? vehicle.id : "");
+  const rally = useRallyEquipment(root, local ? vehicle.id : "", steering);
   useWorkPrint(root,local ? vehicle.id : "",false);
   useLayoutEffect(() => {
     if (local && hasCargoFit(vehicle.id)) return fitCabin(root, vehicle.id, [], layout, bottleStyle);
@@ -148,6 +150,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     body.current.visible = Boolean(pose);
     if (!pose) return roadParts?.reset();
     lamps?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0);
+    rally.current?.setLights(Boolean((pose.vehicle_mask & VehicleFlags.HEADLIGHTS) || ((pose.cluster_mask ?? 0) & 8)));
     patrol.current?.update(clock.elapsedTime,Boolean(pose.vehicle_mask & VehicleFlags.HEADLIGHTS),steadyPatrolLights());
     body.current.position.fromArray(pose.position);
     body.current.quaternion.fromArray(pose.rotation);
