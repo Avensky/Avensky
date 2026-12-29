@@ -49,7 +49,7 @@ class TestIndex(unittest.TestCase):
         self.assertEqual(self.output("queue")[3]["sharedEndpoints"], {})
 
     def test_only_allowed_ramp_transition_survives(self):
-        summary = self.check([decision(1, turns={"end": [2, 3, 4]}),
+        summary = self.check([decision(1, freeway=True, turns={"end": [2, 3, 4]}),
                               decision(2, elevations=[[0, 2]]), decision(3), decision(4)])
         self.assertEqual(summary["invalidTurns"], {"primary-needs-ramp-review": 1,
                                                    "no-unique-shared-endpoint": 1})
@@ -59,11 +59,24 @@ class TestIndex(unittest.TestCase):
     def test_deck_levels_and_unverified_approaches(self):
         self.roads.extend([road(5, [[1, 0], [2, 2]], "S1630"),
                            road(6, [[1, 0], [2, 3]], "S1630")])
-        summary = self.check([decision(1, structure="bridge", turns={"end": [2, 5, 6]}),
+        summary = self.check([decision(1, freeway=True, structure="bridge", turns={"end": [2, 5, 6]}),
                               decision(2, level=-1), decision(5), decision(6, elevations=[])])
         self.assertEqual(summary["invalidTurns"],
                          {"different-levels": 1, "height-conflict": 1, "unverified-deck-joint": 1})
         self.assertEqual(self.output("turns"), [])
+
+    def test_partial_decisions_cannot_authorize_turns(self):
+        summary = self.check([decision(1, turns={"end": [2]}),
+                              decision(2, lanes={"forward": 0, "backward": 1}, elevations=[], turns={"start": [3]}),
+                              decision(3)])
+        self.assertEqual(summary["invalidTurns"], {"wrong-way": 1,
+                                                   "missing-junction-elevation": 1})
+        self.assertFalse(self.output("turns"))
+
+    def test_confirm_freeway_before_turning(self):
+        summary = self.check([decision(1, turns={"end": [2]}), decision(2, elevations=[[0, 2]])])
+        self.assertEqual(summary["invalidTurns"], {"unconfirmed-freeway": 1})
+        self.assertFalse(self.output("turns"))
 
     def test_wrong_way(self):
         summary = self.check([decision(1, turns={"start": [2], "end": [2]}),

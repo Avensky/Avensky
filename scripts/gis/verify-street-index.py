@@ -105,6 +105,8 @@ def turn_problem(edge, end, target, edges, decisions, elevations):
         return "wrong-way"
     if left["level"] != right["level"]:
         return "different-levels"
+    if (kind == "S1100" and "freeway" not in left) or (other_kind == "S1100" and "freeway" not in right):
+        return "unconfirmed-freeway"
     primary = left.get("freeway", kind == "S1100")
     other_primary = right.get("freeway", other_kind == "S1100")
     if primary != other_primary and "S1630" not in (kind, other_kind):
@@ -113,6 +115,7 @@ def turn_problem(edge, end, target, edges, decisions, elevations):
     if y is None or h is None:
         if left["structure"] != "road" or right["structure"] != "road":
             return "unverified-deck-joint"
+        return "missing-junction-elevation"
     elif abs(y - h) > .35:
         return "height-conflict"
     return None
