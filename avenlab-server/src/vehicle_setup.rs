@@ -264,6 +264,11 @@ pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
     let mut config = if light { GT86 } else { SIERRA };
     // A borrowed donor chassis is not proof that the new body has a mount.
     config.resources.nos_seconds = 0.0;
+    if id == "review-tacoma-baja" {
+        if let Some(pickup) = &mut config.pickup {
+            pickup.landing_damper = true;
+        }
+    }
     config.mass = entry.mass;
     config.max_speed = entry.max_speed;
     config.engine_force = entry.mass * if light { 5.5 } else { 3.1 };
@@ -582,7 +587,7 @@ pub const SIERRA: VehicleConfig = VehicleConfig {
     differential: Differential::AllWheel { preload_nm: 100., power_lock: 0.42, center_lock: 0.5 },
     // Gameplay targets for the empty bed. Preserve the nominal mount height
     // while giving the chassis another 40 mm of travel over sharp crests.
-    pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.54, helper_rate: 0.65 }),
+    pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.54, helper_rate: 0.65, landing_damper: false }),
     suspension_rest_length: 0.140, suspension_max_length: 0.205,
     suspension_sag: 0.110, suspension_damping_ratio: 0.90,
     max_steer_angle: 0.66, ackermann: 0.92,
