@@ -1,3 +1,5 @@
+import { isCoastTrial } from "./coastTrials";
+import { bindCoastWheels } from "./tools/coastWheels";
 import { seatSupra98Hub, supra98Ground } from "./tools/factoryWheelFit";
 import { fitWheelWells } from "./tools/wheelWell";
 import { normalizedWheels } from "./tools/normalizedWheels";
@@ -32,6 +34,7 @@ const dirtMaterial = new MeshStandardMaterial({ color: "#785139", roughness: 1 }
 export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: string; vehicle: StagingTestVehicle }) {
   const { scene } = useAssetGLTF(vehicle.url, "/draco/");
   const archiveSupra = vehicle.id === "stage-supra-1998";
+  const coast = isCoastTrial(vehicle.id);
   const bodyOrigin = vehicle.originY + (archiveSupra ? supra98Ground : 0);
   const roadParts = usePilotRoadParts(archiveSupra ? "supra-1998" : undefined, entityId, false);
   const bottleStyle = useKits(s => s[vehicle.id]?.style);
@@ -89,7 +92,8 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
       mesh.matrix.copy(transform);
       return [{ definition, pivot, spin }];
     });
-    if (!vehicle.wheels.length) rolling.push(...splitRoadWheels(root, vehicle.id, steering));
+    if (isCoastTrial(vehicle.id)) rolling.push(...bindCoastWheels(root, steering));
+    else if (!vehicle.wheels.length) rolling.push(...splitRoadWheels(root, vehicle.id, steering));
     if (!rolling.length) rolling.push(...normalizedWheels(root, vehicle, steering));
     const boom = root.getObjectByName("ExcavatorBoom");
     const bucket = root.getObjectByName("ExcavatorBucket");
@@ -199,7 +203,13 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
       // Steering is a sibling of the shell under the same origin shift.
       // Follow the simulated hub vertically even while leaning or on a bump.
       if (archiveSupra) pivot.position.y = samples[best].y + bodyOrigin;
-      pivot.rotation.set(0, definition.steers ? (wheel.steer_angle ?? 0) : 0, 0);
+      const steer = definition.steers ? (wheel.steer_angle ?? 0) : 0;
+      if (coast) {
+        // Keep the visual inside its tested travel without moving the body.
+        const travel = samples[best].y + bodyOrigin - vehicle.wheelRadius;
+        pivot.position.y = definition.center[1] + MathUtils.clamp(travel, -.055, .036);
+        pivot.rotation.set(0, MathUtils.clamp(steer, -.6, .6), 0);
+      } else pivot.rotation.set(0, steer, 0);
       const angle = MathUtils.euclideanModulo(spin.rotation.x + (wheel.wheel_speed ?? 0) * Math.min(delta, .05), 2*Math.PI);
       spin.rotation.set(angle, 0, 0);
     }

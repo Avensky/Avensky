@@ -179,7 +179,7 @@ jobs:
           REQUIRE_GARAGE_GLB: "1"
         working-directory: frontend
         run: |
-          node --test --test-concurrency=1 tests/garage-parts.test.mjs tests/ae86-surfaces.test.mjs \
+          node --test --test-concurrency=1 tests/garage-parts.test.mjs tests/garage-coast.test.mjs tests/ae86-surfaces.test.mjs \
             tests/camaro-fenders.test.mjs tests/garage-panel*.test.mjs tests/garage-vehicle-paint.test.mjs \
             tests/garage-wrap.test.mjs tests/garage-loadout.test.mjs tests/garage-style-ui.test.mjs \
             tests/garage-plates.test.mjs tests/garage-mirrors.test.mjs tests/garage-diagnostics.test.mjs \

@@ -91,6 +91,7 @@ type GalleryProps = Look & {
   lights: ReactNode;
   portrait: ReactNode;
   cabin: ReactNode;
+  kitTrials?: ReactNode;
 };
 
 // These are category illustrations. The one live vehicle always supplies the actual preview.
@@ -111,7 +112,7 @@ function WingReadout({vehicle, current}: {vehicle:string; current:HeroAppearance
     {wingGain(vehicle,current.spoiler)>0 && (gain<.05 ? " · At upgrade limit" : " · +"+gain.toFixed(1)+" MPH from wing")}</p>;
 }
 
-export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, skins, styles, panels, lights, portrait, cabin}: GalleryProps) {
+export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, skins, styles, panels, lights, portrait, cabin, kitTrials}: GalleryProps) {
   const layout = useCabinLayout(state => state[vehicle]);
   const bottleColor = useKits(s => s[vehicle]?.style.color);
   const cargo = hasCargoFit(vehicle);
@@ -345,6 +346,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
           </div><p>Saved for this car on this device</p>
         </>}
         {page==="kits" && <>
+          {vehicle==="brz" && !draft && kitTrials}
           {kitSlots.includes("spoiler") && <WingReadout vehicle={vehicle} current={current}/>}
           {donors.length>0 && <>
             <div className="panel-color-title">Mix in saved upgrades</div>

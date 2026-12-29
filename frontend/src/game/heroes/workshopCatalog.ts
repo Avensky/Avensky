@@ -1,3 +1,4 @@
+import { isCoastTrial } from "../../vehicles/coastTrials";
 import { installedPreviews, subscribeFleetFiles } from "./normalizedFleet";
 import { workshopOrder, workshopResults, type CatalogPosition } from "./workshopGroups";
 import { HEROES } from "../../store/alpha/alphaStore";
@@ -13,7 +14,7 @@ const trialIds = new Set(installed.map(vehicle => vehicle.id));
 export const hasFleetTrial = (id: string) => trialIds.has(id);
 const baseEntries = vehicleDirectory(HEROES, [
   ...installed,
-  ...stagingTestVehicles.filter(vehicle => !hasFleetTrial(vehicle.id)),
+  ...stagingTestVehicles.filter(vehicle => !hasFleetTrial(vehicle.id) && !isCoastTrial(vehicle.id)),
 ], trialIds).sort(workshopOrder);
 export let entries=[...baseEntries,...installedPreviews()];
 subscribeFleetFiles(()=>{entries=[...baseEntries,...installedPreviews()];});
