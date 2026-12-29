@@ -29,7 +29,7 @@ export function prepareBuild(mode = "local") {
   }
   for (const script of colliderScripts) run(script, "--check");
   if (mode !== "colliders") {
-    requireLocalCloudOnlyFleet();
+    requireLocalCloudOnlyFleet(undefined, undefined, mode);
     for (const script of generatedScripts) run(script);
   }
 }

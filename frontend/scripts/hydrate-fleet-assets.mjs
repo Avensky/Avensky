@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, linkSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { approvedPrivateAssets, publicRoot } from './staging-release.mjs';
+import { approvedPrivateAssets, fleetSourcePins, publicRoot } from './staging-release.mjs';
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const vehiclePath = /^\/models\/vehicles\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+\.glb$/;
@@ -33,8 +33,8 @@ export function fleetHydrationPlan(catalog, approved, cloudOnly) {
 
 export function loadFleetHydrationPlan() {
   const catalog = JSON.parse(readFileSync(new URL('../public/models/vehicles/catalog.json', import.meta.url), 'utf8'));
-  const policy = JSON.parse(readFileSync(new URL('./fleet-cloud-only.json', import.meta.url), 'utf8'));
-  return fleetHydrationPlan(catalog, approvedPrivateAssets(), policy);
+  const approved = approvedPrivateAssets();
+  return fleetHydrationPlan(catalog, approved, Object.keys(fleetSourcePins(approved)));
 }
 
 // Never descend through a symlink or materialize data outside the known public root.
@@ -99,9 +99,14 @@ export function hydrateFleetAsset(root, entry, download) {
   }
 }
 
-export function requireLocalCloudOnlyFleet(plan = loadFleetHydrationPlan(), root = fileURLToPath(publicRoot)) {
+export function requireLocalCloudOnlyFleet(plan = loadFleetHydrationPlan(), root = fileURLToPath(publicRoot), mode = 'local') {
   const missing = [...plan.values()].filter(entry => entry.cloudOnly && inspectFleetAsset(root, entry) !== 'verified');
-  if (missing.length) throw Error('Cloud-only fleet assets need local hydration before dev previews. Run npm --prefix frontend run assets:fleet -- --cloud-only --bucket <private-production-bucket> using your authorized AWS profile. Missing: ' + missing.map(entry => entry.url).join(', '));
+  if (!missing.length) return;
+  const message = 'Cloud-only fleet assets need local hydration for their previews. Run npm --prefix frontend run assets:fleet -- --cloud-only using your authorized AWS profile and AVENSKY_FLEET_ASSET_BUCKET. Missing: ' + missing.map(entry => entry.url).join(', ');
+  // Unrelated work needs no credentials or external fetch. Local package builds
+  // still fail for missing bytes. Unsafe paths and corrupted data always fail.
+  if (mode === 'dev') return console.warn(message);
+  throw Error(message);
 }
 
 export function fleetObjectKey(entry, store = 'production') {

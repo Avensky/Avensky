@@ -39,3 +39,6 @@ dist-staging/
 
 # Temporary private fleet downloads, even if a process is interrupted.
 /public/models/vehicles/**/.fleet-hydration-*/
+
+# Locally hydrated Hornet. Its pinned metadata lives in scripts/fleet-cloud-only.json.
+/public/models/vehicles/flying/drones/hornet-quadcopter/model.glb
