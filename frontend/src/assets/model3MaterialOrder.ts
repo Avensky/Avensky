@@ -6,24 +6,30 @@ type Parser = Pick<GLTFParser, "json" | "getDependency"> & {
   loadMaterial?: (index: number) => Promise<unknown>;
 };
 
-// The standard Model 3 has overlapping details. Three sorts opaque draws
-// by material ID, so image decode timing can change which surface wins a
-// depth tie. Start its 23 used textures concurrently with geometry, then
-// let the material constructors use the parser's cached texture promises.
-export function orderModel3Materials(parser: Parser, release?: string) {
+// Three sorts opaque draws by material ID, so image decode timing can
+// change which surface wins a depth tie. Load only the textures used by
+// the measured models in parallel and let constructors use cached promises.
+export function orderFleetMaterials(parser: Parser, release?: string) {
   if (!release || !parser.loadMaterial) return;
   const root = ASSET_ROUTE + "/" + release + "/models/";
   if (parser.options.path !== root + "staging-evaluation/vehicles/normalized/" &&
       parser.options.path !== root + "staging-driving/") return;
   const doc = parser.json;
-  if (doc.meshes?.length !== 183 || doc.accessors?.length !== 532 || doc.bufferViews?.length !== 576 ||
+  const tacoma = doc.meshes?.length === 152 && doc.accessors?.length === 846 &&
+    doc.bufferViews?.length === 669 && doc.materials?.length === 24 &&
+    doc.materials[4]?.name === "Clear polycarbonate lamp cover" && doc.materials[21]?.name === "Tire_Truck" &&
+    doc.images?.length === 10 && doc.images[0]?.bufferView === 659 && doc.textures?.length === 10;
+  if (!tacoma && (doc.meshes?.length !== 183 || doc.accessors?.length !== 532 || doc.bufferViews?.length !== 576 ||
       doc.materials?.length !== 37 || doc.materials[5]?.name !== "AL_MATERIAL_00005" ||
       doc.materials[27]?.name !== "AL_MATERIAL_00027" || doc.materials[26]?.name !== "mirror_inside.0" ||
-      doc.images?.length !== 23 || doc.images[0]?.bufferView !== 553 || doc.textures?.length !== 23) return;
+      doc.images?.length !== 23 || doc.images[0]?.bufferView !== 553 || doc.textures?.length !== 23)) return;
+  // Texture zero is unbound in the Tacoma. Do not decode it on a normal load.
+  const first = tacoma ? 1 : 0;
   const load = parser.loadMaterial.bind(parser);
   let ready: Promise<unknown[]> | undefined;
   parser.loadMaterial = index => {
-    ready ??= Promise.all(Array.from({ length: 23 }, (_, i) => parser.getDependency("texture", i)));
+    ready ??= Promise.all(Array.from({ length: doc.textures.length - first },
+      (_, i) => parser.getDependency("texture", first + i)));
     return ready.then(() => load(index));
   };
 }

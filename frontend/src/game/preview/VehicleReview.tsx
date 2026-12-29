@@ -9,6 +9,17 @@ import { GarageMenuBackdrop } from "../welcome/GarageMenuBackdrop";
 import { coastInstalled } from "../../vehicles/coastInstalled";
 import { VehiclePreview } from "./VehiclePreview";
 
+import { useTrialPortraitKey } from "../../vehicles/cosmetics/useTrialPaint";
+import { usePatrolPortrait } from "./patrolPortraitStore";
+
+// Inspection replaces the catalog. Wait for this finish to be captured
+// before leaving Exterior, then verify the actual card back in the catalog.
+function PortraitReady({ model }: { model: string }) {
+  const key = useTrialPortraitKey(model);
+  const ready = usePatrolPortrait(s => s.keys[model] === key && !!s.fleet[model]);
+  return <span hidden data-portrait-ready={ready ? model : undefined}/>;
+}
+
 // Staging visual check. Use the real station, camera and released vehicle
 // assets without mounting the network client or selecting a character.
 export default function VehicleReview({model}:{model:string}) {
@@ -34,6 +45,7 @@ export default function VehicleReview({model}:{model:string}) {
   return <div className="canvas-container"><div className="game-viewport">
     <GarageMenuBackdrop visible/>
     {active && <>
+      {!body && model.startsWith("review-") && <PortraitReady model={model}/>}
       <HeroWorkshop reviewHero={id} reviewTrial={body ? undefined : model} reviewBody={body}/>
       <FullCanvas preview paused roomReady={ready}>
         <VehiclePreview previewScreen="heroes" stationary heroLayout awaitingHero onRoomReadyChange={setReady}/>

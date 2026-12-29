@@ -9,7 +9,26 @@ type Part = [slot: string, vertices: number, indices: number, role: 1 | 4,
 export const sportProjectorLimit = .64;
 const sportCover: Part = ["Outer_glass", 5586, 0, 1, -.918, .918, .856, 1.075, 1.557, 1.710];
 
+// Both Model 3 exports share the same projector and brake strip geometry.
+// The standard car uses one atlas for many unrelated parts.
+function model3Lights(atlas = ""): Part[] {
+  return [
+    [atlas || "right_front_light", 170, 879, 1, -.676, -.497, .614, .683, 1.832, 1.917],
+    [atlas || "left_front_light", 167, 858, 1, .497, .677, .614, .683, 1.832, 1.917],
+    [atlas || "breaklight_l", 302, 1632, 4, -.740, .740, .869, .878, -2.284, -2.225],
+  ];
+}
+
+const miataLeft: Part = ["RLA_miata_brakelight", 622, 1644, 4, .333, .663, .531, .678, -1.881, -1.690];
+const miataRight: Part = ["RLA_miata_brakelight", 622, 1644, 4, -.670, -.340, .531, .678, -1.881, -1.690];
+
 const parts = new Map<string, Part[]>([
+  ["review-model-3-realistic-graphics", model3Lights()],
+  ["review-model-3-standard-source", model3Lights("AL_MATERIAL_00001")],
+  ["review-miata-mx5-mx5", [
+    ["RLA_miata_halo_L", 6144, 6144, 1, -.574, .566, .603, .747, 1.632, 1.642],
+    miataLeft, miataRight,
+  ]],
   // Main front polycarbonate shell and rear red cells only. The grille,
   // fog lamps, reverse strip, roof stop and side markers have separate draws.
   ["review-tacoma-trd-pro-2024", [
@@ -134,9 +153,21 @@ export function measureReviewLamps(id: string, root: Object3D) {
       }
       remap.push(welded.get(key)!);
     }
+    // The Miata rear atlas also contains the neutral center and amber
+    // turn chamber. Use only the red annulus and check its indexed island.
+    const annulus = part === miataLeft || part === miataRight;
     const count = index?.count ?? remap.length;
+    let used = 0;
     let sides = 0;
     for (let i = 0; i < count; i += 3) {
+      if (annulus) {
+        if (!index) return;
+        const isRed = (v: number) => v >= 182 && v <= 311;
+        const red = isRed(index.getX(i));
+        if (isRed(index.getX(i + 1)) !== red || isRed(index.getX(i + 2)) !== red ||
+            red !== (i >= 594 && i < 1062)) return;
+        if (!red) continue;
+      }
       const a = remap[index?.getX(i) ?? i], b = remap[index?.getX(i + 1) ?? i + 1];
       const c = remap[index?.getX(i + 2) ?? i + 2];
       if (a === undefined || b === undefined || c === undefined) return;
@@ -145,10 +176,12 @@ export function measureReviewLamps(id: string, root: Object3D) {
       const area = (xyz[b * 3] - x) * (xyz[c * 3 + 1] - y) - (xyz[c * 3] - x) * (xyz[b * 3 + 1] - y);
       if (Math.abs(area) > 1e-10) sides |= x < 0 ? 1 : 2;
       indices.push(a, b, c);
+      used++;
     }
+    if (annulus && used !== 156) return;
     if (sides !== ((part[4] < 0 ? 1 : 0) | (part[5] > 0 ? 2 : 0))) return;
-    if (role === 1) headlights += count / 3;
-    else brakes += count / 3;
+    if (role === 1) headlights += used;
+    else brakes += used;
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(new Float32Array(xyz), 3));

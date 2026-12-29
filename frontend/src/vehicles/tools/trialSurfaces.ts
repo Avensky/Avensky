@@ -107,6 +107,43 @@ function plainGrille(mesh: Mesh) {
   };
 }
 
+// The Miata's lamp covers and rear window all use RLA_miata_glass.
+// One indexed mesh sandwiches the rear pane between the pop-up covers.
+// Give its two optical sections one clear draw independent of owner tint.
+function miataOptics(mesh: Mesh) {
+  const source = mesh.geometry, glass = mesh.material;
+  if (!(glass instanceof MeshStandardMaterial) || glass.name !== "RLA_miata_glass" ||
+      !glass.userData.cabinWindow || !source.index || source.groups.length) return;
+  const position = source.getAttribute("position"), index = source.index;
+  if (position.count === 204 && index.count === 1092 || position.count === 91 && index.count === 312) {
+    const lens = new MeshStandardMaterial({ name: "Miata stop lamp cover" });
+    clearLamp(lens);
+    mesh.material = lens;
+    return () => lens.dispose();
+  }
+  if (position.count !== 8650 || index.count !== 49788) return;
+  const middle = 23808, end = middle + 2172;
+  for (let i = 0; i < index.count; i++) {
+    const y = position.getY(index.getX(i));
+    if (i >= middle && i < end ? !(y > .92 && y < 1.37) : !(y < -.06 && y > -.22)) return;
+  }
+  const copy = source.clone();
+  const order: number[] = Array.from(index.array as ArrayLike<number>);
+  const window = order.splice(middle, end - middle);
+  copy.setIndex(order.concat(window));
+  copy.addGroup(0, order.length, 0);
+  copy.addGroup(order.length, window.length, 1);
+  const lens = new MeshStandardMaterial({ name: "Miata pop-up lamp cover" });
+  clearLamp(lens);
+  mesh.geometry = copy;
+  mesh.material = [lens, glass];
+  return () => {
+    if (mesh.geometry === copy) mesh.geometry = source;
+    copy.dispose();
+    lens.dispose();
+  };
+}
+
 // A loaded trial owns its hierarchy, but in the world its materials may
 // still belong to the GLTF cache. Clone only the affected material slots.
 export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
@@ -116,6 +153,17 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   const saved = new Map<Mesh, Mesh["material"]>();
   for (const root of roots) root.traverse(mesh => {
     if (!(mesh instanceof Mesh) || saved.has(mesh)) return;
+    if (id === "review-model-3-realistic-graphics" && mesh.name === "Object_425" &&
+        mesh.material instanceof MeshStandardMaterial && mesh.material.name === "tembus_red.0" &&
+        mesh.geometry.getAttribute("position")?.count === 3078 && mesh.geometry.index?.count === 17304) {
+      // This same material is also used on the red rear covers.
+      const lens = mesh.material.clone();
+      clearLamp(lens);
+      saved.set(mesh, mesh.material);
+      mesh.material = lens;
+      releaseTrim.push(() => lens.dispose());
+      return;
+    }
     if (id === "review-tacoma-trd-pro-2024") {
       const optic = trdOptic(mesh);
       if (optic) {
@@ -214,7 +262,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       saved.set(mesh, original);
       mesh.material = next;
     }
-    const releaseGlazing = fitModel3Glazing(id, mesh);
+    const releaseGlazing = id === "review-miata-mx5-mx5" ? miataOptics(mesh) : fitModel3Glazing(id, mesh);
     if (releaseGlazing) {
       saved.set(mesh, original);
       releaseTrim.push(releaseGlazing);

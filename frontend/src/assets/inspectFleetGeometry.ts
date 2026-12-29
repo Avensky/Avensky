@@ -100,14 +100,14 @@ async function capture(model: Model, vehicle: StagingTestVehicle, renderer: WebG
   let lamps: Parameters<typeof renderFleetViews>[6];
   try {
     if (vehicle.id.startsWith("review-model-3-")) checkModel3Glazing(scene, vehicle.id);
-    if (vehicle.id === "review-tacoma-trd-pro-2024") {
-      checkTacomaOptics(scene, vehicle.id);
-      const audit = auditReviewLamps(vehicle.id, scene);
-      ensure(audit?.ok && audit.headlights === 2488 && audit.brakes === 1048, "Tacoma lamp geometry changed");
-      const draw = prepareReviewLampDraw(vehicle.id, scene);
-      ensure(draw, "Missing Tacoma lamp surface");
-      lamps = { ...audit, draw };
-    }
+    if (vehicle.id === "review-tacoma-trd-pro-2024") checkTacomaOptics(scene, vehicle.id);
+    const expected = vehicle.id === "review-tacoma-trd-pro-2024" ? [2488, 1048] :
+      vehicle.id === "review-miata-mx5-mx5" ? [2048, 312] : [579, 544];
+    const audit = auditReviewLamps(vehicle.id, scene);
+    ensure(audit?.ok && audit.headlights === expected[0] && audit.brakes === expected[1], "Lamp geometry changed");
+    const draw = prepareReviewLampDraw(vehicle.id, scene);
+    ensure(draw, "Missing lamp surface");
+    lamps = { ...audit, draw };
     // Include textures absent from the visible paint pass.
     for (let i = 0; i < parser.json.textures.length; i++) {
       const texture = await parser.getDependency("texture", i);

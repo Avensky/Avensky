@@ -59,7 +59,8 @@ for(const row of rows){
     await page.locator('[data-preview-ready="'+row.id+'"]').waitFor({timeout:65000});
     if(!result.requested)throw Error("Missing staging asset request");
     await page.waitForTimeout(2800);
-    await page.locator('.vehicle-choice[aria-pressed=true] img[src^="data:image/"]').waitFor({timeout:5000}).catch(()=>{});
+    const selected=page.locator('.vehicle-choice[data-fleet-craft="'+row.id+'"][aria-pressed=true]');
+    await selected.waitFor({state:"visible",timeout:10000});
     const shot=async view=>{
       const frame=await page.screenshot({
         type:"jpeg",quality:89,timeout:45000,
@@ -111,8 +112,8 @@ for(const row of rows){
       }
     };
     await shot("browse");
-    result.profile=await page.locator('.vehicle-choice[aria-pressed=true] img[src^="data:image/"]').count()>0;
     await page.getByRole("button",{name:"Inspect 3D",exact:true}).click();
+    await page.locator('[data-portrait-ready="'+row.id+'"]').waitFor({state:"attached",timeout:30000});
     const expectBay=expectsEngine(row);
     result.bay=bays[row.id];
     if(!result.bay || (await page.locator("[data-inspection-view=Engine]").count()===1)!==expectBay)
@@ -127,6 +128,13 @@ for(const row of rows){
       }
       await shot(view);
     }
+    await page.getByRole("button",{name:"‹ Catalog",exact:true}).click();
+    const portrait=selected.locator('img[src^="data:image/"]');
+    await portrait.waitFor({state:"visible",timeout:10000});
+    result.profile=await portrait.evaluate(async image=>{
+      await image.decode();
+      return image.naturalWidth===512 && image.naturalHeight===300;
+    });
     // Rig and repaint a fresh copy after the visual checks. The diagnostic
     // does not save a profile or change the model in the garage.
     await page.goto("http://127.0.0.1:8312/?fleet-check="+row.id,{waitUntil:"domcontentloaded"});
