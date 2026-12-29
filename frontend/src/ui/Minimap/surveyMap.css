@@ -139,3 +139,58 @@
 }
 .city-loop-key strong, .city-loop-key b { color: #ffd07a; }
 .city-loop-key span { white-space: nowrap; }
+
+.city-streets .map-full .gps-controls [data-street-reference] {
+  color: #ffcd9f;
+  flex-basis: 68px;
+  padding-inline: 3px;
+}
+.city-streets .map-full .gps-controls [data-street-reference][aria-pressed="true"] {
+  border-color: #fbb97f;
+  background: #463326;
+}
+.city-streets .map-full .gps-status.city-reference-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  pointer-events: auto;
+  height: auto;
+  white-space: normal;
+  font: 500 12px/1.4 system-ui, sans-serif;
+  text-transform: none;
+  letter-spacing: normal;
+  color: #e3f3fa;
+}
+.city-reference-key select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 4px 7px;
+  background: #182b37;
+  color: #f9fbfe;
+  border: 1px solid #496b7c;
+  font: 600 14px system-ui, sans-serif;
+}
+.city-reference-key select:focus-visible { outline: 2px solid #fbb97f; }
+.city-reference-key b { display: inline-block; color: #bcd9e8; margin-inline-end: 6px; }
+.city-reference-key b::before {
+  content: "";
+  display: inline-block;
+  width: 21px;
+  border-top: 3px solid #92afbd;
+  margin-inline-end: 5px;
+  vertical-align: middle;
+}
+.city-reference-key b + b { color: #fbb97f; }
+.city-reference-key b + b::before { border-top: 2px dashed currentColor; }
+@media (max-width: 500px), (max-height: 540px) {
+  .city-streets .map-full .gps-status.city-reference-key {
+    display: grid;
+    grid-template-columns: minmax(100px, 38%) 1fr;
+    gap: 6px;
+    text-align: left;
+  }
+  .city-reference-key select { width: 100%; font-size: 16px; }
+}
