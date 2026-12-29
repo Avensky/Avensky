@@ -1,4 +1,8 @@
 import {test} from "node:test";
+import {readFile} from "node:fs/promises";
+import {createServer} from "vite";
+import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
+import {carSource} from "./fixtures/hubTransitionCar.mjs";
 import assert from "node:assert/strict";
 import {BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3} from "three";
 import {bindCoastWheels, coastHubs, followGarageWheels} from "../src/vehicles/tools/coastWheels.ts";
@@ -181,4 +185,29 @@ test("on foot the chosen body stays visible and its door follows the physical hi
         assert.ok(door.pivot.rotation.y===(door.side>0?angle:0));
     }
   } finally {fit.dispose();}
+});
+
+test("replay exit and re-entry with both skeletons and each physical door",async()=>{
+  const server=await createServer({server:{middlewareMode:true,hmr:false,ws:false,watch:null},
+    appType:"custom",logLevel:"error",optimizeDeps:{noDiscovery:true,include:[]}});
+  try {
+    const {createHubVehicleRig}=await server.ssrLoadModule("/src/game/hub/hubVehicleRig.ts");
+    const {replayCoastMotion}=await server.ssrLoadModule("/src/assets/coastMotionReplay.ts");
+    const {core,panels}=fixture(), fit=assembleCoast(core,panels);
+    const rig=createHubVehicleRig(carSource("brz"),"brz");
+    try {
+      for(const [gender,variant] of [["female",4],["male",8]]) {
+        fit.choose(variant,0);
+        const skeleton=await readFile(new URL(`./fixtures/villager-${gender}-rig.json`,import.meta.url),"utf8");
+        const {scene}=await new GLTFLoader().parseAsync(skeleton,"");
+        for (const side of [1,-1]) for (const kind of ["exit","enter"]) {
+          const count=replayCoastMotion(scene,rig,fit,side,kind,
+            message=>assert.fail([gender,side,kind,message].join(" / ")));
+          assert.equal(count,kind==="exit"?349:343);
+          assert.ok(fit.doors.every(d=>d.pivot.rotation.y===0));
+          assert.equal(scene.parent,null);
+        }
+      }
+    } finally {rig.dispose();fit.dispose();}
+  } finally {await server.close();}
 });
