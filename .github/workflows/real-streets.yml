@@ -1,0 +1,32 @@
+name: Generate and verify real streets
+on:
+  workflow_dispatch:
+  push:
+    branches: [data/strand-tiger-review]
+permissions:
+  contents: read
+jobs:
+  streets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci --prefer-offline
+      - name: Build a local street update without game or network services
+        run: |
+          node frontend/build-real-streets.mjs "$RUNNER_TEMP/streets"
+          node frontend/build-real-streets.mjs "$RUNNER_TEMP/repeat" "$RUNNER_TEMP/streets/recipe.json"
+          diff -rq "$RUNNER_TEMP/streets" "$RUNNER_TEMP/repeat"
+      - name: Check street joins and grade separation
+        run: node --test frontend/tests/regional-registered-streets.test.mjs frontend/tests/regional-bay-sector.test.mjs frontend/tests/regional-relief.test.mjs frontend/tests/regional-backdrop.test.mjs frontend/tests/regional-horizon.test.mjs
+      - name: Check types
+        if: always()
+        run: npm --prefix frontend run typecheck

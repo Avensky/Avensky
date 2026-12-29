@@ -83,6 +83,15 @@ function validateSupport(item: LayoutObject, ground: Mesh, span: boolean) {
 // Compile an authoring sector. It still needs the server's independent
 // collision build, grade and clearance checks, and a matching room receipt.
 export function buildBaySector(sections: BaySection[], ground: Mesh) {
+  return compileBayRoads(sections.map(section => ({section, built: generateBayRoad(section)})), ground);
+}
+
+// Editor generation may trim paint at junctions and fit the land grade.
+// Validate and encode exactly those same editable ribbons, never a second
+// untrimmed reconstruction of the section.
+export function compileBayRoads(
+  sections: {section: BaySection; built: ReturnType<typeof generateBayRoad>}[], ground: Mesh,
+) {
   if (!sections.length) throw Error("Choose registered road sections.");
   const roads = empty(), white = empty(), yellow = empty(), ids = new Set<string>();
   const { positions, indices } = ground;
@@ -90,7 +99,7 @@ export function buildBaySector(sections: BaySection[], ground: Mesh) {
       indices.some(i => !Number.isInteger(i) || i < 0 || i >= positions.length / 3)) {
     throw Error("Invalid ground mesh.");
   }
-  const inventory = sections.map(section => {
+  const inventory = sections.map(({section, built}) => {
     const { id, structure, profile, source } = section;
     if (ids.has(id) || typeof source !== "string" || !source.trim() ||
         !["road", "bank", "span"].includes(structure)) throw Error("Missing or ambiguous road ownership.");
@@ -99,7 +108,7 @@ export function buildBaySector(sections: BaySection[], ground: Mesh) {
     if (section.controls !== undefined && structure !== "road") {
       throw Error("Street approaches need an at-grade road.");
     }
-    const { objects, lanes, endStation } = generateBayRoad(section);
+    const { objects, lanes, endStation } = built;
     const spec = bayLaneProfiles[profile];
     if (section.availableWidths) {
       const available = section.availableWidths;

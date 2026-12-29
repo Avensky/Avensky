@@ -1,0 +1,9 @@
+.ww-real-streets { display:grid; gap:.65rem; padding:.9rem; margin:.5rem 0; border:1px solid #98c2cc55; background:#101e29df; color:#edeee9; }
+.ww-real-streets h3,.ww-real-streets p { margin:0; }
+.ww-real-streets p { line-height:1.45; color:#c4d6d8; font-size:.88rem; }
+.ww-real-streets svg { display:block; width:100%; max-height:clamp(11rem,30vh,22rem); background:#091623; }
+.ww-real-streets label { display:flex; align-items:center; justify-content:space-between; min-height:2.6rem; gap:.5rem; }
+.ww-real-streets label select { font:inherit; color:#efefef; background:#102d36; min-width:5rem; padding:.3rem; }
+.ww-real-streets summary { color:#f4cb8c; cursor:pointer; padding:.4rem 0; }
+.ww-real-streets input { max-width:40%; accent-color:#ebbf77; }
+.ww-real-streets input[type="checkbox"] { width:1.2rem; height:1.2rem; }
