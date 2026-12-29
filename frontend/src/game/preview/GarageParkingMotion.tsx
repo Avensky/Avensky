@@ -17,7 +17,7 @@ import { GarageVehicleBoundary, LoadingGarageVehicle } from "./GarageVehicleLoad
 const GarageParkedVehicle = lazy(() => import("./GarageParkedVehicle").then(module => ({ default: module.GarageParkedVehicle })));
 let retainedKey: string | undefined;
 
-export function GarageParkingMotion({ parkingKey }: { parkingKey: string }) {
+export function GarageParkingMotion({ parkingKey, inside }: { parkingKey: string; inside?: () => boolean }) {
   const vehicle = useGarageParkingVehicle();
   const vehicleLoadAttempt = useGarageParking(state => state.vehicleLoadAttempt);
   const layout = usePersonalGarage(state => state.layout);
@@ -144,7 +144,7 @@ export function GarageParkingMotion({ parkingKey }: { parkingKey: string }) {
   }, -1.5);
   return <group name="garage-parked-car-motion" ref={host}>
     <GarageVehicleBoundary resetKey={`${key}/${vehicleLoadAttempt}`} model={vehicle.model}>
-      <Suspense fallback={<LoadingGarageVehicle />}><GarageParkedVehicle onFootprint={onFootprint} /></Suspense>
+      <Suspense fallback={<LoadingGarageVehicle />}><GarageParkedVehicle onFootprint={onFootprint} inside={inside} /></Suspense>
     </GarageVehicleBoundary>
   </group>;
 }

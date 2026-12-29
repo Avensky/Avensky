@@ -1,8 +1,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3} from "three";
-import {bindCoastWheels, coastHubs} from "../src/vehicles/tools/coastWheels.ts";
-import {assembleCoast,coastVariant} from "../src/vehicles/tools/coastBody.ts";
+import {bindCoastWheels, coastHubs, followGarageWheels} from "../src/vehicles/tools/coastWheels.ts";
+import {assembleCoast,coastVariant,coastDriverView,followCoastDoors} from "../src/vehicles/tools/coastBody.ts";
 
 function car() {
   const body = new Group();
@@ -144,4 +144,41 @@ test("partial downloads and missing hinge calibration leave the cached car alone
   assert.equal(coastHubs(core).length,4);
   core.getObjectByName("DoorR").userData.coastHinge=undefined;
   assert.throws(()=>assembleCoast(core,panels),/hinge/);
+});
+
+test("the garage and driving rig copy motion from each physical corner",()=>{
+  const {core,panels}=fixture(), fit=assembleCoast(core,panels);
+  try {
+    assert.deepEqual(fit.wheels.map(w=>w.sourceIndex),[1,0,3,2]);
+    const sources=Array.from({length:4},(_,i)=>{
+      const carrier=new Group();
+      carrier.position.x=i%2===0 ? .81 : -.81;
+      carrier.rotation.y=.08*(i+1);
+      return {carrier,front:i<2,angle:i+2,radius:fit.radius*.95};
+    });
+    followGarageWheels(fit,[...sources].reverse());
+    for(const {sourceIndex,pivot,spin} of fit.wheels){
+      const source=sources[sourceIndex];
+      assert.equal(pivot.rotation.y,source.front?source.carrier.rotation.y:0);
+      assert.ok(Math.abs(spin.rotation.x-source.angle*.95)<1e-6);
+    }
+  } finally {fit.dispose();}
+});
+
+test("on foot the chosen body stays visible and its door follows the physical hinge",()=>{
+  assert.equal(coastDriverView("FIRST_PERSON",true,false,false),true);
+  for(const flags of [[true,true,false],[false,false,false],[true,false,true]])
+    assert.equal(coastDriverView("FIRST_PERSON",...flags),false);
+  assert.equal(coastDriverView("CHASE",true,false,false),false);
+  const {core,panels}=fixture(), fit=assembleCoast(core,panels);
+  try {
+    const pivot=new Group();
+    pivot.position.x=.8;
+    for (const angle of [-.7,-.2,0]) {
+      pivot.rotation.y=angle;
+      followCoastDoors(fit.doors,core,[{part:"door-right",pivot}]);
+      for(const door of fit.doors)
+        assert.ok(door.pivot.rotation.y===(door.side>0?angle:0));
+    }
+  } finally {fit.dispose();}
 });

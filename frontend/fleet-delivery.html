@@ -20,6 +20,10 @@
   <code id="revision"></code>
   <p id="overall" role="status">Checking the active staging release…</p>
   <div id="checks" aria-live="polite"></div>
+  <h2>Coupe doors</h2>
+  <p>Replay entry and exit with both drivers, both doors and both widebody kits. Loads character and vehicle models in this tab. Your saved car stays unchanged.</p>
+  <button id="coast-motion" disabled>Test coupe entry and exit</button>
+  <output id="coast-result" aria-live="polite"></output>
   <h2>Aircraft detail levels</h2>
   <p>Check all three levels for each aircraft. A successful run reads 35.83 MB and renders nine models in this tab.</p>
   <button id="aircraft" disabled>Check aircraft</button>
@@ -63,10 +67,32 @@
       const drivingResult = document.querySelector("#driving-result");
       const detail = document.querySelector("#detail-fleet");
       const detailResult = document.querySelector("#detail-result");
+      const coupe = document.querySelector("#coast-motion");
+      const coupeResult = document.querySelector("#coast-result");
       function pending(value) {
+        coupe.disabled = value;
         button.disabled = normals.disabled = ninja.disabled = driving.disabled = detail.disabled = value;
       }
       pending(false);
+      coupe.onclick = async () => {
+        pending(true);
+        coupeResult.dataset.state = "pending";
+        const report = line => { coupeResult.textContent = line; };
+        report("Checking the active release…");
+        try {
+          await verifyStagingRevision(commit, garage);
+          const { inspectCoastMotion } = await import("./src/assets/inspectCoastMotion.ts");
+          const summary = await inspectCoastMotion(report);
+          await verifyStagingRevision(commit, garage);
+          report(summary);
+          coupeResult.dataset.state = "pass";
+        } catch {
+          report("Coupe replay stopped. Last step — " + coupeResult.textContent);
+          coupeResult.dataset.state = "fail";
+        } finally {
+          pending(false);
+        }
+      };
       detail.onclick = async () => {
         pending(true);
         detailResult.dataset.state = "pending";

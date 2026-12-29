@@ -20,6 +20,7 @@ export function prepareGarageParkedVehicle(scene: Group, model: VehicleModelId) 
   prepareGaragePointLights(visual.root);
   return {
     ...visual,
+    hinges: doorRig?.hinges,
     wheels: model === "brz" ? prepareBrzGarageWheels(visual.root) : undefined,
     offset: [-center.x, -support.min.y, -center.z] as [number, number, number],
     footprint: { width: size.x, length: size.z, height: bounds.max.y - support.min.y },

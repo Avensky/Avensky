@@ -1,3 +1,4 @@
+import { CoastExterior } from "../../vehicles/CoastExterior";
 import { useCallback, useLayoutEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Group } from "three";
@@ -19,7 +20,7 @@ export type GarageCarFootprint = { width: number; length: number; height: number
 
 /** Wait for the same full model used in the world before displaying the parked
  * car. The bay stays empty while decoding; no seed is frozen into departure. */
-export function GarageParkedVehicle({ onFootprint }: { onFootprint?: (size: GarageCarFootprint) => void }) {
+export function GarageParkedVehicle({ onFootprint, inside }: { inside?: () => boolean; onFootprint?: (size: GarageCarFootprint) => void }) {
   const { model } = useGarageParkingVehicle();
   const departure = useGarageParking(s => s.departurePhase);
   const boarding = departure === "boarding";
@@ -67,7 +68,11 @@ export function GarageParkedVehicle({ onFootprint }: { onFootprint?: (size: Gara
 
   if (!vehicle) return null;
   return <group name="garage-parked-vehicle" userData={{ model, tier: "full", driverDoor: vehicle.driverDoor }}>
-    <group ref={host} position={vehicle.offset}><primitive object={vehicle.root} dispose={null} /></group>
+    <group ref={host} position={vehicle.offset}>
+      <primitive object={vehicle.root} dispose={null} />
+      {model === "brz" && <CoastExterior garage inside={inside} stock={vehicle.root} style={appearance}
+        floor={-vehicle.offset[1]} hinges={vehicle.hinges} parkedWheels={vehicle.wheels?.wheels} />}
+    </group>
     <PreviewContactShadow footprint={[vehicle.footprint.width, vehicle.footprint.length]} />
   </group>;
 }

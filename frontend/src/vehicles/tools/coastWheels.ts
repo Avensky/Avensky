@@ -1,7 +1,7 @@
 import { Box3, Group, Mesh, Vector3, type Object3D } from "three";
 import { registerWheelHub } from "./wheelAxis.ts";
 
-// These trial cars have rigid, separately authored exterior panels. Measure
+// The four body options have rigid, separately authored exterior panels. Measure
 // only the tread, never the wider wheel plus caliper assembly or the fender.
 export function coastHubs(root: Object3D) {
   root.updateMatrixWorld(true);
@@ -39,6 +39,23 @@ export function bindCoastWheels(root: Object3D, steering: Group) {
     pivot.attach(caliper);
     spin.attach(wheel);
     const definition = { name: wheel.name, left: center.x < 0, steers: center.z > 0, center: center.toArray() };
-    return { definition, pivot, spin };
+    // BRZ telemetry is [FL, FR, RL, RR], with FL/RL on positive X.
+    // The Coast files have the opposite L/R naming convention.
+    const sourceIndex = (definition.steers ? 0 : 2) + (center.x > 0 ? 0 : 1);
+    return { definition, pivot, spin, sourceIndex };
   });
+}
+
+export type GarageWheelSource = { front: boolean; carrier: Group; radius: number; angle: number };
+
+/** The garage has local-space hubs and wheel paths, not network poses. */
+export function followGarageWheels(rig: { wheels: ReturnType<typeof bindCoastWheels>; radius: number },
+  sources: readonly GarageWheelSource[]) {
+  for (const wheel of rig.wheels) {
+    const { steers, center } = wheel.definition;
+    const source = sources.find(s => s.front === steers && s.carrier.position.x * center[0] > 0);
+    if (!source || !(rig.radius > 0)) continue;
+    wheel.pivot.rotation.y = steers ? source.carrier.rotation.y : 0;
+    wheel.spin.rotation.x = source.angle * source.radius / rig.radius;
+  }
 }

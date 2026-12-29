@@ -13,7 +13,7 @@ import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
 import { garageRoomEditorCamera } from "./garageRoomEditorCamera";
 import { garageStationAnchor } from "./garageMenuLandmarks";
 import { garageMenuCamera } from "./garageMenuCamera";
-import { boardingCamera, departureCamera } from "./garageBoarding";
+import { boardingCamera, departureCamera, insideDepartureCar } from "./garageBoarding";
 import { useGarageParkingVehicle } from "./garageParkingVehicle";
 import { GarageParkingMotion } from "./GarageParkingMotion";
 import { garageParkingCamera, garageParkingPose } from "./garageParkingCamera";
@@ -180,12 +180,13 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes,
           <Suspense fallback={<LoadingBoarding />}><GarageBoardingPerformance model={model} characterId={choice?.id} fixed={reduced} /></Suspense>
         </AssetBoundary>}
         <GarageTurbineDeck parked />
-        <GarageParkingMotion parkingKey={parkingKey} />
+        <GarageParkingMotion parkingKey={parkingKey}
+          inside={() => departureView === "driver" && (driving || insideDepartureCar())} />
         <GarageExitApron />
         {!driving && !departure && !roomEditorOpen && <GarageMenuMarkers />}
       </>}
     </> });
-  }, [choice, mode, creatorFrame, creatorEmotes, shot, driving, rolling, departure, reduced, model, roomEditorOpen, parkingKey, homeVisit]);
+  }, [choice, mode, creatorFrame, creatorEmotes, shot, driving, rolling, departure, departureView, reduced, model, roomEditorOpen, parkingKey, homeVisit]);
   // Reframe the same actor when switching panels. Release the scene only on leaving this preview.
   useLayoutEffect(() => () => setGaragePreview(null), []);
   useLayoutEffect(() => {
