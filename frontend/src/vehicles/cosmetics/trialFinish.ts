@@ -83,7 +83,7 @@ export function applyTrialPaint(root:Object3D,id:string,style:TrialStyle) {
       return coat;
     };
     const next=Array.isArray(restore)?restore.map(adapt):adapt(restore);
-    if(Array.isArray(restore)?restore.some((m,i)=>m!==next[i]):next!==restore) {
+    if(Array.isArray(restore) && Array.isArray(next) ? restore.some((m,i)=>m!==next[i]) : next!==restore) {
       original.set(mesh,restore);mesh.material=next;
     }
   });

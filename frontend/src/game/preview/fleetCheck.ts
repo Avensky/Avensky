@@ -1,3 +1,5 @@
+import { wheelSeats } from "../../vehicles/cosmetics/trialWheels.ts";
+import { mountRallyLamps,rallyBase } from "../../vehicles/cosmetics/rallyKit.ts";
 import { discoverPlateMounts } from "../../vehicles/cosmetics/plateDiscovery.ts";
 import { inspectCabin } from "./cabinVisibility.ts";
 import { airway, opticRole } from "../../vehicles/tools/vehicleOptics.ts";
@@ -108,6 +110,9 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
     }
     const { mounts,candidates }=row.kind==="Motorcycle" ? {mounts:[],candidates:0} : discoverPlateMounts(root);
     const registration={candidates, fitted:mounts.length, review:row.kind!=="Motorcycle" && (!candidates||mounts.length!==candidates)};
-    return {registration,cabin:inspectCabin(root),exterior:exterior.report(),wheels:wheels.length,windows,paintedParts,finishes:Object.keys(finishes).length};
+    const assembly=row.id===rallyBase ? mountRallyLamps(root,row.id) : undefined;
+    const options={wheelSet:!!wheelSeats(steering,vehicle),rallyFit:row.id===rallyBase ? !!assembly : undefined};
+    assembly?.dispose();
+    return {options,registration,cabin:inspectCabin(root),exterior:exterior.report(),wheels:wheels.length,windows,paintedParts,finishes:Object.keys(finishes).length};
   } finally { release(); }
 }

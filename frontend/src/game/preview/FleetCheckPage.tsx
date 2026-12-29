@@ -71,6 +71,8 @@ export default function FleetCheckPage(){
           <details>
             <summary>{report.exterior.review.length} optics flags · {cabin.glazingContacts.length} glass contacts · {cabin.rays} sightline tests</summary>
             {report.exterior.review.join(" · ") || "Verify vent inserts and beam response visually."}
+            <p>{report.options.wheelSet?"Separate wheel mounts":"Factory wheels only"}
+              {report.options.rallyFit!==undefined && (report.options.rallyFit?" · Paired lamp anchors found":" · Inspect front lamp mounting")}</p>
             <p>{report.registration.fitted} of {report.registration.candidates} plate candidates fit automatically.{report.registration.review && " Inspect the mount or baked lettering."}</p>
             <p>{cabin.exhaustParts.length ? "Check exhaust routing." : "No separate exhaust identified. Inspect merged parts."}</p>
             {cabin.glazingContacts.length>0 && <p>Cabin part touching glass · {pairs(cabin.glazingContacts)}</p>}

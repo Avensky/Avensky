@@ -1,3 +1,4 @@
+import {useKitChoice} from "./useTrialKit";
 import { Mesh } from "three";
 import {useWindowTint} from "./useWindowTint";
 import {WINDOW_TONES} from "../../game/preview/windowTones";
@@ -41,7 +42,8 @@ function portraitKey(key:string, choice:TrialStyle, tone:string) {
 export function useTrialPortraitKey(id:string) {
   const {choice,key}=useChoice(id);
   const {tone}=useWindowTint(id);
-  return portraitKey(key,choice,tone);
+  const {kit}=useKitChoice(id);
+  return portraitKey(key,choice,tone)+JSON.stringify(kit);
 }
 
 export function useTrialPaint(root:Object3D,id:string) {
@@ -68,6 +70,7 @@ export function useTrialPaint(root:Object3D,id:string) {
     invalidate();
     return restore;
   },[root,id,choice,invalidate]);
-  return portraitKey(key,choice,tone);
+  const {kit}=useKitChoice(id);
+  return portraitKey(key,choice,tone)+JSON.stringify(kit);
 }
 

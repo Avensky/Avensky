@@ -1,3 +1,4 @@
+import { useTrialKit } from "../../vehicles/cosmetics/useTrialKit";
 import { mountTrialPlate } from "../../vehicles/cosmetics/licensePlate";
 import { trialMirrors } from "./garageMirrors";
 import { suspensionRig } from "./suspensionRig";
@@ -148,6 +149,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     }
     return views;
   },[display,road,vehicle]);
+  useTrialKit(display.model, illustrated ? "" : vehicle.id);
   const portraitKey=useTrialPaint(display.model, illustrated ? "" : vehicle.id);
   useEffect(()=>{
     if(!painted || illustrated || view!=="Exterior" || (!road && vehicle.id!==patrolId)) return;

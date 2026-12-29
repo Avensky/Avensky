@@ -1,3 +1,4 @@
+import { useTrialKit } from "./cosmetics/useTrialKit";
 import { mountTrialPlate } from "./cosmetics/licensePlate";
 import { seatSupra98Hub, supra98Ground } from "./tools/factoryWheelFit";
 import { fitWheelWells } from "./tools/wheelWell";
@@ -135,6 +136,7 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
   }, [root, vehicle.id, vehicle.motion, fit]);
   const patrol=usePatrolBar(root,vehicle.id);
   const local = useConnectionView(s=>!!s.playerId && s.playerId===entityId);
+  const rally=useTrialKit(root,local ? vehicle.id : "",steering);
   useTrialPaint(root,local ? vehicle.id : "");
   useWorkPrint(root,local ? vehicle.id : "",false);
   useLayoutEffect(() => {
@@ -145,6 +147,7 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
     if (!body.current) return;
     body.current.visible = Boolean(pose);
     if (!pose) return roadParts?.reset();
+    rally.current?.setLights(Boolean(pose.vehicle_mask & VehicleFlags.HEADLIGHTS));
     registration.current?.setNight(Boolean(pose.vehicle_mask & VehicleFlags.HEADLIGHTS));
     patrol.current?.update(clock.elapsedTime,Boolean(pose.vehicle_mask & VehicleFlags.HEADLIGHTS),steadyPatrolLights());
     body.current.position.fromArray(pose.position);
