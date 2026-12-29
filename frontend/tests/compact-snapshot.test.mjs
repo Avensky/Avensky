@@ -23,6 +23,25 @@ test('masked updates are exact, immutable and recover after skipped updates',()=
  assert.deepEqual(skipped.decode(fixture.delta),fixture.updated,'each delta rebuilds from the baseline, not the last arrival');
 });
 
+test('remote BRZ appearance follows Coast changes and resets in compact snapshots', () => {
+ const decoder = new SnapshotDecoder();
+ const key = structuredClone(fixture.keyframe);
+ const peer = packet => decoder.decode(packet, 'alpha').data.entities[1].appearance;
+ assert.equal(key.data[3][1][2], 'brz');
+ const stock = key.data[3][1][32];
+ const fitted = { ...stock, coast_base: 'frs', coast_kit: 'v2' };
+ // Entity list (3), remote player (1), appearance (32). Added/removed keys replace the object.
+ const delta = appearance => ({ ...fixture.delta, patch: [1, 8, 0, [1, 2, 0, [1, 0, 1, [0, appearance]]]] });
+ assert.deepEqual(peer(key), stock);
+ assert.deepEqual(peer(delta(fitted)), fitted);
+ assert.deepEqual(peer({ ...fixture.delta, patch: null }), stock);
+ const equipped = structuredClone(key);
+ equipped.data[3][1][32] = fitted;
+ assert.deepEqual(peer(equipped), fitted);
+ assert.deepEqual(peer(delta(stock)), stock);
+ assert.deepEqual(key.data[3][1][32], stock);
+});
+
 test('missing baselines and corrupt masks request one resync and recover',()=>{
  const decoder=new SnapshotDecoder();
  assert.equal(decoder.decode(fixture.delta),null); assert(decoder.takeResyncRequest());
