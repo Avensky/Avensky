@@ -18,6 +18,13 @@ export function reviewOptic(id: string, mesh: Mesh) {
         vertices === 126 && indices === 660 || vertices === 109 && indices === 438);
       break;
     case "review-wrx-sti-sti":
+      // Ten white daytime LEDs have a separate baked strength of 35. At
+      // garage exposure they bloom across the now transparent cover.
+      if (matches("Small Lights", 580, 3360) && m.emissiveIntensity > .35) {
+        const strip = m.clone();
+        strip.emissiveIntensity = .35;
+        return strip;
+      }
       cover = matches("White Glass", 796, 4752) || matches("Brake Light Glass", 1844, 11040);
       insert = matches("Light Bulb", 140, 576) || matches("Bright Lights", 308, 1824) ||
         matches("Bright Lights.001", 812, 3072);
