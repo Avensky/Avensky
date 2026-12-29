@@ -1,0 +1,82 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial } from "three";
+import { auditReviewLamps, measureReviewLamps } from "../src/vehicles/tools/reviewLamps.ts";
+
+const jeep = "review-wrangler-rubicon-4xe-2024";
+const wrx = "review-wrx-sti-spec-c";
+const invalid = { ok: false, headlights: 0, brakes: 0 };
+
+// Synthetic triangles exercise the primitive contracts without a model file.
+function pane(name, count, left, right, bottom, top, back, front, indexed = false) {
+  const xyz = [];
+  for (let i = 0; i < count; i++) {
+    const side = left * right < 0 && i % 6 >= 3;
+    const x = side ? right : left;
+    const inner = left * right > 0 ? right : x * .93;
+    xyz.push(i % 3 === 1 ? inner : x, i % 3 === 2 ? top : bottom, i % 3 === 2 ? back : front);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(xyz, 3));
+  if (indexed) geometry.setIndex(Array.from({ length: 192 }, (_, i) => i % 3));
+  return new Mesh(geometry, new MeshBasicMaterial({ name }));
+}
+
+function paired() {
+  const model = new Group(), parts = new Group();
+  parts.scale.setScalar(.01);
+  parts.add(pane("projector_lamp", 1320, -51.1, 51.1, 97.6, 102.4, 189.5, 191.1),
+    pane("red_ridges_tex", 1176, -81.4, 81.4, 95.1, 113.7, -221.5, -219.7));
+  model.add(parts);
+  return { model, front: parts.children[0], rear: parts.children[1] };
+}
+
+test("review lenses weld paired exports once in the shell frame and leave cached meshes intact", () => {
+  const { model, front } = paired();
+  const parent = new Group();
+  parent.position.set(45, -10, 50);
+  parent.rotation.y = .61;
+  parent.add(model);
+  assert.deepEqual(auditReviewLamps(jeep, model), { ok: true, headlights: 440, brakes: 392 });
+  const { geometry } = measureReviewLamps(jeep, model);
+  assert.equal(geometry.getAttribute("position").count, 12);
+  assert.deepEqual([...geometry.getAttribute("lensRole").array], [1,1,1,1,1,1,4,4,4,4,4,4]);
+  assert.equal(geometry.index.count, 1320 + 1176);
+  assert.ok(Math.abs(geometry.getAttribute("position").getZ(0) - 1.911) < .0001);
+  geometry.dispose();
+  assert.equal(front.geometry.index, null);
+  assert.equal(front.geometry.getAttribute("position").count, 1320);
+  assert.equal(front.geometry.getAttribute("lensRole"), undefined);
+});
+
+test("review lenses reject unrelated cars, incomplete pairs, duplicate slots and crossed triangles", () => {
+  const { model, front, rear } = paired();
+  assert.equal(auditReviewLamps("constructor", model), null);
+  assert.equal(auditReviewLamps("review-another-jeep", model), null);
+  assert.deepEqual(auditReviewLamps(wrx, model), invalid);
+  rear.visible = false;
+  assert.deepEqual(auditReviewLamps(jeep, model), invalid);
+  rear.visible = true;
+  const copy = front.clone();
+  front.parent.add(copy);
+  assert.deepEqual(auditReviewLamps(jeep, model), invalid);
+  copy.removeFromParent();
+  front.position.y += 10;
+  assert.deepEqual(auditReviewLamps(jeep, model), invalid);
+  front.position.y -= 10;
+  front.geometry.getAttribute("position").setX(0, 51.1);
+  assert.deepEqual(auditReviewLamps(jeep, model), invalid);
+});
+
+test("Spec C fits only indexed light glass in the two front recesses", () => {
+  const model = new Group();
+  const left = pane("mat_9", 46, -.734, -.402, .564, .746, 1.733, 2.052, true);
+  const right = pane("mat_9", 46, .410, .742, .564, .746, 1.733, 2.052, true);
+  model.add(left, right, pane("mat_9", 211, .421, .779, .656, .902, -2.088, -1.858));
+  assert.deepEqual(auditReviewLamps(wrx, model), { ok: true, headlights: 128, brakes: 0 });
+  right.material.name = "mat_4";
+  assert.deepEqual(auditReviewLamps(wrx, model), invalid);
+  right.material.name = "mat_9";
+  left.geometry.index.setX(2, 46);
+  assert.deepEqual(auditReviewLamps(wrx, model), invalid);
+});
