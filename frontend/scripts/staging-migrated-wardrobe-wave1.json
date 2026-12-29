@@ -1,0 +1,242 @@
+[
+  {
+    "url": "/models/characters/female/wardrobe/bowties/pack7-bowtie-01.glb",
+    "sha256": "a4c66b53091f6676559c56276819f3d71037b709101161e0e12ce401d1565b1c",
+    "size": 868440
+  },
+  {
+    "url": "/models/characters/female/wardrobe/bowties/pack7-bowtie-02.glb",
+    "sha256": "cf16ce8aadddde0c751a5f81c4ec3b99979f2bae8b00b7749c7c54e5c61f1673",
+    "size": 437276
+  },
+  {
+    "url": "/models/characters/female/wardrobe/bowties/pack7-bowtie-03.glb",
+    "sha256": "1ec4e1f48196906ad0ed7fd97a42df103935bb5446c1acfd84fb2a8ddab7eece",
+    "size": 887692
+  },
+  {
+    "url": "/models/characters/female/wardrobe/bowties/pack7-bowtie-04.glb",
+    "sha256": "30ac02b7ec723578a181f579c89edb5f268792ced9145d11ce5a5cee7dac94f8",
+    "size": 1009100
+  },
+  {
+    "url": "/models/characters/female/wardrobe/bowties/pack7-bowtie-05.glb",
+    "sha256": "43c72353f1dc8afd7a4bcc4b0bbbe51d34e5d7c4fbf194394769cca9bf0cd73d",
+    "size": 796648
+  },
+  {
+    "url": "/models/characters/female/wardrobe/bowties/pack7-bowtie-06.glb",
+    "sha256": "e85532080164cb648ac1ed55a80ffd3492de60a7cb5a5e4ced2da0b789614066",
+    "size": 508652
+  },
+  {
+    "url": "/models/characters/female/wardrobe/bowties/pack7-bowtie-07.glb",
+    "sha256": "423b5998621c3a3c1e12a36597470053be632357c67aa8f7c775e367719e7f16",
+    "size": 541312
+  },
+  {
+    "url": "/models/characters/female/wardrobe/bowties/pack7-bowtie-08.glb",
+    "sha256": "d08fcd0ec9556b9cab2891dcd7d1a8d91b72195c5f64033faac819b21d9a2047",
+    "size": 771684
+  },
+  {
+    "url": "/models/characters/female/wardrobe/bowties/pack7-bowtie-09.glb",
+    "sha256": "ecfc2d93261a2e68b09e132a012fc920b72228d9f8960fcaa36521c3973adc8b",
+    "size": 1161860
+  },
+  {
+    "url": "/models/characters/female/wardrobe/bowties/pack7-bowtie-10.glb",
+    "sha256": "9df4a1cc06495d1ef1a37b4c4251ab0886f558920b2a5b5bbc5ac2b5988473dd",
+    "size": 1237932
+  },
+  {
+    "url": "/models/characters/female/wardrobe/bowties/pack7-bowtie-11.glb",
+    "sha256": "9fb48d8f8fb99e286cc125e9de0c93b83e73f9ee87d2275cc8ca272ef62baeed",
+    "size": 722640
+  },
+  {
+    "url": "/models/characters/female/wardrobe/bowties/pack7-bowtie-12.glb",
+    "sha256": "88446162bb10dcc8fdf3332ba2f2fccca95a071acd2986b81eb061d2fe21f8e2",
+    "size": 925836
+  },
+  {
+    "url": "/models/characters/female/wardrobe/bowties/pack7-bowtie-13.glb",
+    "sha256": "4c1fd9cc4f9f0a850ab1cda36022d660b5a4c2a0f905a98c80d5f94b628b699b",
+    "size": 701064
+  },
+  {
+    "url": "/models/characters/female/wardrobe/bowties/pack7-bowtie-14.glb",
+    "sha256": "cd74d0a69a4843e4e1aae5329b4163b260770d93830fd98482fc967a5770401e",
+    "size": 342984
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hats/hat-01-visor.garage.glb",
+    "sha256": "9206558bd2594c3b77b57f1be4fd19671178d4e60c6d3dfcef8abae87919f910",
+    "size": 285312
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hats/hat-01-visor.mobile.glb",
+    "sha256": "e4e6ba5c7bdd6dac07bccfba6507ca1730cd2ec308775a47a362afd1bdeb5f33",
+    "size": 149096
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hats/hat-02-beanie.garage.glb",
+    "sha256": "f8c09832117d935c276449c468ad845e6d39fde21e4a4f71faab56789f7995b9",
+    "size": 342920
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hats/hat-02-beanie.mobile.glb",
+    "sha256": "bebfa1651c59c2578881f0434adbd1bc1234161e65dbf7f203ead7fc0b0af0de",
+    "size": 174912
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hats/hood-01.garage.glb",
+    "sha256": "6b831e2447906a26c9f4ba9d2cb8739d3e3adb236552c9d728f9a55e3ffaefb2",
+    "size": 789448
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hats/hood-01.mobile.glb",
+    "sha256": "9a438a5cba0640252fc847ec86f8bf44626c6e08afd9143e479b4b61cb11b664",
+    "size": 360808
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hats/hood-02.garage.glb",
+    "sha256": "df1b0efd57b362edc053a8c9e68042f8e9cfbcd0df20dd473073dfe80a309e8f",
+    "size": 787460
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hats/hood-02.mobile.glb",
+    "sha256": "f29b6e153a253a635de35322255208e1e39b75a265759c99ad2fc66685e3d14f",
+    "size": 375904
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hats/hood-03.garage.glb",
+    "sha256": "03a6cd894745ff5defd430ca8cf0440912917dc7b20b11e37e1e2b3229f967f1",
+    "size": 807324
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hats/hood-03.mobile.glb",
+    "sha256": "300a42c22911abc2dd1f592e9b5118c3ee4acdc92a833c7ca657b1fae64b9840",
+    "size": 375628
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hats/hood-05.garage.glb",
+    "sha256": "014820dc5a379b2c2b9986c198b8b41e4a4d37143bdb2010fcc9303d90db075e",
+    "size": 806752
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hats/hood-05.mobile.glb",
+    "sha256": "a0dc128e8302db8be5289201c957a99d7e1cf5e16c9cf22e59162c51e5c9c717",
+    "size": 381920
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hats/hood-06.garage.glb",
+    "sha256": "205b826ed3180dfcb812b26462bd2ae5dbbdd0c73c3ac8c147b04d9ac61e4096",
+    "size": 718400
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hats/hood-06.mobile.glb",
+    "sha256": "e82703fd5664e3806a2889748364032a2bbb32c0af55660b9250951bf383054d",
+    "size": 330564
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hats/hood-07.garage.glb",
+    "sha256": "574f3aef4aca172ea99eb4e2f8be3ddf44e05ff315aeeee7f01a002e27d37063",
+    "size": 856940
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hats/hood-07.mobile.glb",
+    "sha256": "2acf1cec130c339432f36d9d06c07d950a1c686636db684c7187316803dc1395",
+    "size": 380452
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hoods/hood-01.garage.glb",
+    "sha256": "7c413e2234d1586d26357efd864015e3bf6e28e5741be210f45e6d6edc18fbe5",
+    "size": 791424
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hoods/hood-01.mobile.glb",
+    "sha256": "79e751ac90c6c03a09a176faa6bc41427a950bd7ff46b7cb5673e4ffbe86f95c",
+    "size": 412164
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hoods/hood-02.garage.glb",
+    "sha256": "e47512f809f4949ee8197526d2b29ae44cd296e107d78534427ae0f661fd7252",
+    "size": 799072
+  },
+  {
+    "url": "/models/characters/female/wardrobe/hoods/hood-02.mobile.glb",
+    "sha256": "6fbef9a252ee1c4d210c3be42bcd8f9a6fb8742150a05ac1fdc300ae57356570",
+    "size": 424844
+  },
+  {
+    "url": "/models/characters/female/wardrobe/kaftan/medieval-kaftan-01.garage.glb",
+    "sha256": "8ef3fff5acd6250a5cad70a2e9be352fc23e8836bcf959be80b6571f882c18c0",
+    "size": 886692
+  },
+  {
+    "url": "/models/characters/female/wardrobe/kaftan/medieval-kaftan-01.mobile.glb",
+    "sha256": "e2cd9ba5d2081039f1e6e4f49d49f544c900de90071122a1143874ece1b93e8c",
+    "size": 399768
+  },
+  {
+    "url": "/models/characters/female/wardrobe/skirts/gothic-skirt/gothic-skirt-01.glb",
+    "sha256": "796c4a5af2cb95dd14a8dc8b008359ea3f02dddb95bc25dc2061f0e829cba7d4",
+    "size": 903768
+  },
+  {
+    "url": "/models/characters/female/wardrobe/skirts/gothic-skirt/gothic-skirt-02.glb",
+    "sha256": "c5bf3fb473e8143cd0b52453a2f69db213ce6937b0c70d71b1f72de5d58246bc",
+    "size": 975652
+  },
+  {
+    "url": "/models/characters/female/wardrobe/skirts/gothic-skirt/gothic-skirt-03.glb",
+    "sha256": "885861a944fbe50492b91cbe1a46113d21da8841bdfdc3315cba6957b2c8d982",
+    "size": 654112
+  },
+  {
+    "url": "/models/characters/female/wardrobe/skirts/gothic-skirt/gothic-skirt-04.glb",
+    "sha256": "ab5a5ba2250c460245b88c7fc1fc48af774f697096f3f1a5851e4f4f17adeb0c",
+    "size": 768392
+  },
+  {
+    "url": "/models/characters/female/wardrobe/skirts/gothic-skirt/gothic-skirt-05.glb",
+    "sha256": "4f7c1a2ff4c874fee545b7734626634f3fa3c44490fa18025394e4d7dddd5ddf",
+    "size": 790368
+  },
+  {
+    "url": "/models/characters/female/wardrobe/skirts/skirt-01.garage.glb",
+    "sha256": "fdb2cf281f252ac901fad41ca06b7cea6676762a49e2881494428082bc7a7d25",
+    "size": 640328
+  },
+  {
+    "url": "/models/characters/female/wardrobe/skirts/skirt-01.mobile.glb",
+    "sha256": "42ba36e09471c8cb532bd2797118dfc54111a980396e88fb5b2696eb7994600d",
+    "size": 421608
+  },
+  {
+    "url": "/models/characters/female/wardrobe/skirts/skirt-03.garage.glb",
+    "sha256": "b4eb5fe880958a9e8e13cfd6166fedb20a1a0f143d1d9083f0bc8c55883b6557",
+    "size": 708872
+  },
+  {
+    "url": "/models/characters/female/wardrobe/skirts/skirt-03.mobile.glb",
+    "sha256": "94a2f47a316804e93e1aab3f861013d3404f35b83cd264f73319a6b7a8b855a5",
+    "size": 404604
+  },
+  {
+    "url": "/models/characters/female/wardrobe/socks/pack7-socks-01.glb",
+    "sha256": "85307316709327e4f2718f3574f602c7e07152872ebbe95b736c15c5e5c7936c",
+    "size": 1044472
+  },
+  {
+    "url": "/models/characters/female/wardrobe/socks/pack7-socks-03.glb",
+    "sha256": "a72bbd7c43ed2ef33fc6dadb80a3005c34cd34561b2e2b63a5001e38ebe0fb02",
+    "size": 1057372
+  },
+  {
+    "url": "/models/characters/female/wardrobe/tops/pack7-top-05.glb",
+    "sha256": "9d7c3a8936a1dbb69f5eedc0c5b8b486d82c4de674c5b1af25ee7e88a1b6d76c",
+    "size": 1022556
+  }
+]
