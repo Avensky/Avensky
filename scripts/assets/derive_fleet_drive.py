@@ -54,6 +54,19 @@ ROAD = {
 }
 SOURCES.update(DETAIL)
 SOURCES.update(ROAD)
+# Geometry-only outputs can be smaller than the original image offset.
+# The child verifies the exact number of narrowed index arrays.
+PACKED = {
+    "miata": (Source("1f44d46be81b18078d6a8a3aac365be89c497e705ae4c988bef6ab33400ceb22",
+                       42611340, 37230472, 12, 16, ()), 147),
+    "model3real": (Source("ef3ae199a8ee2468f0fd45299c5f1452c217b9573f6ae4574b75abb63dc20461",
+                       22854732, 20882456, 22, 25, ()), 176),
+    "model3std": (Source("cdf65b2f993d67bfa09c6f299aebfdc82d5e638a51c81184260fafe58a2775ef",
+                       15382124, 13728792, 23, 553, ()), 184),
+    "trd": (Source("04e7929d2bc63f0a4b6d84ef77a98decaa1214cc3c786e00d079b522d24fb6db",
+                       16034672, 14606620, 10, 659, ()), 110),
+}
+SOURCES.update({name: row[0] for name, row in PACKED.items()})
 GEOMETRY = {
     "m3": "64c6ead16129a81ec6a60020012864188b6755a5508ea7043e7fc908c0089d2b",
     "spec_c": "7e3c750bc23186242cfed6499d21f8d268806f272f63efc781f99a8055c8ea1b",
@@ -80,12 +93,17 @@ def memory_reduction(name):
     return 48 * len(SOURCES[name].resize) - (28 if name == "lc300" else 0)
 
 
+def minimum_size(name):
+    src = SOURCES[name]
+    return src.size // 2 if name in PACKED else src.prefix
+
+
 def requests(env):
     require(env.get("GITHUB_REF") == "refs/heads/main", "main only")
     event = env.get("GITHUB_EVENT_NAME")
     require(event in ("push", "workflow_dispatch"), "trigger")
     batch = env.get("BATCH", "fleet")
-    groups = {"fleet": FLEET, "detail": tuple(DETAIL), "road": tuple(ROAD)}
+    groups = {"fleet": FLEET, "detail": tuple(DETAIL), "road": tuple(ROAD), "geometry": tuple(PACKED)}
     require(batch in groups, "unrecognized batch")
     require(batch == "fleet" or event == "workflow_dispatch", "manual batch only")
     group = groups[batch]
@@ -101,7 +119,7 @@ def requests(env):
         require(name in group and name not in plan, "unknown or duplicate vehicle")
         require(re.fullmatch("[0-9a-f]{64}", sha) and sha not in used, "digest")
         size = parse_size(length)
-        require(SOURCES[name].prefix < size < SOURCES[name].size, "size")
+        require(minimum_size(name) < size < SOURCES[name].size, "size")
         plan[name] = (sha, size)
         used.add(sha)
     return plan
@@ -122,8 +140,14 @@ def verify_candidate(name, pin, path, receipt):
     src = SOURCES[name]
     data = path.read_bytes()
     sha, size = digest(data), len(data)
-    require(src.prefix < size < src.size and sha != src.sha, "no size reduction")
+    require(minimum_size(name) < size < src.size and sha != src.sha, "no size reduction")
     require(pin is None or pin == (sha, size), "changed export")
+    if name in PACKED:
+        require(set(receipt) == {"vehicle", "sha256", "size", "geometry", "saved", "narrowed"} and
+                receipt["vehicle"] == name and receipt["sha256"] == sha and receipt["size"] == size and
+                receipt["saved"] == src.size - size and receipt["narrowed"] == PACKED[name][1] and
+                re.fullmatch("[0-9a-f]{64}", receipt["geometry"]), "geometry receipt")
+        return
     keys = {"vehicle", "sha256", "size", "geometry", "maps", "saved", "mib"}
     if name in GEOMETRY:
         require(receipt["geometry"] == GEOMETRY[name], "geometry")
@@ -153,6 +177,8 @@ def publish(client, name, pin, path, receipt):
     recipe = "fleet-detail-2k-v1" if name in DETAIL else "fleet-drive-linear-2k-v1"
     if name in ROAD:
         recipe = "fleet-road-selective-1k-v1"
+    if name in PACKED:
+        recipe = "fleet-lossless-geometry-v1"
     metadata = {"sha256": sha, "derived-from": src.sha, "derivation": recipe,
                 "geometry-sha256": receipt["geometry"]}
     try:
@@ -173,13 +199,14 @@ def publish(client, name, pin, path, receipt):
 def run(plan):
     import boto3
     client = boto3.client("s3", region_name="us-west-2")
-    converter = Path(__file__).resolve().with_name("fleet_drive_maps.py")
     with tempfile.TemporaryDirectory(prefix="fleet-drive-", dir=os.environ.get("RUNNER_TEMP")) as work:
         staged = {}
         for name, pin in plan.items():
             src = SOURCES[name]
             original = Path(work) / (name + ".glb")
-            candidate = Path(work) / (name + "-2k.glb")
+            script = "fleet_geometry.py" if name in PACKED else "fleet_drive_maps.py"
+            converter = Path(__file__).resolve().with_name(script)
+            candidate = Path(work) / (name + "-driving.glb")
             stream_verified(client, PREFIX + src.sha, src.size, src.sha, original)
             print("Verified input " + name, flush=True)
             # Decode in an isolated process with no cloud or checkout environment.
