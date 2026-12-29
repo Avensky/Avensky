@@ -810,3 +810,62 @@ fn tire_setup_is_bounded_and_default_is_neutral() {
     assert_eq!(reset.tire_setup,base.tire_setup);
     assert_eq!(reset.tire_setup.grip(false,1.,1.5),(1.,1.));
 }
+
+// Exercise the registered truck and its production collision shape on an
+// isolated flat fixture. No imported visual geometry or map spawn is used.
+#[test]
+fn tacoma_baja_drop_recovers_contact_and_clears_the_floor() {
+    let id = "review-tacoma-baja";
+    let c = crate::vehicle_setup::staging_fleet_config(id).unwrap();
+    let shape = crate::road_hulls::shape(&c);
+    let ground = 30.;
+    for (label, mph, height, pitch, roll) in [
+        ("level", 0., 0.45, 0., 0.),
+        ("running", 45., 0.75, 0., 0.),
+        ("nose", 35., 0.60, 5., 0.),
+        ("tail", 35., 0.60, -5., 0.),
+        ("left", 30., 0.55, 0., 6.),
+        ("right", 30., 0.55, 0., -6.),
+    ] {
+        let mut w = PhysicsWorld::new();
+        let h = w.spawn_vehicle_with_config("p".into(), id, "red", c).unwrap();
+        w.colliders.insert(ColliderBuilder::cuboid(60., 0.25, 180.)
+            .translation(vector![0., ground - 0.25, 0.])
+            .user_data(crate::weather::pavement::PAVEMENT_TAG)
+            .collision_groups(InteractionGroups::new(Group::GROUP_1, Group::GROUP_2)).build());
+        let rest = c.nominal_chassis_y(ground);
+        let pose = Isometry::translation(0., rest + height, 0.) *
+            Rotation::from_euler_angles(f32::to_radians(pitch), 0., f32::to_radians(roll));
+        w.bodies[h].set_position(pose, true);
+        w.bodies[h].set_linvel(Vector::z() * (mph / MPH), true);
+        w.bodies[h].set_angvel(Vector::zeros(), true);
+        let mut gap = f32::INFINITY;
+        let mut first = None;
+        let mut last_loss = 0;
+        let mut peak = 0_f32;
+        let mut up = 1_f32;
+        for tick in 0..240 {
+            w.step(DT);
+            check_hubs(id, &w, h);
+            let body = &w.bodies[h];
+            let wheels = &w.wheels[&h];
+            let contacts = wheels.iter().filter(|wheel| wheel.grounded).count();
+            if contacts > 0 { first.get_or_insert(tick); }
+            if contacts < 4 { last_loss = tick; }
+            up = up.min((body.rotation() * Vector::y()).y);
+            gap = gap.min(shape.compute_aabb(body.position()).mins.y - ground);
+            for wheel in wheels {
+                assert!((0.0..=c.suspension_max_length).contains(&wheel.compression), "{label} travel");
+                peak = peak.max(wheel.compression);
+            }
+            assert!(body.linvel().iter().chain(body.angvel().iter()).all(|v| v.is_finite()));
+        }
+        let body = &w.bodies[h];
+        println!("BAJA {label} {mph} MPH first={first:?} last_loss={last_loss} gap={gap:.4} peak={peak:.4} up={up:.4}");
+        assert!(matches!(first, Some(2..=90)), "{label} no flight or touchdown");
+        assert!(last_loss < 180, "{label} contact not sustained");
+        assert!(gap > 0.0 && up > 0.94 && peak > c.suspension_sag, "{label} clearance or orientation");
+        assert!((body.translation().y - rest).abs() < 0.035 && body.linvel().y.abs() < 0.1, "{label} settle");
+        if mph > 0. { assert!(body.translation().z > 15., "{label} stalled"); }
+    }
+}

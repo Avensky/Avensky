@@ -36,5 +36,6 @@ jobs:
         working-directory: frontend
         env:
           REQUIRE_GARAGE_GLB: "1"
+          AVENSKY_BRZ_GLB: public/models/vehicles/land/sports-cars/brz/model.glb
         run: |
           node --test --test-concurrency=1 --test-name-pattern="^brz (body|registration|swaps)|^installed BRZ|^BRZ side" tests/garage-panel-body-kits.test.mjs tests/garage-panel-hood.test.mjs tests/garage-plates.test.mjs tests/brz-fleet-windows.test.mjs tests/brz-doors.test.mjs
