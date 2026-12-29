@@ -7,6 +7,7 @@ import {VEHICLE_ASSETS} from '../src/vehicles/assetCatalog.ts';
 import {
   ROAD_STUDIES, normalizeWheels, tireWidthLimit, initialWheels, editWheels, treadOf, offlinePair, wheelStudyAvailable,
 } from '../src/game/heroes/wheelStudio.ts';
+import './review-lamps.mjs';
 import {bindGarageRims} from '../src/game/preview/garageRims.ts';
 
 const read = path => JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'));

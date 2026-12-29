@@ -1,5 +1,6 @@
 import { seatSupra98Hub, supra98Ground } from "./tools/factoryWheelFit";
 import { fitWheelWells } from "./tools/wheelWell";
+import { prepareReviewLampDraw } from "./tools/reviewLampDraw";
 import { normalizedWheels } from "./tools/normalizedWheels";
 import { useTrialPaint } from "./cosmetics/useTrialPaint";
 import { hasCargoFit } from "./nitrousFits";
@@ -132,6 +133,8 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   useLayoutEffect(() => {
     if (vehicle.motion === "ground") return prepareTrialSurfaces(vehicle.id, root, steering);
   }, [root, steering, vehicle.id, vehicle.motion]);
+  const lamps = useMemo(() => fit ? undefined : prepareReviewLampDraw(vehicle.id, root), [fit, root, vehicle.id]);
+  useLayoutEffect(() => () => lamps?.dispose(), [lamps]);
   const patrol=usePatrolBar(root,vehicle.id);
   const local = useConnectionView(s=>!!s.playerId && s.playerId===entityId);
   useTrialPaint(root,local ? vehicle.id : "");
@@ -144,6 +147,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     if (!body.current) return;
     body.current.visible = Boolean(pose);
     if (!pose) return roadParts?.reset();
+    lamps?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0);
     patrol.current?.update(clock.elapsedTime,Boolean(pose.vehicle_mask & VehicleFlags.HEADLIGHTS),steadyPatrolLights());
     body.current.position.fromArray(pose.position);
     body.current.quaternion.fromArray(pose.rotation);
@@ -217,6 +221,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
         <group position={fit.position} scale={fit.scale}><primitive object={root}/></group>
       </group> : <primitive object={root}/>}
       {unpoweredBoatPropulsion(vehicle.id) === "paddle" && <KayakOccupants hull={entityId} vehicle={vehicle.id} model={root}/>}
+      {lamps && <primitive object={lamps.mesh}/>}
       <primitive object={steering}/>
     </group>
   </group>;

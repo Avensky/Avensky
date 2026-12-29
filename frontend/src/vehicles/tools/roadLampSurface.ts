@@ -1,9 +1,9 @@
 import { fitLensCoordinates } from "./fitLensCoordinates";
 import { ae86Optics } from "./ae86Lamps";
-import { DataTexture, DoubleSide, InstancedBufferAttribute, LinearFilter, RedFormat, ShaderMaterial, Vector3 } from "three";
+import { BufferGeometry, DataTexture, DoubleSide, InstancedBufferAttribute, LinearFilter, RedFormat, ShaderMaterial, Vector3 } from "three";
 import { AE_HINGE, bytes, lensGeometry, lensProfiles, type RoadLensProfile } from "./roadLamps";
 
-function surfaceMaterial(profile: RoadLensProfile, mask?:DataTexture) {
+function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTexture) {
   const ae86 = profile === lensProfiles.ae86;
   const brz = profile === lensProfiles.brz;
   const fitted = brz || profile === lensProfiles.camaro;
@@ -201,8 +201,8 @@ function surfaceMaterial(profile: RoadLensProfile, mask?:DataTexture) {
 }
 
 /** Shared measured lenses and beam states for road snapshots and garage tests. */
-export function prepareRoadLampSurface(profile: RoadLensProfile, capacity: number, trunkPivot?: Vector3) {
-  const geometry = lensGeometry(profile);
+export function prepareRoadLampSurface(profile: RoadLensProfile | BufferGeometry, capacity: number, trunkPivot?: Vector3) {
+  const geometry = profile instanceof BufferGeometry ? profile : lensGeometry(profile);
   const state = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
   const lift = new InstancedBufferAttribute(new Float32Array(capacity), 1);
   const covers = profile === lensProfiles.ae86 || profile === lensProfiles.brz || profile === lensProfiles.camaro || profile === lensProfiles.supra
@@ -210,7 +210,7 @@ export function prepareRoadLampSurface(profile: RoadLensProfile, capacity: numbe
   if (covers) geometry.setAttribute("lostCovers", covers);
   geometry.setAttribute("lampState", state);
   geometry.setAttribute("lift", lift);
-  const mask = profile.mask ? new DataTexture(bytes(profile.mask), 128, 128, RedFormat) : undefined;
+  const mask = !(profile instanceof BufferGeometry) && profile.mask ? new DataTexture(bytes(profile.mask), 128, 128, RedFormat) : undefined;
   if (mask) {
     mask.minFilter = mask.magFilter = LinearFilter;
     mask.needsUpdate = true;
