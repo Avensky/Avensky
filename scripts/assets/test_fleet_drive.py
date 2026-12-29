@@ -11,6 +11,7 @@ from PIL import Image
 
 import derive_fleet_drive as runner
 import fleet_drive_maps as maps
+import fleet_detail_maps as detail
 
 
 class DrivingTests(TestCase):
@@ -105,3 +106,60 @@ class DrivingTests(TestCase):
             path.write_bytes(b"x" * 1300000)
             with self.assertRaises(ValueError):
                 runner.verify_candidate("sprinter", ("0"*64, 1300000), path, {})
+
+
+class FleetDetailTests(TestCase):
+    def test_manual_batch_isolated(self):
+        env = dict(GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="workflow_dispatch",
+                   BATCH="detail", MODE="dry-run")
+        group = runner.requests(env)
+        self.assertEqual(list(group), ["zx6r", "harlows", "ae86"])
+        self.assertNotIn("PutObject", json.dumps(runner.policy(group)))
+        with self.assertRaises(ValueError):
+            runner.requests({**env, "GITHUB_EVENT_NAME":"push"})
+        with self.assertRaises(ValueError):
+            runner.requests({**env, "BATCH":"unknown"})
+        pin = "zx6r:"+"0"*64+":10000000"
+        limited = runner.requests({**env, "MODE":"publish", "PINS":pin})
+        self.assertEqual(list(limited), ["zx6r"])
+        policy = json.dumps(runner.policy(limited))
+        self.assertNotIn(runner.SOURCES["camry"].sha, policy)
+        self.assertNotIn(runner.SOURCES["harlows"].sha, policy)
+        with self.assertRaises(ValueError):
+            runner.requests({**env, "BATCH":"fleet", "MODE":"publish", "PINS":pin})
+
+    def test_map_domains(self):
+        roles = [maps.role("zx6r", i) for i in range(13)]
+        self.assertEqual(roles.count("linear"), 4)
+        self.assertEqual(roles.count("normal"), 4)
+        self.assertEqual(roles.count("mask"), 2)
+        self.assertEqual(roles[3], "emissive")
+        self.assertEqual(detail.layout("harlows", 13), ((4096,4096), "image/jpeg", "color"))
+        self.assertEqual(detail.layout("harlows", 20)[0], (1600,3200))
+        self.assertEqual(detail.layout("ae86", 12)[0], (4268,4268))
+
+    def test_mask_removes_and_recovers_partial_samples(self):
+        # Use strided destinations to match the real RGBA array.
+        for value in (127, 128):
+            source = np.array([0,255]*8, dtype=np.uint8).reshape(4,4)
+            pixels = np.full((2,2,4), value, dtype=np.uint8)
+            alpha = pixels[...,3]
+            alpha[0,0], alpha[0,1] = 0, 255
+            self.assertEqual(detail.preserve_mask(source, alpha, 128), [128,8,2])
+            self.assertEqual(np.count_nonzero(alpha >= 128), 2)
+            self.assertEqual(alpha[0].tolist(), [0,255])
+            self.assertTrue(np.all(pixels[...,:3] == value))
+        with self.assertRaises(ValueError):
+            detail.preserve_mask(source, np.zeros((2,2), dtype=np.uint8), 128)
+
+    def test_fractional_premultiplied_area(self):
+        for a,b in ((4268,2048), (1600,1024), (3200,2048), (2134,2048)):
+            positions, weights = detail.footprint(a,b)
+            self.assertTrue(np.all(weights.sum(axis=1) == a))
+            self.assertTrue(np.all(np.bincount(positions.ravel(), weights=weights.ravel()) == b))
+        rgb = np.array([[[255,0,0,255], [0,0,255,0], [255,0,0,255]]]*3, dtype=np.uint8)
+        self.assertTrue(np.all(detail.area_rgba(rgb, (2,2)) == [255,0,0,170]))
+        rgb = np.full((111,35,4), [31,53,85,129], dtype=np.uint8)
+        self.assertTrue(np.all(detail.area_rgba(rgb,(24,54)) == [31,53,85,129]))
+        rgb = np.array([[[255,0,0,255],[0,0,255,255]]]*2, dtype=np.uint8)
+        self.assertEqual(detail.area_rgba(rgb,(1,1)).tolist(), [[[188,0,188,255]]])

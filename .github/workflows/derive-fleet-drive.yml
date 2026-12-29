@@ -10,6 +10,7 @@ on:
       - 'scripts/assets/derive_mini_texture.py'
       - 'scripts/assets/ninja_drive_maps.py'
       - 'scripts/assets/fleet_drive_maps.py'
+      - 'scripts/assets/fleet_detail_maps.py'
       - 'scripts/assets/test_fleet_drive.py'
       - 'scripts/assets/ninja-drive-requirements.txt'
   workflow_dispatch:
@@ -19,6 +20,11 @@ on:
         required: true
         type: choice
         options: [dry-run, publish]
+      batch:
+        description: "Approved source group"
+        required: true
+        type: choice
+        options: [fleet, detail]
       pins:
         description: "Publish only, comma-separated vehicle:sha256:bytes from reviewed dry run"
         type: string
@@ -109,6 +115,7 @@ jobs:
     env:
       MODE: ${{ github.event_name == 'push' && 'dry-run' || inputs.mode }}
       PINS: ${{ inputs.pins }}
+      BATCH: ${{ inputs.batch || 'fleet' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
