@@ -1,0 +1,23 @@
+name: Check World Editor street workflow
+on:
+  push:
+    branches: [ci/verify-editor-street-workflow]
+permissions:
+  contents: read
+jobs:
+  panel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci --prefer-offline
+      - working-directory: frontend
+        run: node --test tests/world-project-street-check.test.mjs
