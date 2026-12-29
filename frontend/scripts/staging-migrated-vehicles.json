@@ -1,0 +1,417 @@
+[
+  {
+    "url": "/models/vehicles/fleet/carriers/big-e/model.glb",
+    "sha256": "231deb81eda5c2b6631890dad61d2b09919e893366099c34e39a020193f88e38",
+    "size": 4228464
+  },
+  {
+    "url": "/models/vehicles/flying/drones/granad-ba1000t/model.glb",
+    "sha256": "2d0f829cd182fe47ed2ce5183f814dbeab837ea4a4c0979f30a9a327f8dc5ee6",
+    "size": 148132
+  },
+  {
+    "url": "/models/vehicles/flying/drones/hornet-quadcopter/model.glb",
+    "sha256": "b6ab51b102d57bbcaf79cba268a5a9511af376b5d3f3400df2d372cf63d1630a",
+    "size": 129276
+  },
+  {
+    "url": "/models/vehicles/flying/helicopters/apache-ah64/lod-far.glb",
+    "sha256": "4b7bca5a12cb8418c4c2fc9e7f616ac4fd95909bad26333e28f433256be74434",
+    "size": 1515628
+  },
+  {
+    "url": "/models/vehicles/flying/helicopters/apache-ah64/lod-medium.glb",
+    "sha256": "9c4ca259d1be708289fdfbd04900a7819ee31e5873e11b126eb800ccd8d60f6e",
+    "size": 3822840
+  },
+  {
+    "url": "/models/vehicles/flying/helicopters/apache-ah64/model.glb",
+    "sha256": "e5961cb5ec6d4fc80508fa0b39427be737a514ae10f57f12084cb76b1f93e2ed",
+    "size": 8039060
+  },
+  {
+    "url": "/models/vehicles/flying/helicopters/military-helicopter-highpoly/lod-far.glb",
+    "sha256": "d4771b8331a104ca61190b4b0bb735821d5763ccdf1f37940814c0b5d52d19fe",
+    "size": 7890500
+  },
+  {
+    "url": "/models/vehicles/flying/helicopters/military-helicopter-highpoly/lod-medium.glb",
+    "sha256": "027dba4eb912d4012021fdc2599f8555ea73271ef28b9ef443a63e15cd438836",
+    "size": 8287940
+  },
+  {
+    "url": "/models/vehicles/flying/helicopters/military-helicopter-highpoly/model.glb",
+    "sha256": "f5bbbb27ae4bd735c66735c506f9495c45ce27f5a625065bcdca5ef148869b0d",
+    "size": 8938548
+  },
+  {
+    "url": "/models/vehicles/flying/jets/f16/lod-far.glb",
+    "sha256": "4f23992de473376675207b09af277b351b991c008a0e1b702848dbd8abfe9e20",
+    "size": 10848392
+  },
+  {
+    "url": "/models/vehicles/flying/jets/f16/lod-medium.glb",
+    "sha256": "1221849896f03b115ac0594c2db5e52dda4a0f6296d0f6d48353f591b56fc990",
+    "size": 11245620
+  },
+  {
+    "url": "/models/vehicles/flying/jets/f16/model.glb",
+    "sha256": "bb21f277de4874fa2ce8893005139dadf0d941d78b73f6751907d5dcbfcd65a7",
+    "size": 11803816
+  },
+  {
+    "url": "/models/vehicles/flying/jets/rafale/lod-far.glb",
+    "sha256": "b378ba1423ab5144abd956e58a10d2475b5997488dfd8f2f01fa8ba2a98a9ab7",
+    "size": 10367132
+  },
+  {
+    "url": "/models/vehicles/flying/jets/rafale/lod-medium.glb",
+    "sha256": "1c525a4e0dc24fdc3b0b5e8e01dbb9380959f1d2e786f953f27721d3b69c3285",
+    "size": 10915516
+  },
+  {
+    "url": "/models/vehicles/flying/jets/rafale/model.glb",
+    "sha256": "8ef976189142b190c8c27095aec94f3113a0766b32b690b07699883c0a3a9cb7",
+    "size": 11643572
+  },
+  {
+    "url": "/models/vehicles/flying/jets/su47-berkut/lod-far.glb",
+    "sha256": "618153241210ec4eaedd20755f710262c70c377edbce857cb59a740921968f57",
+    "size": 169820
+  },
+  {
+    "url": "/models/vehicles/flying/jets/su47-berkut/lod-medium.glb",
+    "sha256": "d434cd4b4ad6643dfbfdcc5eb39620dbdff67ebed46625aaef949ee1c28529b9",
+    "size": 327740
+  },
+  {
+    "url": "/models/vehicles/flying/jets/su47-berkut/model.glb",
+    "sha256": "2359149d1d1d756078d80d983ac049c3e69503ed27e2c27f18bf5057645096b9",
+    "size": 554300
+  },
+  {
+    "url": "/models/vehicles/flying/jets/tu222/lod-far.glb",
+    "sha256": "09335510c412b39ca4f7f57759c02642e9348cb6ed01136baddcbb32a9e9d093",
+    "size": 177148
+  },
+  {
+    "url": "/models/vehicles/flying/jets/tu222/lod-medium.glb",
+    "sha256": "4e899027145aa3aa7ac7e27b954253804b5b0f3463a0a297f7e9fb2c33b1de6e",
+    "size": 364804
+  },
+  {
+    "url": "/models/vehicles/flying/jets/tu222/model.glb",
+    "sha256": "80ed401d52fb96841269a5ba8a7a962cab4d66d5be7c0a05f7d1287a4a908c2f",
+    "size": 625508
+  },
+  {
+    "url": "/models/vehicles/flying/jets/tu222/source-draco.glb",
+    "sha256": "9e30fed357d3bba827f5566da91ae32d8514db8634ff28b8b20700e0278b8208",
+    "size": 8978576
+  },
+  {
+    "url": "/models/vehicles/land/armored/tank/lod-far.glb",
+    "sha256": "0cd11e1a3bac78af726766730542bf187bf478b3d4dae5b95a12ffb0d9d749cb",
+    "size": 131996
+  },
+  {
+    "url": "/models/vehicles/land/armored/tank/lod-medium.glb",
+    "sha256": "2248ca6939570850f8e0011b50f3ccb284a982bbdd946d372aad536bd463639a",
+    "size": 236652
+  },
+  {
+    "url": "/models/vehicles/land/armored/tank/lod-near.glb",
+    "sha256": "b4a0d12271de69ba7d2e5f4c3401b1cdc7e8e0946c09c97512fd9fb959e8797b",
+    "size": 812404
+  },
+  {
+    "url": "/models/vehicles/land/armored/tank/model.glb",
+    "sha256": "bb4a5d63a134adfe0eb6d426bd8fa91e3c5a4a4656268b50120f28854d813452",
+    "size": 21282820
+  },
+  {
+    "url": "/models/vehicles/land/compact-cars/mini/lod-far.glb",
+    "sha256": "652ab43d04c6dc0ca2e17e208d5f26542184f7fc99d0203e40e89a4ec01e9fdc",
+    "size": 24276
+  },
+  {
+    "url": "/models/vehicles/land/compact-cars/mini/lod-medium.glb",
+    "sha256": "63241dea9ee2510b43680fc0c3beb0cc61720008f4f78ac758206da35048d29c",
+    "size": 62276
+  },
+  {
+    "url": "/models/vehicles/land/compact-cars/mini/lod-near.glb",
+    "sha256": "41c08226f044824baa80a8089da185597eca6d93774b58c47e2e09875dc03bbc",
+    "size": 466788
+  },
+  {
+    "url": "/models/vehicles/land/compact-cars/mini/model.glb",
+    "sha256": "b4bf7b1a364ce35d1f538b427bdb861935609afad01ac7704b00c6668098d93d",
+    "size": 15968192
+  },
+  {
+    "url": "/models/vehicles/land/pickups/sierra/lod-far.glb",
+    "sha256": "014749fe3da728544c8065aa057a1227d7f88015345d34096b73b7c5b1b877a3",
+    "size": 43436
+  },
+  {
+    "url": "/models/vehicles/land/pickups/sierra/lod-medium.glb",
+    "sha256": "bbae11bea55fcb5a9a7bee033735a8b2e837ee6f5dbdef7c14014eba22ca51f7",
+    "size": 122612
+  },
+  {
+    "url": "/models/vehicles/land/pickups/sierra/lod-near.glb",
+    "sha256": "fc3e4ac3e0f8d2e6f06832766290036dd9236fdf336316fc52edd767b5ab566a",
+    "size": 561592
+  },
+  {
+    "url": "/models/vehicles/land/pickups/sierra/model.glb",
+    "sha256": "cdbfcf2ed76a7d0fc6dac5f19e1f6543f863f33afc09bb5bb76cc9323f1191ac",
+    "size": 17336676
+  },
+  {
+    "url": "/models/vehicles/land/police/enforcer/lod-far.glb",
+    "sha256": "5520ad601ab9f1feef2edf7d2f892009dbb25bf87182ef6edce04faa3cb38564",
+    "size": 24680
+  },
+  {
+    "url": "/models/vehicles/land/police/enforcer/lod-medium.glb",
+    "sha256": "553a4d60833e6abd26f3a1ccf5bade427d4e8af8c533214636545066965d921c",
+    "size": 58112
+  },
+  {
+    "url": "/models/vehicles/land/police/enforcer/lod-near.glb",
+    "sha256": "c38b8ca5dd3d52593cf6fd9aa4d66c2ba6321e31d9059c737512a3e838042488",
+    "size": 190020
+  },
+  {
+    "url": "/models/vehicles/land/police/enforcer/model.glb",
+    "sha256": "3cf2d79394a1e5b22b0d06744bd8f60f1c8b4da39a5b81efe3936f7183fd8e38",
+    "size": 936124
+  },
+  {
+    "url": "/models/vehicles/land/police/interceptor/lod-far.glb",
+    "sha256": "ac85d14986838d9e935b5380bbe8a7749612d3fcec71c3c6a35e2f53af819c75",
+    "size": 15880
+  },
+  {
+    "url": "/models/vehicles/land/police/interceptor/lod-medium.glb",
+    "sha256": "2185020852792c8abc7d818ef914ffd21402047cb8739d42410c6f3036d4744b",
+    "size": 33644
+  },
+  {
+    "url": "/models/vehicles/land/police/interceptor/lod-near.glb",
+    "sha256": "4e97f44edb74cd577286cef9e7bb76f3751881fd96e39da31a31e35f03c21d96",
+    "size": 92552
+  },
+  {
+    "url": "/models/vehicles/land/police/interceptor/model.glb",
+    "sha256": "8042cf589a6e1cda4d8454729db334cbab5d47e7d5eea8268d37af608424facd",
+    "size": 1086100
+  },
+  {
+    "url": "/models/vehicles/land/specialty/timecar/lod-far.glb",
+    "sha256": "b5a2b93d578790b811e2c5ab171198b0b226cec0600b818a0d091b6d8be836e5",
+    "size": 40896
+  },
+  {
+    "url": "/models/vehicles/land/specialty/timecar/lod-medium.glb",
+    "sha256": "6d6abef1459af30ec5749d96e713c92bbb24e7b15e1ea72f6bd835d1b020c1d4",
+    "size": 89760
+  },
+  {
+    "url": "/models/vehicles/land/specialty/timecar/lod-near.glb",
+    "sha256": "f94c5eef3e309c55867ebe57bb3aa17f3ace586043262cb9291798897b85e6f1",
+    "size": 339896
+  },
+  {
+    "url": "/models/vehicles/land/specialty/timecar/model.glb",
+    "sha256": "d721b692f4f3e9171a8c53c71d6f01322a18eaa1ed0349f6843d92a315773e11",
+    "size": 1207624
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/ae86/lod-far.glb",
+    "sha256": "6a5bbaf7277a86491e6030dd9d9fc9e507174add22d400e5333cc6e8829110e5",
+    "size": 57312
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/ae86/lod-medium.glb",
+    "sha256": "16cfb331c8ccf74680bb02055a6d46b3b637fb5bec6d53972a137821f9525024",
+    "size": 193364
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/ae86/lod-near.glb",
+    "sha256": "f252b4e4ee67a732f699e58608e507724bcf5e82b60f335be4acd6929993551a",
+    "size": 573172
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/ae86/model.glb",
+    "sha256": "0094d8bfd5a4cdf720d633c1857e6c29f5e4e4e9a89316e9404d94d45d90bdf8",
+    "size": 2622332
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/brz/lod-far.glb",
+    "sha256": "693a2edbad19da69b86de6623e5bdbecdeeaf057299c3f29406cbe27c09d30c8",
+    "size": 59328
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/brz/lod-medium.glb",
+    "sha256": "59064dd2841f39ab6df10953d08617d124617c483f1616c72049f7d0b5671e32",
+    "size": 143452
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/brz/lod-near.glb",
+    "sha256": "0142f5f6b8950f4d28da8bcbc31abf25840c29268f0f994524eee55d7de7b15e",
+    "size": 586208
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/brz/model.glb",
+    "sha256": "3f6b5f2ebd6c5bbf7f1badfcc6d4d04e4b97d229dcbfe578516a1df0ece06f9d",
+    "size": 18193436
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/camaro/lod-far.glb",
+    "sha256": "f9b03dfba8b98e61184f645b1b7cdd7c737b7479d0aa317b528e61c7f5827ca2",
+    "size": 24052
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/camaro/lod-medium.glb",
+    "sha256": "41ec3c8edfa687f8463b458ab33d9dede47d69c1b7de522a374db6178b4fcad8",
+    "size": 48392
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/camaro/lod-near.glb",
+    "sha256": "9af42fa8cf750dc571124133010f219e6c072e0767ef70649473aabdf224e7f6",
+    "size": 123616
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/camaro/model.glb",
+    "sha256": "0e3b722299dc59bc5dacd4d30402acbb67ecb6cb57ea8a4aa1266a4bcd8ebbd3",
+    "size": 898140
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/charger70/lod-far.glb",
+    "sha256": "93dadf1b6189a04870afd3e99eafff83f68dabc0d42d602a49698e6d53ce27fe",
+    "size": 26428
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/charger70/lod-medium.glb",
+    "sha256": "7126f9714b95e603c1c010ca9d5a8a4b341123db186e24e67892f5f7ee40d993",
+    "size": 75340
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/charger70/lod-near.glb",
+    "sha256": "d5d885e420b4adc501761c782a9caaeb2d9c3d048f5fd4f12cf9f976fb15b152",
+    "size": 214040
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/charger70/model.glb",
+    "sha256": "5e0c410010b90668a57234701117051facd2198f318dfb9f879a3f228a222173",
+    "size": 1316404
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/skyline34/lod-far.glb",
+    "sha256": "927a844ab212ee1289110aa96e3a1ad59dc4e28693c8909c70c5c526d657909d",
+    "size": 26380
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/skyline34/lod-medium.glb",
+    "sha256": "b840c18fa3d099827f5c3cd895c3d53473b82f7057285b8e8af73a12322f7ea4",
+    "size": 68352
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/skyline34/lod-near.glb",
+    "sha256": "d4595df967890d8b28c0e1568b4d9058df34cf621ec4740d6831d8e361e521be",
+    "size": 244016
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/skyline34/model.glb",
+    "sha256": "80d8a84346795e59170c3d9bfa1c3f0d2c75a724976c1fac48fdad6559a6d374",
+    "size": 1243152
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/supra-1998/model.glb",
+    "sha256": "a59e0eb30c9025ad59bb9f4ae6cbe0208212437e724420daf63951e63407dff6",
+    "size": 1373856
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/supra/lod-far.glb",
+    "sha256": "bd1c760358fa3ef2b85db4a41aa5ca7f84e4ab98b7473fb812b651ad0182a782",
+    "size": 47056
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/supra/lod-medium.glb",
+    "sha256": "ba35184d51d0899ae118e30197f4f70d3445db097d7923121bb717e699b30a9b",
+    "size": 121868
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/supra/lod-near.glb",
+    "sha256": "aa339c6d44c4d1782acdd9a4f18264f7ce66e7b50fd88b65c683624948f4ad3a",
+    "size": 344660
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/supra/model.glb",
+    "sha256": "c960da459895ab0ef3ace5d7d37cb6fa5f6e7e4a34c64c9863196e23c5469819",
+    "size": 9667316
+  },
+  {
+    "url": "/models/vehicles/land/suvs/cx30/lod-far.glb",
+    "sha256": "aa122045312823149890931f32068f5edf60e14bbae3058d3ad1831d1b5dc767",
+    "size": 42160
+  },
+  {
+    "url": "/models/vehicles/land/suvs/cx30/lod-medium.glb",
+    "sha256": "e82d3d9661f2223f93db9deab2b09f613872b907124b86aa3f90f933fc329d85",
+    "size": 112248
+  },
+  {
+    "url": "/models/vehicles/land/suvs/cx30/lod-near.glb",
+    "sha256": "b43fe180afb233aefe837ff06952a097c9b85d5c600b84a9275a385328a3598e",
+    "size": 302224
+  },
+  {
+    "url": "/models/vehicles/land/suvs/cx30/model.glb",
+    "sha256": "59870c22b995bb8140476d35684cb76aa3dc21949907885bdff20dc047159c12",
+    "size": 5604544
+  },
+  {
+    "url": "/models/vehicles/land/suvs/fortuner/lod-far.glb",
+    "sha256": "7ca967392e4343553b337eff1dadc3bdc80162ec567e6c940637a69f1071fd33",
+    "size": 39804
+  },
+  {
+    "url": "/models/vehicles/land/suvs/fortuner/lod-medium.glb",
+    "sha256": "d53e558c7387b8bf32358179fa0d57502a67d63f212ab7fb48b221e93b93f86b",
+    "size": 93672
+  },
+  {
+    "url": "/models/vehicles/land/suvs/fortuner/lod-near.glb",
+    "sha256": "3fd37df19835b2f19cd32919bd8fc3297cb08f0f99bc0cdb46c6b4db40bdb14b",
+    "size": 281400
+  },
+  {
+    "url": "/models/vehicles/land/suvs/fortuner/model.glb",
+    "sha256": "d98edec118b571dc6941ca70a499a550b3b88a0ca45ccc307db69387e33815c9",
+    "size": 12518964
+  },
+  {
+    "url": "/models/vehicles/land/suvs/landcruiser/lod-far.glb",
+    "sha256": "3621cb9cbf3700a75d77a2e381cbc780a5588ab1294c9e1046db8406bbc14f55",
+    "size": 52248
+  },
+  {
+    "url": "/models/vehicles/land/suvs/landcruiser/lod-medium.glb",
+    "sha256": "434e1131ae54ed83353805f07d0f7c926dad8e8f24d8a14014e9789da27972f1",
+    "size": 127808
+  },
+  {
+    "url": "/models/vehicles/land/suvs/landcruiser/lod-near.glb",
+    "sha256": "06d35e47665046c3911a04921752e32bb445a7f9afe5472374a3d613668952ee",
+    "size": 469752
+  },
+  {
+    "url": "/models/vehicles/land/suvs/landcruiser/model.glb",
+    "sha256": "bba0a5292b4598023aeab534db22110b3aa6d36bdf5143819b0f2d5944d2fcf1",
+    "size": 12709464
+  }
+]
