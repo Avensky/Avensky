@@ -37,10 +37,31 @@ Select **End** to resume free driving. **Phone → Travel & Recovery** lets
 you start another run in either direction. Drive to its first stop.
 
 The five stops in each direction are game placements on the full-scale
-Palm West deck. Bus passenger counts, refuse collection, deliveries,
-vehicle transport and utility inspections are local practice. The stops
-do not board players or NPCs, move cargo, animate work equipment, award
-AVB or save career progress. Leaving the session clears the run.
+Palm West deck. Each completed bus stop changes the driver's visible practice
+passengers to 4, 7, 5, 6 and finally 0. They occupy separate seats from
+players. They have no independent street behavior and disappear when the
+run ends. Truck work also stays local. No cargo, AVB or career progress changes.
+
+### Riding another player's City Bus
+
+In shared San Diego–Baja Free Drive, pull up alongside the bus within 7.5 m
+of its center. Both vehicles need to be stationary, upright and supported
+on the road with a clear path between them. Select **Board City Bus**.
+The server parks your vehicle, and the camera follows your seat inside
+the bus. Use **Stand up** to hold an aisle strap or **Sit down** to return
+to your seat, even in motion. Drag to look around. When the driver stops,
+**Return to vehicle** takes you back to your parked vehicle.
+
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Board, stand or sit | F | A / Cross |
+| Return while stopped | G | B / Circle |
+| Change camera | C or F6 | View |
+
+The current two-vehicle limit permits one driver and one player passenger.
+Drivers stay at the wheel. Boarding on foot, walking along the aisle,
+animated seat transitions and stepping onto a platform are outside this
+trial. In the garage, inspect the full model to see a sample passenger load.
 
 For staging acceptance, record the room and surface revision, then repeat
 both directions with an occupied departure lane, missed stop, interrupted

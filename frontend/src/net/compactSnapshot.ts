@@ -1,4 +1,5 @@
 import { unpackSmallCraft } from './smallCraftSnapshot.ts';
+import { unpackBus } from './busSnapshot.ts';
 import { isConstructionView } from '../vehicles/construction.ts';
 import { isDriverAppearance } from '../game/characters/driverAppearance.ts';
 
@@ -187,6 +188,8 @@ export function decodeCompactSnapshot(message: unknown) {
     }
     if (isWireObject(data.server_timing) && ("paddle_strokes" in data.server_timing || "paddle_crews" in data.server_timing || "sail_trims" in data.server_timing))
       data.server_timing = unpackSmallCraft(data.server_timing, entities);
+    if (isWireObject(data.server_timing) && "bus_riders" in data.server_timing)
+      data.server_timing = unpackBus(data.server_timing, entities);
     return {type:'snapshot',world_id:wire.world_id,data:{...data,entities}};
   } catch { return null; }
 }

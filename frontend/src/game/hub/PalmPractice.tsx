@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { create } from "zustand";
+import { usePractice } from "./palmPracticeStore";
 import { admittedSurfaces } from "../../reviews/driveFrame";
 import { useMotionView, type MotionState } from "../../store/session/networkViews";
 import { useWorldStore } from "../../store/world/worldStore";
@@ -7,13 +7,6 @@ import { useUIStore } from "../../store/menus/uiStore";
 import { palmWestInstallations } from "../../world/regionalSurface";
 import { useHubStore } from "./hubStore";
 import { nearStart, practiceRole, practiceRun, type RunDirection } from "./palmPracticeRun";
-
-type Practice = {
-  role: NonNullable<ReturnType<typeof practiceRole>>;
-  info: ReturnType<ReturnType<typeof practiceRun>> | null;
-  choose: (direction: RunDirection | null) => void;
-};
-const usePractice = create<{ current: Practice | null }>(() => ({ current: null }));
 
 // Follow the live driver even while the phone is open. On room, vehicle,
 // surface or connection changes the old practice session is discarded.

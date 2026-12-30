@@ -1,3 +1,4 @@
+import { passengerBus } from "../game/social/busSeat";
 import {writeInstanceMatrix as writeMatrix} from './writeInstanceMatrix';
 import {useEffect,useMemo,useRef,useState,useSyncExternalStore,type ComponentType} from 'react';
 import {useFrame} from '@react-three/fiber';
@@ -139,7 +140,7 @@ export function RemoteFleet({cars,DetailedVehicle}:{
     const network=useNetworkStore.getState(),chosen=new Map<string,FleetDetail>();
     const damage=remoteRoadDetail(low || !DetailedVehicle,detailed,readPose);
     const {point,views,local}=scratch;
-    const me=network.getMe();
+    const me=passengerBus(network) ?? network.getMe();
     if(me)local.fromArray(me.position);
     views.update(camera,size.height);
     for(const car of cars){

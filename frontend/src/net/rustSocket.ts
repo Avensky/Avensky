@@ -1,6 +1,7 @@
 import { readRegionalSignals } from "../worldBuilder/roads/regionalSignals";
 import { applyRegionalLand, validRegionalAdmission } from "./regionalLand";
 import { validSmallCraftFields } from "./smallCraftSnapshot";
+import { validBusFields } from "./busSnapshot";
 import { receiveGround } from "../world/softGround";
 import { ridePayload } from "./rideSetup";
 import { installGarageSpecs } from "./garageSpecs";
@@ -466,7 +467,7 @@ function finiteTuple(value: unknown, length: number): boolean {
 function isSnapshot(value: unknown): value is PhysicsSnapshot {
   if (!value || typeof value !== "object") return false;
   const snap = value as PhysicsSnapshot;
-  const kayakGuests = new Set<string>();
+  const passengerIds = new Set<string>();
   return (
     Number.isSafeInteger(snap.tick) &&
     snap.tick >= 0 &&
@@ -480,7 +481,7 @@ function isSnapshot(value: unknown): value is PhysicsSnapshot {
         (entity.driver == null || isDriverAppearance(entity.driver)) &&
         (entity.health?.road_parts === undefined || isRoadPartMask(entity.health.road_parts)) &&
         (entity.health?.hood === undefined || isHoodReading(entity.health.hood, entity.health.road_parts)) &&
-        validSmallCraftFields(entity, kayakGuests) &&
+        validSmallCraftFields(entity, passengerIds) && validBusFields(entity, passengerIds) &&
         (entity.wheels === undefined ||
           (Array.isArray(entity.wheels) &&
             entity.wheels.every(

@@ -445,11 +445,14 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                                 let mut room = runtime.lock().await;
                                 let allowed = server.validate_alpha_vehicle(&player, vehicle).await;
                                 match allowed.and_then(|_| {
-                                    if room.hub_walking(&player) { return Err("Get back into your car before changing vehicles.".into()); }
+                                    if room.hub_walking(&player) || room.game.bus_rides.contains_key(&player) {
+                                        return Err("Get back into your car before changing vehicles.".into());
+                                    }
                                     room.validate_hero_change_location(&player)?;
                                     room.physics.change_vehicle_for_player(&player, vehicle)
                                 }) {
                                     Ok(()) => {
+                                        room.release_bus_rides(&player);
                                         room.game.set_vehicle_id(&player, vehicle);
                                         if let Some(entity)=room.game.entities.get_mut(&player) { entity.appearance=appearance; }
                                         if let Some(entity) = room.game.entities.get_mut(&player) {
@@ -484,11 +487,14 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                     }
                     "service_vehicle_request" => {
                         let result = match server.runtime(&player).await {
-                            Ok(runtime) => runtime
-                                .lock()
-                                .await
-                                .physics
-                                .service_vehicle_for_player(&player),
+                            Ok(runtime) => {
+                                let mut room = runtime.lock().await;
+                                if room.game.bus_rides.contains_key(&player) {
+                                    Err("Return to your vehicle before servicing it.".into())
+                                } else {
+                                    room.physics.service_vehicle_for_player(&player)
+                                }
+                            }
                             Err(error) => Err(error),
                         };
                         let response = match result {

@@ -1,3 +1,4 @@
+import { passengerBus } from "../game/social/busSeat";
 import { useMotionView } from "../store/session/networkViews";
 import {sampleTankFire,clearTankFireInputs} from '../combat/tankLoadout';
 import {isMechanicPlayer} from '../combat/reviveTargets';
@@ -23,6 +24,7 @@ import { releaseHubMove, sendHubMotion } from "../game/hub/hubControls";
 export { getInputSenderStats } from "./rustSocket";
 
 let seq = 0;
+let onBus = false;
 let lastSendTime = performance.now();
 let lastSocket: WebSocket | null = null;
 let intervalId: number | null = null;
@@ -36,6 +38,7 @@ function transmitInput(allowQueuedNeutral = false) {
   const now = performance.now();
   if (connection !== lastSocket) {
     lastSocket = connection;
+    onBus = false;
     resetSteering();
     sendGate.reset();
     seq = 0;
@@ -47,6 +50,16 @@ function transmitInput(allowQueuedNeutral = false) {
   if (connection.bufferedAmount > 0 && !allowQueuedNeutral) {
     inputSenderDiagnostics.skipped++;
     return;
+  }
+  const passenger = passengerBus(useNetworkStore.getState());
+  if (passenger || onBus) {
+    if (!passenger || !onBus) {
+      useInputStore.getState().releaseControls();
+      resetSteering();
+      sendGate.reset();
+    }
+    onBus = !!passenger;
+    if (onBus) return;
   }
   if (document.visibilityState === "hidden")
     useInputStore.getState().releaseControls();
