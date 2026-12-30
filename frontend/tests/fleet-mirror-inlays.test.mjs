@@ -113,3 +113,23 @@ test("Baja 27 shares Tacoma door glass while its original fallback keeps a separ
     assert.equal(door.geometry.attributes.mirrorPane, undefined);
   }
 });
+
+test("two previews share the pane buffer until the final preview leaves, never their paint hooks", () => {
+  const car = fixture(new MeshStandardMaterial({name:"mirror.001"}));
+  const original = car.geometry;
+  original.attributes.position.setXYZ(0, .784719, .747126, .226331);
+  const other = car.clone();
+  const first = fitVehicleMirrors(car, "stage-supra-1998");
+  const last = fitVehicleMirrors(other, "stage-supra-1998");
+  assert.equal(car.geometry, other.geometry);
+  assert.notEqual(car.material, other.material);
+  let disposed = 0;
+  other.geometry.addEventListener("dispose", () => disposed++);
+  first();
+  assert.equal(disposed, 0);
+  assert.equal(car.geometry, original);
+  assert.equal(other.geometry.attributes.mirrorPane.getX(0), 1);
+  last();
+  assert.equal(disposed, 1);
+  assert.equal(other.geometry, original);
+});

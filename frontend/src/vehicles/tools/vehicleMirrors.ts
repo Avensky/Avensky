@@ -13,13 +13,44 @@ function matches(g: BufferGeometry, fit: MirrorFit) {
   return fit.point.every((n, i) => Math.abs(p.getComponent(fit.vertex, i) - n) < .0001);
 }
 
-function maskedTrim(mesh: Mesh, source: MeshStandardMaterial, fit: MirrorFit, batch: boolean) {
-  const base: BufferGeometry = mesh.geometry;
-  const mask = new Uint8Array(base.attributes.position.count);
-  for (const [first, end] of fit.ranges) {
-    if (end * 3 > (base.index?.count ?? mask.length)) return;
-    for (let i = first * 3; i < end * 3; i++) mask[base.index?.getX(i) ?? i] = 1;
+// Two previews can use the same immutable cabin or door. Share the extra
+// attribute just like the original geometry, but keep shader hooks local.
+type Inlay = { geometry: BufferGeometry; users: number };
+const inlays = new WeakMap<BufferGeometry, Map<MirrorFit | undefined, Inlay>>();
+
+function acquirePane(base: BufferGeometry, fit?: MirrorFit) {
+  const variants = inlays.get(base) ?? new Map<MirrorFit | undefined, Inlay>();
+  let entry = variants.get(fit);
+  if (!entry) {
+    const mask = new Uint8Array(base.attributes.position.count);
+    for (const [first, end] of fit?.ranges ?? []) {
+      if (end * 3 > (base.index?.count ?? mask.length)) return;
+      for (let i = first * 3; i < end * 3; i++) mask[base.index?.getX(i) ?? i] = 1;
+    }
+    const geometry = new BufferGeometry();
+    for (const [name, attr] of Object.entries(base.attributes)) geometry.setAttribute(name, attr);
+    geometry.setIndex(base.index);
+    geometry.setDrawRange(base.drawRange.start, base.drawRange.count);
+    geometry.groups = base.groups.slice();
+    geometry.setAttribute("mirrorPane", new BufferAttribute(mask, 1));
+    entry = { geometry, users: 0 };
+    variants.set(fit, entry);
+    inlays.set(base, variants);
   }
+  const owned = entry;
+  owned.users++;
+  return {
+    geometry: owned.geometry,
+    release() {
+      if (--owned.users > 0) return;
+      variants.delete(fit);
+      if (!variants.size) inlays.delete(base);
+      owned.geometry.dispose();
+    },
+  };
+}
+
+function maskedTrim(mesh: Mesh, source: MeshStandardMaterial, fit: MirrorFit, batch: boolean) {
   const trim = source.clone();
   const original = source.onBeforeCompile, key = source.customProgramCacheKey();
   trim.customProgramCacheKey = () => key + "|mirror-inlay";
@@ -50,19 +81,14 @@ function maskedTrim(mesh: Mesh, source: MeshStandardMaterial, fit: MirrorFit, ba
   for (const child of group) {
     if (!(child instanceof Mesh) || child.material !== source) continue;
     const saved: BufferGeometry = child.geometry;
-    const geometry = new BufferGeometry();
-    for (const [name, attr] of Object.entries(saved.attributes)) geometry.setAttribute(name, attr);
-    geometry.setIndex(saved.index);
-    geometry.setDrawRange(saved.drawRange.start, saved.drawRange.count);
-    geometry.groups = saved.groups.slice();
-    const values = child === mesh ? mask : new Uint8Array(saved.attributes.position.count);
-    geometry.setAttribute("mirrorPane", new BufferAttribute(values, 1));
-    child.geometry = geometry;
+    const pane = acquirePane(saved, child === mesh ? fit : undefined);
+    if (!pane) continue;
+    child.geometry = pane.geometry;
     child.material = trim;
     undo.push(() => {
-      if (child.geometry === geometry) child.geometry = saved;
+      if (child.geometry === pane.geometry) child.geometry = saved;
       if (child.material === trim) child.material = source;
-      geometry.dispose();
+      pane.release();
     });
   }
   return () => {
