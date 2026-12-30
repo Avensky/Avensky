@@ -1679,10 +1679,15 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         await press('.look-back');
         await press('[data-look="color"]');
         await press('[data-look="stripes"]');
-        const pattern = document.querySelector('select[aria-label="Stripe pattern"]');
-        pattern.focus();
+        assert.equal(document.querySelector('select[aria-label="Stripe pattern"]'), null);
+        const pattern = () => document.querySelector('[data-stripe][aria-pressed="true"]').dataset.stripe;
+        assert.equal(pattern(), '0');
+        document.querySelector('[data-stripe="0"]').focus();
         await controller('right');
-        assert.equal(pattern.value, '1');
+        assert.equal(document.activeElement.dataset.stripe, '1');
+        assert.equal(pattern(), '0', 'moving focus alone leaves the car unchanged');
+        await controller('activate');
+        assert.equal(pattern(), '1');
         assert.deepEqual(loadouts.getState().draft.appearance, beforePaint, 'vinyl stays in the garage');
         await press('.look-back');
         assert.equal(document.activeElement.dataset.look,'stripes');

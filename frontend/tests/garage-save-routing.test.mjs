@@ -49,9 +49,11 @@ test('garage routes mobile previews, pending saves, late profile data and local 
     const paint = async () => {
       await click('[data-vehicle-customize]');
       await click('[data-look="color"]');
-      if (get('[data-palette="custom"]')) await click('[data-palette="custom"]');
+      await click('[data-look="custom"]');
       await click('[aria-label="Paint: Crimson red"]');
       await click('.look-commit [role=button]:last-child');
+      await click('[data-look-back]');
+      assert.equal(document.activeElement.dataset.look,'custom');
       await click('[data-look-back]');
       await click('[data-header-back]');
     };

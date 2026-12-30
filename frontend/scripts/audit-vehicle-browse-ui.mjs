@@ -25,6 +25,7 @@ import {createElement} from 'react';
 import {createRoot} from 'react-dom/client';
 import '/src/index.css';
 import {HeroWorkshop} from '/src/game/heroes/HeroWorkshop.tsx';
+import {useVehicleStudioStore} from '/src/game/heroes/vehicleStudioStore.ts';
 import {useUIStore} from '/src/store/menus/uiStore.ts';
 import {useSocialStore} from '/src/store/social/socialStore.ts';
 import {useHeroLoadouts} from '/src/vehicles/cosmetics/heroLoadouts.ts';
@@ -35,6 +36,7 @@ useHeroLoadouts.getState().adopt('browse-fixture','brz');
 usePreferencesStore.setState({menuHeaderStyle:'angled'});
 useUIStore.getState().setScreen('heroes','vehicle');
 window.openHeroes=()=>useUIStore.getState().setScreen('heroes');
+window.fixturePanels=enabled=>useVehicleStudioStore.getState().setAvailable(enabled?'brz':null,enabled?['door-left','door-right','hood','trunk']:[]);
 window.__retryLoads=0;globalThis.__loadCharacterControls=()=>{window.__retryLoads++;return window.__retryLoads===1?Promise.reject(Error('UI fixture import failed')):Promise.resolve({CharacterPage:()=>createElement('section',{'data-retry-recovered':true},'Recovered character controls')});};
 function Fixture(){useAppTheme();return createElement(HeroWorkshop);}
 createRoot(document.getElementById('root')).render(createElement(Fixture));
@@ -83,14 +85,64 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
    await page.locator('[data-look=wraps]').scrollIntoViewIfNeeded();
    await page.screenshot({path:output+'/'+name+'-tiles.png'});
    await press('[data-look=wraps]');
-   await page.locator('[aria-label="Wrap designs"]').waitFor();
+   const checkTiles=async (selector,section)=>{
+    const tiles=page.locator(selector);
+    await tiles.first().waitFor();
+    assert.equal(await page.locator('.look-menu select').count(),0,section+' has no dropdown');
+    const sizes=await tiles.evaluateAll(items=>items.map(item=>{
+      const box=item.getBoundingClientRect();
+      return {width:box.width,height:box.height,fits:box.left>=0 && box.right<=innerWidth+1};
+    }));
+    assert(sizes.every(t=>t.width>=44 && t.height>=44 && t.fits),name+' '+section+' '+JSON.stringify(sizes));
+    // Decode the actual tile artwork before capturing, including CSS sprite sheets.
+    await tiles.evaluateAll(async items=>{
+     const sources=new Set();
+     for(const item of items){
+      for(const img of item.querySelectorAll('img')) sources.add(img.src);
+      const art=item.querySelector('i.look-art');
+      if(art){
+       const background=getComputedStyle(art).backgroundImage;
+       if(background.startsWith('url("')) sources.add(background.slice(5,-2));
+      }
+     }
+     await Promise.all([...sources].map(src=>{const img=new Image();img.src=src;return img.decode();}));
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    });
+    await page.screenshot({path:output+'/'+name+'-'+section+'.png'});
+   };
+   await checkTiles('[data-collection]','collections');
+   assert.equal(await page.locator('[data-collection]').count(),3);
+   await press('[data-collection="Midnight Ink"]');
+   await checkTiles('button[data-wrap]','designs');
+   await press('[data-wrap="catrina-de-oro"]');
+   await page.locator('[data-crop=circle]').waitFor();
+   await press('[data-look-back]');
+   assert.equal(await page.locator('[data-collection="Midnight Ink"]').evaluate(el=>el===document.activeElement),true);
    await press('[data-look-back]');
    await press('[data-look=color]');
+   await checkTiles('.paint-categories [data-look]','paint');
+   await press('[data-look=custom]');
+   await checkTiles('.paint-grid .paint-chip','swatches');
+   await press('[data-look-back]');
    await press('[data-look=stripes]');
    await page.locator('[aria-label="Stripe pattern"]').waitFor();
-   await page.screenshot({path:output+'/'+name+'-stripes.png'});
+   await checkTiles('[data-stripe]','stripes');
    await press('[data-look-back]');
    await page.locator('[data-look=finish]').waitFor();
+   await press('[data-look-back]');
+   await page.evaluate(()=>window.fixturePanels(true));
+   await press('[data-look=panels]');
+   await press('[data-bodywork=hood]');
+   await page.locator('[data-bodywork=hood][aria-pressed=true]').waitFor();
+   await checkTiles('[data-bodywork]','bodywork');
+   if(height>width){
+    const zoom=await page.locator('.vehicle-studio .hero-preview-zoom--vertical').boundingBox();
+    const panel=await page.locator('.vehicle-studio-inspector').boundingBox();
+    assert(zoom.y+zoom.height<=panel.y+1,name+' zoom stays above the appearance panel');
+   }
+   await press('[data-bodywork=hood]');
+   await page.locator('[data-bodywork=hood][aria-pressed=false]').waitFor();
+   await page.evaluate(()=>window.fixturePanels(false));
    await press('#vehicle-studio-tab-performance');
    await page.locator('[data-upgrades-open=engine]').waitFor();
    await checkHeader('performance');

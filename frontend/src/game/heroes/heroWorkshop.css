@@ -763,14 +763,6 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
 .look-menu .look-art.parts-art { background-size:202% 202%; }
 .look-menu .look-grid .parts-art { inset:0; }
 .look-menu .look-nav { position:sticky; top:0; z-index:3; background:#0d1119fa; }
-.look-menu .paint-finish-link[role=button] {
-  isolation:isolate; overflow:hidden; display:grid; grid-template-columns:auto minmax(0,1fr);
-  column-gap:14px; min-height:52px; padding:6px 14px;
-  background:#171d27; text-shadow:0 1px 4px black; margin-bottom:7px; clip-path:var(--look-shape);
-}
-.paint-finish-link .look-art { inset:-65% 0 -65% 22%; opacity:.45; }
-.paint-finish-link strong { font:italic 850 1.25em/1 system-ui; }
-.paint-finish-link span { font-weight:800; text-align:right; line-height:1.25; overflow-wrap:anywhere; }
 .look-menu[data-editor=kits] .look-palette {
   display:grid; grid-template-columns:repeat(auto-fit,minmax(min(30%,106px),1fr)); gap:5px;
 }
@@ -840,6 +832,20 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
 @media (max-height:500px) {
   .vehicle-studio-preview-area .vehicle-reference-preview { margin-bottom:48px; }
   .vehicle-studio-preview-area .vehicle-reference-preview strong { display:none; }
+}
+/* At narrow widths the camera buttons wrap onto a second row. */
+@media (max-width:360px), (orientation:landscape) and (max-width:780px) {
+  .vehicle-studio-main[data-styling] .vehicle-reference-preview { margin-bottom:80px; }
+  .vehicle-studio-main[data-styling] .vehicle-reference-preview figcaption { max-width:100%; font-size:11px; }
+}
+@media (orientation:landscape) and (max-width:700px) {
+  .vehicle-studio-main[data-styling] .vehicle-look dl,
+  .vehicle-studio-main[data-styling] .look-rule::after { display:none; }
+}
+@media (orientation:portrait) and (max-height:640px) {
+  .vehicle-studio:has([data-styling]) .hero-preview-zoom--vertical .preview-zoom-slider {
+    height:clamp(60px, calc(44dvh - 148px), 120px);
+  }
 }
 
 /* The selected vehicle owns these actions even when the hardware footer is hidden. */

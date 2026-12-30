@@ -72,6 +72,7 @@ import {ControllerAction} from "../../components/controller";
 import {useMenuInputDevice} from "../../components/controller/useMenuInputDevice";
 import {HeroSaveQueue,type HeroSaveStatus} from "./HeroSaveQueue";
 import { notifyVehicleCommitted, notifyVehiclePaintCommitted } from "../dialogue/garageDialogueRuntime";
+import { BodyworkControls } from "./BodyworkControls";
 import { VehicleAppearance, VehicleLookSummary } from "./VehicleAppearance";
 import { VehicleStudio, VehicleStudioTabIcon } from "./VehicleStudio";
 import { VEHICLE_APPEARANCE_TABS, VEHICLE_STUDIO_TABS, vehicleStudioSection, STOCK_VEHICLE_SUMMARY, type VehiclePerformanceSummary, type VehicleStudioTab } from "./vehicleStudioTabs";
@@ -830,10 +831,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
     {styled&&<VehicleAppearance vehicle={definition.vehicle} key={JSON.stringify([scope,definition.vehicle])} navigation={lookNavigation} appearance={appearance}
       draft={lookDraft} tryLook={tryLook} apply={edit} canSave={canCustomize} profile={reviewHero?null:owner} family={familyBuilds} presets={paintPresets} skins={unlocked} glass={glassStyle} builds={builds}
       portrait={<HeroPortrait hero={definition.id} appearance={appearance} className="vehicle-studio-portrait" windowTone={glassStyle}/>}
-      panels={<>{partOptions.filter(item=>availableParts.includes(item)).map(renderPartButton)}
-        {!availableParts.length&&<p>{detailedVehicleAvailable?"No movable panels on this model.":"Loading body panels…"}</p>}
-        {BRZ_GARAGE_ENABLED&&definition.vehicle==="brz"&&<button type="button" className="menu-control"
-          disabled={!wipersReady||openedParts.hood||drivingOut} onClick={()=>useBrzCabinStudio.getState().requestSweep()}>Sweep windshield wipers</button>}</>}
+      panels={<BodyworkControls available={availableParts} opened={openedParts} ready={detailedVehicleAvailable}
+        disabled={drivingOut} wipers={BRZ_GARAGE_ENABLED && definition.vehicle==="brz" ? wipersReady : undefined}/>}
       cabin={definition.vehicle!=="brz"?<p>This model uses factory upholstery.</p>:BRZ_GARAGE_ENABLED?<BrzCabinColorControls/>:
         <label data-controller-row>Seat request<select aria-label="Hero seat color request" disabled={!canCustomize} value={appearance.seats}
           onChange={event=>edit({seats:event.target.value as HeroAppearance["seats"]})}>
