@@ -436,6 +436,7 @@ impl MixedRoom {
                 receipt["palm_north"] = json!(1);
                 receipt["palm_west"] = json!(1);
                 receipt["palm_streets"] = json!(1);
+                receipt["baja_trail"] = json!(1);
                 receipt["palm_teleports"] = teleport::points();
                 receipt["point_loma_start"] = json!([POINT_LOMA_GRID[0], POINT_LOMA_GRID[2]]);
             }
@@ -761,7 +762,11 @@ impl MixedRoom {
             // One unloaded corner on a driveway edge must not reset driver
             // input every tick. Leave that wheel in droop and the other three
             // entirely under the real tire solver. The trial remains strict.
-            if support.fixed < 4 && !(self.race && upright && support.nearby >= 3) {
+            // Longer projections are only a streaming guard for the
+            // installed jump ribbon. Never feed them into contact forces,
+            // recovery positions, fuel stops or pavement admission.
+            if support.fixed < 4 && !(self.race && upright && (support.nearby >= 3
+                || crossing::supported_jump(&self.ring, w, v.config, pose))) {
                 let back = self.supported_return(w, id, *old).unwrap_or(*old);
                 w.relocate_vehicle(id, back);
                 Self::stop(w, id);
@@ -813,14 +818,19 @@ pub(crate) fn paved_wheels(
     wheel_support(w, c, pose).pavement
 }
 
+fn support_distance(c: crate::vehicle_state::VehicleConfig) -> f32 {
+    0.35 + c.wheel_radius + c.suspension_rest_length
+        + c.suspension_max_length - c.suspension_sag
+}
+
 fn wheel_support(
     w: &PhysicsWorld,
     c: crate::vehicle_state::VehicleConfig,
     pose: Isometry<f32>,
 ) -> WheelSupport {
+    use crate::loose_surface::Surface;
     let mut result = WheelSupport::default();
-    let road_distance = 0.35 + c.wheel_radius + c.suspension_rest_length
-        + c.suspension_max_length - c.suspension_sag;
+    let road_distance = support_distance(c);
     for (track, z) in [(c.front_track_width, c.front_axle_z), (c.rear_track_width, c.rear_axle_z)] {
         for side in [-0.5, 0.5] {
             let p = pose * point![track * side, c.wheel_y, z];
@@ -838,7 +848,8 @@ fn wheel_support(
                 result.pavement += 1;
                 result.nearby += 1;
             } else if collider.parent().is_none() && collider.shape().as_trimesh().is_some()
-                && collider.user_data == crate::loose_surface::Surface::Dirt as u128
+                && (collider.user_data == Surface::Dirt as u128
+                    || (collider.user_data == Surface::Sand as u128 && crossing::in_baja_area(p.x, p.z)))
             {
                 result.nearby += 1;
             }

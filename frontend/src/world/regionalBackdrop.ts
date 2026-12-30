@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry } from "three";
 import { carveChannels } from "./regionalRivers.ts";
 import { coastHeight } from "./regionalRelief.ts";
+import { isBajaGround } from "./bayColors.ts";
 
 type Layer = { layer: number; geometry: BufferGeometry };
 
@@ -39,7 +40,8 @@ function outside(ax: number, az: number, bx: number, bz: number, sign: number,
 // interior. Track ground independently from roads, including stacked decks.
 function constrain({ layer, geometry }: Layer, xs: number[], zs: number[],
                    caps: Float32Array, anchors: Float32Array) {
-  if (layer !== 1 && layer !== 2) return;
+  const ground = layer === 1 || isBajaGround(layer);
+  if (!ground && layer !== 2) return;
   const p = geometry.getAttribute("position");
   if (!p) return;
   const index = geometry.getIndex()?.array;
@@ -68,7 +70,7 @@ function constrain({ layer, geometry }: Layer, xs: number[], zs: number[],
         for (let k = 0; k < 4; k++) {
           const j = base + (k & 1) + (k >> 1) * n;
           if (limit < caps[j]) caps[j] = limit;
-          if (layer === 1 && limit < anchors[j]) anchors[j] = limit;
+          if (ground && limit < anchors[j]) anchors[j] = limit;
         }
       }
     }

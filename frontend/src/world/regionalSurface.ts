@@ -23,6 +23,7 @@ const pointLoma = {
 // Keep the native overlay out of untrusted, decoded manifest fields. A
 // receipt is required even if a cached sector also exists in an older room.
 export const palmWestInstallations = new WeakSet<SurfaceManifest>();
+export const bajaTrailInstallations = new WeakSet<SurfaceManifest>();
 export const palmCrossings = new WeakSet<SurfaceManifest>();
 export const palmInstallations = new WeakSet<SurfaceManifest>();
 export function bindPalmInstallation(manifest: SurfaceManifest, receipt: Record<string, unknown>) {
@@ -34,12 +35,14 @@ export function bindPalmInstallation(manifest: SurfaceManifest, receipt: Record<
   const crossing = active && native?.palm_crossing === 1 && native.palm_avenue === 2 && native.palm_north === 1
     && native.palm_streets === 1;
   const west = crossing && native?.palm_west === 1;
+  const trail = west && native?.baja_trail === 1;
   if (palmInstallations.has(manifest) === active && palmCrossings.has(manifest) === crossing &&
-      palmWestInstallations.has(manifest) === west) return manifest;
+      palmWestInstallations.has(manifest) === west && bajaTrailInstallations.has(manifest) === trail) return manifest;
   const selected = { ...manifest };
   if (active) palmInstallations.add(selected);
   if (crossing) palmCrossings.add(selected);
   if (west) palmWestInstallations.add(selected);
+  if (trail) bajaTrailInstallations.add(selected);
   return selected;
 }
 

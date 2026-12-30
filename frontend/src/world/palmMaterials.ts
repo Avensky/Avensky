@@ -2,6 +2,7 @@ import {
   DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping,
   type MeshStandardMaterial,
 } from "three";
+import { bajaLayers } from "./bayColors.ts";
 
 // One 256 KiB tile before mipmaps. R = crushed aggregate, G = cement paste
 // and air voids, B/A = two larger scales of mineral and weathering variation.
@@ -106,6 +107,15 @@ const soil = `
   palmHeight=.011*gravel.x+.008*gravel.y+.003*fines;
 `;
 
+// World-space grains cross the rut edges and carry up the banks. Use the
+// same aggregate tile as Palm so the trail needs no extra texture requests.
+const trail = `
+  vec2 grit=texture2D(palmGrain,vPalm.xz*.31).rb-.5;
+  float tone=1.0+1.25*grit.x+.55*grit.y+.55*mineral+.42*weathering;
+  palmRoughness=.09+.06*grit.y;
+  palmHeight=.008*grit.x+.005*grit.y+.001*mineral;
+`;
+
 // Derive shallow relief from the filtered height. Capping the slope avoids
 // glints at grazing angles, and mipmaps integrate distant stones into asphalt.
 const relief = `
@@ -119,7 +129,7 @@ const relief = `
   }
 `;
 
-function detail(material: MeshStandardMaterial, tile: DataTexture, surface: "asphalt" | "concrete" | "soil") {
+function detail(material: MeshStandardMaterial, tile: DataTexture, surface: "asphalt" | "concrete" | "soil" | "trail") {
   material.customProgramCacheKey=()=>"palm-"+surface+"-v1";
   material.onBeforeCompile=shader=>{
     shader.uniforms.palmGrain={value:tile};
@@ -141,7 +151,7 @@ function detail(material: MeshStandardMaterial, tile: DataTexture, surface: "asp
           vec2 broad=(mat2(.917,.399,-.399,.917)*vPalm.xz+vPalm.y*vec2(.48,.84))*.048;
           vec2 stains=texture2D(palmGrain,broad).ba-.5;
           float mineral=stains.x, weathering=stains.y;
-          ${surface==="asphalt" ? asphalt : surface==="soil" ? soil : concrete}
+          ${surface==="asphalt" ? asphalt : surface==="soil" ? soil : surface==="trail" ? trail : concrete}
           diffuseColor.rgb*=mix(1.0,clamp(tone,.48,1.73),palmWeight);
         }
       `)
@@ -175,5 +185,8 @@ export function detailPalmMaterials(materials: readonly MeshStandardMaterial[]) 
   detail(materials[4],tile,"soil");
   detail(materials[6],tile,"concrete");
   detail(materials[9],tile,"soil");
+  for(let layer=bajaLayers.dirt;layer<=bajaLayers.sandTrack;layer++) {
+    if(materials[layer-1]) detail(materials[layer-1],tile,"trail");
+  }
   return ()=>tile.dispose();
 }

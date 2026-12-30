@@ -1,7 +1,7 @@
 import type { BufferGeometry } from "three";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import {
-  bindPalmInstallation, palmWestInstallations, palmCrossings, palmInstallations, checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
+  bajaTrailInstallations, bindPalmInstallation, palmWestInstallations, palmCrossings, palmInstallations, checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
 } from "./regionalSurface";
 import { coastalScene } from "./coastalScene.ts";
 import { onPalmDeck, palmCrossing } from "./palmCrossing.ts";
@@ -9,6 +9,7 @@ import { onPalmWest, palmWest } from "./palmWest.ts";
 import { palmMain, nearPalmMain } from "./palmMain.ts";
 import { onPalmMain } from "./palmMainSurface.ts";
 import { palmStreets } from "./palmStreets.ts";
+import { bajaTrail, onBajaTrail } from "./bajaTrail.ts";
 import { onPalmStreet } from "./palmWestSurface.ts";
 import { roadProcessor } from "./regionalRoadProcessor";
 
@@ -55,6 +56,7 @@ export function streamRoadSectors(
   display?: (key: string, layers: Layer[]) => void,
 ) {
   const west = palmWestInstallations.has(manifest);
+  const trail = bajaTrailInstallations.has(manifest);
   const crossing = palmCrossings.has(manifest);
   const sectors = manifest.sectors;
   const sectorBounds = Object.values(sectors);
@@ -141,7 +143,8 @@ export function streamRoadSectors(
       }
       if (west) {
         stream("palm-west",x>=3780 && x<=6970 && z>=14150 && z<=15170,palmWest);
-        stream("palm-streets",x>=4140 && x<=7000 && z>=13900 && z<=15880,palmStreets);
+        stream("palm-streets",x>=4140 && x<=7000 && z>=13900 && z<=15880,()=>palmStreets(trail));
+        if (trail) stream("baja-trail",x>=5440 && x<=6560 && z>=14200 && z<=15800,bajaTrail);
       }
       wanted = new Set<string>();
       for (const digest of sectorsNear(manifest, x, z)) {
@@ -176,6 +179,7 @@ export function streamRoadSectors(
       if (crossing && loaded.has("palm-crossing") && onPalmDeck(x,z)) return true;
       if (west && loaded.has("palm-west") && onPalmWest(x,z)) return true;
       if (west && loaded.has("palm-streets") && onPalmStreet(x,z)) return true;
+      if (trail && loaded.has("baja-trail") && onBajaTrail(x,z)) return true;
       if (crossing && loaded.has("palm-main") && onPalmMain(x,z)) return true;
       // Sector bounds cover the authored mesh and can extend beyond its 160 m cell.
       return sectorBounds.some(([digest, min, max]) =>
