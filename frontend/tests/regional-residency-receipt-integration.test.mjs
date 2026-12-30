@@ -60,7 +60,11 @@ test("two readers keep shared placement leases through real readiness receipts",
     });
     const transmit = async (controller, publication) => {
       const response = client.reportRegionalReady(scope, publication.ready.map(sector => sector.id));
-      const packet = sent.at(-1); receipt(packet);
+      const packet = sent.at(-1);
+      assert.equal(packet.type, "regional_ready");
+      assert.equal(packet.collision_index_digest, scope.collision_index_digest,
+        "opt-in release payload carries the accepted collision-index identity");
+      receipt(packet);
       const accepted = await response;
       assert.equal(controller.acknowledge(publication.seq, accepted.ready), true);
       return packet;
