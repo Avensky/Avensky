@@ -59,6 +59,7 @@ const designs = PANEL_ART.map(id => {
   const wrap = GARAGE_WRAPS.find(w => w.id === id);
   return {id, title:wrap?.name ?? titles[id], thumbnail:wrap?.thumbnail};
 });
+const camaroDesigns = [...designs, {id:"spear", title:"Spear", thumbnail:undefined}];
 
 function stripeColor(style: string, accent: string) {
   return accent !== "factory" ? accent : style === "heritage" ? "#ef7023" : "#20232a";
@@ -74,7 +75,8 @@ export function PrintShape({title, value, disabled, change}: {
   </label>;
 }
 
-export function VehiclePanelPaint({panel, title, current, applied, bodyColor, presets, disabled, preview}: Palette & {
+export function VehiclePanelPaint({vehicle, panel, title, current, applied, bodyColor, presets, disabled, preview}: Palette & {
+  vehicle: string;
   panel: Panel;
   title: string;
   current: HeroAppearance;
@@ -101,7 +103,7 @@ export function VehiclePanelPaint({panel, title, current, applied, bodyColor, pr
 
   return <>
     <div className="panel-designs" role="group" aria-label={title + " design"} data-controller-row data-controller-columns="4">
-      {designs.map(({id, title:label, thumbnail}) =>
+      {(vehicle === "camaro" ? camaroDesigns : designs).map(({id, title:label, thumbnail}) =>
         <GameButton variant="custom" key={id} disabled={disabled} pressFeedback data-panel-art={id}
           aria-pressed={art === id} onPress={()=>{
             if (!stripeStyles.includes(id)) setEditAccent(false);
