@@ -59,7 +59,8 @@ for (const { id, style } of camaroStripes) {
       const selected = camaroStripes.filter(look => matchesCamaroStripe(current, look.style));
       assert.deepEqual(selected.map(look => look.id), [id]);
       for (const [key, value] of Object.entries({
-        body: "#ffcc00", hoodArt: "factory", trunkArt: "heritage", hoodAccent: "#1177ff",
+        body: "#ffcc00", hoodArt: "factory", trunkArt: style.trunkArt === "factory" ? "rally" : "factory",
+        hoodAccent: "#1177ff",
         trunkAccent: "#1177ff", leftDoorColor: "#1177ff", wrap: "lone-wolf", finish: "matte",
         metallic: 1, roofColor: "#1177ff", mirrorCapsColor: "#1177ff",
       })) {
