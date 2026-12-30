@@ -1,5 +1,6 @@
 import west from "../../../avenlab-server/src/world/palmWest.json" with { type:"json" };
-import { avenueBrush, guide } from "./palmAvenue.ts";
+import { palmStops } from "./palmStops.ts";
+import { avenueBrush, glyphs, guide } from "./palmAvenue.ts";
 import { gardenBrush } from "./palmGarden.ts";
 import { westSection } from "./palmWestSurface.ts";
 
@@ -130,6 +131,41 @@ function markings(g:Brush) {
   }
 }
 
+// The signs, curb paint and practice controller all use the same stop.
+function stopSigns(g:Brush) {
+  for(const route of Object.values(palmStops)) for(const stops of Object.values(route)) {
+    for(const {x, direction:d, zone} of stops) {
+      const bus=zone==="bus", color=bus?18:16, text=bus?"BUS":"LOAD";
+      const u=x+4*d, r=westSection(u), z=edge(r,d)+d*1.05, h=at(r,z)[1]+.13;
+      g.box(8,u,h,z,.10,2.30,.10);
+      g.box(15,u,h+2.25,z,.10,.85,1.54);
+      g.quad(color,[u-d*.057,h+2.29,z-.73],[u-d*.057,h+3.06,z-.73],
+        [u-d*.057,h+3.06,z+.73],[u-d*.057,h+2.29,z+.73]);
+      const scale=.057;
+      const face=(a:number,b:number)=>[u-.063*d,h+2.85-b*scale,z+d*a*scale];
+      [...text].forEach((char,i)=>{
+        const left=6*i-(6*text.length-1)/2;
+        glyphs[char].forEach((bits,row)=>{
+          for(let k=0;k<5;k++) if(bits&(16>>k)) {
+            const a=left+k;
+            while(k<4 && bits&(16>>(k+1))) k++;
+            const b=left+k+1;
+            g.quad(bus?17:15,face(a,row),face(a,row+1),face(b,row+1),face(b,row));
+          }
+        });
+      });
+      // Follow the sidewalk lip instead of painting over the bike buffer.
+      const mark=(row:P,t:number)=>at(row,edge(row,d)+d*t,.15);
+      let a=westSection(x-9);
+      for(let i=-6;i<=9;i+=3) {
+        const b=westSection(x+i);
+        g.quad(color,mark(a,0),mark(a,.36),mark(b,.36),mark(b,0));
+        a=b;
+      }
+    }
+  }
+}
+
 function streetLife(g:Brush) {
   const garden=gardenBrush(75009,true);
   for(const {name,x,y,half} of junctions) {
@@ -182,6 +218,7 @@ export function palmWest() {
   const g=avenueBrush();
   pavement(g);
   markings(g);
+  stopSigns(g);
   const plants=streetLife(g);
   return [...g.finish(),...plants];
 }

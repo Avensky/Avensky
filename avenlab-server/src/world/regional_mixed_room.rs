@@ -19,14 +19,17 @@ use std::{
 mod palm;
 mod crossing;
 mod teleport;
+mod work_fleet;
+pub(crate) use work_fleet::{work_fleet_configured, work_vehicle};
+use work_fleet::footprint;
 
 type Keys = BTreeSet<Key>;
 type Result<T> = std::result::Result<T, String>;
 const FRAME: [f64; 2] = [484724.3651178514, -3619815.3866035114];
 const TRIAL_SPEED: f32 = 3.0;
 const REQUIRED_PARKING_BAYS: [&str; 2] = ["residence-logan-home-bay", "residence-imperial-beach-bay"];
-// This room only admits the stock BRZ. Match its actual gearing rather than
-// imposing an independent pilot speed cap on every physics tick.
+// The stock BRZ is the fastest supported vehicle. Work vehicles keep their
+// individual gearing and have a separate launch on the installed Palm road.
 const RACE_SPEED: f32 = crate::vehicle_setup::BRZ.max_speed;
 const POINT_LOMA_GRID: [f32; 4] = [-6380.15897, 24.56686, -2298.46397, 2.4916];
 const RACE_MANIFEST: &str = "46e8f286c2ce06a270cd74ee6e7d72558b2b0fc2e02d8cf914942291614dddcf";
@@ -141,6 +144,9 @@ fn bind_prefabs(
     Ok(())
 }
 fn pages(x: f32, z: f32, vx: f32, vz: f32) -> Option<Keys> {
+    body_pages(x, z, vx, vz, 3.05)
+}
+fn body_pages(x: f32, z: f32, vx: f32, vz: f32, radius: f64) -> Option<Keys> {
     // StopBounds uses quarter-metre sample centres. AVMIX stores the
     // south-west sample boundary offsets instead of the survey origin.
     let position = [
@@ -148,7 +154,7 @@ fn pages(x: f32, z: f32, vx: f32, vz: f32) -> Option<Keys> {
         -FRAME[1] - f64::from(z) - 0.25,
     ];
     StopBounds {
-        radius: 3.05,
+        radius,
         delay: 0.30 + 1. / 60.,
         accel: 2.,
         brake: 6.,
@@ -160,12 +166,12 @@ fn pages(x: f32, z: f32, vx: f32, vz: f32) -> Option<Keys> {
 // along the current velocity. Recompute before each step as steering changes.
 // Every moving car must have a verified reaction and braking corridor.
 fn race_pages(x: f32, z: f32, vx: f32, vz: f32) -> Option<Keys> {
-    race_window(x, z, vx, vz, true)
+    race_window(x, z, vx, vz, true, 3.05)
 }
-fn race_window(x: f32, z: f32, vx: f32, vz: f32, include_braking: bool) -> Option<Keys> {
+fn race_window(x: f32, z: f32, vx: f32, vz: f32, include_braking: bool, footprint: f64) -> Option<Keys> {
     let start = [FRAME[0] + f64::from(x) + 0.25, -FRAME[1] - f64::from(z) - 0.25];
     let dt = f64::from(SIMULATION_DT);
-    // 3.20 m encloses the existing zero-speed StopBounds footprint (~3.184 m).
+    // An extra 15 cm encloses the zero-speed StopBounds margin (~13.4 cm).
     let (east, north) = (f64::from(vx), -f64::from(vz));
     let speed = east.hypot(north);
     if !speed.is_finite() || speed > f64::from(RACE_SPEED) + 0.001 {
@@ -173,7 +179,7 @@ fn race_window(x: f32, z: f32, vx: f32, vz: f32, include_braking: bool) -> Optio
     }
     // Retain the legacy margin at low speed. At freeway speed account for
     // the full distance the body can travel during the next simulation tick.
-    let radius = 3.20 + speed.max(20.0) * dt + 0.05;
+    let radius = footprint + 0.15 + speed.max(20.0) * dt + 0.05;
     let mut keys = sweep(start, start, radius)?;
     if speed < 0.001 {
         return Some(keys);
@@ -553,15 +559,16 @@ impl MixedRoom {
             let handle = w.vehicles[id].body;
             let p = pose.translation.vector;
             let v = *w.bodies[handle].linvel();
-            let Some(mut immediate) = race_window(p.x, p.z, v.x, v.z, false) else {
+            let radius = footprint(&w.vehicles[id].config);
+            let Some(mut immediate) = race_window(p.x, p.z, v.x, v.z, false, radius) else {
                 return false;
             };
             immediate.extend(wanted.iter().copied());
             if self.ring.room_fits(&immediate, self.reserve) {
                 wanted = immediate;
-                drivers.push((id, handle, p, v));
+                drivers.push((id, handle, p, v, radius));
             } else if v.x.hypot(v.z) <= 0.5
-                && let Some(mut crawl) = pages(p.x, p.z, v.x, v.z)
+                && let Some(mut crawl) = body_pages(p.x, p.z, v.x, v.z, radius)
                 && {
                     // At rest the fast-road prefetch margin can extend 40 cm
                     // past the installed edge even when the car can turn back.
@@ -577,9 +584,9 @@ impl MixedRoom {
                 Self::stop(w, id);
             }
         }
-        for (id, handle, p, mut v) in drivers {
+        for (id, handle, p, mut v, radius) in drivers {
             let candidate = |fraction: f32| {
-                let mut keys = race_pages(p.x, p.z, v.x * fraction, v.z * fraction)?;
+                let mut keys = race_window(p.x, p.z, v.x * fraction, v.z * fraction, true, radius)?;
                 keys.extend(wanted.iter().copied());
                 self.ring.room_fits(&keys, self.reserve).then_some(keys)
             };
@@ -641,6 +648,8 @@ impl MixedRoom {
                 self.halted = true;
                 return false;
             }
+            let radius = footprint(&v.config);
+            let speed_limit = speed_limit.min(v.config.max_speed);
             let speed = vel.x.hypot(vel.z);
             if speed > speed_limit {
                 vel.x *= speed_limit / speed;
@@ -648,13 +657,17 @@ impl MixedRoom {
                 body.set_linvel(vel, true);
             }
             self.previous.insert(id.clone(), *body.position());
-            let Some(at) = pages(p.x, p.z, 0., 0.) else {
+            let Some(at) = body_pages(p.x, p.z, 0., 0., radius) else {
                 self.halted = true;
                 return false;
             };
             occupied.extend(at);
-            let projected = if self.race { race_pages } else { pages };
-            let Some(next) = projected(p.x, p.z, vel.x, vel.z) else {
+            let projected = if self.race {
+                race_window(p.x, p.z, vel.x, vel.z, true, radius)
+            } else {
+                pages(p.x, p.z, vel.x, vel.z)
+            };
+            let Some(next) = projected else {
                 self.halted = true;
                 return false;
             };
@@ -698,6 +711,8 @@ impl MixedRoom {
             || delta.norm() > 2.5 || delta.y.abs() > 0.5
             || from.rotation.angle_to(&to.rotation) > 0.45
             || !self.recovery_ready(to.translation.vector)
+            || !race_window(to.translation.x, to.translation.z, 0., 0., true, footprint(&v.config))
+                .is_some_and(|ks| ks.is_subset(&self.active))
             || wheel_support(w, v.config, to).nearby != 4
             || !w.vehicle_pose_clear(handle, v.config, to)
         {
@@ -729,7 +744,7 @@ impl MixedRoom {
             let p = *body.translation();
             let in_bounds = p.iter().all(|v| v.is_finite())
                 && (p.x - old.translation.x).hypot(p.z - old.translation.z) <= max_step
-                && pages(p.x, p.z, 0., 0.).is_some_and(|ks| ks.is_subset(&self.active));
+                && body_pages(p.x, p.z, 0., 0., footprint(&v.config)).is_some_and(|ks| ks.is_subset(&self.active));
             if !in_bounds {
                 w.relocate_vehicle(id, *old);
                 Self::stop(w, id);

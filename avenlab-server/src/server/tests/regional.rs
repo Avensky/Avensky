@@ -768,6 +768,44 @@ async fn point_loma_grid_fresh_signed_in_stock_spawn_and_reset() {
 }
 
 #[tokio::test]
+async fn regional_work_fleet_rejects_stale_garage_unsupported_models_and_overrides() {
+    let mut s = server(3, 8);
+    s.private_staging = true;
+    let (driver, _, _) = client(&s, "Fleet driver").await;
+    let entry = {
+        let mut data = s.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        let id = data.regional_entry().unwrap();
+        data.authored.main_world = Some(id);
+        id
+    };
+    s.handle(&driver, json!({"action":"world_join","world_id":entry,"garage_departure":"work-1"})).await.unwrap();
+    let request = json!({"type":"social_request","action":"staging_fleet_select","request_id":"social-1",
+        "world_id":entry,"vehicle":"stage-city-bus","garage_departure":"work-1"});
+    let denied = "Choose a stock work vehicle from your signed-in Garage.";
+    assert_eq!(s.handle(&driver, request.clone()).await.unwrap_err(), denied);
+    s.connections.lock().await.get_mut(&driver).unwrap().staging_session = Some("fixture".into());
+    let original = tokio::fs::read(&s.path).await.unwrap();
+    for (field, value) in [
+        ("vehicle", json!("stage-semi-truck-white-trailer")), ("vehicle", json!("stage-tatra-815")),
+        ("garage_departure", json!("stale")), ("garage_departure", Value::Null),
+        ("position", json!([4, 1, 4])), ("nitrous_bottle", json!(true)),
+        ("suspension", json!({})), ("runway_id", json!("regional-runway-san")),
+    ] {
+        let mut bad = request.clone();
+        bad[field] = value;
+        assert_eq!(s.handle(&driver, bad).await.unwrap_err(), denied, "{field}");
+    }
+    let runtime = s.runtime(&driver).await.unwrap();
+    if runtime.lock().await.mixed_live.is_none() {
+        assert_eq!(s.handle(&driver, request).await.unwrap_err(), "Enter the current Palm Avenue installation first.");
+    }
+    assert!(runtime.lock().await.physics.vehicles.is_empty());
+    assert_eq!(tokio::fs::read(&s.path).await.unwrap(), original);
+    cleanup(s).await;
+}
+
+#[tokio::test]
 async fn regional_teleport_rejects_untrusted_fields_and_non_mixed_rooms() {
     let mut s = server(3, 8);
     let (driver, _, _) = client(&s, "Map driver").await;

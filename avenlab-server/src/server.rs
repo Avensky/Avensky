@@ -805,6 +805,9 @@ impl Server {
         if action == "regional_installation_get" {
             return self.regional_installation(player, &value).await;
         }
+        if action == "regional_trolley_depart" {
+            return self.depart_trolley(player, &value).await;
+        }
         if action == "regional_teleport" {
             return self.regional_teleport(player, &value).await;
         }
@@ -1174,6 +1177,7 @@ impl Server {
 mod authoring;
 mod garage;
 mod regional_installation;
+pub(crate) mod logan_trolley;
 mod alpha_sessions;
 mod editor_documents;
 mod staging_marina;

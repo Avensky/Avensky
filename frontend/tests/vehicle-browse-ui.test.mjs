@@ -238,6 +238,12 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft),['stage-garbage-truck','stage-zbl-excavator']);
     await click('[data-fleet-craft="stage-garbage-truck"]');
     assert.equal(document.querySelector('[data-fleet-launch]').textContent.includes('Drive at marina'),true);
+    const palm = {id:33,map:'binational_practice',mode:null,listed:true,locked:false,regional_work_fleet:true};
+    await act(async()=>social.setState({view:{...social.getState().view,
+      regional_world_id:33,main_world_id:33,worlds:[palm]}}));
+    assert.match(document.querySelector('[data-fleet-launch]').textContent,/Drive on Palm Ave/);
+    assert.equal(document.querySelector('[data-fleet-launch]').disabled,false);
+    assert.equal(document.querySelector('[data-trunk-nitrous]'),null,'the work route uses the stock chassis');
     await click('#hero-workshop-role-tab-air');
     assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft).sort(),
       ['hornet-quadcopter','stage-ah-64','stage-southwest-737'],'all installed aircraft types appear');

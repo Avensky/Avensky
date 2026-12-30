@@ -108,6 +108,7 @@ pub struct PhysicsWorld {
     // Set only by the verified mixed-room loader, never by a map document.
     pub(crate) native_mixed_ground: bool,
     pub(crate) simulation_time_s: f64,
+    pub(crate) logan_trolley: Option<crate::server::logan_trolley::Departure>,
     pub bridge_motion: Option<crate::harbor::BridgeMotion>,
     bridge_tick: u64,
     automatic_lift: bool,
@@ -174,6 +175,7 @@ impl PhysicsWorld {
         self.clear_storm_works();
         self.land_tornado = false;
         self.drawbridges.clear();
+        self.logan_trolley = None;
         self.bridge_tick=0;
         self.automatic_lift=false;
         self.bridge_motion=map.authored_layout.as_ref().filter(|l|
@@ -785,7 +787,7 @@ impl PhysicsWorld {
             coast:None,
             native_mixed_ground: false,
             simulation_time_s: 0.0,
-            drawbridges: Vec::new(), bridge_motion:None, bridge_tick:0, automatic_lift:false,
+            drawbridges: Vec::new(), logan_trolley: None, bridge_motion:None, bridge_tick:0, automatic_lift:false,
             has_impact_barriers: false,
             land_tornado: false,
             soil: Default::default(),
