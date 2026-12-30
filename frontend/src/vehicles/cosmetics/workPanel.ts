@@ -1,7 +1,7 @@
 import { Box3, Matrix4, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three";
 
 const workModels = new Set([
-  "stage-city-bus","stage-van","stage-semi-truck-white-trailer","stage-garbage-truck",
+  "stage-city-bus","stage-van","review-sprinter-2006","stage-semi-truck-white-trailer","stage-garbage-truck",
   "stage-heavy-truck-01","stage-heavy-truck-02","stage-heavy-truck-03","stage-medium-truck",
   "stage-tatra-815","stage-zbl-excavator",
 ]);
@@ -41,7 +41,10 @@ export function workPanels(root:Object3D,id:string): WorkPanel[] {
     for (const group of parts) {
       const material=Array.isArray(mesh.material)?mesh.material[group.materialIndex??0]:mesh.material;
       if (!material?.visible) continue;
-      const slot=material instanceof MeshStandardMaterial && !material.transparent && !material.alphaTest &&
+      // The Sprinter has separate glass, door, trim and cargo body draws.
+      // Keep all of them as occluders but print only on the solid body.
+      const cargoBody = id !== "review-sprinter-2006" || /^Carrosserie(?:[ _]5)?$/.test(mesh.name);
+      const slot=cargoBody && material instanceof MeshStandardMaterial && !material.transparent && !material.alphaTest &&
         material.opacity===1 && !("transmission" in material && material.transmission) && !protectedPart.test(mesh.name+" "+material.name)
         ? surfaces.push({mesh,local,material}) : 0;
       const end=Math.min(count,group.start+group.count,drawRange.start+drawRange.count);

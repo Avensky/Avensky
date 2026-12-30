@@ -1,10 +1,10 @@
 import { ae86Edition, ae86Installed } from "../../vehicles/ae86Installed";
 import { fleetFamilyId } from "../../vehicles/fleetFamilies";
 import { installedPreviews, subscribeFleetFiles } from "./normalizedFleet";
-import { workshopOrder, workshopResults, type CatalogPosition } from "./workshopGroups";
+import { workshopOrder, workshopResults, type CatalogPosition, type WorkshopCategory } from "./workshopGroups";
 import { HEROES } from "../../store/alpha/alphaStore";
 import { HERO_CONCEPT_TAB, vehicleHeaderTabs } from "../alpha/heroRoleFilters";
-import { vehicleDirectory, type VehicleFilter } from "../alpha/vehicleDirectory";
+import { vehicleDirectory } from "../alpha/vehicleDirectory";
 import { availableGarageFleet, showFleetChoice } from "../social/stagingFleet";
 import { stagingTestVehicles } from "../../vehicles/stagingTestVehicles";
 
@@ -25,7 +25,7 @@ const reviewId = typeof window === "undefined" ? null : new URLSearchParams(wind
 const visibleEntries = () => [...baseEntries, ...installedPreviews()].filter(item => showFleetChoice(item.id, reviewId)).sort(workshopOrder);
 export let entries = visibleEntries();
 subscribeFleetFiles(() => { entries = visibleEntries(); });
-export const WORKSHOP_TABS = [...vehicleHeaderTabs(["all", "cars", "trucks", "air", "sea"]).map(tab =>
+export const WORKSHOP_TABS = [...vehicleHeaderTabs(["all", "cars", "trucks", "law", "air", "sea"]).map(tab =>
   tab.id === "cars" ? { ...tab, label: "ROAD" } : tab.id === "trucks" ? { ...tab, label: "UTILITY" } : tab), HERO_CONCEPT_TAB];
 export function vehicleEntry(id?: string | null) {
   const target = ae86Edition(id) ? "ae86" : id;
@@ -38,7 +38,7 @@ export function workshopBuilds(id?: string | null, catalog = entries) {
   return catalog.filter(item => fleetFamilyId(item.id) === family);
 }
 
-export function initialCatalogPosition(selected?: string | null, category: VehicleFilter = "all", catalog = entries): CatalogPosition {
+export function initialCatalogPosition(selected?: string | null, category: WorkshopCategory = "all", catalog = entries): CatalogPosition {
   const position: CatalogPosition = { mode: "Class", query: "", group: "", access: "", anchor: 0 };
   const { results } = workshopResults(catalog, category, position, selected);
   position.anchor = Math.max(0, results.findIndex(item => item.id === selected));

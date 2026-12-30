@@ -1,6 +1,7 @@
 import { sportsOptic } from "./sportsOptics.ts";
 import { fitTrxCab } from "./trxCab.ts";
 import { fitTrxWindshield } from "./trxWindshield.ts";
+import { fitServiceGlass } from "./serviceGlass.ts";
 import { fitBusGlass } from "./busGlass.ts";
 import { cleanPickupGrille } from "./pickupGrille.ts";
 import { cleanPickupTailgate } from "./pickupTailgate.ts";
@@ -358,7 +359,15 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
         mesh.name === "BigTruck0101Main_BigTruck0101Alpha_0" && source.name === "BigTruck0101Alpha" &&
         !source.map && !source.alphaMap && !source.vertexColors && !source.transparent &&
         mesh.geometry.getAttribute("position")?.count === 92 && mesh.geometry.index?.count === 348;
-      const tint = dryVanGlass || glazing !== "roof" && isCabinWindow(id, source.name)
+      // Match only the dedicated glazing draws. Their atlas is shared with
+      // the painted metal, but their names bypass the general window rules.
+      const workGlass = !multiple && source.transparent && !!source.map && (
+        id === "stage-van" && mesh.name === "Van01_Van01Glass_0" && source.name === "Van01Glass" &&
+          mesh.geometry.attributes.position?.count === 149 && mesh.geometry.index?.count === 465 ||
+        id === "stage-medium-truck" && mesh.name === "MediumTruck01_MediumTruck01Glass_0" &&
+          source.name === "MediumTruck01Glass" && mesh.geometry.attributes.position?.count === 115 &&
+          mesh.geometry.index?.count === 408);
+      const tint = dryVanGlass || workGlass || glazing !== "roof" && isCabinWindow(id, source.name)
         ? WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity : undefined;
       const lens = tint === undefined && (frontCover(id, source, mesh.name, !multiple) ||
         id === supra && archiveLens(source.name, part));
@@ -442,6 +451,10 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       releaseTrim.push(releaseGlazing);
     }
   });
+  for (const root of roots) {
+    const restore = fitServiceGlass(id, root);
+    if (restore) releaseTrim.push(restore);
+  }
   if (id === "review-w09-trx-recovery") for (const root of roots) {
     const restore = fitTrxCab(root);
     if (restore) releaseTrim.push(restore);

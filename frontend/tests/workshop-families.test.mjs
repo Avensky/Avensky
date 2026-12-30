@@ -155,6 +155,23 @@ test("the workshop keeps one card per family and selects the exact build", async
       check(project);
     });
 
+    await t.test("Sierra variants keep their own tab, selection and access after a round trip", async () => {
+      const hd = "review-sierra-2500-hd-double-cab";
+      await act(async () => root.render(null));
+      await act(async () => root.render(h(HeroWorkshop, { key: "sierra", reviewHero: "sierra" })));
+      const tab = id => get("#hero-workshop-role-tab-" + id);
+      await act(async () => tab("cars").click());
+      assert.ok(get('[data-hero=sierra][aria-pressed=true]'));
+      await choose(hd);
+      assert.equal(tab("trucks").getAttribute("aria-selected"), "true");
+      check(hd);
+      await choose("sierra");
+      assert.equal(tab("cars").getAttribute("aria-selected"), "true");
+      assert.ok(get('[data-hero=sierra][aria-pressed=true]'));
+      assert.equal(preview.getState().fleetVehicle, null);
+      await act(async () => root.render(null));
+    });
+
     await t.test("Fortuner builds and patrol equipment share one Body kits section", async () => {
       const suv = "review-fortuner-sigma4";
       await act(async () => root.render(null));

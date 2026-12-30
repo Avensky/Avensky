@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { vehicleDirectory } from "../src/game/alpha/vehicleDirectory.ts";
+import { garageCatalog } from "../src/game/heroes/garageAccess.ts";
+import { workshopResults } from "../src/game/heroes/workshopGroups.ts";
+import { normalizedRoad, stagingTestVehicles, workshopTrucks } from "../src/vehicles/stagingTestVehicles.ts";
+
+const hd = "review-sierra-2500-hd-double-cab", trd = "review-tacoma-trd-pro-2024";
+const camry = "review-camry-xv70-hybrid", suv = "review-fortuner-sigma4";
+const sprint = "review-tacoma-baja-sprint", rescue = "review-strand-rescue-08";
+const heroes = ["sierra", "enforcer", "interceptor", "tank", "fortuner", "brz"].map(vehicle =>
+  ({vehicle,id:vehicle === "fortuner" ? "mechanic" : vehicle,name:vehicle,role:"support"}));
+const fleet = [...normalizedRoad,...workshopTrucks,...stagingTestVehicles];
+const directory = vehicleDirectory(heroes, fleet, new Set(fleet.map(v=>v.id)));
+function browse(category, overrides={}, active=null, entries=directory, favorites=[]) {
+  return workshopResults(entries,category,{query:"",mode:"Class",group:"",access:"",anchor:0,...overrides},active,favorites);
+}
+const ids = (...args) => browse(...args).results.map(v=>v.id);
+
+test("Law shows eligible patrol builds and military vehicles and keeps civilian donors on Road",()=>{
+  const patrol = ids("law",{group:"Patrol"});
+  assert.deepEqual(new Set(patrol),new Set(["enforcer","interceptor","stage-nissan-gt-r-black-edition",camry,suv]));
+  const military=ids("law",{group:"Military"});
+  for(const id of ["tank","stage-ah-64","stage-f-16","stage-uss-nimitz"])assert.ok(military.includes(id));
+  assert.ok(!ids("law").includes("stage-rescue-helicopter"));
+  assert.ok(!ids("law").includes(rescue));
+  assert.ok(ids("cars").includes(camry));
+  assert.ok(ids("cars").includes("mechanic"));
+  assert.ok(!ids("cars").includes("interceptor"));
+  assert.deepEqual(ids("law",{query:"Police SUV"}),[suv]);
+  assert.deepEqual(ids("law",{},null,vehicleDirectory([],fleet.filter(row=>[camry,suv].includes(row.id)))),[]);
+  assert.deepEqual(ids("law",{},null,garageCatalog(directory,["fortuner","brz"])),[]);
+  assert.deepEqual(ids("law",{},null,garageCatalog(directory,[camry])),[camry]);
+});
+
+test("pickup families preserve role, active model, title, search and favorites",()=>{
+  const sierra={query:"sierra"};
+  assert.deepEqual(ids("all",sierra),["sierra"]);
+  assert.deepEqual(ids("all",sierra,hd),[hd]);
+  assert.deepEqual(ids("cars",sierra,hd),["sierra"]);
+  assert.deepEqual(ids("trucks",sierra,"sierra"),[hd]);
+  assert.deepEqual(ids("all",{query:"2500 HD"}),[hd]);
+  assert.deepEqual(ids("all",sierra,"sierra",garageCatalog(directory,[hd])),[hd]);
+  assert.deepEqual(ids("all",{...sierra,favoritesOnly:true},null,directory,["sierra",hd]),["sierra",hd]);
+  assert.deepEqual(ids("trucks",{query:"Tacoma"},rescue),[rescue]);
+  assert.deepEqual(ids("all",{query:"Baja Sprint"}),[sprint]);
+  assert.deepEqual(new Set(ids("all",{query:"Tacoma"})), new Set([trd,"review-tacoma-baja"]));
+  const {results,groups}=browse("trucks",{group:"Work pickups"});
+  assert.equal(results.length,2);
+  assert.equal(groups.find(g=>g.value==="Work pickups").count,2);
+});
+
+test("utility jobs find the registered chassis",()=>{
+  for(const [query,id] of [["electrical truck","stage-heavy-truck-03"],["loading elevator","stage-medium-truck"],
+    ["liftgate","stage-medium-truck"],["waste collection","stage-garbage-truck"],["work van","stage-van"],
+    ["work van","review-sprinter-2006"]])assert.ok(ids("trucks",{query}).includes(id),query);
+});
