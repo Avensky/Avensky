@@ -1,3 +1,4 @@
+import { removeMiniMarks } from "./miniCoreMarks.ts";
 import { removeFortunerMarks } from "./fortunerCoreMarks.ts";
 import { removeLandCruiserMarks } from "./landCruiserMarks.ts";
 import { removeSierraMarks } from "./sierraCoreMarks.ts";
@@ -52,7 +53,7 @@ export function roadMark(model: string, mesh: Mesh) {
 
 const fittedTrim = new Map<string, (mesh: Mesh) => (() => void) | undefined>([
   ["camaro", removeCamaroEmblem], ["cx30", removeCx30Marks], ["fortuner", removeFortunerMarks],
-  ["landcruiser", removeLandCruiserMarks], ["sierra", removeSierraMarks], ["skyline34", smoothSkylinePaint],
+  ["landcruiser", removeLandCruiserMarks], ["mini", removeMiniMarks], ["sierra", removeSierraMarks], ["skyline34", smoothSkylinePaint],
 ]);
 
 export function cleanRoadMarks(root: Object3D, model: string, wheels: readonly (Object3D | null)[] = []) {
