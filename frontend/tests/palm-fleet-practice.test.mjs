@@ -94,6 +94,29 @@ test("Wrong level, facing, lane, speed or missing road contact interrupts the th
   assert.throws(()=>run(parked("stage-van",first),{tick:2220}));
 });
 
+test("Coalesced snapshots at a stationary work stop count three seconds without crediting rollback or stalls",()=>{
+  for (const id of approved) {
+    const [first] = practiceStops(practiceRole(id),"west");
+    const parkedCar = parked(id,first), run = practiceRun(id,"west");
+    for (const tick of [0,30,60,60,90,120,150,179]) {
+      parkedCar.speed = tick===90 ? .31 : 0;
+      assert.match(run(parkedCar,{tick}).title,/18th/);
+    }
+    assert.match(run(parkedCar,{tick:180}).title,/16th/);
+    const rolling = practiceRun(id,"west");
+    for(let tick=0;tick<=360;tick+=15) {
+      const car = parked(id,first);
+      car.position[0] += tick/60 * .19;
+      car.speed = .19;
+      assert.match(rolling(car,{tick}).title,/18th/);
+    }
+    const interrupted = practiceRun(id,"west");
+    for (const tick of [0,60,120,200,260,320,270,330,390]) {
+      assert.match(interrupted(parkedCar,{tick}).title,/18th/);
+    }
+  }
+});
+
 test("Practice HUD and phone follow the installed vehicle and release state on disconnect", async t=>{
   const {JSDOM}=await import("jsdom");
   const {createServer}=await import("vite");
@@ -143,7 +166,7 @@ test("Practice HUD and phone follow the installed vehicle and release state on d
   await act(async()=>net.setState({snapshot:snapshot(3)}));
   assert.match(main.querySelector("aside").textContent,/Bus practice.*18th.*3 s/);
   await act(async()=>{
-    for(let i=1;i<=18;i++) net.setState({snapshot:snapshot(3+i*10)});
+    for(let i=1;i<=6;i++) net.setState({snapshot:snapshot(3+i*30)});
   });
   assert.match(main.querySelector("aside").textContent,/16th.*4 aboard/);
   await act(async()=>main.querySelector("aside button").click());

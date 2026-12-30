@@ -37,7 +37,7 @@ export function nearStart(role: Role, car: Vehicle) {
   return ahead >= -5 && ahead < 160 && Math.abs(first.z-z) < 14 ? direction : null;
 }
 
-function instruction(stop: PracticeStop, car: Vehicle, origin: number) {
+function instruction(stop: PracticeStop, car: Vehicle, origin: number, holding = false) {
   const [x,y,z] = car.position;
   const ahead = (stop.x-x)*stop.direction;
   const distance = Math.hypot(stop.x-x, stop.z-z);
@@ -53,7 +53,9 @@ function instruction(stop: PracticeStop, car: Vehicle, origin: number) {
         Math.abs((wheel.position[2]-westSection(wheel.position[0])[2])*stop.direction-outerLane) < 1.775)) {
     return "Keep all four wheels in the lane";
   }
-  return Math.abs(car.speed) <= .25 ? null : "Brake to a full stop";
+  // Require a stop to begin. Once stopped, let displacement distinguish
+  // wheel/velocity chatter on wet slopes from a bus actually rolling away.
+  return Math.abs(car.speed) <= (holding ? .45 : .25) ? null : "Brake to a full stop";
 }
 
 // A local driving drill. Passenger and freight counts illustrate the work
@@ -64,19 +66,26 @@ export function practiceRun(vehicle: string, direction: RunDirection) {
   if (!role || !fit) throw Error("Unsupported practice vehicle");
   const stops = practiceStops(role, direction);
   const { units, counts, action, result } = drills[role];
-  let next = 0, held = 0, last: number | undefined;
+  let next = 0;
+  let stop: { x:number; z:number; since:number; last:number } | undefined;
   return (car: Vehicle, snapshot: Clock) => {
     if (car.vehicle_id !== vehicle) throw Error("Practice vehicle changed");
     const seconds = snapshot.simulation_time_s ?? snapshot.tick*(snapshot.tick_dt_s ?? 1/60);
     if (next < stops.length) {
-      let prompt = instruction(stops[next], car, fit.originY);
-      const delta = last == null ? 0 : seconds-last;
-      held = !prompt && delta >= 0 && delta <= .35 ? held+delta : 0;
-      last = prompt ? undefined : seconds;
+      // A slow client can skip several snapshots while drawing the street.
+      // Time three seconds on the simulation clock at one physical position.
+      // Neither a stale frame nor a slow roll through the zone earns a stop.
+      const [x,,z] = car.position;
+      if (stop && (seconds < stop.last || seconds-stop.last > 1 ||
+          Math.hypot(x-stop.x,z-stop.z) > .35)) stop = undefined;
+      let prompt = instruction(stops[next], car, fit.originY, !!stop);
+      if (prompt || !Number.isFinite(seconds)) stop = undefined;
+      else if (!stop) stop = {x,z,since:seconds,last:seconds};
+      else stop.last = seconds;
+      const held = stop ? seconds-stop.since : 0;
       if (held >= dwell-1e-6) {
         next++;
-        held = 0;
-        last = undefined;
+        stop = undefined;
         if (next < stops.length) prompt = instruction(stops[next], car, fit.originY);
       }
       if (next < stops.length) {
