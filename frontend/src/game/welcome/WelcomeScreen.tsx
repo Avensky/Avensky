@@ -519,6 +519,7 @@ export function WelcomeScreen({ onGarageCharacter }: {
   };
   const label = labels[screen];
   const workingMessage = leavingPlayer ? "Logging out…" : localLogin ? "Signing in…" : "Saving…";
+  const submittedCredentials = working && pendingAction?.kind === "submit" && (screen === "welcome" || screen === "register");
 
   return <>
     <main className="welcome-screen garage-entry" ref={root} data-logging-out={leavingPlayer ? true : undefined} data-controller-rows data-controller-form onKeyDown={event => {
@@ -548,7 +549,8 @@ export function WelcomeScreen({ onGarageCharacter }: {
       <div className="welcome-scroll">
       <div className={screen === "welcome" ? "garage-entry-body" : "welcome-layout"} data-step={accountOpen ? "account" : screen} data-session-pending={sessionPending || undefined}>
       {(sessionPending || screen === "create" || screen === "characters") && <GarageOrbitSurface />}
-      {!sessionPending && <section className={accountOpen ? "welcome-profile" : screen === "welcome" ? "garage-entry-card" : screen === "create" ? "welcome-creator" : "welcome-panel"} aria-label={accountOpen ? "Profile" : label} inert={accountOpen && Boolean(leavingPlayer)}>
+      {!sessionPending && <section className={accountOpen ? "welcome-profile" : screen === "welcome" ? "garage-entry-card" : screen === "create" ? "welcome-creator" : "welcome-panel"} aria-label={accountOpen ? "Profile" : label} inert={accountOpen && Boolean(leavingPlayer)}
+        data-portal-submitting={!accountOpen && screen === "welcome" && submittedCredentials ? "true" : undefined}>
         {!accountOpen && screen === "register" && <h1>{label}</h1>}
         {accountOpen ? <GarageProfilePanel ref={profilePanel} key={`${accountGeneration}:${player?.id}`} accountSession={accountSession} onBack={leaveProfile} /> : screen === "create" ? <CharacterCreator step={creatorStep} onStep={changeCreatorStep}
           choice={creation.choice} facePreview={facePreview} onChoice={choice => setCreation(previous => ({ ...previous, choice }))}
@@ -575,7 +577,8 @@ export function WelcomeScreen({ onGarageCharacter }: {
             onCreate={openCreation} onEnter={slot => void run(() =>
               saveCharacter(player.id, "character_select", { character_id: slot.id }))}
             onBack={accountRoot ? undefined : back} /> : screen === "register" ? (
-          <form key={screen} method="post" onSubmit={authenticate}>
+          <form key={screen} method="post" onSubmit={authenticate} hidden={submittedCredentials}
+            style={submittedCredentials ? { display: "none" } : undefined}>
               <label data-controller-row>Email
                 <input name="login" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
                   minLength={3} maxLength={254} required />
@@ -591,10 +594,12 @@ export function WelcomeScreen({ onGarageCharacter }: {
           </form>
         ) : <>
           <form className="garage-credentials" method="post" onFocusCapture={prepareLocalEntryHandoff}
-            onPointerDownCapture={prepareLocalEntryHandoff} onSubmit={authenticate}>
+            onPointerDownCapture={prepareLocalEntryHandoff} onSubmit={authenticate}
+            hidden={submittedCredentials} style={submittedCredentials ? { display: "none" } : undefined}>
             <GarageCredentialFields disabled={busy || !accounts} />
           </form>
-          <div className="garage-recovery" data-controller-row>
+          <div className="garage-recovery" data-controller-row hidden={submittedCredentials}
+            style={submittedCredentials ? { display: "none" } : undefined}>
             <GameButton variant="menu" aria-expanded={recoveryOpen} onPress={() => setRecoveryOpen(value => !value)}>
               Forgot password?
             </GameButton>
