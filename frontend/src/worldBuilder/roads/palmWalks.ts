@@ -6,7 +6,7 @@ import { streetStandards } from "./streetSection.ts";
 import { curbReturn } from "./curbReturn.ts";
 import { samplePalm } from "../../world/palmAvenue.ts";
 type Table=number[][];
-type West={deck:Table[];sections:Table;beach:Table;junctions:{x:number;half:number;north:number;south:number}[]};
+type West={deck:Table[];sections:Table;beach:Table;junctions:{x:number;z:number;half:number;north:number;south:number}[]};
 export const palmWalkWidth=streetStandards.walk;
 const rise=streetStandards.rise, apron=2.1;
 const round=(v:number)=>Math.round(v*10000)/10000;
