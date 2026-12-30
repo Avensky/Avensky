@@ -219,7 +219,35 @@ fn bank(p: &Crossing, x: f32, mut y: f32, z: f32) -> f32 {
     y
 }
 
+// Match the planted surface in palmNorthGarden.elevation. The uppermost
+// face wins where the toe of the return overlaps the fluted pier bank.
+fn planted_height(faces: &[[Vertex; 3]], x: f32, z: f32) -> Option<f32> {
+    let mut top = f32::NEG_INFINITY;
+    for &[a,b,c] in faces {
+        if x < a[0].min(b[0]).min(c[0])-0.001 || x > a[0].max(b[0]).max(c[0])+0.001
+            || z < a[2].min(b[2]).min(c[2])-0.001 || z > a[2].max(b[2]).max(c[2])+0.001
+        { continue; }
+        let (u,v,s,t) = (b[0]-a[0], b[2]-a[2], c[0]-a[0], c[2]-a[2]);
+        let det = u*t-v*s;
+        if det.abs() < 1e-6 { continue; }
+        let i = ((x-a[0])*t-(z-a[2])*s)/det;
+        let j = ((z-a[2])*u-(x-a[0])*v)/det;
+        if i >= -0.0001 && j >= -0.0001 && i+j <= 1.0001 {
+            top = top.max(a[1]+i*(b[1]-a[1])+j*(c[1]-a[1]));
+        }
+    }
+    top.is_finite().then_some(top)
+}
+
 fn north_bank(p: &Crossing, n: &North, x: f32, mut h: f32, z: f32) -> f32 {
+    // Cut the old dirt between the shoulders, even past the tile seam.
+    // The fitted bank itself is installed separately by north_earth.
+    if (14440.0..=14647.5).contains(&z) && x >= 7082.
+        && let Some([_, edge, ..]) = at(&n.entry,z) && x <= edge
+        && let Some(soil) = planted_height(&n.banks,x,z)
+    {
+        h = h.min(soil-0.35);
+    }
     if !(14105.387..=14575.387).contains(&z) { return h; }
     if let Some([_, center, y]) = at(&p.north, z) && (x-center).abs() <= 14. {
         h = h.min(y-0.35);

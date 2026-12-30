@@ -5,6 +5,7 @@ import junction from "../../../avenlab-server/src/world/palmNorth.json" with { t
 import { mainEarth, supersededMain } from "./palmMainSurface.ts";
 import { supersededWest } from "./palmWestSurface.ts";
 import { samplePalm } from "./palmAvenue.ts";
+import { elevation } from "./palmNorthGarden.ts";
 
 // Match the native, cell-aligned replacement exactly. Layer 1 and the
 // old narrow elevated road have separate bounds from the lower levels.
@@ -20,6 +21,13 @@ export function supersededPalm(x:number,y:number,z:number) {
 
 export function palmEarth(x:number,y:number,z:number) {
   y=mainEarth(x,y,z);
+  // The old high bank can still emerge between the two independent
+  // shoulder cuts. Recess it under the actual planted triangles up to
+  // the Palm return, including the part south of the upper tile seam.
+  if(z>=14440 && z<=14647.5 && x>=7082 && x<=samplePalm(junction.entry,z)[1]) {
+    const bank=elevation(junction.banks,x,z);
+    if(Number.isFinite(bank)) y=Math.min(y,bank-.35);
+  }
   // Recess the old sector floor under the two fitted Palm abutments.
   if(z>=14646 && z<=14676 && ((x>=7016 && x<=7047) || (x>=7095 && x<=7128))) y=Math.min(y,1.9);
   // Sector positions and the native bank limits are single precision.
