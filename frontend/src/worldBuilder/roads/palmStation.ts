@@ -17,7 +17,7 @@ export const palmStationSite={
   rail:{x:7410.74,z:14661.51,y:12.4,spacing:4.6},
   streets:[
     {x:7383.3,half:6.6,north:106,south:94,northName:"HOLLISTER ST",southName:"HOLLISTER ST",westWalk:true},
-    {x:7458,half:5.6,north:98,south:85,northName:"STATION ACCESS",southName:"HARRIS AVE",westWalk:false},
+    {x:7458,half:5.6,north:156,south:85,northName:"STATION ACCESS",southName:"HARRIS AVE",westWalk:false},
   ],
   end:7558,
 };
@@ -55,6 +55,7 @@ export function buildPalmStation(crossing:{stations:P[];bike:P[]},site=palmStati
     [{id:"Palm",width:2*width,elevated:false,points:rows.map(([x,v,h])=>[x,h,v])}],spacing/2);
   if(hits.length!==1 || Math.abs(hits[0].point[2]-z)>.001) throw Error("Missing level crossing");
   const rail={...site.rail,north,south,offset:hits[0].offset,
+    opposite:[track-spacing/2-6.6,track-spacing/2-1.6,z-115,z-24,y+.4],
     platform:[track+spacing/2+1.6,track+spacing/2+6.6,z-115,z-24,y+.4]};
   const parking=stationParking(rail,last);
   const roads=junctions.flatMap(({x,north,south,half})=>[-1,1].map(d=>{
@@ -137,17 +138,17 @@ export function buildPalmStation(crossing:{stations:P[];bike:P[]},site=palmStati
   }
   // The rail bed stops at each walk. Neither carriageway gets a second
   // collision plane. The station ramp joins the outer edge of the walk.
-  const [left,right,top,bottom,high]=rail.platform;
   const edge=width+walk;
   for(const [a,b] of [[rail.north,z-edge],[z+edge,rail.south]]) {
-    const w=track-10,e=track+10;
+    const w=track-(a===north?15:10),e=track+10;
     // Keep the verge below the ballast and the platform ramp toe.
     const base=y-.04;
     quad(soil,[w,base,a],[w,base,b],[e,base,b],[e,base,a]);
     bank.push([w-10,e+10,a-10,b+10,y-.45]);
     cut.push([w,e,a,b]);
   }
-  strip([[left,high,top,right,high,top],[left,high,bottom,right,high,bottom],[left,y,z-edge,right,y,z-edge]]);
+  for(const [left,right,top,bottom,high] of [rail.platform,rail.opposite])
+    strip([[left,high,top,right,high,top],[left,high,bottom,right,high,bottom],[left,y,z-edge,right,y,z-edge]]);
   // Westbound drivers are already in the Hollister pocket at the first
   // gate. Keep both gate pads on the same alignment across the track gap.
   const from=first.x+first.half+6.4, to=last.x-last.half-6.4;

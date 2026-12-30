@@ -274,9 +274,23 @@ to [the shared center lane](https://staging.avensky.com/?ib-loop-check#palm-cent
 The June views show a two-way station entrance, curbside bus shelter,
 curved islands at the tracks and paint between Hollister and I-5 North.
 Keep the raised freeway divider west of that signal. The opening radii,
-island offsets, two parking aisles and 28 stalls are playable estimates.
-The parking drive checks the westbound right turn and first aisle in a
-stock BRZ. This does not test a booked parking space or trolley boarding.
+island offsets and parking capacity are playable estimates.
+
+Compare the [north-facing park and ride](https://staging.avensky.com/?ib-loop-check#palm-parkride)
+with the owner's aerial reference. Keep the frontage, the original 28 spaces
+and the return lane by the platforms. The bus shelter opens into a planted
+forecourt with two rows of bicycle stands. Four more double-loaded aisles behind
+the frontage bring the total to 188 spaces. The generated plan locates
+169 fixed cars and 19 open spaces. Cars use shared civilian exteriors with
+16 finishes and compact collision boxes. The private drive checks the
+westbound right turn and first aisle in a stock BRZ. Use the native bay
+test for parked car clearance. Parking is static and has no reservations.
+
+Check [both platforms](https://staging.avensky.com/?ib-loop-check#palm-platforms)
+and [canopy lighting](https://staging.avensky.com/?ib-loop-check#palm-palmlights).
+The paired ramps and boarding edges follow the existing track centers.
+The curved solar roofs, numbered signs and fare kiosks are a design proposal
+in the installed street generator. The fare screens are decorative.
 
 Compare [east from Hollister](https://staging.avensky.com/?ib-loop-check#palm-island)
 and [east across the rails](https://staging.avensky.com/?ib-loop-check#palm-eastgate)
@@ -300,7 +314,7 @@ study](https://www.sandiego.gov/sites/default/files/2024-08/dsd_appendix-d-local
 and [pedestrian plan](https://www.sandiego.gov/sites/default/files/2024-03/dsd_appendix-s-evacuation-plan.pdf#page=10)
 inform the street order and openings. The local 12.4 m level, signal positions,
 approach lengths, turn pockets, platform and track spacing are gameplay fits.
-Side streets are short approaches. The platform has walking support. Gate
+Side streets are short approaches. Both platforms have walking support. Gate
 arms are raised, signal faces have a fixed phase and structures are visual.
 Palm has no active train service, signal preemption or player boarding yet.
 The existing shared trolley short turn is in Barrio Logan.
@@ -308,7 +322,7 @@ The existing shared trolley short turn is in Barrio Logan.
 Edit `palmStationSite` in `frontend/src/worldBuilder/roads/palmStation.ts`.
 The builder starts at the final freeway cross section and path, fits two
 signal plans and generates pavement, earth cuts, raised islands, walks and
-two BRZ guides together. The level crossing detector follows consecutive
+three BRZ guides together. The level crossing detector follows consecutive
 near-collinear street samples through a gate's footprint and rejects short
 or sharply turning approaches. The road owns the running surface across
 both tracks. Rail geometry never becomes a vehicle turn. Regenerate with
