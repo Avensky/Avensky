@@ -198,7 +198,7 @@ export function northBridge() {
   }
   for(const [x,z,r,h] of [...plan.piers,[6900,14688.32,.98,16.18],[6969,14689,.95,20.7]]) {
     const bottom=Math.abs(z-14659.5)<1?palmY(x)-.09:1.2;
-    brush.pier(x,z,bottom,h+.035,r);
+    brush.pier(x,z,bottom,h+.035,r,x===6900);
   }
   const edge=([z,l,r,y,h]:number[],d:number):P=>d<0?[l,y,z]:[r,h,z];
   for(let i=1;i<upper.length;i++) {

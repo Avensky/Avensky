@@ -10,7 +10,7 @@ import {palmLoop} from "../src/world/palmLoop.ts";
 import {buildPalmLoop} from "../src/worldBuilder/roads/palmLoop.ts";
 import {bridgeApproach} from "../src/worldBuilder/roads/bridgeApproach.ts";
 
-test("A shared crowned approach fills the space between piers and leaves the trail open",()=>{
+test("The hill ends before the bike crossing and the ground stays low under both spans",()=>{
   assert.deepEqual(bridgeApproach(n.hill,cycle.route,5,.28,.57,3.6),n.grid);
   const earth=[];
   for(let i=1;i<n.grid.length;i++) {
@@ -28,7 +28,18 @@ test("A shared crowned approach fills the space between piers and leaves the tra
       assert.ok(Number.isFinite(ground) && deck-1.2-ground>5, "covered pier at "+[x,c+u]);
     }
   }
-  assert.ok(height(6900)<height(6950) && height(6950)>height(6969));
+  // A slit through the bank would pass the clearance test but block
+  // the view to Palm again beyond the trail. Follow the whole ridge.
+  const lip=n.hill.findLast(row=>row[7]!==undefined)[0];
+  assert.ok(lip<start && start-lip<=12);
+  assert.ok(height(lip)-height(6894)>4 && height(6894)-height(6900)<.1);
+  let prior=height(lip);
+  for(const row of n.grid) {
+    const [x,y]=row[5];
+    if(x<=lip) continue;
+    assert.ok(y<=prior+.001,"second hill below bridge at "+x);
+    prior=y;
+  }
   for(let x=6874;x<6935;x+=.25) {
     const [,h,z]=samplePalm(cycle.route,x);
     const w=samplePalm(cycle.widths,x)[1];

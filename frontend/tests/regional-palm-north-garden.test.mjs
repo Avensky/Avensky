@@ -25,7 +25,7 @@ test("Palm's planted hill wraps both supports and clears the bike path and low s
       const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
       if (x>7002) continue;
       if(layer===7 || layer===10) soil.add([x,y,z].join());
-      for (const [u,v,h] of [[6900,14688.32,10.48],[6969,14689,18.3]]) {
+      for (const [u,v,h] of [[6900,14688.32,10.48],[6969,14689,8.84]]) {
         if (Math.hypot(x-u,z-v)<.01 && Math.abs(y-h)<.01) crowns.add(u);
       }
       assert.ok(z>samplePalm(crossing.stations,x)[4]);
@@ -40,7 +40,7 @@ test("Palm's planted hill wraps both supports and clears the bike path and low s
   assert.equal(crowns.size,2);
   // The bank visible through the first span must keep its soil material
   // even where the trail turns away from the center of the ridge.
-  for(const ring of plan.grid) if(ring[0][0]>6860) {
+  for(const [i,ring] of plan.grid.entries()) if(plan.hill[i][7]===undefined) {
     for(const point of ring) assert.ok(soil.has(point.map(Math.fround).join()),"bare bank "+point);
   }
   const sides=palmEmbankment();
@@ -91,7 +91,8 @@ test("Approach earth seats both shoulders and both wing walls meet the rising so
     const a=plan.grid[i-1],b=plan.grid[i];
     for(let j=0;j<10;j++) grid.push([a[j],a[j+1],b[j+1]],[a[j],b[j+1],b[j]]);
   }
-  for(let x=6810;x<=6860;x+=.5) {
+  assert.equal(west.at(-1)[0],6884);
+  for(let x=6810;x<=west.at(-1)[0];x+=.5) {
     const [,h,c,w]=samplePalm(crossing.flyover,x);
     for(let i=-8;i<=8;i++)
       assert.ok(Math.abs(elevation(grid,x,c+i*w/8)-(h-1.2))<.0001);

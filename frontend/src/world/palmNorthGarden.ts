@@ -43,6 +43,7 @@ export function palmNorthGarden() {
   // stations as the native dirt. Keep both road shoulders outside the mound.
   const hill: P[][] = [];
   const ridge=plan.grid as P[][];
+  const open=plan.hill.findIndex(row=>row[7]===undefined);
   for (let i=1; i<ridge.length; ++i) {
     const a=ridge[i-1], b=ridge[i];
     for (let j=0; j<10; ++j) {
@@ -51,7 +52,7 @@ export function palmNorthGarden() {
       const hue=j===0 || j===9 ? gravel : sand;
       // The flat seat coincides with the structural soffit. Only one
       // surface should be visible there, even when viewed from below.
-      if (b[0][0]>6860 || j<2 || j>=8) quad(hue,a[j],a[j+1],b[j+1],b[j]);
+      if (i>=open || j<2 || j>=8) quad(hue,a[j],a[j+1],b[j+1],b[j]);
       hill.push([a[j],a[j+1],b[j+1]],[a[j],b[j+1],b[j]]);
     }
   }
@@ -93,7 +94,10 @@ export function palmNorthGarden() {
   for (let x=6874; x<6998; x+=1.76+random()*1.22) {
     const [,n,,c,,s]=samplePalm(plan.hill,x);
     for (let side=0; side<2; ++side) {
-      const t=.22+.68*random(), z=c+((side ? s : n)-c)*t;
+      const reach=Math.abs((side ? s : n)-c), t=.22+.68*random();
+      // Keep the whole shrub clear of the box where the hill meets it.
+      const d=x<plan.hill[open][0]+2 ? 7.2+(reach-8.7)*t : reach*t;
+      const z=c+(side ? d : -d);
       const p=hillPoint(x,z);
       const [u,,v]=p;
       if (x<6935.635 && (Math.abs(z-samplePalm(cycle.route,x)[2])<4.5 || !awayFromTrail(x,z,2.2))) continue;
@@ -376,7 +380,7 @@ export function palmNorthGarden() {
     const x=6865+i*3.35;
     const inside=(u:number,d:number)=>hillPoint(u,samplePalm(slip,u)[2]-d);
     agave(inside(x,1.08),.44+.09*(i%3));
-    bush(inside(x+.76,2.62+.19*(i%2)),.67+.06*(i%3),i%4!==2);
+    bush(inside(x+.76,1.96+.36*(i%2)),.67+.06*(i%3),i%4!==2);
   }
   // Low groups follow the slope beyond the crossing. The central group
   // ends below the rising soffit, clear of the second column.
@@ -388,6 +392,13 @@ export function palmNorthGarden() {
       const rock=hillPoint(x-1.4+.57*i,z-1.18-.39*random());
       mound(rock,.17+.21*random(),.18,gravel,sand);
     }
+  }
+  // Follow the continuous approach on both slopes. Keep the lower
+  // south row back from the yield line and the short span to the pier.
+  for(const [x,h,side] of [[6862,6.9,-3.5],[6869,7.8,-3.5],[6876,6.3,-3.5],[6882,7.9,-3.5],
+                           [6877,4.1,2.04],[6882,4.5,2.2],[6887,4.2,2.45]]) {
+    const [,,c,w]=samplePalm(crossing.flyover,x);
+    palm(hillPoint(x,c+Math.sign(side)*w+side),h);
   }
   return finish();
 }

@@ -48,7 +48,7 @@ test("The eastbound cameras frame the split, yield and full bike crossing at roa
     show(x,y+8.35,s);
     show(...samplePalm(cycle.route,6760));
   }
-  for(const mode of ["slip","yield","bank","south"]) {
+  for(const mode of ["slip","yield","south"]) {
     const [x,y,z]=palmVistas[mode].eye;
     const [,h,c]=samplePalm(mode==="south"?crossing.lowJoin:crossing.low,x);
     assert.ok(Math.abs(z-c)<.15 && y-h>2 && y-h<2.6,mode);
@@ -78,10 +78,17 @@ test("The eastbound cameras frame the split, yield and full bike crossing at roa
     show(6900,14,14688.32);
     show(...samplePalm(cycle.route,6912));
   }
-  const side=frame("bank");
-  for(const x of [6860,6900]) {
-    const [,y,z,w]=samplePalm(crossing.flyover,x);
-    side(x,y,z+w);
+  const {eye,aim}=palmVistas.bank;
+  const [,h,c,w]=samplePalm(crossing.low,eye[0]);
+  assert.ok(eye[2]>c+w && eye[1]-h>2 && eye[1]-h<2.6);
+  assert.ok(Math.abs(eye[0]-aim[0]) < .25*(eye[2]-aim[2]),"look across the slip toward Palm");
+  for(const [mode,sign] of [["bank",1],["crown",-1]]) {
+    const side=frame(mode);
+    for(const x of [6860,6884,6894,6900]) {
+      const [,y,z,w]=samplePalm(crossing.flyover,x);
+      side(x,y,z+sign*w);
+    }
+    side(6900,14,14688.32);
   }
 });
 

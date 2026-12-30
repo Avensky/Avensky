@@ -30,12 +30,16 @@ export function supersededPalm(x:number,y:number,z:number) {
 
 export function palmEarth(x:number,y:number,z:number) {
   y=mainEarth(x,y,z);
-  // A remnant of the old high slip extends beyond the two shoulder cuts.
-  // Keep it below the actual hillside without touching uncovered ground.
-  if(x>=6880 && x<=6960 && z>=14672 && z<=14710) {
+  // Recess the former slip through the last hill section.
+  if(x>=6880 && x<=7001 && z>=14672 && z<=14710) {
     const h=elevation(approach,x,z);
     if(Number.isFinite(h)) y=Math.min(y,h-.35);
   }
+  // Beyond the hill the bank ends at Z 14685 and the west abutment
+  // ends at 14686. Keep the old sector below both gravel toes.
+  const westSeat=Math.fround(7015.635);
+  if((x>=7001 && x<=westSeat && z>=14685 && z<=14702) ||
+     (x>=westSeat && x<=7047 && z>=14675 && z<=14686)) y=Math.min(y,1.7);
   // The old high bank can still emerge between the two independent
   // shoulder cuts. Recess it under the actual planted triangles up to
   // the Palm return, including the part south of the upper tile seam.
@@ -77,7 +81,7 @@ export function palmEarth(x:number,y:number,z:number) {
     // The old ramp carried a high dirt embankment across the trail.
     // Follow the planted bank to the toe instead of clipping only a trench.
     if(rows===plan.bike && x<=7015.635 && z>=center && z<=Math.min(14712,14701+.25*(x-6935.635))) {
-      const fall=Math.max(0,Math.min(1,(z-center-2.85)/15.15));
+      const fall=Math.max(0,Math.min(1,(z-center-reach)/(18-reach)));
       y=Math.min(y,road-.38-(road-1.88)*fall);
     }
   }
