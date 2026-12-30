@@ -131,7 +131,10 @@ test("GR Supra releases and restores every part, including the plate and carried
   const pilot = pilotRoadParts(model), tick = mask => pilot.update(root, world, mask, .025);
   for (const [i, key] of Object.keys(measured).entries()) {
     const bit = 1 << (2 * i);
-    const missing = measured[key][0] + (key.endsWith("Door") ? measured[key.slice(0,-4)][0] : key === "rear" ? 2 : 0);
+    // The source fit still includes both badge islands. Hidden triangles
+    // must stay absent on the detached fascia and after a repair.
+    const hiddenBadge = key === "front" ? 40 : key === "rear" ? 74 : 0;
+    const missing = measured[key][0] - hiddenBadge + (key.endsWith("Door") ? measured[key.slice(0,-4)][0] : key === "rear" ? 2 : 0);
     tick(0); tick(bit); tick(2 * bit); tick(3 * bit);
     const dropped = world.getObjectByName("road-debris-" + key);
     assert.ok(dropped, key);

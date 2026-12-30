@@ -1,3 +1,4 @@
+import { removeCx30Marks } from "./cx30Marks.ts";
 import { smoothSkylinePaint } from "./skylineNormals.ts";
 import { removeCamaroEmblem } from "./camaroEmblem.ts";
 import { Mesh, MeshStandardMaterial, type Object3D } from "three";
@@ -47,13 +48,17 @@ export function roadMark(model: string, mesh: Mesh) {
 }
 
 export function cleanRoadMarks(root: Object3D, model: string, wheels: readonly (Object3D | null)[] = []) {
-  if (!Object.hasOwn(overlays, model) && !Object.hasOwn(hubs, model)) return;
+  if (model !== "cx30" && !Object.hasOwn(overlays, model) && !Object.hasOwn(hubs, model)) return;
   const restore: (() => void)[] = [];
   const replacements = new Map<string, MeshStandardMaterial>();
   const visit = (mesh: Object3D) => {
     if (!(mesh instanceof Mesh) || !mesh.visible) return;
     if (model === "skyline34") {
       const undo = smoothSkylinePaint(mesh);
+      if (undo) restore.push(undo);
+    }
+    if (model === "cx30") {
+      const undo = removeCx30Marks(mesh);
       if (undo) restore.push(undo);
     }
     if (model === "camaro") {
