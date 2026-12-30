@@ -2,6 +2,12 @@ use super::*;
 use crate::social::garage::{GarageLayout, SavedGarage};
 
 impl Server {
+    pub(super) fn full_garage(&self, player: &str, profile: &Profile) -> bool {
+        self.staff.permissions(profile).game_master ||
+            (self.private_staging && profile.account.is_some() &&
+             self.accounts.as_ref().is_some_and(|access| access.garage_reviewer(player, &profile.id)))
+    }
+
     /// Unlock a kit for one chassis on the selected career. Installation and
     /// previews never spend AVB. The operations lock also serializes job payouts.
     pub(super) async fn buy_garage_suspension(
@@ -21,8 +27,8 @@ impl Server {
         {
             return Err("Select this character on your registered account first.".into());
         }
-        if self.staff.permissions(profile).game_master {
-            return Err("Game masters can test suspension without spending AVB.".into());
+        if self.full_garage(player, profile) {
+            return Err("Developer previews never spend AVB.".into());
         }
         let p = &profile.progression;
         if !p.garage_vehicles().contains(vehicle) {

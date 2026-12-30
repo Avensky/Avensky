@@ -130,6 +130,8 @@ test('vehicle browsing keeps cached references until the matching model is visib
     await garage(['brz']);
     assert.deepEqual(vehicles(),['brz']);
     assert.equal(reference()?.dataset.vehicleReference,'brz','a stale selection cannot show an unowned car');
+    await act(async()=>social.setState(s=>({view:{...s.view,full_garage:true}})));
+    assert.ok(vehicles().includes('camaro'),'verified staging reviewers have full access without game master permissions');
     await garage(['brz'],true);
     assert.ok(vehicles().includes('camaro'),'developers can review the full fleet');
     await click('[data-hero="brz"]');

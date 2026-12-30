@@ -388,7 +388,7 @@ impl Server {
                     return Err("Your appearance changed. Review this build again.".into());
                 }
                 if (self.player_accounts_enabled() || profile.account.is_some())
-                    && !self.staff.permissions(profile).game_master
+                    && !self.full_garage(player, profile)
                     && !profile.progression.garage_vehicles().contains(selected.vehicle) {
                     return Err("Earn this vehicle before saving a build.".into());
                 }

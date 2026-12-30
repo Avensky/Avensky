@@ -79,6 +79,7 @@ export type SocialView = {
   garage_world_id?: number | null;
   main_world_id?: number | null;
   roster?: VehicleDriver[];
+  full_garage?: boolean;
   permissions?: { game_master: boolean; edit_characters: boolean; edit_main_world: boolean };
   profile: PlayerProfile;
   alpha?: AlphaView;

@@ -4,7 +4,7 @@ import type { VehicleEntry } from "../alpha/vehicleDirectory";
 // Never treat skins, favorites, the currently previewed car or device presets as a title.
 const awaitingCareer = ["brz"];
 export function garageVehicles(state: { view: SocialView | null; registeredProfile: boolean }) {
-  if (state.view?.permissions?.game_master === true) return undefined;
+  if (state.view?.full_garage === true || state.view?.permissions?.game_master === true) return undefined;
   return state.view?.profile.progression?.garage_vehicles ?? (state.registeredProfile ? awaitingCareer : undefined);
 }
 

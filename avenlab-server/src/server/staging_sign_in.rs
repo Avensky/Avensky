@@ -159,6 +159,21 @@ impl Server {
         Ok(json!({}))
     }
 
+    // Called once per authenticated attachment. A missing role or an older
+    // portal schema leaves the standard earned garage in effect.
+    async fn portal_garage_admin(&self, profile: &str, session: &str) -> bool {
+        if !self.private_staging { return false; }
+        let path = self.path.with_extension("sqlite3");
+        let (profile, session) = (profile.to_owned(), session.to_owned());
+        tokio::task::spawn_blocking(move || -> rusqlite::Result<bool> {
+            let db = rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+            db.busy_timeout(std::time::Duration::from_secs(2))?;
+            db.query_row("SELECT EXISTS(SELECT 1 FROM game_profiles g JOIN testers t USING(email)
+                JOIN sessions s USING(email) WHERE g.profile_id=?1 AND s.digest=?2 AND s.expires>?3
+                AND t.admin=1 AND t.revoked=0)", rusqlite::params![profile, session, timestamp()], |row| row.get(0))
+        }).await.is_ok_and(|r| matches!(r, Ok(true)))
+    }
+
     async fn portal_sessions(
         &self,
         profiles: Vec<String>,
@@ -352,11 +367,15 @@ impl Server {
             digest
         };
         self.record_staging_visit(profile).await.map_err(|_| CloseReason::Transport)?;
+        let reviewer = self.portal_garage_admin(profile, &owned_digest).await;
         {
             let mut clients = self.connections.lock().await;
             let client = clients.get_mut(player).ok_or(CloseReason::Transport)?;
             client.profile_id = Some(profile.to_owned());
             client.staging_session = Some(owned_digest);
+            if let Some(access) = &self.accounts {
+                access.set_garage_reviewer(player, reviewer.then_some(profile));
+            }
         }
         self.restore_reservation(player, profile).await;
         Ok(())

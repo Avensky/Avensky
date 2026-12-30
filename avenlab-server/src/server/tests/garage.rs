@@ -1,6 +1,54 @@
 use super::*;
 
 #[tokio::test]
+async fn private_portal_admin_can_review_the_fleet_but_never_spend_or_grant_titles() {
+    let mut s = server(2, 6);
+    s.private_staging = true;
+    s.accounts = Some(AccountAccess::default());
+    let registered = s.staging_account(&json!({"action":"register","name":"Review Driver",
+        "login":"garage-reviewer","password":"a test-only garage passphrase"})).await.unwrap();
+    let profile = registered["profile_id"].as_str().unwrap();
+    let db = portal_fixture(&s, profile);
+    db.execute_batch("ALTER TABLE testers ADD COLUMN admin INTEGER NOT NULL DEFAULT 0;
+        UPDATE testers SET admin=1 WHERE email='tester';").unwrap();
+    let session = "b".repeat(64);
+    let expiry = timestamp() + 600;
+    db.execute("INSERT INTO sessions VALUES(?1,'tester',?2,2)", rusqlite::params![session,expiry]).unwrap();
+    let (driver, view, _messages) = test_socket(&s).await;
+    s.attach_staging_profile(&driver, profile, crate::net::staging_now_ms(), expiry, Some(&session)).await.unwrap();
+    let saved = s.handle(&driver, json!({"action":"character_create","name":"Test Driver",
+        "style":"street","body":"male"})).await.unwrap();
+    s.publish_for(Some(&driver)).await;
+    let received: Value = serde_json::from_str(view.borrow().as_ref().unwrap()).unwrap();
+    assert_eq!(received["data"]["full_garage"], true);
+    assert_eq!(received["data"]["permissions"]["game_master"], false);
+    let slot = &saved["profile"]["active_character_id"];
+    let save = json!({"action":"hero_loadout_save","hero":"enforcer","appearance":{"body":"#123456"},
+        "character_slot_id":slot});
+    s.handle(&driver, save.clone()).await.unwrap();
+    let buy = json!({"action":"garage_suspension_buy","character_slot_id":slot,"vehicle":"brz",
+        "kit":"springs","price":450,"garage_revision":0,"confirm":true});
+    assert!(s.handle(&driver, buy).await.unwrap_err().contains("Developer"));
+    {
+        let data = s.data.lock().await;
+        let current = data.profile(profile).unwrap();
+        assert_eq!(json!(current.progression.garage_vehicles()), json!(["brz"]));
+        assert!(!s.full_garage("other-socket", current));
+        s.private_staging = false;
+        assert!(!s.full_garage(&driver, current));
+        s.private_staging = true;
+    }
+    s.disconnect_locked(&driver).await;
+    assert!(!s.accounts.as_ref().unwrap().garage_reviewer(&driver,profile));
+    db.execute("UPDATE testers SET admin=0", []).unwrap();
+    let (ordinary, _, _rx) = test_socket(&s).await;
+    s.attach_staging_profile(&ordinary, profile, crate::net::staging_now_ms(), expiry, Some(&session)).await.unwrap();
+    assert!(s.handle(&ordinary, save).await.is_err());
+    drop(db);
+    cleanup(s).await;
+}
+
+#[tokio::test]
 async fn garage_access_follows_the_active_career_and_server_permissions() {
     let mut s = server(1, 4);
     s.accounts = Some(AccountAccess::default());

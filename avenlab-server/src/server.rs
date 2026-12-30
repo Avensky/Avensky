@@ -259,6 +259,7 @@ impl Server {
     }
     // Replacements must checkpoint/remove the old socket and restore its lease atomically.
     async fn disconnect_locked(&self, player: &str) {
+        if let Some(access) = &self.accounts { access.set_garage_reviewer(player, None); }
         {
             let mut clients = self.connections.lock().await;
             let Some(client) = clients.get(player) else { return; };
