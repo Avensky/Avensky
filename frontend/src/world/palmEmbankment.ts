@@ -8,7 +8,7 @@ type Layer = { layer: number; geometry: BufferGeometry };
 const plan = source as typeof source & { low: number[][]; lowJoin: number[][]; flyover: number[][] };
 const hillEnd = north.grid[north.grid.length-1][0][0];
 const innerStart = plan.lowJoin.find(row=>row[0]>=hillEnd)?.[0] ?? hillEnd;
-const gravel = 7, grass = 19, steel = 8, post = 20;
+const gravel = 7, sand = 10, steel = 8, post = 20;
 const unit = (v: number) => Math.min(1, Math.max(0,v));
 const mix = (a: P, b: P, t: number): P =>
   [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
@@ -78,8 +78,8 @@ export function palmEmbankment(): Layer[] {
       if (side<0 && (b.x<=6800 || (a.x>=6820 && b.x<=innerStart) || a.z>=14820)) continue;
       if (side>0 && a.x>=6780 && b.x<=cycle.crossing[1]) continue;
       quad(gravel,a.edge,b.edge,b.shoulder,a.shoulder);
-      quad(grass,a.shoulder,b.shoulder,b.bank,a.bank);
-      quad(grass,a.bank,b.bank,b.toe,a.toe);
+      quad(sand,a.shoulder,b.shoulder,b.bank,a.bank);
+      quad(sand,a.bank,b.bank,b.toe,a.toe);
       if (!a.rail && !b.rail) continue;
 
       // Low galvanized W-beam with returned ends and individual posts.

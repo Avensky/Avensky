@@ -46,10 +46,9 @@ export function palmNorthGarden() {
   for (let i=1; i<ridge.length; ++i) {
     const a=ridge[i-1], b=ridge[i];
     for (let j=0; j<10; ++j) {
-      // Under the span the median strip becomes part of the planted bank.
-      // Extend the gravel across it so a green stripe cannot bisect a bed.
-      const median=(j===4 || j===5) && a[0][0]>=cycle.rejoin[0];
-      const hue=j===0 || j===9 ? gravel : median ? sage : sand;
+      // Carry the soil to the crest on both sides of the trail. The
+      // flowering shrubs below supply the color on the exposed bank.
+      const hue=j===0 || j===9 ? gravel : sand;
       // The flat seat coincides with the structural soffit. Only one
       // surface should be visible there, even when viewed from below.
       if (b[0][0]>6860 || j<2 || j>=8) quad(hue,a[j],a[j+1],b[j+1],b[j]);
@@ -378,6 +377,17 @@ export function palmNorthGarden() {
     const inside=(u:number,d:number)=>hillPoint(u,samplePalm(slip,u)[2]-d);
     agave(inside(x,1.08),.44+.09*(i%3));
     bush(inside(x+.76,2.62+.19*(i%2)),.67+.06*(i%3),i%4!==2);
+  }
+  // Low groups follow the slope beyond the crossing. The central group
+  // ends below the rising soffit, clear of the second column.
+  for (const [x,z] of [[6933,14690],[6936,14696],[6941,14693],[6944,14700]]) {
+    bush(hillPoint(x,z),.92,true);
+    bush(hillPoint(x+1.32,z-.61),.74,random()<.6);
+    agave(hillPoint(x-.67,z+1.43),.57);
+    for(let i=0;i<5;i++) {
+      const rock=hillPoint(x-1.4+.57*i,z-1.18-.39*random());
+      mound(rock,.17+.21*random(),.18,gravel,sand);
+    }
   }
   return finish();
 }
