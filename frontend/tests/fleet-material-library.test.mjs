@@ -1,3 +1,7 @@
+import "./wrecker-bar.mjs";
+import "./wrecker-lamps.mjs";
+import "./wrecker-paint.mjs";
+import "./wrecker-bumper.mjs";
 import "./sierra-surfaces.test.mjs";
 import "./baja-panels.test.mjs";
 import "./baja-surfaces.test.mjs";

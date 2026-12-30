@@ -1,3 +1,7 @@
+import { fitWreckerPaint } from "../../vehicles/tools/wreckerPaint";
+import { fitWreckerBumper } from "../../vehicles/tools/wreckerBumper";
+import { fitWreckerLamps } from "../../vehicles/tools/wreckerLamps";
+import { mountRecoveryBar } from "../../vehicles/tools/wreckerBar";
 import truckPreviews from "../../../scripts/staging-truck-previews.json" with { type: "json" };
 import { bajaDetail, isTrophyTruck, trophyFit } from "../../vehicles/tacomaBaja";
 import { suspensionRig } from "./suspensionRig";
@@ -151,15 +155,28 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
       restore?.();
     };
   }, [display, vehicle.id, invalidate]);
+  const amber = useRef<ReturnType<typeof mountRecoveryBar>>(undefined);
   useLayoutEffect(() => {
     const restoreSurfaces = !illustrated && vehicle.motion === "ground"
       ? prepareTrialSurfaces(vehicle.id, display.model) : undefined;
     const restoreAlloy = !illustrated ? garageAlloy(display.model,vehicle,road && road.kind!=="Motorcycle" ? cabin.current : undefined) : undefined;
+    const red = !illustrated && vehicle.id === "review-w09-wrecker";
+    const recovery = red || (!illustrated && vehicle.id === "review-w09-trx-recovery");
+    const paint = recovery ? fitWreckerPaint(display.model) : undefined;
+    const bumper = red ? fitWreckerBumper(display.model) : undefined;
+    const headlights = red ? fitWreckerLamps(display.model) : undefined;
+    const bar = recovery ? mountRecoveryBar(display.model) : undefined;
+    amber.current = bar;
     const restoreLighting = prepareGaragePointLights(display.model, "vehicle");
     const restoreProjection = hologram ? projectShowroomModel(display.model) : undefined;
     return () => {
       restoreProjection?.();
       restoreLighting();
+      amber.current = undefined;
+      bar?.dispose();
+      headlights?.();
+      bumper?.();
+      paint?.();
       restoreAlloy?.();
       restoreSurfaces?.();
     };
@@ -218,6 +235,11 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   useFrame(({clock}, delta)=>{
     if (suspension.current?.step(delta)) invalidate();
     patrol.current?.update(clock.elapsedTime,painted,steadyPatrolLights());
+    if (amber.current && painted) {
+      const steady = steadyPatrolLights();
+      amber.current.update(clock.elapsedTime, steady);
+      if (!steady) invalidate();
+    }
   });
   const bottleStyle = useKits(s => s[vehicle.id]?.style);
   const layout = useCabinLayout(s => s[vehicle.id]);

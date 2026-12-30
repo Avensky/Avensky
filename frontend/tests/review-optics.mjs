@@ -209,3 +209,64 @@ test("Torrey separates front buckets and covers, fits only the two projectors an
   assert.equal(cover.geometry, g);
   reset();
 });
+
+test("STI front and rear covers render a single wall and leave the optical chambers distinct", () => {
+  const root = new Group();
+  const glass = new MeshStandardMaterial({ name: "Brake Light Glass", side: DoubleSide });
+  const front = piece("Front_Lights", new MeshStandardMaterial({name:"White Glass"}),796,4752);
+  const tail = piece("Rear_Lights",glass,1844,11040);
+  const stop = piece("Rear_Window_Light_Cover",glass,352,528);
+  const red = piece("Rear_Light_Cover",new MeshStandardMaterial({ name:"Rear light lens" }),836,4992);
+  const spare = piece("changed",glass,1844,11043);
+  const black = new MeshStandardMaterial({name:"Front Light Backdrop",color:0x090909});
+  const bowl = piece("projector",black,2860,16896), housing=piece("housing",black,1428,8544);
+  const high = piece("high", new MeshStandardMaterial({name:"Rear Window Lights.001",emissiveIntensity:35}),5576,24576);
+  root.add(front,tail,stop,red,spare,bowl,housing,high);
+  const originals = root.children.map(x=>x.material);
+  const dispose = prepareTrialSurfaces("review-wrx-sti-sti", root);
+  for (const draw of [front,tail,stop]) {
+    assert.equal(draw.material.side,FrontSide);
+    assert.ok(draw.material.transparent && !draw.material.depthWrite && draw.material.userData.opticalCover);
+    assert.equal(draw.material.opacity,.055);
+  }
+  assert.equal(high.material.emissiveIntensity,0);
+  assert.ok(!red.material.transparent && red.material.depthWrite && red.material.side === FrontSide);
+  assert.ok(red.material.color.r > 6*red.material.color.g);
+  assert.notEqual(bowl.material, black);
+  assert.equal(housing.material,black);
+  assert.equal(spare.material,glass);
+  dispose();
+  root.children.forEach((x,i)=>assert.equal(x.material,originals[i]));
+});
+
+test("STI high stop uses only its rear cap and cannot take the main lamps down", () => {
+  const root = new Group();
+  function pair(name, v, n, left, right, bottom, top, back, front) {
+    const part = piece(name, new MeshStandardMaterial({name}), v, n);
+    const p = part.geometry.attributes.position;
+    for (let i=0; i<v; i++) p.setXYZ(i, left,bottom,back);
+    for (const [offset,x] of [[0,left],[3,right]]) {
+      p.setXYZ(offset,x,bottom,back);
+      p.setXYZ(offset+1,x,top,front);
+      p.setXYZ(offset+2,x*.95,bottom,back);
+    }
+    for (let i=0; i<n; i++) part.geometry.index.setX(i, i%6);
+    root.add(part);
+    return part;
+  }
+  pair("Light Bulb",140,576,-.7533,.7603,.7279,.7822,2.0404,2.0438);
+  pair("Bright Lights.001",812,3072,-.6712,.6813,.9614,1.0973,-2.2257,-2.1454);
+  const cap = pair("Brake Light Glass",352,528,-.0915,.0977,1.2537,1.2953,-1.7129,-1.708);
+  const index = cap.geometry.index;
+  for (let i=192; i<384; i+=3) index.setXYZ(i,0,1,3);
+  const run = () => measureReviewLamps("review-wrx-sti-sti",root);
+  const lit = run();
+  assert.equal(lit.headlights,192);
+  assert.equal(lit.brakes,1088);
+  const roles = lit.geometry.getAttribute("lensRole");
+  assert.equal([...lit.geometry.index.array].filter(i => roles.getX(i) === 5).length,192);
+  index.setXYZ(192,0,3,1);
+  assert.equal(run().brakes,1024);
+  root.remove(cap);
+  assert.equal(run().brakes,1024);
+});
