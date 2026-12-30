@@ -1,3 +1,4 @@
+import trucks from '../scripts/staging-truck-previews.json' with {type:'json'};
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createServer} from 'vite';
@@ -98,4 +99,22 @@ test('private paint is reversible and leaves shared factory materials and glass 
     reset();
     assert.equal(painted.material,body);
   }
+});
+
+test('workshop trucks require a released model and never become a network spawn', async t => {
+  const paths = collectApprovedPrivateAssets([trucks]);
+  const {assets} = stagingRelease();
+  for (const row of trucks) assert.deepEqual(assets[row.url], paths[row.url]);
+  const vite = await createServer({configFile:false, server:{middlewareMode:true,watch:null,hmr:false,ws:false},
+    optimizeDeps:{noDiscovery:true,include:[]}, define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id:'trucks',paths})}});
+  t.after(()=>vite.close());
+  const {installedPreviews} = await vite.ssrLoadModule('/src/game/heroes/normalizedFleet.ts');
+  const {availableFleet} = await vite.ssrLoadModule('/src/game/social/stagingFleet.ts');
+  const rows = installedPreviews();
+  assert.equal(rows.length, 5);
+  assert.equal(new Set(rows.map(row=>row.id)).size, 5);
+  assert.ok(rows.every(row => row.access==='preview' && row.category==='trucks' && paths[row.craft.url]));
+  assert.equal(availableFleet().length, 0);
+  delete paths[trucks[0].url];
+  assert.equal((await review(t,paths)).installedPreviews().length, 4);
 });
