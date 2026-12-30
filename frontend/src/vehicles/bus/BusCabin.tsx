@@ -44,7 +44,7 @@ export function BusCabin({ preview = false, riders = [], count = 0, driver }: Pr
     })}
     {(preview || near) && guests.map((spot, index) =>
       <group key={index} position={spot.position} name="city-bus-guest">
-        <HubCharacter heroOnly actorId={`city-bus-guest-${index}`} look={heroVariant(preview ? index : index + 1)}
+        <HubCharacter heroOnly garageSubject={preview} actorId={`city-bus-guest-${index}`} look={heroVariant(preview ? index : index + 1)}
           bus={spot} readActor={noWalkingActor} />
       </group>)}
   </group>;

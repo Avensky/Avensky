@@ -89,6 +89,7 @@ test("garage and practice passengers request full hero variants and leave no peo
   assert.equal(new Set(cast.map(p => JSON.stringify(p.look.appearance))).size, 5);
   cast.forEach((p, i) => {
     assert.equal(p.heroOnly, true);
+    assert.equal(p.garageSubject, true);
     assert.equal(p.look, heroVariant(i));
     assert.ok(!p.allowLocalAssetFiles);
   });
@@ -99,6 +100,7 @@ test("garage and practice passengers request full hero variants and leave no peo
   requests.clear();
   await act(async () => { root.render(createElement(BusCabin, { count: 7 })); });
   assert.equal(requests.size, 7);
+  for (const p of requests.values()) assert.equal(p.garageSubject, false);
   scene.traverse(part => { if (part.isMesh) assert.equal(part, handles); });
   camera.position.z = 70;
   await act(async () => advance(1, false));
@@ -122,7 +124,8 @@ test("both leased hero rigs stay on the moving deck, grip the rail or wheel and 
       spotRoot.add(hero);
       const at = name => spotRoot.worldToLocal(hero.getObjectByName(name).getWorldPosition(new Vector3()));
       const poses = layout.standingSpots.flatMap((standing, i) => [layout.busSpot(i, false), standing]);
-      for (const spot of [...poses, layout.busDriverSpot]) {
+      for (const scale of [1, .64]) for (const spot of [...poses, layout.busDriverSpot]) {
+        hull.scale.setScalar(scale);
         spotRoot.position.fromArray(spot.position);
         const ankle = at("foot_l").y;
         const rig = prepareBusHero(hero, spot);
