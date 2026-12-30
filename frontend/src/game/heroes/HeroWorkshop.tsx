@@ -1,3 +1,5 @@
+import { placeInBay, useProjectedVehicle } from "../preview/garageProjection";
+import { deliveryModels } from "../hub/longbed";
 import { TireControls } from "./TireControls";
 import { RideControls } from "./RideControls";
 import { SuspensionShop } from "./SuspensionShop";
@@ -156,11 +158,13 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
    (tab.id!=="concepts"&&workshopResults(personal,tab.id as VehicleFilter,initialCatalogPosition(null,"all",personal)).results.length>0)),[personal]);
  // A disconnected review can suggest a catalog selection, never a launch or main car change.
  const audit=!!reviewHero&&typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("camera-audit")==="1";
+ const bay=useProjectedVehicle();
  const [requested]=useState(()=>stationEntry&&!reviewHero&&typeof window!=="undefined"
-  ?vehicleEntry(new URLSearchParams(window.location.search).get("garage-vehicle")):undefined);
+  ?vehicleEntry(new URLSearchParams(window.location.search).get("garage-vehicle")??bay?.id):undefined);
  useEffect(()=>{
   if(!requested)return;
   const url=new URL(window.location.href);
+  if(!url.searchParams.has("garage-vehicle"))return;
   url.searchParams.delete("garage-vehicle");
   window.history.replaceState(window.history.state,"",url);
  },[requested]);
@@ -471,7 +475,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
    </button>)}
   </div>
  </div>;
- const driveOut=async()=>{
+ const driveOut=async(project=false)=>{
   if(launchPending.current||!owner||reviewHero||!connected||!selectedEntry||shopOpen||
     (trial?referenceOnly||!trialWorld||!hasFleetTrial(trial.id):!heroDrive||!profileReady))return;
   launchPending.current=true;setLaunching(true);setLaunchError("");
@@ -485,7 +489,10 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   };
   try{
    if(!await queue.flush()||!current())return;
-   if(trial)await launchGarageFleet(trial.id,current);
+   if(project){
+    if(!placeInBay(selectedEntry.id,trial))throw Error("That vehicle is no longer available for this bay.");
+    useUIStore.getState().setScreen("main");
+   }else if(trial)await launchGarageFleet(trial.id,current);
    else driveGarageHero(selectedEntry.id);
   }catch(error){if(mounted())setLaunchError(error instanceof Error?error.message:"Could not launch this vehicle.");}
   finally{launchPending.current=false;if(mounted())setLaunching(false);}
@@ -749,6 +756,10 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
         onPress={()=>usePreferencesStore.getState().toggleFavorite(favoriteId)}>
        <span aria-hidden="true">{favorite?"★":"☆"}</span>{favorite?"Favorited":"Favorite"}
       </GameButton>}
+      {stationEntry&&!reviewHero&&canLaunch&&selectedEntry.id!==bay?.id&&
+       (trial?trialWorld?.regional_garage_fleet&&deliveryModels.has(trial.id):systems==="road")&&
+       <button type="button" className="menu-control" data-project-vehicle={selectedEntry.id}
+        onClick={()=>void driveOut(true)}>Place in bay</button>}
       {reviewHero&&!audit?<button type="button" className="menu-control vehicle-drive" data-open-garage={selectedEntry.id}
        title="Open the game and select Vehicle to continue" onClick={()=>window.location.assign("/?garage-vehicle="+encodeURIComponent(selectedEntry.id))}>Open in Garage</button>
        :(trial||systems==="road")&&<button type="button" className="menu-control vehicle-drive"

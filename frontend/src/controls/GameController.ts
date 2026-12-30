@@ -450,9 +450,12 @@ export function GameController() {
           } else if (ui.screen === "welcome")
             navigationSticks = !readRosterSticks(axis(pad.axes[0], deadzone), axis(pad.axes[1], deadzone), turn, now);
           else {
-            readRosterSticks(0, 0, turn, now);
             const walking = !textOwnsPreview && !ui.mainWorldJoining && !ui.isModeLoading &&
-              setWalkInput("stick", axis(pad.axes[0], deadzone), axis(pad.axes[1], deadzone));
+              setWalkInput("stick", axis(pad.axes[0], deadzone), axis(pad.axes[1], deadzone), pressed(10));
+            // The walking character owns the left stick. Look with the right
+            // stick in both axes, while D-pad stations remain independent.
+            if (walking) readRosterSticks(-turn, axis(pad.axes[3], deadzone), 0, now);
+            else readRosterSticks(0, 0, turn, now);
             if (!walking) setWalkInput("stick", 0, 0);
             navigationSticks = walking ? false : "stations";
           }

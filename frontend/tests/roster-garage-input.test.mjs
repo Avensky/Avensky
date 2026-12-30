@@ -430,8 +430,8 @@ test("only the initial hit chooses the actor and UI presses are ignored", () => 
   root.dataset.garageReady = "true";
   root.setPointerCapture = root.releasePointerCapture = () => {};
   root.hasPointerCapture = () => true;
-  const pointer = (type, x, target = surface) => target.dispatchEvent(new window.PointerEvent(type, {
-    pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, clientX: x, bubbles: true, cancelable: true,
+  const pointer = (type, x, target = surface, id = 1) => target.dispatchEvent(new window.PointerEvent(type, {
+    pointerId: id, pointerType: "touch", isPrimary: id === 1, button: 0, clientX: x, bubbles: true, cancelable: true,
   }));
   let hitCount = 0, turn = 0;
   const actor = { hit: x => { hitCount++; return x < 100; }, turn: angle => { turn += angle; } };
@@ -465,6 +465,13 @@ test("only the initial hit chooses the actor and UI presses are ignored", () => 
     pointer("pointermove", 120);
     pointer("pointerup", 120);
     assert.ok(motion.targetYaw < previous && motion.targetYaw > 2 * Math.PI, "reversing crosses no artificial seam");
+    const original = motion.targetYaw;
+    motion.onFoot = true;
+    for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+      pointer(type, type === "pointerdown" ? 60 : 160, surface, 2);
+    }
+    assert.ok(motion.targetYaw > original, "the second thumb orbits while walking");
+    assert.ok(Math.abs(turn - .8) < 1e-10, "the second thumb leaves actor facing to movement");
   } finally {
     controls.abort();
     dom.window.close();

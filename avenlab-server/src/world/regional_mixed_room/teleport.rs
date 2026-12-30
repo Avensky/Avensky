@@ -66,7 +66,10 @@ impl MixedRoom {
         } else {
             sites().into_iter().find(|s| s.0 == point).map(|s| s.2)
         }.ok_or("Unknown Palm Avenue point.")?;
-        self.load_destination(w, id, grid)
+        let pose = self.load_destination(w, id, grid)?;
+        self.previous.remove(id);
+        self.supported.remove(id);
+        Ok(pose)
     }
 
     fn load_destination(
@@ -86,10 +89,53 @@ impl MixedRoom {
             }
             return Err("No clear four-wheel landing at this point.".into());
         };
-        self.previous.remove(id);
-        self.supported.remove(id);
         Ok(pose)
     }
+
+    // A longbed uses more space than the car. Check the road along the
+    // whole approach, the cab and bed height, and the two tire tracks.
+    pub(crate) fn delivery_lane(&mut self, w:&mut PhysicsWorld, drop:[f32;3], yaw:f32) -> Result<f32> {
+        let (sin, cos) = yaw.sin_cos();
+        let [x, ground, z] = drop;
+        let mut wanted = self.active.clone();
+        for offset in [-9., -4., 1., 6., 11., 16.] {
+            wanted.extend(pages(x+offset*sin, z+offset*cos, 0., 0.).ok_or("No delivery lane here.")?);
+        }
+        self.swap(w, &wanted).map_err(|_| "This road is too short for a longbed.")?;
+        let clear = "No clear longbed route at this stop. Try another point.";
+        let height = |along:f32, side:f32, y:f32| {
+            let ray = Ray::new(point![x+along*sin+side*cos,y+1.,z+along*cos-side*sin],-Vector::y());
+            let (handle, hit) = w.query_pipeline.cast_ray_and_get_normal(
+                &w.bodies, &w.colliders, &ray, 2., true, QueryFilter::only_fixed().exclude_sensors())?;
+            (native_pavement(&w.colliders[handle]) && hit.normal.y >= 0.94 && hit.time_of_impact > 0.01)
+                .then_some(ray.origin.y - hit.time_of_impact)
+        };
+        let grade = (height(8.,0.,ground).ok_or(clear)? - ground)/8.;
+        for i in -9..=17 {
+            let along = i as f32;
+            let y = ground + along * grade;
+            for side in [0.,-1.1,1.1] {
+                if (height(along,side,y).ok_or(clear)?-y).abs() > 0.27 { return Err(clear.into()); }
+            }
+            let at = Isometry::new(vector![x+along*sin,y+2.16,z+along*cos],Vector::y()*yaw);
+            if w.query_pipeline.intersection_with_shape(
+                &w.bodies,&w.colliders,&at,&Cuboid::new(vector![2.,1.8,0.55]),
+                QueryFilter::default().exclude_sensors(),
+            ).is_some() {
+                return Err(clear.into());
+            }
+        }
+        Ok(grade)
+    }
+}
+
+pub(crate) fn drop_pose(w:&PhysicsWorld, id:&str, pose:Isometry<f32>) -> ([f32;3],f32) {
+    let config = w.vehicles[id].config;
+    let clearance = config.nominal_chassis_y(0.).max(0.05 - config.chassis_floor_y());
+    let p = pose.translation.vector;
+    let forward = pose.rotation * Vector::z();
+    let ground = p.y - clearance / (pose.rotation * Vector::y()).y;
+    ([p.x,ground,p.z],forward.x.atan2(forward.z))
 }
 
 fn supported_pose(w: &PhysicsWorld, id: &str, [x, hint, z, yaw]: [f32; 4]) -> Option<Isometry<f32>> {

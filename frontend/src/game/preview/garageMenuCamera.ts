@@ -1,6 +1,6 @@
 import { MathUtils, Vector3, type Box3, type PerspectiveCamera } from "three";
 import type { GarageWalker } from "./garageWalkInput";
-import { GARAGE_FLOOR_BOUNDS } from "./garageServiceLayout.ts";
+import { garageSightline } from "./garageWalk.ts";
 import type { GarageEntryShot } from "./LiveGarage";
 import { garageOrbitDirection, garageOrbitDistance, placeGarageOrbit } from "./garageCameraTravel.ts";
 import { GARAGE_MENU_LANDMARKS, type GarageMenuStation } from "./garageMenuLandmarks.ts";
@@ -20,15 +20,23 @@ export function garageMenuCamera(station: GarageMenuStation, anchor: readonly [n
   const actor = new Vector3(0, .88, 0), target = new Vector3();
   const actorRay = new Vector3(), stationRay = new Vector3();
   let distance = 2.57, heading = 2.94, elevation = .17, stationWeight = .5;
+  // Scene changes reset orbit deltas. A fresh shot starts at the last
+  // bearing and elevation the player chose in this room.
+  const startHeading = walker?.following ? walker.heading : undefined;
+  const startElevation = walker?.elevation ?? .32;
 
   function orbit(camera: PerspectiveCamera, yaw: number, pitch: number, bounds?: Box3) {
     if (walker?.following) {
       target.set(walker.x, .96, walker.z);
-      const ray = garageOrbitDirection(actorRay, walker.heading - yaw, MathUtils.clamp(.32 + pitch, .12, .92));
-      camera.position.copy(target).addScaledVector(ray, 3.5);
-      const room = GARAGE_FLOOR_BOUNDS;
-      camera.position.x = MathUtils.clamp(camera.position.x, room.minX + .13, room.maxX - .13);
-      camera.position.z = MathUtils.clamp(camera.position.z, room.minZ + .13, room.maxZ - .22);
+      const bearing = (startHeading ?? walker.heading) - yaw;
+      const tilt = MathUtils.clamp(startElevation + pitch, .12, .92);
+      if (startHeading !== undefined) {
+        walker.heading = bearing;
+        walker.elevation = tilt;
+      }
+      const ray = garageOrbitDirection(actorRay, bearing, tilt);
+      const length = garageSightline(walker, ray.x, ray.z, 3.5, walker.obstacles);
+      camera.position.copy(target).addScaledVector(ray, length);
       const trail = Math.hypot(camera.position.x - target.x, camera.position.z - target.z);
       camera.position.y = Math.max(camera.position.y, 3.15 - .25 * trail);
       if (bounds) camera.position.clamp(bounds.min, bounds.max);

@@ -3,6 +3,9 @@ import {
   type GarageParkingObstacle, type GarageRoomLayout,
 } from "./garageServiceLayout.ts";
 
+import type { GarageMenuStation, garageWalkLandmarks } from "./garageMenuLandmarks.ts";
+
+export type GarageReach = GarageMenuStation | "drive" | null;
 export type WalkPose = { x: number; z: number; yaw: number };
 const radius = .28;
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(n, high));
@@ -78,9 +81,26 @@ export function advanceGarageWalk(pose: WalkPose, deltaX: number, deltaZ: number
 // this controller, so following the actor does not re-render the menu each frame.
 export function newGarageWalker(yaw: number, owner: string) {
   return {
-    x: 0, z: 0, yaw, owner, heading: 2.94, following: false, moving: false, distance: 0, near: -1,
+    x: 0, z: 0, yaw, owner, heading: 2.94, elevation: .32, returnToCar: false,
+    following: false, moving: false, running: false, distance: 0, near: -1,
+    obstacles: [] as readonly GarageParkingObstacle[],
+    enterRoom(obstacles: readonly GarageParkingObstacle[], car: WalkPose, width: number) {
+      if (this.returnToCar) {
+        const side = width / 2 + .65;
+        this.x = car.x + Math.cos(car.yaw) * side;
+        this.z = car.z - Math.sin(car.yaw) * side;
+        this.yaw = car.yaw;
+        this.returnToCar = false;
+      }
+      this.obstacles = obstacles;
+      advanceGarageWalk(this, 0, 0, obstacles);
+    },
+    leaveRoom(driving: boolean) {
+      this.stop();
+      if (driving) this.returnToCar = true;
+    },
     stop(facing?: number) {
-      this.moving = false;
+      this.moving = this.running = false;
       if (facing !== undefined) this.yaw = facing;
     },
     approach(station: number) {
@@ -89,17 +109,18 @@ export function newGarageWalker(yaw: number, owner: string) {
       return station >= 0;
     },
     step(x: number, y: number, forward: { x: number; z: number }, orbitYaw: number, delta: number,
-      obstacles: readonly GarageParkingObstacle[]) {
+      obstacles: readonly GarageParkingObstacle[], sprint = false) {
       if (!this.following) {
         this.heading = Math.atan2(-forward.x, -forward.z) + orbitYaw;
         this.following = true;
       }
-      const dt = Math.min(.085, delta), step = 1.53 * dt;
+      const dt = Math.min(.085, delta), step = (sprint ? 3.55 : 1.53) * dt;
       const dx = (-forward.z * x - forward.x * y) * step;
       const dz = (forward.x * x - forward.z * y) * step;
       const beforeX = this.x, beforeZ = this.z;
       const moved = advanceGarageWalk(this, dx, dz, obstacles);
       this.moving = moved > .0001;
+      this.running = this.moving && sprint;
       this.distance += moved;
       if (this.moving) {
         const turn = Math.atan2(this.x - beforeX, this.z - beforeZ) - this.yaw;
@@ -109,3 +130,44 @@ export function newGarageWalker(yaw: number, owner: string) {
   };
 }
 export type GarageWalker = ReturnType<typeof newGarageWalker>;
+
+
+// Measure from the shell, not its origin. The interaction point remains
+// reachable from either side of a long pickup, including after parking.
+const stationIds = ["enter_world", "vehicle", "wardrobe", "world_editor"] as const;
+export function nearbyGarageAction(actor: WalkPose, landmarks: ReturnType<typeof garageWalkLandmarks>,
+  car: WalkPose, size: {width:number; length:number}): GarageReach {
+  const dx = actor.x - car.x, dz = actor.z - car.z;
+  const c = Math.cos(car.yaw), s = Math.sin(car.yaw);
+  const edge = Math.hypot(Math.max(0, Math.abs(dx*c - dz*s) - size.width/2),
+    Math.max(0, Math.abs(dx*s + dz*c) - size.length/2));
+  let action: GarageReach = edge < 1.15 ? "drive" : null;
+  let best = action ? edge + .65 : 1.85;
+  for (const id of stationIds) {
+    const target = landmarks[id];
+    const distance = Math.hypot(actor.x - target[0], actor.z - target[2]);
+    if (distance < best) { best = distance; action = id; }
+  }
+  return action;
+}
+
+// Stop the follow camera before an angled car or piece of furniture crosses
+// the sightline. Narrowing the boom preserves heading when backing into walls.
+export function garageSightline(origin: WalkPose, x: number, z: number, length: number,
+  obstacles: readonly GarageParkingObstacle[]) {
+  if (x) length = Math.min(length, ((x > 0 ? floor.maxX - .13 : floor.minX + .13) - origin.x) / x);
+  if (z) length = Math.min(length, ((z > 0 ? floor.maxZ - .22 : floor.minZ + .13) - origin.z) / z);
+  for (const box of obstacles) {
+    const dx = origin.x - box.x, dz = origin.z - box.z;
+    const c = Math.cos(box.yaw), s = Math.sin(box.yaw);
+    const u = dx*c - dz*s, v = dx*s + dz*c;
+    const du = x*c - z*s, dv = x*s + z*c;
+    const w = box.halfWidth + .09, l = box.halfLength + .09;
+    if (Math.abs(du)<1e-7 && Math.abs(u)>w || Math.abs(dv)<1e-7 && Math.abs(v)>l) continue;
+    const a = (-w-u)/(du || 1e-12), b = (w-u)/(du || 1e-12);
+    const d = (-l-v)/(dv || 1e-12), e = (l-v)/(dv || 1e-12);
+    const entry = Math.max(Math.min(a,b), Math.min(d,e));
+    if (entry > 0 && entry < length && Math.min(Math.max(a,b), Math.max(d,e)) >= entry) length = entry;
+  }
+  return Math.max(.12, length);
+}

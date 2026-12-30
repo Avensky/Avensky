@@ -4,7 +4,9 @@ import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
 import { approachBay, bodySpan, fitsGarage, initialGaragePose, moveGarageCar, rearClearOfBays } from "../src/game/preview/garageParkingPhysics.ts";
 import { GARAGE_BAY_DOORS } from "../src/game/preview/garageDoorLayout.ts";
-import { advanceGarageWalk, garageWalkObstacles, newGarageWalker } from "../src/game/preview/garageWalk.ts";
+import { advanceGarageWalk, garageWalkObstacles, newGarageWalker, nearbyGarageAction, garageSightline } from "../src/game/preview/garageWalk.ts";
+import { garageWalkLandmarks } from "../src/game/preview/garageMenuLandmarks.ts";
+import { bindWalker, roomWalker, setWalkInput } from "../src/game/preview/garageWalkInput.ts";
 import { GARAGE_FLOOR_BOUNDS, garageParkingObstacles, DEFAULT_GARAGE_LAYOUT as GARAGE_WORKSHOP } from "../src/game/preview/garageServiceLayout.ts";
 
 const coupe = { width: 2.03, length: 4.34, height: 1.24 };
@@ -170,6 +172,53 @@ test("walking respects the current layout and the live parking footprint", () =>
   assert.ok(advanceGarageWalk(p, -.5, 0, walls) > .49);
 });
 
+test("third person persists across workshops, runs on command and dismounts beside the parked truck", () => {
+  const actor = roomWalker("driver-A"), car = initialGaragePose();
+  const walls = garageWalkObstacles(GARAGE_WORKSHOP, car, pickup);
+  actor.enterRoom(walls, car, pickup.width);
+  assert.equal(actor.following, true);
+  assert.equal(nearbyGarageAction(actor, garageWalkLandmarks(GARAGE_WORKSHOP), car, pickup), null);
+  let available = false;
+  const unbind = bindWalker(() => {}, actor, () => available);
+  assert.equal(setWalkInput("stick", 1, 0), false, "unavailable rigs leave menu navigation active");
+  available = true;
+  assert.equal(setWalkInput("stick", 1, 0), true);
+  for (let i = 0; i < 60; i++) actor.step(0, -1, { x: 0, z: -1 }, 0, 1/60, walls, true);
+  assert.ok(actor.running && Math.abs(actor.distance - 3.55) < 1e-6);
+  unbind();
+  actor.leaveRoom(false);
+  const before = actor.z;
+  assert.equal(roomWalker("driver-A"), actor);
+  assert.notEqual(roomWalker("driver-B"), actor);
+  actor.enterRoom(walls, car, pickup.width);
+  assert.equal(actor.running, false);
+  assert.equal(actor.z, before);
+  actor.leaveRoom(true);
+  Object.assign(car, { x: 0, z: 2, yaw: Math.PI / 2 });
+  actor.enterRoom(walls, car, pickup.width);
+  assert.ok(Math.abs(actor.z - (car.z - pickup.width/2 - .65)) < 1e-6);
+  assert.equal(nearbyGarageAction(actor, garageWalkLandmarks(GARAGE_WORKSHOP), car, pickup), "drive");
+});
+
+test("the projector follows the tool chest and the rotated car remains accessible from every side", () => {
+  const car = { x: 0, z: 1, yaw: Math.PI / 2 };
+  const moved = { ...GARAGE_WORKSHOP, toolbox: { x: 6, z: 3, yaw: Math.PI / 2 } };
+  const points = garageWalkLandmarks(moved);
+  assert.ok(Math.abs(points.vehicle[0] - 5.94) < 1e-6);
+  assert.equal(points.vehicle[2], 3);
+  const action = (x, z) => nearbyGarageAction({ x, z, yaw: 0 }, points, car, pickup);
+  assert.equal(action(5, 3), "vehicle");
+  assert.equal(action(7.5, -.35), null, "old projector is inactive");
+  for (const side of [1, -1]) {
+    assert.equal(action(side * 3.8, 1), "drive");
+    assert.equal(action(0, 1 + side * 2.1), "drive");
+  }
+  const bounds = garageWalkObstacles(moved, car, pickup);
+  assert.equal(garageSightline({x: 0, z: -1.1}, 0, -1, 3.5, bounds), 3.5);
+  const toward = garageSightline({x: 0, z: -1.1}, 0, 1, 3.5, bounds);
+  assert.ok(toward > .7 && toward < .9, "the camera stops in front of the truck");
+});
+
 test("angled panels allow tangential travel and thin props cannot be crossed", () => {
   const h = Math.SQRT1_2;
   const p = { x: 2 * h, z: -2 * h, yaw: 0 };
@@ -213,6 +262,21 @@ test("walking follows the view, respects the walls and only highlights each stat
   assert.equal(walker.distance, distance);
 });
 
+test("reopening the garage preserves the chosen camera angle even beside a wall", async () => {
+  const { garageMenuCamera } = await import("../src/game/preview/garageMenuCamera.ts");
+  const { PerspectiveCamera, Vector3 } = await import("three");
+  const actor = roomWalker("orbit-test"), lens = new PerspectiveCamera();
+  actor.x = GARAGE_FLOOR_BOUNDS.maxX - .28;
+  const shot = garageMenuCamera("enter_world", undefined, actor);
+  shot.frame(lens, 1380, 780);
+  shot.orbit(lens, -.51, .27);
+  const forward = lens.getWorldDirection(new Vector3()).setY(0).normalize();
+  assert.ok(Math.abs(forward.x + Math.sin(.73)) < 1e-6);
+  const position = lens.position.clone();
+  garageMenuCamera("enter_world", undefined, actor).frame(lens, 1380, 780);
+  assert.ok(lens.position.distanceTo(position) < 1e-6);
+});
+
 test("both walking rigs follow ground distance and return to idle without advancing at a wall", async () => {
   const { readFile } = await import("node:fs/promises");
   const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
@@ -229,6 +293,8 @@ test("both walking rigs follow ground distance and return to idle without advanc
       scene.userData.animationRigName = name;
       const cycle = garageWalkingCycle(scene);
       assert.ok(cycle.stride > .3 && cycle.stride < 2.5);
+      const run = garageWalkingCycle(scene, true);
+      assert.ok(run.stride > cycle.stride && run.emote.id !== cycle.emote.id);
       const mixer = new AnimationMixer(scene);
       const rest = garageBreathing();
       const bake = emote => buildEmoteClips(scene, [emote])[0];
@@ -244,6 +310,11 @@ test("both walking rigs follow ground distance and return to idle without advanc
       assert.ok(first.distanceTo(second) > .04, name);
       player.update(1/60, .7);
       assert.ok(at().distanceTo(second) < 1e-5);
+      player.select(run.emote);
+      for (let i = 0; i < 12; i++) player.update(1/60, .2);
+      const running = at();
+      player.update(1/60, .7);
+      assert.ok(at().distanceTo(running) > .04, name);
       player.select(rest);
       player.update(1/60);
       assert.ok(Number.isFinite(at().length()));

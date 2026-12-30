@@ -7,7 +7,7 @@ const BLOCKED: &str = "Your last road position is blocked. Wait for traffic or r
 const NO_MARK: &str = "No nearby road position is available. Use Reset to start.";
 
 impl WorldRuntime {
-    fn bay_free_drive(&self) -> bool {
+    pub(super) fn bay_free_drive(&self) -> bool {
         self.physics.native_mixed_ground
             && self.mixed_live.is_some()
             && self.physics.active_map_id() == Some("binational_practice")

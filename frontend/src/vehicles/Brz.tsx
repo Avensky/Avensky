@@ -1,3 +1,4 @@
+import { cargoView } from "../world/longbedCargo";
 import { cleanRoadMarks } from "./tools/roadIdentity";
 import { DrivingCoast } from "./CoastExterior";
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
@@ -121,7 +122,7 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
 
     if (!id) return roadParts?.reset();
 
-    const interp = getInterpolated(id);
+    const interp = cargoView(getInterpolated(id));
     if (!interp) return roadParts?.reset();
 
     const camMode = gameState.camera;

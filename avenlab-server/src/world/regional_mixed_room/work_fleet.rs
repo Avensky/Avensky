@@ -316,6 +316,7 @@ mod tests {
         let receipt = room.installation();
         assert_eq!(receipt["palm_launch"]["id"], "palm-launch");
         assert_eq!(receipt["palm_fleet_teleport"], 1);
+        assert_eq!(receipt["palm_foot_teleport"], 1);
         let bay = w
             .active_map_definition()
             .unwrap()
@@ -340,6 +341,17 @@ mod tests {
             };
             assert!((at.x - sx).hypot(at.z - sz) < 0.02);
             let fuel = w.vehicles["driver"].powertrain.fuel_liters;
+            if model == BAJA {
+                for site in receipt["palm_teleports"].as_array().unwrap() {
+                    let point = site["id"].as_str().unwrap();
+                    let pose = room.palm_destination(&mut w, "driver", point).unwrap();
+                    let (drop, yaw) = crate::world::regional_mixed_room::drop_pose(&w, "driver", pose);
+                    let feet = crate::hub::travel::landing(&w, "driver", drop, yaw);
+                    assert!(feet.is_some_and(|feet| room.walker_ready(feet.into())), "{point} landing");
+                    room.delivery_lane(&mut w, drop, yaw).unwrap_or_else(|e| panic!("{point}: {e}"));
+                    assert!(room.before_step(&mut w));
+                }
+            }
             let target = room
                 .palm_destination(&mut w, "driver", "palm-launch")
                 .unwrap_or_else(|e| panic!("{model} travel: {e}"));
@@ -354,9 +366,35 @@ mod tests {
             }
             assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded), "{model}");
             assert!((*w.bodies[h].translation() - target.translation.vector).norm() < 0.5);
+            if crate::hub::travel::VEHICLES.contains(&model) {
+                let mut hub = crate::hub::Hub::default();
+                hub.interact("driver", None, model, 45, &mut w).unwrap();
+                assert!(hub.walking("driver"));
+                hub.interact("driver", Some("driver"), model, 46, &mut w).unwrap();
+                assert!(!hub.walking("driver"));
+            }
             eprintln!("{model}: {origin} to Palm, four tires down");
             w.despawn_vehicle_for_player("driver");
         }
+
+        // The coupé has animated doors. Its walker keeps control until the
+        // full entry sequence has finished on the installed road.
+        let grid = crossing::work_departure().unwrap();
+        room.spawn_staging_grid(&mut w, "driver", "brz", "red", grid).unwrap();
+        for _ in 0..90 {
+            crate::hub::park(&mut w, "driver");
+            assert!(room.before_step(&mut w));
+            w.step(SIMULATION_DT);
+            room.after_step(&mut w);
+        }
+        let mut hub = crate::hub::Hub::default();
+        hub.interact("driver", None, "brz", 90, &mut w).unwrap();
+        for tick in 91..=450 { hub.step(&w, tick); }
+        assert!(hub.can_travel("driver"));
+        hub.interact("driver", Some("driver"), "brz", 450, &mut w).unwrap();
+        assert!(hub.walking("driver"));
+        hub.step(&w, 800);
+        assert!(!hub.walking("driver"));
     }
 
     #[test]

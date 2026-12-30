@@ -19,6 +19,7 @@ use std::{
 mod palm;
 mod crossing;
 mod teleport;
+pub(crate) use teleport::drop_pose;
 mod work_fleet;
 pub(crate) use work_fleet::{palm_vehicle, palm_vehicle_config, work_fleet_configured};
 use work_fleet::footprint;
@@ -145,6 +146,13 @@ fn bind_prefabs(
 }
 fn pages(x: f32, z: f32, vx: f32, vz: f32) -> Option<Keys> {
     body_pages(x, z, vx, vz, 3.05)
+}
+// A walker is a capsule, not a vehicle. StopBounds enforces a 3.01 m
+// minimum chassis radius. Sweep the upright footprint directly and use
+// the larger car-sized window only to prefetch nearby walkable ground.
+fn walker_pages(x: f32, z: f32) -> Option<Keys> {
+    let center = [FRAME[0] + f64::from(x) + 0.25, -FRAME[1] - f64::from(z) - 0.25];
+    sweep(center, center, f64::from(crate::hub::REGIONAL_RADIUS) + 0.24)
 }
 fn body_pages(x: f32, z: f32, vx: f32, vz: f32, radius: f64) -> Option<Keys> {
     // StopBounds uses quarter-metre sample centres. AVMIX stores the
@@ -426,6 +434,10 @@ impl MixedRoom {
         if self.halted { return None; }
         self.ring.road_overview()
     }
+    pub(crate) fn walkable(&self) -> bool {
+        self.race && !self.halted && self.manifest == POINT_LOMA_MANIFEST
+    }
+
     pub(crate) fn installation(&self) -> Value {
         let mut receipt = json!({"source":"regional_mixed","manifest_sha256":self.manifest,"collision_sha256":self.collision,"reviewed_cells":self.tiles,
             "resident_cells":self.active.len(),"halted":self.halted,"speed_limit_mps":self.speed_limit()});
@@ -442,6 +454,7 @@ impl MixedRoom {
                 receipt["baja_trail"] = json!(1);
                 receipt["palm_teleports"] = teleport::points();
                 receipt["palm_fleet_teleport"] = json!(1);
+                receipt["palm_foot_teleport"] = json!(1);
                 if let Some(site) = teleport::launch_point() {
                     receipt["palm_launch"] = site;
                 }
@@ -633,7 +646,14 @@ impl MixedRoom {
         self.swap(w, &wanted).is_ok()
     }
 
+    #[cfg(test)]
     pub(crate) fn before_step(&mut self, w: &mut PhysicsWorld) -> bool {
+        self.before_step_with_walkers(w, std::iter::empty())
+    }
+
+    pub(crate) fn before_step_with_walkers(
+        &mut self, w: &mut PhysicsWorld, walkers: impl Iterator<Item = [f32; 3]>,
+    ) -> bool {
         if !self.valid_structures(w) {
             self.halted = true;
         }
@@ -648,7 +668,17 @@ impl MixedRoom {
                     (*b.translation() - pose.translation.vector).norm() <= 2.5)
         });
         let mut occupied = self.pins.clone();
+        // Retain the parked body's entire window and independently cover
+        // each standing capsule plus its next supported step.
         let mut wanted = self.pins.clone();
+        for [x, _, z] in walkers {
+            if let Some(keys) = walker_pages(x, z) {
+                occupied.extend(keys);
+            }
+            if let Some(keys) = pages(x, z, 0., 0.) {
+                wanted.extend(keys);
+            }
+        }
         let speed_limit = self.speed_limit();
         for (id, v) in &w.vehicles {
             let Some(body) = w.bodies.get_mut(v.body) else {
@@ -706,6 +736,10 @@ impl MixedRoom {
         }
         true
     }
+    pub(crate) fn walker_ready(&self, [x, _, z]: [f32; 3]) -> bool {
+        self.walkable() && walker_pages(x, z).is_some_and(|keys| keys.is_subset(&self.active))
+    }
+
     pub(crate) fn recovery_ready(&self, p: Vector<f32>) -> bool {
         self.race && !self.halted
             && race_pages(p.x, p.z, 0., 0.).is_some_and(|ks| ks.is_subset(&self.active))

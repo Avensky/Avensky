@@ -1,3 +1,5 @@
+import type { HubActor } from "../../game/hub/hubStore";
+import { deliveryModels } from "../../game/hub/longbed.ts";
 import workFleet from "../../../../avenlab-server/src/assets/regional-work-fleet.json" with { type: "json" };
 import type { MotionState } from "../../store/session/networkViews";
 import type { SocialView } from "../../store/social/socialStore";
@@ -7,10 +9,11 @@ export type TravelAccess = {
   world: number;
   profile: string;
   fleet: boolean;
+  foot?: boolean;
   sites: DevelopmentPoint[];
 };
 
-export type TravelSession = { access: TravelAccess; player: string; vehicle: string };
+export type TravelSession = { access: TravelAccess; player: string; vehicle: string; walking: boolean };
 
 // The supplied markers have already passed the installedTeleports release,
 // origin and geometry checks. The fleet launch is a separate optional point
@@ -28,7 +31,7 @@ export function testTravelAccess(mode: string, receipt: Record<string, unknown>,
     const {id,label,x,z} = launch;
     sites = [...sites, {id,label,x,z}];
   }
-  return {world, profile:receipt.profile_id, fleet, sites};
+  return {world, profile:receipt.profile_id, fleet, ...(native.palm_foot_teleport === 1 ? {foot:true} : {}), sites};
 }
 
 // Do not infer solo from an empty friends list, stale social state or
@@ -51,6 +54,18 @@ export function soloTravelVehicle(access: TravelAccess | undefined, player: stri
   if (car.id !== player || car.room_id !== access.world || car.health?.defeated || car.trailer || car.trailer_owner) return;
   const id = car.vehicle_id;
   if (id === "brz" || (access.fleet && id && (id === "review-tacoma-baja" || workFleet.includes(id)))) return id;
+}
+
+export function footTravelReady(actor: HubActor | undefined) {
+  return !!actor && actor.grounded && Math.abs(actor.speed)<=.2 && !actor.dead && !actor.transition &&
+    !actor.climbing && !actor.swimming && !actor.vaulting && !actor.parkour && !actor.taxi && !actor.delivery;
+}
+
+export function travelMode(access:TravelAccess|undefined, vehicle:string|undefined, actor:HubActor|undefined) {
+  if (!access || !vehicle) return;
+  if (!actor) return "driving";
+  if (access.foot && deliveryModels.has(vehicle) && !actor.delivery && !actor.transition && !actor.dead && !actor.taxi)
+    return "walking";
 }
 
 // Fit what the server actually installed, reserving the left side for
