@@ -11,10 +11,7 @@ import { availableSlots, kitLabels } from "../../vehicles/cosmetics/bodyKits";
 import { fitsHood, hoodShells, hoodVents } from "../../vehicles/cosmetics/hoodOptions";
 import { camaroStripes, matchesCamaroStripe } from "../../vehicles/cosmetics/camaroStripes";
 import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
-import { useKits } from "../../vehicles/nitrousInventory";
-import { NitrousKit } from "./NitrousKit";
-import { hasCargoFit } from "../../vehicles/nitrousFits.ts";
-import { setCabinLayout, useCabinLayout } from "./cabinLayout";
+import { setCabinLayout } from "./cabinLayout";
 import { supportsLicensePlate } from "../../vehicles/cosmetics/plateFits";
 import { normalizePlate } from "../../vehicles/cosmetics/plateStyle";
 import { hasPartPaint } from "../../vehicles/cosmetics/partPaint";
@@ -31,14 +28,17 @@ import { DEFAULT_WINDOW_TONE, WINDOW_TONES, type WindowTone } from "../preview/w
 import type { VehicleDetail } from "../preview/vehicleDetailViews";
 import { useVehicleStudioStore } from "./vehicleStudioStore";
 import type { UpgradeNavigation } from "./VehicleMods";
-import { ThemePreferences } from "../../theme/ThemePreferences";
 import { factoryMatch, palettesFor } from "../../vehicles/cosmetics/factoryPaint";
 import { PANELS } from "../../vehicles/cosmetics/panelPaint";
 import { PaintSwatches, Tick, VehiclePanelPaint } from "./VehiclePanelPaint";
 import sheet from "./appearanceGallery.webp";
 import partsSheet from "./vehicleParts.webp";
+import wrapArt from "./vehicleWrap.webp";
+import { supportsGarageWraps } from "../../vehicles/cosmetics/garageStyles";
+import { WrapDesigns } from "./VehicleStylePanels";
+import { StripePreview } from "./WheelStudioPanel";
 import { WheelAppearance } from "./WheelAppearance";
-import { canFitWheels } from "./wheelStudio";
+import { canFitWheels, wheelStudyAvailable } from "./wheelStudio";
 import { supportsGarageRims } from "../../vehicles/cosmetics/garageRims";
 import { SavedBuilds, SkinCollection } from "./SavedBuilds";
 
@@ -51,13 +51,11 @@ const categories = [
   { id: "interior", title: "Interior", art: 3, view: "glass" },
   { id: "panels", title: "Bodywork", art: 4, view: "body" },
   { id: "plate", title: "License plate", art: 9, view: "plate" },
+  { id: "wraps", title: "Wraps", art: 10, view: "side" },
   { id: "lights", title: "Lights", art: 5, view: "nose" },
 ] as const satisfies readonly {id: string; title: string; art: number; view: VehicleDetail | null}[];
-type Section = typeof categories[number]["id"] | "finish" | "portrait" | "restore" | "trunk-accessories";
-const trunkProps = [
-  ["factory", "Empty (factory)"],
-  ["blue-bottle", "nitrous bottle"],
-] as const;
+type PaintPage = "finish" | "stripes";
+type Section = typeof categories[number]["id"] | PaintPage | "portrait" | "restore";
 const targets = ["body", ...PANELS, "parts"] as const;
 type PaintTarget = typeof targets[number];
 const panelShots = {body:"paint", hood:"engine", trunk:"aero", parts:"side"} as const;
@@ -102,7 +100,7 @@ type GalleryProps = Look & {
   family: ReactNode;
   builds?: readonly PaintBuild[];
   skins: readonly { id: string; name: string; color: string }[];
-  styles: ReactNode;
+  previousWrap?: string;
   panels: ReactNode;
   lights: ReactNode;
   portrait: ReactNode;
@@ -111,6 +109,9 @@ type GalleryProps = Look & {
 
 // These are category illustrations. The one live vehicle always supplies the actual preview.
 function Art({ index }: { index: number }) {
+  if (index === 10) return <i aria-hidden="true" className="look-art wrap-art" style={{
+    backgroundImage: 'url("' + wrapArt + '")', backgroundSize:"cover", backgroundPosition:"center"
+  }}/>;
   if (index >= 6) return <i aria-hidden="true" className="look-art parts-art" style={{
     backgroundImage: 'url("' + partsSheet + '")',
     backgroundPosition: (index%2 ? "99.5%" : ".5%") + " " + (index>=8 ? "99.5%" : ".5%")
@@ -203,18 +204,16 @@ function CoastControls({ current, preview, canSave }: {
   </>;
 }
 
-export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, profile, family, builds, skins, styles, panels, lights, portrait, cabin}: GalleryProps) {
-  const layout = useCabinLayout(state => state[vehicle]);
-  const bottleColor = useKits(s => s[vehicle]?.style.color);
-  const cargo = hasCargoFit(vehicle);
-  const seatLabel = vehicle === "brz" ? "passenger seat" : "rear bench";
+export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, profile, family, builds, skins, previousWrap, panels, lights, portrait, cabin}: GalleryProps) {
   const [page, setPage] = useState<Section | null>(null);
   const menu = useRef<HTMLDivElement>(null);
   const origin = useRef<Section | null>(null);
-  const fromFinish = useRef(false);
+  const paintPage = page === "finish" || page === "stripes" ? page : null;
+  const fromPaintPage = useRef<PaintPage | null>(null);
   const cabinView = useRef(false);
   const sections = categories.filter(({id}) => {
     if (id === "plate") return supportsLicensePlate(vehicle);
+    if (id === "wraps") return supportsGarageWraps(vehicle);
     if (id === "rims") return supportsGarageRims(vehicle) || canFitWheels(vehicle);
     if (id === "tires") return canFitWheels(vehicle);
     return true;
@@ -272,9 +271,10 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
     }
   };
   const open = (next: Section | null) => {
-    if (next === "finish" || (next === "color" && page === "finish")) {
+    if (next === "finish" || next === "stripes" || (next === "color" && paintPage)) {
       setPage(next);
-      useVehicleStudioStore.getState().focusDetail(next==="finish" ? "finish" : null, true);
+      const view = next==="finish" ? "finish" : next==="stripes" ? "body" : target==="body" ? null : shot;
+      useVehicleStudioStore.getState().focusDetail(view, true);
       return;
     }
     if (next) origin.current = next;
@@ -282,24 +282,17 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
     tryLook(next === "restore" ? {...FACTORY_APPEARANCE} : null);
     setTarget("body");
     setPage(next);
-    const view = next === "trunk-accessories" ? "aero" : sections.find(item => item.id === next)?.view ?? null;
+    const view = sections.find(item => item.id === next)?.view ?? null;
     useVehicleStudioStore.getState().focusDetail(view, true);
   };
   const cycle = (dir: number) => open(sections[index < 0 ? (dir > 0 ? 0 : sections.length-1) : (index+dir+sections.length)%sections.length].id);
   const back = () => {
     if (!page) return false;
-    open(page === "finish" ? "color" : null);
+    open(paintPage ? "color" : null);
     return true;
   };
   useImperativeHandle(navigation, () => ({ back, cycle }));
   useLayoutEffect(() => () => tryLook(null), [tryLook]);
-  useLayoutEffect(() => {
-    if (page !== "trunk-accessories" || vehicle !== "brz") return;
-    const { parts, setPart } = useVehicleStudioStore.getState();
-    if (parts.trunk) return;
-    setPart("trunk", true);
-    return () => setPart("trunk", false);
-  }, [page, vehicle]);
   useLayoutEffect(() => () => {
     if (cabinView.current && useGarageDrive.getState().camera === "Cockpit") useGarageDrive.setState({camera:"Showroom"});
     cabinView.current = false;
@@ -307,13 +300,14 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   useLayoutEffect(() => {
     if (!origin.current || !menu.current) return;
     const host = menu.current;
-    const button = host.querySelector<HTMLElement>(fromFinish.current && page === "color" ? '[data-look="finish"]' : page ? "[data-look-back]" : '[data-look="' + origin.current + '"]');
-    fromFinish.current = page === "finish";
+    const returnTo = page === "color" ? fromPaintPage.current : !page ? origin.current : null;
+    const button = host.querySelector<HTMLElement>(returnTo ? '[data-look="' + returnTo + '"]' : "[data-look-back]");
+    fromPaintPage.current = paintPage;
     button?.focus({preventScroll:true});
     const scroll = host.closest(".vehicle-studio-panel-content");
     if (scroll && page) scroll.scrollTop = 0;
-    else button?.scrollIntoView?.({block:"nearest"});
-  }, [page]);
+    if (returnTo) button?.scrollIntoView?.({block:"nearest"});
+  }, [page, paintPage]);
 
   return <div className="look-menu" ref={menu} data-editor={page ?? undefined}>
     {!page ? <>
@@ -323,14 +317,6 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
           <Art index={art}/><span>{title}</span>
         </GameButton>)}
       </div>
-      {vehicle === "brz" && <div className="look-actions" data-controller-row>
-        <GameButton variant="custom" data-look="trunk-accessories" onPress={()=>open("trunk-accessories")}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18v8H3zM3 11l3-7h12l3 7M6 14h3m6 0h3M5 19v2m14-2v2"/></svg>
-          Trunk accessories
-        </GameButton>
-      </div>}
-      {styles}
-      <div className="look-theme" data-controller-row><ThemePreferences /></div>
       <div className="look-actions" data-controller-row>
         <GameButton variant="custom" data-look="portrait" onPress={()=>open("portrait")}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>Portrait
@@ -341,14 +327,16 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
       </div>
     </> : <>
       <div className="look-nav" data-controller-row>
-        <GameButton variant="custom" className="look-back" data-look-back aria-label={page==="finish"?"Back to Body paint":"Back to Appearance"} onPress={back}>
-          {section ? <Art index={section.art}/> : page==="finish" && <Art index={1}/>}
-          <span aria-hidden="true">‹</span><strong>{section?.title ?? (page === "finish" ? "Finish" : page === "trunk-accessories" ? "Trunk accessories" : page === "portrait" ? "Portrait" : "Factory reset")}</strong>
+        <GameButton variant="custom" className="look-back" data-look-back aria-label={paintPage?"Back to Body paint":"Back to Appearance"} onPress={back}>
+          {section ? <Art index={section.art}/> : page==="finish" ? <Art index={1}/> : page==="stripes" && <i aria-hidden="true" className="look-art stripe-art"/>}
+          <span aria-hidden="true">‹</span><strong>{section?.title ?? (page === "finish" ? "Finish" : page === "stripes" ? "Stripes" : page === "portrait" ? "Portrait" : "Factory reset")}</strong>
         </GameButton>
         {section && <>{[-1,1].map(dir=><GameButton variant="custom" key={dir}
           aria-label={dir===1?"Next category":"Previous category"} onPress={()=>cycle(dir)}>{dir===1?"›":"‹"}</GameButton>)}</>}
       </div>
       <div className="look-options" key={page}>
+        {page==="wraps" && <WrapDesigns appearance={current} edit={preview} disabled={!canSave} previousWrap={previousWrap}/>}
+        {page==="stripes" && <StripePreview vehicle={vehicle}/>}
         {(page==="rims" || page==="tires") && <WheelAppearance section={page} vehicle={vehicle}
           current={current} preview={preview} canSave={canSave}/>}
         {page==="color" && <>
@@ -356,6 +344,10 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
             aria-label="Finish" onPress={()=>open("finish")}>
             <Art index={1}/><strong>Finish</strong><span>{PAINT_FINISHES[current.finish]} · {Math.round(current.metallic*100)}% ›</span>
           </GameButton>
+          {profile && wheelStudyAvailable(vehicle) && <GameButton variant="custom" className="paint-finish-link" data-controller-row data-look="stripes"
+            aria-label="Stripes" onPress={()=>open("stripes")}>
+            <i aria-hidden="true" className="look-art stripe-art"/><strong>Stripes</strong><span>Preview ›</span>
+          </GameButton>}
           {(panelPaint || coastBody) && <div className="look-palette panel-targets" role="group" aria-label="Paint surface" data-controller-row>
             {targets.filter(id=>coastBody ? id!=="parts" || current.coast_kit!=="stock" : id==="parts" ? hasPartPaint(vehicle) : id==="body" || panelPaint?.[id]).map(id=>
               <GameButton key={id} variant="custom" data-paint-target={id} aria-pressed={target===id}
@@ -552,38 +544,8 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
         </div>)}
         {page==="kits" && profile && <SkinCollection profile={profile} current={current} preview={preview} disabled={!canSave}/>}
         {page==="panels" && <div className="look-panels" data-controller-row data-controller-columns="2">{panels}</div>}
-        {page==="trunk-accessories" && vehicle==="brz" && <>
-          <div className="look-palette" style={{display:"grid"}} role="group" aria-label="Trunk accessories"
-            data-controller-row data-controller-columns="1">
-            {trunkProps.map(([id, label]) =>
-              <GameButton key={id} variant="custom" data-trunk-prop={id} disabled={!canSave}
-                aria-pressed={(current.trunkProp ?? "factory")===id} style={{padding:"6px 26px"}}
-                onPress={()=>preview({trunkProp:id})}>
-                {id === "factory" && current.trunkProp === "blue-bottle" ? "Remove trunk bottle" : id === "blue-bottle" ? bottleColor + " " + label : label}{(appearance.trunkProp ?? "factory")===id && <Tick/>}
-              </GameButton>)}
-          </div>
-          <GameButton variant="custom" className="look-link" data-controller-row aria-pressed={detail==="aero"}
-            onPress={()=>useVehicleStudioStore.getState().focusDetail(detail==="aero"?null:"aero")}>
-            {detail==="aero" ? "Whole car" : "Inspect trunk"}
-          </GameButton>
-        </>}
         {page==="lights" && <div data-controller-row data-controller-columns="auto">{lights}</div>}
         {page==="interior" && <>
-          {layout && <div className="look-palette" style={{display:"grid"}} data-controller-row data-controller-columns="1">
-            <strong>{cargo ? (vehicle === "sierra" ? "Pickup bed" : vehicle === "timecar" || vehicle === "enforcer" ? "Front compartment" : "Cargo area") : vehicle === "brz" ? "Passenger seat" : "Rear bench"}</strong>
-            {(cargo ? ["empty", "bottle"] as const : ["seat", "empty", "bottle", "pair"] as const).map(choice =>
-              <GameButton key={choice} variant="custom" disabled={!canSave} aria-pressed={layout === choice}
-                onPress={() => setCabinLayout(vehicle, choice)}>
-                {choice === "seat" ? (layout === "seat" ? "Factory " : "Restore ") + seatLabel :
-                  choice === "empty" && cargo ? (layout === "bottle" ? "Remove nitrous bottle" : "Empty cargo mount") :
-                  choice === "empty" ? (layout === "bottle" || layout === "pair" ? "Remove bottles · leave empty" : "Empty space") :
-                  choice === "bottle" ? "One nitrous bottle" : "Two nitrous bottles"}
-                {layout === choice && <Tick/>}
-              </GameButton>)}
-            <small>Saved on this device. Install a bottle to enable nitrous on your next practice drive.</small>
-          </div>}
-          {layout && <NitrousKit id={vehicle} disabled={!canSave}/>}
-          {!layout && <p>No verified bottle mount. Nitrous unavailable.</p>}
           {cabin}
           <GameButton variant="custom" className="look-link" data-controller-row onPress={()=>{
             const drive=useGarageDrive.getState();
@@ -592,7 +554,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
           }}>{cockpit?"Showroom view":"Cockpit view"}</GameButton>
         </>}
         {page==="portrait" && portrait}
-        {page==="restore" && <p>Restore factory paint, {kitSlots.length>0 && "body kits, "}{plateAvailable && "license plate, "}{panelPaint && "panel designs, "}{vehicle==="brz" && "trunk accessories, "}finish, wrap, rims, skin and seat selection? Window tint will return to light smoke.</p>}
+        {page==="restore" && <p>Restore factory paint, {kitSlots.length>0 && "body kits, "}{plateAvailable && "license plate, "}{panelPaint && "panel designs, "}{vehicle==="brz" && "trunk bottle, "}finish, wrap, rims, skin and seat selection? Window tint will return to light smoke.</p>}
       </div>
       {ae86Pending && <p role="status" data-ae86-pending>{status < 0
         ? "Parts unavailable. Choose Factory or discard this change to retry."
@@ -600,7 +562,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
       {coastPending && <p role="status" data-coast-pending>{coastError
         ? "Body parts unavailable. Discard the preview or choose Factory BRZ."
         : "Loading body parts…"}</p>}
-      {(page==="kits" || page==="rims" || page==="tires" || page==="color" || page==="plate" || page==="finish" || page==="trunk-accessories" || page==="restore") && <div className="look-actions look-commit" data-controller-row>
+      {(page==="kits" || page==="wraps" || page==="rims" || page==="tires" || page==="color" || page==="plate" || page==="finish" || page==="restore") && <div className="look-actions look-commit" data-controller-row>
         <GameButton variant="custom" onPress={()=>{if(page==="restore")back();else {tryLook(null);setPresetTint(null);}}} disabled={!changed}>Discard</GameButton>
         <GameButton variant="custom" disabled={!changed||!canSave||coastPending||ae86Pending} onPress={()=>{
           if(!changed||!canSave||coastPending||ae86Pending)return;

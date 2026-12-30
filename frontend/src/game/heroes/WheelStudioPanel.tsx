@@ -1,9 +1,8 @@
 import {counts, grooves} from './wheelPatterns';
 import {STRIPES} from '../preview/garageWraps';
 import {useId, useLayoutEffect, useState} from 'react';
-import {CollapsibleMenuPanel} from '../../components/menus/CollapsibleMenuPanel';
 import {useGarageRimPreview} from './garageRimPreview';
-import {treadOf, wheelStudyAvailable, type Wheel} from './wheelStudio';
+import {treadOf, type Wheel} from './wheelStudio';
 
 // Keep the spokes visible on the tile even with a near-black finish.
 function rimBackdrop(color: string) {
@@ -93,7 +92,7 @@ export function WheelArt({wheel:w, detail}: {wheel:Wheel; detail:'rim'|'tire'|'t
     </svg>;
 }
 
-export function WrapStudioPanel({vehicle}:{vehicle:string}) {
+export function StripePreview({vehicle}:{vehicle:string}) {
   const [style, setStyle] = useState(0);
   const [ink, setInk] = useState('#ee5a16');
   const [accent, setAccent] = useState('#121a36');
@@ -106,17 +105,15 @@ export function WrapStudioPanel({vehicle}:{vehicle:string}) {
       if (useGarageRimPreview.getState().wrap === wrap) useGarageRimPreview.setState({wrap:null});
     };
   }, [vehicle,style,ink,accent]);
-  if (!wheelStudyAvailable(vehicle)) return null;
-  return <CollapsibleMenuPanel className="vehicle-studio-card vehicle-paint-group"
-    title="Stripes & wraps" summary="Garage preview" defaultCollapsed>
+  return <div className="stripe-preview">
     <label data-controller-row>Pattern
-      <select aria-label="Wrap pattern" value={style} onChange={e=>setStyle(Number(e.target.value))}>
+      <select aria-label="Stripe pattern" value={style} onChange={e=>setStyle(Number(e.target.value))}>
         {STRIPES.map((title,i)=><option key={title} value={i}>{title}</option>)}
       </select>
     </label>
     <label data-controller-row>Primary ink<input type="color" value={ink} onChange={e=>setInk(e.target.value)}/></label>
     <label data-controller-row>Accent ink<input type="color" value={accent} onChange={e=>setAccent(e.target.value)}/></label>
-    <small aria-live="polite">{style&&!bound?'Waiting for a compatible painted body.':'Temporarily replaces the side wrap. Exit to restore it.'}</small>
-    <button type="button" className="menu-control" data-controller-row onClick={()=>setStyle(0)}>Clear stripe preview</button>
-  </CollapsibleMenuPanel>;
+    <p aria-live="polite">{style&&!bound?'Waiting for a compatible painted body.':'Garage preview only. Back restores your original wrap.'}</p>
+    <button type="button" className="menu-control look-link" data-controller-row onClick={()=>setStyle(0)}>Clear stripe preview</button>
+  </div>;
 }

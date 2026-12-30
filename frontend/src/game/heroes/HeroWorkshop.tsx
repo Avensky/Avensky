@@ -33,7 +33,6 @@ import {useMenuPressOwner} from "../../components/menus/useMenuPressOwner";
 import {GameButton} from "../../components/GameButton";
 import {busId} from "../../net/busSnapshot";
 import {VehicleMods,type UpgradeNavigation} from "./VehicleMods";
-import {WrapStudioPanel} from "./WheelStudioPanel";
 import {CollapsibleMenuPanel} from "../../components/menus/CollapsibleMenuPanel";
 import {ColorSwatchButton} from "../../components/menus/ColorSwatch";
 import {MenuIcon} from "../../components/menus/MenuIcon";
@@ -75,7 +74,6 @@ import {HeroSaveQueue,type HeroSaveStatus} from "./HeroSaveQueue";
 import { notifyVehicleCommitted, notifyVehiclePaintCommitted } from "../dialogue/garageDialogueRuntime";
 import { VehicleAppearance, VehicleLookSummary } from "./VehicleAppearance";
 import { VehicleStudio, VehicleStudioTabIcon } from "./VehicleStudio";
-import { VehicleStylePanels } from "./VehicleStylePanels";
 import { VEHICLE_APPEARANCE_TABS, VEHICLE_STUDIO_TABS, vehicleStudioSection, STOCK_VEHICLE_SUMMARY, type VehiclePerformanceSummary, type VehicleStudioTab } from "./vehicleStudioTabs";
 import {HULL_PAINT_PRESETS,VEHICLE_PAINT_PRESETS} from "./vehiclePaintPresets";
 import {PAINT_FINISHES} from "../../vehicles/cosmetics/paintFinishes";
@@ -358,7 +356,6 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const panelsHidden=useGarageDrive(s=>s.panelsHidden);
  const drivingOut=useGarageDrive(s=>s.stage!=="idle");
  const {tone:glassStyle,save:setGlassStyle}=useWindowTint(vehicle);
- const [wheelRevision,resetWheelStudy]=useState(0);
  const marineLights=useVehicleStudioStore(s=>s.marineLights);
  const toggleMarineLamp=useVehicleStudioStore(s=>s.toggleMarineLamp);
  const setStudioFooterContent=useCallback((content:ReactNode|null)=>setStudioFooter(content),[]);
@@ -435,7 +432,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  useLayoutEffect(()=>{useAlphaStore.setState({previewHero:hero});},[hero]);
  useEffect(()=>{setStudioSummary(vehicle?getVehicleStockPerformance(vehicle):STOCK_VEHICLE_SUMMARY);setStudioFooter(null);},[vehicle]);
  const styled=editing&&studioTab==="paint"&&systems==="road";
- const shownAppearance=styled&&lookDraft?lookDraft:appearance;
+ const shownAppearance=(styled||(editing&&studioTab==="performance"))&&lookDraft?lookDraft:appearance;
  useLayoutEffect(()=>{
   useHeroLoadouts.setState({draft:vehicle&&!trial&&(profileReady||reviewHero)?{vehicle,appearance:shownAppearance}:null});
  },[vehicle,trial,profileReady,reviewHero,shownAppearance]);
@@ -643,7 +640,6 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const isMainVehicle=Boolean(headerVehicle&&headerVehicle.id===mainDefinition?.id);
  const vehicleLabel=fleetOptions?"Customize "+selectedEntry?.name:headerVehicle?`Open garage for ${isMainVehicle?"main vehicle ":""}${headerVehicle.name}`:"Browse vehicles";
  const openVehicleCustomization=()=>{
-  if(editing)return;
   if(fleetOptions){if(inspecting)exitInspection();else inspect();return;}
   if(headerVehicle)openHero(headerVehicle.id,true);
   else{
@@ -654,11 +650,11 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const vehicleAction=<button type="button" className="hero-workshop-main" data-customize-vehicle
   data-main-vehicle={isMainVehicle?headerVehicle?.id:undefined} data-selection-action
   disabled={Boolean(headerVehicle&&!canCustomize)} aria-label={vehicleLabel} title={vehicleLabel}
-  aria-current={editing||customizing?"page":undefined} onClick={openVehicleCustomization}>
+  onClick={openVehicleCustomization}>
   {headerVehicle?<HeroPortrait hero={headerVehicle.id} appearance={appearance} cacheOnly showStyleStatus={false}/>:<MenuIcon name="vehicles"/>}
   <span className="hero-workshop-main-name">{fleetOptions?"Customize":headerVehicle?.name??"Vehicles"}</span>
  </button>;
- const customizationHeader={onOpen:openCharacter,leadingAction:vehicleAction};
+ const customizationHeader=stationEntry||customizing?null:{onOpen:openCharacter,leadingAction:vehicleAction};
  const canLaunch=!!owner&&!reviewHero&&connected&&!launching&&!shopOpen&&
   (trial?!!trialWorld&&!referenceOnly:profileReady&&heroDrive);
  const launchText=referenceOnly?"Preview only":!trial||trialWorld?.regional_garage_fleet||trial.id==="review-tacoma-baja"?"Drive Out":
@@ -694,7 +690,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
         title={stationEntry?"Vehicle":"GARAGE"}
         compact
         backAction={{onClick:back}}
-        character={customizationHeader}
+        character={null}
         activeTab={studioSection}
         onTabChange={next=>setStudioTab(next as VehicleStudioTab)}
         tablistClassName="garage-studio-tabs"
@@ -829,7 +825,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
      <GarageTuner key={definition.vehicle} vehicle={definition.vehicle} view={v=>useVehicleStudioStore.getState().focusDetail(v)}
       close={()=>setStudioTab("performance")} reduced={reducedMotion}/>
     </div>}
-    {studioTab==="performance"&&<VehicleMods navigation={upgradeNavigation} key={`${owner}:${definition.vehicle}`} vehicle={definition.vehicle} stages={vehicleModStages[definition.vehicle]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} onStagesChange={updateVehicleModStages} onSummaryChange={setPerformanceSummary} onFooterChange={setStudioFooterContent}/>}
+    {studioTab==="performance"&&<VehicleMods navigation={upgradeNavigation}
+      nitrous={{appearance,draft:lookDraft,tryLook,apply:edit,canSave:canCustomize,previewOnly:!!reviewHero}} key={`${owner}:${definition.vehicle}`} vehicle={definition.vehicle} stages={vehicleModStages[definition.vehicle]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} onStagesChange={updateVehicleModStages} onSummaryChange={setPerformanceSummary} onFooterChange={setStudioFooterContent}/>}
     {styled&&<VehicleAppearance vehicle={definition.vehicle} key={JSON.stringify([scope,definition.vehicle])} navigation={lookNavigation} appearance={appearance}
       draft={lookDraft} tryLook={tryLook} apply={edit} canSave={canCustomize} profile={reviewHero?null:owner} family={familyBuilds} presets={paintPresets} skins={unlocked} glass={glassStyle} builds={builds}
       portrait={<HeroPortrait hero={definition.id} appearance={appearance} className="vehicle-studio-portrait" windowTone={glassStyle}/>}
@@ -842,15 +839,10 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
           onChange={event=>edit({seats:event.target.value as HeroAppearance["seats"]})}>
           <option value="factory">Factory</option><option value="black">Black · mapping pending</option><option value="red">Red · mapping pending</option>
         </select></label>}
-      styles={!marine&&<><VehicleStylePanels key={`${owner}:${definition.vehicle}`} model={definition.vehicle} appearance={appearance} edit={edit} disabled={!canCustomize}
-      previousWrap={lastWrap&&lastWrap.owner===owner&&lastWrap.vehicle!==definition.vehicle?lastWrap.id:undefined}/>
-      {(owner||reviewHero)&&<WrapStudioPanel key={JSON.stringify(["wrap",owner,definition.vehicle,wheelRevision])} vehicle={definition.vehicle}/>}
-      </>}
+      previousWrap={lastWrap&&lastWrap.owner===owner&&lastWrap.vehicle!==definition.vehicle?lastWrap.id:undefined}
       lights={<GarageVehicleDiagnostics vehicle={definition.vehicle}/>}
     />}
     {!styled&&studioTab==="paint"&&(paintable?<>
-     {!marine&&<VehicleStylePanels key={`${owner}:${definition.vehicle}`} model={definition.vehicle} appearance={appearance} edit={edit} disabled={!owner}
-      previousWrap={lastWrap&&lastWrap.owner===owner&&lastWrap.vehicle!==definition.vehicle?lastWrap.id:undefined}/>}
      <CollapsibleMenuPanel className="vehicle-studio-card vehicle-paint-group" title={marine?"Hull paint":"Body paint"}>
       <div className="vehicle-studio-swatches" role="group" aria-label="Paint presets" data-controller-row data-controller-columns="4">
        {paintPresets.map(preset=><ColorSwatchButton key={preset.label} className="vehicle-studio-swatch"
@@ -877,7 +869,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
         value={appearance.metallic} onChange={event=>edit({metallic:Number(event.target.value)})}/>
       </label>
       <button type="button" className="menu-control" data-controller-row disabled={!owner} onClick={()=>edit({finish:FACTORY_APPEARANCE.finish,metallic:FACTORY_APPEARANCE.metallic})}>Reset finish</button>
-      <button type="button" className="menu-control" data-controller-row disabled={!owner} onClick={()=>{edit(FACTORY_APPEARANCE);setGlassStyle(DEFAULT_WINDOW_TONE);resetWheelStudy(n=>n+1);}}>Restore factory appearance</button>
+      <button type="button" className="menu-control" data-controller-row disabled={!owner} onClick={()=>{edit(FACTORY_APPEARANCE);setGlassStyle(DEFAULT_WINDOW_TONE);}}>Restore factory appearance</button>
      </CollapsibleMenuPanel>
     </>:<section className="vehicle-studio-card"><h3>Factory armor finish</h3><p>This model uses the authored armor materials.</p></section>)}
     {studioTab==="body"&&(marine
