@@ -1,9 +1,10 @@
+import { stationCanopy } from "./stationCanopy.ts";
 import type { avenueBrush } from "./palmAvenue.ts";
 import { streetStandards } from "../worldBuilder/roads/streetSection.ts";
 
 type Brush = ReturnType<typeof avenueBrush>;
-type Rail = { x:number; z:number; y:number; spacing:number; offset:number; north:number; south:number; platform:number[] };
-const white=3, yellow=4, concrete=7, steel=8, blue=9, timber=13, dark=15, silver=17, ballast=20, light=21, red=22;
+type Rail = { x:number; z:number; y:number; spacing:number; offset:number; north:number; south:number; platform:number[]; opposite:number[] };
+const white=3, yellow=4, concrete=7, steel=8, timber=13, dark=15, silver=17, ballast=20, red=22;
 const curb=12, walk=curb+streetStandards.walk, gauge=1.435, head=.07;
 const top=.024, soil=-.04;
 export const crossingPaintHalf=9;
@@ -63,7 +64,7 @@ function trackBed(g:Brush,{x,y,z,spacing,north,south}:Rail) {
   }
   // Cantilever from the far side of the tracks so the boarding edge and
   // the entire width of both sidewalks remain free of wire supports.
-  const span=spacing+2.95, pole=x-spacing/2-2.1;
+  const pole=x-spacing/2-7.15, span=x+spacing/2+.85-pole;
   for(let v=z-16;v>=north+.4;v-=32) support(v);
   for(let v=z+16;v<=south-.4;v+=32) support(v);
   function support(v:number) {
@@ -181,43 +182,9 @@ function crossing(g:Brush,{x,y,z,offset}:Rail,beds:number[][][]) {
   }
 }
 
-function platform(g:Brush,[west,east,start,end,y]:number[]) {
-  const mid=(start+end)/2, length=end-start;
-  g.box(white,west+.74,y+.014,mid,.085,.01,length);
-  for(let v=start;v<end;v+=1.5) {
-    const a=v+.012,b=Math.min(v+1.5,end)-.012;
-    g.quad(yellow,[west+.05,y+top,a],[west+.05,y+top,b],
-      [west+.63,y+top,b],[west+.63,y+top,a]);
-  }
-  for(const d of [-1,1]) {
-    const v=mid+d*length*.24;
-    const ridge=east-1.85;
-    // Two pitched roofs with the posts and seats along the rear edge.
-    for(const sign of [-1,1]) {
-      const edge=ridge+sign*1.81,post=v+sign*7.4;
-      g.quad(blue,[ridge,y+3.55,v-9],[ridge,y+3.55,v+9],[edge,y+3.19,v+9],[edge,y+3.19,v-9]);
-      g.box(dark,edge,y+3.02,v,.09,.18,18);
-      g.box(steel,east-.59,y,post,.15,3.30,.15);
-      g.box(steel,ridge,y+3.03,post,3.62,.12,.14);
-      const seat=v+sign*4;
-      g.box(blue,east-.82,y+.4,seat,.54,.08,3.3);
-      g.box(blue,east-.57,y+.48,seat,.07,.46,3.3);
-      for(const k of [-1,1]) g.box(steel,east-.81,y,seat+k*1.25,.33,.4,.10);
-    }
-    g.box(light,ridge,y+2.96,v,.16,.07,14.85);
-    g.sign({kind:"street",text:"PALM AVENUE",position:[west+1.34,y+2.76,v],
-      yaw:-Math.PI/2,width:3.45,height:.56,both:true});
-    for(const k of [-1,1]) g.box(steel,west+1.34,y+3.04,v+k*1.4,.04,.26,.04);
-  }
-  // Face the station name toward the approach on Palm.
-  const center=(west+east)/2;
-  g.sign({kind:"street",text:"PALM AVE STATION",position:[center,y+2.78,end-1.4],
-    yaw:0,width:4.1,height:.73,both:true});
-  for(const d of [-1,1]) g.post(steel,center+d*1.5,y,end-1.4,.072,2.43);
-}
-
 export function stationTrack(g:Brush,rail:Rail,beds:number[][][]) {
   trackBed(g,rail);
   crossing(g,rail,beds);
-  platform(g,rail.platform);
+  stationCanopy(g,rail.platform,1);
+  stationCanopy(g,rail.opposite,-1);
 }

@@ -457,6 +457,12 @@ pub(super) fn structures(w: &mut super::PhysicsWorld, groups: InteractionGroups)
         fixed(vector![x,y-0.58,a[2]], dy.atan2(dx), ColliderBuilder::cuboid(half,0.32,12.));
         fixed(vector![x,y-0.08,a[2]], dy.atan2(dx), ColliderBuilder::cuboid(half,0.20,2.04));
     }
+    // The painted lot is still pavement. Parked cars are fixed obstacles,
+    // so their roofs cannot support a road spawn or vehicle recovery.
+    for ([x,y,z], yaw) in station::parked_cars() {
+        let car = ColliderBuilder::cuboid(0.95,0.725,2.2).rotation(vector![0.,yaw,0.]);
+        fixed(vector![x,y+0.725,z], 0., car);
+    }
 }
 
 #[cfg(test)]

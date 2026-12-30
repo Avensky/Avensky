@@ -1,3 +1,4 @@
+import { stationLandscape } from "./stationLandscape.ts";
 import { signalLayers } from "./bayColors.ts";
 import plan from "../../../avenlab-server/src/world/palmStation.json" with {type:"json"};
 import { stationParking } from "./stationParking.ts";
@@ -5,6 +6,7 @@ import { avenueBrush, mergePaint, roadArrow, samplePalm } from "./palmAvenue.ts"
 import { elevation } from "./palmNorthGarden.ts";
 import { crossingPaint, crossingPaintHalf, stationTrack } from "./stationTrack.ts";
 
+export const stationCars=plan.lot.cars;
 const {lanes,rail,junctions}=plan;
 const {z,y}=rail;
 const white=3,yellow=4,concrete=7,steel=8,black=15,green=18;
@@ -162,7 +164,8 @@ export function palmStation() {
   keepRight(g,plan.beds[1],1);
   stationParking(g,rail,plan.lot);
   stationTrack(g,rail,plan.beds);
+  const garden=stationLandscape(g,rail,plan.lot);
   // The exposed rail bed has no drivable deck. Include its ground in
   // relief generation while the signed survey sector is streaming.
-  return g.finish().map(part=>part.layer===5?{...part,reliefGround:true}:part);
+  return [...g.finish().map(part=>part.layer===5?{...part,reliefGround:true}:part),...garden];
 }

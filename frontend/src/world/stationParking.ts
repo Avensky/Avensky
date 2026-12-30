@@ -2,9 +2,11 @@ import type { avenueBrush } from "./palmAvenue.ts";
 
 type Brush = ReturnType<typeof avenueBrush>;
 type Rail = { x:number; y:number; z:number };
-type Lot = {
-  west:number; east:number; aisles:number[]; aisleHalf:number;
-  depth:number; pitch:number; first:number; count:number;
+type Bank = {
+  west:number; east:number; aisles:number[]; first:number; count:number;
+};
+type Lot = Bank & {
+  aisleHalf:number; depth:number; pitch:number; extension:Bank;
 };
 const white=3, steel=8, blue=9, dark=15, silver=17, light=21, red=22;
 
@@ -39,22 +41,28 @@ function shelter(g:Brush,rail:Rail) {
 
 export function stationParking(g:Brush,rail:Rail,lot:Lot) {
   const {y,z}=rail;
-  const {east,aisles,aisleHalf,depth,pitch,first,count}=lot;
+  const {east,aisleHalf,depth,pitch}=lot;
   const stripe=(x:number,v:number,w:number,b:number)=>{
     const l=x-w/2,r=x+w/2,a=v-b/2,c=v+b/2,h=y+.026;
     g.quad(white,[l,h,a],[l,h,c],[r,h,c],[r,h,a]);
   };
-  for(const v of aisles) {
-    for(const d of [-1,1]) {
-      const centre=v+d*(aisleHalf+depth/2);
-      for(let i=0;i<=count;i++) stripe(first+i*pitch,centre,.1,depth-.1);
-      stripe(first+count*pitch/2,v+d*(aisleHalf+depth),count*pitch+.1,.1);
+  for(const row of [lot,lot.extension]) {
+    const {first,count,aisles}=row;
+    const dir=row===lot?1:-1,lip=dir===1?row.east:row.west;
+    for(const v of aisles) {
+      for(const d of [-1,1]) {
+        const centre=v+d*(aisleHalf+depth/2);
+        for(let i=0;i<=count;i++) stripe(first+i*pitch,centre,.1,depth-.1);
+        stripe(first+count*pitch/2,v+d*(aisleHalf+depth),count*pitch+.1,.1);
+      }
+      // Each return lane stays open behind the last stripe.
+      stripe(lip-dir*.39,v+dir*aisleHalf/2,.27,aisleHalf-.3);
+      for(let k=-4;k<=4;k++) stripe(lip+dir*1.075,v+k*.95,1.85,.34);
     }
-    // Exit bar behind the sidewalk. Never close off the west end of an
-    // aisle, which forms the return loop behind the parked vehicles.
-    stripe(east-.39,v+aisleHalf/2,.27,aisleHalf-.3);
-    for(let k=-4;k<=4;k++) stripe(east+1.075,v+k*.95,1.85,.34);
   }
+  // Link the two banks at their shared mouth, between the marked bays.
+  const v=lot.aisles[0];
+  for(let u=lot.east+2.6;u<lot.extension.west-2.15;u+=.94) stripe(u,v,.36,1.8);
   shelter(g,rail);
   // The low rail ends before the first access aisle.
   const railX=east-.14;

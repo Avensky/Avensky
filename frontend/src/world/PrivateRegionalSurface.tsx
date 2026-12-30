@@ -1,3 +1,5 @@
+import { createStationFleet } from "./stationFleet";
+import { stationCars } from "./palmStation";
 import { LoganShuttle } from "./LoganShuttle";
 import { createRegionalHorizon } from "./regionalHorizon";
 import { bayColors, bayEmission } from "./bayColors";
@@ -65,9 +67,11 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
     const life = new AbortController();
     const lamps = palmCrossings.has(manifest) ? createPalmStreetlights(root,life.signal) : undefined;
     const signs = palmCrossings.has(manifest) ? createPalmSigns(root,life.signal) : undefined;
+    const fleet = palmCrossings.has(manifest) ? createStationFleet(root,life.signal) : undefined;
     const planting = palmCrossings.has(manifest) ? createPalmVegetation(root,life.signal) : undefined;
     const loaded = new Map<string, Mesh[]>();
     const road = streamRoadSectors(manifest, life.signal, (key, layers) => {
+      if(key==="palm-station") fleet?.replace(key,layers.length?stationCars:[]);
       planting?.replace(key,layers);
       lamps?.replace(key,layers);
       signs?.replace(key,layers);
@@ -91,6 +95,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
         lastUpdate = now;
         road.update(x, z);
       }
+      fleet?.tick(x,z);
       planting?.tick(x,z,now,get().gl);
       if (lamps) {
         const time = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
