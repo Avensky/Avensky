@@ -16,13 +16,13 @@ export const hasFleetTrial = (id: string) => trialIds.has(id);
 const baseEntries = vehicleDirectory(HEROES, [
   ...installed,
   ...stagingTestVehicles.filter(vehicle => !hasFleetTrial(vehicle.id)),
-], trialIds).sort(workshopOrder);
+], trialIds);
 if (ae86Installed) {
   const hero = baseEntries.find(item => item.id === "ae86");
   if (hero) hero.terms += " 1985 pandem v1 mesa 86 project d widebody carbon hood fog lamps";
 }
 const reviewId = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("vehicle-review");
-const visibleEntries = () => [...baseEntries, ...installedPreviews()].filter(item => showFleetChoice(item.id, reviewId));
+const visibleEntries = () => [...baseEntries, ...installedPreviews()].filter(item => showFleetChoice(item.id, reviewId)).sort(workshopOrder);
 export let entries = visibleEntries();
 subscribeFleetFiles(() => { entries = visibleEntries(); });
 export const WORKSHOP_TABS = [...vehicleHeaderTabs(["all", "cars", "trucks", "air", "sea"]).map(tab =>

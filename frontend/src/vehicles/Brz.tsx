@@ -1,4 +1,5 @@
 import { cargoView } from "../world/longbedCargo";
+import { cleanRoadMarks } from "./tools/roadIdentity";
 import { DrivingCoast } from "./CoastExterior";
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
@@ -12,6 +13,7 @@ import { BrzDriverCockpit } from "./cockpit/BrzDriverCockpit";
 import {
   forwardRef,
   useEffect,
+  useLayoutEffect,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -82,6 +84,7 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
     };
   }, [scene, isVehiclePreview]);
 
+  useLayoutEffect(() => cleanRoadMarks(vehicleVisualRoot, "brz", wheels), [vehicleVisualRoot, wheels]);
   useVehicleVisualAlignment(
     "brz",
     entityId,

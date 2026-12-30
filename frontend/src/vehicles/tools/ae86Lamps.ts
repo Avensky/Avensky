@@ -65,11 +65,17 @@ export function ae86LampPart(node: Mesh, source: Material) {
   if (node.name === "LightLenses" && (Math.abs(r - .8) < .001 || r === 1) && /^LampCovers(\.\d+)?$/.test(source.name)) {
     return ae86LensMaterial(source);
   }
-  if (source.name === "Reflector.002" && node.geometry.index?.count === 25764) {
+  const indices = node.geometry.index?.count;
+  const popup = indices === 6684 && node.geometry.getAttribute("position")?.count === 1190;
+  if (source.name === "Reflector.002" && (indices === 25764 || popup)) {
     const cup = source.clone();
-    cup.color.setHex(0x55565a);
-    cup.metalness = .78;
-    cup.roughness = .31;
+    cup.color.setHex(popup ? 0x99a9b8 : 0x55565a);
+    cup.metalness = popup ? .68 : .78;
+    cup.roughness = popup ? .24 : .31;
+    cup.transparent = false;
+    cup.opacity = 1;
+    cup.depthWrite = true;
+    cup.userData.opticalInsert = true;
     return cup;
   }
 }

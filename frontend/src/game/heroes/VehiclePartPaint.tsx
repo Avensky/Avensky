@@ -41,6 +41,7 @@ export function VehiclePartPaint({vehicle, current, applied, bodyColor, presets,
   const sample = (key: PartColor) => current[key]?.startsWith("#") ? current[key] : fallback(key);
   const value = current[selected] ?? "factory";
   const label = "Match " + inherits.toLowerCase();
+  const camaroRoof = vehicle === "camaro" && selected === "roofColor";
   const name = value === "factory" ? label : presets.find(p => p.color === value)?.label ?? value.toUpperCase();
   return <>
     <div className="look-palette panel-channel paint-parts" role="group" aria-label="Paintable parts"
@@ -50,6 +51,14 @@ export function VehiclePartPaint({vehicle, current, applied, bodyColor, presets,
         <i aria-hidden="true" style={{ backgroundColor: sample(key) }}/>{parts[key].title}
       </GameButton>)}
     </div>
+    {camaroRoof && <div className="look-palette" role="group" aria-label="Roof style" data-controller-row>
+      {(["factory","solid"] as const).map(roofStyle =>
+        <GameButton key={roofStyle} variant="custom" disabled={disabled}
+          aria-pressed={(current.roofStyle ?? "factory") === roofStyle}
+          onPress={() => preview({roofStyle})}>
+          {roofStyle === "solid" ? "Solid roof" : "Glass sunroof"}
+        </GameButton>)}
+    </div>}
     <PaintSwatches name={title + " color"} value={value} applied={applied[selected] ?? "factory"}
       sample={sample(selected)} presets={presets} disabled={disabled}
       factoryLabel={label} factoryChip={inherits} factoryColor={fallback(selected)}
@@ -63,7 +72,7 @@ export function VehiclePartPaint({vehicle, current, applied, bodyColor, presets,
         {detail === shot ? "Whole car" : "Inspect " + title.toLowerCase()}
       </GameButton>
       <GameButton variant="custom" className="look-link" disabled={disabled}
-        onPress={() => preview({[selected]: "factory"})}>Reset {title.toLowerCase()}</GameButton>
+        onPress={() => preview(camaroRoof ? {roofColor:"factory", roofStyle:"factory"} : {[selected]: "factory"})}>Reset {title.toLowerCase()}</GameButton>
     </div>
   </>;
 }

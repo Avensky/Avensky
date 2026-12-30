@@ -35,6 +35,7 @@ Garage presentation
 - Enter World is a visible departure. Begin preparing the admitted destination while the actor boards, drive through the real shutter, and reveal gameplay after its first map frame. Exercise this on a cold load and during a failed admission.
 - Keep new workshop props editable and their labels and collision footprints attached to their placements. Preserve the open center and the drive lane in default layouts. See the layout and handoff checks in the menu guide.
 Characters and appearance
+- Use only dressed Vesper and Dorian (Rook) hero variants for people in previews and fleet scenes. Preserve each player's equipped look. Never show stand-in humans, including during loading, in QA, or on low settings. If a complete hero cannot render, leave that place empty and flag the gap before sharing a preview.
 - For creator expansion, new models, or character-to-world continuity, read [the character creation plan](docs/CHARACTER_CREATION_PLAN.md). Keep the current creator usable; add model/rig capabilities incrementally without replacing character career IDs, wardrobe IDs or existing compatible choices.
 - Mara Vega and Rook Okafor are the original starter rigs. Preserve save IDs, rigs, existing working animation and network compatibility.
 - The numbered Espresso hair cards (01–12) are retired from alpha. Keep archived fits out of the active hairstyle catalog.

@@ -93,8 +93,8 @@ export function SavedBuilds({profile,vehicle,current,skins,disabled,preview,glas
         {hasKit && remove!==build.name && <button type="button" data-preset-parts={build.name}
           aria-label={"Use parts only from "+build.name} disabled={disabled||!!missing}
           onClick={()=>{
-            const {ae86_parts,coast_base,coast_kit} = style;
-            preview({...normalizeBodyKit(style,vehicle),...normalizeHood(style,vehicle),ae86_parts,coast_base,coast_kit});
+            const {ae86_parts,coast_base,coast_kit,roofStyle} = style;
+            preview({...normalizeBodyKit(style,vehicle),...normalizeHood(style,vehicle),ae86_parts,coast_base,coast_kit,roofStyle});
             setNotice("Body parts only · "+build.name);
             setRemove(null);
             useVehicleStudioStore.getState().focusDetail(null,true);

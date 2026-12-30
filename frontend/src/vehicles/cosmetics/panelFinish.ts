@@ -4,6 +4,7 @@ import { fitsHood } from "./hoodOptions.ts";
 import { mountWeave } from "./carbonWeave.ts";
 import { cropIndex, cropShader, printFrame } from "./printCrop.ts";
 import { mountPartPaint } from "./partFinish.ts";
+import { mountCamaroRoof } from "./camaroRoof.ts";
 import { Color, Mesh, MeshStandardMaterial, type Object3D, type Texture } from "three";
 import { garageWrap } from "./garageStyles.ts";
 import { acquireGaragePrint } from "./garageWrap.ts";
@@ -247,6 +248,7 @@ export function mountWorkshopPaint(root: Object3D, model: string, invalidate?: (
   }
   const kit = mountBodyKit(root,model);
   const parts = mountPartPaint(root, model);
+  const roof = model === "camaro" ? mountCamaroRoof(root) : undefined;
   const weave = mountWeave(root,model);
   return {
     update(appearance?: HeroAppearance) {
@@ -254,11 +256,13 @@ export function mountWorkshopPaint(root: Object3D, model: string, invalidate?: (
       kit?.update(appearance);
       weave.update(appearance);
       parts?.update(appearance);
+      roof?.update(appearance);
       return panels.update(appearance);
     },
     dispose() {
       hoods.forEach(hood => hood.dispose());
       kit?.dispose();
+      roof?.dispose();
       weave.dispose();
       parts?.dispose();
       panels.dispose();

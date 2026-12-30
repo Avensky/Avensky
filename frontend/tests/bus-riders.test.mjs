@@ -1,18 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { JSDOM } from "jsdom";
+import { act, createElement } from "react";
+import { createRoot, extend } from "@react-three/fiber";
+import * as THREE from "three";
 import { Group, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createServer } from "vite";
-import { busDriverSpot, busSpot, standingSpots } from "../src/vehicles/bus/busLayout.ts";
-import { createBusCrowd, defaultPassenger, practicePassengers } from "../src/vehicles/bus/busCrowd.ts";
+import { busDriverSpot, busSpot, standingSpots, practiceSeats } from "../src/vehicles/bus/busLayout.ts";
 
 test("Palm passengers never claim a playable seat, the aisle, or a doorway", () => {
-  for (const count of [0, 4, 7, 5, 6, 0]) assert.equal(practicePassengers(count).length, count);
-  assert.equal(practicePassengers(-1).length, 0);
-  assert.equal(practicePassengers(30).length, 7);
+  for (const count of [0, 4, 7, 5, 6, 0]) assert.equal(practiceSeats(count).length, count);
+  assert.equal(practiceSeats(-1).length, 0);
+  assert.equal(practiceSeats(30).length, 7);
   const reserved = standingSpots.map((_, i) => busSpot(i, false));
-  const placed = [...reserved, ...standingSpots, ...practicePassengers(7).map(p => p.spot)];
+  const placed = [...reserved, ...standingSpots, ...practiceSeats(7)];
   assert.equal(placed.length, 19);
   for (const [i, spot] of placed.entries()) {
     const [x, y, z] = spot.position;
@@ -29,27 +32,81 @@ test("Palm passengers never claim a playable seat, the aisle, or a doorway", () 
   }
 });
 
-test("a full bus fits inside the shell in one indexed draw and releases GPU resources", () => {
-  const people = [...practicePassengers(7), ...[busDriverSpot, ...standingSpots].map((spot, i) => (
-    { spot, look: defaultPassenger(i) }
-  ))];
-  const crowd = createBusCrowd(people);
-  const { mesh } = crowd, { geometry, material } = mesh;
-  const hull = new Group();
-  hull.add(mesh);
-  assert.equal(geometry.groups.length, 0);
-  assert.equal(material.vertexColors, true);
-  assert.ok(geometry.index.count / 3 < 14_000);
-  geometry.computeBoundingBox();
-  const { min, max } = geometry.boundingBox;
-  assert.ok(min.x > -1.254 && max.x < 1.368 && min.z > -4.536 && max.z < 5.109);
-  assert.ok(Math.abs(min.y - .344) < .001 && max.y < 2.68);
-  for (const attr of Object.values(geometry.attributes)) assert.ok(attr.array.every(Number.isFinite));
-  let released = 0;
-  for (const item of [material, geometry]) item.addEventListener("dispose", () => released++);
-  crowd.dispose();
-  assert.equal(released, 2);
-  assert.equal(hull.children.length, 0);
+test("garage and practice passengers request full hero variants and leave no people when assets are missing", async t => {
+  const dom = new JSDOM("", { url: "http://localhost/", pretendToBeVisual: true });
+  const previous = new Map();
+  let vite, root;
+  t.after(async () => {
+    if (root) await act(async () => root.unmount());
+    await vite?.close();
+    dom.window.close();
+    for (const [key, value] of previous) {
+      if (value) Object.defineProperty(globalThis, key, value);
+      else delete globalThis[key];
+    }
+  });
+  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document,
+    localStorage: dom.window.localStorage, IS_REACT_ACT_ENVIRONMENT: true })) {
+    previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  }
+  vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom",
+    logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] },
+    define: { __VILLAGER_MODEL_URL__: "null", __VILLAGER_PORTRAIT_URL__: "null", __ROOK_MODEL_URL__: "null",
+      __ROOK_PORTRAIT_URL__: "null" },
+    plugins: [{ name: "observe-cabin", enforce: "pre", resolveId(id, from) {
+      if (id === "virtual:passengers" || (id.endsWith("/HubCharacter") && from?.endsWith("/BusCabin.tsx")))
+        return "\0passengers";
+      if (id.endsWith("/useAssetGLTF") && from?.endsWith("/HubCharacter.tsx")) return "\0missing-hero";
+    }, load(id) {
+      if (id === "\0missing-hero") return "export const useAssetGLTF=()=>({scene:null});useAssetGLTF.clear=()=>{}";
+      if (id === "\0passengers") return `
+        import { createElement } from "react";
+        import { HubCharacter as Actual } from "/src/game/hub/HubCharacter.tsx";
+        export const requests = new Map();
+        export function HubCharacter(props) {
+          requests.set(props.actorId, props);
+          return createElement(Actual,props);
+        }
+      `;
+    } }],
+  });
+  const { requests } = await vite.ssrLoadModule("virtual:passengers");
+  const { BusCabin } = await vite.ssrLoadModule("/src/vehicles/bus/BusCabin.tsx");
+  const { heroVariant } = await vite.ssrLoadModule("/src/game/characters/heroVariants.ts");
+  extend(THREE);
+  root = createRoot(new EventTarget());
+  await root.configure({ frameloop: "never", size: { width: 640, height: 360, top: 0, left: 0 },
+    gl: { render() {}, setSize() {}, setPixelRatio() {}, getPixelRatio: () => 1 } });
+  let store;
+  await act(async () => { store = root.render(createElement(BusCabin, { preview: true })); });
+  const { scene, advance, camera } = store.getState();
+  const cast = [...requests.values()];
+  assert.equal(cast.length, 5);
+  assert.equal(cast.filter(p => p.bus.standing).length, 1);
+  assert.deepEqual(cast[0].bus.position, busDriverSpot.position);
+  assert.deepEqual(new Set(cast.map(p => p.look.character.id)), new Set(["jules-okafor", "mara-vega"]));
+  assert.equal(new Set(cast.map(p => JSON.stringify(p.look.appearance))).size, 5);
+  cast.forEach((p, i) => {
+    assert.equal(p.heroOnly, true);
+    assert.equal(p.garageSubject, true);
+    assert.equal(p.look, heroVariant(i));
+    assert.ok(!p.allowLocalAssetFiles);
+  });
+  const handles = scene.getObjectByName("city-bus-handholds");
+  assert.equal(handles.count, standingSpots.length * 4);
+  let disposed = 0;
+  for (const item of [handles.geometry, handles.material]) item.addEventListener("dispose", () => disposed++);
+  requests.clear();
+  await act(async () => { root.render(createElement(BusCabin, { count: 7 })); });
+  assert.equal(requests.size, 7);
+  for (const p of requests.values()) assert.equal(p.garageSubject, false);
+  scene.traverse(part => { if (part.isMesh) assert.equal(part, handles); });
+  camera.position.z = 70;
+  await act(async () => advance(1, false));
+  assert.equal(scene.getObjectByName("city-bus-guest"), undefined);
+  await act(async () => { root.render(null); });
+  assert.equal(disposed, 2);
 });
 
 test("both leased hero rigs stay on the moving deck, grip the rail or wheel and reset between postures", async () => {
@@ -67,7 +124,8 @@ test("both leased hero rigs stay on the moving deck, grip the rail or wheel and 
       spotRoot.add(hero);
       const at = name => spotRoot.worldToLocal(hero.getObjectByName(name).getWorldPosition(new Vector3()));
       const poses = layout.standingSpots.flatMap((standing, i) => [layout.busSpot(i, false), standing]);
-      for (const spot of [...poses, layout.busDriverSpot]) {
+      for (const scale of [1, .64]) for (const spot of [...poses, layout.busDriverSpot]) {
+        hull.scale.setScalar(scale);
         spotRoot.position.fromArray(spot.position);
         const ankle = at("foot_l").y;
         const rig = prepareBusHero(hero, spot);

@@ -15,7 +15,7 @@ const option = name => { const at = process.argv.indexOf(name); return at < 0 ? 
 const output = option('--output'), screenshots = option('--screenshots');
 const hash = value => createHash('sha256').update(value).digest('hex');
 const paths = ['models/characters/villagers/villager-female/villager-female.portrait.glb',
-  'models/characters/villagers/villager-male/villager-male.glb',
+  'models/characters/male/rook/rook-dorian.v1.glb',
   'models/vehicles/land/sports-cars/brz/model.glb', 'models/vehicles/land/sports-cars/ae86/model.glb'];
 const assetInputs = Object.fromEntries(await Promise.all(paths.map(async path => {
   const data = await readFile(resolve(frontend, 'public', path));
@@ -51,7 +51,7 @@ try {
   if (screenshots) {
     const target = resolve(screenshots); assert(!target.startsWith(repo + '/'), 'Keep licensed model renders outside the repository');
     await mkdir(target, { recursive: true });
-    for (const name of ['Vesper', 'Rook']) for (const car of ['brz', 'ae86']) for (const view of ['exterior', 'chase', 'driver']) {
+    for (const name of ['Vesper', 'Dorian']) for (const car of ['brz', 'ae86']) for (const view of ['exterior', 'chase', 'driver']) {
       await page.evaluate(([name, car, view]) => window.localHeroDrivingAudit.sample(name, car, view), [name, car, view]);
       await page.screenshot({ path: resolve(target, `${name}-${car}-${view}.png`) });
     }
@@ -61,7 +61,7 @@ try {
     limits: ['Controlled real-asset renderer/lifecycle probe, not a networked staging playthrough or physical-device FPS benchmark.',
       'Driver view calls the production starter-eye preset in the GLB source frame. Body alignment and saved overrides have focused regressions; saved profiles can differ.',
       'Source GLBs load once per hero and vehicle in this fixture. Handoff itself has no loader calls.',
-      'The detailed local hero intentionally costs more triangles/draws than the old procedural proxy. Remote fleet is unchanged.',
+      'This probe measures one seated hero. Crowded remote vehicles require separate measurements.',
       'Licensed model screenshots remain outside the repository.'] };
   if (output) { await mkdir(dirname(resolve(output)), { recursive: true }); await writeFile(output, JSON.stringify(report, null, 2) + '\n'); }
   console.log(JSON.stringify(report, null, 2));

@@ -186,7 +186,10 @@ export const VehicleRoster = memo(function VehicleRoster() {
   const lampCars = useMemo(() => entities
     .filter(e => ['glb','hybrid'].includes(overrides[e.id] ?? mode))
     .map(car => {
-      const model = canonicalVehicleId(car.vehicle_id);
+      const id = canonicalVehicleId(car.vehicle_id);
+      // A saved edition can be wearing its original donor ID while the
+      // actual rig (and both moving lenses) are the installed AE86.
+      const model = ae86Edition(id) ? "ae86" : id;
       return model === car.vehicle_id ? car : { ...car, vehicle_id: model };
     }), [entities, overrides, mode]);
   const passengers = useMotionView(useShallow(state =>

@@ -29,12 +29,28 @@ const road: Record<string, [make: string, ...collections: string[]]> = {
 // Career favorites use the vehicle ID. Some garage cards use a role as
 // their hero ID (e.g. mechanic), while fleet cards already have vehicle IDs.
 export const favoriteVehicleId = (item: VehicleEntry) => item.hero?.vehicle ?? item.id;
-const order = Object.keys(road);
-function rank(item: VehicleEntry) {
-  const index = order.indexOf(favoriteVehicleId(item));
-  return index < 0 ? order.length : index;
+// Preserve the opening garage lineup, then group the entire directory even
+// when the local file picker or the installed manifest changes order.
+const featured = Object.keys(road);
+const sections = ["cars", "trucks", "air", "sea"];
+const classes = ["Sports coupes", "Muscle cars", "Race cars", "Compacts", "Sedans", "SUVs & crossovers",
+  "Pickups", "Patrol", "Specialty", "Motorcycles", "Work pickups", "Utility", "Bus & van", "Service",
+  "Freight", "Equipment", "Tracked"];
+const names = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+function rank(keys: string[], key: string) {
+  const index = keys.indexOf(key);
+  return index < 0 ? keys.length : index;
 }
-export const workshopOrder = (a: VehicleEntry, b: VehicleEntry) => rank(a) - rank(b);
+const accessOrder = { garage: 0, trial: 1, preview: 2 };
+export function workshopOrder(a: VehicleEntry, b: VehicleEntry) {
+  const ac = classNameFor(a), bc = classNameFor(b);
+  return rank(featured, favoriteVehicleId(a)) - rank(featured, favoriteVehicleId(b)) ||
+    rank(sections, family(a)) - rank(sections, family(b)) ||
+    accessOrder[a.access] - accessOrder[b.access] ||
+    rank(classes, ac) - rank(classes, bc) || names.compare(ac, bc) ||
+    names.compare(fleetFamilyLabel(a.id) ?? a.name, fleetFamilyLabel(b.id) ?? b.name) ||
+    names.compare(a.name, b.name) || a.id.localeCompare(b.id, "en");
+}
 function family(item: VehicleEntry) {
   if (item.category === "air" || item.category === "sea") return item.category;
   return item.group === "Tracked" || (item.category === "trucks" && item.group !== "Pickups") ? "trucks" : "cars";

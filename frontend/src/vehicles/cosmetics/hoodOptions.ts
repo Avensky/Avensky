@@ -18,5 +18,6 @@ export const whiteRally = {
   body:"#f6f5ef", skin:"factory", finish:"gloss", metallic:.12, wrap:"factory",
   hoodArt:"rally", trunkArt:"rally", hoodColor:"factory", trunkColor:"factory",
   hoodAccent:"#c51226", trunkAccent:"#c51226", hoodCrop:"factory", trunkCrop:"factory",
-  roofColor:"factory", wrapCrop:"factory"
+  roofColor:"factory", wrapCrop:"factory", mirrorCapsColor:"factory",
+  leftDoorColor:"factory", rightDoorColor:"factory", frontBumperColor:"factory", rearBumperColor:"factory"
 } as const;

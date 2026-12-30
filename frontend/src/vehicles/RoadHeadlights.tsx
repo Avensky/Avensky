@@ -1,10 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Group, SpotLight, Vector3 } from 'three';
 import { useFleetPoseReader } from '../hooks/usePhysicsInterpolator';
 import { VehicleFlags } from '../store/input/protocol/inputMasks';
 import type { RosterEntity } from './rosterSelector';
 import { applyHeadlightBeam } from './tools/headlightBeam';
+import { supra98Ground } from './tools/factoryWheelFit';
+import { fittedBeamMounts, subscribeLampFit } from './tools/completeRoadLamps';
 import { reviewBeamMounts } from './tools/reviewLamps';
 import { stagingTestVehicle } from './stagingTestVehicles';
 import { AE_HINGE, lensProfiles, placeModel, popupAngle } from './tools/roadLamps';
@@ -16,7 +18,8 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
   const shadows = useRenderSettingsStore(s => s.shadows && !s.lowDetail);
   const lift=useRef(0);
   const model = car.vehicle_id ?? '';
-  const measured = reviewBeamMounts.get(model);
+  const fitted = useSyncExternalStore(subscribeLampFit, () => fittedBeamMounts(car.id, model), () => undefined);
+  const measured = reviewBeamMounts.get(model) ?? fitted;
   const mounts = measured ?? lensProfiles[model]?.mounts;
   const originY = measured ? stagingTestVehicle(model)?.originY : undefined;
   const rig = useMemo(() => {
@@ -49,7 +52,7 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
     rig.root.position.fromArray(pose.position);
     rig.root.quaternion.fromArray(pose.rotation);
     // Match the normalized body's local offset even on a banked road.
-    if (originY !== undefined) rig.root.translateY(-originY);
+    if (originY !== undefined) rig.root.translateY(-originY - (model === "stage-supra-1998" ? supra98Ground : 0));
     else placeModel(rig.root,car,rig.offset);
     const high = Boolean((pose.cluster_mask ?? 0) & 8);
     const on = high || Boolean((pose.vehicle_mask ?? 0) & VehicleFlags.HEADLIGHTS);

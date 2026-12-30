@@ -1,3 +1,4 @@
+import { cleanRoadMarks } from "./tools/roadIdentity";
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
 import {popupAngle} from './tools/roadLamps';
@@ -140,6 +141,11 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
     return setup;
   }, [scene]);
 
+  useLayoutEffect(() => {
+    const body = clonesByGroup.BODY?.[PARTS.body];
+    if (body) return cleanRoadMarks(body, "ae86");
+  }, [clonesByGroup]);
+
   const wheelRigs = useMemo(() => {
     return (["fl", "fr", "rl", "rr"] as const).map(corner => {
       const parts = clonesByGroup["WHEEL_" + corner.toUpperCase()];
@@ -242,7 +248,7 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
       VehicleFlags.HEADLIGHTS,
     );
     const highBeam = Boolean((interp.cluster_mask ?? 0) & (1 << 3));
-    headlightRotation.current = popupAngle(headlightRotation.current, headlights, highBeam, delta);
+    headlightRotation.current = popupAngle(headlightRotation.current, headlights || highBeam, highBeam, delta);
     if (headlightRef.current) {
       headlightRef.current.rotation.x = headlightRotation.current;
     }
