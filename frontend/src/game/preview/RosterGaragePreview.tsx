@@ -16,12 +16,10 @@ import { useGarageParkingVehicle } from "./garageParkingVehicle";
 import { GarageParkingMotion } from "./GarageParkingMotion";
 import { garageParkingCamera } from "./garageParkingCamera";
 import { useGarageParking } from "./garageParkingStore";
-import { GarageTurbineDeck } from "./GarageTurbineDeck";
 import { GarageExitApron } from "./GarageExitApron";
 import { useSocialStore } from "../../store/social/socialStore";
 import { GarageMenuMarkers } from "./garageMenuMarkers";
-import { GarageFleetHologram } from "./GarageFleetHologram";
-import { GarageMenuFurnishings } from "./GarageMenuFurnishings";
+import { GarageRoom } from "./GarageMenuFurnishings";
 import { moveGarageOrbitStick } from "./garageEntryInteraction";
 import { PreviewContactShadow } from "./PreviewContactShadow";
 import { bindRosterSticks } from "./rosterStickControls";
@@ -159,29 +157,29 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes,
   });
   const walker = useMemo(() => mode === "main" ? roomWalker(parkingKey) : undefined,
     [mode, parkingKey]);
+  const shotModel = departureView === "driver" || boarding || reduced ? model : undefined;
   const roomEditorOpen = useGarageEditor(s => mode === "main" && s.page === "room");
   const editorFrame = useGarageEditor(s => roomEditorOpen ? s.cameraProp : null);
   // Changing rigs has a new measured endpoint. Color and makeup changes keep
   // the existing shot and in-flight interpolation.
   const creatorRig = mode === "create" ? choice?.id : undefined;
   const shot = useMemo(() => {
-    if (departureView === "driver") return departureCamera(model, garageParkingCamera(), driving);
+    if (departureView === "driver") return shotModel ? departureCamera(shotModel, garageParkingCamera(), driving) : garageParkingCamera(true);
     if (departureView === "chase") return garageParkingCamera();
-    if (departureView) return boardingCamera(model, departureView === "still");
+    if (departureView && shotModel) return boardingCamera(shotModel, departureView === "still");
     if (roomEditorOpen) return garageRoomEditorCamera(editorFrame);
     if (walker) return garageMenuCamera("enter_world", undefined, walker);
     return Object.assign(rosterCamera(mode === "main" ? "roster" : mode, creatorFrame), { rigId: creatorRig });
-  }, [departureView, driving, model, roomEditorOpen, editorFrame, mode, creatorFrame, creatorRig, walker]);
+  }, [departureView, driving, shotModel, roomEditorOpen, editorFrame, mode, creatorFrame, creatorRig, walker]);
   useLayoutEffect(() => {
-    setGaragePreview({ shot, loadBayDetail: mode === "main" || homeVisit, demand: true, shadows: false, contents: <>
+    setGaragePreview({ shot,
+      room: mode === "main" ? <GarageRoom mode="parked" /> : homeVisit ? <GarageRoom mode="visit" /> : null,
+      loadBayDetail: mode === "main" || homeVisit, demand: true, shadows: false, contents: <>
       {choice && !driving && !roomEditorOpen && <RosterActor walker={walker} shot={shot} choice={choice} mode={mode} creatorFrame={creatorFrame} creatorEmotes={creatorEmotes} />}
-      {(mode === "main" || homeVisit) && <GarageMenuFurnishings />}
       {mode === "main" && <>
-        {departure && <AssetBoundary resetKey={parkingKey} fallback={<UnavailableBoarding />}>
+        {departure && model && <AssetBoundary resetKey={parkingKey} fallback={<UnavailableBoarding />}>
           <Suspense fallback={<LoadingBoarding />}><GarageBoardingPerformance model={model} characterId={choice?.id} fixed={reduced} /></Suspense>
         </AssetBoundary>}
-        <GarageFleetHologram />
-        <GarageTurbineDeck parked />
         <GarageParkingMotion parkingKey={parkingKey}
           inside={() => departureView === "driver" && (driving || insideDepartureCar())} />
         <GarageExitApron />

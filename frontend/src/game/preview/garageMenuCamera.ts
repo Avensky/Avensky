@@ -9,7 +9,7 @@ import { GARAGE_MENU_LANDMARKS, type GarageMenuStation } from "./garageMenuLandm
 // Portrait views look farther along the aisle to fit the station and actor side by side.
 const stationEyes = {
   wardrobe: { wide: [3.6, 1.77, .62], tall: [2.70, 1.65, 1.75], tallFov: 70, tallStationWeight: .5 },
-  vehicle: { wide: [1.50, 1.85, 3.65], tall: [5.90, 2.48, 6.95], tallFov: 80, tallStationWeight: .8 },
+  vehicle: { wide: [4.50, 2.30, 6.30], tall: [5.90, 2.48, 6.95], tallFov: 80, tallStationWeight: .5 },
   world_editor: { wide: [3.00, 2.1, 3.95], tall: [-3.0, 2.55, 5.55], tallFov: 77, tallStationWeight: .55 },
 } as const;
 

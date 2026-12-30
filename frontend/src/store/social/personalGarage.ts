@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { requestSocial } from "../../net/socialClient";
 import {
-  DEFAULT_GARAGE_LAYOUT, garagePlacementError, validateGarageRoomLayout, type GarageRoomLayout,
+  DEFAULT_GARAGE_LAYOUT, clearSavedBay, garagePlacementError, validateGarageRoomLayout, type GarageRoomLayout,
 } from "../../game/preview/garageServiceLayout";
 import { useSocialStore } from "./socialStore";
 
@@ -10,6 +10,7 @@ type Status = "idle" | "loading" | "ready" | "saving" | "error";
 type PersonalGarage = {
   owner: string | null;
   revision: number;
+  refitPending: boolean;
   layout: GarageRoomLayout;
   savedLayout: GarageRoomLayout | null;
   status: Status;
@@ -22,17 +23,20 @@ type PersonalGarage = {
 
 const profileOwner = () => useSocialStore.getState().view?.profile.id ?? null;
 function initial(owner: string | null) {
-  return { owner, revision: 0, layout: DEFAULT_GARAGE_LAYOUT, savedLayout: null, status: "idle" as const, error: "" };
+  return { owner, revision: 0, refitPending: false, layout: DEFAULT_GARAGE_LAYOUT, savedLayout: null, status: "idle" as const, error: "" };
 }
 
 function garageSnapshot(reply: Record<string, unknown>, owner: string, allowRefit = false) {
   const revision = reply.revision;
   if (reply.owner !== owner || typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0)
     throw Error("The server could not confirm your garage layout.");
-  if (revision === 0 && reply.layout === null) return { revision, savedLayout: DEFAULT_GARAGE_LAYOUT };
-  if (revision > 0 && validateGarageRoomLayout(reply.layout)) return { revision, savedLayout: reply.layout };
-  if (revision > 0 && reply.layout && allowRefit)
-    return { revision, savedLayout: DEFAULT_GARAGE_LAYOUT, error: "A saved furnishing no longer fits. Use the default placement or arrange the room again and save." };
+  if (revision === 0 && reply.layout === null) return { revision, refitPending: false, savedLayout: DEFAULT_GARAGE_LAYOUT };
+  if (revision > 0 && validateGarageRoomLayout(reply.layout)) return { revision, refitPending: false, savedLayout: reply.layout };
+  if (revision > 0 && reply.layout && allowRefit) {
+    const refit = clearSavedBay(reply.layout);
+    if (refit) return { revision, refitPending: true, savedLayout: refit, error: "Furnishings were moved clear of the platform. Review and save to keep the new arrangement." };
+    return { revision, refitPending: false, savedLayout: DEFAULT_GARAGE_LAYOUT, error: "A saved furnishing no longer fits. Use the default placement or arrange the room again and save." };
+  }
   throw Error("The saved garage layout is unavailable.");
 }
 

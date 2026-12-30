@@ -11,7 +11,7 @@ export type GarageEntryShot = {
   orbit(camera: PerspectiveCamera, yaw: number, pitch: number, bounds?: Box3): void;
   actor?: ActorInput;
 };
-export type Preview = { loadBayDetail?: boolean; contents: ReactNode; demand: boolean; dpr?: number; shadows: boolean; shot?: GarageEntryShot };
+export type Preview = { room?: ReactNode; loadBayDetail?: boolean; contents: ReactNode; demand: boolean; dpr?: number; shadows: boolean; shot?: GarageEntryShot };
 type GarageRuntime = { residence?: GarageResidence; holdFrame?: boolean; detailedBayDoors?: boolean; preview: Preview | null; listeners: Set<() => void>; motion: EntryMotion; input?: AbortController; owner?: string; legacy?: Promise<(next: Preview | null) => void> };
 const shared = globalThis as typeof globalThis & { __avenskyGarage?: GarageRuntime };
 export const runtime = shared.__avenskyGarage ??= {

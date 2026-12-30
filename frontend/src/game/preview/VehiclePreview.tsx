@@ -1,4 +1,4 @@
-import {GARAGE_FLOOR_BOUNDS} from "./garageServiceLayout";
+import { GARAGE_PARKING } from "./garageServiceLayout";
 import { detailZoom, type vehicleDetailViews } from "./vehicleDetailViews";
 import { PORTRAIT_FOV, wardrobeEyeLine, wardrobePortraitDistance } from "./portraitFraming";
 import { inspectionNear, vehicleEye, vehicleAimHeight, vehicleOpening, bayFrame, copyGarageView, showroomZoom } from "./workshopFraming";
@@ -42,8 +42,7 @@ import { useVehicleStudioStore } from "../heroes/vehicleStudioStore";
 import { settleFleetPreview, useVehicleBrowsePreview } from "./vehicleBrowsePreviewStore";
 import { GaragePanelTarget, garageDoorForEmote, garagePanelForEmote } from "../characters/garageInteractions";
 
-const bayCenter = new Vector3((GARAGE_FLOOR_BOUNDS.minX+GARAGE_FLOOR_BOUNDS.maxX)/2, 0,
-  (GARAGE_FLOOR_BOUNDS.minZ+GARAGE_FLOOR_BOUNDS.maxZ)/2);
+const bayCenter = new Vector3(...GARAGE_PARKING.position);
 const DRIVER_STAGE_CAMERA: [number, number, number] = [2.8, 2.5, 5.8];
 const STANDARD_STAGE_CAMERA: [number, number, number] = [0, 3.2, 7.25];
 const FITTING_ACTOR_TRANSFORM = createFittingActorTransform();
@@ -340,8 +339,15 @@ export function VehiclePreview({
     aim.renderedInspectionRevision = inspection?.focusRevision ?? null;
     aim.inStation = stationActive;
 
-    position.set(...cameraPosition);
-    target.set(0, driverStage ? 1.17 : 1.35, 0);
+    // Frame the shared deck until a requested cabin or detail anchor is ready.
+    let bayShot = workshop && !wardrobeOpen;
+    if (bayShot) {
+      position.set(...vehicleEye).add(bayCenter);
+      target.copy(bayCenter).setY(vehicleAimHeight);
+    } else {
+      position.set(...cameraPosition);
+      target.set(0, driverStage ? 1.17 : 1.35, 0);
+    }
     let lensZoom = zoom;
     let lensFov = fov;
     let lensNear = near;
@@ -353,6 +359,7 @@ export function VehiclePreview({
         ? findPreviewAnchor(aim.anchors, turntable, "garage-cockpit-camera") : undefined;
       const shot = occupiedShot ?? findPreviewAnchor(aim.anchors, turntable, `garage-view-${garageView}`);
       if (shot) {
+        bayShot = false;
         drivingSetShot = shot.userData.drivingSetShot;
         shot.getWorldPosition(target);
         shot.children[0].getWorldPosition(position);
@@ -452,10 +459,6 @@ export function VehiclePreview({
         position.copy(target).add(offset);
       }
     }
-    if (exteriorInspection) {
-      position.set(...vehicleEye).add(bayCenter);
-      target.copy(bayCenter).setY(vehicleAimHeight);
-    }
     let detailShot = false;
     if (detailActive && detail && !aim.held) {
       const subject = findPreviewAnchor(aim.anchors, turntable, "selection-vehicle-glb");
@@ -523,7 +526,7 @@ export function VehiclePreview({
     let boundedCamera = false;
     // A newly selected outfit resets the orbit. Its default framing and the
     // transition from the previous shot still need to stay inside the room.
-    if (emotesInGarage || !aim.held && (garageView !== "Showroom" || insideCar || fittingOrbitEnabled)) {
+    if (emotesInGarage || !aim.held && (bayShot || garageView !== "Showroom" || insideCar || fittingOrbitEnabled)) {
       const bounds = findPreviewAnchor(aim.anchors, scene, "garage-camera-envelope")?.userData.bounds;
       if (bounds && !bounds.isEmpty()) {
         aim.cameraMin.copy(bounds.min).addScalar(.30);
@@ -537,7 +540,7 @@ export function VehiclePreview({
     const garageOffset = workshop && !wardrobeOpen && !closeShot && garageTab !== "abilities" ? .07 : 0;
     // Give inspection the full bay. In the studio, follow the active tab's
     // viewport, which can change without a canvas resize.
-    const wholeCar = exteriorInspection && !inspectionCut && !detailShot && !aim.held;
+    const wholeCar = bayShot && !inspectionCut && !detailShot && !aim.held;
     const bayView = panelsHidden ? "hidden" : fullInspection ? "inspect" : customizing ? "customizer"
       : browsing ? "catalog" : "studio";
     const opening = wholeCar ? vehicleOpening(width, height, bayView, catalogLeft, area) : area;
@@ -572,7 +575,7 @@ export function VehiclePreview({
     // The pivot leaves the bay center on the way to a detail shot. Measure
     // depth along the current view so the near plane cannot cut the car.
     let cameraNear = aim.held ? aim.heldNear : lensNear;
-    if (!aim.held && exteriorInspection && !inspectionCut) {
+    if (!aim.held && bayShot && !inspectionCut) {
       const toEye = aim.eye.subVectors(camera.position, bayCenter);
       toEye.y -= vehicleAimHeight;
       cameraNear = inspectionNear(lensNear, toEye.dot(aim.nextEye.setFromMatrixColumn(lookAt, 2)));
@@ -630,7 +633,7 @@ export function VehiclePreview({
             {!fleetVehicle && displayedVehicleId && (!characterOnly || settledVehicle === displayedVehicleId) && <Suspense fallback={null}>
               <AssetBoundary key={displayedVehicleId} fallback={unavailable}>
                 <StagedVehiclePreviewModel session={detailSession} browse={workshop && !garageOpen && !vehicleEmotes && !fullInspection} unavailable={unavailable}
-                  platform={DEFAULT_PREVIEW_PLATFORM} model={displayedVehicleId} driver={activeDriver} previewPacks={vehicleEmotes}
+                  platform={workshop && !wardrobeOpen ? "garage" : DEFAULT_PREVIEW_PLATFORM} model={displayedVehicleId} driver={activeDriver} previewPacks={vehicleEmotes}
                   motion={motion} onDriverFit={reportDriverFit} onSettled={vehicleReady} allowDriver={roomReady}
                   garageOpen={garageOpen} garageCameraAnchors={workshop} reducedMotion={reducedMotion} active={!characterOnly} diagnostics={!wardrobeOpen}
                   summon={Boolean(settledVehicle && waitingForCar && !stationary && !reducedMotion)}>
@@ -642,7 +645,7 @@ export function VehiclePreview({
         </group>
       </PreviewTurntable>
       </group>
-      {turntable && workshop && !wardrobeOpen && <VehiclePlatform turntable={turntable} center={bayCenter} floorCaptureRate={browsing ? 3 : 12}/>}
+      {workshop && !wardrobeOpen && <VehiclePlatform center={bayCenter} floorCaptureRate={browsing ? 3 : 12}/>}
 
     </>
   );

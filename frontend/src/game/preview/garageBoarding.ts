@@ -3,14 +3,14 @@ import { starterDriverCameraPreset } from "../../utils/starterDriverCamera.ts";
 import { GARAGE_ENTRY_BAY } from "./garageDoorLayout";
 import { GARAGE_STATIONS } from "./garageStations";
 import type { GarageEntryShot } from "./LiveGarage";
-import { garageParkingPose } from "./garageParkingCamera";
+import { garageParkingFootprint, garageParkingPose } from "./garageParkingCamera";
 import { GARAGE_PARKING } from "./garageServiceLayout";
 import type { GarageCarFootprint } from "./GarageParkedVehicle";
 import type { VehicleModelId } from "../../vehicles/tools/vehicleModelPaths";
 
 export const boardingDoor = { opening: 0 };
 // The car and actor sample the same measurements, including on the small embedded exterior.
-export const boardingCar: GarageCarFootprint = { width: 2.03, length: 4.34, height: 1.24 };
+export const boardingCar = garageParkingFootprint;
 
 export function parkedDriverStation(model: VehicleModelId, dimensions: GarageCarFootprint) {
   const measured = GARAGE_STATIONS[model];
@@ -34,14 +34,14 @@ export function boardingCamera(model: VehicleModelId, fixed = false): GarageEntr
   function orbit(camera: PerspectiveCamera) {
     const { x, z, yaw } = origin;
     if (onDeck) {
-      // Look past the walking driver toward the opening shutter. An opposite
-      // driver's door needs a higher eye just inside the wall-mounted tube rack.
+      // Look down the middle lane toward the shutter. Keep the eye above
+      // the rear lift or in the aisle between the two display cars.
       if (side < 0) {
         aim.set(x + .85, .73, z + .20);
         camera.position.set(x - 1.08, 3.70, z - 5.95);
       } else {
-        aim.set(x + (tall ? .49 : .34), .70, z + .20);
-        camera.position.set(x + (tall ? 4.40 : 4.25), tall ? 3.20 : 2.57, z - (tall ? 6.38 : 4.84));
+        aim.set(x + 1.05, .75, z + .20);
+        camera.position.set(x + 1.90, 3.10, z - 6.45);
       }
       camera.lookAt(aim);
       return;

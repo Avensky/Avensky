@@ -36,12 +36,15 @@ export function fitsGarage(x: number, z: number, yaw: number, car: CarFootprint,
   const overlaps = (prop: GarageParkingObstacle) =>
     garageFootprintsOverlap(x, z, yaw, car.width / 2 + .035, car.length / 2 + .035, prop);
   if (roomWalls.some(overlaps) || doorJambs.some(overlaps)) return false;
-  if (garageDoorWallPanels.some(({ center, size }) => center[1] - size[1] / 2 < car.height + .10 && overlaps({
+  // Computing the lintel bottom from its center and half-height can round
+  // the same 3.10 m opening down by one ulp. Use one threshold for both parts.
+  const headroom = car.height + .10 - 1e-9;
+  if (garageDoorWallPanels.some(({ center, size }) => center[1] - size[1] / 2 < headroom && overlaps({
     x: center[0], z: center[2], halfWidth: size[0] / 2, halfLength: size[2] / 2, yaw: 0,
   }))) return false;
   // An insufficiently raised sheet remains a real obstruction only within its
   // own opening; the adjacent shutter's state cannot grant passage through it.
-  if (GARAGE_BAY_DOORS.some((bay, index) => opening(index) * bay.height < car.height + .10 && overlaps({
+  if (GARAGE_BAY_DOORS.some((bay, index) => opening(index) * bay.height < headroom && overlaps({
     x: bay.position[0], z: wallZ, halfWidth: bay.width / 2, halfLength: .10, yaw: 0,
   }))) return false;
   return !obstacles.some(prop => garageFootprintsOverlap(x, z, yaw, car.width / 2, car.length / 2, prop));

@@ -8,10 +8,7 @@ impl WorldRuntime {
         let car = self.physics.vehicles.get(id)?;
         let actor = self.game.entities.get(id)?;
         let model = actor.vehicle_id.as_deref()?;
-        (self.bay_free_drive()
-            && self.game.clients.len() == 1
-            && self.game.entities.len() == 1
-            && self.physics.vehicles.len() == 1
+        (self.solo_bay_free_drive()
             && VEHICLES.contains(&model)
             && actor.body_handle == car.body
             && self.stopped_road_car(id)

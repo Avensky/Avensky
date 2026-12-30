@@ -17,6 +17,7 @@ import { GarageVehicleBoundary, LoadingGarageVehicle } from "./GarageVehicleLoad
 const GarageParkedVehicle = lazy(() => import("./GarageParkedVehicle").then(module => ({ default: module.GarageParkedVehicle })));
 const ParkedPickup = lazy(()=>import("./ParkedPickup"));
 let retainedKey: string | undefined;
+let appliedProjection: ReturnType<typeof useGarageParkingVehicle>["projection"] = null;
 
 export function GarageParkingMotion({ parkingKey, inside }: { parkingKey: string; inside?: () => boolean }) {
   const vehicle = useGarageParkingVehicle();
@@ -24,8 +25,9 @@ export function GarageParkingMotion({ parkingKey, inside }: { parkingKey: string
   const layout = usePersonalGarage(state => state.layout);
   const obstacles = useMemo(() => garageParkingObstacles(layout), [layout]);
   const key = parkingKey + "/" + vehicle.key;
+  const projection = vehicle.projection;
   const host = useRef<Group>(null);
-  const car = useRef<CarFootprint>({ width: 2.03, length: 4.34, height: 1.24 });
+  const car = garageParkingFootprint;
   const outside = useRef(false);
   const dirty = useRef(true);
   const departure = useRef<GarageDepartureDrive | null>(null);
@@ -34,16 +36,21 @@ export function GarageParkingMotion({ parkingKey, inside }: { parkingKey: string
   const wake = useThree(state => state.invalidate);
   useLayoutEffect(() => { departure.current = null; }, [obstacles]);
   const onFootprint = useCallback((dimensions: CarFootprint) => {
-    if (Math.abs(dimensions.width - car.current.width) > .01 || Math.abs(dimensions.length - car.current.length) > .01 ||
-        Math.abs(dimensions.height - car.current.height) > .01)
+    if (Math.abs(dimensions.width - car.width) > .01 || Math.abs(dimensions.length - car.length) > .01 ||
+        Math.abs(dimensions.height - car.height) > .01)
       departure.current = null;
-    car.current = dimensions;
-    Object.assign(garageParkingFootprint, dimensions);
+    Object.assign(car, dimensions);
     dirty.current = true;
     wake();
-  }, [wake]);
+  }, [car, wake]);
   useLayoutEffect(() => {
-    if (retainedKey !== key || rearClearOfBays(parked, car.current)) Object.assign(parked, initialGaragePose());
+    // An explicit re-projection re-centres even the same vehicle. Merely
+    // visiting the catalog or loading another LOD preserves a manual park.
+    if (retainedKey !== key || (projection && projection !== appliedProjection) || rearClearOfBays(parked, car)) {
+      Object.assign(parked, initialGaragePose());
+      departure.current = null;
+    }
+    if (projection) appliedProjection = projection;
     retainedKey = key;
     outside.current = false;
     dirty.current = true;
@@ -61,7 +68,11 @@ export function GarageParkingMotion({ parkingKey, inside }: { parkingKey: string
       }
       if (state.driving === previous.driving && state.departurePhase === previous.departurePhase) return;
       parked.speed = 0;
-      if (state.driving) outside.current = false; // Resume an interrupted departure if parked on the apron.
+      // A cancelled handoff must leave the car accessible from inside. Preserve
+      // a manual parking spot anywhere in the garage.
+      if (previous.driving && !state.driving && rearClearOfBays(parked, car))
+        Object.assign(parked, initialGaragePose());
+      if (state.driving) outside.current = false;
       dirty.current = true;
       wake();
     });
@@ -73,9 +84,9 @@ export function GarageParkingMotion({ parkingKey, inside }: { parkingKey: string
       if (activeBay.current >= 0) setGarageBayOpen(activeBay.current, false);
       activeBay.current = -1;
       // A later visit to the menu starts inside after a completed world departure.
-      if (rearClearOfBays(parked, car.current)) retainedKey = undefined;
+      if (rearClearOfBays(parked, car)) retainedKey = undefined;
     };
-  }, [key, wake]);
+  }, [key, projection, car, wake]);
 
   useFrame(({ camera }, delta) => {
     if (!host.current) return;
@@ -90,7 +101,7 @@ export function GarageParkingMotion({ parkingKey, inside }: { parkingKey: string
       return;
     }
     if (phase === "boarding" || phase === "rolling") {
-      departure.current ??= new GarageDepartureDrive(parked, car.current, obstacles);
+      departure.current ??= new GarageDepartureDrive(parked, car, obstacles);
       if (!departure.current.prepare()) {
         session.failDeparture("There’s no driving path from this spot. Use Drive to reposition the car.");
         return;
@@ -101,16 +112,16 @@ export function GarageParkingMotion({ parkingKey, inside }: { parkingKey: string
         return;
       }
     } else if (session.driving && !session.joining) {
-      moveGarageCar(parked, car.current, input, delta, garageBayOpening, obstacles);
+      moveGarageCar(parked, car, input, delta, garageBayOpening, obstacles);
     } else parked.speed = 0;
     host.current.position.set(parked.x, 0, parked.z);
     host.current.rotation.y = parked.yaw;
-    const bay = approachBay(parked, car.current);
+    const bay = approachBay(parked, car);
     // After parking, hold a shutter only while the body actually straddles its opening.
-    const cleared = rearClearOfBays(parked, car.current);
+    const cleared = rearClearOfBays(parked, car);
     const driveUp = (session.driving || phase === "rolling") && (!cleared || parked.speed < 0 || input.throttle < 0);
     const wallZ = GARAGE_BAY_DOORS[0].position[2];
-    const inDoor = !cleared && Math.abs(parked.z - wallZ) < bodySpan(car.current, parked.yaw).z + .25;
+    const inDoor = !cleared && Math.abs(parked.z - wallZ) < bodySpan(car, parked.yaw).z + .25;
     // A rejected or delayed handoff leaves the driver on the apron. Keep the
     // sightline through the same doorway until the chase camera also clears it.
     const cameraInBay = (session.driving || !!phase) && cleared && activeBay.current >= 0 && camera.position.z < wallZ + .4;
@@ -147,7 +158,7 @@ export function GarageParkingMotion({ parkingKey, inside }: { parkingKey: string
     <GarageVehicleBoundary resetKey={`${key}/${vehicleLoadAttempt}`} model={vehicle.craft ? undefined : vehicle.model}>
       <Suspense fallback={<LoadingGarageVehicle />}>
         {vehicle.craft ? <ParkedPickup key={key} vehicle={vehicle.craft} onFootprint={onFootprint}/>
-          : <GarageParkedVehicle onFootprint={onFootprint} inside={inside} />}
+          : <GarageParkedVehicle model={vehicle.model} onFootprint={onFootprint} inside={inside} />}
       </Suspense>
     </GarageVehicleBoundary>
   </group>;

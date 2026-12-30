@@ -33,3 +33,16 @@ export function garagePlacement(root: Object3D, floorName?: string): [number, nu
   const floor = level(selected, true, true) ?? level(floors) ?? level(meshes) ?? bounds.min.y;
   return [-center.x, -floor, -center.z];
 }
+
+/** Convert measured art to the same floor-centred frame for both loaders.
+ * The live host, never the art, owns the bay's position and yaw. */
+export function parkedVehiclePlacement(bounds: Box3, support: Box3 = bounds) {
+  const center = bounds.getCenter(new Vector3()), size = bounds.getSize(new Vector3());
+  const height = bounds.max.y - support.min.y;
+  if (bounds.isEmpty() || support.isEmpty() || !Number.isFinite(size.lengthSq() + height) ||
+      size.x <= 0 || size.z <= 0 || height <= 0) throw Error("The garage vehicle has no visible body.");
+  return {
+    offset: [-center.x, -support.min.y, -center.z] as [number, number, number],
+    footprint: { width: size.x, length: size.z, height },
+  };
+}
