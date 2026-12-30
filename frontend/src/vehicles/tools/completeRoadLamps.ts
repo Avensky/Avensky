@@ -4,7 +4,7 @@ import { reviewBeamMounts, type measureReviewLamps } from "./reviewLamps.ts";
 
 type Pair = NonNullable<ReturnType<typeof measureReviewLamps>>;
 
-// Preserve hand-fit optics. For missing pairs use only actual outward facing
+// Preserve hand-fit optics. For missing pairs use only actual end-facing
 // triangles on dedicated light surfaces, never generic window/paint meshes.
 const optical = /head.?light|head.?lamp|tail.?light|tail.?lamp|brake.?light|(?:^|[^a-z])lights?|\dlight[A-Z_]|red.?glass|projector|glows?|glass.?light/i;
 const exclude = /interior|in_light|cabin|dashboard|window|windshield|surr|fog|underlight|ambient|license|plate|reverse|back.?up|indicator|blink|signal|turn|reflector|side.?marker|police|light.?bar|steer|emblem|badge/i;

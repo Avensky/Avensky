@@ -28,6 +28,15 @@ test("only the two printed headrest patches disappear from the BRZ", () => {
   assert.ok(copy.children.every(m=>m.visible));
 });
 
+test("AE86 removes only the measured grille letters", () => {
+  const root = new Group();
+  root.add(draw("Trueno.002",353,501,"Plane012_6"),draw("Trueno.002",353,501,"Headlights"),draw("Trim1.002",45499,231324,"Plane012_5"));
+  const undo=cleanRoadMarks(root,"ae86");
+  assert.deepEqual(root.children.map(m=>m.visible),[false,true,true]);
+  undo();
+  assert.ok(root.children.every(m=>m.visible));
+});
+
 test("A90 and Skyline remove badge sheets, keep optics and preserve changed exports", () => {
   for (const [id, slot, v, i] of [["supra","t:Toyota_GRSupraTNR6_2020BadgeG_Material1",118,342],
     ["skyline34","rNissan_SkylineGTRR34F2_1999BadgeA_Material1",93,135]]) {
@@ -47,8 +56,11 @@ test("Skyline gets a new silver coat, reversible stripes and plain rubber on det
   const tread = draw("TireRubber_rNissan_SkylineGTRR34F2_1999_Wheel1A_3D_3DWheel1A_Material1.003",453,1536);
   wheel.add(side,disc,tread);
   const stock = side.material, cleanup = cleanRoadMarks(root,"skyline34",[wheel]);
-  assert.equal(side.material.name,"TireRubber");
-  assert.equal(tread.material,side.material);
+  assert.equal(side.material.name,stock.name);
+  assert.notEqual(side.material,stock);
+  assert.equal(tread.material.name,"TireRubber_rNissan_SkylineGTRR34F2_1999_Wheel1A_3D_3DWheel1A_Material1.003");
+  assert.equal(tread.material.normalMap,null);
+  assert.equal(tread.material.roughnessMap,side.material.roughnessMap);
   assert.equal(disc.material.name,"brack");
   applyShowroomPaint(root,"skyline34","factory");
   applyShowroomHighlights(root,.45,"factory",.42,"skyline34");

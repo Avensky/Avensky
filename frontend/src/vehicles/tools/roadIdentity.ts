@@ -1,3 +1,4 @@
+import { smoothSkylinePaint } from "./skylineNormals.ts";
 import { removeCamaroEmblem } from "./camaroEmblem.ts";
 import { Mesh, MeshStandardMaterial, type Object3D } from "three";
 import { applyFleetSurface, sharedFleetRoughness } from "./fleetMaterialLibrary.ts";
@@ -6,6 +7,7 @@ import { applyFleetSurface, sharedFleetRoughness } from "./fleetMaterialLibrary.
 // mount, or an unmatched revision just because its name contains a brand.
 type Draw = [slot: string, vertices: number, indices: number, node?: RegExp];
 const overlays: Record<string, Draw[]> = {
+  ae86: [["Trueno.002", 353, 501, /^Plane012_6$/]],
   brz: [["material_43", 6, 6, /^Mesh13[24]__9_0$/]],
   supra: [
     ["t:Toyota_GRSupraTNR6_2020BadgeG_Material1", 118, 342],
@@ -50,6 +52,10 @@ export function cleanRoadMarks(root: Object3D, model: string, wheels: readonly (
   const replacements = new Map<string, MeshStandardMaterial>();
   const visit = (mesh: Object3D) => {
     if (!(mesh instanceof Mesh) || !mesh.visible) return;
+    if (model === "skyline34") {
+      const undo = smoothSkylinePaint(mesh);
+      if (undo) restore.push(undo);
+    }
     if (model === "camaro") {
       const undo = removeCamaroEmblem(mesh);
       if (undo) restore.push(undo);
@@ -62,13 +68,15 @@ export function cleanRoadMarks(root: Object3D, model: string, wheels: readonly (
       return;
     }
     const source = mesh.material;
-    let plain = replacements.get(role);
+    // Garage wheel fitting uses the original slot names to find each axle.
+    const slot = source.name;
+    let plain = replacements.get(slot);
     if (!plain) {
       const rubber = role === "rubber";
-      plain = new MeshStandardMaterial({ name: rubber ? "TireRubber" : "Hub cap", side: source.side });
+      plain = new MeshStandardMaterial({ name: slot, side: source.side });
       applyFleetSurface(plain, rubber ? "tire-rubber" : "rim-painted");
       plain.roughnessMap = sharedFleetRoughness(rubber ? "rubber-micrograin" : "brushed-alloy");
-      replacements.set(role, plain);
+      replacements.set(slot, plain);
     }
     mesh.material = plain;
     restore.push(() => { if (mesh.material === plain) mesh.material = source; });

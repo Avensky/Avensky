@@ -1,3 +1,4 @@
+import { cleanRoadMarks } from "./tools/roadIdentity";
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
 import {popupAngle} from './tools/roadLamps';
@@ -139,6 +140,11 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
     }
     return setup;
   }, [scene]);
+
+  useLayoutEffect(() => {
+    const body = clonesByGroup.BODY?.[PARTS.body];
+    if (body) return cleanRoadMarks(body, "ae86");
+  }, [clonesByGroup]);
 
   const wheelRigs = useMemo(() => {
     return (["fl", "fr", "rl", "rr"] as const).map(corner => {
