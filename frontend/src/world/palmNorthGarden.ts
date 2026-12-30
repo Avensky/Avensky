@@ -70,7 +70,7 @@ export function palmNorthGarden() {
   for (let i=1; i<ridge.length; ++i) {
     const a=ridge[i-1], b=ridge[i];
 
-    quad(a[0][0]<6860 ? gravel : sage,a[10],southToe[i-1],southToe[i],b[10]);
+    quad(gravel,a[10],southToe[i-1],southToe[i],b[10]);
   }
 
   const toeXs=[...new Set([...plan.hill,...crossing.bike].map(row=>row[0])
@@ -97,7 +97,7 @@ export function palmNorthGarden() {
       const t=.22+.68*random(), z=c+((side ? s : n)-c)*t;
       const p=hillPoint(x,z);
       const [u,,v]=p;
-      if (x<6935.635 && Math.abs(z-samplePalm(cycle.route,x)[2])<3.7) continue;
+      if (x<6935.635 && (Math.abs(z-samplePalm(cycle.route,x)[2])<4.5 || !awayFromTrail(x,z,2.2))) continue;
       if (!Number.isFinite(p[1]) || Math.hypot(u-6900,v-14688.32)<2 ||
           Math.hypot(u-6969,v-14689)<2) continue;
       if (Math.abs(z-c)>4.4 && random()<.24) bush(p,.62+random()*.88,random()<.36);
@@ -108,7 +108,7 @@ export function palmNorthGarden() {
       if (Number.isFinite(pebble[1])) mound(pebble,.15+random()*.3,.24,gravel,random()<.8?sand:clay);
     }
   }
-  for (const [x,z,h] of [[6910,14676,5.7],[6922,14678,4.3],
+  for (const [x,z,h] of [[6893,14676,5.7],[6904,14677,4.3],
     [6951,14701,4.7],[6971,14702,6.4],[6983,14696,5.2]]) {
     tree(hillPoint(x,z),h);
   }
@@ -291,12 +291,14 @@ export function palmNorthGarden() {
   // too narrow where the trail crosses the ramp diagonally. Test the full
   // crown against each segment of the outside stripe, including the bend.
   function awayFromTrail(x:number, z:number, clearance:number) {
+    if(Math.abs(z-samplePalm(cycle.route,x)[2])<=samplePalm(cycle.widths,x)[1]) return false;
     for(let i=1;i<cycle.route.length;i++) {
       const [a,,b]=cycle.route[i-1], [c,,d]=cycle.route[i];
       if (a>x+clearance || c<x-clearance) continue;
-      const dx=c-a,dz=d-b;
-      for(const edge of [-1.5,1.5]) {
-        const u=x-a,v=z-b-edge;
+      const from=samplePalm(cycle.widths,a)[1],to=samplePalm(cycle.widths,c)[1];
+      for(const side of [-1,1]) {
+        const dx=c-a,dz=d-b+side*(to-from);
+        const u=x-a,v=z-b-side*from;
         const t=Math.max(0,Math.min(1,(u*dx+v*dz)/(dx*dx+dz*dz)));
         if(Math.hypot(u-t*dx,v-t*dz)<clearance) return false;
       }
@@ -307,9 +309,9 @@ export function palmNorthGarden() {
   // Repeat the low green border with clusters of flowering shrubs higher
   // up both banks. Allow for the whole crown and the deck's rising grade.
   for(const side of [-1,1]) for(let band=0;band<3;band++) {
-    for(let x=6882.25+band*.65; x<6908; x+=1.18+.73*random()) {
+    for(let x=cycle.crossing[1]+.3+band*.47; x<cycle.rejoin[0]; x+=.88+.65*random()) {
       const [,,center]=samplePalm(cycle.route,x);
-      const z=center+side*(3.06+band*1.93+.42*random());
+      const z=center+side*(samplePalm(cycle.widths,x)[1]+1.68+band*1.68+.42*random());
       const p=hillPoint(x,z);
       const size=band===0 ? .48+random()*.24 : .86+random()*.54;
       const radius=1.16*size;
@@ -323,10 +325,11 @@ export function palmNorthGarden() {
   }
   // A shallow strip of river stones follows the roots. Leave a clean
   // setback at the path and stop short of the two pavement crossings.
-  for(const side of [-1,1]) for(let x=6882; x<6906; x+=.29+.37*random()) {
+  for(const side of [-1,1]) for(let x=cycle.crossing[1]+.5; x<cycle.rejoin[0]; x+=.29+.37*random()) {
     const [,,c]=samplePalm(cycle.route,x);
-    const p=hillPoint(x,c+side*(2.08+.58*random()));
-    if (!Number.isFinite(p[1]) || p[2]<samplePalm(plan.hill,x)[1]+.27) continue;
+    const p=hillPoint(x,c+side*(samplePalm(cycle.widths,x)[1]+.94+.48*random()));
+    if (!Number.isFinite(p[1]) || p[2]<samplePalm(plan.hill,x)[1]+.27 ||
+        p[2]>samplePalm(slip,x-.5)[2]-.6 || !awayFromTrail(x,p[2],.43)) continue;
     const r=.105+random()*.15;
     mound(p,r,r*.84,gravel,random()<.26?white:sand);
     if(random()<.33) tuft(p,.21+random()*.18);
@@ -347,8 +350,8 @@ export function palmNorthGarden() {
   // palms only where both the flyover fascia and the rider are clear.
   // Seat the roots on the fitted triangles, including the steep section
   // where the roadway starts downhill beside the bridge abutment.
-  for(const [x,setback,h] of [[6898,2.83,6.2],[6905,3.19,8.4],[6911,3.39,6.8],
-    [6918,4.1,8.5],[6926,3.7,6.9],[6932,5.3,7.6],[6938,4.7,8.3],
+  for(const [x,setback,h] of [[6914,3.2,6.2],[6919,3.7,8.4],[6924,4.23,6.8],
+    [6929,3.6,8.5],[6934,4.9,6.9],[6938,4.2,7.6],[6942,5.4,8.3],
     [6946,4.3,5.8],[6955,6.4,7.5],[6962,8.8,5.9],[6969,11.2,6.3]]) {
     const z=samplePalm(slip,x)[2]-setback;
     const root=hillPoint(x,z);
@@ -356,7 +359,7 @@ export function palmNorthGarden() {
   }
   // Keep the yield sight line open. Run flowering patches and loose
   // stone alongside the yellow line on the downhill side of the turn.
-  for(let x=6891;x<6956;x+=1.7) {
+  for(let x=6910;x<6956;x+=1.7) {
     const edge=samplePalm(slip,x)[2];
     const p=hillPoint(x,edge-1.46-random()*.65);
     if(!Number.isFinite(p[1]) || !awayFromTrail(x,p[2],1.25)) continue;
@@ -364,9 +367,17 @@ export function palmNorthGarden() {
     else bush(p,.48+.41*random(),Math.cos((x-6893)*.39)>.1);
     for(let i=0;i<3;i++) {
       const a=x+.48*i, rock=hillPoint(a,samplePalm(slip,a)[2]-1.03-random()*.32);
-      if(!Number.isFinite(rock[1])) continue;
+      if(!Number.isFinite(rock[1]) || !awayFromTrail(a,rock[2],.4)) continue;
       mound(rock,.12+random()*.16,.17,gravel,random()<.5?sand:white);
     }
+  }
+  // Keep the view to the first exposed column and the yield signs open.
+  // Two staggered rows of low planting wrap the taper of the abutment.
+  for(let i=0;i<8;i++) {
+    const x=6865+i*3.35;
+    const inside=(u:number,d:number)=>hillPoint(u,samplePalm(slip,u)[2]-d);
+    agave(inside(x,1.08),.44+.09*(i%3));
+    bush(inside(x+.76,2.62+.19*(i%2)),.67+.06*(i%3),i%4!==2);
   }
   return finish();
 }

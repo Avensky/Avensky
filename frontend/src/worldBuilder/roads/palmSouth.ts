@@ -5,7 +5,7 @@ type Row = number[];
 const snap = (v:number)=>+v.toFixed(4);
 export function gradePalmSouth(low:Row[],join:Row[]) {
   const path = [...low,...join.slice(1)];
-  const peak=path.findIndex(p=>p[0]===6875);
+  const peak=path.findIndex(p=>p[0]===6900);
   const toe=path.findIndex(p=>p[2]===14778.3062);
   if(peak<1 || toe<=peak || join[0][0]!==low[low.length-1][0]) throw Error("Missing south ramp controls");
   const span = [0];
@@ -20,7 +20,7 @@ export function gradePalmSouth(low:Row[],join:Row[]) {
   // tangent. The final third of the merge is shared with the freeway.
   const slope=(path[toe+1][1]-path[toe][1])/(span[toe+1]-span[toe]);
   const graded=path.map(([x,y,z,...width],i)=>{
-    if(x>6860 && i<=peak) y=crest-.30*((6875-x)/15)**2;
+    if(x>6860 && i<=peak) y=crest-.30*((6900-x)/40)**4;
     if(i>peak && i<toe) {
       const t=(span[i]-span[peak])/length;
       y=crest+t*t*((3-2*t)*fall+(t-1)*length*slope);

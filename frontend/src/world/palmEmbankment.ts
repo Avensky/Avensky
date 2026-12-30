@@ -1,9 +1,13 @@
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import source from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
+import cycle from "../../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
+import north from "../../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
 
 type P = [number, number, number];
 type Layer = { layer: number; geometry: BufferGeometry };
 const plan = source as typeof source & { low: number[][]; lowJoin: number[][]; flyover: number[][] };
+const hillEnd = north.grid[north.grid.length-1][0][0];
+const innerStart = plan.lowJoin.find(row=>row[0]>=hillEnd)?.[0] ?? hillEnd;
 const gravel = 7, grass = 19, steel = 8, post = 20;
 const unit = (v: number) => Math.min(1, Math.max(0,v));
 const mix = (a: P, b: P, t: number): P =>
@@ -41,7 +45,10 @@ function section([x,y,z,dx,dz]: number[], side: number) {
   const shoulder = Math.min(.54,reach*.4);
   const toe = 1.45 + .007*unit((x-7034)/10)*Math.max(0,z-14695);
   const p = (out: number, h: number): P => [edgeX+nx*out,y+h*fade,edgeZ+nz*out];
-  const rail = unit((x-6900)/9)*unit((14787-z)/9);
+  // The planted cut rises directly from the left shoulder. Start the
+  // inner W-beam only past the hill, and the outer one past the yield.
+  const start = inside ? innerStart : cycle.crossing[1];
+  const rail = unit((x-start)/9)*unit((14787-z)/9);
   return {
     x, z, rail, p,
     edge:p(0,-.018), shoulder:p(shoulder,-.07),
@@ -68,8 +75,8 @@ export function palmEmbankment(): Layer[] {
     const rows = path.map(row=>section(row,side));
     for (let i=1; i<rows.length; i++) {
       const a=rows[i-1], b=rows[i];
-      if (side<0 && (b.x<=6800 || (a.x>=6820 && b.x<=6860) || a.z>=14820)) continue;
-      if (side>0 && a.x>=6780 && b.x<=6900) continue;
+      if (side<0 && (b.x<=6800 || (a.x>=6820 && b.x<=innerStart) || a.z>=14820)) continue;
+      if (side>0 && a.x>=6780 && b.x<=cycle.crossing[1]) continue;
       quad(gravel,a.edge,b.edge,b.shoulder,a.shoulder);
       quad(grass,a.shoulder,b.shoulder,b.bank,a.bank);
       quad(grass,a.bank,b.bank,b.toe,a.toe);

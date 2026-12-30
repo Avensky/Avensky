@@ -54,13 +54,29 @@ test("The eastbound cameras frame the split, yield and full bike crossing at roa
     assert.ok(Math.abs(z-c)<.15 && y-h>2 && y-h<2.6,mode);
   }
   const [start,end]=cycle.crossing;
-  for(const mode of ["yield","cycle"]) {
+  for(const mode of ["cycle","trail"]) {
+    const [x,y,z]=palmVistas[mode].eye;
+    const [,h,c]=samplePalm(cycle.route,x);
+    assert.ok(Math.abs(z-c)<.15 && y-h>1.5 && y-h<1.85,mode);
+  }
+  assert.ok(palmVistas.yield.eye[0]<start && palmVistas.trail.eye[0]===end);
+  for(const mode of ["yield","cycle","bank"]) {
     const show=frame(mode);
     show(...samplePalm(crossing.low,start-5));
+    show(...samplePalm(crossing.low,6900));
+    const [,deck,z,w]=samplePalm(crossing.flyover,6900);
+    show(6900,deck,z+w);
     for(const [x,y,z] of cycle.route) if(x>=start && x<=end) {
       show(x,y,z-1.5);
       show(x,y,z+1.5);
     }
+  }
+  // The first exposed pier and the path beneath it stay in sight from
+  // the rider and driver approaches, the side and the crossing exit.
+  for(const mode of ["yield","cycle","bank","trail"]) {
+    const show=frame(mode);
+    show(6900,14,14688.32);
+    show(...samplePalm(cycle.route,6912));
   }
   const side=frame("bank");
   for(const x of [6860,6900]) {

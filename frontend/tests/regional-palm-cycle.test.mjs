@@ -25,6 +25,11 @@ test("Palm's outside cycleway crosses I-5 South, passes below I-5 North and join
   const route=cycle.route;
   assert.deepEqual(buildPalmCycle(roads),cycle);
   assert.equal(route[0][0],6735);
+  assert.deepEqual(cycle.crossing,[6895,6906]);
+  const [pier,,axis]=roads.flyover.find(r=>r[0]===6900);
+  const [,,slip]=samplePalm(roads.low,pier);
+  const [,,trail]=samplePalm(route,pier);
+  assert.ok(trail>axis && Math.abs(trail-slip)<3.15,"cross at the first exposed pier");
   assert.deepEqual(route.at(-1),roads.bike[0]);
   for (let i=1; i<route.length; ++i) {
     const a=route[i-1], b=route[i];
@@ -36,8 +41,11 @@ test("Palm's outside cycleway crosses I-5 South, passes below I-5 North and join
     const [,palm,,,south]=samplePalm(roads.stations,x);
     const [,low,l,w]=samplePalm(roads.low,x);
     const [,high,h,r]=samplePalm(roads.flyover,x);
-    if (x>=6760 && x<6870) assert.ok(z-1.5>l+w);
-    for (const offset of [-1.49,-.75,0,.75,1.49]) {
+    if(x>=6760 && x<6895) assert.ok(Math.abs(z-l-w-2)<.001,"must follow the outer shoulder up to the crossing");
+    const half=samplePalm(cycle.widths,x)[1];
+    assert.ok(half>=1.5 && half<=2.4);
+    assert.ok(Math.hypot(x-pier,Math.max(0,Math.abs(z-axis)-half))>1.32,"pier collision");
+    for (const offset of [.01-half,-.75,0,.75,half-.01]) {
       const v=z+offset, path=surface(x,v);
       const onPalm=x<6760 && v<=south;
       const onSlip=x>=6760 && Math.abs(v-l)<=w;
@@ -45,12 +53,12 @@ test("Palm's outside cycleway crosses I-5 South, passes below I-5 North and join
         assert.equal(path,undefined);
         assert.ok(Math.abs(y-(onPalm?palm:low))<.001);
         if (onSlip) {
-          assert.ok(!under && x>=6870 && x<=6881);
+          assert.ok(!under && x>=6895 && x<=6906);
           crossed=true;
         }
       } else assert.ok(Math.abs(path-y)<.001,"missing path at "+[x,v]);
       if (x>=6760 && Math.abs(v-h)<=r) {
-        assert.ok(crossed && high-1.2-y>3);
+        assert.ok(crossed && x>pier && x>6906 && high-1.2-y>6);
         under=true;
       }
     }
@@ -67,7 +75,7 @@ test("The rendered path uses the native triangles and marks the crossing at ramp
     const [a,b,c]=face.map(p=>p.map(Math.fround));
     assert.ok((b[2]-a[2])*(c[0]-a[0])-(c[2]-a[2])*(b[0]-a[0])>0);
     const middle=(a[0]+b[0]+c[0])/3;
-    (middle>=6881 && middle<6910 ? walk : asphalt).push(...face.flat());
+    (middle>=6906 && middle<6929 ? walk : asphalt).push(...face.flat());
   }
   assert.ok(walk.length>0);
   assert.deepEqual(positions(2).array,new Float32Array(asphalt));
@@ -78,17 +86,17 @@ test("The rendered path uses the native triangles and marks the crossing at ramp
   let crossing=0, panel=0, entry=0;
   for(let i=0; i<green.count; ++i) {
     const x=green.getX(i), [,y,z]=samplePalm(cycle.route,x);
-    if(x<=6870) {
+    if(x<=6895) {
       entry++;
       const [,h,r,w]=samplePalm(roads.low,x);
-      assert.ok(x>=6850 && green.getZ(i)>r+w);
+      assert.ok(x>=6875 && green.getZ(i)>r+w);
       assert.ok(Math.abs(green.getY(i)-h-.054)<.001);
-    } else if(x<=6881) {
+    } else if(x<=6906) {
       crossing++;
       assert.ok(Math.abs(green.getY(i)-samplePalm(roads.low,x)[1]-.054)<.001);
     } else {
       panel++;
-      assert.ok(x>=6910 && x<=6919 && Math.abs(green.getY(i)-y-.054)<.001);
+      assert.ok(x>=6929 && x<=6935.635 && Math.abs(green.getY(i)-y-.054)<.001);
     }
     assert.ok(Math.abs(green.getZ(i)-z)<1.37);
   }
@@ -103,7 +111,7 @@ test("The bike buffer stays paved outside the fourth lane and its southbound bra
   const [, ,z]=cycle.route[0];
   assert.equal(samplePalm(roads.stations,entry)[4]-z,1.5);
   for(const [x,y,rider] of cycle.route) {
-    if(x>6870) break;
+    if(x>6895) break;
     const [, ,c,w]=samplePalm(roads.low,x);
     const lane=x<fork ? avenueLanes(x).eb.at(-1).hi : c+1.825;
     assert.ok(rider-lane>=1.419, "bike enters motor lane before crossing at "+x);
@@ -122,9 +130,9 @@ test("The bike buffer stays paved outside the fourth lane and its southbound bra
   }
   const teeth=[];
   for(let i=0;i<white.count;i+=3) {
-    if(Math.abs(white.getX(i)-6864.28)>.001) continue;
+    if(Math.abs(white.getX(i)-6889.28)>.001) continue;
     const [,y,z]=samplePalm(roads.low,white.getX(i));
-    assert.ok(Math.abs(white.getY(i)-y-.05)<.001 && white.getX(i+1)===6865 && white.getX(i+2)===6865);
+    assert.ok(Math.abs(white.getY(i)-y-.05)<.001 && white.getX(i+1)===6890 && white.getX(i+2)===6890);
     teeth.push(white.getZ(i)-z);
   }
   assert.equal(teeth.length,4);
@@ -138,20 +146,31 @@ test("The bike buffer stays paved outside the fourth lane and its southbound bra
   }
 });
 
-test("The curb at the rejoin shares its exact edge grade for 19 metres",()=>{
+test("The separated walk holds its width through the turn and lands directly on Palm",()=>{
   const verge=roads.stations.map(([x,y,c,,s,,,fall])=>[x,y-(s-c)*fall,s]);
-  assert.deepEqual(cycle.rejoin,[6910,6929]);
-  for(let x=6910;x<=6929;x+=.125) {
+  assert.deepEqual(cycle.rejoin,[6929,6935.635]);
+  assert.deepEqual(cycle.widths[0],[6906,1.5]);
+  assert.deepEqual(cycle.widths.at(-1),[6929,1.5]);
+  for(let i=1;i<cycle.widths.length;i++) {
+    const [a,r]=cycle.widths[i-1], [b,s]=cycle.widths[i];
+    const dz=samplePalm(cycle.route,b)[2]-samplePalm(cycle.route,a)[2];
+    assert.ok(2*Math.min(r,s)/Math.hypot(1,dz/(b-a))>2.1,"pinched walk at "+a);
+  }
+  const [join,clear]=cycle.rejoin;
+  for(let i=0;i<=54;i++) {
+    const x=join+(clear-join)*i/54;
     const [,h,c]=samplePalm(verge,x);
     const [,y,z]=samplePalm(cycle.route,x);
-    assert.ok(Math.abs(z-1.5-c)<.001 && Math.abs(h-y)<.001);
-    assert.ok(Math.abs(surface(x,c)-h)<.001);
+    assert.ok(z-1.5-c>=-.001 && z-1.5-c<=.201);
+    assert.ok(Math.abs(surface(x,c)-h)<.001,"curb lip at "+x);
+    assert.ok(Math.abs(surface(x,z-1.5)-y)<.001,"trail lip at "+x);
+    assert.ok(Number.isFinite(surface(x,(z-1.5+c)/2)),"apron gap at "+x);
   }
 });
 
 test("The full underpass clears the slab and fascia, including partial entry",()=>{
-  const gap=bikeClearance(cycle.route,3,roads.flyover,1.2,.324);
-  assert.ok(Number.isFinite(gap) && gap>3.8);
+  const gap=bikeClearance(cycle.route,3,roads.flyover,1.2,.324,cycle.widths);
+  assert.ok(Number.isFinite(gap) && gap>6);
   // Both endpoints miss this ribbon. The low entrance at x=2 is limiting.
   assert.equal(bikeClearance([[0,0,0],[10,0,0]],3,[[0,4,5,1],[10,9,-5,1]],1,.5),4);
   const low=roads.flyover.map(([x,y,z,w])=>[x,y-(gap-2.99),z,w]);
@@ -168,7 +187,7 @@ test("Grove, hill planting and signal hardware clear the rider from split to rej
       const x=p.getX(i);
       if(x<6735 || x>=Math.fround(6935.635)) continue;
       const [,y,z]=samplePalm(cycle.route,x);
-      if(Math.abs(p.getZ(i)-z)>=1.499) continue;
+      if(Math.abs(p.getZ(i)-z)>=samplePalm(cycle.widths,x)[1]-.001) continue;
       const d=p.getY(i)-y;
       assert.ok(d<=.001 || d>3,"path obstruction at "+[x,p.getY(i),p.getZ(i)]);
     }

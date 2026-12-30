@@ -365,15 +365,23 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
         *y=loop_cut((*x).into(),(*y).into(),(*z).into()) as f32;
     }
     let north = north_plan();
+    let mut earth=north_earth(&north);
     catalog.grade_crossing(|x,y,z,road| {
         let h = grade(x,y,z,road);
         if road { return h; }
         let (x,z) = (x as f32, z as f32);
-        north_bank(&layout, &north, x, bank(&layout, x, h as f32, z), z).into()
+        let mut floor = north_bank(&layout, &north, x, bank(&layout, x, h as f32, z), z);
+        // Between the former high slip and Palm, clip the old terrain
+        // to the same fitted hill triangles used by the installed ground.
+        if (6880.0..=6960.).contains(&x) && (14672.0..=14710.).contains(&z)
+            && let Some(soil) = planted_height(&earth[north.banks.len()..],x,z)
+        {
+            floor = floor.min(soil-0.35);
+        }
+        floor.into()
     }, replace_road).map_err(str::to_owned)?;
     let dirt = crate::loose_surface::Surface::Dirt as u128;
     catalog.fill_crossing(&layout.banks, groups, dirt, false).map_err(str::to_owned)?;
-    let mut earth=north_earth(&north);
     let seats: PalmSeats = serde_json::from_str(include_str!("../palmSeats.json")).expect("Palm abutments");
     earth.extend(seats.soil);
     earth.extend_from_slice(&loop_plan().soil);

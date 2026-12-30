@@ -22,7 +22,7 @@ test("Palm's planted hill wraps both supports and clears the bike path and low s
       assert.ok(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))>.99);
       const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
       if (x>7002) continue;
-      for (const [u,v,h] of [[6900,14688.32,15.35],[6969,14689,18.3]]) {
+      for (const [u,v,h] of [[6900,14688.32,10.48],[6969,14689,18.3]]) {
         if (Math.hypot(x-u,z-v)<.01 && Math.abs(y-h)<.01) crowns.add(u);
       }
       assert.ok(z>samplePalm(crossing.stations,x)[4]);
