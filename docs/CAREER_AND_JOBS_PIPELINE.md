@@ -80,6 +80,17 @@ Each row pairs a shift with a distinct career bonus and an optional sidequest. S
 
 Clinic cases, field science, interviews, performances, and coding tasks use fictional game systems. Career perks are in-world capabilities, such as permission to book a vehicle, use a workbench, or host an event. Define each perk together with the interaction that makes it valuable.
 
+### Odd jobs
+
+**Wrong Yellow Coupe** · Proposed repossession shift · Freight · `freight.repo.yellow-coupe.v1`
+
+Dispatch sends the driver to collect a yellow coupe in the San Diego–Baja world. Two identical cars are parked together. The dispatcher insists, “It’s the yellow one.” Check the last four characters of the plate on the work order before backing in. The driver can request a second reading if the plate is hidden.
+
+- Reserve one unoccupied NPC vehicle for the shift. A wrong plate, occupied car or player vehicle keeps the hook locked. A missed approach leaves the job open for another try.
+- Use the reversing camera to center the lift. Secure both front tires on a compatible car or use the hydraulic rollback for a low car. Deliver it to the marked yard, unload, and pull clear. An owner can call in a last-minute payment and turn the pickup into a release on site.
+- Have the server verify the target, assignment, attachment, destination and release. Record a single receipt in Mission Log for a completed delivery or a confirmed call-off. Cancellation and disconnect must release the reservation and leave the car recoverable.
+- Before listing the offer in Dispatch, verify a clean run, a look-alike refusal, an interrupted pickup and two drivers claiming the same order. The regional tow controls, equipment checks and yard locations still need staging verification.
+
 ## Service calls at shared tunnel destinations
 
 **Proposed pilot.** Choose one main career. Each row gives that character a complete reason to visit the same Point Loma motor pool and do a service there. One row is enough. Keep the existing side-gig slot separate from guild membership. Follow the [shared discovery and access rules](QUEST_PIPELINE.md#tunnel-discovery-and-guild-access).
