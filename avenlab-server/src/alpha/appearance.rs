@@ -1,6 +1,7 @@
 //! Small authoritative loadout payload. Rare skins stay entitlement-gated;
 //! editable alpha paint is separate from future paid bundles and emotes.
 use serde::{Serialize, Deserialize};
+use std::collections::BTreeMap;
 
 // Free garage designs use stable IDs. They never grant an owned skin or
 // allow a client to choose an asset URL for another player's renderer.
@@ -134,6 +135,10 @@ pub struct HeroAppearance {
     pub coast_base: String,
     #[serde(skip_serializing_if = "is_stock_kit")]
     pub coast_kit: String,
+    // Independent cosmetic replacements. The chassis and performance
+    // settings always come from the existing AE86 hero.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub ae86_parts: BTreeMap<String, String>,
     #[serde(rename = "plateText", skip_serializing_if = "String::is_empty")]
     pub plate_text: String,
     #[serde(rename = "plateColor", skip_serializing_if = "is_factory")]
@@ -172,6 +177,7 @@ impl Default for HeroAppearance {
             trunk_prop: "factory".into(),
             coast_base: "brz".into(),
             coast_kit: "stock".into(),
+            ae86_parts: BTreeMap::new(),
             plate_text: String::new(), plate_color: "factory".into(), plate_ink: "factory".into(),
             left_door_color: "factory".into(), right_door_color: "factory".into(),
             front_bumper_color: "factory".into(), rear_bumper_color: "factory".into(),
@@ -192,6 +198,12 @@ impl HeroAppearance {
     }
 
     pub fn validate(&self, vehicle: &str, owned: &std::collections::BTreeSet<String>) -> Result<(),String> {
+        if self.ae86_parts.iter().any(|(slot, donor)| vehicle != "ae86" || !matches!(
+            (slot.as_str(), donor.as_str()),
+            ("wing" | "skirts" | "arches", "pandem") | ("fogs" | "hood", "mesa")
+        )) {
+            return Err("Choose parts that fit the AE86.".into());
+        }
         if !matches!((vehicle, self.coast_base.as_str()), (_, "brz") | ("brz", "gt86" | "frs"))
             || !matches!((vehicle, self.coast_kit.as_str()), (_, "stock") | ("brz", "v1" | "v2")) {
             return Err("Choose a compatible Coast 86 body and kit.".into());
@@ -287,6 +299,27 @@ impl HeroAppearance {
 mod tests {
  use super::*;
  use serde_json::json;
+
+ #[test]
+ fn ae86_parts_are_independent_cosmetics_and_stock_stays_compatible() {
+     let owned = std::collections::BTreeSet::from(["factory".to_string()]);
+     let slots = [("wing", "pandem"), ("skirts", "pandem"), ("arches", "pandem"),
+                  ("fogs", "mesa"), ("hood", "mesa")];
+     for mask in 0..(1 << slots.len()) {
+         let mut style = HeroAppearance::default();
+         for (i, &(slot, donor)) in slots.iter().enumerate() {
+             if mask & (1 << i) != 0 {
+                 style.ae86_parts.insert(slot.into(), donor.into());
+             }
+         }
+         assert!(style.validate("ae86", &owned).is_ok());
+         assert_eq!(style.validate("brz", &owned).is_ok(), mask == 0);
+         assert_eq!(style.wing_speed("ae86", 60.0, 61.0), 61.0);
+         let wire = json!(&style);
+         assert_eq!(wire.get("ae86_parts").is_none(), mask == 0);
+         assert_eq!(serde_json::from_value::<HeroAppearance>(wire).unwrap(), style);
+     }
+ }
 
  #[test]
  fn coast_choices_are_cosmetic_brz_only_and_omitted_at_stock() {

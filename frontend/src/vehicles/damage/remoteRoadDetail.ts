@@ -24,7 +24,7 @@ export function remoteRoadDetail(
     consider(car: RosterEntity, level: FleetDetail | null, distance: number, mask?: number, upgraded = false) {
       if (disabled || level !== "near" || !pilots.has(car.vehicle_id ?? "")) return;
       const damaged = lastingDamage(mask);
-      if (!damaged && !(upgraded && car.vehicle_id === "brz")) return;
+      if (!damaged && !(upgraded && (car.vehicle_id === "brz" || car.vehicle_id === "ae86"))) return;
       const retained = current?.id === car.id && current.vehicle_id === car.vehicle_id;
       // Resist jitter at the distance boundary and between adjacent cars.
       // Use an idle detail slot for a nearby custom body. A damaged

@@ -56,8 +56,8 @@ export function mountHood(mesh: Mesh, model: string, frame: PanelFrame, mask: Ex
       shell = original;
     }
   }
-  function update(style?: HoodOptions) {
-    const {hoodShell,hoodVents} = normalizeHood(style,model);
+  function update(style?: HoodOptions & {ae86_parts?: {hood?: string}}) {
+    const {hoodShell,hoodVents} = normalizeHood(model === "ae86" && style?.ae86_parts?.hood === "mesa" ? undefined : style,model);
     const key = hoodShell + "/" + hoodVents;
     if (key === previous) return;
     previous = key;

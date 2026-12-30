@@ -3,6 +3,7 @@ import {vehicleModelUrl} from './assetCatalog.ts';
 import {popupAngle} from './tools/roadLamps';
 import { measuredAe86Hub, restorePartTransform } from "./tools/vehicleVisualRig";
 import { fitMovingHub } from "./tools/factoryWheelFit";
+import { DrivingAe86Parts } from "./Ae86Exterior";
 import { useLiveAppearance } from "./cosmetics/useLiveAppearance";
 import { useVehicleVisualAlignment } from "../hooks/useVehicleVisualAlignment";
 import {
@@ -252,6 +253,7 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
     <>
       <group ref={vehicleGroupRef}>
         <group ref={vehicleVisualRef}>{renderedGroups.BODY}</group>
+        <DrivingAe86Parts body={vehicleVisualRef} entityId={entityId} setup={isVehiclePreview}/>
         {isVehiclePreview &&
           wheels.map((wheel, i) =>
             wheel ? (

@@ -746,3 +746,18 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
 }
 .vehicle-identity .vehicle-build option { color: white; background: #191715; }
 .vehicle-identity .vehicle-build:focus-within { outline: 2px solid var(--app-accent); }
+
+.vehicle-identity:has(.ae86-review[open]) { z-index: 8; }
+.ae86-review { position: relative; width: fit-content; margin-top: 5px; pointer-events: auto; }
+[data-catalog-first] .ae86-review { margin-left: auto; }
+.ae86-review summary, .ae86-review aside {
+  border: 1px solid var(--catalog-line, #ffffff50); background: #171410f7;
+  font: 700 13px system-ui; color: white; padding: 10px 12px; text-align: left;
+}
+.ae86-review summary { cursor: pointer; min-height: 40px; }
+.ae86-review aside { position: absolute; width: min(300px, 77vw); max-height: 45dvh; overflow-y: auto; }
+[data-catalog-first] .ae86-review aside { right: 0; }
+.vehicle-identity .ae86-review .look-palette { gap: 5px; margin: 6px 0 10px; justify-content: start; }
+.ae86-review button { border: 1px solid #ffffff50; background: #332e29; padding: 7px; color: #fff; font: 700 12px system-ui; }
+.ae86-review button[aria-pressed=true] { background: var(--app-accent); color: #140d07; }
+.ae86-review p { margin: 4px 0; }
