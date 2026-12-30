@@ -1,13 +1,10 @@
-import { BufferGeometry, MeshStandardMaterial, type Mesh } from "three";
+import type { Mesh } from "three";
+import { removeMarkIslands, type MarkFit } from "./markIslands.ts";
 
 // Full Fortuner only. Half-open triangle and vertex intervals plus local metre
 // bounds protect the grille, horizontal tailgate trim and wheel centre caps.
-type Island = readonly [
-  firstTriangle: number, endTriangle: number, firstVertex: number, endVertex: number,
-  minX: number, maxX: number, minY: number, maxY: number, minZ: number, maxZ: number,
-];
 const chrome = "fortuner_ext_chrome";
-const marks = new Map<string, [string, number, number, Island[]]>([
+const marks = new Map<string, MarkFit>([
   ["TRIM_GEO_3", [chrome, 633, 3204, [
     [0,1068,0,633, -.107,.110, -.081,.067, 2.326,2.382],
   ]]],
@@ -42,36 +39,5 @@ const marks = new Map<string, [string, number, number, Island[]]>([
 ]);
 
 export function removeFortunerMarks(mesh: Mesh) {
-  const fit = marks.get(mesh.name);
-  if (!fit || !mesh.visible || !(mesh.material instanceof MeshStandardMaterial)) return;
-  const [material, vertices, indices, islands] = fit;
-  const source = mesh.geometry, index = source.index, position = source.attributes.position;
-  if (mesh.material.name !== material || source.groups.length ||
-      index?.count !== indices || position?.count !== vertices) return;
-  const kept: number[] = [];
-  let cursor = 0;
-  for (const [start,end,first,limit,x0,x1,y0,y1,z0,z1] of islands) {
-    for (let i = start * 3; i < end * 3; i++) {
-      const v = index.getX(i);
-      if (v < first || v >= limit) return;
-      const x = position.getX(v), y = position.getY(v), z = position.getZ(v);
-      if (!(x >= x0 && x <= x1 && y >= y0 && y <= y1 && z >= z0 && z <= z1)) return;
-    }
-    for (; cursor < start * 3; cursor++) kept.push(index.getX(cursor));
-    cursor = end * 3;
-  }
-  for (; cursor < index.count; cursor++) kept.push(index.getX(cursor));
-  if (!kept.length) {
-    if (mesh.children.length) return;
-    mesh.visible = false;
-    return () => { mesh.visible = true; };
-  }
-  const plain = new BufferGeometry();
-  for (const [name, attribute] of Object.entries(source.attributes)) plain.setAttribute(name, attribute);
-  plain.setIndex(kept);
-  mesh.geometry = plain;
-  return () => {
-    if (mesh.geometry === plain) mesh.geometry = source;
-    plain.dispose();
-  };
+  return removeMarkIslands(mesh, marks.get(mesh.name));
 }
