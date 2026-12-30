@@ -166,6 +166,11 @@ local imports. It checks each digest, decoded bounds, platform fit, wheel hubs,
 glazing, paint restoration, portrait slot and the dimensions of the shared sheet.
 It does not drive the cars or judge the appearance of a rendered portrait.
 
+For a smaller run, [check the three work pickups](https://staging.avensky.com/?fleet-check=work-pickups).
+This checks their separate portrait strip and all 15 paintable parts on
+each pickup. Inspect the grille, wheel centers and tailgate in the garage.
+The Strand Rescue 08 door graphics and both Baja Sprint spares should remain.
+
 Compare the Sierra with smaller cars from the same Vehicle view. Light smoke
 is the default until a profile saves a different tint on this device. Inspect
 both sides of the Enforcer and Interceptor after their full models load.

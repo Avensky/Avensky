@@ -159,3 +159,30 @@ test('only measured workshop pickups join the released garage fleet and stay out
   const partial = await review(t,paths);
   assert.equal(partial.installedPreviews().length,1);
 });
+
+test("work pickup paint follows the measured shell through restoration and leaves rescue markings intact", async () => {
+  const { Group, Mesh, MeshStandardMaterial } = await import("three");
+  const { applyTrialPaint } = await import("../src/vehicles/cosmetics/trialFinish.ts");
+  const { workshopTrucks } = await import("../src/vehicles/stagingTestVehicles.ts");
+  for (const { id } of workshopTrucks) {
+    const root = new Group();
+    const material = new MeshStandardMaterial({name:
+      (id === "review-strand-rescue-08" ? "Strand yellow" : "Deep Ocean Blue") + " | Metallic flake + clearcoat"});
+    const shell = Array.from({length:15},()=>new Mesh(undefined, material));
+    const factory = ["Glass_Window_LightTinted", "Lifeguard paint", "Safety stripe", "Tire_Truck",
+      "Light_White_E50.0_", material.name + " trim"].map(name=>new MeshStandardMaterial({name}));
+    const trim = factory.map(m=>new Mesh(undefined,m));
+    root.add(...shell,...trim);
+    const restore = applyTrialPaint(root,id,{color:"#5cbbdc",finish:"Satin"});
+    const coat = shell[0].material;
+    assert.equal(coat.color.getHexString(),"5cbbdc");
+    assert.ok(shell.every(mesh=>mesh.material===coat));
+    assert.equal(material.color.getHexString(),"ffffff");
+    assert.ok(trim.every((mesh,i)=>mesh.material===factory[i]));
+    let disposed = 0;
+    coat.addEventListener("dispose",()=>disposed++);
+    restore();
+    assert.equal(disposed,1);
+    assert.ok(shell.every(mesh=>mesh.material===material));
+  }
+});

@@ -1,6 +1,6 @@
 import {useTrialPortraitKey} from "../../vehicles/cosmetics/useTrialPaint";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
-import { roadMetadata } from "../../vehicles/stagingTestVehicles";
+import { roadMetadata, workshopPortraits } from "../../vehicles/stagingTestVehicles";
 import { usePatrolPortrait } from "../preview/patrolPortraitStore";
 import { useState } from "react";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
@@ -61,13 +61,6 @@ export function FleetProfile({ craft }: { craft: StagingTestVehicle }) {
     </>}
   </svg>;
 }
-
-// Fixed slots are independent of the garage sort and manifest order. The
-// private strip contains five 256 by 150 renders of the released trucks.
-const workshopPortraits = [
-  "review-w09-wrecker", "review-w09-trx-recovery", "review-tacoma-single-cab",
-  "review-tacoma-baja-sprint", "review-strand-rescue-08",
-];
 
 // Decode only mounted cards. A failed image gets a local vector fallback.
 export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {

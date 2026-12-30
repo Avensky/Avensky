@@ -8,11 +8,12 @@ import { useThree } from "@react-three/fiber";
 import { create } from "zustand";
 import type { Object3D } from "three";
 import { useSocialStore } from "../../store/social/socialStore";
-import { roadMetadata } from "../stagingTestVehicles";
+import { roadMetadata, workshopMetadata } from "../stagingTestVehicles";
 import { applyTrialPaint, finishes, type TrialStyle } from "./trialFinish";
 
 export const factory: TrialStyle = {color:"",finish:"Gloss"};
 const usePaint = create<Record<string,TrialStyle>>(()=>({}));
+const paintable = (id: string) => roadMetadata.has(id) || workshopMetadata.has(id);
 function read(key:string) {
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? "null");
@@ -22,7 +23,7 @@ function read(key:string) {
 }
 export function useChoice(id:string) {
   const owner = useSocialStore(s=>s.view?.profile.id ?? s.profileOwner);
-  const key = owner && roadMetadata.has(id) ? "avensky.trialPaint.1."+owner+"."+id : "";
+  const key = owner && paintable(id) ? "avensky.trialPaint.1."+owner+"."+id : "";
   const initial = useMemo(()=>key ? read(key) : factory,[key]);
   const choice = usePaint(s=>s[key] ?? initial);
   function change(next:TrialStyle) {
@@ -67,7 +68,7 @@ export function useTrialPaint(root:Object3D,id:string) {
     invalidate();
   },[root,id,tone,invalidate]);
   useLayoutEffect(()=>{
-    if (!roadMetadata.has(id)) return;
+    if (!paintable(id)) return;
     const restore=choice.color ? applyTrialPaint(root,id,choice) : undefined;
     invalidate();
     return restore;

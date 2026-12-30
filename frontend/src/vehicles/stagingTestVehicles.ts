@@ -41,12 +41,19 @@ export const normalizedRoad: StagingTestVehicle[] = normalized.map(row => {
   return {...fit, motion:"ground" as const, label:row.label, url:row.url, wheels:[], transform:undefined};
 }).sort((a,b)=>a.label.localeCompare(b.label,"en",{numeric:true}));
 export const roadMetadata = new Map(normalized.map(row=>[row.id,{...row,index:portraits.indexOf(row.id)}]));
+// Fixed slots are independent of the garage sort and manifest order. The
+// private strip contains five 256 by 150 renders of the released trucks.
+export const workshopPortraits = [
+  "review-w09-wrecker", "review-w09-trx-recovery", "review-tacoma-single-cab",
+  "review-tacoma-baja-sprint", "review-strand-rescue-08",
+];
+
 // Only measured chassis have network identities. Other workshop builds
 // stay on the turntable, even when the entire model pack is installed.
 export const workshopMetadata = new Map(workshopProfiles.map(fit => {
   const model = workshopModels.find(row => row.id === fit.id);
   if (!model) throw new Error("Missing workshop model " + fit.id);
-  return [fit.id, model] as const;
+  return [fit.id, { ...model, index: workshopPortraits.indexOf(fit.id) }] as const;
 }));
 export const workshopTrucks: StagingTestVehicle[] = workshopProfiles.map(fit => {
   const { label, url } = workshopMetadata.get(fit.id)!;

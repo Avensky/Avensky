@@ -5,6 +5,7 @@ import { roadMetadata, workshopMetadata, type StagingTestVehicle } from "../stag
 import { registerWheelHub } from "./wheelAxis.ts";
 import { bajaWheels } from "./bajaWheels.ts";
 import { workshopWheels } from "./workshopWheels.ts";
+import { isPickupCenter } from "./pickupGrille.ts";
 
 // These exports have no reliable node names. Match round components against
 // each measured axle, then use the outer tyre's own center for the spin axis.
@@ -38,7 +39,9 @@ export function normalizedWheels(root:Object3D, vehicle:StagingTestVehicle, stee
     if (pair) box.copy(pair).getSize(size);
     else box.setFromObject(mesh,true).getSize(size);
     const radius=(size.y+size.z)/4;
-    if (size.x>.54 || radius<.08 || radius>vehicle.wheelRadius*1.28 || Math.abs(size.y-size.z)>.15*radius) return;
+    // The 43 mm cap otherwise stays behind when the black hub steers.
+    const smallCap=radius<.08 && vehicle.id==="review-tacoma-trd-pro-2024" && isPickupCenter(mesh);
+    if (size.x>.54 || (radius<.08 && !smallCap) || radius>vehicle.wheelRadius*1.28 || Math.abs(size.y-size.z)>.15*radius) return;
     const center=box.getCenter(new Vector3());
     const hub=hubs.find(({target})=>Math.abs(target.x-center.x)<.23 && Math.abs(target.z-center.z)<.17 && Math.abs(target.y-center.y)<.15);
     hub?.parts.push({mesh,center,radius});
