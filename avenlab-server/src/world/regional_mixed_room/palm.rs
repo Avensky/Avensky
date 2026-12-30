@@ -17,6 +17,10 @@ struct North {
 struct Routes {
     left: Vec<[f32; 3]>,
     straight: Vec<[f32; 3]>,
+    #[serde(rename = "flyoverLeft")]
+    flyover_left: Vec<[f32; 3]>,
+    #[serde(rename = "flyoverRight")]
+    flyover_right: Vec<[f32; 3]>,
     #[cfg(test)]
     #[serde(rename = "outsideLeft")]
     outside_left: Vec<[f32; 3]>,
@@ -37,6 +41,10 @@ pub(super) fn north_grid(left: bool) -> [f32; 4] {
 
 pub(super) fn avenue_grid(west: bool) -> [f32; 4] {
     guide_grid(avenue_guide(west))
+}
+
+pub(super) fn flyover_grid(left: bool) -> [f32; 4] {
+    guide_grid(if left { &NORTH.routes.flyover_left } else { &NORTH.routes.flyover_right })
 }
 
 fn widen(x: f64, z: f64) -> f64 {
@@ -118,7 +126,8 @@ mod tests {
         Avenue { west: bool },
         Saturn,
         Boulevard,
-        Flyover,
+        Flyover { left: bool },
+        SouthRamp,
     }
 
     // Use the live guides. No transforms after spawn and no tire, engine,
@@ -131,11 +140,16 @@ mod tests {
         let avenue = matches!(grid, Grid::Avenue { .. });
         let saturn = matches!(grid, Grid::Saturn);
         let boulevard = matches!(grid, Grid::Boulevard);
-        let flyover = matches!(grid, Grid::Flyover);
+        let ramp = matches!(grid, Grid::Flyover { .. } | Grid::SouthRamp);
         assert_eq!(room.installation()["palm_streets"], 1);
         let h = match grid {
-            Grid::Saturn | Grid::Boulevard | Grid::Flyover => {
+            Grid::Saturn | Grid::Boulevard | Grid::SouthRamp => {
                 room.spawn_staging_grid(&mut w, "pilot", "brz", "red", super::guide_grid(path))
+            }
+            Grid::Flyover { left } => {
+                assert_eq!(room.installation()["palm_north"], 1);
+                assert!(path.last().unwrap()[2] <= 14120.);
+                room.spawn_palm_flyover(&mut w, "pilot", "brz", "red", left)
             }
             Grid::Avenue { west } => {
                 assert_eq!(room.installation()["palm_west"], 1);
@@ -166,7 +180,7 @@ mod tests {
         let mut offroad = 0;
         let mut speed = 0_f32;
         let mut previous = *w.bodies[h].translation();
-        let timeout = if avenue || boulevard || flyover { 540. } else { 180. };
+        let timeout = if avenue || boulevard || ramp { 540. } else { 180. };
         for tick in 1..=(timeout / SIMULATION_DT) as usize {
             ticks = tick;
             let p = *w.bodies[h].translation();
@@ -186,7 +200,7 @@ mod tests {
             let remaining = stations[n-1] - stations[index];
             let ending = remaining < 4.;
             let settle = tick < (2./SIMULATION_DT) as usize;
-            let cruise = if avenue || boulevard || flyover { 9. } else {
+            let cruise = if avenue || boulevard || ramp { 9. } else {
                 let bend = if saturn { (p.x - 6506.).hypot(p.z - 14664.75) }
                     else if north { (p.x - 7160.).hypot(p.z - 14659.5) }
                     else { (p.x - 6919.3).hypot(p.z - 14646.5) };
@@ -325,18 +339,23 @@ mod tests {
     #[test]
     #[ignore = "Requires the verified private staging installation"]
     fn regional_palm_connector_drive_south_ramp() {
-        connector("southRamp", Grid::Flyover);
+        connector("southRamp", Grid::SouthRamp);
     }
 
     #[test]
     #[ignore = "Requires the verified private staging installation"]
     fn regional_palm_connector_drive_flyover_left() {
-        connector("flyoverLeft", Grid::Flyover);
+        connector("flyoverLeft", Grid::Flyover { left: true });
     }
 
     #[test]
     #[ignore = "Requires the verified private staging installation"]
     fn regional_palm_connector_drive_flyover_right() {
-        connector("flyoverRight", Grid::Flyover);
+        // Exercise the same stop as the staging camera, then separately
+        // keep the continuous run across the next sector to Main Street.
+        let dir = std::env::var("AVENLAB_PALM_TEST_DIR").unwrap();
+        let path = resample(&super::NORTH.routes.flyover_right);
+        assert!(drive(Path::new(&dir), &path, Grid::Flyover { left: false }, "flyoverRightMerge"));
+        connector("flyoverRight", Grid::Flyover { left: false });
     }
 }

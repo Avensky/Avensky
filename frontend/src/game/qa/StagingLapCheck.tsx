@@ -38,6 +38,8 @@ function saveReport(report: LapReport) {
 }
 
 function movementName(lane: PalmMovement) {
+  if (lane === "flyoverLeft") return "I-5 North flyover · Left lane to the mainline";
+  if (lane === "flyoverRight") return "I-5 North flyover · Right lane toward Main Street";
   if (lane === "west") return "Palm Avenue west · I-5 to the beach and Silver Strand fork";
   if (lane === "east") return "Palm Avenue east · Beach and Silver Strand fork to I-5";
   if (lane === "left") return "I-5 North · Inside left onto Palm Avenue West";
@@ -47,8 +49,8 @@ function movementName(lane: PalmMovement) {
 }
 
 function Measurements({ report }: { report: LapReport }) {
-  const { bridge, palm, turn, pointLoma, exit5a, palmNorth, palmAvenue } = report.checkpoints;
-  const movement = palmAvenue ?? palmNorth ?? exit5a;
+  const { bridge, palm, turn, pointLoma, exit5a, palmNorth, palmFlyover, palmAvenue } = report.checkpoints;
+  const movement = palmAvenue ?? palmFlyover ?? palmNorth ?? exit5a;
   return <section className="staging-lap-report">
     <h2>{movement ? movementName(movement.lane) : report.routeKind === "palm" ? "Palm crest measurements" : "Loop measurements"}</h2>
     {report.error && <p role="alert">{report.error}</p>}
@@ -57,6 +59,7 @@ function Measurements({ report }: { report: LapReport }) {
       <progress aria-label={movementName(movement.lane)} value={movement.travelM} max={movement.lengthM || 1} />
       <p>{(movement.travelM/1609.344).toFixed(2)} of {(movement.lengthM/1609.344).toFixed(2)} mi
         {palmAvenue && <> · {palmAvenue.junctions.length}/{palmAvenue.junctionCount} intersections</>}
+        {palmFlyover && <> · Samples through the return merge {palmFlyover.returnFrames}, mainline merge {palmFlyover.mainlineFrames}, past the merge {palmFlyover.runoutFrames}</>}
         {palmNorth && <> · {palmNorth.signalFrames} junction samples · {palmNorth.outboundFrames} {palmNorth.lane === "straight" ? "northbound" : "westbound"} samples</>}
         {exit5a && <> · {exit5a.bendFrames} turn samples · {exit5a.westboundFrames} westbound samples</>}</p>
       {palmAvenue && palmAvenue.junctions.length > 0 && <p>{palmAvenue.junctions.join(" → ")}</p>}
@@ -243,7 +246,7 @@ export default function StagingLapCheck() {
     }
   }
 
-  const reviewed = progress?.checkpoints.palmAvenue ?? progress?.checkpoints.palmNorth ?? progress?.checkpoints.exit5a;
+  const reviewed = progress?.checkpoints.palmAvenue ?? progress?.checkpoints.palmFlyover ?? progress?.checkpoints.palmNorth ?? progress?.checkpoints.exit5a;
   const previous = history.filter(report => report.startedAt !== progress?.startedAt);
   return <main className="staging-lap">
     <section>
@@ -295,6 +298,14 @@ export default function StagingLapCheck() {
           <button type="button" disabled={running || roomTask !== null} onClick={() => void start("left")}>Drive inside left onto Palm West</button>
           <button type="button" disabled={running || roomTask !== null} onClick={() => void start("outsideLeft")}>Drive outside left onto Palm West</button>
           <button type="button" disabled={running || roomTask !== null} onClick={() => void start("straight")}>Drive straight to I-5 North</button>
+        </div>
+      </section>}
+      {location.origin === "https://staging.avensky.com" && <section aria-label="I-5 North flyover">
+        <h2>Palm East to I-5 North</h2>
+        <p>Drive the stock BRZ over Palm and through both merges. The left lane joins I-5 and the right lane continues toward Main Street.</p>
+        <div className="staging-lap-actions">
+          <button type="button" disabled={running || roomTask !== null} onClick={() => void start("flyoverLeft")}>Drive left flyover lane</button>
+          <button type="button" disabled={running || roomTask !== null} onClick={() => void start("flyoverRight")}>Drive right flyover lane</button>
         </div>
       </section>}
       {location.origin === "https://staging.avensky.com" && <section aria-label="Full Palm Avenue">

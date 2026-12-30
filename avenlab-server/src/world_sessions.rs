@@ -36,6 +36,7 @@ pub(crate) enum SpawnSite {
     Exit5a { inside: bool },
     PalmNorth { left: bool },
     PalmAvenue { west: bool },
+    PalmFlyover { left: bool },
     Home(Option<([f32; 4], &'static str)>),
 }
 
@@ -354,6 +355,9 @@ impl WorldRuntime {
         } else if let SpawnSite::PalmAvenue { west } = site {
             let live = self.mixed_live.as_mut().ok_or("Palm Avenue is not installed.")?;
             live.spawn_palm_avenue(&mut self.physics, id, vehicle, team.as_str(), west)?
+        } else if let SpawnSite::PalmFlyover { left } = site {
+            let live = self.mixed_live.as_mut().ok_or("The Palm flyover is not installed.")?;
+            live.spawn_palm_flyover(&mut self.physics, id, vehicle, team.as_str(), left)?
         } else if matches!(site, SpawnSite::PointLoma) {
             let live = self.mixed_live.as_mut().ok_or("Point Loma is not installed.")?;
             live.spawn_point_loma(&mut self.physics, id, vehicle, team.as_str())?

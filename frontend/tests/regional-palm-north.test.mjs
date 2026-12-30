@@ -7,6 +7,7 @@ import {samplePalm,avenueGrade,avenuePaint} from '../src/world/palmAvenue.ts';
 import {mainSection} from '../src/world/palmMainSurface.ts';
 import {palmEarth,supersededPalm} from '../src/world/palmSurface.ts';
 import {elevation} from '../src/world/palmNorthGarden.ts';
+import {flyoverDrive} from '../src/game/qa/palmNorthDrive.ts';
 
 test("The old ridge stays under the planted bank from the flyover landing to Palm",()=>{
   for(const [x,z,height] of [[7095.635,14451.387,6.8554],[7095.635,14525.387,3.3352],
@@ -141,4 +142,28 @@ test("The two right lanes merge before the left joins I-5, leaving a full lane t
   const [,main]=samplePalm(plan.north,14120);
   assert.ok(Math.abs(flyoverLeft.at(-1)[0]-main-5.475)<.002);
   assert.ok(Math.abs(flyoverRight.at(-1)[0]-main-10.7)<.002);
+});
+
+test("A stock BRZ starts on each flyover lane and brakes only beyond the second merge",()=>{
+  assert.throws(()=>flyoverDrive("straight"));
+  for(const lane of ["flyoverLeft","flyoverRight"]) {
+    const {rows,signal:[entry,joined]}=flyoverDrive(lane);
+    assert.deepEqual(rows[0][0],north.routes[lane][0]);
+    assert.deepEqual(rows.at(-1)[0],north.routes[lane].at(-1));
+    assert.equal(rows.at(-1)[0][2],14120);
+    assert.equal(rows.at(-1)[2],2);
+    assert.ok(rows[entry-1][0][2]>14440 && rows[entry][0][2]<=14440);
+    assert.ok(rows[joined-1][0][2]>14170 && rows[joined][0][2]<=14170);
+    assert.ok(rows.slice(0,joined+1).every(row=>row[2]===9));
+    assert.ok(rows.slice(0,entry).some(([[,y]])=>y>21.8));
+    for(let i=1;i<rows.length;i++){
+      const [x,y,z]=rows[i][0], [u,h,v]=rows[i-1][0];
+      const step=Math.hypot(x-u,z-v);
+      assert.ok(step>.48 && step<=.50001 && Math.abs(y-h)<.105*step);
+      if(i>joined) {
+        const [,main]=samplePalm(plan.north,z);
+        assert.ok(Math.abs(x-main-(lane==="flyoverLeft"?5.475:10.7))<.002);
+      }
+    }
+  }
 });

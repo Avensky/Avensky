@@ -45,6 +45,18 @@ const streets:[string,number,number,number,number][]=[
   ["Thermal",6171,0,60,7],["18th",6372,0,37,5],["Saturn",6506,51,47,9],
 ];
 const surface=(row:Point,z:number)=>[row[0],row[1]-Math.abs(z-row[2])*row[7],z];
+// Keep the three westbound lanes and cycle buffer together through the
+// Saturn approach. Only the pavement outside the bike lane changes width.
+export const westShift=(x:number)=>3.6*ease(x,6400,6500);
+export const westHalfWidth=17.6;
+export const westBayWidth=3.1;
+function curbSpace(x:number) {
+  // Travel toward decreasing x. Hold full width past 16th for both stops,
+  // narrow to half, then keep the long section approaching 13th clear.
+  // Extend past 9th just far enough for its far-side bus and loading bays.
+  return westBayWidth*(ease(x,4449,4471)-ease(x,5365,5387)
+    +.5*(ease(x,5704,5727)+ease(x,5835,5858)));
+}
 function quad(mesh:Mesh,a:Point,b:Point,c:Point,d:Point) {
   for(const [p,q,r] of [[a,b,c],[a,c,d]]) {
     const normal=(q[2]-p[2])*(r[0]-p[0])-(q[0]-p[0])*(r[2]-p[2]);
@@ -65,9 +77,10 @@ export function buildPalmWest(first:Point) {
     const count=Math.max(1,Math.ceil((end-last)/12));
     for(let j=1;j<=count;j++) {
       const x=round(last+(end-last)*j/count), c=curve(x,2);
-      const width=17.6+1.422*ease(x,4300,start);
+      const width=westHalfWidth+1.422*ease(x,4300,start);
       const taper=ease(x,6420,6497), pad=ease(x,6486,6497);
-      const n=c-width-5.7*taper-6.113*pad, s=c+width+2.987*pad;
+      const n=c-width-Math.max(5.7*taper+6.113*pad,westShift(x)+curbSpace(x));
+      const s=c+width+2.987*pad;
       const fall=(.011-.00267*ease(x,4290,start))*(1-ease(x,6440,6497));
       const median=3.3-2.9*taper;
       sections.push(x===seam ? first : [x,curve(x,1),c,n,s,c-median,c+median-.05*taper,fall]);
@@ -131,7 +144,7 @@ export function buildPalmWest(first:Point) {
     const path:Point[]=[];
     for(const s of sections) if(s[0]>=4250) {
       const x=s[0], t=ease(x,6400,6500);
-      const offset=east?8.55-2.98*t:-8.6-3.6*t;
+      const offset=east?8.55-2.98*t:-8.6-westShift(x);
       path.push(surface(s,s[2]+offset));
     }
     for(let x=6520;x<=7110;x+=5) {

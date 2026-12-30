@@ -23,6 +23,23 @@ const check = source.match(/^function staticView\([\s\S]*?^}/m)[0];
 const deps = { palmVistas, sectorsNear, onPalmDeck, onPalmMain, onPalmWest, onPalmStreet };
 const staticView = compileFunction(stripTypeScriptTypes(check) + "\nreturn staticView;", Object.keys(deps))(...Object.values(deps));
 
+test("A parked BRZ repaints at low cost and immediately on tab restore or scrub", () => {
+  const clock = source.match(/^function palmRedraw\([\s\S]*?^}/m)[0];
+  const redraw = compileFunction(stripTypeScriptTypes(clock) + "\nreturn palmRedraw();")();
+  assert.ok(redraw.due(0, true));
+  for (let t = 40; t <= 1480; t += 40) assert.ok(redraw.due(t, false));
+  let parked = 0;
+  for (let t = 1520; t <= 13520; t += 40) if (redraw.due(t, false)) parked++;
+  assert.ok(parked >= 22 && parked <= 24);
+  assert.ok(redraw.due(30000, false));
+  assert.equal(redraw.due(30040, false), false);
+  redraw.invalidate();
+  assert.ok(redraw.due(30080, false));
+  assert.equal(redraw.due(30120, false), false);
+  assert.ok(redraw.due(30160, true));
+  assert.ok(redraw.due(30200, false));
+});
+
 const near = "a".repeat(64), far = "b".repeat(64);
 const roads = new Map([
   ["palm-crossing", onPalmDeck], ["palm-main", onPalmMain],

@@ -195,7 +195,22 @@ with buildPalmLoop(palmCrossing). The regional-palm-loop test compares
 both outputs. Palm's fitted heights are gameplay estimates from the
 reference views and installed road elevations.
 
+### Checking both flyover lanes
+
+Use **Drive left flyover lane** and **Drive right flyover lane** separately
+in the installed staging road check. Both guides start on eastbound Palm
+and continue 50 m beyond the second merge. Require powered samples at the
+return, the mainline merge and the runout. The outside run stops on the
+auxiliary lane toward Main Street. Once parked, leave BRZ chase selected,
+switch tabs and return. The scene should repaint without a lens change.
+
 ### Saturn Boulevard to 9th Street
+
+Westbound Palm retains three through lanes and the buffered bike lane.
+The estimated 3.1 m parking strip sits outside the bike lane. It narrows
+to 1.55 m past the 16th Street stops, drops out for just over half the
+block, then returns at 13th and continues through the 9th Street stops.
+Keep the marked bus zones clear when placing parked vehicles.
 
 Drive Palm from the I-5 crossing to the fork for the beach and Silver
 Strand. Turn north on Saturn for the Southland Plaza entrance, or south

@@ -31,6 +31,14 @@ function sampleGuide(controls: number[][]) {
   return {points, count, length};
 }
 
+function cruiseRows(points: number[][], length: number) {
+  const count = points.length - 1;
+  return points.map((p,i) => {
+    const runout = Math.max(0,(count-i)*length/count-6);
+    return [p,null,Math.min(9,Math.max(2,Math.sqrt(3*runout)))] as const;
+  });
+}
+
 export function avenueDrive(lane: "west" | "east") {
   if (lane !== "west" && lane !== "east") throw Error("Choose a Palm Avenue direction.");
   const {points, count, length} = sampleGuide(avenue.routes[lane]);
@@ -43,11 +51,23 @@ export function avenueDrive(lane: "west" | "east") {
   const junctions = avenue.junctions.filter(({x}) => x >= fork && x <= bridge);
   if (!junctions.length) throw Error("Missing Palm Avenue intersections.");
   if (west) junctions.reverse();
-  const rows = points.map((p,i) => {
-    const runout = Math.max(0,(count-i)*length/count-6);
-    return [p,null,Math.min(9,Math.max(2,Math.sqrt(3*runout)))] as const;
-  });
-  return {rows, junctions, sign};
+  return {rows: cruiseRows(points,length), junctions, sign};
+}
+
+// The descending pair first absorbs the signal return. The left lane
+// then joins I-5 and the right continues toward Main Street. Keep a
+// full braking runout beyond the second taper for both staging drives.
+export function flyoverDrive(lane: "flyoverLeft" | "flyoverRight") {
+  if (lane !== "flyoverLeft" && lane !== "flyoverRight") throw Error("Choose a Palm flyover lane.");
+  const {points, count, length} = sampleGuide(junction.routes[lane]);
+  const start = points.findIndex(([, ,z]) => z <= 14440);
+  const end = points.findIndex(([, ,z]) => z <= 14170);
+  if (points[0][0] >= 6760 || start < 1 || end <= start || count-end < 90 ||
+      !points.slice(0,start).some(([,y]) => y > 20) ||
+      points.slice(start).some(([, ,z],i) => z >= points[start+i-1][2])) {
+    throw Error("Incomplete climb, descent or I-5 North merge.");
+  }
+  return { rows: cruiseRows(points,length), signal: [start,end] as const };
 }
 
 export function northDrive(lane: Movement) {

@@ -501,6 +501,11 @@ impl MixedRoom {
     ) -> Result<RigidBodyHandle> {
         self.spawn_staging_grid(w, id, model, team, palm::avenue_grid(west))
     }
+    pub(crate) fn spawn_palm_flyover(
+        &mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str, left: bool,
+    ) -> Result<RigidBodyHandle> {
+        self.spawn_staging_grid(w, id, model, team, palm::flyover_grid(left))
+    }
     fn spawn_staging_grid(
         &mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str, grid: [f32; 4],
     ) -> Result<RigidBodyHandle> {

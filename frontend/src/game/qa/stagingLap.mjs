@@ -73,6 +73,13 @@ async function exitRoute(lane) {
     return {rows,spec:{kind:grid,grid,exitLane:lane,junctions,sign,
       release:{...POINT_LOMA.release,exit5a:true,palmWest:true}}};
   }
+  if(lane==='flyoverLeft' || lane==='flyoverRight') {
+    const {flyoverDrive}=await import('./palmNorthDrive.ts');
+    const {rows,signal}=flyoverDrive(lane);
+    const grid=lane==='flyoverLeft'?'palm-flyover-left':'palm-flyover-right';
+    return {rows,spec:{kind:grid,grid,exitLane:lane,merge:signal,
+      release:{...POINT_LOMA.release,exit5a:true,palmNorth:true}}};
+  }
   if(lane==='left' || lane==='outsideLeft' || lane==='straight') {
     const { northDrive } = await import('./palmNorthDrive.ts');
     const {rows,signal} = northDrive(lane);
@@ -461,6 +468,7 @@ export async function runStagingLap({routeBytes, exitLane, onReceipt, onFrame, o
     const {rows,spec}=exitLane===undefined ? await loadRoute(routeBytes) : await exitRoute(exitLane);
     check(!signal?.aborted,'Drive stopped by the tester.');
     if(spec.digest) report.routeSHA256=spec.digest;
+    const flyover=!!spec.merge;
     const north=spec.release?.palmNorth===true;
     const avenue=spec.release?.palmWest===true;
     const destination=spec.exitLane==='west'?'the beach and Silver Strand fork':'I-5';
@@ -468,11 +476,13 @@ export async function runStagingLap({routeBytes, exitLane, onReceipt, onFrame, o
     const exit=spec.exitLane ? {
       lane:spec.exitLane,frames:0,minGrounded:4,maxLaneErrorM:0,maxSampleGapTicks:0,acknowledged:0,
       ...(avenue?{junctions:[],junctionCount:spec.junctions.length}:
+        flyover?{returnFrames:0,mainlineFrames:0,runoutFrames:0}:
         north?{signalFrames:0,outboundFrames:0}:{bendFrames:0,westboundFrames:0}),
       peakMph:0,travelM:0,lengthM:0,
       wheels:Object.fromEntries(['FL','FR','RL','RR'].map(key=>[key,makeWheelStats()])),
     } : null;
     if(avenue) report.checkpoints.palmAvenue=exit;
+    else if(flyover) report.checkpoints.palmFlyover=exit;
     else if(north) report.checkpoints.palmNorth=exit;
     else if(exit) report.checkpoints.exit5a=exit;
     report.routeKind=spec.kind; report.phase='Joining Garage Free Drive'; publish();
@@ -492,6 +502,7 @@ export async function runStagingLap({routeBytes, exitLane, onReceipt, onFrame, o
     else report.garageStartOffsetM=spawnOffset;
     check(car.vehicle_id==='brz' && spawnOffset<(exit?1.5:2.5),
       avenue?'The BRZ did not start on the selected Palm Avenue lane.':
+      flyover?'The BRZ did not start on the selected flyover lane.':
       north?'The BRZ did not start on the I-5 North exit.':exit?'The BRZ did not start on the selected Exit 5A lane.':circuit?'The server did not place the BRZ on the Point Loma grid.':'The selected character’s normal Garage driveway is '+spawnOffset.toFixed(1)+' m from this guide. A continuous feeder from this driveway is needed.');
     const lead=rows.find(row=>distance(row[0],rows[0][0])>4);
     check(Math.cos(Math.atan2(lead[0][0]-start[0],lead[0][2]-start[2])-yaw(car.rotation))>.65,
@@ -499,7 +510,7 @@ export async function runStagingLap({routeBytes, exitLane, onReceipt, onFrame, o
     seq=Math.max(spec.grid?1:0,car.last_input_seq || 0);
     started=true;
     globalThis.addEventListener?.('pagehide',stop);
-    report.status='driving'; report.phase=avenue?'Palm Avenue grid':north?'I-5 North grid':exit?'Exit 5A grid':circuit?'Point Loma grid':'Garage approach'; publish(); journal();
+    report.status='driving'; report.phase=avenue?'Palm Avenue grid':flyover?'I-5 North flyover approach':north?'I-5 North grid':exit?'Exit 5A grid':circuit?'Point Loma grid':'Garage approach'; publish(); journal();
     const length=[0];
     for(let j=1;j<rows.length;j++) length.push(length[j-1]+distance(rows[j][0],rows[j-1][0]));
     if(exit) exit.lengthM=length.at(-1);
@@ -576,6 +587,14 @@ export async function runStagingLap({routeBytes, exitLane, onReceipt, onFrame, o
           check(Math.sin(yaw(current.rotation))*spec.sign>.65,'Wrong direction on Palm Avenue.');
           const next=spec.junctions[exit.junctions.length];
           if(next && Math.abs(p[0]-next.x)<=6) exit.junctions.push(next.name);
+        } else if(flyover) {
+          // Require actual northbound travel in both tapers and in the
+          // runout beyond them, even when the two routes share a start.
+          if(index>=spec.merge[0] && -Math.cos(yaw(current.rotation))>.65 && speed>1) {
+            if(index>spec.merge[1]) exit.runoutFrames++;
+            else if(p[2]>14300) exit.returnFrames++;
+            else exit.mainlineFrames++;
+          }
         } else if(north) {
           if(inWindow(index,spec.signal)) exit.signalFrames++;
           const heading=yaw(current.rotation);
@@ -617,6 +636,9 @@ export async function runStagingLap({routeBytes, exitLane, onReceipt, onFrame, o
       }
       if(lap && report.crossings.length===2) lap.lapSeconds=(report.crossings[1].tick-report.crossings[0].tick)/60;
       report.phase=avenue?'Palm Avenue '+exit.lane+'bound toward '+(spec.junctions[exit.junctions.length]?.name ?? destination):
+        flyover?(index<spec.merge[0]?'I-5 North flyover':index>spec.merge[1]?
+          spec.exitLane==='flyoverLeft'?'I-5 North past the merge':'Main Street auxiliary lane':
+          p[2]>14300?'Palm return merge':'I-5 North mainline merge'):
         north?(index<spec.signal[0]?'I-5 North exit ramp':index<=spec.signal[1]?
           straight?'Straight across Palm Avenue':'Left turn onto Palm':straight?'I-5 North entrance ramp':'Palm Avenue westbound'):
         exit?(index<spec.bend[0]?'I-5 South exit ramp':index<=spec.bend[1]?'Right turn onto Palm':'Palm Avenue westbound'):
@@ -675,9 +697,11 @@ export async function runStagingLap({routeBytes, exitLane, onReceipt, onFrame, o
     await verify(driver,report.identity.worldId,spec.release,report.identity.speedLimitMps);
     if(exit) {
       const crossed=avenue ? exit.junctions.length===exit.junctionCount && report.distanceM>=exit.lengthM-5 :
+        flyover ? exit.returnFrames && exit.mainlineFrames && exit.runoutFrames :
         north ? exit.signalFrames && exit.outboundFrames : exit.bendFrames && exit.westboundFrames;
       check(crossed && exit.acknowledged && exit.lengthM-exit.travelM<4.5,
         avenue?'The full Palm Avenue route, intersection sequence or live controls were not verified.':
+        flyover?'The BRZ did not verify both northbound merges and the runout.':
         north?'The signal crossing, departure direction or live controls were not verified.':
           'The turn, westbound runout or live controls were not verified.');
       const site=avenue?'Palm Avenue':north?'the I-5 North route':'Exit 5A';
@@ -687,7 +711,8 @@ export async function runStagingLap({routeBytes, exitLane, onReceipt, onFrame, o
       if(wheels.some(w=>w.samples!==exit.frames || !w.debugSamples || w.longestDebugGapTicks>12 ||
          w.firstDebugTick-initialTick>12 || tick-w.lastDebugTick>12))
         report.issues.push('Incomplete wheel telemetry on '+site+'.');
-      report.phase=avenue?'Stopped at '+destination:straight?'Stopped on the I-5 North return':'Stopped on westbound Palm Avenue';
+      report.phase=avenue?'Stopped at '+destination:
+        flyover?(spec.exitLane==='flyoverLeft'?'Stopped past the I-5 North merge':'Stopped in the Main Street auxiliary lane'):straight?'Stopped on the I-5 North return':'Stopped on westbound Palm Avenue';
     } else if(lap) {
       check(report.crossings.length===2 && lap.lapSeconds>0 && report.lapDistanceM>=7000 &&
         report.lapDistanceM<7200 && lap.underpasses.Voltaire && lap.underpasses.Famosa && lap.acknowledged,
