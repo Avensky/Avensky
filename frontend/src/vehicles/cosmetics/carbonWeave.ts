@@ -1,5 +1,6 @@
 import { Color, Mesh, MeshStandardMaterial, type Object3D } from "three";
 import { isVehicleBodyMaterial } from "../../game/preview/garageVehiclePaint.ts";
+import { setCamaroPaintMap } from "../../game/preview/camaroPaint.ts";
 
 export const CARBON = "#292e34";
 const graphite = new Color(CARBON);
@@ -61,6 +62,11 @@ export function mountWeave(root: Object3D, model: string) {
       enabled.value = Object.entries(style ?? {}).some(([k,v]) =>
         (k === "body" || k.endsWith("Color") || k.endsWith("Accent")) && typeof v === "string" && v.toLowerCase() === CARBON);
     },
-    dispose() { release.splice(0).forEach(undo=>undo()); },
+    dispose() {
+      // The exterior coat wraps the weave. Release it first so shared panels
+      // can install it again on the next visit to the paint editor.
+      if (model === "camaro" && release.length) materials.forEach(m => setCamaroPaintMap(m, false));
+      release.splice(0).forEach(undo=>undo());
+    },
   };
 }

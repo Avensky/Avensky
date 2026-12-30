@@ -33,6 +33,8 @@ export function setCamaroPaintMap(material: MeshStandardMaterial, enabled: boole
     material.customProgramCacheKey = () => key + "-camaro-2017-coat";
     material.onBeforeCompile = function (shader, renderer) {
       onBeforeCompile.call(this, shader, renderer);
+      // A panel clone chains its source's lighting but binds its own coat.
+      if (this !== material) return;
       shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `
         #include <map_fragment>
         #ifdef USE_MAP
