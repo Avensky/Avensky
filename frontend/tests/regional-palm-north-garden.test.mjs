@@ -3,7 +3,8 @@ import test from "node:test";
 import crossing from "../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
 import plan from "../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
 import { samplePalm } from "../src/world/palmAvenue.ts";
-import { palmNorthGarden } from "../src/world/palmNorthGarden.ts";
+import { abutmentFill, palmBearing, palmLanding } from "../src/worldBuilder/roads/bridgeApproach.ts";
+import { elevation, palmNorthGarden } from "../src/world/palmNorthGarden.ts";
 import { bayColors } from "../src/world/bayColors.ts";
 
 test("Palm's planted hill wraps both supports and clears the bike path and low slip", t => {
@@ -68,4 +69,44 @@ test("The green dashes cross the exit at pavement height, with both shoulders op
     }
   }
   assert.ok(painted>0 && palms>0 && outerTrees>0 && mergeTrees>0);
+});
+
+test("Approach earth seats both shoulders and both wing walls meet the rising soffit",()=>{
+  const west=palmBearing(crossing,1.2);
+  assert.deepEqual(plan.hill.slice(0,west.length),west);
+  const grid=[];
+  for(let i=1;i<west.length;i++) {
+    const a=plan.grid[i-1],b=plan.grid[i];
+    for(let j=0;j<10;j++) grid.push([a[j],a[j+1],b[j+1]],[a[j],b[j+1],b[j]]);
+  }
+  for(let x=6810;x<=6860;x+=.5) {
+    const [,h,c,w]=samplePalm(crossing.flyover,x);
+    for(let i=-8;i<=8;i++)
+      assert.ok(Math.abs(elevation(grid,x,c+i*w/8)-(h-1.2))<.0001);
+  }
+  const rebuilt=palmLanding(crossing,plan,1.2);
+  const start=plan.banks.findIndex(row=>JSON.stringify(row)===JSON.stringify(rebuilt[0]));
+  assert.deepEqual(plan.banks.slice(start,start+rebuilt.length),rebuilt);
+  for(let z=14440;z<=14480;z+=.5) {
+    const [,l,r,h]=samplePalm(plan.upper,z);
+    const depth=.25+.95*Math.min(1,(z-14440)/20);
+    for(let i=0;i<=16;i++) {
+      const gap=h-elevation(plan.banks,l+(r-l)*i/16,z);
+      assert.ok(Number.isFinite(gap) && gap>=depth-.001);
+      if(z<=14460) assert.ok(Math.abs(gap-depth)<.001);
+    }
+  }
+});
+
+test("Abutment fronts work across both travel axes and directions",()=>{
+  for(const sign of [-1,1]) for(const axis of ["x","z"]) {
+    const faces=abutmentFill([[10,-5,5,11,1,2],[10+sign*3,-6,4,12,2,3]],1,axis);
+    assert.equal(faces.length,2);
+    const height=(s,u)=>axis==="x"?elevation(faces,s,u):elevation(faces,u,s);
+    for(const u of [-5,0,5]) assert.equal(height(10,u),10);
+    assert.equal(height(10+sign*3,-6),2);
+    assert.equal(height(10+sign*3,4),3);
+    for(const [a,b,c] of faces) assert.ok((b[2]-a[2])*(c[0]-a[0])>(b[0]-a[0])*(c[2]-a[2]));
+  }
+  assert.throws(()=>abutmentFill([[1,0,2,9,0,0],[1,2,4,9,0,0]],1));
 });

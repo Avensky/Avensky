@@ -51,11 +51,33 @@ fn regional_palm_west_rebuilds_deck_only_pages_and_joins_saturn() {
             assert!(catalog.kind(key).is_some(), "missing approach page at {x} {z}");
         }
     }
+    // Side streets have to contribute both the road and its braking
+    // footprint even when the private pack has no terrain there.
+    streets::install(&mut catalog,groups,2,1).unwrap();
+    for &[x,_,z] in streets::plan().routes.values().flatten() {
+        for key in race_pages(x,z,0.,0.).unwrap() {
+            assert!(catalog.kind(key).is_some(), "missing street page at {x} {z}");
+        }
+    }
+    main_street::install(&mut catalog,groups,2,1).unwrap();
+    // Start two sections inside the synthetic region. The south seam
+    // needs the adjoining flyover and return installed in the live test.
+    for &[x,_,z] in &main_street::guide()[2..] {
+        for key in race_pages(x,z,0.,0.).unwrap() {
+            assert!(catalog.kind(key).is_some(), "missing northbound page at {x} {z}");
+        }
+    }
+    assert!(super::super::MixedRing::new(catalog).road_overview().is_some());
 }
 
 #[test]
 fn regional_palm_separates_all_three_levels() {
     let p = plan();
+    for x in [7016.,7047.,7095.,7128.] {
+        assert_eq!(bank(&p,x,9.,14646.),1.9);
+        assert_eq!(bank(&p,x,1.7,14676.),1.7);
+    }
+    assert_eq!(bank(&p,7073.,9.,14659.),9.);
     assert!(p.stations.windows(2).all(|w| w[1][0] > w[0][0]
         && (w[0][1]-w[1][1]).abs() < 0.05*(w[1][0]-w[0][0])));
     assert!(p.stations.iter().all(|[_,_,c,n,s,mn,ms,g]|
@@ -70,11 +92,38 @@ fn regional_palm_separates_all_three_levels() {
     assert!(!replace_road(6928., 10.8, 14645.38));
     assert!(replace_road(6928., 10.8, 14645.39));
     assert!(replace_road(7010., 10.9, 14659.));
-    assert!(!replace_road(7035., 15., 14659.));
+    assert!(replace_road(7035., 15., 14659.));
+    assert!(!replace_road(7035., 11.6, 14659.));
+    assert!(!replace_road(7070., 2.5, 14634.));
     for [x,z,r,top] in p.piers {
         assert!(r > 1. && top > 19.);
         let [_,_,_,_,_,n,s,_] = at(&p.stations, x).unwrap();
         assert!(z-r > n && z+r < s || z-r > s + 3.5);
+    }
+}
+
+#[test]
+fn regional_palm_curved_span_keeps_both_lanes_and_shoulders() {
+    let p = plan();
+    let n = north_plan();
+    let [x,y,z,half] = *p.flyover.last().unwrap();
+    assert_eq!(n.span[0], [x,y,z,0.,half]);
+    let [x,y,z,dx,dz] = *n.span.last().unwrap();
+    let [end,west,east,a,b] = *n.upper.last().unwrap();
+    assert_eq!((z,dz),(end,0.));
+    assert!((x-dx-west).abs()<0.002 && (x+dx-east).abs()<0.002);
+    assert!((y-a).abs()<0.002 && (y-b).abs()<0.002);
+    for &[_,_,_,dx,dz] in &n.span {
+        assert!(dx.hypot(dz) >= 3.5+1.5);
+    }
+    for name in ["flyoverLeft", "flyoverRight"] {
+        let guide = &n.routes[name];
+        assert!(guide[0][0] < p.flyover[0][0]);
+        assert!(guide.last().unwrap()[2] < n.upper[0][0]);
+        for pair in guide.windows(2) {
+            let [a,b] = [pair[0],pair[1]];
+            assert!((a[1]-b[1]).abs() < 0.11*(a[0]-b[0]).hypot(a[2]-b[2]));
+        }
     }
 }
 
@@ -140,7 +189,12 @@ fn regional_palm_avenue_wheel_support() {
     // adjacent paged ribbons. Probe all four actual contact patches, not
     // merely the centerline or a synthetic surface-height query.
     let west = west::plan();
-    for route in north.routes.values().chain(std::iter::once(&loop_plan().route)).chain(west.routes.values()) {
+    let mut auxiliary = vec![*north.routes["flyoverRight"].last().unwrap()];
+    auxiliary.extend_from_slice(main_street::guide());
+    for route in north.routes.values().chain(std::iter::once(&loop_plan().route))
+        .chain(west.routes.values()).chain(streets::plan().routes.values())
+        .chain(std::iter::once(&auxiliary))
+    {
         for pair in route.windows(2) {
             let [a,b] = [pair[0],pair[1]];
             let (dx,dz) = (b[0]-a[0], b[2]-a[2]);
@@ -151,13 +205,30 @@ fn regional_palm_avenue_wheel_support() {
             }
         }
     }
-    // The powered runs stop short of the fork. Check both sides of the
-    // Silver Strand tie-in, including the original pavement across the seam.
+    // Verify through traffic across the bridge and into the original
+    // survey on the far side of the Main Street diverge.
+    for &[z,center,h] in &main_street::through() {
+        for offset in [-5.475,-1.825,1.825,5.475] {
+            sample([center+offset,h,z],[-0.13,-1.]);
+        }
+    }
+    // Continue past the fork onto the original Silver Strand pavement.
+    // Cross the exact western seam in both directions.
     let [x,h,c,_,_,_,_,fall] = west.sections[0];
     for side in [-1.,1.] {
         for d in -5..=5 {
             let dx = d as f32;
             sample([x+dx,h-7.*fall,c+side*7.+0.4*dx],[side,0.4*side]);
+        }
+    }
+    // Preserve the installed 9th Street between the two new junctions.
+    // These test cases straddle the old/new tile plane in both directions.
+    for [z,h] in [[14795.387,4.27], [14835.387,4.47], [15435.387,3.39]] {
+        for direction in [-1.,1.] {
+            let x = 4546.7-1.85*direction;
+            for d in -4..=4 {
+                sample([x,h,z+d as f32], [0.,direction]);
+            }
         }
     }
     // Probe both lane centers on every authored side-street approach. Use
@@ -287,7 +358,7 @@ fn regional_palm_north_connections() {
         }
     }
     for &[z,w,e,a,b] in &n.upper {
-        if z <= 14440. && z > 14170. {
+        if z <= 14440. && z >= 14170. {
             let [_,west,_,h,_] = at(&n.entry,z).unwrap();
             assert!((e-west).abs() < 0.002 && (b-h).abs() < 0.002);
         }
@@ -310,11 +381,21 @@ fn regional_palm_north_connections() {
             assert!((b[1]-a[1]).abs() <= 0.065*(b[0]-a[0]).hypot(b[2]-a[2]));
         }
     }
-    let [x,y,z] = *n.routes["straight"].last().unwrap();
-    let [_,main,h] = at(&p.north,z).unwrap();
-    assert!((x-main-5.475).abs() < 0.002 && (y-h).abs() < 0.002);
+    for (name,offset) in [("straight",10.7),("westRight",10.7),
+                          ("flyoverRight",10.7),("flyoverLeft",5.475)] {
+        let [x,y,z] = *n.routes[name].last().unwrap();
+        let [_,main,h] = at(&p.north,z).unwrap();
+        assert!((x-main-offset).abs() < 0.002 && (y-h).abs() < 0.002);
+    }
+    for &[z,x,east,_,_] in &n.entry {
+        if z < 14170. {
+            let [_,main,_] = at(&p.north,z).unwrap();
+            assert!((x-main-8.95).abs() < 0.002 && east-x >= 5.3);
+        }
+    }
     assert!(!replace_road(7035.9,4.26,14390.));
-    assert!(!replace_road(7099.,5.9,14576.));
+    assert!(replace_road(7099.,5.9,14576.));
+    assert!(!replace_road(7099.,2.5,14576.));
     assert!(replace_road(7099.,5.9,14574.));
     assert!(north_bank(&p,&n,7106.,9.6,14520.) < 2.1);
     assert_eq!(north_earth(&n).len(), n.banks.len()+20*(n.grid.len()-1));

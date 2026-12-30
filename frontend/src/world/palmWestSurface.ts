@@ -1,9 +1,40 @@
 import west from "../../../avenlab-server/src/world/palmWest.json" with { type: "json" };
 
+import streets from "../../../avenlab-server/src/world/palmStreets.json" with { type: "json" };
+
+const cuts=[...west.cut,...streets.cut];
+const routes=[...streets.roads,...streets.links].map(({rows},i)=>({
+  rows,east:i>=streets.roads.length,
+  min:Math.min(...rows.map(r=>r[1]-r[3]))-3, max:Math.max(...rows.map(r=>r[1]+r[3]))+3,
+}));
+
+function streetLevel(x:number,z:number,shoulder:number) {
+  let level=Infinity;
+  if(x<4480 || x>6680 || z<14200 || z>15530) return level;
+  for (const {rows,east,min,max} of routes) {
+    const s=east?x:z, d=east?z:x;
+    if(d<min || d>max || s<rows[0][0]-.0005 || s>rows[rows.length-1][0]+.0005) continue;
+    let lo=0,hi=rows.length-1;
+    while(hi-lo>1) {
+      const mid=(lo+hi)>>1;
+      if(rows[mid][0]<s) lo=mid;
+      else hi=mid;
+    }
+    const a=rows[lo],b=rows[hi],t=(s-a[0])/(b[0]-a[0]);
+    const at=(k:number)=>a[k]+t*(b[k]-a[k]);
+    if(Math.abs(d-at(1))<=at(3)+shoulder) level=Math.min(level,at(2));
+  }
+  return level;
+}
+
+export function onPalmStreet(x:number,z:number) {
+  return Number.isFinite(streetLevel(x,z,.001));
+}
+
 // Worker, fallback and native room use the same half-open replacement
 // rectangles. Never clear a full streaming sector at a junction.
 export function supersededWest(x:number,z:number) {
-  return west.cut.some(([w,e,n,s])=> x>=w && x<e && z>=n && z<s);
+  return cuts.some(([w,e,n,s])=> x>=w && x<e && z>=n && z<s);
 }
 
 const rows=west.sections;
@@ -19,6 +50,7 @@ export function westSection(x:number) {
 }
 
 export function palmWestEarth(x:number,y:number,z:number) {
+  y=Math.min(y,streetLevel(x,z,3)-.58);
   if(x<4150 || x>6530 || z<14520 || z>14765) return y;
   if(x>=Math.fround(rows[0][0]) && x<=Math.fround(rows[rows.length-1][0])) {
     const [,h,,n,s]=westSection(x);

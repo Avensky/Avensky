@@ -841,7 +841,10 @@ async fn regional_teleport_solo_stock_brz_keeps_body_gauges_and_original_reset()
     s.handle(&other, json!({"action":"world_leave"})).await.unwrap();
     let receipt = s.handle(&driver, json!({"action":"regional_installation_get","world_id":entry})).await.unwrap();
     let sites = receipt["native"]["palm_teleports"].as_array().unwrap();
-    assert_eq!(sites.len(), 8);
+    assert_eq!(sites.len(), 11);
+    assert_eq!(sites[8]["id"], "saturn-south");
+    assert_eq!(sites[9]["id"], "palm-flyover");
+    assert_eq!(sites[10]["id"], "palm-merge");
     let original = tokio::fs::read(&s.path).await.unwrap();
     let inputs = s.connections.lock().await[&driver].input_tx.clone();
     let packet = |seq, throttle| crate::state::InputPacket {
@@ -862,7 +865,13 @@ async fn regional_teleport_solo_stock_brz_keeps_body_gauges_and_original_reset()
         assert_eq!(paved_wheels(&room.physics, car.config, pose), 4);
         assert_eq!(pose.translation.x, site["x"].as_f64().unwrap() as f32);
         assert_eq!(pose.translation.z, site["z"].as_f64().unwrap() as f32);
-        if id == "palm-east" { assert!((pose.rotation * Vector::z()).x > 0.99); }
+        let forward = pose.rotation * Vector::z();
+        match id {
+            "palm-east" | "palm-flyover" => assert!(forward.x > 0.99),
+            "saturn-south" => assert!(forward.z > 0.93),
+            "palm-merge" => assert!(forward.z < -0.98),
+            _ => {}
+        }
         // Reproduce the ordinary client's released pedals for 25 seconds.
         // Without this input, the one-shot landing brake masks grade rollback.
         for _ in 0..1500 {

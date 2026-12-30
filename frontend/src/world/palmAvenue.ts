@@ -1,5 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import plan from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
+import cycle from "../../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
 
 type Pt = number[];
 type Layer = { layer:number; geometry:BufferGeometry };
@@ -156,8 +157,10 @@ function streets(g:Brush) {
     const lanes=avenueLanes(x).wb;
     [1,0,0,0,-1,-1].forEach((turn,i)=>arrow(g,x,lanes[i].center,-1,turn));
   }
-  for(const x of [6650,6706]) {
-    avenueLanes(x).eb.forEach((l,i)=>arrow(g,x,l.center,1,i<2?0:1));
+  // Two through lanes for Palm, two ahead on the northbound flyover
+  // and only the third ramp lane peeling right for southbound I-5.
+  for(const x of [6650,6706,6747]) {
+    avenueLanes(x).eb.forEach((l,i)=>arrow(g,x,l.center,1,i===4?1:0));
   }
   for(const [x,dir] of [[6524,-1],[6943,-1],[6915,1],[7137,1],[7183,-1]] as const) {
     const section=avenueLanes(x);
@@ -173,13 +176,14 @@ function branchPaint(g:Brush,rows:number[][],double:boolean) {
     const n=Math.ceil(b[0]-a[0]);
     const p=(j:number,d:number,inset=0)=>{
       const t=j/n, mix=(k:number)=>a[k]+(b[k]-a[k])*t;
-      return [mix(0),mix(1)+.042,mix(2)+d*(mix(3)-.36)+inset];
+      const half=double?Math.min(3.5,mix(3)-.075):mix(3)-.36;
+      return [mix(0),mix(1)+.042,mix(2)+d*half+inset];
     };
     for(let j=0;j<n;j++) {
       const x=p(j,0)[0];
-      if(!double && x>=6867 && x<6877) continue;
+      if(!double && x>=cycle.crossing[0] && x<cycle.crossing[1]) continue;
       for(const d of [-1,0,1]) {
-        if (!d && (!double || Math.min(a[3],b[3])<3.25 || Math.floor(x)%10>=3)) continue;
+        if (!d && (!double || Math.floor(x)%10>=3)) continue;
         g.quad(d<0?yellow:white,p(j,d,-.075),p(j,d,.075),p(j+1,d,.075),p(j+1,d,-.075));
       }
     }
@@ -190,6 +194,7 @@ function branchPaint(g:Brush,rows:number[][],double:boolean) {
 // Drivers see the same guide boards in the dashboard and review cameras.
 export const glyphs:Record<string,number[]> = {
   "3":[30,1,1,14,1,1,30], "4":[2,6,10,18,31,2,2], "/":[1,1,2,4,8,16,16],
+  Y:[17,17,10,4,4,4,4],
   X:[17,17,10,4,10,17,17], G:[14,17,16,23,17,17,14], W:[17,17,17,21,21,21,10],
   "5":[31,16,16,30,1,1,30], "-":[0,0,0,31,0,0,0], " ":[0,0,0,0,0,0,0],
   A:[14,17,17,31,17,17,17], E:[31,16,16,30,16,16,31], H:[17,17,17,31,17,17,17],

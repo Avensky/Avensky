@@ -1,7 +1,7 @@
 //! Named Palm Avenue review points on the signed staging collision release.
 use super::*;
 
-fn sites() -> [(&'static str, &'static str, [f32; 4]); 8] {
+fn sites() -> [(&'static str, &'static str, [f32; 4]); 11] {
     [
         ("exit-5a-inside", "Exit 5A · Inside lane", palm::grid(true)),
         ("exit-5a-outside", "Exit 5A · Outside lane", palm::grid(false)),
@@ -12,6 +12,9 @@ fn sites() -> [(&'static str, &'static str, [f32; 4]); 8] {
         ("palm-north-straight", "I-5 N · Return to freeway", palm::north_grid(false)),
         ("palm-underpass", "I-5 N · Under Palm", [7101.425, 2.58, 14726., std::f32::consts::PI + 0.17]),
         ("palm-west", "Palm Avenue · Looking west", [7220., 8.56, 14652., -std::f32::consts::FRAC_PI_2]),
+        ("saturn-south", "Saturn Blvd · South to Donax", [6514.3725, 2.5026, 14774.6818, 0.35228]),
+        ("palm-flyover", "Palm Avenue · I-5 N flyover", [6740., 6.45, 14673.15, 1.60141]),
+        ("palm-merge", "I-5 N · Merge to Main Street", [7097.132, 5.666, 14412., -3.00888]),
     ]
 }
 
@@ -109,7 +112,8 @@ mod tests {
 
     #[test]
     fn palm_teleports_match_the_two_grids_and_the_eastbound_sightline() {
-        let [inside, outside, signal, east, left, straight, under, west] = sites();
+        let [inside, outside, signal, east, left, straight, under, west, saturn, flyover, merge] = sites();
+        assert!(saturn.2[3].cos() > 0.93 && flyover.2[3].sin() > 0.99 && merge.2[3].cos() < -0.99);
         assert!(left.2[0] < straight.2[0] && (left.2[2] - straight.2[2]).abs() < 0.01);
         assert!(left.2[3].cos() < -0.99 && straight.2[3].cos() < -0.99);
         assert!(under.2[1] < 3. && under.2[3].cos() < -0.98);

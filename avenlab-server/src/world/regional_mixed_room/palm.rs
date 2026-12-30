@@ -116,6 +116,9 @@ mod tests {
         Exit { inside: bool },
         North { left: bool },
         Avenue { west: bool },
+        Saturn,
+        Boulevard,
+        Flyover,
     }
 
     // Use the live guides. No transforms after spawn and no tire, engine,
@@ -126,7 +129,14 @@ mod tests {
         w.set_combat_allowed(false);
         let north = matches!(grid, Grid::North { .. });
         let avenue = matches!(grid, Grid::Avenue { .. });
+        let saturn = matches!(grid, Grid::Saturn);
+        let boulevard = matches!(grid, Grid::Boulevard);
+        let flyover = matches!(grid, Grid::Flyover);
+        assert_eq!(room.installation()["palm_streets"], 1);
         let h = match grid {
+            Grid::Saturn | Grid::Boulevard | Grid::Flyover => {
+                room.spawn_staging_grid(&mut w, "pilot", "brz", "red", super::guide_grid(path))
+            }
             Grid::Avenue { west } => {
                 assert_eq!(room.installation()["palm_west"], 1);
                 room.spawn_palm_avenue(&mut w, "pilot", "brz", "red", west)
@@ -138,7 +148,7 @@ mod tests {
             Grid::Exit { inside } => room.spawn_exit_5a(&mut w, "pilot", "brz", "red", inside),
         }.unwrap();
         let n = path.len();
-        assert!(n > if north { 120 } else { 1000 });
+        assert!(n > if north || saturn { 120 } else { 1000 });
         let direction = (path[n-1][0] - path[0][0]).signum();
         let mut stations = vec![0_f32];
         for pair in path.windows(2) {
@@ -156,12 +166,12 @@ mod tests {
         let mut offroad = 0;
         let mut speed = 0_f32;
         let mut previous = *w.bodies[h].translation();
-        let timeout = if avenue { 540. } else { 180. };
+        let timeout = if avenue || boulevard || flyover { 540. } else { 180. };
         for tick in 1..=(timeout / SIMULATION_DT) as usize {
             ticks = tick;
             let p = *w.bodies[h].translation();
             let f = w.bodies[h].rotation() * Vector::z();
-            if avenue && (!f.x.is_finite() || f.x * direction <= 0.65) { break; }
+            if (avenue || boulevard) && (!f.x.is_finite() || f.x * direction <= 0.65) { break; }
             speed = w.bodies[h].linvel().x.hypot(w.bodies[h].linvel().z);
             let step = (p.x - previous.x).hypot(p.z - previous.z);
             if !speed.is_finite() || !step.is_finite() || step > 0.5 { break; }
@@ -176,8 +186,9 @@ mod tests {
             let remaining = stations[n-1] - stations[index];
             let ending = remaining < 4.;
             let settle = tick < (2./SIMULATION_DT) as usize;
-            let cruise = if avenue { 9. } else {
-                let bend = if north { (p.x - 7160.).hypot(p.z - 14659.5) }
+            let cruise = if avenue || boulevard || flyover { 9. } else {
+                let bend = if saturn { (p.x - 6506.).hypot(p.z - 14664.75) }
+                    else if north { (p.x - 7160.).hypot(p.z - 14659.5) }
                     else { (p.x - 6919.3).hypot(p.z - 14646.5) };
                 (4.5_f32.powi(2) + 3. * (bend-29.).max(0.)).sqrt().min(9.)
             };
@@ -202,7 +213,7 @@ mod tests {
             let driven = *w.bodies[h].position();
             room.after_step(&mut w);
             // A safety recovery must not count as continuous progress.
-            if room.halted || (avenue && *w.bodies[h].position() != driven) { break; }
+            if room.halted || *w.bodies[h].position() != driven { break; }
             if !settle {
                 let tires = &w.wheels[&h];
                 if tires.len()!=4 || tires.iter().any(|v| !v.grounded || !v.normal_force.is_finite() || v.normal_force<=0.) {
@@ -220,7 +231,8 @@ mod tests {
         println!("\nExit5A lane={lane} ticks={ticks} distance={distance:.2} progress={progress:.2} error={error:.2} airborne={airborne} offroad={offroad} speed={speed:.2} stopped={stopped}");
         stopped && !room.halted && airborne == 0 && offroad == 0 && distance >= progress - 5.
             && progress >= stations[n-1] - 4.5
-            && progress > if avenue { 2700. } else if north { 100. } else { 700. }
+            && progress > if avenue { 2700. } else if boulevard { 1900. } else if north { 100. }
+                else if saturn { 500. } else { 700. }
     }
 
     #[test]
@@ -278,5 +290,47 @@ mod tests {
     #[ignore = "Requires the verified private staging installation"]
     fn regional_palm_avenue_drive_east() {
         drive_avenue(false, "avenue-east");
+    }
+
+    fn connector(name: &str, grid: Grid) {
+        let dir = std::env::var("AVENLAB_PALM_TEST_DIR").unwrap();
+        let path = resample(&super::super::crossing::connector_guide(name));
+        assert!(drive(Path::new(&dir), &path, grid, name));
+    }
+
+    #[test]
+    #[ignore = "Requires the verified private staging installation"]
+    fn regional_palm_connector_drive_saturn_south() {
+        connector("saturnSouth", Grid::Saturn);
+    }
+
+    #[test]
+    #[ignore = "Requires the verified private staging installation"]
+    fn regional_palm_connector_drive_saturn_north() {
+        connector("saturnNorth", Grid::Saturn);
+    }
+
+    #[test]
+    #[ignore = "Requires the verified private staging installation"]
+    fn regional_palm_connector_drive_donax_east() {
+        connector("donaxEast", Grid::Boulevard);
+    }
+
+    #[test]
+    #[ignore = "Requires the verified private staging installation"]
+    fn regional_palm_connector_drive_coronado_west() {
+        connector("coronadoWest", Grid::Boulevard);
+    }
+
+    #[test]
+    #[ignore = "Requires the verified private staging installation"]
+    fn regional_palm_connector_drive_flyover_left() {
+        connector("flyoverLeft", Grid::Flyover);
+    }
+
+    #[test]
+    #[ignore = "Requires the verified private staging installation"]
+    fn regional_palm_connector_drive_flyover_right() {
+        connector("flyoverRight", Grid::Flyover);
     }
 }

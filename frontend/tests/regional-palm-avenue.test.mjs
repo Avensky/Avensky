@@ -25,6 +25,12 @@ test("Both northbound lanes climb together and the low road joins the southbound
   const split=avenueLanes(6760);
   assert.ok(Math.abs(split.eb[1].hi-14667.3)<.04);
   assert.ok(Math.abs(split.eb[3].hi-14674.3)<.04);
+  const [x,,z,w]=plan.flyover[0];
+  assert.equal(x,6760);
+  assert.ok(Math.abs(split.eb[2].lo-(z-w))<.01);
+  assert.ok(Math.abs(split.eb[3].hi-(z+w))<.01);
+  assert.ok(Math.abs(split.eb[4].center-plan.low[0][2])<.01);
+  assert.ok(Math.abs(plan.low[0][2]-plan.low[0][3]-z-w)<.01);
   for(const rows of [plan.low,plan.flyover]) {
     assert.equal(rows[0][1],avenueGrade(6760,rows[0][2]));
     for(let i=1;i<rows.length;i++) {
@@ -43,7 +49,9 @@ test("Both northbound lanes climb together and the low road joins the southbound
 test("Only the replaced surface is removed and the lower trails remain unobstructed",()=>{
   assert.ok(supersededPalm(6770,8,14660));
   assert.ok(supersededPalm(7010,10.95,14660));
-  for(const [x,y,z] of [[7010,20,14660],[6930,10.5,14639],[7058,2.5,14660],[6450,2,14660]])
+  assert.ok(supersededPalm(7035,15,14659));
+  assert.ok(supersededPalm(7099,5.9,14576));
+  for(const [x,y,z] of [[7010,11.5,14660],[6930,10.5,14639],[7058,2.5,14660],[6450,2,14660]])
     assert.ok(!supersededPalm(x,y,z));
   for(const [x,y,z] of plan.bike) assert.ok(palmEarth(x,y+2,z)<y-.3);
   for(const view of Object.values(palmVistas)) {

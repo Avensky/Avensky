@@ -4,6 +4,7 @@ import plan from '../../avenlab-server/src/world/palmCrossing.json' with {type:'
 import north from '../../avenlab-server/src/world/palmNorth.json' with {type:'json'};
 import {palmCrossing,onPalmDeck} from '../src/world/palmCrossing.ts';
 import {samplePalm,avenueGrade,avenuePaint} from '../src/world/palmAvenue.ts';
+import {mainSection} from '../src/world/palmMainSurface.ts';
 import {palmEarth,supersededPalm} from '../src/world/palmSurface.ts';
 
 function surfaces(t) {
@@ -13,7 +14,7 @@ function surfaces(t) {
   for(const {layer,geometry} of parts) {
     const p=geometry.getAttribute("position");
     assert.ok(p.array.every(Number.isFinite));
-    if(layer!==2) continue;
+    if(layer!==2 && geometry.name!=="Palm flyover pavement") continue;
     const pt=i=>[p.getX(i),p.getY(i),p.getZ(i)];
     for(let i=0;i<p.count;i+=3) triangles.push([pt(i),pt(i+1),pt(i+2)]);
   }
@@ -67,7 +68,12 @@ test("The northbound crown, shoulder paint and earth meet the installed freeway"
   t.after(()=>parts.forEach(({geometry})=>geometry.dispose()));
   const [z,x,y]=plan.north[0], seam=Math.fround(z);
   assert.ok(palmEarth(x,20,seam)<y-.3);
-  assert.equal(palmEarth(x,20,seam-.01),20);
+  const [,west,east,,w,e,h]=mainSection(seam);
+  assert.ok(palmEarth(x,20,seam-.01)<y-.3);
+  assert.equal(palmEarth(west-3,20,seam-.01),20);
+  const [,join,outside,level]=north.entry[0];
+  assert.ok(Math.abs(join-east)<.001 && Math.abs(join-w)<.001);
+  assert.ok(Math.abs(outside-e)<.001 && Math.abs(level-h)<.001);
   const road=parts.find(p=>p.layer===2).geometry.getAttribute("position");
   for(const [d,h] of north.crown) {
     const fitted=[];
@@ -76,7 +82,7 @@ test("The northbound crown, shoulder paint and earth meet the installed freeway"
     assert.ok(fitted.length && fitted.every(v=>Math.abs(v-h)<.001));
   }
   const [tip,cx]=plan.north[1];
-  let ends=0;
+  const ends=[];
   for(const {geometry,layer} of parts) if(layer===3) {
     const p=geometry.getAttribute("position");
     const edges=new Set();
@@ -84,8 +90,33 @@ test("The northbound crown, shoulder paint and earth meet the installed freeway"
       edges.add(p.getX(i));
     if(!edges.size) continue;
     assert.equal(edges.size,2);
-    assert.ok(Math.abs((Math.max(...edges)+Math.min(...edges))/2-cx-7.3)<.001);
-    ends++;
+    ends.push((Math.max(...edges)+Math.min(...edges))/2-cx);
   }
-  assert.equal(ends,2);
+  ends.sort((a,b)=>a-b);
+  assert.equal(ends.length,2);
+  assert.ok(Math.abs(ends[0]-7.3)<.001 && Math.abs(ends[1]-12.45)<.001);
+});
+
+
+test("The two right lanes merge before the left joins I-5, leaving a full lane to Exit 5B",()=>{
+  const {flyoverLeft,flyoverRight,straight,westRight}=north.routes;
+  const center=(route,z)=>samplePalm(route.filter(p=>p[2]<=14520).map(([x,y,z])=>[z,x]).reverse(),z)[1];
+  for(const z of [14440,14420]) {
+    assert.ok(Math.abs(center(flyoverRight,z)-center(flyoverLeft,z)-3.5)<.001);
+    assert.ok(center(straight,z)-center(flyoverRight,z)>3.3);
+  }
+  for(let z=14120;z<=14350;z++) {
+    for(const incoming of [straight,westRight])
+      assert.ok(Math.abs(center(incoming,z)-center(flyoverRight,z))<.05);
+    assert.ok(center(flyoverRight,z)-center(flyoverLeft,z)>3.49);
+  }
+  for(const [z,w,e,y] of north.entry.filter(row=>row[0]<=14170)) {
+    const [,main,h]=samplePalm(plan.north,z);
+    assert.ok(Math.abs(w-main-8.95)<.001 && Math.abs(e-w-5.4)<.001);
+    assert.ok(Math.abs(y-h)<.002);
+    assert.ok(onPalmDeck(e-1,z));
+  }
+  const [,main]=samplePalm(plan.north,14120);
+  assert.ok(Math.abs(flyoverLeft.at(-1)[0]-main-5.475)<.002);
+  assert.ok(Math.abs(flyoverRight.at(-1)[0]-main-10.7)<.002);
 });

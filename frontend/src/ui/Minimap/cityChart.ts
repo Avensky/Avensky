@@ -22,6 +22,14 @@ const southIds = ["exit-5a-inside","exit-5a-outside","palm-signal","palm-east"];
 
 const northIds = ["palm-north-left","palm-north-straight","palm-underpass","palm-west"];
 
+// Whitelist the server-probed destination envelopes. Keep the original
+// pin numbers stable when the new signed intersection is admitted.
+const streetBounds:Record<string,[number,number,number,number]>={
+  "saturn-south":[6509,6519,14769,14780],
+  "palm-flyover":[6735,6745,14669,14676],
+  "palm-merge":[7091,7104,14406,14418],
+};
+
 // Only display the server-owned sites from this signed-in installation.
 // Marker positions are for drawing. Travel sends only the selected name.
 export function installedTeleports(map: MapSnapshot, data: Record<string,unknown>, pin: string | undefined, origin: string): DevelopmentPoint[] {
@@ -31,14 +39,18 @@ export function installedTeleports(map: MapSnapshot, data: Record<string,unknown
   if (native?.exit_5a !== true || native.palm_crossing !== 1 || !Array.isArray(native.palm_teleports) ||
       selectSurfacePin(pin, data, world, revision) !== "0b2c2a0b49d2c9f16e51b81ac9253af395b55d3d4f565cdb4df15f25ec5693af") return [];
   const developmentIds = native.palm_north===1 && native.palm_avenue===2 ? [...southIds,...northIds] : southIds;
+  if(native.palm_streets===1) {
+    if(native.palm_west!==1 || developmentIds===southIds) return [];
+    developmentIds.push(...Object.keys(streetBounds));
+  }
   const sites = new Map<string,DevelopmentPoint>();
   for (const site of native.palm_teleports) {
     if (!site || !developmentIds.includes(site.id) || sites.has(site.id) ||
         !Number.isFinite(site.x) || !Number.isFinite(site.z) ||
-        (northIds.includes(site.id)
-          ? site.x<7050 || site.x>7238 || site.z<14647 || site.z>14740
-          : site.x<6800 || site.x>7100 || site.z<14000 || site.z>14720) ||
         typeof site.label!=="string" || !site.label.trim() || site.label.length>72) return [];
+    const [w,e,n,s]=streetBounds[site.id] ?? (northIds.includes(site.id)
+      ? [7050,7238,14647,14740] : [6800,7100,14000,14720]);
+    if(site.x<w || site.x>e || site.z<n || site.z>s) return [];
     sites.set(site.id, {id:site.id, label:site.label, x:site.x, z:site.z});
   }
   return sites.size === developmentIds.length ? developmentIds.map(id => sites.get(id)!) : [];
@@ -218,12 +230,26 @@ const bayLabels: MapLabel[] = [
   { name: "I-5", x: 5500, z: 7205, dx: -12, dy: -6 },
 ];
 
+const palmLabels: MapLabel[] = [
+  {name:"Saturn Blvd",x:6541,z:14853,dx:12,dy:26},
+  {name:"Southland Plaza",x:6549,z:14466,dx:12,dy:-12},
+  {name:"Donax Ave",x:5660,z:14824,dx:-12,dy:21},
+  {name:"Thermal Ave",x:6150,z:15032,dx:12,dy:-11},
+  {name:"13th St",x:5353,z:15020,dx:12,dy:-11},
+  {name:"11th St",x:4894,z:15022,dx:12,dy:-11},
+  {name:"9th St",x:4547,z:14815,dx:-12,dy:22},
+  {name:"16th St",x:5934,z:14771,dx:-12,dy:24},
+  {name:"Imperial Beach Blvd",x:5349,z:15446,dx:-12,dy:25},
+  {name:"Coronado Ave",x:6268,z:15425,dx:-12,dy:25},
+  {name:"Exit 5B · Main St",x:6974,z:13468,dx:16,dy:-9},
+];
+
 // Offset the label from its surveyed anchor in CSS pixels. Try opposite
 // sides and nearby rows on narrow screens, reserving the actual start,
 // both house names and the driver's arrow first.
 export function districtLabels(
   revision: string, center: CityPoint, width: number, height: number, unit: number,
-  homes: CityMark[], start: CityPoint, driver: CityPoint | null, grid?: CityPoint,
+  homes: CityMark[], start: CityPoint, driver: CityPoint | null, grid?: CityPoint, palm=false,
 ) {
   if (revision !== loganRevision || !(unit > 0) || width < 130 || height < 85) return [];
   const x = (p: CityPoint) => width / 2 + (p.x - center.x) / unit;
@@ -233,7 +259,7 @@ export function districtLabels(
   if (driver) busy.push([x(driver) - 12, y(driver) - 12, x(driver) + 12, y(driver) + 12]);
   const labels: MapLabel[] = [];
   const source = grid ? [...bayLabels, { ...grid, name: "Point Loma", dx: 12, dy: -13 }] : bayLabels;
-  for (const p of source) {
+  for (const p of palm && unit<=5 ? [...source,...palmLabels] : source) {
     if (x(p) < 0 || y(p) < 0 || x(p) > width || y(p) > height) continue;
     if (labels.some(l => l.name === p.name && Math.hypot(x(p)-x(l), y(p)-y(l)) < 155)) continue;
     const length = p.name.length * 7.5 + 4;

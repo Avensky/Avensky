@@ -11,7 +11,7 @@ import {buildPalmLoop} from "../src/worldBuilder/roads/palmLoop.ts";
 import {bridgeApproach} from "../src/worldBuilder/roads/bridgeApproach.ts";
 
 test("A shared crowned approach fills the space between piers and leaves the trail open",()=>{
-  assert.deepEqual(bridgeApproach(n.hill,cycle.route,5),n.grid);
+  assert.deepEqual(bridgeApproach(n.hill,cycle.route,5,.28,.57,3.6),n.grid);
   const earth=[];
   for(let i=1;i<n.grid.length;i++) {
     const a=n.grid[i-1],b=n.grid[i];

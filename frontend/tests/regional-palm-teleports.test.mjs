@@ -44,3 +44,15 @@ test("Northbound map pins require the full northbound installation",()=>{
   for(const change of [{palm_north:0},{palm_avenue:1},{palm_teleports:all.slice(1)},
     {palm_teleports:[...all.slice(0,-1),{...north[3],z:15050}]}]) assert.deepEqual(read(change),[]);
 });
+
+test("The new installation admits the three road checks only in their own envelopes",()=>{
+  const points=[["palm-north-left",7158,14720],["palm-north-straight",7162,14720],
+    ["palm-underpass",7101,14726],["palm-west",7220,14652],["saturn-south",6514.37,14774.68],
+    ["palm-flyover",6740,14673.15],["palm-merge",7097.13,14412]].map(([id,x,z])=>({id,label:id,x,z}));
+  const all=[...sites,...points];
+  const read=(updates={})=>installedTeleports(map,{...receipt,native:{...native,palm_north:1,palm_avenue:2,
+    palm_west:1,palm_streets:1,palm_teleports:all,...updates}},pin,origin);
+  assert.deepEqual(read(),all);
+  for(const change of [{palm_west:0},{palm_north:0},{palm_streets:0},{palm_teleports:all.slice(0,8)},
+    {palm_teleports:[...all.slice(0,-1),{...all.at(-1),z:14730}]}]) assert.deepEqual(read(change),[]);
+});

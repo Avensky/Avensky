@@ -98,8 +98,25 @@ function markings(g:Brush) {
       const last=name==="9th" && dir>0?3.74:origin[1]-.14-.009*length;
       const line=(s:number,k:number)=>[x+k,lip+(last-lip)*s+.043,start+(end-start)*s];
       for(const d of [-1,1]) {
-        const k=d*(name==="9th"?1.6:.12);
-        g.quad(yellow,line(.19,k-.065),line(.19,k+.065),line(.98,k+.065),line(.98,k-.065));
+        if(name==="Saturn") {
+          // Carry the divided north side and center turn lane on the
+          // south side up to the Palm crosswalk, following the crown.
+          const mark=(l:number,k:number,a:number,b:number,w:number)=>{
+            const p=(t:number,v:number)=>{
+              const q=line(t,d*(k+v));
+              q[1]-=.075*t*Math.abs(k)/8;
+              return q;
+            };
+            g.quad(l,p(a,-w),p(a,w),p(b,w),p(b,-w));
+          };
+          mark(yellow,dir>0?1.79:.63,.19,1,.07);
+          mark(white,dir>0?5.82:6.45,.19,1,.067);
+          for(let t=.27;t<1;t+=10/Math.abs(end-start))
+            mark(dir>0?yellow:white,dir>0?1.49:3.15,t,Math.min(1,t+3.35/Math.abs(end-start)),.066);
+        } else {
+          const k=d*(name==="9th"?1.6:.15);
+          g.quad(yellow,line(.19,k-.065),line(.19,k+.065),line(1,k+.065),line(1,k-.065));
+        }
       }
     }
     if(half<7) continue;

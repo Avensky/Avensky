@@ -2,7 +2,8 @@ import cycle from "../../../avenlab-server/src/world/palmCycle.json" with { type
 import { avenueBrush, samplePalm } from "./palmAvenue.ts";
 
 const asphalt = 2, white = 17, green = 18;
-const start = 6867, end = 6877;
+const [start,end]=cycle.crossing;
+const [join,clear]=cycle.rejoin;
 
 // Travel east on Palm's outside edge. The southbound slip carries the
 // green crossing at grade. The next ramp passes above this alignment.
@@ -23,12 +24,22 @@ export function palmCycle() {
   }
   function edge(a: number, b: number) {
     stripe(white,a,b,-1.48,-1.36);
-    stripe(white,a,b,1.36,1.48);
+    // The existing curb is closer at the start of the trail. Match its
+    // stripe exactly, then flare to the full path width over 15 metres.
+    const outside=(x:number)=>.36+1.06*Math.min(1,(x-route[0][0])/15);
+    g.quad(white,point(a,outside(a)-.06,.058),point(a,outside(a)+.06,.058),
+      point(b,outside(b)+.06,.058),point(b,outside(b)-.06,.058));
   }
   for (let i=1; i<route.length; ++i) {
     const a = route[i-1][0], b = route[i][0];
     if (b<=start || a>=end) {
       edge(a,b);
+      // A green entry panel and double buffer mark the return to Palm.
+      // No curb crosses the opening or separates the two asphalt edges.
+      if(a>=join && b<=clear) {
+        if(a<join+9) stripe(green,a,b,-.83,1.36);
+        stripe(white,a,b,-.94,-.83);
+      }
       continue;
     }
     // Cut each dash at route stations so both edges follow the bend.
@@ -42,9 +53,16 @@ export function palmCycle() {
     }
   }
 
+  // Short diagonal separators make the buffer legible on the approach
+  // to the light without extending into either lane.
+  for(let x=join+.62;x<clear-.48;x+=2.5) {
+    g.quad(white,point(x,-1.36,.058),point(x+.35,-.94,.058),
+      point(x+.48,-.94,.058),point(x+.13,-1.36,.058));
+  }
+
   // Orient each bicycle and arrow in the local direction of travel.
   // Resample the grade for every vertex, including the downhill bend.
-  for (const x of [6754,6786,6815,6856,6884,6912,6929]) {
+  for (const x of [6754,6786,6815,6861,6887,6912,6929]) {
     const slope = (samplePalm(route,x+1)[2]-samplePalm(route,x-1)[2])*.5;
     const scale = 1/Math.hypot(1,slope);
     const origin = samplePalm(route,x)[2];
@@ -71,6 +89,16 @@ export function palmCycle() {
     stroke(-.45,-.44,-.17,-.44);
     stroke(1.62,0,2.96,0,.10);
     g.tri(white,ink(2.86,-.45),ink(2.86,.45),ink(3.87,0));
+  }
+  // Seal the edges down to the native gravel base. Omit the contact
+  // faces where the path crosses a ramp or joins the avenue at grade.
+  for(let i=1;i<route.length;++i) {
+    const a=route[i-1][0], b=route[i][0];
+    if(a<6760 || (a>=start && b<=end)) continue;
+    for(const z of [-1.5,1.5]) {
+      if(z<0 && a>=join && b<=clear) continue;
+      g.quad(7,point(a,z,-.235),point(a,z,-.002),point(b,z,-.002),point(b,z,-.235));
+    }
   }
   return g.finish();
 }

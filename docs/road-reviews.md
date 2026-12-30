@@ -104,17 +104,20 @@ separately before treating the rest of the interchange as complete.
 ### Palm and I-5 North in Free Drive
 
 The northbound overlay requires the same signed regional room plus
-`palm_crossing=1`, `palm_avenue=2` and `palm_north=1`. The road worker,
+`palm_crossing=1`, `palm_avenue=2`, `palm_north=1` and `palm_streets=1`.
+The western streets also need `palm_west=1`. The road worker,
 native paging and BRZ guides share the game coordinates in
-`avenlab-server/src/world/palmNorth.json`. The two ramps run side by side
-for 210 m before the inner and outer lanes taper onto the through road.
+`avenlab-server/src/world/palmNorth.json`. Both flyover lanes clear the
+crest before the right lane receives the return from the signal. The
+inside lane then joins I-5 while the outside lane continues to Exit 5B.
 The northbound exit opens into a left-only lane and a shared lane for
 a second left, the straight return and a right to Palm East. Westbound
 Palm also has a right turn to the return. These movements, the two
 bridge types and the gravel and planting layout follow the owner's
 reference views. The curvature, crossfalls, lane transition distances,
 pier spacing, hill and shoulder grades are game estimates. Signals show
-one fixed phase. The Main Street panel indicates the next exit only.
+one fixed phase. The Main Street ramp ends at a temporary
+marker before the street intersection. The four through lanes continue.
 
 On staging, use the development map in a stopped solo BRZ. Points 5
 and 6 face the signal in separate lanes. Point 7 looks north beneath
@@ -153,7 +156,55 @@ E Street, Palomar or Main.
 
 The reusable builders live in frontend/src/worldBuilder/roads. The shared
 Palm data lives in avenlab-server/src/world. Regenerate palmNorth.grid
-with bridgeApproach(palmNorth.hill, palmCycle.route, 5) and palmLoop
+with bridgeApproach(palmNorth.hill, palmCycle.route, 5, .28, .57, 3.6) and palmLoop
 with buildPalmLoop(palmCrossing). The regional-palm-loop test compares
 both outputs. Palm's fitted heights are gameplay estimates from the
 reference views and installed road elevations.
+
+### Saturn Boulevard to 9th Street
+
+Drive Palm from the I-5 crossing to the fork for the beach and Silver
+Strand. Turn north on Saturn for the Southland Plaza entrance, or south
+for Donax and Coronado. Donax runs west to 9th with connections to Palm
+at Thermal, 16th, 13th and 11th. Thermal, 13th and 11th continue south
+to the Imperial Beach Boulevard and Coronado Avenue corridor. The north
+ends of Saturn and 13th and the plaza driveway are partial extensions.
+
+Use the [city corridor map](https://www.sandiego.gov/sites/default/files/legacy/planning/community/profiles/otaymesanestor/palmavesd/pdf/palm_ave_corridor_map_11x17.pdf)
+and [technical report](https://www.sandiego.gov/sites/default/files/final_palm_avenue_technical_report.pdf)
+for the Saturn street layout. Elevations are gameplay estimates tied to
+the fitted Palm profile, 9th Street pavement and broad South Bay relief.
+Street widths, grades and lengths between anchors remain adjustable.
+Signals display a fixed phase. Poles, chevrons and guardrails are visual.
+
+Use a stopped solo BRZ in the normal staging room. Open **M → Teleport**.
+Point 9 faces Donax from Saturn. Point 10 faces the two-lane flyover next
+to the I-5 South split. Point 11 faces the northbound merge. For static
+comparisons use the [Saturn](https://staging.avensky.com/?ib-loop-check#palm-donax),
+[flyover](https://staging.avensky.com/?ib-loop-check#palm-ramp),
+[bike trail](https://staging.avensky.com/?ib-loop-check#palm-trail),
+[first merge](https://staging.avensky.com/?ib-loop-check#palm-merge),
+[second merge](https://staging.avensky.com/?ib-loop-check#palm-auxiliary) and
+[Exit 5B](https://staging.avensky.com/?ib-loop-check#palm-main) cameras.
+
+After changing a junction, regenerate the affected shared data from the
+road builders. Start with `buildPalmWest(palmCrossing.stations[0])`, then
+`buildPalmStreets(palmWest)`. Keep the same crown, shoulder and full-width
+intersection lips in the visual and native triangles. For the interchange
+use `buildPalmCycle(palmCrossing)` before grading the hill. Rebuild the span
+and both lanes with `buildPalmFlyover(palmCrossing, palmNorth)` and the
+continuation with `buildPalmMain(palmNorth.crown)`. Use the matching tests
+to check the generated rows against the checked-in profiles.
+
+For the approach terrain, tie the entire shoulder to the bottom of the
+slab. Use `bridgeApproach` with the measured half-width on a climbing hill,
+`abutmentFill` for a straight span or `fitBridgeSeat` when the lower shoulder
+curves. Rebuild the Palm underpass using `buildPalmSeats(palmCrossing)`.
+Keep the slope protection on the same triangles as the native earth.
+Check [the east abutment](https://staging.avensky.com/?ib-loop-check#palm-seat)
+and the bike path from below before accepting a new profile.
+
+Run `node --test frontend/tests/regional-palm-*.test.mjs frontend/tests/regional-exit5a-live.test.mjs frontend/tests/regional-city-chart.test.mjs`
+on Node 24. The main-branch Palm workflow runs the powered stock BRZ tests
+against the pinned private room. Check the individual stop, off-road and
+airborne counts and the eleven holds before accepting a release.

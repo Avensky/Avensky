@@ -115,6 +115,7 @@ test('Palm drives use fixed signed staging grids and recheck the active overlay'
   assert.match((await drive('left')).error,/not active/);
   receipt.native.palm_crossing=1;
   receipt.native.palm_avenue=2;
+  receipt.native.palm_streets=1;
   for (northChecks=0; northChecks<3; northChecks++) {
     const result=await drive('straight');
     assert.equal(result.status,'incomplete');

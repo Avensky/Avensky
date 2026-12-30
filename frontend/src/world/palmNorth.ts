@@ -1,16 +1,34 @@
+import { palmDivider } from "../worldBuilder/roads/flyover.ts";
 import layout from "../../../avenlab-server/src/world/palmNorth.json" with { type:"json" };
 import { avenueBrush, avenueGrade, samplePalm, glyphs } from "./palmAvenue.ts";
 
 type Brush = ReturnType<typeof avenueBrush>;
 type Pt = number[];
-const {exit,entry,upper,fillets}=layout;
-const white=3, yellow=4, steel=8, dark=15, amber=16, ink=17, green=18;
+const {exit,entry,upper,fillets,span,laneWidth}=layout;
+const white=3, yellow=4, concrete=7, steel=8, dark=15, amber=16, ink=17, green=18;
 const clamp=(x:number)=>Math.max(0,Math.min(x,1));
 const edge=([z,x,u,y,h]:Pt,side:number)=>side<0?[x,y,z]:[u,h,z];
 const at=([z,x,u,y,h]:Pt,px:number,dy=.04)=>[px,y+(h-y)*clamp((px-x)/(u-x))+dy,z];
 
+// Offset sections turn from east to north. Keep the camera's residency
+// test on the actual deck edges, including the skewed width at both ends.
+const side=([x,y,z,dx,dz]:Pt,d:number)=>[x+d*dx,y,z+d*dz];
+function onSpan(x:number,z:number) {
+  if (x<6935.63 || x>7106 || z<14575.38 || z>14698) return false;
+  for(let i=1;i<span.length;i++) {
+    const a=span[i-1],b=span[i];
+    if (x<a[0]-6 || x>b[0]+6 || z>b[2]+12 || z<b[2]-6) continue;
+    const verts=[side(a,-1),side(a,1),side(b,1),side(b,-1)];
+    if(verts.every((p,j)=>{
+      const q=verts[(j+1)%4];
+      return (q[0]-p[0])*(z-p[2])-(q[2]-p[2])*(x-p[0])<=.001;
+    })) return true;
+  }
+  return false;
+}
 export function onNorthDeck(x:number,z:number) {
-  if(x<7055 || x>7181 || z<14130 || z>14950) return false;
+  if(onSpan(x,z)) return true;
+  if(x<7053 || x>7181 || z<entry[0][0] || z>14950) return false;
   for(const rows of [exit,entry,upper]) {
     if(z<rows[0][0] || z>rows[rows.length-1][0]) continue;
     const [,l,r]=samplePalm(rows,z);
@@ -28,9 +46,31 @@ export function onNorthDeck(x:number,z:number) {
 // native surface, particularly at the two tilted junction mouths.
 function pavement(g:Brush) {
   for(const [a,b,c] of fillets) g.tri(2,a,b,c);
+  // Preserve two travel lanes through the entire curve. Measured chainage
+  // carries the dash pattern smoothly past the change in heading.
+  let station=span[0][0];
+  for(let i=1;i<span.length;i++) {
+    const a=span[i-1],b=span[i];
+    g.quad(concrete,side(a,-1),side(a,1),side(b,1),side(b,-1));
+    const length=Math.hypot(b[0]-a[0],b[2]-a[2]);
+    for(const d of [-laneWidth,0,laneWidth]) {
+      const marker=(s:number,v:number)=>{
+        const t=(s-station)/length,k=(d+v)/(laneWidth+layout.shoulder);
+        const p=side(a,k),q=side(b,k);
+        return [p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])+.04,p[2]+t*(q[2]-p[2])];
+      };
+      for(let s=station;s<station+length;) {
+        const end=d===0?Math.min(station+length,Math.floor(s)+1):station+length;
+        if(d || Math.floor(s)%10<3)
+          g.quad(d<0?yellow:white,marker(s,-.075),marker(s,.075),marker(end,.075),marker(end,-.075));
+        s=end;
+      }
+    }
+    station+=length;
+  }
   for(const rows of [exit,entry,upper]) for(let i=1;i<rows.length;i++) {
     const a=rows[i-1],b=rows[i];
-    g.quad(2,edge(a,-1),edge(a,1),edge(b,1),edge(b,-1));
+    g.quad(rows===upper && a[0]>=14460?concrete:2,edge(a,-1),edge(a,1),edge(b,1),edge(b,-1));
     for(let z=a[0];z<b[0];z++) {
       const p=samplePalm(rows,z), q=samplePalm(rows,Math.min(z+1,b[0]));
       const dash=Math.floor(z)%10<3;
@@ -45,19 +85,18 @@ function pavement(g:Brush) {
         if(z<14948) line(white,r=>Math.min(center(r)+half(r),r[2]-.15));
         if(z<14768 && (dash || z<14705)) line(white,center);
       } else if(rows===upper) {
-        if(z>=14230) line(yellow,r=>r[1]+Math.min(.58,(r[2]-r[1])*.12));
-        if(z>=14440) line(white,r=>r[2]-.42);
-        else if(z>=14200 && dash) line(white,r=>r[2]);
+        // The right lane first accepts Palm traffic. The divider between
+        // the bridge lanes continues until the left lane meets I-5.
+        const divider=(r:Pt)=>palmDivider(r,laneWidth,layout.shoulder);
+        if(z>=14230) line(yellow,r=>divider(r)-laneWidth);
+        if(z>=14440 || (z>=14390 && dash)) line(white,r=>divider(r)+laneWidth);
+        if(z>=14200 && dash) line(white,divider);
       } else {
         if(z>=14633) continue;
-        if(z>=14440) line(yellow,r=>r[1]+.53);
-        // The last 40 m borrow the mainline shoulder. Continue its 1.65 m
-        // inset at the tip rather than ending paint on the asphalt edge.
-        line(white,r=>{
-          const t=clamp((r[0]-entry[0][0])/(entry[1][0]-entry[0][0]));
-          const margin=Math.min(1.23,(r[2]-r[1])*.25);
-          return r[2]-margin-(1-t)*(1.65+entry[0][2]-entry[0][1]-margin);
-        });
+        if(z>=14441) line(yellow,r=>r[1]+.53*clamp((r[0]-14440)/20));
+        // The continuing auxiliary lane has a 1.9 m shoulder even after
+        // the flyover's left lane has joined the mainline.
+        line(white,r=>r[2]-1.9+.67*clamp((r[0]-14440)/40));
       }
     }
   }
@@ -68,7 +107,7 @@ function pavement(g:Brush) {
   }
 }
 
-function letters(g:Brush,label:string,scale:number,p:(x:number,y:number)=>Pt,color=ink) {
+export function letters(g:Brush,label:string,scale:number,p:(x:number,y:number)=>Pt,color=ink) {
   [...label].forEach((c,i)=>{
     glyphs[c].forEach((bits,row)=>{
       for(let a=0;a<5;a++) {
@@ -120,7 +159,7 @@ function signs(g:Brush) {
   }
 
   // The arrows on these diamonds refer to the two successive merges.
-  for(const [x,y,z] of [[7093.7,4.4,14332],[7072.8,5.1,14199]]) {
+  for(const [x,y,z] of [[7110.7,6.1,14438],[7083.2,4.79,14274]]) {
     g.post(steel,x,y-1.5,z,.055,4.11);
     const at=(u:number,v:number)=>[x+u,y+2.26+v,z+.095];
     g.quad(amber,at(0,.98),at(.98,0),at(0,-.98),at(-.98,0));
@@ -190,5 +229,7 @@ export function palmNorth() {
   pavement(g);
   signs(g);
   junction(g);
-  return g.finish();
+  const parts=g.finish();
+  for(const p of parts) if(p.layer===concrete) p.geometry.name="Palm flyover pavement";
+  return parts;
 }
