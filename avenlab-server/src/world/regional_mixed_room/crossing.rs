@@ -8,6 +8,18 @@ mod main_street;
 mod streets;
 mod west;
 
+// Rightmost westbound through lane on Palm, east of the first service stop.
+// Follow the same profile and crossfall used to cook the collision triangles.
+pub(super) fn work_departure() -> Option<[f32; 4]> {
+    let sections = &west::plan().sections;
+    let [x, y, center, north, _, median, _, fall] = at(sections, 6400.)?;
+    let next = at(sections, x - 1.)?;
+    let offset = 12.175;
+    let z = center - offset;
+    (north + 1.8 < z && z < median - 1.8).then(||
+        [x, y - offset * fall, z, (-1_f32).atan2(next[2] - center)])
+}
+
 pub(super) fn avenue_guide(westbound: bool) -> &'static [[f32; 3]] {
     &west::plan().routes[if westbound { "west" } else { "east" }]
 }

@@ -1,3 +1,4 @@
+import { LoganShuttle } from "./LoganShuttle";
 import { createRegionalHorizon } from "./regionalHorizon";
 import { bayColors } from "./bayColors";
 import { detailPalmMaterials } from "./palmMaterials";
@@ -11,7 +12,7 @@ import { DoubleSide, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Vecto
 import { stagingAssetsEnabled } from "../assets/runtimeAssets";
 import { requestSocial } from "../net/socialClient";
 import type { MapSnapshot } from "../store/world/worldStore";
-import { bindPalmInstallation, palmCrossings, privateSurfaceEnabled, matchesRoom, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest } from "./regionalSurface";
+import { bindPalmInstallation, palmWestInstallations, palmCrossings, privateSurfaceEnabled, matchesRoom, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest } from "./regionalSurface";
 import { readSurface, streamRoadSectors } from "./roadViewSurface";
 
 const pin = import.meta.env.VITE_PRIVATE_REGIONAL_SURFACE_SHA256;
@@ -98,7 +99,10 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
     update.current?.(p.x, p.z);
     horizon.current?.update(p, scene.fog, delta);
   });
-  return <group ref={group} name="reviewed-regional-surface" />;
+  return <>
+    <group ref={group} name="reviewed-regional-surface" />
+    {palmWestInstallations.has(manifest) && <LoganShuttle manifest={manifest}/>}
+  </>;
 }
 
 export function PrivateRegionalSurface({ map, visible }: { map: MapSnapshot; visible: boolean }) {

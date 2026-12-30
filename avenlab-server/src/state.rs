@@ -146,6 +146,8 @@ pub struct PhysicsSnapshot<'a> {
     pub construction: Option<crate::physics::construction::View>,
     pub asset_health: &'a HashMap<String,f32>,
     #[serde(skip_serializing_if="Option::is_none")]
+    pub(crate) logan_trolley: Option<crate::server::logan_trolley::Departure>,
+    #[serde(skip_serializing_if="Option::is_none")]
     pub drawbridge: Option<&'a crate::harbor::BridgeMotion>,
     pub server_timing: &'a ServerTiming,
     pub tick: u64,
@@ -788,6 +790,7 @@ impl SharedGameState {
             asset_health: &physics.asset_health,
             storm_works: physics.works.site.as_ref(),
             construction: physics.construction_view(),
+            logan_trolley: physics.logan_trolley,
             drawbridge: physics.bridge_motion.as_ref(),
         }
     }

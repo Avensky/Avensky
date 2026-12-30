@@ -65,6 +65,14 @@ export function decodeCompactSnapshot(message: unknown) {
       if (storm_works) data.storm_works=storm_works;
       data.server_timing=timing;
     }
+    if (isWireObject(data.server_timing) && data.server_timing.logan_trolley !== undefined) {
+      const { logan_trolley: trip, ...timing } = data.server_timing;
+      if (!isWireObject(trip) || typeof trip.start !== "number" || !Number.isFinite(trip.start) || trip.start < 0 ||
+          typeof data.simulation_time_s !== "number" || trip.start > data.simulation_time_s ||
+          typeof trip.outbound !== "boolean") return null;
+      data.logan_trolley = trip;
+      data.server_timing = timing;
+    }
     if (isWireObject(data.server_timing) && data.server_timing.construction !== undefined) {
       const { construction, ...timing } = data.server_timing;
       if (!isConstructionView(construction)) return null;

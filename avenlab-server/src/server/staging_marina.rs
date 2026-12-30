@@ -143,21 +143,31 @@ impl Server {
             .and_then(|id| usize::try_from(id).ok())
             .filter(|id| Some(*id) == connection.world_id)
             .ok_or("Join your fleet world before choosing a craft.")?;
-        let (regional, claim) = {
+        let requested = request["vehicle"].as_str().ok_or("Choose a fleet craft.")?;
+        let (regional, work, claim) = {
             let data = self.data.lock().await;
             let world = data.worlds.get(&world_id).ok_or("Fleet world closed.")?;
-            if !world.is_staging_marina() && !world.regional_flight_practice() {
+            let work = world.mode.is_none() && world.map == "binational_practice"
+                && data.authored.main_world == Some(world_id) && data.regional_entry() == Some(world_id);
+            if work && (connection.staging_session.as_deref().is_none_or(str::is_empty)
+                || connection.garage_departure.as_deref() != request["garage_departure"].as_str()
+                || !crate::world::regional_mixed_room::work_vehicle(requested)
+                || request.as_object().is_none_or(|fields| fields.keys().any(|key|
+                    !matches!(key.as_str(), "type" | "action" | "request_id" | "world_id" | "vehicle" | "garage_departure"))))
+            {
+                return Err("Choose a stock work vehicle from your signed-in Garage.".into());
+            }
+            if !work && !world.is_staging_marina() && !world.regional_flight_practice() {
                 return Err("Choose Harbor Flight & Marina or the regional practice world.".into());
             }
-            let regional = world.regional_flight_practice();
+            let regional = work || world.regional_flight_practice();
             let claim = if regional {
                 None
             } else {
                 super::marina_hauling::active_claim(data.profile(&actor)?, player)
             };
-            (regional, claim)
+            (regional, work, claim)
         };
-        let requested = request["vehicle"].as_str().ok_or("Choose a fleet craft.")?;
         if !self.staging_craft_available(requested) {
             return Err("Choose an installed marina craft.".into());
         }
@@ -195,6 +205,11 @@ impl Server {
         if room.club.team_race.as_ref().is_some_and(|heat| heat.holds_grid(player) || heat.driving(player)) {
             return Err("Finish or leave your team race before changing vehicles.".into());
         }
+        if work && (room.game.room_id != world_id || !room.game.clients.contains_key(player)
+            || room.mixed_live.is_none() || room.physics.combat_allowed())
+        {
+            return Err("Enter the current Palm Avenue installation first.".into());
+        }
         room.physics.check_construction_claim(player, requested)?;
         let entity = room
             .game
@@ -218,9 +233,13 @@ impl Server {
             return Ok(json!({"world_id":world_id,"vehicle":requested}));
         }
         let team = entity.team;
-        let handle = room
-            .physics
-            .launch_staging_craft(player, requested, team.as_str(), config, runway)?;
+        let handle = if work {
+            let room = &mut *room;
+            room.mixed_live.as_mut().ok_or("Palm Avenue is unavailable.")?
+                .spawn_work_vehicle(&mut room.physics, player, requested, team.as_str())?
+        } else {
+            room.physics.launch_staging_craft(player, requested, team.as_str(), config, runway)?
+        };
         if bottle.is_some() {
             if let Some(car) = room.physics.vehicles.get_mut(player) {
                 crate::vehicle_tuning::apply_bottle_fill(car, request);

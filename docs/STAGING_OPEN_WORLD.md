@@ -14,6 +14,50 @@ one-to-one frame. The visible horizon is cosmetic. Ground samples constrain
 the blend and lower surfaces cap its height. This does not add driving
 collision, buildings, road width, piers or the public underwater connection.
 
+### Palm Avenue bus and truck practice
+
+In **Garage → Vehicle**, choose the City Bus, Garbage Truck, Dry Van Semi,
+Auto Transporter, Bucket Truck, Box Truck or Van. Select **Drive on Palm Ave**. The
+button requires the server to offer the work fleet in the shared San
+Diego–Baja room. Wait for the westbound lane to clear if another driver
+occupies the departure area.
+
+The run begins near 18th Street. Follow Palm west through 18th, 16th,
+13th, 11th and 9th. Stop by the **green BUS** signs in the City Bus or
+the **amber LOAD** signs in a work vehicle. Stay in the outside traffic
+lane beside the bike lane. Hold still for three seconds with all four
+tires grounded. The next street and count appear in the driving display.
+Select **End** to resume free driving. **Phone → Travel & Recovery** lets
+you start another run in either direction. Drive to its first stop.
+
+The five stops in each direction are game placements on the full-scale
+Palm West deck. Bus passenger counts, refuse collection, deliveries,
+vehicle transport and utility inspections are local practice. The stops
+do not board players or NPCs, move cargo, animate work equipment, award
+AVB or save career progress. Leaving the session clears the run.
+
+For staging acceptance, record the room and surface revision, then repeat
+both directions with an occupied departure lane, missed stop, interrupted
+countdown and reconnect. The geometry, simulated telemetry and UI tests
+do not verify live staging, multiplayer driving or phone performance.
+
+### Logan trolley
+
+Stop in the normal 3D Free Drive room and open **Phone → Travel & Recovery**.
+Select **Send to Harbor North** or **Send to Barrio Logan** to dispatch the
+shared trolley. In chase view, **Ride camera** follows the same trip from
+outside or at the leading cab. **Return to car** releases the camera. Your
+vehicle and character stay in place. Moving, closing Travel or leaving the
+room ends the camera view.
+
+The 500 m elevated section follows the straight part of the existing Blue
+Line trace over surveyed terrain. The short-turn stops and rail deck are
+game additions. A departure takes 50 seconds, then the server holds the
+car for eight seconds before another player can send it back. Check late
+join and competing requests with two drivers. The viaduct is visual only.
+Walkable platforms, rail collision, seated passengers and destination
+transfers remain open.
+
 ### Road section review
 
 Use the named freeway sections in the atlas to check the directional road

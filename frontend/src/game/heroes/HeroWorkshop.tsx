@@ -44,7 +44,7 @@ import {navigateFormRows} from "../social/formRows";
 import {UI_THEMES} from "../../theme/catalog";
 import {usePreferencesStore} from "../../store/preferences/preferencesStore";
 import { useCabinLayout, setCabinLayout } from "./cabinLayout";
-import {launchGarageFleet} from "../social/launchGarageFleet";
+import {garageTrialWorld,launchGarageFleet} from "../social/launchGarageFleet";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 import { ACCESS_LABELS, type VehicleFilter, type VehicleEntry } from "../alpha/vehicleDirectory";
 import { usePreviewZoom } from "../preview/previewZoomStore";
@@ -201,9 +201,9 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const [launching,setLaunching]=useState(false);
  const [launchError,setLaunchError]=useState("");
  const launchPending=useRef(false);
- const marinaAvailable=useSocialStore(s=>Boolean(s.view?.worlds?.some(world=>world.staging_marina)));
  const [catalogPosition,setCatalogPosition]=useState(()=>initialCatalogPosition(fleetChoice?.id??hero));
  const trial=page==="heroes"&&role!=="concepts"?fleetChoice:undefined;
+ const trialWorld=useSocialStore(s=>garageTrialWorld(s.view,trial?.id));
  const trialBottle = useCabinLayout(s => !!trial && s[trial.id] === "bottle");
  const referenceOnly=Boolean(trial&&!hasFleetTrial(trial.id));
  const selectedEntry=vehicleEntry(trial?.id??hero);
@@ -593,7 +593,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
     pressOwner.onPointerUpCapture(event);
     if(characterOpen&&!event.defaultPrevented)wardrobeToolbars.remember(event.target,true);
   }} className={`game-ui menu-surface alpha-selection hero-selection hero-workshop${panelsHidden?" hero-workshop--hidden":""}${viewingConcepts?" hero-ability-guide":""}`} data-character-page={characterOpen||undefined} inert={launching||overlay!==null||(characterOpen&&panelsHidden)} tabIndex={-1} aria-label={characterOpen?(wardrobeEntry?"Wardrobe":"Character"):"Heroes garage"} data-controller-form data-controller-rows>
-  <ScreenNotice message={launchError || (launching ? "Launching at Harbor Flight & Marina…" : status==="error" ? message : status==="saved" ? "Vehicle style saved to your profile." :
+  <ScreenNotice message={launchError || (launching ? (trialWorld?.regional_work_fleet ? "Starting on Palm Avenue…" : "Launching at Harbor Flight & Marina…") : status==="error" ? message : status==="saved" ? "Vehicle style saved to your profile." :
     status==="pending" || status==="saving" ? "Saving vehicle style…" : "")} role={launchError?"alert":undefined}/>
   {characterOpen?<SceneTabHeader station={Boolean(entry)} title={wardrobeEntry?"Wardrobe":"Character"} tablistLabel={wardrobeEntry?"Wardrobe sections":"Character sections"} compact tabs={characterReady?visibleCharacterTabs:[]} activeTab={characterTab}
     character={null} backAction={{onClick:back}}
@@ -673,17 +673,17 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
        <span><b>{Math.round(stock.max_speed*2.236936)} MPH</b>Top speed</span>
        <span><b>{Math.round(stock.mass*2.204623).toLocaleString("en-US")} lbs</b>Weight</span>
       </div>}
-      {trial&&!referenceOnly&&!marinaAvailable&&!inspecting&&<span>Marina unavailable</span>}
+      {trial&&!referenceOnly&&!trialWorld&&!inspecting&&<span>Launch area unavailable</span>}
       {canFitTrial&&<button type="button" className="menu-control" onClick={()=>setTrialShop("setup")}>Tires &amp; suspension</button>}
       {trial && inspecting && owner && !referenceOnly && <WorkPrintControls id={trial.id}/>}
       {trial && inspecting && owner && !referenceOnly && <TrialPaint id={trial.id} builds={builds}/>}
       <button type="button" ref={inspectButton} className="menu-control" aria-pressed={inspecting}
        onClick={inspecting?exitInspection:inspect}>{inspecting?"‹ Catalog":"Inspect 3D"}</button>
-      {trial && hasCargoFit(trial.id) && !referenceOnly && <button type="button" className="menu-control"
+      {trial && !trialWorld?.regional_work_fleet && hasCargoFit(trial.id) && !referenceOnly && <button type="button" className="menu-control"
         data-trunk-nitrous disabled={fleetPhase!=="ready"} aria-pressed={trialBottle}
         onClick={()=>setCabinLayout(trial.id,trialBottle?"empty":"bottle")}>
         {trialBottle?"Remove bottle":"Fit nitrous"}</button>}
-      {trial && hasCargoFit(trial.id) && inspecting && owner && !referenceOnly && <NitrousKit key={trial.id} id={trial.id} trial/>}
+      {trial && !trialWorld?.regional_work_fleet && hasCargoFit(trial.id) && inspecting && owner && !referenceOnly && <NitrousKit key={trial.id} id={trial.id} trial/>}
       {trial&&fleetPhase==="failed"?<button type="button" className="menu-control"
         onClick={()=>useVehicleBrowsePreview.setState({fleetPhase:"loading"})}>Retry 3D</button>
        :inspecting&&<button type="button" className="menu-control" onClick={()=>selectView("Exterior")}>Reset view</button>}
@@ -804,8 +804,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   ) : <SelectionFooter selectLabel={editing&&studioTab==="abilities"?"Toggle":undefined} hasPrimaryAction={!editing||studioTab!=="abilities"}>
   <div className="hero-workshop-actions" data-controller-row={stationEntry||undefined}>
    {trial?<ControllerAction button="A" type="button" className="menu-control" data-fleet-launch={trial.id}
-     disabled={!owner||!marinaAvailable||launching||referenceOnly||shopOpen} onClick={()=>void launchTrial(trial)}>
-     {referenceOnly?"Preview only":trial.motion==="ground"?"Drive at marina":trial.motion==="boat"?"Sail at marina":"Fly at marina"}
+     disabled={!owner||!trialWorld||launching||referenceOnly||shopOpen} onClick={()=>void launchTrial(trial)}>
+     {referenceOnly?"Preview only":trialWorld?.regional_work_fleet?"Drive on Palm Ave":trial.motion==="ground"?"Drive at marina":trial.motion==="boat"?"Sail at marina":"Fly at marina"}
    </ControllerAction>:!viewingReference&&<ControllerAction button="A" type="button" className="menu-control" disabled={!owner} tabIndex={stationEntry?0:-1} onClick={()=>{if(editing){setPage("heroes");setFocusRoster(true);}else openHero();}}>{stationEntry?(editing?"Done":"Customize"):(editing?"APPLY":"OPEN GARAGE")}</ControllerAction>}
    {!trial&&<HoldMainButton key={`${owner}:${hero}:${editing}:${viewingReference}:${main===hero}:${status==="error"}`} disabled={overlay!==null||viewingReference||!owner||!hero||main===hero||status==="error"} selected={hero!==null&&main===hero} onComplete={()=>mainChoice()}/>}
   </div></SelectionFooter>}

@@ -8,13 +8,13 @@ import type {LayoutObject,V3} from "../document/layoutDocument";
 import {lengthXZ,lerp,wireSupports,contactHeight} from "../generation/railCrossings";
 import {carPitch,runningTracks,isAutomaticGate,trolleyService} from "./trolleyService";
 
-type Box=[V3,V3,string,number?,number?];
+export type Box=[V3,V3,string,number?,number?];
 type Service=NonNullable<ReturnType<typeof trolleyService>>;
 type Select={onSelect?:(id:string)=>void};
 const rad=Math.PI/180;
 const clockSeconds=(live:boolean,elapsed:number)=>live?vehiclePresentationSeconds(useNetworkStore.getState().snapshot):elapsed;
 
-function Boxes({boxes}:{boxes:Box[]}){
+export function Boxes({boxes}:{boxes:Box[]}){
   const ref=useRef<InstancedMesh>(null);
   useLayoutEffect(()=>{
     const mesh=ref.current!,pose=new Object3D(),color=new Color();
@@ -111,7 +111,7 @@ function rails(items:LayoutObject[],low:boolean,network:LayoutObject[],service?:
   return boxes;
 }
 
-const car:Box[]=[
+export const car:Box[]=[
   [[0,1.44,0],[2.32,2.32,5.84],"#bd222c"],[[0,1.85,0],[2.36,1.02,5.9],"#203540"],
   [[0,2.68,0],[2.34,.18,5.89],"#d7dbda"],[[0,2.87,0],[1.62,.24,3.2],"#879499"],
   [[0,.96,0],[2.35,.13,5.88],"#f8e8bd"],[[0,.24,0],[1.7,.34,4.7],"#222830"],

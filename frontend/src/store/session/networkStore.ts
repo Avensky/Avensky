@@ -39,6 +39,7 @@ export interface PhysicsSnapshot {
   asset_health?: Readonly<Record<string,number>>;
   storm_works?: import("../../world/stormWorks").WorkSite;
   construction?: import("../../vehicles/construction").ConstructionView;
+  logan_trolley?: { start: number; outbound: boolean };
   drawbridge?: {start_tick:number;start_angle:number;target_angle:number;next_available_tick?:number;broken:string|null};
   match_clock?: {
     remaining_s: number;

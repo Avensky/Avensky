@@ -5,7 +5,11 @@ import { useAlphaStore } from "../../store/alpha/alphaStore";
 import { useUIStore } from "../../store/menus/uiStore";
 import { useGameStore } from "../../store/presentation/gameStore";
 import { useRenderSettingsStore } from "../../store/presentation/renderSettingsStore";
-import { useSocialStore } from "../../store/social/socialStore";
+import { useSocialStore, type SocialView } from "../../store/social/socialStore";
+import workFleet from "../../../../avenlab-server/src/assets/regional-work-fleet.json" with { type: "json" };
+import { currentOpenWorld } from "./openWorld";
+import { stagingRoadViewRequested } from "../preview/garageBudget";
+import { installedSnapshot } from "../alpha/preloadGarageDestination";
 import { garageAdmission } from "./garageAdmission";
 import { availableFleet } from "./stagingFleet";
 
@@ -16,11 +20,24 @@ export function enterStagingFleet(map: string) {
   useUIStore.getState().setScreen("sandbox");
 }
 
-/** A garage trial is a marina session. Career favorites and match picks belong to the road roster. */
+// Only a server-advertised installation can start work vehicles on Palm.
+// Never fall back to another room after a failed regional admission.
+export function garageTrialWorld(view: SocialView | null | undefined, id?: string) {
+  if (id && workFleet.includes(id) && view?.regional_world_id != null) {
+    const main = currentOpenWorld(view);
+    return main?.regional_work_fleet && main.id === view.main_world_id ? main : undefined;
+  }
+  return view?.worlds?.find(item => item.staging_marina);
+}
+
 export async function launchGarageFleet(id: string, current: () => boolean) {
   const view = useSocialStore.getState().view;
-  const world = view?.worlds.find(item => item.staging_marina);
-  if (!view || !world) throw new Error("Harbor Flight & Marina is unavailable for this profile.");
+  const world = garageTrialWorld(view, id);
+  if (!view || !world) throw new Error("This vehicle's launch area is unavailable.");
+  const regional = Boolean(world.regional_work_fleet);
+  if (regional && stagingRoadViewRequested())
+    throw new Error("Work vehicles need the 3D garage. Reopen it with WebGL enabled to drive on Palm Avenue.");
+  const timeout = regional ? 30_000 : undefined;
   if (!availableFleet().some(craft => craft.id === id)) throw new Error("This model is unavailable in this release.");
   const generation = socialConnectionGeneration();
   const active = () => {
@@ -29,18 +46,22 @@ export async function launchGarageFleet(id: string, current: () => boolean) {
       profile.active_character_id === view.profile.active_character_id;
   };
   if (!active()) return;
-  const admission = garageAdmission();
+  const admission = garageAdmission(undefined, timeout);
   let entered = false;
   try {
     // Reconfirm the seat even on a retry while the social view is catching up.
     // An existing permanent seat receives no ticket and cannot be released here.
     const joined = await admission.join(world.id);
     if (!active()) return;
-    if (joined.world_id !== world.id || joined.map !== world.map || !joined.staging_marina)
-      throw new Error("The server did not confirm the marina. Choose your vehicle again.");
+    if (joined.world_id !== world.id || joined.map !== world.map || Boolean(joined.staging_marina) === regional)
+      throw new Error("The server did not confirm your launch area. Choose your vehicle again.");
+    if (regional) {
+      await installedSnapshot(world, new AbortController().signal, timeout);
+      if (!active()) return;
+    }
     const launched = await requestSocial("staging_fleet_select", {
       world_id: world.id, vehicle: id,
-      ...fleetBottleSelection(id), ...fleetSuspension(id),
+      ...(regional ? { garage_departure: admission.ticket } : { ...fleetBottleSelection(id), ...fleetSuspension(id) }),
     });
     if (!active()) return;
     if (launched.world_id !== world.id || launched.vehicle !== id)

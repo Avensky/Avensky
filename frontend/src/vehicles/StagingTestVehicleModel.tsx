@@ -1,4 +1,5 @@
 import { isTrophyTruck, trophyFit } from "./tacomaBaja";
+import { hasWorkHubs, workHubHeight } from "./tools/workTruckHubs";
 import { updateBajaSuspension } from "./tools/bajaWheels";
 import { seatSupra98Hub, supra98Ground } from "./tools/factoryWheelFit";
 import { fitWheelWells } from "./tools/wheelWell";
@@ -42,6 +43,7 @@ export function StagingTestVehicleModel(props: ModelProps) {
 }
 
 function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }) {
+  const workHubs = vehicle.motion === "ground" && hasWorkHubs(vehicle.id);
   const archiveSupra = vehicle.id === "stage-supra-1998";
   const trophy = useMemo(() => isTrophyTruck(vehicle.id, scene), [vehicle.id, scene]);
   const bodyOrigin = vehicle.originY + (archiveSupra ? supra98Ground : 0);
@@ -216,7 +218,9 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       // Steering is a sibling of the shell under the same origin shift.
       // Follow the simulated hub vertically even while leaning or on a bump.
       if (archiveSupra) pivot.position.y = samples[best].y + bodyOrigin;
-      else if (vehicle.id === "review-sierra-2500-hd-double-cab" && vehicle.motion === "ground") {
+      else if (workHubs) {
+        pivot.position.y = workHubHeight(definition.center[1], samples[best].y, bodyOrigin, vehicle.wheelRadius);
+      } else if (vehicle.id === "review-sierra-2500-hd-double-cab" && vehicle.motion === "ground") {
         // Apply only the change from the parked hub height.
         // Keep the slight offset of each authored tire relative to its axle.
         const travel = samples[best].y + bodyOrigin - vehicle.wheelRadius;
