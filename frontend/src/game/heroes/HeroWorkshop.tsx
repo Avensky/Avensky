@@ -205,7 +205,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const trial=page==="heroes"&&role!=="concepts"?fleetChoice:undefined;
  const trialWorld=useSocialStore(s=>garageTrialWorld(s.view,trial?.id));
  const trialBottle = useCabinLayout(s => !!trial && s[trial.id] === "bottle");
- const referenceOnly=Boolean(trial&&!hasFleetTrial(trial.id));
+ const referenceOnly=Boolean(trial&&(!hasFleetTrial(trial.id)||(!trialWorld&&workshopMetadata.has(trial.id))));
  const selectedEntry=vehicleEntry(trial?.id??hero);
  const builds=workshopBuilds(selectedEntry?.id);
  const stock=selectedEntry?.hero?getVehicleStockPerformance(selectedEntry.hero.vehicle):undefined;
@@ -805,7 +805,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   <div className="hero-workshop-actions" data-controller-row={stationEntry||undefined}>
    {trial?<ControllerAction button="A" type="button" className="menu-control" data-fleet-launch={trial.id}
      disabled={!owner||!trialWorld||launching||referenceOnly||shopOpen} onClick={()=>void launchTrial(trial)}>
-     {referenceOnly?"Preview only":!trialWorld&&workshopMetadata.has(trial.id)?"Palm unavailable":trialWorld?.regional_work_fleet?"Drive on Palm Ave":trial.motion==="ground"?"Drive at marina":trial.motion==="boat"?"Sail at marina":"Fly at marina"}
+     {referenceOnly?"Preview only":trialWorld?.regional_work_fleet?"Drive on Palm Ave":trial.motion==="ground"?"Drive at marina":trial.motion==="boat"?"Sail at marina":"Fly at marina"}
    </ControllerAction>:!viewingReference&&<ControllerAction button="A" type="button" className="menu-control" disabled={!owner} tabIndex={stationEntry?0:-1} onClick={()=>{if(editing){setPage("heroes");setFocusRoster(true);}else openHero();}}>{stationEntry?(editing?"Done":"Customize"):(editing?"APPLY":"OPEN GARAGE")}</ControllerAction>}
    {!trial&&<HoldMainButton key={`${owner}:${hero}:${editing}:${viewingReference}:${main===hero}:${status==="error"}`} disabled={overlay!==null||viewingReference||!owner||!hero||main===hero||status==="error"} selected={hero!==null&&main===hero} onComplete={()=>mainChoice()}/>}
   </div></SelectionFooter>}

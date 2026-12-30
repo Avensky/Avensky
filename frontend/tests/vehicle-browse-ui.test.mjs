@@ -240,7 +240,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
       ['stage-garbage-truck','stage-zbl-excavator','review-strand-rescue-08']);
     await click('[data-fleet-craft="review-strand-rescue-08"]');
     assert.equal(document.querySelector('[data-fleet-launch]').disabled,true);
-    assert.match(document.querySelector('[data-fleet-launch]').textContent,/Palm unavailable/);
+    assert.match(document.querySelector('[data-fleet-launch]').textContent,/Preview only/);
     await click('[data-fleet-craft="stage-garbage-truck"]');
     assert.equal(document.querySelector('[data-fleet-launch]').textContent.includes('Drive at marina'),true);
     const palm = {id:33,map:'binational_practice',mode:null,listed:true,locked:false,regional_work_fleet:true};
