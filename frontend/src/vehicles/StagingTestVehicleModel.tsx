@@ -216,7 +216,12 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       // Steering is a sibling of the shell under the same origin shift.
       // Follow the simulated hub vertically even while leaning or on a bump.
       if (archiveSupra) pivot.position.y = samples[best].y + bodyOrigin;
-      else if (trophy && vehicle.motion === "ground") {
+      else if (vehicle.id === "review-sierra-2500-hd-double-cab" && vehicle.motion === "ground") {
+        // Apply only the change from the parked hub height.
+        // Keep the slight offset of each authored tire relative to its axle.
+        const travel = samples[best].y + bodyOrigin - vehicle.wheelRadius;
+        if (Number.isFinite(travel)) pivot.position.y = definition.center[1] + MathUtils.clamp(travel, -.125, .155);
+      } else if (trophy && vehicle.motion === "ground") {
         // Offset the stock physical tire radius so the larger tread rests on the same road.
         updateBajaSuspension(pivot, samples[best].y + bodyOrigin + trophyFit.wheelRadius - vehicle.wheelRadius);
       }

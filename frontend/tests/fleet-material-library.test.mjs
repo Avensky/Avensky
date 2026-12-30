@@ -1,3 +1,4 @@
+import "./baja-panels.test.mjs";
 import "./baja-surfaces.test.mjs";
 import "./baja-wheels.test.mjs";
 import "./review-optics.mjs";
