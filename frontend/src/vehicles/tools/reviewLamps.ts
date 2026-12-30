@@ -1,4 +1,4 @@
-import { isGrKit, measureGrKit } from "./grSupraLamps.ts";
+import { grPane, isGrKit, measureGrKit } from "./grSupraLamps.ts";
 import { hasStockProjectors, measureStockProjectors } from "./stockRoadDetails.ts";
 import { model3VisualId } from "./model3Optics.ts";
 import { torreyProjectors } from "./torreyOptics.ts";
@@ -385,7 +385,16 @@ export function measureReviewLamps(id: string, root: Object3D) {
 }
 
 export function hasLampPlan(id: string, root: Object3D) {
-  return isGrKit(id) || hasStockProjectors(id) || !!lampPlan(id,root);
+  // Keep generic paired-lamp fitting available for earlier GR exports. If
+  // even one released pane matches, require the complete measured set.
+  if (isGrKit(id)) {
+    let recognized = false;
+    root.traverseVisible(node => {
+      if (!recognized && node instanceof Mesh && grPane(id, node)) recognized = true;
+    });
+    return recognized;
+  }
+  return hasStockProjectors(id) || !!lampPlan(id,root);
 }
 
 // Return only aggregate counts to the signed-in staging comparison.
