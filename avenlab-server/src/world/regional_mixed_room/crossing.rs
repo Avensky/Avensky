@@ -4,6 +4,8 @@ use super::{Catalog, Result};
 use rapier3d::prelude::*;
 use serde::Deserialize;
 
+mod baja;
+pub(super) use baja::{in_area as in_baja_area, supported_jump};
 mod main_street;
 mod streets;
 mod west;
@@ -413,7 +415,8 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
     catalog.add_deck(&decks(&layout, &north), groups, pavement).map_err(str::to_owned)?;
     west::install(catalog, groups, dirt, pavement)?;
     streets::install(catalog, groups, dirt, pavement)?;
-    main_street::install(catalog, groups, dirt, pavement)
+    main_street::install(catalog, groups, dirt, pavement)?;
+    baja::install(catalog, groups)
 }
 
 // Fixed hardware is registered before the normal structural inventory is

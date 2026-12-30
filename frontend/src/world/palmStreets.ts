@@ -1,6 +1,7 @@
 import plan from "../../../avenlab-server/src/world/palmStreets.json" with { type:"json" };
 import { avenueBrush, glyphs, samplePalm } from "./palmAvenue.ts";
 import { gardenBrush } from "./palmGarden.ts";
+import { bajaMouths } from "./bajaTrail.ts";
 
 type Row = number[];
 type Street = typeof plan.roads[number];
@@ -10,7 +11,7 @@ type Garden = ReturnType<typeof gardenBrush>;
 
 // Keep each cross-section in station/offset coordinates. The positive
 // offset points east on a street and south on a connecting avenue.
-function build(g:Brush, garden:Garden, street:Street, east:boolean) {
+function build(g:Brush, garden:Garden, street:Street, east:boolean, trail=false) {
   const {name,rows,lanes,openings}=street;
   const first=rows[0][0], last=rows[rows.length-1][0];
   const at=([s,c,y]:Row,d:number,h:number):Point=>east?[s,y+h,c+d]:[c+d,y+h,s];
@@ -39,7 +40,9 @@ function build(g:Brush, garden:Garden, street:Street, east:boolean) {
       const lo=(r:Row)=>surface(r,d<0?-r[3]:0,0),hi=(r:Row)=>surface(r,d>0?r[3]:0,0);
       span(2,lo(a),hi(a),hi(b),lo(b));
       span(5,edge(a,d,0,-.09),edge(a,d,5,-.38),edge(b,d,5,-.38),edge(b,d,0,-.09));
-      const open=mouth?.[d<0?2:3];
+      // Both driveway lips align with existing Donax rows. Preserve the
+      // north curb, street markings and seeded lamp and tree placement.
+      const open=mouth?.[d<0?2:3] || (trail && name==="Donax" && d>0 && bajaMouths.some(([l,r])=>m>l && m<r));
       if(!open) {
         const curb=(r:Row,k:number,h=.115)=>edge(r,d,k,h);
         span(7,curb(a,0),curb(a,1.94),curb(b,1.94),curb(b,0));
@@ -137,9 +140,9 @@ function build(g:Brush, garden:Garden, street:Street, east:boolean) {
   }
 }
 
-export function palmStreets() {
+export function palmStreets(trail=false) {
   const g=avenueBrush(),garden=gardenBrush(131675,true);
   for(const r of plan.roads) build(g,garden,r,false);
-  for(const r of plan.links) build(g,garden,r,true);
+  for(const r of plan.links) build(g,garden,r,true,trail);
   return [...g.finish(),...garden.finish()];
 }

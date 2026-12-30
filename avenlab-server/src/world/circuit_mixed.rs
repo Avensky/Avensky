@@ -30,7 +30,7 @@ type Result<T> = std::result::Result<T, &'static str>;
 pub enum TileKind { Ground, GroundRoad, DeckOnly }
 struct Tile {
     kind: TileKind,
-    colliders: Vec<TileMesh>, // fixed order: ground, road; deck-only has one road
+    colliders: Vec<TileMesh>, // ground layers first, road (if present) always last
     faces: usize,
 }
 pub struct Catalog {
@@ -97,6 +97,9 @@ struct IndexedMesh {
     faces: Vec<[u32; 3]>,
     groups: InteractionGroups,
     tag: u128,
+    // Only the drivable ribbon can support a jump. Its apron and the
+    // underlying survey can share a dirt tag without sharing this flag.
+    trail: bool,
 }
 impl IndexedMesh {
     fn cook(&self) -> Result<Collider> {
@@ -168,6 +171,7 @@ fn mesh(r: &mut Reader, groups: InteractionGroups, tag: u128, paged: bool) -> Re
         faces,
         groups,
         tag,
+        trail: false,
     };
     if paged {
         Ok(TileMesh::Indexed(indexed))
@@ -411,7 +415,7 @@ impl Catalog {
         if self.tiles.len() + additional > MAX_PAGED_TILES { return Err("catalog cap"); }
         let mut staged = Map::new();
         for (key, additions) in pieces {
-            let mut mesh = IndexedMesh { points: vec![], faces: vec![], groups, tag };
+            let mut mesh = IndexedMesh { points: vec![], faces: vec![], groups, tag, trail: false };
             if let Some(tile) = self.tiles.get(&key) {
                 if tile.kind != TileKind::DeckOnly {
                     let TileMesh::Indexed(soil) = &tile.colliders[0] else { return Err("expected paged mesh") };
@@ -462,6 +466,36 @@ impl Catalog {
             }
             tile.colliders.push(TileMesh::Indexed(mesh));
             tile.faces = tile.colliders.iter().map(TileMesh::faces).sum();
+        }
+        Ok(())
+    }
+
+    // Clip the loose surface on the same ten-metre seams as a deck, but
+    // keep it out of the street overview and frontage lookup. Run after
+    // street replacement. Never retag the existing survey.
+    pub(crate) fn add_trail_surface(
+        &mut self, faces: &[[[f32; 3]; 3]], groups: InteractionGroups,
+        tag: u128, trail: bool,
+    ) -> Result<()> {
+        let mut patch = Self {
+            frame: self.frame, revision: self.revision, tiles: Map::new(),
+            owners: Map::new(), widened: Map::new(),
+        };
+        patch.add_deck(faces, groups, tag)?;
+        let added = patch.tiles.keys().filter(|k| !self.tiles.contains_key(*k)).count();
+        if self.tiles.len() + added > MAX_PAGED_TILES { return Err("catalog cap"); }
+        for (key, mut part) in patch.tiles {
+            let TileMesh::Indexed(mut mesh) = part.colliders.remove(0) else {
+                return Err("expected clipped trail");
+            };
+            mesh.trail = trail;
+            let tile = self.tiles.entry(key).or_insert_with(|| Tile {
+                kind: TileKind::Ground, colliders: Vec::new(), faces: 0,
+            });
+            let end = tile.colliders.len() - usize::from(tile.kind != TileKind::Ground);
+            tile.faces += part.faces;
+            tile.colliders.insert(end, TileMesh::Indexed(mesh));
+            if tile.kind == TileKind::DeckOnly { tile.kind = TileKind::GroundRoad; }
         }
         Ok(())
     }
@@ -593,6 +627,14 @@ impl MixedRing {
     }
     pub(crate) fn road_overview(&self) -> Option<&(u8, String)> {
         self.road_overview.as_ref()
+    }
+    // Only consulted when the normal safety rays would stop a jump.
+    // Look up live handles so either side of a clipped seam can qualify.
+    pub(crate) fn trail_hit(&self, handle: ColliderHandle) -> bool {
+        self.live.iter().any(|(key, page)| {
+            page.handles.iter().position(|&h| h == handle).is_some_and(|i|
+                matches!(&self.catalog.tiles[key].colliders[i], TileMesh::Indexed(m) if m.trail))
+        })
     }
     fn requested(&self, needs:&Needs,pins:&Set<Key>)->Result<Set<Key>> {
         if needs.len()>2 || needs.iter().any(|(&id, keys)|id==0 || keys.is_empty()) { return Err("cohort"); }

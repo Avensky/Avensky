@@ -1,6 +1,8 @@
 use super::*;
 use super::super::{POINT_LOMA_MANIFEST, native_pavement, open, paved_wheels, race_pages};
 
+mod baja_drive;
+
 #[test]
 fn regional_palm_north_bank_clears_old_ground_across_tile_seam() {
     let (p,n) = (plan(),north_plan());
