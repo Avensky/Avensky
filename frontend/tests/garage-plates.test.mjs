@@ -38,13 +38,16 @@ test("registration edits reuse one canvas per car, follow lights and restore unt
   assert.equal(mountLicensePlate(group, "enforcer", { plateText: "AV1" }), undefined, "unverified topology");
   host.geometry.setAttribute("position", { count: 229 });
   host.geometry.setIndex({ count: 687 });
-  assert.equal(mountLicensePlate(group, "enforcer", {}), undefined);
   assert.equal(mountLicensePlate(group, "tank", { plateText: "AV1" }), undefined);
   assert.equal(calls.length, 0);
+  const issued = mountLicensePlate(group, "enforcer", {});
+  assert.deepEqual(calls.at(-1), ["SD 748", "#163660"]);
+  assert.equal(host.children.length, 2);
+  issued.dispose();
   const original = host.material;
   const copy = group.clone();
   const plate = mountLicensePlate(group, "enforcer", { plateColor: "#202030" });
-  assert.deepEqual(calls.at(-1), ["AVENSKY", "#163660"]);
+  assert.deepEqual(calls.at(-1), ["SD 748", "#163660"]);
   const [rear, front] = host.children;
   const material = rear.material, map = material.map, version = map.version;
   assert.equal(front.material, material);
@@ -65,7 +68,8 @@ test("registration edits reuse one canvas per car, follow lights and restore unt
   for (const resource of [rear.geometry, front.geometry, map, material]) {
     resource.addEventListener("dispose", () => releases++);
   }
-  assert.equal(plate.update({}), false);
+  assert.equal(plate.update({}), true);
+  assert.deepEqual(calls.at(-1), ["SD 748", "#163660"]);
   plate.dispose();
   assert.equal(releases, 4);
   assert.equal(host.children.length, 0);

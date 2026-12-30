@@ -1,5 +1,5 @@
-import { CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type Object3D } from "three";
-import { plateHolders } from "./plateFits.ts";
+import { CanvasTexture, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type Object3D } from "three";
+import { plateHolders, supportsLicensePlate } from "./plateFits.ts";
 import { normalizePlate, STOCK_PLATE, type PlateStyle } from "./plateStyle.ts";
 
 type Face = ReturnType<typeof plateHolders>[number]["faces"][number];
@@ -87,8 +87,15 @@ function faceGeometry(model: string, face: Face) {
   return geometry;
 }
 
-function customStyle(style?: PlateStyle) {
+export const patrolUnits = new Map([
+  ["enforcer", "748"], ["interceptor", "817"], ["stage-nissan-gt-r-black-edition", "935"],
+  ["review-camry-xv70-hybrid", "214"], ["review-fortuner-sigma4", "426"],
+]);
+
+function customStyle(model: string, style: PlateStyle) {
   const plate = normalizePlate(style);
+  const unit = patrolUnits.get(model);
+  if (unit && !plate.plateText) plate.plateText = "SD " + unit;
   if (plate.plateText || plate.plateColor !== STOCK_PLATE.plateColor || plate.plateInk !== STOCK_PLATE.plateInk) return plate;
 }
 
@@ -97,7 +104,7 @@ function customStyle(style?: PlateStyle) {
 export function mountLicensePlate(root: Object3D, model: string, style?: PlateStyle) {
   const holders = plateHolders(model);
   if (!holders.length || !style) return;
-  const plate = customStyle(style);
+  const plate = customStyle(model, style);
   if (!plate) return;
   const mounts: { host: Mesh; face: Face }[] = [];
   for (const { mesh, vertices, indices, faces } of holders) {
@@ -117,16 +124,27 @@ export function mountLicensePlate(root: Object3D, model: string, style?: PlateSt
     map, roughness: .43, metalness: .06, alphaTest: .5, emissive: 0xfff1cd, emissiveMap: map, emissiveIntensity: 0,
   });
   const meshes = mounts.map(({ host, face }) => {
-    const mesh = new Mesh(faceGeometry(model, face), material);
+    const geometry = faceGeometry(model, face);
+    if (!supportsLicensePlate(model)) {
+      // Trial meshes have non-identity pivots. Exclude the garage turntable
+      // and physics parents when unprojecting a neutral-frame fit.
+      const toRoot = new Matrix4();
+      for (let n: Object3D | null = host; n && n !== root; n = n.parent) {
+        if (n.matrixAutoUpdate) n.updateMatrix();
+        toRoot.premultiply(n.matrix);
+      }
+      geometry.applyMatrix4(toRoot.invert());
+    }
+    const mesh = new Mesh(geometry, material);
     mesh.name = face.z < 0 ? "custom-rear-plate" : "custom-front-plate";
     host.add(mesh);
     return mesh;
   });
   return {
     // Typing and swatch drags keep the same texture, material and meshes.
-    // Returning to factory releases them and reveals the original holder.
+    // Clearing a custom registration restores the issued unit number.
     update(style: PlateStyle) {
-      const next = customStyle(style);
+      const next = customStyle(model, style);
       if (!next) return false;
       drawPlate(ctx, next, wide);
       map.needsUpdate = true;

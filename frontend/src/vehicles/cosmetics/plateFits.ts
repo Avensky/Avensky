@@ -45,10 +45,24 @@ const fits: Record<string, ReturnType<typeof holder>[]> = {
   timecar: [holder("Mesh046_19", 115, 408, face(0, 99.8, -2025, 296, 142, .229))],
 };
 
+// Device-local kits use measured mounts without expanding server save support.
+const kitFits: typeof fits = {
+  "stage-nissan-gt-r-black-edition": [holder("Ultimatelod5", 308, 864,
+    face(0, 638, -2295.5, 302, 150, .232), face(0, 444, 2317, 302, 151, -.022))],
+  "review-camry-xv70-hybrid": [
+    holder("Mesh085_4", 9196, 40173, face(-2.5, 803, -2404, 483, 113, .221)),
+    holder("Mesh069_3", 18873, 63879, face(5, 453, 2400, 525, 129)),
+  ],
+  "review-fortuner-sigma4": [
+    holder("Mesh038_1", 5867, 32367, face(8, 1035.5, -2348, 469, 118)),
+    holder("Mesh105", 1507, 8358, face(-1, 583, 2380, 469, 118)),
+  ],
+};
+
 export function supportsLicensePlate(model: string) {
   return Object.hasOwn(fits, model);
 }
 
 export function plateHolders(model: string) {
-  return supportsLicensePlate(model) ? fits[model] : [];
+  return supportsLicensePlate(model) ? fits[model] : Object.hasOwn(kitFits, model) ? kitFits[model] : [];
 }

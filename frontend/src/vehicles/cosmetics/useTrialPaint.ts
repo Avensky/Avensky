@@ -1,10 +1,13 @@
+import { mountPatrolKit } from "../tools/patrolKit";
+import { steadyPatrolLights } from "../tools/usePatrolBar";
+import { usePatrolChoice } from "./usePatrolChoice";
 import { Mesh } from "three";
 import { useWrxRallyChoice } from "./useWrxRally";
 import { rallyParts } from "./wrxRallyChoice";
 import {useWindowTint} from "./useWindowTint";
 import {WINDOW_TONES} from "../../game/preview/windowTones";
-import { useLayoutEffect, useMemo } from "react";
-import { useThree } from "@react-three/fiber";
+import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
 import { create } from "zustand";
 import type { Object3D } from "three";
 import { useSocialStore } from "../../store/social/socialStore";
@@ -37,19 +40,21 @@ export function useChoice(id:string) {
   return {choice,change,key};
 }
 
-function usePortraitKey(id:string, key:string, choice:TrialStyle, tone:string) {
+function usePortraitKey(id:string, key:string, choice:TrialStyle, tone:string, patrol:boolean) {
   const rally = useWrxRallyChoice(id);
   const parts = rallyParts.filter(part => rally.choice[part]);
-  return JSON.stringify([key,choice.color,choice.finish,tone,...parts]);
+  return JSON.stringify([key,choice.color,choice.finish,tone,...parts,...(patrol ? ["patrol"] : [])]);
 }
 
 export function useTrialPortraitKey(id:string) {
   const {choice,key}=useChoice(id);
   const {tone}=useWindowTint(id);
-  return usePortraitKey(id,key,choice,tone);
+  return usePortraitKey(id,key,choice,tone,usePatrolChoice(id).fitted);
 }
 
-export function useTrialPaint(root:Object3D,id:string) {
+export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>) {
+  const {fitted}=usePatrolChoice(id);
+  const kit=useRef<ReturnType<typeof mountPatrolKit>>(undefined);
   const invalidate=useThree(s=>s.invalidate);
   const {choice,key}=useChoice(id);
   const {tone}=useWindowTint(id);
@@ -70,9 +75,19 @@ export function useTrialPaint(root:Object3D,id:string) {
   useLayoutEffect(()=>{
     if (!paintable(id)) return;
     const restore=choice.color ? applyTrialPaint(root,id,choice) : undefined;
+    const active=fitted ? mountPatrolKit(root,id,!!choice.color) : undefined;
+    kit.current=active;
     invalidate();
-    return restore;
-  },[root,id,choice,invalidate]);
-  return usePortraitKey(id,key,choice,tone);
+    return ()=>{
+      kit.current=undefined;
+      active?.dispose();
+      restore?.();
+    };
+  },[root,id,choice,invalidate,fitted]);
+  useFrame(({clock})=>{
+    if (kit.current?.update(clock.elapsedTime,lights?.current ?? true,steadyPatrolLights()) && !lights)
+      invalidate();
+  });
+  return usePortraitKey(id,key,choice,tone,fitted);
 }
 

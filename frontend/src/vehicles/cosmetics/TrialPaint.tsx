@@ -1,3 +1,4 @@
+import { usePatrolChoice } from "./usePatrolChoice";
 import { FamilyPaintChoices, type PaintBuild } from "./FamilyPaintChoices";
 import { useState } from "react";
 import { GameButton } from "../../components/GameButton";
@@ -36,12 +37,24 @@ function RallyControls() {
 }
 
 export function TrialPaint({id,builds}:{id:string; builds?:readonly PaintBuild[]}) {
+  const patrol=usePatrolChoice(id);
   const {choice,change,key}=useChoice(id);
   const {tone,save}=useWindowTint(id);
   if (!key) return null;
   return <>
+  {patrol.kit && patrol.key && <details key={patrol.key} className="work-print" name="trial-finish">
+    <summary style={{minHeight:44}}>Body kits</summary>
+    <div role="group" aria-label="Body kits" data-controller-row data-controller-columns="2"
+      style={{gridTemplateColumns:"repeat(2, minmax(0, 1fr))",touchAction:"pan-y"}}>
+      <small style={{gridColumn:"1 / -1"}}>Saved on this device</small>
+      <GameButton variant="menu" style={{minHeight:44}} aria-pressed={!patrol.fitted}
+        onPress={()=>patrol.change(false)}>Factory</GameButton>
+      <GameButton variant="menu" style={{minHeight:44}} aria-pressed={patrol.fitted}
+        onPress={()=>patrol.change(true)}>{patrol.kit.label}</GameButton>
+    </div>
+  </details>}
   {id === WRX_STI && <RallyControls key={key}/>}
-  <details className="work-print" name={id === WRX_STI ? "trial-finish" : undefined}>
+  <details className="work-print" name={id === WRX_STI || patrol.kit ? "trial-finish" : undefined}>
     <summary>Body paint</summary>
     <div data-controller-row>
       <small>Local to this device</small>

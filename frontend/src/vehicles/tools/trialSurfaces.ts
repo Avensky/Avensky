@@ -1,4 +1,5 @@
 import { fitTrxCab } from "./trxCab.ts";
+import { mountLicensePlate } from "../cosmetics/licensePlate.ts";
 import { fitTrxWindshield } from "./trxWindshield.ts";
 import { cleanPickupGrille } from "./pickupGrille.ts";
 import { cleanPickupTailgate } from "./pickupTailgate.ts";
@@ -257,6 +258,19 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
     const multiple = Array.isArray(mesh.material);
     const repair = (source: Material) => {
       if (!(source instanceof MeshStandardMaterial) && !(source instanceof MeshBasicMaterial)) return source;
+      // This atlas bakes white emissive spots into the projectors, tail
+      // reflectors and high stop. Let the measured lamp pass drive them.
+      if (id === patrol && !multiple && mesh.name === "Ultimatelod6" &&
+          source instanceof MeshStandardMaterial && source.name === "light" && source.emissiveMap &&
+          mesh.geometry.attributes.position?.count === 7016 && mesh.geometry.index?.count === 21330) {
+        const insert = source.clone();
+        insert.emissiveIntensity = 0;
+        insert.roughness = .27;
+        insert.transparent = false;
+        insert.depthWrite = true;
+        owned.set(source, new Map([["patrol-insert", insert]]));
+        return insert;
+      }
       // Mission 500 has four dedicated racing slicks. Only their color map
       // carries the yellow sidewall print. The steel wheel uses another draw.
       if (!multiple && id === "review-camry-stock-car-nascar-2015" &&
@@ -348,7 +362,13 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       if (!panel && tint === undefined && !lens && !reflector && (protectedPart.test(source.name) || protectedPart.test(part) || source.alphaTest > 0)) return source;
       const alloy=normalized && source instanceof MeshStandardMaterial && !source.map && !source.vertexColors &&
         !source.normalMap && !source.roughnessMap && !source.metalnessMap && /^(rim|alloy)([_. -]?(face|mat|metal|material))?([_.-]\d+)?$/i.test(source.name);
-      const wheel = tint === undefined ? missingWheelFinish(source,part) : undefined;
+      // The packed tread exports a white shading map. Keep it and the
+      // matching normal detail on both the parked draw and rolling slices.
+      const patrolTread = id === patrol && part === "Ultimatelod8" && source.name === "tire" &&
+        source instanceof MeshStandardMaterial && source.map && source.normalMap && !source.vertexColors &&
+        mesh.geometry.attributes.position?.count === 3360 &&
+        (mesh.geometry.index?.count === 14400 || mesh.geometry.index?.count === 3600);
+      const wheel = patrolTread ? "rubber" : tint === undefined ? missingWheelFinish(source,part) : undefined;
       if(!wheel && !panel && tint === undefined && id!==patrol && source instanceof MeshBasicMaterial)return source;
       const window = tint !== undefined || (!normalized && (pane.test(source.name) || (!solid.test(source.name) && pane.test(part))));
       // Patrol exports also use generic texture names and unlit interior
@@ -411,6 +431,10 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       releaseTrim.push(releaseGlazing);
     }
   });
+  if (id === patrol && roots[0]) {
+    const plate = mountLicensePlate(roots[0], patrol, {});
+    if (plate) releaseTrim.push(() => plate.dispose());
+  }
   if (id === "review-w09-trx-recovery") for (const root of roots) {
     const restore = fitTrxCab(root);
     if (restore) releaseTrim.push(restore);

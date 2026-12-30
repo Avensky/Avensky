@@ -33,7 +33,7 @@ test("WRX options are tied to one owner and donor, and corrupt settings leave th
   assert.equal(storage.size, 0);
 });
 
-test("the Rally inspector updates the local car and portrait without resetting paint or tint", async () => {
+test("the Rally and patrol inspector updates the local car and portrait without resetting paint or tint", async () => {
   const dom = new JSDOM('<main></main>', { url: "http://localhost/", pretendToBeVisual: true });
   const { window } = dom;
   const original = new Map();
@@ -131,6 +131,33 @@ test("the Rally inspector updates the local car and portrait without resetting p
     assert.equal(localStorage.getItem(key), null);
     assert.equal(get('[aria-label="Paint finish"]').value, "Metallic");
     assert.equal(get('[aria-label="Window tint"]').value, "bronze");
+    // The two marked variants share the road inspector and portrait cache.
+    // Neither switching owners nor scrolling between cars copies a kit.
+    const sedan="review-camry-xv70-hybrid", suv="review-fortuner-sigma4";
+    window.history.replaceState({}, "", "/?vehicle-review="+sedan+"&patrol=1");
+    await show(null,sedan);
+    assert.ok(portrait().includes("patrol"));
+    await show("owner",sedan);
+    assert.equal(summary().textContent,"Body kits");
+    assert.ok(!portrait().includes("patrol"));
+    window.history.replaceState({}, "", "/");
+    await select("Paint finish","Satin");
+    const plain=portrait();
+    await preset("City patrol");
+    assert.ok(portrait().includes("patrol"));
+    await show("owner",suv);
+    assert.ok(!portrait().includes("patrol"));
+    await preset("Patrol SUV");
+    assert.ok(portrait().includes("patrol"));
+    await show("other",suv);
+    assert.ok(!portrait().includes("patrol"));
+    await show("owner",sedan);
+    assert.ok(portrait().includes("patrol"));
+    await preset("Factory");
+    assert.equal(plain,portrait());
+    await show("owner",suv);
+    assert.ok(portrait().includes("patrol"));
+    await preset("Factory");
     globalThis.localStorage = undefined;
     await show("session");
     await preset("Full kit");
