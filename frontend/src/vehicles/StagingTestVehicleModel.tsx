@@ -220,7 +220,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       // Follow the simulated hub vertically even while leaning or on a bump.
       if (archiveSupra) pivot.position.y = samples[best].y + bodyOrigin;
       else if (workHubs) {
-        pivot.position.y = workHubHeight(definition.center[1], samples[best].y, bodyOrigin, vehicle.wheelRadius);
+        pivot.position.y = workHubHeight(definition.center[1], samples[best].y, bodyOrigin, vehicle.wheelRadius, vehicle.id);
       } else if (vehicle.id === "review-sierra-2500-hd-double-cab" && vehicle.motion === "ground") {
         // Apply only the change from the parked hub height.
         // Keep the slight offset of each authored tire relative to its axle.

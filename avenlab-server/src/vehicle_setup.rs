@@ -186,6 +186,25 @@ static STAGING_TEST_VEHICLES: std::sync::LazyLock<Vec<StagingTestVehicle>> =
         trials
     });
 
+// Workshop pickups only have a reviewed launch on Palm. Keep them out of
+// STAGING_TEST_VEHICLES, which also authorizes the editor and marina.
+static WORKSHOP_TRUCKS: std::sync::LazyLock<Vec<StagingTestVehicle>> =
+    std::sync::LazyLock::new(|| {
+        serde_json::from_str(include_str!("assets/workshop-trucks.json"))
+            .expect("valid workshop truck profiles")
+    });
+
+pub(crate) fn workshop_truck_config(id: &str) -> Option<VehicleConfig> {
+    WORKSHOP_TRUCKS.iter()
+        .find(|row| row.id == id && row.fleet_group.as_deref() == Some("utility"))
+        .map(staging_road_config)
+}
+
+#[cfg(test)]
+pub(crate) fn workshop_truck_ids() -> impl Iterator<Item = &'static str> {
+    WORKSHOP_TRUCKS.iter().map(|row| row.id.as_str())
+}
+
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct StagingCraft {
@@ -258,7 +277,11 @@ fn staging_craft_config(id: &str) -> Option<VehicleConfig> {
 /// The regular vehicle lookup intentionally excludes these World Editor prototypes.
 pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
     if let Some(craft) = staging_craft_config(id) { return Some(craft); }
-    let entry = STAGING_TEST_VEHICLES.iter().find(|entry| entry.id == id)?;
+    STAGING_TEST_VEHICLES.iter().find(|entry| entry.id == id).map(staging_road_config)
+}
+
+fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
+    let id = entry.id.as_str();
     let [width, height, length] = entry.dimensions;
     let light = entry.mass < 2000.0;
     let mut config = if light { GT86 } else { SIERRA };
@@ -307,7 +330,9 @@ pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
     let trail_height = match id {
         "review-sierra-2500-hd-double-cab" => Some(0.80),
         "review-tacoma-baja" => Some(0.75),
-        "review-tacoma-trd-pro-2024" => Some(0.68),
+        "review-tacoma-trd-pro-2024" | "review-tacoma-single-cab" => Some(0.68),
+        "review-tacoma-baja-sprint" => Some(0.70),
+        "review-strand-rescue-08" => Some(0.72),
         "review-fortuner-sigma4" => Some(FORTUNER.center_of_mass_height),
         "review-land-cruiser-lc300-vxr" => Some(LAND_CRUISER.center_of_mass_height),
         "review-wrangler-adventure-rubicon" | "review-wrangler-rubicon-4xe-2024"
@@ -338,7 +363,7 @@ pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
     config.ackermann = 0.8;
     config.resources.utility = false;
     config.resources.model.final_drive = config.resources.model.effective_final_drive(config.wheel_radius, config.max_speed);
-    Some(config)
+    config
 }
 
 /// The saved marina accepts ground vehicles marked for the fleet and configured air or water craft.
@@ -903,6 +928,26 @@ fn garage_matches_resolved_chassis_and_trail_clearance() {
         assert!(c.suspension_sag > BRZ.suspension_sag);
         assert!((c.nominal_wheel_center_y() - (c.wheel_y - 0.235)).abs() < 1e-5);
         assert!((c.nominal_chassis_y(0.) + c.mass_properties().local_com.y - c.center_of_mass_height).abs() < 1e-5);
+    }
+}
+
+#[test]
+fn regional_work_fleet_workshop_trucks_only_use_the_palm_pickup_chassis() {
+    assert!(!WORKSHOP_TRUCKS.is_empty());
+    for row in WORKSHOP_TRUCKS.iter() {
+        let id = row.id.as_str();
+        assert!(config_for_vehicle(id).is_none(), "{id}");
+        assert!(staging_test_config(id).is_none(), "{id}");
+        assert!(staging_fleet_config(id).is_none(), "{id}");
+        let c = crate::world::regional_mixed_room::palm_vehicle_config(id).unwrap();
+        assert!(c.pickup.is_some() && c.all_terrain_tires && c.suspension_fit.is_none(), "{id}");
+        assert!(c.center_of_mass_height < 0.5 * c.front_track_width.min(c.rear_track_width), "{id}");
+        assert!(c.suspension_max_length - c.suspension_sag >= 0.15, "{id}");
+        assert!((c.nominal_chassis_y(0.) - row.origin_y).abs() < 1e-5, "{id}");
+        assert!((c.nominal_wheel_center_y() + row.origin_y - row.wheel_radius).abs() < 1e-5, "{id}");
+        let bounds = crate::road_hulls::shape(&c).compute_local_aabb();
+        assert!((row.origin_y + bounds.mins.y - row.clearance).abs() < 1e-5, "{id}");
+        assert!((row.origin_y + bounds.maxs.y - row.dimensions[1]).abs() < 1e-5, "{id}");
     }
 }
 

@@ -1,13 +1,14 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 import { hasWorkHubs, workHubHeight } from "../src/vehicles/tools/workTruckHubs.ts";
+import { workshopMetadata, workshopTrucks } from "../src/vehicles/stagingTestVehicles.ts";
 import trucks from "../../avenlab-server/src/assets/staging-test-vehicles.json" with {type:"json"};
 import workFleet from "../../avenlab-server/src/assets/regional-work-fleet.json" with {type:"json"};
 import previews from "../scripts/staging-truck-previews.json" with {type:"json"};
 
 test("work rigs retain every authored hub offset from full droop to the compression stop", () => {
-  assert.equal(new Set(workFleet).size, 7);
-  for (const id of [...workFleet, "stage-tatra-815"]) {
+  assert.equal(new Set(workFleet).size, 7 + workshopTrucks.length);
+  for (const id of [...workFleet.filter(id => !workshopMetadata.has(id)), "stage-tatra-815"]) {
     assert.ok(hasWorkHubs(id));
     const {wheels, wheelRadius, originY, mass} = trucks.find(t => t.id === id);
     assert.ok(mass >= 2000 && wheels.length >= 4);
@@ -15,12 +16,24 @@ test("work rigs retain every authored hub offset from full droop to the compress
     for (const {center:[x,y],left} of wheels) {
       assert.equal(left, x < 0);
       for (const [delta,expected] of [[0,0],[-0.035,-0.035],[0.065,0.065],[0.35,0.095],[-0.5,-0.11],[NaN,0]]) {
-        const next = workHubHeight(y, wheelRadius-originY+delta, originY, wheelRadius);
+        const next = workHubHeight(y, wheelRadius-originY+delta, originY, wheelRadius, id);
         assert.ok(Math.abs(next-y-expected) < 1e-6, id);
       }
     }
   }
-  for (const id of ["stage-semi-truck-white-trailer", ...previews.map(t=>t.id), "stage-supra-1998", "review-tacoma-baja"]) {
+  for (const id of ["stage-semi-truck-white-trailer", "review-w09-wrecker", "review-w09-trx-recovery", "stage-supra-1998", "review-tacoma-baja"]) {
     assert.ok(!hasWorkHubs(id));
+  }
+});
+
+test("only measured workshop pickups get travel, limited to clear their wheel arches", () => {
+  assert.equal(workshopTrucks.length, 3);
+  for (const { id } of previews) assert.equal(hasWorkHubs(id), workshopMetadata.has(id));
+  for (const { id, wheelRadius, originY } of workshopTrucks) {
+    assert.ok(hasWorkHubs(id));
+    for (const [delta, expected] of [[0,0],[-.1,-.1],[.12,.12],[.35,.125],[-.5,-.125],[NaN,0]]) {
+      const y = workHubHeight(wheelRadius, wheelRadius-originY+delta, originY, wheelRadius, id);
+      assert.ok(Math.abs(y - wheelRadius - expected) < 1e-6, id);
+    }
   }
 });

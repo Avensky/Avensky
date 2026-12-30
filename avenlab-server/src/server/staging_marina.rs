@@ -171,8 +171,11 @@ impl Server {
         if !self.staging_craft_available(requested) {
             return Err("Choose an installed marina craft.".into());
         }
-        let mut config = crate::vehicle_setup::staging_fleet_config(requested)
-            .ok_or("Choose an available fleet vehicle.")?;
+        let mut config = if work {
+            crate::world::regional_mixed_room::palm_vehicle_config(requested)
+        } else {
+            crate::vehicle_setup::staging_fleet_config(requested)
+        }.ok_or("Choose an available fleet vehicle.")?;
         // Validate the ride before any world changes. The independent trial
         // bottle policy below still owns capacity, refill and retained seats.
         if let Some(ride) = request.get("suspension") {

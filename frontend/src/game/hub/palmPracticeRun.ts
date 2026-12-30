@@ -1,5 +1,6 @@
 import type { PhysicsEntitySnapshot, PhysicsSnapshot } from "../../store/session/networkStore";
 import fleet from "../../../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
+import pickups from "../../../../avenlab-server/src/assets/workshop-trucks.json" with { type: "json" };
 import approved from "../../../../avenlab-server/src/assets/regional-work-fleet.json" with { type: "json" };
 import { outerLane, palmStops, type PracticeStop } from "../../world/palmStops.ts";
 import { westSection } from "../../world/palmWestSurface.ts";
@@ -9,12 +10,16 @@ const drills = {
   Bus: { units: "aboard", counts: [0, 4, 7, 5, 6, 0], action: "Boarding", result: "All passengers off" },
   Collection: { units: "bins", counts: [0, 2, 5, 7, 9, 12], action: "Collecting", result: "12 bins collected" },
   Delivery: { units: "parcels left", counts: [10, 8, 6, 4, 2, 0], action: "Unloading", result: "10 parcels delivered" },
+  Courier: { units: "parts left", counts: [6, 5, 3, 2, 1, 0], action: "Unloading", result: "6 parts delivered" },
+  Rescue: { units: "kits left", counts: [5, 4, 3, 2, 1, 0], action: "Restocking", result: "5 rescue kits delivered" },
   Freight: { units: "pallets left", counts: [8, 7, 5, 4, 2, 0], action: "Unloading", result: "8 pallets delivered" },
   Transport: { units: "cars aboard", counts: [0, 1, 2, 3, 2, 0], action: "Transfer", result: "3 cars delivered" },
   Utility: { units: "checks", counts: [0, 1, 2, 3, 4, 5], action: "Inspecting", result: "5 poles checked" },
 };
 type Role = keyof typeof drills;
 const roles: Record<string, Role> = {
+  "review-tacoma-single-cab": "Delivery", "review-tacoma-baja-sprint": "Courier",
+  "review-strand-rescue-08": "Rescue",
   "stage-city-bus": "Bus", "stage-garbage-truck": "Collection", "stage-van": "Delivery",
   "stage-medium-truck": "Delivery", "stage-heavy-truck-01": "Freight",
   "stage-heavy-truck-02": "Transport", "stage-heavy-truck-03": "Utility",
@@ -62,7 +67,7 @@ function instruction(stop: PracticeStop, car: Vehicle, origin: number, holding =
 // cycle. No NPC, dispatch claim, fare or career balance is created here.
 export function practiceRun(vehicle: string, direction: RunDirection) {
   const role = practiceRole(vehicle);
-  const fit = fleet.find(row => row.id === vehicle);
+  const fit = fleet.find(row => row.id === vehicle) ?? pickups.find(row => row.id === vehicle);
   if (!role || !fit) throw Error("Unsupported practice vehicle");
   const stops = practiceStops(role, direction);
   const { units, counts, action, result } = drills[role];

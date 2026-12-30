@@ -1,7 +1,7 @@
 //! Server replays with the garage chassis and one surface tag per contact.
 use crate::loose_surface::Surface;
 use crate::physics::{PhysicsWorld, SIMULATION_DT};
-use crate::vehicle_setup::{config_for_vehicle, staging_fleet_config};
+use crate::vehicle_setup::{config_for_vehicle, staging_fleet_config, workshop_truck_config, workshop_truck_ids};
 use rapier3d::prelude::*;
 
 fn launch(id: &str, tag: u128, at: bool) -> (f32, f32) {
@@ -66,7 +66,7 @@ fn trail_fitment_is_independent_of_donor_mass() {
 fn trucks_stay_upright_over_one_sided_bumps() {
     fn run(id: &str, tag: u128, side: f32, speed: f32, rise: f32, legacy: bool) -> (f32, f32, usize) {
         let mut w: PhysicsWorld = crate::support::tests::blank_world();
-        let mut c = crate::vehicle_setup::staging_fleet_config(id).unwrap();
+        let mut c = staging_fleet_config(id).or_else(|| workshop_truck_config(id)).unwrap();
         if legacy {
             // Recreate the heavy fleet default before building the rigid body.
             c.center_of_mass_height = c.nominal_chassis_y(0.) * 0.85;
@@ -139,7 +139,11 @@ fn trucks_stay_upright_over_one_sided_bumps() {
             );
             old_roll += old.0;
             new_roll += new.0;
-            for id in [sierra, "review-tacoma-baja"] {
+            for id in workshop_truck_ids() {
+                let (roll, _, lift) = run(id, paved, side, speed, rise, false);
+                eprintln!("{id} paved side={side:+} v={speed}m/s bump={rise}m roll={roll:.2}deg lift_ticks={lift}");
+            }
+            for id in [sierra, "review-tacoma-baja"].into_iter().chain(workshop_truck_ids()) {
                 let dirt = run(id, Surface::Dirt as u128, side, speed, rise, false);
                 eprintln!("{id} dirt side={side:+} v={speed}m/s bump={rise}m roll={:.2}deg up={:.3} lift_ticks={}",
                     dirt.0, dirt.1, dirt.2);

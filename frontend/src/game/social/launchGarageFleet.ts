@@ -6,14 +6,14 @@ import { useUIStore } from "../../store/menus/uiStore";
 import { useGameStore } from "../../store/presentation/gameStore";
 import { useRenderSettingsStore } from "../../store/presentation/renderSettingsStore";
 import { useSocialStore, type SocialView } from "../../store/social/socialStore";
-import { roadMetadata } from "../../vehicles/stagingTestVehicles";
+import { roadMetadata, workshopMetadata } from "../../vehicles/stagingTestVehicles";
 import { bajaDetail } from "../../vehicles/tacomaBaja";
 import workFleet from "../../../../avenlab-server/src/assets/regional-work-fleet.json" with { type: "json" };
 import { currentOpenWorld } from "./openWorld";
 import { stagingRoadViewRequested } from "../preview/garageBudget";
 import { installedSnapshot } from "../alpha/preloadGarageDestination";
 import { garageAdmission } from "./garageAdmission";
-import { availableFleet } from "./stagingFleet";
+import { availableGarageFleet } from "./stagingFleet";
 
 export function enterStagingFleet(map: string) {
   useAlphaStore.getState().chooseMode("sandbox");
@@ -31,13 +31,14 @@ export function garageTrialWorld(view: SocialView | null | undefined, id?: strin
     const main = currentOpenWorld(view);
     if (!main?.regional_work_fleet || main.id !== view.main_world_id) return;
     if (baja) {
-      // Older servers only admit the seven work vehicles. The normalized
+      // Older servers only admit the work fleet. The normalized
       // fallback alone cannot stand in for the No. 27 suspension trial.
       const truck = roadMetadata.get(id);
       if (!main.regional_baja_trial || !truck || !bajaDetail(truck)) return;
     }
     return main;
   }
+  if (id && workshopMetadata.has(id)) return undefined;
   return view?.worlds?.find(item => item.staging_marina);
 }
 
@@ -49,7 +50,7 @@ export async function launchGarageFleet(id: string, current: () => boolean) {
   if (regional && stagingRoadViewRequested())
     throw new Error("Reopen the 3D garage with WebGL enabled to drive on Palm Avenue.");
   const timeout = regional ? 30_000 : undefined;
-  if (!availableFleet().some(craft => craft.id === id)) throw new Error("This model is unavailable in this release.");
+  if (!availableGarageFleet().some(craft => craft.id === id)) throw new Error("This model is unavailable in this release.");
   const generation = socialConnectionGeneration();
   const active = () => {
     const profile = useSocialStore.getState().view?.profile;

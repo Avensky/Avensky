@@ -120,7 +120,7 @@ test('private paint is reversible and leaves shared factory materials and glass 
   }
 });
 
-test('workshop trucks require a released model and never become a network spawn', async t => {
+test('only measured workshop pickups join the released garage fleet and stay out of the marina', async t => {
   const paths = collectApprovedPrivateAssets([trucks]);
   const {assets} = stagingRelease();
   for (const row of trucks) assert.deepEqual(assets[row.url], paths[row.url]);
@@ -128,12 +128,34 @@ test('workshop trucks require a released model and never become a network spawn'
     optimizeDeps:{noDiscovery:true,include:[]}, define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id:'trucks',paths})}});
   t.after(()=>vite.close());
   const {installedPreviews} = await vite.ssrLoadModule('/src/game/heroes/normalizedFleet.ts');
-  const {availableFleet} = await vite.ssrLoadModule('/src/game/social/stagingFleet.ts');
-  const rows = installedPreviews();
-  assert.equal(rows.length, 5);
-  assert.equal(new Set(rows.map(row=>row.id)).size, 5);
-  assert.ok(rows.every(row => row.access==='preview' && row.category==='trucks' && paths[row.craft.url]));
+  const {availableFleet,availableGarageFleet} = await vite.ssrLoadModule('/src/game/social/stagingFleet.ts');
+  const {stagingTestVehicle,workshopMetadata} = await vite.ssrLoadModule('/src/vehicles/stagingTestVehicles.ts');
+  const {vehicleDirectory} = await vite.ssrLoadModule('/src/game/alpha/vehicleDirectory.ts');
+  const {workshopResults} = await vite.ssrLoadModule('/src/game/heroes/workshopGroups.ts');
+  const previews = installedPreviews();
+  const fitted = availableGarageFleet();
+  const ids = new Set(fitted.map(row=>row.id));
   assert.equal(availableFleet().length, 0);
-  delete paths[trucks[0].url];
-  assert.equal((await review(t,paths)).installedPreviews().length, 4);
+  assert.equal(fitted.length,3);
+  assert.deepEqual(previews.map(row=>row.id),['review-w09-wrecker','review-w09-trx-recovery']);
+  for (const row of previews) {
+    assert.equal(stagingTestVehicle(row.id),undefined);
+    assert.equal(row.access,'preview');
+  }
+  for (const row of fitted) {
+    assert.equal(stagingTestVehicle(row.id),row);
+    const model = workshopMetadata.get(row.id);
+    assert.deepEqual(row.dimensions,model.dimensions);
+    assert.deepEqual(paths[row.url],{sha256:model.sha256,size:model.size});
+    assert.ok(row.mass>0 && row.frontAxle>row.rearAxle);
+  }
+  const entries = [...vehicleDirectory([],fitted,ids),...previews];
+  assert.equal(new Set(entries.map(row=>row.id)).size,5);
+  const filter={mode:'Class',group:'Work pickups',query:'work truck',access:'trial',anchor:0};
+  assert.deepEqual(workshopResults(entries,'trucks',filter).results.map(row=>row.id),[...ids]);
+  assert.equal(workshopResults(entries,'cars',filter).results.length,0);
+  delete paths[previews[0].craft.url];
+  delete paths[fitted[0].url];
+  const partial = await review(t,paths);
+  assert.equal(partial.installedPreviews().length,1);
 });

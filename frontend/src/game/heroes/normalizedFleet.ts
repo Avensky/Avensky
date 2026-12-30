@@ -2,7 +2,7 @@ import truckPreviews from "../../../scripts/staging-truck-previews.json" with { 
 import {ae86Edition} from '../../vehicles/ae86Installed.ts';
 import {roadCatalog} from '../../vehicles/roadCatalog.ts';
 import {assetAvailable,stagingAssetsEnabled} from '../../assets/runtimeAssets.ts';
-import type {StagingTestVehicle} from '../../vehicles/stagingTestVehicles.ts';
+import {workshopMetadata,type StagingTestVehicle} from '../../vehicles/stagingTestVehicles.ts';
 import {indexTerms,type VehicleEntry} from '../alpha/vehicleDirectory.ts';
 
 // The local importer never grants a network spawn. Hosted rows use availableFleet.
@@ -17,9 +17,8 @@ export const allowFleetFiles=stagingAssetsEnabled && catalog.some(row=>!assetAva
 
 export function installedPreviews():VehicleEntry[]{
   if(!stagingAssetsEnabled)return [];
-  // The five workshop builds are display models. Keep them out of
-  // availableFleet, the spawn registry and the local GLB importer.
-  const previews = truckPreviews.filter(row => assetAvailable(row.url));
+  // The garage lists released Palm pickups through availableGarageFleet.
+  const previews = truckPreviews.filter(row => !workshopMetadata.has(row.id) && assetAvailable(row.url));
   const files = catalog.filter(row => !assetAvailable(row.url) && local.has(row.url));
   return [...previews, ...files].map(row=>{
     const {id,label:name,kind:type,url,dimensions}=row;
