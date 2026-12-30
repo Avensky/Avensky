@@ -62,6 +62,13 @@ export function FleetProfile({ craft }: { craft: StagingTestVehicle }) {
   </svg>;
 }
 
+// Fixed slots are independent of the garage sort and manifest order. The
+// private strip contains five 256 by 150 renders of the released trucks.
+const workshopPortraits = [
+  "review-w09-wrecker", "review-w09-trx-recovery", "review-tacoma-single-cab",
+  "review-tacoma-baja-sprint", "review-strand-rescue-08",
+];
+
 // Decode only mounted cards. A failed image gets a local vector fallback.
 export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {
   const [failed, setFailed] = useState<string>();
@@ -72,13 +79,15 @@ export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {
   // until this player's finish has been rendered by the garage.
   const row = roadMetadata.get(craft.id);
   if (!portrait && row?.make === "Avensky") return <FleetProfile craft={craft}/>;
-  const slot = row?.index;
+  const truck = workshopPortraits.indexOf(craft.id);
+  const slot = truck >= 0 ? truck : row?.index;
   if (!portrait && slot !== undefined) {
-    const atlas = "/textures/vehicles/normalized-portraits.webp";
+    const [columns, rows] = truck >= 0 ? [5, 1] : [6, 7];
+    const atlas = truck >= 0 ? "/textures/vehicles/workshop-trucks.webp" : "/textures/vehicles/normalized-portraits.webp";
     if (slot < 0 || !stagingAssetsEnabled || !assetAvailable(atlas)) return <FleetProfile craft={craft}/>;
     return <span className="fleet-portrait" aria-hidden="true" style={{display:"block",position:"relative",overflow:"hidden",aspectRatio:"256 / 150"}}>
       <img alt="" src={assetUrl(atlas)} decoding="async" draggable={false} onError={()=>setFailed(craft.id)}
-        style={{position:"absolute",maxWidth:"none",width:"600%",height:"700%",left:-100*(slot%6)+"%",top:-100*Math.floor(slot/6)+"%"}}/>
+        style={{position:"absolute",maxWidth:"none",width:columns*100+"%",height:rows*100+"%",left:-100*(slot%columns)+"%",top:-100*Math.floor(slot/columns)+"%"}}/>
     </span>;
   }
   return <span className="fleet-portrait" aria-hidden="true">

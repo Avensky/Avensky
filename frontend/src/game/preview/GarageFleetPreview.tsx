@@ -1,3 +1,4 @@
+import truckPreviews from "../../../scripts/staging-truck-previews.json" with { type: "json" };
 import { bajaDetail, isTrophyTruck, trophyFit } from "../../vehicles/tacomaBaja";
 import { suspensionRig } from "./suspensionRig";
 import { observeSuspension, suspensionView } from "./suspensionPreview";
@@ -180,14 +181,15 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const portraitKey=useTrialPaint(display.model, illustrated ? "" : vehicle.id);
   useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
   useEffect(()=>{
-    if(!inspecting || !painted || illustrated || view!=="Exterior" || (!road && vehicle.id!==patrolId)) return;
+    if(!inspecting || !painted || illustrated || view!=="Exterior" || (!road && vehicle.id!==patrolId &&
+        !truckPreviews.some(truck => truck.id === vehicle.id && truck.url === vehicle.url))) return;
     const capture=new AbortController();
     const handle=window.setTimeout(()=>{
       // Keep the static fallback if the device cannot read the render target.
       void capturePatrolPortrait(renderer, display.model, world.environment,vehicle.id,portraitKey,capture.signal).catch(()=>{});
     },420);
     return ()=>{capture.abort();window.clearTimeout(handle);};
-  },[display,illustrated,painted,renderer,vehicle.id,world,road,view,portraitKey,inspecting]);
+  },[display,illustrated,painted,renderer,vehicle.id,world,road,view,portraitKey,inspecting,vehicle.url]);
   useWorkPrint(display.model, illustrated || !inspecting ? "" : vehicle.id, true);
   useLayoutEffect(()=>{
     if(!road || view!=="Engine" || !trialEngine(vehicle.id))return;
