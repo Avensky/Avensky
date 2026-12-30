@@ -78,6 +78,16 @@ export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle })
       : loadInspection(vehicle, controller.signal);
     request.then(result => {
       if (controller.signal.aborted) return disposeVehicleAsset(result);
+      // The turntable owns this new scene. Set its parked attitude before
+      // React measures its bounds or publishes it to preview consumers.
+      if (!illustrated && isElectraGlide(vehicle.id)) {
+        const stand = bindKickstand(result);
+        if (stand) {
+          stand.setProgress(1);
+          result.rotation.set(stand.parked.pitchRad, 0, stand.parked.rollRad);
+          result.position.y = stand.parked.heightM;
+        }
+      }
       owned = result;
       setLoaded({vehicle,illustrated,scene:result});
     }, () => {
@@ -99,14 +109,6 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
 
   const display = useMemo(() => {
     const model = !illustrated && vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene;
-    if (!illustrated && isElectraGlide(vehicle.id)) {
-      const stand = bindKickstand(model);
-      if (stand) {
-        stand.setProgress(1);
-        model.rotation.set(stand.parked.pitchRad, 0, stand.parked.rollRad);
-        model.position.y = stand.parked.heightM;
-      }
-    }
     const archiveSupra = !illustrated && vehicle.id === "stage-supra-1998";
     if (archiveSupra) prepareWorkshopHubs(model, "supra-1998");
     // These centers were measured in scene coordinates alongside the portraits.
