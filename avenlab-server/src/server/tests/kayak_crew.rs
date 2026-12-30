@@ -156,10 +156,10 @@ async fn staging_two_real_marina_players_control_distinct_kayak_seats_and_releas
         send(32, 1.0);
         sim.tick(0.0);
         assert_eq!(sim.physics.vehicles[&guest].throttle, 0.0, "a still-held stroke cannot drive the parked craft");
-        assert!(sim.game.entities[&guest].awaiting_kayak_release);
+        assert!(sim.game.entities[&guest].awaiting_control_release);
         send(33, 0.0);
         sim.tick(0.0);
-        assert!(!sim.game.entities[&guest].awaiting_kayak_release);
+        assert!(!sim.game.entities[&guest].awaiting_control_release);
         send(34, 0.8);
         sim.tick(0.0);
         assert_eq!(sim.physics.vehicles[&guest].throttle, 0.8, "fresh engagement controls the personal craft");

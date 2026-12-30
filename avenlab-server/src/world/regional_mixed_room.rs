@@ -877,6 +877,9 @@ pub(crate) fn recovery_fixture() -> (PhysicsWorld, MixedRoom) {
 }
 
 #[cfg(test)]
+pub(crate) use tests::shoulder_room;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::fs;
@@ -1028,7 +1031,7 @@ mod tests {
         (dir, hex(&manifest), keys)
     }
 
-    fn shoulder_room() -> (PhysicsWorld, MixedRoom) {
+    pub(crate) fn shoulder_room() -> (PhysicsWorld, MixedRoom) {
         let (dir, pin, _) = fixture_road(true, true);
         let (mut w, mut room) = open(&dir, &pin).unwrap();
         fs::remove_dir_all(dir).unwrap();

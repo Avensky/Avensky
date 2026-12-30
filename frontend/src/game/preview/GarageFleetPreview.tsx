@@ -42,6 +42,8 @@ import { prepareHarborRib } from "../../vehicles/harborRibModel";
 import { prepareReviewLampDraw } from "../../vehicles/tools/reviewLampDraw";
 import { VehicleFlags } from "../../store/input/protocol/inputMasks";
 import { prepareTrialSurfaces } from "../../vehicles/tools/trialSurfaces";
+import { BusCabin } from "../../vehicles/bus/BusCabin";
+import { busId } from "../../net/busSnapshot";
 import centers from "./roadCenters.json";
 import { roadMetadata, workshopMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 import { VehicleDragVolume } from "./PreviewTurntable";
@@ -273,6 +275,8 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     <group name="selection-vehicle-glb" userData={{ model:vehicle.id,details,showroomBounds: display.showroomBounds }} scale={display.scale} position={display.offset} dispose={null}>
       {(road && road.kind!=="Motorcycle" || pickup && view==="Rims") && <pointLight position={lamp} intensity={view==="Engine"?8:view==="Rims"?rimPower:cabinPower(vehicle.id)} distance={2.4} color="#fff5ea"/>}
       <primitive object={display.model} />
+      {!illustrated && inspecting && vehicle.id === busId && <BusCabin count={5} driver="preview-driver"
+        riders={[{id:"preview-standing", index:0, standing:true}, {id:"preview-seated", index:1, standing:false}]}/>}
       {!illustrated && (road || vehicle.id === patrolId) && <group ref={lampMount} visible={view === "Exterior"} />}
       <VehicleDragVolume bounds={display.bounds}/>
     </group>

@@ -1,3 +1,4 @@
+import { passengerBus } from "../game/social/busSeat";
 import { useDriverCockpit } from "../vehicles/cockpit/cockpitProjection";
 import { closeBrzFocus, toggleBrzMap } from "../vehicles/cockpit/brzFocus";
 import { activeConstructionVehicle, equipmentBinding, equipmentBindings } from "../vehicles/construction";
@@ -38,7 +39,7 @@ import { useNetworkStore } from "../store/session/networkStore";
 import { useVehicleConfigStore } from "../store/session/vehicleConfigStore";
 import { cockpitStatus, unpackCockpit } from "../store/input/protocol/cockpitMasks";
 import { stepManualGear } from "./drivetrainActions";
-import { activateWaterReturn, cycleDrivingCamera } from "./drivingCamera";
+import { activateBusAction, activateWaterReturn, cycleDrivingCamera } from "./drivingCamera";
 import {
   canDrive,
   canNavigateMenu,
@@ -325,6 +326,16 @@ export function Keyboard() {
           event.preventDefault();
           routeMenuAction(action);
         }
+        return;
+      }
+      if ((event.code === "KeyF" || event.code === "KeyG") && !event.repeat &&
+          !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey &&
+          activateBusAction(event.code === "KeyF" ? "pose" : "leave")) {
+        event.preventDefault();
+        return;
+      }
+      if (event.code !== "Escape" && passengerBus(useNetworkStore.getState())) {
+        release();
         return;
       }
       const mode = hubMode();

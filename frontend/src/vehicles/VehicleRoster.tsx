@@ -189,13 +189,14 @@ export const VehicleRoster = memo(function VehicleRoster() {
       const model = canonicalVehicleId(car.vehicle_id);
       return model === car.vehicle_id ? car : { ...car, vehicle_id: model };
     }), [entities, overrides, mode]);
-  const bowGuests = useMotionView(useShallow(state =>
-    (state.snapshot?.entities ?? []).flatMap(entity => entity.paddle_crew ? [entity.paddle_crew[0]] : [])));
-  const occupiedCars = useMemo(() => lampCars.filter(car => !bowGuests.includes(car.id)
-    && (overlay !== "vehicle_select" || car.id !== local)), [lampCars, bowGuests, overlay, local]);
+  const passengers = useMotionView(useShallow(state =>
+    (state.snapshot?.entities ?? []).flatMap(entity => entity.paddle_crew ? [entity.paddle_crew[0]] :
+      entity.bus_riders?.map(([guest]) => guest) ?? [])));
+  const occupiedCars = useMemo(() => lampCars.filter(car => !passengers.includes(car.id) && car.vehicle_id !== "stage-city-bus"
+    && (overlay !== "vehicle_select" || car.id !== local)), [lampCars, passengers, overlay, local]);
   const transitions = useHubTransitionStore(state => state.transitions);
   const preparing = useHubTransitionStore(state => state.preparing ?? state.awaiting);
-  const transitionCars = entities.filter(entity => supportsHubTransition(entity.vehicle_id) && !bowGuests.includes(entity.id)
+  const transitionCars = entities.filter(entity => supportsHubTransition(entity.vehicle_id) && !passengers.includes(entity.id)
     && (transitions[entity.id] || preparing?.actorId === entity.id));
 
   const driver = lampCars.find(car=>car.id===local);

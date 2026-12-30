@@ -142,6 +142,7 @@ export interface PhysicsEntitySnapshot {
   };
   paddle_stroke?: import("../../net/smallCraftSnapshot").PaddleStroke;
   paddle_crew?: import("../../net/smallCraftSnapshot").PaddleCrew;
+  bus_riders?: import("../../net/busSnapshot").BusSeat[];
   sail_trim?: import("../../net/smallCraftSnapshot").SailTrim;
   /** Relative hitch yaw, pitch and roll in degrees, YXZ. Only on towing trucks. */
   trailer?: [number,number,number];

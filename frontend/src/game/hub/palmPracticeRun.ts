@@ -64,7 +64,7 @@ function instruction(stop: PracticeStop, car: Vehicle, origin: number, holding =
 }
 
 // A local driving drill. Passenger and freight counts illustrate the work
-// cycle. No NPC, dispatch claim, fare or career balance is created here.
+// cycle. Local cabin occupants never reserve a network seat or earn a fare.
 export function practiceRun(vehicle: string, direction: RunDirection) {
   const role = practiceRole(vehicle);
   const fit = fleet.find(row => row.id === vehicle) ?? pickups.find(row => row.id === vehicle);
@@ -97,9 +97,10 @@ export function practiceRun(vehicle: string, direction: RunDirection) {
         const title = `${role} practice · ${stops[next].name} St · ${next+1}/${stops.length}`;
         const task = role === "Bus" && next === stops.length-1 ? "Let riders off" : action;
         const message = prompt ?? `${task} · hold ${Math.ceil(dwell-held)} s`;
-        return { title, message: `${message} · ${counts[next]} ${units}`, done: false };
+        return { title, message: `${message} · ${counts[next]} ${units}`, done: false,
+          passengers: role === "Bus" ? counts[next] : 0 };
       }
     }
-    return { title: `${role} practice complete`, message: `5 stops · ${result}`, done: true };
+    return { title: `${role} practice complete`, message: `5 stops · ${result}`, done: true, passengers: 0 };
   };
 }

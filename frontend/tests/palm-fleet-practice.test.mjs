@@ -74,6 +74,7 @@ test("Supported work vehicles start at the native westbound launch and can compl
         }
         if (i<4) assert.ok(view.title.includes(route[i+1].name),id+" "+view.message);
         else assert.equal(view.done,true);
+        assert.equal(view.passengers,role==="Bus" ? [4,7,5,6,0][i] : 0);
         tick+=900;
       }
       assert.match(view.message,({Bus:/passengers off/,Delivery:/10 parcels/,Collection:/12 bins/,Transport:/3 cars/,
@@ -153,7 +154,12 @@ test("Practice HUD and phone follow the installed vehicle and release state on d
     logLevel:"error",optimizeDeps:{noDiscovery:true,include:[]}});
   const load=path=>vite.ssrLoadModule("/src/"+path);
   const {CareerCourseReceipt,CareerCourseHud}=await load("game/hub/CareerCourseHud.tsx");
+  const {usePracticePassengers}=await load("game/hub/palmPracticeStore.ts");
   const {PalmPracticeControls}=await load("game/hub/PalmPractice.tsx");
+  function Cabin() {
+    const count=usePracticePassengers("me"), other=usePracticePassengers("peer");
+    return h("output",{"data-driver":count,"data-peer":other});
+  }
   const {admittedSurfaces}=await load("reviews/driveFrame.ts");
   const {palmWestInstallations}=await load("world/regionalSurface.ts");
   const {useWorldStore:world}=await load("store/world/worldStore.ts");
@@ -166,7 +172,7 @@ test("Practice HUD and phone follow the installed vehicle and release state on d
   net.setState({room_id:42,playerId:"me",connected:true,snapshot:snapshot(1)});
   const main=document.querySelector("main");
   root=createRoot(main);
-  await act(async()=>root.render(h(Fragment,null,h(CareerCourseReceipt),h(CareerCourseHud),h(PalmPracticeControls))));
+  await act(async()=>root.render(h(Fragment,null,h(CareerCourseReceipt),h(CareerCourseHud),h(PalmPracticeControls),h(Cabin))));
   assert.equal(main.textContent,"");
   admittedSurfaces.set(map,surface);
   await act(async()=>net.setState({snapshot:snapshot(2)}));
@@ -178,7 +184,10 @@ test("Practice HUD and phone follow the installed vehicle and release state on d
     for(let i=1;i<=6;i++) net.setState({snapshot:snapshot(3+i*30)});
   });
   assert.match(main.querySelector("aside").textContent,/16th.*4 aboard/);
+  assert.equal(main.querySelector("output").dataset.driver,"4");
+  assert.equal(main.querySelector("output").dataset.peer,"0");
   await act(async()=>main.querySelector("aside button").click());
+  assert.equal(main.querySelector("output").dataset.driver,"0");
   assert.equal(main.querySelector("aside"),null);
   await act(async()=>[...main.querySelectorAll("button")].find(b=>b.textContent.includes("Eastbound")).click());
   assert.match(main.querySelector("aside").textContent,/9th/);

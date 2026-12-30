@@ -92,6 +92,8 @@ pub struct PhysicsEntitySnapshot<'a> {
     pub driver: Option<&'a crate::alpha::character::DriverAppearance>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub paddle_crew: Option<(&'a str, f32, f32, f32)>,
+    #[serde(skip_serializing_if="Vec::is_empty")]
+    pub bus_riders: Vec<(&'a str, u8, bool)>,
     pub room_id: usize,
     pub team: &'a str,
 
@@ -253,7 +255,7 @@ pub struct EntityState {
     pub body_handle: RigidBodyHandle,
     pub last_packet: Option<InputPacket>,
     pub last_input_tick: u64,
-    pub(crate) awaiting_kayak_release: bool,
+    pub(crate) awaiting_control_release: bool,
 }
 // ============================================================================
 // Player Input
@@ -337,6 +339,13 @@ pub struct InputPacket {
 // ============================================================================
 // Shared Game State
 // ============================================================================
+/// One passenger reserves the same row when moving between its seat and the aisle.
+pub(crate) struct BusRide {
+    pub driver: String,
+    pub slot: u8,
+    pub standing: bool,
+}
+
 pub struct SharedGameState {
     pub(crate) hide_warmup_enemies: bool,
     pub match_state: Option<crate::ctf::CtfView>,
@@ -351,6 +360,8 @@ pub struct SharedGameState {
     pub entities: HashMap<String, EntityState>,
     /// Tandem helm player ID to the real passenger currently in its bow seat.
     pub(crate) kayak_bows: HashMap<String, String>,
+    /// Keyed by passenger. Neither vehicle's identity or body changes.
+    pub(crate) bus_rides: HashMap<String, BusRide>,
 
     /// Spawn manager (rooms / teams / positions)
     pub spawns: SpawnManager,
@@ -382,6 +393,7 @@ impl SharedGameState {
             hub_characters_frame: None,
             entities: HashMap::new(),
             kayak_bows: HashMap::new(),
+            bus_rides: HashMap::new(),
             spawns: SpawnManager::new(10),
             clients: HashMap::new(),
             frame_clients: HashMap::new(),
@@ -437,6 +449,15 @@ impl SharedGameState {
         }
     }
 
+    fn bus_manifest(&self, driver: &str) -> Vec<(&str, u8, bool)> {
+        let mut riders: Vec<_> = self.bus_rides.iter()
+            .filter(|(_, ride)| ride.driver == driver)
+            .map(|(guest, ride)| (guest.as_str(), ride.slot, ride.standing))
+            .collect();
+        riders.sort_unstable_by_key(|r| r.1);
+        riders
+    }
+
     /// Consume cached warm-up packets without applying them at match start.
     pub fn clear_round_inputs(&mut self) {
         for entity in self.entities.values_mut(){entity.last_packet=None;}
@@ -461,7 +482,7 @@ impl SharedGameState {
             body_handle: RigidBodyHandle::invalid(),
             last_packet: None,
             last_input_tick: self.tick,
-            awaiting_kayak_release: false,
+            awaiting_control_release: false,
         };
         self.entities.insert(id.to_string(), ent);
     }
@@ -756,6 +777,7 @@ impl SharedGameState {
                     let [phase, effort, steer] = vehicle.small_craft.front.as_ref()?.stroke();
                     Some((guest.as_str(), phase, effort, steer))
                 }),
+                bus_riders: self.bus_manifest(&ent.id),
                 room_id: ent.room_id,
                 team: ent.team.as_str(),
 

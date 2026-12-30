@@ -1,3 +1,5 @@
+import { prepareBusHero } from "../../vehicles/bus/busHero";
+import type { BusSpot } from "../../vehicles/bus/busLayout";
 import { prepareKayakPaddler, type PaddleStroke } from "./kayakPaddler";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -40,7 +42,7 @@ export type KayakPlayback = {
   occupants: () => 1 | 2;
   stroke: () => PaddleStroke | undefined;
 };
-type Playback = { pullUp?: ReturnType<typeof createHubPullUp>; kayak?: KayakPlayback; actorId: string; readActor: () => HubActor | undefined; readVehicle?: () => RosterEntity | undefined; gesture?: HubGesture };
+type Playback = { bus?: BusSpot; pullUp?: ReturnType<typeof createHubPullUp>; kayak?: KayakPlayback; actorId: string; readActor: () => HubActor | undefined; readVehicle?: () => RosterEntity | undefined; gesture?: HubGesture };
 
 function HeroAsset({ url, onReady }: { url: string; onReady: AssetReady }) {
   const { scene } = useAssetGLTF(url);
@@ -67,7 +69,7 @@ function HeroStatus({ actorId, failed = false }: { actorId: string; failed?: boo
   </group>;
 }
 
-function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicle, gesture, local, kayak }: Playback & { preview: WardrobePreview; canPrepare: boolean; local: boolean }) {
+function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicle, gesture, local, kayak, bus }: Playback & { preview: WardrobePreview; canPrepare: boolean; local: boolean }) {
   const { scene, look, hairSource, garments, garmentBody, corsetScene, corsetSet } = preview;
   const systemMotion = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
   const removedKey = look.removedClothing.join("|");
@@ -94,8 +96,9 @@ function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicl
       let seatedVehicle: RosterEntity["vehicle_id"];
       const focus = new Vector3(), lookDirection = new Vector3(), carRotation = new Quaternion();
       let paddler: ReturnType<typeof prepareKayakPaddler>;
+      let busRider: ReturnType<typeof prepareBusHero>;
       const originalVisibility = model.root.visible;
-      const faceMask = kayak && local ? createDriverViewMask(model.root, model.fittedHair) : undefined;
+      const faceMask = (kayak || bus) && local ? createDriverViewMask(model.root, model.fittedHair) : undefined;
       let switchGrip = 0;
       const head = model.root.getObjectByName("head") ?? model.root;
       const presentation = { pullUp: undefined as PullUpFrame | undefined, feet: [0, 0, 0] as [number, number, number], yaw: 0 };
@@ -114,6 +117,12 @@ function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicl
           if (nextLook.appearance.headwear === "none" && !nextLook.requiresBonnet && model.hat) model.hat.visible = false;
         },
         update(delta: number, actor?: HubActor, gesture?: HubGesture, car?: RosterEntity, frameTime = 0, camera?: Camera) {
+          if (bus) {
+            if (!busRider && model.root.parent) busRider = prepareBusHero(model.root, bus);
+            faceMask?.update(useGameStore.getState().camera === "FIRST_PERSON");
+            model.detachedCorset?.updateShoulders?.();
+            return;
+          }
           if (kayak) {
             const count = kayak.occupants();
             const occupied = kayak.seat === "operator" || count === 2;
@@ -197,12 +206,13 @@ function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicl
         dispose() {
           blink.clear();
           faceMask?.restore();
+          busRider?.stop();
           paddler?.stop();
           if (kayak) model.root.visible = originalVisibility;
           seated?.stop(); transitionPlayback?.stop(); setHubTransitionFocus(actorId); motion?.dispose();
         },
       };
-  }, [model, actorId, local, kayak, pullUp]);
+  }, [model, actorId, local, kayak, bus, pullUp]);
   const resources = useCommittedResource(create);
   const preparing = useHubTransitionStore(s => s.preparing?.actorId === actorId);
   useLayoutEffect(() => {

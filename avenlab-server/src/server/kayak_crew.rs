@@ -57,7 +57,7 @@ impl WorldRuntime {
         self.game.collect_input_packets();
         if let Some(entity) = self.game.entities.get_mut(guest) {
             entity.last_packet = None;
-            entity.awaiting_kayak_release = false;
+            entity.awaiting_control_release = false;
         }
         if let Some(hub) = self.hub.as_mut() { hub.remove(guest); }
         crate::hub::park(&mut self.physics, guest);
@@ -76,7 +76,7 @@ impl WorldRuntime {
         self.game.collect_input_packets();
         if let Some(entity) = self.game.entities.get_mut(&guest) {
             entity.last_packet = None;
-            entity.awaiting_kayak_release = true;
+            entity.awaiting_control_release = true;
         }
     }
 

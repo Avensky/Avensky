@@ -1,3 +1,4 @@
+import { passengerBus } from "../game/social/busSeat";
 import { activeMenuDevice, listenForMenuInput, reportMenuDevice } from "./activeMenuDevice";
 import { createMenuDirections, menuNeutral } from "./menuDirections";
 import { setWalkInput } from "../game/preview/garageWalkInput";
@@ -12,7 +13,7 @@ import {useScoreboardStore} from "../store/hud/scoreboardStore";
 import { setParkingInput, useGarageParking } from "../game/preview/garageParkingStore";
 import {activeBoatPropulsion} from "../vehicles/activeBoatPropulsion";
 import {controllerDrive} from "./controllerDrive";
-import { activateWaterReturn, cycleDrivingCamera } from "./drivingCamera";
+import { activateBusAction, activateWaterReturn, cycleDrivingCamera } from "./drivingCamera";
 import { canControlRecoveryCamera, releaseRecoveryOrbitInput, setRecoveryOrbitInput,
   useRecoveryCameraStore } from "../components/camera/recoveryCamera";
 import {unpackCockpit} from "../store/input/protocol/cockpitMasks";
@@ -410,6 +411,15 @@ export function GameController() {
         return;
       }
       releaseRecoveryOrbitInput(); recoverySession = null; recoveryArmed = false;
+      if (canDrive()) {
+        const riding = passengerBus(useNetworkStore.getState());
+        const acted = edges[0] && activateBusAction("pose");
+        if (riding || acted) {
+          if (riding && !acted && edges[1]) activateBusAction("leave");
+          release();
+          return;
+        }
+      }
       if (!canDrive()) {
         release();
         if (!canNavigateMenu()) {

@@ -809,6 +809,9 @@ impl Server {
         if action == "regional_installation_get" {
             return self.regional_installation(player, &value).await;
         }
+        if action == "staging_bus_ride" {
+            return self.staging_bus_ride(player, &value).await;
+        }
         if action == "regional_trolley_depart" {
             return self.depart_trolley(player, &value).await;
         }
@@ -858,7 +861,7 @@ impl Server {
                 || value.get("vehicle").and_then(Value::as_str) != Some(id) {
                 return Err("Select your current off-road vehicle.".into());
             }
-            if room.hub_walking(player) { return Err("Get back in the driver’s seat.".into()); }
+            if room.hub_walking(player) || room.game.bus_rides.contains_key(player) { return Err("Get back in the driver’s seat.".into()); }
             let requested = value.get("setting").map(|v| serde_json::from_value(v.clone()))
                 .transpose().map_err(|_| "Invalid transfer case setting.")?;
             let setting = room.physics.trail_drive(player, requested)?;
@@ -1189,6 +1192,7 @@ mod career_trials;
 mod team_race;
 mod marina_hauling;
 mod kayak_crew;
+mod bus;
 mod characters;
 mod identity;
 mod staging_sign_in;

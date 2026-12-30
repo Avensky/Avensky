@@ -24,6 +24,11 @@ import { VehicleFlags } from "../store/input/protocol/inputMasks";
 import { useCabinLayout } from "../game/heroes/cabinLayout";
 import { fitCabin } from "../game/preview/cabinMount";
 import { useConnectionView, useMotionView } from "../store/session/networkViews";
+import { useShallow } from "zustand/react/shallow";
+import { BusCabin } from "./bus/BusCabin";
+import { busId } from "../net/busSnapshot";
+import { usePracticePassengers } from "../game/hub/palmPracticeStore";
+import { useHubStore } from "../game/hub/hubStore";
 import { DrivingModel } from "./DrivingModel";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
 import type { StagingTestVehicle } from "./stagingTestVehicles";
@@ -35,6 +40,26 @@ const bucketDirt = new SphereGeometry(1, 12, 6);
 const dirtMaterial = new MeshStandardMaterial({ color: "#785139", roughness: 1 });
 
 type ModelProps = { entityId: string; vehicle: StagingTestVehicle };
+
+function OccupiedBus({ id }: { id: string }) {
+  const count = usePracticePassengers(id);
+  // Subscribe to seat changes without rerendering for every suspension sample.
+  const manifest = useMotionView(useShallow(s =>
+    s.snapshot?.entities.find(e => e.id === id)?.bus_riders?.flat() ?? []));
+  const riders = useMemo(() => {
+    const result = [];
+    for (let i = 0; i < manifest.length; i += 3)
+      result.push({ id: String(manifest[i]), index: Number(manifest[i+1]), standing: manifest[i+2] === true });
+    return result;
+  }, [manifest]);
+  const onFoot = useHubStore(s => Boolean(s.actors[id]));
+  const occupied = useMotionView(s => {
+    const entities = s.snapshot?.entities;
+    return !!entities?.some(e => e.id === id && (e.driver || id === s.playerId || e.bus_riders?.length)) &&
+      !entities.some(e => e.bus_riders?.some(([guest]) => guest === id));
+  });
+  return <BusCabin driver={occupied && !onFoot ? id : null} riders={riders} count={count}/>;
+}
 
 export function StagingTestVehicleModel(props: ModelProps) {
   return <DrivingModel vehicle={props.vehicle}>
@@ -248,6 +273,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
         <group position={fit.position} scale={fit.scale}><primitive object={root}/></group>
       </group> : <primitive object={root}/>}
       {unpoweredBoatPropulsion(vehicle.id) === "paddle" && <KayakOccupants hull={entityId} vehicle={vehicle.id} model={root}/>}
+      {vehicle.id === busId && <OccupiedBus id={entityId}/>}
       {lamps && <primitive object={lamps.mesh}/>}
       <primitive object={steering}/>
     </group>

@@ -1,0 +1,19 @@
+.bus-boarding {
+  position: fixed;
+  z-index: 12;
+  left: 50%;
+  bottom: max(19svh, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94vw;
+  text-align: center;
+  pointer-events: auto;
+  color: var(--app-text, #eff7ff);
+  background: #0b192bea;
+  border-top: 2px solid #c9ac70;
+  padding: .4rem;
+}
+.bus-boarding > span { display: block; font-size: .875rem; }
+.bus-boarding > div { display: flex; gap: .4rem; margin-top: .35rem; }
+.bus-boarding .ww-button { min-height: 44px; background-color: #234464; }
+.bus-boarding .ww-button[aria-disabled="true"] { opacity: .65; }

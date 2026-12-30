@@ -1,6 +1,7 @@
 import { fitTrxCab } from "./trxCab.ts";
 import { mountLicensePlate } from "../cosmetics/licensePlate.ts";
 import { fitTrxWindshield } from "./trxWindshield.ts";
+import { fitBusGlass } from "./busGlass.ts";
 import { cleanPickupGrille } from "./pickupGrille.ts";
 import { cleanPickupTailgate } from "./pickupTailgate.ts";
 import { cleanRallyFinish } from "./rallyFinish.ts";
@@ -422,6 +423,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       mesh.material = next;
     }
     const releaseGlazing = id === "review-sierra-2500-hd-double-cab" ? sierraGlazing(mesh) :
+      id === "stage-city-bus" ? fitBusGlass(mesh) :
       id === "review-w09-trx-recovery" ? fitTrxWindshield(mesh) :
       id === "review-corvette-stingray-harlows" ? torreyOptics(mesh) :
       id === "review-miata-mx5-mx5" ? miataOptics(mesh) :

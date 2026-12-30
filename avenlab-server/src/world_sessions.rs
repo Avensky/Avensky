@@ -273,6 +273,7 @@ impl WorldRuntime {
         self.transport.disconnect(id);
         self.yard.cancel_countdown(id);
         self.clear_kayak_seat(id);
+        self.release_bus_rides(id);
         if let Some(hub) = &mut self.hub { hub.suspend(id); }
         self.harbor_intel.forget_connection(id);
         if let Some(v) = self.physics.vehicles.get(id) { self.physics.drafting.cancel(v.body); }
@@ -314,6 +315,7 @@ impl WorldRuntime {
         self.withdraw_team_racer(id);
         self.club.trials.remove(id);
         self.clear_kayak_seat(id);
+        self.release_bus_rides(id);
         self.leave_parking_tow(id);
         self.leave_transport(id);
         self.yard.remove(id);
@@ -459,14 +461,19 @@ impl WorldRuntime {
                 continue;
             }
             if self.game.kayak_bows.values().any(|bow| bow == &entity.id) { continue; }
-            if entity.awaiting_kayak_release {
-                // A dropped helm may return the guest while their paddle trigger is held.
-                // Require a fresh neutral sample before any of it reaches the parked craft.
+            if self.game.bus_rides.contains_key(&entity.id) {
+                entity.last_packet = None;
+                crate::hub::park(&mut self.physics, &entity.id);
+                continue;
+            }
+            if entity.awaiting_control_release {
+                // A disconnect can return a passenger while a control is still held.
+                // Require a fresh neutral sample before driving the parked vehicle.
                 let neutral = entity.last_packet.take().is_some_and(|packet| {
                     packet.throttle.abs() < 0.02 && packet.steer.abs() < 0.05 &&
                         packet.playerMask & (1 << 5) == 0 && packet.combat.as_ref().is_none_or(|p| !p.fire && !p.ram)
                 });
-                entity.awaiting_kayak_release = !neutral;
+                entity.awaiting_control_release = !neutral;
                 crate::hub::park(&mut self.physics, &entity.id);
                 continue;
             }
@@ -502,7 +509,7 @@ impl WorldRuntime {
         self.regional_before_step();
         self.physics.drafting.inactive.clear();
         for (id, car) in &self.physics.vehicles {
-            if !self.game.clients.contains_key(id) || self.hub_walking(id) {
+            if !self.game.clients.contains_key(id) || self.hub_walking(id) || self.game.bus_rides.contains_key(id) {
                 self.physics.drafting.inactive.insert(car.body);
             }
         }
@@ -516,6 +523,7 @@ impl WorldRuntime {
         }
         self.physics.step(SIMULATION_DT);
         if let Some(live) = &mut self.mixed_live { live.after_step(&mut self.physics); }
+        self.service_bus_rides();
         if let Some(live) = &mut self.strand_live {
             if !live.after_step(&mut self.physics) {
                 return self.game.publish_physics_frame(&self.physics);
