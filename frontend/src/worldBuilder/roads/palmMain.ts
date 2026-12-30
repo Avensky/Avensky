@@ -32,7 +32,7 @@ function profile(z:number) {
   return [fit(1),fit(2)];
 }
 
-export function buildPalmMain(crown:Pt[][]) {
+export function buildPalmMain(crown:Pt[]) {
   if(crown[0][0]!==-8.95 || crown.at(-1)?.[0]!==8.95) throw Error("Missing Palm crown");
   const deck:Pt[][]=[],soil:Pt[][]=[],cut:Pt[]=[],rows:Pt[]=[],route:Pt[]=[];
   // Rightmost lane stays continuous. The extra weaving width at Palm
