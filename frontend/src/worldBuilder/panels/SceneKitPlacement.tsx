@@ -7,7 +7,7 @@ import { WorldButton, WorldGeometryPicture } from "../components/WorldEditorChro
 import type { LayoutObject, V3, WorldLayout } from "../document/layoutDocument";
 import { selectionBounds } from "../document/layoutScopes";
 import { previewSceneKit, reusableSceneGroups, sceneKits, sceneTemplate, SHOPPING_MALL_SCENE_ID } from "../generation/sceneKits";
-import { buildStreetBlock, streetPresets, type StreetRecipe } from "../generation/streetBlock";
+import { buildStreetBlock, streetPresets, streetRecipe, type StreetRecipe } from "../generation/streetBlock";
 import { previewStreetBlock } from "../generation/placeStreetBlock";
 import { StreetBlockControls } from "./StreetBlockControls";
 import { shoppingMallAvailable, shoppingMallDeliveryAvailable, useShoppingMallReady } from "../models/shoppingMallArt";
@@ -37,7 +37,7 @@ function lastStreetChoice() {
   try {
     const value = localStorage.getItem(streetKey);
     if (value) {
-      const restored = streetChoice(JSON.parse(value));
+      const restored = streetChoice(streetRecipe(JSON.parse(value)));
       if (restored.template) return restored;
     }
   } catch { /* Invalid settings and unavailable storage both use the first preset. */ }
@@ -187,7 +187,7 @@ export function SceneKitPlacement({ base, parentId, enter, startStreet = false }
       <strong>{street.template.spaces} parking {street.template.spaces === 1 ? "space" : "spaces"}</strong>
       <span>{+street.template.width.toFixed(2)} m wide · {+street.template.length.toFixed(2)} m total</span>
     </div>}
-    {street && !review && !picking && <StreetBlockControls recipe={street.recipe} valid={!!kit}
+    {street && !review && !picking && <StreetBlockControls recipe={street.recipe} valid={!!kit} yaw={Number(coordinates[3]) || 0}
       change={value => { setChoice(streetChoice(value)); setError(""); }}/>}
     {street?.error && <p className="ww-route-error" role="alert">{street.error}</p>}
     {kit && !(street && (picking || review)) && <>

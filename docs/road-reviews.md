@@ -21,6 +21,8 @@ Run `node frontend/build-palm-blocks.mjs --check` from the repository root with 
 
 Use `intersectionMedians` in `worldBuilder/roads/intersectionMedian.ts` for a divided approach with enough room for a raised bed. Supply longitudinal bounds, junction openings with crosswalk clearance, a pair of lateral limits and a pavement height sampler in metres. Use `pocketFactor` for the approaching paint and the bed edge together. The tool merges overlapping openings and rounds the remaining ends. `plantingSites` reserves sight lines and keeps trunks in wide sections. Palm is the first adapter. A painted centre line on a narrow street needs no bed.
 
+Compare [the left-turn divider at 11th](https://staging.avensky.com/?ib-loop-check#palm-pocket) with [the wider planted median](https://staging.avensky.com/?ib-loop-check#palm-median). On the regular 3+3 section the 6.08 m bed curves down to a bare 0.75 m concrete divider, taken from Saturn. The 3.55 m auxiliary lane opens 47 m from the center with a 13 m taper. At 11th this leaves 21.5 m of queue before the stop line. The entire taper stays free of planting. A panel flag drives both the visible concrete and native firm surface. At Thermal and 16th only westbound has a receiving street for a left turn. The crossing remains open, with no eastbound left or U-turn arrow inferred. Preserve Saturn’s separately fitted double left and the beach fork.
+
 Check **Palm planted median** for spacing from both carriageways, then **Rainbow bus pull-in**, **Bayshore bike connection** and **Beach sidewalk**. The shared collision receipt is `palm_rainbow = 1`. Westbound follows the north curb from I-5 past 9th to the Rainbow pull-in. Eastbound follows the beach branch and southern curb to Saturn. At Rainbow, riders leave the roadway before the bus bay and use a dirt link to the two-way paved trail. The alignment around the marsh, curb dimensions and grades west of 7th are gameplay estimates. Keep the surface connection open if a future bay tunnel is added.
 
 ## Real streets and repeatable builds
@@ -344,7 +346,13 @@ remain legible on plain hardware. A fallback does not verify a pack.
 ### Streets & blocks
 
 In **Build → Streets & blocks**, pick a preset or set 2, 4, 6 or 8 total
-through lanes. Choose the parking on each curb, two bicycle lanes if
+through lanes. Alternatively set 0–4 lanes independently in each direction.
+Forward follows local +Z and rotates with the street. A 90° rotation makes
+forward eastbound. For example, `{"lanes":{"forward":2,"backward":3}}`
+creates two lanes going forward and three coming back using neighborhood
+defaults. Zero on one side makes a one-way street. Cross streets share the
+same count pair. The headings beside the controls show the selected rotation.
+Choose the parking on each curb, two bicycle lanes if
 wanted and an optional 7 m driveway or 18 m bus gap in each parking row.
 Left is local negative X before rotation. Set 1–6 blocks and 40–180 m of
 straight pavement per block. T and four-way junctions add their own length.
@@ -371,3 +379,18 @@ widths and use shared-lane markings where a 1.8 m bicycle lane would
 narrow a traffic lane below 3.25 m. Both Donax trail mouths stay open.
 Regenerate with `node frontend/build-palm-blocks.mjs avenlab-server/src/world`
 and verify with `node frontend/build-palm-blocks.mjs --check`.
+
+### Fitting a surveyed corridor
+
+The Palm build measures all 72 through-lane segments between Saturn and
+9th on the current crown. Each section runs between the existing junctions.
+The freeway and beach split keep their own guides. The median, sidewalk
+returns and lane paths all read the newly built deck in the same pass.
+Keep reviewed and estimated elevations in the corridor source. A new
+elevation does not require re-entering the lane counts or moving props.
+
+For another corridor, pass its ordered longitudinal stations, center
+offsets, heights and crossfalls to `gradedStreet` with the street section.
+Its `paths` method returns each directed lane on the grade with its 3D
+length. The standard editor pieces still use local coordinates. Check each
+site against the existing ground, structures and adjoining directions.

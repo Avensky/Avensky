@@ -123,7 +123,10 @@ function divider(g:Brush,x:number,u:number,z:number,v:number,h:number) {
 }
 // Arrow stem, quarter-circle and caret use the local crown and grade.
 function arrow(g:Brush,x:number,z:number,dir:1|-1,turn=-1,shared=false) {
-  const p=(s:number,d:number)=>pt(x+dir*s,z+dir*d,.05);
+  roadArrow(g,(s,d)=>pt(x+dir*s,z+dir*d,.05),turn,shared);
+}
+
+export function roadArrow(g:Brush,p:(s:number,d:number)=>Pt,turn=-1,shared=false) {
   const end=turn===0 || shared ? 1.4 : .1;
   g.quad(white,p(-2.25,-.15),p(-2.25,.15),p(end,.15),p(end,-.15));
   if(!turn || shared) {

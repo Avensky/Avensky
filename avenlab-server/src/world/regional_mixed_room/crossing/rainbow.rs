@@ -31,6 +31,8 @@ struct Corner {
 struct Medians {
     // X, north elevation and Z, south elevation and Z. The rise is baked in.
     beds: Vec<Vec<[f32; 5]>>,
+    // One material per pair of consecutive stations, shared with the renderer.
+    concrete: Vec<Vec<bool>>,
 }
 
 #[derive(Deserialize)]
@@ -82,6 +84,15 @@ impl Access {
             })
         {
             return Err("invalid Palm median edges".into());
+        }
+        if medians.beds.len() != medians.concrete.len()
+            || medians
+                .beds
+                .iter()
+                .zip(&medians.concrete)
+                .any(|(bed, panels)| bed.len() - 1 != panels.len())
+        {
+            return Err("invalid Palm median materials".into());
         }
         Ok(Self {
             walks,
@@ -164,8 +175,13 @@ impl Access {
                 deck.push([corner.origin, [x, y, z], [a, b, c]]);
             }
         }
-        for bed in self.medians.beds {
-            ribbon(&mut soil, &bed, |[x, a, n, b, s]| [[x, a, n], [x, b, s]]);
+        // The narrow concrete dividers share their edge stations and
+        // triangle diagonals with the planted sections on either side.
+        for (bed, panels) in self.medians.beds.iter().zip(&self.medians.concrete) {
+            for (pair, &concrete) in bed.windows(2).zip(panels) {
+                let faces = if concrete { &mut deck } else { &mut soil };
+                ribbon(faces, pair, |[x, a, n, b, s]| [[x, a, n], [x, b, s]]);
+            }
         }
         // Keep wheels and pedestrians supported without granting a car a
         // road launch, a service stop or the Donax airtime allowance here.
@@ -279,6 +295,20 @@ fn regional_palm_walks_page_across_the_seam_without_granting_road_access() {
     let bed = access.medians.beds.iter().max_by_key(|b| b.len()).unwrap();
     let [x, a, n, b, s] = bed[bed.len() / 2];
     probes.push(([x, (a + b) * 0.5, (n + s) * 0.5], Surface::Dirt as u128));
+    // At 11th Street, test both turn dividers and the return to planting.
+    for (x, surface) in [
+        (4919., Surface::Firm),
+        (4871., Surface::Firm),
+        (4955., Surface::Dirt),
+    ] {
+        let [_, a, n, b, s] = access
+            .medians
+            .beds
+            .iter()
+            .find_map(|bed| at(bed, x))
+            .unwrap();
+        probes.push(([x, (a + b) * 0.5, (n + s) * 0.5], surface as u128));
+    }
     // Probe the beach road and sidewalk, bus turnout, dirt connector and
     // paved bay path. Check each independently of the material below it.
     let r = &access.rainbow;

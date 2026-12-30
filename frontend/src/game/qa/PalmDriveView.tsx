@@ -39,7 +39,7 @@ function staticView(
     return () => loaded.has("palm-station") && (!sector || loaded.has(sector)) && view.ready(...focus);
   if (mode === "rainbow" || mode === "bikeway" || mode === "seacoast")
     return () => loaded.has("palm-rainbow") && (!sector || loaded.has(sector)) && view.ready(...focus);
-  if (mode === "median")
+  if (mode === "median" || mode === "pocket")
     return () => loaded.has("palm-medians") && loaded.has("palm-west") && (!sector || loaded.has(sector)) && view.ready(...focus);
   for (const [x,z] of [focus, [eye[0],eye[2]]]) {
     const key = onPalmDeck(x,z) ? "palm-crossing" : onPalmMain(x,z) ? "palm-main"

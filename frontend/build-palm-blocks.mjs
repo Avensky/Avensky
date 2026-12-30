@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildPalmMedians } from "./src/worldBuilder/roads/palmMedians.ts";
+import { buildPalmMedians, palmGrade } from "./src/worldBuilder/roads/palmMedians.ts";
 import { buildPalmRainbow } from "./src/worldBuilder/roads/palmRainbow.ts";
 import { buildPalmWalks } from "./src/worldBuilder/roads/palmWalks.ts";
 import { buildPalmStreets } from "./src/worldBuilder/roads/palmStreets.ts";
@@ -46,6 +46,13 @@ if(arg==="--streets") {
     palmWalks:buildPalmWalks(west,crossing,loop,streets),
     palmRainbow:buildPalmRainbow(),
   };
+  // Measure each ordinary block on both carriageways. The interchange and
+  // beach split have their own directed guides and are left in place.
+  const {paths}=palmGrade(west);
+  const ninth=west.junctions.find(j=>j.name==="9th");
+  const stops=west.junctions.filter(j=>j.x>=ninth.x);
+  const lanes=stops.slice(1).flatMap((j,i)=>paths(stops[i].x,j.x));
+  assert.ok(lanes.every(l=>Number.isFinite(l.length) && l.length>0));
   if(!check) await mkdir(folder,{recursive:true});
   for(const [name,data] of Object.entries(blocks)) {
     const file=resolve(folder,name+".json");
@@ -55,6 +62,8 @@ if(arg==="--streets") {
       await writeFile(file,(name==="palmWest"?json.replace(/([}\]]),(?=[{\[])/g,"$1,\n"):json)+"\n");
     }
   }
+  console.log(lanes.length,"through-lane segments from Saturn to 9th,",
+    lanes.reduce((sum,l)=>sum+l.length,0).toFixed(1),"lane metres on the current grades");
   console.log(check?"Verified":"Built",west.junctions.length+blocks.palmStation.junctions.length,"Palm junctions, one level crossing,",blocks.palmMedians.beds.length,
     "islands and",blocks.palmWalks.rows.length,"walks plus Rainbow and the beach branch");
 }
