@@ -213,3 +213,39 @@ test("STI badges keep their printed image without the duplicate normal map", () 
   release();
   assert.ok(material.normalMap && root.children.every(mesh => mesh.material === material));
 });
+
+test("only audited grayscale relief maps become height maps, with shared ownership and reversible cleanup", () => {
+  for (const [id, part, label, count, indices, size, depth] of [
+    ["review-wrx-sti-sti", "Tire", "Tire Rubber", 115603, 550350, 1600, .0007],
+    ["review-granvia-hybrid", "luntaiazz", "tire", 550, 2496, 1024, .0007],
+    ["review-granvia-hybrid", "BODY_94", "red_reflector", 44, 120, 1024, .00025],
+  ]) {
+    const root = new Group(), relief = new Texture({ width: size, height: size });
+    const source = new MeshStandardMaterial({ name: label, normalMap: relief, map: new Texture() });
+    const geometry = new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(count * 3), 3));
+    geometry.setIndex(new BufferAttribute(new Uint32Array(indices), 1));
+    const add = (name, material = source) => {
+      const mesh = Object.assign(new Mesh(geometry, material), { name });
+      root.add(mesh);
+      return mesh;
+    };
+    const first = add(part), other = add(part === "BODY_94" ? part : part + "003"), unrelated = add("Other");
+    const changed = add(part, source.clone());
+    changed.material.normalMap = new Texture({ width: 256, height: 256 });
+    const restore = prepareTrialSurfaces(id, root);
+    assert.equal(first.material.bumpMap, relief);
+    assert.equal(first.material.normalMap, null);
+    assert.equal(first.material.bumpScale, depth);
+    assert.equal(first.material.map, source.map);
+    assert.equal(other.material, first.material);
+    assert.equal(unrelated.material, source);
+    assert.equal(changed.material.bumpMap, null);
+    let disposed = 0;
+    first.material.addEventListener("dispose", () => disposed++);
+    restore();
+    assert.equal(disposed, 1);
+    assert.equal(first.material, source);
+    assert.equal(source.normalMap, relief);
+    assert.equal(source.bumpMap, null);
+  }
+});

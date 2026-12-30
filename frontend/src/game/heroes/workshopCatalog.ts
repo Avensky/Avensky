@@ -3,7 +3,7 @@ import { workshopOrder, workshopResults, type CatalogPosition } from "./workshop
 import { HEROES } from "../../store/alpha/alphaStore";
 import { HERO_CONCEPT_TAB, vehicleHeaderTabs } from "../alpha/heroRoleFilters";
 import { vehicleDirectory, type VehicleFilter } from "../alpha/vehicleDirectory";
-import { availableFleet } from "../social/stagingFleet";
+import { availableFleet, showFleetChoice } from "../social/stagingFleet";
 import { stagingTestVehicles } from "../../vehicles/stagingTestVehicles";
 
 // Installed trials come first. Reference models belong only in the garage,
@@ -15,11 +15,13 @@ const baseEntries = vehicleDirectory(HEROES, [
   ...installed,
   ...stagingTestVehicles.filter(vehicle => !hasFleetTrial(vehicle.id)),
 ], trialIds).sort(workshopOrder);
-export let entries=[...baseEntries,...installedPreviews()];
-subscribeFleetFiles(()=>{entries=[...baseEntries,...installedPreviews()];});
+const reviewId = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("vehicle-review");
+const visibleEntries = () => [...baseEntries, ...installedPreviews()].filter(item => showFleetChoice(item.id, reviewId));
+export let entries = visibleEntries();
+subscribeFleetFiles(() => { entries = visibleEntries(); });
 export const WORKSHOP_TABS = [...vehicleHeaderTabs(["all", "cars", "trucks", "air", "sea"]).map(tab =>
   tab.id === "cars" ? { ...tab, label: "ROAD" } : tab.id === "trucks" ? { ...tab, label: "UTILITY" } : tab), HERO_CONCEPT_TAB];
-export const vehicleEntry = (id?: string | null) => entries.find(item => item.id === id);
+export const vehicleEntry = (id?: string | null) => entries.find(item => item.id === id) ?? baseEntries.find(item => item.id === id);
 
 export function initialCatalogPosition(selected?: string | null, category: VehicleFilter = "all"): CatalogPosition {
   const position: CatalogPosition = { mode: "Class", query: "", group: "", access: "", anchor: 0 };

@@ -1,4 +1,4 @@
-import { Mesh, MeshStandardMaterial, Texture, type BufferGeometry, type Object3D } from "three";
+import { Mesh, MeshStandardMaterial, RepeatWrapping, Texture, type BufferGeometry, type Object3D } from "three";
 import type { GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 import { ASSET_ROUTE } from "./assetPaths.ts";
 
@@ -30,7 +30,33 @@ export function miataCoordinates(root: Object3D) {
   return { geometries, primary, extra, bytes, safe };
 }
 
-export function omitUnusedMiataCoordinates(parser: Layout, root: Object3D, release?: string) {
+// Only the shift boot has a second unwrap matching its factory tangent frame.
+// Exchange the attributes on this draw before upload. The other leather parts
+// share its normal map and material and must keep their own coordinates.
+function fitShiftBoot(doc: Layout["json"], root: Object3D) {
+  const name = "RLA_miata_shift_boot_M_RLA_miata_interior_leather_0";
+  const source = doc.meshes[53], p = source?.primitives?.[0];
+  if (source?.name !== name || source.primitives?.length !== 1 || p?.material !== 8 || p.indices !== 302 ||
+      p.attributes?.TEXCOORD_0 !== 300 || p.attributes.TEXCOORD_1 !== 301 || p.attributes.TANGENT !== 298 ||
+      doc.materials[8]?.normalTexture?.index !== 4 || doc.textures[4]?.source !== 4) return;
+  const boot = root.getObjectByName(name);
+  if (!(boot instanceof Mesh) || !(boot.material instanceof MeshStandardMaterial)) return;
+  const material = boot.material, map = material.normalMap;
+  if (material.name !== "RLA_miata_interior_leather" || !map || map.channel !== 0 ||
+      map.wrapS !== RepeatWrapping || map.wrapT !== RepeatWrapping ||
+      Object.values(material).filter(value => value instanceof Texture).length !== 1) return;
+  const g: BufferGeometry = boot.geometry;
+  const uv = g.getAttribute("uv"), grain = g.getAttribute("uv1"), tangent = g.getAttribute("tangent");
+  if (g.index?.count !== 3840 || uv?.count !== 680 || grain?.count !== 680 ||
+      tangent?.count !== 680 || tangent.itemSize !== 4 || tangent.getW(0) !== 1 ||
+      tangent.getX(0) !== Math.fround(-.99983156) ||
+      !uv.array.every(n => n === 0) || grain.getX(0) !== Math.fround(56.4554) ||
+      grain.getY(0) !== Math.fround(132.891) || !grain.array.every(Number.isFinite)) return;
+  g.setAttribute("uv", grain);
+  g.setAttribute("uv1", uv);
+}
+
+export function omitUnusedMiataCoordinates(parser: Layout, root: Object3D, release?: string, stripUnused = true) {
   if (!release) return;
   const path = ASSET_ROUTE + "/" + release + "/models/";
   const packed = parser.options.path === path + "staging-driving/";
@@ -44,6 +70,8 @@ export function omitUnusedMiataCoordinates(parser: Layout, root: Object3D, relea
       view.byteLength !== (packed ? 7956840 : 18014480) || doc.animations?.length || doc.skins?.length) return;
   const { geometries, primary, extra, bytes, safe } = miataCoordinates(root);
   if (!safe || primary !== 147 || geometries.size !== 147 || extra !== 374 || bytes !== 15021552) return;
+  fitShiftBoot(doc, root);
+  if (!stripUnused) return;
   for (const g of geometries) for (const key of Object.keys(g.attributes))
     if (secondary.test(key)) g.deleteAttribute(key);
 }

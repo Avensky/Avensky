@@ -187,7 +187,13 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const characterOpen=page==="character";
  const [role,setRoleState]=useState<WorkshopFilter>("all");
  const catalogFirst=useVehicleBrowsePreview(s=>s.catalogLeft);
- const [fleetChoice,setFleetChoice]=useState<StagingTestVehicle|undefined>(()=>reviewHero && reviewTrial && hasFleetTrial(reviewTrial)?vehicleEntry(reviewTrial)?.craft:undefined);
+ const [fleetChoice,setFleetChoice]=useState<StagingTestVehicle|undefined>(() => {
+   if (!reviewHero || !reviewTrial) return;
+   const entry = vehicleEntry(reviewTrial);
+   // Direct staging reviews can open released display trucks too. Their
+   // reference-only status still blocks the drive action and account edits.
+   if (hasFleetTrial(reviewTrial) || (reviewTrial.startsWith("review-") && entry?.access === "preview")) return entry?.craft;
+ });
  const [launching,setLaunching]=useState(false);
  const [launchError,setLaunchError]=useState("");
  const launchPending=useRef(false);

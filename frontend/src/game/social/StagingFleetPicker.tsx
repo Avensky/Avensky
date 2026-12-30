@@ -9,7 +9,7 @@ import { useMotionView } from "../../store/session/networkViews";
 import { useSocialStore } from "../../store/social/socialStore";
 import { WorldButton } from "../../worldBuilder/components/WorldEditorChrome";
 import { moveWorldFocus, useWorldMenuActions } from "../../worldBuilder/state/worldMenuActions";
-import { availableFleet, availableMarinaPreviews, currentFleetWorld } from "./stagingFleet";
+import { availableFleet, availableMarinaPreviews, currentFleetWorld, showFleetChoice } from "./stagingFleet";
 import { useWorldStore } from "../../store/world/worldStore";
 import { canOpenVehicleSelection } from "../../store/alpha/matchHeroChange";
 import { FlightRunwayFields } from "../../vehicles/FlightRunwayFields";
@@ -39,7 +39,7 @@ export function StagingFleetPicker() {
   const worldId = world?.id;
   const current = useMotionView(state => state.getMe()?.vehicle_id);
   const regional = Boolean(world?.regional_flight);
-  const fleet = availableFleet().filter(craft=>!regional || (craft.motion==="ground" && !siteMachines.has(craft.id)) || isTestAircraft(craft) || craft.id==="stage-harbor-rib");
+  const fleet = availableFleet().filter(craft => showFleetChoice(craft.id)).filter(craft=>!regional || (craft.motion==="ground" && !siteMachines.has(craft.id)) || isTestAircraft(craft) || craft.id==="stage-harbor-rib");
   const map = useWorldStore(s=>s.map);
   const [choice, setChoice] = useState<string>();
   const selected = fleet.find(craft => craft.id === choice)?.id ?? fleet.find(craft => craft.id === current)?.id ?? fleet[0]?.id ?? "";

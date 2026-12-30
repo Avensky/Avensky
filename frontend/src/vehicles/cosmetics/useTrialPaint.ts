@@ -38,7 +38,7 @@ export function useChoice(id:string) {
 
 function usePortraitKey(id:string, key:string, choice:TrialStyle, tone:string) {
   const rally = useWrxRallyChoice(id);
-  const parts = rally.key ? rallyParts.filter(part => rally.choice[part]) : [];
+  const parts = rallyParts.filter(part => rally.choice[part]);
   return JSON.stringify([key,choice.color,choice.finish,tone,...parts]);
 }
 
