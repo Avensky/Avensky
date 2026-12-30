@@ -82,6 +82,41 @@ test("both TRX doors face the reader, retain the stripes and release only owned 
   for (const [m,g] of originals) assert.equal(m.geometry,g);
 });
 
+function checkSurface(geometry) {
+  const f = geometry.index, {position, normal} = geometry.attributes;
+  const point = i => new Vector3().fromBufferAttribute(position, i);
+  const n = i => new Vector3().fromBufferAttribute(normal, i);
+  for (let j = 0; j < f.count; j += 3) {
+    const [a,b,c] = [f.getX(j), f.getX(j+1), f.getX(j+2)];
+    const face = point(b).sub(point(a)).cross(point(c).sub(point(a)));
+    assert.ok(face.dot(n(a).add(n(b)).add(n(c))) > 0, `collapsed or inverted face ${j/3}`);
+  }
+}
+
+function checkPillars(shell, trim) {
+  const pos = shell.geometry.attributes.position, f = shell.geometry.index;
+  const edges = new Set();
+  for (let i = 0; i < f.count; i += 3) for (let j = 0; j < 3; j++) {
+    const a = f.getX(i+j), b = f.getX(i+(j+1)%3);
+    edges.add(Math.min(a,b)*pos.count+Math.max(a,b));
+  }
+  for (const rim of [[17821,7410,7409,7411,7412,7413,7414,7415,17812],
+                     [17796,51,50,52,53,54,55,56,17789]]) {
+    let last;
+    for (const i of rim) {
+      const point = new Vector3().fromBufferAttribute(trim.geometry.attributes.position,i);
+      const matches = [];
+      for (let j = 0; j < pos.count; j++) {
+        if (point.distanceTo(new Vector3().fromBufferAttribute(pos,j)) < 1e-6) matches.push(j);
+      }
+      assert.ok(matches.length, `unmatched pillar vertex ${i}`);
+      if (last) assert.ok(last.some(a => matches.some(b => edges.has(
+        Math.min(a,b)*pos.count+Math.max(a,b)))), `open pillar edge at ${i}`);
+      last = matches;
+    }
+  }
+}
+
 // Run against the private staging model when mounted. Keep the source out of Git.
 const file = process.env.TRX_RECOVERY_GLB;
 test("W09 retained channels, closed-door seams, rear glass, rig clearance and cache lifetime", {skip: !file}, async () => {
@@ -97,6 +132,7 @@ test("W09 retained channels, closed-door seams, rear glass, rig clearance and ca
   scene.updateMatrixWorld(true);
   const originals = new Map();
   scene.traverse(o => { if (o.isMesh) originals.set(o, o.geometry); });
+  const oldBacking = backing.material;
   const originalSkin = body.geometry.attributes.position.array.slice();
   const originalBounds = new Box3().setFromObject(scene, true);
   const ray = new Raycaster();
@@ -111,6 +147,14 @@ test("W09 retained channels, closed-door seams, rear glass, rig clearance and ca
   const restore = fitTrxCab(scene);
   assert.ok(restore);
   const sign = scene.getObjectByName("RAM09_Livery");
+  checkSurface(shell.geometry);
+  checkSurface(backing.geometry);
+  checkPillars(shell, trim);
+  assert.equal(backing.material, trim.material);
+  assert.equal(backing.geometry.attributes.uv.count, backing.geometry.attributes.position.count);
+  for (const y of [1.403,1.849]) {
+    assert.equal(nearest([0,y,-.35],[0,0,1]), backing, "rear glass seal");
+  }
   checkLettering(sign,originals);
   const [white,gold,shadow] = sign.children;
   assert.equal(fitTrxCab(scene), undefined);
@@ -142,6 +186,7 @@ test("W09 retained channels, closed-door seams, rear glass, rig clearance and ca
   shadow.material.addEventListener("dispose", () => disposed++);
   restore(); restore();
   assert.equal(disposed,7);
+  assert.equal(backing.material, oldBacking);
   assert.deepEqual(sign.children, [white,gold]);
   for (const [m,g] of originals) assert.equal(m.geometry,g);
   const x = body.geometry.attributes.position;
