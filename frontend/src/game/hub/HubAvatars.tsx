@@ -61,13 +61,14 @@ export function HubAvatar({ id, pose, appearance, look: authoredLook, gesture, d
     posed.current = true;
   }, -20);
   return <group ref={root} name={`hub-avatar-${id}`}>
-    <HubCharacter pullUp={pullUp} look={look} actorId={id} readActor={readActor} readVehicle={drivingCar ? readVehicle : undefined}
+    <HubCharacter heroOnly={!!drivingCar} pullUp={pullUp} look={look} actorId={id} readActor={readActor} readVehicle={drivingCar ? readVehicle : undefined}
       gesture={gesture} allowLocalAssetFiles={local} />
   </group>;
 }
 
 export function HubAvatars() {
-  const ids = useHubStore(useShallow(s => Object.keys(s.actors)));
+  // While booked, the seat presenter owns the rider, including the local hero lease.
+  const ids = useHubStore(useShallow(s => Object.keys(s.actors).filter(id => s.actors[id].taxi?.stage !== "riding")));
   const preparingId = useHubTransitionStore(s => (s.preparing ?? s.awaiting)?.actorId);
   const cars = useMotionView(useMemo(() => createRosterSelector(), []));
   const preparingCar = preparingId ? cars.find(car => car.id === preparingId) : undefined;
