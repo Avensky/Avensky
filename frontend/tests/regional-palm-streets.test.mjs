@@ -99,3 +99,18 @@ test("Saturn labels use the close local chart and stay off other installations",
   assert.ok(visible(2,true));
   assert.ok(!visible(2,false) && !visible(7,true));
 });
+
+test("The westbound stopping area beyond 9th fits a BRZ at rest without moving either road seam",()=>{
+  const street=plan.links.find(l=>l.name==="Imperial Beach / Coronado");
+  const [x,,z]=plan.routes.coronadoWest.at(-1);
+  assert.equal(x,4521);
+  assert.deepEqual(street.rows[0],[4515.635,15462.16,2.86,5.82,.021]);
+  const [a,b]=street.rows.slice(1,3);
+  assert.equal(a[2],b[2]);
+  for(const row of [a,b]) {
+    assert.equal(row[4],0);
+    assert.ok(Math.abs(row[1]-z)+.83<row[3]);
+  }
+  // Both axles at the guided brake point and through the final settle.
+  assert.ok(a[0]<=x+1.5-1.3 && b[0]>=x+4+1.3);
+});
