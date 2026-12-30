@@ -4,7 +4,7 @@ import { WRX_STI, rallyDonor } from "../../vehicles/cosmetics/wrxRallyChoice";
 import { stagingCraftModels } from "../../vehicles/stagingCraftModels";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import type { SocialView } from "../../store/social/socialStore";
-import { isFleetGround, normalizedRoad, roadMetadata, stagingTestVehicles } from "../../vehicles/stagingTestVehicles";
+import { isFleetGround, normalizedRoad, roadMetadata, stagingTestVehicles, workshopTrucks } from "../../vehicles/stagingTestVehicles";
 
 export function currentStagingMarina(view?: SocialView | null) {
   if (!stagingAssetsEnabled) return undefined;
@@ -20,6 +20,13 @@ export function availableFleet() {
   return stagingAssetsEnabled
     ? [...stagingTestVehicles,...normalizedRoad].filter(craft => !ae86Edition(craft.id) && (craft.motion !== "ground" || isFleetGround(craft)) && assetAvailable(craft.url))
     : [];
+}
+
+// Workshop pickups depart through the garage into the main room.
+// Keep marina, flight and editor selectors on their own inventory.
+export function availableGarageFleet() {
+  if (!stagingAssetsEnabled) return [];
+  return [...availableFleet(), ...workshopTrucks.filter(truck => assetAvailable(truck.url))];
 }
 
 // Keep source IDs, portraits and saved references addressable. Only the

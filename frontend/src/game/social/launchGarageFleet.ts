@@ -11,7 +11,8 @@ import { currentOpenWorld } from "./openWorld";
 import { stagingRoadViewRequested } from "../preview/garageBudget";
 import { installedSnapshot } from "../alpha/preloadGarageDestination";
 import { garageAdmission } from "./garageAdmission";
-import { availableFleet } from "./stagingFleet";
+import { availableGarageFleet } from "./stagingFleet";
+import { workshopMetadata } from "../../vehicles/stagingTestVehicles";
 
 export function enterStagingFleet(map: string) {
   useAlphaStore.getState().chooseMode("sandbox");
@@ -27,6 +28,7 @@ export function garageTrialWorld(view: SocialView | null | undefined, id?: strin
     const main = currentOpenWorld(view);
     return main?.regional_work_fleet && main.id === view.main_world_id ? main : undefined;
   }
+  if (id && workshopMetadata.has(id)) return undefined;
   return view?.worlds?.find(item => item.staging_marina);
 }
 
@@ -38,7 +40,7 @@ export async function launchGarageFleet(id: string, current: () => boolean) {
   if (regional && stagingRoadViewRequested())
     throw new Error("Work vehicles need the 3D garage. Reopen it with WebGL enabled to drive on Palm Avenue.");
   const timeout = regional ? 30_000 : undefined;
-  if (!availableFleet().some(craft => craft.id === id)) throw new Error("This model is unavailable in this release.");
+  if (!availableGarageFleet().some(craft => craft.id === id)) throw new Error("This model is unavailable in this release.");
   const generation = socialConnectionGeneration();
   const active = () => {
     const profile = useSocialStore.getState().view?.profile;

@@ -1,4 +1,6 @@
 import portraits from "./roadPortraitIds.json" with {type:"json"};
+import workshopModels from "../../scripts/staging-truck-previews.json" with { type: "json" };
+import workshopProfiles from "../../../avenlab-server/src/assets/workshop-trucks.json" with { type: "json" };
 import roadProfiles from "../../../avenlab-server/src/assets/normalized-road.json" with { type: "json" };
 import {roadCatalog as normalized} from "./roadCatalog.ts";
 import definitions from "../../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
@@ -39,7 +41,18 @@ export const normalizedRoad: StagingTestVehicle[] = normalized.map(row => {
   return {...fit, motion:"ground" as const, label:row.label, url:row.url, wheels:[], transform:undefined};
 }).sort((a,b)=>a.label.localeCompare(b.label,"en",{numeric:true}));
 export const roadMetadata = new Map(normalized.map(row=>[row.id,{...row,index:portraits.indexOf(row.id)}]));
-const byId = new Map([...stagingTestVehicles,...normalizedRoad].map(vehicle => [vehicle.id, vehicle]));
+// Only measured chassis have network identities. Other workshop builds
+// stay on the turntable, even when the entire model pack is installed.
+export const workshopMetadata = new Map(workshopProfiles.map(fit => {
+  const model = workshopModels.find(row => row.id === fit.id);
+  if (!model) throw new Error("Missing workshop model " + fit.id);
+  return [fit.id, model] as const;
+}));
+export const workshopTrucks: StagingTestVehicle[] = workshopProfiles.map(fit => {
+  const { label, url } = workshopMetadata.get(fit.id)!;
+  return { ...fit, motion: "ground", label, url, wheels: [], transform: undefined };
+});
+const byId = new Map([...stagingTestVehicles,...normalizedRoad,...workshopTrucks].map(vehicle => [vehicle.id, vehicle]));
 export const stagingTestVehicle = (id?: string | null) => id ? byId.get(id) : undefined;
 export const isTestAircraft = (vehicle?: StagingTestVehicle) =>
   vehicle?.motion === "plane" || vehicle?.motion === "helicopter" || vehicle?.motion === "drone";

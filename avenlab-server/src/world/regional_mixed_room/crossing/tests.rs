@@ -192,6 +192,7 @@ fn regional_palm_avenue_wheel_support() {
             live.after_step(&mut w);
         }
         assert_eq!(paved_wheels(&w,w.vehicles["operator"].config,*w.bodies[h].position()),4);
+        super::super::work_fleet::assert_drive_and_stop(&mut live, &mut w, "operator", &model);
         w.despawn_vehicle_for_player("operator");
     }
     let mut sample = |[x,hint,z]: Vertex, [dx,dz]: [f32; 2]| {

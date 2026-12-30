@@ -50,6 +50,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       __STAGING_ASSET_RELEASE__: JSON.stringify({id:"fixture",paths:{"/models/vehicles/flying/drones/hornet-quadcopter/model.glb":true,
       "/models/staging-evaluation/vehicles/traffic/city-bus.glb":true,
       "/models/staging-evaluation/vehicles/traffic/medium-truck.glb":true,
+      "/models/staging-detail/trucks/tacoma-single-cab.glb":true,
       "/models/vehicles/land/sports-cars/supra-1998/model.glb":true}}) },
     cacheDir: cache, optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, hmr: false, ws: false } });
@@ -123,6 +124,12 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     social.setState({view});
     const reply = (request,data) => receiveSocialResult({request_id:request.request_id,ok:true,data});
     assert.equal(garageTrialWorld(view,"stage-tatra-815"),marina);
+    const pickup = "review-tacoma-single-cab";
+    assert.equal(garageTrialWorld({...view,regional_world_id:null},pickup),undefined);
+    assert.equal(garageTrialWorld({...view,worlds:[marina,{...main,regional_work_fleet:false}]},pickup),undefined);
+    assert.equal(garageTrialWorld({...view,main_world_id:29},pickup),undefined);
+    await assert.rejects(launchGarageFleet("review-strand-rescue-08",()=>true),/unavailable/);
+    await assert.rejects(launchGarageFleet("review-w09-wrecker",()=>true),/unavailable/);
     assert.equal(garageTrialWorld({...view,main_world_id:29},"stage-city-bus"),undefined);
     assert.equal(garageTrialWorld({...view,worlds:[marina,{...main,regional_work_fleet:false}]},"stage-city-bus"),undefined);
     await assert.rejects(launchGarageFleet("review-unreleased-truck",()=>true),/unavailable/);
@@ -131,7 +138,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       await assert.rejects(launchGarageFleet("stage-city-bus",()=>true),/WebGL/);
       assert.equal(socket.sent.length,0);
     } finally { delete globalThis.location; }
-    for (const vehicle of ["stage-city-bus","stage-medium-truck"]) {
+    for (const vehicle of ["stage-city-bus",pickup,"stage-medium-truck"]) {
       worldState.setState({map:null});
       network.setState({room_id:marina.id});
       const launch = launchGarageFleet(vehicle,()=>true);
@@ -146,7 +153,8 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       assert.deepEqual([request.action,request.vehicle,request.world_id,request.garage_departure],
         ["staging_fleet_select",vehicle,main.id,join.garage_departure]);
       for (const field of ["nitrous_bottle","suspension","runway_id"]) assert.ok(!(field in request));
-      if (vehicle === "stage-city-bus") {
+      const accepted = vehicle !== "stage-medium-truck";
+      if (accepted) {
         reply(request,{world_id:main.id,vehicle});
         await launch;
       } else {
@@ -154,7 +162,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
         await assert.rejects(launch,/Occupied/);
       }
       const finish = await nextRequest();
-      assert.deepEqual([finish.action,finish.world_id,finish.entered],["garage_departure_finish",main.id,vehicle === "stage-city-bus"]);
+      assert.deepEqual([finish.action,finish.world_id,finish.entered],["garage_departure_finish",main.id,accepted]);
       reply(finish,{});
       assert.equal(loadouts.getState().defaultHero,"sierra");
     }

@@ -780,25 +780,33 @@ async fn regional_work_fleet_rejects_stale_garage_unsupported_models_and_overrid
         id
     };
     s.handle(&driver, json!({"action":"world_join","world_id":entry,"garage_departure":"work-1"})).await.unwrap();
-    let request = json!({"type":"social_request","action":"staging_fleet_select","request_id":"social-1",
-        "world_id":entry,"vehicle":"stage-city-bus","garage_departure":"work-1"});
+    let request = |id: &str| json!({"type":"social_request","action":"staging_fleet_select","request_id":"social-1",
+        "world_id":entry,"vehicle":id,"garage_departure":"work-1"});
+    let models = || std::iter::once("stage-city-bus").chain(crate::vehicle_setup::workshop_truck_ids());
     let denied = "Choose a stock work vehicle from your signed-in Garage.";
-    assert_eq!(s.handle(&driver, request.clone()).await.unwrap_err(), denied);
+    for id in models() {
+        assert_eq!(s.handle(&driver, request(id)).await.unwrap_err(), denied, "{id}");
+    }
     s.connections.lock().await.get_mut(&driver).unwrap().staging_session = Some("fixture".into());
     let original = tokio::fs::read(&s.path).await.unwrap();
-    for (field, value) in [
-        ("vehicle", json!("stage-semi-truck-white-trailer")), ("vehicle", json!("stage-tatra-815")),
-        ("garage_departure", json!("stale")), ("garage_departure", Value::Null),
-        ("position", json!([4, 1, 4])), ("nitrous_bottle", json!(true)),
-        ("suspension", json!({})), ("runway_id", json!("regional-runway-san")),
-    ] {
-        let mut bad = request.clone();
-        bad[field] = value;
-        assert_eq!(s.handle(&driver, bad).await.unwrap_err(), denied, "{field}");
-    }
     let runtime = s.runtime(&driver).await.unwrap();
-    if runtime.lock().await.mixed_live.is_none() {
-        assert_eq!(s.handle(&driver, request).await.unwrap_err(), "Enter the current Palm Avenue installation first.");
+    for id in ["stage-semi-truck-white-trailer", "stage-tatra-815", "review-w09-wrecker", "review-w09-trx-recovery"] {
+        assert_eq!(s.handle(&driver, request(id)).await.unwrap_err(), denied, "{id}");
+    }
+    for id in models() {
+        for (field, value) in [
+            ("garage_departure", json!("stale")), ("garage_departure", Value::Null),
+            ("position", json!([4, 1, 4])), ("nitrous_bottle", json!(true)),
+            ("suspension", json!({})), ("runway_id", json!("regional-runway-san")),
+        ] {
+            let mut bad = request(id);
+            bad[field] = value;
+            assert_eq!(s.handle(&driver, bad).await.unwrap_err(), denied, "{id} {field}");
+        }
+        if runtime.lock().await.mixed_live.is_none() {
+            assert_eq!(s.handle(&driver, request(id)).await.unwrap_err(),
+                "Enter the current Palm Avenue installation first.", "{id}");
+        }
     }
     assert!(runtime.lock().await.physics.vehicles.is_empty());
     assert_eq!(tokio::fs::read(&s.path).await.unwrap(), original);

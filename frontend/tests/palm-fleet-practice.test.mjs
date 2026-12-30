@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fleet from "../../avenlab-server/src/assets/staging-test-vehicles.json" with {type:"json"};
+import pickups from "../../avenlab-server/src/assets/workshop-trucks.json" with {type:"json"};
 import approved from "../../avenlab-server/src/assets/regional-work-fleet.json" with {type:"json"};
 import west from "../../avenlab-server/src/world/palmWest.json" with {type:"json"};
 import {nearStart, practiceRole, practiceStops, practiceRun} from "../src/game/hub/palmPracticeRun.ts";
@@ -10,7 +11,7 @@ import {onPalmWest,palmWest} from "../src/world/palmWest.ts";
 
 const bus = "stage-city-bus";
 function parked(vehicle_id, stop) {
-  const fit = fleet.find(row=>row.id===vehicle_id);
+  const fit = [...fleet,...pickups].find(row=>row.id===vehicle_id);
   const {x,y,z,direction:d} = stop;
   const wheels = [[fit.frontAxle,fit.frontTrack],[fit.rearAxle,fit.rearTrack]].flatMap(([axle,track]) =>
     [-1,1].map(side => ({
@@ -42,6 +43,10 @@ test("Palm has distinct signed bus and loading zones past each junction, clear o
 test("Supported work vehicles start at the native westbound launch and can complete five stops both ways",()=>{
   assert.equal(practiceRole("brz"),undefined);
   assert.equal(practiceRole("stage-forklift"),undefined);
+  assert.equal(practiceRole("review-w09-trx-recovery"),undefined);
+  assert.equal(practiceRole("review-tacoma-single-cab"),"Delivery");
+  assert.equal(practiceRole("review-tacoma-baja-sprint"),"Courier");
+  assert.equal(practiceRole("review-strand-rescue-08"),"Rescue");
   assert.throws(()=>practiceRun("stage-tatra-815","west"));
   for (const id of approved) {
     const role = practiceRole(id);
@@ -68,7 +73,8 @@ test("Supported work vehicles start at the native westbound launch and can compl
         else assert.equal(view.done,true);
         tick+=900;
       }
-      assert.match(view.message,({Bus:/passengers off/,Delivery:/10 parcels/,Collection:/12 bins/,Transport:/3 cars/,Freight:/8 pallets/,Utility:/5 poles/})[role]);
+      assert.match(view.message,({Bus:/passengers off/,Delivery:/10 parcels/,Collection:/12 bins/,Transport:/3 cars/,
+        Freight:/8 pallets/,Utility:/5 poles/,Courier:/6 parts/,Rescue:/5 rescue kits/})[role]);
       assert.deepEqual(run(parked(id,route[0]),{tick:tick+2}),view);
     }
   }

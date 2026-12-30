@@ -42,7 +42,7 @@ import { prepareReviewLampDraw } from "../../vehicles/tools/reviewLampDraw";
 import { VehicleFlags } from "../../store/input/protocol/inputMasks";
 import { prepareTrialSurfaces } from "../../vehicles/tools/trialSurfaces";
 import centers from "./roadCenters.json";
-import { roadMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
+import { roadMetadata, workshopMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 import { VehicleDragVolume } from "./PreviewTurntable";
 
 async function loadInspection(vehicle: StagingTestVehicle, signal: AbortSignal) {
@@ -114,6 +114,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     return { model, scale, offset, bounds, showroomBounds, archiveSupra, trophy };
   }, [scene, vehicle.id, illustrated]);
   const road=roadMetadata.get(vehicle.id);
+  const pickup=workshopMetadata.has(vehicle.id);
   const view=useVehicleBrowsePreview(s=>s.inspecting?s.inspectionView:"Exterior");
   const cabin=useRef({value:0});
   useLayoutEffect(()=>{
@@ -186,18 +187,24 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     };
   }, [display, hologram, illustrated, vehicle, road, cabin]);
   const details=useMemo(()=>{
-    if((!road && !display.archiveSupra) || vehicle.motion!=="ground")return;
+    if((!road && !pickup && !display.archiveSupra) || vehicle.motion!=="ground")return;
     const views=vehicleDetailViews(display.bounds,display.bounds,vehicle.id);
     const shot=views.wheel;
     if(shot){
       const fit = display.trophy ? trophyFit : vehicle;
       shot.at.set(-fit.frontTrack/2,fit.wheelRadius,fit.frontAxle);
+      // The parked pickup keeps its original sockets before the driving
+      // rig centers the chassis around the physics origin.
+      if (pickup) {
+        const socket = display.model.getObjectByName("Tire_Empty_Front_Right");
+        if (socket?.parent === display.model) shot.at.copy(socket.position);
+      }
       shot.eye.copy(shot.at).add(new Vector3(-2,.2,.48));
       shot.rise=fit.wheelRadius*3.1;
       shot.span=fit.wheelRadius*4;
     }
     return views;
-  },[display,road,vehicle]);
+  },[display,road,pickup,vehicle]);
   const inspecting = useVehicleBrowsePreview(s=>s.inspecting);
   const portraitKey=useTrialPaint(display.model, illustrated ? "" : vehicle.id);
   useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
@@ -261,7 +268,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   if(view==="Rims" && details?.wheel)lamp.copy(details.wheel.at).add(new Vector3(-.9,.45,.18));
   return <group rotation-y={vehicle.id === "stage-rescue-helicopter" ? -Math.PI / 2 : 0}>
     <group name="selection-vehicle-glb" userData={{ model:vehicle.id,details,showroomBounds: display.showroomBounds }} scale={display.scale} position={display.offset} dispose={null}>
-      {road && road.kind!=="Motorcycle" && <pointLight position={lamp} intensity={view==="Engine"?8:view==="Rims"?rimPower:cabinPower(vehicle.id)} distance={2.4} color="#fff5ea"/>}
+      {(road && road.kind!=="Motorcycle" || pickup && view==="Rims") && <pointLight position={lamp} intensity={view==="Engine"?8:view==="Rims"?rimPower:cabinPower(vehicle.id)} distance={2.4} color="#fff5ea"/>}
       <primitive object={display.model} />
       {!illustrated && road && <group ref={lampMount} visible={view === "Exterior"} />}
       <VehicleDragVolume bounds={display.bounds}/>

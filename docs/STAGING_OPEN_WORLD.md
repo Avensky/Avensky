@@ -16,8 +16,11 @@ collision, buildings, road width, piers or the public underwater connection.
 
 ### Palm Avenue bus and truck practice
 
-In **Garage → Vehicle**, choose the City Bus, Garbage Truck, Dry Van Semi,
-Auto Transporter, Bucket Truck, Box Truck or Van. Select **Drive on Palm Ave**. The
+In **Garage → Vehicle → Utility**, choose the City Bus, Garbage Truck, Dry Van Semi,
+Auto Transporter, Bucket Truck, Box Truck or Van. **Work pickups** adds three
+stock trials on private staging. The Single Cab carries parcels, Baja Sprint
+carries parts and Strand Rescue 08 restocks rescue kits. The Red Wrecker
+and TRX Recovery remain inspection models. Select **Drive on Palm Ave**. The
 button requires the server to offer the work fleet in the shared San
 Diego–Baja room. Wait for the westbound lane to clear if another driver
 occupies the departure area.

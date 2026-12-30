@@ -43,7 +43,7 @@ import {UI_THEMES} from "../../theme/catalog";
 import {usePreferencesStore} from "../../store/preferences/preferencesStore";
 import { useCabinLayout, setCabinLayout } from "./cabinLayout";
 import {garageTrialWorld,launchGarageFleet} from "../social/launchGarageFleet";
-import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
+import { workshopMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 import { ACCESS_LABELS, type VehicleFilter, type VehicleEntry } from "../alpha/vehicleDirectory";
 import { usePreviewZoom } from "../preview/previewZoomStore";
 import { VehicleBrowser } from "./VehicleBrowser";
@@ -205,7 +205,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const trial=page==="heroes"&&role!=="concepts"?fleetChoice:undefined;
  const trialWorld=useSocialStore(s=>garageTrialWorld(s.view,trial?.id));
  const trialBottle = useCabinLayout(s => !!trial && s[trial.id] === "bottle");
- const referenceOnly=Boolean(trial&&!hasFleetTrial(trial.id));
+ const referenceOnly=Boolean(trial&&(!hasFleetTrial(trial.id)||(!trialWorld&&workshopMetadata.has(trial.id))));
  const selectedEntry=vehicleEntry(trial?.id??hero);
  const builds=workshopBuilds(selectedEntry?.id);
  const stock=selectedEntry?.hero?getVehicleStockPerformance(selectedEntry.hero.vehicle):undefined;

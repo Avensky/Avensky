@@ -1,6 +1,6 @@
 # Garage fleet trials
 
-On private staging, open **Garage → Vehicle**. **Trucks** shows the Sierra and six work trucks. Choose a work truck and select **Drive at marina** to launch on supported ground. Sierra uses its existing garage and career options. **Air** offers both AH-64 variants, the Hornet Quadcopter and the Granad BA1000T. Select an aircraft and use **Fly at marina**. The trial keeps the player's saved main vehicle.
+On private staging, open **Garage → Vehicle → Utility**. Choose an eligible work vehicle and select **Drive on Palm Ave** for [bus and truck practice](STAGING_OPEN_WORLD.md#palm-avenue-bus-and-truck-practice). **Work pickups** includes the Single Cab, Baja Sprint and Strand Rescue 08. These three require the installed main world. Other trials with a marina launch show **Drive at marina**. Sierra retains its garage and career options under **Road**. **Air** offers both AH-64 variants, the Hornet Quadcopter and the Granad BA1000T. Select an aircraft and use **Fly at marina**. The trial keeps the player’s saved main vehicle.
 
 Alternatively, use **Social → Worlds → Harbor Flight & Marina → Enter Marina**. **Pause → Fleet** switches among six work trucks, two drones, two helicopters, three planes, and nine boats and ships. The server checks the requested road spawn, helipad, runway or berth. One player can use the saved test world at a time.
 

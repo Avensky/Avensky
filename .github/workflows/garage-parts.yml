@@ -8,6 +8,14 @@ on:
       - "frontend/scripts/pending-fleet.json"
       - "frontend/tests/fixtures/headlight-toggle.html"
       - "frontend/tests/normalized-fleet.test.mjs"
+      - "frontend/tests/workshop-wheels.test.mjs"
+      - "frontend/tests/work-truck-hubs.test.mjs"
+      - "frontend/tests/palm-fleet-practice.test.mjs"
+      - "frontend/src/game/hub/palmPracticeRun.ts"
+      - "frontend/scripts/staging-truck-previews.json"
+      - "avenlab-server/src/assets/workshop-trucks.json"
+      - "avenlab-server/src/assets/regional-work-fleet.json"
+      - "avenlab-server/src/world/regional_mixed_room/work_fleet.rs"
       - "frontend/tests/trial-surfaces.test.mjs"
       - "frontend/src/vehicles/CoastExterior.tsx"
       - "frontend/src/vehicles/coastInstalled.ts"
@@ -148,6 +156,7 @@ jobs:
         run: |
           set -o pipefail
           node --test --test-concurrency=1 tests/normalized-fleet.test.mjs tests/trial-surfaces.test.mjs tests/garage-bay-travel.test.mjs tests/naval-marina-fleet.test.mjs
+          node --test --test-concurrency=1 tests/workshop-wheels.test.mjs tests/work-truck-hubs.test.mjs tests/palm-fleet-practice.test.mjs
           node scripts/audit-wheel-clearance.mjs
           node scripts/benchmark-fitted-wheels.mjs --check | tee wheel-cost.txt
           npm install --prefix "$RUNNER_TEMP/fleet-bench" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
@@ -202,6 +211,7 @@ jobs:
       - name: Verify road damage, panel paint and account round trips
         run: |
           cargo test --locked --manifest-path avenlab-server/Cargo.toml -- \
+            regional_work_fleet trucks_stay_upright_over_one_sided_bumps \
             coast_ vehicle_tuning:: powertrain::thermal_recovery_tests:: staging_test_vehicles_accelerate marina_accepts_ground_fleet road_hulls:: road_damage:: roadside:: rollover:: rescue::tests::righting a_scraping_chassis actual_front_guard_survives drift_pad_streamed_sr905 road_hull_recovery road_part authored_bays_service sandbox_service rapier_wall_impact \
             bottomed_road_fleet road_trial_floors garage_matches_resolved_chassis marina_forklift impact_guard_still_settles vehicle_changes_keep_owner every_config_spawns \
             staging_shelter_island_rib_casts_off_and_returns_to_supported_road staging_regional_road_trials \

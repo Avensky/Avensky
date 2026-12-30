@@ -36,6 +36,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
       '/models/staging-roster/zbl-excavator-rig.glb':true,
       '/models/vehicles/land/sports-cars/supra-1998/model.glb':true,
       '/models/staging-evaluation/vehicles/traffic/garbage-truck.glb':true,
+      '/models/staging-detail/trucks/strand-rescue-08.glb':true,
     };
     vite=await createServer({appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-vehicle-browse-ui',
       define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id:'garage-fleet-fixture',paths})},
@@ -236,7 +237,11 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(document.querySelector('[data-fleet-launch]').disabled, true);
     assert.match(document.querySelector('.vehicle-identity').textContent, /Preview only.*Scale study/);
     assert.ok(document.querySelector('[data-hero=tank]'),'tracked vehicles stay available beside work trucks');
-    assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft),['stage-garbage-truck','stage-zbl-excavator']);
+    assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft),
+      ['stage-garbage-truck','stage-zbl-excavator','review-strand-rescue-08']);
+    await click('[data-fleet-craft="review-strand-rescue-08"]');
+    assert.equal(document.querySelector('[data-fleet-launch]').disabled,true);
+    assert.match(document.querySelector('[data-fleet-launch]').textContent,/Preview only/);
     await click('[data-fleet-craft="stage-garbage-truck"]');
     assert.equal(document.querySelector('[data-fleet-launch]').textContent.includes('Drive at marina'),true);
     const palm = {id:33,map:'binational_practice',mode:null,listed:true,locked:false,regional_work_fleet:true};
@@ -245,6 +250,13 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.match(document.querySelector('[data-fleet-launch]').textContent,/Drive on Palm Ave/);
     assert.equal(document.querySelector('[data-fleet-launch]').disabled,false);
     assert.equal(document.querySelector('[data-trunk-nitrous]'),null,'the work route uses the stock chassis');
+    await click('[data-fleet-craft="review-strand-rescue-08"]');
+    assert.equal(browse.getState().fleetVehicle.id,'review-strand-rescue-08');
+    assert.equal(browse.getState().fleetIllustration,false);
+    assert.match(document.querySelector('[data-fleet-launch]').textContent,/Drive on Palm Ave/);
+    assert.equal(document.querySelector('[data-fleet-launch]').disabled,false);
+    assert.equal(document.querySelector('[data-trunk-nitrous]'),null);
+    assert.equal(loadouts.getState().defaultHero,'brz');
     await click('#hero-workshop-role-tab-air');
     assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft).sort(),
       ['hornet-quadcopter','stage-ah-64','stage-southwest-737'],'all installed aircraft types appear');
