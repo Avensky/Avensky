@@ -1,4 +1,4 @@
-"""Private 2K Ninja driving export. Keep the full model in the garage."""
+"""Derive both private Ninja models. Each manual publish pins one exact output."""
 from pathlib import Path
 import json
 import os
@@ -41,11 +41,11 @@ def policy(target):
     return {"Version": "2012-10-17", "Statement": rules}
 
 
-def finish(client, target, data, report):
+def finish(client, target, data, report, edge=2048):
     sha = digest(data)
     length = len(data)
     require(report == dict(source=SOURCE, sha256=sha, size=length, geometry=GEOMETRY,
-                           maps=13, edge=2048, blended=2), "receipt mismatch")
+                           maps=13, edge=edge, blended=1), "receipt mismatch")
     require(18151720 < length < SIZE, "invalid file length")
     if target is not None:
         require(target == (sha, length) and sha != SOURCE, "dry-run pin changed")
@@ -54,7 +54,7 @@ def finish(client, target, data, report):
                           ACL="bucket-owner-full-control", ServerSideEncryption="AES256",
                           ContentType="model/gltf-binary", ChecksumAlgorithm="SHA256",
                           ChecksumSHA256=checksum(sha), Metadata={"sha256": sha, "derived-from": SOURCE,
-                          "derivation": "ninja-drive-linear-2k-v1", "geometry-sha256": GEOMETRY})
+                          "derivation": f"ninja-opaque-1003-{edge}-v2", "geometry-sha256": GEOMETRY})
         h = client.head_object(Bucket=BUCKET, Key=key, ChecksumMode="ENABLED")
         require(h.get("ContentLength") == length and h.get("ChecksumSHA256") == checksum(sha)
                 and h.get("Metadata", {}).get("derived-from") == SOURCE
@@ -68,16 +68,23 @@ def run(target):
     client = boto3.client("s3", region_name="us-west-2")
     with tempfile.TemporaryDirectory(prefix="fleet-2k-", dir=os.environ.get("RUNNER_TEMP")) as scratch:
         src = Path(scratch) / "in.glb"
-        dst = Path(scratch) / "out.glb"
         stream_verified(client, SOURCE_KEY, SIZE, SOURCE, src)
         print("Verified approved full-resolution input.", flush=True)
-        # Isolate image decoding from the credentials and checkout imports.
-        child = subprocess.run([sys.executable, "-I", str(ROOT / "scripts/assets/ninja_drive_maps.py"),
-                                str(src), str(dst)], env={"LANG": "C.UTF-8", "OPENBLAS_NUM_THREADS": "1"},
-                               cwd=scratch, capture_output=True, timeout=360, text=True)
-        require(child.returncode == 0, "conversion failed")
-        print("Verified original geometry, bindings, 13 PNG round trips and both blended surfaces.", flush=True)
-        return finish(client, target, dst.read_bytes(), json.loads(child.stdout))
+        receipts = []
+        for edge in (4096, 2048):
+            dst = Path(scratch) / f"out-{edge}.glb"
+            # Isolate image decoding from the credentials and checkout imports.
+            child = subprocess.run([sys.executable, "-I", str(ROOT / "scripts/assets/ninja_drive_maps.py"),
+                                    str(src), str(dst), str(edge)], env={"LANG": "C.UTF-8", "OPENBLAS_NUM_THREADS": "1"},
+                                   cwd=scratch, capture_output=True, timeout=360, text=True)
+            require(child.returncode == 0, "conversion failed")
+            if target and dst.stat().st_size != target[1]:
+                continue
+            receipts.append(finish(client, target, dst.read_bytes(), json.loads(child.stdout), edge))
+            if target:
+                break
+        require(len(receipts) == (1 if target else 2), "unexpected output count")
+        return receipts
 
 
 if __name__ == "__main__":

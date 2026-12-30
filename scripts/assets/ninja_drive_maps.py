@@ -1,4 +1,4 @@
-"""Reduce only the audited tail of 13 embedded PNGs. No external reads."""
+"""Restore the Ninja's painted shell before exporting either texture size."""
 from copy import deepcopy
 from hashlib import sha256
 from io import BytesIO
@@ -15,7 +15,7 @@ ORIGINAL_BYTES = 141501840
 PREFIX = 18151720
 PREFIX_SHA = "4a113afecc2e0c1da94141ab025a2ec40b6b30f9dbd06d4fe9e8805de1205aa7"
 ROLES = ("color", "normal", "linear", "blend", "normal", "linear",
-         "blend", "normal", "linear", "emissive", "color", "normal", "linear")
+         "shell", "normal", "linear", "emissive", "color", "normal", "linear")
 
 
 def require(condition, reason):
@@ -36,7 +36,7 @@ def reduce_map(source, role):
     """One mip step, area weighted in the map's own space."""
     h, w, channels = source.shape
     require(h % 2 == w % 2 == 0 and channels in (3, 4), "invalid image dimensions")
-    require(role in ROLES and (channels == 4) == (role in ("color", "blend", "emissive")), "wrong channels")
+    require(role in ROLES and (channels == 4) == (role in ("color", "blend", "emissive", "shell")), "wrong channels")
     out = np.empty((h // 2, w // 2, channels), dtype=np.uint8)
     for y in range(0, h, 128):
         strip = source[y:y+128]
@@ -60,17 +60,31 @@ def reduce_map(source, role):
             else:
                 averaged = rgb.sum(axis=(1, 3)) * .25
             dest[..., :3] = np.searchsorted(THRESHOLDS, averaged, side="right")
-            dest[..., 3] = (sums[..., 3] + 2) // 4
+            dest[..., 3] = 255 if role == "shell" else (sums[..., 3] + 2) // 4
     return out
 
 
-def png2k(raw, role):
+def export_png(raw, role, edge):
+    require(edge in (2048, 4096), "invalid resolution")
+    if edge == 4096 and role != "shell":
+        return raw
     with Image.open(BytesIO(raw), formats=["PNG"]) as image:
         require(image.size == (4096, 4096) and image.mode in ("RGB", "RGBA"), "unexpected PNG")
         require(not image.is_animated and not set(image.info).intersection(
             ("icc_profile", "gamma", "srgb", "transparency")), "unexpected color management")
         source = np.asarray(image)
-        small = reduce_map(source, role)
+        # The 1003 atlas has RGB under zero alpha. Restore it before
+        # filtering. Weighting RGB by coverage destroyed the driving paint.
+        if role == "shell":
+            require(image.mode == "RGBA" and np.count_nonzero(source[..., 3]) == 1292,
+                    "unexpected shell coverage")
+        if edge == 4096:
+            small = source.copy()
+            small[..., 3] = 255
+        else:
+            small = reduce_map(source, role)
+    if role == "shell":
+        require(np.all(small[..., 3] == 255) and np.any(small[..., :3]), "missing paint")
     if role == "blend":
         # Each 2x2 footprint must preserve coverage to within half an alpha code.
         total = source[..., 3].reshape(2048, 2, 2048, 2).sum(axis=(1,3), dtype=np.int32)
@@ -82,7 +96,7 @@ def png2k(raw, role):
     Image.fromarray(small).save(stream, format="PNG", compress_level=7)
     result = stream.getvalue()
     with Image.open(BytesIO(result), formats=["PNG"]) as check:
-        require(check.size == (2048,2048) and np.array_equal(small, np.asarray(check)), "PNG round trip")
+        require(check.size == (edge, edge) and np.array_equal(small, np.asarray(check)), "PNG round trip")
     return result
 
 
@@ -111,6 +125,7 @@ def layout(doc):
     require(len(doc["bufferViews"]) == 58 and len(doc["images"]) == len(doc["textures"]) == 13, "count")
     require(len(doc["materials"]) == 4 and not doc.get("samplers"), "materials")
     for i, (mat, base) in enumerate(zip(doc["materials"], [0, 3, 6, 10])):
+        require(mat["name"] == str(1001 + i), "material order")
         pbr = mat["pbrMetallicRoughness"]
         require(mat.get("alphaMode", "OPAQUE") == ("BLEND" if i in (1,2) else "OPAQUE"), "alpha")
         require([pbr["baseColorTexture"]["index"], mat["normalTexture"]["index"],
@@ -124,14 +139,15 @@ def layout(doc):
         require(v["buffer"] == 0 and 0 <= v.get("byteOffset", 0) < v.get("byteOffset", 0) + v["byteLength"] <= PREFIX, "geometry extent")
 
 
-def derive(raw):
+def derive(raw, edge=2048):
     require(len(raw) == ORIGINAL_BYTES and sha256(raw).hexdigest() == ORIGINAL, "source pin")
     before, source = unpack(raw)
     layout(before)
     require(sha256(source[:PREFIX]).hexdigest() == PREFIX_SHA, "geometry pin")
     # Preserve aliases (including overlapping color accessors), gaps and unused
-    # views exactly. Only image offsets and byte lengths may change.
+    # views exactly. Only image spans and the 1003 alpha mode may change.
     after = deepcopy(before)
+    after["materials"][2]["alphaMode"] = "OPAQUE"
     binary = bytearray(source[:PREFIX])
     cursor = PREFIX
     hashes = []
@@ -140,7 +156,7 @@ def derive(raw):
         start = v["byteOffset"]
         require(v["buffer"] == 0 and start == cursor + (-cursor % 4), "noncontiguous image tail")
         cursor = start + v["byteLength"]
-        image = png2k(source[start:cursor], role)
+        image = export_png(source[start:cursor], role, edge)
         binary.extend(bytes(-len(binary) % 4))
         v.update(byteOffset=len(binary), byteLength=len(image))
         binary.extend(image)
@@ -157,13 +173,16 @@ def derive(raw):
         for field in ("byteOffset", "byteLength"):
             v[field] = before["bufferViews"][45+i][field]
     verified["buffers"][0]["byteLength"] = len(source)
+    require(verified["materials"][2]["alphaMode"] == "OPAQUE", "shell blend")
+    verified["materials"][2]["alphaMode"] = "BLEND"
     require(verified == before and len(output) < ORIGINAL_BYTES, "model parity")
     return output
 
 
 if __name__ == "__main__":
-    candidate = derive(Path(sys.argv[1]).read_bytes())
+    edge = int(sys.argv[3])
+    candidate = derive(Path(sys.argv[1]).read_bytes(), edge)
     with Path(sys.argv[2]).open("xb") as stream:
         stream.write(candidate)
     print(json.dumps(dict(source=ORIGINAL, sha256=sha256(candidate).hexdigest(),
-                          size=len(candidate), geometry=PREFIX_SHA, maps=13, edge=2048, blended=2)))
+                          size=len(candidate), geometry=PREFIX_SHA, maps=13, edge=edge, blended=1)))
