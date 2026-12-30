@@ -1,4 +1,5 @@
 import { fitTrxCab } from "./trxCab.ts";
+import { cleanBadge, fleetBadgeRole } from "./fleetBadges.ts";
 import { finishReflection, reflectionRole } from "./fleetReflections.ts";
 import { civicPalomarSurface, fitPalomarExhaust, palomarCover, palomarMirrors } from "./civicPalomar.ts";
 import { fitStockRoadDetails } from "./stockRoadDetails.ts";
@@ -181,6 +182,17 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   const saved = new Map<Mesh, Mesh["material"]>();
   for (const root of roots) root.traverse(mesh => {
     if (!(mesh instanceof Mesh) || saved.has(mesh)) return;
+    const badge = fleetBadgeRole(id, mesh);
+    if (badge && mesh.material instanceof MeshStandardMaterial) {
+      const source = mesh.material;
+      let variants = owned.get(source);
+      if (!variants) { variants = new Map(); owned.set(source, variants); }
+      const clean = variants.get(badge) ?? cleanBadge(source, badge);
+      variants.set(badge, clean);
+      saved.set(mesh, source);
+      mesh.material = clean;
+      return;
+    }
     const electric = model3Optic(id, mesh);
     if (electric) {
       saved.set(mesh, mesh.material);
@@ -245,17 +257,6 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
         variants.set(reflection, copy);
         return copy;
       }
-      // The STI export assigns the same grayscale emblem to color and
-      // normals. Keep the logo, remove the false relief on just these draws.
-      if (id === "review-wrx-sti-sti" && !multiple && source instanceof MeshStandardMaterial &&
-          source.name === "Emblem" && source.map && source.normalMap &&
-          ((mesh.name === "Front_Logo" && mesh.geometry.attributes.position?.count === 1385 && mesh.geometry.index?.count === 6912) ||
-           (mesh.name === "Rear_Logo" && mesh.geometry.attributes.position?.count === 1334 && mesh.geometry.index?.count === 7104))) {
-        const copy = source.clone();
-        copy.normalMap = null;
-        releaseTrim.push(() => copy.dispose());
-        return copy;
-      }
       // In these exports the normal slot contains a grayscale relief image.
       // Read its height gradient instead of interpreting gray as a direction.
       if (!multiple && (id === "review-wrx-sti-sti" || id === "review-granvia-hybrid") &&
@@ -284,7 +285,14 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       // A multi-material shell can share a name with its window or badge.
       const part = multiple ? "" : mesh.name;
       const glazing = (baja || singleCab) && !multiple ? bajaGlazing(mesh, source.name) : undefined;
-      const tint = glazing !== "roof" && isCabinWindow(id, source.name) ? WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity : undefined;
+      // The dry van cab exports its windshield and door panes as a plain
+      // white opaque draw. Leave the textured tractor and trailer alone.
+      const dryVanGlass = id === "stage-heavy-truck-01" && !multiple &&
+        mesh.name === "BigTruck0101Main_BigTruck0101Alpha_0" && source.name === "BigTruck0101Alpha" &&
+        !source.map && !source.alphaMap && !source.vertexColors && !source.transparent &&
+        mesh.geometry.getAttribute("position")?.count === 92 && mesh.geometry.index?.count === 348;
+      const tint = dryVanGlass || glazing !== "roof" && isCabinWindow(id, source.name)
+        ? WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity : undefined;
       const lens = tint === undefined && (frontCover(id, source, mesh.name, !multiple) ||
         id === supra && archiveLens(source.name, part));
       const reflector=id===supra && source.name==="Toyota_Supra_Light_2";
