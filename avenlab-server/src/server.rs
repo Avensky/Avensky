@@ -712,8 +712,10 @@ impl Server {
             Some(c)
         } else { None };
         if let GarageStart::Grid(site) = start {
-            if !initial || !practice || current != Some(room.game.room_id) || !room.game.clients.contains_key(player) {
-                return Err("The staging grid requires a fresh Free Drive departure.".into());
+            if !initial || !practice || current != Some(room.game.room_id) || !room.game.clients.contains_key(player)
+                || room.game.clients.len() != 1 || room.game.entities.len() != 1 || room.club.team_race.is_some()
+            {
+                return Err("The staging grid requires a fresh solo Free Drive departure.".into());
             }
             room.spawn_for_departure(player, vehicle, site)?;
         } else if matches!(start, GarageStart::Home) && initial && practice && room.mixed_live.is_some()

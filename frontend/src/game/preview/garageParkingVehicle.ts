@@ -2,6 +2,7 @@ import { HEROES } from "../../store/alpha/alphaStore";
 import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 import { vehicleSystems } from "../../vehicles/vehicleSystems";
 import { stagingRoadViewRequested } from "./garageBudget";
+import { useGarageParking } from "./garageParkingStore";
 
 const loanCar = HEROES.find(hero => hero.id === "brz")!;
 
@@ -15,5 +16,7 @@ export function garageParkingVehicle(defaultHero: string) {
 }
 
 export function useGarageParkingVehicle() {
-  return garageParkingVehicle(useHeroLoadouts(state => state.defaultHero));
+  const main = useHeroLoadouts(state => state.defaultHero);
+  const departure = useGarageParking(state => state.departureHeroId);
+  return garageParkingVehicle(departure ?? main);
 }

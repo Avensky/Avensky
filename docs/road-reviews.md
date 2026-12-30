@@ -226,7 +226,7 @@ the fitted Palm profile, 9th Street pavement and broad South Bay relief.
 Street widths, grades and lengths between anchors remain adjustable.
 Signals display a fixed phase. Poles, chevrons and guardrails are visual.
 
-Use a stopped solo BRZ in the normal staging room. Open **M → Teleport**.
+Stop the BRZ in the normal solo staging room. Open **M → Test travel**.
 Point 9 faces Donax from Saturn. Point 10 faces the two-lane flyover next
 to the I-5 South split. Point 11 faces the northbound merge. For static
 comparisons use the [Saturn](https://staging.avensky.com/?ib-loop-check#palm-donax),
@@ -260,10 +260,12 @@ airborne counts and the eleven holds before accepting a release.
 
 ## Baja suspension run from Palm
 
-In the normal San Diego–Baja Free Drive room, pick **Toyota Tacoma · Baja** (No. 27) and **Drive on Palm Ave**. Head west, watch for the **BAJA 16TH** sign, turn left at 16th and continue across Donax between the orange flags. Start with 35–37 MPH at the jump crests. Brake for the banked left turn at about 23 MPH, then try the four diagonal dunes at 30–33 MPH. Stop before pulling back onto Donax. The course is a fictional 1.03 km training route on the existing 1:1 map. Its grades and obstacles are authored for the game.
+In Vehicle, pick **Toyota Tacoma · Baja** (No. 27) and **Drive Out**. For a shorter approach on private staging, stop in solo Free Drive. Open the map with **M** or the in-game phone, choose **Test travel → Palm Avenue · Fleet start → Travel here**, then press the gas to release the brake. The shortcut keeps the current vehicle and original reset point. It disappears when another driver joins. Regular map navigation stays available in shared rooms.
+
+From the fleet start, head west, watch for the **BAJA 16TH** sign, turn left at 16th and continue across Donax between the orange flags. Start with 35–37 MPH at the jump crests. Brake for the banked left turn at about 23 MPH, then try the four diagonal dunes at 30–33 MPH. Stop before pulling back onto Donax. The course is a fictional 1.03 km training route on the existing 1:1 map. Its grades and obstacles are authored for the game.
 
 Both driveways take their width, grade and crossfall from the generated Donax south edge. After street edits run `node frontend/scripts/build-baja-trail.mjs` from the repository root. The server and viewer use the same triangles. Only a matching installed Palm room with `baja_trail` version 1 opens the path. Longer safety rays require four real streamed track hits during jumps. They cannot add traction or register the course as a street.
 
 - Run `node frontend/scripts/build-baja-trail.mjs --check` and `node --test frontend/tests/regional-baja-*.test.mjs` for generation, material, mesh, driveway and streaming checks.
 - Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml baja_trail_powers -- --nocapture` for the input-only drive starting on dirt. It measures flight, landing, remaining suspension travel, recovery, turn tracking and the finish stop.
-- With the pinned private installation available in `AVENLAB_PALM_TEST_DIR` and the matching race digest in `AVENLAB_STAGING_RACE_SHA256`, use the same Cargo command with `baja_palm_to_trail -- --ignored --nocapture` for the continuous garage departure, Palm turn, Donax crossing and complete course. Keep private packs out of the repository. Record the client revision, room receipt, camera and device separately for live reviews.
+- With the pinned private installation available in `AVENLAB_PALM_TEST_DIR` and the matching race digest in `AVENLAB_STAGING_RACE_SHA256`, use the same Cargo command with `baja_palm_to_trail -- --ignored --nocapture` for the continuous drive from the Palm fleet start through the turn at 16th, Donax crossing and complete course. Keep private packs out of the repository. Record the client revision, room receipt, camera and device separately for live reviews.

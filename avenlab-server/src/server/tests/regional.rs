@@ -781,9 +781,9 @@ async fn regional_work_fleet_rejects_stale_garage_unsupported_models_and_overrid
     };
     s.handle(&driver, json!({"action":"world_join","world_id":entry,"garage_departure":"work-1"})).await.unwrap();
     let request = |id: &str| json!({"type":"social_request","action":"staging_fleet_select","request_id":"social-1",
-        "world_id":entry,"vehicle":id,"garage_departure":"work-1"});
+        "world_id":entry,"vehicle":id,"garage_departure":"work-1","garage_start":"home"});
     let models = || ["stage-city-bus", "review-tacoma-baja"].into_iter().chain(crate::vehicle_setup::workshop_truck_ids());
-    let denied = "Choose a stock Palm Avenue vehicle from your signed-in Garage.";
+    let denied = "Choose a stock Free Drive vehicle from your signed-in Garage.";
     for id in models() {
         assert_eq!(s.handle(&driver, request(id)).await.unwrap_err(), denied, "{id}");
     }
@@ -794,6 +794,14 @@ async fn regional_work_fleet_rejects_stale_garage_unsupported_models_and_overrid
         assert_eq!(s.handle(&driver, request(id)).await.unwrap_err(), denied, "{id}");
     }
     for id in models() {
+        let mut legacy = request(id);
+        legacy.as_object_mut().unwrap().remove("garage_start");
+        let home = "Choose Drive Out from the current Vehicle menu to start at home.";
+        assert_eq!(s.handle(&driver, legacy.clone()).await.unwrap_err(), home);
+        for invalid in [Value::Null, json!("palm-launch"), json!("home-other"), json!([0., 0., 0.])] {
+            legacy["garage_start"] = invalid;
+            assert_eq!(s.handle(&driver, legacy.clone()).await.unwrap_err(), home);
+        }
         for (field, value) in [
             ("garage_departure", json!("stale")), ("garage_departure", Value::Null),
             ("position", json!([4, 1, 4])), ("nitrous_bottle", json!(true)),
@@ -805,11 +813,75 @@ async fn regional_work_fleet_rejects_stale_garage_unsupported_models_and_overrid
         }
         if runtime.lock().await.mixed_live.is_none() {
             assert_eq!(s.handle(&driver, request(id)).await.unwrap_err(),
-                "Enter the current Palm Avenue installation first.", "{id}");
+                "Enter the current Free Drive installation first.", "{id}");
         }
     }
     assert!(runtime.lock().await.physics.vehicles.is_empty());
     assert_eq!(tokio::fs::read(&s.path).await.unwrap(), original);
+    cleanup(s).await;
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned private mixed room and matching race digest"]
+async fn regional_garage_fleet_baja_drive_out_then_solo_travel() {
+    use rapier3d::prelude::Vector;
+    let mut s = server(3, 8);
+    s.private_staging = true;
+    let world = {
+        let mut data = s.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        let id = data.regional_entry().unwrap();
+        data.authored.main_world = Some(id);
+        id
+    };
+    let (driver, _, view) = client(&s, "Garage driver").await;
+    s.connections.lock().await.get_mut(&driver).unwrap().staging_session = Some("fixture".into());
+    s.publish().await;
+    let social: Value = serde_json::from_str(view.borrow().as_ref().unwrap()).unwrap();
+    let advertised = social["data"]["worlds"].as_array().unwrap().iter()
+        .find(|v| v["id"] == world).unwrap();
+    assert_eq!(advertised["regional_garage_fleet"], true);
+    let join = json!({"action":"world_join","world_id":world,"garage_departure":"fleet-home"});
+    s.handle(&driver, join).await.unwrap();
+    let (other, _, _) = client(&s, "Observer").await;
+    s.handle(&other, json!({"action":"world_join","world_id":world})).await.unwrap();
+    let request = json!({"action":"staging_fleet_select","world_id":world,"vehicle":"review-tacoma-baja",
+        "garage_start":"home","garage_departure":"fleet-home"});
+    let mut old = request.clone();
+    old.as_object_mut().unwrap().remove("garage_start");
+    assert!(s.handle(&driver, old).await.is_err());
+    let reply = s.handle(&driver, request.clone()).await.unwrap();
+    assert_eq!(reply["vehicle"], "review-tacoma-baja");
+    assert!(matches!(reply["garage_origin"].as_str(), Some("family_garage" | "logan_street")));
+    assert_eq!(s.handle(&driver, request).await.unwrap()["garage_origin"], "retained");
+    let travel = json!({"action":"regional_teleport","world_id":world,"point":"palm-launch"});
+    s.handle(&driver, json!({"action":"garage_departure_finish","world_id":world,
+        "garage_departure":"fleet-home","entered":true})).await.unwrap();
+    let shared = s.runtime(&driver).await.unwrap();
+    let (h, origin, fuel) = {
+        let mut room = shared.lock().await;
+        for _ in 0..120 { room.tick(0.); }
+        let h = room.physics.vehicles[&driver].body;
+        room.physics.bodies[h].set_linvel(Vector::zeros(), true);
+        room.physics.bodies[h].set_angvel(Vector::zeros(), true);
+        (h, *room.physics.bodies[h].position(), room.physics.vehicles[&driver].powertrain.fuel_liters)
+    };
+    assert!(s.handle(&driver, travel.clone()).await.is_err());
+    assert_eq!(*shared.lock().await.physics.bodies[h].position(), origin);
+    s.handle(&other, json!({"action":"world_leave"})).await.unwrap();
+    let receipt = s.handle(&driver, json!({"action":"regional_installation_get","world_id":world})).await.unwrap();
+    assert_eq!(receipt["native"]["palm_fleet_teleport"], 1);
+    assert_eq!(s.handle(&driver, travel).await.unwrap()["teleported"], true);
+    let room = shared.lock().await;
+    let car = &room.physics.vehicles[&driver];
+    assert_eq!(car.body, h);
+    assert_eq!(car.powertrain.fuel_liters, fuel);
+    let pose = room.physics.bodies[h].position();
+    let spot = &receipt["native"]["palm_launch"];
+    assert_eq!(pose.translation.x, spot["x"].as_f64().unwrap() as f32);
+    assert_eq!(pose.translation.z, spot["z"].as_f64().unwrap() as f32);
+    assert_eq!(crate::world::regional_mixed_room::paved_wheels(&room.physics, car.config, *pose), 4);
+    drop(room);
     cleanup(s).await;
 }
 

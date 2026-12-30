@@ -226,6 +226,8 @@ fn at_pump(p: Vector<f32>, [x, y, z]: [f32; 3]) -> bool {
     (p.x - x).hypot(p.z - z) <= 12. && (p.y - y).abs() < 2.
 }
 
+const LOGAN_STREET: [f32; 4] = [2964., 29.86, 1644., -std::f32::consts::FRAC_PI_2];
+
 pub(crate) struct MixedRoom {
     stops: Vec<StreetStop>,
     ring: MixedRing,
@@ -438,6 +440,10 @@ impl MixedRoom {
                 receipt["palm_streets"] = json!(1);
                 receipt["baja_trail"] = json!(1);
                 receipt["palm_teleports"] = teleport::points();
+                receipt["palm_fleet_teleport"] = json!(1);
+                if let Some(site) = teleport::launch_point() {
+                    receipt["palm_launch"] = site;
+                }
                 receipt["point_loma_start"] = json!([POINT_LOMA_GRID[0], POINT_LOMA_GRID[2]]);
             }
         }
@@ -461,7 +467,7 @@ impl MixedRoom {
         {
             return None;
         }
-        self.street_departure(w, id, model, team, [2964., 29.86, 1644., -std::f32::consts::FRAC_PI_2])
+        self.street_departure(w, id, model, team, LOGAN_STREET)
     }
     fn street_departure(
         &mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str, street: [f32; 4],

@@ -1,12 +1,14 @@
+import { testTravelAccess, type TravelAccess } from "./testTravel.ts";
 import { create } from "zustand";
 import type { MapSnapshot } from "../../store/world/worldStore";
-import { admittedCityChart, installedStops, installedTeleports, type DevelopmentPoint, residentialPins, type CityPoint, type CityStop } from "./cityChart";
+import { admittedCityChart, installedStops, installedTeleports, residentialPins, type CityPoint, type CityStop } from "./cityChart";
 
 type View = {
   key: string; world: number; revision: string;
   start: CityPoint; homes: ReturnType<typeof residentialPins>;
   stops: CityStop[];
-  teleports?: DevelopmentPoint[];
+  saturn?: boolean;
+  travel?: TravelAccess;
   loading?: boolean;
   retry?: () => void;
   streets: ReturnType<typeof admittedCityChart>;
@@ -48,7 +50,9 @@ export function syncCityChart(key: string | null, map: MapSnapshot | null, posit
       if (!streets) throw new Error("No street overview for this room.");
       const stops = installedStops(source, receipt, pin);
       const teleports = installedTeleports(source, receipt, pin, globalThis.location?.origin ?? "");
-      useCityChart.setState({ view: { ...view, streets, stops, teleports, loading: false } });
+      const saturn = teleports.some(site => site.id === "saturn-south");
+      const travel = testTravelAccess(import.meta.env?.MODE, receipt, teleports);
+      useCityChart.setState({ view: { ...view, streets, stops, saturn, travel, loading: false } });
     } catch {
       if (!active()) return;
       if (retries) {

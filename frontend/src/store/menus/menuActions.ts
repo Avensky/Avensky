@@ -108,21 +108,23 @@ export const createMenuActions: StateCreator<
       : (current + dir + count) % count);
   },
 
-  activateActiveMenuSelection: () => {
+  activateActiveMenuSelection: (departure) => {
     const activeMenu = get().getActiveMenuId();
     if (!activeMenu) return;
 
     const index = get().selectedMenuIndexById[activeMenu] ?? 0;
+    if (departure && (activeMenu !== "main" || MAIN_MENU_ITEMS[index]?.id !== "enter_world")) return;
 
     if (activeMenu === "main") {
       const item = MAIN_MENU_ITEMS[index];
       if (!item || get().mainWorldJoining) return;
       if (item.id === "enter_world") {
         if (get().mainWorldReloadRequired) { reloadGameFiles(); return; }
+        const { heroId } = garageParkingVehicle(departure?.garageHero ?? useHeroLoadouts.getState().defaultHero);
+        if (departure && heroId !== departure.garageHero) return;
         const request = ++mainAdmission;
         const stillJoining = () => request === mainAdmission && get().screen === "main" && get().mainWorldJoining;
         set({ mainWorldJoining: true, mainWorldError: "", mainWorldReloadRequired: false });
-        const { heroId } = garageParkingVehicle(useHeroLoadouts.getState().defaultHero);
         void useGarageParking.getState().startDeparture(heroId, stillJoining)
           .catch(error => {
             if (stillJoining()) {

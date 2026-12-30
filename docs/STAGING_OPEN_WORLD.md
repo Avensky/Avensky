@@ -20,10 +20,13 @@ In **Garage → Vehicle → Utility**, choose the City Bus, Garbage Truck, Dry V
 Auto Transporter, Bucket Truck, Box Truck or Van. **Work pickups** adds three
 stock trials on private staging. The Single Cab carries parcels, Baja Sprint
 carries parts and Strand Rescue 08 restocks rescue kits. The Red Wrecker
-and TRX Recovery remain inspection models. Select **Drive on Palm Ave**. The
-button requires the server to offer the work fleet in the shared San
-Diego–Baja room. Wait for the westbound lane to clear if another driver
-occupies the departure area.
+and TRX Recovery remain inspection models. Select **Drive Out** to depart
+from home in the shared San Diego–Baja world. Vehicles too large for the
+garage start on the street in Logan.
+
+Drive to Palm Avenue or, while stopped and alone on private staging, open
+**Map → Test travel → Palm Avenue · Fleet start → Travel here**. This
+moves the current vehicle. A second player disables test travel.
 
 The run begins near 18th Street. Follow Palm west through 18th, 16th,
 13th, 11th and 9th. Stop by the **green BUS** signs in the City Bus or

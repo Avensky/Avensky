@@ -246,16 +246,16 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.match(document.querySelector('[data-fleet-launch]').textContent,/Preview only/);
     await click('[data-fleet-craft="stage-garbage-truck"]');
     assert.equal(document.querySelector('[data-fleet-launch]').textContent.includes('Drive at marina'),true);
-    const palm = {id:33,map:'binational_practice',mode:null,listed:true,locked:false,regional_work_fleet:true};
+    const palm = {id:33,map:'binational_practice',mode:null,listed:true,locked:false,regional_garage_fleet:true};
     await act(async()=>social.setState({view:{...social.getState().view,
       regional_world_id:33,main_world_id:33,worlds:[palm]}}));
-    assert.match(document.querySelector('[data-fleet-launch]').textContent,/Drive on Palm Ave/);
+    assert.match(document.querySelector('[data-fleet-launch]').textContent,/Drive Out/);
     assert.equal(document.querySelector('[data-fleet-launch]').disabled,false);
     assert.equal(document.querySelector('[data-trunk-nitrous]'),null,'the work route uses the stock chassis');
     await click('[data-fleet-craft="review-strand-rescue-08"]');
     assert.equal(browse.getState().fleetVehicle.id,'review-strand-rescue-08');
     assert.equal(browse.getState().fleetIllustration,false);
-    assert.match(document.querySelector('[data-fleet-launch]').textContent,/Drive on Palm Ave/);
+    assert.match(document.querySelector('[data-fleet-launch]').textContent,/Drive Out/);
     assert.equal(document.querySelector('[data-fleet-launch]').disabled,false);
     assert.equal(document.querySelector('[data-trunk-nitrous]'),null);
     assert.equal(loadouts.getState().defaultHero,'brz');
@@ -322,13 +322,32 @@ test('vehicle browsing keeps cached references until the matching model is visib
     await click('.catalog-trigger button');
     await click('[data-vehicle-group=Pickups]');
     assert.deepEqual(visibleIds(), ['sierra','review-tacoma-baja']);
+    await act(async()=>social.setState({view:{...social.getState().view,
+      worlds:[{...palm,regional_garage_fleet:false,regional_baja_trial:true,regional_work_fleet:true}]}}));
     await click('[data-fleet-craft="review-tacoma-baja"]');
     assert.equal(document.querySelector('[data-fleet-launch]').disabled,true,'work-only server');
-    assert.match(document.querySelector('[data-fleet-launch]').textContent,/Palm Ave unavailable/);
+    assert.doesNotMatch(document.querySelector('[data-vehicle-picker]').textContent,/Palm Ave/);
+    assert.ok(document.querySelector('[data-vehicle-picker] [data-fleet-launch]'));
+    const star='[data-vehicle-favorite="review-tacoma-baja"]';
+    await click(star);
+    assert.equal(document.querySelector(star).getAttribute('aria-pressed'),'true');
+    await click('[aria-label="Show favorite vehicles"]');
+    assert.deepEqual(visibleIds(),['review-tacoma-baja']);
+    assert.ok(document.querySelector('[data-grid-item][data-favorite=true]'));
+    await click('[aria-label="Show favorite vehicles"]');
+    await click('[data-customize-vehicle]');
+    assert.ok(document.querySelector('.fleet-customizer details[open] [aria-label="Body tint"]'));
+    assert.equal(document.querySelector('.inspection-views'),null);
+    await click('.vehicle-swatches [aria-label="Cobalt blue"]');
+    assert.equal(JSON.parse(localStorage.getItem('avensky.trialPaint.1.browse-driver.review-tacoma-baja')).color,'#1456d9');
+    assert.equal(loadouts.getState().defaultHero,'brz');
+    await control('back');
+    assert.equal(document.querySelector('.fleet-customizer'),null);
+    assert.equal(document.querySelector(star).getAttribute('aria-pressed'),'true');
     await act(async()=>social.setState({view:{...social.getState().view,
-      worlds:[{...palm,regional_baja_trial:true}]}}));
+      worlds:[palm]}}));
     assert.equal(document.querySelector('[data-fleet-launch]').disabled,false);
-    assert.match(document.querySelector('[data-fleet-launch]').textContent,/Drive on Palm Ave/);
+    assert.match(document.querySelector('[data-fleet-launch]').textContent,/Drive Out/);
     assert.equal(document.querySelector('[data-trunk-nitrous]'),null);
     await click('[data-hero=sierra]');
     await groupMode('Make');

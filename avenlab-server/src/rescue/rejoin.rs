@@ -1,7 +1,7 @@
 //! Optional Free Drive recovery to the driver's own recent stretch of road.
 //! A screen tap supplies no target, lane, pose or payment.
 use super::*;
-use crate::world::regional_mixed_room::paved_wheels;
+use crate::world::regional_mixed_room::{palm_vehicle, paved_wheels};
 
 const BLOCKED: &str = "Your last road position is blocked. Wait for traffic or reset to start.";
 const NO_MARK: &str = "No nearby road position is available. Use Reset to start.";
@@ -54,14 +54,15 @@ impl WorldRuntime {
         {
             return Err("Development points require a solo regional Free Drive.".into());
         }
-        let car = self.physics.vehicles.get(id).ok_or("Get into your stock BRZ first.")?;
+        let car = self.physics.vehicles.get(id).ok_or("Get into your vehicle first.")?;
         if !self.game.entities.get(id).is_some_and(|e|
-            e.vehicle_id.as_deref() == Some("brz") && e.body_handle == car.body)
+            e.vehicle_id.as_deref().is_some_and(|model| model == "brz" || palm_vehicle(model))
+            && e.body_handle == car.body)
             || !self.physics.bodies.contains(car.body) || !self.ready_to_right(id)
             || self.overturned(id) || self.hub_feet(id).is_some() || self.club.trials.contains_key(id)
             || self.driver_job(id).is_some() || car.tires.request.is_some() || car.throttle.abs() > 0.05
         {
-            return Err("Stop your stock BRZ and finish any job or tow first.".into());
+            return Err("Stop a supported vehicle and finish any job or tow first.".into());
         }
         let handle = car.body;
         let live = self.mixed_live.as_mut().ok_or("Palm Avenue is unavailable.")?;

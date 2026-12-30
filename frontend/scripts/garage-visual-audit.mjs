@@ -56,7 +56,7 @@ for(const row of rows){
       if(/GLTFLoader.*couldn.t load texture|GLTFLoader.*could not load texture|texture.*failed to decode/i.test(m.text()))
         result.errors.push("Texture decode failed");
     });
-    await page.goto("http://127.0.0.1:8312/?vehicle-review="+row.id,{waitUntil:"domcontentloaded"});
+    await page.goto("http://127.0.0.1:8312/?vehicle-review="+row.id+"&camera-audit=1",{waitUntil:"domcontentloaded"});
     const picker=page.locator('[data-preview-ready="'+row.id+'"]');
     await picker.waitFor({timeout:65000});
     if(!result.requested)throw Error("Missing staging asset request");
@@ -149,7 +149,7 @@ for(const row of rows){
     // Rig and repaint a fresh copy after the visual checks. The diagnostic
     // does not save a profile or change the model in the garage.
     phase="fleet-integration";
-    await page.goto("http://127.0.0.1:8312/?fleet-check="+row.id,{waitUntil:"domcontentloaded"});
+    await page.goto("http://127.0.0.1:8312/?fleet-check="+row.id+"&camera-audit=1",{waitUntil:"domcontentloaded"});
     await page.getByRole("button",{name:"Run fleet check",exact:true}).click();
     await page.getByRole("status").filter({hasText:"Complete"}).waitFor({timeout:90000});
     const item=page.locator("main li").first();

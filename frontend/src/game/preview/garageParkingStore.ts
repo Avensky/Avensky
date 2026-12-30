@@ -76,6 +76,7 @@ function sameGarageChoice() {
 
 type Parking = {
   departurePhase: DeparturePhase | null;
+  departureHeroId: string | null;
   committingDeparture: boolean;
   departureTarget: GarageDepartureTarget | null;
   startDeparture(heroId: string, current: () => boolean): Promise<void>;
@@ -96,7 +97,7 @@ let attempt = 0;
 export const useGarageParking = create<Parking>()((set, get) => ({
   driving: false, joining: false, error: "", reloadRequired: false, cameraView: "chase",
   vehicleLoadAttempt: 0, vehicleLoadFailed: false,
-  departurePhase: null, committingDeparture: false, departureTarget: null,
+  departurePhase: null, departureHeroId: null, committingDeparture: false, departureTarget: null,
   async startDeparture(heroId, current) {
     if (get().driving || cinematic) return;
     let exit!: () => void, fail!: (reason: Error) => void;
@@ -110,7 +111,7 @@ export const useGarageParking = create<Parking>()((set, get) => ({
     const sameChoice = sameGarageChoice();
     const active = () => cinematic === run && current() && sameChoice();
     clearParkingInput();
-    set({ departurePhase: "boarding", committingDeparture: false, departureTarget: null, error: "", reloadRequired: false,
+    set({ departurePhase: "boarding", departureHeroId: heroId, committingDeparture: false, departureTarget: null, error: "", reloadRequired: false,
       vehicleLoadAttempt: get().vehicleLoadAttempt + 1, vehicleLoadFailed: false });
     invalidate?.();
     try {
@@ -164,7 +165,7 @@ export const useGarageParking = create<Parking>()((set, get) => ({
     cinematic.abort.abort();
     cinematic.exit();
     cinematic = undefined;
-    set({ departurePhase: null, committingDeparture: false, departureTarget: null });
+    set({ departurePhase: null, departureHeroId: null, committingDeparture: false, departureTarget: null });
     invalidate?.();
   },
   start() {

@@ -9,9 +9,11 @@ import { useSocialStore, type SocialView } from "../../store/social/socialStore"
 import { roadMetadata, workshopMetadata } from "../../vehicles/stagingTestVehicles";
 import { bajaDetail } from "../../vehicles/tacomaBaja";
 import workFleet from "../../../../avenlab-server/src/assets/regional-work-fleet.json" with { type: "json" };
+import { useNetworkStore } from "../../store/session/networkStore";
+import { useWorldStore } from "../../store/world/worldStore";
 import { currentOpenWorld } from "./openWorld";
 import { stagingRoadViewRequested } from "../preview/garageBudget";
-import { installedSnapshot } from "../alpha/preloadGarageDestination";
+import { preloadGarageDestination } from "../alpha/preloadGarageDestination";
 import { garageAdmission } from "./garageAdmission";
 import { availableGarageFleet } from "./stagingFleet";
 
@@ -22,19 +24,18 @@ export function enterStagingFleet(map: string) {
   useUIStore.getState().setScreen("sandbox");
 }
 
-// Only a server-advertised installation can start stock vehicles on Palm.
+// Only a server that supports normal home departures can accept this command.
 // Never fall back to another room after a failed regional admission.
 export function garageTrialWorld(view: SocialView | null | undefined, id?: string) {
   const baja = id === "review-tacoma-baja";
   if (baja || (id && workFleet.includes(id) && view?.regional_world_id != null)) {
     if (view?.regional_world_id == null) return;
     const main = currentOpenWorld(view);
-    if (!main?.regional_work_fleet || main.id !== view.main_world_id) return;
+    if (main?.regional_garage_fleet !== true || main.id !== view.main_world_id) return;
     if (baja) {
-      // Older servers only admit the work fleet. The normalized
-      // fallback alone cannot stand in for the No. 27 suspension trial.
+      // The fallback model alone does not have the No. 27 rig.
       const truck = roadMetadata.get(id);
-      if (!main.regional_baja_trial || !truck || !bajaDetail(truck)) return;
+      if (!truck || !bajaDetail(truck)) return;
     }
     return main;
   }
@@ -46,9 +47,9 @@ export async function launchGarageFleet(id: string, current: () => boolean) {
   const view = useSocialStore.getState().view;
   const world = garageTrialWorld(view, id);
   if (!view || !world) throw new Error("This vehicle's launch area is unavailable.");
-  const regional = Boolean(world.regional_work_fleet);
+  const regional = world.regional_garage_fleet === true;
   if (regional && stagingRoadViewRequested())
-    throw new Error("Reopen the 3D garage with WebGL enabled to drive on Palm Avenue.");
+    throw new Error("Reopen the 3D garage with WebGL enabled to drive this vehicle.");
   const timeout = regional ? 30_000 : undefined;
   if (!availableGarageFleet().some(craft => craft.id === id)) throw new Error("This model is unavailable in this release.");
   const generation = socialConnectionGeneration();
@@ -58,7 +59,13 @@ export async function launchGarageFleet(id: string, current: () => boolean) {
       profile.active_character_id === view.profile.active_character_id;
   };
   if (!active()) return;
-  const admission = garageAdmission(undefined, timeout);
+  const pending = new AbortController();
+  const admission = garageAdmission(pending.signal, timeout);
+  const checkRoom = () => {
+    if (useNetworkStore.getState().room_id !== world.id || useWorldStore.getState().map?.map_id !== world.map ||
+        garageTrialWorld(useSocialStore.getState().view, id)?.id !== world.id || stagingRoadViewRequested())
+      throw Error("Your garage or world changed. Choose Drive Out again.");
+  };
   let entered = false;
   try {
     // Reconfirm the seat even on a retry while the social view is catching up.
@@ -68,19 +75,27 @@ export async function launchGarageFleet(id: string, current: () => boolean) {
     if (joined.world_id !== world.id || joined.map !== world.map || Boolean(joined.staging_marina) === regional)
       throw new Error("The server did not confirm your launch area. Choose your vehicle again.");
     if (regional) {
-      await installedSnapshot(world, new AbortController().signal, timeout);
+      await preloadGarageDestination(world, pending.signal, timeout);
       if (!active()) return;
+      checkRoom();
     }
     const launched = await requestSocial("staging_fleet_select", {
       world_id: world.id, vehicle: id,
-      ...(regional ? { garage_departure: admission.ticket } : { ...fleetBottleSelection(id), ...fleetSuspension(id) }),
+      ...(regional ? { garage_start: "home", garage_departure: admission.ticket } : { ...fleetBottleSelection(id), ...fleetSuspension(id) }),
     });
     if (!active()) return;
     if (launched.world_id !== world.id || launched.vehicle !== id)
       throw new Error("The server did not confirm your selected vehicle.");
+    if (regional) {
+      checkRoom();
+      if (typeof launched.garage_origin !== "string" ||
+          !["family_garage", "logan_home", "imperial_beach", "logan_street", "retained"].includes(launched.garage_origin))
+        throw Error("The server did not confirm your garage departure. Try Drive Out again.");
+    }
     enterStagingFleet(world.map);
     entered = true;
   } finally {
     admission.finish(entered);
+    pending.abort();
   }
 }

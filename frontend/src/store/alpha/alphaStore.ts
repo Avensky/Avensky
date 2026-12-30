@@ -256,7 +256,11 @@ export const useAlphaStore = create<{
  * the same garage and animation owner; only chooseHero confirms a loadout. */
 export function showFavoriteHero() {
   const hero=HEROES.find(h=>h.id===useHeroLoadouts.getState().defaultHero);
-  const vehicle=hero?.vehicle??usePreferencesStore.getState().favoriteVehicles[0];
+  // A fleet trial can be first in the garage shortlist without being
+  // selectable in a match. Keep the account's main hero authoritative.
+  const vehicle=hero?.vehicle??usePreferencesStore.getState().favoriteVehicles.find(
+    id=>vehicleCatalog.some(v=>v.id===id)
+  );
   const index=vehicleCatalog.findIndex(v=>v.id===vehicle);
   if(index>=0)useSelectionStore.setState({vehicleIndex:index});
 }

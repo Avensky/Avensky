@@ -1,4 +1,6 @@
 import { VehicleLayers } from "./VehicleLayers";
+import { GameButton } from "../../components/GameButton";
+import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { HeroPortrait } from "../alpha/HeroPortrait";
 import type { HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
 import {allowFleetFiles, fleetRevision, openFleetFiles, subscribeFleetFiles} from "./normalizedFleet";
@@ -7,7 +9,7 @@ import { ACCESS_LABELS, type VehicleEntry, type VehicleFilter } from "../alpha/v
 import { ae86Installed } from "../../vehicles/ae86Installed";
 import { entries, workshopBuilds } from "./workshopCatalog";
 import { FleetPortrait } from "./FleetProfile";
-import { workshopResults, type GroupMode, type CatalogPosition } from "./workshopGroups";
+import { favoriteVehicleId, workshopResults, type GroupMode, type CatalogPosition } from "./workshopGroups";
 import { VehicleSilhouette } from "./VehicleSilhouette";
 
 // Reserve room for both paging arrows and safe insets. Store the index,
@@ -94,12 +96,14 @@ export function VehicleBrowser({ category, onLayer, selected, main, looks, disab
   },[layers,position,onPosition]);
   const picker=useRef<HTMLInputElement>(null);
   const [fileState,setFileState]=useState("");
-  const { query, anchor, group, access, mode } = position;
+  const { query, anchor, group, access, mode, favoritesOnly = false } = position;
+  const favorites = usePreferencesStore(s => s.favoriteVehicles);
   const modes: GroupMode[] = ["Class", category === "cars" ? "Make" : "Size", "Collection"];
-  const { results, groups, accessModes } = workshopResults(entries, category, position, selected);
+  const { results, groups, accessModes } = workshopResults(entries, category, position, selected, favorites);
   const pageSize = useSyncExternalStore(subscribeWidth, stripCapacity, () => 6);
-  const page = Math.floor(anchor / pageSize);
   const pages = Math.ceil(results.length / pageSize);
+  // Removing the final favorite on a page should reveal the previous page.
+  const page = Math.min(Math.floor(anchor / pageSize), Math.max(0, pages - 1));
   const start = page * pageSize;
   const visible = results.slice(start, start + pageSize);
   const counts = visible.map(item => workshopBuilds(item.id).length);
@@ -117,12 +121,18 @@ export function VehicleBrowser({ category, onLayer, selected, main, looks, disab
     if (!element) return;
     element.scrollTop = 0;
     element.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, [page, pageSize, query, group, access, mode]);
+  }, [page, pageSize, query, group, access, mode, favoritesOnly]);
 
   const move = (query: string, page = 0) => {
     onPosition({ ...position, query, anchor: page * pageSize });
   };
   const clear = () => { move(""); field.current?.focus(); };
+  const filterFavorites = () => {
+    setExpanded(false);
+    const next = { ...position, layerOpen:false, favoritesOnly:!favoritesOnly };
+    const filtered = workshopResults(entries, category, next, selected, favorites).results;
+    onPosition({ ...next, anchor:Math.max(0,filtered.findIndex(item => item.id === selected)) });
+  };
   return <><aside ref={drawer} className="hero-roster vehicle-browser" aria-label="Vehicle catalog" data-expanded={expanded||!!layers}>
     <div data-controller-row className="catalog-trigger">
       <button type="button" ref={toggle} aria-expanded={expanded} aria-controls="vehicle-filters"
@@ -134,15 +144,23 @@ export function VehicleBrowser({ category, onLayer, selected, main, looks, disab
           <path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/>
         </svg>
         </button>
+      <GameButton variant="custom" className="vehicle-favorites-filter" aria-label="Show favorite vehicles"
+        aria-pressed={favoritesOnly} title={favoritesOnly ? "Show all vehicles" : "Show favorite vehicles"}
+        onPress={filterFavorites}>
+        <svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"
+          fill={favoritesOnly ? "currentColor" : "none"}>
+          <path d="M12 2l3.1 6.3 7 1-5.1 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5.1-5 7-1z"/>
+        </svg>
+      </GameButton>
       <button type="button" ref={browse} data-open-layers aria-expanded={!!layers} aria-label="Browse vehicles by type"
         onClick={()=>{
           setExpanded(false);
           onPosition({...position,layerOpen:!layers});
         }}>
-        {layers?"Close":"Vehicles"} <span>{results.length}</span>
+        {layers?"Close":favoritesOnly?"Favorites":"Vehicles"} <span>{results.length}</span>
       </button>
     </div>
-    {layers&&<VehicleLayers category={category} position={position}
+    {layers&&<VehicleLayers category={category} position={position} favorites={favorites}
       onStep={(type,next,open)=>{
         onLayer(type,next,open);
         if(!open)browse.current?.focus();
@@ -223,7 +241,9 @@ export function VehicleBrowser({ category, onLayer, selected, main, looks, disab
       {visible.map((item, index) => <button key={item.id} type="button" className="hero-portrait-card vehicle-choice"
         style={{ flexBasis: 100 / pageSize + "%" }} data-hero={item.hero?.id} data-access={item.access} data-fleet-craft={item.access === "trial" ? item.id : undefined}
         data-fleet-reference={item.access === "preview" ? item.id : undefined} data-grid-item data-role={item.hero?.role}
-        aria-label={[item.name, item.type, ACCESS_LABELS[item.access], item.hero?.role.toUpperCase(), main === item.id && "Main vehicle"].filter(Boolean).join(", ")}
+        data-favorite={favorites.includes(favoriteVehicleId(item)) || undefined}
+        aria-label={[item.name, item.type, ACCESS_LABELS[item.access], item.hero?.role.toUpperCase(), main === item.id && "Main vehicle",
+          favorites.includes(favoriteVehicleId(item)) && "Favorite"].filter(Boolean).join(", ")}
         aria-pressed={item.id === selected} disabled={disabled}
         onFocus={event => event.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" })}
         onClick={() => {
@@ -245,7 +265,10 @@ export function VehicleBrowser({ category, onLayer, selected, main, looks, disab
           </span>
         </span>
       </button>)}
-      {!visible.length && <div className="vehicle-empty"><strong>No matching vehicles</strong>
+      {!visible.length && favoritesOnly ? <div className="vehicle-empty">
+        <strong>{favorites.length ? "No matching favorites" : "Choose Favorite on a vehicle to save it here."}</strong>
+        <button type="button" onClick={filterFavorites}>Show all vehicles</button>
+      </div> : !visible.length && <div className="vehicle-empty"><strong>No matching vehicles</strong>
         <button type="button" onClick={() => {
           onPosition({ mode, query: "", group: "", access: "", anchor: 0 });
           if(expanded)field.current?.focus();

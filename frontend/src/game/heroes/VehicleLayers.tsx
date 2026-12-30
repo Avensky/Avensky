@@ -7,9 +7,10 @@ import { VehicleSilhouette } from "./VehicleSilhouette";
 const types = [
   ["cars", "Road"], ["trucks", "Utility"], ["air", "Air"], ["sea", "Water"],
 ] as const;
-export function VehicleLayers({ category, position, onStep, close }: {
+export function VehicleLayers({ category, position, favorites, onStep, close }: {
   category: VehicleFilter;
   position: CatalogPosition;
+  favorites: readonly string[];
   onStep: (type: VehicleFilter, next: CatalogPosition, open?:boolean) => void;
   close: () => void;
 }) {
@@ -21,19 +22,20 @@ export function VehicleLayers({ category, position, onStep, close }: {
   const ground=position.ground && !type;
   const land=category==="cars"||category==="trucks";
   const level = !type ? ground ? "Ground" : "Vehicle type" : !vehicleClass ? "Class" : refinement;
-  const base: CatalogPosition = { query:position.query, access:position.access, group:"", anchor:0, mode:"Class" };
+  const base: CatalogPosition = { query:position.query, access:position.access, favoritesOnly:position.favoritesOnly, group:"", anchor:0, mode:"Class" };
   const nested: CatalogPosition = { ...base, vehicleClass, mode:refinement };
+  const browse = (type: VehicleFilter, next: CatalogPosition) => workshopResults(entries,type,next,null,favorites);
   const families = ground ? types.slice(0,2) : [["ground","Ground"], ["air","Air"], ["sea","Sea"]] as const;
   const options = !type ? families.map(([value,label])=>{
     if(value==="ground"){
-      const {results}=workshopResults(entries,"all",{...base,ground:true});
+      const {results}=browse("all",{...base,ground:true});
       return {value,label,count:results.length,example:results[0]};
     }
-    const {results}=workshopResults(entries,value,base);
+    const {results}=browse(value,base);
     return {value,label,count:results.length,example:results[0]};
-  }) : workshopResults(entries,category,vehicleClass?nested:base).groups.slice(1);
+  }) : browse(category,vehicleClass?nested:base).groups.slice(1);
   const scope = vehicleClass?nested:ground?{...base,ground:true}:base;
-  const all = workshopResults(entries,category,scope).results.length;
+  const all = browse(category,scope).results.length;
   useLayoutEffect(()=>{
     const menu=panel.current;
     const button=menu?.querySelector<HTMLButtonElement>('[aria-pressed=true], [data-layer-option]:not(:disabled)');

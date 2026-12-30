@@ -23,6 +23,13 @@ pub(super) fn points() -> Value {
         json!({"id":id, "label":label, "x":x, "z":z})).collect())
 }
 
+const LAUNCH: &str = "palm-launch";
+
+pub(super) fn launch_point() -> Option<Value> {
+    let [x, _, z, _] = crossing::work_departure()?;
+    Some(json!({"id":LAUNCH, "label":"Palm Avenue · Fleet start", "x":x, "z":z}))
+}
+
 impl MixedRoom {
     pub(crate) fn hold_palm_landing(&mut self, body: RigidBodyHandle, point: Vector<f32>) {
         self.palm_hold = Some((body, point));
@@ -54,8 +61,11 @@ impl MixedRoom {
         {
             return Err("Palm Avenue needs the current staging road installation.".into());
         }
-        let (_, _, grid) = sites().into_iter().find(|s| s.0 == point)
-            .ok_or("Unknown Palm Avenue point.")?;
+        let grid = if point == LAUNCH {
+            crossing::work_departure()
+        } else {
+            sites().into_iter().find(|s| s.0 == point).map(|s| s.2)
+        }.ok_or("Unknown Palm Avenue point.")?;
         self.load_destination(w, id, grid)
     }
 
@@ -66,7 +76,9 @@ impl MixedRoom {
         // normal before_step retires the old window after a successful move.
         let previous = self.active.clone();
         let mut wanted = previous.clone();
-        wanted.extend(race_pages(grid[0], grid[2], 0., 0.).ok_or("Invalid road point.")?);
+        let config = w.vehicles.get(id).ok_or("Get into your vehicle first.")?.config;
+        wanted.extend(race_window(grid[0], grid[2], 0., 0., true, footprint(&config))
+            .ok_or("Invalid road point.")?);
         self.swap(w, &wanted).map_err(|_| "Road tiles are unavailable at this point.")?;
         let Some(pose) = supported_pose(w, id, grid) else {
             if self.swap(w, &previous).is_err() {
