@@ -169,17 +169,6 @@ export function createPortal({ origin, accounts, mailInvite, game, garageManifes
       ${backToSignIn}`, message, true);
   }
 
-  function handoffPage(proof) {
-    const field = `<input type="hidden" name="handoff" value="${escape(proof)}">`;
-    // Separate forms keep the selected action intact when a native submit is
-    // upgraded to a controller button and when JavaScript is unavailable.
-    return page("Already signed in", `<p>Another device is signed in to this account. Continuing here will sign it out.</p>
-      <form method="post" action="${handoffPath}" data-controller-row>${field}
-        <input type="hidden" name="decision" value="continue"><button>Sign out other device and continue</button></form>
-      <form method="post" action="${handoffPath}" data-controller-row data-portal-cancel>${field}
-        <input type="hidden" name="decision" value="cancel"><button>Cancel</button></form>`, "", true);
-  }
-
   function forgotPasswordPage(message) {
     return page("Forgot password?", "<p>Use the email from your staging invitation. The staging operator sends reset links privately.</p>"
       + form("forgot-password", emailField, "Request password reset")
@@ -336,6 +325,8 @@ ${deletionRequests.length ? `<h2>Pending profile deletion requests</h2><ul>${del
     let resetInput;
     try {
       const value = await readForm(req);
+      // A transfer form already open before this rollout may still be posted.
+      // New verified sign-ins grant the latest session directly.
       if (path === handoffPath) {
         const decision = value("decision");
         if (decision !== "continue" && decision !== "cancel") return send(400, signInPage("Choose how to continue."));
@@ -347,13 +338,11 @@ ${deletionRequests.length ? `<h2>Pending profile deletion requests</h2><ul>${del
       if (path === signInPath && !value("challenge")) {
         const result = await accounts.beginSignIn(value("email"), value("password"), sessionCookie(req));
         if (result.locked) return factorRateLimited();
-        if (result.handoff) return send(200, handoffPage(result.handoff));
         if (result.current) return redirect("/");
         return result.challenge ? send(200, factorPage(result.challenge)) : await finishSignIn("/", result.session);
       }
       if (path === signInPath || path === base + "/sign-in/code") {
         const result = accounts.completeSignIn(value("challenge"), value("code").trim(), sessionCookie(req));
-        if (result.handoff) return send(200, handoffPage(result.handoff));
         if (result.current) return redirect("/");
         if (result.session) return await finishSignIn("/", result.session);
         if (result.locked) return factorRateLimited();
