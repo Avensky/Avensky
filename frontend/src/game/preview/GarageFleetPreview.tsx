@@ -211,6 +211,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     return views;
   },[display,road,pickup,vehicle]);
   const inspecting = useVehicleBrowsePreview(s=>s.inspecting);
+  const passengerStanding = useVehicleBrowsePreview(s=>s.busPassengerStanding);
   const portraitKey=useTrialPaint(display.model, illustrated ? "" : vehicle.id);
   useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
   useEffect(()=>{
@@ -275,7 +276,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     <group name="selection-vehicle-glb" userData={{ model:vehicle.id,details,showroomBounds: display.showroomBounds }} scale={display.scale} position={display.offset} dispose={null}>
       {(road && road.kind!=="Motorcycle" || pickup && view==="Rims") && <pointLight position={lamp} intensity={view==="Engine"?8:view==="Rims"?rimPower:cabinPower(vehicle.id)} distance={2.4} color="#fff5ea"/>}
       <primitive object={display.model} />
-      {!illustrated && inspecting && vehicle.id === busId && <BusCabin preview/>}
+      {!illustrated && inspecting && vehicle.id === busId && <BusCabin preview previewStanding={passengerStanding}/>}
       {!illustrated && (road || vehicle.id === patrolId) && <group ref={lampMount} visible={view === "Exterior"} />}
       <VehicleDragVolume bounds={display.bounds}/>
     </group>

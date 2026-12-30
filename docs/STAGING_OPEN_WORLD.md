@@ -45,7 +45,9 @@ run ends. Truck work also stays local. No cargo, AVB or career progress changes.
 In the City Bus customization view, check the driver, three seated passengers
 and one standing passenger through the tinted windows. These are dressed
 Vesper and Dorian variants. Seats stay empty until their assets are ready.
-The preview cast is separate from player occupancy and the practice route.
+Use **Sit down** and **Stand up** to watch the front passenger take the
+window seat or step out and catch the strap. The preview uses the same
+movement as Free Drive and leaves player occupancy and practice runs alone.
 
 ### Riding another player's City Bus
 
@@ -54,7 +56,10 @@ of its center. Both vehicles need to be stationary, upright and supported
 on the road with a clear path between them. Select **Board City Bus**.
 The server parks your vehicle, and the camera follows your seat inside
 the bus. Use **Stand up** to hold an aisle strap or **Sit down** to return
-to your seat, even in motion. Drag to look around. When the driver stops,
+to your seat, even in motion. Once the server confirms your choice, the
+first-person camera follows the 1.8-second movement. Choosing the opposite
+pose partway through reverses the movement. Reduced motion switches poses
+immediately. Drag to look around. When the driver stops,
 **Return to vehicle** takes you back to your parked vehicle.
 
 | Action | Keyboard | Controller |
@@ -64,9 +69,9 @@ to your seat, even in motion. Drag to look around. When the driver stops,
 | Change camera | C or F6 | View |
 
 The current two-vehicle limit permits one driver and one player passenger.
-Drivers stay at the wheel. Boarding on foot, walking along the aisle,
-animated seat transitions and stepping onto a platform are outside this
-trial. In the garage, inspect the full model to see a sample passenger load.
+Drivers stay at the wheel. The rider moves between an assigned seat and
+handhold. Boarding on foot, free walking along the aisle and stepping onto
+a platform remain outside this trial.
 
 For staging acceptance, record the room and surface revision, then repeat
 both directions with an occupied departure lane, missed stop, interrupted
@@ -89,6 +94,13 @@ car for eight seconds before another player can send it back. Check late
 join and competing requests with two drivers. The viaduct is visual only.
 Walkable platforms, rail collision, seated passengers and destination
 transfers remain open.
+
+The fitted 39T front section has two candidate window seats at
+`[0.948, 0.980, 0.80]` and `[0.948, 0.977, 1.53]` in section-local metres.
+The aisle floor is at 0.455 m and the pole is at x 0.388, z 3.105. Check
+the hero's feet, grip and view against the installed model before enabling
+boarding. Both layers of side glass sampled at the seats have alpha 140/255.
+Keep the box fallback empty.
 
 ### Road section review
 

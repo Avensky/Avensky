@@ -42,10 +42,11 @@ export function busSpot(index: number, standing: boolean): BusSpot {
 }
 
 // Palm practice reaches seven passengers. Use the remaining window seats
-// first, then the inner halves of the same benches. Keep doorways clear.
+// first, then the inner seats across the aisle from the player windows.
+// Slots 0 and 3 need the adjacent cushion clear to step out to the aisle.
 export const practiceSpots = [
   seated(1.033, rows[0]), seated(-.925, rows[1]), seated(1.033, rows[4]),
-  seated(1.033, rows[2]), seated(1.033, rows[3]), seated(-.433, rows[0]), seated(-.433, rows[2]),
+  seated(1.033, rows[2]), seated(1.033, rows[3]), seated(.542, rows[0]), seated(.542, rows[2]),
 ];
 
 export function practiceSeats(count: number) {

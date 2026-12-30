@@ -847,7 +847,7 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
   display:flex; flex-flow:row wrap; align-items:center; gap:6px; pointer-events:auto;
   max-width:calc(100% - 190px);
 }
-.hero-workshop-picker[data-vehicle-picker] .fleet-inspect > :is(button,.vehicle-star) {
+.hero-workshop-picker[data-vehicle-picker] .fleet-inspect > :is(button,.bus-posture,.vehicle-star) {
   display:flex; align-items:center; justify-content:center; gap:6px;
   min-height:46px; padding:0 clamp(9px,1.2vw,18px);
   cursor:pointer; touch-action:manipulation; font:italic 800 14px/1.1 system-ui; text-transform:uppercase;
@@ -860,7 +860,7 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
 }
 .hero-workshop-picker .vehicle-star span { font:700 20px/1 system-ui; }
 .hero-workshop-picker .fleet-inspect .vehicle-star[aria-pressed=true] { color:var(--app-accent); border-color:currentColor; }
-.hero-workshop-picker .fleet-inspect > :is(button,.vehicle-star):focus-visible {
+.hero-workshop-picker .fleet-inspect > :is(button,.bus-posture,.vehicle-star):focus-visible {
   outline:2px solid var(--app-text); outline-offset:-4px;
 }
 .hero-workshop-picker .fleet-inspect > button:disabled { opacity:.65; cursor:default; }
@@ -901,7 +901,7 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
 }
 @media (max-width:1200px), (max-height:600px) {
   .hero-workshop-picker[data-vehicle-picker] .fleet-inspect { max-width:100%; gap:4px; }
-  .hero-workshop-picker[data-vehicle-picker] .fleet-inspect > :is(button,.vehicle-star,.garage-customize) {
+  .hero-workshop-picker[data-vehicle-picker] .fleet-inspect > :is(button,.bus-posture,.vehicle-star,.garage-customize) {
     padding-inline:9px; min-height:44px; gap:3px; font-size:12px;
   }
   .hero-workshop-picker[data-vehicle-picker] .hero-preview-zoom { inset:0 0 auto auto; }
@@ -910,7 +910,7 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
   .hero-workshop-picker .vehicle-quick-stats { display:none; }
 }
 @media (max-width:540px), (max-height:450px) {
-  .hero-workshop-picker[data-vehicle-picker] .fleet-inspect > :is(button,.vehicle-star,.garage-customize) {
+  .hero-workshop-picker[data-vehicle-picker] .fleet-inspect > :is(button,.bus-posture,.vehicle-star,.garage-customize) {
     padding-inline:7px; font-size:11px;
   }
   .hero-workshop-picker[data-vehicle-picker] .vehicle-identity h2 { font-size:clamp(15px,4vw,20px); }
