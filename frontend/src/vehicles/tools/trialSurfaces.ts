@@ -167,7 +167,8 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   const releaseTrim: Array<() => void> = [];
   const normalized = id.startsWith("review-");
   const baja = id === "review-tacoma-baja" && roots.some(root => root.getObjectByName("TT27_Sprung"));
-  const tacoma = id === "review-tacoma-trd-pro-2024" || baja;
+  const singleCab = id === "review-tacoma-single-cab" || id === "review-tacoma-baja-sprint" || id === "review-strand-rescue-08";
+  const tacoma = id === "review-tacoma-trd-pro-2024" || baja || singleCab;
   const trueno = id === "review-trueno-ae86-1985";
   const shells = trueno ? truenoShells : id === "review-trueno-ae86-pandem-v1" ? pandemShells : undefined;
   const owned = new Map<Material, Map<string, MeshStandardMaterial | MeshBasicMaterial>>();
@@ -233,7 +234,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       }
       // A multi-material shell can share a name with its window or badge.
       const part = multiple ? "" : mesh.name;
-      const glazing = baja && !multiple ? bajaGlazing(mesh, source.name) : undefined;
+      const glazing = (baja || singleCab) && !multiple ? bajaGlazing(mesh, source.name) : undefined;
       const tint = glazing !== "roof" && isCabinWindow(id, source.name) ? WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity : undefined;
       const lens = tint === undefined && (frontCover(id, source, mesh.name, !multiple) ||
         id === supra && archiveLens(source.name, part));

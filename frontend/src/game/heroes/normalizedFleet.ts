@@ -1,3 +1,4 @@
+import truckPreviews from "../../../scripts/staging-truck-previews.json" with { type: "json" };
 import {roadCatalog as catalog} from '../../vehicles/roadCatalog.ts';
 import {assetAvailable,stagingAssetsEnabled} from '../../assets/runtimeAssets.ts';
 import type {StagingTestVehicle} from '../../vehicles/stagingTestVehicles.ts';
@@ -14,14 +15,18 @@ export const allowFleetFiles=stagingAssetsEnabled && catalog.some(row=>!assetAva
 
 export function installedPreviews():VehicleEntry[]{
   if(!stagingAssetsEnabled)return [];
-  return catalog.filter(row=>!assetAvailable(row.url)&&local.has(row.url)).map(row=>{
+  // The five workshop builds are display models. Keep them out of
+  // availableFleet, the spawn registry and the local GLB importer.
+  const previews = truckPreviews.filter(row => assetAvailable(row.url));
+  const files = catalog.filter(row => !assetAvailable(row.url) && local.has(row.url));
+  return [...previews, ...files].map(row=>{
     const {id,label:name,kind:type,url,dimensions}=row;
     const truck=type==='Van'||type==='Pickup';
     const group=type==='Motorcycle'?'Motorcycles':type==='SUV'?'Off-road':truck?'Utility':'Sports cars';
     const craft:StagingTestVehicle={id,label:name,url,dimensions,motion:'ground',wheels:[],
       fleetGroup:truck?'utility':'car',mass:0,maxSpeed:0,originY:0,clearance:0,frontAxle:0,rearAxle:0,
       frontTrack:0,rearTrack:0,wheelRadius:0,transform:undefined};
-    const terms=indexTerms(name,group,type,id,'private preview normalized',
+    const terms=indexTerms(name,group,type,id,'private workshop preview normalized',
       /bomex|versus/.test(id)?'racing gauges JZA80':'',type==='Motorcycle'?'bike':'');
     return {id,name,group,type,category:truck?'trucks':'cars',terms,craft,access:'preview'};
   });

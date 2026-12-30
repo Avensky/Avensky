@@ -1,0 +1,67 @@
+[
+  {
+    "id": "review-w09-wrecker",
+    "label": "Red Wrecker",
+    "kind": "Pickup",
+    "dimensions": [
+      2.73766,
+      2.28629,
+      5.93014
+    ],
+    "url": "/models/staging-detail/trucks/w09-wrecker.glb",
+    "size": 10111784,
+    "sha256": "7c9b319c9df924c97ad0de7561cb9fb2aa800fdfffe90b187a41993bbe1773e9"
+  },
+  {
+    "id": "review-w09-trx-recovery",
+    "label": "TRX Recovery",
+    "kind": "Pickup",
+    "dimensions": [
+      2.51018,
+      2.28629,
+      6.01712
+    ],
+    "url": "/models/staging-detail/trucks/w09-trx-recovery.glb",
+    "size": 15766072,
+    "sha256": "90b223a6022d9617db3c3feb5a48c3cd8559f461f7fda591fe2c562a0216f274"
+  },
+  {
+    "id": "review-tacoma-single-cab",
+    "label": "Toyota Tacoma · Single Cab",
+    "kind": "Pickup",
+    "dimensions": [
+      2.14174,
+      1.8785,
+      5.322
+    ],
+    "url": "/models/staging-detail/trucks/tacoma-single-cab.glb",
+    "size": 16007296,
+    "sha256": "06f8191b479867c1bfe4ca222a3014d1eeb85009b1809194c3e62d5da2c07eae"
+  },
+  {
+    "id": "review-tacoma-baja-sprint",
+    "label": "Toyota Tacoma · Baja Sprint",
+    "kind": "Pickup",
+    "dimensions": [
+      2.14174,
+      2.1794,
+      5.455
+    ],
+    "url": "/models/staging-detail/trucks/tacoma-baja-sprint.glb",
+    "size": 17519836,
+    "sha256": "0aa5dcd7e47ce90cec6721f014a90c945612e1b6ff85d1947d014e9cc9bf6e28"
+  },
+  {
+    "id": "review-strand-rescue-08",
+    "label": "Toyota Tacoma · Strand Rescue 08",
+    "kind": "Pickup",
+    "dimensions": [
+      2.14174,
+      2.4154,
+      5.322
+    ],
+    "url": "/models/staging-detail/trucks/strand-rescue-08.glb",
+    "size": 17620568,
+    "sha256": "19732fb18542910c87d27e58b797c15950090967060341fc6565ed5c8d2eb775"
+  }
+]
