@@ -782,15 +782,15 @@ async fn regional_work_fleet_rejects_stale_garage_unsupported_models_and_overrid
     s.handle(&driver, json!({"action":"world_join","world_id":entry,"garage_departure":"work-1"})).await.unwrap();
     let request = |id: &str| json!({"type":"social_request","action":"staging_fleet_select","request_id":"social-1",
         "world_id":entry,"vehicle":id,"garage_departure":"work-1"});
-    let models = || std::iter::once("stage-city-bus").chain(crate::vehicle_setup::workshop_truck_ids());
-    let denied = "Choose a stock work vehicle from your signed-in Garage.";
+    let models = || ["stage-city-bus", "review-tacoma-baja"].into_iter().chain(crate::vehicle_setup::workshop_truck_ids());
+    let denied = "Choose a stock Palm Avenue vehicle from your signed-in Garage.";
     for id in models() {
         assert_eq!(s.handle(&driver, request(id)).await.unwrap_err(), denied, "{id}");
     }
     s.connections.lock().await.get_mut(&driver).unwrap().staging_session = Some("fixture".into());
     let original = tokio::fs::read(&s.path).await.unwrap();
     let runtime = s.runtime(&driver).await.unwrap();
-    for id in ["stage-semi-truck-white-trailer", "stage-tatra-815", "review-w09-wrecker", "review-w09-trx-recovery"] {
+    for id in ["stage-semi-truck-white-trailer", "stage-tatra-815", "review-w09-wrecker", "review-w09-trx-recovery", "review-tacoma-trd-pro-2024"] {
         assert_eq!(s.handle(&driver, request(id)).await.unwrap_err(), denied, "{id}");
     }
     for id in models() {

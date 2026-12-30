@@ -25,6 +25,7 @@ mod pavement_seam;
 
 #[path = "pickup_suspension.rs"]
 mod pickup_suspension;
+pub(crate) use pickup_suspension::Landing;
 
 static CONTACT_TRACE_ENABLED: OnceLock<bool> = OnceLock::new();
 static CONTACT_TRACE_TICK: AtomicU32 = AtomicU32::new(0);
@@ -122,7 +123,7 @@ fn wheel_pose_rotation(
     rotation: Rotation<Real>, forward: Vector<Real>, ground_normal: Option<Vector<Real>>,
     steer_angle: f32,
 ) -> [f32; 4] {
-    // The base orientation precedes the static axle tilt. Tracked wheels use the
+    // The base orientation precedes the static axle tilt. Tracks and independent Baja hubs use the
     // contact frame instead of inheriting the body's entire roll/pitch. Their
     // centers, orientation and diagnostics now agree about the support plane.
     // Airborne wheels retain chassis orientation and steering; never pin them.
@@ -216,6 +217,7 @@ impl PhysicsWorld {
             let Some(player_id) = self.body_to_player.get(&handle) else { continue };
             let Some(vehicle) = self.vehicles.get_mut(player_id) else { continue };
             if vehicle.yard_custody || vehicle.carried_by.is_some() {
+                vehicle.landing = Default::default();
                 vehicle.hydraulics.recenter();
                 continue;
             }
@@ -358,8 +360,13 @@ impl PhysicsWorld {
                 let measured = match &footprint {
                     Some(probe) => probe.contact(wheel, &vehicle.steering, fz_ref, ray),
                     None => ray,
-                };
+                }.filter(|(_, hit)| hit.compression > 0.
+                    || !vehicle.config.pickup.is_some_and(|p| p.independent_rear)
+                    || pickup_suspension::baja_reaches(wheel, body_ro, hit.hit_point, hit.ground_normal));
                 let Some((support, mut contact)) = measured else {
+                    if vehicle.config.pickup.is_some_and(|p| p.landing_damper) {
+                        vehicle.landing[id.index()].airborne(dt);
+                    }
                     if thermal && thermal_dt>0.0 {wheel.thermal.step(thermal_dt,vehicle.config.resources.ambient_c,longitudinal_speed,0.0,0.0,0.0);}
                     wheel.grounded = false;
                     wheel.compression = 0.0;
@@ -434,6 +441,27 @@ impl PhysicsWorld {
                     contact.normal_force = (contact.normal_force + helper).min(2.2 * fz_ref);
                 }
 
+                // Use a single resolved load for the strut, tire and telemetry.
+                // Don't interpret a moving carrier's velocity as landing speed.
+                if let Some(pickup) = vehicle.config.pickup.filter(|p| p.landing_damper) {
+                    let landing = &mut vehicle.landing[id.index()];
+                    if self.colliders[support].parent().is_none_or(|h| self.bodies[h].is_fixed()) {
+                        let fraction = if id.is_front() { pickup.empty_front } else { 1. - pickup.empty_front };
+                        let alignment = (body_ro.rotation() * Vector::y()).dot(&contact.ground_normal);
+                        let speed = -contact.suspension_vel * alignment;
+                        let gain = landing.compression(speed);
+                        if gain > 0. {
+                            let target = pickup_suspension::landing_support(
+                                contact.normal_force, fz_ref * 2. * fraction, alignment,
+                                speed, wheel.max_length - contact.compression,
+                            );
+                            contact.normal_force += gain * (target - contact.normal_force);
+                        }
+                    } else {
+                        *landing = Default::default();
+                    }
+                }
+
                 // On a vessel deck, or when parked on another moving road,
                 // measure tire speed relative to the support at the tire.
                 if let Some(ground) = self.colliders[support].parent() {
@@ -487,7 +515,7 @@ impl PhysicsWorld {
                 WheelId::FL, WheelId::FR, &mut loads, &compression,
                 vehicle.config.arb_front, fz_ref,
             );
-            let rear_scale = if vehicle.config.pickup.is_some() {
+            let rear_scale = if vehicle.config.pickup.is_some_and(|p| !p.independent_rear) {
                 let scale = articulation_scale(compression, body_ro.linvel().norm());
                 pickup_suspension::link_loads(&mut loads, (1. - scale) / 0.8);
                 scale
@@ -946,7 +974,10 @@ impl PhysicsWorld {
                         crate::physics::vehicle_collision_groups(false)));
                 let ground = footprint.as_ref()
                     .and_then(|probe| probe.edge(wheel, ground.as_ref().map(|h| h.compression)))
-                    .map(|(_, hit)| hit).or(ground);
+                    .map(|(_, hit)| hit).or(ground)
+                    .filter(|hit| hit.compression > 0.
+                        || !vehicle.config.pickup.is_some_and(|p| p.independent_rear)
+                        || pickup_suspension::baja_reaches(wheel, body, hit.hit_point, hit.ground_normal));
                 let hit_point = ground.as_ref().map(|hit| hit.hit_point);
                 let strut = pos.rotation * -Vector::y();
                 let center = if let Some(hit) = &ground {
@@ -980,7 +1011,9 @@ impl PhysicsWorld {
                     local_forward.x.atan2(local_forward.z)
                 } else { 0.0 };
                 wheel.world_rotation = wheel_pose_rotation(
-                    pos.rotation, raw_forward, ground.as_ref().filter(|_| vehicle.config.tracked).map(|hit| hit.ground_normal),
+                    pos.rotation, raw_forward, ground.as_ref().filter(|_| {
+                        vehicle.config.tracked || vehicle.config.pickup.is_some_and(|p| p.independent_rear)
+                    }).map(|hit| hit.ground_normal),
                     wheel.steer_angle,
                 );
                 // Apply local roll after steering. Opposite signs keep both tops
@@ -1062,7 +1095,7 @@ impl PhysicsWorld {
                         hit_point.map(|p| center.y - wheel.radius - p.y).unwrap_or(f32::NAN), v_long);
                 }
             }
-            if vehicle.config.pickup.is_some() && wheels.len() == 4 {
+            if vehicle.config.pickup.is_some_and(|p| !p.independent_rear) && wheels.len() == 4 {
                 pickup_suspension::orient_rear(wheels, pos.rotation, vehicle.config.rear_track_width);
                 if wheel_debug {
                     for (debug, wheel) in self.debug_overlay.wheels.iter_mut().rev().zip(wheels.iter().rev()).take(2) {
@@ -1189,6 +1222,7 @@ mod tests {
         world.vehicles.insert("test".into(), Vehicle {
             hydraulics: crate::hydraulics::Controller::new(BRZ.hydraulic_preset),
             trail: Default::default(),
+            landing: Default::default(),
             brake_heat: Default::default(),
             parking_tires: Default::default(),
             windup: Default::default(),

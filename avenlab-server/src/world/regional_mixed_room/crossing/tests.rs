@@ -184,15 +184,15 @@ fn regional_palm_avenue_wheel_support() {
     // Exercise the actual private pack and all approved stock rigs at the
     // work departure before the longer four-wheel BRZ survey.
     let models: Vec<String> = serde_json::from_str(include_str!("../../../assets/regional-work-fleet.json")).unwrap();
-    for model in models {
-        let h = live.spawn_work_vehicle(&mut w, "operator", &model, "red").unwrap();
+    for model in models.iter().map(String::as_str).chain([crate::world::regional_mixed_room::work_fleet::BAJA]) {
+        let h = live.spawn_palm_vehicle(&mut w, "operator", model, "red").unwrap();
         for _ in 0..60 {
             assert!(live.before_step(&mut w));
             w.step(crate::physics::SIMULATION_DT);
             live.after_step(&mut w);
         }
         assert_eq!(paved_wheels(&w,w.vehicles["operator"].config,*w.bodies[h].position()),4);
-        super::super::work_fleet::assert_drive_and_stop(&mut live, &mut w, "operator", &model);
+        super::super::work_fleet::assert_drive_and_stop(&mut live, &mut w, "operator", model);
         w.despawn_vehicle_for_player("operator");
     }
     let mut sample = |[x,hint,z]: Vertex, [dx,dz]: [f32; 2]| {

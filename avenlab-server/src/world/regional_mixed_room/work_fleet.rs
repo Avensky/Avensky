@@ -1,4 +1,4 @@
-//! Stock work vehicles enter from the Garage at a fixed, supported point on
+//! Stock vehicles enter from the Garage at a fixed, supported point on
 //! Palm. This admission is separate from the BRZ-only development grids.
 use super::*;
 use crate::vehicle_state::VehicleConfig;
@@ -8,12 +8,19 @@ static MODELS: LazyLock<Vec<String>> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../assets/regional-work-fleet.json")).expect("work fleet")
 });
 
-pub(crate) fn work_vehicle(model: &str) -> bool {
+fn work_vehicle(model: &str) -> bool {
     MODELS.iter().any(|id| id == model)
 }
 
-pub(crate) fn work_vehicle_config(model: &str) -> Option<VehicleConfig> {
-    if !work_vehicle(model) {
+// No. 27 shares pavement and admission checks with the work fleet, never its jobs.
+pub(super) const BAJA: &str = "review-tacoma-baja";
+
+pub(crate) fn palm_vehicle(model: &str) -> bool {
+    model == BAJA || work_vehicle(model)
+}
+
+pub(crate) fn palm_vehicle_config(model: &str) -> Option<VehicleConfig> {
+    if !palm_vehicle(model) {
         return None;
     }
     crate::vehicle_setup::workshop_truck_config(model)
@@ -37,7 +44,7 @@ pub(super) fn footprint(config: &VehicleConfig) -> f64 {
 }
 
 impl MixedRoom {
-    pub(crate) fn spawn_work_vehicle(
+    pub(crate) fn spawn_palm_vehicle(
         &mut self,
         w: &mut PhysicsWorld,
         id: &str,
@@ -49,7 +56,7 @@ impl MixedRoom {
             || self.halted
             || !w.native_mixed_ground
             || w.active_map_id() != Some("binational_practice")
-            || !work_vehicle(model)
+            || !palm_vehicle(model)
             || !self.valid_structures(w)
         {
             return Err("This vehicle requires the current Palm Avenue installation.".into());
@@ -58,10 +65,10 @@ impl MixedRoom {
             return Err("Leave your current drive or wait for a free slot on Palm Avenue.".into());
         }
         let grid = crossing::work_departure().ok_or("Palm Avenue departure is unavailable.")?;
-        self.spawn_work_at(w, id, model, team, grid)
+        self.spawn_palm_at(w, id, model, team, grid)
     }
 
-    fn spawn_work_at(
+    fn spawn_palm_at(
         &mut self,
         w: &mut PhysicsWorld,
         id: &str,
@@ -69,7 +76,7 @@ impl MixedRoom {
         team: &str,
         grid: [f32; 4],
     ) -> Result<RigidBodyHandle> {
-        let config = work_vehicle_config(model).ok_or("Choose a stock work vehicle.")?;
+        let config = palm_vehicle_config(model).ok_or("Choose a stock Palm Avenue vehicle.")?;
         let [x, road, z, yaw] = grid;
         let radius = footprint(&config);
         for other in w.vehicles.values() {
@@ -82,7 +89,7 @@ impl MixedRoom {
             }
         }
         let pad =
-            race_window(x, z, 0., 0., true, radius).ok_or("Invalid work vehicle footprint.")?;
+            race_window(x, z, 0., 0., true, radius).ok_or("Invalid vehicle footprint.")?;
         let previous = self.active.clone();
         let mut wanted = previous.clone();
         wanted.extend(&pad);
@@ -125,7 +132,7 @@ pub(super) fn assert_drive_and_stop(
     let body = w.vehicles[player].body;
     let config = w.vehicles[player].config;
     let start = *w.bodies[body].translation();
-    let pickup = crate::vehicle_setup::workshop_truck_config(id).is_some();
+    let pickup = id == BAJA || crate::vehicle_setup::workshop_truck_config(id).is_some();
     let mut braking_at = None;
     let mut peak_roll = 0_f32;
     for tick in 0..720 {
@@ -212,16 +219,13 @@ mod tests {
         room.ring.enable_free_drive();
         room.race = true;
         let pad = crossing::work_departure().unwrap();
-        // The ordinary endpoint must reject an unpinned source.
-        assert!(
-            room.spawn_work_vehicle(&mut w, "driver", "stage-city-bus", "red")
-                .is_err()
-        );
-        for id in MODELS.iter() {
-            room.spawn_work_at(&mut w, "driver", id, "red", pad)
+        for id in MODELS.iter().map(String::as_str).chain([BAJA]) {
+            // The ordinary endpoint must reject an unpinned source.
+            assert!(room.spawn_palm_vehicle(&mut w, "driver", id, "red").is_err());
+            room.spawn_palm_at(&mut w, "driver", id, "red", pad)
                 .unwrap();
             assert!(
-                room.spawn_work_at(&mut w, "blocked", id, "blue", pad)
+                room.spawn_palm_at(&mut w, "blocked", id, "blue", pad)
                     .is_err()
             );
             assert_eq!(w.vehicles.len(), 1);
@@ -241,18 +245,22 @@ mod tests {
             "stage-tatra-815",
             "stage-zbl-excavator",
             "stage-semi-truck-white-trailer",
-            "review-tacoma-baja",
+            "review-tacoma-trd-pro-2024",
             "review-w09-wrecker",
             "review-w09-trx-recovery",
             "brz",
             "",
         ] {
-            assert!(!work_vehicle(rejected));
+            assert!(!palm_vehicle(rejected));
+            assert!(palm_vehicle_config(rejected).is_none());
         }
+        assert_eq!(MODELS.len(), 10);
+        assert!(!work_vehicle(BAJA));
         let [x, _, z, yaw] = crossing::work_departure().unwrap();
         assert!(yaw.sin() < -0.99);
-        for id in MODELS.iter() {
-            let c = work_vehicle_config(id).unwrap();
+        for id in MODELS.iter().map(String::as_str).chain([BAJA]) {
+            assert!(palm_vehicle(id));
+            let c = palm_vehicle_config(id).unwrap();
             assert!(c.wheeled_ground() && c.resources.nos_seconds == 0.);
             let r = footprint(&c);
             let [a, b, l] = c.chassis_half_extents;

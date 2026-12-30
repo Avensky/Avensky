@@ -20,7 +20,7 @@ mod palm;
 mod crossing;
 mod teleport;
 mod work_fleet;
-pub(crate) use work_fleet::{work_fleet_configured, work_vehicle, work_vehicle_config};
+pub(crate) use work_fleet::{palm_vehicle, palm_vehicle_config, work_fleet_configured};
 use work_fleet::footprint;
 
 type Keys = BTreeSet<Key>;

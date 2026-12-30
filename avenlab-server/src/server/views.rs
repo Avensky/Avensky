@@ -98,6 +98,7 @@ impl Server {
                     && data.authored.main_world == Some(world.id) && data.regional_entry() == Some(world.id)
                 {
                     entry["regional_work_fleet"] = json!(true);
+                    entry["regional_baja_trial"] = json!(true);
                 }
                 if staging && world.regional_flight_practice() { entry["regional_flight"] = json!(true); }
                 entry

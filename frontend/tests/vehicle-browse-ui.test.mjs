@@ -36,6 +36,8 @@ test('vehicle browsing keeps cached references until the matching model is visib
       '/models/staging-roster/zbl-excavator-rig.glb':true,
       '/models/vehicles/land/sports-cars/supra-1998/model.glb':true,
       '/models/staging-evaluation/vehicles/traffic/garbage-truck.glb':true,
+      '/models/staging-evaluation/vehicles/normalized/tacoma-baja.glb':true,
+      '/models/staging-detail/tacoma-baja-27.glb':true,
       '/models/staging-detail/trucks/strand-rescue-08.glb':true,
     };
     vite=await createServer({appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-vehicle-browse-ui',
@@ -319,10 +321,19 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.deepEqual(visibleIds(), ['brz','supra','skyline34','ae86','camaro','charger70']);
     await click('.catalog-trigger button');
     await click('[data-vehicle-group=Pickups]');
-    assert.deepEqual(visibleIds(), ['sierra']);
+    assert.deepEqual(visibleIds(), ['sierra','review-tacoma-baja']);
+    await click('[data-fleet-craft="review-tacoma-baja"]');
+    assert.equal(document.querySelector('[data-fleet-launch]').disabled,true,'work-only server');
+    assert.match(document.querySelector('[data-fleet-launch]').textContent,/Palm Ave unavailable/);
+    await act(async()=>social.setState({view:{...social.getState().view,
+      worlds:[{...palm,regional_baja_trial:true}]}}));
+    assert.equal(document.querySelector('[data-fleet-launch]').disabled,false);
+    assert.match(document.querySelector('[data-fleet-launch]').textContent,/Drive on Palm Ave/);
+    assert.equal(document.querySelector('[data-trunk-nitrous]'),null);
+    await click('[data-hero=sierra]');
     await groupMode('Make');
     await click('[data-vehicle-group=Toyota]');
-    assert.deepEqual(visibleIds().sort(), ['ae86','logistics','mechanic','stage-supra-1998','supra']);
+    assert.deepEqual(visibleIds().sort(), ['ae86','logistics','mechanic','review-tacoma-baja','stage-supra-1998','supra']);
     await groupMode('Collection');
     await click('[data-vehicle-group=Classics]');
     assert(visibleIds().includes('ae86'));

@@ -151,11 +151,11 @@ impl Server {
                 && data.authored.main_world == Some(world_id) && data.regional_entry() == Some(world_id);
             if work && (connection.staging_session.as_deref().is_none_or(str::is_empty)
                 || connection.garage_departure.as_deref() != request["garage_departure"].as_str()
-                || !crate::world::regional_mixed_room::work_vehicle(requested)
+                || !crate::world::regional_mixed_room::palm_vehicle(requested)
                 || request.as_object().is_none_or(|fields| fields.keys().any(|key|
                     !matches!(key.as_str(), "type" | "action" | "request_id" | "world_id" | "vehicle" | "garage_departure"))))
             {
-                return Err("Choose a stock work vehicle from your signed-in Garage.".into());
+                return Err("Choose a stock Palm Avenue vehicle from your signed-in Garage.".into());
             }
             if !work && !world.is_staging_marina() && !world.regional_flight_practice() {
                 return Err("Choose Harbor Flight & Marina or the regional practice world.".into());
@@ -172,7 +172,7 @@ impl Server {
             return Err("Choose an installed marina craft.".into());
         }
         let mut config = if work {
-            crate::world::regional_mixed_room::work_vehicle_config(requested)
+            crate::world::regional_mixed_room::palm_vehicle_config(requested)
         } else {
             crate::vehicle_setup::staging_fleet_config(requested)
         }.ok_or("Choose an available fleet vehicle.")?;
@@ -239,7 +239,7 @@ impl Server {
         let handle = if work {
             let room = &mut *room;
             room.mixed_live.as_mut().ok_or("Palm Avenue is unavailable.")?
-                .spawn_work_vehicle(&mut room.physics, player, requested, team.as_str())?
+                .spawn_palm_vehicle(&mut room.physics, player, requested, team.as_str())?
         } else {
             room.physics.launch_staging_craft(player, requested, team.as_str(), config, runway)?
         };

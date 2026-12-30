@@ -4,8 +4,79 @@ import { registerWheelHub } from "./wheelAxis.ts";
 const suspension = new WeakMap<Group, (centerY: number) => void>();
 const up = new Vector3(0, 1, 0), forward = new Vector3(0, 0, 1);
 
+// The game transmits hub centers at full droop even when the tire is airborne.
+// Use the server's rest plane, never a ground-height estimate. The old catalog
+// and the detailed truck have different radii but the same parked body origin.
+export function bajaHubHeight(parkedY: number, localY: number, originY: number,
+    radius: number, nominalY = radius - originY) {
+  const travel = localY - nominalY;
+  return Number.isFinite(travel) ? parkedY + MathUtils.clamp(travel, -.125, .155) : parkedY;
+}
+
 export function updateBajaSuspension(pivot: Group, centerY: number) {
   if (Number.isFinite(centerY)) suspension.get(pivot)?.(centerY);
+}
+
+// On the detailed export the tall coilovers pass through the drive shafts
+// and upper arms. Mount each compact damper between the forward leg of its
+// lower wishbone and the existing upper cross pin. Reuse the meshes in place.
+export function fitBajaCoilovers(root: Object3D) {
+  const sprung = root.getObjectByName("TT27_Sprung");
+  if (!sprung) return;
+  const kits = ["FR", "FL", "RR", "RL"].map(id => {
+    const parts = sprung.getObjectByName(id + "_Suspension");
+    if (!parts) return;
+    const nodes = ["Lower0", "Lower1", "Upper0", "Upper1", "Mount0128", "Rod", "Foot", "Coil", "Hat", "Bypass"]
+      .map(name => parts.getObjectByName(id + "_" + name));
+    if (!nodes.every((n): n is Object3D => n?.parent === parts)) return;
+    const [rearLeg, lower, aft, fore, mount, rod, foot, coil, hat, bypass] = nodes;
+    const matches = (a: number, b: number) => Math.abs(a - b) < .00001;
+    if (![rearLeg, lower, aft, fore].every(node => matches(node.scale.y, Math.hypot(.650, .222))) ||
+        ![rearLeg, lower].every(node => matches(node.scale.x, .031) && matches(node.scale.z, .031)) ||
+        !matches(mount.scale.y, .52) || !matches(rod.scale.y, .73913) || !matches(foot.scale.x, .088)) return;
+    return { rearLeg, lower, aft, fore, mount, rod, foot, coil, hat, bypass, front: id[0] === "F" };
+  });
+  if (!kits.every(kit => kit !== undefined)) return;
+  const restore = kits.flatMap(({ rearLeg, lower, aft, fore, rod, foot, coil, hat, bypass }) =>
+    [rearLeg, lower, aft, fore, rod, foot, coil, hat, bypass].map(node => {
+      const p = node.position.clone(), q = node.quaternion.clone(), s = node.scale.clone();
+      return () => { node.position.copy(p); node.quaternion.copy(q); node.scale.copy(s); };
+    }));
+  for (const { rearLeg, lower, aft, fore, front, mount, rod, foot, coil, hat, bypass } of kits) {
+    const along = (part: Object3D, distance: number) => up.clone().applyQuaternion(part.quaternion)
+      .multiplyScalar(distance).add(part.position);
+    // Leave room for the turned tire at full front bump on a bank.
+    if (front) for (const leg of [rearLeg, lower]) leg.scale.x = leg.scale.z = .027;
+    const spread = front ? .135 : .080;
+    // Narrow the upper arms around the frame and clear the bed at bump.
+    // Both ends move down equally on the pin and upright, retaining the
+    // transverse lever length and the original arc through the full stroke.
+    for (const arm of [aft, fore]) {
+      const joint = along(arm, arm.scale.y);
+      arm.position.copy(along(mount, mount.scale.y / 2 + (arm === fore ? spread : -spread)));
+      arm.position.y -= .018;
+      joint.y -= .018;
+      joint.sub(arm.position);
+      arm.scale.set(.020, joint.length(), .020);
+      arm.quaternion.setFromUnitVectors(up, joint.normalize());
+    }
+    const top = along(mount, .460);
+    rod.position.copy(along(lower, lower.scale.y / 2));
+    const axis = top.clone().sub(rod.position);
+    rod.scale.set(.013, axis.length(), .013);
+    rod.quaternion.setFromUnitVectors(up, axis.normalize());
+    const section = (node: Object3D, r: number, anchor: Vector3, offset: number, length: number) => {
+      node.position.copy(anchor).addScaledVector(axis, offset);
+      node.quaternion.copy(rod.quaternion);
+      node.scale.set(r, length, r);
+    };
+    section(foot, .038, rod.position, .132, .013);
+    section(hat, .038, top, -.070, .013);
+    section(bypass, .023, top, -.188, .188);
+    // The spring mesh is already 88 mm in radius. Seat it between both caps.
+    section(coil, .038 / .088, rod.position, .145, rod.scale.y - .215);
+  }
+  return () => { for (const reset of restore) reset(); };
 }
 
 // The truck's links run along local +Y. Read the anchors from the rest pose
@@ -19,7 +90,7 @@ function bindSuspension(pivot: Group, parts: Object3D, tag: string) {
   const arms = nodes.slice(0, 4).map(node => ({ node, rest: node.quaternion.clone() }));
   const hub = pivot.position.clone(), joint = upright.position.clone();
   const reach = joint.x - lower.position.x;
-  if (Math.abs(reach) < .28) return;
+  if (!Number.isFinite(reach) || Math.abs(reach) < .28) return;
   const lowerMount = rod.position.clone().sub(lower.position);
   const upperMount = up.clone().applyQuaternion(rod.quaternion).multiplyScalar(rod.scale.y).add(rod.position);
   const shaftVector = up.clone().applyQuaternion(shaft.quaternion).multiplyScalar(shaft.scale.y);
@@ -30,7 +101,7 @@ function bindSuspension(pivot: Group, parts: Object3D, tag: string) {
     return { node, anchor, offset: node.position.distanceTo(anchor) * (fixed ? -1 : 1) };
   });
   const turn = new Quaternion(), delta = new Vector3(), axis = new Vector3();
-  suspension.set(pivot, centerY => {
+  return (centerY: number) => {
     // Equal-length wishbones swing on the longitudinal axis. Respect the
     // authored droop and bump stops even during a physics correction.
     const travel = MathUtils.clamp(centerY - hub.y, -.28, .23);
@@ -53,7 +124,7 @@ function bindSuspension(pivot: Group, parts: Object3D, tag: string) {
       node.position.copy(anchor).addScaledVector(axis, offset);
       node.quaternion.copy(rod.quaternion);
     }
-  });
+  };
 }
 
 export function bajaWheels(root: Object3D, steering: Group) {
@@ -68,13 +139,19 @@ export function bajaWheels(root: Object3D, steering: Group) {
     const brake = tire?.getObjectByName(`Wheel_${axle}_${side}_Brake`);
     const parts = sprung.getObjectByName(tag + "Suspension");
     if (!tire || !roll || !brake || !parts) return;
-    return { tire, roll, tag, parts, steers: axle === "Front" };
-  }));
-  if (!corners.every(corner => corner !== undefined)) return;
-  return corners.map(({ tire, roll, tag, parts, steers }) => {
-    const pivot = new Group(), spin = new Group();
+    const pivot = new Group();
     tire.getWorldPosition(pivot.position);
     root.parent?.worldToLocal(pivot.position);
+    const move = bindSuspension(pivot, parts, tag);
+    if (!move) return;
+    return { tire, roll, pivot, move, steers: axle === "Front" };
+  }));
+  // A partial named rig must stay intact. Don't let the generic round-part
+  // matcher pull tire meshes out of an assembly with a missing linkage.
+  if (!corners.every(corner => corner !== undefined)) return [];
+  return corners.map(({ tire, roll, pivot, move, steers }) => {
+    const spin = new Group();
+    suspension.set(pivot, move);
     registerWheelHub(pivot);
     steering.add(pivot);
     // The brake stays under the steering pivot. Rim, tire and tread blocks
@@ -82,7 +159,6 @@ export function bajaWheels(root: Object3D, steering: Group) {
     tire.position.set(0, 0, 0);
     pivot.add(tire, spin);
     spin.add(roll);
-    bindSuspension(pivot, parts, tag);
     const definition = { name: steers ? "front" : "rear", steers,
       left: pivot.position.x < 0, center: pivot.position.toArray() };
     return { definition, pivot, spin };

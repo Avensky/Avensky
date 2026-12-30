@@ -833,7 +833,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   <div className="hero-workshop-actions" data-controller-row={stationEntry||undefined}>
    {trial?<ControllerAction button="A" type="button" className="menu-control" data-fleet-launch={trial.id}
      disabled={!owner||!trialWorld||launching||referenceOnly||shopOpen} onClick={()=>void launchTrial(trial)}>
-     {referenceOnly?"Preview only":trialWorld?.regional_work_fleet?"Drive on Palm Ave":trial.motion==="ground"?"Drive at marina":trial.motion==="boat"?"Sail at marina":"Fly at marina"}
+     {referenceOnly?"Preview only":trial.id==="review-tacoma-baja"&&!trialWorld?"Palm Ave unavailable":trialWorld?.regional_work_fleet?"Drive on Palm Ave":trial.motion==="ground"?"Drive at marina":trial.motion==="boat"?"Sail at marina":"Fly at marina"}
    </ControllerAction>:!viewingReference&&<ControllerAction button="A" type="button" className="menu-control" disabled={!canCustomize} tabIndex={stationEntry?0:-1} onClick={()=>{if(editing){setPage("heroes");setFocusRoster(true);}else openHero(hero,true);}}>{editing?"Done":"Customize"}</ControllerAction>}
    {!trial&&<HoldMainButton key={JSON.stringify([scope,hero,editing,viewingReference,main===hero,status==="error"])}
     disabled={overlay!==null||viewingReference||!owner||!profileReady||!connected||!hero||main===hero||status==="error"}
