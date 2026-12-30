@@ -4,7 +4,7 @@ import crossing from "../../avenlab-server/src/world/palmCrossing.json" with {ty
 import plan from "../../avenlab-server/src/world/palmStation.json" with {type:"json"};
 import { atGradeCrossings } from "../src/worldBuilder/generation/railCrossings.ts";
 import { buildPalmStation, palmStationSite } from "../src/worldBuilder/roads/palmStation.ts";
-import { samplePalm, avenueGrade } from "../src/world/palmAvenue.ts";
+import { samplePalm, avenueGrade, avenuePaint } from "../src/world/palmAvenue.ts";
 import { palmStation } from "../src/world/palmStation.ts";
 import { elevation } from "../src/world/palmNorthGarden.ts";
 import { onPalmStation, stationEarth, supersededStation } from "../src/world/palmStationSurface.ts";
@@ -68,6 +68,53 @@ test("All four through lanes cross both rails without a step and the I-5 edge re
   assert.ok(!onPalmStation(rail.x,rail.z-60));
   assert.ok(supersededStation(rail.x,rail.z) && !supersededStation(7350,rail.z-55));
   assert.equal(stationEarth(7220,35,rail.z),35);
+});
+
+test("Palm carries a painted merge lane from I-5 to Hollister and keeps the bridge divider",t=>{
+  const bridge=avenuePaint(), station=palmStation();
+  t.after(()=>[...bridge,...station].forEach(l=>l.geometry.dispose()));
+  const seam=crossing.stations.at(-1)[0];
+  function faces(layers,layer) {
+    const a=layers.find(l=>l.layer===layer).geometry.attributes.position;
+    return Array.from({length:a.count/3},(_,k)=>[0,1,2].map(d=>{
+      const i=k*3+d;
+      return [a.getX(i),a.getY(i),a.getZ(i)];
+    }));
+  }
+  const divider=faces(bridge,7), yellow=[faces(bridge,4),faces(station,4)];
+  assert.ok(elevation(divider,7120,14659)>avenueGrade(7120,14659)+.09);
+  for(let x=7182.5;x<junctions[0].x-12.5;x++) {
+    const [,,c]=x<seam?samplePalm(crossing.stations,x):samplePalm(lanes,x);
+    const road=x<seam?divider:walks;
+    for(const offset of [-1.7,-.8,0,.8,1.7])
+      assert.equal(elevation(road,x,c+offset),-Infinity,"unexpected central curb at "+x);
+    if(x<7197 || x>7336) continue;
+    for(const d of [-1,1]) {
+      const stripe=v=>Number.isFinite(elevation(yellow[Number(x>=seam)],x,c+v*d));
+      assert.ok(stripe(2.2));
+      assert.equal(stripe(1.91),Math.floor(x)%12<4,"inner stripe phase at "+x);
+    }
+  }
+});
+
+test("The crossing islands turn away from left-turn lanes and stop before the crosswalks",()=>{
+  for(const [i,bed] of plan.beds.entries()) {
+    const d=i?1:-1;
+    const [x,,n,,s]=i?bed.at(-1):bed[0];
+    const j=junctions[i];
+    assert.ok((j.x-x)*d>j.half+5.5);
+    assert.ok((rail.z-(n+s)/2)*d>1.4);
+    const [,,left,,right]=samplePalm(bed,rail.x+d*rail.offset);
+    assert.ok(right-left>2.7 && Math.abs((left+right)/2-rail.z)<.01);
+    assert.ok(bed.every(([,,l,,r])=>r<=rail.z+2 && l>=rail.z-2));
+    assert.ok(bed.slice(1).every((row,k)=>row[0]>bed[k][0]));
+  }
+  for(const v of [rail.z-14.15,rail.z+14.15]) {
+    for(let x=rail.x-4;x<=rail.x+4;x+=.25) {
+      assert.ok(Math.abs(elevation(walks,x,v)-rail.y)<.001);
+      assert.ok(elevation(plan.soil,x,v)<rail.y-.035);
+    }
+  }
 });
 
 test("The entire station ramp meets a flush walk and all collision faces survive f32 paging",()=>{

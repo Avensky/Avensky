@@ -270,6 +270,11 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
       assert.deepEqual(draft(), {...plated, ...style});
     }
     await hood();
+    await click('[data-look="white-spear"]');
+    assert.equal(draft().hoodArt, 'spear');
+    assert.equal(draft().trunkArt, 'factory');
+    await accent();
+    assert.equal(get('[aria-label="Custom hood stripe color"]').value, '#c51226');
     await click('[data-look="white-rally"]');
     assert.deepEqual(draft(), {...plated, ...camaroStripes[0].style});
     await discard();

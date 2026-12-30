@@ -201,7 +201,10 @@ export async function vehicleBrowserFixture({ baseline, release = null, width = 
     };
     const renderParked = async () => {
       const { GarageParkedVehicle } = await load('game/preview/GarageParkedVehicle.tsx');
-      await act(async () => { canvasStore = renderer.render(h(GarageParkedVehicle)); });
+      const { currentGarageVehicle } = await load('game/preview/garageProjection.ts');
+      const { GARAGE_PARKING } = await load('game/preview/garageServiceLayout.ts');
+      await act(async () => { canvasStore = renderer.render(h('group', {position: GARAGE_PARKING.position},
+        h(GarageParkedVehicle, {model: currentGarageVehicle().model}))); });
       await paint();
     };
     const select = async id => {

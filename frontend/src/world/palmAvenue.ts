@@ -159,6 +159,14 @@ export function roadArrow(g:Brush,p:(s:number,d:number)=>Pt,turn=-1,shared=false
   g.tri(white,p(.92,turn*1.49),p(.16,turn*.52),p(1.65,turn*.52));
 }
 
+// The shared turn/merge lane continues over the interchange-to-station
+// seam. Solid outer stripes and broken inner stripes use the same phase
+// on both meshes. Close the west end in paint at the I-5 North signal.
+export function mergePaint(x:number,side:number,edge:number) {
+  const outer=.36+(edge-.36)*ease(along(x,7181,7197));
+  return {outer:side*outer,inner:side*(outer-.29),dash:x>=7197 && Math.floor(x)%12<4};
+}
+
 function streets(g:Brush) {
   const rows=plan.stations;
   for(let i=1;i<rows.length;i++) {
@@ -208,12 +216,19 @@ function streets(g:Brush) {
         if(!north && lanes.length===5 && lanes[4].lo-lanes[3].hi>.16)
           band(g,yellow,x,u,lanes[4].lo,next[4].lo,.15);
       }
-      const island=x>=6740 && a.ms-a.mn>.55 && b.ms-b.mn>.55 && !junction;
+      const island=x>=6740 && x<7181 && a.ms-a.mn>.55 && b.ms-b.mn>.55 && !junction;
       if(island) {
         g.quad(x>6995?concrete:sand,pt(x,a.mn,.14),pt(x,a.ms,.14),pt(u,b.ms,.14),pt(u,b.mn,.14));
         divider(g,x,u,a.mn,b.mn,.14); divider(g,x,u,a.ms,b.ms,.14);
       }
-      if (!junction) {
+      if(x>=7181) {
+        for(const d of [-1,1]) {
+          const c=(a.mn+a.ms)/2,v=(b.mn+b.ms)/2;
+          const p=mergePaint(x,d,(a.ms-a.mn)/2),q=mergePaint(u,d,(b.ms-b.mn)/2);
+          band(g,yellow,x,u,c+p.outer,v+q.outer,.128);
+          if(p.dash) band(g,yellow,x,u,c+p.inner,v+q.inner,.128);
+        }
+      } else if (!junction) {
         band(g,yellow,x,u,a.mn-.11,b.mn-.11,.128);
         band(g,yellow,x,u,a.ms+.11,b.ms+.11,.128);
       }

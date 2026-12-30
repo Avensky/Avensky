@@ -60,6 +60,11 @@ pub(super) fn install(
 }
 
 #[cfg(test)]
+pub(crate) fn parking_guide() -> &'static [super::Vertex] {
+    &STATION.routes["parking"]
+}
+
+#[cfg(test)]
 pub(crate) fn guide(west: bool) -> Vec<super::Vertex> {
     // Continue the two freeway guides across their original end at the
     // bridge. Match the taper and retain the old lane until the new seam.
@@ -131,5 +136,26 @@ fn regional_palm_station_protects_the_freeway_and_pedestrian_surfaces() {
             "walk at {x} {z}"
         );
         assert!(!room.ring.trail_hit(handle));
+    }
+}
+
+#[test]
+fn regional_palm_station_clears_ground_cell_corners_under_the_walks() {
+    use crate::world::regional_mixed_room::FRAME;
+
+    // A high source tile is graded at its vertices. A band measured from
+    // the road edge alone can miss the far corners under the outer walk.
+    for &[x, y, z] in STATION.walks.iter().flatten() {
+        let west = ((FRAME[0] + f64::from(x)) / 10.).floor() * 10. - FRAME[0];
+        let north = ((FRAME[1] + f64::from(z)) / 10.).floor() * 10. - FRAME[1];
+        for u in [west, west + 10.] {
+            for v in [north, north + 10.] {
+                let cut = bank(f64::from(u as f32), 22., f64::from(v as f32));
+                assert!(
+                    cut < f64::from(y) - 0.1,
+                    "uncut cell at {u} {v} under walk {x} {z}"
+                );
+            }
+        }
     }
 }

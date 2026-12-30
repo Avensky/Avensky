@@ -1,5 +1,6 @@
 import { createContext, useSyncExternalStore } from "react";
 
+import { GARAGE_PARKING } from "./garageServiceLayout.ts";
 import { newGarageWalker, type GarageWalker, type GarageReach } from "./garageWalk.ts";
 export { newGarageWalker, type GarageWalker } from "./garageWalk.ts";
 
@@ -30,7 +31,7 @@ export function setGarageReach(next?: GarageReach) {
 export function roomWalker(owner: string): GarageWalker {
   if (parkedWalker?.owner === owner) return parkedWalker;
   const walker = newGarageWalker(Math.PI + .22, owner);
-  return Object.assign(walker, { x: -.7, z: 3.65 });
+  return Object.assign(walker, { x: GARAGE_PARKING.position[0] + 2.4, z: GARAGE_PARKING.position[2] + 1.7 });
 }
 let binding: { redraw: () => void; ready: () => boolean } | undefined;
 

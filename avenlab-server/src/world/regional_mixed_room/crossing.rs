@@ -10,7 +10,7 @@ mod main_street;
 mod rainbow;
 mod station;
 #[cfg(test)]
-pub(super) use station::guide as station_guide;
+pub(super) use station::{guide as station_guide, parking_guide};
 mod streets;
 mod west;
 

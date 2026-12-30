@@ -1,5 +1,5 @@
 import { isShopId, MAX_GARAGE_EXTRAS, shopModel, shopModels, type GarageShopId } from "./garageShop.ts";
-import { GARAGE_BAY_DOORS } from "./garageDoorLayout.ts";
+import { GARAGE_ENTRY_BAY } from "./garageDoorLayout.ts";
 import { garageFixture } from "./garageFixtureModels.ts";
 
 export const GARAGE_PROP_IDS = ["lockers", "desk", "shelf", "toolbox", "jack", "crane"] as const;
@@ -27,7 +27,13 @@ export const DEFAULT_GARAGE_LAYOUT: GarageRoomLayout = {
 export function floorPlacement({ x, z, yaw }: GaragePropPose) {
   return { position: [x, 0, z] as [number, number, number], yaw };
 }
-export const GARAGE_PARKING = floorPlacement(point(GARAGE_BAY_DOORS[0].position[0] + .10, .80));
+// One floor anchor for the live bay. Face the middle shutter and keep the
+// entire disk between the rear and side lifts in the furnished workshop.
+export const GARAGE_BAY_LIMIT = { width: 3.2, length: 6.5, height: 3 } as const;
+export const GARAGE_PARKING = {
+  ...floorPlacement(point(GARAGE_ENTRY_BAY.position[0], 3.42)),
+  radius: 3.1,
+};
 export type GarageParkingObstacle = GaragePropPose & { halfWidth: number; halfLength: number };
 function box(x: number, z: number, width: number, depth: number, yaw = 0): GarageParkingObstacle {
   return { x, z, halfWidth: width / 2, halfLength: depth / 2, yaw };
@@ -94,16 +100,31 @@ export function garageFootprintsOverlap(x: number, z: number, yaw: number, w: nu
     Math.abs(dx * sb + dz * cb) < b.halfLength + w * ss + l * cc;
 }
 
-const stallX = GARAGE_PARKING.position[0];
+const [stallX, , stallZ] = GARAGE_PARKING.position;
+const shutterZ = GARAGE_ENTRY_BAY.position[2];
+const rearZ = stallZ - GARAGE_BAY_LIMIT.length / 2 - .04;
 export const GARAGE_RESERVED_AREAS = [
-  // The widest pickup can always leave the home stall on the left. Keep a
-  // walkway from the standing actor to either side of the driver's cabin.
-  box(stallX, 3.42, 2.54, 11.25), box(-1.09, .38, 2.76, 2.02),
-  // Keep the door sills and personnel exits accessible.
-  box(.93, 8.03, 15.14, 1.44),
+  // Preserve a straight route for the longest and widest admitted pickups.
+  box(stallX, (rearZ + shutterZ) / 2, GARAGE_BAY_LIMIT.width + .08, shutterZ - rearZ),
+  box((GARAGE_FLOOR_BOUNDS.minX + GARAGE_FLOOR_BOUNDS.maxX) / 2, shutterZ - .72,
+    GARAGE_FLOOR_BOUNDS.maxX - GARAGE_FLOOR_BOUNDS.minX, 1.44),
 ];
+
+function blocksBay(prop: GarageParkingObstacle) {
+  // Distance to the nearest point on a rotated furnishing, not its pivot.
+  const dx = stallX - prop.x, dz = stallZ - prop.z;
+  const c = Math.cos(prop.yaw), s = Math.sin(prop.yaw);
+  return Math.hypot(Math.max(0, Math.abs(dx*c - dz*s) - prop.halfWidth),
+    Math.max(0, Math.abs(dx*s + dz*c) - prop.halfLength)) < GARAGE_PARKING.radius ||
+    GARAGE_RESERVED_AREAS.some(b => overlaps(prop, b));
+}
 function overlaps(a: GarageParkingObstacle, b: GarageParkingObstacle) {
   return garageFootprintsOverlap(a.x, a.z, a.yaw, a.halfWidth, a.halfLength, b);
+}
+const blockedBay = "Keep the platform, doors and departure path clear.";
+function validPose(pose: GaragePropPose | undefined): pose is GaragePropPose {
+  return !!pose && Object.keys(pose).length === 3 && Number.isFinite(pose.x) && Number.isFinite(pose.z) &&
+    Number.isFinite(pose.yaw) && Math.abs(pose.yaw) <= 2 * Math.PI;
 }
 function obstruction(prop: GarageParkingObstacle, placed: GarageParkingObstacle[], name: string) {
   const c = Math.abs(Math.cos(prop.yaw)), s = Math.abs(Math.sin(prop.yaw));
@@ -112,7 +133,7 @@ function obstruction(prop: GarageParkingObstacle, placed: GarageParkingObstacle[
   if (prop.x - dx < minX || prop.x + dx > maxX || prop.z - dz < minZ || prop.z + dz > maxZ)
     return `Keep ${name.toLowerCase()} inside the room.`;
   if (GARAGE_FIXED_OBSTACLES.some(b => overlaps(prop, b))) return "A wall fixture occupies that space.";
-  if (GARAGE_RESERVED_AREAS.some(b => overlaps(prop, b))) return "Keep the doors and departure path clear.";
+  if (blocksBay(prop)) return blockedBay;
   if (placed.some(b => overlaps(prop, b))) return "Leave space between furnishings.";
 }
 export function garagePlacementError(layout: GarageRoomLayout): string | undefined {
@@ -122,8 +143,7 @@ export function garagePlacementError(layout: GarageRoomLayout): string | undefin
   const placed: GarageParkingObstacle[] = [];
   for (const id of garageObjectIds(layout)) {
     const pose = garagePose(layout, id);
-    if (!pose || Object.keys(pose).length !== 3 || !Number.isFinite(pose.x) || !Number.isFinite(pose.z) ||
-        !Number.isFinite(pose.yaw) || Math.abs(pose.yaw) > 2 * Math.PI) return "Choose a valid floor position.";
+    if (!validPose(pose)) return "Choose a valid floor position.";
     const prop = garagePropFootprint(id, pose);
     const problem = obstruction(prop, placed, garageLabel(id));
     if (problem) return problem;
@@ -145,20 +165,53 @@ export function findGarageSpace(layout: GarageRoomLayout, code: number,
   while (layout.extras?.[`shop-${code}-${copy}`]) copy++;
   const id: GarageShopId = `shop-${code}-${copy}`;
   const placed = garageObjectIds(layout).map(key => garagePropFootprint(key, garagePose(layout, key)!));
-  // Try the free workshop wall first. Leave room to nudge or rotate the initial placement.
-  for (const yaw of [0, -Math.PI / 2]) {
+  const pose = availablePose(id, placed, [0, -Math.PI / 2], parked);
+  if (pose) return { id, layout: placeGarageObject(layout, id, pose) };
+}
+
+function availablePose(id: GarageObjectId, placed: GarageParkingObstacle[], angles: number[],
+  parked?: (id: GarageObjectId, pose: GaragePropPose) => boolean) {
+  const label = garageLabel(id);
+  for (const yaw of angles) {
     for (const x of scanColumns) {
       for (const z of scanRows) {
         const pose = point(x, z, yaw);
-        if (!obstruction(garagePropFootprint(id, pose), placed, model.label) && !parked(id, pose))
-          return { id, layout: placeGarageObject(layout, id, pose) };
+        if (!obstruction(garagePropFootprint(id, pose), placed, label) && !parked?.(id, pose)) return pose;
       }
     }
   }
 }
-export function validateGarageRoomLayout(value: unknown): value is GarageRoomLayout {
+function hasRoomKeys(value: unknown): value is GarageRoomLayout {
   if (!value || typeof value !== "object" || Array.isArray(value) ||
       Object.keys(value).length !== GARAGE_PROP_IDS.length + Number(Object.hasOwn(value, "extras")) ||
       !GARAGE_PROP_IDS.every(id => Object.hasOwn(value, id))) return false;
-  return !garagePlacementError(value as GarageRoomLayout);
+  return true;
+}
+export function validateGarageRoomLayout(value: unknown): value is GarageRoomLayout {
+  return hasRoomKeys(value) && !garagePlacementError(value);
+}
+
+// Older rooms could place furniture in the new centre aisle. Use the editor's
+// existing placement search only for obstructing props. Never issue a save.
+export function clearSavedBay(value: unknown): GarageRoomLayout | undefined {
+  if (!hasRoomKeys(value) || garagePlacementError(value) !== blockedBay) return;
+  let layout = value;
+  const movable: GarageObjectId[] = [];
+  const placed: GarageParkingObstacle[] = [];
+  for (const id of garageObjectIds(value)) {
+    const pose = garagePose(value, id);
+    if (!validPose(pose)) return;
+    const prop = garagePropFootprint(id, pose);
+    const problem = obstruction(prop, placed, garageLabel(id));
+    if (problem === blockedBay) movable.push(id);
+    else if (problem) return;
+    else placed.push(prop);
+  }
+  for (const id of movable) {
+    const pose = availablePose(id, placed, [garagePose(value, id)!.yaw, 0, -Math.PI / 2]);
+    if (!pose) return;
+    layout = placeGarageObject(layout, id, pose);
+    placed.push(garagePropFootprint(id, pose));
+  }
+  return validateGarageRoomLayout(layout) ? layout : undefined;
 }

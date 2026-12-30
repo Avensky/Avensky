@@ -397,6 +397,24 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(ui.getState().screen,'main');
     assert.equal(projectedVehicle()?.craft?.id,'review-tacoma-baja');
     assert.equal(loadouts.getState().defaultHero,'brz','projecting a truck keeps the saved default');
+    const firstProjection=projectedVehicle();
+    // Remount the vehicle panel as GameUI does when the walker returns to
+    // the tool chest. Keep the live canvas and bay state outside the panel.
+    await act(async()=>root.render(null));
+    await act(async()=>{
+      ui.getState().setScreen('heroes','vehicle');
+      root.render(h(HeroWorkshop));
+    });
+    assert.equal(browse.getState().fleetVehicle?.id,'review-tacoma-baja');
+    assert.equal(document.querySelector('canvas'),canvas);
+    const reset='[data-project-vehicle="review-tacoma-baja"]';
+    assert.match(document.querySelector(reset).textContent,/Return to platform/);
+    await click(reset);
+    assert.equal(ui.getState().screen,'main');
+    assert.notEqual(projectedVehicle(),firstProjection,'explicit return requests a fresh placement');
+    assert.equal(projectedVehicle()?.craft?.id,'review-tacoma-baja');
+    assert.equal(loadouts.getState().defaultHero,'brz');
+    assert.equal(JSON.parse(localStorage.getItem('avensky.trialPaint.1.browse-driver.review-tacoma-baja')).color,'#1456d9');
     const checkBay=patch=>eligibleProjection({...projectedVehicle(),...patch},social.getState(),'brz');
     assert.equal(checkBay({owner:'stale'}),null);
     assert.equal(checkBay({career:'stale'}),null);
@@ -406,6 +424,9 @@ test('vehicle browsing keeps cached references until the matching model is visib
       ui.getState().setScreen('heroes','vehicle');
     });
     assert.equal(document.querySelector('[data-trunk-nitrous]'),null);
+    await click('#hero-workshop-role-tab-cars');
+    await click('.catalog-trigger button');
+    await click('[data-vehicle-group=Pickups]');
     await click('[data-hero=sierra]');
     await groupMode('Make');
     await click('[data-vehicle-group=Toyota]');

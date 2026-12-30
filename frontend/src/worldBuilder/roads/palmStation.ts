@@ -3,6 +3,7 @@
 import { atGradeCrossings } from "../generation/railCrossings.ts";
 import { approachPlan } from "./approachPlan.ts";
 import { gradeStreet } from "./palmStreets.ts";
+import { stationParking } from "./stationParking.ts";
 import { intersectionMedians } from "./intersectionMedian.ts";
 import { fitStreetWalks } from "./sideStreetFit.ts";
 import { streetStandards } from "./streetSection.ts";
@@ -55,7 +56,9 @@ export function buildPalmStation(crossing:{stations:P[];bike:P[]},site=palmStati
   if(hits.length!==1 || Math.abs(hits[0].point[2]-z)>.001) throw Error("Missing level crossing");
   const rail={...site.rail,north,south,offset:hits[0].offset,
     platform:[track+spacing/2+1.6,track+spacing/2+6.6,z-115,z-24,y+.4]};
+  const parking=stationParking(rail,last);
   const roads=junctions.flatMap(({x,north,south,half})=>[-1,1].map(d=>{
+    if(x===last.x && d<0) return parking.access;
     const length=d<0?north:south;
     const controls=[[z+d*width,x,y,half,0],[z+d*24,x,y,half,0],[z+d*length,x,y-.45,half,.01]];
     return {rows:gradeStreet(d<0?controls.reverse():controls,12),openings:[]};
@@ -100,10 +103,14 @@ export function buildPalmStation(crossing:{stations:P[];bike:P[]},site=palmStati
       const [u,,l,w]=a,[v,,m]=b;
       const [left,right,top,bottom]=main?[u,v,Math.min(a[1],b[1])-w,Math.max(a[1],b[1])+w+extra(u)*pathWidth]
         :[a[1]-w,a[1]+w,u,v];
-      bank.push([left-10,right+10,top-10,bottom+10,Math.min(l,m)-.7]);
+      // Include every corner of a ten-metre source cell touching the outer walk.
+      const margin=10+walk+.1;
+      bank.push([left-margin,right+margin,top-margin,bottom+margin,Math.min(l,m)-.7]);
       cut.push([left-(main?0:2),right+(main?0:2),top-(main?2:0),bottom+(main?2:0)]);
     }
   }
+
+  parking.install({deck,soil,walks,bank,cut,quad});
 
   // Lower the sidewalk beside the rail panels and platform ramp.
   const {runs,corners}=fitStreetWalks(roads,[link],[]);
@@ -134,13 +141,29 @@ export function buildPalmStation(crossing:{stations:P[];bike:P[]},site=palmStati
   const edge=width+walk;
   for(const [a,b] of [[rail.north,z-edge],[z+edge,rail.south]]) {
     const w=track-10,e=track+10;
-    quad(soil,[w,y,a],[w,y,b],[e,y,b],[e,y,a]);
+    // Keep the verge below the ballast and the platform ramp toe.
+    const base=y-.04;
+    quad(soil,[w,base,a],[w,base,b],[e,base,b],[e,base,a]);
     bank.push([w-10,e+10,a-10,b+10,y-.45]);
     cut.push([w,e,a,b]);
   }
   strip([[left,high,top,right,high,top],[left,high,bottom,right,high,bottom],[left,y,z-edge,right,y,z-edge]]);
-  const beds=intersectionMedians({from:track-10.75,to:track+10.75,openings:[{x:track,half:4.5}],
-    limits:()=>[z-1.65,z+1.65],grade:()=>y});
+  // Keep the gate pedestals on wide noses. Bend the opposite end
+  // away from the approaching left-turn lane at each signal.
+  const from=first.x+first.half+6.4, to=last.x-last.half-6.4;
+  const gap=spacing/2+2.2;
+  if(Math.min(track-from,to-track)<gap+6) throw Error("No clearance for crossing islands");
+  const beds=intersectionMedians({from,to,openings:[{x:track,half:gap}],
+    stations:[-1,1].flatMap(d=>[track+d*rail.offset,track+d*(rail.offset+.75)]),
+    limits:x=>{
+      const east=x>track;
+      const run=east?to-track:track-from;
+      const base=rail.offset+.75;
+      const f=Math.max(0,Math.min(1,(Math.abs(x-track)-base)/Math.min(13,run-base-.65)));
+      const t=f*f*(3-2*f);
+      const center=z+(east?-1:1)*1.59*t, half=1.58-1.24*t;
+      return [center-half,center+half];
+    },grade:()=>y});
   for(const bed of beds) strip(bed.map(([u,h,l,v,r])=>[u,h,l,u,v,r]));
   // Keep the I-5 lane boundaries before tapering to 3.55 m through lanes.
   const lanes=rows.map(([x,v,l,,g])=>{
@@ -158,7 +181,25 @@ export function buildPalmStation(crossing:{stations:P[];bike:P[]},site=palmStati
       return [x,l-d*g,v+dir*d];
     });
   };
-  const routes={east:guide(1),west:guide(-1).reverse()};
-  return JSON.parse(JSON.stringify({junctions,rail,lanes,deck,soil,walks,bank,cut,beds,routes},
+  // Westbound curb lane, right into the two-way access, then left
+  // into the first aisle. Refit the BRZ guide when the entrance moves.
+  const lane=last.x+last.half/2, entry=lane+10.5, drive:P[]=[];
+  for(const [x,l,v,g,n,,w] of lanes.slice().reverse()) {
+    if(x<entry || x>last.x+49) continue;
+    const d=(n+3*w)/4;
+    drive.push([x,l-d*g,v-d]);
+  }
+  const turn=(x:number,v:number,r:number,angle:number,sign:number)=>{
+    for(let i=0;i<=20;i++) {
+      const a=angle+sign*i*Math.PI/40;
+      drive.push([x+r*Math.cos(a),y,v+r*Math.sin(a)]);
+    }
+  };
+  turn(entry,z-7.525-10.5,10.5,Math.PI/2,1);
+  const aisle=parking.lot.aisles[1]-1.4;
+  turn(lane-12,aisle+12,12,0,-1);
+  drive.push([parking.lot.west+3.8,y,aisle]);
+  const routes={east:guide(1),west:guide(-1).reverse(),parking:drive};
+  return JSON.parse(JSON.stringify({junctions,rail,lanes,deck,soil,walks,bank,cut,beds,routes,lot:parking.lot},
     (_,v)=>typeof v==="number"?Math.round(v*10000)/10000:v));
 }

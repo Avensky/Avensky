@@ -4,15 +4,26 @@ import { camaroStripes, matchesCamaroStripe } from "../src/vehicles/cosmetics/ca
 import { heroAppearanceForSave, normalizeHeroAppearance } from "../src/vehicles/cosmetics/heroLoadouts.ts";
 import { whiteRally } from "../src/vehicles/cosmetics/hoodOptions.ts";
 
-test("the original white rally stays first and the Camaro offers six distinct looks", () => {
-  assert.equal(camaroStripes.length, 6);
+test("the original white rally stays first and the Camaro offers seven distinct looks", () => {
+  assert.equal(camaroStripes.length, 7);
   assert.equal(camaroStripes[0].id, "white-rally");
   assert.deepEqual(camaroStripes[0].style, whiteRally);
-  assert.equal(new Set(camaroStripes.map(look => look.id)).size, 6);
-  assert.equal(new Set(camaroStripes.map(look => look.name)).size, 6);
+  assert.equal(new Set(camaroStripes.map(look => look.id)).size, camaroStripes.length);
+  assert.equal(new Set(camaroStripes.map(look => look.name)).size, camaroStripes.length);
   const whites = camaroStripes.filter(({ style }) => style.body === whiteRally.body);
-  assert.deepEqual(new Set(whites.map(({ style }) => style.hoodArt)), new Set(["rally", "center", "heritage"]));
+  assert.deepEqual(new Set(whites.map(({ style }) => style.hoodArt)), new Set(["rally", "center", "heritage", "spear"]));
   assert.equal(new Set(camaroStripes.map(({ style }) => style.body)).size, 4);
+});
+
+test("White Spear leaves the trunk clean and stays on the Camaro hood", () => {
+  const { style } = camaroStripes.find(item => item.id === "white-spear");
+  const wire = heroAppearanceForSave(style, "camaro");
+  assert.equal(wire.hoodArt, "spear");
+  assert.equal(wire.hoodAccent, whiteRally.hoodAccent);
+  assert.ok(!("trunkArt" in wire) && !("trunkAccent" in wire));
+  assert.equal(normalizeHeroAppearance(wire).hoodArt, "spear");
+  assert.equal(normalizeHeroAppearance(wire, "brz").hoodArt, "factory");
+  assert.equal(normalizeHeroAppearance({ trunkArt:"spear" }, "camaro").trunkArt, "factory");
 });
 
 const hardware = {
@@ -42,13 +53,14 @@ for (const { id, style } of camaroStripes) {
       for (const [key, value] of Object.entries(options)) assert.equal(current[key], value, key);
       for (const key of ["body", "finish", "metallic"]) assert.equal(current[key], style[key], key);
       for (const panel of ["hood", "trunk"]) {
-        assert.equal(current[panel + "Art"], style.hoodArt);
-        assert.equal(current[panel + "Accent"], whiteRally.hoodAccent);
+        assert.equal(current[panel + "Art"], style[panel + "Art"]);
+        assert.equal(current[panel + "Accent"], style[panel + "Accent"]);
       }
       const selected = camaroStripes.filter(look => matchesCamaroStripe(current, look.style));
       assert.deepEqual(selected.map(look => look.id), [id]);
       for (const [key, value] of Object.entries({
-        body: "#ffcc00", hoodArt: "factory", trunkArt: "factory", hoodAccent: "#1177ff",
+        body: "#ffcc00", hoodArt: "factory", trunkArt: style.trunkArt === "factory" ? "rally" : "factory",
+        hoodAccent: "#1177ff",
         trunkAccent: "#1177ff", leftDoorColor: "#1177ff", wrap: "lone-wolf", finish: "matte",
         metallic: 1, roofColor: "#1177ff", mirrorCapsColor: "#1177ff",
       })) {

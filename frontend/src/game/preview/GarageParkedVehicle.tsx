@@ -6,23 +6,23 @@ import { Group } from "three";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { vehicleModelUrl } from "../../vehicles/assetCatalog";
 import { FACTORY_APPEARANCE, useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
-import { useGarageParkingVehicle } from "./garageParkingVehicle";
+import type { VehicleModelId } from "../../vehicles/tools/vehicleModelPaths";
+import type { CarFootprint } from "./garageParkingPhysics";
 import { useGarageStyle } from "../../vehicles/cosmetics/useGarageStyle";
 import { PreviewContactShadow } from "./PreviewContactShadow";
 import { acquireBayVehicle } from "./bayVehicle";
 import { useCommittedResource } from "../characters/useCommittedResource";
 
-import { boardingCar, boardingDoor, parkedDriverStation } from "./garageBoarding";
+import { boardingDoor, parkedDriverStation } from "./garageBoarding";
 import { installFleetDoor } from "./garageFleetDoor";
 import { garageParkingPose } from "./garageParkingCamera";
 import { useGarageParking } from "./garageParkingStore";
 
-export type GarageCarFootprint = { width: number; length: number; height: number };
+export type GarageCarFootprint = CarFootprint;
 
 /** Wait for the same full model used in the world before displaying the parked
  * car. The bay stays empty while decoding; no seed is frozen into departure. */
-export function GarageParkedVehicle({ onFootprint, inside }: { inside?: () => boolean; onFootprint?: (size: GarageCarFootprint) => void }) {
-  const { model } = useGarageParkingVehicle();
+export function GarageParkedVehicle({ model, onFootprint, inside }: { model: VehicleModelId; inside?: () => boolean; onFootprint?: (size: GarageCarFootprint) => void }) {
   const departure = useGarageParking(s => s.departurePhase);
   const boarding = departure === "boarding";
   const door = useRef<{ set(open: number): void; dispose(): void } | null>(null);
@@ -61,10 +61,7 @@ export function GarageParkedVehicle({ onFootprint, inside }: { inside?: () => bo
   }, -.7);
 
   useLayoutEffect(() => {
-    if (vehicle) {
-      Object.assign(boardingCar, vehicle.footprint);
-      onFootprint?.(vehicle.footprint);
-    }
+    if (vehicle) onFootprint?.(vehicle.footprint);
   }, [onFootprint, vehicle]);
 
   if (!vehicle) return null;

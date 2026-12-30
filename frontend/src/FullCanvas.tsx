@@ -55,12 +55,14 @@ export function FullCanvas({
   paused = false,
   covered = false,
   roomReady = false,
+  room,
 }: {
   children: ReactNode;
   preview?: boolean;
   paused?: boolean;
   covered?: boolean;
   roomReady?: boolean;
+  room?: ReactNode;
 }) {
   const authoring = useUIStore(
     (s) => s.screen === "world_builder" || s.overlay === "world_builder",
@@ -76,14 +78,14 @@ export function FullCanvas({
   useLayoutEffect(() => {
     if (!preview) return;
     setGaragePreview({
-      demand, shadows: shadows && !compact && !vehicles, dpr: compact || vehicles ? Math.min(dpr, 1) : dpr,
+      room, demand, shadows: shadows && !compact && !vehicles, dpr: compact || vehicles ? Math.min(dpr, 1) : dpr,
       contents: <>
         {roomReady && <RevealPreview />}
         {compact && !paused && !reducedMotion && <PreviewFrameClock />}
         <ScoreboardSceneCover /><PerformanceProbe />{children}
       </>,
     });
-  }, [preview, demand, vehicles, compact, shadows, dpr, roomReady, paused, reducedMotion, children]);
+  }, [preview, demand, vehicles, compact, shadows, dpr, room, roomReady, paused, reducedMotion, children]);
   useLayoutEffect(() => {
     if (!preview) return;
     const room = document.querySelector<HTMLElement>("[data-live-garage]");

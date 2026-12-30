@@ -23,7 +23,9 @@ export function normalizePanelPaint(style?: PanelPaint | null, model?: string): 
     hoodCrop: garageWrap(style?.hoodArt) ? printCrop(style?.hoodCrop) : "factory",
     trunkCrop: garageWrap(style?.trunkArt) ? printCrop(style?.trunkCrop) : "factory",
     wrapCrop: printCrop(style?.wrapCrop),
-    hoodColor: color(style?.hoodColor), hoodAccent: color(style?.hoodAccent), hoodArt: art(style?.hoodArt),
+    hoodColor: color(style?.hoodColor), hoodAccent: color(style?.hoodAccent),
+    // Save serialization also normalizes a previously fitted look without a model.
+    hoodArt: style?.hoodArt === "spear" && (model === undefined || model === "camaro") ? "spear" : art(style?.hoodArt),
     trunkColor: color(style?.trunkColor), trunkAccent: color(style?.trunkAccent), trunkArt: art(style?.trunkArt),
   };
 }

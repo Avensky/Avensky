@@ -1,3 +1,6 @@
+import { vehicleSystems } from "../../vehicles/vehicleSystems";
+import { regionalGarageWorld } from "../social/openWorld";
+import { stagingRoadViewRequested } from "./garageBudget";
 import { HEROES } from "../../store/alpha/alphaStore";
 import { create } from "zustand";
 import { useSocialStore } from "../../store/social/socialStore";
@@ -17,11 +20,13 @@ export function eligibleProjection(selection:BaySelection|null, social:Social, m
   if (!selection || !view || view.profile.id!==selection.owner ||
       view.profile.active_character_id!==selection.career || main!==selection.main) return null;
   const titles=garageVehicles(social);
-  const model=selection.craft?.id ?? HEROES.find(h=>h.id===selection.id)?.vehicle;
-  if (!model || (titles && !titles.includes(model))) return null;
-  if (selection.craft && (!deliveryModels.has(selection.craft.id) || selection.craft.id!==selection.id ||
-      !view.worlds.some(w=>w.id===view.regional_world_id && w.id===view.main_world_id && w.regional_garage_fleet===true &&
-      w.map==="binational_practice" && w.listed && !w.locked && w.mode==null))) return null;
+  if (selection.craft) {
+    if (selection.id !== selection.craft.id || !deliveryModels.has(selection.id) ||
+        !regionalGarageWorld(view) || (titles && !titles.includes(selection.id))) return null;
+  } else {
+    const hero = HEROES.find(h => h.id === selection.id);
+    if (!hero || vehicleSystems(hero.vehicle) !== "road" || (titles && !titles.includes(hero.vehicle))) return null;
+  }
   return selection;
 }
 export function projectedVehicle() {
@@ -36,9 +41,30 @@ export function placeInBay(id:string,craft?:StagingTestVehicle) {
   const social=useSocialStore.getState();
   const profile=social.view?.profile;
   const main=useHeroLoadouts.getState().defaultHero;
-  if(!profile) return false;
+  if (!profile || stagingRoadViewRequested()) return false;
   const selection={id,craft,owner:profile.id,career:profile.active_character_id,main};
   if(!eligibleProjection(selection,social,main)) return false;
   useGarageProjection.setState({selection});
   return true;
+}
+
+// Explicit boarding overrides a projection. A fleet pickup has its own model
+// identity and dimensions. Only the default/overhead path offers a BRZ loaner.
+export function resolveGarageVehicle(main: string, selection: BaySelection | null, departure?: string | null,
+  overhead = stagingRoadViewRequested()) {
+  const projection = !departure && !overhead ? selection : null;
+  const craft = projection?.craft;
+  if (craft) return {
+    heroId: craft.id, key: craft.id, name: craft.label, model: undefined, craft, projection, loaner: false,
+  };
+  const id = departure ?? projection?.id ?? main;
+  const saved = HEROES.find(h => h.id === id);
+  const hero = !overhead && saved && vehicleSystems(saved.vehicle) === "road"
+    ? saved : HEROES.find(h => h.id === "brz")!;
+  return { heroId: hero.id, key: hero.vehicle, name: hero.name, model: hero.vehicle,
+    craft: undefined, projection, loaner: hero !== saved };
+}
+
+export function currentGarageVehicle(departure?: string) {
+  return resolveGarageVehicle(useHeroLoadouts.getState().defaultHero, projectedVehicle(), departure);
 }

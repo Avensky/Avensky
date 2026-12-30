@@ -3,7 +3,7 @@ import { carveChannels } from "./regionalRivers.ts";
 import { coastHeight } from "./regionalRelief.ts";
 import { isBajaGround } from "./bayColors.ts";
 
-type Layer = { layer: number; geometry: BufferGeometry };
+type Layer = { layer: number; geometry: BufferGeometry; reliefGround?: boolean };
 
 // A shared, nonuniform lattice keeps the near and distant faces watertight.
 // The caller snaps both coordinates to 64 m, a multiple of every interval.
@@ -38,9 +38,11 @@ function outside(ax: number, az: number, bx: number, bz: number, sign: number,
 // An authored triangle can pass completely between grid points. Cap all
 // four corners of every touched cell, so interpolation also clears its
 // interior. Track ground independently from roads, including stacked decks.
-function constrain({ layer, geometry }: Layer, xs: number[], zs: number[],
+function constrain({ layer, geometry, reliefGround }: Layer, xs: number[], zs: number[],
                    caps: Float32Array, anchors: Float32Array) {
-  const ground = layer === 1 || isBajaGround(layer);
+  // The station builder tags only its solid earthwork. An untagged
+  // landscape, painted panel or raised platform must not lift the survey.
+  const ground = reliefGround || layer === 1 || isBajaGround(layer);
   if (!ground && layer !== 2) return;
   const p = geometry.getAttribute("position");
   if (!p) return;
