@@ -31,7 +31,9 @@ def revisions():
 
 
 def batch(index):
-    raw = (ROOT / 'frontend/scripts/pending-fleet.json').read_bytes().replace(b'\r\n', b'\n')
+    # These ZIPs rebuild the original 37 exports. Staging can independently
+    # replace a model at the same URL without changing the source archives.
+    raw = (ROOT / 'scripts/assets/fleet-pack-catalog.json').read_bytes().replace(b'\r\n', b'\n')
     if index not in range(4) or hashlib.sha256(raw).hexdigest() != MANIFEST:
         raise ValueError('unexpected catalog or batch')
     changes = revisions()
