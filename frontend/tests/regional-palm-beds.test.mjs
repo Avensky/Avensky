@@ -70,3 +70,24 @@ test("The large green mounds beside the return lane are replaceable shrubs roote
     assert.ok(p.x-p.radius>samplePalm(north.upper,p.z)[2]+2);
   }
 });
+
+test("Palm crowns on the downhill bend stay between the flyover and the southbound lane",t=>{
+  const layers=palmNorthGarden();
+  t.after(()=>layers.forEach(l=>l.geometry.dispose()));
+  const slip=[...crossing.low.map(([x,y,z,w])=>[x,y,z-w]),
+    ...crossing.lowJoin.slice(1).map(([x,y,z,dx,dz])=>[x-dx,y,z-dz])];
+  const soil=[];
+  for(let i=1;i<north.grid.length;i++) {
+    const a=north.grid[i-1],b=north.grid[i];
+    for(let k=1;k<a.length;k++) soil.push([a[k-1],a[k],b[k]],[a[k-1],b[k],b[k-1]]);
+  }
+  const row=plantPlacements(layers).filter(p=>p.kind==="palm" && p.x>=6898 && p.x<=6969 && p.z>14694);
+  assert.equal(row.length,11);
+  for(const {x,y,z,radius} of row) {
+    assert.ok(Math.abs(elevation(soil,x,z)-y)<.001);
+    const [,,center,half]=samplePalm(crossing.flyover,x+radius);
+    assert.ok(z-radius>center+half+.324,"flyover at "+x);
+    assert.ok(z+radius<samplePalm(slip,x-radius)[2],"slip at "+x);
+    assert.ok(z-radius>samplePalm(cycle.route,x-radius)[2]+1.5,"trail at "+x);
+  }
+});
