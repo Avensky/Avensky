@@ -133,8 +133,11 @@ def sections(model,node,material,tri):
     elif model=='interceptor':
         if m=='red_glass' and z< -1.8:yield TAIL,tri
         elif m=='orange_glass' and z< -1.8:yield side,tri
-        elif m=='light_glass' and z>1.65:
-            yield (HEAD if y>-.18 else FOG if y<-.27 else side),tri
+        # The recessed pair at Z=1.91 is behind the opaque police bumper.
+        # On the exposed covers the 61 mm inner projector ends at |X|=.615,
+        # exactly on the amber seam. The lower red/blue units are strobes.
+        elif m=='light_glass' and z>2 and y>-.27:
+            yield from split(HEAD,side,.36)
     elif model=='enforcer':
         if m=='glass_light' and z>1.5 and dx<.16:yield (HEAD if y>-.13 else FOG if y<-.23 else side),tri
         elif m=='glass_light' and z< -1.8 and .1<y<.3:yield (TAIL if abs(x)<.62 else side),tri
@@ -178,7 +181,7 @@ def simplifier(path):
     return fn
 
 def encode(model,simplify):
-    doc,buf=lod.read_source(ASSETS/(('supra_2020' if model=='supra' else model)+'.glb'))
+    doc,buf=lod.read_source(ASSETS/lod.relative_asset(lod.CATALOG[model]['model']))
     byrole=defaultdict(list);floor=999.;bumper=[];atlas=None;uv_by_position={}
     for name,mesh,t in lod.walk(doc):
         for p in mesh['primitives']:

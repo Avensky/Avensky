@@ -1,3 +1,4 @@
+import { fitMarussiaSurfaces } from './tools/marussiaSurfaces';
 import { usePatrolBar, steadyPatrolLights } from './tools/usePatrolBar';
 import { VehicleFlags } from '../store/input/protocol/inputMasks';
 import { fitWheelWells } from './tools/wheelWell';
@@ -31,6 +32,7 @@ export function SocketCar({ entityId, model }: { entityId: string; model: "enfor
   const assembly=useRef<Group>(null);
   const spin = useRef([0, 0, 0, 0]);
   useLayoutEffect(()=>fitWheelWells(rig.root,model,rig.carriers),[rig,model]);
+  useLayoutEffect(()=>fitMarussiaSurfaces(model,rig.root,rig.carriers),[rig,model]);
   const patrol=usePatrolBar(rig.root,model);
   useVehicleVisualAlignment(model, entityId, visual, rig.carriers, false, 'body');
   useLiveAppearance(visual, model, entityId);
@@ -39,7 +41,7 @@ export function SocketCar({ entityId, model }: { entityId: string; model: "enfor
     if (!assembly.current || !body.current) return;
     assembly.current.visible=!!pose;
     if (!pose) return;
-    patrol.current?.update(clock.elapsedTime,Boolean(pose.vehicle_mask & VehicleFlags.HEADLIGHTS),steadyPatrolLights());
+    patrol.current?.update(clock.elapsedTime,Boolean((pose.vehicle_mask & VehicleFlags.HEADLIGHTS) || ((pose.cluster_mask ?? 0) & 8)),steadyPatrolLights());
     body.current.position.fromArray(pose.position);
     body.current.quaternion.fromArray(pose.rotation);
     for (const wheel of pose.wheels ?? []) {

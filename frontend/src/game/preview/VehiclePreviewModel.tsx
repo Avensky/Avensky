@@ -2,6 +2,8 @@ import { Ae86Exterior } from "../../vehicles/Ae86Exterior";
 import { CoastExterior } from "../../vehicles/CoastExterior";
 import { useVehicleBrowsePreview } from "./vehicleBrowsePreviewStore";
 import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
+import { lensProfiles } from "../../vehicles/tools/roadLensData";
+import { prepareRoadLampSurface } from "../../vehicles/tools/roadLampSurface";
 import { usePatrolBar } from "../../vehicles/tools/usePatrolBar";
 import { useKits } from "../../vehicles/nitrousInventory.ts";
 import { useCabinLayout } from "../heroes/cabinLayout";
@@ -93,6 +95,19 @@ const NO_PARTS: VehiclePartHinge[] = [];
 function setLampEmission(material: MeshStandardMaterial, color: number | Color, intensity: number) {
   material.emissive.set(color);
   material.emissiveIntensity = intensity;
+}
+
+// Use the same running lamps as the road rig in Browse and Inspect. The
+// diagnostics scene takes over in Customize, including its beam controls.
+function PatrolRunningLights({ model }: { model: string }) {
+  const create = useCallback(() => {
+    const lens = prepareRoadLampSurface(lensProfiles[model], 1);
+    lens.state.setX(0, 1);
+    lens.upload();
+    return lens;
+  }, [model]);
+  const lens = useCommittedResource(create);
+  return lens && <instancedMesh args={[lens.geometry, lens.material, 1]} renderOrder={2} dispose={null} />;
 }
 
 // Shared material preparation retains the TSX fixes without runtime network poses.
@@ -284,6 +299,8 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   const parked=useGarageDrive(s=>s.stage==="idle");
   const tuning=useVehicleStudioStore(s=>s.activeTab==="performance" || s.activeTab==="tuning" || s.activeTab==="engine");
   const patrol=usePatrolBar(prepared.root,showroomPath?"":model);
+  const showPatrolLights = active && diagnostics && garageCameraAnchors && !garageOpen && !showroomPath &&
+    (model === "enforcer" || model === "interceptor");
   const suspension=useRef<ReturnType<typeof suspensionRig>>(null);
   useLayoutEffect(()=>{
     if(!active || !rig || !tuning || !hasProfile(model) || showroomPath || vehicleSystems(model)!=="road")return;
@@ -423,8 +440,11 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
         ? (activeDoor === "passenger-door" || (preview.insideCar && preview.brzPassenger) ? passenger?.door : driverDoor)?.part
         : undefined;
     const garageLights = garageOpen ? useGarageDiagnostics.getState().tests[model]?.lights : undefined;
-    if(patrol.current?.update(clock.elapsedTime,garageOpen && garageLights!=="off",reducedMotion))invalidate();
-    plate.current?.setNight(garageLights === "low" || garageLights === "high");
+    // Browsing and Inspect use the workshop camera without opening Customize.
+    // Honor an explicit Lights Off selection when testing the vehicle.
+    const barActive = showPatrolLights || (diagnostics && garageOpen && garageLights !== "off");
+    if (patrol.current?.update(clock.elapsedTime, barActive, reducedMotion)) invalidate();
+    plate.current?.setNight(showPatrolLights || garageLights === "low" || garageLights === "high");
     const drivenPanel = previewPacks && garagePanelForEmote(useCharacterPreviewStore.getState().emote?.id);
     const engine=inspection.current;
     if(engine?.step(delta,reducedMotion))invalidate();
@@ -600,6 +620,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
               }}/>}
 
           {active && <VehicleDragVolume bounds={measurements.bounds} />}
+          {showPatrolLights && <PatrolRunningLights model={model} />}
           {active && diagnostics && garageOpen && vehicleSystems(model) === "road" && <GarageVehicleDiagnosticsScene vehicle={model} popup={popup} trunk={lampTrunk} />}
         </group>
       </group>

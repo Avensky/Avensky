@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { BoxGeometry, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Texture, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, NormalBlending, Raycaster, Texture, Vector3 } from "three";
+import { lensGeometry, lensProfiles } from "../src/vehicles/tools/roadLensData.ts";
 import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
 import { applyWindowTone, DEFAULT_WINDOW_TONE, WINDOW_TONES } from "../src/game/preview/windowTones.ts";
 import { prepareGaragePointLights } from "../src/game/preview/garagePointLights.ts";
@@ -154,8 +155,16 @@ for(const id of ["enforcer","interceptor"])test(id+" roof lenses alternate and r
   const [red,blue]=["Patrol red","Patrol blue"].map(n=>scene.getObjectByName(n));
   for(const m of [red,blue]){
     assert.ok(m);
-    m.geometry.computeBoundingBox();
-    assert.ok(m.geometry.boundingBox.min.y>.5 && m.geometry.boundingBox.min.z>-.65);
+    assert.equal(m.material.blending,NormalBlending);
+    const zones = new Set(), p = m.geometry.attributes.position;
+    for (let i=0;i<p.count;i++) {
+      const x=Math.abs(p.getX(i)), y=p.getY(i), z=p.getZ(i);
+      if (y>.5 && Math.abs(z)<.65) zones.add("roof");
+      else if (id==="interceptor" && z>2.1 && y<-.28 && x>.47 && x<.63) zones.add("grille");
+      else if (id==="interceptor" && z< -2.13 && y<-.11 && x>.48 && x<.61) zones.add("rear");
+      else assert.fail(id+" unexpected emergency lens at "+[x,y,z]);
+    }
+    assert.deepEqual(zones,new Set(id==="interceptor" ? ["roof","grille","rear"] : ["roof"]));
   }
   assert.ok(bar.update(0,true,false));
   assert.ok(red.material.opacity>blue.material.opacity);
@@ -167,6 +176,36 @@ for(const id of ["enforcer","interceptor"])test(id+" roof lenses alternate and r
   assert.ok(!red.visible && !blue.visible);
   bar.dispose();
   assert.equal(red.parent,null);
+});
+
+test("Interceptor projectors use the inner bezel and leave the amber turns and bumper strobes separate", async t=>{
+  const {interceptor} = lensProfiles;
+  const lens = lensGeometry(interceptor), p = lens.attributes.position, roles = lens.attributes.lensRole;
+  const front = new Set();
+  for (let i=0;i<p.count;i++) {
+    if (p.getZ(i)<0) continue;
+    const x=p.getX(i), role=roles.getX(i);
+    assert.ok(p.getZ(i)>2 && p.getY(i)>-.25, "no recessed or emergency lenses");
+    if (role===1) assert.ok(Math.abs(x)<.616);
+    else {
+      assert.equal(role,x>0?6:7);
+      assert.ok(Math.abs(x)>.614);
+    }
+    front.add(role);
+  }
+  assert.deepEqual(front,new Set([1,6,7]));
+  lens.dispose();
+
+  const bytes=await readFile(new URL("../public"+vehicleModelUrl("interceptor"),import.meta.url));
+  if(bytes.toString("ascii",0,4)!=="glTF" && !process.env.REQUIRE_GARAGE_GLB)return t.skip("Install interceptor");
+  const {scene}=await loadVehicleGeometry(bytes);
+  scene.updateMatrixWorld(true);
+  for (const [x,y,z] of interceptor.mounts) {
+    const ray=new Raycaster(new Vector3(x,y,3),new Vector3(0,0,-1));
+    const [cover]=ray.intersectObject(scene);
+    assert.equal(cover.object.material.name,"Light_glass","no opaque bumper blocking the projected beam");
+    assert.ok(Math.abs(cover.point.z-z)<.005);
+  }
 });
 
 test("authored cabin slots override masks without tinting trim, lamps or adjacent bodywork", () => {

@@ -144,7 +144,8 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   useLayoutEffect(() => () => lamps?.dispose(), [lamps]);
   const patrol=usePatrolBar(root,vehicle.id);
   const local = useConnectionView(s=>!!s.playerId && s.playerId===entityId);
-  useTrialPaint(root,local ? vehicle.id : "");
+  const kitLights = useRef(false);
+  useTrialPaint(root,local ? vehicle.id : "",kitLights);
   const rally = useRallyEquipment(root, local ? vehicle.id : "", steering);
   useWorkPrint(root,local ? vehicle.id : "",false);
   useLayoutEffect(() => {
@@ -156,8 +157,9 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     body.current.visible = Boolean(pose);
     if (!pose) return roadParts?.reset();
     lamps?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0);
-    rally.current?.setLights(Boolean((pose.vehicle_mask & VehicleFlags.HEADLIGHTS) || ((pose.cluster_mask ?? 0) & 8)));
-    patrol.current?.update(clock.elapsedTime,Boolean(pose.vehicle_mask & VehicleFlags.HEADLIGHTS),steadyPatrolLights());
+    kitLights.current = Boolean((pose.vehicle_mask & VehicleFlags.HEADLIGHTS) || ((pose.cluster_mask ?? 0) & 8));
+    rally.current?.setLights(kitLights.current);
+    patrol.current?.update(clock.elapsedTime,kitLights.current,steadyPatrolLights());
     body.current.position.fromArray(pose.position);
     body.current.quaternion.fromArray(pose.rotation);
     roadParts?.update(root, world, pose.health?.road_parts ?? 0, delta, pose.wheels, pose.health?.hood, pose.speed);

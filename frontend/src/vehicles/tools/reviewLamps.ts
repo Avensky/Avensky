@@ -6,8 +6,16 @@ import { Box3, BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, Sk
 // Match individual GLTF primitives in the normalized scene, before paint,
 // body-origin compensation or world placement. A material alone can also
 // name the fog lamps, reverse lights, auxiliary pods or an entire cluster.
-type Part = [slot: string, vertices: number, indices: number, role: 1 | 4,
+type Part = [slot: string, vertices: number, indices: number, role: 1 | 4 | 5,
   left: number, right: number, bottom: number, top: number, back: number, front: number];
+
+// Projector centers in the same tire-floor frame as the measured overlays.
+// Keep these separate from the baked fleet profiles to avoid double lenses.
+export const reviewBeamMounts = new Map<string, number[][]>([
+  ["stage-nissan-gt-r-black-edition", [[-.739, .725, 1.921], [.739, .725, 1.921]]],
+  ["review-camry-xv70-hybrid", [[-.734, .721, 2.007], [.736, .721, 2.007]]],
+  ["review-fortuner-sigma4", [[-.715, 1.026, 1.967], [.715, 1.026, 1.967]]],
+]);
 
 export const sportProjectorLimit = .64;
 const sportCover: Part = ["Outer_glass", 5586, 0, 1, -.918, .918, .856, 1.075, 1.557, 1.710];
@@ -27,10 +35,27 @@ const miataRight: Part = ["RLA_miata_brakelight", 622, 1644, 4, -.670, -.340, .5
 
 const truenoBrakes: Part = ["AE86:MI_Light1", 726, 2820, 4, -.722, .722, .648, .778, -2.100, -1.959];
 const torreyCover: Part = ["Light_glass", 1923, 6858, 1, -.93508, .86687, .58210, .86340, -2.18045, 2.15343];
-const wrxStop: Part = ["Brake Light Glass", 352, 528, 4, -.09150, .09772, 1.25370, 1.29533, -1.71291, -1.70801];
+const wrxStop: Part = ["Brake Light Glass", 352, 528, 5, -.09150, .09772, 1.25370, 1.29533, -1.71291, -1.70801];
+const sigmaFront: Part = ["TOYOTA_FORTUNER_EX_TAILLIGHTBULB_MAT", 1918, 10254, 1, -.771, .771, .550, 1.114, -2.196, 1.977];
 const c8Brakes: Part = ["Brake Lights", 108, 294, 4, -.802, .802, .742, .871, -2.164, -1.933];
+const patrolFront: Part = ["light", 7016, 21330, 1, -.916, .916, .384, 1.139, -2.300, 2.179];
+const patrolRear: Part = ["red_glass", 887, 2700, 4, -.881, .881, .745, 1.139, -2.222, -1.919];
 
 const parts = new Map<string, Part[]>([
+  ["stage-nissan-gt-r-black-edition", [patrolFront, patrolRear]],
+  ["review-camry-xv70-hybrid", [
+    ["OP_Glass", 868, 3564, 1, -.770, .773, .684, .758, 1.995, 2.018],
+    ["Light_Emiss", 156, 444, 4, -.821, .823, .799, .924, -2.366, -1.941],
+    ["Checker_Emiss", 249, 564, 4, -.723, .725, .816, .838, -2.360, -2.281],
+    // The trunk has two overlapping copies of its emitter. Use the red cover once.
+    ["Red_glass", 2012, 6942, 4, -.627, .629, .798, .932, -2.425, -2.328],
+  ]],
+  ["review-fortuner-sigma4", [
+    sigmaFront,
+    ["Glow", 530, 852, 4, -.684, .684, 1.139, 1.224, -2.352, -2.227],
+    ["Glow", 341, 1302, 4, -.854, .855, 1.108, 1.231, -2.236, -1.893],
+    ["Decal_Emiss", 477, 2310, 5, -.125, .125, 1.662, 1.684, -2.201, -2.158],
+  ]],
   ["review-trueno-ae86-1985", [truenoBrakes]],
   ["review-corvette-stingray-harlows", [torreyCover]],
   ["review-corvette-stingray-c8-2019", [
@@ -160,6 +185,58 @@ function wrxCap(mesh: Mesh, transform: Matrix4) {
   return ids;
 }
 
+// Select the projector faces in the shared lamp atlas and the four outer
+// red rings on the GT-R. Omit side markers, clear centers and the duplicate
+// inner glass. List the spoiler strip first so it can be brake-only.
+function patrolFaces(mesh: Mesh, matrix: Matrix4, front: boolean) {
+  const { attributes: { position, uv }, index } = mesh.geometry;
+  if (!index || !uv || uv.count !== position.count) return;
+  const point = new Vector3();
+  const chamber = (i: number) => {
+    const { x, y, z } = point.fromBufferAttribute(position, i).applyMatrix4(matrix);
+    const side = Math.abs(x);
+    if (front) return z > 1.91 && z < 1.931 && side > .699 && side < .778 && y > .686 && y < .764 &&
+      uv.getX(i) > .26 && uv.getX(i) < .39 && uv.getY(i) < .127 ? 1 : 0;
+    if (side < .188 && y > 1.11 && z < -2.16) return 5;
+    return side > .402 && side < .782 && y > .79 && y < .976 && z < -2.035 ? 4 : 0;
+  };
+  const strip: number[] = [], primary: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i), b = index.getX(i+1), c = index.getX(i+2);
+    const role = chamber(a);
+    if (chamber(b) !== role || chamber(c) !== role) return;
+    if (role) (role === 5 ? strip : primary).push(a, b, c);
+  }
+  if (primary.length !== (front ? 1392 : 2304) || strip.length !== (front ? 0 : 156)) return;
+  return strip.concat(primary);
+}
+
+// Despite its name the Sigma 4 bulb primitive contains six islands. Only the
+// forward pair are projectors. The other four sit behind the rear clusters.
+function sigmaProjectors(mesh: Mesh, matrix: Matrix4) {
+  const { attributes: { position }, index } = mesh.geometry;
+  if (!index) return;
+  const point = new Vector3(), bounds = new Box3();
+  const side = new Int8Array(position.count);
+  for (let i = 0; i < position.count; i++) {
+    point.fromBufferAttribute(position, i).applyMatrix4(matrix);
+    if (point.z < 1.9 || point.y < .95) continue;
+    side[i] = point.x < 0 ? -1 : 1;
+    point.x = Math.abs(point.x);
+    bounds.expandByPoint(point);
+  }
+  if (!matches(bounds, [.681, .749, .994, 1.059, 1.957, 1.977])) return;
+  const selected: number[] = [];
+  let negative = 0;
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i), b = index.getX(i+1), c = index.getX(i+2);
+    if (side[a] !== side[b] || side[a] !== side[c]) return;
+    if (side[a] < 0) negative++;
+    if (side[a]) selected.push(a, b, c);
+  }
+  if (negative === 811 && selected.length === 4854) return selected;
+}
+
 /** Owns only the overlay. The GLTF scene, materials and geometry stay shared. */
 export function measureReviewLamps(id: string, root: Object3D) {
   if (hasStockProjectors(id)) return measureStockProjectors(id, root);
@@ -190,21 +267,24 @@ export function measureReviewLamps(id: string, root: Object3D) {
       found.get(part)!.push(mesh);
     }
   });
-  if (plan.some(part => part !== wrxStop && found.get(part)?.length !== 1)) return;
+  if (plan.some(part => part[3] !== 5 && found.get(part)?.length !== 1)) return;
 
   const xyz: number[] = [], roles: number[] = [], indices: number[] = [];
   let headlights = 0, brakes = 0;
   for (const part of plan) {
     // A missing auxiliary stop must never disable the primary lamps.
-    if (part === wrxStop && found.get(part)?.length !== 1) continue;
+    if (part[3] === 5 && found.get(part)?.length !== 1) continue;
     const mesh = found.get(part)![0], role = part[3];
     const position = mesh.geometry.getAttribute("position");
     matrix.multiplyMatrices(local, mesh.matrixWorld);
-    const selected = part === sportCover ? sportProjectors(mesh.geometry, matrix) :
+    const patrol = part === patrolFront || part === patrolRear;
+    const selected = patrol ? patrolFaces(mesh, matrix, part === patrolFront) :
+      part === sigmaFront ? sigmaProjectors(mesh, matrix) :
+      part === sportCover ? sportProjectors(mesh.geometry, matrix) :
       part === torreyCover ? torreyProjectors(mesh.geometry) :
       part === wrxStop ? wrxCap(mesh, matrix) : undefined;
     if (part === wrxStop && !selected) continue;
-    if ((part === sportCover || part === torreyCover) && !selected) return;
+    if ((patrol || part === sigmaFront || part === sportCover || part === torreyCover) && !selected) return;
     // A selection already lists vertex IDs in triangle order.
     const index = selected ? null : mesh.geometry.index;
     // Weld coincident vertices only within one primitive. In particular,
@@ -214,14 +294,14 @@ export function measureReviewLamps(id: string, root: Object3D) {
       const { x, y, z } = point.fromBufferAttribute(position, selected?.[i] ?? i).applyMatrix4(matrix);
       if (part === torreyCover && !(x > (i < 444 ? .626 : -.782) && x < (i < 444 ? .714 : -.694) &&
           y > .629 && y < .682 && z > 1.853 && z < 1.894)) return;
-      const high = part === c8Brakes && i < 24;
-      if (!Number.isFinite(x + y + z) || (part !== wrxStop && (high ?
+      const high = (part === c8Brakes && i < 24) || (part === patrolRear && i < 156);
+      if (!Number.isFinite(x + y + z) || (role !== 5 && !patrol && (high ?
           Math.abs(x) > .283 || y < .847 || y > .874 || z > -2.122 : Math.abs(x) < .2))) return;
       const key = x + "," + y + "," + z;
       if (!welded.has(key)) {
         welded.set(key, roles.length);
         xyz.push(x, y, part === wrxStop ? z - .004 : z);
-        roles.push(high || part === wrxStop ? 5 : role);
+        roles.push(high ? 5 : role);
       }
       remap.push(welded.get(key)!);
     }
@@ -246,15 +326,14 @@ export function measureReviewLamps(id: string, root: Object3D) {
       const c = remap[index?.getX(i + 2) ?? i + 2];
       if (a === undefined || b === undefined || c === undefined) return;
       const x = xyz[a * 3], y = xyz[a * 3 + 1];
-      if (part === wrxStop) {
+      if (role === 5) {
         indices.push(a, b, c);
         used++;
         continue;
       }
-      // The C8 high stop is the first isolated island. Keep both high
-      // stops off when just the running lights are on.
-      if (part === c8Brakes) {
-        const high = i < 66;
+      // Keep the isolated high stops off when just the running lights are on.
+      if (part === c8Brakes || part === patrolRear) {
+        const high = i < (part === patrolRear ? 156 : 66);
         if ((roles[a] === 5) !== high || (roles[b] === 5) !== high || (roles[c] === 5) !== high) return;
         if (high) {
           indices.push(a, b, c);
@@ -270,7 +349,8 @@ export function measureReviewLamps(id: string, root: Object3D) {
     }
     if ((annulus && used !== 156) || (trueno && used !== 408) ||
         (part === torreyCover && used !== 296)) return;
-    if (part === wrxStop ? used !== 64 : sides !== ((part[4] < 0 ? 1 : 0) | (part[5] > 0 ? 2 : 0))) return;
+    if (role === 5 ? used !== (part === wrxStop ? 64 : part[2] / 3) :
+        sides !== ((part[4] < 0 ? 1 : 0) | (part[5] > 0 ? 2 : 0))) return;
     if (role === 1) headlights += used;
     else brakes += used;
   }

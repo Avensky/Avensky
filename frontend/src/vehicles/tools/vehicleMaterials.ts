@@ -1,6 +1,7 @@
 import { finishReflection, reflectionRole } from "./fleetReflections.ts";
 import {garageSurfaces} from "./garageSurfaces.ts";
 import { WINDOW_TONES, DEFAULT_WINDOW_TONE, type WindowTone } from "../../game/preview/windowTones.ts";
+import { fitMarussiaSurfaces } from "./marussiaSurfaces.ts";
 import { fitWheelWells } from "./wheelWell.ts";
 import { fitFactoryWheels } from "./factoryWheelFit.ts";
 import { archiveLens, clearLamp, frontCover, finishBareRim, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
@@ -214,8 +215,9 @@ export function prepareVehicleVisual(scene: Group, model: string) {
     };
     object.material = Array.isArray(object.material) ? object.material.map(repair) : repair(object.material);
   });
+  const releaseMarussia=fitMarussiaSurfaces(model,root);
   const releaseLenses=prepareLampLenses(root, model);
-  return { root, materials, glassMaterials, dispose: () => { releaseLenses(); releaseWells?.(); for (const material of materials) material.dispose(); } };
+  return { root, materials, glassMaterials, dispose: () => { releaseLenses(); releaseMarussia?.(); releaseWells?.(); for (const material of materials) material.dispose(); } };
 }
 
 const interiorTint = new Color(0xffffff);

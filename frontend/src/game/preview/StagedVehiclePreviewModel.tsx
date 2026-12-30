@@ -98,16 +98,18 @@ export function StagedVehiclePreviewModel({ browse, unavailable, session, ...pro
   session?: Set<string>;
 }) {
   const { model, lods } = vehicleAssetDefinition(props.model);
+  const police = props.model === "enforcer" || props.model === "interceptor";
   const [parked] = useState(() => browse && hasBayVehicle(props.model));
   const [warm] = useState(() => !parked && !!session?.has(model) && recentDetails.has(model));
-  const [detailed, setDetailed] = useState(!browse || warm);
+  // The parked display skips the active lightbar and unit graphics. If its
+  // model is already loaded, mount the patrol preview immediately.
+  const [detailed, setDetailed] = useState(!browse || warm || (parked && police));
   const [settled, setSettled] = useState(false);
   useLayoutEffect(() => {
     if (!detailed || !session || !props.garageCameraAnchors) return;
     rememberDetail(model);
     session.add(model);
   }, [detailed, model, session, props.garageCameraAnchors]);
-  const police = props.model === "enforcer" || props.model === "interceptor";
   const exterior = hasVehicleBrowseModel(props.model) && lods.near && assetAvailable(lods.near);
   const medium = !exterior && !(police && assetAvailable(model)) && lods.medium && assetAvailable(lods.medium) ? lods.medium : null;
   const cabin=exterior && props.model!=="tank" && props.garageCameraAnchors;

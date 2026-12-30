@@ -5,6 +5,8 @@ import { useFleetPoseReader } from '../hooks/usePhysicsInterpolator';
 import { VehicleFlags } from '../store/input/protocol/inputMasks';
 import type { RosterEntity } from './rosterSelector';
 import { applyHeadlightBeam } from './tools/headlightBeam';
+import { reviewBeamMounts } from './tools/reviewLamps';
+import { stagingTestVehicle } from './stagingTestVehicles';
 import { AE_HINGE, lensProfiles, placeModel, popupAngle } from './tools/roadLamps';
 import { useRenderSettingsStore } from '../store/presentation/renderSettingsStore';
 
@@ -13,7 +15,10 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
   const read = useFleetPoseReader();
   const shadows = useRenderSettingsStore(s => s.shadows && !s.lowDetail);
   const lift=useRef(0);
-  const mounts = lensProfiles[car.vehicle_id ?? '']?.mounts;
+  const model = car.vehicle_id ?? '';
+  const measured = reviewBeamMounts.get(model);
+  const mounts = measured ?? lensProfiles[model]?.mounts;
+  const originY = measured ? stagingTestVehicle(model)?.originY : undefined;
   const rig = useMemo(() => {
     const root = new Group();
     const lights = (mounts??[]).map(at => {
@@ -43,7 +48,9 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
     }
     rig.root.position.fromArray(pose.position);
     rig.root.quaternion.fromArray(pose.rotation);
-    placeModel(rig.root,car,rig.offset);
+    // Match the normalized body's local offset even on a banked road.
+    if (originY !== undefined) rig.root.translateY(-originY);
+    else placeModel(rig.root,car,rig.offset);
     const high = Boolean((pose.cluster_mask ?? 0) & 8);
     const on = high || Boolean((pose.vehicle_mask ?? 0) & VehicleFlags.HEADLIGHTS);
     lift.current=popupAngle(lift.current,on,high,dt);

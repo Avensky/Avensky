@@ -312,5 +312,15 @@ test('police browsing keeps the exterior until the selected full model arrives',
     await fixture.settle(full(model));
     assert.equal(fixture.renderedAsset()?.name, full(model));
     assert.equal(fixture.browse.getState().visibleVehicle, model);
+    const lamps = () => fixture.visible().find(m => m.geometry.attributes.lampState);
+    assert.equal(lamps()?.geometry.attributes.lampState.getX(0), 1, 'browsing shows running lights before Customize');
+    await act(async () => fixture.browse.setState({ inspecting: true }));
+    await fixture.paint();
+    assert.equal(lamps()?.geometry.attributes.lampState.getX(0), 1, 'Inspect 3D keeps the lights on');
+    await act(async () => fixture.browse.setState({ inspecting: false }));
+    await fixture.customize();
+    assert.equal(lamps()?.geometry.attributes.lampState.getX(0), 0, 'Customize hands lighting back to diagnostics');
+    await fixture.back();
+    assert.equal(lamps()?.geometry.attributes.lampState.getX(0), 1, 'Back restores the running lights');
   }
 });
