@@ -1,10 +1,12 @@
 import { useEffect, useRef, type PointerEvent } from "react";
+import { useMenuInputDevice } from "../../components/controller/useMenuInputDevice";
 import { isTypingTarget } from "../../controls/inputRouting";
 import { performanceOverlayHasFocus } from "../../performance/performanceOverlayStore";
 import { useTextKeyboardStore } from "../../store/text/keyboardStore";
 import { clearWalkInput, setWalkInput } from "../preview/garageWalkInput";
 
 export function GarageWalkControls() {
+  const device = useMenuInputDevice();
   const pad = useRef<HTMLDivElement>(null);
   const contact = useRef<number | null>(null);
   useEffect(() => {
@@ -18,7 +20,8 @@ export function GarageWalkControls() {
     };
     const key = (event: KeyboardEvent) => {
       const code = event.code;
-      if (!["KeyA", "KeyD", "KeyS", "KeyW"].includes(code)) return;
+      const modifier = code === "ShiftLeft" || code === "ShiftRight";
+      if (!modifier && !["KeyA", "KeyD", "KeyS", "KeyW"].includes(code)) return;
       if (event.type === "keydown") {
         if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing || event.defaultPrevented ||
           isTypingTarget(event.target) || isTypingTarget(document.activeElement) ||
@@ -26,7 +29,9 @@ export function GarageWalkControls() {
         keys.add(code);
       } else if (!keys.delete(code)) return;
       if (setWalkInput("keyboard", Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
-        Number(keys.has("KeyS")) - Number(keys.has("KeyW")))) event.preventDefault();
+        Number(keys.has("KeyS")) - Number(keys.has("KeyW")), keys.has("ShiftLeft") || keys.has("ShiftRight"))) {
+        if (!modifier) event.preventDefault();
+      }
       else keys.clear();
     };
     const focus = (e: FocusEvent) => { if (isTypingTarget(e.target) || performanceOverlayHasFocus()) reset(); };
@@ -54,7 +59,7 @@ export function GarageWalkControls() {
     const length = Math.hypot(dx, dy), scale = length < 5 ? 0 : 1 / Math.max(28, length);
     event.currentTarget.style.setProperty("--thumb-x", dx * scale * 22 + "px");
     event.currentTarget.style.setProperty("--thumb-y", dy * scale * 22 + "px");
-    setWalkInput("touch", dx * scale, dy * scale);
+    setWalkInput("touch", dx * scale, dy * scale, length >= 52);
   };
   const stop = (event: PointerEvent<HTMLDivElement>) => {
     if (contact.current !== event.pointerId) return;
@@ -64,7 +69,9 @@ export function GarageWalkControls() {
     setWalkInput("touch", 0, 0);
   };
   return <>
-    <span className="garage-walk-hint"><kbd>WASD</kbd> Walk</span>
+    <span className="garage-walk-hint">{device === "controller"
+      ? <><kbd>LS</kbd> Move · Click to run &nbsp; <kbd>RS</kbd> Look</>
+      : <><kbd>WASD</kbd> Walk &nbsp; <kbd>Shift</kbd> Run &nbsp; Drag to look</>}</span>
     <div className="garage-walk-pad" ref={pad} role="group" aria-label="Walk around the garage"
       onPointerDown={event => {
         if (contact.current !== null || event.button !== 0) return;

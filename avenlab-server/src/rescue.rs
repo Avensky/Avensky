@@ -7,6 +7,7 @@ use serde::Serialize;
 use serde_json::{Value,json};
 
 mod dispatch;
+mod delivery;
 mod rejoin;
 mod righting;
 use dispatch::{DRIVER_WAIT, DRIVER_WINDOW, Response};
@@ -117,7 +118,11 @@ impl WorldRuntime {
     }
 
     fn driver_ready(&self, id: &str) -> bool {
-        self.round.is_none() && !self.game.bus_rides.contains_key(id) && !self.transport_loaded(id) && self.game.clients.contains_key(id) && !self.physics.is_defeated(id) && !self.hub_walking(id)
+        !self.hub_walking(id) && self.road_car_ready(id)
+    }
+
+    fn road_car_ready(&self, id: &str) -> bool {
+        self.round.is_none() && !self.game.bus_rides.contains_key(id) && !self.transport_loaded(id) && self.game.clients.contains_key(id) && !self.physics.is_defeated(id)
             && self.physics.vehicles.get(id).is_some_and(|v| v.config.wheels == 4 && !v.config.tracked)
     }
 

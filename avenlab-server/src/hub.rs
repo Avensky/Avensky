@@ -1,5 +1,6 @@
 //! Staging free-drive rooms retain a parked road car and move its driver on foot.
 pub(crate) mod taxi;
+pub(crate) mod travel;
 mod swimming;
 mod climbing;
 mod fall_damage;
@@ -113,6 +114,10 @@ struct Walker {
 
 #[derive(Serialize)]
 struct Actor<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    summon: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    delivery: Option<travel::Delivery<'a>>,
     id: &'a str,
     feet: [f32; 3],
     yaw: f32,
@@ -152,6 +157,7 @@ struct Actor<'a> {
 
 #[derive(Default)]
 pub struct Hub {
+    pub(crate) visit: Option<travel::Stop>,
     walkers: HashMap<String, Walker>,
     greetings: greetings::Greetings,
     sent_empty_frame: bool,
@@ -280,10 +286,12 @@ impl Hub {
         self.walkers.get_mut(id).unwrap().grounded_at = feet.into();
     }
     pub fn remove(&mut self, id: &str) {
+        if self.visit.as_ref().is_some_and(|stop| stop.driver == id) { self.visit = None; }
         self.greetings.clear_actor(id);
         self.walkers.remove(id);
     }
     pub fn suspend(&mut self, id: &str) {
+        if self.visit.as_ref().is_some_and(|stop| stop.driver == id) { self.visit = None; }
         self.greetings.clear_actor(id);
         if let Some(walker) = self.walkers.get_mut(id) {
             walker.last_input = None;
@@ -397,8 +405,13 @@ impl Hub {
             if actor.transition.is_some() { return Err("Finish getting in or out of your car first."); }
             if target != Some(id) { return Err("Select your parked car."); }
             let nearby = [1.0, -1.0].into_iter().any(|side| {
+                // Tall pickup pivots (especially Rescue 08) are above the
+                // driver's reach check. Reference the door above the sill.
+                let door_y = if !animated && travel::VEHICLES.contains(&model) {
+                    (0.80 - vehicle.config.chassis_half_extents[1]).min(0.)
+                } else { 0. };
                 let door = *body.translation() + body.rotation() * Vector::new(
-                    side * (vehicle.config.chassis_half_extents[0] + 0.12), 0.0, -0.18);
+                    side * (vehicle.config.chassis_half_extents[0] + 0.12), door_y, -0.18);
                 let delta = actor.feet - door;
                 if delta.x.hypot(delta.z) >= 1.65 || delta.y.abs() >= 1.25 { return false; }
                 let origin = actor.feet + Vector::y() * 0.68;
@@ -1138,6 +1151,9 @@ impl Hub {
 
     pub fn frame(&mut self, world: usize, tick: u64, connected: impl Fn(&str) -> bool) -> Option<String> {
         let actors: Vec<_> = self.walkers.iter().filter(|(id, _)| connected(id)).map(|(id, actor)| Actor {
+            summon: self.visit.as_ref().filter(|v| v.driver == id.as_str() && v.started.is_none()
+                && v.nearby(actor.feet.into())).map(|_| true),
+            delivery: self.visit.as_ref().filter(|v| v.driver == id.as_str()).and_then(|v| v.frame(tick)),
             id, feet: [actor.feet.x, actor.feet.y, actor.feet.z], yaw: actor.yaw, speed: actor.speed, grounded: actor.grounded,
             vertical_speed: if actor.grounded || actor.swimming || actor.grip.is_some() ||
                 actor.vault.is_some() || actor.dead_until.is_some() ||

@@ -1,3 +1,4 @@
+import { cargoView } from "../world/longbedCargo";
 import { bindLampFit } from "./tools/completeRoadLamps";
 import { isTrophyTruck, trophyFit } from "./tacomaBaja";
 import { hasWorkHubs, workHubHeight } from "./tools/workTruckHubs";
@@ -180,7 +181,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     if (local && hasCargoFit(vehicle.id)) return fitCabin(root, vehicle.id, [], layout, bottleStyle);
   }, [root, vehicle.id, local, layout, bottleStyle]);
   useFrame(({ scene: world, clock }, delta) => {
-    const pose = getInterpolated(entityId);
+    const pose = cargoView(getInterpolated(entityId));
     if (!body.current) return;
     body.current.visible = Boolean(pose);
     if (!pose) return roadParts?.reset();

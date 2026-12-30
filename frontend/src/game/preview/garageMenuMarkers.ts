@@ -1,10 +1,9 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Matrix4, Quaternion, Vector3, Vector4 } from "three";
-import { GARAGE_MENU_LANDMARKS, garageMenuLandmarks, type GarageMenuStation } from "./garageMenuLandmarks";
+import { GARAGE_MENU_LANDMARKS, garageWalkLandmarks, type GarageMenuStation } from "./garageMenuLandmarks";
 
 import { usePersonalGarage } from "../../store/social/personalGarage";
-import { garageParkingPose } from "./garageParkingCamera";
 
 type Marker = {
   station: GarageMenuStation;
@@ -52,7 +51,7 @@ export function registerGarageMenuMarker(station: GarageMenuStation, element: HT
 export function GarageMenuMarkers() {
   const invalidate = useThree(state => state.invalidate);
   const layout = usePersonalGarage(state => state.layout);
-  const landmarks = useMemo(() => garageMenuLandmarks(layout, garageParkingPose), [layout]);
+  const landmarks = useMemo(() => garageWalkLandmarks(layout), [layout]);
   useLayoutEffect(invalidateLayout, [landmarks]);
   const frame = useRef({
     revision: -1, width: 0, height: 0, left: 0, top: 0,
@@ -93,6 +92,8 @@ export function GarageMenuMarkers() {
       }
     }
     Object.assign(last, { width: size.width, height: size.height, top: size.top, left: size.left, revision: markerRevision });
+    // Roaming hides the plates. ResizeObserver wakes this frame on expansion.
+    if (!last.field.width) return;
     last.position.copy(camera.position);
     last.orientation.copy(camera.quaternion);
     last.lens.copy(camera.projectionMatrix);

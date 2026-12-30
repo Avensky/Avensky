@@ -15,6 +15,7 @@ import { garageParkingObstacles } from "./garageServiceLayout";
 import { GarageVehicleBoundary, LoadingGarageVehicle } from "./GarageVehicleLoading";
 
 const GarageParkedVehicle = lazy(() => import("./GarageParkedVehicle").then(module => ({ default: module.GarageParkedVehicle })));
+const ParkedPickup = lazy(()=>import("./ParkedPickup"));
 let retainedKey: string | undefined;
 
 export function GarageParkingMotion({ parkingKey, inside }: { parkingKey: string; inside?: () => boolean }) {
@@ -22,7 +23,7 @@ export function GarageParkingMotion({ parkingKey, inside }: { parkingKey: string
   const vehicleLoadAttempt = useGarageParking(state => state.vehicleLoadAttempt);
   const layout = usePersonalGarage(state => state.layout);
   const obstacles = useMemo(() => garageParkingObstacles(layout), [layout]);
-  const key = parkingKey + "/" + vehicle.model;
+  const key = parkingKey + "/" + vehicle.key;
   const host = useRef<Group>(null);
   const car = useRef<CarFootprint>({ width: 2.03, length: 4.34, height: 1.24 });
   const outside = useRef(false);
@@ -84,7 +85,7 @@ export function GarageParkingMotion({ parkingKey, inside }: { parkingKey: string
     dirty.current = false;
     const input = parkingDriveInput(delta);
     const loadedCar = host.current.getObjectByName("garage-parked-vehicle");
-    if ((session.driving || phase) && (loadedCar?.userData.model !== vehicle.model || loadedCar.userData.tier !== "full")) {
+    if ((session.driving || phase) && (loadedCar?.userData.model !== vehicle.key || loadedCar.userData.tier !== "full")) {
       parked.speed = 0;
       return;
     }
@@ -143,8 +144,11 @@ export function GarageParkingMotion({ parkingKey, inside }: { parkingKey: string
     if (parked.speed || phase === "rolling" || departure.current?.planning) wake();
   }, -1.5);
   return <group name="garage-parked-car-motion" ref={host}>
-    <GarageVehicleBoundary resetKey={`${key}/${vehicleLoadAttempt}`} model={vehicle.model}>
-      <Suspense fallback={<LoadingGarageVehicle />}><GarageParkedVehicle onFootprint={onFootprint} inside={inside} /></Suspense>
+    <GarageVehicleBoundary resetKey={`${key}/${vehicleLoadAttempt}`} model={vehicle.craft ? undefined : vehicle.model}>
+      <Suspense fallback={<LoadingGarageVehicle />}>
+        {vehicle.craft ? <ParkedPickup key={key} vehicle={vehicle.craft} onFootprint={onFootprint}/>
+          : <GarageParkedVehicle onFootprint={onFootprint} inside={inside} />}
+      </Suspense>
     </GarageVehicleBoundary>
   </group>;
 }

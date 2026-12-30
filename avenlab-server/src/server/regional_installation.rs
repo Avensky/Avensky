@@ -39,9 +39,11 @@ impl Server {
         if !self.private_staging {
             return Err("Development points require private staging.".into());
         }
-        let point = request["point"].as_str().ok_or("Choose a development point.")?;
+        let delivery = request["action"] == "regional_delivery";
         if request.as_object().is_none_or(|fields| fields.keys().any(|key|
-            !matches!(key.as_str(), "type" | "action" | "request_id" | "world_id" | "point")))
+            !matches!(key.as_str(), "type" | "action" | "request_id" | "world_id")
+                && (delivery || !matches!(key.as_str(), "point" | "on_foot"))))
+            || request.get("on_foot").is_some_and(|v| v != true)
             || request.get("type").is_some_and(|v| v != "social_request")
             || request.get("request_id").is_some_and(|v| !v.is_string())
         {
@@ -66,6 +68,16 @@ impl Server {
             {
                 return Err("Enter the current regional Free Drive world first.".into());
             }
+        }
+        if delivery {
+            let stop = room.summon_parked(player)?;
+            return Ok(json!({"world_id":world,"point":stop.point,"vehicle":stop.vehicle}));
+        }
+        let point = request["point"].as_str().ok_or("Choose a development point.")?;
+        if request["on_foot"] == true {
+            room.travel_on_foot(player, point)?;
+            client.input_tx.send_replace(None);
+            return Ok(json!({"teleported":true,"point":point,"on_foot":true}));
         }
         room.teleport_palm(player, point)?;
         client.input_tx.send_replace(None);

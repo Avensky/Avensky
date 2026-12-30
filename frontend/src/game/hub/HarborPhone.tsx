@@ -1,3 +1,4 @@
+import { LongbedCall } from "../../ui/Minimap/LongbedCall";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ControlGlyph } from "../../components/controller";
 import { MenuIcon, type MenuIconName } from "../../components/menus/MenuIcon";
@@ -74,6 +75,7 @@ function RideShareApp() { return <AppActions tab={useRideShareTab()} />; }
 function DispatchApp() { return <AppActions tab={useDispatchTab()} />; }
 function TravelApp({ open }: { open: (app: "taxi" | "rideshare" | "dispatch") => void }) {
   return <section className="phone-app-page" aria-label="Travel and recovery">
+    <LongbedCall />
     <PalmPracticeControls />
     <p className="phone-app-status">Arrange a ride, pick up riders, or request roadside assistance. Actual service availability is checked by Dispatch.</p>
     <button type="button" className="phone-app-row" onClick={() => open("taxi")}><span><strong>Call a taxi</strong><small>Pickup, home garage and tow-yard trips where supported</small></span></button>

@@ -484,7 +484,10 @@ impl Server {
             if self.private_staging && world.is_staging_marina() {
                 loaded.physics.install_construction_yard();
             }
-            if !loaded.streamed_trial() && crate::hub::available(&world) { loaded.enable_hub(); }
+            if loaded.mixed_live.as_ref().is_some_and(|live| live.walkable())
+                || (!loaded.streamed_trial() && crate::hub::available(&world)) {
+                loaded.enable_hub();
+            }
             Arc::new(Mutex::new(loaded))
         };
         if let Some(mode) = world.mode {
@@ -816,7 +819,7 @@ impl Server {
         if action == "regional_trolley_depart" {
             return self.depart_trolley(player, &value).await;
         }
-        if action == "regional_teleport" {
+        if matches!(action, "regional_teleport" | "regional_delivery") {
             return self.regional_teleport(player, &value).await;
         }
         // Chat does not serialize profiles, republish social views or touch physics.

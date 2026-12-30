@@ -1,3 +1,4 @@
+import { projectedVehicle } from "./garageProjection";
 import { create } from "zustand";
 import { advanceSteering } from "../../controls/steeringRamp.ts";
 import { useSocialStore } from "../../store/social/socialStore";
@@ -94,6 +95,7 @@ type Parking = {
   start(): void; park(): void; leave(): void; clearError(): void; depart(heroId: string): Promise<void>; retryDeparture(heroId: string): void;
 };
 let attempt = 0;
+let boarded: ReturnType<typeof projectedVehicle> = null;
 export const useGarageParking = create<Parking>()((set, get) => ({
   driving: false, joining: false, error: "", reloadRequired: false, cameraView: "chase",
   vehicleLoadAttempt: 0, vehicleLoadFailed: false,
@@ -170,6 +172,7 @@ export const useGarageParking = create<Parking>()((set, get) => ({
   },
   start() {
     if (get().driving || cinematic) return;
+    boarded = projectedVehicle();
     clearParkingInput();
     set({ driving: true, joining: false, departureTarget: null, error: "", reloadRequired: false, cameraView: "chase",
       vehicleLoadAttempt: get().vehicleLoadAttempt + 1, vehicleLoadFailed: false });
@@ -185,6 +188,7 @@ export const useGarageParking = create<Parking>()((set, get) => ({
     if (!get().joining) get().leave();
   },
   leave() {
+    boarded = null;
     ++attempt;
     clearParkingInput();
     set({ driving: false, joining: false, committingDeparture: false, departureTarget: null, error: "", reloadRequired: false, cameraView: "chase", vehicleLoadFailed: false });
@@ -212,6 +216,19 @@ export const useGarageParking = create<Parking>()((set, get) => ({
     set({ joining: true, error: "", reloadRequired: false });
     clearParkingInput();
     try {
+      // The authority requires a separate stock-fleet admission. Never translate
+      // a projected truck to the account default or a BRZ at the shutter.
+      const bay = projectedVehicle();
+      if (boarded !== bay || (bay && bay.id !== heroId))
+        throw Error("Your selected vehicle changed. Park and return to the hologram.");
+      if (bay?.craft || heroId.startsWith("review-")) {
+        if (!bay?.craft || bay.id !== heroId) throw Error("Vehicle changed. Return to the hologram.");
+        const { launchGarageFleet } = await import("../social/launchGarageFleet");
+        const selected = () => current() && projectedVehicle()===bay;
+        if (!selected()) throw Error("Your active vehicle changed. Park and try again.");
+        await launchGarageFleet(heroId, selected);
+        return;
+      }
       const { driveIntoOpenWorld } = await loadWorldEntry();
       if (current()) await driveIntoOpenWorld(heroId, current, undefined,
         departureTarget => set({ committingDeparture: true, departureTarget }));
