@@ -1,3 +1,4 @@
+import { GARAGE_PARKING } from "./garageServiceLayout.ts";
 import type { PerspectiveCamera } from "three";
 
 /** Carry the displayed lens through the two camera controllers, including a manually zoomed exit. */
@@ -19,14 +20,15 @@ export type ShowroomBounds = { radius: number; halfHeight: number; centerY: numb
 export const bayFrame: ShowroomBounds = {radius:3.45, halfHeight:1.38, centerY:1.38};
 // An exterior orbit can pass behind the garage rack even when the eye is
 // clamped inside the room. Start drawing inside the clear space around the
-// pad. Its 3.89 m radius and the tallest vehicle fit within 4.2 m of the aim.
-// The nearest face of the left rack is 5.39 m from the bay center.
+// pad. Keep the near clip outside the rotating vehicle as the eye moves.
 export function inspectionNear(near: number, eyeDistance: number) {
   return Math.max(near, eyeDistance - 4.6);
 }
 
 export function trialDisplayScale(diameter:number,height:number){
-  return Math.min(1.32, 2*bayFrame.radius/diameter, 2*bayFrame.halfHeight/height);
+  // Keep real-world scale for road vehicles that fit. Oversized holograms
+  // must clear the same furnished disk through a complete rotation.
+  return Math.min(1, 2*GARAGE_PARKING.radius/diameter, 2*bayFrame.halfHeight/height);
 }
 
 // One low three-quarter shot independent of model, name, loading state and LOD.

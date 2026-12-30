@@ -27,6 +27,9 @@ test("one fixed platform clears every furnished room and the centre door at full
   for (const layout of [GARAGE_WORKSHOP, HARBOR_WORKSHOP_LAYOUT, HARBOR_WORKSHOP_LIFTS_LAYOUT]) {
     assert.ok(validateGarageRoomLayout(layout));
     const obstacles = garageParkingObstacles(layout);
+    const wall = GARAGE_ENTRY_BAY.position[2];
+    assert.equal(fitsGarage(spawn.x, wall, 0, { ...GARAGE_BAY_LIMIT, height: GARAGE_BAY_LIMIT.height + .001 }, open, obstacles), false);
+    assert.equal(fitsGarage(spawn.x, wall, 0, GARAGE_BAY_LIMIT, () => .999, obstacles), false);
     for (let z = spawn.z; z <= 13; z += .05)
       assert.ok(fitsGarage(spawn.x, z, 0, GARAGE_BAY_LIMIT, i => Number(GARAGE_BAY_DOORS[i] === GARAGE_ENTRY_BAY), obstacles));
   }
@@ -183,6 +186,25 @@ test("holding the exit sends one deployment, and canceled and failed admissions 
     assert.equal(store.getState().error, "The Harbor is full");
     store.getState().clearError();
     assert.equal(store.getState().error, "");
+
+    const { useHeroLoadouts } = await server.ssrLoadModule("/src/vehicles/cosmetics/heroLoadouts.ts");
+    const disconnected = net.nextAttempt();
+    const lost = store.getState().depart("brz");
+    (await disconnected).resolve(false);
+    await lost;
+    assert.equal(store.getState().joining, false);
+    assert.match(store.getState().error, /connection changed/);
+
+    const stale = net.nextAttempt();
+    const joining = store.getState().depart("brz");
+    const ticket = await stale;
+    useHeroLoadouts.setState({ defaultHero: "sierra" });
+    assert.equal(ticket.valid(), false);
+    ticket.resolve();
+    await joining;
+    assert.equal(store.getState().joining, false);
+    assert.match(store.getState().error, /vehicle changed/);
+    store.getState().leave();
   } finally {
     await server.close();
   }

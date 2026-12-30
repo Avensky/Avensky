@@ -57,7 +57,7 @@ export async function launchGarageFleet(id: string, current: () => boolean) {
     return current() && generation === socialConnectionGeneration() && profile?.id === view.profile.id &&
       profile.active_character_id === view.profile.active_character_id;
   };
-  if (!active()) return;
+  if (!active()) return false;
   const pending = new AbortController();
   const admission = garageAdmission(pending.signal, timeout);
   const checkRoom = () => {
@@ -70,19 +70,19 @@ export async function launchGarageFleet(id: string, current: () => boolean) {
     // Reconfirm the seat even on a retry while the social view is catching up.
     // An existing permanent seat receives no ticket and cannot be released here.
     const joined = await admission.join(world.id);
-    if (!active()) return;
+    if (!active()) return false;
     if (joined.world_id !== world.id || joined.map !== world.map || Boolean(joined.staging_marina) === regional)
       throw new Error("The server did not confirm your launch area. Choose your vehicle again.");
     if (regional) {
       await preloadGarageDestination(world, pending.signal, timeout);
-      if (!active()) return;
+      if (!active()) return false;
       checkRoom();
     }
     const launched = await requestSocial("staging_fleet_select", {
       world_id: world.id, vehicle: id,
       ...(regional ? { garage_start: "home", garage_departure: admission.ticket } : { ...fleetBottleSelection(id), ...fleetSuspension(id) }),
     });
-    if (!active()) return;
+    if (!active()) return false;
     if (launched.world_id !== world.id || launched.vehicle !== id)
       throw new Error("The server did not confirm your selected vehicle.");
     if (regional) {
@@ -93,6 +93,7 @@ export async function launchGarageFleet(id: string, current: () => boolean) {
     }
     enterStagingFleet(world.map);
     entered = true;
+    return true;
   } finally {
     admission.finish(entered);
     pending.abort();

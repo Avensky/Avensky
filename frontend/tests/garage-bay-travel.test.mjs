@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PerspectiveCamera, Vector3 } from "three";
 import { bayFrame, copyGarageView, inspectionNear, showroomZoom, vehicleAimHeight, vehicleEye, vehicleOpening } from "../src/game/preview/workshopFraming.ts";
+import { GARAGE_PARKING } from "../src/game/preview/garageServiceLayout.ts";
 import { GarageCameraTravel } from "../src/game/preview/garageCameraTravel.ts";
 import { garageMenuCamera } from "../src/game/preview/garageMenuCamera.ts";
 import { rosterCamera } from "../src/game/preview/rosterCamera.ts";
@@ -95,9 +96,10 @@ test("oversized trial vehicles fit the same rotating showroom frame as cars",asy
   const {bayFrame,trialDisplayScale}=await import("../src/game/preview/workshopFraming.ts");
   for(const [diameter,height] of [[4.9,1.5],[2.2,1.1],[15,3],[150,45],[3,6]]){
     const scale=trialDisplayScale(diameter,height);
-    assert.ok(scale*diameter<=2*bayFrame.radius+1e-7 && scale*height<=2*bayFrame.halfHeight+1e-7);
+    assert.ok(scale*diameter<=2*GARAGE_PARKING.radius+1e-7 && scale*height<=2*bayFrame.halfHeight+1e-7);
   }
-  assert.equal(trialDisplayScale(4.9,1.5),trialDisplayScale(2.2,1.1));
+  assert.equal(trialDisplayScale(4.9,1.5),1);
+  assert.equal(trialDisplayScale(2.2,1.1),1);
 });
 
 test("catalog framing ignores changing titles and thumbnails, studio framing follows each tab", () => {

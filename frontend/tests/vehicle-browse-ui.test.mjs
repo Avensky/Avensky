@@ -397,6 +397,16 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(ui.getState().screen,'main');
     assert.equal(projectedVehicle()?.craft?.id,'review-tacoma-baja');
     assert.equal(loadouts.getState().defaultHero,'brz','projecting a truck keeps the saved default');
+    const firstProjection=projectedVehicle();
+    await act(async()=>ui.getState().setScreen('heroes','vehicle'));
+    const reset='[data-project-vehicle="review-tacoma-baja"]';
+    assert.match(document.querySelector(reset).textContent,/Return to platform/);
+    await click(reset);
+    assert.equal(ui.getState().screen,'main');
+    assert.notEqual(projectedVehicle(),firstProjection,'explicit return requests a fresh placement');
+    assert.equal(projectedVehicle()?.craft?.id,'review-tacoma-baja');
+    assert.equal(loadouts.getState().defaultHero,'brz');
+    assert.equal(JSON.parse(localStorage.getItem('avensky.trialPaint.1.browse-driver.review-tacoma-baja')).color,'#1456d9');
     const checkBay=patch=>eligibleProjection({...projectedVehicle(),...patch},social.getState(),'brz');
     assert.equal(checkBay({owner:'stale'}),null);
     assert.equal(checkBay({career:'stale'}),null);

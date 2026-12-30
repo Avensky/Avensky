@@ -764,10 +764,10 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
         onPress={()=>usePreferencesStore.getState().toggleFavorite(favoriteId)}>
        <span aria-hidden="true">{favorite?"★":"☆"}</span>{favorite?"Favorited":"Favorite"}
       </GameButton>}
-      {stationEntry&&!reviewHero&&canLaunch&&selectedEntry.id!==bay?.id&&
+      {stationEntry&&!reviewHero&&canLaunch&&
        (trial?trialWorld?.regional_garage_fleet&&deliveryModels.has(trial.id):systems==="road")&&
        <button type="button" className="menu-control" data-project-vehicle={selectedEntry.id}
-        onClick={()=>void driveOut(true)}>Place in bay</button>}
+        onClick={()=>void driveOut(true)}>{selectedEntry.id===bay?.id?"Return to platform":"Place in bay"}</button>}
       {reviewHero&&!audit?<button type="button" className="menu-control vehicle-drive" data-open-garage={selectedEntry.id}
        title="Open the game and select Vehicle to continue" onClick={()=>window.location.assign("/?garage-vehicle="+encodeURIComponent(selectedEntry.id))}>Open in Garage</button>
        :(trial||systems==="road")&&<button type="button" className="menu-control vehicle-drive"

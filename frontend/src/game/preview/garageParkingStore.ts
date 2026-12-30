@@ -9,6 +9,7 @@ import { startGarageDepartureAudio } from "./garageDepartureAudio";
 import type { ParkingInput } from "./garageParkingPhysics";
 import type { GarageDepartureTarget } from "./garageDepartureTarget";
 
+const changedVehicle = "Your selected vehicle changed. Park and return to the hologram.";
 const neutral = (): ParkingInput => ({ throttle: 0, steer: 0, brake: 0 });
 const inputs = { keyboard: neutral(), controller: neutral(), touch: neutral() };
 type Source = keyof typeof inputs;
@@ -222,19 +223,26 @@ export const useGarageParking = create<Parking>()((set, get) => ({
       // The authority requires a separate stock-fleet admission. Never translate
       // a projected truck to the account default or a BRZ at the shutter.
       if (!current() || driver?.heroId !== heroId)
-        throw Error("Your selected vehicle changed. Park and return to the hologram.");
+        throw Error(changedVehicle);
+      let entered = false;
       if (currentGarageVehicle().craft) {
         const { launchGarageFleet } = await import("../social/launchGarageFleet");
-        if (current()) await launchGarageFleet(heroId, current);
-        return;
+        if (current()) entered = await launchGarageFleet(heroId, current);
+      } else {
+        const { driveIntoOpenWorld } = await loadWorldEntry();
+        if (current()) entered = await driveIntoOpenWorld(heroId, current, undefined,
+          departureTarget => set({ committingDeparture: true, departureTarget }));
       }
-      const { driveIntoOpenWorld } = await loadWorldEntry();
-      if (current()) await driveIntoOpenWorld(heroId, current, undefined,
-        departureTarget => set({ committingDeparture: true, departureTarget }));
+      if (!entered && current() && !get().committingDeparture)
+        throw Error("The garage connection changed. Try Drive Out again.");
     } catch (error) {
       if (ownsAttempt()) set(worldEntryFailure(error));
     } finally {
-      if (ownsAttempt()) set({ joining: false });
+      if (ownsAttempt()) {
+        if (!current() && !get().committingDeparture)
+          set({ joining: false, error: changedVehicle, reloadRequired: false });
+        else set({ joining: false });
+      }
       invalidate?.();
     }
   },

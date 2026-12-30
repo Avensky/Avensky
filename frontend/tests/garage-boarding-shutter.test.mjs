@@ -52,7 +52,9 @@ test("the walk opens the planned shutter, cancellation closes it, and the car fo
     gl: { render() {}, setSize() {}, setPixelRatio() {}, getPixelRatio: () => 1 } });
   const { scene: driver } = await new GLTFLoader().parseAsync(await readFile("tests/fixtures/villager-male-rig.json", "utf8"), "");
   const actor = new THREE.Group(), rig = new THREE.Group();
-  const start = new THREE.Vector3(pose.x + 3.1, 0, pose.z - .8);
+  const { roomWalker } = await load("garageWalkInput.ts");
+  const walker = roomWalker("account/driver");
+  const start = new THREE.Vector3(walker.x, 0, walker.z);
   actor.position.copy(start);
   actor.name = "roster-character-pivot"; rig.name = "garage-driver"; actor.add(rig); rig.add(driver);
   actor.userData.actorAsset = { rigId: "driver", available: true };
@@ -107,7 +109,7 @@ test("the walk opens the planned shutter, cancellation closes it, and the car fo
   assert.equal(new Set(parkedTires.map(([x,z]) => Math.sign(x) + "/" + Math.sign(z))).size, 4,
     "the waiting car holds pressure at all four corners");
   await begin(); await advance(.8);
-  assert(actor.position.x < start.x - .7, "the standing character is walking");
+  assert(actor.position.distanceTo(start) > .7 && actor.position.distanceTo(deckOrigin) < start.distanceTo(deckOrigin), "the standing character is walking toward the deck");
   assert(lit().length > parkedTires.length, "the walking rig lights a cell in addition to the tires");
   assert.equal(launch.value, 0, "footsteps cannot trigger launch");
   assert.equal(charge.value, 0, "walking alone does not start the turbine");
