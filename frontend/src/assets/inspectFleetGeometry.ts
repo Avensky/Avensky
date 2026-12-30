@@ -29,19 +29,16 @@ const transferBatch = [
   { id: "review-wrx-sti-sti", narrowed: 0, images: 11, accessors: 470 },
   { id: "review-wrangler-adventure-rubicon", narrowed: 0, images: 10, accessors: 672 },
   { id: "review-granvia-hybrid", narrowed: 0, images: 10, accessors: 2497 },
-  { id: "review-trueno-ae86-1985", narrowed: 0, images: 17, accessors: 412 },
   { id: "review-corvette-stingray-c8-2019", narrowed: 0, images: 18, accessors: 461 },
 ];
 
 // Front triangles, stop triangles, independent covers and unlit inserts.
-// The Trueno's pop-ups stay closed. Only its rear red chambers are exposed.
 const measured = new Map<string, [number, number, number, number]>([
   // The STI has a separate high stop cap (64 triangles), independent
   // covers at all three positions and four switchable inserts.
   ["review-wrx-sti-sti", [192, 1088, 3, 4]],
   ["review-wrangler-adventure-rubicon", [320, 171, 6, 0]],
   ["review-granvia-hybrid", [656, 2746, 3, 0]],
-  ["review-trueno-ae86-1985", [0, 408, 1, 0]],
   ["review-corvette-stingray-c8-2019", [388, 98, 3, 0]],
 ]);
 
@@ -247,7 +244,6 @@ export async function inspectFleetGeometry(commit: string, garage: string, updat
           (proof.narrowed ? proof.narrowed + " narrower index arrays · " : "") +
           (item.id === batch[0].id ? "15,021,552 fewer secondary UV bytes · " : "") +
           proof.images + " original images · " + (reduction / 1e6).toFixed(2) + " MB saved" +
-          (item.id === "review-trueno-ae86-1985" ? " · 24 solid cabin draws · 6 windows checked inside and out" : "") +
           (item.id.startsWith("review-model-3-") ? " · Solid roof both sides · transparent windows · 3 reflective faces" : "") +
           (lit ? " · " + signals + " ≥" + lit + " px/side" : ""));
         passed++;

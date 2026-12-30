@@ -130,7 +130,7 @@ export { HeroLoadoutSync } from "./HeroLoadoutSync";
 export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,reviewHero,reviewTrial,reviewBody}:{
  reviewHero?:string;
  reviewTrial?:string;
- reviewBody?:Pick<HeroAppearance,"coast_base"|"coast_kit">;
+ reviewBody?:Partial<Pick<HeroAppearance,"coast_base"|"coast_kit"|"ae86_parts"|"body">>;
  onCharacterViewChange?:(tab:CharacterTab|null)=>void;
  onCharacterPreviewChange?:(choice:CharacterChoice|null)=>void;
 }={}){

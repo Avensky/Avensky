@@ -589,7 +589,10 @@ export async function inspectFleetDriving(commit: string, garage: string, update
 }
 
 export async function inspectFleetDetail(commit: string, garage: string, update: (status: string) => void) {
-  return inspectBatch(commit, garage, update, fleetDetailPlan());
+  // Offline verification keeps the Project D pins. Staging serves its parts on the AE86 hero.
+  const jobs = fleetDetailPlan().filter(({ vehicle }) => vehicle.id !== "review-trueno-ae86-project-d");
+  requireCheck(jobs.length === 2, "Unexpected detail catalog size");
+  return inspectBatch(commit, garage, update, jobs);
 }
 
 export async function inspectFleetRoad(commit: string, garage: string, update: (status: string) => void) {

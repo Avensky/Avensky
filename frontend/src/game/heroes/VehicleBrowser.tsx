@@ -3,6 +3,7 @@ import { HeroPortrait } from "../alpha/HeroPortrait";
 import {allowFleetFiles, fleetRevision, openFleetFiles, subscribeFleetFiles} from "./normalizedFleet";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ACCESS_LABELS, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory";
+import { ae86Installed } from "../../vehicles/ae86Installed";
 import { entries, workshopBuilds } from "./workshopCatalog";
 import { FleetPortrait } from "./FleetProfile";
 import { workshopResults, type GroupMode, type CatalogPosition } from "./workshopGroups";
@@ -234,7 +235,7 @@ export function VehicleBrowser({ category, onLayer, selected, main, disabled, po
         </span>
         <span className="vehicle-choice-name">{item.name}</span>
         <span className="vehicle-choice-caption" aria-hidden="true">
-          <span>{counts[index] > 1 ? counts[index] + " builds" : item.craft && item.name.toLowerCase().includes(item.type.toLowerCase())
+          <span>{ae86Installed && item.id === "ae86" ? "Body kits" : counts[index] > 1 ? counts[index] + " builds" : item.craft && item.name.toLowerCase().includes(item.type.toLowerCase())
             ? item.group + " · " + Math.round(item.craft.dimensions[2] * 3.28084) + " ft"
             : item.type}</span>
           <span className="vehicle-access" data-main={main === item.id}>

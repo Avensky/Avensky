@@ -1,3 +1,4 @@
+import { ae86Edition, ae86Installed } from "../../vehicles/ae86Installed";
 import { fleetFamilyId } from "../../vehicles/fleetFamilies";
 import { installedPreviews, subscribeFleetFiles } from "./normalizedFleet";
 import { workshopOrder, workshopResults, type CatalogPosition } from "./workshopGroups";
@@ -16,13 +17,20 @@ const baseEntries = vehicleDirectory(HEROES, [
   ...installed,
   ...stagingTestVehicles.filter(vehicle => !hasFleetTrial(vehicle.id)),
 ], trialIds).sort(workshopOrder);
+if (ae86Installed) {
+  const hero = baseEntries.find(item => item.id === "ae86");
+  if (hero) hero.terms += " 1985 pandem v1 mesa 86 project d widebody carbon hood fog lamps";
+}
 const reviewId = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("vehicle-review");
 const visibleEntries = () => [...baseEntries, ...installedPreviews()].filter(item => showFleetChoice(item.id, reviewId));
 export let entries = visibleEntries();
 subscribeFleetFiles(() => { entries = visibleEntries(); });
 export const WORKSHOP_TABS = [...vehicleHeaderTabs(["all", "cars", "trucks", "air", "sea"]).map(tab =>
   tab.id === "cars" ? { ...tab, label: "ROAD" } : tab.id === "trucks" ? { ...tab, label: "UTILITY" } : tab), HERO_CONCEPT_TAB];
-export const vehicleEntry = (id?: string | null) => entries.find(item => item.id === id) ?? baseEntries.find(item => item.id === id);
+export function vehicleEntry(id?: string | null) {
+  const target = ae86Edition(id) ? "ae86" : id;
+  return entries.find(item => item.id === target) ?? baseEntries.find(item => item.id === target);
+}
 
 export function workshopBuilds(id?: string | null) {
   if (!id) return [];

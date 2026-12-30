@@ -190,6 +190,24 @@ const miniInput = { sha256: "b4bf7b1a364ce35d1f538b427bdb861935609afad01ac7704b0
 const miniOutput = { sha256: "94e73a3770b3b8b393d3d4014cb3b53c77d633ca4ed6ee61c8635f3056415013", size: 15579372 };
 const matches = (entry, pin) => entry?.sha256 === pin.sha256 && entry?.size === pin.size;
 
+// Keep the original catalog, portrait indices and source objects intact.
+// Only a newly sealed release retires these exact five runtime paths.
+const ae86Hero = "/models/vehicles/land/sports-cars/ae86/model.glb";
+const ae86Runtime = {
+  [ae86Hero]: { size: 2622332, sha256: "0094d8bfd5a4cdf720d633c1857e6c29f5e4e4e9a89316e9404d94d45d90bdf8" },
+  "/models/vehicles/land/sports-cars/ae86-pandem/model.glb":
+    { size: 903372, sha256: "0bda14961168415b0ac10ebf9015e71709523282fd58436ee175d5e3df9529e4" },
+  "/models/vehicles/land/sports-cars/ae86-mesa/model.glb":
+    { size: 429272, sha256: "77387294142058a79a34afa4df9056e55f0502ef75660527113a1c18369e548f" },
+};
+const ae86Trials = [
+  "/models/staging-evaluation/vehicles/normalized/trueno-ae86-1985.glb",
+  "/models/staging-evaluation/vehicles/normalized/trueno-ae86-project-d.glb",
+  "/models/staging-evaluation/vehicles/normalized/trueno-ae86-pandem-v1.glb",
+  "/models/staging-driving/trueno-ae86-project-d-2k.glb",
+  "/models/staging-driving/trueno-ae86-1985-lossless.bin",
+];
+
 export function sealStagingFleet(release, tracked, approved, receipt, catalog) {
   // Validate every existing overlap before selecting a runtime representation.
   for (const [path, entry] of Object.entries(approved)) {
@@ -210,7 +228,15 @@ export function sealStagingFleet(release, tracked, approved, receipt, catalog) {
       receipt.sourceViews !== 184 || receipt.derivedViews !== 183 || receipt.removedBinBytes !== 388764) {
     throw new Error("Mini derivative receipt does not match the verified output");
   }
+  if (catalog.assets.ae86?.model !== ae86Hero || !matches(tracked[ae86Hero], ae86Runtime[ae86Hero]) ||
+      !Object.entries(ae86Runtime).every(([url, pin]) => matches(approved[url], pin))) {
+    throw Error("AE86 hero or parts do not match the verified release inputs");
+  }
   const assets = { ...release.assets, ...approved, [miniPath]: { ...miniOutput } };
+  for (const url of ae86Trials) {
+    if (!approved[url] || tracked[url]) throw Error("Expected the original private AE86 source catalog for " + url);
+    delete assets[url];
+  }
   return validateRelease(sealRelease({ ...release, assets }));
 }
 

@@ -2,7 +2,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { Texture } from "three";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { disposeVehicleAsset } from "../game/preview/disposeVehicleAsset";
+import { disposeVehicleAsset } from "../game/preview/disposeVehicleAsset.ts";
 import { roadCatalog } from "../vehicles/roadCatalog.ts";
 import { embeddedTextureImages } from "./embeddedTextureImages.ts";
 import { verifyStagingRevision } from "./fleetDeliveryCheck.ts";
@@ -10,7 +10,6 @@ import { assetUrl } from "./runtimeAssets.ts";
 
 const slots: [string, number, number[]][] = [
   ["review-supra-jza80-bomex", 0, [0]],
-  ["review-trueno-ae86-pandem-v1", 0, [0]],
   ["review-supra-jza80-varis", 18, [18]],
   ["review-gr-supra-lb-silhouette", 1, [1]],
   ["review-gr86-zn8-pandem-v1", 1, [1]],
@@ -34,7 +33,7 @@ export async function inspectFleetNormals(commit: string, garage: string, update
     for (const [id, index, bindings] of slots) {
       const row = roadCatalog.find(x => x.id === id);
       if (!row) throw Error("Catalog entry unavailable");
-      update(count + " of 9 vehicles verified · Reading next model…");
+      update(count + " of " + slots.length + " vehicles verified · Reading next model…");
       const url = assetUrl(row.url);
       const response = await fetch(url, { mode: "same-origin", credentials: "same-origin",
         redirect: "error", signal: AbortSignal.timeout(90000) });
@@ -66,13 +65,14 @@ export async function inspectFleetNormals(commit: string, garage: string, update
       }
     }
     await verifyStagingRevision(commit, garage);
-    if (uses !== 11 || count !== 9) throw Error("Incomplete normal check");
-    update("9/9 vehicle digests verified · 11 normal bindings with separate vehicle settings · 1 shared 512 × 512 image");
+    if (uses !== 10 || count !== 8) throw Error("Incomplete normal check");
+    update(count + "/" + slots.length + " vehicle digests verified · " + uses +
+      " normal bindings with separate vehicle settings · 1 shared 512 × 512 image");
   } catch (error) {
     const reason = error instanceof Error ? error.message : "";
     const safe = ["Repeated image decode", "Mutable texture reused", "Unexpected normal binding",
       "Normal decode failed", "Vehicle digest mismatch", "Unexpected vehicle response", "Staging revision mismatch"];
-    throw Error(count + " of 9 verified · " + (safe.includes(reason) ? reason : "Check could not finish"));
+    throw Error(count + " of " + slots.length + " verified · " + (safe.includes(reason) ? reason : "Check could not finish"));
   } finally {
     decoder.dispose();
   }
