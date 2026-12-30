@@ -53,3 +53,16 @@ test("hosted checks never upload captures or diagnostics", () => {
   assert.match(workflow,/batch: \[0,1,2,3,4,5,6,7\]/);
   assert.match(workflow,/require\('\.\/published\.json'\)\.commit!==process.env.GITHUB_SHA/);
 });
+
+test("report software capture latency separately from validated portraits", () => {
+  const batch = rows.slice(0,3);
+  const result = batch.map((row,i)=>({...record(row), portraitMs:[245,34200,90001][i]}));
+  result[2].profile=false;
+  result[2].errors.push("timeout");
+  const report = batchMetrics(batch,result);
+  assert.equal(report.slowPortraits,2);
+  assert.equal(report.maxPortraitMs,90001);
+  assert.equal(report.portraits,2);
+  assert.equal(report.failed,1);
+  assert.equal(report.passed,2);
+});

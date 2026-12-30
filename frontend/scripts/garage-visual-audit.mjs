@@ -122,7 +122,16 @@ for(const row of rows){
     const catalog=picker.getByRole("button",{name:"‹ Catalog",exact:true,pressed:true});
     await catalog.waitFor({state:"visible",timeout:10000});
     phase="portrait-capture";
-    await page.locator('[data-portrait-ready="'+row.id+'"]').waitFor({state:"attached",timeout:30000});
+    // The software renderer shares its queue with the full exterior frame.
+    // Measure one capture, with the same bound as the hosted fleet check.
+    // A slow result is visible in the report. A missing one still fails.
+    const captureStart=performance.now();
+    try {
+      await page.locator('[data-portrait-ready="'+row.id+'"]').waitFor({state:"attached",timeout:hosted ? 90000 : 30000});
+    } finally {
+      result.portraitMs=Math.round(performance.now()-captureStart);
+      if(hosted)console.log("Garage check",results.length,"portrait wait ms",result.portraitMs);
+    }
     const expectBay=expectsEngine(row);
     result.bay=bays[row.id];
     if(!result.bay || (await page.locator("[data-inspection-view=Engine]").count()===1)!==expectBay)
@@ -149,7 +158,7 @@ for(const row of rows){
     // Rig and repaint a fresh copy after the visual checks. The diagnostic
     // does not save a profile or change the model in the garage.
     phase="fleet-integration";
-    await page.goto("http://127.0.0.1:8312/?fleet-check="+row.id+"&camera-audit=1",{waitUntil:"domcontentloaded"});
+    await page.goto("http://127.0.0.1:8312/?fleet-check="+row.id,{waitUntil:"domcontentloaded"});
     await page.getByRole("button",{name:"Run fleet check",exact:true}).click();
     await page.getByRole("status").filter({hasText:"Complete"}).waitFor({timeout:90000});
     const item=page.locator("main li").first();
