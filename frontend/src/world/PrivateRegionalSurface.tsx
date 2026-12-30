@@ -1,6 +1,6 @@
 import { LoganShuttle } from "./LoganShuttle";
 import { createRegionalHorizon } from "./regionalHorizon";
-import { bayColors } from "./bayColors";
+import { bayColors, bayEmission } from "./bayColors";
 import { detailPalmMaterials } from "./palmMaterials";
 import { vehiclePresentationSeconds } from "../hooks/usePhysicsInterpolator";
 import { useNetworkStore } from "../store/session/networkStore";
@@ -59,7 +59,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
       new MeshStandardMaterial({color: "#367a89", roughness: .47}),
       ...bayColors.map(color => new MeshStandardMaterial({
         color, side: DoubleSide, roughness: .88,
-        emissive: color === 0xffeab1 ? color : 0, emissiveIntensity: .65,
+        emissive: bayEmission(color), emissiveIntensity: .65,
       }))];
     const releaseDetail = palmCrossings.has(manifest) ? detailPalmMaterials(materials) : undefined;
     const life = new AbortController();

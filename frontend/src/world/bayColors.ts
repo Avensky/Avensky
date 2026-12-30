@@ -1,10 +1,18 @@
 // Additional materials for both regional cameras, starting at layer 7.
 // Keep the six surface, paint and coastal layers stable.
+// Keep the fixed signal aspects distinct from bike paint and sign faces.
+export const signalLayers={green:32,red:33} as const;
+const signalGreen=0x32ff99,signalRed=0xff3425;
+export function bayEmission(color:number) {
+  return color===0xffeab1 || color===signalGreen || color===signalRed ? color : 0;
+}
+
 export const bayColors = [
   0xc1b6a3, 0x71818b, 0x517b93, 0xe6d6bb, 0xab5a40, 0x527444,
   0x795039, 0x308492, 0x293b49, 0xe1a541, 0xe4e8df,
   0x248962, 0x678245, 0x606b69, 0xffeab1, 0xbe4551, 0x3baebc, 0x776599,
   0xb58559, 0xe7bd7c, 0xc4996f, 0xa27a56, 0x916645, 0xc39760, 0xff6419,
+  signalGreen, signalRed,
 ] as const;
 
 export const bajaLayers = {

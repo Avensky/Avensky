@@ -1,3 +1,4 @@
+import { signalLayers } from "./bayColors.ts";
 import west from "../../../avenlab-server/src/world/palmWest.json" with { type:"json" };
 import { stopAssembly } from "./roadSigns.ts";
 import { palmJunction } from "../worldBuilder/roads/approachPlan.ts";
@@ -276,13 +277,15 @@ function sideFixtures(g:Brush,j:typeof junctions[number],d:-1|1,stop:boolean,tex
     // traffic timer or right-of-way authority over the native world.
     const h=ground+6.95,center=x+d*(width*.48);
     g.post(8,u,ground-.15,z,.12,7.31);
+    g.mastLight(u,ground+7.16,z,-d,0,ground);
     g.box(8,(x+u)/2,h,z,Math.abs(x-u),.16,.16);
     g.box(16,center,h-1.52,z,.76,1.55,.12);
     g.box(15,center,h-1.48,z+d*.18,.68,1.47,.26);
     for(let k=0;k<3;k++) {
       const level=h-1.23+.46*k;
+      g.visor(center,level,z+d*.32,0,d);
       const p=(i:number)=>[center+.16*Math.cos(i*Math.PI/6),level+.16*Math.sin(i*Math.PI/6),z+d*.32];
-      for(let i=0;i<12;i++) g.tri(k===2?22:20,[center,level,z+d*.32],p(i),p(i+1));
+      for(let i=0;i<12;i++) g.tri(k===2?signalLayers.red:20,[center,level,z+d*.32],p(i),p(i+1));
     }
     g.sign({kind:"street",position:[center,h+.44,z+d*.09],yaw,width:3.25,height:.84,text:"PALM AVE"});
   }
@@ -303,14 +306,17 @@ function streetLife(g:Brush) {
       if(name==="Saturn" && d<0) continue;
       const u=x+d*(half+3.25),r=westSection(u),z=edge(r,d)+d*.85;
       g.post(8,u,y-.5,z,.14,8.12);
+      g.mastLight(u,y+7.62,z,0,-d,at(r,z,0)[1]);
       g.box(8,u,y+7.4,(z+r[2])/2,.18,.18,Math.abs(z-r[2]));
       for(const lane of [5.1,12.15]) {
         const center=r[2]+d*lane;
+        g.box(8,u,y+7.26,center,.09,.23,.1);
         g.box(16,u,y+5.75,center,.15,1.57,.72);
         g.box(15,u-d*.14,y+5.79,center,.23,1.49,.64);
         for(let k=0;k<3;k++) {
           const h=y+6.06+.46*k,at=(t:number)=>[u-d*.27,h+.161*Math.cos(t),center+.161*Math.sin(t)];
-          for(let j=0;j<10;j++) g.tri(k?20:18,[u-d*.27,h,center],at(j*.62832),at((j+1)*.62832));
+          g.visor(u-d*.27,h,center,-d,0);
+          for(let j=0;j<10;j++) g.tri(k?20:signalLayers.green,[u-d*.27,h,center],at(j*.62832),at((j+1)*.62832));
         }
       }
       guide(g,u,y+7.55,r[2]+d*8.4,d,7.5,text,0);

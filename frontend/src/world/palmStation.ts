@@ -1,3 +1,4 @@
+import { signalLayers } from "./bayColors.ts";
 import plan from "../../../avenlab-server/src/world/palmStation.json" with {type:"json"};
 import { avenueBrush, samplePalm } from "./palmAvenue.ts";
 import { elevation } from "./palmNorthGarden.ts";
@@ -73,6 +74,7 @@ function signals(g:Brush,j:Junction) {
     const mast=main?j.half+4.8:16.8,reach=main?14.85:j.half+2.85;
     const [u,v]=at(mast,reach);
     g.post(steel,u,y-.48,v,.135,7.92);
+    g.mastLight(u,y+7.44,v,main?0:d,main?-d:0,y);
     const box=(layer:number,s:number,t:number,h:number,w:number,b:number,l:number)=>{
       const [x,q]=at(s,t);
       g.box(layer,x,y+h,q,main?w:l,b,main?l:w);
@@ -84,11 +86,13 @@ function signals(g:Brush,j:Junction) {
       box(black,mast-.15,lane,5.58,.26,1.4,.64);
       for(let k=0;k<3;k++) {
         const h=y+5.85+.44*k;
+        const [faceX,faceZ]=at(mast-.29,lane);
+        g.visor(faceX,h,faceZ,main?-d:0,main?0:-d);
         const point=(a:number,r:number)=>{
           const [x,q]=at(mast-.29,lane+r*Math.cos(a));
           return [x,h+r*Math.sin(a),q];
         };
-        for(let i=0;i<12;i++) g.tri(k===(main?0:2)?(main?green:22):20,
+        for(let i=0;i<12;i++) g.tri(k===(main?0:2)?(main?signalLayers.green:signalLayers.red):20,
           point(0,0),point(i*Math.PI/6,.15),point((i+1)*Math.PI/6,.15));
       }
     }

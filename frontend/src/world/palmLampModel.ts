@@ -1,71 +1,50 @@
-import {
-  BufferAttribute, BufferGeometry, Float32BufferAttribute, MeshStandardMaterial, SRGBColorSpace, TextureLoader,
-} from "three";
-import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets.ts";
+import { BoxGeometry, CylinderGeometry, MeshStandardMaterial } from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { combine, sweep } from "../worldBuilder/props/californiaArm.ts";
 
-// Exterior Props Library, Street Lamp (node 331) and its shared palette.
-// Pin both slices so a replacement pack cannot be interpreted with stale
-// accessor offsets. Only 92 KB of the private 50 MB GLB are needed.
-const pack="/models/staging-evaluation/world/street-props/exterior-props-library.glb";
-const bin=764484;
-const mesh={offset:bin+21979352,size:26424,sha:"53b8f9e0c328b1253129b21be4abae3e6dfe2070affbee5190ea0bf7ee4293e8"};
-const palette={offset:bin+40227600,size:65158,sha:"141b6477f488635228564e91d7a550e4d19a7c41990daa824ce24ad0d286039b"};
+// The highway kit embeds its lights in full road meshes. Use the measured
+// base-to-lens vector of kit-highway_25_wide_straight_level in highway-lamps.json.
+// On a signal the origin is the socket at the top of the existing pole.
+export const roadway = { reach:3.265, height:9.6008 };
+export const intersection = { reach:4.57, height:3.35 };
 
-export async function loadPalmLamp(signal:AbortSignal) {
-  if(!stagingAssetsEnabled || !assetAvailable(pack) || signal.aborted) return;
-  let full:ArrayBuffer|undefined;
-  async function read({offset,size,sha}:typeof mesh) {
-    let data:ArrayBuffer;
-    if(full) data=full.slice(offset,offset+size);
-    else {
-      const response=await fetch(assetUrl(pack),{signal,headers:{Range:`bytes=${offset}-${offset+size-1}`}});
-      if(!response.ok) throw Error("Street lamp asset unavailable");
-      data=await response.arrayBuffer();
-      if(response.status===200 && data.byteLength===50388424) {
-        // An origin that ignores Range should only be read once.
-        full=data;
-        data=full.slice(offset,offset+size);
-      }
-    }
-    if(data.byteLength!==size) throw Error("Invalid street lamp length");
-    const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",data));
-    if(Array.from(hash,n=>n.toString(16).padStart(2,"0")).join("")!==sha)
-      throw Error("Street lamp revision mismatch");
-    return data;
+export function palmLampModel(mast:boolean) {
+  const {reach,height}=mast ? intersection : roadway;
+  const rise=mast ? 1.12 : 1.57, shoulder=height+.12-rise;
+  const shaft=(top:number,bottom:number,lo:number,hi:number)=>
+    new CylinderGeometry(top,bottom,hi-lo,12).translate(0,(lo+hi)/2,0);
+  const end=reach-.33;
+  // Taper up from the splice into a level slip fitter. The long arm on
+  // the existing signal post clears the sign blade and signal hangers.
+  const metal=[
+    shaft(.076,mast ? .116 : .12,0,shoulder+.12),
+    shaft(.089,.091,shoulder-.10,shoulder+.14),
+    shaft(.082,.096,shoulder+.14,shoulder+.19),
+    sweep(end,x=>height+.12-rise*(1-x/end)**2,.063,.038),
+    new CylinderGeometry(.055,.055,.24,10).rotateZ(Math.PI/2).translate(end,height+.12,0),
+    new RoundedBoxGeometry(.94,.17,.41,1,.075).translate(reach-.09,height+.122,0),
+    new CylinderGeometry(.042,.055,.06,10).translate(reach-.31,height+.224,0),
+  ];
+  if(mast) {
+    metal.push(shaft(.145,.155,-.23,.12),shaft(.127,.145,.12,.19));
+  } else {
+    metal.push(shaft(.222,.23,-.09,.085),shaft(.141,.198,.085,.42),
+      new BoxGeometry(.035,.29,.136).translate(-.118,.79,0));
+    for(const x of [-.14,.14]) for(const z of [-.14,.14])
+      metal.push(new CylinderGeometry(.024,.024,.08,6).translate(x,.113,z));
   }
-  const bytes=await read(mesh), png=await read(palette);
-  if(signal.aborted) return;
-  const url=URL.createObjectURL(new Blob([png],{type:"image/png"}));
-  const map=await new TextureLoader().loadAsync(url).finally(()=>URL.revokeObjectURL(url));
-  if(signal.aborted) { map.dispose(); return; }
-  map.colorSpace=SRGBColorSpace;
-  map.flipY=false;
-
-  // Keep the GLB's real base, curved braces and luminaire. Extend only
-  // the shaft and outreach for a road installation with the head at 8.5 m.
-  const source=new Float32Array(bytes,8664), indices=new Uint16Array(bytes,0,4332);
-  const positions:number[]=[], uv:number[]=[], body:number[]=[], lens:number[]=[];
-  for(let i=0;i<source.length;i+=5) {
-    const x=source[i], y=source[i+1], z=source[i+2];
-    const arm=y>2 ? Math.min(1,Math.max(0,(-z-.055)/.33)) : 0;
-    positions.push(1.8*x,1.8*y+(y>2 ? 4.4 : 0),1.8*z-2.1*arm);
-    uv.push(source[i+3],source[i+4]);
-  }
-  for(let i=0;i<indices.length;i+=3) {
-    // The glass has its own swatch in the shared color palette.
-    const group=uv[2*indices[i]]>.58 ? lens : body;
-    group.push(indices[i],indices[i+1],indices[i+2]);
-  }
-  const geometry=new BufferGeometry();
-  geometry.setIndex(new BufferAttribute(new Uint16Array([...body,...lens]),1));
-  geometry.setAttribute("position",new Float32BufferAttribute(positions,3));
-  geometry.setAttribute("uv",new Float32BufferAttribute(uv,2));
-  geometry.addGroup(0,body.length,0);
-  geometry.addGroup(body.length,lens.length,1);
-  geometry.computeVertexNormals();
-  const frame=new MeshStandardMaterial({map,metalness:.26,roughness:.62});
-  const glass=new MeshStandardMaterial({map,emissive:0xffe3b1,emissiveIntensity:0});
+  const body=combine(metal);
+  const lens=combine([new RoundedBoxGeometry(.54,.08,.297,1,.036).translate(reach,height+.04,0)]);
+  // The street renderer maps local -Z onto the inward curb normal.
+  const geometry=mergeGeometries([body,lens],true).rotateY(Math.PI/2);
+  body.dispose();
+  lens.dispose();
+  const frame=new MeshStandardMaterial({color:0xb7bec3,metalness:.32,roughness:.53});
+  const glass=new MeshStandardMaterial({color:0xd4dce1,emissive:0xffebcf,emissiveIntensity:0});
   return {geometry,frame,glass,dispose() {
-    geometry.dispose(); frame.dispose(); glass.dispose(); map.dispose();
+    geometry.dispose();
+    frame.dispose();
+    glass.dispose();
   }};
 }

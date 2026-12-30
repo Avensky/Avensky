@@ -1,3 +1,4 @@
+import { signalLayers } from "./bayColors.ts";
 import { signSchedule } from "./roadSigns.ts";
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import plan from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
@@ -5,7 +6,9 @@ import cycle from "../../../avenlab-server/src/world/palmCycle.json" with { type
 
 type Pt = number[];
 type Layer = { layer:number; geometry:BufferGeometry };
-export type LampSite = { x:number; y:number; z:number; dx:number; dz:number };
+// y is the fixture origin. On a shared mast it is the socket elevation,
+// with the pavement below retained for aiming the pool at road level.
+export type LampSite = { x:number; y:number; z:number; dx:number; dz:number; mastGround?:number };
 const lampSites = new WeakMap<BufferGeometry,LampSite[]>();
 export function palmLampSites(layers:readonly {geometry:BufferGeometry}[]) {
   return layers.flatMap(({geometry})=>lampSites.get(geometry) ?? []);
@@ -75,7 +78,11 @@ export function avenueBrush() {
   const sites:LampSite[]=[];
   const schedule=signSchedule();
   function lamp(x:number,y:number,z:number,dx:number,dz:number) {
-    sites.push({x,y,z,dx,dz});
+    const length=Math.hypot(dx,dz);
+    sites.push({x,y,z,dx:dx/length,dz:dz/length});
+  }
+  function mastLight(x:number,y:number,z:number,dx:number,dz:number,mastGround:number) {
+    sites.push({x,y,z,dx,dz,mastGround});
   }
   const tri=(layer:number,a:Pt,b:Pt,c:Pt)=>{
     let vertices=groups.get(layer);
@@ -97,6 +104,14 @@ export function avenueBrush() {
       tri(l,at(i,h),[x,y+h,z],at(i+1,h));
     }
   };
+  // Open bottom and sides let the approaching driver see all three lenses.
+  function visor(x:number,y:number,z:number,dx:number,dz:number) {
+    const rim=(i:number,depth:number)=>{
+      const a=(i/8-.5)*Math.PI*1.13, side=.186*Math.sin(a);
+      return [x+depth*dx-side*dz,y+.186*Math.cos(a),z+depth*dz+side*dx];
+    };
+    for(let i=0;i<8;i++) quad(housing,rim(i,-.04),rim(i,.23),rim(i+1,.23),rim(i+1,-.04));
+  }
   function finish():Layer[] {
     return [...groups].map(([layer,positions],i)=>{
       const geometry=new BufferGeometry();
@@ -108,7 +123,7 @@ export function avenueBrush() {
       return {geometry,layer};
     });
   }
-  return {tri,quad,box,post,lamp,sign:schedule.sign,finish};
+  return {tri,quad,box,post,lamp,mastLight,visor,sign:schedule.sign,finish};
 }
 
 type Brush = ReturnType<typeof avenueBrush>;
@@ -277,6 +292,7 @@ function furniture(g:Brush) {
     const height=7.42;
     g.post(concrete,x,y-.32,z,.37,.81);
     g.post(steel,x,y+.45,z,.146,height);
+    g.mastLight(x,y+.45+height,z,0,Math.sign(end-z),y);
     g.box(steel,x,y+height,z*.5+end*.5,.19,.19,Math.abs(end-z));
   };
   const head=(x:number,y:number,z:number,heading:1|-1,stop=false)=>{
@@ -285,9 +301,9 @@ function furniture(g:Brush) {
     g.box(housing,x-heading*.16,y+5.82,z,.29,1.39,.63);
     for(let i=0;i<3;i++) {
       const cy=y+6.08+i*.44, face=x-heading*.315;
-      g.box(housing,face-heading*.09,cy+.155,z,.26,.04,.39);
+      g.visor(face,cy,z,-heading,0);
       const edge=(k:number)=>[face,cy+.149*Math.cos(k*Math.PI/6),z+.149*Math.sin(k*Math.PI/6)];
-      for(let j=0;j<12;j++) g.tri(stop ? (i===2?22:20) : (i===0?18:20),[face,cy,z],edge(j),edge(j+1));
+      for(let j=0;j<12;j++) g.tri(stop ? (i===2?signalLayers.red:20) : (i===0?signalLayers.green:20),[face,cy,z],edge(j),edge(j+1));
     }
   };
   // The two directions have independent far-side signals and stop bars.
