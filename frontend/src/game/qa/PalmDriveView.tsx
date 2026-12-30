@@ -6,11 +6,15 @@ import {
 } from "three";
 import { bayColors } from "../../world/bayColors";
 import { detailPalmMaterials } from "../../world/palmMaterials";
-import { roadRows } from "../../world/bayGround";
-import { palmVistas, type CameraMode as Mode } from "./palmVistas";
+import { createPalmVegetation } from "../../world/palmVegetation";
+import { palmVistas, type CameraMode as Mode, type PalmVista } from "./palmVistas";
 import { createRegionalHorizon } from "../../world/regionalHorizon";
-import { palmCrossings } from "../../world/regionalSurface";
-import { openRoadViewSurface, type Layer } from "../../world/roadViewSurface";
+import { palmCrossings, sectorsNear } from "../../world/regionalSurface";
+import { onPalmDeck } from "../../world/palmCrossing";
+import { onPalmWest } from "../../world/palmWest";
+import { onPalmStreet } from "../../world/palmWestSurface";
+import { onPalmMain } from "../../world/palmMainSurface";
+import { openRoadViewSurface } from "../../world/roadViewSurface";
 import { loadPalmBrz, validPose, type PalmFrame } from "./palmDriveCar";
 
 export type { PalmFrame } from "./palmDriveCar";
@@ -21,17 +25,20 @@ type Props = {
   mode: Mode;
 };
 
-// The generated bridge can appear before any downloaded pavement. Only
-// indexed native layer 2 contributes to roadRows. Wait for the actual ramp.
-function hasApproaches(sectors: Layer[][]) {
-  const rows = roadRows(sectors, false);
-  let upper = false;
-  for (let z = 14652; z <= 14665; z++) {
-    for (const band of rows.get(z) ?? []) for (const s of band.spans) {
-      if (s.lo < 7118 && s.hi > 6965 && Math.min(s.left, s.right) > 14) upper = true;
-    }
+// The authored concrete flyover replaces the indexed survey triangles.
+// Check its live stream key and the nearest signed sector independently.
+// A loop camera can focus on landscaping, with the road below the lens.
+function staticView(
+  mode: PalmVista, view: Awaited<ReturnType<typeof openRoadViewSurface>>, loaded: ReadonlySet<string>,
+) {
+  const { focus, eye } = palmVistas[mode];
+  const [sector] = sectorsNear(view.manifest, ...focus);
+  for (const [x,z] of [focus, [eye[0],eye[2]]]) {
+    const key = onPalmDeck(x,z) ? "palm-crossing" : onPalmMain(x,z) ? "palm-main"
+      : onPalmWest(x,z) ? "palm-west" : onPalmStreet(x,z) ? "palm-streets" : null;
+    if (key) return () => loaded.has(key) && (!sector || loaded.has(sector)) && view.ready(x,z);
   }
-  return upper;
+  return () => !!sector && loaded.has(sector) && view.ready(...focus);
 }
 
 function daylight(scene: Scene) {
@@ -88,7 +95,9 @@ function surfaceMaterials() {
 export function PalmDriveView({ receipt, frame, mode }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const lens = useRef(mode);
-  const [status, setStatus] = useState("Opening the signed road view…");
+  const [result, setResult] = useState<(Omit<Props,"mode"> & { mode: Mode | null; text: string }) | null>(null);
+  const status = result && result.receipt === receipt && result.frame === frame
+    && (result.mode === null || result.mode === mode) ? result.text : "Opening the signed road view…";
   useLayoutEffect(() => { lens.current = mode; }, [mode]);
 
   useEffect(() => {
@@ -103,7 +112,7 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
     let raf = 0, carFailed = false;
     const fail = () => {
       if (signal.aborted) return;
-      setStatus("Road view unavailable. Check the signed staging installation and WebGL.");
+      setResult({ receipt, frame, mode: null, text: "Road view unavailable. Check the signed staging installation and WebGL." });
       life.abort();
     };
     function release() {
@@ -121,7 +130,14 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
       const world = receipt.world_id, revision = receipt.map_revision;
       if (typeof world !== "number" || !Number.isSafeInteger(world) || typeof revision !== "string") return fail();
       let dirty = true;
-      const view = await openRoadViewSurface(receipt, world, revision, signal, () => { dirty = true; });
+      const loaded = new Set<string>();
+      const planting = createPalmVegetation(scene,signal);
+      const view = await openRoadViewSurface(receipt, world, revision, signal, (key, layers) => {
+        planting.replace(key,layers);
+        if (layers.length) loaded.add(key);
+        else loaded.delete(key);
+        dirty = true;
+      });
       if (signal.aborted) return;
       if (!palmCrossings.has(view.manifest) || !view.matches(receipt)) return fail();
       signal.addEventListener("abort", detailPalmMaterials(materials), { once: true });
@@ -152,11 +168,10 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
 
       // A worker can replace or evict a sector between updates. The stream
       // owns each geometry, so detach old meshes without disposing it twice.
-      let crossingReady = false;
+      let ready: (() => boolean) | undefined;
       function sync() {
         const sectors = [...view.layers()];
         const wanted = new Set<BufferGeometry>();
-        let roadsChanged = false;
         for (const layers of sectors) for (const { geometry, layer } of layers) {
           wanted.add(geometry);
           if (roadMeshes.has(geometry)) continue;
@@ -164,16 +179,13 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
           mesh.receiveShadow = layer === 2 || layer === 1;
           scene.add(mesh);
           roadMeshes.set(geometry, mesh);
-          if (layer === 2 && geometry.index) roadsChanged = true;
           dirty = true;
         }
         for (const [geometry, mesh] of roadMeshes) if (!wanted.has(geometry)) {
           scene.remove(mesh);
           roadMeshes.delete(geometry);
-          if (mesh.material === materials[1] && geometry.index) roadsChanged = true;
           dirty = true;
         }
-        if (roadsChanged && lens.current !== "chase") crossingReady = hasApproaches(sectors);
       }
 
       const center = new Vector3(), forward = new Vector3(), aim = new Vector3(), q = new Quaternion();
@@ -195,7 +207,8 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
             streamAt = -Infinity;
             camera.fov = choice === "chase" ? 52 : vista.fov;
             camera.updateProjectionMatrix();
-            if (choice !== "chase") crossingReady = hasApproaches([...view.layers()]);
+            ready = choice === "chase" ? undefined : staticView(choice, view, loaded);
+            message = undefined;
             priorMode = choice;
           }
           const fresh = pose !== previous;
@@ -217,14 +230,16 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
             view.update(chase ? center.x : vista.focus[0], chase ? center.z : vista.focus[1]);
             streamAt = now;
           }
+          if (planting.tick(camera.position.x,camera.position.z,now)) {
+            element.dataset.planting = planting.summary();
+            dirty = true;
+          }
           sync();
           const next = choice === "chase"
             ? !moving ? "Waiting for the BRZ…" : carFailed ? "Stock BRZ unavailable" : !car ? "Loading the stock BRZ…"
               : !view.ready(center.x,center.z) ? "Loading pavement…" : ""
-            : ["fork","ninth","florence","wetland","split","saturn","exit","climb","merge"].includes(choice)
-              ? view.ready(...vista.focus) ? "" : "Loading Palm Avenue…"
-              : !crossingReady ? "Loading the Palm approach and upper crossing…" : "";
-          if (message !== next) { setStatus(next); message = next; }
+            : ready?.() ? "" : "Loading Palm Avenue…";
+          if (message !== next) dirty = true;
           if (!dirty && ++still > 48) return;
           if (dirty) still = 0;
           dirty = false;
@@ -235,11 +250,14 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
           camera.lookAt(aim);
           sky.update(camera.position, center, dt);
           gl.render(scene, camera);
+          if (!signal.aborted && message !== next) {
+            setResult({ receipt, frame, mode: choice, text: next });
+            message = next;
+          }
         } catch { fail(); }
       }
       raf = requestAnimationFrame(draw);
     }
-    setStatus("Opening the signed road view…");
     void open(target).catch(fail);
     return () => life.abort();
   }, [receipt, frame]);

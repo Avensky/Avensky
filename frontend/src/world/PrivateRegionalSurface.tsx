@@ -1,6 +1,7 @@
 import { createRegionalHorizon } from "./regionalHorizon";
 import { bayColors } from "./bayColors";
 import { detailPalmMaterials } from "./palmMaterials";
+import { createPalmVegetation } from "./palmVegetation";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { admittedSurfaces } from "../reviews/driveFrame";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -53,8 +54,10 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
       }))];
     const releaseDetail = palmCrossings.has(manifest) ? detailPalmMaterials(materials) : undefined;
     const life = new AbortController();
+    const planting = palmCrossings.has(manifest) ? createPalmVegetation(root,life.signal) : undefined;
     const loaded = new Map<string, Mesh[]>();
     const road = streamRoadSectors(manifest, life.signal, (key, layers) => {
+      planting?.replace(key,layers);
       for (const mesh of loaded.get(key) ?? []) root.remove(mesh);
       loaded.delete(key);
       if (!layers.length) return;
@@ -71,9 +74,11 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
     let lastUpdate = -Infinity;
     update.current = (x, z) => {
       const now = performance.now();
-      if (now - lastUpdate < 180) return;
-      lastUpdate = now;
-      road.update(x, z);
+      if (now - lastUpdate >= 180) {
+        lastUpdate = now;
+        road.update(x, z);
+      }
+      planting?.tick(x,z,now);
     };
     return () => {
       readyRef.current = null;
