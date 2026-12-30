@@ -27,7 +27,7 @@ function pixels(image: HTMLImageElement) {
   }
 }
 
-function pairImages(control: Map<number, HTMLImageElement>, shared: Map<number, HTMLImageElement>) {
+function pairImages(layout: SharedLayout, control: Map<number, HTMLImageElement>, shared: Map<number, HTMLImageElement>) {
   const pairs = new Map<HTMLImageElement, HTMLImageElement>();
   for (const [index, image] of shared) {
     const original = control.get(index);
@@ -39,7 +39,11 @@ function pairImages(control: Map<number, HTMLImageElement>, shared: Map<number, 
     }
     pairs.set(image, original);
   }
-  check(pairs.size === control.size && pairs.size === shared.size, "Incomplete image pairs");
+  // Standard Model 3 slots 3 and 6 contain the same hub PNG. Both originals
+  // must match every pixel, then one swap replaces both references.
+  const distinct = new Set(layout.slots.map(([, pin]) => pin)).size;
+  check(control.size === layout.slots.length && shared.size === control.size &&
+    pairs.size === distinct, "Incomplete image pairs");
   return pairs;
 }
 
@@ -107,7 +111,7 @@ export async function inspectFleetImages(commit: string, garage: string, update:
         const [inner, outer] = await Promise.all([21, 41].map(i => parser.getDependency("mesh", i)));
         check(inner.isMesh && outer.isMesh && inner.id < outer.id, "Lamp layers out of order");
       }
-      const compare = views.compare(rig, originals && pairImages(originals, selected));
+      const compare = views.compare(rig, originals && pairImages(layout, originals, selected));
       const result = renderFleetViews(renderer, rig, scene, vehicle, images, new Map(), undefined, compare);
       return { ...result, selected };
     } finally {
@@ -151,9 +155,9 @@ export async function inspectFleetImages(commit: string, garage: string, update:
     }
     step = "Checking totals";
     await verifyStagingRevision(commit, garage);
-    check(control.seen.size === 76 && pooled.seen.size === 25 && pooled.bindings() === 80 &&
-      control.bindings() === pooled.bindings() && lines.length === 8, "Incomplete image comparison");
-    report("8/8 verified · 24 identical views · 24 exact image swaps · 80 material bindings · " +
+    check(control.seen.size === 99 && pooled.seen.size === 36 && pooled.bindings() === 106 &&
+      control.bindings() === pooled.bindings() && lines.length === 10, "Incomplete image comparison");
+    report("10/10 verified · 30 identical views · 30 exact image swaps · 106 material bindings · " +
       control.seen.size + " → " + pooled.seen.size + " decoded images");
     return true;
   } catch (e) {

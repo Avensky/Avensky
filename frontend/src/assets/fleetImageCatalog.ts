@@ -55,6 +55,30 @@ export const sharedImages: PinnedImage[] = [
     sha256: "2c24b0144f84aeb7ba2c28c1841fb79d114b2bad424ba6b5577ed5ca6dc56f9f" },
   { size: 16526, width: 128, height: 128, role: "map", alpha: "BLEND",
     sha256: "d38c033a22471ead84e03b6b2577c7859f6e5406b9e717cb118f2d142454d71d" },
+  // The two Model 3 exports use the same opaque color maps. Keep lamp,
+  // display and glass images with their original decoders.
+  { size: 239622, width: 1024, height: 1024, role: "map", alpha: "OPAQUE",
+    sha256: "dda8b1ddc3fed9d2ce79f11f3f4e9165d967ff3863fad742e9c042e0a9fa18ca" },
+  { size: 216070, width: 1024, height: 1024, role: "map", alpha: "OPAQUE",
+    sha256: "249e6870a0a4e62a66cf87fdd822c6dfaeea5ff01f87b37738bbf79f5ff21500" },
+  { size: 185876, width: 1024, height: 1024, role: "map", alpha: "OPAQUE",
+    sha256: "fbf1176cc3f6c60d026de10932b428f1a525a1530d8fef1c65c6081beff4a347" },
+  { size: 169814, width: 512, height: 512, role: "map", alpha: "OPAQUE",
+    sha256: "41e30997a9524bff63bbb89c27d7ab7e8ec7fbc50d1db1ad4f81b2099e4b43b6" },
+  { size: 112602, width: 512, height: 512, role: "map", alpha: "OPAQUE",
+    sha256: "0c8d3eede4d4b360d8d2bf6f5cd3a99486cb791b034fa38800e44a69b373d072" },
+  { size: 107731, width: 512, height: 512, role: "map", alpha: "OPAQUE",
+    sha256: "4b623166c0b2d5a9b3e2b505aa2f56bf8f64020009b19f04d25a7f2eab20c649" },
+  { size: 46269, width: 256, height: 256, role: "map", alpha: "OPAQUE",
+    sha256: "60bd174d3d5b35c4d1fe6beaa68f670d326e3eb26c867ea9db4baafc26d3e25f" },
+  { size: 39108, width: 128, height: 128, role: "map", alpha: "OPAQUE",
+    sha256: "320b247478f5975dcaac9bd8202c00d46ec226ff83416fac7e35f81fecdbe16e" },
+  { size: 31674, width: 1024, height: 1024, role: "map", alpha: "OPAQUE",
+    sha256: "1c569ad5c17df7b99b20db478b39d838e916f431273e547671b3b2f9297bfef9" },
+  { size: 22928, width: 256, height: 256, role: "map", alpha: "OPAQUE",
+    sha256: "62845693afa29f5c76776549459043084e8176783f9c22f7f92c2e9d3dd3da9d" },
+  { size: 864, width: 256, height: 256, role: "map", alpha: "OPAQUE",
+    sha256: "846a2f82986b23798fe6b67e4845d048b522bd4efd9dad2957fb309ba489884a" },
 ];
 
 export type SharedSlot = [image: number, pin: number, bindings: [texture: number, material: number][]];
@@ -108,5 +132,17 @@ export const sharedLayouts: SharedLayout[] = [
   { id: "review-supra-jza80-bomex", count: 29, first: 151,
     slots: [
       [2, 13, [[2, 3]]], [4, 23, [[4, 4]]],
+    ] },
+  { id: "review-model-3-realistic-graphics", count: 22, first: 25,
+    slots: [
+      [0, 34, [[0, 0], [0, 1]]], [1, 35, [[1, 2]]], [4, 30, [[4, 5], [4, 32]]], [5, 25, [[5, 9]]],
+      [10, 32, [[10, 26]]], [11, 28, [[11, 31], [11, 36]]], [12, 33, [[12, 34]]], [16, 27, [[16, 48]]],
+      [18, 26, [[18, 52]]], [19, 29, [[19, 55]]], [20, 31, [[20, 56]]],
+    ] },
+  { id: "review-model-3-standard-source", count: 23, first: 553,
+    slots: [
+      [2, 35, [[2, 2]]], [3, 34, [[3, 3]]], [4, 26, [[4, 4]]], [6, 34, [[6, 6]]],
+      [9, 31, [[9, 9]]], [11, 30, [[11, 11]]], [12, 25, [[12, 13]]], [14, 29, [[14, 16]]],
+      [16, 32, [[16, 18]]], [17, 28, [[17, 20]]], [18, 33, [[18, 21]]], [19, 27, [[19, 23]]],
     ] },
 ];
