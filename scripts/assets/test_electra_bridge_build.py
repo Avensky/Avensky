@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -9,6 +10,16 @@ from staging_upload import AssetError
 
 
 class BridgeTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.manifest = Path(temp.name) / "synthetic-manifest.json"
+        self.manifest.write_text(json.dumps([
+            {"url": f"/models/staging-driving/electra-glide-{kind}.glb",
+             "sha256": hashlib.sha256(kind.encode()).hexdigest(), "size": 12}
+            for kind in build.NAMES
+        ]))
+
     def test_urls_only_allow_the_two_private_cache_endpoint_styles(self):
         host = "s3.us-west-2.amazonaws.com"
         path = "/cache/pc-props/" + "a" * 32 + "/asset"
@@ -28,7 +39,7 @@ class BridgeTests(unittest.TestCase):
         self.assertIsNone(build.NoRedirect().redirect_request())
 
     def test_policies_scope_ticket_and_four_object_keys_separately(self):
-        manifest = Path("pins/frontend/scripts/staging-electra-glide.json")
+        manifest = self.manifest
         reader = build.policy(manifest, "reader-policy")["Statement"]
         writer = build.policy(manifest, "publisher-policy")["Statement"]
         self.assertEqual(len(reader), 1)
@@ -40,7 +51,7 @@ class BridgeTests(unittest.TestCase):
         self.assertNotIn("*", json.dumps(writer))
 
     def test_fourth_bad_model_prevents_exporting_any_model(self):
-        manifest = Path("pins/frontend/scripts/staging-electra-glide.json")
+        manifest = self.manifest
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
             (work / "out").mkdir()
