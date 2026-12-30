@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 import { buildPalmMedians, palmGrade } from "./src/worldBuilder/roads/palmMedians.ts";
 import { buildPalmRainbow } from "./src/worldBuilder/roads/palmRainbow.ts";
 import { buildPalmWalks } from "./src/worldBuilder/roads/palmWalks.ts";
+import { buildPalmStreets } from "./src/worldBuilder/roads/palmStreets.ts";
+import { buildPalmStation } from "./src/worldBuilder/roads/palmStation.ts";
 import { buildPalmWest } from "./src/worldBuilder/roads/palmWest.ts";
 import crossing from "../avenlab-server/src/world/palmCrossing.json" with {type:"json"};
 import loop from "../avenlab-server/src/world/palmLoop.json" with {type:"json"};
@@ -35,10 +37,13 @@ if(arg==="--streets") {
   const check=arg==="--check";
   const folder=check?fileURLToPath(new URL("../avenlab-server/src/world/",import.meta.url)):resolve(arg);
   const west=buildPalmWest(crossing.stations[0]);
+  const streets=buildPalmStreets(west);
   const blocks={
+    palmStation:buildPalmStation(crossing),
+    palmStreets:streets,
     palmWest:west,
     palmMedians:buildPalmMedians(west),
-    palmWalks:buildPalmWalks(west,crossing,loop),
+    palmWalks:buildPalmWalks(west,crossing,loop,streets),
     palmRainbow:buildPalmRainbow(),
   };
   // Measure each ordinary block on both carriageways. The interchange and
@@ -59,6 +64,6 @@ if(arg==="--streets") {
   }
   console.log(lanes.length,"through-lane segments from Saturn to 9th,",
     lanes.reduce((sum,l)=>sum+l.length,0).toFixed(1),"lane metres on the current grades");
-  console.log(check?"Verified":"Built",west.junctions.length,"junctions,",blocks.palmMedians.beds.length,
+  console.log(check?"Verified":"Built",west.junctions.length+blocks.palmStation.junctions.length,"Palm junctions, one level crossing,",blocks.palmMedians.beds.length,
     "islands and",blocks.palmWalks.rows.length,"walks plus Rainbow and the beach branch");
 }

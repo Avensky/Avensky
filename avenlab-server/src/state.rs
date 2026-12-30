@@ -94,6 +94,9 @@ pub struct PhysicsEntitySnapshot<'a> {
     pub paddle_crew: Option<(&'a str, f32, f32, f32)>,
     #[serde(skip_serializing_if="Vec::is_empty")]
     pub bus_riders: Vec<(&'a str, u8, bool)>,
+    /// Stowed is zero. Absence means this model has no controllable equipment.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub work_pose: Option<u8>,
     pub room_id: usize,
     pub team: &'a str,
 
@@ -256,6 +259,7 @@ pub struct EntityState {
     pub last_packet: Option<InputPacket>,
     pub last_input_tick: u64,
     pub(crate) awaiting_control_release: bool,
+    pub(crate) work: Option<crate::world_sessions::work_equipment::Equipment>,
 }
 // ============================================================================
 // Player Input
@@ -483,6 +487,7 @@ impl SharedGameState {
             last_packet: None,
             last_input_tick: self.tick,
             awaiting_control_release: false,
+            work: None,
         };
         self.entities.insert(id.to_string(), ent);
     }
@@ -518,7 +523,9 @@ impl SharedGameState {
     /// Store the authoritative vehicle model selected during spawning.
     pub fn set_vehicle_id(&mut self, id: &str, vehicle_id: &str) {
         if let Some(ent) = self.entities.get_mut(id) {
-            ent.vehicle_id = Some(vehicle_id.trim().to_ascii_lowercase());
+            let model = vehicle_id.trim().to_ascii_lowercase();
+            ent.work = crate::world_sessions::work_equipment::Equipment::for_model(&model);
+            ent.vehicle_id = Some(model);
         } else {
             println!("⚠ set_vehicle_id called for unknown entity id={}", id);
         }
@@ -778,6 +785,7 @@ impl SharedGameState {
                     Some((guest.as_str(), phase, effort, steer))
                 }),
                 bus_riders: self.bus_manifest(&ent.id),
+                work_pose: ent.work.as_ref().map(|tool| tool.pose()),
                 room_id: ent.room_id,
                 team: ent.team.as_str(),
 
@@ -821,6 +829,44 @@ impl SharedGameState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn work_pose_is_optional_and_uses_visible_rows_in_both_encodings() {
+        let mut room = crate::world_sessions::WorldRuntime::new(9, "road_precision").unwrap();
+        for id in ["a", "b"] {
+            let (tx, _rx) = crate::outbox::channel();
+            let (frames, _fr) = watch::channel(None);
+            let (_, input) = watch::channel(None);
+            room.join(id, tx, frames, input, None, 10);
+            room.spawn(id, "brz").unwrap();
+        }
+        let compact = |s: &PhysicsSnapshot<'_>| -> serde_json::Value {
+            serde_json::from_str(&crate::snapshot_wire::encode(9, s)).unwrap()
+        };
+        // Exercise the model capability on fixed body handles.
+        room.game.set_vehicle_id("b", "stage-medium-truck");
+        {
+            let snap = room.game.build_snapshot(&room.physics);
+            let legacy = serde_json::to_value(&snap).unwrap();
+            assert!(legacy["entities"][0].get("work_pose").is_none());
+            assert_eq!(legacy["entities"][1]["work_pose"], 0);
+            assert_eq!(compact(&snap)["data"][6]["work_poses"], json!([[1,0]]));
+        }
+        let tool = room.game.entities.get_mut("b").unwrap().work.as_mut().unwrap();
+        for _ in 0..480 { tool.advance(Some(1 << 6), true, true, 0.); }
+        {
+            let mut snap = room.game.build_snapshot(&room.physics);
+            snap.entities.remove(0);
+            assert_eq!(serde_json::to_value(&snap).unwrap()["entities"][0]["work_pose"], 158);
+            assert_eq!(compact(&snap)["data"][6]["work_poses"], json!([[0,158]]));
+            snap.entities.clear();
+            assert!(compact(&snap)["data"][6].get("work_poses").is_none());
+        }
+        room.game.set_vehicle_id("b", "review-sprinter-2006");
+        assert_eq!(room.game.build_snapshot(&room.physics).entities[1].work_pose, Some(0));
+        room.game.set_vehicle_id("b", "brz");
+        assert!(compact(&room.game.build_snapshot(&room.physics))["data"][6].get("work_poses").is_none());
+    }
 
     #[test]
     fn flatbed_pose_is_private_to_visible_rows_and_follows_the_same_body() {

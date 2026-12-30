@@ -1,10 +1,6 @@
 import { create } from "zustand";
 
-const equipped = new Set([
-  "stage-medium-truck", "stage-heavy-truck-01", "review-sprinter-2006",
-  "stage-heavy-truck-03", "stage-garbage-truck",
-]);
-export const supportsWorkEquipment = (id: string) => equipped.has(id);
+export { supportsWorkEquipment } from "../../vehicles/tools/workVehicles";
 
 type Command = {
   id: string;

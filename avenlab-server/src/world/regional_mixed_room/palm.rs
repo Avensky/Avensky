@@ -103,7 +103,8 @@ fn regional_palm_width_and_ownership() {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{open, paved_wheels, POINT_LOMA_MANIFEST, SIMULATION_DT};
+    use super::super::{crossing::station_guide, open, paved_wheels, race_pages, tests::palm_fixture,
+        MixedRoom, PhysicsWorld, POINT_LOMA_MANIFEST, SIMULATION_DT};
     use rapier3d::prelude::*;
     use std::path::Path;
 
@@ -124,6 +125,7 @@ mod tests {
         Exit { inside: bool },
         North { left: bool },
         Avenue { west: bool },
+        Station,
         Saturn,
         Boulevard,
         Flyover { left: bool },
@@ -136,14 +138,12 @@ mod tests {
         let (mut w, mut room) = open(dir, POINT_LOMA_MANIFEST).unwrap();
         assert_eq!(room.installation()["exit_5a"], true);
         w.set_combat_allowed(false);
-        let north = matches!(grid, Grid::North { .. });
-        let avenue = matches!(grid, Grid::Avenue { .. });
-        let saturn = matches!(grid, Grid::Saturn);
-        let boulevard = matches!(grid, Grid::Boulevard);
-        let ramp = matches!(grid, Grid::Flyover { .. } | Grid::SouthRamp);
         assert_eq!(room.installation()["palm_streets"], 1);
         let h = match grid {
-            Grid::Saturn | Grid::Boulevard | Grid::SouthRamp => {
+            Grid::Saturn | Grid::Boulevard | Grid::SouthRamp | Grid::Station => {
+                if matches!(grid, Grid::Station) {
+                    assert_eq!(room.installation()["palm_station"], 1);
+                }
                 room.spawn_staging_grid(&mut w, "pilot", "brz", "red", super::guide_grid(path))
             }
             Grid::Flyover { left } => {
@@ -161,8 +161,21 @@ mod tests {
             }
             Grid::Exit { inside } => room.spawn_exit_5a(&mut w, "pilot", "brz", "red", inside),
         }.unwrap();
+        follow(w, room, h, path, grid, lane)
+    }
+
+    fn follow(
+        mut w: PhysicsWorld, mut room: MixedRoom, h: RigidBodyHandle,
+        path: &[[f32; 3]], grid: Grid, lane: &str,
+    ) -> bool {
+        let north = matches!(grid, Grid::North { .. });
+        let avenue = matches!(grid, Grid::Avenue { .. });
+        let station = matches!(grid, Grid::Station);
+        let saturn = matches!(grid, Grid::Saturn);
+        let boulevard = matches!(grid, Grid::Boulevard);
+        let ramp = matches!(grid, Grid::Flyover { .. } | Grid::SouthRamp);
         let n = path.len();
-        assert!(n > if north || saturn { 120 } else { 1000 });
+        assert!(n > if north || saturn || station { 120 } else { 1000 });
         let direction = (path[n-1][0] - path[0][0]).signum();
         let mut stations = vec![0_f32];
         for pair in path.windows(2) {
@@ -180,12 +193,12 @@ mod tests {
         let mut offroad = 0;
         let mut speed = 0_f32;
         let mut previous = *w.bodies[h].translation();
-        let timeout = if avenue || boulevard || ramp { 540. } else { 180. };
+        let timeout = if avenue || boulevard || ramp || station { 540. } else { 180. };
         for tick in 1..=(timeout / SIMULATION_DT) as usize {
             ticks = tick;
             let p = *w.bodies[h].translation();
             let f = w.bodies[h].rotation() * Vector::z();
-            if (avenue || boulevard) && (!f.x.is_finite() || f.x * direction <= 0.65) { break; }
+            if (avenue || boulevard || station) && (!f.x.is_finite() || f.x * direction <= 0.65) { break; }
             speed = w.bodies[h].linvel().x.hypot(w.bodies[h].linvel().z);
             let step = (p.x - previous.x).hypot(p.z - previous.z);
             if !speed.is_finite() || !step.is_finite() || step > 0.5 { break; }
@@ -200,7 +213,7 @@ mod tests {
             let remaining = stations[n-1] - stations[index];
             let ending = remaining < 4.;
             let settle = tick < (2./SIMULATION_DT) as usize;
-            let cruise = if avenue || boulevard || ramp { 9. } else {
+            let cruise = if avenue || boulevard || ramp || station { 9. } else {
                 let bend = if saturn { (p.x - 6506.).hypot(p.z - 14664.75) }
                     else if north { (p.x - 7160.).hypot(p.z - 14659.5) }
                     else { (p.x - 6919.3).hypot(p.z - 14646.5) };
@@ -246,7 +259,7 @@ mod tests {
         stopped && !room.halted && airborne == 0 && offroad == 0 && distance >= progress - 5.
             && progress >= stations[n-1] - 4.5
             && progress > if avenue { 2700. } else if boulevard { 1900. } else if north { 100. }
-                else if saturn { 500. } else { 700. }
+                else if station { 350. } else if saturn { 500. } else { 700. }
     }
 
     #[test]
@@ -289,8 +302,37 @@ mod tests {
 
     fn drive_avenue(west: bool, lane: &str) {
         let dir = std::env::var("AVENLAB_PALM_TEST_DIR").unwrap();
-        let path = resample(super::avenue_guide(west));
-        assert!(drive(Path::new(&dir), &path, Grid::Avenue { west }, lane));
+        let path = super::avenue_guide(west);
+        // Preserve both existing authenticated starts and stop checks.
+        assert!(drive(Path::new(&dir), &resample(path), Grid::Avenue { west }, lane));
+        // Then cross the bridge and station in one unbroken drive, in
+        // both directions, with the same public controller and limits.
+        let mut through = station_guide(west);
+        if west {
+            through.extend_from_slice(&path[1..]);
+        } else {
+            through.splice(..0, path[..path.len() - 1].iter().copied());
+        }
+        let name = if west { "station-west" } else { "station-east" };
+        assert!(drive(Path::new(&dir), &resample(&through), Grid::Station, name));
+    }
+
+    #[test]
+    fn regional_palm_station_braking_and_wheel_contact() {
+        for west in [false, true] {
+            let (mut w, mut room) = palm_fixture();
+            assert!(room.installation().get("palm_station").is_none());
+            w.set_combat_allowed(false);
+            let path = resample(&station_guide(west));
+            let grid = super::guide_grid(&path);
+            let mut keys = room.pins.clone();
+            keys.extend(race_pages(grid[0], grid[2], 0., 0.).unwrap());
+            room.swap(&mut w, &keys).unwrap();
+            let config = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
+            let h = w.spawn_vehicle_at_site("pilot".into(), "brz", "red", config, None, Some(grid)).unwrap();
+            let name = if west { "station-west" } else { "station-east" };
+            assert!(follow(w, room, h, &path, Grid::Station, name));
+        }
     }
 
     // Separate tests ensure a failed run never suppresses the other direction.

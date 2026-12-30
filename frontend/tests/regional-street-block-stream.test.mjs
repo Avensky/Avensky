@@ -6,7 +6,7 @@ test("Walks, islands and paths load on the same admitted block and unload outsid
   const vite=await createServer({configFile:false,appType:"custom",logLevel:"error",
     server:{middlewareMode:true,hmr:false,watch:null,ws:false},optimizeDeps:{noDiscovery:true,include:[]}});
   t.after(()=>vite.close());
-  const {bindPalmInstallation}=await vite.ssrLoadModule("/src/world/regionalSurface.ts");
+  const {bindPalmInstallation,palmStationInstallations}=await vite.ssrLoadModule("/src/world/regionalSurface.ts");
   const {streamRoadSectors}=await vite.ssrLoadModule("/src/world/roadViewSurface.ts");
   const manifest={version:1,sector_m:160,sectors:{},map_id:"binational_practice",
     map_revision:"60cf963c1bfc50b45c19c9d8dadf60392f7368ac81520fa9ee47d3c4ea159f87",
@@ -16,8 +16,20 @@ test("Walks, islands and paths load on the same admitted block and unload outsid
     palm_crossing:1,palm_avenue:2,palm_north:1,palm_streets:1,palm_west:1,baja_trail:1,palm_rainbow:1};
   const controller=new AbortController(),shown=new Map();
   t.after(()=>controller.abort());
-  const stream=streamRoadSectors(bindPalmInstallation(manifest,{native}),controller.signal,(k,l)=>shown.set(k,l));
+  const prior=bindPalmInstallation(manifest,{native});
+  assert.ok(!palmStationInstallations.has(prior));
+  const active=bindPalmInstallation(prior,{native:{...native,palm_station:1}});
+  assert.ok(palmStationInstallations.has(active));
+  assert.ok(!palmStationInstallations.has(bindPalmInstallation(active,{native})));
+  assert.ok(!palmStationInstallations.has(bindPalmInstallation(active,{native:{...native,palm_station:1,halted:true}})));
+  const stream=streamRoadSectors(active,controller.signal,(k,l)=>shown.set(k,l));
+  stream.update(7411,14661);
+  assert.ok(shown.get("palm-station").length);
+  assert.ok(stream.ready(7411,14661) && stream.ready(7417,14592));
+  assert.ok(!stream.ready(7411,14592),"rail bed is not road or platform");
   stream.update(5560,14666);
+  assert.deepEqual(shown.get("palm-station"),[]);
+  assert.ok(!stream.ready(7411,14661));
   assert.ok(shown.get("palm-medians").length);
   assert.ok(shown.get("palm-walks").length);
   assert.ok(!stream.ready(4068,13980));

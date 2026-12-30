@@ -3,6 +3,7 @@ import plan from "../../../avenlab-server/src/world/palmCrossing.json" with { ty
 import cycle from "../../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
 import junction from "../../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
 import { mainEarth, supersededMain } from "./palmMainSurface.ts";
+import { supersededStation } from "./palmStationSurface.ts";
 import { supersededWest } from "./palmWestSurface.ts";
 import { samplePalm } from "./palmAvenue.ts";
 import { elevation } from "./palmNorthGarden.ts";
@@ -91,7 +92,7 @@ export function palmEarth(x:number,y:number,z:number) {
 
 // Both the game scene and the QA cameras receive decoded copies of the
 // same signed sectors. Filter indexed road/paint faces before deformation.
-export function clearPalmFaces(geometry:BufferGeometry, west=false) {
+export function clearPalmFaces(geometry:BufferGeometry, west=false, station=false) {
   const index=geometry.getIndex(), p=geometry.getAttribute("position");
   if(!index) return;
   const keep:number[]=[];
@@ -100,7 +101,7 @@ export function clearPalmFaces(geometry:BufferGeometry, west=false) {
     const x=(p.getX(a)+p.getX(b)+p.getX(c))/3;
     const y=(p.getY(a)+p.getY(b)+p.getY(c))/3;
     const z=(p.getZ(a)+p.getZ(b)+p.getZ(c))/3;
-    if(!supersededPalm(x,y,z) && !(west && supersededWest(x,z))) keep.push(a,b,c);
+    if(!supersededPalm(x,y,z) && !(west && supersededWest(x,z)) && !(station && supersededStation(x,z))) keep.push(a,b,c);
   }
   if(keep.length!==index.count) geometry.setIndex(new BufferAttribute(new Uint32Array(keep),1));
 }

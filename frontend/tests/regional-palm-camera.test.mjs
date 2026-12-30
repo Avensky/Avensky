@@ -15,6 +15,7 @@ import { onPalmDeck } from "../src/world/palmCrossing.ts";
 import { onPalmRainbow } from "../src/world/palmRainbow.ts";
 import { onPalmMain } from "../src/world/palmMainSurface.ts";
 import { onPalmWest } from "../src/world/palmWest.ts";
+import { onPalmStation } from "../src/world/palmStationSurface.ts";
 import { onPalmStreet } from "../src/world/palmWestSurface.ts";
 
 // Run the camera's pure readiness check with the real road tests. The
@@ -43,7 +44,7 @@ test("A parked BRZ repaints at low cost and immediately on tab restore or scrub"
 
 const near = "a".repeat(64), far = "b".repeat(64);
 const roads = new Map([
-  ["palm-crossing", onPalmDeck], ["palm-main", onPalmMain],
+  ["palm-station", onPalmStation], ["palm-crossing", onPalmDeck], ["palm-main", onPalmMain],
   ["palm-rainbow", onPalmRainbow], ["palm-medians", onPalmWest],
   ["palm-streets", onPalmStreet], ["palm-west", onPalmWest],
 ]);

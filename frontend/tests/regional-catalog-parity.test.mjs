@@ -46,7 +46,7 @@ test("measured catalog fingerprints survive Vite dev and both staging and produc
 
 test("Palm staging surfaces reproduce every native coordinate in a smaller client bundle", async t => {
   const names = ["palmRainbow", "palmMain", "palmWalks", "palmLoop", "palmWest", "palmNorth", "palmMedians",
-    "palmStreets", "palmCrossing", "palmCycle", "bajaTrail"];
+    "palmStreets", "palmStation", "palmCrossing", "palmCycle", "bajaTrail"];
   const expected = await Promise.all(names.map(async name =>
     (await import("../../avenlab-server/src/world/" + name + ".json", { with: { type: "json" } })).default));
   const entry = "virtual:palm-surface-parity";

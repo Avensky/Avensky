@@ -5,6 +5,7 @@ import {
 } from "three";
 import { fitServiceGlass } from "../src/vehicles/tools/serviceGlass.ts";
 import { serviceEquipment } from "../src/vehicles/tools/serviceEquipment.ts";
+import { worldWorkEquipment } from "../src/vehicles/tools/worldWorkEquipment.ts";
 
 const bucket = "stage-heavy-truck-03", garbage = "stage-garbage-truck";
 // Sparse synthetic markers exercise the exact source guards without shipping
@@ -65,6 +66,47 @@ const rigs = [
   ]],
 ];
 const point = (node,y,z) => new Vector3(0,y,z).applyMatrix4(node.matrix);
+for (const [id,...shape] of rigs) test(id+" mounts only for nearby motion and releases temporary hardware", () => {
+  const {mesh,root,geometry} = fixture(...shape);
+  const sibling = mesh.clone();
+  const work = worldWorkEquipment(root, id, "b");
+  const byte = id === bucket ? 61 : 128;
+  const show = (pose, range) => work.update({id:"b",vehicle_id:id,work_pose:pose},range*range,1/60);
+  show(byte,100);
+  show(0,20);
+  assert.equal(mesh.geometry,geometry);
+  show(byte,100); // lose sight before joining an in-progress motion
+  show(byte,20);
+  assert.notEqual(mesh.geometry,geometry);
+  assert.equal(sibling.geometry,geometry);
+  if (id === bucket) {
+    assert.ok(Math.abs(root.getObjectByName("Left pads").position.z+53.73)<1e-9);
+    assert.equal(root.getObjectByName("Upper boom").rotation.x,0);
+  } else assert.ok(Math.abs(root.getObjectByName("Refuse hopper").rotation.x - Math.PI/10)<1e-9);
+  const shell = mesh.geometry;
+  let disposed = 0;
+  shell.addEventListener("dispose", () => disposed++);
+  show(255,80);
+  assert.equal(mesh.geometry,shell);
+  show(255,100);
+  assert.equal(disposed,1);
+  assert.equal(mesh.geometry,geometry);
+  assert.equal(mesh.children.length,0);
+  show(255,80);
+  assert.equal(mesh.geometry,geometry);
+  show(255,10);
+  for (let i=0; i<30; i++) show(0,10);
+  assert.equal(mesh.geometry,geometry);
+  show(255,10);
+  work.reset();
+  work.reset();
+  assert.equal(mesh.geometry,geometry);
+  assert.equal(mesh.children.length,0);
+  mesh.name = "incompatible";
+  worldWorkEquipment(root,id,"b").update({id:"b",vehicle_id:id,work_pose:255},10,1/60);
+  assert.equal(mesh.geometry,geometry);
+});
+
 for (const [id,...shape] of rigs) test(id+" preserves the draw, follows its pins and returns to rest", () => {
   const {mesh,root,geometry,p} = fixture(...shape);
   const rig = serviceEquipment(id,root);

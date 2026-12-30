@@ -8,6 +8,7 @@ import { useUIStore } from "../store/menus/uiStore";
 import { vehiclePresentationSeconds } from "../hooks/usePhysicsInterpolator";
 import { useLoganRide } from "./loganRide";
 import { lineLength, railPoint, railYaw, trolleyAt } from "./loganTrolley";
+import { LoganPassengers } from "./LoganPassengers";
 import type { SurfaceManifest } from "./regionalSurface";
 
 const start = railPoint(0), middle = railPoint(lineLength / 2);
@@ -72,7 +73,8 @@ export function LoganShuttle({manifest}:{manifest:SurfaceManifest}) {
     <Boxes boxes={track}/>
     <group ref={car}>
       <group position-z={1.335}>
-        <TrolleySection name="Front" near={near} livery={livery} fallback={<group position-z={5.945} scale-z={2}><TrolleyShell/></group>} />
+        <TrolleySection name="Front" near={near} livery={livery} cabin={<LoganPassengers/>}
+          fallback={<group position-z={5.945} scale-z={2}><TrolleyShell/></group>} />
         <TrolleySection name="Rear" near={near} livery={livery} fallback={<group position-z={-7.28} scale-z={2.44}><TrolleyShell/></group>} />
       </group>
     </group>

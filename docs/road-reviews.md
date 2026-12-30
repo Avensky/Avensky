@@ -171,6 +171,44 @@ Use the sampled half widths in palmCycle.widths for planting and paving. Regener
 ramp sections 0.42 m below the road, and refit the adjoining hill. Use
 the powered `southRamp` BRZ check from west of Saturn through the I-5 merge.
 
+### Palm Avenue Station
+
+Drive east from the I-5 North signal. The next 320 m stay on Palm through
+[Hollister](https://staging.avensky.com/?ib-loop-check#palm-hollister),
+[the tracks](https://staging.avensky.com/?ib-loop-check#palm-station)
+and [Harris and station access](https://staging.avensky.com/?ib-loop-check#palm-harris).
+The cameras require the normal Point Loma installation with the server's
+`palm_station=1` receipt. Check the two lanes each way, the cycle strip,
+the seven marked pedestrian crossings and the ramp off the north sidewalk.
+The west leg at Harris has no pedestrian crossing.
+
+The [FRA crossing inventory for 662042N](https://safetydata.fra.dot.gov/OfficeofSafety/PublicSite/Crossing/Crossing.aspx?phasetype=C&rpttype=I&txtcrossingnum=662042N)
+places the track crossing at 32.583822, −117.083800. The [city's mobility
+study](https://www.sandiego.gov/sites/default/files/2024-08/dsd_appendix-d-local-mobility-analysis.pdf#page=25)
+and [pedestrian plan](https://www.sandiego.gov/sites/default/files/2024-03/dsd_appendix-s-evacuation-plan.pdf#page=10)
+inform the street order and openings. The local 12.4 m level, signal positions,
+approach lengths, turn pockets, platform and track spacing are gameplay fits.
+Side streets are short approaches. The platform has walking support. Gate
+arms are raised, signal faces have a fixed phase and structures are visual.
+Palm has no active train service, signal preemption or player boarding yet.
+The existing shared trolley short turn is in Barrio Logan.
+
+Edit `palmStationSite` in `frontend/src/worldBuilder/roads/palmStation.ts`.
+The builder starts at the final freeway cross section and path, fits two
+signal plans and generates pavement, earth cuts, raised islands, walks and
+two BRZ guides together. The level crossing detector follows consecutive
+near-collinear street samples through a gate's footprint and rejects short
+or sharply turning approaches. The road owns the running surface across
+both tracks. Rail geometry never becomes a vehicle turn. Regenerate with
+the Palm command above. West side streets, walks and medians now consume
+the newly calculated sections within the same build.
+
+Run `node --test frontend/tests/regional-palm-station.test.mjs` and
+`cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_palm_station`.
+The private main-branch Palm drive also checks the extended routes against
+the pinned room. A generated mesh or a camera capture alone cannot verify
+powered driving.
+
 ### Fitting an overpass to its hills
 
 Use the Palm installation as a worked example for another crossing. Fit

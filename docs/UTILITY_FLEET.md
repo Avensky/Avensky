@@ -22,4 +22,12 @@ Choose **Utility → Customize** with the exterior visible. Rotate the vehicle t
 | Dry van trailer and Sprinter | Check both rear cargo doors. Check the Sprinter artwork on the side panels. |
 | Work Van, box truck, car carrier, bucket and garbage trucks | Inspect the tinted cab panes alongside the original bodywork. |
 
-These controls operate on the garage model. Freight attachment, payload collisions, job actions and networked operation remain open. Check the actual models from the side and rear on staging and on a phone. The ambulance still needs donor inspection, fit and registration before it appears in Utility.
+Garage inspection leaves the driving controls unchanged. The box lift, bucket, hopper, dry van doors and Sprinter doors were checked visually on staging. Check on a physical phone separately. The ambulance still needs donor inspection, fit and registration before it appears in Utility.
+
+## Operating parked equipment in the world
+
+Use a released Box Truck, Bucket Truck, Garbage Truck, Dry Van Semi or Sprinter. Stop on level ground, take your foot off the accelerator and set the parking brake. The control panel waits for the server to confirm the brake or Park gear. Hold **I** to deploy and **K** to return, or hold the labeled touch buttons. Release to pause. The Box Truck stops at cargo-floor height in both directions. Release and press again to go past the floor.
+
+Leaving Park with the brake released stows the equipment. Drive stays locked until the hardware returns and the accelerator is released. The usual headlight key works on the road and while parked with the equipment stowed. The server rejects deployments with fewer than four tires supported, excessive roll or motion, or stale input. Players nearby see the same equipment position. Clients connected to an older server continue to drive without these controls.
+
+These actions move the equipment only. Carrying physical cargo or riders, freight payouts and on-foot loading need separate integration. Check both a local driver and a nearby observer on staging, including handoff, reset and reconnect.

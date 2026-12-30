@@ -451,6 +451,7 @@ impl MixedRoom {
                 receipt["palm_west"] = json!(1);
                 receipt["palm_rainbow"] = json!(1);
                 receipt["palm_streets"] = json!(1);
+                receipt["palm_station"] = json!(1);
                 receipt["baja_trail"] = json!(1);
                 receipt["palm_teleports"] = teleport::points();
                 receipt["palm_fleet_teleport"] = json!(1);
@@ -983,6 +984,29 @@ mod tests {
 
     pub(super) fn fixture(highway: bool) -> (PathBuf, String, Keys) {
         fixture_road(highway, false)
+    }
+
+    // Exercise the production overlay and page ring on the public CI
+    // fixture. Never admit this fixture as a signed staging installation.
+    pub(super) fn palm_fixture() -> (PhysicsWorld, MixedRoom) {
+        let (dir, pin, _) = fixture(false);
+        let (mut w, mut room) = open(&dir, &pin).unwrap();
+        let bytes = fs::read(dir.join("collision.bin")).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+        let groups = InteractionGroups::new(Group::GROUP_1, Group::GROUP_2);
+        let mut catalog = Catalog::decode_paged(
+            &bytes,
+            Sha256::digest(&bytes).into(),
+            groups,
+            crate::loose_surface::Surface::Dirt as u128,
+            crate::weather::pavement::PAVEMENT_TAG,
+        ).unwrap();
+        crossing::install(&mut catalog, groups).unwrap();
+        room.swap(&mut w, &Keys::new()).unwrap();
+        room.ring = MixedRing::new(catalog);
+        room.ring.enable_free_drive();
+        room.race = true;
+        (w, room)
     }
 
     fn fixture_road(highway: bool, shoulder: bool) -> (PathBuf, String, Keys) {

@@ -11,7 +11,8 @@ export const palmWalkWidth=streetStandards.walk;
 const rise=streetStandards.rise, apron=2.1;
 const round=(v:number)=>Math.round(v*10000)/10000;
 
-export function buildPalmWalks(west:West,crossing:{stations:Table},loop:{rows:Table}) {
+export function buildPalmWalks(west:West,crossing:{stations:Table},loop:{rows:Table},
+    streets?:{roads:Parameters<typeof joinPalmWalks>[3];links:Parameters<typeof streetLinks>[1]}) {
   const rows:Table[]=[];
   const corners:(ReturnType<typeof curbReturn> & {seam:number[]|null})[]=[];
   function turn(line:Table,x:number,dir:number,north:boolean) {
@@ -90,5 +91,5 @@ export function buildPalmWalks(west:West,crossing:{stations:Table},loop:{rows:Ta
     const [,y,outer]=samplePalm([nose,seat],x);
     landing.unshift([x,y,samplePalm(road,x)[2]-palmWalkWidth,outer]);
   }
-  return {rows:rows.map(run=>run.map(row=>row.map(round))),corners,side:joinPalmWalks(west,{corners},streetLinks(true))};
+  return {rows:rows.map(run=>run.map(row=>row.map(round))),corners,side:joinPalmWalks(west,{corners},streetLinks(true,streets?.links),streets?.roads)};
 }

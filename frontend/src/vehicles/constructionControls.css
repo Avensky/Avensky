@@ -47,3 +47,8 @@
   .construction-controls kbd { display: none; }
 }
 
+
+.work-controls { text-align: center; }
+.work-controls h2 { margin: 0 4px 6px; }
+.work-controls h2 span { color: #ffe09b; font-variant-numeric: tabular-nums; }
+.work-controls button:disabled { opacity: .55; cursor: default; }

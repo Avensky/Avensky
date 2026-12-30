@@ -28,11 +28,11 @@ export function palmDivider(x:number,center:number,dir:number,openings=palmOpeni
   const other=palmSection.laneWidth+paint+turnCurb-far;
   return center+dir*(width-palmSection.laneWidth*own+(other-width)*opposite);
 }
-export function palmGrade(deck=west) {
+export function palmGrade(deck:Pick<typeof west,"sections">=west) {
   return gradedStreet(deck.sections.map(([x,y,center,,,,,fall])=>({x,y,center,fall})),
     palmOptions,(x,dir)=>dir<0?westShift(x):0);
 }
-export function buildPalmMedians(deck=west) {
+export function buildPalmMedians(deck:Pick<typeof west,"sections"|"junctions">=west) {
   // The just-built surface can differ from the previous JSON on disk.
   const {row}=palmGrade(deck);
   const openings=openingsFor(deck.junctions);

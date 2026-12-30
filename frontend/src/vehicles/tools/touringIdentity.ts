@@ -1,3 +1,4 @@
+import { repairBadgeSockets } from "./badgeRepairs.ts";
 import { BufferAttribute, BufferGeometry, Mesh, MeshStandardMaterial, type Object3D } from "three";
 
 type Range = readonly [firstTriangle: number, endTriangle: number];
@@ -167,11 +168,11 @@ const profiles = new Map<string, (mesh: Mesh) => Undo | undefined>([
 
 export function cleanTouringIdentity(id: string, root: Object3D) {
   const prepare = profiles.get(id);
-  if (!prepare) return;
+  if (!prepare && id !== "review-gr-supra-a91-cf") return;
   const changes: Undo[] = [];
   root.traverse(node => {
     if (!(node instanceof Mesh)) return;
-    const undo = prepare(node);
+    const undo = prepare?.(node) ?? repairBadgeSockets(id, node);
     if (undo) changes.push(undo);
   });
   if (changes.length) return () => { for (const undo of changes.splice(0)) undo(); };

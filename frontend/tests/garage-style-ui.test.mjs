@@ -260,7 +260,23 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     assert.equal(document.activeElement, get(plateButton));
     assert.deepEqual(draft(), plated);
     await click('[data-look="color"]');
+    const {camaroStripes} = await load('vehicles/cosmetics/camaroStripes.ts');
+    const stripeGroup = '[aria-label="Camaro red stripes"]';
+    const beforeStripes = requests.length;
+    await click('[data-paint-target="body"]');
+    for (const {id, style} of camaroStripes) {
+      await click('[data-look="' + id + '"]');
+      assert.equal(get(stripeGroup + ' [aria-pressed=true]').dataset.look, id);
+      assert.deepEqual(draft(), {...plated, ...style});
+    }
+    await hood();
+    await click('[data-look="white-rally"]');
+    assert.deepEqual(draft(), {...plated, ...camaroStripes[0].style});
+    await discard();
+    assert.deepEqual(draft(), plated);
+    assert.equal(requests.length, beforeStripes, 'Preview and Discard keep saved paint untouched');
     await click('[data-paint-target="parts"]');
+    assert.equal(get(stripeGroup), null);
     assert.equal(useVehicleStudioStore.getState().detail, 'leftDoor');
     assert.equal(get('[data-paint-part="spoilerColor"]'), null);
     await click('[aria-label="Left door color: Cobalt blue"]');
@@ -318,6 +334,7 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     ];
     const opening = requests.length;
     await click('[data-look="color"]');
+    assert.equal(get(stripeGroup), null, 'Camaro paint presets stay off the BRZ');
     await click('[data-palette="custom"]');
     assert.equal(document.querySelectorAll('[data-coast-finish]').length, pairs.length);
     for (const [name, body, rimColor] of pairs) {

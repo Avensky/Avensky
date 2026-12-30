@@ -1,0 +1,105 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { BufferAttribute, BufferGeometry, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from "three";
+import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
+import { vehicleModelUrl } from "../src/vehicles/assetCatalog.ts";
+import { cleanRoadMarks } from "../src/vehicles/tools/roadIdentity.ts";
+import { cleanTouringIdentity } from "../src/vehicles/tools/touringIdentity.ts";
+
+const palomar = "review-bmw-m3-e46-gtr-2005";
+
+// A two-bevel opening, cut into a panel with the released trunk's signature.
+function trunk() {
+  const geometry = new BufferGeometry();
+  const position = new BufferAttribute(new Float32Array(5679 * 3), 3);
+  const normal = new BufferAttribute(new Float32Array(5679 * 3), 3);
+  const uv = new BufferAttribute(new Float32Array(5679 * 2), 2);
+  const indices = new Uint16Array(28392);
+  position.setXYZ(5131, .01213, -2.062679, -.739235);
+  indices.fill(5131, 3 * 8501, 3 * 8502);
+  let offset = 8502 * 3;
+  const ring = [5137, 5200, 5300];
+  for (let layer = 0; layer < 3; layer++) {
+    for (let j = 0; j < 24; j++) {
+      const angle = j * Math.PI / 12, radius = (layer + 1) * .018;
+      const x = Math.cos(angle) * radius, y = Math.sin(angle) * radius;
+      const i = ring[layer] + j, next = (j + 1) % 24;
+      position.setXYZ(i, x, y, layer === 2 ? 0 : -.003);
+      normal.setXYZ(i, 0, 0, 1);
+      uv.setXY(i, .5 + x, .5 + y);
+      if (layer === 2) continue;
+      const outer = ring[layer + 1];
+      indices.set([i, outer + j, outer + next, i, outer + next, ring[layer] + next], offset);
+      offset += 6;
+    }
+  }
+  geometry.setAttribute("position", position).setAttribute("normal", normal).setAttribute("uv", uv);
+  geometry.setIndex(new BufferAttribute(indices, 1));
+  const mesh = new Mesh(geometry, new MeshStandardMaterial({ name: "m:MAT_Carpaint_Blue1" }));
+  mesh.name = "mSM_RearKit_test";
+  return mesh;
+}
+
+test("Palomar closes the opening with a continuous, repaintable, outward-facing trunk", () => {
+  const mesh = trunk(), cached = mesh.geometry, paint = mesh.material;
+  const target = new Vector3(.003, .001, 0);
+  const rays = [-.7, 0, .7].map(x => {
+    const offset = new Vector3(x, 0, 1);
+    return new Raycaster(target.clone().add(offset), offset.negate().normalize());
+  });
+  for (const ray of rays) assert.equal(ray.intersectObject(mesh).length, 0);
+  const undo = cleanTouringIdentity(palomar, mesh);
+  assert.notEqual(mesh.geometry, cached);
+  assert.equal(mesh.material, paint);
+  assert.equal(mesh.geometry.index.count, cached.index.count);
+  for (const ray of rays) {
+    const [hit] = ray.intersectObject(mesh);
+    assert.ok(hit && hit.point.distanceTo(target) < 1e-6);
+    assert.ok(hit.normal.z > .999);
+    assert.ok(Math.abs(hit.uv.x - .503) < 1e-6 && Math.abs(hit.uv.y - .501) < 1e-6);
+  }
+  undo();
+  assert.equal(mesh.geometry, cached);
+  assert.equal(rays[1].intersectObject(mesh).length, 0);
+});
+
+test("an unfamiliar export or broken lip is left untouched", () => {
+  for (const edit of [
+    g => g.attributes.position.setX(5131, .1),
+    g => g.index.setX(8502 * 3 + 5, 0),
+    g => g.index.setX(100, 5137),
+  ]) {
+    const mesh = trunk(), source = mesh.geometry;
+    edit(source);
+    cleanTouringIdentity(palomar, mesh);
+    assert.ok(mesh.geometry === source);
+  }
+});
+
+test("GR Supra sheds both raised badge surrounds without changing damage indices", async t => {
+  const bytes = await readFile(new URL("../public" + vehicleModelUrl("supra"), import.meta.url));
+  if (bytes.toString("ascii", 0, 4) !== "glTF" && process.env.REQUIRE_GARAGE_GLB !== "1")
+    return t.skip("GR Supra asset unavailable");
+  const { scene } = await loadVehicleGeometry(bytes);
+  const meshes = scene.getObjectsByProperty("isMesh", true);
+  const panels = [
+    ["tKit6_Paint_", 10973, 11053],
+    ["tWing6a_Paint_", 4885, 4965],
+    ["tKit6_Coloured_", 17601, 17841],
+    ["tKit6_Coloured_", 25937, 26177],
+  ].map(([prefix, start, end]) => {
+    const mesh = meshes.find(m => m.name.startsWith(prefix));
+    return { mesh, source: mesh.geometry, start, end };
+  });
+  const undo = cleanRoadMarks(scene, "supra");
+  for (const { mesh, source, start, end } of panels) {
+    const indices = source.index.array.slice(start * 3, end * 3);
+    const points = g => new Set(Array.from(indices, v => g.attributes.position.getX(v)));
+    assert.ok(points(source).size > 1);
+    assert.equal(points(mesh.geometry).size, 1);
+    assert.deepEqual(mesh.geometry.index.array, source.index.array);
+  }
+  undo();
+  for (const { mesh, source } of panels) assert.ok(mesh.geometry === source);
+});

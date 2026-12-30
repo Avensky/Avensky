@@ -12,7 +12,7 @@ const catalogs = new Set([
 // native collision. Pack their original JSON only for staging builds.
 const palmSurfaces = new Set([
   "palmRainbow", "palmMain", "palmWalks", "palmLoop", "palmWest", "palmNorth", "palmMedians",
-  "palmStreets", "palmCrossing", "palmCycle", "bajaTrail",
+  "palmStreets", "palmStation", "palmCrossing", "palmCycle", "bajaTrail",
 ].map(name => fileURLToPath(new URL(`../../avenlab-server/src/world/${name}.json`, import.meta.url)).replaceAll("\\", "/")));
 
 /** Native JSON transforms can round decimal collider measurements before

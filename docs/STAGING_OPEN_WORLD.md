@@ -92,15 +92,20 @@ Line trace over surveyed terrain. The short-turn stops and rail deck are
 game additions. A departure takes 50 seconds, then the server holds the
 car for eight seconds before another player can send it back. Check late
 join and competing requests with two drivers. The viaduct is visual only.
-Walkable platforms, rail collision, seated passengers and destination
-transfers remain open.
 
-The fitted 39T front section has two candidate window seats at
-`[0.948, 0.980, 0.80]` and `[0.948, 0.977, 1.53]` in section-local metres.
-The aisle floor is at 0.455 m and the pole is at x 0.388, z 3.105. Check
-the hero's feet, grip and view against the installed model before enabling
-boarding. Both layers of side glass sampled at the seats have alpha 140/255.
-Keep the box fallback empty.
+At close range the fitted 39T front car seats dressed Vesper and Dorian
+variants beside the windows near the hinge. These local passengers appear
+within 45 m and leave the scene beyond 60 m. Seats stay empty while assets
+load or if a complete outfit is unavailable. The distant shell stays empty.
+The two sampled panes each had alpha 140/255. The front car scales their
+opacity by 0.48, retaining roughly 54% combined transmission before lighting.
+
+Check both cushions at `[0.948, 0.980, 0.80]` and `[0.948, 0.977, 1.53]`
+in section-local metres. The current fit assumes both face positive Z.
+Confirm seat direction, foot clearance above the 0.455 m floor and visibility
+through the glass on the installed car. The aisle pole at x 0.388, z 3.105
+is reserved for a later grip check. Player boarding, standing, walkable
+platforms, rail collision and destination transfers remain open.
 
 ### Road section review
 

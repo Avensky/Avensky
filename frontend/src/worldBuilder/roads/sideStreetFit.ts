@@ -125,12 +125,12 @@ export function fitStreetWalks(roads:Street[], links:Street[], landings:{lip:Row
   return {runs,corners};
 }
 
-export function streetLinks(trail:boolean) {
+export function streetLinks(trail:boolean,links=plan.links) {
   const ends=trailPlan.rows;
   const bajaMouths=[ends[0],ends[ends.length-1]].map(row=>[
     Math.min(row[0][0],row[8][0]),Math.max(row[0][0],row[8][0]),
   ]);
-  return plan.links.map(street=>{
+  return links.map(street=>{
     if(!trail || street.name!=="Donax") return street;
     // Each trail driveway opens the south curb only. Preserve through
     // traffic and keep all previously seeded trees and lamp stations.
@@ -141,7 +141,7 @@ export function streetLinks(trail:boolean) {
 // Match each approved landing to the far edge of its actual Palm arm.
 // Do not connect to the opposite curb if only one walk reaches the lip.
 export function joinPalmWalks(west:{deck:Row[][];junctions:{x:number;z:number;half:number;north:number;south:number}[]},
-    walks:{corners:{origin:Row;arc:Row[]}[]},links:Street[]) {
+    walks:{corners:{origin:Row;arc:Row[]}[]},links:Street[],roads:Street[]=plan.roads) {
   const deck=west.deck.flat();
   const landings=walks.corners.flatMap(({origin:[x,,z],arc})=>{
     const arm=west.junctions.find(j=>Math.abs(x-j.x)===j.half);
@@ -150,5 +150,5 @@ export function joinPalmWalks(west:{deck:Row[][];junctions:{x:number;z:number;ha
     const lip=deck.find(([u,,v])=>Math.abs(v-end)<.0005 && Math.abs(x-u)<1.1);
     return lip?[{lip,landing:arc[arc.length-1]}]:[];
   });
-  return fitStreetWalks(plan.roads,links,landings);
+  return fitStreetWalks(roads,links,landings);
 }
