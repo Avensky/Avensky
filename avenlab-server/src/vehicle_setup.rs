@@ -1,3 +1,5 @@
+pub(crate) mod electra_glide;
+
 use rapier3d::prelude::*;
 
 use crate::aven_tire::{WheelId, differential::Differential};
@@ -480,6 +482,7 @@ pub const AE86: VehicleConfig = VehicleConfig {
     hydraulic_preset: None,
     tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
+    motorcycle: false,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,
@@ -698,6 +701,7 @@ pub const SUPRA: VehicleConfig = VehicleConfig {
     hydraulic_preset: None,
     tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
+    motorcycle: false,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,
@@ -769,6 +773,7 @@ pub const TANK: VehicleConfig = VehicleConfig {
     hydraulic_preset: None,
     tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
+    motorcycle: false,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,

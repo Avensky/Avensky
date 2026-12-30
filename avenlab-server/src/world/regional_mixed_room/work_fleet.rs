@@ -1,7 +1,7 @@
 //! Stock fleet vehicles depart from the same installed residential sites as
 //! the BRZ. Palm is a separate destination for solo development travel.
 use super::*;
-use crate::vehicle_state::VehicleConfig;
+use crate::{vehicle_setup::electra_glide, vehicle_state::VehicleConfig};
 use std::sync::LazyLock;
 
 static MODELS: LazyLock<Vec<String>> = LazyLock::new(|| {
@@ -16,14 +16,15 @@ fn work_vehicle(model: &str) -> bool {
 pub(super) const BAJA: &str = "review-tacoma-baja";
 
 pub(crate) fn palm_vehicle(model: &str) -> bool {
-    model == BAJA || work_vehicle(model)
+    model == BAJA || work_vehicle(model) || electra_glide::ids().any(|id| id == model)
 }
 
 pub(crate) fn palm_vehicle_config(model: &str) -> Option<VehicleConfig> {
     if !palm_vehicle(model) {
         return None;
     }
-    crate::vehicle_setup::workshop_truck_config(model)
+    electra_glide::config(model)
+        .or_else(|| crate::vehicle_setup::workshop_truck_config(model))
         .or_else(|| crate::vehicle_setup::staging_fleet_config(model))
         .filter(|c| c.wheeled_ground() && c.resources.nos_seconds == 0.)
 }
@@ -254,7 +255,7 @@ mod tests {
         room.ring.enable_free_drive();
         room.race = true;
         let pad = crossing::work_departure().unwrap();
-        for id in MODELS.iter().map(String::as_str).chain([BAJA]) {
+        for id in MODELS.iter().map(String::as_str).chain([BAJA]).chain(electra_glide::ids()) {
             // The ordinary endpoint must reject an unpinned source.
             assert!(
                 room.spawn_palm_vehicle(&mut w, "driver", id, "red")
@@ -329,7 +330,7 @@ mod tests {
             .unwrap();
         let [x, y, z] = bay.position;
         let home = ([x, y - 0.003, z, bay.yaw.to_radians()], "family_garage");
-        for model in std::iter::once(BAJA).chain(MODELS.iter().map(String::as_str)) {
+        for model in std::iter::once(BAJA).chain(MODELS.iter().map(String::as_str)).chain(electra_glide::ids()) {
             let (h, origin) = room
                 .spawn_garage_vehicle(&mut w, "driver", model, "red", Some(home))
                 .unwrap_or_else(|e| panic!("{model} garage: {e}"));
@@ -366,7 +367,7 @@ mod tests {
             }
             assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded), "{model}");
             assert!((*w.bodies[h].translation() - target.translation.vector).norm() < 0.5);
-            if crate::hub::travel::VEHICLES.contains(&model) {
+            if crate::hub::travel::WALKING_MODELS.contains(&model) {
                 let mut hub = crate::hub::Hub::default();
                 hub.interact("driver", None, model, 45, &mut w).unwrap();
                 assert!(hub.walking("driver"));
@@ -421,7 +422,7 @@ mod tests {
         assert!(!work_vehicle(BAJA));
         let [x, _, z, yaw] = crossing::work_departure().unwrap();
         assert!(yaw.sin() < -0.99);
-        for id in MODELS.iter().map(String::as_str).chain([BAJA]) {
+        for id in MODELS.iter().map(String::as_str).chain([BAJA]).chain(electra_glide::ids()) {
             assert!(palm_vehicle(id));
             let c = palm_vehicle_config(id).unwrap();
             assert!(c.wheeled_ground() && c.resources.nos_seconds == 0.);

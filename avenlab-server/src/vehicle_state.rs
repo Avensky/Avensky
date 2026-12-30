@@ -50,6 +50,8 @@ pub struct VehicleConfig {
     #[serde(skip)]
     pub(crate) suspension_fit: Option<crate::vehicle_tuning::SuspensionFit>,
     #[serde(skip)]
+    pub(crate) motorcycle: bool,
+    #[serde(skip)]
     pub(crate) road_hull: Option<crate::road_hulls::RoadHull>,
     #[serde(skip)]
     pub waterline_offset: f32,
@@ -161,6 +163,7 @@ pub struct Vehicle {
     pub steer_rate: f32,        // radians / sec
     pub steering: SteeringState,// state
     pub rack_torque: f32,       // from tires
+    pub(crate) balance: crate::vehicle_setup::electra_glide::Balance,
     pub rack_torque_filtered: f32, // from tires
 
     // ==========================================

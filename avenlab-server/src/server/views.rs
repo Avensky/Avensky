@@ -114,7 +114,7 @@ impl Server {
             let walking_vehicles = if work_fleet && client.world_id.is_some()
                 && client.world_id == data.authored.main_world && client.world_id == data.regional_entry()
             {
-                &crate::hub::travel::VEHICLES[..]
+                &crate::hub::travel::WALKING_MODELS[..]
             } else {
                 &crate::hub::WALKING_VEHICLES[..]
             };

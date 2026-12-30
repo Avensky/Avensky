@@ -1,3 +1,5 @@
+import { isElectraGlide } from "../../vehicles/electraFleet";
+import { bindKickstand } from "../../vehicles/tools/electraKickstand";
 import { equipmentBounds } from "../../vehicles/tools/cargoEquipment";
 import { useEquipmentPreview } from "./useEquipmentPreview";
 import { fitParkedPandem, pandemId } from "../../vehicles/tools/pandemWheels";
@@ -97,6 +99,14 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
 
   const display = useMemo(() => {
     const model = !illustrated && vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene;
+    if (!illustrated && isElectraGlide(vehicle.id)) {
+      const stand = bindKickstand(model);
+      if (stand) {
+        stand.setProgress(1);
+        model.rotation.set(stand.parked.pitchRad, 0, stand.parked.rollRad);
+        model.position.y = stand.parked.heightM;
+      }
+    }
     const archiveSupra = !illustrated && vehicle.id === "stage-supra-1998";
     if (archiveSupra) prepareWorkshopHubs(model, "supra-1998");
     // These centers were measured in scene coordinates alongside the portraits.
@@ -218,7 +228,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const portraitKey=useTrialPaint(display.model, illustrated ? "" : vehicle.id);
   useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
   useEffect(()=>{
-    if(!inspecting || !painted || illustrated || view!=="Exterior" || (!road && vehicle.id!==patrolId &&
+    if(!inspecting || !painted || illustrated || view!=="Exterior" || (!road && !isElectraGlide(vehicle.id) && vehicle.id!==patrolId &&
         !truckPreviews.some(truck => truck.id === vehicle.id && truck.url === vehicle.url))) return;
     const capture=new AbortController();
     // The first read can coincide with a busy render target. Retry once

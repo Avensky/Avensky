@@ -1,0 +1,22 @@
+[
+  {
+    "url": "/models/staging-driving/electra-glide-hp.glb",
+    "size": 10441172,
+    "sha256": "9c0c1b5fc2117d29967cab5eca4f1e3e8b6cbe712f65c9cfc425541cb2838645"
+  },
+  {
+    "url": "/models/staging-driving/electra-glide-la.glb",
+    "size": 10420088,
+    "sha256": "f3f80ebc8adccff902d913281b4de882869f8f924e1155c9cdca470c690877d3"
+  },
+  {
+    "url": "/models/staging-driving/electra-glide-dorian.glb",
+    "size": 16278188,
+    "sha256": "6b9c1044c5f935c01e8aff6269cd59d60426084d2f07a5fe0ef9445b62de1c2e"
+  },
+  {
+    "url": "/models/staging-driving/electra-glide-vesper.glb",
+    "size": 14914876,
+    "sha256": "96dd3b9a9bc0eb4aaf00faef6ffe18143371c72c762679c4ea29d5776d5e48af"
+  }
+]

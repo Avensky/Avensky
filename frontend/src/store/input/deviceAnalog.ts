@@ -1,3 +1,4 @@
+import { isElectraGlide } from "../../vehicles/electraFleet.ts";
 import { advanceSteering, FINE_TRAVEL } from "../../controls/steeringRamp.ts";
 import { VEHICLE_ASSETS, vehicleAssetDefinition } from "../../vehicles/assetCatalog.ts";
 import { canonicalVehicleId } from "../../vehicles/vehicleIdentity.ts";
@@ -64,7 +65,7 @@ function supportsRoadControls({ kind, vehicle_id }: Pick<TapVehicle, "kind" | "v
   if (vehicle_id == null) return kind === "car";
   if (typeof vehicle_id !== "string") return false;
   const id = canonicalVehicleId(vehicle_id);
-  if (id.startsWith("review-")) return normalizedRoad.some(v => v.id === id);
+  if (id.startsWith("review-")) return isElectraGlide(id) || normalizedRoad.some(v => v.id === id);
   if (id.startsWith("stage-")) {
     return stagingVehicles.some(v => v.id === id && v.fleetGroup === "car");
   }

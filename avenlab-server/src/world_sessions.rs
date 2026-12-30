@@ -165,7 +165,7 @@ impl WorldRuntime {
         let hub = self.hub.as_mut().ok_or("Walking is available in the staging Open World.")?;
         let entity = self.game.entities.get_mut(id).ok_or("Spawn your road car first.")?;
         if !entity.vehicle_id.as_deref().is_some_and(|model| match &self.mixed_live {
-            Some(live) => live.walkable() && crate::hub::travel::VEHICLES.contains(&model),
+            Some(live) => live.walkable() && crate::hub::travel::WALKING_MODELS.contains(&model),
             None => crate::hub::supports_vehicle(model),
         }) {
             return Err("Choose a supported road car in the garage before getting out.");

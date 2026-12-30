@@ -1,3 +1,4 @@
+import { isElectraGlide } from "../../vehicles/electraFleet";
 import { fleetSuspension } from "../../net/rideSetup";
 import { fleetBottleSelection } from "../heroes/cabinLayout";
 import { requestSocial, socialConnectionGeneration } from "../../net/socialClient";
@@ -28,7 +29,7 @@ export function enterStagingFleet(map: string) {
 // Never fall back to another room after a failed regional admission.
 export function garageTrialWorld(view: SocialView | null | undefined, id?: string) {
   const baja = id === "review-tacoma-baja";
-  if (baja || (id && workFleet.includes(id) && view?.regional_world_id != null)) {
+  if (baja || isElectraGlide(id) || (id && workFleet.includes(id) && view?.regional_world_id != null)) {
     if (view?.regional_world_id == null) return;
     const main = currentOpenWorld(view);
     if (main?.regional_garage_fleet !== true || main.id !== view.main_world_id) return;

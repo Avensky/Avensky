@@ -474,6 +474,12 @@ impl Hub {
             actor.motion = Motion::default(); actor.last_input = None; actor.speed = 0.0; actor.vertical = 0.0;
         }
         if let Some(walker) = self.walkers.get_mut(id) { walker.taxi = None; }
+        if vehicle.config.motorcycle {
+            let mass = crate::vehicle_setup::electra_glide::rider_mass(vehicle.config, entering);
+            let body = &mut physics.bodies[vehicle.body];
+            body.set_additional_mass_properties(mass, true);
+            body.recompute_mass_properties_from_colliders(&physics.colliders);
+        }
         park(physics, id);
         Ok(())
     }

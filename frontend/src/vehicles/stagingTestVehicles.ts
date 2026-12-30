@@ -1,3 +1,4 @@
+import policeProfiles from "../../../avenlab-server/src/assets/electra-glides.json" with { type: "json" };
 import portraits from "./roadPortraitIds.json" with {type:"json"};
 import workshopModels from "../../scripts/staging-truck-previews.json" with { type: "json" };
 import workshopProfiles from "../../../avenlab-server/src/assets/workshop-trucks.json" with { type: "json" };
@@ -59,7 +60,10 @@ export const workshopTrucks: StagingTestVehicle[] = workshopProfiles.map(fit => 
   const { label, url } = workshopMetadata.get(fit.id)!;
   return { ...fit, motion: "ground", label, url, wheels: [], transform: undefined };
 });
-const byId = new Map([...stagingTestVehicles,...normalizedRoad,...workshopTrucks].map(vehicle => [vehicle.id, vehicle]));
+export const electraGlides: StagingTestVehicle[] = policeProfiles.map(profile => ({
+  ...profile, motion: "ground", wheels: [], transform: undefined,
+}));
+const byId = new Map([...stagingTestVehicles,...normalizedRoad,...workshopTrucks,...electraGlides].map(vehicle => [vehicle.id, vehicle]));
 export const stagingTestVehicle = (id?: string | null) => id ? byId.get(id) : undefined;
 export const isTestAircraft = (vehicle?: StagingTestVehicle) =>
   vehicle?.motion === "plane" || vehicle?.motion === "helicopter" || vehicle?.motion === "drone";

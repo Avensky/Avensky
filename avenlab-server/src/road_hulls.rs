@@ -257,6 +257,7 @@ pub(crate) fn shape(config: &VehicleConfig) -> SharedShape {
     match config.road_hull {
         Some(hull) if hull.belly_drop(config) < hull.profile().belly[0] => hull.build(config),
         Some(hull) => stock_shape(hull).clone(),
+        None if config.motorcycle => crate::vehicle_setup::electra_glide::hull(config),
         None if config.pickup.is_some_and(|p| p.independent_rear) => BAJA_SHAPE.clone(),
         None => {
             let [x, y, z] = config.chassis_half_extents;
