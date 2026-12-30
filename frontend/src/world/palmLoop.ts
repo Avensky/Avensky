@@ -7,7 +7,7 @@ import { elevation } from "./palmNorthGarden.ts";
 type Point=[number,number,number];
 
 export function onPalmBranch(x:number,z:number) {
-  if(x>=6735 && x<=6935.635 && Math.abs(z-samplePalm(cycle.route,x)[2])<=1.5) return true;
+  if(x>=6735 && x<=6935.635 && Math.abs(z-samplePalm(cycle.route,x)[2])<=samplePalm(cycle.widths,x)[1]) return true;
   return x>=6954 && x<=7070 && z>=14555 && z<=14765 && Number.isFinite(elevation(loop.deck,x,z));
 }
 

@@ -349,7 +349,7 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
       const toe=Math.max(shoulder,sample(cycle.route,x,2)+1.95);
       return [x,y-.1*Math.min(d,1.8)-(y-2)*fall,toe+d];
     }
-    const rows=cycle.route.filter(row=>row[0]>=6780 && row[0]<=6900);
+    const rows=cycle.route.filter(row=>row[0]>=6780 && row[0]<=cycle.crossing[1]);
     for (let i=1; i<rows.length; ++i) {
       const a=rows[i-1][0], b=rows[i][0];
       if(grove(a,0)[2]>sample(low,a,2)+sample(low,a,3)) {

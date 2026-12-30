@@ -7,6 +7,15 @@ import { supersededWest } from "./palmWestSurface.ts";
 import { samplePalm } from "./palmAvenue.ts";
 import { elevation } from "./palmNorthGarden.ts";
 
+// Match the native north_earth diagonal for the cut between the bike
+// crossing and the south ramp. Build one triangle list per worker.
+const approach:number[][][]=[];
+for(let i=1;i<junction.grid.length;i++) {
+  const a=junction.grid[i-1], b=junction.grid[i];
+  for(let j=1;j<a.length;j++)
+    approach.push([a[j-1],a[j],b[j]],[a[j-1],b[j],b[j-1]]);
+}
+
 // Match the native, cell-aligned replacement exactly. Layer 1 and the
 // old narrow elevated road have separate bounds from the lower levels.
 export function supersededPalm(x:number,y:number,z:number) {
@@ -21,6 +30,12 @@ export function supersededPalm(x:number,y:number,z:number) {
 
 export function palmEarth(x:number,y:number,z:number) {
   y=mainEarth(x,y,z);
+  // A remnant of the old high slip extends beyond the two shoulder cuts.
+  // Keep it below the actual hillside without touching uncovered ground.
+  if(x>=6880 && x<=6960 && z>=14672 && z<=14710) {
+    const h=elevation(approach,x,z);
+    if(Number.isFinite(h)) y=Math.min(y,h-.35);
+  }
   // The old high bank can still emerge between the two independent
   // shoulder cuts. Recess it under the actual planted triangles up to
   // the Palm return, including the part south of the upper tile seam.

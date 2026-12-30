@@ -29,8 +29,8 @@ export function palmCycle() {
     stripe(white,a,b,-1.48,-1.36);
     stripe(white,a,b,1.36,1.48);
   }
-  // Anchor the double line to the slip, so it stays straight when the
-  // rider pulls out to turn across it. Both stripes meet Palm's at 6735.
+  // Anchor the double line to the slip all the way to the crossing.
+  // Both stripes meet Palm's at 6735.
   function bufferEdge(x:number,outside:boolean,d:number) {
     const [,y,z]=samplePalm(route,x);
     if(x>=fork) {
@@ -103,7 +103,7 @@ export function palmCycle() {
     stroke(1.62,0,2.96,0,.10);
     g.tri(white,paint(2.86,-.45),paint(2.86,.45),paint(3.87,0));
   }
-  for (const x of [6754,6786,6815,6859,6912,6929]) {
+  for (const x of [6754,6786,6815,6859,start-11,join+1.7]) {
     const slope = (samplePalm(route,x+1)[2]-samplePalm(route,x-1)[2])*.5;
     const scale = 1/Math.hypot(1,slope);
     const origin = samplePalm(route,x)[2];
@@ -145,9 +145,11 @@ export function palmCycle() {
   for(let i=1;i<route.length;++i) {
     const a=route[i-1][0], b=route[i][0];
     if(a>=start && b<=end) continue;
-    for(const z of [-1.5,1.5]) {
-      if(z<0 && (b<=start || (a>=join && b<=clear))) continue;
-      g.quad(concrete,point(a,z,-.235),point(a,z,-.002),point(b,z,-.002),point(b,z,-.235));
+    const wa=samplePalm(cycle.widths,a)[1],wb=samplePalm(cycle.widths,b)[1];
+    for(const side of [-1,1]) {
+      if(side<0 && (b<=start || (a>=join && b<=clear))) continue;
+      g.quad(concrete,point(a,side*wa,-.235),point(a,side*wa,-.002),
+        point(b,side*wb,-.002),point(b,side*wb,-.235));
     }
   }
   return g.finish();

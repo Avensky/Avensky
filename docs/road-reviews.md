@@ -134,14 +134,19 @@ From Saturn, check the [eastbound lanes](https://staging.avensky.com/?ib-loop-ch
 and the [ramp split](https://staging.avensky.com/?ib-loop-check#palm-ramp).
 The left pair stay on Palm. Two lanes continue to I-5 North and the outer
 one branches right to I-5 South. The buffered bike lane stays outside the
-entire fork. It crosses just the southbound lane at the
+entire fork and stays right until the northbound deck clears the hill.
+At the [first exposed pier](https://staging.avensky.com/?ib-loop-check#palm-bank)
+it crosses just the southbound lane at the
 [yield markings](https://staging.avensky.com/?ib-loop-check#palm-yield)
-before curving under I-5 North and joining Palm. Keep the crossing at
+before curving [under I-5 North](https://staging.avensky.com/?ib-loop-check#palm-trail)
+east of the pier and joining Palm. Keep the crossing at
 grade when adjusting the [southbound descent](https://staging.avensky.com/?ib-loop-check#palm-south).
 
 The lane order, grade separation and direction of the descent come from
 the June 2026 reference views. The crest at 10.85 m, crossing stations
-6870–6881 and widths are estimates in game coordinates. Regenerate with
+6895–6906 and widths are estimates in game coordinates. Keep the pier
+at 6900 exposed and the path inside its 4.8 m foundation. Use the
+sampled half widths in palmCycle.widths for planting and paving. Regenerate with
 `gradePalmSouth` before `buildPalmCycle`, reset the fill under the changed
 ramp sections 0.42 m below the road, and refit the adjoining hill. Use
 the powered `southRamp` BRZ check from west of Saturn through the I-5 merge.

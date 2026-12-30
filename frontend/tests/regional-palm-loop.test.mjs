@@ -18,10 +18,21 @@ test("A shared crowned approach fills the space between piers and leaves the tra
     for(let j=0;j<10;j++) earth.push([a[j],a[j+1],b[j+1]],[a[j],b[j+1],b[j]]);
   }
   const height=x=>n.grid.find(row=>row[5][0]===x)[5][1];
+  // By the crossing, the entire slab has separated from the hillside.
+  const [start,end]=cycle.crossing;
+  assert.ok(start<6900 && 6900<end);
+  for(let x=start;x<=end;x+=.25) {
+    const [,deck,c,w]=samplePalm(p.flyover,x);
+    for(let u=-w;u<=w;u+=.2) {
+      const ground=elevation(earth,x,c+u);
+      assert.ok(Number.isFinite(ground) && deck-1.2-ground>5, "covered pier at "+[x,c+u]);
+    }
+  }
   assert.ok(height(6900)<height(6950) && height(6950)>height(6969));
   for(let x=6874;x<6935;x+=.25) {
     const [,h,z]=samplePalm(cycle.route,x);
-    for(const d of [-1.5,0,1.5])
+    const w=samplePalm(cycle.widths,x)[1];
+    for(const d of [-w,0,w])
       assert.ok(elevation(earth,x,z+d)<h-.05,`path at ${x} ${d}`);
   }
 });

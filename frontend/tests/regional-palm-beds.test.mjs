@@ -23,22 +23,22 @@ test("Both cycle trail banks carry planted beds clear of the path and I-5 North 
     }
   }
 
-  // The 3 m pavement is offset in Z. Check both edges in plan view along
+  // The curved pavement widens in Z. Check both edges in plan view along
   // the bend, including the segments ahead of and behind each crown.
   const edges = [];
   for (const side of [-1,1]) {
-    const points = cycle.route.map(([x,,z]) => new Vector3(x,0,z+side*1.5));
+    const points = cycle.route.map(([x,,z]) => new Vector3(x,0,z+side*samplePalm(cycle.widths,x)[1]));
     for (let i = 1; i < points.length; i++) edges.push(new Line3(points[i-1],points[i]));
   }
   const banks = [[],[]], closest = new Vector3();
   for (const plant of plantPlacements(layers)) {
     const {kind,x,y,z,radius,height} = plant;
-    if (x < 6882 || x > 6905 || !["bush","flower","agave"].includes(kind)) continue;
+    if (x < cycle.crossing[1] || x >= cycle.rejoin[0] || !["bush","flower","agave"].includes(kind)) continue;
     const offset = z - samplePalm(cycle.route,x)[2];
     if (Math.abs(offset) > 7) continue;
     const label = kind+" at "+[x,y,z];
     assert.ok(Math.abs(elevation(soil,x,z)-y) < .001, "unseated "+label);
-    assert.ok(Math.abs(offset) > 1.5 && radius > 0 && height > 0, "invalid root or crown "+label);
+    assert.ok(Math.abs(offset) > samplePalm(cycle.widths,x)[1] && radius > 0 && height > 0, "invalid root or crown "+label);
     const root = new Vector3(x,0,z);
     for (const edge of edges) {
       edge.closestPointToPoint(root,true,closest);
@@ -88,6 +88,6 @@ test("Palm crowns on the downhill bend stay between the flyover and the southbou
     const [,,center,half]=samplePalm(crossing.flyover,x+radius);
     assert.ok(z-radius>center+half+.324,"flyover at "+x);
     assert.ok(z+radius<samplePalm(slip,x-radius)[2],"slip at "+x);
-    assert.ok(z-radius>samplePalm(cycle.route,x-radius)[2]+1.5,"trail at "+x);
+    assert.ok(z-radius>samplePalm(cycle.route,x-radius)[2]+samplePalm(cycle.widths,x-radius)[1],"trail at "+x);
   }
 });
