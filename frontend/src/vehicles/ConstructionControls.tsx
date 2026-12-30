@@ -114,7 +114,7 @@ function WorkPanel({id, pose, stable, parked, brake}: NonNullable<ReturnType<typ
   if (!parked && !stable && !pose) return null;
   return <section className="construction-controls work-controls" aria-label={tool.title}>
     <h2>{tool.title}{parked && <span> · {tool.position ?? Math.round(pose / 2.55) + "%"}</span>}</h2>
-    {!parked ? pose ? <p role="status">Stowing before driving…</p> :
+    {!parked ? pose ? <p role="status">Stowing… Release the accelerator before driving.</p> :
       <button type="button" onClick={() => requestParkingStrength(3)}>Set parking brake</button>
     : <>
       <div className="construction-controls__buttons">

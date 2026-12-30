@@ -44,6 +44,8 @@ test("normal driving keeps headlights and clients wait for parking confirmation"
   assert.equal(workBinding(unsafe,"KeyK").flag,128);
   assert.equal(workControls({...box,rotation:[1,0,0,0]}).stable,false);
   assert.equal(workBinding(box,"KeyI").flag,64);
+  assert.equal(workBinding(box,"KeyK"),undefined,"stowed equipment leaves the headlight key free");
+  assert.equal(workBinding({...box,work_pose:1},"KeyK").flag,128);
   assert.equal(workBinding(box,"KeyJ"),undefined);
   assert.equal(workTool(id,158).position,"Cargo floor");
   assert.equal(workTool(id,255).position,"Ground");
@@ -117,7 +119,7 @@ test("work panel waits for confirmation, releases input on exit and blends repli
   assert.equal(input.getState().input.playerMask & 64,0);
   await touch("pointerdown");
   await update({work_pose:158,cockpit_mask:0});
-  assert.match(main.textContent,/Stowing/);
+  assert.match(main.textContent,/Stowing.*Release the accelerator/);
   assert.equal(input.getState().input.playerMask & 64,0);
   await update({},[{id:"bus",vehicle_id:"stage-city-bus",bus_riders:[[box.id,0,false]]}]);
   assert.equal(main.textContent,"");

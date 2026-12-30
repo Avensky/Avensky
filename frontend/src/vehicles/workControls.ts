@@ -20,5 +20,7 @@ export function workBinding(me: PhysicsEntitySnapshot | null, code: string) {
   if (code !== "KeyI" && code !== "KeyK") return;
   const controls = workControls(me);
   if (!controls?.parked || (!controls.stable && code === "KeyI")) return;
+  // When there is nothing to retract, K keeps its normal headlight action.
+  if (code === "KeyK" && controls.pose === 0) return;
   return equipmentBindings.find(action => action.code === code);
 }
