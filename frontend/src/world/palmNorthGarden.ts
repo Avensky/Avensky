@@ -343,5 +343,30 @@ export function palmNorthGarden() {
     agave(at(.33),.37);
     mound(at(.78),.21,.18,gravel,white);
   }
+  // Follow the south ramp around the planted shoulder. Start the fan
+  // palms only where both the flyover fascia and the rider are clear.
+  // Seat the roots on the fitted triangles, including the steep section
+  // where the roadway starts downhill beside the bridge abutment.
+  for(const [x,setback,h] of [[6898,2.83,6.2],[6905,3.19,8.4],[6911,3.39,6.8],
+    [6918,4.1,8.5],[6926,3.7,6.9],[6932,5.3,7.6],[6938,4.7,8.3],
+    [6946,4.3,5.8],[6955,6.4,7.5],[6962,8.8,5.9],[6969,11.2,6.3]]) {
+    const z=samplePalm(slip,x)[2]-setback;
+    const root=hillPoint(x,z);
+    if(Number.isFinite(root[1]) && awayFromTrail(x,z,2.75)) palm(root,h);
+  }
+  // Keep the yield sight line open. Run flowering patches and loose
+  // stone alongside the yellow line on the downhill side of the turn.
+  for(let x=6891;x<6956;x+=1.7) {
+    const edge=samplePalm(slip,x)[2];
+    const p=hillPoint(x,edge-1.46-random()*.65);
+    if(!Number.isFinite(p[1]) || !awayFromTrail(x,p[2],1.25)) continue;
+    if(random()<.31) agave(p,.66+.18*random());
+    else bush(p,.48+.41*random(),Math.cos((x-6893)*.39)>.1);
+    for(let i=0;i<3;i++) {
+      const a=x+.48*i, rock=hillPoint(a,samplePalm(slip,a)[2]-1.03-random()*.32);
+      if(!Number.isFinite(rock[1])) continue;
+      mound(rock,.12+random()*.16,.17,gravel,random()<.5?sand:white);
+    }
+  }
   return finish();
 }
