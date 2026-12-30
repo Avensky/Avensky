@@ -148,21 +148,24 @@ export function buildPalmStation(crossing:{stations:P[];bike:P[]},site=palmStati
     cut.push([w,e,a,b]);
   }
   strip([[left,high,top,right,high,top],[left,high,bottom,right,high,bottom],[left,y,z-edge,right,y,z-edge]]);
-  // Keep the gate pedestals on wide noses. Bend the opposite end
-  // away from the approaching left-turn lane at each signal.
+  // Westbound drivers are already in the Hollister pocket at the first
+  // gate. Keep both gate pads on the same alignment across the track gap.
   const from=first.x+first.half+6.4, to=last.x-last.half-6.4;
   const gap=spacing/2+2.2;
-  if(Math.min(track-from,to-track)<gap+6) throw Error("No clearance for crossing islands");
+  const eastPad=track+rail.offset+4, westPad=track-rail.offset-.75;
+  const startTurn=Math.min(eastPad+17,to-5);
+  if(track-from<gap+6 || startTurn-eastPad<13) throw Error("No clearance for crossing islands");
   const beds=intersectionMedians({from,to,openings:[{x:track,half:gap}],
-    stations:[-1,1].flatMap(d=>[track+d*rail.offset,track+d*(rail.offset+.75)]),
+    stations:[track-rail.offset,track+rail.offset,westPad,
+      ...Array.from({length:18},(_,i)=>eastPad+(startTurn-eastPad)*i/17)],
     limits:x=>{
+      // The long S runs entirely east of the rails. Only the short,
+      // shallow return at the Hollister crosswalk lies to the west.
       const east=x>track;
-      const run=east?to-track:track-from;
-      const base=rail.offset+.75;
-      const f=Math.max(0,Math.min(1,(Math.abs(x-track)-base)/Math.min(13,run-base-.65)));
-      const t=f*f*(3-2*f);
-      const center=z+(east?-1:1)*1.59*t, half=1.58-1.24*t;
-      return [center-half,center+half];
+      const f=east?(x-eastPad)/(startTurn-eastPad):(westPad-x)/(westPad-from);
+      const t=f<=0?0:f>=1?1:f*f*(3-2*f);
+      const north=east?-1.93:.9, south=east?-1.25:1.58;
+      return [z+.95+(north-.95)*t,z+1.95+(south-1.95)*t];
     },grade:()=>y});
   for(const bed of beds) strip(bed.map(([u,h,l,v,r])=>[u,h,l,u,v,r]));
   // Keep the I-5 lane boundaries before tapering to 3.55 m through lanes.

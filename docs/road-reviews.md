@@ -212,6 +212,17 @@ island offsets, two parking aisles and 28 stalls are playable estimates.
 The parking drive checks the westbound right turn and first aisle in a
 stock BRZ. This does not test a booked parking space or trolley boarding.
 
+Compare [east from Hollister](https://staging.avensky.com/?ib-loop-check#palm-island)
+and [east across the rails](https://staging.avensky.com/?ib-loop-check#palm-eastgate)
+with the [westbound turn lane](https://staging.avensky.com/?ib-loop-check#palm-turnwest).
+The owner's east-facing views show the main bend on the station side
+and a short return at Hollister. The westbound turn opens before the
+first gate. The fitted taper runs from 26.75 to 9.75 m east of the
+track center. Allow 3.15 m from the white line to either gate island
+and at least 3.10 m along the short western curb. These are estimates.
+Keep the center markings clear of all four running rails and leave
+the opposing turn into the station open at Harris.
+
 Check all four rail heads across both walks and pan along the platform.
 The rail bed supplies a height limit for scenery even before survey cells
 arrive. Run the regional-palm-relief, regional-palm-rail-bed and
