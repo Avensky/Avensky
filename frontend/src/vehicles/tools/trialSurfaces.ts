@@ -1,4 +1,5 @@
 import { fitTrxCab } from "./trxCab.ts";
+import { fitTrxWindshield } from "./trxWindshield.ts";
 import { cleanPickupGrille } from "./pickupGrille.ts";
 import { cleanPickupTailgate } from "./pickupTailgate.ts";
 import { cleanBadge, fleetBadgeRole } from "./fleetBadges.ts";
@@ -369,6 +370,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       mesh.material = next;
     }
     const releaseGlazing = id === "review-sierra-2500-hd-double-cab" ? sierraGlazing(mesh) :
+      id === "review-w09-trx-recovery" ? fitTrxWindshield(mesh) :
       id === "review-corvette-stingray-harlows" ? torreyOptics(mesh) :
       id === "review-miata-mx5-mx5" ? miataOptics(mesh) :
       id === "review-corvette-stingray-c8-2019" ? c8Optics(mesh) : fitModel3Glazing(id, mesh);

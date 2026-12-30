@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { BoxGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Texture } from "three";
+import { BoxGeometry, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Texture, Vector3 } from "three";
 import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
+import { applyWindowTone, DEFAULT_WINDOW_TONE, WINDOW_TONES } from "../src/game/preview/windowTones.ts";
 import { prepareGaragePointLights } from "../src/game/preview/garagePointLights.ts";
 import { projectShowroomModel } from "../src/game/preview/showroomProjection.ts";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
@@ -265,3 +266,76 @@ test("police graphics reuse high-resolution pixels while keeping independent tex
     first.dispose();second.dispose();source.dispose();
   }
 });
+
+test("TRX glass isolates the windshield, smooths coincident normals and preserves the shared slot", () => {
+  const cab = new Group(), g = new BufferGeometry(), id = "review-w09-trx-recovery";
+  cab.name = "RAM09_Cab";
+  const source = new MeshStandardMaterial({ name: "Smoked safety glass", transparent: true, opacity: .18 });
+  const mesh = new Mesh(g, source), rear = new Mesh(new BoxGeometry(), source);
+  mesh.name = "RAM09_33_Mesh019";
+  cab.add(mesh, rear);
+  const p = new Float32BufferAttribute(new Float32Array(495 * 3), 3), n = p.clone();
+  for (let i = 43; i < 232; i++) {
+    p.setXYZ(i, (i % 3 - 1) * .25, i % 3 === 1 ? 1.7 : 1.6, 1.16);
+    n.setXYZ(i, i % 2 ? .05 : -.05, -.85, -.52);
+  }
+  g.setAttribute("position", p);
+  g.setAttribute("normal", n);
+  g.setIndex(Array.from({length: 1092}, (_,i) => i >= 123 && i < 444 ? 43 + i % 189 : i % 42));
+  const other = prepareTrialSurfaces("review-w09-wrecker", cab);
+  assert.equal(mesh.material, source);
+  other();
+  g.index.setX(0, 43);
+  const unchanged = prepareTrialSurfaces(id, cab);
+  assert.equal(mesh.geometry, g, "reject shared vertices");
+  unchanged();
+  g.index.setX(0, 0);
+  const release = prepareTrialSurfaces(id, cab);
+  const [rest, pane] = mesh.material, copy = mesh.geometry;
+  assert.equal(rest, source);
+  assert.equal(rear.material, source);
+  assert.ok(pane instanceof MeshPhysicalMaterial && pane.userData.cabinWindow);
+  assert.ok(pane.transparent && pane.forceSinglePass && !pane.depthWrite && pane.side === DoubleSide);
+  assert.equal(pane.opacity, WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity);
+  assert.deepEqual(copy.groups.map(g => [g.start, g.count, g.materialIndex]), [[0,771,0],[771,321,1]]);
+  assert.deepEqual(copy.index.array.slice(771), g.index.array.slice(123,444));
+  assert.deepEqual(copy.index.array.slice(0,771), g.index.array.filter((_,i) => i < 123 || i >= 444));
+  assert.equal(copy.attributes.normal.getX(43), copy.attributes.normal.getX(46));
+  assert.notEqual(n.getX(43), n.getX(46));
+  applyWindowTone([pane], "dark-smoke");
+  assert.equal(pane.opacity, WINDOW_TONES["dark-smoke"].opacity);
+  assert.equal(source.opacity, .18);
+  let disposed = 0;
+  for (const owned of [pane,copy]) owned.addEventListener("dispose", () => disposed++);
+  release(); release();
+  assert.equal(disposed, 2);
+  assert.equal(mesh.geometry, g);
+  assert.equal(mesh.material, source);
+});
+
+test("private W09 windshield has a continuous reflection at every split vertex",
+  {skip: !process.env.TRX_RECOVERY_GLB}, async () => {
+    const {scene} = await loadVehicleGeometry(await readFile(process.env.TRX_RECOVERY_GLB));
+    const mesh = scene.getObjectByName("RAM09_33_Mesh019"), g = mesh.geometry;
+    const release = prepareTrialSurfaces("review-w09-trx-recovery", scene);
+    const {position, normal, uv} = mesh.geometry.attributes, samples = new Map();
+    for (let i = 0; i < position.count; i++) {
+      // The GLB decoder can interleave positions and UVs with the corrected normals.
+      for (const attr of [position, uv]) {
+        const orig = attr === position ? g.attributes.position : g.attributes.uv;
+        for (let c = 0; c < attr.itemSize; c++) assert.equal(attr.getComponent(i, c), orig.getComponent(i, c));
+      }
+      const v = new Vector3().fromBufferAttribute(normal, i);
+      if (i < 43 || i >= 232) {
+        assert.deepEqual(v, new Vector3().fromBufferAttribute(g.attributes.normal, i));
+        continue;
+      }
+      const key = new Vector3().fromBufferAttribute(position, i).toArray().join(",");
+      if (samples.has(key)) assert.deepEqual(v, samples.get(key));
+      assert.ok(Math.abs(v.length() - 1) < 1e-6 && v.y < 0 && v.z < 0);
+      samples.set(key, v);
+    }
+    assert.equal(samples.size, 99);
+    release();
+    assert.equal(mesh.geometry, g);
+  });
