@@ -61,7 +61,9 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
      const box=selector=>document.querySelector(selector).getBoundingClientRect();
      const readout=document.querySelector('.vehicle-look')??document.querySelector('.vehicle-studio-main');
      const panel=box('.vehicle-studio-inspector');
+     const first=box('#vehicle-studio-tab-paint'),label=box('#vehicle-studio-tab-paint .scene-header-tab-label');
      return {
+      tabInset:label.left-first.left-box('#vehicle-studio-tab-paint .angled-header-edge').width/2,
       header:Math.max(box('.menu-frame-header').bottom,box('[data-header-back]').bottom),
       backdrop:readout.getBoundingClientRect().top+parseFloat(getComputedStyle(readout,'::before').top),
       panel:panel.top, inset:box('.vehicle-studio-panel-heading h2').left-panel.left,
@@ -72,27 +74,35 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
     await page.screenshot({path:output+'/'+name+'-'+section+'.png'});
     const context=name+' '+section+' '+JSON.stringify(bounds);
     assert(Math.min(bounds.backdrop,bounds.panel)>=bounds.header-1,context);
-    assert(bounds.inset>=4 && bounds.width<=width,context);
+    assert(bounds.inset>=4 && bounds.tabInset>=3 && bounds.width<=width,context);
     assert.equal(await page.locator('.menu-frame-header .menu-header-actions').count(),0);
    };
    await press('[data-vehicle-customize]');
    await page.locator('[data-look=wraps]').waitFor();
    await checkHeader('appearance');
+   await page.locator('[data-look=wraps]').scrollIntoViewIfNeeded();
+   await page.screenshot({path:output+'/'+name+'-tiles.png'});
    await press('[data-look=wraps]');
    await page.locator('[aria-label="Wrap designs"]').waitFor();
    await press('[data-look-back]');
    await press('[data-look=color]');
    await press('[data-look=stripes]');
    await page.locator('[aria-label="Stripe pattern"]').waitFor();
+   await page.screenshot({path:output+'/'+name+'-stripes.png'});
    await press('[data-look-back]');
    await page.locator('[data-look=finish]').waitFor();
    await press('#vehicle-studio-tab-performance');
    await page.locator('[data-upgrades-open=engine]').waitFor();
    await checkHeader('performance');
    await press('[data-upgrades-open=engine]');
+   await page.locator('[data-nitrous-open]').scrollIntoViewIfNeeded();
+   await page.screenshot({path:output+'/'+name+'-engine.png'});
    await press('[data-nitrous-open]');
    await page.locator('[data-trunk-prop=blue-bottle]').waitFor();
    await page.screenshot({path:output+'/'+name+'-nitrous.png'});
+   const preview=await page.locator('.vehicle-studio-preview-area').boundingBox();
+   const inspector=await page.locator('.vehicle-studio-inspector').boundingBox();
+   assert(preview.x+preview.width<=inspector.x+1,name+' keeps the preview clear of the open nitrous list');
    await page.close();
    continue;
   }

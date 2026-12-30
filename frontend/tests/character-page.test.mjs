@@ -805,7 +805,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.match(find('[data-open-character]').textContent, /Your character/);
     await click('[data-hero=camaro]');
     assert.equal(title(), 'GARAGE');
-    assert.equal(headerPortrait().dataset.cacheOnly, 'false', 'the full garage can prepare a custom vehicle portrait');
+    assert.equal(headerPortrait(), null, 'the full garage leaves the header clear');
     assert.equal(alpha.getState().previewHero, 'camaro');
     assert.equal(loadouts.getState().defaultHero, 'brz');
     const garageCamera = () => find('[aria-label="Garage camera and drive preview"] [data-camera-choice][aria-pressed="true"]').getAttribute('aria-label');

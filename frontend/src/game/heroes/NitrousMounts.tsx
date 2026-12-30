@@ -40,7 +40,7 @@ function TrunkMount({ appearance, draft, tryLook, apply, canSave, previewOnly }:
       <strong>Trunk</strong>
       {(["factory", "blue-bottle"] as const).map(id =>
         <GameButton key={id} variant="custom" data-trunk-prop={id} disabled={!canSave}
-          aria-pressed={selected === id} style={{padding:"6px 26px"}}
+          aria-pressed={selected === id}
           onPress={() => tryLook(id === installed ? null : {...appearance, trunkProp:id})}>
           {id === "blue-bottle" ? color + " nitrous bottle" : selected === "blue-bottle" ? "Remove trunk bottle" : "Empty (factory)"}
           {installed === id && <Tick/>}
