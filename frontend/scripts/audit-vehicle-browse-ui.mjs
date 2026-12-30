@@ -135,6 +135,11 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
    await press('[data-bodywork=hood]');
    await page.locator('[data-bodywork=hood][aria-pressed=true]').waitFor();
    await checkTiles('[data-bodywork]','bodywork');
+   if(height>width){
+    const zoom=await page.locator('.vehicle-studio .hero-preview-zoom--vertical').boundingBox();
+    const panel=await page.locator('.vehicle-studio-inspector').boundingBox();
+    assert(zoom.y+zoom.height<=panel.y+1,name+' zoom stays above the appearance panel');
+   }
    await press('[data-bodywork=hood]');
    await page.locator('[data-bodywork=hood][aria-pressed=false]').waitFor();
    await page.evaluate(()=>window.fixturePanels(false));
