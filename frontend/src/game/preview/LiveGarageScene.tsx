@@ -177,7 +177,7 @@ function EntryCamera({ camera, active, shot, bounds }: { camera: PerspectiveCame
       motion.yaw = following ? yaw : 0;
       motion.pitch = pitch;
     }
-    travel.frame(camera, shot, width, height, dpr, motion.yaw, motion.pitch, now, Boolean(immediate), bounds);
+    travel.frame(camera, shot, width, height, dpr, motion.yaw, motion.pitch, now, Boolean(immediate || motion.onFoot), bounds);
     const page = document.documentElement.dataset;
     if (page.garageShot !== travel.phase) {
       if (travel.phase) {

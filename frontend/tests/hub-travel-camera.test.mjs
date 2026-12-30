@@ -6,7 +6,7 @@ import { JSDOM } from "jsdom";
 import * as THREE from "three";
 import { createServer } from "vite";
 
-test("same-world travel snaps the walking camera and avatar and preserves the landing yaw", async () => {
+test("mouse steering and same-world travel keep the camera behind the displayed local walker", async () => {
   const dom = new JSDOM("<canvas></canvas>", { url: "http://localhost/", pretendToBeVisual: true });
   const previous = new Map();
   for (const [name, value] of Object.entries({ window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage,
@@ -17,7 +17,7 @@ test("same-world travel snaps the walking camera and avatar and preserves the la
   }
   let vite, renderer;
   try {
-    vite = await createServer({ mode: "staging", server: { middlewareMode: true, hmr: false, ws: false },
+    vite = await createServer({ mode: "staging", server: { middlewareMode: true, hmr: false, ws: false, watch: null },
       appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] },
       plugins: [{ name: "travel-without-character-assets", enforce: "pre",
         resolveId(id, importer) {
@@ -52,14 +52,44 @@ test("same-world travel snaps the walking camera and avatar and preserves the la
     await frame();
     const { camera, scene } = store.getState(), avatar = scene.getObjectByName("hub-avatar-me");
     assert.equal(send(1000).yaw, 0);
-    controls.turnHubCamera(.7);
+    const drag = (type, clientX, buttons) => {
+      const event = new window.MouseEvent(type, { clientX, clientY: 160, button: 0, buttons, bubbles: true });
+      Object.defineProperties(event, {pointerId: {value: 5}, pointerType: {value: "mouse"}});
+      canvas.dispatchEvent(event);
+    };
+    const checkBehind = (yaw, label) => {
+      const offset = camera.position.clone().sub(avatar.position);
+      const direction = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+      assert.ok(Math.abs(avatar.rotation.y - yaw) < 1e-6, label + " · visible body");
+      assert.ok(offset.distanceTo(direction.clone().multiplyScalar(-4.8).setY(3.04)) < 1e-6, label + " · eye");
+      assert.ok(camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize().distanceTo(direction) < 1e-6, label + " · camera forward");
+    };
+    drag("pointermove", 300, 0);
+    await frame();
+    checkBehind(0, "hover does not steer");
+    drag("pointerdown", 20, 1);
+    assert.equal(document.documentElement.dataset.mouseSteering, "true");
+    drag("pointermove", 770, 1);
+    await frame();
+    checkBehind(-3, "sharp turn between server snapshots");
+    drag("pointerup", 770, 0);
+    assert.equal(document.documentElement.dataset.mouseSteering, undefined);
+    drag("pointermove", 140, 0);
+    controls.setHubMove("keyboard", 0, 1);
+    const forward = send(1050);
+    assert.ok(Math.abs(forward.x - Math.sin(-3)) < 1e-6 && Math.abs(forward.z - Math.cos(-3)) < 1e-6);
+    await frame();
+    checkBehind(-3, "release keeps the W bearing");
+    drag("pointerdown", 20, 1);
     ui.setState({ overlay: "phone" });
-    assert.equal(send(1050).yaw, undefined, "in-flight neutral packets cannot steer the relocated walker");
+    assert.equal(document.documentElement.dataset.mouseSteering, undefined, "phone immediately releases capture");
+    drag("pointermove", 550, 1);
+    assert.equal(send(1100).yaw, undefined, "in-flight neutral packets cannot steer the relocated walker");
     const feet = [7800, 42, -1350], yaw = Math.PI / 2;
     pose(2, feet, yaw);
     ui.setState({ overlay: null });
     controls.setHubMove("keyboard", 0, 1);
-    const motion = send(1100);
+    const motion = send(1150);
     assert.equal(motion.yaw, yaw, "input before the first rendered frame uses server facing");
     assert.equal(motion.x, 1);
     await frame();
