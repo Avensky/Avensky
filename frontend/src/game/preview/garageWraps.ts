@@ -9,9 +9,11 @@ export const STRIPES = [
 ] as const;
 export type WrapPreview = {id:string; style:number; ink:string; accent:string};
 
-const paintPattern = `
+// The paint and reflection hooks inject code into the same fragment main.
+// Scope preview temporaries so they cannot shadow the vehicle lighting.
+const paintPattern = `{
 float across = abs(avPanel.x);
-float side = abs(avPanel.y - .30);
+float avBeltDistance = abs(avPanel.y - .30);
 float nose = avPanel.z;
 float stripe = -1.0;
 if (avStyle == 1) {
@@ -25,7 +27,7 @@ if (avStyle == 1) {
 } else if (avStyle == 4 && avPanel.y < .17) {
   stripe = avPanel.y < .147 ? 0.0 : 1.0;
 } else if (avStyle == 5) {
-  if (abs(side - .019) < .006) stripe = avPanel.y < .30 ? 0.0 : 1.0;
+  if (abs(avBeltDistance - .019) < .006) stripe = avPanel.y < .30 ? 0.0 : 1.0;
 } else if (avStyle == 6) {
   float d = abs(nose - avPanel.y * .33 + .12);
   if (d < .085) stripe = d < .067 ? 0.0 : 1.0;
@@ -34,7 +36,7 @@ if (avStyle == 1) {
   if (abs(d) < .084) stripe = floor((d + .084) / .056) * .5;
 } else if (avStyle == 8 && avPanel.y < .38) {
   stripe = avPanel.y < .36 ? 0.0 : 1.0;
-} else if (avStyle == 9 && side < .075) {
+} else if (avStyle == 9 && avBeltDistance < .075) {
   stripe = mod(floor(nose * 48.0) + floor((avPanel.y - .225) * 20.0), 2.0);
 } else if (avStyle == 10) {
   float d = abs(abs(nose + .32 - avPanel.y * .12) - .047);
@@ -42,11 +44,11 @@ if (avStyle == 1) {
 } else if (avStyle == 11) {
   float d = abs(avPanel.y - .27 - .20 * nose);
   if (d < .10 * (.5 - nose)) stripe = d < .07 * (.5 - nose) ? 0.0 : 1.0;
-} else if (avStyle == 12 && side < .115) {
+} else if (avStyle == 12 && avBeltDistance < .115) {
   stripe = clamp((avPanel.y - .185) / .23, 0.0, 1.0);
 }
 if (stripe >= 0.0) diffuseColor.rgb = mix(avInk, avAccent, stripe);
-`;
+}`;
 
 // Use a single normalized body space across panel seams. Keep the placement on
 // the garage vehicle as its parent rotates. No UV or texture edits are needed.
@@ -108,7 +110,7 @@ export function bindGarageWrap(root: Object3D, id: string) {
       shader.fragmentShader = 'uniform int avStyle; uniform vec3 avInk, avAccent; varying vec3 avPanel;\n' +
         shader.fragmentShader.replace(slot, slot + '\n' + paintPattern);
     };
-    material.customProgramCacheKey = () => previous + '|garage-wrap-1';
+    material.customProgramCacheKey = () => previous + '|garage-wrap-2';
     material.needsUpdate = true;
     restore.push(()=>{
       material.onBeforeCompile = compile;

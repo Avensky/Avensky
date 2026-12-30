@@ -138,7 +138,7 @@ test('projected paint preserves material hooks, glass, trim and the source color
   body.onBeforeCompile(shader,{});
   assert.equal(shader.oldHook,true);
   assert.equal(glass.onBeforeCompile,glassHook);
-  assert.equal(body.customProgramCacheKey(),'garage|garage-wrap-1');
+  assert.equal(body.customProgramCacheKey(),'garage|garage-wrap-2');
   assert.match(shader.vertexShader,/avProject/);
   assert.match(shader.fragmentShader,/avInk/);
   assert.ok(shader.fragmentShader.indexOf("float across") > shader.fragmentShader.indexOf("<roughnessmap_fragment>"));

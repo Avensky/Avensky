@@ -2,10 +2,33 @@ import { printFrame, cropIndex } from "../src/vehicles/cosmetics/printCrop.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { BoxGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Texture, TextureLoader, Vector3 } from "three";
+import { BoxGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, ShaderLib, Texture, TextureLoader, Vector3 } from "three";
 import { excludesSideWrap, supportsGarageWraps, GARAGE_WRAPS, WRAP_FITS } from "../src/vehicles/cosmetics/garageStyles.ts";
 import { applyPanelPrint, mountGarageWrap, projectPanel } from "../src/vehicles/cosmetics/garageWrap.ts";
+import { prepareGaragePointLights } from "../src/game/preview/garagePointLights.ts";
+import { bindGarageWrap, STRIPES } from "../src/game/preview/garageWraps.ts";
 import { applyShowroomHighlights, applyShowroomPaint } from "../src/game/preview/garageVehiclePaint.ts";
+
+test("Camaro Two-tone belt and garage reflections share a physical shader without redeclaring side", () => {
+  const root = new Group();
+  const paint = new MeshPhysicalMaterial();
+  paint.name = "ext.001";
+  root.add(new Mesh(new BoxGeometry(2,1.4,4.8),paint));
+  const release = prepareGaragePointLights(root,"vehicle");
+  const lit = paint.onBeforeCompile;
+  const wrap = bindGarageWrap(root,"camaro");
+  assert.ok(wrap);
+  const shader = { ...ShaderLib.physical, uniforms:{} };
+  wrap.apply({id:"camaro",style:STRIPES.indexOf("Two-tone belt"),ink:"#ee5a16",accent:"#121a36"});
+  paint.onBeforeCompile(shader,{});
+  assert.equal(shader.uniforms.avStyle.value,8);
+  assert.match(shader.fragmentShader,/mix\(avInk, avAccent, stripe\)/);
+  assert.match(shader.fragmentShader,/shoulder \* side/);
+  assert.equal(shader.fragmentShader.match(/\bfloat\s+side\b/g)?.length,1);
+  wrap.dispose();
+  assert.equal(paint.onBeforeCompile,lit);
+  release();
+});
 
 test("all 32 prints and thumbnails are present with alpha and map to both sides of every fit", () => {
   assert.equal(new Set(GARAGE_WRAPS.map(w => w.id)).size, 32);
