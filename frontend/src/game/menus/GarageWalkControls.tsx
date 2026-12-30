@@ -70,8 +70,8 @@ export function GarageWalkControls() {
   };
   return <>
     <span className="garage-walk-hint">{device === "controller"
-      ? <><kbd>LS</kbd> Move · Click to run &nbsp; <kbd>RS</kbd> Look</>
-      : <><kbd>WASD</kbd> Walk &nbsp; <kbd>Shift</kbd> Run &nbsp; Drag to look</>}</span>
+      ? <><kbd>LS</kbd> Move · Click to run &nbsp; <kbd>RS</kbd> Turn</>
+      : <><kbd>WASD</kbd> Walk &nbsp; <kbd>Shift</kbd> Run &nbsp; Hold left mouse to turn</>}</span>
     <div className="garage-walk-pad" ref={pad} role="group" aria-label="Walk around the garage"
       onPointerDown={event => {
         if (contact.current !== null || event.button !== 0) return;

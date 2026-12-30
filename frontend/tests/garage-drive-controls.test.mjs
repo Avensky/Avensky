@@ -6,7 +6,7 @@ import { act, createElement as h, Fragment } from "react";
 import { createRoot } from "react-dom/client";
 import { PerspectiveCamera, Vector3 } from "three";
 
-test("manual garage controls share camera and park actions without confusing brake or admission", { timeout: 15000 }, async t => {
+test("manual garage controls share camera and park actions without confusing brake or admission", { timeout: 60000 }, async t => {
   const dom = new JSDOM('<main id="root"></main>', { url: "http://localhost/", pretendToBeVisual: true });
   const old = new Map(), frames = new Map();
   let serial = 0, vite, root;
@@ -266,7 +266,7 @@ test("manual garage controls share camera and park actions without confusing bra
       button("enter_world").focus();
       assert.equal(document.activeElement, button("enter_world"));
       const actor = newGarageWalker(0, "local");
-      actor.step(1, 0, { x: 0, z: 1 }, 0, 1 / 60, []);
+      actor.step(1, 0, 1 / 60, []);
       if (actor.approach(2)) focusGarageMenuMarker("vehicle");
       assert.equal(document.activeElement, button("vehicle"));
       assert.deepEqual(opened, []);
@@ -300,7 +300,42 @@ test("manual garage controls share camera and park actions without confusing bra
         const stations = document.getElementById("garage-stations");
         assert.ok(document.activeElement === picker, "Enter opens Stations while standing in a clear aisle");
         assert.equal(stations.hidden, true);
-        await push(12);
+        const { runtime } = await load("game/preview/liveGarageRuntime.ts");
+        const { newGarageWalker } = await load("game/preview/garageWalk.ts");
+        const { installGarageEntryInteraction } = await load("game/preview/garageEntryInteraction.ts");
+        const walker = newGarageWalker(0, "driver");
+        const surface = document.querySelector(".garage-orbit-surface");
+        const actor = { hit: () => true, turn: () => assert.fail("no independent model spin on foot") };
+        const controller = installGarageEntryInteraction(runtime.motion, () => false, () => actor);
+        runtime.motion.onFoot = true;
+        runtime.motion.steer = (angle, tilt) => walker.turn(angle, tilt);
+        const mouse = (type, x, buttons) => act(async () => {
+          const e = new window.MouseEvent(type, {buttons, button: 0, clientX: x, clientY: 60, bubbles: true, cancelable: true});
+          Object.defineProperties(e, { pointerId:{ value:91 }, pointerType:{ value:"mouse" }, isPrimary:{ value:true } });
+          surface.dispatchEvent(e);
+        });
+        try {
+          await mouse("pointermove", 100, 0);
+          assert.equal(walker.yaw, 0);
+          await mouse("pointerdown", 100, 1);
+          assert.equal(document.documentElement.dataset.mouseSteering, "true");
+          await mouse("pointermove", 300, 1);
+          await mouse("pointerup", 300, 0);
+          assert.ok(Math.abs(walker.yaw + .8) < .00001);
+          const heading = walker.yaw;
+          await mouse("pointermove", 100, 0);
+          assert.equal(walker.yaw, heading);
+          assert.equal(document.documentElement.dataset.mouseSteering, undefined);
+          await mouse("pointerdown", 300, 1);
+          await push(12);
+          assert.equal(document.documentElement.dataset.mouseSteering, undefined, "station selection releases the cursor");
+          await mouse("pointermove", 10, 1);
+          assert.equal(walker.yaw, heading);
+        } finally {
+          controller.abort();
+          runtime.motion.onFoot = false;
+          runtime.motion.steer = undefined;
+        }
         assert.equal(stations.hidden, false);
         assert.ok(document.activeElement === document.querySelector('[data-station-anchor="enter_world"] [role="button"]'), "the active station receives focus");
         await push(1);

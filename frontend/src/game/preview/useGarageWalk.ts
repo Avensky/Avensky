@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Vector3, type Group } from "three";
+import type { Group } from "three";
 import { usePersonalGarage } from "../../store/social/personalGarage";
 import { useUIStore } from "../../store/menus/uiStore";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
@@ -23,7 +23,7 @@ export function useGarageWalk(pivot: RefObject<Group | null>, walker?: GarageWal
   const lastCar = useRef({ x: 0, z: 0, yaw: 0, width: 0, length: 0 });
   const room = useMemo(() => ({
     obstacles: garageWalkObstacles(layout, garageParkingPose, garageParkingFootprint),
-    stations: garageWalkLandmarks(layout), forward: new Vector3(),
+    stations: garageWalkLandmarks(layout),
   }), [layout]);
 
   useLayoutEffect(() => {
@@ -39,16 +39,23 @@ export function useGarageWalk(pivot: RefObject<Group | null>, walker?: GarageWal
     actor.rotation.set(0, walker.yaw, 0);
     const motion = getGarageMotion();
     motion.onFoot = true;
+    motion.steer = (angle, tilt) => {
+      if (!actor.userData.actorAsset?.available) return;
+      walker.turn(angle, tilt);
+      invalidate();
+    };
     const release = bindWalker(invalidate, walker, () => !!actor.userData.actorAsset?.available);
     invalidate();
     return () => {
+      motion.cancelSteering?.();
+      motion.steer = undefined;
       motion.onFoot = false;
       release();
       walker.leaveRoom(useGarageParking.getState().driving);
     };
   }, [active, invalidate, pivot, room, walker]);
 
-  useFrame(({ camera }, delta) => {
+  useFrame((_, delta) => {
     const actor = pivot.current;
     if (!active || !walker || !actor) return;
     if (!actor.userData.actorAsset?.available) {
@@ -60,16 +67,14 @@ export function useGarageWalk(pivot: RefObject<Group | null>, walker?: GarageWal
     const changed = car.width !== garageParkingFootprint.width || car.length !== garageParkingFootprint.length ||
       car.x !== garageParkingPose.x || car.z !== garageParkingPose.z || car.yaw !== garageParkingPose.yaw;
     if (changed) Object.assign(car, garageParkingPose, garageParkingFootprint);
+    // Resolve a changed bay separately so a loading truck cannot add a
+    // phantom stride or swap the direction of the animation.
+    if (changed) advanceGarageWalk(walker, 0, 0, room.obstacles);
     if (Math.hypot(x, y) >= .01) {
-      const forward = camera.getWorldDirection(room.forward).setY(0).normalize();
-      walker.step(x, y, forward, getGarageMotion().yaw, delta, room.obstacles, walkSprinting());
-      if (walker.moving) actor.rotation.set(0, walker.yaw, 0);
+      walker.step(x, y, delta, room.obstacles, walkSprinting());
       invalidate();
-    } else {
-      walker.stop(actor.rotation.y);
-      // The car bounds can grow when a detailed asset finishes loading.
-      if (changed) advanceGarageWalk(walker, 0, 0, room.obstacles);
-    }
+    } else walker.stop();
+    actor.rotation.set(0, walker.yaw, 0);
     actor.position.set(walker.x, 0, walker.z);
     setGarageReach(nearbyGarageAction(walker, room.stations, garageParkingPose, garageParkingFootprint));
   }, -2);

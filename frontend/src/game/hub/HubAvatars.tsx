@@ -1,5 +1,6 @@
 import { LongbedDelivery } from "../../world/LongbedDelivery";
 import { createHubPullUp } from "./hubPullUp";
+import { hubSteeringYaw } from "./hubControls";
 import { hubPositionJump } from "./hubMovement";
 import { useHubAvatarLook } from "./useHubAvatarLook";
 import { useCallback, useMemo, useRef } from "react";
@@ -60,7 +61,7 @@ export function HubAvatar({ id, pose, appearance, look: authoredLook, gesture, d
     const yaw = root.current.rotation.y + Math.atan2(Math.sin(state.yaw - root.current.rotation.y), Math.cos(state.yaw - root.current.rotation.y)) * alpha;
     // A preparing presenter may have just followed a pitched/rolled vehicle.
     // Authoritative walking actors are upright, with yaw as their only angle.
-    root.current.rotation.set(0, yaw, 0);
+    root.current.rotation.set(0, pose ? yaw : hubSteeringYaw(state) ?? yaw, 0);
     lastFeet.current = state.feet;
   }, -20);
   return <group ref={root} name={`hub-avatar-${id}`}>

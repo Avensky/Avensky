@@ -176,14 +176,14 @@ test("third person persists across workshops, runs on command and dismounts besi
   const actor = roomWalker("driver-A"), car = initialGaragePose();
   const walls = garageWalkObstacles(GARAGE_WORKSHOP, car, pickup);
   actor.enterRoom(walls, car, pickup.width);
-  assert.equal(actor.following, true);
+  assert.equal(actor.yaw, Math.PI + .22);
   assert.equal(nearbyGarageAction(actor, garageWalkLandmarks(GARAGE_WORKSHOP), car, pickup), null);
   let available = false;
   const unbind = bindWalker(() => {}, actor, () => available);
   assert.equal(setWalkInput("stick", 1, 0), false, "unavailable rigs leave menu navigation active");
   available = true;
   assert.equal(setWalkInput("stick", 1, 0), true);
-  for (let i = 0; i < 60; i++) actor.step(0, -1, { x: 0, z: -1 }, 0, 1/60, walls, true);
+  for (let i = 0; i < 60; i++) actor.step(0, -1, 1/60, walls, true);
   assert.ok(actor.running && Math.abs(actor.distance - 3.55) < 1e-6);
   unbind();
   actor.leaveRoom(false);
@@ -232,15 +232,15 @@ test("angled panels allow tangential travel and thin props cannot be crossed", (
   assert.equal(advanceGarageWalk(p, NaN, 0, []), 0);
 });
 
-test("walking follows the view, respects the walls and only highlights each station on approach", async () => {
+test("forward follows the actor, respects the walls and only highlights each station on approach", async () => {
   const { garageMenuCamera } = await import("../src/game/preview/garageMenuCamera.ts");
   const { PerspectiveCamera, Vector3 } = await import("three");
   const walker = newGarageWalker(0, "local");
   const shot = garageMenuCamera("vehicle", undefined, walker);
-  assert.equal(shot.framingRevision, 0);
-  const forward = { x: 1, z: 0 };
-  for (let i = 0; i < 60; ++i) walker.step(0, -1, forward, .2, 1 / 60, []);
-  assert.ok(Math.abs(walker.x - 1.53) < .0001 && !walker.z);
+  assert.equal(shot.framingRevision, 1);
+  walker.turn(Math.PI / 2);
+  for (let i = 0; i < 60; ++i) walker.step(0, -1, 1 / 60, []);
+  assert.ok(Math.abs(walker.x - 1.53) < .0001 && Math.abs(walker.z) < 1e-8);
   assert.equal(shot.framingRevision, 1);
   for (const [width, height] of [[390, 844], [1280, 720]]) {
     const lens = new PerspectiveCamera();
@@ -254,7 +254,7 @@ test("walking follows the view, respects the walls and only highlights each stat
   assert.equal(walker.approach(1), false);
   assert.equal(walker.approach(-1), false);
   assert.equal(walker.approach(1), true);
-  for (let i = 0; i < 500; ++i) walker.step(0, -1, forward, .2, .05, []);
+  for (let i = 0; i < 500; ++i) walker.step(0, -1, .05, []);
   assert.equal(walker.moving, false);
   assert.ok(walker.x < GARAGE_FLOOR_BOUNDS.maxX);
   const distance = walker.distance;
@@ -269,12 +269,41 @@ test("reopening the garage preserves the chosen camera angle even beside a wall"
   actor.x = GARAGE_FLOOR_BOUNDS.maxX - .28;
   const shot = garageMenuCamera("enter_world", undefined, actor);
   shot.frame(lens, 1380, 780);
-  shot.orbit(lens, -.51, .27);
+  actor.turn(.51, .27);
+  shot.orbit(lens, 0, 0);
   const forward = lens.getWorldDirection(new Vector3()).setY(0).normalize();
   assert.ok(Math.abs(forward.x + Math.sin(.73)) < 1e-6);
   const position = lens.position.clone();
   garageMenuCamera("enter_world", undefined, actor).frame(lens, 1380, 780);
   assert.ok(lens.position.distanceTo(position) < 1e-6);
+});
+
+test("third person faces the same way standing, backing up, sidestepping and steering through the yaw seam", async () => {
+  const { garageMenuCamera } = await import("../src/game/preview/garageMenuCamera.ts");
+  const { PerspectiveCamera, Vector3 } = await import("three");
+  const actor = newGarageWalker(0, "third-person");
+  const shot = garageMenuCamera("enter_world", undefined, actor);
+  const eye = new PerspectiveCamera(), look = new Vector3();
+  shot.frame(eye, 1365, 768);
+  for (const angle of [0, -Math.PI/2, -1.58, .12, 2.5, -3.1]) {
+    actor.turn(angle);
+    const yaw = actor.yaw;
+    for (const [x,y] of [[0,0],[0,-1],[1,0],[-1,0],[0,1],[1,-1]]) {
+      const before = new Vector3(actor.x, 0, actor.z);
+      actor.step(x, y, 1/60, []);
+      // Residual menu orbit and pitch must never become a second steering input.
+      shot.orbit(eye, .62, .3);
+      eye.getWorldDirection(look).setY(0).normalize();
+      assert.ok(look.dot(new Vector3(Math.sin(yaw),0,Math.cos(yaw))) > .99999);
+      assert.equal(actor.yaw,yaw);
+      if (x || y) {
+        const motion = new Vector3(actor.x,0,actor.z).sub(before).normalize();
+        assert.ok(Math.abs(motion.dot(look) + y / Math.hypot(x,y)) < 1e-7);
+        assert.ok(Math.abs(actor.forward + y / Math.hypot(x,y)) < 1e-7);
+        assert.ok(Math.abs(actor.right - x / Math.hypot(x,y)) < 1e-7);
+      } else assert.equal(actor.moving,false);
+    }
+  }
 });
 
 test("both walking rigs follow ground distance and return to idle without advancing at a wall", async () => {

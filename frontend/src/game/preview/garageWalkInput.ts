@@ -30,7 +30,7 @@ export function setGarageReach(next?: GarageReach) {
 export function roomWalker(owner: string): GarageWalker {
   if (parkedWalker?.owner === owner) return parkedWalker;
   const walker = newGarageWalker(Math.PI + .22, owner);
-  return Object.assign(walker, { x: -.7, z: 3.65, heading: .22, following: true });
+  return Object.assign(walker, { x: -.7, z: 3.65 });
 }
 let binding: { redraw: () => void; ready: () => boolean } | undefined;
 
