@@ -1,6 +1,6 @@
 import { inflateSync } from "fflate";
 
-// Only used for build-time literals in the two measured staging catalogs.
+// Only used for build-time staging catalog and surface literals.
 // Decode the original JSON once on module load, before building the indexes.
 export function unpackCatalog(encoded: string): unknown {
   const raw = atob(encoded);

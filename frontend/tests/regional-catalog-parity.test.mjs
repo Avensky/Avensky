@@ -43,3 +43,32 @@ test("measured catalog fingerprints survive Vite dev and both staging and produc
     assert.deepEqual(observed.canonical, canonical(), "every f32 catalog token matches the source, including halfway values");
   }
 });
+
+test("Palm staging surfaces reproduce every native coordinate in a smaller client bundle", async t => {
+  const names = ["palmRainbow", "palmMain", "palmWalks", "palmLoop", "palmWest", "palmNorth", "palmMedians",
+    "palmStreets", "palmCrossing", "palmCycle", "bajaTrail"];
+  const expected = await Promise.all(names.map(async name =>
+    (await import("../../avenlab-server/src/world/" + name + ".json", { with: { type: "json" } })).default));
+  const entry = "virtual:palm-surface-parity";
+  const source = names.map(name =>
+    `import ${name} from "../../avenlab-server/src/world/${name}.json";`).join("\n")
+    + "\nglobalThis.palmSurfaces = [" + names.join(",") + "];";
+  async function bundle(mode) {
+    const result = await build({ mode, configFile: false, logLevel: "error",
+      plugins: [exactRegionalCatalogs(), {
+        name: "palm-parity-entry",
+        resolveId: id => id === entry ? new URL("./palm-parity-entry.js", import.meta.url).pathname : undefined,
+        load: id => id.endsWith("/palm-parity-entry.js") ? source : undefined,
+      }],
+      build: { write: false, minify: true, rollupOptions: { input: entry, output: { format: "iife" } } } });
+    return [result].flat().flatMap(r => r.output).find(chunk => chunk.type === "chunk" && chunk.isEntry).code;
+  }
+  const original = await bundle("production");
+  const packed = await bundle("staging");
+  const context = { TextDecoder, atob };
+  runInNewContext(packed, context);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.palmSurfaces)), expected);
+  const saved = Buffer.byteLength(original) - Buffer.byteLength(packed);
+  t.diagnostic("Staging Palm bundle saved " + saved + " bytes before transport compression");
+  assert.ok(saved > 500000);
+});
