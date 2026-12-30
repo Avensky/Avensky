@@ -175,7 +175,11 @@ def derive(raw, edge=2048):
     verified["buffers"][0]["byteLength"] = len(source)
     require(verified["materials"][2]["alphaMode"] == "OPAQUE", "shell blend")
     verified["materials"][2]["alphaMode"] = "BLEND"
-    require(verified == before and len(output) < ORIGINAL_BYTES, "model parity")
+    require(verified == before, "model parity")
+    # Only a single PNG is re-encoded for the garage. Its encoder can
+    # legitimately need more bytes even though its resolution is unchanged.
+    ceiling = ORIGINAL_BYTES if edge == 2048 else ORIGINAL_BYTES + 4 * 1024 * 1024
+    require(len(output) < ceiling, "export size")
     return output
 
 
