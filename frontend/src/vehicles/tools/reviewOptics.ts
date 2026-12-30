@@ -1,4 +1,4 @@
-import { Mesh, MeshStandardMaterial } from "three";
+import { FrontSide, Mesh, MeshStandardMaterial } from "three";
 import { clearLamp } from "./fleetFinish.ts";
 
 // Match individual draws. Several exports share a glass material across
@@ -25,9 +25,35 @@ export function reviewOptic(id: string, mesh: Mesh) {
         strip.emissiveIntensity = .35;
         return strip;
       }
-      cover = matches("White Glass", 796, 4752) || matches("Brake Light Glass", 1844, 11040);
+      // The STI lenses are closed solids. Drawing the inner wall as well
+      // doubles the pale reflection and stacks four layers over the brakes.
+      if (matches("White Glass", 796, 4752) || matches("Brake Light Glass", 1844, 11040) ||
+          matches("Brake Light Glass", 352, 528)) {
+        const lens = new MeshStandardMaterial({ name: m.name });
+        clearLamp(lens);
+        lens.side = FrontSide;
+        lens.opacity = .055;
+        lens.roughness = .065;
+        lens.userData.opticalCover = true;
+        return lens;
+      }
+      // The C-shaped stop and reverse optics sit in front of this backing.
+      // Opacity here prevents the trunk showing through the reflector.
+      if (matches("Rear light lens", 836, 4992)) {
+        const backing = new MeshStandardMaterial({ name: m.name, side: FrontSide,
+          color: 0x760b0d, roughness: .20, metalness: .30 });
+        backing.userData.opticalInsert = true;
+        return backing;
+      }
+      if (matches("Front Light Backdrop", 2860, 16896)) {
+        // Only the two circular projector bowls, never the black housing.
+        const reflector = new MeshStandardMaterial({ name: m.name, color: 0x9caebe,
+          roughness: .18, metalness: .78, side: m.side });
+        reflector.userData.opticalInsert = true;
+        return reflector;
+      }
       insert = matches("Light Bulb", 140, 576) || matches("Bright Lights", 308, 1824) ||
-        matches("Bright Lights.001", 812, 3072);
+        matches("Bright Lights.001", 812, 3072) || matches("Rear Window Lights.001", 5576, 24576);
       break;
     case "review-granvia-hybrid":
       cover = matches("glass_light", 2238, 4584) || matches("glass_light", 3245, 6546) ||
@@ -48,6 +74,15 @@ export function reviewOptic(id: string, mesh: Mesh) {
   if (insert) {
     const diode = m.clone();
     diode.emissiveIntensity = 0;
+    if (id === "review-wrx-sti-sti") {
+      // Neutral reflectors retain structure when the separate road light
+      // overlay is off. The service brake overlay controls illumination.
+      const rear = m.name === "Bright Lights.001" || m.name === "Rear Window Lights.001";
+      const projector = m.name === "Light Bulb";
+      diode.color.set(rear ? 0x991213 : projector ? 0x486688 : 0x84929f);
+      diode.roughness = projector ? .1 : .23;
+      diode.metalness = rear ? .22 : .62;
+    }
     diode.userData.opticalInsert = true;
     return diode;
   }

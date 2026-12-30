@@ -25,6 +25,7 @@ const miataRight: Part = ["RLA_miata_brakelight", 622, 1644, 4, -.670, -.340, .5
 
 const truenoBrakes: Part = ["AE86:MI_Light1", 726, 2820, 4, -.722, .722, .648, .778, -2.100, -1.959];
 const torreyCover: Part = ["Light_glass", 1923, 6858, 1, -.93508, .86687, .58210, .86340, -2.18045, 2.15343];
+const wrxStop: Part = ["Brake Light Glass", 352, 528, 4, -.09150, .09772, 1.25370, 1.29533, -1.71291, -1.70801];
 const c8Brakes: Part = ["Brake Lights", 108, 294, 4, -.802, .802, .742, .871, -2.164, -1.933];
 
 const parts = new Map<string, Part[]>([
@@ -43,6 +44,7 @@ const parts = new Map<string, Part[]>([
   ["review-wrx-sti-sti", [
     ["Light Bulb", 140, 576, 1, -.7533, .7603, .7279, .7822, 2.0404, 2.0438],
     ["Bright Lights.001", 812, 3072, 4, -.6712, .6813, .9614, 1.0973, -2.2257, -2.1454],
+    wrxStop,
   ]],
   ["review-granvia-hybrid", [
     ["Light_Mat", 601, 1128, 1, -.8184, .8184, .9204, .9703, 2.0306, 2.0451],
@@ -138,6 +140,24 @@ function lampPlan(id: string, root: Object3D) {
   return parts.get(id);
 }
 
+// The STI's four high bulbs protrude up to 3.22 mm from their cover.
+// Reuse only the 64 rear-facing cap triangles instead of the 8,192 bulb
+// triangles. Skip this optional signal if its layout changes.
+function wrxCap(mesh: Mesh, transform: Matrix4) {
+  const p = mesh.geometry.getAttribute("position"), index = mesh.geometry.index!;
+  const a = new Vector3(), b = new Vector3(), c = new Vector3();
+  const ids: number[] = [];
+  for (let i = 192; i < 384; i += 3) {
+    const x = index.getX(i), y = index.getX(i+1), z = index.getX(i+2);
+    a.fromBufferAttribute(p, x).applyMatrix4(transform);
+    b.fromBufferAttribute(p, y).applyMatrix4(transform);
+    c.fromBufferAttribute(p, z).applyMatrix4(transform);
+    if (!((b.x-a.x)*(c.y-a.y) - (c.x-a.x)*(b.y-a.y) < -1e-6)) return;
+    ids.push(x, y, z);
+  }
+  return ids;
+}
+
 /** Owns only the overlay. The GLTF scene, materials and geometry stay shared. */
 export function measureReviewLamps(id: string, root: Object3D) {
   const plan = lampPlan(id, root);
@@ -167,16 +187,20 @@ export function measureReviewLamps(id: string, root: Object3D) {
       found.get(part)!.push(mesh);
     }
   });
-  if (plan.some(part => found.get(part)?.length !== 1)) return;
+  if (plan.some(part => part !== wrxStop && found.get(part)?.length !== 1)) return;
 
   const xyz: number[] = [], roles: number[] = [], indices: number[] = [];
   let headlights = 0, brakes = 0;
   for (const part of plan) {
+    // A missing auxiliary stop must never disable the primary lamps.
+    if (part === wrxStop && found.get(part)?.length !== 1) continue;
     const mesh = found.get(part)![0], role = part[3];
     const position = mesh.geometry.getAttribute("position");
     matrix.multiplyMatrices(local, mesh.matrixWorld);
     const selected = part === sportCover ? sportProjectors(mesh.geometry, matrix) :
-      part === torreyCover ? torreyProjectors(mesh.geometry) : undefined;
+      part === torreyCover ? torreyProjectors(mesh.geometry) :
+      part === wrxStop ? wrxCap(mesh, matrix) : undefined;
+    if (part === wrxStop && !selected) continue;
     if ((part === sportCover || part === torreyCover) && !selected) return;
     // A selection already lists vertex IDs in triangle order.
     const index = selected ? null : mesh.geometry.index;
@@ -188,13 +212,13 @@ export function measureReviewLamps(id: string, root: Object3D) {
       if (part === torreyCover && !(x > (i < 444 ? .626 : -.782) && x < (i < 444 ? .714 : -.694) &&
           y > .629 && y < .682 && z > 1.853 && z < 1.894)) return;
       const high = part === c8Brakes && i < 24;
-      if (!Number.isFinite(x + y + z) || (high ?
-          Math.abs(x) > .283 || y < .847 || y > .874 || z > -2.122 : Math.abs(x) < .2)) return;
+      if (!Number.isFinite(x + y + z) || (part !== wrxStop && (high ?
+          Math.abs(x) > .283 || y < .847 || y > .874 || z > -2.122 : Math.abs(x) < .2))) return;
       const key = x + "," + y + "," + z;
       if (!welded.has(key)) {
         welded.set(key, roles.length);
-        xyz.push(x, y, z);
-        roles.push(high ? 5 : role);
+        xyz.push(x, y, part === wrxStop ? z - .004 : z);
+        roles.push(high || part === wrxStop ? 5 : role);
       }
       remap.push(welded.get(key)!);
     }
@@ -219,8 +243,13 @@ export function measureReviewLamps(id: string, root: Object3D) {
       const c = remap[index?.getX(i + 2) ?? i + 2];
       if (a === undefined || b === undefined || c === undefined) return;
       const x = xyz[a * 3], y = xyz[a * 3 + 1];
-      // The C8 high stop is the first isolated island. Only this strip may
-      // span the centerline. Keep it off when just the running lights are on.
+      if (part === wrxStop) {
+        indices.push(a, b, c);
+        used++;
+        continue;
+      }
+      // The C8 high stop is the first isolated island. Keep both high
+      // stops off when just the running lights are on.
       if (part === c8Brakes) {
         const high = i < 66;
         if ((roles[a] === 5) !== high || (roles[b] === 5) !== high || (roles[c] === 5) !== high) return;
@@ -238,7 +267,7 @@ export function measureReviewLamps(id: string, root: Object3D) {
     }
     if ((annulus && used !== 156) || (trueno && used !== 408) ||
         (part === torreyCover && used !== 296)) return;
-    if (sides !== ((part[4] < 0 ? 1 : 0) | (part[5] > 0 ? 2 : 0))) return;
+    if (part === wrxStop ? used !== 64 : sides !== ((part[4] < 0 ? 1 : 0) | (part[5] > 0 ? 2 : 0))) return;
     if (role === 1) headlights += used;
     else brakes += used;
   }
