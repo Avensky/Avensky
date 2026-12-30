@@ -189,6 +189,7 @@ jobs:
           }
           check_routes regional_palm_connector_drive_ saturnSouth saturnNorth donaxEast coronadoWest flyoverLeft flyoverRight southRamp
           check_routes regional_palm_avenue_drive_ avenue-west avenue-east
+          check_routes regional_palm_parking_drive station-parking
           status=0
           cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_palm_exit_drive -- --ignored --nocapture >"$log" 2>&1 || status=$?
           # On failure keep the same strict output filter. Never upload or dump the raw log.

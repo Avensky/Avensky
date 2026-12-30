@@ -202,6 +202,21 @@ The cameras require the normal Point Loma installation with the server's
 the seven marked pedestrian crossings and the ramp off the north sidewalk.
 The west leg at Harris has no pedestrian crossing.
 
+Follow the owner's westbound sequence from [the parking turn](https://staging.avensky.com/?ib-loop-check#palm-parking)
+past [the gates](https://staging.avensky.com/?ib-loop-check#palm-gates)
+to [the shared center lane](https://staging.avensky.com/?ib-loop-check#palm-centerlane).
+The June views show a two-way station entrance, curbside bus shelter,
+curved islands at the tracks and paint between Hollister and I-5 North.
+Keep the raised freeway divider west of that signal. The opening radii,
+island offsets, two parking aisles and 28 stalls are playable estimates.
+The parking drive checks the westbound right turn and first aisle in a
+stock BRZ. This does not test a booked parking space or trolley boarding.
+
+Check all four rail heads across both walks and pan along the platform.
+The rail bed supplies a height limit for scenery even before survey cells
+arrive. Run the regional-palm-relief, regional-palm-rail-bed and
+regional-palm-station-parking tests alongside the station tests below.
+
 The [FRA crossing inventory for 662042N](https://safetydata.fra.dot.gov/OfficeofSafety/PublicSite/Crossing/Crossing.aspx?phasetype=C&rpttype=I&txtcrossingnum=662042N)
 places the track crossing at 32.583822, −117.083800. The [city's mobility
 study](https://www.sandiego.gov/sites/default/files/2024-08/dsd_appendix-d-local-mobility-analysis.pdf#page=25)
