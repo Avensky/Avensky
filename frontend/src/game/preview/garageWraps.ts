@@ -50,6 +50,16 @@ if (avStyle == 1) {
 if (stripe >= 0.0) diffuseColor.rgb = mix(avInk, avAccent, stripe);
 }`;
 
+// Three can reuse a compiled stripe program without calling onBeforeCompile
+// when the menu reopens. Keep the same uniform objects for this prepared car.
+function stripeUniforms() {
+  return {
+    avProject:{value:new Matrix4()}, avStyle:{value:0},
+    avInk:{value:new Color()}, avAccent:{value:new Color()},
+  };
+}
+const byVehicle = new WeakMap<Object3D,ReturnType<typeof stripeUniforms>>();
+
 // Use a single normalized body space across panel seams. Keep the placement on
 // the garage vehicle as its parent rotates. No UV or texture edits are needed.
 export function bindGarageWrap(root: Object3D, id: string) {
@@ -82,11 +92,9 @@ export function bindGarageWrap(root: Object3D, id: string) {
   const normalize = new Matrix4().makeScale(1/size.x, 1/size.y, 1/size.z)
     .multiply(new Matrix4().makeTranslation(-center.x, -bounds.min.y, -center.z));
   if (size.x > size.z) normalize.premultiply(new Matrix4().makeRotationY(Math.PI/2));
-  const projection = new Matrix4();
-  const uniforms = {
-    avProject:{value:projection}, avStyle:{value:0},
-    avInk:{value:new Color()}, avAccent:{value:new Color()},
-  };
+  const uniforms = byVehicle.get(root) ?? stripeUniforms();
+  byVehicle.set(root,uniforms);
+  const projection = uniforms.avProject.value;
   const restore: Array<()=>void> = [];
   for (const material of surfaces) {
     const compile = material.onBeforeCompile, key = material.customProgramCacheKey;
@@ -121,11 +129,16 @@ export function bindGarageWrap(root: Object3D, id: string) {
   }
   return {
     apply(w: WrapPreview) {
+      if (!restore.length) return;
       uniforms.avStyle.value = w.id===id && Number.isInteger(w.style) &&
         w.style>0 && w.style<STRIPES.length ? w.style : 0;
       uniforms.avInk.value.set(w.ink);
       uniforms.avAccent.value.set(w.accent);
     },
-    dispose() { restore.splice(0).forEach(release=>release()); },
+    dispose() {
+      if (!restore.length) return;
+      uniforms.avStyle.value = 0;
+      restore.splice(0).forEach(release=>release());
+    },
   };
 }

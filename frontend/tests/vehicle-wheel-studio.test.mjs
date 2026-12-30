@@ -161,6 +161,46 @@ test('projected paint preserves material hooks, glass, trim and the source color
   assert.equal(body.onBeforeRender,render);
 });
 
+test('reopening Stripes updates the cached shader, inks and projection on just the selected car',()=>{
+  const car = () => new Mesh(new BoxGeometry(2,1,4), named('ext.001'));
+  const first = car(), other = car();
+  const compile = mesh => {
+    const shader = {vertexShader:'#include <project_vertex>',fragmentShader:'#include <color_fragment>',uniforms:{}};
+    mesh.material.onBeforeCompile(shader,{});
+    return shader.uniforms;
+  };
+  const request = (style, ink='#ee5a16', accent='#121a36') => ({id:'camaro',style,ink,accent});
+  const old = bindGarageWrap(first,'camaro'), independent = bindGarageWrap(other,'camaro');
+  const cached = compile(first), second = compile(other), key = first.material.customProgramCacheKey();
+  old.apply(request(12));
+  independent.apply(request(6));
+  assert.equal(cached.avStyle.value,12);
+  old.dispose();
+  for (const style of [1,2,8,1]) {
+    const next = bindGarageWrap(first,'camaro');
+    // Three reuses this program without running onBeforeCompile again.
+    assert.equal(first.material.customProgramCacheKey(),key);
+    next.apply(request(style,'#bc0321','#348afe'));
+    old.apply(request(12));
+    old.dispose();
+    first.rotation.y += .36;
+    first.position.x += 2;
+    first.updateMatrixWorld(true);
+    first.material.onBeforeRender();
+    assert.equal(cached.avStyle.value,style);
+    assert.equal(cached.avInk.value.getHexString(),'bc0321');
+    assert.equal(cached.avAccent.value.getHexString(),'348afe');
+    const local = cached.avProject.value.clone().multiply(first.matrixWorld);
+    assert.ok(Math.abs(local.elements[0]-.5)<1e-6 && Math.abs(local.elements[12])<1e-6);
+    next.dispose();
+    assert.equal(cached.avStyle.value,0);
+    assert.equal(second.avStyle.value,6);
+    assert.equal(second.avInk.value.getHexString(),'ee5a16');
+  }
+  independent.dispose();
+  for (const mesh of [first,other]) { mesh.material.dispose(); mesh.geometry.dispose(); }
+});
+
 test('equipped axles survive save and reconnect, without leaking into another car or account', async () => {
   const {heroAppearanceForSave, useHeroLoadouts} = await import('../src/vehicles/cosmetics/heroLoadouts.ts');
   const wheels = editWheels(initialWheels('brz'),'rear',{rim:'steel',tireWidth:120,wall:'red'});
