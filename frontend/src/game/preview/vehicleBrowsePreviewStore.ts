@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { usePreviewZoom } from "./previewZoomStore.ts";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 import type { VehicleModelId } from "../../vehicles/tools/vehicleModelPaths";
 
@@ -16,6 +17,12 @@ export const useVehicleBrowsePreview = create<{
   fleetVehicle: StagingTestVehicle | null;
   fleetPhase: "card" | "loading" | "ready" | "failed";
 }>(() => ({ inspecting: false, customizing: false, inspectionView:"Exterior", catalogLeft:false, resetView: 0, detailFailure: null, visibleVehicle: null, fleetVehicle: null, fleetIllustration: false, fleetPhase: "card", busPassengerStanding: true }));
+
+/** Reset the orbit, turntable and zoom together, even when the view name is unchanged. */
+export function selectVehicleView(inspectionView: ReturnType<typeof useVehicleBrowsePreview.getState>["inspectionView"]) {
+  usePreviewZoom.setState({level:0});
+  useVehicleBrowsePreview.setState(state => ({inspectionView, resetView:state.resetView + 1}));
+}
 
 export function settleFleetPreview(vehicle: StagingTestVehicle, phase: "ready" | "failed") {
   useVehicleBrowsePreview.setState(state =>
