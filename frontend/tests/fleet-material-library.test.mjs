@@ -1,3 +1,4 @@
+import "./sierra-surfaces.test.mjs";
 import "./baja-panels.test.mjs";
 import "./baja-surfaces.test.mjs";
 import "./baja-wheels.test.mjs";
@@ -195,3 +196,20 @@ test("TRD Pro headlight inserts and covers keep grille, markers and cabin materi
   assert.equal(cover.material, poly);
 });
 
+
+test("STI badges keep their printed image without the duplicate normal map", () => {
+  const root = new Group(), material = new MeshStandardMaterial({ name: "Emblem", map: new Texture(), normalMap: new Texture() });
+  for (const [name, count, indices] of [["Front_Logo", 1385, 6912], ["Rear_Logo", 1334, 7104], ["Other", 1385, 6912]]) {
+    const geometry = new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(3 * count), 3));
+    geometry.setIndex(new BufferAttribute(new Uint16Array(indices), 1));
+    root.add(Object.assign(new Mesh(geometry, material), { name }));
+  }
+  const release = prepareTrialSurfaces("review-wrx-sti-sti", root);
+  for (const mesh of root.children.slice(0, 2)) {
+    assert.equal(mesh.material.map, material.map);
+    assert.equal(mesh.material.normalMap, null);
+  }
+  assert.equal(root.children[2].material, material);
+  release();
+  assert.ok(material.normalMap && root.children.every(mesh => mesh.material === material));
+});

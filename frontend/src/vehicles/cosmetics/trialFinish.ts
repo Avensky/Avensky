@@ -1,3 +1,4 @@
+import { sierraPaint } from "../tools/sierraSurfaces.ts";
 import { Mesh, MeshStandardMaterial, type Object3D } from "three";
 
 export const finishes = {Gloss:[.21,.2], Metallic:[.29,.67], Satin:[.52,.25], Matte:[.82,.05]};
@@ -22,6 +23,7 @@ export function applyTrialPaint(root:Object3D,id:string,style:TrialStyle) {
   const copies=new Map<MeshStandardMaterial,MeshStandardMaterial>();
   const original=new Map<Mesh,MeshStandardMaterial>();
   const match=shells[id]??body;
+  const restoreTrim: Array<() => void> = [];
   root.traverse(mesh=>{
     if (!(mesh instanceof Mesh)) return;
     const source=mesh.material;
@@ -40,11 +42,14 @@ export function applyTrialPaint(root:Object3D,id:string,style:TrialStyle) {
       coat.roughnessMap=null;
       copies.set(source,coat);
     }
+    const release = id === "review-sierra-2500-hd-double-cab" ? sierraPaint(mesh, coat) : undefined;
+    if (release) { restoreTrim.push(release); return; }
     original.set(mesh,source);
     mesh.material=coat;
   });
   return ()=>{
     original.forEach((material,mesh)=>{mesh.material=material;});
+    for (const release of restoreTrim.splice(0)) release();
     copies.forEach(material=>material.dispose());
   };
 }
