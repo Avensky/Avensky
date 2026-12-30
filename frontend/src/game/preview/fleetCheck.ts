@@ -6,18 +6,40 @@ import { applyTrialPaint, finishes } from "../../vehicles/cosmetics/trialFinish.
 import { normalizedWheels } from "../../vehicles/tools/normalizedWheels.ts";
 import { splitRoadWheels } from "../../vehicles/tools/packedRoadWheels.ts";
 import { prepareTrialSurfaces } from "../../vehicles/tools/trialSurfaces.ts";
-import { roadMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
+import { roadMetadata, workshopMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
 import { bayFrame, trialDisplayScale } from "./workshopFraming.ts";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "./windowTones.ts";
 import centers from "./roadCenters.json" with {type:"json"};
 
+// Check the resulting draws on a decoded model. A changed export can
+// safely decline an edit in the garage, but must surface here for review.
+function checkPickupTrim(root: Group, sparePair: boolean) {
+  let letters=0, panel=0, centers=0, gate=0;
+  root.traverse(mesh=>{
+    if (!(mesh instanceof Mesh) || Array.isArray(mesh.material)) return;
+    const name=mesh.material.name, g=mesh.geometry;
+    const count=g.getAttribute("position")?.count, indices=g.index?.count;
+    if (name==="Red Detail" && count===414 && indices===1104 &&
+        g.drawRange.start===852 && g.drawRange.count===252) centers++;
+    if (!mesh.visible && (name==="Plastic_Black_R0.6_" && count===1414 && indices===5412 ||
+        name==="Metal_Chrome_R0.0_" && count===5312 && indices===30600)) letters++;
+    if (mesh.visible && name==="Matte_DarkBlack" && count===258 && indices===870) panel++;
+    if (mesh.visible && count===2741 && indices===2328) gate++;
+  });
+  if (letters!==2 || !panel) throw Error("Pickup grille mismatch");
+  if (centers!==(sparePair?6:4)) throw Error("Pickup hub trim mismatch");
+  if (gate!==1) throw Error("Pickup tailgate mismatch");
+}
+
 // Destructive rigging check. Call only on a freshly loaded diagnostic model.
 export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
-  const row=roadMetadata.get(vehicle.id);
+  const pickup=workshopMetadata.get(vehicle.id);
+  const row=pickup ?? roadMetadata.get(vehicle.id);
   if (!row || row.index<0) throw Error("Missing portrait slot");
   const trophy=isTrophyTruck(vehicle.id,root);
   if (bajaDetail(vehicle) && !trophy) throw Error("Missing No. 27 hierarchy");
-  const center=trophy ? trophyFit.center : (centers as Record<string,number[]>)[row.sha256];
+  const center=pickup ? [0, pickup.dimensions[1]/2 - .001386, pickup.id === "review-tacoma-baja-sprint" ? .081209 : .015221]
+    : trophy ? trophyFit.center : (centers as Record<string,number[]>)[row.sha256];
   const bounds=new Box3().setFromObject(root,true);
   const size=bounds.getSize(new Vector3());
   if (!center || size.distanceTo(new Vector3().fromArray(trophy ? trophyFit.dimensions : row.dimensions))>.003 ||
@@ -37,6 +59,8 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
     throw Error("No. 27 spare tire placement");
   const release=prepareTrialSurfaces(row.id,root);
   try {
+    if (pickup || trophy || row.id==="review-tacoma-trd-pro-2024")
+      checkPickupTrim(root,trophy || row.id==="review-tacoma-baja-sprint");
     checkTruenoCabin(root,row.id);
     const original=new Map<Mesh,Mesh["material"]>();
     let windows=0, opticalCovers=0, flake=0, roof=0;
@@ -71,7 +95,7 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
         const changed=[...original].filter(([m,v])=>m.material!==v);
         if(!changed.length)throw Error("No paintable panels");
         paintedParts=changed.length;
-        if(trophy && changed.length!==15)throw Error("No. 27 paint coverage");
+        if((pickup || trophy) && changed.length!==15)throw Error("Pickup paint coverage");
         if(row.id==="review-model-3-standard-source" && (changed.length!==9 ||
           changed.some(([m])=>Array.isArray(m.material) || m.material.vertexColors)))throw Error("Model 3 shell coverage");
       } finally { reset(); }

@@ -2,14 +2,15 @@ import {ae86Edition} from "../../vehicles/ae86Installed";
 import {bajaDetail} from "../../vehicles/tacomaBaja";
 import {useEffect,useRef,useState} from "react";
 import {assetAvailable,assetReleaseId,assetUrl} from "../../assets/runtimeAssets";
-import {normalizedRoad,roadMetadata} from "../../vehicles/stagingTestVehicles";
+import {normalizedRoad,roadMetadata,workshopMetadata,workshopTrucks} from "../../vehicles/stagingTestVehicles";
 import {loadTrialPreview} from "./loadTrialPreview";
 import {disposeVehicleAsset} from "./disposeVehicleAsset";
 import {checkRoadModel} from "./fleetCheck";
 
 export default function FleetCheckPage(){
   const id=new URLSearchParams(location.search).get("fleet-check");
-  const vehicles=normalizedRoad.filter(v=>!ae86Edition(v.id) && (!id || v.id===id));
+  const vehicles=id==="work-pickups" ? workshopTrucks
+    : [...normalizedRoad,...workshopTrucks].filter(v=>!ae86Edition(v.id) && (!id || v.id===id));
   const controller=useRef<AbortController|null>(null);
   const [results,setResults]=useState<{label:string;error?:string;time:number;report?:ReturnType<typeof checkRoadModel>}[]>([]);
   const [status,setStatus]=useState("Ready");
@@ -23,13 +24,16 @@ export default function FleetCheckPage(){
     setRunning(true);setResults([]);
     try{
       try {
-      const image=new Image();
-      image.src=assetUrl("/textures/vehicles/normalized-portraits.webp");
-      await image.decode();
-      if(image.naturalWidth!==2304||image.naturalHeight!==1575)throw Error("Portrait sheet dimensions");
-      setAtlas("Verified");
+        const sheets = new Set(vehicles.map(v=>workshopMetadata.has(v.id)));
+        for (const truck of sheets) {
+          const image=new Image();
+          image.src=assetUrl(truck ? "/textures/vehicles/workshop-trucks.webp" : "/textures/vehicles/normalized-portraits.webp");
+          await image.decode();
+          if(image.naturalWidth!==(truck?1280:2304)||image.naturalHeight!==(truck?150:1575))throw Error("Portrait sheet dimensions");
+        }
+        if(sheets.size) setAtlas("Verified");
       } catch(e){setAtlas(String(e));}
-      const slots=new Set<number>();
+      const slots=new Set<string>();
       for(const vehicle of vehicles){
         if(task.signal.aborted)break;
         setStatus(vehicle.label);
@@ -37,9 +41,11 @@ export default function FleetCheckPage(){
         let error:string|undefined;
         let report:ReturnType<typeof checkRoadModel>|undefined;
         try{
-          const row=roadMetadata.get(vehicle.id)!;
-          if(!assetAvailable(vehicle.url)||slots.has(row.index)||row.index>=42)throw Error("Missing model or duplicate portrait");
-          slots.add(row.index);
+          const pickup=workshopMetadata.get(vehicle.id);
+          const row=pickup ?? roadMetadata.get(vehicle.id)!;
+          const slot=(pickup?"pickup":"road")+row.index;
+          if(!assetAvailable(vehicle.url)||slots.has(slot)||row.index<0||row.index>=(pickup?5:42))throw Error("Missing model or duplicate portrait");
+          slots.add(slot);
           const selected=bajaDetail(vehicle) ?? row;
           const model=await loadTrialPreview(selected.url,task.signal,selected.sha256);
           try{report=checkRoadModel(model,vehicle);}finally{disposeVehicleAsset(model);}
@@ -55,7 +61,7 @@ export default function FleetCheckPage(){
   return <main style={{position:"fixed",inset:0,overflow:"auto",background:"#0c141d",color:"white",padding:"5vh 8vw",font:"16px/1.65 system-ui",userSelect:"text",zIndex:10000}}>
     <h1 style={{fontSize:28}}>Avensky · Staging fleet</h1>
     <p>Check the released files, portraits, platform fit, wheel hubs, window tint and four paint finishes. No driving or profile changes.</p>
-    <p>Downloads up to {Math.ceil(vehicles.reduce((n,v)=>n+(bajaDetail(v)?.size??roadMetadata.get(v.id)?.size??0),0)/1e6)} MB. One model at a time.</p>
+    <p>Downloads up to {Math.ceil(vehicles.reduce((n,v)=>n+(bajaDetail(v)?.size??workshopMetadata.get(v.id)?.size??roadMetadata.get(v.id)?.size??0),0)/1e6)} MB. One model at a time.</p>
     <button type="button" style={{background:"#95efda",color:"#0c141d",padding:"8px 18px",borderRadius:6,cursor:"pointer"}} onClick={()=>running?controller.current?.abort():void run()}>{running?"Stop":"Run fleet check"}</button>
     <p role="status">{status} · {passed} of {vehicles.length} passed · {results.length-passed} failed</p>
     <p data-atlas={atlas}>Portrait sheet · {atlas}</p>

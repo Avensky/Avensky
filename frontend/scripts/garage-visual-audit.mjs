@@ -57,7 +57,8 @@ for(const row of rows){
         result.errors.push("Texture decode failed");
     });
     await page.goto("http://127.0.0.1:8312/?vehicle-review="+row.id,{waitUntil:"domcontentloaded"});
-    await page.locator('[data-preview-ready="'+row.id+'"]').waitFor({timeout:65000});
+    const picker=page.locator('[data-preview-ready="'+row.id+'"]');
+    await picker.waitFor({timeout:65000});
     if(!result.requested)throw Error("Missing staging asset request");
     await page.waitForTimeout(2800);
     const selected=page.locator('.vehicle-choice[data-fleet-craft="'+row.id+'"][aria-pressed=true]');
@@ -115,8 +116,11 @@ for(const row of rows){
     phase="catalog";
     await shot("browse");
     phase="enter-inspection";
-    await page.getByRole("button",{name:"Inspect 3D",exact:true}).click();
-    await page.getByRole("button",{name:"‹ Catalog",exact:true}).waitFor({state:"visible",timeout:10000});
+    // Playable trials and reference models share the same inspection toggle.
+    // Scope to this loaded trial and exclude the separate customization shortcut.
+    await picker.getByRole("button",{name:/^(?:Customize|Inspect 3D)$/,pressed:false}).click();
+    const catalog=picker.getByRole("button",{name:"‹ Catalog",exact:true,pressed:true});
+    await catalog.waitFor({state:"visible",timeout:10000});
     phase="portrait-capture";
     await page.locator('[data-portrait-ready="'+row.id+'"]').waitFor({state:"attached",timeout:30000});
     const expectBay=expectsEngine(row);
@@ -135,7 +139,7 @@ for(const row of rows){
       await shot(view);
     }
     phase="portrait-card";
-    await page.getByRole("button",{name:"‹ Catalog",exact:true}).click();
+    await catalog.click();
     const portrait=selected.locator('img[src^="data:image/"]');
     await portrait.waitFor({state:"visible",timeout:10000});
     result.profile=await portrait.evaluate(async image=>{

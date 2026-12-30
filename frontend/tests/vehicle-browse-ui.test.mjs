@@ -257,6 +257,18 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(document.querySelector('[data-fleet-launch]').disabled,false);
     assert.equal(document.querySelector('[data-trunk-nitrous]'),null);
     assert.equal(loadouts.getState().defaultHero,'brz');
+    await click('.fleet-inspect button[aria-pressed="false"]');
+    const finish = document.querySelector('[aria-label="Paint finish"]');
+    assert.ok(finish);
+    await act(async()=>{
+      finish.value='Satin';
+      finish.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    const paintKey='avensky.trialPaint.1.browse-driver.review-strand-rescue-08';
+    assert.equal(JSON.parse(localStorage.getItem(paintKey)).finish,'Satin');
+    assert.equal(localStorage.getItem('avensky.trialPaint.1.browse-driver.review-tacoma-single-cab'),null);
+    await act(async()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Restore factory').click());
+    assert.equal(localStorage.getItem(paintKey),null);
     await click('#hero-workshop-role-tab-air');
     assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft).sort(),
       ['hornet-quadcopter','stage-ah-64','stage-southwest-737'],'all installed aircraft types appear');

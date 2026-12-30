@@ -1,4 +1,6 @@
 import { fitTrxCab } from "./trxCab.ts";
+import { cleanPickupGrille } from "./pickupGrille.ts";
+import { cleanPickupTailgate } from "./pickupTailgate.ts";
 import { cleanBadge, fleetBadgeRole } from "./fleetBadges.ts";
 import { finishReflection, reflectionRole } from "./fleetReflections.ts";
 import { civicPalomarSurface, fitPalomarExhaust, palomarCover, palomarMirrors } from "./civicPalomar.ts";
@@ -176,6 +178,14 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   const baja = id === "review-tacoma-baja" && roots.some(root => root.getObjectByName("TT27_Sprung"));
   const singleCab = id === "review-tacoma-single-cab" || id === "review-tacoma-baja-sprint" || id === "review-strand-rescue-08";
   const tacoma = id === "review-tacoma-trd-pro-2024" || baja || singleCab;
+  // Inspect the original export before the lamp or paint passes replace
+  // materials. Driving scenes keep the moving hubs in a separate group.
+  if (tacoma) for (const root of roots) {
+    const grille = cleanPickupGrille(id, root);
+    const gate = cleanPickupTailgate(root, id);
+    if (grille) releaseTrim.push(grille);
+    if (gate) releaseTrim.push(gate);
+  }
   const trueno = id === "review-trueno-ae86-1985";
   const shells = trueno ? truenoShells : id === "review-trueno-ae86-pandem-v1" ? pandemShells : undefined;
   const owned = new Map<Material, Map<string, MeshStandardMaterial | MeshBasicMaterial>>();

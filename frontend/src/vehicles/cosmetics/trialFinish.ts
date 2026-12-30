@@ -7,6 +7,7 @@ export type TrialStyle = {color:string;finish:keyof typeof finishes};
 
 // Explicit shell materials for exports whose original names were stripped.
 // Preserve the maps on printed bodywork, including race numbers and sponsors.
+const workshopBlue = /^Deep Ocean Blue \| Metallic flake \+ clearcoat$/;
 const shells:Record<string,RegExp>={
   "review-gr-supra-lb-silhouette":/2020(?:PaintC|Textured2A)_Material1$/,
   "review-supra-jza80-bomex":/1994(PaintA|TexturedA)_Material1$/,
@@ -18,6 +19,9 @@ const shells:Record<string,RegExp>={
   "review-model-3-standard-source":/^(?:Vertex finish)?$/,
   "review-tacoma-baja":/^(?:color_6383466|Midnight blue \| TRD metallic)$/,
   "review-tacoma-trd-pro-2024":/^Deep Ocean Blue/,
+  "review-tacoma-single-cab":workshopBlue,
+  "review-tacoma-baja-sprint":workshopBlue,
+  "review-strand-rescue-08":/^Strand yellow \| Metallic flake \+ clearcoat$/,
 };
 const body=/pa+int|mm_ext|body color|carrosserie|^primary|smallspecmap_primary|MI_1163010001/i;
 
