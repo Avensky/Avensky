@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { classifyTerrainSourceScope } from "./terrain-residency-source-scope.mjs";
 
 const EPSILON_M = 0.01;
 const SAMPLE_TOLERANCE_M = 0.25;
@@ -92,7 +93,7 @@ function seamBetween(a, b) {
   return seams.filter(Boolean);
 }
 
-export function auditTerrainResidency(sourceText, { sourceBytes = Buffer.from(sourceText, "utf8") } = {}) {
+export function auditTerrainResidency(sourceText, { sourceBytes = Buffer.from(sourceText, "utf8"), sourceContext = {} } = {}) {
   if (typeof sourceText !== "string") fail("Expected exact source JSON text");
   const document = JSON.parse(sourceText);
   const layout = document?.authored_layout;
@@ -117,8 +118,10 @@ export function auditTerrainResidency(sourceText, { sourceBytes = Buffer.from(so
   const solidTerrain = terrain.filter(record => record.solid);
   const levelMetadataPresent = terrain.some(record => record.level !== null);
   const lodMetadataPresent = layout.objects.some(object => object.lod !== undefined || object.terrain?.lod !== undefined);
+  const sourceScope = classifyTerrainSourceScope({ ...sourceContext, sourceBytes });
   return {
     format: "avensky-terrain-residency-audit-v1",
+    source_scope: sourceScope,
     evidence: "offline-terrain-source-audit",
     runtime_ready: false,
     source: {

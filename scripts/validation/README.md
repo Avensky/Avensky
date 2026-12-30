@@ -39,3 +39,15 @@ The next smallest action is an exact source-owned level/LOD or terrain-tile
 manifest receipt, followed by a focused native collision-support test on the
 authorized runner. Do not use this output to clear the terrain, road, staging,
 or garage-departure gates.
+
+
+## Source-scope guard
+
+The audit now reports source_scope separately from geometry. The pinned
+binational_practice_colliders.json corpus is classified as
+held-historical-stock-corpus unless an owner-approved
+accepted-1to1-terrain-receipt is supplied. A receipt must identify the
+canonical map, horizontal and vertical scale of 1, registered coordinate frame,
+terrain revision, and the exact SHA-256 of the bytes being audited. A
+source-scope-eligible result still remains offline review evidence; it does not
+prove native residency, wheel support, staging, or garage departure.

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { auditTerrainResidency } from "./terrain-residency-audit.mjs";
@@ -22,6 +23,7 @@ test("adjacent terrain edge is deterministic and continuous", () => {
   assert.equal(a.terrain.max_vertical_seam_delta_m, 0);
   assert.equal(a.continuity.lod_status, "held-missing-lod-metadata");
   assert.equal(a.collision_budget.native_colliders, null);
+  assert.equal(a.source_scope.status, "held-missing-terrain-receipt");
 });
 
 test("vertical seam mismatch is reported, never hidden as native support", () => {
@@ -50,4 +52,37 @@ test("rotated terrain does not get a false seam from unrelated overlap", () => {
   const result = auditTerrainResidency(source([left, right]));
   assert.equal(result.terrain.seam_candidates, 0);
   assert.equal(result.terrain.candidate_discontinuities, 0);
+});
+
+
+test("historical stock input cannot establish canonical residency scope", () => {
+  const text = source([object("x", 0, 0)]);
+  const result = auditTerrainResidency(text, {
+    sourceContext: { sourcePath: "avenlab-server/src/assets/blocks/binational_practice_colliders.json" },
+  });
+  assert.equal(result.source_scope.canonical, false);
+  assert.equal(result.source_scope.status, "held-historical-stock-corpus");
+});
+
+test("only a complete byte-matched 1:1 receipt is source-scope eligible", () => {
+  const text = source([object("x", 0, 0)]);
+  const bytes = Buffer.from(text, "utf8");
+  const digest = createHash("sha256").update(bytes).digest("hex");
+  const receipt = {
+    source_class: "accepted-1to1-terrain-receipt",
+    map_id: "binational_practice",
+    horizontal_scale: 1,
+    vertical_scale: 1,
+    coordinate_frame: "registered-1to1",
+    terrain_revision: "terrain-receipt-r1",
+    source_sha256: digest,
+  };
+  const result = auditTerrainResidency(text, { sourceBytes: bytes, sourceContext: { receipt } });
+  assert.equal(result.source_scope.status, "source-scope-eligible");
+  assert.equal(result.source_scope.canonical, true);
+  const mismatch = auditTerrainResidency(text, {
+    sourceBytes: Buffer.from(text + "tampered"),
+    sourceContext: { receipt },
+  });
+  assert.equal(mismatch.source_scope.status, "held-terrain-receipt-hash-mismatch");
 });
