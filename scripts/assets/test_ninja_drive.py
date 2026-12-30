@@ -122,3 +122,10 @@ class SurfaceTests(TestCase):
         with self.assertRaises(ValueError):
             runner.finish(client,target,b"unknown",{})
         self.assertEqual(client.mock_calls, [])
+
+    def test_garage_reencoding_has_separate_size_bound(self):
+        env = dict(GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="workflow_dispatch",
+                   MODE="publish", EXPECTED_SHA="a"*64, EXPECTED_BYTES=str(runner.SIZE + 1024))
+        self.assertEqual(runner.destination(env), ("a"*64, runner.SIZE + 1024))
+        with self.assertRaises(ValueError):
+            runner.destination({**env, "EXPECTED_BYTES": str(runner.GARAGE_LIMIT)})

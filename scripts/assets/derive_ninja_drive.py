@@ -14,6 +14,7 @@ SOURCE = "91aa141131eb53269b8aa7931f9860fe821a9a5024a636e7424f1e50ad9de7a9"
 SIZE = 141501840
 GEOMETRY = "4a113afecc2e0c1da94141ab025a2ec40b6b30f9dbd06d4fe9e8805de1205aa7"
 SOURCE_KEY = "staging/objects/" + SOURCE
+GARAGE_LIMIT = SIZE + 4 * 1024 * 1024
 
 
 def destination(env):
@@ -28,7 +29,7 @@ def destination(env):
     require(event == "workflow_dispatch" and env.get("MODE") == "publish", "manual publish only")
     require(re.fullmatch("[0-9a-f]{64}", sha) and sha != SOURCE, "invalid target")
     length = parse_size(size)
-    require(18151720 < length < SIZE, "invalid size")
+    require(18151720 < length < GARAGE_LIMIT and length != SIZE, "invalid size")
     return sha, length
 
 
@@ -46,7 +47,8 @@ def finish(client, target, data, report, edge=2048):
     length = len(data)
     require(report == dict(source=SOURCE, sha256=sha, size=length, geometry=GEOMETRY,
                            maps=13, edge=edge, blended=1), "receipt mismatch")
-    require(18151720 < length < SIZE, "invalid file length")
+    ceiling = SIZE if edge == 2048 else GARAGE_LIMIT
+    require(18151720 < length < ceiling and length != SIZE, "invalid file length")
     if target is not None:
         require(target == (sha, length) and sha != SOURCE, "dry-run pin changed")
         key = "staging/objects/" + sha
@@ -77,7 +79,15 @@ def run(target):
             child = subprocess.run([sys.executable, "-I", str(ROOT / "scripts/assets/ninja_drive_maps.py"),
                                     str(src), str(dst), str(edge)], env={"LANG": "C.UTF-8", "OPENBLAS_NUM_THREADS": "1"},
                                    cwd=scratch, capture_output=True, timeout=360, text=True)
-            require(child.returncode == 0, "conversion failed")
+            if child.returncode:
+                # Restrict diagnostics to constant labels, never raw decoder output.
+                reasons = ("model parity", "unexpected shell coverage", "missing paint",
+                           "export size", "PNG round trip", "material order", "shell blend")
+                reason = next((s for s in reasons if child.stderr.rstrip().endswith("ValueError: " + s)),
+                              "conversion failed")
+                print(f"{edge}px: {reason}", file=sys.stderr)
+                raise ValueError(reason)
+            print(f"Verified {edge}px model, {dst.stat().st_size} bytes.", flush=True)
             if target and dst.stat().st_size != target[1]:
                 continue
             receipts.append(finish(client, target, dst.read_bytes(), json.loads(child.stdout), edge))
