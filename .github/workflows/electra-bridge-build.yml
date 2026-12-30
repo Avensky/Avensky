@@ -40,7 +40,9 @@ jobs:
           lfs: false
           persist-credentials: false
       - name: Verify release pins, source restrictions and complete-batch preflight
-        run: python3 -m unittest discover -v -s scripts/assets -p test_electra_bridge_build.py
+        run: |
+          python3 -m unittest discover -v -s scripts/assets -p test_electra_bridge_build.py
+          python3 "$BUILDER" publisher-policy "$MANIFEST" > /dev/null
   release:
     needs: check
     if: github.repository == 'Avensky/Avensky' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -143,8 +145,8 @@ jobs:
           docker image inspect electra-rebuild > /dev/null
           docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
             --user "$(id -u):$(id -g)" --tmpfs /tmp:rw,size=1g \
-            -v "$WORK/kit:/kit:ro" -v "$WORK/viewer.html:/inputs/viewer.html:ro" -v "$WORK/build:/build:rw" \
-            electra-rebuild sh -ec 'python /kit/rebuild.py /inputs/viewer.html /build/out && python /kit/check_models.py /build/out'
+            -v "$WORK/kit:/kit:ro" -v "$WORK/viewer.html:/inputs/Electra-Glide-Road-Test.html:ro" -v "$WORK/build:/build:rw" \
+            electra-rebuild sh -ec 'cp -R /kit /build/kit && cd /build/kit && python rebuild.py /inputs/Electra-Glide-Road-Test.html /build/out && python check_models.py /build/out'
           mv "$WORK/build/out" "$WORK/out"
           python3 "$BUILDER" prepare "$MANIFEST" "$WORK"
           python3 scripts/assets/staging_upload.py --server-identity --source "$WORK/export" --manifest "$MANIFEST"
