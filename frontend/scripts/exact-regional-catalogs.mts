@@ -8,6 +8,13 @@ const catalogs = new Set([
   "../../avenlab-server/src/assets/models/commercial-buildings.json",
 ].map(path => fileURLToPath(new URL(path, import.meta.url)).replaceAll("\\", "/")));
 
+// The game and the inspection cameras share these baked surfaces with
+// native collision. Pack their original JSON only for staging builds.
+const palmSurfaces = new Set([
+  "palmRainbow", "palmMain", "palmWalks", "palmLoop", "palmWest", "palmNorth", "palmMedians",
+  "palmStreets", "palmCrossing", "palmCycle", "bajaTrail",
+].map(name => fileURLToPath(new URL(`../../avenlab-server/src/world/${name}.json`, import.meta.url)).replaceAll("\\", "/")));
+
 /** Native JSON transforms can round decimal collider measurements before
  * emitting JavaScript. An exact f32 halfway value then hashes to the adjacent
  * float. Preserve the source text for the same JSON.parse used by Node and
@@ -21,7 +28,8 @@ export function exactRegionalCatalogs(): Plugin {
     name: "exact-regional-catalogs",
     enforce: "post",
     transform(_code, id) {
-      if (!catalogs.has(id.replaceAll("\\", "/"))) return;
+      const path = id.replaceAll("\\", "/");
+      if (!catalogs.has(path) && !(staging && palmSurfaces.has(path))) return;
       const source = readFileSync(id, "utf8");
       JSON.parse(source);
       // Preserve every numeric token. The receiver counts uncompressed JS
