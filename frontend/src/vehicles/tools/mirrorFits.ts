@@ -38,6 +38,13 @@ export type MirrorFit = {
   point: readonly number[]; ranges: readonly (readonly number[])[];
 };
 
+const tacoma: readonly MirrorFit[] = [
+  { material: "Metal_Chrome_R0.0_", vertices: 111, count: 333, vertex: 49,
+    point: [3609,3612,6860], ranges: [[40,91]] },
+  { material: "Metal_Chrome_R0.0_", vertices: 111, count: 333, vertex: 49,
+    point: [3053,3612,6860], ranges: [[40,86],[94,99]] },
+];
+
 export const mirrorFits: Record<string, readonly MirrorFit[]> = {
   "stage-supra-1998": [
     { material: "mirror.001", vertices: 178, count: 522, vertex: 0,
@@ -111,11 +118,17 @@ export const mirrorFits: Record<string, readonly MirrorFit[]> = {
     { material: "Vitre", vertices: 130, count: 318, vertex: 92,
       point: [-18.083405,-22.327404,-31.022331], ranges: [[0,2],[2,4],[86,96],[96,106]] },
   ],
-  "review-tacoma-trd-pro-2024": [
-    { material: "Metal_Chrome_R0.0_", vertices: 111, count: 333, vertex: 49,
-      point: [3609,3612,6860], ranges: [[40,91]] },
-    { material: "Metal_Chrome_R0.0_", vertices: 111, count: 333, vertex: 49,
-      point: [3053,3612,6860], ranges: [[40,86],[94,99]] },
+  "review-tacoma-trd-pro-2024": tacoma,
+  "review-tacoma-single-cab": tacoma,
+  "review-tacoma-baja-sprint": tacoma,
+  "review-strand-rescue-08": tacoma,
+  "review-w09-trx-recovery": [
+    { material: "RAM_1500TRX_2021Base_Material", vertices: 1702, count: 4140, vertex: 74,
+      point: [1.04742,1.564397,.850027], ranges: [[64,75],[333,344]] },
+  ],
+  "review-w09-wrecker": [
+    { material: "Tow | body Material", vertices: 6403, count: 15648, vertex: 103,
+      point: [-1.292826,1.567104,.737216], ranges: [[3,9],[4937,4943]] },
   ],
   "review-tacoma-baja": [
     { material: "color_4342338", vertices: 1820, count: 1956, vertex: 1591,

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, ShaderLib } from "three";
+import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, ShaderLib, SkinnedMesh } from "three";
 import { prepareGaragePointLights } from "../src/game/preview/garagePointLights.ts";
 import { fitVehicleMirrors } from "../src/vehicles/tools/vehicleMirrors.ts";
 import { applyTrialPaint } from "../src/vehicles/cosmetics/trialFinish.ts";
@@ -70,4 +70,30 @@ test("a dedicated pane retains its silver finish even on a paint-named slot", ()
   assert.notEqual(cap.material, paint);
   restore();
   assert.equal(cap.material, paint);
+});
+
+test("W09 glass follows the skinned cab without touching the paint, skeleton or lamp indices", () => {
+  const geometry = new BufferGeometry();
+  const attributes = new Float32BufferAttribute(new Float32Array(6403 * 3), 3);
+  attributes.setXYZ(103, -1.292826, 1.567104, .737216);
+  geometry.setAttribute("position", attributes);
+  geometry.setAttribute("skinWeight", new Float32BufferAttribute(new Float32Array(6403 * 4), 4));
+  const index = Array(15648).fill(0);
+  index[9] = 103;
+  index[3 * 4937] = 4795;
+  // Give all 12 mirror triangles distinct vertices from the surrounding cab.
+  for (const first of [3, 4937]) {
+    for (let j = 1; j < 18; j++) index[first * 3 + j] = index[first * 3] + j;
+  }
+  geometry.setIndex(index);
+  const cab = new SkinnedMesh(geometry, new MeshStandardMaterial({name:"Tow | body Material"}));
+  const restore = fitVehicleMirrors(cab, "review-w09-wrecker");
+  assert.equal(cab.geometry.index, geometry.index);
+  assert.equal(cab.geometry.attributes.skinWeight, geometry.attributes.skinWeight);
+  const pane = cab.geometry.attributes.mirrorPane;
+  assert.equal(pane.getX(103), 1);
+  assert.equal(pane.getX(4795), 1);
+  assert.equal(pane.getX(0), 0);
+  restore();
+  assert.equal(cab.geometry, geometry);
 });

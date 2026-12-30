@@ -92,7 +92,7 @@ export function fitVehicleMirrors(root: Object3D, id: string) {
   const undo: (() => void)[] = [];
   root.traverse(mesh => {
     if (!(mesh instanceof Mesh) || !(mesh.material instanceof MeshStandardMaterial) ||
-        "isSkinnedMesh" in mesh || !mesh.visible || mesh.geometry.groups.length) return;
+        ("isSkinnedMesh" in mesh && model !== "review-w09-wrecker") || !mesh.visible || mesh.geometry.groups.length) return;
     const source = mesh.material, g: BufferGeometry = mesh.geometry;
     if (source.userData.mirrorFace || source.userData.mirrorMask || g.hasAttribute("mirrorPane")) return;
     const layout = layouts?.find(part => part.material === source.name && matches(g, part));
