@@ -307,7 +307,8 @@ export function WorldProjectsPanel() {
                 </div>}
               </section>
             </>}
-            {page === "create" && <form onSubmit={event => { event.preventDefault(); create(); }}>
+            {page === "create" && <form onSubmit={event => { event.preventDefault(); create(); }}
+              hidden={busy} aria-busy={busy} style={busy ? { display: "none" } : undefined}>
               <label className="ww-field">Starting map<select autoFocus value={template} onChange={event => selectTemplate(event.target.value)}>
                 {!templateMap && <option value={template} disabled>Map unavailable</option>}
                 {visibleGroups.map(group => <optgroup key={group.label} label={group.label}>{group.maps.map(map => <option key={map.id} value={map.id}>{map.name}</option>)}</optgroup>)}
