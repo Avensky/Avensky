@@ -1,3 +1,5 @@
+import { fitParkedPandem, pandemId } from "../../vehicles/tools/pandemWheels";
+import { model3Upgrade } from "../../vehicles/model3Upgrade";
 import { fitWreckerPaint } from "../../vehicles/tools/wreckerPaint";
 import { fitWreckerBumper } from "../../vehicles/tools/wreckerBumper";
 import { fitWreckerLamps } from "../../vehicles/tools/wreckerLamps";
@@ -44,7 +46,7 @@ import { roadMetadata, type StagingTestVehicle } from "../../vehicles/stagingTes
 import { VehicleDragVolume } from "./PreviewTurntable";
 
 async function loadInspection(vehicle: StagingTestVehicle, signal: AbortSignal) {
-  const upgrade = bajaDetail(vehicle);
+  const upgrade = model3Upgrade(vehicle) ?? bajaDetail(vehicle);
   if (upgrade) {
     try {
       return await loadTrialPreview(upgrade.url, signal, upgrade.sha256);
@@ -157,6 +159,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   }, [display, vehicle.id, invalidate]);
   const amber = useRef<ReturnType<typeof mountRecoveryBar>>(undefined);
   useLayoutEffect(() => {
+    const restoreWheels = !illustrated && vehicle.id === pandemId ? fitParkedPandem(display.model) : undefined;
     const restoreSurfaces = !illustrated && vehicle.motion === "ground"
       ? prepareTrialSurfaces(vehicle.id, display.model) : undefined;
     const restoreAlloy = !illustrated ? garageAlloy(display.model,vehicle,road && road.kind!=="Motorcycle" ? cabin.current : undefined) : undefined;
@@ -179,6 +182,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
       paint?.();
       restoreAlloy?.();
       restoreSurfaces?.();
+      restoreWheels?.();
     };
   }, [display, hologram, illustrated, vehicle, road, cabin]);
   const details=useMemo(()=>{

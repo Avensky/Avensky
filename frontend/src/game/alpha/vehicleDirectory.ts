@@ -96,7 +96,9 @@ function describeCraft(craft: StagingTestVehicle): Description {
       row.kind === "Race car" ? "Race cars" : /civic|trueno/.test(row.id) ? "Compacts" :
       /camry|model-3|wrx/.test(row.id) ? "Sedans" : "Sports cars";
     return [group, row.kind, row.label, "normalized " + row.make +
-      (row.id === "review-wrx-sti-sti" ? " rally full kit" :
+      (row.id === "review-civic-ek9-spoon" ? " Honda Civic EK9" :
+       row.id === "review-gr-supra-lb-silhouette" ? " Toyota GR Supra LB Silhouette" :
+       row.id === "review-wrx-sti-sti" ? " rally full kit" :
        row.id === "review-tacoma-baja" ? " Baja concept car off-road desert racing trophy truck" :
        /bomex|versus/.test(row.id) ? " racing gauges JZA80" : row.kind === "Motorcycle" ? " bike" : "")];
   }

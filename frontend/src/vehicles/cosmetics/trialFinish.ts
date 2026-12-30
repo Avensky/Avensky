@@ -1,3 +1,4 @@
+import { model3VisualId } from "../tools/model3Optics.ts";
 import { sierraPaint } from "../tools/sierraSurfaces.ts";
 import { Mesh, MeshStandardMaterial, type Object3D } from "three";
 
@@ -7,6 +8,7 @@ export type TrialStyle = {color:string;finish:keyof typeof finishes};
 // Explicit shell materials for exports whose original names were stripped.
 // Preserve the maps on printed bodywork, including race numbers and sponsors.
 const shells:Record<string,RegExp>={
+  "review-gr-supra-lb-silhouette":/2020(?:PaintC|Textured2A)_Material1$/,
   "review-supra-jza80-bomex":/1994(PaintA|TexturedA)_Material1$/,
   "review-kawasaki-ninja-cyberpunk":/^100[23]$/,
   "review-kawasaki-ninja-zx-6r":/^Panels$/,
@@ -20,6 +22,7 @@ const shells:Record<string,RegExp>={
 const body=/pa+int|mm_ext|body color|carrosserie|^primary|smallspecmap_primary|MI_1163010001/i;
 
 export function applyTrialPaint(root:Object3D,id:string,style:TrialStyle) {
+  id = model3VisualId(id, root);
   const copies=new Map<MeshStandardMaterial,MeshStandardMaterial>();
   const original=new Map<Mesh,MeshStandardMaterial>();
   const match=shells[id]??body;

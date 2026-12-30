@@ -194,7 +194,8 @@ test("Torrey separates front buckets and covers, fits only the two projectors an
   assert.ok(!front.transparent && front.depthWrite && front.depthTest);
   for (const key of ["map","normalMap","emissiveMap"]) assert.equal(front[key], housing[key]);
   assert.ok(lens.transparent && !lens.depthWrite && lens.userData.opticalCover);
-  assert.equal(lens.opacity, .14);
+  assert.equal(lens.opacity, .055);
+  assert.equal(lens.roughness, .065);
   assert.equal(marker.material, turn);
   restore();
   assert.equal(cover.geometry, g);

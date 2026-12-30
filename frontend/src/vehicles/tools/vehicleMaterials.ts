@@ -1,3 +1,4 @@
+import { finishReflection, reflectionRole } from "./fleetReflections.ts";
 import {garageSurfaces} from "./garageSurfaces.ts";
 import { WINDOW_TONES, DEFAULT_WINDOW_TONE, type WindowTone } from "../../game/preview/windowTones.ts";
 import { fitWheelWells } from "./wheelWell.ts";
@@ -119,6 +120,11 @@ function asPhysicalGlass(source: Material) {
 export function createVehicleMaterial(source: Material, glass: boolean, model: MaterialRepairModel): Material {
   if (glass) return asPhysicalGlass(source);
   const material = source.clone();
+  const reflection = reflectionRole(model, source);
+  if (reflection && material instanceof MeshStandardMaterial) {
+    finishReflection(material, reflection);
+    return material;
+  }
   if (material instanceof MeshStandardMaterial && model !== "ae86") {
     // GLBs contain widely varying HDR chrome defaults. Keep each model's
     // textures and color, but prevent mirror-sharp highlights in the shared

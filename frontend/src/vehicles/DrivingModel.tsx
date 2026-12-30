@@ -1,3 +1,4 @@
+import { model3Upgrade } from "./model3Upgrade.ts";
 import { drivingTransfer } from "../assets/fleetTransfer.ts";
 import { TransferModel } from "./TransferModel.tsx";
 import type { ReactNode } from "react";
@@ -16,6 +17,17 @@ function LoadedModel({ url, children }: { url: string; children: Display }) {
 }
 
 export function DrivingModel({ vehicle, children }: { vehicle: Vehicle; children: Display }) {
+  const upgrade = model3Upgrade(vehicle);
+  const original = <DriveAsset vehicle={vehicle}>{children}</DriveAsset>;
+  if (!upgrade) return original;
+  // Try the packed donor, then its full release. If neither loads, the
+  // original still has its independent packed / full fallback chain.
+  return <AssetBoundary resetKey={upgrade.url} fallback={original} onError={() => useAssetGLTF.clear(upgrade.url)}>
+    <DriveAsset vehicle={upgrade}>{children}</DriveAsset>
+  </AssetBoundary>;
+}
+
+function DriveAsset({ vehicle, children }: { vehicle: Vehicle; children: Display }) {
   const url = drivingModelUrl(vehicle);
   const original = <LoadedModel url={vehicle.url}>{children}</LoadedModel>;
   const transfer = drivingTransfer(vehicle, url);

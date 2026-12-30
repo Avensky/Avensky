@@ -25,6 +25,9 @@ export function torreyOptics(mesh: Mesh) {
   const front = part === covers ? new MeshStandardMaterial({ name: "Torrey headlight cover" }) : source.clone();
   if (part === covers) {
     clearLamp(front);
+    // The cover and inner lens overlap along the driver’s sight line.
+    front.opacity = .055;
+    front.roughness = .065;
     front.userData.opticalCover = true;
   } else {
     // The housing atlas is fully opaque. Its black backing otherwise

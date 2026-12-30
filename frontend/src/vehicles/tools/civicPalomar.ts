@@ -1,0 +1,219 @@
+import {
+  FrontSide, MeshPhysicalMaterial, MeshStandardMaterial, Vector3,
+  type Material, type Mesh,
+} from "three";
+import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "../../game/preview/windowTones.ts";
+import { clearLamp } from "./fleetFinish.ts";
+
+// The normalized EK9 and E46 both export solid parts in BLEND mode. Use the
+// pinned slots, including the two E46 atlases with existing edition masks.
+// Never convert the grille perforations, symbols, stitching or lamp prisms.
+const palomarSolids = new Set([1, 2, 3, 5, 6, 7, 8, 10, 12]);
+const civicSolids = new Set([
+  0, 2, 3, 5, 6, 7, 9, 12, 13, 15, 16, 25, 26, 27, 28, 29, 30,
+  32, 33, 34, 35, 36, 37, 39, 45, 48, 49, 50, 51, 52, 53, 55, 56,
+  57, 60, 61, 62, 63,
+]);
+// In these slots the normal texture is an all-zero placeholder. Retain the
+// authored tyre tread, carbon weave, perforations and brake disc textures.
+const blankNormals = new Set([0, 2, 3, 5, 26, 27, 28, 29, 32, 33, 34, 35, 36, 37, 39, 48, 50, 51, 56, 61]);
+
+function solid(material: MeshStandardMaterial) {
+  material.transparent = false;
+  material.opacity = 1;
+  material.alphaMap = null;
+  material.alphaTest = 0;
+  material.depthWrite = true;
+  if (material instanceof MeshPhysicalMaterial) {
+    material.transmission = 0;
+    material.specularColor.set(0xffffff);
+  }
+}
+
+// Only the lettering islands on the two instrument faces and the sidewall
+// ring. Keep the printed scales, tread and moving needles on their own UVs.
+function unbrandedAtlas(material: MeshStandardMaterial, slot: number) {
+  const condition = slot === 13 ?
+    "(p.x > .51 && p.x < .67 && p.y > .785 && p.y < .85) || (p.x > .35 && p.x < .51 && p.y > .88 && p.y < .94)" :
+    slot === 29 ? "p.x > .215 && p.x < .37 && p.y > .075 && p.y < .14" :
+    "distance(p, vec2(.5)) > .31";
+  material.customProgramCacheKey = () => "civic-clean-atlas-" + slot;
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `
+      #include <map_fragment>
+      #ifdef USE_MAP
+        vec2 p = fract(vMapUv);
+        bool cleanSurface = ${condition};
+        if (cleanSurface) diffuseColor.rgb = vec3(.018);
+      #endif
+    `);
+    if (slot === 15) shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_maps>", `
+      vec3 sidewallNormal = normal;
+      #include <normal_fragment_maps>
+      #ifdef USE_MAP
+        if (cleanSurface) normal = sidewallNormal;
+      #endif
+    `);
+  };
+}
+
+function clearCover(source: MeshStandardMaterial) {
+  const lens = source.clone();
+  lens.map = lens.alphaMap = null;
+  if (lens instanceof MeshPhysicalMaterial) lens.specularColor.set(0xffffff);
+  clearLamp(lens);
+  return lens;
+}
+
+// The windows and both headlight covers share slot 4. Isolate the one
+// front-kit draw before the user tint is applied to the remaining panes.
+export function palomarCover(mesh: Mesh) {
+  const source = mesh.material;
+  if (source instanceof MeshStandardMaterial && source.name === "m:MAT_Glass_013" &&
+      mesh.geometry.getAttribute("position")?.count === 566 && mesh.geometry.index?.count === 1890 &&
+      mesh.name.includes("SM_FrontKit_")) return clearCover(source);
+}
+
+export function civicPalomarSurface(id: string, source: Material, edition?: MeshStandardMaterial) {
+  const palomar = id === "review-bmw-m3-e46-gtr-2005";
+  if ((!palomar && id !== "review-civic-ek9-spoon") || !(source instanceof MeshStandardMaterial)) return edition;
+  const key = source.userData.avenlab?.id;
+  if (typeof key !== "string" || !/^material_\d+$/.test(key)) return edition;
+  const slot = Number(key.slice(9));
+  if (palomar) {
+    if (!palomarSolids.has(slot)) return edition;
+    const m = edition ?? source.clone();
+    solid(m);
+    m.roughness = Math.max(m.roughness, .22);
+    return m;
+  }
+  if (slot === 18) return clearCover(source);
+  if (slot === 10 || slot === 40) {
+    const decal = source.clone();
+    decal.visible = false;
+    return decal;
+  }
+  if (slot === 11 || slot === 43) {
+    // Opposite windings on the inner and outer windshield/quarter panes.
+    const pane = source.clone(), tone = WINDOW_TONES[DEFAULT_WINDOW_TONE];
+    pane.map = pane.alphaMap = null;
+    pane.color.set(tone.color);
+    pane.opacity = tone.opacity;
+    pane.roughness = tone.roughness;
+    pane.metalness = 0;
+    pane.side = FrontSide;
+    pane.transparent = true;
+    pane.depthWrite = false;
+    pane.userData.cabinWindow = true;
+    if (pane instanceof MeshPhysicalMaterial) {
+      pane.transmission = 0;
+      pane.specularColor.set(tone.specular);
+      pane.specularIntensity = tone.specularIntensity;
+    }
+    return pane;
+  }
+  if (!civicSolids.has(slot)) return edition;
+  const m = edition ?? source.clone();
+  solid(m);
+  if (blankNormals.has(slot)) m.normalMap = null;
+  if (slot === 13 || slot === 15 || slot === 29) unbrandedAtlas(m, slot);
+  if (slot === 15) {
+    m.roughness = .86;
+    m.metalness = 0;
+  }
+  // All three chrome maps contain only transparent black. Replace the
+  // baked livery, centre emblems and blue calipers with teal and copper.
+  if (slot === 0 || slot === 34 || slot === 56 || slot === 7 || slot === 49 || slot === 51 || slot === 61) {
+    m.map = m.normalMap = null;
+    m.vertexColors = false;
+    if (m instanceof MeshPhysicalMaterial) m.specularIntensityMap = null;
+    m.color.set(slot === 7 ? 0x087b79 : slot === 49 ? 0x253337 :
+      slot === 51 || slot === 61 ? 0xc37948 : slot === 34 ? 0x8a9399 : 0xc7d1d8);
+    m.metalness = slot === 7 ? .54 : .74;
+    m.roughness = slot === 34 ? .4 : slot === 7 ? .23 : .26;
+  }
+  return m;
+}
+
+// Two independent side pipes are embedded in the same draw as the arches
+// and rear hardware. These four inclusive ranges cover the 364 pipe vertices
+// of node_00031, including UV seams. The side recess already has a closed
+// inner wall with two coincident centre vertices.
+const outlets = [[1425, 1460], [3246, 3353], [4102, 4281], [4551, 4590]] as const;
+export function fitPalomarExhaust(mesh: Mesh) {
+  const g = mesh.geometry, p = g.getAttribute("position");
+  if (Array.isArray(mesh.material) || mesh.material.name !== "m:MAT_Details_MAT_025" ||
+      !mesh.name.includes("SM_RearKit_") || p?.count !== 5816 || g.index?.count !== 16650 ||
+      g.getAttribute("normal")?.count !== p.count || g.hasAttribute("tangent")) return;
+  if ([4593, 4615].some(i => Math.abs(p.getX(i) + .759275) > .00001)) return;
+  for (const [first, last] of outlets) for (let i = first; i <= last; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (!(x > -.892 && x < -.787 && y > -.307 && y < -.088 && z > -.12 && z < -.041)) return;
+  }
+  const copy = g.clone(), pos = copy.getAttribute("position"), normals = copy.getAttribute("normal");
+  const n = new Vector3();
+  for (const [first, last] of outlets) for (let i = first; i <= last; i++) {
+    // The export is Z-down, +Y forward. Turn the tips rearward, straighten
+    // their rake, extend the necks and bend them up into the undertray.
+    const d = p.getX(i) + .888;
+    const stretch = d > .008 ? 3 : 1, rise = d > .048 ? 1.62 : 0;
+    pos.setXYZ(i, -.365 - (p.getY(i) + .216) + .396 * d,
+      -2.18 + d + 2 * Math.max(0, d - .008), p.getZ(i) + .008 - rise * (d - .048));
+    n.fromBufferAttribute(normals, i);
+    n.set(-n.y, (n.x + .396 * n.y + rise * n.z) / stretch, n.z).normalize();
+    normals.setXYZ(i, n.x, n.y, n.z);
+  }
+  // Flatten the two halves of the former outlet pocket and sample the
+  // surrounding silver trim swatch. Darken the tube bores, leaving the
+  // machined lip and the exterior tube on their original atlas texels.
+  const uv = copy.getAttribute("uv");
+  for (const [first, last] of [[4591, 4603], [4613, 4629]]) for (let i = first; i <= last; i++) {
+    if (i === 4593 || i === 4615) pos.setX(i, -.845);
+    normals.setXYZ(i, -1, 0, 0);
+    uv?.setXY(i, .69, .35);
+  }
+  if (uv) for (const [first, last] of [[1425, 1460], [3246, 3263], [3300, 3317], [4551, 4590]]) {
+    for (let i = first; i <= last; i++) uv.setXY(i, .06, .84);
+  }
+  copy.computeBoundingBox();
+  copy.computeBoundingSphere();
+  mesh.geometry = copy;
+  return () => {
+    if (mesh.geometry === copy) mesh.geometry = g;
+    copy.dispose();
+  };
+}
+
+// The Palomar packs three mirror faces into two large trim draws. Confirm
+// the actual islands before overriding their finish in the existing pass.
+export function palomarMirrors(mesh: Mesh) {
+  const source = mesh.material, { index, attributes: { position, normal } } = mesh.geometry;
+  if (!(source instanceof MeshStandardMaterial) || source.name !== "m:MAT_Details_MAT_025" ||
+      source.userData.avenlab?.id !== "material_1" || !normal || !index) return;
+  const outside = position?.count === 474 && index.count === 1152;
+  if (!outside && !(position?.count === 19053 && index.count === 53580)) return;
+  const [lo, hi, start, end] = outside ? [209,282,369,579] : [7248,7261,15561,15597];
+  for (let i = start; i < end; i++) {
+    const v = index.getX(i);
+    if (v < lo || v > hi || !(normal.getY(v) < -.9)) return;
+    if (outside ? Math.abs(position.getX(v)) < .78 : Math.abs(position.getX(v)) > .14) return;
+  }
+  const face = source.clone();
+  solid(face);
+  face.customProgramCacheKey = () => "palomar-mirror-" + lo;
+  face.onBeforeCompile = shader => {
+    shader.vertexShader = "varying float palomarFace;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>", `#include <begin_vertex>
+      palomarFace = (gl_VertexID >= ${lo} && gl_VertexID <= ${hi}) ? 1. : 0.;`);
+    shader.fragmentShader = "varying float palomarFace;\n" + shader.fragmentShader.replace(
+      "#include <lights_physical_fragment>", `
+        if (palomarFace > .5) {
+          diffuseColor.rgb = vec3(.72,.78,.84);
+          metalnessFactor = .95;
+          roughnessFactor = .055;
+          totalEmissiveRadiance = vec3(0.);
+        }
+        #include <lights_physical_fragment>`);
+  };
+  return face;
+}
