@@ -168,7 +168,7 @@ async function capture(model: Model, vehicle: StagingTestVehicle, renderer: WebG
     const profile = measured.get(vehicle.id);
     if (profile && (profile[2] || profile[3])) checkCovers(scene, vehicle.id, profile[2], profile[3]);
     const expected = vehicle.id === "review-tacoma-trd-pro-2024" ? [2488, 1048] :
-      miata ? [2048, 312] : vehicle.id.startsWith("review-model-3-") ? [579, 544] : profile;
+      miata ? [2048, 336] : vehicle.id.startsWith("review-model-3-") ? [579, 544] : profile;
     ensure(expected, "Unmeasured vehicle");
     const audit = auditReviewLamps(vehicle.id, scene);
     ensure(audit?.ok && audit.headlights === expected[0] && audit.brakes === expected[1],

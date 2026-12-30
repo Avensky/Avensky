@@ -1,3 +1,4 @@
+import { isGrKit, measureGrKit } from "./grSupraLamps.ts";
 import { hasStockProjectors, measureStockProjectors } from "./stockRoadDetails.ts";
 import { model3VisualId } from "./model3Optics.ts";
 import { torreyProjectors } from "./torreyOptics.ts";
@@ -94,6 +95,7 @@ const parts = new Map<string, Part[]>([
   ["review-miata-mx5-mx5", [
     ["RLA_miata_halo_L", 6144, 6144, 1, -.574, .566, .603, .747, 1.632, 1.642],
     miataLeft, miataRight,
+    ["RLA_miata_brakelight", 72, 72, 5, -.079, .072, .703, .733, -1.888, -1.883],
   ]],
   // Main front polycarbonate shell and rear red cells only. The grille,
   // fog lamps, reverse strip, roof stop and side markers have separate draws.
@@ -249,6 +251,7 @@ function sigmaProjectors(mesh: Mesh, matrix: Matrix4) {
 
 /** Owns only the overlay. The GLTF scene, materials and geometry stay shared. */
 export function measureReviewLamps(id: string, root: Object3D) {
+  if (isGrKit(id)) return measureGrKit(id, root);
   if (hasStockProjectors(id)) return measureStockProjectors(id, root);
   const plan = lampPlan(id, root);
   if (!plan) return;
@@ -316,7 +319,7 @@ export function measureReviewLamps(id: string, root: Object3D) {
       remap.push(welded.get(key)!);
     }
     // The Miata rear atlas also contains the neutral center and amber
-    // turn chamber. Use only the red annulus and check its indexed island.
+    // turn chamber. Keep the amber island independent of the annulus.
     const annulus = part === miataLeft || part === miataRight;
     // The Trueno atlas holds trim, turn, red and reverse sections in order.
     const trueno = part === truenoBrakes;
@@ -330,6 +333,16 @@ export function measureReviewLamps(id: string, root: Object3D) {
         const red = isRed(index.getX(i));
         if (isRed(index.getX(i + 1)) !== red || isRed(index.getX(i + 2)) !== red ||
             red !== (trueno ? i >= 1308 && i < 2532 : i >= 594 && i < 1062)) return;
+        if (annulus && i >= 324 && i < 594) {
+          for (let j = i; j < i + 3; j++) {
+            const v = index.getX(j);
+            if (v < 121 || v > 181) return;
+            const vertex = remap[v];
+            if (Math.abs(xyz[vertex * 3]) < .52) return;
+            roles[vertex] = part === miataLeft ? 6 : 7;
+            indices.push(vertex);
+          }
+        }
         if (!red) continue;
       }
       const a = remap[index?.getX(i) ?? i], b = remap[index?.getX(i + 1) ?? i + 1];
@@ -372,7 +385,7 @@ export function measureReviewLamps(id: string, root: Object3D) {
 }
 
 export function hasLampPlan(id: string, root: Object3D) {
-  return hasStockProjectors(id) || !!lampPlan(id,root);
+  return isGrKit(id) || hasStockProjectors(id) || !!lampPlan(id,root);
 }
 
 // Return only aggregate counts to the signed-in staging comparison.
