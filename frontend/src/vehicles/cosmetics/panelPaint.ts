@@ -16,7 +16,9 @@ export function supportsPanelPaint(model: string) {
 }
 
 export function normalizePanelPaint(style?: PanelPaint | null, model?: string): Required<PanelPaint> {
-  const art = (id?: string) => garageWrap(id)?.id ?? PANEL_ART.find(value => value === id) ?? "factory";
+  // Serialization also normalizes an already fitted look without a model.
+  const art = (id?: string) => id === "spear" && (model === undefined || model === "camaro")
+    ? id : garageWrap(id)?.id ?? PANEL_ART.find(value => value === id) ?? "factory";
   const color = (value?: string) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : "factory";
   return {
     ...normalizePartPaint(style, model),
@@ -24,8 +26,7 @@ export function normalizePanelPaint(style?: PanelPaint | null, model?: string): 
     trunkCrop: garageWrap(style?.trunkArt) ? printCrop(style?.trunkCrop) : "factory",
     wrapCrop: printCrop(style?.wrapCrop),
     hoodColor: color(style?.hoodColor), hoodAccent: color(style?.hoodAccent),
-    // Save serialization also normalizes a previously fitted look without a model.
-    hoodArt: style?.hoodArt === "spear" && (model === undefined || model === "camaro") ? "spear" : art(style?.hoodArt),
+    hoodArt: art(style?.hoodArt),
     trunkColor: color(style?.trunkColor), trunkAccent: color(style?.trunkAccent), trunkArt: art(style?.trunkArt),
   };
 }

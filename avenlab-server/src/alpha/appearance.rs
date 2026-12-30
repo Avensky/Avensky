@@ -263,9 +263,9 @@ impl HeroAppearance {
                 return Err("Choose a valid artwork crop.".into());
             }
         }
-        let known = |id: &str| PANEL_ART.contains(&id) || GARAGE_WRAPS.contains(&id);
-        let camaro_spear = vehicle == "camaro" && self.hood_art == "spear";
-        if !(camaro_spear || known(&self.hood_art)) || !known(&self.trunk_art) {
+        let known = |id: &str| PANEL_ART.contains(&id) || GARAGE_WRAPS.contains(&id)
+            || (vehicle == "camaro" && id == "spear");
+        if !known(&self.hood_art) || !known(&self.trunk_art) {
             return Err("Choose a known hood or trunk design.".into());
         }
         if self.plate_text.len() > 8 || self.plate_text.trim() != self.plate_text
@@ -308,7 +308,7 @@ mod tests {
  use serde_json::json;
 
  #[test]
- fn spear_is_only_valid_on_the_camaro_hood() {
+ fn spear_is_valid_on_either_panel_only_for_the_camaro() {
      let owned = std::collections::BTreeSet::from(["factory".to_owned()]);
      let style: HeroAppearance = serde_json::from_value(json!({
          "body":"#f6f5ef", "hoodArt":"spear", "hoodAccent":"#c51226"
@@ -320,7 +320,14 @@ mod tests {
      assert!(wire.get("trunkArt").is_none());
      assert_eq!(serde_json::from_value::<HeroAppearance>(wire).unwrap(), style);
      let trunk: HeroAppearance = serde_json::from_value(json!({"trunkArt":"spear"})).unwrap();
-     assert!(trunk.validate("camaro", &owned).is_err());
+     trunk.validate("camaro", &owned).unwrap();
+     assert!(trunk.validate("brz", &owned).is_err());
+     let paired: HeroAppearance = serde_json::from_value(json!({
+         "body":"#f6f5ef", "hoodArt":"spear", "hoodAccent":"#c51226",
+         "trunkArt":"spear", "trunkAccent":"#c51226"
+     })).unwrap();
+     paired.validate("camaro", &owned).unwrap();
+     assert_eq!(serde_json::from_value::<HeroAppearance>(json!(&paired)).unwrap(), paired);
  }
 
  #[test]
