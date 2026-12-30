@@ -3,6 +3,7 @@ import { ASSET_ROUTE } from "./assetPaths.ts";
 import { preserveXenoLampOrder } from "./fleetLampOrder.ts";
 import { decodeFleetPng } from "./fleetImageCache.ts";
 import { sharedImages, sharedLayouts, type SharedSlot } from "./fleetImageCatalog.ts";
+import { model3TextureLayout } from "./model3MaterialOrder.ts";
 import { assetReleaseId } from "./runtimeAssets.ts";
 
 type Parser = Pick<GLTFParser, "json" | "textureLoader" | "loadImageSource" | "getDependency"> & {
@@ -63,11 +64,15 @@ async function verified(parser: Parser, first: number, slot: SharedSlot) {
 
 export function installFleetImageReuse(parser: Parser) {
   if (!assetReleaseId || typeof HTMLImageElement === "undefined" || typeof WeakRef === "undefined" ||
-      !globalThis.crypto?.subtle || parser.options.path !==
-      ASSET_ROUTE + "/" + assetReleaseId + "/models/staging-evaluation/vehicles/normalized/") return;
+      !globalThis.crypto?.subtle) return;
+  const root = ASSET_ROUTE + "/" + assetReleaseId + "/models/";
+  const driving = parser.options.path === root + "staging-driving/";
+  if (!driving && parser.options.path !== root + "staging-evaluation/vehicles/normalized/") return;
   const images = parser.json.images;
   const layout = sharedLayouts.find(row => images?.length === row.count && images[0]?.bufferView === row.first);
   if (!layout) return;
+  // Only the two reviewed Model 3 pairs share this catalog with the packed path.
+  if ((driving || layout.id.startsWith("review-model-3-")) && model3TextureLayout(parser.json) !== layout.id) return;
   preserveXenoLampOrder(parser, layout.id);
   const load = parser.loadImageSource.bind(parser);
   parser.loadImageSource = async (index, loader) => {

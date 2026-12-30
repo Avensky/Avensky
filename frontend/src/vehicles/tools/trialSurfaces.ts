@@ -1,3 +1,4 @@
+import { sierraGlazing } from "./sierraSurfaces.ts";
 import { fitBajaPanels } from "./bajaPanels.ts";
 import { torreyOptics } from "./torreyOptics.ts";
 import { c8Optics, reviewOptic } from "./reviewOptics.ts";
@@ -220,6 +221,17 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
           return edition;
         }
       }
+      // The STI export assigns the same grayscale emblem to color and
+      // normals. Keep the logo, remove the false relief on just these draws.
+      if (id === "review-wrx-sti-sti" && !multiple && source instanceof MeshStandardMaterial &&
+          source.name === "Emblem" && source.map && source.normalMap &&
+          ((mesh.name === "Front_Logo" && mesh.geometry.attributes.position?.count === 1385 && mesh.geometry.index?.count === 6912) ||
+           (mesh.name === "Rear_Logo" && mesh.geometry.attributes.position?.count === 1334 && mesh.geometry.index?.count === 7104))) {
+        const copy = source.clone();
+        copy.normalMap = null;
+        releaseTrim.push(() => copy.dispose());
+        return copy;
+      }
       // A multi-material shell can share a name with its window or badge.
       const part = multiple ? "" : mesh.name;
       const glazing = (baja || singleCab) && !multiple ? bajaGlazing(mesh, source.name) : undefined;
@@ -289,7 +301,8 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       saved.set(mesh, original);
       mesh.material = next;
     }
-    const releaseGlazing = id === "review-corvette-stingray-harlows" ? torreyOptics(mesh) :
+    const releaseGlazing = id === "review-sierra-2500-hd-double-cab" ? sierraGlazing(mesh) :
+      id === "review-corvette-stingray-harlows" ? torreyOptics(mesh) :
       id === "review-miata-mx5-mx5" ? miataOptics(mesh) :
       id === "review-corvette-stingray-c8-2019" ? c8Optics(mesh) : fitModel3Glazing(id, mesh);
     if (releaseGlazing) {

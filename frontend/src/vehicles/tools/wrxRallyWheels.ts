@@ -1,4 +1,4 @@
-import { BoxGeometry, Matrix3, Matrix4, Mesh, Vector3, type BufferGeometry, type Object3D } from "three";
+import { BoxGeometry, MathUtils, Matrix3, Matrix4, Mesh, Vector3, type BufferGeometry, type Object3D } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { fittedWheel } from "../cosmetics/fittedWheel.ts";
 
@@ -51,6 +51,55 @@ function gravelWheel() {
 
 // Cache only the CPU template. Each car owns its GPU buffers and finish.
 let template: ReturnType<typeof gravelWheel> | undefined;
+
+// The stock arch returns extend inward over the tread. At steering lock the
+// front can touch after just 2 mm of compression. Recess the inner fold of
+// each panel on this copy, leaving its outer skin and the wheel seats fixed.
+const archPanels = [
+  ["FrontSide", 4728, 24816, true], ["Front", 5046, 28992, true],
+  ["Back_Roof", 2763, 15024, false], ["Plane123", 2309, 12240, false],
+] as const;
+
+function fitArchReturns(root: Object3D, inverse: Matrix4) {
+  const panels = archPanels.map(([name, count, indices, front]) => {
+    const mesh = root.getObjectByName(name);
+    if (!(mesh instanceof Mesh) || mesh.material.name !== "Car Paint" ||
+        mesh.geometry.attributes.position?.count !== count || mesh.geometry.index?.count !== indices) return;
+    return { mesh, front };
+  });
+  if (!panels.every(panel => panel !== undefined)) return;
+  const p = new Vector3();
+  const fitted = panels.map(({ mesh, front }) => {
+    const source = mesh.geometry, copy = source.clone(), position = copy.attributes.position;
+    const frame = inverse.clone().multiply(mesh.matrixWorld), local = frame.clone().invert();
+    for (let i = 0; i < position.count; i++) {
+      p.fromBufferAttribute(position, i).applyMatrix4(frame);
+      const x = Math.abs(p.x);
+      if (x < .66 || x > .80 || p.y < .315) continue;
+      // Both panels at each arch use the same model-space deformation at their seam.
+      const dy = Math.max(0, p.y - .386), dz = p.z - (front ? 1.394 : -1.394);
+      const r = Math.hypot(dy, dz);
+      if (r < .30 || r >= .46) continue;
+      const recess = (front ? .026 : .017) * MathUtils.smoothstep(p.y, .315, .55) *
+        (1 - MathUtils.smoothstep(r, .41, .46)) * MathUtils.smoothstep(x, .66, .72) *
+        (1 - MathUtils.smoothstep(x, .78, .80));
+      p.y += dy * recess / r;
+      p.z += dz * recess / r;
+      p.applyMatrix4(local);
+      position.setXYZ(i, p.x, p.y, p.z);
+    }
+    copy.computeBoundingBox();
+    copy.computeBoundingSphere();
+    mesh.geometry = copy;
+    return { mesh, source, copy };
+  });
+  return () => {
+    for (const { mesh, source, copy } of fitted) {
+      if (mesh.geometry === copy) mesh.geometry = source;
+      copy.dispose();
+    }
+  };
+}
 
 // The hubcap is a separate, stationary draw in the normalized car. The
 // rim, barrel and tire move to the spin carrier when leaving the garage.
@@ -109,6 +158,7 @@ export function mountRallyWheels(root: Object3D, steering?: Object3D) {
   }
   if (corners.size !== 4 || stock.size !== 16) return;
   const pattern = template ??= gravelWheel();
+  const restoreArches = fitArchReturns(root, inverse);
   const geometry = pattern.geometry.clone(), materials = pattern.material.map(material => material.clone());
   const mounted: Object3D[] = [];
   for (const { tire, parent, center, side, radius, width, pivot, brake } of seats) {
@@ -142,6 +192,7 @@ export function mountRallyWheels(root: Object3D, steering?: Object3D) {
     if (!stock.size) return;
     for (const [mesh, visible] of stock) mesh.visible = visible;
     stock.clear();
+    restoreArches?.();
     for (const { liner, before } of liners) {
       liner.position.copy(before);
       liner.updateWorldMatrix(false, false);
