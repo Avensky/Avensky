@@ -628,10 +628,10 @@ test("the Ninja driving model is independently pinned and the 4K fleet source re
   assert.equal(source.url, "/models/staging-evaluation/vehicles/normalized/kawasaki-ninja-cyberpunk.glb");
   assert.equal(drive.url, "/models/staging-driving/kawasaki-ninja-cyberpunk-2k.glb");
   assert.deepEqual(release.assets[source.url], {
-    size: 141501840, sha256: "91aa141131eb53269b8aa7931f9860fe821a9a5024a636e7424f1e50ad9de7a9",
+    size: 141721848, sha256: "025186e20adb714de26f63d9a39637f3103e4258bcb2edfe604fd452d4a7cfe7",
   });
   assert.deepEqual(release.assets[drive.url], {
-    size: 49684852, sha256: "cba431add890a0ae5befd1c30199053575ff9fa71d1bc9893f2ebed20482e512",
+    size: 53048624, sha256: "6ade644f8e5ee46adac04564bb07eb5b66af6597707541787507facad1e4e33a",
   });
   assert.notEqual(drive.sha256, source.sha256);
   assert.ok(drive.size < source.size);

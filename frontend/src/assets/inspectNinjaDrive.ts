@@ -81,7 +81,7 @@ async function validate(bytes: ArrayBuffer, resolution: number) {
   doc.buffers[0].byteLength = 0;
   for (const [slot, first] of [0,3,6,10].entries()) {
     const material = doc.materials.find(m => m.name === String(1001 + slot));
-    requireCheck(material && (material.alphaMode ?? "OPAQUE") === (slot === 1 || slot === 2 ? "BLEND" : "OPAQUE") &&
+    requireCheck(material && (material.alphaMode ?? "OPAQUE") === (slot === 1 ? "BLEND" : "OPAQUE") &&
       material.pbrMetallicRoughness.baseColorTexture.index === first &&
       material.normalTexture.index === first + 1 &&
       material.pbrMetallicRoughness.metallicRoughnessTexture.index === first + 2 &&
@@ -104,7 +104,7 @@ function checkMaterials(rig: Group, resolution: number) {
   rig.traverse(node => {
     if (!(node instanceof Mesh)) return;
     for (const m of Array.isArray(node.material) ? node.material : [node.material]) {
-      const blend = m.name === "1002" || m.name === "1003";
+      const blend = m.name === "1002";
       requireCheck(m instanceof MeshStandardMaterial && m.transparent === blend &&
         m.depthWrite !== blend && node.geometry.getAttribute("uv"), "Surface or UV mismatch");
       names.add(m.name);
@@ -112,7 +112,19 @@ function checkMaterials(rig: Group, resolution: number) {
       check(m.normalMap, false);
       check(m.roughnessMap, false);
       check(m.metalnessMap, false);
-      if (m.name === "1003") check(m.emissiveMap, true);
+      if (m.name === "1003") {
+        check(m.emissiveMap, true);
+        // A broken alpha channel can leave two equally incomplete silhouettes.
+        // Check this atlas independently of the comparison between resolutions.
+        const sample = document.createElement("canvas");
+        sample.width = sample.height = 32;
+        const ctx = sample.getContext("2d");
+        requireCheck(ctx && m.opacity === 1 && m.map, "Missing Ninja shell");
+        ctx.drawImage(m.map.image as HTMLImageElement, 0, 0, 32, 32);
+        const pixels = ctx.getImageData(0, 0, 32, 32).data;
+        requireCheck(pixels.every((value, i) => i % 4 !== 3 || value === 255) &&
+          pixels.some((value, i) => i % 4 !== 3 && value > 16), "Transparent or blank Ninja shell");
+      }
     }
   });
   requireCheck(decoded.size === 13 && ["1001", "1002", "1003", "1004"].every(n => names.has(n)),
@@ -253,7 +265,7 @@ export async function inspectNinjaDrive(commit: string, garage: string, update: 
       c.alphaError.toFixed(2) + " · mask " + (100 * c.maskError).toFixed(2) + "%").join("\n");
     requireCheck(checks.every(c => c.pass), "Visual difference above limit.\n" + summary);
     update("Driving selector verified · 2K for driving, 4K for garage inspection\n" +
-      "2 digests · 13 PNGs per model · 4 materials · 2 blended surfaces · 2 wheels · " +
+      "2 digests · 13 PNGs per model · 4 materials · opaque shell · 1 blended surface · 2 wheels · " +
       candidate.road.finishes + " finishes · " + (source.size - drive.size).toLocaleString("en-US") +
       " fewer bytes\n" + summary);
   } catch (error) {
