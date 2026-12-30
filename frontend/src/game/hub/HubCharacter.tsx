@@ -1,4 +1,5 @@
 import { prepareBusHero } from "../../vehicles/bus/busHero";
+import { isCompleteRookDorian } from "../characters/rookDorian";
 import type { BusSpot } from "../../vehicles/bus/busLayout";
 import { prepareKayakPaddler, type PaddleStroke } from "./kayakPaddler";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -7,7 +8,7 @@ import { type Group, Mesh, Vector3, Quaternion, type Camera, type Object3D } fro
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import { usesFittedAnimation } from "../characters/animationFit";
-import { fittedHairAsset, type CharacterLook } from "../characters/characterCatalog";
+import { fittedHairAsset, ROOK_ID, VILLAGER_ID, type CharacterLook } from "../characters/characterCatalog";
 import packTops from "../../../../packages/wardrobe-catalog/pack7-top-exports.json";
 import { localHairUrl, restoreHairFile, subscribeHairFiles } from "../characters/previewHairFile";
 import { useCommittedResource } from "../characters/useCommittedResource";
@@ -119,6 +120,7 @@ function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicl
         update(delta: number, actor?: HubActor, gesture?: HubGesture, car?: RosterEntity, frameTime = 0, camera?: Camera) {
           if (bus) {
             if (!busRider && model.root.parent) busRider = prepareBusHero(model.root, bus);
+            model.root.visible = Boolean(busRider);
             faceMask?.update(useGameStore.getState().camera === "FIRST_PERSON");
             model.detachedCorset?.updateShoulders?.();
             return;
@@ -208,7 +210,7 @@ function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicl
           faceMask?.restore();
           busRider?.stop();
           paddler?.stop();
-          if (kayak) model.root.visible = originalVisibility;
+          if (kayak || bus) model.root.visible = originalVisibility;
           seated?.stop(); transitionPlayback?.stop(); setHubTransitionFocus(actorId); motion?.dispose();
         },
       };
@@ -241,9 +243,10 @@ function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicl
 /** One cloned full hero per actor; shared GLTF sources stay in the asset cache.
  * This renderer has no garage boarding, fitting, turntable or emote state.
  */
-export function HubCharacter({ look, allowLocalAssetFiles = false, ...playback }: Playback & {
-  look: CharacterLook; allowLocalAssetFiles?: boolean;
+export function HubCharacter({ look, allowLocalAssetFiles = false, heroOnly = false, ...playback }: Playback & {
+  look: CharacterLook; allowLocalAssetFiles?: boolean; heroOnly?: boolean;
 }) {
+  const strict = heroOnly || !!playback.bus;
   const [active, setActive] = useState<WardrobePreview>();
   const retained = usePreparedHeroPreview(look, allowLocalAssetFiles);
   const transitioning = useHubTransitionStore(s => Boolean(s.transitions[playback.actorId]));
@@ -262,21 +265,25 @@ export function HubCharacter({ look, allowLocalAssetFiles = false, ...playback }
     ? resolveRetainedWardrobePreview(retained, sources, active, hairFileUrl)
     : preferredUrl ? resolveWardrobePreview({
     preferredUrl, look, kind: "portrait", villageKind: "portrait", sources, previous: active,
-    allowStockHair: true, hairFileUrl, topFileUrl,
+    allowStockHair: !strict, hairFileUrl, topFileUrl,
   }) : { scene: null, pendingUrls: [], unavailable: true, preview: undefined, optionalHairUrl: undefined },
-  [retained, preferredUrl, look, sources, active, hairFileUrl, topFileUrl]);
+  [retained, preferredUrl, look, sources, active, hairFileUrl, topFileUrl, strict]);
   // Keep a complete dressed rig while its replacement is loading. The resolver
   // stabilizes preview references, including dye-only edits of the same rig.
   if (resolved.preview !== active && (!transitioning || active?.look.character.id !== look.character.id)) setActive(resolved.preview);
   const failed = resolved.scene === null;
-  const shown = active && (!failed || active.look.character.id === look.character.id) ? active : undefined;
+  const complete = strict && active && active.look.character.id === look.character.id && !failed &&
+    !resolved.unavailable && !resolved.pendingUrls.length && !resolved.optionalHairUrl &&
+    (look.character.id === VILLAGER_ID || (look.character.id === ROOK_ID && isCompleteRookDorian(active.scene)));
+  const shown = strict ? (complete ? active : undefined) :
+    active && (!failed || active.look.character.id === look.character.id) ? active : undefined;
   const urls = [...resolved.pendingUrls, ...(resolved.optionalHairUrl ? [resolved.optionalHairUrl] : [])];
   return <>
     {[...new Set(urls)].map(url => <AssetBoundary key={url} fallback={<FailedAsset url={url} onReady={onReady} />}>
       <Suspense fallback={null}><HeroAsset url={url} onReady={onReady} /></Suspense>
     </AssetBoundary>)}
-    {shown ? <AssetBoundary key={shown.scene.uuid} fallback={<HeroStatus actorId={playback.actorId} failed />} resetKey={shown.look.outfit.id}>
+    {shown ? <AssetBoundary key={shown.scene.uuid} fallback={strict ? null : <HeroStatus actorId={playback.actorId} failed />} resetKey={shown.look.outfit.id}>
       <ReadyHero preview={shown} local={allowLocalAssetFiles} canPrepare={Boolean(retained) || shown.look === look && !resolved.pendingUrls.length && !resolved.unavailable} {...playback} />
-    </AssetBoundary> : <HeroStatus actorId={playback.actorId} failed={failed} />}
+    </AssetBoundary> : !strict && <HeroStatus actorId={playback.actorId} failed={failed} />}
   </>;
 }

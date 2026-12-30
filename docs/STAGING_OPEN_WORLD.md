@@ -42,6 +42,11 @@ passengers to 4, 7, 5, 6 and finally 0. They occupy separate seats from
 players. They have no independent street behavior and disappear when the
 run ends. Truck work also stays local. No cargo, AVB or career progress changes.
 
+In the City Bus customization view, check the driver, three seated passengers
+and one standing passenger through the tinted windows. These are dressed
+Vesper and Dorian variants. Seats stay empty until their assets are ready.
+The preview cast is separate from player occupancy and the practice route.
+
 ### Riding another player's City Bus
 
 In shared San Diego–Baja Free Drive, pull up alongside the bus within 7.5 m

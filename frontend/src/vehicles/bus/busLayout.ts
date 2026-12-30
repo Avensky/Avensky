@@ -47,3 +47,7 @@ export const practiceSpots = [
   seated(1.033, rows[0]), seated(-.925, rows[1]), seated(1.033, rows[4]),
   seated(1.033, rows[2]), seated(1.033, rows[3]), seated(-.433, rows[0]), seated(-.433, rows[2]),
 ];
+
+export function practiceSeats(count: number) {
+  return practiceSpots.slice(0, Math.max(0, count));
+}

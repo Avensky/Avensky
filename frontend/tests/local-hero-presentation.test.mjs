@@ -17,6 +17,28 @@ test('actual local driver and on-foot presenters hand off the cached selected mo
     Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
   }
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false },
+    define: {
+      __VILLAGER_MODEL_URL__: JSON.stringify('/fixture/vesper.glb'),
+      __VILLAGER_PORTRAIT_URL__: JSON.stringify('/fixture/vesper.glb'),
+      __ROOK_MODEL_URL__: 'null', __ROOK_PORTRAIT_URL__: 'null',
+    },
+    plugins: [{ name: 'road-hero-fixture', enforce: 'pre',
+      resolveId(id, importer) {
+        if (id === 'virtual:road-hero-fixture' || (id === '../../assets/useAssetGLTF' && importer?.endsWith('/HubCharacter.tsx')))
+          return '\0road-hero-fixture';
+      },
+      load(id) {
+        if (id === '\0road-hero-fixture') return `
+          let scene;
+          export function setSource(source) { scene = source; }
+          export const useAssetGLTF = url => {
+            if (url !== '/fixture/vesper.glb') throw new Error('Unexpected asset ' + url);
+            return { scene };
+          };
+          useAssetGLTF.clear = () => {};
+        `;
+      },
+    }],
     optimizeDeps: { noDiscovery: true, include: [] }, appType: 'custom', logLevel: 'error' });
   const renderer = createRoot(new EventTarget()); let clear;
   try {
@@ -29,12 +51,15 @@ test('actual local driver and on-foot presenters hand off the cached selected mo
     const { GameplayDrivers } = await vite.ssrLoadModule('/src/vehicles/GameplayDrivers.tsx');
     const { HubAvatars } = await vite.ssrLoadModule('/src/game/hub/HubAvatars.tsx');
     const { useNetworkStore } = await vite.ssrLoadModule('/src/store/session/networkStore.ts');
+    const { useDispatchStore } = await vite.ssrLoadModule('/src/store/missions/dispatchStore.ts');
     const { useHubStore } = await vite.ssrLoadModule('/src/game/hub/hubStore.ts');
     const { useHubTransitionStore } = await vite.ssrLoadModule('/src/game/hub/hubTransitionStore.ts');
     const { useDebugViewStore } = await vite.ssrLoadModule('/src/store/presentation/debugViewStore.ts');
     const { useVisualAlignmentStore } = await vite.ssrLoadModule('/src/store/presentation/visualAlignmentStore.ts');
     const choice = { id: 'mara-vega', outfit: 'dockwear' }, look = characterLook(choice);
     const { scene: source } = await new GLTFLoader().parseAsync(await readFile('tests/fixtures/villager-female-rig.json', 'utf8'), '');
+    const assets = await vite.ssrLoadModule('virtual:road-hero-fixture');
+    assets.setSource(source);
     const preview = { scene: source, look, garments: [] };
     let prepares = 0, original;
     const appearance = { body: 'female', skin: '#d49673', hair: '#4a251b', hairStyle: 'long', headwear: 'hat', headwearColor: '#eed29a', top: '#6f203f', bottom: '#172b4a' };
@@ -47,7 +72,7 @@ test('actual local driver and on-foot presenters hand off the cached selected mo
       { ...remote, kind: 'car', room_id: 7, position: [0, 0, 0], rotation: [0, 0, 0, 1], speed: 0,
         rpm: 0, gear: 0, vehicle_mask: 0, player_mask: 0, driver: appearance }] });
     useNetworkStore.setState({ connected: true, playerId: car.id, room_id: 7, snapshot: snapshot(true) });
-    useHubStore.setState({ world: 7, characters: { owner: choice }, actors: {} });
+    useHubStore.setState({ world: 7, characters: { owner: choice, peer: choice }, actors: {} });
     useDebugViewStore.setState({ interpolationEnabled: false });
     useVisualAlignmentStore.setState({ reports: { owner: { model: 'brz', offset: [0, .2, 0] } } });
     function Garage({ active }) {
@@ -69,9 +94,21 @@ test('actual local driver and on-foot presenters hand off the cached selected mo
     assert(original.root.visible); assert.deepEqual(original.root.parent.position.toArray(), [20, 2.2, 10]);
     const roots = () => { let total = 0; store.getState().scene.traverse(object => { if (object === original.root) total++; }); return total; };
     assert.equal(roots(), 1, 'exactly one detailed local model is mounted');
-    const skin = store.getState().scene.getObjectByName('occupied-gameplay-drivers').getObjectsByProperty('isInstancedMesh', true)
-      .find(mesh => mesh.name.includes('skin'));
-    assert(skin.count <= 1, 'the instanced fleet contains only the peer, never another local occupant');
+    const drivers = store.getState().scene.getObjectByName('occupied-gameplay-drivers');
+    assert.equal(drivers.getObjectsByProperty('isInstancedMesh', true).length, 0);
+    const peer = drivers.getObjectByName('hub-avatar-peer');
+    assert(peer?.getObjectByName('head'), 'a nearby driver uses the full remote hero rig');
+    assert.notEqual(peer.getObjectByName('head'), original.root.getObjectByName('head'), 'peers own independent skeletons');
+    await act(async () => useDispatchStore.setState({ board: {
+      rideshare_cars: [{ player: 'owner', seats: ['rear_left', 'rear_right'] }],
+    } })); await frame();
+    const unloaded = drivers.getObjectByName('road-passenger-rideshare-owner-rear_left');
+    assert.equal(unloaded.children.length, 0, 'a missing Dorian asset leaves the seat empty');
+    const guest = drivers.getObjectByName('road-passenger-rideshare-owner-rear_right');
+    assert(guest.getObjectByName('head'), 'the next assigned variant keeps its own Vesper rig');
+    assert.notEqual(guest.getObjectByName('head'), peer.getObjectByName('head'));
+    await act(async () => useDispatchStore.setState({ board: null })); await frame();
+    assert.equal(drivers.getObjectByName('road-party-owner'), undefined, 'dispatch release removes the party');
     const preparing = { actorId: 'owner', vehicle: 'brz', kind: 'exit' };
     rotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(.25, .6, -.18)).toArray();
     await act(async () => { useNetworkStore.setState({ snapshot: snapshot(true) }); useHubTransitionStore.setState({ preparing }); });
@@ -105,6 +142,21 @@ test('actual local driver and on-foot presenters hand off the cached selected mo
     await frame();
     assert.equal(prepares, 1); assert.equal(roots(), 1); assert(original.root.visible);
     assert.deepEqual(original.root.parent.position.toArray(), [5, 0, 6], 'the same hero now follows the on-foot actor');
+    await act(async () => useHubStore.setState({ actors: { owner: {
+      id: 'owner', feet: [5, 0, 6], yaw: .2, speed: 0, grounded: true,
+      taxi: { stage: 'riding', driver: 'peer', seat: 'rear_right' },
+    } } })); await frame();
+    assert.equal(roots(), 1); assert.equal(prepares, 1); assert(original.root.visible);
+    assert.equal(original.root.parent.name, 'road-passenger-owner');
+    assert.equal(store.getState().scene.getObjectByName('hub-avatar-owner'), undefined);
+    const riding = snapshot(false);
+    riding.entities[1].position = [89, 3, -32];
+    riding.entities[1].rotation = rotation;
+    await act(async () => useNetworkStore.setState({ snapshot: riding })); await frame();
+    const party = original.root.parent.parent;
+    assert.equal(party.name, 'road-party-peer');
+    assert(Math.abs(party.position.x - 89) < 1, 'local rider follows the booked vehicle outside remote culling range');
+    assert.deepEqual(party.quaternion.toArray(), rotation, 'rider follows pitch, roll and yaw');
     await act(async () => useHubStore.setState({ actors: {} })); await frame();
     assert.equal(roots(), 0, 'an empty car without an on-foot actor does not gain a ghost occupant');
     await act(async () => useNetworkStore.setState({ snapshot: snapshot(true) })); await frame();
