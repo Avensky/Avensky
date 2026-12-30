@@ -10,7 +10,7 @@ import { canServiceHood, type HoodAction } from "./hoodService";
 import { interactWithQuest } from "./hubQuestClient";
 import { interactWithUri } from "./uriPrologueClient";
 import { create } from "zustand";
-import { followHubYaw, returnHubOrbit, steerHubMotion, wrapHubYaw } from "./hubMovement";
+import { followHubYaw, hubPositionJump, returnHubOrbit, steerHubMotion, wrapHubYaw } from "./hubMovement";
 import { finishHubTransitionPreparation, hubTransitionLocked, prepareHubTransition, supportsHubTransition, useHubTransitionStore } from "./hubTransitionStore";
 
 type Device = "keyboard" | "gamepad" | "touch";
@@ -24,7 +24,7 @@ let cameraYaw = 0;
 let cameraOrbit = 0;
 let lastLook = -Infinity;
 let cameraLooking = false;
-let heading: { player: string; world: number; yaw: number } | undefined;
+let heading: { player: string; world: number; yaw: number; feet: readonly number[] } | undefined;
 export const useHubPaceStore = create<{ runMode: boolean; held: boolean; greeting: GreetingKind }>(() => ({ runMode: false, held: false, greeting: "handshake" }));
 
 function updateHeldRun() {
@@ -136,9 +136,11 @@ export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: 
   const hub = useHubStore.getState(), player = useNetworkStore.getState().playerId;
   const world = hub.world!, actor = hub.actors[player];
   const locked = hubTransitionLocked(player);
-  if (!heading || heading.player !== player || heading.world !== world || locked)
-    heading = { player, world, yaw: actor.yaw };
-  const active = forceNeutral || !canDrive() || locked || actor.vaulting === true ||
+  if (!heading || heading.player !== player || heading.world !== world || locked || hubPositionJump(heading.feet, actor.feet))
+    heading = { player, world, yaw: actor.yaw, feet: actor.feet };
+  else heading.feet = actor.feet;
+  const enabled = canDrive();
+  const active = forceNeutral || !enabled || locked || actor.vaulting === true ||
     document.visibilityState === "hidden" ? undefined : [...intent.values()].at(-1);
   const onWall = actor.climbing === true || actor.parkour?.kind === "ledge_leap";
   const motion = steerHubMotion(onWall ? actor.yaw : heading.yaw,
@@ -146,8 +148,11 @@ export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: 
     lastMotion ? (now - lastMotion) / 1000 : .05);
   heading.yaw = motion.yaw;
   const climbing = Boolean(heldClimb.size && !locked && !forceNeutral &&
-    actor.vaulting !== true && canDrive());
+    actor.vaulting !== true && enabled);
   connection.send(JSON.stringify({ type: "hub_motion", world_id: world, ...motion,
+    // Neutral phone packets can arrive after travel but before the new actor
+    // snapshot. Leave the server's arrival heading intact during that window.
+    yaw: enabled ? motion.yaw : undefined,
     greeting: !forceNeutral && !locked && !active && !climbing && document.visibilityState !== "hidden" ? greeting : undefined,
     run: Boolean(active && (active.run || useHubPaceStore.getState().runMode)),
     climb: climbing,

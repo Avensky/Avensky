@@ -1,3 +1,4 @@
+import { useHubStore } from "../game/hub/hubStore";
 import { passengerBus } from "../game/social/busSeat";
 import {cityWallScene} from './facades/cityWallScene';
 import {
@@ -95,9 +96,11 @@ export function CityStreaming({
     previousDistance.current = settings.cityViewDistance;
     const network = useNetworkStore.getState();
     const me = passengerBus(network) ?? network.getMe();
+    const hub = useHubStore.getState();
+    const focus = (hub.world === network.room_id && hub.world != null ? hub.actors[network.playerId]?.feet : undefined) ?? me?.position;
     const position =
-      !useGameStore.getState().editor && me
-        ? me.position
+      !useGameStore.getState().editor && focus
+        ? focus
         : [camera.position.x, camera.position.y, camera.position.z];
     camera.getWorldDirection(direction);
     const next = {

@@ -1,13 +1,11 @@
 import { useRef, useState } from "react";
 import { useHubStore } from "../../game/hub/hubStore";
 import { useMotionView } from "../../store/session/networkViews";
-import { useSocialStore } from "../../store/social/socialStore";
 import { HUD_STALE_MS } from "../../store/telemetry/vehicleTelemetryStore";
-import { useWorldStore } from "../../store/world/worldStore";
-import { useCityChart } from "./cityChartStore";
 import type { DevelopmentPoint } from "./cityChart";
 import { stoppedForReturn } from "./roadReturn";
-import { soloTravelMember, soloTravelVehicle, travelPins, type TravelSession } from "./testTravel";
+import { stillSolo } from "./travelSession";
+import { footTravelReady, travelPins, type TravelSession } from "./testTravel";
 import "./mapTeleports.css";
 
 type Props = {
@@ -19,17 +17,6 @@ type Props = {
   close: () => void;
 };
 
-function stillSolo({access,player,vehicle}: TravelSession) {
-  const current = useCityChart.getState().view;
-  const map = useWorldStore.getState().map;
-  const hub = useHubStore.getState();
-  return current?.travel === access && map?.map_id === "binational_practice" && map.combat_allowed === false &&
-    map.combat_world_id === access.world && map.map_revision === current.revision &&
-    !(hub.world === access.world && hub.actors[player]) &&
-    soloTravelMember(access, useSocialStore.getState()) === player &&
-    soloTravelVehicle(access, player, useMotionView.getState()) === vehicle;
-}
-
 export function MapTeleports({session,centerX,centerZ,unit,width,height,selected,choose,finish,close}:Props) {
   const [error,setError]=useState("");
   const [moving,setMoving]=useState(false);
@@ -37,7 +24,9 @@ export function MapTeleports({session,centerX,centerZ,unit,width,height,selected
   const panel=useRef<HTMLDivElement>(null);
   const {sites,world}=session.access;
   const target=sites.find(s=>s.id===selected);
-  const stopped=useMotionView(s=>stoppedForReturn(s,performance.now(),HUD_STALE_MS));
+  const parked=useMotionView(s=>stoppedForReturn(s,performance.now(),HUD_STALE_MS));
+  const standing=useHubStore(s=>s.pending===null && footTravelReady(s.actors[session.player]));
+  const stopped=parked && (!session.walking || standing);
   function select(site:DevelopmentPoint) {
     if(!busy.current) {setError("");choose(site);}
   }
@@ -51,10 +40,10 @@ export function MapTeleports({session,centerX,centerZ,unit,width,height,selected
       if (!panel.current || !stillSolo(session)) return;
       if (!stoppedForReturn(useMotionView.getState(),performance.now(),HUD_STALE_MS))
         throw Error("Wait for a fresh reading at a complete stop.");
-      const result=await requestSocial("regional_teleport",{world_id:world,point:target.id});
+      const result=await requestSocial("regional_teleport",{world_id:world,point:target.id,...(session.walking?{on_foot:true}:{})});
       if (!panel.current || !stillSolo(session)) return;
-      if (result.teleported!==true || result.point!==target.id) throw Error("The server did not confirm the move.");
-      finish(target.label);
+      if (result.teleported!==true || result.point!==target.id || (result.on_foot===true)!==session.walking) throw Error("The server did not confirm the move.");
+      finish(session.walking ? target.label+" · Vehicle stayed behind" : target.label);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Test travel unavailable.");
     } finally {
@@ -72,14 +61,15 @@ export function MapTeleports({session,centerX,centerZ,unit,width,height,selected
       </div>)}
     <div className="dev-travel-box">
       <div><strong>Solo test travel</strong><button type="button" disabled={moving} aria-label="Close test travel" onClick={close}>×</button></div>
-      <label><span>{stopped ? "Keep your vehicle · Gas releases the brake" : "Stop your vehicle to travel"}</span>
+      <label><span>{session.walking ? stopped ? "On foot · Leave your car parked and summon it on arrival" : "Stand still to travel on foot" :
+        stopped ? "Take your vehicle · Gas releases the brake" : "Stop your vehicle to travel"}</span>
         <select disabled={moving} value={selected} aria-label="Test destination"
           onChange={e=>{const next=sites.find(s=>s.id===e.target.value);if(next)select(next);}}>
           {sites.map((s,i)=><option key={s.id} value={s.id}>{i+1} · {s.label}</option>)}
         </select>
       </label>
       <button type="button" className="dev-travel-go" disabled={!target || !stopped || moving}
-        onClick={()=>void jump()}>{moving?"Moving…":"Travel here"}</button>
+        onClick={()=>void jump()}>{moving?"Moving…":session.walking?"Travel on foot":"Travel here"}</button>
       {error && <span role="alert">{error}</span>}
     </div>
   </div>;

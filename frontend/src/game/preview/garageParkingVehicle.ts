@@ -1,3 +1,4 @@
+import { useProjectedVehicle } from "./garageProjection";
 import { HEROES } from "../../store/alpha/alphaStore";
 import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 import { vehicleSystems } from "../../vehicles/vehicleSystems";
@@ -18,5 +19,15 @@ export function garageParkingVehicle(defaultHero: string) {
 export function useGarageParkingVehicle() {
   const main = useHeroLoadouts(state => state.defaultHero);
   const departure = useGarageParking(state => state.departureHeroId);
-  return garageParkingVehicle(departure ?? main);
+  const projection=useProjectedVehicle();
+  // Boarding an explicit hero always wins over a previous projection.
+  const active=!departure&&!stagingRoadViewRequested()?projection:null;
+  const base=garageParkingVehicle(departure ?? active?.id ?? main);
+  const craft=active?.craft;
+  return { ...base, craft, projected:!!active, key:craft?.id ?? base.model,
+    ...(craft ? {heroId:craft.id, name:craft.label, loaner:false} : {}) };
+}
+
+export function startGarageVehicle() {
+  useGarageParking.getState().start();
 }

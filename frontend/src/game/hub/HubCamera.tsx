@@ -7,6 +7,7 @@ import { modelOffset } from "../../vehicles/tools/roadLamps";
 import { createPassengerCameraFocus } from "./hubPassengerCamera";
 import { canDrive } from "../../controls/inputRouting";
 import { advanceHubCameraYaw, setHubCameraLooking, setHubCameraYaw, turnHubCamera } from "./hubControls";
+import { hubPositionJump } from "./hubMovement";
 import { supportsHubWalking, updateHubTarget, useHubStore, type HubTarget } from "./hubStore";
 import { canReachHubCar, pickHubCar } from "./hubTargeting";
 import { canFlipOnFoot } from "../../ui/Cockpit/roadsidePrompt";
@@ -41,9 +42,9 @@ export function HubCamera({ player }: { player: string }) {
   if (obstruction.current === null) obstruction.current = new HubCameraObstruction();
   const ray = useRef(new Raycaster()), ndc = useRef(new Vector2());
   const marker = useRef<Group>(null);
-  const started = useRef(false), elapsed = useRef(0);
+  const lastFeet = useRef<readonly number[] | undefined>(undefined), elapsed = useRef(0);
   const world = useRef<number | null>(null);
-  useEffect(() => { started.current = false; }, [camera, player]);
+  useEffect(() => { lastFeet.current = undefined; }, [camera, player]);
   useEffect(() => {
     let pointer: { id: number; x: number; y: number; travel: number } | undefined;
     const down = (event: PointerEvent) => {
@@ -108,7 +109,7 @@ export function HubCamera({ player }: { player: string }) {
   }, [camera, gl, player, scene]);
   useFrame(({ camera, clock }, delta) => {
     const hub = useHubStore.getState(), actor = hub.actors[player];
-    if (!actor) { started.current = false; return; }
+    if (!actor) { lastFeet.current = undefined; return; }
     const transitionFocus = readHubTransitionFocus(player);
     const taxi = actor.taxi;
     const driver = taxi?.stage === "riding" ? taxi.driver : undefined;
@@ -119,13 +120,14 @@ export function HubCamera({ player }: { player: string }) {
     const focus = passenger?.position ?? targetPosition.current.fromArray(transitionFocus ?? actor.feet)
       .addScaledVector(camera.up, transitionFocus ? -.2 : 1.04);
     const heading = passenger?.yaw ?? actor.yaw;
-    if (!started.current || world.current !== hub.world) {
+    if (world.current !== hub.world || hubPositionJump(lastFeet.current, actor.feet)) {
       setHubCameraYaw(heading);
-      started.current = true;
+      obstruction.current!.invalidate();
       world.current = hub.world;
       aim.current.copy(focus);
       eye.current.copy(aim.current).add(lookOffset.current.set(-Math.sin(heading) * 4.8, 2.0, -Math.cos(heading) * 4.8));
     }
+    lastFeet.current = actor.feet;
     const yaw = advanceHubCameraYaw(heading, delta);
     const speed = 1 - Math.exp(-delta * 12);
     // The shared vehicle pose already interpolates road motion. A second

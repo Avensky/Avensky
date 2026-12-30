@@ -8,7 +8,7 @@ import { worldEntryFailure } from "../alpha/worldEntryLoading";
 
 /** Preserve the cause so a failed lazy JS chunk offers the existing explicit
  * Reload action; resetting React.lazy cannot recover its cached rejection. */
-export class GarageVehicleBoundary extends Component<{ model: VehicleModelId; resetKey: string; children: ReactNode },
+export class GarageVehicleBoundary extends Component<{ model: VehicleModelId | undefined; resetKey: string; children: ReactNode },
   { resetKey: string; error: Error | null }> {
   state = { resetKey: this.props.resetKey, error: null as Error | null };
   static getDerivedStateFromProps(props: { resetKey: string }, state: { resetKey: string }) {
@@ -32,12 +32,12 @@ export function LoadingGarageVehicle() {
   return null;
 }
 
-function UnavailableGarageVehicle({ model, error }: { model: VehicleModelId; error: Error }) {
+function UnavailableGarageVehicle({ model, error }: { model: VehicleModelId | undefined; error: Error }) {
   const invalidate = useThree(state => state.invalidate);
   useLayoutEffect(() => {
     // Clear only the unsuccessful request. A completed source remains cached
     // across garage departure and the world, and across ordinary cancellation.
-    if (!worldEntryFailure(error).reloadRequired) useAssetGLTF.clear(vehicleModelUrl(model));
+    if (model && !worldEntryFailure(error).reloadRequired) useAssetGLTF.clear(vehicleModelUrl(model));
     useGarageParking.getState().failVehicleLoad(error);
     invalidate();
   }, [model, error, invalidate]);

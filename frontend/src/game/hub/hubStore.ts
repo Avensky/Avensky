@@ -6,6 +6,7 @@ import type { CharacterChoice } from "../characters/characterCatalog";
 import { decodeHubCharacters, hubActorId, MAX_HUB_CHARACTERS } from "./hubCharacters";
 import { decodeHubTransition, finishHubTransitionPreparation, receiveHubTransitions, resetHubTransitions, useHubTransitionStore, type HubVehicleTransition } from "./hubTransitionStore";
 
+import { decodeLongbed, type LongbedTrip } from "./longbed";
 import { decodeTaxiPickup, type TaxiPickup } from "./taxiPickup";
 import { greetingKinds, resolveGreetings, type Greeting, type PartnerContact } from "./hubGreetings";
 
@@ -28,6 +29,7 @@ export type HubActor = { id: string; feet: [number, number, number]; yaw: number
   climb_contact?: { front: number; height?: number };
   climb_mode?: "ascending" | "hanging" | "cornering"; climb_shift?: number;
   health?: number; deaths?: number; dead?: boolean;
+  summon?: boolean; delivery?: LongbedTrip;
   transition?: HubVehicleTransition; taxi?: TaxiPickup };
 export type HubTarget = { id: string; label: string; kind: "vehicle" | "object" | "quest"; reachable: boolean; rollover?: boolean };
 type NearbyLine = { id: number; speaker: string; name: string; intent: SocialIntent; language: SpeechLanguage; voice?: CharacterVoiceId; expiresAt: number };
@@ -130,6 +132,7 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
     const transition = entry.transition === undefined ? undefined : decodeHubTransition(entry.transition, tick);
     if (entry.transition !== undefined && !transition) return;
     const taxi = decodeTaxiPickup(entry.taxi);
+    const delivery = decodeLongbed(entry.delivery);
     const greeting = entry.greeting;
     if (greeting !== undefined && (!greeting || typeof greeting !== "object" || Array.isArray(greeting) ||
       !hubActorId(greeting.peer) || !greetingKinds.includes(greeting.kind) ||
@@ -157,6 +160,7 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
       grip_seconds: typeof entry.grip_seconds === "number" ? entry.grip_seconds : 17,
       catch_seconds: typeof entry.catch_seconds === "number" ? entry.catch_seconds : 0,
       deaths: typeof entry.deaths === "number" ? entry.deaths : 0,
+      ...(delivery ? {delivery} : entry.summon === true && !entry.delivery ? {summon:true} : {}),
       ...(transition ? { transition } : {}), ...(taxi ? { taxi } : {}) };
     if (transition) transitions[entry.id] = transition;
   }

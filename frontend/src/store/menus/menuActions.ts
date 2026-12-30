@@ -1,3 +1,4 @@
+import { projectedVehicle } from "../../game/preview/garageProjection";
 import { useGarageParking } from "../../game/preview/garageParkingStore";
 import { garageParkingVehicle } from "../../game/preview/garageParkingVehicle";
 import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
@@ -120,7 +121,12 @@ export const createMenuActions: StateCreator<
       if (!item || get().mainWorldJoining) return;
       if (item.id === "enter_world") {
         if (get().mainWorldReloadRequired) { reloadGameFiles(); return; }
-        const { heroId } = garageParkingVehicle(departure?.garageHero ?? useHeroLoadouts.getState().defaultHero);
+        const bay = departure ? null : projectedVehicle();
+        if (bay?.craft) {
+          useGarageParking.getState().start();
+          return;
+        }
+        const { heroId } = garageParkingVehicle(departure?.garageHero ?? bay?.id ?? useHeroLoadouts.getState().defaultHero);
         if (departure && heroId !== departure.garageHero) return;
         const request = ++mainAdmission;
         const stillJoining = () => request === mainAdmission && get().screen === "main" && get().mainWorldJoining;

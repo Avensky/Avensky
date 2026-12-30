@@ -156,13 +156,22 @@ impl WorldRuntime {
         if self.transport_loaded(id) { return Err("Unload the transported car before changing seats."); }
         if self.rideshare_busy(id) { return Err("Finish or cancel your fare before leaving the driver seat."); }
         if self.yard_held(id) { return Err("Reclaim your vehicle through Dispatch at the yard first."); }
+        if self.mixed_live.is_some() && (self.club.team_race.is_some() || self.club.trials.contains_key(id)
+            || self.game.bus_rides.contains_key(id)
+            || self.hub.as_ref().and_then(|h|h.visit.as_ref()).is_some_and(|v|v.driver == id && v.started.is_some())) {
+            return Err("Finish the current ride, event or delivery first.");
+        }
         let hub = self.hub.as_mut().ok_or("Walking is available in the staging Open World.")?;
         let entity = self.game.entities.get_mut(id).ok_or("Spawn your road car first.")?;
-        if !entity.vehicle_id.as_deref().is_some_and(crate::hub::supports_vehicle) {
+        if !entity.vehicle_id.as_deref().is_some_and(|model| match &self.mixed_live {
+            Some(live) => live.walkable() && crate::hub::travel::VEHICLES.contains(&model),
+            None => crate::hub::supports_vehicle(model),
+        }) {
             return Err("Choose a supported road car in the garage before getting out.");
         }
         hub.interact_with_readiness(id, target, entity.vehicle_id.as_deref().unwrap(), self.game.tick, &mut self.physics,
-            |from, to, radius| self.regional.permits_walker(id, from, to, radius))?;
+            |from, to, radius| self.mixed_live.as_ref().is_none_or(|live| live.walker_ready(to))
+                && self.regional.permits_walker(id, from, to, radius))?;
         entity.last_packet = None;
         if hub.walking(id) && let Some(vehicle) = self.physics.vehicles.get_mut(id) { vehicle.rideshare = None; }
         if let Some(frame) = hub.frame(self.game.room_id, self.game.tick, |id| self.game.clients.contains_key(id)) {
@@ -518,7 +527,9 @@ impl WorldRuntime {
                 return self.game.publish_physics_frame(&self.physics);
             }
         }
-        if let Some(live) = &mut self.mixed_live && !live.before_step(&mut self.physics) {
+        if let Some(live) = &mut self.mixed_live && !live.before_step_with_walkers(
+            &mut self.physics, self.hub.iter().flat_map(|hub| hub.walker_positions()),
+        ) {
             return self.game.publish_physics_frame(&self.physics);
         }
         self.physics.step(SIMULATION_DT);
@@ -537,10 +548,12 @@ impl WorldRuntime {
             hub.refresh_shared_destinations(|id| self.yard.at_overflow(id));
         }
         self.service_player_rides();
+        self.service_regional_delivery();
         if let Some(hub) = &mut self.hub {
             hub.service_taxis(&self.physics, self.game.tick, |id| self.yard.at_overflow(id));
             hub.step_with_readiness(&self.physics, self.game.tick,
-                |id, from, to, radius| self.regional.check_walker(id, from, to, radius));
+                |id, from, to, radius| self.mixed_live.as_ref().is_none_or(|live| live.walker_ready(to))
+                    && self.regional.check_walker(id, from, to, radius));
             if (self.game.tick % 4 == 0 || self.game.hub_frame.is_none())
                 && let Some(frame) = hub.frame(self.game.room_id, self.game.tick, |id| self.game.clients.contains_key(id))
             {

@@ -882,6 +882,65 @@ async fn regional_garage_fleet_baja_drive_out_then_solo_travel() {
     assert_eq!(pose.translation.z, spot["z"].as_f64().unwrap() as f32);
     assert_eq!(crate::world::regional_mixed_room::paved_wheels(&room.physics, car.config, *pose), 4);
     drop(room);
+
+    // Driving between stops brings the car. Traveling on foot must instead
+    // keep that exact parked car until the solo driver calls the longbed.
+    assert_eq!(receipt["native"]["palm_foot_teleport"], 1);
+    let foot = json!({"action":"regional_teleport","world_id":world,"point":"palm-launch","on_foot":true});
+    let tow = json!({"action":"regional_delivery","world_id":world});
+    assert!(s.handle(&driver, foot.clone()).await.is_err());
+    assert!(s.handle(&driver, tow.clone()).await.is_err());
+    s.handle(&driver,json!({"action":"regional_teleport","world_id":world,"point":"palm-east"})).await.unwrap();
+    let parked = {
+        let mut r = shared.lock().await;
+        for _ in 0..90 { r.tick(0.); }
+        assert!(r.hub_interact(&driver, world, None).unwrap());
+        *r.physics.bodies[h].translation()
+    };
+    assert!(s.handle(&driver, tow.clone()).await.is_err());
+    assert!(s.handle(&driver,json!({"action":"regional_teleport","world_id":world,"point":"palm-launch"})).await.is_err());
+    assert_eq!(s.handle(&driver, foot.clone()).await.unwrap()["on_foot"], true);
+    {
+        let mut r = shared.lock().await;
+        for _ in 0..15 { r.tick(0.); }
+        let feet = r.hub_feet(&driver).unwrap();
+        assert!((feet[0]-6400.).abs()<5.);
+        assert!((r.physics.bodies[h].translation()-parked).norm()<0.6);
+        assert!(r.hub_interact(&driver,world,Some(&driver)).is_err());
+    }
+    let mut forged=tow.clone();
+    forged["point"]=json!("palm-east");
+    assert!(s.handle(&driver,forged).await.is_err());
+    assert_eq!(s.handle(&driver,tow.clone()).await.unwrap()["vehicle"], "review-tacoma-baja");
+    assert!(s.handle(&driver,tow.clone()).await.is_err());
+    assert!(s.handle(&driver,foot.clone()).await.is_err());
+    // Walking out into the longbed lane cancels delivery before possession.
+    // Once clear the same car can be requested again.
+    {
+        let mut r = shared.lock().await;
+        let safe = r.hub_feet(&driver).unwrap();
+        r.place_test_walker(&driver, [6400., safe[1], 14650.86], true);
+        r.tick(0.);
+        assert!((r.physics.bodies[h].translation() - parked).norm() < 0.6);
+        r.place_test_walker(&driver, safe, true);
+    }
+    assert!(s.handle(&driver,tow.clone()).await.is_ok());
+    {
+        let mut r=shared.lock().await;
+        for _ in 0..595 { r.tick(0.); }
+        let frame:Value=serde_json::from_str(r.game.hub_frame.as_ref().unwrap()).unwrap();
+        assert_eq!(frame["actors"][0]["delivery"]["duration_ms"],10000);
+        assert!((r.physics.bodies[h].translation()-parked).norm()<0.6);
+        let fuel = r.physics.vehicles[&driver].powertrain.fuel_liters;
+        for _ in 0..60 { r.tick(0.); }
+        assert!(r.hub_walking(&driver));
+        assert_eq!(r.physics.vehicles.len(),1);
+        assert_eq!(r.physics.vehicles[&driver].body,h);
+        assert!(r.physics.vehicles[&driver].powertrain.fuel_liters <= fuel);
+        assert!((r.physics.bodies[h].translation().x-6400.).abs()<0.5);
+        assert!(r.physics.wheels[&h].iter().all(|wheel|wheel.grounded));
+    }
+    assert!(s.handle(&driver,tow).await.is_err());
     cleanup(s).await;
 }
 

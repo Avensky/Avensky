@@ -4,7 +4,7 @@ import { isCharacterTap } from "../../../../packages/dialogue-catalog/poke.mjs";
 
 export type EntryMotion = {
   yaw: number; pitch: number; dragging: boolean; lastInput?: number; dragStarted?: number; targetYaw?: number; targetPitch?: number;
-  stickActive?: boolean;
+  stickActive?: boolean; onFoot?: boolean;
   idle?: ReturnType<typeof createGarageOrbitIdle>;
   invalidate?: () => void;
 };
@@ -17,6 +17,7 @@ const STICK_RADIANS_PER_SECOND = 2;
 /** Input lives with the room, so grabbing during GLB loading cancels the entrance offset too. */
 export function installGarageEntryInteraction(motion: EntryMotion, interactivePreview: () => boolean, getActor?: () => ActorInput | undefined) {
   motion.idle = createGarageOrbitIdle(() => {
+    if (motion.onFoot) return;
     motion.targetYaw = undefined;
     motion.targetPitch = undefined;
     // An on-demand room may have drawn its previous frame before the entire hold.
@@ -57,12 +58,15 @@ export function installGarageEntryInteraction(motion: EntryMotion, interactivePr
     }
     if (login) wake();
     if (pointer && event.pointerId !== pointer.id) pointer.cancelled = true;
-    if (event.button !== 0 || !event.isPrimary || pointer || interactivePreview()) return;
+    // A thumb on the walk pad is usually the primary pointer. The other
+    // thumb can still turn the camera without releasing the stick.
+    const secondThumb = motion.onFoot && event.pointerType === "touch";
+    if (event.button !== 0 || (!event.isPrimary && !secondThumb) || pointer || interactivePreview()) return;
     const target = event.target as Element;
     if (login ? target.closest(".garage-entry-card,.garage-entry-header,.garage-notices,.text-keyboard-overlay")
         : !target.closest(".garage-orbit-surface")) return;
     const actor = getActor?.();
-    const hit = actor?.hit(event.clientX, event.clientY) ? actor : undefined;
+    const hit = event.isPrimary && actor?.hit(event.clientX, event.clientY) ? actor : undefined;
     pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, started: performance.now(), maxTravel: 0, cancelled: false, actor: hit };
     root.setPointerCapture(event.pointerId);
     event.preventDefault();

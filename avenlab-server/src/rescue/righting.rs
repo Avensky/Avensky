@@ -19,9 +19,13 @@ impl WorldRuntime {
     }
 
     pub(super) fn ready_to_right(&self, id: &str) -> bool {
-        let car = &self.physics.vehicles[id];
-        self.driver_ready(id)
-            && stopped(&self.physics.bodies[car.body])
+        !self.hub_walking(id) && self.stopped_road_car(id)
+    }
+
+    pub(super) fn stopped_road_car(&self, id: &str) -> bool {
+        let Some(car) = self.physics.vehicles.get(id) else { return false };
+        self.road_car_ready(id)
+            && self.physics.bodies.get(car.body).is_some_and(stopped)
             && !self.yard_held(id)
             && !self.parking_tow_loaded(id)
             && !car.yard_custody

@@ -97,6 +97,7 @@ impl Server {
                 if work_fleet && client.staging_session.as_deref().is_some_and(|s| !s.is_empty())
                     && data.authored.main_world == Some(world.id) && data.regional_entry() == Some(world.id)
                 {
+                    entry["walkable"] = json!(true);
                     entry["regional_garage_fleet"] = json!(true);
                     entry["regional_work_fleet"] = json!(true);
                     entry["regional_baja_trial"] = json!(true);
@@ -110,7 +111,14 @@ impl Server {
                 data.worlds.get(&world_id).and_then(|world|
                     profile.world_resumes.get(profile.career_id())
                         .filter(|resume| resume.for_world(world_id, &world.map))));
-            let view=json!({"type":"social_state","data":{"radio_ratings":data.radio.view(actor),"relationships":profile.active_character.as_deref().map(|id| data.relationships.view(id,now)),"quest":quest,"uri":uri,"walking_vehicles":crate::hub::WALKING_VEHICLES,"permissions":permissions,"full_garage":self.full_garage(player,profile),"regional_world_id":data.regional_entry(),"main_world_id":data.authored.main_world,"world_resume":world_resume,"garage_world_id":data.worlds.values().find(|w| w.is_garage_hub()).map(|w| w.id),"roster":data.authored.drivers.values().collect::<Vec<_>>(),"profile":profile.player_view(self.player_accounts_enabled()),"alpha":Self::alpha_view_for_phases(&alpha,actor,player,&clients,&data,self.max_active_worlds,&phases),"players":players,"teammates":teammates,"requests":requests,"groups":groups,"worlds":worlds,"world_invites":invitations,"current_world_id":client.world_id,"limits":{"active_worlds":runtimes.len(),"max_active_worlds":self.max_active_worlds,"active_players":active_players,"max_players":self.max_players},"maps":maps}}).to_string();
+            let walking_vehicles = if work_fleet && client.world_id.is_some()
+                && client.world_id == data.authored.main_world && client.world_id == data.regional_entry()
+            {
+                &crate::hub::travel::VEHICLES[..]
+            } else {
+                &crate::hub::WALKING_VEHICLES[..]
+            };
+            let view=json!({"type":"social_state","data":{"radio_ratings":data.radio.view(actor),"relationships":profile.active_character.as_deref().map(|id| data.relationships.view(id,now)),"quest":quest,"uri":uri,"walking_vehicles":walking_vehicles,"permissions":permissions,"full_garage":self.full_garage(player,profile),"regional_world_id":data.regional_entry(),"main_world_id":data.authored.main_world,"world_resume":world_resume,"garage_world_id":data.worlds.values().find(|w| w.is_garage_hub()).map(|w| w.id),"roster":data.authored.drivers.values().collect::<Vec<_>>(),"profile":profile.player_view(self.player_accounts_enabled()),"alpha":Self::alpha_view_for_phases(&alpha,actor,player,&clients,&data,self.max_active_worlds,&phases),"players":players,"teammates":teammates,"requests":requests,"groups":groups,"worlds":worlds,"world_invites":invitations,"current_world_id":client.world_id,"limits":{"active_worlds":runtimes.len(),"max_active_worlds":self.max_active_worlds,"active_players":active_players,"max_players":self.max_players},"maps":maps}}).to_string();
             client.social.send_if_modified(|current| {
                 if current.as_ref() == Some(&view) {
                     false

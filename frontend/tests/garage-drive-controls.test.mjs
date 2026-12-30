@@ -211,7 +211,10 @@ test("manual garage controls share camera and park actions without confusing bra
 
     await t.test("on foot WASD, the left stick and touch move the actor and release cleanly", async () => {
       const { GarageWalkControls } = await load("game/menus/GarageWalkControls.tsx");
-      const { bindWalker, walkInput } = await load("game/preview/garageWalkInput.ts");
+      const { bindWalker, walkInput, walkSprinting } = await load("game/preview/garageWalkInput.ts");
+      const { bindRosterSticks } = await load("game/preview/rosterStickControls.ts");
+      const look = [];
+      const stopLook = bindRosterSticks((x, y, turn) => look.push([x,y,turn]));
       const release = bindWalker(() => {});
       try {
         await act(async () => root.render(h(Fragment, null, h(Harness), h(GarageWalkControls))));
@@ -219,26 +222,37 @@ test("manual garage controls share camera and park actions without confusing bra
         const index = ui.getState().selectedMenuIndexById.main;
         await key("KeyW"); await key("KeyD");
         assert.ok(Math.abs(walkInput().x - Math.SQRT1_2) < .0001 && walkInput().y < 0);
+        await key("ShiftLeft");
+        assert.ok(walkSprinting());
+        await key("ShiftLeft", false);
+        assert.ok(!walkSprinting());
         assert.equal(ui.getState().selectedMenuIndexById.main, index);
         await key("KeyW", false); await key("KeyD", false);
         pad.axes[0] = 1;
-        await poll();
+        pad.axes[2] = .9; pad.axes[3] = -.9;
+        await press(10, true);
         assert.equal(walkInput().x, 1);
+        assert.ok(walkSprinting());
+        assert.ok(look.some(([x,y,turn]) => x < -.5 && y < -.5 && turn === 0));
         assert.equal(ui.getState().selectedMenuIndexById.main, index);
-        pad.axes[0] = 0; await poll();
+        pad.axes.fill(0); await press(10, false);
+        assert.ok(!walkSprinting());
         const padElement = document.querySelector(".garage-walk-pad");
-        const touch = type => {
+        const touch = (type, clientX = 30) => {
           const e = new window.Event(type, { bubbles:true });
-          Object.assign(e, { pointerId:8, button:0, clientX:30, clientY:0 });
+          Object.assign(e, { pointerId:8, button:0, clientX, clientY:0 });
           padElement.dispatchEvent(e);
         };
         touch("pointerdown"); assert.equal(walkInput().x, 1);
+        assert.ok(!walkSprinting());
+        touch("pointermove", 60); assert.ok(walkSprinting());
         touch("pointercancel"); assert.equal(walkInput().x, 0);
+        assert.ok(!walkSprinting());
         await key("KeyA");
         await act(async () => window.dispatchEvent(new window.Event("blur")));
         assert.deepEqual(walkInput(), { x:0, y:0 });
         await key("KeyA", false);
-      } finally { release(); }
+      } finally { release(); stopLook(); }
     });
 
     await t.test("walking up to Vehicle transfers Enter from Enter World without activating either on approach", async () => {
@@ -260,6 +274,58 @@ test("manual garage controls share camera and park actions without confusing bra
         key: "Enter", code: "Enter", bubbles: true, cancelable: true,
       })));
       assert.deepEqual(opened, ["vehicle"]);
+    });
+
+    await t.test("walking defaults to a clear room with accessible stations, a local fleet action and explicit boarding", async () => {
+      const { bindWalker, setGarageReach } = await load("game/preview/garageWalkInput.ts");
+      const { MainMenu } = await load("game/menus/MainMenu.tsx");
+      const { loadGarageWorkshop } = await load("game/heroes/loadGarageWorkshop.ts");
+      await loadGarageWorkshop();
+      function Garage() {
+        const main = ui(state => state.screen === "main");
+        return h(Fragment, null, h(Keyboard), h(GameController), main && h(MainMenu));
+      }
+      const push = async index => { await press(index, true); await press(index, false); };
+      await act(async () => {
+        ui.setState({screen: "main", overlay: null, isModeLoading: false, mainWorldJoining: false});
+        ui.getState().setActiveMenuIndex(0);
+        root.render(h(Garage));
+      });
+      await poll();
+      const release = bindWalker(() => {});
+      const reach = target => act(async () => setGarageReach(target));
+      try {
+        await reach(null);
+        const picker = document.querySelector(".garage-open-stations");
+        const stations = document.getElementById("garage-stations");
+        assert.ok(document.activeElement === picker, "Enter opens Stations while standing in a clear aisle");
+        assert.equal(stations.hidden, true);
+        await push(12);
+        assert.equal(stations.hidden, false);
+        assert.ok(document.activeElement === document.querySelector('[data-station-anchor="enter_world"] [role="button"]'), "the active station receives focus");
+        await push(1);
+        assert.equal(stations.hidden, true);
+        assert.equal(ui.getState().screen, "main");
+        await key("ArrowRight");
+        assert.equal(stations.hidden, false);
+        await key("Escape");
+        assert.equal(stations.hidden, true);
+        await reach("vehicle");
+        assert.match(document.activeElement.textContent, /Open fleet hologram/);
+        assert.equal(ui.getState().screen, "main");
+        await key("Enter");
+        assert.equal(ui.getState().screen, "heroes");
+        assert.equal(ui.getState().workshopEntry, "vehicle");
+        await reach(null);
+        await act(async () => ui.setState({ screen: "main" }));
+        await reach("drive");
+        assert.equal(parking.getState().driving, false);
+        assert.ok(document.activeElement === document.querySelector("[data-garage-drive-start]"), "the shared drive control receives focus");
+        await push(0);
+        assert.equal(parking.getState().driving, true);
+      } finally {
+        await act(async () => { release(); parking.getState().leave(); });
+      }
     });
   } finally {
     if (root) await act(async () => root.unmount());

@@ -1,9 +1,10 @@
+import { LongbedCall } from "./LongbedCall";
 import { bayLoopOrder, bayLoopView, loganRevision, departureName, districtLabels, bayView, cityFit, cityScale, cityFreeDrive, closestStops, relativePosition, type CityPoint, type CityStop } from "./cityChart";
 import { referenceNames, streetAt, streetLabels, streetReference } from "./streetReference";
 import { projectMinimapContact } from "./minimapContacts";
 import { useHubStore } from "../../game/hub/hubStore";
 import { useSocialStore } from "../../store/social/socialStore";
-import { soloTravelMember, soloTravelVehicle, travelOverview, type TravelSession } from "./testTravel";
+import { soloTravelMember, soloTravelVehicle, travelMode, travelOverview, type TravelSession } from "./testTravel";
 import { MapTeleports } from "./MapTeleports";
 import { useCityChart } from "./cityChartStore";
 import { armSummitTrial, leaveSummitTrial, summitReadout, useSummitTrial } from "./summitTrialSession";
@@ -132,7 +133,11 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
     if (placesOpen) directory.current?.querySelector<HTMLButtonElement>("button")?.focus({preventScroll:true});
   },[placesOpen]);
   const [showCircuit,setShowCircuit]=useState(false);
-  const height=useMapTelemetryStore(s=>s.y);
+  const localPlayer=useMotionView(s=>s.playerId);
+  const room=useMotionView(s=>s.room_id);
+  const walker=useHubStore(s=>room!=null && room===s.world ? s.actors[localPlayer] : undefined);
+  const carHeight=useMapTelemetryStore(s=>s.y);
+  const height=walker?.feet[1]??carHeight;
   const press=useRef<{id:number;x:number;y:number;maxTravel:number;time:number;session:string|null;point:{x:number;z:number};cancelled:boolean}|null>(null);
   const trailButton=useRef<HTMLButtonElement>(null);
   const [cursor,setCursor]=useState({u:.5,v:.5});
@@ -151,9 +156,9 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
   },[tacticalMap,cursor.v]);
   useEffect(startVehicleTelemetry, []);
   const map = useWorldStore((s) => s.map),
-    x = useMapTelemetryStore((s) => s.x),
-    z = useMapTelemetryStore((s) => s.z),
-    yaw = useMapTelemetryStore((s) => s.yaw),
+    x = useMapTelemetryStore((s) => walker?.feet[0] ?? s.x),
+    z = useMapTelemetryStore((s) => walker?.feet[2] ?? s.z),
+    yaw = useMapTelemetryStore((s) => walker ? walker.yaw*180/Math.PI : s.yaw),
     mile = usePreferencesStore((s) => s.speedUnit === "mph");
   const destination = useNavigationStore((s) => s.destination),
     set = useNavigationStore.getState().setDestination,
@@ -168,11 +173,11 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
   const access = phoneMap && streets && map?.combat_allowed === false ? plan?.travel : undefined;
   const member = useSocialStore(s => soloTravelMember(access, s));
   const vehicle = useMotionView(s => soloTravelVehicle(access, member, s));
-  const onFoot = useHubStore(s => !!member && access?.world === s.world && !!s.actors[member]);
+  const mode=travelMode(access,vehicle,walker);
   // A room or driver change invalidates the picker, even if the peer
   // later leaves or the previous vehicle is selected again.
-  const solo = useMemo(() => access && member && vehicle && !onFoot
-    ? {access, player:member, vehicle} : null, [access,member,vehicle,onFoot]);
+  const solo = useMemo(() => access && member && vehicle && mode
+    ? {access, player:member, vehicle,walking:mode==="walking"} : null, [access,member,vehicle,mode]);
   const [travel,setTravel] = useState<{session:TravelSession;site:string}|null>(null);
   const showTravel = !!solo && travel?.session === solo;
   const [guide, setGuide] = useState<{ chart: NonNullable<typeof streets>; reverse: boolean } | null>(null);
@@ -621,6 +626,7 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
           }}><small>{place.category}</small>{place.name}</button>)}
       </div>}
       <div className="gps-controls">
+        {solo?.walking && !showTravel && <LongbedCall compact/>}
         {solo && <button type="button" data-teleports aria-expanded={showTravel} onClick={()=>{
           if (showTravel) { setTravel(null); return; }
           setPlacesOpen(false);

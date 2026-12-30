@@ -18,3 +18,7 @@
   .dev-travel-box { left:4px; top:4px; max-height:calc(100% - 8px); width:min(246px,47%); font-size:12px; padding:4px; overflow:auto; }
   .dev-travel-box select { margin:4px 0; }
 }
+.map-full .gps-controls .map-longbed button { min-height:44px; width:auto; color:#ffda8a; white-space:nowrap; }
+.map-longbed small { display:block; font-size:11px; font-weight:500; }
+.map-longbed [role=alert],.phone-longbed [role=alert] { display:block; background:#1a1412; color:#ffbf99; padding:6px; font-size:13px; max-width:17rem; }
+.phone-longbed { display:contents; }

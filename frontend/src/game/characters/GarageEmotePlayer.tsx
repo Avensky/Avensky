@@ -1,6 +1,6 @@
 import { pullOn, waistFit, type DressingClock } from "./clothingChange";
 import { WalkContext } from "../preview/garageWalkInput";
-import { walkRequest, garageWalkingCycle } from "./garageWalkingCycle";
+import { runRequest, walkRequest, garageWalkingCycle } from "./garageWalkingCycle";
 import { GarageIdleAnimation } from "../dialogue/garageDialogueRuntime";
 import { MIRROR_MAKEUP_EMOTES, makeupPreviewEmote, type MirrorCheckFit } from "./mirrorCheck";
 import { useFittingTurnStore } from "./fittingControlsStore";
@@ -327,7 +327,7 @@ export function GarageEmotePlayer({ dressing, root, bag = false, previewPacks = 
       }
     }
     if (selection) {
-      state.roster = new RosterEmotePlayback(mixer, idle, emote => compileGarageClip(root, emote === walkRequest ? garageWalkingCycle(root).emote : emote, state, true));
+      state.roster = new RosterEmotePlayback(mixer, idle, emote => compileGarageClip(root, emote === walkRequest || emote === runRequest ? garageWalkingCycle(root, emote === runRequest).emote : emote, state, true));
       invalidate();
     }
     return () => {
@@ -416,9 +416,9 @@ export function GarageEmotePlayer({ dressing, root, bag = false, previewPacks = 
       const roster = current.roster;
       if (!roster) return;
       if (walker?.moving) {
-        roster.select(walkRequest);
+        roster.select(walker.running ? runRequest : walkRequest);
         if (heldProp.current) heldProp.current.visible = false;
-        const phase = (walker.distance / garageWalkingCycle(root).stride) % 1;
+        const phase = (walker.distance / garageWalkingCycle(root, walker.running).stride) % 1;
         roster.update(Math.min(.08, step), phase);
         invalidate();
         return;

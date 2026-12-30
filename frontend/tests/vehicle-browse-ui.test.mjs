@@ -368,6 +368,19 @@ test('vehicle browsing keeps cached references until the matching model is visib
       worlds:[palm]}}));
     assert.equal(document.querySelector('[data-fleet-launch]').disabled,false);
     assert.match(document.querySelector('[data-fleet-launch]').textContent,/Drive Out/);
+    const {projectedVehicle,eligibleProjection,useGarageProjection}=await load('game/preview/garageProjection.ts');
+    await click('[data-project-vehicle="review-tacoma-baja"]');
+    assert.equal(ui.getState().screen,'main');
+    assert.equal(projectedVehicle()?.craft?.id,'review-tacoma-baja');
+    assert.equal(loadouts.getState().defaultHero,'brz','projecting a truck keeps the saved default');
+    const checkBay=patch=>eligibleProjection({...projectedVehicle(),...patch},social.getState(),'brz');
+    assert.equal(checkBay({owner:'stale'}),null);
+    assert.equal(checkBay({career:'stale'}),null);
+    assert.equal(checkBay({main:'sierra'}),null);
+    await act(async()=>{
+      useGarageProjection.setState({selection:null});
+      ui.getState().setScreen('heroes','vehicle');
+    });
     assert.equal(document.querySelector('[data-trunk-nitrous]'),null);
     await click('[data-hero=sierra]');
     await groupMode('Make');
