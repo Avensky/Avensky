@@ -48,6 +48,7 @@ async function setup(t, { blocked = false, failure = null } = {}) {
         export async function driveIntoOpenWorld(hero, current) {
           fixture.calls.push({ hero, current });
           if (fixture.admissionError) throw fixture.admissionError;
+          return true;
         }
       `; },
     }] });
@@ -285,6 +286,7 @@ test("a career or selected-car change while code loads invalidates that attempt"
     await entry;
     assert.deepEqual(f.fixture.calls, []);
     assert.equal(f.parking.getState().joining, false);
+    assert.equal(f.parking.getState().driving, false);
     assert.equal(f.parking.getState().error, "");
     assert.equal(f.ui.getState().screen, "main");
   });

@@ -68,7 +68,11 @@ export function GarageParkingMotion({ parkingKey, inside }: { parkingKey: string
       }
       if (state.driving === previous.driving && state.departurePhase === previous.departurePhase) return;
       parked.speed = 0;
-      if (state.driving) outside.current = false; // Resume an interrupted departure if parked on the apron.
+      // A cancelled handoff must leave the car accessible from inside. Preserve
+      // a manual parking spot anywhere in the garage.
+      if (previous.driving && !state.driving && rearClearOfBays(parked, car))
+        Object.assign(parked, initialGaragePose());
+      if (state.driving) outside.current = false;
       dirty.current = true;
       wake();
     });

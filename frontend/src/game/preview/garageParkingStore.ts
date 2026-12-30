@@ -239,8 +239,9 @@ export const useGarageParking = create<Parking>()((set, get) => ({
       if (ownsAttempt()) set(worldEntryFailure(error));
     } finally {
       if (ownsAttempt()) {
-        if (!current() && !get().committingDeparture)
-          set({ joining: false, error: changedVehicle, reloadRequired: false });
+        // A different career or car cannot inherit the old driver's apron,
+        // retry prompt or failure. Release it just like a cancelled drive.
+        if (!current() && !get().committingDeparture) get().leave();
         else set({ joining: false });
       }
       invalidate?.();

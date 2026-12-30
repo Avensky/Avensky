@@ -203,8 +203,8 @@ test("holding the exit sends one deployment, and canceled and failed admissions 
     ticket.resolve();
     await joining;
     assert.equal(store.getState().joining, false);
-    assert.match(store.getState().error, /vehicle changed/);
-    store.getState().leave();
+    assert.equal(store.getState().driving, false, "a changed driver cannot inherit the previous attempt");
+    assert.equal(store.getState().error, "");
   } finally {
     await server.close();
   }
