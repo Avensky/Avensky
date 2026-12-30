@@ -1,4 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useShallow } from "zustand/react/shallow";
+import { useHubStore } from "../game/hub/hubStore";
+import { hubTransitionLocked, useHubTransitionStore } from "../game/hub/hubTransitionStore";
+import { passengerBus } from "../game/social/busSeat";
+import { unpackCockpit } from "../store/input/protocol/cockpitMasks";
+import { requestParkingStrength } from "../ui/Cockpit/mechanical/commands";
+import { workControls } from "./workControls";
+import { workTool } from "./tools/workVehicles";
 import { useMotionView } from "../store/session/networkViews";
 import { useInputStore } from "../store/input/inputStore";
 import { PlayerFlags } from "../store/input/protocol/inputMasks";
@@ -14,11 +22,18 @@ import { activeConstructionVehicle, constructionActions, equipmentBindings, HAUL
 import layout from "../../../avenlab-server/src/assets/staging-earthworks.json";
 import "./constructionControls.css";
 
-function HoldEquipment({ flag, label, keyHint }: { flag: number; label: string; keyHint: string }) {
+function HoldEquipment({ flag, label, keyHint, disabled }: { flag: number; label: string; keyHint: string; disabled?: boolean }) {
   const pointer = useRef<number | null>(null);
   const setHeld = (held: boolean) => useInputStore.getState().setHeldPlayerFlag("touch-actions", flag, held);
+  useEffect(() => {
+    // A disabled button may never receive the original pointerup.
+    if (disabled) {
+      pointer.current = null;
+      useInputStore.getState().setHeldPlayerFlag("touch-actions", flag, false);
+    }
+  }, [flag, disabled]);
   const press = (event: PointerEvent<HTMLButtonElement>) => {
-    if (event.button !== 0 || pointer.current !== null) return;
+    if (disabled || event.button !== 0 || pointer.current !== null) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     pointer.current = event.pointerId;
@@ -32,9 +47,9 @@ function HoldEquipment({ flag, label, keyHint }: { flag: number; label: string; 
   const keyPress = (event: KeyboardEvent<HTMLButtonElement>, held: boolean) => {
     if (event.code !== "Space" && event.code !== "Enter") return;
     event.preventDefault();
-    if (!event.repeat) setHeld(held);
+    if (!event.repeat && (!held || !disabled)) setHeld(held);
   };
-  return <button type="button" onPointerDown={press} onPointerUp={release}
+  return <button type="button" disabled={disabled} onPointerDown={press} onPointerUp={release}
     onPointerCancel={release} onLostPointerCapture={release} onBlur={() => release()}
     onKeyDown={event => keyPress(event, true)} onKeyUp={event => keyPress(event, false)}>
     {label} <kbd>{keyHint}</kbd>
@@ -73,6 +88,47 @@ function HaulHandoff({ target, children }: { target: ConstructionVehicle; childr
   </>;
 }
 
+function ParkedWorkControls() {
+  const control = useMotionView(useShallow(s => {
+    const me = s.connected && s.getMe();
+    if (!me || me.work_pose === undefined || s.room_id !== me.room_id || passengerBus(s)) return;
+    const work = workControls(me);
+    if (work) return { ...work, player: me.id, room: me.room_id, brake: unpackCockpit(me.cockpit_mask).parking };
+  }));
+  const walking = useHubStore(s => !!control && s.world === control.room && !!s.actors[control.player]);
+  const transferring = useHubTransitionStore(() => !!control && hubTransitionLocked(control.player));
+  if (!control || walking || transferring) return null;
+  return <WorkPanel key={control.room + "/" + control.player + "/" + control.id} {...control}/>;
+}
+
+function WorkPanel({id, pose, stable, parked, brake}: NonNullable<ReturnType<typeof workControls>> & {brake: boolean}) {
+  const tool = workTool(id, pose);
+  // Never carry a keyboard or touch hold into another vehicle or seat.
+  useEffect(() => () => {
+    for (const source of ["touch-actions", "keyboard"] as const) {
+      const input = useInputStore.getState();
+      input.setHeldPlayerFlag(source, PlayerFlags.EQUIPMENT_RAISE, false);
+      input.setHeldPlayerFlag(source, PlayerFlags.EQUIPMENT_LOWER, false);
+    }
+  }, [parked]);
+  if (!parked && !stable && !pose) return null;
+  return <section className="construction-controls work-controls" aria-label={tool.title}>
+    <h2>{tool.title}{parked && <span> · {tool.position ?? Math.round(pose / 2.55) + "%"}</span>}</h2>
+    {!parked ? pose ? <p role="status">Stowing… Release the accelerator before driving.</p> :
+      <button type="button" onClick={() => requestParkingStrength(3)}>Set parking brake</button>
+    : <>
+      <div className="construction-controls__buttons">
+        <HoldEquipment flag={PlayerFlags.EQUIPMENT_RAISE} label={tool.deploy} keyHint="I" disabled={!stable || pose === 255}/>
+        <HoldEquipment flag={PlayerFlags.EQUIPMENT_LOWER} label={tool.stow} keyHint="K" disabled={pose === 0}/>
+        {brake && !pose && <button type="button" onClick={() => requestParkingStrength(0)}>Release brake</button>}
+      </div>
+      <p role="status">{!stable ? "Stop on level ground with all wheels down." :
+        id === "stage-medium-truck" && pose === 158 ? "Release and hold again to continue." :
+        "Hold to move. Release to stop."}</p>
+    </>}
+  </section>;
+}
+
 export function ConstructionControls() {
   const tool = useMotionView(s => activeConstructionVehicle(s.snapshot?.construction?.equipment, s.playerId, s.getMe()?.vehicle_id));
   const active = useSocialStore(s => s.view?.profile.progression?.hauling?.active);
@@ -94,7 +150,7 @@ export function ConstructionControls() {
       useInputStore.getState().setHeldPlayerFlag("touch-actions", action.flag, false);
     }
   }, [tool]);
-  if (!tool) return null;
+  if (!tool) return <ParkedWorkControls/>;
   const forklift = tool === "stage-forklift";
   const driving = tool === HAUL_TRUCK;
   const excavator = !forklift && !driving;

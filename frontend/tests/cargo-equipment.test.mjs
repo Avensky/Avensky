@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import { cargoEquipment, equipmentBounds } from "../src/vehicles/tools/cargoEquipment.ts";
+import { worldWorkEquipment } from "../src/vehicles/tools/worldWorkEquipment.ts";
 import { supportsWorkPrint, workPanels } from "../src/vehicles/cosmetics/workPanel.ts";
 
 function group(parent, name, ...position) {
@@ -77,6 +78,53 @@ test("separate cargo doors open rearward and leave unrelated vehicles alone", ()
     rig.reset();
     assert.equal(left.quaternion.w, 1);
     assert.equal(right.quaternion.w, 1);
+  }
+});
+
+test("world liftgate matches the cargo floor byte and stows on stale or unrelated samples", () => {
+  const {root,arm,tray,left} = medium(), vehicle = "stage-medium-truck";
+  assert.equal(worldWorkEquipment(root, "stage-van", "a"), undefined);
+  const work = worldWorkEquipment(root, vehicle, "a");
+  const sample = Object.freeze({id:"a", vehicle_id:vehicle, work_pose:158});
+  const pose = () => [arm,tray,left].map(node => [...node.position.toArray(),...node.quaternion.toArray()]);
+  const start = pose();
+  const checkParked = () => assert.deepEqual(pose(), start);
+  for (const invalid of [
+    {id:"b"}, {vehicle_id:"stage-heavy-truck-01"}, {work_pose:undefined},
+    {work_pose:-1}, {work_pose:256}, {work_pose:NaN}, {work_pose:Infinity},
+  ]) {
+    work.update(sample, 100, 1/60);
+    assert.ok(Math.abs(arm.rotation.x - (90 + 45.5) * Math.PI / 180) < 1e-9);
+    assert.ok(left.quaternion.z < 0);
+    work.update({...sample,...invalid}, 100, 1/60);
+    checkParked();
+  }
+  work.update(sample, 100, 1/60);
+  work.reset();
+  checkParked();
+});
+
+test("independent door rigs follow interpolated poses, reverse gently and return exactly", () => {
+  for (const [vehicle, a, b] of [
+    ["stage-heavy-truck-01","BigTruck0102DoorL","BigTruck0102DoorR"],
+    ["review-sprinter-2006","Porte_2","Porte_1"],
+  ]) {
+    const root = new Group(), door = group(root,a,1,0,0);
+    group(root,b,-1,0,0);
+    const other = root.clone(true);
+    const work = worldWorkEquipment(root, vehicle, "a");
+    const show = work_pose => work.update({id:"a", vehicle_id:vehicle, work_pose},25,1/60);
+    show(0);
+    show(127.5);
+    const angle = () => -2*Math.asin(door.quaternion.y)*180/Math.PI;
+    assert.ok(angle() > 0 && angle() < 46);
+    for (let i=0; i<30; i++) show(127.5);
+    assert.ok(Math.abs(angle()-46) < 1e-9);
+    assert.equal(other.getObjectByName(a).quaternion.w,1);
+    show(0);
+    assert.ok(angle() > 0 && angle() < 46);
+    for (let i=0; i<30; i++) show(0);
+    assert.equal(door.quaternion.w,1);
   }
 });
 

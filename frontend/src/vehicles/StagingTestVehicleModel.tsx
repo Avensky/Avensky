@@ -18,6 +18,7 @@ import { unpoweredBoatPropulsion } from "./boatPropulsion";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { usePatrolBar, steadyPatrolLights } from "./tools/usePatrolBar";
 import { prepareTrialSurfaces } from "./tools/trialSurfaces";
+import { worldWorkEquipment } from "./tools/worldWorkEquipment";
 import { splitRoadWheels } from "./tools/packedRoadWheels";
 import { registerWheelHub } from "./tools/wheelAxis";
 import { useFrame } from "@react-three/fiber";
@@ -167,6 +168,8 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   useLayoutEffect(() => {
     if (vehicle.motion === "ground") return prepareTrialSurfaces(vehicle.id, root, steering);
   }, [root, steering, vehicle.id, vehicle.motion]);
+  const work = useMemo(() => worldWorkEquipment(root, vehicle.id, entityId), [root, vehicle.id, entityId]);
+  useLayoutEffect(() => work?.reset, [work]);
   const lamps = useMemo(() => fit ? undefined : prepareReviewLampDraw(vehicle.id, root), [fit, root, vehicle.id]);
   useLayoutEffect(() => bindLampFit(entityId, vehicle.id, lamps?.mesh.geometry,
     trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle) / 2 : 0), [entityId, vehicle.id, lamps, trophy]);
@@ -180,17 +183,21 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   useLayoutEffect(() => {
     if (local && hasCargoFit(vehicle.id)) return fitCabin(root, vehicle.id, [], layout, bottleStyle);
   }, [root, vehicle.id, local, layout, bottleStyle]);
-  useFrame(({ scene: world, clock }, delta) => {
+  useFrame(({ scene: world, clock, camera }, delta) => {
     const pose = cargoView(getInterpolated(entityId));
     if (!body.current) return;
     body.current.visible = Boolean(pose);
-    if (!pose) return roadParts?.reset();
+    if (!pose) {
+      work?.reset();
+      return roadParts?.reset();
+    }
     lamps?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime);
     kitLights.current = Boolean((pose.vehicle_mask & VehicleFlags.HEADLIGHTS) || ((pose.cluster_mask ?? 0) & 8));
     rally.current?.setLights(kitLights.current);
     patrol.current?.update(clock.elapsedTime,kitLights.current,steadyPatrolLights());
     body.current.position.fromArray(pose.position);
     body.current.quaternion.fromArray(pose.rotation);
+    work?.update(pose, camera.position.distanceToSquared(body.current.position), delta);
     roadParts?.update(root, world, pose.health?.road_parts ?? 0, delta, pose.wheels, pose.health?.hood, pose.speed);
     if (equipment.tatra) {
       const site = useMotionView.getState().snapshot?.construction?.earthworks;
