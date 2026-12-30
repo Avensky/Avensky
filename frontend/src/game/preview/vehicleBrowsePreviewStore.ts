@@ -12,9 +12,10 @@ export const useVehicleBrowsePreview = create<{
   detailFailure: VehicleModelId | null;
   visibleVehicle: VehicleModelId | null;
   fleetIllustration: boolean;
+  busPassengerStanding: boolean;
   fleetVehicle: StagingTestVehicle | null;
   fleetPhase: "card" | "loading" | "ready" | "failed";
-}>(() => ({ inspecting: false, customizing: false, inspectionView:"Exterior", catalogLeft:false, resetView: 0, detailFailure: null, visibleVehicle: null, fleetVehicle: null, fleetIllustration: false, fleetPhase: "card" }));
+}>(() => ({ inspecting: false, customizing: false, inspectionView:"Exterior", catalogLeft:false, resetView: 0, detailFailure: null, visibleVehicle: null, fleetVehicle: null, fleetIllustration: false, fleetPhase: "card", busPassengerStanding: true }));
 
 export function settleFleetPreview(vehicle: StagingTestVehicle, phase: "ready" | "failed") {
   useVehicleBrowsePreview.setState(state =>

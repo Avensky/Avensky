@@ -6,6 +6,8 @@ import { useInputStore } from "../../store/input/inputStore";
 import { useUIStore } from "../../store/menus/uiStore";
 import { useMotionView } from "../../store/session/networkViews";
 import { useSocialStore } from "../../store/social/socialStore";
+import { useHubStore } from "../hub/hubStore";
+import { hubTransitionLocked, useHubTransitionStore } from "../hub/hubTransitionStore";
 import { nearbyBus, passengerBus, riderView, stoppedBus } from "./busSeat";
 import "./busBoarding.css";
 
@@ -16,13 +18,21 @@ export function BusBoarding() {
       w.map === "binational_practice" && w.regional_work_fleet)?.id;
   });
   const active = useUIStore(s => !s.isModeLoading && s.overlay === null && s.screen === "sandbox");
+  const player = useMotionView(s => s.playerId);
+  // A walker or taxi passenger still has a parked car in the physics snapshot.
+  // Leave F / A with the active interaction until the driver is back in it.
+  const away = useHubStore(s => s.world === world && !!s.actors[player]);
+  const transferring = useHubTransitionStore(() => hubTransitionLocked(player));
   const seat = useMotionView(useShallow(riderView));
   const stopped = useMotionView(s => {
     const bus = passengerBus(s);
     return !!bus && stoppedBus(bus);
   });
-  const driver = useMotionView(s => s.connected && world != null && s.room_id === world
-    ? seat?.driver ?? nearbyBus(s, world) : undefined);
+  const driver = useMotionView(s => {
+    if (!s.connected || world == null || s.room_id !== world) return;
+    if (seat) return seat.driver;
+    if (!away && !transferring) return nearbyBus(s, world);
+  });
   if (!driver || world == null || !active) return null;
   return <BusActions key={world + "/" + driver} world={world} driver={driver}
     standing={seat?.standing} stopped={stopped}/>;

@@ -1,4 +1,5 @@
 import { prepareBusHero } from "../../vehicles/bus/busHero";
+import { localBusProgress } from "../../vehicles/bus/busPassengerView";
 import { isCompleteRookDorian } from "../characters/rookDorian";
 import type { BusSpot } from "../../vehicles/bus/busLayout";
 import { prepareKayakPaddler, type PaddleStroke } from "./kayakPaddler";
@@ -85,6 +86,9 @@ function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicl
       corsetSource: corsetScene && corsetSet ? { set: corsetSet, scene: corsetScene } : undefined,
     }), [scene, rookSlots, rookLayers, look.female, look.bag, fitted, garments, garmentBody, hairSource, removedClothing, corsetScene, corsetSet]);
   const model = usePreparedHero(createModel, preview, local);
+  // Posture is sampled on the existing actor. Changing seats must never
+  // tear down its skeleton, controller, blink or first-person head mask.
+  const aboard = !!bus;
   // Passenger models arrive after the vehicle pass. Give each its own
   // roster lighting and restore the material hooks before releasing it.
   useLayoutEffect(() => {
@@ -105,7 +109,7 @@ function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicl
       let paddler: ReturnType<typeof prepareKayakPaddler>;
       let busRider: ReturnType<typeof prepareBusHero>;
       const originalVisibility = model.root.visible;
-      const faceMask = (kayak || bus) && local ? createDriverViewMask(model.root, model.fittedHair) : undefined;
+      const faceMask = (kayak || aboard) && local ? createDriverViewMask(model.root, model.fittedHair) : undefined;
       let switchGrip = 0;
       const head = model.root.getObjectByName("head") ?? model.root;
       const presentation = { pullUp: undefined as PullUpFrame | undefined, feet: [0, 0, 0] as [number, number, number], yaw: 0 };
@@ -123,13 +127,15 @@ function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicl
           // out on this owned clone, without changing the creator's defaults.
           if (nextLook.appearance.headwear === "none" && !nextLook.requiresBonnet && model.hat) model.hat.visible = false;
         },
-        update(delta: number, actor?: HubActor, gesture?: HubGesture, car?: RosterEntity, frameTime = 0, camera?: Camera) {
+        update(delta: number, actor?: HubActor, gesture?: HubGesture, car?: RosterEntity, frameTime = 0, camera?: Camera,
+          bus?: BusSpot, phase?: number) {
           if (bus) {
             if (!busRider && model.root.parent) busRider = prepareBusHero(model.root, bus);
+            const progress = busRider?.update(bus, delta, usePreferencesStore.getState().reducedMotion, phase);
             model.root.visible = Boolean(busRider);
             faceMask?.update(useGameStore.getState().camera === "FIRST_PERSON");
             model.detachedCorset?.updateShoulders?.();
-            return;
+            return progress;
           }
           if (kayak) {
             const count = kayak.occupants();
@@ -216,11 +222,11 @@ function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicl
           faceMask?.restore();
           busRider?.stop();
           paddler?.stop();
-          if (kayak || bus) model.root.visible = originalVisibility;
+          if (kayak || aboard) model.root.visible = originalVisibility;
           seated?.stop(); transitionPlayback?.stop(); setHubTransitionFocus(actorId); motion?.dispose();
         },
       };
-  }, [model, actorId, local, kayak, bus, pullUp]);
+  }, [model, actorId, local, kayak, aboard, pullUp]);
   const resources = useCommittedResource(create);
   const preparing = useHubTransitionStore(s => s.preparing?.actorId === actorId);
   useLayoutEffect(() => {
@@ -234,7 +240,10 @@ function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicl
   useFrame((state, delta) => {
     const actor = readActor();
     resources?.blink?.clear();
-    resources?.update(delta, actor, gesture, readVehicle?.(), state.clock.elapsedTime, state.camera);
+    const phase = local && bus ? localBusProgress(state.clock, actorId, bus) : undefined;
+    const progress = resources?.update(garageSubject ? Math.min(delta, .1) : delta,
+      actor, gesture, readVehicle?.(), state.clock.elapsedTime, state.camera, bus, phase);
+    if (garageSubject && bus && progress != null && progress !== Number(bus.standing)) state.invalidate();
     if (resources?.model?.root.visible && look.appearance.eye_effect === "soft-glow") {
       const still = usePreferencesStore.getState().reducedMotion || systemMotion?.matches;
       resources.model.applyFaceColors.sampleEyeEffect(still ? 0 : state.clock.elapsedTime);

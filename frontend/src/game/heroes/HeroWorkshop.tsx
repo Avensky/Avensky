@@ -27,6 +27,7 @@ import {lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useSt
 import type { WardrobeNavigation } from "../characters/DressingRoom";
 import {useMenuPressOwner} from "../../components/menus/useMenuPressOwner";
 import {GameButton} from "../../components/GameButton";
+import {busId} from "../../net/busSnapshot";
 import {VehicleMods,type UpgradeNavigation} from "./VehicleMods";
 import {WrapStudioPanel} from "./WheelStudioPanel";
 import {CollapsibleMenuPanel} from "../../components/menus/CollapsibleMenuPanel";
@@ -239,6 +240,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const fleetPhase=useVehicleBrowsePreview(s=>s.fleetPhase);
  const inspectionView=useVehicleBrowsePreview(s=>s.inspectionView);
  const inspecting=useVehicleBrowsePreview(s=>s.inspecting);
+ const passengerStanding=useVehicleBrowsePreview(s=>s.busPassengerStanding);
  const detailFailed=useVehicleBrowsePreview(s=>Boolean(!trial&&s.detailFailure&&s.detailFailure===selectedEntry?.hero?.vehicle));
  const inspectButton=useRef<HTMLButtonElement>(null);
  const [trialShop,setTrialShop]=useState<false|"setup"|"kits">(false);
@@ -253,7 +255,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   return ()=>useVehicleBrowsePreview.setState({customizing:false});
  },[customizing]);
  const inspect=()=>{
-  useVehicleBrowsePreview.setState({inspecting:true,...(trial&&fleetPhase!=="ready"?{fleetPhase:"loading" as const}:{})});
+  useVehicleBrowsePreview.setState({inspecting:true,busPassengerStanding:true,...(trial&&fleetPhase!=="ready"?{fleetPhase:"loading" as const}:{})});
  };
  const exitInspection=()=>{
   setTrialShop(false);
@@ -759,6 +761,12 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
         onClick={()=>setCabinLayout(trial.id,trialBottle?"empty":"bottle")}>
         {trialBottle?"Remove bottle":"Fit nitrous"}</button>}
 
+      {inspecting && trial?.id===busId && !illustrated && fleetPhase==="ready" &&
+       <GameButton variant="menu" className="bus-posture" pressFeedback
+        title="Preview the passenger moving between the front seat and the aisle"
+        onPress={()=>useVehicleBrowsePreview.setState(s=>({busPassengerStanding:!s.busPassengerStanding}))}>
+        {passengerStanding?"Sit down":"Stand up"}
+       </GameButton>}
       {trial&&fleetPhase==="failed"?<button type="button" className="menu-control"
         onClick={()=>useVehicleBrowsePreview.setState({fleetPhase:"loading"})}>Retry 3D</button>
        :inspecting&&<button type="button" className="menu-control" onClick={()=>selectView("Exterior")}>Reset view</button>}

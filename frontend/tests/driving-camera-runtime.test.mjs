@@ -520,6 +520,70 @@ test("production driving camera follows a translated and rotated vehicle across 
     await t.test("opening pause preserves the editor rig's exact unsaved driver eye while moving", () => {
       close(localEye(), editorEye, "pause must not hand an editor preview to a different authored driver-eye default");
     });
+    await t.test("the bus rider's eye and posture share one reversible timeline across view changes", async () => {
+      const { busSpot } = await vite.ssrLoadModule("/src/vehicles/bus/busLayout.ts");
+      const { busMotionEye } = await vite.ssrLoadModule("/src/vehicles/bus/busMotion.ts");
+      const { localBusProgress } = await vite.ssrLoadModule("/src/vehicles/bus/busPassengerView.ts");
+      const { stagingTestVehicle } = await vite.ssrLoadModule("/src/vehicles/stagingTestVehicles.ts");
+      const { busId } = await vite.ssrLoadModule("/src/net/busSnapshot.ts");
+      const parked = { ...entity, id: "rider", speed: 0, position: [1, 0, 2] };
+      const progress = () => localBusProgress(store.getState().clock, parked.id, busSpot(0, true));
+      const expected = () => {
+        const [x, y, z] = busMotionEye(0, progress());
+        return [x, y - stagingTestVehicle(busId).originY, z];
+      };
+      await act(async () => {
+        ui.setState({ overlay: null });
+        game.setState({ camera: "DEFAULT" });
+        social.setState({ view: null });
+        vehicleEditor.setState({ view: "chase" });
+        preferences.setState({ reducedMotion: false });
+      });
+      const confirm = async (standing, distance) => {
+        entity = { ...entity, id: "coach", vehicle_id: busId, speed: distance ? 13 : 0,
+          position: [1200 + distance, 14, -506], rotation: rotation(.07, 1.4 + distance * .025, -.08),
+          bus_riders: standing === undefined ? undefined : [[parked.id, 0, standing]] };
+        await act(async () => network.setState({ connected: true, playerId: parked.id, room_id: 7,
+          snapshot: { tick: ++snapshotTick, entities: [parked, entity] } }));
+        await frames();
+      };
+      await confirm(false, 0);
+      assert.equal(game.getState().camera, "FIRST_PERSON");
+      assert.equal(progress(), 0);
+      close(localEye(), expected(), "start at the window");
+      await confirm(true, 10);
+      assert(progress() > 0 && progress() < .04, "no cut to the aisle");
+      await frames(39);
+      await confirm(true, 20);
+      const midway = progress();
+      assert(midway > .25 && midway < .55, "repeated manifests keep progress");
+      close(localEye(), expected(), "eye follows the hero on a pitched turn");
+      await act(async () => { pointer("pointerdown", 240, 180); pointer("pointermove", 360, 200); });
+      await confirm(false, 21);
+      assert(progress() < midway && progress() > midway - .03, "reverse at the current step");
+      close(localEye(), expected(), "look around from the moving eye");
+      assert(Math.abs(localLook().x) > .1);
+      await act(async () => { pointer("pointerup", 360, 200); game.setState({ camera: "DEFAULT" }); });
+      await frames(10);
+      await act(async () => game.setState({ camera: "FIRST_PERSON" }));
+      await frames();
+      assert(progress() > 0 && progress() < midway - .05);
+      close(localEye(), expected(), "camera returns to the current step");
+      await confirm(true, 33);
+      await frames(120);
+      assert.equal(progress(), 1);
+      close(localEye(), expected(), "at the handhold");
+      await act(async () => preferences.setState({ reducedMotion: true }));
+      await confirm(false, 44);
+      assert.equal(progress(), 0);
+      close(localEye(), expected(), "reduced motion settles in one frame");
+      await confirm(undefined, 0);
+      assert.equal(progress(), undefined);
+      assert.equal(game.getState().camera, "DEFAULT");
+      await act(async () => preferences.setState({ reducedMotion: false }));
+      await confirm(true, 0);
+      assert.equal(progress(), 1, "a standing arrival never replays an earlier pose");
+    });
   } finally {
     releaseAdjustmentWatch?.();
     seated?.stop();

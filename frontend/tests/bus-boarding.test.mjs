@@ -57,6 +57,17 @@ test("boarding needs nearby stopped vehicles while ride tracking follows the mov
   }
   assert.equal(passengerBus(view()),undefined);
 });
+test("parked vehicles cannot start a second ride or offer an absent driver",()=>{
+  const kayak = { ...bus, id:"helm", vehicle_id:"stage-marina-tandem-wood-kayak" };
+  for (const id of ["guest","driver"]) {
+    const state = view();
+    state.snapshot.entities.push({...kayak,paddle_crew:[id,0,0,0]});
+    assert.equal(nearbyBus(state,9),undefined);
+  }
+  const state = view();
+  state.snapshot.entities.push({...bus,id:"other",position:[5,0,0],bus_riders:[["driver",0,true]]});
+  assert.equal(nearbyBus(state,9),"other","skip a parked bus whose owner is a passenger");
+});
 test("the HUD sends confirmed pose requests, withholds moving exits and returns to the parked car",async t=>{
   const {JSDOM}=await import("jsdom");
   const {createServer}=await import("vite");
@@ -88,6 +99,8 @@ test("the HUD sends confirmed pose requests, withholds moving exits and returns 
   const {useUIStore:ui}=await load("store/menus/uiStore.ts");
   const {useSocialStore:social}=await load("store/social/socialStore.ts");
   const {useNetworkStore:net}=await load("store/session/networkStore.ts");
+  const {useHubStore:hub}=await load("game/hub/hubStore.ts");
+  const {useHubTransitionStore:transition}=await load("game/hub/hubTransitionStore.ts");
   const {setSocialConnection,receiveSocialResult}=await load("net/socialClient.ts");
   const sent=[];
   setSocialConnection({readyState:1,send:line=>sent.push(JSON.parse(line))});
@@ -109,10 +122,40 @@ test("the HUD sends confirmed pose requests, withholds moving exits and returns 
     await act(async()=>receiveSocialResult({ok:true,request_id}));
   }
   assert.match(main.textContent,/Board City Bus/);
+  const walker={id:"guest",feet:[40,0,0],speed:1,yaw:0,grounded:true};
+  const transfer={actorId:"guest",vehicle:"brz",kind:"exit"};
+  function noBoarding() {
+    assert.equal(main.textContent,"");
+    assert.equal(activateBusAction("pose"),false,"leave the interaction key available");
+    assert.equal(sent.length,0);
+  }
+  await act(async()=>hub.setState({world:9,actors:{guest:walker}}));
+  noBoarding();
+  await act(async()=>hub.setState({actors:{guest:{...walker,taxi:{stage:"riding"}}}}));
+  noBoarding();
+  await act(async()=>hub.setState({world:8}));
+  assert.match(main.textContent,/Board City Bus/,"ignore actors in another room");
+  await act(async()=>hub.setState({world:9,actors:{}}));
+  await act(async()=>transition.setState({preparing:transfer}));
+  noBoarding();
+  await act(async()=>transition.setState({preparing:null,awaiting:transfer}));
+  noBoarding();
+  await act(async()=>transition.setState({awaiting:null,transitions:{guest:transfer}}));
+  noBoarding();
+  await act(async()=>transition.setState({transitions:{}}));
+  assert.match(main.textContent,/Board City Bus/);
   await action("pose","seated");
   await update(12,false);
+  await act(async()=>{
+    hub.setState({actors:{guest:walker}});
+    transition.setState({awaiting:transfer});
+  });
   assert.match(main.textContent,/Stand up/);
   await action("pose","standing");
+  await act(async()=>{
+    hub.setState({actors:{}});
+    transition.setState({awaiting:null});
+  });
   await update(16,true);
   assert.match(main.textContent,/Standing in aisle.*Sit down/);
   await act(async()=>activateBusAction("leave"));
