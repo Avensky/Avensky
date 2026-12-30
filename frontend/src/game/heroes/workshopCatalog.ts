@@ -5,12 +5,12 @@ import { workshopOrder, workshopResults, type CatalogPosition } from "./workshop
 import { HEROES } from "../../store/alpha/alphaStore";
 import { HERO_CONCEPT_TAB, vehicleHeaderTabs } from "../alpha/heroRoleFilters";
 import { vehicleDirectory, type VehicleFilter } from "../alpha/vehicleDirectory";
-import { availableFleet, showFleetChoice } from "../social/stagingFleet";
+import { availableGarageFleet, showFleetChoice } from "../social/stagingFleet";
 import { stagingTestVehicles } from "../../vehicles/stagingTestVehicles";
 
 // Installed trials come first. Reference models belong only in the garage,
 // never in the world's list of vehicles eligible for spawning.
-const installed = availableFleet();
+const installed = availableGarageFleet();
 const trialIds = new Set(installed.map(vehicle => vehicle.id));
 export const hasFleetTrial = (id: string) => trialIds.has(id);
 const baseEntries = vehicleDirectory(HEROES, [

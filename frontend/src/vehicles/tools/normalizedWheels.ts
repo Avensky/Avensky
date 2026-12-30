@@ -1,15 +1,19 @@
 import { pandemId, pandemWheels } from "./pandemWheels.ts";
 import { pairedBounds, unpackAxles } from "./packedRoadWheels.ts";
 import { Box3, Group, Mesh, SkinnedMesh, Vector3, type Object3D } from "three";
-import { roadMetadata, type StagingTestVehicle } from "../stagingTestVehicles.ts";
+import { roadMetadata, workshopMetadata, type StagingTestVehicle } from "../stagingTestVehicles.ts";
 import { registerWheelHub } from "./wheelAxis.ts";
 import { bajaWheels } from "./bajaWheels.ts";
+import { workshopWheels } from "./workshopWheels.ts";
 
 // These exports have no reliable node names. Match round components against
 // each measured axle, then use the outer tyre's own center for the spin axis.
 export function normalizedWheels(root:Object3D, vehicle:StagingTestVehicle, steering:Group) {
+  if (vehicle.motion !== "ground") return [];
+  const workshop = workshopMetadata.get(vehicle.id);
+  if (workshop) return workshop.url === vehicle.url ? workshopWheels(root, vehicle, steering) : [];
   const row=roadMetadata.get(vehicle.id);
-  if (!row || vehicle.motion!=="ground") return [];
+  if (!row) return [];
   if (vehicle.id === pandemId) {
     const wheels = pandemWheels(root, steering);
     if (wheels) return wheels;

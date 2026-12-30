@@ -12,6 +12,15 @@ pub(crate) fn work_vehicle(model: &str) -> bool {
     MODELS.iter().any(|id| id == model)
 }
 
+pub(crate) fn work_vehicle_config(model: &str) -> Option<VehicleConfig> {
+    if !work_vehicle(model) {
+        return None;
+    }
+    crate::vehicle_setup::workshop_truck_config(model)
+        .or_else(|| crate::vehicle_setup::staging_fleet_config(model))
+        .filter(|c| c.wheeled_ground() && c.resources.nos_seconds == 0.)
+}
+
 pub(crate) fn work_fleet_configured() -> bool {
     matches!(configured(), Ok(Some((_, pin))) if pin == POINT_LOMA_MANIFEST
         && race_enabled(&pin, std::env::var("AVENLAB_STAGING_RACE_SHA256").ok().as_deref()))
@@ -60,9 +69,7 @@ impl MixedRoom {
         team: &str,
         grid: [f32; 4],
     ) -> Result<RigidBodyHandle> {
-        let config = crate::vehicle_setup::staging_fleet_config(model)
-            .filter(|c| c.wheeled_ground() && c.resources.nos_seconds == 0.)
-            .ok_or("Choose a stock work vehicle.")?;
+        let config = work_vehicle_config(model).ok_or("Choose a stock work vehicle.")?;
         let [x, road, z, yaw] = grid;
         let radius = footprint(&config);
         for other in w.vehicles.values() {
@@ -107,6 +114,77 @@ impl MixedRoom {
     }
 }
 
+// Run identical pedal inputs on the CI road fixture and the installed private pack.
+#[cfg(test)]
+pub(super) fn assert_drive_and_stop(
+    room: &mut MixedRoom,
+    w: &mut PhysicsWorld,
+    player: &str,
+    id: &str,
+) {
+    let body = w.vehicles[player].body;
+    let config = w.vehicles[player].config;
+    let start = *w.bodies[body].translation();
+    let pickup = crate::vehicle_setup::workshop_truck_config(id).is_some();
+    let mut braking_at = None;
+    let mut peak_roll = 0_f32;
+    for tick in 0..720 {
+        let v = w.vehicles.get_mut(player).unwrap();
+        v.powertrain.engine_requested = true;
+        v.handbrake = 0.;
+        let drive = tick > 90 && braking_at.is_none();
+        v.throttle = if drive { 0.6 } else { 0. };
+        v.brake = if drive { 0. } else { 1. };
+        assert!(room.before_step(w));
+        w.step(SIMULATION_DT);
+        room.after_step(w);
+        let car = &w.bodies[body];
+        let distance = start.x - car.translation().x;
+        let speed = car.linvel().norm();
+        if pickup {
+            let up = (car.rotation() * Vector::y()).y;
+            let roll = (car.rotation() * Vector::x())
+                .y
+                .atan2(up)
+                .abs()
+                .to_degrees();
+            assert!(up > 0.95 && roll < 6., "{id} roll {roll}");
+            peak_roll = peak_roll.max(roll);
+            if tick == 90 {
+                assert!(distance.abs() < 0.1 && speed < 0.25, "{id} rolled at rest");
+                assert_eq!(w.wheels[&body].len(), 4);
+                for wheel in &w.wheels[&body] {
+                    assert!(wheel.grounded, "{id}");
+                    assert!(
+                        (wheel.compression - config.suspension_sag).abs() < 0.02,
+                        "{id} loaded compression {}",
+                        wheel.compression
+                    );
+                }
+            }
+        }
+        if distance > (if pickup { 15. } else { 5. }) {
+            braking_at.get_or_insert((distance, speed));
+        }
+        if braking_at.is_some() && speed < 0.25 {
+            break;
+        }
+    }
+    let car = &w.bodies[body];
+    let (distance, speed) = braking_at.unwrap_or_else(|| panic!("{id} failed to drive"));
+    assert!(car.linvel().norm() < 0.25 && !room.halted, "{id}");
+    assert_eq!(paved_wheels(w, config, *car.position()), 4, "{id}");
+    if pickup {
+        let stop = start.x - car.translation().x - distance;
+        eprintln!("{id} Palm speed {speed:.2} m/s, braking {stop:.2} m, roll {peak_roll:.2} deg");
+        assert!(
+            speed > 4. && stop > 0. && stop < speed * speed / 8. + 1.,
+            "{id}"
+        );
+        assert!(w.wheels[&body].iter().all(|wheel| wheel.grounded), "{id}");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -140,38 +218,14 @@ mod tests {
                 .is_err()
         );
         for id in MODELS.iter() {
-            let body = room
-                .spawn_work_at(&mut w, "driver", id, "red", pad)
+            room.spawn_work_at(&mut w, "driver", id, "red", pad)
                 .unwrap();
             assert!(
                 room.spawn_work_at(&mut w, "blocked", id, "blue", pad)
                     .is_err()
             );
             assert_eq!(w.vehicles.len(), 1);
-            let start = *w.bodies[body].translation();
-            let mut braking = false;
-            for tick in 0..720 {
-                let v = w.vehicles.get_mut("driver").unwrap();
-                v.powertrain.engine_requested = true;
-                v.handbrake = 0.;
-                let drive = tick > 90 && !braking;
-                v.throttle = if drive { 0.6 } else { 0. };
-                v.brake = if drive { 0. } else { 1. };
-                assert!(room.before_step(&mut w));
-                w.step(SIMULATION_DT);
-                room.after_step(&mut w);
-                let car = &w.bodies[body];
-                braking |= start.x - car.translation().x > 5.;
-                if braking && car.linvel().norm() < 0.25 {
-                    break;
-                }
-            }
-            assert!(braking && w.bodies[body].linvel().norm() < 0.25, "{id}");
-            assert_eq!(
-                paved_wheels(&w, w.vehicles["driver"].config, *w.bodies[body].position()),
-                4,
-                "{id}"
-            );
+            assert_drive_and_stop(&mut room, &mut w, "driver", id);
             w.despawn_vehicle_for_player("driver");
         }
     }
@@ -188,6 +242,8 @@ mod tests {
             "stage-zbl-excavator",
             "stage-semi-truck-white-trailer",
             "review-tacoma-baja",
+            "review-w09-wrecker",
+            "review-w09-trx-recovery",
             "brz",
             "",
         ] {
@@ -196,7 +252,7 @@ mod tests {
         let [x, _, z, yaw] = crossing::work_departure().unwrap();
         assert!(yaw.sin() < -0.99);
         for id in MODELS.iter() {
-            let c = crate::vehicle_setup::staging_fleet_config(id).unwrap();
+            let c = work_vehicle_config(id).unwrap();
             assert!(c.wheeled_ground() && c.resources.nos_seconds == 0.);
             let r = footprint(&c);
             let [a, b, l] = c.chassis_half_extents;

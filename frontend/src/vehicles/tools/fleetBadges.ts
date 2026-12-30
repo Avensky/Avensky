@@ -1,4 +1,4 @@
-import { MeshStandardMaterial, type Mesh } from "three";
+import { Mesh, MeshStandardMaterial, type Object3D } from "three";
 import { applyFleetSurface } from "./fleetMaterialLibrary.ts";
 
 // Measured primitives from the private road, traffic and truck manifests.
@@ -106,4 +106,40 @@ export function cleanBadge(source: MeshStandardMaterial, role: NonNullable<Retur
   const insert = new MeshStandardMaterial({ name: source.name, side: source.side, visible: source.visible });
   applyFleetSurface(insert, "rim-painted");
   return insert;
+}
+
+// RAM09_Livery's white draw has 31 AVENSKY strokes followed by 70 stripe
+// quads per side. Leave the gold RECOVERY lettering and stripe in place.
+export function cleanTrxDoors(root: Object3D) {
+  const doors = root.getObjectByName("RAM09_Livery");
+  if (!doors || doors.children.length !== 2) return;
+  const [mesh, service] = doors.children;
+  if (!(mesh instanceof Mesh) || !(mesh.material instanceof MeshStandardMaterial) ||
+      mesh.material.name !== "R09 | Ceramic white" || mesh.material.map || mesh.material.emissiveMap ||
+      !(service instanceof Mesh) || !(service.material instanceof MeshStandardMaterial) ||
+      service.material.name !== "R09 | Safety gold" || service.geometry.index?.count !== 1356 ||
+      service.geometry.getAttribute("position")?.count !== 904) return;
+  const geometry = mesh.geometry, p = geometry.getAttribute("position"), index = geometry.index;
+  const letters = 31 * 6, side = letters + 70 * 6;
+  if (geometry.groups.length || geometry.hasAttribute("uv") || p?.itemSize !== 3 ||
+      p.count !== 808 || index?.count !== side * 2) return;
+  const stripes: number[] = [];
+  for (let i = 0; i < index.count; i++) {
+    const vertex = index.getX(i), stripe = i % side >= letters;
+    const x = p.getX(vertex) * (i < side ? 1 : -1), y = p.getY(vertex), z = p.getZ(vertex);
+    // Reject drift anywhere in a triangle, including the other door.
+    if (!(x > .98 && x < 1.02 && (stripe
+      ? y > .771 && y < .8 && z > -.212 && z < .744
+      : y > .974 && y < 1.1 && z > .19 && z < .982))) return;
+    if (stripe) stripes.push(vertex);
+  }
+  const clean = geometry.clone().setIndex(stripes);
+  mesh.geometry = clean;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    if (mesh.geometry === clean) mesh.geometry = geometry;
+    clean.dispose();
+  };
 }
