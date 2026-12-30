@@ -97,3 +97,19 @@ test("W09 glass follows the skinned cab without touching the paint, skeleton or 
   restore();
   assert.equal(cab.geometry, geometry);
 });
+
+test("Baja 27 shares Tacoma door glass while its original fallback keeps a separate fit", () => {
+  const material = new MeshStandardMaterial({ name: "Metal_Chrome_R0.0_" });
+  const door = fixture(material, 111);
+  door.geometry.setIndex(Array.from({length: 333}, (_, i) => i >= 120 && i < 273 ? 49 : 0));
+  door.geometry.attributes.position.setXYZ(49, 3609, 3612, 6860);
+  for (const model of ["review-tacoma-baja", "review-tacoma-single-cab", "review-tacoma-trd-pro-2024",
+    "review-tacoma-baja-sprint", "review-strand-rescue-08"]) {
+    const restore = fitVehicleMirrors(door, model);
+    assert.equal(door.geometry.attributes.mirrorPane.getX(49), 1);
+    assert.equal(door.geometry.attributes.mirrorPane.getX(0), 0);
+    restore();
+    assert.equal(door.material, material);
+    assert.equal(door.geometry.attributes.mirrorPane, undefined);
+  }
+});

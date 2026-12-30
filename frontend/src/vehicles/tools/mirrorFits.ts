@@ -131,6 +131,8 @@ export const mirrorFits: Record<string, readonly MirrorFit[]> = {
       point: [-1.292826,1.567104,.737216], ranges: [[3,9],[4937,4943]] },
   ],
   "review-tacoma-baja": [
+    // The trophy detail uses the shared Tacoma cab. The original fallback has its own trim.
+    ...tacoma,
     { material: "color_4342338", vertices: 1820, count: 1956, vertex: 1591,
       point: [52.110901,66.380997,38.370602], ranges: [[49,50],[61,62],[74,75],[77,78],[120,121],[187,190],[191,192],[205,206],[273,274],[276,277],[285,286],[289,290],[291,292],[298,299],[360,361],[434,435],[526,527],[535,536],[543,544]] },
   ],
