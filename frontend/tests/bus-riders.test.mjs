@@ -9,6 +9,7 @@ import { Group, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createServer } from "vite";
 import { busDriverSpot, busSpot, standingSpots, practiceSeats } from "../src/vehicles/bus/busLayout.ts";
+import { busStride } from "../src/vehicles/bus/busMotion.ts";
 
 test("Palm passengers never claim a playable seat, the aisle, or a doorway", () => {
   for (const count of [0, 4, 7, 5, 6, 0]) assert.equal(practiceSeats(count).length, count);
@@ -29,6 +30,17 @@ test("Palm passengers never claim a playable seat, the aisle, or a doorway", () 
   for (const spot of standingSpots) {
     const grip = new Vector3(...spot.position).add(new Vector3(...spot.right));
     assert.ok(Math.abs(grip.x + .365) < .001 && grip.y < 2.186 && grip.z > -.468 && grip.z < 2.548);
+  }
+  for (const index of standingSpots.keys()) {
+    const seat = busSpot(index, false);
+    for (const other of practiceSeats(7)) {
+      const [x,,z] = other.position;
+      if (index === 0 || index === 3) assert.ok(z !== seat.position[2] || x > .4, "window passenger has room to stand");
+      for (let tick = 0; tick <= 108; tick++) {
+        const path = busStride(seat, standingSpots[index], tick / 108);
+        assert.ok(Math.hypot(path.x - x, path.z - z) > .475, "practice passengers leave the path clear");
+      }
+    }
   }
 });
 
@@ -95,6 +107,15 @@ test("garage and practice passengers request full hero variants and leave no peo
   });
   const handles = scene.getObjectByName("city-bus-handholds");
   assert.equal(handles.count, standingSpots.length * 4);
+  const standing = cast.find(p => p.bus.standing);
+  for (const previewStanding of [false, true]) {
+    await act(async () => { root.render(createElement(BusCabin, { preview: true, previewStanding })); });
+    const same = requests.get(standing.actorId);
+    assert.equal(same.look, standing.look, "one hero keeps the same appearance");
+    assert.deepEqual(same.bus.position, busSpot(0, previewStanding).position);
+    const occupied = new Set([...requests.values()].map(p => p.bus.position.join(",")));
+    assert.equal(occupied.size, 5, "the review rider never lands on another passenger");
+  }
   let disposed = 0;
   for (const item of [handles.geometry, handles.material]) item.addEventListener("dispose", () => disposed++);
   requests.clear();

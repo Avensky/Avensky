@@ -29,9 +29,17 @@ const sourceOnlyPublicMedia = new Set([
   "/images/niwc.jpg",
   "/images/niwc2.jpg",
   "/images/niwc3.png",
-  // Current heroes use /images/heroes/*.webp. Engine start still uses car_start.mp3.
+  // Current heroes use /images/heroes/*.webp.
   "/portraits/boats/hawaii-rescue.png",
+  // These old standalone effects have no consumers. Keep the active
+  // car_start.mp3, current driving audio and every station track.
+  "/sounds/accelerate.mp3",
   "/sounds/boost.mp3",
+  "/sounds/crash.mp3",
+  "/sounds/engine.mp3",
+  "/sounds/honk.mp3",
+  "/sounds/tire-brake.mp3",
+  "/sounds/water.mp3",
 ]);
 
 function assetDefines(release: StagingRelease | null) {

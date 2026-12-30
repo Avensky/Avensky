@@ -9,7 +9,9 @@ import { BusHandholds } from "./BusHandholds";
 import { busDriverSpot, busSpot, practiceSeats, practiceSpots, type BusSpot, type BusRider } from "./busLayout";
 
 const noWalkingActor = () => undefined;
-const reviewSpots = [busDriverSpot, busSpot(0, false), practiceSpots[0], busSpot(0, true), practiceSpots[1]];
+// The passenger at the first strap has a clear path to the first window seat.
+const reviewSpots = [busDriverSpot, busSpot(3, false), practiceSpots[0], busSpot(0, true), practiceSpots[1]];
+const seatedReview = reviewSpots.map(spot => spot.standing ? busSpot(0, false) : spot);
 
 function PlayerRider({ id, spot }: { id: string; spot: BusSpot }) {
   const { look, local } = useHubAvatarLook(id);
@@ -18,11 +20,11 @@ function PlayerRider({ id, spot }: { id: string; spot: BusSpot }) {
   </group>;
 }
 
-type Props = { preview?: boolean; riders?: readonly BusRider[]; count?: number; driver?: string | null };
+type Props = { preview?: boolean; previewStanding?: boolean; riders?: readonly BusRider[]; count?: number; driver?: string | null };
 
 /** The garage cast never borrows a player's identity or prepared character.
  * Distant buses release the remote rigs. Always retain the local player. */
-export function BusCabin({ preview = false, riders = [], count = 0, driver }: Props) {
+export function BusCabin({ preview = false, previewStanding = true, riders = [], count = 0, driver }: Props) {
   const local = useNetworkStore(s => s.playerId);
   const group = useRef<Group>(null);
   const origin = useMemo(() => new Vector3(), []);
@@ -33,7 +35,7 @@ export function BusCabin({ preview = false, riders = [], count = 0, driver }: Pr
     const visible = group.current.getWorldPosition(origin).distanceToSquared(camera.position) < range * range;
     if (near !== visible) setNear(visible);
   });
-  const guests = preview ? reviewSpots : practiceSeats(count);
+  const guests = preview ? (previewStanding ? reviewSpots : seatedReview) : practiceSeats(count);
   return <group ref={group} name="city-bus-cabin" dispose={null}>
     <BusHandholds />
     {!preview && driver && (near || driver === local) &&

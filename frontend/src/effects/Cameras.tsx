@@ -2,7 +2,8 @@ import { crewedKayak } from "../game/social/kayakSeat";
 import { useShallow } from "zustand/react/shallow";
 import { riderView } from "../game/social/busSeat";
 import { busId } from "../net/busSnapshot";
-import { busDriverSpot, busSpot } from "../vehicles/bus/busLayout";
+import { busDriverSpot } from "../vehicles/bus/busLayout";
+import { createBusPassengerView } from "../vehicles/bus/busPassengerView";
 import { kayakSeatEye } from "../vehicles/boatPropulsion";
 import { useConnectionView, useMotionView } from "../store/session/networkViews";
 import {cameraGround,cameraSeabed} from '../utils/cameraGround';
@@ -23,7 +24,7 @@ import { stagingTestVehicle } from "../vehicles/stagingTestVehicles";
 import { RotatingCamera } from "./RotatingCamera";
 import { HubCamera } from "../game/hub/HubCamera";
 import { useHubStore } from "../game/hub/hubStore";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { flushSync, useFrame } from "@react-three/fiber";
 import { OrbitControls as ThreeOrbitControls } from "three-stdlib";
 import { usePreferencesStore } from "../store/preferences/preferencesStore";
@@ -205,10 +206,18 @@ export default function Cameras() {
   // exact profile beneath them instead of handing off to a different default.
   const rigActive = !crewHelm && !recovering && !adjustment && editorSession && overlay !== "vehicle_select" &&
     (overlay !== "world_builder" || cameraEditing) && cameraView !== "chase" && camMode === expectedMode;
-  const seat = playerVehicleId === busId ? (ride ? busSpot(ride.index, ride.standing) : busDriverSpot) : undefined;
-  const socket = seat ? [seat.eye[0], seat.eye[1] - stagingTestVehicle(busId)!.originY, seat.eye[2]] as const :
+  const busOrigin = playerVehicleId === busId ? stagingTestVehicle(busId)?.originY : undefined;
+  const passenger = useMemo(() => createBusPassengerView(), []);
+  useLayoutEffect(() => passenger.clear, [passenger, aboard]);
+  useFrame(({ clock }, delta) => {
+    if (ride && busOrigin != null) passenger.update(clock, playerId, playerWorld, ride, busOrigin, delta, reducedMotion);
+  }, -15);
+  const socket = busOrigin != null ? [busDriverSpot.eye[0], busDriverSpot.eye[1] - busOrigin, busDriverSpot.eye[2]] as const :
     kayakSeatEye(playerVehicleId ?? "", crewHelm ? 1 : 0) ?? DRIVER_EYE_SOCKETS[playerVehicleId ?? ""];
-  if (!profile && socket && camMode === "FIRST_PERSON") {
+  if (ride && busOrigin != null && camMode === "FIRST_PERSON") {
+    playerCameraPreset.offset = passenger.offset;
+    playerCameraPreset.targetOffset = passenger.targetOffset;
+  } else if (!profile && socket && camMode === "FIRST_PERSON") {
     playerCameraPreset.offset = [...socket];
     playerCameraPreset.targetOffset = [socket[0], socket[1], socket[2] + 20];
   }
