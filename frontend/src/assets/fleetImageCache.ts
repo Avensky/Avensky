@@ -1,8 +1,8 @@
 import { Texture } from "three";
 
-// Entries are bounded by the static, verified PNG catalog. Never retain a GLB,
+// Entries are bounded by the static, verified image catalog. Never retain a GLB,
 // parser, material or mutable Texture/Source across vehicles.
-type Pin = { width: number; height: number; sha256: string };
+type Pin = { width: number; height: number; sha256: string; mimeType?: "image/jpeg" | "image/png" };
 type Decoded = { image: WeakRef<HTMLImageElement>; src: string };
 const cached = new Map<string, Decoded>();
 const pending = new Map<string, Promise<void>>();
@@ -17,7 +17,7 @@ function complete(image: HTMLImageElement, pin: Pin) {
     image.src.startsWith("blob:");
 }
 
-export async function decodeFleetPng(pin: Pin, extras: object | undefined, load: () => Promise<Texture>) {
+export async function decodeFleetImage(pin: Pin, extras: object | undefined, load: () => Promise<Texture>) {
   const key = pin.sha256;
   // Only matching digests wait for each other. A failed first decode must
   // release its waiters so a second parser can decode its own bytes.
@@ -25,7 +25,7 @@ export async function decodeFleetPng(pin: Pin, extras: object | undefined, load:
   const entry = cached.get(key), image = entry?.image.deref();
   if (image && image.src === entry?.src && complete(image, pin)) {
     const texture = new Texture(image);
-    texture.userData = { ...extras, mimeType: "image/png" };
+    texture.userData = { ...extras, mimeType: pin.mimeType ?? "image/png" };
     texture.needsUpdate = true;
     return texture;
   }

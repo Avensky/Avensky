@@ -353,3 +353,52 @@ test("Xeno lamp housing waits for its emissive mesh even when the housing textur
     assert.deepEqual(calls.slice(2), [11, 21, 41]);
   }
 });
+
+test("five preview trucks share verified JPEG and PNG pixels but never texture state", async t => {
+  const { installFleetImageReuse, Image } = await fleetTest(t);
+  const path = "/__staging-assets/" + id + "/models/staging-detail/trucks/";
+  const pins = [
+    [5, "image/jpeg", 434876, 2048, "c283b0713b116888ffe2c1575511014f517fd04fa2c4748fc3ddf49a2b0d7313"],
+    [9, "image/png", 1993, 512, "87adbe84acc0f65bf6dfb04e4f3576578e46a54d38f653ca0fe9a5aa4f905451"],
+  ];
+  t.mock.method(crypto.subtle, "digest", async (algorithm, data) => {
+    assert.equal(algorithm, "SHA-256");
+    const hash = pins.find(p => p[2] === data.byteLength)[4];
+    return new Uint8Array(data)[0] ? new ArrayBuffer(32) : Uint8Array.from(Buffer.from(hash, "hex")).buffer;
+  });
+  let loads = 0;
+  function read([count, meshes, materials, first], invalid = false, route = path) {
+    const [index, mimeType, byteLength, size] = pins[Number(count === 10)];
+    const view = count === 10 ? 89 : first + index;
+    const images = Array(count), bufferViews = [];
+    images[0] = { bufferView: first };
+    images[index] = { mimeType, bufferView: view, extras: { model: meshes } };
+    bufferViews[view] = { buffer: 0, byteLength };
+    const data = new Uint8Array(byteLength);
+    if (invalid) data[0]++;
+    const p = {
+      options: { path: route }, textureLoader: {},
+      json: { images, bufferViews, buffers: [{}], meshes: Array(meshes), materials: Array(materials) },
+      getDependency: async () => data.buffer,
+      loadImageSource: async () => new Texture(new Image("blob:truck-" + ++loads, size)),
+    };
+    installFleetImageReuse(p);
+    return p.loadImageSource(index, p.textureLoader);
+  }
+  const trx = [35,39,43,0], rescue = [10,159,36,0];
+  const [wrecker, recovery, cab, sprint, strand] = await Promise.all([
+    read([6,21,26,22]), read(trx), read([10,150,24,0]), read([10,151,31,0]), read(rescue),
+  ]);
+  assert.equal(loads, 2);
+  assert.equal(wrecker.image, recovery.image);
+  assert.equal(cab.image, sprint.image);
+  assert.equal(cab.image, strand.image);
+  assert.notEqual(recovery.source, wrecker.source);
+  assert.notEqual(cab.source, strand.source);
+  assert.equal(recovery.userData.mimeType, "image/jpeg");
+  assert.equal(strand.userData.mimeType, "image/png");
+  assert.equal(strand.userData.model, 159);
+  assert.notEqual((await read(trx, true)).image, recovery.image);
+  assert.notEqual((await read(rescue, false, "/other/")).image, strand.image);
+  assert.notEqual((await read([10,160,36,0])).image, strand.image);
+});

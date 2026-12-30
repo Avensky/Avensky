@@ -1,7 +1,8 @@
+import { installTruckImageReuse } from "./truckTextureSources.ts";
 import type { GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 import { ASSET_ROUTE } from "./assetPaths.ts";
 import { preserveXenoLampOrder } from "./fleetLampOrder.ts";
-import { decodeFleetPng } from "./fleetImageCache.ts";
+import { decodeFleetImage } from "./fleetImageCache.ts";
 import { sharedImages, sharedLayouts, type SharedSlot } from "./fleetImageCatalog.ts";
 import { model3TextureLayout } from "./model3MaterialOrder.ts";
 import { assetReleaseId } from "./runtimeAssets.ts";
@@ -66,6 +67,7 @@ export function installFleetImageReuse(parser: Parser) {
   if (!assetReleaseId || typeof HTMLImageElement === "undefined" || typeof WeakRef === "undefined" ||
       !globalThis.crypto?.subtle) return;
   const root = ASSET_ROUTE + "/" + assetReleaseId + "/models/";
+  if (parser.options.path === root + "staging-detail/trucks/") return installTruckImageReuse(parser);
   const driving = parser.options.path === root + "staging-driving/";
   if (!driving && parser.options.path !== root + "staging-evaluation/vehicles/normalized/") return;
   const images = parser.json.images;
@@ -79,6 +81,6 @@ export function installFleetImageReuse(parser: Parser) {
     const slot = layout.slots.find(([image]) => image === index);
     if (!slot || loader !== parser.textureLoader || !await verified(parser, layout.first, slot))
       return load(index, loader);
-    return decodeFleetPng(sharedImages[slot[1]], images[index].extras, () => load(index, loader));
+    return decodeFleetImage(sharedImages[slot[1]], images[index].extras, () => load(index, loader));
   };
 }
