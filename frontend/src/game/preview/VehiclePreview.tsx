@@ -1,7 +1,7 @@
 import { GARAGE_PARKING } from "./garageServiceLayout";
 import { detailZoom, type vehicleDetailViews } from "./vehicleDetailViews";
 import { PORTRAIT_FOV, wardrobeEyeLine, wardrobePortraitDistance } from "./portraitFraming";
-import { orbitGarageCamera } from "./garageOrbitAngles";
+import { blendGarageOrbit, orbitGarageCamera } from "./garageOrbitAngles";
 import { inspectionNear, vehicleEye, vehicleEyeCeiling, vehicleAimHeight, vehicleOpening, bayFrame, copyGarageView, showroomZoom } from "./workshopFraming";
 import { useUIStore, type MenuScreen } from "../../store/menus/uiStore";
 import { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -561,8 +561,11 @@ export function VehiclePreview({
     if (blend === 1) {
       pivot.copy(target);
       camera.position.copy(position);
+    } else if (wholeCar && pivot.distanceToSquared(target) < 1e-6) {
+      pivot.copy(target);
+      blendGarageOrbit(camera.position, pivot, position, blend, rotation.sphere);
     } else {
-      // Arc around the subject when angles differ, even after a large turntable drag.
+      // Moving between subjects or entering the workshop.
       blendCharacterCamera(camera.position, pivot, position, target, blend, aim);
     }
     if (boundedCamera) camera.position.clamp(aim.cameraMin, aim.cameraMax);

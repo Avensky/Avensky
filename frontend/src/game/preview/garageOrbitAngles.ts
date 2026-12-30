@@ -23,6 +23,19 @@ export function orbitGarageCamera(position: Vector3, target: Vector3, yaw: numbe
   return sphere.phi - basePolar;
 }
 
+/** With the pivot already centered, ease heading and tilt independently.
+ * A shortest 3D arc to the opposite side can swing over the roof or under
+ * the floor even if both endpoints are at the normal viewing height. */
+export function blendGarageOrbit(eye: Vector3, target: Vector3, next: Vector3, blend: number, sphere: Spherical) {
+  const { radius, theta, phi } = sphere.setFromVector3(eye.sub(target));
+  sphere.setFromCartesianCoords(next.x - target.x, next.y - target.y, next.z - target.z);
+  const turn = sphere.theta - theta;
+  sphere.theta = theta + (turn - nearestRestYaw(turn)) * blend;
+  sphere.phi = phi + (sphere.phi - phi) * blend;
+  sphere.radius = radius + (sphere.radius - radius) * blend;
+  eye.setFromSpherical(sphere).add(target);
+}
+
 /** The resting view repeats every revolution. Ease to the nearest equivalent heading. */
 export function nearestRestYaw(yaw: number) {
   const turn = Math.PI * 2;

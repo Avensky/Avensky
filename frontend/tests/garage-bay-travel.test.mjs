@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PerspectiveCamera, Spherical, Vector3 } from "three";
 import { bayFrame, copyGarageView, inspectionNear, showroomZoom, vehicleAimHeight, vehicleEye, vehicleEyeCeiling, vehicleOpening } from "../src/game/preview/workshopFraming.ts";
-import { orbitGarageCamera } from "../src/game/preview/garageOrbitAngles.ts";
+import { blendGarageOrbit, orbitGarageCamera } from "../src/game/preview/garageOrbitAngles.ts";
 import { GARAGE_PARKING } from "../src/game/preview/garageServiceLayout.ts";
 import { GarageCameraTravel } from "../src/game/preview/garageCameraTravel.ts";
 import { garageMenuCamera } from "../src/game/preview/garageMenuCamera.ts";
@@ -155,6 +155,30 @@ test("Camaro at 100% keeps the same exterior lens through the front of the deck 
     orbitGarageCamera(reset,target,0,0,sphere,vehicleEyeCeiling);
     assert.ok(reset.distanceTo(initial)<1e-9);
   }
+});
+
+test("a half-turn reset stays level and crosses the heading seam by the short route", () => {
+  const target = new Vector3(...GARAGE_PARKING.position).setY(vehicleAimHeight);
+  const home = new Vector3(...vehicleEye).add(new Vector3(...GARAGE_PARKING.position));
+  const sphere = new Spherical();
+  const at = yaw => {
+    const point = home.clone();
+    orbitGarageCamera(point,target,yaw,0,sphere,vehicleEyeCeiling);
+    return point;
+  };
+  for (const yaw of [Math.PI,Math.PI-.01,-Math.PI+.01]) {
+    const eye = at(yaw);
+    for (let i=0;i<80;i++) {
+      blendGarageOrbit(eye,target,home,.25,sphere);
+      assert.ok(Math.abs(eye.y-home.y)<1e-9);
+      assert.ok(Math.abs(eye.distanceTo(target)-home.distanceTo(target))<1e-9);
+    }
+    assert.ok(eye.distanceTo(home)<1e-7);
+  }
+  const seam = Math.PI - Math.atan2(vehicleEye[0],vehicleEye[2]);
+  const eye = at(seam-.1);
+  blendGarageOrbit(eye,target,at(seam+.1),.5,sphere);
+  assert.ok(eye.distanceTo(at(seam))<1e-9);
 });
 
 test("a collapsed or stale editor measurement cannot force a fisheye lens", () => {
