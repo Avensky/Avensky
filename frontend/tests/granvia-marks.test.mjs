@@ -16,6 +16,27 @@ function draw(root, name, material, vertices, indices, first = [0, 0, 0]) {
   return mesh;
 }
 
+test("the Granvia dealer placard loses the model print without touching other plates", () => {
+  const root = new Group();
+  const source = new MeshStandardMaterial({name:"plate", transparent:true, map:new Texture()});
+  const sign = draw(root, "PaiZhao", source, 12, 30);
+  const ordinary = draw(root, "other", source, 12, 30);
+  const changed = draw(root, "PaiZhao", source, 12, 24);
+  const shape = sign.geometry;
+  const release = prepareTrialSurfaces(id, root);
+  assert.equal(sign.geometry, shape);
+  assert.ok(sign.visible && sign.material.visible && !sign.material.transparent);
+  assert.equal(sign.material.map, null);
+  assert.equal(ordinary.material, source);
+  assert.equal(changed.material, source);
+  release();
+  assert.equal(sign.material, source);
+  assert.ok(source.map && source.transparent);
+  const undo = prepareTrialSurfaces("review-fortuner-sigma4", root);
+  assert.equal(sign.material, source);
+  undo();
+});
+
 test("Granvia wheel ovals detach visually while black caps, tires and shared chrome stay intact", () => {
   const root = new Group(), chrome = new MeshStandardMaterial({name: "chrome"});
   const marks = [], keep = [];

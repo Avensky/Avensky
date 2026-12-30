@@ -75,6 +75,8 @@ const overlays = new Map<string, Mark[]>([
 // These inserts close their recesses. Keep the solid geometry and replace
 // both printed artwork and embossed texture channels with plain dark trim.
 const inserts = new Map<string, Mark[]>([
+  // The dealer's model-name placard is a separate draw below the grille.
+  ["review-granvia-hybrid", [["plate", 12, 30, "PaiZhao"]]],
   ["review-wrx-sti-sti", [
     ["Emblem", 1385, 6912, "Front_Logo"], ["Emblem", 1334, 7104, "Rear_Logo"],
   ]],
