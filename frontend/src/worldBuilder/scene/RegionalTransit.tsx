@@ -111,7 +111,7 @@ function rails(items:LayoutObject[],low:boolean,network:LayoutObject[],service?:
   return boxes;
 }
 
-export const car:Box[]=[
+const car:Box[]=[
   [[0,1.44,0],[2.32,2.32,5.84],"#bd222c"],[[0,1.85,0],[2.36,1.02,5.9],"#203540"],
   [[0,2.68,0],[2.34,.18,5.89],"#d7dbda"],[[0,2.87,0],[1.62,.24,3.2],"#879499"],
   [[0,.96,0],[2.35,.13,5.88],"#f8e8bd"],[[0,.24,0],[1.7,.34,4.7],"#222830"],
@@ -126,6 +126,9 @@ for(const d of [-1,1]){
       [[1.19*side,1.84,d*2.66],[.08,1.08,.22],"#bb212c"],
       [[1.19*side,1.84,d*1.12],[.08,1.08,.1],"#b7bdba"]);
   }
+}
+export function TrolleyShell() {
+  return <Boxes boxes={car}/>;
 }
 const standard={paint:"#c91c29",wrap:"plain"} as const;
 function Shuttle({service,live,visible,low,line,carOffset}:{line:number;carOffset:number;service:Service;live:boolean;visible:Set<string>;low:boolean}){

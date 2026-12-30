@@ -17,7 +17,7 @@ const usePractice = create<{ current: Practice | null }>(() => ({ current: null 
 
 // Follow the live driver even while the phone is open. On room, vehicle,
 // surface or connection changes the old practice session is discarded.
-export function usePalmPractice() {
+export function PalmPracticeSession() {
   const map = useWorldStore(s => s.map);
   const room = useMotionView(s => s.room_id);
   const player = useMotionView(s => s.playerId);
@@ -64,6 +64,7 @@ export function usePalmPractice() {
       usePractice.setState({ current: null });
     };
   }, [map, player, room, vehicle, walking]);
+  return null;
 }
 
 export function PalmPracticeHud() {

@@ -7,7 +7,7 @@ import { useMissionRadioStore } from "../../store/missions/missionRadioStore";
 import { activities, lapTime, useCareerTrial } from "./careerJobsModel";
 import { formatAvenBits } from "./hubQuestModel";
 import { raceSummary, raceTeamName, useTeamRace } from "./teamRaceModel";
-import { PalmPracticeHud, usePalmPractice } from "./PalmPractice";
+import { PalmPracticeHud, PalmPracticeSession } from "./PalmPractice";
 import "./careerCourse.css";
 
 export function CareerCourseHud() {
@@ -38,7 +38,6 @@ export function CareerCourseHud() {
 }
 
 export function CareerCourseReceipt() {
-  usePalmPractice();
   const profile = useSocialStore(s => s.view?.profile);
   const career = profile && `${profile.id}:${profile.active_character_id ?? ""}`;
   const receipt = profile?.progression?.driving_jobs?.last_receipt;
@@ -77,5 +76,5 @@ export function CareerCourseReceipt() {
       kind: "complete",
     });
   }, [heat]);
-  return null;
+  return <PalmPracticeSession />;
 }

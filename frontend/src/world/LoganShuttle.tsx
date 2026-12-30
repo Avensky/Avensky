@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
 import { TrolleySection } from "../worldBuilder/scene/TrolleySection";
-import { Boxes, car as shell, type Box } from "../worldBuilder/scene/RegionalTransit";
+import { Boxes, TrolleyShell, type Box } from "../worldBuilder/scene/RegionalTransit";
 import { useNetworkStore } from "../store/session/networkStore";
 import { useUIStore } from "../store/menus/uiStore";
 import { vehiclePresentationSeconds } from "../hooks/usePhysicsInterpolator";
@@ -72,8 +72,8 @@ export function LoganShuttle({manifest}:{manifest:SurfaceManifest}) {
     <Boxes boxes={track}/>
     <group ref={car}>
       <group position-z={1.335}>
-        <TrolleySection name="Front" near={near} livery={livery} fallback={<group position-z={5.945} scale-z={2}><Boxes boxes={shell}/></group>} />
-        <TrolleySection name="Rear" near={near} livery={livery} fallback={<group position-z={-7.28} scale-z={2.44}><Boxes boxes={shell}/></group>} />
+        <TrolleySection name="Front" near={near} livery={livery} fallback={<group position-z={5.945} scale-z={2}><TrolleyShell/></group>} />
+        <TrolleySection name="Rear" near={near} livery={livery} fallback={<group position-z={-7.28} scale-z={2.44}><TrolleyShell/></group>} />
       </group>
     </group>
   </group>;
