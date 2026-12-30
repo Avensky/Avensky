@@ -1,19 +1,24 @@
 import { WorldButton } from "../components/WorldEditorChrome";
 import { streetPresets, type StreetRecipe } from "../generation/streetBlock";
+import { streetFlow, type StreetLanes } from "../roads/streetSection";
 import "./streetBlockControls.css";
 
 type Props = {
   recipe: StreetRecipe;
   change: (value: StreetRecipe) => void;
   valid: boolean;
+  yaw: number;
 };
 
-export function StreetBlockControls({recipe, change, valid}: Props) {
+export function StreetBlockControls({recipe, change, valid, yaw}: Props) {
   const preset = streetPresets.findIndex(entry =>
     (Object.keys(entry.recipe) as (keyof StreetRecipe)[]).every(key => entry.recipe[key] === recipe[key]));
   const patch = (values: Partial<StreetRecipe>) => change({...recipe, ...values});
   const junctions = recipe.blocks > 1 && recipe.join !== "continuous";
   const parking = recipe.left !== "none" || recipe.right !== "none";
+  const split = streetFlow(recipe.lanes);
+  const compass = ["S", "SE", "E", "NE", "N", "NW", "W", "SW"];
+  const heading = (Math.round(yaw / 45) % 8 + 8) % 8;
   return <div className="ww-street-controls" role="group" aria-label="Street design">
     <label className="ww-route-field">Street preset
       <select value={preset} onChange={e => change(streetPresets[Number(e.target.value)].recipe)}>
@@ -22,11 +27,24 @@ export function StreetBlockControls({recipe, change, valid}: Props) {
       </select>
     </label>
     <div className="ww-street-lanes" role="group" aria-label="Total travel lanes">
-      <span>Total lanes · {recipe.lanes / 2} each way</span>
+      <span>{split.forward + split.backward} total · balanced presets</span>
       {([2, 4, 6, 8] as const).map(lanes =>
         <WorldButton key={lanes} label={lanes + " lanes"} selected={lanes === recipe.lanes}
           onPress={() => patch({lanes})}>{lanes}</WorldButton>)}
     </div>
+    <div className="ww-route-curves">
+      {(["forward", "backward"] as const).map((key,index) => <label className="ww-route-field" key={key}>
+        {(index ? "Backward" : "Forward") + " · " + compass[(heading + 4 * index) % 8]}
+        <select value={split[key]} onChange={e => {
+          const lanes = {...split, [key]: Number(e.target.value)};
+          patch({lanes: lanes.forward === lanes.backward ? (2 * lanes.forward) as StreetLanes : lanes});
+        }}>
+          {[0,1,2,3,4].map(n => <option key={n} value={n}
+            disabled={!n && !split[index ? "forward" : "backward"]}>{n} {n === 1 ? "lane" : "lanes"}</option>)}
+        </select>
+      </label>)}
+    </div>
+    <p className="ww-route-note">Forward runs from the first block to the last. Set one direction to zero for one-way travel.</p>
     <div className="ww-route-curves">
       {(["left", "right"] as const).map(side => <label key={side} className="ww-route-field">
         {side === "left" ? "Left parking" : "Right parking"}

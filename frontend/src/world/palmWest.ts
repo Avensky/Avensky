@@ -3,9 +3,9 @@ import { stopAssembly } from "./roadSigns.ts";
 import { palmJunction } from "../worldBuilder/roads/approachPlan.ts";
 import { controlFixture } from "../worldBuilder/roads/roadProfiles.ts";
 import { elevation } from "./palmNorthGarden.ts";
-import { palmDivider } from "../worldBuilder/roads/palmMedians.ts";
+import { palmDivider, palmPocket } from "../worldBuilder/roads/palmMedians.ts";
 import { palmStops } from "./palmStops.ts";
-import { avenueBrush, glyphs, guide } from "./palmAvenue.ts";
+import { avenueBrush, glyphs, guide, roadArrow } from "./palmAvenue.ts";
 import { gardenBrush } from "./palmGarden.ts";
 import { westSection } from "./palmWestSurface.ts";
 import { palmSection, streetStandards } from "../worldBuilder/roads/streetSection.ts";
@@ -93,10 +93,20 @@ function markings(g:Brush) {
       }
       // Turn bays open within the painted median, leaving all through
       // lanes at their approach width. Break the island at every mouth.
-      const pocket=(d<0 && m<4368 && m>4327) || junctions.some(j=>j.half>=7 && (j.x-m)*d>0 && (j.x-m)*d<47);
+      const pocket=(d<0 && m<4368 && m>4327) || palmPocket(m,d)>0;
       if(pocket) band(white,lane(a,0),lane(b,0),.14);
       const yellowLine=(r:P)=>palmDivider(r[0],r[2],d)+d*.12;
       band(yellow,yellowLine(a),yellowLine(b),.135);
+      // Stripe the wedge behind the curved return so the opposite through
+      // lane reads at its regular width even at the Saturn flare.
+      if(palmPocket(m,-d)>0 && !junctions.some(j=>Math.abs(m-j.x)<j.half+6.4)) {
+        const outer=(r:P)=>lane(r,0)-d*.14;
+        band(yellow,outer(a),outer(b),.135);
+        if(x%4===0 && (outer(a)-yellowLine(a))*d>.5 && (outer(b)-yellowLine(b))*d>.5) {
+          const z=yellowLine(a)+d*.14,v=outer(b)-d*.14;
+          g.quad(yellow,point(x,z),point(x+.24,z),point(u,v),point(u-.24,v));
+        }
+      }
     }
   }
   // Eastbound right-only arrows follow the installed crossfall.
@@ -149,7 +159,16 @@ function markings(g:Brush) {
       if(name==="Saturn" && dir<0) continue; // existing westbound station
       const stop=x-dir*(half+5.5),c=westSection(stop)[2];
       const p=(s:number,d:number)=>point(stop+dir*s,c+dir*d,.049);
-      g.quad(white,p(-.36,.4),p(-.36,14),p(0,14),p(0,.4));
+      const station=stop-dir*9;
+      const left=palmPocket(station,dir)===1;
+      if(left) {
+        roadArrow(g,(s,d)=>{
+          const u=station+dir*s;
+          return point(u,westSection(u)[2]+dir*(palmSection.edge(-.5)+d+(dir<0?westShift(u):0)),.05);
+        });
+      }
+      const inside=left?palmSection.edge(-1):palmSection.edge(0);
+      g.quad(white,p(-.36,inside),p(-.36,14),p(0,14),p(0,inside));
       for(let k=-15;k<=15;k++) g.quad(white,p(1,k),p(1,k+.46),p(3.75,k+.46),p(3.75,k));
       if(name==="16th" && dir===1) {
         const outside=westHalfWidth+palmSection.laneWidth;

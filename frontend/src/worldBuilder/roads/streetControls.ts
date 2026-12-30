@@ -1,6 +1,6 @@
 import {scenicJunction,scenicStop} from "./scenicBoulevard.ts";
 import type { LayoutObject, Piece, V3 } from "../document/layoutDocument.ts";
-import { armRegulation, controlFixture, profilePoint, roadProfile, streetLaneWidth, streetProgram } from "./roadProfiles.ts";
+import { armRegulation, controlFixture, inboundLanes, profilePoint, roadProfile, streetLaneWidth, streetProgram } from "./roadProfiles.ts";
 import { dedicatedMovement, movementIndication, type Movement, type StreetProgram } from "../props/trafficSignal.ts";
 
 type Regulation="stop"|"signal"|"yield";
@@ -53,15 +53,16 @@ export function streetControls(item:LayoutObject):StreetControl[] {
   if(profile && profile.control!=="through") {
     return profile.arms.flatMap(([dx,dz]):StreetControl[]=>{
       const rule=armRegulation(profile.control,[dx,dz]);
-      if(rule==="through")return [];
+      const count=inboundLanes(profile,[dx,dz]);
+      if(rule==="through" || !count)return [];
       const sign=controlFixture([dx,dz],profile.width,profile.piece.size[2],rule,profile.shoulder,profile.laneWidth);
       const top=profile.pavement+(profile.control==="signal"?(profile.lanes>2?5.71:5.39):2.2);
       const at=item.piece===scenicJunction?scenicStop:profile.piece.size[2]/2-1.35;
-      const shift=profile.median/2+profile.laneWidth*profile.lanes/4;
+      const shift=profile.width/2-profile.shoulder-profile.laneWidth*count/2;
       const facing=item.yaw*Math.PI/180+Math.atan2(dx,dz);
       return [{anchor:profilePoint(item,profile,[sign.head[0],top,sign.head[1]]),facing,
         program:rule==="signal"?streetProgram(item,profile):undefined,
-        laneCount:profile.lanes/2,pitch:profile.laneWidth*item.size[dx?2:0]/profile.piece.size[dx?2:0],
+        laneCount:count,pitch:profile.laneWidth*item.size[dx?2:0]/profile.piece.size[dx?2:0],
         group:dx?0:1,rule,inbound:[-Math.sin(facing),-Math.cos(facing)],
         stopLine:profilePoint(item,profile,[dx*at+dz*shift,profile.pavement,dz*at-dx*shift])}];
     });

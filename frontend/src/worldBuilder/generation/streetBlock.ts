@@ -4,7 +4,7 @@ import { approachPlan } from "../roads/approachPlan.ts";
 import { curbParking, type CurbBay, type CurbMode } from "../roads/curbParking.ts";
 import { curbReturn } from "../roads/curbReturn.ts";
 import { roadProfile, type RoadProfile } from "../roads/roadProfiles.ts";
-import { palmOptions, streetSection, streetStandards, type StreetLanes } from "../roads/streetSection.ts";
+import { palmOptions, streetLaneKey, streetSection, streetStandards, type StreetLanes } from "../roads/streetSection.ts";
 import { colliderBox } from "./excavation.ts";
 
 export type StreetRecipe = {
@@ -88,7 +88,11 @@ function frontage(items:LayoutObject[],o:StreetRecipe,z:number,side:-1|1,index:n
     items.push(deck);
     const gap=o.reserve==="bus"?9:o.reserve==="driveway"?3.5:0;
     const bays=curbParking(mode,side,edge,-half+setback,half-setback,gap?[[-gap,gap]]:[]);
-    for(const bay of bays)items.push(parkingBay(bay,z,"bay-"+items.length));
+    for(const bay of bays) {
+      // On a one-way block the opposite curb also faces the flow of traffic.
+      if(!(side<0?section.forward:section.backward))bay.yaw=180-bay.yaw;
+      items.push(parkingBay(bay,z,"bay-"+items.length));
+    }
   }
   const open=o.join==="cross" || (side<0 ? o.join==="tee-left" : o.join==="tee-right");
   const before=index===0 || open, after=index===o.blocks-1 || open;
@@ -103,10 +107,20 @@ function frontage(items:LayoutObject[],o:StreetRecipe,z:number,side:-1|1,index:n
   items.push(terrainPatch("walk-"+items.length,"Sidewalk and curb ramps",rows,concrete));
 }
 
-export function buildStreetBlock(o:StreetRecipe) {
+type StreetInput = StreetRecipe | Pick<StreetRecipe,"lanes">;
+// A counts-only input inherits the editor's neighborhood defaults. A damaged
+// full recipe still fails validation rather than silently changing features.
+export function streetRecipe(input:StreetInput):StreetRecipe {
+  if(input && "lanes" in input && Object.keys(input).length===1)return {...local,lanes:input.lanes};
+  if(!input || !("blocks" in input))throw Error("Choose the lane counts or provide a full street recipe.");
+  return input;
+}
+
+export function buildStreetBlock(input:StreetInput) {
+  const o=streetRecipe(input);
   validate(o);
   const section=streetSection(o);
-  const spec=roadProfile("section-street-"+o.lanes+(o.bikes?"-cycle":""))!;
+  const spec=roadProfile("section-street-"+streetLaneKey(o.lanes)+(o.bikes?"-cycle":""))!;
   const junction=o.join==="continuous" || o.blocks===1?null:
     approachPlan({north:+(o.join!=="tee-right"),south:+(o.join!=="tee-left")},o.lanes,o.control,o.bikes).profile;
   const gap=junction?.piece.size[2]??0;
@@ -130,7 +144,8 @@ export function buildStreetBlock(o:StreetRecipe) {
     if(junction && i<o.blocks-1)intersection(junction,z+(o.length+gap)/2,o.join==="tee-right"?-90:90,objects,o.bikes);
   }
   const spaces=objects.filter(o=>o.piece==="parking-bay").length;
-  const name=o.lanes+" lanes · "+o.blocks+(o.blocks===1?" block":" blocks");
+  const counts=section.forward===section.backward?String(section.lanes):section.forward+" + "+section.backward;
+  const name=counts+" lanes · "+o.blocks+(o.blocks===1?" block":" blocks");
   const use=o.bikes?"Bike lanes and sidewalks on both sides.":"Sidewalks on both sides.";
   return {objects,name,use,width:section.width,length,spaces,prefix:"street-block",sourceId:null};
 }
