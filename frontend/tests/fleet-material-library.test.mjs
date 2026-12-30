@@ -201,21 +201,106 @@ test("TRD Pro headlight inserts and covers keep grille, markers and cabin materi
 });
 
 
-test("STI badges keep their printed image without the duplicate normal map", () => {
-  const root = new Group(), material = new MeshStandardMaterial({ name: "Emblem", map: new Texture(), normalMap: new Texture() });
-  for (const [name, count, indices] of [["Front_Logo", 1385, 6912], ["Rear_Logo", 1334, 7104], ["Other", 1385, 6912]]) {
-    const geometry = new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(3 * count), 3));
-    geometry.setIndex(new BufferAttribute(new Uint16Array(indices), 1));
-    root.add(Object.assign(new Mesh(geometry, material), { name }));
-  }
-  const release = prepareTrialSurfaces("review-wrx-sti-sti", root);
-  for (const mesh of root.children.slice(0, 2)) {
-    assert.equal(mesh.material.map, material.map);
-    assert.equal(mesh.material.normalMap, null);
-  }
-  assert.equal(root.children[2].material, material);
+function markedPart(root, material, name, vertices, indices) {
+  const geometry = new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(3 * vertices), 3));
+  if (indices) geometry.setIndex(new BufferAttribute(new Uint16Array(indices), 1));
+  const mesh = Object.assign(new Mesh(geometry, material), { name });
+  root.add(mesh);
+  return mesh;
+}
+
+test("dry van cab gets smoked glass only on the measured untextured pane", () => {
+  const root = new Group(), slot = "BigTruck0101Alpha", name = "BigTruck0101Main_BigTruck0101Alpha_0";
+  const white = new MeshPhysicalMaterial({ name: slot, metalness: 1, ior: 1.05 });
+  const pane = markedPart(root, white, name, 92, 348);
+  const changed = markedPart(root, white, name, 94, 348);
+  const textured = markedPart(root, new MeshStandardMaterial({ name: slot, map: new Texture() }), name, 92, 348);
+  const other = prepareTrialSurfaces("stage-heavy-truck-02", root);
+  assert.equal(pane.material, white);
+  other();
+  const restore = prepareTrialSurfaces("stage-heavy-truck-01", root);
+  assert.ok(pane.material.userData.cabinWindow && pane.material.transparent && !pane.material.depthWrite);
+  assert.equal(pane.material.metalness, 0);
+  assert.equal(pane.material.opacity, .32);
+  assert.equal(pane.material.color.getHex(), 0x3d4852);
+  assert.equal(changed.material, white);
+  assert.ok(textured.material.map && !textured.material.transparent);
+  restore();
+  assert.equal(pane.material, white);
+  assert.ok(white.depthWrite && !white.transparent && white.metalness === 1);
+});
+
+test("STI strips printed faces and raised lettering without losing the grille or stock wheel mounts", () => {
+  const root = new Group(), wheels = new Group();
+  const emblem = new MeshStandardMaterial({ name: "Emblem", map: new Texture(), normalMap: new Texture() });
+  const lettering = new MeshStandardMaterial({ name: "Logo" });
+  const front = markedPart(root, emblem, "Front_Logo", 1385, 6912);
+  const rear = markedPart(root, emblem, "Rear_Logo", 1334, 7104);
+  const other = markedPart(root, emblem, "Other", 1385, 6912);
+  const grille = markedPart(root, lettering, "Front_Grill_Rod", 66, 240);
+  const fender = markedPart(root, lettering, "Left_Side_Logo", 1747, 8616);
+  const hub = markedPart(wheels, lettering, "Logo001", 1967, 8616);
+  const release = prepareTrialSurfaces("review-wrx-sti-sti", root, wheels);
+  assert.equal(front.material, rear.material);
+  assert.equal(front.material.map, null);
+  assert.equal(front.material.normalMap, null);
+  assert.ok(front.material.visible && front.material.depthWrite && !front.material.transparent);
+  assert.equal(other.material, emblem);
+  assert.equal(grille.material, lettering);
+  assert.equal(hub.material, fender.material);
+  assert.ok(hub.visible && !hub.material.visible && hub.material.name === "Logo");
+  assert.ok(emblem.map && emblem.normalMap && lettering.visible);
+  let disposed = 0;
+  for (const m of [front.material, hub.material]) m.addEventListener("dispose", () => disposed++);
   release();
-  assert.ok(material.normalMap && root.children.every(mesh => mesh.material === material));
+  release();
+  assert.equal(disposed, 2);
+  assert.ok(front.material === emblem && rear.material === emblem && hub.material === lettering && fender.material === lettering);
+});
+
+test("debranding requires measured geometry, a dedicated draw and the right export", () => {
+  for (const [id, name, slot, vertices, count] of [
+    ["review-w09-trx-recovery", "RAM09_2_Mesh023", "RAM_1500TRX_2021BadgeA_Material", 1382, 5313],
+    ["stage-semi-truck-white-trailer", "Mesh_9", "TR2x_027_logo", 181, 990],
+    ["stage-nissan-gt-r-black-edition", "Ultimatelod2", "Badges", 72, 126],
+    ["review-wrangler-rubicon-4xe-2024", "rubicon_logo", "rubicon_logo", 588, 0],
+    ["review-granvia-hybrid", "BODY_43", "ELogo", 46, 132],
+    ["review-gr86-zn8-xeno-rz", "Mesh", "BBC_Badges", 546, 1320],
+    ["review-corvette-stingray-c8-2019", "Corvette_Badge", "Badges", 283, 753],
+  ]) {
+    const root = new Group(), source = new MeshStandardMaterial({ name: slot, map: new Texture() });
+    const mark = markedPart(root, source, name, vertices, count);
+    const changed = markedPart(root, source, name, vertices + 1, count);
+    const nested = markedPart(root, source, name, vertices, count);
+    nested.material = [source, source];
+    const undo = prepareTrialSurfaces("stage-city-bus", root);
+    assert.equal(mark.material, source);
+    undo();
+    const release = prepareTrialSurfaces(id, root);
+    assert.ok(!mark.material.visible && mark.visible, id);
+    assert.equal(changed.material, source);
+    assert.deepEqual(nested.material, [source, source]);
+    assert.ok(source.map && source.visible);
+    release();
+    assert.equal(mark.material, source);
+  }
+});
+
+test("tank graphics and dash logos can share textures with working instruments", () => {
+  for (const [id, slot, name, vertices, count] of [
+    ["review-kawasaki-ninja-zx-6r", "Decal", "Tank001", 14, 45],
+    ["review-fortuner-sigma4", "In_Decals", "TOYOTA_IN_DASH_LOGO_MESH", 4, 6],
+  ]) {
+    const root = new Group(), source = new MeshStandardMaterial({ name: slot, map: new Texture(), alphaTest: .5 });
+    const mark = markedPart(root, source, name, vertices, count);
+    const dashboard = markedPart(root, source, "Dashboard001", vertices, count);
+    const release = prepareTrialSurfaces(id, root);
+    assert.equal(mark.material.visible, false);
+    assert.equal(dashboard.material, source);
+    assert.ok(source.map && source.visible && source.alphaTest === .5);
+    release();
+    assert.equal(mark.material, source);
+  }
 });
 
 test("only audited grayscale relief maps become height maps, with shared ownership and reversible cleanup", () => {

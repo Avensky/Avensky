@@ -35,6 +35,20 @@ test("model names, legacy names, vehicle types and access are independent filter
   assert.equal(matching("all", "", "", "quadcopter").length, 3);
 });
 
+test("work trucks can be found by job or legacy name without changing fleet IDs", () => {
+  for (const [id, model, original, job] of [
+    ["stage-heavy-truck-01", "Dry Van Semi", "Heavy truck 01", "pallets"],
+    ["stage-heavy-truck-02", "Auto Transporter", "Heavy truck 02", "car hauler"],
+    ["stage-heavy-truck-03", "Bucket Truck", "Heavy truck 03", "aerial lift"],
+    ["stage-medium-truck", "Box Truck", "Medium truck", "parcel"],
+  ]) {
+    const entry = entries.find(entry => entry.id === id);
+    assert.equal(entry.name, model);
+    assert.equal(entry.craft.label, model);
+    for (const query of [model, original, job]) assert.deepEqual(matching("trucks", "", "", query), [id], query);
+  }
+});
+
 test("Coast 86 searches lead to the BRZ garage without separate fleet cars", () => {
   const brz = { id: "brz", vehicle: "brz", name: "BRZ", role: "dps" };
   const cars = vehicleDirectory([...heroes, brz], stagingTestVehicles, installed);
