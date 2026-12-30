@@ -97,6 +97,7 @@ impl Server {
                 if work_fleet && client.staging_session.as_deref().is_some_and(|s| !s.is_empty())
                     && data.authored.main_world == Some(world.id) && data.regional_entry() == Some(world.id)
                 {
+                    entry["regional_garage_fleet"] = json!(true);
                     entry["regional_work_fleet"] = json!(true);
                     entry["regional_baja_trial"] = json!(true);
                 }

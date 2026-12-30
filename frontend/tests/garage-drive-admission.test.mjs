@@ -121,24 +121,24 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     const {nextRequest, socket} = start(t);
     const {launchGarageFleet, garageTrialWorld} = await load("game/social/launchGarageFleet");
     const marina = {id:29, map:"harbor_loop", staging_marina:true};
-    const main = {...hub, id:14, map:"binational_practice", regional_work_fleet:true, regional_baja_trial:true};
+    const main = {...hub, id:14, map:"binational_practice", regional_garage_fleet:true};
     const view = {...social.getState().view, worlds:[marina,main], main_world_id:main.id, regional_world_id:main.id};
     social.setState({view});
     const reply = (request,data) => receiveSocialResult({request_id:request.request_id,ok:true,data});
     assert.equal(garageTrialWorld(view,"stage-tatra-815"),marina);
     const pickup = "review-tacoma-single-cab";
     assert.equal(garageTrialWorld({...view,regional_world_id:null},pickup),undefined);
-    assert.equal(garageTrialWorld({...view,worlds:[marina,{...main,regional_work_fleet:false}]},pickup),undefined);
+    assert.equal(garageTrialWorld({...view,worlds:[marina,{...main,regional_garage_fleet:false}]},pickup),undefined);
     assert.equal(garageTrialWorld({...view,main_world_id:29},pickup),undefined);
     await assert.rejects(launchGarageFleet("review-strand-rescue-08",()=>true),/unavailable/);
     await assert.rejects(launchGarageFleet("review-w09-wrecker",()=>true),/unavailable/);
     assert.equal(garageTrialWorld({...view,main_world_id:29},"stage-city-bus"),undefined);
-    assert.equal(garageTrialWorld({...view,worlds:[marina,{...main,regional_work_fleet:false}]},"stage-city-bus"),undefined);
+    assert.equal(garageTrialWorld({...view,worlds:[marina,{...main,regional_garage_fleet:false}]},"stage-city-bus"),undefined);
     const baja = "review-tacoma-baja";
     assert.equal(garageTrialWorld(view,baja),main);
     assert.equal(garageTrialWorld({...view,main_world_id:29},baja),undefined);
     assert.equal(garageTrialWorld({...view,regional_world_id:null},baja),undefined);
-    for (const mismatch of [{regional_baja_trial:undefined},{regional_work_fleet:false},
+    for (const mismatch of [{regional_garage_fleet:undefined,regional_baja_trial:true,regional_work_fleet:true},{regional_garage_fleet:false},
       {map:"harbor_gate"},{mode:"sandbox"},{locked:true},{listed:false}]) {
       assert.equal(garageTrialWorld({...view,worlds:[marina,{...main,...mismatch}]},baja),undefined);
     }
@@ -169,10 +169,11 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       const request = await nextRequest();
       assert.deepEqual([request.action,request.vehicle,request.world_id,request.garage_departure],
         ["staging_fleet_select",vehicle,main.id,join.garage_departure]);
+      assert.equal(request.garage_start,"home");
       for (const field of ["nitrous_bottle","suspension","runway_id"]) assert.ok(!(field in request));
       const accepted = vehicle !== "stage-medium-truck";
       if (accepted) {
-        reply(request,{world_id:main.id,vehicle});
+        reply(request,{world_id:main.id,vehicle,garage_origin:"family_garage"});
         await launch;
       } else {
         receiveSocialResult({request_id:request.request_id,ok:false,message:"Occupied"});
@@ -183,6 +184,19 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       reply(finish,{});
       assert.equal(loadouts.getState().defaultHero,"sierra");
     }
+    for (const origin of [undefined,"palm", "logan_street"]) {
+      const launch = launchGarageFleet(baja,()=>true);
+      const join = await nextRequest();
+      reply(join,{world_id:main.id,map:main.map,staging_marina:false,garage_departure:join.garage_departure});
+      const request = await nextRequest();
+      if (origin==="logan_street") network.setState({room_id:marina.id});
+      reply(request,{world_id:main.id,vehicle:baja,garage_origin:origin});
+      await assert.rejects(launch,/garage|world changed/);
+      const finish = await nextRequest();
+      assert.equal(finish.entered,false);
+      reply(finish,{});
+    }
+    assert.deepEqual(warmed.splice(0),Array(7).fill(main.map));
     worldState.setState({map:null});
   });
 

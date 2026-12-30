@@ -26,7 +26,9 @@ function read(key:string) {
 }
 export function useChoice(id:string) {
   const owner = useSocialStore(s=>s.view?.profile.id ?? s.profileOwner);
-  const key = owner && paintable(id) ? "avensky.trialPaint.1."+owner+"."+id : "";
+  const review = typeof window!=="undefined" && new URLSearchParams(window.location.search).has("vehicle-review");
+  const key = !paintable(id) ? "" : review ? "avensky.trialPaint.preview."+id :
+    owner ? "avensky.trialPaint.1."+owner+"."+id : "";
   const initial = useMemo(()=>key ? read(key) : factory,[key]);
   const choice = usePaint(s=>s[key] ?? initial);
   function change(next:TrialStyle) {

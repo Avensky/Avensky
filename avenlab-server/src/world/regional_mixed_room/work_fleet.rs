@@ -1,5 +1,5 @@
-//! Stock vehicles enter from the Garage at a fixed, supported point on
-//! Palm. This admission is separate from the BRZ-only development grids.
+//! Stock fleet vehicles depart from the same installed residential sites as
+//! the BRZ. Palm is a separate destination for solo development travel.
 use super::*;
 use crate::vehicle_state::VehicleConfig;
 use std::sync::LazyLock;
@@ -44,13 +44,7 @@ pub(super) fn footprint(config: &VehicleConfig) -> f64 {
 }
 
 impl MixedRoom {
-    pub(crate) fn spawn_palm_vehicle(
-        &mut self,
-        w: &mut PhysicsWorld,
-        id: &str,
-        model: &str,
-        team: &str,
-    ) -> Result<RigidBodyHandle> {
+    fn admit_fleet(&self, w: &PhysicsWorld, id: &str, model: &str) -> Result<()> {
         if !self.race
             || self.manifest != POINT_LOMA_MANIFEST
             || self.halted
@@ -59,24 +53,62 @@ impl MixedRoom {
             || !palm_vehicle(model)
             || !self.valid_structures(w)
         {
-            return Err("This vehicle requires the current Palm Avenue installation.".into());
+            return Err("This vehicle requires the current Free Drive installation.".into());
         }
         if w.vehicles.contains_key(id) || w.vehicles.len() >= 2 {
-            return Err("Leave your current drive or wait for a free slot on Palm Avenue.".into());
+            return Err("Leave your current drive or wait for a free slot in Free Drive.".into());
         }
-        let grid = crossing::work_departure().ok_or("Palm Avenue departure is unavailable.")?;
-        self.spawn_palm_at(w, id, model, team, grid)
+        Ok(())
     }
 
-    fn spawn_palm_at(
+    // The caller resolves the career's home from its installed marker. The only
+    // alternate is the same public Logan street used by the BRZ. Never send a
+    // blocked vehicle to Palm or move a retained car for a retry.
+    pub(crate) fn spawn_garage_vehicle(
+        &mut self,
+        w: &mut PhysicsWorld,
+        id: &str,
+        model: &str,
+        team: &str,
+        home: Option<([f32; 4], &'static str)>,
+    ) -> Result<(RigidBodyHandle, &'static str)> {
+        self.admit_fleet(w, id, model)?;
+        if let Some((bay, label)) = home {
+            match self.spawn_fleet_at(w, id, model, team, bay, false) {
+                Ok(body) => return Ok((body, label)),
+                Err(error) if self.halted || label == "imperial_beach" => return Err(error),
+                Err(_) => {}
+            }
+        }
+        self.spawn_fleet_at(w, id, model, team, LOGAN_STREET, true)
+            .map(|body| (body, "logan_street"))
+    }
+
+    // Preserve the fixed start for repeatable native course and braking tests.
+    // Player travel uses the occupied vehicle's verified landing in teleport.rs.
+    #[cfg(test)]
+    pub(crate) fn spawn_palm_vehicle(
+        &mut self,
+        w: &mut PhysicsWorld,
+        id: &str,
+        model: &str,
+        team: &str,
+    ) -> Result<RigidBodyHandle> {
+        self.admit_fleet(w, id, model)?;
+        let grid = crossing::work_departure().ok_or("Palm Avenue departure is unavailable.")?;
+        self.spawn_fleet_at(w, id, model, team, grid, true)
+    }
+
+    fn spawn_fleet_at(
         &mut self,
         w: &mut PhysicsWorld,
         id: &str,
         model: &str,
         team: &str,
         grid: [f32; 4],
+        street: bool,
     ) -> Result<RigidBodyHandle> {
-        let config = palm_vehicle_config(model).ok_or("Choose a stock Palm Avenue vehicle.")?;
+        let config = palm_vehicle_config(model).ok_or("Choose a stock Free Drive vehicle.")?;
         let [x, road, z, yaw] = grid;
         let radius = footprint(&config);
         for other in w.vehicles.values() {
@@ -85,11 +117,10 @@ impl MixedRoom {
             let speed = body.linvel().norm();
             let gap = (radius + footprint(&other.config)) as f32;
             if (p.x - x).hypot(p.z - z) <= gap + 2. + speed * 2. + speed * speed / 12. {
-                return Err("Wait for the Palm Avenue launch lane to clear.".into());
+                return Err("Wait for the departure lane to clear.".into());
             }
         }
-        let pad =
-            race_window(x, z, 0., 0., true, radius).ok_or("Invalid vehicle footprint.")?;
+        let pad = race_window(x, z, 0., 0., true, radius).ok_or("Invalid vehicle footprint.")?;
         let previous = self.active.clone();
         let mut wanted = previous.clone();
         wanted.extend(&pad);
@@ -98,17 +129,21 @@ impl MixedRoom {
             vector![x, config.nominal_chassis_y(road), z],
             vector![0., yaw, 0.],
         );
-        let result = if paved_wheels(w, config, pose) == 4 {
+        // A residential floor may use a different material than road pavement.
+        let support = wheel_support(w, config, pose);
+        let result = if support.fixed == 4 && (!street || support.pavement == 4) {
             // Also tests the padded hull, occupancy and wheel support at spawn height.
             w.spawn_vehicle_at_site(id.into(), model, team, config, None, Some(grid))
         } else {
-            Err("All four tire contacts need pavement on Palm Avenue.".into())
+            Err("All four tires need support at departure.".into())
         };
         match result {
             Ok(body) => {
-                // This one fixed departure doubles as the server's reset point.
+                // Keep the actual departure loaded as the original reset point.
                 self.pins.extend(pad);
-                self.hold_palm_landing(body, *w.bodies[body].translation());
+                if w.vehicles.len() == 1 || self.palm_hold.is_none() {
+                    self.hold_palm_landing(body, *w.bodies[body].translation());
+                }
                 Ok(body)
             }
             Err(error) => {
@@ -221,15 +256,105 @@ mod tests {
         let pad = crossing::work_departure().unwrap();
         for id in MODELS.iter().map(String::as_str).chain([BAJA]) {
             // The ordinary endpoint must reject an unpinned source.
-            assert!(room.spawn_palm_vehicle(&mut w, "driver", id, "red").is_err());
-            room.spawn_palm_at(&mut w, "driver", id, "red", pad)
+            assert!(
+                room.spawn_palm_vehicle(&mut w, "driver", id, "red")
+                    .is_err()
+            );
+            room.spawn_fleet_at(&mut w, "driver", id, "red", pad, true)
                 .unwrap();
             assert!(
-                room.spawn_palm_at(&mut w, "blocked", id, "blue", pad)
+                room.spawn_fleet_at(&mut w, "blocked", id, "blue", pad, true)
                     .is_err()
             );
             assert_eq!(w.vehicles.len(), 1);
             assert_drive_and_stop(&mut room, &mut w, "driver", id);
+            w.despawn_vehicle_for_player("driver");
+        }
+    }
+
+    #[test]
+    fn regional_garage_fleet_checks_bay_and_keeps_a_peer_in_place() {
+        let (mut w, mut live) = recovery_fixture();
+        let site = [4., 1., 250., 0.];
+        let other = [4., 1., 325., 0.];
+        assert!(
+            live.spawn_garage_vehicle(&mut w, "a", BAJA, "red", Some((site, "family_garage")))
+                .is_err()
+        );
+        assert!(live.installation().get("palm_launch").is_none());
+        let before = live.active.clone();
+        assert!(
+            live.spawn_fleet_at(&mut w, "a", BAJA, "red", [4., 30., 250., 0.], false)
+                .is_err()
+        );
+        assert_eq!(live.active, before);
+        assert!(w.vehicles.is_empty());
+        let a = live
+            .spawn_fleet_at(&mut w, "a", BAJA, "red", site, false)
+            .unwrap();
+        let start = *w.bodies[a].position();
+        assert!(
+            live.spawn_fleet_at(&mut w, "b", BAJA, "blue", site, false)
+                .is_err()
+        );
+        let b = live
+            .spawn_fleet_at(&mut w, "b", BAJA, "blue", other, true)
+            .unwrap();
+        assert_ne!(a, b);
+        assert_eq!(*w.bodies[a].position(), start);
+        assert!(live.before_step(&mut w));
+        assert!(live.palm_destination(&mut w, "a", "palm-launch").is_err());
+        assert!(w.vehicles.len() == 2 && !live.halted);
+    }
+
+    #[test]
+    #[ignore = "requires the pinned private mixed collision pack"]
+    fn regional_garage_fleet_installed_home_and_solo_brake() {
+        let dir = std::env::var("AVENLAB_PALM_TEST_DIR").unwrap();
+        let (mut w, mut room) = open(std::path::Path::new(&dir), POINT_LOMA_MANIFEST).unwrap();
+        w.set_combat_allowed(false);
+        let receipt = room.installation();
+        assert_eq!(receipt["palm_launch"]["id"], "palm-launch");
+        assert_eq!(receipt["palm_fleet_teleport"], 1);
+        let bay = w
+            .active_map_definition()
+            .unwrap()
+            .authored_layout
+            .as_ref()
+            .unwrap()
+            .objects
+            .iter()
+            .find(|it| it.id == "residence-logan-home-bay")
+            .unwrap();
+        let [x, y, z] = bay.position;
+        let home = ([x, y - 0.003, z, bay.yaw.to_radians()], "family_garage");
+        for model in std::iter::once(BAJA).chain(MODELS.iter().map(String::as_str)) {
+            let (h, origin) = room
+                .spawn_garage_vehicle(&mut w, "driver", model, "red", Some(home))
+                .unwrap_or_else(|e| panic!("{model} garage: {e}"));
+            let at = *w.bodies[h].translation();
+            let [sx, _, sz, _] = if origin == "family_garage" {
+                home.0
+            } else {
+                LOGAN_STREET
+            };
+            assert!((at.x - sx).hypot(at.z - sz) < 0.02);
+            let fuel = w.vehicles["driver"].powertrain.fuel_liters;
+            let target = room
+                .palm_destination(&mut w, "driver", "palm-launch")
+                .unwrap_or_else(|e| panic!("{model} travel: {e}"));
+            assert_eq!(*w.bodies[h].translation(), at);
+            assert_eq!(w.vehicles["driver"].powertrain.fuel_liters, fuel);
+            w.relocate_vehicle("driver", target);
+            room.hold_palm_landing(h, target.translation.vector);
+            for _ in 0..45 {
+                assert!(room.before_step(&mut w));
+                w.step(SIMULATION_DT);
+                room.after_step(&mut w);
+            }
+            assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded), "{model}");
+            assert!((*w.bodies[h].translation() - target.translation.vector).norm() < 0.5);
+            eprintln!("{model}: {origin} to Palm, four tires down");
             w.despawn_vehicle_for_player("driver");
         }
     }

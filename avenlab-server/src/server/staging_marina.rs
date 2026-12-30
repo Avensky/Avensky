@@ -150,12 +150,18 @@ impl Server {
             let work = world.mode.is_none() && world.map == "binational_practice"
                 && data.authored.main_world == Some(world_id) && data.regional_entry() == Some(world_id);
             if work && (connection.staging_session.as_deref().is_none_or(str::is_empty)
+                || request.get("garage_departure").is_some_and(|v| v.as_str().is_none_or(str::is_empty))
                 || connection.garage_departure.as_deref() != request["garage_departure"].as_str()
                 || !crate::world::regional_mixed_room::palm_vehicle(requested)
                 || request.as_object().is_none_or(|fields| fields.keys().any(|key|
-                    !matches!(key.as_str(), "type" | "action" | "request_id" | "world_id" | "vehicle" | "garage_departure"))))
+                    !matches!(key.as_str(), "type" | "action" | "request_id" | "world_id" | "vehicle" | "garage_departure" | "garage_start"))))
             {
-                return Err("Choose a stock Palm Avenue vehicle from your signed-in Garage.".into());
+                return Err("Choose a stock Free Drive vehicle from your signed-in Garage.".into());
+            }
+            // An older client cannot accidentally start a Palm trial here,
+            // and a stale home request must never launch at the marina.
+            if (work && request["garage_start"] != "home") || (!work && request.get("garage_start").is_some()) {
+                return Err("Choose Drive Out from the current Vehicle menu to start at home.".into());
             }
             if !work && !world.is_staging_marina() && !world.regional_flight_practice() {
                 return Err("Choose Harbor Flight & Marina or the regional practice world.".into());
@@ -209,9 +215,9 @@ impl Server {
             return Err("Finish or leave your team race before changing vehicles.".into());
         }
         if work && (room.game.room_id != world_id || !room.game.clients.contains_key(player)
-            || room.mixed_live.is_none() || room.physics.combat_allowed())
+            || room.mixed_live.is_none() || room.physics.combat_allowed() || room.round.is_some())
         {
-            return Err("Enter the current Palm Avenue installation first.".into());
+            return Err("Enter the current Free Drive installation first.".into());
         }
         room.physics.check_construction_claim(player, requested)?;
         let entity = room
@@ -233,13 +239,22 @@ impl Server {
                     }
                 }
             }
-            return Ok(json!({"world_id":world_id,"vehicle":requested}));
+            let mut reply = json!({"world_id":world_id,"vehicle":requested});
+            if work { reply["garage_origin"] = json!("retained"); }
+            return Ok(reply);
         }
         let team = entity.team;
+        let mut reply = json!({"world_id":world_id,"vehicle":requested});
         let handle = if work {
+            let home = {
+                let data = self.data.lock().await;
+                room.garage_departure_site(&data, &actor)
+            };
             let room = &mut *room;
-            room.mixed_live.as_mut().ok_or("Palm Avenue is unavailable.")?
-                .spawn_palm_vehicle(&mut room.physics, player, requested, team.as_str())?
+            let (handle, origin) = room.mixed_live.as_mut().ok_or("Free Drive is unavailable.")?
+                .spawn_garage_vehicle(&mut room.physics, player, requested, team.as_str(), home)?;
+            reply["garage_origin"] = json!(origin);
+            handle
         } else {
             room.physics.launch_staging_craft(player, requested, team.as_str(), config, runway)?
         };
@@ -268,7 +283,7 @@ impl Server {
         let _ = connection.tx.send(
             json!({"type":"vehicle_changed","player_id":player,"vehicle":requested}).to_string(),
         );
-        Ok(json!({"world_id":world_id,"vehicle":requested}))
+        Ok(reply)
     }
 }
 

@@ -1,6 +1,9 @@
 import { bayLoopOrder, bayLoopView, loganRevision, departureName, districtLabels, bayView, cityFit, cityScale, cityFreeDrive, closestStops, relativePosition, type CityPoint, type CityStop } from "./cityChart";
 import { referenceNames, streetAt, streetLabels, streetReference } from "./streetReference";
 import { projectMinimapContact } from "./minimapContacts";
+import { useHubStore } from "../../game/hub/hubStore";
+import { useSocialStore } from "../../store/social/socialStore";
+import { soloTravelMember, soloTravelVehicle, travelOverview, type TravelSession } from "./testTravel";
 import { MapTeleports } from "./MapTeleports";
 import { useCityChart } from "./cityChartStore";
 import { armSummitTrial, leaveSummitTrial, summitReadout, useSummitTrial } from "./summitTrialSession";
@@ -162,9 +165,16 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
   const city = useMotionView(s => cityFreeDrive(map?.map_id, !!s.snapshot?.match_state));
   const plan = useCityChart(s => city && s.view?.world === map?.combat_world_id && s.view?.revision === map?.map_revision ? s.view : null);
   const streets = plan?.streets;
-  const [travel,setTravel] = useState<{key:string;site:string}|null>(null);
-  const sites = phoneMap && streets && plan?.teleports?.length ? plan.teleports : null;
-  const showTravel = sites && plan && travel?.key===plan.key;
+  const access = phoneMap && streets && map?.combat_allowed === false ? plan?.travel : undefined;
+  const member = useSocialStore(s => soloTravelMember(access, s));
+  const vehicle = useMotionView(s => soloTravelVehicle(access, member, s));
+  const onFoot = useHubStore(s => !!member && access?.world === s.world && !!s.actors[member]);
+  // A room or driver change invalidates the picker, even if the peer
+  // later leaves or the previous vehicle is selected again.
+  const solo = useMemo(() => access && member && vehicle && !onFoot
+    ? {access, player:member, vehicle} : null, [access,member,vehicle,onFoot]);
+  const [travel,setTravel] = useState<{session:TravelSession;site:string}|null>(null);
+  const showTravel = !!solo && travel?.session === solo;
   const [guide, setGuide] = useState<{ chart: NonNullable<typeof streets>; reverse: boolean } | null>(null);
   const inBay = phoneMap && !!streets && plan?.revision === loganRevision;
   const loop = inBay && streets?.bay && guide && guide.chart === streets ? bayLoopOrder(streets.bay, guide.reverse) : null;
@@ -305,7 +315,7 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
     : !loop && inBay && plan ? districtLabels(plan.revision, {x:px, z:pz},
     size.width, size.height, mapUnit, plan.homes, plan.start,
     x === null || z === null ? null : {x,z}, plan.stops.find(s => s.placeId === "point-loma-start"),
-    plan.teleports?.some(site => site.id === "saturn-south")) : [];
+    plan.saturn) : [];
   const scaleBar = phoneMap && streets && size.width > 0 ? cityScale(mapUnit, size.width, mile) : null;
   const visibleRoads = useMemo(
     () =>
@@ -572,10 +582,10 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
             </g>
           )}
         </svg>
-        {showTravel && sites && plan && travel && <MapTeleports key={plan.key} roomKey={plan.key} sites={sites} selected={travel.site}
-          centerX={px} centerZ={pz} unit={mapUnit}
-          choose={site=>{setTravel({key:plan.key,site:site.id});showPosition({x:site.x-span*.22,z:site.z},range);}}
-          close={()=>setTravel(null)} finish={name=>{setTravel(null);showPosition("follow",280);setNotice("BRZ · "+name);}}/>}
+        {showTravel && travel && <MapTeleports session={travel.session} selected={travel.site}
+          centerX={px} centerZ={pz} unit={mapUnit} width={size.width} height={size.height}
+          choose={site=>{setTravel({session:travel.session,site:site.id});showPosition({x:site.x-span*.225,z:site.z},range);}}
+          close={()=>setTravel(null)} finish={name=>{setTravel(null);showPosition("follow",280);setNotice(name);}}/>}
         <span className="map-north">N</span>
         {scaleBar && <span className="city-scale" aria-label={"Map scale · " + scaleBar.label}>
           {scaleBar.label}<span style={{ width: scaleBar.pixels }} />
@@ -611,14 +621,15 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
           }}><small>{place.category}</small>{place.name}</button>)}
       </div>}
       <div className="gps-controls">
-        {sites && plan && <button type="button" data-teleports aria-pressed={!!showTravel} onClick={()=>{
+        {solo && <button type="button" data-teleports aria-expanded={showTravel} onClick={()=>{
           if (showTravel) { setTravel(null); return; }
           setPlacesOpen(false);
-          const extended=sites.some(site => site.id === "saturn-south");
-          const fit = Math.max((extended?1260:940)*Math.min(1,aspect),(extended?890:620)/Math.max(1,aspect));
-          showPosition({x:(extended?6890:7040)-fit*Math.max(1,aspect)*.19,z:extended?14520:14430},fit);
-          setTravel({key:plan.key,site:sites[0].id});
-        }}>Teleport</button>}
+          const {sites} = solo.access;
+          const fit = travelOverview(sites,aspect);
+          showPosition({x:fit.x,z:fit.z},fit.range);
+          const first = sites.find(s=>s.id==="palm-launch") ?? sites[0];
+          setTravel({session:solo,site:first.id});
+        }}>Test travel</button>}
         {phoneMap && streets && <button type="button" data-full-city aria-pressed={fullCity}
           onClick={() => { setTravel(null); setGuide(null); setComparison(null); setPlacesOpen(false); setPan("city"); setNotice(""); }}>Full map</button>}
         {inBay && streets?.bay && <button type="button" data-bay-loop aria-pressed={!!loop}

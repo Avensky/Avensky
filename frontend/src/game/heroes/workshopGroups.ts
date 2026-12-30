@@ -3,7 +3,7 @@ import { roadMetadata, workshopMetadata } from "../../vehicles/stagingTestVehicl
 import { ACCESS_LABELS, filterVehicles, indexTerms, type CatalogFilters, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory.ts";
 
 export type GroupMode = "Class" | "Make" | "Size" | "Collection";
-export type CatalogPosition = CatalogFilters & { anchor: number; mode: GroupMode; vehicleClass?: string; layerOpen?: boolean; ground?: boolean };
+export type CatalogPosition = CatalogFilters & { anchor: number; mode: GroupMode; vehicleClass?: string; layerOpen?: boolean; ground?: boolean; favoritesOnly?: boolean };
 
 // Display order and collections belong to this station. Do not reclassify career
 // roles, change vehicle IDs, or expose uninstalled trials to the spawn menu.
@@ -26,10 +26,12 @@ const road: Record<string, [make: string, ...collections: string[]]> = {
   "stage-nissan-gt-r-black-edition": ["Nissan", "Emergency response"],
   timecar: ["Other", "Classics"],
 };
-const key = (item: VehicleEntry) => item.hero?.vehicle ?? item.id;
+// Career favorites use the vehicle ID. Some garage cards use a role as
+// their hero ID (e.g. mechanic), while fleet cards already have vehicle IDs.
+export const favoriteVehicleId = (item: VehicleEntry) => item.hero?.vehicle ?? item.id;
 const order = Object.keys(road);
 function rank(item: VehicleEntry) {
-  const index = order.indexOf(key(item));
+  const index = order.indexOf(favoriteVehicleId(item));
   return index < 0 ? order.length : index;
 }
 export const workshopOrder = (a: VehicleEntry, b: VehicleEntry) => rank(a) - rank(b);
@@ -50,7 +52,7 @@ const collections: Record<string, string[]> = {
   "Large ships": ["Ocean giants", "Cruising"], Naval: ["Naval fleet"],
 };
 function tags(item: VehicleEntry, mode: GroupMode): string[] {
-  const details = road[key(item)];
+  const details = road[favoriteVehicleId(item)];
   if (mode === "Collection" && workshopMetadata.has(item.id)) return ["City services"];
   if(item.id.startsWith("review-")){
     if(mode==="Make")return [roadMetadata.get(item.id)?.make ?? item.name.split(" ")[0]];
@@ -81,9 +83,16 @@ function workshopTerms(item: VehicleEntry) {
   return terms;
 }
 
-export function workshopResults(entries: VehicleEntry[], category: VehicleFilter, position: CatalogPosition, activeId?: string | null) {
+export function workshopResults(entries: VehicleEntry[], category: VehicleFilter, position: CatalogPosition,
+  activeId?: string | null, favorites: readonly string[] = []) {
   const { query, mode, group, access } = position;
-  const section = entries.filter(item => (category === "all" ? !position.ground || (family(item)!=="air" && family(item)!=="sea") : family(item) === category) && (!position.vehicleClass || classNameFor(item) === position.vehicleClass));
+  // Filter the authorized directory, never manufacture rows from saved IDs.
+  // In Favorites each saved build gets its own card, including siblings.
+  const saved = position.favoritesOnly ? new Set(favorites) : null;
+  const cards = (items: VehicleEntry[]) => saved ? items : groupFleet(items, activeId);
+  const section = entries.filter(item => (!saved || saved.has(favoriteVehicleId(item))) &&
+    (category === "all" ? !position.ground || (family(item)!=="air" && family(item)!=="sea") : family(item) === category) &&
+    (!position.vehicleClass || classNameFor(item) === position.vehicleClass));
   const matches = filterVehicles(section, "all", query, workshopTerms);
   const values = new Map(section.map(item => [item, tags(item, mode)]));
   const options = [...new Set([...values.values()].flat())];
@@ -94,13 +103,13 @@ export function workshopResults(entries: VehicleEntry[], category: VehicleFilter
   const all = category === "cars" ? "All road vehicles" : "All vehicles";
   return {
     groups: ["", ...options].map(value => ({
-      value, label: value || all, count: groupFleet(byAccess.filter(item => inGroup(item, value))).length,
+      value, label: value || all, count: cards(byAccess.filter(item => inGroup(item, value))).length,
       example: value ? section.find(item => inGroup(item, value)) : undefined,
     })),
     accessModes: [["", "All access"], ...Object.entries(ACCESS_LABELS)].map(([value, label]) => ({
-      value, label, count: groupFleet(byGroup.filter(item => !value || item.access === value)).length,
+      value, label, count: cards(byGroup.filter(item => !value || item.access === value)).length,
     })),
     // Filter first so a search or trial filter can still select an alternate build.
-    results: groupFleet(byGroup.filter(item => !access || item.access === access), activeId),
+    results: cards(byGroup.filter(item => !access || item.access === access)),
   };
 }

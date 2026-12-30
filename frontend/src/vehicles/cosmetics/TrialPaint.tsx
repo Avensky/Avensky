@@ -1,3 +1,4 @@
+import { VEHICLE_PAINT_PRESETS } from "../../game/heroes/vehiclePaintPresets";
 import { usePatrolChoice } from "./usePatrolChoice";
 import { FamilyPaintChoices, type PaintBuild } from "./FamilyPaintChoices";
 import { useState } from "react";
@@ -38,6 +39,7 @@ function RallyControls() {
 
 export function TrialPaint({id,builds}:{id:string; builds?:readonly PaintBuild[]}) {
   const patrol=usePatrolChoice(id);
+  const [paintOpen,setPaintOpen]=useState(true);
   const {choice,change,key}=useChoice(id);
   const {tone,save}=useWindowTint(id);
   if (!key) return null;
@@ -54,22 +56,30 @@ export function TrialPaint({id,builds}:{id:string; builds?:readonly PaintBuild[]
     </div>
   </details>}
   {id === WRX_STI && <RallyControls key={key}/>}
-  <details className="work-print" name={id === WRX_STI || patrol.kit ? "trial-finish" : undefined}>
+  <details className="work-print" open={paintOpen} onToggle={e=>setPaintOpen(e.currentTarget.open)} name="trial-finish">
     <summary>Body paint</summary>
     <div data-controller-row>
-      <small>Local to this device</small>
+      <div className="vehicle-swatches" role="group" aria-label="Paint colors" data-controller-row data-controller-columns="4">
+        {VEHICLE_PAINT_PRESETS.filter(({color})=>["#f1f3f4","#131820","#454b57","#b5c6d5","#be1732","#087e88","#1456d9","#19a8ff"].includes(color)).map(({color,label})=>
+          <GameButton variant="custom" key={color} aria-label={label} aria-pressed={choice.color===color}
+            onPress={()=>change({...choice,color})}><span style={{backgroundColor:color}}/></GameButton>)}
+      </div>
+      <label>Custom color
+        <input aria-label="Body tint" type="color" value={choice.color||"#286fdd"}
+          onChange={e=>change({...choice,color:e.target.value})}/>
+      </label>
       <label>Window tint
         <select aria-label="Window tint" value={tone} onChange={e=>save(e.target.value as WindowTone)}>
           {Object.entries(WINDOW_TONES).map(([value,t])=><option key={value} value={value}>{t.label}</option>)}
         </select>
       </label>
-      <input aria-label="Body tint" type="color" value={choice.color||"#286fdd"}
-        onChange={e=>change({...choice,color:e.target.value})}/>
+      <label>Paint finish
       <select aria-label="Paint finish" value={choice.color?choice.finish:""}
         onChange={e=>change({color:choice.color||"#286fdd",finish:e.target.value as TrialStyle["finish"]})}>
         <option disabled value="">Factory</option>
         {Object.keys(finishes).map(name=><option key={name}>{name}</option>)}
-      </select>
+      </select></label>
+      <small>Saved on this device</small>
       {builds && <FamilyPaintChoices vehicle={id} builds={builds} apply={change}/>}
       <button type="button" className="menu-control" disabled={!choice.color} onClick={()=>change(factory)}>Restore factory</button>
     </div>

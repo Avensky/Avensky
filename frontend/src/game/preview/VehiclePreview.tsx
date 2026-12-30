@@ -120,8 +120,8 @@ export function VehiclePreview({
   const fleetVehicle = useVehicleBrowsePreview(s => workshop && !wardrobeOpen && !garageOpen ? s.fleetVehicle : null);
   const fleetPhase = useVehicleBrowsePreview(s => fleetVehicle ? s.fleetPhase : "card");
   const browsing = workshop && !wardrobeOpen && !garageOpen;
-  const catalogLeft = useVehicleBrowsePreview(s=>s.catalogLeft);
-  const fullInspection = useVehicleBrowsePreview(s => browsing && s.inspecting);
+  const catalogLeft = useVehicleBrowsePreview(s=>s.catalogLeft && !s.customizing);
+  const fullInspection = useVehicleBrowsePreview(s => browsing && s.inspecting && !s.customizing);
   const inspectionView = useVehicleBrowsePreview(s=>fullInspection ? s.inspectionView : "Exterior");
   const garageView = useGarageDrive(s => garageOpen && !wardrobeOpen ? garageCamera(s) : "Showroom");
   const detail = useVehicleStudioStore(s => garageOpen && !wardrobeOpen && garageView === "Showroom" ? s.detail : null);

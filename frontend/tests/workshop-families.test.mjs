@@ -75,7 +75,10 @@ test("the workshop keeps one card per family and selects the exact build", async
       } else {
         assert.equal(card.dataset.fleetCraft, id);
         assert.equal(preview.getState().fleetVehicle.id, id);
-        assert.equal(get("[data-fleet-launch]").dataset.fleetLaunch, id);
+        if (get("[data-open-garage]")) {
+          assert.equal(get("[data-open-garage]").dataset.openGarage, id);
+          assert.equal(get("[data-fleet-launch]"),null);
+        } else assert.equal(get("[data-fleet-launch]").dataset.fleetLaunch, id);
       }
     };
     root = createRoot(get("main"));
@@ -109,9 +112,12 @@ test("the workshop keeps one card per family and selects the exact build", async
       assert.equal(results[position.anchor].id, pandem);
       await act(async () => root.render(h(HeroWorkshop, { key: "review", reviewHero: HEROES[0].id, reviewTrial })));
       check(pandem);
-      assert.equal(get("[data-fleet-launch]").disabled, true);
+      assert.ok(get("[data-open-garage]"));
+      assert.ok(get("[data-vehicle-favorite]"));
       await act(async () => get('[data-fleet-craft][aria-pressed="true"]').click());
       assert.ok(get("[data-vehicle-picker][data-inspecting]"));
+      assert.ok(get(".fleet-customizer"));
+      assert.equal(get(".inspection-views"),null);
       await act(async () => get(".fleet-inspect > button[aria-pressed=true]").click());
       check(pandem);
       await openBuilds();
@@ -132,7 +138,7 @@ test("the workshop keeps one card per family and selects the exact build", async
     });
 
     await t.test("a signed-in driver can search a family and launch its alternate build", async () => {
-      window.history.replaceState({}, "", "/");
+      window.history.replaceState({}, "", "/?garage-vehicle="+pandem+"&extra=1#ok");
       const { useSocialStore } = await load("store/social/socialStore.ts");
       const { useHeroLoadouts } = await load("vehicles/cosmetics/heroLoadouts.ts");
       const client = await load("net/socialClient.ts");
@@ -152,9 +158,10 @@ test("the workshop keeps one card per family and selects the exact build", async
         localStorage.setItem("avensky.trialPaint.1.other."+stock, JSON.stringify({color:"#00ff00",finish:"Metallic"}));
         root.render(h(HeroWorkshop, { key: "driver" }));
       });
-      check("ae86");
-      await choose(pandem);
       check(pandem);
+      assert.equal(window.location.search+window.location.hash,"?extra=1#ok");
+      assert.equal(useHeroLoadouts.getState().defaultHero,"ae86");
+      assert.equal(requests.length,0);
       await act(async () => get('[data-fleet-craft][aria-pressed="true"]').click());
       const paint = id => get('[data-family-paint="' + id + '"]');
       const saved = id => JSON.parse(localStorage.getItem("avensky.trialPaint.1.driver."+id));

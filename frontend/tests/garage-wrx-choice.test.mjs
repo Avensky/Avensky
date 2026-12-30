@@ -85,7 +85,11 @@ test("the Rally and patrol inspector updates the local car and portrait without 
 
     window.history.replaceState({}, "", "/?vehicle-review=" + WRX_STI + "&rally=full");
     await show(null);
-    assert.equal(summary(), null);
+    assert.equal(summary()?.textContent,"Body paint");
+    assert.equal(get("[data-rally-part]"),null);
+    await select("Paint finish", "Matte");
+    assert.equal(JSON.parse(localStorage.getItem("avensky.trialPaint.preview."+WRX_STI)).finish,"Matte");
+    assert.equal(localStorage.getItem("avensky.trialPaint.1.owner."+WRX_STI),null);
     assert.deepEqual(options(), [fullRally, factoryRally]);
     assert.deepEqual(readRally(key), saved);
     assert.ok(portrait().includes("spoiler"));
@@ -141,6 +145,7 @@ test("the Rally and patrol inspector updates the local car and portrait without 
     assert.equal(summary().textContent,"Body kits");
     assert.ok(!portrait().includes("patrol"));
     window.history.replaceState({}, "", "/");
+    await show("owner",sedan);
     await select("Paint finish","Satin");
     const plain=portrait();
     await preset("City patrol");
