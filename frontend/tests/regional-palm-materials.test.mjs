@@ -80,3 +80,34 @@ test("The two planted banks share a local gravel treatment without texturing the
   }
   release();
 });
+
+test("Approaching Palm keeps lane lines, green crossings and bicycle stencils visible",t=>{
+  const mats=Array.from({length:24},()=>new MeshStandardMaterial());
+  // The two views initially pull the asphalt and lane lines forward by slope.
+  for (const [layer,bias] of [[2,-1],[3,-2],[4,-2]]) {
+    Object.assign(mats[layer-1],{polygonOffset:true,polygonOffsetFactor:bias,polygonOffsetUnits:bias});
+  }
+  const release=detailPalmMaterials(mats);
+  t.after(()=>{release(); mats.forEach(m=>m.dispose());});
+  for (const layer of [1,2,3,4,5,17,18]) {
+    const m=mats[layer-1];
+    assert.ok(m.depthTest && m.depthWrite && !m.transparent);
+    assert.ok(!m.polygonOffset || m.polygonOffsetFactor===0);
+  }
+
+  // Along one camera ray, a raised marking intersects closer than the road.
+  // Quantize to 24-bit device depth at both camera near planes.
+  for(const near of [.1,.18]) for(const distance of [19,44,110]) {
+    function depth(layer,lift=0) {
+      const m=mats[layer-1], z=distance*(1-lift/2.4);
+      const d=3800/(3800-near)*(1-near/z);
+      return Math.round(d*0xffffff)+(m.polygonOffset ? m.polygonOffsetUnits : 0);
+    }
+    const asphalt=depth(2);
+    assert.ok(asphalt<depth(1) && asphalt<depth(5));
+    assert.ok(depth(3)<asphalt && depth(4)<asphalt);
+    assert.ok(depth(18,.032)<asphalt); // signal crossing
+    assert.ok(depth(17,.062)<depth(18,.054) && depth(18,.054)<asphalt);
+    assert.ok(depth(7,1)<depth(3,.032)); // a raised concrete barrier still occludes paint
+  }
+});

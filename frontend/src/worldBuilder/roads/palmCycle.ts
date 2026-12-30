@@ -1,5 +1,6 @@
 // The same clipped triangles are loaded by the native road and rendered by
 // the regional worker. All coordinates are in the corridor's metre frame.
+import north from "../../../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
 type Row = number[];
 type Plan = { stations:Row[]; low:Row[]; bike:Row[]; flyover:Row[] };
 const round=(n:number)=>+n.toFixed(6);
@@ -91,9 +92,16 @@ export function bikeClearance(route:Row[],width:number,deck:Row[],drop:number,fa
   return gap;
 }
 
-export function buildPalmCycle({stations,low,bike,flyover}:Plan) {
+// Project the skewed first arc onto the same east stations as the
+// approach. Its transverse vector is perpendicular to the tangent.
+export function bikeDeck(flyover:Row[],span:Row[]=north.span) {
+  return [...flyover,...span.slice(1).filter(r=>r[0]<=7007 && r[4]>0)
+    .map(([x,y,z,dx,dz])=>[x,y,z,(dx*dx+dz*dz)/dz])];
+}
+
+export function buildPalmCycle({stations,low,bike,flyover}:Plan,span:Row[]=north.span) {
   const route:Row[]=[], widths:Row[]=[];
-  const start=6895, end=6906, join=6929;
+  const start=6950, end=6961, join=6989;
   // Interpolate the actual road-edge vertices, including the bank.
   const verge=stations.map(([x,y,c,,s,,,fall])=>[x,y-(s-c)*fall,s]);
   const [,level,curb]=at(verge,join), [,slip,road,radius]=at(low,end);
@@ -122,14 +130,14 @@ export function buildPalmCycle({stations,low,bike,flyover}:Plan) {
     if(x>=end) {
       // A fixed Z width would pinch the riders through the tight bend.
       // Broaden only the separated walk, within its 4.8 m foundation.
-      const t=Math.min(1,(x-end)/5,(join-x)/6);
+      const t=Math.min(1,(x-end)/4,(join-x)/6);
       widths.push([x,round(1.5+.9*t*t*(3-2*t))]);
     }
   }
   const [x,y,z]=bike[0];
   const [,h,c]=route[route.length-1];
   for(let i=1;i<=4;i++) push(join+(x-join)*i/4,h+(y-h)*i/4,c+(z-c)*i/4);
-  const gap=bikeClearance(route,3,flyover,1.2,.324,widths);
+  const gap=bikeClearance(route,3,bikeDeck(flyover,span),1.2,.324,widths);
   if(!Number.isFinite(gap) || gap<3) throw Error("Missing cycle crossing or insufficient clearance");
   const paving=bikePaving(route,3,(x,mid)=>{
     if(mid<fork) return [at(verge,x)[2]];
@@ -141,7 +149,12 @@ export function buildPalmCycle({stations,low,bike,flyover}:Plan) {
   },true,widths);
   // Match both edges exactly. A 0–20 cm apron joins the changing Palm
   // crossfall to the flat trail without a step at either pavement seam.
-  const apron=([x,h,z]:Row)=>[at(verge,x).map(round),[x,h,round(z-1.5)]];
+  const apron=([x,h,z]:Row)=>{
+    // Keep full precision along the curb. Rounding a cut outward can
+    // leave a sliver between the shoulder and the first apron triangle.
+    const edge=at(verge,x);
+    return [edge,x===join ? edge : [x,h,round(z-1.5)]];
+  };
   for(let i=1;i<route.length;i++) if(route[i-1][0]>=join) {
     const [a,b]=apron(route[i-1]),[c,d]=apron(route[i]);
     if(b[2]>a[2]) paving.push([a,b,d]);

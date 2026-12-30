@@ -9,6 +9,23 @@ import { samplePalm } from "../src/world/palmAvenue.ts";
 import { elevation, palmNorthGarden } from "../src/world/palmNorthGarden.ts";
 import { plantPlacements } from "../src/world/palmPlacements.ts";
 
+const span=[...crossing.flyover.map(([x,y,z,w])=>[x,y,z,0,w]),...north.span.slice(1)];
+const slip=[...crossing.low.map(([x,y,z,w])=>[x,y,z-w]),
+  ...crossing.lowJoin.slice(1).map(([x,y,z,dx,dz])=>[x-dx,y,z-dz])];
+// A crown is circular in plan. Test the closest point on each segment,
+// since a simple offset in Z is too small at the two bends in the path.
+function outline(points) {
+  return points.slice(1).map(([x,,z],i)=>new Line3(
+    new Vector3(points[i][0],0,points[i][2]),new Vector3(x,0,z)));
+}
+const trail=[-1,1].flatMap(side=>outline(cycle.route.map(([x,y,z])=>[x,y,z+side*samplePalm(cycle.widths,x)[1]])));
+const rail=outline(span.map(([x,y,z,dx,dz])=>[x+dx,y,z+dz]));
+const shoulder=outline(slip);
+function distance(x,z,edges) {
+  const root=new Vector3(x,0,z), nearest=new Vector3();
+  return Math.min(...edges.map(edge=>root.distanceTo(edge.closestPointToPoint(root,true,nearest))));
+}
+
 test("Both cycle trail banks carry planted beds clear of the path and I-5 North flyover", t => {
   const layers = palmNorthGarden();
   t.after(() => layers.forEach(({geometry}) => geometry.dispose()));
@@ -23,34 +40,26 @@ test("Both cycle trail banks carry planted beds clear of the path and I-5 North 
     }
   }
 
-  // The curved pavement widens in Z. Check both edges in plan view along
-  // the bend, including the segments ahead of and behind each crown.
-  const edges = [];
-  for (const side of [-1,1]) {
-    const points = cycle.route.map(([x,,z]) => new Vector3(x,0,z+side*samplePalm(cycle.widths,x)[1]));
-    for (let i = 1; i < points.length; i++) edges.push(new Line3(points[i-1],points[i]));
-  }
-  const banks = [[],[]], closest = new Vector3();
+  const banks = [[],[]];
+  const strip=[];
   for (const plant of plantPlacements(layers)) {
     const {kind,x,y,z,radius,height} = plant;
-    if (x < cycle.crossing[1] || x >= cycle.rejoin[0] || !["bush","flower","agave"].includes(kind)) continue;
+    if (x<north.grid[0][0][0] || x>cycle.rejoin[1]) continue;
     const offset = z - samplePalm(cycle.route,x)[2];
-    if (Math.abs(offset) > 7) continue;
     const label = kind+" at "+[x,y,z];
     assert.ok(Math.abs(elevation(soil,x,z)-y) < .001, "unseated "+label);
     assert.ok(Math.abs(offset) > samplePalm(cycle.widths,x)[1] && radius > 0 && height > 0, "invalid root or crown "+label);
-    const root = new Vector3(x,0,z);
-    for (const edge of edges) {
-      edge.closestPointToPoint(root,true,closest);
-      assert.ok(root.distanceTo(closest) >= radius, "trail intrusion by "+label);
-    }
-    // The soffit rises eastward across these beds. Its western height
-    // bounds the entire crown, including plants partly under the fascia.
-    const soffit = samplePalm(crossing.flyover,x-radius)[1] - seats.depth;
+    assert.ok(distance(x,z,trail)>=radius, "trail intrusion by "+label);
+    for(const [u,v,r] of crossing.approachPiers)
+      assert.ok(Math.hypot(x-u,z-v)>=radius+1.32*r,"pier overlap by "+label);
+    if(x>=6945 && x<6979 && z<samplePalm(north.hill,x)[1]+6) strip.push(kind);
+    if (x < cycle.crossing[1] || x >= cycle.rejoin[0] || !["bush","flower","agave"].includes(kind) || Math.abs(offset)>7) continue;
+    const soffit = Math.min(...[x-radius,x+radius].map(u=>samplePalm(span,u)[1]))-seats.depth;
     assert.ok(y+height+.15 <= soffit, "insufficient soffit clearance for "+label);
-    assert.ok(Math.hypot(x-6900,z-14688.32) >= radius+.98*1.32, "pier overlap by "+label);
     banks[offset < 0 ? 0 : 1].push(kind);
   }
+  for(const [kind,minimum] of [["palm",4],["flower",8],["agave",8]])
+    assert.ok(strip.filter(k=>k===kind).length>=minimum,"missing relocated "+kind);
   for (const [i,kinds] of banks.entries()) {
     const bank = i === 0 ? "north" : "south";
     assert.ok(kinds.filter(k => k === "flower" || k === "bush").length >= 10, "sparse "+bank+" bank");
@@ -74,8 +83,6 @@ test("The large green mounds beside the return lane are replaceable shrubs roote
 test("Palm crowns on the downhill bend stay between the flyover and the southbound lane",t=>{
   const layers=palmNorthGarden();
   t.after(()=>layers.forEach(l=>l.geometry.dispose()));
-  const slip=[...crossing.low.map(([x,y,z,w])=>[x,y,z-w]),
-    ...crossing.lowJoin.slice(1).map(([x,y,z,dx,dz])=>[x-dx,y,z-dz])];
   const soil=[];
   for(let i=1;i<north.grid.length;i++) {
     const a=north.grid[i-1],b=north.grid[i];
@@ -85,9 +92,8 @@ test("Palm crowns on the downhill bend stay between the flyover and the southbou
   assert.equal(row.length,11);
   for(const {x,y,z,radius} of row) {
     assert.ok(Math.abs(elevation(soil,x,z)-y)<.001);
-    const [,,center,half]=samplePalm(crossing.flyover,x+radius);
-    assert.ok(z-radius>center+half+.324,"flyover at "+x);
-    assert.ok(z+radius<samplePalm(slip,x-radius)[2],"slip at "+x);
-    assert.ok(z-radius>samplePalm(cycle.route,x-radius)[2]+samplePalm(cycle.widths,x-radius)[1],"trail at "+x);
+    assert.ok(z>samplePalm(span,x)[2] && distance(x,z,rail)>radius+.324,"flyover at "+x);
+    assert.ok(z<samplePalm(slip,x)[2] && distance(x,z,shoulder)>radius,"slip at "+x);
+    assert.ok(z<samplePalm(cycle.route,x)[2] && distance(x,z,trail)>radius,"trail at "+x);
   }
 });

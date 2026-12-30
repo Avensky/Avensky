@@ -1,42 +1,14 @@
-import { Color, DoubleSide, Float32BufferAttribute, MeshStandardMaterial, SkinnedMesh, SRGBColorSpace, TextureLoader } from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { DoubleSide, Float32BufferAttribute, MeshStandardMaterial, SkinnedMesh, TextureLoader } from "three";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets.ts";
 import { disposeVehicleAsset } from "../game/preview/disposeVehicleAsset.ts";
-import { coastalPalm } from "../worldBuilder/scene/coastalPalm.ts";
-import { geographicTreeCanopy } from "../worldBuilder/scene/geographicTreeCanopy.ts";
 import { restTreePrimitives, treeFrame } from "../worldBuilder/scene/geographicTreeLod.ts";
 import { leafMotion } from "../worldBuilder/scene/leafMotion.ts";
 import { coastalPlantGeometry } from "./coastalPlantGeometry.ts";
 import type { GardenSpecies, PlantModel, PlantModelId } from "./palmVegetation.ts";
-import { createSouthBayUnderstorey } from "./southBayUnderstorey.ts";
 import { checkedBytes } from "./regionalSurface.ts";
 import catalog from "../../scripts/staging-palm-gardens.json" with { type: "json" };
 
-const atlas = new URL("../assets/terrain/city-foliage.webp", import.meta.url).href;
 const sycamore = "/models/staging-evaluation/world/trees/sycamore/sycamore/lod2.glb";
-
-// One spread of flowering stems above the normalized chamise crown, with
-// the golden centers and leaves retained from the coastal poppy geometry.
-function flowers() {
-  const center = new Color("#eaa021");
-  const clumps = Array.from({ length: 5 }, (_, i) => {
-    const g = coastalPlantGeometry("poppy");
-    const tint = new Color(["#cf2843", "#f15678", "#b51c38", "#eb385d"][i%4]);
-    const colors = g.getAttribute("color");
-    for (let j=0; j<colors.count; ++j) {
-      const r = colors.getX(j), green = colors.getY(j);
-      if (r > 1.6*green && Math.abs(r*center.g-green*center.r) > .001) {
-        colors.setXYZ(j, r*tint.r, r*tint.g, r*tint.b);
-      }
-    }
-    const angle = i*2.399963, radius = .29*Math.sqrt(i/4), size = .8-.17*(i%3)/2;
-    return g.scale(size,size,size).rotateY(angle)
-      .translate(radius*Math.cos(angle), .63-.61*radius, radius*Math.sin(angle));
-  });
-  const geometry = mergeGeometries(clumps);
-  clumps.forEach(g => g.dispose());
-  return geometry;
-}
 
 export function loadPlantModels(signal: AbortSignal, install: (id: PlantModelId, model: PlantModel) => void) {
   if (signal.aborted) return;
@@ -51,28 +23,8 @@ export function loadPlantModels(signal: AbortSignal, install: (id: PlantModelId,
     if (!signal.aborted) install(id, model);
   }
   const time = { value: 0 };
-  const solid = () => own(new MeshStandardMaterial({ side: DoubleSide, vertexColors: true, roughness: .92 }));
-  const palm = solid(), garden = solid();
-  palm.onBeforeCompile = leafMotion(time);
-  publish("palm", { parts: [{ geometry: own(coastalPalm(false)), material: palm }],
-    updateTime(seconds) { time.value = seconds; } });
-  publish("palmFar", { parts: [{ geometry: own(coastalPalm(true)), material: palm }],
-    updateTime(seconds) { time.value = seconds; } });
+  const garden = own(new MeshStandardMaterial({ side: DoubleSide, vertexColors:true, roughness:.92 }));
   publish("agave", { parts: [{ geometry: own(coastalPlantGeometry("agave")), material: garden }] });
-
-  async function loadAtlas() {
-    const texture = own(await new TextureLoader().loadAsync(atlas));
-    if (signal.aborted) return;
-    texture.colorSpace = SRGBColorSpace;
-    texture.anisotropy = 4;
-    const { geometries, material, updateTime } = own(createSouthBayUnderstorey(texture));
-    const shrub = { geometry: geometries.chamise, material };
-    publish("bush", { parts: [shrub], updateTime });
-    publish("sumac", { parts: [{ geometry: geometries["laurel-sumac"], material }], updateTime });
-    publish("flower", { parts: [shrub, { geometry: own(flowers()), material: garden }], updateTime });
-    const acacia = own(geographicTreeCanopy("stage-tree-acacia-2", "middle"));
-    publish("tree", { parts: [{ geometry: acacia, material }], updateTime });
-  }
 
   async function loadPrivate(id: GardenSpecies | "sycamore", path: string,
     entry?: {sha256: string; size: number}) {
@@ -123,9 +75,8 @@ export function loadPlantModels(signal: AbortSignal, install: (id: PlantModelId,
     publish(id, { parts, updateTime(seconds) { time.value=seconds; } });
   }
 
-  // Independent upgrades: a missing model or image leaves the proxies visible.
+  // Missing or invalid private artwork cannot replace a different species.
   if (!signal.aborted) {
-    void loadAtlas().catch(() => {});
     void loadPrivate("sycamore",sycamore).catch(() => {});
     // Only two small garden downloads at a time. An unavailable species must
     // not block the remaining models or the signed road sector queue.

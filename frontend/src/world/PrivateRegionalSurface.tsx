@@ -2,6 +2,13 @@ import { LoganShuttle } from "./LoganShuttle";
 import { createRegionalHorizon } from "./regionalHorizon";
 import { bayColors } from "./bayColors";
 import { detailPalmMaterials } from "./palmMaterials";
+import { vehiclePresentationSeconds } from "../hooks/usePhysicsInterpolator";
+import { useNetworkStore } from "../store/session/networkStore";
+import { useWorldStore } from "../store/world/worldStore";
+import { streetLampPower } from "../worldBuilder/scene/streetLampPower";
+import { nightAt } from "./nightSky";
+import { weatherAt } from "./weather";
+import { createPalmStreetlights } from "./palmStreetlights";
 import { createPalmVegetation } from "./palmVegetation";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { admittedSurfaces } from "../reviews/driveFrame";
@@ -55,10 +62,12 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
       }))];
     const releaseDetail = palmCrossings.has(manifest) ? detailPalmMaterials(materials) : undefined;
     const life = new AbortController();
+    const lamps = palmCrossings.has(manifest) ? createPalmStreetlights(root,life.signal) : undefined;
     const planting = palmCrossings.has(manifest) ? createPalmVegetation(root,life.signal) : undefined;
     const loaded = new Map<string, Mesh[]>();
     const road = streamRoadSectors(manifest, life.signal, (key, layers) => {
       planting?.replace(key,layers);
+      lamps?.replace(key,layers);
       for (const mesh of loaded.get(key) ?? []) root.remove(mesh);
       loaded.delete(key);
       if (!layers.length) return;
@@ -79,7 +88,14 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
         lastUpdate = now;
         road.update(x, z);
       }
-      planting?.tick(x,z,now);
+      planting?.tick(x,z,now,get().gl);
+      if (lamps) {
+        const time = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
+        const map = useWorldStore.getState().map;
+        const weather = weatherAt(time,x,z);
+        const night = nightAt(map?.sky ?? "starry_night",map?.map_id,time);
+        lamps.tick(x,z,now,streetLampPower(night,weather.cloud,weather.fog));
+      }
     };
     return () => {
       readyRef.current = null;
@@ -93,7 +109,7 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
       materials.forEach(material => material.dispose());
       releaseDetail?.();
     };
-  }, [manifest, readyRef]);
+  }, [get, manifest, readyRef]);
   useFrame(({camera, scene}, delta) => {
     const p = camera.getWorldPosition(cameraPosition.current);
     update.current?.(p.x, p.z);

@@ -5,8 +5,8 @@ type Row = number[];
 const snap = (v:number)=>+v.toFixed(4);
 export function gradePalmSouth(low:Row[],join:Row[]) {
   const path = [...low,...join.slice(1)];
-  const peak=path.findIndex(p=>p[0]===6900);
-  const toe=path.findIndex(p=>p[2]===14778.3062);
+  const peak=path.findIndex(p=>p[0]===6955);
+  const toe=path.findIndex(p=>p[2]===14820);
   if(peak<1 || toe<=peak || join[0][0]!==low[low.length-1][0]) throw Error("Missing south ramp controls");
   const span = [0];
   for(let i=1;i<path.length;i++) {
@@ -16,14 +16,16 @@ export function gradePalmSouth(low:Row[],join:Row[]) {
     span.push(span[i-1]+run);
   }
   const crest=10.85, length=span[toe]-span[peak], fall=path[toe][1]-crest;
-  // Zero gradient at the yield crossing, then meet the surveyed merge
-  // tangent. The final third of the merge is shared with the freeway.
-  const slope=(path[toe+1][1]-path[toe][1])/(span[toe+1]-span[toe]);
+  // Ease onto a steady descent after the relocated crossing. Round
+  // both ends without steepening the middle of the curve.
+  const run=Math.min(20,length/3);
   const graded=path.map(([x,y,z,...width],i)=>{
-    if(x>6860 && i<=peak) y=crest-.30*((6900-x)/40)**4;
+    if(x>6860 && i<=peak) y=crest-.30*((path[peak][0]-x)/95)**2;
     if(i>peak && i<toe) {
-      const t=(span[i]-span[peak])/length;
-      y=crest+t*t*((3-2*t)*fall+(t-1)*length*slope);
+      const d=span[i]-span[peak];
+      const travel=d<run ? d*d/(2*run) : d>length-run
+        ? length-run-(length-d)**2/(2*run) : d-run/2;
+      y=crest+fall*travel/(length-run);
     }
     return [x,snap(y),z,...width];
   });

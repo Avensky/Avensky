@@ -217,7 +217,8 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
     for (let x=a; x<b; x+=6) stripe(paved ? gold : asphalt,x,Math.min(x+1.8,b),-.04,.04,.016);
   }
   // A bicycle stencil drawn in local path coordinates, including both rims.
-  for (const x of [6949,6989,7054,7134]) {
+  // The cycle crossing owns all earlier stencils, including the rejoin.
+  for (const x of [west+4,7054,7134]) {
     const ink = x < bridgeStart ? white : asphalt;
     function line(a: number, b: number, c: number, d: number) {
       const scale = .033 / Math.hypot(c-a,d-b), u=(d-b)*scale, v=(a-c)*scale;
@@ -255,8 +256,11 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
   function wall(a: Point, b: Point) {
     quad(stone,a,b,[b[0],1.45,b[2]],[a[0],1.45,a[2]]);
   }
-  for (const [begin,end] of approaches) {
+  for (const [start,end] of approaches) {
     for (const north of [true,false]) {
+      // The north bank starts opposite the bearing, upstream of the new
+      // bike rejoin on the south edge. Keep the palms on their own slope.
+      const begin=north && end===bridgeStart ? profile.flyover?.at(-1)?.[0] ?? start : start;
       const rows=[begin,end,...[...bike,...edges].map(row=>row[0]).filter(x=>x>begin && x<end)];
       for (let x=begin+2; x<end-.01; x+=2) if (rows.every(v=>Math.abs(v-x)>.05)) rows.push(x);
       const stations=[...new Set(rows)].sort((a,b)=>a-b);
@@ -282,8 +286,8 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
     }
   }
 
-  // The planting strip widens as the trail leaves the road, then pinches
-  // back to a curb at the bridge. Only the wide part has room for trees.
+  // The separated trail and its old planting strip now belong to the hill.
+  // Seal the curb only within the surveyed roadside bike profile.
   function strip(x: number, t: number): Point {
     const z = southZ(x), y = edgeY(x,false)-.018;
     return [x,y+(pathY(x)-.018-y)*t,z+(pathZ(x)-1.5-z)*t];
@@ -297,15 +301,6 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
     }
     if (lo!==7181) wall(strip(lo,0),strip(lo,1));
     if (hi!==7139) wall(strip(hi,0),strip(hi,1));
-  }
-  for (const [x,h] of [[6957,7.7],[6962,10.5],[6975,8.8],[6980,6.9]]) {
-    palm(strip(x,.53),h);
-  }
-  for (let x=6945; x<6996; x+=2.3+1.25*random()) {
-    const w = pathZ(x)-1.5-southZ(x);
-    if (w < 2.4) continue;
-    bush(strip(x,.38),Math.min(w*.22,.84+random()*.62),true);
-    if (w>4) agave(strip(x+.7,.73),.48+random()*.52);
   }
 
   // Keep tall crowns to either side of the raised connector. The nearest
@@ -363,10 +358,11 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
       }
     }
     for (const [x,d,h] of [[6785,4.6,8.5],[6794,4.5,9.3],[6811,4.7,9.5],[6825,4.8,8.7],
-      [6831,4.5,10.2],[6836,5.1,7.9],[6848,4.8,9.2],[6855,4.8,7.4],[6880,4.5,10.4]]) {
+      [6831,4.5,10.2],[6836,5.1,7.9],[6848,4.8,9.2],[6855,4.8,7.4],[6880,4.5,10.4],
+      [6896,4.2,8.7],[6908,4.8,9.7],[6922,4.9,8.3],[6931,4.4,9.2]]) {
       palm(grove(x,d),h);
     }
-    for (let x=6782; x<6898; x+=4.2) {
+    for (let x=6782; x<cycle.crossing[0]-1.5; x+=4.2) {
       const near=Math.abs(x-cycle.crossing[0])<8;
       bush(grove(x,1.78),near ? .48 : 1.14,random()<.5);
       agave(grove(x+1.35,1.17),near ? .52 : .91);

@@ -118,7 +118,7 @@ test("Avenue markings and fixtures are finite, bounded, and drawn without visual
 
 test("The planted slope removes both old ramp ridges and leaves the low road intact",()=>{
   for(const x of [6955.635,6959.635,6968.635,6975.635]) {
-    const [,y,z]=samplePalm(plan.bike,x);
+    const [,y,z]=samplePalm(plan.bankProfile,x);
     let h=palmEarth(x,20,z);
     for(let d=1;d<=22;d++) {
       const next=palmEarth(x,20,z+d);
@@ -134,7 +134,7 @@ test("The planted slope removes both old ramp ridges and leaves the low road int
   // bank below the new pavement but never raise the ground to meet it.
   const slip=samplePalm(plan.lowJoin,6968.635);
   assert.ok(Math.abs(slip[2]-14720)<1);
-  assert.equal(palmEarth(6968.635,10.1,14720),slip[1]-.38);
+  assert.equal(palmEarth(6968.635,15,14720),slip[1]-.38);
   assert.equal(palmEarth(6968.635,8,14720),8);
 });
 

@@ -4,6 +4,11 @@ import cycle from "../../../avenlab-server/src/world/palmCycle.json" with { type
 
 type Pt = number[];
 type Layer = { layer:number; geometry:BufferGeometry };
+export type LampSite = { x:number; y:number; z:number; dx:number; dz:number };
+const lampSites = new WeakMap<BufferGeometry,LampSite[]>();
+export function palmLampSites(layers:readonly {geometry:BufferGeometry}[]) {
+  return layers.flatMap(({geometry})=>lampSites.get(geometry) ?? []);
+}
 const concrete=7, steel=8, sand=10, white=3, yellow=4, green=18, housing=15;
 const clamp = (v:number)=>Math.max(0,Math.min(1,v));
 const along = (x:number,a:number,b:number)=>clamp((x-a)/(b-a));
@@ -66,6 +71,10 @@ export function avenueLanes(x:number,split=x>6760) {
 
 export function avenueBrush() {
   const groups=new Map<number, number[]>();
+  const sites:LampSite[]=[];
+  function lamp(x:number,y:number,z:number,dx:number,dz:number) {
+    sites.push({x,y,z,dx,dz});
+  }
   const tri=(layer:number,a:Pt,b:Pt,c:Pt)=>{
     let vertices=groups.get(layer);
     if (!vertices) groups.set(layer,vertices=[]);
@@ -87,15 +96,16 @@ export function avenueBrush() {
     }
   };
   function finish():Layer[] {
-    return [...groups].map(([layer,positions])=>{
+    return [...groups].map(([layer,positions],i)=>{
       const geometry=new BufferGeometry();
+      if(i===0 && sites.length) lampSites.set(geometry,sites);
       geometry.setAttribute("position",new Float32BufferAttribute(positions,3));
       geometry.computeVertexNormals();
       geometry.computeBoundingSphere();
       return {geometry,layer};
     });
   }
-  return {tri,quad,box,post,finish};
+  return {tri,quad,box,post,lamp,finish};
 }
 
 type Brush = ReturnType<typeof avenueBrush>;
@@ -328,17 +338,20 @@ function furniture(g:Brush) {
   guide(g,x-.21,h+6.42,(eb[0].center+eb[1].center)/2,1,6.86,"PALM AVE",2);
   guide(g,x-.21,h+6.42,(eb[2].center+eb[3].center)/2,1,6.86,"I-5 NORTH",2);
   guide(g,x-.21,h+6.42,eb[4].center,1,3.36,"I-5 SOUTH",1);
-  for(let x=6534;x<7230;x+=39) {
+  // Keep the footings behind both bike buffers. Leave the crossing,
+  // ramp mouths and the airspace under the upper span unobstructed.
+  for(let x=6534;x<7238;x+=39) {
     const {n,s}=avenueLanes(x);
-    if (x>=6900 && x<7181) continue;
+    if(x>=6900 && x<7181) continue;
     for(const d of [-1,1]) {
-      if (d>0 && x>6720) continue;
-      const z=(d>0?s:n)+d*.58, y=avenueGrade(x,z);
-      g.post(steel,x,y-.78,z,.09,9.25);
-      g.box(steel,x,y+8.39,z-d*1.53,.115,.12,3.18);
-      g.box(housing,x,y+8.35,z-d*3.13,.45,.14,.79);
-      g.box(21,x,y+8.315,z-d*3.13,.37,.04,.69);
+      if(d>0 && x>6730 && x<7181 || d<0 && x>=6570 && x<=6615) continue;
+      const z=(d>0?s:n)+d*.68;
+      g.lamp(x,avenueGrade(x,z)-.42,z,0,-d);
     }
+  }
+  for(const x of [6969,7006,7078,7121]) {
+    const {mn,ms}=avenueLanes(x),z=(mn+ms)/2;
+    g.lamp(x,avenueGrade(x,z)+.1,z,0,x===6969 || x===7078 ? -1 : 1);
   }
 }
 

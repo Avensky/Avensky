@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import crossing from "../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
+import cycle from "../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
 import plan from "../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
+import seats from "../../avenlab-server/src/world/palmSeats.json" with { type: "json" };
 import { samplePalm } from "../src/world/palmAvenue.ts";
 import { abutmentFill, palmBearing, palmLanding } from "../src/worldBuilder/roads/bridgeApproach.ts";
 import { elevation, palmNorthGarden } from "../src/world/palmNorthGarden.ts";
@@ -13,6 +15,9 @@ test("Palm's planted hill wraps both supports and clears the bike path and low s
   t.after(()=>layers.forEach(({geometry})=>geometry.dispose()));
   const crowns=new Set();
   const soil=new Set();
+  const span=[...crossing.flyover.map(([x,h,z,w])=>[x,h,z,0,w]),...plan.span.slice(1)];
+  const [left,right]=[-1,1].map(side=>span.map(([x,y,z,dx,dz])=>[x+side*dx,y,z+side*dz]));
+  const supports=crossing.approachPiers.map(([x])=>plan.grid.find(row=>row[0][0]===x)[5]);
   const slip=[...crossing.low.map(([x,y,z,w])=>[x,y,z-w]),
     ...crossing.lowJoin.slice(1).map(([x,y,z,dx,dz])=>[x-dx,y,z-dz])];
   assert.equal(new Set(layers.map(l=>l.layer)).size,layers.length);
@@ -25,15 +30,21 @@ test("Palm's planted hill wraps both supports and clears the bike path and low s
       const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
       if (x>7002) continue;
       if(layer===7 || layer===10) soil.add([x,y,z].join());
-      for (const [u,v,h] of [[6900,14688.32,10.48],[6969,14689,8.84]]) {
+      for (const [u,h,v] of supports) {
         if (Math.hypot(x-u,z-v)<.01 && Math.abs(y-h)<.01) crowns.add(u);
       }
       assert.ok(z>samplePalm(crossing.stations,x)[4]);
       if (x>=Math.fround(crossing.bike[0][0])) assert.ok(z>samplePalm(crossing.bike,x)[2]+1.5);
       assert.ok(z<samplePalm(slip,x)[2]);
-      if (x<6935.635) {
-        const [,height,center,half]=samplePalm(crossing.flyover,x);
-        if (Math.abs(z-center)<half) assert.ok(y<height-1.15);
+      if (x<cycle.rejoin[1]) {
+        const [,height]=samplePalm(span,x);
+        if (z>=samplePalm(left,x)[2] && z<=samplePalm(right,x)[2])
+          assert.ok(y<height-seats.depth+.05,"soffit at "+[x,y,z]);
+        // Soil below the new crossing must remain buried. Test the small
+        // rocks and loose grass here as well as the recorded garden roots.
+        const [,road,path]=samplePalm(cycle.route,x);
+        if (Math.abs(z-path)<samplePalm(cycle.widths,x)[1]-.005)
+          assert.ok(y<road-.015,"trail at "+[x,y,z]);
       }
     }
   }
@@ -91,7 +102,8 @@ test("Approach earth seats both shoulders and both wing walls meet the rising so
     const a=plan.grid[i-1],b=plan.grid[i];
     for(let j=0;j<10;j++) grid.push([a[j],a[j+1],b[j+1]],[a[j],b[j+1],b[j]]);
   }
-  assert.equal(west.at(-1)[0],6884);
+  assert.equal(west.at(-1)[0],plan.span[0][0]);
+  assert.ok(west.at(-1)[0]<crossing.approachPiers[0][0]);
   for(let x=6810;x<=west.at(-1)[0];x+=.5) {
     const [,h,c,w]=samplePalm(crossing.flyover,x);
     for(let i=-8;i<=8;i++)

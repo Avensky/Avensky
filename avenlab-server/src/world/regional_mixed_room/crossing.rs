@@ -72,6 +72,10 @@ struct Crossing {
     #[serde(rename = "lowJoin")]
     low_join: Vec<[f32; 5]>,
     bike: Vec<[f32; 3]>,
+    #[serde(rename = "bankProfile")]
+    bank_profile: Vec<[f32; 3]>,
+    #[serde(rename = "approachPiers")]
+    approach_piers: Vec<[f32; 4]>,
     piers: Vec<[f32; 4]>,
     banks: Faces,
 }
@@ -244,7 +248,7 @@ fn bank(p: &Crossing, x: f32, mut y: f32, z: f32) -> f32 {
             y = y.min(h-0.38);
         }
     }
-    if let Some([_, h, center]) = at(&p.bike, x) {
+    if let Some([_, h, center]) = at(&p.bank_profile, x).or_else(|| at(&p.bike, x)) {
         if (center-z).abs() <= 5.5 { y = y.min(h-0.38); }
         // Match palmEarth and the gravel slope under the upper connector.
         if x <= 7015.635 && z >= center && z <= (14701.+0.25*(x-6935.635)).min(14712.) {
@@ -425,7 +429,7 @@ pub(super) fn structures(w: &mut super::PhysicsWorld, groups: InteractionGroups)
         let bottom = if (z-14659.5).abs() < 2.2 { 11.4 } else { 1.8 };
         fixed(vector![x,(top+bottom)*0.5,z], 0., ColliderBuilder::cylinder((top-bottom)*0.5, radius));
     }
-    for [x,z,r,top] in [[6900.,14688.32,0.98,16.18],[6969.,14689.,0.95,20.7]] {
+    for [x,z,r,top] in p.approach_piers {
         fixed(vector![x,(top+1.2)*0.5,z], 0., ColliderBuilder::cylinder((top-1.2)*0.5,r));
     }
     // Bearing columns below Palm stand in the freeway median, away from
