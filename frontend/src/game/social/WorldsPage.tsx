@@ -5,6 +5,7 @@ import { enterStagingFleet } from "./launchGarageFleet";
 import { useUIStore } from "../../store/menus/uiStore";
 import { useEffect, useState } from "react";
 import { AssistedInput } from "../../components/text/AssistedInput";
+import { PendingForm } from "../../components/menus/PendingForm";
 import { refreshInstalledWorlds, useWorldCatalog } from "../../store/selection/worldCatalog";
 import { worldTemplateGroups } from "../../store/selection/worldTemplates";
 import { enterWorld } from "./navigation";
@@ -154,12 +155,7 @@ export function WorldsPage({
             </div>
           </>
         )}
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void join();
-          }}
-        >
+        <PendingForm pendingLabel="Joining world…" onSubmit={() => join()}>
           <AssistedInput
             label="WORLD INVITE CODE"
             value={code}
@@ -185,7 +181,7 @@ export function WorldsPage({
           <button type="submit" className="menu-control">
             {selected ? `JOIN ${selected.name}` : "JOIN BY CODE"}
           </button>
-        </form>
+        </PendingForm>
         {current?.invite_code && (
           <>
             <p className="social-code">{current.invite_code}</p>
@@ -204,12 +200,7 @@ export function WorldsPage({
       </section>
       {regional == null && <section className="social-card">
         <h2>CREATE A WORLD</h2>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void create();
-          }}
-        >
+        <PendingForm pendingLabel="Creating and joining world…" onSubmit={() => create()}>
           <AssistedInput
             label="WORLD NAME"
             value={name}
@@ -275,7 +266,7 @@ export function WorldsPage({
           <button type="submit" className="menu-control" disabled={!map}>
             CREATE & JOIN
           </button>
-        </form>
+        </PendingForm>
       </section>}
       <section className="social-card social-wide">
         <h2>{regional == null ? "AVAILABLE & SAVED WORLDS" : "SAN DIEGO–BAJA"}</h2>

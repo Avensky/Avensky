@@ -108,7 +108,7 @@
     layer.setAttribute("aria-hidden", "true");
     if (header && getComputedStyle(header).display !== "none") layer.append(header.cloneNode(true));
     const form = main.querySelector("form.garage-credentials");
-    if (form) {
+    if (form && !form.closest(".garage-entry-card")?.hasAttribute("data-portal-submitting")) {
       const body = document.createElement("div");
       body.className = "garage-entry-body";
       const card = document.createElement("div");
@@ -149,6 +149,44 @@
   }
   function portalPath(url) {
     return url.origin === location.origin && (url.pathname === "/sign-in" || url.pathname.startsWith("/__alpha/"));
+  }
+  function beginSubmission(form, url) {
+    const card = form?.closest(".garage-entry-card");
+    if (!card) return () => {};
+    const focused = card.contains(document.activeElement) ? document.activeElement : undefined;
+    const hiddenChildren = [...card.children].map(child => ({
+      child, inert: child.inert, hidden: child.getAttribute("aria-hidden"),
+    }));
+    const minHeight = card.style.minHeight;
+    const height = card.getBoundingClientRect().height;
+    if (height > 0) card.style.minHeight = height + "px";
+    focused?.blur?.();
+    for (const { child } of hiddenChildren) {
+      child.inert = true;
+      child.setAttribute("aria-hidden", "true");
+    }
+    card.dataset.portalSubmitting = "true";
+    const notice = document.createElement("div");
+    notice.dataset.portalSubmitStatus = "";
+    notice.setAttribute("role", "status");
+    notice.textContent = url.pathname === "/sign-in"
+      ? (form.querySelector('[name="challenge"]') ? "Verifying sign-in…" : "Signing in…")
+      : url.pathname === "/__alpha/sign-out" ? "Signing out…" : "Sending request…";
+    card.append(notice);
+    let ended = false;
+    return (restoreFocus = false) => {
+      if (ended) return;
+      ended = true;
+      notice.remove();
+      delete card.dataset.portalSubmitting;
+      card.style.minHeight = minHeight;
+      for (const { child, inert, hidden } of hiddenChildren) {
+        child.inert = inert;
+        if (hidden === null) child.removeAttribute("aria-hidden");
+        else child.setAttribute("aria-hidden", hidden);
+      }
+      if (restoreFocus && focused?.isConnected) focused.focus?.({ preventScroll: true });
+    };
   }
   function showError(text) {
     const card = document.querySelector(".garage-entry-card");
@@ -340,9 +378,10 @@
     reveal?.(suspendGameStyles);
   }
   window.avenskyPortalNavigation = { showSignIn, beginHandoff, captureLogout };
-  async function navigate(url, options) {
+  async function navigate(url, options, submittedForm) {
     if (pending) return;
     pending = true;
+    const endSubmission = beginSubmission(submittedForm, url);
     try {
       if (url.pathname === "/__alpha/sign-out" && options?.method === "POST") {
         await showSignIn(true);
@@ -406,8 +445,12 @@
         if (root.isConnected && !document.body.classList.contains("garage-entry")) retryGame(room, previousHeader);
       }
     } catch {
+      endSubmission(true);
       showError("Couldn’t open the next screen. Check your connection and try again.");
-    } finally { pending = false; }
+    } finally {
+      endSubmission();
+      pending = false;
+    }
   }
   window.addEventListener("avensky:portal-navigate", event => {
     if (!document.body.classList.contains("garage-entry")) return;
@@ -420,7 +463,10 @@
     const url = new URL(form.action);
     if (!portalPath(url)) return;
     event.preventDefault();
-    void navigate(url, { method: "POST", body: new URLSearchParams(new FormData(form, event.submitter)) });
+    if (pending) return;
+    // Capture the successful controls and the clicked submitter before hiding
+    // the form. Inert controls must never change the submitted payload.
+    void navigate(url, { method: "POST", body: new URLSearchParams(new FormData(form, event.submitter)) }, form);
   });
   document.addEventListener("click", event => {
     const link = event.target.closest?.("a[href]");

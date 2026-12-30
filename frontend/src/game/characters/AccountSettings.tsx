@@ -9,7 +9,10 @@ import "./alphaAccountPanel.css";
 export function AccountEditForm({ onSubmit, busy, children }: {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void; busy: boolean; children: ReactNode;
 }) {
-  return <form method="post" className="account-action-form" onSubmit={onSubmit} aria-busy={busy}
+  return <form method="post" className="account-action-form" onSubmit={event => {
+    if (busy) { event.preventDefault(); return; }
+    onSubmit(event);
+  }} aria-busy={busy} hidden={busy} style={busy ? { display: "none" } : undefined}
     onKeyDown={event => {
       if (event.key === "Enter" && !event.nativeEvent.isComposing && event.target instanceof HTMLInputElement) {
         event.preventDefault(); event.stopPropagation();

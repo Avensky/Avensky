@@ -68,6 +68,9 @@ test("profile rows use verified account permissions, server actions and a single
     enter("newEmail", "next@example.test"); enter("password", "test-secret");
     await act(async () => document.querySelector('[name="password"]').dispatchEvent(
       new dom.window.KeyboardEvent("keydown", { key:"Enter", bubbles:true, cancelable:true })));
+    assert.equal(document.querySelector("form").hidden, true);
+    assert.equal(document.querySelector("form").style.display, "none");
+    assert.match(document.querySelector('[role="status"]').textContent, /Sending request/);
     await click(action("Request email change"));
     assert.equal(requests.length, 1, "a pending mutation cannot submit twice");
     assert.equal(requests[0].url, "/__alpha/account/email-request");
@@ -75,6 +78,7 @@ test("profile rows use verified account permissions, server actions and a single
     await act(async () => finishRequest({ message: "Check your email." }));
     assert.match(document.querySelector('[role="status"]').textContent, /Check your email/);
     assert.equal(document.querySelector('[name="password"]').value, "");
+    assert.equal(document.querySelector("form").hidden, false);
 
     await click(row("delete"));
     assert.equal(requests.length, 1, "opening Delete account never sends a deletion request");
@@ -105,6 +109,34 @@ test("profile rows use verified account permissions, server actions and a single
     await act(async () => social.setState({ view: { profile: { ...profile, account_display_name: undefined } } }));
     await click(row("name"));
     assert.equal(document.querySelector('[name="displayName"]'), null, "an old server's career name is never used as its account name");
+
+    const { PendingForm } = await vite.ssrLoadModule("/src/components/menus/PendingForm.tsx");
+    let complete, fail, submitted = 0, captured;
+    await act(async () => root.render(createElement(PendingForm, {
+      pendingLabel: "Sending test request…",
+      onSubmit: event => {
+        submitted++;
+        captured = new FormData(event.currentTarget).get("value");
+        return new Promise((resolve, reject) => { complete = resolve; fail = reject; });
+      },
+    }, createElement("input", { name: "value", defaultValue: "keep me" }),
+      createElement("button", { type: "submit" }, "Submit"))));
+    const asyncForm = document.querySelector("form");
+    const submit = () => asyncForm.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
+    await act(async () => { submit(); submit(); });
+    assert.equal(submitted, 1);
+    assert.equal(captured, "keep me");
+    assert.equal(asyncForm.hidden, true);
+    assert.match(document.querySelector('[role="status"]').textContent, /Sending test request/);
+    await act(async () => fail(Error("Request rejected.")));
+    assert.equal(asyncForm.hidden, false);
+    assert.equal(asyncForm.querySelector("input").value, "keep me");
+    assert.match(document.querySelector('[role="alert"]').textContent, /Request rejected/);
+    await act(async () => submit());
+    assert.equal(submitted, 2);
+    await act(async () => complete());
+    assert.equal(asyncForm.hidden, false);
+    assert.equal(document.querySelector('[role="status"],[role="alert"]'), null);
   } finally {
     await act(async () => root.unmount()); await vite.close(); dom.window.close();
     for (const [key, descriptor] of previous) {

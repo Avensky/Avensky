@@ -25,6 +25,7 @@ import { WorldsPage } from "./WorldsPage";
 import { TeammatesPage, GroupsPage } from "./PeoplePages";
 import { InvitationsPage } from "./InvitationsPage";
 import { useFormNavigation } from "./useFormNavigation";
+import { PendingForm } from "../../components/menus/PendingForm";
 import "./social.css";
 
 const TABS = ["WORLDS", "TEAMMATES", "GROUPS", "INVITES", "CONTACTS", "PROFILE"] as const;
@@ -42,7 +43,7 @@ function ProfilePage({
   namedCharacter: boolean;
   code?: string;
   available: boolean;
-  onSave: (name: string) => void;
+  onSave: (name: string) => Promise<unknown>;
   onRetry: () => void;
   onNew: (name: string) => void;
 }) {
@@ -53,12 +54,8 @@ function ProfilePage({
     <div className="social-grid">
       <section className="social-card">
         <h2>YOUR PLAYER PROFILE</h2>
-        {namedCharacter ? <p>{formatCharacterName(name)}</p> : <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSave(draft);
-          }}
-        >
+        {namedCharacter ? <p>{formatCharacterName(name)}</p> : <PendingForm
+          pendingLabel="Saving player name…" onSubmit={() => onSave(draft)}>
           <AssistedInput
             label="PLAYER NAME"
             value={draft}
@@ -68,7 +65,7 @@ function ProfilePage({
           <button type="submit" className="menu-control" disabled={!available}>
             SAVE PLAYER NAME
           </button>
-        </form>}
+        </PendingForm>}
         {code && (
           <>
             <p>YOUR PLAYER CODE</p>
@@ -308,9 +305,9 @@ export function SocialPanel() {
                 code={view?.profile.id}
                 available={available}
                 onSave={(name) =>
-                  void (view
+                  view
                     ? command("rename", { name }, "Player name saved")
-                    : run(() => identifySocial(name), "Player profile ready"))
+                    : run(() => identifySocial(name), "Player profile ready")
                 }
                 onRetry={() =>
                   void run(() => identifySocial(), "Player profile restored")

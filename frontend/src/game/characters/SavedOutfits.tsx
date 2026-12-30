@@ -229,7 +229,8 @@ export function SavedOutfits({ choice, equippedChoice, equipPreview, onTryOn, on
     {cards.length > 0 && <div data-controller-row><button className="menu-control saved-outfit-manage-toggle" type="button"
       aria-expanded={manageOpen} aria-controls={manageId} onClick={() => setManage(!manageOpen)}>Manage outfits</button></div>}
     <div id={manageId} hidden={!manageOpen}>
-      <form className="saved-outfit-form" aria-label="Save current outfit" onSubmit={save}>
+      <form className="saved-outfit-form" aria-label="Save current outfit" onSubmit={save}
+        hidden={pending} aria-busy={pending} style={pending ? { display: "none" } : undefined}>
         <label data-controller-row>Outfit name
           <input className="menu-control" value={name} maxLength={MAX_NAME_LENGTH * 2} autoComplete="off"
             onChange={event => { setName(event.target.value); setMessage(""); }} />
@@ -244,6 +245,7 @@ export function SavedOutfits({ choice, equippedChoice, equipPreview, onTryOn, on
             aria-label={`Delete ${trimmedName}`} disabled={readOnly || pending} onClick={() => void changeOutfits("character_outfit_delete", trimmedName)}>Delete outfit</button>}
         </div>
       </form>
+      {pending && <p className="saved-outfit-message" role="status">Updating saved outfits…</p>}
       {saveProblem && <p className="saved-outfit-message" role="status">{saveProblem}</p>}
     </div>
   </div>;
