@@ -44,7 +44,12 @@ fn bottomed_road_fleet_tacoma_baja_lands_with_stroke_in_reserve() {
     ] {
         // Compare at the usual 60 Hz, then sample every 120 Hz
         // step as well so an intervening hard stop cannot disappear.
-        for (valve, rate) in [(false, 1), (true, 1), (true, 2)] {
+        // The 480 Hz bank sweep catches a brief gap at full droop
+        // between the normal 120 Hz suspension samples.
+        for (valve, rate) in [(false, 1), (true, 1), (true, 2), (true, 8)] {
+            if rate == 8 && !matches!(label, "bank-l" | "bank-r") {
+                continue;
+            }
             if !valve && !matches!(label, "running" | "diag-l" | "diag-r") {
                 continue;
             }
@@ -109,7 +114,7 @@ fn bottomed_road_fleet_tacoma_baja_lands_with_stroke_in_reserve() {
                         // above the plane, independent of pitch and roll.
                         let [x, _, z, _] = wheel.world_rotation;
                         assert!(
-                            (wheel.world_center[1] - ground - wheel.radius).abs() <= 0.0051,
+                            (wheel.world_center[1] - ground - wheel.radius).abs() <= 0.0021,
                             "{label}: hub outside contact tolerance at tick {tick}"
                         );
                         assert!(x.abs() + z.abs() < 0.001, "{label}: wheel inherited body tilt");

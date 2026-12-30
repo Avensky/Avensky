@@ -360,7 +360,9 @@ impl PhysicsWorld {
                 let measured = match &footprint {
                     Some(probe) => probe.contact(wheel, &vehicle.steering, fz_ref, ray),
                     None => ray,
-                };
+                }.filter(|(_, hit)| hit.compression > 0.
+                    || !vehicle.config.pickup.is_some_and(|p| p.independent_rear)
+                    || pickup_suspension::baja_reaches(wheel, body_ro, hit.hit_point, hit.ground_normal));
                 let Some((support, mut contact)) = measured else {
                     if vehicle.config.pickup.is_some_and(|p| p.landing_damper) {
                         vehicle.landing[id.index()].airborne(dt);
@@ -972,7 +974,10 @@ impl PhysicsWorld {
                         crate::physics::vehicle_collision_groups(false)));
                 let ground = footprint.as_ref()
                     .and_then(|probe| probe.edge(wheel, ground.as_ref().map(|h| h.compression)))
-                    .map(|(_, hit)| hit).or(ground);
+                    .map(|(_, hit)| hit).or(ground)
+                    .filter(|hit| hit.compression > 0.
+                        || !vehicle.config.pickup.is_some_and(|p| p.independent_rear)
+                        || pickup_suspension::baja_reaches(wheel, body, hit.hit_point, hit.ground_normal));
                 let hit_point = ground.as_ref().map(|hit| hit.hit_point);
                 let strut = pos.rotation * -Vector::y();
                 let center = if let Some(hit) = &ground {

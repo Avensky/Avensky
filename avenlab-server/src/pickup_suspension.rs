@@ -215,6 +215,22 @@ impl Footprint<'_> {
     }
 }
 
+// The common ray can register a hit 5 mm past full extension. At droop
+// the Baja wishbone also pulls the tread 12 mm inboard, adding another
+// 2.1 mm of vertical gap at 10 degrees of roll. Reserve that space and
+// the tread-block variation in the contact tolerance. Test the same
+// road-normal distance for the force pass and the post-step snapshot.
+pub(super) fn baja_reaches(
+    wheel: &Wheel,
+    body: &RigidBody,
+    point: Point<Real>,
+    normal: Vector<Real>,
+) -> bool {
+    let hub = body.position() * wheel.offset
+        - body.rotation() * Vector::y() * wheel.full_droop_length();
+    (hub - point).dot(&normal) <= wheel.radius + 0.002
+}
+
 // Each corner arms only after actual loss of contact. A lightly loaded
 // tire on a crest can have zero load and still be touching pavement.
 #[derive(Clone, Copy, Default)]
