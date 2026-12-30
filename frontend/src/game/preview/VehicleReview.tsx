@@ -9,6 +9,7 @@ import { GarageMenuBackdrop } from "../welcome/GarageMenuBackdrop";
 import { ae86ReviewStyle } from "../../vehicles/ae86Installed";
 import { coastInstalled } from "../../vehicles/coastInstalled";
 import { VehiclePreview } from "./VehiclePreview";
+import { GarageRoom } from "./GarageMenuFurnishings";
 
 import { useTrialPortraitKey } from "../../vehicles/cosmetics/useTrialPaint";
 import { usePatrolPortrait } from "./patrolPortraitStore";
@@ -49,7 +50,7 @@ export default function VehicleReview({model}:{model:string}) {
     {active && <>
       {!body && model.startsWith("review-") && <PortraitReady model={model}/>}
       <HeroWorkshop reviewHero={id} reviewTrial={body ? undefined : model} reviewBody={body}/>
-      <FullCanvas preview paused roomReady={ready}>
+      <FullCanvas preview paused room={<GarageRoom mode="workshop" />} roomReady={ready}>
         <VehiclePreview previewScreen="heroes" stationary heroLayout awaitingHero onRoomReadyChange={setReady}/>
       </FullCanvas>
     </>}
