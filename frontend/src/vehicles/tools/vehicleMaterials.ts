@@ -1,3 +1,5 @@
+import { cleanRoadMarks } from "./roadIdentity.ts";
+import { separateOpticalGlass } from "./sportsOptics.ts";
 import { finishReflection, reflectionRole } from "./fleetReflections.ts";
 import {garageSurfaces} from "./garageSurfaces.ts";
 import { WINDOW_TONES, DEFAULT_WINDOW_TONE, type WindowTone } from "../../game/preview/windowTones.ts";
@@ -119,7 +121,7 @@ function asPhysicalGlass(source: Material) {
 // Used by both the complete-GLB preview and the runtime TSX rigs. Textures and
 // geometry remain shared; only materials belong to a particular vehicle instance.
 export function createVehicleMaterial(source: Material, glass: boolean, model: MaterialRepairModel): Material {
-  if (glass) return asPhysicalGlass(source);
+  if (glass) return separateOpticalGlass(asPhysicalGlass(source), model);
   const material = source.clone();
   const reflection = reflectionRole(model, source);
   if (reflection && material instanceof MeshStandardMaterial) {
@@ -215,9 +217,10 @@ export function prepareVehicleVisual(scene: Group, model: string) {
     };
     object.material = Array.isArray(object.material) ? object.material.map(repair) : repair(object.material);
   });
+  const releaseMarks = cleanRoadMarks(root, model);
   const releaseMarussia=fitMarussiaSurfaces(model,root);
   const releaseLenses=prepareLampLenses(root, model);
-  return { root, materials, glassMaterials, dispose: () => { releaseLenses(); releaseMarussia?.(); releaseWells?.(); for (const material of materials) material.dispose(); } };
+  return { root, materials, glassMaterials, dispose: () => { releaseLenses(); releaseMarussia?.(); releaseMarks?.(); releaseWells?.(); for (const material of materials) material.dispose(); } };
 }
 
 const interiorTint = new Color(0xffffff);

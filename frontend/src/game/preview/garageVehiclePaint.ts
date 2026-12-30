@@ -1,3 +1,4 @@
+import { skylinePaint } from "./skylinePaint.ts";
 import { setCamaroPaintMap } from "./camaroPaint.ts";
 import { Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
 import type { PaintFinish } from "../../vehicles/cosmetics/paintFinishes";
@@ -41,6 +42,7 @@ export function applyShowroomPaint(root: Object3D, model: string, finish: "facto
       seen.add(material);
       // Three serializes userData when cloning a panel. A Color would turn
       // into an integer and reset would lose the original linear channels.
+      if (model === "skyline34") skylinePaint(material, !overrideColor && finish === "factory");
       const original = material.userData.showroomFactoryColor ??= material.color.toArray();
       if (model === "camaro") setCamaroPaintMap(material, Boolean(overrideColor) || finish !== "factory");
       if (!overrideColor && finish === "factory") material.color.fromArray(original);

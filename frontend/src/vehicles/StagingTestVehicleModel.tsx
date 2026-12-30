@@ -1,3 +1,4 @@
+import { bindLampFit } from "./tools/completeRoadLamps";
 import { isTrophyTruck, trophyFit } from "./tacomaBaja";
 import { hasWorkHubs, workHubHeight } from "./tools/workTruckHubs";
 import { bajaHubHeight, fitBajaCoilovers, updateBajaSuspension } from "./tools/bajaWheels";
@@ -166,11 +167,13 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     if (vehicle.motion === "ground") return prepareTrialSurfaces(vehicle.id, root, steering);
   }, [root, steering, vehicle.id, vehicle.motion]);
   const lamps = useMemo(() => fit ? undefined : prepareReviewLampDraw(vehicle.id, root), [fit, root, vehicle.id]);
+  useLayoutEffect(() => bindLampFit(entityId, vehicle.id, lamps?.mesh.geometry,
+    trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle) / 2 : 0), [entityId, vehicle.id, lamps, trophy]);
   useLayoutEffect(() => () => lamps?.dispose(), [lamps]);
   const patrol=usePatrolBar(root,vehicle.id);
   const local = useConnectionView(s=>!!s.playerId && s.playerId===entityId);
   const kitLights = useRef(false);
-  useTrialPaint(root,local ? vehicle.id : "",kitLights);
+  useTrialPaint(root,local ? vehicle.id : "",kitLights,local ? undefined : {model:vehicle.id,entityId});
   const rally = useRallyEquipment(root, local ? vehicle.id : "", steering);
   useWorkPrint(root,local ? vehicle.id : "",false);
   useLayoutEffect(() => {
@@ -181,7 +184,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     if (!body.current) return;
     body.current.visible = Boolean(pose);
     if (!pose) return roadParts?.reset();
-    lamps?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0);
+    lamps?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime);
     kitLights.current = Boolean((pose.vehicle_mask & VehicleFlags.HEADLIGHTS) || ((pose.cluster_mask ?? 0) & 8));
     rally.current?.setLights(kitLights.current);
     patrol.current?.update(clock.elapsedTime,kitLights.current,steadyPatrolLights());

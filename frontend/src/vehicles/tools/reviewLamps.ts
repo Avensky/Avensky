@@ -13,6 +13,7 @@ type Part = [slot: string, vertices: number, indices: number, role: 1 | 4 | 5,
 // Keep these separate from the baked fleet profiles to avoid double lenses.
 export const reviewBeamMounts = new Map<string, number[][]>([
   ["stage-nissan-gt-r-black-edition", [[-.739, .725, 1.921], [.739, .725, 1.921]]],
+  ["stage-supra-1998", [[-.407, .477, 1.705], [.421, .477, 1.705]]],
   ["review-camry-xv70-hybrid", [[-.734, .721, 2.007], [.736, .721, 2.007]]],
   ["review-fortuner-sigma4", [[-.715, 1.026, 1.967], [.715, 1.026, 1.967]]],
 ]);
@@ -33,6 +34,8 @@ function model3Lights(atlas = ""): Part[] {
 const miataLeft: Part = ["RLA_miata_brakelight", 622, 1644, 4, .333, .663, .531, .678, -1.881, -1.690];
 const miataRight: Part = ["RLA_miata_brakelight", 622, 1644, 4, -.670, -.340, .531, .678, -1.881, -1.690];
 
+// The inner edges of the A80 rear clusters reach 136 mm from centre.
+const a80Rear: Part = ["wigeon_glass", 348, 1722, 4, -.518, .532, .579, .665, -1.697, -1.592];
 const truenoBrakes: Part = ["AE86:MI_Light1", 726, 2820, 4, -.722, .722, .648, .778, -2.100, -1.959];
 const torreyCover: Part = ["Light_glass", 1923, 6858, 1, -.93508, .86687, .58210, .86340, -2.18045, 2.15343];
 const wrxStop: Part = ["Brake Light Glass", 352, 528, 5, -.09150, .09772, 1.25370, 1.29533, -1.71291, -1.70801];
@@ -43,6 +46,13 @@ const patrolRear: Part = ["red_glass", 887, 2700, 4, -.881, .881, .745, 1.139, -
 
 const parts = new Map<string, Part[]>([
   ["stage-nissan-gt-r-black-edition", [patrolFront, patrolRear]],
+  // The A80's cabin, both lamp covers and plate bulbs use the same grey
+  // slot. Only these two measured covers span the fixed light clusters.
+  ["stage-supra-1998", [
+    ["wigeon_glass", 282, 1446, 1, -.565, .579, .419, .534, 1.546, 1.788],
+    a80Rear,
+    ["frontstpd1j.0", 26, 78, 5, -.113, .127, .729, .745, -1.653, -1.639],
+  ]],
   ["review-camry-xv70-hybrid", [
     ["OP_Glass", 868, 3564, 1, -.770, .773, .684, .758, 1.995, 2.018],
     ["Light_Emiss", 156, 444, 4, -.821, .823, .799, .924, -2.366, -1.941],
@@ -296,7 +306,7 @@ export function measureReviewLamps(id: string, root: Object3D) {
           y > .629 && y < .682 && z > 1.853 && z < 1.894)) return;
       const high = (part === c8Brakes && i < 24) || (part === patrolRear && i < 156);
       if (!Number.isFinite(x + y + z) || (role !== 5 && !patrol && (high ?
-          Math.abs(x) > .283 || y < .847 || y > .874 || z > -2.122 : Math.abs(x) < .2))) return;
+          Math.abs(x) > .283 || y < .847 || y > .874 || z > -2.122 : Math.abs(x) < (part === a80Rear ? .135 : .2)))) return;
       const key = x + "," + y + "," + z;
       if (!welded.has(key)) {
         welded.set(key, roles.length);
@@ -361,9 +371,13 @@ export function measureReviewLamps(id: string, root: Object3D) {
   return { geometry, headlights, brakes };
 }
 
+export function hasLampPlan(id: string, root: Object3D) {
+  return hasStockProjectors(id) || !!lampPlan(id,root);
+}
+
 // Return only aggregate counts to the signed-in staging comparison.
 export function auditReviewLamps(id: string, root: Object3D) {
-  if (!hasStockProjectors(id) && !lampPlan(id, root)) return null;
+  if (!hasLampPlan(id,root)) return null;
   const measured = measureReviewLamps(id, root);
   if (!measured) return { ok: false, headlights: 0, brakes: 0 };
   const { geometry, headlights, brakes } = measured;

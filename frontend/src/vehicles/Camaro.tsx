@@ -1,3 +1,4 @@
+import { cleanRoadMarks } from "./tools/roadIdentity";
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
 import { measuredWheelHub, restorePartTransform } from "./tools/vehicleVisualRig";
@@ -224,6 +225,11 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
 
     return setup;
   }, [scene]);
+
+  useLayoutEffect(() => {
+    const root = vehicleVisualGroupRef.current;
+    if (root) return cleanRoadMarks(root, "camaro");
+  }, [renderedGroups]);
 
   const wheelRigs = useMemo<WheelVisualRig[]>(() => {
     return [

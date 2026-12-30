@@ -1,5 +1,5 @@
+import { sportsOptic } from "./sportsOptics.ts";
 import { fitTrxCab } from "./trxCab.ts";
-import { mountLicensePlate } from "../cosmetics/licensePlate.ts";
 import { fitTrxWindshield } from "./trxWindshield.ts";
 import { fitBusGlass } from "./busGlass.ts";
 import { cleanPickupGrille } from "./pickupGrille.ts";
@@ -214,6 +214,15 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       saved.set(mesh, source);
       mesh.material = clean;
       return;
+    }
+    if (id === supra && !Array.isArray(mesh.material)) {
+      const optic = sportsOptic(id, mesh, mesh.material);
+      if (optic) {
+        saved.set(mesh, mesh.material);
+        mesh.material = optic;
+        releaseTrim.push(() => optic.dispose());
+        return;
+      }
     }
     const electric = model3Optic(id, mesh);
     if (electric) {
@@ -433,10 +442,6 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       releaseTrim.push(releaseGlazing);
     }
   });
-  if (id === patrol && roots[0]) {
-    const plate = mountLicensePlate(roots[0], patrol, {});
-    if (plate) releaseTrim.push(() => plate.dispose());
-  }
   if (id === "review-w09-trx-recovery") for (const root of roots) {
     const restore = fitTrxCab(root);
     if (restore) releaseTrim.push(restore);
