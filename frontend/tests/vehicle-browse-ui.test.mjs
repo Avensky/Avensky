@@ -124,6 +124,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
     }}));
     const vehicles = () => [...document.querySelectorAll('.vehicle-strip [data-hero]')].map(card=>card.dataset.hero);
     await garage(['brz','ae86']);
+    assert.equal(document.querySelector('#hero-workshop-role-tab-law'),null);
     assert.deepEqual(vehicles(),['brz','ae86']);
     assert.equal(document.querySelector('[id="hero-workshop-role-tab-concepts"]'),null);
     await click('[data-hero="ae86"]');
@@ -150,12 +151,13 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(reference().dataset.vehicleReference,'brz','releasing the browse model restores the reference');
 
     assert.deepEqual([...document.querySelectorAll('.hero-pick-tabs [role=tab]')].map(tab=>tab.textContent),
-      ['ALL','ROAD','UTILITY','AIR','WATER','CONCEPTS']);
+      ['ALL','ROAD','UTILITY','LAW','AIR','WATER','CONCEPTS']);
     assert.equal(document.querySelectorAll('[data-grid-item]').length,6);
     assert.match(document.querySelector('.vehicle-identity').textContent,/Sports coupe.*Garage.*Subaru BRZ/);
     assert.equal(document.querySelector(".hero-workshop-main-name").textContent, "Subaru BRZ");
     assert.equal(reference().querySelector("strong").textContent, "Subaru BRZ");
     await click('[data-open-layers]');
+    assert.ok(document.querySelector('[data-layer-option=law]'));
     await click('[data-layer-option=ground]');
     assert.ok(document.querySelector('[data-layer-option=trucks]'));
     assert.equal(document.querySelector('[data-layer-option=air]'),null);
@@ -251,6 +253,13 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(document.activeElement.getAttribute("aria-label"), "Search vehicles");
     assert.equal(document.querySelectorAll("[data-grid-item]").length, 6);
     assert.equal(loadouts.getState().defaultHero, "brz");
+    await click('#hero-workshop-role-tab-law');
+    assert.ok(document.querySelector('[data-hero=hawaii-rescue][aria-pressed=true]'),'military vessels stay selected across tabs');
+    await click('.catalog-trigger button');
+    await click('[data-vehicle-group=Patrol]');
+    assert.ok(document.querySelector('[data-hero=interceptor]'));
+    assert.ok(document.querySelector('[data-hero=enforcer]'));
+    assert.equal(document.querySelector('[data-hero=brz]'),null);
     await click('#hero-workshop-role-tab-trucks');
     const study = document.querySelector('[data-fleet-reference]');
     assert.ok(study.querySelector('.fleet-portrait img'));
@@ -272,6 +281,19 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.match(document.querySelector('[data-fleet-launch]').textContent,/Drive Out/);
     assert.equal(document.querySelector('[data-fleet-launch]').disabled,false);
     assert.equal(document.querySelector('[data-trunk-nitrous]'),null,'the work route uses the stock chassis');
+    const {useWorkEquipment}=await load("game/heroes/workEquipmentStore.ts");
+    await click('.fleet-inspect button[aria-pressed="false"]');
+    const moves=[];
+    const equipment=()=>[...document.querySelectorAll('.work-print')].find(section=>section.querySelector('summary')?.textContent==='Rear hopper');
+    assert.equal(equipment(),undefined,'wait until a matching rig is ready');
+    await act(async()=>useWorkEquipment.setState({command:{
+      id:"stage-garbage-truck",label:"Rear hopper",stops:[{name:"Closed",at:0},{name:"Half",at:.5},{name:"Open",at:1}],
+      move:at=>moves.push(at),
+    }}));
+    const hopper=equipment().querySelector('select');
+    await act(async()=>{hopper.value='0.5';hopper.dispatchEvent(new Event('change',{bubbles:true}));});
+    assert.deepEqual(moves,[.5]);
+    await control('back');
     await click('[data-fleet-craft="review-strand-rescue-08"]');
     assert.equal(browse.getState().fleetVehicle.id,'review-strand-rescue-08');
     assert.equal(browse.getState().fleetIllustration,false);
@@ -280,6 +302,8 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(document.querySelector('[data-trunk-nitrous]'),null);
     assert.equal(loadouts.getState().defaultHero,'brz');
     await click('.fleet-inspect button[aria-pressed="false"]');
+    assert.equal(equipment(),undefined,'switching vehicles hides the old rig');
+    await act(async()=>useWorkEquipment.setState({command:undefined}));
     const finish = document.querySelector('[aria-label="Paint finish"]');
     assert.ok(finish);
     await act(async()=>{

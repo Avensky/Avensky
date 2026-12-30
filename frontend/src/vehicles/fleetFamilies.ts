@@ -3,6 +3,17 @@
 // First entry is the preferred build when present in the current world.
 type Family = readonly [name: string, builds: readonly (readonly [id: string, label: string])[]];
 const families: readonly Family[] = [
+  ["GMC Sierra", [
+    ["sierra", "1500 AT4X"],
+    ["review-sierra-2500-hd-double-cab", "2500 HD · Double Cab"],
+  ]],
+  // No. 27 has its own racing chassis and suspension.
+  ["Toyota Tacoma", [
+    ["review-tacoma-trd-pro-2024", "TRD Pro"],
+    ["review-tacoma-single-cab", "Single Cab"],
+    ["review-tacoma-baja-sprint", "Baja Sprint"],
+    ["review-strand-rescue-08", "Strand Rescue 08"],
+  ]],
   ["Tesla Model 3", [
     ["review-model-3-standard-source", "Standard"],
     ["review-model-3-realistic-graphics", "Performance"],

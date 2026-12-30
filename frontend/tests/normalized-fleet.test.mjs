@@ -120,10 +120,14 @@ test('private paint is reversible and leaves shared factory materials and glass 
   }
 });
 
-test('only measured workshop pickups join the released garage fleet and stay out of the marina', async t => {
+test('the private release matches each approved workshop truck', () => {
   const paths = collectApprovedPrivateAssets([trucks]);
   const {assets} = stagingRelease();
   for (const row of trucks) assert.deepEqual(assets[row.url], paths[row.url]);
+});
+
+test('only measured workshop pickups join the released garage fleet and stay out of the marina', async t => {
+  const paths = collectApprovedPrivateAssets([trucks]);
   const vite = await createServer({configFile:false, server:{middlewareMode:true,watch:null,hmr:false,ws:false},
     optimizeDeps:{noDiscovery:true,include:[]}, define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id:'trucks',paths})}});
   t.after(()=>vite.close());
@@ -152,7 +156,11 @@ test('only measured workshop pickups join the released garage fleet and stay out
   const entries = [...vehicleDirectory([],fitted,ids),...previews];
   assert.equal(new Set(entries.map(row=>row.id)).size,5);
   const filter={mode:'Class',group:'Work pickups',query:'work truck',access:'trial',anchor:0};
-  assert.deepEqual(workshopResults(entries,'trucks',filter).results.map(row=>row.id),[...ids]);
+  const utility=workshopResults(entries,'trucks',filter);
+  assert.equal(utility.results.length,1);
+  assert.equal(utility.groups.find(row=>row.value===filter.group).count,1);
+  for(const id of ids)
+    assert.deepEqual(workshopResults(entries,'trucks',filter,id).results.map(row=>row.id),[id]);
   assert.equal(workshopResults(entries,'cars',filter).results.length,0);
   delete paths[previews[0].craft.url];
   delete paths[fitted[0].url];

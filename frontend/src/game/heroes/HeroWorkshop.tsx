@@ -11,6 +11,8 @@ import { TrialPaint } from "../../vehicles/cosmetics/TrialPaint";
 import { hasCargoFit } from "../../vehicles/nitrousFits";
 import { NitrousKit } from "./NitrousKit";
 import { WorkPrintControls } from "./WorkPrintControls";
+import { WorkEquipmentControls } from "./WorkEquipmentControls";
+import { supportsWorkEquipment } from "./workEquipmentStore";
 import { needsProjection } from "../preview/showroomProjection";
 import {EngineShop} from "./EngineShop";
 import {trialEngine,hasBay} from "../../vehicles/engine/enginePose";
@@ -48,12 +50,12 @@ import {usePreferencesStore} from "../../store/preferences/preferencesStore";
 import { useCabinLayout, setCabinLayout } from "./cabinLayout";
 import {garageTrialWorld,launchGarageFleet} from "../social/launchGarageFleet";
 import { roadMetadata, workshopMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
-import { ACCESS_LABELS, type VehicleFilter, type VehicleEntry } from "../alpha/vehicleDirectory";
+import { ACCESS_LABELS, type VehicleEntry } from "../alpha/vehicleDirectory";
 import { usePreviewZoom } from "../preview/previewZoomStore";
 import { VehicleBrowser } from "./VehicleBrowser";
 import { buildLabel, fleetFamilyLabel } from "../../vehicles/fleetFamilies";
 import {canDriveGarageHero,driveGarageHero} from "../preview/driveGarageHero";
-import { favoriteVehicleId, workshopResults } from "./workshopGroups";
+import { favoriteVehicleId, inSection, primarySection, workshopResults, type WorkshopCategory } from "./workshopGroups";
 import { garageCatalog, garageVehicles } from "./garageAccess";
 import { entries as allEntries, workshopBuilds, WORKSHOP_TABS, initialCatalogPosition, hasFleetTrial, vehicleEntry } from "./workshopCatalog";
 import { FleetPortrait } from "./FleetProfile";
@@ -95,7 +97,7 @@ const createCharacterPage=()=>lazy(()=>import("../characters/CharacterPage").the
 const NO_OWNED_SKINS:string[]=[];
 const NO_VEHICLE_PARTS:VehicleStudioPart[]=[];
 const NO_VEHICLE_MOD_STAGES:Record<string,number>={};
-type WorkshopFilter=VehicleFilter|"concepts";
+type WorkshopFilter=WorkshopCategory|"concepts";
 type WorkshopPage="heroes"|"garage"|"character";
 const MARINE_LAMPS = [
  {id:"navigation", label:"Running lights"},
@@ -156,7 +158,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const personal=useMemo(()=>titles?garageCatalog(allEntries,titles):null,[titles]);
  const entries=personal??allEntries;
  const garageTabs=useMemo(()=>!personal?WORKSHOP_TABS:WORKSHOP_TABS.filter(tab=>tab.id==="all"||
-   (tab.id!=="concepts"&&workshopResults(personal,tab.id as VehicleFilter,initialCatalogPosition(null,"all",personal)).results.length>0)),[personal]);
+   (tab.id!=="concepts"&&workshopResults(personal,tab.id as WorkshopCategory,initialCatalogPosition(null,"all",personal)).results.length>0)),[personal]);
  // A disconnected review can suggest a catalog selection, never a launch or main car change.
  const audit=!!reviewHero&&typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("camera-audit")==="1";
  const bay=useProjectedVehicle();
@@ -252,7 +254,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const shopOpen=canFitTrial && !!trialShop;
  const finishAvailable=!!trial&&(!!owner||!!reviewHero)&&!referenceOnly&&(roadMetadata.has(trial.id)||workshopMetadata.has(trial.id));
  const artAvailable=!!trial&&!!owner&&!referenceOnly&&supportsWorkPrint(trial.id);
- const fleetOptions=!!trial&&(finishAvailable||artAvailable||builds.length>1||canFitTrial||(!referenceOnly&&hasCargoFit(trial.id)));
+ const equipmentAvailable=!!trial&&!referenceOnly&&supportsWorkEquipment(trial.id);
+ const fleetOptions=!!trial&&(finishAvailable||artAvailable||equipmentAvailable||builds.length>1||canFitTrial||(!referenceOnly&&hasCargoFit(trial.id)));
  const customizing=inspecting&&fleetOptions&&!shopOpen&&!audit;
  useLayoutEffect(()=>{
   useVehicleBrowsePreview.setState({customizing});
@@ -461,11 +464,14 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   // Selecting a build previews it. Only Drive sends its ID to the server.
   if(editing)setPage("heroes");
   if(inspecting)exitInspection();
+  // A work variant can share a base with a road model in another tab.
+  const category=inSection(next,role)?role:primarySection(next);
+  if(category!==role)setRole(category);
   chooseEntry(next);
   selectView("Exterior");
-  const {results}=workshopResults(entries,role,catalogPosition,id,usePreferencesStore.getState().favoriteVehicles);
+  const {results}=workshopResults(entries,category,catalogPosition,id,usePreferencesStore.getState().favoriteVehicles);
   const anchor=results.findIndex(item=>item.id===id);
-  setCatalogPosition(anchor<0?initialCatalogPosition(id,role,entries):{...catalogPosition,anchor});
+  setCatalogPosition(anchor<0||category!==role?initialCatalogPosition(id,category,entries):{...catalogPosition,anchor});
  };
  const familyBuilds=selectedEntry && builds.length>1 && <div className="family-builds">
   <div className="panel-color-title">{fleetFamilyLabel(selectedEntry.id)??selectedEntry.name} · Complete builds</div>
@@ -797,6 +803,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
        <summary>Body kits</summary><div className="look-menu">{familyBuilds}</div>
       </details>}
       {canFitTrial&&<button type="button" className="menu-control" onClick={()=>setTrialShop("setup")}>Tires &amp; suspension</button>}
+      {equipmentAvailable&&<WorkEquipmentControls id={trial.id} reduced={reducedMotion}/>}
       {artAvailable && <WorkPrintControls id={trial.id}/>}
       {finishAvailable&&<TrialPaint id={trial.id} builds={builds} familyBuilds={familyBuilds}/>}
       {!trialWorld?.regional_garage_fleet&&hasCargoFit(trial.id)&&owner&&!referenceOnly&&<NitrousKit key={trial.id} id={trial.id} trial/>}

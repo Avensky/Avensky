@@ -1,3 +1,5 @@
+import { equipmentBounds } from "../../vehicles/tools/cargoEquipment";
+import { useEquipmentPreview } from "./useEquipmentPreview";
 import { fitParkedPandem, pandemId } from "../../vehicles/tools/pandemWheels";
 import { model3Upgrade } from "../../vehicles/model3Upgrade";
 import { fitWreckerPaint } from "../../vehicles/tools/wreckerPaint";
@@ -105,14 +107,15 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     const bounds = row && center
       ? new Box3().setFromCenterAndSize(new Vector3().fromArray(center), new Vector3().fromArray(trophy ? trophyFit.dimensions : row.dimensions))
       : new Box3().setFromObject(model, true);
-    const size = bounds.getSize(new Vector3());
+    const envelope = illustrated ? bounds : equipmentBounds(bounds, vehicle.id);
+    const size = envelope.getSize(new Vector3());
     if (bounds.isEmpty() || !Number.isFinite(size.lengthSq()) || !size.lengthSq()) throw Error("Invalid model dimensions");
     // A tall mast or a wide wing must clear the pad throughout a turn.
     const diameter = Math.hypot(size.x, size.z);
     const scale = trialDisplayScale(diameter,size.y);
     const halfHeight = size.y * scale / 2;
     const showroomBounds = { radius: diameter * scale / 2, halfHeight, centerY: halfHeight };
-    const offset = bounds.getCenter(new Vector3()).multiplyScalar(-scale);
+    const offset = envelope.getCenter(new Vector3()).multiplyScalar(-scale);
     offset.y = -bounds.min.y * scale;
     return { model, scale, offset, bounds, showroomBounds, archiveSupra, trophy };
   }, [scene, vehicle.id, illustrated]);
@@ -248,6 +251,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     invalidate();
     return ()=>{canvas.removeAttribute("data-engine-bay");kit.dispose();close();invalidate();};
   },[display,road,view,vehicle.id,invalidate,renderer]);
+  useEquipmentPreview(display.model, inspecting && !illustrated && view === "Exterior" ? vehicle.id : "");
   const patrol=usePatrolBar(display.model,illustrated?"":vehicle.id);
   useFrame(({clock}, delta)=>{
     if (suspension.current?.step(delta)) invalidate();

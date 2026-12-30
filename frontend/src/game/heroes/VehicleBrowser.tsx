@@ -5,11 +5,12 @@ import { HeroPortrait } from "../alpha/HeroPortrait";
 import type { HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
 import {allowFleetFiles, fleetRevision, openFleetFiles, subscribeFleetFiles} from "./normalizedFleet";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ACCESS_LABELS, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory";
+import { ACCESS_LABELS, type VehicleEntry } from "../alpha/vehicleDirectory";
+import { buildLabel, fleetFamilyLabel } from "../../vehicles/fleetFamilies";
 import { ae86Installed } from "../../vehicles/ae86Installed";
 import { entries as allEntries, workshopBuilds } from "./workshopCatalog";
 import { FleetPortrait } from "./FleetProfile";
-import { favoriteVehicleId, workshopResults, type GroupMode, type CatalogPosition } from "./workshopGroups";
+import { favoriteVehicleId, lawClass, workshopResults, type WorkshopCategory, type GroupMode, type CatalogPosition } from "./workshopGroups";
 import { VehicleSilhouette } from "./VehicleSilhouette";
 
 // Reserve room for both paging arrows and safe insets. Store the index,
@@ -42,8 +43,8 @@ function CatalogFilter({ label, value, options, onChange }: {
 export function VehicleBrowser({ catalog, category, onLayer, selected, main, looks, disabled, position, onPosition, catalogFirst, onSwap, onChoose, onInspect }: {
   looks?: Readonly<Record<string,HeroAppearance>>;
   catalog?: typeof allEntries;
-  category: VehicleFilter;
-  onLayer: (type:VehicleFilter,next:CatalogPosition,open?:boolean)=>void;
+  category: WorkshopCategory;
+  onLayer: (type:WorkshopCategory,next:CatalogPosition,open?:boolean)=>void;
   selected?: string | null;
   main?: string | null;
   disabled: boolean;
@@ -109,6 +110,9 @@ export function VehicleBrowser({ catalog, category, onLayer, selected, main, loo
   const start = page * pageSize;
   const visible = results.slice(start, start + pageSize);
   const counts = visible.map(item => workshopBuilds(item.id, entries).length);
+  const cardTitle = (item: VehicleEntry, index: number) =>
+    category === "all" && !favoritesOnly && counts[index] > 1 && !query && !access && !group && !position.vehicleClass
+      ? fleetFamilyLabel(item.id) ?? item.name : item.name;
   const grid = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const focusSearch=useRef(false);
@@ -244,7 +248,7 @@ export function VehicleBrowser({ catalog, category, onLayer, selected, main, loo
         style={{ flexBasis: 100 / pageSize + "%" }} data-hero={item.hero?.id} data-access={item.access} data-fleet-craft={item.access === "trial" ? item.id : undefined}
         data-fleet-reference={item.access === "preview" ? item.id : undefined} data-grid-item data-role={item.hero?.role}
         data-favorite={favorites.includes(favoriteVehicleId(item)) || undefined}
-        aria-label={[item.name, item.type, ACCESS_LABELS[item.access], item.hero?.role.toUpperCase(), main === item.id && "Main vehicle",
+        aria-label={[cardTitle(item, index), buildLabel(item.id), item.type, ACCESS_LABELS[item.access], item.hero?.role.toUpperCase(), main === item.id && "Main vehicle",
           favorites.includes(favoriteVehicleId(item)) && "Favorite"].filter(Boolean).join(", ")}
         aria-pressed={item.id === selected} disabled={disabled}
         onFocus={event => event.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" })}
@@ -257,9 +261,10 @@ export function VehicleBrowser({ catalog, category, onLayer, selected, main, loo
         <span className="vehicle-choice-art">
           {item.craft ? <FleetPortrait craft={item.craft}/> : <HeroPortrait hero={item.id} appearance={item.hero && looks?.[item.hero.vehicle]} cacheOnly showStyleStatus={false}/>}
         </span>
-        <span className="vehicle-choice-name">{item.name}</span>
+        <span className="vehicle-choice-name">{cardTitle(item, index)}</span>
         <span className="vehicle-choice-caption" aria-hidden="true">
-          <span>{ae86Installed && item.id === "ae86" ? "Body kits" : counts[index] > 1 ? counts[index] + " builds" : item.craft && item.name.toLowerCase().includes(item.type.toLowerCase())
+          <span>{category === "law" && lawClass(item) === "Patrol" && item.group !== "Patrol"
+            ? "Patrol kit" : ae86Installed && item.id === "ae86" ? "Body kits" : counts[index] > 1 ? counts[index] + " builds" : item.craft && item.name.toLowerCase().includes(item.type.toLowerCase())
             ? item.group + " · " + Math.round(item.craft.dimensions[2] * 3.28084) + " ft"
             : item.type}</span>
           <span className="vehicle-access" data-main={main === item.id}>

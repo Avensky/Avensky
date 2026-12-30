@@ -41,12 +41,12 @@ const fleet: Record<string, Description> = {
   "review-tacoma-single-cab": ["Work pickups", "Pickup", undefined, "work truck palm parcel delivery"],
   "review-tacoma-baja-sprint": ["Work pickups", "Pickup", undefined, "work truck palm parts courier"],
   "review-strand-rescue-08": ["Work pickups", "Rescue pickup", undefined, "work truck palm beach patrol supplies"],
-  "stage-van": ["Bus & van", "Van", "Van"],
-  "stage-garbage-truck": ["Service", "Refuse truck", "Garbage Truck", "sanitation"],
+  "stage-van": ["Bus & van", "Van", "Work Van", "cargo delivery"],
+  "stage-garbage-truck": ["Service", "Refuse truck", "Garbage Truck", "sanitation refuse waste collection"],
   "stage-heavy-truck-01": ["Freight", "Tractor trailer", undefined, "Heavy Truck 01 cargo pallets enclosed trailer"],
   "stage-heavy-truck-02": ["Freight", "Car carrier", undefined, "Heavy Truck 02 cargo car hauler double deck"],
-  "stage-heavy-truck-03": ["Service", "Aerial lift", undefined, "Heavy Truck 03 utility boom basket cherry picker"],
-  "stage-medium-truck": ["Freight", "Delivery truck", undefined, "Medium Truck cargo parcel"],
+  "stage-heavy-truck-03": ["Service", "Aerial lift", undefined, "Heavy Truck 03 utility boom basket cherry picker electrical truck electrician power line"],
+  "stage-medium-truck": ["Freight", "Delivery truck", undefined, "Medium Truck cargo parcel liftgate lift gate tail lift loading elevator"],
   "stage-semi-truck-white-trailer": ["Freight", "Tractor trailer", "White Semi", "cargo 18 wheeler"],
   "stage-forklift": ["Equipment", "Forklift", "Industrial Forklift", "warehouse lift"],
   "stage-zbl-excavator": ["Equipment", "Excavator", "ZBL Excavator", "construction digger"],
@@ -99,7 +99,9 @@ function describeCraft(craft: StagingTestVehicle): Description {
       row.kind === "Race car" ? "Race cars" : /civic|trueno/.test(row.id) ? "Compacts" :
       /camry|model-3|wrx/.test(row.id) ? "Sedans" : "Sports cars";
     return [group, row.kind, row.label, "normalized " + row.make +
-      (row.id === "review-civic-ek9-spoon" ? " Honda Civic EK9" :
+      (row.id === "review-sierra-2500-hd-double-cab" ? " pickup utility work truck" :
+       row.kind === "Van" ? " work van" :
+       row.id === "review-civic-ek9-spoon" ? " Honda Civic EK9" :
        row.id === "review-gr-supra-lb-silhouette" ? " Toyota GR Supra LB Silhouette" :
        row.id === "review-wrx-sti-sti" ? " rally full kit" :
        row.id === "review-tacoma-baja" ? " Baja concept car off-road desert racing trophy truck" :
