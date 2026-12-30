@@ -1,4 +1,4 @@
-import { decodeFleetPng } from "./fleetImageCache.ts";
+import { decodeFleetImage } from "./fleetImageCache.ts";
 import type { GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 
 import { ASSET_ROUTE } from "./assetPaths.ts";
@@ -75,7 +75,7 @@ export function installFleetNormalReuse(parser: Parser) {
     if ((driving && index !== 0) || loader !== parser.textureLoader || !await verified(parser, index))
       return load(index, loader);
 
-    return decodeFleetPng({ sha256: digest, width: 512, height: 512 },
+    return decodeFleetImage({ sha256: digest, width: 512, height: 512 },
       parser.json.images[index].extras, () => load(index, loader));
   };
 }
