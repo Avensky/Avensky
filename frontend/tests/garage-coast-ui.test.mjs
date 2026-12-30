@@ -42,9 +42,9 @@ test('BRZ Coast body kits preview, inspect, save and restore without selecting a
     }});
     const {useSocialStore} = await load('store/social/socialStore.ts');
     const saved = {body:'#1456d9', spoiler:'sport', frontBumper:'track'};
-    const progression = {default_hero:'brz', hero_loadouts:{brz:saved}, owned:['factory'], tier:'BRONZE',
+    const progression = {default_hero:'brz', hero_loadouts:{brz:saved}, owned:['factory','lagoon'], tier:'BRONZE',
       prestige:0, level:1, xp:0, required_xp:100, credits:0};
-    useSocialStore.setState({view:{profile:{id:'alice',name:'Alice',progression},alpha:{skins:[]},worlds:[{id:'local',staging_marina:true}]}});
+    useSocialStore.setState({view:{profile:{id:'alice',name:'Alice',progression},alpha:{skins:[{id:'lagoon',name:'Lagoon',color:'#008080'},{id:'locked',name:'Locked',color:'#505050'}]},worlds:[{id:'local',staging_marina:true}]}});
     const {useHeroLoadouts:cache} = await load('vehicles/cosmetics/heroLoadouts.ts');
     cache.getState().adopt('alice', 'brz', progression.hero_loadouts);
     const {useUIStore} = await load('store/menus/uiStore.ts');
@@ -100,7 +100,14 @@ test('BRZ Coast body kits preview, inspect, save and restore without selecting a
     await kit('v2');
     assert.equal(draft().coast_base,'gt86');
     await base('frs');
-    const wide={...originalLook,coast_base:'frs',coast_kit:'v2'};
+    const part=(name,profile)=>click('[data-coast-part="'+name+'"][data-profile="'+profile+'"]');
+    await part('wing','track');
+    assert.equal(draft().spoiler,'track');
+    await part('wing','factory');
+    assert.equal(draft().spoiler,'factory');
+    await part('wing','sport');
+    await part('diffuser','sport');
+    const wide={...originalLook,coast_base:'frs',coast_kit:'v2',rearBumper:'sport'};
     assert.deepEqual(draft(),wide);
     for (const side of ['left','right']) {
       await door(side);
@@ -117,11 +124,31 @@ test('BRZ Coast body kits preview, inspect, save and restore without selecting a
     assert.equal(saves()[0].hero,'brz');
     assert.equal(saves()[0].appearance.coast_kit,'v2');
     assert.equal(saves()[0].appearance.coast_base,'frs');
+    assert.equal(saves()[0].appearance.spoiler,'sport');
+    assert.equal(saves()[0].appearance.rearBumper,'sport');
     assert.deepEqual(cache.getState().loadouts.brz,wide);
     await click('[data-look-back]');
     assert.equal(studio.getState().parts['door-left'],false);
     assert.equal(studio.getState().parts['door-right'],false);
 
+    await click('[data-look="color"]');
+    const collection = get('[aria-label="Unlocked hero skin"]');
+    assert.deepEqual([...collection.options].map(o=>o.value),['factory','lagoon']);
+    await act(async()=>{
+      collection.value='lagoon';
+      collection.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    assert.deepEqual(draft(),{...wide,skin:'lagoon',body:'#008080'});
+    await click(discard);
+    for (const [id,label,color] of [['hood','Hood','Midnight'],['trunk','Trunk','Pearl white'],['parts','Wing','Torch red']]) {
+      await click('[data-paint-target="'+id+'"]');
+      await click('[aria-label="'+label+' color: '+color+'"]');
+    }
+    assert.deepEqual(draft(),{...wide,hoodColor:'#131820',trunkColor:'#f1f3f4',spoilerColor:'#c30d24'});
+    await click('[aria-label="Wing color: Match trunk"]');
+    assert.equal(draft().spoilerColor,'factory');
+    await click(discard);
+    await click('[data-look-back]');
     await click('[data-look="kits"]');
     await base('gt86');
     assert.equal(draft().coast_kit,'v2');
@@ -130,7 +157,9 @@ test('BRZ Coast body kits preview, inspect, save and restore without selecting a
     assert.equal(get('[data-kit]'),null);
     await click(discard);
     assert.deepEqual(draft(),wide);
+    await part('diffuser','factory');
     await base('brz');
+    assert.equal(get('[data-coast-part]'),null);
     assert.deepEqual(draft(),originalLook);
     assert.ok(get('[data-kit="frontBumper"][data-profile="track"][aria-pressed="true"]'));
     await click(apply);

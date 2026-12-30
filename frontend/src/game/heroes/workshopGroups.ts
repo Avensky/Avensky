@@ -1,3 +1,4 @@
+import { buildLabel, fleetFamilyLabel, groupFleet } from "../../vehicles/fleetFamilies.ts";
 import { roadMetadata } from "../../vehicles/stagingTestVehicles.ts";
 import { ACCESS_LABELS, filterVehicles, indexTerms, type CatalogFilters, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory.ts";
 
@@ -73,13 +74,13 @@ function workshopTerms(item: VehicleEntry) {
   const cached = searchIndex.get(item);
   if (cached) return cached;
   const make = family(item) === "cars" ? tags(item, "Make") : [];
-  const labels = indexTerms(classNameFor(item), ...make, ...tags(item, "Collection"));
+  const labels = indexTerms(classNameFor(item), fleetFamilyLabel(item.id) ?? "", buildLabel(item.id) ?? "", ...make, ...tags(item, "Collection"));
   const terms = item.terms + " " + labels;
   searchIndex.set(item, terms);
   return terms;
 }
 
-export function workshopResults(entries: VehicleEntry[], category: VehicleFilter, position: CatalogPosition) {
+export function workshopResults(entries: VehicleEntry[], category: VehicleFilter, position: CatalogPosition, activeId?: string | null) {
   const { query, mode, group, access } = position;
   const section = entries.filter(item => (category === "all" ? !position.ground || (family(item)!=="air" && family(item)!=="sea") : family(item) === category) && (!position.vehicleClass || classNameFor(item) === position.vehicleClass));
   const matches = filterVehicles(section, "all", query, workshopTerms);
@@ -92,12 +93,13 @@ export function workshopResults(entries: VehicleEntry[], category: VehicleFilter
   const all = category === "cars" ? "All road vehicles" : "All vehicles";
   return {
     groups: ["", ...options].map(value => ({
-      value, label: value || all, count: byAccess.filter(item => inGroup(item, value)).length,
+      value, label: value || all, count: groupFleet(byAccess.filter(item => inGroup(item, value))).length,
       example: value ? section.find(item => inGroup(item, value)) : undefined,
     })),
     accessModes: [["", "All access"], ...Object.entries(ACCESS_LABELS)].map(([value, label]) => ({
-      value, label, count: byGroup.filter(item => !value || item.access === value).length,
+      value, label, count: groupFleet(byGroup.filter(item => !value || item.access === value)).length,
     })),
-    results: byGroup.filter(item => !access || item.access === access),
+    // Filter first so a search or trial filter can still select an alternate build.
+    results: groupFleet(byGroup.filter(item => !access || item.access === access), activeId),
   };
 }

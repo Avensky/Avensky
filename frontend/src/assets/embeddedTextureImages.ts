@@ -4,6 +4,7 @@ import type { GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 
 import { installFleetImageReuse } from "./fleetSharedImages.ts";
 import { installFleetNormalReuse } from "./fleetNormalImage.ts";
+import { applyFleetTextureDetail } from "./fleetTextureDetail.ts";
 import { orderFleetMaterials } from "./model3MaterialOrder.ts";
 import { assetReleaseId } from "./runtimeAssets.ts";
 import { prepareRoadTextureSources } from "./roadTextureSources.ts";
@@ -29,6 +30,7 @@ function imagePlugin(parser: ImageParser, share: boolean) {
     name: "AvenskyEmbeddedTextureImages",
     afterRoot(result?: { scene: Object3D }) {
       road?.apply();
+      applyFleetTextureDetail(parser, assetReleaseId);
       // Both inspection passes render the same shift boot. Only the optimized
       // pass drops the unused secondary attributes.
       if (result?.scene) omitUnusedMiataCoordinates(parser, result.scene, assetReleaseId, share);

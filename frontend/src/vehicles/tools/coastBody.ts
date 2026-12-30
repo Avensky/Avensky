@@ -4,7 +4,17 @@ import { WINDOW_TONES, type WindowTone } from "../../game/preview/windowTones.ts
 import { bindCoastWheels } from "./coastWheels.ts";
 
 export type CoastStyle = Partial<Pick<HeroAppearance,
-  "coast_base" | "coast_kit" | "body" | "finish" | "metallic" | "rimColor">>;
+  "coast_base" | "coast_kit" | "spoiler" | "rearBumper" | "body" | "finish" | "metallic" | "rimColor" |
+  "hoodColor" | "trunkColor" | "spoilerColor">>;
+
+// Only the painted shells take a panel color. The hinge carries other pieces,
+// including the plate lamps, spoiler hardware and the hood liner.
+function paintSlot(part: string) {
+  if (part === "Hood") return "hoodColor";
+  if (part === "Trunk") return "trunkColor";
+  if (part === "Spoiler") return "spoilerColor";
+  return "body";
+}
 
 // Each bit selects a set of panels. Shared panels appear once, even when
 // switching versions repeatedly. The underlying career and chassis never change.
@@ -12,6 +22,13 @@ export function coastVariant(style?: CoastStyle) {
   if (style?.coast_kit === "v1") return 4;
   if (style?.coast_kit === "v2") return 8;
   return style?.coast_base === "frs" ? 2 : style?.coast_base === "gt86" ? 1 : 0;
+}
+
+// The V1 and V2 wings share a trunk (mask 12). Their diffusers also meet
+// the same mounting seam. Each bumper stays paired with its own fenders.
+function accessoryVariant(variant: number, choice: CoastStyle["spoiler" | "rearBumper"]) {
+  if (variant !== 4 && variant !== 8) return variant;
+  return choice === "sport" ? 4 : choice === "track" ? 8 : variant;
 }
 
 function makeDoor(root: Object3D, name: string) {
@@ -43,7 +60,9 @@ export function assembleCoast(core: Object3D, modules: Object3D) {
   const wheels = bindCoastWheels(shared, steering);
   root.add(shared, panels, steering);
   const pieces: { mesh: Mesh; variants: number; part: string }[] = [];
-  const materials = new Map<MeshStandardMaterial, MeshStandardMaterial>();
+  const materials = new Map<string, {
+    source: MeshStandardMaterial; material: MeshStandardMaterial; slot: ReturnType<typeof paintSlot>;
+  }>();
   let available = 0;
   root.traverse(mesh => {
     if (!(mesh instanceof Mesh)) return;
@@ -58,16 +77,19 @@ export function assembleCoast(core: Object3D, modules: Object3D) {
       part => pieces.some(p => p.part === part && (p.variants & variant))))
       throw Error("Incomplete Coast body");
   }
-  for (const {mesh} of pieces) {
+  for (const {mesh, part} of pieces) {
     const source = mesh.material as MeshStandardMaterial;
-    if (!materials.has(source)) materials.set(source, source.clone());
-    mesh.material = materials.get(source)!;
+    const slot = source.name === "Body" ? paintSlot(part) : "body";
+    const key = source.uuid + slot;
+    if (!materials.has(key)) materials.set(key, { source, material: source.clone(), slot });
+    mesh.material = materials.get(key)!.material;
   }
 
   function hinge(parts: string[], front: boolean) {
     const items = pieces.filter(p => parts.includes(p.part));
     const bounds = new Box3(), pivot = new Group();
-    for (const {mesh} of items) bounds.expandByObject(mesh, true);
+    // Keep the trunk hinge on the lid, below either wing.
+    for (const {mesh, part} of items) if (part !== "Spoiler") bounds.expandByObject(mesh, true);
     if (!bounds.isEmpty()) {
       pivot.position.set(0, bounds.max.y, front ? bounds.min.z : bounds.max.z);
       root.add(pivot);
@@ -78,26 +100,35 @@ export function assembleCoast(core: Object3D, modules: Object3D) {
   const hood = hinge(["Hood"], true);
   const trunk = hinge(["Trunk", "Spoiler"], false);
   const radius = new Box3().setFromObject(wheels[0].spin, true).getSize(new Vector3()).y / 2;
-  let selected = 0, damage = -1;
-  function choose(variant: number, mask: number) {
-    if (selected === variant && damage === mask) return;
+  let selected = 0, selectedWing = 0, selectedDiffuser = 0, damage = -1;
+  function choose(variant: number, mask: number, style?: CoastStyle) {
+    const wing = accessoryVariant(variant, style?.spoiler);
+    const diffuser = accessoryVariant(variant, style?.rearBumper);
+    if (selected === variant && selectedWing === wing && selectedDiffuser === diffuser && damage === mask) return;
     if (![1, 2, 4, 8].includes(variant)) throw Error("Invalid Coast fit");
     selected = variant;
+    selectedWing = wing;
+    selectedDiffuser = diffuser;
     damage = mask;
     const lost = (bits: number) => ((mask >>> bits) & 3) === 3;
     for (const d of doors) d.pivot.visible = !lost(d.side > 0 ? 8 : 10);
     for (const {mesh, variants, part} of pieces) {
-      mesh.visible = !!(variants & variant) &&
+      const fit = part === "Spoiler" ? wing : part === "Diffusor" ? diffuser : variant;
+      mesh.visible = !!(variants & fit) &&
         !((part === "Frontbumper" || part === "Splitter") && lost(4)) &&
         !((part === "Rearbumper" || part === "Diffusor") && lost(6)) &&
         !(part === "Hood" && lost(12));
     }
   }
   function paint(style: CoastStyle, tint: WindowTone) {
-    const hex = (s?: string) => !!s && /^#[0-9a-f]{6}$/i.test(s);
-    for (const [source, m] of materials) {
+    const hex = (s?: string) => s && /^#[0-9a-f]{6}$/i.test(s) ? s : undefined;
+    const body = hex(style.body), trunkColor = hex(style.trunkColor) ?? body;
+    const colors = { body, hoodColor: hex(style.hoodColor) ?? body, trunkColor,
+      spoilerColor: hex(style.spoilerColor) ?? trunkColor };
+    for (const {source, material: m, slot} of materials.values()) {
       if (m.name === "Body") {
-        if (hex(style.body)) m.color.set(style.body!); else m.color.copy(source.color);
+        const color = colors[slot];
+        if (color) m.color.set(color); else m.color.copy(source.color);
         m.metalness = MathUtils.clamp(style.metallic ?? .42, 0, 1);
         m.roughness = style.finish === "matte" ? .74 : style.finish === "satin" ? .48 :
           style.finish === "high-gloss" ? .13 : source.roughness;
@@ -113,7 +144,7 @@ export function assembleCoast(core: Object3D, modules: Object3D) {
     }
   }
   return { root, wheels, radius, doors, hood, trunk, choose, paint,
-    dispose() { for (const material of materials.values()) material.dispose(); } };
+    dispose() { for (const {material} of materials.values()) material.dispose(); } };
 }
 
 /** Share the same physical hinge mapping across the garage, world and delivery check. */

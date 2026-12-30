@@ -3,7 +3,7 @@ import { HeroPortrait } from "../alpha/HeroPortrait";
 import {allowFleetFiles, fleetRevision, openFleetFiles, subscribeFleetFiles} from "./normalizedFleet";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ACCESS_LABELS, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory";
-import { entries } from "./workshopCatalog";
+import { entries, workshopBuilds } from "./workshopCatalog";
 import { FleetPortrait } from "./FleetProfile";
 import { workshopResults, type GroupMode, type CatalogPosition } from "./workshopGroups";
 import { VehicleSilhouette } from "./VehicleSilhouette";
@@ -93,12 +93,13 @@ export function VehicleBrowser({ category, onLayer, selected, main, disabled, po
   const [fileState,setFileState]=useState("");
   const { query, anchor, group, access, mode } = position;
   const modes: GroupMode[] = ["Class", category === "cars" ? "Make" : "Size", "Collection"];
-  const { results, groups, accessModes } = workshopResults(entries, category, position);
+  const { results, groups, accessModes } = workshopResults(entries, category, position, selected);
   const pageSize = useSyncExternalStore(subscribeWidth, stripCapacity, () => 6);
   const page = Math.floor(anchor / pageSize);
   const pages = Math.ceil(results.length / pageSize);
   const start = page * pageSize;
   const visible = results.slice(start, start + pageSize);
+  const counts = visible.map(item => workshopBuilds(item.id).length);
   const grid = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const focusSearch=useRef(false);
@@ -233,7 +234,7 @@ export function VehicleBrowser({ category, onLayer, selected, main, disabled, po
         </span>
         <span className="vehicle-choice-name">{item.name}</span>
         <span className="vehicle-choice-caption" aria-hidden="true">
-          <span>{item.craft && item.name.toLowerCase().includes(item.type.toLowerCase())
+          <span>{counts[index] > 1 ? counts[index] + " builds" : item.craft && item.name.toLowerCase().includes(item.type.toLowerCase())
             ? item.group + " · " + Math.round(item.craft.dimensions[2] * 3.28084) + " ft"
             : item.type}</span>
           <span className="vehicle-access" data-main={main === item.id}>

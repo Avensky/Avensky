@@ -53,7 +53,8 @@ export function DrivingCoast(props: Source) {
     const a = snapshotEntity(s.snapshot, props.entityId ?? s.playerId)?.appearance;
     if (!a) return undefined;
     return { coast_base:a.coast_base, coast_kit:a.coast_kit, body:a.body, finish:a.finish,
-      metallic:a.metallic, rimColor:a.rimColor };
+      metallic:a.metallic, rimColor:a.rimColor, spoiler:a.spoiler, rearBumper:a.rearBumper,
+      hoodColor:a.hoodColor, trunkColor:a.trunkColor, spoilerColor:a.spoilerColor };
   }));
   return <CoastExterior {...props} style={own && (changing || props.setup) ? preview : saved}/>;
 }
@@ -73,7 +74,7 @@ function Mounted(props: Props & { variant:number }) {
   }, [garage, rig]);
   useLayoutEffect(() => {
     rig.paint(style ?? {}, tone);
-    rig.choose(variant, 0);
+    rig.choose(variant, 0, style);
     invalidate();
   }, [rig, style, tone, variant, invalidate]);
   useLayoutEffect(() => {
@@ -98,7 +99,7 @@ function Mounted(props: Props & { variant:number }) {
 // the source vehicle's wheel, hinge and camera controllers have run.
 function advanceExterior(
   rig: ReturnType<typeof assembleCoast>, data: { inverse: Quaternion; rotation: Quaternion; point: Vector3 },
-  own: boolean, {variant, stock, floor, hinges, garage, inside, body, wheels, parkedWheels, entityId, setup}: Source & {variant:number},
+  own: boolean, {variant, style, stock, floor, hinges, garage, inside, body, wheels, parkedWheels, entityId, setup}: Props & {variant:number},
 ) {
   const network = useMotionView.getState();
   const player = network.playerId;
@@ -116,7 +117,7 @@ function advanceExterior(
   const collider = entity?.collider;
   const reference = floor ?? (collider?.nominal_wheel_center_y ?? 0) - (collider?.wheel_radius ?? .33);
   rig.root.position.y = reference;
-  rig.choose(variant, entity?.health?.road_parts ?? 0);
+  rig.choose(variant, entity?.health?.road_parts ?? 0, style);
   followCoastDoors(rig.doors, stock, hinges);
   if (parkedWheels) followGarageWheels(rig, parkedWheels);
   rig.hood.rotation.x = hinges?.find(h => h.part === "hood")?.pivot.rotation.x ?? 0;

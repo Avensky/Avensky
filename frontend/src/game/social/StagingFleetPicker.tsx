@@ -17,6 +17,7 @@ import { useFlightRunways } from "../../vehicles/useFlightRunways";
 import { startFlightPractice } from "../../vehicles/flightPracticeSession";
 import { KayakBoarding } from "./KayakBoarding";
 import { FleetPortrait } from "../heroes/FleetProfile";
+import { buildLabel, fleetFamilyId, fleetFamilyLabel, groupFleet } from "../../vehicles/fleetFamilies";
 import { roadMetadata, isTestAircraft } from "../../vehicles/stagingTestVehicles";
 import { BoatControlHint } from "../../vehicles/BoatControlHint";
 import { unpoweredBoatPropulsion } from "../../vehicles/boatPropulsion";
@@ -42,8 +43,15 @@ export function StagingFleetPicker() {
   const fleet = availableFleet().filter(craft => showFleetChoice(craft.id)).filter(craft=>!regional || (craft.motion==="ground" && !siteMachines.has(craft.id)) || isTestAircraft(craft) || craft.id==="stage-harbor-rib");
   const map = useWorldStore(s=>s.map);
   const [choice, setChoice] = useState<string>();
-  const selected = fleet.find(craft => craft.id === choice)?.id ?? fleet.find(craft => craft.id === current)?.id ?? fleet[0]?.id ?? "";
-  const vehicle = fleet.find(craft => craft.id === selected);
+  // Group only installed, eligible vehicles. The active build stays selectable
+  // when the player browses another family and comes back.
+  const families = groupFleet(fleet, current);
+  const vehicle = fleet.find(craft => craft.id === choice) ?? fleet.find(craft => craft.id === current) ?? families[0];
+  const selected = vehicle?.id ?? "";
+  const family = fleetFamilyId(selected);
+  const representative = families.find(craft => fleetFamilyId(craft.id) === family);
+  const builds = fleet.filter(craft => fleetFamilyId(craft.id) === family);
+  const representatives = families.map(({ id, label, motion }) => ({ id, label: fleetFamilyLabel(id) ?? label, motion }));
   const boat = regional && selected==="stage-harbor-rib";
   const berth = boat && map?.map_id===world?.map && map?.authored_layout?.objects.find(o=>
     o.id==="regional-public-marina-berth" && o.piece==="naval-berth" && !o.solid);
@@ -99,14 +107,22 @@ export function StagingFleetPicker() {
       className="staging-fleet-panel pause-menu-glass menu-panel-frame" aria-busy={busy}>
       <header><h2 id={title}>Fleet</h2><WorldButton onPress={back} disabled={busy}>Back</WorldButton></header>
       <label>Vehicle
-        <select ref={selector} value={selected} disabled={busy || !fleet.length}
+        <select ref={selector} value={representative?.id ?? ""} disabled={busy || !fleet.length}
           onChange={event => { setChoice(event.target.value); setStatus(""); }}>
-          {groups.filter(group=>fleet.some(c=>c.motion===group.motion)).map(group => <optgroup key={group.motion} label={group.name}>
-            {fleet.filter(craft => craft.motion === group.motion).sort((a,b)=>a.label.localeCompare(b.label,"en",{numeric:true})).map(craft =>
+          {groups.filter(group => representatives.some(c => c.motion === group.motion)).map(group => <optgroup key={group.motion} label={group.name}>
+            {representatives.filter(craft => craft.motion === group.motion).sort((a,b)=>a.label.localeCompare(b.label,"en",{numeric:true})).map(craft =>
               <option key={craft.id} value={craft.id}>{craft.label}{craft.id === current ? " (current)" : ""}</option>)}
           </optgroup>)}
         </select>
       </label>
+      {builds.length > 1 && <label>Build
+        <select value={selected} disabled={busy}
+          onChange={event => { setChoice(event.target.value); setStatus(""); }}>
+          {builds.map(craft => <option key={craft.id} value={craft.id}>
+            {buildLabel(craft.id) ?? craft.label}{craft.id === current ? " (current)" : ""}
+          </option>)}
+        </select>
+      </label>}
       {vehicle && roadMetadata.has(vehicle.id) && <div style={{width:"min(180px, 30vh)",margin:"auto"}}><FleetPortrait craft={vehicle}/></div>}
       <FlightRunwayFields choices={runways} busy={busy}/>
       {vehicle && (isTestAircraft(vehicle) ? <StagingFlightHint motion={vehicle.motion}/>

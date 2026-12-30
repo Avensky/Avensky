@@ -80,8 +80,12 @@ test('shared portrait selection opens settings; only a complete X hold sets main
   assert.equal(shot(),'arch');
   assert.equal(ridePayload('camaro').ride.height,-1);
   assert.equal(document.activeElement,document.querySelector('[data-ride-open]'));
-  assert.equal(document.querySelector('.ride-adjust'),null);
-  await act(async()=>document.querySelector('.ride-adjust-toggle').click());
+  // Tire camber shares the adjustment classes. Target the suspension disclosure.
+  const tune = document.querySelector('.ride-adjust-toggle[aria-expanded]');
+  assert.equal(tune.getAttribute('aria-expanded'),'false');
+  assert.equal(tune.closest('fieldset').querySelector('.ride-adjust'),null);
+  await act(async()=>tune.click());
+  assert.equal(tune.getAttribute('aria-expanded'),'true');
   const rideButton=title=>[...document.querySelectorAll('.ride-presets button')].find(b=>b.textContent===title);
   await act(async()=>rideButton("Rally").click());
   assert.equal(ridePayload("camaro").ride.height,2);
