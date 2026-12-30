@@ -38,6 +38,7 @@ import { Supra } from "./Supra";
 import { Tank } from "./Tank";
 import {NavalVessel} from './NavalVessel';
 import { VehiclePresentation } from "./VehicleReadiness";
+import { ae86Edition } from "./ae86Installed";
 import { canonicalVehicleId } from "./vehicleIdentity";
 import { assetAvailable, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import { stagingTestVehicle } from "./stagingTestVehicles";
@@ -105,7 +106,10 @@ function GlbVehicle({ entity, fallbackTier }: { entity: RosterEntity; fallbackTi
 
   let model: ReactNode;
 
-  switch (vehicleId) {
+  // Finish in-flight legacy sessions with the hero while preserving the
+  // server's presentation identity for acknowledgement and handoff.
+  const modelId = ae86Edition(vehicleId) ? "ae86" : vehicleId;
+  switch (modelId) {
     case "enforcer":
     case "interceptor":
     case "charger70":
@@ -115,7 +119,7 @@ function GlbVehicle({ entity, fallbackTier }: { entity: RosterEntity; fallbackTi
     case "fortuner":
     case "landcruiser":
     case "mini":
-      model = <SocketCar entityId={entity.id} model={vehicleId} />;
+      model = <SocketCar entityId={entity.id} model={modelId} />;
       break;
 
     case "cx30":

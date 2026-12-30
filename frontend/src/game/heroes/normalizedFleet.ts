@@ -1,10 +1,12 @@
 import truckPreviews from "../../../scripts/staging-truck-previews.json" with { type: "json" };
-import {roadCatalog as catalog} from '../../vehicles/roadCatalog.ts';
+import {ae86Edition} from '../../vehicles/ae86Installed.ts';
+import {roadCatalog} from '../../vehicles/roadCatalog.ts';
 import {assetAvailable,stagingAssetsEnabled} from '../../assets/runtimeAssets.ts';
 import type {StagingTestVehicle} from '../../vehicles/stagingTestVehicles.ts';
 import {indexTerms,type VehicleEntry} from '../alpha/vehicleDirectory.ts';
 
 // The local importer never grants a network spawn. Hosted rows use availableFleet.
+const catalog = roadCatalog.filter(row => !ae86Edition(row.id));
 const local=new Map<string,File>();
 const listeners=new Set<()=>void>();
 let revision=0;

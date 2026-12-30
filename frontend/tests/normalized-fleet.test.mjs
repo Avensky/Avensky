@@ -24,7 +24,7 @@ async function review(t,paths){
   t.after(()=>vite.close());
   return vite.ssrLoadModule('/src/game/heroes/normalizedFleet.ts');
 }
-test('37 private vehicles are sorted, illustrated and selectable when installed',async t=>{
+test('an older release without the AE86 parts keeps all 37 normalized sources and portrait indices',async t=>{
   const pending=collectApprovedPrivateAssets([catalog]);
   const vite=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false,ws:false},
     optimizeDeps:{noDiscovery:true,include:[]},define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id:'trials',paths:pending})}});
@@ -37,15 +37,13 @@ test('37 private vehicles are sorted, illustrated and selectable when installed'
   assert.equal(ids.size,37);
   assert.equal(fleet.length,37);
   assert.deepEqual(fleet,[...fleet].sort((a,b)=>a.label.localeCompare(b.label,'en',{numeric:true})));
-  const {assets}=stagingRelease();
-  assert.ok(assets['/textures/vehicles/normalized-portraits.webp']?.size);
   const entries=vehicleDirectory([],fleet,ids);
   for(const [index,row] of catalog.entries()){
     const item=entries.find(v=>v.id===row.id);
     assert.equal(item.access,'trial');
     assert.equal(roadMetadata.get(row.id).index,index);
     assert.ok(item.craft.mass>0 && item.craft.frontAxle>item.craft.rearAxle);
-    assert.equal(assets[row.url].sha256,row.sha256);
+    assert.deepEqual(pending[row.url],{sha256:row.sha256,size:row.size});
   }
   for(const term of ['jeep','racing','wrx','honda','motorcycle'])assert.ok(entries.some(p=>p.terms.includes(term)),term);
   // Road groups pickups with the other drivable road vehicles. Keep the
@@ -66,6 +64,27 @@ test('37 private vehicles are sorted, illustrated and selectable when installed'
     assert.deepEqual(results.map(entry=>entry.id),[baja.id],query);
   }
   assert.deepEqual((await review(t,pending)).installedPreviews(),[]);
+});
+test('the current release offers exactly the other 34 normalized sources and retains all 37 source IDs',async t=>{
+  const {id,assets:paths}=stagingRelease();
+  const vite=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false,ws:false},
+    optimizeDeps:{noDiscovery:true,include:[]},define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id,paths})}});
+  t.after(()=>vite.close());
+  const {availableFleet}=await vite.ssrLoadModule('/src/game/social/stagingFleet.ts');
+  const {roadMetadata}=await vite.ssrLoadModule('/src/vehicles/stagingTestVehicles.ts');
+  const {ae86Installed}=await vite.ssrLoadModule('/src/vehicles/ae86Installed.ts');
+  assert.equal(ae86Installed,true);
+  assert.ok(paths['/textures/vehicles/normalized-portraits.webp']?.size);
+  const retired=['review-trueno-ae86-1985','review-trueno-ae86-project-d','review-trueno-ae86-pandem-v1'];
+  const active=availableFleet().filter(row=>roadMetadata.has(row.id)).map(row=>row.id);
+  assert.equal(active.length,34);
+  assert.deepEqual(active.sort(),catalog.map(row=>row.id).filter(id=>!retired.includes(id)).sort());
+  for(const [index,row] of catalog.entries()){
+    assert.equal(roadMetadata.get(row.id).index,index);
+    assert.equal(roadMetadata.get(row.id).sha256,row.sha256);
+    if(retired.includes(row.id))assert.equal(paths[row.url],undefined);
+    else assert.deepEqual(paths[row.url],{sha256:row.sha256,size:row.size});
+  }
 });
 test('pending previews require exact local bytes and never accept a renamed model',async t=>{
   const api=await review(t,{});

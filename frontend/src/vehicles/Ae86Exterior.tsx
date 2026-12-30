@@ -9,7 +9,7 @@ import { useMotionView } from "../store/session/networkViews";
 import { snapshotEntity } from "../store/session/networkStore";
 import { useHeroLoadouts, type HeroAppearance } from "./cosmetics/heroLoadouts";
 import { normalizeAe86Parts } from "./cosmetics/ae86Parts";
-import { ae86Donors, ae86Installed, useAe86Status } from "./ae86Installed";
+import { ae86Donors, ae86Installed, ae86Edition, ae86Preset, useAe86Status } from "./ae86Installed";
 import { loadAe86Parts, heroPaint } from "./loadAe86Parts";
 import { assembleAe86Parts } from "./tools/ae86Parts";
 
@@ -22,7 +22,10 @@ export function DrivingAe86Parts(road: Road) {
   const changing = useUIStore(s => s.overlay === "vehicle_select");
   const preview = useHeroLoadouts(s => s.loadouts.ae86);
   const saved = useMotionView(useShallow(s => {
-    const a = snapshotEntity(s.snapshot, road.entityId ?? s.playerId)?.appearance;
+    const car = snapshotEntity(s.snapshot, road.entityId ?? s.playerId);
+    const edition = ae86Edition(car?.vehicle_id);
+    if (edition) return { ae86_parts:ae86Preset(edition.preset) };
+    const a = car?.appearance;
     if (!a) return undefined;
     return { ae86_parts:normalizeAe86Parts(a.ae86_parts), body:a.body, spoilerColor:a.spoilerColor,
       finish:a.finish, metallic:a.metallic };

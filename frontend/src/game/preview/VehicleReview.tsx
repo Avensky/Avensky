@@ -6,6 +6,7 @@ import { useAppTheme } from "../../theme";
 import "../../theme/theme.css";
 import { HeroWorkshop } from "../heroes/HeroWorkshop";
 import { GarageMenuBackdrop } from "../welcome/GarageMenuBackdrop";
+import { ae86ReviewStyle } from "../../vehicles/ae86Installed";
 import { coastInstalled } from "../../vehicles/coastInstalled";
 import { VehiclePreview } from "./VehiclePreview";
 
@@ -29,10 +30,11 @@ export default function VehicleReview({model}:{model:string}) {
   // Preserve old review links as one-off looks on the same hero. Nothing
   // is added to the roster or written to the signed-in player's account.
   const kit: "v1" | "v2" | undefined = model === "stage-coast-86-v1" ? "v1" : model === "stage-coast-86-v2" ? "v2" : undefined;
-  const body = coastInstalled && (kit || model === "gt86" || model === "frs" || model === "fr-s")
+  const ae86 = ae86ReviewStyle(model);
+  const body = ae86 ?? (coastInstalled && (kit || model === "gt86" || model === "frs" || model === "fr-s")
     ? {coast_base: model === "frs" || model === "fr-s" ? "frs" : "gt86", coast_kit: kit ?? "stock"} as const
-    : undefined;
-  const id=HEROES.find(h=>h.vehicle===(body ? "brz" : model))?.id ?? HEROES[0].id;
+    : undefined);
+  const id=HEROES.find(h=>h.vehicle===(ae86 ? "ae86" : body ? "brz" : model))?.id ?? HEROES[0].id;
   useLayoutEffect(()=>{
     useUIStore.setState({screen:"heroes",workshopEntry:"vehicle",overlay:null});
     useAlphaStore.getState().preview(id);

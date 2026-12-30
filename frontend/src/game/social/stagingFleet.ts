@@ -1,3 +1,4 @@
+import { ae86Edition } from "../../vehicles/ae86Installed";
 import { bajaDetail } from "../../vehicles/tacomaBaja";
 import { WRX_STI, rallyDonor } from "../../vehicles/cosmetics/wrxRallyChoice";
 import { stagingCraftModels } from "../../vehicles/stagingCraftModels";
@@ -17,13 +18,14 @@ export function currentFleetWorld(view?: SocialView | null) {
 
 export function availableFleet() {
   return stagingAssetsEnabled
-    ? [...stagingTestVehicles,...normalizedRoad].filter(craft => (craft.motion !== "ground" || isFleetGround(craft)) && assetAvailable(craft.url))
+    ? [...stagingTestVehicles,...normalizedRoad].filter(craft => !ae86Edition(craft.id) && (craft.motion !== "ground" || isFleetGround(craft)) && assetAvailable(craft.url))
     : [];
 }
 
 // Keep source IDs, portraits and saved references addressable. Only the
 // player-facing lists retire the inspiration car on a complete release.
 export function showFleetChoice(id: string, reviewId?: string | null) {
+  if (ae86Edition(id)) return false;
   if (id !== "review-wrx-sti-spec-c" || id === reviewId || !stagingAssetsEnabled) return true;
   const sti = roadMetadata.get(WRX_STI), baja = roadMetadata.get("review-tacoma-baja");
   return !(sti && rallyDonor(sti.id, sti.sha256) && assetAvailable(sti.url) && baja && bajaDetail(baja));

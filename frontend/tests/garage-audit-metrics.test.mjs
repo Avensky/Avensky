@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { batchMetrics, expectsEngine } from "../scripts/garage-audit-metrics.mjs";
 
-const rows = JSON.parse(readFileSync(new URL("../scripts/pending-fleet.json", import.meta.url)));
+const sources = JSON.parse(readFileSync(new URL("../scripts/pending-fleet.json", import.meta.url)));
+const retired = new Set(["1985", "project-d", "pandem-v1"].map(s => "review-trueno-ae86-" + s));
+const rows = sources.filter(row => !retired.has(row.id));
 const record = row => ({
   id: row.id, size: row.size, sha256: row.sha256,
   shots: expectsEngine(row) ? ["browse","Rims","Engine"] : ["browse","Rims"],
@@ -13,7 +15,8 @@ const record = row => ({
 });
 
 test("the release roster partitions exactly once, with numeric-only public counters", () => {
-  assert.equal(rows.length, 37);
+  assert.equal(sources.length, 37);
+  assert.equal(rows.length, 34);
   const seen = new Set();
   let engines = 0;
   for (let batch=0; batch<8; batch++) {
@@ -26,8 +29,8 @@ test("the release roster partitions exactly once, with numeric-only public count
     assert.equal(report.paintChecks, 4 * subset.length);
     engines += report.engines;
   }
-  assert.equal(seen.size, 37);
-  assert.equal(engines, 33);
+  assert.equal(seen.size, 34);
+  assert.equal(engines, 30);
 });
 test("missing or invalid checks never count as a rendered vehicle", () => {
   const row = rows.find(expectsEngine);

@@ -1,5 +1,5 @@
 import { Ae86PartsControls } from "./Ae86PartsControls";
-import { ae86Installed, ae86Donors, useAe86Status } from "../../vehicles/ae86Installed";
+import { ae86Installed, ae86Donors, useAe86Status, ae86Editions } from "../../vehicles/ae86Installed";
 import { FamilyPaintChoices, type PaintBuild } from "../../vehicles/cosmetics/FamilyPaintChoices";
 import { coastInstalled, useCoastReady, useCoastError } from "../../vehicles/coastInstalled";
 import { sharedUpgrades, wingGain } from "../../vehicles/cosmetics/sharedUpgrades";
@@ -401,7 +401,19 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
             <div className="look-caption" aria-live="polite"><strong>{paintName(look)}</strong>
               {current.body.startsWith("#") && <span>{current.body.toUpperCase()}</span>}</div>
           </>}
-          {canSave && builds && <FamilyPaintChoices vehicle={vehicle} builds={builds}
+          {ae86 && <>
+            <div className="panel-color-title">AE86 finishes</div>
+            <div className="sample-grid" role="group" aria-label="AE86 finishes" data-controller-row data-controller-columns="3">
+              {ae86Editions.map(({id,body,name}) => <GameButton key={id} variant="custom" className="look-sample"
+                data-ae86-paint={id} aria-pressed={current.body === body} disabled={!canSave}
+                onPress={()=>preview({body,skin:"factory"})}>
+                <i aria-hidden="true" style={{background:body}}/>
+                <span>{name}</span>{appearance.body === body && <Tick/>}
+              </GameButton>)}
+            </div>
+          </>}
+          {canSave && builds && <FamilyPaintChoices vehicle={vehicle}
+            builds={ae86 ? [...builds, ...ae86Editions.map(({id})=>({id,access:"trial"}))] : builds}
             apply={({color,finish})=>preview({body:color, skin:"factory",
               finish:finish==="Satin"?"satin":finish==="Matte"?"matte":finish==="Metallic"?"metallic":"gloss"})}/>}
           {skins.some(s=>s.id!=="factory") && <label data-controller-row>Collection<select aria-label="Unlocked hero skin" value={current.skin}

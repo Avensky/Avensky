@@ -73,6 +73,12 @@ test("AE86 previews independent Pandem and Mesa parts, waits for the right model
     const mixed = { ...pandem, ...mesa };
     await click('[data-hero="ae86"]');
     await click("#vehicle-studio-tab-paint, #vehicle-appearance-tab-paint");
+    await click('[data-look="color"]');
+    assert.equal(document.querySelectorAll("[data-ae86-paint]").length, 3);
+    await click('[data-ae86-paint="review-trueno-ae86-project-d"]');
+    assert.deepEqual(draft(), { ...baseline, body:"#e7e6df" });
+    await click(discard);
+    await click("[data-look-back]");
     await click('[data-look="kits"]');
     assert.match(kitText(), /AE86 parts/i);
     assert.equal(document.querySelectorAll("[data-ae86-preset]").length, 4);

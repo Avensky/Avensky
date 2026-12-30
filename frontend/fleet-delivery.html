@@ -29,7 +29,7 @@
   <button id="aircraft" disabled>Check aircraft</button>
   <output id="flight" aria-live="polite"></output>
   <h2>Lossless driving downloads</h2>
-  <p>Check the Miata, WRX STI, Wrangler Adventure Rubicon, Granvia Hybrid, 1985 Trueno and C8 Stingray. Verify both checksums and compare three rendered views per car with the originals. Reads 195.2 MB on demand.</p>
+  <p>Check the Miata, WRX STI, Wrangler Adventure Rubicon, Granvia Hybrid and C8 Stingray. Verify both checksums and compare three rendered views per car with the originals. Reads 172.6 MB on demand.</p>
   <button id="transfer-fleet" disabled>Compare driving downloads</button>
   <output id="transfer-result" aria-live="polite"></output>
   <h2>Lossless driving geometry</h2>
@@ -37,7 +37,7 @@
   <button id="geometry-fleet" disabled>Compare driving geometry</button>
   <output id="geometry-result" aria-live="polite"></output>
   <h2>Shared vehicle surfaces</h2>
-  <p>Check the normal map shared by nine vehicles. Reads up to 136 MB, one vehicle at a time.</p>
+  <p>Check the normal map shared by eight vehicles. Reads up to 118.75 MB, one vehicle at a time.</p>
   <button id="normals" disabled>Check shared image</button>
   <output id="normal-result" aria-live="polite"></output>
   <h2>GR86, Supra and Model 3 textures</h2>
@@ -54,9 +54,9 @@
   <p>Each row shows the worst error across three views. Limits are 4/255 for RGB, 2/255 for alpha and 1% for silhouette disagreement.</p>
   <button id="drive-fleet" disabled>Compare driving models</button>
   <output id="driving-result" aria-live="polite"></output>
-  <h2>ZX-6R, Harlows Corvette and Project D AE86</h2>
-  <p>Compare steering, paint, glass and cutout edges in three views per vehicle. Reads up to 85 MB on demand. Use a desktop browser that supports textures at least 4268 pixels wide.</p>
-  <button id="detail-fleet" disabled>Compare ZX-6R, Corvette and AE86</button>
+  <h2>ZX-6R and Harlows Corvette</h2>
+  <p>Compare steering, paint, glass and cutout edges in three views per vehicle. Reads up to 74.1 MB on demand. Use a desktop browser that supports textures at least 4096 pixels wide.</p>
+  <button id="detail-fleet" disabled>Compare ZX-6R and Corvette</button>
   <output id="detail-result" aria-live="polite"></output>
   <h2>Selective road textures</h2>
   <p>M3 E46 M2 Motoring · WRX STI Spec C · Civic EK9 Spoon · Wrangler Rubicon 4xe · Wrangler Sport S</p>
@@ -149,7 +149,7 @@
       detail.onclick = async () => {
         pending(true);
         detailResult.dataset.state = "pending";
-        detailResult.textContent = "Preparing three-vehicle comparison…";
+        detailResult.textContent = "Preparing two-vehicle comparison…";
         try {
           const { inspectFleetDetail } = await import("./src/assets/inspectFleetDriving.ts");
           const passed = await inspectFleetDetail(commit, garage, line => { detailResult.textContent = line; });

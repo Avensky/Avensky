@@ -142,8 +142,14 @@ jobs:
           rows=json.load(open('frontend/scripts/pending-fleet.json'))
           assert len(rows)==len({r['id'] for r in rows})==37
           assert 0<=int(os.environ['BATCH'])<8
-          batch=rows[int(os.environ['BATCH'])::8]
           assets=json.load(open('asset-release.json'))['assets']
+          retired={'review-trueno-ae86-'+s for s in ('1985','project-d','pandem-v1')}
+          assert {row['id'] for row in rows if row['url'] not in assets}==retired
+          rows=[row for row in rows if row['id'] not in retired]
+          assert len(rows)==34
+          assert all('/models/vehicles/land/sports-cars/'+model+'/model.glb' in assets
+                     for model in ('ae86','ae86-mesa','ae86-pandem'))
+          batch=rows[int(os.environ['BATCH'])::8]
           [trophy]=json.load(open('frontend/scripts/staging-baja-detail.json'))
           for row in batch:
               if row['id']=='review-tacoma-baja' and trophy['url'] in assets:
@@ -208,4 +214,4 @@ jobs:
             echo "Garage audit incomplete. Inspect the release and batch counters." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-          echo "All 37 garage models passed the automated rendering and integration checks on $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"
+          echo "All 34 active normalized garage models passed the automated rendering and integration checks on $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"

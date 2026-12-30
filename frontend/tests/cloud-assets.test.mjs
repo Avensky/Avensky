@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveAssetUrl } from "../src/assets/assetPaths.ts";
 import { deliveryModels, verifyStagingGlb, verifyStagingRevision } from "../src/assets/fleetDeliveryCheck.ts";
-import { collectApprovedPrivateAssets, sealRelease, validateRelease, stagingRelease, sealStagingFleet, trackedAssets } from "../scripts/staging-release.mjs";
+import { approvedPrivateAssets, collectApprovedPrivateAssets, sealRelease, validateRelease, stagingRelease, sealStagingFleet, trackedAssets } from "../scripts/staging-release.mjs";
 import { checkPrebuiltColliders } from "../scripts/prebuilt-colliders.mjs";
 import { assetGateway } from "../../deploy/staging-assets/gateway.mjs";
 import { checkDependencies, reusableVerifiedObject, verifyObject, verifyStoredObject } from "../../deploy/staging-assets/verify-release.mjs";
@@ -177,7 +177,13 @@ test("fleet names omit the game prefix while make and model searches still work"
   }
 });
 
-test("the 96 World Builder and 37 normalized fleet models are addressable in the private staging release", () => {
+const ae86Sources = ["1985", "project-d", "pandem-v1"]
+  .map(name => "/models/staging-evaluation/vehicles/normalized/trueno-ae86-" + name + ".glb");
+const ae86Retired = [...ae86Sources,
+  "/models/staging-driving/trueno-ae86-1985-lossless.bin",
+  "/models/staging-driving/trueno-ae86-project-d-2k.glb"];
+
+test("all 96 World Builder and 34 active normalized models resolve while all 37 source pins survive", () => {
   const release = stagingRelease();
   const catalog = JSON.parse(readFileSync(new URL("../scripts/staging-world-models.json", import.meta.url), "utf8"));
   const prefix = "/models/staging-evaluation/";
@@ -185,7 +191,11 @@ test("the 96 World Builder and 37 normalized fleet models are addressable in the
   assert.equal(vehicles.length, 37);
   assert.equal(new Set(vehicles.map(item => item.sha256)).size, 37);
   assert.ok(vehicles.every(item => item.url.startsWith(prefix + "vehicles/normalized/")));
-  const evaluation = [...catalog, ...vehicles];
+  const approved = approvedPrivateAssets();
+  for (const { url, sha256, size } of vehicles) assert.deepEqual(approved[url], { sha256, size });
+  const active = vehicles.filter(row => !ae86Sources.includes(row.url));
+  assert.equal(active.length, 34);
+  const evaluation = [...catalog, ...active];
   const runtime = { id: release.id, paths: release.assets };
   assert.equal(catalog.length, 96);
   assert.equal(new Set(catalog.map(item => item.url)).size, 96);
@@ -504,7 +514,9 @@ test("staging Mini pins the original in every source and substitutes exactly one
   assert.equal(source.size - runtime.assets[mini].size, 388820);
   assert.deepEqual(validateRelease(previous), previous);
   assert.notEqual(previous.id, runtime.id);
-  assert.deepEqual(runtime.assets, { ...previous.assets, [mini]: receipt.derived });
+  const expectedAssets = { ...previous.assets, [mini]: receipt.derived };
+  for (const url of ae86Retired) delete expectedAssets[url];
+  assert.deepEqual(runtime.assets, expectedAssets);
   assert.deepEqual(sealStagingFleet(base, tracked, approved, receipt, catalog), runtime);
   assert.deepEqual(base.assets[mini], source);
   for (const expected of deliveryModels) {
@@ -527,6 +539,47 @@ test("staging Mini pins the original in every source and substitutes exactly one
   const withOther = { ...tracked, [other]: source };
   const otherBase = sealRelease({ assets: withOther });
   assert.throws(() => select(otherBase, withOther, { ...approved, [other]: changed }), /conflicts/);
+});
+
+test("AE86 retires exactly five private files from new releases only with the verified hero and both packs", () => {
+  const load = name => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
+  const receipt = load("../scripts/staging-mini-receipt.json");
+  const catalog = load("../src/vehicles/generated/assetCatalog.json");
+  const tracked = trackedAssets(), approved = approvedPrivateAssets();
+  const base = sealRelease({ assets: tracked });
+  const previous = sealRelease({ assets: { ...tracked, ...approved, [receipt.url]: receipt.derived } });
+  const select = (pins, models = catalog) => sealStagingFleet(base, tracked, pins, receipt, models);
+  const runtime = select(approved);
+  assert.deepEqual(Object.keys(previous.assets).filter(url => !runtime.assets[url]).sort(), [...ae86Retired].sort());
+  assert.equal(ae86Retired.reduce((sum, url) => sum + approved[url].size, 0), 49330230);
+  assert.deepEqual(validateRelease(previous), previous);
+  assert.notEqual(previous.id, runtime.id);
+  for (const url of ae86Retired) {
+    assert.deepEqual(previous.assets[url], approved[url]);
+    assert.throws(() => resolveAssetUrl(url, { id:runtime.id, paths:runtime.assets }), /missing from release/);
+    assert.equal(resolveAssetUrl(url, { id:previous.id, paths:previous.assets }), "/__staging-assets/" + previous.id + url);
+    const missing = { ...approved };
+    delete missing[url];
+    assert.throws(() => select(missing), /AE86 source catalog/);
+    const conflicts = sealRelease({ assets:{ ...tracked, [url]:{ ...approved[url], size:1 } } });
+    assert.throws(() => sealStagingFleet(conflicts, tracked, approved, receipt, catalog), /conflicts/);
+  }
+  const packs = load("../scripts/staging-ae86-parts.json");
+  assert.deepEqual(packs.map(p => p.url).sort(), ["mesa","pandem"].map(name =>
+    "/models/vehicles/land/sports-cars/ae86-" + name + "/model.glb"));
+  const hero = "/models/vehicles/land/sports-cars/ae86/model.glb";
+  assert.equal(catalog.assets.ae86.model, hero);
+  assert.deepEqual(runtime.assets[hero], tracked[hero]);
+  assert.throws(() => select(approved, { assets:{ ...catalog.assets, ae86:catalog.assets.brz } }), /AE86 hero/);
+  for (const { url, size, sha256 } of [{ url:hero, ...tracked[hero] }, ...packs]) {
+    assert.deepEqual(runtime.assets[url], { size, sha256 });
+    const missing = { ...approved };
+    delete missing[url];
+    assert.throws(() => select(missing), /AE86 hero/);
+    for (const changed of [{ size:size + 1, sha256 }, { size, sha256:"0".repeat(64) }]) {
+      assert.throws(() => select({ ...approved, [url]:changed }), url === hero ? /conflicts/ : /AE86 hero/);
+    }
+  }
 });
 
 test("fleet delivery probes verify active revision, ranges, full digest, and reject stale or partial bytes", async () => {
@@ -727,6 +780,7 @@ test("every driving view must pass geometry, RGB, alpha and mask limits independ
 test("the three detail candidates are independently registered and isolated from the previous driving set", async () => {
   const { fleetDetailPlan, fleetDrivingPlan } = await import("../src/assets/inspectFleetDriving.ts");
   const release = stagingRelease(), jobs = fleetDetailPlan();
+  const approved = approvedPrivateAssets();
   assert.deepEqual(jobs.map(({ profile, drive }) => [profile.slug, drive.size, drive.sha256]), [
     ["kawasaki-ninja-zx-6r", 12572380, "903657da84b3acab616ac965e2af8c8172031d4afbc827659fed9b6a9d9b3b2b"],
     ["corvette-stingray-harlows", 17618792, "b47183b646accf965636932300077411c95c165bf7a12f3322f767c5dbf3c438"],
@@ -737,7 +791,11 @@ test("the three detail candidates are independently registered and isolated from
   for (const { vehicle, drive, source } of jobs) {
     assert.equal(vehicle.url, source.url);
     assert.equal(drive.url, "/models/staging-driving/" + source.url.split("/").at(-1).replace(".glb", "-2k.glb"));
-    for (const { url, sha256, size } of [source, drive]) assert.deepEqual(release.assets[url], { sha256, size });
+    for (const { url, sha256, size } of [source, drive]) {
+      assert.deepEqual(approved[url], { sha256, size });
+      if (vehicle.id === "review-trueno-ae86-project-d") assert.equal(release.assets[url], undefined);
+      else assert.deepEqual(release.assets[url], { sha256, size });
+    }
     assert.throws(() => fleetDrivingPlan([drive]), /Unexpected/);
   }
   assert.throws(() => fleetDetailPlan([fleetDrivingPlan()[0].drive]), /Unexpected/);
