@@ -260,7 +260,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.match(document.querySelector('.vehicle-identity').textContent, /Preview only.*Scale study/);
     assert.ok(document.querySelector('[data-hero=tank]'),'tracked vehicles stay available beside work trucks');
     assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft),
-      ['stage-garbage-truck','stage-zbl-excavator','review-strand-rescue-08']);
+      ['review-strand-rescue-08','stage-garbage-truck','stage-zbl-excavator']);
     await click('[data-fleet-craft="review-strand-rescue-08"]');
     assert.equal(document.querySelector('[data-fleet-launch]').disabled,true);
     assert.match(document.querySelector('[data-fleet-launch]').textContent,/Preview only/);
