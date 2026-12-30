@@ -1,3 +1,5 @@
+import { ae86Installed } from "../../vehicles/ae86Installed";
+import { Ae86Review } from "./Ae86PartsControls";
 import { TireControls } from "./TireControls";
 import { RideControls } from "./RideControls";
 import { SuspensionShop } from "./SuspensionShop";
@@ -641,6 +643,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
         </option>)}
        </select>
       </label>}
+      {reviewHero&&selectedEntry.id==="ae86"&&ae86Installed&&
+       <Ae86Review parts={appearance.ae86_parts} onChange={ae86_parts=>setAppearance({...appearance,ae86_parts})}/>}
       {inspecting&&<p className="inspection-status" role="status">
        {trial?(fleetPhase==="ready"?illustrated?"Illustrated model":"Full 3D":fleetPhase==="failed"?"Model unavailable":"Loading model…")
          :detailedVehicleAvailable?"Full detail":detailFailed?"Full detail unavailable":"Loading full detail…"}

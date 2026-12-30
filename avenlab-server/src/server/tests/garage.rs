@@ -77,6 +77,48 @@ async fn trunk_prop_is_cosmetic_persists_only_on_the_brz_and_resets_without_losi
 }
 
 #[tokio::test]
+async fn ae86_parts_save_to_the_active_hero_and_reset_without_losing_paint() {
+    let s = alpha_server();
+    let (player, identity, _) = client(&s, "AE86 driver").await;
+    let profile = identity["profile_id"].as_str().unwrap();
+    let joined = mode(&s, &player, "sandbox", "ae86").await;
+    s.spawn(&player, joined["map"].as_str().unwrap(), "ae86").await.unwrap();
+    let runtime = s.runtime(&player).await.unwrap();
+    let save = |hero: &str, appearance: Value| json!({
+        "action":"hero_loadout_save", "hero":hero, "vehicle":"ae86", "appearance":appearance
+    });
+    let mixed = json!({"body":"#315052", "hoodColor":"#223344",
+                       "ae86_parts":{"wing":"pandem","hood":"mesa","fogs":"mesa"}});
+    let saved = s.handle(&player, save("ae86", mixed.clone())).await.unwrap();
+    let confirmed = &saved["hero_loadouts"]["ae86"];
+    assert_eq!(confirmed["ae86_parts"], mixed["ae86_parts"]);
+    // The server determines the model from the hero, even when vehicle is spoofed.
+    assert!(s.handle(&player, save("brz", mixed)).await.is_err());
+    for invalid in [json!({"wing":"mesa"}), json!({"hood":"pandem"}), json!({"fogs":"custom.glb"}),
+                    json!({"wing":"pandem","wheels":"mesa"}), json!({"arches":false}),
+                    json!({"skirts":null}), json!("pandem"), json!([]), json!(null)] {
+        assert!(s.handle(&player, save("ae86", json!({"ae86_parts":invalid}))).await.is_err());
+    }
+    let disk: SocialData = serde_json::from_slice(&tokio::fs::read(&s.path).await.unwrap()).unwrap();
+    let restored = &disk.profiles[profile].progression.hero_loadouts["ae86"];
+    assert_eq!(&json!(restored), confirmed);
+    assert_eq!(&s.saved_appearance(&player, "ae86").await, restored);
+    {
+        let room = runtime.lock().await;
+        let car = &room.game.entities[&player];
+        assert_eq!(car.vehicle_id.as_deref(), Some("ae86"));
+        assert_eq!(&car.appearance, restored);
+    }
+    let reset = s.handle(&player, save("ae86", json!({"body":"#315052","hoodColor":"#223344"}))).await.unwrap();
+    let appearance = &reset["hero_loadouts"]["ae86"];
+    assert!(appearance.get("ae86_parts").is_none());
+    assert_eq!(appearance["body"], "#315052");
+    assert_eq!(appearance["hoodColor"], "#223344");
+    assert_eq!(&json!(&runtime.lock().await.game.entities[&player].appearance), appearance);
+    cleanup(s).await;
+}
+
+#[tokio::test]
 async fn coast_brz_save_updates_the_active_car_and_disk_without_changing_the_chassis() {
     let s = alpha_server();
     let (player, identity, _) = client(&s, "Coast driver").await;

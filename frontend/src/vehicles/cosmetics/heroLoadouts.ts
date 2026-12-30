@@ -1,4 +1,6 @@
 import { normalizeBodyKit, kitOverrides, type BodyKit } from "./bodyKits.ts";
+import { normalizeAe86Parts, type Ae86Parts } from "./ae86Parts.ts";
+export type { Ae86Parts, Ae86Slot } from "./ae86Parts.ts";
 import { normalizeHood, type HoodOptions } from "./hoodOptions.ts";
 import { normalizeWheels, type Setup } from "../../game/heroes/wheelStudio.ts";
 import { normalizePlate, plateOverrides, STOCK_PLATE, type PlateStyle } from "./plateStyle.ts";
@@ -14,12 +16,14 @@ export type HeroAppearance = BodyKit & HoodOptions & PanelPaint & PlateStyle & {
  body:string; finish:PaintFinish; metallic:number; seats:"factory"|"black"|"red"; skin:string;
  wheels?:Setup|null; wrap?:string; rimStyle?:string; rimColor?:string; trunkProp?:"factory"|"blue-bottle";
  coast_base?:CoastBase; coast_kit?:CoastKit;
+ ae86_parts?:Ae86Parts;
 };
 export const FACTORY_APPEARANCE: Required<HeroAppearance> = {
  body:"factory",finish:"gloss",metallic:.42,seats:"factory",skin:"factory",
  ...normalizeBodyKit(), ...normalizeHood(), ...normalizePanelPaint(), ...STOCK_PLATE,
  wheels:null,wrap:"factory",rimStyle:"factory",rimColor:"factory",trunkProp:"factory",
  coast_base:"brz",coast_kit:"stock",
+ ae86_parts:normalizeAe86Parts(),
 };
 export function normalizeHeroAppearance(value?:Partial<HeroAppearance>|null,vehicle?:string):Required<HeroAppearance> {
  const brz=vehicle===undefined||vehicle==="brz";
@@ -32,6 +36,7 @@ export function normalizeHeroAppearance(value?:Partial<HeroAppearance>|null,vehi
   trunkProp:value?.trunkProp==="blue-bottle"&&brz?"blue-bottle":"factory",
   coast_base:brz&&(value?.coast_base==="gt86"||value?.coast_base==="frs")?value.coast_base:"brz",
   coast_kit:brz&&(value?.coast_kit==="v1"||value?.coast_kit==="v2")?value.coast_kit:"stock",
+  ae86_parts:normalizeAe86Parts(value?.ae86_parts,vehicle),
   ...normalizeBodyKit(value,vehicle), ...normalizeHood(value,vehicle), ...normalizePanelPaint(value,vehicle),
   ...(wrap === "factory" ? {wrapCrop:"factory"} : {}),
   ...normalizePlate(vehicle === undefined || supportsLicensePlate(vehicle) ? value : undefined),
@@ -41,7 +46,7 @@ export function normalizeHeroAppearance(value?:Partial<HeroAppearance>|null,vehi
 /** Omitted slots reset to factory on the server. Keep default loadouts
  * compatible with older servers that reject unknown appearance fields. */
 export function heroAppearanceForSave(appearance:HeroAppearance,vehicle?:string):HeroAppearance {
- const {body,finish,metallic,seats,skin,wrap,rimStyle,rimColor,wheels,trunkProp,hoodShell,hoodVents,coast_base,coast_kit,...overrides}=normalizeHeroAppearance(appearance,vehicle);
+ const {body,finish,metallic,seats,skin,wrap,rimStyle,rimColor,wheels,trunkProp,hoodShell,hoodVents,coast_base,coast_kit,ae86_parts,...overrides}=normalizeHeroAppearance(appearance,vehicle);
  return {
   body,finish,metallic,seats,skin,...kitOverrides(overrides),...panelOverrides(overrides),...plateOverrides(overrides),
   ...(hoodShell==="factory"?{}:{hoodShell}),
@@ -53,6 +58,7 @@ export function heroAppearanceForSave(appearance:HeroAppearance,vehicle?:string)
   ...(trunkProp==="factory"?{}:{trunkProp}),
   ...(coast_base==="brz"?{}:{coast_base}),
   ...(coast_kit==="stock"?{}:{coast_kit}),
+  ...(Object.keys(ae86_parts).length?{ae86_parts}:{}),
  };
 }
 /** Account-scoped server cache, never a device-wide skin preference. Profile

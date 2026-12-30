@@ -1,3 +1,5 @@
+import { Ae86PartsControls } from "./Ae86PartsControls";
+import { ae86Installed, ae86Donors, useAe86Status } from "../../vehicles/ae86Installed";
 import { FamilyPaintChoices, type PaintBuild } from "../../vehicles/cosmetics/FamilyPaintChoices";
 import { coastInstalled, useCoastReady, useCoastError } from "../../vehicles/coastInstalled";
 import { sharedUpgrades, wingGain } from "../../vehicles/cosmetics/sharedUpgrades";
@@ -209,6 +211,11 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const detail = useVehicleStudioStore(s=>s.detail);
   const [target, setTarget] = useState<PaintTarget>("body");
   const kitSlots = availableSlots(vehicle);
+  const ae86 = vehicle === "ae86" && ae86Installed;
+  const mesaHood = ae86 && current.ae86_parts?.hood === "mesa";
+  const requested = ae86 && ae86Donors(current.ae86_parts);
+  const status = useAe86Status();
+  const ae86Pending = !!draft && !!requested && current.ae86_parts !== appearance.ae86_parts && status !== requested;
   const coast = vehicle === "brz" && coastInstalled;
   const coastBody = coast && ((current.coast_base ?? "brz") !== "brz" || (current.coast_kit ?? "stock") !== "stock");
   const coastReady = useCoastReady();
@@ -334,7 +341,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
               <GameButton variant="custom" disabled={!canSave} data-look="white-rally"
                 onPress={()=>preview(whiteRally)}>White Camaro · Red rally stripes</GameButton>
             </div>}
-          {!coastBody && target==="hood" && fitsHood(vehicle) && <>
+          {!coastBody && !mesaHood && target==="hood" && fitsHood(vehicle) && <>
             <div className="look-palette" role="group" aria-label="Hood shell" data-controller-row>
               {(Object.keys(hoodShells) as (keyof typeof hoodShells)[]).map(hoodShell=>
                 <GameButton key={hoodShell} variant="custom" disabled={!canSave}
@@ -438,6 +445,8 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
             </GameButton>)}
           </div><p>Saved for this car on this device</p>
         </>}
+        {page==="kits" && ae86 && <Ae86PartsControls parts={current.ae86_parts} disabled={!canSave}
+          onChange={ae86_parts=>{preview({ae86_parts});useVehicleStudioStore.getState().focusDetail(null,true);}}/>}
         {page==="kits" && coast && <CoastControls current={current} preview={preview} canSave={canSave}/>}
         {page==="kits" && !coastBody && <>
           {kitSlots.includes("spoiler") && <WingReadout vehicle={vehicle} current={current}/>}
@@ -450,7 +459,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
               </GameButton>)}
             </div>
           </>}
-          {fitsHood(vehicle) && <>
+          {!mesaHood && fitsHood(vehicle) && <>
             <div className="panel-color-title">Hood</div>
             <div className="look-palette" data-controller-row>
               {(Object.keys(hoodShells) as (keyof typeof hoodShells)[]).map(hoodShell=>
@@ -527,13 +536,16 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
         {page==="portrait" && portrait}
         {page==="restore" && <p>Restore factory paint, {kitSlots.length>0 && "body kits, "}{plateAvailable && "license plate, "}{panelPaint && "panel designs, "}{vehicle==="brz" && "trunk accessories, "}finish, wrap, rims, skin and seat selection? Window tint will return to light smoke.</p>}
       </div>
+      {ae86Pending && <p role="status" data-ae86-pending>{status < 0
+        ? "Parts unavailable. Choose Factory or discard this change to retry."
+        : "Fitting AE86 parts…"}</p>}
       {coastPending && <p role="status" data-coast-pending>{coastError
         ? "Body parts unavailable. Discard the preview or choose Factory BRZ."
         : "Loading body parts…"}</p>}
       {(page==="kits" || page==="color" || page==="plate" || page==="finish" || page==="trunk-accessories" || page==="restore") && <div className="look-actions look-commit" data-controller-row>
         <GameButton variant="custom" onPress={()=>{if(page==="restore")back();else tryLook(null);}} disabled={!draft}>Discard</GameButton>
-        <GameButton variant="custom" disabled={!draft||!canSave||coastPending} onPress={()=>{
-          if(!draft||coastPending)return;
+        <GameButton variant="custom" disabled={!draft||!canSave||coastPending||ae86Pending} onPress={()=>{
+          if(!draft||coastPending||ae86Pending)return;
           apply(page==="plate" ? {...draft, ...normalizePlate(draft)} : draft);
           tryLook(null);
           if(page==="restore"){setCabinLayout(vehicle, "seat");saveTint(DEFAULT_WINDOW_TONE);back();}

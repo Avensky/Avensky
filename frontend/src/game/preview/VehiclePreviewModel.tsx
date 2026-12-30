@@ -1,3 +1,4 @@
+import { Ae86Exterior } from "../../vehicles/Ae86Exterior";
 import { CoastExterior } from "../../vehicles/CoastExterior";
 import { useVehicleBrowsePreview } from "./vehicleBrowsePreviewStore";
 import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
@@ -588,6 +589,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
             <pointLight color={inspectEngine||inspectView==="Rims"?"#f5f8ff":"#fff0dc"} {...inspectionLamp} decay={2}/>}
           {/* Keep the prepared car alive while omitting its meshes from scene traversal. */}
           {active && <primitive object={prepared.root} dispose={null} />}
+          {active && model === "ae86" && !showroomPath && <Ae86Exterior studio={garageOpen || garageCameraAnchors} stock={prepared.root} style={studioAppearance}/>}
           {active && model === "brz" && !showroomPath &&
             <CoastExterior garage studio={garageOpen} stock={prepared.root} style={studioAppearance} hinges={partRig}
               floor={measurements.support.min.y} inside={() => {

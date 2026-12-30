@@ -1,3 +1,4 @@
+import { fitTrxCab } from "./trxCab.ts";
 import { cleanBadge, fleetBadgeRole } from "./fleetBadges.ts";
 import { finishReflection, reflectionRole } from "./fleetReflections.ts";
 import { civicPalomarSurface, fitPalomarExhaust, palomarCover, palomarMirrors } from "./civicPalomar.ts";
@@ -366,6 +367,10 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       releaseTrim.push(releaseGlazing);
     }
   });
+  if (id === "review-w09-trx-recovery") for (const root of roots) {
+    const restore = fitTrxCab(root);
+    if (restore) releaseTrim.push(restore);
+  }
   if (baja) for (const root of roots) {
     const restore = fitBajaPanels(root);
     if (restore) releaseTrim.push(restore);

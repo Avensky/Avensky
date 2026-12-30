@@ -10,6 +10,7 @@ import {useCombatStore} from '../combat/combatStore';
 import {worldAim} from '../combat/turretPresentation';
 import {vehicleAsset} from '../worldBuilder/vehicles/vehicleCatalog';
 import {createFleetViewSelector,type FleetDetail} from './fleetDetail';
+import {ae86Installed, ae86Donors} from './ae86Installed';
 import {coastInstalled} from './coastInstalled';
 import {remoteRoadDetail} from './damage/remoteRoadDetail';
 import type {RosterEntity} from './rosterSelector';
@@ -149,7 +150,8 @@ export function RemoteFleet({cars,DetailedVehicle}:{
       const level=views.choose(point,asset.size,distance,previous.current.get(car.id),low,scoped);
       if(level)chosen.set(car.id,level);
       const look=pose.appearance;
-      const upgraded=coastInstalled && car.vehicle_id==="brz" &&
+      const upgraded=(ae86Installed && car.vehicle_id==="ae86" && !!ae86Donors(look?.ae86_parts)) ||
+        coastInstalled && car.vehicle_id==="brz" &&
         (look?.coast_base==="gt86" || look?.coast_base==="frs" || look?.coast_kit==="v1" || look?.coast_kit==="v2");
       damage.consider(car,level,distance,pose.health?.road_parts,upgraded);
     }
