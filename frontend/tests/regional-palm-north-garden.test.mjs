@@ -5,12 +5,14 @@ import plan from "../../avenlab-server/src/world/palmNorth.json" with { type: "j
 import { samplePalm } from "../src/world/palmAvenue.ts";
 import { abutmentFill, palmBearing, palmLanding } from "../src/worldBuilder/roads/bridgeApproach.ts";
 import { elevation, palmNorthGarden } from "../src/world/palmNorthGarden.ts";
+import { palmEmbankment } from "../src/world/palmEmbankment.ts";
 import { bayColors } from "../src/world/bayColors.ts";
 
 test("Palm's planted hill wraps both supports and clears the bike path and low slip", t => {
   const layers=palmNorthGarden();
   t.after(()=>layers.forEach(({geometry})=>geometry.dispose()));
   const crowns=new Set();
+  const soil=new Set();
   const slip=[...crossing.low.map(([x,y,z,w])=>[x,y,z-w]),
     ...crossing.lowJoin.slice(1).map(([x,y,z,dx,dz])=>[x-dx,y,z-dz])];
   assert.equal(new Set(layers.map(l=>l.layer)).size,layers.length);
@@ -22,6 +24,7 @@ test("Palm's planted hill wraps both supports and clears the bike path and low s
       assert.ok(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))>.99);
       const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
       if (x>7002) continue;
+      if(layer===7 || layer===10) soil.add([x,y,z].join());
       for (const [u,v,h] of [[6900,14688.32,10.48],[6969,14689,18.3]]) {
         if (Math.hypot(x-u,z-v)<.01 && Math.abs(y-h)<.01) crowns.add(u);
       }
@@ -35,6 +38,15 @@ test("Palm's planted hill wraps both supports and clears the bike path and low s
     }
   }
   assert.equal(crowns.size,2);
+  // The bank visible through the first span must keep its soil material
+  // even where the trail turns away from the center of the ridge.
+  for(const ring of plan.grid) if(ring[0][0]>6860) {
+    for(const point of ring) assert.ok(soil.has(point.map(Math.fround).join()),"bare bank "+point);
+  }
+  const sides=palmEmbankment();
+  t.after(()=>sides.forEach(({geometry})=>geometry.dispose()));
+  assert.ok(sides.some(p=>p.layer===10));
+  assert.ok(sides.every(p=>p.layer!==19),"no solid leaf-colored slabs on the ramp sides");
 });
 
 test("The green dashes cross the exit at pavement height, with both shoulders open", t => {
