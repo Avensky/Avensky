@@ -82,5 +82,20 @@ export function palmSidewalk() {
       const b=u>left[left.length-1][0]?n:samplePalm(left,u)[2];
       return [a+.045,b-.045];
     });
-  return g.finish();
+  const returns=avenueBrush();
+  for(const lot of walks.lots) {
+    for(const [a,b,c] of lot.deck) g.tri(2,a,b,c);
+    // The upstand follows the outside of each return. The entire width
+    // across the public walk is flush, including the two tangent points.
+    for(const edge of lot.curbs) for(let i=1;i<edge.length;i++) {
+      const a=edge[i-1],b=edge[i];
+      const dx=b[0]-a[0],dz=b[2]-a[2],scale=.16/Math.hypot(dx,dz);
+      const top=([x,y,z]:number[],k=0)=>[x+dz*k,y+.12,z-dx*k];
+      returns.quad(concrete,a,top(a),top(b),b);
+      returns.quad(concrete,top(a),top(a,scale),top(b,scale),top(b));
+      returns.quad(concrete,top(a,scale),[a[0]+dz*scale,a[1]-.65,a[2]-dx*scale],
+        [b[0]+dz*scale,b[1]-.65,b[2]-dx*scale],top(b,scale));
+    }
+  }
+  return [...g.finish(),...returns.finish()];
 }

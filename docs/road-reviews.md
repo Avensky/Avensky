@@ -23,6 +23,26 @@ Use `intersectionMedians` in `worldBuilder/roads/intersectionMedian.ts` for a di
 
 Compare [the left-turn divider at 11th](https://staging.avensky.com/?ib-loop-check#palm-pocket) with [the wider planted median](https://staging.avensky.com/?ib-loop-check#palm-median). On the regular 3+3 section the 6.08 m bed curves down to a bare 0.75 m concrete divider, taken from Saturn. The 3.55 m auxiliary lane opens 47 m from the center with a 13 m taper. At 11th this leaves 21.5 m of queue before the stop line. The entire taper stays free of planting. A panel flag drives both the visible concrete and native firm surface. At Thermal and 16th only westbound has a receiving street for a left turn. The crossing remains open, with no eastbound left or U-turn arrow inferred. Preserve Saturn’s separately fitted double left and the beach fork.
 
+### Palm westbound at 16th and 13th
+
+The 2011 westward view and June 2026 frontage views guide the shape.
+Widths, longitudinal stations and the car wash driveway are estimates.
+At [16th](https://staging.avensky.com/?ib-loop-check#palm-divider), hold
+the north edge straight, fit a twin-arm light to the bare island and open
+the south edge into the planted bed. The westbound dividers here and
+at 13th narrow to 0.55 m. At [13th](https://staging.avensky.com/?ib-loop-check#palm-queue)
+allow 99 m to the junction center. A 13 m taper and 12.5 m stop offset
+leave 73.5 m of full-width queue. The opposite approach keeps 47 m.
+Use optional forwardReach or backwardReach on the street schedule.
+The next opening limits the reach and opposing pockets share a short block.
+
+At [1350 Palm](https://staging.avensky.com/?ib-loop-check#palm-wash)
+use a 6.5 m throat, 2.5 m curb radii and 8 m of pavement behind the walk.
+Add lot access in palmExits with station, curb side, width, radius, depth
+and blend. Reserve each opening before adding parking or street furniture.
+The pavement and the lowered pedestrian strip also supply native wheel contact.
+The apron marks a connection point for a future parcel.
+
 Check **Palm planted median** for spacing from both carriageways, then **Rainbow bus pull-in**, **Bayshore bike connection** and **Beach sidewalk**. The shared collision receipt is `palm_rainbow = 1`. Westbound follows the north curb from I-5 past 9th to the Rainbow pull-in. Eastbound follows the beach branch and southern curb to Saturn. At Rainbow, riders leave the roadway before the bus bay and use a dirt link to the two-way paved trail. The alignment around the marsh, curb dimensions and grades west of 7th are gameplay estimates. Keep the surface connection open if a future bay tunnel is added.
 
 ## Real streets and repeatable builds
@@ -338,7 +358,7 @@ and **Exit 5B to Main Street** in the installed crossing. Check the
 readable green plates, the inbound side of each stop, the right-lane
 split and the yellow EXIT ONLY band. The review canvas reports hardware
 in `data-signs` and streetlights in `data-streetlights`. Downtown
-provides blades and poles. Exterior Props supplies Highway Board panels,
+provides blades and poles. Exterior Props supplies Highway Board panels
 and octagons. The camera and Free Drive use the same sector data. If the
 private meshes are unavailable, sign faces remain legible on plain hardware.
 A fallback does not verify a pack.
@@ -352,11 +372,11 @@ The lens is 9.6008 m up and 3.265 m inward, from the highway kit's
 California signal builder's swept tube geometry. No whole highway segment
 or Exterior Props lamp download is needed.
 
-At signals, call `mastLight` with the top socket, a unit direction into
+At signals, call `mastLight` with the post top, a unit direction into
 the street and the local road height. An upper arm places the lens 3.35 m
-above the socket and 4.57 m over the approach. These are game dimensions.
+above that post and 4.57 m over the approach. These are game dimensions.
 Keep the existing mast, named sign, lane alignment and signal state.
-Only lit signal lenses and arrows emit light. Check the [11th Street
+Signal lenses and arrows glow independently of painted surfaces. Check the [11th Street
 approach](https://staging.avensky.com/?ib-loop-check#palm-pocket) and
 [Saturn at night](https://staging.avensky.com/?ib-loop-check#palm-night)
 for the same fixtures, up to 96 visible lamps and at most four live pools.

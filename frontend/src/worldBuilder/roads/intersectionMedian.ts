@@ -1,7 +1,7 @@
 // Local station and transverse metres. The adapter supplies both edges
 // and pavement heights so a crowned street needs no flat datum.
 export type MedianOpening = { x:number; half:number; pocket?:number; forward?:number; backward?:number };
-type Crossing = { x:number; half:number; north:number; south:number; turnBay:boolean };
+type Crossing = { x:number; half:number; north:number; south:number; turnBay:boolean; forwardReach?:number; backwardReach?:number };
 type Flow = { forward:number; backward:number };
 export const turnTaper=13;
 // X increases eastward in a corridor's local coordinates. A left turn from
@@ -9,15 +9,23 @@ export const turnTaper=13;
 export function fitTurnPockets(crossings:Crossing[],flow:Flow,reach:number,clearance:number) {
   const sorted=[...crossings].sort((a,b)=>a.x-b.x);
   return sorted.map(({x,half,north,south,turnBay},i)=>{
-    function fit(next:Crossing|undefined,exists:boolean) {
+    function fit(next:Crossing|undefined,exists:boolean,requested:number|undefined,opposes:boolean) {
       if(!exists)return 0;
       // Split a short block between its two approaches. Keep room for the
       // full taper and at least one vehicle outside the pedestrian opening.
-      const room=next?Math.min(reach,Math.abs(next.x-x)/2):reach;
+      // A surveyed or estimated longer bay may use the rest of the block
+      // only when the next junction has no opposing pocket to accommodate.
+      const target=requested??reach;
+      const span=next?Math.abs(next.x-x):Infinity;
+      const limit=next && requested!==undefined && !opposes ? span-next.half-clearance : span/2;
+      const room=Math.min(target,limit);
       return room>=half+clearance+turnTaper+6 ? room : 0;
     }
-    const forward=fit(sorted[i-1],!!(flow.forward && north && turnBay));
-    const backward=fit(sorted[i+1],!!(flow.backward && south && turnBay));
+    const prev=sorted[i-1],next=sorted[i+1];
+    const forward=fit(prev,!!(flow.forward && north && turnBay),sorted[i].forwardReach,
+      !!(flow.backward && prev?.turnBay && prev.south));
+    const backward=fit(next,!!(flow.backward && south && turnBay),sorted[i].backwardReach,
+      !!(flow.forward && next?.turnBay && next.north));
     return {x,half:half+clearance,forward,backward,pocket:Math.max(forward,backward)};
   });
 }

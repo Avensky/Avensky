@@ -102,7 +102,7 @@ test("Each spotlight starts at its own lens, turns inward and targets its road g
   assert.equal(lights.length,2);
   const [mast,curb]=lights;
   assert.equal(mast.position.x,10-intersection.reach);
-  assert.equal(mast.position.y,13+intersection.height);
+  assert.equal(mast.position.y,13+2.35+intersection.height);
   assert.equal(mast.target.position.y,5.4);
   assert.equal(curb.position.z,20-roadway.reach);
   assert.equal(curb.position.y,3+roadway.height);
@@ -163,4 +163,12 @@ test("The two Palm fixture types share 96 slots and four night pools, with no pa
   assert.equal(root.children.length,0);
   assert.equal(disposed,2);
   assert.equal(fetch.mock.callCount(),0);
+});
+
+test("The 16th median has one twin-arm lamp with opposing heads",t=>{
+  const pair=palmLampSites(build(t,palmWest)).filter(s=>s.x===5920 && s.mastGround!==undefined);
+  assert.equal(pair.length,2);
+  assert.equal(pair[0].z,pair[1].z);
+  assert.equal(pair[0].y,pair[1].y);
+  assert.deepEqual(pair.map(s=>s.dz),[-1,1]);
 });

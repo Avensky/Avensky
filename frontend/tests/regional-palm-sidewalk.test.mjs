@@ -5,13 +5,15 @@ import loop from "../../avenlab-server/src/world/palmLoop.json" with { type:"jso
 import walks from "../../avenlab-server/src/world/palmWalks.json" with { type:"json" };
 import west from "../../avenlab-server/src/world/palmWest.json" with { type:"json" };
 import { buildPalmWalks } from "../src/worldBuilder/roads/palmWalks.ts";
-import { samplePalm } from "../src/world/palmAvenue.ts";
+import { palmLampSites, samplePalm } from "../src/world/palmAvenue.ts";
 import { palmGarden } from "../src/world/palmGarden.ts";
 import { palmLoop } from "../src/world/palmLoop.ts";
 import { plantPlacements } from "../src/world/palmPlacements.ts";
-import { palmWest } from "../src/world/palmWest.ts";
+import { fitLotExit, palmExits, reserveExit } from "../src/worldBuilder/roads/lotExit.ts";
+import { palmParkingBays, palmWest } from "../src/world/palmWest.ts";
 import { elevation } from "../src/world/palmNorthGarden.ts";
 import { palmSidewalk } from "../src/world/palmSidewalk.ts";
+import { palmSection } from "../src/worldBuilder/roads/streetSection.ts";
 import { palmStops } from "../src/world/palmStops.ts";
 import { walkEarth, westSection } from "../src/world/palmWestSurface.ts";
 
@@ -107,6 +109,10 @@ test("Paint follows the side streets and the loop and the concrete matches nativ
     }
     i+=6; // end of the side-street landing
   }
+  for(const lot of walks.lots) for(const face of lot.deck) for(const p of face) {
+    assert.deepEqual([asphalt.getX(j),asphalt.getY(j),asphalt.getZ(j)],p.map(Math.fround));
+    j++;
+  }
   assert.equal(j,asphalt.count);
   assert.equal(i,base.count);
   // Float32 world positions must preserve the triangle winding and grade
@@ -185,5 +191,70 @@ test("Curved returns are tangent to both road edges and leave every side street 
   for(const j of west.junctions) for(const north of [false,true]) for(const d of [-1,1]) {
     const x=j.x+j.half*d;
     assert.equal(seen.has(x+":"+north),Boolean(north?j.north:j.south) && (north || x<6515));
+  }
+});
+
+test("Car wash flares leave a flush walk and a clear westbound bike crossing",t=>{
+  const exit=palmExits[0], [a,b]=reserveExit(exit);
+  const road=palmWest();
+  t.after(()=>road.forEach(({geometry})=>geometry.dispose()));
+  assert.ok(!palmParkingBays().some(p=>p.start<b && p.end>a));
+  assert.ok(!palmLampSites(road).some(p=>p.x>a && p.x<b && p.z<westSection(p.x)[2]));
+  for(const p of plantPlacements(road))
+    if(p.z<westSection(p.x)[2])assert.ok(p.x+p.radius<=a || p.x-p.radius>=b);
+  const bike=road.find(m=>m.layer===18).geometry.attributes.position;
+  assert.ok(Array.from({length:bike.count},(_,i)=>i).some(i=>
+    Math.abs(bike.getX(i)-exit.x)<5 && bike.getZ(i)<westSection(exit.x)[2]-13));
+  const {curbs,deck}=walks.lots[0];
+  assert.ok(curbs.length>=16 && deck.length>30);
+  for(let x=exit.x-5.75;x<=exit.x+5.75;x+=.25){
+    const [,y,n,s]=at(x).find(r=>r[3]<westSection(x)[2]);
+    assert.ok(Math.abs(s-n-2.15)<.001);
+    const [,h,c,z,,,,fall]=westSection(x);
+    assert.ok(Math.abs(y-(h-(c-z)*fall))<.001);
+    assert.ok(Math.abs(z-s)<.001);
+    if(Math.abs(x-exit.x)<exit.width/2)for(const distance of [.2,2,4,7.9]){
+      assert.ok(Math.abs(elevation(deck,x,n-distance)-y)<.001);
+      assert.ok(walkEarth(x,99,n-distance)<y);
+    }
+  }
+});
+
+test("Lot returns fit either frontage and reject a footprint outside its walk",()=>{
+  for(const side of [-1,1]){
+    const {walk,lot}=fitLotExit([[0,1,2,4],[40,2,2,4]],{...palmExits[0],x:20,side},.13);
+    assert.equal(walk[0][1],1);
+    assert.equal(walk.at(-1)[1],2);
+    for(const [a,b,c] of lot.deck){
+      assert.ok((b[2]-a[2])*(c[0]-a[0])>(b[0]-a[0])*(c[2]-a[2]));
+      assert.ok([a,b,c].every(r=>side<0?r[2]<=2:r[2]>=4));
+    }
+  }
+  assert.throws(()=>fitLotExit([[0,1,2,4],[40,2,2,4]],{...palmExits[0],x:4},.13));
+});
+
+// Geometric sweep only. Real throttle, steering and yielding are separate.
+test("A four-wheel right turn crosses the apron and flush walk into the outer Palm lane",()=>{
+  const {x,depth}=palmExits[0],deck=walks.lots[0].deck;
+  const [, ,back]=at(x).find(r=>r[3]<westSection(x)[2]);
+  const radius=7.4, endX=x-radius;
+  const endZ=westSection(endX)[2]-palmSection.edge(2.5),startZ=endZ-radius;
+  const path=[];
+  for(let z=back-depth+1.5;z<startZ;z+=.12)path.push([x,z,0]);
+  for(let i=0;i<=96;i++){
+    const a=i*Math.PI/192;
+    path.push([endX+radius*Math.cos(a),startZ+radius*Math.sin(a),a]);
+  }
+  for(const axle of [-1.3,1.3]) for(const side of [-.82,.82]) {
+    let previous;
+    for(const [u,v,a] of path){
+      const px=u-axle*Math.sin(a)+side*Math.cos(a),pz=v+axle*Math.cos(a)+side*Math.sin(a);
+      const [,h,c,curb,,,,fall]=westSection(px);
+      const [,y,n]=at(px).find(r=>r[3]<c);
+      const level=pz>=curb?h-Math.abs(c-pz)*fall:pz>=n?y:elevation(deck,px,pz);
+      assert.ok(Number.isFinite(level),"unsupported wheel at "+px+","+pz);
+      if(previous!==undefined)assert.ok(Math.abs(previous-level)<.014,"curb step at "+px);
+      previous=level;
+    }
   }
 });
