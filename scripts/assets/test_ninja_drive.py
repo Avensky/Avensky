@@ -20,6 +20,7 @@ class SurfaceTests(TestCase):
         transparent = checker.copy()
         transparent[:, :, 3] = 0
         self.assertEqual(maps.reduce_map(transparent, "blend").tolist(), [[[0, 0, 0, 0]]])
+        self.assertEqual(maps.reduce_map(transparent, "shell").tolist(), [[[188, 0, 188, 255]]])
         with self.assertRaises(ValueError):
             maps.reduce_map(transparent, "normal")
 
@@ -35,10 +36,25 @@ class SurfaceTests(TestCase):
         data = io.BytesIO()
         sample = Image.new("RGBA", (4096, 4096), (255, 0, 20, 200))
         sample.save(data, format="PNG", compress_level=1)
-        out = maps.png2k(data.getvalue(), "blend")
+        out = maps.export_png(data.getvalue(), "blend", 2048)
         with Image.open(io.BytesIO(out)) as im:
             self.assertEqual(im.size, (2048, 2048))
             self.assertEqual(im.getpixel((2047, 2047)), (255,0,20,200))
+
+    def test_restore_shell_without_changing_other_garage_images(self):
+        data = io.BytesIO()
+        sample = Image.new("RGBA", (4096, 4096), (20, 120, 233, 0))
+        sample.paste((10, 99, 42, 7), (0, 0, 1292, 1))
+        sample.save(data, format="PNG", compress_level=1)
+        raw = data.getvalue()
+        self.assertEqual(maps.export_png(raw, "blend", 4096), raw)
+        for edge in (4096, 2048):
+            with Image.open(io.BytesIO(maps.export_png(raw, "shell", edge))) as im:
+                self.assertEqual(im.size, (edge, edge))
+                self.assertEqual(im.getpixel((1, 1)), (20, 120, 233, 255))
+                self.assertEqual(im.getchannel("A").getextrema(), (255, 255))
+                if edge == 4096:
+                    self.assertEqual(im.getpixel((0, 0)), (10, 99, 42, 255))
 
     def test_exact_binary_prefix_and_shared_views_survive_repacking(self):
         prefix = bytes(range(48))
@@ -52,7 +68,7 @@ class SurfaceTests(TestCase):
             doc["textures"].append(dict(source=i))
             source.extend(bytes([i])*8)
         for i, base in enumerate([0,3,6,10]):
-            doc["materials"].append(dict(alphaMode="BLEND" if i in [1,2] else "OPAQUE",
+            doc["materials"].append(dict(name=str(1001+i), alphaMode="BLEND" if i in [1,2] else "OPAQUE",
                 pbrMetallicRoughness=dict(baseColorTexture=dict(index=base),
                                           metallicRoughnessTexture=dict(index=base+2)),
                 normalTexture=dict(index=base+1)))
@@ -61,11 +77,13 @@ class SurfaceTests(TestCase):
         packed = maps.pack(doc,source)
         with mock.patch.multiple(maps, PREFIX=len(prefix), PREFIX_SHA=sha256(prefix).hexdigest(),
                                  ORIGINAL_BYTES=len(packed), ORIGINAL=sha256(packed).hexdigest(),
-                                 png2k=lambda image,role: bytes(image[:3])):
+                                 export_png=lambda image,role,edge: bytes(image[:3])):
             candidate, payload = maps.unpack(maps.derive(packed))
             self.assertEqual(payload[:48], prefix)
             self.assertEqual(candidate["bufferViews"][:45], doc["bufferViews"][:45])
-            self.assertEqual(candidate["materials"], doc["materials"])
+            expected = deepcopy(doc["materials"])
+            expected[2]["alphaMode"] = "OPAQUE"
+            self.assertEqual(candidate["materials"], expected)
             for i, v in enumerate(candidate["bufferViews"][45:]):
                 self.assertEqual(v["byteOffset"], 48 + i * 4)
                 self.assertEqual(v["byteLength"], 3)
