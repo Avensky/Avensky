@@ -25,7 +25,10 @@ test('Palm rises across two separate lower decks under the I-5 north entrance',t
   const geometry=layers.find(l=>l.layer===2).geometry;
   const strips = [plan.south,plan.north,plan.low,plan.flyover,plan.lowJoin].reduce((n,r)=>n+r.length-1,0);
   const crownExtras=north.crown.length-2; // one flat strip replaced by a set of crown strips
-  assert.equal(geometry.getAttribute("position").count,6*(strips+crownExtras+2*(plan.stations.length-1)));
+  const deck=layers.find(l=>l.layer===7).geometry;
+  assert.equal(deck.getAttribute("position").count,6*(plan.flyover.filter(([x])=>x>=6860).length-1));
+  const count=geometry.getAttribute("position").count+deck.getAttribute("position").count;
+  assert.equal(count,6*(strips+crownExtras+2*(plan.stations.length-1)));
   let last=0;
   for (let x=6936; x<=7075; ++x) {
     const z=14653.5;
@@ -75,7 +78,7 @@ test('Crossing geometry requires the separate installed grade revision',()=>{
   assert.ok(!palmCrossings.has(prior));
   const avenue={...native,palm_crossing:1,palm_avenue:2};
   assert.ok(!palmCrossings.has(bindPalmInstallation(old,{native:avenue})));
-  const active=bindPalmInstallation(old,{native:{...avenue,palm_north:1}});
+  const active=bindPalmInstallation(old,{native:{...avenue,palm_north:1,palm_west:1,palm_streets:1}});
   assert.ok(palmCrossings.has(active));
   assert.ok(!palmCrossings.has(bindPalmInstallation(active,{native})));
 });

@@ -429,6 +429,7 @@ impl MixedRoom {
                 receipt["palm_avenue"] = json!(2);
                 receipt["palm_north"] = json!(1);
                 receipt["palm_west"] = json!(1);
+                receipt["palm_streets"] = json!(1);
                 receipt["palm_teleports"] = teleport::points();
                 receipt["point_loma_start"] = json!([POINT_LOMA_GRID[0], POINT_LOMA_GRID[2]]);
             }

@@ -47,7 +47,9 @@ export function palmNorthGarden() {
     const a=ridge[i-1], b=ridge[i];
     for (let j=0; j<10; ++j) {
       const hue=j===0 || j===9 ? gravel : j===4 || j===5 ? sage : sand;
-      quad(hue,a[j],a[j+1],b[j+1],b[j]);
+      // The flat seat coincides with the structural soffit. Only one
+      // surface should be visible there, even when viewed from below.
+      if (b[0][0]>6860 || j<2 || j>=8) quad(hue,a[j],a[j+1],b[j+1],b[j]);
       hill.push([a[j],a[j+1],b[j+1]],[a[j],b[j+1],b[j]]);
     }
   }
@@ -60,12 +62,12 @@ export function palmNorthGarden() {
   for (const row of ridge) {
     const [x]=row[0];
     const [,v,r]=samplePalm(slip,x);
-    southToe.push([x,v-.15,r-.68]);
+    southToe.push([x,v-.028,r-.016]);
   }
   for (let i=1; i<ridge.length; ++i) {
     const a=ridge[i-1], b=ridge[i];
 
-    quad(sage,a[10],southToe[i-1],southToe[i],b[10]);
+    quad(a[0][0]<6860 ? gravel : sage,a[10],southToe[i-1],southToe[i],b[10]);
   }
 
   const toeXs=[...new Set([...plan.hill,...crossing.bike].map(row=>row[0])
@@ -75,7 +77,7 @@ export function palmNorthGarden() {
     const [,h,z]=samplePalm(crossing.bike,x);
     const [,n,ny]=samplePalm(plan.hill,x);
     const toe: P=x>=crossing.bike[0][0] ? [x,h-.064,z+1.64]
-      : [x,y-Math.abs(edge-crest)*fall-.09,edge+.1];
+      : [x,y-Math.abs(edge-crest)*fall-.026,edge+.016];
     return [toe,[x,ny,n]];
   }
   for(let i=1; i<toeXs.length; ++i) {
@@ -108,7 +110,7 @@ export function palmNorthGarden() {
     tree(hillPoint(x,z),h);
   }
   for (const [x,z,h] of [[6941,14677.1,8.3],[6947,14679.8,9.9],
-    [6954,14682.6,7.1],[6961,14683.7,7.2],[6976,14700,8.8]]) {
+    [6954,14682.6,7.1],[6961,14683.7,4.2],[6976,14700,8.8]]) {
     palm(hillPoint(x,z),h);
   }
 
@@ -282,5 +284,29 @@ export function palmNorthGarden() {
   }
   for(const [x,z,h] of [[7114,14683,9.3],[7119,14686,8.5],[7125,14691,8.8],
                          [7100,14542,7.9],[7099,14522,7.65],[7095,14507,7.55]]) grove(x,z,h);
+  // Keep a clear ribbon beside the bike trail, with low flowering beds
+  // beneath the span and agaves at the point where it rejoins Palm.
+  for (const x of [6888.5,6890.4,6892.4,6894.6,6897,6899.2,6901.8,6904.2]) {
+    const [,h,c]=samplePalm(cycle.route,x);
+    for (const side of [-1,1]) {
+      const z=c+side*(3.25+.2*Math.sin(x));
+      const p=hillPoint(x,z);
+      if(!Number.isFinite(p[1]) || p[1]>h+.4 || Math.hypot(x-6900,z-14688.32)<2) continue;
+      if(side*Math.cos(x)>.25) agave(p,.64);
+      else bush(p,.66+random()*.24,true);
+    }
+  }
+  // Root the low palms' companion planting in the fitted bank instead
+  // of extending a second decorative surface over the joint.
+  for(let x=6832; x<6860; x+=3) {
+    const [,,c,w]=samplePalm(crossing.flyover,x);
+    const [,,z,r]=samplePalm(crossing.low,x);
+    const gap=z-r-c-w;
+    if(gap<1.6) continue;
+    const at=(t:number)=>hillPoint(x,c+w+gap*t);
+    bush(at(.56),.46,random()<.78);
+    agave(at(.33),.37);
+    mound(at(.78),.21,.18,gravel,white);
+  }
   return finish();
 }

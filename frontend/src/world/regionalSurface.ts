@@ -31,7 +31,8 @@ export function bindPalmInstallation(manifest: SurfaceManifest, receipt: Record<
     && native.source === "regional_mixed" && manifest.map_revision === pointLoma.revision
     && manifest.manifest_sha256 === pointLoma.manifest && native.manifest_sha256 === pointLoma.manifest
     && manifest.collision_sha256 === pointLoma.collision && native.collision_sha256 === pointLoma.collision;
-  const crossing = active && native?.palm_crossing === 1 && native.palm_avenue === 2 && native.palm_north === 1;
+  const crossing = active && native?.palm_crossing === 1 && native.palm_avenue === 2 && native.palm_north === 1
+    && native.palm_streets === 1;
   const west = crossing && native?.palm_west === 1;
   if (palmInstallations.has(manifest) === active && palmCrossings.has(manifest) === crossing &&
       palmWestInstallations.has(manifest) === west) return manifest;

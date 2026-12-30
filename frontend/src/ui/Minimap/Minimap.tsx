@@ -304,7 +304,8 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
     mapUnit, [...plan.homes, plan.start, ...plan.stops, ...(x === null || z === null ? [] : [{ x, z }])])
     : !loop && inBay && plan ? districtLabels(plan.revision, {x:px, z:pz},
     size.width, size.height, mapUnit, plan.homes, plan.start,
-    x === null || z === null ? null : {x,z}, plan.stops.find(s => s.placeId === "point-loma-start")) : [];
+    x === null || z === null ? null : {x,z}, plan.stops.find(s => s.placeId === "point-loma-start"),
+    plan.teleports?.some(site => site.id === "saturn-south")) : [];
   const scaleBar = phoneMap && streets && size.width > 0 ? cityScale(mapUnit, size.width, mile) : null;
   const visibleRoads = useMemo(
     () =>
@@ -613,8 +614,9 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
         {sites && plan && <button type="button" data-teleports aria-pressed={!!showTravel} onClick={()=>{
           if (showTravel) { setTravel(null); return; }
           setPlacesOpen(false);
-          const fit = Math.max(940*Math.min(1,aspect),620/Math.max(1,aspect));
-          showPosition({x:7040-fit*Math.max(1,aspect)*.19,z:14430},fit);
+          const extended=sites.some(site => site.id === "saturn-south");
+          const fit = Math.max((extended?1260:940)*Math.min(1,aspect),(extended?890:620)/Math.max(1,aspect));
+          showPosition({x:(extended?6890:7040)-fit*Math.max(1,aspect)*.19,z:extended?14520:14430},fit);
           setTravel({key:plan.key,site:sites[0].id});
         }}>Teleport</button>}
         {phoneMap && streets && <button type="button" data-full-city aria-pressed={fullCity}

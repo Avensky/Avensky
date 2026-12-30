@@ -208,7 +208,7 @@ function verifyReceipt(receipt, world, release, expectedLimit) {
   check(!release.exit5a || receipt.native.exit_5a===true,
     'Exit 5A is not active in this staging room. Check the native road installation.');
   check(!(release.palmNorth || release.palmWest) || (receipt.native.palm_crossing===1 && receipt.native.palm_avenue===2 &&
-    receipt.native.palm_north===1), 'The I-5 North junction is not active in this staging room.');
+    receipt.native.palm_north===1 && receipt.native.palm_streets===1), 'The I-5 North junction is not active in this staging room.');
   check(!release.palmWest || receipt.native.palm_west===1,
     'The Palm Avenue route to the beach fork is not active in this staging room.');
   return {...release, worldId:world, speedLimitMps:receipt.native.speed_limit_mps};

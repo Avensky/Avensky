@@ -1,3 +1,4 @@
+import seats from "../../../avenlab-server/src/world/palmSeats.json" with { type: "json" };
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import plan from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
 import north from "../../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
@@ -73,6 +74,7 @@ export function palmCrossing(): Layer[] {
   };
   const bank=([x,y,z]:P)=>[x,loopCut(x,y,z),z];
   for(const [a,b,c] of plan.banks) tri(5,bank(a),bank(b),bank(c));
+  for(const [a,b,c] of seats.soil) tri(5,a,b,c);
   // Identical top triangles and diagonal to the native collision page.
   for(let i=1;i<plan.stations.length;i++) {
     const a=plan.stations[i-1], b=plan.stations[i];
@@ -84,7 +86,7 @@ export function palmCrossing(): Layer[] {
     const edge=([x,y,z,a=1.5,b]:P,d:number)=>b===undefined?[x,y,z+d*a]:[x+d*a,y,z+d*b];
     for(let i=1;i<rows.length;i++) {
       const a=rows[i-1], b=rows[i];
-      quad(2,edge(a,-1),edge(a,1),edge(b,1),edge(b,-1));
+      quad(rows===plan.flyover && a[0]>=6860?7:2,edge(a,-1),edge(a,1),edge(b,1),edge(b,-1));
     }
   }
   for (const rows of [plan.south,plan.north]) for(let i=1;i<rows.length;i++) {
@@ -105,7 +107,7 @@ export function palmCrossing(): Layer[] {
     } else quad(2,point(a,-8.95),point(b,-8.95),point(b,8.95),point(a,8.95));
     for (const d of [-7.3,-3.65,0,3.65,7.3]) {
       const taper = rows===plan.north && d===7.3 &&
-        ((a[0]>=14884 && b[0]<=14950) || (a[0]>=14130 && b[0]<=14230));
+        ((a[0]>=14884 && b[0]<=14950) || (b[0]<=14230));
       const dashed = (rows===plan.south && d===-7.3 && b[0]>14622 && a[0]<14765) || taper || Math.abs(d)<7 || (rows===plan.south && d===-7.3 && b[0]>=14820);
       // Use one dash phase across stations, including the final merge.
       const start=dashed ? Math.floor(a[0]/10)*10 : a[0];
@@ -126,6 +128,7 @@ export function palmCrossing(): Layer[] {
     geometry.setAttribute("position",new Float32BufferAttribute(vertices,3));
     geometry.computeVertexNormals();
     geometry.computeBoundingSphere();
+    if(layer===7) geometry.name="Palm flyover pavement";
     layers.push({layer, geometry});
   }
   layers.push(...palmSignals(), ...avenuePaint(), ...palmBridge(14647.5,14671.5),

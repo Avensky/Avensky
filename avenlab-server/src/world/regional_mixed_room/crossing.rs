@@ -4,10 +4,26 @@ use super::{Catalog, Result};
 use rapier3d::prelude::*;
 use serde::Deserialize;
 
+mod main_street;
+mod streets;
 mod west;
 
 pub(super) fn avenue_guide(westbound: bool) -> &'static [[f32; 3]] {
     &west::plan().routes[if westbound { "west" } else { "east" }]
+}
+
+#[cfg(test)]
+pub(super) fn connector_guide(name: &str) -> Vec<Vertex> {
+    if let Some(route) = streets::plan().routes.get(name) {
+        return route.clone();
+    }
+    let mut path = north_plan().routes.remove(name).expect("unknown Palm connector");
+    if name == "flyoverRight" {
+        // Test the auxiliary lane across the original north tile seam,
+        // without a teleport or a restart when the two ramps converge.
+        path.extend_from_slice(main_street::guide());
+    }
+    path
 }
 
 #[derive(Deserialize)]
@@ -36,6 +52,8 @@ struct North {
     exit: Vec<[f32; 5]>,
     entry: Vec<[f32; 5]>,
     upper: Vec<[f32; 5]>,
+    // Signed transverse vector (dx,dz) rotates with the curving upper span.
+    span: Vec<[f32; 5]>,
     opening: [f32; 2],
     fillets: Faces,
     banks: Faces,
@@ -60,6 +78,11 @@ struct Loop {
 struct Cycle {
     route: Vec<Vertex>,
     paving: Faces,
+}
+
+#[derive(Deserialize)]
+struct PalmSeats {
+    soil: Faces,
 }
 
 fn loop_plan() -> &'static Loop {
@@ -123,8 +146,7 @@ fn quad(faces: &mut Faces, a: Vertex, b: Vertex, c: Vertex, d: Vertex) {
     faces.push([a,c,d]);
 }
 
-// Limits follow existing cell seams at Saturn, the off-ramp approach
-// and the handoff to the original single-lane upper connector.
+// Limits follow existing cell seams at Saturn and the off-ramp approach.
 fn replace_road(x: f64, y: f64, z: f64) -> bool {
     let north = if x < 6915.635 { 14635.387 } else { 14645.387 };
     let south = if x < 6535.635 { 14685.387 } else { 14705.387 };
@@ -133,6 +155,13 @@ fn replace_road(x: f64, y: f64, z: f64) -> bool {
     let west = if z < 14200. { 7035.635 } else { 7045.635 };
     let loop_edge=if z<14575.387 { 6970. } else { 6955.635 };
     west::replace_road(x,z)
+        || streets::replace_road(x,z)
+        || main_street::replace_road(x,z)
+        // Remove only the old flyover. At identical X/Z keep both the
+        // Palm deck (below 12 m) and the low I-5 lanes (below 4 m).
+        || ((6935.63..=7040.).contains(&x) && (14644.0..14698.).contains(&z) && y>12.)
+        || ((7040.0..7118.).contains(&x) && (14575.38..14658.).contains(&z)
+            && (y>12. || (z<14646. && y>4.)))
         || (y<9. && (loop_edge..=7068.).contains(&x) && (14555.387..14635.387).contains(&z))
         || ((west..=7115.635).contains(&x) && (14105.387..14575.387).contains(&z))
         || ((6515.635..6935.635).contains(&x) && (north..south).contains(&z))
@@ -151,7 +180,15 @@ fn at<const N: usize>(rows: &[[f32; N]], x: f32) -> Option<[f32; N]> {
 // Native dirt can run up to the old retaining wall or the upper deck.
 // Lower only affected vertices, including a margin around path shoulders.
 fn bank(p: &Crossing, x: f32, mut y: f32, z: f32) -> f32 {
-    y = west::bank(x,y,z);
+    y = streets::bank(x,west::bank(x,y,z),z);
+    y = main_street::bank(x,y,z);
+    // Excavate only the original terrain. The new abutments, upper
+    // approach and return are added after this pass, at their own grades.
+    if (14646.0..=14676.).contains(&z)
+        && ((7016.0..=7047.).contains(&x) || (7095.0..=7128.).contains(&x))
+    {
+        y = y.min(1.9);
+    }
     if let Some([_,h,c])=at(&cycle().route,x) && (z-c).abs()<6. { y=y.min(h-0.38); }
     if !(6515.6..=7238.).contains(&x) || !(14630.0..=14894.).contains(&z)
         || (x >= 6915.635 && z < 14645.387)
@@ -245,7 +282,9 @@ fn decks(p: &Crossing, n: &North) -> Faces {
     for branch in [&p.flyover, &p.low] {
         ribbon(&mut faces, branch, |[x,y,z,h]| [[x,y,z-h],[x,y,z+h]]);
     }
-    ribbon(&mut faces, &p.low_join, |[x,y,z,dx,dz]| [[x-dx,y,z-dz],[x+dx,y,z+dz]]);
+    for branch in [&p.low_join, &n.span] {
+        ribbon(&mut faces, branch, |[x,y,z,dx,dz]| [[x-dx,y,z-dz],[x+dx,y,z+dz]]);
+    }
     // The corner returns carry the bike crossing at the exit grade.
     // Remove the old raised path here or the front axle will hit a lip.
     for pair in p.bike.windows(2) {
@@ -286,12 +325,16 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
     let dirt = crate::loose_surface::Surface::Dirt as u128;
     catalog.fill_crossing(&layout.banks, groups, dirt, false).map_err(str::to_owned)?;
     let mut earth=north_earth(&north);
+    let seats: PalmSeats = serde_json::from_str(include_str!("../palmSeats.json")).expect("Palm abutments");
+    earth.extend(seats.soil);
     earth.extend_from_slice(&loop_plan().soil);
     ribbon(&mut earth,&cycle().route,|[x,h,z]|[[x,h-0.23,z-2.4],[x,h-0.23,z+2.4]]);
     catalog.fill_crossing(&earth, groups, dirt, true).map_err(str::to_owned)?;
     let pavement = crate::weather::pavement::PAVEMENT_TAG;
     catalog.add_deck(&decks(&layout, &north), groups, pavement).map_err(str::to_owned)?;
-    west::install(catalog, groups, dirt, pavement)
+    west::install(catalog, groups, dirt, pavement)?;
+    streets::install(catalog, groups, dirt, pavement)?;
+    main_street::install(catalog, groups, dirt, pavement)
 }
 
 // Fixed hardware is registered before the normal structural inventory is

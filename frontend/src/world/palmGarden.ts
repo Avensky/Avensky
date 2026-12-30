@@ -1,4 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute } from "three";
+import cycle from "../../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
 import plan from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
 
 type Point = [number, number, number];
@@ -319,53 +320,24 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
     agave(bank(x-.47,north,5.5),.93);
   }
 
-  // Fill up to the underside of the rising east-to-north connector. Keep
-  // its Palm-facing return nearly vertical alongside the adjacent pavement.
-  const ramp = profile.flyover?.filter(row=>row[0]>=6820 && row[0]<=6860) ?? [];
+  // The connector now sits on the shared native approach grid.
   const low = profile.low ?? [];
-  if (ramp.length>=2 && low.length>=2) {
-    function approach(x: number, d: number): Point {
-      const y = sample(ramp,x,1)-1.17;
-      const outer = sample(ramp,x,2)+sample(ramp,x,3);
-      const gap = sample(low,x,2)-sample(low,x,3)-outer;
-      return d < 0 ? [x,y,outer+d] :
-        [x,y+(sample(low,x,1)-.05-y)*d,outer+gap*d];
-    }
-    function section(x: number): Point[] {
-      return [-2*sample(ramp,x,3),0,.26,.48,1].map(d=>approach(x,d));
-    }
-    for (let i=1; i<ramp.length; ++i) {
-      const a=section(ramp[i-1][0]), b=section(ramp[i][0]);
-      wall(a[0],b[0]);
-      for (let j=1; j<a.length; ++j) {
-        quad(j===3 ? white : sand,a[j-1],a[j],b[j],b[j-1]);
-        if (i===1) wall(a[j-1],a[j]);
-        if (i===ramp.length-1) wall(b[j-1],b[j]);
-      }
-    }
-    const end = ramp[ramp.length-1][0], cap = section(end);
-    // Vertical formwork joints below the first span.
-    for (let i=1; i<6; ++i) {
-      const z=cap[0][2]+i*(cap[1][2]-cap[0][2])/6;
-      const seam = (h: number, d: number): Point => [end+.015,h,z+d];
-      quad(granite,seam(1.5,0),seam(cap[0][1],0),seam(cap[0][1],.05),seam(1.5,.05));
-    }
-    for (let x=6822; x<6859; x+=3) {
-      bush(approach(x,.53),.76,random()<.7);
-      agave(approach(x+.96,.62),.52);
-      mound(approach(x,.34),.31,.3,stone,white);
-    }
+  if (low.length>=2) {
     // The low slip road separates the fan palm grove from the rising ramp.
     // Keep all trunks on the outer slope beyond its actual southern edge.
     function grove(x: number, d: number): Point {
       const y=sample(low,x,1)-.05;
       const fall=Math.max(0,(d-1.8)/5.7);
-      return [x,y-.1*Math.min(d,1.8)-(y-2)*fall,sample(low,x,2)+sample(low,x,3)+d+3.9*Math.max(0,Math.min(1,(6880-x)/20))];
+      const shoulder=sample(low,x,2)+sample(low,x,3);
+      // Keep the grove beyond the actual curve, including the approach
+      // where the path pulls out before crossing. Keep sightlines low.
+      const toe=Math.max(shoulder,sample(cycle.route,x,2)+1.95);
+      return [x,y-.1*Math.min(d,1.8)-(y-2)*fall,toe+d];
     }
-    const rows=low.filter(row=>row[0]>=6780 && row[0]<=6900);
+    const rows=cycle.route.filter(row=>row[0]>=6780 && row[0]<=6900);
     for (let i=1; i<rows.length; ++i) {
       const a=rows[i-1][0], b=rows[i][0];
-      if(a<6880) {
+      if(grove(a,0)[2]>sample(low,a,2)+sample(low,a,3)) {
         const rim=(x:number):Point=>[x,sample(low,x,1)-.26,sample(low,x,2)+sample(low,x,3)];
         quad(stone,rim(a),grove(a,0),grove(b,0),rim(b));
       }
@@ -380,8 +352,9 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
       palm(grove(x,d),h);
     }
     for (let x=6782; x<6898; x+=4.2) {
-      bush(grove(x,1.78),1.14,random()<.5);
-      agave(grove(x+1.35,1.17),.91);
+      const near=Math.abs(x-cycle.crossing[0])<8;
+      bush(grove(x,1.78),near ? .48 : 1.14,random()<.5);
+      agave(grove(x+1.35,1.17),near ? .52 : .91);
       mound(grove(x,3.5),.56,.48,stone,white);
     }
   }
@@ -389,10 +362,12 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
   // Saturn's sidewalk and planted commercial frontage widen with the turn
   // pockets. Keep the curb outside the cycle buffer throughout the taper.
   if(edges[0][0]<6524) for(const side of [-1,1]) {
-    const end=side===1?6735:6774;
-    const edge=(x:number,d:number,lift=0):Point=>[
-      x,edgeY(x,side<0)+lift,sample(edges,x,side<0?3:4)+side*d,
-    ];
+    const end=side===1?cycle.route[0][0]:6774;
+    // Lower the last four metres to the path grade at the peel-off.
+    const edge=(x:number,d:number,lift=0):Point=>{
+      const taper=side===1 && lift>0 ? Math.min(1,(end-x)/4) : 1;
+      return [x,edgeY(x,side<0)+lift*taper,sample(edges,x,side<0?3:4)+side*d];
+    };
     for(let x=6524;x<end;x+=2) {
       const b=Math.min(end,x+2);
       quad(stone,edge(x,0,-.38),edge(b,0,-.38),edge(b,0,.12),edge(x,0,.12));

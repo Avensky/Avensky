@@ -39,7 +39,10 @@ test("The old crossing receipt cannot replace the western corridor",()=>{
     collision_sha256:"3120008244452b3ae9a5c2d899f2563d4e42435ff78ba9e3e4a63b926ee2e14c",
   };
   const native={...manifest,source:"regional_mixed",halted:false,exit_5a:true,palm_crossing:1,palm_avenue:2,palm_north:1};
-  const old=bindPalmInstallation(manifest,{native});
+  const prior=bindPalmInstallation(manifest,{native:{...native,palm_west:1}});
+  assert.ok(!palmCrossings.has(prior) && !palmWestInstallations.has(prior));
+  native.palm_streets=1;
+  const old=bindPalmInstallation(prior,{native});
   assert.ok(palmCrossings.has(old) && !palmWestInstallations.has(old));
   const live=bindPalmInstallation(old,{native:{...native,palm_west:1}});
   assert.ok(palmWestInstallations.has(live));

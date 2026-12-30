@@ -279,7 +279,9 @@ impl Catalog {
             // Include adjacent owners on both sides of the survey seams.
             let interchange = (6490.0..=7240.0).contains(&x) && (14080.0..=15110.0).contains(&z);
             let avenue = (4130.0..=6550.0).contains(&x) && (14500.0..=14785.0).contains(&z);
-            if !interchange && !avenue { continue; }
+            let streets = (4460.0..=6700.0).contains(&x) && (14180.0..=15550.0).contains(&z);
+            let main = (6860.0..=7120.0).contains(&x) && (13180.0..=14130.0).contains(&z);
+            if !interchange && !avenue && !streets && !main { continue; }
             for (i, layer) in tile.colliders.iter_mut().enumerate() {
                 let road = i != 0 || tile.kind == TileKind::DeckOnly;
                 let TileMesh::Indexed(mesh) = layer else { return Err("expected paged crossing") };
@@ -357,13 +359,17 @@ impl Catalog {
         let mut pieces = Map::<Key, Vec<[[f32; 3]; 3]>>::new();
         let mut remaining = 131_072usize; // bound clipping work even with oversized inputs
         for &input in triangles {
-            // Each face must stay in one of the two authored areas. A west
-            // extension never grants the full freeway Z range to city streets.
-            let inside = |min_x, max_x, min_z, max_z| input.iter().all(|&[x, y, z]| {
+            // A triangle must fit entirely inside an authored area. A side
+            // street cannot bridge the gap from the fork to the freeway.
+            let inside = |min_x: f32, max_x: f32, min_z: f32, max_z: f32| input.iter().all(|&[x, y, z]| {
                 (min_x..=max_x).contains(&x) && (-5.0..=50.0).contains(&y)
                     && (min_z..=max_z).contains(&z)
             });
-            if !inside(6515., 7240., 14100., 15100.) && !inside(4150., 6530., 14520., 14765.) {
+            if !inside(6515., 7240., 14100., 15100.)
+                && !inside(4150., 6530., 14520., 14765.)
+                && !inside(4480., 6680., 14200., 15530.)
+                && !inside(6880., 7100., 13200., 14110.)
+            {
                 return Err("deck bounds");
             }
             // Choose the same fan root for reversed or cyclic duplicates.

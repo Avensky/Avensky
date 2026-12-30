@@ -2,13 +2,16 @@ import { BufferAttribute, type BufferGeometry } from "three";
 import plan from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
 import cycle from "../../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
 import junction from "../../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
+import { mainEarth, supersededMain } from "./palmMainSurface.ts";
 import { supersededWest } from "./palmWestSurface.ts";
 import { samplePalm } from "./palmAvenue.ts";
 
 // Match the native, cell-aligned replacement exactly. Layer 1 and the
-// elevated I-5 on-ramp at the east seam have separate ownership.
+// old narrow elevated road have separate bounds from the lower levels.
 export function supersededPalm(x:number,y:number,z:number) {
-  return (y<9 && x>=(z<14575.387?6970:6955.635) && x<=7068 && z>=14555.387 && z<14635.387) ||
+  return supersededMain(x,y,z) || (x>=6935.63 && x<=7040 && z>=14644 && z<14698 && y>12) ||
+    (x>=7040 && x<7118 && z>=14575.38 && z<14658 && (y>12 || (z<14646 && y>4))) ||
+    (y<9 && x>=(z<14575.387?6970:6955.635) && x<=7068 && z>=14555.387 && z<14635.387) ||
     (x>=(z>=14200 ? 7045.635 : 7035.635) && x<=7115.635 && z>=14105.387 && z<14575.387) ||
     (x>=6515.635 && x<6935.635 && z>=(x<6915.635 ? 14635.387 : 14645.387) &&
     z<(x<6535.635 ? 14685.387 : 14705.387)) ||
@@ -16,6 +19,9 @@ export function supersededPalm(x:number,y:number,z:number) {
 }
 
 export function palmEarth(x:number,y:number,z:number) {
+  y=mainEarth(x,y,z);
+  // Recess the old sector floor under the two fitted Palm abutments.
+  if(z>=14646 && z<=14676 && ((x>=7016 && x<=7047) || (x>=7095 && x<=7128))) y=Math.min(y,1.9);
   // Sector positions and the native bank limits are single precision.
   if(z>=Math.fround(plan.north[0][0]) && z<=Math.fround(14575.387)) {
     const [,center,level]=samplePalm(plan.north,z);

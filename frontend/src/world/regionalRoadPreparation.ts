@@ -26,9 +26,9 @@ export function prepareRoad({ surface, paint, coastal, exit5a, crossing, west }:
   if (coastal && exit5a) for (const { geometry, layer } of layers) {
     const sphere = geometry.boundingSphere!;
     if (sphere.center.x + sphere.radius < (west && crossing ? 4180 : 6450) || sphere.center.x - sphere.radius > 7240 ||
-        sphere.center.z + sphere.radius < 14080 || sphere.center.z - sphere.radius > 15120) continue;
+        sphere.center.z + sphere.radius < (crossing ? 13200 : 14080) || sphere.center.z - sphere.radius > (west ? 15530 : 15120)) continue;
     if (sphere.center.x + sphere.radius < 6450 &&
-        (sphere.center.z + sphere.radius < 14500 || sphere.center.z - sphere.radius > 14770)) continue;
+        (sphere.center.z + sphere.radius < 14200 || sphere.center.z - sphere.radius > 15530)) continue;
     affected = true;
     if (crossing && layer!==1) clearPalmFaces(geometry, west);
     const p = geometry.getAttribute("position");
