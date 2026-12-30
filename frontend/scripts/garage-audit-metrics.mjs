@@ -9,6 +9,7 @@ export function batchMetrics(rows, results) {
   const summary = {
     expected: rows.length, passed: 0, failed: 0,
     browse: 0, rims: 0, engines: 0, portraits: 0, paintChecks: 0,
+    slowPortraits: 0, maxPortraitMs: 0,
     wheelHighlights: 0, wheelShadows: 0, renderErrors: 0, textureErrors: 0, blankModels: 0,
   };
   if (!rows.length || rows.length !== results.length ||
@@ -23,6 +24,10 @@ export function batchMetrics(rows, results) {
     summary.rims += Number(shots.includes("Rims"));
     summary.engines += Number(shots.includes("Engine"));
     summary.portraits += Number(r.profile === true);
+    if (Number.isSafeInteger(r.portraitMs)) {
+      summary.slowPortraits += Number(r.portraitMs >= 30000);
+      summary.maxPortraitMs = Math.max(summary.maxPortraitMs, r.portraitMs);
+    }
     summary.wheelHighlights += Number(r.wheel?.review === "highlights");
     summary.wheelShadows += Number(r.wheel?.review === "shadows");
     summary.blankModels += Number(r.errors.includes("Blank inspection frame"));
