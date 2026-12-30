@@ -1,3 +1,4 @@
+import { isGrKit } from "./grSupraLamps.ts";
 import { fitAdventureMirrors } from "./adventureMirrors.ts";
 import { fitVehicleMirrors } from "./vehicleMirrors.ts";
 import { cleanTouringIdentity } from "./touringIdentity.ts";
@@ -221,7 +222,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       mesh.material = clean;
       return;
     }
-    if (id === supra && !Array.isArray(mesh.material)) {
+    if ((id === supra || isGrKit(id) || id === "review-miata-mx5-mx5") && !Array.isArray(mesh.material)) {
       const optic = sportsOptic(id, mesh, mesh.material);
       if (optic) {
         saved.set(mesh, mesh.material);

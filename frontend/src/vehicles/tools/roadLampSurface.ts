@@ -11,9 +11,11 @@ export function fitTurnEdges(geometry: BufferGeometry) {
   const index = geometry.getIndex()!.array;
   const edges = new BufferAttribute(new Float32Array(p.count), 1);
   const widths = Array.from({ length: 4 }, () => ({ min: Infinity, max: -Infinity }));
+  const dedicated = [false, false, false, false];
   const pair = (i: number) => (p.getX(i) > 0 ? 0 : 1) + (roles.getX(i) === 4 ? 2 : 0);
   for (const i of index) {
     const role = roles.getX(i);
+    if (role === 6 || role === 7) dedicated[(p.getZ(i) > 0 ? 0 : 2) + role - 6] = true;
     if (role !== 1 && role !== 4) continue;
     const range = widths[pair(i)], x = Math.abs(p.getX(i));
     range.min = Math.min(range.min, x);
@@ -22,6 +24,7 @@ export function fitTurnEdges(geometry: BufferGeometry) {
   for (const i of index) {
     const role = roles.getX(i);
     if (role !== 1 && role !== 4) continue;
+    if (dedicated[pair(i)]) continue;
     const { min, max } = widths[pair(i)];
     if (max - min > .003) edges.setX(i, (Math.abs(p.getX(i)) - min) / (max - min));
   }
@@ -32,12 +35,15 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
   const ae86 = profile === lensProfiles.ae86;
   const brz = profile === lensProfiles.brz;
   const fitted = brz || profile === lensProfiles.camaro;
+  const gr = profile === lensProfiles.supra ? 0 :
+    profile instanceof BufferGeometry ? profile.userData.grLensOffset : undefined;
   return new ShaderMaterial({
     uniforms:{hinge:{value:new Vector3(...AE_HINGE)},redMask:{value:mask}},
     defines: { ...(profile instanceof BufferGeometry ? { MEASURED_COVER:1 } : {}),
       ...(mask ? { PROFILE_RED_MASK:1 } : {}), ...(ae86 ? { AE86_OPTICS:1 } : {}),
       ...(fitted ? { PROJECTOR_OPTICS:1 } : ae86 ? {} : { FITTED_LENSES:1 }),
-      ...(profile === lensProfiles.supra ? { SUPRA_PLATE:1 } : {}) },
+      ...(profile === lensProfiles.supra ? { SUPRA_PLATE:1 } : {}),
+      ...(typeof gr === "number" ? { GR_LENS_HEIGHT:gr.toFixed(3) } : {}) },
     transparent:true,depthWrite:false,side:DoubleSide,forceSinglePass:true,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3,toneMapped:false,
     vertexShader:`
@@ -109,6 +115,14 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         if(code==10.) lightColor=vec4(.89,.81,.63,night>.5 ? .49 : 0.);
         #ifdef FITTED_LENSES
           optic = vec4(lensLocal, code, night);
+          #ifdef GR_LENS_HEIGHT
+            // The factory bake splits the outer end off as a turn signal.
+            // Reunite it with the rest of the light guide on all three kits.
+            if (p.z < 0. && (code==4. || code==6. || code==7.)) {
+              optic=vec4(abs(p.x), p.y - GR_LENS_HEIGHT, 4., p.x>0. ? l : r);
+              lightColor=tail;
+            }
+          #endif
         #endif
         #ifdef PROJECTOR_OPTICS
           // Local metres, mirrored about the imported lamp centreline. Keep
@@ -157,9 +171,41 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         varying float masked;
       #endif
       ${ae86 ? ae86Optics : ""}
+      #ifdef GR_LENS_HEIGHT
+        float segment(vec2 p, vec2 a, vec2 b) {
+          vec2 axis=b-a;
+          return length(p-a-axis*clamp(dot(p-a,axis)/dot(axis,axis),0.,1.));
+        }
+        // Measured centre lines in metres. Leave the chrome, gaps and
+        // optical texture visible through the red polycarbonate.
+        vec4 grLight(vec2 p, float power, float signal) {
+          vec2 a=vec2(.513,.772), b=vec2(.669,.771), c=vec2(.692,.758);
+          vec2 d=vec2(.715,.706), e=vec2(.558,.731);
+          float inner=segment(p,vec2(.316,.769),vec2(.488,.771));
+          float edge=min(min(segment(p,a,b),segment(p,b,c)),segment(p,c,d));
+          edge=min(edge,min(segment(p,d,e),segment(p,e,a)));
+          float blur=clamp(length(fwidth(p)),.001,.014);
+          float dist=min(inner+.002,edge);
+          float tube=1.-smoothstep(.006,.009+blur,dist);
+          float glow=1.-smoothstep(.008,.025+blur,dist);
+          float turn=1.-smoothstep(.006,.009+blur,segment(p,vec2(.569,.752),vec2(.677,.739)));
+          if(signal>1.5 && turn>.01) return vec4(1.,.235,.005,.96*turn);
+          bool stop=power>.8;
+          float strength=stop ? .97 : .72;
+          return vec4(stop ? vec3(1.,.008,.003) : vec3(.69,.001,.004),
+            power>.01 ? strength*(.71*tube+.20*glow+.08) : 0.);
+        }
+      #endif
       void main(){
         vec4 lit=lightColor;
         #if defined(PROJECTOR_OPTICS) || defined(FITTED_LENSES)
+          #ifdef GR_LENS_HEIGHT
+            if (abs(optic.z-4.)<.5) {
+              gl_FragColor=grLight(optic.xy,lit.a,optic.w);
+              #include <colorspace_fragment>
+              return;
+            }
+          #endif
           #ifdef MEASURED_COVER
             // A turn-only input has no headlight/tail alpha. Draw its
             // segment first, leaving the inner brake and high stop alone.

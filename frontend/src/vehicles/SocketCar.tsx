@@ -1,4 +1,6 @@
 import { fitAdventureSurfaces } from "./tools/adventureSurfaces";
+import { fitCx30Surfaces } from "./tools/cx30Surfaces";
+import { fitCharger70Surfaces } from "./tools/charger70Surfaces";
 import { cleanRoadMarks } from "./tools/roadIdentity";
 import { fitMarussiaSurfaces } from './tools/marussiaSurfaces';
 import { usePatrolBar, steadyPatrolLights } from './tools/usePatrolBar';
@@ -40,6 +42,8 @@ export function SocketCar({ entityId, model }: { entityId: string; model: "enfor
   }, [rig, model]);
   useLayoutEffect(()=>fitMarussiaSurfaces(model,rig.root,rig.carriers),[rig,model]);
   useLayoutEffect(() => fitAdventureSurfaces(model, rig.root, rig.carriers), [rig, model]);
+  useLayoutEffect(() => fitCx30Surfaces(model, rig.root, rig.carriers), [rig, model]);
+  useLayoutEffect(() => fitCharger70Surfaces(model, rig.root, rig.carriers), [rig, model]);
   const patrol=usePatrolBar(rig.root,model);
   useVehicleVisualAlignment(model, entityId, visual, rig.carriers, false, 'body');
   useLiveAppearance(visual, model, entityId);

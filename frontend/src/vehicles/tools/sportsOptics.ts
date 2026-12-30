@@ -1,4 +1,5 @@
-import { DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial, type Material, type Mesh } from "three";
+import { grPane } from "./grSupraLamps.ts";
+import { DoubleSide, FrontSide, MeshPhysicalMaterial, MeshStandardMaterial, type Material, type Mesh } from "three";
 import { clearLamp } from "./fleetFinish.ts";
 
 const skyline = "rNissan_SkylineGTRR34F2_1999";
@@ -78,9 +79,25 @@ export function sportsOptic(model: string, mesh: Mesh, m: Material) {
   const g = mesh.geometry;
   const matches = (slot: string, vertices: number, indices: number) =>
     m.name === slot && g.getAttribute("position")?.count === vertices && g.index?.count === indices;
+  const pane = grPane(model, mesh);
+  if (pane?.[3] === 4) return grCover(m);
+  if (pane?.[3] === 5) return grReflectors(m);
+  if (pane?.[3] === 1) {
+    const cover = m.clone();
+    clearLamp(cover);
+    cover.userData.opticalCover = true;
+    return cover;
+  }
+  if (model === "review-miata-mx5-mx5" && matches("RLA_miata_brakelight", 622, 1644)) {
+    const part = insert(m, 0xffffff, .21, .32);
+    // The atlas has a neutral reverse bulb. The imported vertex colors
+    // tint it lime green and suppress the red and amber textures.
+    part.vertexColors = false;
+    return part;
+  }
   if (model === "supra") {
-    if (matches(supra + "LightG_Material1", 9267, 32544)) return insert(m, 0xffffff, .36, .29);
-    if (matches("red_glass.001", 468, 1878)) return coloredCover(m);
+    if (matches(supra + "LightG_Material1", 9267, 32544)) return grReflectors(m);
+    if (matches("red_glass.001", 468, 1878)) return grCover(m);
   } else if (model === "skyline34") {
     if (matches(skyline + "LightA_Material1", 2913, 7104)) return insert(m, 0x58616c, .46, .32);
     if (matches(skyline + "LightA_Material1.001", 415, 1284)) return insert(m, 0x97acbe, .64, .25);
@@ -99,4 +116,33 @@ export function sportsOptic(model: string, mesh: Mesh, m: Material) {
       return cover;
     }
   }
+}
+
+// The GR atlas shares its reflectors with the headlights and mirrors. Tint
+// only the rear buckets, leaving the original optical texture visible.
+function grReflectors(source: MeshStandardMaterial) {
+  const part = insert(source, 0xffffff, .36, .29);
+  part.customProgramCacheKey = () => "gr-reflectors";
+  part.onBeforeCompile = shader => {
+    shader.vertexShader = "varying vec3 grPoint;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>", "#include <begin_vertex>\n grPoint = vec3(abs(position.x), -position.z, position.y);");
+    shader.fragmentShader = "varying vec3 grPoint;\n" + shader.fragmentShader.replace(
+      "#include <lights_physical_fragment>", `
+        if (grPoint.z < -1.7 && grPoint.x > .28 && grPoint.x < .8 && grPoint.y > .58 && grPoint.y < .85) {
+          diffuseColor.rgb *= vec3(.72, .015, .024);
+          metalnessFactor = .22;
+          roughnessFactor = .32;
+        }
+        #include <lights_physical_fragment>`);
+  };
+  return part;
+}
+
+function grCover(source: MeshStandardMaterial) {
+  const cover = coloredCover(source);
+  cover.color.setHex(0x89030e);
+  cover.opacity = .52;
+  cover.roughness = .13;
+  cover.side = FrontSide;
+  return cover;
 }

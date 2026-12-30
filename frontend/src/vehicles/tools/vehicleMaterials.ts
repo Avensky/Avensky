@@ -1,5 +1,7 @@
 import { fitVehicleMirrors } from "./vehicleMirrors.ts";
 import { fitAdventureSurfaces } from "./adventureSurfaces.ts";
+import { fitCx30Surfaces } from "./cx30Surfaces.ts";
+import { fitCharger70Surfaces } from "./charger70Surfaces.ts";
 import { fitSupra98Surfaces } from "./supra98Surfaces.ts";
 import { cleanRoadMarks } from "./roadIdentity.ts";
 import { separateOpticalGlass } from "./sportsOptics.ts";
@@ -225,9 +227,13 @@ export function prepareVehicleVisual(scene: Group, model: string) {
   const releaseLenses=prepareLampLenses(root, model);
   const releaseSupra = model === "supra-1998" ? fitSupra98Surfaces(root) : undefined;
   const releaseAdventure = fitAdventureSurfaces(model, root);
+  const releaseCx30 = fitCx30Surfaces(model, root);
+  const releaseCharger70 = fitCharger70Surfaces(model, root);
   const releaseMirrors = fitVehicleMirrors(root, model);
   return { root, materials, glassMaterials, dispose: () => {
     releaseMirrors?.();
+    releaseCharger70?.();
+    releaseCx30?.();
     releaseAdventure?.();
     releaseSupra?.();
     releaseLenses();

@@ -1,3 +1,4 @@
+import { repairBadgeSockets } from "./badgeRepairs.ts";
 import { removeMiniMarks } from "./miniCoreMarks.ts";
 import { removeFortunerMarks } from "./fortunerCoreMarks.ts";
 import { removeLandCruiserMarks } from "./landCruiserMarks.ts";
@@ -52,6 +53,7 @@ export function roadMark(model: string, mesh: Mesh) {
 }
 
 const fittedTrim = new Map<string, (mesh: Mesh) => (() => void) | undefined>([
+  ["supra", mesh => repairBadgeSockets("supra", mesh)],
   ["camaro", removeCamaroEmblem], ["cx30", removeCx30Marks], ["fortuner", removeFortunerMarks],
   ["landcruiser", removeLandCruiserMarks], ["mini", removeMiniMarks], ["sierra", removeSierraMarks], ["skyline34", finishSkyline],
 ]);

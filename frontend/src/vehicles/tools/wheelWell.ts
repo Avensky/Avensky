@@ -35,6 +35,8 @@ const wells = new Map([
   ['ae86',['Plane012','Trim2.002']],
   ['camaro',['CHASSIS','chassis.001']],
   ['cx30',['bottom001','black']],
+  ['cx30Paint',['BODYWORK_MESH','body']],
+  ['cx30Seat',['console_air_intake001_12','interior_sixth']],
   ['cx30Duct',['console_air_intake001_2','interior_fourth']],
   ['fortuner',['BODYWORK_GEO_1','fortuner_chassis']],
   ['landcruiserCrown',['TRIM_GEO_4','landcruiser_met_plastic']],
@@ -77,6 +79,7 @@ const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 const archSlots = new Map([
   ['charger70', [...chargerLiners.keys()]], ['skyline34', [...skylineLiners.keys()]],
   ['mini', [...miniLiners.keys()]], ['supra', [...supraLiners.keys()]],
+  ['cx30', ['cx30','cx30Paint','cx30Seat','cx30Duct']],
   ['sierra', ['sierra', 'sierraTrim']], ['interceptor', ['interceptor', 'interceptorLip']],
   ['enforcer', ['enforcer', 'enforcerSill', 'enforcerLip']],
 ]);
@@ -101,9 +104,9 @@ export function fitWheelWells(root: Object3D, model: string, carriers?: readonly
     });
     return () => { for (const restore of restores) restore(); };
   }
-  if (model === 'landcruiser' || model === 'cx30') {
+  if (model === 'landcruiser') {
     const liner = fitWell(root, model);
-    const edge = fitWell(root, model === 'cx30' ? 'cx30Duct' : 'landcruiserCrown');
+    const edge = fitWell(root, 'landcruiserCrown');
     return () => { edge?.(); liner?.(); };
   }
   return fitWell(root, model);
@@ -120,7 +123,7 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
   const local=root.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
   const inverse=local.clone().invert();
   const original: BufferGeometry = mesh.geometry;
-  const shapeArch = miniLiners.has(model) || supraLiners.has(model) ||
+  const shapeArch = model.startsWith('cx30') || miniLiners.has(model) || supraLiners.has(model) ||
     model === 'chargerPaint' || model === 'chargerBase' || model === 'enforcerSill' || model === 'enforcerLip' ||
     skylineLiners.has(model) || model === 'interceptor' || model === 'interceptorLip';
   const share = shapeArch || model === 'sierraTrim' || model === 'ae86' || model === 'brz';
@@ -352,6 +355,15 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
         p.x-=side*.014;
         p.z-=.010;
       }
+    } else if ((model === 'cx30Seat' || model === 'cx30Duct') && p.z < 0) {
+      // Behind the rear doors the pale seat base and lining are proud
+      // of the inboard wall of the tub. Tuck them behind the liner.
+      const recess = clamp01(Math.min((.535 - Math.abs(p.z + 1.374)) / .12,
+        (.08 - p.y) / .13, (x - .54) / .10));
+      if (!recess) continue;
+      p.x -= side * .055 * recess;
+    } else if (model === 'cx30Seat') {
+      continue;
     } else if(model==='cx30Duct'){
       // Tuck the end of the under-dash duct behind the front tire shoulder.
       if(x<.695 || x>.73 || Math.abs(p.z-.932)>.004 || Math.abs(p.y+.237)>.015)continue;
@@ -363,14 +375,22 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
     } else if(model==='cx30' && Math.abs(x-.496)<.005 && Math.abs(p.z-1.245)<.24 && p.y>-.15 && p.y<-.09){
       // Recess the inboard mounting edge of the front liner at full air compression.
       p.y+=.022;
-    } else if(model==='cx30'){
+    } else if (model === 'cx30' || model === 'cx30Paint') {
+      if (model === 'cx30Paint' && p.z > 0) continue;
       const dz=p.z-(p.z>0?1.245:-1.374);
       if(x<.54 || Math.abs(dz)>.56 || p.y<-.55)continue;
       const dy=p.y+.51;
       const r=Math.hypot(dy,dz);
       if(r<.20 || r>.50)continue;
-      if(p.z<0) p.x-=side*.018*Math.max(0,1-Math.abs(x-.68)/.055);
-      const scale=Math.max(1,(.397+.11*Math.max(0,dy/r))/r);
+      if(p.z<0) p.x-=side*.011*Math.max(0,1-Math.abs(x-.68)/.055);
+      // Use the same rear lip profile on the door hem and plastic trim.
+      // The tub needs more clearance at the inside shoulder than at the
+      // sill. Ease outwards to retain thickness on the visible moulding.
+      const crown = Math.max(0,dy/r);
+      const inside = p.z < 0 ? clamp01((.855 - x) / .12) : 1;
+      const inner = Math.max(0,.397 + .11*crown - r);
+      const lip = .04 * crown * clamp01((.515 - r) / .09);
+      const scale = 1 + (inner * inside + lip * (1 - inside)) / r;
       p.z+=dz*(scale-1);
       p.y+=dy*(scale-1);
     } else if (model === 'sierraTrim') {
