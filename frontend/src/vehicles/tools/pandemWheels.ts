@@ -44,9 +44,11 @@ function fittings(root: Object3D) {
     // Correct the axle before spinning so the rim doesn't wobble at speed.
     const upright = new Matrix4().makeRotationZ(-Math.atan2(axis.y, axis.x));
     const radius = .277;
-    const fit = new Matrix4().makeScale((front ? .192 : .214) / .2772, radius / .3212, radius / .3212)
+    // The inside tire reaches 0.643 rad at full lock. Allow for the inner
+    // wheelhouse as well as the outer 864 mm flare when setting the offset.
+    const fit = new Matrix4().makeScale((front ? .182 : .214) / .2772, radius / .3212, radius / .3212)
       .multiply(upright).multiply(new Matrix4().makeTranslation(-center.x, -center.y, -center.z));
-    const target = new Vector3(side * (front ? .757 : .785), radius, front ? 1.215 : -1.223);
+    const target = new Vector3(side * (front ? .770 : .785), radius, front ? 1.215 : -1.223);
     result.push({ parts, fit, target, front, side });
   }
   return result;

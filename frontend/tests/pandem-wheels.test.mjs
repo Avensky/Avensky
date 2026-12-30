@@ -101,7 +101,7 @@ test("Pandem tires stay centered under steering and spin while calipers only ste
   steering.updateMatrixWorld(true);
   for (const [i, { definition, pivot, spin }] of hubs.entries()) {
     const front = i < 2, sign = i % 2 ? 1 : -1;
-    const center = new Vector3(sign * (front ? .757 : .785), .277, front ? 1.215 : -1.223);
+    const center = new Vector3(sign * (front ? .770 : .785), .277, front ? 1.215 : -1.223);
     assert.equal(definition.left, sign < 0);
     assert.equal(definition.steers, front);
     near(new Vector3(...definition.center), center);
@@ -109,10 +109,21 @@ test("Pandem tires stay centered under steering and spin while calipers only ste
     assert.equal(brake.parent, pivot);
     assert.equal(spin.children.length, 14);
     const box = tire.geometry.boundingBox.clone().applyMatrix4(tire.matrixWorld);
-    near(box.getSize(new Vector3()), new Vector3(front ? .192 : .214, .554, .554));
+    near(box.getSize(new Vector3()), new Vector3(front ? .182 : .214, .554, .554));
     near(box.getCenter(new Vector3()), center);
     const parked = brake.matrixWorld.clone();
-    pivot.rotation.y = front ? .43 : 0;
+    // Inside-wheel steering exceeds the rack angle at full lock.
+    const wheelbase = 2 * 1.2627, track = 1.5916, rack = .56;
+    const fullLock = .2 * rack + .8 * Math.atan(wheelbase / (wheelbase / Math.tan(rack) - track / 2));
+    if (front) {
+      const halfWidth = box.getSize(new Vector3()).x / 2;
+      const radius = box.getSize(new Vector3()).z / 2;
+      const offset = Math.abs(pivot.position.x);
+      assert.ok(offset + halfWidth < .864, "the stationary tire sits inside the flare");
+      assert.ok(offset - halfWidth * Math.cos(fullLock) - radius * Math.sin(fullLock) > .528,
+        "the inner tread clears the wheelhouse at full lock");
+    }
+    pivot.rotation.y = front ? sign * fullLock : 0;
     steering.updateMatrixWorld(true);
     const steered = brake.matrixWorld.clone();
     assert.equal(steered.equals(parked), !front);
