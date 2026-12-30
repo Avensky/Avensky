@@ -18,7 +18,7 @@ export function createPalmSigns(root:Object3D,signal:AbortSignal,invalidate=()=>
     loadStreet=streetKit, loadExterior=loadPalmSignModels, lettering=signLettering) {
   const unit=new BoxGeometry();
   const post=new CylinderGeometry(.5,.5,1,10).translate(0,.5,0);
-  const stop=new CylinderGeometry(.5/Math.cos(Math.PI/8),.5/Math.cos(Math.PI/8),1,8,Math.PI/8).rotateX(Math.PI/2);
+  const stop=new CylinderGeometry(.5/Math.cos(Math.PI/8),.5/Math.cos(Math.PI/8),1,8,1,false,Math.PI/8).rotateX(Math.PI/2);
   const hardware:Record<Kind,BufferGeometry>={board:unit,blade:unit,stop,post};
   const metal=new MeshStandardMaterial({color:0xbac4ca,roughness:.5,metalness:.34,side:DoubleSide});
   const sectors=new Map<string,{batches:Map<Kind,InstancedMesh>;text:ReturnType<typeof lettering>}>();

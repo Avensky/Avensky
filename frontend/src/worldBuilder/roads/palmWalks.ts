@@ -1,12 +1,14 @@
+import { joinPalmWalks, streetLinks } from "./sideStreetFit.ts";
 // World metres. Increasing X points east, decreasing Z faces the marsh.
 // Raised approaches descend onto flush curved landings at side streets.
 // Asphalt and pedestrian support share each sampled edge in both engines.
+import { streetStandards } from "./streetSection.ts";
 import { curbReturn } from "./curbReturn.ts";
 import { samplePalm } from "../../world/palmAvenue.ts";
 type Table=number[][];
 type West={deck:Table[];sections:Table;beach:Table;junctions:{x:number;half:number;north:number;south:number}[]};
-export const palmWalkWidth=2.15;
-const rise=.13, apron=2.1;
+export const palmWalkWidth=streetStandards.walk;
+const rise=streetStandards.rise, apron=2.1;
 const round=(v:number)=>Math.round(v*10000)/10000;
 
 export function buildPalmWalks(west:West,crossing:{stations:Table},loop:{rows:Table}) {
@@ -24,7 +26,7 @@ export function buildPalmWalks(west:West,crossing:{stations:Table},loop:{rows:Ta
     // The last 0.635 m west of the Saturn seam is almost collinear with
     // the next 2 m. Stop at that joint, before the bridge taper begins.
     const along=line[i+dir*(x===6515 ? 2 : 1)];
-    const corner=curbReturn(line[i],along,side,palmWalkWidth,14*.3048);
+    const corner=curbReturn(line[i],along,side,palmWalkWidth,streetStandards.radius);
     // Resample after rounding X so every tangent matches its straight run.
     const [u,h,v]=samplePalm(line,corner.arc[0][0]);
     corner.arc[0]=[u,h,v,u,h,v+d*palmWalkWidth].map(round);
@@ -88,5 +90,5 @@ export function buildPalmWalks(west:West,crossing:{stations:Table},loop:{rows:Ta
     const [,y,outer]=samplePalm([nose,seat],x);
     landing.unshift([x,y,samplePalm(road,x)[2]-palmWalkWidth,outer]);
   }
-  return {rows:rows.map(run=>run.map(row=>row.map(round))),corners};
+  return {rows:rows.map(run=>run.map(row=>row.map(round))),corners,side:joinPalmWalks(west,{corners},streetLinks(true))};
 }

@@ -8,7 +8,9 @@ import { palmStops } from "./palmStops.ts";
 import { avenueBrush, glyphs, guide } from "./palmAvenue.ts";
 import { gardenBrush } from "./palmGarden.ts";
 import { westSection } from "./palmWestSurface.ts";
-import { westBayWidth, westHalfWidth, westShift } from "../worldBuilder/roads/palmWest.ts";
+import { palmSection, streetStandards } from "../worldBuilder/roads/streetSection.ts";
+import { curbParking } from "../worldBuilder/roads/curbParking.ts";
+import { palmTurn, westBayWidth, westHalfWidth, westShift } from "../worldBuilder/roads/palmWest.ts";
 
 type P=number[];
 type Brush=ReturnType<typeof avenueBrush>;
@@ -64,18 +66,26 @@ function markings(g:Brush) {
     }
     for(const d of [-1,1]) {
       const shift=(r:P)=>d<0?westShift(r[0]):0;
-      const lane=(r:P,k:number)=>r[2]+d*(3.3+shift(r)+3.55*k);
+      const lane=(r:P,k:number)=>r[2]+d*(palmSection.edge(k)+shift(r));
       const mouth=cross && (d>0?cross.south:cross.north);
       // Keep the westbound bike lane against the outer curb through the
       // Strand taper. The inside travel lane peels off toward the beach.
-      const cycle=(r:P)=>d<0 && r[0]<4400?r[3]+3.65:lane(r,2)+d*3.55*ramp(r[0]);
+      const cycle=(r:P)=>d<0 && r[0]<4400?r[3]+palmSection.shoulder:lane(r,2)+d*palmSection.laneWidth*ramp(r[0]);
       const split=d>0 && fork;
       if(!mouth && !split) {
-        const outside=(r:P)=>d<0 && r[0]>=4400?r[2]-shift(r)-westHalfWidth+.42:edge(r,d)-d*.42;
+        const turn=d>0 && m>=palmTurn.start && m<palmTurn.lip;
+        const outside=(r:P)=>d<0 && r[0]>=4400 ? r[2]-shift(r)-palmSection.bikeOutside :
+          turn ? r[2]+palmSection.bikeOutside : edge(r,d)-d*.42;
+        // Cross the bicycle lane once, where the right-turn lane opens.
+        if(turn) {
+          band(white,a[4]-.29,b[4]-.29,.12);
+          if(m<palmTurn.full && x%4===0)
+            band(green,cycle(a)+1.53,cycle(b)+1.53,streetStandards.bike,.047);
+        }
         band(white,outside(a),outside(b),.11);
         band(white,cycle(a),cycle(b),.14);
-        band(white,cycle(a)+d*.55,cycle(b)+d*.55,.095);
-      } else if(x%4===0) band(green,cycle(a)+d*1.42,cycle(b)+d*1.42,1.8,.047);
+        band(white,cycle(a)+d*palmSection.buffer,cycle(b)+d*palmSection.buffer,.095);
+      } else if(x%4===0) band(green,cycle(a)+d*1.42,cycle(b)+d*1.42,streetStandards.bike,.047);
       if(cross || fork) continue;
       if(x%10<3) {
         band(white,lane(a,1),lane(b,1),.135);
@@ -88,6 +98,13 @@ function markings(g:Brush) {
       const yellowLine=(r:P)=>palmDivider(r[0],r[2],d)+d*.12;
       band(yellow,yellowLine(a),yellowLine(b),.135);
     }
+  }
+  // Eastbound right-only arrows follow the installed crossfall.
+  for(const x of [5883,5910]) {
+    const p=(a:number,b:number)=>point(x+a,westSection(x+a)[2]+westHalfWidth+1.65+b,.052);
+    g.quad(white,p(-2,-.48),p(-2,-.17),p(1,-.17),p(1,-.48));
+    g.quad(white,p(.69,-.17),p(.69,.24),p(1,.24),p(1,-.17));
+    g.tri(white,p(.15,.24),p(.845,1.11),p(1.54,.24));
   }
   for(let i=1;i<west.beach.length;i++) {
     const a=west.beach[i-1],b=west.beach[i];
@@ -134,22 +151,40 @@ function markings(g:Brush) {
       const p=(s:number,d:number)=>point(stop+dir*s,c+dir*d,.049);
       g.quad(white,p(-.36,.4),p(-.36,14),p(0,14),p(0,.4));
       for(let k=-15;k<=15;k++) g.quad(white,p(1,k),p(1,k+.46),p(3.75,k+.46),p(3.75,k));
+      if(name==="16th" && dir===1) {
+        const outside=westHalfWidth+palmSection.laneWidth;
+        g.quad(white,p(-.36,westHalfWidth),p(-.36,outside),p(0,outside),p(0,westHalfWidth));
+        for(let k=16;k<=20;k++) g.quad(white,p(1,k),p(1,k+.46),p(3.75,k+.46),p(3.75,k));
+      }
     }
   }
 }
 
+// Test complete bays on the installed eight-metre parking grid.
+export function palmParkingBays() {
+  const reserved:[number,number][]=[
+    ...junctions.map(({x,half}):[number,number]=>[x-half-8,x+half+8]),
+    ...[...palmStops.bus.west,...palmStops.loading.west].map(({x}):[number,number]=>[x-11,x+11]),
+  ];
+  const full=(x:number)=>{
+    const [,,centre,curb]=westSection(x);
+    return centre-westShift(x)-westHalfWidth-curb>=westBayWidth-.05;
+  };
+  const sites=[];
+  for(let x=4568;x+8<=6486;x+=8) {
+    if(!full(x) || !full(x+8) || reserved.some(([a,b])=>a<x+8 && b>x)) continue;
+    const [bay]=curbParking(palmSection.side(-1).mode,1,westHalfWidth,x,x+8,reserved);
+    if(bay) sites.push({start:x,end:x+8,station:bay.z});
+  }
+  return sites;
+}
 function westParking(g:Brush) {
-  const stops=[...palmStops.bus.west,...palmStops.loading.west];
   const mark=(x:number,t:number)=>{
     const row=westSection(x);
     return at(row,row[3]+t,.044);
   };
-  // Short T marks, clear of crossings and the signed 18 m curb zones.
-  // No stalls on the reduced shoulder or on the Saturn flare.
-  for(let x=4568;x<6486;x+=8) {
-    if(junctions.some(j=>Math.abs(x-j.x)<j.half+8) || stops.some(s=>Math.abs(x-s.x)<11)) continue;
-    const [,,centre,curb]=westSection(x);
-    if(centre-westShift(x)-westHalfWidth-curb<westBayWidth-.05) continue;
+  const ends=new Set(palmParkingBays().flatMap(({start,end})=>[start,end]));
+  for(const x of ends) {
     const t=westBayWidth-.16;
     g.quad(3,mark(x-.055,.24),mark(x-.055,t),mark(x+.055,t),mark(x+.055,.24));
     g.quad(3,mark(x-.55,t),mark(x-.55,t+.11),mark(x+.55,t+.11),mark(x+.55,t));

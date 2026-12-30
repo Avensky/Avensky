@@ -40,7 +40,7 @@ test("existing source-node aliases keep both contexts and composite display lift
   assert.equal(audit.counts.sharedWorkshopItems, 19);
   assert.equal(audit.counts.sharedInteriorFurnitureItems, 16);
   assert.equal(audit.counts.restrictedInteriorFurnitureItems, 6);
-  assert.equal(audit.counts.entries, 883);
+  assert.equal(audit.counts.entries, 893);
   for (const id of ["circle-meter-main", "circle-meter-side", "circle-yield-2", "circle-yield-3"]) {
     assert.equal(appItem(id)?.bindings[0].context, "world-layout", id);
   }

@@ -1,9 +1,12 @@
 import { approachPlan } from "../worldBuilder/roads/approachPlan.ts";
+import { joinPalmWalks, streetLinks, streetEdgeProfile, streetOpening } from "../worldBuilder/roads/sideStreetFit.ts";
+import { streetStandards } from "../worldBuilder/roads/streetSection.ts";
+import west from "../../../avenlab-server/src/world/palmWest.json" with { type:"json" };
+import walks from "../../../avenlab-server/src/world/palmWalks.json" with { type:"json" };
 import { stopAssembly } from "./roadSigns.ts";
 import plan from "../../../avenlab-server/src/world/palmStreets.json" with { type:"json" };
 import { avenueBrush, samplePalm } from "./palmAvenue.ts";
 import { gardenBrush } from "./palmGarden.ts";
-import { bajaMouths } from "./bajaTrail.ts";
 
 type Row = number[];
 type Street = typeof plan.roads[number];
@@ -13,7 +16,7 @@ type Garden = ReturnType<typeof gardenBrush>;
 
 // Keep each cross-section in station/offset coordinates. The positive
 // offset points east on a street and south on a connecting avenue.
-function build(g:Brush, garden:Garden, street:Street, east:boolean, trail=false) {
+function build(g:Brush, garden:Garden, street:Street, east:boolean, curb=street) {
   const {name,rows,lanes,openings}=street;
   const first=rows[0][0], last=rows[rows.length-1][0];
   const at=([s,c,y]:Row,d:number,h:number):Point=>east?[s,y+h,c+d]:[c+d,y+h,s];
@@ -28,12 +31,8 @@ function build(g:Brush, garden:Garden, street:Street, east:boolean, trail=false)
     g.box(l,x,y,z,east?length:w,h,east?w:length);
   const stripe=(l:number,a:Row,b:Row,x:number,u:number,w:number,h=.037)=>
     span(l,surface(a,x-w/2,h),surface(a,x+w/2,h),surface(b,u+w/2,h),surface(b,u-w/2,h));
-  const divider=(r:Row,d:number)=>{
-    if(lanes!==4) return 0;
-    // The outside lanes taper out independently beyond Southland Plaza.
-    const t=east?(r[0]-5335)/260:(r[0]-(d<0?14352:14393))/49;
-    return Math.max(0,Math.min(1,t));
-  };
+  const edges=[streetEdgeProfile(street,east,-1),streetEdgeProfile(street,east,1)];
+  const fit=(r:Row,d:number)=>edges[d<0?0:1](r);
   for(let i=1;i<rows.length;i++) {
     const a=rows[i-1],b=rows[i],m=(a[0]+b[0])*.5;
     const mouth=openings.find(([s,w])=>Math.abs(m-s)<w);
@@ -42,26 +41,26 @@ function build(g:Brush, garden:Garden, street:Street, east:boolean, trail=false)
       const lo=(r:Row)=>surface(r,d<0?-r[3]:0,0),hi=(r:Row)=>surface(r,d>0?r[3]:0,0);
       span(2,lo(a),hi(a),hi(b),lo(b));
       span(5,edge(a,d,0,-.09),edge(a,d,5,-.38),edge(b,d,5,-.38),edge(b,d,0,-.09));
-      // Both driveway lips align with existing Donax rows. Preserve the
-      // north curb, street markings and seeded lamp and tree placement.
-      const open=mouth?.[d<0?2:3] || (trail && name==="Donax" && d>0 && bajaMouths.some(([l,r])=>m>l && m<r));
+      const open=streetOpening(curb,m,d);
+      const left=fit(a,d), right=fit(b,d);
+      const dedicated=left.separate && right.separate;
       if(!open) {
-        const curb=(r:Row,k:number,h=.115)=>edge(r,d,k,h);
-        span(7,curb(a,0),curb(a,1.94),curb(b,1.94),curb(b,0));
-        g.quad(7,curb(a,0,-.13),curb(b,0,-.13),curb(b,0),curb(a,0));
-        g.quad(7,curb(a,1.94),curb(b,1.94),curb(b,1.94,-.24),curb(a,1.94,-.24));
-        stripe(3,a,b,d*(a[3]-.3),d*(b[3]-.3),.12);
-      }
-      const limit=(r:Row)=>d*(r[3]-Math.min(2.18,r[3]-3.55-3.3*divider(r,d)));
-      if(!mouth && (lanes!==2 || name==="13th")) {
-        stripe(3,a,b,limit(a),limit(b),.145);
-        if(!east && lanes===4 && m>14434 && m<14498) stripe(18,a,b,d*(a[3]-1.21),d*(b[3]-1.21),1.57);
+        stripe(3,a,b,d*left.outside,d*right.outside,.12);
+        if(dedicated) {
+          stripe(3,a,b,d*left.travel,d*right.travel,.125);
+          if(Math.min(left.margin,right.margin)>.17)
+            stripe(3,a,b,d*(left.travel+left.margin),d*(right.travel+right.margin),.095);
+          if(!east && lanes===4 && m>14434 && m<14498)
+            stripe(18,a,b,d*left.cycle,d*right.cycle,streetStandards.bike-.16,.032);
+        } else if(left.separate!==right.separate) {
+          // Merge the cycle lane into the shoulder before the road narrows.
+          stripe(3,a,b,d*(left.separate?left.travel:left.outside),d*(right.separate?right.travel:right.outside),.12);
+        }
       }
       if(!mouth) {
-        const yellow=(r:Row)=>lanes===3?1.79:.15+divider(r,d)*(east?.18:.48);
-        stripe(4,a,b,d*yellow(a),d*yellow(b),.14);
+        stripe(4,a,b,d*left.yellow,d*right.yellow,.14);
         if(!east && lanes===4 && d<0)
-          stripe(10,a,b,0,0,Math.max(.04,2*Math.min(yellow(a),yellow(b))-.24),.055);
+          stripe(10,a,b,0,0,Math.max(.04,2*Math.min(left.yellow,right.yellow)-.24),.055);
       }
       if(lanes===2 && !mouth) continue;
       // Clip dashes at section boundaries, keeping their phase in world metres.
@@ -71,24 +70,56 @@ function build(g:Brush, garden:Garden, street:Street, east:boolean, trail=false)
         if(u<=x) continue;
         const p=samplePalm([a,b],x),q=samplePalm([a,b],u);
         if(mouth) {
-          if(open && lanes!==2) stripe(18,p,q,d*(p[3]-1.2),d*(q[3]-1.2),1.55);
+          if(open && dedicated)
+            stripe(18,p,q,d*fit(p,d).cycle,d*fit(q,d).cycle,streetStandards.bike-.16,.047);
         } else if(lanes===3) stripe(4,p,q,d*1.49,d*1.49,.13);
-        else if(divider(q,d)>.04) {
-          const offset=(r:Row)=>limit(r)-d*3.4*divider(r,d);
-          stripe(3,p,q,offset(p),offset(q),.14);
+        else if(fit(q,d).extra>.04) {
+          stripe(3,p,q,d*fit(p,d).split,d*fit(q,d).split,.14);
         }
       }
     }
   }
 
+  // White cycle stencils on the measured crown. Add double chevrons in
+  // shared lanes and keep symbols outside crossings, driveways and flares.
+  for(let s=first+31;s<last-14;s+=64) {
+    for(const d of [-1,1]) {
+      if(curb.openings.some(([mid,w])=>Math.abs(mid-s)<w+10)) continue;
+      const r=samplePalm(rows,s), f=fit(r,d), dir=east?d:-d;
+      if(f.extra>0 && f.extra<1) continue;
+      const cycle=f.separate;
+      const offset=cycle?f.cycle:((f.extra?f.split:f.yellow)+f.outside)/2;
+      const point=(u:number,v:number)=>surface(samplePalm(rows,s+dir*v),d*(offset+u),.055);
+      const stroke=(x:number,y:number,u:number,v:number)=>{
+        const n=.046/Math.hypot(u-x,v-y),dx=n*(y-v),dy=n*(u-x);
+        span(3,point(x-dx,y-dy),point(x+dx,y+dy),point(u+dx,v+dy),point(u-dx,v-dy));
+      };
+      for(const side of [-1,1]) {
+        for(let i=0;i<10;i++) {
+          const a=i*Math.PI/5,b=(i+1)*Math.PI/5;
+          stroke(side*.37+.21*Math.cos(a),-.21+.21*Math.sin(a),side*.37+.21*Math.cos(b),-.21+.21*Math.sin(b));
+        }
+        if(!cycle) for(const v of [1.04,1.56]) stroke(side*.53,v,0,v+.34);
+      }
+      stroke(-.37,-.21,-.14,.15);
+      stroke(-.37,-.21,0,-.21);
+      stroke(0,-.21,-.18,.28);
+      stroke(-.28,.28,-.09,.28);
+      stroke(-.14,.15,.21,.15);
+      stroke(0,-.21,.21,.15);
+      stroke(.37,-.21,.14,.38);
+      stroke(.14,.38,.33,.38);
+    }
+  }
   function signal(s:number,d:number,sign:string) {
     const arm=samplePalm(rows,s),side=d*(east?1:-1),w=arm[3];
     const base=edge(arm,side,.75,-.45);
     g.post(8,...base,.134,7.54);
     box(8,at(arm,side*(w+.75)/2,6.77),.17,.16,w+.75);
-    const count=divider(arm,side)>.75?2:1;
+    const f=fit(arm,side),count=f.extra>.75?2:1;
+    const width=((f.separate?f.travel:f.outside)-f.yellow)/count;
     for(let j=0;j<count;j++) {
-      const u=side*(count===1?w*.43:2.32+3.48*j);
+      const u=side*(f.yellow+(j+.5)*width);
       box(16,at(arm,u,5.32),.14,1.44,.73);
       const point=(along:number,offset:number,h:number):Point=>{
         const p=at(arm,u+offset,h);
@@ -155,16 +186,38 @@ function donaxStop(g:Brush) {
     };
     g.quad(3,point(0,false),point(.4,false),point(.4,true),point(0,true));
     const [s,c,y,w,fall]=samplePalm(street.rows,station+side*.3);
-    const curb=c+d*(w+.61),h=y-w*fall+.115;
+    const curb=c+d*(w+.61),h=y-w*fall;
     if(main) stopAssembly(g.sign,[s,h,curb],side*Math.PI/2,"11TH ST","DONAX AVE");
     else stopAssembly(g.sign,[curb,h,s],side>0?0:Math.PI,"DONAX AVE","11TH ST");
   }
 }
 
+export const palmStreetWalks=(links:Street[])=>joinPalmWalks(west,walks,links);
+
 export function palmStreets(trail=false) {
   const g=avenueBrush(),garden=gardenBrush(131675,true);
   for(const r of plan.roads) build(g,garden,r,false);
-  for(const r of plan.links) build(g,garden,r,true,trail);
+  const links=streetLinks(trail);
+  links.forEach((curb,i)=>build(g,garden,plan.links[i],true,curb));
+  const {runs,corners}=trail?walks.side:palmStreetWalks(links);
+  function walk(run:Row[],origin?:Row) {
+    const low=([x,y,z]:Row)=>[x,y-.51,z];
+    for(let i=1;i<run.length;i++) {
+      const a=run[i-1].slice(0,3),b=run[i].slice(0,3),c=run[i-1].slice(3),d=run[i].slice(3);
+      const up=(c[2]-a[2])*(d[0]-a[0])>(c[0]-a[0])*(d[2]-a[2]);
+      if(up) g.quad(7,a,c,d,b);
+      else g.quad(7,a,b,d,c);
+      g.quad(7,c,d,low(d),low(c));
+      if(origin) {
+        // Flush pedestrian apron on the existing shoulder. Do not add
+        // unbacked asphalt or change the installed driveable road edge.
+        if(up) g.tri(7,origin,a,b);
+        else g.tri(7,origin,b,a);
+      } else g.quad(7,a,b,low(b),low(a));
+    }
+  }
+  for(const run of runs) walk(run);
+  for(const corner of corners) walk(corner.arc,corner.origin);
   donaxStop(g);
   return [...g.finish(),...garden.finish()];
 }

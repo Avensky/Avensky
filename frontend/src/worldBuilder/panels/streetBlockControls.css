@@ -1,0 +1,33 @@
+.ww-street-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  font-size: .85rem;
+}
+.ww-street-controls .ww-route-curves { row-gap: 10px; }
+.ww-street-controls .ww-street-lanes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.ww-street-controls .ww-street-lanes span { grid-column: 1 / -1; }
+.ww-street-controls .ww-street-lanes .ww-button { padding: 4px; }
+.ww-street-controls .ww-button[aria-pressed="true"] { color: var(--app-accent); border-color: currentColor; }
+.ww-street-controls select:disabled { opacity: .55; }
+.ww-street-controls summary {
+  cursor: pointer;
+  line-height: 44px;
+  color: var(--app-muted);
+}
+.ww-street-controls summary:focus-visible { outline: 2px solid var(--app-accent); }
+.ww-street-controls textarea { font: .8rem/1.4 monospace; }
+@media (min-height: 560px) and (orientation: landscape), (min-height: 760px) and (orientation: portrait) {
+  .ww-scene-kit[data-street="true"] > .ww-primary {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+  }
+  .ww-scene-kit[data-street="true"] :is(input, select, summary, textarea, .ww-button) {
+    scroll-margin-bottom: 52px;
+  }
+}

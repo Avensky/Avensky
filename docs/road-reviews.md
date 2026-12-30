@@ -302,3 +302,34 @@ provides blades and poles. Exterior Props supplies Highway Board panels,
 octagons and the standard roadway lamp. The camera and Free Drive use
 the same sector data. If the private meshes are unavailable, sign faces
 remain legible on plain hardware. A fallback does not verify a pack.
+
+### Streets & blocks
+
+In **Build → Streets & blocks**, pick a preset or set 2, 4, 6 or 8 total
+through lanes. Choose the parking on each curb, two bicycle lanes if
+wanted and an optional 7 m driveway or 18 m bus gap in each parking row.
+Left is local negative X before rotation. Set 1–6 blocks and 40–180 m of
+straight pavement per block. T and four-way junctions add their own length.
+Choose the position and angle, preview the full group and place it as one
+edit. If an obstacle, socket mismatch or layout limit prevents placement,
+adjust the plan before applying. The tool keeps the last valid settings
+on this device. Street junctions in the same selector also contains the
+seven landscaped roundabouts.
+
+The offline generator accepts the JSON shown under **Recipe for offline use**.
+Use an array of recipes for multiple city streets. Run
+`node frontend/build-palm-blocks.mjs --streets recipes.json street-output`
+with a new output directory. Each file contains the recipe, local editable
+pieces, parking count and directed lane connections. The output has no world
+identity. Use the normal site preview to check location, grade and capacity.
+
+The installed Palm section uses the same six-lane, bicycle and parking
+dimensions. Its curbs follow the existing surveyed or estimated grades.
+The eastbound right-turn bay at 16th is a gameplay addition. The cycle
+strip continues straight across the turn and the south sidewalk follows
+the widened deck. Use the [16th Street camera](https://staging.avensky.com/?ib-loop-check#palm-turn16)
+to check the transition. The connecting streets preserve their asymmetric
+widths and use shared-lane markings where a 1.8 m bicycle lane would
+narrow a traffic lane below 3.25 m. Both Donax trail mouths stay open.
+Regenerate with `node frontend/build-palm-blocks.mjs avenlab-server/src/world`
+and verify with `node frontend/build-palm-blocks.mjs --check`.

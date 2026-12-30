@@ -9,6 +9,13 @@ struct Walks {
     // X, surface elevation, north and south edges. One run per opening pair.
     rows: Vec<Vec<[f32; 4]>>,
     corners: Vec<Corner>,
+    side: SideWalks,
+}
+
+#[derive(Deserialize)]
+struct SideWalks {
+    runs: Vec<Vec<[f32; 6]>>,
+    corners: Vec<Corner>,
 }
 
 #[derive(Deserialize)]
@@ -55,6 +62,9 @@ impl Access {
         }
         if walks.rows.is_empty()
             || walks.corners.is_empty()
+            || walks.side.runs.is_empty()
+            || walks.side.runs.iter().any(|run| run.len() < 2)
+            || walks.side.corners.iter().any(|corner| corner.arc.len() < 2)
             || walks.corners.iter().any(|corner| corner.arc.len() < 2)
             || walks.rows.iter().any(|run| {
                 run.len() < 2
@@ -139,6 +149,21 @@ impl Access {
         for run in self.walks.rows {
             ribbon(&mut deck, &run, |[x, y, n, s]| [[x, y, n], [x, y, s]]);
         }
+        // The connector walks and the two Donax driveway gaps use the
+        // same diagonal and graded edge pairs as the active street mesh.
+        for run in &self.walks.side.runs {
+            ribbon(&mut deck, run, |[x, y, z, a, b, c]| [[x, y, z], [a, b, c]]);
+        }
+        for corner in self.walks.side.corners {
+            ribbon(&mut deck, &corner.arc, |[x, y, z, a, b, c]| {
+                [[x, y, z], [a, b, c]]
+            });
+            for pair in corner.arc.windows(2) {
+                let [x, y, z, ..] = pair[0];
+                let [a, b, c, ..] = pair[1];
+                deck.push([corner.origin, [x, y, z], [a, b, c]]);
+            }
+        }
         for bed in self.medians.beds {
             ribbon(&mut soil, &bed, |[x, a, n, b, s]| [[x, a, n], [x, b, s]]);
         }
@@ -215,6 +240,20 @@ fn regional_palm_walks_page_across_the_seam_without_granting_road_access() {
             assert!(access.bank(point[0], 25., point[2]) < point[1] - 0.3);
             probes.push((point, tag));
         }
+    }
+    assert_eq!(access.walks.side.corners.len(), 29);
+    for run in access
+        .walks
+        .side
+        .runs
+        .iter()
+        .chain(access.walks.side.corners.iter().map(|c| &c.arc))
+    {
+        let k = run.len() / 2;
+        let [x, y, z, u, h, v] = run[k - 1];
+        let [_, _, _, a, b, c] = run[k];
+        let point = [(x + u + a) / 3., (y + h + b) / 3., (z + v + c) / 3.];
+        probes.push((point, Surface::Firm as u128));
     }
     // The beach and Strand strips must share both corners of their last
     // panel with the corresponding walk, including its curb elevation.

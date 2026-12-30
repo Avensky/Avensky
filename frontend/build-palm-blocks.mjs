@@ -9,23 +9,47 @@ import { buildPalmRainbow } from "./src/worldBuilder/roads/palmRainbow.ts";
 import { buildPalmWalks } from "./src/worldBuilder/roads/palmWalks.ts";
 import { buildPalmWest } from "./src/worldBuilder/roads/palmWest.ts";
 import crossing from "../avenlab-server/src/world/palmCrossing.json" with {type:"json"};
-import west from "../avenlab-server/src/world/palmWest.json" with {type:"json"};
 import loop from "../avenlab-server/src/world/palmLoop.json" with {type:"json"};
 
 const arg=process.argv[2]??"--check";
-const check=arg==="--check";
-const folder=check?fileURLToPath(new URL("../avenlab-server/src/world/",import.meta.url)):resolve(arg);
-assert.deepEqual(buildPalmWest(crossing.stations[0]),west,"Rebuild the Palm junctions before baking their curbs");
-const blocks={
-  palmMedians:buildPalmMedians(),
-  palmWalks:buildPalmWalks(west,crossing,loop),
-  palmRainbow:buildPalmRainbow(),
-};
-if(!check) await mkdir(folder,{recursive:true});
-for(const [name,data] of Object.entries(blocks)) {
-  const file=resolve(folder,name+".json");
-  if(check) assert.deepEqual(JSON.parse(await readFile(file,"utf8")),data,"Stale street geometry in "+name);
-  else await writeFile(file,JSON.stringify(data)+"\n");
+// Read a single editor recipe or a list. Export reusable pieces and
+// traffic paths in block-local coordinates, never another playable map.
+if(arg==="--streets") {
+  if(!process.argv[3] || !process.argv[4]) throw Error("Supply a street recipe JSON file and a new output directory");
+  const {buildStreetBlock}=await import("./src/worldBuilder/generation/streetBlock.ts");
+  const {buildDrivingMap}=await import("./src/navigation/lanes/drivingLanes.ts");
+  const input=JSON.parse(await readFile(process.argv[3],"utf8"));
+  const list=Array.isArray(input)?input:[input];
+  if(!list.length || list.length>100) throw Error("Choose 1–100 street recipes");
+  const dir=resolve(process.argv[4]);
+  for(const recipe of list)buildStreetBlock(recipe);
+  await mkdir(dir);
+  for(const [index,recipe] of list.entries()) {
+    const {name,width,length,spaces,objects}=buildStreetBlock(recipe);
+    const {lanes,junctions}=buildDrivingMap(objects);
+    const data={name,recipe,width,length,spaces,objects,lanes,junctions};
+    await writeFile(resolve(dir,"street-"+String(index+1).padStart(3,"0")+".json"),JSON.stringify(data)+"\n",{flag:"wx"});
+    console.log(index+1,name,spaces,"parking spaces",lanes.length,"directed lane segments");
+  }
+} else {
+  const check=arg==="--check";
+  const folder=check?fileURLToPath(new URL("../avenlab-server/src/world/",import.meta.url)):resolve(arg);
+  const west=buildPalmWest(crossing.stations[0]);
+  const blocks={
+    palmWest:west,
+    palmMedians:buildPalmMedians(),
+    palmWalks:buildPalmWalks(west,crossing,loop),
+    palmRainbow:buildPalmRainbow(),
+  };
+  if(!check) await mkdir(folder,{recursive:true});
+  for(const [name,data] of Object.entries(blocks)) {
+    const file=resolve(folder,name+".json");
+    if(check) assert.deepEqual(JSON.parse(await readFile(file,"utf8")),data,"Stale street geometry in "+name);
+    else {
+      const json=JSON.stringify(data);
+      await writeFile(file,(name==="palmWest"?json.replace(/([}\]]),(?=[{\[])/g,"$1,\n"):json)+"\n");
+    }
+  }
+  console.log(check?"Verified":"Built",west.junctions.length,"junctions,",blocks.palmMedians.beds.length,
+    "islands and",blocks.palmWalks.rows.length,"walks plus Rainbow and the beach branch");
 }
-console.log(check?"Verified":"Built",west.junctions.length,"junctions,",blocks.palmMedians.beds.length,
-  "islands and",blocks.palmWalks.rows.length,"walks plus Rainbow and the beach branch");

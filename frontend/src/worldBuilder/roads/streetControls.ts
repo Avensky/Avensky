@@ -54,7 +54,7 @@ export function streetControls(item:LayoutObject):StreetControl[] {
     return profile.arms.flatMap(([dx,dz]):StreetControl[]=>{
       const rule=armRegulation(profile.control,[dx,dz]);
       if(rule==="through")return [];
-      const sign=controlFixture([dx,dz],profile.width,profile.piece.size[2],rule,profile.shoulder);
+      const sign=controlFixture([dx,dz],profile.width,profile.piece.size[2],rule,profile.shoulder,profile.laneWidth);
       const top=profile.pavement+(profile.control==="signal"?(profile.lanes>2?5.71:5.39):2.2);
       const at=item.piece===scenicJunction?scenicStop:profile.piece.size[2]/2-1.35;
       const shift=profile.median/2+profile.laneWidth*profile.lanes/4;
