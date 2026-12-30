@@ -3,7 +3,11 @@ import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import test from "node:test";
 import { compileFunction } from "node:vm";
+import { PerspectiveCamera, Vector3 } from "three";
+import crossing from "../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
+import cycle from "../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
 import { palmVistas } from "../src/game/qa/palmVistas.ts";
+import { samplePalm } from "../src/world/palmAvenue.ts";
 import { sectorsNear } from "../src/world/regionalSurface.ts";
 import { onPalmDeck } from "../src/world/palmCrossing.ts";
 import { onPalmMain } from "../src/world/palmMainSurface.ts";
@@ -22,6 +26,48 @@ const roads = new Map([
   ["palm-crossing", onPalmDeck], ["palm-main", onPalmMain],
   ["palm-streets", onPalmStreet], ["palm-west", onPalmWest],
 ]);
+
+test("The eastbound cameras frame the split, yield and full bike crossing at road level", () => {
+  // Match the staging canvas. A view can have the right sector loaded and
+  // still crop the outer lane or look down from the higher flyover.
+  function frame(mode) {
+    const {eye,aim,fov}=palmVistas[mode];
+    const lens=new PerspectiveCamera(fov,16/9,.18,3800);
+    lens.position.fromArray(eye);
+    lens.lookAt(...aim);
+    lens.updateMatrixWorld();
+    return (x,y,z)=>{
+      const p=new Vector3(x,y,z).project(lens);
+      assert.ok(Math.abs(p.x)<.96 && Math.abs(p.y)<.96 && Math.abs(p.z)<1,
+        mode+" crops "+[x,y,z]);
+    };
+  }
+  for(const mode of ["split","ramp"]) {
+    const show=frame(mode), [x,y,,,s,,ms]=samplePalm(crossing.stations,6749);
+    show(x,y+8.35,ms);
+    show(x,y+8.35,s);
+    show(...samplePalm(cycle.route,6760));
+  }
+  for(const mode of ["slip","yield","bank","south"]) {
+    const [x,y,z]=palmVistas[mode].eye;
+    const [,h,c]=samplePalm(mode==="south"?crossing.lowJoin:crossing.low,x);
+    assert.ok(Math.abs(z-c)<.15 && y-h>2 && y-h<2.6,mode);
+  }
+  const [start,end]=cycle.crossing;
+  for(const mode of ["yield","cycle"]) {
+    const show=frame(mode);
+    show(...samplePalm(crossing.low,start-5));
+    for(const [x,y,z] of cycle.route) if(x>=start && x<=end) {
+      show(x,y,z-1.5);
+      show(x,y,z+1.5);
+    }
+  }
+  const side=frame("bank");
+  for(const x of [6860,6900]) {
+    const [,y,z,w]=samplePalm(crossing.flyover,x);
+    side(x,y,z+w);
+  }
+});
 
 test("Every fixed Palm camera waits for its own road and signed sector, including after eviction", () => {
   for (const [mode,{focus:[x,z]}] of Object.entries(palmVistas)) {

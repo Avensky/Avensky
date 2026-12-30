@@ -324,6 +324,12 @@ mod tests {
 
     #[test]
     #[ignore = "Requires the verified private staging installation"]
+    fn regional_palm_connector_drive_south_ramp() {
+        connector("southRamp", Grid::Flyover);
+    }
+
+    #[test]
+    #[ignore = "Requires the verified private staging installation"]
     fn regional_palm_connector_drive_flyover_left() {
         connector("flyoverLeft", Grid::Flyover);
     }

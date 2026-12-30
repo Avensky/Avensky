@@ -7,6 +7,9 @@ type Layer = { layer:number; geometry:BufferGeometry };
 const concrete=7, steel=8, sand=10, white=3, yellow=4, green=18, housing=15;
 const clamp = (v:number)=>Math.max(0,Math.min(1,v));
 const along = (x:number,a:number,b:number)=>clamp((x-a)/(b-a));
+const ease = (t:number)=>t*t*(3-2*t);
+const slipHalf = 1.825;
+const bikeWidth = (x:number)=>2.2+.72*along(x,6560,6600);
 
 export function samplePalm(rows:number[][], x:number) {
   let i=1;
@@ -27,8 +30,6 @@ export function avenueLanes(x:number,split=x>6760) {
   const right=along(x,6660,6580), left=along(x,6640,6560);
   const third=along(x,6965,6935);
   const wb=[right,1,1,third,left,left];
-  const eb=split ? [1,1] : [1,1,1,along(x,6580,6630),along(x,6580,6630)+.63*along(x,6735,6760)];
-  const buffer=split ? 2.2*along(x,6820,6840) : 2.2*along(x,6760,6735);
   function lanes(lo:number,hi:number,weights:number[]) {
     const unit=(hi-lo)/weights.reduce((a,b)=>a+b,0);
     let z=lo;
@@ -38,7 +39,29 @@ export function avenueLanes(x:number,split=x>6760) {
       return {lo:a,hi:z,center:(z+a)*.5,width:z-a};
     });
   }
-  return {wb:lanes(n+2.7,mn,wb),eb:lanes(ms,s-buffer,eb),n,s,mn,ms,buffer};
+  function east() {
+    if(split) return lanes(ms,s-2.2*along(x,6820,6840),[1,1]);
+    // Keep the two Palm and two I-5 North lanes aligned with their
+    // drive guides. The extra pavement is the bicycle buffer until
+    // lane four fans out to the single I-5 South entrance.
+    const lane=plan.flyover[0][3];
+    const eb=lanes(ms,ms+3*lane,[1,1,1]);
+    const fourth=ms+3*lane;
+    const maxEdge=s-bikeWidth(x);
+    const outer=Math.min(fourth+lane,maxEdge);
+    if(outer>fourth) eb.push(...lanes(fourth,outer,[1]));
+    if(x>6708) {
+      const [,,center]=plan.low[0];
+      const flare=ease(along(x,6708,6735));
+      const opening=ease(along(x,6735,6760));
+      const left=outer+(center-slipHalf-plan.flyover[0][2]-lane)*opening;
+      const width=(maxEdge-outer)*flare*(1-opening)+2*slipHalf*opening;
+      eb.push(...lanes(left,left+width,[1]));
+    }
+    return eb;
+  }
+  const eb=east();
+  return {wb:lanes(n+2.7,mn,wb),eb,n,s,mn,ms,buffer:s-eb[eb.length-1].hi};
 }
 
 export function avenueBrush() {
@@ -86,13 +109,13 @@ function divider(g:Brush,x:number,u:number,z:number,v:number,h:number) {
   g.quad(concrete,pt(x,z),pt(u,v),top[1],top[0]);
 }
 // Arrow stem, quarter-circle and caret use the local crown and grade.
-function arrow(g:Brush,x:number,z:number,dir:1|-1,turn=-1) {
+function arrow(g:Brush,x:number,z:number,dir:1|-1,turn=-1,shared=false) {
   const p=(s:number,d:number)=>pt(x+dir*s,z+dir*d,.05);
-  const end=turn===0?1.4:.1;
+  const end=turn===0 || shared ? 1.4 : .1;
   g.quad(white,p(-2.25,-.15),p(-2.25,.15),p(end,.15),p(end,-.15));
-  if(!turn) {
+  if(!turn || shared) {
     g.tri(white,p(2.45,0),p(.75,.7),p(.75,-.7));
-    return;
+    if(!turn) return;
   }
   const a=(i:number,r:number)=>p(.1+Math.sin(i*Math.PI/12)*r,turn*(.82-Math.cos(i*Math.PI/12)*r));
   for(let i=0;i<6;i++) g.quad(white,a(i,.67),a(i,.97),a(i+1,.97),a(i+1,.67));
@@ -113,26 +136,40 @@ function streets(g:Brush) {
         if(junction && key==="wb") continue;
         const north=key==="wb", sign=north?1:-1;
         const z=north?a.n:a.s,v=north?b.n:b.s;
-        const t=north?2.7:a.buffer;
         const loop=north && x>=7000 && x<7015.635;
-        const apron=(!north && x>=6735 && x<7181) || loop;
+        const apron=(!north && x>=cycle.route[0][0] && x<7181) || loop;
         const crossing=apron || (north && x>6573 && x<6610) || x<6540 || (!north && x>6895 && x<6945);
         if(!apron) {
-          band(g,white,x,u,z+sign*t,v+sign*t,.135);
-          band(g,white,x,u,z+sign*.34,v+sign*.34,.12);
-          if(north) band(g,white,x,u,z+sign*(t-.48),v+sign*(t-.48),.105);
+          const buffered=!north && x<6735;
+          const l=z+sign*(north?2.7:a.buffer),r=v+sign*(north?2.7:b.buffer);
+          band(g,white,x,u,l,r,.135);
+          if(north) band(g,white,x,u,z+2.22,v+2.22,.105);
+          if(buffered) {
+            // Split spare width between the painted buffer and the
+            // outside shoulder so neither looks like a fifth lane.
+            const shoulder=(x:number,t:number)=>(t-bikeWidth(x))*.5;
+            const outer=z-shoulder(x,a.buffer)-.08,next=v-shoulder(u,b.buffer)-.08;
+            const c=outer+.5-bikeWidth(x),d=next+.5-bikeWidth(u);
+            band(g,white,x,u,outer,next,.12);
+            band(g,white,x,u,c,d,.105);
+            if(x%4===0) g.quad(white,pt(x,l),pt(x+.74,d),pt(x+.91,d),pt(x+.17,l));
+            if((x>=6661 && x<6669) || (x>=6717 && x<6725))
+              g.quad(green,pt(x,c+.06,.044),pt(x,outer-.06,.044),pt(u,next-.06,.044),pt(u,d+.06,.044));
+          } else band(g,white,x,u,z+sign*.34,v+sign*.34,.12);
           if(crossing && Math.floor(x)%4<2)
             band(g,green,x,u,z+sign*1.27,v+sign*1.27,1.63,.044);
         }
         if(loop && Math.floor(x)%4<2) band(g,green,x,u,z+1.27,v+1.27,1.63,.044);
         const lanes=a[key],next=b[key];
         for(let k=0;k<lanes.length-1;k++) {
-          if(lanes[k].width<.32 || lanes[k+1].width<.32) continue;
+          if(lanes[k].width<.32 || lanes[k+1].width<(north ? .32 : 2.4)) continue;
           const pocket=north && x<6562 && (k===0||k===3||k===4);
           const fork=!north && x>6700 && x<6760 && (k===1||k===3);
           if(pocket || fork || Math.floor(x)%10<3)
             band(g,white,x,u,lanes[k].hi,next[k].hi,.145);
         }
+        if(!north && lanes.length===5 && lanes[4].lo-lanes[3].hi>.16)
+          band(g,yellow,x,u,lanes[4].lo,next[4].lo,.15);
       }
       const island=a.ms-a.mn>.55 && b.ms-b.mn>.55 && !junction;
       if(island) {
@@ -157,10 +194,12 @@ function streets(g:Brush) {
     const lanes=avenueLanes(x).wb;
     [1,0,0,0,-1,-1].forEach((turn,i)=>arrow(g,x,lanes[i].center,-1,turn));
   }
-  // Two through lanes for Palm, two ahead on the northbound flyover
-  // and only the third ramp lane peeling right for southbound I-5.
-  for(const x of [6650,6706,6747]) {
-    avenueLanes(x).eb.forEach((l,i)=>arrow(g,x,l.center,1,i===4?1:0));
+  // No fifth arrow or divider before lane four splits.
+  for(const x of [6650,6704,6750]) {
+    avenueLanes(x).eb.forEach((l,i)=>{
+      const shared=x===6704 && i===3;
+      arrow(g,x,l.center,1,i===4 || shared?1:0,shared);
+    });
   }
   for(const [x,dir] of [[6524,-1],[6943,-1],[6915,1],[7137,1],[7183,-1]] as const) {
     const section=avenueLanes(x);
@@ -176,7 +215,7 @@ function branchPaint(g:Brush,rows:number[][],double:boolean) {
     const n=Math.ceil(b[0]-a[0]);
     const p=(j:number,d:number,inset=0)=>{
       const t=j/n, mix=(k:number)=>a[k]+(b[k]-a[k])*t;
-      const half=double?Math.min(3.5,mix(3)-.075):mix(3)-.36;
+      const half=double?Math.min(3.5,mix(3)-.075):slipHalf;
       return [mix(0),mix(1)+.042,mix(2)+d*half+inset];
     };
     for(let j=0;j<n;j++) {
@@ -184,6 +223,9 @@ function branchPaint(g:Brush,rows:number[][],double:boolean) {
       if(!double && x>=cycle.crossing[0] && x<cycle.crossing[1]) continue;
       for(const d of [-1,0,1]) {
         if (!d && (!double || Math.floor(x)%10>=3)) continue;
+        // The cycle buffer is the single lane's right stripe until
+        // the green crossing. Keep both shoulders clear after it.
+        if(!double && d>0 && x<cycle.crossing[1]) continue;
         g.quad(d<0?yellow:white,p(j,d,-.075),p(j,d,.075),p(j+1,d,.075),p(j+1,d,-.075));
       }
     }
@@ -267,13 +309,22 @@ function furniture(g:Brush) {
     }
   }
   // Route choices appear before the gore, spanning the corresponding lanes.
-  const x=6700, {eb,n,s}=avenueLanes(x);
+  const x=6749, {eb,mn,ms}=avenueLanes(x);
+  const n=(mn+ms)/2, s=samplePalm(cycle.route,x)[2]+2.45;
   const h=avenueGrade(x,n);
-  for(const z of [n-.95,s+.95]) {
-    g.post(concrete,x,h-.55,z,.46,1.12);
+  // Span only eastbound traffic. The outer footing reaches the bank
+  // beyond the actual bike path, even as it flares past the asphalt.
+  for(const z of [n,s]) {
+    g.post(concrete,x,h-2,z,z===n ? .23 : .46,2.57);
     g.post(steel,x,h+.45,z,.18,8.19);
   }
-  for (const dy of [6.5,8.35]) g.box(steel,x,h+dy,(s+n)/2,.19,.18,s-n+2.1);
+  for (const dy of [6.5,8.35]) g.box(steel,x,h+dy,(s+n)/2,.19,.18,s-n);
+  const bays=Math.ceil((s-n)/2.2);
+  for(let i=0;i<bays;i++) {
+    const l=n+i*(s-n)/bays,r=n+(i+1)*(s-n)/bays;
+    const a=h+(i%2?6.59:8.44),b=h+(i%2?8.44:6.59);
+    g.quad(steel,[x,a-.08,l],[x,a+.08,l],[x,b+.08,r],[x,b-.08,r]);
+  }
   guide(g,x-.21,h+6.42,(eb[0].center+eb[1].center)/2,1,6.86,"PALM AVE",2);
   guide(g,x-.21,h+6.42,(eb[2].center+eb[3].center)/2,1,6.86,"I-5 NORTH",2);
   guide(g,x-.21,h+6.42,eb[4].center,1,3.36,"I-5 SOUTH",1);
@@ -296,13 +347,14 @@ function southboundMerge(g:Brush) {
   for(let i=1;i<rows.length;i++) {
     const a=rows[i-1],b=rows[i];
     const point=([x,y,z,dx,dz]:Pt,d:number,shift:number)=>{
-      const ratio=d+shift/Math.hypot(dx,dz);
+      const radius=Math.hypot(dx,dz);
+      const half=Math.min(slipHalf,radius-Math.min(.35,radius*.5));
+      const ratio=(d*half+shift)/radius;
       return [x+dx*ratio,y+.041,z+dz*ratio];
     };
     for(const d of [-1,1]) {
       if(d<0 && a[2]>=14820) continue;
-      const w=Math.min(.35,Math.hypot(b[3],b[4])*.5);
-      const strip=(row:Pt,r:number)=>point(row,d,-d*w+r);
+      const strip=(row:Pt,r:number)=>point(row,d,r);
       g.quad(d<0?yellow:white,strip(a,-.07),strip(a,.07),strip(b,.07),strip(b,-.07));
     }
   }

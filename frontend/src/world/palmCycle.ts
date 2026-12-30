@@ -1,18 +1,21 @@
 import cycle from "../../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
+import roads from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
 import { avenueBrush, samplePalm } from "./palmAvenue.ts";
 
-const asphalt = 2, white = 17, green = 18;
+const asphalt=2, concrete=7, steel=8, ink=15, amber=16, white=17, green=18, red=22;
 const [start,end]=cycle.crossing;
 const [join,clear]=cycle.rejoin;
+const fork=roads.low[0][0];
 
 // Travel east on Palm's outside edge. The southbound slip carries the
 // green crossing at grade. The next ramp passes above this alignment.
 export function palmCycle() {
   const { route, paving } = cycle;
   const g = avenueBrush();
-  // Already clipped against Palm and both edges of the slip. Keep these
-  // faces in the native order, with no second pavement in the crossing.
-  for (const [a,b,c] of paving) g.tri(asphalt,a,b,c);
+  // Use the native triangles once. Only the separated path between the
+  // crossing and Palm changes to concrete under the northbound deck.
+  for (const [a,b,c] of paving)
+    g.tri(a[0]>=end && a[0]<join ? concrete : asphalt,a,b,c);
 
   function point(x: number, offset: number, lift: number) {
     const [,y,z] = samplePalm(route,x);
@@ -24,19 +27,36 @@ export function palmCycle() {
   }
   function edge(a: number, b: number) {
     stripe(white,a,b,-1.48,-1.36);
-    // The existing curb is closer at the start of the trail. Match its
-    // stripe exactly, then flare to the full path width over 15 metres.
-    const outside=(x:number)=>.36+1.06*Math.min(1,(x-route[0][0])/15);
-    g.quad(white,point(a,outside(a)-.06,.058),point(a,outside(a)+.06,.058),
-      point(b,outside(b)+.06,.058),point(b,outside(b)-.06,.058));
+    stripe(white,a,b,1.36,1.48);
+  }
+  // Anchor the double line to the slip, so it stays straight when the
+  // rider pulls out to turn across it. Both stripes meet Palm's at 6735.
+  function bufferEdge(x:number,outside:boolean,d:number) {
+    const [,y,z]=samplePalm(route,x);
+    if(x>=fork) {
+      const [,,center,w]=samplePalm(roads.low,x);
+      return [x,y+.058,center+w+(outside ? .08 : -.5)+d];
+    }
+    const t=(x-route[0][0])/(fork-route[0][0]);
+    const k=t*t*(3-2*t);
+    const offset=outside ? -1-.92*k : -1.42-1.08*k;
+    return [x,y+.058,z+offset+d];
   }
   for (let i=1; i<route.length; ++i) {
     const a = route[i-1][0], b = route[i][0];
-    if (b<=start || a>=end) {
+    if (b<=start) {
+      for(const outer of [false,true])
+        g.quad(white,bufferEdge(a,outer,-.06),bufferEdge(a,outer,.06),
+          bufferEdge(b,outer,.06),bufferEdge(b,outer,-.06));
+      stripe(white,a,b,1.36,1.48);
+      if(a>=start-20) stripe(green,a,b,-1.36,1.36);
+      continue;
+    }
+    if (a>=end) {
+      // Keep the pale concrete walk unstriped until it returns to Palm.
+      if (a<join) continue;
       edge(a,b);
-      // A green entry panel and double buffer mark the return to Palm.
-      // No curb crosses the opening or separates the two asphalt edges.
-      if(a>=join && b<=clear) {
+      if(b<=clear) {
         if(a<join+9) stripe(green,a,b,-.83,1.36);
         stripe(white,a,b,-.94,-.83);
       }
@@ -53,26 +73,18 @@ export function palmCycle() {
     }
   }
 
-  // Short diagonal separators make the buffer legible on the approach
-  // to the light without extending into either lane.
-  for(let x=join+.62;x<clear-.48;x+=2.5) {
+  for(let x=route[0][0]+.62;x<start-.55;x+=2.5)
+    g.quad(white,bufferEdge(x,false,.06),bufferEdge(x+.35,true,-.06),
+      bufferEdge(x+.48,true,-.06),bufferEdge(x+.13,false,.06));
+  for(let x=join+.62;x<clear-.48;x+=2.5)
     g.quad(white,point(x,-1.36,.058),point(x+.35,-.94,.058),
       point(x+.48,-.94,.058),point(x+.13,-1.36,.058));
-  }
 
-  // Orient each bicycle and arrow in the local direction of travel.
-  // Resample the grade for every vertex, including the downhill bend.
-  for (const x of [6754,6786,6815,6861,6887,6912,6929]) {
-    const slope = (samplePalm(route,x+1)[2]-samplePalm(route,x-1)[2])*.5;
-    const scale = 1/Math.hypot(1,slope);
-    const origin = samplePalm(route,x)[2];
-    const ink = (s: number, t: number) => {
-      const u = x+(s-slope*t)*scale;
-      return [u,samplePalm(route,u)[1]+.062,origin+(s*slope+t)*scale];
-    };
+  // Share the bicycle stencil between the road and the warning panels.
+  function bicycle(color:number,paint:(s:number,t:number)=>number[],arrow=false) {
     function stroke(a: number, b: number, c: number, d: number, w = .045) {
       const r = w/Math.hypot(c-a,d-b), u = (d-b)*r, v = (a-c)*r;
-      g.quad(white,ink(a+u,b+v),ink(a-u,b-v),ink(c-u,d-v),ink(c+u,d+v));
+      g.quad(color,paint(a+u,b+v),paint(a-u,b-v),paint(c-u,d-v),paint(c+u,d+v));
     }
     for (const wheel of [-.68,.68]) for (let i=0; i<16; ++i) {
       const a=i*Math.PI/8, b=a+Math.PI/8;
@@ -87,17 +99,55 @@ export function palmCycle() {
     stroke(.68,.17,.41,-.53);
     stroke(.41,-.53,.65,-.53);
     stroke(-.45,-.44,-.17,-.44);
+    if(!arrow) return;
     stroke(1.62,0,2.96,0,.10);
-    g.tri(white,ink(2.86,-.45),ink(2.86,.45),ink(3.87,0));
+    g.tri(white,paint(2.86,-.45),paint(2.86,.45),paint(3.87,0));
   }
-  // Seal the edges down to the native gravel base. Omit the contact
-  // faces where the path crosses a ramp or joins the avenue at grade.
+  for (const x of [6754,6786,6815,6859,6912,6929]) {
+    const slope = (samplePalm(route,x+1)[2]-samplePalm(route,x-1)[2])*.5;
+    const scale = 1/Math.hypot(1,slope);
+    const origin = samplePalm(route,x)[2];
+    bicycle(white,(s,t)=>{
+      const u = x+(s-slope*t)*scale;
+      return [u,samplePalm(route,u)[1]+.062,origin+(s*slope+t)*scale];
+    },true);
+  }
+
+  // Four yield teeth across the one motor lane, pointing back at traffic.
+  const slip=(x:number,d:number)=>{
+    const [,y,c]=samplePalm(roads.low,x);
+    return [x,y+.05,c+d];
+  };
+  for(const d of [-1.35,-.45,.45,1.35])
+    g.tri(white,slip(start-5.72,d),slip(start-5,d+.32),slip(start-5,d-.32));
+
+  // Keep the signposts off the three-metre path and off the ramp surface.
+  for(const [x,side] of [[start+3,-1],[end-3,1],[start-6,1]]) {
+    const [,h,c,w]=samplePalm(roads.low,x);
+    const [,,rider]=samplePalm(route,x);
+    const z=side<0 ? c-w-1.2 : Math.max(c+w+1.2,rider+2.7);
+    const face=(u:number,v:number,d=0)=>[x-.08-d,h+2.04+v,z+u];
+    g.post(steel,x,h-1,z,.058,3.05);
+    if (x<start) {
+      g.box(white,x-.06,h+1.39,z,.04,1.3,.96);
+      for(const [size,color,d] of [[.39,red,.012],[.25,white,.024]])
+        g.tri(color,face(-size,.31+size*.55,d),face(0,.31-size,d),face(size,.31+size*.55,d));
+      bicycle(ink,(s,t)=>face(s*.32,-.31-t*.32,.02));
+    } else {
+      for(const [size,color,d] of [[.68,ink,0],[.63,amber,.012]])
+        g.quad(color,face(0,size,d),face(-size,0,d),face(0,-size,d),face(size,0,d));
+      bicycle(ink,(s,t)=>face(s*.39,-t*.39,.024));
+    }
+  }
+
+  // Seal only the exposed sides. The buffer shares a flush seam with
+  // the slip and there is no wall across either at-grade connection.
   for(let i=1;i<route.length;++i) {
     const a=route[i-1][0], b=route[i][0];
-    if(a<6760 || (a>=start && b<=end)) continue;
+    if(a>=start && b<=end) continue;
     for(const z of [-1.5,1.5]) {
-      if(z<0 && a>=join && b<=clear) continue;
-      g.quad(7,point(a,z,-.235),point(a,z,-.002),point(b,z,-.002),point(b,z,-.235));
+      if(z<0 && (b<=start || (a>=join && b<=clear))) continue;
+      g.quad(concrete,point(a,z,-.235),point(a,z,-.002),point(b,z,-.002),point(b,z,-.235));
     }
   }
   return g.finish();
