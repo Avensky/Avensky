@@ -114,10 +114,10 @@ function cruiser(mesh: Mesh) {
 function clearImprint(mesh: Mesh, condition: string, shade: number) {
   const source = mesh.material;
   if (!(source instanceof MeshStandardMaterial) || !source.map || !mesh.geometry.attributes.uv) return;
-  const clean = source.clone(), key = source.customProgramCacheKey();
+  const clean = source.clone(), key = source.customProgramCacheKey(), prepare = source.onBeforeCompile;
   clean.customProgramCacheKey = () => key + "|sigma-trim-" + mesh.name;
   clean.onBeforeCompile = function(shader, renderer) {
-    source.onBeforeCompile.call(this, shader, renderer);
+    prepare.call(this, shader, renderer);
     shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `
       #include <map_fragment>
       #ifdef USE_MAP

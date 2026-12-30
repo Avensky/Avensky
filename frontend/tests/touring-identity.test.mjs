@@ -1,3 +1,4 @@
+import { prepareGaragePointLights } from "../src/game/preview/garagePointLights.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Texture } from "three";
@@ -51,11 +52,17 @@ test("Sigma paint clears the baked shadow while retaining the shared atlas and p
   source.map = new Texture();
   source.onBeforeCompile = shader => { shader.fragmentShader += "\n// original"; };
   const undo = cleanTouringIdentity("review-fortuner-sigma4", mesh);
-  const shader = {fragmentShader: "#include <map_fragment>"};
+  // The same source is still used on another panel. Preparing both for the
+  // garage must not pull the sibling's lighting hook into the cleaned copy.
+  const sibling = new Mesh(mesh.geometry, source);
+  const release = prepareGaragePointLights(new Group().add(mesh, sibling), "vehicle");
+  const shader = {fragmentShader: "#include <map_fragment>\n#include <lights_fragment_maps>"};
   mesh.material.onBeforeCompile(shader);
   assert.match(shader.fragmentShader, /original/);
   assert.match(shader.fragmentShader, /vMapUv/);
   assert.equal(mesh.material.map, source.map);
+  assert.equal(shader.fragmentShader.match(/vec3 vehicleNormal =/g)?.length, 1);
+  release();
   undo();
   assert.equal(mesh.material, source);
 });
