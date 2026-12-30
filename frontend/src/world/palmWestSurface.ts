@@ -64,6 +64,9 @@ export function walkEarth(x:number,y:number,z:number) {
     const [,h,n,s]=section(run,x);
     if(z>=n-.2 && z<=s+.2) return Math.min(y,h-.35);
   }
+  for(const lot of walks.lots) for(const [w,e,n,s,h] of lot.cuts)
+    if(station>=Math.fround(w) && station<=Math.fround(e) && z>=Math.fround(n) && z<=Math.fround(s))
+      y=Math.min(y,h);
   for(const {cut:[w,e,n,s,h]} of walks.corners)
     if(x>=Math.fround(w) && x<=Math.fround(e) && z>=Math.fround(n) && z<=Math.fround(s))
       y=Math.min(y,h);

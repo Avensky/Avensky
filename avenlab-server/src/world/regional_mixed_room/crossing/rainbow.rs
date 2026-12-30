@@ -10,6 +10,13 @@ struct Walks {
     rows: Vec<Vec<[f32; 4]>>,
     corners: Vec<Corner>,
     side: SideWalks,
+    lots: Vec<LotExit>,
+}
+
+#[derive(Deserialize)]
+struct LotExit {
+    deck: Faces,
+    cuts: Vec<[f32; 5]>,
 }
 
 #[derive(Deserialize)]
@@ -64,6 +71,8 @@ impl Access {
         }
         if walks.rows.is_empty()
             || walks.corners.is_empty()
+            || walks.lots.is_empty()
+            || walks.lots.iter().any(|l| l.deck.is_empty() || l.cuts.is_empty())
             || walks.side.runs.is_empty()
             || walks.side.runs.iter().any(|run| run.len() < 2)
             || walks.side.corners.iter().any(|corner| corner.arc.len() < 2)
@@ -116,6 +125,13 @@ impl Access {
                 return y.min(h - 0.35);
             }
         }
+        for lot in &self.walks.lots {
+            for &[w, e, n, s, h] in &lot.cuts {
+                if (w..=e).contains(&x) && (n..=s).contains(&z) {
+                    y = y.min(h);
+                }
+            }
+        }
         for corner in &self.walks.corners {
             let [w, e, n, s, h] = corner.cut;
             if (w..=e).contains(&x) && (n..=s).contains(&z) {
@@ -157,6 +173,10 @@ impl Access {
             }
         }
         catalog.add_trail_surface(&aprons, groups, pavement, false)?;
+        // Driveway aprons support wheels but never grant road spawns.
+        for lot in self.walks.lots {
+            deck.extend(lot.deck);
+        }
         for run in self.walks.rows {
             ribbon(&mut deck, &run, |[x, y, n, s]| [[x, y, n], [x, y, s]]);
         }
@@ -295,11 +315,21 @@ fn regional_palm_walks_page_across_the_seam_without_granting_road_access() {
     let bed = access.medians.beds.iter().max_by_key(|b| b.len()).unwrap();
     let [x, a, n, b, s] = bed[bed.len() / 2];
     probes.push(([x, (a + b) * 0.5, (n + s) * 0.5], Surface::Dirt as u128));
-    // At 11th Street, test both turn dividers and the return to planting.
+    // Follow the flared driveway from the lowered walk into the lot.
+    for lot in &access.walks.lots {
+        for &[a, b, c] in &lot.deck {
+            let p = std::array::from_fn(|i| (a[i] + b[i] + c[i]) / 3.);
+            probes.push((p, Surface::Firm as u128));
+        }
+    }
+    // Both turn dividers, the new departure and the return to planting.
     for (x, surface) in [
         (4919., Surface::Firm),
         (4871., Surface::Firm),
         (4955., Surface::Dirt),
+        (5420., Surface::Firm),
+        (5918., Surface::Firm),
+        (5790., Surface::Dirt),
     ] {
         let [_, a, n, b, s] = access
             .medians

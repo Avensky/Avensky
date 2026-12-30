@@ -45,7 +45,7 @@ test("A parked BRZ repaints at low cost and immediately on tab restore or scrub"
 const near = "a".repeat(64), far = "b".repeat(64);
 const roads = new Map([
   ["palm-station", onPalmStation], ["palm-crossing", onPalmDeck], ["palm-main", onPalmMain],
-  ["palm-rainbow", onPalmRainbow], ["palm-medians", onPalmWest],
+  ["palm-rainbow", onPalmRainbow], ["palm-medians", onPalmWest], ["palm-walks", onPalmWest],
   ["palm-streets", onPalmStreet], ["palm-west", onPalmWest],
 ]);
 

@@ -4,6 +4,7 @@ import { stopAssembly } from "./roadSigns.ts";
 import { palmJunction } from "../worldBuilder/roads/approachPlan.ts";
 import { controlFixture } from "../worldBuilder/roads/roadProfiles.ts";
 import { elevation } from "./palmNorthGarden.ts";
+import { palmExits, reserveExit } from "../worldBuilder/roads/lotExit.ts";
 import { palmDivider, palmPocket } from "../worldBuilder/roads/palmMedians.ts";
 import { palmStops } from "./palmStops.ts";
 import { avenueBrush, glyphs, guide, roadArrow } from "./palmAvenue.ts";
@@ -73,7 +74,8 @@ function markings(g:Brush) {
       // Strand taper. The inside travel lane peels off toward the beach.
       const cycle=(r:P)=>d<0 && r[0]<4400?r[3]+palmSection.shoulder:lane(r,2)+d*palmSection.laneWidth*ramp(r[0]);
       const split=d>0 && fork;
-      if(!mouth && !split) {
+      const driveway=palmExits.some(e=>e.side===d && Math.abs(m-e.x)<e.width/2+e.radius);
+      if(!mouth && !split && !driveway) {
         const turn=d>0 && m>=palmTurn.start && m<palmTurn.lip;
         const outside=(r:P)=>d<0 && r[0]>=4400 ? r[2]-shift(r)-palmSection.bikeOutside :
           turn ? r[2]+palmSection.bikeOutside : edge(r,d)-d*.42;
@@ -163,8 +165,11 @@ function markings(g:Brush) {
       const station=stop-dir*9;
       const left=palmPocket(station,dir)===1;
       if(left) {
-        roadArrow(g,(s,d)=>{
-          const u=station+dir*s;
+        // Repeat the arrow in the long queue, once the full bay exists.
+        const arrows=[station];
+        if(palmPocket(station-dir*44,dir)===1)arrows.push(station-dir*40);
+        for(const mark of arrows)roadArrow(g,(s,d)=>{
+          const u=mark+dir*s;
           return point(u,westSection(u)[2]+dir*(palmSection.edge(-.5)+d+(dir<0?westShift(u):0)),.05);
         });
       }
@@ -183,6 +188,7 @@ function markings(g:Brush) {
 // Test complete bays on the installed eight-metre parking grid.
 export function palmParkingBays() {
   const reserved:[number,number][]=[
+    ...palmExits.filter(e=>e.side===-1).map(reserveExit),
     ...junctions.map(({x,half}):[number,number]=>[x-half-8,x+half+8]),
     ...[...palmStops.bus.west,...palmStops.loading.west].map(({x}):[number,number]=>[x-11,x+11]),
   ];
@@ -291,6 +297,17 @@ function sideFixtures(g:Brush,j:typeof junctions[number],d:-1|1,stop:boolean,tex
   }
 }
 
+// At a divided approach the inner head hangs from the median, the
+// outer head from the sidewalk. Each arm rises and levels at its signal.
+function sweptSignal(g:Brush,x:number,y:number,start:number,end:number) {
+  const ring=(i:number,k:number)=>{
+    const t=i/14,a=k*Math.PI/4,r=.104-.05*t;
+    return [x+r*Math.cos(a),y+7.48-2.05*(1-t)**2+r*Math.sin(a),start+(end-start)*t];
+  };
+  for(let i=0;i<14;i++)for(let j=0;j<8;j++)
+    g.quad(8,ring(i,j),ring(i+1,j),ring(i+1,j+1),ring(i,j+1));
+}
+
 function streetLife(g:Brush) {
   const garden=gardenBrush(75009,true);
   for(const j of junctions) {
@@ -304,11 +321,22 @@ function streetLife(g:Brush) {
       if(rule!=="signal") continue;
       const d=side===1 ? -1 : 1;
       if(name==="Saturn" && d<0) continue;
-      const u=x+d*(half+3.25),r=westSection(u),z=edge(r,d)+d*.85;
-      g.post(8,u,y-.5,z,.14,8.12);
-      g.mastLight(u,y+7.62,z,0,-d,at(r,z,0)[1]);
-      g.box(8,u,y+7.4,(z+r[2])/2,.18,.18,Math.abs(z-r[2]));
-      for(const lane of [5.1,12.15]) {
+      const divided=name==="16th" && d<0;
+      const u=x+d*(half+(divided?10:3.25)),r=westSection(u),z=edge(r,d)+d*.85;
+      const pole=(palmDivider(u,r[2],-1)+palmDivider(u,r[2],1))/2;
+      if(divided) {
+        const floor=at(r,pole,.14)[1];
+        g.post(8,u,floor-.04,pole,.124,y+7.66-floor);
+        g.mastLight(u,y+7.62,pole,0,-1,floor,true);
+        g.post(8,u,y-.5,z,.14,6.15);
+        sweptSignal(g,u,y,pole,r[2]-7.3);
+        sweptSignal(g,u,y,z,r[2]-12.15);
+      } else {
+        g.post(8,u,y-.5,z,.14,8.12);
+        g.mastLight(u,y+7.62,z,0,-d,at(r,z,0)[1]);
+        g.box(8,u,y+7.4,(z+r[2])/2,.18,.18,Math.abs(z-r[2]));
+      }
+      for(const lane of divided?[7.3,12.15]:[5.1,12.15]) {
         const center=r[2]+d*lane;
         g.box(8,u,y+7.26,center,.09,.23,.1);
         g.box(16,u,y+5.75,center,.15,1.57,.72);
@@ -319,7 +347,8 @@ function streetLife(g:Brush) {
           for(let j=0;j<10;j++) g.tri(k?20:signalLayers.green,[u-d*.27,h,center],at(j*.62832),at((j+1)*.62832));
         }
       }
-      guide(g,u,y+7.55,r[2]+d*8.4,d,7.5,text,0);
+      if(divided)guide(g,u+.04,y+4.4,pole,d,3.3,text,0);
+      else guide(g,u,y+7.55,r[2]+d*8.4,d,7.5,text,0);
     }
   }
   const sign=westSection(4357);
@@ -331,16 +360,25 @@ function streetLife(g:Brush) {
   for(let x=4230,i=0;x<6486;x+=21,i++) {
     const d=i%2?1:-1;
     if(junctions.some(j=>Math.abs(j.x-x)<j.half+7) || (d>0 && x<4328)) continue;
+    const clear=(u:number,pad:number)=>!palmExits.some(e=>{
+      const [lo,hi]=reserveExit(e);
+      return d===e.side && u>=lo-pad && u<=hi+pad;
+    });
     const r=westSection(x),z=edge(r,d),h=at(r,z)[1];
-    if(Math.abs(x-4357)>3 && !stops.some(stop=>d===stop.direction && Math.abs(x-stop.x-4*d)<3))
+    if(clear(x,.4) && Math.abs(x-4357)>3 && !stops.some(stop=>d===stop.direction && Math.abs(x-stop.x-4*d)<3))
       g.lamp(x,h+.085,z+.64*d,0,-d);
     const wet=x>5510 && x<5890;
-    if(!wet) garden.palm([x,h-.26,z+d*4.9],5.9+garden.random()*3.9);
+    if(!wet && clear(x,1)) garden.palm([x,h-.26,z+d*4.9],5.9+garden.random()*3.9);
     for(const u of [-2,1.9,4]) {
       const p:[number,number,number]=[x+u,h-.31,z+d*(3.8+garden.random()*2.45)];
       if(x===4881 && u===4) p[2]+=.32; // Clear the 11th Street landing.
-      if(wet || u===4) garden.agave(p,.72+garden.random()*.51);
-      else garden.bush(p,.62+garden.random()*.55,i%3===1);
+      if(wet || u===4) {
+        const size=.72+garden.random()*.51;
+        if(clear(x+u,1.4))garden.agave(p,size);
+      } else {
+        const size=.62+garden.random()*.55;
+        if(clear(x+u,1.4))garden.bush(p,size,i%3===1);
+      }
     }
   }
   return garden.finish();

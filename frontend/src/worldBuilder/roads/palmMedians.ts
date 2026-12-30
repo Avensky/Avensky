@@ -7,7 +7,8 @@ import west from "../../../../avenlab-server/src/world/palmWest.json" with { typ
 
 function openingsFor(streets:typeof west.junctions):MedianOpening[] {
   return [
-    ...fitTurnPockets(streets.map(j=>({...j,turnBay:j.half>=7})),palmSection,47,6.4),
+    ...fitTurnPockets(streets.map(j=>({...j,turnBay:j.half>=7,
+      backwardReach:j.name==="13th"?99:undefined})),palmSection,47,6.4),
     // Inside lane departure for the beach crosses the opposite carriageway.
     {x:4301,half:29,pocket:0},
   ];
@@ -16,6 +17,18 @@ export const palmOpenings=openingsFor(west.junctions);
 export const palmPocket=(x:number,dir:number)=>pocketFactor(palmOpenings,x,dir);
 export const turnCurb=.75; // Match the existing Saturn double-left separator.
 const paint=.26;
+// Photo fit on the westbound 16th–13th run. These dimensions are
+// estimates. At 16th the departure holds the north edge straight and
+// only the south curb sweeps away from it. No eastbound left is added.
+export const narrowCurb=.55;
+function slim(x:number,openings:MedianOpening[]) {
+  return openings.some(j=>(j.x===5358 || j.x===5937) && x>=j.x && x<=j.x+(j.backward??0));
+}
+export function departureFactor(x:number) {
+  if(x>5937)return 0;
+  const t=Math.max(0,Math.min(1,(x-5845)/45));
+  return t*t*(3-2*t);
+}
 export function palmDivider(x:number,center:number,dir:number,openings=palmOpenings) {
   const half=palmSection.median/2+(dir<0?westShift(x):0);
   const width=half-paint;
@@ -25,7 +38,9 @@ export function palmDivider(x:number,center:number,dir:number,openings=palmOpeni
   const own=pocketFactor(openings,x,dir),opposite=pocketFactor(openings,x,-dir);
   // Hold the through lanes fixed while both edges curve around the pocket.
   const far=palmSection.median/2+(dir>0?westShift(x):0);
-  const other=palmSection.laneWidth+paint+turnCurb-far;
+  if(dir>0 && departureFactor(x)>0)
+    return center+width-(width+far-paint-narrowCurb)*departureFactor(x);
+  const other=palmSection.laneWidth+paint+(slim(x,openings)?narrowCurb:turnCurb)-far;
   return center+dir*(width-palmSection.laneWidth*own+(other-width)*opposite);
 }
 export function palmGrade(deck:Pick<typeof west,"sections">=west) {
@@ -36,7 +51,7 @@ export function buildPalmMedians(deck:Pick<typeof west,"sections"|"junctions">=w
   // The just-built surface can differ from the previous JSON on disk.
   const {row}=palmGrade(deck);
   const openings=openingsFor(deck.junctions);
-  const stations:number[]=[];
+  const stations:number[]=Array.from({length:46},(_,i)=>5845+i);
   for(const j of openings) for(const d of [-1,1]) {
     const reach=d>0?j.forward:j.backward;
     if(reach) for(let k=0;k<=turnTaper;k++)stations.push(j.x-d*(reach-k));
@@ -52,7 +67,7 @@ export function buildPalmMedians(deck:Pick<typeof west,"sections"|"junctions">=w
     limits:x=>{const {mn,ms}=avenueLanes(x);return [mn,ms];},grade:avenueGrade }));
   // The rendered surface and native tyre contact share this panel mask.
   // Keep the entire curve bare, including its wide end and the ramp divider.
-  const hard=(x:number)=>x>=6526 || (x>=4327 && x<=4381) ||
+  const hard=(x:number)=>departureFactor(x)>0 || x>=6526 || (x>=4327 && x<=4381) ||
     pocketFactor(openings,x,-1)>0 || pocketFactor(openings,x,1)>0;
   const concrete=beds.map(bed=>bed.slice(1).map((b,i)=>{
     const a=bed[i];

@@ -81,8 +81,14 @@ export function avenueBrush() {
     const length=Math.hypot(dx,dz);
     sites.push({x,y,z,dx:dx/length,dz:dz/length});
   }
-  function mastLight(x:number,y:number,z:number,dx:number,dz:number,mastGround:number) {
-    sites.push({x,y,z,dx,dz,mastGround});
+  function mastLight(x:number,y:number,z:number,dx:number,dz:number,mastGround:number,twin=false) {
+    // One upright and one collar even when both directions are lit.
+    const socket=y+2.35;
+    post(steel,x,y-.23,z,.155,.35);
+    post(steel,x,y,z,.092,2.35);
+    post(steel,x,socket-.09,z,.106,.22);
+    sites.push({x,y:socket,z,dx,dz,mastGround});
+    if(twin)sites.push({x,y:socket,z,dx:-dx,dz:-dz,mastGround});
   }
   const tri=(layer:number,a:Pt,b:Pt,c:Pt)=>{
     let vertices=groups.get(layer);

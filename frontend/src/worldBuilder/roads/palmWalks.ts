@@ -3,6 +3,7 @@ import { joinPalmWalks, streetLinks } from "./sideStreetFit.ts";
 // Raised approaches descend onto flush curved landings at side streets.
 // Asphalt and pedestrian support share each sampled edge in both engines.
 import { streetStandards } from "./streetSection.ts";
+import { fitLotExit, palmExits, reserveExit } from "./lotExit.ts";
 import { curbReturn } from "./curbReturn.ts";
 import { samplePalm } from "../../world/palmAvenue.ts";
 type Table=number[][];
@@ -14,6 +15,7 @@ const round=(v:number)=>Math.round(v*10000)/10000;
 export function buildPalmWalks(west:West,crossing:{stations:Table},loop:{rows:Table},
     streets?:{roads:Parameters<typeof joinPalmWalks>[3];links:Parameters<typeof streetLinks>[1]}) {
   const rows:Table[]=[];
+  const lots:ReturnType<typeof fitLotExit>["lot"][]=[];
   const corners:(ReturnType<typeof curbReturn> & {seam:number[]|null})[]=[];
   function turn(line:Table,x:number,dir:number,north:boolean) {
     const i=line.findIndex(p=>p[0]===x);
@@ -39,11 +41,25 @@ export function buildPalmWalks(west:West,crossing:{stations:Table},loop:{rows:Ta
     if(rampStart) points.add(start+apron);
     if(rampEnd) points.add(end-apron);
     for(const [x] of profile) if(x>start && x<end) points.add(x);
-    rows.push([...points].sort((a,b)=>a-b).map(x=>{
+    let run=[...points].sort((a,b)=>a-b).map(x=>{
       const [,h,z]=samplePalm(profile,x);
       const t=Math.min(1,rampStart?(x-start)/apron:1,rampEnd?(end-x)/apron:1);
       return [x,h+t*rise,north?z-palmWalkWidth:z,north?z:z+palmWalkWidth];
-    }));
+    });
+    for(const exit of palmExits) {
+      if(north!==(exit.side<0) || exit.x<start || exit.x>end)continue;
+      const [a,b]=reserveExit(exit);
+      if(palmExits.some(other=>{
+        if(other===exit || other.side!==exit.side)return false;
+        const [lo,hi]=reserveExit(other);
+        return lo<b && hi>a;
+      }))throw Error("Overlapping lot exits");
+      if(a<=start+apron || b>=end-apron)throw Error("Drive crosses a pedestrian landing");
+      const fit=fitLotExit(run,exit,rise);
+      run=fit.walk;
+      lots.push(fit.lot);
+    }
+    rows.push(run);
   }
   function lip(table:Table,north:boolean) {
     return table.map(([x,h,c,n,s,,,fall])=>{
@@ -91,5 +107,6 @@ export function buildPalmWalks(west:West,crossing:{stations:Table},loop:{rows:Ta
     const [,y,outer]=samplePalm([nose,seat],x);
     landing.unshift([x,y,samplePalm(road,x)[2]-palmWalkWidth,outer]);
   }
-  return {rows:rows.map(run=>run.map(row=>row.map(round))),corners,side:joinPalmWalks(west,{corners},streetLinks(true,streets?.links),streets?.roads)};
+  if(lots.length!==palmExits.length)throw Error("Missing Palm lot exit");
+  return {lots,rows:rows.map(run=>run.map(row=>row.map(round))),corners,side:joinPalmWalks(west,{corners},streetLinks(true,streets?.links),streets?.roads)};
 }
