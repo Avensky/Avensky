@@ -11,7 +11,7 @@ import { bajaDetail } from "../../vehicles/tacomaBaja";
 import workFleet from "../../../../avenlab-server/src/assets/regional-work-fleet.json" with { type: "json" };
 import { useNetworkStore } from "../../store/session/networkStore";
 import { useWorldStore } from "../../store/world/worldStore";
-import { currentOpenWorld } from "./openWorld";
+import { regionalGarageWorld } from "./openWorld";
 import { stagingRoadViewRequested } from "../preview/garageBudget";
 import { preloadGarageDestination } from "../alpha/preloadGarageDestination";
 import { garageAdmission } from "./garageAdmission";
@@ -29,9 +29,8 @@ export function enterStagingFleet(map: string) {
 export function garageTrialWorld(view: SocialView | null | undefined, id?: string) {
   const baja = id === "review-tacoma-baja";
   if (baja || (id && workFleet.includes(id) && view?.regional_world_id != null)) {
-    if (view?.regional_world_id == null) return;
-    const main = currentOpenWorld(view);
-    if (main?.regional_garage_fleet !== true || main.id !== view.main_world_id) return;
+    const main = regionalGarageWorld(view);
+    if (!main) return;
     if (baja) {
       // The fallback model alone does not have the No. 27 rig.
       const truck = roadMetadata.get(id);

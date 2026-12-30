@@ -3,14 +3,14 @@ import { starterDriverCameraPreset } from "../../utils/starterDriverCamera.ts";
 import { GARAGE_ENTRY_BAY } from "./garageDoorLayout";
 import { GARAGE_STATIONS } from "./garageStations";
 import type { GarageEntryShot } from "./LiveGarage";
-import { garageParkingPose } from "./garageParkingCamera";
+import { garageParkingFootprint, garageParkingPose } from "./garageParkingCamera";
 import { GARAGE_PARKING } from "./garageServiceLayout";
 import type { GarageCarFootprint } from "./GarageParkedVehicle";
 import type { VehicleModelId } from "../../vehicles/tools/vehicleModelPaths";
 
 export const boardingDoor = { opening: 0 };
 // The car and actor sample the same measurements, including on the small embedded exterior.
-export const boardingCar: GarageCarFootprint = { width: 2.03, length: 4.34, height: 1.24 };
+export const boardingCar = garageParkingFootprint;
 
 export function parkedDriverStation(model: VehicleModelId, dimensions: GarageCarFootprint) {
   const measured = GARAGE_STATIONS[model];

@@ -1,4 +1,4 @@
-import {GARAGE_FLOOR_BOUNDS} from "./garageServiceLayout";
+import { GARAGE_PARKING } from "./garageServiceLayout";
 import { detailZoom, type vehicleDetailViews } from "./vehicleDetailViews";
 import { PORTRAIT_FOV, wardrobeEyeLine, wardrobePortraitDistance } from "./portraitFraming";
 import { inspectionNear, vehicleEye, vehicleAimHeight, vehicleOpening, bayFrame, copyGarageView, showroomZoom } from "./workshopFraming";
@@ -42,8 +42,7 @@ import { useVehicleStudioStore } from "../heroes/vehicleStudioStore";
 import { settleFleetPreview, useVehicleBrowsePreview } from "./vehicleBrowsePreviewStore";
 import { GaragePanelTarget, garageDoorForEmote, garagePanelForEmote } from "../characters/garageInteractions";
 
-const bayCenter = new Vector3((GARAGE_FLOOR_BOUNDS.minX+GARAGE_FLOOR_BOUNDS.maxX)/2, 0,
-  (GARAGE_FLOOR_BOUNDS.minZ+GARAGE_FLOOR_BOUNDS.maxZ)/2);
+const bayCenter = new Vector3(...GARAGE_PARKING.position);
 const DRIVER_STAGE_CAMERA: [number, number, number] = [2.8, 2.5, 5.8];
 const STANDARD_STAGE_CAMERA: [number, number, number] = [0, 3.2, 7.25];
 const FITTING_ACTOR_TRANSFORM = createFittingActorTransform();
@@ -642,7 +641,7 @@ export function VehiclePreview({
         </group>
       </PreviewTurntable>
       </group>
-      {turntable && workshop && !wardrobeOpen && <VehiclePlatform turntable={turntable} center={bayCenter} floorCaptureRate={browsing ? 3 : 12}/>}
+      {workshop && !wardrobeOpen && <VehiclePlatform center={bayCenter} floorCaptureRate={browsing ? 3 : 12}/>}
 
     </>
   );

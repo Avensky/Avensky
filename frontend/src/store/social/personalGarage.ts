@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { requestSocial } from "../../net/socialClient";
 import {
-  DEFAULT_GARAGE_LAYOUT, garagePlacementError, validateGarageRoomLayout, type GarageRoomLayout,
+  DEFAULT_GARAGE_LAYOUT, clearSavedBay, garagePlacementError, validateGarageRoomLayout, type GarageRoomLayout,
 } from "../../game/preview/garageServiceLayout";
 import { useSocialStore } from "./socialStore";
 
@@ -31,8 +31,11 @@ function garageSnapshot(reply: Record<string, unknown>, owner: string, allowRefi
     throw Error("The server could not confirm your garage layout.");
   if (revision === 0 && reply.layout === null) return { revision, savedLayout: DEFAULT_GARAGE_LAYOUT };
   if (revision > 0 && validateGarageRoomLayout(reply.layout)) return { revision, savedLayout: reply.layout };
-  if (revision > 0 && reply.layout && allowRefit)
+  if (revision > 0 && reply.layout && allowRefit) {
+    const refit = clearSavedBay(reply.layout);
+    if (refit) return { revision, savedLayout: refit, error: "Furnishings were moved clear of the platform. Review and save to keep the new arrangement." };
     return { revision, savedLayout: DEFAULT_GARAGE_LAYOUT, error: "A saved furnishing no longer fits. Use the default placement or arrange the room again and save." };
+  }
   throw Error("The saved garage layout is unavailable.");
 }
 

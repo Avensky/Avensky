@@ -46,12 +46,18 @@ impl WorldRuntime {
         }
     }
 
+    // Both kinds of staging travel count retained vehicles and spectators.
+    pub(super) fn solo_bay_free_drive(&self) -> bool {
+        self.bay_free_drive()
+            && self.game.clients.len() == 1
+            && self.game.entities.len() == 1
+            && self.physics.vehicles.len() == 1
+    }
+
     // Only the signed staging action can request a named development point.
     // Include retained bodies and spectators in the single-occupant check.
     pub(crate) fn teleport_palm(&mut self, id: &str, point: &str) -> Result<(), String> {
-        if !self.bay_free_drive() || self.game.clients.len() != 1
-            || self.game.entities.len() != 1 || self.physics.vehicles.len() != 1
-        {
+        if !self.solo_bay_free_drive() {
             return Err("Development points require a solo regional Free Drive.".into());
         }
         let car = self.physics.vehicles.get(id).ok_or("Get into your vehicle first.")?;
