@@ -344,7 +344,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
             aria-label="Finish" onPress={()=>open("finish")}>
             <Art index={1}/><strong>Finish</strong><span>{PAINT_FINISHES[current.finish]} · {Math.round(current.metallic*100)}% ›</span>
           </GameButton>
-          {canSave && wheelStudyAvailable(vehicle) && <GameButton variant="custom" className="paint-finish-link" data-controller-row data-look="stripes"
+          {(profile || canSave) && wheelStudyAvailable(vehicle) && <GameButton variant="custom" className="paint-finish-link" data-controller-row data-look="stripes"
             aria-label="Stripes" onPress={()=>open("stripes")}>
             <i aria-hidden="true" className="look-art stripe-art"/><strong>Stripes</strong><span>Preview ›</span>
           </GameButton>}

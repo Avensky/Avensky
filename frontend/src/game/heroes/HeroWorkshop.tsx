@@ -61,7 +61,7 @@ import { FleetPortrait } from "./FleetProfile";
 import {HoldMainButton} from "./HoldMainButton";
 import {SelectionFooter} from "../alpha/SelectionChrome";
 import {GROWTH_TABS,WARDROBE_TABS,type CharacterTab} from "../characters/characterTabs";
-import {useVehicleBrowsePreview} from "../preview/vehicleBrowsePreviewStore";
+import {selectVehicleView, useVehicleBrowsePreview} from "../preview/vehicleBrowsePreviewStore";
 import {PreviewZoom} from "../preview/PreviewZoom";
 import {PreviewVisibilityToggle} from "../preview/PreviewVisibilityToggle";
 import {GaragePreviewControls} from "../preview/GaragePreviewControls";
@@ -267,10 +267,6 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
   setFocusRoster(true);
  };
- const selectView=(inspectionView:ReturnType<typeof useVehicleBrowsePreview.getState>["inspectionView"])=>{
-  usePreviewZoom.setState({level:0});
-  useVehicleBrowsePreview.setState(state=>({inspectionView,resetView:state.resetView+1}));
- };
  const setRole=(next:WorkshopFilter)=>{
   if(next===role)return;
   setTrialShop(false);
@@ -465,7 +461,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   const category=inSection(next,role)?role:primarySection(next);
   if(category!==role)setRole(category);
   chooseEntry(next);
-  selectView("Exterior");
+  selectVehicleView("Exterior");
   const {results}=workshopResults(entries,category,catalogPosition,id,usePreferencesStore.getState().favoriteVehicles);
   const anchor=results.findIndex(item=>item.id===id);
   setCatalogPosition(anchor<0||category!==role?initialCatalogPosition(id,category,entries):{...catalogPosition,anchor});
@@ -748,7 +744,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
        <TireControls vehicle={trial.id}/>
        <RideControls vehicle={trial.id} speedUnit="mph"/>
       </div>:<SuspensionShop vehicle={trial.id} speedUnit="mph" trial
-       view={angle=>selectView(angle==="arch"?"Rims":"Exterior")} close={()=>setTrialShop("setup")}/>}
+       view={angle=>selectVehicleView(angle==="arch"?"Rims":"Exterior")} close={()=>setTrialShop("setup")}/>}
      </div>}
      {selectedEntry&&!shopOpen&&<div className="fleet-inspect" data-controller-row>
       {!inspecting&&stock&&<div className="vehicle-quick-stats" aria-label="Stock specifications">
@@ -786,13 +782,13 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
        </GameButton>}
       {trial&&fleetPhase==="failed"?<button type="button" className="menu-control"
         onClick={()=>useVehicleBrowsePreview.setState({fleetPhase:"loading"})}>Retry 3D</button>
-       :inspecting&&<button type="button" className="menu-control" onClick={()=>selectView("Exterior")}>Reset view</button>}
+       :inspecting&&<button type="button" className="menu-control" onClick={()=>selectVehicleView("Exterior")}>Reset view</button>}
      </div>}
      {audit&&!shopOpen&&inspecting&&(trial?(canFitTrial||trial.id.startsWith("review-"))&&fleetPhase==="ready":detailedVehicleAvailable&&systems==="road")&&
       <div className="inspection-views" data-controller-row role="group" aria-label="Inspection cameras">
        {(["Exterior","Seats","Dashboard","Rims","Engine"] as const).filter(name=>!trial||name==="Exterior"||name==="Rims"||name==="Engine"&&trialEngine(trial.id)).map(name=>
         <button type="button" key={name} data-inspection-view={name} aria-pressed={inspectionView===name}
-         onClick={()=>selectView(name)}>{name}</button>)}
+         onClick={()=>selectVehicleView(name)}>{name}</button>)}
       </div>}
      {(trial?fleetPhase==="ready":!referencePreview)?<PreviewZoom visibilityToggle/>:
       <div className="hero-preview-zoom" data-controller-row><PreviewVisibilityToggle/></div>}

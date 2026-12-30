@@ -1,7 +1,7 @@
-import { Box3, MathUtils, Quaternion, Spherical, Vector3 } from "three";
+import { Box3, MathUtils, Quaternion, Vector3 } from "three";
 import { CLOTHING_PIECES, clothingBounds, type ClothingPiece } from "./clothingPieces";
 import type { Object3D } from "three";
-import { GARAGE_POLE_MARGIN } from "../preview/garageOrbitAngles";
+export { orbitGarageCamera as orbitFittingCamera } from "../preview/garageOrbitAngles";
 import { FITTING_STAGE_YAW } from "./fittingStage";
 
 /** Measure only on selection. A missing accessory still has a useful regional close-up. */
@@ -37,18 +37,6 @@ export function resetInspectionOrbit(orbit: { yaw: number; pitch: number }, prev
     && view.preserveOrbitRevision === view.focusRevision) return false;
   orbit.yaw = orbit.pitch = 0;
   return true;
-}
-
-/** Orbit the current close-up at its existing distance, keeping the eye above the floor. */
-export function orbitFittingCamera(position: Vector3, target: Vector3, yaw: number, pitch: number, sphere: Spherical) {
-  sphere.setFromVector3(position.sub(target));
-  const basePolar = sphere.phi;
-  const floorPolar = Math.acos(MathUtils.clamp((.30 - target.y) / sphere.radius, -1, 1));
-  sphere.theta += yaw;
-  const lowestView = MathUtils.clamp(floorPolar, GARAGE_POLE_MARGIN, Math.PI - GARAGE_POLE_MARGIN);
-  sphere.phi = MathUtils.clamp(basePolar + pitch, GARAGE_POLE_MARGIN, lowestView);
-  position.setFromSpherical(sphere).add(target);
-  return sphere.phi - basePolar;
 }
 
 /** Arc around the subject instead of cutting through it when switching front/back views. */
