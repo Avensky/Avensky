@@ -103,6 +103,8 @@ fn regional_palm_width_and_ownership() {
 
 #[cfg(test)]
 mod tests {
+    mod corridor;
+
     use super::super::{crossing::{parking_guide, station_guide}, open, paved_wheels, race_pages, tests::palm_fixture,
         MixedRoom, PhysicsWorld, POINT_LOMA_MANIFEST, SIMULATION_DT};
     use rapier3d::prelude::*;
@@ -131,6 +133,7 @@ mod tests {
         Boulevard,
         Flyover { left: bool },
         SouthRamp,
+        Corridor,
     }
 
     // Use the live guides. No transforms after spawn and no tire, engine,
@@ -141,7 +144,7 @@ mod tests {
         w.set_combat_allowed(false);
         assert_eq!(room.installation()["palm_streets"], 1);
         let h = match grid {
-            Grid::Saturn | Grid::Boulevard | Grid::SouthRamp | Grid::Station | Grid::Parking => {
+            Grid::Saturn | Grid::Boulevard | Grid::SouthRamp | Grid::Station | Grid::Parking | Grid::Corridor => {
                 if matches!(grid, Grid::Station | Grid::Parking) {
                     assert_eq!(room.installation()["palm_station"], 1);
                 }
@@ -195,7 +198,9 @@ mod tests {
         let mut offroad = 0;
         let mut speed = 0_f32;
         let mut previous = *w.bodies[h].translation();
-        let timeout = if avenue || boulevard || ramp || station { 540. } else { 180. };
+        let corridor = matches!(grid, Grid::Corridor);
+        let timeout = if corridor { 60. + stations[n-1] / 4. }
+            else if avenue || boulevard || ramp || station { 540. } else { 180. };
         for tick in 1..=(timeout / SIMULATION_DT) as usize {
             ticks = tick;
             let p = *w.bodies[h].translation();
@@ -215,7 +220,7 @@ mod tests {
             let remaining = stations[n-1] - stations[index];
             let ending = remaining < 4.;
             let settle = tick < (2./SIMULATION_DT) as usize;
-            let cruise = if parking { 4.5 } else if avenue || boulevard || ramp || station { 9. } else {
+            let cruise = if corridor { 5.5 } else if parking { 4.5 } else if avenue || boulevard || ramp || station { 9. } else {
                 let bend = if saturn { (p.x - 6506.).hypot(p.z - 14664.75) }
                     else if north { (p.x - 7160.).hypot(p.z - 14659.5) }
                     else { (p.x - 6919.3).hypot(p.z - 14646.5) };
@@ -257,7 +262,8 @@ mod tests {
         }
         let progress = stations[index];
         let stopped = rest >= (2./SIMULATION_DT) as usize;
-        println!("\nExit5A lane={lane} ticks={ticks} distance={distance:.2} progress={progress:.2} error={error:.2} airborne={airborne} offroad={offroad} speed={speed:.2} stopped={stopped}");
+        let label = if corridor { "Corridor" } else { "Exit5A" };
+        println!("\n{label} lane={lane} ticks={ticks} distance={distance:.2} progress={progress:.2} error={error:.2} airborne={airborne} offroad={offroad} speed={speed:.2} stopped={stopped}");
         stopped && !room.halted && airborne == 0 && offroad == 0 && distance >= progress - 5.
             && progress >= stations[n-1] - 4.5
             && progress > if avenue { 2700. } else if boulevard { 1900. } else if north { 100. }

@@ -65,6 +65,72 @@ Eight street traces share 16 intersections. Local lanes and the district plane a
 
 Reproduce the public data from the [2025 Census TIGER/Line county archive](https://www2.census.gov/geo/tiger/TIGER2025/EDGES/tl_2025_06073_edges.zip). Pass the local ZIP to `python3 scripts/gis/logan-census.py` and redirect stdout. The default writes the Logan and bridge guides. Use `--strand` for the Strand, `--rivers` for named local reaches, or `--index` for county street edges in geographical coordinates. The index leaves unknown lane counts, levels and turn permissions blank. It excludes addresses, paths and roads outside the selected road classes. These county records do not include Mexican streets.
 
+## I-5 to Imperial Beach via Coronado
+
+In **World Editor → My world → Real streets · Barrio Logan**, expand **I-5 → Coronado → Imperial Beach**.
+Select either exit and generate the corridor. Inspect a transition to see the generated pavement,
+paint and retained test lane. The status records the last native review below. The browser does
+not run the server test, install collision or change a save.
+
+Run the same build from the repository root with Node 24. Each invocation takes a new folder.
+The guide is in east, up, south metres in travel order. Add `--pieces` for the 54 bounded pavement,
+marking and traffic exports. These are alternative tests of the same route. Never install both sets.
+
+```sh
+node frontend/build-street-corridor.mjs "I-5 northbound to Imperial Beach via Coronado" north --pieces
+node frontend/build-street-corridor.mjs "I-5 southbound to Imperial Beach via Coronado" south
+node --test frontend/tests/regional-street-corridor.test.mjs frontend/tests/unified-corridor-review.test.mjs
+```
+
+Reproduce the linked ramp, bridge and village traces with `python3 scripts/gis/coronado-route.py`
+and the county ZIP above. Both chains share exact source nodes through the start of the existing
+Strand trace. The compiler rounds bends across joins, including the left from Third onto Orange.
+It checks the continuity of one selected travel lane. Other lane changes, side roads, signals,
+turn permissions and where additional lanes begin still need individual checks.
+
+The [city street inventory](https://www.coronado.ca.us/DocumentCenter/View/904/Appendix-A---Existing-Conditions-Report-PDF?bidId=#page=59)
+informs the three-lane one-way section on Pomona and Third and the two through lanes each way on
+Orange and Silver Strand. The [bridge](https://dot.ca.gov/-/media/dot-media/district-11/documents/coronado-bridge/20220119-sdcbbsigneddraft.pdf#page=97)
+uses the existing reversible five-lane template with two lanes toward the island for this test.
+Both single-lane exits, the three-lane landing, lane offsets, grade controls and divider position are
+planning estimates. Inspect local changes in medians and lanes before accepting any of these sections.
+
+### Native review on December 30, 2026
+
+Use the verified normal installation and the same manifest pin as the
+[Palm native workflow](../.github/workflows/palm-5a-native.yml). Set AVENLAB_PALM_TEST_DIR
+and AVENLAB_STAGING_RACE_SHA256 as in that workflow. Keep all private inputs outside the checkout.
+Run each test separately. A failure with unsupported samples is expected on this revision.
+
+```sh
+for side in north south; do
+  AVENLAB_CORRIDOR_PATH="$side/route.json" cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_corridor_drive -- --ignored --nocapture
+done
+```
+
+The signed normal room (manifest prefix `d9d4cc503932`) failed both approaches.
+The probe checks a ±0.5 m height window and all four BRZ wheel contacts at intervals
+of at most 0.5 m. Each section includes its own endpoints. Counts measure samples,
+not the percentage of road built. Both routes had zero broken guide joins.
+
+| Section | Supported samples | Main review |
+| --- | ---: | --- |
+| I-5 northbound exit | 761 / 1,161 | Ramp alignment and lanes |
+| I-5 southbound exit | 0 / 841 | Missing surface and grade |
+| Bridge | 3,934 / 5,265 | Cross-section, joins and divider |
+| Fourth landing | 837 / 1,393 | Fit to exit geometry |
+| Pomona | 407 / 609 | Travel lane offset |
+| Third | 505 / 546 | Left-turn path |
+| Orange | 73 / 4,138 | Missing road and ground |
+| Strand | 19,587 / 25,055 | Lateral fit and protected Cays crossing |
+
+A separate plan-view scan of the source collision at 0.5 m spacing found about 1.70 km
+without pavement even within 30 m either side of Orange. Do not move the road onto a nearby street
+or fill across the Cays crossing. Restore the missing surface with verified ownership, crossing and
+terrain coverage, then rerun both guides. A clear preflight starts one continuous native drive
+without resets. Neither drive started on this revision. Signed-in Free Drive and physical phone
+acceptance remain open. The Coronado and Imperial Beach connections to Palm remain on hold.
+
 ## I-5 South to Imperial Beach
 
 [Open the Exit 5A cameras](https://staging.avensky.com/reviews.html?exit5a)
