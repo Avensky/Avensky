@@ -16,13 +16,13 @@ function shaders() {
     return shader;
   }
   const road=compile(mats[1]), cement=compile(mats[6]);
-  return { mats, hooks, road, cement, release, tile:road.uniforms.palmGrain.value };
+  return { mats, hooks, road, cement, soil: [compile(mats[4]), compile(mats[9])], release, tile:road.uniforms.palmGrain.value };
 }
 
-test("Palm textures follow transformed road and concrete surfaces, preserving paint and other layers",()=>{
+test("Palm textures follow transformed road, concrete and soil surfaces, preserving paint and other layers",()=>{
   const {mats,hooks,road,cement,release,tile}=shaders();
   mats.forEach((mat,i)=>{
-    if (i!==1 && i!==6) assert.equal(mat.onBeforeCompile,hooks[i]);
+    if (![1,4,6,9].includes(i)) assert.equal(mat.onBeforeCompile,hooks[i]);
   });
   assert.notEqual(mats[1].customProgramCacheKey(),mats[6].customProgramCacheKey());
   for (const shader of [road,cement]) {
@@ -65,4 +65,18 @@ test("Independent views generate the same bounded, mipmapped aggregate and cemen
   assert.ok(dark>pores && light>pores);
   a.release();
   b.release();
+});
+
+test("The two planted banks share a local gravel treatment without texturing the paint",()=>{
+  const {soil,mats,tile,release}=shaders();
+  assert.equal(mats[4].customProgramCacheKey(),mats[9].customProgramCacheKey());
+  assert.notEqual(mats[4].customProgramCacheKey(),mats[6].customProgramCacheKey());
+  assert.equal(soil[0].fragmentShader,soil[1].fragmentShader);
+  for (const shader of soil) {
+    assert.equal(shader.uniforms.palmGrain.value,tile);
+    assert.match(shader.fragmentShader,/vec2 gravel=texture2D/);
+    assert.match(shader.fragmentShader,/palmWeight\*=[^;]*bank/);
+    assert.ok(shader.fragmentShader.includes("length(vViewPosition)"));
+  }
+  release();
 });
