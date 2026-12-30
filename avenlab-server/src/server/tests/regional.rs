@@ -782,23 +782,29 @@ async fn regional_work_fleet_rejects_stale_garage_unsupported_models_and_overrid
     s.handle(&driver, json!({"action":"world_join","world_id":entry,"garage_departure":"work-1"})).await.unwrap();
     let request = json!({"type":"social_request","action":"staging_fleet_select","request_id":"social-1",
         "world_id":entry,"vehicle":"stage-city-bus","garage_departure":"work-1"});
-    let denied = "Choose a stock work vehicle from your signed-in Garage.";
+    let denied = "Choose a stock Palm Avenue vehicle from your signed-in Garage.";
+    let mut baja = request.clone();
+    baja["vehicle"] = json!("review-tacoma-baja");
     assert_eq!(s.handle(&driver, request.clone()).await.unwrap_err(), denied);
+    assert_eq!(s.handle(&driver, baja.clone()).await.unwrap_err(), denied);
     s.connections.lock().await.get_mut(&driver).unwrap().staging_session = Some("fixture".into());
     let original = tokio::fs::read(&s.path).await.unwrap();
     for (field, value) in [
         ("vehicle", json!("stage-semi-truck-white-trailer")), ("vehicle", json!("stage-tatra-815")),
+        ("vehicle", json!("review-tacoma-baja-sprint")), ("vehicle", json!("review-tacoma-trd-pro-2024")),
         ("garage_departure", json!("stale")), ("garage_departure", Value::Null),
         ("position", json!([4, 1, 4])), ("nitrous_bottle", json!(true)),
         ("suspension", json!({})), ("runway_id", json!("regional-runway-san")),
     ] {
-        let mut bad = request.clone();
-        bad[field] = value;
-        assert_eq!(s.handle(&driver, bad).await.unwrap_err(), denied, "{field}");
+        for mut bad in [request.clone(), baja.clone()] {
+            bad[field] = value.clone();
+            assert_eq!(s.handle(&driver, bad).await.unwrap_err(), denied, "{field}");
+        }
     }
     let runtime = s.runtime(&driver).await.unwrap();
     if runtime.lock().await.mixed_live.is_none() {
         assert_eq!(s.handle(&driver, request).await.unwrap_err(), "Enter the current Palm Avenue installation first.");
+        assert_eq!(s.handle(&driver, baja).await.unwrap_err(), "Enter the current Palm Avenue installation first.");
     }
     assert!(runtime.lock().await.physics.vehicles.is_empty());
     assert_eq!(tokio::fs::read(&s.path).await.unwrap(), original);

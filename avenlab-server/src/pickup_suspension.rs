@@ -215,6 +215,80 @@ impl Footprint<'_> {
     }
 }
 
+// Each corner arms only after actual loss of contact. A lightly loaded
+// tire on a crest can have zero load and still be touching pavement.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Landing {
+    free_s: f32,
+    gain: f32,
+}
+
+impl Landing {
+    pub(super) fn airborne(&mut self, dt: f32) {
+        self.free_s = (self.free_s + dt).min(0.075);
+        self.gain = 0.;
+    }
+
+    pub(super) fn compression(&mut self, speed: f32) -> f32 {
+        if self.free_s > 0. {
+            // Fade in over 25–75 ms of flight. A short seam stays stock.
+            let t = ((self.free_s - 0.025) / 0.050).clamp(0., 1.);
+            self.gain = t * t * (3. - 2. * t);
+            self.free_s = 0.;
+        }
+        if speed <= 0.55 {
+            self.gain = 0.;
+        }
+        self.gain
+    }
+}
+
+#[test]
+fn bottomed_road_fleet_baja_arms_each_corner_until_its_first_rebound() {
+    let mut axle = [Landing::default(); 2];
+    assert_eq!(axle[0].compression(4.), 0.);
+    axle[0].airborne(0.020);
+    assert_eq!(axle[0].compression(4.), 0.);
+    for _ in 0..6 {
+        for wheel in &mut axle { wheel.airborne(1. / 120.); }
+    }
+    assert!((axle[0].compression(2.) - 0.5).abs() < 1e-5);
+    assert!((axle[0].compression(1.) - 0.5).abs() < 1e-5);
+    axle[1].airborne(0.035);
+    assert_eq!(axle[0].compression(-1.), 0.);
+    assert_eq!(axle[0].compression(4.), 0.);
+    assert_eq!(axle[1].compression(0.55), 0.);
+}
+
+/// High-speed compression valve on the Baja pickup. Estimate the load
+/// needed to dissipate the closing energy over the remaining stroke, with
+/// 35 mm for the low-speed handoff and discrete contact sampling. The
+/// relief valve bounds the target at six static corner loads before ARB.
+pub(super) fn landing_support(
+    base: f32, static_load: f32, alignment: f32, speed: f32, remaining: f32,
+) -> f32 {
+    if alignment < 0.55 || speed <= 0.55 {
+        return base;
+    }
+    let stroke = ((remaining - 0.035) * alignment).max(0.015);
+    let target = static_load * (1. + speed * speed / (2. * 9.81 * stroke)).min(6.);
+    // Blend only the deficit to avoid stacking two spring/damper impulses.
+    let blend = ((speed - 0.55) / 0.55).min(1.);
+    base + blend * (target - base).max(0.)
+}
+
+#[test]
+fn bottomed_road_fleet_valve_preserves_crawl_rebound_and_relief_limit() {
+    for closing in [-4., 0., 0.55] {
+        assert_eq!(landing_support(8400., 5000., 1., closing, 0.), 8400.);
+    }
+    assert_eq!(landing_support(8400., 5000., 0.4, 8., 0.05), 8400.);
+    assert_eq!(landing_support(8400., 5000., 1., 9., 0.), 30000.);
+    let early = landing_support(8400., 5000., 1., 2., 0.18);
+    let late = landing_support(8400., 5000., 1., 2., 0.10);
+    assert!(8400. < early && early < late && late < 30000.);
+}
+
 /// A beam rotates about its centre. Spring seats 70% of the way out to
 /// each wheel see 70% of the wheel displacement and apply 70% of the
 /// roll moment. Keep the heave load, taper in on crossed axles, and never

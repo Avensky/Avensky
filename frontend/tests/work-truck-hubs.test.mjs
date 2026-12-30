@@ -20,7 +20,7 @@ test("work rigs retain every authored hub offset from full droop to the compress
       }
     }
   }
-  for (const id of ["stage-semi-truck-white-trailer", ...previews.map(t=>t.id), "stage-supra-1998"]) {
+  for (const id of ["stage-semi-truck-white-trailer", ...previews.map(t=>t.id), "stage-supra-1998", "review-tacoma-baja"]) {
     assert.ok(!hasWorkHubs(id));
   }
 });

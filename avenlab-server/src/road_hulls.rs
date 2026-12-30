@@ -233,10 +233,31 @@ fn stock_shape(hull: RoadHull) -> &'static SharedShape {
     }
 }
 
+// Keep the Baja skid plate between the axles and inside the tire tracks.
+// The old box extended its floor to the bumper corners, so those corners
+// could strike first on a diagonal landing. The overhangs rise 100 mm
+// while the roof, side walls and full parking envelope stay in place.
+static BAJA_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| {
+    let c = staging_test_config("review-tacoma-baja").expect("Baja catalog entry");
+    let [x, y, z] = c.chassis_half_extents;
+    let mut shell = Vec::with_capacity(12);
+    for p in belly_samples(&c) {
+        shell.push(p - Vector::from(c.chassis_com_offset));
+    }
+    for width in [-x, x] {
+        for end in [-z, z] {
+            shell.push(point![width, -y + 0.10, end]);
+            shell.push(point![width, y, end]);
+        }
+    }
+    SharedShape::convex_hull(&shell).expect("valid Baja skid plate")
+});
+
 pub(crate) fn shape(config: &VehicleConfig) -> SharedShape {
     match config.road_hull {
         Some(hull) if hull.belly_drop(config) < hull.profile().belly[0] => hull.build(config),
         Some(hull) => stock_shape(hull).clone(),
+        None if config.pickup.is_some_and(|p| p.independent_rear) => BAJA_SHAPE.clone(),
         None => {
             let [x, y, z] = config.chassis_half_extents;
             SharedShape::cuboid(x, y, z)
@@ -345,6 +366,8 @@ mod tests {
                         let origin = poly.points()[index as usize];
                         assert!(face.normal.dot(&(local - origin)) < 1e-4, "{id} {p:?}");
                     }
+                } else if let Some(poly) = solid.as_convex_polyhedron() {
+                    assert!(poly.points().iter().any(|v| (v - p).norm() < 1e-5), "{id} probe {p:?}");
                 } else {
                     let extents = solid.as_cuboid().unwrap().half_extents;
                     assert!(p.x.abs() <= extents.x && p.z.abs() <= extents.z, "{id} {p:?}");
@@ -364,6 +387,32 @@ mod tests {
                     assert!((hit - floor).abs() < 0.001, "{id} at {x}, {z} hit {hit}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn baja_skid_plate_clears_overhangs_and_preserves_the_stock_envelope() {
+        let c = pilot("review-tacoma-baja");
+        let [x, y, z] = c.chassis_half_extents;
+        let solid = shape(&c);
+        let old_box = SharedShape::cuboid(x, y, z);
+        assert_eq!(solid.compute_local_aabb(), old_box.compute_local_aabb());
+        assert_eq!(c.clearance_box(), (c.chassis_half_extents, c.chassis_com_offset));
+        let ride = c.nominal_chassis_y(0.);
+        let floor = ride + c.chassis_floor_y();
+        assert!((floor - 0.235).abs() < 1e-5);
+        for sign in [-1., 1.] {
+            let ray = Ray::new(point![0., -ride, sign * (z - 0.01)], Vector::y());
+            let end = solid.cast_local_ray(&ray, 1., true).unwrap();
+            assert!((end - floor - 0.10).abs() < 0.005);
+            let tilt = Isometry::from_parts(Translation::identity(),
+                Rotation::from_euler_angles(0.14, 0., sign * 0.14));
+            assert!(solid.compute_aabb(&tilt).mins.y - old_box.compute_aabb(&tilt).mins.y > 0.09);
+        }
+        for id in ["sierra", "review-sierra-2500-hd-double-cab", "review-tacoma-trd-pro-2024"] {
+            let other = pilot(id);
+            assert_eq!(shape(&other).as_cuboid().unwrap().half_extents,
+                Vector::from(other.chassis_half_extents), "{id}");
         }
     }
 

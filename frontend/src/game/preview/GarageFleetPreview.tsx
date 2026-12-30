@@ -6,6 +6,7 @@ import { fitWreckerLamps } from "../../vehicles/tools/wreckerLamps";
 import { mountRecoveryBar } from "../../vehicles/tools/wreckerBar";
 import truckPreviews from "../../../scripts/staging-truck-previews.json" with { type: "json" };
 import { bajaDetail, isTrophyTruck, trophyFit } from "../../vehicles/tacomaBaja";
+import { fitBajaCoilovers } from "../../vehicles/tools/bajaWheels";
 import { suspensionRig } from "./suspensionRig";
 import { observeSuspension, suspensionView } from "./suspensionPreview";
 import { prepareWorkshopHubs } from "../../vehicles/tools/workshopHubs";
@@ -160,6 +161,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const amber = useRef<ReturnType<typeof mountRecoveryBar>>(undefined);
   useLayoutEffect(() => {
     const restoreWheels = !illustrated && vehicle.id === pandemId ? fitParkedPandem(display.model) : undefined;
+    const restoreBaja = display.trophy ? fitBajaCoilovers(display.model) : undefined;
     const restoreSurfaces = !illustrated && vehicle.motion === "ground"
       ? prepareTrialSurfaces(vehicle.id, display.model) : undefined;
     const restoreAlloy = !illustrated ? garageAlloy(display.model,vehicle,road && road.kind!=="Motorcycle" ? cabin.current : undefined) : undefined;
@@ -182,6 +184,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
       paint?.();
       restoreAlloy?.();
       restoreSurfaces?.();
+      restoreBaja?.();
       restoreWheels?.();
     };
   }, [display, hologram, illustrated, vehicle, road, cabin]);

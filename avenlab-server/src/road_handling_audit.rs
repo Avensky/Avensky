@@ -810,3 +810,6 @@ fn tire_setup_is_bounded_and_default_is_neutral() {
     assert_eq!(reset.tire_setup,base.tire_setup);
     assert_eq!(reset.tire_setup.grip(false,1.,1.5),(1.,1.));
 }
+
+#[path = "road_baja_tests.rs"]
+mod baja;

@@ -273,6 +273,19 @@ pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
     config.front_track_width = entry.front_track;
     config.rear_track_width = entry.rear_track;
     config.wheel_radius = entry.wheel_radius;
+    if id == "review-tacoma-baja" {
+        // Keep the normalized donor as the fallback asset. The playable
+        // No. 27 uses its centered wheelbase and measured hub spacing.
+        config.front_track_width = 1.980;
+        config.rear_track_width = 1.980;
+        config.front_axle_z = 1.63444;
+        config.rear_axle_z = -1.63444;
+        config.wheel_radius = 0.470;
+        if let Some(pickup) = &mut config.pickup {
+            pickup.independent_rear = true;
+            pickup.landing_damper = true;
+        }
+    }
     config.chassis_half_extents = [width * 0.46, (height - entry.clearance) * 0.50, length * 0.49];
     config.chassis_com_offset = [0.0; 3];
     if id == "stage-supra-1998" {
@@ -606,7 +619,7 @@ pub const SIERRA: VehicleConfig = VehicleConfig {
     differential: Differential::AllWheel { preload_nm: 100., power_lock: 0.42, center_lock: 0.5 },
     // Gameplay targets for the empty bed. Preserve the nominal mount height
     // while giving the chassis another 40 mm of travel over sharp crests.
-    pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.54, helper_rate: 0.65 }),
+    pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.54, helper_rate: 0.65, independent_rear: false, landing_damper: false }),
     suspension_rest_length: 0.140, suspension_max_length: 0.205,
     suspension_sag: 0.110, suspension_damping_ratio: 0.90,
     max_steer_angle: 0.66, ackermann: 0.92,

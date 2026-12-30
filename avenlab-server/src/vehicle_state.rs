@@ -12,6 +12,10 @@ use crate::powertrain::{Powertrain, ResourceConfig};
 pub struct Pickup {
     pub empty_front: f32,
     pub helper_rate: f32,
+    /// Independent wishbones instead of the Sierra rear beam.
+    pub independent_rear: bool,
+    /// Optional high-speed compression circuit. Never set by player tuning.
+    pub landing_damper: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
@@ -126,6 +130,7 @@ pub struct Vehicle {
     pub tires: crate::soft_ground::Tires,
     pub trail: crate::trail_drive::TrailDrive,
     pub(crate) hydraulics: crate::hydraulics::Controller,
+    pub(crate) landing: [crate::vehicle_forces::Landing; 4],
     pub(crate) brake_heat: crate::brake_heat::BrakeHeat,
     pub(crate) parking_tires: [Option<crate::parking_tire::Anchor>; 4],
     pub(crate) windup: crate::windup::Windup,

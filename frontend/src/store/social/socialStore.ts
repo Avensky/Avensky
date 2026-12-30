@@ -28,6 +28,7 @@ export type SocialWorld = {
   team_race?: boolean;
   regional_flight?: boolean;
   regional_work_fleet?: boolean;
+  regional_baja_trial?: boolean;
   can_edit?: boolean;
   walkable?: boolean;
   mode_approved?: boolean;

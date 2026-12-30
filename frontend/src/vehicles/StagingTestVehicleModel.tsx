@@ -1,6 +1,6 @@
 import { isTrophyTruck, trophyFit } from "./tacomaBaja";
 import { hasWorkHubs, workHubHeight } from "./tools/workTruckHubs";
-import { updateBajaSuspension } from "./tools/bajaWheels";
+import { bajaHubHeight, fitBajaCoilovers, updateBajaSuspension } from "./tools/bajaWheels";
 import { seatSupra98Hub, supra98Ground } from "./tools/factoryWheelFit";
 import { fitWheelWells } from "./tools/wheelWell";
 import { prepareReviewLampDraw } from "./tools/reviewLampDraw";
@@ -63,6 +63,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   }, [vehicle.transform]);
   const { root, steering, rolling, rotors, equipment } = useMemo(() => {
     const root = vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene.clone(true);
+    if (trophy) fitBajaCoilovers(root);
     root.updateMatrixWorld(true);
     // Drone blade geometry may be offset from its local origin.
     // Pivot each blade at its own motor so the hull and motor housings stay still.
@@ -132,7 +133,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       tatra: vehicle.id === HAUL_TRUCK ? prepareTatraBed(root) : undefined,
     };
     return { root, steering, rolling, rotors, equipment };
-  }, [scene, vehicle]);
+  }, [scene, vehicle, trophy]);
   useLayoutEffect(() => {
     if (archiveSupra) return fitWheelWells(root, "supra-1998");
   }, [archiveSupra, root]);
@@ -226,10 +227,15 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
         const travel = samples[best].y + bodyOrigin - vehicle.wheelRadius;
         if (Number.isFinite(travel)) pivot.position.y = definition.center[1] + MathUtils.clamp(travel, -.125, .155);
       } else if (trophy && vehicle.motion === "ground") {
-        // Offset the stock physical tire radius so the larger tread rests on the same road.
-        updateBajaSuspension(pivot, samples[best].y + bodyOrigin + trophyFit.wheelRadius - vehicle.wheelRadius);
+        const radius = wheel.radius ?? pose.collider?.wheel_radius ?? vehicle.wheelRadius;
+        updateBajaSuspension(pivot, bajaHubHeight(definition.center[1], samples[best].y,
+          bodyOrigin, radius, pose.collider?.nominal_wheel_center_y));
       }
-      pivot.rotation.set(0, definition.steers ? (wheel.steer_angle ?? 0) : 0, 0);
+      // The Baja's server rotation includes steering and the individual
+      // contact plane. Keep the brake on that pivot and spin the tire only.
+      if (trophy && vehicle.motion === "ground") {
+        pivot.quaternion.fromArray(wheel.rotation).premultiply(inverseRotation).normalize();
+      } else pivot.rotation.set(0, definition.steers ? (wheel.steer_angle ?? 0) : 0, 0);
       const angle = MathUtils.euclideanModulo(spin.rotation.x + (wheel.wheel_speed ?? 0) * Math.min(delta, .05), 2*Math.PI);
       spin.rotation.set(angle, 0, 0);
     }
