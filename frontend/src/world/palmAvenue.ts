@@ -181,7 +181,7 @@ function streets(g:Brush) {
         if(!north && lanes.length===5 && lanes[4].lo-lanes[3].hi>.16)
           band(g,yellow,x,u,lanes[4].lo,next[4].lo,.15);
       }
-      const island=a.ms-a.mn>.55 && b.ms-b.mn>.55 && !junction;
+      const island=x>=6740 && a.ms-a.mn>.55 && b.ms-b.mn>.55 && !junction;
       if(island) {
         g.quad(x>6995?concrete:sand,pt(x,a.mn,.14),pt(x,a.ms,.14),pt(u,b.ms,.14),pt(u,b.mn,.14));
         divider(g,x,u,a.mn,b.mn,.14); divider(g,x,u,a.ms,b.ms,.14);
@@ -303,11 +303,12 @@ function furniture(g:Brush) {
     }
   };
   // The two directions have independent far-side signals and stop bars.
-  arm(6496,2.05,14634.4,14665);
+  // Keep the footing on the curb side of the westbound sidewalk.
+  arm(6496,2.05,14635.24,14665);
   for(const lane of avenueLanes(6524).wb) head(6496,2.05,lane.center,-1);
   guide(g,6496,9.50,14654,-1,8.7,"SATURN BLVD",0);
   arm(6939.5,10.9,14645.1,14667);
-  arm(6915.4,10.88,14645.05,14660);
+  arm(6915.4,10.88,14646,14660);
   for(const lane of avenueLanes(6942).wb.filter(l=>l.width>2.6)) head(6915.4,10.88,lane.center,-1);
   for(const lane of avenueLanes(6914).eb) head(6939.5,10.9,lane.center,1);
   for(const [x,dir] of [[7137,-1],[7183,1]] as const) {

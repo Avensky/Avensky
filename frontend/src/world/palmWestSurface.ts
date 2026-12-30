@@ -1,5 +1,6 @@
 import west from "../../../avenlab-server/src/world/palmWest.json" with { type: "json" };
 
+import walks from "../../../avenlab-server/src/world/palmWalks.json" with { type: "json" };
 import streets from "../../../avenlab-server/src/world/palmStreets.json" with { type: "json" };
 
 const cuts=[...west.cut,...streets.cut];
@@ -38,7 +39,7 @@ export function supersededWest(x:number,z:number) {
 }
 
 const rows=west.sections;
-export function westSection(x:number) {
+function section(rows:number[][],x:number) {
   let lo=0,hi=rows.length-1;
   while(hi-lo>1) {
     const mid=(lo+hi)>>1;
@@ -47,6 +48,23 @@ export function westSection(x:number) {
   }
   const a=rows[lo],b=rows[hi],t=Math.min(1,Math.max(0,(x-a[0])/(b[0]-a[0])));
   return a.map((v,i)=>v+(b[i]-v)*t);
+}
+
+export function westSection(x:number) {
+  return section(rows,x);
+}
+
+// Mirror the native trim on each independent sidewalk run. Only lower
+// terrain under the actual strip, preserving road and underpass grades.
+export function walkEarth(x:number,y:number,z:number) {
+  if(x<4198 || x>7159 || z<14520 || z>14765) return y;
+  const station=Math.fround(x);
+  for(const run of walks.rows) {
+    if(station<Math.fround(run[0][0]) || station>Math.fround(run[run.length-1][0])) continue;
+    const [,h,n,s]=section(run,x);
+    if(z>=n-.2 && z<=s+.2) y=Math.min(y,h-.35);
+  }
+  return y;
 }
 
 export function palmWestEarth(x:number,y:number,z:number) {

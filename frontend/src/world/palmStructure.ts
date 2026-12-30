@@ -1,3 +1,4 @@
+import { palmWalkWidth } from "../worldBuilder/roads/palmWalks.ts";
 import seats from "../../../avenlab-server/src/world/palmSeats.json" with { type: "json" };
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import plan from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
@@ -111,18 +112,19 @@ function structure() {
   return { tri, quad, block, pier, edge, layers };
 }
 
-// Palm carries the south bicycle path on the same slab as the traffic
-// lanes. The path's finish sits 3 cm above the concrete extension.
+// The north parapet sits outside the raised sidewalk. The separate
+// bicycle path on the south remains 3 cm above its concrete extension.
 export function palmBridge(north: number, south: number): Layer[] {
   const brush = structure();
-  const outer = south+3.8, center = (north+south)/2, span = outer-north;
-  const mid = (north+outer)/2;
+  const inside = north-palmWalkWidth, outer = south+3.8, center = (north+south)/2;
+  const span = outer-inside, mid = (inside+outer)/2;
+  const lip = (x:number):P => [x,palmY(x)-(center-north)*.015+.13,inside];
   const line = (x: number, z: number): P => [x, palmY(x)-Math.abs(z-center)*.015, z];
   const walk = (x: number, z: number): P => [x,palmY(x)-.17,z];
   const stops = [7015.635, ...plan.palm.map(p=>p[0]).filter(x=>x>7015.635 && x<7128), 7128];
   for (let i=1; i<stops.length; i++) {
     const a = stops[i-1], b = stops[i];
-    const n0 = line(a,north), n1 = line(b,north);
+    const n0 = lip(a), n1 = lip(b);
     const s0 = walk(a,outer), s1 = walk(b,outer);
     brush.quad(concrete, walk(a,south), s0, s1, walk(b,south));
     brush.quad(concrete, lift(n0,-drop),lift(n1,-drop),lift(s1,-drop),lift(s0,-drop));

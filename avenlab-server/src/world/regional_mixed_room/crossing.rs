@@ -7,6 +7,7 @@ use serde::Deserialize;
 mod baja;
 pub(super) use baja::{in_area as in_baja_area, supported_jump};
 mod main_street;
+mod rainbow;
 mod streets;
 mod west;
 
@@ -385,6 +386,7 @@ fn decks(p: &Crossing, n: &North) -> Faces {
 
 pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Result<()> {
     let mut layout = plan();
+    let access = rainbow::Access::load()?;
     for [x,y,z] in layout.banks.iter_mut().flatten() {
         *y=loop_cut((*x).into(),(*y).into(),(*z).into()) as f32;
     }
@@ -402,7 +404,7 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
         {
             floor = floor.min(soil-0.35);
         }
-        floor.into()
+        access.bank(x, floor, z).into()
     }, replace_road).map_err(str::to_owned)?;
     let dirt = crate::loose_surface::Surface::Dirt as u128;
     catalog.fill_crossing(&layout.banks, groups, dirt, false).map_err(str::to_owned)?;
@@ -416,6 +418,7 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
     west::install(catalog, groups, dirt, pavement)?;
     streets::install(catalog, groups, dirt, pavement)?;
     main_street::install(catalog, groups, dirt, pavement)?;
+    access.install(catalog, groups, pavement)?;
     baja::install(catalog, groups)
 }
 

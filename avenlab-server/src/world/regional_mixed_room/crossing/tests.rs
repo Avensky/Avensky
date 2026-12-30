@@ -183,6 +183,7 @@ fn regional_palm_avenue_wheel_support() {
     let config = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
     let p = plan();
     assert!(live.race && live.valid_structures(&w) && live.road_overview().is_some());
+    assert_eq!(live.installation()["palm_rainbow"], 1);
     // Exercise the actual private pack and all approved stock rigs at the
     // work departure before the longer four-wheel BRZ survey.
     let models: Vec<String> = serde_json::from_str(include_str!("../../../assets/regional-work-fleet.json")).unwrap();

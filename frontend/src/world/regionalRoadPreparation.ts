@@ -2,16 +2,16 @@ import { BufferAttribute, BufferGeometry } from "three";
 import { decodeSector } from "./regionalSurface.ts";
 import { crossingY } from "./palmCrossing.ts";
 import { clearPalmFaces, palmEarth } from "./palmSurface.ts";
-import { palmWestEarth } from "./palmWestSurface.ts";
+import { palmWestEarth, walkEarth } from "./palmWestSurface.ts";
 import { palmX } from "./palmFreeDrive.ts";
 import { finishPavement } from "./regionalPavement.ts";
 
-export type SurfaceJob = { id: number; surface: ArrayBuffer; paint?: ArrayBuffer; coastal?: boolean; exit5a?: boolean; crossing?: boolean; west?: boolean };
+export type SurfaceJob = { id: number; surface: ArrayBuffer; paint?: ArrayBuffer; coastal?: boolean; exit5a?: boolean; crossing?: boolean; west?: boolean; rainbow?: boolean };
 export type PreparedRoad = { layer: number; geometry: BufferGeometry };
 
 // The input is a worker's copy or a private copy used by the fallback.
 // The decoded ground attribute aliases its bytes. Never edit the raw cache.
-export function prepareRoad({ surface, paint, coastal, exit5a, crossing, west }: SurfaceJob): PreparedRoad[] {
+export function prepareRoad({ surface, paint, coastal, exit5a, crossing, west, rainbow }: SurfaceJob): PreparedRoad[] {
   const layers = decodeSector(surface);
   if (paint) {
     try {
@@ -38,7 +38,8 @@ export function prepareRoad({ surface, paint, coastal, exit5a, crossing, west }:
       if (crossing) {
         const grade = crossingY(x,p.getY(i),z,layer!==1);
         const surfaceY=layer===1 ? palmEarth(x,grade,z) : grade;
-        p.setY(i,west && layer===1 ? palmWestEarth(x,surfaceY,z) : surfaceY);
+        const base=west && layer===1 ? palmWestEarth(x,surfaceY,z) : surfaceY;
+        p.setY(i,rainbow && layer===1 ? walkEarth(x,base,z) : base);
       }
     }
     geometry.computeVertexNormals();

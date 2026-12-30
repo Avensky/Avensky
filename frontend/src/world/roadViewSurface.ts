@@ -1,7 +1,7 @@
 import type { BufferGeometry } from "three";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import {
-  bajaTrailInstallations, bindPalmInstallation, palmWestInstallations, palmCrossings, palmInstallations, checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
+  palmRainbowInstallations, bajaTrailInstallations, bindPalmInstallation, palmWestInstallations, palmCrossings, palmInstallations, checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
 } from "./regionalSurface";
 import { coastalScene } from "./coastalScene.ts";
 import { onPalmDeck, palmCrossing } from "./palmCrossing.ts";
@@ -10,6 +10,9 @@ import { palmMain, nearPalmMain } from "./palmMain.ts";
 import { onPalmMain } from "./palmMainSurface.ts";
 import { palmStreets } from "./palmStreets.ts";
 import { bajaTrail, onBajaTrail } from "./bajaTrail.ts";
+import { palmMedians } from "./palmMedians.ts";
+import { palmSidewalk } from "./palmSidewalk.ts";
+import { palmRainbow, onPalmRainbow } from "./palmRainbow.ts";
 import { onPalmStreet } from "./palmWestSurface.ts";
 import { roadProcessor } from "./regionalRoadProcessor";
 
@@ -56,6 +59,7 @@ export function streamRoadSectors(
   display?: (key: string, layers: Layer[]) => void,
 ) {
   const west = palmWestInstallations.has(manifest);
+  const rainbow = palmRainbowInstallations.has(manifest);
   const trail = bajaTrailInstallations.has(manifest);
   const crossing = palmCrossings.has(manifest);
   const sectors = manifest.sectors;
@@ -84,7 +88,7 @@ export function streamRoadSectors(
     if (!base) return;
     const paintKey = paintBySector.get(key);
     const paint = paintKey ? raw.get(paintKey) : undefined;
-    const layers = await prepare(base, paint, usesCoastalFrame(manifest), palmInstallations.has(manifest), crossing, west);
+    const layers = await prepare(base, paint, usesCoastalFrame(manifest), palmInstallations.has(manifest), crossing, west, rainbow);
     // A later, complete overlay can win the race against the base. An evicted
     // sector can also be requested again with a fresh copy of its base bytes.
     if (signal.aborted || !wanted.has(key) || raw.get(key) !== base
@@ -141,6 +145,11 @@ export function streamRoadSectors(
         stream("palm-crossing",x>=6230 && x<=7640 && z>=13860 && z<=15290,palmCrossing);
         stream("palm-main",nearPalmMain(x,z),palmMain);
       }
+      if (rainbow) {
+        stream("palm-walks",x>=3780 && x<=7640 && z>=14150 && z<=15170,palmSidewalk);
+        stream("palm-medians",x>=3780 && x<=7190 && z>=14150 && z<=15170,palmMedians);
+        stream("palm-rainbow",x>=2480 && x<=4710 && z>=13250 && z<=15170,palmRainbow);
+      }
       if (west) {
         stream("palm-west",x>=3780 && x<=6970 && z>=14150 && z<=15170,palmWest);
         stream("palm-streets",x>=4140 && x<=7000 && z>=13900 && z<=15880,()=>palmStreets(trail));
@@ -179,6 +188,7 @@ export function streamRoadSectors(
       if (crossing && loaded.has("palm-crossing") && onPalmDeck(x,z)) return true;
       if (west && loaded.has("palm-west") && onPalmWest(x,z)) return true;
       if (west && loaded.has("palm-streets") && onPalmStreet(x,z)) return true;
+      if (rainbow && loaded.has("palm-rainbow") && onPalmRainbow(x,z)) return true;
       if (trail && loaded.has("baja-trail") && onBajaTrail(x,z)) return true;
       if (crossing && loaded.has("palm-main") && onPalmMain(x,z)) return true;
       // Sector bounds cover the authored mesh and can extend beyond its 160 m cell.
