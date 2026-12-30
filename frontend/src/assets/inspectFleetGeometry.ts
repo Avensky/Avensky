@@ -1,4 +1,4 @@
-import { DoubleSide, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3, WebGLRenderer } from "three";
+import { DoubleSide, FrontSide, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3, WebGLRenderer } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import packed from "../../scripts/staging-fleet-geometry.json" with { type: "json" };
 import { disposeVehicleAsset } from "../game/preview/disposeVehicleAsset.ts";
@@ -36,7 +36,9 @@ const transferBatch = [
 // Front triangles, stop triangles, independent covers and unlit inserts.
 // The Trueno's pop-ups stay closed. Only its rear red chambers are exposed.
 const measured = new Map<string, [number, number, number, number]>([
-  ["review-wrx-sti-sti", [192, 1024, 2, 3]],
+  // The STI has a separate high stop cap (64 triangles), independent
+  // covers at all three positions and four switchable inserts.
+  ["review-wrx-sti-sti", [192, 1088, 3, 4]],
   ["review-wrangler-adventure-rubicon", [320, 171, 6, 0]],
   ["review-granvia-hybrid", [656, 2746, 3, 0]],
   ["review-trueno-ae86-1985", [0, 408, 1, 0]],
@@ -45,7 +47,8 @@ const measured = new Map<string, [number, number, number, number]>([
 
 function checkCovers(scene: Group, id: string, covers: number, inserts: number) {
   const restore = prepareTrialSurfaces(id, scene);
-  let clear = 0, dark = 0, daytime = 0;
+  const wrx = id === "review-wrx-sti-sti";
+  let clear = 0, dark = 0, daytime = 0, backing = 0, high = 0, bowl = 0;
   try {
     scene.traverse(node => {
       if (!(node instanceof Mesh)) return;
@@ -53,13 +56,26 @@ function checkCovers(scene: Group, id: string, covers: number, inserts: number) 
         if (m.userData.opticalCover) {
           ensure(m.visible && m.transparent && !m.depthWrite && m.opacity <= .14 && !m.userData.cabinWindow,
             "Owner tint on a lamp cover");
+          if (wrx) ensure(m instanceof MeshStandardMaterial && m.side === FrontSide &&
+            m.opacity === .055 && m.roughness === .065, "WRX lens coating");
           clear++;
         }
-        if (id === "review-wrx-sti-sti" && m.name === "Small Lights" && m.emissiveIntensity === .35) daytime++;
+        if (wrx && m instanceof MeshStandardMaterial) {
+          if (m.name === "Small Lights" && m.emissiveIntensity === .35) daytime++;
+          if (m.userData.opticalInsert && m.visible) {
+            if (m.name === "Rear light lens" && !m.transparent && m.depthWrite &&
+                m.color.r > 6 * m.color.g && m.emissive.getHex() === 0) backing++;
+            if (m.name === "Front Light Backdrop" && m.metalness === .78) bowl++;
+            if (m.name === "Rear Window Lights.001" && m.emissiveIntensity === 0) high++;
+          }
+        }
         if (m.userData.opticalInsert && m.emissiveIntensity === 0) dark++;
       }
     });
-    if (id === "review-wrx-sti-sti") ensure(daytime === 1, "WRX daytime strip brightness");
+    if (wrx) {
+      ensure(daytime === 1, "WRX daytime strip brightness");
+      ensure(backing === 1 && bowl === 1 && high === 1, "WRX reflector, projector bowl or center stop mismatch");
+    }
     ensure(clear === covers && dark === inserts, "Clear covers " + clear + "/" + covers + " · unlit inserts " + dark + "/" + inserts);
   } finally {
     restore();
