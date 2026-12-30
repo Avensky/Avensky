@@ -11,6 +11,8 @@ const white=3,yellow=4,concrete=7,steel=8,black=15,green=18;
 type Brush=ReturnType<typeof avenueBrush>;
 type Junction=typeof junctions[number];
 const road=(x:number,v:number)=>[x,elevation(plan.deck,x,v)+.034,v];
+// Harris has no westbound left. Its stop bar stays out of the center lane.
+const hasLeft=(j:Junction,d:number)=>d===1 || j===junctions[0];
 
 // Paint uses the same cross sections and centre clearances as the BRZ
 // guide. End turn pockets on their own side of the track envelope.
@@ -49,7 +51,10 @@ function markings(g:Brush) {
   }
   for(const j of junctions) for(const d of [-1,1]) {
     const stop=j.x-d*(j.half+5.5);
-    g.box(white,stop,y+.028,z+d*4.75,.38,.012,9.1);
+    const [,,center,,north,south,west,east]=samplePalm(lanes,stop);
+    const inner=hasLeft(j,d)?(d<0?-south:-north):(d<0?north:south);
+    const outer=d<0?west:east;
+    g.box(white,stop,y+.028,center+d*(inner+outer)/2,.38,.012,outer-inner);
     if(d<0 || j.westWalk) for(let k=-11.5;k<12;k++)
       g.box(white,stop+d*2.25,y+.028,z+k,2.75,.012,.45);
     const side=z-d*17.5;
@@ -57,7 +62,7 @@ function markings(g:Brush) {
     for(let k=.55;k<2*j.half;k++)
       g.box(white,j.x-j.half+k,y+.028,side+d*2.25,.43,.012,2.75);
     // No opposing left from east Palm at Harris.
-    if(d===1 || j===junctions[0]) {
+    if(hasLeft(j,d)) {
       const short=d<0, x=stop-d*(short?2.45:3.85);
       const shift=short ? -.64 : j===access ? .47 : 0;
       roadArrow(g,(s,v)=>road(x+d*s*(short ? .75 : 1),z+shift+d*v));

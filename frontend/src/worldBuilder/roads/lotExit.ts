@@ -2,9 +2,10 @@
 // A drive crosses the whole walk at street grade, then narrows through
 // two quarter circles into the lot. Keep the pedestrian strip continuous.
 export type LotExit={x:number; side:-1|1; width:number; radius:number; depth:number; blend:number};
+export const lotExitStandards={width:6.5,radius:2.5,depth:8,blend:3.5} as const;
 export const palmExits:LotExit[]=[
   // Estimated from the June 2026 westbound view at 1350 Palm.
-  {x:5419,side:-1,width:6.5,radius:2.5,depth:8,blend:3.5},
+  {x:5419,side:-1,...lotExitStandards},
 ];
 export function reserveExit(exit:LotExit):[number,number] {
   const reach=exit.width/2+exit.radius+exit.blend;
@@ -20,7 +21,8 @@ export function fitLotExit(run:number[][],exit:LotExit,rise:number) {
     throw Error("Lot exit must fit on a continuous raised sidewalk");
   const positions=new Set(run.map(r=>r[0]));
   for(const d of [-1,1]) {
-    for(let i=0;i<=8;i++) positions.add(round(x+d*(mouth-radius*Math.sin(i*Math.PI/16))));
+    for(let i=0;i<8;i++) positions.add(round(x+d*(mouth-radius*Math.sin(i*Math.PI/16))));
+    positions.add(round(x+d*half));
     for(let i=1;i<=6;i++) positions.add(round(x+d*(mouth+blend*i/6)));
   }
   const walk=[...positions].sort((a,b)=>a-b).map(u=>{
@@ -33,9 +35,13 @@ export function fitLotExit(run:number[][],exit:LotExit,rise:number) {
     return row.map(round);
   });
   const deck:number[][][]=[],curbs:number[][][]=[],cuts:number[][]=[];
-  const inside=walk.filter(r=>Math.abs(r[0]-x)<=mouth+.00005);
+  const rails:number[][][]=[[],[]];
+  // Compare in the same 0.1 mm precision as the fitted walk. A fractional
+  // station on a rounding boundary must keep both ends of the mouth.
+  const inside=walk.filter(r=>r[0]>=round(x-mouth) && r[0]<=round(x+mouth));
   const point=(r:number[],d:number)=>[r[0],r[1],round(r[side<0?2:3]+side*d)];
   const arc=(r:number[])=>{
+    if(r[0]>=round(x-half) && r[0]<=round(x+half))return radius;
     const k=Math.min(radius,Math.max(0,mouth-Math.abs(r[0]-x)));
     return round(radius-Math.sqrt(Math.max(0,radius*radius-k*k)));
   };
@@ -53,10 +59,14 @@ export function fitLotExit(run:number[][],exit:LotExit,rise:number) {
       const edge=[point(a,da),point(b,db)];
       if(db===radius)edge.push(point(b,depth));
       if(da===radius)edge.unshift(point(a,depth));
+      // Preserve both continuous edges for a two-column editor terrain grid.
+      const rail=rails[a[0]<x?0:1];
+      rail.push(...(rail.length?edge.slice(1):edge));
       curbs.push(side<0?edge:edge.reverse());
     }
     const z=[point(a,0)[2],point(b,0)[2],point(a,throat?depth:da)[2],point(b,throat?depth:db)[2]];
     cuts.push([a[0],b[0],Math.min(...z),Math.max(...z),round(Math.min(a[1],b[1])-.35)]);
   }
-  return {walk,lot:{deck,curbs,cuts}};
+  rails[1].reverse();
+  return {walk,lot:{deck,curbs,cuts},rails};
 }

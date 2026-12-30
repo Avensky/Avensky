@@ -188,7 +188,11 @@ export function SceneKitPlacement({ base, parentId, enter, startStreet = false }
       <span>{+street.template.width.toFixed(2)} m wide · {+street.template.length.toFixed(2)} m total</span>
     </div>}
     {street && !review && !picking && <StreetBlockControls recipe={street.recipe} valid={!!kit} yaw={Number(coordinates[3]) || 0}
-      change={value => { setChoice(streetChoice(value)); setError(""); }}/>}
+      change={(value, plan) => {
+        setChoice(plan ?? streetChoice(value));
+        if (plan?.yaw !== undefined) editCoordinate(3, String(plan.yaw));
+        setError("");
+      }}/>}
     {street?.error && <p className="ww-route-error" role="alert">{street.error}</p>}
     {kit && !(street && (picking || review)) && <>
       <WorldGeometryPicture objects={objects} label={kit.name + " arrangement"}/>

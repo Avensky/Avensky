@@ -175,7 +175,9 @@ export function buildPalmStation(crossing:{stations:P[];bike:P[]},site=palmStati
     return Array.from({length:count+1},(_,i)=>{
       const x=start+(end-20-start)*i/count;
       const [,l,v,g,north,south,w,e]=samplePalm(lanes,x);
-      const d=dir>0?(south*3+e)/4:(north*3+w)/4;
+      // Continue the I-5 guides in their existing lanes through the signal.
+      // Eastbound uses the outer lane, westbound uses the inner lane.
+      const d=dir>0?(south+3*e)/4:(north*3+w)/4;
       return [x,l-d*g,v+dir*d];
     });
   };
