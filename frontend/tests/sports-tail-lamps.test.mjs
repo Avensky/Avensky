@@ -63,6 +63,19 @@ test("GR Supra rear glass stays translucent, with no edits on a changed export o
   assert.equal(changed.material, glass);
 });
 
+test("Miata preserves the atlas without the green vertex tint on either rear cluster", () => {
+  const root = new Group(), original = new MeshStandardMaterial({ name: "RLA_miata_brakelight", vertexColors: true });
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(new Float32Array(622 * 3), 3));
+  g.setIndex(new Array(1644).fill(0));
+  root.add(new Mesh(g, original), new Mesh(g, original));
+  const restore = prepareTrialSurfaces(miata, root);
+  assert.ok(original.vertexColors);
+  for (const mesh of root.children) assert.equal(mesh.material.vertexColors, false);
+  restore();
+  for (const mesh of root.children) assert.equal(mesh.material, original);
+});
+
 // Private release GLBs stay outside the source tree. Exercise both the garage
 // and road preparation order when the release directory is mounted.
 for (const [id, headlights, brakes, height] of [

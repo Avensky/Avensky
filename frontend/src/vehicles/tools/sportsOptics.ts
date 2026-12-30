@@ -90,15 +90,9 @@ export function sportsOptic(model: string, mesh: Mesh, m: Material) {
   }
   if (model === "review-miata-mx5-mx5" && matches("RLA_miata_brakelight", 622, 1644)) {
     const part = insert(m, 0xffffff, .21, .32);
-    // The shared atlas bakes a chartreuse tint into the clear reverse bulb.
-    part.customProgramCacheKey = () => "miata-reverse";
-    part.onBeforeCompile = shader => {
-      shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `
-        #include <map_fragment>
-        if (diffuseColor.g > diffuseColor.r * 1.08 && diffuseColor.b < diffuseColor.g * .6) {
-          diffuseColor.rgb = vec3(.46,.51,.56) * diffuseColor.g;
-        }`);
-    };
+    // The atlas has a neutral reverse bulb. The imported vertex colors
+    // tint it lime green and suppress the red and amber textures.
+    part.vertexColors = false;
     return part;
   }
   if (model === "supra") {
