@@ -17,7 +17,7 @@ function bend(x:number,a:number,b:number,h:number,k:number,s:number,t:number) {
 
 // Clip by each linear road edge before triangulating. The crossing and
 // approach then have one physical surface even for oblique or partial cuts.
-export function bikePaving(route:Row[],width:number,clip:(x:number,midpoint:number)=>number[]) {
+export function bikePaving(route:Row[],width:number,clip:(x:number,midpoint:number)=>number[],paveBuffer=false) {
   const faces:Row[][]=[];
   if(!(width>0)) throw Error("Invalid cycleway width");
   for(let i=1;i<route.length;i++) {
@@ -38,7 +38,12 @@ export function bikePaving(route:Row[],width:number,clip:(x:number,midpoint:numb
     function span(t:number,side:number) {
       const mix=(p:number,q:number)=>p+(q-p)*t;
       let lo=mix(l[2],r[2]),hi=mix(l[3],r[3]);
-      if(n===1 || side>0) lo=Math.max(lo,mix(u[n-1],v[n-1]));
+      // Pave the painted buffer right up to the roadway. Leaving this
+      // edge at the cycleway limit creates a gravel trench at the split.
+      if(n===1 || side>0) {
+        const edge=mix(u[n-1],v[n-1]);
+        lo=paveBuffer ? edge : Math.max(lo,edge);
+      }
       if(side<0) hi=Math.min(hi,mix(u[0],v[0]));
       const x=round(mix(l[0],r[0])), y=round(mix(l[1],r[1]));
       return [[x,y,round(lo)],[x,y,round(hi)]];
@@ -84,13 +89,17 @@ export function buildPalmCycle({stations,low,bike,flyover}:Plan) {
   // Interpolate the actual road-edge vertices, including the bank.
   const verge=stations.map(([x,y,c,,s,,,fall])=>[x,y-(s-c)*fall,s]);
   const [,level,curb]=at(verge,join), [,slip]=at(low,end);
-  const entryZ=at(verge,6735)[2]-.7;
+  const slipGrade=at(low,end+1)[1]-slip;
+  const entryZ=at(verge,6735)[2]-1.5;
+  const [fork,,center,half]=low[0];
+  const exitZ=center+half+2;
   const push=(x:number,y:number,z:number)=>route.push([round(x),round(y),round(z)]);
-  // Peel off the eastbound outside stripe and stay right of both ramps.
-  for(const x of [6735,6737.5,6740,6742.5,6745,6747.5,6750,6755,6760]) {
-    push(x,at(verge,x)[1],bend(x,6735,6760,entryZ,14682,-.03,.01));
+  // Start with the entire three-metre strip inside Palm's outer edge,
+  // then flare out with lane four as it divides into the two entrances.
+  for(let x=6735;x<fork;x+=2.5) {
+    push(x,at(verge,x)[1],bend(x,6735,fork,entryZ,exitZ,0,.01));
   }
-  for(let x=6765;x<=6860;x+=5) {
+  for(let x=fork;x<=6860;x+=5) {
     const [,y,z,w]=at(low,x);
     push(x,y,z+w+2);
   }
@@ -100,9 +109,9 @@ export function buildPalmCycle({stations,low,bike,flyover}:Plan) {
   for(let x=6861;x<=join;x++) {
     const z=x<=start ? bend(x,6860,start,entry,14699.68,.26,-.61)
       : x<=end ? bend(x,start,end,14699.68,14692.92,-.61,-.68)
-      : x<=6894 ? bend(x,end,6894,14692.92,14680.77,-.68,-1.04)
-      : bend(x,6894,join,14680.77,curb+1.5,-1.04,0);
-    const y=x<=end ? at(low,x)[1] : bend(x,end,join,slip,level,.012,.001);
+      : x<=6894 ? bend(x,end,6894,14692.92,14680.27,-.68,-1.04)
+      : bend(x,6894,join,14680.27,curb+1.5,-1.04,0);
+    const y=x<=end ? at(low,x)[1] : bend(x,end,join,slip,level,slipGrade,.001);
     push(x,y,z);
   }
   for(const x of [6915,6919,6923,6926,6929]) {
@@ -115,12 +124,12 @@ export function buildPalmCycle({stations,low,bike,flyover}:Plan) {
   const gap=bikeClearance(route,3,flyover,1.2,.324);
   if(!Number.isFinite(gap) || gap<3) throw Error("Missing cycle crossing or insufficient clearance");
   const paving=bikePaving(route,3,(x,mid)=>{
-    if(mid<6760) return [at(verge,x)[2]];
+    if(mid<fork) return [at(verge,x)[2]];
     if(mid<=end) {
       const [,,c,w]=at(low,x);
       return [c-w,c+w];
     }
     return [];
-  });
+  },true);
   return {crossing:[start,end],rejoin:[join,6929],route,paving};
 }

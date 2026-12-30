@@ -128,6 +128,24 @@ approach, both left turns and the straight merge separately. The native
 workflow also samples wheel support on both rights and the diverge.
 It does not certify a continuous route beyond this local freeway fit.
 
+### Palm East at the freeway
+
+From Saturn, check the [eastbound lanes](https://staging.avensky.com/?ib-loop-check#palm-split)
+and the [ramp split](https://staging.avensky.com/?ib-loop-check#palm-ramp).
+The left pair stay on Palm. Two lanes continue to I-5 North and the outer
+one branches right to I-5 South. The buffered bike lane stays outside the
+entire fork. It crosses just the southbound lane at the
+[yield markings](https://staging.avensky.com/?ib-loop-check#palm-yield)
+before curving under I-5 North and joining Palm. Keep the crossing at
+grade when adjusting the [southbound descent](https://staging.avensky.com/?ib-loop-check#palm-south).
+
+The lane order, grade separation and direction of the descent come from
+the June 2026 reference views. The crest at 10.85 m, crossing stations
+6870–6881 and widths are estimates in game coordinates. Regenerate with
+`gradePalmSouth` before `buildPalmCycle`, reset the fill under the changed
+ramp sections 0.42 m below the road, and refit the adjoining hill. Use
+the powered `southRamp` BRZ check from west of Saturn through the I-5 merge.
+
 ### Fitting an overpass to its hills
 
 Use the Palm installation as a worked example for another crossing. Fit

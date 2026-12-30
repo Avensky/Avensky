@@ -14,6 +14,27 @@ pub(super) fn avenue_guide(westbound: bool) -> &'static [[f32; 3]] {
 
 #[cfg(test)]
 pub(super) fn connector_guide(name: &str) -> Vec<Vertex> {
+    if name == "southRamp" {
+        // Begin west of Saturn on the actual Palm East guide. Move into
+        // the new fourth lane, take its right branch and finish on I-5.
+        let p = plan();
+        let mut path: Vec<Vertex> = avenue_guide(false).iter().copied()
+            .filter(|a| (6367.0..=6580.).contains(&a[0])).collect();
+        for (x,z) in [(6600.,14671.55),(6620.,14674.96),(6640.,14676.25),
+                      (6660.,14675.65),(6700.,14674.4),(6710.,14674.09),
+                      (6720.,14674.62),(6735.,14676.43),(6750.,14676.98)] {
+            let [_,y,..] = at(&p.stations,x).unwrap();
+            path.push([x,y,z]);
+        }
+        path.extend(p.low.iter().map(|&[x,y,z,_]| [x,y,z]));
+        for &[x,y,z,_,_] in &p.low_join[1..] {
+            let [_,sx,_] = at(&p.south,z).unwrap();
+            let k = ((z-14820.)/56.).clamp(0.,1.);
+            path.push([x+(sx-7.1-x)*k,y,z]);
+            if z >= 14876. { break; }
+        }
+        return path;
+    }
     if let Some(route) = streets::plan().routes.get(name) {
         return route.clone();
     }

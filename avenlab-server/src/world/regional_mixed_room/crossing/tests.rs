@@ -277,9 +277,9 @@ fn regional_palm_avenue_wheel_support() {
         let x = cx+5.475 + t*((x1+x2)*0.5-cx-5.475);
         sample([x,h+t*((a+b)*0.5-h),z],[-0.16,-1.]);
     }
-    // Saturn receiving lanes, the five-lane approach and the four bridge lanes.
-    for (x,west,east,width) in [(6524.,6,3,3.35),(6560.,6,3,3.35),(6660.,3,5,3.5),
-        (6700.,3,5,3.5),(6750.,3,5,3.5),(6800.,3,2,3.5),(6888.,3,2,3.5),
+    // Saturn receiving lanes, four eastbound lanes, the fork and two bridge lanes each way.
+    for (x,west,east,width) in [(6524.,6,3,3.35),(6560.,6,3,3.35),(6660.,3,4,3.5),
+        (6700.,3,4,3.5),(6750.,3,5,3.5),(6800.,3,2,3.5),(6888.,3,2,3.5),
         (7035.34,2,2,3.55),(7075.,2,2,3.55),(7105.,2,2,3.55)]
     {
         let [_,y,c,_,_,mn,ms,g] = at(&p.stations,x).unwrap();
@@ -313,7 +313,8 @@ fn regional_palm_avenue_wheel_support() {
         }
     }
     sample([6935.635,20.47,14692.32],[1.,0.]);
-    let mut last = [6920.,13.12,14707.8];
+    let [x,y,z,_,_] = p.low_join[0];
+    let mut last = [x,y,z];
     for &[x,y,z,_,_] in &p.low_join[1..] {
         let [_,sx,_] = at(&p.south,z).unwrap();
         // Ease over the shared edge and finish in the outer through lane.
@@ -347,7 +348,10 @@ fn regional_palm_bike_path_has_a_continuous_south_bank() {
     assert!(bank(&p,6959.635,16.07,14685.39) < 8.);
     assert!(bank(&p,6968.635,17.22,14697.39) < 2.);
     assert_eq!(bank(&p,6968.635,1.2,14697.39),1.2);
-    assert_eq!(bank(&p,6968.635,10.1,14720.),10.1);
+    // This point is under the lowered southbound entrance.
+    let [_,road,..] = at(&p.low_join,6968.635).unwrap();
+    assert_eq!(bank(&p,6968.635,10.1,14720.),road-0.38);
+    assert_eq!(bank(&p,6968.635,8.,14720.),8.);
 }
 
 #[test]

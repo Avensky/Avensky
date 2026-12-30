@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import cycle from "../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
 import roads from "../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
-import { samplePalm } from "../src/world/palmAvenue.ts";
+import { avenueLanes, samplePalm } from "../src/world/palmAvenue.ts";
 import { bikeClearance, bikePaving, buildPalmCycle } from "../src/worldBuilder/roads/palmCycle.ts";
 import { palmGarden } from "../src/world/palmGarden.ts";
 import { palmNorthGarden } from "../src/world/palmNorthGarden.ts";
@@ -62,16 +62,28 @@ test("The rendered path uses the native triangles and marks the crossing at ramp
   const layers=palmCycle();
   t.after(()=>layers.forEach(l=>l.geometry.dispose()));
   const positions=id=>layers.find(l=>l.layer===id).geometry.getAttribute("position");
-  assert.deepEqual(positions(2).array,new Float32Array(cycle.paving.flat(2)));
-  for(const [a,b,c] of cycle.paving) {
+  const walk=[],asphalt=[];
+  for(const face of cycle.paving) {
+    const [a,b,c]=face.map(p=>p.map(Math.fround));
     assert.ok((b[2]-a[2])*(c[0]-a[0])-(c[2]-a[2])*(b[0]-a[0])>0);
+    const middle=(a[0]+b[0]+c[0])/3;
+    (middle>=6881 && middle<6910 ? walk : asphalt).push(...face.flat());
   }
+  assert.ok(walk.length>0);
+  assert.deepEqual(positions(2).array,new Float32Array(asphalt));
+  // Concrete side faces are appended after the native walk.
+  assert.deepEqual(positions(7).array.slice(0,walk.length),new Float32Array(walk));
   const green=positions(18), white=positions(17);
   assert.ok(white.count>0 && white.array.every(Number.isFinite));
-  let crossing=0, panel=0;
+  let crossing=0, panel=0, entry=0;
   for(let i=0; i<green.count; ++i) {
     const x=green.getX(i), [,y,z]=samplePalm(cycle.route,x);
-    if(x>=6870 && x<=6881) {
+    if(x<=6870) {
+      entry++;
+      const [,h,r,w]=samplePalm(roads.low,x);
+      assert.ok(x>=6850 && green.getZ(i)>r+w);
+      assert.ok(Math.abs(green.getY(i)-h-.054)<.001);
+    } else if(x<=6881) {
       crossing++;
       assert.ok(Math.abs(green.getY(i)-samplePalm(roads.low,x)[1]-.054)<.001);
     } else {
@@ -80,7 +92,50 @@ test("The rendered path uses the native triangles and marks the crossing at ramp
     }
     assert.ok(Math.abs(green.getZ(i)-z)<1.37);
   }
-  assert.ok(crossing>=36 && panel>=12);
+  assert.ok(entry>=12 && crossing>=36 && panel>=12);
+});
+
+test("The bike buffer stays paved outside the fourth lane and its southbound branch",t=>{
+  const layers=palmCycle();
+  t.after(()=>layers.forEach(l=>l.geometry.dispose()));
+  const white=layers.find(l=>l.layer===17).geometry.getAttribute("position");
+  const [entry]=cycle.route[0], [fork]=roads.low[0];
+  const [, ,z]=cycle.route[0];
+  assert.equal(samplePalm(roads.stations,entry)[4]-z,1.5);
+  for(const [x,y,rider] of cycle.route) {
+    if(x>6870) break;
+    const [, ,c,w]=samplePalm(roads.low,x);
+    const lane=x<fork ? avenueLanes(x).eb.at(-1).hi : c+1.825;
+    assert.ok(rider-lane>=1.419, "bike enters motor lane before crossing at "+x);
+    // All three painted edges must remain on the outside of motor traffic.
+    const marks=[];
+    for(let i=0;i<white.count;i++) {
+      if(white.getX(i)===x && Math.abs(white.getY(i)-y-.058)<.001)
+        marks.push(white.getZ(i));
+    }
+    assert.ok(marks.length>=9 && Math.min(...marks)>lane-.07 && Math.max(...marks)>rider+1.47);
+    if(x>=fork) {
+      for(const d of [-.5,.08]) assert.ok(marks.some(m=>Math.abs(m-(c+w+d-.06))<.002));
+      for(let v=c+w+.01;v<rider+1.5;v+=.125)
+        assert.ok(Math.abs(surface(x,v)-y)<.001,"unpaved buffer at "+[x,v]);
+    }
+  }
+  const teeth=[];
+  for(let i=0;i<white.count;i+=3) {
+    if(Math.abs(white.getX(i)-6864.28)>.001) continue;
+    const [,y,z]=samplePalm(roads.low,white.getX(i));
+    assert.ok(Math.abs(white.getY(i)-y-.05)<.001 && white.getX(i+1)===6865 && white.getX(i+2)===6865);
+    teeth.push(white.getZ(i)-z);
+  }
+  assert.equal(teeth.length,4);
+  assert.ok(Math.min(...teeth)<-1.34 && Math.max(...teeth)>1.34);
+  for(const layer of [8,15,16,22]) {
+    const p=layers.find(l=>l.layer===layer).geometry.getAttribute("position");
+    for(let i=0;i<p.count;i++) {
+      const x=p.getX(i), z=p.getZ(i), [, ,r,w]=samplePalm(roads.low,x);
+      assert.ok(Math.abs(z-r)>w && Math.abs(z-samplePalm(cycle.route,x)[2])>1.5);
+    }
+  }
 });
 
 test("The curb at the rejoin shares its exact edge grade for 19 metres",()=>{
@@ -96,10 +151,10 @@ test("The curb at the rejoin shares its exact edge grade for 19 metres",()=>{
 
 test("The full underpass clears the slab and fascia, including partial entry",()=>{
   const gap=bikeClearance(cycle.route,3,roads.flyover,1.2,.324);
-  assert.ok(Number.isFinite(gap) && gap>3.1);
+  assert.ok(Number.isFinite(gap) && gap>3.8);
   // Both endpoints miss this ribbon. The low entrance at x=2 is limiting.
   assert.equal(bikeClearance([[0,0,0],[10,0,0]],3,[[0,4,5,1],[10,9,-5,1]],1,.5),4);
-  const low=roads.flyover.map(([x,y,z,w])=>[x,y-.6,z,w]);
+  const low=roads.flyover.map(([x,y,z,w])=>[x,y-(gap-2.99),z,w]);
   assert.throws(()=>buildPalmCycle({...roads,flyover:low}),/clearance/);
   assert.throws(()=>bikePaving([[1,0,0],[0,0,0]],3,()=>[]),/stations/);
 });

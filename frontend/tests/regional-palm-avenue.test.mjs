@@ -4,9 +4,12 @@ import { avenueGrade, avenueLanes, avenuePaint, samplePalm } from "../src/world/
 import { palmEarth, supersededPalm } from "../src/world/palmSurface.ts";
 import { palmVistas } from "../src/game/qa/palmVistas.ts";
 import plan from "../../avenlab-server/src/world/palmCrossing.json" with {type:"json"};
+import cycle from "../../avenlab-server/src/world/palmCycle.json" with {type:"json"};
+import north from "../../avenlab-server/src/world/palmNorth.json" with {type:"json"};
+import west from "../../avenlab-server/src/world/palmWest.json" with {type:"json"};
 
-test("Saturn's double left, through three and long right lead into the eight-lane approach and 2+2 bridge",()=>{
-  for(const [x,west,east] of [[6526,6,3],[6559,6,3],[6658,3,5],[6700,3,5],[6850,3,2],[7050,2,2],[7120,2,2]]) {
+test("Saturn's double left, through three and long right lead to four eastbound lanes and a 2+2 bridge",()=>{
+  for(const [x,west,east] of [[6526,6,3],[6559,6,3],[6658,3,4],[6700,3,4],[6752,3,5],[6850,3,2],[7050,2,2],[7120,2,2]]) {
     const {wb,eb,mn,ms}=avenueLanes(x);
     const full=lanes=>lanes.filter(l=>l.width>=3);
     assert.equal(full(wb).length,west);
@@ -19,6 +22,49 @@ test("Saturn's double left, through three and long right lead into the eight-lan
   assert.ok(Math.abs(exit.wb[3].center-14658.225)<.01);
   assert.ok(Math.abs(exit.eb[0].center-14661.65)<.32);
   assert.ok(avenueLanes(6600).wb[0].width>avenueLanes(6600).wb[4].width);
+});
+
+test("Only lane four fans out to I-5 South, inside the cycle buffer and clear of the three through guides",()=>{
+  let width=0;
+  for(let x=6620;x<=6760;x+=.25) {
+    const {eb,s,ms}=avenueLanes(x);
+    assert.equal(eb.length,x<=6708?4:5);
+    for(let i=0;i<4;i++) {
+      assert.ok(Math.abs(eb[i].lo-(ms+3.5*i))<.001);
+      assert.ok(Math.abs(eb[i].width-3.5)<.001);
+    }
+    const slip=eb[4]?.width??0;
+    assert.ok(slip>=width-.001 && slip-width<.05);
+    width=slip;
+    if(x<6735) assert.ok(eb.at(-1).hi<=s-2.92+.001);
+    else assert.ok(eb.at(-1).hi<=samplePalm(cycle.route,x)[2]-1.42+.001);
+  }
+  assert.ok(Math.abs(width-3.65)<.001);
+  for(const [route,index] of [[west.routes.east,1],[north.routes.flyoverLeft,2],[north.routes.flyoverRight,3]]) {
+    for(const [x,,z] of route) if(x>=6620 && x<=6760)
+      assert.ok(Math.abs(avenueLanes(x).eb[index].center-z)<.101);
+  }
+});
+
+test("No southbound stripe crosses the shared bike buffer or the at-grade crossing",t=>{
+  const layers=avenuePaint();
+  t.after(()=>layers.forEach(({geometry})=>geometry.dispose()));
+  const [a,b]=cycle.crossing;
+  for(const {geometry,layer} of layers) if(layer===3 || layer===4) {
+    const p=geometry.getAttribute("position");
+    let edge=0;
+    for(let i=0;i<p.count;i++) {
+      const x=p.getX(i), z=p.getZ(i);
+      if(x<6760 || x>plan.low.at(-1)[0]) continue;
+      const [,,center,w]=samplePalm(plan.low,x);
+      if(Math.abs(z-center)>w-.15) continue;
+      assert.ok(x<=a || x>=b);
+      if(layer===3) assert.ok(x>=b);
+      assert.ok(Math.abs(z-center-(layer===3?1:-1)*1.825)<.077);
+      edge++;
+    }
+    assert.ok(edge>0);
+  }
 });
 
 test("Both northbound lanes climb together and the low road joins the southbound edge",()=>{
@@ -84,7 +130,12 @@ test("The planted slope removes both old ramp ridges and leaves the low road int
   assert.ok(palmEarth(6959.635,16.07,14685.39)<8);
   assert.ok(palmEarth(6968.635,17.22,14697.39)<2);
   assert.equal(palmEarth(6968.635,1.2,14697.39),1.2);
-  assert.equal(palmEarth(6968.635,10.1,14720),10.1);
+  // This point lies in the lowered single-lane slip. Cut a high old
+  // bank below the new pavement but never raise the ground to meet it.
+  const slip=samplePalm(plan.lowJoin,6968.635);
+  assert.ok(Math.abs(slip[2]-14720)<1);
+  assert.equal(palmEarth(6968.635,10.1,14720),slip[1]-.38);
+  assert.equal(palmEarth(6968.635,8,14720),8);
 });
 
 test("The ramp mouth follows the original crown without a step across the right turns",()=>{
