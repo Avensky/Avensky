@@ -1,6 +1,184 @@
 use super::*;
 
 #[tokio::test]
+async fn private_portal_admin_can_review_the_fleet_but_never_spend_or_grant_titles() {
+    let mut s = server(2, 6);
+    s.private_staging = true;
+    s.accounts = Some(AccountAccess::default());
+    let registered = s.staging_account(&json!({"action":"register","name":"Review Driver",
+        "login":"garage-reviewer","password":"a test-only garage passphrase"})).await.unwrap();
+    let profile = registered["profile_id"].as_str().unwrap();
+    let db = portal_fixture(&s, profile);
+    db.execute_batch("ALTER TABLE testers ADD COLUMN admin INTEGER NOT NULL DEFAULT 0;
+        UPDATE testers SET admin=1 WHERE email='tester';").unwrap();
+    let session = "b".repeat(64);
+    let expiry = timestamp() + 600;
+    db.execute("INSERT INTO sessions VALUES(?1,'tester',?2,2)", rusqlite::params![session,expiry]).unwrap();
+    let (driver, view, _messages) = test_socket(&s).await;
+    s.attach_staging_profile(&driver, profile, crate::net::staging_now_ms(), expiry, Some(&session)).await.unwrap();
+    let saved = s.handle(&driver, json!({"action":"character_create","name":"Test Driver",
+        "style":"street","body":"male"})).await.unwrap();
+    s.publish_for(Some(&driver)).await;
+    let received: Value = serde_json::from_str(view.borrow().as_ref().unwrap()).unwrap();
+    assert_eq!(received["data"]["full_garage"], true);
+    assert_eq!(received["data"]["permissions"]["game_master"], false);
+    let slot = &saved["profile"]["active_character_id"];
+    let save = json!({"action":"hero_loadout_save","hero":"enforcer","appearance":{"body":"#123456"},
+        "character_slot_id":slot});
+    s.handle(&driver, save.clone()).await.unwrap();
+    let buy = json!({"action":"garage_suspension_buy","character_slot_id":slot,"vehicle":"brz",
+        "kit":"springs","price":450,"garage_revision":0,"confirm":true});
+    assert!(s.handle(&driver, buy).await.unwrap_err().contains("Developer"));
+    {
+        let data = s.data.lock().await;
+        let current = data.profile(profile).unwrap();
+        assert_eq!(json!(current.progression.garage_vehicles()), json!(["brz"]));
+        assert!(!s.full_garage("other-socket", current));
+        s.private_staging = false;
+        assert!(!s.full_garage(&driver, current));
+        s.private_staging = true;
+    }
+    s.disconnect_locked(&driver).await;
+    assert!(!s.accounts.as_ref().unwrap().garage_reviewer(&driver,profile));
+    db.execute("UPDATE testers SET admin=0", []).unwrap();
+    let (ordinary, _, _rx) = test_socket(&s).await;
+    s.attach_staging_profile(&ordinary, profile, crate::net::staging_now_ms(), expiry, Some(&session)).await.unwrap();
+    assert!(s.handle(&ordinary, save).await.is_err());
+    drop(db);
+    cleanup(s).await;
+}
+
+#[tokio::test]
+async fn garage_access_follows_the_active_career_and_server_permissions() {
+    let mut s = server(1, 4);
+    s.accounts = Some(AccountAccess::default());
+    let (player, identity, _) = client(&s, "Driver").await;
+    let owner = identity["profile_id"].as_str().unwrap();
+    let create = |name: &str| json!({
+        "action":"character_create", "name":name, "style":"street", "body":"male"
+    });
+    let first = s.handle(&player, create("First Driver")).await.unwrap();
+    let slot = &first["profile"]["active_character_id"];
+    let progress = &first["profile"]["progression"];
+    assert_eq!(progress["garage_vehicles"], json!(["brz"]));
+    assert_eq!(progress["garage_suspension"], json!({}));
+    assert_eq!(progress["garage_revision"], 0);
+    let save = |hero: &str| json!({
+        "action":"hero_loadout_save", "hero":hero, "vehicle":"brz", "game_master":true,
+        "make_default":true, "appearance":{"body":"#123456"}
+    });
+    assert!(s.handle(&player, save("ae86")).await.is_err());
+    s.handle(&player, save("brz")).await.unwrap(); // older, single-career client
+    let mut stale = save("brz");
+    stale["cosmetics_revision"] = progress["cosmetics_revision"].clone();
+    assert!(s.handle(&player, stale).await.is_err());
+    let mut data = s.data.lock().await;
+    let profile = data.profiles.get_mut(owner).unwrap();
+    assert!(profile.player_view(false)["progression"].get("garage_vehicles").is_none());
+    crate::rookie_cup::award(&mut profile.progression, "heat-1", 90000, 1000);
+    drop(data);
+    let mut titled = save("ae86");
+    titled["character_slot_id"] = slot.clone();
+    s.handle(&player, titled.clone()).await.unwrap();
+    s.handle(&player, json!({"action":"account_register","login":"garage_first",
+        "password":"a garage test passphrase","name":"Garage Driver"})).await.unwrap();
+    let second = s.handle(&player, create("Second Driver")).await.unwrap();
+    assert_eq!(second["profile"]["progression"]["garage_vehicles"], json!(["brz"]));
+    assert!(s.handle(&player, titled).await.is_err());
+    assert!(s.handle(&player, save("brz")).await.is_err());
+    let mut preview = save("enforcer");
+    preview["character_slot_id"] = second["profile"]["active_character_id"].clone();
+    assert!(s.handle(&player, preview.clone()).await.is_err());
+    s.staff.master = owner.into();
+    s.handle(&player, preview.clone()).await.unwrap();
+    s.staff.master.clear();
+    assert!(s.handle(&player, preview).await.is_err());
+    let back = s.handle(&player, json!({"action":"character_select", "character_id":slot})).await.unwrap();
+    assert_eq!(back["profile"]["progression"]["garage_vehicles"], json!(["ae86", "brz"]));
+    cleanup(s).await;
+}
+
+#[tokio::test]
+async fn garage_purchase_checks_approval_fit_price_balance_and_exactly_once_ownership() {
+    let mut s = server(1, 4);
+    s.accounts = Some(AccountAccess::default());
+    let (player, identity, _) = client(&s, "Owner").await;
+    let owner = identity["profile_id"].as_str().unwrap();
+    let create = |name: &str| json!({
+        "action":"character_create", "name":name, "style":"street", "body":"male"
+    });
+    let first = s.handle(&player, create("Career One")).await.unwrap();
+    let slot = &first["profile"]["active_character_id"];
+    let buy = json!({
+        "action":"garage_suspension_buy", "character_slot_id":slot, "vehicle":"brz",
+        "kit":"springs", "price":450, "garage_revision":0, "confirm":true
+    });
+    assert!(s.handle(&player, buy.clone()).await.unwrap_err().contains("registered"));
+    s.handle(&player, json!({"action":"account_register","login":"garage_buyer",
+        "password":"a garage test passphrase","name":"Garage Buyer"})).await.unwrap();
+    s.data.lock().await.profiles.get_mut(owner).unwrap().progression.cash = 449;
+    assert!(s.handle(&player, buy.clone()).await.unwrap_err().contains("450 AVB"));
+    let mut data = s.data.lock().await;
+    let p = &mut data.profiles.get_mut(owner).unwrap().progression;
+    assert_eq!(p.cash, 449);
+    p.cash = 6300;
+    p.hero_loadouts.insert("tank".into(), Default::default());
+    drop(data);
+    for (key, forged) in [
+        ("character_slot_id", json!("other")), ("vehicle", json!("ae86")),
+        ("vehicle", json!("tank")), ("vehicle", json!("frs")), ("kit", json!("fake")),
+        ("price", json!(1)), ("confirm", json!(false)), ("garage_revision", json!(1)),
+        ("confirm", Value::Null), ("garage_revision", Value::Null)
+    ] {
+        let mut request = buy.clone();
+        request[key] = forged;
+        assert!(s.handle(&player, request).await.is_err(), "{key}");
+    }
+    let progress = &first["profile"]["progression"];
+    let mut cut = progress["character"].clone();
+    cut["appearance"]["hair"] = json!("RCut_01");
+    let haircut = json!({
+        "action":"character_haircut", "character_slot_id":slot, "character":cut,
+        "haircut_fee":50, "haircut_revision":progress["cosmetics_revision"]
+    });
+    let (a, b, styled) = tokio::join!(
+        s.handle(&player, buy.clone()), s.handle(&player, buy.clone()), s.handle(&player, haircut)
+    );
+    assert_eq!(styled.unwrap()["character"], cut);
+    let (a, b) = (a.unwrap(), b.unwrap());
+    assert_eq!(a["charged"].as_u64().unwrap() + b["charged"].as_u64().unwrap(), 450);
+    assert_eq!(s.data.lock().await.profiles[owner].progression.cash, 5800);
+    assert_eq!(b["garage_revision"], 1);
+    assert_eq!(b["garage_suspension"], json!({"brz":["springs"]}));
+    let mut request = buy.clone();
+    request["kit"] = json!("air");
+    request["price"] = json!(2200);
+    assert!(s.handle(&player, request.clone()).await.is_err());
+    request["garage_revision"] = json!(1);
+    assert_eq!(s.handle(&player, request.clone()).await.unwrap()["cash"], 3600);
+    request["kit"] = json!("hydraulic");
+    request["price"] = json!(3600);
+    request["garage_revision"] = json!(2);
+    assert_eq!(s.handle(&player, request).await.unwrap()["cash"], 0);
+    // A reward arriving after a quote must survive a retry of that quote.
+    crate::rookie_cup::award(&mut s.data.lock().await.profiles.get_mut(owner).unwrap().progression,
+        "career-one", 90000, 1000);
+    let retry = s.handle(&player, buy.clone()).await.unwrap();
+    assert_eq!(retry["charged"], 0);
+    assert_eq!(retry["cash"], crate::rookie_cup::FIRST_WIN_AVB);
+    assert_eq!(retry["garage_revision"], 3);
+    let second = s.handle(&player, create("Career Two")).await.unwrap();
+    assert_eq!(second["profile"]["progression"]["garage_suspension"], json!({}));
+    assert!(s.handle(&player, buy).await.is_err());
+    let saved = database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
+    let old = saved.profile(owner).unwrap().characters[slot.as_str().unwrap()].inactive.as_ref().unwrap();
+    assert_eq!(old.cash, crate::rookie_cup::FIRST_WIN_AVB);
+    assert_eq!(old.garage_revision, 3);
+    assert_eq!(json!(old.garage_suspension), json!({"brz":["air","hydraulic","springs"]}));
+    cleanup(s).await;
+}
+
+#[tokio::test]
 async fn hydraulics_follow_the_original_practice_lease_only() {
     for kind in ["sandbox", "quickplay"] {
         let s = alpha_server();

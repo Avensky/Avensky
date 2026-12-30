@@ -1,7 +1,7 @@
 import { VEHICLE_PAINT_PRESETS } from "../../game/heroes/vehiclePaintPresets";
 import { usePatrolChoice } from "./usePatrolChoice";
 import { FamilyPaintChoices, type PaintBuild } from "./FamilyPaintChoices";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { GameButton } from "../../components/GameButton";
 import { useWrxRallyChoice } from "./useWrxRally";
 import { factoryRally, fullRally, rallyParts, WRX_STI } from "./wrxRallyChoice";
@@ -37,24 +37,28 @@ function RallyControls() {
   </details>;
 }
 
-export function TrialPaint({id,builds}:{id:string; builds?:readonly PaintBuild[]}) {
+export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly PaintBuild[]; familyBuilds?:ReactNode}) {
   const patrol=usePatrolChoice(id);
   const [paintOpen,setPaintOpen]=useState(true);
   const {choice,change,key}=useChoice(id);
   const {tone,save}=useWindowTint(id);
-  if (!key) return null;
-  return <>
-  {patrol.kit && patrol.key && <details key={patrol.key} className="work-print" name="trial-finish">
+  const bodyKits = (familyBuilds || (patrol.kit && patrol.key)) ? <details key={patrol.key || id} className="work-print" name="trial-finish">
     <summary style={{minHeight:44}}>Body kits</summary>
-    <div role="group" aria-label="Body kits" data-controller-row data-controller-columns="2"
-      style={{gridTemplateColumns:"repeat(2, minmax(0, 1fr))",touchAction:"pan-y"}}>
-      <small style={{gridColumn:"1 / -1"}}>Saved on this device</small>
-      <GameButton variant="menu" style={{minHeight:44}} aria-pressed={!patrol.fitted}
-        onPress={()=>patrol.change(false)}>Factory</GameButton>
-      <GameButton variant="menu" style={{minHeight:44}} aria-pressed={patrol.fitted}
-        onPress={()=>patrol.change(true)}>{patrol.kit.label}</GameButton>
+    <div className="look-menu">
+      {familyBuilds}
+      {patrol.kit && patrol.key && <div role="group" aria-label="Patrol equipment" data-controller-row data-controller-columns="2"
+        style={{display:"grid",gap:6,gridTemplateColumns:"repeat(2, minmax(0, 1fr))",touchAction:"pan-y"}}>
+        <small style={{gridColumn:"1 / -1"}}>Patrol equipment · Saved on this device</small>
+        <GameButton variant="menu" style={{minHeight:44}} aria-pressed={!patrol.fitted}
+          onPress={()=>patrol.change(false)}>{familyBuilds ? "Civilian" : "Factory"}</GameButton>
+        <GameButton variant="menu" style={{minHeight:44}} aria-pressed={patrol.fitted}
+          onPress={()=>patrol.change(true)}>{patrol.kit.label}</GameButton>
+      </div>}
     </div>
-  </details>}
+  </details> : null;
+  if (!key) return bodyKits;
+  return <>
+  {bodyKits}
   {id === WRX_STI && <RallyControls key={key}/>}
   <details className="work-print" open={paintOpen} onToggle={e=>setPaintOpen(e.currentTarget.open)} name="trial-finish">
     <summary>Body paint</summary>

@@ -66,7 +66,8 @@ function stageFixture() {
         export const useGLTF = path => load(path), useAssetGLTF = useGLTF;
         useAssetGLTF.clear = path => load.clear(path);
         export const Html = () => createElement('group', { name: 'missing-car' });
-        export const GarageDriver = () => null, PerspectiveCamera = () => null;
+        export const GarageDriver = () => null,
+          PerspectiveCamera = ({ ref, name, children }) => createElement('perspectiveCamera', { ref, name }, children);
         export const FittingMirrorDisplay = () => null, PreviewLoadingStatus = () => null;
         export const FleetVehiclePreview = ({ model, active = true, onSettled }) => {
           useLayoutEffect(() => onSettled?.(model), [model, onSettled]);
@@ -237,6 +238,51 @@ test('Heroes browses exteriors first and keeps vehicle interactions on the detai
         await settle(full);
         assert.equal(visibleCar()?.name, full);
       }
+    });
+
+    await t.test('the live preview keeps furniture clear from catalog to editor and restores the cockpit near plane', async () => {
+      const { useVehicleBrowsePreview: browse } = await load('game/preview/vehicleBrowsePreviewStore.ts');
+      const { usePreviewZoom: zoom, PREVIEW_ZOOM_LEVELS: levels } = await load('game/preview/previewZoomStore.ts');
+      const { useCharacterPreviewStore: actor } = await load('game/characters/characterPreviewStore.ts');
+      const { useGarageDrive: drive } = await load('game/preview/garageDriveStore.ts');
+      await fresh();
+      await render();
+      const camera = store.getState().scene.getObjectByName('garage-preview-camera');
+      let time = 0;
+      const settleCamera = () => {
+        for (let i = 0; i < 100; i++) store.getState().advance(time += .05);
+        assert.ok(camera.near > 3, 'even before an orbit, the rack is in front of the near plane');
+      };
+      settleCamera();
+      assert.ok(camera.view.offsetX > 100);
+      const catalogScale = camera.zoom;
+      await act(async () => browse.setState({ inspecting: true }));
+      settleCamera();
+      assert.equal(camera.view.offsetX, 0);
+      assert.ok(camera.zoom > catalogScale, 'closing the catalog makes room for a larger view');
+      const fittedScale = camera.zoom;
+      await act(async () => zoom.setState({ level: levels.length - 1 }));
+      settleCamera();
+      assert.ok(Math.abs(camera.zoom / fittedScale - 3) < .0001);
+      await act(async () => {
+        zoom.setState({ level: 0 });
+        browse.setState({ customizing: true });
+      });
+      settleCamera();
+      assert.ok(camera.view.offsetX > 100);
+      await act(async () => browse.setState({ customizing: false, inspecting: false }));
+      await garage();
+      await act(async () => actor.setState({ viewport: { left: 10, top: 40, width: 550, height: 440 } }));
+      settleCamera();
+      assert.equal(camera.view.offsetX, 217);
+      assert.equal(camera.view.offsetY, 35);
+      await act(async () => drive.setState({ panelsHidden: true }));
+      settleCamera();
+      assert.equal(camera.view.offsetX, 0);
+      assert.equal(camera.view.offsetY, 0);
+      await act(async () => drive.setState({ camera: 'Cockpit' }));
+      store.getState().advance(time + .05);
+      assert.equal(camera.near, .04);
     });
   } finally {
     if (renderer) await act(async () => renderer.unmount());

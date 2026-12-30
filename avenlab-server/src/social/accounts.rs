@@ -151,6 +151,9 @@ pub struct AccountAccess {
     // and leave the social mutation lock available while Argon2 runs.
     attempts: Mutex<VecDeque<(u64, String)>>,
     workers: Arc<Semaphore>,
+    // Connected staging administrators can test the garage only. A socket
+    // id is never a standing grant for a later login or another profile.
+    garage_reviewers: std::sync::RwLock<BTreeMap<String, String>>,
 }
 
 impl Default for AccountAccess {
@@ -158,11 +161,24 @@ impl Default for AccountAccess {
         Self {
             attempts: Mutex::new(VecDeque::new()),
             workers: Arc::new(Semaphore::new(2)),
+            garage_reviewers: Default::default(),
         }
     }
 }
 
 impl AccountAccess {
+    pub(crate) fn set_garage_reviewer(&self, socket: &str, profile: Option<&str>) {
+        let Ok(mut active) = self.garage_reviewers.write() else { return };
+        match profile {
+            Some(owner) => { active.insert(socket.into(), owner.into()); }
+            None => { active.remove(socket); }
+        }
+    }
+
+    pub(crate) fn garage_reviewer(&self, socket: &str, profile: &str) -> bool {
+        self.garage_reviewers.read().is_ok_and(|active| active.get(socket).is_some_and(|owner| owner == profile))
+    }
+
     pub async fn admit(&self, login: &str) -> Result<OwnedSemaphorePermit, String> {
         let throttle = || "Too many account attempts. Wait a minute and try again.".to_owned();
         let permit = self

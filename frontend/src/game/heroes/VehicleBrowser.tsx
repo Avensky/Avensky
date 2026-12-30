@@ -7,7 +7,7 @@ import {allowFleetFiles, fleetRevision, openFleetFiles, subscribeFleetFiles} fro
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ACCESS_LABELS, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory";
 import { ae86Installed } from "../../vehicles/ae86Installed";
-import { entries, workshopBuilds } from "./workshopCatalog";
+import { entries as allEntries, workshopBuilds } from "./workshopCatalog";
 import { FleetPortrait } from "./FleetProfile";
 import { favoriteVehicleId, workshopResults, type GroupMode, type CatalogPosition } from "./workshopGroups";
 import { VehicleSilhouette } from "./VehicleSilhouette";
@@ -39,8 +39,9 @@ function CatalogFilter({ label, value, options, onChange }: {
   </label>;
 }
 
-export function VehicleBrowser({ category, onLayer, selected, main, looks, disabled, position, onPosition, catalogFirst, onSwap, onChoose, onInspect }: {
+export function VehicleBrowser({ catalog, category, onLayer, selected, main, looks, disabled, position, onPosition, catalogFirst, onSwap, onChoose, onInspect }: {
   looks?: Readonly<Record<string,HeroAppearance>>;
+  catalog?: typeof allEntries;
   category: VehicleFilter;
   onLayer: (type:VehicleFilter,next:CatalogPosition,open?:boolean)=>void;
   selected?: string | null;
@@ -53,6 +54,7 @@ export function VehicleBrowser({ category, onLayer, selected, main, looks, disab
   onChoose: (item: VehicleEntry) => void;
   onInspect: (item: VehicleEntry) => void;
 }) {
+  const entries = catalog ?? allEntries;
   // Preserve search and pagination across inspection and customization.
   useSyncExternalStore(subscribeFleetFiles,fleetRevision,fleetRevision);
   const [expanded,setExpanded]=useState(false);
@@ -106,7 +108,7 @@ export function VehicleBrowser({ category, onLayer, selected, main, looks, disab
   const page = Math.min(Math.floor(anchor / pageSize), Math.max(0, pages - 1));
   const start = page * pageSize;
   const visible = results.slice(start, start + pageSize);
-  const counts = visible.map(item => workshopBuilds(item.id).length);
+  const counts = visible.map(item => workshopBuilds(item.id, entries).length);
   const grid = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const focusSearch=useRef(false);
@@ -160,7 +162,7 @@ export function VehicleBrowser({ category, onLayer, selected, main, looks, disab
         {layers?"Close":favoritesOnly?"Favorites":"Vehicles"} <span>{results.length}</span>
       </button>
     </div>
-    {layers&&<VehicleLayers category={category} position={position} favorites={favorites}
+    {layers&&<VehicleLayers catalog={catalog} category={category} position={position} favorites={favorites}
       onStep={(type,next,open)=>{
         onLayer(type,next,open);
         if(!open)browse.current?.focus();
@@ -190,7 +192,7 @@ export function VehicleBrowser({ category, onLayer, selected, main, looks, disab
             grid.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
           }
         }} />
-      {allowFleetFiles&&category==="all"&&<>
+      {!catalog&&allowFleetFiles&&category==="all"&&<>
         <input hidden style={{display:"none"}} ref={picker} type="file" accept=".glb" multiple onChange={async event=>{
           const files=Array.from(event.currentTarget.files??[]);
           event.currentTarget.value="";

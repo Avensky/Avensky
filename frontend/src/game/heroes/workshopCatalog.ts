@@ -32,15 +32,15 @@ export function vehicleEntry(id?: string | null) {
   return entries.find(item => item.id === target) ?? baseEntries.find(item => item.id === target);
 }
 
-export function workshopBuilds(id?: string | null) {
+export function workshopBuilds(id?: string | null, catalog = entries) {
   if (!id) return [];
   const family = fleetFamilyId(id);
-  return entries.filter(item => fleetFamilyId(item.id) === family);
+  return catalog.filter(item => fleetFamilyId(item.id) === family);
 }
 
-export function initialCatalogPosition(selected?: string | null, category: VehicleFilter = "all"): CatalogPosition {
+export function initialCatalogPosition(selected?: string | null, category: VehicleFilter = "all", catalog = entries): CatalogPosition {
   const position: CatalogPosition = { mode: "Class", query: "", group: "", access: "", anchor: 0 };
-  const { results } = workshopResults(entries, category, position, selected);
+  const { results } = workshopResults(catalog, category, position, selected);
   position.anchor = Math.max(0, results.findIndex(item => item.id === selected));
   return position;
 }

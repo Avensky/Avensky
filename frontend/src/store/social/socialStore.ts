@@ -79,6 +79,7 @@ export type SocialView = {
   garage_world_id?: number | null;
   main_world_id?: number | null;
   roster?: VehicleDriver[];
+  full_garage?: boolean;
   permissions?: { game_master: boolean; edit_characters: boolean; edit_main_world: boolean };
   profile: PlayerProfile;
   alpha?: AlphaView;
@@ -355,6 +356,13 @@ export const useSocialStore = create<{
             progression: { ...incoming, ...cosmeticsFrom(current),
               ...(olderRoster && current.cash !== undefined ? { cash: current.cash } : {}) } };
         }
+      }
+      // A receipt can beat an older social snapshot. Keep its inventory
+      // and balance together, but never copy them between characters.
+      if (current && profile.progression && currentProfile?.active_character_id === profile.active_character_id
+          && (current.garage_revision ?? -1) > (profile.progression.garage_revision ?? -1)) {
+        profile = { ...profile, progression: { ...profile.progression, garage_revision: current.garage_revision,
+          garage_vehicles: current.garage_vehicles, garage_suspension: current.garage_suspension, cash: current.cash } };
       }
       const old = state.view?.relationships;
       const next = view.relationships;

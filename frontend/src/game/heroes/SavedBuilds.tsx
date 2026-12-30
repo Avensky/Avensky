@@ -132,7 +132,8 @@ export function SkinCollection({profile,current,preview,disabled}:Options) {
     <div className="panel-color-title">Skins <small>{progression.credits} milestone credits</small></div>
     {skins.map(skin=>{
       const owned = skin.id==="factory" || progression.owned.includes(skin.id);
-      const confirming = !owned && confirm===skin.id;
+      const approval = JSON.stringify([profile,view?.profile.active_character_id,skin.id,skin.cost,progression.credits]);
+      const confirming = !owned && confirm===approval;
       const canRedeem = Number.isFinite(skin.cost) && skin.cost>=0 && progression.credits>=skin.cost;
       return <div key={skin.id} className="build-entry" data-controller-row>
         <button type="button" data-skin={skin.id} disabled={disabled||(!owned && !canRedeem)}
@@ -141,10 +142,10 @@ export function SkinCollection({profile,current,preview,disabled}:Options) {
               setConfirm(null);
               preview({skin:skin.id,body:skin.id==="factory"?"factory":skin.color});
             } else if (confirming) void redeem(skin.id);
-            else setConfirm(skin.id);
+            else setConfirm(approval);
           }}>
           <i aria-hidden="true" style={{background:skin.color}}/>
-          <span>{skin.name}<small>{owned?"Unlocked":!Number.isFinite(skin.cost)?"Locked":(confirming?"Confirm unlock · ":"Unlock · ")+skin.cost+" credits"}</small></span>
+          <span>{skin.name}<small>{owned?"Unlocked":!Number.isFinite(skin.cost)?"Locked":(confirming?"Confirm unlock · ":"Rare · Unlock · ")+skin.cost+" credits"}</small></span>
         </button>
         {confirming && <button type="button" onClick={()=>setConfirm(null)}>Cancel</button>}
       </div>;
