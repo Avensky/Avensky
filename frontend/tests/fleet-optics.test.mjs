@@ -134,6 +134,8 @@ test("1998 Supra measures lamp covers independently of cabin glass and flashes t
     part("wigeon_glass", 348, 1722, [-.518, .532, .579, .665, -1.697, -1.592]),
     part("wigeon_glass", 426, 1167),
     part("frontstpd1j.0", 26, 78, [-.113, .127, .729, .745, -1.653, -1.639]));
+  // The innermost part of the real rear cluster sits inside the generic 20 cm boundary.
+  root.children[1].geometry.attributes.position.setX(1, -.13617);
   const draw = prepareReviewLampDraw("stage-supra-1998", root);
   assert.ok(draw);
   const { turnEdge, lampState, lensRole } = draw.mesh.geometry.attributes;

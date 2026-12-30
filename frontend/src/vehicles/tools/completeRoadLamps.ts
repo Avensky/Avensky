@@ -1,6 +1,6 @@
 import { Box3, BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, SkinnedMesh, Vector3, type Object3D } from "three";
 import { stagingTestVehicle } from "../stagingTestVehicles.ts";
-import { reviewBeamMounts, type measureReviewLamps } from "./reviewLamps.ts";
+import { hasLampPlan, reviewBeamMounts, type measureReviewLamps } from "./reviewLamps.ts";
 
 type Pair = NonNullable<ReturnType<typeof measureReviewLamps>>;
 
@@ -26,7 +26,7 @@ export function completeRoadLamps(id: string, root: Object3D, measured?: Pair): 
   if (!car || car.motion !== "ground" || car.transform || /forklift|excavator/.test(id)) return measured;
   // These releases have strict paired signatures. A broken signature is a
   // failed fit and must stay visible to their existing diagnostics.
-  if (!measured && reviewBeamMounts.has(id)) return;
+  if (!measured && hasLampPlan(id,root)) return;
   const [width, height, length] = car.dimensions;
   const candidates = new Map<number, Chamber[]>();
   root.updateWorldMatrix(true, true);

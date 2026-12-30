@@ -1,3 +1,6 @@
+import { removeFortunerMarks } from "./fortunerCoreMarks.ts";
+import { removeLandCruiserMarks } from "./landCruiserMarks.ts";
+import { removeSierraMarks } from "./sierraCoreMarks.ts";
 import { removeCx30Marks } from "./cx30Marks.ts";
 import { smoothSkylinePaint } from "./skylineNormals.ts";
 import { removeCamaroEmblem } from "./camaroEmblem.ts";
@@ -47,24 +50,20 @@ export function roadMark(model: string, mesh: Mesh) {
     (source.name === "brack" && vertices === 112 && indices === 408))) return "rubber";
 }
 
+const fittedTrim = new Map<string, (mesh: Mesh) => (() => void) | undefined>([
+  ["camaro", removeCamaroEmblem], ["cx30", removeCx30Marks], ["fortuner", removeFortunerMarks],
+  ["landcruiser", removeLandCruiserMarks], ["sierra", removeSierraMarks], ["skyline34", smoothSkylinePaint],
+]);
+
 export function cleanRoadMarks(root: Object3D, model: string, wheels: readonly (Object3D | null)[] = []) {
-  if (model !== "cx30" && !Object.hasOwn(overlays, model) && !Object.hasOwn(hubs, model)) return;
+  const fitTrim = fittedTrim.get(model);
+  if (!fitTrim && !Object.hasOwn(overlays, model) && !Object.hasOwn(hubs, model)) return;
   const restore: (() => void)[] = [];
   const replacements = new Map<string, MeshStandardMaterial>();
   const visit = (mesh: Object3D) => {
     if (!(mesh instanceof Mesh) || !mesh.visible) return;
-    if (model === "skyline34") {
-      const undo = smoothSkylinePaint(mesh);
-      if (undo) restore.push(undo);
-    }
-    if (model === "cx30") {
-      const undo = removeCx30Marks(mesh);
-      if (undo) restore.push(undo);
-    }
-    if (model === "camaro") {
-      const undo = removeCamaroEmblem(mesh);
-      if (undo) restore.push(undo);
-    }
+    const release = fitTrim?.(mesh);
+    if (release) restore.push(release);
     const role = roadMark(model, mesh);
     if (!role) return;
     if (role === "overlay") {
