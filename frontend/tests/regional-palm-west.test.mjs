@@ -3,9 +3,30 @@ import assert from "node:assert/strict";
 import plan from "../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
 import west from "../../avenlab-server/src/world/palmWest.json" with { type: "json" };
 import { buildPalmWest } from "../src/worldBuilder/roads/palmWest.ts";
+import { avenueGrade, samplePalm } from "../src/world/palmAvenue.ts";
 import { palmWest, onPalmWest } from "../src/world/palmWest.ts";
 import { palmWestEarth, supersededWest, westSection } from "../src/world/palmWestSurface.ts";
 import { bindPalmInstallation, palmWestInstallations, palmCrossings } from "../src/world/regionalSurface.ts";
+
+test("Both BRZ axles stay on one grade at the east stop and west launch",()=>{
+  const [end, height, lane] = west.routes.east.at(-1);
+  const [start, backHeight, backLane] = west.routes.west[0];
+  assert.equal(end,7110);
+  assert.equal(start,end);
+  // The stop controller applies the brake over the last 3.5 m. Include
+  // the wheelbase and both sides of the car throughout that interval.
+  for(let x=end-5.5;x<=end+2;x+=.25) {
+    for(const [z,level] of [[lane,height],[backLane,backHeight]]) {
+      for(const side of [-.8,.8]) {
+        const crossfall = Math.sign(z-14659.5)*side*.015;
+        assert.ok(Math.abs(avenueGrade(x,z+side)+crossfall-level)<.0001);
+      }
+    }
+    const crown=samplePalm(plan.palm,x)[1];
+    assert.ok(Math.abs(crown-avenueGrade(x,14659.5))<1e-6);
+    assert.ok(Math.abs(crown-samplePalm(plan.bike,x)[1]-.14)<1e-6);
+  }
+});
 
 test("Palm West regenerates on the existing Saturn seam, with a separate fork beyond 9th",()=>{
   assert.deepEqual(buildPalmWest(plan.stations[0]),west);
