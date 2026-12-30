@@ -59,3 +59,14 @@ test("Both cycle trail banks carry planted beds clear of the path and I-5 North 
     }
   }
 });
+
+test("The large green mounds beside the return lane are replaceable shrubs rooted in its bank", t => {
+  const layers = palmNorthGarden();
+  t.after(() => layers.forEach(({geometry}) => geometry.dispose()));
+  const shrubs = plantPlacements(layers).filter(p => p.kind === "bush" && Math.abs(p.height-2.05)<.001 && p.z < 14402.0);
+  assert.ok(shrubs.length >= 10);
+  for (const p of shrubs) {
+    assert.ok(Math.abs(elevation(north.banks,p.x,p.z)-p.y)<.001);
+    assert.ok(p.x-p.radius>samplePalm(north.upper,p.z)[2]+2);
+  }
+});

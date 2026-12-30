@@ -27,7 +27,7 @@ export function elevation(faces: number[][][], x: number, z: number) {
 }
 
 export function palmNorthGarden() {
-  const { tri,quad,random,mound,palm,tree,bush,agave,finish }=gardenBrush(51075, true);
+  const { tri,quad,random,mound,scrub,palm,tree,bush,agave,finish }=gardenBrush(51075, true);
   // Breaking up the hard silhouette with small sage tufts is cheaper than
   // planting an entire second layer of trees. Batch them with the canopies.
   function tuft([x,y,z]: P, size: number) {
@@ -46,7 +46,10 @@ export function palmNorthGarden() {
   for (let i=1; i<ridge.length; ++i) {
     const a=ridge[i-1], b=ridge[i];
     for (let j=0; j<10; ++j) {
-      const hue=j===0 || j===9 ? gravel : j===4 || j===5 ? sage : sand;
+      // Under the span the median strip becomes part of the planted bank.
+      // Extend the gravel across it so a green stripe cannot bisect a bed.
+      const median=(j===4 || j===5) && a[0][0]>=cycle.rejoin[0];
+      const hue=j===0 || j===9 ? gravel : median ? sage : sand;
       // The flat seat coincides with the structural soffit. Only one
       // surface should be visible there, even when viewed from below.
       if (b[0][0]>6860 || j<2 || j>=8) quad(hue,a[j],a[j+1],b[j+1],b[j]);
@@ -99,7 +102,7 @@ export function palmNorthGarden() {
           Math.hypot(u-6969,v-14689)<2) continue;
       if (Math.abs(z-c)>4.4 && random()<.24) bush(p,.62+random()*.88,random()<.36);
       else if (random()<.36) {
-        mound(p,.5+random()*.65,.43+.52*random(),leaf,sage);
+        scrub(p,.5+random()*.65,.43+.52*random());
       } else tuft(p,.32+random()*.55);
       const pebble=hillPoint(x+.24,z+.5);
       if (Number.isFinite(pebble[1])) mound(pebble,.15+random()*.3,.24,gravel,random()<.8?sand:clay);
@@ -203,7 +206,7 @@ export function palmNorthGarden() {
     ground(w-3.7-random()*1.55,z,1.13,p=>agave(p,.76+.36*random()));
     ground(w-7.2-random()*2,z,1.74,p=>bush(p,.8+.58*random(),random()<.42));
     ground(e+4.05+random()*1.25,z,1.65,p=>bush(p,.74+.62*random(),random()<.34));
-    ground(e+7.7+random()*2.2,z,1.4,p=>mound(p,1.4,.48+random(),leaf,sage));
+    ground(e+7.7+random()*2.2,z,1.4,p=>scrub(p,1.4,.48+random()));
     ground(e+3.1,z+.78,.65,p=>tuft(p,.65));
   }
   for(let z=14689; z<14882; z+=11+random()*10) {
@@ -218,7 +221,7 @@ export function palmNorthGarden() {
     const dense=z<14402;
     if (dense || random()<.36) oak(x+7+1.45*random(),z,4.8+random()*2.7);
     ground(x+4.4,z,1.8,p=>bush(p,.89+.61*random(),random()<.25));
-    if (dense) ground(x+9.5,z+2.8,1.85,p=>mound(p,1.84,2.05,leaf,sage));
+    if (dense) ground(x+9.5,z+2.8,1.85,p=>scrub(p,1.84,2.05));
     else ground(x+4.55,z+2.7,1.18,p=>agave(p,1.04));
   }
 

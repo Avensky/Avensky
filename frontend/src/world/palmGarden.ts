@@ -170,6 +170,11 @@ export function gardenBrush(seed: number, compact = false) {
   }
   return {
     tri, quad, random, mound, finish,
+    // Keep a single distant silhouette for scrub on the freeway cuts.
+    // Only this green mound gets a bush instance. Stone riprap and parts
+    // of other plants also use mound() and must stay outside the swap.
+    scrub: (p: Point, r: number, height: number) =>
+      plants.draw("bush", p, () => mound(p,r,height,leaf,lime)),
     palm: (p: Point, h: number) => plants.draw("palm", p, () => palm(p,h)),
     tree: (p: Point, h: number) => plants.draw("tree", p, () => tree(p,h)),
     bush: (p: Point, r: number, bloom: boolean) =>
