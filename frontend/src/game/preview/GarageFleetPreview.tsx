@@ -19,7 +19,7 @@ import { useKits } from "../../vehicles/nitrousInventory.ts";
 import { usePatrolBar, steadyPatrolLights } from "../../vehicles/tools/usePatrolBar";
 import { useFrame, useThree } from "@react-three/fiber";
 import { capturePatrolPortrait } from "./patrolPortrait";
-import { patrolId } from "./patrolPortraitStore";
+import { patrolId, usePatrolPortrait } from "./patrolPortraitStore";
 import { useWorkPrint } from "../../vehicles/cosmetics/useWorkPrint";
 import { useCabinLayout } from "../heroes/cabinLayout";
 import { fitCabin } from "./cabinMount";
@@ -184,10 +184,19 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     if(!inspecting || !painted || illustrated || view!=="Exterior" || (!road && vehicle.id!==patrolId &&
         !truckPreviews.some(truck => truck.id === vehicle.id && truck.url === vehicle.url))) return;
     const capture=new AbortController();
-    const handle=window.setTimeout(()=>{
-      // Keep the static fallback if the device cannot read the render target.
-      void capturePatrolPortrait(renderer, display.model, world.environment,vehicle.id,portraitKey,capture.signal).catch(()=>{});
-    },420);
+    // The first read can coincide with a busy render target. Retry once
+    // while still inspecting this exact model, never after leaving it.
+    let handle: number;
+    const request = async (retry: boolean) => {
+      try {
+        await capturePatrolPortrait(renderer, display.model, world.environment, vehicle.id, portraitKey, capture.signal);
+      } catch { /* Keep the static portrait if readback is unavailable. */ }
+      if (!retry || capture.signal.aborted) return;
+      const cache = usePatrolPortrait.getState();
+      if (cache.keys[vehicle.id] !== portraitKey || !cache.fleet[vehicle.id])
+        handle = window.setTimeout(() => void request(false), 900);
+    };
+    handle = window.setTimeout(() => void request(true), 420);
     return ()=>{capture.abort();window.clearTimeout(handle);};
   },[display,illustrated,painted,renderer,vehicle.id,world,road,view,portraitKey,inspecting,vehicle.url]);
   useWorkPrint(display.model, illustrated || !inspecting ? "" : vehicle.id, true);

@@ -23,6 +23,7 @@ for(const row of rows){
   // Serve a verified GLB on loopback like the staging gateway. Encoding
   // large assets as DevTools messages can exhaust the browser process.
   const local=join('web','__staging-assets',release.id,row.url);
+  let phase="model";
   const page=await browser.newPage({viewport:{width:1024,height:576}});
   try{
     const bytes=readFileSync(join(process.env.RUNNER_TEMP,"fleet",row.sha256));
@@ -111,8 +112,12 @@ for(const row of rows){
         if(!hosted && result.wheel.review)console.log("::notice::"+row.id+" check wheel "+result.wheel.review);
       }
     };
+    phase="catalog";
     await shot("browse");
+    phase="enter-inspection";
     await page.getByRole("button",{name:"Inspect 3D",exact:true}).click();
+    await page.getByRole("button",{name:"‹ Catalog",exact:true}).waitFor({state:"visible",timeout:10000});
+    phase="portrait-capture";
     await page.locator('[data-portrait-ready="'+row.id+'"]').waitFor({state:"attached",timeout:30000});
     const expectBay=expectsEngine(row);
     result.bay=bays[row.id];
@@ -120,6 +125,7 @@ for(const row of rows){
       result.errors.push("Engine option mismatch");
     for(const view of ["Rims","Engine"]){
       if(view==="Engine" && !expectBay)continue;
+      phase=view;
       await page.locator('[data-inspection-view='+view+']').click();
       await page.waitForTimeout(1450);
       if(view==="Engine"){
@@ -128,6 +134,7 @@ for(const row of rows){
       }
       await shot(view);
     }
+    phase="portrait-card";
     await page.getByRole("button",{name:"‹ Catalog",exact:true}).click();
     const portrait=selected.locator('img[src^="data:image/"]');
     await portrait.waitFor({state:"visible",timeout:10000});
@@ -137,6 +144,7 @@ for(const row of rows){
     });
     // Rig and repaint a fresh copy after the visual checks. The diagnostic
     // does not save a profile or change the model in the garage.
+    phase="fleet-integration";
     await page.goto("http://127.0.0.1:8312/?fleet-check="+row.id,{waitUntil:"domcontentloaded"});
     await page.getByRole("button",{name:"Run fleet check",exact:true}).click();
     await page.getByRole("status").filter({hasText:"Complete"}).waitFor({timeout:90000});
@@ -149,6 +157,10 @@ for(const row of rows){
     if(!result.atlasVerified)
       result.errors.push("Portrait atlas not verified");
   }catch(error){
+    // Emit only the public catalog position and known phases. Never log the
+    // browser exception, private captures, response content or storage paths.
+    if(hosted)console.log("Garage check",results.length,"stopped at",phase,
+      error?.name==="TimeoutError"?"timeout":"failure");
     result.errors.push(error.message.split("\n")[0].slice(0,135));
     if(!hosted)await page.screenshot({path:"captures/"+row.id+"-diagnostic.jpg",timeout:5000}).catch(()=>{});
   }finally{
