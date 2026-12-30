@@ -36,6 +36,7 @@ function staticView(
   const { focus, eye } = palmVistas[mode];
   const [sector] = sectorsNear(view.manifest, ...focus);
   if (mode === "station" || mode === "hollister" || mode === "harris" ||
+      mode === "island" || mode === "eastgate" || mode === "turnwest" ||
       mode === "gates" || mode === "parking" || mode === "centerlane")
     return () => loaded.has("palm-station") && (!sector || loaded.has(sector)) && view.ready(...focus);
   if (mode === "rainbow" || mode === "bikeway" || mode === "seacoast")

@@ -6,6 +6,7 @@ type Rail = { x:number; z:number; y:number; spacing:number; offset:number; north
 const white=3, yellow=4, concrete=7, steel=8, blue=9, timber=13, dark=15, silver=17, ballast=20, light=21, red=22;
 const curb=12, walk=curb+streetStandards.walk, gauge=1.435, head=.07;
 const top=.024, soil=-.04;
+export const crossingPaintHalf=9;
 
 // A single trim plane above the unbroken road and walk colliders. Channels,
 // running faces, expansion joints and infill tile it edge to edge. Never draw
@@ -85,9 +86,31 @@ function gateFoot(beds:number[][][],x:number) {
     const a=bed[i-1],b=bed[i];
     if(x<a[0] || x>b[0]) continue;
     const t=(x-a[0])/(b[0]-a[0]), sample=(k:number)=>a[k]+t*(b[k]-a[k]);
-    return {v:(sample(2)+sample(4))/2,h:(sample(1)+sample(3))/2};
+    return {v:(sample(2)+sample(4))/2,h:(sample(1)+sample(3))/2,n:sample(2),s:sample(4)};
   }
   throw Error("Missing Palm gate island");
+}
+
+// Join the two islands with yellow edges and carry the westbound turn
+// stripe over the panels. Leave the running surfaces and flangeways bare.
+export function crossingPaint(g:Brush,{x,y,spacing,offset}:Rail,beds:number[][][],turn:number) {
+  const pad=gateFoot(beds,x+offset);
+  const stripe=(layer:number,v:number,start:number,end:number)=>{
+    let a=start;
+    function segment(b:number) {
+      const p=(u:number,d:number)=>[u,y+top+.01,v+d*.06];
+      if(b>a) g.quad(layer,p(a,-1),p(a,1),p(b,1),p(b,-1));
+    }
+    for(const d of [-1,1]) for(const side of [-1,1]) {
+      const rail=x+d*spacing/2+side*(gauge+head)/2;
+      segment(rail-.13);
+      a=rail+.13;
+    }
+    segment(end);
+  };
+  const west=beds[0].at(-1)![0],east=beds[1][0][0];
+  for(const v of [pad.n,pad.s]) stripe(yellow,v,west,east);
+  stripe(white,turn,Math.round(x-crossingPaintHalf),Math.round(x+crossingPaintHalf));
 }
 
 // DOT 662042N uses two quadrants with median gates. Keep the exits
@@ -127,7 +150,11 @@ function crossing(g:Brush,{x,y,z,offset}:Rail,beds:number[][][]) {
   for(const dir of [-1,1]) {
     const u=x-dir*offset;
     const median=gateFoot(beds,u);
-    g.box(white,u-dir*2,y+.024,z+dir*6.925,.44,.014,9.45);
+    // Cover the open pocket up to the curb, including the third lane
+    // before the westbound gate. Sample at the bar, not at the mast.
+    const stop=u-dir*2, bed=gateFoot(beds,stop);
+    const inside=dir<0?bed.n-.1:bed.s+.1, outside=z+dir*11.65;
+    g.box(white,stop,y+.024,(inside+outside)/2,.44,.014,Math.abs(inside-outside));
     for(const outer of [false,true]) {
       const {v,h}=outer?{v:z+dir*(curb+.46),h:y}:median;
       g.post(concrete,u,h,v,.30,.32);
