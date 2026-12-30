@@ -232,6 +232,31 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
         releaseTrim.push(() => copy.dispose());
         return copy;
       }
+      // In these exports the normal slot contains a grayscale relief image.
+      // Read its height gradient instead of interpreting gray as a direction.
+      if (!multiple && (id === "review-wrx-sti-sti" || id === "review-granvia-hybrid") &&
+          source instanceof MeshStandardMaterial && source.normalMap && !source.bumpMap) {
+        const vertices = mesh.geometry.attributes.position?.count, indices = mesh.geometry.index?.count;
+        const sti = id === "review-wrx-sti-sti";
+        const tire = sti
+          ? source.name === "Tire Rubber" && /^Tire(?:00[1-3])?$/.test(mesh.name) && vertices === 115603 && indices === 550350
+          : source.name === "tire" && /^luntaiazz(?:00[1-3])?$/.test(mesh.name) && vertices === 550 && indices === 2496;
+        const reflector = !sti && source.name === "red_reflector" && mesh.name === "BODY_94" && vertices === 44 && indices === 120;
+        const size = sti ? 1600 : 1024;
+        const image = source.normalMap.image as { width?: number; height?: number } | null;
+        if ((tire || reflector) && image?.width === size && image.height === size) {
+          let variants = owned.get(source);
+          if (!variants) { variants = new Map(); owned.set(source, variants); }
+          const cached = variants.get("height");
+          if (cached) return cached;
+          const copy = source.clone();
+          copy.bumpMap = source.normalMap;
+          copy.normalMap = null;
+          copy.bumpScale = tire ? .0007 : .00025;
+          variants.set("height", copy);
+          return copy;
+        }
+      }
       // A multi-material shell can share a name with its window or badge.
       const part = multiple ? "" : mesh.name;
       const glazing = (baja || singleCab) && !multiple ? bajaGlazing(mesh, source.name) : undefined;

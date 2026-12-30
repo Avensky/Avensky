@@ -47,7 +47,7 @@ test("the Rally inspector updates the local car and portrait without resetting p
       Object.defineProperty(globalThis, key, { value, writable: true, configurable: true });
     }
     const { createRoot } = await import("react-dom/client");
-    vite = await createServer({ appType: "custom", logLevel: "error", cacheDir: "node_modules/.vite-wrx-choice",
+    vite = await createServer({ define: { __STAGING_ASSET_RELEASE__: JSON.stringify({ id: "review", paths: {} }) }, appType: "custom", logLevel: "error", cacheDir: "node_modules/.vite-wrx-choice",
       optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
     const load = path => vite.ssrLoadModule("/src/" + path);
     const { useSocialStore } = await load("store/social/socialStore.ts");
@@ -83,8 +83,17 @@ test("the Rally inspector updates the local car and portrait without resetting p
       control.dispatchEvent(new Event("change", { bubbles: true }));
     });
 
+    window.history.replaceState({}, "", "/?vehicle-review=" + WRX_STI + "&rally=full");
     await show(null);
     assert.equal(summary(), null);
+    assert.deepEqual(options(), [fullRally, factoryRally]);
+    assert.deepEqual(readRally(key), saved);
+    assert.ok(portrait().includes("spoiler"));
+    await show("owner");
+    assert.deepEqual(options(), [saved, factoryRally]);
+    window.history.replaceState({}, "", "/");
+    await show(null);
+    assert.deepEqual(options(), [factoryRally, factoryRally]);
     await show("owner", specC);
     assert.equal(get("[data-rally-part]"), null);
     assert.deepEqual(options(), [factoryRally, factoryRally]);
@@ -137,5 +146,24 @@ test("the Rally inspector updates the local car and portrait without resetting p
       if (old) Object.defineProperty(globalThis, key, old);
       else delete globalThis[key];
     }
+  }
+});
+
+test("only a verified pair of replacements retires Spec C from normal menus", async () => {
+  const { default: catalog } = await import("../scripts/pending-fleet.json", { with: { type: "json" } });
+  const { default: [detail] } = await import("../scripts/staging-baja-detail.json", { with: { type: "json" } });
+  const urls = [specC, WRX_STI, "review-tacoma-baja"].map(id => catalog.find(row => row.id === id).url);
+  for (const omit of [null, detail.url, urls[1]]) {
+    const paths = Object.fromEntries([...urls, detail.url].filter(url => url !== omit).map(url => [url, true]));
+    const vite = await createServer({ configFile: false, logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] },
+      server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+      define: { __STAGING_ASSET_RELEASE__: JSON.stringify({ id: "review", paths }) } });
+    try {
+      const { showFleetChoice, availableFleet } = await vite.ssrLoadModule("/src/game/social/stagingFleet.ts");
+      assert.ok(availableFleet().some(v => v.id === specC));
+      assert.equal(showFleetChoice(specC), !!omit);
+      assert.ok(showFleetChoice(specC, specC));
+      for (const id of [WRX_STI, "review-tacoma-baja", "review-tacoma-trd-pro-2024"]) assert.ok(showFleetChoice(id));
+    } finally { await vite.close(); }
   }
 });

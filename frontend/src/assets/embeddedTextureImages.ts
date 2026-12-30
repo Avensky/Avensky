@@ -29,7 +29,9 @@ function imagePlugin(parser: ImageParser, share: boolean) {
     name: "AvenskyEmbeddedTextureImages",
     afterRoot(result?: { scene: Object3D }) {
       road?.apply();
-      if (share && result?.scene) omitUnusedMiataCoordinates(parser, result.scene, assetReleaseId);
+      // Both inspection passes render the same shift boot. Only the optimized
+      // pass drops the unused secondary attributes.
+      if (result?.scene) omitUnusedMiataCoordinates(parser, result.scene, assetReleaseId, share);
       return null;
     },
     beforeRoot() {
