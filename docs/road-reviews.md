@@ -341,3 +341,18 @@ widths and use shared-lane markings where a 1.8 m bicycle lane would
 narrow a traffic lane below 3.25 m. Both Donax trail mouths stay open.
 Regenerate with `node frontend/build-palm-blocks.mjs avenlab-server/src/world`
 and verify with `node frontend/build-palm-blocks.mjs --check`.
+
+### Fitting a surveyed corridor
+
+The Palm build measures all 72 through-lane segments between Saturn and
+9th on the current crown. Each section runs between the existing junctions.
+The freeway and beach split keep their own guides. The median, sidewalk
+returns and lane paths all read the newly built deck in the same pass.
+Keep reviewed and estimated elevations in the corridor source. A new
+elevation does not require re-entering the lane counts or moving props.
+
+For another corridor, pass its ordered longitudinal stations, center
+offsets, heights and crossfalls to `gradedStreet` with the street section.
+Its `paths` method returns each directed lane on the grade with its 3D
+length. The standard editor pieces still use local coordinates. Check each
+site against the existing ground, structures and adjoining directions.
