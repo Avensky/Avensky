@@ -12,6 +12,7 @@ import { fittedHairAsset, ROOK_ID, VILLAGER_ID, type CharacterLook } from "../ch
 import packTops from "../../../../packages/wardrobe-catalog/pack7-top-exports.json";
 import { localHairUrl, restoreHairFile, subscribeHairFiles } from "../characters/previewHairFile";
 import { useCommittedResource } from "../characters/useCommittedResource";
+import { prepareGaragePointLights } from "../preview/garagePointLights";
 import { createAmbientBlink } from "../characters/ambientBlink";
 import { applyVillagerLook, prepareVillager, villagerModelUrl } from "../characters/villagerModel";
 import type { WardrobeRemoval } from "../characters/wardrobeGarments";
@@ -43,7 +44,7 @@ export type KayakPlayback = {
   occupants: () => 1 | 2;
   stroke: () => PaddleStroke | undefined;
 };
-type Playback = { bus?: BusSpot; pullUp?: ReturnType<typeof createHubPullUp>; kayak?: KayakPlayback; actorId: string; readActor: () => HubActor | undefined; readVehicle?: () => RosterEntity | undefined; gesture?: HubGesture };
+type Playback = { garageSubject?: boolean; bus?: BusSpot; pullUp?: ReturnType<typeof createHubPullUp>; kayak?: KayakPlayback; actorId: string; readActor: () => HubActor | undefined; readVehicle?: () => RosterEntity | undefined; gesture?: HubGesture };
 
 function HeroAsset({ url, onReady }: { url: string; onReady: AssetReady }) {
   const { scene } = useAssetGLTF(url);
@@ -70,7 +71,7 @@ function HeroStatus({ actorId, failed = false }: { actorId: string; failed?: boo
   </group>;
 }
 
-function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicle, gesture, local, kayak, bus }: Playback & { preview: WardrobePreview; canPrepare: boolean; local: boolean }) {
+function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicle, gesture, local, kayak, bus, garageSubject }: Playback & { preview: WardrobePreview; canPrepare: boolean; local: boolean }) {
   const { scene, look, hairSource, garments, garmentBody, corsetScene, corsetSet } = preview;
   const systemMotion = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
   const removedKey = look.removedClothing.join("|");
@@ -84,6 +85,11 @@ function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicl
       corsetSource: corsetScene && corsetSet ? { set: corsetSet, scene: corsetScene } : undefined,
     }), [scene, rookSlots, rookLayers, look.female, look.bag, fitted, garments, garmentBody, hairSource, removedClothing, corsetScene, corsetSet]);
   const model = usePreparedHero(createModel, preview, local);
+  // Passenger models arrive after the vehicle pass. Give each its own
+  // roster lighting and restore the material hooks before releasing it.
+  useLayoutEffect(() => {
+    if (model && garageSubject) return prepareGaragePointLights(model.root, "subject");
+  }, [model, garageSubject]);
   const create = useCallback(() => {
     if (!model) return { model: null, applyLook() {}, update() {}, dispose() {} };
       model.root.userData.hubActorId = actorId;
