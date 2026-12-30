@@ -49,6 +49,7 @@ export const palmVistas = {
   allway: { title:"Donax and 11th · four-way stop", eye:[4860,7.9,14819], aim:[4893,7.35,14817], focus:[4894,14817], fov:54 },
   tee: { title:"18th Street · T intersection", eye:[6337,6.85,14672], aim:[6372,4.3,14679], focus:[6372,14671], fov:55 },
   florence: { title:"Florence crest", eye:[5200,9.31,14661.6], aim:[5340,7.7,14663], focus:[5240,14661], fov:48 },
+  turn16: { title:"16th Street · bike crossing and right turn", eye:[5846,9.6,14673.4], aim:[5902,5.5,14676.8], focus:[5921,14674], fov:49 },
   wetland: { title:"East toward 16th", eye:[5654,5.02,14668.3], aim:[5845,6.65,14669], focus:[5760,14669], fov:43 },
   saturn: { title:"Saturn Boulevard", eye:[6565,5.7,14652], aim:[6502,1.8,14652], focus:[6516,14660], fov:44 },
   night: { title:"Saturn Boulevard at night", eye:[6462,4.19,14670.7], aim:[6545,3.26,14670.2], focus:[6520,14670], fov:55 },

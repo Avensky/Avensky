@@ -35,7 +35,7 @@ test("Street junctions previews all seven circles and saves a five-arm placement
     await act(async()=>root.render(h(SceneKitPlacement,{base,parentId:null,enter:id=>{selected=id;}})));
     const group=document.querySelector('optgroup[label="Street junctions"]');
     const ids=[...group.querySelectorAll("option")].map(option=>option.value);
-    assert.deepEqual(ids,["roundabout","cul-de-sac","circle-1","circle-2","circle-3","circle-t","circle-y","circle-skew","circle-five"]);
+    assert.deepEqual(ids,["street-block","roundabout","cul-de-sac","circle-1","circle-2","circle-3","circle-t","circle-y","circle-skew","circle-five"]);
     const click=label=>act(async()=>{
       const target=[...document.querySelectorAll('[role="button"]')].find(element=>element.textContent===label);
       assert.ok(target,label);

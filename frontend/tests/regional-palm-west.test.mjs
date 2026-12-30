@@ -4,7 +4,7 @@ import plan from "../../avenlab-server/src/world/palmCrossing.json" with { type:
 import west from "../../avenlab-server/src/world/palmWest.json" with { type: "json" };
 import { buildPalmWest } from "../src/worldBuilder/roads/palmWest.ts";
 import { avenueGrade, samplePalm } from "../src/world/palmAvenue.ts";
-import { palmWest, onPalmWest } from "../src/world/palmWest.ts";
+import { palmParkingBays, palmWest, onPalmWest } from "../src/world/palmWest.ts";
 import { palmStops } from "../src/world/palmStops.ts";
 import { palmWestEarth, supersededWest, westSection } from "../src/world/palmWestSurface.ts";
 import { bindPalmInstallation, palmWestInstallations, palmCrossings } from "../src/world/regionalSurface.ts";
@@ -55,9 +55,17 @@ test("Palm West regenerates on the existing Saturn seam, with a separate fork be
 });
 
 test("Westbound Palm adds parking outside the bike lane and keeps both types of far-side stops",()=>{
+  const southTurn=x=>{
+    const a=west.sections.findLast(r=>r[0]<=x),b=west.sections.find(r=>r[0]>x);
+    const width=([u])=>{
+      const t=Math.min(1,Math.max(0,(u-5811.0526)/(5858.6316-5811.0526)));
+      return 3.55*t*t*(3-2*t)*Math.min(1,(5944-u)/14);
+    };
+    return width(a)+(width(b)-width(a))*(x-a[0])/(b[0]-a[0]);
+  };
   const extra=x=>{
     const [,,c,n,s]=westSection(x);
-    assert.ok(Math.abs(s-c-17.6)<.001,"east curb at "+x);
+    assert.ok(Math.abs(s-c-17.6-(x>5811.0526 && x<5944 ? southTurn(x) : 0))<.001,"east curb at "+x);
     return c-17.6-n;
   };
   for(const x of [4600,4900,5300,6000,6300]) assert.ok(Math.abs(extra(x)-3.1)<.001);
@@ -140,5 +148,35 @@ test("Both directions and both branches stay on the rendered deck with clearance
       for(const f of [-1.3,1.3]) for(const w of [-.83,.83])
         assert.ok(surface(x+(f*dx-w*dz)/length,y,z+(f*dz+w*dx)/length),String([x,y,z]));
     }
+  }
+});
+
+test("16th adds a full eastbound turn outside the continuous cycle strip",()=>{
+  for(const x of [5810,5860,5890,5926,5944,5969]) {
+    const [,,c,,s]=westSection(x);
+    const full=x>=5860 && x<5930;
+    assert.ok(Math.abs(s-c-(full?21.15:17.6))<.001);
+    assert.ok(onPalmWest(x,c+15.82));
+    if(full)for(const offset of [18.1,19.375,20.65])assert.ok(onPalmWest(x,c+offset));
+  }
+  const positions=palmWest();
+  try {
+    const paint=positions.find(o=>o.layer===3).geometry.attributes.position;
+    const offsets=[];
+    for(let i=0;i<paint.count;i++)if(Math.abs(paint.getX(i)-5890)<.01)
+      offsets.push(paint.getZ(i)-westSection(5890)[2]);
+    for(const stripe of [13.95,14.5,17.18,20.86]) assert.ok(offsets.some(u=>Math.abs(u-stripe)<.09));
+  }finally{positions.forEach(o=>o.geometry.dispose());}
+});
+
+test("Each westbound bay clears complete intersections, bus zones and tapers",()=>{
+  const bays=palmParkingBays();
+  assert.ok(bays.length>60);
+  for(const {start,end,station} of bays){
+    assert.equal(station,(start+end)/2);
+    assert.equal(end-start,8);
+    for(const {x,half} of west.junctions)assert.ok(end<=x-half-8 || start>=x+half+8);
+    for(const {x} of [...palmStops.bus.west,...palmStops.loading.west])
+      assert.ok(end<=x-11 || start>=x+11);
   }
 });

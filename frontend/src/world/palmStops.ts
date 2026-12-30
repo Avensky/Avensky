@@ -1,3 +1,4 @@
+import { palmSection } from "../worldBuilder/roads/streetSection.ts";
 import west from "../../../avenlab-server/src/world/palmWest.json" with { type: "json" };
 import { westSection } from "./palmWestSurface.ts";
 
@@ -5,7 +6,7 @@ import { westSection } from "./palmWestSurface.ts";
 // scheduled transit or the abbreviated stop list from the editor survey.
 export type Direction = -1 | 1;
 export type Zone = "bus" | "loading";
-export const outerLane = 3.3 + 2.5 * 3.55;
+export const outerLane = palmSection.edge(palmSection.lanes/2-.5);
 const streets = ["9th", "11th", "13th", "16th", "18th"];
 
 function stops(direction: Direction, zone: Zone) {

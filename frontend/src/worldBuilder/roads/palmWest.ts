@@ -1,6 +1,7 @@
 // Rounded game alignment. The V52 road/ground profile supplies the rolling
 // grades. Seat both ends and the 9th Street outlet on the installed room.
 // Street sequence and approaches adapted from SanGIS via San Diego County.
+import { palmSection } from "./streetSection.ts";
 import { avenueGrade, samplePalm } from "../../world/palmAvenue.ts";
 type Point=number[];
 type Mesh=Point[][];
@@ -48,8 +49,15 @@ const surface=(row:Point,z:number)=>[row[0],row[1]-Math.abs(z-row[2])*row[7],z];
 // Keep the three westbound lanes and cycle buffer together through the
 // Saturn approach. Only the pavement outside the bike lane changes width.
 export const westShift=(x:number)=>3.6*ease(x,6400,6500);
-export const westHalfWidth=17.6;
-export const westBayWidth=3.1;
+export const westHalfWidth=palmSection.half;
+export const westBayWidth=palmSection.side(-1).depth;
+// Game design at the 16th Street T. Through lanes and the bike stripe
+// keep their alignment. The right pocket ends inside the open south arm.
+export const palmTurn={start:5811.0526, full:5858.6316, lip:5930, end:5944};
+export function eastTurnWidth(x:number) {
+  const {start,full,lip,end}=palmTurn;
+  return palmSection.laneWidth*ease(x,start,full)*(1-ease(x,lip,end));
+}
 function curbSpace(x:number) {
   // Travel toward decreasing x. Hold full width past 16th for both stops,
   // narrow to half, then keep the long section approaching 13th clear.
@@ -80,9 +88,9 @@ export function buildPalmWest(first:Point) {
       const width=westHalfWidth+1.422*ease(x,4300,start);
       const taper=ease(x,6420,6497), pad=ease(x,6486,6497);
       const n=c-width-Math.max(5.7*taper+6.113*pad,westShift(x)+curbSpace(x));
-      const s=c+width+2.987*pad;
+      const s=c+width+2.987*pad+eastTurnWidth(x);
       const fall=(.011-.00267*ease(x,4290,start))*(1-ease(x,6440,6497));
-      const median=3.3-2.9*taper;
+      const median=palmSection.median/2-2.9*taper;
       sections.push(x===seam ? first : [x,curve(x,1),c,n,s,c-median,c+median-.05*taper,fall]);
     }
     last=end;
