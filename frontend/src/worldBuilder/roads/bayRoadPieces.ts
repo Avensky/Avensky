@@ -14,6 +14,9 @@ export type BayRoadInput = {
   startStation?: number;
   // A widening apron or pocket must not displace the retained lanes.
   guideAtLaneCenter?: boolean;
+  // For an itinerary the guide can follow one retained travel lane through
+  // a change of section. Neighbour points keep the joint normal shared.
+  follow?: { index: number; before?: V3; after?: V3 };
   // Authored inbound endpoints only, never inferred from an ordinary bend.
   controls?: StreetApproaches;
 };
@@ -55,14 +58,25 @@ export function generateBayRoad(input: BayRoadInput) {
     return [(a[2] - p[2]) / length, (p[0] - a[0]) / length];
   });
   if (stations.at(-1)! - startStation > 4000) throw Error("Split the guide at a road section boundary.");
-  const frames = guide.map((_, i) => {
-    const a = normals[Math.max(0, i - 1)], b = normals[Math.min(i, normals.length - 1)];
+  const follow = input.follow;
+  if (follow && (!Number.isInteger(follow.index) || follow.index < 0 || follow.index >= forward + backward ||
+      input.guideAtLaneCenter || input.controls)) throw Error("Check the retained travel lane.");
+  function joint(a: V3, b: V3) {
+    const length = distance(a, b);
+    if (!Number.isFinite(length) || length < .01) throw Error("Invalid neighbouring road station.");
+    return [(a[2] - b[2]) / length, (b[0] - a[0]) / length];
+  }
+  const frames = guide.map((p, i) => {
+    const a = normals[i - 1] ?? (follow?.before ? joint(follow.before, p) : normals[0]);
+    const b = normals[i] ?? (follow?.after ? joint(p, follow.after) : normals.at(-1)!);
     const denominator = 1 + a[0] * b[0] + a[1] * b[1];
     if (denominator < .1) throw Error("Road reverses at a station.");
     return [(a[0] + b[0]) / denominator, (a[1] + b[1]) / denominator];
   });
   const trafficWidth = (forward + backward) * laneWidth + median;
-  const edge = guide.map((_, i) => ((input.guideAtLaneCenter ? 0 : left[i] - right[i]) - trafficWidth) / 2);
+  const edge = guide.map((_, i) => follow
+    ? -(follow.index + .5) * laneWidth - (follow.index >= backward ? median : 0)
+    : ((input.guideAtLaneCenter ? 0 : left[i] - right[i]) - trafficWidth) / 2);
   const offset = (i: number, u: number, lift = 0): V3 => [
     guide[i][0] + frames[i][0] * u, guide[i][1] + lift, guide[i][2] + frames[i][1] * u,
   ];
