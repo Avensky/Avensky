@@ -748,13 +748,14 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
 .look-menu .look-art.parts-art { background-size:202% 202%; }
 .look-menu .look-grid .parts-art { inset:0; }
 .look-menu .look-nav { position:sticky; top:0; z-index:3; background:#0d1119fa; }
-.look-menu .paint-finish-link {
-  isolation:isolate; overflow:hidden; justify-content:space-between; min-height:52px; padding-inline:12px;
+.look-menu .paint-finish-link[role=button] {
+  isolation:isolate; overflow:hidden; display:grid; grid-template-columns:auto minmax(0,1fr);
+  column-gap:14px; min-height:52px; padding:6px 14px;
   background:#171d27; text-shadow:0 1px 4px black; margin-bottom:7px; clip-path:var(--look-shape);
 }
-.paint-finish-link .look-art { inset:-40% 0 -40% 22%; opacity:.55; }
+.paint-finish-link .look-art { inset:-65% 0 -65% 22%; opacity:.45; }
 .paint-finish-link strong { font:italic 850 1.25em/1 system-ui; }
-.paint-finish-link span { font-weight:800; }
+.paint-finish-link span { font-weight:800; text-align:right; line-height:1.25; overflow-wrap:anywhere; }
 .look-menu[data-editor=kits] .look-palette {
   display:grid; grid-template-columns:repeat(auto-fit,minmax(min(30%,106px),1fr)); gap:5px;
 }
