@@ -220,7 +220,7 @@ jobs:
         run: |
           node --test --test-concurrency=1 tests/garage-parts.test.mjs tests/ae86-surfaces.test.mjs \
             tests/camaro-fenders.test.mjs tests/garage-panel*.test.mjs tests/garage-vehicle-paint.test.mjs \
-            tests/garage-wrap.test.mjs tests/garage-loadout.test.mjs tests/garage-style-ui.test.mjs \
+            tests/garage-wrap.test.mjs tests/garage-print-preview.test.mjs tests/garage-loadout.test.mjs tests/garage-style-ui.test.mjs \
             tests/garage-plates.test.mjs tests/garage-mirrors.test.mjs tests/garage-diagnostics.test.mjs \
             tests/vehicle-display-focus.test.mjs tests/garage-vehicle-lighting.test.mjs tests/physical-controls.test.mjs \
             tests/garage-swap-audit.test.mjs tests/garage-cargo.test.mjs tests/hero-autosave.test.mjs

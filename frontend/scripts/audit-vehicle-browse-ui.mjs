@@ -83,12 +83,35 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
    await page.locator('[data-look=wraps]').scrollIntoViewIfNeeded();
    await page.screenshot({path:output+'/'+name+'-tiles.png'});
    await press('[data-look=wraps]');
-   await page.locator('[aria-label="Wrap designs"]').waitFor();
+   const checkTiles=async (selector,section)=>{
+    const tiles=page.locator(selector);
+    await tiles.first().waitFor();
+    assert.equal(await page.locator('.look-menu select').count(),0,section+' has no dropdown');
+    const sizes=await tiles.evaluateAll(items=>items.map(item=>{
+      const box=item.getBoundingClientRect();
+      return {width:box.width,height:box.height,fits:box.left>=0 && box.right<=innerWidth+1};
+    }));
+    assert(sizes.every(t=>t.width>=44 && t.height>=44 && t.fits),name+' '+section+' '+JSON.stringify(sizes));
+    await page.screenshot({path:output+'/'+name+'-'+section+'.png'});
+   };
+   await page.locator('[data-collection] img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
+   await checkTiles('[data-collection]','collections');
+   assert.equal(await page.locator('[data-collection]').count(),3);
+   await press('[data-collection="Midnight Ink"]');
+   await checkTiles('button[data-wrap]','designs');
+   await press('[data-wrap="catrina-de-oro"]');
+   await page.locator('[data-crop=circle]').waitFor();
+   await press('[data-look-back]');
+   assert.equal(await page.locator('[data-collection="Midnight Ink"]').evaluate(el=>el===document.activeElement),true);
    await press('[data-look-back]');
    await press('[data-look=color]');
+   await checkTiles('.paint-categories [data-look]','paint');
+   await press('[data-look=custom]');
+   await checkTiles('.paint-grid .paint-chip','swatches');
+   await press('[data-look-back]');
    await press('[data-look=stripes]');
    await page.locator('[aria-label="Stripe pattern"]').waitFor();
-   await page.screenshot({path:output+'/'+name+'-stripes.png'});
+   await checkTiles('[data-stripe]','stripes');
    await press('[data-look-back]');
    await page.locator('[data-look=finish]').waitFor();
    await press('#vehicle-studio-tab-performance');

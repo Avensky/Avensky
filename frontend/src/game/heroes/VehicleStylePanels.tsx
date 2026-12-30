@@ -1,55 +1,40 @@
 import { PrintShape } from "./VehiclePanelPaint";
+import { WrapCollections, WrapGrid } from "./WrapGallery";
 import { useState } from "react";
-import { GARAGE_WRAPS } from "../../vehicles/cosmetics/garageStyles";
+import { garageWrap } from "../../vehicles/cosmetics/garageStyles";
 import type { HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
-import "./vehicleStylePanels.css";
 
 type StyleProps = {
   appearance: HeroAppearance;
   disabled: boolean;
   edit: (patch: Partial<HeroAppearance>) => void;
   previousWrap?: string;
+  collection: string | null;
+  onCollection: (name: string) => void;
 };
 
-const collections = [...new Set(GARAGE_WRAPS.map(wrap => wrap.collection))];
-
-export function WrapDesigns({appearance, edit, disabled, previousWrap}: StyleProps) {
-  const current = GARAGE_WRAPS.find(wrap => wrap.id === appearance.wrap);
+export function WrapDesigns({appearance, edit, disabled, previousWrap, collection, onCollection}: StyleProps) {
+  const current = garageWrap(appearance.wrap);
   // Keep the shortcut in place for this inspection, even after trying a different design.
-  const [previous] = useState(() => GARAGE_WRAPS.find(wrap => wrap.id === previousWrap));
-  const [collection, setCollection] = useState<string>(current?.collection ?? previous?.collection ?? collections[0] ?? "");
-  const designs = GARAGE_WRAPS.filter(wrap => wrap.collection === collection);
+  const [previous] = useState(() => garageWrap(previousWrap));
   return (
     <div className="vehicle-style-panel">
-      {previous && <button type="button" className="vehicle-wrap-recall" disabled={disabled} data-controller-row
+      {collection
+        ? <WrapGrid collection={collection} selected={current?.id} disabled={disabled} onSelect={wrap => edit({wrap})}/>
+        : <WrapCollections selected={current?.id} onCollection={onCollection}/>}
+      {!collection && previous && <button type="button" className="vehicle-wrap-recall" disabled={disabled} data-controller-row
         aria-pressed={current?.id === previous.id} onClick={() => {
-          setCollection(previous.collection);
+          onCollection(previous.collection);
           edit({wrap:previous.id});
         }}>
         <img src={previous.thumbnail} alt="" loading="lazy" />
         <span>Use last wrap</span>
         <strong>{previous.name}</strong>
       </button>}
-      <div className="vehicle-wrap-toolbar">
-        <label data-controller-row>Collection
-          <select aria-label="Wrap collection" value={collection} onChange={event => setCollection(event.target.value)}>
-            {collections.map(name => <option key={name} value={name}>{name}</option>)}
-          </select>
-        </label>
-        <button type="button" data-controller-row disabled={disabled || !current}
-          onClick={() => edit({wrap:"factory"})}>Remove wrap</button>
-      </div>
+      {current && <button type="button" className="vehicle-wrap-remove" data-controller-row disabled={disabled}
+        onClick={() => edit({wrap:"factory"})}>Remove wrap</button>}
       {current && <PrintShape title="Side artwork" value={appearance.wrapCrop} disabled={disabled}
         change={wrapCrop=>edit({wrapCrop})}/>}
-      <div role="group" aria-label="Wrap designs" className="vehicle-wrap-grid" data-controller-row data-controller-columns="auto">
-        {designs.map(wrap => (
-          <button type="button" key={wrap.id} data-wrap={wrap.id} disabled={disabled}
-            aria-pressed={current?.id === wrap.id} onClick={() => edit({wrap:wrap.id})}>
-            <img src={wrap.thumbnail} alt="" loading="lazy" decoding="async" />
-            <span>{wrap.name}</span>
-          </button>
-        ))}
-      </div>
     </div>
   );
 }
