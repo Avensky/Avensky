@@ -903,6 +903,11 @@ impl Server {
         let result = match action {
             "residence_get" | "residence_move" => return self.personal_residence(player, action, &value).await,
             "garage_layout_get" | "garage_layout_save" => return self.personal_garage(player, action, &value).await,
+            "garage_suspension_buy" => {
+                let receipt = self.buy_garage_suspension(player, &value).await?;
+                self.publish_for(Some(player)).await;
+                return Ok(receipt);
+            }
             "character_create" | "character_create_styled" | "character_select" | "character_delete" | "character_voice_equip" => self.handle_character_slots(player, &value).await?,
             "roster_save" | "world_approve" | "world_set_main" => self.author(player, action, &value).await?,
             "mode_join" | "mode_cancel" | "mode_leave" | "hero_select" | "skin_redeem" | "skin_equip"

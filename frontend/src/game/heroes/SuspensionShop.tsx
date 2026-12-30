@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { fittedSetting, installSuspension, rideFor, subscribeRide } from "../../net/rideSetup.ts";
 import {
   kits,
@@ -14,6 +14,9 @@ import {
   type SettingId,
 } from "../../net/suspensionKits.ts";
 import { hopSuspension, previewSuspension } from "../preview/suspensionPreview.ts";
+import { useSocialStore } from "../../store/social/socialStore";
+import { garageVehicles } from "./garageAccess";
+import { buySuspension, suspensionQuote } from "./suspensionPurchase";
 import art from "./suspensionParts.webp";
 
 export type RideView = "side" | "arch" | null;
@@ -56,20 +59,60 @@ export function SuspensionShop({
   const airOnly = supportsActiveSuspension(vehicle) && !supportsHydraulics(vehicle);
   const parked = pose.front !== roadMM || pose.rear !== roadMM || pose.lean !== 0;
   const fitted = installed ? suspensionSettings[installed].kit : null;
-  const quote = kit && kit.id !== fitted ? kit.price : 0;
+  const titles = useSocialStore(garageVehicles);
+  const profile = useSocialStore(s => s.view?.profile);
+  const personal = !standalone && !trial && !!titles;
+  const unlocked = personal ? profile?.progression?.garage_suspension?.[vehicle] : undefined;
+  const charge = personal && kit && !unlocked?.includes(kit.id) && dirty;
+  const purchase = charge && kit && id ? suspensionQuote(useSocialStore.getState(), vehicle, kit, id) : null;
+  const quote = personal ? (charge && kit ? kit.price : 0) : kit && kit.id !== fitted ? kit.price : 0;
+  const [approval, setApproval] = useState("");
+  const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  const confirming = !!purchase && approval === purchase.key;
+  const blocked = !!charge && (!purchase || purchase.balance < quote);
+  const price = quote.toLocaleString("en-US") + " AVB";
   const amount = (mm: number) => distance(mm, speedUnit);
   useLayoutEffect(() => previewSuspension(vehicle, id), [vehicle, id]);
   function select(next: SettingId | null) {
+    if (pending.current) return;
+    setApproval("");
     setId(next);
     setNotice("");
     // Keep a wheel close-up while comparing heights. A lean needs both sides in view.
     if (next === "left" || next === "right") view(null);
     else if (pose.lean) view("side");
   }
-  function install() {
-    if (!id || !dirty) return;
+  async function install() {
+    if (!id || !dirty || blocked || pending.current) return;
+    if (charge) {
+      if (!purchase || !kit) return;
+      if (!confirming) {
+        setNotice("");
+        setApproval(purchase.key);
+        return;
+      }
+      pending.current = true;
+      setBusy(true);
+      setApproval("");
+      try {
+        if (!await buySuspension(vehicle, kit, id, approval) || !mounted.current) return;
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Check your garage before trying again.");
+        return;
+      } finally {
+        pending.current = false;
+        setBusy(false);
+      }
+    }
     const saved = installSuspension(vehicle, id);
-    setNotice(saved ? "Saved to this vehicle on this device." : "Saved for this session only.");
+    setNotice((charge ? "Unlocked for this car. " : "") +
+      (saved ? "Setup saved on this device." : "Setup saved for this session only."));
   }
   return (
     <div className="suspension-shop" role="region" aria-label="Suspension shop">
@@ -102,7 +145,7 @@ export function SuspensionShop({
             />
             <strong>{k.short}</strong>
             <small>{airOnly && k.id === "hydraulic" ? "Unavailable" :
-              fitted === k.id ? "✓ Installed" : k.price.toLocaleString("en-US") + " AVB"}</small>
+              fitted === k.id ? "✓ Installed" : unlocked?.includes(k.id) ? "Unlocked" : k.price.toLocaleString("en-US") + " AVB"}</small>
           </button>
         ))}
       </div>
@@ -203,15 +246,18 @@ export function SuspensionShop({
       </div>
       <div className="ss-checkout">
         <div className="ss-quote">
-          <span>Estimate · No charge</span>
-          <b>{quote.toLocaleString("en-US")} AVB</b>
+          <span>{!personal ? "Estimate · No charge" : !charge ? "Free to fit" :
+            !purchase ? "Connect your career" : blocked ? "Need " + (quote - purchase.balance).toLocaleString("en-US") + " more AVB" :
+            confirming ? kit?.title + " · " + (purchase.balance - quote).toLocaleString("en-US") + " AVB left" :
+            (kit?.id === "springs" ? "Common" : "Specialty") + " · Balance " + purchase.balance.toLocaleString("en-US") + " AVB"}</span>
+          <b>{price}</b>
         </div>
         <div className="ss-actions" data-controller-row>
-          <button type="button" disabled={!dirty} data-ride-discard onClick={() => select(installed)}>
-            Discard
+          <button type="button" disabled={!dirty || busy} data-ride-discard onClick={() => confirming ? setApproval("") : select(installed)}>
+            {confirming ? "Cancel" : "Discard"}
           </button>
-          <button type="button" disabled={!dirty} data-ride-install onClick={install}>
-            {!dirty ? "Installed" : id === "stock" ? "Restore stock" : quote ? "Install kit" : "Save setting"}
+          <button type="button" disabled={!dirty || busy || blocked} data-ride-install onClick={install}>
+            {busy ? "Saving…" : confirming ? "Buy · " + price : charge ? "Review purchase" : !dirty ? "Installed" : id === "stock" ? "Restore stock" : quote ? "Install kit" : "Save setting"}
           </button>
         </div>
       </div>

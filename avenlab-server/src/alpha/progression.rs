@@ -31,6 +31,13 @@ pub struct Progression {
     pub uri_loan: Option<crate::uri::Loan>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) rookie_cup_title: Option<crate::rookie_cup::Title>,
+    // Freeze pre-ownership saves before the first garage edit. A developer
+    // preview or a later change of favorite must never add or erase access.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    garage_legacy_access: Option<BTreeSet<String>>,
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub(crate) garage_suspension: std::collections::BTreeMap<String, BTreeSet<String>>,
+    pub(crate) garage_revision: u64,
     pub owned: BTreeSet<String>,
     pub equipped: String,
     pub default_hero: String,
@@ -64,6 +71,9 @@ impl Default for Progression {
             rideshare_receipt: None,
             uri_loan: None,
             rookie_cup_title: None,
+            garage_legacy_access: None,
+            garage_suspension: Default::default(),
+            garage_revision: 0,
             owned: BTreeSet::from(["factory".into()]),
             equipped: "factory".into(),
             default_hero: "brz".into(), hero_loadouts: Default::default(),
@@ -148,6 +158,27 @@ impl Progression {
     pub fn showcase_hero(&self) -> &str {
         super::policy::hero(&self.default_hero).map(|h| h.id).unwrap_or("brz")
     }
+    fn previous_garage(&self) -> BTreeSet<String> {
+        super::policy::HEROES.iter()
+            .filter(|hero| hero.id == self.default_hero || self.hero_loadouts.contains_key(hero.vehicle))
+            .map(|hero| hero.vehicle.to_owned())
+            .collect()
+    }
+    pub(crate) fn preserve_garage(&mut self) {
+        if self.garage_legacy_access.is_none() {
+            self.garage_legacy_access = Some(self.previous_garage());
+        }
+    }
+    pub(crate) fn garage_vehicles(&self) -> BTreeSet<String> {
+        let mut vehicles = self.garage_legacy_access.clone().unwrap_or_else(|| self.previous_garage());
+        vehicles.insert(crate::rookie_cup::LOANER_ID.into());
+        if let Some(title) = &self.rookie_cup_title {
+            if title.vehicle_id == crate::rookie_cup::VEHICLE_ID {
+                vehicles.insert(title.vehicle_id.clone());
+            }
+        }
+        vehicles
+    }
     pub fn equipped_character(&self) -> Option<&CharacterChoice> {
         self.character.as_ref().filter(|choice| choice.is_equippable())
     }
@@ -172,6 +203,24 @@ impl Progression {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn garage_survives_old_saves_favorite_changes_and_developer_previews() {
+        use serde_json::json;
+        let mut p: Progression = serde_json::from_value(json!({
+            "default_hero":"mechanic", "hero_loadouts":{"supra":{}, "retired":{}}
+        })).unwrap();
+        let expected = json!(["brz", "fortuner", "supra"]);
+        assert_eq!(json!(p.garage_vehicles()), expected);
+        p.preserve_garage();
+        p.default_hero = "mini".into();
+        p.hero_loadouts.insert("mini".into(), Default::default());
+        p.preserve_garage();
+        let mut restored: Progression = serde_json::from_value(json!(p)).unwrap();
+        assert_eq!(json!(restored.garage_vehicles()), expected);
+        assert!(restored.hero_loadouts.contains_key("retired"));
+        crate::rookie_cup::award(&mut restored, "rookie-heat", 90000, 500);
+        assert_eq!(json!(restored.garage_vehicles()), json!(["ae86", "brz", "fortuner", "supra"]));
+    }
     #[test]
     fn retired_favorite_resolves_without_erasing_saved_progress() {
         let mut profile = Progression::default();

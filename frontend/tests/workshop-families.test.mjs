@@ -104,6 +104,24 @@ test("the workshop keeps one card per family and selects the exact build", async
       assert.equal(filtered.accessModes[0].count,1);
     });
 
+    await t.test("police searches find the two installed donor builds without duplicating the Fortuner family", async () => {
+      const sedan = "review-camry-xv70-hybrid", suv = "review-fortuner-sigma4";
+      const donors = entries.filter(row => [sedan, suv, "mechanic"].includes(row.id));
+      const search = (query, group = "", rows = donors) => workshopResults(rows, "cars", {
+        ...initialCatalogPosition(), mode: "Collection", query, group,
+      }, "mechanic").results.map(row => row.id);
+      assert.deepEqual(new Set(search("")), new Set(["mechanic", sedan]));
+      assert.deepEqual(new Set(search("", "Emergency response")), new Set([sedan, suv]));
+      assert.deepEqual(search("City patrol"), [sedan]);
+      assert.deepEqual(search("police sedan"), [sedan]);
+      assert.deepEqual(search("police SUV"), [suv]);
+      assert.deepEqual(search("Patrol SUV", "Normalized fleet"), [suv]);
+      assert.deepEqual(search("police", "", donors.filter(row => row.id !== suv)), [sedan]);
+      const previews = donors.map(row => ({ ...row, access: "preview" }));
+      assert.deepEqual(search("patrol", "", previews), []);
+      assert.deepEqual(search("", "Emergency response", previews), []);
+    });
+
     await t.test("a direct Pandem review can inspect, change builds by controller and return to the hero", async () => {
       const reviewTrial = new URLSearchParams(window.location.search).get("vehicle-review");
       const position = initialCatalogPosition(reviewTrial);
@@ -135,6 +153,38 @@ test("the workshop keeps one card per family and selects the exact build", async
       check("ae86");
       await choose(project);
       check(project);
+    });
+
+    await t.test("Fortuner builds and patrol equipment share one Body kits section", async () => {
+      const suv = "review-fortuner-sigma4";
+      await act(async () => root.render(null));
+      window.history.replaceState({}, "", "/?garage-vehicle=" + suv);
+      const { useSocialStore } = await load("store/social/socialStore.ts");
+      const { useHeroLoadouts } = await load("vehicles/cosmetics/heroLoadouts.ts");
+      await act(async () => {
+        useSocialStore.setState({ view: {
+          profile: { id: "unit", progression: { owned: [], garage_vehicles: ["fortuner", suv] } },
+          worlds: [], alpha: { skins: [] },
+        } });
+        useHeroLoadouts.getState().adopt("unit", "mechanic", {});
+        root.render(h(HeroWorkshop, { key: "unit" }));
+      });
+      check(suv);
+      await openBuilds();
+      const headings = [...document.querySelectorAll(".fleet-customizer summary")].filter(s => s.textContent === "Body kits");
+      assert.equal(headings.length, 1);
+      const section = headings[0].closest("details");
+      assert.deepEqual(new Set(options()), new Set(["mechanic", suv]));
+      assert.ok(section.contains(build(suv)));
+      const buttons = [...section.querySelectorAll('[aria-label="Patrol equipment"] [role=button]')];
+      const patrol = buttons.find(b => b.textContent === "Patrol SUV");
+      await act(async () => patrol.click());
+      assert.equal(patrol.getAttribute("aria-pressed"), "true");
+      assert.equal(preview.getState().fleetVehicle.id, suv);
+      await act(async () => buttons.find(b => b.textContent === "Civilian").click());
+      assert.equal(patrol.getAttribute("aria-pressed"), "false");
+      assert.equal(preview.getState().fleetVehicle.id, suv);
+      await act(async () => root.render(null));
     });
 
     await t.test("a signed-in driver can search a family and launch its alternate build", async () => {

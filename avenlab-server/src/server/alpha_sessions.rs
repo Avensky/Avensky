@@ -372,10 +372,30 @@ impl Server {
                 let hero=value["hero"].as_str().ok_or("Choose a hero.")?;
                 let selected=policy::hero(hero)?;
                 let appearance: crate::alpha::appearance::HeroAppearance=serde_json::from_value(value["appearance"].clone()).map_err(|_|"Invalid appearance payload.")?;
-                let previous=self.data.lock().await.clone();
                 let mut data=self.data.lock().await;
+                let profile = data.profile(&actor)?;
+                // Old clients can still save a single unambiguous career. Never
+                // let a delayed request follow a switch to another character.
+                match value.get("character_slot_id") {
+                    Some(slot) if slot.as_str().is_none() || slot.as_str() != profile.active_character.as_deref() =>
+                        return Err("Reopen this character's garage before saving.".into()),
+                    None if profile.characters.len() > 1 || profile.next_character_id.is_some()
+                        || profile.active_character.as_ref().is_some_and(|slot| slot != &profile.id) =>
+                        return Err("Update your garage to select a character before saving.".into()),
+                    _ => {}
+                }
+                if value.get("cosmetics_revision").is_some_and(|v| v.as_u64() != Some(profile.progression.cosmetics_revision)) {
+                    return Err("Your appearance changed. Review this build again.".into());
+                }
+                if (self.player_accounts_enabled() || profile.account.is_some())
+                    && !self.staff.permissions(profile).game_master
+                    && !profile.progression.garage_vehicles().contains(selected.vehicle) {
+                    return Err("Earn this vehicle before saving a build.".into());
+                }
+                appearance.validate(selected.vehicle, &profile.progression.owned)?;
+                let previous = data.clone();
                 let p=&mut data.profiles.get_mut(&actor).ok_or("Profile unavailable.")?.progression;
-                appearance.validate(selected.vehicle, &p.owned)?;
+                p.preserve_garage();
                 p.hero_loadouts.insert(selected.vehicle.into(),appearance.clone());
                 if value["make_default"].as_bool()==Some(true) { p.default_hero=hero.into(); }
                 p.cosmetics_revision = p.cosmetics_revision.saturating_add(1);

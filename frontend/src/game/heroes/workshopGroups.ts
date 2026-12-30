@@ -51,12 +51,22 @@ const collections: Record<string, string[]> = {
   Sailing: ["Marina", "Sail & paddle"], Kayaks: ["Marina", "Sail & paddle"], Yachts: ["Marina", "Cruising"],
   "Large ships": ["Ocean giants", "Cruising"], Naval: ["Naval fleet"],
 };
+
+// These are optional body kits on installed trials. Keep the original class,
+// vehicle ID and family grouping, and leave reference-only previews unmarked.
+function patrolTerms(item: VehicleEntry) {
+  if (item.access !== "trial") return "";
+  if (item.id === "review-camry-xv70-hybrid") return "Police city patrol sedan";
+  if (item.id === "review-fortuner-sigma4") return "Police patrol SUV";
+  return "";
+}
+
 function tags(item: VehicleEntry, mode: GroupMode): string[] {
   const details = road[favoriteVehicleId(item)];
   if (mode === "Collection" && workshopMetadata.has(item.id)) return ["City services"];
   if(item.id.startsWith("review-")){
     if(mode==="Make")return [roadMetadata.get(item.id)?.make ?? item.name.split(" ")[0]];
-    if(mode==="Collection")return ["Normalized fleet", ...(details?.slice(1) ?? [])];
+    if(mode==="Collection")return ["Normalized fleet", ...(details?.slice(1) ?? []), ...(patrolTerms(item) ? ["Emergency response"] : [])];
   }
   switch (mode) {
     case "Class": return [classNameFor(item)];
@@ -77,7 +87,8 @@ function workshopTerms(item: VehicleEntry) {
   const cached = searchIndex.get(item);
   if (cached) return cached;
   const make = family(item) === "cars" ? tags(item, "Make") : [];
-  const labels = indexTerms(classNameFor(item), fleetFamilyLabel(item.id) ?? "", buildLabel(item.id) ?? "", ...make, ...tags(item, "Collection"));
+  const labels = indexTerms(classNameFor(item), fleetFamilyLabel(item.id) ?? "", buildLabel(item.id) ?? "",
+    patrolTerms(item), ...make, ...tags(item, "Collection"));
   const terms = item.terms + " " + labels;
   searchIndex.set(item, terms);
   return terms;

@@ -116,6 +116,24 @@ test('vehicle browsing keeps cached references until the matching model is visib
     const key=code=>act(async()=>document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown',{code,bubbles:true,cancelable:true})));
     const control=action=>act(async()=>routeMenuAction(action));
     const reference=()=>document.querySelector('[data-vehicle-reference]');
+    const session = social.getState().view;
+    const garage = async (titles, developer=false) => act(async()=>social.setState({view:{
+      ...session,permissions:{game_master:developer},profile:{...session.profile,progression:{
+        ...session.profile.progression,garage_vehicles:titles,owned:['supra'],hero_loadouts:{camaro:{}}
+      }}
+    }}));
+    const vehicles = () => [...document.querySelectorAll('.vehicle-strip [data-hero]')].map(card=>card.dataset.hero);
+    await garage(['brz','ae86']);
+    assert.deepEqual(vehicles(),['brz','ae86']);
+    assert.equal(document.querySelector('[id="hero-workshop-role-tab-concepts"]'),null);
+    await click('[data-hero="ae86"]');
+    await garage(['brz']);
+    assert.deepEqual(vehicles(),['brz']);
+    assert.equal(reference()?.dataset.vehicleReference,'brz','a stale selection cannot show an unowned car');
+    await garage(['brz'],true);
+    assert.ok(vehicles().includes('camaro'),'developers can review the full fleet');
+    await click('[data-hero="brz"]');
+    await act(async()=>social.setState({view:session}));
     assert.equal(characterLoads,0,'Vehicle entry does not load character or wardrobe controls');
     assert.equal(reference().dataset.vehicleReference,'brz','the selected car is recognizable before its model loads');
     assert.match(reference().textContent,/Reference preview/);

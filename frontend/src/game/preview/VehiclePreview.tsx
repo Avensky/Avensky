@@ -1,7 +1,7 @@
 import {GARAGE_FLOOR_BOUNDS} from "./garageServiceLayout";
 import { detailZoom, type vehicleDetailViews } from "./vehicleDetailViews";
 import { PORTRAIT_FOV, wardrobeEyeLine, wardrobePortraitDistance } from "./portraitFraming";
-import { inspectionNear, vehicleEye, vehicleAimHeight, vehicleLens, vehiclePanelShift, vehicleFocusY, bayFrame, copyGarageView, createBayOpening, showroomZoom, type ShowroomBounds } from "./workshopFraming";
+import { inspectionNear, vehicleEye, vehicleAimHeight, vehicleOpening, bayFrame, copyGarageView, showroomZoom } from "./workshopFraming";
 import { useUIStore, type MenuScreen } from "../../store/menus/uiStore";
 import { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { MathUtils, Matrix4, Quaternion, Spherical, Vector2, Vector3, type Group, type Object3D, type PerspectiveCamera as ThreePerspectiveCamera } from "three";
@@ -33,7 +33,7 @@ import { isMirrorMakeupEmote } from "../characters/mirrorCheck";
 import type { CharacterChoice } from "../characters/characterCatalog";
 import { CHARACTER_ZOOM_MAX, CHARACTER_ZOOM_MIN, failCockpitPreview, useCharacterPreviewStore } from "../characters/characterPreviewStore";
 import { HEROES, useAlphaStore } from "../../store/alpha/alphaStore";
-import { PREVIEW_ZOOM_LEVELS, usePreviewZoom } from "./previewZoomStore";
+import { connectVehicleZoom, PREVIEW_ZOOM_LEVELS, usePreviewZoom } from "./previewZoomStore";
 import { PreviewLoadingStatus } from "./PreviewLoadingSeal";
 import { isCompactPreview } from "./previewBudget";
 import { garageCamera, useGarageDrive } from "./garageDriveStore";
@@ -87,7 +87,6 @@ function createPreviewAim() {
     itemKey: "", itemCenter: new Vector3(), itemDistance: 1,
     anchors: new Map<string, Object3D>(), cameraMin: new Vector3(), cameraMax: new Vector3(),
     renderedVehicle: undefined as string | undefined, renderedView: "", drivingSetShot: undefined as string | undefined, inStation: false, held: false,
-    bayOpening: createBayOpening(),
     renderedInspectionRevision: null as number | null,
     heldPosition: new Vector3(), heldTarget: new Vector3(), heldOffset: new Vector2(), heldFov: 0, heldNear: 0,
     initializedCamera: null as ThreePerspectiveCamera | null,
@@ -122,6 +121,7 @@ export function VehiclePreview({
   const browsing = workshop && !wardrobeOpen && !garageOpen;
   const catalogLeft = useVehicleBrowsePreview(s=>s.catalogLeft && !s.customizing);
   const fullInspection = useVehicleBrowsePreview(s => browsing && s.inspecting && !s.customizing);
+  const customizing = useVehicleBrowsePreview(s => browsing && s.customizing);
   const inspectionView = useVehicleBrowsePreview(s=>fullInspection ? s.inspectionView : "Exterior");
   const garageView = useGarageDrive(s => garageOpen && !wardrobeOpen ? garageCamera(s) : "Showroom");
   const detail = useVehicleStudioStore(s => garageOpen && !wardrobeOpen && garageView === "Showroom" ? s.detail : null);
@@ -210,6 +210,10 @@ export function VehiclePreview({
   if (cameraAim.current === null) cameraAim.current = createPreviewAim();
   if (fittingOrbit.current === null) fittingOrbit.current = { yaw: 0, pitch: 0, sphere: new Spherical() };
   const exteriorInspection = workshop && !wardrobeOpen && !stationActive && garageView === "Showroom";
+  const surface = useThree(s => s.events.connected);
+  useEffect(() => {
+    if (surface && exteriorInspection && !panelsHidden && stageReady) return connectVehicleZoom(surface);
+  }, [surface, exteriorInspection, panelsHidden, stageReady]);
   const detailActive = Boolean(detail && exteriorInspection && stageReady && detailedVehicle === vehicleId);
   const fittingOrbitEnabled = wardrobeOpen && !insideCar || exteriorInspection && inspectionView==="Exterior";
   const orbitIdle = useRef<ReturnType<typeof createGarageOrbitIdle> | null>(null);
@@ -293,7 +297,7 @@ export function VehiclePreview({
     ? Math.max(52, verticalFov(95))
     : driverStage && aspect >= 1 ? Math.max(33, verticalFov(75)) : Math.max(60, verticalFov(75));
   const cameraPosition = driverStage ? DRIVER_STAGE_CAMERA : STANDARD_STAGE_CAMERA;
-  useLayoutEffect(() => { requestFrame(); }, [width, height, driverStage, heroLayout, sandboxPicker, wardrobeOpen, characterOnly, workshop, zoom, reducedMotion, requestFrame, garageView, garageTab, vehicleId, fleetVehicle, fleetPhase, fullInspection, catalogLeft, inspectionView, detailedVehicle, settledVehicle, stationActive, insideCar, panelsHidden]);
+  useLayoutEffect(() => { requestFrame(); }, [width, height, driverStage, heroLayout, sandboxPicker, wardrobeOpen, characterOnly, workshop, zoom, reducedMotion, requestFrame, garageView, garageTab, vehicleId, fleetVehicle, fleetPhase, fullInspection, customizing, catalogLeft, inspectionView, detailedVehicle, settledVehicle, stationActive, insideCar, panelsHidden]);
   useLayoutEffect(() => useCharacterPreviewStore.subscribe(() => requestFrame()), [requestFrame]);
   useFrame(({ frameloop, invalidate, scene }, delta) => {
     // Keep one actor parent for cockpit motion and cancel that transform in
@@ -311,9 +315,7 @@ export function VehiclePreview({
     const wardrobe = wardrobeOpen ? useCharacterPreviewStore.getState() : null;
     const emotesInGarage = Boolean(wardrobe && !characterOnly &&
       (import.meta.env.DEV || import.meta.env.MODE === "staging"));
-    const measured = workshop && !closeShot && !panelsHidden ? useCharacterPreviewStore.getState().viewport : null;
-    const area = browsing ? null : exteriorInspection && !panelsHidden && !detailActive
-      ? aim.bayOpening(measured,width,height,browsing && !fullInspection) : measured;
+    const area = workshop && !browsing && !closeShot && !panelsHidden ? useCharacterPreviewStore.getState().viewport : null;
     const viewKey = wardrobe ? `wardrobe:${wardrobe.camera}:${wardrobe.focusRevision}:${insideCar}:${characterOnly}` : `garage:${garageView}:${inspectionView}`;
     const firstFrame = aim.initializedCamera !== camera;
     const viewChanged = aim.renderedView !== viewKey;
@@ -450,26 +452,11 @@ export function VehiclePreview({
         position.copy(target).add(offset);
       }
     }
-    // The Vehicle station has one camera, independent of model and loading state.
-    if (browsing) {
+    if (exteriorInspection) {
       position.set(...vehicleEye).add(bayCenter);
       target.copy(bayCenter).setY(vehicleAimHeight);
-      lensFov = vehicleLens(width,height);
-    } else if (exteriorInspection) {
-      position.add(bayCenter);
-      target.add(bayCenter);
-      target.y = bayFrame.centerY;
     }
-    if (area?.width && area.height && !wardrobeOpen && garageView === "Showroom" && !stationActive && (exteriorInspection || stageReady)) {
-      const bounds = exteriorInspection ? bayFrame : findPreviewAnchor(aim.anchors, turntable, "selection-vehicle-glb")?.userData.showroomBounds as ShowroomBounds | undefined;
-      if (bounds && bounds.radius > 0) {
-        target.y = bounds.centerY;
-        const depth = position.distanceTo(target);
-        const elevation = Math.asin(MathUtils.clamp((position.y - target.y) / depth, -1, 1));
-        const fit = showroomZoom(bounds, depth, elevation, fov, height, area.width, area.height);
-        lensZoom *= Math.min(1, fit);
-      }
-    }
+    let detailShot = false;
     if (detailActive && detail && !aim.held) {
       const subject = findPreviewAnchor(aim.anchors, turntable, "selection-vehicle-glb");
       const views = subject?.userData.details as ReturnType<typeof vehicleDetailViews> | undefined;
@@ -478,6 +465,7 @@ export function VehiclePreview({
         subject.localToWorld(target.copy(shot.at));
         subject.localToWorld(position.copy(shot.eye));
         lensZoom = zoom * detailZoom(shot, fov, height, area?.width || width, area?.height || height);
+        detailShot = true;
       }
     }
     let inspectionCut=false;
@@ -547,11 +535,15 @@ export function VehiclePreview({
       }
     }
     const garageOffset = workshop && !wardrobeOpen && !closeShot && garageTab !== "abilities" ? .07 : 0;
-    // Keep the same projection for every model, including while loading.
-    const panelShift=fullInspection ? 0 : vehiclePanelShift(width,height,catalogLeft);
-    const offsetX = panelsHidden ? 0 : browsing ? panelShift : area?.width ? width / 2 - (area.left + area.width / 2)
+    // Give inspection the full bay. In the studio, follow the active tab's
+    // viewport, which can change without a canvas resize.
+    const wholeCar = exteriorInspection && !inspectionCut && !detailShot && !aim.held;
+    const bayView = panelsHidden ? "hidden" : fullInspection ? "inspect" : customizing ? "customizer"
+      : browsing ? "catalog" : "studio";
+    const opening = wholeCar ? vehicleOpening(width, height, bayView, catalogLeft, area) : area;
+    const offsetX = panelsHidden ? 0 : opening?.width ? width / 2 - (opening.left + opening.width / 2)
       : aim.held ? aim.heldOffset.x * width : width * (sandboxPicker ? .15 : garageOffset);
-    const offsetY = portraitShift + (panelsHidden || inspectionCut ? 0 : browsing ? height / 2 - vehicleFocusY(width,height,fullInspection) : area?.height ? height / 2 - (area.top + area.height / 2)
+    const offsetY = portraitShift + (panelsHidden || inspectionCut ? 0 : opening?.height ? height / 2 - (opening.top + opening.height / 2)
       : aim.held ? aim.heldOffset.y * height : wardrobeOpen ? height * .055 : heroLayout && aspect < 1 ? -height * .04 : 0);
     aim.initializedCamera = camera;
     const drivingSetCut = drivingSetShot && drivingSetShot !== aim.drivingSetShot;
@@ -572,9 +564,19 @@ export function VehiclePreview({
     const cameraFov = aim.held ? aim.heldFov : lensFov;
     // Use the actual blended eye, including the arc around the left rack.
     // Lens zoom and framing remain independent of the selected vehicle.
-    const orbitingBay = fullInspection && exteriorInspection && orbiting && !detailActive;
-    const cameraNear = aim.held ? aim.heldNear : orbitingBay
-      ? inspectionNear(lensNear, camera.position.distanceTo(pivot)) : lensNear;
+    if (wholeCar && opening) {
+      const range = position.distanceTo(target);
+      const elevation = Math.asin(MathUtils.clamp((position.y - target.y) / range, -1, 1));
+      lensZoom *= showroomZoom(bayFrame, range, elevation, cameraFov, height, opening.width, opening.height, vehicleAimHeight - bayFrame.centerY);
+    }
+    // The pivot leaves the bay center on the way to a detail shot. Measure
+    // depth along the current view so the near plane cannot cut the car.
+    let cameraNear = aim.held ? aim.heldNear : lensNear;
+    if (!aim.held && exteriorInspection && !inspectionCut) {
+      const toEye = aim.eye.subVectors(camera.position, bayCenter);
+      toEye.y -= vehicleAimHeight;
+      cameraNear = inspectionNear(lensNear, toEye.dot(aim.nextEye.setFromMatrixColumn(lookAt, 2)));
+    }
     const reframing = Math.abs(currentX - offsetX) > .01 || Math.abs(currentY - offsetY) > .01
       || Math.abs(camera.zoom - lensZoom) > .0001 || Math.abs(camera.fov - cameraFov) > .01;
     const resize = camera.view?.fullWidth !== width || camera.view?.fullHeight !== height;

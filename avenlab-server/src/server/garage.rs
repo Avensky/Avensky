@@ -2,6 +2,70 @@ use super::*;
 use crate::social::garage::{GarageLayout, SavedGarage};
 
 impl Server {
+    /// Unlock a kit for one chassis on the selected career. Installation and
+    /// previews never spend AVB. The operations lock also serializes job payouts.
+    pub(super) async fn buy_garage_suspension(
+        &self,
+        player: &str,
+        value: &Value,
+    ) -> Result<Value, String> {
+        let owner = self.actor(player).await?;
+        let slot = value["character_slot_id"].as_str().ok_or("Choose a saved character.")?;
+        let vehicle = value["vehicle"].as_str().ok_or("Choose a vehicle.")?;
+        let kit = value["kit"].as_str().ok_or("Choose a suspension kit.")?;
+        let revision = value["garage_revision"].as_u64().ok_or("Refresh your garage before buying.")?;
+        let mut data = self.data.lock().await;
+        let profile = data.profile(&owner)?;
+        if !self.player_accounts_enabled() || profile.account.is_none()
+            || profile.active_character.as_deref() != Some(slot) || !profile.characters.contains_key(slot)
+        {
+            return Err("Select this character on your registered account first.".into());
+        }
+        if self.staff.permissions(profile).game_master {
+            return Err("Game masters can test suspension without spending AVB.".into());
+        }
+        let p = &profile.progression;
+        if !p.garage_vehicles().contains(vehicle) {
+            return Err("Earn this vehicle before buying suspension.".into());
+        }
+        let fit = crate::vehicle_setup::config_for_vehicle(vehicle)
+            .and_then(|config| config.suspension_fit)
+            .ok_or("This vehicle does not support suspension kits.")?;
+        let price = match kit {
+            "springs" => 450,
+            "air" => 2200,
+            "hydraulic" if fit.hydraulics.is_some() => 3600,
+            _ => return Err("Choose a supported suspension kit.".into()),
+        };
+        if value["confirm"].as_bool() != Some(true) || value["price"].as_u64() != Some(price) {
+            return Err(format!("Confirm the {price} AVB suspension purchase."));
+        }
+        let receipt = |p: &crate::alpha::progression::Progression, charged: u64| json!({
+            "character_slot_id": slot, "vehicle": vehicle, "kit": kit,
+            "charged": charged, "cash": p.cash, "garage_revision": p.garage_revision,
+            "garage_suspension": p.garage_suspension
+        });
+        // A retry after a dropped reply can recover ownership even if another
+        // transaction has since changed the balance or the garage revision.
+        if p.garage_suspension.get(vehicle).is_some_and(|kits| kits.contains(kit)) {
+            return Ok(receipt(p, 0));
+        }
+        if revision != p.garage_revision {
+            return Err("Your garage changed. Review this purchase again.".into());
+        }
+        let cash = p.cash.checked_sub(price).ok_or_else(|| format!("This kit costs {price} AVB."))?;
+        let next = revision.checked_add(1).ok_or("Garage revision limit reached.")?;
+        let previous = data.clone();
+        let p = &mut data.profiles.get_mut(&owner).ok_or("Profile unavailable.")?.progression;
+        p.garage_suspension.entry(vehicle.into()).or_default().insert(kit.into());
+        p.cash = cash;
+        p.garage_revision = next;
+        let result = receipt(p, price);
+        drop(data);
+        self.commit(previous).await?;
+        Ok(result)
+    }
+
     /// Preview is private to the account. Only its active character may
     /// move. The selected title survives a cold start without a parked car.
     pub(super) async fn personal_residence(

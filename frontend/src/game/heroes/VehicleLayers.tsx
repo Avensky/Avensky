@@ -1,19 +1,21 @@
 import { useLayoutEffect, useRef } from "react";
 import type { VehicleFilter } from "../alpha/vehicleDirectory";
-import { entries } from "./workshopCatalog";
+import { entries as allEntries } from "./workshopCatalog";
 import { workshopResults, type CatalogPosition } from "./workshopGroups";
 import { VehicleSilhouette } from "./VehicleSilhouette";
 
 const types = [
   ["cars", "Road"], ["trucks", "Utility"], ["air", "Air"], ["sea", "Water"],
 ] as const;
-export function VehicleLayers({ category, position, favorites, onStep, close }: {
+export function VehicleLayers({ catalog, category, position, favorites, onStep, close }: {
+  catalog?: typeof allEntries;
   category: VehicleFilter;
   position: CatalogPosition;
   favorites: readonly string[];
   onStep: (type: VehicleFilter, next: CatalogPosition, open?:boolean) => void;
   close: () => void;
 }) {
+  const entries = catalog ?? allEntries;
   const panel = useRef<HTMLDivElement>(null);
   const type = types.find(([key]) => key === category)?.[1];
   const { vehicleClass, group, mode } = position;
@@ -56,7 +58,7 @@ export function VehicleLayers({ category, position, favorites, onStep, close }: 
       <div data-controller-row><button type="button" data-layer-option="all" onClick={()=>{
         onStep(category,scope);
       }}><span>↳</span><span>Show all models</span><span>{all}</span></button></div>
-      {options.map(({value,label,count,example})=><div key={value} data-controller-row>
+      {options.filter(option=>!catalog||option.count).map(({value,label,count,example})=><div key={value} data-controller-row>
         <button type="button" data-layer-option={value} disabled={!count} aria-pressed={selected===value}
           onClick={()=>{
             if(!type && value==="ground")onStep("all",{...base,ground:true},true);

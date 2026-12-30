@@ -145,6 +145,9 @@ export type Progression = {
   matches: number;
   credits: number;
   cash?: number;
+  garage_vehicles?: string[];
+  garage_revision?: number;
+  garage_suspension?: Record<string, string[]>;
   hauling?: import("../../game/hub/jobsModel").HaulCareer;
   driving_jobs?: import("../../game/hub/careerJobsModel").DrivingCareer;
   rookie_cup_title?: { heat_id: string; vehicle_id: string; issued_at: number; lap_ms: number; avb: number };

@@ -51,7 +51,8 @@ import { VehicleBrowser } from "./VehicleBrowser";
 import { buildLabel, fleetFamilyLabel } from "../../vehicles/fleetFamilies";
 import {canDriveGarageHero,driveGarageHero} from "../preview/driveGarageHero";
 import { favoriteVehicleId, workshopResults } from "./workshopGroups";
-import { entries, workshopBuilds, WORKSHOP_TABS, initialCatalogPosition, hasFleetTrial, vehicleEntry } from "./workshopCatalog";
+import { garageCatalog, garageVehicles } from "./garageAccess";
+import { entries as allEntries, workshopBuilds, WORKSHOP_TABS, initialCatalogPosition, hasFleetTrial, vehicleEntry } from "./workshopCatalog";
 import { FleetPortrait } from "./FleetProfile";
 import {HoldMainButton} from "./HoldMainButton";
 import {SelectionFooter} from "../alpha/SelectionChrome";
@@ -148,6 +149,11 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const skins=useSocialStore(s=>s.view?.alpha?.skins);
  const owned=useSocialStore(s=>s.view?.profile.progression?.owned??NO_OWNED_SKINS);
  const stationEntry=entry==="vehicle";
+ const titles=useSocialStore(s=>stationEntry&&!reviewHero?garageVehicles(s):undefined);
+ const personal=useMemo(()=>titles?garageCatalog(allEntries,titles):null,[titles]);
+ const entries=personal??allEntries;
+ const garageTabs=useMemo(()=>!personal?WORKSHOP_TABS:WORKSHOP_TABS.filter(tab=>tab.id==="all"||
+   (tab.id!=="concepts"&&workshopResults(personal,tab.id as VehicleFilter,initialCatalogPosition(null,"all",personal)).results.length>0)),[personal]);
  // A disconnected review can suggest a catalog selection, never a launch or main car change.
  const audit=!!reviewHero&&typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("camera-audit")==="1";
  const [requested]=useState(()=>stationEntry&&!reviewHero&&typeof window!=="undefined"
@@ -159,7 +165,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   window.history.replaceState(window.history.state,"",url);
  },[requested]);
  const [chosen,setHero]=useState<string|null>(reviewHero??requested?.hero?.id??null);
- const hero=chosen??mainDefinition?.id??(stationEntry?HEROES[0]?.id:null)??null;
+ const requestedHero=chosen??mainDefinition?.id??(stationEntry?HEROES[0]?.id:null)??null;
+ const hero=personal&&!personal.some(item=>item.id===requestedHero)?personal.find(item=>item.hero)?.id??null:requestedHero;
  const [page,setPage]=useState<WorkshopPage>(()=>entry==="wardrobe"||entry==="character"?"character":"heroes");
  const [selectedCharacterTab,setCharacterTab]=useState<CharacterTab>(wardrobeEntry?"appearance":"attributes");
  const characterTab:CharacterTab=visibleCharacterTabs.some(tab=>tab.id===selectedCharacterTab)
@@ -198,28 +205,30 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  };
  const editing=page==="garage";
  const characterOpen=page==="character";
- const [role,setRoleState]=useState<WorkshopFilter>("all");
+ const [selectedRole,setRoleState]=useState<WorkshopFilter>("all");
+ const role=garageTabs.some(tab=>tab.id===selectedRole)?selectedRole:"all";
  const catalogFirst=useVehicleBrowsePreview(s=>s.catalogLeft);
- const [fleetChoice,setFleetChoice]=useState<StagingTestVehicle|undefined>(() => {
+ const [requestedFleet,setFleetChoice]=useState<StagingTestVehicle|undefined>(() => {
    if (!reviewHero || !reviewTrial) return requested?.craft;
    const entry = vehicleEntry(reviewTrial);
    // Direct staging reviews can open released display trucks too. Their
    // reference-only status still blocks the drive action and account edits.
    if (hasFleetTrial(reviewTrial) || (reviewTrial.startsWith("review-") && entry?.access === "preview")) return entry?.craft;
  });
+ const fleetChoice=!personal||personal.some(item=>item.id===requestedFleet?.id)?requestedFleet:undefined;
  const [launching,setLaunching]=useState(false);
  const [launchError,setLaunchError]=useState("");
  const launchPending=useRef(false);
  // Wait for the profile's main car before fixing the initial roster page.
  // After the first interaction, keep the player's own position and filters.
  const [position,setCatalogPosition]=useState<ReturnType<typeof initialCatalogPosition>>();
- const catalogPosition=useMemo(()=>position??initialCatalogPosition(fleetChoice?.id??hero),[position,fleetChoice,hero]);
+ const catalogPosition=useMemo(()=>position??initialCatalogPosition(fleetChoice?.id??hero,"all",entries),[position,fleetChoice,hero,entries]);
  const trial=page==="heroes"&&role!=="concepts"?fleetChoice:undefined;
  const trialWorld=useSocialStore(s=>garageTrialWorld(s.view,trial?.id));
  const trialBottle = useCabinLayout(s => !!trial && s[trial.id] === "bottle");
  const referenceOnly=Boolean(trial&&(!hasFleetTrial(trial.id)||(!trialWorld&&workshopMetadata.has(trial.id))));
  const selectedEntry=vehicleEntry(trial?.id??hero);
- const builds=workshopBuilds(selectedEntry?.id);
+ const builds=workshopBuilds(selectedEntry?.id,entries);
  const favoriteId=selectedEntry&&favoriteVehicleId(selectedEntry);
  const favorite=usePreferencesStore(s=>!!favoriteId&&s.favoriteVehicles.includes(favoriteId));
  const heroDrive=useSocialStore(s=>canDriveGarageHero(hero,s.view));
@@ -262,7 +271,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
   setRoleState(next);
   if(next!=="concepts"){
-   setCatalogPosition(initialCatalogPosition(next==="all"?hero:trial?.id??hero,next));
+   setCatalogPosition(initialCatalogPosition(next==="all"?hero:trial?.id??hero,next,entries));
    if(next==="all")setFleetChoice(undefined);
   }
  };
@@ -356,7 +365,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const queue=useMemo(()=>new HeroSaveQueue(async job=>{
   const session=useSocialStore.getState();
   if(!owner||session.view?.profile.id!==owner||selectCharacterSlot(session)!==characterSlot)throw Error("Connect with your player profile to save.");
-  return requestSocial("hero_loadout_save",{hero:job.hero,appearance:job.appearance,make_default:job.makeDefault});
+  return requestSocial("hero_loadout_save",{hero:job.hero,appearance:job.appearance,make_default:job.makeDefault,...(characterSlot?{character_slot_id:characterSlot}:{})});
  },(job,result)=>{
   const session=useSocialStore.getState();
   if(!owner||session.view?.profile.id!==owner||selectCharacterSlot(session)!==characterSlot||useHeroLoadouts.getState().ownerId!==owner)return;
@@ -437,7 +446,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  };
  const chooseEntry=(item:VehicleEntry)=>{
   if(item.craft){setFleetChoice(item.craft);setLaunchError("");}
-  else if(stationEntry || workshopBuilds(item.id).length > 1)preview(item.id);
+  else if(stationEntry || workshopBuilds(item.id,entries).length > 1)preview(item.id);
   else openHero(item.id);
  };
  const selectBuild=(id:string)=>{
@@ -450,7 +459,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   selectView("Exterior");
   const {results}=workshopResults(entries,role,catalogPosition,id,usePreferencesStore.getState().favoriteVehicles);
   const anchor=results.findIndex(item=>item.id===id);
-  setCatalogPosition(anchor<0?initialCatalogPosition(id,role):{...catalogPosition,anchor});
+  setCatalogPosition(anchor<0?initialCatalogPosition(id,role,entries):{...catalogPosition,anchor});
  };
  const familyBuilds=selectedEntry && builds.length>1 && <div className="family-builds">
   <div className="panel-color-title">{fleetFamilyLabel(selectedEntry.id)??selectedEntry.name} · Complete builds</div>
@@ -600,8 +609,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
    setStudioTab(workshopTabs[(index+direction+workshopTabs.length)%workshopTabs.length].id);
    return;
   }
-  const index=WORKSHOP_TABS.findIndex(item=>item.id===role);
-  setRole(WORKSHOP_TABS[(index+direction+WORKSHOP_TABS.length)%WORKSHOP_TABS.length].id as WorkshopFilter);
+  const index=garageTabs.findIndex(item=>item.id===role);
+  setRole(garageTabs[(index+direction+garageTabs.length)%garageTabs.length].id as WorkshopFilter);
  }});
  const unlocked=(skins??[]).filter(skin=>owned.includes(skin.id));
  const paintPresets=marine?HULL_PAINT_PRESETS:[...VEHICLE_PAINT_PRESETS,{label:`${UI_THEMES[theme].label} accent`,color:UI_THEMES[theme]["scene-tint"]}];
@@ -678,7 +687,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
         panelId="vehicle-studio-tab-panel"
         tabs={workshopTabs.map(item=>({...item,icon:<VehicleStudioTabIcon tab={item.id}/>}))}
       />
-    : <SceneTabHeader station={Boolean(entry)} title={stationEntry?"Vehicles":"HEROES"} compact character={customizationHeader} backAction={{onClick:back}} tabs={WORKSHOP_TABS} activeTab={role}
+    : <SceneTabHeader station={Boolean(entry)} title={personal?"My garage":stationEntry?"Vehicles":"HEROES"} compact character={customizationHeader} backAction={{onClick:back}} tabs={garageTabs} activeTab={role}
         tablistClassName="hero-pick-tabs" onTabChange={next=>setRole(next as WorkshopFilter)}
         idPrefix="hero-workshop-role" panelId="hero-workshop-role-panel"/>}
   <div className="hero-selection-stage hero-workshop-body">
@@ -765,15 +774,15 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
     </div>
     {customizing&&trial&&<aside className="fleet-customizer" key={trial.id} aria-label="Customize vehicle">
       <h3>Customize</h3>
-      {familyBuilds&&<details className="work-print" name="trial-finish">
+      {familyBuilds&&!finishAvailable&&<details className="work-print" name="trial-finish">
        <summary>Body kits</summary><div className="look-menu">{familyBuilds}</div>
       </details>}
       {canFitTrial&&<button type="button" className="menu-control" onClick={()=>setTrialShop("setup")}>Tires &amp; suspension</button>}
       {artAvailable && <WorkPrintControls id={trial.id}/>}
-      {finishAvailable&&<TrialPaint id={trial.id} builds={builds}/>}
+      {finishAvailable&&<TrialPaint id={trial.id} builds={builds} familyBuilds={familyBuilds}/>}
       {!trialWorld?.regional_garage_fleet&&hasCargoFit(trial.id)&&owner&&!referenceOnly&&<NitrousKit key={trial.id} id={trial.id} trial/>}
     </aside>}
-    {!inspecting&&<VehicleBrowser key={role} category={role} looks={reviewHero?reviewLooks:activeSave?.drafts} onLayer={(category,next,open)=>{
+    {!inspecting&&<VehicleBrowser key={role} catalog={personal??undefined} category={role} looks={reviewHero?reviewLooks:activeSave?.drafts} onLayer={(category,next,open)=>{
       if(category!==role)setRole(category);
       setCatalogPosition({...next,layerOpen:open});
      }} catalogFirst={catalogFirst} onSwap={()=>useVehicleBrowsePreview.setState({catalogLeft:!catalogFirst})} position={catalogPosition} onPosition={setCatalogPosition} selected={trial?.id??hero} main={main}
