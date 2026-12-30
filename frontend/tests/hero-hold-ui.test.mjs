@@ -221,13 +221,18 @@ test('shared portrait selection opens settings; only a complete X hold sets main
   assert.equal(content.hidden,true);
   await act(async()=>toggle.click());
   assert.equal(content.hidden,false);
-  for(const [id,view] of [['color',null],['finish','finish'],['glass','glass'],['interior','glass'],['panels','body'],['lights','nose'],['portrait',null]]){
+  for(const [id,view] of [['color',null],['glass','glass'],['interior','glass'],['panels','body'],['lights','nose'],['portrait',null]]){
    await chooseLook(id);
    assert.equal(document.querySelector('.look-menu').dataset.editor,id);
    assert.equal(shot(),view);
    if(id==='color'){
     await act(async()=>document.querySelector('.look-tools [role=button]').click());
     assert.equal(shot(),'paint');
+    await chooseLook('finish');
+    assert.equal(document.querySelector('.look-menu').dataset.editor,'finish');
+    assert.equal(shot(),'finish');
+    await leaveLook();
+    assert.equal(document.activeElement.dataset.look,'finish');
    }
    if(id==='interior'){
     await act(async()=>document.querySelector('.look-options .look-link').click());
@@ -274,9 +279,9 @@ test('shared portrait selection opens settings; only a complete X hold sets main
   assert.equal(cache.getState().draft.appearance.body,'factory');
   await chooseLook('color');await red();await commitLook();await leaveLook();
   assert.equal(cache.getState().draft.appearance.body,'#be1732');
-  await chooseLook('finish');
+  await chooseLook('color');await chooseLook('finish');
   await act(async()=>document.querySelector('[data-finish="matte"]').click());
-  await commitLook();await leaveLook();
+  await commitLook();await leaveLook();await leaveLook();
   await chooseLook('restore');
   assert.equal(cache.getState().draft.appearance.body,'factory');
   await chooseTab('performance');

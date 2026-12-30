@@ -44,7 +44,7 @@ test('BRZ Coast body kits preview, inspect, save and restore without selecting a
     const saved = {body:'#1456d9', spoiler:'sport', frontBumper:'track'};
     const progression = {default_hero:'brz', hero_loadouts:{brz:saved}, owned:['factory','lagoon'], tier:'BRONZE',
       prestige:0, level:1, xp:0, required_xp:100, credits:0};
-    useSocialStore.setState({view:{profile:{id:'alice',name:'Alice',progression},alpha:{skins:[{id:'lagoon',name:'Lagoon',color:'#008080'},{id:'locked',name:'Locked',color:'#505050'}]},worlds:[{id:'local',staging_marina:true}]}});
+    useSocialStore.setState({view:{profile:{id:'alice',name:'Alice',progression},alpha:{skins:[{id:'lagoon',name:'Lagoon',color:'#008080'},{id:'locked',name:'Locked',color:'#505050',cost:10}]},worlds:[{id:'local',staging_marina:true}]}});
     const {useHeroLoadouts:cache} = await load('vehicles/cosmetics/heroLoadouts.ts');
     cache.getState().adopt('alice', 'brz', progression.hero_loadouts);
     const {useUIStore} = await load('store/menus/uiStore.ts');
@@ -132,14 +132,15 @@ test('BRZ Coast body kits preview, inspect, save and restore without selecting a
     assert.equal(studio.getState().parts['door-right'],false);
 
     await click('[data-look="color"]');
-    const collection = get('[aria-label="Unlocked hero skin"]');
-    assert.deepEqual([...collection.options].map(o=>o.value),['factory','lagoon']);
-    await act(async()=>{
-      collection.value='lagoon';
-      collection.dispatchEvent(new Event('change',{bubbles:true}));
-    });
+    assert.equal(get('[aria-label="Unlocked hero skin"]'),null);
+    await click('[data-look-back]');
+    await click('[data-look="kits"]');
+    assert.equal(get('[data-skin="locked"]').disabled,true);
+    await click('[data-skin="lagoon"]');
     assert.deepEqual(draft(),{...wide,skin:'lagoon',body:'#008080'});
     await click(discard);
+    await click('[data-look-back]');
+    await click('[data-look="color"]');
     for (const [id,label,color] of [['hood','Hood','Midnight'],['trunk','Trunk','Pearl white'],['parts','Wing','Torch red']]) {
       await click('[data-paint-target="'+id+'"]');
       await click('[aria-label="'+label+' color: '+color+'"]');

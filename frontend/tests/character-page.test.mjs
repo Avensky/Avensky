@@ -1386,6 +1386,74 @@ test('Wardrobe gives touch the footer space and restores hints for the active ke
   }
 });
 
+test('Rims and Tires share one draft, retain split axles and limit choices by vehicle', async () => {
+  const {close} = characterTestDom();
+  let vite, root;
+  try {
+    vite = await createServer({server:{middlewareMode:true,hmr:false,ws:false,watch:null},appType:'custom',logLevel:'error'});
+    const load = path => vite.ssrLoadModule('/src/' + path);
+    const {WheelAppearance} = await load('game/heroes/WheelAppearance.tsx');
+    const {FACTORY_APPEARANCE, heroAppearanceForSave} = await load('vehicles/cosmetics/heroLoadouts.ts');
+    const {createRoot} = await import('react-dom/client');
+    root = createRoot(document.getElementById('root'));
+    const original = {...FACTORY_APPEARANCE, body:'#abcdef', rimStyle:'wire', rimColor:'#efb748'};
+    let current = original;
+    const show = (section, vehicle='sierra', canSave=true) => act(async () => {
+      root.render(h(WheelAppearance, {key:vehicle+section, section, vehicle, current, canSave,
+        preview:patch => { current = {...current, ...patch}; }}));
+    });
+    const get = selector => document.querySelector(selector);
+    const tap = selector => act(async () => {
+      const element = get(selector);
+      assert.ok(element, selector);
+      for (const type of ['pointerdown', 'pointerup', 'click']) {
+        element.dispatchEvent(new window.PointerEvent(type, {bubbles:true,cancelable:true,pointerType:'touch',button:0}));
+      }
+    });
+    await show('tires');
+    assert.equal(get('select option:last-child').value, '120');
+    await tap('[data-wheel-axle="front"]');
+    assert.equal(get('select option:last-child').value, '125');
+    assert.equal(current, original, 'opening or switching axles cannot create a custom set');
+    await tap('[data-wheel-option="snow"]');
+    assert.equal(current.wheels.front.tread, 'snow');
+    assert.equal(current.wheels.rear.tread, 'donor');
+    assert.equal(current.wheels.rear.face, original.rimColor);
+    await show('tires');
+    await tap('[data-wheel-axle="both"]');
+    assert.equal(get('[data-wheel-part="tread"][aria-pressed=true]'), null);
+    await tap('[data-wheel-option="white"]');
+    await show('rims');
+    await tap('[data-wheel-axle="rear"]');
+    await tap('[data-wheel-option="ae86"]');
+    await show('rims');
+    await tap('[aria-label="Face: Cyan"]');
+    const {front, rear} = heroAppearanceForSave(current, 'sierra').wheels;
+    assert.deepEqual([front.tread, rear.tread], ['snow','donor']);
+    assert.deepEqual([front.wall, rear.wall], ['white','white']);
+    assert.deepEqual([front.rim, rear.rim], ['wire','ae86']);
+    assert.deepEqual([front.face, rear.face], ['#efb748','#19ceec']);
+    assert.equal(current.body, original.body);
+    const prior = current;
+    await show('rims','sierra',false);
+    await tap('[data-wheel-option="steel"]');
+    assert.equal(current, prior);
+    current = original;
+    await show('rims','enforcer');
+    assert.equal(get('select option:first-child').value, '95');
+    assert.equal(get('select option:last-child').value, '120');
+    await show('rims','supra-1998');
+    assert.ok(get('[data-rim-style="wire"]'));
+    assert.equal(get('[data-wheel-axle]'), null);
+    await show('tires','supra-1998');
+    assert.equal(get('#root').children.length, 0);
+  } finally {
+    if (root) await act(async () => root.unmount());
+    await vite?.close();
+    close();
+  }
+});
+
 test('spatial garage stations open the wardrobe and vehicle chooser, inspect their options and return', async t => {
   const {close} = characterTestDom();
   let vite, root;
@@ -1571,35 +1639,47 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         assert.equal(chosen(), 'camaro');
         assert.equal(loadouts.getState().defaultHero, 'brz', 'previewing a portrait preserves the equipped main');
         assert.equal(document.querySelector('.vehicle-studio'), null);
-        await act(async () => [...document.querySelectorAll('.hero-workshop-actions [type=button]')].find(item => item.textContent.includes('Customize')).click());
+        const customize = document.querySelector('[data-vehicle-customize]');
+        assert.equal(customize.textContent, 'Customize');
+        await act(async () => customize.click());
         assert.ok(document.querySelector('.look-grid'));
-        const wheelPanel = document.querySelector('[aria-label="Wheels & tires"]');
-        await act(async () => wheelPanel.querySelector('button').click());
-        const rimWidth = wheelPanel.querySelector('select[aria-label="Rim width"]');
+        const press = selector => act(async () => document.querySelector(selector).click());
+        const wheelAction = text => act(async () =>
+          [...document.querySelectorAll('.look-options [role=button]')].find(button => button.textContent === text).click());
+        const apply = () => press('.look-commit [role=button]:last-child');
+        const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 380)); });
+        assert.equal(document.querySelector('[aria-label="Wheels & tires"]'), null);
         const beforePaint = loadouts.getState().draft.appearance;
+        await press('[data-look="rims"]');
+        await wheelAction('Custom wheels');
+        const rimWidth = document.querySelector('select[aria-label="Rim width"]');
         rimWidth.focus();
         await controller('right');
         assert.equal(rimWidth.value, '105');
-        assert.equal(wheelPanel.querySelector('select[aria-label="Tire width"]').value, '100');
-        const tireWidth = wheelPanel.querySelector('select[aria-label="Tire width"]');
+        assert.equal(loadouts.getState().draft.appearance.wheels.rear.tireWidth, 100);
+        assert.ok(!loadouts.getState().loadouts.camaro?.wheels, 'width preview leaves saved wheels alone');
+        await apply();
+        await settle();
+        assert.equal(loadouts.getState().loadouts.camaro.wheels.front.rimWidth, 105);
+        await press('.look-back');
+        assert.equal(document.activeElement.dataset.look, 'rims');
+        await press('[data-look="tires"]');
+        await press('[data-wheel-axle="rear"]');
+        const tireWidth = document.querySelector('select[aria-label="Tire width"]');
         tireWidth.focus();
         await controller('left');
         assert.equal(tireWidth.value, '95');
-        assert.equal(rimWidth.value, '105');
-        assert.deepEqual(loadouts.getState().draft.appearance, beforePaint, 'wheel edits preserve stored paint');
-        const pressWheel = text => act(async () =>
-          [...wheelPanel.querySelectorAll('button')].find(button => button.textContent === text).click());
-        await pressWheel('Preview wheels on car');
-        assert.deepEqual(loadouts.getState().draft.appearance, beforePaint);
-        await pressWheel('Equip wheels');
-        await act(async () => { await new Promise(resolve => setTimeout(resolve, 380)); });
-        assert.equal(loadouts.getState().loadouts.camaro.wheels.front.rimWidth, 105);
+        assert.equal(loadouts.getState().draft.appearance.wheels.front.tireWidth, 100);
         assert.equal(loadouts.getState().draft.appearance.wheels.front.rimWidth, 105);
-        assert.equal(loadouts.getState().draft.appearance.wheels.rear.tireWidth, 95);
-        await pressWheel('Remove custom wheels');
-        await act(async () => { await new Promise(resolve => setTimeout(resolve, 380)); });
+        await apply();
+        await settle();
+        assert.equal(loadouts.getState().loadouts.camaro.wheels.rear.tireWidth, 95);
+        await wheelAction('Remove custom wheels');
+        await apply();
+        await settle();
         assert.equal(loadouts.getState().loadouts.camaro.wheels, null);
         assert.deepEqual(loadouts.getState().draft.appearance, beforePaint);
+        await press('.look-back');
         const wrapPanel = document.querySelector('[aria-label="Stripes & wraps"]');
         await act(async () => wrapPanel.querySelector('button').click());
         const pattern = wrapPanel.querySelector('select[aria-label="Wrap pattern"]');
@@ -1607,7 +1687,8 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         await controller('right');
         assert.equal(pattern.value, '1');
         assert.deepEqual(loadouts.getState().draft.appearance, beforePaint, 'vinyl stays in the garage');
-        await act(async()=>document.querySelector('[data-look="finish"]').click());
+        await press('[data-look="color"]');
+        await press('[data-look="finish"]');
         document.querySelector('input[aria-label="Metallic reflection strength"]').focus();
         await key('KeyE');
         assert.equal(document.activeElement.id, 'vehicle-studio-tab-performance', 'Q/E leaves an option field for primary sections');

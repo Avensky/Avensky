@@ -23,7 +23,7 @@ import { panelFit } from "../../vehicles/cosmetics/fleetPanelFits";
 import { useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { useGarageDrive } from "../preview/garageDriveStore";
 import { GameButton } from "../../components/GameButton";
-import { FACTORY_APPEARANCE, type HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
+import { FACTORY_APPEARANCE, normalizeHeroAppearance, type HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
 import { coastFinishes, coastFinishPatch, matchesCoastFinish } from "../../vehicles/cosmetics/coastFinishes";
 import { PAINT_FINISHES } from "../../vehicles/cosmetics/paintFinishes";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES, type WindowTone } from "../preview/windowTones";
@@ -35,16 +35,24 @@ import { factoryMatch, palettesFor } from "../../vehicles/cosmetics/factoryPaint
 import { PANELS } from "../../vehicles/cosmetics/panelPaint";
 import { PaintSwatches, Tick, VehiclePanelPaint } from "./VehiclePanelPaint";
 import sheet from "./appearanceGallery.webp";
+import partsSheet from "./vehicleParts.webp";
+import { WheelAppearance } from "./WheelAppearance";
+import { canFitWheels } from "./wheelStudio";
+import { supportsGarageRims } from "../../vehicles/cosmetics/garageRims";
+import { SavedBuilds, SkinCollection } from "./SavedBuilds";
 
-const sections = [
-  { id: "color", title: "Body paint", view: null },
-  { id: "finish", title: "Finish", view: "finish" },
-  { id: "glass", title: "Window tint", view: "glass" },
-  { id: "interior", title: "Interior", view: "glass" },
-  { id: "panels", title: "Bodywork", view: "body" },
-  { id: "lights", title: "Lights", view: "nose" },
-] as const satisfies readonly {id: string; title: string; view: VehicleDetail | null}[];
-type Section = typeof sections[number]["id"] | "kits" | "portrait" | "restore" | "trunk-accessories" | "plate";
+const categories = [
+  { id: "color", title: "Body paint", art: 0, view: null },
+  { id: "kits", title: "Body kits", art: 6, view: null },
+  { id: "rims", title: "Rims", art: 7, view: "wheel" },
+  { id: "tires", title: "Tires", art: 8, view: "wheel" },
+  { id: "glass", title: "Window tint", art: 2, view: "glass" },
+  { id: "interior", title: "Interior", art: 3, view: "glass" },
+  { id: "panels", title: "Bodywork", art: 4, view: "body" },
+  { id: "plate", title: "License plate", art: 9, view: "plate" },
+  { id: "lights", title: "Lights", art: 5, view: "nose" },
+] as const satisfies readonly {id: string; title: string; art: number; view: VehicleDetail | null}[];
+type Section = typeof categories[number]["id"] | "finish" | "portrait" | "restore" | "trunk-accessories";
 const trunkProps = [
   ["factory", "Empty (factory)"],
   ["blue-bottle", "nitrous bottle"],
@@ -89,6 +97,8 @@ type GalleryProps = Look & {
   tryLook: (next: HeroAppearance | null) => void;
   apply: (next: HeroAppearance) => void;
   canSave: boolean;
+  profile: string | null;
+  family: ReactNode;
   builds?: readonly PaintBuild[];
   skins: readonly { id: string; name: string; color: string }[];
   styles: ReactNode;
@@ -100,6 +110,10 @@ type GalleryProps = Look & {
 
 // These are category illustrations. The one live vehicle always supplies the actual preview.
 function Art({ index }: { index: number }) {
+  if (index >= 6) return <i aria-hidden="true" className="look-art parts-art" style={{
+    backgroundImage: 'url("' + partsSheet + '")',
+    backgroundPosition: (index%2 ? "99.5%" : ".5%") + " " + (index>=8 ? "99.5%" : ".5%")
+  }}/>;
   return <i aria-hidden="true" className="look-art" style={{
     backgroundImage: 'url("' + sheet + '")',
     backgroundPosition: (index%2 ? "99.5%" : ".5%") + " " + [".4%", "50%", "99.6%"][Math.floor(index/2)]
@@ -188,7 +202,7 @@ function CoastControls({ current, preview, canSave }: {
   </>;
 }
 
-export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, builds, skins, styles, panels, lights, portrait, cabin}: GalleryProps) {
+export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, profile, family, builds, skins, styles, panels, lights, portrait, cabin}: GalleryProps) {
   const layout = useCabinLayout(state => state[vehicle]);
   const bottleColor = useKits(s => s[vehicle]?.style.color);
   const cargo = hasCargoFit(vehicle);
@@ -196,13 +210,22 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const [page, setPage] = useState<Section | null>(null);
   const menu = useRef<HTMLDivElement>(null);
   const origin = useRef<Section | null>(null);
+  const fromFinish = useRef(false);
   const cabinView = useRef(false);
+  const sections = categories.filter(({id}) => {
+    if (id === "plate") return supportsLicensePlate(vehicle);
+    if (id === "rims") return supportsGarageRims(vehicle) || canFitWheels(vehicle);
+    if (id === "tires") return canFitWheels(vehicle);
+    return true;
+  });
   const section = sections.find(item => item.id === page);
   const index = section ? sections.indexOf(section) : -1;
   const books = palettesFor(vehicle);
   const [palette, setPalette] = useState(() => factoryMatch(vehicle, appearance)?.key ?? (books[0]?.colors.length ? vehicle : "custom"));
   const book = books.find(b => b.key === palette);
   const {save:saveTint}=useWindowTint(vehicle);
+  const [presetTint,setPresetTint]=useState<WindowTone | null>(null);
+  const changed = !!draft || (page==="kits" && presetTint!==null && presetTint!==glass);
   const look = { vehicle, appearance: draft ?? appearance, presets, glass };
   const current = look.appearance;
   const selectedCode = factoryMatch(vehicle,current)?.code;
@@ -221,8 +244,8 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const coastReady = useCoastReady();
   const coastError = useCoastError();
   const coastPending = !!draft && coastBody && (!coastReady || coastError);
-  const savedLooks = useHeroLoadouts(s=>s.loadouts);
-  const donors = page==="kits" && !coastBody ? Object.entries(savedLooks).map(([id,look])=>({
+  const savedLooks = useHeroLoadouts(s=>profile && s.ownerId===profile ? s.loadouts : null);
+  const donors = page==="kits" && !coastBody ? Object.entries(savedLooks ?? {}).map(([id,look])=>({
     id, patch:sharedUpgrades(id,vehicle,look)
   })).filter(({patch})=>Object.keys(patch).length) : [];
   const panelPaint = panelFit(vehicle);
@@ -235,7 +258,8 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const panelColor = current[coastColor] ?? "factory";
   const preview = (patch: Partial<HeroAppearance>) => {
     const next = {...current, ...patch};
-    tryLook((Object.keys(next) as (keyof HeroAppearance)[]).some(k => next[k] !== appearance[k]) ? next : null);
+    const same = JSON.stringify(normalizeHeroAppearance(next, vehicle)) === JSON.stringify(normalizeHeroAppearance(appearance, vehicle));
+    tryLook(same ? null : next);
   };
   const resetPaint = () => {
     if (target === "body") {
@@ -247,17 +271,23 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
     }
   };
   const open = (next: Section | null) => {
+    if (next === "finish" || (next === "color" && page === "finish")) {
+      setPage(next);
+      useVehicleStudioStore.getState().focusDetail(next==="finish" ? "finish" : null, true);
+      return;
+    }
     if (next) origin.current = next;
+    setPresetTint(null);
     tryLook(next === "restore" ? {...FACTORY_APPEARANCE} : null);
     setTarget("body");
     setPage(next);
-    const view = next === "kits" ? (kitSlots.length ? "aero" : "engine") : next === "plate" ? "plate" : next === "trunk-accessories" ? "aero" : sections.find(item => item.id === next)?.view ?? null;
+    const view = next === "trunk-accessories" ? "aero" : sections.find(item => item.id === next)?.view ?? null;
     useVehicleStudioStore.getState().focusDetail(view, true);
   };
   const cycle = (dir: number) => open(sections[index < 0 ? (dir > 0 ? 0 : sections.length-1) : (index+dir+sections.length)%sections.length].id);
   const back = () => {
     if (!page) return false;
-    open(null);
+    open(page === "finish" ? "color" : null);
     return true;
   };
   useImperativeHandle(navigation, () => ({ back, cycle }));
@@ -276,7 +306,8 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   useLayoutEffect(() => {
     if (!origin.current || !menu.current) return;
     const host = menu.current;
-    const button = host.querySelector<HTMLElement>(page ? "[data-look-back]" : '[data-look="' + origin.current + '"]');
+    const button = host.querySelector<HTMLElement>(fromFinish.current && page === "color" ? '[data-look="finish"]' : page ? "[data-look-back]" : '[data-look="' + origin.current + '"]');
+    fromFinish.current = page === "finish";
     button?.focus({preventScroll:true});
     const scroll = host.closest(".vehicle-studio-panel-content");
     if (scroll && page) scroll.scrollTop = 0;
@@ -285,27 +316,17 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
 
   return <div className="look-menu" ref={menu} data-editor={page ?? undefined}>
     {!page ? <>
-      <div className="look-grid" data-controller-row data-controller-columns="2">
-        {sections.map(({id,title},i) => <GameButton key={id} variant="custom" className="look-tile" data-look={id}
+      <div className="look-grid" data-controller-row data-controller-columns="auto">
+        {sections.map(({id,title,art}) => <GameButton key={id} variant="custom" className="look-tile" data-look={id}
           aria-label={title} pressFeedback onPress={()=>open(id)}>
-          <Art index={i}/><span>{title}</span>
+          <Art index={art}/><span>{title}</span>
         </GameButton>)}
       </div>
-      {(kitSlots.length > 0 || fitsHood(vehicle)) && <div className="look-actions" data-controller-row>
-        <GameButton variant="custom" data-look="kits" onPress={()=>open("kits")}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20l-2 3H4zM7 9v7m10-7v7M3 18h18"/></svg>
-          Body kits
-        </GameButton>
-      </div>}
-      {plateAvailable && <div className="look-actions" data-controller-row>
-        <GameButton variant="custom" data-look="plate" onPress={()=>open("plate")}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 12h3m2 0h4m2 0h3"/></svg>
-          License plate
-        </GameButton>
-        {vehicle === "brz" && <GameButton variant="custom" data-look="trunk-accessories" onPress={()=>open("trunk-accessories")}>
+      {vehicle === "brz" && <div className="look-actions" data-controller-row>
+        <GameButton variant="custom" data-look="trunk-accessories" onPress={()=>open("trunk-accessories")}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18v8H3zM3 11l3-7h12l3 7M6 14h3m6 0h3M5 19v2m14-2v2"/></svg>
           Trunk accessories
-        </GameButton>}
+        </GameButton>
       </div>}
       {styles}
       <div className="look-theme" data-controller-row><ThemePreferences /></div>
@@ -319,15 +340,21 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
       </div>
     </> : <>
       <div className="look-nav" data-controller-row>
-        <GameButton variant="custom" className="look-back" data-look-back aria-label="Back to Appearance" onPress={back}>
-          {index>=0 && <Art index={index}/>}
-          <span aria-hidden="true">‹</span><strong>{section?.title ?? (page === "kits" ? "Body kits" : page === "plate" ? "License plate" : page === "trunk-accessories" ? "Trunk accessories" : page === "portrait" ? "Portrait" : "Factory reset")}</strong>
+        <GameButton variant="custom" className="look-back" data-look-back aria-label={page==="finish"?"Back to Body paint":"Back to Appearance"} onPress={back}>
+          {section ? <Art index={section.art}/> : page==="finish" && <Art index={1}/>}
+          <span aria-hidden="true">‹</span><strong>{section?.title ?? (page === "finish" ? "Finish" : page === "trunk-accessories" ? "Trunk accessories" : page === "portrait" ? "Portrait" : "Factory reset")}</strong>
         </GameButton>
         {section && <>{[-1,1].map(dir=><GameButton variant="custom" key={dir}
           aria-label={dir===1?"Next category":"Previous category"} onPress={()=>cycle(dir)}>{dir===1?"›":"‹"}</GameButton>)}</>}
       </div>
       <div className="look-options" key={page}>
+        {(page==="rims" || page==="tires") && <WheelAppearance section={page} vehicle={vehicle}
+          current={current} preview={preview} canSave={canSave}/>}
         {page==="color" && <>
+          <GameButton variant="custom" className="paint-finish-link" data-controller-row data-look="finish"
+            aria-label="Finish" onPress={()=>open("finish")}>
+            <Art index={1}/><strong>Finish</strong><span>{PAINT_FINISHES[current.finish]} · {Math.round(current.metallic*100)}% ›</span>
+          </GameButton>
           {(panelPaint || coastBody) && <div className="look-palette panel-targets" role="group" aria-label="Paint surface" data-controller-row>
             {targets.filter(id=>coastBody ? id!=="parts" || current.coast_kit!=="stock" : id==="parts" ? hasPartPaint(vehicle) : id==="body" || panelPaint?.[id]).map(id=>
               <GameButton key={id} variant="custom" data-paint-target={id} aria-pressed={target===id}
@@ -390,7 +417,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
               <div className="sample-grid" role="group" aria-label="Coast 86 body and rim colors" data-controller-row data-controller-columns="3">
                 {coastFinishes.map(pair => <GameButton key={pair.name} variant="custom" className="look-sample"
                   data-coast-finish={pair.name} aria-pressed={matchesCoastFinish(current, pair)} disabled={!canSave}
-                  onPress={()=>preview(coastFinishPatch(appearance, pair))}>
+                  onPress={()=>preview(coastFinishPatch(current, pair))}>
                   <i aria-hidden="true" style={{background:`linear-gradient(115deg, ${pair.body} 65%, ${pair.rim} 65%)`}}/>
                   <span>{pair.name}</span>{matchesCoastFinish(appearance, pair) && <Tick/>}
                 </GameButton>)}
@@ -416,11 +443,6 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
             builds={ae86 ? [...builds, ...ae86Editions.map(({id})=>({id,access:"trial"}))] : builds}
             apply={({color,finish})=>preview({body:color, skin:"factory",
               finish:finish==="Satin"?"satin":finish==="Matte"?"matte":finish==="Metallic"?"metallic":"gloss"})}/>}
-          {skins.some(s=>s.id!=="factory") && <label data-controller-row>Collection<select aria-label="Unlocked hero skin" value={current.skin}
-              disabled={!canSave} onChange={e=>{const skin=skins.find(s=>s.id===e.target.value);preview({skin:e.target.value,body:skin&&skin.id!=="factory"?skin.color:"factory"});}}>
-              <option value="factory">Factory</option>
-              {skins.filter(s=>s.id!=="factory").map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
-            </select></label>}
           </>}
           {(target !== "parts" || coastBody) && <div className="look-tools" data-controller-row>
             <GameButton variant="custom" className="look-link" aria-pressed={detail===shot}
@@ -456,6 +478,12 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
               <Art index={2}/><i style={{backgroundColor:tone.color,opacity:tone.opacity}}/><span>{tone.label}</span>{glass===id && <Tick/>}
             </GameButton>)}
           </div><p>Saved for this car on this device</p>
+        </>}
+        {page==="kits" && <>
+          <SavedBuilds profile={profile} vehicle={vehicle} current={current} skins={skins}
+            disabled={!canSave || !!coastPending || ae86Pending} preview={preview} glass={glass}
+            onTint={setPresetTint} pendingTint={presetTint}/>
+          {family}
         </>}
         {page==="kits" && ae86 && <Ae86PartsControls parts={current.ae86_parts} disabled={!canSave}
           onChange={ae86_parts=>{preview({ae86_parts});useVehicleStudioStore.getState().focusDetail(null,true);}}/>}
@@ -505,6 +533,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
               </GameButton>)}
           </div>
         </div>)}
+        {page==="kits" && profile && <SkinCollection profile={profile} current={current} preview={preview} disabled={!canSave}/>}
         {page==="panels" && <div className="look-panels" data-controller-row data-controller-columns="2">{panels}</div>}
         {page==="trunk-accessories" && vehicle==="brz" && <>
           <div className="look-palette" style={{display:"grid"}} role="group" aria-label="Trunk accessories"
@@ -554,14 +583,15 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
       {coastPending && <p role="status" data-coast-pending>{coastError
         ? "Body parts unavailable. Discard the preview or choose Factory BRZ."
         : "Loading body parts…"}</p>}
-      {(page==="kits" || page==="color" || page==="plate" || page==="finish" || page==="trunk-accessories" || page==="restore") && <div className="look-actions look-commit" data-controller-row>
-        <GameButton variant="custom" onPress={()=>{if(page==="restore")back();else tryLook(null);}} disabled={!draft}>Discard</GameButton>
-        <GameButton variant="custom" disabled={!draft||!canSave||coastPending||ae86Pending} onPress={()=>{
-          if(!draft||coastPending||ae86Pending)return;
-          apply(page==="plate" ? {...draft, ...normalizePlate(draft)} : draft);
+      {(page==="kits" || page==="rims" || page==="tires" || page==="color" || page==="plate" || page==="finish" || page==="trunk-accessories" || page==="restore") && <div className="look-actions look-commit" data-controller-row>
+        <GameButton variant="custom" onPress={()=>{if(page==="restore")back();else {tryLook(null);setPresetTint(null);}}} disabled={!changed}>Discard</GameButton>
+        <GameButton variant="custom" disabled={!changed||!canSave||coastPending||ae86Pending} onPress={()=>{
+          if(!changed||!canSave||coastPending||ae86Pending)return;
+          if (presetTint!==null) {saveTint(presetTint);setPresetTint(null);}
+          if (draft) apply(page==="plate" ? {...draft, ...normalizePlate(draft)} : draft);
           tryLook(null);
           if(page==="restore"){setCabinLayout(vehicle, "seat");saveTint(DEFAULT_WINDOW_TONE);back();}
-        }}>{page==="restore"?"Restore factory":"Apply"}</GameButton>
+        }}>{page==="restore"?"Restore factory":profile?"Apply":"Apply preview"}</GameButton>
       </div>}
     </>}
   </div>;

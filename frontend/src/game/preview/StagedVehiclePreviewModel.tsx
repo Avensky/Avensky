@@ -67,7 +67,7 @@ function BayExterior({ model, platform, onSettled, active = true }: ComponentPro
   const { scene } = useAssetGLTF(vehicleAssetDefinition(model).model, "/draco/");
   const prepare = useCallback(() => acquireBayVehicle(scene, model), [scene, model]);
   const car = useCommittedResource(prepare);
-  const style = useHeroLoadouts(s => model === "ae86" && s.draft?.vehicle === model ? s.draft.appearance : s.loadouts[model]) ?? FACTORY_APPEARANCE;
+  const style = useHeroLoadouts(s => s.draft?.vehicle === model ? s.draft.appearance : s.loadouts[model]) ?? FACTORY_APPEARANCE;
   const invalidate = useThree(s => s.invalidate);
   useGarageStyle(car?.root, model, style, invalidate);
   const display = useMemo(() => car && fitPreviewToPlatform(car.measurements, platform), [car, platform]);
