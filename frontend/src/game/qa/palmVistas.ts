@@ -21,7 +21,9 @@ export const palmVistas = {
   yield: { title:"I-5 South yield", eye:[6880,13.07,14697.4], aim:[6904,10.44,14702.4], focus:[6900,14702.6], fov:56 },
   cycle: { title:"Bike crossing", eye:[6882,12.44,14703.07], aim:[6900,10.5,14702.7], focus:[6900,14702.6], fov:63 },
   trail: { title:"Under the ramp", eye:[6906,12.53,14699.16], aim:[6909.5,12.36,14683.8], focus:[6913,14690], fov:66 },
-  bank: { title:"Flyover from I-5 South", eye:[6918,13.15,14707.28], aim:[6896.9,13.2,14688.35], focus:[6900,14688.32], fov:66 },
+  // Look across the slip from its outer bank. Keep both the green crossing
+  // in the foreground and the first exposed column beyond the end of fill.
+  bank: { title:"Flyover from I-5 South", eye:[6897.2,13.26,14711.8], aim:[6892,12.18,14686.9], focus:[6900,14688.32], fov:74 },
   south: { title:"I-5 South descent", eye:[6931,13.05,14710.63], aim:[6978,7.95,14719.63], focus:[6982,14724.68], fov:50 },
   exit: { title:"Exit 5A north", eye:[7155.7,5.32,14913], aim:[7148,6.6,14852], focus:[7141,14884], fov:49 },
   climb: { title:"Climb to Palm", eye:[7159,7.8,14797], aim:[7159,12,14674], focus:[7160,14710], fov:43 },
@@ -39,7 +41,7 @@ export const palmVistas = {
   main: { title:"Exit 5B to Main Street", eye:[6985.4,7.33,13586], aim:[6973,5.9,13456], focus:[6976,13505], fov:55 },
   loop: { title:"Palm West to I-5 South", eye:[6947,87,14688], aim:[7000,5,14603], focus:[7000,14604], fov:56 },
   bend: { title:"Southbound loop", eye:[6986,12.24,14641.4], aim:[6962,10.1,14624], focus:[6980,14609], fov:62 },
-  crown: { title:"Flyover hill", eye:[6902,14.05,14664.1], aim:[6954,17.7,14691], focus:[6948,14692], fov:56 },
+  crown: { title:"Flyover hill", eye:[6900,13.23,14661.85], aim:[6888,13.2,14686], focus:[6885,14685.65], fov:72 },
   fork: { title:"Beach and Silver Strand", eye:[4394,7.42,14626.7], aim:[4317,6.7,14617], focus:[4317,14617], fov:52 },
   ninth: { title:"9th Street", eye:[4622,6.22,14640.4], aim:[4548,4.5,14639], focus:[4548,14646], fov:51 },
   florence: { title:"Florence crest", eye:[5200,9.31,14661.6], aim:[5340,7.7,14663], focus:[5240,14661], fov:48 },

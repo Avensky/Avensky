@@ -135,8 +135,10 @@ and the [ramp split](https://staging.avensky.com/?ib-loop-check#palm-ramp).
 The left pair stay on Palm. Two lanes continue to I-5 North and the outer
 one branches right to I-5 South. The buffered bike lane stays outside the
 entire fork and stays right until the northbound deck clears the hill.
-At the [first exposed pier](https://staging.avensky.com/?ib-loop-check#palm-bank)
-it crosses just the southbound lane at the
+Check the [view from I-5 South](https://staging.avensky.com/?ib-loop-check#palm-bank)
+and the [opposite slope](https://staging.avensky.com/?ib-loop-check#palm-crown).
+One continuous hill supports the entire approach through station 6884.
+Its end slopes down to 6894. Only then does the trail cross the single southbound lane at the
 [yield markings](https://staging.avensky.com/?ib-loop-check#palm-yield)
 before curving [under I-5 North](https://staging.avensky.com/?ib-loop-check#palm-trail)
 east of the pier and joining Palm. Keep the crossing at
@@ -145,7 +147,9 @@ grade when adjusting the [southbound descent](https://staging.avensky.com/?ib-lo
 The lane order, grade separation and direction of the descent come from
 the June 2026 reference views. The crest at 10.85 m, crossing stations
 6895–6906 and widths are estimates in game coordinates. Keep the pier
-at 6900 exposed and the path inside its 4.8 m foundation. Use the
+at 6900 exposed and the path clear of its foundation. Keep the ground low
+through the second pier at 6969. Cutting a slot in the hill or raising a
+second bank after the path breaks the view through the span. Use the
 sampled half widths in palmCycle.widths for planting and paving. Regenerate with
 `gradePalmSouth` before `buildPalmCycle`, reset the fill under the changed
 ramp sections 0.42 m below the road, and refit the adjoining hill. Use
@@ -164,8 +168,9 @@ E Street, Palomar or Main.
 2. Fit approach sections at the toes, abutment, intermediate piers and
    summit. Each row records station, near toe and height, ridge and height,
    far toe and height. Match the underside at the start of the bridge.
-   Roll the ridge down between piers to expose more of the shaft as the
-   ground falls away. Keep the free span open over traffic.
+   Support both shoulders continuously up to the abutment. Slope the
+   front down to the lower road or trail before the first free pier.
+   Keep the free span open over traffic.
 3. Run bridgeApproach with the path alignment and a clear width on each
    side of its centerline. Add stations around the crossing to prevent a
    long triangle cutting across the trail. Palm uses 5 m each side for a

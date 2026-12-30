@@ -81,7 +81,11 @@ function cut(rows:number[][],s:number) {
 // Preserve the grade of each adjacent shoulder and stop slightly inside
 // its curb. Only the rows west of the abutment carry the approach slab.
 export function palmBearing(p:{flyover:number[][]; stations:number[][]; low:number[][]},depth:number) {
-  return p.flyover.filter(([x])=>x>=6810 && x<=6860).map(([x,y,c,w])=>{
+  // Keep a continuous bearing past the pavement joint. The bridge opens
+  // at the head of the sloping end face, just before the bike crossing.
+  const end=6884;
+  const stations=p.flyover.filter(([x])=>x>=6810 && x<end);
+  return [...stations,cut(p.flyover,end)].map(([x,y,c,w])=>{
     const [,h,,,edge]=cut(p.stations,x);
     const [,v,z,half]=cut(p.low,x);
     const n=edge+.06,s=z-half-.06;

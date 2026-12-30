@@ -210,6 +210,12 @@ fn bank(p: &Crossing, x: f32, mut y: f32, z: f32) -> f32 {
     {
         y = y.min(1.9);
     }
+    // Match the exposed gravel toes beyond the last fitted hill section.
+    if ((7001.0..=7015.635).contains(&x) && (14685.0..=14702.).contains(&z))
+        || ((7015.635..=7047.).contains(&x) && (14675.0..=14686.).contains(&z))
+    {
+        y = y.min(1.7);
+    }
     if let Some([_,h,c])=at(&cycle().route,x) && (z-c).abs()<6. { y=y.min(h-0.38); }
     if !(6515.6..=7238.).contains(&x) || !(14630.0..=14894.).contains(&z)
         || (x >= 6915.635 && z < 14645.387)
@@ -230,7 +236,7 @@ fn bank(p: &Crossing, x: f32, mut y: f32, z: f32) -> f32 {
         if (center-z).abs() <= 5.5 { y = y.min(h-0.38); }
         // Match palmEarth and the gravel slope under the upper connector.
         if x <= 7015.635 && z >= center && z <= (14701.+0.25*(x-6935.635)).min(14712.) {
-            let fall = ((z-center-2.85)/15.15).clamp(0.,1.);
+            let fall = ((z-center-1.5)/16.5).clamp(0.,1.);
             y = y.min(h-0.38-(h-1.88)*fall);
         }
     }
@@ -373,7 +379,7 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
         let mut floor = north_bank(&layout, &north, x, bank(&layout, x, h as f32, z), z);
         // Between the former high slip and Palm, clip the old terrain
         // to the same fitted hill triangles used by the installed ground.
-        if (6880.0..=6960.).contains(&x) && (14672.0..=14710.).contains(&z)
+        if (6880.0..=7001.).contains(&x) && (14672.0..=14710.).contains(&z)
             && let Some(soil) = planted_height(&earth[north.banks.len()..],x,z)
         {
             floor = floor.min(soil-0.35);
