@@ -1,4 +1,8 @@
 import west from "../../../avenlab-server/src/world/palmWest.json" with { type:"json" };
+import { stopAssembly } from "./roadSigns.ts";
+import { palmJunction } from "../worldBuilder/roads/approachPlan.ts";
+import { controlFixture } from "../worldBuilder/roads/roadProfiles.ts";
+import { elevation } from "./palmNorthGarden.ts";
 import { palmDivider } from "../worldBuilder/roads/palmMedians.ts";
 import { palmStops } from "./palmStops.ts";
 import { avenueBrush, glyphs, guide } from "./palmAvenue.ts";
@@ -8,7 +12,8 @@ import { westBayWidth, westHalfWidth, westShift } from "../worldBuilder/roads/pa
 
 type P=number[];
 type Brush=ReturnType<typeof avenueBrush>;
-const {sections,junctions}=west;
+const {sections}=west;
+const junctions=west.junctions.map(palmJunction);
 const at=(r:P,z:number,h=0)=>[r[0],r[1]-Math.abs(z-r[2])*r[7]+h,z];
 const edge=(r:P,d:number)=>d<0?r[3]:r[4];
 const move=([x,y,z]:P,dz:number,dy:number)=>[x,y+dy,z+dz];
@@ -92,7 +97,7 @@ function markings(g:Brush) {
       g.quad(d<0?4:3,p(a,-.075),p(a,.075),p(b,.075),p(b,-.075));
     }
   }
-  for(const {name,x,z,half,north,south} of junctions) {
+  for(const {name,x,z,half,north,south,profile} of junctions) {
     for(const dir of [-1,1]) {
       const length=dir>0?south:north;
       if(!length) continue;
@@ -122,7 +127,7 @@ function markings(g:Brush) {
         }
       }
     }
-    if(half<7) continue;
+    if(profile.control!=="signal") continue;
     for(const dir of [-1,1]) {
       if(name==="Saturn" && dir<0) continue; // existing westbound station
       const stop=x-dir*(half+5.5),c=westSection(stop)[2];
@@ -186,13 +191,63 @@ function stopSigns(g:Brush) {
   }
 }
 
+// Read the right pavement edge where the pole will stand. Several
+// approaches taper before the first crosswalk, including 9th and Saturn.
+function sideFixtures(g:Brush,j:typeof junctions[number],d:-1|1,stop:boolean,text:string) {
+  const {x,half}=j;
+  const curb=edge(westSection(x+d*half),d),z=curb+d*5.3;
+  const lip=west.deck.flatMap(triangle=>triangle.flatMap(([u,,v],i)=>{
+    const [p,,q]=triangle[(i+1)%3];
+    if(v===q || z<Math.min(v,q) || z>Math.max(v,q)) return [];
+    const offset=d*(u+(p-u)*(z-v)/(q-v)-x);
+    return offset>0 && offset<half+1 ? [offset] : [];
+  }));
+  const width=Math.max(...lip);
+  if(!Number.isFinite(width)) return;
+  const bar=(distance:number,delta:number)=>{
+    const u=x+d*distance,v=z+d*delta;
+    return [u,elevation(west.deck,u,v)+.042,v];
+  };
+  const inside=j.name==="Saturn" && d>0 ? 1.95 : .38;
+  g.quad(3,bar(inside,-.35),bar(inside,.05),bar(width-.32,.05),bar(width-.32,-.35));
+
+  const yaw=d<0?Math.PI:0;
+  const {base}=controlFixture([0,d],2*width,2*(5.3+1),stop?"stop":"signal");
+  const u=x+base[0],ground=elevation(west.soil,u,z);
+  if(!Number.isFinite(ground)) return;
+  if(stop) {
+    stopAssembly(g.sign,[u,ground,z],yaw,"PALM AVE",text);
+  } else {
+    // Match the fixed green on Palm. These side-facing heads have no
+    // traffic timer or right-of-way authority over the native world.
+    const h=ground+6.95,center=x+d*(width*.48);
+    g.post(8,u,ground-.15,z,.12,7.31);
+    g.box(8,(x+u)/2,h,z,Math.abs(x-u),.16,.16);
+    g.box(16,center,h-1.52,z,.76,1.55,.12);
+    g.box(15,center,h-1.48,z+d*.18,.68,1.47,.26);
+    for(let k=0;k<3;k++) {
+      const level=h-1.23+.46*k;
+      const p=(i:number)=>[center+.16*Math.cos(i*Math.PI/6),level+.16*Math.sin(i*Math.PI/6),z+d*.32];
+      for(let i=0;i<12;i++) g.tri(k===2?22:20,[center,level,z+d*.32],p(i),p(i+1));
+    }
+    g.sign({kind:"street",position:[center,h+.44,z+d*.09],yaw,width:3.25,height:.84,text:"PALM AVE"});
+  }
+}
+
 function streetLife(g:Brush) {
   const garden=gardenBrush(75009,true);
-  for(const {name,x,y,half} of junctions) {
-    if(half<7) continue;
-    for(const d of [-1,1] as const) {
+  for(const j of junctions) {
+    const {name,x,y,half}=j;
+    const text=name.toUpperCase()+(name==="Thermal"?" AVE":name==="Saturn"?" BLVD":" ST");
+    for(const {axis,side,rule} of j.arms) {
+      if(axis==="side") {
+        sideFixtures(g,j,side,rule==="stop",text);
+        continue;
+      }
+      if(rule!=="signal") continue;
+      const d=side===1 ? -1 : 1;
       if(name==="Saturn" && d<0) continue;
-      const u=x+d*(half+1.4),r=westSection(u),z=edge(r,d)+d*.85;
+      const u=x+d*(half+3.25),r=westSection(u),z=edge(r,d)+d*.85;
       g.post(8,u,y-.5,z,.14,8.12);
       g.box(8,u,y+7.4,(z+r[2])/2,.18,.18,Math.abs(z-r[2]));
       for(const lane of [5.1,12.15]) {
@@ -204,15 +259,14 @@ function streetLife(g:Brush) {
           for(let j=0;j<10;j++) g.tri(k?20:18,[u-d*.27,h,center],at(j*.62832),at((j+1)*.62832));
         }
       }
-      const text=name.toUpperCase()+(name==="Thermal"?" AVE":name==="Saturn"?" BLVD":" ST");
       guide(g,u,y+7.55,r[2]+d*8.4,d,7.5,text,0);
     }
   }
   const sign=westSection(4357);
   g.post(8,sign[0],sign[1]-.6,sign[3]-.65,.17,8.85);
   g.box(8,sign[0],sign[1]+7.93,sign[2]-9.3,.23,.2,18.7);
-  guide(g,sign[0]+.23,sign[1]+6.22,sign[2]-11.25,-1,8.04,"SILVER STRAND",2);
-  guide(g,sign[0]+.23,sign[1]+6.22,sign[2]-4.53,-1,5.04,"BEACH",1);
+  guide(g,sign[0]+.175,sign[1]+6.22,sign[2]-11.25,-1,8.04,"SILVER STRAND",2);
+  guide(g,sign[0]+.175,sign[1]+6.22,sign[2]-4.53,-1,5.04,"BEACH",1);
   const stops=Object.values(palmStops).flatMap(route=>[...route.east,...route.west]);
   for(let x=4230,i=0;x<6486;x+=21,i++) {
     const d=i%2?1:-1;
@@ -224,6 +278,7 @@ function streetLife(g:Brush) {
     if(!wet) garden.palm([x,h-.26,z+d*4.9],5.9+garden.random()*3.9);
     for(const u of [-2,1.9,4]) {
       const p:[number,number,number]=[x+u,h-.31,z+d*(3.8+garden.random()*2.45)];
+      if(x===4881 && u===4) p[2]+=.32; // Clear the 11th Street landing.
       if(wet || u===4) garden.agave(p,.72+garden.random()*.51);
       else garden.bush(p,.62+garden.random()*.55,i%3===1);
     }

@@ -1,6 +1,6 @@
 //! Keep the westbound and eastbound walks separate at street openings.
 //! Only the actual extension of the street belongs to the road map.
-use super::{Catalog, Faces, InteractionGroups, Result, at, ribbon};
+use super::{Catalog, Faces, InteractionGroups, Result, at, quad, ribbon};
 use crate::loose_surface::Surface;
 use serde::Deserialize;
 
@@ -8,6 +8,16 @@ use serde::Deserialize;
 struct Walks {
     // X, surface elevation, north and south edges. One run per opening pair.
     rows: Vec<Vec<[f32; 4]>>,
+    corners: Vec<Corner>,
+}
+
+#[derive(Deserialize)]
+struct Corner {
+    origin: [f32; 3],
+    seam: Option<[f32; 3]>,
+    // One pair of three-dimensional points per station, curb then back.
+    arc: Vec<[f32; 6]>,
+    cut: [f32; 5],
 }
 
 #[derive(Deserialize)]
@@ -44,6 +54,8 @@ impl Access {
             return Err("incomplete Rainbow extension".into());
         }
         if walks.rows.is_empty()
+            || walks.corners.is_empty()
+            || walks.corners.iter().any(|corner| corner.arc.len() < 2)
             || walks.rows.iter().any(|run| {
                 run.len() < 2
                     || run.windows(2).any(|w| w[0][0] >= w[1][0])
@@ -80,7 +92,13 @@ impl Access {
                 && let Some([_, h, n, s]) = at(run, x)
                 && (n - 0.2..=s + 0.2).contains(&z)
             {
-                y = y.min(h - 0.35);
+                return y.min(h - 0.35);
+            }
+        }
+        for corner in &self.walks.corners {
+            let [w, e, n, s, h] = corner.cut;
+            if (w..=e).contains(&x) && (n..=s).contains(&z) {
+                y = y.min(h);
             }
         }
         y
@@ -99,6 +117,25 @@ impl Access {
             ..
         } = self.rainbow;
         catalog.add_deck(&street, groups, pavement)?;
+        // A turning apron fills only the wedge outside the old pavement.
+        // Keep the finished turn out of the road-spawn and service index.
+        let mut aprons = Faces::new();
+        for corner in self.walks.corners {
+            for (i, pair) in corner.arc.windows(2).enumerate() {
+                let [x, y, z, u, h, v] = pair[0];
+                let [a, b, c, d, e, f] = pair[1];
+                let mut origin = corner.origin;
+                if i == 0
+                    && let Some(seam) = corner.seam
+                {
+                    aprons.push([origin, seam, [a, b, c]]);
+                    origin = seam;
+                }
+                aprons.push([origin, [x, y, z], [a, b, c]]);
+                quad(&mut deck, [x, y, z], [u, h, v], [d, e, f], [a, b, c]);
+            }
+        }
+        catalog.add_trail_surface(&aprons, groups, pavement, false)?;
         for run in self.walks.rows {
             ribbon(&mut deck, &run, |[x, y, n, s]| [[x, y, n], [x, y, s]]);
         }
@@ -163,6 +200,22 @@ fn regional_palm_walks_page_across_the_seam_without_granting_road_access() {
     let [_, _, _, edge] = east.next().unwrap();
     let [_, _, center, ..] = at(&super::plan().stations, 6700.).unwrap();
     assert!(edge < center && east.next().is_none());
+    // Probe one apron and landing per actual corner. Install and raycast
+    // through the paged map with the same triangles the renderer consumes.
+    assert_eq!(access.walks.corners.len(), 47);
+    for corner in &access.walks.corners {
+        let k = corner.arc.len() / 2;
+        let [x, y, z, u, h, v] = corner.arc[k - 1];
+        let [a, b, c, d, e, f] = corner.arc[k];
+        for (q, r, tag) in [
+            (corner.origin, [a, b, c], PAVEMENT_TAG),
+            ([u, h, v], [d, e, f], Surface::Firm as u128),
+        ] {
+            let point = std::array::from_fn(|i| ([x, y, z][i] + q[i] + r[i]) / 3.);
+            assert!(access.bank(point[0], 25., point[2]) < point[1] - 0.3);
+            probes.push((point, tag));
+        }
+    }
     // The beach and Strand strips must share both corners of their last
     // panel with the corresponding walk, including its curb elevation.
     for join in [4199., 4215.635] {

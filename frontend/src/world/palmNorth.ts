@@ -125,17 +125,9 @@ export function letters(g:Brush,label:string,scale:number,p:(x:number,y:number)=
 
 // Facing north. Keep the advance destination on the lower overpass.
 function signs(g:Brush) {
-  function board(x:number,y:number,z:number,w:number,h:number) {
-    g.box(steel,x,y-.055,z,w+.11,h+.11,.11);
-    g.box(ink,x,y,z+.055,w,h,.018);
-    g.box(green,x,y+.045,z+.07,w-.09,h-.09,.026);
-    return (u:number,v:number)=>[x+u,y+v,z+.095];
-  }
   const x=7091.2, y=10.35, z=14675.95;
-  const p=board(x,y,z,6.5,2.7);
-  letters(g,"MAIN STREET",.086,(u,v)=>p(u,v+1.43));
-  letters(g,"3/4 MILE",.066,(u,v)=>p(u,v+.59));
-  letters(g,"EXIT 5B",.052,(u,v)=>p(u+1.89,v+2.23));
+  g.sign({kind:"exit",position:[x,y+1.35,z+.045],yaw:0,width:6.5,height:2.7,
+    text:"Main Street",number:"5B",distance:"3/4 MILE"});
   for(const d of [-2.82,-.94,.94,2.82]) {
     g.box(steel,x+d,y-.22,z-.03,.085,.085,1.39);
     g.box(steel,x+d,y-.18,z+.58,.055,.43,.055);
@@ -144,12 +136,8 @@ function signs(g:Brush) {
   g.box(steel,x,y-.17,z+.23,6.53,.055,.77);
   g.box(steel,x,y+.21,z+.58,6.53,.045,.044);
 
-  const q=board(7145.35,4.83,14862,2.08,1.98);
+  g.sign({kind:"gore",position:[7145.35,5.82,14862],yaw:0,width:2.08,height:1.98,number:"5A"});
   g.post(steel,7145.35,2.32,14861.89,.078,3.1);
-  letters(g,"EXIT",.069,(u,v)=>q(u,v+1.36));
-  letters(g,"5A",.075,(u,v)=>q(u-.39,v+.46));
-  g.quad(ink,q(.19,.26),q(.32,.14),q(.79,.61),q(.66,.73));
-  g.tri(ink,q(.84,.82),q(.84,.34),q(.36,.82));
 
   for(const [word,v] of [["SIGNAL",14838],["AHEAD",14827]] as const) {
     letters(g,word,.064,(u,d)=>{

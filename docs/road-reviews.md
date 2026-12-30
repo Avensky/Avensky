@@ -277,3 +277,28 @@ Both driveways take their width, grade and crossfall from the generated Donax so
 - Run `node frontend/scripts/build-baja-trail.mjs --check` and `node --test frontend/tests/regional-baja-*.test.mjs` for generation, material, mesh, driveway and streaming checks.
 - Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml baja_trail_powers -- --nocapture` for the input-only drive starting on dirt. It measures flight, landing, remaining suspension travel, recovery, turn tracking and the finish stop.
 - With the pinned private installation available in `AVENLAB_PALM_TEST_DIR` and the matching race digest in `AVENLAB_STAGING_RACE_SHA256`, use the same Cargo command with `baja_palm_to_trail -- --ignored --nocapture` for the continuous drive from the Palm fleet start through the turn at 16th, Donax crossing and complete course. Keep private packs out of the repository. Record the client revision, room receipt, camera and device separately for live reviews.
+
+### Palm street controls and sign checks
+
+The live Palm renderer fits World Builder T and cross profiles to each
+opening in the existing road schedule. Keep the curb edges, lane widths,
+grades and absent approaches from the installed road. The six large
+openings retain their signals. Fourteen smaller side approaches stop at
+Palm. Donax and 11th uses the two-lane all-way plan as a gameplay estimate.
+The heads show fixed aspects. Signs do not enforce vehicle behaviour.
+
+The walk generator fits a 14 ft radius at 45 corners and reduces the
+radius at the west Delaware and northeast Saturn tapers. Its sampled
+turns feed the sidewalk renderer, road surface and native collision.
+Use the regeneration command above after changing those profiles.
+
+Compare **Florence side-street stop**, **18th Street · T intersection**,
+**Donax and 11th · four-way stop**, **Freeway lanes**, **Exit 5A north**
+and **Exit 5B to Main Street** in the installed crossing. Check the
+readable green plates, the inbound side of each stop, the right-lane
+split and the yellow EXIT ONLY band. The review canvas reports hardware
+in `data-signs` and streetlights in `data-streetlights`. Downtown
+provides blades and poles. Exterior Props supplies Highway Board panels,
+octagons and the standard roadway lamp. The camera and Free Drive use
+the same sector data. If the private meshes are unavailable, sign faces
+remain legible on plain hardware. A fallback does not verify a pack.

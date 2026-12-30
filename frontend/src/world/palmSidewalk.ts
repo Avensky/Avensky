@@ -28,6 +28,33 @@ export function palmSidewalk() {
       g.quad(joint,p(l,2,.008),p(l,3,.008),p(r,3,.008),p(r,2,.008));
     }
   }
+  // Fan asphalt only into the gap between the original two edges.
+  // The flush concrete landing starts at the shared arc. Keep this
+  // diagonal identical to the paging code even on a sloping corner.
+  for(const {origin,arc,seam} of walks.corners) {
+    const skirt=(p:number[],q:number[])=>{
+      const low=([x,y,z]:number[])=>[x,y-.55,z];
+      g.quad(concrete,p,q,low(q),low(p));
+    };
+    for(let i=1;i<arc.length;i++) {
+      const a=arc[i-1].slice(0,3),b=arc[i].slice(0,3);
+      const c=arc[i-1].slice(3),d=arc[i].slice(3);
+      const up=(a[2]-origin[2])*(b[0]-origin[0])>(a[0]-origin[0])*(b[2]-origin[2]);
+      // Split the first fan face at the surveyed seam. A separate
+      // sliver along its edge would create a steep contact normal.
+      const hinge=i===1 && seam ? seam : origin;
+      if(hinge!==origin) g.tri(2,origin,hinge,b);
+      if(up) {
+        g.tri(2,hinge,a,b);
+        g.quad(concrete,a,c,d,b);
+      } else {
+        g.tri(2,hinge,b,a);
+        g.quad(concrete,a,b,d,c);
+      }
+      skirt(c,d);
+      if(i===arc.length-1) skirt(b,d);
+    }
+  }
   // Project the paint onto the side street's own triangles, including
   // Saturn's crown, so the raised sidewalk stops before the crossing.
   function zebra(mesh:number[][][],x:number,strip:(u:number)=>number[]) {

@@ -1,5 +1,7 @@
+import { approachPlan } from "../worldBuilder/roads/approachPlan.ts";
+import { stopAssembly } from "./roadSigns.ts";
 import plan from "../../../avenlab-server/src/world/palmStreets.json" with { type:"json" };
-import { avenueBrush, glyphs, samplePalm } from "./palmAvenue.ts";
+import { avenueBrush, samplePalm } from "./palmAvenue.ts";
 import { gardenBrush } from "./palmGarden.ts";
 import { bajaMouths } from "./bajaTrail.ts";
 
@@ -101,19 +103,10 @@ function build(g:Brush, garden:Garden, street:Street, east:boolean, trail=false)
         box(15,point(.34,0,y+.155),.24,.037,.4);
       }
     }
-    const center=side*w*.52,scale=.074;
-    box(18,at(arm,center,6.92),.14,.85,sign.length*6*scale+.4);
-    const dot=(u:number,v:number)=>{
-      const p=at(arm,center+side*(u-sign.length*3)*scale,7.59-v*scale);
-      p[east?0:2]-=d*.076;
-      return p;
-    };
-    [...sign].forEach((ch,i)=>glyphs[ch].forEach((bits,v)=>{
-      for(let j=0;j<5;j++) if(bits&(16>>j)) {
-        const u=6*i+j;
-        g.quad(17,dot(u,v),dot(u+1,v),dot(u+1,v+1),dot(u,v+1));
-      }
-    }));
+    const position=at(arm,side*w*.52,7.33);
+    position[east?0:2]-=d*.105;
+    g.sign({kind:"street",text:sign,position,yaw:east?-d*Math.PI/2:d>0?Math.PI:0,
+      width:Math.min(w-.2,Math.max(2.7,sign.length*.35)),height:.81});
   }
   for(const [s,half,,,lights] of openings) {
     if(!lights) continue;
@@ -140,9 +133,38 @@ function build(g:Brush, garden:Garden, street:Street, east:boolean, trail=false)
   }
 }
 
+// Fit the saved two-lane all-way plan to the Donax / 11th opening.
+// Gameplay control choice, independent of any real-world signal survey.
+function donaxStop(g:Brush) {
+  const donax=plan.links.find(r=>r.name==="Donax")!;
+  const legs=plan.roads.filter(r=>r.name==="11th");
+  const mouth=donax.openings.find(([x,,n,s,signal])=>n && s && !signal &&
+    legs.some(r=>r.rows.some(row=>row[1]===x)));
+  if(!mouth) return;
+  const [x,half,north,south]=mouth;
+  const [,z,,radius]=samplePalm(donax.rows,x);
+  for(const {axis,side,rule} of approachPlan({north,south},2,"stop").arms) {
+    if(rule!=="stop") continue;
+    const main=axis==="main",d=main?-side:side;
+    const station=main ? x+side*(half+4.2) : z+side*(radius+4.2);
+    const street=main?donax:legs.find(r=>station>=r.rows[0][0] && station<=r.rows[r.rows.length-1][0])!;
+    const point=(step:number,edge:boolean)=>{
+      const [s,c,y,w,fall]=samplePalm(street.rows,station+side*step);
+      const offset=d*(edge?w-.36:.35),h=y-fall*Math.abs(offset)+.04;
+      return main?[s,h,c+offset]:[c+offset,h,s];
+    };
+    g.quad(3,point(0,false),point(.4,false),point(.4,true),point(0,true));
+    const [s,c,y,w,fall]=samplePalm(street.rows,station+side*.3);
+    const curb=c+d*(w+.61),h=y-w*fall+.115;
+    if(main) stopAssembly(g.sign,[s,h,curb],side*Math.PI/2,"11TH ST","DONAX AVE");
+    else stopAssembly(g.sign,[curb,h,s],side>0?0:Math.PI,"DONAX AVE","11TH ST");
+  }
+}
+
 export function palmStreets(trail=false) {
   const g=avenueBrush(),garden=gardenBrush(131675,true);
   for(const r of plan.roads) build(g,garden,r,false);
   for(const r of plan.links) build(g,garden,r,true,trail);
+  donaxStop(g);
   return [...g.finish(),...garden.finish()];
 }

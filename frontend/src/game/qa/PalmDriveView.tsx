@@ -7,6 +7,7 @@ import {
 import { bayColors } from "../../world/bayColors";
 import { detailPalmMaterials } from "../../world/palmMaterials";
 import { createPalmStreetlights } from "../../world/palmStreetlights";
+import { createPalmSigns } from "../../world/palmSigns";
 import { createPalmVegetation } from "../../world/palmVegetation";
 import { palmVistas, type CameraMode as Mode, type PalmVista } from "./palmVistas";
 import { createRegionalHorizon } from "../../world/regionalHorizon";
@@ -161,10 +162,13 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
       let dirty = true;
       const loaded = new Set<string>();
       const lamps = createPalmStreetlights(scene,signal);
+      const signs = createPalmSigns(scene,signal,()=>{ element.dataset.signs=signs.summary(); dirty=true; });
       const planting = createPalmVegetation(scene,signal);
       const view = await openRoadViewSurface(receipt, world, revision, signal, (key, layers) => {
         planting.replace(key,layers);
         lamps.replace(key,layers);
+        signs.replace(key,layers);
+        element.dataset.signs = signs.summary();
         if (layers.length) loaded.add(key);
         else loaded.delete(key);
         dirty = true;

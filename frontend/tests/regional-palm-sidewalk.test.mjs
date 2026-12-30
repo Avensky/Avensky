@@ -45,13 +45,19 @@ test("Only actual street openings interrupt the walk and bus stops retain the fu
     const north=x>=4215.635 && x<=7158.325 && !mouth?.north &&
       !(x>6924.45 && x<6934) && !(x>6997 && x<7010.6);
     const rows=at(x);
-    assert.equal(rows.length,Number(north)+Number(south),"missing or extra pavement at "+x);
-    if(north && (x<6985 || x>=7015.635)) {
+    // The straight strip hands off to one curved landing on each side
+    // of the mouth. Never count a closed leg or double-cover the joint.
+    const arcs=walks.corners.filter(({origin,arc})=>
+      x!==arc[0][0] && (x-origin[0])*(x-arc[0][0])<=0);
+    const turnsNorth=arcs.some(({origin})=>origin[2]<westSection(x)[2]);
+    const turnsSouth=arcs.some(({origin})=>origin[2]>westSection(x)[2]);
+    assert.equal(rows.length+arcs.length,Number(north)+Number(south),"missing or extra pavement at "+x);
+    if(north && !turnsNorth && (x<6985 || x>=7015.635)) {
       const edge=x<=6515?westSection(x)[3]:samplePalm(crossing.stations,x)[3];
       const [,,n,s]=rows.at(-1);
       assert.ok(Math.abs(s-edge)<.001 && Math.abs(s-n-2.15)<.001);
     }
-    if(south) {
+    if(south && !turnsSouth) {
       const edge=x<4317?samplePalm(west.beach,x)[4]:westSection(x)[4];
       const [,,n,s]=rows[0];
       assert.ok(Math.abs(n-edge)<.001 && Math.abs(s-n-2.15)<.001);
@@ -80,7 +86,39 @@ test("Paint follows the side streets and the loop and the concrete matches nativ
     }
     i+=12; // Two vertical skirts, outside the contact mesh.
   }
+  const asphalt=layers.find(m=>m.layer===2).geometry.getAttribute("position");
+  let j=0;
+  for(const {origin,arc,seam} of walks.corners) {
+    for(let k=1;k<arc.length;k++) {
+      const a=arc[k-1].slice(0,3),b=arc[k].slice(0,3),c=arc[k-1].slice(3),d=arc[k].slice(3);
+      const up=(a[2]-origin[2])*(b[0]-origin[0])>(a[0]-origin[0])*(b[2]-origin[2]);
+      for(const p of (up?[a,c,d,a,d,b]:[a,b,d,a,d,c])) {
+        assert.deepEqual([base.getX(i),base.getY(i),base.getZ(i)],p.map(Math.fround));
+        i++;
+      }
+      const hinge=k===1 && seam ? seam : origin;
+      const apron=up?[hinge,a,b]:[hinge,b,a];
+      if(hinge!==origin) apron.unshift(origin,hinge,b);
+      for(const p of apron) {
+        assert.deepEqual([asphalt.getX(j),asphalt.getY(j),asphalt.getZ(j)],p.map(Math.fround));
+        j++;
+      }
+      i+=6; // outer face, below the contact mesh
+    }
+    i+=6; // end of the side-street landing
+  }
+  assert.equal(j,asphalt.count);
   assert.equal(i,base.count);
+  // Float32 world positions must preserve the triangle winding and grade
+  // even at the tight Saturn seam. Only skirts may be vertical.
+  for(const pos of [asphalt,base]) for(let k=0;k<pos.count;k+=3) {
+    const delta=(d)=>[pos.getX(k+d)-pos.getX(k),pos.getY(k+d)-pos.getY(k),pos.getZ(k+d)-pos.getZ(k)];
+    const [x,y,z]=delta(1),[u,h,v]=delta(2);
+    const up=z*u-x*v;
+    if(pos===base && up===0) continue;
+    assert.ok(up>0,"inverted or degenerate road surface at "+pos.getX(k));
+    assert.ok(Math.hypot(y*v-h*z,x*h-y*u)/up<.105,"steep surface at "+pos.getX(k));
+  }
   for(i=0;i<paint.count;i++) {
     const x=paint.getX(i),y=paint.getY(i),z=paint.getZ(i);
     const mesh=x>6900?loop.deck:west.deck;
@@ -109,5 +147,43 @@ test("Westbound bike striping reaches the bus approach and planted verges leave 
     const r=(kind==="tree" || kind==="palm") ? .4 : radius;
     for(const [,h,n,s] of at(x)) if(y+1>h)
       assert.ok(z+r<=n || z-r>=s,kind+" blocks the walk at "+x);
+  }
+});
+
+test("Curved returns are tangent to both road edges and leave every side street open",()=>{
+  const ends=walks.rows.flatMap(run=>[run[0],run.at(-1)]);
+  const seen=new Set();
+  let full=0;
+  for(const {origin,arc} of walks.corners) {
+    const [x,,z]=origin;
+    const north=z<westSection(x)[2];
+    const j=west.junctions.find(j=>Math.abs(j.x-x)===j.half);
+    assert.ok(j && (north?j.north:j.south));
+    assert.ok(!seen.has(x+":"+north));
+    seen.add(x+":"+north);
+    const [u,h,v,bx,by,bz]=arc[0];
+    assert.equal(bx,u);
+    assert.equal(by,h);
+    assert.ok(ends.some(([a,b,n,s])=>u===a && h===b && Math.min(v,bz)===n && Math.max(v,bz)===s));
+    const [p,q,r]=arc.at(-1);
+    assert.ok(Math.abs(elevation(west.deck,p,r)-q)<.001);
+    // Equal tangent lengths. The circle center is on the normal to
+    // Palm at the first station, toward the side street.
+    const run=Math.hypot(u-x,v-z);
+    assert.ok(Math.abs(Math.hypot(p-x,r-z)-run)<.001);
+    const nx=(z-v)/run*Math.sign((u-x)*(r-z)),nz=(u-x)/run*Math.sign((u-x)*(r-z));
+    const radius=((p-u)**2+(r-v)**2)/(2*((p-u)*nx+(r-v)*nz));
+    if(Math.abs(radius-4.2672)<.001) full++;
+    else assert.ok((x===4312 || x===6515) && radius>2.15 && radius<4.2672);
+    for(const [a,b,c,d,e,f] of arc) {
+      assert.ok(Math.abs(Math.hypot(a-u-radius*nx,c-v-radius*nz)-radius)<.001);
+      assert.ok(Math.hypot(a-d,c-f)>1.94);
+      assert.ok(walkEarth((a+d)/2,99,(c+f)/2)<Math.max(b,e)-.3);
+    }
+  }
+  assert.equal(full,45);
+  for(const j of west.junctions) for(const north of [false,true]) for(const d of [-1,1]) {
+    const x=j.x+j.half*d;
+    assert.equal(seen.has(x+":"+north),Boolean(north?j.north:j.south) && (north || x<6515));
   }
 });

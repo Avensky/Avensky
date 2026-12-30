@@ -1,3 +1,4 @@
+import { roadSigns } from "../src/world/roadSigns.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import plan from "../../avenlab-server/src/world/palmMain.json" with {type:"json"};
@@ -102,5 +103,8 @@ test("Rendered road and earth match native triangles and markings stay above pav
       assert.ok(dy>.02 && dy<.06,"paint height at "+[x,z,dy]);
     }
   }
-  for(const layer of [2,3,4,5,7,8,16,18]) assert.ok(parts.some(p=>p.layer===layer));
+  for(const layer of [2,3,4,5,7,8,16]) assert.ok(parts.some(p=>p.layer===layer));
+  // Green panels now have their own signed hardware and face material.
+  assert.deepEqual(roadSigns(parts).map(s=>[s.kind,s.number,s.text,s.yaw]),
+    [["exit","5B","Main Street",0],["gore","5B",undefined,0]]);
 });

@@ -1,15 +1,36 @@
 // World metres. Increasing X points east, decreasing Z faces the marsh.
-// The shared collision profile contains only the raised spans. At every
-// opening, a gentle curb cut lands on the existing side street or ramp.
+// Raised approaches descend onto flush curved landings at side streets.
+// Asphalt and pedestrian support share each sampled edge in both engines.
+import { curbReturn } from "./curbReturn.ts";
 import { samplePalm } from "../../world/palmAvenue.ts";
 type Table=number[][];
-type West={sections:Table;beach:Table;junctions:{x:number;half:number;north:number;south:number}[]};
+type West={deck:Table[];sections:Table;beach:Table;junctions:{x:number;half:number;north:number;south:number}[]};
 export const palmWalkWidth=2.15;
 const rise=.13, apron=2.1;
 const round=(v:number)=>Math.round(v*10000)/10000;
 
 export function buildPalmWalks(west:West,crossing:{stations:Table},loop:{rows:Table}) {
   const rows:Table[]=[];
+  const corners:(ReturnType<typeof curbReturn> & {seam:number[]|null})[]=[];
+  function turn(line:Table,x:number,dir:number,north:boolean) {
+    const i=line.findIndex(p=>p[0]===x);
+    const [,,z]=line[i];
+    const d=north?-1:1;
+    // Read the outer edge of the first panel, including 9th's taper.
+    const touching=west.deck.filter(tri=>tri.some(p=>p[0]===x && p[2]===z));
+    const ahead=touching.flat().filter(([u,,v])=>d*(v-z)>1 && dir*(u-x)>-1.2);
+    const side=ahead.find(([u,,v])=>ahead.filter(p=>p[0]===u && p[2]===v).length===1);
+    if(!side) throw Error("Missing side-street edge at "+x);
+    // The last 0.635 m west of the Saturn seam is almost collinear with
+    // the next 2 m. Stop at that joint, before the bridge taper begins.
+    const along=line[i+dir*(x===6515 ? 2 : 1)];
+    const corner=curbReturn(line[i],along,side,palmWalkWidth,14*.3048);
+    // Resample after rounding X so every tangent matches its straight run.
+    const [u,h,v]=samplePalm(line,corner.arc[0][0]);
+    corner.arc[0]=[u,h,v,u,h,v+d*palmWalkWidth].map(round);
+    corners.push({...corner,seam:x===6515?line[i+dir].map(round):null});
+    return corner.arc[0][0];
+  }
   function span(profile:Table,start:number,end:number,north:boolean,rampStart=true,rampEnd=true) {
     const points=new Set([start,end]);
     if(rampStart) points.add(start+apron);
@@ -38,15 +59,17 @@ export function buildPalmWalks(west:West,crossing:{stations:Table},loop:{rows:Ta
     }
     let start=line[0][0];
     for(const j of west.junctions) if(north?j.north:j.south) {
-      span(line,start,j.x-j.half,north,start!==line[0][0]);
-      start=j.x+j.half;
+      span(line,start,turn(line,j.x-j.half,-1,north),north,start!==line[0][0]);
+      // Eastbound's south walk ends at Saturn.
+      if(j.x+j.half<6515) start=turn(line,j.x+j.half,1,north);
     }
   }
 
   const road=lip(crossing.stations,true);
   // The northwest corner of Saturn is on the last 0.635 m of Palm.
   const saturn=lip(west.sections,true).find(([x])=>x===6515)!;
-  span([saturn,...road],6515,6924.45,true);
+  const northEdge=[saturn,...road];
+  span(northEdge,turn(northEdge,6515,1,true),6924.45,true);
   const arc=loop.rows.slice(0,12).map(([x,y,z,dx,dz])=>[x+dx,y,z+dz]).reverse();
   span(road,6934,6985,true);
   // Keep the channelised loop exit open. Fill only the two tapered tips
@@ -65,5 +88,5 @@ export function buildPalmWalks(west:West,crossing:{stations:Table},loop:{rows:Ta
     const [,y,outer]=samplePalm([nose,seat],x);
     landing.unshift([x,y,samplePalm(road,x)[2]-palmWalkWidth,outer]);
   }
-  return {rows:rows.map(run=>run.map(row=>row.map(round)))};
+  return {rows:rows.map(run=>run.map(row=>row.map(round))),corners};
 }

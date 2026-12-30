@@ -16,7 +16,7 @@ export const palmVistas = {
   garden: { title:"Bike path rejoin", eye:[6982,12.76,14677.62], aim:[6992,11.65,14671.9], focus:[6995.635,14672.25], fov:54 },
   approach: { title:"Facing the flyover from Exit 5A", eye:[6930.96,13.72,14623], aim:[6930.7,12.3,14685], focus:[6930,14665], fov:59 },
   // Eastbound lane four, the fork, then the driver's and rider's views of the same crossing.
-  split: { title:"Freeway lanes", eye:[6688,6.92,14674.8], aim:[6750,7.48,14672], focus:[6747,14670], fov:43 },
+  split: { title:"Freeway lanes", eye:[6654,6.1,14672.6], aim:[6704,8.5,14670.3], focus:[6704,14670], fov:43 },
   ramp: { title:"I-5 North and South split", eye:[6730,8.46,14674.85], aim:[6800,9,14669], focus:[6791,14676], fov:52 },
   slip: { title:"I-5 South approach", eye:[6844,12.34,14688.05], aim:[6885,10.35,14698.6], focus:[6885,14698.7], fov:48 },
   yield: { title:"I-5 South yield", eye:[6935,13.07,14711.8], aim:[6959,11.9,14709.25], focus:[6955,14717], fov:64 },
@@ -45,6 +45,9 @@ export const palmVistas = {
   crown: { title:"Flyover hill", eye:[6954,13.23,14661.85], aim:[6941,14,14691], focus:[6941,14692], fov:72 },
   fork: { title:"Beach and Silver Strand", eye:[4394,7.42,14626.7], aim:[4317,6.7,14617], focus:[4317,14617], fov:52 },
   ninth: { title:"9th Street", eye:[4622,6.22,14640.4], aim:[4548,4.5,14639], focus:[4548,14646], fov:51 },
+  stop: { title:"Florence side-street stop", eye:[5242,9.4,14686], aim:[5244,9.6,14677], focus:[5240,14674], fov:61 },
+  allway: { title:"Donax and 11th · four-way stop", eye:[4860,7.9,14819], aim:[4893,7.35,14817], focus:[4894,14817], fov:54 },
+  tee: { title:"18th Street · T intersection", eye:[6337,6.85,14672], aim:[6372,4.3,14679], focus:[6372,14671], fov:55 },
   florence: { title:"Florence crest", eye:[5200,9.31,14661.6], aim:[5340,7.7,14663], focus:[5240,14661], fov:48 },
   wetland: { title:"East toward 16th", eye:[5654,5.02,14668.3], aim:[5845,6.65,14669], focus:[5760,14669], fov:43 },
   saturn: { title:"Saturn Boulevard", eye:[6565,5.7,14652], aim:[6502,1.8,14652], focus:[6516,14660], fov:44 },
