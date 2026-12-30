@@ -169,7 +169,7 @@ function entryFixture() {
     tick: () => new Promise(resolve => setImmediate(resolve)) };
 }
 
-test("verified credentials become an inert, sanitized face until the roster starts its camera shot", async () => {
+test("submitted credentials stay hidden until the roster starts its camera shot", async () => {
   const { window, document, canvas, answers, mount, submit, tick } = entryFixture();
   try {
     window.addEventListener("avensky:resume-game", mount);
@@ -189,7 +189,8 @@ test("verified credentials become an inert, sanitized face until the roster star
     assert.equal(layer.getAttribute("aria-hidden"), "true");
     assert.equal(layer.querySelector("input,button,textarea,form,a,[tabindex],[href]"), null);
     assert.doesNotMatch(layer.innerHTML, /fixture-secret|fixture-player/);
-    assert.equal(layer.querySelector(".garage-entry-card").style.top, "62px");
+    assert.equal(layer.querySelector(".garage-entry-card"), null, "submission never brings back the old form");
+    assert.equal(document.querySelector(".garage-handoff-status").textContent, "Loading characters…");
     assert.equal(email.value, "");
     assert.equal(password.value, "");
     assert.equal(password.type, "password");
@@ -210,6 +211,70 @@ test("verified credentials become an inert, sanitized face until the roster star
     assert.equal(document.querySelector("#garage-entry-handoff"), null);
     assert.equal(document.documentElement.hasAttribute("data-entry-handoff"), false);
     assert.equal(document.querySelector("canvas"), canvas);
+  } finally { window.close(); }
+});
+
+test("a pending POST hides the whole portal card, submits once and restores fields on network failure", async () => {
+  const { window, document, tick, canvas } = entryFixture();
+  try {
+    let rejectRequest;
+    const sent = [];
+    window.fetch = async (_url, options) => {
+      sent.push(options.body.toString());
+      return new Promise((_resolve, reject) => { rejectRequest = reject; });
+    };
+    const form = document.querySelector("form");
+    const card = form.closest(".garage-entry-card");
+    const email = form.querySelector("[name=email]");
+    const password = form.querySelector("[name=password]");
+    email.value = "fixture@example.test";
+    password.value = "fixture-password";
+    password.focus();
+    const submit = () => form.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+    submit();
+    assert.equal(card.dataset.portalSubmitting, "true");
+    assert.equal(form.inert, true);
+    assert.equal(form.getAttribute("aria-hidden"), "true");
+    assert.equal(card.querySelector('[data-portal-submit-status][role=status]').textContent, "Signing in…");
+    submit();
+    assert.equal(sent.length, 1);
+    const fields = new URLSearchParams(sent[0]);
+    assert.equal(fields.get("email"), email.value);
+    assert.equal(fields.get("password"), password.value);
+    rejectRequest(Error("connection lost"));
+    await tick();
+    assert.equal(card.hasAttribute("data-portal-submitting"), false);
+    assert.equal(form.getAttribute("aria-hidden"), null);
+    assert.equal(card.querySelector("[data-portal-submit-status]"), null);
+    assert.equal(form.querySelector("[name=password]").value, "fixture-password");
+    assert.match(card.querySelector("[data-portal-feedback]").textContent, /Check your connection/);
+    assert.equal(document.activeElement, password);
+    assert.equal(document.querySelector("canvas"), canvas);
+  } finally { window.close(); }
+});
+
+test("non-login forms also show a pending status, preserve the clicked action and reveal the returned form", async () => {
+  const { window, document, tick } = entryFixture();
+  try {
+    const card = document.querySelector(".garage-entry-card");
+    card.innerHTML = '<form method="post" action="/__alpha/forgot-password"><input name="email" value="fixture@example.test">' +
+      '<button type="submit" name="decision" value="send">Send</button></form>';
+    const form = card.querySelector("form");
+    let resolveRequest;
+    let sent;
+    window.fetch = async (_url, options) => {
+      sent = options.body.toString();
+      return new Promise(resolve => { resolveRequest = resolve; });
+    };
+    form.dispatchEvent(new window.SubmitEvent("submit", { bubbles: true, cancelable: true, submitter: form.querySelector("button") }));
+    assert.equal(new URLSearchParams(sent).get("decision"), "send");
+    assert.equal(card.querySelector("[data-portal-submit-status]").textContent, "Sending request…");
+    resolveRequest({ ok: false, url: base + "/__alpha/forgot-password", headers: new Headers({ "content-type": "text/html" }),
+      text: async () => '<main class="garage-entry-body"><section class="garage-entry-card"><p role="alert">Try again</p><form method="post" action="/__alpha/forgot-password"></form></section></main>' });
+    await tick();
+    assert.equal(document.querySelector("[data-portal-submit-status]"), null);
+    assert.match(document.querySelector("[role=alert]").textContent, /Try again/);
+    assert.ok(document.querySelector("form"));
   } finally { window.close(); }
 });
 
