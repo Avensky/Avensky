@@ -1,6 +1,11 @@
 import { fitTrxCab } from "./trxCab.ts";
 import { cleanPickupGrille } from "./pickupGrille.ts";
 import { cleanPickupTailgate } from "./pickupTailgate.ts";
+import { cleanRallyFinish } from "./rallyFinish.ts";
+import { cleanModel3Wheels } from "./model3WheelMarks.ts";
+import { cleanGranviaMarks } from "./granviaMarks.ts";
+import { cleanFortunerMarks } from "./fortunerMarks.ts";
+import { cleanRoadHubMarks } from "./roadHubMarks.ts";
 import { cleanBadge, fleetBadgeRole } from "./fleetBadges.ts";
 import { finishReflection, reflectionRole } from "./fleetReflections.ts";
 import { civicPalomarSurface, fitPalomarExhaust, palomarCover, palomarMirrors } from "./civicPalomar.ts";
@@ -14,7 +19,7 @@ import { fitModel3Glazing } from "./model3Glazing.ts";
 import { editionSurface } from "./avenskyEditions.ts";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "../../game/preview/windowTones.ts";
 import { Color, DoubleSide, FrontSide, MeshBasicMaterial, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
-import { FLEET_SURFACES } from "./fleetMaterialLibrary.ts";
+import { FLEET_SURFACES, sharedFleetRoughness } from "./fleetMaterialLibrary.ts";
 import { sportProjectorLimit, sportProjectors } from "./reviewLamps.ts";
 import { CLEAR_LAMP_OPACITY, archiveLens, clearLamp, frontCover, finishBareRim, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
 import { repairArchiveSupra } from "./assetMaterialRepairs.ts";
@@ -174,6 +179,10 @@ const pandemShells = new Map<number, number>([...fixedGlass, [188, 348], [192, 3
 export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   id = model3VisualId(id, roots[0]);
   const releaseTrim: Array<() => void> = [];
+  if (id === "review-wrx-sti-spec-c") for (const root of roots) {
+    const restore = cleanRallyFinish(id, root);
+    if (restore) releaseTrim.push(restore);
+  }
   const normalized = id.startsWith("review-");
   const baja = id === "review-tacoma-baja" && roots.some(root => root.getObjectByName("TT27_Sprung"));
   const singleCab = id === "review-tacoma-single-cab" || id === "review-tacoma-baja-sprint" || id === "review-strand-rescue-08";
@@ -247,6 +256,22 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
     const multiple = Array.isArray(mesh.material);
     const repair = (source: Material) => {
       if (!(source instanceof MeshStandardMaterial) && !(source instanceof MeshBasicMaterial)) return source;
+      // Mission 500 has four dedicated racing slicks. Only their color map
+      // carries the yellow sidewall print. The steel wheel uses another draw.
+      if (!multiple && id === "review-camry-stock-car-nascar-2015" &&
+          source instanceof MeshStandardMaterial && source.name === "camry:Vehicle_Exterior_mm_tyre1" &&
+          source.userData.avenlab?.id === "material_8" && source.map && !source.alphaMap &&
+          mesh.geometry.attributes.position?.count === 546 && mesh.geometry.index?.count === 2496) {
+        const cached = owned.get(source)?.get("slick");
+        if (cached) return cached;
+        const rubber = source.clone();
+        rubber.map = null;
+        finishWheel(rubber, "rubber");
+        rubber.roughnessMap = sharedFleetRoughness("rubber-micrograin");
+        if (rubber instanceof MeshPhysicalMaterial) rubber.specularColor.set(0xffffff);
+        owned.set(source, new Map([["slick", rubber]]));
+        return rubber;
+      }
       if (normalized) {
         const cached = owned.get(source)?.get("edition");
         if (cached) return cached;
@@ -288,6 +313,13 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
           copy.bumpMap = source.normalMap;
           copy.normalMap = null;
           copy.bumpScale = tire ? .0007 : .00025;
+          if (tire && !sti) {
+            // The van's pale, metallic sidewall should read as rubber.
+            // Retain the texture and the measured tread relief.
+            finishWheel(copy, "rubber");
+            copy.color.set(0x484e54);
+            if (copy instanceof MeshPhysicalMaterial) copy.specularColor.set(0xffffff);
+          }
           variants.set("height", copy);
           return copy;
         }
@@ -385,11 +417,17 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
     const restore = fitBajaPanels(root);
     if (restore) releaseTrim.push(restore);
   }
+  // Attach hub finishes to the prepared opaque materials, including wheels
+  // that were detached into the rolling hierarchy. Undo these changes first.
+  const hubFinishes = roots.map(root =>
+    cleanRoadHubMarks(id, root) ?? cleanModel3Wheels(id, root) ??
+    cleanGranviaMarks(id, root) ?? cleanFortunerMarks(id, root));
   // Insets borrow the prepared paint and glass. Detach them before
   // returning the rest of the meshes to their original materials.
   const details = roots.map(root => fitStockRoadDetails(id, root));
   return () => {
     for (const restore of details) restore?.();
+    for (const restore of hubFinishes) restore?.();
     for (const [mesh, material] of saved) mesh.material = material;
     for (const variants of owned.values()) for (const material of variants.values()) material.dispose();
     for (const restore of releaseTrim.splice(0)) restore();

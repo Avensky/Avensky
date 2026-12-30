@@ -131,3 +131,7 @@ The 37 normalized vehicles appear in Garage → Vehicle → All on staging. Sear
 [Private fleet transfer run 51194948130](https://github.com/Avensky/Avensky/actions/runs/51194948130) verified all 37 individual objects at 14efac936492eada55369c3a07897200d5c7dfc5 before registration. The historical filename pending-fleet.json stays stable for the importer and publisher. Verify replacements in a separate pending manifest before promoting them.
 
 Garage CI runs the clearance sweep, wheel geometry budget, release coverage, surface restoration and headlight comparison. The headlight fixture alternates the baseline order, checks light output, pixel parity and shader counts, and records timings that include GPU readback. Compare timings on like hardware only.
+
+### Checking wheel and body repairs
+
+Use **Customize → Rims** for a close view. On the A91 CF, Granvia, Fortuner and Model 3 Realistic Graphics, check the center caps with the wheel facing the camera. The Palomar R keeps a red caliper under silver spokes. Mission 500 has plain racing slicks and the Granvia uses dark rubber with its original tread relief. Rotate back to **Exterior** on the WRX Spec C to check the graphite body, then try a different paint color. The light pod, ducts and hinges should stay dark. These repairs affect rendered models. Catalog names still identify the vehicles, and the private source assets are unchanged.
