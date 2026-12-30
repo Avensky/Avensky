@@ -384,7 +384,7 @@ export const LayoutInstances = memo(function LayoutInstances({
             !(o.piece===LIFT && (live || detailed)) &&
             !(live && (o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && (o.piece==='excavated-waterfall' || o.piece==='coastal-water-visual')))) &&
             (collisionOnly || wireframe || (o.piece !== "harbor-liner" && o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && !stagingSceneryFor(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
-            !(detailed && (isGridReturn(o) || isBikeLink(o))) &&
+            !(detailed && (o.piece.startsWith("circle-garden-") || isGridReturn(o) || isBikeLink(o))) &&
             !(detailed && o.piece==="regional-stop") &&
             !(detailed && (scenicProp(o) || isGrass(o))) && !fences?.shapes.has(o.piece) && !tunnels?.hidden.has(o.id) &&
             !o.road &&

@@ -3,8 +3,10 @@ import { furnishingConflict } from "./furnishingClearance.ts";
 import { cargoQuayFreeboard, harborVesselFit, mooredHarborVessel } from "./harborVessel.ts";
 import { isWaterRegion, waterSurfaceAt } from "./waterRegions.ts";
 import { snapKitSockets } from "../mapKit/sockets.ts";
+import { circleKits, roundabout } from "./roundabouts.ts";
+import { checkRoundaboutAccess } from "./roundaboutClearance.ts";
 import { turningStreet, turningStreetTemplates } from "./turningStreets.ts";
-import { degrees, makePieceObject, parseLayout, pieceById, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
+import { degrees, layoutShapeCount, MAX_LAYOUT_PARTS, makePieceObject, parseLayout, pieceById, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { scopeChildKind, selectionBounds } from "../document/layoutScopes.ts";
 import { MODERN_HOUSE_16, modernHouse16Layout } from "../models/modernHouse16.ts";
 import loftLayout from "./loftInterior13Layout.json" with { type: "json" };
@@ -139,6 +141,9 @@ export function reusableSceneGroups(base: WorldLayout) {
 }
 
 export function sceneTemplate(base: WorldLayout, kitId: string) {
+  const circle=circleKits.find(entry=>entry.id===kitId);
+  if(circle) return {name:circle.name,use:circle.use,objects:roundabout(circle),
+    prefix:"scene-"+circle.id,sourceId:null};
   const road=turningStreetTemplates.find(entry=>entry.id===kitId);
   if(road) return {name:road.name,use:road.use,objects:turningStreet(road.id,"turn",[0,0,0],0,8.5,true).objects,
     prefix:"scene-"+road.id,sourceId:null};
@@ -169,6 +174,12 @@ export function sceneTemplate(base: WorldLayout, kitId: string) {
 }
 
 export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string | null, origin: V3, yaw = 0, magnetRadius = 0, findNearby = false) {
+  const placement = previewSceneKit(base, kitId, parentId, origin, yaw, magnetRadius, findNearby);
+  if (placement.previewOnly) throw Error(placement.previewOnly.reason);
+  return placement;
+}
+
+export function previewSceneKit(base: WorldLayout, kitId: string, parentId: string | null, origin: V3, yaw = 0, magnetRadius = 0, findNearby = false) {
   if (origin.length !== 3 || !origin.every(Number.isFinite) || !Number.isFinite(yaw)) {
     throw Error("Enter a finite position and rotation.");
   }
@@ -190,14 +201,18 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
     const a=degrees*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
     return [p[0]*c+p[2]*s,p[1],-p[0]*s+p[2]*c];
   };
+  const circle = circleKits.some(entry => entry.id === kitId);
   if (magnetRadius > 0) {
     let best: {distance:number; yaw:number; origin:V3} | undefined;
-    for (const member of template.objects.filter(o => o.terrain?.traffic === "street-approach")) {
+    for (const member of template.objects.filter(o => o.terrain?.traffic === "street-approach" ||
+        (circle && o.piece.startsWith("section-street-")))) {
       const offset = rotate(member.position,yaw);
       const desired = origin.map((v,i) => v+offset[i]) as V3;
       const hit = snapKitSockets({...member,yaw:yaw+member.yaw}, desired, base.objects, magnetRadius);
-      if (!hit || (best && hit.distance >= best.distance)) continue;
+      if (!hit || (circle && hit.lock.moving !== 1) || (best && hit.distance >= best.distance)) continue;
       const groupYaw = hit.yaw - member.yaw;
+      // Only attach the outward socket. Keep the circle on the chosen side of the street.
+      if (circle && Math.cos((groupYaw-yaw)*Math.PI/180) <= 0) continue;
       const attached = rotate(member.position,groupYaw);
       best = {distance:hit.distance, yaw:groupYaw, origin:hit.position.map((v,i)=>v-attached[i]) as V3};
     }
@@ -213,6 +228,16 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
     }
     return { ...member, id: id + "-" + suffix(member, i), yaw: degrees(yaw + member.yaw), position };
   });
+  if (circle) {
+    checkRoundaboutAccess(base.objects, objects, origin[1]);
+    // Allow a plan overlay on a full map, never an over-budget document.
+    const needed = layoutShapeCount(objects);
+    const remaining = MAX_LAYOUT_PARTS - layoutShapeCount(base.objects);
+    if (needed > remaining) {
+      const reason = `Plan preview only. This roundabout needs ${needed} collision shapes. The current layout has ${remaining} available.`;
+      return {layout:base,groupId:"",origin,yaw,previewOnly:{objects,reason}};
+    }
+  }
   const furniture = furnishingFor(kitId);
   if (furniture) {
     const conflict = furnishingConflict(furniture, objects, base.objects, origin, yaw);
