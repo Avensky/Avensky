@@ -49,7 +49,7 @@ function waitForSocket(socket, type, phase, milliseconds, accepts = () => true) 
   });
 }
 
-test("a verified second device can cancel or explicitly transfer the real game", {
+test("the newest successful device sign-in immediately takes over the real game", {
   skip: !binary && "Set AVENSKY_TEST_GAME_BIN to a built staging-capable game server",
   timeout: 30_000,
 }, async () => {
@@ -118,24 +118,13 @@ test("a verified second device can cancel or explicitly transfer the real game",
     assert.equal(failed.status, 400);
     assert.equal((await verify(cookieA)).status, 204);
 
-    async function requestTransfer() {
-      const prompt = await post("/sign-in", { email, password });
-      assert.equal(prompt.status, 200);
-      assert.equal(prompt.headers.get("set-cookie"), null);
-      return (await prompt.text()).match(/name="handoff" value="([a-f0-9]{64})"/)[1];
-    }
-    const transfer = (handoff, decision) => post("/__alpha/sign-in/transfer", { handoff, decision });
-    const cancelled = await requestTransfer();
-    assert.equal((await transfer(cancelled, "cancel")).headers.get("location"), "/sign-in");
-    assert.equal((await transfer(cancelled, "continue")).status, 409);
-    const approved = await requestTransfer();
-    assert.equal((await verify(cookieA)).status, 204);
+    // Device A stays connected after bad credentials. A successful new
+    // sign-in takes over automatically without needing access to A.
     assert.equal(deviceA.readyState, WebSocket.OPEN);
     const displaced = waitForSocket(deviceA, "close", "Displaced device A close", 5000);
-    const [closedA, ...results] = await Promise.all([displaced, transfer(approved, "continue"), transfer(approved, "continue")]);
-    assert.deepEqual(results.map(r => r.status).sort(), [303, 409]);
-    const signedIn = results.find(r => r.status === 303);
+    const [closedA, signedIn] = await Promise.all([displaced, post("/sign-in", { email, password })]);
     assert.equal(signedIn.status, 303);
+    assert.equal(signedIn.headers.get("location"), "/");
     const cookieB = signedIn.headers.get("set-cookie").split(";")[0];
     assert.equal(closedA.code, 4001);
     assert.equal((await verify(cookieA)).status, 401);
@@ -145,6 +134,19 @@ test("a verified second device can cancel or explicitly transfer the real game",
     assert.equal((await post("/__alpha/sign-out", {}, cookieA)).status, 403);
     assert.equal((await verify(cookieB)).status, 204);
     assert.equal(deviceB.readyState, WebSocket.OPEN);
+
+    // Switching back from another unattended device requires only a valid
+    // new sign-in, and does not revive stale grants or change the profile.
+    const displacedB = waitForSocket(deviceB, "close", "Displaced device B close", 5000);
+    const [closedB, signedBack] = await Promise.all([displacedB, post("/sign-in", { email, password })]);
+    assert.equal(closedB.code, 4001);
+    assert.equal(signedBack.status, 303);
+    const cookieC = signedBack.headers.get("set-cookie").split(";")[0];
+    assert.equal((await verify(cookieA)).status, 401);
+    assert.equal((await verify(cookieB)).status, 401);
+    assert.equal((await post("/__alpha/sign-out", {}, cookieB)).status, 403);
+    assert.equal((await verify(cookieC)).status, 204);
+    await connectProfile(cookieC, "Returning device C profile", profile);
   } finally {
     for (const socket of sockets) socket.close();
     for (const server of [portal, gate]) {
