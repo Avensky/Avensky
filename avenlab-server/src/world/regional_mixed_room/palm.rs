@@ -103,7 +103,7 @@ fn regional_palm_width_and_ownership() {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{crossing::station_guide, open, paved_wheels, race_pages, tests::palm_fixture,
+    use super::super::{crossing::{parking_guide, station_guide}, open, paved_wheels, race_pages, tests::palm_fixture,
         MixedRoom, PhysicsWorld, POINT_LOMA_MANIFEST, SIMULATION_DT};
     use rapier3d::prelude::*;
     use std::path::Path;
@@ -126,6 +126,7 @@ mod tests {
         North { left: bool },
         Avenue { west: bool },
         Station,
+        Parking,
         Saturn,
         Boulevard,
         Flyover { left: bool },
@@ -140,8 +141,8 @@ mod tests {
         w.set_combat_allowed(false);
         assert_eq!(room.installation()["palm_streets"], 1);
         let h = match grid {
-            Grid::Saturn | Grid::Boulevard | Grid::SouthRamp | Grid::Station => {
-                if matches!(grid, Grid::Station) {
+            Grid::Saturn | Grid::Boulevard | Grid::SouthRamp | Grid::Station | Grid::Parking => {
+                if matches!(grid, Grid::Station | Grid::Parking) {
                     assert_eq!(room.installation()["palm_station"], 1);
                 }
                 room.spawn_staging_grid(&mut w, "pilot", "brz", "red", super::guide_grid(path))
@@ -171,11 +172,12 @@ mod tests {
         let north = matches!(grid, Grid::North { .. });
         let avenue = matches!(grid, Grid::Avenue { .. });
         let station = matches!(grid, Grid::Station);
+        let parking = matches!(grid, Grid::Parking);
         let saturn = matches!(grid, Grid::Saturn);
         let boulevard = matches!(grid, Grid::Boulevard);
         let ramp = matches!(grid, Grid::Flyover { .. } | Grid::SouthRamp);
         let n = path.len();
-        assert!(n > if north || saturn || station { 120 } else { 1000 });
+        assert!(n > if north || saturn || station || parking { 120 } else { 1000 });
         let direction = (path[n-1][0] - path[0][0]).signum();
         let mut stations = vec![0_f32];
         for pair in path.windows(2) {
@@ -213,7 +215,7 @@ mod tests {
             let remaining = stations[n-1] - stations[index];
             let ending = remaining < 4.;
             let settle = tick < (2./SIMULATION_DT) as usize;
-            let cruise = if avenue || boulevard || ramp || station { 9. } else {
+            let cruise = if parking { 4.5 } else if avenue || boulevard || ramp || station { 9. } else {
                 let bend = if saturn { (p.x - 6506.).hypot(p.z - 14664.75) }
                     else if north { (p.x - 7160.).hypot(p.z - 14659.5) }
                     else { (p.x - 6919.3).hypot(p.z - 14646.5) };
@@ -259,7 +261,7 @@ mod tests {
         stopped && !room.halted && airborne == 0 && offroad == 0 && distance >= progress - 5.
             && progress >= stations[n-1] - 4.5
             && progress > if avenue { 2700. } else if boulevard { 1900. } else if north { 100. }
-                else if station { 350. } else if saturn { 500. } else { 700. }
+                else if station { 350. } else if parking { 105. } else if saturn { 500. } else { 700. }
     }
 
     #[test]
@@ -319,20 +321,30 @@ mod tests {
 
     #[test]
     fn regional_palm_station_braking_and_wheel_contact() {
-        for west in [false, true] {
+        for (guide, kind, name) in [
+            (station_guide(false), Grid::Station, "station-east"),
+            (station_guide(true), Grid::Station, "station-west"),
+            (parking_guide().to_vec(), Grid::Parking, "station-parking"),
+        ] {
             let (mut w, mut room) = palm_fixture();
             assert!(room.installation().get("palm_station").is_none());
             w.set_combat_allowed(false);
-            let path = resample(&station_guide(west));
+            let path = resample(&guide);
             let grid = super::guide_grid(&path);
             let mut keys = room.pins.clone();
             keys.extend(race_pages(grid[0], grid[2], 0., 0.).unwrap());
             room.swap(&mut w, &keys).unwrap();
             let config = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
             let h = w.spawn_vehicle_at_site("pilot".into(), "brz", "red", config, None, Some(grid)).unwrap();
-            let name = if west { "station-west" } else { "station-east" };
-            assert!(follow(w, room, h, &path, Grid::Station, name));
+            assert!(follow(w, room, h, &path, kind, name));
         }
+    }
+
+    #[test]
+    #[ignore = "Requires the verified private staging installation"]
+    fn regional_palm_parking_drive() {
+        let dir = std::env::var("AVENLAB_PALM_TEST_DIR").unwrap();
+        assert!(drive(Path::new(&dir), &resample(parking_guide()), Grid::Parking, "station-parking"));
     }
 
     // Separate tests ensure a failed run never suppresses the other direction.

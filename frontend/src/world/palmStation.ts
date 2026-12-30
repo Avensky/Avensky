@@ -1,6 +1,7 @@
 import { signalLayers } from "./bayColors.ts";
 import plan from "../../../avenlab-server/src/world/palmStation.json" with {type:"json"};
-import { avenueBrush, samplePalm } from "./palmAvenue.ts";
+import { stationParking } from "./stationParking.ts";
+import { avenueBrush, mergePaint, roadArrow, samplePalm } from "./palmAvenue.ts";
 import { elevation } from "./palmNorthGarden.ts";
 import { stationTrack } from "./stationTrack.ts";
 
@@ -15,6 +16,7 @@ const road=(x:number,v:number)=>[x,elevation(plan.deck,x,v)+.034,v];
 // guide. End turn pockets on their own side of the track envelope.
 function markings(g:Brush) {
   const start=lanes[0][0],end=lanes.at(-1)![0];
+  const [hollister,access]=junctions;
   for(let x=start;x<end;x++) {
     const u=Math.min(x+1,end),m=(x+u)/2;
     const near=junctions.find(j=>Math.abs(j.x-m)<j.half+5.5);
@@ -32,9 +34,17 @@ function markings(g:Brush) {
       const path=(p:number[])=>p[outer]+1.42+(d>0?2.78*Math.max(0,1-(p[0]-start)/66):0);
       if(junctions.some(j=>Math.abs(m-j.x)<32) || (d>0 && m<start+66))
         band(green,d*path(a),d*path(b),1.46);
-      const turn=junctions.some(j=>(j.x-m)*d>0 && Math.abs(j.x-m)<j.half+39 &&
-        (j.x-rail.x)*(m-rail.x)>0 && !(j===junctions[1] && d<0));
-      band(turn?white:yellow,d*a[inner],d*b[inner]);
+      if(m<hollister.x) {
+        const p=mergePaint(x,d,a[inner]),q=mergePaint(u,d,b[inner]);
+        const left=m>hollister.x-hollister.half-39;
+        band(left && d>0?white:yellow,p.outer,q.outer,.128);
+        if(left?d<0:p.dash) band(yellow,p.inner,q.inner,.128);
+      } else {
+        // The curved island opens a left pocket on its approach side.
+        // Harris has no westbound left turn.
+        const pocket=d<0?m<rail.x:m>rail.x && m<access.x;
+        band(pocket?white:yellow,d*a[inner],d*b[inner]);
+      }
     }
   }
   for(const j of junctions) for(const d of [-1,1]) {
@@ -48,12 +58,11 @@ function markings(g:Brush) {
       g.box(white,j.x-j.half+k,y+.028,side+d*2.25,.43,.012,2.75);
     // No opposing left from east Palm at Harris.
     if(d===1 || j===junctions[0]) {
-      const x=stop-d*3.85;
-      g.box(white,x,y+.03,z,.31,.012,1.28);
-      g.box(white,x-d*.87,y+.03,z+d*.5,2,.012,.31);
-      g.tri(white,[x,y+.045,z-1.51*d],[x-.66,y+.045,z-.42*d],[x+.66,y+.045,z-.42*d]);
+      const short=d<0, x=stop-d*(short?2.45:3.85);
+      const shift=short ? -.64 : j===access ? .47 : 0;
+      roadArrow(g,(s,v)=>road(x+d*s*(short ? .75 : 1),z+shift+d*v));
     }
-    const length=d===1?j.south:j.north;
+    const length=d===1?j.south:j===access?40:j.north;
     for(let k=17.6;k<length-.01;k+=5) {
       const a=z+d*k,b=z+d*Math.min(k+5,length);
       for(const dx of [-.14,.14]) {
@@ -62,6 +71,24 @@ function markings(g:Brush) {
       }
     }
   }
+}
+
+// A keep-right blade faces westbound traffic at the parking-lot end
+// of the island. Follow the generated curb if the access road moves.
+function keepRight(g:Brush) {
+  const bed=plan.beds[1],tip=bed.at(-1)![0];
+  const x=tip-1.35, [,h,n,,s]=samplePalm(bed,x), v=(n+s)/2;
+  g.post(steel,x,h,v,.055,1.55);
+  g.box(white,x,h+.69,v,.065,.95,.71);
+  const p=(u:number,k:number)=>[x+.038,h+.69+k,v-u];
+  const stripe=(l:number,b:number,r:number,t:number,w=.045)=>
+    g.quad(black,p(l-w,b),p(l+w,b),p(r+w,t),p(r-w,t));
+  stripe(-.06,.09,-.06,.29);
+  stripe(-.06,.29,.15,.55);
+  stripe(.15,.55,.15,.69);
+  g.tri(black,p(.15,.87),p(.01,.66),p(.29,.66));
+  stripe(-.2,.47,-.2,.83,.078);
+  for(const k of [-1,0,1]) g.box(yellow,x+.065,h+.38,v+.155*k,.035,.095,.095);
 }
 
 // The mast and sign share a single coordinate frame for both road axes.
@@ -123,6 +150,10 @@ export function palmStation() {
   }
   markings(g);
   for(const j of junctions) signals(g,j);
-  stationTrack(g,rail);
-  return g.finish();
+  keepRight(g);
+  stationParking(g,rail,plan.lot);
+  stationTrack(g,rail,plan.beds);
+  // The exposed rail bed has no drivable deck. Include its ground in
+  // relief generation while the signed survey sector is streaming.
+  return g.finish().map(part=>part.layer===5?{...part,reliefGround:true}:part);
 }
