@@ -833,6 +833,11 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
   .vehicle-studio-preview-area .vehicle-reference-preview { margin-bottom:48px; }
   .vehicle-studio-preview-area .vehicle-reference-preview strong { display:none; }
 }
+/* At narrow widths the camera buttons wrap onto a second row. */
+@media (max-width:360px), (orientation:landscape) and (max-width:780px) {
+  .vehicle-studio-main[data-styling] .vehicle-reference-preview { margin-bottom:80px; }
+  .vehicle-studio-main[data-styling] .vehicle-reference-preview figcaption { max-width:100%; font-size:11px; }
+}
 
 /* The selected vehicle owns these actions even when the hardware footer is hidden. */
 .hero-workshop-picker[data-vehicle-picker] .fleet-inspect {

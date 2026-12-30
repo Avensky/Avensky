@@ -160,7 +160,8 @@ test('shared portrait selection opens settings; only a complete X hold sets main
   const whole=document.querySelector('.vehicle-detail-strip button:not([aria-pressed])');
   await act(async()=>{ whole.focus(); whole.click(); });
   assert.equal(shot(),null);
-  assert.equal(document.activeElement,follow,'reset keeps keyboard focus inside the workshop');
+  assert.equal(whole.textContent,'Reset view');
+  assert.ok(document.activeElement===whole,'focus stays on the visible reset button');
   await act(async()=>panel.querySelector('[aria-label="Back to Engine"]').click());
   assert.equal(shot(),'rear','returning to the same part preserves its camera');
   await openPart('turbo');

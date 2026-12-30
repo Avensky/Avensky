@@ -25,6 +25,7 @@ import {createElement} from 'react';
 import {createRoot} from 'react-dom/client';
 import '/src/index.css';
 import {HeroWorkshop} from '/src/game/heroes/HeroWorkshop.tsx';
+import {useVehicleStudioStore} from '/src/game/heroes/vehicleStudioStore.ts';
 import {useUIStore} from '/src/store/menus/uiStore.ts';
 import {useSocialStore} from '/src/store/social/socialStore.ts';
 import {useHeroLoadouts} from '/src/vehicles/cosmetics/heroLoadouts.ts';
@@ -35,6 +36,7 @@ useHeroLoadouts.getState().adopt('browse-fixture','brz');
 usePreferencesStore.setState({menuHeaderStyle:'angled'});
 useUIStore.getState().setScreen('heroes','vehicle');
 window.openHeroes=()=>useUIStore.getState().setScreen('heroes');
+window.fixturePanels=enabled=>useVehicleStudioStore.getState().setAvailable(enabled?'brz':null,enabled?['door-left','door-right','hood','trunk']:[]);
 window.__retryLoads=0;globalThis.__loadCharacterControls=()=>{window.__retryLoads++;return window.__retryLoads===1?Promise.reject(Error('UI fixture import failed')):Promise.resolve({CharacterPage:()=>createElement('section',{'data-retry-recovered':true},'Recovered character controls')});};
 function Fixture(){useAppTheme();return createElement(HeroWorkshop);}
 createRoot(document.getElementById('root')).render(createElement(Fixture));
@@ -92,9 +94,22 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
       return {width:box.width,height:box.height,fits:box.left>=0 && box.right<=innerWidth+1};
     }));
     assert(sizes.every(t=>t.width>=44 && t.height>=44 && t.fits),name+' '+section+' '+JSON.stringify(sizes));
+    // Decode the actual tile artwork before capturing, including CSS sprite sheets.
+    await tiles.evaluateAll(async items=>{
+     const sources=new Set();
+     for(const item of items){
+      for(const img of item.querySelectorAll('img')) sources.add(img.src);
+      const art=item.querySelector('i.look-art');
+      if(art){
+       const background=getComputedStyle(art).backgroundImage;
+       if(background.startsWith('url("')) sources.add(background.slice(5,-2));
+      }
+     }
+     await Promise.all([...sources].map(src=>{const img=new Image();img.src=src;return img.decode();}));
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    });
     await page.screenshot({path:output+'/'+name+'-'+section+'.png'});
    };
-   await page.locator('[data-collection] img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
    await checkTiles('[data-collection]','collections');
    assert.equal(await page.locator('[data-collection]').count(),3);
    await press('[data-collection="Midnight Ink"]');
@@ -114,6 +129,15 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
    await checkTiles('[data-stripe]','stripes');
    await press('[data-look-back]');
    await page.locator('[data-look=finish]').waitFor();
+   await press('[data-look-back]');
+   await page.evaluate(()=>window.fixturePanels(true));
+   await press('[data-look=panels]');
+   await press('[data-bodywork=hood]');
+   await page.locator('[data-bodywork=hood][aria-pressed=true]').waitFor();
+   await checkTiles('[data-bodywork]','bodywork');
+   await press('[data-bodywork=hood]');
+   await page.locator('[data-bodywork=hood][aria-pressed=false]').waitFor();
+   await page.evaluate(()=>window.fixturePanels(false));
    await press('#vehicle-studio-tab-performance');
    await page.locator('[data-upgrades-open=engine]').waitFor();
    await checkHeader('performance');
