@@ -1,4 +1,4 @@
-import { Color, DoubleSide, MeshStandardMaterial, SkinnedMesh, SRGBColorSpace, TextureLoader } from "three";
+import { Color, DoubleSide, Float32BufferAttribute, MeshStandardMaterial, SkinnedMesh, SRGBColorSpace, TextureLoader } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets.ts";
 import { disposeVehicleAsset } from "../game/preview/disposeVehicleAsset.ts";
@@ -7,8 +7,10 @@ import { geographicTreeCanopy } from "../worldBuilder/scene/geographicTreeCanopy
 import { restTreePrimitives, treeFrame } from "../worldBuilder/scene/geographicTreeLod.ts";
 import { leafMotion } from "../worldBuilder/scene/leafMotion.ts";
 import { coastalPlantGeometry } from "./coastalPlantGeometry.ts";
-import type { PlantModel, PlantModelId } from "./palmVegetation.ts";
+import type { GardenSpecies, PlantModel, PlantModelId } from "./palmVegetation.ts";
 import { createSouthBayUnderstorey } from "./southBayUnderstorey.ts";
+import { checkedBytes } from "./regionalSurface.ts";
+import catalog from "../../scripts/staging-palm-gardens.json" with { type: "json" };
 
 const atlas = new URL("../assets/terrain/city-foliage.webp", import.meta.url).href;
 const sycamore = "/models/staging-evaluation/world/trees/sycamore/sycamore/lod2.glb";
@@ -72,13 +74,14 @@ export function loadPlantModels(signal: AbortSignal, install: (id: PlantModelId,
     publish("tree", { parts: [{ geometry: acacia, material }], updateTime });
   }
 
-  async function loadSycamore() {
-    if (!stagingAssetsEnabled || !assetAvailable(sycamore)) return;
-    const response = await fetch(assetUrl(sycamore), { signal });
-    if (!response.ok || signal.aborted) return;
-    const [{ GLTFLoader }, bytes] = await Promise.all([
-      import("three/addons/loaders/GLTFLoader.js"), response.arrayBuffer()
-    ]);
+  async function loadPrivate(id: GardenSpecies | "sycamore", path: string,
+    entry?: {sha256: string; size: number}) {
+    if (!stagingAssetsEnabled || !assetAvailable(path) || signal.aborted) return;
+    const url = assetUrl(path);
+    const bytes = entry ? await checkedBytes(url,entry.sha256,signal)
+      : await fetch(url,{signal}).then(response => response.ok ? response.arrayBuffer() : null);
+    if (!bytes || (entry && bytes.byteLength!==entry.size) || signal.aborted) return;
+    const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
     if (signal.aborted) return;
     // Embedded images must follow the signed-in document's img-src policy.
     const loader = new GLTFLoader().register(parser => {
@@ -92,14 +95,47 @@ export function loadPlantModels(signal: AbortSignal, install: (id: PlantModelId,
       disposeVehicleAsset(scene);
     } });
     if (signal.aborted) return;
-    const parts = restTreePrimitives(scene, treeFrame(scene));
+    const frame = treeFrame(scene);
+    if (entry) {
+      // Each baked garden GLB uses a ground-level pivot. Centering the
+      // bounds instead would put a leaning palm's roots beside its socket.
+      frame.origin = [0,0,0];
+      frame.rawSize[0] = frame.rawSize[2] = Math.max(frame.rawSize[0],frame.rawSize[2]);
+    }
+    const parts = restTreePrimitives(scene, frame);
     parts.forEach(part => own(part.geometry));
-    publish("sycamore", { parts });
+    for (const {geometry, material} of parts) {
+      if (!entry) continue;
+      // A missing alpha texture must never leave a solid rectangle in traffic.
+      const surfaces = Array.isArray(material) ? material : [material];
+      if (!surfaces.every(m => m instanceof MeshStandardMaterial && m.map && m.alphaTest>0)) return;
+      if (id==="helios" || id==="datePalm") {
+        const position = geometry.getAttribute("position");
+        const flex = new Float32Array(position.count);
+        for (let i=0;i<flex.length;i++) {
+          if (position.getY(i)>.54)
+            flex[i]=Math.min(1,Math.hypot(position.getX(i),position.getZ(i))*2.2);
+        }
+        geometry.setAttribute("leafFlex",new Float32BufferAttribute(flex,1));
+        for (const m of surfaces) m.onBeforeCompile=leafMotion(time);
+      }
+    }
+    publish(id, { parts, updateTime(seconds) { time.value=seconds; } });
   }
 
   // Independent upgrades: a missing model or image leaves the proxies visible.
   if (!signal.aborted) {
     void loadAtlas().catch(() => {});
-    void loadSycamore().catch(() => {});
+    void loadPrivate("sycamore",sycamore).catch(() => {});
+    // Only two small garden downloads at a time. An unavailable species must
+    // not block the remaining models or the signed road sector queue.
+    async function stream(first: number) {
+      for (let i=first;i<catalog.length && !signal.aborted;i+=2) {
+        const row = catalog[i];
+        await loadPrivate(row.id as GardenSpecies,row.url,row).catch(() => {});
+      }
+    }
+    void stream(0);
+    void stream(1);
   }
 }
