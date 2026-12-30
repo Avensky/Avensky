@@ -8,7 +8,8 @@ import { buildFor, subscribeRide } from "../../net/rideSetup";
 import { projectBuild } from "../../vehicles/engine/engineBuild";
 import { useSyncExternalStore } from "react";
 import { availableSlots, kitLabels } from "../../vehicles/cosmetics/bodyKits";
-import { fitsHood, hoodShells, hoodVents, whiteRally } from "../../vehicles/cosmetics/hoodOptions";
+import { fitsHood, hoodShells, hoodVents } from "../../vehicles/cosmetics/hoodOptions";
+import { camaroStripes, matchesCamaroStripe } from "../../vehicles/cosmetics/camaroStripes";
 import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
 import { useKits } from "../../vehicles/nitrousInventory";
 import { NitrousKit } from "./NitrousKit";
@@ -363,11 +364,26 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
                   useVehicleStudioStore.getState().focusDetail(id==="body"?null:coastBody && id==="parts"?"aero":panelShots[id],true);
                 }}>{targetLabels[id]}</GameButton>)}
           </div>}
-          {vehicle==="camaro" && (target==="body" || target==="hood") &&
-            <div className="look-palette" data-controller-row>
-              <GameButton variant="custom" disabled={!canSave} data-look="white-rally"
-                onPress={()=>preview(whiteRally)}>White Camaro · Red rally stripes</GameButton>
-            </div>}
+          {vehicle==="camaro" && (target==="body" || target==="hood") && <>
+            <p className="look-market">Red stripes · Full paint presets</p>
+            <div className="sample-grid" role="group" aria-label="Camaro red stripes" data-controller-row data-controller-columns="3">
+              {camaroStripes.map(({id,name,style}) =>
+                <GameButton key={id} variant="custom" className="look-sample" data-look={id}
+                  aria-label={id==="white-rally" ? "White Camaro · Red rally stripes" : name}
+                  aria-pressed={matchesCamaroStripe(current,style)} disabled={!canSave}
+                  onPress={()=>preview(style)}>
+                  <i aria-hidden="true" style={{background:style.body}}>
+                    <svg viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="none" fill={style.hoodAccent}>
+                      {style.hoodArt==="rally" && <path d="M28 0h18v100H28zM54 0h18v100H54zM24 0h1v100h-1zM75 0h1v100h-1z"/>}
+                      {style.hoodArt==="center" && <path d="M34 0h32v100H34zM30 0h1v100h-1zM69 0h1v100h-1z"/>}
+                      {style.hoodArt==="heritage" && <><path fill="#282828" d="M33 0h34v100H33z"/><path d="M26 0h4l-5 28 6 72h-4l-7-72zM74 0h-4l5 28-6 72h4l7-72z"/></>}
+                      {style.hoodArt==="stinger" && <path d="M25 0h50L52 100h-4z"/>}
+                    </svg>
+                  </i>
+                  <span>{name}</span>{matchesCamaroStripe(appearance,style) && <Tick/>}
+                </GameButton>)}
+            </div>
+          </>}
           {!coastBody && !mesaHood && target==="hood" && fitsHood(vehicle) && <>
             <div className="look-palette" role="group" aria-label="Hood shell" data-controller-row>
               {(Object.keys(hoodShells) as (keyof typeof hoodShells)[]).map(hoodShell=>
