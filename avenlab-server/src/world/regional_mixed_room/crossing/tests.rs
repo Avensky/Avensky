@@ -2,6 +2,21 @@ use super::*;
 use super::super::{POINT_LOMA_MANIFEST, native_pavement, open, paved_wheels, race_pages};
 
 #[test]
+fn regional_palm_north_bank_clears_old_ground_across_tile_seam() {
+    let (p,n) = (plan(),north_plan());
+    for [x,z,height] in [[7095.635,14451.387,6.8554],[7095.635,14525.387,3.3352],
+        [7115.635,14555.137,4.5036],[7115.635,14575.387,3.6605],[7105.635,14605.387,3.172]]
+    {
+        assert!((planted_height(&n.banks,x,z).unwrap()-height).abs()<0.002);
+        assert!((north_bank(&p,&n,x,10.,z)-(height-0.35)).abs()<0.002);
+        assert_eq!(north_bank(&p,&n,x,1.,z),1.);
+    }
+    for x in [7083.,7159.] {
+        assert_eq!(north_bank(&p,&n,x,11.,14605.387),11.);
+    }
+}
+
+#[test]
 fn regional_palm_west_rebuilds_deck_only_pages_and_joins_saturn() {
     use sha2::{Digest, Sha256};
 

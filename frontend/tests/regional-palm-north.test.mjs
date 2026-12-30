@@ -6,6 +6,20 @@ import {palmCrossing,onPalmDeck} from '../src/world/palmCrossing.ts';
 import {samplePalm,avenueGrade,avenuePaint} from '../src/world/palmAvenue.ts';
 import {mainSection} from '../src/world/palmMainSurface.ts';
 import {palmEarth,supersededPalm} from '../src/world/palmSurface.ts';
+import {elevation} from '../src/world/palmNorthGarden.ts';
+
+test("The old ridge stays under the planted bank from the flyover landing to Palm",()=>{
+  for(const [x,z,height] of [[7095.635,14451.387,6.8554],[7095.635,14525.387,3.3352],
+      [7115.635,14555.137,4.5036],[7115.635,14575.387,3.6605],[7105.635,14605.387,3.172]]) {
+    const u=Math.fround(x),v=Math.fround(z);
+    assert.ok(Math.abs(elevation(north.banks,u,v)-height)<.002);
+    assert.ok(Math.abs(palmEarth(u,10,v)-(height-.35))<.002);
+    assert.equal(palmEarth(u,1,v),1);
+  }
+  // Immediately under the freeway and beyond the return, keep the old
+  // ground untouched by this local cut. Neither is an exposed hillside.
+  for (const x of [7083,7159]) assert.equal(palmEarth(x,11,14605.387),11);
+});
 
 function surfaces(t) {
   const parts=palmCrossing();
