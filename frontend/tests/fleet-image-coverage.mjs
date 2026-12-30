@@ -8,14 +8,15 @@ import { fileURLToPath } from "node:url";
 import { sharedImages, sharedLayouts } from "../src/assets/fleetImageCatalog.ts";
 import { changedPixels, pairedViews, withOriginalImages } from "../src/assets/fleetImageParity.ts";
 import { preserveXenoLampOrder } from "../src/assets/fleetLampOrder.ts";
+import { orderFleetMaterials } from "../src/assets/model3MaterialOrder.ts";
 import { roadCatalog } from "../src/vehicles/roadCatalog.ts";
 
-test("shared image catalog covers 76 slots on eight active normalized models", () => {
-  assert.equal(sharedImages.length, 25);
-  assert.equal(new Set(sharedImages.map(pin => pin.sha256)).size, 25);
-  assert.equal(sharedLayouts.length, 8);
-  assert.equal(new Set(sharedLayouts.map(row => row.id)).size, 8);
-  assert.equal(new Set(sharedLayouts.map(row => row.count + "/" + row.first)).size, 8);
+test("shared image catalog covers 99 slots on ten active normalized models", () => {
+  assert.equal(sharedImages.length, 36);
+  assert.equal(new Set(sharedImages.map(pin => pin.sha256)).size, 36);
+  assert.equal(sharedLayouts.length, 10);
+  assert.equal(new Set(sharedLayouts.map(row => row.id)).size, 10);
+  assert.equal(new Set(sharedLayouts.map(row => row.count + "/" + row.first)).size, 10);
   const occurrences = sharedImages.map(() => 0);
   let bindings = 0;
   for (const { id, slots, count } of sharedLayouts) {
@@ -27,14 +28,14 @@ test("shared image catalog covers 76 slots on eight active normalized models", (
       bindings += pairs.length;
     }
   }
-  assert.equal(bindings, 80);
-  assert.equal(occurrences.reduce((a, b) => a + b), 76);
+  assert.equal(bindings, 106);
+  assert.equal(occurrences.reduce((a, b) => a + b), 99);
   const bytes = sharedImages.reduce((sum, pin, i) => {
     assert.match(pin.sha256, /^[a-f0-9]{64}$/);
     assert.ok(occurrences[i] >= 2 && pin.size > 0);
     return sum + pin.width * pin.height * 4 * (occurrences[i] - 1);
   }, 0);
-  assert.equal(bytes, 49574808);
+  assert.equal(bytes, 70611864);
 });
 
 const id = "c".repeat(64);
@@ -87,7 +88,7 @@ function fixture(edit, corrupt) {
   return glb.buffer;
 }
 
-test("normalized fleet separates two concurrent paint image digests and isolates each owner", async t => {
+async function fleetTest(t) {
   // Other tests import runtimeAssets with a different release or no release.
   const vite = await createServer({
     root: fileURLToPath(new URL("..", import.meta.url)), configFile: false, appType: "custom", logLevel: "error",
@@ -99,14 +100,16 @@ test("normalized fleet separates two concurrent paint image digests and isolates
   const { installFleetImageReuse } = await vite.ssrLoadModule("/src/assets/fleetSharedImages.ts");
   class Image {
     complete = true;
-    naturalWidth = 800;
-    naturalHeight = 800;
-    constructor(src) { this.src = src; }
+    constructor(src, size = 800) { this.src = src; this.naturalWidth = this.naturalHeight = size; }
   }
   const old = Object.getOwnPropertyDescriptor(globalThis, "HTMLImageElement");
   Object.defineProperty(globalThis, "HTMLImageElement", { value: Image, configurable: true });
   t.after(() => old ? Object.defineProperty(globalThis, "HTMLImageElement", old) : delete globalThis.HTMLImageElement);
+  return { installFleetImageReuse, Image };
+}
 
+test("normalized fleet separates two concurrent paint image digests and isolates each owner", async t => {
+  const { installFleetImageReuse, Image } = await fleetTest(t);
   const nativeDigest = crypto.subtle.digest.bind(crypto.subtle);
   const hashes = [0, 0], decodes = [0, 0];
   t.mock.method(crypto.subtle, "digest", async (algorithm, data) => {
@@ -201,6 +204,74 @@ test("normalized fleet separates two concurrent paint image digests and isolates
   assert.equal((await pair())[0].image, replacement[0].image);
   assert.equal(decodes[0], before + 2);
   assert.equal(decodes[1], 1);
+});
+
+test("Model 3 packed and normalized colors share pixels only after layout and binding checks", async t => {
+  const { installFleetImageReuse, Image } = await fleetTest(t);
+  const driving = "/__staging-assets/" + id + "/models/staging-driving/";
+  const pin = sharedImages.find(p => p.sha256.startsWith("dda8b1dd"));
+  assert.equal(pin.size, 239622);
+  let loads = 0, hashes = 0;
+  t.mock.method(crypto.subtle, "digest", async (algorithm, data) => {
+    assert.equal(algorithm, "SHA-256");
+    assert.equal(data.byteLength, pin.size);
+    hashes++;
+    return Uint8Array.from(Buffer.from(pin.sha256, "hex")).buffer;
+  });
+  function parser(standard, path, edit) {
+    const [textures, first, index, material] = standard ? [23, 553, 12, 13] : [22, 25, 5, 9];
+    const json = {
+      meshes: Array(standard ? 183 : 176), accessors: Array(standard ? 532 : 727),
+      materials: Array.from({ length: standard ? 37 : 58 }, () => ({})),
+      textures: Array.from({ length: textures }, (_, source) => ({ source })),
+      buffers: [{}], bufferViews: Array(first + textures),
+      images: Array.from({ length: textures }, (_, i) => ({ bufferView: first + i, mimeType: "image/png" })),
+    };
+    const names = standard ? { 5: "AL_MATERIAL_00005", 26: "mirror_inside.0", 27: "AL_MATERIAL_00027" }
+      : { 9: "primary.001", 38: "glass.0", 39: "glass.1" };
+    for (const [slot, name] of Object.entries(names)) json.materials[slot].name = name;
+    json.materials[material].pbrMetallicRoughness = { baseColorTexture: { index } };
+    json.bufferViews[first + index] = { buffer: 0, byteLength: pin.size };
+    edit?.(json);
+    const loader = {};
+    const p = {
+      json, options: { path }, textureLoader: loader,
+      getDependency: async () => new ArrayBuffer(pin.size),
+      loadImageSource: async () => new Texture(new Image("blob:model3-" + ++loads, 1024)),
+    };
+    installFleetImageReuse(p);
+    return { read: () => p.loadImageSource(index, loader), p };
+  }
+  const { read, p } = parser(false, driving);
+  const [a, b] = await Promise.all([read(), parser(true, directory).read()]);
+  assert.equal(hashes, 2);
+  assert.equal(loads, 1);
+  assert.equal(a.image, b.image);
+  assert.notEqual(a.source, b.source);
+  a.dispose();
+  for (const edit of [
+    j => { j.meshes.length--; }, j => { j.materials[39].name = "other"; },
+    j => { j.materials[12].emissiveTexture = { index: 5 }; },
+    j => { j.materials[9].pbrMetallicRoughness.baseColorTexture.texCoord = 1; },
+    j => { j.textures[5].sampler = 1; },
+  ]) assert.notEqual((await parser(false, driving, edit).read()).image, b.image);
+  assert.equal((await parser(true, driving).read()).image, b.image);
+  const loaded = [], built = [];
+  p.getDependency = (kind, index) => {
+    assert.equal(kind, "texture");
+    assert.equal(index, loaded.length);
+    return new Promise(resolve => loaded.push(resolve));
+  };
+  p.loadMaterial = async index => built.push(index);
+  orderFleetMaterials(p, id);
+  const ready = Promise.all([9, 38, 0].map(i => p.loadMaterial(i)));
+  assert.equal(loaded.length, 22);
+  while (loaded.length > 1) loaded.pop()();
+  await nextTurn();
+  assert.deepEqual(built, []);
+  loaded.pop()();
+  await ready;
+  assert.deepEqual(built, [9, 38, 0]);
 });
 
 test("image swaps restore shared Sources and detect even one channel or draw change", () => {
