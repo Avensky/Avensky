@@ -140,6 +140,17 @@ test("AE86 previews independent Pandem and Mesa parts, waits for the right model
     await settle();
     assert.equal(saves().length, 0);
     assert.equal(preview.getState().fleetVehicle, null);
+    const name = get('[aria-label="Preset name"]');
+    await act(async()=>{
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"value").set.call(name,"Mesa sprint");
+      name.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    await click("[data-save-preset]");
+    assert.equal(saves().length,0,"saving a preset never changes the active loadout");
+    await click(discard);
+    assert.deepEqual(draft(),baseline);
+    await click('[data-load-preset="Mesa sprint"]');
+    assert.deepEqual(draft(),{ ...baseline, ae86_parts:custom });
     await click(apply);
     await settle();
     assert.equal(saves().length, 1);
@@ -164,6 +175,23 @@ test("AE86 previews independent Pandem and Mesa parts, waits for the right model
     assert.ok(!("ae86_parts" in saves()[1].appearance));
     assert.deepEqual(cache.getState().loadouts.ae86, baseline);
     assert.equal(preview.getState().fleetVehicle, null);
+    await status(3);
+    await click("[data-look-back]");
+    await click('[data-look="color"]');
+    await click('[data-ae86-paint="review-trueno-ae86-1985"]');
+    const burgundy = draft();
+    await click(apply);
+    await click("[data-look-back]");
+    await click('[data-look="kits"]');
+    await click('[data-preset-parts="Mesa sprint"]');
+    assert.deepEqual(draft(),{...burgundy,ae86_parts:custom},"parts-only preserves the current paint and wheels");
+    await click('[data-load-preset="Mesa sprint"]');
+    assert.deepEqual(draft(),{...baseline,ae86_parts:custom},"a full preset restores the saved appearance");
+    await click(discard);
+    assert.deepEqual(draft(),burgundy);
+    await click('[aria-label="Remove Mesa sprint"]');
+    await click('[aria-label="Saved presets"] .build-entry:last-child button:last-child');
+    assert.equal(get("[data-load-preset]"),null);
     assert.ok(requests.every(row => row.action !== "staging_fleet_select" && row.type !== "staging_fleet_select"));
   } finally {
     if (root) await act(async () => root.unmount());

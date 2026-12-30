@@ -1,4 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, Mesh, ShapeUtils, Vector2, Vector3, type Object3D } from "three";
+import { fitTrxLivery } from "./trxLivery.ts";
 
 // Workshop 09 cut the crew cab at z = -216 mm. Retain the actual edge
 // of its roof, rain channels, window seals, beltline and rocker panel.
@@ -152,10 +153,12 @@ export function fitTrxCab(root: Object3D) {
   for (const i of post) p.setX(i, p.getX(i) - Math.sign(p.getX(i)) * .0015);
   body.geometry = skin;
   [shell.geometry, backing.geometry] = parts;
+  const restoreLivery = fitTrxLivery(cab, skin);
   let done = false;
   return () => {
     if (done) return;
     done = true;
+    restoreLivery?.();
     if (body.geometry === skin) body.geometry = source;
     if (shell.geometry === parts[0]) shell.geometry = oldShell;
     if (backing.geometry === parts[1]) backing.geometry = oldBacking;

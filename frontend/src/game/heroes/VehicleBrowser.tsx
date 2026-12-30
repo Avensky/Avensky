@@ -1,5 +1,6 @@
 import { VehicleLayers } from "./VehicleLayers";
 import { HeroPortrait } from "../alpha/HeroPortrait";
+import type { HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
 import {allowFleetFiles, fleetRevision, openFleetFiles, subscribeFleetFiles} from "./normalizedFleet";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ACCESS_LABELS, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory";
@@ -36,7 +37,8 @@ function CatalogFilter({ label, value, options, onChange }: {
   </label>;
 }
 
-export function VehicleBrowser({ category, onLayer, selected, main, disabled, position, onPosition, catalogFirst, onSwap, onChoose, onInspect }: {
+export function VehicleBrowser({ category, onLayer, selected, main, looks, disabled, position, onPosition, catalogFirst, onSwap, onChoose, onInspect }: {
+  looks?: Readonly<Record<string,HeroAppearance>>;
   category: VehicleFilter;
   onLayer: (type:VehicleFilter,next:CatalogPosition,open?:boolean)=>void;
   selected?: string | null;
@@ -231,7 +233,7 @@ export function VehicleBrowser({ category, onLayer, selected, main, disabled, po
           else onChoose(item);
         }}>
         <span className="vehicle-choice-art">
-          {item.craft ? <FleetPortrait craft={item.craft}/> : <HeroPortrait hero={item.id} cacheOnly showStyleStatus={false}/>}
+          {item.craft ? <FleetPortrait craft={item.craft}/> : <HeroPortrait hero={item.id} appearance={item.hero && looks?.[item.hero.vehicle]} cacheOnly showStyleStatus={false}/>}
         </span>
         <span className="vehicle-choice-name">{item.name}</span>
         <span className="vehicle-choice-caption" aria-hidden="true">

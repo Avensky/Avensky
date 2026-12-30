@@ -172,7 +172,8 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(filters.hidden,true);
     assert.equal(document.querySelector('canvas'),canvas);
     assert.equal(characterLoads,0);
-    await click('.fleet-inspect button');
+    assert.equal(document.querySelector('[data-vehicle-customize]').disabled,false);
+    await click('.fleet-inspect button[aria-pressed=false]');
     assert.equal(browse.getState().inspecting,true);
     assert.equal(document.querySelectorAll('[data-grid-item]').length,0);
     assert.equal(picker.hasAttribute('data-catalog-first'),false,'inspect always fills the open area');
