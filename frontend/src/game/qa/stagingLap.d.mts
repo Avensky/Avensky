@@ -13,12 +13,12 @@ interface MovementReport {
   wheels: Record<string, Suspension>;
 }
 
-export type PalmMovement = "inside" | "outside" | "left" | "outsideLeft" | "straight" | "west" | "east";
+export type PalmMovement = "inside" | "outside" | "left" | "outsideLeft" | "straight" | "west" | "east" | "flyoverLeft" | "flyoverRight";
 
 export interface LapReport {
   identity?: { manifest: string; collision: string; mapRevision: string; worldId: number } | null;
   startedAt: string;
-  routeKind?: "clockwise" | "palm" | "point-loma" | "exit-5a-inside" | "exit-5a-outside" | "palm-north-left" | "palm-north-outside-left" | "palm-north-straight" | "palm-avenue-west" | "palm-avenue-east";
+  routeKind?: "clockwise" | "palm" | "point-loma" | "exit-5a-inside" | "exit-5a-outside" | "palm-north-left" | "palm-north-outside-left" | "palm-north-straight" | "palm-avenue-west" | "palm-avenue-east" | "palm-flyover-left" | "palm-flyover-right";
   lapDistanceM: number;
   status: string;
   phase: string;
@@ -37,6 +37,12 @@ export interface LapReport {
       lane: "inside" | "outside";
       bendFrames: number;
       westboundFrames: number;
+    };
+    palmFlyover?: MovementReport & {
+      lane: "flyoverLeft" | "flyoverRight";
+      returnFrames: number;
+      mainlineFrames: number;
+      runoutFrames: number;
     };
     palmNorth?: MovementReport & {
       lane: "left" | "outsideLeft" | "straight";

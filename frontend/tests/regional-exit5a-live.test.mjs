@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runStagingLap } from '../src/game/qa/stagingLap.mjs';
-import { avenueDrive, northDrive } from '../src/game/qa/palmNorthDrive.ts';
+import { avenueDrive, northDrive, flyoverDrive } from '../src/game/qa/palmNorthDrive.ts';
 import avenue from '../../avenlab-server/src/world/palmWest.json' with { type: 'json' };
 import { palmLane } from '../src/world/palmFreeDrive.ts';
 
@@ -54,6 +54,8 @@ test('Palm drives use fixed signed staging grids and recheck the active overlay'
       if(p.type==='spawn_request'){
         this.path=p.staging_grid.startsWith('palm-avenue-')
           ? avenueDrive(p.staging_grid.slice('palm-avenue-'.length)).rows.map(row=>row[0])
+          : p.staging_grid.startsWith('palm-flyover-')
+          ? flyoverDrive(requestedLane).rows.map(row=>row[0])
           : p.staging_grid.startsWith('palm-north-')
           ? northDrive(requestedLane).rows.map(row=>row[0])
           : palmLane(p.staging_grid.slice('exit-5a-'.length));
@@ -151,6 +153,22 @@ test('Palm drives use fixed signed staging grids and recheck the active overlay'
     assert.equal(sent.at(-2).handbrake,1);
     assert.equal(sent.at(-1).action,'world_leave');
   }
+
+  for (const [lane,grid] of [['flyoverLeft','palm-flyover-left'],['flyoverRight','palm-flyover-right']]) {
+    const result=await drive(lane);
+    assert.equal(result.status,'completed',result.error);
+    assert.equal(result.routeKind,grid);
+    assert.deepEqual(result.issues,[]);
+    const stats=result.checkpoints.palmFlyover;
+    assert.equal(stats.lane,lane);
+    assert.ok(stats.returnFrames>20 && stats.mainlineFrames>20 && stats.runoutFrames>20);
+    assert.ok(stats.lengthM>880 && stats.travelM>=stats.lengthM-4.5);
+    assert.equal(sent.find(p=>p.type==='spawn_request').staging_grid,grid);
+    assert.equal(sent.at(-1).action,'world_leave');
+  }
+  wrongWay=true;
+  assert.match((await drive('flyoverLeft')).error,/both northbound merges/);
+  wrongWay=false;
 
   for (avenueChecks=0; avenueChecks<3; avenueChecks++) {
     const result=await drive('west');

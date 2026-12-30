@@ -3,6 +3,7 @@ import { palmStops } from "./palmStops.ts";
 import { avenueBrush, glyphs, guide } from "./palmAvenue.ts";
 import { gardenBrush } from "./palmGarden.ts";
 import { westSection } from "./palmWestSurface.ts";
+import { westBayWidth, westHalfWidth, westShift } from "../worldBuilder/roads/palmWest.ts";
 
 type P=number[];
 type Brush=ReturnType<typeof avenueBrush>;
@@ -56,7 +57,8 @@ function markings(g:Brush) {
       g.quad(layer,at(a,l-w/2,h),at(a,l+w/2,h),at(b,r+w/2,h),at(b,r-w/2,h));
     }
     for(const d of [-1,1]) {
-      const lane=(r:P,k:number)=>r[2]+d*(3.3+3.55*k);
+      const shift=(r:P)=>d<0?westShift(r[0]):0;
+      const lane=(r:P,k:number)=>r[2]+d*(3.3+shift(r)+3.55*k);
       const mouth=cross && (d>0?cross.south:cross.north);
       const cycle=(r:P)=>lane(r,2)+d*3.55*ramp(r[0]);
       const z=edge(a,d),v=edge(b,d);
@@ -65,7 +67,8 @@ function markings(g:Brush) {
         const curb=(s:P,offset:number)=>at(s,edge(s,d)+d*offset,.13);
         g.quad(7,curb(a,0),curb(a,2.15),curb(b,2.15),curb(b,0));
         g.quad(7,at(a,z,-.11),curb(a,0),curb(b,0),at(b,v,-.11));
-        band(white,z-d*.42,v-d*.42,.11);
+        const outside=(r:P)=>d<0 && r[0]>=4400?r[2]-shift(r)-westHalfWidth+.42:edge(r,d)-d*.42;
+        band(white,outside(a),outside(b),.11);
         band(white,cycle(a),cycle(b),.14);
         band(white,cycle(a)+d*.55,cycle(b)+d*.55,.095);
       } else if(x%4===0) band(green,cycle(a)+d*1.42,cycle(b)+d*1.42,1.8,.047);
@@ -78,8 +81,13 @@ function markings(g:Brush) {
       // lanes at their approach width. Break the island at every mouth.
       const pocket=(d<0 && m<4368 && m>4327) || junctions.some(j=>j.half>=7 && (j.x-m)*d>0 && (j.x-m)*d<47);
       if(pocket) band(white,lane(a,0),lane(b,0),.14);
-      band(yellow,a[2]+d*(pocket?.22:3.16),b[2]+d*(pocket?.22:3.16),.135);
-      if(!pocket) band(10,a[2]+d*1.52,b[2]+d*1.52,3.04,.092);
+      const yellowLine=(r:P)=>r[2]+d*(pocket?.22:3.16+shift(r));
+      band(yellow,yellowLine(a),yellowLine(b),.135);
+      if(!pocket) {
+        const island=(r:P,t:number)=>at(r,r[2]+d*(3.04+shift(r))*t,.092);
+        if(d<0) g.quad(10,island(a,1),island(a,0),island(b,0),island(b,1));
+        else g.quad(10,island(a,0),island(a,1),island(b,1),island(b,0));
+      }
     }
   }
   for(let i=1;i<west.beach.length;i++) {
@@ -128,6 +136,24 @@ function markings(g:Brush) {
       g.quad(white,p(-.36,.4),p(-.36,14),p(0,14),p(0,.4));
       for(let k=-15;k<=15;k++) g.quad(white,p(1,k),p(1,k+.46),p(3.75,k+.46),p(3.75,k));
     }
+  }
+}
+
+function westParking(g:Brush) {
+  const stops=[...palmStops.bus.west,...palmStops.loading.west];
+  const mark=(x:number,t:number)=>{
+    const row=westSection(x);
+    return at(row,row[3]+t,.044);
+  };
+  // Short T marks, clear of crossings and the signed 18 m curb zones.
+  // No stalls on the reduced shoulder or on the Saturn flare.
+  for(let x=4568;x<6486;x+=8) {
+    if(junctions.some(j=>Math.abs(x-j.x)<j.half+8) || stops.some(s=>Math.abs(x-s.x)<11)) continue;
+    const [,,centre,curb]=westSection(x);
+    if(centre-westShift(x)-westHalfWidth-curb<westBayWidth-.05) continue;
+    const t=westBayWidth-.16;
+    g.quad(3,mark(x-.055,.24),mark(x-.055,t),mark(x+.055,t),mark(x+.055,.24));
+    g.quad(3,mark(x-.55,t),mark(x-.55,t+.11),mark(x+.55,t+.11),mark(x+.55,t));
   }
 }
 
@@ -215,6 +241,7 @@ export function palmWest() {
   const g=avenueBrush();
   pavement(g);
   markings(g);
+  westParking(g);
   stopSigns(g);
   const plants=streetLife(g);
   return [...g.finish(),...plants];

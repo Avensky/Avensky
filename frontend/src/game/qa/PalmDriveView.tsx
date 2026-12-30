@@ -42,6 +42,21 @@ function staticView(
   return () => !!sector && loaded.has(sector) && view.ready(...focus);
 }
 
+// A parked BRZ has no new pose to invalidate its view. Keep the last image
+// between frames and give a restored tab a fresh frame on the next tick.
+function palmRedraw() {
+  let activeUntil = -Infinity, nextIdle = -Infinity;
+  return {
+    invalidate() { nextIdle = -Infinity; },
+    due(now: number, dirty: boolean) {
+      if (dirty) activeUntil = now + 1500;
+      if (now > activeUntil && now < nextIdle) return false;
+      nextIdle = now + 500;
+      return true;
+    },
+  };
+}
+
 function daylight(scene: Scene) {
   const haze = new Color("#dce9ec"), blue = new Color("#4d99cf");
   scene.background = haze;
@@ -153,7 +168,7 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
       if (signal.aborted) return;
       if (!palmCrossings.has(view.manifest) || !view.matches(receipt)) return fail();
       signal.addEventListener("abort", detailPalmMaterials(materials), { once: true });
-      const gl = renderer = new WebGLRenderer({ canvas: element, antialias: true, alpha: false });
+      const gl = renderer = new WebGLRenderer({ canvas: element, antialias: true, alpha: false, preserveDrawingBuffer: true });
       gl.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
       gl.shadowMap.enabled = true;
       element.addEventListener("webglcontextlost", fail, { signal });
@@ -202,7 +217,11 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
 
       const center = new Vector3(), forward = new Vector3(), aim = new Vector3(), q = new Quaternion();
       let last = 0, streamAt = -Infinity, previous: PalmFrame | null = null;
-      let priorMode: Mode | undefined, message: string | undefined, still = 0;
+      const redraw = palmRedraw();
+      document.addEventListener("visibilitychange", redraw.invalidate, { signal });
+      window.addEventListener("pageshow", redraw.invalidate, { signal });
+      window.addEventListener("focus", redraw.invalidate, { signal });
+      let priorMode: Mode | undefined, message: string | undefined;
       function draw(now: number) {
         if (signal.aborted) return;
         raf = requestAnimationFrame(draw);
@@ -257,8 +276,7 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
               : !view.ready(center.x,center.z) ? "Loading pavement…" : ""
             : ready?.() ? "" : "Loading Palm Avenue…";
           if (message !== next) dirty = true;
-          if (!dirty && ++still > 48) return;
-          if (dirty) still = 0;
+          if (!redraw.due(now, dirty)) return;
           dirty = false;
           if (car) {
             car.rig.visible = moving;

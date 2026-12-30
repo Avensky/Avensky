@@ -580,6 +580,8 @@ impl Server {
             Some("point-loma") => SpawnSite::PointLoma,
             Some("palm-avenue-west") => SpawnSite::PalmAvenue { west: true },
             Some("palm-avenue-east") => SpawnSite::PalmAvenue { west: false },
+            Some("palm-flyover-left") => SpawnSite::PalmFlyover { left: true },
+            Some("palm-flyover-right") => SpawnSite::PalmFlyover { left: false },
             Some("palm-north-left") => SpawnSite::PalmNorth { left: true },
             Some("palm-north-straight") => SpawnSite::PalmNorth { left: false },
             Some("exit-5a-inside") => SpawnSite::Exit5a { inside: true },

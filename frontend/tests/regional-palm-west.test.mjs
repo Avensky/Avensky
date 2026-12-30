@@ -5,6 +5,7 @@ import west from "../../avenlab-server/src/world/palmWest.json" with { type: "js
 import { buildPalmWest } from "../src/worldBuilder/roads/palmWest.ts";
 import { avenueGrade, samplePalm } from "../src/world/palmAvenue.ts";
 import { palmWest, onPalmWest } from "../src/world/palmWest.ts";
+import { palmStops } from "../src/world/palmStops.ts";
 import { palmWestEarth, supersededWest, westSection } from "../src/world/palmWestSurface.ts";
 import { bindPalmInstallation, palmWestInstallations, palmCrossings } from "../src/world/regionalSurface.ts";
 
@@ -51,6 +52,42 @@ test("Palm West regenerates on the existing Saturn seam, with a separate fork be
   assert.equal(supersededWest(4215,14585),false);
   assert.equal(supersededWest(4350,14630),true);
   assert.equal(supersededWest(7000,14660),false);
+});
+
+test("Westbound Palm adds parking outside the bike lane and keeps both types of far-side stops",()=>{
+  const extra=x=>{
+    const [,,c,n,s]=westSection(x);
+    assert.ok(Math.abs(s-c-17.6)<.001,"east curb at "+x);
+    return c-17.6-n;
+  };
+  for(const x of [4600,4900,5300,6000,6300]) assert.ok(Math.abs(extra(x)-3.1)<.001);
+  assert.ok(Math.abs(extra(5800)-1.55)<.001);
+  assert.ok(Math.abs(extra(4432))<.001);
+  const street=name=>west.junctions.find(j=>j.name===name).x;
+  let clear=0;
+  for(let x=street("13th");x<street("16th");x++) if(Math.abs(extra(x))<.001) clear++;
+  assert.ok(clear>(street("16th")-street("13th"))/2);
+  for(const route of Object.values(palmStops)) {
+    assert.deepEqual(route.west.map(s=>s.name),["18th","16th","13th","11th","9th"]);
+    for(const stop of route.west) for(let x=stop.x-9;x<=stop.x+9;x++) {
+      assert.ok(Math.abs(extra(x)-3.1)<.001);
+      const [,,c,n]=westSection(x);
+      assert.ok(onPalmWest(x,n+.2) && onPalmWest(x,c-17.8));
+    }
+  }
+});
+
+test("Three westbound lanes and both bicycle boundaries stay aligned as curb space changes",t=>{
+  const layers=palmWest();
+  t.after(()=>layers.forEach(l=>l.geometry.dispose()));
+  const p=layers.find(l=>l.layer===3).geometry.attributes.position;
+  for(const [x,shift,stall] of [[4800,0,true],[5520,0,false],[5800,0,false],[6440,1.2672,true]]) {
+    const c=westSection(x)[2],offsets=[];
+    for(let i=0;i<p.count;i++) if(Math.abs(p.getX(i)-x)<.1) offsets.push(c-p.getZ(i)-shift);
+    for(const [line,half] of [[6.85,.0675],[10.4,.07],[13.95,.07],[14.5,.0475],[17.18,.055]])
+      for(const d of [-1,1]) assert.ok(offsets.some(v=>Math.abs(v-line-d*half)<.002),String([x,line,d]));
+    assert.equal(offsets.some(v=>v>17.6),stall);
+  }
 });
 
 test("The old crossing receipt cannot replace the western corridor",()=>{
