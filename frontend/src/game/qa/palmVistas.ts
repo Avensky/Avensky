@@ -37,7 +37,7 @@ export const palmVistas = {
   station: { title:"Palm Avenue Station", eye:[7464,69,14729], aim:[7410,12.4,14636], focus:[7410.74,14661.51], fov:59 },
   parkride: { title:"Palm Station · park and ride", eye:[7442,67,14696], aim:[7451,12.4,14593], focus:[7458,14586], fov:44 },
   platforms: { title:"Palm Station · boarding platforms", eye:[7415.9,14.58,14634], aim:[7413.1,14.9,14609], focus:[7416,14609], fov:65 },
-  palmlights: { title:"Palm Station at night", eye:[7429,23.3,14643], aim:[7411,14.5,14602], focus:[7416,14602], fov:54 },
+  palmlights: { title:"Palm Station at night", eye:[7423.54,21.5,14651.51], aim:[7411.84,12.45,14620.51], focus:[7416,14620.5], fov:28 },
   parking: { title:"Turn into station parking", eye:[7462,14.45,14655], aim:[7453,13.25,14617], focus:[7458,14633], fov:65 },
   gates: { title:"Westbound at the tracks", eye:[7448,14.32,14654.1], aim:[7405,14,14660], focus:[7410.74,14654], fov:58 },
   centerlane: { title:"Hollister to I-5 North", eye:[7370,14.21,14657.55], aim:[7262,7.95,14659.5], focus:[7304,14657], fov:53 },

@@ -176,11 +176,15 @@ export function createStationFleet(root:Object3D,signal:AbortSignal,load=loadFle
       let fallback:Group|undefined;
       cars.sort((a,b)=>d2(a)-d2(b));
       for(const [i,p] of cars.entries()) {
-        const distant=request(p.model,"far");
+        // Beyond the station block, keep each car's own bundled silhouette.
+        // A drive past Hollister should not stream the entire car park.
+        const remote=d2(p)>120**2;
+        const distant=remote?undefined:request(p.model,"far");
+        const silhouette=remote?api.fleetArt(p.model,"far",0)?.scene:undefined;
         const detail=i<12 && d2(p)<38**2 ? request(p.model,"medium") : undefined;
         // Some cold-join silhouettes omit large panels. The compact crossover
         // has a continuous roof and flanks even in its bundled seed.
-        const scene=detail??distant??(fallback??=api.fleetArt("cx30","far",0)?.scene);
+        const scene=detail??distant??silhouette??(fallback??=api.fleetArt("cx30","far",0)?.scene);
         if(!scene) continue;
         if(detail) medium++; else if(distant) far++; else seed++;
         let group=groups.get(scene);

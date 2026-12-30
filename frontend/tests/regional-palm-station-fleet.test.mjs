@@ -22,7 +22,7 @@ function cache() {
       return ()=>assert.ok(users.delete(key));
     },
     fleetArt(model,tier,version) {
-      if(version===0) {assert.equal(model,"cx30");tier="seed";}
+      if(version===0) tier="seed";
       else if(!ready) tier="near";
       const key=model+tier;
       if(!sources.has(key)) {
@@ -95,10 +95,15 @@ test("Park-and-ride streams one copy per civilian exterior and caps detail acros
   assert.ok(root.children.length<=25);
   assert.ok(!fleet.tick(x+.1,z));
   fleet.replace("palm-station",slots.toReversed());
-  assert.ok(fleet.tick(x,z+150));
+  assert.ok(fleet.tick(x,z+165));
   assert.deepEqual(inspect(root),colors);
-  assert.equal(art.users.size,4);
+  assert.equal(art.users.size,0);
   assert.equal(root.children.length,13);
+  assert.equal(fleet.summary(),"parked="+slots.length+" medium=0 far=0 seed="+slots.length);
+  assert.ok(fleet.tick(x,z+80));
+  assert.equal(art.users.size,4);
+  assert.deepEqual(inspect(root),colors);
+  assert.match(fleet.summary(),/medium=0 far=[1-9]\d* seed=[1-9]\d*$/);
   assert.ok(fleet.tick(x+1000,z));
   assert.equal(art.users.size+root.children.length+art.listeners.size,0);
   fleet.tick(x,z);
