@@ -8,6 +8,9 @@ mod baja;
 pub(super) use baja::{in_area as in_baja_area, supported_jump};
 mod main_street;
 mod rainbow;
+mod station;
+#[cfg(test)]
+pub(super) use station::guide as station_guide;
 mod streets;
 mod west;
 
@@ -195,6 +198,7 @@ fn replace_road(x: f64, y: f64, z: f64) -> bool {
     let west = if z < 14200. { 7035.635 } else { 7045.635 };
     let loop_edge=if z<14575.387 { 6970. } else { 6955.635 };
     west::replace_road(x,z)
+        || station::replace_road(x,z)
         || streets::replace_road(x,z)
         || main_street::replace_road(x,z)
         // Remove only the old flyover. At identical X/Z keep both the
@@ -404,7 +408,7 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
         {
             floor = floor.min(soil-0.35);
         }
-        access.bank(x, floor, z).into()
+        station::bank(x.into(), access.bank(x, floor, z).into(), z.into())
     }, replace_road).map_err(str::to_owned)?;
     let dirt = crate::loose_surface::Surface::Dirt as u128;
     catalog.fill_crossing(&layout.banks, groups, dirt, false).map_err(str::to_owned)?;
@@ -418,6 +422,7 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
     west::install(catalog, groups, dirt, pavement)?;
     streets::install(catalog, groups, dirt, pavement)?;
     main_street::install(catalog, groups, dirt, pavement)?;
+    station::install(catalog, groups, dirt, pavement)?;
     access.install(catalog, groups, pavement)?;
     baja::install(catalog, groups)
 }

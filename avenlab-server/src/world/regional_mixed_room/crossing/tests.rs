@@ -184,6 +184,7 @@ fn regional_palm_avenue_wheel_support() {
     let p = plan();
     assert!(live.race && live.valid_structures(&w) && live.road_overview().is_some());
     assert_eq!(live.installation()["palm_rainbow"], 1);
+    assert_eq!(live.installation()["palm_station"], 1);
     // Exercise the actual private pack and all approved stock rigs at the
     // work departure before the longer four-wheel BRZ survey.
     let models: Vec<String> = serde_json::from_str(include_str!("../../../assets/regional-work-fleet.json")).unwrap();
@@ -223,8 +224,10 @@ fn regional_palm_avenue_wheel_support() {
     let west = west::plan();
     let mut auxiliary = vec![*north.routes["flyoverRight"].last().unwrap()];
     auxiliary.extend_from_slice(main_street::guide());
+    let station_paths = [station_guide(false), station_guide(true)];
     for route in north.routes.values().chain(std::iter::once(&loop_plan().route))
         .chain(west.routes.values()).chain(streets::plan().routes.values())
+        .chain(&station_paths)
         .chain(std::iter::once(&auxiliary))
     {
         for pair in route.windows(2) {

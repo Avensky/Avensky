@@ -26,6 +26,8 @@ on:
       - 'avenlab-server/src/world/palmLoop.json'
       - 'avenlab-server/src/world/palmCycle.json'
       - 'avenlab-server/src/world/palmCrossing.json'
+      - 'avenlab-server/src/world/palmStation.json'
+      - 'avenlab-server/src/world/regional_mixed_room/crossing/station.rs'
       - 'avenlab-server/src/world/regional_mixed_room/crossing.rs'
       - 'avenlab-server/src/world/regional_mixed_room/crossing/streets.rs'
       - 'avenlab-server/src/world/regional_mixed_room/crossing/main_street.rs'
