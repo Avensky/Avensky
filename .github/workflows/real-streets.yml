@@ -8,6 +8,7 @@ on:
       - 'frontend/build-palm-blocks.mjs'
       - 'frontend/src/world/palm*.ts'
       - 'frontend/tests/regional-palm-*.test.mjs'
+      - 'frontend/tests/regional-street-block-stream.test.mjs'
       - 'avenlab-server/src/world/palm*.json'
       - 'scripts/gis/logan-census.py'
       - '.github/workflows/real-streets.yml'
@@ -36,7 +37,8 @@ jobs:
       - name: Check Palm block regeneration, turn pockets and sidewalk joins
         run: |
           node frontend/build-palm-blocks.mjs --check
-          node --test frontend/tests/regional-palm-*.test.mjs frontend/tests/regional-baja-visual.test.mjs
+          cd frontend
+          node --test tests/regional-palm-*.test.mjs tests/regional-baja-visual.test.mjs tests/regional-street-block-stream.test.mjs
       - name: Check street joins and grade separation
         run: node --test frontend/tests/regional-registered-streets.test.mjs frontend/tests/regional-bay-sector.test.mjs frontend/tests/regional-relief.test.mjs frontend/tests/regional-backdrop.test.mjs frontend/tests/regional-horizon.test.mjs frontend/tests/regional-strand-grade.test.mjs frontend/tests/regional-street-reference.test.mjs
       - name: Keep the public street build for offline review
