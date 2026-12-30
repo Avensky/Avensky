@@ -4,6 +4,12 @@ import {
   type RegionalServerState, type RegionalStreamScope,
 } from "../store/world/regionalStreamStore";
 
+export type RegionalReadyPayload = RegionalStreamScope & {
+  type: "regional_ready";
+  seq: number;
+  ready: { id: string; source_hash: string }[];
+  suspended?: true;
+};
 type RegionalReceipt = RegionalServerState & { request_epoch: string; seq: number; ok: boolean; message?: string };
 let connection: WebSocket | null = null;
 let sequence = 0;
@@ -123,8 +129,16 @@ function sendAttempt(request: PendingRequest) {
   };
   request.timer = setTimeout(failed, 8000);
   try {
-    connection.send(JSON.stringify({ type: "regional_ready", ...request.scope, seq: request.seq,
-      ready: request.ready, ...(request.suspended ? { suspended: true } : {}) }));
+    const payload: RegionalReadyPayload = {
+      type: "regional_ready",
+      ...request.scope,
+      seq: request.seq,
+      ready: request.ready,
+      ...(request.suspended ? { suspended: true } : {}),
+    };
+    // Keep the accepted collision-index identity in every retry, rather than
+    // letting an adapter reconstruct it from a local collision snapshot.
+    connection.send(JSON.stringify(payload));
   } catch {
     clearTimeout(request.timer);
     failed();
