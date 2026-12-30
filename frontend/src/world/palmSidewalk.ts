@@ -1,0 +1,59 @@
+import crossing from "../../../avenlab-server/src/world/palmCrossing.json" with { type:"json" };
+import loop from "../../../avenlab-server/src/world/palmLoop.json" with { type:"json" };
+import walks from "../../../avenlab-server/src/world/palmWalks.json" with { type:"json" };
+import west from "../../../avenlab-server/src/world/palmWest.json" with { type:"json" };
+import { palmWalkWidth } from "../worldBuilder/roads/palmWalks.ts";
+import { avenueBrush, samplePalm } from "./palmAvenue.ts";
+import { elevation } from "./palmNorthGarden.ts";
+import { westSection } from "./palmWestSurface.ts";
+
+const concrete=7, joint=20, white=3;
+
+export function palmSidewalk() {
+  const g=avenueBrush();
+  // Keep the native strip's diagonal. The skirt is visual only, so it
+  // cannot close a street mouth or snag wheels on an adjoining roadway.
+  for(const run of walks.rows) for(let i=1;i<run.length;i++) {
+    const a=run[i-1],b=run[i];
+    const p=(r:number[],side:number,h=0)=>[r[0],r[1]+h,r[side]];
+    g.quad(concrete,p(a,2),p(a,3),p(b,3),p(b,2));
+    // The climbing shoulder falls by up to 1.4 m beyond Saturn. Seat
+    // the retaining face into that bank but leave the clear span open.
+    const bank=a[0]>=6515 && (b[0]<=7015.635 || a[0]>=7128);
+    const bottom=bank?-1.8:-.45;
+    for(const side of [2,3])
+      g.quad(concrete,p(a,side),p(b,side),p(b,side,bottom),p(a,side,bottom));
+    for(let x=Math.ceil(a[0]/3.5)*3.5;x+.018<b[0];x+=3.5) {
+      const l=samplePalm([a,b],x),r=samplePalm([a,b],x+.018);
+      g.quad(joint,p(l,2,.008),p(l,3,.008),p(r,3,.008),p(r,2,.008));
+    }
+  }
+  // Project the paint onto the side street's own triangles, including
+  // Saturn's crown, so the raised sidewalk stops before the crossing.
+  function zebra(mesh:number[][][],x:number,strip:(u:number)=>number[]) {
+    const point=(u:number,k:number)=>{
+      const z=strip(u)[k];
+      return [u,elevation(mesh,u,z)+.038,z];
+    };
+    g.quad(white,point(x-.22,0),point(x-.22,1),point(x+.22,1),point(x+.22,0));
+  }
+  for(const {x,half,north,south} of west.junctions) for(const d of [-1,1]) {
+    if(!(d<0?north:south)) continue;
+    for(let c=x-half+.5;c<x+half;c++)
+      zebra(west.deck,c,u=>{
+        const z=westSection(u)[d<0?3:4];
+        return d<0?[z-palmWalkWidth+.06,z-.06]:[z+.06,z+palmWalkWidth-.06];
+      });
+  }
+  // The southbound loop peels off at a shallow angle. Clip the crossing
+  // to the two tapered landings without extending the curb onto asphalt.
+  const left=walks.rows[walks.rows.length-2],right=walks.rows[walks.rows.length-1];
+  for(let x=6986;x<=7014;x++)
+    zebra(loop.deck,x,u=>{
+      const n=samplePalm(crossing.stations,u)[3];
+      const a=u<right[0][0]?n-palmWalkWidth:samplePalm(right,u)[3];
+      const b=u>left[left.length-1][0]?n:samplePalm(left,u)[2];
+      return [a+.045,b-.045];
+    });
+  return g.finish();
+}

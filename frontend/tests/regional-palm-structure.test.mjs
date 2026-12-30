@@ -26,7 +26,7 @@ test('Palm slab covers the bicycle path and leaves both I-5 envelopes clear', t 
   const points = inspect(t, palmBridge(14647.5,14671.5));
   const at = points.filter(([x])=>Math.abs(x-7075)<.001);
   assert.ok(at.some(([,y,z])=>Math.abs(z-14675.3)<.002 && Math.abs(y-11.61)<.001));
-  for (const edge of [14647.5,14675.3]) {
+  for (const edge of [14645.35,14675.3]) {
     assert.ok(points.some(([,y,z,layer])=>Math.abs(z-edge)<.25 && y>12.8 && layer===8));
     assert.ok(points.some(([,y,z])=>Math.abs(z-edge)<.25 && y>10 && y<10.5));
   }

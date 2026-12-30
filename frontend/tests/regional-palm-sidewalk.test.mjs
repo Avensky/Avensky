@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import crossing from "../../avenlab-server/src/world/palmCrossing.json" with { type:"json" };
+import loop from "../../avenlab-server/src/world/palmLoop.json" with { type:"json" };
+import walks from "../../avenlab-server/src/world/palmWalks.json" with { type:"json" };
+import west from "../../avenlab-server/src/world/palmWest.json" with { type:"json" };
+import { buildPalmWalks } from "../src/worldBuilder/roads/palmWalks.ts";
+import { samplePalm } from "../src/world/palmAvenue.ts";
+import { palmGarden } from "../src/world/palmGarden.ts";
+import { palmLoop } from "../src/world/palmLoop.ts";
+import { plantPlacements } from "../src/world/palmPlacements.ts";
+import { palmWest } from "../src/world/palmWest.ts";
+import { elevation } from "../src/world/palmNorthGarden.ts";
+import { palmSidewalk } from "../src/world/palmSidewalk.ts";
+import { palmStops } from "../src/world/palmStops.ts";
+import { walkEarth, westSection } from "../src/world/palmWestSurface.ts";
+
+function at(x) {
+  return walks.rows.filter(r=>x>=r[0][0] && x<=r.at(-1)[0]).map(r=>samplePalm(r,x));
+}
+
+test("Both sidewalk profiles regenerate between the Rainbow, beach and I-5 seams",()=>{
+  assert.deepEqual(buildPalmWalks(west,crossing,loop),walks);
+  assert.deepEqual(at(4199),[[4199,6.17,14652.3,14654.45]]);
+  assert.deepEqual(at(4215.635).at(-1),[4215.635,6.1691,14570.582,14572.732]);
+  assert.deepEqual(at(7075),[[7075,11.73,14645.35,14647.5]]);
+  for(const run of walks.rows) for(let i=0;i<run.length;i++) {
+    const [x,y,n,s]=run[i];
+    assert.ok(Math.fround(s)>Math.fround(n));
+    if(i) {
+      const [u,h]=run[i-1];
+      assert.ok(Math.fround(x)>Math.fround(u));
+      assert.ok(Math.abs(y-h)/(x-u)<.105,"abrupt grade at "+x);
+    }
+    assert.ok(Math.abs(walkEarth(x,99,(n+s)/2)-(y-.35))<.0001);
+    assert.equal(walkEarth(x,-5,(n+s)/2),-5);
+  }
+  assert.equal(walkEarth(7075,25,14659),25);
+});
+
+test("Only actual street openings interrupt the walk and bus stops retain the full width",()=>{
+  for(let x=4199;x<7159;x+=.5) {
+    const mouth=west.junctions.find(j=>Math.abs(j.x-x)<j.half);
+    const south=x<=6497 && !mouth?.south;
+    const north=x>=4215.635 && x<=7158.325 && !mouth?.north &&
+      !(x>6924.45 && x<6934) && !(x>6997 && x<7010.6);
+    const rows=at(x);
+    assert.equal(rows.length,Number(north)+Number(south),"missing or extra pavement at "+x);
+    if(north && (x<6985 || x>=7015.635)) {
+      const edge=x<=6515?westSection(x)[3]:samplePalm(crossing.stations,x)[3];
+      const [,,n,s]=rows.at(-1);
+      assert.ok(Math.abs(s-edge)<.001 && Math.abs(s-n-2.15)<.001);
+    }
+    if(south) {
+      const edge=x<4317?samplePalm(west.beach,x)[4]:westSection(x)[4];
+      const [,,n,s]=rows[0];
+      assert.ok(Math.abs(n-edge)<.001 && Math.abs(s-n-2.15)<.001);
+    }
+  }
+  for(const stop of [...palmStops.bus.west,...palmStops.bus.east]) {
+    for(let x=stop.x-9;x<=stop.x+9;x++) {
+      const [,h,c,n,s,,,slope]=westSection(x),z=stop.direction<0?n:s;
+      const [,y]=at(x)[stop.direction<0?1:0];
+      assert.ok(Math.abs(y-(h-Math.abs(c-z)*slope+.13))<.002);
+    }
+  }
+});
+
+test("Paint follows the side streets and the loop and the concrete matches native support",t=>{
+  const layers=palmSidewalk();
+  t.after(()=>layers.forEach(({geometry})=>geometry.dispose()));
+  const base=layers.find(m=>m.layer===7).geometry.getAttribute("position");
+  const paint=layers.find(m=>m.layer===3).geometry.getAttribute("position");
+  let i=0;
+  for(const run of walks.rows) for(let j=1;j<run.length;j++) {
+    const [x,h,n,s]=run[j-1],[u,y,l,r]=run[j];
+    for(const p of [[x,h,n],[x,h,s],[u,y,r],[x,h,n],[u,y,r],[u,y,l]]) {
+      assert.deepEqual([base.getX(i),base.getY(i),base.getZ(i)],p.map(Math.fround));
+      i++;
+    }
+    i+=12; // Two vertical skirts, outside the contact mesh.
+  }
+  assert.equal(i,base.count);
+  for(i=0;i<paint.count;i++) {
+    const x=paint.getX(i),y=paint.getY(i),z=paint.getZ(i);
+    const mesh=x>6900?loop.deck:west.deck;
+    assert.ok(Math.abs(y-elevation(mesh,x,z)-.038)<.001,"floating crossing at "+x);
+  }
+  for(let x=6985;x<7016;x+=.25) {
+    const edge=samplePalm(crossing.stations,x)[3];
+    for(let z=edge-2.1;z<edge;z+=.2)
+      assert.ok(at(x).some(([,,n,s])=>z>=n && z<=s) || Number.isFinite(elevation(loop.deck,x,z)));
+  }
+});
+
+test("Westbound bike striping reaches the bus approach and planted verges leave the walk clear",t=>{
+  const road=palmWest(),layers=[...road,...palmGarden(),...palmLoop()];
+  t.after(()=>layers.forEach(({geometry})=>geometry.dispose()));
+  const paint=road.find(m=>m.layer===3).geometry.getAttribute("position");
+  const [x,,n,s]=walks.rows.find(r=>r[0][0]===4215.635)[0];
+  const seam=[];
+  for(let i=0;i<paint.count;i++)
+    if(Math.abs(paint.getX(i)-x)<.001) seam.push(paint.getZ(i));
+  assert.ok(Math.abs(s-n-2.15)<.001);
+  for(const edge of [.42,3.1,3.65])
+    assert.ok(seam.some(z=>Math.abs(z-(s+edge))<.08));
+  for(const {x,y,z,kind,radius} of plantPlacements(layers)) {
+    // Keep the trunk clear. A high tree canopy can shade the path.
+    const r=(kind==="tree" || kind==="palm") ? .4 : radius;
+    for(const [,h,n,s] of at(x)) if(y+1>h)
+      assert.ok(z+r<=n || z-r>=s,kind+" blocks the walk at "+x);
+  }
+});

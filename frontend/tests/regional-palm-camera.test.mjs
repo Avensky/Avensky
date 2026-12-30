@@ -12,6 +12,7 @@ import { palmVistas } from "../src/game/qa/palmVistas.ts";
 import { samplePalm } from "../src/world/palmAvenue.ts";
 import { sectorsNear } from "../src/world/regionalSurface.ts";
 import { onPalmDeck } from "../src/world/palmCrossing.ts";
+import { onPalmRainbow } from "../src/world/palmRainbow.ts";
 import { onPalmMain } from "../src/world/palmMainSurface.ts";
 import { onPalmWest } from "../src/world/palmWest.ts";
 import { onPalmStreet } from "../src/world/palmWestSurface.ts";
@@ -43,6 +44,7 @@ test("A parked BRZ repaints at low cost and immediately on tab restore or scrub"
 const near = "a".repeat(64), far = "b".repeat(64);
 const roads = new Map([
   ["palm-crossing", onPalmDeck], ["palm-main", onPalmMain],
+  ["palm-rainbow", onPalmRainbow], ["palm-medians", onPalmWest],
   ["palm-streets", onPalmStreet], ["palm-west", onPalmWest],
 ]);
 

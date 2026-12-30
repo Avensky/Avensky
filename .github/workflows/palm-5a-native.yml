@@ -16,6 +16,10 @@ on:
       - 'avenlab-server/src/world/palm.json'
       - 'avenlab-server/src/world/palmNorth.json'
       - 'avenlab-server/src/world/palmWest.json'
+      - 'avenlab-server/src/world/palmMedians.json'
+      - 'avenlab-server/src/world/palmWalks.json'
+      - 'avenlab-server/src/world/palmRainbow.json'
+      - 'avenlab-server/src/world/regional_mixed_room/crossing/rainbow.rs'
       - 'avenlab-server/src/world/palmStreets.json'
       - 'avenlab-server/src/world/palmMain.json'
       - 'avenlab-server/src/world/palmSeats.json'
@@ -158,6 +162,11 @@ jobs:
           umask 077
           log="$RUNNER_TEMP/palm-5a-native/drive.log"
           failed=0
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_palm_walks_page_across_the_seam_without_granting_road_access >"$log" 2>&1 || failed=1
+          if [[ "$failed" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log"; then
+            echo '::error::Palm walking, cycling or median contact failed.'
+            failed=1
+          fi
           # Match a fixed allowlist of drive summaries. Raw logs can contain
           # private geometry, so publish only the counters and assertion sites.
           check_routes() {

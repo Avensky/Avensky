@@ -9,7 +9,7 @@ type Profile = { stations?: number[][]; bike?: number[][]; flyover?: number[][];
 
 // Shared regional palette. None of these batches are road, paint or terrain
 // inputs for the lane detector, elevation probes or procedural street furniture.
-const stone = 7, granite = 8, sage = 9, sand = 10, clay = 11, leaf = 12, bark = 13;
+const stone = 7, sage = 9, sand = 10, clay = 11, leaf = 12, bark = 13;
 const gold = 16, white = 17, jade = 18, lime = 19, asphalt = 20, flower = 22;
 const tau = Math.PI * 2;
 
@@ -316,8 +316,8 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
     for (const [a,b] of [[west+2,bridgeStart-1.5],[bridgeEnd+2,7134],[7187,7212]]) {
       for (let x=a; x<b; x+=2.5+random()*1.7) {
         if(north && x>6954 && x<bridgeStart) continue;
-        bush(bank(x,north,1.8+random()*.95),.74+random()*.76,random()<.58);
-        if (random()<.6) agave(bank(x+1.17,north,1.28),.49+random()*.58);
+        bush(bank(x,north,(north?3.85:1.8)+random()*.95),.74+random()*.76,random()<.58);
+        if (random()<.6) agave(bank(x+1.17,north,north?3.5:1.28),.49+random()*.58);
         if ((north || x>7001) && random()<.64) bush(bank(x,north,7.1+random()*2.5),1.2+random()*.82,false);
       }
     }
@@ -370,21 +370,18 @@ export function palmGarden(profile: Profile = plan as Profile): Layer[] {
     }
   }
 
-  // Saturn's sidewalk and planted commercial frontage widen with the turn
-  // pockets. Keep the curb outside the cycle buffer throughout the taper.
+  // The planted frontage meets the new north walk. East of Saturn
+  // the south edge is an unpaved shoulder alongside the bicycle lane.
   if(edges[0][0]<6524) for(const side of [-1,1]) {
     const end=side===1?cycle.route[0][0]:6774;
-    // Lower the last four metres to the path grade at the peel-off.
+    const start=side===1?0:2.15;
     const edge=(x:number,d:number,lift=0):Point=>{
       const taper=side===1 && lift>0 ? Math.min(1,(end-x)/4) : 1;
       return [x,edgeY(x,side<0)+lift*taper,sample(edges,x,side<0?3:4)+side*d];
     };
     for(let x=6524;x<end;x+=2) {
       const b=Math.min(end,x+2);
-      quad(stone,edge(x,0,-.38),edge(b,0,-.38),edge(b,0,.12),edge(x,0,.12));
-      quad(stone,edge(x,0,.12),edge(b,0,.12),edge(b,2.16,.12),edge(x,2.16,.12));
-      quad(granite,edge(x,0,.128),edge(x+.025,0,.128),edge(x+.025,2.16,.128),edge(x,2.16,.128));
-      quad(sand,edge(x,2.16,.12),edge(b,2.16,.12),edge(b,8.4,.02),edge(x,8.4,.02));
+      quad(sand,edge(x,start,-.01),edge(b,start,-.01),edge(b,8.4,.02),edge(x,8.4,.02));
       quad(leaf,edge(x,8.4,.02),edge(b,8.4,.02),edge(b,13,-3.6),edge(x,13,-3.6));
     }
     for(let x=6530;x<end-7;x+=3.75+random()*2) {

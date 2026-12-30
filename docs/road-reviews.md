@@ -15,6 +15,14 @@ Open [staging reviews](https://staging.avensky.com/reviews.html) in a signed-in 
 
 For an installed-world review record the client SHA, map revision, room manifest when available, observed location and camera. Compare the actual render and drive against the intended lanes, terrain supports and underpass space. Record observed failures separately from compiler and browser smoke tests. Integration, physical device testing and release approval require their own evidence.
 
+## Palm intersections and divided streets
+
+Run `node frontend/build-palm-blocks.mjs --check` from the repository root with the same Node 24 dependencies as the street generator. This works offline. To regenerate the three shared geometry files after changing the junctions, run `node frontend/build-palm-blocks.mjs avenlab-server/src/world`. Review the resulting diff, then run `node --test frontend/tests/regional-palm-*.test.mjs`. The real streets workflow repeats the check on road edits.
+
+Use `intersectionMedians` in `worldBuilder/roads/intersectionMedian.ts` for a divided approach with enough room for a raised bed. Supply longitudinal bounds, junction openings with crosswalk clearance, a pair of lateral limits and a pavement height sampler in metres. Use `pocketFactor` for the approaching paint and the bed edge together. The tool merges overlapping openings and rounds the remaining ends. `plantingSites` reserves sight lines and keeps trunks in wide sections. Palm is the first adapter. A painted centre line on a narrow street needs no bed.
+
+Check **Palm planted median** for spacing from both carriageways, then **Rainbow bus pull-in**, **Bayshore bike connection** and **Beach sidewalk**. The shared collision receipt is `palm_rainbow = 1`. Westbound follows the north curb from I-5 past 9th to the Rainbow pull-in. Eastbound follows the beach branch and southern curb to Saturn. At Rainbow, riders leave the roadway before the bus bay and use a dirt link to the two-way paved trail. The alignment around the marsh, curb dimensions and grades west of 7th are gameplay estimates. Keep the surface connection open if a future bay tunnel is added.
+
 ## Real streets and repeatable builds
 
 In **World Editor → My world → Real streets · Barrio Logan**, choose the lane counts, street controls, bridge crest and starting point. Build editable streets creates a local update draft. Export road files saves the recipe, editable geometry, QA, lane inventory, ground, road triangles, surface and paint, plus a separate Silver Strand profile. In Free Drive open **M → Streets** to compare the dashed source lines to installed pavement. Select Silver Strand to inspect that corridor. A source line alone cannot carry traffic or routing.

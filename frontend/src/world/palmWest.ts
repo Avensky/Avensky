@@ -1,4 +1,5 @@
 import west from "../../../avenlab-server/src/world/palmWest.json" with { type:"json" };
+import { palmDivider } from "../worldBuilder/roads/palmMedians.ts";
 import { palmStops } from "./palmStops.ts";
 import { avenueBrush, glyphs, guide } from "./palmAvenue.ts";
 import { gardenBrush } from "./palmGarden.ts";
@@ -49,8 +50,8 @@ function pavement(g:Brush) {
 function markings(g:Brush) {
   const green=18, white=3, yellow=4;
   const ramp=(x:number)=>Math.min(1,Math.max(0,(x-4300)/80));
-  for(let x=Math.ceil(sections[0][0]);x<6497;x+=2) {
-    const u=Math.min(6497,x+2),a=westSection(x),b=westSection(u),m=(x+u)*.5;
+  for(let i=Math.floor(sections[0][0]/2)*2;i<6497;i+=2) {
+    const x=Math.max(sections[0][0],i),u=Math.min(6497,i+2),a=westSection(x),b=westSection(u),m=(x+u)*.5;
     const cross=junctions.find(j=>Math.abs(m-j.x)<j.half+3);
     const fork=m>4274 && m<4328;
     function band(layer:number,l:number,r:number,w:number,h=.034) {
@@ -60,13 +61,11 @@ function markings(g:Brush) {
       const shift=(r:P)=>d<0?westShift(r[0]):0;
       const lane=(r:P,k:number)=>r[2]+d*(3.3+shift(r)+3.55*k);
       const mouth=cross && (d>0?cross.south:cross.north);
-      const cycle=(r:P)=>lane(r,2)+d*3.55*ramp(r[0]);
-      const z=edge(a,d),v=edge(b,d);
+      // Keep the westbound bike lane against the outer curb through the
+      // Strand taper. The inside travel lane peels off toward the beach.
+      const cycle=(r:P)=>d<0 && r[0]<4400?r[3]+3.65:lane(r,2)+d*3.55*ramp(r[0]);
       const split=d>0 && fork;
       if(!mouth && !split) {
-        const curb=(s:P,offset:number)=>at(s,edge(s,d)+d*offset,.13);
-        g.quad(7,curb(a,0),curb(a,2.15),curb(b,2.15),curb(b,0));
-        g.quad(7,at(a,z,-.11),curb(a,0),curb(b,0),at(b,v,-.11));
         const outside=(r:P)=>d<0 && r[0]>=4400?r[2]-shift(r)-westHalfWidth+.42:edge(r,d)-d*.42;
         band(white,outside(a),outside(b),.11);
         band(white,cycle(a),cycle(b),.14);
@@ -81,13 +80,8 @@ function markings(g:Brush) {
       // lanes at their approach width. Break the island at every mouth.
       const pocket=(d<0 && m<4368 && m>4327) || junctions.some(j=>j.half>=7 && (j.x-m)*d>0 && (j.x-m)*d<47);
       if(pocket) band(white,lane(a,0),lane(b,0),.14);
-      const yellowLine=(r:P)=>r[2]+d*(pocket?.22:3.16+shift(r));
+      const yellowLine=(r:P)=>palmDivider(r[0],r[2],d)+d*.12;
       band(yellow,yellowLine(a),yellowLine(b),.135);
-      if(!pocket) {
-        const island=(r:P,t:number)=>at(r,r[2]+d*(3.04+shift(r))*t,.092);
-        if(d<0) g.quad(10,island(a,1),island(a,0),island(b,0),island(b,1));
-        else g.quad(10,island(a,0),island(a,1),island(b,1),island(b,0));
-      }
     }
   }
   for(let i=1;i<west.beach.length;i++) {
