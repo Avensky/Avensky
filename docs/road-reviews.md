@@ -278,7 +278,8 @@ island offsets and parking capacity are playable estimates.
 
 Compare the [north-facing park and ride](https://staging.avensky.com/?ib-loop-check#palm-parkride)
 with the owner's aerial reference. Keep the frontage, the original 28 spaces
-and the return lane by the platforms. Four more double-loaded aisles behind
+and the return lane by the platforms. The bus shelter opens into a planted
+forecourt with two rows of bicycle stands. Four more double-loaded aisles behind
 the frontage bring the total to 188 spaces. The generated plan locates
 169 fixed cars and 19 open spaces. Cars use shared civilian exteriors with
 16 finishes and compact collision boxes. The private drive checks the

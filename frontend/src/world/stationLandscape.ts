@@ -4,6 +4,7 @@ import { gardenBrush } from "./palmGarden.ts";
 type Brush = ReturnType<typeof avenueBrush>;
 type Rail = { x:number; y:number; z:number };
 type Lot = {
+  west:number; east:number; plaza:{ north:number; south:number; level:number };
   pitch:number; aisleHalf:number; depth:number;
   extension:{ first:number; count:number; aisles:number[] };
 };
@@ -70,6 +71,35 @@ export function stationLandscape(g:Brush,rail:Rail,lot:Lot) {
       }
     }
   }
+  // Frame the forecourt with palms. Keep the bus link, both ends of
+  // the bay rows and the path beside the east platform unobstructed.
+  const {west,east,plaza:{north,south,level}}=lot;
+  const mid=(west+east)/2;
+  for(const v of [north+3.1,south-3.1]) {
+    for(const [l,r] of [[west+2.1,mid-3.4],[mid+3.4,east-2.1]]) {
+      if(r-l<4) continue;
+      const u=(l+r)/2,soil=level+.115;
+      planter(g,l,r,level,v,1.23);
+      palm([u,soil,v],7.2+random()*2.4);
+      for(const d of [-1,1]) {
+        bush([u+1.44*d,soil,v+.19*d],.79,true);
+        agave([u+2.4*d,soil,v-.32*d],.53);
+      }
+      const seat=v+(v<north+5?1.65:-1.65);
+      g.box(8,u,level,seat,2.36,.38,.27);
+      g.box(17,u,level+.38,seat,2.82,.1,.58);
+    }
+  }
+  // Two ranks of steel hoops with an open passage to the platform.
+  const line=(south+north)/2;
+  for(const d of [-1,1]) for(let i=0;i<6;i++) {
+    const u=mid+d*(4.7+i*1.18);
+    for(const k of [-1,1]) g.post(8,u,level,line+k*.49,.037,.82);
+    g.box(17,u,level+.8,line,.074,.067,1.05);
+  }
+  g.post(8,mid+11.92,level,line,.066,2.65);
+  g.sign({kind:"street",text:"BIKES",position:[mid+11.92,level+2.49,line],
+    yaw:0,width:1.65,height:.5,both:true});
   // Preserve the plant placement tags for the shared near/far renderer.
   return garden.finish();
 }

@@ -110,3 +110,18 @@ test("Both canopies have numbered signs, clear boarding paths and continuous ram
     }
   }
 });
+
+test("The bus walk, bicycle forecourt and both return crossings meet without a step",t=>{
+  const layers=palmStation();
+  t.after(()=>layers.forEach(l=>l.geometry.dispose()));
+  assert.ok(roadSigns(layers).some(s=>s.text==="BIKES"));
+  const {west,east,plaza}=lot;
+  for(const v of lot.aisles) for(let x=west-.75;x<west+2;x+=.1) {
+    const surface=x<west?walks:deck;
+    assert.ok(Math.abs(elevation(surface,x,v)-y)<.001);
+  }
+  for(let v=plaza.north+.1;v<z-12;v+=.1)
+    assert.ok(Math.abs(elevation(walks,rail.x+24,v)-plaza.level)<.001);
+  for(let x=west-.75;x<east+1;x+=.1)
+    assert.ok(Math.abs(elevation(walks,x,plaza.north+7)-plaza.level)<.001);
+});

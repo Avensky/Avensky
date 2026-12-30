@@ -57,7 +57,8 @@ export function stationParking(rail:Rail, street:Approach) {
   const margin=aisleHalf+depth+.3;
   if(count<2 || north<z-extension.aisles[0]+margin+3) throw Error("Station access lacks space for parking");
   const spaces=populate([near,extension],y,pitch,aisleHalf+depth/2);
-  const lot={...near,extension,aisleHalf,depth,pitch,...spaces};
+  const plaza={north:aisles[1]+margin,south:z-20,level:y+rise};
+  const lot={...near,extension,plaza,aisleHalf,depth,pitch,...spaces};
 
   // One set of street samples even when both banks share a driveway.
   const centers=[...new Set([...aisles,...extension.aisles])].sort((a,b)=>a-b);
@@ -78,12 +79,16 @@ export function stationParking(rail:Rail, street:Approach) {
       }
     }
     const top=aisles[0]-margin;
-    const link=[[top,rise],[aisles[1]-4,rise],[aisles[1]-1,0],[aisles[1]+1,0],
-      [aisles[1]+4,rise],[edge-3,rise],[edge,0]];
+    const link=[[top,rise],...aisles.flatMap(v=>[[v-4,rise],[v-1,0],[v+1,0],[v+4,rise]]),
+      [plaza.north,rise],[plaza.south,rise],[edge-3,rise],[edge,0]];
     for(let i=1;i<link.length;i++) {
       const [a,h]=link[i-1], [b,k]=link[i];
       panel(walks,platform[1],west,a,b,y+h,y+k);
     }
+    // The existing sidewalk has already reached full rise behind the bus
+    // shelter here. Stop short of the curved street return at the east.
+    panel(walks,west,east,plaza.north,plaza.south,plaza.level);
+    panel(walks,rail.x+22,rail.x+26,plaza.south,edge,plaza.level);
     // Tie both pads into the 8 m access verge without overlaying it.
     panel(soil,rail.x+10,curb-8,top-2,z-20,y-.38);
     bank.push([platform[1]-10,curb+10,top-12,edge+10,y-.7]);
