@@ -91,6 +91,21 @@ const concrete = `
   palmHeight=.002*pore+.0006*mineral;
 `;
 
+// Use one gravel scale across the two soil batches at the abutments. A
+// common mineral tint softens the triangular color breaks where fill from
+// the hill meets the lower freeway bank. No extra texture or image requests.
+const soil = `
+  vec2 bank=abs(vPalm.xz-vec2(109.0,24.0))-vec2(240.0,311.0);
+  palmWeight*=1.0-smoothstep(0.0,35.0,max(bank.x,bank.y));
+  vec2 bed=vPalm.xz+vPalm.y*vec2(.28,-.31);
+  vec2 gravel=texture2D(palmGrain,bed*.205).rb-.5;
+  float fines=texture2D(palmGrain,mat2(.8,.6,-.6,.8)*bed*.77).r-.5;
+  float tone= .93 + 1.42*gravel.x + .38*gravel.y + .64*fines + .38*weathering + .32*mineral;
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.39,.314,.215),palmWeight*.80);
+  palmRoughness=.08;
+  palmHeight=.011*gravel.x+.008*gravel.y+.003*fines;
+`;
+
 // Derive shallow relief from the filtered height. Capping the slope avoids
 // glints at grazing angles, and mipmaps integrate distant stones into asphalt.
 const relief = `
@@ -104,8 +119,8 @@ const relief = `
   }
 `;
 
-function detail(material: MeshStandardMaterial, tile: DataTexture, road: boolean) {
-  material.customProgramCacheKey=()=>road ? "palm-asphalt-v1" : "palm-concrete-v1";
+function detail(material: MeshStandardMaterial, tile: DataTexture, surface: "asphalt" | "concrete" | "soil") {
+  material.customProgramCacheKey=()=>"palm-"+surface+"-v1";
   material.onBeforeCompile=shader=>{
     shader.uniforms.palmGrain={value:tile};
     shader.vertexShader="varying vec3 vPalm;\n"+shader.vertexShader.replace(
@@ -113,7 +128,9 @@ function detail(material: MeshStandardMaterial, tile: DataTexture, road: boolean
     shader.fragmentShader="varying vec3 vPalm;\nuniform sampler2D palmGrain;\n"+shader.fragmentShader
       .replace("#include <map_fragment>", `#include <map_fragment>
         // Uniform branch avoids sampling textures while driving elsewhere.
-        bool nearPalm=all(lessThan(abs(cameraPosition.xz-vec2(5790.0,14320.0)),vec2(1790.0,1430.0)));
+        bool nearPalm=${surface==="soil"
+          ? "all(lessThan(abs(cameraPosition.xz-vec2(7009.0,14624.0)),vec2(500.0,575.0)))"
+          : "all(lessThan(abs(cameraPosition.xz-vec2(5790.0,14320.0)),vec2(1790.0,1430.0)))"};
         float palmHeight=0.0, palmRoughness=0.0, palmWeight=0.0;
         if (nearPalm) {
           vec2 ave=abs(vPalm.xz-vec2(-1190.0,265.0))-vec2(1536.0,620.0);
@@ -124,7 +141,7 @@ function detail(material: MeshStandardMaterial, tile: DataTexture, road: boolean
           vec2 broad=(mat2(.917,.399,-.399,.917)*vPalm.xz+vPalm.y*vec2(.48,.84))*.048;
           vec2 stains=texture2D(palmGrain,broad).ba-.5;
           float mineral=stains.x, weathering=stains.y;
-          ${road ? asphalt : concrete}
+          ${surface==="asphalt" ? asphalt : surface==="soil" ? soil : concrete}
           diffuseColor.rgb*=mix(1.0,clamp(tone,.48,1.73),palmWeight);
         }
       `)
@@ -136,10 +153,12 @@ function detail(material: MeshStandardMaterial, tile: DataTexture, road: boolean
 }
 
 // Both signed WebGL views own their own material array and one shared tile.
-// Paint, earth, foliage, lenses and water keep their existing shader programs.
+// Paint, foliage, lenses and water keep their existing shader programs.
 export function detailPalmMaterials(materials: readonly MeshStandardMaterial[]) {
   const tile=aggregateTile();
-  detail(materials[1],tile,true);
-  detail(materials[6],tile,false);
+  detail(materials[1],tile,"asphalt");
+  detail(materials[4],tile,"soil");
+  detail(materials[6],tile,"concrete");
+  detail(materials[9],tile,"soil");
   return ()=>tile.dispose();
 }

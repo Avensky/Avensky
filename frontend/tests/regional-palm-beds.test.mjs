@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Line3, Vector3 } from "three";
+import crossing from "../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
+import cycle from "../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
+import north from "../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
+import seats from "../../avenlab-server/src/world/palmSeats.json" with { type: "json" };
+import { samplePalm } from "../src/world/palmAvenue.ts";
+import { elevation, palmNorthGarden } from "../src/world/palmNorthGarden.ts";
+import { plantPlacements } from "../src/world/palmPlacements.ts";
+
+test("Both cycle trail banks carry planted beds clear of the path and I-5 North flyover", t => {
+  const layers = palmNorthGarden();
+  t.after(() => layers.forEach(({geometry}) => geometry.dispose()));
+
+  // Preserve the native soil diagonal. A bilinear interpolation can put a
+  // root above or below the actual bank where the approach changes grade.
+  const soil = [];
+  for (let i = 1; i < north.grid.length; i++) {
+    const a = north.grid[i-1], b = north.grid[i];
+    for (let j = 1; j < a.length; j++) {
+      soil.push([a[j-1],a[j],b[j]], [a[j-1],b[j],b[j-1]]);
+    }
+  }
+
+  // The 3 m pavement is offset in Z. Check both edges in plan view along
+  // the bend, including the segments ahead of and behind each crown.
+  const edges = [];
+  for (const side of [-1,1]) {
+    const points = cycle.route.map(([x,,z]) => new Vector3(x,0,z+side*1.5));
+    for (let i = 1; i < points.length; i++) edges.push(new Line3(points[i-1],points[i]));
+  }
+  const banks = [[],[]], closest = new Vector3();
+  for (const plant of plantPlacements(layers)) {
+    const {kind,x,y,z,radius,height} = plant;
+    if (x < 6882 || x > 6905 || !["bush","flower","agave"].includes(kind)) continue;
+    const offset = z - samplePalm(cycle.route,x)[2];
+    if (Math.abs(offset) > 7) continue;
+    const label = kind+" at "+[x,y,z];
+    assert.ok(Math.abs(elevation(soil,x,z)-y) < .001, "unseated "+label);
+    assert.ok(Math.abs(offset) > 1.5 && radius > 0 && height > 0, "invalid root or crown "+label);
+    const root = new Vector3(x,0,z);
+    for (const edge of edges) {
+      edge.closestPointToPoint(root,true,closest);
+      assert.ok(root.distanceTo(closest) >= radius, "trail intrusion by "+label);
+    }
+    // The soffit rises eastward across these beds. Its western height
+    // bounds the entire crown, including plants partly under the fascia.
+    const soffit = samplePalm(crossing.flyover,x-radius)[1] - seats.depth;
+    assert.ok(y+height+.15 <= soffit, "insufficient soffit clearance for "+label);
+    assert.ok(Math.hypot(x-6900,z-14688.32) >= radius+.98*1.32, "pier overlap by "+label);
+    banks[offset < 0 ? 0 : 1].push(kind);
+  }
+  for (const [i,kinds] of banks.entries()) {
+    const bank = i === 0 ? "north" : "south";
+    assert.ok(kinds.filter(k => k === "flower" || k === "bush").length >= 10, "sparse "+bank+" bank");
+    for (const kind of ["bush","flower","agave"]) {
+      assert.ok(kinds.includes(kind), "missing "+kind+" on the "+bank+" bank");
+    }
+  }
+});

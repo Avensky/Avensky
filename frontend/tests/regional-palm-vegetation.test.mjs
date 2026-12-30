@@ -94,8 +94,8 @@ test("The bike underpass and both Palm approaches get bounded detailed greenery 
   const s=scene(t), layers=palmCrossing();
   s.replace(key,layers);
   for(const id of ["palm","agave","tree","sycamore","bush","flower","sumac"])s.requests[0].load(id);
-  assert.equal(plantPlacements(layers).length,962);
-  for(const vista of ["east","garden","seat","side","return"]) {
+  assert.equal(plantPlacements(layers).length,1018);
+  for(const vista of ["east","trail","garden","seat","side","return"]) {
     const [x,,z]=palmVistas[vista].eye;
     s.tick(x,z,100);
     const palms=s.find("palm");

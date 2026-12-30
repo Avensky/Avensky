@@ -284,17 +284,49 @@ export function palmNorthGarden() {
   }
   for(const [x,z,h] of [[7114,14683,9.3],[7119,14686,8.5],[7125,14691,8.8],
                          [7100,14542,7.9],[7099,14522,7.65],[7095,14507,7.55]]) grove(x,z,h);
-  // Keep a clear ribbon beside the bike trail, with low flowering beds
-  // beneath the span and agaves at the point where it rejoins Palm.
-  for (const x of [6888.5,6890.4,6892.4,6894.6,6897,6899.2,6901.8,6904.2]) {
-    const [,h,c]=samplePalm(cycle.route,x);
-    for (const side of [-1,1]) {
-      const z=c+side*(3.25+.2*Math.sin(x));
-      const p=hillPoint(x,z);
-      if(!Number.isFinite(p[1]) || p[1]>h+.4 || Math.hypot(x-6900,z-14688.32)<2) continue;
-      if(side*Math.cos(x)>.25) agave(p,.64);
-      else bush(p,.66+random()*.24,true);
+  // Plant the cut itself. A constant offset from the painted edge becomes
+  // too narrow where the trail crosses the ramp diagonally. Test the full
+  // crown against each segment of the outside stripe, including the bend.
+  function awayFromTrail(x:number, z:number, clearance:number) {
+    for(let i=1;i<cycle.route.length;i++) {
+      const [a,,b]=cycle.route[i-1], [c,,d]=cycle.route[i];
+      if (a>x+clearance || c<x-clearance) continue;
+      const dx=c-a,dz=d-b;
+      for(const edge of [-1.5,1.5]) {
+        const u=x-a,v=z-b-edge;
+        const t=Math.max(0,Math.min(1,(u*dx+v*dz)/(dx*dx+dz*dz)));
+        if(Math.hypot(u-t*dx,v-t*dz)<clearance) return false;
+      }
     }
+    return true;
+  }
+
+  // Repeat the low green border with clusters of flowering shrubs higher
+  // up both banks. Allow for the whole crown and the deck's rising grade.
+  for(const side of [-1,1]) for(let band=0;band<3;band++) {
+    for(let x=6882.25+band*.65; x<6908; x+=1.18+.73*random()) {
+      const [,,center]=samplePalm(cycle.route,x);
+      const z=center+side*(3.06+band*1.93+.42*random());
+      const p=hillPoint(x,z);
+      const size=band===0 ? .48+random()*.24 : .86+random()*.54;
+      const radius=1.16*size;
+      if(!Number.isFinite(p[1]) || !awayFromTrail(x,z,radius+.16)) continue;
+      if(z-radius<samplePalm(plan.hill,x)[1] || z+radius>samplePalm(slip,x-radius)[2]) continue;
+      if(Math.hypot(x-6900,z-14688.32)<radius+1.5) continue;
+      if(p[1]+1.25*size>samplePalm(crossing.flyover,x-radius)[1]-1.45) continue;
+      if(band===0 && random()<.47) agave(p,size);
+      else bush(p,size,band===1 || random()<.38);
+    }
+  }
+  // A shallow strip of river stones follows the roots. Leave a clean
+  // setback at the path and stop short of the two pavement crossings.
+  for(const side of [-1,1]) for(let x=6882; x<6906; x+=.29+.37*random()) {
+    const [,,c]=samplePalm(cycle.route,x);
+    const p=hillPoint(x,c+side*(2.08+.58*random()));
+    if (!Number.isFinite(p[1]) || p[2]<samplePalm(plan.hill,x)[1]+.27) continue;
+    const r=.105+random()*.15;
+    mound(p,r,r*.84,gravel,random()<.26?white:sand);
+    if(random()<.33) tuft(p,.21+random()*.18);
   }
   // Root the low palms' companion planting in the fitted bank instead
   // of extending a second decorative surface over the joint.
