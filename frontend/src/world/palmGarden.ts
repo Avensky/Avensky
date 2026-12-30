@@ -1,4 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute } from "three";
+import { plantRecorder } from "./palmPlacements.ts";
 import cycle from "../../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
 import plan from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
 
@@ -23,6 +24,7 @@ function sample(rows: number[][], x: number, col: number) {
 // material. A private seed keeps their placement independent of load order.
 export function gardenBrush(seed: number, compact = false) {
   const batches = new Map<number, number[]>();
+  const plants = plantRecorder(batches);
   function tri(color: number, a: Point, b: Point, c: Point) {
     let data = batches.get(color);
     if (!data) batches.set(color, data = []);
@@ -162,10 +164,18 @@ export function gardenBrush(seed: number, compact = false) {
       geometry.setAttribute("position",new Float32BufferAttribute(vertices,3));
       geometry.computeVertexNormals();
       geometry.computeBoundingSphere();
+      plants.tag(layer, geometry);
       return { layer, geometry };
     });
   }
-  return { tri, quad, random, mound, palm, tree, bush, agave, finish };
+  return {
+    tri, quad, random, mound, finish,
+    palm: (p: Point, h: number) => plants.draw("palm", p, () => palm(p,h)),
+    tree: (p: Point, h: number) => plants.draw("tree", p, () => tree(p,h)),
+    bush: (p: Point, r: number, bloom: boolean) =>
+      plants.draw(bloom ? "flower" : "bush", p, () => bush(p,r,bloom)),
+    agave: (p: Point, r: number) => plants.draw("agave", p, () => agave(p,r))
+  };
 }
 
 // Produce the same landscape in Free Drive, the road camera and the guided
