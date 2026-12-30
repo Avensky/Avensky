@@ -300,7 +300,7 @@ jobs:
         run: node --test --test-concurrency=1 tests/uri-character-motion.test.mjs tests/uri-character-renderer.test.mjs tests/hub-character-renderer.test.mjs tests/hub-character-identity.test.mjs
         working-directory: frontend
       - name: Verify game recovery after reconnect and fresh sign-in
-        run: node --test tests/session-recovery.test.mjs tests/staging-session-close.test.mjs tests/garage-session-navigation.test.mjs
+        run: node --test tests/session-recovery.test.mjs tests/staging-session-close.test.mjs tests/garage-session-navigation.test.mjs tests/garage-profile-panel.test.mjs
         working-directory: frontend
 
   server-environment:
