@@ -74,6 +74,35 @@ export function palomarCover(mesh: Mesh) {
       mesh.name.includes("SM_FrontKit_")) return clearCover(source);
 }
 
+// The calipers and spokes share one 256 px atlas. Both the ink and its
+// embossed normals occupy pixels 28–227 by 80–128 on solid #890000.
+// The stock silver swatch is separate from the hardware and rotor.
+function palomarWheelFinish(m: MeshStandardMaterial) {
+  const map = m.map;
+  const image = map?.image as { width?: number; height?: number } | undefined;
+  if (m.name !== "m:MAT_Tire_Brake_048" || !map || map.flipY || map.channel !== 0 ||
+      image?.width !== 256 || image?.height !== 256 || map.offset.lengthSq() ||
+      map.repeat.x !== 1 || map.repeat.y !== 1 || map.rotation || !map.matrixAutoUpdate) return;
+  m.customProgramCacheKey = () => "palomar-clean-caliper-silver";
+  m.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_maps>", `
+      #include <normal_fragment_maps>
+      #ifdef USE_MAP
+        vec2 texel = fract(vMapUv) * 256.0;
+        if (texel.x >= 26.0 && texel.x < 230.0 && texel.y >= 78.0 && texel.y < 131.0) {
+          diffuseColor = vec4(diffuse * vec3(.25016, 0., 0.), opacity);
+          normal = nonPerturbedNormal;
+        } else if (texel.x >= 128.0 && texel.x < 192.0 && texel.y >= 192.0 &&
+                   all(equal(diffuse, vec3(1.0)))) {
+          diffuseColor.rgb *= vec3(.45, .49, .53);
+          roughnessFactor = max(roughnessFactor, .40);
+          metalnessFactor = .68;
+        }
+      #endif
+    `);
+  };
+}
+
 export function civicPalomarSurface(id: string, source: Material, edition?: MeshStandardMaterial) {
   const palomar = id === "review-bmw-m3-e46-gtr-2005";
   if ((!palomar && id !== "review-civic-ek9-spoon") || !(source instanceof MeshStandardMaterial)) return edition;
@@ -85,6 +114,7 @@ export function civicPalomarSurface(id: string, source: Material, edition?: Mesh
     const m = edition ?? source.clone();
     solid(m);
     m.roughness = Math.max(m.roughness, .22);
+    if (slot === 5) palomarWheelFinish(m);
     return m;
   }
   if (slot === 18) return clearCover(source);

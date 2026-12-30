@@ -10,6 +10,13 @@ on:
       - "frontend/tests/normalized-fleet.test.mjs"
       - "frontend/tests/workshop-wheels.test.mjs"
       - "frontend/tests/pickup-*.test.mjs"
+      - "frontend/tests/road-hub-marks.test.mjs"
+      - "frontend/tests/fleet-sidewalls.test.mjs"
+      - "frontend/tests/palomar-rims.test.mjs"
+      - "frontend/tests/rally-finish.test.mjs"
+      - "frontend/tests/model3-wheel-marks.test.mjs"
+      - "frontend/tests/granvia-marks.test.mjs"
+      - "frontend/tests/fortuner-marks.test.mjs"
       - "frontend/tests/work-truck-hubs.test.mjs"
       - "frontend/tests/palm-fleet-practice.test.mjs"
       - "frontend/src/game/hub/palmPracticeRun.ts"
@@ -158,6 +165,7 @@ jobs:
           set -o pipefail
           node --test --test-concurrency=1 tests/normalized-fleet.test.mjs tests/trial-surfaces.test.mjs tests/garage-bay-travel.test.mjs tests/naval-marina-fleet.test.mjs
           node --test --test-concurrency=1 tests/workshop-wheels.test.mjs tests/work-truck-hubs.test.mjs tests/palm-fleet-practice.test.mjs tests/pickup-*.test.mjs
+          node --test tests/road-hub-marks.test.mjs tests/fleet-sidewalls.test.mjs tests/palomar-rims.test.mjs tests/rally-finish.test.mjs tests/model3-wheel-marks.test.mjs tests/granvia-marks.test.mjs tests/fortuner-marks.test.mjs
           node scripts/audit-wheel-clearance.mjs
           node scripts/benchmark-fitted-wheels.mjs --check | tee wheel-cost.txt
           npm install --prefix "$RUNNER_TEMP/fleet-bench" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
