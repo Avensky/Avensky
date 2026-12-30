@@ -1,3 +1,7 @@
+import { finishReflection, reflectionRole } from "./fleetReflections.ts";
+import { civicPalomarSurface, fitPalomarExhaust, palomarCover, palomarMirrors } from "./civicPalomar.ts";
+import { fitStockRoadDetails } from "./stockRoadDetails.ts";
+import { model3Optic, model3VisualId } from "./model3Optics.ts";
 import { sierraGlazing } from "./sierraSurfaces.ts";
 import { fitBajaPanels } from "./bajaPanels.ts";
 import { torreyOptics } from "./torreyOptics.ts";
@@ -164,6 +168,7 @@ const pandemShells = new Map<number, number>([...fixedGlass, [188, 348], [192, 3
 // A loaded trial owns its hierarchy, but in the world its materials may
 // still belong to the GLTF cache. Clone only the affected material slots.
 export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
+  id = model3VisualId(id, roots[0]);
   const releaseTrim: Array<() => void> = [];
   const normalized = id.startsWith("review-");
   const baja = id === "review-tacoma-baja" && roots.some(root => root.getObjectByName("TT27_Sprung"));
@@ -175,15 +180,11 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   const saved = new Map<Mesh, Mesh["material"]>();
   for (const root of roots) root.traverse(mesh => {
     if (!(mesh instanceof Mesh) || saved.has(mesh)) return;
-    if (id === "review-model-3-realistic-graphics" && mesh.name === "Object_425" &&
-        mesh.material instanceof MeshStandardMaterial && mesh.material.name === "tembus_red.0" &&
-        mesh.geometry.getAttribute("position")?.count === 3078 && mesh.geometry.index?.count === 17304) {
-      // This same material is also used on the red rear covers.
-      const lens = mesh.material.clone();
-      clearLamp(lens);
+    const electric = model3Optic(id, mesh);
+    if (electric) {
       saved.set(mesh, mesh.material);
-      mesh.material = lens;
-      releaseTrim.push(() => lens.dispose());
+      mesh.material = electric;
+      releaseTrim.push(() => electric.dispose());
       return;
     }
     if (tacoma || id === "review-wrangler-adventure-rubicon" ||
@@ -209,17 +210,39 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       const restore = plainGrille(mesh);
       if (restore) releaseTrim.push(restore);
     }
+    if (id === "review-bmw-m3-e46-gtr-2005") {
+      const lens = palomarCover(mesh) ?? palomarMirrors(mesh);
+      if (lens) {
+        saved.set(mesh, mesh.material);
+        mesh.material = lens;
+        releaseTrim.push(() => lens.dispose());
+        return;
+      }
+      const restore = fitPalomarExhaust(mesh);
+      if (restore) releaseTrim.push(restore);
+    }
     const multiple = Array.isArray(mesh.material);
     const repair = (source: Material) => {
       if (!(source instanceof MeshStandardMaterial) && !(source instanceof MeshBasicMaterial)) return source;
       if (normalized) {
         const cached = owned.get(source)?.get("edition");
         if (cached) return cached;
-        const edition = editionSurface(id, source);
+        const edition = civicPalomarSurface(id, source, editionSurface(id, source));
         if (edition) {
           owned.set(source, new Map([["edition", edition]]));
           return edition;
         }
+      }
+      const reflection = reflectionRole(id, source);
+      if (reflection && source instanceof MeshStandardMaterial) {
+        let variants = owned.get(source);
+        if (!variants) { variants = new Map(); owned.set(source, variants); }
+        const existing = variants.get(reflection);
+        if (existing) return existing;
+        const copy = source.clone();
+        finishReflection(copy, reflection);
+        variants.set(reflection, copy);
+        return copy;
       }
       // The STI export assigns the same grayscale emblem to color and
       // normals. Keep the logo, remove the false relief on just these draws.
@@ -339,7 +362,11 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
     const restore = fitBajaPanels(root);
     if (restore) releaseTrim.push(restore);
   }
+  // Insets borrow the prepared paint and glass. Detach them before
+  // returning the rest of the meshes to their original materials.
+  const details = roots.map(root => fitStockRoadDetails(id, root));
   return () => {
+    for (const restore of details) restore?.();
     for (const [mesh, material] of saved) mesh.material = material;
     for (const variants of owned.values()) for (const material of variants.values()) material.dispose();
     for (const restore of releaseTrim.splice(0)) restore();

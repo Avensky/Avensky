@@ -3,6 +3,8 @@ import manifest from "../../scripts/pending-fleet.json" with {type:"json"};
 // Display metadata only. The approved manifest, asset URLs and server IDs
 // remain identical for installed cars and local garage previews.
 const models: Record<string,string> = {
+  "review-civic-ek9-spoon": "Marisma R",
+  "review-gr-supra-lb-silhouette": "Solana Apex",
   "review-trueno-ae86-project-d": "Mesa 86",
   "review-camry-stock-car-nascar-2015": "Mission 500",
   "review-bmw-m3-e46-gtr-2005": "Palomar R",

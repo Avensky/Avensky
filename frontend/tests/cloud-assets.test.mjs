@@ -166,8 +166,11 @@ test("fleet names omit the game prefix while make and model searches still work"
   for (const entry of entries) assert.doesNotMatch(entry.name, /^Avensky\b/i);
   const editions = filterVehicles(entries, "all", "Avensky");
   assert.deepEqual(editions.map(entry => entry.name).sort(), [
-    "Mesa 86", "Mission 500", "Palomar R", "Solana GT", "Solana GT-S", "Torrey V8",
+    "Marisma R", "Mesa 86", "Mission 500", "Palomar R", "Solana Apex", "Solana GT", "Solana GT-S", "Torrey V8",
   ]);
+  for (const [alias, name] of [["Honda Civic", "Marisma R"], ["Toyota GR Supra LB Silhouette", "Solana Apex"]]) {
+    assert.ok(filterVehicles(entries, "all", alias).some(entry => entry.name === name));
+  }
   for (const entry of editions) {
     assert.equal(entry.craft.label, entry.name);
     assert.ok(filterVehicles(entries, "all", entry.name).includes(entry));

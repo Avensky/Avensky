@@ -1,3 +1,5 @@
+import { hasStockProjectors, measureStockProjectors } from "./stockRoadDetails.ts";
+import { model3VisualId } from "./model3Optics.ts";
 import { torreyProjectors } from "./torreyOptics.ts";
 import { Box3, BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, SkinnedMesh, Vector3, type Object3D } from "three";
 
@@ -137,7 +139,7 @@ export function sportProjectors(geometry: BufferGeometry, matrix: Matrix4) {
 function lampPlan(id: string, root: Object3D) {
   // The original Baja still loads when the optional truck is unavailable.
   if (id === "review-tacoma-baja" && !root.getObjectByName("TT27_Sprung")) return;
-  return parts.get(id);
+  return parts.get(model3VisualId(id, root));
 }
 
 // The STI's four high bulbs protrude up to 3.22 mm from their cover.
@@ -160,6 +162,7 @@ function wrxCap(mesh: Mesh, transform: Matrix4) {
 
 /** Owns only the overlay. The GLTF scene, materials and geometry stay shared. */
 export function measureReviewLamps(id: string, root: Object3D) {
+  if (hasStockProjectors(id)) return measureStockProjectors(id, root);
   const plan = lampPlan(id, root);
   if (!plan) return;
   root.updateWorldMatrix(true, true);
@@ -280,7 +283,7 @@ export function measureReviewLamps(id: string, root: Object3D) {
 
 // Return only aggregate counts to the signed-in staging comparison.
 export function auditReviewLamps(id: string, root: Object3D) {
-  if (!lampPlan(id, root)) return null;
+  if (!hasStockProjectors(id) && !lampPlan(id, root)) return null;
   const measured = measureReviewLamps(id, root);
   if (!measured) return { ok: false, headlights: 0, brakes: 0 };
   const { geometry, headlights, brakes } = measured;

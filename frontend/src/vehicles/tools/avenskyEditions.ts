@@ -1,3 +1,4 @@
+import { apexSurface } from "./solanaApex.ts";
 import { MeshStandardMaterial, type Material } from "three";
 
 // Slot IDs belong to the digest-pinned road exports. Keep the original
@@ -37,10 +38,11 @@ const editions: Record<string, Edition> = {
 
 export function editionSurface(id: string, source: Material) {
   const spec = editions[id];
-  if (!spec || !(source instanceof MeshStandardMaterial)) return;
+  if ((!spec && id !== "review-gr-supra-lb-silhouette") || !(source instanceof MeshStandardMaterial)) return;
   const key = source.userData.avenlab?.id;
   if (typeof key !== "string" || !/^material_\d+$/.test(key)) return;
   const slot = Number(key.slice(9));
+  if (id === "review-gr-supra-lb-silhouette") return apexSurface(source, slot);
   const paint = spec.panels.includes(slot);
   const mask = spec.masks?.[slot];
   if (!paint && !mask && !spec.plates?.includes(slot) && !spec.hidden?.includes(slot)) return;

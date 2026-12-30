@@ -94,6 +94,7 @@ async function fixture(t, urls) {
   t.after(() => vite.close());
   return {
     ...await vite.ssrLoadModule("/src/vehicles/DrivingModel.tsx"),
+    ...await vite.ssrLoadModule("/src/vehicles/model3Upgrade.ts"),
     ...await vite.ssrLoadModule("/src/vehicles/drivingModelUrl.ts"),
     ...await vite.ssrLoadModule("/src/vehicles/tacomaBaja.ts"),
     trophyPins: (await vite.ssrLoadModule("/scripts/staging-baja-detail.json")).default,
@@ -202,9 +203,33 @@ test("compressed models require both files, the source and exact release metadat
   }
 });
 
+const base3 = fleet.find(row => row.vehicle.id === "review-model-3-standard-source");
+const donor3 = fleet.find(row => row.vehicle.id === "review-model-3-realistic-graphics");
+test("the Model 3 upgrade requires the installed and pinned pair", async t => {
+  for (const urls of [null, [base3.source], [donor3.source]]) {
+    const { model3Upgrade } = await fixture(t, urls);
+    assert.equal(model3Upgrade(base3.vehicle), undefined);
+  }
+  const { model3Upgrade, metadata } = await fixture(t, [base3.source, donor3.source]);
+  assert.equal(model3Upgrade(base3.vehicle).url, donor3.source);
+  assert.equal(model3Upgrade(donor3.vehicle), undefined);
+  assert.equal(model3Upgrade({ ...base3.vehicle, url: donor3.source }), undefined);
+  for (const { vehicle } of [base3, donor3]) {
+    const original = metadata.get(vehicle.id);
+    for (const change of [{ sha256: "0".repeat(64) }, { size: 1 }, { url: "local" }]) {
+      metadata.set(vehicle.id, { ...original, ...change });
+      assert.equal(model3Upgrade(base3.vehicle), undefined);
+      metadata.set(vehicle.id, original);
+    }
+  }
+});
+
 for (const [label, profiles, urls] of [
   ["No. 27", [{ vehicle: baja, source: baja.url, driving: trophy }], [baja.url, trophy]],
-  ["normal", fleet, [...sources, ...derivatives]],
+  ["normal", fleet.filter(row => row !== base3), [...sources, ...derivatives]],
+  ["base Model 3 only", [base3], [base3.source, base3.driving]],
+  ["upgraded Model 3", [{ ...base3, driving: donor3.driving, fallback: donor3.source,
+    backup: base3.driving }], [...sources, ...derivatives]],
   ["compressed", transfers, transferUrls],
 ]) test(label + " driving models wait for the selected file, fall back only on failure and retry independently", async t => {
   const { DrivingModel, loader } = await fixture(t, urls);
@@ -217,7 +242,7 @@ for (const [label, profiles, urls] of [
     const { createRoot } = await import("react-dom/client");
     const app = document.getElementById("app");
     root = createRoot(app, { onCaughtError() {} });
-    for (const { vehicle, source, driving, fallback = source } of profiles) {
+    for (const { vehicle, source, driving, fallback = source, backup } of profiles) {
       loader.requests.length = 0;
       loader.cleared.length = 0;
       const render = key => act(async () => root.render(createElement(Suspense, { key: vehicle.id, fallback: "loading" },
@@ -239,6 +264,11 @@ for (const [label, profiles, urls] of [
       if (fallback !== source) {
         loader.failed.add(fallback);
         await render("both failed");
+        if (backup) {
+          assert.equal(app.textContent, route(backup));
+          loader.failed.add(backup);
+          await render("backup packed failed");
+        }
         assert.equal(app.textContent, route(source));
       }
       loader.failed.clear();

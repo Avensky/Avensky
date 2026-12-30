@@ -1,3 +1,4 @@
+import { pandemId, pandemWheels } from "./pandemWheels.ts";
 import { pairedBounds, unpackAxles } from "./packedRoadWheels.ts";
 import { Box3, Group, Mesh, SkinnedMesh, Vector3, type Object3D } from "three";
 import { roadMetadata, type StagingTestVehicle } from "../stagingTestVehicles.ts";
@@ -9,6 +10,10 @@ import { bajaWheels } from "./bajaWheels.ts";
 export function normalizedWheels(root:Object3D, vehicle:StagingTestVehicle, steering:Group) {
   const row=roadMetadata.get(vehicle.id);
   if (!row || vehicle.motion!=="ground") return [];
+  if (vehicle.id === pandemId) {
+    const wheels = pandemWheels(root, steering);
+    if (wheels) return wheels;
+  }
   if (vehicle.id==="review-tacoma-baja") {
     const wheels=bajaWheels(root,steering);
     if (wheels) return wheels;
