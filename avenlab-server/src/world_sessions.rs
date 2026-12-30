@@ -16,6 +16,7 @@ use std::sync::Arc;
 use tokio::sync::{watch};
 
 mod regional;
+pub(crate) mod work_equipment;
 
 #[derive(Debug, Clone)]
 pub struct RoundPlayerSnapshot {
@@ -488,6 +489,7 @@ impl WorldRuntime {
             }
             if self.physics.vehicles.get(&entity.id).is_some_and(|v| v.yard_custody || v.carried_by.is_some()) {
                 entity.last_packet = None;
+                if let Some(tool) = &mut entity.work { tool.reset(); }
                 continue;
             }
             if self.hub.as_ref().is_some_and(|hub| hub.walking(&entity.id)) {
@@ -497,7 +499,11 @@ impl WorldRuntime {
             }
             // Consume dead inputs without caching them across respawn. A held
             // packet from before defeat must never restart driving or firing.
-            if self.physics.is_defeated(&entity.id) {entity.last_packet=None;continue;}
+            if self.physics.is_defeated(&entity.id) {
+                entity.last_packet = None;
+                if let Some(tool) = &mut entity.work { tool.reset(); }
+                continue;
+            }
             if entity.body_handle == RigidBodyHandle::invalid() {
                 continue;
             }
@@ -506,6 +512,27 @@ impl WorldRuntime {
                 self.physics
                     .apply_player_input_packet(&entity.id, packet);
                 self.physics.combat_tick(&entity.id,packet.seq,packet.combat.as_ref());
+            }
+            if let Some(tool) = &mut entity.work
+                && let Some(car) = self.physics.vehicles.get_mut(&entity.id)
+            {
+                // Road inputs are cached across ticks. A lost release must not
+                // drive a lift indefinitely or count as releasing a floor stop.
+                let mask = entity.last_packet.as_ref()
+                    .filter(|_| self.game.clients.contains_key(&entity.id)
+                        && self.game.tick.saturating_sub(entity.last_input_tick) < 30)
+                    .map(|input| input.playerMask);
+                let supported = car.tires.request.is_none()
+                    && self.physics.wheels.get(&car.body)
+                        .is_some_and(|ws| ws.iter().filter(|w| w.grounded).count() >= 4)
+                    && self.physics.bodies.get(car.body).is_some_and(|body| {
+                        body.linvel().norm() < 0.5 && body.angvel().norm() < 0.5
+                            && (body.rotation() * rapier3d::prelude::Vector::y()).y >= 0.9
+                    });
+                if tool.advance(mask, car.cockpit.parked(), supported, car.throttle) {
+                    car.throttle = 0.;
+                    car.brake = 1.;
+                }
             }
         }
         if (self.game.tick+1)%crate::snapshot_wire::AUX_DIVISOR!=0 {debug=DebugFlags::NONE;}

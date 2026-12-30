@@ -1,3 +1,4 @@
+import { unpackWorkPoses } from "./workSnapshot.ts";
 import { unpackSmallCraft } from './smallCraftSnapshot.ts';
 import { unpackBus } from './busSnapshot.ts';
 import { isConstructionView } from '../vehicles/construction.ts';
@@ -190,6 +191,8 @@ export function decodeCompactSnapshot(message: unknown) {
       data.server_timing = unpackSmallCraft(data.server_timing, entities);
     if (isWireObject(data.server_timing) && "bus_riders" in data.server_timing)
       data.server_timing = unpackBus(data.server_timing, entities);
+    if (isWireObject(data.server_timing) && "work_poses" in data.server_timing)
+      data.server_timing = unpackWorkPoses(data.server_timing, entities);
     return {type:'snapshot',world_id:wire.world_id,data:{...data,entities}};
   } catch { return null; }
 }
