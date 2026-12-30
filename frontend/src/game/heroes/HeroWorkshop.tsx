@@ -503,7 +503,11 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
    }else if(trial)await launchGarageFleet(trial.id,current);
    else driveGarageHero(selectedEntry.id);
   }catch(error){if(mounted())setLaunchError(error instanceof Error?error.message:"Could not launch this vehicle.");}
-  finally{launchPending.current=false;if(mounted())setLaunching(false);}
+  finally{
+   launchPending.current=false;
+   // A retained panel can outlive the screen change back to the garage.
+   if(root.current?.isConnected)setLaunching(false);
+  }
  };
  const mainChoice=()=>{
   if(trial||viewingReference||characterOpen||!owner||!profileReady||!connected||!hero||!vehicle)return;

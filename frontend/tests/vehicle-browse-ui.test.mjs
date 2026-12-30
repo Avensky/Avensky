@@ -398,7 +398,15 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(projectedVehicle()?.craft?.id,'review-tacoma-baja');
     assert.equal(loadouts.getState().defaultHero,'brz','projecting a truck keeps the saved default');
     const firstProjection=projectedVehicle();
-    await act(async()=>ui.getState().setScreen('heroes','vehicle'));
+    // Remount the vehicle panel as GameUI does when the walker returns to
+    // the tool chest. Keep the live canvas and bay state outside the panel.
+    await act(async()=>root.render(null));
+    await act(async()=>{
+      ui.getState().setScreen('heroes','vehicle');
+      root.render(h(HeroWorkshop));
+    });
+    assert.equal(browse.getState().fleetVehicle?.id,'review-tacoma-baja');
+    assert.equal(document.querySelector('canvas'),canvas);
     const reset='[data-project-vehicle="review-tacoma-baja"]';
     assert.match(document.querySelector(reset).textContent,/Return to platform/);
     await click(reset);
@@ -416,6 +424,9 @@ test('vehicle browsing keeps cached references until the matching model is visib
       ui.getState().setScreen('heroes','vehicle');
     });
     assert.equal(document.querySelector('[data-trunk-nitrous]'),null);
+    await click('#hero-workshop-role-tab-cars');
+    await click('.catalog-trigger button');
+    await click('[data-vehicle-group=Pickups]');
     await click('[data-hero=sierra]');
     await groupMode('Make');
     await click('[data-vehicle-group=Toyota]');
