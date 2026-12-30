@@ -373,7 +373,7 @@ jobs:
         env:
           AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/debug/avensky-public-fixture-server
           AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
-        run: node --test deploy/staging-access/session-handoff.test.mjs
+        run: node --test deploy/staging-access/portal.test.mjs deploy/staging-access/session-handoff.test.mjs
       - name: Test two drivers in the shared yard and across a broken rail
         if: steps.scope.outputs.server != 'false'
         env:
