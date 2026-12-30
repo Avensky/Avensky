@@ -51,7 +51,7 @@ export function PaintSwatches({presets, disabled, name, value, applied, sample, 
   </div>;
 }
 
-const stripeStyles = ["heritage", "rally", "center", "stinger"];
+const stripeStyles = ["heritage", "rally", "center", "stinger", "spear"];
 const titles: Record<string, string> = {
   factory:"Solid", heritage:"Camaro 50", rally:"Twin rally", center:"Center", stinger:"Stinger",
 };

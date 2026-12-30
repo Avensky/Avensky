@@ -45,7 +45,7 @@ function vertexMask(mask?: PanelMask): string {
   return `(gl_VertexID < ${mask[mid][0]} ? ${vertexMask(mask.slice(0,mid))} : ${vertexMask(mask.slice(mid))})`;
 }
 
-const designIndex: Record<string, number> = {factory:0, heritage:1, rally:2, center:3, stinger:4};
+const designIndex: Record<string, number> = {factory:0, heritage:1, rally:2, center:3, stinger:4, spear:6};
 
 // The Camaro 50 stripe follows the orange outline measured on the factory
 // atlas. Reconstruct it in panel coordinates so it can take another color,
@@ -86,7 +86,17 @@ const artwork = `
       return mix(base,ink.rgb,ink.a * fade);
     }
     float mask;
-    if (design == 1.0) {
+    if (design == 6.0) {
+      // Measured in metres. Keep the outer edges inside the hood vents.
+      // A rounded slot terminates before the nose, joining the two bands.
+      float z = avPanelPoint.z;
+      float u = clamp((z - .96) / 1.21, 0.0, 1.0);
+      float outer = mix(.245, .208, u);
+      float inner = mix(.063, .045, u);
+      float slot = length(vec2(avPanelPoint.x, max(z - 1.916, 0.0))) - inner;
+      float feather = max(.0006, .65 * fwidth(slot));
+      mask = avBand(abs(avPanelPoint.x), outer, aa * frame.y) * smoothstep(-feather, feather, slot);
+    } else if (design == 1.0) {
       float outer = .48, inner = .42;
       if (side > 0.0) {
         outer = .39 + .19 * smoothstep(.075,.22,t) - .125 * smoothstep(.22,.94,t);
@@ -218,7 +228,7 @@ export function mountPanelPaint(root: Object3D, model: string, invalidate?: () =
   });
   return {
     update(appearance?: HeroAppearance) {
-      const style = normalizePanelPaint(appearance);
+      const style = normalizePanelPaint(appearance, model);
       const body = appearance?.body && /^#[\da-f]{6}$/i.test(appearance.body) ? appearance.body :
         model === "camaro" ? "#1f1f1f" : undefined;
       return Promise.all([...present].map(panel => layers[panel].update(style, body))).then(results => results.every(Boolean));

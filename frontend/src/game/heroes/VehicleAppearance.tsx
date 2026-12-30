@@ -375,6 +375,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
                   <i aria-hidden="true" style={{background:style.body}}>
                     <svg viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="none" fill={style.hoodAccent}>
                       {style.hoodArt==="rally" && <path d="M28 0h18v100H28zM54 0h18v100H54zM24 0h1v100h-1zM75 0h1v100h-1z"/>}
+                      {style.hoodArt==="spear" && <path d="M27 0h17l1 51q5 6 10 0l1-51h17l-3 68H30zM0 39l21-17v11L0 50zM0 32l21-17v4L0 36zM100 39L79 22v11l21 17zM100 32L79 15v4l21 17z"/>}
                       {style.hoodArt==="center" && <path d="M34 0h32v100H34zM30 0h1v100h-1zM69 0h1v100h-1z"/>}
                       {style.hoodArt==="heritage" && <><path fill="#282828" d="M33 0h34v100H33z"/><path d="M26 0h4l-5 28 6 72h-4l-7-72zM74 0h-4l5 28-6 72h4l7-72z"/></>}
                       {style.hoodArt==="stinger" && <path d="M25 0h50L52 100h-4z"/>}
