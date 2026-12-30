@@ -119,7 +119,12 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
     ...pad(donax[3]),...pad(donax[4]),point(6370,14851,4.05,5.2),pad(donax[5])[0],
   ],donax.slice(0,-1).map(([x,,,w],i)=>[x,w,1,+(i!==3),+(i===2)]));
   const boulevard=street(links,"Imperial Beach / Coronado",4,[
-    point(4515.635,15462.16,2.86,5.82,.021),...pad(ib[0]),point(4712,15459,4.9,7.25),
+    // Ease out of the surveyed west seam before the 9th Street junction.
+    // The former continuous downhill crossfall let a BRZ roll through
+    // its stop. Keep the wheelbase on a level apron, retaining both lips.
+    point(4515.635,15462.16,2.86,5.82,.021),
+    point(4520,15462.17,2.93,5.94,0),point(4529,15462.19,2.93,6.16,0),
+    ...pad(ib[0]),point(4712,15459,4.9,7.25),
     ...pad(ib[1]),point(5086,15451,7.53,7.25),...pad(ib[2]),
     point(5520,15442,7.54,8.7),point(5736,15433,7.88,10.5),
     ...pad(ib[3]),point(6340,15425,8.42,10.5),...pad(ib[4]),
