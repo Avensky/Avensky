@@ -442,7 +442,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
             onChange={value=>preview({[coastColor]:value})}/> :
           target === "parts" ? <VehiclePartPaint vehicle={vehicle} current={current} applied={appearance}
             bodyColor={paintColor(look)} presets={presets} disabled={!canSave} preview={preview}/> :
-          target !== "body" ? <VehiclePanelPaint key={target} title={targetLabels[target]} panel={target} onArtwork={()=>setArtwork(true)} current={current} applied={appearance}
+          target !== "body" ? <VehiclePanelPaint key={target} vehicle={vehicle} title={targetLabels[target]} panel={target} onArtwork={()=>setArtwork(true)} current={current} applied={appearance}
             bodyColor={paintColor(look)} presets={presets} disabled={!canSave} preview={preview}/> : <>
           {page==="factory" && book && <>
             {books.length>1 && <div className="look-palette" data-controller-row>

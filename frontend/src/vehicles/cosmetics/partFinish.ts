@@ -73,6 +73,9 @@ export function mountPartPaint(root: Object3D, model: string) {
     const previous = source.onBeforeCompile;
     const key = source.customProgramCacheKey();
     const single = ranges.length === 1 && ranges[0].start === 0 && ranges[0].end === mesh.geometry.attributes.position.count;
+    // These two measured shells include the stalks. Mip filtering at grazing
+    // angles blends their paint texels with black trim in the shared atlas.
+    const solidCap = model === "camaro" && single && ranges[0].color === "mirrorCapsColor";
     const slots: Record<string, { value: Color }> = {};
     let mask = "", declarations = "";
     if (single) slots.avPartColor = uniform(ranges[0].color);
@@ -93,7 +96,7 @@ export function mountPartPaint(root: Object3D, model: string) {
           avFenderPoint = (avShellLocal * vec4(position, 1.0)).xyz;
       `;
     }
-    paint.customProgramCacheKey = () => key + "|part-coat-" + model + "-" + mask;
+    paint.customProgramCacheKey = () => key + "|part-coat-" + model + "-" + (solidCap ? "mirror" : mask);
     paint.onBeforeCompile = function(shader, renderer) {
       previous.call(this, shader, renderer);
       Object.assign(shader.uniforms, slots);
@@ -106,7 +109,7 @@ export function mountPartPaint(root: Object3D, model: string) {
         shader.vertexShader = declarations + "varying vec3 avPartColor;\n" +
           shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\navPartColor = vec3(-1.0);\n" + mask);
       }
-      const coat = model === "camaro" ? `
+      const coat = model === "camaro" && !solidCap ? `
         #ifdef USE_MAP
           vec3 avCamaroCoat = avPartColor;
           ${camaroPaintBand}
@@ -129,8 +132,12 @@ export function mountPartPaint(root: Object3D, model: string) {
     });
   });
   return {
-    update(appearance?: PanelPaint) {
+    update(appearance?: PanelPaint & { body?: string }) {
       const colors = normalizePanelPaint(appearance, model);
+      if (model === "camaro" && colors.mirrorCapsColor === "factory" &&
+          appearance?.body && /^#[\da-f]{6}$/i.test(appearance.body)) {
+        colors.mirrorCapsColor = appearance.body;
+      }
       if (colors.hoodArt === "spear") {
         fenderTint.value.set(colors.hoodAccent === "factory" ? "#20232a" : colors.hoodAccent);
       } else fenderTint.value.setRGB(-1, -1, -1);

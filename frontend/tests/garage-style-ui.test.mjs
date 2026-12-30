@@ -217,7 +217,7 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     assert.equal(useVehicleStudioStore.getState().detail, 'engine');
     assert.equal(get('[data-panel-art][aria-pressed=true]').dataset.panelArt, 'factory');
     assert.equal(get('[aria-label="Hood color: Match body"]').getAttribute('aria-pressed'), 'true');
-    assert.equal(document.querySelectorAll('[data-panel-art]').length, 8);
+    assert.equal(document.querySelectorAll('[data-panel-art]').length, 9);
     await click('[aria-label="Hood color: Crimson red"]');
     await click('[data-panel-art="heritage"]');
     await accent();
@@ -326,7 +326,15 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     }
     await click('[data-look="white-spear"]');
     assert.equal(draft().hoodArt, 'spear');
+    assert.equal(draft().trunkArt, 'spear');
+    await trunk();
+    assert.equal(get('[data-panel-art="spear"]').getAttribute('aria-pressed'), 'true');
+    await accent();
+    assert.equal(get('[aria-label="Custom trunk stripe color"]').value, '#c51226');
+    await click('[data-panel-art="factory"]');
     assert.equal(draft().trunkArt, 'factory');
+    assert.equal(draft().hoodArt, 'spear');
+    await click('[data-panel-art="spear"]');
     await hood();
     await accent();
     assert.equal(get('[aria-label="Custom hood stripe color"]').value, '#c51226');

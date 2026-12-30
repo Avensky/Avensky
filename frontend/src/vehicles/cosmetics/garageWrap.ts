@@ -113,6 +113,9 @@ export function applyPanelPrint(root: Object3D, model: string, source: WrapFit, 
   const local = new Matrix4(), point = new Vector3();
   root.traverse(mesh => {
     if (!(mesh instanceof Mesh)) return;
+    // The side projection reaches the tips of the floating Camaro spoiler.
+    // The deck has its own artwork, so neither surface needs door vinyl.
+    if (model === "camaro" && mesh.name === "TRUNK_WING") return;
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     const selected = materials.filter((material): material is MeshStandardMaterial =>
       material instanceof MeshStandardMaterial && isVehicleBodyMaterial(material.name, model));

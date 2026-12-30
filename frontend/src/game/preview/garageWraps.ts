@@ -9,7 +9,9 @@ export const STRIPES = [
 ] as const;
 export type WrapPreview = {id:string; style:number; ink:string; accent:string};
 
-const paintPattern = `
+// Lighting and mirror projections also declare side and across in main().
+// Keep pattern temporaries local when all three hooks share a shader.
+const paintPattern = `{
 float across = abs(avPanel.x);
 float side = abs(avPanel.y - .30);
 float nose = avPanel.z;
@@ -46,7 +48,7 @@ if (avStyle == 1) {
   stripe = clamp((avPanel.y - .185) / .23, 0.0, 1.0);
 }
 if (stripe >= 0.0) diffuseColor.rgb = mix(avInk, avAccent, stripe);
-`;
+}`;
 
 // Use a single normalized body space across panel seams. Keep the placement on
 // the garage vehicle as its parent rotates. No UV or texture edits are needed.
