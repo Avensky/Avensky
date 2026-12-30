@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PerspectiveCamera, Vector3 } from "three";
-import { bayFrame, copyGarageView, inspectionNear, showroomZoom, vehicleAimHeight, vehicleEye, vehicleOpening } from "../src/game/preview/workshopFraming.ts";
+import { PerspectiveCamera, Spherical, Vector3 } from "three";
+import { bayFrame, copyGarageView, inspectionNear, showroomZoom, vehicleAimHeight, vehicleEye, vehicleEyeCeiling, vehicleOpening } from "../src/game/preview/workshopFraming.ts";
+import { orbitGarageCamera } from "../src/game/preview/garageOrbitAngles.ts";
 import { GARAGE_PARKING } from "../src/game/preview/garageServiceLayout.ts";
 import { GarageCameraTravel } from "../src/game/preview/garageCameraTravel.ts";
 import { garageMenuCamera } from "../src/game/preview/garageMenuCamera.ts";
@@ -111,6 +112,76 @@ test("catalog framing ignores changing titles and thumbnails, studio framing fol
   assert.deepEqual(vehicleOpening(1400,800,"studio",false,editor),{...editor,width:796,height:470});
   assert.deepEqual(vehicleOpening(1400,800,"studio",false,next),{...next,width:646,height:470});
   assert.deepEqual(vehicleOpening(1400,800,"hidden",true,next),{left:0,top:0,width:1400,height:800});
+});
+
+test("Camaro at 100% keeps the same exterior lens through the front of the deck and extreme drags", () => {
+  const deck = new Vector3(...GARAGE_PARKING.position);
+  const target = deck.clone().setY(vehicleAimHeight);
+  const initial = new Vector3(...vehicleEye).add(deck);
+  const distance = initial.distanceTo(target);
+  const front = -Math.atan2(vehicleEye[0],vehicleEye[2]);
+  const sphere = new Spherical();
+  for (const [w,h,editor] of [
+    [1138,559,{left:160,top:48,width:572,height:476}],
+    [2048,955,{left:284,top:72,width:1032,height:805}],
+  ]) {
+    const frame = vehicleOpening(w,h,"studio",false,editor);
+    const camera = new PerspectiveCamera(50,w/h,inspectionNear(.1,distance));
+    for (const pitch of [-10,-.35,0,.09,10]) {
+      let lens;
+      for (let i=0;i<24;i++) {
+        const yaw = front + i*Math.PI/12;
+        const eye = camera.position.copy(initial);
+        const actual = orbitGarageCamera(eye,target,yaw,pitch,sphere,vehicleEyeCeiling);
+        assert.ok(Math.abs(eye.distanceTo(target)-distance)<1e-9);
+        assert.ok(eye.y>=.30-1e-9 && eye.y<=vehicleEyeCeiling+1e-9);
+        if (i===0) assert.ok(Math.abs(eye.x-target.x)<1e-9 && eye.z>target.z);
+        if (pitch===0) assert.ok(Math.abs(actual)<1e-9);
+        const elevation = Math.asin((eye.y-target.y)/distance);
+        camera.lookAt(target);
+        camera.zoom = showroomZoom(bayFrame,distance,elevation,camera.fov,h,frame.width,frame.height,vehicleAimHeight-bayFrame.centerY);
+        lens ??= camera.getEffectiveFOV();
+        assert.ok(lens < 75 && Math.abs(camera.getEffectiveFOV()-lens)<1e-9);
+        camera.setViewOffset(w,h,w/2-frame.left-frame.width/2,h/2-frame.top-frame.height/2,w,h);
+        camera.updateMatrixWorld();
+        for (let a=0;a<2*Math.PI;a+=Math.PI/24) for (const y of [0,2*bayFrame.halfHeight]) {
+          const p = new Vector3(bayFrame.radius*Math.cos(a),y,bayFrame.radius*Math.sin(a)).add(deck).project(camera);
+          const x = (p.x+1)*w/2-frame.left, top = (1-p.y)*h/2-frame.top;
+          assert.ok(x>0 && x<frame.width && top>0 && top<frame.height && Math.abs(p.z)<1);
+        }
+      }
+    }
+    const reset = camera.position.copy(initial);
+    orbitGarageCamera(reset,target,0,0,sphere,vehicleEyeCeiling);
+    assert.ok(reset.distanceTo(initial)<1e-9);
+  }
+});
+
+test("a collapsed or stale editor measurement cannot force a fisheye lens", () => {
+  const opening = editor => vehicleOpening(1138,559,"studio",false,editor);
+  const valid = {left:160,top:48,width:572,height:476};
+  for (const change of [{width:45},{height:51},{left:850},{top:Infinity},{width:NaN}]) {
+    assert.deepEqual(opening({...valid,...change}),opening(null));
+  }
+});
+
+test("Reset view clears the part and zoom and signals another reset even from Exterior", async () => {
+  const {selectVehicleView,useVehicleBrowsePreview: browse} = await import("../src/game/preview/vehicleBrowsePreviewStore.ts");
+  const {usePreviewZoom: zoom} = await import("../src/game/preview/previewZoomStore.ts");
+  const {resetView} = browse.getState();
+  try {
+    browse.setState({inspectionView:"Rims"});
+    for (let i=1;i<=2;i++) {
+      zoom.setState({level:3});
+      selectVehicleView("Exterior");
+      assert.equal(browse.getState().inspectionView,"Exterior");
+      assert.equal(browse.getState().resetView,resetView+i);
+      assert.equal(zoom.getState().level,0);
+    }
+  } finally {
+    browse.setState(browse.getInitialState());
+    zoom.setState(zoom.getInitialState());
+  }
 });
 
 test("a hologram uses real vehicle dimensions to choose suitable parking",async()=>{
