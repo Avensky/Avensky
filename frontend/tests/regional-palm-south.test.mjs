@@ -19,7 +19,7 @@ test("The southbound entrance crests at the bike crossing and descends through t
   const high=Math.max(...north.span.map(r=>r[1]));
   const fraction=(top[1]-base)/(high-base);
   assert.ok(fraction>.4 && fraction<.55);
-  assert.ok(samplePalm(plan.flyover,end)[1]>samplePalm(plan.flyover,start)[1]);
+  assert.ok(samplePalm(north.span,end)[1]>samplePalm(north.span,start)[1]);
   for(let i=1;i<path.length;++i) {
     const [x,y,z]=path[i-1], [u,v,w]=path[i];
     const slope=(v-y)/Math.hypot(u-x,w-z);

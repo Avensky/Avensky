@@ -193,16 +193,13 @@ function streetLife(g:Brush) {
   g.box(8,sign[0],sign[1]+7.93,sign[2]-9.3,.23,.2,18.7);
   guide(g,sign[0]+.23,sign[1]+6.22,sign[2]-11.25,-1,8.04,"SILVER STRAND",2);
   guide(g,sign[0]+.23,sign[1]+6.22,sign[2]-4.53,-1,5.04,"BEACH",1);
+  const stops=Object.values(palmStops).flatMap(route=>[...route.east,...route.west]);
   for(let x=4230,i=0;x<6486;x+=21,i++) {
     const d=i%2?1:-1;
     if(junctions.some(j=>Math.abs(j.x-x)<j.half+7) || (d>0 && x<4328)) continue;
     const r=westSection(x),z=edge(r,d),h=at(r,z)[1];
-    if(i%3===0) {
-      g.post(8,x,h-.42,z+.46*d,.092,9.2);
-      g.box(8,x,h+8.65,z-1.07*d,.13,.12,3.25);
-      g.box(15,x,h+8.61,z-2.79*d,.48,.14,.88);
-      g.box(21,x,h+8.57,z-2.79*d,.36,.04,.65);
-    }
+    if(Math.abs(x-4357)>3 && !stops.some(stop=>d===stop.direction && Math.abs(x-stop.x-4*d)<3))
+      g.lamp(x,h+.085,z+.64*d,0,-d);
     const wet=x>5510 && x<5890;
     if(!wet) garden.palm([x,h-.26,z+d*4.9],5.9+garden.random()*3.9);
     for(const u of [-2,1.9,4]) {

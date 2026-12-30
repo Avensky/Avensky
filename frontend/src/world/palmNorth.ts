@@ -89,7 +89,7 @@ function pavement(g:Brush) {
         // the bridge lanes continues until the left lane meets I-5.
         const divider=(r:Pt)=>palmDivider(r,laneWidth,layout.shoulder);
         if(z>=14230) line(yellow,r=>divider(r)-laneWidth);
-        if(z>=14440 || (z>=14390 && dash)) line(white,r=>divider(r)+laneWidth);
+        if(z>=14440 || (z>=14365 && dash)) line(white,r=>divider(r)+laneWidth);
         if(z>=14200 && dash) line(white,divider);
       } else {
         if(z>=14633) continue;

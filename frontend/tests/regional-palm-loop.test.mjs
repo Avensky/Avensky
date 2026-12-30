@@ -11,7 +11,7 @@ import {buildPalmLoop} from "../src/worldBuilder/roads/palmLoop.ts";
 import {bridgeApproach} from "../src/worldBuilder/roads/bridgeApproach.ts";
 
 test("The hill ends before the bike crossing and the ground stays low under both spans",()=>{
-  assert.deepEqual(bridgeApproach(n.hill,cycle.route,5,.28,.57,3.6),n.grid);
+  assert.deepEqual(bridgeApproach(n.hill,cycle.route.filter(r=>r[0]>=cycle.crossing[0]),5,.28,.57,3.6),n.grid);
   const earth=[];
   for(let i=1;i<n.grid.length;i++) {
     const a=n.grid[i-1],b=n.grid[i];
@@ -20,9 +20,11 @@ test("The hill ends before the bike crossing and the ground stays low under both
   const height=x=>n.grid.find(row=>row[5][0]===x)[5][1];
   // By the crossing, the entire slab has separated from the hillside.
   const [start,end]=cycle.crossing;
-  assert.ok(start<6900 && 6900<end);
+  const [[pier]]=p.approachPiers;
+  assert.ok(start<pier && pier<end);
   for(let x=start;x<=end;x+=.25) {
-    const [,deck,c,w]=samplePalm(p.flyover,x);
+    const [,deck,c,dx,dz]=samplePalm(n.span,x);
+    const w=(dx*dx+dz*dz)/dz;
     for(let u=-w;u<=w;u+=.2) {
       const ground=elevation(earth,x,c+u);
       assert.ok(Number.isFinite(ground) && deck-1.2-ground>5, "covered pier at "+[x,c+u]);
@@ -31,8 +33,9 @@ test("The hill ends before the bike crossing and the ground stays low under both
   // A slit through the bank would pass the clearance test but block
   // the view to Palm again beyond the trail. Follow the whole ridge.
   const lip=n.hill.findLast(row=>row[7]!==undefined)[0];
-  assert.ok(lip<start && start-lip<=12);
-  assert.ok(height(lip)-height(6894)>4 && height(6894)-height(6900)<.1);
+  assert.equal(lip,n.span[0][0]);
+  assert.ok(lip<start && start-lip<=15);
+  assert.ok(height(lip)-height(6950)>8 && height(6950)-height(pier)<.1);
   let prior=height(lip);
   for(const row of n.grid) {
     const [x,y]=row[5];
@@ -40,7 +43,7 @@ test("The hill ends before the bike crossing and the ground stays low under both
     assert.ok(y<=prior+.001,"second hill below bridge at "+x);
     prior=y;
   }
-  for(let x=6874;x<6935;x+=.25) {
+  for(let x=6874;x<cycle.rejoin[1];x+=.25) {
     const [,h,z]=samplePalm(cycle.route,x);
     const w=samplePalm(cycle.widths,x)[1];
     for(const d of [-w,0,w])

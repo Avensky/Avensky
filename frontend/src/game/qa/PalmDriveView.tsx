@@ -6,6 +6,7 @@ import {
 } from "three";
 import { bayColors } from "../../world/bayColors";
 import { detailPalmMaterials } from "../../world/palmMaterials";
+import { createPalmStreetlights } from "../../world/palmStreetlights";
 import { createPalmVegetation } from "../../world/palmVegetation";
 import { palmVistas, type CameraMode as Mode, type PalmVista } from "./palmVistas";
 import { createRegionalHorizon } from "../../world/regionalHorizon";
@@ -64,9 +65,18 @@ function daylight(scene: Scene) {
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias = .012;
   const sunlight = new Vector3(-11, 19, 8);
-  scene.add(dome, horizon.mesh, sun, sun.target,
-    new HemisphereLight(0xfff7ee, 0xc0af96, 1.75), new AmbientLight(0xffedd5, .55));
+  const hemi = new HemisphereLight(0xfff7ee, 0xc0af96, 1.75);
+  const ambient = new AmbientLight(0xffedd5, .55);
+  scene.add(dome, horizon.mesh, sun, sun.target, hemi, ambient);
   return {
+    night(dark: boolean) {
+      sun.intensity = dark ? .075 : 2.1;
+      hemi.intensity = dark ? .14 : 1.75;
+      ambient.intensity = dark ? .05 : .55;
+      dome.material.color.set(dark ? 0x172a46 : 0xffffff);
+      if (scene.fog) scene.fog.color.set(dark ? 0x121f31 : haze);
+      horizon.mesh.visible = !dark;
+    },
     update(eye: Vector3, center: Vector3, dt: number) {
       dome.position.copy(eye);
       sun.position.copy(center).add(sunlight);
@@ -131,9 +141,11 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
       if (typeof world !== "number" || !Number.isSafeInteger(world) || typeof revision !== "string") return fail();
       let dirty = true;
       const loaded = new Set<string>();
+      const lamps = createPalmStreetlights(scene,signal);
       const planting = createPalmVegetation(scene,signal);
       const view = await openRoadViewSurface(receipt, world, revision, signal, (key, layers) => {
         planting.replace(key,layers);
+        lamps.replace(key,layers);
         if (layers.length) loaded.add(key);
         else loaded.delete(key);
         dirty = true;
@@ -205,6 +217,7 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
           if (choice !== priorMode) {
             dirty = true;
             streamAt = -Infinity;
+            sky.night(choice==="night");
             camera.fov = choice === "chase" ? 52 : vista.fov;
             camera.updateProjectionMatrix();
             ready = choice === "chase" ? undefined : staticView(choice, view, loaded);
@@ -230,7 +243,11 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
             view.update(chase ? center.x : vista.focus[0], chase ? center.z : vista.focus[1]);
             streamAt = now;
           }
-          if (planting.tick(camera.position.x,camera.position.z,now)) {
+          if (lamps.tick(camera.position.x,camera.position.z,now,choice==="night" ? 1 : 0)) {
+            element.dataset.streetlights = lamps.summary();
+            dirty = true;
+          }
+          if (planting.tick(camera.position.x,camera.position.z,now,gl)) {
             element.dataset.planting = planting.summary();
             dirty = true;
           }

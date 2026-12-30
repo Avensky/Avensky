@@ -83,9 +83,12 @@ function cut(rows:number[][],s:number) {
 export function palmBearing(p:{flyover:number[][]; stations:number[][]; low:number[][]},depth:number) {
   // Keep a continuous bearing past the pavement joint. The bridge opens
   // at the head of the sloping end face, just before the bike crossing.
-  const end=6884;
-  const stations=p.flyover.filter(([x])=>x>=6810 && x<end);
-  return [...stations,cut(p.flyover,end)].map(([x,y,c,w])=>{
+  const end=p.flyover[p.flyover.length-1][0];
+  // Keep the bends in both toes, even between two bridge sections.
+  const xs=[...new Set([...p.flyover,...p.stations,...p.low].map(r=>r[0])
+    .filter(x=>x>=6810 && x<=end))].sort((a,b)=>a-b);
+  return xs.map(x=>{
+    const [,y,c,w]=cut(p.flyover,x);
     const [,h,,,edge]=cut(p.stations,x);
     const [,v,z,half]=cut(p.low,x);
     const n=edge+.06,s=z-half-.06;

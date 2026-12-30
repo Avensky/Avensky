@@ -137,20 +137,26 @@ one branches right to I-5 South. The buffered bike lane stays outside the
 entire fork and stays right until the northbound deck clears the hill.
 Check the [view from I-5 South](https://staging.avensky.com/?ib-loop-check#palm-bank)
 and the [opposite slope](https://staging.avensky.com/?ib-loop-check#palm-crown).
-One continuous hill supports the entire approach through station 6884.
-Its end slopes down to 6894. Only then does the trail cross the single southbound lane at the
-[yield markings](https://staging.avensky.com/?ib-loop-check#palm-yield)
-before curving [under I-5 North](https://staging.avensky.com/?ib-loop-check#palm-trail)
-east of the pier and joining Palm. Keep the crossing at
-grade when adjusting the [southbound descent](https://staging.avensky.com/?ib-loop-check#palm-south).
+At the [southbound exit stop line](https://staging.avensky.com/?ib-loop-check#palm-approach),
+check that the bank fills the view from the right to just beyond the signal.
+The soil meets the entire 10.4 m underside of the climbing ramp up to the curved
+span at 6935.635. The slope drops to the first exposed pier. The trail stays
+outside the single southbound lane until the [yield markings](https://staging.avensky.com/?ib-loop-check#palm-yield)
+at 6950–6961. It then turns [under I-5 North](https://staging.avensky.com/?ib-loop-check#palm-trail)
+between the piers at 6954 and 6984 and rejoins Palm on the left of that view
+at 6989–6995.635. Keep the crossing at grade on the [southbound descent](https://staging.avensky.com/?ib-loop-check#palm-south).
+The 10.85 m crest, pier stations and widths are game estimates from the reference views.
+The old southern bank grading lives in bankProfile, separate from the rider path.
+The descending pair and the signal return carry three full lanes for 55 m
+before the outer two merge, followed by the mainline merge toward Main Street.
 
-The lane order, grade separation and direction of the descent come from
-the June 2026 reference views. The crest at 10.85 m, crossing stations
-6895–6906 and widths are estimates in game coordinates. Keep the pier
-at 6900 exposed and the path clear of its foundation. Keep the ground low
-through the second pier at 6969. Cutting a slot in the hill or raising a
-second bank after the path breaks the view through the span. Use the
-sampled half widths in palmCycle.widths for planting and paving. Regenerate with
+At [Saturn after dark](https://staging.avensky.com/?ib-loop-check#palm-night),
+check illuminated fixtures and light on the road. The review forces darkness.
+Normal driving uses the game sky and weather. Cycle the view distance around
+the interchange and compare each plant with its own distant image.
+Check the green panels and stencils from shallow angles.
+
+Use the sampled half widths in palmCycle.widths for planting and paving. Regenerate with
 `gradePalmSouth` before `buildPalmCycle`, reset the fill under the changed
 ramp sections 0.42 m below the road, and refit the adjoining hill. Use
 the powered `southRamp` BRZ check from west of Saturn through the I-5 merge.
@@ -184,7 +190,7 @@ E Street, Palomar or Main.
 
 The reusable builders live in frontend/src/worldBuilder/roads. The shared
 Palm data lives in avenlab-server/src/world. Regenerate palmNorth.grid
-with bridgeApproach(palmNorth.hill, palmCycle.route, 5, .28, .57, 3.6) and palmLoop
+with `bridgeApproach(palmNorth.hill, palmCycle.route.filter(r => r[0] >= palmCycle.crossing[0]), 5, .28, .57, 3.6)` and palmLoop
 with buildPalmLoop(palmCrossing). The regional-palm-loop test compares
 both outputs. Palm's fitted heights are gameplay estimates from the
 reference views and installed road elevations.

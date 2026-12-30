@@ -64,7 +64,7 @@ export function palmEarth(x:number,y:number,z:number) {
       }
     }
   }
-  if(x>=6735 && x<=6935.635) {
+  if(x>=6735 && x<=cycle.rejoin[1]) {
     const [,h,c]=samplePalm(cycle.route,x);
     if(Math.abs(z-c)<6) y=Math.min(y,h-.38);
   }
@@ -73,14 +73,15 @@ export function palmEarth(x:number,y:number,z:number) {
     const [,crest,,n,s]=samplePalm(plan.stations,x);
     if (z>=n-1.5 && z<=s+1.5) y=Math.min(y,crest-.38);
   }
-  for(const rows of [plan.bike,plan.flyover,plan.low,plan.lowJoin]) {
+  const verge=x<=plan.bankProfile[plan.bankProfile.length-1][0] ? plan.bankProfile : plan.bike;
+  for(const rows of [verge,plan.flyover,plan.low,plan.lowJoin]) {
     if(x<Math.fround(rows[0][0]) || x>rows[rows.length-1][0]) continue;
     const [,road,center,half]=samplePalm(rows,x);
-    const reach=rows===plan.bike ? 1.5 : rows===plan.lowJoin ? 3.15 : half;
+    const reach=rows===verge ? 1.5 : rows===plan.lowJoin ? 3.15 : half;
     if(Math.abs(z-center)<=reach+4) y=Math.min(y,road-.38);
     // The old ramp carried a high dirt embankment across the trail.
     // Follow the planted bank to the toe instead of clipping only a trench.
-    if(rows===plan.bike && x<=7015.635 && z>=center && z<=Math.min(14712,14701+.25*(x-6935.635))) {
+    if(rows===verge && x<=7015.635 && z>=center && z<=Math.min(14712,14701+.25*(x-6935.635))) {
       const fall=Math.max(0,Math.min(1,(z-center-reach)/(18-reach)));
       y=Math.min(y,road-.38-(road-1.88)*fall);
     }

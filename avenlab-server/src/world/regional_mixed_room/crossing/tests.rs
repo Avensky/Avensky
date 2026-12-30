@@ -349,7 +349,7 @@ fn regional_palm_avenue_wheel_support() {
 fn regional_palm_bike_path_has_a_continuous_south_bank() {
     let p = plan();
     for x in [6955.635,6959.635,6968.635,6975.635] {
-        let [_,_,z] = at(&p.bike,x).unwrap();
+        let [_,_,z] = at(&p.bank_profile,x).unwrap();
         let mut h = bank(&p,x,20.,z);
         for d in 1..=22 {
             let next = bank(&p,x,20.,z+d as f32);
@@ -363,7 +363,7 @@ fn regional_palm_bike_path_has_a_continuous_south_bank() {
     assert_eq!(bank(&p,6968.635,1.2,14697.39),1.2);
     // This point is under the lowered southbound entrance.
     let [_,road,..] = at(&p.low_join,6968.635).unwrap();
-    assert_eq!(bank(&p,6968.635,10.1,14720.),road-0.38);
+    assert_eq!(bank(&p,6968.635,15.,14720.),road-0.38);
     assert_eq!(bank(&p,6968.635,8.,14720.),8.);
 }
 

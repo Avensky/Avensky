@@ -6,6 +6,8 @@ import { compileFunction } from "node:vm";
 import { PerspectiveCamera, Vector3 } from "three";
 import crossing from "../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
 import cycle from "../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
+import north from "../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
+import { westSection } from "../src/world/palmWestSurface.ts";
 import { palmVistas } from "../src/game/qa/palmVistas.ts";
 import { samplePalm } from "../src/world/palmAvenue.ts";
 import { sectorsNear } from "../src/world/regionalSurface.ts";
@@ -27,21 +29,67 @@ const roads = new Map([
   ["palm-streets", onPalmStreet], ["palm-west", onPalmWest],
 ]);
 
-test("The eastbound cameras frame the split, yield and full bike crossing at road level", () => {
-  // Match the staging canvas. A view can have the right sector loaded and
-  // still crop the outer lane or look down from the higher flyover.
-  function frame(mode) {
-    const {eye,aim,fov}=palmVistas[mode];
-    const lens=new PerspectiveCamera(fov,16/9,.18,3800);
-    lens.position.fromArray(eye);
-    lens.lookAt(...aim);
-    lens.updateMatrixWorld();
-    return (x,y,z)=>{
-      const p=new Vector3(x,y,z).project(lens);
-      assert.ok(Math.abs(p.x)<.96 && Math.abs(p.y)<.96 && Math.abs(p.z)<1,
-        mode+" crops "+[x,y,z]);
-    };
+// Match the staging canvas. A view can have the right sector loaded and
+// still crop the outer lane or look down from the higher flyover.
+function frame(mode) {
+  const {eye,aim,fov}=palmVistas[mode];
+  const lens=new PerspectiveCamera(fov,16/9,.18,3800);
+  lens.position.fromArray(eye);
+  lens.lookAt(...aim);
+  lens.updateMatrixWorld();
+  return (x,y,z)=>{
+    const p=new Vector3(x,y,z).project(lens);
+    assert.ok(Math.abs(p.x)<.96 && Math.abs(p.y)<.96 && Math.abs(p.z)<1,
+      mode+" crops "+[x,y,z]);
+  };
+}
+
+// At the new end of the bank the deck continues on the curved span.
+const [seatX] = crossing.flyover.at(-1);
+const [pierX,deckY,pierZ,dx,dz] = north.span.find(([x])=>Math.abs(x-6954.255)<.01);
+
+test("The southbound approach shows the green crossing, bank and start of the span",()=>{
+  const show=frame("approach");
+  show(6924.2,10.9,14648);
+  show(6933.6,10.9,14650);
+  for(const x of [6880,6919,seatX]) {
+    const [,y,z,w]=samplePalm(crossing.flyover,x);
+    show(x,y,z-w);
+    show(x,11.1,z-w);
   }
+  show(pierX,14,pierZ);
+  show(...samplePalm(cycle.route,6974));
+});
+
+test("The trail view frames both piers and the garden view shows the full rejoin",()=>{
+  const trail=frame("trail");
+  for (const station of [pierX,6984.233]) {
+    const [x,y,z]=north.span.find(([u])=>Math.abs(u-station)<.01);
+    trail(x,y,z);
+    trail(x,12,z);
+  }
+  trail(...samplePalm(cycle.route,6976));
+  const rejoin=frame("garden");
+  for(const x of cycle.rejoin) {
+    const [,y,z]=samplePalm(cycle.route,x);
+    rejoin(x,y,z-1.5);
+    rejoin(x,y,z+1.5);
+  }
+});
+
+test("The night view faces east in a Palm travel lane and covers both Saturn curbs",()=>{
+  const show=frame("night");
+  const {eye:[x,y,z],aim}=palmVistas.night;
+  const [,h,,,,,ms]=westSection(x);
+  assert.ok(aim[0]>6516 && x<6497 && z>ms && z<ms+10.65 && y-h>1.5 && y-h<2.6);
+  const [u,pavement,,n,s]=crossing.stations[0];
+  for(const curb of [n,s]) {
+    show(u,pavement,curb);
+    show(u,pavement+10,curb);
+  }
+});
+
+test("The eastbound cameras frame the split, yield and full bike crossing at road level", () => {
   for(const mode of ["split","ramp"]) {
     const show=frame(mode), [x,y,,,s,,ms]=samplePalm(crossing.stations,6749);
     show(x,y+8.35,ms);
@@ -54,7 +102,7 @@ test("The eastbound cameras frame the split, yield and full bike crossing at roa
     assert.ok(Math.abs(z-c)<.15 && y-h>2 && y-h<2.6,mode);
   }
   const [start,end]=cycle.crossing;
-  for(const mode of ["cycle","trail"]) {
+  for(const mode of ["cycle","trail","garden"]) {
     const [x,y,z]=palmVistas[mode].eye;
     const [,h,c]=samplePalm(cycle.route,x);
     assert.ok(Math.abs(z-c)<.15 && y-h>1.5 && y-h<1.85,mode);
@@ -63,9 +111,8 @@ test("The eastbound cameras frame the split, yield and full bike crossing at roa
   for(const mode of ["yield","cycle","bank"]) {
     const show=frame(mode);
     show(...samplePalm(crossing.low,start-5));
-    show(...samplePalm(crossing.low,6900));
-    const [,deck,z,w]=samplePalm(crossing.flyover,6900);
-    show(6900,deck,z+w);
+    show(...samplePalm(crossing.low,(start+end)/2));
+    show(pierX+dx,deckY,pierZ+dz);
     for(const [x,y,z] of cycle.route) if(x>=start && x<=end) {
       show(x,y,z-1.5);
       show(x,y,z+1.5);
@@ -75,8 +122,8 @@ test("The eastbound cameras frame the split, yield and full bike crossing at roa
   // the rider and driver approaches, the side and the crossing exit.
   for(const mode of ["yield","cycle","bank","trail"]) {
     const show=frame(mode);
-    show(6900,14,14688.32);
-    show(...samplePalm(cycle.route,6912));
+    show(pierX,14,pierZ);
+    show(...samplePalm(cycle.route,end+6));
   }
   const {eye,aim}=palmVistas.bank;
   const [,h,c,w]=samplePalm(crossing.low,eye[0]);
@@ -84,11 +131,12 @@ test("The eastbound cameras frame the split, yield and full bike crossing at roa
   assert.ok(Math.abs(eye[0]-aim[0]) < .25*(eye[2]-aim[2]),"look across the slip toward Palm");
   for(const [mode,sign] of [["bank",1],["crown",-1]]) {
     const side=frame(mode);
-    for(const x of [6860,6884,6894,6900]) {
+    for(const x of [6915,6925,seatX]) {
       const [,y,z,w]=samplePalm(crossing.flyover,x);
       side(x,y,z+sign*w);
     }
-    side(6900,14,14688.32);
+    side(pierX+sign*dx,deckY,pierZ+sign*dz);
+    side(pierX,14,pierZ);
   }
 });
 

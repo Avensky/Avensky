@@ -115,11 +115,19 @@ test("The northbound crown, shoulder paint and earth meet the installed freeway"
 test("The two right lanes merge before the left joins I-5, leaving a full lane to Exit 5B",()=>{
   const {flyoverLeft,flyoverRight,straight,westRight}=north.routes;
   const center=(route,z)=>samplePalm(route.filter(p=>p[2]<=14520).map(([x,y,z])=>[z,x]).reverse(),z)[1];
-  for(const z of [14440,14420]) {
+  for(let z=14440;z>=14385;z--) {
+    const [,west]=samplePalm(north.upper,z),[,,east]=samplePalm(north.entry,z);
+    assert.ok(Math.abs(east-west-14.1)<.001,"three full lanes plus shoulders");
     assert.ok(Math.abs(center(flyoverRight,z)-center(flyoverLeft,z)-3.5)<.001);
     assert.ok(center(straight,z)-center(flyoverRight,z)>3.3);
   }
-  for(let z=14120;z<=14350;z++) {
+  let last=3.6;
+  for(let z=14385;z>=14300;z--) {
+    const gap=center(straight,z)-center(flyoverRight,z);
+    assert.ok(gap>=-.05 && gap<=last+.002,"first taper must converge");
+    last=gap;
+  }
+  for(let z=14120;z<=14300;z++) {
     for(const incoming of [straight,westRight])
       assert.ok(Math.abs(center(incoming,z)-center(flyoverRight,z))<.05);
     assert.ok(center(flyoverRight,z)-center(flyoverLeft,z)>3.49);

@@ -38,11 +38,11 @@ test("Only the verified private garden URLs are requested, and changed bytes can
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(seen.sort(),catalog.map(r=>"/__staging-assets/garden-test"+r.url).sort());
   assert.equal(decode.mock.callCount(),0);
-  assert.ok(added.includes("palm") && added.includes("flower"));
+  assert.deepEqual(added,["agave"]);
   assert.ok(!added.some(id=>catalog.some(row=>row.id===id)));
 });
 
-test("A checked model keeps its pivot and leaf motion, while a missing mask keeps the lower tier", async t=>{
+test("A checked model keeps its pivot and leaf motion, while a missing mask cannot display the wrong plant", async t=>{
   const bytes = new Uint8Array([3,8,7]);
   const old=catalog.map(row=>({...row}));
   for (const row of catalog) {
@@ -85,14 +85,18 @@ test("A checked model keeps its pivot and leaf motion, while a missing mask keep
   const count = id=>root.getObjectByName("palm-avenue-"+id).count;
   assert.equal(count("helios"),1);
   assert.equal(count("datePalm"),1);
-  assert.equal(count("palm")+count("palmFar"),0);
+  for(const id of ["palm","palmFar","flower"]) assert.equal(root.getObjectByName("palm-avenue-"+id),undefined);
+  const shader={uniforms:{},vertexShader:"#include <begin_vertex>",fragmentShader:""};
+  ids.get("helios").parts[0].material.onBeforeCompile(shader);
+  ids.get("helios").updateTime(7);
+  assert.equal(shader.uniforms.canopyTime.value,7);
+  assert.match(shader.vertexShader,/leafFlex/);
   assert.ok(count("rose")>0 && count("oleander")>0);
-  assert.equal(count("flower")+count("rose")+count("oleander"),14);
+  assert.equal(count("rose")+count("oleander"),14);
   planting.tick(80,0,80);
-  assert.equal(count("helios"),0);
-  assert.equal(count("palm"),2);
-  assert.equal(count("rose")+count("oleander"),0);
-  assert.equal(count("flower"),14);
+  assert.equal(count("helios"),1);
+  assert.equal(count("datePalm"),1);
+  assert.equal(count("rose")+count("oleander"),14);
   life.abort();
   layers.forEach(l=>l.geometry.dispose());
 
@@ -103,6 +107,6 @@ test("A checked model keeps its pivot and leaf motion, while a missing mask keep
   for(let i=0;i<60 && GLTFLoader.prototype.parseAsync.mock.callCount()<before+catalog.length;i++)
     await new Promise(resolve=>setTimeout(resolve,5));
   assert.equal(GLTFLoader.prototype.parseAsync.mock.callCount(),before+catalog.length);
-  assert.ok(!fallback.includes("helios") && fallback.includes("palm"));
+  assert.deepEqual(fallback,["agave"]);
   missing.abort();
 });

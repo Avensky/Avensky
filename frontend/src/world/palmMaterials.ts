@@ -152,9 +152,24 @@ function detail(material: MeshStandardMaterial, tile: DataTexture, surface: "asp
   };
 }
 
+// A slope offset of -1 can pull the asphalt an entire screen pixel toward
+// the driver. From a low camera that hides even the raised bike markings.
+// Separate coincident layers by fixed depth units instead. Recess the soil
+// rather than pulling the road through the green crossing and bike stencils.
+// The latter share materials with signs and plants, so keep them unbiased.
+function pavementDepth(materials: readonly MeshStandardMaterial[]) {
+  for (const [layer, units] of [[1,1], [5,1], [2,0], [3,-1], [4,-1]]) {
+    const mat=materials[layer-1];
+    mat.polygonOffset=units!==0;
+    mat.polygonOffsetFactor=0;
+    mat.polygonOffsetUnits=units;
+  }
+}
+
 // Both signed WebGL views own their own material array and one shared tile.
 // Paint, foliage, lenses and water keep their existing shader programs.
 export function detailPalmMaterials(materials: readonly MeshStandardMaterial[]) {
+  pavementDepth(materials);
   const tile=aggregateTile();
   detail(materials[1],tile,"asphalt");
   detail(materials[4],tile,"soil");

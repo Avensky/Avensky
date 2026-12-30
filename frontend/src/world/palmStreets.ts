@@ -129,12 +129,7 @@ function build(g:Brush, garden:Garden, street:Street, east:boolean) {
   for(let i=0,s=first+14;s<last-11;s+=22+garden.random()*9,i++) {
     if(openings.some(([center,half])=>Math.abs(s-center)<half+9)) continue;
     const r=samplePalm(rows,s),d=i%2?1:-1;
-    if(i%3===0) {
-      g.post(8,...edge(r,d,.48,-.25),.098,8.68);
-      box(8,edge(r,d,-1,8.3),.14,.15,3.12);
-      box(15,edge(r,d,-2.46,8.23),.51,.16,1.06);
-      box(21,edge(r,d,-2.46,8.2),.42,.04,.88);
-    }
+    g.lamp(...edge(r,d,.64,.07),east?0:-d,east?-d:0);
     const tree=edge(r,d,3.76,-.345);
     if((s>14540 || name!=="13th") && (lanes>2 || i%2)) garden.palm(tree,5.55+garden.random()*3.65);
     else garden.tree(tree,3.6+garden.random()*1.8);
