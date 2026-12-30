@@ -1,25 +1,11 @@
-/* The headings double as full-width touch targets in the paint inspector. */
-.vehicle-style-panel > .vehicle-studio-panel-heading {
-  position: relative;
+.look-menu .look-grid .wrap-art { inset:0; }
+.look-menu .stripe-art {
+  background:linear-gradient(116deg,#111827 40%,#e46729 40% 46%,#111827 46% 48%,#e46729 48% 54%,#111827 54%);
 }
-.vehicle-studio .vehicle-style-panel .vehicle-studio-panel-toggle {
-  width: 44px;
-  min-height: 44px;
-}
-.vehicle-style-panel .vehicle-studio-panel-toggle::after {
-  position: absolute;
-  inset: 0;
-  content: "";
-}
-.vehicle-studio .vehicle-style-panel .vehicle-studio-panel-heading small {
-  display: block;
-  max-width: 55%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font: 650 .78rem/1.15 system-ui;
-  letter-spacing: 0;
-}
-.vehicle-style-panel .collapsible-menu-panel-content:not([hidden]) {
+.stripe-preview input[type=color] { width:65%; height:44px; cursor:pointer; }
+.vehicle-style-panel {
+  display:grid;
+  gap:8px;
   grid-template-columns: minmax(0, 1fr);
 }
 .vehicle-studio .vehicle-style-panel :is(button, select, input) {
@@ -40,9 +26,14 @@
   grid-template-columns: minmax(0, 1fr) minmax(5.2rem, 34%);
   align-items: end;
 }
-.vehicle-wrap-toolbar label {
-  min-width: 0;
+.look-options .vehicle-style-panel .vehicle-wrap-toolbar label {
+  display:grid; grid-template-columns:minmax(0,1fr); min-width:0;
 }
+.vehicle-style-panel .vehicle-wrap-toolbar select { max-width:100%; width:100%; }
+.vehicle-style-panel .vehicle-wrap-toolbar button, .vehicle-style-panel .vehicle-wrap-recall {
+  color:white; border:1px solid #ffffff40; background:#ffffff12; overflow-wrap:anywhere;
+}
+.vehicle-style-panel button:disabled { opacity:.48; cursor:default; }
 .vehicle-wrap-grid {
   grid-template-columns: repeat(auto-fill, minmax(min(7rem,100%), 1fr));
 }
