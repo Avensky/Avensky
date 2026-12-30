@@ -31,7 +31,7 @@ const road: Record<string, [make: string, ...collections: string[]]> = {
 export const favoriteVehicleId = (item: VehicleEntry) => item.hero?.vehicle ?? item.id;
 // Preserve the opening garage lineup, then group the entire directory even
 // when the local file picker or the installed manifest changes order.
-const featured = ["brz", "supra", "skyline34", "ae86", "camaro", "charger70", "stage-supra-1998"];
+const featured = Object.keys(road);
 const sections = ["cars", "trucks", "air", "sea"];
 const classes = ["Sports coupes", "Muscle cars", "Race cars", "Compacts", "Sedans", "SUVs & crossovers",
   "Pickups", "Patrol", "Specialty", "Motorcycles", "Work pickups", "Utility", "Bus & van", "Service",

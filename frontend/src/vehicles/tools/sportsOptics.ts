@@ -88,7 +88,7 @@ export function sportsOptic(model: string, mesh: Mesh, m: Material) {
     if (matches("red_glass", 596, 2274)) return coloredCover(m);
     if (matches("ambar_glass", 157, 696)) return coloredCover(m, true);
   } else if (model === "stage-supra-1998" || model === "supra-1998") {
-    if (matches("Toyota_Supra_Light_2", 2172, 7470)) return insert(m, 0x8c9baa, .68, .26);
+    if (matches("Toyota_Supra_Light_2", 2172, 7470)) return insert(m, 0x8c9baa, .78, .26);
     if (matches("Toyota_Supra_Light_2", 3214, 6366)) return insert(m, 0x80111a, .30, .24);
     if (matches("wigeon_glass", 348, 1722)) return coloredCover(m);
     if (matches("wigeon_glass", 462, 1314) || matches("wigeon_glass", 381, 1206)) return coloredCover(m, true);
