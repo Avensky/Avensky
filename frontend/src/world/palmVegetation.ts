@@ -5,7 +5,8 @@ import { hidePlantProxies, plantPlacements, type PlantPlacement } from "./palmPl
 import { applyTreeWind } from "../worldBuilder/scene/treeWind.ts";
 import { weatherAt } from "./weather.ts";
 
-export type PlantModelId = "palm" | "palmFar" | "agave" | "tree" | "sycamore" | "bush" | "flower" | "sumac";
+export type GardenSpecies = "helios" | "datePalm" | "rose" | "oleander" | "laurel";
+export type PlantModelId = GardenSpecies | "palm" | "palmFar" | "agave" | "tree" | "sycamore" | "bush" | "flower" | "sumac";
 export type PlantModel = {
   parts: {geometry: BufferGeometry; material: Material | Material[]}[];
   updateTime?: (seconds:number) => void;
@@ -18,9 +19,14 @@ type Sector = { layers: Layer[]; plants: PlantPlacement[] };
 // Limit instance count separately from the visibility radius. Keep the original
 // silhouettes behind each tier, including when a private model fails to load.
 const detail = {
+  helios: [66, 6], datePalm: [66, 8], rose: [35, 5], oleander: [35, 6], laurel: [33, 4],
   palm: [105, 40], palmFar: [225, 78], tree: [165, 44], sycamore: [56, 6],
   bush: [95, 64], sumac: [95, 52], flower: [90, 48], agave: [93, 86],
 } as const;
+// Resolve the nearest tier first regardless of texture/GLB arrival order.
+// A root appears exactly once, even when its primary species is over budget.
+const priority: PlantModelId[] = ["helios", "datePalm", "rose", "oleander", "laurel", "sycamore",
+  "palm", "palmFar", "flower", "bush", "sumac", "agave", "tree"];
 
 function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
   let bottom = Infinity, top = -Infinity, radius = 0;
@@ -85,7 +91,7 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
         const buffer = mesh.instanceMatrix;
         for (let i=0; i<plants.length; i++) {
           const p = plants[i];
-          applyTreeWind(buffer.array,16*i,heights[i],wind,seconds,p.x,p.z,id.startsWith("palm") ? 1.32 : .8);
+          applyTreeWind(buffer.array,16*i,heights[i],wind,seconds,p.x,p.z,(id==="helios" || id==="datePalm" || id.startsWith("palm")) ? 1.32 : .8);
         }
         buffer.needsUpdate = true;
       }
@@ -128,13 +134,16 @@ export function createPalmVegetation(root: Object3D, signal: AbortSignal, start 
         if (score <= detail[id][0]) batches.get(id)?.candidates.push({plant, score});
       }
       if (plant.kind==="tree") offer("sycamore");
-      if (plant.kind==="palm") offer("palmFar");
+      if (plant.kind==="palm") {
+        offer(plant.height>=9.4 ? "helios" : "datePalm");
+        offer("palmFar");
+      }
+      if (plant.kind==="flower") offer(plant.yaw<2.6 ? "rose" : "oleander");
+      if (plant.kind==="bush" && plant.yaw<Math.PI) offer("laurel");
       offer(plant.kind==="bush" && plant.yaw>Math.PI && batches.has("sumac") ? "sumac" : plant.kind);
     }
     replaced.clear();
-    batches.get("palm")?.place(replaced);
-    batches.get("sycamore")?.place(replaced);
-    for (const [id,b] of batches) if (id!=="sycamore" && id!=="palm") b.place(replaced);
+    for (const id of priority) batches.get(id)?.place(replaced);
     for (const {layers} of sectors.values()) hidePlantProxies(layers,replaced);
     x0=x; z0=z; dirty=false;
   }
