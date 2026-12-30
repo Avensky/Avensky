@@ -125,7 +125,8 @@ export function mountPatrolKit(root:Object3D, id:string, customPaint=false) {
   if (!fit.doors.every(name=>panels.some(m=>m.name===name))) return;
   const print=doorPrint(patrolUnits.get(id)!);
   if (!print) return;
-  const plate=mountLicensePlate(root,id,{});
+  // In game the player registration is owned by the vehicle, independent of kit swaps.
+  const plate=root.getObjectByName("custom-rear-plate") ? undefined : mountLicensePlate(root,id,{});
   const bar=fitBar(root,fit.feet,fit.roof,fit.z);
   const reset: (()=>void)[] = [];
   for(const panel of panels){

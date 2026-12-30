@@ -1,3 +1,5 @@
+import { usePlayerPlate } from "./usePlayerPlate";
+import { displayPlate } from "./plateStyle";
 import {useWindowTint} from "./useWindowTint";
 import {applyWindowTone} from "../../game/preview/windowTones";
 import { useLayoutEffect } from "react";
@@ -74,6 +76,7 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
  const preview=useHeroLoadouts(s=>s.loadouts[model]);
  const stableAppearance=useMemo(()=>createAppearanceSelector(),[]);
  const confirmed=useMotionView(useShallow(s=>stableAppearance(snapshotEntity(s.snapshot,entityId??s.playerId)?.appearance??FACTORY_APPEARANCE)));
+ const registration=usePlayerPlate(entityId && entityId!==local ? entityId : undefined);
  const owner=local && (!entityId || entityId===local) ? local : undefined;
  // The visual group is in the measured scene frame, above the imported
  // vehicle root and independent of every wheel, including on SocketCar.
@@ -99,7 +102,7 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
  // Expose only the current instance-owned window materials. View rigs can
  // clear their own glass without touching the cached GLB or another car.
  const glassMaterials=useRef(new Set<MeshPhysicalMaterial>());
- const applied=useRef<{root:Object3D;visual:Object3D;model:string;tone:string;owner?:string;entityId?:string;simplifyTransmission:boolean;appearance:HeroAppearance;plate:ReturnType<typeof mountLicensePlate>;cabin?:ReturnType<typeof prepareCabinTrim>;restore:()=>void}|null>(null);
+ const applied=useRef<{root:Object3D;visual:Object3D;model:string;tone:string;owner?:string;entityId?:string;simplifyTransmission:boolean;appearance:HeroAppearance;registration:string;plate:ReturnType<typeof mountLicensePlate>;cabin?:ReturnType<typeof prepareCabinTrim>;restore:()=>void}|null>(null);
  useEffect(()=>{const state=applied,glass=glassMaterials;return()=>{state.current?.restore();state.current=null;glass.current.clear();};},[]);
  // R3F may attach the owned primitive after React layout effects. Apply once
  // on the first ready frame, then only when the authoritative loadout changes.
@@ -112,6 +115,10 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
   if(last?.root===root&&last.visual===visual&&last.model===model&&last.tone===tone&&last.owner===owner&&last.entityId===entityId&&last.appearance===appearance&&last.simplifyTransmission===simplifyTransmission){
    last.cabin?.apply(profile);
    last.cabin?.tick(clock.elapsedTime,size.width<1000,camera);
+   if (last.registration !== registration) {
+     last.plate?.update(displayPlate(appearance, registration));
+     last.registration = registration;
+   }
    updatePlateLights(last.plate, entityId);
    return;
   }
@@ -155,7 +162,7 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
   // instanced car or borrow the local player's workshop draft.
   const wheelOwner=owner ?? (appearance.wheels ? entityId : undefined);
   const releaseRims=wheelOwner ? applyGarageRims(wheelRoot(root,model,wheelOwner),model,appearance.rimStyle,appearance.rimColor,root,appearance.wheels) : undefined;
-  const plate = mountLicensePlate(root, model, appearance);
+  const plate = mountLicensePlate(root, model, displayPlate(appearance, registration));
   updatePlateLights(plate, entityId);
   const cabin=owner ? prepareCabinTrim(root,model) : undefined;
   if(cabin){
@@ -163,7 +170,7 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
     cabin.tick(clock.elapsedTime,size.width<1000,camera);
     useCabinControls.setState({driver:owner,steering:cabin.steering,sides:cabin.sides});
   }
-  applied.current={cabin,tone,root,visual,model,owner,entityId,simplifyTransmission,appearance,plate,restore:()=>{
+  applied.current={cabin,tone,root,visual,model,owner,entityId,simplifyTransmission,appearance,registration,plate,restore:()=>{
    if(cabin){
     cabin.dispose();
     if(useCabinControls.getState().sides===cabin.sides)useCabinControls.setState({driver:undefined,steering:false,sides:[]});

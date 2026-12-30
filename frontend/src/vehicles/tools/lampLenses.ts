@@ -1,3 +1,4 @@
+import { sportsOptic } from "./sportsOptics.ts";
 import { ae86LampPart } from "./ae86Lamps.ts";
 import { CLEAR_LAMP_OPACITY, clearLamp, frontCover } from "./fleetFinish.ts";
 import {Mesh,MeshStandardMaterial,type Material,type Object3D} from 'three';
@@ -14,6 +15,11 @@ export function prepareLampLenses(root:Object3D, model?:string) {
     if (!(node instanceof Mesh)) return;
     const original=node.material;
     const adapt=(m:Material)=>{
+      if (m.userData.opticalCover || m.userData.opticalInsert) return m;
+      if (model && !Array.isArray(original)) {
+        const optic = sportsOptic(model, node, m);
+        if (optic) { opticalParts.push(optic); return optic; }
+      }
       if (model === "ae86" && !Array.isArray(original)) {
         const part = ae86LampPart(node, m);
         if (part) { opticalParts.push(part); return part; }

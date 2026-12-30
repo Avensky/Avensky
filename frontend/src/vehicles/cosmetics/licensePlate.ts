@@ -1,4 +1,5 @@
-import { CanvasTexture, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type Object3D } from "three";
+import { plateFrame, trialPlateMounts } from "./trialPlateFit.ts";
+import { CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type Object3D } from "three";
 import { plateHolders, supportsLicensePlate } from "./plateFits.ts";
 import { normalizePlate, STOCK_PLATE, type PlateStyle } from "./plateStyle.ts";
 
@@ -33,30 +34,19 @@ function drawPlate(ctx: CanvasRenderingContext2D, style: Required<PlateStyle>, w
   ctx.stroke();
   ctx.textAlign = "center";
   ctx.fillStyle = plateInk;
-  if (wide) {
-    ctx.fillRect(8, 8, 66, height - 16);
-    ctx.fillStyle = plateColor;
-    ctx.font = "italic 900 34px Arial, sans-serif";
-    ctx.fillText("AV", 40, 76);
-  } else {
-    ctx.font = "italic bold 44px Georgia, serif";
-    ctx.fillText("Avensky", 256, 53);
-    ctx.font = "bold 21px Arial, sans-serif";
-    ctx.fillText("S A N   D I E G O", 256, 234);
-    for (const x of [108, 404]) {
-      for (const y of [31, 225]) {
-        ctx.fillStyle = "#252e39";
-        ctx.beginPath();
-        ctx.arc(x, y, 7, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#c5cbd0";
-        ctx.fillRect(x - 5, y - 1, 10, 2);
-      }
-    }
+  ctx.font = `bold ${wide ? 16 : 28}px Arial, sans-serif`;
+  ctx.fillText("S A N   D I E G O", 256, wide ? 29 : 46);
+  for (const x of [45, 467]) for (const y of [23, height - 23]) {
+    ctx.fillStyle = "#252e39";
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#c5cbd0";
+    ctx.fillRect(x - 4, y - 1, 8, 2);
   }
-  const registration = plateText || "AVENSKY";
-  const x = wide ? 284 : 256, y = wide ? 99 : 188, maxWidth = wide ? 400 : 456;
-  ctx.font = `900 ${wide ? 98 : 156}px Arial, sans-serif`;
+  const registration = plateText || "PLAYER";
+  const x = 256, y = wide ? 102 : 193, maxWidth = 446;
+  ctx.font = `900 ${wide ? 88 : 156}px Arial, sans-serif`;
   ctx.fillStyle = "rgba(255,255,255,.48)";
   ctx.fillText(registration, x, y + 2, maxWidth);
   ctx.fillStyle = "rgba(0,0,0,.36)";
@@ -101,9 +91,9 @@ function customStyle(model: string, style: PlateStyle) {
 
 /** Keep all source geometry, UVs and material atlases intact. A mismatched
  * export or reduced-detail LOD receives no partial or floating override. */
-export function mountLicensePlate(root: Object3D, model: string, style?: PlateStyle) {
+export function mountLicensePlate(root: Object3D, model: string, style?: PlateStyle, trialRoad = false) {
   const holders = plateHolders(model);
-  if (!holders.length || !style) return;
+  if (!style || (!holders.length && !trialRoad)) return;
   const plate = customStyle(model, style);
   if (!plate) return;
   const mounts: { host: Mesh; face: Face }[] = [];
@@ -113,6 +103,8 @@ export function mountLicensePlate(root: Object3D, model: string, style?: PlateSt
         host.geometry.index?.count !== indices) return;
     for (const face of faces) mounts.push({ host, face });
   }
+  if (!holders.length) mounts.push(...trialPlateMounts(root, model));
+  if (!mounts.length) return;
   const ctx = globalThis.document?.createElement("canvas").getContext("2d");
   if (!ctx) return;
   const wide = mounts[0].face.width > mounts[0].face.height * 3;
@@ -128,12 +120,7 @@ export function mountLicensePlate(root: Object3D, model: string, style?: PlateSt
     if (!supportsLicensePlate(model)) {
       // Trial meshes have non-identity pivots. Exclude the garage turntable
       // and physics parents when unprojecting a neutral-frame fit.
-      const toRoot = new Matrix4();
-      for (let n: Object3D | null = host; n && n !== root; n = n.parent) {
-        if (n.matrixAutoUpdate) n.updateMatrix();
-        toRoot.premultiply(n.matrix);
-      }
-      geometry.applyMatrix4(toRoot.invert());
+      geometry.applyMatrix4(plateFrame(host, root).invert());
     }
     const mesh = new Mesh(geometry, material);
     mesh.name = face.z < 0 ? "custom-rear-plate" : "custom-front-plate";

@@ -4,10 +4,11 @@ import { prepareRoadLampSurface } from "./roadLampSurface.ts";
 import { SERVICE_BRAKE_LAMP } from "./roadLensData.ts";
 import { measureReviewLamps } from "./reviewLamps.ts";
 
-// These are independent projector and tail chambers only. No fog, turn,
-// reverse, plate or moving-cover roles are inferred from the model.
+import { completeRoadLamps } from "./completeRoadLamps.ts";
+
+// Match the one-second cadence and separate blink phases of ExteriorMarkers.
 export function prepareReviewLampDraw(id: string, root: Object3D) {
-  const measured = measureReviewLamps(id, root);
+  const measured = completeRoadLamps(id, root, measureReviewLamps(id, root));
   if (!measured) return;
   const draw = prepareRoadLampSurface(measured.geometry, 1);
   if (!draw.geometry.hasAttribute("lensLocal")) {
@@ -19,12 +20,16 @@ export function prepareReviewLampDraw(id: string, root: Object3D) {
   mesh.visible = false;
   return {
     mesh,
-    update(mask: number, cluster: number) {
+    update(mask: number, cluster: number, elapsed = 0) {
       const night = cluster & 8 ? 2 : mask & VehicleFlags.HEADLIGHTS ? 1 : 0;
       const brake = Number(measured.brakes > 0 && Boolean(cluster & SERVICE_BRAKE_LAMP));
-      if (draw.state.getX(0) === night && draw.state.getY(0) === brake) return;
-      mesh.visible = Boolean(night || brake);
-      draw.state.setXYZW(0, night, brake, 0, 0);
+      const phase = elapsed % 1 < .5 ? 2 : 1;
+      const left = mask & (VehicleFlags.BLINKER_LEFT | VehicleFlags.HAZARDS) ? phase : 0;
+      const right = mask & (VehicleFlags.BLINKER_RIGHT | VehicleFlags.HAZARDS) ? phase : 0;
+      if (draw.state.getX(0) === night && draw.state.getY(0) === brake &&
+          draw.state.getZ(0) === left && draw.state.getW(0) === right) return;
+      mesh.visible = Boolean(night || brake || left === 2 || right === 2);
+      draw.state.setXYZW(0, night, brake, left, right);
       draw.upload();
     },
     dispose() {

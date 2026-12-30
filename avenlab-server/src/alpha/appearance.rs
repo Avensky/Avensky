@@ -159,6 +159,8 @@ pub struct HeroAppearance {
     pub spoiler_color: String,
     #[serde(rename = "roofColor", skip_serializing_if = "is_factory")]
     pub roof_color: String,
+    #[serde(rename = "roofStyle", skip_serializing_if = "is_factory")]
+    pub roof_style: String,
 }
 impl Default for HeroAppearance {
     fn default() -> Self {
@@ -182,6 +184,7 @@ impl Default for HeroAppearance {
             left_door_color: "factory".into(), right_door_color: "factory".into(),
             front_bumper_color: "factory".into(), rear_bumper_color: "factory".into(),
             mirror_caps_color: "factory".into(), spoiler_color: "factory".into(), roof_color: "factory".into(),
+            roof_style: "factory".into(),
         }
     }
 }
@@ -207,6 +210,9 @@ impl HeroAppearance {
         if !matches!((vehicle, self.coast_base.as_str()), (_, "brz") | ("brz", "gt86" | "frs"))
             || !matches!((vehicle, self.coast_kit.as_str()), (_, "stock") | ("brz", "v1" | "v2")) {
             return Err("Choose a compatible Coast 86 body and kit.".into());
+        }
+        if !matches!((vehicle, self.roof_style.as_str()), (_, "factory") | ("camaro", "solid")) {
+            return Err("Choose a roof that fits this vehicle.".into());
         }
         let full_kit = matches!(vehicle, "brz" | "camaro");
         let bumpers = full_kit || vehicle == "supra-1998";
@@ -299,6 +305,25 @@ impl HeroAppearance {
 mod tests {
  use super::*;
  use serde_json::json;
+
+ #[test]
+ fn camaro_solid_roof_is_independent_of_paint_and_omitted_at_stock() {
+     let owned = std::collections::BTreeSet::from(["factory".to_owned()]);
+     let mut style: HeroAppearance = serde_json::from_value(json!({
+         "body":"#f6f5ef", "hoodArt":"rally", "trunkArt":"rally",
+         "hoodAccent":"#c51226", "trunkAccent":"#c51226", "roofStyle":"solid"
+     })).unwrap();
+     assert!(style.validate("camaro", &owned).is_ok());
+     assert!(style.validate("brz", &owned).is_err());
+     assert_eq!(serde_json::from_value::<HeroAppearance>(json!(&style)).unwrap(), style);
+     style.roof_style = "unknown".into();
+     assert!(style.validate("camaro", &owned).is_err());
+     style.roof_style = "factory".into();
+     let wire = json!(&style);
+     assert!(wire.get("roofStyle").is_none());
+     assert_eq!(wire["hoodArt"], "rally");
+     assert_eq!(serde_json::from_value::<HeroAppearance>(wire).unwrap(), style);
+ }
 
  #[test]
  fn ae86_parts_are_independent_cosmetics_and_stock_stays_compatible() {

@@ -1,3 +1,4 @@
+import { lampStyle } from "../../vehicles/tools/sportsOptics.ts";
 import { Box3, Matrix4, Mesh, type Material, type Object3D } from "three";
 import type { GarageLensStyle, GaragePoint } from "./garageDiagnosticsStore";
 
@@ -8,6 +9,7 @@ const possibleCover = /glass|lens|cover|window/i;
 /** Only clone whole front lamp covers. A combined windshield/lamp atlas
  * stays intact when its GLB doesn't provide a separate front cover. */
 export function prepareGarageHeadlightGlass(root: Object3D, mounts: readonly GaragePoint[]) {
+  const mixed = new Set<{ value: number }>();
   const entries: Array<{ mesh: Mesh; original: Material | Material[]; covers: [Material, Material][] }> = [];
   if (mounts.length) {
     root.updateWorldMatrix(true, true);
@@ -19,6 +21,10 @@ export function prepareGarageHeadlightGlass(root: Object3D, mounts: readonly Gar
       if (!(object instanceof Mesh)) return;
       const original = object.material;
       const slots = Array.isArray(original) ? original : [original];
+      for (const material of slots) {
+        const style = lampStyle(material);
+        if (style) mixed.add(style);
+      }
       const coverMesh = namedHeadlightCover.test(object.name);
       if (!coverMesh && !slots.some(material => possibleCover.test(material.name) && !otherGlass.test(material.name))) return;
       if (!object.geometry.boundingBox) object.geometry.computeBoundingBox();
@@ -27,7 +33,7 @@ export function prepareGarageHeadlightGlass(root: Object3D, mounts: readonly Gar
       if (bounds.min.z < front - .50 || bounds.max.z < front - .18) return;
       const covers: [Material, Material][] = [];
       const adapted = slots.map(material => {
-        if (otherGlass.test(material.name) ||
+        if (lampStyle(material) || material.userData.opticalInsert || otherGlass.test(material.name) ||
             !(possibleCover.test(material.name) || coverMesh && slots.length === 1)) return material;
         const cover = material.clone();
         covers.push([cover, material]);
@@ -39,8 +45,9 @@ export function prepareGarageHeadlightGlass(root: Object3D, mounts: readonly Gar
     });
   }
   return {
-    count: entries.length,
+    count: entries.length + mixed.size,
     apply(style: GarageLensStyle) {
+      for (const value of mixed) value.value = style === "hidden" ? 2 : style === "clear" ? 1 : 0;
       for (const { covers } of entries) {
         for (const [cover, source] of covers) {
           cover.visible = source.visible && style !== "hidden";
@@ -53,6 +60,7 @@ export function prepareGarageHeadlightGlass(root: Object3D, mounts: readonly Gar
       }
     },
     dispose() {
+      for (const value of mixed) value.value = 0;
       for (const { mesh, original, covers } of entries) {
         mesh.material = original;
         for (const [cover] of covers) cover.dispose();

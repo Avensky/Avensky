@@ -1,7 +1,32 @@
 import { fitLensCoordinates } from "./fitLensCoordinates.ts";
 import { ae86Optics } from "./ae86Lamps.ts";
-import { BufferGeometry, DataTexture, DoubleSide, InstancedBufferAttribute, LinearFilter, RedFormat, ShaderMaterial, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, DataTexture, DoubleSide, InstancedBufferAttribute, LinearFilter, RedFormat, ShaderMaterial, Vector3 } from "three";
 import { AE_HINGE, bytes, lensGeometry, lensProfiles, type RoadLensProfile } from "./roadLensData.ts";
+
+// Staging assemblies with no separate signal draw share the outer edge
+// of each measured pair. Use referenced vertices only. Some rear atlases
+// retain unused vertices from reverse lights and other nearby chambers.
+export function fitTurnEdges(geometry: BufferGeometry) {
+  const p = geometry.getAttribute("position"), roles = geometry.getAttribute("lensRole");
+  const index = geometry.getIndex()!.array;
+  const edges = new BufferAttribute(new Float32Array(p.count), 1);
+  const widths = Array.from({ length: 4 }, () => ({ min: Infinity, max: -Infinity }));
+  const pair = (i: number) => (p.getX(i) > 0 ? 0 : 1) + (roles.getX(i) === 4 ? 2 : 0);
+  for (const i of index) {
+    const role = roles.getX(i);
+    if (role !== 1 && role !== 4) continue;
+    const range = widths[pair(i)], x = Math.abs(p.getX(i));
+    range.min = Math.min(range.min, x);
+    range.max = Math.max(range.max, x);
+  }
+  for (const i of index) {
+    const role = roles.getX(i);
+    if (role !== 1 && role !== 4) continue;
+    const { min, max } = widths[pair(i)];
+    if (max - min > .003) edges.setX(i, (Math.abs(p.getX(i)) - min) / (max - min));
+  }
+  return edges;
+}
 
 function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTexture) {
   const ae86 = profile === lensProfiles.ae86;
@@ -27,6 +52,10 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         attribute vec2 lensLocal;
       #endif
       varying vec4 lightColor;
+      #ifdef MEASURED_COVER
+        attribute float turnEdge;
+        varying float turnFlash;
+      #endif
       #if defined(PROJECTOR_OPTICS) || defined(FITTED_LENSES)
         varying vec4 optic;
       #endif
@@ -46,6 +75,9 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         vec3 p=position;
         float night=lampState.x, brake=lampState.y, l=lampState.z, r=lampState.w;
         float code=lensRole;
+        #ifdef MEASURED_COVER
+          turnFlash = (p.x > 0. ? l : r) > 1.5 ? turnEdge : 0.;
+        #endif
         // The low signal pair in the AE86 front cover lives ahead of
         // the fixed side lamps. Keep upper stops, tail and trunk lights.
         #if defined(AE86_OPTICS) || defined(PROJECTOR_OPTICS) || defined(SUPRA_PLATE)
@@ -109,6 +141,9 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
       }`,
     fragmentShader:`
       varying vec4 lightColor;
+      #ifdef MEASURED_COVER
+        varying float turnFlash;
+      #endif
       #if defined(PROJECTOR_OPTICS) || defined(FITTED_LENSES)
         varying vec4 optic;
       #endif
@@ -125,6 +160,15 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
       void main(){
         vec4 lit=lightColor;
         #if defined(PROJECTOR_OPTICS) || defined(FITTED_LENSES)
+          #ifdef MEASURED_COVER
+            // A turn-only input has no headlight/tail alpha. Draw its
+            // segment first, leaving the inner brake and high stop alone.
+            if (turnFlash > .70) {
+              gl_FragColor=vec4(1.,.245,.009,.96);
+              #include <colorspace_fragment>
+              return;
+            }
+          #endif
           if(lit.a<.01) discard;
           // One role per triangle. Perspective interpolation can land a few
           // ulps off the integer even on an otherwise uniform face.
@@ -229,6 +273,7 @@ export function prepareRoadLampSurface(profile: RoadLensProfile | BufferGeometry
     mask.needsUpdate = true;
   }
   const material = surfaceMaterial(profile, mask);
+  if (material.defines.MEASURED_COVER) geometry.setAttribute("turnEdge", fitTurnEdges(geometry));
   if (material.defines.FITTED_LENSES) geometry.setAttribute("lensLocal", fitLensCoordinates(geometry));
   if (trunkPivot && (profile === lensProfiles.brz || profile === lensProfiles.camaro)) {
     material.uniforms.hinge.value.copy(trunkPivot);

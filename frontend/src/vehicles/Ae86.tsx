@@ -242,7 +242,7 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
       VehicleFlags.HEADLIGHTS,
     );
     const highBeam = Boolean((interp.cluster_mask ?? 0) & (1 << 3));
-    headlightRotation.current = popupAngle(headlightRotation.current, headlights, highBeam, delta);
+    headlightRotation.current = popupAngle(headlightRotation.current, headlights || highBeam, highBeam, delta);
     if (headlightRef.current) {
       headlightRef.current.rotation.x = headlightRotation.current;
     }

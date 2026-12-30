@@ -1,3 +1,5 @@
+import { mountLicensePlate } from "./licensePlate";
+import { usePlayerPlate } from "./usePlayerPlate";
 import { mountPatrolKit } from "../tools/patrolKit";
 import { steadyPatrolLights } from "../tools/usePatrolBar";
 import { usePatrolChoice } from "./usePatrolChoice";
@@ -11,7 +13,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { create } from "zustand";
 import type { Object3D } from "three";
 import { useSocialStore } from "../../store/social/socialStore";
-import { roadMetadata, workshopMetadata } from "../stagingTestVehicles";
+import { roadMetadata, stagingTestVehicle, workshopMetadata } from "../stagingTestVehicles";
 import { applyTrialPaint, finishes, type TrialStyle } from "./trialFinish";
 
 export const factory: TrialStyle = {color:"",finish:"Gloss"};
@@ -54,12 +56,31 @@ export function useTrialPortraitKey(id:string) {
   return usePortraitKey(id,key,choice,tone,usePatrolChoice(id).fitted);
 }
 
-export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>) {
+export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>,
+  remote?: { model: string; entityId: string }) {
   const {fitted}=usePatrolChoice(id);
   const kit=useRef<ReturnType<typeof mountPatrolKit>>(undefined);
   const invalidate=useThree(s=>s.invalidate);
   const {choice,key}=useChoice(id);
   const {tone}=useWindowTint(id);
+  const registration=usePlayerPlate(remote?.entityId);
+  const model=remote?.model ?? id;
+  const plate=useRef<ReturnType<typeof mountLicensePlate>>(undefined);
+  useLayoutEffect(()=>{
+    const road = roadMetadata.get(model);
+    const vehicle = stagingTestVehicle(model);
+    const trialRoad = road ? road.kind !== "Motorcycle" : workshopMetadata.has(model) ||
+      !!vehicle && vehicle.motion === "ground" && !vehicle.transform && model !== "stage-zbl-excavator";
+    const fitted = mountLicensePlate(root, model === "stage-supra-1998" ? "supra-1998" : model,
+      { plateText:registration }, trialRoad);
+    if (!fitted) return;
+    plate.current=fitted;
+    invalidate();
+    return ()=>{
+      fitted.dispose();
+      plate.current=undefined;
+    };
+  },[root,model,registration,invalidate]);
   useLayoutEffect(()=>{
     if (!id) return;
     const profile=WINDOW_TONES[tone];
@@ -87,6 +108,7 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
     };
   },[root,id,choice,invalidate,fitted]);
   useFrame(({clock})=>{
+    plate.current?.setNight(lights?.current ?? true);
     if (kit.current?.update(clock.elapsedTime,lights?.current ?? true,steadyPatrolLights()) && !lights)
       invalidate();
   });

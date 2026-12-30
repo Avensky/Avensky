@@ -1,3 +1,4 @@
+import { cleanRoadMarks } from "./tools/roadIdentity";
 import { fitMarussiaSurfaces } from './tools/marussiaSurfaces';
 import { usePatrolBar, steadyPatrolLights } from './tools/usePatrolBar';
 import { VehicleFlags } from '../store/input/protocol/inputMasks';
@@ -31,6 +32,7 @@ export function SocketCar({ entityId, model }: { entityId: string; model: "enfor
   }, [scene, model]);
   const assembly=useRef<Group>(null);
   const spin = useRef([0, 0, 0, 0]);
+  useLayoutEffect(() => cleanRoadMarks(rig.root, model, rig.carriers), [rig, model]);
   useLayoutEffect(()=>fitWheelWells(rig.root,model,rig.carriers),[rig,model]);
   useLayoutEffect(()=>fitMarussiaSurfaces(model,rig.root,rig.carriers),[rig,model]);
   const patrol=usePatrolBar(rig.root,model);

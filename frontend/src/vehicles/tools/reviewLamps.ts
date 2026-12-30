@@ -13,6 +13,7 @@ type Part = [slot: string, vertices: number, indices: number, role: 1 | 4 | 5,
 // Keep these separate from the baked fleet profiles to avoid double lenses.
 export const reviewBeamMounts = new Map<string, number[][]>([
   ["stage-nissan-gt-r-black-edition", [[-.739, .725, 1.921], [.739, .725, 1.921]]],
+  ["stage-supra-1998", [[-.407, .477, 1.705], [.421, .477, 1.705]]],
   ["review-camry-xv70-hybrid", [[-.734, .721, 2.007], [.736, .721, 2.007]]],
   ["review-fortuner-sigma4", [[-.715, 1.026, 1.967], [.715, 1.026, 1.967]]],
 ]);
@@ -43,6 +44,13 @@ const patrolRear: Part = ["red_glass", 887, 2700, 4, -.881, .881, .745, 1.139, -
 
 const parts = new Map<string, Part[]>([
   ["stage-nissan-gt-r-black-edition", [patrolFront, patrolRear]],
+  // The A80's cabin, both lamp covers and plate bulbs use the same grey
+  // slot. Only these two measured covers span the fixed light clusters.
+  ["stage-supra-1998", [
+    ["wigeon_glass", 282, 1446, 1, -.565, .579, .419, .534, 1.546, 1.788],
+    ["wigeon_glass", 348, 1722, 4, -.518, .532, .579, .665, -1.697, -1.592],
+    ["frontstpd1j.0", 26, 78, 5, -.113, .127, .729, .745, -1.653, -1.639],
+  ]],
   ["review-camry-xv70-hybrid", [
     ["OP_Glass", 868, 3564, 1, -.770, .773, .684, .758, 1.995, 2.018],
     ["Light_Emiss", 156, 444, 4, -.821, .823, .799, .924, -2.366, -1.941],
