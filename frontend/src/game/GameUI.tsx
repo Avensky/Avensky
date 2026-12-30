@@ -33,6 +33,7 @@ import { WorldEntryScene } from "./modes/WorldEntryScene";
 import { useGarageParking } from "./preview/garageParkingStore";
 import { useAlphaFlow } from "./alpha/useAlphaFlow";
 import "../theme/theme.css";
+import { GarageRoom } from "./preview/GarageMenuFurnishings";
 import { FullCanvas } from "../FullCanvas";
 import { useUIStore } from "../store";
 import { VehiclePreview } from "./preview";
@@ -104,7 +105,7 @@ function GarageWorkshopScene({ entry, onDialogueReady }: { entry: "wardrobe" | "
   useEffect(() => { onDialogueReady(roomReady); return () => onDialogueReady(false); }, [roomReady, onDialogueReady]);
   return <>
     <Workshop onCharacterViewChange={setTab} onCharacterPreviewChange={setDraft} />
-    <FullCanvas preview paused={stationary && !(editingVehicle && driving)} roomReady={roomReady}>
+    <FullCanvas preview room={stationary ? <GarageRoom mode="workshop" /> : null} paused={stationary && !(editingVehicle && driving)} roomReady={roomReady}>
       <VehiclePreview previewScreen="heroes" stationary={stationary} heroLayout awaitingHero onRoomReadyChange={setRoomReady}
         characterDraft={draft} wardrobeOpen={tab !== null} fittingRoom={tab === "appearance" || tab === "accessories"}
         characterOnly={tab !== null && !characterEmoteNeedsGarage(tab, camera, emote, insideCar)} />

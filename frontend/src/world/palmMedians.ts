@@ -10,12 +10,12 @@ const curb=7, mulch=13, gravel=10;
 
 export function palmMedians() {
   const g=avenueBrush(),plant=gardenBrush(7526,true);
-  for(const bed of medians.beds) {
-    const start=bed[0][0],end=bed.at(-1)![0];
+  for(const [index,bed] of medians.beds.entries()) {
+    const concrete=medians.concrete[index];
     const margin=(r:P)=>Math.min(.5,.24/(r[4]-r[2]));
     for(let k=1;k<bed.length;k++) {
       const a=bed[k-1],b=bed[k],u=margin(a),v=margin(b);
-      const tip=a[0]-start<3.5 || end-b[0]<3.5;
+      const tip=concrete[k-1];
       // Caps and edge bands sit on the raised surface. Keep the native
       // diagonal through each panel with the soil just below the curb.
       g.quad(tip?curb:mulch,edge(a,0),edge(a,1),edge(b,1),edge(b,0));
@@ -31,7 +31,7 @@ export function palmMedians() {
       g.quad(curb,edge(row,0),edge(row,1),edge(row,1,-.18),edge(row,0,-.18));
     // No trunks in a pocket taper or near a pedestrian crossing. Use
     // existing registered plants so their real mesh and distant LOD agree.
-    for(const {row,index,t,tree} of plantingSites(bed)) {
+    for(const {row,index,t,tree} of plantingSites(bed,concrete)) {
       const root=edge(row,t);
       if(tree) plant.palm(root,6.7+plant.random()*2.1);
       else if(index%4===1) plant.agave(root,.58+plant.random()*.18);

@@ -5,7 +5,7 @@ import { socket } from "../../net/rustSocket";
 import { requestSocial } from "../../net/socialClient";
 import { useInputStore } from "../../store/input/inputStore";
 import { useNetworkStore } from "../../store/session/networkStore";
-import { hubEnabled, supportsHubWalking, useHubStore } from "./hubStore";
+import { hubEnabled, supportsHubWalking, useHubStore, type HubActor } from "./hubStore";
 import { canServiceHood, type HoodAction } from "./hoodService";
 import { interactWithQuest } from "./hubQuestClient";
 import { interactWithUri } from "./uriPrologueClient";
@@ -14,7 +14,7 @@ import { followHubYaw, hubPositionJump, returnHubOrbit, steerHubMotion, wrapHubY
 import { finishHubTransitionPreparation, hubTransitionLocked, prepareHubTransition, supportsHubTransition, useHubTransitionStore } from "./hubTransitionStore";
 
 type Device = "keyboard" | "gamepad" | "touch";
-const intent = new Map<Device, { x: number; z: number; run: boolean }>();
+const intent = new Map<Device, { device: Device; x: number; z: number; run: boolean }>();
 const heldRun = new Set<Device>();
 const heldClimb = new Set<Device>();
 let jump = 0;
@@ -51,7 +51,7 @@ export function setHubMove(device: Device, x: number, z: number, run = false) {
   if (device === "keyboard" && run && !heldRun.has(device) && !x && !z) cycleGreeting();
   if (run) heldRun.add(device); else heldRun.delete(device);
   updateHeldRun();
-  if (x || z) intent.set(device, { x, z, run });
+  if (x || z) intent.set(device, { device, x, z, run });
   else intent.delete(device);
 }
 export function setHubClimb(device:Device,held:boolean) {
@@ -95,14 +95,52 @@ export function toggleHubRun() {
 }
 export function setHubCameraYaw(yaw: number) { cameraYaw = wrapHubYaw(yaw); cameraOrbit = 0; }
 export function setHubCameraLooking(value: boolean) { cameraLooking = value; }
+
+function walkingHeading(player: string, world: number, actor: HubActor, reset = false) {
+  if (!heading || heading.player !== player || heading.world !== world || reset || hubPositionJump(heading.feet, actor.feet))
+    heading = { player, world, yaw: actor.yaw, feet: actor.feet };
+  else heading.feet = actor.feet;
+  return heading;
+}
+
+function canTurn(actor: HubActor) {
+  return !actor.dead && !actor.transition && !actor.climbing && !actor.vaulting &&
+    !actor.parkour && !actor.greeting && !actor.partner && actor.taxi?.stage !== "riding";
+}
+
+export function canSteerHubWalker(player: string) {
+  const hub = useHubStore.getState(), actor = hub.actors[player];
+  return !!actor && hub.pending == null && player === useNetworkStore.getState().playerId &&
+    hubMode() === "foot" && canDrive() && canTurn(actor) && !hubTransitionLocked(player);
+}
+
+/** Mouse motion and forward input share the same retained heading between
+ * network ticks. Only the authority moves the feet. Never predict remote poses
+ * or override server-led climbing, greetings, boarding and relocation. */
+export function hubSteeringYaw(actor: HubActor): number | undefined {
+  if (!heading || heading.player !== actor.id || heading.world !== useHubStore.getState().world ||
+    actor.id !== useNetworkStore.getState().playerId || !canTurn(actor) ||
+    hubPositionJump(heading.feet, actor.feet) || hubTransitionLocked(actor.id)) return;
+  return heading.yaw;
+}
+
+export function turnHubWalker(amount: number) {
+  const player = useNetworkStore.getState().playerId;
+  if (!Number.isFinite(amount) || !amount || !canSteerHubWalker(player)) return;
+  const hub = useHubStore.getState();
+  const facing = walkingHeading(player, hub.world!, hub.actors[player]);
+  facing.yaw = wrapHubYaw(facing.yaw + amount);
+  setHubCameraYaw(facing.yaw);
+}
+
 export function turnHubCamera(amount: number) {
   if (!Number.isFinite(amount) || !amount || !canDrive() || hubTransitionLocked()) return;
   cameraOrbit = Math.max(-Math.PI * .85, Math.min(Math.PI * .85, cameraOrbit + amount));
   lastLook = performance.now();
 }
 export function getHubCameraYaw() { return wrapHubYaw(cameraYaw + cameraOrbit); }
-export function advanceHubCameraYaw(actorYaw: number, delta: number, now = performance.now()) {
-  cameraYaw = followHubYaw(cameraYaw, actorYaw, delta);
+export function advanceHubCameraYaw(actorYaw: number, delta: number, now = performance.now(), steeringYaw?: number) {
+  cameraYaw = steeringYaw ?? followHubYaw(cameraYaw, actorYaw, delta);
   if (!cameraLooking && now - lastLook > 180) cameraOrbit = returnHubOrbit(cameraOrbit, delta);
   return getHubCameraYaw();
 }
@@ -136,17 +174,18 @@ export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: 
   const hub = useHubStore.getState(), player = useNetworkStore.getState().playerId;
   const world = hub.world!, actor = hub.actors[player];
   const locked = hubTransitionLocked(player);
-  if (!heading || heading.player !== player || heading.world !== world || locked || hubPositionJump(heading.feet, actor.feet))
-    heading = { player, world, yaw: actor.yaw, feet: actor.feet };
-  else heading.feet = actor.feet;
+  const facing = walkingHeading(player, world, actor, locked || !canTurn(actor));
   const enabled = canDrive();
   const active = forceNeutral || !enabled || locked || actor.vaulting === true ||
     document.visibilityState === "hidden" ? undefined : [...intent.values()].at(-1);
   const onWall = actor.climbing === true || actor.parkour?.kind === "ledge_leap";
-  const motion = steerHubMotion(onWall ? actor.yaw : heading.yaw,
-    onWall ? 0 : active?.x ?? 0, active?.z ?? 0,
-    lastMotion ? (now - lastMotion) / 1000 : .05);
-  heading.yaw = motion.yaw;
+  // Mouse supplies the keyboard heading. A/D travel across that bearing,
+  // while the touch and controller sticks retain their analog steering.
+  const motion = !onWall && active?.device === "keyboard"
+    ? { ...hubMotion(active.x, active.z, facing.yaw), yaw: facing.yaw }
+    : steerHubMotion(onWall ? actor.yaw : facing.yaw, onWall ? 0 : active?.x ?? 0,
+      active?.z ?? 0, lastMotion ? (now - lastMotion) / 1000 : .05);
+  facing.yaw = motion.yaw;
   const climbing = Boolean(heldClimb.size && !locked && !forceNeutral &&
     actor.vaulting !== true && enabled);
   connection.send(JSON.stringify({ type: "hub_motion", world_id: world, ...motion,

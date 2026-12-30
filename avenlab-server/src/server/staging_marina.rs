@@ -270,16 +270,12 @@ impl Server {
         }
         room.clear_kayak_seat(player);
         connection.input_tx.send_replace(None);
-        room.game.attach_body(player, handle);
-        room.game.set_vehicle_id(player, requested);
         if let Some(entity) = room.game.entities.get_mut(player) {
             entity.last_packet = None;
             entity.driver = Some(driver);
             entity.appearance = Default::default();
         }
-        let room = &mut *room;
-        room.game
-            .broadcast_vehicle_config(player, &room.physics.vehicles[player]);
+        room.attach_spawned_vehicle(player, requested, handle);
         let _ = connection.tx.send(
             json!({"type":"vehicle_changed","player_id":player,"vehicle":requested}).to_string(),
         );

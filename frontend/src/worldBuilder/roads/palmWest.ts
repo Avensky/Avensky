@@ -2,7 +2,7 @@
 // grades. Seat both ends and the 9th Street outlet on the installed room.
 // Street sequence and approaches adapted from SanGIS via San Diego County.
 import { palmSection } from "./streetSection.ts";
-import { avenueGrade, samplePalm } from "../../world/palmAvenue.ts";
+import { avenueGrade, avenueLanes, samplePalm } from "../../world/palmAvenue.ts";
 type Point=number[];
 type Mesh=Point[][];
 const round=(n:number)=>Math.round(n*10000)/10000;
@@ -148,16 +148,25 @@ export function buildPalmWest(first:Point) {
     if(a[0]<4276) quad(soil,lower(a,.11),lower(d,.11),lower(d,.4,0,-8),lower(a,.4,0,-8));
   }
   armCuts.push([4195,4317,14625,14655,5.41]);
+  // Carry the second eastbound lane between the two sets of Saturn stripes.
+  // Fit the shift inside the signal opening, then follow the same lane as
+  // it becomes the outer Palm lane at the I-5 split.
+  const saturn=junctions.find(j=>j.name==="Saturn")!;
+  const stop=saturn.x-saturn.half-5.5, exit=saturn.x+saturn.half+9;
+  const target=avenueLanes(exit).eb[1].center;
+  function eastGuide(x:number,center=first[2]) {
+    if(x>=exit)return avenueLanes(x).eb[1].center;
+    const from=center+8.55;
+    return from+(target-from)*ease(x,stop,exit);
+  }
   function guide(east:boolean) {
     const path:Point[]=[];
     for(const s of sections) if(s[0]>=4250) {
-      const x=s[0], t=ease(x,6400,6500);
-      const offset=east?8.55-2.98*t:-8.6-westShift(x);
-      path.push(surface(s,s[2]+offset));
+      const x=s[0];
+      path.push(surface(s,east?eastGuide(x,s[2]):s[2]-8.6-westShift(x)));
     }
     for(let x=6520;x<=7110;x+=5) {
-      const z=samplePalm(east?
-        [[6520,14670.4],[6580,14670.4],[6640,14669.2],[6760,14665.5],[6920,14665.4],[7025,14667.4],[7110,14667.4]]:
+      const z=east?eastGuide(x):samplePalm(
         [[6520,14652.6],[6560,14652.6],[6610,14653.6],[6660,14654.6],[6935,14654.4],[6970,14656],[7035,14655.5],[7110,14655.5]],x)[1];
       path.push([x,avenueGrade(x,z),z]);
     }

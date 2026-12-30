@@ -1,9 +1,10 @@
+import { westShift } from "../src/worldBuilder/roads/palmWest.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import medians from "../../avenlab-server/src/world/palmMedians.json" with { type:"json" };
 import west from "../../avenlab-server/src/world/palmWest.json" with { type:"json" };
-import { intersectionMedians, pocketFactor } from "../src/worldBuilder/roads/intersectionMedian.ts";
-import { buildPalmMedians, palmDivider } from "../src/worldBuilder/roads/palmMedians.ts";
+import { intersectionMedians, pocketFactor, fitTurnPockets } from "../src/worldBuilder/roads/intersectionMedian.ts";
+import { buildPalmMedians, palmDivider, palmPocket, palmOpenings } from "../src/worldBuilder/roads/palmMedians.ts";
 import { avenueGrade, avenueLanes, samplePalm } from "../src/world/palmAvenue.ts";
 import { palmMedians } from "../src/world/palmMedians.ts";
 import { elevation } from "../src/world/palmNorthGarden.ts";
@@ -92,4 +93,75 @@ test("Median plants repeat deterministically and every root sits on its raised b
       assert.ok(x>=bed[0][0]+21 && x<=bed.at(-1)[0]-21);
     }
   }
+});
+
+test("A short block bounds opposing pockets and the missing arm never grants a turn",()=>{
+  const cross=(x,north=40)=>({x,half:7,north,south:40,turnBay:true});
+  const twoWay={forward:3,backward:3};
+  const fitted=fitTurnPockets([cross(80),cross(0),cross(140,0)],twoWay,47,6.4);
+  assert.deepEqual(fitted.map(j=>[j.forward,j.backward]),[[47,40],[40,0],[0,47]]);
+  const oneWay=fitTurnPockets([cross(0)],{forward:0,backward:2},47,6.4);
+  assert.equal(pocketFactor(oneWay,-18,1),0);
+  assert.equal(pocketFactor(oneWay,18,-1),1);
+});
+
+test("Palm uses a bare Saturn-width return, full turn lane and direction-specific T approaches",t=>{
+  const layers=palmMedians(),plants=plantPlacements(layers);
+  t.after(()=>layers.forEach(({geometry})=>geometry.dispose()));
+  const site=x=>medians.beds.findIndex(rows=>rows[0][0]<=x && x<=rows.at(-1)[0]);
+  let lefts=0;
+  for(const j of west.junctions)for(const d of [-1,1]) {
+    if(j.name==="Saturn" && d<0)continue; // Separate I-5 double left.
+    const enabled=j.half>=7 && (d<0?j.south:j.north)>0;
+    const x=j.x-d*24, [,,c]=westSection(x);
+    assert.equal(palmPocket(x,d),Number(enabled),j.name+" "+d);
+    if(!enabled)continue;
+    lefts++;
+    const bed=site(x),rows=medians.beds[bed];
+    const [,,n,,s]=samplePalm(rows,x);
+    const thin=d===-1 && ["13th","16th"].includes(j.name);
+    const reach=palmOpenings.find(o=>o.x===j.x)[d<0?"backward":"forward"];
+    assert.ok(Math.abs(s-n-(thin ? .55 : .75))<.001,j.name+" curb width");
+    const inside=c+d*(3.3+(d<0?westShift(x):0));
+    assert.ok(Math.abs((inside-palmDivider(x,c,d))*d-.26-3.55)<.001);
+    for(const [k,row] of rows.slice(1).entries()) {
+      const dist=(j.x-(rows[k][0]+row[0])/2)*d;
+      if(dist>0 && dist<reach)assert.ok(medians.concrete[bed][k],j.name+" bare taper");
+    }
+    for(const p of plants) {
+      const dist=(j.x-p.x)*d;
+      if(dist>0)assert.ok(dist-p.radius>=reach,j.name+" vegetation in turn at "+p.x);
+    }
+  }
+  assert.equal(lefts,9);
+  assert.ok(medians.concrete[site(6540)].every(Boolean));
+  assert.ok(plants.some(p=>p.kind==="palm" && p.x>4942 && p.x<4998));
+});
+
+test("13th uses a longer westbound pocket unless the next opening needs a turn",()=>{
+  const j=palmOpenings.find(j=>j.x===5358);
+  assert.equal(j.backward,99);
+  assert.equal(j.forward,47);
+  assert.equal(palmPocket(5444,-1),1);
+  assert.equal(palmPocket(5457,-1),0);
+  assert.equal(palmPocket(5419,1),0);
+  const cross=x=>({x,half:7,turnBay:true,north:40,south:40});
+  const fit=other=>fitTurnPockets([{...cross(0),backwardReach:99},other],
+    {forward:3,backward:3},47,6.4)[0].backward;
+  assert.equal(fit(cross(90)),45);
+  assert.equal(fit({...cross(90),north:0}),76.6);
+});
+
+test("West of 16th one edge stays straight as the planted bed narrows to bare concrete",()=>{
+  const i=medians.beds.findIndex(b=>b[0][0]<5919 && b.at(-1)[0]>5919);
+  for(const x of [5790,5846,5872,5890,5919]) {
+    const [,,n,,s]=samplePalm(medians.beds[i],x);
+    assert.ok(Math.abs(n-westSection(x)[2]+3.04)<.003);
+    assert.equal(palmPocket(x,1),0);
+    if(x>=5890) assert.ok(Math.abs(s-n-.55)<.001);
+    if(x===5790) assert.ok(Math.abs(s-n-6.08)<.001);
+  }
+  medians.beds[i].slice(1).forEach(([x],k)=>{
+    if(x>5845)assert.equal(medians.concrete[i][k],true);
+  });
 });

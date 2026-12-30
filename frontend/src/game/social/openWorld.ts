@@ -29,3 +29,10 @@ export function currentOpenWorld(view?: SocialView | null) {
   const id = openWorldForView(view);
   return view && id != null ? findOpenWorld(view.worlds, id) : undefined;
 }
+
+/** Only the installed, listed regional home accepts garage fleet departures. */
+export function regionalGarageWorld(view?: SocialView | null) {
+  if (view?.regional_world_id == null) return;
+  const world = currentOpenWorld(view);
+  return world?.regional_garage_fleet === true && world.id === view.main_world_id ? world : undefined;
+}

@@ -68,6 +68,54 @@ test("Build and Scene Kits share the street controls, site preview, saved recipe
     await click("Streets & blocks");
     assert.equal(field("Scene").value, "street-block");
     assert.deepEqual(recipe(), streetPresets[0].recipe);
+
+    // Directional descriptions update the editable recipe and its placement together.
+    const description = "2 eastbound and 3 westbound, T left, signals, bike lanes, no parking, driveway right 6.5 m";
+    await change("Describe a street", description);
+    assert.deepEqual(recipe(), streetPresets[0].recipe);
+    await click("Apply description");
+    const described = {lanes: {forward: 2, backward: 3}, left: "none", right: "none", bikes: true,
+      blocks: 2, length: 90, join: "tee-left", control: "signal", reserve: "driveway",
+      driveway: {side: "right", width: 6.5, offset: 0}};
+    assert.deepEqual(recipe(), described);
+    assert.equal(field("Rotation (°)").value, "90");
+    assert.equal(field("Forward · E").value, "2");
+    assert.equal(field("Backward · W").value, "3");
+    assert.equal(field("Driveway side").value, "right");
+    assert.equal(field("Driveway block").value, "all");
+
+    await change("Describe a street", "3 lanes, T left");
+    await click("Apply description");
+    assert.match(document.querySelector('.ww-scene-kit [role="alert"]').textContent, /direction/i);
+    assert.deepEqual(recipe(), described);
+    assert.deepEqual(JSON.parse(localStorage.getItem(key)), described);
+    assert.equal(field("Rotation (°)").value, "90");
+    await change("Describe a street", description);
+    await click("Apply description");
+    assert.equal(document.querySelector('.ww-scene-kit [role="alert"]'), null);
+
+    // A lot can open directly onto an unparked street, on just one block.
+    await change("Midblock gap", "none");
+    assert.equal(recipe().driveway, undefined);
+    assert.equal(field("Driveway side"), undefined);
+    await change("Midblock gap", "driveway");
+    await change("Driveway side", "left");
+    await change("Driveway block", "2");
+    await change("Width (m)", "5.5");
+    await change("Offset (m)", "8");
+    assert.deepEqual(recipe().driveway, {side: "left", block: 2, width: 5.5, offset: 8});
+    await click("Preview on plan");
+    assert.equal(preview().yaw, 90);
+    const exits = preview().addedPieces.filter(p => p.terrain?.traffic === "apron");
+    assert.equal(exits.length, 1);
+    const second = preview().addedPieces.find(p => p.name === "Street block 2");
+    assert.ok(Math.abs(exits[0].position[0] - second.position[0] - 8) < .001);
+    assert.equal(store.getState().doc, base);
+    await click("Adjust placement");
+    await change("Midblock gap", "none");
+    assert.equal(recipe().driveway, undefined);
+    await change("Rotation (°)", "30");
+
     await change("Street preset", "1");
     assert.deepEqual(recipe(), streetPresets[1].recipe);
     await click("8 lanes");

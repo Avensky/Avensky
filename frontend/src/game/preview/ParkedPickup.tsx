@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Box3, Group, Vector3 } from "three";
+import { Box3, Group } from "three";
+import { parkedVehiclePlacement } from "./garagePlacement";
+import { GARAGE_BAY_LIMIT } from "./garageServiceLayout";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 import { bajaDetail, isTrophyTruck, trophyFit } from "../../vehicles/tacomaBaja";
 import { fitBajaCoilovers } from "../../vehicles/tools/bajaWheels";
@@ -32,13 +34,11 @@ function preparePickup(vehicle:StagingTestVehicle, shell:Group) {
   const group=new Group();
   group.add(shell,axles);
   const bounds=new Box3().setFromObject(group,true);
-  const size=bounds.getSize(new Vector3());
-  if(!Number.isFinite(size.lengthSq())||bounds.isEmpty()||size.x>3.2||size.y>3||size.z>6.5)
-    throw Error("Pickup does not fit the garage bay.");
-  group.position.copy(bounds.getCenter(new Vector3())).negate();
-  group.position.y=-bounds.min.y;
-  return {group,shell,axles,wheels,radius:trophy?trophyFit.wheelRadius:vehicle.wheelRadius,
-    footprint:{width:size.x,height:size.y,length:size.z}};
+  const { offset, footprint } = parkedVehiclePlacement(bounds);
+  if (footprint.width > GARAGE_BAY_LIMIT.width || footprint.height > GARAGE_BAY_LIMIT.height ||
+      footprint.length > GARAGE_BAY_LIMIT.length) throw Error("Pickup does not fit the garage bay.");
+  group.position.fromArray(offset);
+  return {group,shell,axles,wheels,radius:trophy?trophyFit.wheelRadius:vehicle.wheelRadius,footprint};
 }
 
 type Pickup=ReturnType<typeof preparePickup>;

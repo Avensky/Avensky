@@ -3,6 +3,20 @@ import type { MeshStandardMaterial } from "three";
 type Hooks = Pick<MeshStandardMaterial,"onBeforeCompile" | "customProgramCacheKey">;
 const camaroHooks = new WeakMap<MeshStandardMaterial, Hooks>();
 
+// Keep the switchable atlas coat outermost. A cached car may already have
+// it when the workshop attaches, and may leave with a different paint.
+export function underCamaroCoat(material: MeshStandardMaterial, mount: () => () => void) {
+  const painted = camaroHooks.has(material);
+  if (painted) setCamaroPaintMap(material, false);
+  const release = mount();
+  if (painted) setCamaroPaintMap(material, true);
+  return () => {
+    setCamaroPaintMap(material, false);
+    release();
+    if (painted) setCamaroPaintMap(material, true);
+  };
+}
+
 // This export bakes gray (31/255 sRGB) into the paint AND uses the same atlas for
 // signals, emblems and trim. Only normalize the dark neutral band. Do not modify
 // shared textures or keep a second atlas. Stock restores the original shader.
@@ -33,6 +47,8 @@ export function setCamaroPaintMap(material: MeshStandardMaterial, enabled: boole
     material.customProgramCacheKey = () => key + "-camaro-2017-coat";
     material.onBeforeCompile = function (shader, renderer) {
       onBeforeCompile.call(this, shader, renderer);
+      // A panel clone chains its source's lighting but binds its own coat.
+      if (this !== material) return;
       shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `
         #include <map_fragment>
         #ifdef USE_MAP

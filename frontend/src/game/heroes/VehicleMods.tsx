@@ -1,4 +1,6 @@
 import { useInstalledNitrous } from "./cabinLayout";
+import { hasNitrousFit } from "../../vehicles/nitrousFits";
+import { NitrousMounts, type NitrousEditor } from "./NitrousMounts";
 import {projectBuild,installedEngine,kits} from "../../vehicles/engine/engineBuild";
 import {hasProfile} from "../../vehicles/tuning/geometry";
 import { upgradeDetail } from "../preview/vehicleDetailViews";
@@ -70,6 +72,7 @@ type PartId = keyof typeof catalog;
 
 export function VehicleMods({
   vehicle,
+  nitrous,
   stages,
   onStagesChange,
   onSummaryChange,
@@ -78,6 +81,7 @@ export function VehicleMods({
 }: {
   navigation?: Ref<UpgradeNavigation>;
   vehicle: string;
+  nitrous: NitrousEditor;
   stages: Record<string, number>;
   onStagesChange: (stages: Record<string, number>) => void;
   onSummaryChange?: (summary: VehiclePerformanceSummary) => void;
@@ -89,9 +93,11 @@ export function VehicleMods({
     ...group, parts: group.parts.filter(id => id !== "nitrous"),
   })), [systems, bottle]);
   const limits = useMemo(() => getVehicleTuningLimits(vehicle), [vehicle]);
-  const [group, setGroup] = useState<UpgradeGroup | null>(null);
+  // Fitting or removing a bottle changes the Engine parts while it is open.
+  const [groupId, setGroupId] = useState<UpgradeGroup["id"]>();
+  const group = groups.find(item => item.id === groupId);
   const [partId, setPartId] = useState<PartId | null>(null);
-  const [shopping,setShopping] = useState(false);
+  const [shopping,setShopping] = useState<"suspension" | "nitrous" | null>(null);
   const reducedMotion=usePreferencesStore(s=>s.reducedMotion);
   const shopLink=useRef<HTMLButtonElement>(null);
   const view = (angle: RideView, explicit = false) => {
@@ -104,21 +110,21 @@ export function VehicleMods({
   const [choice, setChoice] = useState(0);
   const { speedUnit, showPreview } = useContext(UpgradePreviewContext);
   const lastPart = useRef<PartId | null>(null);
-  const lastGroup = useRef<UpgradeGroup | null>(null);
+  const lastGroup = useRef<UpgradeGroup["id"] | undefined>(undefined);
   const page = useRef<HTMLElement>(null);
 
   const choose = useCallback((next: UpgradeGroup | null) => {
-    setShopping(false);
+    setShopping(null);
     setPartId(null);
-    setGroup(next);
+    setGroupId(next?.id);
     useVehicleStudioStore.getState().focusDetail(next?.detail ?? null, true);
   }, []);
 
   function back() {
     if (!group || page.current?.closest("[hidden]")) return false;
     if(shopping) {
-      setShopping(false);
-      view("arch");
+      setShopping(null);
+      useVehicleStudioStore.getState().focusDetail(group.detail ?? null, true);
       return true;
     }
     if (partId) setPartId(null);
@@ -128,7 +134,13 @@ export function VehicleMods({
 
   function cycle(direction: number) {
     if (page.current?.closest("[hidden]")) return;
-    if (shopping) {
+    if (shopping === "nitrous") {
+      const target = page.current?.querySelector<HTMLElement>('[data-trunk-prop][aria-pressed="false"]:not([aria-disabled=true])');
+      target?.focus();
+      target?.click();
+      return;
+    }
+    if (shopping === "suspension") {
       const cards = Array.from(page.current?.querySelectorAll<HTMLButtonElement>("[data-kit]") ?? []);
       if (!cards.length) return;
       const index = cards.findIndex(button => button.getAttribute("aria-pressed") === "true");
@@ -147,11 +159,11 @@ export function VehicleMods({
     choose(groups[(index + direction + groups.length) % groups.length]);
   }
 
-  const previousShop=useRef(false);
+  const previousShop=useRef<typeof shopping>(null);
   useLayoutEffect(()=>{
     if(shopping===previousShop.current)return;
     previousShop.current=shopping;
-    const target=shopping?page.current?.querySelector<HTMLButtonElement>("[data-ride-close]"):shopLink.current;
+    const target=shopping?page.current?.querySelector<HTMLButtonElement>("[data-ride-close], [data-nitrous-close]"):shopLink.current;
     target?.focus({preventScroll:true});
     target?.scrollIntoView?.({block:"nearest"});
     const scroll=page.current?.closest(".vehicle-studio-panel-content");
@@ -167,18 +179,18 @@ export function VehicleMods({
   useLayoutEffect(() => {
     const previous = lastGroup.current;
     const previousPart = lastPart.current;
-    lastGroup.current = group;
+    lastGroup.current = groupId;
     lastPart.current = partId;
-    if (!group && !previous) return;
+    if (!groupId && !previous) return;
     const inspector = page.current?.closest(".vehicle-studio-inspector");
     if (inspector) inspector.scrollTop = 0;
-    const selector = !group ? `[data-upgrades-open="${previous?.id}"]`
+    const selector = !groupId ? `[data-upgrades-open="${previous}"]`
       : partId ? "[data-stage-selected=true]"
       : previousPart ? `[data-part="${previousPart}"]` : "[data-upgrades-back]";
     const button = page.current?.querySelector<HTMLButtonElement>(selector);
     button?.focus({ preventScroll: true });
     button?.scrollIntoView?.({ block: "nearest" });
-  }, [group, partId]);
+  }, [groupId, partId]);
 
   const spec = useSyncExternalStore(subscribeGarageSpecs, () => garageSpec(vehicle));
   const {gearbox} = useSyncExternalStore(subscribeRide, () => buildFor(vehicle));
@@ -273,7 +285,14 @@ export function VehicleMods({
             </button>;
           })}
         </div>
-      </> : shopping && shopSupported ? <SuspensionShop key={vehicle} vehicle={vehicle} speedUnit={speedUnit} view={view}
+      </> : shopping === "nitrous" ? <>
+        <button type="button" className="upgrade-group-back" data-controller-row data-nitrous-close
+          aria-label="Back to Engine" onClick={back}>
+          <span><small>‹ {group.name}</small>Nitrous bottles</span>
+          <GroupPicture group={group} />
+        </button>
+        <NitrousMounts vehicle={vehicle} editor={nitrous}/>
+      </> : shopping === "suspension" && shopSupported ? <SuspensionShop key={vehicle} vehicle={vehicle} speedUnit={speedUnit} view={view}
         reduced={reducedMotion} close={back}/> : partId ? <>
         <button type="button" className="upgrade-group-back" data-controller-row aria-label={`Back to ${group.name}`} onClick={back}>
           <span><small>‹ {group.name}</small>{labelFor(partId)}</span>
@@ -297,9 +316,18 @@ export function VehicleMods({
             onClick={() => cycle(direction)}>{direction < 0 ? "‹" : "›"}</button>)}
         </div>
         {group.id==="suspension" && shopSupported && <button type="button" data-controller-row data-ride-open aria-label="Suspension shop"
-          ref={shopLink} onClick={()=>{setShopping(true);view("side");}}>
+          ref={shopLink} onClick={()=>{setShopping("suspension");view("side");}}>
           Suspension shop<i aria-hidden="true" style={{"--ss-art":'url("'+rideParts+'")'} as CSSProperties}/>›
         </button>}
+        {group.id === "engine" && systems === "road" && hasNitrousFit(vehicle) &&
+          <button type="button" className="vehicle-upgrade-name vehicle-upgrade-inspect" ref={shopLink}
+            data-controller-row data-nitrous-open onClick={() => {
+              setShopping("nitrous");
+              useVehicleStudioStore.getState().focusDetail(vehicle === "mini" ? "glass"
+                : vehicle === "timecar" || vehicle === "enforcer" ? "nose" : "aero", true);
+            }}>
+            <VehicleGarageIcon name="nitrous"/>Nitrous bottles<span aria-hidden="true">›</span>
+          </button>}
         {group.parts.map(id => {
           const label = labelFor(id);
           const stage = upgradeStage(stages, id, limits.maxStage);

@@ -3,11 +3,14 @@ import assert from "node:assert/strict";
 import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
 import { approachBay, bodySpan, fitsGarage, initialGaragePose, moveGarageCar, rearClearOfBays } from "../src/game/preview/garageParkingPhysics.ts";
-import { GARAGE_BAY_DOORS } from "../src/game/preview/garageDoorLayout.ts";
+import { readFile } from "node:fs/promises";
+import { deliveryModels } from "../src/game/hub/longbed.ts";
+import { HARBOR_WORKSHOP_LAYOUT, HARBOR_WORKSHOP_LIFTS_LAYOUT } from "../src/game/preview/harborWorkshopLayout.ts";
+import { GARAGE_BAY_DOORS, GARAGE_ENTRY_BAY } from "../src/game/preview/garageDoorLayout.ts";
 import { advanceGarageWalk, garageWalkObstacles, newGarageWalker, nearbyGarageAction, garageSightline } from "../src/game/preview/garageWalk.ts";
 import { garageWalkLandmarks } from "../src/game/preview/garageMenuLandmarks.ts";
 import { bindWalker, roomWalker, setWalkInput } from "../src/game/preview/garageWalkInput.ts";
-import { GARAGE_FLOOR_BOUNDS, garageParkingObstacles, DEFAULT_GARAGE_LAYOUT as GARAGE_WORKSHOP } from "../src/game/preview/garageServiceLayout.ts";
+import { GARAGE_PARKING, GARAGE_BAY_LIMIT, clearSavedBay, validateGarageRoomLayout, GARAGE_FLOOR_BOUNDS, garageParkingObstacles, DEFAULT_GARAGE_LAYOUT as GARAGE_WORKSHOP } from "../src/game/preview/garageServiceLayout.ts";
 
 const coupe = { width: 2.03, length: 4.34, height: 1.24 };
 const pickup = { width: 2.41, length: 5.81, height: 1.95 };
@@ -17,6 +20,34 @@ function advance(pose, car, control, seconds, door = open, hz = 60) {
   for (let i = 0; i < Math.round(seconds * hz); ++i) moveGarageCar(pose, car, control, 1 / hz, door);
 }
 
+test("one fixed platform clears every furnished room and the centre door at full size", () => {
+  const spawn = initialGaragePose();
+  assert.deepEqual([spawn.x, 0, spawn.z], GARAGE_PARKING.position);
+  assert.equal(spawn.x, GARAGE_ENTRY_BAY.position[0]);
+  for (const layout of [GARAGE_WORKSHOP, HARBOR_WORKSHOP_LAYOUT, HARBOR_WORKSHOP_LIFTS_LAYOUT]) {
+    assert.ok(validateGarageRoomLayout(layout));
+    const obstacles = garageParkingObstacles(layout);
+    const wall = GARAGE_ENTRY_BAY.position[2];
+    assert.equal(fitsGarage(spawn.x, wall, 0, { ...GARAGE_BAY_LIMIT, height: GARAGE_BAY_LIMIT.height + .001 }, open, obstacles), false);
+    assert.equal(fitsGarage(spawn.x, wall, 0, GARAGE_BAY_LIMIT, () => .999, obstacles), false);
+    for (let z = spawn.z; z <= 13; z += .05)
+      assert.ok(fitsGarage(spawn.x, z, 0, GARAGE_BAY_LIMIT, i => Number(GARAGE_BAY_DOORS[i] === GARAGE_ENTRY_BAY), obstacles));
+  }
+  const saved = { ...GARAGE_WORKSHOP, jack: {x: 1, z: 3, yaw: .2} };
+  assert.equal(validateGarageRoomLayout(saved), false);
+  const clear = clearSavedBay(saved);
+  assert.ok(validateGarageRoomLayout(clear));
+  assert.deepEqual(saved.jack, {x: 1, z: 3, yaw: .2});
+  assert.equal(clear.toolbox, saved.toolbox);
+  assert.equal(clear.jack.yaw, saved.jack.yaw);
+});
+
+test("longbed support agrees with the server's solo delivery list", async () => {
+  const rust = await readFile(new URL("../../avenlab-server/src/hub/travel.rs", import.meta.url), "utf8");
+  const block = rust.match(/const VEHICLES:[^=]*=\s*\[([^\]]+)\]/)[1];
+  assert.deepEqual([...deliveryModels.keys()].sort(), [...block.matchAll(/"([^"]+)"/g)].map(m => m[1]).sort());
+});
+
 test("the car and largest pickup leave their stall only under input and only through a clear shutter", () => {
   for (const car of [coupe, pickup]) {
     const pose = initialGaragePose(), spawn = { ...pose };
@@ -25,7 +56,7 @@ test("the car and largest pickup leave their stall only under input and only thr
     assert.deepEqual(pose, spawn);
     advance(pose, car, gas, 8, closed);
     const wall = GARAGE_BAY_DOORS[0].position[2];
-    assert.equal(approachBay(pose, car), 0);
+    assert.equal(approachBay(pose, car), 1);
     assert.equal(pose.speed, 0);
     assert.ok(pose.z + car.length / 2 < wall);
     assert.ok(wall - pose.z - car.length / 2 < .25);
@@ -103,6 +134,16 @@ test("holding the exit sends one deployment, and canceled and failed admissions 
     const { useGarageParking: store, setParkingInput, readParkingInput } =
       await server.ssrLoadModule("/src/game/preview/garageParkingStore.ts");
     const net = await server.ssrLoadModule(fixture);
+    const { resolveGarageVehicle } = await server.ssrLoadModule("/src/game/preview/garageProjection.ts");
+    const craft = {id: "review-tacoma-baja", label: "Baja No. 27"};
+    const selection = {id: craft.id, craft, main: "brz", owner: "garage"};
+    const truck = resolveGarageVehicle("brz", selection, null, false);
+    assert.equal(truck.model, undefined, "no borrowed BRZ camera or renderer");
+    assert.equal(truck.key, craft.id);
+    assert.equal(truck.heroId, craft.id);
+    assert.equal(resolveGarageVehicle("brz", selection, "sierra", false).key, "sierra");
+    assert.equal(resolveGarageVehicle("sierra", selection, null, true).heroId, "brz");
+    assert.equal(resolveGarageVehicle("sierra", null, null, false).heroId, "sierra");
     store.getState().start();
     const assetAttempt = store.getState().vehicleLoadAttempt;
     setParkingInput("touch", 1, -1);
@@ -132,8 +173,11 @@ test("holding the exit sends one deployment, and canceled and failed admissions 
     await pending;
     assert.equal(store.getState().error, "");
 
+    await store.getState().depart("skyline");
+    assert.equal(net.count, 1, "a retry cannot spawn a different vehicle from the boarded car");
+    assert.match(store.getState().error, /vehicle changed/);
     const receiveRetry = net.nextAttempt();
-    const retry = store.getState().depart("skyline");
+    const retry = store.getState().depart("brz");
     const second = await receiveRetry;
     second.reject(Error("The Harbor is full"));
     await retry;
@@ -141,6 +185,25 @@ test("holding the exit sends one deployment, and canceled and failed admissions 
     assert.equal(store.getState().joining, false);
     assert.equal(store.getState().error, "The Harbor is full");
     store.getState().clearError();
+    assert.equal(store.getState().error, "");
+
+    const { useHeroLoadouts } = await server.ssrLoadModule("/src/vehicles/cosmetics/heroLoadouts.ts");
+    const disconnected = net.nextAttempt();
+    const lost = store.getState().depart("brz");
+    (await disconnected).resolve(false);
+    await lost;
+    assert.equal(store.getState().joining, false);
+    assert.match(store.getState().error, /connection changed/);
+
+    const stale = net.nextAttempt();
+    const joining = store.getState().depart("brz");
+    const ticket = await stale;
+    useHeroLoadouts.setState({ defaultHero: "sierra" });
+    assert.equal(ticket.valid(), false);
+    ticket.resolve();
+    await joining;
+    assert.equal(store.getState().joining, false);
+    assert.equal(store.getState().driving, false, "a changed driver cannot inherit the previous attempt");
     assert.equal(store.getState().error, "");
   } finally {
     await server.close();
@@ -162,13 +225,13 @@ test("walking respects the current layout and the live parking footprint", () =>
   const car = initialGaragePose(), size = { width: 2, length: 4 };
   const walls = garageWalkObstacles(GARAGE_WORKSHOP, car, size);
   assert.deepEqual(walls.slice(0, -1), garageParkingObstacles(GARAGE_WORKSHOP));
-  const p = { x: 0, z: car.z, yaw: 0 };
+  const p = { x: car.x + 2.5, z: car.z, yaw: 0 };
   advanceGarageWalk(p, -8, 0, walls);
   assert.ok(Math.abs(p.x - car.x - 1.28) < 1e-5);
   size.width = 2.4;
   assert.equal(advanceGarageWalk(p, 0, 0, walls), 0);
   assert.ok(Math.abs(p.x - car.x - 1.48) < 1e-5);
-  car.x = 2;
+  car.x += 3.5;
   assert.ok(advanceGarageWalk(p, -.5, 0, walls) > .49);
 });
 
@@ -176,14 +239,14 @@ test("third person persists across workshops, runs on command and dismounts besi
   const actor = roomWalker("driver-A"), car = initialGaragePose();
   const walls = garageWalkObstacles(GARAGE_WORKSHOP, car, pickup);
   actor.enterRoom(walls, car, pickup.width);
-  assert.equal(actor.following, true);
+  assert.equal(actor.yaw, Math.PI + .22);
   assert.equal(nearbyGarageAction(actor, garageWalkLandmarks(GARAGE_WORKSHOP), car, pickup), null);
   let available = false;
   const unbind = bindWalker(() => {}, actor, () => available);
   assert.equal(setWalkInput("stick", 1, 0), false, "unavailable rigs leave menu navigation active");
   available = true;
   assert.equal(setWalkInput("stick", 1, 0), true);
-  for (let i = 0; i < 60; i++) actor.step(0, -1, { x: 0, z: -1 }, 0, 1/60, walls, true);
+  for (let i = 0; i < 60; i++) actor.step(0, -1, 1/60, walls, true);
   assert.ok(actor.running && Math.abs(actor.distance - 3.55) < 1e-6);
   unbind();
   actor.leaveRoom(false);
@@ -232,15 +295,15 @@ test("angled panels allow tangential travel and thin props cannot be crossed", (
   assert.equal(advanceGarageWalk(p, NaN, 0, []), 0);
 });
 
-test("walking follows the view, respects the walls and only highlights each station on approach", async () => {
+test("forward follows the actor, respects the walls and only highlights each station on approach", async () => {
   const { garageMenuCamera } = await import("../src/game/preview/garageMenuCamera.ts");
   const { PerspectiveCamera, Vector3 } = await import("three");
   const walker = newGarageWalker(0, "local");
   const shot = garageMenuCamera("vehicle", undefined, walker);
-  assert.equal(shot.framingRevision, 0);
-  const forward = { x: 1, z: 0 };
-  for (let i = 0; i < 60; ++i) walker.step(0, -1, forward, .2, 1 / 60, []);
-  assert.ok(Math.abs(walker.x - 1.53) < .0001 && !walker.z);
+  assert.equal(shot.framingRevision, 1);
+  walker.turn(Math.PI / 2);
+  for (let i = 0; i < 60; ++i) walker.step(0, -1, 1 / 60, []);
+  assert.ok(Math.abs(walker.x - 1.53) < .0001 && Math.abs(walker.z) < 1e-8);
   assert.equal(shot.framingRevision, 1);
   for (const [width, height] of [[390, 844], [1280, 720]]) {
     const lens = new PerspectiveCamera();
@@ -254,7 +317,7 @@ test("walking follows the view, respects the walls and only highlights each stat
   assert.equal(walker.approach(1), false);
   assert.equal(walker.approach(-1), false);
   assert.equal(walker.approach(1), true);
-  for (let i = 0; i < 500; ++i) walker.step(0, -1, forward, .2, .05, []);
+  for (let i = 0; i < 500; ++i) walker.step(0, -1, .05, []);
   assert.equal(walker.moving, false);
   assert.ok(walker.x < GARAGE_FLOOR_BOUNDS.maxX);
   const distance = walker.distance;
@@ -269,12 +332,41 @@ test("reopening the garage preserves the chosen camera angle even beside a wall"
   actor.x = GARAGE_FLOOR_BOUNDS.maxX - .28;
   const shot = garageMenuCamera("enter_world", undefined, actor);
   shot.frame(lens, 1380, 780);
-  shot.orbit(lens, -.51, .27);
+  actor.turn(.51, .27);
+  shot.orbit(lens, 0, 0);
   const forward = lens.getWorldDirection(new Vector3()).setY(0).normalize();
   assert.ok(Math.abs(forward.x + Math.sin(.73)) < 1e-6);
   const position = lens.position.clone();
   garageMenuCamera("enter_world", undefined, actor).frame(lens, 1380, 780);
   assert.ok(lens.position.distanceTo(position) < 1e-6);
+});
+
+test("third person faces the same way standing, backing up, sidestepping and steering through the yaw seam", async () => {
+  const { garageMenuCamera } = await import("../src/game/preview/garageMenuCamera.ts");
+  const { PerspectiveCamera, Vector3 } = await import("three");
+  const actor = newGarageWalker(0, "third-person");
+  const shot = garageMenuCamera("enter_world", undefined, actor);
+  const eye = new PerspectiveCamera(), look = new Vector3();
+  shot.frame(eye, 1365, 768);
+  for (const angle of [0, -Math.PI/2, -1.58, .12, 2.5, -3.1]) {
+    actor.turn(angle);
+    const yaw = actor.yaw;
+    for (const [x,y] of [[0,0],[0,-1],[1,0],[-1,0],[0,1],[1,-1]]) {
+      const before = new Vector3(actor.x, 0, actor.z);
+      actor.step(x, y, 1/60, []);
+      // Residual menu orbit and pitch must never become a second steering input.
+      shot.orbit(eye, .62, .3);
+      eye.getWorldDirection(look).setY(0).normalize();
+      assert.ok(look.dot(new Vector3(Math.sin(yaw),0,Math.cos(yaw))) > .99999);
+      assert.equal(actor.yaw,yaw);
+      if (x || y) {
+        const motion = new Vector3(actor.x,0,actor.z).sub(before).normalize();
+        assert.ok(Math.abs(motion.dot(look) + y / Math.hypot(x,y)) < 1e-7);
+        assert.ok(Math.abs(actor.forward + y / Math.hypot(x,y)) < 1e-7);
+        assert.ok(Math.abs(actor.right - x / Math.hypot(x,y)) < 1e-7);
+      } else assert.equal(actor.moving,false);
+    }
+  }
 });
 
 test("both walking rigs follow ground distance and return to idle without advancing at a wall", async () => {

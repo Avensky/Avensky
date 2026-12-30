@@ -10,6 +10,13 @@ struct Walks {
     rows: Vec<Vec<[f32; 4]>>,
     corners: Vec<Corner>,
     side: SideWalks,
+    lots: Vec<LotExit>,
+}
+
+#[derive(Deserialize)]
+struct LotExit {
+    deck: Faces,
+    cuts: Vec<[f32; 5]>,
 }
 
 #[derive(Deserialize)]
@@ -31,6 +38,8 @@ struct Corner {
 struct Medians {
     // X, north elevation and Z, south elevation and Z. The rise is baked in.
     beds: Vec<Vec<[f32; 5]>>,
+    // One material per pair of consecutive stations, shared with the renderer.
+    concrete: Vec<Vec<bool>>,
 }
 
 #[derive(Deserialize)]
@@ -62,6 +71,8 @@ impl Access {
         }
         if walks.rows.is_empty()
             || walks.corners.is_empty()
+            || walks.lots.is_empty()
+            || walks.lots.iter().any(|l| l.deck.is_empty() || l.cuts.is_empty())
             || walks.side.runs.is_empty()
             || walks.side.runs.iter().any(|run| run.len() < 2)
             || walks.side.corners.iter().any(|corner| corner.arc.len() < 2)
@@ -83,6 +94,15 @@ impl Access {
         {
             return Err("invalid Palm median edges".into());
         }
+        if medians.beds.len() != medians.concrete.len()
+            || medians
+                .beds
+                .iter()
+                .zip(&medians.concrete)
+                .any(|(bed, panels)| bed.len() - 1 != panels.len())
+        {
+            return Err("invalid Palm median materials".into());
+        }
         Ok(Self {
             walks,
             medians,
@@ -103,6 +123,13 @@ impl Access {
                 && (n - 0.2..=s + 0.2).contains(&z)
             {
                 return y.min(h - 0.35);
+            }
+        }
+        for lot in &self.walks.lots {
+            for &[w, e, n, s, h] in &lot.cuts {
+                if (w..=e).contains(&x) && (n..=s).contains(&z) {
+                    y = y.min(h);
+                }
             }
         }
         for corner in &self.walks.corners {
@@ -146,6 +173,10 @@ impl Access {
             }
         }
         catalog.add_trail_surface(&aprons, groups, pavement, false)?;
+        // Driveway aprons support wheels but never grant road spawns.
+        for lot in self.walks.lots {
+            deck.extend(lot.deck);
+        }
         for run in self.walks.rows {
             ribbon(&mut deck, &run, |[x, y, n, s]| [[x, y, n], [x, y, s]]);
         }
@@ -164,8 +195,13 @@ impl Access {
                 deck.push([corner.origin, [x, y, z], [a, b, c]]);
             }
         }
-        for bed in self.medians.beds {
-            ribbon(&mut soil, &bed, |[x, a, n, b, s]| [[x, a, n], [x, b, s]]);
+        // The narrow concrete dividers share their edge stations and
+        // triangle diagonals with the planted sections on either side.
+        for (bed, panels) in self.medians.beds.iter().zip(&self.medians.concrete) {
+            for (pair, &concrete) in bed.windows(2).zip(panels) {
+                let faces = if concrete { &mut deck } else { &mut soil };
+                ribbon(faces, pair, |[x, a, n, b, s]| [[x, a, n], [x, b, s]]);
+            }
         }
         // Keep wheels and pedestrians supported without granting a car a
         // road launch, a service stop or the Donax airtime allowance here.
@@ -279,6 +315,30 @@ fn regional_palm_walks_page_across_the_seam_without_granting_road_access() {
     let bed = access.medians.beds.iter().max_by_key(|b| b.len()).unwrap();
     let [x, a, n, b, s] = bed[bed.len() / 2];
     probes.push(([x, (a + b) * 0.5, (n + s) * 0.5], Surface::Dirt as u128));
+    // Follow the flared driveway from the lowered walk into the lot.
+    for lot in &access.walks.lots {
+        for &[a, b, c] in &lot.deck {
+            let p = std::array::from_fn(|i| (a[i] + b[i] + c[i]) / 3.);
+            probes.push((p, Surface::Firm as u128));
+        }
+    }
+    // Both turn dividers, the new departure and the return to planting.
+    for (x, surface) in [
+        (4919., Surface::Firm),
+        (4871., Surface::Firm),
+        (4955., Surface::Dirt),
+        (5420., Surface::Firm),
+        (5918., Surface::Firm),
+        (5790., Surface::Dirt),
+    ] {
+        let [_, a, n, b, s] = access
+            .medians
+            .beds
+            .iter()
+            .find_map(|bed| at(bed, x))
+            .unwrap();
+        probes.push(([x, (a + b) * 0.5, (n + s) * 0.5], surface as u128));
+    }
     // Probe the beach road and sidewalk, bus turnout, dirt connector and
     // paved bay path. Check each independently of the material below it.
     let r = &access.rainbow;

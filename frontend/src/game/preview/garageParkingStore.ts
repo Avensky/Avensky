@@ -1,4 +1,4 @@
-import { projectedVehicle } from "./garageProjection";
+import { currentGarageVehicle, projectedVehicle } from "./garageProjection";
 import { create } from "zustand";
 import { advanceSteering } from "../../controls/steeringRamp.ts";
 import { useSocialStore } from "../../store/social/socialStore";
@@ -9,6 +9,7 @@ import { startGarageDepartureAudio } from "./garageDepartureAudio";
 import type { ParkingInput } from "./garageParkingPhysics";
 import type { GarageDepartureTarget } from "./garageDepartureTarget";
 
+const changedVehicle = "Your selected vehicle changed. Park and return to the hologram.";
 const neutral = (): ParkingInput => ({ throttle: 0, steer: 0, brake: 0 });
 const inputs = { keyboard: neutral(), controller: neutral(), touch: neutral() };
 type Source = keyof typeof inputs;
@@ -69,9 +70,11 @@ function sameGarageChoice() {
   const profile = useSocialStore.getState().view?.profile;
   const owner = profile?.id, career = profile?.active_character_id;
   const favorite = useHeroLoadouts.getState().defaultHero;
+  const projection = projectedVehicle();
   return () => {
     const now = useSocialStore.getState().view?.profile;
-    return now?.id === owner && now?.active_character_id === career && useHeroLoadouts.getState().defaultHero === favorite;
+    return now?.id === owner && now?.active_character_id === career &&
+      useHeroLoadouts.getState().defaultHero === favorite && projectedVehicle() === projection;
   };
 }
 
@@ -95,7 +98,7 @@ type Parking = {
   start(): void; park(): void; leave(): void; clearError(): void; depart(heroId: string): Promise<void>; retryDeparture(heroId: string): void;
 };
 let attempt = 0;
-let boarded: ReturnType<typeof projectedVehicle> = null;
+let boarded: { heroId: string; current: () => boolean } | null = null;
 export const useGarageParking = create<Parking>()((set, get) => ({
   driving: false, joining: false, error: "", reloadRequired: false, cameraView: "chase",
   vehicleLoadAttempt: 0, vehicleLoadFailed: false,
@@ -172,7 +175,7 @@ export const useGarageParking = create<Parking>()((set, get) => ({
   },
   start() {
     if (get().driving || cinematic) return;
-    boarded = projectedVehicle();
+    boarded = { heroId: currentGarageVehicle().heroId, current: sameGarageChoice() };
     clearParkingInput();
     set({ driving: true, joining: false, departureTarget: null, error: "", reloadRequired: false, cameraView: "chase",
       vehicleLoadAttempt: get().vehicleLoadAttempt + 1, vehicleLoadFailed: false });
@@ -210,32 +213,37 @@ export const useGarageParking = create<Parking>()((set, get) => ({
   async depart(heroId) {
     if (!get().driving || get().joining) return;
     const ticket = ++attempt;
-    const sameChoice = sameGarageChoice();
+    const driver = boarded;
     const ownsAttempt = () => attempt === ticket && get().driving;
-    const current = () => ownsAttempt() && sameChoice();
+    const current = () => ownsAttempt() && !!driver && driver.current() &&
+      currentGarageVehicle().heroId === driver.heroId;
     set({ joining: true, error: "", reloadRequired: false });
     clearParkingInput();
     try {
       // The authority requires a separate stock-fleet admission. Never translate
       // a projected truck to the account default or a BRZ at the shutter.
-      const bay = projectedVehicle();
-      if (boarded !== bay || (bay && bay.id !== heroId))
-        throw Error("Your selected vehicle changed. Park and return to the hologram.");
-      if (bay?.craft || heroId.startsWith("review-")) {
-        if (!bay?.craft || bay.id !== heroId) throw Error("Vehicle changed. Return to the hologram.");
+      if (!current() || driver?.heroId !== heroId)
+        throw Error(changedVehicle);
+      let entered = false;
+      if (currentGarageVehicle().craft) {
         const { launchGarageFleet } = await import("../social/launchGarageFleet");
-        const selected = () => current() && projectedVehicle()===bay;
-        if (!selected()) throw Error("Your active vehicle changed. Park and try again.");
-        await launchGarageFleet(heroId, selected);
-        return;
+        if (current()) entered = await launchGarageFleet(heroId, current);
+      } else {
+        const { driveIntoOpenWorld } = await loadWorldEntry();
+        if (current()) entered = await driveIntoOpenWorld(heroId, current, undefined,
+          departureTarget => set({ committingDeparture: true, departureTarget }));
       }
-      const { driveIntoOpenWorld } = await loadWorldEntry();
-      if (current()) await driveIntoOpenWorld(heroId, current, undefined,
-        departureTarget => set({ committingDeparture: true, departureTarget }));
+      if (!entered && current() && !get().committingDeparture)
+        throw Error("The garage connection changed. Try Drive Out again.");
     } catch (error) {
-      if (current()) set(worldEntryFailure(error));
+      if (ownsAttempt()) set(worldEntryFailure(error));
     } finally {
-      if (ownsAttempt()) set({ joining: false });
+      if (ownsAttempt()) {
+        // A different career or car cannot inherit the old driver's apron,
+        // retry prompt or failure. Release it just like a cancelled drive.
+        if (!current() && !get().committingDeparture) get().leave();
+        else set({ joining: false });
+      }
       invalidate?.();
     }
   },

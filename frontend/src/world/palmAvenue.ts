@@ -1,3 +1,4 @@
+import { signalLayers } from "./bayColors.ts";
 import { signSchedule } from "./roadSigns.ts";
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import plan from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
@@ -5,7 +6,9 @@ import cycle from "../../../avenlab-server/src/world/palmCycle.json" with { type
 
 type Pt = number[];
 type Layer = { layer:number; geometry:BufferGeometry };
-export type LampSite = { x:number; y:number; z:number; dx:number; dz:number };
+// y is the fixture origin. On a shared mast it is the socket elevation,
+// with the pavement below retained for aiming the pool at road level.
+export type LampSite = { x:number; y:number; z:number; dx:number; dz:number; mastGround?:number };
 const lampSites = new WeakMap<BufferGeometry,LampSite[]>();
 export function palmLampSites(layers:readonly {geometry:BufferGeometry}[]) {
   return layers.flatMap(({geometry})=>lampSites.get(geometry) ?? []);
@@ -75,7 +78,17 @@ export function avenueBrush() {
   const sites:LampSite[]=[];
   const schedule=signSchedule();
   function lamp(x:number,y:number,z:number,dx:number,dz:number) {
-    sites.push({x,y,z,dx,dz});
+    const length=Math.hypot(dx,dz);
+    sites.push({x,y,z,dx:dx/length,dz:dz/length});
+  }
+  function mastLight(x:number,y:number,z:number,dx:number,dz:number,mastGround:number,twin=false) {
+    // One upright and one collar even when both directions are lit.
+    const socket=y+2.35;
+    post(steel,x,y-.23,z,.155,.35);
+    post(steel,x,y,z,.092,2.35);
+    post(steel,x,socket-.09,z,.106,.22);
+    sites.push({x,y:socket,z,dx,dz,mastGround});
+    if(twin)sites.push({x,y:socket,z,dx:-dx,dz:-dz,mastGround});
   }
   const tri=(layer:number,a:Pt,b:Pt,c:Pt)=>{
     let vertices=groups.get(layer);
@@ -97,6 +110,14 @@ export function avenueBrush() {
       tri(l,at(i,h),[x,y+h,z],at(i+1,h));
     }
   };
+  // Open bottom and sides let the approaching driver see all three lenses.
+  function visor(x:number,y:number,z:number,dx:number,dz:number) {
+    const rim=(i:number,depth:number)=>{
+      const a=(i/8-.5)*Math.PI*1.13, side=.186*Math.sin(a);
+      return [x+depth*dx-side*dz,y+.186*Math.cos(a),z+depth*dz+side*dx];
+    };
+    for(let i=0;i<8;i++) quad(housing,rim(i,-.04),rim(i,.23),rim(i+1,.23),rim(i+1,-.04));
+  }
   function finish():Layer[] {
     return [...groups].map(([layer,positions],i)=>{
       const geometry=new BufferGeometry();
@@ -108,7 +129,7 @@ export function avenueBrush() {
       return {geometry,layer};
     });
   }
-  return {tri,quad,box,post,lamp,sign:schedule.sign,finish};
+  return {tri,quad,box,post,lamp,mastLight,visor,sign:schedule.sign,finish};
 }
 
 type Brush = ReturnType<typeof avenueBrush>;
@@ -123,7 +144,10 @@ function divider(g:Brush,x:number,u:number,z:number,v:number,h:number) {
 }
 // Arrow stem, quarter-circle and caret use the local crown and grade.
 function arrow(g:Brush,x:number,z:number,dir:1|-1,turn=-1,shared=false) {
-  const p=(s:number,d:number)=>pt(x+dir*s,z+dir*d,.05);
+  roadArrow(g,(s,d)=>pt(x+dir*s,z+dir*d,.05),turn,shared);
+}
+
+export function roadArrow(g:Brush,p:(s:number,d:number)=>Pt,turn=-1,shared=false) {
   const end=turn===0 || shared ? 1.4 : .1;
   g.quad(white,p(-2.25,-.15),p(-2.25,.15),p(end,.15),p(end,-.15));
   if(!turn || shared) {
@@ -133,6 +157,14 @@ function arrow(g:Brush,x:number,z:number,dir:1|-1,turn=-1,shared=false) {
   const a=(i:number,r:number)=>p(.1+Math.sin(i*Math.PI/12)*r,turn*(.82-Math.cos(i*Math.PI/12)*r));
   for(let i=0;i<6;i++) g.quad(white,a(i,.67),a(i,.97),a(i+1,.97),a(i+1,.67));
   g.tri(white,p(.92,turn*1.49),p(.16,turn*.52),p(1.65,turn*.52));
+}
+
+// The shared turn/merge lane continues over the interchange-to-station
+// seam. Solid outer stripes and broken inner stripes use the same phase
+// on both meshes. Close the west end in paint at the I-5 North signal.
+export function mergePaint(x:number,side:number,edge:number) {
+  const outer=.36+(edge-.36)*ease(along(x,7181,7197));
+  return {outer:side*outer,inner:side*(outer-.29),dash:x>=7197 && Math.floor(x)%12<4};
 }
 
 function streets(g:Brush) {
@@ -184,12 +216,19 @@ function streets(g:Brush) {
         if(!north && lanes.length===5 && lanes[4].lo-lanes[3].hi>.16)
           band(g,yellow,x,u,lanes[4].lo,next[4].lo,.15);
       }
-      const island=x>=6740 && a.ms-a.mn>.55 && b.ms-b.mn>.55 && !junction;
+      const island=x>=6740 && x<7181 && a.ms-a.mn>.55 && b.ms-b.mn>.55 && !junction;
       if(island) {
         g.quad(x>6995?concrete:sand,pt(x,a.mn,.14),pt(x,a.ms,.14),pt(u,b.ms,.14),pt(u,b.mn,.14));
         divider(g,x,u,a.mn,b.mn,.14); divider(g,x,u,a.ms,b.ms,.14);
       }
-      if (!junction) {
+      if(x>=7181) {
+        for(const d of [-1,1]) {
+          const c=(a.mn+a.ms)/2,v=(b.mn+b.ms)/2;
+          const p=mergePaint(x,d,(a.ms-a.mn)/2),q=mergePaint(u,d,(b.ms-b.mn)/2);
+          band(g,yellow,x,u,c+p.outer,v+q.outer,.128);
+          if(p.dash) band(g,yellow,x,u,c+p.inner,v+q.inner,.128);
+        }
+      } else if (!junction) {
         band(g,yellow,x,u,a.mn-.11,b.mn-.11,.128);
         band(g,yellow,x,u,a.ms+.11,b.ms+.11,.128);
       }
@@ -274,6 +313,7 @@ function furniture(g:Brush) {
     const height=7.42;
     g.post(concrete,x,y-.32,z,.37,.81);
     g.post(steel,x,y+.45,z,.146,height);
+    g.mastLight(x,y+.45+height,z,0,Math.sign(end-z),y);
     g.box(steel,x,y+height,z*.5+end*.5,.19,.19,Math.abs(end-z));
   };
   const head=(x:number,y:number,z:number,heading:1|-1,stop=false)=>{
@@ -282,9 +322,9 @@ function furniture(g:Brush) {
     g.box(housing,x-heading*.16,y+5.82,z,.29,1.39,.63);
     for(let i=0;i<3;i++) {
       const cy=y+6.08+i*.44, face=x-heading*.315;
-      g.box(housing,face-heading*.09,cy+.155,z,.26,.04,.39);
+      g.visor(face,cy,z,-heading,0);
       const edge=(k:number)=>[face,cy+.149*Math.cos(k*Math.PI/6),z+.149*Math.sin(k*Math.PI/6)];
-      for(let j=0;j<12;j++) g.tri(stop ? (i===2?22:20) : (i===0?18:20),[face,cy,z],edge(j),edge(j+1));
+      for(let j=0;j<12;j++) g.tri(stop ? (i===2?signalLayers.red:20) : (i===0?signalLayers.green:20),[face,cy,z],edge(j),edge(j+1));
     }
   };
   // The two directions have independent far-side signals and stop bars.

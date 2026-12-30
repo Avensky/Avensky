@@ -1,11 +1,40 @@
 // Local station and transverse metres. The adapter supplies both edges
 // and pavement heights so a crowned street needs no flat datum.
-export type MedianOpening = { x:number; half:number; pocket?:number };
+export type MedianOpening = { x:number; half:number; pocket?:number; forward?:number; backward?:number };
+type Crossing = { x:number; half:number; north:number; south:number; turnBay:boolean; forwardReach?:number; backwardReach?:number };
+type Flow = { forward:number; backward:number };
+export const turnTaper=13;
+// X increases eastward in a corridor's local coordinates. A left turn from
+// +X needs the north branch (-Z). Never infer a U-turn from a missing arm.
+export function fitTurnPockets(crossings:Crossing[],flow:Flow,reach:number,clearance:number) {
+  const sorted=[...crossings].sort((a,b)=>a.x-b.x);
+  return sorted.map(({x,half,north,south,turnBay},i)=>{
+    function fit(next:Crossing|undefined,exists:boolean,requested:number|undefined,opposes:boolean) {
+      if(!exists)return 0;
+      // Split a short block between its two approaches. Keep room for the
+      // full taper and at least one vehicle outside the pedestrian opening.
+      // A surveyed or estimated longer bay may use the rest of the block
+      // only when the next junction has no opposing pocket to accommodate.
+      const target=requested??reach;
+      const span=next?Math.abs(next.x-x):Infinity;
+      const limit=next && requested!==undefined && !opposes ? span-next.half-clearance : span/2;
+      const room=Math.min(target,limit);
+      return room>=half+clearance+turnTaper+6 ? room : 0;
+    }
+    const prev=sorted[i-1],next=sorted[i+1];
+    const forward=fit(prev,!!(flow.forward && north && turnBay),sorted[i].forwardReach,
+      !!(flow.backward && prev?.turnBay && prev.south));
+    const backward=fit(next,!!(flow.backward && south && turnBay),sorted[i].backwardReach,
+      !!(flow.forward && next?.turnBay && next.north));
+    return {x,half:half+clearance,forward,backward,pocket:Math.max(forward,backward)};
+  });
+}
 export type MedianBlock = {
   from:number; to:number;
   openings:MedianOpening[];
   limits:(x:number)=>[number,number];
   grade:(x:number,z:number)=>number;
+  stations?:number[];
   riser?:number;
 };
 const smooth=(s:number)=>s<=0?0:s>=1?1:s*s*(3-2*s);
@@ -16,12 +45,13 @@ export function pocketFactor(openings:MedianOpening[],x:number,dir:number) {
   let factor=0;
   for(const j of openings) {
     const ahead=(j.x-x)*dir;
-    if(j.pocket && ahead>=0) factor=Math.max(factor,smooth((j.pocket-ahead)/13));
+    const reach=(dir>0?j.forward:j.backward)??j.pocket;
+    if(reach && ahead>=0) factor=Math.max(factor,smooth((reach-ahead)/turnTaper));
   }
   return factor;
 }
 
-export function intersectionMedians({from,to,openings,limits,grade,riser=.14}:MedianBlock) {
+export function intersectionMedians({from,to,openings,limits,grade,riser=.14,stations:extra=[]}:MedianBlock) {
   if(!Number.isFinite(from+to+riser) || from>=to || riser<=0 ||
     openings.some(j=>!(j.half>0) || !Number.isFinite(j.x+j.half+(j.pocket??0)) || (j.pocket??0)<0))
     throw Error("Invalid median bounds");
@@ -30,7 +60,7 @@ export function intersectionMedians({from,to,openings,limits,grade,riser=.14}:Me
   const round=(a:number)=>Math.round(a*10000)/10000;
   function add(a:number,b:number) {
     if(b-a<6) return;
-    const end=Math.min(3.6,(b-a)/3),stations=[a,b];
+    const end=Math.min(3.6,(b-a)/3),stations=[a,b,...extra.filter(x=>x>a && x<b)];
     for(let t=.3;t<end;t+=.3) stations.push(a+t,b-t);
     const n=Math.ceil((b-a-end*2)/3);
     for(let i=0;i<=n;i++) stations.push(a+end+(b-a-end*2)*i/n);
@@ -38,7 +68,8 @@ export function intersectionMedians({from,to,openings,limits,grade,riser=.14}:Me
     for(const x of [...new Set(stations.map(round))].sort((u,v)=>u-v)) {
       const [left,right]=limits(x);
       if(!Number.isFinite(left+right) || right-left<.4) throw Error("No room for a median at "+x);
-      const f=Math.max(0,1-Math.min(x-a,b-x)/end);
+      const radius=Math.min(end,(right-left)*.65);
+      const f=Math.max(0,1-Math.min(x-a,b-x)/radius);
       const inset=((right-left)/2-.2)*(1-Math.sqrt(Math.max(0,1-f*f)));
       const north=left+inset,south=right-inset;
       const row=[x,grade(x,north)+riser,north,grade(x,south)+riser,south];
@@ -59,14 +90,23 @@ export function intersectionMedians({from,to,openings,limits,grade,riser=.14}:Me
 
 // Return normalized planting positions so a corridor can select its own
 // models. Preserve visibility past low plants before allowing a trunk.
-export function* plantingSites(rows:number[][]) {
+export function* plantingSites(rows:number[][],concrete?:boolean[]) {
   const start=rows[0][0],end=rows.at(-1)![0];
   let nextTree=start+21;
   for(let i=1;i<rows.length-1;i++) {
     const r=rows[i],width=r[4]-r[2],x=r[0];
     if(x<start+9 || x>end-9 || width<2.35) continue;
+
     const full=width>5.8;
     const tree=full && x>=nextTree && x<end-21;
+    // A root on soil is insufficient if the planting projects over the nose.
+    const margin=tree?5:1.25;
+    if(concrete) {
+      let lo=i,hi=i;
+      while(lo>0 && rows[lo][0]>x-margin)lo--;
+      while(hi<rows.length-1 && rows[hi][0]<x+margin)hi++;
+      if(concrete.slice(lo,hi).some(Boolean))continue;
+    }
     if(tree) nextTree=x+23;
     const t=tree || !full ? .5 : i%2 ? .36 : .64;
     yield {row:r,index:i,t,tree};

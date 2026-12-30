@@ -2,7 +2,7 @@ import {scenicJunction,scenicWalk} from "./scenicBoulevard.ts";
 import { dedicatedMovement, type Movement, type StreetProgram } from "../props/trafficSignal.ts";
 import { regionalHead } from "./regionalSignals.ts";
 import { partTransform, makePieceObject, pieceById, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
-import { controlFixture, profilePoint, roadProfile, signalMastHeight, streetProgram } from "./roadProfiles.ts";
+import { controlFixture, inboundLanes, profilePoint, roadProfile, signalMastHeight, streetProgram } from "./roadProfiles.ts";
 
 export type SignalPart = LayoutObject & { signalGroup?:0|1; lampExtension?:number;
   program?:StreetProgram; movement?:Movement; adjacentId?:string; repeater?:boolean };
@@ -46,13 +46,15 @@ export function profileSignals(item:LayoutObject):SignalPart[] {
   // Only explicit pairs produce signage, never the generic piece label.
   const streets=item.name.split(" & ").map(name=>name.trim());
   return spec.arms.flatMap(([x,z],slot)=>{
+    const count=inboundLanes(spec,[x,z]);
+    if(!count)return [];
     const {base}=controlFixture([x,z],spec.width,spec.piece.size[2],"signal");
     const angle=item.yaw+Math.atan2(x,z)*180/Math.PI;
     const center=profilePoint(item,spec,[base[0],spec.pavement,base[1]]);
     const scale=item.size[x?2:0]/spec.piece.size[x?2:0];
     const mount=(reach:number,y:number):V3=>[center[0]-Math.cos(angle*Math.PI/180)*reach,
       center[1]+y,center[2]+Math.sin(angle*Math.PI/180)*reach];
-    const insets=Array.from({length:spec.lanes/2},(_,i)=>
+    const insets=Array.from({length:count},(_,i)=>
       scale*(1.05+spec.shoulder+spec.laneWidth*(i+.5)));
     const program=streetProgram(item,spec);
     const [post,...heads]=signalAssembly("profile-head-"+slot,angle,mount,insets,spec.lanes,x?0:1);
@@ -63,7 +65,7 @@ export function profileSignals(item:LayoutObject):SignalPart[] {
       movement:program.dedicated?dedicatedMovement(i,heads.length):undefined}))];
     // A return on the same pole faces the street on the driver's left.
     // At a T, never show a light toward the missing fourth arm.
-    if(spec.lanes>=4 && spec.arms.some(([u,v])=>u===-z && v===x)){
+    if(spec.lanes>=4 && spec.arms.some(([u,v])=>u===-z && v===x && inboundLanes(spec,[u,v])>0)){
       parts.push({...sideHead(post,angle-90,true),signalGroup:x?1:0,program,
         movement:program.dedicated?"through":undefined});
     }

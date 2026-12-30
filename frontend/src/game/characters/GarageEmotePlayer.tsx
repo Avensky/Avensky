@@ -1,6 +1,6 @@
 import { pullOn, waistFit, type DressingClock } from "./clothingChange";
 import { WalkContext } from "../preview/garageWalkInput";
-import { runRequest, walkRequest, garageWalkingCycle } from "./garageWalkingCycle";
+import { GarageStride, resolveGarageMotion } from "./garageWalkingCycle";
 import { GarageIdleAnimation } from "../dialogue/garageDialogueRuntime";
 import { MIRROR_MAKEUP_EMOTES, makeupPreviewEmote, type MirrorCheckFit } from "./mirrorCheck";
 import { useFittingTurnStore } from "./fittingControlsStore";
@@ -193,6 +193,7 @@ export function GarageEmotePlayer({ dressing, root, bag = false, previewPacks = 
     mixer: AnimationMixer;
     actions: Map<string, AnimationAction>;
     roster?: RosterEmotePlayback;
+    stride?: GarageStride;
     automatic: AnimationAction[];
     active: AnimationAction | null;
     release: { elapsed: number; weight: number } | null;
@@ -327,7 +328,7 @@ export function GarageEmotePlayer({ dressing, root, bag = false, previewPacks = 
       }
     }
     if (selection) {
-      state.roster = new RosterEmotePlayback(mixer, idle, emote => compileGarageClip(root, emote === walkRequest || emote === runRequest ? garageWalkingCycle(root, emote === runRequest).emote : emote, state, true));
+      state.roster = new RosterEmotePlayback(mixer, idle, emote => compileGarageClip(root, resolveGarageMotion(root, emote), state, true));
       invalidate();
     }
     return () => {
@@ -416,10 +417,9 @@ export function GarageEmotePlayer({ dressing, root, bag = false, previewPacks = 
       const roster = current.roster;
       if (!roster) return;
       if (walker?.moving) {
-        roster.select(walker.running ? runRequest : walkRequest);
+        current.stride ??= new GarageStride();
         if (heldProp.current) heldProp.current.visible = false;
-        const phase = (walker.distance / garageWalkingCycle(root, walker.running).stride) % 1;
-        roster.update(Math.min(.08, step), phase);
+        current.stride.sample(root, roster, walker, step);
         invalidate();
         return;
       }

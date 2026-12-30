@@ -308,7 +308,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
   });
 
   await t.test("manual Drive retains the garage chase shot until the first driver-seat world frame", async t => {
-    const { nextRequest, socket, entryCameras } = start(t);
+    const { nextRequest, socket, entryCameras } = start(t, { favorite: "brz" });
     t.after(() => parking.getState().completeDeparture());
     parking.getState().start();
     assert.equal(socket.sent.length, 0);

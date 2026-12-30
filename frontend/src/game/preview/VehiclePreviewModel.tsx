@@ -29,7 +29,7 @@ import {
   VEHICLE_MODEL_PATHS,
   type VehicleModelId,
 } from "../../vehicles/tools/vehicleModelPaths";
-import { fitPreviewToPlatform, previewShowroomBounds, measureDriverLean, measurePreviewBounds } from "./previewPlacement";
+import { type PreviewPlatform, fitPreviewToPlatform, previewShowroomBounds, measureDriverLean, measurePreviewBounds } from "./previewPlacement";
 import { PreviewContactShadow } from "./PreviewContactShadow";
 import { applyShowroomHighlights, applyShowroomPaint } from "./garageVehiclePaint";
 import { prepareGarageVehiclePaint } from "./garageVehiclePaint";
@@ -114,7 +114,7 @@ function PatrolRunningLights({ model }: { model: string }) {
 export function VehiclePreviewModel({children,platform,model,showroomPath,driver,previewPacks,onSettled,onDriverFit,motion,
   allowDriver = true,garageOpen = false,garageCameraAnchors = garageOpen,summon = false,reducedMotion = false,active = true,diagnostics = garageOpen}:{
   children?: React.ReactNode;
-  platform: readonly [number, number];
+  platform: PreviewPlatform;
   model: VehicleModelId;
   showroomPath?: string;
   driver?: CharacterChoice | null;

@@ -1,3 +1,4 @@
+import { GARAGE_PARKING } from "./garageServiceLayout.ts";
 import type { PerspectiveCamera } from "three";
 
 /** Carry the displayed lens through the two camera controllers, including a manually zoomed exit. */
@@ -17,21 +18,23 @@ export type ShowroomBounds = { radius: number; halfHeight: number; centerY: numb
 // The camera belongs to the bay. Use the same fit during loading, in the
 // reduced preview and after the selected vehicle has finished decoding.
 export const bayFrame: ShowroomBounds = {radius:3.45, halfHeight:1.38, centerY:1.38};
-// An exterior orbit can pass behind the garage rack even when the eye is
-// clamped inside the room. Start drawing inside the clear space around the
-// pad. Its 3.89 m radius and the tallest vehicle fit within 4.2 m of the aim.
-// The nearest face of the left rack is 5.39 m from the bay center.
+// The exterior camera can orbit beyond the doors or a rack. Cut away the
+// foreground outside the pad without clipping the rotating vehicle.
 export function inspectionNear(near: number, eyeDistance: number) {
   return Math.max(near, eyeDistance - 4.6);
 }
 
 export function trialDisplayScale(diameter:number,height:number){
-  return Math.min(1.32, 2*bayFrame.radius/diameter, 2*bayFrame.halfHeight/height);
+  // Keep real-world scale for road vehicles that fit. Oversized holograms
+  // must clear the same furnished disk through a complete rotation.
+  return Math.min(1, 2*GARAGE_PARKING.radius/diameter, 2*bayFrame.halfHeight/height);
 }
 
 // One low three-quarter shot independent of model, name, loading state and LOD.
 export const vehicleEye = [5.3, 2.02, 6.8] as const;
 export const vehicleAimHeight = 1.22;
+// Keep the normal exterior orbit below the roof lights, even on a long drag.
+export const vehicleEyeCeiling = 4.25;
 
 type Opening = { left: number; top: number; width: number; height: number };
 type VehicleView = "customizer" | "catalog" | "inspect" | "studio" | "hidden";
@@ -41,9 +44,12 @@ type VehicleView = "customizer" | "catalog" | "inspect" | "studio" | "hidden";
 export function vehicleOpening(width: number, height: number, view: VehicleView,
   catalogLeft: boolean, editor: Opening | null) {
   if (view === "hidden") return { left: 0, top: 0, width, height };
-  if (view === "studio" && editor?.width && editor.height) {
-    return { left: editor.left, top: editor.top, width: Math.max(1, editor.width - 44),
-      height: Math.max(1, editor.height - 50) };
+  // A panel can still be measuring or sliding offscreen during a tab switch.
+  // Never fit the entire platform into a collapsed or stale rectangle.
+  if (view === "studio" && editor && editor.left >= -1 && editor.top >= -1 &&
+      editor.left + editor.width <= width + 1 && editor.top + editor.height <= height + 1 &&
+      editor.width - 44 >= width * .18 && editor.height - 50 >= height * .18) {
+    return { left: editor.left, top: editor.top, width: editor.width - 44, height: editor.height - 50 };
   }
   const portrait = width <= height;
   const compact = height < 460;
@@ -70,7 +76,7 @@ export function vehicleOpening(width: number, height: number, view: VehicleView,
   return { left: x - w / 2, top, width: w, height: h };
 }
 
-/** Fit the bay's turning cylinder, including a camera clamped by the room.
+/** Fit the bay's turning cylinder at the chosen viewing angle.
  * The horizontal extreme is the tangent to a circular end. Vertical extremes
  * are at the four corners of the cylinder's section through the eye. */
 export function showroomZoom(bounds: ShowroomBounds, distance: number, elevation: number, fov: number,

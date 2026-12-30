@@ -1,9 +1,9 @@
+import {GameButton} from '../../components/GameButton';
 import {counts, grooves} from './wheelPatterns';
 import {STRIPES} from '../preview/garageWraps';
 import {useId, useLayoutEffect, useState} from 'react';
-import {CollapsibleMenuPanel} from '../../components/menus/CollapsibleMenuPanel';
 import {useGarageRimPreview} from './garageRimPreview';
-import {treadOf, wheelStudyAvailable, type Wheel} from './wheelStudio';
+import {treadOf, type Wheel} from './wheelStudio';
 
 // Keep the spokes visible on the tile even with a near-black finish.
 function rimBackdrop(color: string) {
@@ -93,7 +93,7 @@ export function WheelArt({wheel:w, detail}: {wheel:Wheel; detail:'rim'|'tire'|'t
     </svg>;
 }
 
-export function WrapStudioPanel({vehicle}:{vehicle:string}) {
+export function StripePreview({vehicle}:{vehicle:string}) {
   const [style, setStyle] = useState(0);
   const [ink, setInk] = useState('#ee5a16');
   const [accent, setAccent] = useState('#121a36');
@@ -106,17 +106,30 @@ export function WrapStudioPanel({vehicle}:{vehicle:string}) {
       if (useGarageRimPreview.getState().wrap === wrap) useGarageRimPreview.setState({wrap:null});
     };
   }, [vehicle,style,ink,accent]);
-  if (!wheelStudyAvailable(vehicle)) return null;
-  return <CollapsibleMenuPanel className="vehicle-studio-card vehicle-paint-group"
-    title="Stripes & wraps" summary="Garage preview" defaultCollapsed>
-    <label data-controller-row>Pattern
-      <select aria-label="Wrap pattern" value={style} onChange={e=>setStyle(Number(e.target.value))}>
-        {STRIPES.map((title,i)=><option key={title} value={i}>{title}</option>)}
-      </select>
-    </label>
+  const samples = [
+    "none",
+    `linear-gradient(90deg,transparent 21%,${ink} 21% 44%,transparent 44% 56%,${ink} 56% 79%,transparent 79%)`,
+    `linear-gradient(90deg,transparent 25%,${accent} 25% 30%,${ink} 30% 70%,${accent} 70% 75%,transparent 75%)`,
+    `linear-gradient(90deg,transparent 16%,${ink} 16% 33%,transparent 33% 37%,${accent} 37% 43%,transparent 43%)`,
+    `linear-gradient(transparent 70%,${accent} 70% 76%,${ink} 76%)`,
+    `linear-gradient(transparent 38%,${ink} 38% 46%,transparent 46% 54%,${accent} 54% 62%,transparent 62%)`,
+    `linear-gradient(130deg,transparent 35%,${ink} 35% 58%,${accent} 58% 65%,transparent 65%)`,
+    `linear-gradient(165deg,transparent 30%,${ink} 30% 43%,white 43% 56%,${accent} 56% 69%,transparent 69%)`,
+    `linear-gradient(transparent 44%,${accent} 44% 52%,${ink} 52%)`,
+    `conic-gradient(${ink} 25%,${accent} 0 50%,${ink} 0 75%,${accent} 0)`,
+    `linear-gradient(110deg,transparent 20%,${ink} 20% 30%,transparent 30% 38%,${ink} 38% 48%,transparent 48%)`,
+    `linear-gradient(168deg,transparent 42%,${ink} 42% 59%,${accent} 59% 65%,transparent 65%)`,
+    `linear-gradient(${ink},${accent})`,
+  ];
+  return <div className="stripe-preview">
+    <div className="stripe-patterns" role="group" aria-label="Stripe pattern" data-controller-row data-controller-columns="auto">
+      {STRIPES.map((title,i)=><GameButton key={title} variant="custom" data-stripe={i}
+        aria-pressed={style===i} onPress={()=>setStyle(i)}>
+        <i aria-hidden="true" style={{backgroundImage:samples[i]}}/>{title}
+      </GameButton>)}
+    </div>
     <label data-controller-row>Primary ink<input type="color" value={ink} onChange={e=>setInk(e.target.value)}/></label>
     <label data-controller-row>Accent ink<input type="color" value={accent} onChange={e=>setAccent(e.target.value)}/></label>
-    <small aria-live="polite">{style&&!bound?'Waiting for a compatible painted body.':'Temporarily replaces the side wrap. Exit to restore it.'}</small>
-    <button type="button" className="menu-control" data-controller-row onClick={()=>setStyle(0)}>Clear stripe preview</button>
-  </CollapsibleMenuPanel>;
+    <p aria-live="polite">{style&&!bound?'Waiting for a compatible painted body.':'Garage preview only. Back restores your original wrap.'}</p>
+  </div>;
 }

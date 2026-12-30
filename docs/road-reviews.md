@@ -21,6 +21,28 @@ Run `node frontend/build-palm-blocks.mjs --check` from the repository root with 
 
 Use `intersectionMedians` in `worldBuilder/roads/intersectionMedian.ts` for a divided approach with enough room for a raised bed. Supply longitudinal bounds, junction openings with crosswalk clearance, a pair of lateral limits and a pavement height sampler in metres. Use `pocketFactor` for the approaching paint and the bed edge together. The tool merges overlapping openings and rounds the remaining ends. `plantingSites` reserves sight lines and keeps trunks in wide sections. Palm is the first adapter. A painted centre line on a narrow street needs no bed.
 
+Compare [the left-turn divider at 11th](https://staging.avensky.com/?ib-loop-check#palm-pocket) with [the wider planted median](https://staging.avensky.com/?ib-loop-check#palm-median). On the regular 3+3 section the 6.08 m bed curves down to a bare 0.75 m concrete divider, taken from Saturn. The 3.55 m auxiliary lane opens 47 m from the center with a 13 m taper. At 11th this leaves 21.5 m of queue before the stop line. The entire taper stays free of planting. A panel flag drives both the visible concrete and native firm surface. At Thermal and 16th only westbound has a receiving street for a left turn. The crossing remains open, with no eastbound left or U-turn arrow inferred. Preserve Saturn’s separately fitted double left and the beach fork.
+
+### Palm westbound at 16th and 13th
+
+The 2011 westward view and June 2026 frontage views guide the shape.
+Widths, longitudinal stations and the car wash driveway are estimates.
+At [16th](https://staging.avensky.com/?ib-loop-check#palm-divider), hold
+the north edge straight, fit a twin-arm light to the bare island and open
+the south edge into the planted bed. The westbound dividers here and
+at 13th narrow to 0.55 m. At [13th](https://staging.avensky.com/?ib-loop-check#palm-queue)
+allow 99 m to the junction center. A 13 m taper and 12.5 m stop offset
+leave 73.5 m of full-width queue. The opposite approach keeps 47 m.
+Use optional forwardReach or backwardReach on the street schedule.
+The next opening limits the reach and opposing pockets share a short block.
+
+At [1350 Palm](https://staging.avensky.com/?ib-loop-check#palm-wash)
+use a 6.5 m throat, 2.5 m curb radii and 8 m of pavement behind the walk.
+Add lot access in palmExits with station, curb side, width, radius, depth
+and blend. Reserve each opening before adding parking or street furniture.
+The pavement and the lowered pedestrian strip also supply native wheel contact.
+The apron marks a connection point for a future parcel.
+
 Check **Palm planted median** for spacing from both carriageways, then **Rainbow bus pull-in**, **Bayshore bike connection** and **Beach sidewalk**. The shared collision receipt is `palm_rainbow = 1`. Westbound follows the north curb from I-5 past 9th to the Rainbow pull-in. Eastbound follows the beach branch and southern curb to Saturn. At Rainbow, riders leave the roadway before the bus bay and use a dirt link to the two-way paved trail. The alignment around the marsh, curb dimensions and grades west of 7th are gameplay estimates. Keep the surface connection open if a future bay tunnel is added.
 
 ## Real streets and repeatable builds
@@ -180,6 +202,32 @@ The cameras require the normal Point Loma installation with the server's
 the seven marked pedestrian crossings and the ramp off the north sidewalk.
 The west leg at Harris has no pedestrian crossing.
 
+Follow the owner's westbound sequence from [the parking turn](https://staging.avensky.com/?ib-loop-check#palm-parking)
+past [the gates](https://staging.avensky.com/?ib-loop-check#palm-gates)
+to [the shared center lane](https://staging.avensky.com/?ib-loop-check#palm-centerlane).
+The June views show a two-way station entrance, curbside bus shelter,
+curved islands at the tracks and paint between Hollister and I-5 North.
+Keep the raised freeway divider west of that signal. The opening radii,
+island offsets, two parking aisles and 28 stalls are playable estimates.
+The parking drive checks the westbound right turn and first aisle in a
+stock BRZ. This does not test a booked parking space or trolley boarding.
+
+Compare [east from Hollister](https://staging.avensky.com/?ib-loop-check#palm-island)
+and [east across the rails](https://staging.avensky.com/?ib-loop-check#palm-eastgate)
+with the [westbound turn lane](https://staging.avensky.com/?ib-loop-check#palm-turnwest).
+The owner's east-facing views show the main bend on the station side
+and a short return at Hollister. The westbound turn opens before the
+first gate. The fitted taper runs from 26.75 to 9.75 m east of the
+track center. Allow 3.15 m from the white line to either gate island
+and at least 3.10 m along the short western curb. These are estimates.
+Keep the center markings clear of all four running rails and leave
+the opposing turn into the station open at Harris.
+
+Check all four rail heads across both walks and pan along the platform.
+The rail bed supplies a height limit for scenery even before survey cells
+arrive. Run the regional-palm-relief, regional-palm-rail-bed and
+regional-palm-station-parking tests alongside the station tests below.
+
 The [FRA crossing inventory for 662042N](https://safetydata.fra.dot.gov/OfficeofSafety/PublicSite/Crossing/Crossing.aspx?phasetype=C&rpttype=I&txtcrossingnum=662042N)
 places the track crossing at 32.583822, −117.083800. The [city's mobility
 study](https://www.sandiego.gov/sites/default/files/2024-08/dsd_appendix-d-local-mobility-analysis.pdf#page=25)
@@ -336,16 +384,66 @@ and **Exit 5B to Main Street** in the installed crossing. Check the
 readable green plates, the inbound side of each stop, the right-lane
 split and the yellow EXIT ONLY band. The review canvas reports hardware
 in `data-signs` and streetlights in `data-streetlights`. Downtown
-provides blades and poles. Exterior Props supplies Highway Board panels,
-octagons and the standard roadway lamp. The camera and Free Drive use
-the same sector data. If the private meshes are unavailable, sign faces
-remain legible on plain hardware. A fallback does not verify a pack.
+provides blades and poles. Exterior Props supplies Highway Board panels
+and octagons. The camera and Free Drive use the same sector data. If the
+private meshes are unavailable, sign faces remain legible on plain hardware.
+A fallback does not verify a pack.
+
+### California street lighting
+
+For Palm, the ramps and connecting streets use plain tapered metal standards
+with curved arms. Keep ornamental lanterns out of the highway profile.
+The lens is 9.6008 m up and 3.265 m inward, from the highway kit's
+`kit-highway_25_wide_straight_level` anchors. These fixtures use the
+California signal builder's swept tube geometry. No whole highway segment
+or Exterior Props lamp download is needed.
+
+At signals, call `mastLight` with the post top, a unit direction into
+the street and the local road height. An upper arm places the lens 3.35 m
+above that post and 4.57 m over the approach. These are game dimensions.
+Keep the existing mast, named sign, lane alignment and signal state.
+Signal lenses and arrows glow independently of painted surfaces. Check the [11th Street
+approach](https://staging.avensky.com/?ib-loop-check#palm-pocket) and
+[Saturn at night](https://staging.avensky.com/?ib-loop-check#palm-night)
+for the same fixtures, up to 96 visible lamps and at most four live pools.
+Run `node --test frontend/tests/regional-palm-streetlights.test.mjs`.
 
 ### Streets & blocks
 
+Open **Build → Streets & blocks → Describe a street**, enter a short
+description and select **Apply description**. Review the resulting settings
+and use **Preview on plan** before placing. Try any of these.
+
+- `3 lanes each way, 2 blocks, 115 m, signals, bike lanes, parallel parking left, no parking right, driveway right 6.5 m block 2 offset -8 m`
+- `2 eastbound and 3 westbound, T left, side street stop, no parking, lot exit right`
+- `4 lanes, four-way stop, diagonal parking right`
+- `2 lanes one-way, 1 block, driveway both`
+
+Use commas to separate settings. Each description starts with Neighborhood
+defaults, including two 90 m blocks, a four-way stop and parallel parking
+on both sides. A bare even count is the total. Use `3+2` for forward and
+backward counts. The first compass direction sets forward and the placement
+angle. Relative counts retain the current angle. Use `T right`, `T left`,
+`four-way` or `continuous` for joins and `signals`, `side street stop`
+or `all-way stop` for control. Unknown or conflicting instructions show
+an error and keep the last design. Roundabouts remain separate presets.
+
 In **Build → Streets & blocks**, pick a preset or set 2, 4, 6 or 8 total
-through lanes. Choose the parking on each curb, two bicycle lanes if
-wanted and an optional 7 m driveway or 18 m bus gap in each parking row.
+through lanes. Alternatively set 0–4 lanes independently in each direction.
+Forward follows local +Z and rotates with the street. A 90° rotation makes
+forward eastbound. For example, `{"lanes":{"forward":2,"backward":3}}`
+creates two lanes going forward and three coming back using neighborhood
+defaults. Zero on one side makes a one-way street. Cross streets share the
+same count pair. The headings beside the controls show the selected rotation.
+Choose the parking on each curb and optional bike lanes. Under **Midblock
+gap**, choose **Driveway / lot exit** even on a street without parking,
+or reserve an 18 m bus stop in the parking rows. The driveway uses the
+same fitted curves as the car wash at 1350 Palm. Select a side and a
+block or repeat the opening. Width is the 3–12 m clear throat, default
+6.5 m. Offset is measured in metres from each block center, positive
+forward. The 2.5 m corner radii, 3.5 m sidewalk transitions and 8 m lot
+depth are game estimates. Parking clears the entire curve and transition.
+Move or narrow the driveway if it would overlap a corner ramp.
 Left is local negative X before rotation. Set 1–6 blocks and 40–180 m of
 straight pavement per block. T and four-way junctions add their own length.
 Choose the position and angle, preview the full group and place it as one
@@ -354,11 +452,14 @@ adjust the plan before applying. The tool keeps the last valid settings
 on this device. Street junctions in the same selector also contains the
 seven landscaped roundabouts.
 
-The offline generator accepts the JSON shown under **Recipe for offline use**.
-Use an array of recipes for multiple city streets. Run
+Inspect one description offline with
+`node frontend/build-palm-blocks.mjs --describe "3+2, T right, signals, driveway left"`.
+The batch generator accepts the JSON shown under **Recipe for offline use**,
+a quoted description, or a JSON array mixing both. Run
 `node frontend/build-palm-blocks.mjs --streets recipes.json street-output`
 with a new output directory. Each file contains the recipe, local editable
-pieces, parking count and directed lane connections. The output has no world
+pieces, parking count and directed lane connections. A compass description
+also exports the placement yaw in degrees. The output has no world
 identity. Use the normal site preview to check location, grade and capacity.
 
 The installed Palm section uses the same six-lane, bicycle and parking
@@ -371,3 +472,34 @@ widths and use shared-lane markings where a 1.8 m bicycle lane would
 narrow a traffic lane below 3.25 m. Both Donax trail mouths stay open.
 Regenerate with `node frontend/build-palm-blocks.mjs avenlab-server/src/world`
 and verify with `node frontend/build-palm-blocks.mjs --check`.
+
+### Fitting a surveyed corridor
+
+Run `node frontend/build-palm-blocks.mjs --palm-lanes` to check the installed
+files and print the lane schedule from Hollister to 9th. The normal
+`--check` also checks the schedule and both continuous graded paths.
+[San Diego's 2016 Palm Avenue report, Table 4-10](https://www.sandiego.gov/sites/default/files/final_palm_avenue_technical_report.pdf#page=86)
+records four lanes from Hollister through the I-5 southbound ramps and
+six from there to 9th. The builder fits two and three lanes each way,
+respectively. Treat this as a historical baseline. The ramp tapers,
+turn lengths, bike strips and driveway locations are gameplay fits.
+
+Read the ramp table by direction. The westbound third lane opens at
+the southbound ramps. The six stripes approaching Saturn include one
+right and two lefts. Eastbound at the split, two lanes remain on Palm,
+two go to I-5 North and one goes to I-5 South. Both sides of that split
+use the same station. The eastbound guide follows lane two through the
+Saturn opening and stays in the outer lane past the north ramp signal.
+
+The Palm build measures all 72 through-lane segments between Saturn and
+9th on the current crown. Each section runs between the existing junctions.
+The freeway and beach split keep their own guides. The median, sidewalk
+returns and lane paths all read the newly built deck in the same pass.
+Keep reviewed and estimated elevations in the corridor source. A new
+elevation does not require re-entering the lane counts or moving props.
+
+For another corridor, pass its ordered longitudinal stations, center
+offsets, heights and crossfalls to `gradedStreet` with the street section.
+Its `paths` method returns each directed lane on the grade with its 3D
+length. The standard editor pieces still use local coordinates. Check each
+site against the existing ground, structures and adjoining directions.

@@ -1,3 +1,4 @@
+import { signalLayers } from "./bayColors.ts";
 import { palmDivider } from "../worldBuilder/roads/flyover.ts";
 import layout from "../../../avenlab-server/src/world/palmNorth.json" with { type:"json" };
 import { avenueBrush, avenueGrade, samplePalm, glyphs } from "./palmAvenue.ts";
@@ -182,6 +183,7 @@ function junction(g:Brush) {
   }
   const pole=7142.5, h=17.95, z=14644.5;
   g.post(steel,pole,1.4,z,.15,h-1.08);
+  g.mastLight(pole,h+.32,z,1,0,avenueGrade(pole,z));
   g.box(steel,(pole+7165)/2,h,z,7165-pole,.155,.16);
   for(const x of [7157.9,7162.1]) {
     g.box(steel,x,h-.31,z,.09,.7,.09);
@@ -189,9 +191,9 @@ function junction(g:Brush) {
     g.box(dark,x,h-1.69,z+.14,.62,1.44,.28);
     for(let i=0;i<3;i++) {
       const cy=h-1.42+i*.45;
-      g.box(dark,x,cy+.17,z+.392,.39,.046,.29);
+      g.visor(x,cy,z+.29,0,1);
       const ring=(t:number)=>[x+.147*Math.cos(t*Math.PI/6),cy+.147*Math.sin(t*Math.PI/6),z+.29];
-      for(let j=0;j<12;j++) g.tri(i===0?green:20,[x,cy,z+.29],ring(j),ring(j+1));
+      for(let j=0;j<12;j++) g.tri(i===0?signalLayers.green:20,[x,cy,z+.29],ring(j),ring(j+1));
     }
   }
   g.box(green,7151.25,h-1.08,z,5.22,1.06,.18);

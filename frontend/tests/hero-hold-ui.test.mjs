@@ -160,7 +160,8 @@ test('shared portrait selection opens settings; only a complete X hold sets main
   const whole=document.querySelector('.vehicle-detail-strip button:not([aria-pressed])');
   await act(async()=>{ whole.focus(); whole.click(); });
   assert.equal(shot(),null);
-  assert.equal(document.activeElement,follow,'reset keeps keyboard focus inside the workshop');
+  assert.equal(whole.textContent,'Reset view');
+  assert.ok(document.activeElement===whole,'focus stays on the visible reset button');
   await act(async()=>panel.querySelector('[aria-label="Back to Engine"]').click());
   assert.equal(shot(),'rear','returning to the same part preserves its camera');
   await openPart('turbo');
@@ -226,13 +227,30 @@ test('shared portrait selection opens settings; only a complete X hold sets main
    assert.equal(document.querySelector('.look-menu').dataset.editor,id);
    assert.equal(shot(),view);
    if(id==='color'){
+    await chooseLook('custom');
     await act(async()=>document.querySelector('.look-tools [role=button]').click());
     assert.equal(shot(),'paint');
+    await leaveLook();
+    assert.equal(document.activeElement.dataset.look,'custom');
     await chooseLook('finish');
     assert.equal(document.querySelector('.look-menu').dataset.editor,'finish');
     assert.equal(shot(),'finish');
     await leaveLook();
     assert.equal(document.activeElement.dataset.look,'finish');
+   }
+   if(id==='panels'){
+    await act(async()=>cameraStudio.getState().setAvailable('camaro',['door-left','hood']));
+    const controls=()=>[...document.querySelectorAll('[data-bodywork]')];
+    assert.deepEqual(controls().map(node=>node.dataset.bodywork),['door-left','hood']);
+    const hood=()=>document.querySelector('[data-bodywork="hood"]');
+    for(const open of [true,false]){
+     await act(async()=>hood().click());
+     assert.equal(hood().getAttribute('aria-pressed'),String(open));
+     assert.equal(cameraStudio.getState().parts.hood,open);
+     assert.equal(shot(),'engine');
+    }
+    await act(async()=>cameraStudio.getState().setAvailable(null));
+    assert.equal(controls().length,0,'unloading a car removes its part controls');
    }
    if(id==='interior'){
     await act(async()=>document.querySelector('.look-options .look-link').click());
@@ -259,25 +277,30 @@ test('shared portrait selection opens settings; only a complete X hold sets main
   await act(async()=>document.querySelector('[data-hero="camaro"]').click());assert.equal(document.querySelectorAll('.hero-workshop-actions .controller-action').length,2);
   await chooseTab('paint');
   const red=async()=>{
-   if(!document.querySelector('.paint-grid'))await act(async()=>document.querySelector('[data-palette=custom]').click());
    await act(async()=>document.querySelector('[aria-label="Paint: Crimson red"]').click());
   };
   const commitLook=()=>act(async()=>document.querySelector('.look-commit [role=button]:last-child').click());
   const savedCount=requests.length;
   await chooseLook('color');
+  await chooseLook('factory');
   await act(async()=>document.querySelector('[data-oem=GD1]').click());
   assert.equal(cache.getState().draft.appearance.finish,'metallic');
   assert.match(document.querySelector('.vehicle-look').textContent,/GD1 · WA-388A/);
   await act(async()=>document.querySelector('.look-commit [role=button]').click());
   assert.equal(cache.getState().draft.appearance.body,'factory');
+  await leaveLook();
+  assert.equal(document.activeElement.dataset.look,'factory');
+  await chooseLook('custom');
   await red();
   assert.equal(cache.getState().draft.appearance.body,'#be1732');
   await settle();assert.equal(requests.length,savedCount,'trying a color never queues a profile write');
   await act(async()=>document.querySelector('.look-commit [role=button]').click());
   assert.equal(cache.getState().draft.appearance.body,'factory');
   await red();await leaveLook();
+  assert.equal(cache.getState().draft.appearance.body,'#be1732','Body paint keeps the draft across its submenus');
+  await leaveLook();
   assert.equal(cache.getState().draft.appearance.body,'factory');
-  await chooseLook('color');await red();await commitLook();await leaveLook();
+  await chooseLook('color');await chooseLook('custom');await red();await commitLook();await leaveLook();await leaveLook();
   assert.equal(cache.getState().draft.appearance.body,'#be1732');
   await chooseLook('color');await chooseLook('finish');
   await act(async()=>document.querySelector('[data-finish="matte"]').click());

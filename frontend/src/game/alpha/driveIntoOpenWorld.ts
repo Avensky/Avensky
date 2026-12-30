@@ -57,7 +57,7 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
       } : undefined, lease?.join, admissionMs),
       outside,
     ]);
-    if (!world) return;
+    if (!world) return false;
     if (regional && cinematic && !roadView && stagingRoadViewRequested()) throw Error(lostMessage);
     const inDestination = () => {
       if (!current()) return false;
@@ -65,7 +65,7 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
         throw Error("Your Harbor session changed. Try Enter World again.");
       return true;
     };
-    if (!inDestination()) return;
+    if (!inDestination()) return false;
     const mapIndex = useWorldCatalog.getState().maps.findIndex(map => map.id === world.map);
     if (mapIndex < 0) throw Error("The Harbor map is unavailable in this client.");
     useAlphaStore.getState().chooseMode("sandbox");
@@ -97,6 +97,7 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
         onManualSpawn?.(confirmed);
       },
     }) === true;
+    return entered;
   } finally {
     removeWatch?.();
     lease?.finish(entered);

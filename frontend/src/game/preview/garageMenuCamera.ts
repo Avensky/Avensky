@@ -9,7 +9,7 @@ import { GARAGE_MENU_LANDMARKS, type GarageMenuStation } from "./garageMenuLandm
 // Portrait views look farther along the aisle to fit the station and actor side by side.
 const stationEyes = {
   wardrobe: { wide: [3.6, 1.77, .62], tall: [2.70, 1.65, 1.75], tallFov: 70, tallStationWeight: .5 },
-  vehicle: { wide: [1.50, 1.85, 3.65], tall: [5.90, 2.48, 6.95], tallFov: 80, tallStationWeight: .8 },
+  vehicle: { wide: [4.50, 2.30, 6.30], tall: [5.90, 2.48, 6.95], tallFov: 80, tallStationWeight: .5 },
   world_editor: { wide: [3.00, 2.1, 3.95], tall: [-3.0, 2.55, 5.55], tallFov: 77, tallStationWeight: .55 },
 } as const;
 
@@ -20,26 +20,17 @@ export function garageMenuCamera(station: GarageMenuStation, anchor: readonly [n
   const actor = new Vector3(0, .88, 0), target = new Vector3();
   const actorRay = new Vector3(), stationRay = new Vector3();
   let distance = 2.57, heading = 2.94, elevation = .17, stationWeight = .5;
-  // Scene changes reset orbit deltas. A fresh shot starts at the last
-  // bearing and elevation the player chose in this room.
-  const startHeading = walker?.following ? walker.heading : undefined;
-  const startElevation = walker?.elevation ?? .32;
-
   function orbit(camera: PerspectiveCamera, yaw: number, pitch: number, bounds?: Box3) {
-    if (walker?.following) {
+    if (walker) {
       target.set(walker.x, .96, walker.z);
-      const bearing = (startHeading ?? walker.heading) - yaw;
-      const tilt = MathUtils.clamp(startElevation + pitch, .12, .92);
-      if (startHeading !== undefined) {
-        walker.heading = bearing;
-        walker.elevation = tilt;
-      }
-      const ray = garageOrbitDirection(actorRay, bearing, tilt);
-      const length = garageSightline(walker, ray.x, ray.z, 3.5, walker.obstacles);
+      // Read the same heading as locomotion, even when stationary or reversing.
+      const ray = garageOrbitDirection(actorRay, walker.yaw + Math.PI, walker.elevation);
+      const clear = garageSightline(walker, ray.x, ray.z, 3.5, walker.obstacles);
+      const length = garageOrbitDistance(target, ray, clear, bounds);
       camera.position.copy(target).addScaledVector(ray, length);
       const trail = Math.hypot(camera.position.x - target.x, camera.position.z - target.z);
       camera.position.y = Math.max(camera.position.y, 3.15 - .25 * trail);
-      if (bounds) camera.position.clamp(bounds.min, bounds.max);
+      if (bounds) camera.position.y = Math.min(bounds.max.y, camera.position.y);
       camera.lookAt(target);
       return;
     }
@@ -63,12 +54,12 @@ export function garageMenuCamera(station: GarageMenuStation, anchor: readonly [n
 
   return {
     subject: "ready",
-    get framingRevision() { return walker?.following ? 1 : 0; },
+    get framingRevision() { return walker ? 1 : 0; },
     frame(camera, width, height) {
       const aspect = width / height;
       const portrait = aspect < 1;
       let centerX = .50, centerY = portrait ? .36 : .49;
-      if (walker?.following) {
+      if (walker) {
         camera.fov = portrait ? 72 : 56;
         centerY = portrait ? .40 : .48;
       } else if (station === "enter_world") {

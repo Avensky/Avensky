@@ -81,8 +81,8 @@ export function advanceGarageWalk(pose: WalkPose, deltaX: number, deltaZ: number
 // this controller, so following the actor does not re-render the menu each frame.
 export function newGarageWalker(yaw: number, owner: string) {
   return {
-    x: 0, z: 0, yaw, owner, heading: 2.94, elevation: .32, returnToCar: false,
-    following: false, moving: false, running: false, distance: 0, near: -1,
+    x: 0, z: 0, yaw, owner, elevation: .32, returnToCar: false,
+    forward: 0, right: 0, moving: false, running: false, distance: 0, near: -1,
     obstacles: [] as readonly GarageParkingObstacle[],
     enterRoom(obstacles: readonly GarageParkingObstacle[], car: WalkPose, width: number) {
       if (this.returnToCar) {
@@ -99,33 +99,42 @@ export function newGarageWalker(yaw: number, owner: string) {
       this.stop();
       if (driving) this.returnToCar = true;
     },
-    stop(facing?: number) {
+    stop() {
       this.moving = this.running = false;
-      if (facing !== undefined) this.yaw = facing;
+      this.forward = this.right = 0;
+    },
+    turn(radians: number, tilt = 0) {
+      if (!Number.isFinite(radians) || !Number.isFinite(tilt)) return;
+      const next = this.yaw + radians;
+      this.yaw = Math.atan2(Math.sin(next), Math.cos(next));
+      this.elevation = clamp(this.elevation + tilt, .12, .92);
     },
     approach(station: number) {
       if (this.near === station) return false;
       this.near = station;
       return station >= 0;
     },
-    step(x: number, y: number, forward: { x: number; z: number }, orbitYaw: number, delta: number,
-      obstacles: readonly GarageParkingObstacle[], sprint = false) {
-      if (!this.following) {
-        this.heading = Math.atan2(-forward.x, -forward.z) + orbitYaw;
-        this.following = true;
-      }
-      const dt = Math.min(.085, delta), step = (sprint ? 3.55 : 1.53) * dt;
-      const dx = (-forward.z * x - forward.x * y) * step;
-      const dz = (forward.x * x - forward.z * y) * step;
+    step(x: number, y: number, delta: number, obstacles: readonly GarageParkingObstacle[], sprint = false) {
+      // The rig faces local +Z. A right step is local -X as seen from behind.
+      // Neither wall slides nor a shortened camera boom can change facing.
+      const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
+      const length = Math.hypot(x, y);
+      if (!length || !Number.isFinite(length) || !Number.isFinite(delta)) return this.stop();
+      const forward = Math.max(0, -y / length);
+      const speed = sprint ? 2.25 + 1.30 * forward : 1.10 + .43 * forward;
+      const step = speed * clamp(delta, 0, .085) / Math.max(1, length);
+      const dx = (-cos * x - sin * y) * step;
+      const dz = (sin * x - cos * y) * step;
       const beforeX = this.x, beforeZ = this.z;
       const moved = advanceGarageWalk(this, dx, dz, obstacles);
-      this.moving = moved > .0001;
-      this.running = this.moving && sprint;
+      const mx = this.x - beforeX, mz = this.z - beforeZ;
+      const travel = Math.hypot(mx, mz);
+      if (moved <= .0001 || travel <= .0001) return this.stop();
+      this.moving = true;
+      this.running = sprint;
       this.distance += moved;
-      if (this.moving) {
-        const turn = Math.atan2(this.x - beforeX, this.z - beforeZ) - this.yaw;
-        this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-17 * dt));
-      }
+      this.forward = (sin * mx + cos * mz) / travel;
+      this.right = (-cos * mx + sin * mz) / travel;
     },
   };
 }

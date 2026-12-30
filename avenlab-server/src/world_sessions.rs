@@ -340,6 +340,16 @@ impl WorldRuntime {
         self.game.unregister_client(id);
         self.game.remove_entity(id);
     }
+    // Both stock fleet and career cars publish a new physics body here.
+    // Retaining an existing body must preserve equipment and fuel state.
+    pub(crate) fn attach_spawned_vehicle(&mut self, id: &str, model: &str, handle: RigidBodyHandle) {
+        self.game.attach_body(id, handle);
+        self.game.set_vehicle_id(id, model);
+        if let Some(vehicle) = self.physics.vehicles.get(id) {
+            self.game.broadcast_vehicle_config(id, vehicle);
+        }
+    }
+
     pub fn spawn(&mut self, id: &str, vehicle: &str) -> Result<(), String> {
         self.spawn_for_departure(id, vehicle, SpawnSite::Team)
     }
@@ -409,12 +419,10 @@ impl WorldRuntime {
                 None => self.physics.spawn_vehicle_for_player(id.into(), [0.0; 3], vehicle, team.as_str())?,
             }
         };
-        self.game.attach_body(id, handle);
         if newly_spawned {
-            self.game.set_vehicle_id(id, vehicle);
-        }
-        if let Some(current) = self.physics.vehicles.get(id).filter(|_|newly_spawned) {
-            self.game.broadcast_vehicle_config(id, current);
+            self.attach_spawned_vehicle(id, vehicle, handle);
+        } else {
+            self.game.attach_body(id, handle);
         }
         self.send_regional_state(id);
         let tx = self.game.clients.get(id).ok_or("The connection closed.")?;

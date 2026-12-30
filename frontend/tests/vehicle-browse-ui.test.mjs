@@ -154,7 +154,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
       ['ALL','ROAD','UTILITY','LAW','AIR','WATER','CONCEPTS']);
     assert.equal(document.querySelectorAll('[data-grid-item]').length,6);
     assert.match(document.querySelector('.vehicle-identity').textContent,/Sports coupe.*Garage.*Subaru BRZ/);
-    assert.equal(document.querySelector(".hero-workshop-main-name").textContent, "Subaru BRZ");
+    assert.equal(document.querySelector('.menu-frame-header .menu-header-actions'),null,'the vehicle picker leaves the upper right clear');
     assert.equal(reference().querySelector("strong").textContent, "Subaru BRZ");
     await click('[data-open-layers]');
     assert.ok(document.querySelector('[data-layer-option=law]'));
@@ -379,7 +379,8 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.deepEqual(visibleIds(),['review-tacoma-baja']);
     assert.ok(document.querySelector('[data-grid-item][data-favorite=true]'));
     await click('[aria-label="Show favorite vehicles"]');
-    await click('[data-customize-vehicle]');
+    await click('.fleet-inspect .garage-customize');
+    assert.equal(document.querySelector('.menu-frame-header .menu-header-actions'),null);
     assert.ok(document.querySelector('.fleet-customizer details[open] [aria-label="Body tint"]'));
     assert.equal(document.querySelector('.inspection-views'),null);
     await click('.vehicle-swatches [aria-label="Cobalt blue"]');
@@ -397,6 +398,24 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(ui.getState().screen,'main');
     assert.equal(projectedVehicle()?.craft?.id,'review-tacoma-baja');
     assert.equal(loadouts.getState().defaultHero,'brz','projecting a truck keeps the saved default');
+    const firstProjection=projectedVehicle();
+    // Remount the vehicle panel as GameUI does when the walker returns to
+    // the tool chest. Keep the live canvas and bay state outside the panel.
+    await act(async()=>root.render(null));
+    await act(async()=>{
+      ui.getState().setScreen('heroes','vehicle');
+      root.render(h(HeroWorkshop));
+    });
+    assert.equal(browse.getState().fleetVehicle?.id,'review-tacoma-baja');
+    assert.equal(document.querySelector('canvas'),canvas);
+    const reset='[data-project-vehicle="review-tacoma-baja"]';
+    assert.match(document.querySelector(reset).textContent,/Return to platform/);
+    await click(reset);
+    assert.equal(ui.getState().screen,'main');
+    assert.notEqual(projectedVehicle(),firstProjection,'explicit return requests a fresh placement');
+    assert.equal(projectedVehicle()?.craft?.id,'review-tacoma-baja');
+    assert.equal(loadouts.getState().defaultHero,'brz');
+    assert.equal(JSON.parse(localStorage.getItem('avensky.trialPaint.1.browse-driver.review-tacoma-baja')).color,'#1456d9');
     const checkBay=patch=>eligibleProjection({...projectedVehicle(),...patch},social.getState(),'brz');
     assert.equal(checkBay({owner:'stale'}),null);
     assert.equal(checkBay({career:'stale'}),null);
@@ -406,6 +425,9 @@ test('vehicle browsing keeps cached references until the matching model is visib
       ui.getState().setScreen('heroes','vehicle');
     });
     assert.equal(document.querySelector('[data-trunk-nitrous]'),null);
+    await click('#hero-workshop-role-tab-cars');
+    await click('.catalog-trigger button');
+    await click('[data-vehicle-group=Pickups]');
     await click('[data-hero=sierra]');
     await groupMode('Make');
     await click('[data-vehicle-group=Toyota]');
@@ -428,6 +450,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(document.querySelector(mount).getAttribute('aria-pressed'),'false');
     assert.match(document.querySelector('[data-fleet-launch]').textContent,/Drive at marina/);
 
+    await act(async()=>ui.getState().setScreen('heroes'));
     await click('[data-open-character]');
     for(let attempt=0;attempt<10&&!characterLoads;attempt++)await act(async()=>new Promise(resolve=>setImmediate(resolve)));
     assert.equal(characterLoads,1,'only entering Character starts its module request');
@@ -489,7 +512,7 @@ test('a rejected character-controls import keeps the garage and Back available a
     const {routeMenuAction}=await load('controls/inputRouting.ts');
     social.setState({view:{profile:{id:'retry-driver',name:'Driver',progression:{default_hero:'brz',hero_loadouts:{}}}}});
     loadouts.getState().adopt('retry-driver','brz');
-    ui.getState().setScreen('heroes','vehicle');
+    ui.getState().setScreen('heroes');
     const caught=[];
     root=createRoot(document.getElementById('root'),{onCaughtError:error=>caught.push(error.message)});
     await act(async()=>root.render(h(Fragment,null,h('aside',{'data-live-garage':true},h('canvas')),h(HeroWorkshop))));

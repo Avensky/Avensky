@@ -4,7 +4,7 @@ import {
   Fog, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera,
   Quaternion, Scene, SphereGeometry, Vector3, WebGLRenderer, type BufferGeometry,
 } from "three";
-import { bayColors } from "../../world/bayColors";
+import { bayColors, bayEmission } from "../../world/bayColors";
 import { detailPalmMaterials } from "../../world/palmMaterials";
 import { createPalmStreetlights } from "../../world/palmStreetlights";
 import { createPalmSigns } from "../../world/palmSigns";
@@ -35,11 +35,16 @@ function staticView(
 ) {
   const { focus, eye } = palmVistas[mode];
   const [sector] = sectorsNear(view.manifest, ...focus);
-  if (mode === "station" || mode === "hollister" || mode === "harris")
+  if (mode === "station" || mode === "hollister" || mode === "harris" ||
+      mode === "island" || mode === "eastgate" || mode === "turnwest" ||
+      mode === "gates" || mode === "parking" || mode === "centerlane")
     return () => loaded.has("palm-station") && (!sector || loaded.has(sector)) && view.ready(...focus);
   if (mode === "rainbow" || mode === "bikeway" || mode === "seacoast")
     return () => loaded.has("palm-rainbow") && (!sector || loaded.has(sector)) && view.ready(...focus);
-  if (mode === "median")
+  if (mode === "wash" || mode === "queue" || mode === "divider")
+    return () => loaded.has("palm-medians") && loaded.has("palm-west") && loaded.has("palm-walks") &&
+      (!sector || loaded.has(sector)) && view.ready(...focus);
+  if (mode === "median" || mode === "pocket")
     return () => loaded.has("palm-medians") && loaded.has("palm-west") && (!sector || loaded.has(sector)) && view.ready(...focus);
   for (const [x,z] of [focus, [eye[0],eye[2]]]) {
     const key = onPalmDeck(x,z) ? "palm-crossing" : onPalmMain(x,z) ? "palm-main"
@@ -119,7 +124,7 @@ function surfaceMaterials() {
     new MeshStandardMaterial({ color: "#989563" }),
     new MeshStandardMaterial({ color: "#367a89", roughness: .47 }),
     ...bayColors.map(color => new MeshStandardMaterial({
-      color, side: DoubleSide, roughness: .88, emissive: color === 0xffeab1 ? color : 0, emissiveIntensity: .65,
+      color, side: DoubleSide, roughness: .88, emissive: bayEmission(color), emissiveIntensity: .65,
     })),
   ];
 }

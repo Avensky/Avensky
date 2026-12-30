@@ -200,7 +200,7 @@ function GarageStations() {
       pointer.current = { x: event.clientX, y: event.clientY };
       if (event.target instanceof HTMLElement) event.target.closest<HTMLElement>(".garage-station-button")?.focus({ preventScroll: true });
     }}>
-    <GarageOrbitSurface />
+    <GarageOrbitSurface steering={roaming && !walkBlocked && !joining} />
     {!roadView && !joining && !walkBlocked && <GarageWalkControls />}
     <GarageEntryHeader showBrand menu={{ busy: joining, onBack: back, onOpen: screen => {
       const ui=useUIStore.getState();

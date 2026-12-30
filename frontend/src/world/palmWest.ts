@@ -1,11 +1,13 @@
+import { signalLayers } from "./bayColors.ts";
 import west from "../../../avenlab-server/src/world/palmWest.json" with { type:"json" };
 import { stopAssembly } from "./roadSigns.ts";
 import { palmJunction } from "../worldBuilder/roads/approachPlan.ts";
 import { controlFixture } from "../worldBuilder/roads/roadProfiles.ts";
 import { elevation } from "./palmNorthGarden.ts";
-import { palmDivider } from "../worldBuilder/roads/palmMedians.ts";
+import { palmExits, reserveExit } from "../worldBuilder/roads/lotExit.ts";
+import { palmDivider, palmPocket } from "../worldBuilder/roads/palmMedians.ts";
 import { palmStops } from "./palmStops.ts";
-import { avenueBrush, glyphs, guide } from "./palmAvenue.ts";
+import { avenueBrush, glyphs, guide, roadArrow } from "./palmAvenue.ts";
 import { gardenBrush } from "./palmGarden.ts";
 import { westSection } from "./palmWestSurface.ts";
 import { palmSection, streetStandards } from "../worldBuilder/roads/streetSection.ts";
@@ -72,7 +74,8 @@ function markings(g:Brush) {
       // Strand taper. The inside travel lane peels off toward the beach.
       const cycle=(r:P)=>d<0 && r[0]<4400?r[3]+palmSection.shoulder:lane(r,2)+d*palmSection.laneWidth*ramp(r[0]);
       const split=d>0 && fork;
-      if(!mouth && !split) {
+      const driveway=palmExits.some(e=>e.side===d && Math.abs(m-e.x)<e.width/2+e.radius);
+      if(!mouth && !split && !driveway) {
         const turn=d>0 && m>=palmTurn.start && m<palmTurn.lip;
         const outside=(r:P)=>d<0 && r[0]>=4400 ? r[2]-shift(r)-palmSection.bikeOutside :
           turn ? r[2]+palmSection.bikeOutside : edge(r,d)-d*.42;
@@ -93,10 +96,20 @@ function markings(g:Brush) {
       }
       // Turn bays open within the painted median, leaving all through
       // lanes at their approach width. Break the island at every mouth.
-      const pocket=(d<0 && m<4368 && m>4327) || junctions.some(j=>j.half>=7 && (j.x-m)*d>0 && (j.x-m)*d<47);
+      const pocket=(d<0 && m<4368 && m>4327) || palmPocket(m,d)>0;
       if(pocket) band(white,lane(a,0),lane(b,0),.14);
       const yellowLine=(r:P)=>palmDivider(r[0],r[2],d)+d*.12;
       band(yellow,yellowLine(a),yellowLine(b),.135);
+      // Stripe the wedge behind the curved return so the opposite through
+      // lane reads at its regular width even at the Saturn flare.
+      if(palmPocket(m,-d)>0 && !junctions.some(j=>Math.abs(m-j.x)<j.half+6.4)) {
+        const outer=(r:P)=>lane(r,0)-d*.14;
+        band(yellow,outer(a),outer(b),.135);
+        if(x%4===0 && (outer(a)-yellowLine(a))*d>.5 && (outer(b)-yellowLine(b))*d>.5) {
+          const z=yellowLine(a)+d*.14,v=outer(b)-d*.14;
+          g.quad(yellow,point(x,z),point(x+.24,z),point(u,v),point(u-.24,v));
+        }
+      }
     }
   }
   // Eastbound right-only arrows follow the installed crossfall.
@@ -149,7 +162,19 @@ function markings(g:Brush) {
       if(name==="Saturn" && dir<0) continue; // existing westbound station
       const stop=x-dir*(half+5.5),c=westSection(stop)[2];
       const p=(s:number,d:number)=>point(stop+dir*s,c+dir*d,.049);
-      g.quad(white,p(-.36,.4),p(-.36,14),p(0,14),p(0,.4));
+      const station=stop-dir*9;
+      const left=palmPocket(station,dir)===1;
+      if(left) {
+        // Repeat the arrow in the long queue, once the full bay exists.
+        const arrows=[station];
+        if(palmPocket(station-dir*44,dir)===1)arrows.push(station-dir*40);
+        for(const mark of arrows)roadArrow(g,(s,d)=>{
+          const u=mark+dir*s;
+          return point(u,westSection(u)[2]+dir*(palmSection.edge(-.5)+d+(dir<0?westShift(u):0)),.05);
+        });
+      }
+      const inside=left?palmSection.edge(-1):palmSection.edge(0);
+      g.quad(white,p(-.36,inside),p(-.36,14),p(0,14),p(0,inside));
       for(let k=-15;k<=15;k++) g.quad(white,p(1,k),p(1,k+.46),p(3.75,k+.46),p(3.75,k));
       if(name==="16th" && dir===1) {
         const outside=westHalfWidth+palmSection.laneWidth;
@@ -163,6 +188,7 @@ function markings(g:Brush) {
 // Test complete bays on the installed eight-metre parking grid.
 export function palmParkingBays() {
   const reserved:[number,number][]=[
+    ...palmExits.filter(e=>e.side===-1).map(reserveExit),
     ...junctions.map(({x,half}):[number,number]=>[x-half-8,x+half+8]),
     ...[...palmStops.bus.west,...palmStops.loading.west].map(({x}):[number,number]=>[x-11,x+11]),
   ];
@@ -257,16 +283,29 @@ function sideFixtures(g:Brush,j:typeof junctions[number],d:-1|1,stop:boolean,tex
     // traffic timer or right-of-way authority over the native world.
     const h=ground+6.95,center=x+d*(width*.48);
     g.post(8,u,ground-.15,z,.12,7.31);
+    g.mastLight(u,ground+7.16,z,-d,0,ground);
     g.box(8,(x+u)/2,h,z,Math.abs(x-u),.16,.16);
     g.box(16,center,h-1.52,z,.76,1.55,.12);
     g.box(15,center,h-1.48,z+d*.18,.68,1.47,.26);
     for(let k=0;k<3;k++) {
       const level=h-1.23+.46*k;
+      g.visor(center,level,z+d*.32,0,d);
       const p=(i:number)=>[center+.16*Math.cos(i*Math.PI/6),level+.16*Math.sin(i*Math.PI/6),z+d*.32];
-      for(let i=0;i<12;i++) g.tri(k===2?22:20,[center,level,z+d*.32],p(i),p(i+1));
+      for(let i=0;i<12;i++) g.tri(k===2?signalLayers.red:20,[center,level,z+d*.32],p(i),p(i+1));
     }
     g.sign({kind:"street",position:[center,h+.44,z+d*.09],yaw,width:3.25,height:.84,text:"PALM AVE"});
   }
+}
+
+// At a divided approach the inner head hangs from the median, the
+// outer head from the sidewalk. Each arm rises and levels at its signal.
+function sweptSignal(g:Brush,x:number,y:number,start:number,end:number) {
+  const ring=(i:number,k:number)=>{
+    const t=i/14,a=k*Math.PI/4,r=.104-.05*t;
+    return [x+r*Math.cos(a),y+7.48-2.05*(1-t)**2+r*Math.sin(a),start+(end-start)*t];
+  };
+  for(let i=0;i<14;i++)for(let j=0;j<8;j++)
+    g.quad(8,ring(i,j),ring(i+1,j),ring(i+1,j+1),ring(i,j+1));
 }
 
 function streetLife(g:Brush) {
@@ -282,19 +321,34 @@ function streetLife(g:Brush) {
       if(rule!=="signal") continue;
       const d=side===1 ? -1 : 1;
       if(name==="Saturn" && d<0) continue;
-      const u=x+d*(half+3.25),r=westSection(u),z=edge(r,d)+d*.85;
-      g.post(8,u,y-.5,z,.14,8.12);
-      g.box(8,u,y+7.4,(z+r[2])/2,.18,.18,Math.abs(z-r[2]));
-      for(const lane of [5.1,12.15]) {
+      const divided=name==="16th" && d<0;
+      const u=x+d*(half+(divided?10:3.25)),r=westSection(u),z=edge(r,d)+d*.85;
+      const pole=(palmDivider(u,r[2],-1)+palmDivider(u,r[2],1))/2;
+      if(divided) {
+        const floor=at(r,pole,.14)[1];
+        g.post(8,u,floor-.04,pole,.124,y+7.66-floor);
+        g.mastLight(u,y+7.62,pole,0,-1,floor,true);
+        g.post(8,u,y-.5,z,.14,6.15);
+        sweptSignal(g,u,y,pole,r[2]-7.3);
+        sweptSignal(g,u,y,z,r[2]-12.15);
+      } else {
+        g.post(8,u,y-.5,z,.14,8.12);
+        g.mastLight(u,y+7.62,z,0,-d,at(r,z,0)[1]);
+        g.box(8,u,y+7.4,(z+r[2])/2,.18,.18,Math.abs(z-r[2]));
+      }
+      for(const lane of divided?[7.3,12.15]:[5.1,12.15]) {
         const center=r[2]+d*lane;
+        g.box(8,u,y+7.26,center,.09,.23,.1);
         g.box(16,u,y+5.75,center,.15,1.57,.72);
         g.box(15,u-d*.14,y+5.79,center,.23,1.49,.64);
         for(let k=0;k<3;k++) {
           const h=y+6.06+.46*k,at=(t:number)=>[u-d*.27,h+.161*Math.cos(t),center+.161*Math.sin(t)];
-          for(let j=0;j<10;j++) g.tri(k?20:18,[u-d*.27,h,center],at(j*.62832),at((j+1)*.62832));
+          g.visor(u-d*.27,h,center,-d,0);
+          for(let j=0;j<10;j++) g.tri(k?20:signalLayers.green,[u-d*.27,h,center],at(j*.62832),at((j+1)*.62832));
         }
       }
-      guide(g,u,y+7.55,r[2]+d*8.4,d,7.5,text,0);
+      if(divided)guide(g,u+.04,y+4.4,pole,d,3.3,text,0);
+      else guide(g,u,y+7.55,r[2]+d*8.4,d,7.5,text,0);
     }
   }
   const sign=westSection(4357);
@@ -306,16 +360,25 @@ function streetLife(g:Brush) {
   for(let x=4230,i=0;x<6486;x+=21,i++) {
     const d=i%2?1:-1;
     if(junctions.some(j=>Math.abs(j.x-x)<j.half+7) || (d>0 && x<4328)) continue;
+    const clear=(u:number,pad:number)=>!palmExits.some(e=>{
+      const [lo,hi]=reserveExit(e);
+      return d===e.side && u>=lo-pad && u<=hi+pad;
+    });
     const r=westSection(x),z=edge(r,d),h=at(r,z)[1];
-    if(Math.abs(x-4357)>3 && !stops.some(stop=>d===stop.direction && Math.abs(x-stop.x-4*d)<3))
+    if(clear(x,.4) && Math.abs(x-4357)>3 && !stops.some(stop=>d===stop.direction && Math.abs(x-stop.x-4*d)<3))
       g.lamp(x,h+.085,z+.64*d,0,-d);
     const wet=x>5510 && x<5890;
-    if(!wet) garden.palm([x,h-.26,z+d*4.9],5.9+garden.random()*3.9);
+    if(!wet && clear(x,1)) garden.palm([x,h-.26,z+d*4.9],5.9+garden.random()*3.9);
     for(const u of [-2,1.9,4]) {
       const p:[number,number,number]=[x+u,h-.31,z+d*(3.8+garden.random()*2.45)];
       if(x===4881 && u===4) p[2]+=.32; // Clear the 11th Street landing.
-      if(wet || u===4) garden.agave(p,.72+garden.random()*.51);
-      else garden.bush(p,.62+garden.random()*.55,i%3===1);
+      if(wet || u===4) {
+        const size=.72+garden.random()*.51;
+        if(clear(x+u,1.4))garden.agave(p,size);
+      } else {
+        const size=.62+garden.random()*.55;
+        if(clear(x+u,1.4))garden.bush(p,size,i%3===1);
+      }
     }
   }
   return garden.finish();

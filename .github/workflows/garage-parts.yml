@@ -5,6 +5,8 @@ on:
       - "frontend/scripts/garage-*.mjs"
       - "frontend/scripts/benchmark-*.mjs"
       - "frontend/scripts/audit-wheel-clearance.mjs"
+      - "frontend/scripts/audit-vehicle-browse-ui.mjs"
+      - "frontend/src/theme/vehicleStudio.css"
       - "frontend/scripts/pending-fleet.json"
       - "frontend/tests/fixtures/headlight-toggle.html"
       - "frontend/tests/normalized-fleet.test.mjs"
@@ -170,6 +172,18 @@ jobs:
           node scripts/benchmark-fitted-wheels.mjs --check | tee wheel-cost.txt
           npm install --prefix "$RUNNER_TEMP/fleet-bench" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
           PLAYWRIGHT_PATH="$RUNNER_TEMP/fleet-bench/node_modules/playwright-core" CHROME_BIN="$(which google-chrome)" node scripts/benchmark-headlights.mjs | tee headlight-cost.txt
+      - name: Check vehicle headers and customize navigation on desktop and touch screens
+        working-directory: frontend
+        run: |
+          PLAYWRIGHT_PATH="$RUNNER_TEMP/fleet-bench/node_modules/playwright-core" CHROMIUM_EXECUTABLE_PATH="$(which google-chrome)" \
+            node scripts/audit-vehicle-browse-ui.mjs --studio --images "$RUNNER_TEMP/vehicle-menu"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vehicle-menu
+          path: ${{ runner.temp }}/vehicle-menu
+          retention-days: 2
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: vehicle-benchmarks
@@ -206,7 +220,7 @@ jobs:
         run: |
           node --test --test-concurrency=1 tests/garage-parts.test.mjs tests/ae86-surfaces.test.mjs \
             tests/camaro-fenders.test.mjs tests/garage-panel*.test.mjs tests/garage-vehicle-paint.test.mjs \
-            tests/garage-wrap.test.mjs tests/garage-loadout.test.mjs tests/garage-style-ui.test.mjs \
+            tests/garage-wrap.test.mjs tests/garage-print-preview.test.mjs tests/garage-loadout.test.mjs tests/garage-style-ui.test.mjs \
             tests/garage-plates.test.mjs tests/garage-mirrors.test.mjs tests/garage-diagnostics.test.mjs \
             tests/vehicle-display-focus.test.mjs tests/garage-vehicle-lighting.test.mjs tests/physical-controls.test.mjs \
             tests/garage-swap-audit.test.mjs tests/garage-cargo.test.mjs tests/hero-autosave.test.mjs

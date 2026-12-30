@@ -144,11 +144,16 @@ test('BRZ Coast body kits preview, inspect, save and restore without selecting a
     for (const [id,label,color] of [['hood','Hood','Midnight'],['trunk','Trunk','Pearl white'],['parts','Wing','Torch red']]) {
       await click('[data-paint-target="'+id+'"]');
       await click('[aria-label="'+label+' color: '+color+'"]');
+      await click('[data-look-back]');
+      assert.equal(document.activeElement.dataset.look,id);
     }
     assert.deepEqual(draft(),{...wide,hoodColor:'#131820',trunkColor:'#f1f3f4',spoilerColor:'#c30d24'});
+    await click('[data-paint-target="parts"]');
     await click('[aria-label="Wing color: Match trunk"]');
     assert.equal(draft().spoilerColor,'factory');
     await click(discard);
+    assert.deepEqual(draft(),wide);
+    await click('[data-look-back]');
     await click('[data-look-back]');
     await click('[data-look="kits"]');
     await base('gt86');

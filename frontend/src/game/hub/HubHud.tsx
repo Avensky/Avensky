@@ -193,8 +193,9 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
     {!touch && <div className="hub-foot-help" aria-label="On-foot controls">
       <span><ControlGlyph controller="LS" keyboard="W / S" />{climbing ? "Climb up / down" :
           device === "controller" ? "Move / turn" : "Forward / back"}</span>
-      {device !== "controller" && <span><ControlGlyph keyboard="A / D" />{climbing ? "Shimmy" : "Turn"}</span>}
-      <span><ControlGlyph controller="RS" />{device === "controller" ? "Look around" : "Drag to look around"}</span>
+      {device !== "controller" && <span><ControlGlyph keyboard="A / D" />{climbing ? "Shimmy" : "Strafe"}</span>}
+      {device === "controller" ? <span><ControlGlyph controller="RS" />Look around</span> :
+        !climbing && !vaulting && !locked && <span>Hold left mouse to turn</span>}
     </div>}
     <div className="hub-actions" ref={actions} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
       <div className="hub-comms-slot">

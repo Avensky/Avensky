@@ -1,5 +1,6 @@
 import { Color, Mesh, MeshStandardMaterial, type Object3D } from "three";
 import { isVehicleBodyMaterial } from "../../game/preview/garageVehiclePaint.ts";
+import { underCamaroCoat } from "../../game/preview/camaroPaint.ts";
 
 export const CARBON = "#292e34";
 const graphite = new Color(CARBON);
@@ -55,7 +56,8 @@ export function mountWeave(root: Object3D, model: string) {
       if (m instanceof MeshStandardMaterial && isVehicleBodyMaterial(m.name,model)) materials.add(m);
     }
   });
-  const release = Array.from(materials, m => installWeave(m,enabled));
+  const release = Array.from(materials, m => model === "camaro"
+    ? underCamaroCoat(m, () => installWeave(m,enabled)) : installWeave(m,enabled));
   return {
     update(style?: object) {
       enabled.value = Object.entries(style ?? {}).some(([k,v]) =>
