@@ -1,3 +1,4 @@
+import { faces } from "../../vehicles/tools/mirrorFits.ts";
 import { Color, DoubleSide, Mesh, MeshStandardMaterial, ShaderChunk, type BufferGeometry, type Material, type Object3D } from "three";
 
 // The probe contains only luminous fixtures against black. Fill the dark
@@ -14,43 +15,32 @@ const bayReflection = `
   float panel = smoothstep(.05, .24, post) * smoothstep(.18, .30, hit.y);
   float trim = 1.0 - smoothstep(.025, .10, abs(hit.y - 1.12));
   float band = smoothstep(1.4, 1.55, hit.y) * (1.0 - smoothstep(2.2, 2.4, hit.y));
-  vec3 bay = vec3(.06, .075, .09) + vec3(.12, .15, .18) * panel * (1.0 + 2.0 * band + 1.8 * trim);
-  vec3 concrete = vec3(.19, .18, .16) * (1.0 + clamp(ray.y, -.8, 0.0));
+  // Reflect the shutter ribs, lights and floor markings in world space.
+  // A low camera sees the overhead strips while a high camera sees the pad.
+  float rib = smoothstep(.78, .99, cos(hit.y * 28.)) * panel;
+  vec3 bay = vec3(.015, .020, .026) + vec3(.055, .082, .119) * panel * (1. + rib + 3.8 * band);
+  bay += vec3(.91,.57,.24) * trim * panel;
+  float ceiling = smoothstep(2.75, 3.7, hit.y);
+  vec2 roof = origin.xz + ray.xz * (4.5 - origin.y) / max(.02, ray.y);
+  vec2 fixture = abs(mod(roof + 1.5, 3.) - 1.5);
+  float tube = (1. - smoothstep(.07,.16, fixture.x)) * (1. - smoothstep(1.,1.15,fixture.y));
+  bay = mix(bay, vec3(.055,.070,.089) + tube * vec3(2.3,2.1,1.75), ceiling);
+  vec2 floorHit = origin.xz + ray.xz * origin.y / max(.02, -ray.y);
+  float line = 1. - smoothstep(.04, .12, abs(length(floorHit)-3.25));
+  vec3 concrete = vec3(.054,.064,.076) + vec3(.73,.50,.29) * line;
   radiance += mix(concrete, bay, smoothstep(-.08, .08, hit.y));
 `;
 
-function reflectBay(fragment: string, trim: boolean) {
+// Keep the room projection local to the garage. The moving car samples the
+// world's own environment, and the driver's camera feeds stay independent.
+export function reflectBay(fragment: string, mask: "" | "vGarageMirror" | "palomarFace" | "vMirrorPane") {
   return fragment.replace("#include <lights_fragment_maps>", `
     ${ShaderChunk.lights_fragment_maps}
-    #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
-      ${trim ? "if (vGarageMirror > 0.5)" : ""} { ${bayReflection} }
+    #if defined(RE_IndirectSpecular)
+      ${mask ? "if (" + mask + " > .99)" : ""} { ${bayReflection} }
     #endif
   `);
 }
-
-// Only dedicated glass primitives. The Camaro interior shares int1.001, and
-// one Supra bumper part actually uses mirror.001. Neither is a mirror face.
-type Face = [mesh: string, slot: string, vertices: number, indices: number];
-const faces = new Map<string, Face[]>([
-  ["brz", [
-    ["Mesh142_mirror_0", "mirror", 42, 42],
-    ["Mesh154_mirror_0", "mirror", 42, 42],
-    ["Mesh125_mirror_0", "mirror", 90, 90],
-  ]],
-  ["camaro", [
-    ["MIRROR_LEFT_GLASS", "int1.001", 144, 726],
-    ["MIRROR_RIGHT_GLASS", "int1.001", 50, 210],
-    ["REARVIEW_MIRROR", "int1.001", 100, 459],
-  ]],
-  ["ae86", [["Mirrors", "Mirror.002", 734, 1512]]],
-  ["mini", [["TRIM_GEO_9", "Mirror", 228, 228]]],
-  ["cx30", [["bottom001_7", "mirror", 114, 498], ["console_air_intake001_10", "mirror", 105, 495]]],
-  ["fortuner", [["BODYWORK_GEO_29", "fortuner_mirror", 152, 492], ["INTERIOR_GEO_30", "fortuner_mirror", 39, 138]]],
-  ["landcruiser", [["TRIM_GEO_10", "landcruiser_mirror", 96, 306]]],
-  ["enforcer", [["Mesh020_16", "mirror", 33, 81]]],
-  ["interceptor", [["Mesh083_17", "mirror", 44, 114]]],
-  ["supra-1998", [["int_2", "mirror.001", 166, 768]]],
-]);
 
 // One silver coating per owned preview. Three samples LiveGarage's existing
 // fixture probe as the camera moves. No mirror camera or screen texture.
@@ -67,7 +57,7 @@ export function prepareGarageMirrors(root: Object3D, model: string, materials: S
       mirror = new MeshStandardMaterial({
         name: slot, color: new Color(.72, .78, .84), metalness: .93, roughness: .06, side: DoubleSide,
       });
-      mirror.onBeforeCompile = shader => { shader.fragmentShader = reflectBay(shader.fragmentShader, false); };
+      mirror.onBeforeCompile = shader => { shader.fragmentShader = reflectBay(shader.fragmentShader, ""); };
       materials.add(mirror);
     }
     mesh.material = mirror;
@@ -111,7 +101,7 @@ export function prepareGarageMirrorTrim(geometry: BufferGeometry, model: string,
         }
       `);
     shader.fragmentShader = "varying float vGarageMirror;\n" +
-      reflectBay(shader.fragmentShader, true).replace("#include <lights_physical_fragment>", `
+      reflectBay(shader.fragmentShader, "vGarageMirror").replace("#include <lights_physical_fragment>", `
         if (vGarageMirror > 0.5) {
           diffuseColor.rgb = vec3(.72, .78, .84);
           metalnessFactor = .93;

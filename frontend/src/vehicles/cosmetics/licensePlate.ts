@@ -63,10 +63,10 @@ function faceGeometry(model: string, face: Face) {
   const geometry = new PlaneGeometry(width, height, 2 * half || 1);
   const vertices = geometry.attributes.position;
   for (let i = 0; i < vertices.count; i++) {
-    const dy = vertices.getY(i);
-    const dz = profile?.[Math.abs(i % (2 * half + 1) - half)] ?? 0;
+    const dx = side * vertices.getX(i), dy = vertices.getY(i);
+    const dz = (profile?.[Math.abs(i % (2 * half + 1) - half)] ?? 0) + dx * (face.lateralSlope ?? 0);
     // The rear faces -Z, so image right is model left.
-    vertices.setXYZ(i, (x + side * vertices.getX(i)) / 1000, (y + dy) / 1000, (z + slope * dy + dz) / 1000);
+    vertices.setXYZ(i, (x + dx) / 1000, (y + dy) / 1000, (z + slope * dy + dz) / 1000);
   }
   // Undo the three non-identity export transforms. The resulting face is
   // local to its original holder even under a hinged or zero-scale parent.

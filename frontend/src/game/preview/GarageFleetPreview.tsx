@@ -130,7 +130,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const lampMount = useRef<Group>(null);
   useLayoutEffect(() => {
     const mount = lampMount.current;
-    if (illustrated || (!road && vehicle.id !== patrolId) || !mount) return;
+    if (illustrated || (!road && !display.archiveSupra && vehicle.id !== patrolId) || !mount) return;
     const lights = prepareReviewLampDraw(vehicle.id, display.model);
     if (!lights) return;
     lights.update(VehicleFlags.HEADLIGHTS, 0);
@@ -276,7 +276,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
       {(road && road.kind!=="Motorcycle" || pickup && view==="Rims") && <pointLight position={lamp} intensity={view==="Engine"?8:view==="Rims"?rimPower:cabinPower(vehicle.id)} distance={2.4} color="#fff5ea"/>}
       <primitive object={display.model} />
       {!illustrated && inspecting && vehicle.id === busId && <BusCabin preview/>}
-      {!illustrated && (road || vehicle.id === patrolId) && <group ref={lampMount} visible={view === "Exterior"} />}
+      {!illustrated && (road || display.archiveSupra || vehicle.id === patrolId) && <group ref={lampMount} visible={view === "Exterior"} />}
       <VehicleDragVolume bounds={display.bounds}/>
     </group>
   </group>;

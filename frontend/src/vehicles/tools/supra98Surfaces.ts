@@ -1,0 +1,247 @@
+import {
+  DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial,
+  RepeatWrapping, Vector4, type BufferGeometry, type Object3D,
+} from "three";
+import { clearLamp, machineAlloy } from "./fleetFinish.ts";
+import { sharedFleetRoughness } from "./fleetMaterialLibrary.ts";
+
+// Both the garage and driving rig mount the light controller independently
+// of the material copies. The same car may be prepared in either order.
+type Circuit = { power: Vector4; fitted: boolean; overlay?: BufferGeometry };
+const circuits = new WeakMap<Object3D, Circuit>();
+function circuit(root: Object3D) {
+  let c = circuits.get(root);
+  if (!c) {
+    c = { power: new Vector4(0, 0, 0, 0), fitted: false };
+    circuits.set(root, c);
+  }
+  return c;
+}
+
+// When the original four lamp inserts are present use their physical bowls.
+// Keep the generic overlay for partial exports, including lamp diagnostics.
+export function bindSupra98Lights(root: Object3D, overlay: BufferGeometry) {
+  const c = circuit(root);
+  c.overlay = overlay;
+  if (c.fitted) overlay.setDrawRange(0, 0);
+  return {
+    power: c.power,
+    dispose() {
+      if (c.overlay !== overlay) return;
+      c.overlay = undefined;
+      c.power.set(0, 0, 0, 0);
+    },
+  };
+}
+
+// The 1998 export contains UVs but no images. Tile a small prismatic
+// reflector in metres. Never sample the nearly constant cover UVs.
+let prisms: DataTexture | undefined;
+function prismTile() {
+  if (prisms) return prisms;
+  const bytes = new Uint8Array(64 * 64 * 4);
+  for (let i = 0; i < 64 * 64; ++i) {
+    const u = (i % 64) * Math.PI / 8, v = (i >> 6) * Math.PI / 8;
+    const facet = Math.cos(u + v) * Math.cos(u - v);
+    const shade = 148 + 68 * facet + 37 * Math.cos(v);
+    bytes.set([shade, shade, shade, 255], 4 * i);
+  }
+  prisms = new DataTexture(bytes, 64, 64);
+  prisms.name = "A80 prismatic reflector";
+  prisms.wrapS = prisms.wrapT = RepeatWrapping;
+  prisms.magFilter = LinearFilter;
+  prisms.minFilter = LinearMipmapLinearFilter;
+  prisms.generateMipmaps = true;
+  prisms.needsUpdate = true;
+  return prisms;
+}
+
+// UV islands correspond to the exported optical dishes, rather than a
+// rectangle projected onto the outside lens. +X is the driver's left.
+const inserts = {
+  head: `
+    bool projector = st.x > .40 && st.x < .48 && st.y > .65 && st.y < .75;
+    bool high = st.x < .28 && st.y < .26;
+    bool bulb = st.x > .57 && st.x < .66 && st.y < .105;
+    bool ring = st.x > .81 && st.y < .45;
+    bool low = projector && p.z > 1.63;
+    if (projector || high || bulb) {
+      diffuseColor.rgb = (high || bulb ? vec3(.68,.73,.78) : vec3(.18,.26,.36)) * prism;
+      roughnessFactor = .16;
+      float r = length((st - (projector ? vec2(.44,.70) : vec2(.146,.135))) * (projector ? 27. : 8.));
+      bool on = (low && power.x > .5) || ((high || bulb) && power.x > 1.5);
+      if (on) totalEmissiveRadiance += vec3(1.,.95,.88) * (bulb ? 5. : (1.2 + 4. * exp(-4. * r*r)) * prism);
+    } else {
+      diffuseColor.rgb = ring ? vec3(.51,.56,.61) : vec3(.036,.043,.052);
+      roughnessFactor = ring ? .22 : .38;
+    }`,
+  tail: `
+    bool amber = st.y > .78 && st.x < .21;
+    bool clearCell = st.y > .78 && st.x > .79;
+    bool stop = st.x > .61 && st.y < .20 && abs(p.x - .00683) > .24;
+    vec3 red = vec3(.63,.003,.007);
+    vec3 pigment = amber ? vec3(1.,.225,.006) : (clearCell ? vec3(.66,.75,.83) : red);
+    diffuseColor.rgb = amber || clearCell || stop ? pigment * prism : vec3(.015,.017,.021);
+    float strength = amber && flash ? 2.6 : (stop ? (power.y > .5 ? 2.25 : (power.x > .5 ? .60 : 0.)) : 0.);
+    totalEmissiveRadiance += pigment * prism * strength;`,
+  signal: `
+    vec3 amber = vec3(1.,.205,.002);
+    diffuseColor.rgb = amber * prism;
+    totalEmissiveRadiance += amber * prism * (flash ? 2.4 : (power.x > .5 ? .32 : .05));`,
+  marker: `
+    diffuseColor.rgb = vec3(.37,.002,.006) * prism;
+    totalEmissiveRadiance += diffuseColor.rgb * (power.x > .5 ? 1.05 : .06);`,
+  stop: `
+    diffuseColor.rgb = vec3(.62,.003,.007) * prism;
+    totalEmissiveRadiance += diffuseColor.rgb * (power.y > .5 ? 2.25 : .04);`,
+};
+
+const wheelAxis = `
+  vec2 hub = p.yz - vec2(.23123, p.z > 0. ? 1.0936 : -.9558);
+  float radial = length(hub);
+  float face = abs(p.x-.008) - .596;`;
+
+const finishes = {
+  ...inserts,
+  rubber: wheelAxis + `
+    // Four circumferential water channels and swept cuts on the tread.
+    // Fade the fine cuts out at distance to avoid wheel shimmer.
+    float width = abs(face);
+    float track = abs(width - .037);
+    float groove = 1. - smoothstep(.002,.004 + fwidth(width), abs(track-.018));
+    float angle = atan(hub.x, hub.y);
+    float phase = angle*48. + width*78.;
+    float slit = smoothstep(.80,.97,cos(phase)) * smoothstep(.025,.076,width);
+    float wall = smoothstep(.078,.094,width);
+    float rings = cos(radial*1850.) * (1.-smoothstep(.001,.003,fwidth(radial)));
+    float fade = 1.-smoothstep(.55,2.8,fwidth(phase));
+    diffuseColor.rgb *= mix(1.12-.83*max(groove,slit*fade),.82+.10*rings,wall);
+    roughnessFactor = mix(.84+.09*groove,.71+.035*rings,wall);`,
+  rim: wheelAxis + `
+    float lip = smoothstep(.170,.184,radial);
+    float brushed = cos(radial*2850.) * (1.-smoothstep(.0006,.002,fwidth(radial)));
+    float front = smoothstep(.053,.090,face);
+    diffuseColor.rgb *= (.24+.76*front) * (1.+.1*brushed+.28*lip);
+    roughnessFactor = mix(.41,.26,front) + .035*brushed;
+    totalEmissiveRadiance += diffuseColor.rgb * (.06+.13*lip);`,
+  exhaust: `
+    // The rolled lip and bore share a UV strip. Use the opening's
+    // radius to keep the finish fixed as the viewer orbits.
+    float radius = length(p.xy - vec2(.437,.225));
+    bool shell = st.x > .835 || (st.x > .8 && p.z < -1.699 && radius > .029);
+    bool bore = !shell && (st.x > .8 || radius < .039);
+    float tool = cos(p.z*2300.) * (1.-smoothstep(.0008,.003,fwidth(p.z)));
+    diffuseColor.rgb = bore ? vec3(.007,.006,.006) : (shell ? vec3(.61,.64,.68) : vec3(.19,.21,.23)) * (1.+.08*tool);
+    metalnessFactor = bore ? .13 : .84;
+    roughnessFactor = bore ? .86 : (shell ? .24 : .42);`,
+};
+type Finish = keyof typeof finishes | "cover" | "trim" | "lug" | "rotor";
+const light = "Toyota_Supra_Light_2", glass = "wigeon_glass";
+const parts = new Map<string, [string, number, number, Finish]>([
+  ["head_light001", ["plastic", 249, 717, "trim"]],
+  ["tail_lights0001", ["plastic", 432, 1170, "trim"]],
+  ["head_light001_1", [light, 2172, 7470, "head"]],
+  ["tail_lights0001_2", [light, 3214, 6366, "tail"]],
+  ["bumper_f0001_2", [light, 191, 330, "signal"]],
+  ["body002_2", [light, 90, 162, "marker"]],
+  ["boot_ok001_3", ["frontstpd1j.0", 26, 78, "stop"]],
+  ["tail_lights0001_1", [glass, 348, 1722, "cover"]],
+  ["bumper_f0001_1", [glass, 462, 1314, "cover"]],
+  ["body002_1", [glass, 381, 1206, "cover"]],
+  ["bumper_r0001_1", ["mirror.001", 824, 2514, "exhaust"]],
+]);
+for (const wheel of ["wheel004", "wheel005", "wheel006", "wheel007"]) {
+  parts.set(wheel, ["wheel.0", 1200, 4824, "rubber"]);
+  parts.set(wheel + "_1", ["wheel.1", 4671, 12354, "rim"]);
+  parts.set(wheel + "_2", ["wheel.2", 1100, 3660, "lug"]);
+  parts.set(wheel + "_3", ["wheel.3", 115, 315, "rotor"]);
+}
+
+function shade(m: MeshStandardMaterial, role: Finish, c: Circuit) {
+  if (role === "cover") {
+    clearLamp(m);
+    m.color.setHex(0x59616a);
+    m.opacity = .12;
+    return;
+  }
+  m.transparent = false;
+  m.depthWrite = true;
+  m.opacity = 1;
+  if (role === "trim") {
+    m.color.setHex(0x161a1d);
+    m.metalness = .08;
+    m.roughness = .54;
+    return;
+  }
+  if (role === "rubber") {
+    m.roughnessMap = sharedFleetRoughness("rubber-micrograin");
+    m.color.setHex(0x272a2e);
+    m.metalness = 0;
+  } else if (role === "exhaust" || role === "rim" || role === "rotor" || role === "lug") {
+    m.roughnessMap = sharedFleetRoughness("brushed-alloy");
+    m.color.setHex(role === "rotor" ? 0x727982 : role === "lug" ? 0x525e69 : 0xa9b3bf);
+    m.roughness = role === "rotor" ? .46 : .31;
+    m.metalness = .80;
+    if (role === "lug" || role === "rotor") return machineAlloy(m);
+  } else {
+    m.map = prismTile();
+    m.roughness = .26;
+    m.metalness = role === "head" ? .79 : .26;
+    m.userData.opticalInsert = true;
+  }
+  const key = m.customProgramCacheKey();
+  m.customProgramCacheKey = () => key + "|a80-" + role;
+  m.onBeforeCompile = shader => {
+    shader.vertexShader = "varying vec3 a80Pos; varying vec2 a80UV;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>", "#include <begin_vertex>\n a80Pos = position; a80UV = uv;");
+    shader.uniforms.a80Power = { value: c.power };
+    if (role in inserts) shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", "");
+    shader.fragmentShader = "varying vec3 a80Pos; varying vec2 a80UV; uniform vec4 a80Power;\n" +
+      shader.fragmentShader.replace("#include <lights_physical_fragment>", `
+        {
+          vec3 p = a80Pos;
+          vec2 st = a80UV;
+          #ifdef USE_MAP
+            vec4 power = a80Power;
+            bool flash = (p.x > 0. ? power.z : power.w) > 1.5;
+            vec2 faceUV = vec2(abs(p.x) > .60 ? p.z : p.x, p.y);
+            float prism = .31 + .99*texture2D(map, faceUV*37.).r;
+          #endif
+          ${finishes[role]}
+        }
+        #include <lights_physical_fragment>`);
+  };
+}
+
+export function fitSupra98Surfaces(...roots: Object3D[]) {
+  if (!roots.length) return;
+  const c = circuit(roots[0]);
+  const originals = new Map<Mesh, MeshStandardMaterial>();
+  const copies = new Map<Finish, MeshStandardMaterial>();
+  for (const root of roots) root.traverse(mesh => {
+    if (!(mesh instanceof Mesh) || originals.has(mesh)) return;
+    const part = parts.get(mesh.name), source = mesh.material;
+    if (!part || !(source instanceof MeshStandardMaterial) || source.name !== part[0] ||
+        source.map || source.vertexColors || source.normalMap || source.alphaMap || source.alphaTest ||
+        mesh.geometry.attributes.position?.count !== part[1] || mesh.geometry.index?.count !== part[2] ||
+        mesh.geometry.attributes.uv?.count !== part[1]) return;
+    const role = part[3];
+    if (!copies.has(role)) {
+      const copy = source.clone();
+      shade(copy, role, c);
+      copies.set(role, copy);
+    }
+    originals.set(mesh, source);
+    mesh.material = copies.get(role)!;
+  });
+  c.fitted = copies.has("head") && copies.has("tail") && copies.has("signal") && copies.has("stop");
+  if (c.fitted) c.overlay?.setDrawRange(0, 0);
+  return () => {
+    c.fitted = false;
+    c.overlay?.setDrawRange(0, Infinity);
+    for (const [mesh, material] of originals) mesh.material = material;
+    for (const m of copies.values()) m.dispose();
+    originals.clear();
+    copies.clear();
+  };
+}

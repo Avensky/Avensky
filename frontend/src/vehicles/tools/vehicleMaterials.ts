@@ -1,3 +1,6 @@
+import { fitVehicleMirrors } from "./vehicleMirrors.ts";
+import { fitAdventureSurfaces } from "./adventureSurfaces.ts";
+import { fitSupra98Surfaces } from "./supra98Surfaces.ts";
 import { cleanRoadMarks } from "./roadIdentity.ts";
 import { separateOpticalGlass } from "./sportsOptics.ts";
 import { finishReflection, reflectionRole } from "./fleetReflections.ts";
@@ -220,7 +223,19 @@ export function prepareVehicleVisual(scene: Group, model: string) {
   const releaseMarks = cleanRoadMarks(root, model);
   const releaseMarussia=fitMarussiaSurfaces(model,root);
   const releaseLenses=prepareLampLenses(root, model);
-  return { root, materials, glassMaterials, dispose: () => { releaseLenses(); releaseMarussia?.(); releaseMarks?.(); releaseWells?.(); for (const material of materials) material.dispose(); } };
+  const releaseSupra = model === "supra-1998" ? fitSupra98Surfaces(root) : undefined;
+  const releaseAdventure = fitAdventureSurfaces(model, root);
+  const releaseMirrors = fitVehicleMirrors(root, model);
+  return { root, materials, glassMaterials, dispose: () => {
+    releaseMirrors?.();
+    releaseAdventure?.();
+    releaseSupra?.();
+    releaseLenses();
+    releaseMarussia?.();
+    releaseMarks?.();
+    releaseWells?.();
+    for (const material of materials) material.dispose();
+  } };
 }
 
 const interiorTint = new Color(0xffffff);

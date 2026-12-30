@@ -1,3 +1,4 @@
+import { fitVehicleMirrors } from "../tools/vehicleMirrors";
 import { usePlayerPlate } from "./usePlayerPlate";
 import { displayPlate } from "./plateStyle";
 import {useWindowTint} from "./useWindowTint";
@@ -165,12 +166,14 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
   const plate = mountLicensePlate(root, model, displayPlate(appearance, registration));
   updatePlateLights(plate, entityId);
   const cabin=owner ? prepareCabinTrim(root,model) : undefined;
+  const releaseMirrors = fitVehicleMirrors(root, model);
   if(cabin){
     cabin.apply(profile);
     cabin.tick(clock.elapsedTime,size.width<1000,camera);
     useCabinControls.setState({driver:owner,steering:cabin.steering,sides:cabin.sides});
   }
   applied.current={cabin,tone,root,visual,model,owner,entityId,simplifyTransmission,appearance,registration,plate,restore:()=>{
+   releaseMirrors?.();
    if(cabin){
     cabin.dispose();
     if(useCabinControls.getState().sides===cabin.sides)useCabinControls.setState({driver:undefined,steering:false,sides:[]});

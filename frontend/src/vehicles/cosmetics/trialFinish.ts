@@ -34,7 +34,7 @@ export function applyTrialPaint(root:Object3D,id:string,style:TrialStyle) {
   root.traverse(mesh=>{
     if (!(mesh instanceof Mesh)) return;
     const source=mesh.material;
-    if (!(source instanceof MeshStandardMaterial) || !match.test(source.name)) return;
+    if (!(source instanceof MeshStandardMaterial) || source.userData.mirrorFace || !match.test(source.name)) return;
     let coat=copies.get(source);
     if (!coat) {
       coat=source.clone();

@@ -1,3 +1,4 @@
+import { reflectBay } from "./garageMirrors.ts";
 import { Mesh, MeshStandardMaterial, ShaderChunk, type Object3D } from "three";
 
 // Three's default path unrolls the BRDF once per point light, even where
@@ -26,7 +27,7 @@ const subjectLighting = `#include <lights_fragment_maps>
   #endif`;
 // Broad showroom bounce for dark hulls and metal panels. Use the existing
 // material light pass so the garage, glass and floor need no extra lights.
-const vehicleLighting = `#include <lights_fragment_maps>
+const vehicleBounce = `
   #if defined( USE_ENVMAP ) && defined( RE_IndirectDiffuse )
     vec3 vehicleNormal = inverseTransformDirection( geometryNormal, viewMatrix );
     float skylight = smoothstep( -0.8, 1.0, vehicleNormal.y );
@@ -58,7 +59,9 @@ export function prepareGaragePointLights(room: Object3D, mode: "room" | "subject
     prepared.add(material);
     const prepare = material.onBeforeCompile;
     const programKey = material.customProgramCacheKey;
-    const key = material.customProgramCacheKey();
+    const mark = material.userData.mirrorMask;
+    const mirror = material.userData.mirrorFace ? "" : mark === "palomarFace" || mark === "vMirrorPane" ? mark : undefined;
+    const key = material.customProgramCacheKey() + (mirror === undefined ? "" : "|bay-glass-" + mirror);
     material.onBeforeCompile = function (shader, renderer) {
       prepare.call(this, shader, renderer);
       shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_begin>", garageLighting);
@@ -71,7 +74,13 @@ export function prepareGaragePointLights(room: Object3D, mode: "room" | "subject
           if (rigCoverage < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) > rigCoverage) discard;
         `);
       }
-      if (mode === "vehicle") shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_maps>", vehicleLighting);
+      if (mode === "vehicle" && mirror !== "") {
+        const bounce = mirror ? `if (${mirror} <= .99) {
+${vehicleBounce}
+}` : vehicleBounce;
+        shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\n" + bounce);
+      }
+      if (mirror !== undefined) shader.fragmentShader = reflectBay(shader.fragmentShader, mirror);
       if (mode === "subject") shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_maps>", subjectLighting);
     };
     material.customProgramCacheKey = () => key + "|garage-point-lights-" + mode + (coverage ? "-handoff" : "");

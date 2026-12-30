@@ -28,7 +28,7 @@ export function sierraPaint(mesh: Mesh, coat: MeshStandardMaterial) {
   const p = g.getAttribute("position"), uv = g.getAttribute("uv"), index = g.index;
   if (!(source instanceof MeshStandardMaterial) || source.name !== "Material.001" || !source.map ||
       g.groups.length || p?.count !== (shell ? 11449 : 796) || uv?.count !== p.count ||
-      !index || index.count !== (shell ? 48504 : 3633)) return;
+      !index || (shell ? index.count !== 48504 && index.count !== 47460 : index.count !== 3633)) return;
   const interior = new Uint8Array(p.count);
   let vertices = 0;
   for (let i = 0; i < p.count; i++) {
