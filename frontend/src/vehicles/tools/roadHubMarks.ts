@@ -1,53 +1,58 @@
-import { Color, Mesh, MeshStandardMaterial, type BufferGeometry, type Object3D } from "three";
+import { Color, Mesh, MeshStandardMaterial, Triangle, Vector3, type BufferGeometry, type Object3D } from "three";
 import { FLEET_SURFACES } from "./fleetMaterialLibrary.ts";
 
-// A91 CF uses one color and normal atlas for the whole rim. The center
-// disc is a separate UV island on all four wheels, including the shared rear pair.
-const cap = { left: .854, right: .915, top: .704, bottom: .765 };
+const suffix = "|a91-cap-disc-v2";
 const finish = FLEET_SURFACES["rim-painted"];
 const color = new Color(finish.color).toArray().join(", ");
 
+// The painted disc uses the first 14 triangles. The small UV island at
+// (.885, .734) belongs to the surrounding bezel, which stays polished.
 function isolatedCap(g: BufferGeometry) {
   const p = g.getAttribute("position"), uv = g.getAttribute("uv"), index = g.index;
   if (!index || g.groups.length || !p || p.itemSize !== 3 || uv?.count !== p.count || uv.itemSize !== 2) return false;
-  const first = p.count === 5336 ? 845 : p.count === 5334 ? 843 : p.count === 5414 ? 4937 : -1;
-  const rear = p.count === 5414, start = rear ? 25017 : 2301;
-  if (first === -1 || index.count !== (rear ? 26790 : 26580)) return false;
-  for (let i = first; i < first + 76; i++) {
-    const u = uv.getX(i), v = uv.getY(i), radius = Math.hypot(p.getY(i), p.getZ(i));
-    if (!(p.getX(i) > .0946 && p.getX(i) < .0969 && radius > .0188 && radius < .0262 &&
-        u > cap.left && u < cap.right && v > cap.top && v < cap.bottom)) return false;
+  const count = p.count === 5336 ? 18 : p.count === 5334 || p.count === 5414 ? 16 : 0;
+  if (!count || index.count !== (p.count === 5414 ? 26790 : 26580)) return false;
+  // Only the left front has a split seam. On the other rims vertices
+  // 16 and 17 are behind the cap, on the mounting plate.
+  for (let i = 0; i < 18; i++) {
+    if (i >= count) {
+      if (!(p.getX(i) < .08)) return false;
+    } else {
+      const radius = Math.hypot(p.getY(i), p.getZ(i));
+      if (!(Math.abs(p.getX(i) - .096808) < .00001 && radius > .0188 && radius < .0237)) return false;
+    }
   }
-  // Reject a changed layout even if only the middle of a spoke triangle
-  // crosses the box. The two front exports have different vertex numbering.
-  for (let i = 0; i < index.count; i += 3) {
-    const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
-    if (i >= start && i < start + 106 * 3) {
-      if (Math.min(a,b,c) < first || Math.max(a,b,c) >= first + 76) return false;
-    } else if (Math.min(uv.getX(a),uv.getX(b),uv.getX(c)) < cap.right &&
-        Math.max(uv.getX(a),uv.getX(b),uv.getX(c)) > cap.left &&
-        Math.min(uv.getY(a),uv.getY(b),uv.getY(c)) < cap.bottom &&
-        Math.max(uv.getY(a),uv.getY(b),uv.getY(c)) > cap.top) return false;
+  for (let i = 0; i < index.count; i++) {
+    if ((index.getX(i) < count) !== (i < 42)) return false;
   }
-  return true;
+  // The measured center ray hits triangle 7. Verify both the physical
+  // center and its printed texel rather than relying on disc size alone.
+  const a = index.getX(21), b = index.getX(22), c = index.getX(23);
+  const face = new Triangle().setFromAttributeAndIndices(p, a, b, c);
+  const weights = face.getBarycoord(new Vector3(.096808, 0, 0), new Vector3());
+  if (!weights || Math.min(weights.x, weights.y, weights.z) < 0) return false;
+  const u = weights.x * uv.getX(a) + weights.y * uv.getX(b) + weights.z * uv.getX(c);
+  const v = weights.x * uv.getY(a) + weights.y * uv.getY(b) + weights.z * uv.getY(c);
+  return Math.abs(u - .499155) < .0001 && Math.abs(v - .385002) < .0001;
 }
 
 function plainCap(source: MeshStandardMaterial) {
   const copy = source.clone(), key = source.customProgramCacheKey();
-  copy.customProgramCacheKey = () => key + "|a91-plain-cap";
+  copy.customProgramCacheKey = () => key + suffix;
   copy.onBeforeCompile = function (shader, renderer) {
     source.onBeforeCompile.call(this, shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_maps>", `
+    shader.vertexShader = "varying float a91Disc;\n" + shader.vertexShader.replace("#include <begin_vertex>", `
+      #include <begin_vertex>
+      a91Disc = (gl_VertexID < 18 && position.x > .0967) ? 1. : 0.;
+    `);
+    shader.fragmentShader = "varying float a91Disc;\n" + shader.fragmentShader.replace("#include <normal_fragment_maps>", `
       #include <normal_fragment_maps>
-      #ifdef USE_MAP
-        if (vMapUv.x > ${cap.left} && vMapUv.x < ${cap.right} &&
-            vMapUv.y > ${cap.top} && vMapUv.y < ${cap.bottom}) {
-          diffuseColor = vec4(${color}, opacity);
-          normal = nonPerturbedNormal;
-          roughnessFactor = ${finish.roughness};
-          metalnessFactor = ${finish.metalness};
-        }
-      #endif
+      if (a91Disc > .5) {
+        diffuseColor = vec4(${color}, opacity);
+        normal = nonPerturbedNormal;
+        roughnessFactor = ${finish.roughness};
+        metalnessFactor = ${finish.metalness};
+      }
     `);
   };
   return copy;
@@ -63,7 +68,7 @@ export function cleanRoadHubMarks(id: string, root: Object3D) {
     if (source.name !== "rims:_TNRRims_142A18WaTNR_Rim142A_Material1" ||
         !map || map.channel !== 0 || map.offset.lengthSq() || map.repeat.x !== 1 || map.repeat.y !== 1 ||
         map.rotation || !map.matrixAutoUpdate || source.emissiveMap || source.alphaMap || source.alphaTest ||
-        source.customProgramCacheKey().endsWith("|a91-plain-cap") || !isolatedCap(mesh.geometry)) return;
+        source.customProgramCacheKey().endsWith(suffix) || !isolatedCap(mesh.geometry)) return;
     const copy = copies.get(source) ?? plainCap(source);
     copies.set(source, copy);
     originals.set(mesh, source);

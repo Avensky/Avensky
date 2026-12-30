@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Texture } from "three";
 import { cleanGranviaMarks } from "../src/vehicles/tools/granviaMarks.ts";
+import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
 
 const id = "review-granvia-hybrid";
 function draw(root, name, material, vertices, indices, first = [0, 0, 0]) {
@@ -55,12 +56,60 @@ test("both Hybrid door badges and the supported rear lettering leave the paint, 
     draw(root, "HBX_35", "chrome", 1381, 3270, [258.486298,107.607925,14.123169]),
     draw(root, "HBX_36", "chrome", 1080, 3618, [258.809113,116.705429,-4.565308]),
     draw(root, "HBX_38", "chrome", 1181, 2358, [251.325836,66.127136,-63.516998]),
-    draw(root, "HBX_39", "Blue_Metal", 118, 240, [249.821503,66.151505,-67.944366])];
+    draw(root, "HBX_39", "Blue_Metal", 118, 240, [249.821503,66.151505,-67.944366]),
+    draw(root, "HBX_40", "chrome", 1494, 2892, [250.604034,65.520370,65.966125])];
   const undo = cleanGranviaMarks(id, root);
   for (const m of remove) assert.equal(m.visible, false, m.name);
   for (const m of keep) assert.ok(m.visible && m.material.visible);
   undo();
   for (const m of remove) assert.ok(m.visible);
+});
+
+function grille() {
+  const root = new Group();
+  const mark = draw(root, "BODY_42", "chrome", 996, 3516, [-254.860107,88.25145,.91745]);
+  const print = draw(root, "BODY_43", "ELogo", 46, 132);
+  const rim = draw(root, "BODY_83", "Black_SH", 262, 720, [-253.945984,89.659424,7.511047]);
+  const shared = new MeshStandardMaterial({ name: "glass_light", transparent: true, opacity: .467 });
+  const lens = draw(root, "BODY_84", shared, 303, 918, [-253.982468,92.292618,1.639084]);
+  lens.geometry.attributes.position.setXYZ(302,-254.148941,89.648895,-7.169495);
+  const lamp = draw(root, "lamp", shared, 2238, 3);
+  return { root, mark, print, rim, lens, lamp, shared };
+}
+
+test("the existing Granvia nose lens closes the grille while shared light glass stays transparent", () => {
+  const { root, mark, print, rim, lens, lamp, shared } = grille();
+  const shape = lens.geometry;
+  const restore = prepareTrialSurfaces(id, root);
+  assert.equal(print.material.visible, false);
+  assert.ok(!mark.visible && rim.visible && lens.visible);
+  assert.equal(lens.geometry, shape);
+  assert.ok(!lens.material.transparent && lens.material.depthWrite && lens.material.opacity === 1);
+  assert.equal(lamp.material, shared);
+  assert.ok(shared.transparent && shared.opacity === .467);
+  assert.equal(cleanGranviaMarks(id, root), undefined);
+  let disposed = 0;
+  lens.material.addEventListener("dispose", () => disposed++);
+  restore();
+  restore();
+  assert.equal(disposed, 1);
+  assert.ok(mark.visible && print.material.visible);
+  assert.equal(lens.material, shared);
+});
+
+test("unrecognized nose geometry or a missing grille surround prevents an open recess", () => {
+  for (const change of [
+    x => x.rim.removeFromParent(),
+    x => x.lens.geometry.attributes.position.setZ(302, 0),
+    x => x.lens.geometry.setIndex(null),
+    x => { x.lens.material.map = new Texture(); },
+    x => { x.mark.material.name = "alternate"; },
+  ]) {
+    const x = grille();
+    change(x);
+    assert.equal(cleanGranviaMarks(id, x.root), undefined);
+    assert.ok(x.mark.visible && x.lens.material === x.shared);
+  }
 });
 
 test("both parts of a label stay when its backing, position, material or index layout has changed", () => {

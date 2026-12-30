@@ -61,12 +61,20 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
   try {
     if (pickup || trophy || row.id==="review-tacoma-trd-pro-2024")
       checkPickupTrim(root,trophy || row.id==="review-tacoma-baja-sprint");
+    if (row.id==="review-granvia-hybrid") {
+      const grille=root.getObjectByName("BODY_84");
+      if (!(grille instanceof Mesh) || !grille.visible || grille.material.name!=="Granvia grille insert" ||
+          grille.material.transparent || ["BODY_42","HBX_40"].some(name=>root.getObjectByName(name)?.visible!==false))
+        throw Error("Granvia grille or hatch mismatch");
+    }
     checkTruenoCabin(root,row.id);
     const original=new Map<Mesh,Mesh["material"]>();
-    let windows=0, opticalCovers=0, flake=0, roof=0;
+    let windows=0, opticalCovers=0, flake=0, roof=0, plainCenters=0;
     root.traverse(mesh=>{
       if(!(mesh instanceof Mesh))return;
       original.set(mesh,mesh.material);
+      if (row.id==="review-gr-supra-a91-cf" && mesh.visible && mesh.material instanceof MeshStandardMaterial &&
+          mesh.material.customProgramCacheKey().endsWith("|a91-cap-disc-v2")) plainCenters++;
       for(const m of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
         if(row.id==="review-model-3-standard-source" && m.name==="AL_MATERIAL_00010"){
           if(!m.transparent || m.depthWrite || m.userData.cabinWindow)throw Error("Optical cover mismatch");
@@ -87,6 +95,7 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
       if(!lamps?.ok || lamps.headlights!==2488 || lamps.brakes!==1048)throw Error("No. 27 lamp mismatch");
     }
     if(!windows && row.kind!=="Motorcycle" && row.id!=="review-tacoma-baja")throw Error("Missing glazing");
+    if(row.id==="review-gr-supra-a91-cf" && plainCenters!==4)throw Error("A91 wheel center mismatch");
     if(row.id==="review-model-3-standard-source" && opticalCovers!==4)throw Error("Missing optical covers");
     let paintedParts=0;
     for(const finish of Object.keys(finishes) as (keyof typeof finishes)[]){
@@ -96,6 +105,7 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
         if(!changed.length)throw Error("No paintable panels");
         paintedParts=changed.length;
         if((pickup || trophy) && changed.length!==15)throw Error("Pickup paint coverage");
+        if(row.id==="review-wrx-sti-spec-c" && changed.length!==13)throw Error("Spec C paint coverage");
         if(row.id==="review-model-3-standard-source" && (changed.length!==9 ||
           changed.some(([m])=>Array.isArray(m.material) || m.material.vertexColors)))throw Error("Model 3 shell coverage");
       } finally { reset(); }
