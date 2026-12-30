@@ -384,6 +384,24 @@ Run `node --test frontend/tests/regional-palm-streetlights.test.mjs`.
 
 ### Streets & blocks
 
+Open **Build → Streets & blocks → Describe a street**, enter a short
+description and select **Apply description**. Review the resulting settings
+and use **Preview on plan** before placing. Try any of these.
+
+- `3 lanes each way, 2 blocks, 115 m, signals, bike lanes, parallel parking left, no parking right, driveway right 6.5 m block 2 offset -8 m`
+- `2 eastbound and 3 westbound, T left, side street stop, no parking, lot exit right`
+- `4 lanes, four-way stop, diagonal parking right`
+- `2 lanes one-way, 1 block, driveway both`
+
+Use commas to separate settings. Each description starts with Neighborhood
+defaults, including two 90 m blocks, a four-way stop and parallel parking
+on both sides. A bare even count is the total. Use `3+2` for forward and
+backward counts. The first compass direction sets forward and the placement
+angle. Relative counts retain the current angle. Use `T right`, `T left`,
+`four-way` or `continuous` for joins and `signals`, `side street stop`
+or `all-way stop` for control. Unknown or conflicting instructions show
+an error and keep the last design. Roundabouts remain separate presets.
+
 In **Build → Streets & blocks**, pick a preset or set 2, 4, 6 or 8 total
 through lanes. Alternatively set 0–4 lanes independently in each direction.
 Forward follows local +Z and rotates with the street. A 90° rotation makes
@@ -391,8 +409,15 @@ forward eastbound. For example, `{"lanes":{"forward":2,"backward":3}}`
 creates two lanes going forward and three coming back using neighborhood
 defaults. Zero on one side makes a one-way street. Cross streets share the
 same count pair. The headings beside the controls show the selected rotation.
-Choose the parking on each curb, two bicycle lanes if
-wanted and an optional 7 m driveway or 18 m bus gap in each parking row.
+Choose the parking on each curb and optional bike lanes. Under **Midblock
+gap**, choose **Driveway / lot exit** even on a street without parking,
+or reserve an 18 m bus stop in the parking rows. The driveway uses the
+same fitted curves as the car wash at 1350 Palm. Select a side and a
+block or repeat the opening. Width is the 3–12 m clear throat, default
+6.5 m. Offset is measured in metres from each block center, positive
+forward. The 2.5 m corner radii, 3.5 m sidewalk transitions and 8 m lot
+depth are game estimates. Parking clears the entire curve and transition.
+Move or narrow the driveway if it would overlap a corner ramp.
 Left is local negative X before rotation. Set 1–6 blocks and 40–180 m of
 straight pavement per block. T and four-way junctions add their own length.
 Choose the position and angle, preview the full group and place it as one
@@ -401,11 +426,14 @@ adjust the plan before applying. The tool keeps the last valid settings
 on this device. Street junctions in the same selector also contains the
 seven landscaped roundabouts.
 
-The offline generator accepts the JSON shown under **Recipe for offline use**.
-Use an array of recipes for multiple city streets. Run
+Inspect one description offline with
+`node frontend/build-palm-blocks.mjs --describe "3+2, T right, signals, driveway left"`.
+The batch generator accepts the JSON shown under **Recipe for offline use**,
+a quoted description, or a JSON array mixing both. Run
 `node frontend/build-palm-blocks.mjs --streets recipes.json street-output`
 with a new output directory. Each file contains the recipe, local editable
-pieces, parking count and directed lane connections. The output has no world
+pieces, parking count and directed lane connections. A compass description
+also exports the placement yaw in degrees. The output has no world
 identity. Use the normal site preview to check location, grade and capacity.
 
 The installed Palm section uses the same six-lane, bicycle and parking
@@ -420,6 +448,22 @@ Regenerate with `node frontend/build-palm-blocks.mjs avenlab-server/src/world`
 and verify with `node frontend/build-palm-blocks.mjs --check`.
 
 ### Fitting a surveyed corridor
+
+Run `node frontend/build-palm-blocks.mjs --palm-lanes` to check the installed
+files and print the lane schedule from Hollister to 9th. The normal
+`--check` also checks the schedule and both continuous graded paths.
+[San Diego's 2016 Palm Avenue report, Table 4-10](https://www.sandiego.gov/sites/default/files/final_palm_avenue_technical_report.pdf#page=86)
+records four lanes from Hollister through the I-5 southbound ramps and
+six from there to 9th. The builder fits two and three lanes each way,
+respectively. Treat this as a historical baseline. The ramp tapers,
+turn lengths, bike strips and driveway locations are gameplay fits.
+
+Read the ramp table by direction. The westbound third lane opens at
+the southbound ramps. The six stripes approaching Saturn include one
+right and two lefts. Eastbound at the split, two lanes remain on Palm,
+two go to I-5 North and one goes to I-5 South. Both sides of that split
+use the same station. The eastbound guide follows lane two through the
+Saturn opening and stays in the outer lane past the north ramp signal.
 
 The Palm build measures all 72 through-lane segments between Saturn and
 9th on the current crown. Each section runs between the existing junctions.
