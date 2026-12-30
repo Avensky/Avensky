@@ -79,3 +79,28 @@ test("worker failure releases the queue, while abort discards unfinished work", 
     assert.equal(closed,1);
   }
 });
+
+test("Only a station installation cuts the old eastbound road and its paint off the graded bank",async t=>{
+  const surface=encode(),paint=encode(true);
+  for(const [bytes,offset] of [[surface,16],[surface,96],[paint,24]]) {
+    const points=new Float32Array(bytes,offset,12);
+    for(let i=0;i<points.length;i+=3) {
+      points[i]+=7410.74;
+      points[i+1]+=22;
+      points[i+2]=14656+points[i+2]/6;
+    }
+  }
+  const controller=new AbortController();
+  const prepare=roadProcessor(controller.signal,()=>{throw Error("local fallback")});
+  t.after(()=>controller.abort());
+  const old=await prepare(surface,paint,true,true,true,true,true);
+  const live=await prepare(surface,paint,true,true,true,true,true,true);
+  for(const layer of [2,3]) {
+    assert.equal(old.find(l=>l.layer===layer).geometry.index.count,6);
+    assert.equal(live.find(l=>l.layer===layer)?.geometry.index.count??0,0);
+  }
+  assert.ok(live[0].geometry.attributes.position.getY(0)<12.4);
+  assert.ok(old[0].geometry.attributes.position.getY(0)>21);
+  assert.deepEqual(packRoad(live),packRoad(prepareRoad({id:3,surface:surface.slice(0),paint:paint.slice(0),
+    coastal:true,exit5a:true,crossing:true,west:true,rainbow:true,station:true})));
+});

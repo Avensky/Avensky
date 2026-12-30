@@ -2,8 +2,7 @@
 //! After admission the driver can change only ignition, pedals and steering.
 use super::*;
 use crate::physics::{PhysicsWorld, SIMULATION_DT as DT};
-use crate::world::regional_mixed_room::{self as regional, MixedRing, MixedRoom, work_fleet::BAJA};
-use sha2::{Digest, Sha256};
+use crate::world::regional_mixed_room::{self as regional, MixedRoom, work_fleet::BAJA};
 
 const MPH: f32 = 0.44704;
 
@@ -254,24 +253,7 @@ fn drive(mut w: PhysicsWorld, mut room: MixedRoom, from_palm: bool) {
 #[test]
 fn baja_trail_powers_over_both_jumps() {
     // Same authored triangles and streaming limits as the installed road.
-    let (dir, pin, _) = regional::tests::fixture(false);
-    let (mut w, mut room) = open(&dir, &pin).unwrap();
-    let bytes = std::fs::read(dir.join("collision.bin")).unwrap();
-    std::fs::remove_dir_all(dir).unwrap();
-    let groups = InteractionGroups::new(Group::GROUP_1, Group::GROUP_2);
-    let mut catalog = Catalog::decode_paged(
-        &bytes,
-        Sha256::digest(&bytes).into(),
-        groups,
-        crate::loose_surface::Surface::Dirt as u128,
-        crate::weather::pavement::PAVEMENT_TAG,
-    )
-    .unwrap();
-    install(&mut catalog, groups).unwrap();
-    room.swap(&mut w, &Default::default()).unwrap();
-    room.ring = MixedRing::new(catalog);
-    room.ring.enable_free_drive();
-    room.race = true;
+    let (w, room) = regional::tests::palm_fixture();
     drive(w, room, false);
 }
 
