@@ -148,7 +148,10 @@ export function HarborPhone() {
     const route = (event: Event) => {
       if (useUIStore.getState().overlay !== "phone" || !root.current) return;
       const action = (event as CustomEvent<MenuAction>).detail;
-      const buttons = Array.from(root.current.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+      // Compact travel views can hide the header and unrelated actions.
+      // A disabled dispatch control should yield focus to a visible action.
+      const buttons = Array.from(root.current.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"))
+        .filter(button => button.checkVisibility?.() !== false);
       const active = document.activeElement as HTMLElement;
       if (action === "back") back();
       else if (action === "activate" && buttons.includes(active as HTMLButtonElement)) active.click();
