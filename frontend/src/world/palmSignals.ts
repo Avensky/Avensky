@@ -1,4 +1,5 @@
-import { BufferGeometry, Float32BufferAttribute } from "three";
+import { signalLayers } from "./bayColors.ts";
+import { avenueBrush } from "./palmAvenue.ts";
 import { rampStripe } from "./palmFreeDrive.ts";
 
 type Point = [number, number, number];
@@ -14,17 +15,8 @@ function paint(x: number, z: number): Point {
 
 // One batch per existing regional material. These are visual fixtures only.
 // The admitted surface stream owns the returned geometries and their lifetime.
-export function palmSignals(): { layer: number; geometry: BufferGeometry }[] {
-  const faces = new Map<number, number[]>();
-  function triangle(layer: number, a: Point, b: Point, c: Point) {
-    let vertices = faces.get(layer);
-    if (!vertices) faces.set(layer, vertices = []);
-    vertices.push(...a, ...b, ...c);
-  }
-  function quad(layer: number, a: Point, b: Point, c: Point, d: Point) {
-    triangle(layer, a, b, c);
-    triangle(layer, a, c, d);
-  }
+export function palmSignals() {
+  const {quad,tri:triangle,box,mastLight,visor,finish}=avenueBrush();
   function stripe(layer: number, x0: number, x1: number, z0: number, z1: number) {
     quad(layer, paint(x0,z0), paint(x0,z1), paint(x1,z1), paint(x1,z0));
   }
@@ -50,42 +42,27 @@ export function palmSignals(): { layer: number; geometry: BufferGeometry }[] {
     stripe(green, x, x+.86, 14648, 14650);
   }
 
-  function box(layer: number, x: number, y: number, z: number, w: number, h: number, d: number) {
-    const a=x-w/2, b=x+w/2, n=z-d/2, s=z+d/2, t=y+h;
-    quad(layer,[a,t,n],[a,t,s],[b,t,s],[b,t,n]);
-    quad(layer,[a,y,s],[a,y,n],[b,y,n],[b,y,s]);
-    quad(layer,[a,y,s],[b,y,s],[b,t,s],[a,t,s]);
-    quad(layer,[b,y,n],[a,y,n],[a,t,n],[b,t,n]);
-    quad(layer,[a,y,n],[a,y,s],[a,t,s],[a,t,n]);
-    quad(layer,[b,y,s],[b,y,n],[b,t,n],[b,t,s]);
-  }
-
   // A single cantilever lands beyond the south edge of Palm. Both heads
   // face north and show a static turn aspect, with no traffic controller.
   const base = 6935.25, z = 14668.08;
   box(concrete, base, 10.9, z, .58, .42, .58);
   box(steel, base, 11.32, z, .22, 6.74, .22);
+  mastLight(base,18.06,z,-1,0,10.9);
   box(steel, (base+6926.95)/2, 17.86, z, base-6926.95, .16, .18);
   for (const x of [6927.5, 6931.15]) {
     box(steel, x, 17.56, z, .09, .30, .1);
     box(amber, x, 16.18, z, .65, 1.42, .08);
     box(housing, x, 16.22, z-.1, .57, 1.34, .2);
     for (const y of [17.31, 16.89, 16.47]) {
-      box(housing, x, y+.16, z-.29, .39, .035, .2);
+      visor(x,y,z-.205,0,-1);
       const edge = (i: number): Point => [
         x + .164*Math.cos(i*Math.PI/6), y + .164*Math.sin(i*Math.PI/6), z-.205,
       ];
       for (let i=0; i<12; i++) triangle(lens, [x,y,z-.205], edge(i+1), edge(i));
     }
     const f = z-.213;
-    quad(green,[x+.12,16.44,f],[x-.015,16.44,f],[x-.015,16.5,f],[x+.12,16.5,f]);
-    triangle(green,[x-.015,16.36,f],[x-.137,16.47,f],[x-.015,16.58,f]);
+    quad(signalLayers.green,[x+.12,16.44,f],[x-.015,16.44,f],[x-.015,16.5,f],[x+.12,16.5,f]);
+    triangle(signalLayers.green,[x-.015,16.36,f],[x-.137,16.47,f],[x-.015,16.58,f]);
   }
-  return [...faces].map(([layer, vertices]) => {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute("position", new Float32BufferAttribute(vertices, 3));
-    geometry.computeVertexNormals();
-    geometry.computeBoundingSphere();
-    return { layer, geometry };
-  });
+  return finish();
 }

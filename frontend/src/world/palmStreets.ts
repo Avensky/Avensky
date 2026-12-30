@@ -1,3 +1,4 @@
+import { signalLayers } from "./bayColors.ts";
 import { approachPlan } from "../worldBuilder/roads/approachPlan.ts";
 import { joinPalmWalks, streetLinks, streetEdgeProfile, streetOpening } from "../worldBuilder/roads/sideStreetFit.ts";
 import { streetStandards } from "../worldBuilder/roads/streetSection.ts";
@@ -115,6 +116,7 @@ function build(g:Brush, garden:Garden, street:Street, east:boolean, curb=street)
     const arm=samplePalm(rows,s),side=d*(east?1:-1),w=arm[3];
     const base=edge(arm,side,.75,-.45);
     g.post(8,...base,.134,7.54);
+    g.mastLight(base[0],base[1]+7.54,base[2],east?0:-side,east?-side:0,base[1]+.45);
     box(8,at(arm,side*(w+.75)/2,6.77),.17,.16,w+.75);
     const f=fit(arm,side),count=f.extra>.75?2:1;
     const width=((f.separate?f.travel:f.outside)-f.yellow)/count;
@@ -130,8 +132,8 @@ function build(g:Brush, garden:Garden, street:Street, east:boolean, curb=street)
       for(let k=0;k<3;k++) {
         const y=5.6+.44*k;
         const rim=(t:number)=>point(.27,.15*Math.sin(t),y+.15*Math.cos(t));
-        for(let m=0;m<10;m++) g.tri(k?20:18,point(.27,0,y),rim(m*.62832),rim((m+1)*.62832));
-        box(15,point(.34,0,y+.155),.24,.037,.4);
+        for(let m=0;m<10;m++) g.tri(k?20:signalLayers.green,point(.27,0,y),rim(m*.62832),rim((m+1)*.62832));
+        g.visor(...point(.27,0,y),east?-d:0,east?0:-d);
       }
     }
     const position=at(arm,side*w*.52,7.33);

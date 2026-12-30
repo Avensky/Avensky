@@ -339,9 +339,28 @@ readable green plates, the inbound side of each stop, the right-lane
 split and the yellow EXIT ONLY band. The review canvas reports hardware
 in `data-signs` and streetlights in `data-streetlights`. Downtown
 provides blades and poles. Exterior Props supplies Highway Board panels,
-octagons and the standard roadway lamp. The camera and Free Drive use
-the same sector data. If the private meshes are unavailable, sign faces
-remain legible on plain hardware. A fallback does not verify a pack.
+and octagons. The camera and Free Drive use the same sector data. If the
+private meshes are unavailable, sign faces remain legible on plain hardware.
+A fallback does not verify a pack.
+
+### California street lighting
+
+For Palm, the ramps and connecting streets use plain tapered metal standards
+with curved arms. Keep ornamental lanterns out of the highway profile.
+The lens is 9.6008 m up and 3.265 m inward, from the highway kit's
+`kit-highway_25_wide_straight_level` anchors. These fixtures use the
+California signal builder's swept tube geometry. No whole highway segment
+or Exterior Props lamp download is needed.
+
+At signals, call `mastLight` with the top socket, a unit direction into
+the street and the local road height. An upper arm places the lens 3.35 m
+above the socket and 4.57 m over the approach. These are game dimensions.
+Keep the existing mast, named sign, lane alignment and signal state.
+Only lit signal lenses and arrows emit light. Check the [11th Street
+approach](https://staging.avensky.com/?ib-loop-check#palm-pocket) and
+[Saturn at night](https://staging.avensky.com/?ib-loop-check#palm-night)
+for the same fixtures, up to 96 visible lamps and at most four live pools.
+Run `node --test frontend/tests/regional-palm-streetlights.test.mjs`.
 
 ### Streets & blocks
 

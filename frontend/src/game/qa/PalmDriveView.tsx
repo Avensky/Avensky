@@ -4,7 +4,7 @@ import {
   Fog, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera,
   Quaternion, Scene, SphereGeometry, Vector3, WebGLRenderer, type BufferGeometry,
 } from "three";
-import { bayColors } from "../../world/bayColors";
+import { bayColors, bayEmission } from "../../world/bayColors";
 import { detailPalmMaterials } from "../../world/palmMaterials";
 import { createPalmStreetlights } from "../../world/palmStreetlights";
 import { createPalmSigns } from "../../world/palmSigns";
@@ -119,7 +119,7 @@ function surfaceMaterials() {
     new MeshStandardMaterial({ color: "#989563" }),
     new MeshStandardMaterial({ color: "#367a89", roughness: .47 }),
     ...bayColors.map(color => new MeshStandardMaterial({
-      color, side: DoubleSide, roughness: .88, emissive: color === 0xffeab1 ? color : 0, emissiveIntensity: .65,
+      color, side: DoubleSide, roughness: .88, emissive: bayEmission(color), emissiveIntensity: .65,
     })),
   ];
 }

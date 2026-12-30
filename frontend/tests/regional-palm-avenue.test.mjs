@@ -1,4 +1,5 @@
 import test from "node:test";
+import { signalLayers } from "../src/world/bayColors.ts";
 import assert from "node:assert/strict";
 import { avenueGrade, avenueLanes, avenuePaint, samplePalm } from "../src/world/palmAvenue.ts";
 import { palmEarth, supersededPalm } from "../src/world/palmSurface.ts";
@@ -110,7 +111,7 @@ test("Avenue markings and fixtures are finite, bounded, and drawn without visual
   assert.ok(paint.some(p=>p.layer===18) && paint.some(p=>p.layer===4));
   assert.ok(paint.length<20);
   for(const {geometry,layer} of paint) {
-    assert.ok(layer>=3 && layer<=24);
+    assert.ok((layer>=3 && layer<=24) || layer===signalLayers.green || layer===signalLayers.red);
     assert.ok(geometry.getAttribute("position").array.every(Number.isFinite));
     assert.ok(Number.isFinite(geometry.boundingSphere.radius));
   }
