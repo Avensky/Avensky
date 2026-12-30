@@ -1,3 +1,4 @@
+import { fleetFamilyId } from "../../vehicles/fleetFamilies";
 import { installedPreviews, subscribeFleetFiles } from "./normalizedFleet";
 import { workshopOrder, workshopResults, type CatalogPosition } from "./workshopGroups";
 import { HEROES } from "../../store/alpha/alphaStore";
@@ -23,9 +24,15 @@ export const WORKSHOP_TABS = [...vehicleHeaderTabs(["all", "cars", "trucks", "ai
   tab.id === "cars" ? { ...tab, label: "ROAD" } : tab.id === "trucks" ? { ...tab, label: "UTILITY" } : tab), HERO_CONCEPT_TAB];
 export const vehicleEntry = (id?: string | null) => entries.find(item => item.id === id) ?? baseEntries.find(item => item.id === id);
 
+export function workshopBuilds(id?: string | null) {
+  if (!id) return [];
+  const family = fleetFamilyId(id);
+  return entries.filter(item => fleetFamilyId(item.id) === family);
+}
+
 export function initialCatalogPosition(selected?: string | null, category: VehicleFilter = "all"): CatalogPosition {
   const position: CatalogPosition = { mode: "Class", query: "", group: "", access: "", anchor: 0 };
-  const { results } = workshopResults(entries, category, position);
+  const { results } = workshopResults(entries, category, position, selected);
   position.anchor = Math.max(0, results.findIndex(item => item.id === selected));
   return position;
 }

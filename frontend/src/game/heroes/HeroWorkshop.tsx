@@ -47,7 +47,9 @@ import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 import { ACCESS_LABELS, type VehicleFilter, type VehicleEntry } from "../alpha/vehicleDirectory";
 import { usePreviewZoom } from "../preview/previewZoomStore";
 import { VehicleBrowser } from "./VehicleBrowser";
-import { WORKSHOP_TABS, initialCatalogPosition, hasFleetTrial, vehicleEntry } from "./workshopCatalog";
+import { buildLabel, fleetFamilyLabel } from "../../vehicles/fleetFamilies";
+import { workshopResults } from "./workshopGroups";
+import { entries, workshopBuilds, WORKSHOP_TABS, initialCatalogPosition, hasFleetTrial, vehicleEntry } from "./workshopCatalog";
 import { FleetPortrait } from "./FleetProfile";
 import {HoldMainButton} from "./HoldMainButton";
 import {SelectionFooter} from "../alpha/SelectionChrome";
@@ -203,6 +205,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const trialBottle = useCabinLayout(s => !!trial && s[trial.id] === "bottle");
  const referenceOnly=Boolean(trial&&!hasFleetTrial(trial.id));
  const selectedEntry=vehicleEntry(trial?.id??hero);
+ const builds=workshopBuilds(selectedEntry?.id);
  const stock=selectedEntry?.hero?getVehicleStockPerformance(selectedEntry.hero.vehicle):undefined;
  const illustrated=referenceOnly&&!trial?.id.startsWith("review-");
  const storage=trial?storageFor(trial):undefined;
@@ -387,8 +390,18 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  };
  const chooseEntry=(item:VehicleEntry)=>{
   if(item.craft){setFleetChoice(item.craft);setLaunchError("");}
-  else if(stationEntry)preview(item.id);
+  else if(stationEntry || workshopBuilds(item.id).length > 1)preview(item.id);
   else openHero(item.id);
+ };
+ const selectBuild=(id:string)=>{
+  const next=builds.find(item=>item.id===id);
+  if(!next || launching || role==="concepts" || next.id===selectedEntry?.id)return;
+  // Selecting a build previews it. Only Drive sends its ID to the server.
+  chooseEntry(next);
+  selectView("Exterior");
+  const {results}=workshopResults(entries,role,catalogPosition,id);
+  const anchor=results.findIndex(item=>item.id===id);
+  setCatalogPosition(anchor<0?initialCatalogPosition(id,role):{...catalogPosition,anchor});
  };
  const launchTrial=async(craft:StagingTestVehicle)=>{
   if(launchPending.current||!hasFleetTrial(craft.id))return;
@@ -618,6 +631,16 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
        {!stationEntry&&!trial&&<span>{definition?.role.toUpperCase()}</span>}
       </div>
       <h2>{selectedEntry.name}</h2>
+      {!inspecting&&builds.length>1&&<label className="vehicle-build" data-controller-row>
+       Build
+       <select aria-label={(fleetFamilyLabel(selectedEntry.id)??selectedEntry.name)+" build"}
+        value={selectedEntry.id} disabled={launching||(!owner&&!reviewHero)}
+        onChange={event=>selectBuild(event.currentTarget.value)}>
+        {builds.map(item=><option key={item.id} value={item.id}>
+         {buildLabel(item.id)??item.name} · {ACCESS_LABELS[item.access]}
+        </option>)}
+       </select>
+      </label>}
       {inspecting&&<p className="inspection-status" role="status">
        {trial?(fleetPhase==="ready"?illustrated?"Illustrated model":"Full 3D":fleetPhase==="failed"?"Model unavailable":"Loading model…")
          :detailedVehicleAvailable?"Full detail":detailFailed?"Full detail unavailable":"Loading full detail…"}
@@ -649,7 +672,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
       {trial&&!referenceOnly&&!marinaAvailable&&!inspecting&&<span>Marina unavailable</span>}
       {canFitTrial&&<button type="button" className="menu-control" onClick={()=>setTrialShop("setup")}>Tires &amp; suspension</button>}
       {trial && inspecting && owner && !referenceOnly && <WorkPrintControls id={trial.id}/>}
-      {trial && inspecting && owner && !referenceOnly && <TrialPaint id={trial.id}/>}
+      {trial && inspecting && owner && !referenceOnly && <TrialPaint id={trial.id} builds={builds}/>}
       <button type="button" ref={inspectButton} className="menu-control" aria-pressed={inspecting}
        onClick={inspecting?exitInspection:inspect}>{inspecting?"‹ Catalog":"Inspect 3D"}</button>
       {trial && hasCargoFit(trial.id) && !referenceOnly && <button type="button" className="menu-control"
@@ -693,7 +716,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
     </div>}
     {studioTab==="performance"&&<VehicleMods navigation={upgradeNavigation} key={`${owner}:${definition.vehicle}`} vehicle={definition.vehicle} stages={vehicleModStages[definition.vehicle]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} onStagesChange={updateVehicleModStages} onSummaryChange={setPerformanceSummary} onFooterChange={setStudioFooterContent}/>}
     {styled&&<VehicleAppearance vehicle={definition.vehicle} key={JSON.stringify([owner,definition.vehicle])} navigation={lookNavigation} appearance={appearance}
-      draft={lookDraft} tryLook={tryLook} apply={edit} canSave={!!owner} presets={paintPresets} skins={unlocked} glass={glassStyle}
+      draft={lookDraft} tryLook={tryLook} apply={edit} canSave={!!owner} presets={paintPresets} skins={unlocked} glass={glassStyle} builds={builds}
       portrait={<HeroPortrait hero={definition.id} appearance={appearance} className="vehicle-studio-portrait" windowTone={glassStyle}/>}
       panels={<>{partOptions.filter(item=>availableParts.includes(item)).map(renderPartButton)}
         {!availableParts.length&&<p>{detailedVehicleAvailable?"No movable panels on this model.":"Loading body panels…"}</p>}

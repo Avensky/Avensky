@@ -1,0 +1,183 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { JSDOM } from "jsdom";
+import { act, createElement as h } from "react";
+import { createServer } from "vite";
+import catalog from "../scripts/pending-fleet.json" with { type: "json" };
+
+const pandem = "review-trueno-ae86-pandem-v1", stock = "review-trueno-ae86-1985";
+const project = "review-trueno-ae86-project-d";
+const standard = "review-model-3-standard-source", realistic = "review-model-3-realistic-graphics";
+const ae86 = ["ae86", stock, project, pandem];
+
+test("the workshop keeps one card per family and selects the exact build", async t => {
+  const { window } = new JSDOM("<main></main>", {
+    url: "http://localhost/?vehicle-review=" + pandem, pretendToBeVisual: true,
+  });
+  const previous = new Map();
+  let server, root;
+  try {
+    const globals = { window, IS_REACT_ACT_ENVIRONMENT: true };
+    for (const key of ["document", "navigator", "HTMLElement", "HTMLSelectElement", "Event",
+      "CustomEvent", "localStorage", "requestAnimationFrame", "cancelAnimationFrame"]) globals[key] = window[key];
+    for (const [key, value] of Object.entries(globals)) {
+      previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+      Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+    }
+    window.HTMLElement.prototype.scrollIntoView = () => {};
+    const { createRoot } = await import("react-dom/client");
+    const paths = Object.fromEntries(catalog.map(row => [row.url, true]));
+    server = await createServer({
+      appType: "custom", logLevel: "error", cacheDir: "node_modules/.vite-workshop-families",
+      define: { __STAGING_ASSET_RELEASE__: JSON.stringify({ id: "workshop", paths }) },
+      optimizeDeps: { noDiscovery: true, include: [] },
+      server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    });
+    const load = path => server.ssrLoadModule("/src/" + path);
+    const { useUIStore } = await load("store/menus/uiStore.ts");
+    const { HEROES } = await load("store/alpha/alphaStore.ts");
+    const { HeroWorkshop } = await load("game/heroes/HeroWorkshop.tsx");
+    const { useVehicleBrowsePreview: preview } = await load("game/preview/vehicleBrowsePreviewStore.ts");
+    const { entries, initialCatalogPosition } = await load("game/heroes/workshopCatalog.ts");
+    const { workshopResults } = await load("game/heroes/workshopGroups.ts");
+    useUIStore.setState({ screen: "heroes", workshopEntry: "vehicle", overlay: null, isModeLoading: false });
+    const get = selector => document.querySelector(selector);
+    const select = () => get(".vehicle-build select");
+    const options = () => [...select().options].map(option => option.value);
+    const choose = id => act(async () => {
+      select().value = id;
+      select().dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const controller = detail => act(async () => {
+      window.dispatchEvent(new CustomEvent("avenlab:panel-action", { detail }));
+    });
+    const check = id => {
+      assert.equal(select().value, id);
+      const card = get('[data-grid-item][aria-pressed="true"]');
+      assert.ok(card && !card.disabled && !card.closest("[hidden]"), "visible selection for " + id);
+      if (id === "ae86") {
+        assert.equal(card.dataset.hero, id);
+        assert.equal(preview.getState().fleetVehicle, null);
+        assert.equal(get("[data-fleet-launch]"), null);
+      } else {
+        assert.equal(card.dataset.fleetCraft, id);
+        assert.equal(preview.getState().fleetVehicle.id, id);
+        assert.equal(get("[data-fleet-launch]").dataset.fleetLaunch, id);
+      }
+    };
+    root = createRoot(get("main"));
+    await t.test("grouping retains the hero, filtered trial, and separate chassis generations", async () => {
+      const { groupFleet, fleetFamilyId } = await load("vehicles/fleetFamilies.ts");
+      const cars = groupFleet(entries);
+      const grouped = cars.map(item=>item.id);
+      for (const [hero,build] of [["ae86",pandem],["logistics","review-land-cruiser-lc300-vxr"],
+        ["mechanic","review-fortuner-sigma4"],["supra","review-gr-supra-a91-cf"]]) {
+        assert.ok(grouped.includes(hero) && !grouped.includes(build));
+        const active = groupFleet(entries,build);
+        assert.equal(active.find(item=>fleetFamilyId(item.id)===hero).id,build);
+        assert.equal(active.length,cars.length);
+        assert.deepEqual(groupFleet([{id:build}]),[{id:build}]);
+      }
+      assert.notEqual(fleetFamilyId(pandem),fleetFamilyId("review-gr86-zn8-xeno-rz"));
+      assert.notEqual(fleetFamilyId("review-supra-jza80-versus"),fleetFamilyId("review-gr-supra-lb-silhouette"));
+      const position = {...initialCatalogPosition(), access:"trial", query:"Trueno"};
+      const filtered = workshopResults(entries,"all",position,"ae86");
+      assert.equal(filtered.results.length,1);
+      assert.equal(filtered.results[0].access,"trial");
+      assert.equal(filtered.groups[0].count,1);
+      assert.equal(filtered.accessModes[0].count,1);
+    });
+
+    await t.test("a direct Pandem review can inspect, change builds by controller and return to the hero", async () => {
+      const reviewTrial = new URLSearchParams(window.location.search).get("vehicle-review");
+      const position = initialCatalogPosition(reviewTrial);
+      const { results } = workshopResults(entries, "all", position, reviewTrial);
+      assert.deepEqual(results.filter(row => ae86.includes(row.id)).map(row => row.id), [pandem]);
+      assert.equal(results[position.anchor].id, pandem);
+      await act(async () => root.render(h(HeroWorkshop, { key: "review", reviewHero: HEROES[0].id, reviewTrial })));
+      check(pandem);
+      assert.deepEqual(new Set(options()), new Set(ae86));
+      assert.equal(get("[data-fleet-launch]").disabled, true);
+      await act(async () => get('[data-fleet-craft][aria-pressed="true"]').click());
+      assert.ok(get("[data-vehicle-picker][data-inspecting]"));
+      await act(async () => get(".fleet-inspect button[aria-pressed=true]").click());
+      check(pandem);
+      await choose(stock);
+      check(stock);
+      select().focus();
+      const adjacent = options()[(select().selectedIndex + 1) % options().length];
+      await controller("right");
+      check(adjacent);
+      await controller("left");
+      check(stock);
+      await choose("ae86");
+      check("ae86");
+      await choose(project);
+      check(project);
+    });
+
+    await t.test("a signed-in driver can search a family and launch its alternate build", async () => {
+      window.history.replaceState({}, "", "/");
+      const { useSocialStore } = await load("store/social/socialStore.ts");
+      const { useHeroLoadouts } = await load("vehicles/cosmetics/heroLoadouts.ts");
+      const client = await load("net/socialClient.ts");
+      const world = { id: 29, map: "harbor_loop", staging_marina: true };
+      const requests = [];
+      client.setSocialConnection({ readyState: 1, send(raw) {
+        const request = JSON.parse(raw);
+        requests.push(request);
+        const data = request.action === "world_join" ? { world_id: world.id, map: world.map, staging_marina: true }
+          : { world_id: world.id, vehicle: request.vehicle };
+        queueMicrotask(() => client.receiveSocialResult({ request_id: request.request_id, ok: true, data }));
+      } });
+      await act(async () => {
+        useSocialStore.setState({ view: { profile: { id: "driver" }, worlds: [world], alpha: { skins: [] } } });
+        useHeroLoadouts.getState().adopt("driver", "ae86", {ae86:{body:"#025eaa",finish:"satin"}});
+        localStorage.setItem("avensky.trialPaint.1.driver."+project, JSON.stringify({color:"#eea501",finish:"Matte"}));
+        localStorage.setItem("avensky.trialPaint.1.other."+stock, JSON.stringify({color:"#00ff00",finish:"Metallic"}));
+        root.render(h(HeroWorkshop, { key: "driver" }));
+      });
+      check("ae86");
+      await choose(pandem);
+      check(pandem);
+      await act(async () => get('[data-fleet-craft][aria-pressed="true"]').click());
+      const paint = id => get('[data-family-paint="' + id + '"]');
+      const saved = id => JSON.parse(localStorage.getItem("avensky.trialPaint.1.driver."+id));
+      assert.equal(paint(stock), null, "never offer another account's paint");
+      await act(async () => paint("ae86").click());
+      assert.deepEqual(saved(pandem), {color:"#025eaa",finish:"Satin"});
+      await act(async () => paint(project).click());
+      assert.deepEqual(saved(pandem), {color:"#eea501",finish:"Matte"});
+      assert.equal(useHeroLoadouts.getState().loadouts.ae86.body, "#025eaa");
+      assert.equal(saved(stock), null);
+      await act(async () => get(".fleet-inspect button[aria-pressed=true]").click());
+      await act(async () => get('[aria-label="Search and filter vehicles"]').click());
+      await act(async () => {
+        const field = get('[aria-label="Search vehicles"]');
+        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(field, "Model 3");
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      assert.equal(document.querySelectorAll("[data-grid-item]").length, 1);
+      await act(async () => get('[data-fleet-craft="' + standard + '"]').click());
+      check(standard);
+      assert.deepEqual(new Set(options()), new Set([standard, realistic]));
+      await choose(realistic);
+      check(realistic);
+      assert.deepEqual(requests, []);
+      await act(async () => get("[data-fleet-launch]").click());
+      assert.deepEqual(requests.map(r => [r.action, r.world_id, r.vehicle]), [
+        ["world_join", world.id, undefined], ["staging_fleet_select", world.id, realistic],
+      ]);
+      assert.equal(useUIStore.getState().screen, "sandbox");
+      assert.equal(useHeroLoadouts.getState().defaultHero, "ae86");
+    });
+  } finally {
+    if (root) await act(async () => root.unmount());
+    await server?.close();
+    window.close();
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});

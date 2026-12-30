@@ -1,3 +1,4 @@
+import { FamilyPaintChoices, type PaintBuild } from "../../vehicles/cosmetics/FamilyPaintChoices";
 import { coastInstalled, useCoastReady, useCoastError } from "../../vehicles/coastInstalled";
 import { sharedUpgrades, wingGain } from "../../vehicles/cosmetics/sharedUpgrades";
 import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
@@ -86,6 +87,7 @@ type GalleryProps = Look & {
   tryLook: (next: HeroAppearance | null) => void;
   apply: (next: HeroAppearance) => void;
   canSave: boolean;
+  builds?: readonly PaintBuild[];
   skins: readonly { id: string; name: string; color: string }[];
   styles: ReactNode;
   panels: ReactNode;
@@ -152,6 +154,21 @@ function CoastControls({ current, preview, canSave }: {
           {label}
         </GameButton>)}
     </div>
+    {kit !== "stock" && <>
+      {([["spoiler", "Rear wing", "wing"], ["rearBumper", "Rear diffuser", "diffuser"]] as const).map(
+        ([slot, title, part]) => <div key={slot}>
+          <div className="panel-color-title">{title}</div>
+          <div className="look-palette" role="group" aria-label={title} data-controller-row>
+            {(["factory", "sport", "track"] as const).map((value, i) =>
+              <GameButton key={value} variant="custom" disabled={!canSave} data-coast-part={part}
+                data-profile={value} aria-pressed={(current[slot] ?? "factory") === value}
+                onPress={() => { preview({[slot]:value}); useVehicleStudioStore.getState().focusDetail("aero",true); }}>
+                {i ? "V"+i+" "+part : "Follow kit"}
+              </GameButton>)}
+          </div>
+        </div>)}
+      <WingReadout vehicle="brz" current={current}/>
+    </>}
     <div className="panel-color-title">Inspect doors</div>
     <div className="look-palette" role="group" aria-label="Inspect doors" data-controller-row>
       {coastDoors.map(([part, label, shot]) =>
@@ -169,7 +186,7 @@ function CoastControls({ current, preview, canSave }: {
   </>;
 }
 
-export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, skins, styles, panels, lights, portrait, cabin}: GalleryProps) {
+export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, builds, skins, styles, panels, lights, portrait, cabin}: GalleryProps) {
   const layout = useCabinLayout(state => state[vehicle]);
   const bottleColor = useKits(s => s[vehicle]?.style.color);
   const cargo = hasCargoFit(vehicle);
@@ -203,9 +220,12 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   })).filter(({patch})=>Object.keys(patch).length) : [];
   const panelPaint = panelFit(vehicle);
   const plateAvailable = supportsLicensePlate(vehicle);
-  const targetLabels = {parts:"Parts", body:"Body", hood:"Hood", trunk:panelPaint?.rearLabel ?? "Trunk"};
+  const targetLabels = {parts:coastBody ? "Wing" : "Parts", body:"Body", hood:"Hood", trunk:panelPaint?.rearLabel ?? "Trunk"};
   const paintArea = target === "body" ? "paint" : targetLabels[target].toLowerCase();
-  const shot = panelShots[target];
+  const shot = coastBody && target==="parts" ? "aero" : panelShots[target];
+  const coastColor = target==="parts" ? "spoilerColor" : target==="hood" ? "hoodColor" : "trunkColor";
+  const inherited = target==="parts" && current.trunkColor?.startsWith("#") ? current.trunkColor : paintColor(look);
+  const panelColor = current[coastColor] ?? "factory";
   const preview = (patch: Partial<HeroAppearance>) => {
     const next = {...current, ...patch};
     tryLook((Object.keys(next) as (keyof HeroAppearance)[]).some(k => next[k] !== appearance[k]) ? next : null);
@@ -213,6 +233,8 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const resetPaint = () => {
     if (target === "body") {
       preview({body:"factory",skin:"factory",finish:FACTORY_APPEARANCE.finish,metallic:FACTORY_APPEARANCE.metallic});
+    } else if (coastBody) {
+      preview({[coastColor]:"factory"});
     } else if (target !== "parts") {
       preview({[`${target}Color`]:"factory", [`${target}Art`]:"factory", [`${target}Accent`]:"factory"});
     }
@@ -299,12 +321,12 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
       </div>
       <div className="look-options" key={page}>
         {page==="color" && <>
-          {panelPaint && !coastBody && <div className="look-palette panel-targets" role="group" aria-label="Paint surface" data-controller-row>
-            {targets.filter(id=>id==="parts" ? hasPartPaint(vehicle) : id==="body" || panelPaint[id]).map(id=>
+          {(panelPaint || coastBody) && <div className="look-palette panel-targets" role="group" aria-label="Paint surface" data-controller-row>
+            {targets.filter(id=>coastBody ? id!=="parts" || current.coast_kit!=="stock" : id==="parts" ? hasPartPaint(vehicle) : id==="body" || panelPaint?.[id]).map(id=>
               <GameButton key={id} variant="custom" data-paint-target={id} aria-pressed={target===id}
                 onPress={()=>{
                   setTarget(id);
-                  useVehicleStudioStore.getState().focusDetail(id==="body"?null:panelShots[id],true);
+                  useVehicleStudioStore.getState().focusDetail(id==="body"?null:coastBody && id==="parts"?"aero":panelShots[id],true);
                 }}>{targetLabels[id]}</GameButton>)}
           </div>}
           {vehicle==="camaro" && (target==="body" || target==="hood") &&
@@ -326,7 +348,13 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
                   onPress={()=>preview({hoodVents:hoodVentsId})}>{hoodVents[hoodVentsId]}</GameButton>)}
             </div>
           </>}
-          {target === "parts" ? <VehiclePartPaint vehicle={vehicle} current={current} applied={appearance}
+          {coastBody && target !== "body" ? <PaintSwatches name={targetLabels[target]+" color"}
+            value={panelColor} applied={appearance[coastColor] ?? "factory"}
+            sample={panelColor.startsWith("#") ? panelColor : inherited}
+            presets={presets} disabled={!canSave} factoryChip="Auto" factoryColor={inherited}
+            factoryLabel={target==="parts" ? "Match trunk" : "Match body"}
+            onChange={value=>preview({[coastColor]:value})}/> :
+          target === "parts" ? <VehiclePartPaint vehicle={vehicle} current={current} applied={appearance}
             bodyColor={paintColor(look)} presets={presets} disabled={!canSave} preview={preview}/> :
           target !== "body" ? <VehiclePanelPaint key={target} title={targetLabels[target]} panel={target} current={current} applied={appearance}
             bodyColor={paintColor(look)} presets={presets} disabled={!canSave} preview={preview}/> : <>
@@ -365,14 +393,17 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
               presets={presets} disabled={!canSave} onChange={body=>preview({body,skin:"factory"})}/>
             <div className="look-caption" aria-live="polite"><strong>{paintName(look)}</strong>
               {current.body.startsWith("#") && <span>{current.body.toUpperCase()}</span>}</div>
-            {skins.some(s=>s.id!=="factory") && <label data-controller-row>Collection<select aria-label="Unlocked hero skin" value={current.skin}
+          </>}
+          {canSave && builds && <FamilyPaintChoices vehicle={vehicle} builds={builds}
+            apply={({color,finish})=>preview({body:color, skin:"factory",
+              finish:finish==="Satin"?"satin":finish==="Matte"?"matte":finish==="Metallic"?"metallic":"gloss"})}/>}
+          {skins.some(s=>s.id!=="factory") && <label data-controller-row>Collection<select aria-label="Unlocked hero skin" value={current.skin}
               disabled={!canSave} onChange={e=>{const skin=skins.find(s=>s.id===e.target.value);preview({skin:e.target.value,body:skin&&skin.id!=="factory"?skin.color:"factory"});}}>
               <option value="factory">Factory</option>
               {skins.filter(s=>s.id!=="factory").map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
             </select></label>}
           </>}
-          </>}
-          {target !== "parts" && <div className="look-tools" data-controller-row>
+          {(target !== "parts" || coastBody) && <div className="look-tools" data-controller-row>
             <GameButton variant="custom" className="look-link" aria-pressed={detail===shot}
               onPress={()=>useVehicleStudioStore.getState().focusDetail(detail===shot?null:shot)}>
               {detail===shot?"Whole car":"Inspect "+paintArea}

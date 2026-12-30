@@ -1,3 +1,4 @@
+import { FamilyPaintChoices, type PaintBuild } from "./FamilyPaintChoices";
 import { useState } from "react";
 import { GameButton } from "../../components/GameButton";
 import { useWrxRallyChoice } from "./useWrxRally";
@@ -34,7 +35,7 @@ function RallyControls() {
   </details>;
 }
 
-export function TrialPaint({id}:{id:string}) {
+export function TrialPaint({id,builds}:{id:string; builds?:readonly PaintBuild[]}) {
   const {choice,change,key}=useChoice(id);
   const {tone,save}=useWindowTint(id);
   if (!key) return null;
@@ -56,6 +57,7 @@ export function TrialPaint({id}:{id:string}) {
         <option disabled value="">Factory</option>
         {Object.keys(finishes).map(name=><option key={name}>{name}</option>)}
       </select>
+      {builds && <FamilyPaintChoices vehicle={id} builds={builds} apply={change}/>}
       <button type="button" className="menu-control" disabled={!choice.color} onClick={()=>change(factory)}>Restore factory</button>
     </div>
   </details>

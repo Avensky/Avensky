@@ -733,3 +733,16 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
   .hero-workshop-picker[data-inspecting] .vehicle-identity { max-width:calc(100% - 94px); }
   .vehicle-browser #vehicle-filters:not([hidden]) ~ .vehicle-strip { min-height:160px; }
 }
+
+.vehicle-identity .vehicle-build {
+  display: inline-flex; align-items: center; max-width: 100%; min-height: 44px;
+  margin-top: 5px; padding-left: 10px; gap: 6px; pointer-events: auto;
+  background: var(--catalog-face, #171410ee); border: 1px solid var(--catalog-line, #ffffff50);
+  color: var(--app-accent); font: 800 11px system-ui; letter-spacing: .05em; text-transform: uppercase;
+}
+.vehicle-identity .vehicle-build select {
+  align-self: stretch; min-width: 0; max-width: min(245px, 46vw); color: #fff;
+  background: transparent; border: none; padding: 0 4px; cursor: pointer; font: 700 13px system-ui;
+}
+.vehicle-identity .vehicle-build option { color: white; background: #191715; }
+.vehicle-identity .vehicle-build:focus-within { outline: 2px solid var(--app-accent); }
