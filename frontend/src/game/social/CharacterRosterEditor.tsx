@@ -1,5 +1,6 @@
 import { formatCharacterName } from "../characters/characterName";
 import { useState } from "react";
+import { PendingForm } from "../../components/menus/PendingForm";
 import { CHARACTERS, ROOK_ID, VILLAGER_ID } from "../characters/characterCatalog";
 import { sharedDrivers, type VehicleDriver } from "../characters/driverRoster";
 import { vehicleCatalog } from "../../store/selection/vehicleCatalog";
@@ -18,8 +19,7 @@ export function CharacterRosterEditor({ overrides, command }: { overrides: Vehic
       <option value="">Create a character</option>
       {roster.map(driver => <option key={driver.id} value={driver.id}>{formatCharacterName(driver.name)}</option>)}
     </select></label>
-    <form onSubmit={async e => {
-      e.preventDefault();
+    <PendingForm pendingLabel="Saving character…" onSubmit={async () => {
       const result = await command("roster_save", { driver: draft }, "Shared character saved");
       if (typeof result?.driver_id === "string") setDraft({ ...draft, id: result.driver_id });
     }}>
@@ -39,6 +39,6 @@ export function CharacterRosterEditor({ overrides, command }: { overrides: Vehic
         <label>Accent<input type="color" value={draft.accent} onChange={e => setDraft({ ...draft, accent:e.target.value })}/></label>
       </div>
       <button type="submit" className="menu-control">{draft.id ? "Save character" : "Create character"}</button>
-    </form>
+    </PendingForm>
   </section>;
 }
