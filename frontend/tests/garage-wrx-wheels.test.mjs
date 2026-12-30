@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import { stagingTestVehicle } from "../src/vehicles/stagingTestVehicles.ts";
 import { mountRallyWheels } from "../src/vehicles/tools/wrxRallyWheels.ts";
 
@@ -146,4 +146,42 @@ test("an incomplete corner leaves every factory part intact", () => {
     assert.ok(stock.every(m => m.visible));
     assert.equal(steering.getObjectByName("Rally wheel"), undefined);
   }
+});
+
+test("the Rally inner arch returns clear a small bump without moving outer paint or the parked donor", () => {
+  const { root, steering, world } = fixture(true);
+  const paint = new MeshStandardMaterial({ name: "Car Paint" });
+  const panels = [
+    ["FrontSide", 4728, 24816, 1.394], ["Front", 5046, 28992, 1.394],
+    ["Back_Roof", 2763, 15024, -1.394], ["Plane123", 2309, 12240, -1.394],
+  ].map(([name, count, indices, z]) => {
+    const source = new BufferGeometry();
+    const position = new Float32BufferAttribute(new Float32Array(count * 3), 3);
+    position.setXYZ(0, -.75, .776, z).setXYZ(1, .75, .776, z).setXYZ(2, .88, .78, z);
+    source.setAttribute("position", position);
+    source.setIndex(new Array(indices).fill(0));
+    const panel = new Mesh(source, paint);
+    panel.name = name;
+    root.add(panel);
+    return { panel, source };
+  });
+  world.updateMatrixWorld(true);
+  const release = mountRallyWheels(root, steering);
+  assert.ok(release);
+  let disposed = 0;
+  for (const { panel, source } of panels) {
+    const before = source.attributes.position, after = panel.geometry.attributes.position;
+    assert.notEqual(panel.geometry, source);
+    assert.equal(panel.material, paint);
+    for (const i of [0, 1]) {
+      assert.ok(before.getY(i) < radius * 2 + .002);
+      assert.ok(after.getY(i) > radius * 2 + .015);
+    }
+    assert.equal(after.getY(2), before.getY(2));
+    panel.geometry.addEventListener("dispose", () => disposed++);
+  }
+  release();
+  release();
+  assert.equal(disposed, 4);
+  for (const { panel, source } of panels) assert.equal(panel.geometry, source);
 });
