@@ -592,3 +592,7 @@ fn practice_bank_capacity_requires_real_slots() {
 #[cfg(test)]
 #[path = "road_upgrade_tests.rs"]
 mod road_upgrade_tests;
+
+#[cfg(test)]
+#[path = "road_offroad_test.rs"]
+mod offroad_test;
