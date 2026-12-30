@@ -316,7 +316,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
 
   return <div className="look-menu" ref={menu} data-editor={page ?? undefined}>
     {!page ? <>
-      <div className="look-grid" data-controller-row data-controller-columns="2">
+      <div className="look-grid" data-controller-row data-controller-columns="auto">
         {sections.map(({id,title,art}) => <GameButton key={id} variant="custom" className="look-tile" data-look={id}
           aria-label={title} pressFeedback onPress={()=>open(id)}>
           <Art index={art}/><span>{title}</span>

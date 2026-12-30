@@ -2,6 +2,8 @@ import { useRef, useState } from "react";
 import { requestSocial } from "../../net/socialClient";
 import { selectCharacterSlot, useSocialStore } from "../../store/social/socialStore";
 import { normalizeHeroAppearance, type HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
+import { availableSlots, normalizeBodyKit } from "../../vehicles/cosmetics/bodyKits";
+import { fitsHood, normalizeHood } from "../../vehicles/cosmetics/hoodOptions";
 import { ae86Donors, ae86Installed } from "../../vehicles/ae86Installed";
 import { coastInstalled } from "../../vehicles/coastInstalled";
 import { WINDOW_TONES, type WindowTone } from "../preview/windowTones";
@@ -53,6 +55,7 @@ export function SavedBuilds({profile,vehicle,current,skins,disabled,preview,glas
   const duplicate = builds.some(b=>b.name.toLowerCase()===clean.toLowerCase());
   const look = normalizeHeroAppearance(current,vehicle);
   const tint = pendingTint ?? glass;
+  const hasKit = availableSlots(vehicle).length>0 || fitsHood(vehicle) || vehicle==="ae86" || vehicle==="brz";
   function write(next:Build[],message:string) {
     try {localStorage.setItem(key,JSON.stringify(next));}
     catch {setNotice("Storage unavailable. Your presets were unchanged.");return;}
@@ -87,6 +90,15 @@ export function SavedBuilds({profile,vehicle,current,skins,disabled,preview,glas
           <i aria-hidden="true" style={{background:style.body.startsWith("#")?style.body:"#9da8b5"}}/>
           <span>{build.name}<small>{locked?"Unlock skin first":missing?"Kit unavailable":description(style)}</small></span>
         </button>
+        {hasKit && remove!==build.name && <button type="button" data-preset-parts={build.name}
+          aria-label={"Use parts only from "+build.name} disabled={disabled||!!missing}
+          onClick={()=>{
+            const {ae86_parts,coast_base,coast_kit} = style;
+            preview({...normalizeBodyKit(style,vehicle),...normalizeHood(style,vehicle),ae86_parts,coast_base,coast_kit});
+            setNotice("Body parts only · "+build.name);
+            setRemove(null);
+            useVehicleStudioStore.getState().focusDetail(null,true);
+          }}>Parts only</button>}
         {remove===build.name ? <>
           <button type="button" onClick={()=>setRemove(null)}>Keep</button>
           <button type="button" onClick={()=>write(builds.filter(b=>b!==build),"Preset removed.")}>Delete</button>
@@ -121,8 +133,9 @@ export function SkinCollection({profile,current,preview,disabled}:Options) {
     {skins.map(skin=>{
       const owned = skin.id==="factory" || progression.owned.includes(skin.id);
       const confirming = !owned && confirm===skin.id;
+      const canRedeem = Number.isFinite(skin.cost) && skin.cost>=0 && progression.credits>=skin.cost;
       return <div key={skin.id} className="build-entry" data-controller-row>
-        <button type="button" data-skin={skin.id} disabled={disabled||(!owned && progression.credits<skin.cost)}
+        <button type="button" data-skin={skin.id} disabled={disabled||(!owned && !canRedeem)}
           aria-pressed={current.skin===skin.id} onClick={()=>{
             if (owned) {
               setConfirm(null);
@@ -131,7 +144,7 @@ export function SkinCollection({profile,current,preview,disabled}:Options) {
             else setConfirm(skin.id);
           }}>
           <i aria-hidden="true" style={{background:skin.color}}/>
-          <span>{skin.name}<small>{owned?"Unlocked":(confirming?"Confirm unlock · ":"Unlock · ")+skin.cost+" credits"}</small></span>
+          <span>{skin.name}<small>{owned?"Unlocked":!Number.isFinite(skin.cost)?"Locked":(confirming?"Confirm unlock · ":"Unlock · ")+skin.cost+" credits"}</small></span>
         </button>
         {confirming && <button type="button" onClick={()=>setConfirm(null)}>Cancel</button>}
       </div>;
