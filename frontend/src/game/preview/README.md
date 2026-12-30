@@ -57,12 +57,14 @@ bay and floor between reflected lights. Orbit the car or open a door to check
 that the highlights move while painted mirror caps keep their color. This
 preview omits moving actors and leaves the driving cameras unchanged.
 
-The full FR-S (BRZ), Camaro, AE86, Mini, CX-30, Fortuner, Land Cruiser,
-Enforcer and Interceptor use their separate mirror faces. The 1998 Supra
-uses only the center mirror because its side glass shares trim. The FR-S
-and Camaro also have measured mirror regions in their near and medium
-browse models. Run `node --test tests/garage-mirrors.test.mjs` from
-`frontend` with those models hydrated after replacing a mesh.
+Dedicated panes use a reflective coating. When glass shares trim, the full
+vehicle uses measured triangle ranges in `mirrorFits.ts` or the cockpit's
+`mirrorParts.ts`. On the 1998 Supra, check both door panes and the center
+mirror. The exhaust shares the door material name and must stay chrome.
+The open Rubicon uses pillar mounts. FR-S and Camaro browse models have
+separate near and medium fits. Run `node --test tests/garage-mirrors.test.mjs
+tests/fleet-mirror-inlays.test.mjs` from `frontend` with the models hydrated
+after replacing a mesh.
 
 For glass checks, look through the BRZ from both sides and the rear, then open
 Inspect. Compare the Skyline and Sierra with their portraits. In the Patrol,

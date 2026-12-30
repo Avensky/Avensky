@@ -3,7 +3,7 @@
 // from centre to either edge in evenly spaced steps (curved holders).
 type Face = {
   x: number; y: number; z: number; width: number; height: number;
-  slope: number; profile?: readonly number[];
+  slope: number; profile?: readonly number[]; lateralSlope?: number;
 };
 function face(x: number, y: number, z: number, width: number, height: number,
   slope = 0, profile?: readonly number[]): Face {
@@ -56,6 +56,20 @@ const kitFits: typeof fits = {
   "review-fortuner-sigma4": [
     holder("Mesh038_1", 5867, 32367, face(8, 1035.5, -2348, 469, 118)),
     holder("Mesh105", 1507, 8358, face(-1, 583, 2380, 469, 118)),
+  ],
+  "review-land-cruiser-lc300-vxr": [
+    holder("polySurface207", 383, 2160, face(0, 964.5, -2550.6, 497, 127, .094, [0, .6, 2.5])),
+    holder("polySurface1496", 102, 540, face(0, 532.5, 2393, 497, 127, -.006, [0, -.6, -2.5])),
+  ],
+  "review-bmw-m3-e46-gtr-2005": [
+    holder("mSM_RearKit_0000_001_SM_RearKit_0000_001_MAT_Details_MAT_046", 5679, 28392,
+      face(0, 720, -2280.5, 300, 148, .255)),
+  ],
+  // The off-centre holder follows the angle of the rear bumper. Its far
+  // edge sits 25 mm behind the near edge even with no vertical pitch.
+  "review-wrangler-unlimited-rubicon-2013": [
+    holder("car_suv_jeep_wrangler_rubicondetach_bumper_B_6_license_28adcfc", 212, 396,
+      { ...face(322.8, 609, -2301.8, 288, 124), lateralSlope: .08746 }),
   ],
 };
 

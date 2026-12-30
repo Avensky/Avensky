@@ -1,3 +1,4 @@
+import { bindSupra98Lights } from "./supra98Surfaces.ts";
 import { InstancedMesh, type Object3D } from "three";
 import { VehicleFlags } from "../../store/input/protocol/inputMasks.ts";
 import { prepareRoadLampSurface } from "./roadLampSurface.ts";
@@ -15,6 +16,7 @@ export function prepareReviewLampDraw(id: string, root: Object3D) {
     draw.dispose();
     return;
   }
+  const a80 = id === "stage-supra-1998" ? bindSupra98Lights(root, draw.geometry) : undefined;
   const mesh = new InstancedMesh(draw.geometry, draw.material, 1);
   mesh.renderOrder = 2;
   mesh.visible = false;
@@ -30,9 +32,11 @@ export function prepareReviewLampDraw(id: string, root: Object3D) {
           draw.state.getZ(0) === left && draw.state.getW(0) === right) return;
       mesh.visible = Boolean(night || brake || left === 2 || right === 2);
       draw.state.setXYZW(0, night, brake, left, right);
+      a80?.power.set(night, brake, left, right);
       draw.upload();
     },
     dispose() {
+      a80?.dispose();
       mesh.dispose();
       draw.dispose();
     },

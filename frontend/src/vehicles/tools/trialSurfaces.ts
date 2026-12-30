@@ -1,3 +1,8 @@
+import { fitAdventureMirrors } from "./adventureMirrors.ts";
+import { fitVehicleMirrors } from "./vehicleMirrors.ts";
+import { cleanTouringIdentity } from "./touringIdentity.ts";
+import { fitAdventureSurfaces } from "./adventureSurfaces.ts";
+import { fitSupra98Surfaces } from "./supra98Surfaces.ts";
 import { sportsOptic } from "./sportsOptics.ts";
 import { fitTrxCab } from "./trxCab.ts";
 import { fitTrxWindshield } from "./trxWindshield.ts";
@@ -458,7 +463,17 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   // Insets borrow the prepared paint and glass. Detach them before
   // returning the rest of the meshes to their original materials.
   const details = roots.map(root => fitStockRoadDetails(id, root));
+  const releaseSupra = id === supra ? fitSupra98Surfaces(...roots) : undefined;
+  const adventure = roots.map(root => fitAdventureSurfaces(id, root));
+  const identity = roots.map(root => cleanTouringIdentity(id, root));
+  const mirrors = roots.map(root => fitVehicleMirrors(root, id));
+  const external = roots.map(root => fitAdventureMirrors(id, root));
   return () => {
+    for (const restore of external) restore?.();
+    for (const restore of mirrors) restore?.();
+    for (const restore of identity) restore?.();
+    for (const restore of adventure) restore?.();
+    releaseSupra?.();
     for (const restore of details) restore?.();
     for (const restore of hubFinishes) restore?.();
     for (const [mesh, material] of saved) mesh.material = material;
