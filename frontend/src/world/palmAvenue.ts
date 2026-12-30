@@ -1,3 +1,4 @@
+import { signSchedule } from "./roadSigns.ts";
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import plan from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
 import cycle from "../../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
@@ -72,6 +73,7 @@ export function avenueLanes(x:number,split=x>6760) {
 export function avenueBrush() {
   const groups=new Map<number, number[]>();
   const sites:LampSite[]=[];
+  const schedule=signSchedule();
   function lamp(x:number,y:number,z:number,dx:number,dz:number) {
     sites.push({x,y,z,dx,dz});
   }
@@ -98,6 +100,7 @@ export function avenueBrush() {
   function finish():Layer[] {
     return [...groups].map(([layer,positions],i)=>{
       const geometry=new BufferGeometry();
+      if(i===0) schedule.bind(geometry);
       if(i===0 && sites.length) lampSites.set(geometry,sites);
       geometry.setAttribute("position",new Float32BufferAttribute(positions,3));
       geometry.computeVertexNormals();
@@ -105,7 +108,7 @@ export function avenueBrush() {
       return {geometry,layer};
     });
   }
-  return {tri,quad,box,post,lamp,finish};
+  return {tri,quad,box,post,lamp,sign:schedule.sign,finish};
 }
 
 type Brush = ReturnType<typeof avenueBrush>;
@@ -258,30 +261,12 @@ export const glyphs:Record<string,number[]> = {
   "9":[14,17,17,15,1,1,14], "1":[4,12,4,4,4,4,14], "6":[14,16,16,30,17,17,14],
 };
 export function guide(g:Brush,x:number,y:number,z:number,heading:1|-1,width:number,name:string,arrows:number) {
-  const front=x-heading*.081, scale=Math.min(.124,(width-.6)/(name.length*6-1));
-  const at=(a:number,b:number)=>[front,y+b,z+heading*a];
-  const rect=(a:number,b:number,w:number,h:number)=>
-    g.quad(17,at(a,b),at(a+w,b),at(a+w,b+h),at(a,b+h));
-  g.box(15,x,y-.075,z,.15,2.01,width+.15);
-  g.box(green,x-heading*.07,y,z,.018,1.86,width);
-  for(const t of [.07,1.75]) rect(-width/2+.06,t,width-.12,.032);
-  for(const d of [-1,1]) rect(d*(width/2-.08),.07,.03,1.71);
-  [...name].forEach((c,i)=>{
-    const u=(6*i-(name.length*6-1)/2)*scale;
-    glyphs[c].forEach((bits,row)=>{
-      for(let a=0;a<5;a++) {
-        if(!(bits&(16>>a))) continue;
-        let b=a+1;
-        while(b<5 && (bits&(16>>b))) b++;
-        rect(u+a*scale,1.55-(row+1)*scale,(b-a)*scale,scale+.002);
-        a=b-1;
-      }
-    });
-  });
-  for(let i=0;i<arrows;i++) {
-    const c=3.54*(i-(arrows-1)/2);
-    rect(c-.055,.32,.11,.26);
-    g.tri(17,at(c,.14),at(c+.26,.4),at(c-.26,.4));
+  const yaw=-heading*Math.PI/2;
+  if(arrows) {
+    g.sign({kind:"guide",position:[x,y+.93,z],yaw,width,height:1.86,text:name,arrows});
+  } else {
+    g.sign({kind:"street",position:[x-heading*.105,y+.485,z],yaw,
+      width:Math.min(width,Math.max(2.7,name.length*.36)),height:.94,text:name});
   }
 }
 function furniture(g:Brush) {
@@ -304,9 +289,9 @@ function furniture(g:Brush) {
   };
   // The two directions have independent far-side signals and stop bars.
   // Keep the footing on the curb side of the westbound sidewalk.
-  arm(6496,2.05,14635.24,14665);
-  for(const lane of avenueLanes(6524).wb) head(6496,2.05,lane.center,-1);
-  guide(g,6496,9.50,14654,-1,8.7,"SATURN BLVD",0);
+  arm(6493.75,2.05,14635.85,14665);
+  for(const lane of avenueLanes(6524).wb) head(6493.75,2.05,lane.center,-1);
+  guide(g,6493.75,9.50,14654,-1,8.7,"SATURN BLVD",0);
   arm(6939.5,10.9,14645.1,14667);
   arm(6915.4,10.88,14646,14660);
   for(const lane of avenueLanes(6942).wb.filter(l=>l.width>2.6)) head(6915.4,10.88,lane.center,-1);
@@ -319,9 +304,10 @@ function furniture(g:Brush) {
       if(lane.width>2.6) head(x,base,lane.center,dir,true);
     }
   }
-  // Route choices appear before the gore, spanning the corresponding lanes.
-  const x=6749, {eb,mn,ms}=avenueLanes(x);
-  const n=(mn+ms)/2, s=samplePalm(cycle.route,x)[2]+2.45;
+  // Show the same four inbound lanes as the last arrow row. The
+  // right lane is still shared before its south branch starts to fan out.
+  const x=6704, {eb,mn,ms,s:edge}=avenueLanes(x);
+  const n=(mn+ms)/2, s=edge+1.05;
   const h=avenueGrade(x,n);
   // Span only eastbound traffic. The outer footing reaches the bank
   // beyond the actual bike path, even as it flares past the asphalt.
@@ -336,9 +322,10 @@ function furniture(g:Brush) {
     const a=h+(i%2?6.59:8.44),b=h+(i%2?8.44:6.59);
     g.quad(steel,[x,a-.08,l],[x,a+.08,l],[x,b+.08,r],[x,b-.08,r]);
   }
-  guide(g,x-.21,h+6.42,(eb[0].center+eb[1].center)/2,1,6.86,"PALM AVE",2);
-  guide(g,x-.21,h+6.42,(eb[2].center+eb[3].center)/2,1,6.86,"I-5 NORTH",2);
-  guide(g,x-.21,h+6.42,eb[4].center,1,3.36,"I-5 SOUTH",1);
+  for(const [first,last,text] of [[0,1,"PALM AVE"],[2,2,"I-5 NORTH"],[3,3,"I-5 N / S"]] as const) {
+    const left=eb[first].lo,right=eb[last].hi;
+    guide(g,x-.16,h+6.42,(left+right)/2,1,right-left-.14,text,last-first+1);
+  }
   // Keep the footings behind both bike buffers. Leave the crossing,
   // ramp mouths and the airspace under the upper span unobstructed.
   for(let x=6534;x<7238;x+=39) {

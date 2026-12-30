@@ -1,7 +1,7 @@
 import plan from "../../../avenlab-server/src/world/palmMain.json" with { type:"json" };
 import { avenueBrush } from "./palmAvenue.ts";
-import { gardenBrush } from "./palmGarden.ts";
 import { letters } from "./palmNorth.ts";
+import { gardenBrush } from "./palmGarden.ts";
 import { elevation } from "./palmNorthGarden.ts";
 import { mainSection } from "./palmMainSurface.ts";
 
@@ -9,7 +9,7 @@ type Pt=number[];
 type Brush=ReturnType<typeof avenueBrush>;
 const {rows,deck,soil,bridge,split,nose,slab,tie}=plan;
 const start=rows[0][0], end=rows[rows.length-1][0];
-const white=3, yellow=4, cement=7, steel=8, black=15, amber=16, ink=17, green=18;
+const white=3, yellow=4, cement=7, steel=8, amber=16, ink=17;
 const at=(r:Pt,x:number,h=.037)=>{
   // Sample the two transfer crowns directly from collision geometry.
   const y=x>r[2] ? r[6] : r[0]<start+25 || r[0]>end-20 ? elevation(deck,x,r[0]) : r[3];
@@ -104,33 +104,16 @@ function structures(g:Brush) {
 }
 
 function signs(g:Brush) {
-  function board(x:number,y:number,z:number,w:number,h:number) {
-    g.box(steel,x,y,z,w+.12,h+.12,.14);
-    g.box(ink,x,y+.06,z+.08,w,h,.035);
-    g.box(green,x,y+.11,z+.11,w-.10,h-.10,.05);
-    return (u:number,v:number,depth=.16)=>[x+u,y+v,z+depth];
-  }
   // Cantilever over the auxiliary lane. Keep the post off both shoulders.
   const [z,,,,,e,y,,x]=mainSection(13542);
   g.post(steel,e+1.35,y-.36,z-.33,.19,9.32);
   for(const dy of [6.17,8.46]) g.box(steel,x+.47,y+dy,z-.33,9.7,.16,.18);
-  const p=board(x,y+5.8,z,7.2,3.25);
-  letters(g,"EXIT 5B",.068,(u,v)=>p(u+1.92,v+2.79));
-  letters(g,"MAIN STREET",.094,(u,v)=>p(u,v+1.81));
-  g.box(amber,x,y+5.91,z+.16,7.08,.97,.035);
-  letters(g,"EXIT",.086,(u,v)=>p(u-1.77,v+.56,.195),black);
-  letters(g,"ONLY",.086,(u,v)=>p(u+1.77,v+.56,.195),black);
-  const arrow=(u:number,v:number)=>[x+u,y+v+5.8,z+.21];
-  g.quad(black,arrow(-.084,1),arrow(.084,1),arrow(.084,.57),arrow(-.084,.57));
-  g.tri(black,arrow(-.31,.6),arrow(.31,.6),arrow(0,.2));
+  g.sign({kind:"exit",position:[x,y+5.8+3.25/2,z-.19],yaw:0,width:7.2,height:3.25,
+    text:"Main Street",number:"5B"});
 
   const [s,,r,h,w]=mainSection(nose-26),cx=(r+w)/2;
   g.post(steel,cx,elevation(soil,cx,s)-.14,s-.1,.09,3.72);
-  const q=board(cx,h+1.18,s,2.08,1.93);
-  letters(g,"EXIT",.067,(u,v)=>q(u,v+1.38));
-  letters(g,"5B",.076,(u,v)=>q(u-.4,v+.53));
-  g.quad(ink,q(.19,.27),q(.32,.15),q(.79,.62),q(.66,.74));
-  g.tri(ink,q(.84,.83),q(.84,.35),q(.36,.83));
+  g.sign({kind:"gore",position:[cx,h+1.18+1.93/2,s],yaw:0,width:2.08,height:1.93,number:"5B"});
 
   // Development limit at the future Main Street approach. Leave the
   // entire through carriageway open onto the original signed road.

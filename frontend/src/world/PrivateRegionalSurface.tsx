@@ -9,6 +9,7 @@ import { streetLampPower } from "../worldBuilder/scene/streetLampPower";
 import { nightAt } from "./nightSky";
 import { weatherAt } from "./weather";
 import { createPalmStreetlights } from "./palmStreetlights";
+import { createPalmSigns } from "./palmSigns";
 import { createPalmVegetation } from "./palmVegetation";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { admittedSurfaces } from "../reviews/driveFrame";
@@ -63,11 +64,13 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
     const releaseDetail = palmCrossings.has(manifest) ? detailPalmMaterials(materials) : undefined;
     const life = new AbortController();
     const lamps = palmCrossings.has(manifest) ? createPalmStreetlights(root,life.signal) : undefined;
+    const signs = palmCrossings.has(manifest) ? createPalmSigns(root,life.signal) : undefined;
     const planting = palmCrossings.has(manifest) ? createPalmVegetation(root,life.signal) : undefined;
     const loaded = new Map<string, Mesh[]>();
     const road = streamRoadSectors(manifest, life.signal, (key, layers) => {
       planting?.replace(key,layers);
       lamps?.replace(key,layers);
+      signs?.replace(key,layers);
       for (const mesh of loaded.get(key) ?? []) root.remove(mesh);
       loaded.delete(key);
       if (!layers.length) return;
