@@ -1,3 +1,4 @@
+import { fitBajaPanels } from "./bajaPanels.ts";
 import { torreyOptics } from "./torreyOptics.ts";
 import { c8Optics, reviewOptic } from "./reviewOptics.ts";
 import { fitModel3Glazing } from "./model3Glazing.ts";
@@ -295,6 +296,10 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       releaseTrim.push(releaseGlazing);
     }
   });
+  if (baja) for (const root of roots) {
+    const restore = fitBajaPanels(root);
+    if (restore) releaseTrim.push(restore);
+  }
   return () => {
     for (const [mesh, material] of saved) mesh.material = material;
     for (const variants of owned.values()) for (const material of variants.values()) material.dispose();
