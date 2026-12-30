@@ -45,11 +45,16 @@ function updatePlateLights(plate: ReturnType<typeof mountLicensePlate>, entityId
   plate.setNight(useRenderSettingsStore.getState().vehicleLights && Boolean(mask & VehicleFlags.HEADLIGHTS));
 }
 
-// JSON snapshots allocate new axle objects even when every setting matches.
-// Reuse the pair so ordinary motion packets do not remount the wheels.
-function createWheelSelector() {
+// Snapshots allocate new nested objects even when every setting matches.
+// Reuse equal choices so motion packets do not remount a fitted car.
+function createAppearanceSelector() {
   let last:HeroAppearance['wheels'];
+  let parts:HeroAppearance['ae86_parts'];
   return (value:HeroAppearance)=>{
+   if (value.ae86_parts && value.ae86_parts !== parts) {
+     if (parts && shallow(parts,value.ae86_parts)) value={...value,ae86_parts:parts};
+     else parts=value.ae86_parts;
+   }
    const next=value.wheels;
    if (!next || next===last) return value;
    if (last && shallow(last.front,next.front) && shallow(last.rear,next.rear)) return {...value,wheels:last};
@@ -67,8 +72,8 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
  const changing=useUIStore(s=>s.overlay === "vehicle_select");
  const local=useConnectionView(s => s.playerId);
  const preview=useHeroLoadouts(s=>s.loadouts[model]);
- const stableWheels=useMemo(()=>createWheelSelector(),[]);
- const confirmed=useMotionView(useShallow(s=>stableWheels(snapshotEntity(s.snapshot,entityId??s.playerId)?.appearance??FACTORY_APPEARANCE)));
+ const stableAppearance=useMemo(()=>createAppearanceSelector(),[]);
+ const confirmed=useMotionView(useShallow(s=>stableAppearance(snapshotEntity(s.snapshot,entityId??s.playerId)?.appearance??FACTORY_APPEARANCE)));
  const owner=local && (!entityId || entityId===local) ? local : undefined;
  // The visual group is in the measured scene frame, above the imported
  // vehicle root and independent of every wheel, including on SocketCar.

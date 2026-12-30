@@ -4,6 +4,7 @@ import { acquireBayVehicle, hasBayVehicle } from "./bayVehicle";
 import { useCommittedResource } from "../characters/useCommittedResource";
 import { useGarageStyle } from "../../vehicles/cosmetics/useGarageStyle";
 import { FACTORY_APPEARANCE, useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
+import { Ae86Exterior } from "../../vehicles/Ae86Exterior";
 import { CoastExterior } from "../../vehicles/CoastExterior";
 import { PreviewContactShadow } from "./PreviewContactShadow";
 import { VehicleDragVolume } from "./PreviewTurntable";
@@ -66,7 +67,7 @@ function BayExterior({ model, platform, onSettled, active = true }: ComponentPro
   const { scene } = useAssetGLTF(vehicleAssetDefinition(model).model, "/draco/");
   const prepare = useCallback(() => acquireBayVehicle(scene, model), [scene, model]);
   const car = useCommittedResource(prepare);
-  const style = useHeroLoadouts(s => s.loadouts[model]) ?? FACTORY_APPEARANCE;
+  const style = useHeroLoadouts(s => model === "ae86" && s.draft?.vehicle === model ? s.draft.appearance : s.loadouts[model]) ?? FACTORY_APPEARANCE;
   const invalidate = useThree(s => s.invalidate);
   useGarageStyle(car?.root, model, style, invalidate);
   const display = useMemo(() => car && fitPreviewToPlatform(car.measurements, platform), [car, platform]);
@@ -83,6 +84,7 @@ function BayExterior({ model, platform, onSettled, active = true }: ComponentPro
     <PreviewContactShadow footprint={display.footprint} offset={display.shadowOffset} />
     <group name="selection-vehicle-glb" position={display.position} scale={display.scale} userData={{ model, showroomBounds }}>
       <primitive object={car.root} dispose={null} />
+      {model === "ae86" && <Ae86Exterior studio stock={car.root} style={style}/>}
       {model === "brz" && <CoastExterior garage stock={car.root} style={style}
         floor={car.measurements.support.min.y} hinges={car.hinges} parkedWheels={car.wheels?.wheels} />}
       <VehicleDragVolume bounds={car.measurements.bounds} />

@@ -1,3 +1,4 @@
+import { Ae86Exterior } from "../../vehicles/Ae86Exterior";
 import { CoastExterior } from "../../vehicles/CoastExterior";
 import { useCallback, useLayoutEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -70,6 +71,7 @@ export function GarageParkedVehicle({ onFootprint, inside }: { inside?: () => bo
   return <group name="garage-parked-vehicle" userData={{ model, tier: "full", driverDoor: vehicle.driverDoor }}>
     <group ref={host} position={vehicle.offset}>
       <primitive object={vehicle.root} dispose={null} />
+      {model === "ae86" && <Ae86Exterior stock={vehicle.root} style={appearance}/>}
       {model === "brz" && <CoastExterior garage inside={inside} stock={vehicle.root} style={appearance}
         floor={-vehicle.offset[1]} hinges={vehicle.hinges} parkedWheels={vehicle.wheels?.wheels} />}
     </group>
