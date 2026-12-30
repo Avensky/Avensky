@@ -17,6 +17,7 @@ export function armRegulation(control: Control, [dx]: Axis) {
   return control === "minor-stop" ? dx === 0 ? "stop" : "through" : control;
 }
 export const signalMastHeight=(lanes:number)=>lanes>=6?8:lanes===4?7.65:7;
+export const streetLaneWidth=3.35;
 export const turnJunction="junction-cross-arrows-6";
 export function streetProgram(item:LayoutObject,spec:RoadProfile) {
   const scale=Math.max(item.size[0]/spec.piece.size[0],item.size[2]/spec.piece.size[2]);
@@ -25,7 +26,7 @@ export function streetProgram(item:LayoutObject,spec:RoadProfile) {
 function profile(family: Family, lanes: number, arms: Axis[], control: Control, id: string, label: string) {
   const street=family==="street", intersection=control!=="through" || arms[0]===west;
   const scenic=isScenicRoad(id);
-  const laneWidth=street ? 3.35 : 3.65, shoulder=scenic ? 2.8 : street ? .45 : 1.45;
+  const laneWidth=street ? streetLaneWidth : 3.65, shoulder=scenic ? 2.8 : street ? .45 : 1.45;
   const median=street ? lanes===2 ? .32 : 2.8 : 1.6;
   const width=(scenic?10:lanes)*laneWidth+2*shoulder+median;
   const span=scenic ? (intersection?150:42) : intersection ? width+12 : 36;
@@ -150,7 +151,7 @@ profile("street",6,[north,south],"through",scenicStreet,"Scenic boulevard · 6 l
  * before the driver enters the intersection. All offsets are relative to the approach. */
 export function controlFixture([dx,dz]:Axis,width:number,span:number,control:Control,shoulder=.45) {
   const along=control==="signal" ? -width/2-1.4 : span/2-1;
-  const verge=width/2+1.05, headOffset=control==="signal" ? width/2-shoulder-3.35/2 : verge;
+  const verge=width/2+1.05, headOffset=control==="signal" ? width/2-shoulder-streetLaneWidth/2 : verge;
   // Mount the back of the octagon on the driver-facing side of the 16 cm post.
   const face=control==="stop" ? along+.08+.045/2 : along;
   return {base:[dx*along+dz*verge,dz*along-dx*verge] as const,
