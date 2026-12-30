@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { Box3, Group, Raycaster, Texture, Vector3 } from "three";
+import {
+  Box3, BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, Raycaster, Texture, Vector3,
+} from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { fitTrxCab } from "../src/vehicles/tools/trxCab.ts";
+import { fitTrxLivery } from "../src/vehicles/tools/trxLivery.ts";
 
 test("no cab repair on unrelated, miniature or incomplete vehicles", () => {
   const root = new Group(), cab = new Group(), cap = new Group();
@@ -13,6 +16,70 @@ test("no cab repair on unrelated, miniature or incomplete vehicles", () => {
   root.add(cab.add(cap.add(new Group(), new Group(), new Group())));
   assert.equal(fitTrxCab(root), undefined);
   assert.equal(cap.children.length, 3);
+});
+
+function checkLettering(sign, originals) {
+  const [white, gold, shadow] = sign.children;
+  assert.equal(shadow.name, "TRX lettering shadow");
+  assert.ok(shadow.material.color.r < .05);
+  for (const [mesh, width, y, offset] of [[white,.942,.966,.012], [gold,.880,.858,.007]]) {
+    const g = mesh.geometry, orig = originals.get(mesh);
+    for (const slot of ["position","normal"]) {
+      const stripes = orig.attributes[slot].array.filter((_,i) => orig.attributes.position.getY(Math.floor(i/3)) < .8);
+      assert.equal(stripes.length, 560*3);
+      assert.deepEqual(g.attributes[slot].array.slice(0,stripes.length), stripes);
+    }
+    for (const side of [-1,1]) {
+      const p = g.attributes.position, letters = [];
+      for (let i = 0; i < p.count; i++) {
+        if (p.getX(i)*side < 0 || p.getY(i) < .8) continue;
+        letters.push([side*(.585-p.getZ(i)), p.getY(i)]);
+        assert.ok(side * g.attributes.normal.getX(i) > .9);
+      }
+      const x = letters.map(v => v[0]);
+      assert.ok(Math.abs(Math.max(...x) - Math.min(...x) - width) < 1e-6);
+      assert.ok(Math.abs(Math.min(...letters.map(v => v[1])) - y) < 1e-6);
+      const s = shadow.geometry.attributes.position;
+      const shade = [];
+      for (let i = 0; i < s.count; i++) {
+        if (s.getX(i)*side > 0 && (s.getY(i) > .94) === (mesh === white)) {
+          shade.push([side*(.585-s.getZ(i)), s.getY(i)]);
+        }
+      }
+      assert.equal(shade.length, letters.length);
+      letters.forEach(([u,v], i) => {
+        assert.ok(Math.abs(shade[i][0]-u-offset) < 1e-6 && Math.abs(shade[i][1]-v+offset) < 1e-6);
+      });
+    }
+  }
+}
+
+test("both TRX doors face the reader, retain the stripes and release only owned geometry", () => {
+  const cab = new Group(), sign = new Group();
+  sign.name = "RAM09_Livery";
+  cab.add(sign);
+  const body = new BoxGeometry(2,.46,1.12).translate(0,.98,.58);
+  const originals = new Map();
+  for (const [color, count] of [["Ceramic white",808],["Safety gold",904]]) {
+    const g = new BufferGeometry(), mesh = new Mesh(g);
+    const p = new Float32BufferAttribute(new Float32Array(count*3), 3);
+    for (let i = 0; i < count; i++) p.setXYZ(i, i%2 ? 1 : -1, i < 560 ? .76 : 1, i/count);
+    g.setAttribute("position", p);
+    g.setAttribute("normal", p.clone());
+    g.setIndex(Array(count*1.5).fill(0));
+    mesh.material.name = "R09 | " + color;
+    originals.set(mesh,g);
+    sign.add(mesh);
+  }
+  assert.equal(fitTrxLivery(cab, body.clone().translate(0,1,0)), undefined, "no complete door surface");
+  for (const [m,g] of originals) assert.equal(m.geometry,g);
+  const restore = fitTrxLivery(cab,body);
+  assert.ok(restore);
+  assert.equal(fitTrxLivery(cab,body),undefined);
+  checkLettering(sign,originals);
+  restore();
+  assert.equal(sign.children.length,2);
+  for (const [m,g] of originals) assert.equal(m.geometry,g);
 });
 
 // Run against the private staging model when mounted. Keep the source out of Git.
@@ -43,6 +110,9 @@ test("W09 retained channels, closed-door seams, rear glass, rig clearance and ca
   }
   const restore = fitTrxCab(scene);
   assert.ok(restore);
+  const sign = scene.getObjectByName("RAM09_Livery");
+  checkLettering(sign,originals);
+  const [white,gold,shadow] = sign.children;
   assert.equal(fitTrxCab(scene), undefined);
   assert.deepEqual(body.geometry.index.array, originals.get(body).index.array);
   assert.deepEqual(originals.get(body).attributes.position.array, originalSkin);
@@ -62,15 +132,17 @@ test("W09 retained channels, closed-door seams, rear glass, rig clearance and ca
   const bed = new Box3().setFromObject(scene.getObjectByName("towtruck_LOD0"), true);
   assert.ok(new Box3().setFromObject(cap,true).min.z - bed.max.z >= .024);
   const changes = [...originals].filter(([m,g]) => m.geometry !== g).map(([m]) => m);
-  assert.deepEqual(new Set(changes), new Set([body,shell,backing]));
+  assert.deepEqual(new Set(changes), new Set([body,shell,backing,white,gold]));
   let disposed = 0;
-  for (const m of changes) {
+  for (const m of [...changes,shadow]) {
     assert.ok(m.geometry.attributes.position.array.every(Number.isFinite));
     assert.ok(m.geometry.attributes.normal.array.every(Number.isFinite));
     m.geometry.addEventListener("dispose", () => disposed++);
   }
+  shadow.material.addEventListener("dispose", () => disposed++);
   restore(); restore();
-  assert.equal(disposed,3);
+  assert.equal(disposed,7);
+  assert.deepEqual(sign.children, [white,gold]);
   for (const [m,g] of originals) assert.equal(m.geometry,g);
   const x = body.geometry.attributes.position;
   x.setZ(12412,-.19);

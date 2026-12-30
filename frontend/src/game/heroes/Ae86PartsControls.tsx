@@ -1,5 +1,5 @@
 import { GameButton } from "../../components/GameButton";
-import { ae86Donors, ae86Preset, ae86Presets, useAe86Status } from "../../vehicles/ae86Installed";
+import { ae86Preset, ae86Presets } from "../../vehicles/ae86Installed";
 import { ae86Choices, normalizeAe86Parts, type Ae86Parts, type Ae86Slot } from "../../vehicles/cosmetics/ae86Parts";
 
 const options = [
@@ -12,8 +12,8 @@ type Props = { parts?: Ae86Parts; onChange: (parts:Ae86Parts) => void; disabled?
 export function Ae86PartsControls({parts, onChange, disabled}: Props) {
   const current = normalizeAe86Parts(parts);
   return <>
-    <div className="panel-color-title">AE86 parts</div>
-    <div className="look-palette" role="group" aria-label="AE86 presets" data-controller-row>
+    <div className="panel-color-title">AE86 parts · Builds</div>
+    <div className="look-palette" role="group" aria-label="AE86 presets" data-controller-row data-controller-columns="2">
       {ae86Presets.map(([id, label]) =>
         <GameButton key={id} variant="custom" disabled={disabled} data-ae86-preset={id}
           aria-pressed={current === ae86Preset(id)} onPress={() => onChange(ae86Preset(id))}>
@@ -21,7 +21,7 @@ export function Ae86PartsControls({parts, onChange, disabled}: Props) {
         </GameButton>)}
     </div>
     <div className="panel-color-title">Mix individual parts</div>
-    <div className="look-palette" role="group" aria-label="AE86 individual parts" data-controller-row>
+    <div className="look-palette" role="group" aria-label="AE86 individual parts" data-controller-row data-controller-columns="2">
       {options.map(([slot, label]) =>
         <GameButton key={slot} variant="custom" disabled={disabled} data-ae86-part={slot}
           aria-pressed={!!current[slot]} onPress={() => onChange(normalizeAe86Parts({
@@ -29,17 +29,4 @@ export function Ae86PartsControls({parts, onChange, disabled}: Props) {
           }))}>{label}</GameButton>)}
     </div>
   </>;
-}
-
-export function Ae86Review(props: Props) {
-  const status = useAe86Status();
-  const requested = ae86Donors(props.parts);
-  return <details className="ae86-review">
-    <summary>Mix AE86 parts</summary>
-    <aside>
-      <Ae86PartsControls {...props}/>
-      <p role="status">{!requested ? "Factory body" : status === requested ? "Parts fitted"
-        : status < 0 ? "Parts unavailable" : "Fitting parts…"}</p>
-    </aside>
-  </details>;
 }

@@ -8,7 +8,9 @@ const useTints = create<Record<string,WindowTone>>(()=>({}));
 // Device preferences are scoped to the signed-in profile, including in the local car.
 export function useWindowTint(model?: string) {
   const owner = useSocialStore(s=>s.view?.profile.id ?? s.profileOwner);
-  const key = owner && model ? "avensky.tint.1."+JSON.stringify([owner,model]) : "";
+  const review = typeof window!=="undefined" && new URLSearchParams(window.location.search).has("vehicle-review");
+  const key = review && model ? "avensky.tint.preview."+model :
+    owner && model ? "avensky.tint.1."+JSON.stringify([owner,model]) : "";
   const initial = useMemo(()=>{
     try {
       const value = key && localStorage.getItem(key);

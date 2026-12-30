@@ -734,30 +734,68 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
   .vehicle-browser #vehicle-filters:not([hidden]) ~ .vehicle-strip { min-height:160px; }
 }
 
-.vehicle-identity .vehicle-build {
-  display: inline-flex; align-items: center; max-width: 100%; min-height: 44px;
-  margin-top: 5px; padding-left: 10px; gap: 6px; pointer-events: auto;
-  background: var(--catalog-face, #171410ee); border: 1px solid var(--catalog-line, #ffffff50);
-  color: var(--app-accent); font: 800 11px system-ui; letter-spacing: .05em; text-transform: uppercase;
+.hero-workshop-picker[data-vehicle-picker] .fleet-inspect .garage-customize {
+  color: #17120d; background: var(--app-accent); border: 0; font: italic 900 15px/1.1 system-ui;
+  text-shadow: none; padding: 0 16px; min-height: 46px; pointer-events: auto;
+  clip-path: polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
 }
-.vehicle-identity .vehicle-build select {
-  align-self: stretch; min-width: 0; max-width: min(245px, 46vw); color: #fff;
-  background: transparent; border: none; padding: 0 4px; cursor: pointer; font: 700 13px system-ui;
+.hero-workshop-picker .fleet-inspect .garage-customize:focus-visible { box-shadow: inset 0 0 0 3px white; }
+.hero-workshop-picker .fleet-inspect { max-width:100%; flex-wrap:wrap; z-index:3; }
+.hero-workshop-picker .fleet-inspect .work-print > .look-menu { width:min(350px,82vw); }
+@media (max-width: 560px) {
+  .hero-workshop-picker[data-vehicle-picker] .fleet-inspect:has(.garage-customize) { flex-direction:row; }
 }
-.vehicle-identity .vehicle-build option { color: white; background: #191715; }
-.vehicle-identity .vehicle-build:focus-within { outline: 2px solid var(--app-accent); }
-
-.vehicle-identity:has(.ae86-review[open]) { z-index: 8; }
-.ae86-review { position: relative; width: fit-content; margin-top: 5px; pointer-events: auto; }
-[data-catalog-first] .ae86-review { margin-left: auto; }
-.ae86-review summary, .ae86-review aside {
-  border: 1px solid var(--catalog-line, #ffffff50); background: #171410f7;
-  font: 700 13px system-ui; color: white; padding: 10px 12px; text-align: left;
+.look-menu .look-art.parts-art { background-size:202% 202%; }
+.look-menu .look-grid .parts-art { inset:0; }
+.look-menu .look-nav { position:sticky; top:0; z-index:3; background:#0d1119fa; }
+.look-menu .paint-finish-link {
+  isolation:isolate; overflow:hidden; justify-content:space-between; min-height:52px; padding-inline:12px;
+  background:#171d27; text-shadow:0 1px 4px black; margin-bottom:7px; clip-path:var(--look-shape);
 }
-.ae86-review summary { cursor: pointer; min-height: 40px; }
-.ae86-review aside { position: absolute; width: min(300px, 77vw); max-height: 45dvh; overflow-y: auto; }
-[data-catalog-first] .ae86-review aside { right: 0; }
-.vehicle-identity .ae86-review .look-palette { gap: 5px; margin: 6px 0 10px; justify-content: start; }
-.vehicle-identity .ae86-review [role=button] { letter-spacing: normal; text-transform: none; text-shadow: none; min-height: 38px; align-items: center; border: 1px solid #ffffff50; background: #332e29; padding: 7px; color: #fff; font: 700 12px system-ui; }
-.vehicle-identity .ae86-review [role=button][aria-pressed=true] { background: var(--app-accent); color: #140d07; }
-.ae86-review p { margin: 4px 0; }
+.paint-finish-link .look-art { inset:-40% 0 -40% 22%; opacity:.55; }
+.paint-finish-link strong { font:italic 850 1.25em/1 system-ui; }
+.paint-finish-link span { font-weight:800; }
+.look-menu[data-editor=kits] .look-palette {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(30%,106px),1fr)); gap:5px;
+}
+.look-menu[data-editor=kits] .look-palette[data-controller-columns="2"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.look-menu[data-editor=kits] .look-palette [role=button] {
+  padding:7px 4px; min-height:48px; font:750 1em/1.2 system-ui; background:#ffffff0c;
+  white-space:normal; overflow-wrap:anywhere; border:1px solid #ffffff26; text-transform:none; letter-spacing:normal;
+}
+.look-menu[data-editor=kits] .look-palette [role=button][aria-pressed=true] {
+  color:var(--app-accent); border-color:currentColor; background:color-mix(in srgb,var(--app-accent) 15%,transparent);
+}
+.look-menu .build-entry { display:flex; gap:5px; margin:5px 0; }
+.look-menu .build-entry > :first-child { flex:1; min-width:0; }
+.build-entry :is(input,button) {
+  display:flex; align-items:center; gap:9px; padding:7px 10px; min-height:44px; min-width:44px;
+  border:1px solid #ffffff35; color:white; font:700 1em/1.2 system-ui; background:#ffffff0b; text-align:left;
+}
+.build-entry input { font-size:16px; background:#090d15; }
+.build-entry input::placeholder { color:#c1c6ce; }
+.build-entry button:disabled { opacity:.5; }
+.build-entry button:not(:first-child) { justify-content:center; color:var(--app-accent); }
+.build-entry button[data-save-preset]:enabled { background:var(--app-accent); color:#14100e; }
+.build-entry i { width:28px; height:28px; flex:none; border:1px solid #ffffff65; transform:skewX(-8deg); }
+.build-entry span { overflow-wrap:anywhere; }
+.saved-builds small { display:block; font:600 12px/1.25 system-ui; color:#cdd3dd; }
+.saved-builds .panel-color-title { display:flex; align-items:center; justify-content:space-between; gap:4px; margin:4px 0 7px; }
+.family-builds .look-grid button.look-tile {
+  display:flex; flex-direction:column; align-items:flex-start; min-width:0; padding:4px 9px 8px;
+  gap:3px; height:auto; border:0; text-align:left; touch-action:pan-y;
+}
+.family-builds .look-tile :is(.fleet-portrait,.hero-portrait-art) { width:100%; height:72px; display:block; }
+.family-builds .look-tile img { object-fit:contain; width:100%; height:100%; }
+.family-builds .look-tile span { font-size:14px; }
+.family-builds .look-tile small { font:650 11px/1 system-ui; color:var(--app-accent); }
+.family-builds button[aria-pressed=true] { box-shadow:inset 0 -3px var(--app-accent); }
+@media (orientation:portrait) and (min-width:375px) and (max-width:900px) {
+  .look-menu > .look-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .look-menu > .look-grid .look-tile { height:clamp(78px,10.5dvh,120px); }
+  .look-menu > .look-grid .look-tile span { font-size:clamp(13px,3.6vw,18px); }
+}
+@media (max-height:500px) {
+  .look-menu .look-nav .look-back { min-height:44px; }
+  .look-menu .look-nav { position:static; }
+}

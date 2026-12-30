@@ -276,7 +276,8 @@ export function VehiclePreview({
   const vehicleFit = currentDriverFit?.model === vehicleId ? currentDriverFit : undefined;
   const garageDriverPose = garageStation && vehicleFit ? vehicleFit : parkedDriverFit;
   const emotePose = vehicleFit && (insideCar || fittingToCar || vehicleFit.clearance) ? vehicleFit : parkedDriverFit;
-  const activeDriver = browsing ? null : wardrobeOpen ? driver : garageDriver;
+  // Keep the standing actor out of the vehicle editor. The wardrobe and seated driver own their poses.
+  const activeDriver = wardrobeOpen ? driver : browsing || (garageOpen && !insideCar && !stationActive) ? null : garageDriver;
   const driverPose = vehicleEmotes ? emotePose : garageDriverPose;
   const panel = garageDoorForEmote(panelEmote) ?? garagePanelForEmote(panelEmote);
   const panelPose = panel ? vehicleFit?.panels?.[panel] : undefined;

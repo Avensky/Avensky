@@ -140,6 +140,17 @@ test("AE86 previews independent Pandem and Mesa parts, waits for the right model
     await settle();
     assert.equal(saves().length, 0);
     assert.equal(preview.getState().fleetVehicle, null);
+    const name = get('[aria-label="Preset name"]');
+    await act(async()=>{
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"value").set.call(name,"Mesa sprint");
+      name.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    await click("[data-save-preset]");
+    assert.equal(saves().length,0,"saving a preset never changes the active loadout");
+    await click(discard);
+    assert.deepEqual(draft(),baseline);
+    await click('[data-load-preset="Mesa sprint"]');
+    assert.deepEqual(draft(),{ ...baseline, ae86_parts:custom });
     await click(apply);
     await settle();
     assert.equal(saves().length, 1);
