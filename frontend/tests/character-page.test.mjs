@@ -1027,7 +1027,9 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert(customization.querySelector('[data-customize-vehicle] .hero-portrait-art'));
     await click('[data-customize-vehicle]');
     assert(find('.vehicle-studio'));
-    assert(find('[data-customize-vehicle][aria-current="page"]'));
+    assert.equal(find('.menu-frame-header .menu-header-actions'),null);
+    await click('.menu-frame-header [data-header-back]');
+    assert(find('[data-vehicle-picker]'));
 
     await click('[data-open-character]');
     await click('#character-editor-tab-body');
@@ -1496,16 +1498,15 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
       const tabs = [...document.querySelectorAll('.menu-frame-header [data-controller-tab-only] [role=tab], .hero-workshop > [data-controller-tab-only] [role=tab]')];
       const originalTab = tabs.find(tab => tab.getAttribute('aria-selected') === 'true');
       const backButton = document.querySelector('.menu-frame-header [data-header-back]');
-      const rightActions = document.querySelectorAll('.menu-frame-header [data-selection-action]:not(:disabled)');
       assert.equal(document.activeElement, originalTab);
       await act(async () => tabs[0].click());
       await key('KeyQ');
       assert.equal(document.activeElement, backButton, 'Q focuses Back without leaving');
       await controller('previous_tab');
+      assert.equal(document.querySelector('.menu-frame-header .menu-header-actions'), null);
+      assert.equal(document.activeElement, tabs.at(-1), 'LB from Back wraps to the last section');
+      assert.equal(tabs.at(-1).getAttribute('aria-selected'), 'true');
       if (entry === 'wardrobe') {
-        assert.equal(document.querySelector('.menu-frame-header .menu-header-actions'), null);
-        assert.equal(document.activeElement, tabs.at(-1), 'LB from Back wraps to the last Wardrobe section');
-        assert.equal(tabs.at(-1).getAttribute('aria-selected'), 'true');
         assert.deepEqual(tabs.map(tab => tab.textContent.trim()), ['Apparel', 'Body', 'Emotes', 'Poses', 'Accessories', 'Settings']);
         assert.ok(document.querySelector('[aria-label="Hand spacing"]'), 'the final Wardrobe tab contains its shared fit settings');
         await controller('previous_tab');
@@ -1519,10 +1520,6 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         await controller('back');
         assert.equal(document.activeElement.dataset.category, 'props');
         await act(async () => tabs.at(-1).click());
-      } else {
-        assert.equal(rightActions.length, 2, 'Vehicle keeps both customization shortcuts');
-        assert.equal(document.activeElement, rightActions[rightActions.length - 1], 'LB wraps to the outermost right action');
-        assert.equal(tabs[0].getAttribute('aria-selected'), 'true', 'focusing a header action preserves the current section');
       }
       await key('KeyE');
       assert.equal(document.activeElement, backButton);
@@ -1680,14 +1677,15 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         assert.equal(loadouts.getState().loadouts.camaro.wheels, null);
         assert.deepEqual(loadouts.getState().draft.appearance, beforePaint);
         await press('.look-back');
-        const wrapPanel = document.querySelector('[aria-label="Stripes & wraps"]');
-        await act(async () => wrapPanel.querySelector('button').click());
-        const pattern = wrapPanel.querySelector('select[aria-label="Wrap pattern"]');
+        await press('[data-look="color"]');
+        await press('[data-look="stripes"]');
+        const pattern = document.querySelector('select[aria-label="Stripe pattern"]');
         pattern.focus();
         await controller('right');
         assert.equal(pattern.value, '1');
         assert.deepEqual(loadouts.getState().draft.appearance, beforePaint, 'vinyl stays in the garage');
-        await press('[data-look="color"]');
+        await press('.look-back');
+        assert.equal(document.activeElement.dataset.look,'stripes');
         await press('[data-look="finish"]');
         document.querySelector('input[aria-label="Metallic reflection strength"]').focus();
         await key('KeyE');

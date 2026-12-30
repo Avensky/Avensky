@@ -51,8 +51,8 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     const choose = async car => {
       await click('[data-hero="' + car + '"]');
       await click('#vehicle-studio-tab-paint, #vehicle-appearance-tab-paint');
-      await click('[aria-label="Expand wraps"]');
     };
+    const wraps = () => click('.look-grid [data-look="wraps"]');
     const rims = () => click('[data-look="rims"]');
     const fit = async () => {
       await click('.look-commit [role=button]:last-child');
@@ -62,6 +62,10 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 380)); });
     const back = () => click('.menu-frame-title [data-header-back]');
     await choose('camaro');
+    assert.ok(get('[data-look="wraps"] .look-art').style.backgroundImage);
+    assert.equal(get('.look-menu [aria-label="Interface theme"]'), null);
+    assert.equal(get('[aria-label="Expand wraps"],[aria-label="Stripes & wraps"],[data-look="stripes"]'), null);
+    await wraps();
     assert.equal(get('.vehicle-wrap-recall'), null);
     const collection = get('[aria-label="Wrap collection"]');
     const designs = [];
@@ -78,7 +82,15 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     assert.deepEqual(designs.sort(), GARAGE_WRAPS.map(design => design.id).sort());
     assert.deepEqual(draft(), FACTORY_APPEARANCE, 'Browsing never applies a design');
     const wrap = get('button[data-wrap]').dataset.wrap;
+    const initialSaves = requests.length;
     await click('button[data-wrap]');
+    assert.equal(draft().wrap, wrap);
+    await click('.look-commit [role=button]:first-child');
+    assert.deepEqual(draft(), FACTORY_APPEARANCE);
+    assert.equal(requests.length, initialSaves, 'A discarded design never saves');
+    await click('button[data-wrap]');
+    await fit();
+    assert.equal(document.activeElement.dataset.look, 'wraps');
     await rims();
     assert.equal(document.querySelectorAll('[data-rim-style]').length, RIM_STYLES.length);
     await click('[data-rim-style="five"]');
@@ -95,6 +107,20 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     await paint('Crimson red');
     assert.equal(get('[data-look="finish"]'), null);
     await click('[data-look="color"]');
+    const {useGarageRimPreview} = await load('game/heroes/garageRimPreview.ts');
+    const beforeStripesPreview = draft();
+    await click('[data-look="stripes"]');
+    const pattern = get('[aria-label="Stripe pattern"]');
+    await act(async () => {
+      pattern.value = '1';
+      pattern.dispatchEvent(new Event('change', {bubbles:true}));
+    });
+    assert.equal(useGarageRimPreview.getState().wrap.style, 1);
+    assert.equal(get('.look-commit'), null, 'Preview-only stripes do not promise a save');
+    await back();
+    assert.equal(document.activeElement.dataset.look, 'stripes');
+    assert.equal(useGarageRimPreview.getState().wrap, null);
+    assert.deepEqual(draft(), beforeStripesPreview, 'Back restores the wrap without changing the paint');
     await click('[data-look="finish"]');
     await click('[data-finish="matte"]');
     await click('.look-commit [role=button]:last-child');
@@ -109,16 +135,16 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     await choose('brz');
     assert.deepEqual(draft(), FACTORY_APPEARANCE);
     await paint('Cobalt blue');
-    await click('[aria-label="Expand wraps"]');
     await rims();
     await click('[aria-label="Rims: Cyan"]');
     await click('[data-rim-style="wire"]');
     await fit();
-    await click('[aria-label="Expand wraps"]');
+    await wraps();
     await click('.vehicle-wrap-recall');
     const brz = {...FACTORY_APPEARANCE, wrap, rimStyle:'wire', rimColor:'#19ceec', body:'#1456d9'};
     assert.deepEqual(draft(), brz);
     assert.equal(get('[data-wrap][aria-pressed="true"]').dataset.wrap, wrap);
+    await fit();
     await settle();
     assert.deepEqual(cache.getState().loadouts, {camaro, brz});
     assert.ok(requests.every(request => !request.make_default));
@@ -131,7 +157,6 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     await click('.paint-chip:first-child');
     await click('.look-commit [role=button]:last-child');
     await click('.look-back');
-    await click('[aria-label="Expand wraps"]');
     await rims();
     assert.deepEqual(draft(), {...camaro, body:'factory'});
     await click('Reset rim color');
@@ -141,10 +166,11 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     assert.deepEqual(draft(), {...FACTORY_APPEARANCE, wrap, finish:'matte'});
     await click('[data-rim-style="mesh"]');
     await fit();
-    await click('[aria-label="Expand wraps"]');
+    await wraps();
     await click('Remove wrap');
     assert.deepEqual(draft(), {...FACTORY_APPEARANCE, rimStyle:'mesh', finish:'matte'});
     await click('button[data-wrap]');
+    await fit();
     await settle();
 
     // Body, hood and trunk share one preview and one explicit save.
@@ -325,12 +351,27 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     assert.equal(useVehicleStudioStore.getState().detail, 'nose');
     await click('.look-back');
 
-    // The BRZ is the only measured trunk. Opening this page borrows the lid
-    // until Back, without closing a lid the player already had open.
-    const accessories = '[data-look="trunk-accessories"]';
+    // Cargo mounts and the BRZ's separate trunk bottle belong with upgrades.
+    const mounts = '[data-nitrous-open]';
     const bottle = '[data-trunk-prop="blue-bottle"]';
     const empty = '[data-trunk-prop="factory"]';
-    assert.equal(get(accessories), null);
+    const engineUpgrades = async () => {
+      await click('#vehicle-studio-tab-performance');
+      await click('[data-upgrades-open="engine"]');
+    };
+    assert.equal(get('[data-look="trunk-accessories"]'), null);
+    await engineUpgrades();
+    await click(mounts);
+    assert.ok(get('.nitrous-kit'));
+    assert.equal(get(bottle), null, 'cargo mounts cannot install the BRZ trunk bottle');
+    await click('One nitrous bottle');
+    await back();
+    assert.ok(get('[data-part="nitrous"]'), 'fitting a cargo bottle immediately enables stage selection');
+    await click(mounts);
+    await click('Remove nitrous bottle');
+    await back();
+    assert.equal(get('[data-part="nitrous"]'), null);
+    await back();
     await back();
     await choose('brz');
     // Try each pair on the saved BRZ with its existing wrap and wire wheels.
@@ -391,8 +432,14 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     assert.deepEqual(cache.getState().loadouts.brz, brz);
     const prior = requests.length;
     const studio = useVehicleStudioStore.getState;
+    assert.equal(get('[data-look="trunk-accessories"]'), null);
+    await click('[data-look="interior"]');
+    assert.equal(get('.nitrous-kit'), null);
+    await click('.look-back');
+    await engineUpgrades();
+    assert.equal(get('[data-part="nitrous"]'), null);
     assert.equal(studio().parts.trunk, false);
-    await click(accessories);
+    await click(mounts);
     assert.equal(studio().parts.trunk, true);
     assert.equal(studio().detail, 'aero');
     assert.equal(get(empty).getAttribute('aria-pressed'), 'true');
@@ -412,15 +459,26 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     assert.deepEqual(cache.getState().loadouts.brz, styledBrz);
     await click(empty);
     assert.deepEqual(draft(), brz);
-    await click('.look-back');
+    await back();
     assert.deepEqual(draft(), styledBrz);
     assert.equal(studio().parts.trunk, false);
-    assert.equal(studio().detail, null);
-    assert.equal(document.activeElement, get(accessories));
+    assert.equal(studio().detail, 'engine');
+    assert.equal(document.activeElement, get(mounts));
+    assert.ok(get('[data-part="nitrous"]'));
     await act(async () => studio().setPart('trunk', true));
-    await click(accessories);
-    await click('.look-back');
+    await click(mounts);
+    await click(empty);
+    await apply();
+    await settle();
+    assert.deepEqual(cache.getState().loadouts.brz, brz);
+    await click('[data-nitrous-close]');
     assert.equal(studio().parts.trunk, true);
+    assert.equal(get('[data-part="nitrous"]'), null);
+    await click(mounts);
+    await click(bottle);
+    await apply();
+    await settle();
+    await click('#vehicle-studio-tab-paint');
     await click('[data-look="restore"]');
     assert.equal(draft().trunkProp, 'factory');
     await apply();
