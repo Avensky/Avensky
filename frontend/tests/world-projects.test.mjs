@@ -326,7 +326,7 @@ test("late project reads cannot overwrite edits, a reselected project, or a newe
 });
 
 test("saved-world loading retains server identity and save destination resets when a local project is opened", async () => {
-  await withEditor(async ({ actions, projects, load, ui }) => {
+  await withEditor(async ({ actions, projects, load, ui, layout }) => {
     const base = source();
     const client = await load("net/socialClient.ts"), requests = [];
     let deferApply = false;
@@ -396,6 +396,12 @@ test("saved-world loading retains server identity and save destination resets wh
       assert.equal(projects.useWorldProjectStore.getState().activeSavedWorldId, 42);
       assert.ok((await projects.listWorldProjects()).some(project => project.id === next.id));
       assert.equal(button("SAVE WORLD & TEST DRIVE").disabled, false);
+      const readyLayout = layout.getState().doc, sent = requests.length;
+      await act(async () => layout.setState({doc:{...readyLayout,objects:[...readyLayout.objects,
+        {id:"unavailable-mall",model:{asset:"shopping-mall-galleria"}}]}}));
+      assert.equal(button("SAVE WORLD & TEST DRIVE").disabled,true);
+      await assert.rejects(applyEditorDraft(42), /mall.*not ready/i);
+      assert.equal(requests.length,sent,"an unavailable private collider cannot send an apply request");
     } finally { await act(async () => root.unmount()); }
   });
 });

@@ -3,7 +3,6 @@ import { GaugeDisc, Hub, Needle, ScaleMarks } from "./Gauge";
 import { arcPath, rpmAngle, rpmFaceMax, rpmTicks, RPM_START as start, RPM_END as end } from "./gaugeGeometry";
 import type { DisplayPower } from "./dashboardModel";
 import { RpmLights } from "./InstrumentLights";
-import { GearClock } from "../Cockpit/CabinClock";
 
 const RpmFace = memo(function RpmFace({ max, redline }: { max: number; redline: number }) {
   const ticks = useMemo(() => rpmTicks(max), [max]);
@@ -21,19 +20,17 @@ const DigitalReadouts = memo(function DigitalReadouts({ gear, speed, unit, power
 }) {
   const lit = power === "running" || power === "cranking" || power === "on";
   return <g className="gauge-displays" data-power={power}>
-    <rect x="122" y="110" width="56" height="29" rx="1" className="gauge-lcd-recess" />
-    <rect x="62" y="150" width="88" height="30" rx="1" className="gauge-lcd-recess" />
+    <rect x="122" y="110" width="56" height="30" className="gauge-lcd-recess" />
+    <rect x="62" y="150" width="88" height="27" className="gauge-lcd-recess" />
     <g className="gauge-lcd-illumination">
       <g className="gauge-lcd" data-readout="gear">
-        <rect x="62" y="150" width="88" height="30" rx="1" />
-        <text x="84" y="159" className="gauge-lcd-label">{lit ? "GEAR" : ""}</text>
-        <GearClock lit={lit} />
-        <text x="132" y="166" className="gauge-lcd-gear">{!lit ? "" : park ? "P" : gear === null ? "—" : gear === -1 ? "R" : gear === 0 ? "N" : gear}</text>
+        <rect x="122" y="110" width="56" height="30" />
+        <text x="150" y="125" className="gauge-lcd-gear">{!lit ? "" : park ? "P" : gear === null ? "—" : gear === -1 ? "R" : gear === 0 ? "N" : gear}</text>
       </g>
       <g className="gauge-lcd" data-readout="speed">
-        <rect x="122" y="110" width="56" height="29" rx="1" />
-        <text x="157" y="123">{!lit ? "" : speed === null ? "—" : Math.round(speed)}</text>
-        <text x="134" y="134" className="gauge-lcd-label">{lit ? unit : ""}</text>
+        <rect x="62" y="150" width="88" height="27" />
+        <text x="95" y="164">{!lit ? "" : speed === null ? "—" : Math.round(speed)}</text>
+        <text x="136" y="168" className="gauge-lcd-label">{lit ? unit : ""}</text>
       </g>
     </g>
   </g>;

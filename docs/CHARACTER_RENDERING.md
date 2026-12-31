@@ -5,6 +5,16 @@ player's career, clothing, hair, colors, face choice, voice and animation state
 remain independent of the reusable model data. Keep the existing save IDs and
 the [creator contract](CHARACTER_CREATION_PLAN.md).
 
+## People in previews and vehicles
+
+Use the approved Vesper and Dorian rigs for every person, including background
+guests. Use [heroVariant](../frontend/src/game/characters/heroVariants.ts) for
+authored guests and keep player appearances tied to their saved choices.
+Give each guest a stable slot and an independent pose. Only the local player
+can take the prepared player model. Mount guests with `HubCharacter heroOnly`
+and leave places empty while any required asset is unavailable. Reduce the
+number of visible guests under load. Never substitute a simplified person.
+
 ## Ownership boundaries
 
 | Resource | Share where | Owner and invalidation |

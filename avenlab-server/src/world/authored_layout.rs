@@ -73,7 +73,13 @@ pub enum LayoutBase { Replace, Overlay }
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct DestructionSettings { pub enabled: bool, pub hp:f32, #[serde(rename="smallArms")] pub small_arms:f32, pub cannon:f32, pub bomb:f32, pub rubble:String }
 #[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct TrolleyLivery { pub paint: String, pub wrap: String }
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct LayoutObject {
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub finishes: Option<std::collections::BTreeMap<String, RoomFinish>>,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub trolley: Option<TrolleyLivery>,
     #[serde(default, skip_serializing_if="Option::is_none")] pub destruction: Option<DestructionSettings>,
     pub id: String,
     pub name: String,
@@ -178,6 +184,11 @@ fn vector_ok(value: &[f32; 3], min: f32, max: f32) -> bool {
 fn identifier(value: &str, max: usize) -> bool {
     !value.is_empty() && value.len() <= max && value.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RoomFinish {
+    pub material: String, pub tint: String, pub scale: f32, pub angle: f32, pub roughness: f32,
+}
 fn color_ok(value: &str) -> bool {
     value.len() == 7 && value.starts_with('#') && value.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit)
 }
@@ -223,6 +234,23 @@ impl AuthoredLayout {
             anyhow::ensure!(identifier(&object.id, 96) && ids.insert(object.id.clone()), "Invalid or duplicate authored piece ID");
             anyhow::ensure!(identifier(&object.piece, 64) && !object.name.trim().is_empty() && object.name.chars().count() <= 80, "Invalid piece name");
             anyhow::ensure!(vector_ok(&object.position, -100000.0, 100000.0) && vector_ok(&object.size, 0.02, 512.0) && object.yaw.is_finite() && object.yaw.abs() <= 36000.0, "Invalid authored piece transform");
+            if let Some(faces) = &object.finishes {
+                anyhow::ensure!(matches!(object.piece.as_str(), "wall" | "floor" | "ceiling")
+                    && object.model.is_none() && object.road.is_none() && object.vehicle.is_none()
+                    && object.terrain.is_none() && object.parts.len() == 1
+                    && matches!(object.parts[0].shape, PartShape::Box)
+                    && object.parts[0].rise.unwrap_or(0.0) == 0.0, "Invalid paint surface");
+                for (side, f) in faces {
+                    anyhow::ensure!(matches!(side.as_str(), "front" | "back")
+                        && matches!(f.material.as_str(), "paint" | "wood" | "tile" | "marble" | "plaster" | "planks" | "brick")
+                        && color_ok(&f.tint) && (0.25..=8.0).contains(&f.scale)
+                        && (0.0..=360.0).contains(&f.angle) && (0.0..=1.0).contains(&f.roughness), "Invalid paint finish");
+                }
+            }
+            if let Some(t) = &object.trolley {
+                anyhow::ensure!(object.piece == "sidewalk" && color_ok(&t.paint)
+                    && matches!(t.wrap.as_str(), "plain" | "stripe" | "coast"), "Invalid trolley livery");
+            }
             anyhow::ensure!(color_ok(&object.color), "Invalid authored piece color");
             anyhow::ensure!([kit.is_some(),object.model.is_some(),object.road.is_some(),object.vehicle.is_some(),object.terrain.is_some()].iter().filter(|v| **v).count() <= 1, "A piece has one asset type");
             if let Some(grid) = &object.terrain {
@@ -326,7 +354,10 @@ impl AuthoredLayout {
                 continue;
             }
             if let Some(road) = &object.road {
-                if let Some(handle) = road.spawn(object,bodies,colliders,origin,groups) { handles.push(handle); }
+                if let Some(handle) = road.spawn(object,bodies,colliders,origin,groups) {
+                    bodies[handle].user_data = (object_index + 1) as u128;
+                    handles.push(handle);
+                }
                 continue;
             }
             if !object.solid || (object.terrain.is_none() && !object.parts.iter().any(|p| p.solid)) { continue; }
@@ -421,6 +452,47 @@ impl LayoutPart {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn regional_silver_strand_clean_map_native_terrain() {
+        use super::super::block_colliders::BlockColliderFile;
+        let file: BlockColliderFile = serde_json::from_str(include_str!("../../../frontend/public/terrain-tests/silver-strand-1to1-test.json")).unwrap();
+        assert_eq!(file.map_id, "binational_practice");
+        assert!(file.visuals.is_empty() && file.roads.is_empty() && file.buildings.is_empty());
+        let doc = file.authored_layout.as_ref().unwrap();
+        doc.validate(&file.map_id).unwrap();
+        assert!(doc.replaces_base() && !doc.repeat && !doc.ground);
+        assert_eq!(doc.objects.len(), 8);
+        let mut bodies = RigidBodySet::new();
+        let mut colliders = ColliderSet::new();
+        doc.spawn(&mut bodies, &mut colliders, [0.0; 3], InteractionGroups::all());
+        assert_eq!(colliders.len(), 8);
+        let meshes: Vec<_> = colliders.iter().map(|(_, c)| c).filter(|c| c.shape().as_trimesh().is_some()).collect();
+        assert_eq!(meshes.len(), 4);
+        let check_surface = |p: [f32; 3]| {
+            let ray = Ray::new(point![p[0], p[1] + 5.0, p[2]], vector![0.0, -1.0, 0.0]);
+            let hit = meshes.iter().filter_map(|c| c.shape().cast_ray(c.position(), &ray, 10.0, true)).fold(f32::INFINITY, f32::min);
+            assert!((hit - 5.0).abs() < 0.01, "surface mismatch at {:?}: {}", p, hit);
+        };
+        let mut triangles = 0;
+        for object in &doc.objects {
+            let Some(grid) = &object.terrain else { continue };
+            assert_eq!(grid.columns, 51);
+            assert_eq!(grid.points.len(), 2601);
+            let indices = grid.triangles();
+            triangles += indices.len();
+            for [a,b,c] in indices {
+                let p = std::array::from_fn(|axis| {
+                    let local = (grid.points[a as usize][axis] + grid.points[b as usize][axis] + grid.points[c as usize][axis]) / 3.0;
+                    object.position[axis] + local * object.size[axis]
+                });
+                check_surface(p);
+            }
+        }
+        assert_eq!(triangles, 20000);
+        let spawns = doc.spawns.as_ref().unwrap();
+        assert_eq!(spawns.len(), 2);
+        for spawn in spawns { check_surface(spawn.position); }
+    }
     #[test]
     fn geographic_groups_survive_snapshot_without_changing_physics() {
         let plain = sample();

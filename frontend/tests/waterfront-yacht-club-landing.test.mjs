@@ -8,6 +8,8 @@ import harbor from "../../avenlab-server/src/assets/blocks/harbor_loop_colliders
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 import { isWaterRegion, waterSurfaceAt } from "../src/worldBuilder/generation/waterRegions.ts";
 import { restaurantArrivalPaths, yachtClubLanding } from "../src/worldBuilder/generation/yachtClubLanding.ts";
+import { yachtClubLandingLegacy } from "../src/worldBuilder/generation/yachtClubLandingLegacy.ts";
+import { localBounds } from "../src/worldBuilder/roads/layoutSnapping.ts";
 
 const seeds = [0,17,0xffffffff];
 const arrivals = restaurantArrivalPaths;
@@ -56,12 +58,13 @@ test("the waterfront restaurant faces its guest quay, with a terrace, dedicated 
     assert.equal(restaurant.yaw,-90); // The café's authored storefront is local +X.
     assert.ok(restaurant.position[2]<terrace.position[2] && terrace.position[2]<quay.position[2]);
     assert.ok(quay.size[0]>60 && quay.size[0]>quay.size[2]*10);
+    const dining=new Set(doc.groups.find(g=>g.id==="club-dining").objectIds);
     for(const [piece,n] of [["harbor-table",12],["harbor-chair",48],["stage-prop-203",6]]) {
       assert.ok(pieceById(piece),piece);
-      assert.equal(doc.objects.filter(o=>o.piece===piece).length,n);
+      assert.equal(doc.objects.filter(o=>dining.has(o.id) && o.piece===piece).length,n);
     }
     const floor=landSurvey(doc.objects.filter(o=>o.terrain && !o.id.startsWith("club-veranda-roof-")));
-    const shore=get("club-shore"), link=get("club-terrace-link");
+    const shore=doc.objects.filter(o=>o.id==="club-shore" || o.id.startsWith("club-shore-pool-cut-")), link=get("club-terrace-link");
     assert.ok(link.position[0]-link.size[0]/2<terrace.size[0]/2);
     for(const bank of ["west","east"]) {
       const group=doc.groups.find(g=>g.id==="club-members-"+bank);
@@ -76,8 +79,8 @@ test("the waterfront restaurant faces its guest quay, with a terrace, dedicated 
       }
       const ramp=get("club-member-"+bank+"-access"), x=ramp.position[0];
       close(floor(x,ramp.position[2]-ramp.size[2]/2),terrace.position[1]+terrace.size[1],"shore landing");
-      close(floor(x,ramp.position[2]+ramp.size[2]/2),spine.position[1]+spine.size[1],"finger landing");
-      assert.ok(contains(dimensions(shore),x,-16));
+      close(floor(x,ramp.position[2]+ramp.size[2]/2),spine.position[1]+localBounds(spine).max[1],"finger landing");
+      assert.ok(shore.some(o=>contains(dimensions(o),x,-16)));
     }
   }
   assert.deepEqual(yachtClubLanding(17),yachtClubLanding(17));
@@ -89,8 +92,11 @@ test("the clubhouse fits below a single hipped roof and the shore wall closes th
   const roof=landSurvey(doc.objects.filter(o=>o.id.startsWith("club-veranda-roof-")));
   for(const [x,z] of footprint(cafe)) assert.ok(roof(x,z)>cafe.position[1]+cafe.size[1],"café fits under roof");
   assert.ok(roof(0,-25)>3.8 && roof(0,-21.5)>3.8,"the roof covers the outdoor veranda");
-  const wall=dimensions(find(doc,"club-seawall")), shore=find(doc,"club-shore");
+  const wall=dimensions(find(doc,"club-seawall"));
+  const shores=doc.objects.filter(o=>o.id==="club-shore" || o.id.startsWith("club-shore-pool-cut-"));
   for(const x of [-195,0,195]) {
+    const shore=shores.find(o=>contains(dimensions(o),x,-15));
+    assert.ok(shore,"shore closes the whole waterfront");
     const edge=shore.position[2]+shore.size[2]/2;
     assert.ok(contains(wall,x,edge),"no gap under the ground");
     assert.ok(wall.position[1]<waterSurfaceAt(doc.objects,x,edge+.5));
@@ -201,4 +207,28 @@ test("a saved restaurant plan preserves both visits when inserted into Harbor Lo
   }
   const finished=arrivalSampleAt(site,site.duration);
   assert.ok(finished.finished && finished.boats.every(p=>p===null));
+});
+
+test("pre-pier-kit saved restaurant layouts keep the same rehearsal and reject obstructed routes", () => {
+  const old=parseLayoutText(layoutJSON(yachtClubLandingLegacy(17)));
+  const current=yachtClubLanding(17);
+  const legacySite=yachtArrivalSites(old)[0], currentSite=yachtArrivalSites(current)[0];
+  assert.ok(legacySite && currentSite);
+  assert.equal(find(old,"club-guest-dock").piece,"pier");
+  assert.equal(find(current,"club-guest-dock").model.asset,"lsp-marina-guest-quay");
+  close(legacySite.duration,currentSite.duration,"arrival timing preserved");
+  const at=arrivalFirstGuestsAt(currentSite);
+  assert.deepEqual(arrivalSampleAt(legacySite,at),arrivalSampleAt(currentSite,at));
+  const unsupported=structuredClone(current);
+  find(unsupported,"club-guest-dock").model.collision.floor=false;
+  assert.deepEqual(yachtArrivalSites(unsupported),[],"disabled walking support invalidates the route");
+  for (const source of [old,current]) {
+    const blocked=structuredClone(source);
+    const gate=find(blocked,"club-guest-ramp-high");
+    const obstruction=structuredClone(find(blocked,"club-seawall"));
+    obstruction.id="review-obstruction";
+    obstruction.position=[gate.position[0],.3,-13];obstruction.size=[4,4,4];
+    blocked.objects.push(obstruction);
+    assert.deepEqual(yachtArrivalSites(blocked),[],"edited saved route must still be clear");
+  }
 });

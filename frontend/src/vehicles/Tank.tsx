@@ -9,7 +9,7 @@ import {
   useRef,
   type PropsWithChildren,
 } from "react";
-import { Group, Vector3, Quaternion, type Object3D } from "three";
+import { Group, Vector3, Quaternion } from "three";
 import {worldAim} from '../combat/turretPresentation';
 import {weaponVisuals} from "../combat/weaponVisuals";
 import { useFrame } from "@react-three/fiber";
@@ -36,7 +36,7 @@ export const Tank = forwardRef<Group, TankProps>(function Tank(
   const turret = useRef<Group | null>(null);
   const cannon = useRef<Group | null>(null);
   const forwardGunPitch=useRef<Group|null>(null);
-  const recoil=useRef<Group|null>(null),wheelPivots=useRef<Object3D[]>([]);
+  const recoil=useRef<Group|null>(null);
   useImperativeHandle(ref, () => root.current, []);
   const localId = useConnectionView(s => s.playerId);
   const preview = useUIStore(
@@ -60,7 +60,7 @@ export const Tank = forwardRef<Group, TankProps>(function Tank(
     turret.current = parts.turret;
     cannon.current = parts.cannon;
     forwardGunPitch.current=parts.forwardGun.pitch;
-    recoil.current=parts.recoil;wheelPivots.current=parts.wheels;
+    recoil.current=parts.recoil;
     return()=>[...parts.hatches.ownedGeometries,...parts.forwardGun.ownedGeometries].forEach(geometry=>geometry.dispose());
   }, [parts]);
   useLayoutEffect(()=>{const id=entityId??localId;if(!id)return;
@@ -93,7 +93,7 @@ export const Tank = forwardRef<Group, TankProps>(function Tank(
     if(previousValid.current && dt>0 && dt<.1){
       const forward=scratch.forward.set(0,0,1).applyQuaternion(root.current.quaternion);
       const distance=scratch.distance.subVectors(root.current.position,scratch.previous).dot(forward);
-      if(Math.abs(distance)<2)for(const wheel of wheelPivots.current)wheel.rotateX(distance/.35);
+      if(Math.abs(distance)<2)parts.advanceWheels(distance);
     }
     scratch.previous.copy(root.current.position);previousValid.current=true;
   });

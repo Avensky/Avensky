@@ -1,4 +1,5 @@
 import test from "node:test";
+import { audioRuntime } from "./helpers/vehicleAudioRuntime.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
@@ -12,33 +13,6 @@ function store(initial) {
     setState(next) { const previous = value; value = { ...value, ...next }; for (const notify of listeners) notify(value, previous); },
     subscribe(notify) { listeners.add(notify); return () => listeners.delete(notify); },
   };
-}
-function audioRuntime(fixture) {
-  const sources = [], buffers = [];
-  const param = () => ({ value: 0, cancelScheduledValues() {}, setValueAtTime(v) { this.value = v; },
-    setTargetAtTime(v) { this.value = v; }, linearRampToValueAtTime(v) { this.value = v; } });
-  const node = () => ({ connections: [], connect(next) { this.connections.push(next); return next; }, disconnect() { this.connections = []; } });
-  const spatial = () => Object.fromEntries(["positionX", "positionY", "positionZ", "forwardX", "forwardY", "forwardZ", "upX", "upY", "upZ"].map(key => [key, param()]));
-  const source = () => {
-    const events = new EventTarget();
-    const value = { ...node(), playbackRate: param(), frequency: param(), starts: 0, stops: 0,
-      start() { this.starts++; }, stop() { this.stops++; this.onended?.(); events.dispatchEvent(new Event("ended")); },
-      addEventListener: events.addEventListener.bind(events) };
-    sources.push(value); return value;
-  };
-  const context = {
-    state: "running", currentTime: 1, listener: spatial(),
-    createGain: () => ({ ...node(), gain: param() }), createBufferSource: source, createOscillator: source,
-    createBiquadFilter: () => ({ ...node(), frequency: param(), Q: param() }),
-    createPanner: () => ({ ...node(), ...spatial() }), createDelay: () => ({ ...node(), delayTime: param() }),
-    createBuffer: () => ({ copyToChannel() {} }),
-    async decodeAudioData(data) {
-      buffers.push(data);
-      if (fixture.hold.has(data.clip)) await new Promise(resolve => fixture.decodes.push(resolve));
-      return data;
-    },
-  };
-  return { context, output: context.createGain(), sources, buffers };
 }
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const snapshot = () => ({ received_at_ms: performance.now(), entities: [{ id: "driver", room_id: 7, vehicle_id: "brz",

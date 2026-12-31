@@ -1,0 +1,31 @@
+name: Ambulance road lighting check
+on:
+  pull_request:
+    paths:
+      - 'frontend/src/vehicles/emergency/ambulanceRoadLamps.ts'
+      - 'frontend/src/vehicles/StagingTestVehicleModel.tsx'
+      - 'frontend/src/game/preview/GarageFleetPreview.tsx'
+      - 'frontend/tests/ambulance-road-lamps.test.mjs'
+      - 'frontend/tests/ambulance-release-check.test.mjs'
+      - 'frontend/src/game/preview/ambulanceReleaseCheck.ts'
+      - 'frontend/src/game/preview/FleetCheckPage.tsx'
+      - 'scripts/assets/*ambulance-*.py'
+      - '.github/workflows/ambulance-road-lamp-check.yml'
+permissions:
+  contents: read
+jobs:
+  road-lamps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --prefix frontend --no-audit --no-fund
+      - run: python3 scripts/assets/test-prepare-ambulance-road-lamps.py
+      - run: node --test frontend/tests/ambulance-road-lamps.test.mjs frontend/tests/ambulance-release-check.test.mjs frontend/tests/emergency-lenses.test.mjs frontend/tests/workshop-roles.test.mjs frontend/tests/workshop-search.test.mjs

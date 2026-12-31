@@ -1,0 +1,22 @@
+name: Exact embedded texture derivation
+on:
+  pull_request:
+    paths:
+      - frontend/scripts/derive-exact-glb-image.mjs
+      - frontend/tests/derive-exact-glb-image.test.mjs
+      - .github/workflows/exact-embedded-texture.yml
+permissions:
+  contents: read
+jobs:
+  synthetic-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test frontend/tests/derive-exact-glb-image.test.mjs

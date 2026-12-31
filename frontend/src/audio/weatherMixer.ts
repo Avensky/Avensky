@@ -6,6 +6,7 @@ type WeatherInput = {
   windMps: number;
   funnel?: number;
   speed: number;
+  roadRush?: number;
   wetness?: number;
   ambience: number;
   tires?: number;
@@ -70,6 +71,16 @@ function texture(context: BaseAudioContext, layer: Layer) {
   return buffer;
 }
 
+// Local road noise shares the wind loop and its 110 ms gain ramp. A full
+// wake halves only this contribution, leaving gusts and storm cues intact.
+export function roadAirRush(speedMps: number, strength = 0) {
+  if (!Number.isFinite(speedMps)) return 0;
+  const mph = speedMps / .44704;
+  const speed = Math.max(0, Math.min(1, (mph - 30) / 40));
+  const wake = Number.isFinite(strength) ? Math.max(0, Math.min(1, strength)) : 0;
+  return .08 * speed * (1 - .5 * wake);
+}
+
 export function weatherMix(input: WeatherInput) {
   const { surface, cabin, rain, ambience } = input;
   const tunnel = surface === "tunnel", roof = surface === "roof";
@@ -79,7 +90,7 @@ export function weatherMix(input: WeatherInput) {
   const rolling = Math.max(0, Math.min(1, (input.speed - 2) / 22));
   return {
     rain: .20 * rain * outside,
-    wind: .27 * Math.max(gust, input.funnel ?? 0) * outside,
+    wind: (.27 * Math.max(gust, input.funnel ?? 0) + (input.roadRush ?? 0)) * outside,
     impacts: ambience * rain * (tunnel ? 0 : roof ? (cabin ? .16 : .31) : cabin ? .28 : .025),
     hiss: .17 * (input.wetness ?? rain) * rolling * outside * (input.tires ?? 1),
     thunder: (tunnel ? .21 : roof ? .61 : 1) * (cabin ? .63 : 1),

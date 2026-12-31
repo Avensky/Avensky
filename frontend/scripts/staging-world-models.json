@@ -25,28 +25,28 @@
     "sha256": "3b7779dbf3fcedde8d50ba928eabe41c71b3a6956eada81a7c2d19f73fb01198",
     "size": 9969892,
     "family": "Vehicles",
-    "label": "Heavy truck 01"
+    "label": "Dry Van Semi"
   },
   {
     "url": "/models/staging-evaluation/vehicles/traffic/heavy-truck-02.glb",
     "sha256": "2f851bc897438a4f73b4b2d37b146b80f93f75703cac148de17724d9f7aac16a",
     "size": 11588428,
     "family": "Vehicles",
-    "label": "Heavy truck 02"
+    "label": "Auto Transporter"
   },
   {
     "url": "/models/staging-evaluation/vehicles/traffic/heavy-truck-03.glb",
     "sha256": "014899b46750c9a15b89a0635c4cfc17c0b14810d606abc20fdf469a3b4e5c74",
     "size": 18350312,
     "family": "Vehicles",
-    "label": "Heavy truck 03"
+    "label": "Bucket Truck"
   },
   {
     "url": "/models/staging-evaluation/vehicles/traffic/medium-truck.glb",
     "sha256": "51ef696f80bbbcccdcf8818cd9e531ab7ea421a5248581d25f13c94f6e78d8a2",
     "size": 21234176,
     "family": "Vehicles",
-    "label": "Medium truck"
+    "label": "Box Truck"
   },
   {
     "url": "/models/staging-evaluation/vehicles/traffic/van.glb",
@@ -747,5 +747,12 @@
     "family": "Animated trees",
     "label": "Sycamore",
     "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/vehicles/transit/skoda39t.glb",
+    "sha256": "9d26ce3c73a8abc8b483893cc7b9a14d620cd6d0520c09e2ba8fe3e23e9f5f7e",
+    "size": 11370992,
+    "family": "Vehicles",
+    "label": "Škoda 39T · articulated trolley"
   }
 ]

@@ -1,0 +1,26 @@
+import { cockpitStatus } from "../store/input/protocol/cockpitMasks.ts";
+import type { PhysicsEntitySnapshot } from "../store/session/networkStore";
+import { supportsWorkEquipment } from "./tools/workVehicles.ts";
+import { equipmentBindings } from "./construction.ts";
+
+// The server repeats these checks against the live physics body.
+export function workControls(me?: PhysicsEntitySnapshot | null) {
+  if (!me || me.work_pose === undefined || !supportsWorkEquipment(me.vehicle_id) || me.health?.defeated) return;
+  const pose = me.work_pose;
+  const parked = cockpitStatus(me.cockpit_mask ?? null).parkingActive;
+  const stopped = Math.abs(me.speed) < .5;
+  if (!pose && !stopped) return;
+  const [x,,z] = me.rotation;
+  const stable = stopped && 1 - 2*(x*x + z*z) >= .9 &&
+    (me.wheels?.filter(w => w.grounded).length ?? 0) >= 4;
+  return { id: me.vehicle_id, pose, parked, stable };
+}
+
+export function workBinding(me: PhysicsEntitySnapshot | null, code: string) {
+  if (code !== "KeyI" && code !== "KeyK") return;
+  const controls = workControls(me);
+  if (!controls?.parked || (!controls.stable && code === "KeyI")) return;
+  // When there is nothing to retract, K keeps its normal headlight action.
+  if (code === "KeyK" && controls.pose === 0) return;
+  return equipmentBindings.find(action => action.code === code);
+}

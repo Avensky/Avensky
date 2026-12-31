@@ -19,3 +19,9 @@ The skin picker lists Factory and server-reported owned skins. Equips are saved 
 Live AE86/BRZ/Camaro/Supra body materials use authoritative snapshot colors and instance-owned clones. Seat color requests are saved but not rendered: named BRZ front-seat nodes in this export have no mesh/children. Vehicle Editor → Materials lists the per-car seat, stitching, caliper, stripe and steering-wheel mappings requiring artwork and user visual feedback. No GLBs are renamed here.
 
 The footer's hold action uses ControllerAction and ProgressOrbit. Align the glyph with A and B and reserve its space during the hold so the footer stays steady.
+
+The Vehicle chooser opens directly on a low three-quarter shot of the center
+pad. Filters opens search, grouping and access in a drawer. Swapping its side,
+loading a new tier and selecting a different thumbnail leave the camera and
+live garage in place. Check the framing with the Land Cruiser and Sierra on
+both wide and portrait displays, including the first entry from the room.

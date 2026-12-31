@@ -1,3 +1,14 @@
+export const CITY_DRIVING_TAKES = [
+  { id: "drive-check-left", name: "Left shoulder check", duration: 3.2 },
+  { id: "drive-check-right", name: "Right shoulder check", duration: 3.2 },
+  { id: "drive-passenger", name: "Greet the passenger", duration: 3.65 },
+  { id: "drive-yield", name: "Wave a pedestrian through", duration: 4.5 },
+  { id: "drive-hill-start", name: "Hill start", duration: 5.2 },
+  { id: "drive-stop", name: "Stop and check the intersection", duration: 5.5 },
+] as const;
+const cityIds = new Set<string>(CITY_DRIVING_TAKES.map(take => take.id));
+export const needsDrivingSet = (id: string) => id === "drive-race-start" || cityIds.has(id);
+
 export const COCKPIT_TAKES = [
   { id: "068", name: "Take the wheel", duration: 4.25 },
   { id: "069", name: "Roll out and brake", duration: 6.5 },
@@ -20,6 +31,7 @@ export const COCKPIT_TAKES = [
   { id: "drive-signals", name: "Signal before pulling out", duration: 4.2 },
   { id: "drive-wipers", name: "Switch on the wipers", duration: 4.0 },
   { id: "drive-cruise", name: "Set cruise control", duration: 4.0 },
+  ...CITY_DRIVING_TAKES,
   { id: "199", name: "Steering test · Left", duration: 3.65 },
   { id: "200", name: "Steering test · Right", duration: 3.65 },
 ] as const;
@@ -27,5 +39,5 @@ export type CockpitTake = typeof COCKPIT_TAKES[number];
 
 export function cockpitTakesForWheel(hasSteering: boolean, hasDrivingSet: boolean) {
   return COCKPIT_TAKES.filter(({ id }) =>
-    (hasSteering || (id !== "199" && id !== "200")) && (hasDrivingSet || id !== "drive-race-start"));
+    (hasSteering || (id !== "199" && id !== "200")) && (hasDrivingSet || !needsDrivingSet(id)));
 }

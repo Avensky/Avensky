@@ -16,10 +16,13 @@ export function excavationRun(item: LayoutObject) {
     return null;
   // A fitted slab can be shorter than the editing envelope. Recover its
   // gradient from the actual solid, then sample the original lane sockets.
-  const rise = (part.rise ?? 0) * item.size[1] * length / (span * part.size[0]);
+  const landed = inclined && item.id.startsWith("bin-") && item.parts[1]?.solid===true;
+  const start=landed ? Math.max(-length/2,(part.position[0]-part.size[0]/2)*span) : -length/2;
+  const finish=landed ? Math.min(length/2,(part.position[0]+part.size[0]/2)*span) : length/2;
+  const rise = (part.rise ?? 0) * item.size[1] * (finish-start) / (span * part.size[0]);
   const yaw = (item.yaw + (inclined ? 90 : 0)) * Math.PI / 180;
   const top = item.position[1] + (part.position[1] + part.size[1] / 2) * item.size[1]
-    - (inclined ? part.position[0] * span * rise / length : 0);
+    - (inclined ? (part.position[0]*span-(start+finish)/2)*rise/(finish-start) : 0);
   const end = (side: number): V3 => [item.position[0] + side * Math.sin(yaw) * length / 2,
     top + side * rise / 2, item.position[2] + side * Math.cos(yaw) * length / 2];
   return { a: end(-1), b: end(1), width };

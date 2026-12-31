@@ -5,6 +5,21 @@ use serde_json::{Value, json};
 const COUNTDOWN: u64 = 3 * SIMULATION_HZ as u64;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Format {
+    Teams(usize),
+    RookieCup,
+}
+
+impl Format {
+    fn team_size(self) -> usize {
+        match self {
+            Self::Teams(size) => size,
+            Self::RookieCup => 1,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Phase {
     Lobby,
     Countdown(u64),
@@ -46,30 +61,40 @@ impl Racer {
 
 pub(crate) struct Heat {
     pub id: String,
-    pub size: usize,
+    pub format: Format,
     pub phase: Phase,
     pub racers: Vec<Racer>,
+    pub invite: Option<RookieInvite>,
     duration: u64,
 }
 
+pub(crate) struct RookieInvite {
+    pub guest_player: String,
+    pub guest_profile: String,
+    pub guest_name: String,
+    pub expires_at: u64,
+}
+
 impl Heat {
-    pub fn new(id: String, size: usize, deadline_seconds: u32) -> Self {
+    pub fn new(id: String, format: Format, deadline_seconds: u32) -> Self {
         Self {
             id,
-            size,
+            format,
             phase: Phase::Lobby,
             racers: Vec::new(),
+            invite: None,
             duration: u64::from(deadline_seconds) * SIMULATION_HZ as u64,
         }
     }
 
     pub fn next_slot(&self) -> Option<usize> {
-        (0..self.size * 2).find(|slot| !self.racers.iter().any(|racer| racer.slot == *slot))
+        (0..self.format.team_size() * 2)
+            .find(|slot| !self.racers.iter().any(|racer| racer.slot == *slot))
     }
 
     pub fn add(&mut self, racer: Racer, tick: u64) {
         self.racers.push(racer);
-        if self.racers.len() == self.size * 2 {
+        if self.racers.len() == self.format.team_size() * 2 {
             self.phase = Phase::Countdown(tick + COUNTDOWN);
         }
     }
@@ -89,6 +114,15 @@ impl Heat {
 
     pub fn withdraw(&mut self, player: &str) -> bool {
         if matches!(self.phase, Phase::Lobby | Phase::Countdown(_)) {
+            if let Some(invite) = &self.invite {
+                if player != invite.guest_player && !self.holds_grid(player) {
+                    return false;
+                }
+                self.racers.clear();
+                self.invite = None;
+                self.phase = Phase::Lobby;
+                return true;
+            }
             let before = self.racers.len();
             self.racers.retain(|racer| racer.player != player);
             if self.racers.len() == before {
@@ -114,6 +148,10 @@ impl Heat {
         }
     }
 
+    pub fn pending_invite(&self) -> Option<&RookieInvite> {
+        self.invite.as_ref().filter(|_| self.phase == Phase::Lobby)
+    }
+
     pub fn start(&mut self, tick: u64) -> Option<u64> {
         let Phase::Countdown(started) = self.phase else {
             return None;
@@ -121,6 +159,7 @@ impl Heat {
         if tick < started {
             return None;
         }
+        self.invite = None;
         self.phase = Phase::Running {
             deadline: started + self.duration,
         };
@@ -171,7 +210,7 @@ impl Heat {
         let mut scores = [0; 2];
         for racer in &self.racers {
             if let Some(place) = racer.place {
-                scores[racer.team()] += self.size * 2 + 1 - place;
+                scores[racer.team()] += self.format.team_size() * 2 + 1 - place;
             }
         }
         scores
@@ -205,8 +244,18 @@ impl Heat {
             "slot":racer.slot, "name":racer.name, "team":if racer.team() == 0 { "red" } else { "blue" },
             "place":racer.place, "lap_ms":racer.lap_ms, "withdrawn":racer.withdrawn,
         })).collect();
-        json!({"id":self.id, "size":self.size, "phase":phase, "seconds":seconds, "scores":scores,
-            "winner":winner, "racers":racers,
+        let invite = self.pending_invite().map(|invite| {
+            if player == invite.guest_player {
+                json!({"state":"received"})
+            } else if self.holds_grid(player) {
+                json!({"state":"sent","name":invite.guest_name})
+            } else {
+                json!({"state":"reserved"})
+            }
+        });
+        json!({"id":self.id, "size":self.format.team_size(), "rookie_cup":self.format == Format::RookieCup,
+            "phase":phase, "seconds":seconds, "scores":scores,
+            "winner":winner, "racers":racers, "invite":invite,
             "you":self.racers.iter().find(|racer| racer.player == player)
                 .map(|racer| json!({"slot":racer.slot,"payout":racer.payout}))})
     }
@@ -229,9 +278,28 @@ mod tests {
     }
 
     #[test]
+    fn rookie_invite_is_personal_and_releases_both_grid_slots_on_decline() {
+        let mut heat = Heat::new("heat".into(), Format::RookieCup, 120);
+        heat.add(racer(0), 10);
+        heat.invite = Some(RookieInvite {
+            guest_player: "1".into(),
+            guest_profile: "1".into(),
+            guest_name: "Driver 1".into(),
+            expires_at: 120,
+        });
+        assert_eq!(heat.view("0", 10)["invite"], json!({"state":"sent","name":"Driver 1"}));
+        assert_eq!(heat.view("1", 10)["invite"], json!({"state":"received"}));
+        assert_eq!(heat.view("2", 10)["invite"], json!({"state":"reserved"}));
+        assert!(!heat.withdraw("2"));
+        assert!(heat.withdraw("1"));
+        assert!(heat.racers.is_empty());
+        assert!(heat.pending_invite().is_none());
+    }
+
+    #[test]
     fn casual_team_race_uses_balanced_full_grids_and_only_pays_finishers() {
         for size in [3, 5] {
-            let mut heat = Heat::new("heat".into(), size, 120);
+            let mut heat = Heat::new("heat".into(), Format::Teams(size), 120);
             for slot in 0..size * 2 {
                 assert_eq!(heat.next_slot(), Some(slot));
                 heat.add(racer(slot), 10);

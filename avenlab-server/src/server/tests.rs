@@ -4,11 +4,14 @@ mod garage;
 mod retired_fleet;
 mod parking;
 mod kayak_crew;
+mod bus;
 mod alpine;
 mod water_crossings;
 mod geo_district;
+mod regional;
 mod times_square;
 mod character_deletion;
+mod haircut;
 mod relationships;
 mod radio;
 mod rescue_rewards;
@@ -310,14 +313,89 @@ async fn account_survives_a_restart_and_restores_the_same_character_and_outfit()
     let db = portal_fixture(&server, profile_id);
     db.execute("INSERT INTO sessions VALUES (?1,'tester',?2,2)", rusqlite::params![digest,expires]).unwrap();
     let staged_tx = server.connections.lock().await["staged"].tx.clone();
-    server.attach_staging_profile("staged", profile_id, crate::net::staging_now_ms(), expires, Some(&digest)).await.unwrap();
+    server.attach_staging_profile("staged", profile_id, crate::net::staging_now_ms(), expires, Some(&digest), false).await.unwrap();
     assert_eq!(server.connections.lock().await["staged"].profile_id.as_deref(), Some(profile_id));
     assert_eq!(server.data.lock().await.profiles[profile_id].progression.character.as_ref().unwrap().outfit, "race-crew");
     let issued = crate::net::staging_now_ms();
     server.staging_account(&json!({"action":"disconnect","profile_id":profile_id})).await.unwrap();
     assert_eq!(*staged_tx.failure().borrow(), Some(crate::outbox::CloseReason::SessionEnded));
-    assert!(server.attach_staging_profile("staged", profile_id, issued, expires, Some(&digest)).await.is_err());
+    assert!(server.attach_staging_profile("staged", profile_id, issued, expires, Some(&digest), false).await.is_err());
     cleanup(server).await;
+}
+
+#[tokio::test]
+async fn staging_reconnect_moves_the_same_live_session_only_on_request() {
+    use crate::outbox::CloseReason::DuplicateTab;
+    let mut s = alpha_server();
+    s.accounts = Some(AccountAccess::default());
+    let account = s.staging_account(&json!({"action":"register","name":"Tab driver",
+        "login":"tab-driver","password":"a strong test-only passphrase"})).await.unwrap();
+    let profile = account["profile_id"].as_str().unwrap();
+    let db = portal_fixture(&s, profile);
+    let expires = timestamp() + 3600;
+    let grant = "a".repeat(64);
+    let other = "b".repeat(64);
+    for digest in [&grant, &other] {
+        db.execute("INSERT INTO sessions VALUES(?1,'tester',?2,2)", rusqlite::params![digest, expires]).unwrap();
+    }
+    let now = crate::net::staging_now_ms;
+    let (old, _, _messages) = test_socket(&s).await;
+    let (new, _, _messages2) = test_socket(&s).await;
+    let old_tx = s.connections.lock().await[&old].tx.clone();
+    s.attach_staging_profile(&old, profile, now(), expires, Some(&grant), false).await.unwrap();
+    s.handle(&old, json!({"action":"character_create","name":"Tab racer","style":"night-shift","body":"female"})).await.unwrap();
+    mode(&s, &old, "sandbox", "tank").await;
+    s.spawn(&old, "road_precision", "tank").await.unwrap();
+    let runtime = s.runtime(&old).await.unwrap();
+    let world = s.connections.lock().await[&old].world_id;
+    for (digest, takeover) in [(&grant, false), (&other, true)] {
+        assert_eq!(s.attach_staging_profile(&new, profile, now(), expires, Some(digest), takeover).await, Err(DuplicateTab));
+        assert_eq!(*old_tx.failure().borrow(), None);
+        assert!(runtime.lock().await.physics.vehicles.contains_key(&old));
+    }
+
+    s.attach_staging_profile(&new, profile, now(), expires, Some(&grant), true).await.unwrap();
+    assert_eq!(*old_tx.failure().borrow(), Some(DuplicateTab));
+    assert!(!s.connections.lock().await.contains_key(&old));
+    s.disconnect(&old).await; // A delayed close cannot release the new owner's reservation.
+    assert_eq!(s.connections.lock().await[&new].world_id, world);
+    assert!(runtime.lock().await.physics.vehicles.contains_key(&new));
+    assert!(!runtime.lock().await.physics.vehicles.contains_key(&old));
+    let (retry, _, _messages3) = test_socket(&s).await;
+    assert_eq!(s.attach_staging_profile(&retry, profile, now(), expires, Some(&grant), false).await, Err(DuplicateTab));
+    assert_eq!(s.connections.lock().await[&new].profile_id.as_deref(), Some(profile));
+    cleanup(s).await;
+}
+
+#[tokio::test]
+async fn staging_legacy_reconnect_requires_the_exact_unique_live_grant() {
+    use crate::outbox::CloseReason::{DuplicateTab, SessionEnded};
+    let mut s = alpha_server();
+    s.accounts = Some(AccountAccess::default());
+    let account = s.staging_account(&json!({"action":"register","name":"Legacy driver",
+        "login":"legacy-driver","password":"a strong test-only passphrase"})).await.unwrap();
+    let profile = account["profile_id"].as_str().unwrap();
+    let db = portal_fixture(&s, profile);
+    let expires = timestamp() + 3600;
+    let grant = "a".repeat(64);
+    let other = "b".repeat(64);
+    db.execute("INSERT INTO sessions VALUES(?1,'tester',?2,1)", rusqlite::params![grant, expires]).unwrap();
+    let now = crate::net::staging_now_ms;
+    let (old, _, _messages) = test_socket(&s).await;
+    let (new, _, _messages2) = test_socket(&s).await;
+    let old_tx = s.connections.lock().await[&old].tx.clone();
+    s.attach_staging_profile(&old, profile, now(), expires, None, false).await.unwrap();
+    assert_eq!(s.attach_staging_profile(&new, profile, now(), expires, None, false).await, Err(DuplicateTab));
+    db.execute("INSERT INTO sessions VALUES(?1,'tester',?2,1)", rusqlite::params![other, expires + 1]).unwrap();
+    assert_eq!(s.attach_staging_profile(&new, profile, now(), expires + 1, None, true).await, Err(DuplicateTab));
+    db.execute("UPDATE sessions SET expires=?1", [expires]).unwrap();
+    assert_eq!(s.attach_staging_profile(&new, profile, now(), expires, None, true).await, Err(SessionEnded));
+    assert_eq!(*old_tx.failure().borrow(), None);
+    db.execute("DELETE FROM sessions WHERE digest=?1", [&other]).unwrap();
+    s.attach_staging_profile(&new, profile, now(), expires, None, true).await.unwrap();
+    assert_eq!(*old_tx.failure().borrow(), Some(DuplicateTab));
+    assert_eq!(s.connections.lock().await[&new].staging_session.as_deref(), Some(grant.as_str()));
+    cleanup(s).await;
 }
 
 #[tokio::test]
@@ -341,10 +419,10 @@ async fn staging_session_handoff_checkpoints_and_fences_old_connections() {
     let old_tx = s.connections.lock().await[&old].tx.clone();
     // Pre-upgrade verifier, two indistinguishable legacy grants in the same second.
     grant(&c, 1);
-    assert_eq!(s.attach_staging_profile(&old, profile, now(), expires, None).await, Err(SessionEnded));
+    assert_eq!(s.attach_staging_profile(&old, profile, now(), expires, None, false).await, Err(SessionEnded));
     db.execute("DELETE FROM sessions WHERE digest=?1", [&c]).unwrap();
-    s.attach_staging_profile(&old, profile, now(), expires, None).await.unwrap();
-    assert_eq!(s.attach_staging_profile(&other, profile, now(), expires, Some(&a)).await, Err(DuplicateTab));
+    s.attach_staging_profile(&old, profile, now(), expires, None, false).await.unwrap();
+    assert_eq!(s.attach_staging_profile(&other, profile, now(), expires, Some(&a), false).await, Err(DuplicateTab));
     s.handle(&old, json!({"action":"character_create","name":"Original racer","style":"night-shift","body":"female"})).await.unwrap();
     mode(&s, &old, "sandbox", "tank").await;
     s.spawn(&old, "road_precision", "tank").await.unwrap();
@@ -353,9 +431,9 @@ async fn staging_session_handoff_checkpoints_and_fences_old_connections() {
     // Emulate losing the new portal's bridge notification. The signed admission still wins.
     db.execute("DELETE FROM sessions", []).unwrap();
     grant(&b, 2);
-    assert_eq!(s.attach_staging_profile(&other, profile, now(), expires, None).await, Err(SessionEnded));
-    assert_eq!(s.attach_staging_profile(&other, profile, now(), expires, Some(&a)).await, Err(Replaced));
-    s.attach_staging_profile(&new, profile, now(), expires, Some(&b)).await.unwrap();
+    assert_eq!(s.attach_staging_profile(&other, profile, now(), expires, None, false).await, Err(SessionEnded));
+    assert_eq!(s.attach_staging_profile(&other, profile, now(), expires, Some(&a), false).await, Err(Replaced));
+    s.attach_staging_profile(&new, profile, now(), expires, Some(&b), false).await.unwrap();
     assert_eq!(*old_tx.failure().borrow(), Some(Replaced));
     assert_eq!(s.connections.lock().await[&new].world_id, world_id);
     assert!(runtime.lock().await.physics.vehicles.contains_key(&new));
@@ -374,7 +452,7 @@ async fn staging_session_handoff_checkpoints_and_fences_old_connections() {
     }
     assert_eq!(s.connections.lock().await[&new].profile_id.as_deref(), Some(profile));
     assert_eq!(s.data.lock().await.profiles[profile].characters.len(), 2);
-    assert_eq!(s.attach_staging_profile(&other, profile, now(), expires, Some(&b)).await, Err(DuplicateTab));
+    assert_eq!(s.attach_staging_profile(&other, profile, now(), expires, Some(&b), false).await, Err(DuplicateTab));
     let new_tx = s.connections.lock().await[&new].tx.clone();
     db.execute("DELETE FROM sessions", []).unwrap();
     grant(&c, 2);
@@ -383,7 +461,7 @@ async fn staging_session_handoff_checkpoints_and_fences_old_connections() {
     let issued_before_callback = now();
     s.staging_account(&json!({"action":"session_changed","profile_id":profile,"session_digest":c})).await.unwrap();
     assert_eq!(*new_tx.failure().borrow(), Some(Replaced));
-    s.attach_staging_profile(&other, profile, issued_before_callback, expires, Some(&c)).await.unwrap();
+    s.attach_staging_profile(&other, profile, issued_before_callback, expires, Some(&c), false).await.unwrap();
     let other_tx = s.connections.lock().await[&other].tx.clone();
     db.execute("DELETE FROM sessions", []).unwrap();
     // Missed revocation notification also retires an idle owner; current accounts remain intact.
@@ -391,7 +469,7 @@ async fn staging_session_handoff_checkpoints_and_fences_old_connections() {
     assert_eq!(*other_tx.failure().borrow(), Some(SessionEnded));
     assert!(!s.connections.lock().await.contains_key(&other));
     let (after_logout, _, _messages4) = test_socket(&s).await;
-    assert_eq!(s.attach_staging_profile(&after_logout, profile, now(), expires, Some(&c)).await, Err(SessionEnded));
+    assert_eq!(s.attach_staging_profile(&after_logout, profile, now(), expires, Some(&c), false).await, Err(SessionEnded));
     cleanup(s).await;
 }
 
@@ -427,7 +505,7 @@ async fn staging_invite_upgrades_a_guest_without_replacing_the_profile() {
         "password": new_password
     })).await.unwrap();
     assert_eq!(*previous_tx.failure().borrow(), Some(crate::outbox::CloseReason::SessionEnded));
-    assert!(server.attach_staging_profile(&desktop, id, issued, timestamp()+600, None).await.is_err());
+    assert!(server.attach_staging_profile(&desktop, id, issued, timestamp()+600, None, false).await.is_err());
     let denied = server.staging_account(&json!({
         "action": "check", "login": "driver@example.net", "password": old_password
     })).await.unwrap_err();
@@ -926,17 +1004,95 @@ async fn editor_can_live_test_the_installed_regional_marinas() {
     let mut server = alpha_server();
     server.private_staging = true;
     let (player, _, _) = client(&server, "Marina Editor").await;
+    let (guest, _, _) = client(&server, "Other Builder").await;
     mode(&server, &player, "editor", "brz").await;
-    let mut atlas: Value = serde_json::from_str(include_str!("../assets/blocks/binational_practice_colliders.json")).unwrap();
-    let apply = |doc: &Value| json!({"action":"editor_apply","document":doc});
-    server.apply_editor_document(&player, &apply(&atlas), true).await.unwrap();
+    let atlas: Value = serde_json::from_str(include_str!("../assets/blocks/binational_practice_colliders.json")).unwrap();
+    let original_count = atlas["authored_layout"]["objects"].as_array().unwrap().len();
+    assert!(original_count > 2048, "this exercises the complete expanded installed world");
+    let old = server.runtime(&player).await.unwrap();
+    let full = json!({"action":"editor_apply","document":atlas});
+    assert!(serde_json::to_vec(&full).unwrap().len() > 1024 * 1024);
+    assert_eq!(server.apply_editor_document(&player, &full, true).await.unwrap_err(),
+        "Editor request exceeds the 1 MiB transport budget.");
+    let mut ordinary = atlas.clone();
+    ordinary["authored_layout"]["objects"] = Value::Array((0..2049).map(|index| json!({
+        "id":format!("ordinary-box-{index}"),"name":"Ordinary editor box","piece":"wall",
+        "position":[0,0,0],"size":[1,1,1],"yaw":0,"color":"#808080","solid":true,"locked":false,
+        "parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":true}]
+    })).collect());
+    let ordinary = json!({"action":"editor_apply","document":ordinary});
+    assert!(serde_json::to_vec(&ordinary).unwrap().len() < 1024 * 1024);
+    assert_eq!(server.apply_editor_document(&player, &ordinary, true).await.unwrap_err(),
+        "Live editor tests allow up to 2048 authored pieces.");
 
-    let width = atlas["cell"][0].clone();
-    atlas["cell"][0] = json!(32_001);
-    assert_eq!(server.apply_editor_document(&player, &apply(&atlas), true).await.unwrap_err(), "Editor map exceeds the alpha geometry budget.");
-    atlas["cell"][0] = width;
-    atlas["map_id"] = json!("road_precision");
-    assert_eq!(server.apply_editor_document(&player, &apply(&atlas), true).await.unwrap_err(), "Editor map exceeds the alpha geometry budget.");
+    let mut edited = atlas.clone();
+    let marina = edited["authored_layout"]["objects"].as_array_mut().unwrap().iter_mut()
+        .find(|object| object["id"] == "bin-marina-sdyc-quay").unwrap();
+    marina["name"] = json!("Edited Shelter Island waterfront walk");
+    let upsert = marina.clone();
+    let mut compact = edited.clone();
+    compact["authored_layout"]["objects"] = json!([upsert]);
+    let owned = server.handle(&player, json!({"action":"world_create","name":"Regional marina edits",
+        "map":"binational_practice","listed":true})).await.unwrap()["world_id"].as_u64().unwrap() as usize;
+    let foreign = server.handle(&guest, json!({"action":"world_create","name":"Other regional edits",
+        "map":"binational_practice","listed":true})).await.unwrap()["world_id"].as_u64().unwrap() as usize;
+    let request = json!({"action":"editor_apply","world_id":owned,"document":compact,
+        "installed_base":{"map_id":"binational_practice",
+            "sha256":super::editor_documents::compiled_base_sha256(),"remove":[]}});
+    assert!(serde_json::to_vec(&request).unwrap().len() < 8192);
+    assert!(server.apply_editor_document(&guest, &request, true).await.is_err(), "the editor slot is still required");
+    assert_eq!(server.apply_editor_document(&player, &request, false).await.unwrap_err(),
+        "These scenery pieces are available in private staging.");
+    let mut other_target = request.clone();
+    other_target["world_id"] = json!(foreign);
+    assert_eq!(server.apply_editor_document(&player, &other_target, true).await.unwrap_err(),
+        "You cannot save this draft to that world.");
+    // The existing target-presence gate must run before patch resolution too.
+    server.connections.lock().await.get_mut(&guest).unwrap().world_id = Some(owned);
+    assert_eq!(server.apply_editor_document(&player, &request, true).await.unwrap_err(),
+        "Save when the target world is empty.");
+    server.connections.lock().await.get_mut(&guest).unwrap().world_id = None;
+    let mut stale = request.clone();
+    stale["installed_base"]["sha256"] = json!("0".repeat(64));
+    assert!(server.apply_editor_document(&player, &stale, true).await.unwrap_err().contains("base changed"));
+    let mut invalid = request.clone();
+    invalid["document"]["cell"][0] = json!(32_001);
+    assert_eq!(server.apply_editor_document(&player, &invalid, true).await.unwrap_err(),
+        "Editor map exceeds the alpha geometry budget.");
+    invalid = request.clone();
+    invalid["document"]["map_id"] = json!("road_precision");
+    invalid.as_object_mut().unwrap().remove("world_id");
+    assert_eq!(server.apply_editor_document(&player, &invalid, true).await.unwrap_err(),
+        "Installed editor base and document map IDs must match.");
+    invalid = request.clone();
+    invalid["document"]["authored_layout"]["objects"][0]["size"] = json!([0,1,1]);
+    assert!(server.apply_editor_document(&player, &invalid, true).await.unwrap_err()
+        .contains("Invalid authored piece transform"), "resolved objects still require normal geometry validation");
+    assert!(Arc::ptr_eq(&old, &server.runtime(&player).await.unwrap()), "rejected requests cannot swap the live scene");
+    assert!(!server.data.lock().await.authored.documents.contains_key(&owned));
+
+    // Applying one marina edit installs the complete world, not a bounded test
+    // slice. Persist the expanded production references, never the wire patch
+    // or the later public physics fixture's synthetic mall identity.
+    server.apply_editor_document(&player, &request, true).await.unwrap();
+    let runtime = server.runtime(&player).await.unwrap();
+    assert!(!Arc::ptr_eq(&old, &runtime));
+    {
+        let room = runtime.lock().await;
+        let layout = room.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
+        assert_eq!(layout.objects.len(), original_count);
+        assert_eq!(layout.objects.iter().find(|object| object.id == "bin-marina-sdyc-quay").unwrap().name,
+            "Edited Shelter Island waterfront walk");
+        assert!(layout.objects.iter().any(|object| object.id.starts_with("south-bay-i805-")));
+        assert!(layout.objects.iter().any(|object| object.id.starts_with("bay-bridge-")));
+    }
+    let loaded = server.handle(&player, json!({"action":"editor_document_get","world_id":owned,
+        "map":"binational_practice"})).await.unwrap();
+    assert_eq!(loaded["document"], edited);
+    let saved = SocialData::load(&server.path).unwrap();
+    assert_eq!(saved.authored.documents[&owned], edited);
+    assert!(!saved.authored.documents.contains_key(&foreign));
+    assert!(saved.saved_maps.is_empty(), "the patch does not replace the installed or global map");
     cleanup(server).await;
 }
 
@@ -1387,6 +1543,41 @@ async fn character_equip_validates_the_choice_and_persists_it_on_the_profile() {
 }
 
 #[tokio::test]
+async fn garage_wraps_save_per_vehicle_and_restore_components_independently() {
+    let s = server(1, 10);
+    let (player, identity, _) = client(&s, "Driver").await;
+    let profile = identity["profile_id"].as_str().unwrap();
+    let save = |hero: &str, appearance: Value| {
+        json!({"action":"hero_loadout_save", "hero":hero, "appearance":appearance, "make_default":false})
+    };
+    let mut brz = json!({"body":"#191920","wrap":"pixel-crush","rimStyle":"mesh","rimColor":"#d02d66"});
+    let ae86 = json!({"body":"#efefef","wrap":"pixel-crush","rimStyle":"five","rimColor":"#cccccc"});
+    s.handle(&player, save("brz", brz.clone())).await.unwrap();
+    let saved = s.handle(&player, save("ae86", ae86)).await.unwrap();
+    assert_eq!(saved["default_hero"], "brz");
+    assert_eq!(saved["hero_loadouts"]["brz"]["wrap"], "pixel-crush");
+    assert_eq!(saved["hero_loadouts"]["ae86"]["wrap"], "pixel-crush");
+
+    // The client omits reset slots. Other style choices remain set.
+    brz.as_object_mut().unwrap().remove("wrap");
+    let updated = s.handle(&player, save("brz", brz)).await.unwrap();
+    let current = &updated["hero_loadouts"]["brz"];
+    assert!(current.get("wrap").is_none());
+    assert_eq!(current["rimStyle"], "mesh");
+    assert_eq!(current["rimColor"], "#d02d66");
+    assert_eq!(current["body"], "#191920");
+    assert_eq!(updated["hero_loadouts"]["ae86"], saved["hero_loadouts"]["ae86"]);
+
+    let invalid = save("ae86", json!({"rimColor":"#1234","wrap":"unknown"}));
+    assert!(s.handle(&player, invalid).await.is_err());
+    let reloaded: SocialData = serde_json::from_slice(&tokio::fs::read(&s.path).await.unwrap()).unwrap();
+    let progression = &reloaded.profiles[profile].progression;
+    assert_eq!(progression.view()["hero_loadouts"], updated["hero_loadouts"]);
+    assert_eq!(progression.cosmetics_revision, 3);
+    cleanup(s).await;
+}
+
+#[tokio::test]
 async fn rook_layer_loadouts_equip_save_reload_and_clear_without_replacing_legacy_saves() {
     let s = server(1, 10);
     let (player, identity, _) = client(&s, "Rook gear test").await;
@@ -1417,6 +1608,15 @@ async fn rook_layer_loadouts_equip_save_reload_and_clear_without_replacing_legac
         bad["rookWardrobe"] = invalid;
         assert!(s.handle(&player, equip(&bad)).await.is_err());
         assert!(s.handle(&player, save(&bad)).await.is_err());
+    }
+    for number in ["04", "05"] {
+        let mut vest = legacy.clone();
+        vest["rookWardrobe"] = json!({"slots":{"outer":format!("rook-medieval:vest-outfit-{number}")}});
+        assert_eq!(s.handle(&player, equip(&vest)).await.unwrap()["character"], vest);
+        vest["rookWardrobe"]["slots"]["top"] = json!(format!("rook-medieval:outfit-{number}"));
+        assert_eq!(s.handle(&player, equip(&vest)).await.unwrap()["character"], vest);
+        vest["rookWardrobe"]["slots"]["top"] = json!("rook-base:shirt");
+        assert!(s.handle(&player, equip(&vest)).await.is_err());
     }
     let mut wrong_body = layers.clone();
     wrong_body["id"] = json!("mara-vega");
@@ -2267,6 +2467,43 @@ async fn reads_leave_other_social_subscribers_alone_and_mutations_still_broadcas
 }
 
 #[tokio::test]
+async fn additional_game_masters_require_registered_profile_ids() {
+    let mut s = server(4, 10);
+    s.private_staging = true;
+    s.accounts = Some(AccountAccess::default());
+    let (original, original_id, _) = client(&s, "Original").await;
+    let (first, first_id, _) = client(&s, "First").await;
+    let (second, second_id, _) = client(&s, "Second").await;
+    let (ordinary, _, _) = client(&s, "Ordinary").await;
+    s.staff.master = original_id["profile_id"].as_str().unwrap().to_owned();
+    for id in [&first_id, &second_id] {
+        s.staff.staging_masters.insert(id["profile_id"].as_str().unwrap().to_owned());
+    }
+    let review = json!({"action":"pair_scenes_get"});
+    for socket in [&original, &first, &second, &ordinary] {
+        assert!(s.handle(socket, review.clone()).await.is_err(), "guests cannot administer");
+    }
+    for (socket, login) in [(&original,"master_original"), (&first,"master_first"), (&second,"master_second"), (&ordinary,"master_ordinary")] {
+        s.handle(socket, json!({"action":"account_register","login":login,
+            "password":"long player passphrase for testing","name":"Test"})).await.unwrap();
+    }
+    for (socket, identity) in [(&original,&original_id), (&first,&first_id), (&second,&second_id)] {
+        assert!(s.handle(socket, review.clone()).await.is_ok());
+        let data = s.data.lock().await;
+        let profile = data.profile(identity["profile_id"].as_str().unwrap()).unwrap();
+        let permissions = s.staff.permissions(profile);
+        assert!(permissions.game_master && permissions.edit_characters && permissions.edit_main_world);
+        assert!(s.full_garage(socket, profile));
+    }
+    assert!(s.handle(&ordinary, review.clone()).await.is_err());
+    s.staff.staging_masters.remove(first_id["profile_id"].as_str().unwrap());
+    assert!(s.handle(&first, review.clone()).await.is_err());
+    assert!(s.handle(&second, review.clone()).await.is_ok());
+    assert!(s.handle(&original, review).await.is_ok());
+    cleanup(s).await;
+}
+
+#[tokio::test]
 async fn game_master_controls_roster_main_world_and_matchmaking() {
     let mut s = server(4, 10);
     s.accounts = Some(AccountAccess::default());
@@ -2276,10 +2513,16 @@ async fn game_master_controls_roster_main_world_and_matchmaking() {
     let (other, other_identity, _) = client(&s, "Owner").await;
     let driver = json!({"name":"New driver","gender":"female","vehicle":"brz","outfit":"shop-crew","color":"#123456","accent":"#654321"});
     let create = json!({"action":"roster_save","driver":driver,"game_master":true,"profile_id":owner_id});
+    let review = json!({"action":"pair_scenes_get","game_master":true,"profile_id":owner_id});
+    assert!(s.handle(&owner, review.clone()).await.is_err());
     assert!(s.handle(&owner, create.clone()).await.is_err(), "configured guest must register");
     let register = |login:&str| json!({"action":"account_register","login":login,"password":"long player passphrase for testing","name":"Owner"});
     s.handle(&owner, register("game_owner")).await.unwrap();
     s.handle(&other, register("other_user")).await.unwrap();
+    assert!(s.handle(&other, review.clone()).await.is_err());
+    let draft = s.handle(&owner, json!({"action":"pair_scenes_get"})).await.unwrap();
+    assert_eq!(draft["version"], 1);
+    assert!(!draft["scenes"].as_array().unwrap().is_empty());
     let character = s.handle(&owner, create.clone()).await.unwrap()["driver_id"].as_str().unwrap().to_string();
     assert!(s.handle(&other, create.clone()).await.is_err());
     let mut edit = create.clone(); edit["driver"]["id"] = json!(character); edit["driver"]["name"] = json!("Updated");
@@ -2300,6 +2543,7 @@ async fn game_master_controls_roster_main_world_and_matchmaking() {
     assert!(s.handle(&other,handling.clone()).await.is_err());
     assert!(s.handle(&other,json!({"action":"world_delete","world_id":world_id})).await.is_err());
     s.staff.worlds.insert(other_identity["profile_id"].as_str().unwrap().to_owned());
+    assert!(s.handle(&other, review).await.is_err());
     s.handle(&other,handling).await.unwrap();
     assert!(s.handle(&other,create).await.is_err());
     assert!(s.handle(&other,authorize("world_approve",true)).await.is_err());
@@ -2435,4 +2679,36 @@ async fn water_recovery_skips_only_the_current_free_drive_water_timer() {
     request["target"] = json!("another-player");
     assert!(s.handle(&driver, request).await.is_err());
     cleanup(s).await;
+}
+
+#[tokio::test]
+async fn staging_regional_road_trials_use_supported_ground_without_a_runway() {
+    let mut server = alpha_server();
+    server.private_staging = true;
+    let (player, _, _) = client(&server, "Fleet driver").await;
+    let joined = server.handle(&player, json!({"action":"mode_join","mode":"sandbox",
+        "map":"binational_practice","hero":"brz"})).await.unwrap();
+    let id = joined["world_id"].as_u64().unwrap();
+    let launch = |vehicle:&str| json!({"action":"staging_fleet_select","world_id":id,"vehicle":vehicle});
+    let mut invalid = launch("stage-supra-1998");
+    invalid["runway_id"] = json!("regional-runway-san");
+    assert!(server.handle(&player,invalid).await.is_err());
+    for machine in ["stage-zbl-excavator","stage-forklift","stage-tatra-815"] {
+        assert!(server.handle(&player,launch(machine)).await.is_err());
+    }
+    let runtime = server.runtime(&player).await.unwrap();
+    let normalized: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("../assets/normalized-road.json")).unwrap();
+    assert_eq!(normalized.len(), 38);
+    for regional_only in ["review-miata-mx5-base", "review-civic-ek9-spoon", "review-wrx-sti-sti"] {
+        assert!(server.handle(&player, launch(regional_only)).await.is_err());
+    }
+    for car in ["stage-supra-1998","stage-nissan-gt-r-black-edition"].into_iter()
+        .chain(normalized.iter().map(|v| v["id"].as_str().unwrap()).filter(|id| !matches!(*id, "review-miata-mx5-base" | "review-civic-ek9-spoon" | "review-wrx-sti-sti"))) {
+        server.handle(&player,launch(car)).await.unwrap();
+        let room = runtime.lock().await;
+        assert_eq!(room.game.entities[&player].vehicle_id.as_deref(),Some(car));
+        assert!(room.physics.vehicles[&player].config.wheeled_ground());
+        assert!(!room.physics.combat_allowed());
+    }
 }

@@ -9,8 +9,8 @@ const RELEASES = {
     point: [.720033, .714871, -.219432], ranges: [[257, 326]], surface: .718, pull: .6947 },
 } as const;
 
-/** Bind the release lever and the fixed interior pull to the streamed door. */
-export function fitBrzDoorHardware(root: Group, hinge: VehiclePartHinge) {
+/** The fixed pull is needed for boarding even when the moving exit lever is disabled. */
+export function fitBrzDoorHardware(root: Group, hinge: VehiclePartHinge, withRelease = true) {
   if (hinge.part !== "door-left" && hinge.part !== "door-right") return;
   const spec = RELEASES[hinge.part];
   const trim = root.getObjectByName(spec.sourceName);
@@ -22,15 +22,14 @@ export function fitBrzDoorHardware(root: Group, hinge: VehiclePartHinge) {
     const hit = new Raycaster(origin, direction).intersectObject(trim, false)[0];
     return hit && Math.abs(trim.worldToLocal(hit.point.clone()).x - x) < .008 ? hit.point : undefined;
   };
+  const pull = surface(spec.pull, .617, -.244) ?? trim.localToWorld(new Vector3(spec.pull, .617, -.244));
+  const fixed = new Group();
+  fixed.name = "brz-interior-door-pull";
+  fixed.position.copy(hinge.pivot.worldToLocal(pull));
+  hinge.pivot.add(fixed);
+  hinge.interiorPull = fixed;
+  if (!withRelease) return;
   const release = surface(spec.surface, .707, -.263);
-  const pull = surface(spec.pull, .617, -.244);
-  if (pull) {
-    const grip = new Group();
-    grip.name = "brz-interior-door-pull";
-    grip.position.copy(hinge.pivot.worldToLocal(pull));
-    hinge.pivot.add(grip);
-    hinge.interiorPull = grip;
-  }
   if (!release) return;
   const pivot = hinge.pivot.worldToLocal(trim.localToWorld(new Vector3(side * (Math.abs(spec.surface) + .009), .706, -.298)));
   const moving = splitVehicleAssembly(hinge.pivot, [spec], "brz-interior-release-pivot", pivot);

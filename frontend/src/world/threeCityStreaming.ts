@@ -73,8 +73,12 @@ export const isCitySkyline = (item: LayoutObject) => isCityBuilding(item.model?.
 
 // Auto extends the cheap skyline independently of sidewalks, equipment and the
 // full-art budget. A player's explicit distance remains a hard upper bound.
-export function threeCityRanges(local: number, auto: boolean, touch: boolean, mapId?: string) {
-  const skyline = !Number.isFinite(local) ? 6400 : auto ? (mapId === "mini_san_diego" ? (touch ? 2300 : 6200) : (touch ? 1600 : 4000)) : local;
+export function threeCityRanges(local: number, auto: boolean, touch: boolean, mapId?: string, aerial=false, streamed=false) {
+  const regional = mapId==="binational_practice";
+  const regionalReach = touch ? (aerial ? 3200 : 2000) : (aerial ? 8800 : 5600);
+  const horizon = regional ? Math.min(regionalReach,streamed ? 4300 : Infinity)
+    : mapId === "mini_san_diego" ? (touch ? 2300 : 6200) : (touch ? 1600 : 4000);
+  const skyline = regional && auto ? horizon : !Number.isFinite(local) ? 6400 : auto ? horizon : local;
   const middle = Math.min(skyline, touch ? 340 : 650);
   return { skyline, middle, clip: skyline + SECTOR_SIZE * 2 };
 }

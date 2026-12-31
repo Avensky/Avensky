@@ -1,0 +1,20 @@
+[
+  {
+    "kind": "model",
+    "asset": "commercial-cafe-01-3x2",
+    "lod": 0,
+    "url": "/models/buildings/commercial/dining/cafe-01-3x2.glb",
+    "sha256": "98b54aaa08a20d3c0cb364540468150a1e9c4eb8133bc13e3484f697194a70b9",
+    "size": 581208,
+    "catalog_hash": "1a504ba71e16816ae4902fb67c34c5e7e36ca3278257c4fdb65ef60c5411da52"
+  },
+  {
+    "kind": "road",
+    "asset": "road_narrow",
+    "lod": 0,
+    "url": "/models/roads/Road_Narrow_Oneway/Road_Narrow_Oneway_LOD0.glb",
+    "sha256": "ec46d4ea0adbab800e6793e0812807a9a11066b87ecb24f0ab24aafb168b1e0c",
+    "size": 1234984,
+    "catalog_hash": "e4e88b20d41064e44397257d86f3beaa9cd9f6fa98663cb307f9df4115960415"
+  }
+]

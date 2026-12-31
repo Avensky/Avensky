@@ -93,6 +93,21 @@ test("live driving essentials use the actual keyboard and controller routes", as
       h("div", { className: "hub-actions" }, h("button", { id: "foot-button", onClick: () => clicks++ }, "Interact")))));
     const check = async (name, action) => t.test(name, async () => { await reset(); await action(); });
 
+    await check("Z/X and D-pad turns switch sides, cancel on a second tap and preserve hazards", async () => {
+      const { VehicleFlags: F } = await load("store/input/protocol/inputMasks.ts");
+      const mask = () => input.getState().input.vehicleMask;
+      const initial = mask();
+      await stroke("KeyZ"); assert.equal(mask(), initial | F.BLINKER_LEFT);
+      await stroke("KeyX"); assert.equal(mask(), initial | F.BLINKER_RIGHT);
+      await stroke("KeyX"); assert.equal(mask(), initial);
+      await tap(15); assert.equal(mask(), initial | F.BLINKER_RIGHT);
+      await stroke("KeyH", { shiftKey: true });
+      assert.equal(mask(), initial | F.HAZARDS | F.BLINKER_RIGHT);
+      await tap(14); assert.equal(mask(), initial | F.HAZARDS | F.BLINKER_LEFT);
+      await stroke("KeyH", { shiftKey: true });
+      assert.equal(mask(), initial | F.BLINKER_LEFT);
+      await tap(14); assert.equal(mask(), initial);
+    });
     await check("C, F6 and the shared camera action preserve held keyboard throttle and steering", async () => {
       await key("keydown", "KeyW"); await key("keydown", "KeyA");
       await stroke("KeyC");
@@ -319,16 +334,21 @@ test("live driving essentials use the actual keyboard and controller routes", as
       const map = { map_id: "pass", map_revision: "v1", visuals: [], chunks: [],
         authored_layout: { repeat: false, objects: [{ piece: "parking-bay", solid: false, size: [2.74, .02, 5.48] }] } };
       const bay = { id: "garage-1-E-3", name: "Level 2 · E3", position: [6, 4, -30], yaw: 90 };
-      const reply = async (action, saved, message, revision = "v1") => {
+      const reply = async (action, saved, message, revision = "v1", homes, selected, extra = {}) => {
         const { request_id, ...request } = sent.shift();
         assert.deepEqual(request, { type: "social_request", action, world_id: 4,
-          ...(action === "parking_get" ? {} : { revision: "v1" }) });
+          ...(action === "parking_get" ? {} : { revision: "v1" }), ...(selected ? { residence_id: selected } : {}) });
         await receive({ type: "social_result", request_id, ok: !message, message,
-          data: { parking: { world_id: 4, revision, available: true, bay: saved } } });
+          data: { parking: { world_id: 4, revision, available: true, bay: saved, residences: homes, residence_id: selected, ...extra } } });
       };
+      // Earlier controller scenarios can leave their simulated connection closed.
+      // Admit this parking session on a fresh transport before dispatching its first request.
+      transport.disconnectRustServer();
+      const socket = transport.connectRustServer();
       sent.length = 0;
       await act(async () => {
         socket.onopen();
+        network.setState({ room_id: 4, connected: true, snapshot: null });
         social.setState({ view: { profile: { id: "driver" }, current_world_id: 4,
           worlds: [{ id: 4, mode: null, map: "pass" }] } });
         root.render(h(Fragment, null, h(Keyboard), h(GameController), h(Panels)));
@@ -386,6 +406,43 @@ test("live driving essentials use the actual keyboard and controller routes", as
       assert.equal(row("route"), null);
       assert.equal(gps.getState().destination, null);
       await tap(1);
+      await click(pauseAction("parking"));
+      const homes = [
+        { id: "logan_home", label: "Logan home", reserved: true, installed: true },
+        { id: "imperial_beach", label: "Imperial Beach home", reserved: false, installed: true },
+      ];
+      const logan = { ...bay, id: "residence-logan-home-bay", name: "Logan fixture" };
+      await reply("parking_get", null, null, "v1", homes, undefined, { regular_available: false, active_residence_id: null });
+      assert.equal(row("reserve"), null);
+      await click(row("logan_home"));
+      await reply("parking_get", logan, null, "v1", homes, "logan_home", { active_residence_id: null });
+      const relocate = async (id, message) => {
+        await click(row(id ? "move-in" : "move-out"));
+        const { request_id, ...request } = sent.shift();
+        assert.deepEqual(request, { type: "social_request", action: "residence_move", career_id: "driver", residence_id: id });
+        await receive({ type: "social_result", request_id, ok: !message, message,
+          data: { housing: { career_id: "driver", residence_id: id, owned: homes.map(home => home.id) } } });
+      };
+      await relocate("logan_home", "This character no longer owns the home.");
+      assert.equal(row("move-out"), null);
+      await relocate("logan_home");
+      assert.match(document.body.textContent, /Garage now overlooks/);
+      await relocate(null);
+      assert.ok(row("move-in"));
+      assert.match(document.body.textContent, /back at the family garage/);
+      assert.match(row("route").textContent, /Logan fixture/);
+      gps.getState().setDestination({ x: 6, y: 4, z: -30, parkingBayId: logan.id });
+      await click(row("imperial_beach"));
+      await reply("parking_get", null, null, "v1", homes, "imperial_beach");
+      assert.equal(row("return"), null);
+      assert.equal(gps.getState().destination.parkingBayId, logan.id);
+      await click(row("reserve"));
+      await reply("parking_reserve", { ...bay, id: "residence-imperial-beach-bay" }, null, "v1", homes, "imperial_beach");
+      assert.equal(gps.getState().destination.parkingBayId, logan.id);
+      await click(row("ordinary-bay"));
+      await reply("parking_get", bay, null, "v1", homes);
+      assert.match(row("route").textContent, /Level 2/);
+      await tap(1);
       assert.equal(ui.getState().overlay, "pause");
       gps.getState().setDestination({ x: 6, y: 4, z: -30, parkingBayId: bay.id });
       await receive({ type: "map_snapshot", world_id: 4, data: map });
@@ -395,6 +452,49 @@ test("live driving essentials use the actual keyboard and controller routes", as
       await act(async () => network.setState({ room_id: 8 }));
       assert.equal(pauseAction("parking"), null);
       assert.equal(document.activeElement, pauseAction("resume"));
+    });
+    await t.test("the Garage follows the selected career, discards late replies and clears on sign-out", async () => {
+      const { useSocialStore: social } = await load("store/social/socialStore.ts");
+      await act(async () => root.render(null));
+      const { setSocialConnection, receiveSocialResult } = await load("net/socialClient.ts");
+      const { useGarageResidence } = await load("game/preview/useGarageResidence.ts");
+      const { runtime } = await load("game/preview/liveGarageRuntime.ts");
+      function Scene({ preview }) { useGarageResidence(true, preview); return null; }
+      await act(async () => {
+        setSocialConnection(new TestSocket());
+        social.setState({ available: true, profileStatus: "ready", view: { worlds: [], profile: {
+          id: "owner", active_character_id: "one", characters: [{ id: "one" }, { id: "two" }],
+        } } });
+      });
+      sent.length = 0;
+      const select = async preview => {
+        await act(async () => root.render(h(Scene, { preview })));
+        assert.equal(runtime.residence, "family");
+        await new Promise(resolve => setTimeout(resolve, 125));
+        const request = sent.shift();
+        if (preview === null) return assert.equal(request, undefined);
+        assert.equal(request.action, "residence_get");
+        assert.equal(request.career_id, preview ?? "one");
+        return request;
+      };
+      const show = (request, id, owned = [id]) => act(async () => receiveSocialResult({
+        request_id: request.request_id, ok: true, data: {
+          housing: { career_id: request.career_id, residence_id: id, owned },
+        },
+      }));
+      const first = await select("one");
+      await show(await select("two"), "imperial_beach");
+      await show(first, "logan_home");
+      assert.equal(runtime.residence, "imperial-beach");
+      await select(null);
+      await show(await select(), "logan_home", []);
+      assert.equal(runtime.residence, "family");
+      await show(await select("two"), null, ["imperial_beach"]);
+      assert.equal(runtime.residence, "family");
+      await show(await select(), "logan_home");
+      assert.equal(runtime.residence, "logan");
+      await act(async () => setSocialConnection(null));
+      assert.equal(runtime.residence, "family");
     });
   } finally {
     await act(async () => stopRecovery?.());

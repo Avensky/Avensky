@@ -8,6 +8,10 @@
 .ww-route-kinds .ww-tile-caption small{line-height:1.25}
 .ww-route-summary{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .ww-route-summary span{font-size:.8rem;color:var(--app-muted);font-variant-numeric:tabular-nums}
+.ww-route-checks{display:flex;flex-direction:column;gap:7px;margin:0;font-size:.85rem}
+.ww-route-checks>div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ww-route-checks dt{color:var(--app-muted)}
+.ww-route-checks dd{margin:0;font-variant-numeric:tabular-nums}
 .ww-route-field{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:.85rem}
 .ww-route-stepper{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;align-items:center}
 .ww-route-stepper input{width:100%;min-width:0;min-height:44px;box-sizing:border-box;padding:7px 6px;text-align:center;font-size:1rem;font-variant-numeric:tabular-nums;color:var(--app-text);background:var(--app-raised);border:1px solid var(--app-line);border-radius:0}

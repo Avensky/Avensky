@@ -5,6 +5,7 @@ export { planPoint, snapValue, type PlanBounds } from "./planProjection.ts";
 import { footprint, parseLayout, type WorldLayout } from "./layoutDocument.ts";
 import { routeConflict } from "./tornadoRoute.ts";
 import { exportedSpawns } from "./spawnDocument.ts";
+import { validateRegionalManifestStructure, type RegionalManifest } from "../../world/regionalManifest.ts";
 export type Triple = [number, number, number];
 type Rotation = [number, number, number, number];
 export type ColliderRecord = {
@@ -33,6 +34,7 @@ export type MapDocument = {
   }[];
   roads: ColliderRecord[];
   buildings: ColliderRecord[];
+  regional_manifest?: RegionalManifest;
   [key: string]: unknown;
 };
 export type EditableBox = {
@@ -192,7 +194,9 @@ export function parseMapDocument(
     }
   }
   if (d.authored_layout !== undefined) parseLayout(d.authored_layout, d.map_id);
-  return structuredClone({ ...d, roads, buildings }) as MapDocument;
+  const result = structuredClone({ ...d, roads, buildings }) as MapDocument;
+  validateRegionalManifestStructure(result);
+  return result;
 }
 /** Rebind a validated source without changing authored object IDs or geometry. */
 export function installedMapDocument(doc: MapDocument): MapDocument {

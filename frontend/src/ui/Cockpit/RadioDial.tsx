@@ -8,7 +8,7 @@ import { canDrive } from "../../controls/inputRouting";
 import { setRadioVolume, toggleRadio, turnTrack, useRadioStore } from "../../store/radio/radioStore";
 
 type Kind = "track" | "volume";
-type Drag = { id: number; angle: number; remainder: number; moved: boolean; x: number; y: number; linear: boolean };
+type Drag = { id: number; slop: number; angle: number; remainder: number; moved: boolean; x: number; y: number; linear: boolean };
 
 function position(event: PointerEvent<HTMLDivElement>) {
   const rect = event.currentTarget.getBoundingClientRect();
@@ -16,7 +16,9 @@ function position(event: PointerEvent<HTMLDivElement>) {
   return { angle: Math.atan2(y, x) * 180 / Math.PI, radius: Math.hypot(x, y), size: rect.width };
 }
 
-export function RadioDial({ kind, native = false, control }: { kind: Kind; native?: boolean; control?: BrzAction }) {
+export function RadioDial({ kind, native = false, control, available }: {
+  kind: Kind; native?: boolean; control?: BrzAction; available?: () => boolean;
+}) {
   const isVolume = kind === "volume";
   const power = useRadioStore(s => s.powered);
   const volume = useRadioStore(s => Math.round(s.volume * 20));
@@ -25,7 +27,7 @@ export function RadioDial({ kind, native = false, control }: { kind: Kind; nativ
   const [turning, setTurning] = useState(false);
   const drag = useRef<Drag | null>(null);
   const disabled = !isVolume && !power;
-  const allowed = () => !disabled && (!native || canDrive()) && control?.enabled?.() !== false;
+  const allowed = () => !disabled && (!native || canDrive()) && available?.() !== false && control?.enabled?.() !== false;
   const tick = (steps: number) => {
     if (!allowed() || !power || !steps || (!isVolume && count < 2)) return;
     if (isVolume) {
@@ -60,8 +62,8 @@ export function RadioDial({ kind, native = false, control }: { kind: Kind; nativ
       if (e.button !== 0 || drag.current || !allowed()) return;
       e.stopPropagation(); e.preventDefault();
       const p = position(e);
-      drag.current = { id: e.pointerId, angle: p.angle, remainder: 0, moved: false,
-        x: e.clientX, y: e.clientY, linear: p.radius < p.size * .22 };
+      drag.current = { id: e.pointerId, slop: e.pointerType === "touch" ? 6 : 3, angle: p.angle, remainder: 0, moved: false,
+        x: e.clientX, y: e.clientY, linear: p.radius < p.size * (native ? .30 : .22) };
       e.currentTarget.setPointerCapture?.(e.pointerId);
     }}
     onPointerMove={e => {
@@ -69,8 +71,7 @@ export function RadioDial({ kind, native = false, control }: { kind: Kind; nativ
       if (!d || d.id !== e.pointerId) return;
       e.stopPropagation();
       if (!allowed()) return reset();
-      const p = position(e);
-      if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 3) return;
+      if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < d.slop) return;
       d.moved = true;
       setTurning(true);
       if (d.linear) {
@@ -79,6 +80,7 @@ export function RadioDial({ kind, native = false, control }: { kind: Kind; nativ
         d.y -= delta * step;
         tick(delta);
       } else {
+        const p = position(e);
         if (p.radius < p.size * .13) { d.linear = true; d.y = e.clientY; return; }
         const result = dialMotion(d.angle, p.angle, d.remainder, isVolume ? 15 : 36);
         d.angle = p.angle;
@@ -90,7 +92,7 @@ export function RadioDial({ kind, native = false, control }: { kind: Kind; nativ
     onPointerUp={e => {
       if (drag.current?.id !== e.pointerId) return;
       e.stopPropagation();
-      if (!drag.current.moved && Math.hypot(e.clientX - drag.current.x, e.clientY - drag.current.y) < 3) tap();
+      if (!drag.current.moved && Math.hypot(e.clientX - drag.current.x, e.clientY - drag.current.y) < drag.current.slop) tap();
       reset();
     }}
     onPointerCancel={e => { if (drag.current?.id === e.pointerId) reset(); }}

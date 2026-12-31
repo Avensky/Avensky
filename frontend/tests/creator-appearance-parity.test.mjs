@@ -13,7 +13,7 @@ const naturalEyes = ["brown", "hazel", "green", "blue", "gray", "dark-walnut", "
   "obsidian", "espresso", "charcoal", "pine", "midnight", "plum"];
 const authoredEyes = Array.from({ length: 18 }, (_, index) => `dorian-eye-${String(index + 1).padStart(2, "0")}`);
 
-async function appearanceUI(run, release = null) {
+async function appearanceUI(run, release = null, fittedHairIds = null) {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/", pretendToBeVisual: true });
   const previous = new Map();
   for (const key of ["window", "document", "navigator", "HTMLElement", "HTMLInputElement", "HTMLButtonElement",
@@ -27,7 +27,8 @@ async function appearanceUI(run, release = null) {
   try {
     vite = await createServer({
       root: fileURLToPath(new URL("..", import.meta.url)), mode: "development",
-      define: { __ROOK_DORIAN_ENABLED__: "true", __STAGING_ASSET_RELEASE__: JSON.stringify(release) },
+      define: { __ROOK_DORIAN_ENABLED__: "true", __STAGING_ASSET_RELEASE__: JSON.stringify(release),
+        ...(fittedHairIds ? { __FITTED_HAIR_IDS__: JSON.stringify(fittedHairIds) } : {}) },
       optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false },
       appType: "custom", logLevel: "error",
     });
@@ -131,15 +132,16 @@ test("male and female creation share the wardrobe's labeled appearance previews,
         ["Skin tone", "skin", "skin", "pearl"],
         ["Eyes", "brows", "brow_color", "blond"],
         ["Eyes", "eyes", "eye_type", "dorian-eye-16"],
-        ["Makeup", "makeup", "makeup", "berry"],
-        ["Makeup", "makeup", "eyeshadow", "copper"],
-        ["Makeup", "makeup", "eyeliner", "cat-eye"],
+        ["Makeup", "makeup", "makeup", "mocha"],
+        ["Makeup", "makeup", "eyeshadow", "champagne"],
+        ["Makeup", "makeup", "eyeliner", "azure"],
+        ["Makeup", "makeup", "blush", "rose"],
       ];
       const inventories = new Map();
       for (const [label, , channel, value] of selections) {
         await jump(label);
         if (label === "Eyes") await tap(section(channel));
-        if (channel === "eyeshadow" || channel === "eyeliner") {
+        if (label === "Makeup" && channel !== "makeup") {
           await tap(document.querySelector(`.creator-color-channels [data-creator-channel="${channel}"]`));
         }
         inventories.set(channel, snapshot(channel));
@@ -150,6 +152,20 @@ test("male and female creation share the wardrobe's labeled appearance previews,
           assert.deepEqual(new Set(inventories.get(channel).map(item => item.id)),
             new Set(["original", "rook-native", "vesper-native", ...authoredEyes]), `${body} offers both named native eyes and all 18 authored types`);
           assert.ok(option(channel, "original"), "the original character eyes stay available");
+        }
+        if (channel === "eyeliner") {
+          const liner = id => option(channel, id).querySelector("[data-body-preview] path");
+          assert.equal(liner("none"), null);
+          assert.equal(new Set(["kohl", "flick", "azure"].map(id => liner(id).getAttribute("d"))).size, 3);
+          assert.equal(liner("azure").getAttribute("fill"), "#205dbb");
+        }
+        if (channel === "blush") {
+          assert.equal(option(channel, "none").getAttribute("aria-pressed"), "true", "old looks start bare");
+          assert.equal(option(channel, "none").querySelector("ellipse"), null);
+          for (const id of ["peach", "rose", "apricot", "berry", "terracotta", "mauve"]) {
+            const tile = option(channel, id);
+            assert.ok(tile.querySelector("[data-body-preview] ellipse") && tile.querySelector(".creator-appearance-color"));
+          }
         }
         await tap(option(channel, value));
         if (channel === "eye_type") Object.assign(expected.appearance, eyeAppearancePatch(expected.appearance, channel, value));
@@ -165,6 +181,7 @@ test("male and female creation share the wardrobe's labeled appearance previews,
 
       const dress = wardrobe(create.state.choice);
       await render(dress.element);
+      assert.match(document.querySelector('[data-body-section="makeup"]').getAttribute("aria-description"), /Blush Rose/);
       for (const [, section, channel, value] of selections) {
         const before = dress.state.changes.length;
         await tap(document.querySelector(`[data-body-section="${section}"]`));
@@ -234,6 +251,56 @@ test("Eyes opens each field without editing the draft, and shape, brows and glow
         await tap(document.querySelector(".creator-header .garage-entry-brand"));
         assert.equal(document.activeElement, section(field), "the header Back uses the same return path");
       }
+    }
+  });
+});
+
+test("brow adjustments and nine styles are shared across creation and Wardrobe without changing pigment", async () => {
+  await appearanceUI(async ({ render, tap, option, creator, wardrobe, creatorChoice, style }) => {
+    const pick = id => tap(option("brow_style", id));
+    const shapes = () => [...document.querySelectorAll(".creator-brow-grid [data-creator-option]")].map(tile => {
+      assert.ok(tile.textContent.includes(tile.getAttribute("aria-label")));
+      return tile.querySelector("svg path").getAttribute("d");
+    });
+    const panelAction = async detail => act(async () => window.dispatchEvent(new CustomEvent("avenlab:panel-action", { detail })));
+    for (const body of ["female", "male"]) {
+      const seed = creatorChoice(style, body);
+      seed.appearance = { ...seed.appearance, brow_color: "copper", eye_shape: "hooded" };
+      const create = creator(seed, body, "eyes");
+      await render(create.element);
+      await tap(section("brow_style"));
+      const gallery = shapes();
+      assert.equal(new Set(gallery).size, 9);
+      await panelAction("right");
+      assert.equal(document.activeElement, option("brow_style", "arched"));
+      assert.deepEqual(create.state.changes, [], "browsing to the adjustment rows preserves the current shape");
+      await panelAction("activate");
+      assert.equal(create.state.choice.appearance.brow_style, "arched");
+      for (const id of ["thickness-up", "height-down", "spacing-down", "curvature-up"]) await pick(id);
+      await pick("rounded");
+      const custom = { thickness: .1, height: -.1, spacing: -.1, curvature: .1 };
+      assert.deepEqual(create.state.choice.appearance, { ...seed.appearance, brow_style: "rounded", brow_adjustments: custom });
+      await panelAction("back");
+      assert.equal(document.activeElement, section("brow_style"));
+
+      const dress = wardrobe(create.state.choice);
+      await render(dress.element);
+      await tap(document.querySelector('[data-body-section="browStyle"]'));
+      assert.deepEqual(shapes(), gallery);
+      assert.equal(document.activeElement, option("brow_style", "rounded"));
+      assert.deepEqual(dress.state.changes, []);
+      await pick("lifted");
+      for (let i = 0; i < 10; i++) await pick("height-down");
+      assert.deepEqual(dress.state.choice.appearance.brow_adjustments, { ...custom, height: -1 });
+      assert.equal(option("brow_style", "height-down").getAttribute("aria-disabled"), "true");
+      await pick("reset-adjustments");
+      const result = dress.state.choice.appearance;
+      assert.equal(result.brow_adjustments, undefined);
+      assert.equal(result.brow_style, "lifted");
+      assert.equal(result.brow_color, "copper");
+      assert.equal(result.eye_shape, "hooded");
+      await act(async () => { dress.navigation.current.back(); });
+      assert.equal(document.activeElement.dataset.bodySection, "browStyle");
     }
   });
 });
@@ -493,4 +560,40 @@ test("a standalone Vesper picker loads Rook’s reference only when its card is 
     assert.match(card.textContent, /eye texture unavailable/i);
     assert.deepEqual(controller.state.changes, [], "a preview failure does not mutate the saved type or pigment");
   });
+});
+
+test("selected creator hairstyles show the next color step without changing the approved detail navigation", async () => {
+  await appearanceUI(async ({ render, tap, option, creator, creatorChoice, style }) => {
+    const seed = creatorChoice(style, "female");
+    seed.appearance.hair = "Village_Braid_01";
+    seed.appearance.hair_color = "original";
+    delete seed.appearance.hair_palette;
+    const create = creator(seed, "female", "hair");
+    await render(create.element);
+    await tap(section("hairstyle"));
+    const cut = id => document.querySelector(`[data-creator-option="${id}"]`);
+    const guidance = () => document.querySelector(".hairstyle-detail .creator-preview-caption")?.textContent;
+    await tap(cut("Village_Braid_01"));
+    assert.equal(guidance(), "Includes the Village bonnet. Continue to Hair color.");
+    assert.equal(document.querySelector('[aria-label="Hairstyle options"]'), null);
+    await tap(document.querySelector("[data-creator-hair-back]"));
+    assert.equal(document.activeElement, cut("Village_Braid_01"));
+    await tap(cut("Space_Buns"));
+    assert.equal(guidance(), "Continue to Hair color.");
+    assert.equal(create.state.choice.appearance.hair, "Space_Buns");
+    assert.equal(document.querySelector("[data-hairstyle-portrait]"), null);
+    assert.equal(document.activeElement, document.querySelector("[data-creator-hair-back]"));
+    await tap(document.querySelector("[data-creator-continue]"));
+    assert.equal(activeField(), "hair_color");
+    const previous = create.state.choice;
+    await tap(option("base", "black"));
+    assert.equal(create.state.choice.appearance.hair_color, "black");
+    assert.deepEqual(create.state.choice, { ...previous, appearance: { ...previous.appearance, hair_color: "black" } });
+    await tap(document.querySelector('[data-creator-option="appearance-back"]'));
+    assert.equal(activeField(), undefined);
+    assert.equal(document.activeElement, section("hair_color"));
+    await tap(section("hairstyle"));
+    assert.equal(cut("Space_Buns").getAttribute("aria-pressed"), "true");
+    assert.equal(create.state.choice.appearance.hair_color, "black");
+  }, null, ["Space_Buns"]);
 });

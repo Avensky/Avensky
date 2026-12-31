@@ -13,9 +13,13 @@ const surfaceId = "\0" + surface;
 function testSurfaces() {
   const retained = new Set(["react", "../FullCanvas", "./store/menus/uiStore",
     "./game/welcome/GarageMenuBackdrop", "./game/preview/RosterGaragePreview",
-    "./heroes/loadGarageWorkshop", "./game/preview/garageParkingStore", "./preview/garageParkingStore", "./store/input/inputStore"]);
+    "./modes/WorldEntryScene", "./heroes/loadGarageWorkshop", "./game/preview/garageParkingStore", "./preview/garageParkingStore", "./preview/GarageMenuFurnishings", "./store/input/inputStore"]);
   const stubs = {
+    addEffect: "() => () => {}",
     useSocialStore: "select => select({})",
+    useVehicleStudioStore: "select => select({ activeTab: globalThis.__avenskyGarage?.editTab ?? null })",
+    useGarageDrive: "select => select({ stage: 'idle', camera: globalThis.__avenskyGarage?.view ?? null })",
+    installRadioRange: "() => () => {}",
     useBuilderStore: 'select => select({ workspace: "world" })',
     useRenderSettingsStore: "select => select({ hud: false })",
     Sandbox: "() => <span data-sandbox />",
@@ -93,7 +97,7 @@ test("Heroes, Main and Play hand off one startup garage; the live world owns a s
     await vite.ssrLoadModule("/src/game/modes/WorldContents.tsx");
     const { useUIStore } = await vite.ssrLoadModule("/src/store/menus/uiStore.ts");
     const { VehiclePreview } = await vite.ssrLoadModule(surface);
-    const { GarageMenuFurnishings } = await vite.ssrLoadModule("/src/game/preview/GarageMenuFurnishings.tsx");
+    const { GarageRoom } = await vite.ssrLoadModule("/src/game/preview/GarageMenuFurnishings.tsx");
     const runtime = globalThis.__avenskyGarage;
     runtime.owner = "startup"; // The standalone entry has already mounted its renderer.
     const room = document.querySelector("[data-live-garage]"), canvas = room.querySelector("canvas");
@@ -113,25 +117,39 @@ test("Heroes, Main and Play hand off one startup garage; the live world owns a s
       inRoom(home, true);
       assert.equal(gameplay(), null);
       assert.equal(runtime.preview.demand, true);
-      assert.ok(findElement(runtime.preview.contents, GarageMenuFurnishings));
+      assert.equal(findElement(runtime.preview.room, GarageRoom)?.props.mode, "parked");
     };
-    const preview = id => {
+    const preview = (id, stationary = false, demand = stationary) => {
       const slot = document.querySelector(".garage-preview-slot");
       assert.ok(slot);
       inRoom(slot, true);
       assert.equal(gameplay(), null);
       assert.equal(findElement(runtime.preview.contents, VehiclePreview)?.props.previewScreen, id);
-      assert.equal(runtime.preview.demand, false, "desktop preview renders continuously");
+      assert.equal(runtime.preview.demand, demand, "idle browsing and edits render on demand");
+      if (id === "heroes") assert.equal(findElement(runtime.preview.contents, VehiclePreview).props.stationary, stationary);
     };
 
     main();
     for (const station of ["wardrobe", "vehicle"]) {
       await act(async () => useUIStore.getState().setScreen("heroes", station));
-      preview("heroes");
+      preview("heroes", station === "vehicle");
+      assert.equal(findElement(runtime.preview.room, GarageRoom)?.props.mode, station === "vehicle" ? "workshop" : undefined);
       assert.equal(findElement(runtime.preview.contents, VehiclePreview).props.characterOnly, station === "wardrobe");
       await screen("main"); main();
     }
-    await screen("heroes"); preview("heroes");
+    for (const [tab, view, demand] of [
+      ["paint", "Showroom", true], ["performance", "Showroom", true],
+      ["paint", "Cockpit", false], [null, "Cockpit", true],
+    ]) {
+      runtime.editTab = tab;
+      runtime.view = view;
+      await act(async () => useUIStore.getState().setScreen("heroes", "vehicle"));
+      preview("heroes", true, demand);
+      await screen("main"); main();
+    }
+    delete runtime.editTab;
+    delete runtime.view;
+    await screen("heroes"); preview("heroes", true);
     await screen("main"); main();
     await screen("mode_select"); preview("mode_select");
     await screen("queue");
@@ -158,12 +176,14 @@ test("Heroes, Main and Play hand off one startup garage; the live world owns a s
     });
     inRoom(home, true);
     assert.equal(runtime.holdFrame, true, "the final garage frame is held while the game renderer starts");
+    assert.ok(document.querySelector(".garage-handoff-progress [role=status]"), "slow loads can report progress outside the inert world");
     assert.ok(gameplay()?.querySelector("[data-waiting-for-harbor-frame]"));
     assert.ok(document.querySelector(".game-wrapper[data-garage-handoff][inert]"));
     // The real paint signal owns this reset. Other modes never wait on the cinematic.
     await act(async () => useGarageParking.setState({ departurePhase: null, committingDeparture: false }));
     inRoom(home, false);
     assert.equal(runtime.holdFrame, false);
+    assert.equal(document.querySelector(".garage-handoff-progress"), null);
     assert.equal(document.querySelector("[data-garage-handoff]"), null);
     assert.ok(gameplay()?.querySelector("[data-sandbox]"));
   } finally {

@@ -8,6 +8,26 @@ This direction supersedes earlier proposal language that placed every quest, out
 
 These are implementation instructions for future work, not a claim that the described systems are live. The inspected repository baseline is `f69272f79491e07dbc1e5a1006819ee79676b474` on December 1, 2026. Follow [AGENTS.md](../AGENTS.md), [the menu guide](MENU_DESIGN.md), [story progression](STORY_PROGRESSION.md), [quest authority and rewards](QUEST_PIPELINE.md), [character creation](CHARACTER_CREATION_PLAN.md), and [the world roadmap](WORLD_ROADMAP.md).
 
+## Continuous geographic world
+
+The [December 13 owner checkpoint](world-builder/single-world-staging.md) binds
+current production-directed work to the existing San Diego–Baja world with
+Barrio Logan. Local authoring copies are proposed updates. Final acceptance
+must identify the actual staging room and effective saved document as well as
+the deployed source; a compiled map or model inspector alone cannot establish
+what an existing saved room is running. Freeway connectivity and elevation
+continuity precede new railroad expansion. The proposed Logan house/garage is
+part of this same geography, not a new world or an assigned spawn.
+
+The [Infinite City streaming contract](world-builder/infinite-world-streaming.md),
+reaffirmed by the owner on December 13, governs the single San Diego–Baja world.
+Total authored content is separate from per-sector admission and the active
+physics/render/network working set. Reuse the U4 ownership, revision and
+readiness contracts; native collision residency and partitioned authoritative
+storage remain implementation milestones. Streamed sectors and reusable asset
+instances are internal organization within the same shared world. They do not
+change the public-room and justified-story-instance rules above.
+
 ## Verified foundations
 
 | Foundation | Evidence and present boundary |

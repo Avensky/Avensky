@@ -1,0 +1,52 @@
+[
+  {
+    "url": "/models/vehicles/flying/drones/hornet-quadcopter/model.glb",
+    "sha256": "b6ab51b102d57bbcaf79cba268a5a9511af376b5d3f3400df2d372cf63d1630a",
+    "size": 129276
+  },
+  {
+    "url": "/models/vehicles/flying/helicopters/military-helicopter-highpoly/lod-far.glb",
+    "sha256": "d4771b8331a104ca61190b4b0bb735821d5763ccdf1f37940814c0b5d52d19fe",
+    "size": 7890500
+  },
+  {
+    "url": "/models/vehicles/flying/helicopters/military-helicopter-highpoly/lod-medium.glb",
+    "sha256": "027dba4eb912d4012021fdc2599f8555ea73271ef28b9ef443a63e15cd438836",
+    "size": 8287940
+  },
+  {
+    "url": "/models/vehicles/flying/helicopters/military-helicopter-highpoly/model.glb",
+    "sha256": "f5bbbb27ae4bd735c66735c506f9495c45ce27f5a625065bcdca5ef148869b0d",
+    "size": 8938548
+  },
+  {
+    "url": "/models/vehicles/flying/jets/f16/lod-far.glb",
+    "sha256": "4f23992de473376675207b09af277b351b991c008a0e1b702848dbd8abfe9e20",
+    "size": 10848392
+  },
+  {
+    "url": "/models/vehicles/flying/jets/f16/lod-medium.glb",
+    "sha256": "1221849896f03b115ac0594c2db5e52dda4a0f6296d0f6d48353f591b56fc990",
+    "size": 11245620
+  },
+  {
+    "url": "/models/vehicles/flying/jets/f16/model.glb",
+    "sha256": "bb21f277de4874fa2ce8893005139dadf0d941d78b73f6751907d5dcbfcd65a7",
+    "size": 11803816
+  },
+  {
+    "url": "/models/vehicles/flying/jets/rafale/lod-far.glb",
+    "sha256": "b378ba1423ab5144abd956e58a10d2475b5997488dfd8f2f01fa8ba2a98a9ab7",
+    "size": 10367132
+  },
+  {
+    "url": "/models/vehicles/flying/jets/rafale/lod-medium.glb",
+    "sha256": "1c525a4e0dc24fdc3b0b5e8e01dbb9380959f1d2e786f953f27721d3b69c3285",
+    "size": 10915516
+  },
+  {
+    "url": "/models/vehicles/flying/jets/rafale/model.glb",
+    "sha256": "8ef976189142b190c8c27095aec94f3113a0766b32b690b07699883c0a3a9cb7",
+    "size": 11643572
+  }
+]

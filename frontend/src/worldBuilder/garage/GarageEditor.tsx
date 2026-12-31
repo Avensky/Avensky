@@ -78,7 +78,7 @@ function ProjectPicker() {
     <GarageEntryHeader showBrand backAction={{ label: "Back to Garage", busy: false, onBack: close }} />
     <section className="garage-project-choices" aria-label="World Editor destinations">
       <Tool label="Edit garage" press={openGarageRoom} selected={choice === 0}><Icon name="translate"/>Edit garage</Tool>
-      <Tool label="World projects" press={openProjects} selected={choice === 1}><Icon name="layers"/>World projects</Tool>
+      <Tool label="World updates" press={openProjects} selected={choice === 1}><Icon name="layers"/>World updates</Tool>
     </section>
   </main>;
 }
@@ -110,7 +110,7 @@ function focusControl(element: HTMLElement | null | undefined) {
 }
 
 function RoomEditor() {
-  const { layout, savedLayout, status, error } = usePersonalGarage();
+  const { layout, savedLayout, refitPending, status, error } = usePersonalGarage();
   const selected = useGarageEditor(s => s.selected);
   const [trail, setTrail] = useState<View[]>([{ section: "Overview", panel: "Overview" }]);
   const view = trail[trail.length - 1];
@@ -136,7 +136,7 @@ function RoomEditor() {
   }, [historyOwner]);
   const busy = status === "saving";
   const disabled = !savedLayout || busy || status === "loading";
-  const dirty = Boolean(savedLayout && JSON.stringify(layout) !== JSON.stringify(savedLayout));
+  const dirty = Boolean(savedLayout && (refitPending || JSON.stringify(layout) !== JSON.stringify(savedLayout)));
   const editing = view.panel === "placement" && selected !== null;
   const withPlan = view.section === "Layout" || editing;
   const record = (previous: GarageRoomLayout) => {

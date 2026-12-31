@@ -1,3 +1,5 @@
+import { useVehicleBrowsePreview } from "./vehicleBrowsePreviewStore";
+import { bindRosterSticks } from "./rosterStickControls";
 import { useFittingTurnStore } from "../characters/fittingControlsStore";
 import { createContext, useContext, useMemo, useEffect, useCallback, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
@@ -22,6 +24,7 @@ export function PreviewTurntable({
   locked = false,
   restoreAngle = false,
   inspectExterior = false,
+  onStickOrbit,
 }: {
   children: ReactNode;
   onReady: (group: Group | null) => void;
@@ -29,6 +32,7 @@ export function PreviewTurntable({
   locked?: boolean;
   restoreAngle?: boolean;
   inspectExterior?: boolean;
+  onStickOrbit?: (yaw: number, pitch: number) => void;
 }) {
   const group = useRef<Group>(null);
   const angle = useRef(0);
@@ -44,6 +48,21 @@ export function PreviewTurntable({
   const reducedMotion = usePreferencesStore((s) => s.reducedMotion);
   const cameraSensitivity = usePreferencesStore((s) => s.cameraSensitivity);
   const invalidate = useThree(s => s.invalidate);
+
+  useLayoutEffect(() => {
+    if (!onStickOrbit) return;
+    return bindRosterSticks((x, y, turn, elapsed) => {
+      if (!elapsed) return;
+      const step = elapsed * cameraSensitivity;
+      // Share the drag target, damping and reset. Turning the model never
+      // changes the camera pivot or sends steering to a parked vehicle.
+      if (turn && !locked && !drag.current) {
+        angle.current += turn * step * 2.6;
+        invalidate();
+      }
+      if (x || y) onStickOrbit(-x * step * 2, y * step * 2);
+    }, "vehicle");
+  }, [onStickOrbit, locked, cameraSensitivity, invalidate]);
 
   useLayoutEffect(() => {
     const object = group.current;
@@ -66,6 +85,17 @@ export function PreviewTurntable({
       if (frameloop === "demand" && Math.abs(rotation.y - angle.current) > .004) invalidate();
     }
   }, -1);
+
+  useLayoutEffect(() => {
+    if (!inspectExterior) return;
+    return useVehicleBrowsePreview.subscribe((state, previous) => {
+      if (state.resetView === previous.resetView) return;
+      const rotation = group.current?.rotation;
+      if (rotation) rotation.y = Math.atan2(Math.sin(rotation.y), Math.cos(rotation.y));
+      angle.current = 0;
+      invalidate();
+    });
+  }, [inspectExterior, invalidate]);
 
   const beginDrag = (event: ThreeEvent<PointerEvent>) => {
     if (locked || drag.current || event.button !== 0 || useFittingTurnStore.getState().dragging) return;

@@ -58,7 +58,10 @@ test("radio range follows the local listener independently of the HUD and camera
       expectRange(false, "marine vehicle");
       snapshot({ ...car, vehicle_id: null });
       expectRange(false, "unassigned vehicle");
+      localStorage.setItem("avenlab.radio.station.v1", "midnight-pass");
       snapshot({ ...car, kind: "car" });
+      assert.equal(radio.useRadioStore.getState().stationId,"midnight-pass");
+      assert.equal(radio.useRadioStore.getState().trackCount > 0,true);
       expectRange(true, "legacy car snapshots");
       snapshot({ ...car, health: { defeated: true } });
       expectRange(false, "recovery");
@@ -113,13 +116,13 @@ test("radio range follows the local listener independently of the HUD and camera
     await t.test("wet and dry mixes reuse each media source and release retired decks", async () => {
       const shared = await load("audio/sharedAudio.ts");
       const { setRadioMediaLevel, releaseRadioMedia } = await load("audio/radioWaterMix.ts");
-      const shelves = [], sources = [];
+      const shelves = [], sources = [], gains = [];
       const node = properties => ({ connect(to) { return to; }, disconnect() { this.disconnected = true; }, ...properties });
       const param = () => ({ value: 0, cancelScheduledValues() {}, setValueAtTime() {},
         setTargetAtTime(target) { this.value = target; } });
       dom.window.AudioContext = class {
         state = "running"; currentTime = 0; destination = node();
-        createGain() { return node({ gain: param() }); }
+        createGain() { const gain = node({ gain: param() }); gains.push(gain); return gain; }
         createDynamicsCompressor() { return node({ threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() }); }
         createMediaElementSource(element) { const source = node({ element }); sources.push(source); return source; }
         createBiquadFilter() {
@@ -130,6 +133,11 @@ test("radio range follows the local listener independently of the HUD and camera
         async close() { this.state = "closed"; }
       };
       try {
+        const fixed = { get volume() { return 1; }, muted: false };
+        setRadioMediaLevel(fixed, 0, false);
+        assert.equal(fixed.muted, true, "mute still works before an audio context is available");
+        setRadioMediaLevel(fixed, .4, false);
+        assert.equal(fixed.muted, false);
         assert.ok(shared.unlockVehicleAudio());
         const song = dom.window.document.createElement("audio"), incoming = dom.window.document.createElement("audio");
         setRadioMediaLevel(song, .6, false);
@@ -146,6 +154,18 @@ test("radio range follows the local listener independently of the HUD and camera
         releaseRadioMedia(song);
         releaseRadioMedia(incoming);
         assert.ok([...sources, ...shelves].every(node => node.disconnected));
+        setRadioMediaLevel(fixed, .45, false);
+        const trim = gains.at(-1);
+        assert.equal(trim.gain.value, .45, "fixed media volume uses its own gain");
+        setRadioMediaLevel(fixed, 0, false);
+        assert.equal(trim.gain.value, 0);
+        setRadioMediaLevel(fixed, .7, true);
+        assert.equal(trim.gain.value, .7 * .78);
+        setRadioMediaLevel(fixed, 1, false);
+        assert.equal(trim.gain.value, 1);
+        assert.equal(sources.length, 3, "volume and water changes reuse the same media route");
+        releaseRadioMedia(fixed);
+        assert.ok(trim.disconnected);
       } finally {
         shared.disposeSharedVehicleAudio();
         delete dom.window.AudioContext;
@@ -202,7 +222,7 @@ test("radio range follows the local listener independently of the HUD and camera
       }
       ui.setState({ screen: "main" });
       expectRange(true, "back in the garage car");
-      assert.equal(speaker.paused, true, "logging out clears the previous session's resume request");
+      assert.ok(radio.useRadioStore.getState().powered, "boarding preserves the saved power choice");
       garage.getState().park();
       expectRange(false, "parked and got out");
       garage.getState().start();

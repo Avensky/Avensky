@@ -1,0 +1,177 @@
+name: Private Electra Glide bridge build
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/electra-bridge-build.yml'
+      - 'scripts/assets/electra_bridge_build.py'
+      - 'scripts/assets/test_electra_bridge_build.py'
+      - 'scripts/assets/electra-bridge.Dockerfile'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/electra-bridge-build.yml']
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: electra-bridge-${{ github.event.pull_request.number || 'staging' }}
+  cancel-in-progress: false
+env:
+  MANIFEST: pins/frontend/scripts/staging-electra-glide.json
+  BUILDER: scripts/assets/electra_bridge_build.py
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: scripts/assets
+      - name: Read the reviewed four-model manifest
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: a55eb9f45a19e1930f99b22044e70379a3ac161b
+          path: pins
+          sparse-checkout: frontend/scripts/staging-electra-glide.json
+          sparse-checkout-cone-mode: false
+          lfs: false
+          persist-credentials: false
+      - name: Verify release pins, source restrictions and complete-batch preflight
+        run: |
+          python3 -m unittest discover -v -s scripts/assets -p test_electra_bridge_build.py
+          python3 "$BUILDER" publisher-policy "$MANIFEST" > /dev/null
+  release:
+    needs: check
+    if: github.repository == 'Avensky/Avensky' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    environment: staging
+    permissions:
+      contents: read
+    outputs:
+      arn: ${{ steps.config.outputs.arn }}
+    steps:
+      - if: github.event_name == 'push'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 2
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: .github/workflows
+      - id: config
+        env:
+          BEFORE: ${{ github.event.before }}
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            path=.github/workflows/electra-bridge-build.yml
+            [[ "$BEFORE" =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "$BEFORE^{commit}" || exit 0
+            added="$(git diff --no-renames --diff-filter=A --name-only "$BEFORE" "$GITHUB_SHA" -- "$path")"
+            [[ "$added" == "$path" ]] || exit 0
+          fi
+          [[ "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$ ]]
+          echo "arn=$ROLE" >> "$GITHUB_OUTPUT"
+  publish:
+    needs: release
+    if: github.ref == 'refs/heads/main' && needs.release.outputs.arn != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_EC2_METADATA_DISABLED: 'true'
+      AWS_PAGER: ''
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: scripts/assets
+      - name: Read the reviewed four-model manifest
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: a55eb9f45a19e1930f99b22044e70379a3ac161b
+          path: pins
+          sparse-checkout: frontend/scripts/staging-electra-glide.json
+          sparse-checkout-cone-mode: false
+          lfs: false
+          persist-credentials: false
+      - id: scope
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          echo "reader=$(python3 "$BUILDER" reader-policy "$MANIFEST")" >> "$GITHUB_OUTPUT"
+          echo "writer=$(python3 "$BUILDER" publisher-policy "$MANIFEST")" >> "$GITHUB_OUTPUT"
+          echo "WORK=$RUNNER_TEMP/electra-build" >> "$GITHUB_ENV"
+      - id: reader
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.release.outputs.arn }}
+          role-duration-seconds: 900
+          role-session-name: electra-input-${{ github.run_id }}
+          inline-session-policy: ${{ steps.scope.outputs.reader }}
+          output-env-credentials: false
+          output-credentials: true
+          mask-aws-account-id: true
+      - name: Receive and authenticate the private bridge inputs
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.reader.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.reader.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.reader.outputs.aws-session-token }}
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: python3 "$BUILDER" receive "$MANIFEST" "$WORK"
+      - name: Reproduce the four fitted exports in an offline container
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$WORK/dependencies" "$WORK/build"
+          cp "$WORK/kit/requirements.txt" "$WORK/dependencies/"
+          # Match pinned wheel compatibility across supported Python ABIs.
+          for python_version in 3.11 3.12 3.13; do
+            if docker build -q -f scripts/assets/electra-bridge.Dockerfile --build-arg "PYTHON_VERSION=$python_version" -t electra-rebuild "$WORK/dependencies"; then
+              break
+            fi
+          done
+          docker image inspect electra-rebuild > /dev/null
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --user "$(id -u):$(id -g)" --tmpfs /tmp:rw,size=1g \
+            -v "$WORK/kit:/kit:ro" -v "$WORK/viewer.html:/inputs/Electra-Glide-Road-Test.html:ro" -v "$WORK/build:/build:rw" \
+            electra-rebuild sh -ec 'cp -R /kit /build/kit && cd /build/kit && python rebuild.py /inputs/Electra-Glide-Road-Test.html /build/out && python check_models.py /build/out'
+          mv "$WORK/build/out" "$WORK/out"
+          python3 "$BUILDER" prepare "$MANIFEST" "$WORK"
+          python3 scripts/assets/staging_upload.py --server-identity --source "$WORK/export" --manifest "$MANIFEST"
+      - id: writer
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.release.outputs.arn }}
+          role-duration-seconds: 900
+          role-session-name: electra-export-${{ github.run_id }}
+          inline-session-policy: ${{ steps.scope.outputs.writer }}
+          output-env-credentials: false
+          output-credentials: true
+          mask-aws-account-id: true
+      - name: Publish the exact four models and verify complete remote files
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.writer.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.writer.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.writer.outputs.aws-session-token }}
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          set -euo pipefail
+          python3 scripts/assets/staging_upload.py --server-identity --source "$WORK/export" --manifest "$MANIFEST" --upload
+          python3 "$BUILDER" readback "$MANIFEST" "$WORK"
+      - if: always()
+        name: Remove private working files from the runner
+        run: rm -rf -- "$RUNNER_TEMP/electra-build"

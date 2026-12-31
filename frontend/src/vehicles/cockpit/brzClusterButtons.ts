@@ -113,7 +113,13 @@ export function prepareBrzClusterButtons(root: Object3D) {
   mesh.visible = false; root.add(mesh);
   const actions: BrzAction[] = centers.map((point, i) => ({
     point, radius: .014, id: ["cluster-unit", "cluster-trip", "cluster-dim"][i],
-    label: ["Toggle mph and km/h", "Start, stop or clear trip distance", "Cycle dashboard brightness"][i],
+    label: ["Toggle mph and km/h; hold for classic dual scale", "Start, stop or clear trip distance", "Cycle dashboard brightness"][i],
+    activateHeld: i === 0 ? () => {
+      if (stopped || !mesh.visible) return;
+      until[i] = now + .16;
+      const prefs = usePreferencesStore.getState();
+      prefs.update({ frsAnalogScale: prefs.frsAnalogScale === "dual" ? "single" : "dual" });
+    } : undefined,
     activate() {
       if (stopped || !mesh.visible) return;
       until[i] = now + .16;

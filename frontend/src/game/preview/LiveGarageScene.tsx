@@ -1,8 +1,10 @@
-import { Component, Suspense, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { garageContextAvailable, privateRegionalStaging, softwareGarage, softwareDpr } from "./garageBudget";
+import { useCallback, Component, useState, Suspense, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { Canvas, useFrame, useLoader, useThree, type RootState } from "@react-three/fiber";
 import { Box3, Mesh, PerspectiveCamera, type Material, type WebGLRenderTarget } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { GarageResidenceBackdrop } from "./GarageResidenceBackdrop";
 import { GarageDoorWall } from "./GarageDoorWall";
 import { prepareGarageDisplay } from "./prepareGarageDisplay";
 import { garagePlacement } from "./garagePlacement";
@@ -20,9 +22,11 @@ declare const __GARAGE_MODEL_URL__: string;
 const decoder = new DRACOLoader().setDecoderPath("/draco/");
 const configure = (loader: GLTFLoader) => { loader.setDRACOLoader(decoder).register(embeddedTextureImages); };
 function GarageObject({ host, camera, entry, shot, detailedDoors }: { host: HTMLElement; camera: PerspectiveCamera; entry: boolean; shot?: GarageEntryShot; detailedDoors: boolean }) {
+  const residence = useSyncExternalStore(subscribe, () => runtime.residence ?? "family");
   const { scene } = useLoader(GLTFLoader, __GARAGE_MODEL_URL__, configure);
   const invalidate = useThree(state => state.invalidate);
   const getScene = useThree(state => state.get);
+  const limited = useThree(state => softwareGarage(state.gl));
   const introduced = useRef(false);
   useFrame(() => {
     if (!introduced.current) {
@@ -56,8 +60,8 @@ function GarageObject({ host, camera, entry, shot, detailedDoors }: { host: HTML
       const materials = Array.isArray(node.material) ? node.material : [node.material];
       wallSurface = materials.find(material => material.userData.garageSurface === "garage-wall");
     });
-    return { ...garage, wallSurface, fixtures: collectGarageFixtures(garage.root), envelope: { bounds }, cameraBounds: bounds.clone().expandByScalar(-.30) };
-  }, [scene]);
+    return { ...garage, wallSurface, fixtures: collectGarageFixtures(garage.root, limited), envelope: { bounds }, cameraBounds: bounds.clone().expandByScalar(-.30) };
+  }, [scene, limited]);
   useLayoutEffect(() => {
     const { gl, scene: world } = getScene();
     const root = document.documentElement;
@@ -106,6 +110,7 @@ function GarageObject({ host, camera, entry, shot, detailedDoors }: { host: HTML
   return <>
     <primitive object={display.root} dispose={null} />
     <primitive object={display.fixtures.lights} />
+    <GarageResidenceBackdrop residence={residence} />
     <GarageDoorWall surface={display.wallSurface} detailed={detailedDoors} cullOutsideShot={entry} />
     <EntryCamera camera={camera} active={entry} shot={shot} bounds={display.cameraBounds} />
     <object3D name="garage-camera-envelope" userData={display.envelope} />
@@ -172,7 +177,7 @@ function EntryCamera({ camera, active, shot, bounds }: { camera: PerspectiveCame
       motion.yaw = following ? yaw : 0;
       motion.pitch = pitch;
     }
-    travel.frame(camera, shot, width, height, dpr, motion.yaw, motion.pitch, now, Boolean(immediate), bounds);
+    travel.frame(camera, shot, width, height, dpr, motion.yaw, motion.pitch, now, Boolean(immediate || motion.onFoot), bounds);
     const page = document.documentElement.dataset;
     if (page.garageShot !== travel.phase) {
       if (travel.phase) {
@@ -188,7 +193,7 @@ function EntryCamera({ camera, active, shot, bounds }: { camera: PerspectiveCame
 class GarageFailure extends Component<{ children: ReactNode; host: HTMLElement }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch() { this.props.host.dataset.garageUnavailable = ""; revealGarage(this.props.host); }
+  componentDidCatch() { this.props.host.setAttribute("data-garage-unavailable", ""); revealGarage(this.props.host); }
   render() { return this.state.failed ? null : this.props.children; }
 }
 
@@ -197,13 +202,54 @@ export function LiveGarage({ host }: { host: HTMLElement }) {
   const hold = useSyncExternalStore(subscribe, () => Boolean(runtime.holdFrame));
   const coarse = useMemo(() => window.matchMedia?.("(pointer: coarse)")?.matches, []);
   const camera = useMemo(() => new PerspectiveCamera(55, 1, .05, 150), []);
-  const onCreated = (state: RootState) => { state.gl.setClearColor("#080808", 1); state.gl.localClippingEnabled = true; };
+  const [limit, setLimit] = useState<number>();
+  const [unavailable,setUnavailable] = useState(false);
+  useLayoutEffect(() => {
+    if (unavailable || !privateRegionalStaging()) return;
+    const lost = () => {
+      host.setAttribute("data-garage-unavailable", "");
+      setUnavailable(true);
+      revealGarage(host);
+    };
+    // webglcontextlost does not bubble. Only observe the garage, never the world.
+    host.addEventListener("webglcontextlost", lost, true);
+    return () => host.removeEventListener("webglcontextlost", lost, true);
+  }, [host, unavailable]);
+  const attach = useCallback((canvas: HTMLCanvasElement | null) => {
+    if (!canvas || canvas.dataset.garageChecked) return;
+    canvas.dataset.garageChecked = "true";
+    if (!garageContextAvailable(canvas)) {
+      host.setAttribute("data-garage-unavailable", "");
+      setUnavailable(true);
+      revealGarage(host);
+    }
+  }, [host]);
+  const onCreated = (state: RootState) => {
+    state.gl.setClearColor("#080808", 1);
+    state.gl.localClippingEnabled = true;
+    if (softwareGarage(state.gl)) {
+      host.setAttribute("data-garage-renderer", "limited");
+      setLimit(softwareDpr(state.size.width,state.size.height));
+    }
+  };
+  const limited = limit !== undefined;
+  useLayoutEffect(()=>{
+    if(!limited || typeof ResizeObserver==="undefined")return;
+    const observer=new ResizeObserver(([entry])=>{
+      const {width,height}=entry.contentRect;
+      if(width && height)setLimit(softwareDpr(width,height));
+    });
+    observer.observe(host);
+    return ()=>observer.disconnect();
+  },[host,limited]);
+  if (unavailable) return null;
   return <GarageFailure host={host}>
-    <Canvas className={view ? "garage-canvas" : undefined} camera={camera} onCreated={onCreated}
-      dpr={view?.dpr ?? (coarse ? 1 : [1, 1.5])} shadows={view?.shadows ?? false}
+    <Canvas ref={attach} className={view ? "garage-canvas" : undefined} camera={camera} onCreated={onCreated}
+      dpr={limit===undefined ? view?.dpr ?? (coarse ? 1 : [1, 1.5]) : Math.min(limit,view?.dpr ?? 1)} shadows={limit===undefined && Boolean(view?.shadows)}
       frameloop={hold ? "never" : view && !view.demand ? "always" : "demand"}
       gl={{ antialias: false, alpha: false, powerPreference: "high-performance" }} fallback={null}>
       <GarageFailure host={host}><Suspense fallback={null}><GarageObject host={host} camera={camera} entry={!view || Boolean(view.shot)} shot={view?.shot} detailedDoors={Boolean(runtime.detailedBayDoors)} /></Suspense></GarageFailure>
+      {view?.room}
       {view?.contents}
     </Canvas>
   </GarageFailure>;

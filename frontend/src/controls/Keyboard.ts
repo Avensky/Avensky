@@ -1,8 +1,12 @@
+import { workBinding } from "../vehicles/workControls";
+import { passengerBus } from "../game/social/busSeat";
+import { useDriverCockpit } from "../vehicles/cockpit/cockpitProjection";
+import { closeBrzFocus, toggleBrzMap } from "../vehicles/cockpit/brzFocus";
 import { activeConstructionVehicle, equipmentBinding, equipmentBindings } from "../vehicles/construction";
 import { useMotionView } from "../store/session/networkViews";
 import { openTactical } from "../ui/Tactical/tacticalStore";
 import { useGarageParking } from "../game/preview/garageParkingStore";
-import { hubMode, interactInHub, jumpInHub, releaseHubMove, setHubMove } from "../game/hub/hubControls";
+import { hubMode, interactInHub, jumpInHub, releaseHubMove, setHubClimb, setHubMove } from "../game/hub/hubControls";
 import { cancelHubTransitionPreparation, hubTransitionLocked, useHubTransitionStore } from "../game/hub/hubTransitionStore";
 import { cancelHubConversation } from "../game/hub/hubQuestClient";
 import {requestTankBarrage} from "../combat/tankBarrage";
@@ -36,7 +40,7 @@ import { useNetworkStore } from "../store/session/networkStore";
 import { useVehicleConfigStore } from "../store/session/vehicleConfigStore";
 import { cockpitStatus, unpackCockpit } from "../store/input/protocol/cockpitMasks";
 import { stepManualGear } from "./drivetrainActions";
-import { activateWaterReturn, cycleDrivingCamera } from "./drivingCamera";
+import { activateBusAction, activateWaterReturn, cycleDrivingCamera } from "./drivingCamera";
 import {
   canDrive,
   canNavigateMenu,
@@ -71,6 +75,7 @@ export function Keyboard() {
       const held = (...names: string[]) => Number(names.some(name => footKeys.has(name)));
       setHubMove("keyboard", held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft"),
         held("KeyW", "ArrowUp") - held("KeyS", "ArrowDown"), Boolean(held("ShiftLeft", "ShiftRight")));
+      setHubClimb("keyboard",footKeys.has("Space"));
     };
     let focused = document.hasFocus();
     let fireKey:string|null=null;
@@ -141,6 +146,14 @@ export function Keyboard() {
           ui.screen === "sandbox" && !ui.isModeLoading && !performanceOverlayHasFocus() && !useTextKeyboardStore.getState().session &&
           ui.overlay === null && canDrive()) {
         event.preventDefault(); release(); ui.setOverlay("phone");
+        return;
+      }
+      if ((event.code === "Equal" || event.code === "NumpadAdd") &&
+          !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey &&
+          ui.screen === "sandbox" && ui.overlay === null && !performanceOverlayHasFocus() &&
+          useGameStore.getState().camera === "FIRST_PERSON" && useDriverCockpit.getState().active &&
+          useDriverCockpit.getState().console && canDrive() && toggleBrzMap()) {
+        event.preventDefault();
         return;
       }
       if(event.code==="KeyM" && !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey &&
@@ -316,6 +329,16 @@ export function Keyboard() {
         }
         return;
       }
+      if ((event.code === "KeyF" || event.code === "KeyG") && !event.repeat &&
+          !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey &&
+          activateBusAction(event.code === "KeyF" ? "pose" : "leave")) {
+        event.preventDefault();
+        return;
+      }
+      if (event.code !== "Escape" && passengerBus(useNetworkStore.getState())) {
+        release();
+        return;
+      }
       const mode = hubMode();
       if (hubTransitionLocked()) {
         if (event.code === "Escape" && useHubTransitionStore.getState().preparing) {
@@ -333,7 +356,11 @@ export function Keyboard() {
         return;
       }
       if (mode === "foot" && event.code !== "Escape") {
-        if (event.code === "Space") jumpInHub();
+        if (event.code === "Space") {
+          footKeys.add("Space");
+          if (!event.repeat) jumpInHub();
+          updateFoot();
+        }
         else if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight", "ShiftLeft", "ShiftRight"].includes(event.code)) {
           footKeys.add(event.code);
           updateFoot();
@@ -344,7 +371,9 @@ export function Keyboard() {
       const store = useInputStore.getState();
       const network = useNetworkStore.getState();
       const activeEquipment = activeConstructionVehicle(network.snapshot?.construction?.equipment, network.playerId, network.getMe()?.vehicle_id);
-      const equipmentKey = equipmentBinding(activeEquipment, event.code);
+      const equipmentKey = equipmentBinding(activeEquipment, event.code) ??
+        (network.connected && ui.screen === "sandbox" && !isAnalogKey(event.code)
+          ? workBinding(network.getMe(), event.code) : undefined);
       if (equipmentKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
         event.preventDefault();
         if (!event.repeat) store.setHeldPlayerFlag("keyboard", equipmentKey.flag, true);
@@ -369,7 +398,7 @@ export function Keyboard() {
       if(combatIntent.enabled&&event.code===combatKeys.previousWeapon){cycleTankWeapon(-1);event.preventDefault();return;}
       if (event.code === "Escape") {
         event.preventDefault();
-        ui.togglePauseMenu();
+        if (!closeBrzFocus()) ui.togglePauseMenu();
         return;
       }
       keys.add(event.code);

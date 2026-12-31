@@ -1,4 +1,4 @@
-import { pacificSunset } from "../pacificSunset";
+import { daytimeSun, worldSun } from "../sunlight";
 import { ShoreSpray } from "./ShoreSpray";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { registerCoastalWater } from "../rearSceneView";
@@ -74,8 +74,8 @@ const vertexShader = `
 
 const fragmentShader = `
   #include <fog_pars_fragment>
-  uniform vec3 horizon, zenith, sun, strike;
-  uniform float coastSunset, light, time, auroraPhase, auroraStrength, localRain, mist;
+  uniform vec3 horizon, zenith, sun, strike, sunDirection;
+  uniform float light, time, auroraPhase, auroraStrength, localRain, mist;
   ${auroraShader}
   uniform sampler2D ripples, shore;
   uniform vec4 coast;
@@ -122,7 +122,7 @@ const fragmentShader = `
     float lit = clamp(.5 + dot(vSlope, vec2(5., 9.)) + dot(slope, vec2(1., 2.)) + vHeight * .45, 0., 1.);
     vec3 water = vTint * light * mix(.22, 1.72, lit);
     water = mix(water, sky, .065 + .85 * pow(grazing, 5.));
-    vec3 key = normalize(mix(normalize(vec3(-120.,180.,-80.)),normalize(vec3(-120.,9.,15.)),coastSunset));
+    vec3 key = normalize(sunDirection);
     float spec = max(dot(reflected, key), 0.);
     water += sun * light * (pow(spec, 380.) * 3.5 + pow(spec, 38.) * .12);
     float noise = a.z + b.z * .72 + c.z * .42;
@@ -197,7 +197,7 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
       localRain: { value: 0 }, mist: { value: 0 },
       time: { value: 0 }, weatherTime: { value: 0 }, ripples: { value: texture },
       horizon: { value: new Color(sky.horizon) }, zenith: { value: new Color(sky.zenith) },
-      coastSunset: { value: 0 }, sun: { value: new Color(sky.keyColor) }, light: { value: preset === "foggy_day" ? 1 : .13 },
+      sunDirection: { value: new Vector3(...daytimeSun) }, sun: { value: new Color(sky.keyColor) }, light: { value: preset === "foggy_day" ? 1 : .13 },
       vessel: { value: [new Vector4(), new Vector4()] },
       motion: { value: [new Vector4(), new Vector4()] },
     };
@@ -237,8 +237,9 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
     const night = nightAt(preset, map?.map_id, seconds);
     uniforms.light.value = (1 - .87 * night) * (1 - .48 * weather.cloud);
     daylight(uniforms.horizon.value, weather.cloud, uniforms.zenith.value);
-    uniforms.coastSunset.value = pacificSunset(map?.map_id,seconds)*(1-night);
-    const glow = uniforms.coastSunset.value*(1-weather.cloud);
+    const sun = worldSun(map, seconds, weather.cloud, night);
+    uniforms.sunDirection.value.fromArray(sun.direction);
+    const glow = sun.warmth;
     uniforms.sun.value.set(worldSkyLighting(preset).keyColor).lerp(sunsetSun,glow);
     uniforms.horizon.value.lerp(sunsetSea,.62*glow);
     uniforms.auroraStrength.value = 0;

@@ -63,7 +63,7 @@ def read_manifest(path):
     return found
 
 
-def locate_asset(source, url, digest=None):
+def locate_asset(source, url, digest=None, *, expected_size=None):
     root = Path(source).resolve(strict=True)
     basename = PurePosixPath(url).name
     paths = [root / url.lstrip("/"), root / basename, root / "models" / basename]
@@ -79,7 +79,12 @@ def locate_asset(source, url, digest=None):
         if resolved not in matches:
             matches.append(resolved)
     if len(matches) > 1:
-        raise AssetError("Ambiguous asset filename; remove duplicates: " + basename)
+        # A pack and a loose export can share a source directory. Never guess
+        # between candidates or ignore a stale edited copy.
+        if not digest or not SHA256.fullmatch(digest) or not expected_size:
+            raise AssetError("Ambiguous asset filename: " + basename)
+        for candidate in matches:
+            verify_file(candidate, url, (digest, expected_size))
     return matches[0] if matches else None
 
 
@@ -154,8 +159,9 @@ def publish_once(source, manifests, *, upload, profile, bucket, region, known=No
                 raise AssetError("Conflicting manifests for " + url)
             approved[url] = metadata
     count, missing = 0, []
+    checked_objects = set()
     for url, (sha, size) in sorted(approved.items()):
-        asset = locate_asset(source, url, sha)
+        asset = locate_asset(source, url, sha, expected_size=size)
         if asset is None:
             missing.append(url)
             continue
@@ -164,9 +170,17 @@ def publish_once(source, manifests, *, upload, profile, bucket, region, known=No
         if known.get(url) == stamp:
             continue
         verify_file(asset, url, (sha, size))
-        status = put_object(asset, sha, profile, bucket, region, run=run) if upload else "validated (dry run)"
+        # Validate each logical URL, but transfer and confirm each object once per scan.
+        status = "validated (dry run)"
+        if (sha, size) not in checked_objects:
+            if upload:
+                status = put_object(asset, sha, profile, bucket, region, run=run)
+            if verify_remote:
+                confirm_object(asset, url, sha, size, profile, bucket, region, run)
+            checked_objects.add((sha, size))
+        elif upload:
+            status = "same digest, skipped duplicate upload"
         if verify_remote:
-            confirm_object(asset, url, sha, size, profile, bucket, region, run)
             status = "remote SHA-256 and size verified"
         known[url] = stamp
         count += 1

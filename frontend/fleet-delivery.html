@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Avensky staging · Fleet delivery</title>
+  <style>
+    body{background:#14202b;color:#eef5f9;font:16px/1.5 system-ui;margin:8vh auto;max-width:44rem;padding:1rem}
+    h1{font-size:1.65rem} output{display:block;border-top:1px solid #486071;padding:1rem 0}
+    code{font-size:.85rem;overflow-wrap:anywhere;color:#c1d6e7}
+    button{background:#b4e7fa;color:#14202b;border:0;border-radius:.5rem;padding:.7rem 1rem;font:inherit;cursor:pointer}
+    button:disabled{opacity:.55;cursor:wait}
+    #ninja-result,#driving-result,#detail-result,#road-result,#images-result,#geometry-result,#transfer-result{white-space:pre-line}
+    [data-state=pass]{color:#96e4af}[data-state=fail]{color:#ffb5a8}
+  </style>
+</head>
+<body>
+  <h1>Fleet delivery check</h1>
+  <code id="revision"></code>
+  <p id="overall" role="status">Checking the active staging release…</p>
+  <div id="checks" aria-live="polite"></div>
+  <h2>Coupe doors</h2>
+  <p>Replay entry and exit with both drivers, both doors and both widebody kits. Loads character and vehicle models in this tab. Your saved car stays unchanged.</p>
+  <button id="coast-motion" disabled>Test coupe entry and exit</button>
+  <output id="coast-result" aria-live="polite"></output>
+  <h2>Aircraft detail levels</h2>
+  <p>Check all three levels for each aircraft. A successful run reads 35.83 MB and renders nine models in this tab.</p>
+  <button id="aircraft" disabled>Check aircraft</button>
+  <output id="flight" aria-live="polite"></output>
+  <h2>Lossless driving downloads</h2>
+  <p>Check the Miata, WRX STI, Wrangler Adventure Rubicon, Granvia Hybrid and C8 Stingray. Verify both checksums and compare three rendered views per car with the originals. Reads 172.6 MB on demand.</p>
+  <button id="transfer-fleet" disabled>Compare driving downloads</button>
+  <output id="transfer-result" aria-live="polite"></output>
+  <h2>Lossless driving geometry</h2>
+  <p>Compare the Miata, both Model 3 variants and Tacoma TRD Pro with their originals. Check every geometry array, embedded image and three views per car. Reads 168.1 MB on demand.</p>
+  <button id="geometry-fleet" disabled>Compare driving geometry</button>
+  <output id="geometry-result" aria-live="polite"></output>
+  <h2>Shared vehicle surfaces</h2>
+  <p>Check the normal map shared by eight vehicles. Reads up to 118.75 MB, one vehicle at a time.</p>
+  <button id="normals" disabled>Check shared image</button>
+  <output id="normal-result" aria-live="polite"></output>
+  <h2>GR86, Supra and Model 3 textures</h2>
+  <p>Render three GR86s, five Supras and both Model 3s with image sharing off and on. Check every image and swap textures in place in three views per car. Independent loads must also match pixel for pixel. A replay identifies any draw-order changes. Reads 144.4 MB once for both passes.</p>
+  <button id="image-fleet" disabled>Compare shared textures</button>
+  <output id="images-result" aria-live="polite"></output>
+  <h2>Cyberpunk Ninja driving detail</h2>
+  <p>Compare the original 4K textures with the proposed 2K set in three views. Reads up to 192 MB, one model at a time. Use a desktop browser with enough memory for 4K textures.</p>
+  <p>Each view must stay within 4 RGB levels and 2 alpha levels of mean absolute error on a 0–255 scale, with at most 1% silhouette disagreement.</p>
+  <button id="ninja" disabled>Compare Ninja models</button>
+  <output id="ninja-result" aria-live="polite"></output>
+  <h2>Fleet driving detail</h2>
+  <p>Compare 4 driving models with their originals in rear, side and painted front views. The desktop check reads up to 370 MB, one model at a time.</p>
+  <p>Each row shows the worst error across three views. Limits are 4/255 for RGB, 2/255 for alpha and 1% for silhouette disagreement.</p>
+  <button id="drive-fleet" disabled>Compare driving models</button>
+  <output id="driving-result" aria-live="polite"></output>
+  <h2>ZX-6R and Harlows Corvette</h2>
+  <p>Compare steering, paint, glass and cutout edges in three views per vehicle. Reads up to 74.1 MB on demand. Use a desktop browser that supports textures at least 4096 pixels wide.</p>
+  <button id="detail-fleet" disabled>Compare ZX-6R and Corvette</button>
+  <output id="detail-result" aria-live="polite"></output>
+  <h2>Selective road textures</h2>
+  <p>M3 E46 M2 Motoring · WRX STI Spec C · Civic EK9 Spoon · Wrangler Rubicon 4xe · Wrangler Sport S</p>
+  <p>Compare original models with their driving versions across three views. Only selected images change to 1024 pixels. Reads up to 216 MB on demand.</p>
+  <button id="road-fleet" disabled>Compare road textures</button>
+  <output id="road-result" aria-live="polite"></output>
+  <script type="module">
+    import { deliveryModels, verifyStagingGlb, verifyStagingRevision } from "./src/assets/fleetDeliveryCheck.ts";
+    import { assetReleaseId } from "./src/assets/runtimeAssets.ts";
+    const overall = document.querySelector("#overall");
+    async function run() {
+      const commit = __REVIEW_COMMIT__;
+      const garage = __GARAGE_MODEL_URL__;
+      if (location.origin !== "https://staging.avensky.com" || !assetReleaseId ||
+          !garage.startsWith("/__staging-assets/" + assetReleaseId + "/")) throw Error();
+      document.querySelector("#revision").textContent = "Commit " + commit + " · Asset release " + assetReleaseId;
+      await verifyStagingRevision(commit, garage);
+      const coupe = document.querySelector("#coast-motion");
+      const coupeResult = document.querySelector("#coast-result");
+      const button = document.querySelector("#aircraft");
+      const output = document.querySelector("#flight");
+      const normals = document.querySelector("#normals");
+      const normalResult = document.querySelector("#normal-result");
+      const transfer = document.querySelector("#transfer-fleet");
+      const transferResult = document.querySelector("#transfer-result");
+      const geometry = document.querySelector("#geometry-fleet");
+      const geometryResult = document.querySelector("#geometry-result");
+      const images = document.querySelector("#image-fleet");
+      const imagesResult = document.querySelector("#images-result");
+      const ninja = document.querySelector("#ninja");
+      const ninjaResult = document.querySelector("#ninja-result");
+      const driving = document.querySelector("#drive-fleet");
+      const drivingResult = document.querySelector("#driving-result");
+      const detail = document.querySelector("#detail-fleet");
+      const detailResult = document.querySelector("#detail-result");
+      const road = document.querySelector("#road-fleet");
+      const roadResult = document.querySelector("#road-result");
+      function pending(value) {
+        coupe.disabled = value;
+        button.disabled = normals.disabled = ninja.disabled = driving.disabled = detail.disabled = road.disabled = images.disabled = geometry.disabled = transfer.disabled = value;
+      }
+      pending(false);
+      async function compareModels(geometryResult, transferMode) {
+        pending(true);
+        geometryResult.dataset.state = "pending";
+        geometryResult.textContent = "Preparing geometry comparison…";
+        try {
+          const { inspectFleetGeometry } = await import("./src/assets/inspectFleetGeometry.ts");
+          const passed = await inspectFleetGeometry(commit, garage, line => { geometryResult.textContent = line; }, transferMode);
+          geometryResult.dataset.state = passed ? "pass" : "fail";
+        } catch {
+          geometryResult.dataset.state = "fail";
+          geometryResult.textContent = "Check your staging sign-in and reload in a desktop browser.";
+        } finally {
+          pending(false);
+        }
+      }
+      geometry.onclick = () => compareModels(geometryResult, false);
+      transfer.onclick = () => compareModels(transferResult, true);
+      images.onclick = async () => {
+        pending(true);
+        imagesResult.dataset.state = "pending";
+        imagesResult.textContent = "Preparing shared texture comparison…";
+        try {
+          const { inspectFleetImages } = await import("./src/assets/inspectFleetImages.ts");
+          const passed = await inspectFleetImages(commit, garage, line => { imagesResult.textContent = line; });
+          imagesResult.dataset.state = passed ? "pass" : "fail";
+        } catch {
+          imagesResult.dataset.state = "fail";
+          imagesResult.textContent = "Check your staging sign-in and reload in a desktop browser.";
+        } finally {
+          pending(false);
+        }
+      };
+      road.onclick = async () => {
+        pending(true);
+        roadResult.dataset.state = "pending";
+        roadResult.textContent = "Preparing road texture comparison…";
+        try {
+          const { inspectFleetRoad } = await import("./src/assets/inspectFleetDriving.ts");
+          const passed = await inspectFleetRoad(commit, garage, line => { roadResult.textContent = line; });
+          roadResult.dataset.state = passed ? "pass" : "fail";
+        } catch {
+          roadResult.dataset.state = "fail";
+          roadResult.textContent = "Check your staging sign-in and reload in a desktop browser.";
+        } finally {
+          pending(false);
+        }
+      };
+      detail.onclick = async () => {
+        pending(true);
+        detailResult.dataset.state = "pending";
+        detailResult.textContent = "Preparing two-vehicle comparison…";
+        try {
+          const { inspectFleetDetail } = await import("./src/assets/inspectFleetDriving.ts");
+          const passed = await inspectFleetDetail(commit, garage, line => { detailResult.textContent = line; });
+          detailResult.dataset.state = passed ? "pass" : "fail";
+        } catch {
+          detailResult.dataset.state = "fail";
+          detailResult.textContent = "Check your staging sign-in and reload in a desktop browser.";
+        } finally {
+          pending(false);
+        }
+      };
+      driving.onclick = async () => {
+        pending(true);
+        drivingResult.dataset.state = "pending";
+        drivingResult.textContent = "Preparing fleet comparison…";
+        try {
+          const { inspectFleetDriving } = await import("./src/assets/inspectFleetDriving.ts");
+          const passed = await inspectFleetDriving(commit, garage, line => { drivingResult.textContent = line; });
+          drivingResult.dataset.state = passed ? "pass" : "fail";
+        } catch {
+          drivingResult.dataset.state = "fail";
+          drivingResult.textContent = "Check your staging sign-in and reload in a desktop browser.";
+        } finally {
+          pending(false);
+        }
+      };
+      ninja.onclick = async () => {
+        pending(true);
+        ninjaResult.dataset.state = "pending";
+        ninjaResult.textContent = "Preparing driving comparison…";
+        try {
+          const { inspectNinjaDrive } = await import("./src/assets/inspectNinjaDrive.ts");
+          await inspectNinjaDrive(commit, garage, summary => { ninjaResult.textContent = summary; });
+          ninjaResult.dataset.state = "pass";
+        } catch (e) {
+          ninjaResult.dataset.state = "fail";
+          ninjaResult.textContent = "Ninja check failed. " + (e instanceof Error && e.name === "NinjaCheck"
+            ? e.message : "Check your staging sign-in and reload on a WebGL desktop browser.");
+        } finally {
+          pending(false);
+        }
+      };
+      normals.onclick = async () => {
+        pending(true);
+        normalResult.dataset.state = "pending";
+        normalResult.textContent = "Preparing vehicle check…";
+        try {
+          const { inspectFleetNormals } = await import("./src/assets/inspectFleetNormals.ts");
+          await inspectFleetNormals(commit, garage, summary => { normalResult.textContent = summary; });
+          normalResult.dataset.state = "pass";
+        } catch (e) {
+          normalResult.dataset.state = "fail";
+          normalResult.textContent = "Shared image check failed. " + (e instanceof Error ? e.message : "Reload to retry.");
+        } finally {
+          pending(false);
+        }
+      };
+      coupe.onclick = async () => {
+        pending(true);
+        coupeResult.dataset.state = "pending";
+        const report = line => { coupeResult.textContent = line; };
+        report("Checking the active release…");
+        try {
+          await verifyStagingRevision(commit, garage);
+          const { inspectCoastMotion } = await import("./src/assets/inspectCoastMotion.ts");
+          const summary = await inspectCoastMotion(report);
+          await verifyStagingRevision(commit, garage);
+          report(summary);
+          coupeResult.dataset.state = "pass";
+        } catch {
+          report("Coupe replay stopped. Last step — " + coupeResult.textContent);
+          coupeResult.dataset.state = "fail";
+        } finally {
+          pending(false);
+        }
+      };
+      button.onclick = async () => {
+        pending(true);
+        output.dataset.state = "pending";
+        output.textContent = "Preparing renderer…";
+        try {
+          const { inspectAircraftDelivery } = await import("./src/assets/inspectAircraftDelivery.ts");
+          await inspectAircraftDelivery(commit, garage, assetReleaseId, summary => { output.textContent = summary; });
+          output.dataset.state = "pass";
+        } catch (e) {
+          output.dataset.state = "fail";
+          output.textContent = "Aircraft check failed. " + (e instanceof Error ? e.message : "Reload to retry.");
+        } finally {
+          pending(false);
+        }
+      };
+      const components = new Map();
+      const results = await Promise.all(deliveryModels.map(async entry => {
+        const row = document.createElement("output");
+        document.querySelector("#checks").append(row);
+        row.textContent = entry.label + " — checking full file and range…";
+        try {
+          const component = entry.label === "Coast 86 core" ? "core" : entry.label === "Coast 86 panels" ? "panels" : null;
+          const inspect = component ? async bytes => { components.set(component, bytes); } : undefined;
+          const verified = await verifyStagingGlb(entry, assetReleaseId, fetch, inspect);
+          row.textContent = entry.label + " — 200 full GET, 206 range, SHA-256 verified · " + verified.size + " bytes";
+          row.dataset.state = "pass";
+          return true;
+        } catch {
+          row.textContent = entry.label + " — delivery, checksum or model check failed";
+          row.dataset.state = "fail";
+          return false;
+        }
+      }));
+      {
+        const stats = document.createElement("output");
+        document.querySelector("#checks").append(stats);
+        try {
+          if (components.size !== 2) throw Error("Missing body package");
+          const { inspectCoastUpgrade } = await import("./src/assets/inspectCoastCar.ts");
+          await inspectCoastUpgrade(components.get("core"), components.get("panels"));
+          stats.textContent = "GT86, FR-S, Rocket Bunny V1 and V2 · four distinct fits, both doors and four wheel assemblies verified";
+          stats.dataset.state = "pass";
+        } catch {
+          stats.textContent = "Coast 86 assembly or door check failed";
+          stats.dataset.state = "fail";
+          results.push(false);
+        } finally {
+          components.clear();
+        }
+      }
+      await verifyStagingRevision(commit, garage);
+      overall.dataset.state = results.every(Boolean) ? "pass" : "fail";
+      overall.textContent = results.every(Boolean) ? results.length + " models verified on this release." : "One or more models failed verification.";
+    }
+    run().catch(() => {
+      overall.dataset.state = "fail";
+      overall.textContent = "Could not verify the active release. Check your staging sign-in and reload.";
+    });
+  </script>
+</body>
+</html>

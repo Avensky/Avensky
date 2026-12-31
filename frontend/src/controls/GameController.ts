@@ -1,8 +1,10 @@
+import { passengerBus } from "../game/social/busSeat";
 import { activeMenuDevice, listenForMenuInput, reportMenuDevice } from "./activeMenuDevice";
 import { createMenuDirections, menuNeutral } from "./menuDirections";
+import { setWalkInput } from "../game/preview/garageWalkInput";
 import { readRosterSticks, releaseRosterSticks } from "../game/preview/rosterStickControls";
 import {barrageReady, requestTankBarrage} from "../combat/tankBarrage";
-import { hubMode, interactInHub, jumpInHub, releaseHubMove, setHubMove, toggleHubRun, turnHubCamera } from "../game/hub/hubControls";
+import { hubMode, interactInHub, jumpInHub, releaseHubMove, setHubClimb, setHubMove, toggleHubRun, turnHubCamera } from "../game/hub/hubControls";
 import { cancelHubTransitionPreparation, hubTransitionLocked, useHubTransitionStore } from "../game/hub/hubTransitionStore";
 import { cancelHubConversation } from "../game/hub/hubQuestClient";
 import {requestNearestRevive,isMechanicPlayer} from '../combat/reviveTargets';
@@ -11,7 +13,7 @@ import {useScoreboardStore} from "../store/hud/scoreboardStore";
 import { setParkingInput, useGarageParking } from "../game/preview/garageParkingStore";
 import {activeBoatPropulsion} from "../vehicles/activeBoatPropulsion";
 import {controllerDrive} from "./controllerDrive";
-import { activateWaterReturn, cycleDrivingCamera } from "./drivingCamera";
+import { activateBusAction, activateWaterReturn, cycleDrivingCamera } from "./drivingCamera";
 import { canControlRecoveryCamera, releaseRecoveryOrbitInput, setRecoveryOrbitInput,
   useRecoveryCameraStore } from "../components/camera/recoveryCamera";
 import {unpackCockpit} from "../store/input/protocol/cockpitMasks";
@@ -298,7 +300,15 @@ export function GameController() {
         return;
       }
 
-      const heroHoldAllowed=ui.screen==="heroes"&&ui.overlay===null&&!ui.isModeLoading&&!keyboardOpen&&menuArmed&&canNavigateMenu();
+      const heroHoldAllowed=ui.screen==="heroes"&&ui.overlay===null&&!ui.isModeLoading&&!keyboardOpen&&menuArmed&&canNavigateMenu()&&
+        !performanceOverlayHasFocus()&&(!textOwnsPreview||document.activeElement?.matches(".preview-zoom-slider"));
+      if(heroHoldAllowed&&!heroMainHeld&&!panelPressHeld&&(edges[3]||edges[8])){
+        // Reuse the picker controls, including all visibility and availability guards.
+        const button=document.querySelector<HTMLButtonElement>(edges[3]
+          ? ".hero-workshop:not([inert]):not(.hero-workshop--hidden) [data-vehicle-favorite]:enabled"
+          : "[data-vehicle-picker] .garage-hide-toggle:enabled");
+        if(button){reportMenuDevice("controller");button.click();return;}
+      }
       if(!heroHoldAllowed||!pressed(2))releaseHeroMain(!heroHoldAllowed);
       else if(edges[2]&&!heroMainHeld){heroMainHeld=true;window.dispatchEvent(new CustomEvent("avenlab:hero-main-hold",{detail:{pressed:true}}));}
       if(heroMainHeld){if(edges[1]){releaseHeroMain();routeMenuAction("back");}return;}
@@ -409,6 +419,15 @@ export function GameController() {
         return;
       }
       releaseRecoveryOrbitInput(); recoverySession = null; recoveryArmed = false;
+      if (canDrive()) {
+        const riding = passengerBus(useNetworkStore.getState());
+        const acted = edges[0] && activateBusAction("pose");
+        if (riding || acted) {
+          if (riding && !acted && edges[1]) activateBusAction("leave");
+          release();
+          return;
+        }
+      }
       if (!canDrive()) {
         release();
         if (!canNavigateMenu()) {
@@ -430,7 +449,14 @@ export function GameController() {
         }
         const now = performance.now();
         let navigationSticks: boolean | "left" | "stations" = true;
-        if ((ui.screen === "welcome" || ui.screen === "main") && !ui.overlay && !keyboardOpen && !performanceOverlayHasFocus()) {
+        if (ui.screen === "heroes" && !ui.overlay && !keyboardOpen && !performanceOverlayHasFocus()) {
+          // The D-pad owns menu movement. Reserve the sticks even while the
+          // vehicle is loading or the preview is in a fixed cockpit shot.
+          const deadzone = usePreferencesStore.getState().controllerDeadzone;
+          const vehicle = readRosterSticks(axis(pad.axes[2], deadzone), axis(pad.axes[3], deadzone),
+            axis(pad.axes[0], deadzone), now, "vehicle");
+          navigationSticks = !vehicle && ui.workshopEntry !== "vehicle";
+        } else if ((ui.screen === "welcome" || ui.screen === "main") && !ui.overlay && !keyboardOpen && !performanceOverlayHasFocus()) {
           const deadzone = usePreferencesStore.getState().controllerDeadzone;
           const turn = axis(pad.axes[2], deadzone);
           if (ui.screen === "welcome" && welcomeUsesMenuStick()) {
@@ -439,8 +465,14 @@ export function GameController() {
           } else if (ui.screen === "welcome")
             navigationSticks = !readRosterSticks(axis(pad.axes[0], deadzone), axis(pad.axes[1], deadzone), turn, now);
           else {
-            readRosterSticks(0, 0, turn, now);
-            navigationSticks = "stations";
+            const walking = !textOwnsPreview && !ui.mainWorldJoining && !ui.isModeLoading &&
+              setWalkInput("stick", axis(pad.axes[0], deadzone), axis(pad.axes[1], deadzone), pressed(10));
+            // The walking character owns the left stick. Look with the right
+            // stick in both axes, while D-pad stations remain independent.
+            if (walking) readRosterSticks(-turn, axis(pad.axes[3], deadzone), 0, now);
+            else readRosterSticks(0, 0, turn, now);
+            if (!walking) setWalkInput("stick", 0, 0);
+            navigationSticks = walking ? false : "stations";
           }
         } else releaseRosterSticks();
         // The current wheel owns directional aiming; Actions and Map keep the
@@ -516,6 +548,7 @@ export function GameController() {
         }
         if (edges[10]) toggleHubRun();
         setHubMove("gamepad", turn, advance);
+        setHubClimb("gamepad",pressed(0));
         const now = performance.now(), dt = footLookAt ? Math.min(.1, Math.max(0, (now - footLookAt) / 1000)) : 1 / 60;
         footLookAt = now;
         turnHubCamera(-look * 2.7 * dt * preferences.cameraSensitivity);

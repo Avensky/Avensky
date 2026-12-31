@@ -1,5 +1,5 @@
 import { buildDrivingMap } from "../../navigation/lanes/drivingLanes.ts";
-import { footprint, parseLayout, type V3, type WorldLayout } from "../document/layoutDocument.ts";
+import { footprint, MAX_LAYOUT_OBJECTS, parseLayout, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { roadSurvey } from "./autoRoad.ts";
 import { parkingStructure, type ParkingRecipe } from "./parkingStructure.ts";
 
@@ -45,7 +45,7 @@ export function attachParking(base:WorldLayout,recipe:ParkingRecipe,floor:number
     const position:V3=[x+c*u+s*d,v+y,z-s*u+c*d];
     return {...o,id:prefix+o.id,position,yaw:o.yaw+angle*180/Math.PI};
   });
-  if (added.length+base.objects.length>2048) throw Error("This garage exceeds the live limit of 2,048 objects. Try fewer floors.");
+  if (added.length+base.objects.length>MAX_LAYOUT_OBJECTS) throw Error(`This garage exceeds the live limit of ${MAX_LAYOUT_OBJECTS.toLocaleString("en-US")} objects. Try fewer floors.`);
   const kept=new Set(added.map(o=>o.id));
   const groups=garage.groups!.map(g=>({...g,id:prefix+g.id,parentId:g.parentId?prefix+g.parentId:null,
     objectIds:g.objectIds.map(key=>prefix+key).filter(key=>kept.has(key))}));

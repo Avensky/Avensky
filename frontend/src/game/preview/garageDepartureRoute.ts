@@ -1,8 +1,9 @@
 import { GARAGE_BAY_DOORS } from "./garageDoorLayout.ts";
-import { fitsGarage, rearClearOfBays, type CarFootprint, type GarageCarPose } from "./garageParkingPhysics.ts";
+import { approachBay, fitsGarage, rearClearOfBays, type CarFootprint, type GarageCarPose } from "./garageParkingPhysics.ts";
 import type { GarageParkingObstacle } from "./garageServiceLayout.ts";
 
 type Arc = { direction: number; curvature: number };
+type DeparturePlan = { arcs: Arc[]; bay: number };
 type Node = GarageCarPose & Arc & { parent?: Node; cost: number; estimate: number };
 const arcLength = .88;
 const open = () => 1;
@@ -36,8 +37,15 @@ export function* garageDepartureRoute(start: GarageCarPose, car: CarFootprint, o
     visited.add(key);
     if (rearClearOfBays(current, car)) {
       const arcs: Arc[] = [];
-      for (let n: Node | undefined = current; n?.parent; n = n.parent) arcs.push({ direction: n.direction, curvature: n.curvature });
-      return arcs.reverse();
+      // A parked car can reverse or turn toward another door. Choose its shutter
+      // at the route's actual crossing, not from the initial parking angle.
+      const wall = GARAGE_BAY_DOORS[0].position[2];
+      let crossing = current;
+      for (let n = current; n.parent; n = n.parent) {
+        arcs.push({ direction: n.direction, curvature: n.curvature });
+        if (Math.abs(n.parent.z - wall) < Math.abs(crossing.z - wall)) crossing = n.parent;
+      }
+      return { arcs: arcs.reverse(), bay: approachBay(crossing, car) };
     }
     const clearance = fitsGarage(current.x, current.z, current.yaw, margin, open, obstacles) ? margin : car;
     for (const direction of [1, -1]) for (const steering of [0, -1, 1, -.5, .5]) {
@@ -65,7 +73,7 @@ export function* garageDepartureRoute(start: GarageCarPose, car: CarFootprint, o
 }
 
 export class GarageDepartureDrive {
-  private path?: Arc[] | null;
+  private path?: DeparturePlan | null;
   private index = 0;
   private along = 0;
   private speed = 0;
@@ -78,6 +86,7 @@ export class GarageDepartureDrive {
     this.planner = garageDepartureRoute({ ...pose }, car, obstacles);
   }
   get planning() { return this.path === undefined; }
+  get exitBay() { return this.path?.bay ?? -1; }
   prepare() {
     const until = performance.now() + 2;
     while (this.path === undefined && performance.now() < until) {
@@ -88,14 +97,15 @@ export class GarageDepartureDrive {
   }
   step(pose: GarageCarPose, elapsed: number, opening: (bay: number) => number, reducedMotion: boolean) {
     if (!this.path) return;
+    const { arcs } = this.path;
     const dt = Math.min(elapsed, .10);
-    const arc = this.path[this.index];
+    const arc = arcs[this.index];
     if (!arc) return;
     const speedLimit = reducedMotion ? 4 : arc.direction < 0 ? 1.45 : 2.8;
     this.speed = Math.min(speedLimit, this.speed + dt * 2.4);
     let travel = this.speed * dt;
-    while (travel > 1e-6 && this.index < this.path.length) {
-      const next = this.path[this.index];
+    while (travel > 1e-6 && this.index < arcs.length) {
+      const next = arcs[this.index];
       const distance = Math.min(travel, arcLength - this.along, .09);
       const p = advance(pose, distance * next.direction, next.curvature);
       if (!fitsGarage(p.x, p.z, p.yaw, this.car, opening, this.obstacles)) {
@@ -107,7 +117,7 @@ export class GarageDepartureDrive {
       this.along += distance;
       if (this.along >= arcLength - 1e-7) {
         this.along = 0; this.index++;
-        if (this.path[this.index]?.direction !== next.direction) { this.speed = pose.speed = 0; break; }
+        if (arcs[this.index]?.direction !== next.direction) { this.speed = pose.speed = 0; break; }
       }
     }
   }

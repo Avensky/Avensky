@@ -1,0 +1,159 @@
+{
+  "format": "avensky-private-loft-readback-v1",
+  "catalogSha256": "abc30b8b4d6f3dcdf06839bddea036405c8631b5096e6c43391ec5dafb4289d3",
+  "assetCount": 14,
+  "objectCount": 14,
+  "bytes": 29039800,
+  "destination": "s3://caring-vegan/staging/objects/",
+  "batches": [
+    "00",
+    "01"
+  ],
+  "activation": "not requested",
+  "requestId": "loft13-016e4b32727c8bd69327",
+  "sourceCommit": "5fd91a3236a02fb4235c42578be9fa371810d8b1",
+  "verification": "full GET SHA-256 and exact byte count",
+  "verifiedObjects": [
+    {
+      "url": "/models/interiors/loft13/loft13-armchair.glb",
+      "key": "staging/objects/5364b855754830dfe2c466eb701cdce7bc42ef6bb2a74eeca7baf1527b6aebdd",
+      "expectedBytes": 1218672,
+      "observedBytes": 1218672,
+      "expectedSha256": "5364b855754830dfe2c466eb701cdce7bc42ef6bb2a74eeca7baf1527b6aebdd",
+      "observedSha256": "5364b855754830dfe2c466eb701cdce7bc42ef6bb2a74eeca7baf1527b6aebdd",
+      "verifiedAt": "2026-12-13T07:42:37.450408+00:00",
+      "verified": true
+    },
+    {
+      "url": "/models/interiors/loft13/loft13-bookshelf.glb",
+      "key": "staging/objects/9710d1a34abe54457055a792a0dadc5f3813ac3770ab5b9fbc01c32695093f58",
+      "expectedBytes": 1292712,
+      "observedBytes": 1292712,
+      "expectedSha256": "9710d1a34abe54457055a792a0dadc5f3813ac3770ab5b9fbc01c32695093f58",
+      "observedSha256": "9710d1a34abe54457055a792a0dadc5f3813ac3770ab5b9fbc01c32695093f58",
+      "verifiedAt": "2026-12-13T07:42:45.645580+00:00",
+      "verified": true
+    },
+    {
+      "url": "/models/interiors/loft13/loft13-cabinet.glb",
+      "key": "staging/objects/f84cda21ef40973f718b2e1206524f27a81164cd26927475657c9a7517a92c34",
+      "expectedBytes": 1077504,
+      "observedBytes": 1077504,
+      "expectedSha256": "f84cda21ef40973f718b2e1206524f27a81164cd26927475657c9a7517a92c34",
+      "observedSha256": "f84cda21ef40973f718b2e1206524f27a81164cd26927475657c9a7517a92c34",
+      "verifiedAt": "2026-12-13T07:42:53.815984+00:00",
+      "verified": true
+    },
+    {
+      "url": "/models/interiors/loft13/loft13-coffee-table.glb",
+      "key": "staging/objects/a9d42a48042f45b6eb6525d9925e1cb4ed2567b3a97d33453a3a5e1c25753515",
+      "expectedBytes": 916864,
+      "observedBytes": 916864,
+      "expectedSha256": "a9d42a48042f45b6eb6525d9925e1cb4ed2567b3a97d33453a3a5e1c25753515",
+      "observedSha256": "a9d42a48042f45b6eb6525d9925e1cb4ed2567b3a97d33453a3a5e1c25753515",
+      "verifiedAt": "2026-12-13T07:43:01.535219+00:00",
+      "verified": true
+    },
+    {
+      "url": "/models/interiors/loft13/loft13-dining-chair.glb",
+      "key": "staging/objects/854d19c8f6d4187ef720ed74c6ad5bfb73c5ea0fb86f60f30aafb262edfe49cf",
+      "expectedBytes": 941040,
+      "observedBytes": 941040,
+      "expectedSha256": "854d19c8f6d4187ef720ed74c6ad5bfb73c5ea0fb86f60f30aafb262edfe49cf",
+      "observedSha256": "854d19c8f6d4187ef720ed74c6ad5bfb73c5ea0fb86f60f30aafb262edfe49cf",
+      "verifiedAt": "2026-12-13T07:43:09.134486+00:00",
+      "verified": true
+    },
+    {
+      "url": "/models/interiors/loft13/loft13-dining-table.glb",
+      "key": "staging/objects/c2d0069a1e6394920db308047bc2cc9a28e5e9b71b910959945b8c25dd6a87e4",
+      "expectedBytes": 1292624,
+      "observedBytes": 1292624,
+      "expectedSha256": "c2d0069a1e6394920db308047bc2cc9a28e5e9b71b910959945b8c25dd6a87e4",
+      "observedSha256": "c2d0069a1e6394920db308047bc2cc9a28e5e9b71b910959945b8c25dd6a87e4",
+      "verifiedAt": "2026-12-13T07:43:18.364344+00:00",
+      "verified": true
+    },
+    {
+      "url": "/models/interiors/loft13/loft13-kitchen-island.glb",
+      "key": "staging/objects/598872cb0f743a231d8487b1a897f1d3520ed5aaf67833645c8f5f92860831be",
+      "expectedBytes": 890720,
+      "observedBytes": 890720,
+      "expectedSha256": "598872cb0f743a231d8487b1a897f1d3520ed5aaf67833645c8f5f92860831be",
+      "observedSha256": "598872cb0f743a231d8487b1a897f1d3520ed5aaf67833645c8f5f92860831be",
+      "verifiedAt": "2026-12-13T07:43:26.296612+00:00",
+      "verified": true
+    },
+    {
+      "url": "/models/interiors/loft13/loft13-kitchen-stools.glb",
+      "key": "staging/objects/ee433e7df8e15a006d9471a00f2f7eb6715f9b024eacd4967afdc769b3783367",
+      "expectedBytes": 1613296,
+      "observedBytes": 1613296,
+      "expectedSha256": "ee433e7df8e15a006d9471a00f2f7eb6715f9b024eacd4967afdc769b3783367",
+      "observedSha256": "ee433e7df8e15a006d9471a00f2f7eb6715f9b024eacd4967afdc769b3783367",
+      "verifiedAt": "2026-12-13T07:43:34.115593+00:00",
+      "verified": true
+    },
+    {
+      "url": "/models/interiors/loft13/loft13-refrigerator.glb",
+      "key": "staging/objects/450351750c82c005c2377755e8d80f35e84cb6b51ac46219d797657dbf2a37b5",
+      "expectedBytes": 1105072,
+      "observedBytes": 1105072,
+      "expectedSha256": "450351750c82c005c2377755e8d80f35e84cb6b51ac46219d797657dbf2a37b5",
+      "observedSha256": "450351750c82c005c2377755e8d80f35e84cb6b51ac46219d797657dbf2a37b5",
+      "verifiedAt": "2026-12-13T07:43:42.367874+00:00",
+      "verified": true
+    },
+    {
+      "url": "/models/interiors/loft13/loft13-robot-lamp.glb",
+      "key": "staging/objects/98cf4db786a50f8dcc5907a8808317c537e33375f98378cb4b6b8f2f087743b1",
+      "expectedBytes": 1741544,
+      "observedBytes": 1741544,
+      "expectedSha256": "98cf4db786a50f8dcc5907a8808317c537e33375f98378cb4b6b8f2f087743b1",
+      "observedSha256": "98cf4db786a50f8dcc5907a8808317c537e33375f98378cb4b6b8f2f087743b1",
+      "verifiedAt": "2026-12-13T07:43:51.247523+00:00",
+      "verified": true
+    },
+    {
+      "url": "/models/interiors/loft13/loft13-rug.glb",
+      "key": "staging/objects/fa1366c84f259fbf36d6f221188e79a582b9cd2c23678067f74bf9e9d7b3e661",
+      "expectedBytes": 704168,
+      "observedBytes": 704168,
+      "expectedSha256": "fa1366c84f259fbf36d6f221188e79a582b9cd2c23678067f74bf9e9d7b3e661",
+      "observedSha256": "fa1366c84f259fbf36d6f221188e79a582b9cd2c23678067f74bf9e9d7b3e661",
+      "verifiedAt": "2026-12-13T07:43:59.615661+00:00",
+      "verified": true
+    },
+    {
+      "url": "/models/interiors/loft13/loft13-shell.glb",
+      "key": "staging/objects/b50095453db64cefe21afd72c8258c8bee3072ac43e265e9d3e25fd8fc41b50c",
+      "expectedBytes": 12918188,
+      "observedBytes": 12918188,
+      "expectedSha256": "b50095453db64cefe21afd72c8258c8bee3072ac43e265e9d3e25fd8fc41b50c",
+      "observedSha256": "b50095453db64cefe21afd72c8258c8bee3072ac43e265e9d3e25fd8fc41b50c",
+      "verifiedAt": "2026-12-13T07:44:09.315633+00:00",
+      "verified": true
+    },
+    {
+      "url": "/models/interiors/loft13/loft13-sofa.glb",
+      "key": "staging/objects/9fe844236a89f4ec89417e598ae6284f3d0a48a18c28b32a22e58d5cbfef1192",
+      "expectedBytes": 1623340,
+      "observedBytes": 1623340,
+      "expectedSha256": "9fe844236a89f4ec89417e598ae6284f3d0a48a18c28b32a22e58d5cbfef1192",
+      "observedSha256": "9fe844236a89f4ec89417e598ae6284f3d0a48a18c28b32a22e58d5cbfef1192",
+      "verifiedAt": "2026-12-13T07:44:18.296294+00:00",
+      "verified": true
+    },
+    {
+      "url": "/models/interiors/loft13/loft13-tv-console.glb",
+      "key": "staging/objects/d4bb0e1a492e53c727603510d7f82e910de53ef0d5a0089f1406351a4b9bacc9",
+      "expectedBytes": 1704056,
+      "observedBytes": 1704056,
+      "expectedSha256": "d4bb0e1a492e53c727603510d7f82e910de53ef0d5a0089f1406351a4b9bacc9",
+      "observedSha256": "d4bb0e1a492e53c727603510d7f82e910de53ef0d5a0089f1406351a4b9bacc9",
+      "verifiedAt": "2026-12-13T07:44:25.764027+00:00",
+      "verified": true
+    }
+  ],
+  "complete": true
+}

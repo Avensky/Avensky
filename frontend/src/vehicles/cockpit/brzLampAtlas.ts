@@ -2,6 +2,9 @@
  * Decode and tint each active telltale only once, not every frame. */
 const ICONS = {
   HI: "headlights2.svg",
+  ABS: "abs.svg",
+  TRAC: "traction-control.svg",
+  SLIP: "traction-control.svg",
   DOOR: "door-open-coupe.svg",
   CRUISE: "cruise-control.svg",
   TIRES: "tire-pressure.svg",

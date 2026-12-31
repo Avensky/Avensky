@@ -233,6 +233,119 @@ test('minimap team radio shows allies and only enemies detected by living teamma
    assert.equal(document.querySelector('.gps-map polyline'),null);
    await act(async()=>{root.render(null);world.setState({map:null});});
   });
+  await t.test('Free Drive lists nearby street pins and marks the nearest fuel without drawing a route',async()=>{
+   const {useWorldStore:world}=await load('store/world/worldStore.ts');
+   const {useNavigationStore:gps}=await load('store/world/navigationStore.ts');
+   const {useCityChart:chart}=await load('ui/Minimap/cityChartStore.ts');
+   const previous=pose.getState(), oldInterval=window.setInterval;
+   window.setInterval=()=>0;
+   const map={map_id:"binational_practice",combat_world_id:4,map_revision:"r",collider_chunks:[]};
+   const {admittedCityChart,decodeCityChart,loganRevision}=await load('ui/Minimap/cityChart.ts');
+   const streets=decodeCityChart([2,"-5000,-2000,5000;4999,-2000,5000;"]);
+   const view=()=>document.querySelector(".gps-map").getAttribute("viewBox").split(" ").map(Number);
+   const resize=globalThis.ResizeObserver;
+   let measure;
+   globalThis.ResizeObserver=class {
+    constructor(cb){measure=(width,height)=>cb([{contentRect:{width,height}}]);}
+    observe(){measure(320,640);}
+    disconnect(){}
+   };
+   const stops=[
+    {placeId:"civic-far-fuel-frontage",name:"Far stop",x:850,z:200,fuel:true},
+    {placeId:"civic-near-fuel-frontage",name:"Near stop",x:550,z:10,fuel:true},
+    {placeId:"civic-park-frontage",name:"Park",x:50,z:10,fuel:false},
+   ];
+   try {
+    await act(async()=>{
+     world.setState({map});
+     chart.setState({view:{key:"test",world:4,revision:"r",homes:[],start:{x:0,z:0},stops,streets:null}});
+     root.render(h(Minimap,{forceExpanded:true,phoneMap:true}));
+    });
+    await act(async()=>pose.setState({x:0,y:1,z:0,yaw:0}));
+    let retried=false;
+    await act(async()=>chart.setState({view:{...chart.getState().view,retry:()=>{retried=true;}}}));
+    await act(async()=>document.querySelector(".city-load button").click());
+    assert.ok(retried);
+    await act(async()=>chart.setState({view:{...chart.getState().view,retry:undefined,streets}}));
+    const full=document.querySelector("[data-full-city]");
+    assert.equal(full.getAttribute("aria-pressed"),"true");
+    assert.ok(document.querySelector(".city-scale"));
+    assert.equal(document.querySelectorAll('[aria-label="Free Drive streets"] path').length,2);
+    assert.deepEqual(view().map(Math.round),[-4600,-11200,11200,22400]);
+    await act(async()=>measure(640,320));
+    assert.deepEqual(view().map(Math.round),[-21400,-11200,44800,22400]);
+    await act(async()=>document.querySelector('[aria-label="Map zoom in"]').click());
+    assert.deepEqual(view().map(Math.round),[-10200,-5600,22400,11200]);
+    await act(async()=>document.querySelector("[data-follow-driver]").click());
+    assert.deepEqual(view(),[-600,-300,1200,600]);
+    await act(async()=>full.click());
+    assert.equal(full.getAttribute("aria-pressed"),"true");
+    const toggle=document.querySelector('[data-map-places]');
+    await act(async()=>toggle.click());
+    const places=[...document.querySelectorAll('[data-gps-place]')];
+    assert.equal(places.length,3);
+    assert.match(places[0].textContent,/Park/);
+    await act(async()=>places[0].click());
+    assert.equal(gps.getState().destination.placeId,stops[2].placeId);
+    assert.equal(full.getAttribute("aria-pressed"),"false");
+    assert.equal(view()[3],300);
+    assert.equal(document.activeElement,toggle);
+    await act(async()=>document.querySelector('[data-nearest-fuel]').click());
+    assert.deepEqual(gps.getState().destination,{placeId:stops[1].placeId,x:550,z:10});
+    assert.match(document.querySelector('.gps-status').textContent,/Near stop.*Stop within/);
+    assert.equal(document.querySelector('.gps-map polyline'),null);
+    assert.equal(document.querySelector("[data-bay-loop]"), null);
+    assert.equal(document.querySelector("[data-street-reference]"), null);
+    const pavement = admittedCityChart({ map:map.map_id, world_id:4, main_world_id:4, profile_id:"driver",
+      map_revision:loganRevision, native:{source:"regional_mixed",halted:false},
+      road_overview:[2,"822,1482,1;3602,2750,1;7322,2825,1;7322,2020,1;5245,1270,1;4000,795,1;1125,-425,1;1387,503,1;"] },4,loganRevision);
+    await act(async()=>{
+     world.setState({map:{...map,map_revision:loganRevision}});
+     chart.setState({view:{...chart.getState().view,revision:loganRevision,streets:pavement}});
+    });
+    const savedPin=gps.getState().destination;
+    const compare = document.querySelector("[data-street-reference]");
+    const references = () => document.querySelector('[aria-label="Census street reference"]');
+    assert.equal(references(), null);
+    await act(async()=>compare.click());
+    assert.equal(compare.getAttribute("aria-pressed"), "true");
+    assert.equal(references().nextElementSibling.getAttribute("aria-label"), "Free Drive streets");
+    assert.match(document.querySelector(".city-reference-key").textContent, /Installed pavement.*2025 Census/);
+    const selection = document.querySelector('[aria-label="Zoom to a street"]');
+    assert.ok([...selection.options].some(o=>o.value==="Coronado Bridge"));
+    const overviewRange = view()[3];
+    await act(async()=>{
+      selection.value = "Logan Ave";
+      selection.dispatchEvent(new Event("change", {bubbles:true}));
+    });
+    assert.ok(view()[3] < overviewRange);
+    assert.deepEqual([...references().querySelectorAll("title")].map(t=>t.textContent), ["Logan Ave"]);
+    await act(async()=>measure(320,640));
+    assert.equal(view()[3], 2 * view()[2]);
+    const beforeHide = view();
+    await act(async()=>compare.click());
+    assert.equal(references(),null);
+    assert.deepEqual(view(),beforeHide);
+    assert.deepEqual(gps.getState().destination,savedPin);
+    await act(async()=>compare.click());
+    await act(async()=>document.querySelector("[data-bay-loop]").click());
+    assert.equal(references(),null);
+    assert.equal(document.querySelectorAll('[aria-label="Bay Loop landmarks"] title').length,8);
+    assert.match(document.querySelector(".city-loop-key").textContent,/Clockwise.*I-5 South.*Imperial Beach.*Orange/);
+    await act(async()=>document.querySelector("[data-loop-direction]").click());
+    assert.match(document.querySelector(".city-loop-key").textContent,/Counterclockwise.*Pomona.*Imperial Beach.*I-5 North/);
+    assert.equal(document.querySelector('.gps-map polyline'),null);
+    assert.deepEqual(gps.getState().destination,savedPin);
+    await act(async()=>full.click());
+    assert.equal(document.querySelector(".city-loop-key"),null);
+    await act(async()=>world.setState({map:{...map,map_revision:"other"}}));
+    assert.equal(document.querySelector('[data-nearest-fuel]'),null);
+   } finally {
+    await act(async()=>{root.render(null);chart.setState({view:null});world.setState({map:null});gps.getState().setDestination(null);pose.setState(previous);});
+    window.setInterval=oldInterval;
+    if(resize)globalThis.ResizeObserver=resize;else delete globalThis.ResizeObserver;
+   }
+  });
   await t.test('the full GPS directory selects a civic curb, labels the route and restores focus',async()=>{
    const {useWorldStore:world}=await load('store/world/worldStore.ts');
    const {useNavigationStore:gps}=await load('store/world/navigationStore.ts');

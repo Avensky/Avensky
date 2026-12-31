@@ -147,6 +147,36 @@ test("hub actors share loader sources but own their dressed skeleton, motion and
       assert.deepEqual(disposedMaterials, []);
     });
 
+    await t.test("both dressed rigs sit and stand on all three Palm forecourt designs", async () => {
+      const seats = JSON.parse(await readFile("../avenlab-server/src/world/palmBenches.json", "utf8"));
+      const base = useHubStore.getState().actors;
+      const ids = ["local", "remote"], initial = ids.map(id => hero(id));
+      const at = id => avatar(id).worldToLocal(hero(id).getObjectByName("pelvis").getWorldPosition(new THREE.Vector3()));
+      for (const design of ["park", "b01", "b02"]) {
+        const pair = seats.filter(s => s.id.startsWith("palm-" + design + "-1-"));
+        assert.ok(pair.length >= 2);
+        const assigned = [pair[0], pair.at(-1)];
+        for (const sitting of [true, false]) {
+          const actors = Object.fromEntries(ids.map((id,i) => {
+            const seat = assigned[i];
+            return [id, { ...base[id], feet:seat.feet, grounded:true, speed:0, yaw:seat.yaw,
+              bench:sitting ? seat.id : undefined }];
+          }));
+          await act(async () => useHubStore.setState({ actors }));
+          await ticks(95);
+          for (const [i,id] of ids.entries()) {
+            assert.equal(hero(id),initial[i]);
+            const hips = at(id);
+            if (sitting) assert.ok(hips.distanceTo(new THREE.Vector3(0,assigned[i].height+.10,-.795)) < .005,
+              id + " on " + design + " at " + hips.toArray());
+            else assert.ok(hips.y > .78 && Math.abs(hips.z) < .18, id + " stands at " + hips.toArray());
+          }
+        }
+      }
+      await act(async () => useHubStore.setState({ actors:base }));
+      await ticks(5);
+    });
+
     await t.test("motion updates and dye-only authoritative identity updates retain each actor's rig", async () => {
       const first = hero("local"), remote = hero("remote"), uriRig = hero("uri");
       for (let tick = 0; tick < 10; ++tick) await act(async () => {

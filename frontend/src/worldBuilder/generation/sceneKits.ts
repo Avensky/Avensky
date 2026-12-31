@@ -1,12 +1,22 @@
+import { furnishings, furnishingFor } from "./furnishing.ts";
+import { furnishingConflict } from "./furnishingClearance.ts";
 import { cargoQuayFreeboard, harborVesselFit, mooredHarborVessel } from "./harborVessel.ts";
 import { isWaterRegion, waterSurfaceAt } from "./waterRegions.ts";
 import { snapKitSockets } from "../mapKit/sockets.ts";
+import { circleKits, roundabout } from "./roundabouts.ts";
+import { checkRoundaboutAccess } from "./roundaboutClearance.ts";
 import { turningStreet, turningStreetTemplates } from "./turningStreets.ts";
-import { degrees, makePieceObject, parseLayout, pieceById, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
+import { degrees, layoutShapeCount, MAX_LAYOUT_PARTS, makePieceObject, parseLayout, pieceById, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { scopeChildKind, selectionBounds } from "../document/layoutScopes.ts";
+import { MODERN_HOUSE_16, modernHouse16Layout } from "../models/modernHouse16.ts";
+import loftLayout from "./loftInterior13Layout.json" with { type: "json" };
+import { LOFT_INTERIOR_13 } from "../models/loftInterior13.ts";
+import cornerHotelLayout from "./cornerHotelAccessLayout.json" with { type: "json" };
+import { CORNER_HOTEL_ACCESS } from "../models/cornerHotelAccess.ts";
 
-type Member = { piece: string; x: number; z: number; yaw: number };
+type Member = { piece: string; x: number; y?: number; z: number; yaw: number; id?: string };
 export type SceneKit = { id: string; name: string; use: string; members: Member[] };
+export const SHOPPING_MALL_SCENE_ID = "shopping-mall";
 const at = (piece: string, x: number, z: number, yaw = 0): Member => ({ piece, x, z, yaw });
 const exterior = (node: number, x: number, z: number, yaw = 0) => at("stage-prop-" + node, x, z, yaw);
 const industrial = (prop: string, x: number, z: number, yaw = 0) =>
@@ -92,7 +102,33 @@ export const sceneKits: SceneKit[] = [
     id: "bus-yard", name: "Bus depot", use: "Align the two shelters along the outside of the bus turnaround.",
     members: [exterior(187, -7, -6), exterior(139, 5, -6), exterior(215, 10, -6),
       industrial("bin", -12, -6), exterior(11, 0, 9), at("harbor-lamp", 11, 8)],
+  }, {
+    id: MODERN_HOUSE_16, name: "Modern House 16",
+    use: "Furnished two-storey home. Set Y at ground level. Leave room at the front (+Z) and rear for the open doors. Select a door in Details to swing it.",
+    members: modernHouse16Layout.map(part => ({
+      id: part.id, piece: "prefab-" + part.asset,
+      x: part.position[0], y: part.position[1], z: part.position[2], yaw: part.yaw,
+    })),
+  }, {
+    id: LOFT_INTERIOR_13, name: "Loft Interior 13",
+    use: "Furnished loft with a mezzanine, open entrance and independently editable furniture. Set Y to the ground-floor walking level and keep the entrance approach clear.",
+    members: loftLayout.placements.map(member => ({
+      id: member.id, piece: "prefab-" + member.asset,
+      x: member.position[0], y: member.position[1], z: member.position[2], yaw: member.yaw,
+    })),
+  }, {
+    id: CORNER_HOTEL_ACCESS, name: "Corner Hotel loft",
+    use: "Furnished loft with two stairs linking the street and upper floor. Keep both street entrances clear. Set Y to street height.",
+    members: cornerHotelLayout.placements.map(member => ({
+      id: member.id, piece: "prefab-" + member.asset,
+      x: member.position[0], y: member.position[1], z: member.position[2], yaw: member.yaw,
+    })),
+  }, {
+    id: SHOPPING_MALL_SCENE_ID, name: "Shopping mall",
+    use: "Reserve a clear 281 × 360 m site for the mall and its outdoor apron. Set Y to the ground-floor elevation. The two main entrances face local +Z and −Z; the upper gallery is 5.5 m above the ground floor.",
+    members: [at("prefab-shopping-mall-galleria", 0, 0)],
   },
+  ...furnishings,
 ];
 
 /** Leaf areas keep each sampled prop's authored height, scale and material settings. */
@@ -105,6 +141,9 @@ export function reusableSceneGroups(base: WorldLayout) {
 }
 
 export function sceneTemplate(base: WorldLayout, kitId: string) {
+  const circle=circleKits.find(entry=>entry.id===kitId);
+  if(circle) return {name:circle.name,use:circle.use,objects:roundabout(circle),
+    prefix:"scene-"+circle.id,sourceId:null};
   const road=turningStreetTemplates.find(entry=>entry.id===kitId);
   if(road) return {name:road.name,use:road.use,objects:turningStreet(road.id,"turn",[0,0,0],0,8.5,true).objects,
     prefix:"scene-"+road.id,sourceId:null};
@@ -117,7 +156,7 @@ export function sceneTemplate(base: WorldLayout, kitId: string) {
         const {profile}=harborVesselFit(piece.id);
         return mooredHarborVessel(piece.id,"member-"+(i+1),piece.label,member.x,member.z,-cargoQuayFreeboard,member.yaw-profile.modelYaw);
       }
-      return makePieceObject(piece, "member-" + (i + 1), piece.label, [member.x, 0, member.z], member.yaw);
+      return makePieceObject(piece, member.id ?? "member-" + (i + 1), piece.label, [member.x, member.y ?? 0, member.z], member.yaw);
     });
     return { name: kit.name, use: kit.use, objects, prefix: "scene-" + kit.id, sourceId: null };
   }
@@ -134,7 +173,13 @@ export function sceneTemplate(base: WorldLayout, kitId: string) {
     use: "Place an independent copy from the bottom center of the arrangement. Rotation is relative to the original group." };
 }
 
-export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string | null, origin: V3, yaw = 0, magnetRadius = 0) {
+export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string | null, origin: V3, yaw = 0, magnetRadius = 0, findNearby = false) {
+  const placement = previewSceneKit(base, kitId, parentId, origin, yaw, magnetRadius, findNearby);
+  if (placement.previewOnly) throw Error(placement.previewOnly.reason);
+  return placement;
+}
+
+export function previewSceneKit(base: WorldLayout, kitId: string, parentId: string | null, origin: V3, yaw = 0, magnetRadius = 0, findNearby = false) {
   if (origin.length !== 3 || !origin.every(Number.isFinite) || !Number.isFinite(yaw)) {
     throw Error("Enter a finite position and rotation.");
   }
@@ -147,22 +192,27 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
   const owner = copyBesideTarget ? target.parentId : parentId;
   const kind = scopeChildKind(base, owner);
   const taken = new Set([...base.objects.map(o => o.id), ...groups.map(g => g.id)]);
+  const suffix = (member: LayoutObject, index: number) => kitId === LOFT_INTERIOR_13 || kitId === CORNER_HOTEL_ACCESS || kitId === MODERN_HOUSE_16 ? member.id : String(index + 1);
   let index = 1;
   let id: string;
   do { id = template.prefix + "-" + index++; }
-  while (taken.has(id) || template.objects.some((_, i) => taken.has(id + "-" + (i + 1))));
+  while (taken.has(id) || template.objects.some((member, i) => taken.has(id + "-" + suffix(member, i))));
   const rotate = (p: V3, degrees: number):V3 => {
     const a=degrees*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
     return [p[0]*c+p[2]*s,p[1],-p[0]*s+p[2]*c];
   };
+  const circle = circleKits.some(entry => entry.id === kitId);
   if (magnetRadius > 0) {
     let best: {distance:number; yaw:number; origin:V3} | undefined;
-    for (const member of template.objects.filter(o => o.terrain?.traffic === "street-approach")) {
+    for (const member of template.objects.filter(o => o.terrain?.traffic === "street-approach" ||
+        (circle && o.piece.startsWith("section-street-")))) {
       const offset = rotate(member.position,yaw);
       const desired = origin.map((v,i) => v+offset[i]) as V3;
       const hit = snapKitSockets({...member,yaw:yaw+member.yaw}, desired, base.objects, magnetRadius);
-      if (!hit || (best && hit.distance >= best.distance)) continue;
+      if (!hit || (circle && hit.lock.moving !== 1) || (best && hit.distance >= best.distance)) continue;
       const groupYaw = hit.yaw - member.yaw;
+      // Only attach the outward socket. Keep the circle on the chosen side of the street.
+      if (circle && Math.cos((groupYaw-yaw)*Math.PI/180) <= 0) continue;
       const attached = rotate(member.position,groupYaw);
       best = {distance:hit.distance, yaw:groupYaw, origin:hit.position.map((v,i)=>v-attached[i]) as V3};
     }
@@ -176,11 +226,48 @@ export function placeSceneKit(base: WorldLayout, kitId: string, parentId: string
       if (level !== null) position[1]=level-harborVesselFit(member.piece).profile.draft;
       else if (base.objects.some(isWaterRegion)) throw Error("Place the container ship over the mapped water.");
     }
-    return { ...member, id: id + "-" + (i + 1), yaw: degrees(yaw + member.yaw), position };
+    return { ...member, id: id + "-" + suffix(member, i), yaw: degrees(yaw + member.yaw), position };
   });
+  if (circle) {
+    checkRoundaboutAccess(base.objects, objects, origin[1]);
+    // Allow a plan overlay on a full map, never an over-budget document.
+    const needed = layoutShapeCount(objects);
+    const remaining = MAX_LAYOUT_PARTS - layoutShapeCount(base.objects);
+    if (needed > remaining) {
+      const reason = `Plan preview only. This roundabout needs ${needed} collision shapes. The current layout has ${remaining} available.`;
+      return {layout:base,groupId:"",origin,yaw,previewOnly:{objects,reason}};
+    }
+  }
+  const furniture = furnishingFor(kitId);
+  if (furniture) {
+    const conflict = furnishingConflict(furniture, objects, base.objects, origin, yaw);
+    if (conflict && !findNearby) throw Error(conflict);
+    if (conflict) {
+      const suggested = nearbyFurniture(furniture, objects, base.objects, origin, yaw);
+      if (!suggested) throw Error(conflict + " No clear spot within 1 m.");
+      origin = suggested.origin;
+      objects.forEach((o, i) => { o.position = suggested.members[i].position; });
+    }
+  }
   const objectIds = objects.map(o => o.id);
   const updatedGroups = kind ? [...groups, { id, name: template.name, kind, parentId: owner, objectIds }]
     : groups.map(g => g.id === owner ? { ...g, objectIds: [...g.objectIds, ...objectIds] } : g);
-  const layout = parseLayout({ ...base, objects: [...base.objects, ...objects], groups: updatedGroups });
+  const layout = parseLayout({ ...base,
+    ...((kitId === LOFT_INTERIOR_13 || kitId === CORNER_HOTEL_ACCESS) && !base.objects.length ? { ground: false, repeat: false } : {}),
+    objects: [...base.objects, ...objects], groups: updatedGroups });
   return { layout, groupId: kind ? id : owner!, origin, yaw };
+}
+
+// Search only when requested. Keep the floor and orientation fixed, and
+// let the player inspect the proposed anchor before committing the edit.
+function nearbyFurniture(kit: typeof furnishings[number], members: LayoutObject[], existing: LayoutObject[], anchor: V3, yaw: number) {
+  for (const radius of [.25, .5, .75, 1]) {
+    for (let direction = 0; direction < 8; direction++) {
+      const angle = direction * Math.PI / 4;
+      const shift = ([x,y,z]: V3): V3 => [x + radius * Math.cos(angle), y, z + radius * Math.sin(angle)];
+      const moved = members.map(m => ({ ...m, position: shift(m.position) }));
+      const origin = shift(anchor);
+      if (!furnishingConflict(kit, moved, existing, origin, yaw)) return { members: moved, origin };
+    }
+  }
 }

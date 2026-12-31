@@ -173,13 +173,13 @@ export function excavateRoute(doc: WorldLayout, options: RouteOptions) {
   const canal = kind === 'canal' || kind === 'canal-tunnel', covered = ['tunnel', 'underpass', 'canal-tunnel','trolley-tunnel'].includes(kind);
   if (canal && (doc.ground !== false || doc.base !== 'replace' || doc.repeat !== false))
     throw Error('Canal excavation needs a finite standalone layout with Support ground off; the global floor would block the channel');
-  const enclosed = (i: number) => covered || (kind === 'road' && options.tunnelSpans?.has(i));
+  const enclosed = (i: number) => covered || ((kind === 'road' || kind === 'trolley') && options.tunnelSpans?.has(i));
   const y = points[0][1], floor = canal ? y - depth : y;
   // Includes the outside lining, so terrain never pokes through a wall or roof.
   const wallOffset = width / 2 / Math.cos(Math.PI / 6) + .7;
   const radius = wallOffset + .8;
   const cuts = points.slice(1).map((b, i) => ({ a: points[i], b, radius, bottom: Math.min(points[i][1],b[1]) - (canal ? depth : 0) - (Math.abs(b[1]-points[i][1])>.001 ? 1.5 : .5), top: enclosed(i) ? Math.max(points[i][1],b[1]) + height + (Math.abs(b[1]-points[i][1])>.001 ? 2 : 1) : 100001 }));
-  const terrain = kind === 'road' || kind === 'tunnel' || kind === 'underpass'
+  const terrain = (kind === 'trolley' && options.tunnelSpans) || kind === 'road' || kind === 'tunnel' || kind === 'underpass'
     ? cutRoadTerrain(doc.objects, points, wallOffset + .3, floorOverlap(width)/2, height, covered)
     : undefined;
   let changed = terrain?.changed ?? 0;

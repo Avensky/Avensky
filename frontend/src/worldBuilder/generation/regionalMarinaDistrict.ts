@@ -184,6 +184,12 @@ export function regionalMarinaObjects():LayoutObject[] {
       delete item.parts[0].solid; // An omitted part flag inherits solid collision.
       item.name=name;items.push(item);return item;
     };
+    const nativeDock=(key:string,name:string,asset:string,u:number,v:number,spin=0)=>{
+      const definition=pieceById("prefab-"+asset);
+      if(!definition)throw Error("Missing yacht club pier asset "+asset);
+      const item=makePieceObject(definition,prefix+key,name,at(u,v,.75),site.yaw+spin);
+      items.push(item);return item;
+    };
     const club=site.short==="sdyc";
     const promenade=box("quay",site.name+" · waterfront walk","sidewalk",0,-6,-2.5,[54,3.25,14], "#cbbda6");
     const house=box("shore-house",club?"San Diego Yacht Club · representative clubhouse":"Marriott marina · representative waterfront office",
@@ -208,8 +214,10 @@ export function regionalMarinaObjects():LayoutObject[] {
     }
     for(const [j,spine] of [-19,19].entries()) {
       const length=club?(j?46:48):(j?48:47);
-      const trunk=box("walk-"+j,site.name+" · floating main walk","pier",spine,1+length/2,-.2,[2.1,.95,length],wood);
-      for(const side of [-1,1])detail(trunk,[side*1.06,.65,0],[.14,.33,length],trim);
+      const trunk=club
+        ? nativeDock("walk-"+j,site.name+" · Landing Stage member dock","lsp-marina-regional-bank-"+length,spine,1+length/2)
+        : box("walk-"+j,site.name+" · floating main walk","pier",spine,1+length/2,-.2,[2.1,.95,length],wood);
+      if(!club)for(const side of [-1,1])detail(trunk,[side*1.06,.65,0],[.14,.33,length],trim);
       for(const side of [-1,1]) {
         const hull=bankHull(club ? (j===(side+1)/2?"stage-iolla":"stage-marina-classic-wood-runabout")
           : (j===(side+1)/2?"stage-marina-flybridge-cruiser":"stage-iolla"));
@@ -218,17 +226,20 @@ export function regionalMarinaObjects():LayoutObject[] {
         const sideCode=side+1, bankWidth=47, fingerBeam=1.3, stationPitch=9;
         // Add the outer pair as one editable finger-pier extension; both decks retain exact collisions.
         const extensionAt=7.5+3.5*stationPitch;
-        const extension=box("finger-"+j+"-extension-"+sideCode,"Outer pair of boarding fingers","pier",
+        const extension=club ? undefined : box("finger-"+j+"-extension-"+sideCode,"Outer pair of boarding fingers","pier",
           spine+side*4.4,extensionAt,-.16,[7,.91,stationPitch+fingerBeam],wood);
-        extension.parts=[];
+        if(extension)extension.parts=[];
         for(let k=0;k<5;k++) {
           const v=7.5+stationPitch*k;
-          if(k<3) {
+          // The regional atlas stores each native bank as one editable assembly
+          // to remain inside its installed document budget. Its measured floor
+          // is still eleven separate surfaces with open water between fingers.
+          if(!club && k<3) {
             const finger=box("finger-"+j+"-"+k+"-"+sideCode,"Boarding finger "+(j+1)+String.fromCharCode(65+k)+(side<0?"W":"E"),
               "pier",spine+side*4.4,v,-.16,[7,.91,fingerBeam],wood);
             detail(finger,[side*3.38,.85,0],[.24,.7,.45],trim);
-          } else {
-            detail(extension,[0,.455,v-extensionAt],[7,.91,fingerBeam],wood,true);
+          } else if(!club) {
+            detail(extension!,[0,.455,v-extensionAt],[7,.91,fingerBeam],wood,true);
 
           }
           for(const face of [-1,1]) {
@@ -239,7 +250,7 @@ export function regionalMarinaObjects():LayoutObject[] {
               const profile=craftProfiles.find(craft=>craft.id===yacht.piece)!;
               yacht.id="marina-moored-"+site.short+"-"+j+"-"+k+"-"+sideCode;
               yacht.size=yacht.size.map(n=>n*scale) as V3;
-              const offset=trunk.size[0]/2+.45+profile.dimensions[2]*scale/2;
+              const offset=2.1/2+.45+profile.dimensions[2]*scale/2;
               yacht.position=at(spine+side*offset,v+2,-profile.draft*scale);
               yacht.yaw=site.yaw-side*90+profile.modelYaw;
               yacht.name=site.name+(sailing?" · Iolla sailboat":" · motor yacht");
@@ -250,7 +261,7 @@ export function regionalMarinaObjects():LayoutObject[] {
             }
           }
         }
-        const offset=trunk.size[0]/2+.45+boatLength(hull)*scale/2;
+        const offset=2.1/2+.45+boatLength(hull)*scale/2;
         const bank=box("bank-"+j+"-"+sideCode,hull.name+" · slip bank",bankPiece(hull),spine+side*offset,25,
           -hull.draft*scale,[bankWidth,hull.size[1]*scale,boatLength(hull)*scale],hull.parts[0].color!, -side*90);
         bank.parts=bankCollision(hull,bankWidth,centres,scale);

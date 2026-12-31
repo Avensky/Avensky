@@ -205,8 +205,8 @@ function privateStand(props: PrivateStandProps, hashes: ReadonlySet<string>, fal
     </AssetBoundary>, fallback);
 }
 
-function SpeciesStand({ stand, definition, live, low, onSelect }: {
-  stand: Stand; definition: StagingScenery; live: boolean; low: boolean; onSelect?: Select;
+function SpeciesStand({ stand, definition, live, low, onSelect, restPose = false }: {
+  stand: Stand; definition: StagingScenery; live: boolean; low: boolean; onSelect?: Select; restPose?: boolean;
 }) {
   const {close, middle, coarse} = treeSources(definition, treeAvailable);
   const touch = useCoarseTreeOnTouch();
@@ -235,12 +235,15 @@ function SpeciesStand({ stand, definition, live, low, onSelect }: {
     {!!middleItems.length && <group name="Mid-distance trees">{withTreeSource(stagedMiddle, middleRest, url =>
       <RestTrees items={middleItems} definition={definition} sway={live} url={url} onSelect={onSelect}/>, middleFallback)}</group>}
     {!!stand.near.length && <group name="Close trees">{withTreeSource(touch ? coarse : close, null, url =>
-      <AnimatedTrees definition={definition} items={stand.near} url={url} onSelect={onSelect} live={live} setReady={setReady}/>, closeFallback)}</group>}
+      restPose ? <ReadyTree setReady={setReady}><RestTrees items={stand.near} definition={definition} url={url} sway={live} onSelect={onSelect}/></ReadyTree> :
+        <AnimatedTrees definition={definition} items={stand.near} url={url} onSelect={onSelect} live={live} setReady={setReady}/>, closeFallback)}</group>}
   </>;
 }
 
-export function GeographicTrees({ items, low, live, onSelect }: {
+export function GeographicTrees({ items, low, live, onSelect, definitionFor = geographicTreeDefinition, restPose = false }: {
   items: LayoutObject[]; low: boolean; live: boolean; onSelect?: Select;
+  definitionFor?: (item: LayoutObject) => StagingScenery | undefined;
+  restPose?: boolean;
 }) {
   const root = useRef<Group>(null);
   const eye = useMemo(() => new Vector3(), []);
@@ -263,15 +266,16 @@ export function GeographicTrees({ items, low, live, onSelect }: {
     const grouped = new Map<StagingScenery, Stand>();
     const near = new Set(current), middle = new Set(mid);
     items.forEach((item, i) => {
-      const definition = geographicTreeDefinition(item)!;
+      const definition = definitionFor(item);
+      if (!definition) return;
       let stand = grouped.get(definition);
       if (!stand) grouped.set(definition, stand = { near: [], middle: [], rest: [] });
       (near.has(i) ? stand.near : middle.has(i) ? stand.middle : stand.rest).push(item);
     });
     return grouped;
-  }, [items, current, mid]);
+  }, [items, current, mid, definitionFor]);
   return <group ref={root}>{[...stands].map(([definition, stand]) =>
-    <SpeciesStand key={definition.id} definition={definition} stand={stand} live={live} low={low} onSelect={onSelect}/>)}</group>;
+    <SpeciesStand key={definition.id} definition={definition} stand={stand} live={live} low={low} restPose={restPose} onSelect={onSelect}/>)}</group>;
 }
 
 export function GeographicTreePreview({ item, definition, low }: { item: LayoutObject; definition: StagingScenery; low: boolean }) {

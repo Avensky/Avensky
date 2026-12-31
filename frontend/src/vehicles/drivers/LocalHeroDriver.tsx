@@ -5,9 +5,9 @@ import { snapshotEntity, useNetworkStore } from "../../store/session/networkStor
 import type { RosterEntity } from "../rosterSelector";
 import { driverCabin } from "./driverCabin";
 
-/** Only the local occupied car receives the detailed selected hero. On-foot
- * and entry/exit presentation acquire this same leased model in HubAvatar. */
-export function LocalHeroDriver({ car }: { car: RosterEntity }) {
+/** The owner leases their selected model. Peers use the same cockpit fit
+ * with separately owned rigs. Yield to movement and entry/exit presenters. */
+export function RoadHeroDriver({ car }: { car: RosterEntity }) {
   const occupied = useNetworkStore(s => Boolean(snapshotEntity(s.snapshot, car.id)?.driver));
   const walking = useHubStore(s => Boolean(s.actors[car.id]));
   const transitioning = useHubTransitionStore(s => Boolean(s.transitions[car.id]

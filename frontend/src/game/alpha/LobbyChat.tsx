@@ -305,7 +305,7 @@ export function LobbyChat({ driving = false }: { driving?: boolean }) {
               </p>
             ))}
           </div>
-          <form
+          <form hidden={busy} aria-busy={busy} style={busy ? { display: "none" } : undefined}
             onSubmit={(event) => {
               event.preventDefault();
               void send();
@@ -332,6 +332,7 @@ export function LobbyChat({ driving = false }: { driving?: boolean }) {
               {busy ? "…" : "SEND"}
             </button>
           </form>
+          {busy && <p role="status" className="chat-send">Sending message…</p>}
 
         </>
       )}
