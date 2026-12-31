@@ -1,3 +1,4 @@
+import {bearingLimits,deck,northInset} from "../worldBuilder/roads/coronadoDeck.ts";
 import {southboundMast} from "./palmSignals.ts";
 import {outerJunction} from "../worldBuilder/roads/splitRampIntersection.ts";
 import {type avenueBrush} from "./palmAvenue.ts";
@@ -10,9 +11,9 @@ type P=number[];
 const concrete=7,steel=8,mid=15475.615;
 const lift=([x,y,z]:P,d:number)=>[x,y+d,z];
 
-// The curb and parapet follow the native sidewalk section joints, including
+// The curb and parapet follow the native edge panel joints, including
 // the changing road width on both approaches and the slope of the deck.
-export function bridgeWalk(g:Brush,[a,b,c,d]:P[],full:boolean) {
+export function bridgeEdge(g:Brush,[a,b,c,d]:P[],full:boolean) {
   const south=(b[0]-a[0])*(c[2]-a[2])>(b[2]-a[2])*(c[0]-a[0]);
   function panel(u:P,v:P,l:P,r:P,layer=concrete){
     if(south)g.quad(layer,u,v,r,l);
@@ -20,12 +21,12 @@ export function bridgeWalk(g:Brush,[a,b,c,d]:P[],full:boolean) {
   }
   panel(lift(a,.009),lift(c,.009),lift(b,.009),lift(d,.009));
   panel(lift(a,-.18),a,lift(b,-.18),b);
-  const bridge=a[0]>=7470 && b[0]<=7600 && Math.min(a[2],b[2])>15455;
+  const bridge=a[0]>=deck.start && b[0]<=deck.end && Math.min(a[2],b[2])>15455;
   panel(c,lift(c,bridge?-1.4:-.6),d,lift(d,bridge?-1.4:-.6));
   if(!bridge)return;
   const edge=(v:P,h:number,inset=0)=>[v[0],v[1]+h,v[2]+(south?-1:1)*inset];
-  panel(edge(c,0,.23),edge(c,.77,.23),edge(d,0,.23),edge(d,.77,.23));
-  panel(edge(c,.77,.23),edge(c,.77),edge(d,.77,.23),edge(d,.77));
+  panel(edge(c,0,deck.parapet),edge(c,.77,deck.parapet),edge(d,0,deck.parapet),edge(d,.77,deck.parapet));
+  panel(edge(c,.77,deck.parapet),edge(c,.77),edge(d,.77,deck.parapet),edge(d,.77));
   panel(edge(c,.77),c,edge(d,.77),d);
   panel(edge(c,.97,.17),edge(c,1.06,.17),edge(d,.97,.17),edge(d,1.06,.17),steel);
   if(!full)return;
@@ -70,12 +71,12 @@ export function bridgeFixtures(add:Add) {
     }
     for(const x of [7475,7597]){
       const row=(d:number,y:number)=>[x+.87*d,y,mid+d];
-      const s=x<7500?1:-1;
-      g.quad(concrete,row(-11.52*s,3),row(-11.52*s,11.29),row(11.52*s,11.29),row(11.52*s,3));
+      const [a,b]=bearingLimits(x);
+      g.quad(concrete,row(a,3),row(a,11.29),row(b,11.29),row(b,3));
     }
     for(let i=-4;i<=4;i++)g.box(concrete,7536.5,10.91,mid+i*2.36,132,.35,.82);
     if(full)for(const d of [-1,1]) {
-      g.sign({kind:"street",text:"CORONADO AVE",position:[7536.5+d*26,11.68,mid+11.73*d],yaw:d>0?0:Math.PI,width:5.9,height:.85});
+      g.sign({kind:"street",text:"CORONADO AVE",position:[7536.5+d*26,11.68,mid+11.73*d+(d<0?northInset:0)],yaw:d>0?0:Math.PI,width:5.9,height:.85});
     }
   });
   for(const [x,z,d,name] of [[7372.7,15459,-1,"HOLLISTER ST"],[7723,15491,1,"OUTER RD"],

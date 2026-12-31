@@ -1,3 +1,4 @@
+import {bearingLimits,deck,deckEdge} from "./coronadoDeck.ts";
 import {outerCorners,outerJunction as layout} from "./splitRampIntersection.ts";
 import {buildStreetCorner} from "./curbReturn.ts";
 import {buildOuterRoad} from "./outerRoad.ts";
@@ -31,14 +32,14 @@ export function coronadoProfile(x:number) {
 }
 
 export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approach:P[],grade:number) {
-  const walls:P[][]=[],walks:P[][]=[],coronadoOverEast:P[]=[],coronadoLoopSouth:P[]=[];
+  const walls:P[][]=[],walks:P[][]=[],curbs:P[][]=[],coronadoOverEast:P[]=[],coronadoLoopSouth:P[]=[];
   const level=(x:number)=>grade+(12.35-grade)*ease(7420,7490,x)-1.60*ease(7590,7680,x);
   const at=(x:number,d:number,h=0)=>p(x,level(x)+h,centre+d);
   const face=(a:P,b:P,c:P,d:P)=>{walls.push([a,b,c],[a,c,d]);};
   const corner=layout.entrance.lanes[0]-12;
   const {west,east,off}=outerCorners;
-  const xs=[westStop,7395,7400,7406,7412,7418,7420,7427,7443,7462,7488,7490,7590,7629,
-    7640,7667,7680,corner,west.cap,7702,7708,east.cap,off.cap,7730,7778];
+  const xs=[westStop,7395,7400,7406,deck.hollisterLanding,7418,7420,7427,7443,7462,7488,7490,7590,7629,
+    7640,7667,7680,deck.outerLanding,corner,west.cap,7702,7708,east.cap,off.cap,7730,7778];
   for(let x=7430;x<7778;x+=10)if(!xs.includes(x))xs.push(x);
   xs.sort((a,b)=>a-b);
   for(let i=1;i<xs.length;i++){
@@ -49,14 +50,17 @@ export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approa
     }
     for(const d of [-1,1]){
       // A return takes over at the tangent point on the actual road edge.
-      if(d<0 && (a<7412 || (a>=west.cap && b<=east.cap)) || d>0 && a>=corner && b<=off.cap)continue;
+      if(d<0 && (a<deck.hollisterLanding || (a>=west.cap && b<=east.cap)) || d>0 && a>=corner && b<=off.cap)continue;
       const start=d*s.edge(d),end=d*t.edge(d);
       const side=(u:number,h:number)=>[at(a,start+d*u,h),at(b,end+d*u,h)];
-      const [l,r]=side(0,.13),[u,v]=side(2.1,.13);
+      const widthA=deckEdge(a,d),widthB=deckEdge(b,d);
+      const [l,r]=side(0,.13),u=at(a,start+d*widthA,.13),v=at(b,end+d*widthB,.13);
       quad(5,l,u,v,r);
-      walks.push([l,r,u,v]);
-      if(a>=7470 && b<=7600) {
-        const [bottom,top]=side(1.87,.12),[cap,endCap]=side(1.87,1.16);
+      const panels=widthA===deck.walk && widthB===deck.walk ? walks : curbs;
+      panels.push([l,r,u,v]);
+      if(a>=deck.start && b<=deck.end) {
+        const inset=widthA-deck.parapet;
+        const [bottom,top]=side(inset,.12),[cap,endCap]=side(inset,1.16);
         if(d>0)face(bottom,cap,endCap,top);
         else face(top,endCap,cap,bottom);
       } else if(d>0 && b<=7470) {
@@ -73,9 +77,9 @@ export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approa
     for(let i=0;i<10;i++)face(post(i,3.83),post(i,10.65),post(i+1,10.65),post(i+1,3.83));
   }
   for(const x of [7475,7597]){
-    const d=x<7500?11.52:-11.52;
+    const [a,b]=bearingLimits(x);
     const seat=(z:number,h:number)=>p(x+.87*z,h,centre+z);
-    face(seat(-d,3),seat(-d,11.29),seat(d,11.29),seat(d,3));
+    face(seat(a,3),seat(a,11.29),seat(b,11.29),seat(b,3));
   }
   function paintAt(x:number,d:number,h=.032) {
     const k=xs.findIndex(t=>t>=x);
@@ -160,8 +164,10 @@ export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approa
     const base=(v:number,u:number)=>p(7553+.87*(v-centre)+u,3.88,v);
     quad(5,base(z,-58),base(z+14,-58),base(z+14,26),base(z,26));
   }
-  // Tie the inside of the loop into the bridge embankment.
-  quad(5,p(7412,grade-.06,centre-14),p(7470,7.4,15460),p(7470,8.35,15465),p(7412,grade-.06,15461));
+  // Run the bank under the narrowed curb up to the actual pavement edge.
+  // Keep its outside toe on the existing loop, below the bridge approach.
+  const bankEnd=centre-coronadoProfile(deck.start).edge(-1);
+  quad(5,p(7412,grade-.06,centre-14),p(deck.start,7.4,15460),p(deck.start,8.35,bankEnd),p(7412,grade-.06,15461));
   const guide=(x:number,d:number)=>{
     if(x<approach.at(-1)![0]) {
       const [,z,y]=samplePalm(approach,x);
@@ -177,7 +183,7 @@ export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approa
     coronadoLoopSouth.push(at(x,-(inside+1.5*w+(12.28-inside-1.5*w)*ease(7460,7420,x))));
   }
   coronadoLoopSouth.push(...buildSouthLoop(quad,motor,grade));
-  return {walls,walks,outerLamps,routes:{outerRoadNorth,coronadoOverWest,coronadoOverEast,coronadoUnderSouth,coronadoLoopSouth}};
+  return {walls,walks,curbs,outerLamps,routes:{outerRoadNorth,coronadoOverWest,coronadoOverEast,coronadoUnderSouth,coronadoLoopSouth}};
 }
 
 type Row=(offset:number,h?:number)=>P;

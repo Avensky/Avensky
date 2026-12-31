@@ -31,6 +31,15 @@ test("Both Exit 4 detail levels use the native lane and bank triangles exactly o
       }
       assert.deepEqual(actual.sort(),source.map(face=>key(face.flat())).sort());
     }
+    // At the crest the north parapet sits immediately beside the bike
+    // lane. Both detail levels must follow the narrowed native edge.
+    const rim=[];
+    for(const {layer,geometry} of layers)if(layer===7){
+      const p=geometry.attributes.position;
+      for(let i=0;i<p.count;i++)if(p.getX(i)===7540 && p.getY(i)>13)rim.push(p.getZ(i));
+    }
+    assert.ok(Math.abs(Math.min(...rim)-(15475.615-9.55-.4))<.002);
+    assert.ok(Math.abs(Math.max(...rim)-(15475.615+9.55+2.1))<.002);
     if(!full) {
       assert.ok(layers.every(l=>[2,5,7,8].includes(l.layer)));
       continue;

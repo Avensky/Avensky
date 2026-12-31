@@ -250,8 +250,8 @@ export function buildPalmExit4(crossing:{south:P[];north:P[]},streets:{links:{ro
   guide.push(...streets.routes.coronadoApproach);
   const bridge=buildCoronadoOverpass(quad,arrow,motor,streets.links.at(-1)!.rows,grade);
   northCrossing(quad,bridge.walks,exit.slice(finish),lip,eastStop);
-  // Keep the poles in the walk, between the bicycle edge and rail.
-  for(const [x,d] of [[7440,1],[7490,-1],[7550,1],[7590,-1],[7640,1],[7690,-1],[7750,1]]){
+  // Mount the two span poles on the eastbound walk, clear of both bike lanes.
+  for(const [x,d] of [[7440,1],[7490,1],[7550,1],[7590,1],[7640,1],[7690,-1],[7750,1]]){
     const [[,y,z]]=bridge.walks.find(([a,,c])=>a[0]===x && Math.sign(c[2]-a[2])===d)!;
     lamps.push([x,round(y-.12),round(z+d*1.3),0,-d]);
   }
@@ -265,7 +265,7 @@ export function buildPalmExit4(crossing:{south:P[];north:P[]},streets:{links:{ro
     {from:14624,to:14673.8,lead:38,x:z=>7073+.018*(z-14661.4)-.96*ease(14651,14626,z)},
     {from:mid-9,to:mid+9,lead:32,x:z=>7536.5+.87*(z-mid)},
   ],quad,bridge.walls);
-  return {road,soil,paint,lamps,arrowGroups,walls:bridge.walls,walks:bridge.walks,divider,
+  return {road,soil,paint,lamps,arrowGroups,walls:bridge.walls,walks:bridge.walks,curbs:bridge.curbs,divider,
     routes:{exit4West:guide,...bridge.routes,...north.routes}};
 }
 
@@ -303,7 +303,7 @@ function northCrossing(quad:(layer:number,a:P,b:P,c:P,d:P)=>void,walks:Face[],
     bars(rows[i](-1),rows[i](1),rows[i+1](-1),rows[i+1](1),5);
 
   // Carry the island around the flare, then follow the inside curb back
-  // to the bridge sidewalk. Split each landing at every ramp edge joint.
+  // to the north landing. Split each landing at every ramp edge joint.
   const landing=(side:number,a:P,b:P)=>{
     for(let i=near;i<far;i++){
       const from=mix(a,b,(i-near)/(far-near)),to=mix(a,b,(i+1-near)/(far-near));

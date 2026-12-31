@@ -1,6 +1,6 @@
 import {coronadoPlanting} from "./coronadoPlanting.ts";
 import {gardenBrush} from "./palmGarden.ts";
-import {bridgeFixtures, bridgeWalk} from "./coronadoBridgeFixtures.ts";
+import {bridgeFixtures, bridgeEdge} from "./coronadoBridgeFixtures.ts";
 import details from "../../../avenlab-server/src/world/palmExit4Paint.json" with {type:"json"};
 import plan from "../../../avenlab-server/src/world/palmExit4.json" with {type:"json"};
 import {streetBlockIndex} from "../worldBuilder/roads/streetBlockStream.ts";
@@ -76,7 +76,8 @@ export function exit4Blocks() {
     add(...exit4Center([a,b,c]),(g,full)=>{if(full)g.tri(layer,a,b,c);});
   for(const [x,y,z,dx,dz] of details.lamps)
     add(x,z,(g,full)=>{if(full)g.lamp(x,y,z,dx,dz);});
-  for(const walk of details.walks)add(...exit4Center(walk), (g,full)=>bridgeWalk(g,walk,full));
+  for(const panels of [details.walks,details.curbs])for(const edge of panels)
+    add(...exit4Center(edge),(g,full)=>bridgeEdge(g,edge,full));
   freewayDivider(add);
   bridgeFixtures(add);
   for(const site of coronadoPlanting())add(site.x,site.z,(g,full,plants,instances)=>{
