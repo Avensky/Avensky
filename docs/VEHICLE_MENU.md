@@ -73,6 +73,12 @@ Triggers move focus only. Remember usable controls, skip hidden groups and never
 | Horizontal zoom covered the title | Use the shared vertical zoom, drag track and percent reset. Reserve the side nearest the catalog. |
 | Browsing risked applying changes | A preview never buys, equips, changes the main vehicle, moves a physical car or leaves the garage. Keep edits in the existing save and approval flow. A favorite, saved look or build never grants ownership. |
 
+## Vehicle families
+
+Show one card per family after filtering the authorized vehicles, including Favorites. Keep the active build on the card when it matches. Otherwise prefer the factory model if present. Different chassis generations such as the JZA80 and GR Supra keep separate cards.
+
+Open **Customize → Body kits** to switch between complete builds or use the existing bolt-on options. **Add to garage** is an explicit, free claim for the active character on private staging. Display only installed builds listed in `garage-builds.json` for a base the character already owns. Wait for the server to confirm the inventory change. Keep the current preview and main vehicle unchanged. Full-garage reviewers can compare builds without making claims. Each build retains its own driving eligibility.
+
 ## Open world
 
 Use the server garage list for players and preserve authorized full-garage access. Check the exact model, character, connection and destination again after saves flush. Place in bay is a display action. Only Drive Out requests entry from this panel. A regional assignment prevents falling back to a separate marina. Leave unsupported vehicles in preview. Reuse the normal garage departure and fleet admission handlers. Keep direction, camera, tab and Back input inside the active menu.
