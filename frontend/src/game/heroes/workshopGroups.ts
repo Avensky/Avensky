@@ -1,7 +1,9 @@
+import { pickupPatrol } from "../../vehicles/cosmetics/pickupPatrol.ts";
 import { isElectraGlide, touringElectra } from "../../vehicles/electraFleet.ts";
 import { AMBULANCE_ID } from "../../vehicles/emergency/emergencyLenses.ts";
 import { buildLabel, fleetFamilyLabel, groupFleet } from "../../vehicles/fleetFamilies.ts";
 import { roadMetadata, workshopMetadata } from "../../vehicles/stagingTestVehicles.ts";
+import { borderPatrolLabel } from "./vehicleMenuFlow.ts";
 import { ACCESS_LABELS, filterVehicles, indexTerms, type CatalogFilters, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory.ts";
 
 // Role tabs belong to the workshop. Career and spawn filters stay independent.
@@ -124,6 +126,8 @@ const collections: Record<string, string[]> = {
 // vehicle ID and family grouping, and leave reference-only previews unmarked.
 function patrolTerms(item: VehicleEntry) {
   if (item.access !== "trial") return "";
+  const pickup = pickupPatrol(item.id);
+  if (pickup) return borderPatrolLabel + " " + pickup.label;
   if (item.id === "review-camry-xv70-hybrid") return "Police city patrol sedan";
   if (item.id === "review-fortuner-sigma4") return "Police patrol SUV";
   return "";
@@ -133,7 +137,7 @@ function tags(item: VehicleEntry, mode: GroupMode): string[] {
   const details = road[favoriteVehicleId(item)];
   if (workshopMetadata.has(item.id)) {
     if (mode === "Make" && details) return [details[0]];
-    if (mode === "Collection") return ["City services", ...(details?.slice(1) ?? [])];
+    if (mode === "Collection") return ["City services", ...(details?.slice(1) ?? []), ...(patrolTerms(item) ? ["Emergency response"] : [])];
   }
   if (isElectraGlide(item.id)) {
     if (mode === "Make") return ["Harley-Davidson"];

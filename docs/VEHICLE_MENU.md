@@ -17,7 +17,7 @@ flowchart TD
   Preview -->|A · Customize| Studio["Available parts and builds"]
   Studio -->|Body kits| Collection["My cars · select or buy a copy, spend Veyrite"]
   Studio -->|Body kits| Learned["Learn a build · preview parts or the set · apply"]
-  Studio -->|Single cab| Street["Mexican GTR · preview kit or individual parts"]
+  Studio -->|Single cab| Street["Mexican GTR or Border Patrol · preview kit or individual parts"]
   Street -->|Apply or discard| Studio
   Studio -->|Back| Cards
   Preview -->|View or eye| Hidden["Preview without interface"]
@@ -94,6 +94,8 @@ Show one card per family after filtering the authorized vehicles, including Favo
 In **Road → Pickups**, the Tacoma starts with the Single Cab. TRD Pro, Baja Sprint, Baja No. 27 and Strand Rescue use their own rigs, handling and saved favorites. The Sierra starts with the 1500 AT4X and keeps the 2500 HD Double Cab available for work. Searches and Utility filters can land directly on a matching build.
 
 Search for **Mexican GTR** or open **Road → Pickups**. Each single cab includes its matching parts in **Customize → Mexican GTR**. The Tacoma gets **Black Cherry** and the F-150 gets **Canyon Copper**. Neither kit needs a separate purchase. Use **Full kit** as a starting point or choose individual parts. **Factory truck** previews a reset. Apply to keep your choices or discard to restore the last saved truck.
+
+Find the same single cabs in **Law → Patrol** or search for **Border Patrol**. Open **Customize → Border Patrol** for the Tacoma’s **Pacific 14** in gloss white and teal or the F-150’s **Dune 26** in satin sand and green. **Patrol kit** adds the paint and equipment to your current setup. You can also choose the paint, side graphics, roof lightbar and brush guard independently. **Remove gear** keeps the paint. For the original finish, use **Body paint → Restore factory**. Choose **Apply** to save or **Discard** to go back. The lightbar follows the headlights when driving and stays steady with reduced motion enabled. These fictional kits grant no police abilities.
 
 Paint, tint, rim finish and parts stay on this device for the selected character and numbered truck. The same copy keeps its paint and tint in Baja Sprint and No. 27. Switch back to the road truck to restore its street parts. Full-garage review fits last for the session. The twin turbos change the local engine sound. These visual and audio changes leave handling and power unchanged and do not replicate to other players.
 
