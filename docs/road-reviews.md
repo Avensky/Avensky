@@ -431,7 +431,11 @@ verify the installed Palm geometry and bench anchors.
 
 Use [Palm Station · seat check](https://staging.avensky.com/?ib-loop-check#palm-benches)
 to cycle Dorian and Vesper through sit and stand on the three forecourt designs.
-This camera reads the installed street and measures both animated rigs locally.
+After staging sign-in the preview builds the same station geometry locally,
+measures both animated rigs and leaves any active player session alone.
+For the signed road camera, select **Load surroundings from Free Drive**.
+This optional check needs the player connection. If another tab is using it,
+the preview stays available. Select **Retry camera** after leaving that game.
 For a player test, use Map → Test travel → Palm Station · Garden court in the
 solo world, walk to the front of a bench and use Sit on bench, then Stand up.
 The room checks ground support, approach and occupancy for each seat.

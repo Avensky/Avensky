@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
+import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import { inspectStagingWorld, runStagingLap, type LapReport, type PalmMovement, type StagingRoomStatus } from "./stagingLap.mjs";
 import { saveLap } from "../../reviews/archive";
 import "./stagingLap.css";
@@ -132,10 +133,11 @@ export default function StagingLapCheck() {
   const [room, setRoom] = useState<StagingRoomStatus | null>(null);
   const [roomTask, setRoomTask] = useState<"checking" | "selecting" | "pavement" | null>(null);
   const [roomError, setRoomError] = useState("");
+  const [viewError, setViewError] = useState("");
   const [progress, setProgress] = useState<LapReport | null>(null);
   const [history, setHistory] = useState<LapReport[]>(savedReports);
   const [receipt, setReceipt] = useState<Record<string,unknown>|null>(null);
-  const [mode, setMode] = useState<CameraMode>("east");
+  const [mode, setMode] = useState<CameraMode>(() => location.hash === "#palm-benches" ? "benches" : "east");
   const [samples, setSamples] = useState(0);
   const [sample, setSample] = useState(0);
   const frame = useRef<PalmFrame|null>(null);
@@ -150,30 +152,35 @@ export default function StagingLapCheck() {
     return () => { window.removeEventListener("pagehide", abort); abort(); };
   }, []);
 
-  const inspectView = useCallback(async (view: CameraMode, alreadyOpen = false) => {
+  async function inspectView(view: CameraMode, installedBench = false) {
+    if (owner.current && !receipt) return;
     setMode(view);
-    if (alreadyOpen || owner.current || view === "chase") return;
+    setViewError("");
+    // The station and seats ship with the client. Never compete with a
+    // player's tab for Free Drive admission just to show the animation.
+    if (receipt || view === "chase" || (view === "benches" && !installedBench)) return;
     const task=new AbortController();
     owner.current=task;
     setRoomTask("checking");
-    setError("");
     try {
       await inspectStagingWorld({signal:task.signal,onView:setReceipt});
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to open the installed crossing.");
+      setViewError(reason instanceof Error ? reason.message : "Unable to open the installed crossing.");
     } finally {
       setRoomTask(null);
       owner.current=null;
     }
-  }, []);
+  }
+  const openLink = useEffectEvent(() => {
+    const view = palmViews.find(key => location.hash === "#palm-"+key);
+    if (view && !owner.current) void inspectView(view);
+  });
   useEffect(() => {
     if (location.origin !== "https://staging.avensky.com") return;
-    const id = window.setTimeout(() => {
-      const view = palmViews.find(key => location.hash === "#palm-"+key);
-      if (view) void inspectView(view);
-    },0);
-    return ()=>window.clearTimeout(id);
-  }, [inspectView]); // Open a read-only view on arrival, never start a drive from a link.
+    const id = window.setTimeout(openLink, 0);
+    window.addEventListener("hashchange", openLink);
+    return () => { window.clearTimeout(id); window.removeEventListener("hashchange", openLink); };
+  }, []); // Never start a drive from a link.
 
   function record(value: LapReport) {
     const next = [value, ...reports.current.filter(other => other.startedAt !== value.startedAt)].slice(0, 5);
@@ -209,13 +216,14 @@ export default function StagingLapCheck() {
     const task = new AbortController();
     owner.current = task;
     setError("");
+    setViewError("");
     setProgress(null);
     setRunning(true);
     frame.current=null;
     trace.current=[];
     setSample(0);
     setSamples(0);
-    if(exitLane) setMode("chase"); else setReceipt(null);
+    if(exitLane) setMode("chase"); else { setReceipt(null); setMode("east"); }
     try {
       const route = exitLane ? {exitLane} : {routeBytes: await guide!.arrayBuffer()};
       // Keep the full avenue available for replay in the same bounded trace.
@@ -251,18 +259,36 @@ export default function StagingLapCheck() {
   const previous = history.filter(report => report.startedAt !== progress?.startedAt);
   return <main className="staging-lap">
     <section>
-      <h1>San Diego–Baja BRZ drive</h1>
-      {!running && <a href="/reviews?laps">Review saved BRZ runs</a>}
+      <h1>{mode === "benches" ? "Palm Station · Garden court" : "San Diego–Baja BRZ drive"}</h1>
+      {!running && mode !== "benches" && <a href="/reviews?laps">Review saved BRZ runs</a>}
       {failedSave && <p role="alert">Browser archive unavailable. Download this report before closing the tab.</p>}
       {location.origin === "https://staging.avensky.com" && <section aria-label="Palm Avenue cameras" className="palm-cameras">
+        {mode === "benches" && <>
+          <AssetBoundary fallback={<div role="alert">
+            <p>The bench preview couldn’t start. Check staging access and WebGL, then reload this tab.</p>
+            <button type="button" onClick={() => location.reload()}>Reload preview</button>
+          </div>}>
+            <Suspense fallback={<p role="status">Loading Palm Station…</p>}>
+              <PalmBenchCheck key={receipt ? "installed" : "preview"} receipt={receipt}/>
+            </Suspense>
+          </AssetBoundary>
+          {!receipt && !viewError && <button type="button" disabled={!!roomTask || running}
+            onClick={() => void inspectView("benches", true)}>Load surroundings from Free Drive</button>}
+        </>}
+        {viewError && <div role="alert">
+          <p>{viewError}</p>
+          <button type="button" disabled={!!roomTask || running} onClick={() => void inspectView(mode, true)}>Retry camera</button>
+        </div>}
+        {mode === "benches" && <h2>Other Palm Avenue cameras</h2>}
         <div className="staging-lap-actions">
-          {palmViews.map(view=><button key={view} type="button" aria-pressed={!!receipt && mode===view}
-            disabled={!receipt && !!roomTask} onClick={()=>void inspectView(view,!!receipt)}>{palmVistas[view].title}</button>)}
+          {palmViews.map(view=><button key={view} type="button" aria-pressed={(!!receipt || view==="benches") && mode===view}
+            disabled={!receipt && (!!roomTask || running)} onClick={()=>void inspectView(view)}>{palmVistas[view].title}</button>)}
           {receipt && (running || samples>0) && <button type="button" aria-pressed={mode==="chase"} onClick={()=>setMode("chase")}>BRZ chase</button>}
-          {receipt && !running && <button type="button" onClick={()=>setReceipt(null)}>Close view</button>}
+          {(receipt || mode === "benches") && !running && <button type="button" disabled={!!roomTask}
+            onClick={()=>{ setReceipt(null); setMode("east"); setViewError(""); }}>Close view</button>}
         </div>
-        {receipt && <Suspense fallback={<p role="status">Loading road camera…</p>}>
-          {mode === "benches" ? <PalmBenchCheck receipt={receipt}/> : <Camera receipt={receipt} mode={mode} frame={frame}/>}
+        {receipt && mode !== "benches" && <Suspense fallback={<p role="status">Loading road camera…</p>}>
+          <Camera receipt={receipt} mode={mode} frame={frame}/>
         </Suspense>}
         {receipt && mode==="chase" && !running && samples>1 && <label className="palm-scrub">
           Review this drive{reviewed && " · " + movementName(reviewed.lane)}

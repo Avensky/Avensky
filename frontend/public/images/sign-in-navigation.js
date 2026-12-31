@@ -392,8 +392,12 @@
       if (!response.headers.get("content-type")?.includes("text/html")) throw Error();
       const page = new DOMParser().parseFromString(await response.text(), "text/html");
       const main = page.querySelector("main.garage-entry-body");
+      // The sign-in redirect inherits the fragment but drops the query. Keep
+      // only this fixed camera destination through login, MFA and game retry.
+      const benchCheck = location.hash === "#palm-benches" && (url.pathname === "/sign-in" || url.pathname === "/");
       if (main && portalPath(next)) {
-        showPortalForm(page, next.pathname + next.search + url.hash, main);
+        const fragment = benchCheck && next.pathname === "/sign-in" ? "#palm-benches" : url.hash;
+        showPortalForm(page, next.pathname + next.search + fragment, main);
         return;
       }
       if (!response.ok || next.origin !== location.origin || next.pathname !== "/" || !page.querySelector("#root"))
@@ -420,7 +424,7 @@
       outgoing.remove();
       previousHeader?.remove();
       document.body.classList.remove("garage-entry");
-      history.replaceState(null, "", "/");
+      history.replaceState(null, "", benchCheck ? "/?ib-loop-check#palm-benches" : "/");
       for (const link of gameStyles) link.disabled = false;
       gameStyles.clear();
       document.title = page.title;
