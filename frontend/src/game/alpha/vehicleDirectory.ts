@@ -36,7 +36,7 @@ const models: Record<string, [Category, ...Description]> = {
 };
 
 const fleet: Record<string, Description> = {
-  [AMBULANCE_ID]: ["Service", "Ambulance", "Silverado Ambulance", "Chevrolet Chevy EMS medical rescue emergency response paramedic"],
+  [AMBULANCE_ID]: ["Service", "Ambulance", "EMS Ambulance", "Silverado Chevrolet Chevy Avensky EMS medical rescue emergency response paramedic"],
   "stage-supra-1998": ["Sports cars", "Sports coupe", "1998 Toyota Supra"],
   "stage-nissan-gt-r-black-edition": ["Patrol", "Patrol car", "Nissan GT-R Patrol", "police"],
   "stage-city-bus": ["Bus & van", "Transit bus", "City Bus", "passenger"],

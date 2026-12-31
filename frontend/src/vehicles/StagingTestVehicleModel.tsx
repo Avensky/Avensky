@@ -1,3 +1,4 @@
+import { mountAmbulanceRoadLamps } from "./emergency/ambulanceRoadLamps";
 import { cargoView } from "../world/longbedCargo";
 import { bindLampFit } from "./tools/completeRoadLamps";
 import { isTrophyTruck, trophyFit } from "./tacomaBaja";
@@ -174,6 +175,12 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   useLayoutEffect(() => bindLampFit(entityId, vehicle.id, lamps?.mesh.geometry,
     trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle) / 2 : 0), [entityId, vehicle.id, lamps, trophy]);
   useLayoutEffect(() => () => lamps?.dispose(), [lamps]);
+  const roadLamps=useRef<ReturnType<typeof mountAmbulanceRoadLamps>>(undefined);
+  useLayoutEffect(()=>{
+    const mounted=mountAmbulanceRoadLamps(root,vehicle.id);
+    roadLamps.current=mounted;
+    return ()=>{mounted?.dispose();roadLamps.current=undefined;};
+  },[root,vehicle.id]);
   const patrol=usePatrolBar(root,vehicle.id);
   const local = useConnectionView(s=>!!s.playerId && s.playerId===entityId);
   const kitLights = useRef(false);
@@ -188,9 +195,11 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     if (!body.current) return;
     body.current.visible = Boolean(pose);
     if (!pose) {
+      roadLamps.current?.update(0,0,clock.elapsedTime);
       work?.reset();
       return roadParts?.reset();
     }
+    roadLamps.current?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime);
     lamps?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime);
     kitLights.current = Boolean((pose.vehicle_mask & VehicleFlags.HEADLIGHTS) || ((pose.cluster_mask ?? 0) & 8));
     rally.current?.setLights(kitLights.current);

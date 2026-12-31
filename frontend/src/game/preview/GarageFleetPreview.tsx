@@ -1,3 +1,4 @@
+import { mountAmbulanceRoadLamps } from "../../vehicles/emergency/ambulanceRoadLamps";
 import { mountEmergencyLenses } from "../../vehicles/emergency/emergencyLenses";
 import { emergencyFrame } from "../../vehicles/emergency/emergencySignals";
 import { equipmentBounds } from "../../vehicles/tools/cargoEquipment";
@@ -257,6 +258,13 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const patrol=usePatrolBar(display.model,illustrated?"":vehicle.id);
   // Silent showroom demonstration only. Driving signals must come from the
   // authoritative room, never this local preview clock.
+  const ambulanceRoad=useRef<ReturnType<typeof mountAmbulanceRoadLamps>>(undefined);
+  useLayoutEffect(()=>{
+    if(illustrated)return;
+    const lamps=mountAmbulanceRoadLamps(display.model,vehicle.id);
+    ambulanceRoad.current=lamps;
+    return ()=>{lamps?.dispose();ambulanceRoad.current=undefined;};
+  },[display,vehicle.id,illustrated]);
   const emergency=useRef<ReturnType<typeof mountEmergencyLenses>>(undefined);
   useLayoutEffect(()=>{
     if(illustrated)return;
@@ -267,6 +275,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   },[display,vehicle.id,illustrated,invalidate]);
   useFrame(({clock}, delta)=>{
     if (suspension.current?.step(delta)) invalidate();
+    if(ambulanceRoad.current?.update(painted && inspecting && view==="Exterior" ? VehicleFlags.HEADLIGHTS : 0,0,clock.elapsedTime))invalidate();
     if(emergency.current){
       const now=clock.elapsedTime*1000;
       const steady=steadyPatrolLights();
