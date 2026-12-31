@@ -1,5 +1,8 @@
 import { isElectraGlide } from "../../vehicles/electraFleet";
 import { bindKickstand } from "../../vehicles/tools/electraKickstand";
+import { mountAmbulanceRoadLamps } from "../../vehicles/emergency/ambulanceRoadLamps";
+import { mountEmergencyLenses } from "../../vehicles/emergency/emergencyLenses";
+import { emergencyFrame } from "../../vehicles/emergency/emergencySignals";
 import { equipmentBounds } from "../../vehicles/tools/cargoEquipment";
 import { useEquipmentPreview } from "./useEquipmentPreview";
 import { fitParkedPandem, pandemId } from "../../vehicles/tools/pandemWheels";
@@ -265,8 +268,33 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   },[display,road,view,vehicle.id,invalidate,renderer]);
   useEquipmentPreview(display.model, inspecting && !illustrated && view === "Exterior" ? vehicle.id : "");
   const patrol=usePatrolBar(display.model,illustrated?"":vehicle.id);
+  // Silent showroom demonstration only. Driving signals must come from the
+  // authoritative room, never this local preview clock.
+  const ambulanceRoad=useRef<ReturnType<typeof mountAmbulanceRoadLamps>>(undefined);
+  useLayoutEffect(()=>{
+    if(illustrated)return;
+    const lamps=mountAmbulanceRoadLamps(display.model,vehicle.id);
+    ambulanceRoad.current=lamps;
+    return ()=>{lamps?.dispose();ambulanceRoad.current=undefined;};
+  },[display,vehicle.id,illustrated]);
+  const emergency=useRef<ReturnType<typeof mountEmergencyLenses>>(undefined);
+  useLayoutEffect(()=>{
+    if(illustrated)return;
+    const lenses=mountEmergencyLenses(display.model,vehicle.id);
+    emergency.current=lenses;
+    if(lenses)invalidate();
+    return ()=>{lenses?.dispose();emergency.current=undefined;};
+  },[display,vehicle.id,illustrated,invalidate]);
   useFrame(({clock}, delta)=>{
     if (suspension.current?.step(delta)) invalidate();
+    if(ambulanceRoad.current?.update(painted && inspecting && view==="Exterior" ? VehicleFlags.HEADLIGHTS : 0,0,clock.elapsedTime))invalidate();
+    if(emergency.current){
+      const now=clock.elapsedTime*1000;
+      const steady=steadyPatrolLights();
+      const show=painted && inspecting && view==="Exterior";
+      const frame=emergencyFrame(show?{mode:"lights",changedAtMs:0,receivedAtMs:now}:null,now,steady);
+      if(emergency.current.update(frame) || (show && !steady))invalidate();
+    }
     if (patrol.current?.update(clock.elapsedTime,painted,steadyPatrolLights())) invalidate();
     if (amber.current && painted) {
       const steady = steadyPatrolLights();

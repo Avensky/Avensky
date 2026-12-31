@@ -35,7 +35,7 @@ test("staging scenery prefabs round-trip through an editor draft and all driving
   }
   assert.equal(new Set(stagingScenery.map(piece => piece.id)).size, stagingScenery.length);
   assert.equal(parseLayout(JSON.parse(JSON.stringify(draft)), "harbor_loop").objects.length, stagingScenery.length);
-  assert.equal(stagingTestVehicles.filter(vehicle => vehicle.motion === "ground").length, 13);
+  assert.equal(stagingTestVehicles.filter(vehicle => vehicle.motion === "ground").length, 14);
   assert.ok(stagingTestVehicles.every(vehicle => release.assets[vehicle.url]));
 });
 

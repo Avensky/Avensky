@@ -473,6 +473,16 @@ impl WorldRuntime {
         self.service_kayak_bows();
         let mut debug = DebugFlags::NONE;
         for entity in self.game.entities.values_mut() {
+            if let Some(signal) = &mut entity.emergency {
+                let blocked = self.round.is_some() || !self.game.clients.contains_key(&entity.id)
+                    || entity.awaiting_control_release || self.game.bus_rides.contains_key(&entity.id)
+                    || self.game.kayak_bows.values().any(|bow| bow == &entity.id)
+                    || self.hub.as_ref().is_some_and(|hub| hub.walking(&entity.id) || hub.in_taxi(&entity.id))
+                    || self.physics.is_defeated(&entity.id)
+                    || self.physics.vehicles.get(&entity.id).is_none_or(|v| v.body != entity.body_handle
+                        || v.yard_custody || v.carried_by.is_some());
+                if blocked { signal.set(crate::emergency_vehicle::Mode::Off, self.game.tick); }
+            }
             if self.club.team_race.as_ref().is_some_and(|heat| heat.holds_grid(&entity.id)) {
                 entity.last_packet = None;
                 crate::hub::park(&mut self.physics, &entity.id);

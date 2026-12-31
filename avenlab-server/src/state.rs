@@ -97,6 +97,8 @@ pub struct PhysicsEntitySnapshot<'a> {
     /// Stowed is zero. Absence means this model has no controllable equipment.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub work_pose: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) emergency: Option<crate::emergency_vehicle::Signal>,
     pub room_id: usize,
     pub team: &'a str,
 
@@ -260,6 +262,7 @@ pub struct EntityState {
     pub last_input_tick: u64,
     pub(crate) awaiting_control_release: bool,
     pub(crate) work: Option<crate::world_sessions::work_equipment::Equipment>,
+    pub(crate) emergency: Option<crate::emergency_vehicle::Signal>,
 }
 // ============================================================================
 // Player Input
@@ -488,6 +491,7 @@ impl SharedGameState {
             last_input_tick: self.tick,
             awaiting_control_release: false,
             work: None,
+            emergency: None,
         };
         self.entities.insert(id.to_string(), ent);
     }
@@ -525,6 +529,8 @@ impl SharedGameState {
         if let Some(ent) = self.entities.get_mut(id) {
             let model = vehicle_id.trim().to_ascii_lowercase();
             ent.work = crate::world_sessions::work_equipment::Equipment::for_model(&model);
+            ent.emergency = (model == crate::emergency_vehicle::AMBULANCE_ID).then_some(
+                crate::emergency_vehicle::Signal { mode: Default::default(), changed_at_tick: self.tick });
             ent.vehicle_id = Some(model);
         } else {
             println!("⚠ set_vehicle_id called for unknown entity id={}", id);
@@ -786,6 +792,11 @@ impl SharedGameState {
                 }),
                 bus_riders: self.bus_manifest(&ent.id),
                 work_pose: ent.work.as_ref().map(|tool| tool.pose()),
+                emergency: ent.emergency.map(|mut signal| {
+                    if physics.is_defeated(player_id) || vehicle.yard_custody || vehicle.carried_by.is_some()
+                        || !self.clients.contains_key(player_id) { signal.set(crate::emergency_vehicle::Mode::Off, self.tick); }
+                    signal
+                }),
                 room_id: ent.room_id,
                 team: ent.team.as_str(),
 
@@ -829,6 +840,57 @@ impl SharedGameState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn emergency_signals_are_authoritative_and_visible_row_scoped() {
+        use crate::emergency_vehicle::{Mode, AMBULANCE_ID};
+        let mut room = crate::world_sessions::WorldRuntime::new(9, "road_precision").unwrap();
+        for id in ["a", "b"] {
+            let (tx, _rx) = crate::outbox::channel();
+            let (frames, _fr) = watch::channel(None);
+            let (_, input) = watch::channel(None);
+            room.join(id, tx, frames, input, None, 10);
+            if id == "b" {
+                let config = crate::vehicle_setup::staging_fleet_config(AMBULANCE_ID).unwrap();
+                let body = room.physics.spawn_vehicle_with_config(id.into(), AMBULANCE_ID, "red", config).unwrap();
+                room.attach_spawned_vehicle(id, AMBULANCE_ID, body);
+            } else {
+                room.spawn(id, "brz").unwrap();
+            }
+        }
+        assert!(room.emergency_mode("a", 9, Mode::Wail).is_err());
+        assert!(crate::vehicle_setup::config_for_vehicle(AMBULANCE_ID).is_none());
+        room.game.tick = 60;
+        assert!(room.emergency_mode("b", 8, Mode::Wail).is_err());
+        assert!(room.emergency_mode("missing", 9, Mode::Wail).is_err());
+        room.emergency_mode("b", 9, Mode::Wail).unwrap();
+        room.game.tick = 72;
+        room.emergency_mode("b", 9, Mode::Wail).unwrap();
+        {
+            let mut snap = room.game.build_snapshot(&room.physics);
+            let expected = json!({"mode":"wail","changed_at_tick":60});
+            let legacy = serde_json::to_value(&snap).unwrap();
+            assert!(legacy["entities"][0].get("emergency").is_none());
+            assert_eq!(legacy["entities"][1]["emergency"], expected);
+            let compact = |s:&PhysicsSnapshot<'_>| serde_json::from_str::<serde_json::Value>(&crate::snapshot_wire::encode(9,s)).unwrap();
+            assert_eq!(compact(&snap)["data"][6]["emergency_signals"], json!([[1,expected]]));
+            snap.entities.remove(0);
+            assert_eq!(compact(&snap)["data"][6]["emergency_signals"], json!([[0,expected]]));
+            snap.entities.clear();
+            assert!(compact(&snap)["data"][6].get("emergency_signals").is_none());
+        }
+        room.emergency_mode("b", 9, Mode::Yelp).unwrap();
+        assert_eq!(room.game.entities["b"].emergency.unwrap().changed_at_tick,72);
+        room.physics.vehicles.get_mut("b").unwrap().yard_custody=true;
+        assert!(room.emergency_mode("b",9,Mode::Lights).is_err());
+        room.tick(0.);
+        assert_eq!(room.game.entities["b"].emergency.unwrap().mode, Mode::Off);
+        room.physics.vehicles.get_mut("b").unwrap().yard_custody=false;
+        room.emergency_mode("b",9,Mode::Lights).unwrap();
+        room.game.set_vehicle_id("b", "brz");
+        assert!(room.game.entities["b"].emergency.is_none());
+        assert!(room.emergency_mode("b",9,Mode::Wail).is_err());
+    }
 
     #[test]
     fn work_pose_is_optional_and_uses_visible_rows_in_both_encodings() {

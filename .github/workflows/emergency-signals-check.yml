@@ -4,6 +4,23 @@ on:
     paths:
       - 'frontend/src/vehicles/emergency/**'
       - 'frontend/tests/emergency-siren.test.mjs'
+      - 'frontend/tests/emergency-lenses.test.mjs'
+      - 'frontend/tests/emergency-world.test.mjs'
+      - 'frontend/tests/compact-snapshot.test.mjs'
+      - 'frontend/src/net/compactSnapshot.ts'
+      - 'frontend/src/net/rustSocket.ts'
+      - 'frontend/src/audio/vehicleAudioMixer.ts'
+      - 'avenlab-server/src/emergency_vehicle.rs'
+      - 'avenlab-server/src/state.rs'
+      - 'avenlab-server/src/world_sessions.rs'
+      - 'avenlab-server/src/snapshot_wire.rs'
+      - 'avenlab-server/src/net.rs'
+      - 'frontend/tests/workshop-roles.test.mjs'
+      - 'frontend/tests/workshop-search.test.mjs'
+      - 'frontend/src/game/preview/GarageFleetPreview.tsx'
+      - 'frontend/src/game/alpha/vehicleDirectory.ts'
+      - 'frontend/src/game/heroes/workshopGroups.ts'
+      - 'scripts/assets/*emergency-lenses.py'
       - 'frontend/scripts/staging-silverado-emergency-audio.json'
       - '.github/workflows/emergency-signals-check.yml'
 permissions:
@@ -19,4 +36,36 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test frontend/tests/emergency-siren.test.mjs
+      - run: python3 scripts/assets/test-prepare-emergency-lenses.py
+      - run: node --test frontend/tests/emergency-siren.test.mjs frontend/tests/emergency-lenses.test.mjs frontend/tests/workshop-roles.test.mjs frontend/tests/workshop-search.test.mjs frontend/tests/emergency-world.test.mjs frontend/tests/compact-snapshot.test.mjs
+      - run: node frontend/scripts/vehicle-menu-flow.mjs
+
+  native-emergency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Identify Rust compiler
+        id: rust
+        run: echo "id=$(rustc -vV | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            avenlab-server/target/debug/deps
+            avenlab-server/target/debug/build
+            avenlab-server/target/debug/.fingerprint
+            !avenlab-server/target/debug/build/avenlab-server*
+            !avenlab-server/target/debug/deps/*avenlab*
+            !avenlab-server/target/debug/.fingerprint/avenlab-*
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-dev-opt2-checked-${{ steps.rust.outputs.id }}-${{ hashFiles('avenlab-server/Cargo.lock', 'avenlab-server/Cargo.toml') }}
+      - name: Exercise native room authority and wire formats
+        run: |
+          set -o pipefail
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server emergency_signals_are_authoritative_and_visible_row_scoped -- --nocapture | tee /tmp/emergency-results.txt
+          grep -F '1 passed; 0 failed' /tmp/emergency-results.txt

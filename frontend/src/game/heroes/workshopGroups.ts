@@ -1,4 +1,5 @@
 import { isElectraGlide, touringElectra } from "../../vehicles/electraFleet.ts";
+import { AMBULANCE_ID } from "../../vehicles/emergency/emergencyLenses.ts";
 import { buildLabel, fleetFamilyLabel, groupFleet } from "../../vehicles/fleetFamilies.ts";
 import { roadMetadata, workshopMetadata } from "../../vehicles/stagingTestVehicles.ts";
 import { ACCESS_LABELS, filterVehicles, indexTerms, type CatalogFilters, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory.ts";
@@ -48,6 +49,7 @@ const road: Record<string, [make: string, ...collections: string[]]> = {
   "review-tacoma-single-cab": ["Toyota", "Weekend trips"],
   "review-tacoma-baja": ["Toyota", "Off-road"],
   "review-tacoma-baja-sprint": ["Toyota", "Off-road"],
+  [AMBULANCE_ID]: ["Avensky", "Emergency response", "City services"],
   enforcer: ["Marussia", "Emergency response"],
   interceptor: ["Other", "Emergency response"],
   "stage-nissan-gt-r-black-edition": ["Nissan", "Emergency response"],
