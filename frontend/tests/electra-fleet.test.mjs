@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Bone, Group } from "three";
-import { cityElectra, sheriffElectra, electraReleaseReady, electraRiders } from "../src/vehicles/electraFleet.ts";
+import { cityElectra, sheriffElectra, touringElectra, electraReleaseReady, touringElectraReady, electraRiders } from "../src/vehicles/electraFleet.ts";
 import { occupiesElectra } from "../src/vehicles/electraSeat.ts";
 import { bindElectraRider } from "../src/vehicles/tools/electraRider.ts";
 import { electraGlides, stagingTestVehicle, stagingTestVehicles } from "../src/vehicles/stagingTestVehicles.ts";
@@ -16,7 +16,12 @@ test("private release requires both liveries and both riders; editor inventory s
   const paths = pins.map(pin => pin.url);
   assert.deepEqual(paths.toSorted(), [...electraGlides.map(bike => bike.url), ...Object.values(electraRiders)].toSorted());
   assert.ok(electraReleaseReady(url => paths.includes(url)));
-  for (const omit of paths) assert.ok(!electraReleaseReady(url => url !== omit));
+  assert.ok(touringElectraReady(url => paths.includes(url)));
+  const touringPath = stagingTestVehicle(touringElectra).url;
+  for (const omit of paths) {
+    assert.equal(electraReleaseReady(url => url !== omit), omit === touringPath);
+    assert.equal(touringElectraReady(url => url !== omit), omit !== touringPath && !Object.values(electraRiders).includes(omit));
+  }
   for (const bike of electraGlides) {
     assert.equal(stagingTestVehicle(bike.id), bike);
     assert.ok(!stagingTestVehicles.includes(bike));
@@ -24,13 +29,17 @@ test("private release requires both liveries and both riders; editor inventory s
 });
 
 test("Law lists one police motorcycle family and a search selects the exact build", () => {
-  const bikes = vehicleDirectory([], electraGlides, new Set([cityElectra, sheriffElectra]));
+  const bikes = vehicleDirectory([], electraGlides, new Set([cityElectra, sheriffElectra, touringElectra]));
   const search = query => workshopResults(bikes, "law", { query, mode:"Class", group:"", access:"trial" }).results.map(item => item.id);
   assert.deepEqual(search("Harley police motorcycle"), [sheriffElectra]);
   assert.deepEqual(search("city police"), [cityElectra]);
   assert.deepEqual(search("sheriff"), [sheriffElectra]);
   assert.equal(buildLabel(sheriffElectra), "Sheriff");
   assert.equal(buildLabel(cityElectra), "City Police");
+  assert.deepEqual(search("touring"), []);
+  const road = workshopResults(bikes, "cars", {query:"Electra",mode:"Class",group:"Motorcycles",access:"trial"}).results;
+  assert.deepEqual(road.map(item=>item.id), [touringElectra]);
+  assert.equal(road[0].group, "Motorcycles");
 });
 
 test("snapshots distinguish local and remote riders, parked bikes and occupied transit seats", () => {

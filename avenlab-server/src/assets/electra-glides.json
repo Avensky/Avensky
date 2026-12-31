@@ -40,5 +40,26 @@
     "wheelRadius": 0.336525,
     "wheels": [],
     "fleetGroup": "police"
+  },
+  {
+    "id": "review-electra-glide-touring",
+    "label": "Electra Glide Touring",
+    "url": "/models/staging-driving/electra-glide-touring.glb",
+    "mass": 460,
+    "maxSpeed": 46,
+    "dimensions": [
+      1.09612,
+      1.526856,
+      2.581046
+    ],
+    "originY": 0.837768,
+    "clearance": 0.14868,
+    "frontAxle": 0.853397,
+    "rearAxle": -0.853811,
+    "frontTrack": 0.034,
+    "rearTrack": 0.034,
+    "wheelRadius": 0.336525,
+    "wheels": [],
+    "fleetGroup": "car"
   }
 ]

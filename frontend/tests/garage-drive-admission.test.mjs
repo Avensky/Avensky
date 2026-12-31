@@ -1,5 +1,5 @@
 import electraPins from "../scripts/staging-electra-glide.json" with { type: "json" };
-import { sheriffElectra, cityElectra } from "../src/vehicles/electraFleet.ts";
+import { sheriffElectra, cityElectra, touringElectra } from "../src/vehicles/electraFleet.ts";
 import assert from "node:assert/strict";
 import { on } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -137,7 +137,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     assert.equal(garageTrialWorld(view,"stage-tatra-815"),undefined, "regional garage cannot switch the player to a separate marina");
     await assert.rejects(launchGarageFleet("stage-tatra-815",()=>true),/unavailable/);
     assert.equal(garageTrialWorld({...view,regional_world_id:null},"stage-tatra-815"),marina);
-    for (const motorcycle of [sheriffElectra, cityElectra]) {
+    for (const motorcycle of [sheriffElectra, cityElectra, touringElectra]) {
       assert.equal(garageTrialWorld(view,motorcycle),main);
       assert.equal(garageTrialWorld({...view,regional_world_id:null},motorcycle),undefined);
       assert.equal(garageTrialWorld({...view,main_world_id:29},motorcycle),undefined);
@@ -172,7 +172,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       await assert.rejects(launchGarageFleet(baja,()=>true),/WebGL/);
       assert.equal(socket.sent.length,0);
     } finally { delete globalThis.location; }
-    for (const vehicle of ["stage-city-bus",pickup,baja,sheriffElectra,cityElectra,"stage-medium-truck"]) {
+    for (const vehicle of ["stage-city-bus",pickup,baja,sheriffElectra,cityElectra,touringElectra,"stage-medium-truck"]) {
       worldState.setState({map:null});
       network.setState({room_id:marina.id});
       const launch = launchGarageFleet(vehicle,()=>true);
@@ -213,7 +213,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       assert.equal(finish.entered,false);
       reply(finish,{});
     }
-    assert.deepEqual(warmed.splice(0),Array(9).fill(main.map));
+    assert.deepEqual(warmed.splice(0),Array(10).fill(main.map));
     worldState.setState({map:null});
   });
 

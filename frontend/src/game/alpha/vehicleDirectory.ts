@@ -1,4 +1,4 @@
-import { cityElectra, sheriffElectra } from "../../vehicles/electraFleet.ts";
+import { cityElectra, sheriffElectra, touringElectra } from "../../vehicles/electraFleet.ts";
 import type { HEROES } from "../../store/alpha/alphaStore";
 import { roadMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
 
@@ -36,6 +36,7 @@ const models: Record<string, [Category, ...Description]> = {
 };
 
 const fleet: Record<string, Description> = {
+  [touringElectra]: ["Motorcycles", "Touring motorcycle", undefined, "Harley Davidson civilian base touring cruiser bike"],
   [sheriffElectra]: ["Patrol", "Police motorcycle", undefined, "Harley Davidson FLHTP highway patrol bike sheriff"],
   [cityElectra]: ["Patrol", "Police motorcycle", undefined, "Harley Davidson FLHTP city police bike"],
   "stage-supra-1998": ["Sports cars", "Sports coupe", "1998 Toyota Supra"],

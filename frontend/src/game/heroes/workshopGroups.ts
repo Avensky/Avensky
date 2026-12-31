@@ -1,4 +1,4 @@
-import { isElectraGlide } from "../../vehicles/electraFleet.ts";
+import { isElectraGlide, touringElectra } from "../../vehicles/electraFleet.ts";
 import { buildLabel, fleetFamilyLabel, groupFleet } from "../../vehicles/fleetFamilies.ts";
 import { roadMetadata, workshopMetadata } from "../../vehicles/stagingTestVehicles.ts";
 import { ACCESS_LABELS, filterVehicles, indexTerms, type CatalogFilters, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory.ts";
@@ -134,7 +134,7 @@ function tags(item: VehicleEntry, mode: GroupMode): string[] {
   }
   if (isElectraGlide(item.id)) {
     if (mode === "Make") return ["Harley-Davidson"];
-    if (mode === "Collection") return ["Emergency response"];
+    if (mode === "Collection") return item.id === touringElectra ? ["Weekend trips", "Touring"] : ["Emergency response"];
   }
   if(item.id.startsWith("review-")){
     if(mode==="Make")return [roadMetadata.get(item.id)?.make ?? item.name.split(" ")[0]];

@@ -1,6 +1,6 @@
 import { DoubleSide, MathUtils, Mesh, MeshBasicMaterial, Vector3, type Object3D } from "three";
 
-import { isElectraGlide } from "../electraFleet.ts";
+import { isElectraGlide, isPoliceElectra } from "../electraFleet.ts";
 export { isElectraGlide } from "../electraFleet.ts";
 
 type Hub = { y: number; z: number };
@@ -99,7 +99,7 @@ export function bindElectraGlide(root: Object3D, id: string) {
 // Parent the overlay to each authored lens so front strobes follow STEER.
 // Geometry is shared with the cached GLB. Only the overlay material is ours.
 export function mountElectraLights(root: Object3D, id: string) {
-  if (!isElectraGlide(id)) return;
+  if (!isPoliceElectra(id)) return;
   const panes: Mesh<Mesh["geometry"], MeshBasicMaterial>[] = [];
   for (const end of ["FRONT", "REAR"]) {
     for (const color of ["RED", "BLUE"]) {
