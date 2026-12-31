@@ -1,3 +1,6 @@
+import { preparePointedBriefSkin } from "./fittedWardrobe/briefSkin";
+import { shareSwimwearAtlas } from "./fittedWardrobe/swimwearAtlas";
+import { fitSwimWrap } from "./fittedWardrobe/swimSkirt";
 import { prepareTennisFabric } from "./fittedWardrobe/tennisFabric";
 import { prepareLacedTrouserCoverage, waistLacingSkinVertices, type LacedTrouser } from "./lacedTrouserCoverage";
 import { fitFrontLacing, fitRibbonFlares } from "./trouserFit";
@@ -516,9 +519,11 @@ export function prepareWardrobeGarments(
   const group = new Group();
   group.name = "fitting-room-garments";
   const materials = new Map<ClothingPiece, { base: Color; color: Color; accent: boolean; tennisDye?: { value: number } }[]>();
+  const swimwearAtlases = new Map<string, MeshStandardMaterial>();
   const utilityBeltLeather: { itemId: string; base: Color; color: Color }[] = [];
   const ownedMaterials = new Set<Material>();
   const fittedGarments: BufferGeometry[] = [];
+  const fittedUnderwear: Partial<Record<"bra" | "briefs", Group>> = {};
   const tallSocks: SkinnedMesh[] = [];
   let villageBonnet: ReturnType<typeof prepareVillageBonnet>;
   let disposeVillageShoes: ReturnType<typeof prepareVillageShoes>;
@@ -578,6 +583,7 @@ export function prepareWardrobeGarments(
       if (lining) mesh.userData.wardrobeRole = "shorts";
       const cloneMaterial = (source: Material) => {
         const material = source.clone();
+        shareSwimwearAtlas(swimwearAtlases, item.pbrAtlasSha256, material);
         const channel = tintChannel(source, mesh);
         if (isTailoredDress && !lining) restoreDressMaterial(material, item.id, channel, mesh.geometry.hasAttribute("uv"));
         if (item.id === "skirt-02" && channel === "fabric" && !lining && material instanceof MeshStandardMaterial && !material.map) {
@@ -590,7 +596,8 @@ export function prepareWardrobeGarments(
           else if (channel === "fabric") fabricColor ??= base;
           if (dyeableBelt && channel !== "hardware" && /^(?:Belt|Bag)_FRONT_/.test(source.name)) {
             utilityBeltLeather.push({ itemId: item.id, base, color: material.color });
-          } else if ((!isHoodedGown || lining) && !(isTailoredDress && (channel === "hardware" || /(?:belt|bag)/i.test(source.name)))) {
+          } else if (!(item.dye && (channel === "hardware" || channel === "fixed"))
+            && (!isHoodedGown || lining) && !(isTailoredDress && (channel === "hardware" || /(?:belt|bag)/i.test(source.name)))) {
             let palette = materials.get(item.piece);
             if (!palette) materials.set(item.piece, palette = []);
             const tennisDye = item.id === "local-tennis-dress" && material instanceof MeshStandardMaterial
@@ -806,6 +813,7 @@ export function prepareWardrobeGarments(
     if (fabricColor) for (const color of liningColors) color.copy(fabricColor);
     if (courtDress || item.id === "pants-04") matchGarmentPanelDyes(garment, fittedGarments);
     group.add(garment);
+    if (item.slot === "bra" || item.slot === "briefs") fittedUnderwear[item.slot] = garment;
     for (const piece of wardrobeReplacedPieces(item)) replacements.add(piece);
     upperGarment ||= item.slot === "top" || item.slot === "dress";
     pants ||= item.slot === "pants";
@@ -813,6 +821,8 @@ export function prepareWardrobeGarments(
     hasDress ||= item.slot === "dress";
     skirtNeedsBriefs ||= skirtUsesUnderwear(item.id);
   }
+  const swimWrap = group.getObjectByName("wardrobe-vesper-swim-03-skirt");
+  if (swimWrap && fittedUnderwear.briefs) fittedGarments.push(...fitSwimWrap(swimWrap, fittedUnderwear.briefs));
   let villageTuckedWaist: ReturnType<typeof prepareLacedBodiceVillageWaist> | undefined;
   if (shortSkirtSurfaces.length) corset?.fitSkirt?.(shortSkirtSurfaces);
   else if (fitVillageWaist && corset?.fitSkirt) {
@@ -932,7 +942,13 @@ export function prepareWardrobeGarments(
   const tennisDress = hasDress && group.getObjectByName("wardrobe-local-tennis-dress");
   const briefs = !restored.linedBellGown && !restored.fittedGownSkirt && (tennisDress ? "under-tennis-dress" : hasDress ? "under-dress"
     : skirtNeedsBriefs ? "under-skirt" : exposesBottom && !bottom && "standalone");
-  const underwear = body && (bra || briefs) ? prepareWardrobeUnderwear(body, { bra, briefs }) : undefined;
+  // A fitted panel and its procedural fallback must never draw on the same skin.
+  const stockBra = bra && !fittedUnderwear.bra;
+  const stockBriefs = fittedUnderwear.briefs ? false : briefs;
+  const underwear = body && (stockBra || stockBriefs) ? prepareWardrobeUnderwear(body, { bra: stockBra, briefs: stockBriefs }) : undefined;
+  if (fittedUnderwear.briefs) fittedUnderwear.briefs.visible = Boolean(body && (briefs || (skirt && !pants)));
+  const restoreBriefSkin = fittedUnderwear.briefs?.visible
+    ? preparePointedBriefSkin(original.material, fittedUnderwear.briefs.name) : undefined;
   const braShapes = new Map<Group, { surfaces: MeshBVH[]; covers: TriangleCoverage }>();
   function underwearSurfaces(piece?: Group) {
     const surfaces: MeshBVH[] = [];
@@ -992,7 +1008,9 @@ export function prepareWardrobeGarments(
       if (collarBraid?.visible && !restoreBraid) restoreBraid = fitVillageBraidOverCollar(collarBraid);
       const corsetWaist = look.corset?.waist ?? look.wardrobe?.waist ?? "tucked";
       const waist = `${corset ? corsetWaist : look.wardrobe?.waist ?? "original"}:${look.overEase}`;
-      const showBra = Boolean(underwear?.bra) && (look.bra ?? (restored.upper && !corset));
+      const braEnabled = look.bra ?? (restored.upper && !corset);
+      if (fittedUnderwear.bra) fittedUnderwear.bra.visible = Boolean(body && bra && braEnabled);
+      const showBra = Boolean(underwear?.bra) && braEnabled;
       const braStyle = showBra ? look.appearance.bra_style ?? "classic" : undefined;
       const activeBra = underwear?.setBraStyle(braStyle);
       const briefsStyle = underwear?.setBriefsStyle(look.appearance.briefs_style ?? "briefs");
@@ -1085,6 +1103,7 @@ export function prepareWardrobeGarments(
       group.removeFromParent();
       if (coveredBelt) coveredBelt.visible = Boolean(beltWasVisible);
       underwear?.dispose();
+      restoreBriefSkin?.();
       body?.geometry.dispose();
       villageBonnet?.dispose();
       restoreBraid?.();

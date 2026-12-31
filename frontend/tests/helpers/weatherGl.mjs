@@ -98,9 +98,10 @@ export async function checkWeatherGl(data, check) {
         if (error) throw Error('WebGL error ' + error);
         return pixels;
       }
-      const report = (${check})({ gl, program, render }, ${JSON.stringify(data).replaceAll('<', '\\u003c')});
-      document.body.textContent = 'weather=' + encodeURIComponent(JSON.stringify(report));
-      console.log('AVENSKY_WEATHER_RESULT=' + encodeURIComponent(JSON.stringify(report)) + ';');
+      Promise.resolve((${check})({ gl, program, render }, ${JSON.stringify(data).replaceAll('<', '\\u003c')})).then(report => {
+        document.body.textContent = 'weather=' + encodeURIComponent(JSON.stringify(report));
+        console.log('AVENSKY_WEATHER_RESULT=' + encodeURIComponent(JSON.stringify(report)) + ';');
+      }, error => console.error('AVENSKY_WEATHER_ERROR=' + (error?.stack || error)));
     </script>`);
     const report = await captureReport(['--headless', '--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader',
       '--enable-unsafe-swiftshader', '--enable-logging=stderr', '--no-first-run', '--user-data-dir=' + dir, pathToFileURL(file).href]);

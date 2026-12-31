@@ -4,6 +4,7 @@ import type { PhysicsEntitySnapshot } from "../../store/session/networkStore";
 import type { RosterEntity } from "../rosterSelector";
 import { createDriverBatch, createDriverPalette, updateDriverPalette } from "./driverBatch.ts";
 import { driverCabin } from "./driverCabin.ts";
+import { passengerAppearance, passengerCabin, type PassengerCar, type PlayerPassenger } from "./rideSharePassengers.ts";
 import { driverVisible } from "./driverVisibility.ts";
 import { createVehicleViewFrames, type VehicleViewFrame } from "./vehicleViewFrames.ts";
 
@@ -18,9 +19,35 @@ type Sources = {
 export function createDriverFleet(cars: readonly RosterEntity[], sources: Sources) {
   const rows = cars.flatMap(car => {
     const cabin = driverCabin(car.vehicle_id);
-    return cabin ? [{ car: { ...car, vehicle_id: cabin.model }, cabin, palette: createDriverPalette(), visible: false }] : [];
+    return cabin ? [{ car: { ...car, vehicle_id: cabin.model }, cabin }] : [];
   });
-  const batch = createDriverBatch(rows.length);
+  return createOccupantFleet(rows, sources, "driver");
+}
+
+export function createPassengerFleet(cars: readonly RosterEntity[], parties: readonly PassengerCar[], sources: Sources,
+  players: readonly PlayerPassenger[] = []) {
+  const roster = new Map(cars.map(car => [car.id, car]));
+  const occupied = new Set(players.map(p => p.driver + ":" + p.seat));
+  const rows: Occupant[] = parties.flatMap(({ player, seats }) => {
+    const car = roster.get(player);
+    if (!car) return [];
+    return seats.flatMap(seat => {
+      if (occupied.has(player + ":" + seat)) return [];
+      const cabin = passengerCabin(car.vehicle_id, seat);
+      return cabin ? [{ car: { ...car, vehicle_id: cabin.model }, cabin, appearance: passengerAppearance(player, seat) }] : [];
+    });
+  });
+  for (const { driver, seat, rider } of players) {
+    const car = roster.get(driver), cabin = car && passengerCabin(car.vehicle_id, seat);
+    if (car && cabin) rows.push({ car: { ...car, vehicle_id: cabin.model }, cabin, occupantId: rider });
+  }
+  return createOccupantFleet(rows, sources, "passenger");
+}
+
+type Occupant = { car: RosterEntity; cabin: NonNullable<ReturnType<typeof driverCabin>>; appearance?: DriverAppearance; occupantId?: string };
+function createOccupantFleet(occupants: Occupant[], sources: Sources, poseKind: "driver" | "passenger") {
+  const rows = occupants.map(row => ({ ...row, palette: createDriverPalette(), visible: false }));
+  const batch = createDriverBatch(rows.length, poseKind);
   const body = new Object3D(), offset = new Vector3(), matrix = new Matrix4();
   const sphere = new Sphere(), point = new Vector3(), prepareViews = createVehicleViewFrames();
   let views: readonly VehicleViewFrame[] = [];
@@ -36,7 +63,7 @@ export function createDriverFleet(cars: readonly RosterEntity[], sources: Source
       }
       batch.begin();
       for (const row of rows) {
-        const appearance = sources.appearance(row.car.id);
+        const appearance = row.appearance ?? sources.appearance(row.occupantId ?? row.car.id);
         if (!appearance) { row.visible = false; continue; }
         // Culled occupants need no interpolation/matrix work between polls.
         if (!checkVisibility && !row.visible) continue;

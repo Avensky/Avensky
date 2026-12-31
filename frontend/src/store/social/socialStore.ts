@@ -1,14 +1,17 @@
+import { receiveGearProfile } from "../../net/garageGearSync.ts";
+import { setGarageCopyContext } from "../../net/garageCopyContext.ts";
 import type { CharacterVoiceId, VoicePace } from "../../game/dialogue/characterVoices";
 import type { AlphaView, Progression, GameMode } from "../alpha/alphaStore";
 import type { VehicleDriver } from "../../game/characters/driverRoster";
 import type { CharacterChoice } from "../../game/characters/characterCatalog";
 import { create } from "zustand";
-import { formatCharacterName } from "../../game/characters/characterName";
+import { formatCharacterName } from "../../game/characters/characterName.ts";
 import type { SessionEndReason } from "../../net/stagingAccount";
 
 export type EntryIssue = { kind: "other-tab" | SessionEndReason } | { kind: "server"; message: string };
 
 export type SocialPerson = {
+  title?: string | null;
   id: string;
   name: string;
   online: boolean;
@@ -23,6 +26,13 @@ export type SocialGroup = {
   invited: SocialPerson[];
 };
 export type SocialWorld = {
+  staging_marina?: boolean;
+  team_race?: boolean;
+  regional_flight?: boolean;
+  regional_work_fleet?: boolean;
+  regional_garage_fleet?: boolean;
+  regional_ems_trial?: boolean;
+  regional_baja_trial?: boolean;
   can_edit?: boolean;
   walkable?: boolean;
   mode_approved?: boolean;
@@ -59,15 +69,20 @@ export type WorldInvitation = {
 export type CharacterSlot = { id: string; name: string; style: string; level: number; voice_profile?: CharacterVoiceId | null; voice_pace?: VoicePace; appearance?: CharacterChoice | null };
 export type PlayerProfile = {
   id: string; name: string; account_display_name?: string; progression?: Progression;
+  daily_jobs?: import("../../game/hub/careerJobsModel").DailyJobs;
   active_character_id?: string | null; characters?: CharacterSlot[];
 };
 
 export type SocialView = {
+  /** Optional authoritative checkpoint; older servers omit this field. */
+  world_resume?: import("../../game/preview/worldGarageResume").WorldResumeCheckpoint | null;
   radio_ratings?: import("../radio/rotation").Ratings;
   relationships?: import("../../game/social/harborRelationships").HarborBook | null;
+  regional_world_id?: number | null;
   garage_world_id?: number | null;
   main_world_id?: number | null;
   roster?: VehicleDriver[];
+  full_garage?: boolean;
   permissions?: { game_master: boolean; edit_characters: boolean; edit_main_world: boolean };
   profile: PlayerProfile;
   alpha?: AlphaView;
@@ -223,6 +238,10 @@ export const useSocialStore = create<{
     const current = profile.progression;
     if (hasCosmeticsRevision(cosmetics) && (current.cosmetics_revision ?? -1) >= cosmetics.cosmetics_revision) return state;
     const progression = hasCosmeticsRevision(cosmetics) ? { ...current, ...cosmeticsFrom(cosmetics) } : fallback(current);
+    // A haircut receipt confirms both the appearance and the career balance.
+    // Keep the wallet out of cached, device-local cosmetics.
+    if (hasCosmeticsRevision(cosmetics) && "cash" in cosmetics && typeof cosmetics.cash === "number" &&
+        Number.isSafeInteger(cosmetics.cash) && cosmetics.cash >= 0) progression.cash = cosmetics.cash;
     return { view: { ...view, profile: { ...profile, progression } }, cachedCosmetics: cosmeticsFrom(progression) };
   }),
   receive: (value) => {
@@ -337,8 +356,16 @@ export const useSocialStore = create<{
           profile = currentProfile;
         } else {
           profile = { ...profile, characters: olderRoster ? currentProfile.characters : profile.characters,
-            progression: { ...incoming, ...cosmeticsFrom(current) } };
+            progression: { ...incoming, ...cosmeticsFrom(current),
+              ...(olderRoster && current.cash !== undefined ? { cash: current.cash } : {}) } };
         }
+      }
+      // A receipt can beat an older social snapshot. Keep its inventory
+      // and balance together, but never copy them between characters.
+      if (current && profile.progression && currentProfile?.active_character_id === profile.active_character_id
+          && (current.garage_revision ?? -1) > (profile.progression.garage_revision ?? -1)) {
+        profile = { ...profile, progression: { ...profile.progression, garage_revision: current.garage_revision,
+          garage_vehicles: current.garage_vehicles, garage_collection: current.garage_collection, garage_suspension: current.garage_suspension, cash: current.cash } };
       }
       const old = state.view?.relationships;
       const next = view.relationships;
@@ -350,3 +377,16 @@ export const useSocialStore = create<{
     });
   },
 }));
+
+// Change the tuning namespace before React mounts the selected car. During a
+// reconnect the same owner's last confirmed car stays in use.
+useSocialStore.subscribe((state,previous)=>{
+  const profile=state.view?.profile;
+  if (profile && profile !== previous.view?.profile)
+    setGarageCopyContext(profile.id,profile.active_character_id ?? null,profile.progression?.garage_collection?.active ?? {},
+      profile.progression?.garage_collection?.fitted);
+  else if (!profile && (!state.profileOwner || state.profileOwner !== previous.profileOwner))
+    setGarageCopyContext(null,null,{});
+  if (profile !== previous.view?.profile || state.registeredProfile !== previous.registeredProfile)
+    receiveGearProfile(state.registeredProfile ? profile : undefined);
+});

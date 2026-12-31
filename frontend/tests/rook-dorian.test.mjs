@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Bone, Box3, BufferGeometry, Float32BufferAttribute, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, Texture, Uint16BufferAttribute, Vector3 } from "three";
+import { Bone, Box3, BufferGeometry, Float32BufferAttribute, Group, MeshStandardMaterial, ShaderLib, Skeleton, SkinnedMesh, Texture, Uint16BufferAttribute, Vector3 } from "three";
 import { createServer } from "vite";
 import { JSDOM } from "jsdom";
 import { act, createElement as h } from "react";
@@ -11,7 +11,7 @@ let vite, native, catalog, pieces, previews, portraits, visual, face;
 test.before(async () => {
   vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false },
     optimizeDeps: { noDiscovery: true, include: [] }, appType: "custom", logLevel: "error",
-    define: { __ROOK_DORIAN_ENABLED__: "true", __ROOK_MODEL_URL__: JSON.stringify(preferred),
+    define: { __ROOK_DORIAN_ENABLED__: "true", __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(["dorian-original-06"]), __ROOK_MODEL_URL__: JSON.stringify(preferred),
       __ROOK_PORTRAIT_URL__: JSON.stringify(preferred), __CHARACTER_MODEL_FALLBACKS__: JSON.stringify({ [preferred]: fallback }),
       __STAGING_ASSET_RELEASE__: "null" } });
   native = await vite.ssrLoadModule("/src/game/characters/rookDorian.ts");
@@ -179,7 +179,7 @@ test("partial saved top dyes agree across native materials, controls and legacy 
   source.dispose(); material.dispose();
 });
 
-test("native iris pigment uses the bind surface instead of morph-expanded culling bounds", () => {
+test("native pigment follows the texture iris under morphs, independent of socket and culling bounds", () => {
   const root = actor(), eye = root.getObjectByName("iris");
   root.userData.rookFaceFit = { x: .028, y: 1.6685, z: .1323, radius: .0066, lip: 1.607 };
   eye.geometry.setAttribute("position", new Float32BufferAttribute([
@@ -192,14 +192,31 @@ test("native iris pigment uses the bind surface instead of morph-expanded cullin
   const apply = native.prepareRookIrisColors(root);
   const shader = { uniforms: {}, vertexShader: "#include <begin_vertex>", fragmentShader: "#include <map_fragment>" };
   eye.material.onBeforeCompile(shader);
-  const cutoff = Number(shader.fragmentShader.match(/step\(([\d.]+), vRookEyeBind\.z\)/)[1]);
-  assert(cutoff < .1323 && cutoff > .1066, "mask admits the front iris and excludes the back of the eye");
+  assert.match(shader.fragmentShader, /vMapUv - vec2\(0.5\)/);
+  assert.match(shader.fragmentShader, /irisTintCoverage\(radial\)/);
+  assert.doesNotMatch(shader.fragmentShader, /vRookEyeBind\.[yz]/, "neither the bulb bounds nor the socket position drives the pigment mask");
   assert(eye.geometry.boundingBox.equals(bounds), "shared geometry keeps its conservative morph bounds");
   apply(catalog.characterLook(rookChoice({ eye_color: "blue" })));
   assert.equal(shader.uniforms.rookIrisStrength.value, 1);
   assert.equal(shader.uniforms.rookIrisColor.value.getHexString(), "4c8db8");
   apply(catalog.characterLook(rookChoice({ eye_color: "original" })));
   assert.equal(shader.uniforms.rookIrisStrength.value, 0, "original restores authored iris pigment");
+});
+
+test("Rook's eye glow follows each final eyelid weight, including paused winks", () => {
+  const root = actor(), face = root.getObjectByName("face"), eye = root.getObjectByName("iris");
+  face.material.name = "Rook_SkinFace";
+  const apply = native.prepareRookIrisColors(root);
+  const shader = { uniforms: {}, vertexShader: "#include <begin_vertex>", fragmentShader: "#include <map_fragment>" };
+  eye.material.onBeforeCompile(shader);
+  apply(catalog.characterLook(rookChoice({ eye_effect: "soft-glow" })));
+  for (const [left, right] of [[1, 0], [0, 1], [1, 1], [0, 0]]) {
+    face.morphTargetInfluences[0] = left;
+    face.morphTargetInfluences[1] = right;
+    eye.material.onBeforeRender();
+    assert.deepEqual(shader.uniforms.eyeOpen.value.toArray(), [1 - left, 1 - right]);
+  }
+  apply.dispose();
 });
 
 test("gameplay retains the previous actor until a complete replacement or fallback is ready", () => {
@@ -224,6 +241,31 @@ test("gameplay retains the previous actor until a complete replacement or fallba
   const replacement = actor(), ready = resolve({ [preferred]: replacement });
   assert.strictEqual(ready.preview.scene, replacement);
   assert.equal(ready.unavailable, false);
+});
+
+test("a failed starter garment cannot strand the wardrobe on the outgoing character or legacy rig", () => {
+  const look = catalog.characterLook({ ...rookChoice(), outfit: "dorian-original-06" });
+  const outfitUrl = "/models/characters/male/wardrobe/dorian/dorian-original-06.v1.glb";
+  const outgoing = { look: catalog.characterLook(catalog.DEFAULT_CHARACTER), scene: new Group(), garments: [] };
+  const native = actor(), legacy = new Group();
+  const resolve = (sources, previous) => previews.resolveWardrobePreview({
+    preferredUrl: preferred, look, kind: "garage", villageKind: "garage", sources, previous,
+  });
+  const loading = resolve({ [preferred]: native }, outgoing);
+  assert.deepEqual(loading.pendingUrls, [outfitUrl]);
+  assert.equal(loading.preview, outgoing);
+  const recovered = resolve({ [preferred]: native, [outfitUrl]: null }, outgoing);
+  assert.equal(recovered.unavailable, true);
+  assert.equal(recovered.preview.scene, native);
+  assert.deepEqual(recovered.preview.garments, []);
+  const fallbackReady = resolve({ [preferred]: null, [fallback]: legacy }, outgoing);
+  assert.deepEqual(fallbackReady.pendingUrls, []);
+  assert.equal(fallbackReady.preview.scene, legacy);
+  assert.equal(fallbackReady.unavailable, true);
+  const nativeReady = resolve({ [preferred]: native, [outfitUrl]: null }, fallbackReady.preview);
+  assert.equal(nativeReady.preview.scene, native);
+  const previousFit = { look: catalog.characterLook(rookChoice()), scene: native, garments: [] };
+  assert.equal(resolve({ [preferred]: native, [outfitUrl]: null }, previousFit).preview, previousFit);
 });
 
 test("portraits fall back after both decode failure and an incomplete decoded replacement", async () => {
@@ -307,11 +349,12 @@ test("starter controls offer only their working dye channel and retire unavailab
     const tops = document.querySelector('[data-category="tops"]');
     if (tops) await act(async () => tops.click());
     assert.equal(document.querySelector(".dressing-catalog").hidden, false);
-    assert(document.body.textContent.includes("Starter shirt"));
+    assert(document.body.textContent.includes("Fitted shirt"));
     assert(!document.body.textContent.includes("Load wardrobe pack"));
     await act(async () => visual.commitRookVisual(false));
     assert.equal(document.querySelector(".dressing-catalog").hidden, true);
     assert(document.querySelector("[data-apparel-entry]"));
+    assert.match(document.body.textContent, /backup character model/);
     assert.deepEqual(changes, [], "fallback navigation never writes a new outfit");
   } finally {
     if (root) await act(async () => root.unmount());
@@ -354,9 +397,13 @@ test("stock single colors and Black reach the fitted locks, backing and native R
       const keys = new Set();
       for (const { material } of layers) {
         keys.add(material.customProgramCacheKey());
-        const shader = { uniforms: {}, fragmentShader: "#include <color_fragment>\n#include <lights_physical_fragment>" };
+        const shader = { ...ShaderLib.standard, uniforms: {} };
         material.onBeforeCompile(shader);
-        if (source) assert.match(material.customProgramCacheKey(), /-swept/);
+        if (source) {
+          assert.match(material.customProgramCacheKey(), /-swept/);
+          assert.match(shader.vertexShader, /cutPart = position.xy/);
+          assert.match(shader.fragmentShader, /abs\(cutPart.x\)/);
+        }
         if (material.name === "Under strands") {
           assert.doesNotMatch(shader.fragmentShader, /pigment \*= \.66/);
           assert.match(shader.fragmentShader, /float detail = 0\./, "the atlas patch cannot override the selected pigment");

@@ -118,7 +118,7 @@ def get_error_code(error):
     return "storage_request_failed"
 
 
-def verify_object(client, release):
+def verify_object(client, release, *, require_etag=False):
     result = {"status": "error", "found": None, "verified": False}
     body = None
     try:
@@ -172,6 +172,11 @@ def verify_object(client, release):
             raise VerificationError("invalid_glb_header")
         if digest.hexdigest() != release.sha256:
             raise VerificationError("object_sha256_mismatch")
+        if require_etag:
+            etag = response.get("ETag")
+            if not isinstance(etag, str) or re.fullmatch(r'"[a-fA-F0-9]{32}(?:-[1-9][0-9]*)?"', etag) is None:
+                raise VerificationError("invalid_object_etag")
+            result["etag"] = etag
         result.update(status="verified", verified=True)
     except VerificationError as error:
         result["errorCode"] = str(error)

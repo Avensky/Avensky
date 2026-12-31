@@ -1,0 +1,76 @@
+import { useRef, useState } from "react";
+import { useHubStore } from "../../game/hub/hubStore";
+import { useMotionView } from "../../store/session/networkViews";
+import { HUD_STALE_MS } from "../../store/telemetry/vehicleTelemetryStore";
+import type { DevelopmentPoint } from "./cityChart";
+import { stoppedForReturn } from "./roadReturn";
+import { stillSolo } from "./travelSession";
+import { footTravelReady, travelPins, type TravelSession } from "./testTravel";
+import "./mapTeleports.css";
+
+type Props = {
+  session: TravelSession;
+  centerX: number; centerZ: number; unit: number; width: number; height: number;
+  selected: string;
+  choose: (site: DevelopmentPoint) => void;
+  finish: (name: string) => void;
+  close: () => void;
+};
+
+export function MapTeleports({session,centerX,centerZ,unit,width,height,selected,choose,finish,close}:Props) {
+  const [error,setError]=useState("");
+  const [moving,setMoving]=useState(false);
+  const busy=useRef(false);
+  const panel=useRef<HTMLDivElement>(null);
+  const {sites,world}=session.access;
+  const target=sites.find(s=>s.id===selected);
+  const parked=useMotionView(s=>stoppedForReturn(s,performance.now(),HUD_STALE_MS));
+  const standing=useHubStore(s=>s.pending===null && footTravelReady(s.actors[session.player]));
+  const stopped=parked && (!session.walking || standing);
+  function select(site:DevelopmentPoint) {
+    if(!busy.current) {setError("");choose(site);}
+  }
+  async function jump() {
+    if (!target || busy.current || !stopped || !stillSolo(session)) return;
+    busy.current=true;
+    setMoving(true);
+    setError("");
+    try {
+      const { requestSocial }=await import("../../net/socialClient");
+      if (!panel.current || !stillSolo(session)) return;
+      if (!stoppedForReturn(useMotionView.getState(),performance.now(),HUD_STALE_MS))
+        throw Error("Wait for a fresh reading at a complete stop.");
+      const result=await requestSocial("regional_teleport",{world_id:world,point:target.id,...(session.walking?{on_foot:true}:{})});
+      if (!panel.current || !stillSolo(session)) return;
+      if (result.teleported!==true || result.point!==target.id || (result.on_foot===true)!==session.walking) throw Error("The server did not confirm the move.");
+      finish(session.walking ? target.label+" · Vehicle stayed behind" : target.label);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Test travel unavailable.");
+    } finally {
+      busy.current=false;
+      setMoving(false);
+    }
+  }
+  const pins=travelPins(sites,selected,width,height,centerX,centerZ,unit);
+  return <div ref={panel} className="dev-travel" role="group" aria-label="Solo test travel" aria-busy={moving}>
+    {pins.map(({site,n,x,y,dx,dy})=>
+      <div key={site.id} className="dev-travel-pin" style={{left:x,top:y}}>
+        <span style={{width:Math.hypot(dx,dy), transform:"rotate("+Math.atan2(dy,dx)+"rad)"}}/>
+        <button type="button" style={{left:dx,top:dy}} disabled={moving} aria-label={"Select "+site.label}
+          aria-pressed={target===site} onClick={()=>select(site)}>{n}</button>
+      </div>)}
+    <div className="dev-travel-box">
+      <div><strong>Solo test travel</strong><button type="button" disabled={moving} aria-label="Close test travel" onClick={close}>×</button></div>
+      <label><span>{session.walking ? stopped ? "On foot · Leave your car parked and summon it on arrival" : "Stand still to travel on foot" :
+        stopped ? "Take your vehicle · Gas releases the brake" : "Stop your vehicle to travel"}</span>
+        <select disabled={moving} value={selected} aria-label="Test destination"
+          onChange={e=>{const next=sites.find(s=>s.id===e.target.value);if(next)select(next);}}>
+          {sites.map((s,i)=><option key={s.id} value={s.id}>{i+1} · {s.label}</option>)}
+        </select>
+      </label>
+      <button type="button" className="dev-travel-go" disabled={!target || !stopped || moving}
+        onClick={()=>void jump()}>{moving?"Moving…":session.walking?"Travel on foot":"Travel here"}</button>
+      {error && <span role="alert">{error}</span>}
+    </div>
+  </div>;
+}

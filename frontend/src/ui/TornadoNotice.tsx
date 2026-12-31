@@ -5,6 +5,7 @@ import { useMotionView, type MotionState } from "../store/session/networkViews";
 import { useWorldStore } from "../store/world/worldStore";
 import { vehicleSystems } from "../vehicles/vehicleSystems";
 import { tornadoCountdown, tornadoSite, type TornadoSite } from "../world/tornadoTrack";
+import { workNotice } from "../world/stormWorks";
 import "./tornadoNotice.css";
 
 // Only the integer countdown and its start/end transitions reach React.
@@ -14,12 +15,16 @@ function secondsToTouchdown(site: TornadoSite, { connected, snapshot, playerId }
   const driver = snapshotEntity(snapshot, playerId);
   if (!driver?.vehicle_id || driver.health?.defeated || vehicleSystems(driver.vehicle_id) !== "road") return null;
   const [x, y, z] = driver.position;
+  if (snapshot.storm_works) return workNotice(snapshot.storm_works, driver.position);
   return tornadoCountdown(site, vehiclePresentationSeconds(snapshot), x, y, z);
 }
 
 function NearbyNotice({ site }: { site: TornadoSite }) {
   const countdown = useMotionView(state => secondsToTouchdown(site, state));
   if (countdown === null) return null;
+  if (typeof countdown === "string") return <div className="tornado-notice" role="status">
+    <span><strong>Road crew</strong>{countdown}</span>
+  </div>;
   return <div className="tornado-notice" role="status">
     <svg aria-hidden="true" width="23" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       strokeWidth="2" strokeLinecap="round">

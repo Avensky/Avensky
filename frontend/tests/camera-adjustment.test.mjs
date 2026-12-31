@@ -152,6 +152,29 @@ test("camera adjustment owns an unsaved, identity-scoped draft using the live se
       assert.equal(stored(), before);
     });
 
+    await t.test("the live wheel follows draft, cancel and per-car saves without moving the eye", async () => {
+      const { resolveBrzWheelLift, driverCabinProfile } = await load("vehicles/cockpit/brzWheelPosition.ts");
+      const height = () => resolveBrzWheelLift("driver", .988);
+      const baseline = height();
+      begin();
+      const eye = eyeOf(session().draft);
+      api.changeCameraPlacement({ wheelHeight: 7 });
+      near(height(), baseline + .007, "raise the steering wheel and both hands");
+      assert.deepEqual(eyeOf(session().draft), eye);
+      api.cancelCameraAdjustment();
+      near(height(), baseline, "cancel restores the fitted wheel");
+      begin();
+      api.changeCameraPlacement({ wheelHeight: -9, wheelTilt: 12, centerMirrorYaw: -7, leftMirrorPitch: 8, rightMirrorYaw: 18 });
+      assert(api.saveCameraAdjustment());
+      near(height(), baseline - .009, "saved trim follows the local car");
+      const trim=driverCabinProfile("driver");
+      assert.deepEqual([trim.wheelTilt,trim.centerMirrorYaw,trim.leftMirrorPitch,trim.rightMirrorYaw],[7,-7,8,15]);
+      assert.equal(driverCabinProfile("other"),undefined);
+      assert.equal(resolveBrzWheelLift("other", .988), 0);
+      begin(); api.resetCameraAdjustment(); assert(api.saveCameraAdjustment());
+      near(height(), baseline, "factory reset drops trim");
+    });
+
     await t.test("orbit/seat switches share the gameplay camera and orbit drags cannot edit seat aim", () => {
       const before = stored(); begin(); stopWatch = api.watchCameraAdjustment();
       const aim = { yaw: session().draft.yaw, pitch: session().draft.pitch };

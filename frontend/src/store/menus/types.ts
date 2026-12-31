@@ -2,6 +2,7 @@ export type MenuScreen =
   | "loading"
   | "welcome"
   | "main"
+  | "taxi_home"
   | "heroes"
   | "mode_select"
   | "hero_select"
@@ -16,6 +17,8 @@ export type MenuScreen =
   | "social";
 
 export type UIOverlay =
+  | "phone"
+  | "staging_fleet"
   | "survey_map"
   | "tactical"
   | "match_results"
@@ -66,7 +69,10 @@ export type SignalMission = {
 };
 
 export type UIState = {
-  missionLogParent: "cockpit" | "pause" | "tactical" | null;
+  phoneParent: "pause" | null;
+  phoneApp: "home" | "missions" | "taxi" | "jobs" | "map";
+  missionLogTab: "log" | "taxi";
+  missionLogParent: "cockpit" | "pause" | "tactical" | "phone" | null;
   settingsTab: string;
   settingsParent: "cockpit" | "debug_menu" | "tactical" | null;
   openSettings: (tab?: string) => void;
@@ -83,7 +89,7 @@ export type UIState = {
   setScreen: { (screen: MenuScreen): void; (screen: "welcome", section: "account"): void; (screen: "heroes", section: "wardrobe" | "vehicle" | "character"): void };
 
   overlay: UIOverlay;
-  setOverlay: (overlay: UIOverlay) => void;
+  setOverlay: { (overlay: UIOverlay): void; (overlay: "missions" | "phone", tab: "taxi" | "jobs" | "map"): void };
   vehicleSelectionParent: "pause" | "team_lineup" | null;
   openVehicleSelection: () => void;
   debugMenuParent: "pause" | null;
@@ -105,7 +111,7 @@ export type UIState = {
   setActiveMenuIndex: (index: number) => void;
 
   moveActiveMenuSelection: (dir: 1 | -1) => void;
-  activateActiveMenuSelection: () => void;
+  activateActiveMenuSelection: (departure?: { garageHero: string }) => void;
 
   openPause: () => void;
   closeOverlay: () => void;

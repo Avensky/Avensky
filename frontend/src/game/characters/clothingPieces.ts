@@ -5,6 +5,7 @@ import type { LacedBodiceFinish } from "./lacedBodiceAppearance";
 import { resolveWardrobe, UNDERBUST_WARDROBE_SET } from "./wardrobe";
 import { getWardrobeGarment, wardrobeGarmentReplacements, wardrobeRemovalPieces, wardrobeReplacedPieces } from "./wardrobeGarments";
 import { ROOK_STARTER_PIECES, rookDorianEnabled } from "./rookDorian";
+import { getRookLayer, rookLayersFor, ROOK_LAYER_FOCUS } from "./rookWardrobe";
 import { requiresVillageBonnet } from "./hairHeadwear";
 
 export const UNDERWEAR_PIECES = ["bra", "briefs"] as const;
@@ -23,7 +24,7 @@ export const DEFAULT_UNDERWEAR_COLORS = { color: "#826a9f", accent: "#d99eaf" };
 export const DRESS_UNDERWEAR_COLORS = { color: "#cc83a1", accent: "#f0b8ce" };
 
 export function clothingColorKey(choice: Pick<CharacterChoice, "outfit" | "wardrobe" | "wardrobeTrial" | "appearance" | "garments">, piece: ClothingPiece) {
-  if (isUnderwearPiece(piece)) return `underwear:${piece}`;
+  if (isUnderwearPiece(piece)) return `${choice.garments?.[piece] ?? "underwear"}:${piece}`;
   if (piece === "hat" && requiresVillageBonnet(choice.appearance?.hair)) return "village-bonnet:hat";
   const garment = Object.values(choice.garments ?? {}).map(getWardrobeGarment).find(item => item?.piece === piece);
   const corset = resolveWardrobe(choice.wardrobeTrial, { includeRetired: true });
@@ -47,7 +48,7 @@ export function clothingColors(look: CharacterLook, piece: ClothingPiece) {
 }
 
 export function underwearColors(look: CharacterLook, piece: UnderwearPiece): Required<Pick<PieceColors, "color" | "accent">> {
-  const dye = clothingColors(look, piece);
+  const dye = look.appearance.item_colors?.[`underwear:${piece}`];
   if (look.garments?.dress) {
     return { color: dye?.color ?? DRESS_UNDERWEAR_COLORS.color, accent: dye?.accent ?? DRESS_UNDERWEAR_COLORS.accent };
   }
@@ -88,6 +89,13 @@ export function wornClothing(choice: CharacterChoice): ClothingPiece[] {
     ? ["corset", "skirt", "shoes", "hat"]
     : ["corset", "skirt", "sleeves", "underskirt", "shoes", "hat", "belt", ...((choice.appearance?.accent || choice.outfit === "shop-crew") ? ["bow" as const] : [])]
     : dorian ? [...(getWardrobeGarment(look?.garments?.dress)?.pieces ?? ROOK_STARTER_PIECES)] : ["coat", "pants", "shoes", "gloves", "collar", "belt", "pouches"];
+  if (dorian && !choice.rookWardrobe) pieces = pieces.filter(piece => piece !== "harness");
+  if (dorian && choice.rookWardrobe) {
+    pieces = [...new Set(Object.values(rookLayersFor(choice).slots).flatMap(id => {
+      const row = getRookLayer(id);
+      return row ? [ROOK_LAYER_FOCUS[row.slot]] : [];
+    }))];
+  }
   if (corset && female) {
     pieces = pieces.filter(piece => !wardrobeGarmentReplacements.top.some(replaced => replaced === piece));
     pieces.unshift("corset");
@@ -95,7 +103,7 @@ export function wornClothing(choice: CharacterChoice): ClothingPiece[] {
   const garments = female ? Object.values(look?.garments ?? {}).map(getWardrobeGarment).filter(item => item !== undefined) : [];
   if (garments.length) {
     const replaced = new Set<ClothingPiece>(garments.flatMap(wardrobeReplacedPieces));
-    pieces = [...new Set([...pieces.filter(piece => !replaced.has(piece)), ...garments.map(item => item.piece)])];
+    pieces = [...new Set([...pieces.filter(piece => !replaced.has(piece)), ...garments.filter(item => !isUnderwearPiece(item.piece)).map(item => item.piece)])];
   }
   if (!female && !dorian && choice.appearance?.headwear === "hat") pieces.push("hat");
   if (choice.appearance?.glasses && choice.appearance.glasses !== "none") pieces.push("glasses");
@@ -103,13 +111,13 @@ export function wornClothing(choice: CharacterChoice): ClothingPiece[] {
   const hidden = new Set<ClothingPiece>(removed.flatMap(slot => wardrobeRemovalPieces[slot]));
   const shown = pieces.filter(piece => !hidden.has(piece));
   for (const item of garments) {
-    if (item.villageNode && !shown.includes(item.piece)) shown.push(item.piece);
+    if ((item.villageNode || item.slot === "belt") && !shown.includes(item.piece)) shown.push(item.piece);
   }
   if (female) {
     const coveredBottom = shown.some(piece => piece === "skirt" || piece === "dress" || piece === "pants" || piece === "shorts");
     const autoBra = !corset && (removed.includes("top") || removed.includes("corset"));
     if (braFitsWith(shown, corset?.set) && (look?.bra ?? autoBra)) shown.push("bra");
-    if (shown.includes("dress") || (!coveredBottom && (removed.includes("skirt") || removed.includes("village-skirt")))) shown.push("briefs");
+    if (shown.includes("dress") || (look?.garments?.briefs && look.garments.skirt) || (!coveredBottom && (removed.includes("skirt") || removed.includes("village-skirt")))) shown.push("briefs");
   }
   return shown;
 }

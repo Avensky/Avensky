@@ -146,7 +146,7 @@ test("generation switches to its own catalog world, keeps source drafts, confirm
       .find(b => (b.getAttribute('aria-label') ?? b.textContent.replace(/\s+/g, ' ').trim()) === text);
     const click = node => { assert.ok(node, 'the expected coastal editor control is present'); return act(async () => node.click()); };
     const back = () => act(async () => routeMenuAction('back'));
-    const generationTools = async () => { await click(button('Tools')); await click(button('Detailed Tools')); await click(button('files')); };
+    const generationTools = async () => { await click(button('Test')); await click(button('Detailed Tools')); await click(button('files')); };
     await generationTools();
     await click(button('Generate coastal district'));
     assert.equal(builder.getState().doc.map_id, 'coastal_district', layout.getState().status + ' / ' + builder.getState().status);

@@ -173,6 +173,7 @@
 }
 /* Contact faces live in Cockpit/styles/switches.css. Hover, focus and merged
    aria-pressed telemetry are deliberately not a physical pedal press. */
+.small-boat-steering .touch-stick-steer,
 .touch-stick-throttle {
   position: relative;
   width: 58px;
@@ -605,6 +606,35 @@ html[data-high-contrast="true"] .touch-stick-throttle {
   font-size: 9px;
   min-height: 26px;
 }
+.map-full .gps-place-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  max-height: min(28dvh, 208px);
+  overflow: auto;
+  padding: 3px;
+  background: #091923;
+}
+.gps-place-list button {
+  min-height: 44px;
+  text-align: left;
+  padding: 4px 8px;
+  font: 600 .78rem/1.2 system-ui, sans-serif;
+  color: #eff9fc;
+  background: #133141;
+  border: 1px solid #496472;
+}
+.gps-place-list small { display: block; color: #9ad5bd; font-size: .65rem; }
+.gps-place-list button:focus-visible, [data-map-places]:focus-visible { outline: 2px solid #ffdb93; outline-offset: -2px; }
+.map-full .gps-status[data-trails] {
+  padding: 4px;
+  font: 600 calc(.78rem * var(--menu-text-scale, 1))/1.25 system-ui, sans-serif;
+  color: #ffdb93;
+}
+.map-full [data-map-trails]:focus-visible {
+  outline: 2px solid #ffdb93;
+  outline-offset: -2px;
+}
 .map-full .map-mission strong {
   font-size: 10px;
 }
@@ -685,3 +715,23 @@ html[data-high-contrast="true"] .touch-stick-throttle {
 .driving-pedal.driving-reverse { gap:0; padding-block:2px; }
 .driving-reverse > span { flex:none; font-size:20px; line-height:1; }
 .driving-reverse > small { flex:none; line-height:1; white-space:nowrap; }
+
+
+.small-boat-steering { position: absolute; inset: auto auto 6px 10px; }
+.small-boat-steering .touch-stick-steer { width: 88px; height: 58px; }
+.small-boat-controls { display: flex; gap: 4px; pointer-events: auto; }
+.small-boat-controls button {
+  min-width: 52px; min-height: 48px; padding: 4px 6px; touch-action: none;
+  border: 1px solid #7899a7; border-radius: 4px; background: #102433; color: #e8f4f5;
+  font: 600 12px/1.15 var(--app-font, sans-serif);
+}
+.small-boat-controls button[aria-pressed="true"] { background: #265567; }
+
+.sail-instruments {
+  display: grid; gap: 4px; width: max-content; max-width: 100%; margin: 0;
+  padding: 8px 12px; color: #edf7f9; background: #102433ed; border-radius: 4px;
+  font: 600 13px/1.25 var(--app-font, sans-serif); font-variant-numeric: tabular-nums;
+}
+.sail-instruments div { display: flex; justify-content: space-between; gap: 12px; }
+.sail-instruments dt { font-weight: 400; color: #c6d9df; }
+.sail-instruments dd { margin: 0; }

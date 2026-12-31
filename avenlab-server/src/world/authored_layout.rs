@@ -7,6 +7,8 @@ use super::road_colliders::RoadPlacement;
 use super::model_colliders::ModelPlacement;
 use super::background_vehicles::VehiclePlacement;
 
+pub(super) const MAX_LAYOUT_SHAPES: usize = 20_480;
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct AuthoredLayout {
     pub format: String,
@@ -71,7 +73,13 @@ pub enum LayoutBase { Replace, Overlay }
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct DestructionSettings { pub enabled: bool, pub hp:f32, #[serde(rename="smallArms")] pub small_arms:f32, pub cannon:f32, pub bomb:f32, pub rubble:String }
 #[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct TrolleyLivery { pub paint: String, pub wrap: String }
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct LayoutObject {
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub finishes: Option<std::collections::BTreeMap<String, RoomFinish>>,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub trolley: Option<TrolleyLivery>,
     #[serde(default, skip_serializing_if="Option::is_none")] pub destruction: Option<DestructionSettings>,
     pub id: String,
     pub name: String,
@@ -98,12 +106,20 @@ pub struct LayoutObject {
 pub struct TerrainGrid {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     surface: Option<GridSurface>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    trail: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    traffic: Option<StreetTraffic>,
     columns: usize,
     pub(crate) points: Vec<[f32; 3]>,
 }
 #[derive(Debug, Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
-enum GridSurface { Grass, Dirt, Firm }
+enum GridSurface { Grass, Dirt, Sand, Firm }
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+enum StreetTraffic { TwoWay, StreetApproach, OneWay, Yield, Apron }
 
 impl TerrainGrid {
     pub(crate) fn triangles(&self) -> Vec<[u32; 3]> {
@@ -119,6 +135,13 @@ impl TerrainGrid {
     }
 
     fn validate(&self) -> anyhow::Result<usize> {
+        if matches!(self.traffic, Some(StreetTraffic::StreetApproach)) {
+            anyhow::ensure!(self.points.len() == 4, "A socket approach needs one mouth and one fork");
+        }
+        if self.traffic.is_some() {
+            anyhow::ensure!(self.columns == 2 && matches!(self.surface, Some(GridSurface::Firm)),
+                "Street ribbons require a pair of firm edges per cross section");
+        }
         let n = self.points.len();
         anyhow::ensure!((2..=64).contains(&self.columns) && (2*self.columns..=4096).contains(&n)
             && n % self.columns == 0, "Invalid terrain dimensions");
@@ -161,8 +184,25 @@ fn vector_ok(value: &[f32; 3], min: f32, max: f32) -> bool {
 fn identifier(value: &str, max: usize) -> bool {
     !value.is_empty() && value.len() <= max && value.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RoomFinish {
+    pub material: String, pub tint: String, pub scale: f32, pub angle: f32, pub roughness: f32,
+}
 fn color_ok(value: &str) -> bool {
     value.len() == 7 && value.starts_with('#') && value.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit)
+}
+impl LayoutObject {
+    // Ground-to-handrail envelopes in normalized hinge space. These are
+    // intrinsic to the moving steelwork, including on legacy slab-only maps.
+    fn bascule_rails(&self) -> &[LayoutPart] {
+        if self.piece != "canal-lift" || !self.solid || !self.parts.iter().any(|p| p.solid) {
+            return &[];
+        }
+        static RAILS: std::sync::LazyLock<Vec<LayoutPart>> = std::sync::LazyLock::new(||
+            serde_json::from_str(include_str!("../assets/models/bascule-rails.json")).expect("valid bascule rails"));
+        &RAILS
+    }
 }
 impl AuthoredLayout {
     pub fn replaces_base(&self) -> bool { self.base == LayoutBase::Replace }
@@ -171,7 +211,7 @@ impl AuthoredLayout {
         anyhow::ensure!(self.map_id == map_id && identifier(&self.map_id, 96), "Authored layout map ID mismatch");
         anyhow::ensure!(!self.title.trim().is_empty() && self.title.chars().count() <= 80, "Invalid layout title");
         // Match the editor budget, including independent destructible rail panels.
-        anyhow::ensure!(self.objects.len() <= 3072, "Authored layout exceeds 3072 pieces");
+        anyhow::ensure!(self.objects.len() <= 3584, "Authored layout exceeds 3584 pieces");
         if let Some(spawns) = &self.spawns {
             let mut ids = HashSet::new();
             for team in ["red", "blue"] {
@@ -194,13 +234,34 @@ impl AuthoredLayout {
             anyhow::ensure!(identifier(&object.id, 96) && ids.insert(object.id.clone()), "Invalid or duplicate authored piece ID");
             anyhow::ensure!(identifier(&object.piece, 64) && !object.name.trim().is_empty() && object.name.chars().count() <= 80, "Invalid piece name");
             anyhow::ensure!(vector_ok(&object.position, -100000.0, 100000.0) && vector_ok(&object.size, 0.02, 512.0) && object.yaw.is_finite() && object.yaw.abs() <= 36000.0, "Invalid authored piece transform");
+            if let Some(faces) = &object.finishes {
+                anyhow::ensure!(matches!(object.piece.as_str(), "wall" | "floor" | "ceiling")
+                    && object.model.is_none() && object.road.is_none() && object.vehicle.is_none()
+                    && object.terrain.is_none() && object.parts.len() == 1
+                    && matches!(object.parts[0].shape, PartShape::Box)
+                    && object.parts[0].rise.unwrap_or(0.0) == 0.0, "Invalid paint surface");
+                for (side, f) in faces {
+                    anyhow::ensure!(matches!(side.as_str(), "front" | "back")
+                        && matches!(f.material.as_str(), "paint" | "wood" | "tile" | "marble" | "plaster" | "planks" | "brick")
+                        && color_ok(&f.tint) && (0.25..=8.0).contains(&f.scale)
+                        && (0.0..=360.0).contains(&f.angle) && (0.0..=1.0).contains(&f.roughness), "Invalid paint finish");
+                }
+            }
+            if let Some(t) = &object.trolley {
+                anyhow::ensure!(object.piece == "sidewalk" && color_ok(&t.paint)
+                    && matches!(t.wrap.as_str(), "plain" | "stripe" | "coast"), "Invalid trolley livery");
+            }
             anyhow::ensure!(color_ok(&object.color), "Invalid authored piece color");
             anyhow::ensure!([kit.is_some(),object.model.is_some(),object.road.is_some(),object.vehicle.is_some(),object.terrain.is_some()].iter().filter(|v| **v).count() <= 1, "A piece has one asset type");
             if let Some(grid) = &object.terrain {
+                if grid.trail == Some(true) {
+                    anyhow::ensure!(object.piece == "terrain-grid" && grid.columns == 3
+                        && matches!(grid.surface, Some(GridSurface::Dirt | GridSurface::Sand)), "Invalid trail");
+                }
                 anyhow::ensure!(matches!(object.piece.as_str(), "terrain-grid" | "tunnel-lining")
                     && object.parts.is_empty(), "Invalid terrain piece");
                 count += grid.validate()?;
-                anyhow::ensure!(count <= 16384, "Terrain exceeds layout shape budget");
+                anyhow::ensure!(count <= MAX_LAYOUT_SHAPES, "Terrain exceeds layout shape budget");
                 continue;
             }
             if kit.is_some() {
@@ -224,7 +285,7 @@ impl AuthoredLayout {
                 continue;
             }
             anyhow::ensure!(!object.parts.is_empty() && object.parts.len() <= 512, "Piece must have 1-512 shapes");
-            count += object.parts.len();
+            count += object.parts.len() + object.bascule_rails().len();
             for part in &object.parts {
                 anyhow::ensure!(vector_ok(&part.position, -2.0, 2.0) && vector_ok(&part.size, 0.001, 4.0), "Invalid authored shape transform");
                 anyhow::ensure!(part.rise.is_none_or(|rise| matches!(part.shape, PartShape::Box) && rise.is_finite() && rise.abs() <= 4.0), "Invalid box incline");
@@ -235,7 +296,7 @@ impl AuthoredLayout {
         let panels = super::rails::count(self);
         anyhow::ensure!(panels <= 4096, "Layout exceeds 4096 fitted guardrail panels");
         count += panels;
-        anyhow::ensure!(count <= 16384, "Authored layout exceeds 16384 shapes");
+        anyhow::ensure!(count <= MAX_LAYOUT_SHAPES, "Authored layout exceeds {MAX_LAYOUT_SHAPES} shapes");
         self.validate_groups(&ids)?;
         Ok(())
     }
@@ -286,11 +347,17 @@ impl AuthoredLayout {
             }
             if object.vehicle.is_some() { continue; }
             if let Some(model) = &object.model {
-                if let Some(handle) = model.spawn(object,bodies,colliders,origin,groups) { handles.push(handle); }
+                if let Some(handle) = model.spawn(object, bodies, colliders, origin, groups) {
+                    bodies[handle].user_data = (object_index + 1) as u128;
+                    handles.push(handle);
+                }
                 continue;
             }
             if let Some(road) = &object.road {
-                if let Some(handle) = road.spawn(object,bodies,colliders,origin,groups) { handles.push(handle); }
+                if let Some(handle) = road.spawn(object,bodies,colliders,origin,groups) {
+                    bodies[handle].user_data = (object_index + 1) as u128;
+                    handles.push(handle);
+                }
                 continue;
             }
             if !object.solid || (object.terrain.is_none() && !object.parts.iter().any(|p| p.solid)) { continue; }
@@ -305,19 +372,33 @@ impl AuthoredLayout {
                 let surface = match (object.piece.as_str(), grid.surface) {
                     ("terrain-grid", Some(GridSurface::Grass)) => Surface::Grass,
                     ("terrain-grid", Some(GridSurface::Dirt)) => Surface::Dirt,
+                    ("terrain-grid", Some(GridSurface::Sand)) => Surface::Sand,
                     _ => Surface::Firm,
                 };
                 let [w,h,d] = object.size;
                 let vertices = grid.points.iter().map(|&[x,y,z]| point![x*w,y*h,z*d]).collect();
                 let mesh = SharedShape::trimesh_with_flags(vertices, grid.triangles(), TriMeshFlags::FIX_INTERNAL_EDGES);
+                let city_ribbon = matches!(grid.surface, Some(GridSurface::Firm)) && grid.columns == 2
+                    && object.id.strip_prefix("drivable-city-").and_then(|id| id.split_once('-'))
+                        .is_some_and(|(city, route)| matches!(city, "2" | "3") &&
+                            ["avenue-", "street-", "gateway-"].iter().any(|prefix| route.starts_with(prefix)));
+                let racing_deck = matches!(grid.surface, Some(GridSurface::Firm)) && grid.columns == 4
+                    && object.id.strip_prefix("inner-viaduct-").is_some_and(|road| matches!(road,
+                        "ring-0" | "ring-1" | "ring-2" | "ring-3" | "ring-4" | "ring-5" | "ring-6" | "ring-7" |
+                        "chord-0" | "chord-1" | "chord-2" | "west-approach" | "east-approach-0" |
+                        "east-approach-1" | "gardens-approach"));
+                let tag = if grid.traffic.is_some() || city_ribbon || racing_deck { crate::weather::pavement::PAVEMENT_TAG } else { surface as u128 };
                 let collider = ColliderBuilder::new(mesh).collision_groups(groups).friction(1.2)
-                    .user_data(surface as u128).build();
+                    .user_data(tag).build();
                 colliders.insert_with_parent(collider, handle, bodies);
             }
-            for (i, part) in object.parts.iter().enumerate().filter(|(_,p)| p.solid) {
-                // Only the first part is the running surface. Parapets, support
-                // columns and trim share its body but must keep their own grip.
-                let pavement = i == 0 && part.is_pavement(&object.piece);
+            for (i, part) in object.parts.iter().chain(object.bascule_rails()).enumerate().filter(|(_,p)| p.solid) {
+                // Imported Downtown blocks group perpendicular streets with their sidewalks.
+                let downtown_slab = object.piece == "road"
+                    && ["pavement-", "city-paving-"].iter().any(|prefix| object.id.strip_prefix(prefix)
+                        .is_some_and(|suffix| suffix.parse::<usize>().is_ok()))
+                    && part.color.as_deref().unwrap_or(&object.color) == "#505457";
+                let pavement = (i == 0 || downtown_slab) && part.is_pavement(&object.piece);
                 let tag = if pavement { crate::weather::pavement::PAVEMENT_TAG } else { surface as u128 };
                 let shape = part.collider(object).expect("authored layout validated before spawning")
                     .translation(vector![part.position[0] * object.size[0], part.position[1] * object.size[1], part.position[2] * object.size[2]])
@@ -371,6 +452,47 @@ impl LayoutPart {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn regional_silver_strand_clean_map_native_terrain() {
+        use super::super::block_colliders::BlockColliderFile;
+        let file: BlockColliderFile = serde_json::from_str(include_str!("../../../frontend/public/terrain-tests/silver-strand-1to1-test.json")).unwrap();
+        assert_eq!(file.map_id, "binational_practice");
+        assert!(file.visuals.is_empty() && file.roads.is_empty() && file.buildings.is_empty());
+        let doc = file.authored_layout.as_ref().unwrap();
+        doc.validate(&file.map_id).unwrap();
+        assert!(doc.replaces_base() && !doc.repeat && !doc.ground);
+        assert_eq!(doc.objects.len(), 8);
+        let mut bodies = RigidBodySet::new();
+        let mut colliders = ColliderSet::new();
+        doc.spawn(&mut bodies, &mut colliders, [0.0; 3], InteractionGroups::all());
+        assert_eq!(colliders.len(), 8);
+        let meshes: Vec<_> = colliders.iter().map(|(_, c)| c).filter(|c| c.shape().as_trimesh().is_some()).collect();
+        assert_eq!(meshes.len(), 4);
+        let check_surface = |p: [f32; 3]| {
+            let ray = Ray::new(point![p[0], p[1] + 5.0, p[2]], vector![0.0, -1.0, 0.0]);
+            let hit = meshes.iter().filter_map(|c| c.shape().cast_ray(c.position(), &ray, 10.0, true)).fold(f32::INFINITY, f32::min);
+            assert!((hit - 5.0).abs() < 0.01, "surface mismatch at {:?}: {}", p, hit);
+        };
+        let mut triangles = 0;
+        for object in &doc.objects {
+            let Some(grid) = &object.terrain else { continue };
+            assert_eq!(grid.columns, 51);
+            assert_eq!(grid.points.len(), 2601);
+            let indices = grid.triangles();
+            triangles += indices.len();
+            for [a,b,c] in indices {
+                let p = std::array::from_fn(|axis| {
+                    let local = (grid.points[a as usize][axis] + grid.points[b as usize][axis] + grid.points[c as usize][axis]) / 3.0;
+                    object.position[axis] + local * object.size[axis]
+                });
+                check_surface(p);
+            }
+        }
+        assert_eq!(triangles, 20000);
+        let spawns = doc.spawns.as_ref().unwrap();
+        assert_eq!(spawns.len(), 2);
+        for spawn in spawns { check_surface(spawn.position); }
+    }
     #[test]
     fn geographic_groups_survive_snapshot_without_changing_physics() {
         let plain = sample();
@@ -439,6 +561,53 @@ mod tests {
         assert!(serde_json::from_value::<AuthoredLayout>(value).is_err());
     }
     #[test]
+    fn terrain_grid_matches_loose_trail_contact() {
+        use crate::loose_surface::Surface;
+        for (surface, tag) in [("sand", Surface::Sand), ("dirt", Surface::Dirt)] {
+            let mut value = serde_json::to_value(sample()).unwrap();
+            let o = &mut value["objects"][0];
+            o["piece"] = serde_json::json!("terrain-grid");
+            o["parts"] = serde_json::json!([]);
+            o["terrain"] = serde_json::json!({"trail":true,"surface":surface,"columns":3,"points":[
+                [-0.5,0,-0.5],[0,0,-0.5],[0.5,0,-0.5],[-0.5,1,0.5],[0,1,0.5],[0.5,1,0.5]
+            ]});
+            let mut doc: AuthoredLayout = serde_json::from_value(value).unwrap();
+            doc.validate("test").unwrap();
+            let mut bodies = RigidBodySet::new();
+            let mut colliders = ColliderSet::new();
+            doc.spawn(&mut bodies,&mut colliders,[0.0;3],InteractionGroups::all());
+            let collider = colliders.iter().next().unwrap().1;
+            assert_eq!(collider.user_data, tag as u128);
+            assert!(collider.shape().as_trimesh().is_some());
+            assert_eq!(serde_json::to_value(&doc).unwrap()["objects"][0]["terrain"]["trail"], true);
+            doc.objects[0].terrain.as_mut().unwrap().columns = 2;
+            assert!(doc.validate("test").is_err());
+        }
+    }
+    #[test]
+    fn authored_street_ribbons_preserve_direction_and_wet_grip() {
+        let mut value = serde_json::to_value(sample()).unwrap();
+        let object = &mut value["objects"][0];
+        object["piece"] = serde_json::json!("terrain-grid");
+        object["parts"] = serde_json::json!([]);
+        object["terrain"] = serde_json::json!({"surface":"firm","columns":2,"points":[
+            [-0.5,0,-0.5],[0.5,0,-0.5],[-0.5,0,0.5],[0.5,0,0.5]
+        ]});
+        for flow in ["two-way", "street-approach", "one-way", "yield", "apron"] {
+            value["objects"][0]["terrain"]["traffic"] = flow.into();
+            let doc: AuthoredLayout = serde_json::from_value(value.clone()).unwrap();
+            doc.validate("test").unwrap();
+            assert_eq!(serde_json::to_value(&doc).unwrap()["objects"][0]["terrain"]["traffic"], flow);
+            let mut bodies = RigidBodySet::new();
+            let mut colliders = ColliderSet::new();
+            let handles = doc.spawn(&mut bodies, &mut colliders, [0.; 3], InteractionGroups::all());
+            let contact = bodies[handles[0]].colliders()[0];
+            assert_eq!(colliders[contact].user_data, crate::weather::pavement::PAVEMENT_TAG);
+        }
+        value["objects"][0]["terrain"]["surface"] = "grass".into();
+        assert!(serde_json::from_value::<AuthoredLayout>(value).unwrap().validate("test").is_err());
+    }
+    #[test]
     fn terrain_grid_matches_rendered_grade_and_rejects_bad_rows() {
         let mut value = serde_json::to_value(sample()).unwrap();
         let o = &mut value["objects"][0];
@@ -499,10 +668,63 @@ mod tests {
             let handles = doc.spawn(&mut bodies, &mut colliders, [0.; 3], InteractionGroups::all());
             let body = &bodies[handles[0]];
             assert_eq!(body.user_data, 1);
-            assert_eq!(body.colliders().len(), 2);
+            assert_eq!(body.colliders().len(), if piece == "canal-lift" { 4 } else { 2 });
             let pavement = !matches!(piece, "highway-guardrail" | "bridge-pier" | "excavated-tunnel-roof");
             assert_eq!(colliders[body.colliders()[0]].user_data == PAVEMENT_TAG, pavement, "{piece}");
-            assert_ne!(colliders[body.colliders()[1]].user_data, PAVEMENT_TAG, "{piece} trim");
+            for h in &body.colliders()[1..] {
+                assert_ne!(colliders[*h].user_data, PAVEMENT_TAG, "{piece} trim");
+            }
+        }
+    }
+    #[test]
+    fn wet_grip_follows_the_racing_decks() {
+        use crate::weather::pavement::PAVEMENT_TAG;
+        let mut doc = sample();
+        let deck = &mut doc.objects[0];
+        deck.piece = "terrain-grid".into();
+        deck.parts.clear();
+        deck.terrain = Some(TerrainGrid { surface: Some(GridSurface::Firm), trail: None, traffic: None, columns: 4,
+            points: vec![[-0.5, 0.1, -0.5], [-0.47, 0., -0.5], [0.47, 0., -0.5], [0.5, 0.1, -0.5],
+                         [-0.5, 0.1, 0.5], [-0.47, 0., 0.5], [0.47, 0., 0.5], [0.5, 0.1, 0.5]] });
+        for (id, wet) in [("inner-viaduct-chord-0", true), ("inner-viaduct-ring-7", true),
+                          ("inner-viaduct-gardens-approach", true), ("inner-viaduct-piers-0", false)] {
+            doc.objects[0].id = id.into();
+            let mut bodies = RigidBodySet::new();
+            let mut colliders = ColliderSet::new();
+            let handles = doc.spawn(&mut bodies, &mut colliders, [0.; 3], InteractionGroups::all());
+            let contact = bodies[handles[0]].colliders()[0];
+            assert_eq!(colliders[contact].user_data == PAVEMENT_TAG, wet, "{id}");
+        }
+    }
+    #[test]
+    fn three_city_wet_grip_reaches_curved_roads_and_secondary_downtown_slabs() {
+        use crate::weather::pavement::PAVEMENT_TAG;
+        use super::super::block_colliders::BlockColliderFile;
+
+        let map: BlockColliderFile = serde_json::from_str(include_str!(
+            "../assets/blocks/american_three_cities_colliders.json"
+        )).unwrap();
+        let mut doc = map.authored_layout.unwrap();
+        let locations: &[(&str, &[bool])] = &[
+            ("drivable-city-2-gateway-0", &[true]),
+            ("drivable-city-3-gateway-0", &[true]),
+            ("drivable-city-2-avenue-1-0", &[true]),
+            ("drivable-city-3-street-1-0", &[true]),
+            ("pavement-8", &[true, true, true]),
+            ("pavement-69", &[true, false, false]),
+            ("sidewalk-curve-0-0", &[false]),
+        ];
+        doc.objects.retain(|o| locations.iter().any(|&(id, _)| o.id == id));
+        let mut bodies = RigidBodySet::new();
+        let mut colliders = ColliderSet::new();
+        let handles = doc.spawn(&mut bodies, &mut colliders, [0.; 3], InteractionGroups::all());
+        assert_eq!(handles.len(), locations.len());
+        for handle in handles {
+            let body = &bodies[handle];
+            let id = &doc.objects[body.user_data as usize - 1].id;
+            let expected = locations.iter().find(|&&(name, _)| name == id).unwrap().1;
+            let actual: Vec<_> = body.colliders().iter().map(|&c| colliders[c].user_data == PAVEMENT_TAG).collect();
+            assert_eq!(actual.as_slice(), expected, "{id}");
         }
     }
     #[test]

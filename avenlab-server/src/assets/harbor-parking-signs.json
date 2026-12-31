@@ -1,0 +1,8 @@
+[
+  {"id":"no-parking-curb-workshop-frontage","name":"Red curb \u00b7 No parking","piece":"road-marking","position":[-355,0.016,-280.8],"size":[26,0.025,0.32],"yaw":0,"color":"#c73534","locked":false,"solid":false,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":false}]},
+  {"id":"fire-hydrant-workshop-frontage","name":"Fire hydrant","piece":"stage-prop-152","position":[-347.72,0.025,-280.8],"size":[0.8374,1.1354,0.7485],"yaw":0,"color":"#bd302b","locked":false,"solid":true,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":true}]},
+  {"id":"no-parking-curb-yard-office","name":"Red curb \u00b7 No parking","piece":"road-marking","position":[-291,0.016,-280.8],"size":[17,0.025,0.32],"yaw":0,"color":"#c73534","locked":false,"solid":false,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":false}]},
+  {"id":"fire-hydrant-yard-office","name":"Fire hydrant","piece":"stage-prop-152","position":[-286.24,0.025,-280.8],"size":[0.8374,1.1354,0.7485],"yaw":0,"color":"#bd302b","locked":false,"solid":true,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":true}]},
+  {"id":"no-parking-curb-north-avenue","name":"Red curb \u00b7 No parking","piece":"road-marking","position":[-85,0.016,280.8],"size":[25,0.025,0.32],"yaw":0,"color":"#c73534","locked":false,"solid":false,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":false}]},
+  {"id":"fire-hydrant-north-avenue","name":"Fire hydrant","piece":"stage-prop-152","position":[-78.0,0.025,280.8],"size":[0.8374,1.1354,0.7485],"yaw":0,"color":"#bd302b","locked":false,"solid":true,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":true}]}
+]

@@ -121,6 +121,26 @@ fn timer_runs_without_packets_and_blocked_spawn_waits_until_safe() {
 }
 
 #[test]
+fn pickup_keeps_brake_heat_until_the_wreck_is_rebuilt() {
+    let mut w = world();
+    w.change_vehicle_for_player("target", "sierra").unwrap();
+    w.vehicles.get_mut("target").unwrap().brake_heat
+        .advance(crate::brake_heat::BrakeSet::Pickup, 5_000_000., 0., SIMULATION_DT);
+    let original = w.vehicles["target"].brake_heat.temperature_c();
+    assert!(w.vehicles["target"].brake_heat.warning());
+    w.recover_vehicle_for_player("target").unwrap();
+    assert!(w.reassign_player("target", "returning"));
+    assert_eq!(w.vehicles["returning"].brake_heat.temperature_c(), original);
+    vulnerable(&mut w);
+    assert!(w.damage_vehicle("returning", None, 9999., "impact"));
+    assert_eq!(w.vehicles["returning"].brake_heat.temperature_c(), original);
+    w.advance_vehicle_lives(crate::vehicle_health::RESPAWN_SECONDS);
+    assert_eq!(w.vehicle_health["returning"].stats.respawns, 1);
+    assert_eq!(w.vehicles["returning"].brake_heat.temperature_c(), 25.);
+    assert!(!w.vehicles["returning"].brake_heat.warning());
+}
+
+#[test]
 fn swap_preserves_health_and_reset_refills_without_a_new_shield() {
     let mut w=world();vulnerable(&mut w);
     w.damage_vehicle("target",Some("shooter"),250.0,"cannon");

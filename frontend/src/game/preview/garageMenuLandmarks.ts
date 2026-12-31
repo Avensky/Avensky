@@ -27,3 +27,13 @@ export function garageMenuLandmarks(layout: GarageRoomLayout, car?: ParkedPositi
   };
 }
 export const GARAGE_MENU_LANDMARKS = garageMenuLandmarks(DEFAULT_GARAGE_LAYOUT);
+
+// The kiosk moves and rotates with the real editable tool chest. Its vehicle
+// catalog stays distinct from the parked car, which is a driving interaction.
+export function fleetProjector({ toolbox }: GarageRoomLayout) {
+  return [toolbox.x - Math.sin(toolbox.yaw) * .06, 1.46, toolbox.z - Math.cos(toolbox.yaw) * .06] as const;
+}
+
+export function garageWalkLandmarks(layout: GarageRoomLayout) {
+  return { ...garageMenuLandmarks(layout), vehicle: fleetProjector(layout) };
+}

@@ -147,6 +147,36 @@ test("hub actors share loader sources but own their dressed skeleton, motion and
       assert.deepEqual(disposedMaterials, []);
     });
 
+    await t.test("both dressed rigs sit and stand on all three Palm forecourt designs", async () => {
+      const seats = JSON.parse(await readFile("../avenlab-server/src/world/palmBenches.json", "utf8"));
+      const base = useHubStore.getState().actors;
+      const ids = ["local", "remote"], initial = ids.map(id => hero(id));
+      const at = id => avatar(id).worldToLocal(hero(id).getObjectByName("pelvis").getWorldPosition(new THREE.Vector3()));
+      for (const design of ["park", "b01", "b02"]) {
+        const pair = seats.filter(s => s.id.startsWith("palm-" + design + "-1-"));
+        assert.ok(pair.length >= 2);
+        const assigned = [pair[0], pair.at(-1)];
+        for (const sitting of [true, false]) {
+          const actors = Object.fromEntries(ids.map((id,i) => {
+            const seat = assigned[i];
+            return [id, { ...base[id], feet:seat.feet, grounded:true, speed:0, yaw:seat.yaw,
+              bench:sitting ? seat.id : undefined }];
+          }));
+          await act(async () => useHubStore.setState({ actors }));
+          await ticks(95);
+          for (const [i,id] of ids.entries()) {
+            assert.equal(hero(id),initial[i]);
+            const hips = at(id);
+            if (sitting) assert.ok(hips.distanceTo(new THREE.Vector3(0,assigned[i].height+.10,-.795)) < .005,
+              id + " on " + design + " at " + hips.toArray());
+            else assert.ok(hips.y > .78 && Math.abs(hips.z) < .18, id + " stands at " + hips.toArray());
+          }
+        }
+      }
+      await act(async () => useHubStore.setState({ actors:base }));
+      await ticks(5);
+    });
+
     await t.test("motion updates and dye-only authoritative identity updates retain each actor's rig", async () => {
       const first = hero("local"), remote = hero("remote"), uriRig = hero("uri");
       for (let tick = 0; tick < 10; ++tick) await act(async () => {
@@ -214,6 +244,79 @@ test("hub actors share loader sources but own their dressed skeleton, motion and
       assert.equal(disposedMaterials.length, ownedMaterials.length);
       assert.equal(new Set(disposedMaterials).size, ownedMaterials.length);
       assert.deepEqual(disposedSources, []);
+    });
+
+    await t.test("the mounted character renderer grips a paddle, changes roles with crew count, and restores both rigs on exit", async () => {
+      const { HubCharacter } = await vite.ssrLoadModule("/src/game/hub/HubCharacter.tsx");
+      const { hubCharacterChoice, hubCharacterLook } = await vite.ssrLoadModule("/src/game/hub/hubCharacterLook.ts");
+      const readActor = () => undefined;
+      let occupants = 1, stroke = [.18, 1, .8], guestStroke = stroke;
+      const seats = ["operator", "guest"].map((id, index) => {
+        const paddle = new THREE.Group();
+        paddle.visible = false;
+        const playback = { paddle, seat: index ? "bow" : "operator", occupants: () => occupants, stroke: () => index ? guestStroke : stroke };
+        const look = hubCharacterLook(index ? hubCharacterChoice() : localChoice);
+        return { id, paddle, element: createElement("group", { key: id, name: "seat-" + id,
+          position: [1, 2, index], rotation: [.1, .75, -.12] },
+        createElement("primitive", { object: paddle }), createElement(HubCharacter, { actorId: id, look, readActor, kayak: playback })) };
+      });
+      const boat = () => createElement(Fragment, null, ...seats.map(seat => seat.element));
+      const rigAt = id => store.getState().scene.getObjectByName("seat-" + id)?.children.find(child => child.userData.hubActorId === id);
+      const assertGrips = ({id, paddle}) => {
+        const root = rigAt(id), seat = root.parent;
+        const shaft = new THREE.Vector3(1, 0, 0).applyQuaternion(paddle.quaternion);
+        const grips = [-1, 1].map(sign => paddle.position.clone().addScaledVector(shaft, sign * .235));
+        const misses = ["l", "r"].map(side => {
+          const hand = root.getObjectByName("hand_" + side).getWorldPosition(new THREE.Vector3());
+          const middle = root.getObjectByName("middle_01_" + side).getWorldPosition(new THREE.Vector3());
+          const palm = seat.worldToLocal(hand.lerp(middle, .72));
+          return grips.map(grip => grip.distanceTo(palm));
+        });
+        assert.ok((misses[0][0] < .025 && misses[1][1] < .025) || (misses[0][1] < .025 && misses[1][0] < .025),
+          id + " has a hand on each grip");
+        assert.ok(seat.worldToLocal(root.getObjectByName("pelvis").getWorldPosition(new THREE.Vector3()))
+          .distanceTo(new THREE.Vector3(0, .09, 0)) < .001);
+      };
+      await render(boat());
+      const rests = seats.map(({id}) => {
+        const rig = rigAt(id), rotations = new Map();
+        rig.traverse(joint => { if (joint.isBone) rotations.set(joint, joint.quaternion.clone()); });
+        return { rig, position: rig.position.clone(), rotations };
+      });
+      await ticks(3);
+      assert.equal(rigAt("guest").visible, false, "a vacant bow seat has no paddler");
+      assert.equal(seats[1].paddle.visible, false);
+      assert.ok(seats[0].paddle.visible); assertGrips(seats[0]);
+      const solo = seats[0].paddle.quaternion.clone();
+      occupants = 2; await ticks(3);
+      assert.ok(solo.angleTo(seats[0].paddle.quaternion) > .01, "the operator changes from solo to stern stroke");
+      assert.ok(seats[0].paddle.quaternion.angleTo(seats[1].paddle.quaternion) > .04, "bow and stern use different sweeps");
+      for (const effort of [1, -1, 0]) {
+        for (const phase of [.05, .18, .41, .55, .68, .94]) {
+          guestStroke = stroke = [phase, effort, .8]; await ticks();
+          seats.forEach(assertGrips);
+        }
+      }
+      stroke = [.05, 1, 0]; guestStroke = [.3, 0, 0]; await ticks();
+      const forward = seats[0].paddle.quaternion.clone(), idle = seats[1].paddle.quaternion.clone();
+      stroke = [.05, -1, 0]; await ticks();
+      assert.ok(forward.angleTo(seats[0].paddle.quaternion) > .25, "backstroke reverses the sweep");
+      assert.ok(idle.angleTo(seats[1].paddle.quaternion) < 1e-6, "an idle bow paddler keeps its independent pose");
+      occupants = 1; stroke = [.18, 1, .8]; await ticks();
+      assert.ok(solo.angleTo(seats[0].paddle.quaternion) < 1e-6, "the remaining operator resumes solo playback");
+      assert.equal(seats[1].paddle.visible, false);
+      stroke = undefined; await ticks();
+      assert.equal(rigAt("operator").visible, false);
+      assert.equal(seats[0].paddle.visible, false);
+      await render(null);
+      for (const { rig, position, rotations } of rests) {
+        assert.ok(rig.position.equals(position));
+        for (const [joint, rotation] of rotations) assert.ok(joint.quaternion.equals(rotation), joint.name);
+      }
+      for (const {paddle} of seats) {
+        assert.deepEqual(paddle.position.toArray(), [0, 0, 0]);
+        assert.ok(paddle.quaternion.equals(new THREE.Quaternion()));
+      }
     });
   } finally {
     if (renderer) await act(async () => renderer.unmount());

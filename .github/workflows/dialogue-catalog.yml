@@ -2,6 +2,8 @@ name: Dialogue catalog and progression
 on:
   pull_request:
     paths:
+      - 'avenlab-server/src/social/model.rs'
+      - 'avenlab-server/src/server/tests/quests/nearby_speech.rs'
       - 'packages/dialogue-catalog/**'
       - 'frontend/src/game/dialogue/**'
       - 'frontend/src/game/welcome/**'
@@ -14,9 +16,34 @@ permissions:
 jobs:
   dialogue-tests:
     runs-on: ubuntu-latest
+    outputs:
+      roster_changed: ${{ steps.roster.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Detect Rust voice roster changes in this pull request
+        if: github.event_name == 'pull_request'
+        id: roster
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- avenlab-server/src/social/model.rs avenlab-server/src/server/tests/quests/nearby_speech.rs; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm run test:dialogue
+  rust-voice-roster:
+    name: Rust voice roster
+    needs: dialogue-tests
+    if: needs.dialogue-tests.outputs.roster_changed == 'true'
+    runs-on: ubuntu-latest
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the roster and nearby speech in the game server
+        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server -- 'server::tests::quests::nearby_speech::'

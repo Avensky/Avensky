@@ -56,6 +56,7 @@ struct Tornado {
     start_seconds: f64,
     lead_seconds: f64,
     crossing_seconds: f64,
+    lift_seconds: f64,
     from_x: f32,
     to_x: f32,
     z: f32,
@@ -296,6 +297,19 @@ impl TornadoRoute {
 }
 
 impl GroundVortex {
+    /// The middle of a verified crossing has a short, narrow lifting core.
+    /// Fade below bridge height and limit upward speed without pinning a car.
+    pub(crate) fn updraft(&self, p: Vector<f32>, vy: f32, mass: f32) -> f32 {
+        let t = &CYCLE.tornado;
+        let h = p.y - self.y;
+        if !(-0.5..3.).contains(&h) || mass < 1. || self.contact < 0.95 { return 0.; }
+        let r2 = (p.x - self.x).powi(2) + (p.z - self.z).powi(2);
+        let core = (1. - r2 / (t.radius * 0.34).powi(2)).clamp(0., 1.);
+        let altitude = ((3. - h) / 1.25).clamp(0., 1.);
+        let speed = ((4. - vy) / 2.).clamp(0., 1.);
+        (21000. / mass).min(17.) * core * altitude * speed * self.contact
+    }
+
     /// A ground encounter cannot reach cars on another level.
     pub(crate) fn wind_at(&self, air: Vector<f32>, position: Vector<f32>) -> Vector<f32> {
         if (position.y - self.y).abs() > 3. {
@@ -486,4 +500,18 @@ mod tests {
         let wall = wind(615., -631., 242.);
         assert!(side_force(&body, wall, 300., true).norm() <= body.mass() * 0.06);
     }
+}
+
+// Dispatch only once the visible funnel has lifted. The Harbor strip borders
+// the avenue. Editor routes only guarantee clear space on the strip itself.
+pub(crate) fn recovery_site(seconds: f64, route: Option<TornadoRoute>) -> Option<(f64, [f32; 3], f32)> {
+    let t = &CYCLE.tornado;
+    let period = CYCLE.phase_seconds * CYCLE.phases.len() as f64 * CYCLE.cyclone.cycles as f64;
+    let age = seconds.rem_euclid(period) - t.start_seconds - t.lead_seconds
+        - t.crossing_seconds - t.lift_seconds;
+    if !(0.0..150.).contains(&age) { return None; }
+    let Some(r) = route else { return Some((age, [-244., 0., -262.6], 0.)); };
+    let angle = (r.from[1] - r.to[1]).atan2(r.to[0] - r.from[0]);
+    Some((age, [(r.from[0]+r.to[0])*0.5 + 5.*angle.sin(), r.y,
+        (r.from[1]+r.to[1])*0.5 + 5.*angle.cos()], angle))
 }

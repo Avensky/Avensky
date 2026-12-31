@@ -1,0 +1,14 @@
+{
+  "/models/world/garage-workshop/furniture.glb": {
+    "sha256": "4f2624ac725c150c8e4c3a375e839da9c7a47c4146c73b0b954e918a1e326c50",
+    "size": 6865328
+  },
+  "/models/world/garage-workshop/wheel-service.glb": {
+    "sha256": "1b485a8db4ea26680e53e2a10622f2d39a42704beb6f9e1cba72f8f8d3a66fa3",
+    "size": 6478752
+  },
+  "/models/world/garage-workshop/tools-and-parts.glb": {
+    "sha256": "fa9769235445bd36f9b4e8d4a4a2d0f6361f16e38b93afad357e8a8dbe248807",
+    "size": 2566952
+  }
+}

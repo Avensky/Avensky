@@ -32,6 +32,7 @@ The versioned JSON is independent of the voice engine and the runtime.
 Open **Settings → Audio** to choose an audition voice and line, then play or
 stop the preview. Character creation and Audio settings use the same fixed
 voice-specific takes for four existing garage, wardrobe, vehicle and playful lines.
+The color reaction starts with the character considering a different color in their own language. The garage song has a separate audition with the English lyric caption.
 The clips play on demand and stop when the player changes sample or voice,
 leaves the panel, or hides the page.
 
@@ -64,13 +65,13 @@ Each take was synthesized and mastered to a −19 LUFS target with a −2 dBTP c
 
 | Profile | Voice and source |
 | --- | --- |
-| Grounded | Kokoro, 80% `am_onyx` and 20% `am_michael` |
-| Dry | Pocket Javert, Kyutai Unmute Voice Donation (CC0) |
+| Grounded | Kokoro, 74% `am_michael` and 26% `am_fenrir` |
+| Dry | Open Line C, 72% `bm_george` and 28% `bm_lewis` (British English) |
 | Warm | Kokoro, 78% `af_bella` and 22% `af_heart` |
 | Clear | Pocket Alba, casual voice performed by Alba MacKenna (CC BY 4.0) |
 | Bright | Pocket Eve, CSTR VCTK Corpus speaker p361 (CC BY 4.0) |
-| Quick | Pocket Marius, Kyutai Unmute Voice Donation (CC0) |
-| Steady | Pocket Charles, CSTR VCTK Corpus speaker p254 (CC BY 4.0) |
+| Quick | Open Line B, 70% `am_puck` and 30% `am_eric` (American English) |
+| Steady | Kokoro, 62% `am_eric` and 38% `am_onyx` |
 | Velvet | Pocket Vera, CSTR VCTK Corpus speaker p229 (CC BY 4.0) |
 | Poised | Pocket Azelma, CSTR VCTK Corpus speaker p303 (CC BY 4.0) |
 
@@ -81,6 +82,16 @@ The audition exports contain synthesized Avensky dialogue.
 The three recorded solo idles use the same voice profiles and mastering,
 with leading silence trimmed to match the garage gestures. They are available
 in the Audio audition picker as well.
+
+## Refreshing the ten male heroes
+
+The final pass after any legacy garage, social, banter or family pack regeneration is:
+
+```sh
+python scripts/record_male_heroes.py /path/to/models /path/to/fresh-session --install
+```
+
+Use a new session directory for each cast or script revision. The renderer skips completed MP3s for interrupted sessions. It uses kokoro-onnx 0.6.1, ONNX Runtime 1.32.0, numpy, ffmpeg, praat-parselmouth 0.4.7 and the Japanese dictionary below. It updates 446 garage and banter clips, 128 social clips and 20 family takes while preserving existing filenames. A profile uses one blend across its native and English readings. The Spanish variety labels describe the script and phonemizer, not a verified actor birthplace. The older individual generators below document the original sessions.
 
 ## Voiced garage idles
 
@@ -103,7 +114,7 @@ recording already playing can finish after its caption expires.
 
 ### Garage stories and harbor radio
 
-A newly created career opens its first personal-garage visit with the shop address and the courage it takes to knock. The creation acknowledgment arms this single line on the device. Existing characters hear the ongoing memories in garage, Wardrobe and room-editor idles. Mom's blue bowl, a shared bathroom mirror and the bus ride to the shop recur alongside a short hum. Personality weights influence the lines. The old gesture-matched takes still play in the garage.
+A newly created career opens its first personal-garage visit with the equipped character singing “Tide Rolls In.” The creation acknowledgment arms this performance once on the device. With voices enabled, it waits for browser audio to unlock and for an active radio, conversation or voice preview to finish. Its English caption is “♪ Sun goes down. The tide rolls in. ♪”. The same character can sing it again in the personal garage after at least eight minutes, on a quiet idle turn between ordinary reactions. Character Voices controls the audio. Ambient Dialogue controls the idle reprise. Existing careers keep their arrival bookmark and can hear the song on an idle turn. Mom’s blue bowl, the bathroom mirror, the bus ride to the shop and the gesture-matched lines remain in the regular rotation.
 
 Harbor radio rotates three fictional items at UTC midnight. A character can comment once per date on this device. The Luma Vex visit, ferry and Rico Vane meet give the character something to remember about family. They are ambient lore. Gameplay objectives and NPC appearances still come from the world systems.
 
@@ -130,7 +141,7 @@ take separately.
 
 | Spoken variety | Female | Male |
 | --- | --- | --- |
-| Japanese | Hana (gentle), Yui (playful), Mio (very high, lilting) | Ren (warm), Sora (brighter, easygoing), Daichi (deep, measured) |
+| Japanese | Hana (gentle), Yui (playful), Mio (very high, lilting) | Ren (warm), Sora (brighter, easygoing), Daichi (low, measured) |
 | Latin American Spanish | Luz (general Latin American), Alma (Rioplatense) | Mateo (Mexico), Gael (general Latin American) |
 | Spanish from Spain | Irene | Pablo |
 
@@ -138,17 +149,17 @@ The Japanese script is in `garage-ja.v1.json`. Character readings in `garage-ja-
 
 #### Recording recipes and credits
 
-The Japanese recordings use the pinned Kokoro files above, Misaki 0.9.4 Cutlet and UniDic Lite 1.0.8. Hana uses `jf_alpha`. Yui uses 68% `jf_tebukuro` and 32% `jf_alpha` at 1.06×, and Ren uses `jm_kumo` at 1.01×. Mio uses `jf_tebukuro` with a 3.5-semitone lift. Sora blends 82% `jm_kumo` with 18% `jf_alpha` and adds 2.5 semitones. Daichi uses `jm_kumo` three semitones lower at 0.94×. The offline pitch changes preserve formants. The audition pace setting remains independent.
+The Japanese recordings use the pinned Kokoro files above, Misaki 0.9.4 Cutlet and UniDic Lite 1.0.8. Hana uses `jf_alpha`. Yui uses 68% `jf_tebukuro` and 32% `jf_alpha` at 1.06×. Mio uses `jf_tebukuro` with a 3.5-semitone lift. The male cast uses native Japanese phonemes with three different stock blends. Ren combines 68% `jm_kumo` with 32% `am_michael`, Sora combines 61% `jm_kumo` with 39% `am_puck`, and Daichi combines 64% `jm_kumo` with 36% `bm_george`. Their dialogue uses no offline pitch shift. The audition pace setting remains independent.
 
 [Kokoro's voice credits](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md#japanese) identify Television Nishinippon announcers' readings of [手袋を買いに](https://github.com/koniwa/koniwa/blob/master/source/tnc/tnc__tebukurowokaini.txt) and [蜘蛛の糸](https://github.com/koniwa/koniwa/blob/master/source/tnc/tnc__kumonoito.txt) in the Koniwa collection, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). These recordings synthesize original Avensky lines.
 
 | Spanish profile | Recording source |
 | --- | --- |
-| Luz and Gael | Kokoro stock `ef_dora` and `em_alex`, with the `es-419` pronunciation frontend. The stock voices carry no documented Mexican state of origin. |
-| Mateo | Piper `es_MX-ald-medium`. Aldo's [Mexican Spanish corpus](https://huggingface.co/datasets/rmcpantoja/Ald_Mexican_Spanish_speech_dataset) uses the Unlicense. The model card gives Mexico as the locale. |
+| Luz and Gael | Kokoro `ef_dora` for Luz. Gael uses 62% `em_alex` and 38% `am_michael`. Both use the Latin American Spanish frontend. |
+| Mateo | Kokoro, 79% `em_santa` and 21% `am_puck`. Mexican script with Latin American Spanish pronunciation. |
 | Alma | Piper `es_AR-daniela-high`, trained by Larcanio. The source is the Argentine volunteer recordings in [OpenSLR 61](https://openslr.org/61/), © 2018–2019 Google, Inc., described by Guevara-Rukoz et al. (2020). Alma's synthesized Avensky takes are offered under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). |
 | Irene | Piper `es_ES-sharvard-medium`, speaker F (1), from the [SHARVARD corpus](https://datashare.ed.ac.uk/handle/10283/574) by Vincent Aubanel, María Luisa García Lecumberri and Martin Cooke, LISTA Consortium, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The recordings are synthesized dialogue. |
-| Pablo | Piper `es_ES-davefx-medium`, single speaker, [CC0 source corpus](https://huggingface.co/rhasspy/piper-voices/blob/a60bfb1358818a92675b3a2d9d48fb8ea47035c1/es/es_ES/davefx/medium/MODEL_CARD). |
+| Pablo | Kokoro, 55% `em_santa` and 45% `em_alex`, with the `es` frontend. |
 
 The Piper files for Spain and Mexico use [revision a60bfb1](https://huggingface.co/rhasspy/piper-voices/tree/a60bfb1358818a92675b3a2d9d48fb8ea47035c1/es). Daniela uses [revision 670c4b3](https://huggingface.co/rhasspy/piper-voices/tree/670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05/es/es_AR/daniela/high). Place the named ONNX files and matching JSON configs alongside the two pinned Kokoro files. Use Piper 1.3.0, kokoro-onnx 0.4.9 and ffmpeg. Both generators accept `--only` with profile IDs. The pack writer normalizes mono 24 kHz, 64 kbps MP3s to a −19 LUFS target and −2 dBTP ceiling. Vite publishes each take with its content hash.
 
@@ -165,7 +176,7 @@ The equipped voice supplies the character's first language. Private garage, Ward
 
 On foot in the Harbor, **Comms → Social** offers eight lines to nearby drivers. The server checks each addressed listener against the existing 2.5 m conversation reach and obstructions. Everyone hears the same take. A group sharing Japanese or Spanish uses that language, including across Spanish regional varieties. A mixed group uses English in the speaker's own voice. English captions follow the dialogue subtitle preference. The parts-shop owner Inez speaks Spanish with a Spanish-speaking hero and English with other heroes. Accepting her delivery or returning the shipment cues a short answer in the hero's equipped voice after server confirmation.
 
-A new arrival hums three notes before rehearsing what to say at the shop door. Each hero's tune uses their own recorded hum. From the next UTC calendar day after the career's first garage visit on the device, **Mission Log → Messages** offers a voicemail from the hero's sister. Her message opens with the same notes and follows the hero's native language. Players can replay it or read its transcript.
+The opening and idle reprise share a single pre-rendered performance per voice in `song.zip`. From the next UTC calendar day after the career’s first garage visit on the device, **Mission Log → Messages** offers a voicemail from the hero’s sister. Her message keeps its own three-note family signature and follows the hero’s native language. Players can replay it or read its transcript.
 
 The scripts are `social-speech.v1.json`, `inez-speech.v1.json` and `sister-message.v1.json`. The recordings use the stock models and attributions above. The English Pocket social takes use the [CSTR no-cloning GGUF conversion](https://huggingface.co/cstr/pocket-tts-GGUF/tree/d10681033bba2211a03e65a741a7951462b04252), SHA-256 `4a2fbce8e24766d32a50d82bfef3f2c6c6b19a8fcb78ea23220d4a0639228655`, and the corresponding Kyutai prepared voice embeddings. Inez blends 70% Kokoro `ef_dora` and 30% `af_sarah` at −1.5 semitones. The sister uses one blend across all three languages, 45% `jf_alpha`, 35% `ef_dora` and 20% `af_heart`. The family motif uses the original recorded voice, raising the second note three semitones and lowering the last note two semitones from the opening pitch.
 
@@ -378,3 +389,5 @@ location may be inferred or attached to awareness commands; retain the
 existing minimap contact visibility policy. World-space tactical markers remain planned. Review real device/controller behavior and layout; the pure
 catalog/gesture checks do not prove runtime integration. Run npm run
 test:dialogue and frontend build before promotion.
+
+The English male picker includes Spark (audition C, Supertonic 3 M1), Echo (F, Kokoro am_echo) and Fable (G, Kokoro bm_fable). Each retains its four original audition takes under `dialogue/takes`. The other garage and social lines are in the corresponding actor packs. Render those packs with `python scripts/record_shortlisted_voices.py VOICE MODEL_DIRECTORY`. Spark uses sherpa-onnx's Supertonic 3 model directory. Echo and Fable use the pinned Kokoro ONNX model and speaker styles. All three voices play from recorded assets.

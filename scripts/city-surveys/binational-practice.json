@@ -1,0 +1,80 @@
+{
+  "frame": "../../frontend/src/worldBuilder/generation/binationalFrame.json",
+  "survey": {
+    "output": "../../frontend/src/worldBuilder/generation/binationalSurvey.json",
+    "size": [
+      160,
+      220
+    ],
+    "marineEdges": [
+      "west"
+    ],
+    "elevation": {
+      "credit": "Copernicus DEM GLO-90. \u00a9 DLR e.V. 2010\u20132014 and \u00a9 Airbus Defence and Space GmbH 2014\u20132018, provided under COPERNICUS by the European Union and ESA. Derived elevation grid. https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model",
+      "rasters": [
+        {
+          "uri": "https://copernicus-dem-90m.s3.amazonaws.com/Copernicus_DSM_COG_30_N31_00_W117_00_DEM/Copernicus_DSM_COG_30_N31_00_W117_00_DEM.tif",
+          "sha256": "48d97688ed4d1b7475eb5cd4d0fbc427340d9f7651c66d03cafb70b7def57cc8"
+        },
+        {
+          "uri": "https://copernicus-dem-90m.s3.amazonaws.com/Copernicus_DSM_COG_30_N32_00_W118_00_DEM/Copernicus_DSM_COG_30_N32_00_W118_00_DEM.tif",
+          "sha256": "210c1a8c8ac829294e948a6979f19001175008f19689f8bd7d549f349f6174a3"
+        },
+        {
+          "uri": "https://copernicus-dem-90m.s3.amazonaws.com/Copernicus_DSM_COG_30_N32_00_W117_00_DEM/Copernicus_DSM_COG_30_N32_00_W117_00_DEM.tif",
+          "sha256": "cc746bbb3295bf41d4fee71b4bf4997d15fbf3a30dcc3c5e77e3d9c0c8350fac"
+        },
+        {
+          "uri": "https://copernicus-dem-90m.s3.amazonaws.com/Copernicus_DSM_COG_30_N33_00_W118_00_DEM/Copernicus_DSM_COG_30_N33_00_W118_00_DEM.tif",
+          "sha256": "801be707adc710782595a04fc2bfdeb782becb872e16323371bb2f1a0054cbe2"
+        },
+        {
+          "uri": "https://copernicus-dem-90m.s3.amazonaws.com/Copernicus_DSM_COG_30_N33_00_W117_00_DEM/Copernicus_DSM_COG_30_N33_00_W117_00_DEM.tif",
+          "sha256": "2b126547ec60e3cdb665a0ee0127d12c8eaaf3433a714d4836f83e2356739b18"
+        }
+      ]
+    },
+    "worldCover": {
+      "credit": "\u00a9 ESA WorldCover project 2021. Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. ESA WorldCover 10m 2021 v200, CC BY 4.0. https://doi.org/10.5281/zenodo.7254221",
+      "rasters": [
+        {
+          "uri": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N30W120_Map.tif",
+          "sha256": "3242f339a2a0c06d2d7a5612f4702d01d24333273571cb12f7d09faa9228f916"
+        },
+        {
+          "uri": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N30W117_Map.tif",
+          "sha256": "97c3059ad1ed1937e1cc0a4978e907ccf4e1f9e7ad6d58a70279e15b16969e0a"
+        },
+        {
+          "uri": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N33W120_Map.tif",
+          "sha256": "61e0909a51e2e76a6f153599316753370be937d0ce150261d023006a80613385"
+        },
+        {
+          "uri": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N33W117_Map.tif",
+          "sha256": "e0da12cba97b3bf9480fd7d88efb4e4518aed6448e4a5d8a83a40d4fbe12545b"
+        }
+      ]
+    },
+    "fillOffshoreNodata": true,
+    "materialCoverage": "../../frontend/src/assets/worlds/binational-cover.webp"
+  },
+  "imagery": {
+    "output": "../../frontend/src/assets/worlds/binational-satellite.webp",
+    "size": [
+      1200,
+      2016
+    ],
+    "description": "San Diego\u2013Baja California geographic terrain mosaic. Sentinel-2 Level-2A true colour, October 19 and 21, 2024. Zones 11SMR, 11SNR, 11SMS and 11SNS.",
+    "credit": "Contains modified Copernicus Sentinel data (2024).",
+    "rasters": [
+      "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/11/S/MR/2024/10/S2A_11SMR_20241021_0_L2A/TCI.tif",
+      "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/11/S/MR/2024/10/S2B_11SMR_20241019_0_L2A/TCI.tif",
+      "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/11/S/NR/2024/10/S2A_11SNR_20241021_0_L2A/TCI.tif",
+      "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/11/S/NR/2024/10/S2B_11SNR_20241019_0_L2A/TCI.tif",
+      "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/11/S/MS/2024/10/S2A_11SMS_20241021_0_L2A/TCI.tif",
+      "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/11/S/MS/2024/10/S2B_11SMS_20241019_0_L2A/TCI.tif",
+      "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/11/S/NS/2024/10/S2A_11SNS_20241021_0_L2A/TCI.tif",
+      "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/11/S/NS/2024/10/S2B_11SNS_20241019_0_L2A/TCI.tif"
+    ]
+  }
+}

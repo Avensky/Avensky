@@ -1,6 +1,6 @@
 # World Builder — Layered navigation and implementation map
 
-**Status: the first project and geographic editing slice is implemented in source. The complete 13-screen vision remains partly planned.** The current slice includes Projects/Library/Create, independent browser drafts and real World → District → Block → Building editing groups. It does not implement the complete terrain, water, city, interior or publishing systems described below. This document does not establish a staging deployment or physical-device verification.
+**Status: the first project and geographic editing slice is implemented in source. The complete 13-screen vision remains partly planned.** The current slice includes Projects/Templates/Create, independent browser drafts and real World → District → Block → Building editing groups. It does not implement the complete terrain, water, city, interior or publishing systems described below. This document does not establish a staging deployment or physical-device verification.
 
 Use this with the [mobile UI guide](WORLD_BUILDER_MOBILE_UI.md), [world roadmap](WORLD_ROADMAP.md), [world design](WORLD_DESIGN.md), [menu design](MENU_DESIGN.md) and [staging world guide](STAGING_OPEN_WORLD.md). [Harbor Loop](HARBOR_LOOP.md) owns that template's dimensions, geometry and current physical capabilities. Keep one authored private garage, the existing source-to-derived-artifact pipeline and stable saved object identities.
 
@@ -9,7 +9,7 @@ Use this with the [mobile UI guide](WORLD_BUILDER_MOBILE_UI.md), [world roadmap]
 ```mermaid
 flowchart TD
  A[World Editor hub] --> B[Edit Garage]
- A --> C[Projects and Library]
+ A --> C[Projects and Templates]
  C --> D[Create draft]
  C --> E[Open draft]
  D --> F[World Overview]
@@ -24,7 +24,13 @@ flowchart TD
  B --> A
 ```
 
-Projects shows local drafts and their details; Library supplies installed templates. Create chooses a name and template, then opens an independently saved copy of the actual source and layout. Its footprint comes from that template. It does not register a new installed map or create a new server world. An admitted sandbox/editor session can still open the editor directly; visiting World Projects does not release its underlying session.
+Projects shows local drafts and their details. Templates lists installed starting maps, with San Diego and Baja first. In **Create local draft**, choose the starting map and name the copy. **Show test maps** includes the road and workshop test environments. Harbor Canal uses the fleet template for new drafts. Earlier red and blue drafts still reopen by project ID. Each new draft uses the footprint of its starting map and is saved on the device. An admitted sandbox/editor session can still open the editor directly; visiting World Projects does not release its underlying session.
+
+In **Generate**, **Shorelines and parks** groups Marinas & Beaches, planting, ponds and water tools. **Districts and buildings** includes geographic districts and parking structures. **Roads and terrain** contains the driving circuits, crossings and landforms.
+
+Open a **San Diego–Baja Regional Practice** or **Mini San Diego** draft and choose **World Overview → San Diego places**.
+Choose **Yacht clubs** or **Golf courses**, select a venue and choose **Locate in this draft** to frame its map location. Mini San Diego lists the places inside its smaller map.
+**Open place in regional atlas** shows the full venue entry. The directory identifies the modeled San Diego Yacht Club basin and labels other venue pins as geographic references.
 
 The geographic hierarchy is persisted in optional `WorldLayout.groups`. A district belongs to the world, a block to a district, and a building to a block. Groups have stable IDs, parent IDs, direct object membership and optional bounds for empty areas. Ancestor views include descendants. Old layouts without groups remain editable at world level.
 
@@ -44,7 +50,7 @@ Detailed Tools retains precise measurements, selection/transform modes, pan, gri
 
 ## Shared in-game UI grammar
 
-- **Left header:** the shared branded Avensky Back tab and the smaller Overview / Landscape / Routes / Build / Tools tabs occupy one row. The inner strip scrolls horizontally when needed. Projects uses Projects / Library in the same composition.
+- **Left header:** the shared branded Avensky Back tab and the smaller Overview / Landscape / Routes / Build / Tools tabs occupy one row. The inner strip scrolls horizontally when needed. Projects uses Projects / Templates in the same composition.
 - **Right header:** mirrored, reverse-angle Undo / Redo / Save actions stay at the right edge. Project selection uses New and Open/Create. Narrow layouts compact the painted faces and action labels while retaining the touch targets; no second row of inner tabs is introduced.
 - **Contextual panel:** one right-hand work panel in landscape and desktop, or one bottom sheet in narrow portrait. The same panel changes from category pictures to placement, selection or detailed tools. Hide/Show returns space to the canvas; draggable collapsed/half/full sheet states are not part of this slice.
 - **Cards and controls:** use the accepted themed chrome, large picture tiles, short labels, selected/focused states and at least 44 px controls. Scrolling a tile rail must not select, open or place its item.
@@ -76,7 +82,7 @@ The numbered plan remains useful for the complete product, but its rows are not 
 | 01 | World Editor Hub | Edit Garage / World Projects entry and return | Keep the canonical garage and actor handoff as other layers expand |
 | 02 | Edit Garage | Existing layered picture menus and object editing in the real garage | Separate garage-specific improvements; do not generate a replacement private garage |
 | 03 | World Projects | List, open, rename and delete independent local drafts | Expansion associations, community candidates and broader project management |
-| 04 | World Selection | Combined into Projects and Library; installed templates remain discoverable | Any dedicated expansion/community selection flow |
+| 04 | World Selection | Combined into Projects and Templates; installed templates remain discoverable | Any dedicated expansion/community selection flow |
 | 05 | Create World | Name plus a real template-backed local copy | Additional creation choices, arbitrary extent controls and broader ownership flows |
 | 06 | World Overview | Persistent canvas, plan/3D view, geographic cards, breadcrumbs and camera focus | Additional world-scale presentation as new source systems arrive |
 | 07 | Terrain Editor | Landscape catalog and existing supported landform/excavation pieces | Freeform flatten/raise/lower/smooth brushes, continuous hills/mountains/valleys and road grading |
@@ -100,7 +106,7 @@ One flagship world per expansion pack remains an intended content-packaging defa
 
 ## Acceptance and evidence boundaries
 
-- Exercise the implemented path: hub → Projects/Library → create/open → World → District → Block → Building, then Back through each active layer. Test city, lot, floor and room paths only when those nodes exist.
+- Exercise the implemented path: hub → Projects/Templates → create/open → World → District → Block → Building, then Back through each active layer. Test city, lot, floor and room paths only when those nodes exist.
 - Create two drafts from the same installed map; edit, rename, save, switch and reopen them independently. Include storage failure, legacy migration and a saved-world destination change.
 - Retain placement, locking, exact transforms, duplication, undo/redo, export, spawns, existing route/coastal tools and explicit test-drive paths. Geographic membership must round-trip with geometry.
 - Check narrow portrait and short landscape layouts, both header groups, safe areas, text scaling, controller focus and scrolling without activation. At most one normal editing panel should cover the canvas; confirmation dialogs are temporary layers.

@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "world_id": "binational_practice",
+  "release_state": "planning_only",
+  "yards": [
+    {
+      "id": "downtown_port",
+      "district_id": "barrio_logan",
+      "name": "Downtown Port Recovery",
+      "services": [
+        "impound",
+        "recovery",
+        "flatbed",
+        "delivery",
+        "repair"
+      ],
+      "status": "planned",
+      "vehicle_capacity": 24
+    },
+    {
+      "id": "south_bay",
+      "district_id": "chula_vista",
+      "name": "South Bay Tow & Repair",
+      "services": [
+        "recovery",
+        "flatbed",
+        "delivery",
+        "repair"
+      ],
+      "status": "planned",
+      "vehicle_capacity": 18
+    },
+    {
+      "id": "coastal",
+      "district_id": "airport_midway",
+      "name": "Midway & Point Loma Recovery",
+      "services": [
+        "recovery",
+        "flatbed",
+        "delivery"
+      ],
+      "status": "planned",
+      "vehicle_capacity": 14
+    },
+    {
+      "id": "north_county",
+      "district_id": "penasquitos",
+      "name": "North County Recovery",
+      "services": [
+        "recovery",
+        "flatbed",
+        "delivery",
+        "repair"
+      ],
+      "status": "planned",
+      "vehicle_capacity": 18
+    },
+    {
+      "id": "mountain",
+      "district_id": "mountain_corridor",
+      "name": "Mountain Pass Rescue",
+      "services": [
+        "recovery",
+        "flatbed",
+        "delivery",
+        "repair"
+      ],
+      "status": "planned",
+      "vehicle_capacity": 12
+    },
+    {
+      "id": "baja_tijuana",
+      "district_id": "tijuana",
+      "name": "Tijuana Tow Depot",
+      "services": [
+        "recovery",
+        "flatbed",
+        "delivery",
+        "repair"
+      ],
+      "status": "planned",
+      "vehicle_capacity": 18
+    },
+    {
+      "id": "baja_ensenada",
+      "district_id": "ensenada",
+      "name": "Ensenada Coastal Recovery",
+      "services": [
+        "recovery",
+        "flatbed",
+        "delivery"
+      ],
+      "status": "planned",
+      "vehicle_capacity": 12
+    }
+  ],
+  "selection_policy": {
+    "nearest_by_drivable_route": true,
+    "require_connected_road_graph": true,
+    "require_open_yard": true,
+    "require_free_bay": true,
+    "impounded_car_requires_reclaim": true,
+    "persist_custody_across_disconnect": true,
+    "do_not_teleport_car": true
+  }
+}

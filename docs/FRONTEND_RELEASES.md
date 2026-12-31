@@ -24,6 +24,18 @@ For account and game-master testing, set the repository variable `STAGING_PLAYER
 4. Optionally set the repository variables `STAGING_PLAYER_ONBOARDING=1` and `STAGING_OPEN_WORLD_ID` to match the staging backend. Once the receiver and credentials are configured, run **Deploy to staging** on `main` to publish immediately. Future pushes publish automatically. Missing connection settings fail the publish job and its log lists the missing names.
 5. Set the Caddy root for each site to its separate `current` path after confirming its first candidate. Preserve the staging authentication and `/__staging-assets/` routing. Run Caddy's config validation before reloading it. Record the previous roots for rollback. Configure the approved bundle directory and production environment before the first live promotion.
 
+## Automatic cleanup of staging builds
+
+After a successful staging switch, the publisher keeps the active website and the two most recent other successful websites by staging receipt time. Under the same release lock, it retires only the `releases/<commit>/web` directories of older builds. Replaying a retired build restores its website from the submitted bundle. The small receipts, release manifests and private asset catalogs stay available for the gateway and promotions.
+
+The gateway requires a catalog before the game check runs. If the check fails, the next successful publish also discards the unused website after confirming its staging bundle, commit, asset catalog and entry point. Only complete candidates missing a receipt qualify. They never count as backups. A malformed receipt, a missing manifest or a mismatched catalog protects the folder.
+
+The game volume, player saves, database backups, recovery snapshot and production releases are outside this operation. The same safeguards for links, mounts and unexpected data apply to published and unpublished sites. Investigate skipped builds separately.
+
+The host runs the administrator-installed copy of `deploy/frontend/publish.py`. Updating the repository alone cannot update that file. On an existing staging server, install the reviewed publisher at `/usr/local/lib/avensky/publish.py` using the ownership and mode below. Keep a copy of the previous receiver and replace it atomically. This does not require a timer, a game restart or a change to SSH access.
+
+Check the next successful **publish-staging** job for `Staging web retention active=… backups=… retired=… unpublished=… skipped=…`. A count of zero retired builds is expected while there are three or fewer valid sites. If the line is missing, check for a retention warning and verify the installed receiver version. Count only `web` directories when measuring the number of builds.
+
 ## Include the staging game server
 
 On Vultr, install Git, rsync, Docker with the Compose plugin, and Python 3. Give the root account read-only Git access to the Avensky repository. From the reviewed release checkout, run:
@@ -50,6 +62,12 @@ The `main` staging workflow **always checks the matching Rust game server** when
 On each release the host fetches the exact main commit. It compares the Docker context inputs (`avenlab-server/`, `packages/wardrobe-catalog/`, and `.dockerignore`) with the running image label. A frontend-only change after the baseline skips the rebuild and restart. When the inputs change, Docker builds while the old game serves players. The helper then stops the staging writer, copies the complete staging data volume, recreates the staging service and checks a WebSocket handshake. The frontend switches after that check succeeds. Allow disk space for the build and a cold copy of the volume.
 
 If activation fails, the helper restores the previous image and cold snapshot. A retry recovers an interrupted change before starting another. The root-only `/var/lib/avensky-staging-deploy/pending.json` records an incomplete transition. Keep the snapshot and journal together until recovery succeeds. Re-run the failed GitHub Actions job while its commit is still the tip of main, or publish the newer tip. A successful backend replacement disconnects active sessions; players can reconnect once the check passes.
+
+### Measuring development turnaround
+
+Time the queue, PR checks, staging build and SSH publish separately. Compare the same change category and record whether each cache hit. A cold run includes dependency downloads and compilation. GitHub scopes caches created by pull requests to their merge ref, so expect reuse on later pushes to that PR. A new PR can also read applicable default-branch caches. Superseded PR jobs can stop. The staging publisher finishes under its existing concurrency lock.
+
+The staging Docker build compiles dependencies from the locked manifest before copying the server and wardrobe catalog. It removes the temporary application and its Cargo fingerprints in that same layer. After the first build, a server or catalog change can reuse the dependencies and must compile the actual server. A new builder image, manifest change or cache eviction can require a cold build. Check the dependency step for a Docker cache hit and the following build for a fresh server compile. A frontend-only change still skips the game rebuild when its input label matches.
 
 ## Staging and live gates
 

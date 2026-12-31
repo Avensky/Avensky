@@ -1,3 +1,4 @@
+import { blendCrew, blendStroke } from "../net/smallCraftSnapshot";
 import { useConnectionView, useMotionView } from "../store/session/networkViews";
 // Render completed backend poses on a short timeline; never simulate forces here.
 import { useCallback, useEffect, useRef } from "react";
@@ -45,6 +46,7 @@ type TimedPose = { timeMs: number; pose: PhysicsEntitySnapshot };
 type History = {
   frames: TimedPose[];
   lastTick?: number;
+  respawns?: number;
   lastServerMs?: number;
   lastReceivedMs: number;
 };
@@ -182,7 +184,13 @@ export class PhysicsInterpolationBuffer {
     // camera through the gap or interpolate the burst back toward the origin.
     const blink = Boolean((pose.resource_mask ?? 0) & ResourceFlags.BLINK_STRESS) &&
       !((prior?.resource_mask ?? 0) & ResourceFlags.BLINK_STRESS);
-    if (!history || receivedMs - history.lastReceivedMs > STALE_GAP_MS || blink) {
+    // Safe respawn relocates the same entity. A teammate can revive it in place
+    // without changing this authoritative total. Older packets may omit stats.
+    const reported = pose.health?.stats?.respawns;
+    const respawns = reported !== undefined && Number.isSafeInteger(reported) && reported >= 0
+      ? Math.max(history?.respawns ?? 0, reported) : history?.respawns;
+    const respawned = history?.respawns !== undefined && respawns !== undefined && respawns > history.respawns;
+    if (!history || receivedMs - history.lastReceivedMs > STALE_GAP_MS || blink || respawned) {
       history = { frames: [], lastReceivedMs: receivedMs };
       this.histories.set(id, history);
     }
@@ -199,6 +207,7 @@ export class PhysicsInterpolationBuffer {
       timeMs = Math.max(tail.timeMs + .01, expected + correction, receivedMs - 12);
     }
     history.frames.push({ timeMs, pose });
+    history.respawns = respawns;
     history.lastTick = tick;
     history.lastServerMs = serverMs;
     history.lastReceivedMs = receivedMs;
@@ -233,6 +242,11 @@ export class PhysicsInterpolationBuffer {
     return {
       ...b.pose,
       position, rotation,
+      ...(a.pose.work_pose !== undefined && b.pose.work_pose !== undefined
+        ? { work_pose: a.pose.work_pose + (b.pose.work_pose - a.pose.work_pose) * t } : {}),
+      ...(a.pose.paddle_stroke && b.pose.paddle_stroke ? { paddle_stroke: blendStroke(a.pose.paddle_stroke, b.pose.paddle_stroke, t) } : {}),
+      ...(a.pose.paddle_crew && b.pose.paddle_crew ? { paddle_crew: blendCrew(a.pose.paddle_crew, b.pose.paddle_crew, t) } : {}),
+      ...(a.pose.trailer && b.pose.trailer ? {trailer:lerpVec3(a.pose.trailer,b.pose.trailer,t)} : {}),
       combat: blendCombatAim(a.pose.combat,b.pose.combat,t),
       guard: a.pose.guard?.panel_yaw !== undefined && b.pose.guard?.panel_yaw !== undefined
         ? {...b.pose.guard, panel_yaw:blendYaw(a.pose.guard.panel_yaw,b.pose.guard.panel_yaw,t)}

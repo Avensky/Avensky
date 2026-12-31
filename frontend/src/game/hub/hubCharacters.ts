@@ -1,4 +1,5 @@
 import type { CharacterChoice } from "../characters/characterCatalog";
+import { validRookWardrobe } from "../characters/rookWardrobeValidation";
 import characters from "../../../../packages/wardrobe-catalog/characters.json";
 import appearanceOptions from "../../../../packages/wardrobe-catalog/character-appearance.json";
 import fittedHair from "../../../../packages/wardrobe-catalog/fitted-hair.json";
@@ -7,18 +8,20 @@ import garments from "../../../../packages/wardrobe-catalog/character-garments.j
 import village from "../../../../packages/wardrobe-catalog/character-village-pieces.json";
 import discovered from "../../../../packages/wardrobe-catalog/discovered-wardrobe-garments.json";
 import fitted from "../../../../packages/wardrobe-catalog/fitted-garments.json";
+import swimwear from "../../../../packages/wardrobe-catalog/swimwear-exports.json";
 import pieces from "../../../../packages/wardrobe-catalog/character-clothing-pieces.json";
 import drivers from "../../../../packages/wardrobe-catalog/vehicle-drivers.json";
 
 // Public rooms currently admit ten players; leave bounded room for future
 // capacity changes. Cosmetic records never contain asset URLs or profile data.
 export const MAX_HUB_CHARACTERS = 64;
-const choiceKeys = ["id", "outfit", "driver_id", "appearance", "prop", "wardrobe", "garments", "wardrobeTrial", "wardrobeEase", "removedClothing", "bra"];
-const appearanceKeys = [...Object.keys(appearanceOptions), "accent", "item_colors", "animation_fit", "bra_style", "briefs_style", "hair_palette", "hair_groom"];
+const choiceKeys = ["id", "outfit", "driver_id", "appearance", "prop", "wardrobe", "garments", "wardrobeTrial", "wardrobeEase", "removedClothing", "bra", "rookWardrobe"];
+const appearanceKeys = [...Object.keys(appearanceOptions), "accent", "item_colors", "animation_fit", "bra_style", "briefs_style", "hair_palette", "hair_groom", "brow_adjustments"];
+const browKeys = ["thickness", "height", "spacing", "curvature"];
 const requiredAppearance = ["hair", "hair_color", "skin", "headwear", "color"];
 const hairPieces = ["crown", "bangs", "left-side", "right-side", "left-braid", "right-braid", "nape", "bun", "ponytail"];
 const removals = ["top", "corset", "skirt", "shoes", "socks", "hat", "bow", "bonnet-bow", "harness", "bracer", "dress", "sleeves", "belt", "underskirt", "village-skirt", "outer-skirt", "coat"];
-const garmentCatalog: { id: string; slot: string; piece: string; retired?: boolean }[] = [...garments, ...village, ...discovered, ...fitted];
+const garmentCatalog: { id: string; slot: string; piece: string; retired?: boolean }[] = [...garments, ...village, ...discovered, ...fitted, ...swimwear];
 const garmentSlots = [...new Set(garmentCatalog.map(item => item.slot))];
 const paletteKeys = ["base", "roots", "highlights", "tips", "highlightStrength", "tipBlend"];
 const dyeKeys = ["color", "accent", "panel", "lining", "hardware", "laces", "closure", "finish"];
@@ -55,7 +58,8 @@ function itemColors(value: unknown, character: string): boolean {
     const [variant, piece, extra] = key.split(":");
     if (extra !== undefined || !pieces.some(item => item.id === piece)) return false;
     const set = wardrobe.find(item => item.id === variant);
-    const known = ["bra", "briefs"].includes(piece) ? character === "mara-vega" && variant === "underwear"
+    const known = ["bra", "briefs"].includes(piece) ? character === "mara-vega" && (variant === "underwear"
+      || garmentCatalog.some(item => item.id === variant && item.slot === piece && item.piece === piece))
       : characters.find(item => item.id === character)?.outfits.some(item => item.id === variant)
         || (character === "mara-vega" && (set || garmentCatalog.some(item => item.id === variant && item.piece === piece)))
         || (piece === "glasses" && ["round", "aviator"].includes(variant)) || (piece === "bag" && variant === "shop-bag");
@@ -75,6 +79,7 @@ function appearance(value: unknown, character: string): boolean {
     if (!options.some(item => item.id === entry && (!("characterId" in item) || !item.characterId || item.characterId === character))) return false;
   }
   if (!optional(value.accent, hex) || !optional(value.hair_palette, palette)
+    || !optional(value.brow_adjustments, brow => keys(brow, browKeys) && browKeys.every(key => numberIn(brow[key], -1, 1)))
     || !optional(value.item_colors, colors => itemColors(colors, character))
     || !optional(value.animation_fit, fit => oneOf(fit, ["auto", "full", "fitted"]))
     || !optional(value.bra_style, style => female && style === "push-up")
@@ -108,6 +113,7 @@ export function publicHubCharacter(value: unknown): value is CharacterChoice {
     || !optional(value.prop, prop => prop === "shop-bag")
     || !optional(value.wardrobe, choice => female && wardrobeChoice(choice))
     || !optional(value.wardrobeTrial, choice => female && wardrobeChoice(choice))
+    || !optional(value.rookWardrobe, wardrobe => value.id === "jules-okafor" && validRookWardrobe(wardrobe))
     || !optional(value.bra, flag => female && typeof flag === "boolean")) return false;
   if (value.garments !== undefined && (!female || !keys(value.garments, garmentSlots)
     || !Object.entries(value.garments).every(([slot, id]) => garmentCatalog.some(item => !item.retired && item.slot === slot && item.id === id)))) return false;

@@ -1,7 +1,9 @@
 import type { LayoutObject, V3 } from "./layoutDocument.ts";
 
+export type StreetTraffic = "two-way" | "street-approach" | "one-way" | "yield" | "apron";
+
 /** Cross sections in normalized object space. Rapier uses the same diagonal. */
-export type TerrainGrid = { surface?: "grass" | "dirt" | "firm"; columns: number; points: V3[] };
+export type TerrainGrid = { surface?: "grass" | "dirt" | "sand" | "firm"; trail?: boolean; traffic?: StreetTraffic; columns: number; points: V3[] };
 
 export function terrainIndices({ columns, points }: TerrainGrid) {
   const indices: number[] = [];
@@ -15,12 +17,19 @@ export function terrainIndices({ columns, points }: TerrainGrid) {
 
 export function validateTerrain(value: unknown) {
   const grid = value as TerrainGrid;
-  if (!grid || (grid.surface !== undefined && !["firm", "grass", "dirt"].includes(grid.surface)) || !Number.isInteger(grid.columns) || grid.columns < 2 || grid.columns > 64 ||
+  if (!grid || (grid.surface !== undefined && !["firm", "grass", "dirt", "sand"].includes(grid.surface)) || !Number.isInteger(grid.columns) || grid.columns < 2 || grid.columns > 64 ||
       !Array.isArray(grid.points) || grid.points.length < 2 * grid.columns ||
       grid.points.length > 4096 || grid.points.length % grid.columns ||
       grid.points.some(p => !Array.isArray(p) || p.length !== 3 ||
         p.some((v, i) => !Number.isFinite(v) || Math.abs(v - (i === 1 ? .5 : 0)) > .500001)))
     throw Error("Invalid terrain grid");
+  if (grid.traffic !== undefined && (!["two-way", "street-approach", "one-way", "yield", "apron"].includes(grid.traffic) || grid.columns !== 2 || grid.surface !== "firm"))
+    throw Error("A street ribbon needs two pavement edges and firm ground");
+  if (grid.traffic === "street-approach" && grid.points.length !== 4)
+    throw Error("A socket approach needs one mouth and one fork");
+  if (grid.trail !== undefined && (typeof grid.trail !== "boolean" ||
+      (grid.trail && (grid.columns !== 3 || !(grid.surface === "dirt" || grid.surface === "sand")))))
+    throw Error("A trail needs dirt or sand with three points per section");
   const indices = terrainIndices(grid);
   for (let i = 0; i < indices.length; i += 3) {
     const a = grid.points[indices[i]], b = grid.points[indices[i+1]], c = grid.points[indices[i+2]];
@@ -47,7 +56,7 @@ export function terrainOutline(item: LayoutObject): [number, number][] {
   const { columns, points } = item.terrain!;
   const a = item.yaw*Math.PI/180, c = Math.cos(a), s = Math.sin(a);
   const edge = points.filter((_,i) => i < columns || (i+1)%columns === 0);
-  const back = points.filter((_,i) => i >= points.length-columns || i%columns === 0).reverse();
+  const back = points.filter((_,i) => i > 0 && i < points.length-1 && (i >= points.length-columns || i%columns === 0)).reverse();
   return [...edge,...back].map(([x,,z]) => [
     item.position[0]+x*item.size[0]*c+z*item.size[2]*s,
     item.position[2]-x*item.size[0]*s+z*item.size[2]*c,

@@ -63,7 +63,7 @@ test('native Rook identities preserve authored expressions and seated eyes, lips
     assert.equal(a.mesh.geometry.morphAttributes.normal.length, a.mesh.geometry.morphAttributes.position.length);
     const model = {
       rookDorian: true, materials: new Map(), pieceMaterials: new Map(), hairDyes: new Map(),
-      applyFaceColors() {}, applyFaceLook: face.prepareVillagerFaceLook(a.root),
+      applyFaceColors() {}, applyBrowStyle() {}, applyFaceLook: face.prepareVillagerFaceLook(a.root),
       faceAccessories: { setGlasses() {}, setColors() {} },
     };
     const setLook = id => applyVillagerLook(model, catalog.characterLook({
@@ -145,6 +145,30 @@ test('both genders expose three supported looks that survive public hub validati
     }
     const wrong = catalog.characterFaceOptions(bodies.find(body => body[0] !== id)[0])[1].id;
     assert.equal(publicHubCharacter({ id, outfit, appearance: { ...catalog.characterAppearance(null), face_shape: wrong } }), false);
+  }
+});
+
+test('both starter faces can combine lip, lid and cheek colors and remove just the blush', () => {
+  const { makeup, eyeshadow, blush } = catalog.CHARACTER_APPEARANCE_OPTIONS;
+  for (const [id, outfit] of [['mara-vega', 'dockwear'], ['jules-okafor', 'night-run']]) {
+    const face = overrides => catalog.characterLook({ id, outfit, appearance: {
+      ...catalog.characterAppearance(null), makeup: 'mocha', eyeshadow: 'champagne', eyeliner: 'azure', ...overrides,
+    } });
+    const previous = face({});
+    assert.equal(previous.blush, undefined);
+    assert.equal(previous.lipstick, makeup.find(option => option.id === 'mocha').color);
+    assert.equal(previous.eyeshadow, eyeshadow.find(option => option.id === 'champagne').color);
+    assert(catalog.characterMakeupOptions(id).some(option => option.id === 'mocha'));
+    for (const option of blush) {
+      const look = face({ blush: option.id });
+      if (option.id === 'none') assert.equal(look.blush, undefined);
+      else assert.match(look.blush, /^#[0-9a-f]{6}$/i);
+      assert.equal(look.blush, option.color);
+      assert.equal(look.lipstick, previous.lipstick);
+      assert.equal(look.eyeshadow, previous.eyeshadow);
+      assert.equal(look.appearance.eyeliner, 'azure');
+    }
+    assert.equal(face({ blush: 'unknown' }).blush, undefined);
   }
 });
 
@@ -242,4 +266,54 @@ test('neutral medium and dark pigments remove compounded red while keeping local
     assert.deepEqual(original, before);
   }
   assert.deepEqual(authored, new Color(.9, .8, .7));
+});
+
+test('Rook opens the resting lids and matching lashes while preserving unilateral and full closure', () => {
+  const root = new Group();
+  root.userData.avenskyRig = 'rook-dorian-v1';
+  const channels = ['eyeWideRight', 'eyeBlinkLeft', 'eyeSquintRight', 'eyeBlinkRight', 'eyeWideLeft', 'eyeSquintLeft', 'eyeLookUpLeft'];
+  const parts = ['Rook_SkinFace', 'Rook_Lashes', 'Rook_Iris', 'Rook_Cornea'].map(name => {
+    const source = nativeSource();
+    source.morphAttributes.position = channels.map((label, channel) => {
+      const delta = new Float32BufferAttribute(new Float32Array(24), 3);
+      delta.setY(label.endsWith('Left') ? 0 : 1, [.0015, -.005, -.003, -.006, .001, -.002, .0006][channel]);
+      return delta;
+    });
+    source.morphAttributes.normal = source.morphAttributes.position.map(attribute => attribute.clone());
+    const mesh = new SkinnedMesh(source, new MeshStandardMaterial({ name }));
+    mesh.morphTargetDictionary = Object.fromEntries(channels.map((label, i) => [label, i]));
+    root.add(mesh);
+    return { mesh, source };
+  });
+  const release = addRookFaceShapes(root);
+  try {
+    for (const { mesh, source } of parts) {
+      if (['Rook_Iris', 'Rook_Cornea'].includes(mesh.material.name)) {
+        assert.strictEqual(mesh.geometry, source, 'eye texture and refraction stay seated on the authored globe');
+        continue;
+      }
+      const dictionary = mesh.morphTargetDictionary;
+      const rest = dictionary['rook-neutral-eyelids'];
+      assert.equal(mesh.morphTargetInfluences[rest], 1);
+      for (const kind of ['position', 'normal']) {
+        const previous = source.morphAttributes[kind], next = mesh.geometry.morphAttributes[kind];
+        const open = next[rest];
+        assert.ok(Math.abs(open.getY(0) - .0008) < 1e-8 && Math.abs(open.getY(1) - .0012) < 1e-8);
+        for (const [i, label] of channels.entries()) {
+          assert.equal(dictionary[label], i);
+          if (label === 'eyeLookUpLeft') {
+            assert.deepEqual(next[i].array, previous[i].array, 'gaze keeps its authored displacement');
+            continue;
+          }
+          const side = label.endsWith('Left') ? 0 : 1;
+          assert.ok(Math.abs(open.getY(side) + next[i].getY(side) - previous[i].getY(side)) < 1e-8, label);
+          assert.equal(next[i].getY(1 - side), 0, 'the other eye keeps its neutral opening during a wink');
+        }
+      }
+      assert.equal(source.morphAttributes.position.length, channels.length, 'the downloaded source is immutable');
+    }
+  } finally {
+    release();
+    for (const { mesh, source } of parts) { mesh.material.dispose(); source.dispose(); }
+  }
 });

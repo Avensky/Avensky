@@ -1,0 +1,223 @@
+import {
+  DynamicDrawUsage, InstancedMesh, Matrix4, Vector3, type BufferGeometry, type Material, type Object3D, type WebGLRenderer,
+} from "three";
+import { hidePlantProxies, plantPlacements, type PlantPlacement } from "./palmPlacements.ts";
+import { plantAtlas } from "./palmPlantLod.ts";
+import { applyTreeWind } from "../worldBuilder/scene/treeWind.ts";
+import { weatherAt } from "./weather.ts";
+
+export type GardenSpecies = "helios" | "datePalm" | "rose" | "oleander" | "laurel";
+export type PlantModelId = GardenSpecies | "sycamore";
+export type PlantModel = {
+  parts: {geometry: BufferGeometry; material: Material | Material[]}[];
+  updateTime?: (seconds:number) => void;
+};
+type Install = (id: PlantModelId, model: PlantModel) => void;
+type Layer = { geometry: BufferGeometry };
+type Candidate = { plant: PlantPlacement; score: number };
+type Sector = { layers: Layer[]; plants: PlantPlacement[] };
+
+// Species is a property of the root, independent of distance, instance
+// budgets and which model loaded first.
+export function gardenSpecies(p: PlantPlacement):PlantModelId | undefined {
+  switch(p.kind) {
+    case "palm": return p.height>=9.4 ? "helios" : "datePalm";
+    case "flower": return p.yaw<2.6 ? "rose" : "oleander";
+    case "bush": return "laurel";
+    case "tree": return "sycamore";
+    // Older beds reserve these roots. Leave them empty until art is approved.
+    case "agave": return undefined;
+  }
+}
+
+// Near radius, full-mesh budget and last visible distance.
+const detail = {
+  helios: [81,18,650], datePalm: [81,18,650], sycamore: [65,9,650],
+  rose: [32,16,225], oleander: [32,18,225], laurel: [32,18,225],
+} as const;
+
+function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
+  let bottom = Infinity, top = -Infinity, radius = 0;
+  for (const {geometry} of model.parts) {
+    const position = geometry.getAttribute("position");
+    for (let i=0; i<position.count; i++) {
+      radius = Math.max(radius, Math.hypot(position.getX(i), position.getZ(i)));
+      bottom = Math.min(bottom, position.getY(i));
+      top = Math.max(top, position.getY(i));
+    }
+  }
+  if (!(radius>0 && top>bottom && Number.isFinite(radius + top - bottom))) return;
+  const [distance,limit,range]=detail[id];
+  const palm=id==="helios" || id==="datePalm";
+  const matrix = new Matrix4(), scale = new Vector3();
+  function tier(parts:PlantModel["parts"],capacity:number,name:string) {
+    const meshes=parts.map(({geometry,material})=>{
+      const mesh=new InstancedMesh(geometry,material,capacity);
+      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+      mesh.name="palm-avenue-"+name;
+      mesh.visible=false;
+      mesh.count=0;
+      mesh.receiveShadow=true;
+      root.add(mesh);
+      return mesh;
+    });
+    const plants:PlantPlacement[]=[];
+    const heights:number[]=[];
+    return {
+      plants,
+      put(p:PlantPlacement) {
+        const i=plants.length;
+        if(i>=capacity) return;
+        const sink = Math.min(.25,p.height*.08);
+        const width = .94*p.radius/radius, height = (p.height+sink)/(top-bottom);
+        matrix.makeRotationY(p.yaw);
+        matrix.scale(scale.set(width,height,width));
+        matrix.setPosition(p.x,p.y-sink-bottom*height,p.z);
+        for(const mesh of meshes) mesh.setMatrixAt(i,matrix);
+        heights[i]=height;
+        plants.push(p);
+      },
+      commit() {
+        for(const mesh of meshes) {
+          mesh.visible=plants.length>0;
+          mesh.count=plants.length;
+          mesh.instanceMatrix.needsUpdate=true;
+          if(mesh.visible) {
+            mesh.computeBoundingSphere();
+            if(mesh.boundingSphere) mesh.boundingSphere.radius+=2;
+          }
+        }
+      },
+      animate(seconds:number,wind:ReturnType<typeof weatherAt>) {
+        for(const mesh of meshes) {
+          const buffer=mesh.instanceMatrix;
+          for(let i=0;i<plants.length;i++) {
+            const p=plants[i];
+            applyTreeWind(buffer.array,16*i,heights[i],wind,seconds,p.x,p.z,palm?1.32:.8);
+          }
+          if(plants.length) buffer.needsUpdate=true;
+        }
+      },
+      dispose() { for(const mesh of meshes) {root.remove(mesh);mesh.dispose();} },
+    };
+  }
+  const near=tier(model.parts,limit,id);
+  let far:ReturnType<typeof tier>|undefined, atlas:ReturnType<typeof plantAtlas>|undefined;
+  let pending=true;
+  const candidates:Candidate[]=[];
+  const retained=new Set<PlantPlacement>();
+  return {
+    offer(plant:PlantPlacement,d2:number) {
+      if(d2>range*range) return;
+      const score=Math.sqrt(d2)-(retained.has(plant)?6:0);
+      candidates.push({plant,score});
+    },
+    bake(gl:WebGLRenderer) {
+      if(!pending) return false;
+      pending=false;
+      try {
+        atlas=plantAtlas(gl,model,{bottom,top,radius},range>300 ? 160 : 96);
+        far=tier([atlas],512,id+"Far");
+      } catch { /* Keep the source meshes available on limited GPUs. */ }
+      return true;
+    },
+    summary() {
+      return id+"="+near.plants.length+(far ? " "+id+"Far="+far.plants.length : "");
+    },
+    place() {
+      candidates.sort((a,b)=>a.score-b.score);
+      retained.clear();
+      near.plants.length=0;
+      if(far) far.plants.length=0;
+      for(const {plant,score} of candidates) {
+        if(!far || (score<=distance && near.plants.length<limit)) {
+          near.put(plant);
+          if(near.plants.length===limit && !far) break;
+          retained.add(plant);
+        } else far.put(plant);
+      }
+      candidates.length=0;
+      near.commit();
+      far?.commit();
+    },
+    animate(seconds:number,wind:ReturnType<typeof weatherAt>) {
+      model.updateTime?.(seconds);
+      near.animate(seconds,wind);
+      far?.animate(seconds,wind);
+    },
+    dispose() {near.dispose();far?.dispose();atlas?.dispose();},
+  };
+}
+
+function load(signal: AbortSignal, install: Install) {
+  void import("./palmPlantModels.ts").then(({loadPlantModels}) => {
+    if (!signal.aborted) loadPlantModels(signal,install);
+  }).catch(() => { /* A missing detail chunk cannot block the road. */ });
+}
+
+export function createPalmVegetation(root: Object3D, signal: AbortSignal, start = load) {
+  const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+  const sectors = new Map<string, Sector>();
+  const batches = new Map<PlantModelId, NonNullable<ReturnType<typeof batch>>>();
+  let x0 = Infinity, z0 = Infinity, last = -Infinity, dirty = false, still = false;
+  let life: AbortController | undefined;
+  function clear() {
+    for (const b of batches.values()) b.dispose();
+    batches.clear();
+    for (const {layers} of sectors.values()) hidePlantProxies(layers,new Set());
+    sectors.clear();
+    life?.abort();
+    life = undefined;
+  }
+  signal.addEventListener("abort",clear,{once:true});
+
+  function arrange(x: number, z: number) {
+    for (const {plants} of sectors.values()) for (const p of plants) {
+      const dx=p.x-x, dz=p.z-z;
+      const id=gardenSpecies(p);
+      if(id) batches.get(id)?.offer(p,dx*dx+dz*dz);
+    }
+    for(const b of batches.values()) b.place();
+    x0=x; z0=z; dirty=false;
+  }
+  return {
+    summary() {
+      return Array.from(batches.values(),b=>b.summary()).join(" ");
+    },
+    replace(key: string, layers: Layer[]) {
+      if (signal.aborted || !(key==="coastal-relief" || key.startsWith("palm-"))) return;
+      const old = sectors.get(key);
+      if (old) hidePlantProxies(old.layers,new Set());
+      const plants = plantPlacements(layers);
+      // The brush provides placement data only. Hide its triangles once
+      // per sector, including while models are loading or out of range.
+      if (plants.length) {
+        hidePlantProxies(layers,new Set(plants));
+        sectors.set(key,{layers,plants});
+      } else sectors.delete(key);
+      dirty = true;
+      if (!sectors.size) return clear();
+      if (life) return;
+      const active = life = new AbortController();
+      start(active.signal, (id,model) => {
+        if (active.signal.aborted || batches.has(id)) return;
+        const b = batch(root,id,model);
+        if (b) { batches.set(id,b); dirty=true; }
+      });
+    },
+    tick(x: number, z: number, now: number, gl?:WebGLRenderer) {
+      if (!batches.size || !Number.isFinite(x+z+now)) return false;
+      // At most one foliage atlas per frame across the whole corridor.
+      if(gl) for(const b of batches.values()) if(b.bake(gl)) { dirty=true;break; }
+      const rebuild = dirty || Math.hypot(x-x0,z-z0)>5 || still!==!!reduced?.matches;
+      still = !!reduced?.matches;
+      if (rebuild) arrange(x,z);
+      if (!still && (rebuild || now-last>=1000/15)) {
+        last=now;
+        const seconds = now/1000, wind = weatherAt(seconds,x,z);
+        for (const b of batches.values()) b.animate(seconds,wind);
+      }
+      return rebuild;
+    },
+  };
+}

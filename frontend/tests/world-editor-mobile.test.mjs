@@ -159,6 +159,7 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       assert.equal(placed.objects.at(-1).yaw, 15);
       assert.equal(layout.getState().placing, null);
       assert.equal(document.querySelector(".ww-panel-heading h2").textContent, "Edit Object");
+      assert.equal(document.querySelectorAll(".room-finishes .finish-grid button").length, 7);
       assert.ok(named("Object move"));
       await click("Object rotate");
       await click("Hide editing panel");

@@ -1,9 +1,13 @@
+import { fleetBottleSelection } from "../heroes/cabinLayout";
 import { ControllerAction } from "../../components/controller";
 import { useAlphaStore } from "../../store/alpha/alphaStore";
+import { enterStagingFleet } from "./launchGarageFleet";
 import { useUIStore } from "../../store/menus/uiStore";
 import { useEffect, useState } from "react";
 import { AssistedInput } from "../../components/text/AssistedInput";
+import { PendingForm } from "../../components/menus/PendingForm";
 import { refreshInstalledWorlds, useWorldCatalog } from "../../store/selection/worldCatalog";
+import { worldTemplateGroups } from "../../store/selection/worldTemplates";
 import { enterWorld } from "./navigation";
 import { inviteCodeFromUrl, worldInviteUrl } from "./invitationLinks";
 import {
@@ -12,9 +16,10 @@ import {
   type SocialWorld,
 } from "../../store/social/socialStore";
 import type { SocialCommand } from "./types";
+import { availableFleet, currentStagingMarina } from "./stagingFleet";
+import { useNetworkStore } from "../../store/session/networkStore";
 
-/** Joining reserves a slot and selects this world's authoritative map. Vehicle
- * selection remains the existing garage flow; no second spawn command owner. */
+/** Joining reserves a slot and selects the saved world's authoritative map. */
 export function WorldsPage({
   view,
   command,
@@ -25,11 +30,17 @@ export function WorldsPage({
   onStatus: (message: string) => void;
 }) {
   const [name, setName] = useState("MY WORLD"),
-    [selectedMap, setMap] = useState(view.maps[0] ?? "");
+    [selectedMap, setMap] = useState("");
   const installed = useWorldCatalog(s=>s.maps);
+  const [archive,setArchive] = useState(false);
+  const regional = view.regional_world_id;
   const availableMaps = view.maps.filter(id=>installed.some(item=>item.id===id));
   useEffect(()=>{void refreshInstalledWorlds();},[]);
-  const map = availableMaps.includes(selectedMap) ? selectedMap : availableMaps[0] ?? "";
+  const templateGroups = worldTemplateGroups(installed.filter(entry => view.maps.includes(entry.id)));
+  const [showTestMaps, setShowTestMaps] = useState(false);
+  const visibleGroups = templateGroups.filter(group => group.label !== "Archive" && (showTestMaps || group.label !== "Test maps"));
+  const templates = visibleGroups.flatMap(group => group.maps);
+  const map = templates.find(entry => entry.id === selectedMap)?.id ?? templates[0]?.id ?? "";
   const [password, setPassword] = useState(""),
     [listed, setListed] = useState(false),
     [capacity, setCapacity] = useState(10);
@@ -68,11 +79,18 @@ export function WorldsPage({
     if (result) {
       setJoinPassword("");
       useSocialStore.setState({ entryCode: "" });
-      enterWorld(result);
+      if (!result.staging_marina) { enterWorld(result); return; }
+      const fleet = availableFleet();
+      const currentCraft = currentStagingMarina(view)?.id === result.world_id
+        ? useNetworkStore.getState().getMe()?.vehicle_id : undefined;
+      const first = fleet.find(craft => craft.id === currentCraft) ?? fleet.find(craft => craft.id === "stage-iolla") ?? fleet[0];
+      if (!first) { onStatus("The fleet models are unavailable in this release."); return; }
+      const launched = await command("staging_fleet_select", { world_id: result.world_id, vehicle: first.id, ...fleetBottleSelection(first.id) }, "Fleet ready");
+      if (launched && typeof result.map === "string") enterStagingFleet(result.map);
     }
   };
   const create = async () => {
-    if(!availableMaps.includes(map)){onStatus("Select an installed world before creating a lobby.");return;}
+    if(!map){onStatus("Select an installed world before creating a lobby.");return;}
     const created = await command(
       "world_create",
       { name, map, password, listed, max_players: capacity, tire_thermals:tireThermals },
@@ -137,12 +155,7 @@ export function WorldsPage({
             </div>
           </>
         )}
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void join();
-          }}
-        >
+        <PendingForm pendingLabel="Joining world…" onSubmit={() => join()}>
           <AssistedInput
             label="WORLD INVITE CODE"
             value={code}
@@ -168,7 +181,7 @@ export function WorldsPage({
           <button type="submit" className="menu-control">
             {selected ? `JOIN ${selected.name}` : "JOIN BY CODE"}
           </button>
-        </form>
+        </PendingForm>
         {current?.invite_code && (
           <>
             <p className="social-code">{current.invite_code}</p>
@@ -185,14 +198,9 @@ export function WorldsPage({
           </>
         )}
       </section>
-      <section className="social-card">
+      {regional == null && <section className="social-card">
         <h2>CREATE A WORLD</h2>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void create();
-          }}
-        >
+        <PendingForm pendingLabel="Creating and joining world…" onSubmit={() => create()}>
           <AssistedInput
             label="WORLD NAME"
             value={name}
@@ -206,13 +214,15 @@ export function WorldsPage({
               value={map}
               onChange={(event) => setMap(event.currentTarget.value)}
             >
-              {availableMaps.map((id) => (
-                <option key={id} value={id}>
-                  {installed.find((entry) => entry.id === id)?.name ?? id}
-                </option>
-              ))}
+              {visibleGroups.map(group => <optgroup key={group.label} label={group.label}>
+                {group.maps.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+              </optgroup>)}
             </select>
           </label>
+          {templateGroups.some(group => group.label === "Test maps") &&
+            <button type="button" className="menu-control" aria-pressed={showTestMaps} onClick={() => setShowTestMaps(!showTestMaps)}>
+              {showTestMaps ? "Hide test maps" : "Show test maps"}
+            </button>}
           <div className="social-form-row">
             <label>
               PLAYER LIMIT
@@ -253,15 +263,19 @@ export function WorldsPage({
             Unlisted worlds need an invite or code. Add a password for another
             access check.
           </p>
-          <button type="submit" className="menu-control" disabled={!availableMaps.length}>
+          <button type="submit" className="menu-control" disabled={!map}>
             CREATE & JOIN
           </button>
-        </form>
-      </section>
+        </PendingForm>
+      </section>}
       <section className="social-card social-wide">
-        <h2>AVAILABLE & SAVED WORLDS</h2>
+        <h2>{regional == null ? "AVAILABLE & SAVED WORLDS" : "SAN DIEGO–BAJA"}</h2>
+        {regional != null && view.worlds.some(w=>w.id!==regional && !w.mode) &&
+          <button type="button" className="menu-control" aria-expanded={archive} onClick={()=>setArchive(!archive)}>
+            {archive ? "Hide archived rooms" : "Show archived rooms"}
+          </button>}
         <div className="social-world-list">
-          {view.worlds.filter(world=>availableMaps.includes(world.map)).map((world) => (
+          {view.worlds.filter(world=>availableMaps.includes(world.map) && (regional == null || world.id === regional || (archive && !world.mode))).map((world) => (
             <article key={world.id}>
               <div>
                 <strong>{world.name}</strong>
@@ -283,7 +297,7 @@ export function WorldsPage({
                     world.players >= world.max_players
                   }
                   onClick={() =>
-                    world.id === current?.id
+                    world.staging_marina ? void join(world) : world.id === current?.id
                       ? enterWorld({ map: world.map })
                       : world.mode
                         ? (useAlphaStore.getState().chooseMode(world.mode),
@@ -291,7 +305,7 @@ export function WorldsPage({
                         : void join(world)
                   }
                 >
-                  {world.id === current?.id
+                  {world.staging_marina ? "ENTER MARINA" : world.id === current?.id
                     ? "CONTINUE"
                     : world.mode
                       ? "OPEN LOBBY"
@@ -306,7 +320,7 @@ export function WorldsPage({
                     INVITE LINK
                   </button>
                 )}
-                {view.permissions?.game_master && !world.mode && world.listed && !world.locked && <>
+                {view.permissions?.game_master && !world.staging_marina && !world.mode && world.listed && !world.locked && <>
                   <button type="button" className="menu-control" aria-pressed={!!world.mode_approved}
                     onClick={() => void command("world_approve", {world_id: world.id, enabled: !world.mode_approved},
                       world.mode_approved ? "Removed from game modes" : "Approved for game modes")}>

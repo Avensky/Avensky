@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial } from "three";
-import { addPiece, emptyLayout, parseLayout } from "../src/worldBuilder/document/layoutDocument.ts";
+import { MAX_LAYOUT_PARTS, addPiece, emptyLayout, parseLayout } from "../src/worldBuilder/document/layoutDocument.ts";
 import { fixturePlan, brightness } from "../src/worldBuilder/scene/fixtureLighting.ts";
 import { lampStations, withHighwayLamps } from "../src/worldBuilder/generation/highwayLamps.ts";
 import { kitAssets } from "../src/worldBuilder/mapKit/catalog.ts";
@@ -45,7 +45,7 @@ test("129 measured lights follow their highway in the editor and match the room'
 test("one shape per mast counts against the shared editor/server budget",()=>{
   const doc = addPiece(blank,piece,[0,0,0]);
   const sample = addPiece(blank,"lamp",[0,0,0]).objects[0];
-  let free = 16384-1-railCount(doc.objects)-lampStations(piece).length;
+  let free = MAX_LAYOUT_PARTS-1-railCount(doc.objects)-lampStations(piece).length;
   while(free>0) {
     const n = Math.min(512,free);
     doc.objects.push({...sample,id:"fill-"+free,parts:Array(n).fill(sample.parts[0])});
@@ -53,7 +53,7 @@ test("one shape per mast counts against the shared editor/server budget",()=>{
   }
   parseLayout(doc);
   doc.objects.push({...sample,parts:[sample.parts[0]]});
-  assert.throws(()=>parseLayout(doc),/16384 shapes/);
+  assert.throws(()=>parseLayout(doc),new RegExp(`${MAX_LAYOUT_PARTS} shapes`));
 });
 
 test("a broken lamp removes its own steel only, with no mutation of cached source or previews",()=>{

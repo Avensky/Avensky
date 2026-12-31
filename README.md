@@ -18,6 +18,26 @@ Open **http://localhost:5174**. Choose **Player profile → Continue as guest**.
 
 If you received the transfer bundle, follow its **START-HERE.md** before installing dependencies. Preparing models on first launch takes longer than subsequent launches.
 
+### Review the world or prepare an update
+
+On private staging, open **Garage → World Editor → World updates → Inspect items**
+and select an item. **Inspect shopping mall** opens the mall directly. Inspection
+does not require creating an update, placing an object or saving a world.
+For final driving and walking checks, return to the staging Garage and choose
+**Enter World**. The editor's **Test & Save** checks an authoring session; it is
+not final acceptance of the deployed shared world.
+
+**My world** contains update drafts for the same San Diego–Baja world. Older
+local maps remain recoverable in **Archive**. Follow the
+[single-world checkpoint](docs/world-builder/single-world-staging.md): freeway
+connections and elevations first, railroad expansion afterward, and a planned
+Logan home/garage once its road frontage is established. See the
+[world editor guide](frontend/src/worldBuilder/README.md#prepare-world-updates).
+
+### Harbor dispatch
+
+In **Harbor Loop** free drive, open **Mission Log → Dispatch**. Answer a friend's call with a 4WD, request roadside help, or haul bed cargo or a loaded recovery flatbed with the Sierra. The tow yard is on South Avenue. [See the driving and recovery guide](docs/HARBOR_DISPATCH.md) for bay limits, owner release and multiplayer checks.
+
 ### Essential controls
 
 **Space** is the normal brake; hold **B** for the e-brake. **C / F6** changes the
@@ -86,9 +106,18 @@ separates the existing library from proposed sequencer and playback features.
 
 ## World, story and character direction
 
+The [Infinite City streaming program](docs/world-builder/infinite-world-streaming.md)
+records the original goal reaffirmed on December 13: one continuous San Diego–Baja
+world, reusable assets and bounded active regions. Current regional streaming
+pilots retain full server collision; the next milestones separate authored
+world size from resident physics, rendering and network budgets. This direction
+does not claim that native collision streaming is already delivered.
+
 The [world and quest roadmap](docs/WORLD_ROADMAP.md) organizes the next development milestones: a living shared Harbor, the Borrowed Keys vanilla campaign, character continuity, and later city expansions. Ordinary quests and NPC relationships belong in the shared world; selected objectives can be contested and require real respawn waits. Only scenes that need a different story state or incompatible action use a limited instance.
 
 Read [world design](docs/WORLD_DESIGN.md), [the quest-authoring pipeline](docs/QUEST_PIPELINE.md), [character creation and future models](docs/CHARACTER_CREATION_PLAN.md), and [the full story and progression plan](docs/STORY_PROGRESSION.md). These are development plans. The [staging open-world guide](docs/STAGING_OPEN_WORLD.md) distinguishes existing behavior from remaining work.
+
+The [careers and jobs pipeline](docs/CAREER_AND_JOBS_PIPELINE.md) covers repeatable driving work, life-sim careers, promotions, and optional sidequests such as building a race car after work. It includes a contract brief and staging playtest checklist.
 
 [AVENSKY TECH Yard](docs/TECH_YARD.md) introduces the shared three-bay starter business and Uri's voiced delivery offer. His recorded shop-car loan leads into [First Delivery](docs/FIRST_DELIVERY.md): Inez's editable Harbor shop and quay pickup, a shared finite shipment, a bounded public conversation and a one-time 500 AVB reward saved to the character career. Existing delivery careers remain compatible. The rookie race, first vehicle title and complete campaign remain later milestones.
 

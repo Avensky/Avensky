@@ -1,4 +1,4 @@
-import { snapKitSockets } from "../mapKit/sockets.ts";
+import { hasRoadSockets, snapKitSockets } from "../mapKit/sockets.ts";
 import { kitAsset } from "../mapKit/catalog.ts";
 import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
 import { modelAsset } from "../models/modelCatalog.ts";
@@ -64,10 +64,11 @@ export function snapLayoutPosition(
       Math.max(Math.abs(moving.min[2]), Math.abs(moving.max[2])),
     ) +
     radius * 1.5;
+  const roadSockets = hasRoadSockets(item);
   const targets = objects.filter(
     (o) =>
       o.id !== item.id &&
-      !(kitAsset(item.piece)?.sockets.length && kitAsset(o.piece)?.sockets.length) &&
+      !(roadSockets && hasRoadSockets(o)) &&
       Math.abs(o.position[1] - desired[1]) < 0.02 &&
       Math.hypot(o.position[0] - desired[0], o.position[2] - desired[2]) <=
         reach + Math.hypot(o.size[0], o.size[2]),

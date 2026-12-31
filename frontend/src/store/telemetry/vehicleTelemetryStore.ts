@@ -1,3 +1,4 @@
+import { recordReserve } from "../../vehicles/nitrousInventory.ts";
 import { create } from "zustand";
 import { VehicleFlags, hasFlag } from "../input/protocol/inputMasks";
 import {
@@ -12,6 +13,7 @@ import {
 } from "../session/vehicleConfigStore";
 import { CLUSTER_KNOWN_MASK } from "./clusterMasks";
 import { sampleMapTelemetry } from "./mapTelemetry";
+import { readPendingDashboardReceipt } from "./pendingDashboardReceipt";
 import { createInstrumentContinuity, type InstrumentPower } from "./instrumentContinuity";
 
 export const HUD_UPDATE_HZ = 20;
@@ -203,7 +205,17 @@ export function projectVehicleTelemetry(
     config,
   };
 }
-export const useVehicleTelemetryStore = create<{ data: VehicleTelemetry }>(
+type SampledTelemetry = {
+  data: VehicleTelemetry;
+  instrumentReadings?: VehicleTelemetry;
+};
+export const selectDashboardTelemetry = (s: SampledTelemetry) => s.instrumentReadings ?? s.data;
+const hasChanged = (a: VehicleTelemetry | undefined, b: VehicleTelemetry | undefined) =>
+  a !== b && (!a || !b || (Object.keys(a) as (keyof VehicleTelemetry)[]).some(
+    (key) => !Object.is(a[key], b[key]),
+  ));
+
+export const useVehicleTelemetryStore = create<SampledTelemetry>(
   () => ({ data: projectVehicleTelemetry(null, false, undefined, 0) }),
 );
 const instrumentContinuity = createInstrumentContinuity();
@@ -220,18 +232,22 @@ export function updateVehicleTelemetry(now = performance.now()) {
     now,
     config,
   );
+  if (data.signal === "live") recordReserve(data.vehicleId, data.boostFraction);
   const session = network.connected && me ? `${network.playerId}:${me.room_id}:${me.vehicle_id}` : '';
   const instrumentPower = instrumentContinuity(session, data, network.snapshot?.received_at_ms, now);
   // Keep the key present so the primitive-diff sampler also notices expiry.
   data.instrumentPower = instrumentPower;
   sampleMapTelemetry(data, now, me?.position?.[1]);
-  const previous = useVehicleTelemetryStore.getState().data;
-  if (
-    (Object.keys(data) as (keyof VehicleTelemetry)[]).some(
-      (key) => !Object.is(data[key], previous[key]),
-    )
-  )
-    useVehicleTelemetryStore.setState({ data });
+  // A slow animation frame can hold a decoded packet while the normal HUD
+  // timer is running. Only the original dashboard may sample this newer body.
+  const pending = data.signal === "stale" ? readPendingDashboardReceipt(network, now, HUD_STALE_MS) : undefined;
+  const instrumentReadings = pending && projectVehicleTelemetry(
+    pending.entity, true, pending.receivedMs, now, config,
+  );
+  const previous = useVehicleTelemetryStore.getState();
+  const changed = hasChanged(data, previous.data);
+  if (changed || hasChanged(instrumentReadings, previous.instrumentReadings))
+    useVehicleTelemetryStore.setState({ data: changed ? data : previous.data, instrumentReadings });
 }
 
 let owners = 0,

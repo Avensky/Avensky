@@ -16,14 +16,18 @@ export function roadEdges(path: V3[], width: number, key: (side: number, i: numb
   for (const side of [-1, 1]) {
     const edge = path.map((_, i) => railEdge(extended, i + 1, side, width));
     for (let i = 0; i < edge.length - 1; i++) {
-      const a = edge[i], b = edge[i+1], dx = b[0]-a[0], dz = b[2]-a[2];
-      const rail = colliderBox(key(side,i), "highway-guardrail",
-        [(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2],
-        [Math.hypot(dx,dz), 1.05, .4], "#9da9aa", -Math.atan2(dz,dx)*180/Math.PI);
-      rail.parts[0].rise = (b[1]-a[1])/rail.size[1];
-      rail.destruction = {...railDamage};
-      rails.push(rail);
+      rails.push(railChord(key(side,i),edge[i],edge[i+1]));
     }
   }
   return rails;
+}
+
+export function railChord(id:string, a:V3, b:V3) {
+  const dx = b[0]-a[0], dz = b[2]-a[2];
+  const rail = colliderBox(id, "highway-guardrail",
+    [(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2],
+    [Math.hypot(dx,dz), 1.05, .4], "#9da9aa", -Math.atan2(dz,dx)*180/Math.PI);
+  rail.parts[0].rise = (b[1]-a[1])/rail.size[1];
+  rail.destruction = {...railDamage};
+  return rail;
 }

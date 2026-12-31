@@ -118,8 +118,8 @@
   stroke-width: 0.65;
 }
 .dashboard-cluster .gauge-lcd text {
-  fill: #ffae40;
-  font-size: 17px;
+  fill: #ffbc56;
+  font-size: 23px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -248,22 +248,20 @@
 .gauge-tcs-warning[data-active="true"] {
   opacity: 1;
 }
+.resource-lights {
+  container-type: inline-size;
+}
 .gauge-vsc-warning {
   position: absolute;
-  left: 48%;
+  left: 46%;
   top: 72%;
   transform: translate(-50%, -50%);
-  color: #ffb94c;
-  font-size: clamp(3px, 0.5vw, 6px);
-  line-height: 1;
-  text-align: center;
-  opacity: 0.08;
+  font-size: clamp(6px, 7.5cqi, 12px);
+  opacity: 0;
 }
 .gauge-vsc-warning[data-active="true"] {
+  color: #54f58e;
   opacity: 1;
-}
-.gauge-vsc-warning[data-sport="true"] {
-  color: #b4ee42;
 }
 .resource-ring {
   position: absolute;
@@ -320,12 +318,11 @@
 .resource-ring-hero[data-ready="true"] .resource-ring-fill {
   filter: drop-shadow(0 0 2px #57b9ff);
 }
-.dashboard-cluster .gauge-lcd .gauge-lcd-clock {
-  fill: #ffb44e;
-  font:
-    7px ui-monospace,
-    monospace;
-  font-variant-numeric: tabular-nums;
+.dashboard-cluster .speedometer-face [data-scale="mph"] text { font-size: 14px; }
+.gauge-alert { fill: none; stroke-width: 5; }
+@keyframes gauge-pulse { 50% { opacity: .52; } }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion="true"]) .gauge-alert { animation: gauge-pulse 1s steps(1) infinite; }
 }
 @keyframes hero-ready {
   50% {

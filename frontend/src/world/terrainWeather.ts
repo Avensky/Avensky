@@ -3,20 +3,25 @@ import type { V3 } from "../worldBuilder/document/layoutDocument.ts";
 import { terrainIndices } from "../worldBuilder/document/terrainGrid.ts";
 import { smooth } from "./weather.ts";
 
-// Match weather/terrain.rs. Sample the top of the land on a 12 m lattice.
+// Match weather/terrain.rs. Regional maps use a coarser lattice within the same work budget.
 // A missing corner contributes neutral exposure, including offshore.
-const step = 12;
 const cache = new WeakMap<MapSnapshot, Relief>();
 const key = (i: number, j: number) => i + j * 1_000_000;
 export class Relief {
+  readonly step: number;
+  constructor(step = 12) { this.step = step; }
   location(k: number) {
     const j = Math.round(k / 1_000_000);
-    return [(k - j * 1_000_000) * step, j * step];
+    return [(k - j * 1_000_000) * this.step, j * this.step];
+  }
+  adjacent(k: number, di: number, dj: number) {
+    return this.heights.get(k + key(di, dj));
   }
   heights = new Map<number, number>();
   budget = 400_000;
 
   triangle(a: V3, b: V3, c: V3) {
+    const { step } = this;
     const ux = b[0]-a[0], uz = b[2]-a[2], vx = c[0]-a[0], vz = c[2]-a[2];
     const det = ux*vz - uz*vx;
     if (Math.abs(det) < 1e-6) return;
@@ -36,6 +41,7 @@ export class Relief {
   }
 
   sample(x: number, z: number, neutral: number) {
+    const { step } = this;
     const i=Math.floor(x/step), j=Math.floor(z/step);
     const u=x/step-i, v=z/step-j;
     const row = (r: number) => (1-u)*(this.heights.get(key(i,r)) ?? neutral)
@@ -65,7 +71,7 @@ export function reliefFor(map?: MapSnapshot | null) {
   if (!map || !layout || layout.repeat !== false) return;
   const cached = cache.get(map);
   if (cached) return cached;
-  const field = new Relief();
+  const field = new Relief(map.map_id === "mini_san_diego" ? 24 : 12);
   const [ax,az] = map.layout.kind === "fixed_grid" ? map.layout.origin : [0,0];
   for (const o of layout.objects) {
     if (!o.solid || !(o.piece === "terrain-grid" || o.piece === "coastal-land" || o.piece.startsWith("mountain-"))) continue;
@@ -107,14 +113,18 @@ export function shoreMask(field: Relief | undefined, level: number) {
   const size = land.length ? 256 : 1;
   const pixels = new Uint8Array(size*size);
   const stride = Math.max(1,Math.ceil(Math.max(right-left,bottom-top)/(size-9)));
-  if (!land.length) return { pixels, size, x: 0, z: 0, span: 1 };
+  if (!field || !land.length) return { pixels, size, x: 0, z: 0, span: 1 };
+  const stamps: [number, number, number][] = [];
+  for (let v=-3; v<=3; v++) for (let u=-3; u<=3; u++) {
+    const weight = Math.round(255*(1-smooth(0,3,Math.hypot(u,v)*stride)));
+    if (weight > 0) stamps.push([u,v,weight]);
+  }
   for (const [i,j] of land) {
     const x=Math.round((i-left)/stride)+4, z=Math.round((j-top)/stride)+4;
-    for (let v=-3; v<=3; v++) for (let u=-3; u<=3; u++) {
+    for (const [u,v,weight] of stamps) {
       const index = (z+v)*size+x+u;
-      const weight = 1-smooth(0,3,Math.sqrt(u*u+v*v)*stride);
-      pixels[index] = Math.max(pixels[index],Math.round(255*weight));
+      pixels[index] = Math.max(pixels[index], weight);
     }
   }
-  return { pixels, size, x:(left-4.5*stride)*step, z:(top-4.5*stride)*step, span:size*stride*step };
+  return { pixels, size, x:(left-4.5*stride)*field.step, z:(top-4.5*stride)*field.step, span:size*stride*field.step };
 }

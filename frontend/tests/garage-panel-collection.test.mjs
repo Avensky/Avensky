@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { JSDOM } from "jsdom";
+import { act, createElement as h } from "react";
+import { createServer } from "vite";
+import pending from "../scripts/pending-fleet.json" with { type: "json" };
+import trucks from "../scripts/staging-truck-previews.json" with { type: "json" };
+import staging from "../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
+
+test("a second car, its crystal paint and its receipts stay on the selected career and copy", async () => {
+  const dom = new JSDOM("<main></main>", {url:"http://localhost/", pretendToBeVisual:true});
+  const {window} = dom;
+  const saved = new Map();
+  let vite, root;
+  try {
+    const globals = {window, IS_REACT_ACT_ENVIRONMENT:true};
+    for (const key of ["document","navigator","HTMLElement","HTMLSelectElement","Event","CustomEvent",
+      "localStorage","WebSocket","requestAnimationFrame","cancelAnimationFrame"]) globals[key]=window[key];
+    for (const [key,value] of Object.entries(globals)) {
+      saved.set(key,Object.getOwnPropertyDescriptor(globalThis,key));
+      Object.defineProperty(globalThis,key,{value,configurable:true,writable:true});
+    }
+    window.HTMLElement.prototype.scrollIntoView = () => {};
+    const {createRoot} = await import("react-dom/client");
+    const paths = Object.fromEntries([...pending,...trucks,...staging].map(row=>[row.url,true]));
+    vite = await createServer({appType:"custom",logLevel:"error",cacheDir:"node_modules/.vite-collection",
+      define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id:"families",paths})},
+      optimizeDeps:{noDiscovery:true},server:{middlewareMode:true,hmr:false,ws:false,watch:null}});
+    const load = path => vite.ssrLoadModule("/src/"+path);
+    const client = await load("net/socialClient.ts");
+    const sent = [];
+    client.setSocialConnection({readyState:1,send:data=>sent.push(JSON.parse(data))});
+    const {useSocialStore:store} = await load("store/social/socialStore.ts");
+    const {placeOrder} = await load("game/heroes/garageOrders.ts");
+    const {HeroWorkshop} = await load("game/heroes/HeroWorkshop.tsx");
+    const {useUIStore} = await load("store/menus/uiStore.ts");
+    const career = (slot,full=false) => act(async()=>store.setState({registeredProfile:true,view:{worlds:[],full_garage:full,
+      profile:{id:"driver",active_character_id:slot,progression:{garage_revision:0,cosmetics_revision:0,default_hero:"supra",
+        garage_vehicles:["supra"],cash:56000,garage_suspension:{},hero_loadouts:{supra:{body:"#123456"}},
+        garage_collection:{active:{},counts:{},finishes:{},veyrite:4}}}}}));
+    const inventory = () => store.getState().view.profile.progression;
+    const buy={vehicle:"supra",kind:"buy",avb:28000,veyrite:0,revision:0,cosmetics:0,number:2};
+    await career("one",true);
+    await assert.rejects(placeOrder("driver","one",buy));
+    await career("one");
+    await assert.rejects(placeOrder("driver","two",buy));
+    await assert.rejects(placeOrder("driver","one",{...buy,cosmetics:1}));
+    const {useHeroLoadouts} = await load("vehicles/cosmetics/heroLoadouts.ts");
+    useHeroLoadouts.getState().adopt("driver","supra",inventory().hero_loadouts);
+    useUIStore.setState({screen:"heroes",workshopEntry:"vehicle",overlay:null,isModeLoading:false});
+    root=createRoot(document.querySelector("main"));
+    const get = selector=>document.querySelector(selector);
+    await act(async()=>root.render(h(HeroWorkshop)));
+    const click = selector => act(async()=>{assert.ok(get(selector),selector);get(selector).click();});
+    const kits='[data-look="kits"]';
+    await click("[data-vehicle-customize]");
+    await click(kits);
+    await click("[data-kit-layer=cars]");
+    assert.equal(get(".garage-collection select"),null);
+    assert.ok(get("[data-showroom-car=skyline34] .vehicle-choice-art"));
+    assert.equal(get("[data-showroom-car=ae86]"),null);
+    await click("[data-showroom-car=skyline34]");
+    assert.equal(get("[data-showroom-car=skyline34]").getAttribute("aria-pressed"),"true");
+    await click("[data-showroom-car=supra]");
+    assert.equal(sent.length,0,"choosing a showroom portrait never buys a car");
+    await click('[data-order="buy"]');
+    assert.equal(sent.length,0);
+    const confirm="[data-confirm-order]";
+    await act(async()=>{get(confirm).click();get(confirm).click();});
+    assert.equal(sent.length,1);
+    assert.equal(sent[0].action,"garage_order");
+    assert.equal(sent[0].confirm,true);
+    assert.deepEqual(sent[0].order,buy);
+    const reply = data => act(async()=>client.receiveSocialResult({request_id:sent.at(-1).request_id,ok:true,data}));
+    const collection={...inventory().garage_collection,counts:{supra:2}};
+    const receipt={character_slot_id:"one",order:buy,garage_revision:1,cosmetics_revision:0,garage_collection:collection,
+      garage_vehicles:["supra"],cash:28000,garage_suspension:{},hero_loadouts:inventory().hero_loadouts};
+    await reply({...receipt,order:{...buy,vehicle:"brz"}});
+    assert.equal(inventory().cash,56000);
+    await click('[data-order="buy"]');
+    await click(confirm);
+    await reply(receipt);
+    assert.equal(inventory().cash,28000);
+    assert.equal(inventory().hero_loadouts.supra.body,"#123456");
+    await click('[data-car-number="2"]');
+    const select=sent.at(-1).order;
+    assert.deepEqual(select,{...buy,kind:"select",avb:0,revision:1});
+    const active={...collection,active:{supra:2}};
+    await reply({...receipt,order:select,garage_revision:2,cosmetics_revision:1,hero_loadouts:{},garage_collection:active});
+    assert.equal(inventory().garage_collection.active.supra,2);
+    assert.equal(useHeroLoadouts.getState().loadouts.supra,undefined);
+    await click(kits);
+    await click("[data-kit-layer=cars]");
+    await click('[data-crystal="tideglass"]');
+    await click(confirm);
+    const unlock=sent.at(-1).order;
+    assert.deepEqual(unlock,{...select,kind:"tideglass",veyrite:1,revision:2,cosmetics:1});
+    await reply({...receipt,order:unlock,garage_revision:3,cosmetics_revision:1,hero_loadouts:{},
+      garage_collection:{...active,veyrite:3,finishes:{supra:["tideglass"]}}});
+    await click('[data-crystal="tideglass"]');
+    assert.equal(get('[data-car-number="1"]').disabled,true);
+    await click(".look-commit [role=button]:last-child");
+    await act(async()=>{await new Promise(r=>setTimeout(r,400));});
+    assert.equal(sent.at(-1).action,"hero_loadout_save");
+    assert.equal(sent.at(-1).appearance.skin,"tideglass");
+    assert.equal(sent.at(-1).garage_copy,2);
+    await reply({cosmetics_revision:2,default_hero:"supra",hero_loadouts:{supra:sent.at(-1).appearance}});
+    await click('[data-crystal="nightfall"]');
+    await click(confirm);
+    const edition=sent.at(-1).order;
+    assert.deepEqual(edition,{...unlock,number:3,kind:"nightfall",veyrite:3,revision:3,cosmetics:2});
+    await career("two");
+    await reply({...receipt,order:edition,garage_revision:4,cosmetics_revision:2,garage_collection:{
+      ...active,counts:{supra:3},veyrite:0,finishes:{supra:["nightfall","tideglass"]}}});
+    assert.equal(inventory().garage_collection.veyrite,4);
+    assert.equal(inventory().cash,56000);
+  } finally {
+    if(root) await act(async()=>root.unmount());
+    await vite?.close();
+    dom.window.close();
+    for(const [key,value] of saved) {
+      if(value) Object.defineProperty(globalThis,key,value);
+      else delete globalThis[key];
+    }
+  }
+});

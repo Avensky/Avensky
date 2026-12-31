@@ -39,7 +39,7 @@ function spans(objects:LayoutObject[], visit:(o:LayoutObject,first:number,a:V3,b
       const scale=(p:number[])=>p.map((v,i)=>v*Math.fround(o.size[i])/Math.fround(size[i])) as V3;
       // Older Summit Crossing layouts already have editable shoulder panels.
       const skip=asset==="wb-bridgeset-bridge03" && o.id.endsWith("viaduct") &&
-        objects.some(v=>v.id.startsWith(o.id.slice(0,-8)+"river-rail-")) ? 2 : 0;
+        objects.some(v=>v.id.startsWith(o.id.slice(0,-"viaduct".length)+"river-rail-")) ? 2 : 0;
       for(const run of profiles[asset].runs.slice(skip)){
         for(let i=1;i<run.length;i++)emit(scale(run[i-1]),scale(run[i]));
       }
@@ -51,6 +51,15 @@ export function railCount(objects:LayoutObject[]){
   let count=0;
   spans(objects,(_o,_first,_a,_b,n)=>count+=n);
   return count;
+}
+
+/** Count-only attribution keeps complete-source suppression rules without
+ * constructing panels. Diagnostics can inspect an oversized source while the
+ * unchanged railObjects admission cap still governs materialization. */
+export function railCountsByOwner(objects:LayoutObject[]){
+  const counts=new Map<string,number>();
+  spans(objects,(o,_first,_a,_b,n)=>counts.set(o.id,(counts.get(o.id)??0)+n));
+  return counts;
 }
 
 export function railParent(id:string){

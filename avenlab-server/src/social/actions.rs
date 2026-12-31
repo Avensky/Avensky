@@ -324,7 +324,14 @@ impl SocialData {
                 }
                 self.worlds.remove(&world_id);
                 self.parking.remove(&world_id);
+                if let Some(titles) = self.authored.residences.get(&world_id) {
+                    for home in titles.keys().copied().collect::<Vec<_>>() {
+                        self.clear_residence_checkpoint(world_id, home);
+                    }
+                    self.authored.residences.remove(&world_id);
+                }
                 self.authored.documents.remove(&world_id);
+                self.authored.classic_fleet_rooms.remove(&world_id);
                 self.authored.approved.remove(&world_id);
                 self.authored.match_sources.retain(|_, (source, _)| *source != world_id);
                 self.world_invites

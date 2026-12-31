@@ -8,6 +8,26 @@ This direction supersedes earlier proposal language that placed every quest, out
 
 These are implementation instructions for future work, not a claim that the described systems are live. The inspected repository baseline is `f69272f79491e07dbc1e5a1006819ee79676b474` on December 1, 2026. Follow [AGENTS.md](../AGENTS.md), [the menu guide](MENU_DESIGN.md), [story progression](STORY_PROGRESSION.md), [quest authority and rewards](QUEST_PIPELINE.md), [character creation](CHARACTER_CREATION_PLAN.md), and [the world roadmap](WORLD_ROADMAP.md).
 
+## Continuous geographic world
+
+The [December 13 owner checkpoint](world-builder/single-world-staging.md) binds
+current production-directed work to the existing San Diego–Baja world with
+Barrio Logan. Local authoring copies are proposed updates. Final acceptance
+must identify the actual staging room and effective saved document as well as
+the deployed source; a compiled map or model inspector alone cannot establish
+what an existing saved room is running. Freeway connectivity and elevation
+continuity precede new railroad expansion. The proposed Logan house/garage is
+part of this same geography, not a new world or an assigned spawn.
+
+The [Infinite City streaming contract](world-builder/infinite-world-streaming.md),
+reaffirmed by the owner on December 13, governs the single San Diego–Baja world.
+Total authored content is separate from per-sector admission and the active
+physics/render/network working set. Reuse the U4 ownership, revision and
+readiness contracts; native collision residency and partitioned authoritative
+storage remain implementation milestones. Streamed sectors and reusable asset
+instances are internal organization within the same shared world. They do not
+change the public-room and justified-story-instance rules above.
+
 ## Verified foundations
 
 | Foundation | Evidence and present boundary |
@@ -137,7 +157,115 @@ World Builder and the room server fit independent panels along the same measured
 - Bends, returns, caps, terminals, metal barriers and parking rails use the same vehicle impact rules. Structural walls, piers, decks and curbs stay in place. Explicitly disabled destruction remains disabled. A glancing touch should leave the rail standing.
 - The room tracks damage by panel ID, with a tile prefix on repeated maps. Streaming the area back in restores the gap. Debris is a brief client animation. It does not add a second physics body or persist between rooms.
 
+The dashboard and expanded map mark nearby broken guardrails with amber triangles. Both use the fitted panel coordinates, group adjacent gaps and suppress warnings more than 3 m above or below the driver. Fitted panels and lamps leave the lane graph intact. Authored obstacles and moving bridges still affect navigation.
+
+Run `AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/release/avenlab-server" node --test deploy/staging-access/rail-drive.test.mjs` after a release build. Two temporary accounts drive BRZs in one local saved world. The first breaks the middle of three panels. The second reconnects while the first remains and drives through the opening. Check the visual transition and performance separately on staging devices.
+
 For acceptance, run the placement workflow and `cargo test --locked --manifest-path avenlab-server/Cargo.toml rail`. Drive into a single panel on a bend, ramp, bridge and parking deck. Check both sides of the opening in art and collider views, approach from a second client, then leave the area and return. Check that adjacent rails still stop a car, the road supports its wheels, and a parallel pass does not detach an entire run. On a repeated map, inspect the same panel in a neighboring tile. Recheck all visual detail levels on desktop and phone when replacing the source meshes.
+
+## City Parcels
+
+Open **Generate → City Parcels** to create a new project beside your current one. Choose 8, 12 or 16 storefronts and a mix. Select **Exchange** for a street start or **Basement** for the lowest garage level. B1 gives 64 spaces including the street deck. Adding B2 gives 96. Follow the gold connector south to Civic Center. The original Downtown Circuit remains a separate timed lap.
+
+For the photographed asphalt, covered parking decks, tunnel lining and airport scenery, install the private [transport pack](../frontend/src/worldBuilder/README.md#detailed-transport-scenery) on the reviewing browser. The fitted garage reuses sections of the broad single-storey model on the generated decks. The deck heights, ramp geometry, lane graph and saved return poses stay authoritative. For a clearance check, drive from the Airfield gate straight across the inlet, then follow the downtown road through the Exchange tunnel. Check the open-roof and covered levels separately. Aircraft and boats remain parked.
+
+**Grid** keeps the original intersections. **Diagonal** runs Arcade Boulevard 17° west of the grid across two blocks. Four trapezoidal sidewalks follow the curb. The 15 additional apartment and office buildings use simple solid cores, varied roof finishes and shared windows. They consume no private model slots. The angled street uses the existing downtown and parking connections.
+
+Run `node scripts/survey-exchange-frontages.mjs /path/to/Exchange-Streets.zip` to repeat the private survey. It measures the area of vertical surfaces on each local grid and projects every vertex onto the street normal. On the seven-unit pack the nearest exterior sits 7.01 m from the boulevard curb. Arcade itself has 8.65 m clear. These distances include protrusions and paving, before adding street furniture. The 17° alignment fits Arcade’s western frontage. Foundry and Mercantile have mixed wall angles. They keep their joined geometry.
+
+The Exchange Avenue district has seven blocks. Expand a block in the hierarchy to move its sidewalk, individual fixtures, shop or building. **Furnished** plants 44–52 trees and places the Downtown streetlights with their poles on the sidewalk and their arms over the road. Cafés and bakeries get seating, bookshops get newspaper boxes, and each retail block with a record shop gets one food cart. The original Downtown placement study has 11 tables with two chairs and two with four. Exchange uses the measured median spacing, 0.96 table widths from seat center to table center, with four seats on selected wide frontages. Benches, stone beds and bins line the other blocks. **Clear** leaves the sidewalks open. Both layouts keep eight marked crosswalks and the same streets. Shops have striped awnings, cornices, door hardware, names and four kinds of window display. These are procedural exteriors. The earlier commercial shop assets are separate.
+
+The default layout gives Crown West, Crown East, Flatiron North and Flatiron South their own pivots and collision shapes. Walk between the towers or through the new passage across Flatiron. The Crown split divides shared paving. Flatiron has masonry backing behind its exposed ends. Foundry, Mercantile and Arcade still contain adjoining buildings. Check their individual roof edges, shop entrances and walls before separating them further.
+
+**Load parcel ZIP** verifies a private pack locally. Select the original file without extracting or recompressing it.
+
+- Use `Exchange-Streets.zip` for the seven-unit layout.
+- Use `Exchange-Parcels.zip` for the earlier five-unit layout with joined Crown and Flatiron. Loading it before creation also selects the older building arrangement.
+
+The detailed meshes follow their units when moved, rotated or scaled. At most two nearby groups display full textures at once. Climbing above the roofs also releases them. Detail mode adds asphalt aggregate, wheel paths, concrete joints, curbs and broadleaf street trees. Low detail keeps simplified tree crowns and basic surfaces. Distant buildings, unmatched pieces, low detail and clients without the archive use simplified geometry. **Inset walls** toggles the earlier repairs. The new Flatiron end walls stay in place. **Remove pack** restores simplified buildings. Reopen the panel to reattach the matching ZIP to an existing project after a refresh. This leaves the saved layout intact. Every client uses the same collision shapes and lanes. The exported map and the server receive no model data.
+
+### Survey and repair a private city source
+
+The Downtown props export batches ten tanks into nine mesh nodes. A drain extends below each tank’s four feet. Use the original placement index and a building export sharing the same source axes, scale and origin. From the repository root, install the frontend dependencies and run:
+
+```sh
+node frontend/scripts/survey-downtown-rooftops.mjs --props DowntownObj_Props.runtime.glb --buildings city-2x2-step1-materials.glb --same-source-frame
+```
+
+The report checks the triangles at each pad and its centre. Signed gaps use original GLB world units. Positive values measure clearance above the surface. The four-block buildings cover two tanks. All four feet on both tanks intersect the named roof. The other eight require corresponding building exports. Treat an unrecognized material, partial coverage or absent surface as an item to inspect.
+
+To seat these two individual tanks on their measured roofs, run:
+
+```sh
+node frontend/scripts/seat-downtown-tanks.mjs --props DowntownObj_Props.runtime.glb --buildings city-2x2-step1-materials.glb --same-source-frame --tank WaterTank_008 --tank WaterTank_012 --out-parent .
+```
+
+The command creates a new directory with the corrected GLB, matching placement index and before/after contact report. It requires a separately movable static mesh for each selected tank and verifies every foot against the corrected export. The original private assets stay in the artist’s workspace.
+
+For a missing host in an assembled Blender scene, install [Avensky Rooftop Survey](../scripts/blender/avensky_rooftops.py) in Blender 4.3. Select individual tank meshes or their parents. Under **Avensky → Rooftop survey**, set **Block buildings** to the actual architecture for that block, set metres per scene unit, and choose **Check selected tanks**. Read multi-tank results in the Text Editor. For an empty site, mark its available footprint with a level cube Empty centred at street height. Keep the lot clear of streets, doorways and reserved routes. Set **Clear parcel** to the Empty and **Donor building** to a collection containing a complete building with a roof. **Fit linked building on parcel** centres the donor beneath the selected tank, limits vertical scaling, checks existing architecture bounds and requires roof contact at all measured points. The host stays editable as a collection instance and supports Undo. Use the existing **Inset walls** and **Party_Walls** for incomplete building sides. An artist’s proposed host in Blender needs separately reviewed collision geometry before it becomes a drivable-map object.
+
+## Regional Drive
+
+Choose **Generate → Regional Drive** and start at Downtown, Airfield or Alpine. Cross the checkered line on Civic straight to begin the 7.14 km tour. Drive through Exchange tunnel and the Market bends, then turn onto Ridge Parkway at Hotel row. Complete the Alpine circuit, follow Sound Viaduct around the bay and drive the Airfield circuit. Exchange Avenue brings you back to the line. A single connector closure suspends the timed tour while GPS can route through the third district. Earlier saves retain their out-and-back course.
+
+Each district has a two-level garage with 64 return bays. Downtown includes its basement. Airfield and Alpine have upper decks. The 192 bays use separate IDs so a reserved return places the car on the correct floor. The optional trail loop east of Exchange Avenue links Bluff Dirt Trail, Shoreline Drive and Sand Dunes.
+
+The generator reuses each district’s alignment and opens the approach junctions. It cuts a bench into the eastern ridge and splits the marina wall at the bridge landing. The new crossing follows a 420 m radius arc and rises 11 m. Both edges have independently detachable rail panels. The standalone projects stay independent.
+
+Roads, terrain, intersections, buildings, ramps, storm closures and collisions remain part of the shared map. Facade trim, terminal details and forest scenery appear near each district. Detail loads 235 m out from its bounds and releases 100 m farther away. The 200 × 120 m Exchange Avenue site adds an optional model with a 200 m entry and 300 m exit distance. The low detail setting and collision view use the simple buildings. Local detail never changes GPS or server physics.
+
+### Local block review
+
+Use **Load local GLB** before creating the project or reopen the generator while working in it. Only the measured Drive and Studio exports pass the file size and digest check. The file stays in memory for this tab. No upload or shared save contains its contents. After a refresh, load it again. **Inset walls** toggles a separate backing layer for visual comparison. **Remove model** restores the simple buildings.
+
+The detailed model is for exterior review. The collision volumes approximate clusters and leave the main avenue and crossing clear. Doorways, shop interiors and individual building separations need further work. Keep private model files and textures out of the public source tree.
+
+### Regional checks
+
+```sh
+(cd frontend && node --test --test-concurrency=1 tests/world-regional.test.mjs tests/world-workspace.test.mjs)
+cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_spiral_regional -- --ignored
+```
+
+Verify both directions, all three starts, the tour and closure behavior. Check the local block at street level with walls off and on. Measure load latency, memory use and sustained frame time on target devices before enabling any detailed model by default.
+
+## Downtown Circuit
+
+**Generate → Downtown Circuit** previews an independent Free Drive project. **Basement** starts both cars on the lowest selected floor. Follow the up arrows around the open well, exit the Civic Center and turn right onto the straight. **Starting grid** places both cars before the checkered line. The street deck plus B1 gives 64 spaces. Adding B2 gives 96 and lowers the garage start to 8 m below the street.
+
+**Previous mix** and **Next mix** vary the footprints, heights and facades of 87 buildings across 12 editable districts. The seed appears beside the space count and in the project name. Each lot has its own stable ID. Streets, garage, park, lighting, sidewalks and crossings keep their placement. Generation uses reserved strips in this plan. It leaves existing projects and Harbor untouched.
+
+The preview measures 1.64 km along the centerline. The bound driving lane measures about 1.63 km. Follow Civic straight into the Exchange tunnel, then drive through the Market bends and along Hotel row. Two 120 m approaches descend and climb at less than 8% grade. The 96 m covered section runs 7.6 m below two surface streets. Twelve breakaway posts each power a pair of ceiling strips. Rain shelter follows the actual deck and tunnel ceiling.
+
+GPS can use the cross streets or the upper promenade. The lap requires every numbered perimeter piece and the start junction in order. Closing the tunnel removes the lap while the surface detour stays available. This is a driving route with an editor preview. It has no competition timer or race rewards.
+
+### Downtown checks
+
+```sh
+(cd frontend && node --test --test-concurrency=1 tests/world-downtown.test.mjs tests/world-workspace.test.mjs)
+cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_spiral_downtown -- --ignored
+```
+
+The server test requires Node 24. It imports the exported two-basement map into a room, sweeps the car in both directions, checks both garage departures, the B2 approach, the upper crossing loop, a surface detour and all 96 BRZ returns. Use a device drive to assess cockpit sight lines, steering feel, tire contact at speed and frame time.
+
+## Airfield Circuit
+
+**Generate → Airfield Circuit** creates a separate waterfront Free Drive project. Choose a three-level garage with 96 spaces or a five-level garage with 160. **Rooftop** starts both cars in the aisle facing the spiral. Follow the down arrows to the green street level, leave the garage and turn right at the T junction. **Starting grid** places both cars behind the terminal gantry, facing the checkered line.
+
+The preview traces 1.52 km along the road center. The lane through the bends is about 1.50 km. Eleven radiused corners join the terminal straight to the marina, a 9 m viaduct above the inlet, and the hangar bends. The crest and shoulders follow the same alignment as the road. Red and cream edge markings identify the inside of each bend. The parking drive is a spur. A closed spur leaves the lap open, while a missing bend or blocked junction stops circuit guidance.
+
+The terminal, static aircraft, tower, docks, moored boats, skyline and fifteen Grass Creator patches are editable. The garage keeps its individual floor groups. Water occupies the opening between terrain grids. There is no global floor above the channel. The aircraft and boats are scenery. This project adds no timed race, traffic service or change to Harbor.
+
+### Airfield checks
+
+Run the following commands with Node 24 and the frontend dependencies installed.
+
+```sh
+(cd frontend && node --test --test-concurrency=1 tests/world-airfield.test.mjs tests/world-workspace.test.mjs)
+cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_spiral_airfield -- --ignored
+```
+
+The browser tests cover both garage heights and both starts, the WebSocket message budget, grass and water support, route closures, bay access and both editor driving profiles. The native fixture applies the exported map to a room, sweeps the two travel directions and both rooftop departures, checks a return to the roof and tests all 160 BRZ returns. Check the cockpit view, traffic at the merge, frame time and tire contact over the crest in a physical-device drive before accepting handling.
 
 ## Alpine Circuit and scenic roads
 
@@ -178,6 +306,39 @@ ALPINE_OUTER_RIDGES=1 ALPINE_TEST_HAIRPIN=1 ALPINE_TEST_SEED=41 CARGO_PROFILE_TE
 ```
 
 The expanded dense layouts passed on seeds 0, 41 and 4294967295. The open layout with the hairpin passed on seed 41. The BRZ kept all four contacts through each full-throttle crossing and paced lap, with a maximum lane error of 0.15 m. The fixtures also check all 64 bays and one rail impact.
+
+### Auto Road and Grass Creator
+
+**Connect → Auto Road** surveys a pair of map pins. Tap white then gold, or choose the active endpoint and adjust X and Z with the controller. Nearby open two-way road ends snap within 6 m. Turn snapping off to survey free terrain. Each operation needs pins 48–384 m apart and a resulting road at most 384 m long. Preview shows the chosen line and peak grade. Apply starts the next section at the exit.
+
+The planner tries a direct alignment, lateral curves and mirrored pairs of hairpins. It samples the current rotated collision triangles, penalizes unsupported spans, caps grade at 12% and keeps the first and last chords level. It checks water, road crossings and solid obstructions, cuts unlocked land, adds dirt shoulders where needed and checks lane continuity in both directions. The fixed section has 9 m of road and 1.5 m shoulders. Use **Hairpins only** to require a pair of turns. Long crossings, tunnels, arbitrary junctions and imported mesh clearances still require separate authoring or inspection. A route preview does not certify vehicle handling.
+
+**Generate → Grass Creator** plants a circular patch of trimmed lawn, meadow or dry grass. Choose 12, 24 or 48 m across and light or dense coverage. Each patch saves one movable, non-solid record. Roots follow the current terrain or the support floor. New pavement, structures and water mask covered roots. Grip comes from the existing ground material. One shared geometry batch uses a maximum of 3,072 candidate tufts per patch and 24,576 across the layout. More patches share that budget. No texture download or per-blade physics is required.
+
+For a repeatable check, create **Alpine Circuit** with seed 41, two decks, forest, Switchback pass, outer ridges and open forest. Survey from X 110, Z −20 to X 110, Z 70. Apply the contour road, then preview a dense 24 m meadow at X 128, Z −10. Check the shoulder from the ground before saving. Undo twice to restore the original circuit.
+
+Both tools preview the proposed document, preserve the active geographic group and commit one undo step. See the [circuit and garage studies](TRACK_AND_PARKING_REFERENCES.md) for the real-world references. Test the tools with the following command.
+
+```sh
+(cd frontend && node --test --test-concurrency=1 tests/scenic-road.test.mjs tests/terrain-cuts.test.mjs tests/world-workspace.test.mjs)
+```
+
+### Spiral parking structures
+
+Open **Generate → Parking Structure**. **Airport** has five above-ground floors. **Downtown** has three above ground and two underground. Both fit 160 cars. Choose two to five above-ground levels including street and roof, then add up to two basements. Each level adds 32 bays and a 4 m height interval. The section view shows the colors of each floor, total capacity, roof height and number of turns.
+
+- **Create separate project** opens Spiral Plaza with its own street, two approach spawns, planted edges and a central light well. The project uses local ground patches so there is no global plane across the basement ramps.
+- **Preview at road end** finds clear, level, two-way ends on a standalone non-repeating layout. Leave a clear strip 68 m wide and 151 m long with Support ground on. With Support ground off, allow 140 m by 186 m for the landscaped site. Basements require the latter. The tool rejects occupied sites, disconnected lanes and placements exceeding 2,048 objects.
+- Cycle through available ends and inspect the driveway in 3D. **Add garage** retains the map's spawns and groups the new site by floor. Undo removes the entire addition. Cancel leaves the document alone.
+
+At the back of each aisle a level landing splits the two directions of a single spiral. Follow the colored bands to the roof or descend to B1 and B2. Closing a turn cuts access to the levels beyond it. [Reservation and return](#driving-routes-and-reserved-parking) use the existing Free Drive rules on the installed map. Building a draft does not grant a reservation or change Harbor.
+
+Run the following checks with Node 24. The server fixture sweeps a car in both directions between the approach and each other floor, checks tire support and tries all 224 BRZ returns. Also drive the turns manually, check the cockpit camera at the crest and test two drivers meeting on a ramp on physical devices.
+
+```sh
+(cd frontend && node --test --test-concurrency=1 tests/world-transport.test.mjs tests/live-driving-map.test.mjs tests/world-workspace.test.mjs)
+cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_spiral -- --ignored
+```
 
 ### Switchback pass
 

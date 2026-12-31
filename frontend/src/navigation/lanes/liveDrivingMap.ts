@@ -4,6 +4,12 @@ import { destroyedAssetKey } from "../../world/destroyedAssets.ts";
 import { bridgeAngle } from "../../world/props/bridgeMotion.ts";
 import type { LayoutObject, WorldLayout } from "../../worldBuilder/document/layoutDocument";
 import { buildDrivingMap, hasDrivingSurface, type DrivingMap } from "./drivingLanes.ts";
+import { summitTiming } from "./summitTrial.ts";
+import type { CircuitTiming } from "./viaductLap.ts";
+import { ridgeTunnelPlaces } from "./ridgeTunnel.ts";
+import { binationalPlaces } from "./binationalPlaces.ts";
+import { bindCityServiceRoutes } from "./cityServiceRoutes.ts";
+import { bindDistrictPlaces, type DistrictPlace } from "./districtPlaces.ts";
 import { bindCircuit, layoutCircuit, type LaneCircuit } from "./quayCircuit.ts";
 
 const metadata = new WeakMap<WorldLayout, { lifts: string[]; network: boolean }>();
@@ -25,7 +31,12 @@ function describe(layout: WorldLayout) {
 // command and keep both leaves unavailable until the deck has settled.
 export function roadClosures(layout?: WorldLayout, snapshot?: PhysicsSnapshot | null) {
   if (!layout) return "";
-  const damage = destroyedAssetKey(snapshot?.asset_health);
+  // Runtime panel and lamp IDs never own lanes. Keep authored obstacles
+  // in the closure key so removing a barricade can still reopen a route.
+  const keys = destroyedAssetKey(snapshot?.asset_health);
+  const damage = keys.includes("@")
+    ? keys.split("|").filter(id => !/^(?:-?\d+,-?\d+\/)?@/.test(id)).join("|")
+    : keys;
   const { lifts } = describe(layout);
   if (!lifts.length) return damage;
   const motion = snapshot?.drawbridge;
@@ -38,6 +49,9 @@ const parking = new WeakMap<DrivingMap, LayoutObject[]>();
 export const parkingBays = (map: DrivingMap) => parking.get(map) ?? [];
 const circuits = new WeakMap<DrivingMap, { name: string; track: LaneCircuit | null }>();
 export const liveCircuit = (map: DrivingMap | null) => map && circuits.get(map);
+
+const summitTrials=new WeakMap<DrivingMap,CircuitTiming>();
+export const liveSummitTrial=(map:DrivingMap|null)=>map ? summitTrials.get(map) : undefined;
 
 const cache = new WeakMap<MapSnapshot, { closed: string; tx: number; tz: number; map: DrivingMap }>();
 function shifted(objects: LayoutObject[], [x,y,z]: number[], prefix = ""): LayoutObject[] {
@@ -77,7 +91,23 @@ export function liveDrivingMap(world: MapSnapshot | null, closed: string, x: num
     objects = ax || az ? shifted(layout.objects, [ax * world.cell[0], 0, az * world.cell[1]]) : layout.objects;
   }
   const map = buildDrivingMap(objects, unavailable);
+  bindTrails(map, objects);
   if (!repeats) {
+    let cityPlaces: DistrictPlace[] = [];
+    if (world.map_id === "american_three_cities") {
+      const origin = world.layout?.kind === "fixed_grid" ? world.layout.origin : [0, 0];
+      cityPlaces = bindCityServiceRoutes(map, origin[0] * world.cell[0], origin[1] * world.cell[1],
+        new Set(objects.filter(object => !unavailable.has(object.id)).map(object => object.id)));
+      cityPlaces.push(...ridgeTunnelPlaces(map,objects,unavailable));
+    }
+    if (world.map_id==="mini_san_diego") {
+      const trial=summitTiming(objects,unavailable);
+      if (trial)summitTrials.set(map,trial);
+    }
+    if (objects.some(o => o.id === "bin-horton-cross-1-1-0" || o.id === "bi-soler-tunnel-0")) {
+      cityPlaces.push(...binationalPlaces(map, objects, unavailable));
+    }
+    bindDistrictPlaces(map, objects, unavailable, cityPlaces);
     parking.set(map, objects.filter(o => o.piece === "parking-bay" && !o.solid));
     // Bind the starting gate in the same shifted coordinates as the lane graph.
     const course = layoutCircuit(layout);
@@ -85,4 +115,25 @@ export function liveDrivingMap(world: MapSnapshot | null, closed: string, x: num
   }
   cache.set(world, { closed, tx, tz, map });
   return map;
+}
+
+type TrailStop = { trailId: string; name: string; x: number; y: number; z: number; surface: "sand" | "dirt" };
+const trails = new WeakMap<DrivingMap, TrailStop[]>();
+export const trailStops = (map: DrivingMap | null) => (map && trails.get(map)) ?? [];
+
+function bindTrails(map: DrivingMap, objects: LayoutObject[]) {
+  const stops: TrailStop[] = [];
+  for (const o of objects) {
+    const grid = o.terrain;
+    if (!grid?.trail || !o.solid || (grid.surface !== "sand" && grid.surface !== "dirt")) continue;
+    // Only advertise a named waypoint when its actual middle segment is
+    // open. Keep it on the centreline so either direction can reach it.
+    const i = 3*Math.floor((grid.points.length/3-1)/2)+1;
+    const [u,h,v] = grid.points[i].map((n,k)=>(n+grid.points[i+3][k])*o.size[k]/2);
+    const yaw=o.yaw*Math.PI/180, c=Math.cos(yaw), s=Math.sin(yaw);
+    const x=o.position[0]+u*c+v*s, y=o.position[1]+h, z=o.position[2]-u*s+v*c;
+    if (!map.lanes.some(l=>l.road===o.id && Math.hypot((l.start.x+l.end.x)/2-x,(l.start.z+l.end.z)/2-z)<3)) continue;
+    stops.push({trailId:o.id,name:o.name,surface:grid.surface,x,y,z});
+  }
+  trails.set(map,stops);
 }

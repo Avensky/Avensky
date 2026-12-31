@@ -1,3 +1,4 @@
+import { daytimeSun, worldSun } from "../sunlight";
 import { ShoreSpray } from "./ShoreSpray";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { registerCoastalWater } from "../rearSceneView";
@@ -17,10 +18,12 @@ import { StormFlashContext } from "../stormFlash";
 import { weatherField } from "../weatherShader";
 import { reliefFor, shoreMask } from "../terrainWeather";
 import { waterDatum } from "../visibility";
-import { swells } from "../coastalWaves";
+import { coastalWaterSegments, swells } from "../coastalWaves";
 import { daylight, worldSkyLighting } from "../worldSkyLighting";
 
 // One small repeating height field for capillary ripples and broken foam.
+const sunsetSun=new Color("#ffc28b"), sunsetSea=new Color("#c79e90");
+
 // Mipmaps suppress distant glints as the camera climbs above the harbor.
 function rippleTexture() {
   const size = 128;
@@ -71,7 +74,7 @@ const vertexShader = `
 
 const fragmentShader = `
   #include <fog_pars_fragment>
-  uniform vec3 horizon, zenith, sun, strike;
+  uniform vec3 horizon, zenith, sun, strike, sunDirection;
   uniform float light, time, auroraPhase, auroraStrength, localRain, mist;
   ${auroraShader}
   uniform sampler2D ripples, shore;
@@ -119,7 +122,7 @@ const fragmentShader = `
     float lit = clamp(.5 + dot(vSlope, vec2(5., 9.)) + dot(slope, vec2(1., 2.)) + vHeight * .45, 0., 1.);
     vec3 water = vTint * light * mix(.22, 1.72, lit);
     water = mix(water, sky, .065 + .85 * pow(grazing, 5.));
-    vec3 key = normalize(vec3(-120., 180., -80.));
+    vec3 key = normalize(sunDirection);
     float spec = max(dot(reflected, key), 0.);
     water += sun * light * (pow(spec, 380.) * 3.5 + pow(spec, 38.) * .12);
     float noise = a.z + b.z * .72 + c.z * .42;
@@ -194,7 +197,7 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
       localRain: { value: 0 }, mist: { value: 0 },
       time: { value: 0 }, weatherTime: { value: 0 }, ripples: { value: texture },
       horizon: { value: new Color(sky.horizon) }, zenith: { value: new Color(sky.zenith) },
-      sun: { value: new Color(sky.keyColor) }, light: { value: preset === "foggy_day" ? 1 : .13 },
+      sunDirection: { value: new Vector3(...daytimeSun) }, sun: { value: new Color(sky.keyColor) }, light: { value: preset === "foggy_day" ? 1 : .13 },
       vessel: { value: [new Vector4(), new Vector4()] },
       motion: { value: [new Vector4(), new Vector4()] },
     };
@@ -234,7 +237,11 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
     const night = nightAt(preset, map?.map_id, seconds);
     uniforms.light.value = (1 - .87 * night) * (1 - .48 * weather.cloud);
     daylight(uniforms.horizon.value, weather.cloud, uniforms.zenith.value);
-    uniforms.sun.value.set(worldSkyLighting(preset).keyColor);
+    const sun = worldSun(map, seconds, weather.cloud, night);
+    uniforms.sunDirection.value.fromArray(sun.direction);
+    const glow = sun.warmth;
+    uniforms.sun.value.set(worldSkyLighting(preset).keyColor).lerp(sunsetSun,glow);
+    uniforms.horizon.value.lerp(sunsetSea,.62*glow);
     uniforms.auroraStrength.value = 0;
     if (night > 0) {
       const sky = worldSkyLighting("starry_night");
@@ -271,7 +278,7 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
     }
   });
   // A single draw with a bounded vertex budget across the complete authored sea.
-  const segments = Math.max(4, Math.min(80, Math.floor(Math.sqrt(96_000 / tiles.length))));
+  const segments = coastalWaterSegments(tiles.length);
   return <><ShoreSpray level={level} /><instancedMesh key={tiles.length} name="coastal-water" ref={mesh} args={[undefined, undefined, tiles.length]}>
     <planeGeometry args={[1, 1, segments, segments]} />
     <shaderMaterial ref={material} uniforms={initialUniforms} vertexShader={vertexShader} fragmentShader={fragmentShader}

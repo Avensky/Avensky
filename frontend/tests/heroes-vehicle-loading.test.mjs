@@ -9,21 +9,23 @@ import { createServer } from 'vite';
 const surfaces = 'virtual:heroes-vehicle-loading';
 
 function controlledAssets() {
-  const entries = new Map();
+  const entries = new Map(), requests = [];
   function read(url) {
     let entry = entries.get(url);
     if (!entry) {
       const { promise, resolve } = Promise.withResolvers();
       entry = { promise, resolve };
       entries.set(url, entry);
+      requests.push(url);
     }
     if (entry.error) throw entry.error;
     if (!entry.result) throw entry.promise;
     return entry.result;
   }
+  read.clear = url => entries.delete(url);
   return {
     read,
-    requests: () => [...entries.keys()],
+    requests: () => [...requests],
     scene: url => entries.get(url).result.scene,
     settle(url, error) {
       const entry = entries.get(url);
@@ -47,7 +49,7 @@ function stageFixture() {
   return {
     name: 'heroes-vehicle-loading-fixture', enforce: 'pre',
     transform(source, id) {
-      if (id.endsWith('/VehiclePreview.tsx')) {
+      if (id.endsWith('/VehiclePreview.tsx') || id.endsWith('/GarageDeviceActor.tsx')) {
         return source.replace(/from "([^"]+)"/g, (original, path) =>
           path === '@react-three/drei' || unrelated.includes(path.split('/').at(-1)) ? 'from "' + surfaces + '"' : original);
       }
@@ -62,8 +64,10 @@ function stageFixture() {
         let load;
         export const setLoader = value => { load = value; };
         export const useGLTF = path => load(path), useAssetGLTF = useGLTF;
+        useAssetGLTF.clear = path => load.clear(path);
         export const Html = () => createElement('group', { name: 'missing-car' });
-        export const GarageDriver = () => null, PerspectiveCamera = () => null;
+        export const GarageDriver = () => null,
+          PerspectiveCamera = ({ ref, name, children }) => createElement('perspectiveCamera', { ref, name }, children);
         export const FittingMirrorDisplay = () => null, PreviewLoadingStatus = () => null;
         export const FleetVehiclePreview = ({ model, active = true, onSettled }) => {
           useLayoutEffect(() => onSettled?.(model), [model, onSettled]);
@@ -134,6 +138,47 @@ test('Heroes browses exteriors first and keeps vehicle interactions on the detai
       return visible;
     };
     const garage = () => act(async () => studio.getState().setActiveTab('body'));
+
+    await t.test('the fleet device keeps the room actor through browsing, detail loading and camera changes', async () => {
+      const { roomWalker, bindWalker, setWalkInput } = await load('game/preview/garageWalkInput.ts');
+      const { useVehicleBrowsePreview: browse } = await load('game/preview/vehicleBrowsePreviewStore.ts');
+      const { useGarageDrive: drive } = await load('game/preview/garageDriveStore.ts');
+      const walker = roomWalker('local');
+      Object.assign(walker, { x: 6.8, z: -.35, yaw: Math.PI / 2 });
+      const release = bindWalker(() => {}, walker);
+      release();
+      walker.leaveRoom(false);
+      const roomActor = () => store.getState().scene.getObjectByName('garage-device-actor');
+      await fresh(); await render();
+      const actor = roomActor();
+      assert.ok(actor?.visible);
+      assert.equal(actor.parent, store.getState().scene, 'actor is not on the rotating platform');
+      assert.deepEqual(actor.position.toArray(), [6.8, 0, -.35]);
+      assert.equal(actor.rotation.y, walker.yaw);
+      assert.equal(setWalkInput('stick', 1, 0), false, 'device does not reactivate walking');
+      await act(async () => browse.setState({ inspecting: true, customizing: true }));
+      assert.equal(roomActor(), actor);
+      await garage();
+      assert.equal(roomActor(), actor, 'actor is independent of detail loading');
+      await settle(full);
+      assert.equal(roomActor(), actor);
+      await act(async () => drive.setState({ camera: 'Cockpit' }));
+      assert.equal(roomActor(), actor, 'camera alone does not seat the character');
+      await act(async () => alpha.getState().preview('camaro'));
+      assert.equal(roomActor(), actor);
+      await settle(camaro);
+      assert.equal(roomActor(), actor);
+      await act(async () => {
+        studio.getState().setActiveTab(null);
+        browse.setState({ inspecting: false, customizing: false });
+      });
+      assert.equal(roomActor(), actor);
+      assert.deepEqual(actor.position.toArray(), [walker.x, 0, walker.z]);
+      await render({ wardrobeOpen: true, characterOnly: true });
+      assert.equal(roomActor(), undefined, 'wardrobe owns the only character');
+      await render();
+      assert.deepEqual(roomActor().position.toArray(), [walker.x, 0, walker.z]);
+    });
 
     await t.test('Appearance reuses the roster car and Emotes promotes it without a blank or a later downgrade', async () => {
       await fresh(); await render();
@@ -220,6 +265,11 @@ test('Heroes browses exteriors first and keeps vehicle interactions on the detai
       await act(async () => studio.getState().setActiveTab(null));
       assert.equal(visibleCar(), car);
       assert.equal(store.getState().scene.getObjectByName('missing-car'), undefined);
+      await garage();
+      assert.deepEqual(assets.requests(), [full, full], 'reopening retries the cleared detail request');
+      assert.equal(visibleCar(), car, 'keep the exterior available during the retry');
+      await settle(full);
+      assert.equal(visibleCar()?.name, full);
     });
 
     await t.test('Play and Sandbox request the detailed car directly', async () => {
@@ -229,6 +279,52 @@ test('Heroes browses exteriors first and keeps vehicle interactions on the detai
         await settle(full);
         assert.equal(visibleCar()?.name, full);
       }
+    });
+
+    await t.test('the live preview keeps furniture clear from catalog to editor and restores the cockpit near plane', async () => {
+      const { useVehicleBrowsePreview: browse } = await load('game/preview/vehicleBrowsePreviewStore.ts');
+      const { usePreviewZoom: zoom, PREVIEW_ZOOM_LEVELS: levels } = await load('game/preview/previewZoomStore.ts');
+      const { useCharacterPreviewStore: actor } = await load('game/characters/characterPreviewStore.ts');
+      const { useGarageDrive: drive } = await load('game/preview/garageDriveStore.ts');
+      await fresh();
+      await render();
+      const camera = store.getState().scene.getObjectByName('garage-preview-camera');
+      let time = 0;
+      const settleCamera = () => {
+        for (let i = 0; i < 100; i++) store.getState().advance(time += .05);
+        assert.ok(camera.near > 3, 'even before an orbit, the rack is in front of the near plane');
+      };
+      settleCamera();
+      assert.ok(camera.view.offsetX > 100);
+      const catalogScale = camera.zoom;
+      await act(async () => browse.setState({ inspecting: true }));
+      settleCamera();
+      assert.equal(camera.view.offsetX, 0);
+      assert.ok(camera.zoom > catalogScale, 'closing the catalog makes room for a larger view');
+      const fittedScale = camera.zoom;
+      await act(async () => zoom.setState({ level: levels.length - 1 }));
+      settleCamera();
+      assert.ok(Math.abs(camera.zoom / fittedScale - 3) < .0001);
+      await act(async () => {
+        zoom.setState({ level: 0 });
+        browse.setState({ customizing: true });
+      });
+      settleCamera();
+      assert.ok(camera.view.offsetX > 100);
+      await act(async () => browse.setState({ customizing: false, inspecting: false }));
+      await garage();
+      await settle(full);
+      await act(async () => actor.setState({ viewport: { left: 10, top: 40, width: 550, height: 440 } }));
+      settleCamera();
+      assert.equal(camera.view.offsetX, 217);
+      assert.equal(camera.view.offsetY, 35);
+      await act(async () => drive.setState({ panelsHidden: true }));
+      settleCamera();
+      assert.equal(camera.view.offsetX, 0);
+      assert.equal(camera.view.offsetY, 0);
+      await act(async () => drive.setState({ camera: 'Cockpit' }));
+      store.getState().advance(time + .05);
+      assert.equal(camera.near, .04);
     });
   } finally {
     if (renderer) await act(async () => renderer.unmount());

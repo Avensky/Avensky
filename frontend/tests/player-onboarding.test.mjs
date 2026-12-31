@@ -5,8 +5,10 @@ import { JSDOM } from "jsdom";
 import { act, createElement } from "react";
 import { createServer } from "vite";
 
-test("the creator preserves appearance, eyebrow color and makeup through registration, name retry and roster selection", async t => {
-  const dom = new JSDOM('<div id="root"></div>', { url:"http://localhost/", pretendToBeVisual:true, runScripts:"outside-only" });
+async function mountWelcomeFixture({ staging = false } = {}) {
+  const dom = new JSDOM('<div id="root"></div>', {
+    url: staging ? "https://staging.avensky.com/" : "http://localhost/", pretendToBeVisual:true, runScripts:"outside-only",
+  });
   const previous = new Map();
   for (const key of ["window", "document", "navigator", "HTMLElement", "HTMLInputElement", "HTMLButtonElement", "FormData", "Event", "CustomEvent", "localStorage", "sessionStorage"]) {
     previous.set(key, Object.getOwnPropertyDescriptor(globalThis,key));
@@ -15,12 +17,32 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
   previous.set("IS_REACT_ACT_ENVIRONMENT",Object.getOwnPropertyDescriptor(globalThis,"IS_REACT_ACT_ENVIRONMENT"));
   Object.defineProperty(globalThis,"IS_REACT_ACT_ENVIRONMENT",{ configurable:true, value:true });
   const vite=await createServer({mode:process.env.VITE_DEPLOY_ENV || "development",
-    define:{__FITTED_HAIR_IDS__: JSON.stringify(["Space_Buns", "Flora_01", "hair-01", "Curly_01"])},
+    define:{__FITTED_HAIR_IDS__: JSON.stringify(["Space_Buns", "Flora_01", "hair-01", "Curly_01"]),
+      ...(staging && {
+        "import.meta.env.MODE": JSON.stringify("staging"),
+        "import.meta.env.VITE_DEPLOY_ENV": JSON.stringify("staging"),
+        "import.meta.env.VITE_RUST_WS_URL": JSON.stringify("wss://staging.avensky.com/ws/"),
+      }),
+    },
     // This fixture loads through SSR; a background browser dependency scan is unused.
     optimizeDeps:{noDiscovery:true},
     server:{middlewareMode:true,hmr:false,ws:false},appType:"custom",logLevel:"error"});
   const { createRoot }=await import("react-dom/client");
   const root=createRoot(document.getElementById("root"));
+  async function dispose() {
+    await act(async()=>root.unmount());
+    await vite.close();
+    dom.window.close();
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis,key,descriptor);
+      else delete globalThis[key];
+    }
+  }
+  return { dom, vite, root, dispose };
+}
+
+test("the creator preserves appearance, eyebrow color and makeup through registration, name retry and roster selection", async t => {
+  const { dom, vite, root, dispose } = await mountWelcomeFixture();
   try {
     const { WelcomeScreen } = await vite.ssrLoadModule("/src/game/welcome/WelcomeScreen.tsx");
     const { useUIStore: ui } = await vite.ssrLoadModule("/src/store/menus/uiStore.ts");
@@ -30,7 +52,7 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     const { CHARACTER_VOICES, voicesForBody, voiceLocale, suggestCharacterVoice } = await vite.ssrLoadModule("/src/game/dialogue/characterVoices.ts");
     const { characterAuditionSamples, garageIdleVoiceSamples, recordedVoiceUrl, voiceAuditionSamples, voiceAuditionUrl, workshopVoiceSamples } = await vite.ssrLoadModule("/src/game/dialogue/voiceAudition.ts");
     assert.equal(voiceAuditionSamples.length, 4);
-    assert.deepEqual(voicesForBody("male").map(item => item.id), ["grounded","dry","quick","steady","ren","sora","daichi","mateo","gael","pablo"]);
+    assert.deepEqual(voicesForBody("male").map(item => item.id), ["grounded","dry","quick","steady","spark","echo","fable","ren","sora","daichi","mateo","gael","pablo"]);
     assert.deepEqual(voicesForBody("female").map(item => item.id), ["clear","bright","velvet","poised","hana","yui","mio","luz","alma","irene"]);
     const suggested = suggestCharacterVoice("female", "stoic", {});
     assert.equal(suggested, "velvet");
@@ -48,7 +70,8 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     };
     for (const id of Object.keys(translations)) {
       for (const voice of CHARACTER_VOICES) {
-        const eligible = id !== "idle.story.brother" || Object.hasOwn(locales, voice.id);
+        const retired = (id === "garage.origin.shop" || id === "idle.story.hum") && ["spark","echo","fable"].includes(voice.id);
+        const eligible = !retired && (id !== "idle.story.brother" || Object.hasOwn(locales, voice.id));
         assert.equal(Boolean(recordedVoiceUrl(voice.id, id)), eligible, voice.id + " " + id);
       }
     }
@@ -145,14 +168,14 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
       const group = document.querySelector(".creator-panel .creator-options");
       for (const tile of group.querySelectorAll("[data-creator-option]")) {
         assert.ok(tile.getAttribute("aria-label"), "each image retains its accessible name");
-        if (activeStep() === "Hairstyle") {
+        if (document.querySelector('.creator-panel[data-appearance-field="hairstyle"]')) {
           assert.ok(!tile.textContent.includes(tile.getAttribute("aria-label")), "hairstyle names stay in the preview caption");
         } else {
           assert.ok(tile.textContent.includes(tile.getAttribute("aria-label")), "shared body tiles display each option's name");
         }
         assert.equal(tile.title, "", "hovering an unpreviewed tile cannot show its name");
       }
-      if (activeStep() === "Hairstyle") {
+      if (document.querySelector('.creator-panel[data-appearance-field="hairstyle"]')) {
         assert.equal(group.nextElementSibling, null, "the name stays outside the scrolling hairstyle list");
         assertHairstyleCaption(label);
       } else {
@@ -177,12 +200,13 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
         item.dispatchEvent(tap);
       });
     };
-    assert.deepEqual(steps().map(stepName), ["Gender", "Looks", "Skin tone", "Hairstyle", "Hair color", "Eyebrow color", "Eyes", "Makeup", "Voice", "Personality"]);
+    assert.deepEqual(steps().map(stepName), ["Gender", "Looks", "Skin tone", "Hair", "Eyes", "Makeup", "Voice", "Personality"]);
     assert.equal(activeStep(), "Gender");
     assert.equal(previews.at(-1).choice.appearance.hair, "Village_Braid_01");
     assert.equal(previews.at(-1).creatorFrame, "body");
     assert.equal(previews.at(-1).creatorEmotes, "basic");
-    await jumpTo("Hairstyle");
+    await jumpTo("Hair");
+    await select("Hairstyle");
     assertPreviewCaption("Classic Braid");
     const featuredHair = () => document.querySelector("[data-hairstyle-portrait]");
     assert.equal(featuredHair(), null, "creation uses its live actor instead of a duplicate hairstyle portrait");
@@ -209,7 +233,7 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
         } }))
         : fetchOther(url, init));
     await act(async () => button(flora.label).focus());
-    assert.equal(activeStep(), "Hairstyle");
+    assert.equal(activeStep(), "Hair");
     assert.ok(document.querySelector('[aria-label="Hairstyles"]'), "focus previews a cut without opening details");
     await act(async () => panelAction("activate"));
     assertHairstyleCaption(flora.label);
@@ -227,14 +251,17 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     await act(async () => panelAction("right"));
     assert.equal(document.activeElement, next());
     await act(async () => panelAction("activate"));
-    assert.equal(activeStep(), "Hair color");
+    assertCreatorHeading("Hair color");
     assert.equal(previews.at(-1).choice.appearance.hair_groom.crown_braid, false);
     probe.mock.restore();
-    await jumpTo("Hairstyle");
+    await jumpTo("Hair");
+    await select("Hairstyle");
     await select("Space Buns & Loose Waves");
-    await jumpTo("Hair color");
+    await jumpTo("Hair");
+    await select("Hair color");
     assert.equal(activeChannel(), "Base");
-    await jumpTo("Hairstyle");
+    await jumpTo("Hair");
+    await select("Hairstyle");
     assert.equal(button("Space Buns & Loose Waves").getAttribute("aria-pressed"), "true");
     await select("Classic Braid");
     await jumpTo("Gender");
@@ -275,17 +302,18 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     await select("Pearl");
     assert.ok(button("Ebony"));
     await select("Continue");
-    assert.equal(activeStep(), "Hairstyle");
+    assert.equal(activeStep(), "Hair");
+    await select("Hairstyle");
     assert.ok(button("Natural"));
     assert.equal(secondaryTabs().length, 0);
     assert.ok(document.querySelector('[aria-label="Hairstyles"] [data-creator-option]'));
     await select("Continue");
-    assert.equal(activeStep(), "Hair color");
+    assertCreatorHeading("Hair color");
     const appearanceBeforeChannels = previews.at(-1).choice.appearance;
     await act(async () => panelAction("next_option"));
     assert.equal(activeChannel(), "Roots");
     assert.deepEqual(previews.at(-1).choice.appearance, appearanceBeforeChannels, "opening a color channel keeps the draft");
-    assert.equal(activeStep(), "Hair color");
+    assertCreatorHeading("Hair color");
     await act(async () => panelAction("previous_option"));
     assert.equal(activeChannel(), "Base");
     await select("Copper");
@@ -302,31 +330,35 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     assert.equal(previews.at(-1).creatorFrame, "face");
     assert.equal(previews.at(-1).creatorEmotes, "basic");
     await select("Continue");
-    assert.equal(activeStep(), "Eyebrow color");
-    await select("Blond");
-    assert.equal(previews.at(-1).choice.appearance.brow_color, "blond");
-    await select("Continue");
     assert.equal(activeStep(), "Eyes");
     assert.equal(previews.at(-1).creatorFrame, "eyes");
-    assert.deepEqual(secondaryTabs().map(tab => tab.textContent), ["Eye type", "Eye color"]);
+    assert.deepEqual([...document.querySelectorAll("[data-appearance-section]")].map(item => item.textContent),
+      ["Eye shape", "Iris type", "Iris color", "Eyebrows", "Eyebrow color", "Eye effects"]);
+    await select("Eyebrow color"); await select("Blond");
+    assert.equal(previews.at(-1).choice.appearance.brow_color, "blond");
+    await pressKey("Escape", "Escape");
+    assert.equal(document.activeElement, button("Eyebrow color"));
+    await select("Iris type");
     assert.equal(document.querySelectorAll("[data-eye-texture]").length, 18);
-    assert.ok(document.querySelector("[data-creator-option=original]"), "the original eye texture remains a selectable type");
+    assert.ok(document.querySelector("[data-creator-option=original]"), "original eyes stay available");
     await select("Natural amber");
     assert.equal(previews.at(-1).choice.appearance.eye_type, "dorian-eye-16");
     assert.equal(previews.at(-1).choice.appearance.eye_color, "original");
-    await act(async () => panelAction("next_option"));
-    assert.equal(activeChannel(), "Eye color");
+    await act(async () => panelAction("next_option")); assertCreatorHeading("Iris color");
     await select("Blue");
-    assert.equal(previews.at(-1).choice.appearance.eye_type, "dorian-eye-16", "recoloring retains the selected detailed eye type");
+    assert.equal(previews.at(-1).choice.appearance.eye_type, "dorian-eye-16");
     assert.equal(previews.at(-1).choice.appearance.eye_color, "blue");
-    await act(async () => panelAction("previous_option"));
-    assert.equal(activeChannel(), "Eye type");
+    await act(async () => panelAction("previous_option")); assertCreatorHeading("Iris type");
     assert.equal(button("Natural amber").getAttribute("aria-pressed"), "true");
+    await pressKey("Escape", "Escape");
     await select("Continue");
     assert.equal(activeStep(), "Makeup");
     assert.equal(previews.at(-1).creatorFrame, "makeup");
     await act(async () => panelAction("previous_option"));
-    assert.equal(activeChannel(), "Eyeliner");
+    assert.equal(activeChannel(), "Blush");
+    assert.equal(button("Bare").getAttribute("aria-pressed"), "true");
+    await select("Apricot");
+    assert.equal(previews.at(-1).choice.appearance.blush, "apricot");
     await act(async () => panelAction("next_option"));
     assert.equal(activeChannel(), "Lipstick");
     assert.equal(button("Bare").getAttribute("aria-pressed"), "true");
@@ -345,7 +377,7 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     assert.equal(activeStep(), "Voice");
     assertCreatorHeading("Voice");
     assert.equal(previews.at(-1).creatorFrame, "face");
-    assert.equal(document.querySelectorAll('[aria-label="Voice profiles"] [data-creator-option]').length, 10);
+    assert.equal(document.querySelectorAll('[aria-label="Voice profiles"] [data-creator-option]').length, voicesForBody("male").length);
     await act(async () => document.querySelector('[data-creator-option="voice-next-line"]').focus());
     await act(async () => panelAction("down"));
     assert.equal(document.activeElement, next(), "the standalone Voice tab exposes Continue to controller navigation");
@@ -376,7 +408,7 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     const voiceOption = id => document.querySelector(`[data-creator-option="voice-${id}"]`);
     assert.equal(voiceOption("grounded").getAttribute("aria-pressed"), "true", "Stoic suggests a low, steady voice");
     const availableVoices = [...document.querySelectorAll('[aria-label="Voice profiles"] [data-creator-option]')];
-    assert.equal(availableVoices.length, 10);
+    assert.equal(availableVoices.length, voicesForBody("male").length);
     await act(async () => voiceOption("ren").click());
     assert.equal(voiceOption("ren").getAttribute("aria-pressed"), "true");
     assert.equal(voiceOption("bright"), null, "the female voices are hidden on the male rig");
@@ -464,6 +496,7 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     assert.equal(fox.appearance.makeup, "black");
     assert.equal(fox.appearance.eyeshadow, "smoke");
     assert.equal(fox.appearance.eyeliner, "cat-eye");
+    assert.equal(fox.appearance.blush, "apricot");
     assert.equal(create.name,"Track Fox");
     assert.equal(create.style,"night-shift");
     assert.equal(create.body,"male");
@@ -883,16 +916,97 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
       assert.deepEqual(replacements.at(-1).appearance.hair_palette, saved.appearance.hair_palette);
       assert.deepEqual(saved, before, "browsing and picking leave the source save intact");
     }
-
-
   } finally {
-    await act(async()=>root.unmount());
-    await vite.close();
-    dom.window.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis,key,descriptor);
-      else delete globalThis[key];
+    await dispose();
+  }
+});
+
+test("duplicate staging tab offers a manual account switch without signing out the active tab", async t => {
+  const { vite, root, dispose } = await mountWelcomeFixture({ staging: true });
+  t.after(dispose);
+  const sockets = [], requests = [];
+  class TabSocket {
+    static CONNECTING = 0;
+    static OPEN = 1;
+    readyState = TabSocket.CONNECTING;
+    constructor(url, protocols) { this.url = url; this.protocols = protocols; sockets.push(this); }
+    close(code = 1000) {
+      if (this.readyState === 3) return;
+      this.readyState = 3;
+      this.onclose?.({ code });
     }
+  }
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "WebSocket");
+  Object.defineProperty(globalThis, "WebSocket", { configurable: true, value: TabSocket });
+  t.after(() => Object.defineProperty(globalThis, "WebSocket", previous));
+  window.avenskyPortalNavigation = { async showSignIn(...args) {
+    requests.push(args);
+    if (requests.length === 1) throw Error("Portal unavailable");
+  } };
+  const { WelcomeScreen } = await vite.ssrLoadModule("/src/game/welcome/WelcomeScreen.tsx");
+  const transport = await vite.ssrLoadModule("/src/net/rustSocket.ts");
+  const { useSocialStore: social } = await vite.ssrLoadModule("/src/store/social/socialStore.ts");
+  const action = detail => act(async () => window.dispatchEvent(new CustomEvent("avenlab:panel-action", { detail })));
+  const button = label => [...document.querySelectorAll('.garage-notices [role="button"]')]
+    .find(control => control.textContent.trim() === label);
+  await act(async () => root.render(createElement(WelcomeScreen)));
+  await act(async () => transport.connectRustServer().close(4002));
+  assert.equal(social.getState().entryIssue?.kind, "other-tab");
+  assert.ok(document.activeElement === button("Reconnect"));
+  assert.ok(button("Use another account"));
+  assert.equal(document.querySelectorAll(".garage-entry-brand").length, 1);
+  const recovery = document.querySelector('.garage-notices[data-recovery="options"]');
+  const brand = document.querySelector(".garage-entry-brand");
+  assert.equal(recovery.querySelector("h1").textContent, "Play here?");
+  const description = label => document.getElementById(button(label).getAttribute("aria-describedby"))?.textContent;
+  assert.match(description("Reconnect"), /pause the other tab/i);
+  assert.match(description("Use another account"), /private window/i);
+  // Mobile wraps the second choice below the first. Only the visible row changes.
+  button("Reconnect").getBoundingClientRect = () => ({ top: 0, height: 48 });
+  button("Use another account").getBoundingClientRect = () => ({ top: 56, height: 48 });
+  await action("down");
+  assert.ok(document.activeElement === button("Use another account"));
+  await action("up");
+  assert.ok(document.activeElement === button("Reconnect"));
+  assert.equal(sockets.length, 1);
+  assert.equal(requests.length, 0);
+  assert.match(document.querySelector('.garage-notices [role="status"]').textContent, /pause the other tab/i);
+  await act(async () => button("Reconnect").click());
+  assert.ok(brand.isConnected, "keep the original header through the retry");
+  assert.ok(recovery.isConnected && recovery.dataset.recovery === "connecting");
+  assert.equal(recovery.querySelector("h1").textContent, "Rejoining");
+  assert.match(recovery.querySelector('[role="status"]').textContent, /contacting the game server/i);
+  assert.ok(recovery.querySelector('.recovery-signal[aria-hidden="true"]'));
+  assert.equal(recovery.querySelector('[role="button"]'), null);
+  await action("activate");
+  assert.equal(sockets.length, 2);
+  assert.equal(sockets[0].protocols, undefined);
+  assert.equal(sockets[1].url, "wss://staging.avensky.com/ws/");
+  assert.equal(sockets[1].protocols, "avensky-reconnect-v1");
+  await act(async () => sockets[1].close(4002));
+  assert.deepEqual(requests, [], "the conflicting socket never starts an account change");
+  assert.equal(recovery.dataset.recovery, "options");
+  assert.equal(recovery.querySelector(".recovery-signal"), null);
+  assert.ok(document.activeElement === button("Reconnect"));
+  await act(async () => document.activeElement.dispatchEvent(
+    new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+  assert.ok(document.activeElement === button("Use another account"));
+  await action("left");
+  assert.ok(document.activeElement === button("Reconnect"));
+  await action("right");
+  assert.ok(document.activeElement === button("Use another account"));
+  await action("activate");
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0][0], false);
+  assert.match(requests[0][1], /\S/);
+  assert.ok(document.querySelector('[role="alert"]')?.textContent, "portal failure is visible and retryable");
+  await act(async () => button("Use another account").click());
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[1], requests[0]);
+  assert.equal(sockets.length, 2, "opening sign-in never reconnects the losing tab");
+  for (const kind of ["server", "session-replaced", "session-expired"]) {
+    await act(async () => social.setState({ entryIssue: { kind, message: "Unavailable" } }));
+    assert.equal(button("Use another account"), undefined, kind);
   }
 });
 

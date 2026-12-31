@@ -14,17 +14,77 @@ the gas and brake keep independent touch pointers. Hold its hub for the horn.
 Tap the light, wiper or cruise stalk to open its existing controls. The native
 speed/RPM cluster follows confirmed car telemetry.
 
-The recessed extra gauges show **Car condition**, **Nitrous**, and, in an armed
-room, **Special**. Condition is mechanical condition, not combat HP. Coolant
-temperature remains a separate engine reading. Tap the gauges or **CAR** for
-larger readable values; unavailable or stale values show a dash.
+Tap the cluster or center screen for a close-up. Use **Back**, **Esc** or the camera control to return to the same seat angle. The driving inputs and saved camera settings stay in place. Hold the cluster for instrument settings. **Gauges**, **Pods**, **Map**, **Keys** and **Console** switch between close-ups without opening a separate menu.
 
-The center head unit has **NAV**, **RADIO** and **CAR**. On phones these open
-the full GPS, radio and vehicle pages. Larger projected screens can also show
-the current readout. Climate controls are omitted in this view. Map/radio and
-steering fallbacks remain available if their physical targets leave the view.
-Instrument settings retain the integrated-view and center-console switches.
-An explicitly saved camera profile takes priority until it is reset.
+**Map** zooms directly into the center screen. Tap the physical map key next to the ignition, tap the navigation glass or use **=** or **Numpad +**. The shortcut toggles the zoom. The map turns with the car. Use **+** and **−** to change the road range and tap the enlarged map to set a destination. **Clear route** cancels it. Hold the map for the larger phone route planner. Each new song briefly shows its title and artist.
+
+**Keys** brings the ignition, hazard switch and assist dials into reach. It also provides **Get out** and **Comms**. On the BRZ, hold the key beside the hazard switch through ACC, ON and START. The driver's right hand follows the key and returns when released. The starter sound follows cranking and the first firing sound waits for engine confirmation. The ignition springs back to ON. Tap to switch off.
+
+**Pods** magnifies the four auxiliary dials above the center vents. Road rooms show nitrous, car condition, fuel and coolant temperature. Armed rooms use combat HP and Special in place of condition and fuel. A dash indicates an unavailable reading. Hold the pods for the vehicle page.
+
+The fitted Driver view uses the physical console for navigation, radio, hazards and assist switches. It hides duplicate floating controls and the frame and ping counter. Other views retain their own HUD settings.
+An explicitly saved camera profile takes priority. To try the current fit,
+open **Pause → Cockpit → Camera**, reset the view, adjust **Framing → Steering wheel height**
+and **Field of view**, then choose **Save view**.
+
+| Physical control | Action |
+| --- | --- |
+| Left radio knob | Press for power. Turn or drag for volume. Switching off keeps the previous volume. |
+| Right radio knob | Press to play or pause. Turn to change songs. |
+| Left keys, top to bottom | Raise volume, power, lower volume. Hold power to mute or unmute. |
+| Right keys, top to bottom | Previous song, navigation, next song. Hold previous or next to switch stations. Tap navigation again to change map range. Hold it for the radio catalog. |
+| Cluster buttons, top to bottom | Change mph/km/h, start/stop/clear the current trip, cycle brightness. |
+| Hazard triangle | Press to toggle the hazards. The clock beside it displays local time. |
+| Large dials, left to right | Toggle ABS, traction control and VSC Sport. |
+| Switches below the dials | A/C, recirculation, fan, front defrost and rear defrost. |
+| Wiper stalk | Select the windshield wiper mode or use the washer. |
+| Driver armrest | Lower or raise either window, lock or unlock both doors. |
+| Inside handle | Open or close that door when stopped. Check the cluster for lock and door warnings. |
+
+In **Normal**, tapping **TRAC** switches traction control on or off until
+you change it or stop the engine. **VSC Sport** allows more slip. With Sport
+selected, switching TRAC off gives you one launch. It comes back on after
+wheelspin ends and the tires regain grip for 120 ms. Holding TRAC for three
+seconds while stopped locks it off until the engine shuts down.
+
+The passenger dash stays clear for alpha. Use the armrest and door handles
+for the windows and doors. Stop and unlock the doors before opening one.
+
+The center tachometer shows gear in the middle-right window and digital
+speed in the bottom-center window. The left dial shows speed and its unit.
+The right dial shows fuel and coolant temperature. An amber arc pulses at
+one-eighth of a tank or on a low-fuel signal. The coolant arc pulses blue
+in the lowest 16% of the gauge and red starting 5 °C before the overheat
+threshold or when the car reports overheating. Reduced motion keeps these
+warnings steady. Trip and door messages appear between the left and center dials.
+The green **VSC SPORT** lamp lights when the car confirms Sport mode.
+Tap the cluster to check the exact readings and the full analog instruments.
+
+In both transmission modes the right hand starts on the shift knob and
+stays there through turns, braking and changes of view. Starting the engine
+and using the handbrake temporarily take the hand off the shifter. The left palm rolls
+on the rim as the wheel turns. The right elbow follows the gear lever
+with a slight tilt of the hand between gears. The wrist stays at the
+same angle from the shift knob to the handbrake and back. The thumb
+rests on the release button through the pull and release, with all
+four fingers curled lightly under the handle.
+
+In the BRZ and FR-S, Automatic chooses gears for you. The driver still
+moves the stick through the H pattern and presses the clutch for shifts,
+hard braking and crawling in gear. Between presses the left foot rests
+on the footrest at the far left. The right foot eases off the gas before
+the stick moves and feeds it back in as the clutch comes up if you
+keep accelerating. Reduced motion skips the shift animation.
+
+Lower the driver window and cruise straight at 15 km/h or faster. After
+about two seconds, the driver rests the left forearm on the sill while the
+right hand steers. The arm returns before the glass rises. This works in
+both transmission modes with reduced motion off.
+
+The doors and windows animate locally. Locking closes the doors. Pulling a
+handle while moving leaves the door shut. Use the usual **Get out** action
+to leave the car. Trip distance covers the current vehicle session and ignores
+telemetry gaps and recovery jumps.
 
 Wiper positions are **OFF**, **INT**, **LO** and **HI**. The upper momentary
 position is **MIST**; hold Wash for fluid and wiping, then release for two
@@ -168,7 +228,9 @@ strip. It does not hide Camera, Comms, Get out, functional pedal labels or
 admission errors, and does not change bindings, braking or the separate
 on-foot help.
 
-Open **Mission Log** with L, its compact Missions entry or Actions. It keeps
+Open **Mission Log** with **L**, **Phone → Mission Log** or Actions.
+The fitted console hides the top-right summary by default. Selecting the
+Missions tab explicitly keeps that summary available. The log keeps
 quest details and completion receipts in the existing reader, with short
 dismissible updates in the compact mission area. An update does not force the
 reader open. Keep the compact option and the single foreground input owner
@@ -284,3 +346,7 @@ When changing this contract, exercise the production keyboard/gamepad handlers:
 Automated handler tests and browser viewport checks are distinct from a
 physical phone/controller playtest. Report the executed checks and their
 limits with each change.
+
+### In-game phone
+
+Open **Phone** from the upper-right corner while driving or walking. **Pause → Session → Phone** also opens it with a controller while driving. **Shift+P** opens or puts away the handset. On foot, **D-pad Up** opens it. In portrait on a mobile browser, **Open phone** on the rotation screen lets you use the handset without turning the device. Within an app, **Back**, **Escape** or controller **B** returns to the phone home screen. The shared world continues while you use it.

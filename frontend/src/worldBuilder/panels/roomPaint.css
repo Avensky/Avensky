@@ -1,0 +1,21 @@
+.room-finishes {
+  display:grid; min-width:0; margin:0; padding:8px; gap:8px;
+  background:rgba(25,23,22,.9); color:#fff7ea; border:1px solid #efb26555; border-radius:12px;
+}
+.room-finishes legend {font-weight:700; color:#efb265; text-transform:capitalize}
+.room-finishes button,.room-finishes summary {min-height:44px; cursor:pointer; touch-action:manipulation}
+.room-finishes summary {padding-block:10px}
+.room-finishes button {border:1px solid #ffffff35; background:#ffffff0c; color:inherit; border-radius:8px; padding:5px; font:inherit}
+.room-finishes button:disabled {opacity:.6; cursor:default}
+.room-finishes button[aria-pressed=true] {border-color:#efb265; box-shadow:inset 0 0 0 1px #efb265; color:#ffd49e}
+.room-finishes :focus-visible {outline:2px solid white; outline-offset:2px}
+.finish-grid,.finish-sides {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(74px,100%),1fr));gap:6px}
+.finish-sides {grid-template-columns:1fr 1fr}
+.finish-grid button {text-transform:capitalize;overflow-wrap:anywhere}
+.finish-grid span {display:block;height:36px;border-radius:4px;margin-bottom:3px}
+[data-surface=plaster] {background:linear-gradient(135deg,#dba282,#b56c55)}
+[data-surface=wood] {background:repeating-linear-gradient(4deg,#9d6945,#d5a678 5px,#945937 7px)}
+[data-surface=marble] {background:repeating-linear-gradient(135deg,#faf7ef,#e3ded5 16px,#afa99f 17px,#fff 19px)}
+[data-surface=tile] {background:repeating-conic-gradient(#8caaa6 0 25%,#dfebe4 0 50%) 0 0/24px 24px}
+[data-surface=planks] {background:repeating-linear-gradient(90deg,#855730,#c89560 13px,#493629 14px)}
+[data-surface=brick] {background:linear-gradient(#eed9bf 1px,transparent 1px) 0 0/100% 12px,linear-gradient(90deg,#eed9bf 1px,#ad5944 1px) 0 0/24px 100%}

@@ -1,3 +1,8 @@
+import { unpackEmergencySignals } from "../vehicles/emergency/emergencySnapshot.ts";
+import { unpackWorkPoses } from "./workSnapshot.ts";
+import { unpackSmallCraft } from './smallCraftSnapshot.ts';
+import { unpackBus } from './busSnapshot.ts';
+import { isConstructionView } from '../vehicles/construction.ts';
 import { isDriverAppearance } from '../game/characters/driverAppearance.ts';
 
 /** Versioned self-contained snapshot tuples (v1 legacy, v2 tire effects, v3 drivers). Field order matches snapshot_wire.rs.
@@ -17,6 +22,16 @@ type Row = Record<string, unknown>;
 export function isWireObject(value: unknown): value is Row {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
+export function isRoadPartMask(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 0x3fff;
+}
+export const HOOD_TIED = 81;
+export const HOOD_TOSSED = 82;
+export function isHoodReading(value: unknown, mask: unknown): value is number {
+  if (!isRoadPartMask(mask) || typeof value !== "number" || !Number.isInteger(value)) return false;
+  const state = mask >> 12;
+  return (state === 2 && value >= 1 && value <= HOOD_TIED) || (state === 3 && value === HOOD_TOSSED);
+}
 export function isSnapshotVersion(value: unknown): value is 1 | 2 | 3 {
   return value === 1 || value === 2 || value === 3;
 }
@@ -33,8 +48,39 @@ export function decodeCompactSnapshot(message: unknown) {
     const version = wire.version;
     if (wire?.type !== 'snapshot_compact' || !isSnapshotVersion(version) || !Number.isSafeInteger(wire.world_id)) return null;
     const data = unpack(['tick','simulation_time_s','tick_dt_s','entities','match_state','asset_health','server_timing'], wire.data);
-    if(isWireObject(data.server_timing) && data.server_timing.drawbridge) {
-      const {drawbridge,...timing}=data.server_timing;data.drawbridge=drawbridge;data.server_timing=timing;
+    // Indices refer to the already visibility-filtered entity rows. This
+    // optional side table keeps old v3 clients and all non-towing tuples intact.
+    let attachments: [number,number[]][] | undefined;
+    if (isWireObject(data.server_timing) && data.server_timing.trailers !== undefined) {
+      const { trailers, ...timing } = data.server_timing;
+      if (!Array.isArray(trailers) || !Array.isArray(data.entities) || trailers.length > data.entities.length) return null;
+      for (const entry of trailers) {
+        if (!Array.isArray(entry) || entry.length !== 2 || !Number.isSafeInteger(entry[0]) ||
+            entry[0]<0 || entry[0]>=data.entities.length || !Array.isArray(entry[1]) || entry[1].length !== 3 ||
+            !entry[1].every((v:unknown) => typeof v==="number" && Number.isFinite(v) && Math.abs(v)<=180)) return null;
+      }
+      attachments=trailers;
+      data.server_timing=timing;
+    }
+    if(isWireObject(data.server_timing) && (data.server_timing.drawbridge || data.server_timing.storm_works)) {
+      const {drawbridge,storm_works,...timing}=data.server_timing;
+      if (drawbridge) data.drawbridge=drawbridge;
+      if (storm_works) data.storm_works=storm_works;
+      data.server_timing=timing;
+    }
+    if (isWireObject(data.server_timing) && data.server_timing.logan_trolley !== undefined) {
+      const { logan_trolley: trip, ...timing } = data.server_timing;
+      if (!isWireObject(trip) || typeof trip.start !== "number" || !Number.isFinite(trip.start) || trip.start < 0 ||
+          typeof data.simulation_time_s !== "number" || trip.start > data.simulation_time_s ||
+          typeof trip.outbound !== "boolean") return null;
+      data.logan_trolley = trip;
+      data.server_timing = timing;
+    }
+    if (isWireObject(data.server_timing) && data.server_timing.construction !== undefined) {
+      const { construction, ...timing } = data.server_timing;
+      if (!isConstructionView(construction)) return null;
+      data.construction = construction;
+      data.server_timing = timing;
     }
     if (!Array.isArray(data.entities) || data.entities.length > 96) return null;
     const entities = data.entities.map((value: unknown) => {
@@ -67,6 +113,89 @@ export function decodeCompactSnapshot(message: unknown) {
       }
       return entity;
     });
+    // Fresh health objects on every decode make absence a complete reset,
+    // including when a delta returns to an intact keyframe.
+    if (isWireObject(data.server_timing) && data.server_timing.road_parts !== undefined) {
+      const { road_parts, ...timing } = data.server_timing;
+      if (!Array.isArray(road_parts) || road_parts.length > entities.length) return null;
+      for (const entry of road_parts) {
+        if (!Array.isArray(entry) || entry.length !== 2) return null;
+        const [row, bits] = entry;
+        if (!Number.isSafeInteger(row) || row < 0 || row >= entities.length ||
+            !isRoadPartMask(bits) || bits === 0) return null;
+        const health = entities[row].health;
+        if (!isWireObject(health) || health.road_parts !== undefined) return null;
+        health.road_parts = bits;
+      }
+      data.server_timing = timing;
+    }
+    if (isWireObject(data.server_timing) && data.server_timing.hood !== undefined) {
+      const { hood, ...timing } = data.server_timing;
+      if (!Array.isArray(hood) || hood.length > entities.length) return null;
+      for (const entry of hood) {
+        if (!Array.isArray(entry) || entry.length !== 2) return null;
+        const [row, reading] = entry;
+        if (!Number.isSafeInteger(row) || row < 0 || row >= entities.length) return null;
+        const health = entities[row].health;
+        if (!isWireObject(health) || health.hood !== undefined || !isHoodReading(reading, health.road_parts)) return null;
+        health.hood = reading;
+      }
+      data.server_timing = timing;
+    }
+    if (isWireObject(data.server_timing) && data.server_timing.drafting !== undefined) {
+      const { drafting, ...timing } = data.server_timing;
+      if (!Array.isArray(drafting) || drafting.length > entities.length) return null;
+      for (const entry of drafting) {
+        if (!Array.isArray(entry) || entry.length !== 2) return null;
+        const [row, draft] = entry;
+        if (!Number.isSafeInteger(row) || row < 0 || row >= entities.length ||
+            entities[row].drafting !== undefined || !isWireObject(draft)) return null;
+        const { strength, progress, ready, points } = draft;
+        if (typeof strength !== "number" || !(strength >= 0 && strength <= 1) ||
+            typeof progress !== "number" || !(progress >= 0 && progress <= 1) ||
+            typeof ready !== "boolean" || typeof points !== "number" ||
+            !Number.isInteger(points) || points < 0 || points > 0xffffffff) return null;
+        const { skills } = draft;
+        if (skills !== undefined) {
+          if (!isWireObject(skills)) return null;
+          const { drift, slipstream, tenths, pending } = skills;
+          if (![drift, slipstream].every(n => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 0xffffffff) ||
+              typeof tenths !== "number" || !Number.isInteger(tenths) || tenths < 0 || tenths > 20 ||
+              (pending !== 0 && pending !== 50 && pending !== 100) ||
+              (pending === 50 && tenths < 10) || (pending === 100 && tenths < 20)) return null;
+          entities[row].drafting = { strength, progress, ready, points, skills: { drift, slipstream, tenths, pending } };
+        } else {
+          entities[row].drafting = { strength, progress, ready, points };
+        }
+      }
+      data.server_timing = timing;
+    }
+    if (attachments) for (const [i,angles] of attachments) {
+      if (entities[i].vehicle_id!=="sierra" || entities[i].trailer) return null;
+      entities[i].trailer=angles;
+    }
+    if (isWireObject(data.server_timing) && data.server_timing.trailer_owners !== undefined) {
+      const { trailer_owners, ...timing } = data.server_timing;
+      if (!Array.isArray(trailer_owners) || trailer_owners.length > entities.length) return null;
+      for (const entry of trailer_owners) {
+        if (!Array.isArray(entry) || entry.length !== 2) return null;
+        const [row, owner] = entry;
+        if (!Number.isSafeInteger(row) || row < 0 || row >= entities.length ||
+            typeof owner !== "string" || !owner.trim() || owner.length > 256) return null;
+        const truck = entities[row];
+        if (!truck.trailer || truck.trailer_owner !== undefined || owner === truck.id) return null;
+        truck.trailer_owner = owner;
+      }
+      data.server_timing = timing;
+    }
+    if (isWireObject(data.server_timing) && ("paddle_strokes" in data.server_timing || "paddle_crews" in data.server_timing || "sail_trims" in data.server_timing))
+      data.server_timing = unpackSmallCraft(data.server_timing, entities);
+    if (isWireObject(data.server_timing) && "bus_riders" in data.server_timing)
+      data.server_timing = unpackBus(data.server_timing, entities);
+    if (isWireObject(data.server_timing) && "work_poses" in data.server_timing)
+      data.server_timing = unpackWorkPoses(data.server_timing, entities);
+    if (isWireObject(data.server_timing) && "emergency_signals" in data.server_timing)
+      data.server_timing = unpackEmergencySignals(data.server_timing, entities, data.tick);
     return {type:'snapshot',world_id:wire.world_id,data:{...data,entities}};
   } catch { return null; }
 }

@@ -118,5 +118,10 @@
     "name": "Classic Braid bonnet returns when another dress replaces the Hooded gown outfit",
     "choice": {"id":"mara-vega","outfit":"medieval-05","garments":{"dress":"linen-nightgown"},"appearance":{"hair":"Village_Braid_01","hair_color":"original","skin":"original","headwear":"none","color":"original"}},
     "driver": {"body":"female","skin":"#d49673","hair":"#7c573c","hairStyle":"long","headwear":"hat","headwearColor":"#e7cda0","top":"#252638","bottom":"#252638"}
+  },
+  {
+    "name": "Rook's active layer material colors reach the coarse driving LOD",
+    "choice": {"id":"jules-okafor","outfit":"dorian-original-06","rookWardrobe":{"slots":{"top":"rook-medieval:gambeson-01-vol-2","pants":"dorian-original-06:pants"},"dyes":{"rook-medieval:gambeson-01-vol-2":{"cloth":"#154377"},"dorian-original-06:pants":{"color":"#315648"},"rook-base:shirt":{"color":"#ffaa88"}}}},
+    "driver": {"body":"male","skin":"#95553d","hair":"#2b2127","hairStyle":"short","headwear":"none","headwearColor":"#e7cda0","top":"#154377","bottom":"#315648"}
   }
 ]

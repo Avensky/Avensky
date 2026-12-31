@@ -44,6 +44,61 @@ test('team filters and Heroes respect controller ownership',async t=>{
     assert.equal(combat.getState().secondaryWeapon,weapon);
    }finally{window.removeEventListener('avenlab:hero-abilities',handle);}
   });
+  await t.test('Vehicle sticks turn the car and orbit independently while the D-pad keeps the menu', async () => {
+    const { bindRosterSticks } = await load("game/preview/rosterStickControls.ts");
+    const { useGarageDrive } = await load("game/preview/garageDriveStore.ts");
+    const { usePreferencesStore: preferences } = await load("store/preferences/preferencesStore.ts");
+    const { bindWalker, walkInput } = await load("game/preview/garageWalkInput.ts");
+    const deadzone = preferences.getState().controllerDeadzone;
+    const actions = [], moves = [];
+    const handle = event => actions.push(event.detail);
+    const unbindWalk = bindWalker(() => {});
+    const release = bindRosterSticks((x,y,turn) => moves.push([x,y,turn]), "vehicle");
+    window.addEventListener("avenlab:panel-action", handle);
+    try {
+      await act(async () => ui.setState({screen:"heroes", workshopEntry:"vehicle", overlay:null}));
+      await poll();
+      preferences.setState({controllerDeadzone:.32});
+      pad.axes = [.25, 1, .31, -.25];
+      await poll();
+      assert.deepEqual(moves.at(-1), [0,0,0], "preview honors the configured deadzone");
+      pad.axes = [.8, -.9, 0, 0];
+      await poll();
+      assert.deepEqual(moves.at(-1), [0,0,.8]);
+      useGarageDrive.setState({panelsHidden:true});
+      pad.axes = [0, 0, -.65, .85];
+      await poll();
+      assert.deepEqual(moves.at(-1), [-.65,.85,0], "hidden controls do not stop the camera");
+      assert.equal(useGarageDrive.getState().panelsHidden, true);
+      useGarageDrive.setState({panelsHidden:false});
+      pad.axes = [-.7, 1, .9, -.6];
+      await poll();
+      assert.deepEqual(moves.at(-1), [.9,-.6,-.7]);
+      assert.deepEqual(actions, [], "neither stick moves focus");
+      await press(15,true); await press(15,false);
+      assert.deepEqual(actions.splice(0), ["right"]);
+      assert.deepEqual(walkInput(), {x:0,y:0});
+      assert.equal(input.getState().input.throttle, 0);
+      assert.equal(input.getState().input.steer, 0);
+      release();
+      pad.axes = [0, 1, 0, 0];
+      await poll();
+      assert.deepEqual(actions, [], "the loading gap never changes the selected vehicle");
+      pad.axes.fill(0);
+      await poll();
+      await act(async () => ui.setState({workshopEntry:"wardrobe"}));
+      pad.axes = [0, 1, 0, 0];
+      await poll();
+      assert.deepEqual(actions, ["down"], "other stations retain menu stick navigation");
+    } finally {
+      pad.axes.fill(0);
+      release(); unbindWalk();
+      preferences.setState({controllerDeadzone:deadzone});
+      useGarageDrive.setState({panelsHidden:false});
+      ui.setState({workshopEntry:null});
+      window.removeEventListener("avenlab:panel-action", handle);
+    }
+  });
   await t.test('result overlay routes LT/RT secondary tabs without drive input',async()=>{
    await act(async()=>ui.setState({screen:'sandbox',overlay:'match_results'}));await poll();const actions=[];const handle=e=>actions.push(e.detail);window.addEventListener('avenlab:panel-action',handle);
    try{await press(7,true);assert.deepEqual(actions,['next_option']);await poll();assert.equal(actions.length,1);assert.equal(input.getState().input.throttle,0);await press(7,false);await press(6,true);assert.deepEqual(actions,['next_option','previous_option']);await press(6,false);}finally{window.removeEventListener('avenlab:panel-action',handle);}
@@ -214,6 +269,44 @@ test('team filters and Heroes respect controller ownership',async t=>{
    await key('keydown','KeyU');assert.equal(sent.at(-1).action,'vehicle_revive');assert.equal(sent.at(-1).target,'ally');await reply();await key('keyup','KeyU');
    await press(4,true);assert.equal(sent.length,2);assert.equal(sent.at(-1).action,'vehicle_revive');assert.equal(input.getState().input.vehicleMask&VehicleFlags.BOOST,0);await reply();await press(4,false);
    await act(async()=>network.setState({snapshot:{tick:11,entities:[{...actor,health:{...actor.health,revive_cooldown_s:20}},target]}}));await press(4,true);assert.equal(sent.length,2,'cooldown blocks a new request');assert.equal(input.getState().input.vehicleMask&VehicleFlags.BOOST,0);await press(4,false);client.setSocialConnection(null);
+  });
+  await t.test('water recovery accepts a fresh A or R and leaves orbit, chat and held input available',async()=>{
+   const {VehicleHealthHUD}=await load('combat/VehicleHealthHUD.tsx');
+   const {watchRecoveryCamera}=await load('components/camera/recoveryCamera.ts');
+   const {useWorldStore:world}=await load('store/world/worldStore.ts');
+   const sent=[];
+   client.setSocialConnection({readyState:WebSocket.OPEN,send:body=>sent.push(JSON.parse(body))});
+   const stop=watchRecoveryCamera();
+   const actor={id:'driver',room_id:1,vehicle_id:'brz',position:[0,-2,0],rotation:[0,0,0,1],health:{
+    hp:0,max_hp:500,defeated:true,damage_seq:12,deaths:2,last_damage_kind:'water',respawn_remaining_s:11}};
+   const receipt=()=>network.getState().setSnapshot({tick:20+sent.length,entities:[actor]},performance.now());
+   const key=(code,repeat=false)=>act(async()=>window.dispatchEvent(new window.KeyboardEvent('keydown',{code,repeat,bubbles:true,cancelable:true})));
+   try {
+    await press(0,true);
+    await act(async()=>{
+     world.setState({map:{...world.getState().map,combat_allowed:false,combat_world_id:1}});
+     network.setState({connected:true,playerId:'driver',room_id:1});
+     receipt();
+     root.render(h('div',null,h(GameController),h(Keyboard),h(VehicleHealthHUD)));
+    });
+    await poll();await poll();
+    assert.equal(sent.length,0,'a button held before defeat leaves the wreck on screen');
+    pad.axes[2]=.5; // A works while orbiting the sinking vehicle.
+    await press(0,false);
+    await key('Enter');await key('KeyR',true);
+    assert.equal(sent.length,0,'chat and an autorepeating reset cannot skip the descent');
+    await press(0,true);await poll();
+    assert.equal(sent.length,1);assert.equal(sent[0].action,'water_recovery');
+    await press(0,false);
+    await act(async()=>client.receiveSocialResult({request_id:sent[0].request_id,ok:false,message:'Try again'}));
+    await key('KeyR');
+    assert.equal(sent.length,2);
+    assert.deepEqual({...sent[0],request_id:0},{...sent[1],request_id:0});
+    await act(async()=>client.receiveSocialResult({request_id:sent[1].request_id,ok:true,data:{queued:true}}));
+   }finally{
+    pad.axes.fill(0);
+    await act(async()=>{stop();client.setSocialConnection(null);});
+   }
   });
  }finally{if(root)await act(async()=>root.unmount());await vite?.close();dom.window.close();for(const[key,value]of old)if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key];}
 });

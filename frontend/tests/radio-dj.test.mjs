@@ -76,7 +76,21 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
         pause() { this.paused = true; this.onpause?.(); }
       };
       try {
-        await transport.tuneRadioStation("soft-landing");
+        await transport.tuneRadioStation("soft-landing", radioStations.find(s => s.id === "soft-landing").tracks[0].id);
+        assert.ok(radio.getState().songNotice.includes(radio.getState().artist));
+        const finish = transport.reserveSongBreak("soft-landing");
+        const song = radio.getState().credits.id;
+        assert.equal(radio.getState().atBreak, false);
+        music.ended = true;
+        music.onended();
+        assert.equal(radio.getState().atBreak, true);
+        assert.equal(radio.getState().credits.id, song);
+        finish();
+        assert.equal(radio.getState().atBreak, false);
+        assert.notEqual(radio.getState().credits.id, song);
+        // Retune to a full recording regardless of which excerpt was next.
+        await transport.tuneRadioStation("soft-landing", song);
+        music.ended = false;
         const short = transport.beginBroadcast(false);
         await wait(350);
         assert.ok(!music.paused && Math.abs(music.volume - .6 * .58) < .001);
@@ -208,7 +222,8 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
       assert.equal(new Set(ads.map(a => a.speaker)).size, 50);
       assert.deepEqual(commercial(500), ads[0]);
       for (const [station, { series }] of Object.entries(shows)) {
-        assert.equal(radioStations.find(s => s.id === station).tracks.length, 2);
+        assert.equal(radioStations.find(s => s.id === station).tracks.filter(t => !t.id.startsWith("review-")).length,
+          ({ "midnight-pass": 7, "neon-seoul": 7 })[station] ?? 6);
         const program = djProgram(station, "test-" + station);
         const next = () => program.next().value;
         assert.ok(next().text);
@@ -249,10 +264,43 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
       assert.ok(spoken[0].text.includes(line.speaker));
       stop();
       assert.equal(cancelled, 1);
+      const queued = readBroadcast(line, .3, () => {});
+      synth.pending = true;
+      radio.setState({ inRange: false });
+      assert.equal(cancelled, 2, "leaving the radio cancels queued speech");
+      queued();
+      assert.equal(cancelled, 2, "cleanup cannot cancel another voice");
+      synth.pending = false;
+      assert.equal(readBroadcast(line, .3, () => {}), undefined);
+      radio.setState({ inRange: true });
       synth.speaking = true;
       assert.equal(readBroadcast(line, .3, () => {}), undefined);
       delete window.speechSynthesis;
       delete window.SpeechSynthesisUtterance;
+    });
+
+    await t.test("a recorded presenter stops the moment the listener walks away", async () => {
+      const previous = Object.getOwnPropertyDescriptor(globalThis, "Audio");
+      const { readBroadcast } = await load("game/dialogue/talkRadio.ts");
+      let clip;
+      try {
+        globalThis.Audio = class {
+          constructor() { clip = this; }
+          async play() { this.paused = false; }
+          pause() { this.paused = true; }
+        };
+        const line = { speaker: "Lola", text: pack.perreo.signOn[0][1] };
+        const release = readBroadcast(line, .4, () => {});
+        assert.equal(clip.paused, false);
+        radio.setState({ inRange: false });
+        assert.equal(clip.paused, true);
+        release();
+        assert.equal(readBroadcast(line, .4, () => {}), undefined);
+      } finally {
+        radio.setState({ inRange: true });
+        if (previous) Object.defineProperty(globalThis, "Audio", previous);
+        else delete globalThis.Audio;
+      }
     });
 
     await t.test("a shared call yields to menus and results, resumes, and stops on retune", async () => {
@@ -289,7 +337,7 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
       }
       const caller = text();
       for (const [store, key, off, on] of [
-        [radio, "muted", true, false], [radio, "playing", false, true], [radio, "volume", 0, 0.6],
+        [radio, "inRange", false, true], [radio, "muted", true, false], [radio, "playing", false, true], [radio, "volume", 0, 0.6],
         [prefs, "dialogueSubtitles", false, true], [ui, "overlay", "missions", null],
       ]) {
         await act(async () => store.setState({ [key]: off }));
@@ -317,6 +365,39 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
       await act(async () => tune(null));
       assert.equal(text(), undefined);
       assert.equal(timers.size, 0);
+    });
+
+    await t.test("Ruido requests follow the live career and stop on skip or breakup", async () => {
+      const { useSocialStore: social } = await load("store/social/socialStore.ts");
+      const timers = new Map();
+      let key = 0;
+      window.setTimeout = (fn, ms) => { timers.set(++key, { fn, ms }); return key; };
+      window.clearTimeout = id => timers.delete(id);
+      const tick = async () => {
+        const [id, task] = [...timers].sort((a, b) => a[1].ms - b[1].ms)[0];
+        timers.delete(id);
+        await act(async () => task.fn());
+      };
+      const setBond = (career, romance) => social.setState({ view: {
+        profile: { id: "listener", active_character_id: career },
+        relationships: { career, contacts: { ren: { romance, mood: "close" } } },
+      } });
+      const [first, second] = radioStations.find(s => s.id === "ruido").tracks;
+      for (const slot of ["skip", "split"]) {
+        await act(async () => {
+          setBond(slot, "dating");
+          radio.setState({ stationId: "ruido", station: "Ruido", credits: first, playing: true });
+        });
+        await tick();
+        await tick();
+        await tick();
+        assert.match(document.querySelector("main").textContent, /Ren ♫ Veneno.*Esta va para ti/);
+        await act(async () => {
+          if (slot === "skip") radio.setState({ credits: second });
+          else setBond(slot, "ex");
+        });
+        assert.equal(document.querySelector(".dialogue-subtitle-text"), null);
+      }
     });
   } finally {
     if (root) await act(async () => root.unmount());

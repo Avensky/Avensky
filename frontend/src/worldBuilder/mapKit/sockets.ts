@@ -1,3 +1,4 @@
+import { roadProfile, type TrafficSocket } from "../roads/roadProfiles.ts";
 import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
 import { kitAsset, type KitAsset, type Socket } from "./catalog.ts";
 
@@ -7,7 +8,28 @@ function rotate(p: V3, yaw: number): V3 {
     s = Math.sin(a);
   return [c * p[0] + s * p[2], p[1], -s * p[0] + c * p[2]];
 }
-function socketFrame(item: LayoutObject, asset: KitAsset, socket: Socket) {
+type SocketAsset = {size:V3; sockets:TrafficSocket[]; outward?:boolean};
+function socketAsset(item: LayoutObject): SocketAsset | null | undefined {
+  if (item.terrain?.traffic === "street-approach") {
+    // The first cross section is the exposed mouth of the complete kit. The
+    // second cross section is the fork inside the kit, behind its splitter.
+    const [a,b,c,d] = item.terrain.points;
+    const x = (a[0]+b[0]-c[0]-d[0])*item.size[0], z = (a[2]+b[2]-c[2]-d[2])*item.size[2];
+    const length = Math.hypot(x,z);
+    if (!length) return null;
+    const position = a.map((v,k) => (v+b[k])*item.size[k]/2) as V3;
+    const socket: TrafficSocket = {position, forwardXZ:[x/length,z/length], traffic:{inbound:1,outbound:1},
+      widthM:Math.hypot((a[0]-b[0])*item.size[0],(a[2]-b[2])*item.size[2])};
+    return {size:item.size,sockets:[socket],outward:true};
+  }
+  const id = item.piece;
+  const spec=roadProfile(id);
+  return spec ? {size:spec.piece.size,sockets:spec.sockets,outward:true} : kitAsset(id);
+}
+export function hasRoadSockets(item:LayoutObject) {
+  return !!socketAsset(item)?.sockets.length;
+}
+function socketFrame(item: LayoutObject, asset: SocketAsset, socket: Socket) {
   const scale = item.size.map((v, i) => v / asset.size[i]);
   const local = socket.position.map((v, i) => v * scale[i]) as V3;
   const [x, z] = socket.forwardXZ;
@@ -45,17 +67,24 @@ export function snapKitSockets(
   objects: LayoutObject[],
   radius: number,
 ) {
-  const asset = kitAsset(item.piece);
+  const asset = socketAsset(item);
   if (!asset?.sockets.length) return null;
   let best: SocketHit | null = null;
   for (const other of objects) {
     if (other.id === item.id) continue;
-    const fixed = kitAsset(other.piece);
+    const fixed = socketAsset(other);
     if (!fixed?.sockets.length) continue;
     for (const [i, input] of asset.sockets.entries()) {
       const a = socketFrame(item, asset, input),
         current = rotate(a.local, item.yaw);
       for (const [j, target] of fixed.sockets.entries()) {
+        const aFlow=input.traffic, bFlow=target.traffic;
+        if (aFlow && bFlow) {
+          if (aFlow.inbound!==bFlow.outbound || aFlow.outbound!==bFlow.inbound) continue;
+        } else {
+          const known=aFlow ?? bFlow;
+          if (known && known.inbound!==known.outbound) continue;
+        }
         const b = socketFrame(other, fixed, target);
         if (
           Math.abs(a.width - b.width) >
@@ -72,8 +101,11 @@ export function snapKitSockets(
         // A loose vertical tolerance silently moved elevated bridge pieces to
         // ground-level sockets from another floor.
         if (planar > radius || vertical > 1) continue;
+        // Legacy kit tangents follow the centerline at both ends. Profile mouths point outward.
+        const inputFlip = "outward" in asset || i!==0 ? 0 : 180;
+        const targetFlip = "outward" in fixed || j!==0 ? 0 : 180;
         const yaw =
-          ((((other.yaw + b.heading - a.heading + (i === j ? 180 : 0) + 540) %
+          ((((other.yaw + b.heading - a.heading + 180 + targetFlip - inputFlip + 540) %
             360) +
             360) %
             360) -

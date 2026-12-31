@@ -1,3 +1,6 @@
+import type { BrowAdjustments } from "./browShape";
+import { getRookLayer, rookLayerAvailable, type RookWardrobe } from "./rookWardrobe";
+import { validRookWardrobe } from "./rookWardrobeValidation";
 import type { HairPalette } from "./fittedWardrobe/hairColors";
 import type { HairGroom } from "./fittedWardrobe/hairGroom";
 import type { PieceColors } from "./clothingPieces";
@@ -17,10 +20,11 @@ import { eyePigmentColor } from "./eyeAppearance";
 export const CHARACTERS = catalog.filter(item => item.id !== "niko-park");
 export const CHARACTER_APPEARANCE_OPTIONS = appearanceOptions;
 export type CharacterStyleField = keyof typeof appearanceOptions;
-type OptionalAppearanceField = "eye_type" | "eye_color" | "brow_color" | "glasses" | "tattoo" | "makeup" | "eyeshadow" | "eyeliner" | "face_shape";
+type OptionalAppearanceField = "eye_shape" | "eye_effect" | "brow_style" | "eye_type" | "eye_color" | "brow_color" | "glasses" | "tattoo" | "makeup" | "eyeshadow" | "eyeliner" | "blush" | "face_shape";
 export type CharacterAppearance = Record<Exclude<CharacterStyleField, OptionalAppearanceField>, string>
   & Partial<Record<OptionalAppearanceField, string>> & {
     hair_palette?: HairPalette; hair_groom?: HairGroom; accent?: string; item_colors?: Record<string, PieceColors>; personality?: CharacterPersonality; animation_fit?: AnimationFit;
+    brow_adjustments?: BrowAdjustments;
     bra_style?: "push-up";
     briefs_style?: BriefsStyle;
   };
@@ -50,6 +54,7 @@ export type CharacterIdentity = typeof CHARACTER_IDENTITIES[number]["id"];
 export type CharacterChoice = {
   id: string; outfit: string; identity?: CharacterIdentity; appearance?: CharacterAppearance; prop?: "shop-bag"; wardrobe?: WardrobeChoice;
   driver_id?: string;
+  rookWardrobe?: RookWardrobe;
   garments?: WardrobeGarmentChoice;
   wardrobeTrial?: WardrobeChoice;
   wardrobeEase?: Exclude<OverSkirtEase, 0>;
@@ -110,6 +115,13 @@ export function hairstylePreviewLabel(characterId: string, hair: string) {
 }
 
 export function isEquippableOutfit(choice: CharacterChoice) {
+  if (choice.rookWardrobe) {
+    if (choice.id !== ROOK_ID || !__ROOK_DORIAN_ENABLED__ || !validRookWardrobe(choice.rookWardrobe)) return false;
+    if (!Object.values(choice.rookWardrobe.slots).every(id => {
+      const item = getRookLayer(id);
+      return item && rookLayerAvailable(item, choice.rookWardrobe);
+    })) return false;
+  }
   if (choice.id !== VILLAGER_ID && (choice.garments || choice.wardrobeTrial || choice.wardrobeEase ||
     choice.removedClothing?.length || choice.bra !== undefined)) return false;
   if (choice.wardrobeTrial && !corsetModelUrl(choice.wardrobeTrial, "garage")) return false;
@@ -122,6 +134,7 @@ export function isEquippableOutfit(choice: CharacterChoice) {
   if (!character?.outfits.some(outfit => outfit.id === choice.outfit)) return false;
   if (choice.wardrobe && (choice.id !== VILLAGER_ID || !resolveWardrobe(choice.wardrobe) ||
     !__WARDROBE_SET_IDS__.includes(choice.wardrobe.set))) return false;
+  if (choice.rookWardrobe) return true;
   const garment = getWardrobeGarment(choice.outfit);
   if (garment?.nativeRig && (choice.id !== ROOK_ID || !__ROOK_DORIAN_ENABLED__)) return false;
   return !garment?.outfit || Boolean(wardrobeGarmentModelUrl(garment, "garage"));
@@ -184,7 +197,7 @@ export function characterLook(choice: CharacterChoice | null | undefined) {
   // re-equipped petticoat arrives via the visible garments above.
   const removed = savedRemovals.includes("outer-skirt")
     ? [...new Set(savedRemovals.map(slot => slot === "outer-skirt" ? "skirt" : slot))] : savedRemovals;
-  const usesOutfitGarment = outfitGarment?.outfit && (!outfitGarment.nativeRig || __ROOK_DORIAN_ENABLED__) && !wardrobe && !choice?.wardrobeTrial
+  const usesOutfitGarment = !choice?.rookWardrobe && outfitGarment?.outfit && (!outfitGarment.nativeRig || __ROOK_DORIAN_ENABLED__) && !wardrobe && !choice?.wardrobeTrial
     && !choice?.garments?.top && !choice?.garments?.skirt && !choice?.garments?.pants && !choice?.garments?.dress && wardrobeGarmentModelUrl(outfitGarment, "garage");
   const wearsOutfitGarment = usesOutfitGarment && !removed.some(slot => slot === "dress" || slot === "top" || slot === "skirt");
   const outfitLayers: readonly WardrobeRemoval[] = !usesOutfitGarment ? NO_OUTFIT_REMOVALS
@@ -197,6 +210,7 @@ export function characterLook(choice: CharacterChoice | null | undefined) {
   const showCorset = character.id === VILLAGER_ID && !hasSeparateWardrobeTop(choice) && !removedClothing.includes("corset") && !removedClothing.includes("top");
   return {
     character: driver && driver.gender === character.gender ? { ...character, name: driver.name } : character,
+    rookWardrobe: character.id === ROOK_ID ? choice?.rookWardrobe : undefined,
     outfit, appearance, female, removedClothing, requiresBonnet,
     // Carrying changes the prepared arm rest pose shared by garage and hub.
     bag: choice?.prop === "shop-bag",
@@ -215,6 +229,7 @@ export function characterLook(choice: CharacterChoice | null | undefined) {
     brow: color("brow_color"),
     // Native Rook starts bare; saved legacy Rose is interpreted by its face shader.
     lipstick: appearanceOptions.makeup.find(option => option.id === appearance.makeup)?.color,
+    blush: appearanceOptions.blush.find(option => option.id === appearance.blush)?.color,
     eyeshadow: appearanceOptions.eyeshadow.find(option => option.id === appearance.eyeshadow)?.color,
   };
 }

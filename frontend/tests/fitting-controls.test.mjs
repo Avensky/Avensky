@@ -193,7 +193,8 @@ test('personality kits change the wardrobe and base emotes while keeping persona
     assert.equal(creatorChoice('trailhead', 'male', cropped).appearance.hair, 'natural',
       'changing rigs replaces the female close crop with a hairstyle displayed in the male gallery');
     const legacyMale = { ...other, appearance: { ...other.appearance, hair: 'cropped' } };
-    assert.equal(creatorChoice('trailhead', 'male', legacyMale).appearance.hair, 'natural');
+    assert.equal(creatorChoice('trailhead', 'male', legacyMale).appearance.hair, 'cropped',
+      'a wardrobe change on the same Rook preserves the saved close crop');
     assert.deepEqual(other.appearance.hair_palette, edits.hair_palette);
     assert.equal(other.appearance.makeup, 'berry');
   } finally { await vite.close(); }

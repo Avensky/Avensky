@@ -1,8 +1,12 @@
-import { Suspense, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { californiaHead, californiaMast } from "./californiaSignalGeometry";
+import { curbRepeaters } from "../roads/downtownFixtures";
+import type { SignalPart } from "../roads/downtownFixtures";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
-import { InstancedMesh, MathUtils, Mesh, Object3D } from "three";
+import { DoubleSide, InstancedMesh, MathUtils, Mesh, Object3D } from "three";
 import type { LayoutObject } from "../document/layoutDocument";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
+import { TrafficSignalLenses } from "./TrafficSignalLenses";
 import { streetProp } from "./streetPropCatalog";
 
 const kit = "/models/roads/Downtown_Roadworks.glb";
@@ -13,8 +17,27 @@ function usePropMesh(piece:string) {
   return mesh;
 }
 
-function PropBatch({items,onSelect,live}:{live?:boolean;items:LayoutObject[];onSelect?:(id:string)=>void}) {
-  const source=usePropMesh(items[0].piece), ref=useRef<InstancedMesh>(null);
+type BatchProps={live?:boolean; items:SignalPart[]; onSelect?:(id:string)=>void};
+
+function SignalBatch({items,onSelect}:BatchProps) {
+  const first=items[0], post=first.piece==="downtown-signal-post";
+  const geometry=useMemo(()=>post ? californiaMast(first) : californiaHead(!!first.repeater),[first,post]);
+  useEffect(()=>()=>geometry.dispose(),[geometry]);
+  return <Batch items={items} onSelect={onSelect} geometry={geometry}>
+    <meshStandardMaterial color={post?"#abb4b9":"#202529"} metalness={post?.36:.12}
+      roughness={post?.52:.69} side={DoubleSide}/>
+  </Batch>;
+}
+
+function PropBatch(props:BatchProps) {
+  const source=usePropMesh(props.items[0].piece);
+  return <Batch {...props} geometry={source.geometry} material={source.material}/>;
+}
+
+function Batch({items,onSelect,live,geometry,material,children}:BatchProps & {
+  geometry:Mesh["geometry"]; material?:Mesh["material"]; children?:ReactNode
+}) {
+  const ref=useRef<InstancedMesh>(null);
   useLayoutEffect(()=>{
     const mesh=ref.current!;
     const pose=new Object3D();
@@ -29,8 +52,11 @@ function PropBatch({items,onSelect,live}:{live?:boolean;items:LayoutObject[];onS
     mesh.computeBoundingSphere();
   },[items]);
   const tip=streetProp(items[0].piece)?.tip;
-  return <><instancedMesh ref={ref} args={[source.geometry,source.material,items.length]}
-    onClick={onSelect ? e=>{if(e.button===0 && e.delta<5 && e.instanceId!==undefined){e.stopPropagation();onSelect(items[e.instanceId].id);}} : undefined}/>{!live && tip && <LampFaces items={items} tip={tip}/>}</>;
+  return <><instancedMesh ref={ref} args={[geometry,material,items.length]}
+    onClick={onSelect ? e=>{if(e.button===0 && e.delta<5 && e.instanceId!==undefined){e.stopPropagation();onSelect(items[e.instanceId].id);}} : undefined}>
+    {children}
+    </instancedMesh>{!live && tip && <LampFaces items={items} tip={tip}/>}
+    </>;
 }
 
 function LampFaces({items,tip}:{items:LayoutObject[];tip:number[]}) {
@@ -50,19 +76,49 @@ function LampFaces({items,tip}:{items:LayoutObject[];tip:number[]}) {
   </instancedMesh>;
 }
 
-export function StreetPropInstances({objects,onSelect,fallback,live}:{live?:boolean;objects:LayoutObject[];onSelect?:(id:string)=>void;fallback:ReactNode}) {
-  const groups=useMemo(()=>{
-    const byPiece=new Map<string,LayoutObject[]>();
-    for(const item of objects){
-      const items=byPiece.get(item.piece);
-      if(items)items.push(item);else byPiece.set(item.piece,[item]);
+/** Each source is loaded independently. A missing GLB only needs colliders for its own placements. */
+function streetPropKits(objects: readonly SignalPart[]) {
+  const kits = new Map<string, Map<string, LayoutObject[]>>();
+  const fixtures=new Map<string,SignalPart[]>();
+  const heads:SignalPart[]=[];
+  for (const item of [...objects,...curbRepeaters(objects)]) {
+    const post=item.piece==="downtown-signal-post" && item.parts?.[2]?.solid===false;
+    const head=item.piece==="downtown-signal-head";
+    if(head)heads.push(item);
+    if(post || (head && (item.repeater || item.program || item.id.startsWith("bin-")))){
+      const key=post ? [item.size.join(","),item.lampExtension,item.parts[2].size[0],
+        item.parts[2].position[1],item.name.startsWith("Signal · ")].join("/") :
+        item.repeater?"curb":"overhead";
+      const batch=fixtures.get(key);
+      if(batch)batch.push(item);else fixtures.set(key,[item]);
+      continue;
     }
-    return [...byPiece.values()];
-  },[objects]);
-  if(!groups.length)return null;
-  return <AssetBoundary fallback={fallback}><Suspense fallback={fallback}>
-    {groups.map(items=><PropBatch live={live} key={items[0].piece} items={items} onSelect={onSelect}/>)}
-  </Suspense></AssetBoundary>;
+    const source = streetProp(item.piece)?.source;
+    if (!source) continue;
+    let kit = kits.get(source);
+    if (!kit) kits.set(source, kit = new Map());
+    const key=item.piece;
+    const batch = kit.get(key);
+    if (batch) batch.push(item);
+    else kit.set(key, [item]);
+  }
+  return {kits,fixtures,heads};
+}
+
+export function StreetPropInstances({objects,onSelect,renderFallback,live}:{
+  live?:boolean; objects:LayoutObject[]; onSelect?:(id:string)=>void; renderFallback:(items:LayoutObject[])=>ReactNode;
+}) {
+  const {kits,fixtures,heads}=useMemo(()=>streetPropKits(objects),[objects]);
+  return <>
+    {Array.from(fixtures,([key,items])=><SignalBatch key={key} items={items} onSelect={onSelect}/>)}
+    {Array.from(kits, ([source, kit])=>{
+      const fallback=renderFallback([...kit.values()].flat());
+      return <AssetBoundary key={source} fallback={fallback}><Suspense fallback={fallback}>
+        {Array.from(kit,([key,items])=><PropBatch live={live} key={key} items={items} onSelect={onSelect}/>)}
+      </Suspense></AssetBoundary>;
+    })}
+    {heads.length>0 && <TrafficSignalLenses items={heads} live={live}/>}
+  </>;
 }
 function Single({piece}:{piece:string}) {
   const mesh=usePropMesh(piece);

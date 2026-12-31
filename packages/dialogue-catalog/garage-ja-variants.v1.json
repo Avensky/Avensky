@@ -2,8 +2,7 @@
   "yui": {
     "garage.enter.002": "ただいま、わたしのガレージ！",
     "garage.poke.001": "ねえねえ、ここにいるよ？",
-    "wardrobe.item.002": "んー、ちがう色もかわいいかも。",
-    "idle.story.hum": "ふんふふーん。",
+    "wardrobe.item.002": "ちがう色もかわいいかも。",
     "idle.story.brother": "お兄ちゃん、窓ぎわのわたしの席、とっておいてくれた？",
     "wardrobe.item.sister": "これ、妹に見せたら「貸して」って言うよね。ふふ、気をつけよ。",
     "wardrobe.color.photo": "ちょっとそのまま！ この色、お母さんに写真で見せたいの。"
@@ -12,7 +11,6 @@
     "garage.enter.002": "ただいま、僕のガレージ。",
     "garage.origin.shop": "荷物は一つ。ポケットには店の住所。ここで腕を磨きたくて来たんだ。まずはノックだ。",
     "idle.story.brother": "兄ちゃん、窓ぎわの僕の席、まだ空けてくれてる？",
-    "idle.story.hum": "んー、ふふん。",
     "idle.story.sisters": "実家じゃ姉ちゃんたちと鏡の取り合いだった。今は独り占め。あれが懐かしいな。",
     "idle.story.meet": "港の集まりにリコ・ヴェインが来るのか。兄ちゃんならシフトを代わってもらってでも行くな。",
     "wardrobe.item.shift": "仕事を頼みに行くのにこれを着るか？ うん、僕なら着る。",
@@ -23,14 +21,12 @@
   "mio": {
     "garage.poke.001": "はーい！ ちゃんとここにいるよ。",
     "idle.story.brother": "ねえ、お兄ちゃん！ 窓ぎわ、まだわたしの席だよね？",
-    "idle.story.hum": "んふふーん、ふーん。",
     "garage.origin.shop": "かばん一つと、お店の住所。習いに来たんだから。よし、ノックしよ。",
     "wardrobe.item.sister": "これ、妹が絶対に貸してって言うやつだ。見張っとこ。",
     "wardrobe.hair.work": "よし。この髪なら、お店に入る勇気が出そう！"
   },
   "sora": {
     "idle.story.brother": "兄ちゃん、窓ぎわの席、とっておいてくれた？",
-    "idle.story.hum": "ふん、ふふーん。",
     "garage.origin.shop": "かばん一つ。店の住所はポケットにある。教わりに来たんだ。よし、ノックしよう。",
     "wardrobe.item.shift": "仕事を頼みに行く日に、これ着るかな。うん、着ていこう。",
     "garage.enter.002": "ただいま。僕のガレージだ。",
@@ -38,7 +34,6 @@
   },
   "daichi": {
     "idle.story.brother": "兄貴、窓ぎわの俺の席、まだ空いてるか？",
-    "idle.story.hum": "んー、んん。",
     "garage.origin.shop": "荷物は一つ。店の住所はポケットだ。ここで仕事を覚えたい。まずはノックだな。",
     "wardrobe.item.shift": "仕事を頼みに行くなら、これか。うん、俺なら着るな。",
     "garage.enter.002": "帰ったぞ。俺のガレージ。",

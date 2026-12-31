@@ -58,7 +58,7 @@ test("the eye selector separates type and color while interpreting old texture s
   assert.equal((original.match(/data-eye-texture=/g) ?? []).length, 18);
   assert.ok(original.includes('data-creator-channel="eye_type"'));
   assert.ok(original.includes('data-creator-channel="eye_color"'));
-  assert.equal((original.match(/data-creator-option=/g) ?? []).length, 19);
+  assert.equal((original.match(/data-creator-option=/g) ?? []).length, 21);
   assert.ok(!original.includes('data-creator-option="obsidian"'), "pigments have their own channel");
   assert.ok(original.includes('aria-label="Ember slit"'));
   assert.ok(original.includes('/textures/characters/eyes/dorian-eye-17.v1.webp'));

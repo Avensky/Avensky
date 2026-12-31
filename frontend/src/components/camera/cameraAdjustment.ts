@@ -43,9 +43,12 @@ export function beginCameraAdjustment() {
   if (existing && matchesCameraAdjustment(existing)) return true;
   const net = useNetworkStore.getState(), me = net.getMe()!, vehicleId = me.vehicle_id!;
   const factory = driverCameraProfile(me, usePreferencesStore.getState().fov);
+  const saved = useVehicleEditorStore.getState().cameras[vehicleId];
+  // Legacy presets without framing were authored with a centered lens.
+  const draft = saved ? normalizeCameraPlacement(saved, { ...factory, frameX: 0 }) : { ...factory };
   useCameraAdjustmentStore.setState({ session: { playerId: net.playerId, world: net.room_id!, vehicleId,
     career: careerIdentity(), previousView: useGameStore.getState().camera,
-    factory, draft: normalizeCameraPlacement(useVehicleEditorStore.getState().cameras[vehicleId], factory),
+    factory, draft,
     mode: "seat", reset: false } });
   useGameStore.setState({ camera: "FIRST_PERSON" });
   return true;

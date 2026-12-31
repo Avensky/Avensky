@@ -7,7 +7,7 @@ const defaultLayer = {
   footwear: 'overwear',
 };
 
-const accessoryCategories = new Set(['headwear', 'bows', 'glasses', 'harnesses', 'belts', 'bracers', 'props']);
+const accessoryCategories = new Set(['headwear', 'bows', 'glasses', 'harnesses', 'belts', 'ties', 'mantles', 'pouches', 'bracers', 'props']);
 
 export async function openApparelCategory(category, { back, click, showSection }, layer = defaultLayer[category], collection) {
   const accessories = accessoryCategories.has(category);

@@ -19,7 +19,7 @@ export function readDriverEye(actorId: string, vehicle: string | null | undefine
 }
 
 /** The renderer replaces its resource cache on WebGL context restoration. */
-export type RearDriverView = { camera: PerspectiveCamera; resources: object };
+export type RearDriverView = { camera: PerspectiveCamera; resources: object; side?: boolean };
 type RestoreHead = <T>(render: () => T, rear?: RearDriverView) => T;
 /** The current seated rig owns both its mirror mask and its selected head
  * surfaces. Registration identity changes when that rig is replaced. */

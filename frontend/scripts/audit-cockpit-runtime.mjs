@@ -61,7 +61,7 @@ const server = createServer(async (req, res) => {
       file = resolve(dist, '.' + path);
       if (!file.startsWith(dist + '/')) throw Error('path');
       if (!(await stat(file).catch(() => null))?.isFile()) {
-        const publicRoot = join(frontend, 'public');
+        const publicRoot = resolve(option('--public-root', join(frontend, 'public')));
         file = resolve(publicRoot, '.' + path);
         if (!file.startsWith(publicRoot + '/')) throw Error('path');
       }
@@ -80,8 +80,11 @@ const browser = await chromium.launch({ executablePath: option('--chromium', pro
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--single-process', '--no-zygote', '--use-gl=angle',
     '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const report = { source, cases: [], errors: [] };
-try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+async function runAudit() {
+  const windshield = args.includes('--windshield') ? await import('./audit-cockpit-windshield.mjs') : null;
+  const viewport = windshield ? { width: 844, height: 390 } : { width: 1280, height: 720 };
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+  if (windshield) await page.addInitScript(windshield.observeWindshieldDraws);
   page.on('pageerror', error => { report.errors.push(error.message); console.log('PAGE ERROR:', error.message); });
   await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForFunction(() => window.ready, null, { timeout: 60000 });
@@ -89,6 +92,11 @@ try {
     await page.evaluate(() => window.audit.advance(2));
     const ready = await page.evaluate(() => window.audit.state());
     if (ready.cockpit.console && ready.fleet.some(part => part.count > 0 && !part.name.includes('-seed-'))) break;
+  }
+  if (windshield) {
+    report.windshield = await windshield.captureWindshield(page);
+    windshield.verifyWindshield(report.windshield);
+    return;
   }
   const capture = async name => {
     const state = await page.evaluate(() => window.audit.state());
@@ -247,6 +255,9 @@ try {
     await page.evaluate(() => window.audit.close());
   }
   }
+}
+try {
+  await runAudit();
   assert.deepEqual(report.errors, []);
 } finally {
   await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2));

@@ -1,60 +1,73 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
-import { BoxGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Plane, Vector3 } from "three";
-import { worldSkyLighting } from "../../world/worldSkyLighting";
-import preview from "./harborGatePreview.json";
-import { gateApproachBoxes, type ApproachBox } from "./harborGateApproach";
-import { useWorldStore } from "../../store/world/worldStore";
-import { garageBayOpening } from "./garageBayMotion";
+import { useEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import { Color, type BufferGeometry, type Mesh, type MeshBasicMaterial } from "three";
+import { garageBayMotion } from "./garageBayMotion";
 import { GARAGE_BAY_DOORS, GARAGE_ENTRY_BAY } from "./garageDoorLayout";
+import { departureDaylight } from "./garageDepartureLight";
+import { createGarageSunlight } from "./garageSunlight";
+import { useWorldStore } from "../../store/world/worldStore";
 
-// Bake daylight into the six faces so the outside view needs no extra garage lights.
-const approachGeometry = new BoxGeometry();
-const normals = approachGeometry.getAttribute("normal");
-const daylight = [];
-for (let i = 0; i < normals.count; i++) {
-  const value = .74 + normals.getY(i) * .21 + normals.getX(i) * .08;
-  daylight.push(value, value, value);
-}
-approachGeometry.setAttribute("color", new Float32BufferAttribute(daylight, 3));
-const horizon = worldSkyLighting("foggy_day").horizon;
 const threshold = GARAGE_ENTRY_BAY.position[2];
-// The harbor roads and land extend underneath the private room. Clip only
-// the exterior batch so the workshop slab remains visible through an open bay.
-const outsideOnly = [new Plane(new Vector3(0, 0, 1), -threshold)];
+const shade = new Color("#555e72");
+const daylight = new Color("#fff7e7");
 
-/** A continuous outside floor and visible yard until the server confirms the Harbor spawn. */
-export function GarageExitApron() {
-  const layout = useWorldStore(s => s.map?.map_id === "harbor_gate" ? s.map.authored_layout : undefined);
-  const yard = useMemo(() => layout ? gateApproachBoxes(layout) : preview as ApproachBox[], [layout]);
-  const group = useRef<Group>(null);
-  useFrame(({ camera }) => {
-    if (group.current) {
-      group.current.visible = camera.position.z >= threshold ||
-        GARAGE_BAY_DOORS.some((_, i) => garageBayOpening(i) > 0);
+// The private garage can open onto different maps. Show only the runout shared
+// by the three shutters. The pavement fades into light beyond the driving limit
+// (Z 17.85), including at oblique manual-drive angles. No map proxy or clipping.
+function apron() {
+  const positions: number[] = [], colors: number[] = [], indices: number[] = [];
+  const steps = 40;
+  // Radius from the doors, height and tint. A half cylinder keeps the horizon
+  // behind the car even when the chase camera follows it across the threshold.
+  for (const [radius, height, tint] of [
+    [0, 0, 0x555351], [3, 0, 0x838381], [9, 0, 0xa5a5a3],
+    [17, 0, 0xd7d7d5], [26, 0, 0xedece7], [26, 2, 0xf4f3ed],
+    [26, 10, 0xbac7d3], [26, 36, 0x8da9c3], [0, 36, 0x8da9c3],
+  ]) {
+    const color = new Color(tint);
+    for (let i = 0; i <= steps; i++) {
+      const angle = Math.PI * (i / steps - .5);
+      const v = positions.length / 3, prev = v - steps - 1;
+      positions.push(Math.sin(angle) * radius, height - .012, threshold + Math.cos(angle) * radius);
+      colors.push(color.r, color.g, color.b);
+      if (prev >= 0 && i) indices.push(prev - 1, v - 1, prev, prev, v - 1, v);
     }
+  }
+  return { positions: new Float32Array(positions), colors: new Float32Array(colors), indices: new Uint16Array(indices) };
+}
+const strip = apron();
+
+export function GarageExitApron() {
+  const mesh = useRef<Mesh<BufferGeometry, MeshBasicMaterial>>(null);
+  const exposure = useRef(0);
+  const sunlight = useMemo(() => createGarageSunlight(), []);
+  const openings = useMemo(() => new Float32Array(GARAGE_BAY_DOORS.length), []);
+  useEffect(() => () => sunlight.dispose(), [sunlight]);
+  useFrame(({ camera }, delta) => {
+    const surface = mesh.current;
+    if (!surface) return;
+    garageBayMotion.sample(openings, performance.now());
+    const outside = camera.position.z >= threshold;
+    const visible = outside || openings.some(open => open > 0);
+    if (visible) {
+      const light = useWorldStore.getState().map ? departureDaylight() : 1;
+      // Admission can arrive while the driver is still rolling. Ease a change
+      // in time of day rather than popping the open doorway to full brightness.
+      exposure.current += (light - exposure.current) * (surface.visible ? 1 - Math.exp(-4 * delta) : 1);
+      surface.material.color.lerpColors(shade, daylight, exposure.current).multiplyScalar(1 + 1.45 * exposure.current);
+    }
+    sunlight.updateBays(openings, exposure.current, outside);
+    surface.visible = visible;
   }, -.3);
-  const mesh = useRef<InstancedMesh>(null);
-  const invalidate = useThree(state => state.invalidate);
-  useLayoutEffect(() => {
-    const batch = mesh.current;
-    if (!batch) return;
-    const matrix = new Matrix4(), tint = new Color(), size = new Vector3();
-    yard.forEach(([x,y,z,w,h,d,color,yaw], i) => {
-      batch.setMatrixAt(i, matrix.makeRotationY(yaw).scale(size.set(w,h,d)).setPosition(x,y,z));
-      batch.setColorAt(i, tint.set(color));
-    });
-    batch.instanceMatrix.needsUpdate = true;
-    if (batch.instanceColor) batch.instanceColor.needsUpdate = true;
-    batch.computeBoundingSphere();
-    invalidate();
-  }, [invalidate, yard]);
-  return <group name="garage-departure-yard" ref={group} visible={false}>
-    <instancedMesh ref={mesh} args={[approachGeometry, undefined, yard.length]}>
-      <meshBasicMaterial vertexColors clippingPlanes={outsideOnly} />
-    </instancedMesh>
-    <mesh position={[0, 50, 310]} rotation-y={Math.PI} renderOrder={-1}>
-      <planeGeometry args={[700, 150]} /><meshBasicMaterial color={horizon} />
+  return <>
+    <primitive object={sunlight.root} dispose={null} />
+    <mesh name="garage-exit-apron" ref={mesh} visible={false}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[strip.positions, 3]} />
+        <bufferAttribute attach="attributes-color" args={[strip.colors, 3]} />
+        <bufferAttribute attach="index" args={[strip.indices, 1]} />
+      </bufferGeometry>
+      <meshBasicMaterial vertexColors fog={false} toneMapped={false} />
     </mesh>
-  </group>;
+  </>;
 }

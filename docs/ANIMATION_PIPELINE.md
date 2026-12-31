@@ -173,6 +173,22 @@ unified availability API must distinguish “can play while carrying,” “can
 preview after stowing,” and “requires a prop.” Do not silently hide or remove
 saved favorites while reconciling these views.
 
+### Eyes and facial gestures
+
+Wardrobe → Emotes → Filters → Collections → Expressions includes six short facial performances. In All, search for **face** or **eyes** to find the six together. Each can be favorited and played with the bag equipped.
+
+| ID | Gesture | What to inspect |
+| --- | --- | --- |
+| 201 | Double blink | Two separate closures with a visible reopening between them |
+| 202 / 203 | Left wink / Right wink | Only the named eye closes. Left and right belong to the character facing the player. |
+| 204 | Thoughtful squint | A partial closure with a lowered brow and a small head turn |
+| 205 | Eyebrow flash | A quick brow raise and release with eyes open |
+| 206 | Closed-eye smile | The mouth lifts as both eyes close, then relaxes as they reopen |
+
+Author bilateral closure with `blink`, independent closure with `lids: [left, right]`, and smile and brow with `face: [smile, brow]`. A closure of 0 is open and 1 is fully closed. Frame a face-led card with `thumbnail: "face"` and regenerate the static drawings. Test both actors through the mixer, return to neutral, then replay in a pose sequence. Check each wink head-on. Rook uses his authored eyelids and lashes. Vesper uses fitted side-specific deformation.
+
+The shared eye picker offers **Vesper’s eyes** and **Rook’s eyes** on either hero, alongside the authored iris collection. **Character original** follows the wearer. Eye type and tint are saved independently. When fitting a new frame or fringe, inspect the same eye type on both heads at rest, mid-blink and full closure. Rook's wider rest pose uses his native eye-wide shapes and preserves the full-blink endpoint.
+
 ### Save compatibility
 
 Preserve numeric and descriptive IDs, personality references, fit-review keys,

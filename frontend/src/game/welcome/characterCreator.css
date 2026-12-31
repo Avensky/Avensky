@@ -155,23 +155,23 @@
   gap: clamp(4px, .7vh, 8px) 0;
   padding-bottom: var(--creator-bottom);
 }
-.welcome-creator .creator-panel[data-creator-step="hairstyle"] {
+.welcome-creator .creator-panel[data-appearance-field="hairstyle"] {
   align-self: end;
   gap: clamp(3px, .65vh, 7px);
 }
-.creator-panel[data-creator-step="hairstyle"]:has(.creator-hairstyle-browser) {
+.creator-panel[data-appearance-field="hairstyle"]:has(.creator-hairstyle-browser) {
   display: flex;
   flex-direction: column;
   height: min(66dvh, 44rem);
   overflow: hidden;
 }
-.creator-panel[data-creator-step="hairstyle"]:has(.creator-hairstyle-browser) > .creator-preview-field {
+.creator-panel[data-appearance-field="hairstyle"]:has(.creator-hairstyle-browser) > .creator-preview-field {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0;
 }
-.creator-panel[data-creator-step="hairstyle"] .creator-hairstyle-browser { flex: 1; }
+.creator-panel[data-appearance-field="hairstyle"] .creator-hairstyle-browser { flex: 1; }
 .creator-panel[data-creator-step="voice"] {
   height: min(75dvh, 44rem);
   display: grid;
@@ -206,8 +206,8 @@
   .welcome-screen .welcome-layout[data-step="create"] { padding: 0; }
   .welcome-creator { --creator-inspector-width: 100%; --creator-inspector-min-width: 0px; align-items: end; justify-items: stretch; }
   .creator-panel { max-height: calc(100% - 44px); }
-  .creator-panel[data-creator-step="hairstyle"] { max-height: 100%; }
-  .creator-panel[data-creator-step="hairstyle"]:has(.creator-hairstyle-browser) { height: min(45dvh, 100%); }
+  .creator-panel[data-appearance-field="hairstyle"] { max-height: 100%; }
+  .creator-panel[data-appearance-field="hairstyle"]:has(.creator-hairstyle-browser) { height: min(45dvh, 100%); }
   .creator-panel[data-creator-step="voice"] { height: min(52dvh, 32rem); }
   .creator-name:focus-within { position: relative; z-index: 2; }
 }
@@ -287,3 +287,7 @@
     max-height: calc(100% - 44px);
   }
 }
+
+
+.creator-appearance-sections .creator-appearance-picture { aspect-ratio: 2.25; }
+.creator-eye-detail-options .creator-option { min-height: 48px; padding: .4rem .75rem; }

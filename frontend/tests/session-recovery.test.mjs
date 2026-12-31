@@ -9,7 +9,7 @@ test('authenticated reconnect retains deployment without a replacement spawn, re
  class FakeSocket{static OPEN=1;static CONNECTING=0;readyState=0;bufferedAmount=0;sent=[];send(s){this.sent.push(JSON.parse(s));}close(){this.readyState=3;this.onclose?.();}receive(p){this.onmessage?.({data:JSON.stringify(p)});}open(){this.readyState=1;this.onopen?.();}}
  globalThis.WebSocket=FakeSocket;
  try{
- server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error'});const load=p=>server.ssrLoadModule('/src/'+p);
+ server=await createServer({optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error'});const load=p=>server.ssrLoadModule('/src/'+p);
  transport=await load('net/rustSocket.ts');const{useUIStore:ui}=await load('store/menus/uiStore.ts'),{useNetworkStore:net}=await load('store/session/networkStore.ts'),{useSocialStore:social}=await load('store/social/socialStore.ts');
  const {useGameStore:game}=await load('store/presentation/gameStore.ts');
  const view={profile:{id:'profile',name:'Driver'},players:[],teammates:[],requests:[],groups:[],worlds:[],world_invites:[],maps:['range'],limits:{max_active_worlds:10},current_world_id:4};
@@ -54,6 +54,28 @@ test('authenticated reconnect retains deployment without a replacement spawn, re
  });
  assert.deepEqual(restoredLogin.sent,[{type:'spawn_request',map:'range',vehicle:'tank'}]);
 
+ await t.test('a home garage visit retains the Harbor room and handles an expired lease', () => {
+  for (const retained of [true, false]) {
+   transport.disconnectRustServer();
+   const before = transport.connectRustServer();
+   before.open();
+   ui.setState({ screen: 'taxi_home', isModeLoading: false });
+   net.setState({ playerId: 'owner', room_id: 4, worldMap: 'harbor_loop' });
+   net.getState().setSnapshot({tick: 12, entities: [{...entity, id: 'owner', vehicle_id: 'brz'}]}, performance.now());
+   social.setState({view});
+   before.close();
+   const after = transport.connectRustServer();
+   after.open();
+   after.receive({type: 'welcome', player_id: 'returned'});
+   after.receive({type: 'world_changed', world: {id: 4, map: 'harbor_loop'}});
+   after.receive({type: 'map_snapshot', data: {...map, map_id: 'harbor_loop'}});
+   after.receive({type: 'social_state', data: view});
+   after.receive({type: 'session_restored', preserved: retained, reason: retained ? undefined : 'EXPIRED'});
+   if (retained) after.receive({type: 'snapshot', world_id: 4, data: {tick: 13, entities: [{...entity, id: 'returned', vehicle_id: 'brz'}]}});
+   assert.equal(ui.getState().screen, retained ? 'taxi_home' : 'mode_select');
+   assert.equal(after.sent.filter(packet => packet.type === 'spawn_request').length, 0);
+  }
+ });
  for (const order of ['body-last', 'profile-last']) {
   await t.test(`fresh retained recovery attaches the driver camera before revealing the world (${order})`,()=>{
   transport.disconnectRustServer();

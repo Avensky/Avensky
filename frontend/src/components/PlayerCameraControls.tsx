@@ -1,3 +1,5 @@
+import { passengerBus } from "../game/social/busSeat";
+import { crewedKayak } from "../game/social/kayakSeat";
 import {cameraGround} from '../utils/cameraGround';
 import {useWorldStore} from '../store/world/worldStore';
 import {useCombatStore} from "../combat/combatStore";
@@ -8,10 +10,11 @@ import { usePreferencesStore } from "../store/preferences/preferencesStore";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { MathUtils, PerspectiveCamera, Vector3 } from "three";
+import { applyBrzFocus, closeBrzFocus, useBrzFocus } from "../vehicles/cockpit/brzFocus";
 import { applyCameraFraming } from "./camera/cameraPlacement";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
 import { VehicleCameraFollower } from "../utils/cameraFollow";
-import { translateSourceCamera, type CameraPoint } from "../utils/starterDriverCamera";
+import { brzDriverFrameX, starterDriverModel, translateSourceCamera, type CameraPoint } from "../utils/starterDriverCamera";
 import { modelOffset } from "../vehicles/tools/roadLamps";
 import { readDriverEye } from "../vehicles/drivers/driverEye";
 import { recordAppliedPlayerCamera } from "../game/modes/tools/worldEntryReadiness";
@@ -51,7 +54,7 @@ export function PlayerCameraControls({
   maxYaw = Math.PI * 0.65,
   maxPitch = 0.45,
   roll = 0,
-  frameX = 0,
+  frameX,
   frameY = 0,
   onAdjustLook,
 }: PlayerCameraControlsProps) {
@@ -83,12 +86,15 @@ export function PlayerCameraControls({
       canDrag:()=> {
         const ui = useUIStore.getState(), scope = useCombatStore.getState().scope;
         const network = useNetworkStore.getState();
-        return enabled && network.connected && network.playerId === playerId && Boolean(network.getMe()) &&
+        const ownsView = network.playerId === playerId || passengerBus(network)?.id === playerId ||
+          crewedKayak(network.snapshot?.entities ?? [], network.playerId)?.id === playerId;
+        return enabled && network.connected && ownsView && Boolean(network.getMe()) &&
           (canUseDrivingCamera(ui, scope) || Boolean(onAdjustLook && !scope &&
           ui.screen === "sandbox" && !ui.isModeLoading && ui.overlay === "cockpit" && ui.cockpitTab === "camera"));
       },
       onActiveChange:active=>{looking.current=active;},
       onDelta:(dx,dy)=>{
+        if (firstPerson) closeBrzFocus();
         // Preserve precise short drags and the existing faster long-drag curve.
         const yawCurve = MathUtils.clamp(Math.abs(dx) / 30, 0, 1) ** 2;
         const pitchCurve = MathUtils.clamp(Math.abs(dy) / 30, 0, 1) ** 2;
@@ -127,7 +133,7 @@ export function PlayerCameraControls({
       unbind();
       orbitYaw.current = orbitPitch.current = 0;
     };
-  }, [enabled, gl, playerId, sensitivity, lookSensitivity, maxYaw, maxPitch, onAdjustLook]);
+  }, [enabled, firstPerson, gl, playerId, sensitivity, lookSensitivity, maxYaw, maxPitch, onAdjustLook]);
 
   useFrame(({ clock }, delta) => {
     if (!enabled) return;
@@ -143,7 +149,7 @@ export function PlayerCameraControls({
     const cameraPose = !firstPerson && pose.health?.defeated && lastUprightRotation.current
       ? { ...pose, rotation: lastUprightRotation.current }
       : pose;
-    if (!looking.current) {
+    if (!looking.current && !(firstPerson && useBrzFocus.getState().target)) {
       const alpha =
         1 - Math.exp(-Math.max(0, returnSpeed) * Math.max(0, delta));
       orbitYaw.current = MathUtils.lerp(orbitYaw.current, 0, alpha);
@@ -180,12 +186,16 @@ export function PlayerCameraControls({
     // guard can mistake a bridge above it for the floor and eject the camera
     // from its seat; only exterior views use that guard.
     if (!firstPerson && !sinking) {
-      const ground=cameraGround(useWorldStore.getState().map,camera.position.x,camera.position.z);
+      const ground=cameraGround(useWorldStore.getState().map,camera.position.x,camera.position.z,camera.position.y);
       camera.position.y=Math.max(camera.position.y,ground);
     }
     camera.lookAt(target);
     if (firstPerson && Number.isFinite(roll)) camera.rotateZ(MathUtils.degToRad(roll));
-    if (camera instanceof PerspectiveCamera) applyCameraFraming(camera, firstPerson ? frameX : 0, firstPerson ? frameY : 0);
+    if (camera instanceof PerspectiveCamera) {
+      const factory = firstPerson && sourceModelOffset && starterDriverModel(cameraPose.vehicle_id) === "brz";
+      const horizontal = factory ? brzDriverFrameX(camera.aspect, camera.fov) : frameX;
+      applyCameraFraming(camera, firstPerson ? horizontal : 0, firstPerson ? frameY : 0);
+    }
     const shell=useNetworkStore.getState().getMe()?.combat?.cannon_shot;
     if(shell!==undefined){if(recoil.current.shot>=0&&shell!==recoil.current.shot)recoil.current.kick=1;recoil.current.shot=shell;}
     recoil.current.kick=Math.max(0,recoil.current.kick-delta*4);
@@ -194,6 +204,8 @@ export function PlayerCameraControls({
     // lookAt refreshes the old world matrix before changing the quaternion;
     // commit the final orientation here so hit targets use this same frame.
     camera.updateMatrixWorld(true);
+    if (firstPerson && !gl.xr?.isPresenting && camera instanceof PerspectiveCamera && !onAdjustLook)
+      applyBrzFocus(camera, playerId, delta, reducedMotion);
     recordAppliedPlayerCamera(camera, clock.elapsedTime, playerId, cameraPose.vehicle_id,
       firstPerson ? "FIRST_PERSON" : worldAligned ? "BIRDS_EYE" : "DEFAULT",
       firstPerson && sourceModelOffset && Boolean(cameraPose.driver), driverEye);

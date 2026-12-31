@@ -1,0 +1,146 @@
+name: Vehicle trim survey
+on:
+  workflow_dispatch:
+    inputs:
+      survey:
+        type: choice
+        options: [mirrors, trim]
+        description: Check all installed mirror pairs or measure the original trim selection
+        default: mirrors
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/vehicle-trim-survey.yml'
+      - 'frontend/scripts/audit-fleet-mirrors.mjs'
+      - 'frontend/scripts/installed-mirrors.mjs'
+      - 'frontend/scripts/camry-fit.mjs'
+permissions: {}
+jobs:
+  staging-role:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    environment: staging
+    permissions: {}
+    outputs:
+      arn: ${{ steps.config.outputs.arn }}
+    steps:
+      - id: config
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          if [[ ! "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$ ]]; then
+            echo '::error::The established staging publisher role variable is unavailable in this run.'
+            exit 1
+          fi
+          printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
+  verify:
+    needs: staging-role
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: ${{ fromJSON(inputs.survey == 'trim' && '["trim"]' || '["0","1","2","3","4","5","6"]') }}
+    env:
+      BATCH: ${{ matrix.batch }}
+    # No environment here: retain the existing main-branch OIDC subject.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            frontend/scripts
+            frontend/src
+            avenlab-server/src/assets
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install geometry tools
+        working-directory: frontend
+        env: &isolated
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - id: mirrors
+        if: matrix.batch != 'trim'
+        env: *isolated
+        run: node frontend/scripts/installed-mirrors.mjs scope
+      - id: scope
+        if: matrix.batch == 'trim'
+        env: *isolated
+        run: |
+          python3 - <<'PY'
+          import json,re,os
+          def rows(name):
+              with open('frontend/scripts/'+name+'.json') as source:
+                  return json.load(source)
+          targets={'review-'+name for name in (
+              'camry-xv70-hybrid','civic-ek9-spoon','gr-supra-a91-cf','wrx-sti-spec-c','wrx-sti-sti',
+              'model-3-realistic-graphics','model-3-standard-source','gr-supra-lb-silhouette')}
+          fleet={r['id']:r for r in rows('pending-fleet') if r['id'] in targets}
+          assert fleet.keys()==targets
+          for name,url,catalog in (
+              ('supra','/models/vehicles/land/sports-cars/supra/model.glb','staging-migrated-vehicles'),
+              ('camry-drive','/models/staging-driving/camry-xv70-hybrid-2k.glb','staging-fleet-driving'),
+              ('marisma-drive','/models/staging-driving/civic-ek9-spoon-1k.glb','staging-fleet-road'),
+              ('wrx-drive','/models/staging-driving/wrx-sti-spec-c-1k.glb','staging-fleet-road')):
+              fleet[name],=[r for r in rows(catalog) if r['url']==url]
+          ids=[r['sha256'] for r in fleet.values()]
+          assert len(ids)==12 and all(re.fullmatch('[a-f0-9]{64}',i) for i in ids)
+          with open(os.environ['RUNNER_TEMP']+'/survey.json','w') as out:
+              json.dump([[k,r['size'],r['sha256']] for k,r in fleet.items()],out)
+          prefix='arn:aws:s3:::caring-vegan/staging/objects/'
+          policy=dict(Version='2012-10-17',Statement=[dict(Effect='Allow',Action='s3:GetObject',Resource=[prefix+i for i in ids])])
+          print('policy='+json.dumps(policy,separators=(',',':')),file=open(os.environ['GITHUB_OUTPUT'],'a'))
+          print(*ids,sep='\n',file=open(os.environ['RUNNER_TEMP']+'/survey-ids','w'))
+          PY
+      - name: Confirm a restricted read policy before requesting credentials
+        env:
+          POLICY: ${{ steps.mirrors.outputs.policy || steps.scope.outputs.policy }}
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: test -n "$POLICY" && test -s "$RUNNER_TEMP/survey-ids"
+      - id: reader
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.staging-role.outputs.arn }}
+          role-duration-seconds: 900
+          role-session-name: fleet-survey-${{ github.run_id }}
+          inline-session-policy: ${{ steps.mirrors.outputs.policy || steps.scope.outputs.policy }}
+          output-env-credentials: false
+          output-credentials: true
+          mask-aws-account-id: true
+      - name: Read the registered showroom and driving models
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.reader.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.reader.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.reader.outputs.aws-session-token }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          mkdir "$RUNNER_TEMP/survey"
+          while read -r digest; do
+            if ! aws s3api get-object --region us-west-2 --bucket caring-vegan --key "staging/objects/$digest" "$RUNNER_TEMP/survey/$digest" >/dev/null 2>&1; then
+              echo '::warning::A registered model was unavailable. The verification step will identify the missing model.'
+            fi
+          done < "$RUNNER_TEMP/survey-ids"
+      - name: Check both mirror sides on the installed fleet
+        if: matrix.batch != 'trim'
+        env: *isolated
+        run: node frontend/scripts/installed-mirrors.mjs verify
+      - name: Verify model bytes and measure trim, lamp and mirror geometry
+        if: matrix.batch == 'trim'
+        env: *isolated
+        run: node frontend/scripts/vehicle-trim-survey.mjs "$RUNNER_TEMP/survey"
+      - if: always()
+        env: *isolated
+        run: rm -rf "$RUNNER_TEMP/survey" "$RUNNER_TEMP/survey.json" "$RUNNER_TEMP/survey-ids"

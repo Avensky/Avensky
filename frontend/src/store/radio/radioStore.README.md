@@ -8,6 +8,7 @@ Owns built-in stations, local audio playback and radio feedback, including tempo
 | --- | --- | --- |
 | `track`, `title`, `artist`, `station`, `trackCount`, `trackIndex`, `playing`, `message` | Station or local playlist selection and Audio callbacks. | Per track, playback or status event. |
 | `powered`, `volume`, `muted` | Radio and volume controls. Power also updates the corresponding input flag. | Per control change. |
+| `inRange` | Game UI listener following the occupied car or reachable parked radio. Never saved. | Only on an audibility boundary. |
 | `equipmentNotice` | Temporary equipment message. | On notice, then once on a 3 s expiry timer. |
 
 [Implementation](radioStore.ts) · [All store update rates](../README.md)
@@ -43,3 +44,33 @@ Soft Landing shares the four original instrumental masters from Velvet Pier and 
 Two Perreo sign-ons use the selected synthetic Lola voice. The sources are djPack.json Perreo signOn rows 0 and 2, Kokoro v1.0 int8 with the model hashes in scripts/garage_voice_pack.py, 72% ef_dora and 28% af_heart, es-419 at 1.035 speed, mono 24 kHz, 64 kbps MP3. Other parts use provisional local voices where available. Enable Ambient Dialogue and Character Voices. Captions remain independent.
 
 Speech start drives a 300 ms fade to 58% of the selected music volume for short inserts. Longer calls fade to zero and pause the transport without clearing the on-air flag. Speech completion starts the authored beat. Adjacent lines share the break, then music returns over 1.25 seconds after a 300 ms handoff window. Open Line 888 leaves 7–15 seconds between regular features. Brief English exchanges of up to three lines and 220 characters play over music. Longer calls still pause it. A failed voice never takes the music down before it starts. The system follows speech boundaries and does not analyze song BPM or vocal stems.
+
+## Discovery 896
+
+On staging, open Radio source (the title in compact layouts) and select Review 896. These are audition excerpts. Each item links to its full source and license and identifies an MP3 excerpt with fades. The metadata rows in previews.json contain the stable clip ID, title, artist, source, license, category, production note, source offset and clip length in seconds. The approved release manifest supplies the size and SHA-256 for each private object. No preview audio belongs in Git.
+
+The fixed interleaved review order wraps after one pass. Dashboard votes are saved as usual and never rearrange a review pass. The last loaded index is local to this browser and profile. Changing stations, skipping or turning off aborts pending downloads. Run node --test tests/radio-review.test.mjs tests/radio-rotation.test.mjs from frontend.
+
+Tap the center console's RADIO readout to open the catalog, or choose Browse catalog from the driving HUD source menu. All combines unique broadcast tracks and, on staging, Discovery previews. Filter by Full tracks or Previews and search by title, artist, category or preview number. The catalog lists 24 results per page and fetches no audio until selection. Selecting a song powers on the radio, keeps mute and ratings intact, and continues on its station. Preview numbers use the original stable Discovery order.
+
+## Water recovery
+
+When the server reports that the occupied road vehicle has gone into water, the radio keeps playing the current song. A high-shelf filter softens music and recorded DJ audio underwater. Hardware without an active Web Audio route uses the media volume where supported. Both crossfade decks follow the same mix. Returning to land restores the listening level. Power, mute, station selection and track position remain under the player's control.
+
+## Station browsing and overlap
+
+Use **All stations** to browse one lineup without changing playback. **Tune in** starts or resumes its rotation. On staging each preview has one editorial station assignment in addition to its permanent Discovery position. Some specialty shows include related styles. Only Discovery keeps sequential order and updates its saved audition number. The 62 full songs stay available outside staging. Soft Landing shares four full recordings, so station totals overlap.
+
+Station playback prepares one upcoming recording in the final ten seconds. When supported it starts at zero gain about three seconds before the end and uses an equal-power curve tied to the outgoing playback clock. The title and vote target switch at handoff. Manual changes cancel the incoming deck. Both decks share volume, mute and presenter ducking. Long calls pause music. Browsers without writable volume or permission for a second stream fall back to ordinary track changes. Local files keep sequential playback. This does not match tempos.
+
+### Daily programming
+
+The catalog shows the selected station's current and upcoming programs using the local cabin clock. With All stations selected it follows the tuned station. The five blocks start at 02:00, 06:00, 12:00, 17:00 and 22:00. Music breaks run 50% longer overnight. Announcements wait for a break in existing shows and leave calls intact. Discovery and local files stay uninterrupted. This schedule changes presenter cues and spacing, preserving each listener's music queue.
+
+The 90 full recordings include 13 new Japanese vocals credited to the singers and 音楽：魔王魂 under [Maou Audio's terms](https://maou.audio/rule/). Neon Seoul has seven full tracks and Ruido has six. Three new K-pop tracks are marked AI-generated in whole or part. Two FMA downloads have a .bin source extension and contain verified MP3 audio. The catalog preserves individual artist, license and source links. Lyrics review is pending. Staging also offers 896 distinct previews.
+
+### Song dedications
+
+During music breaks of at least 26 seconds, the radio checks the listening character's current relationships after 8.5 seconds. Friends (36+ rapport) and current partners alternate, with different lines for a partner missing the player. A heart changes the introduction. Exes, disliked songs, previews, talk and advice stations, and local files are excluded. Each character has a 15-minute session cooldown across stations, and consecutive dedications cannot use the same song.
+
+Dedications use the existing subtitle and local speech path, with Spanish on Ruido, Perreo and La Desvelada. The subtitle identifies the resident and current song. A skip, breakup, character change, interruption or leaving radio range clears the request. Nothing is sent to another listener.

@@ -64,7 +64,7 @@ export function recenterRecoveryCamera() {
 let owners = 0, stop: (() => void) | undefined;
 /** Mounted with the world camera. StrictMode may detach/re-attach its effect;
  * retain the small in-memory return view until a real session decision occurs. */
-export function watchRecoveryCamera() {
+export function watchRecoveryCamera(commitRestoredView: (update: () => void) => void = update => update()) {
   if (++owners === 1) {
     let reconciling = false;
     const reconcile = () => {
@@ -112,7 +112,15 @@ export function watchRecoveryCamera() {
         }
       } finally { reconciling = false; }
     };
-    const unsubscribe = [useNetworkStore.subscribe(reconcile), useUIStore.subscribe(reconcile),
+    const stopNetwork = useNetworkStore.subscribe((next, previous) => {
+      // The next automatic scene render can precede a scheduled React commit.
+      // Install the returning camera owner before that render follows the living body.
+      const session = useRecoveryCameraStore.getState().session;
+      if (session && next.snapshot !== previous.snapshot && next.getMe()?.health?.defeated === false && sameSession(session))
+        commitRestoredView(reconcile);
+      else reconcile();
+    });
+    const unsubscribe = [stopNetwork, useUIStore.subscribe(reconcile),
       useGameStore.subscribe(reconcile), useHubStore.subscribe(reconcile), useSocialStore.subscribe(reconcile)];
     stop = () => unsubscribe.forEach(unbind => unbind());
     useRecoveryCameraStore.setState({ attached: true });

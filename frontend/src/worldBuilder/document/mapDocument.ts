@@ -1,8 +1,11 @@
+import { CLASSIC_FLEET_MAP, installedMapId } from "../../store/selection/worldCatalogCore.ts";
+import {currentRidgePavement} from "../generation/westRidgePavement.ts";
 import type { PlanBounds } from "./planProjection.ts";
 export { planPoint, snapValue, type PlanBounds } from "./planProjection.ts";
 import { footprint, parseLayout, type WorldLayout } from "./layoutDocument.ts";
 import { routeConflict } from "./tornadoRoute.ts";
 import { exportedSpawns } from "./spawnDocument.ts";
+import { validateRegionalManifestStructure, type RegionalManifest } from "../../world/regionalManifest.ts";
 export type Triple = [number, number, number];
 type Rotation = [number, number, number, number];
 export type ColliderRecord = {
@@ -31,6 +34,7 @@ export type MapDocument = {
   }[];
   roads: ColliderRecord[];
   buildings: ColliderRecord[];
+  regional_manifest?: RegionalManifest;
   [key: string]: unknown;
 };
 export type EditableBox = {
@@ -54,6 +58,11 @@ const tuple = (v: unknown, n: number) =>
   Array.isArray(v) && v.length === n && v.every((x) => finite(x));
 const safeName = (v: unknown) =>
   typeof v === "string" && /^[a-zA-Z0-9_,.\- ]{1,160}$/.test(v);
+// This finite regional survey covers more than one editor district. Only a single,
+// non-repeating authored tile can use the wider envelope; the shape budgets still apply.
+export function regionalCellLimit(layout: Pick<WorldLayout,"map_id"|"base"|"repeat"> | undefined, fallback: number) {
+  return layout?.map_id === "binational_practice" && layout.base === "replace" && layout.repeat === false ? 32000 : fallback;
+}
 export function parseMapDocument(
   value: unknown,
   expectedMap?: string,
@@ -76,9 +85,12 @@ export function parseMapDocument(
     !["-z", "+z"].includes(String(coord.forward_axis))
   )
     throw Error("Map metadata must use metres and Y-up");
+  const single = layout.kind === "fixed_grid" && Array.isArray(layout.size) &&
+    layout.size[0] === 1 && layout.size[1] === 1 && d.map_id === "binational_practice";
+  const limit = single ? regionalCellLimit(d.authored_layout as WorldLayout | undefined,10000) : 10000;
   if (
     !tuple(d.cell, 2) ||
-    (d.cell as number[]).some((n) => n <= 0 || n > 10000) ||
+    (d.cell as number[]).some((n) => n <= 0 || n > limit) ||
     !finite(surface.road_y)
   )
     throw Error("Invalid map cell or road surface");
@@ -182,12 +194,26 @@ export function parseMapDocument(
     }
   }
   if (d.authored_layout !== undefined) parseLayout(d.authored_layout, d.map_id);
-  return structuredClone({ ...d, roads, buildings }) as MapDocument;
+  const result = structuredClone({ ...d, roads, buildings }) as MapDocument;
+  validateRegionalManifestStructure(result);
+  return result;
 }
+/** Rebind a validated source without changing authored object IDs or geometry. */
+export function installedMapDocument(doc: MapDocument): MapDocument {
+  if (doc.map_id !== CLASSIC_FLEET_MAP) return doc;
+  const mapId = installedMapId(doc.map_id);
+  return { ...doc, map_id: mapId, ...(doc.authored_layout === undefined ? {} : {
+    authored_layout: { ...(doc.authored_layout as WorldLayout), map_id: mapId },
+  }) };
+}
+
 export function parseMapText(text: string, expectedMap?: string) {
   if (new TextEncoder().encode(text).length > MAX_JSON_BYTES)
     throw Error(`Map JSON exceeds ${MAX_JSON_BYTES / (1024 * 1024)} MiB`);
-  return parseMapDocument(JSON.parse(text), expectedMap);
+  const value = JSON.parse(text);
+  if (value?.map_id === CLASSIC_FLEET_MAP && expectedMap === installedMapId(CLASSIC_FLEET_MAP))
+    return installedMapDocument(parseMapDocument(value, CLASSIC_FLEET_MAP));
+  return parseMapDocument(value, expectedMap);
 }
 // Existing schema 2 records are Blender XYZ even though map metadata says Y-up.
 // Match the Rust conversion exactly once. Visual transforms are already runtime.
@@ -322,6 +348,7 @@ export function withLayoutMap(
   doc: MapDocument,
   layout: WorldLayout,
 ): MapDocument {
+  layout=currentRidgePavement(layout);
   const explicit = exportedSpawns(layout);
   const result = {
     ...doc,
@@ -336,8 +363,9 @@ export function withLayoutMap(
     extent = (axis: number) =>
       Math.max(100, ...points.map((p) => Math.abs(p[axis]) + 16)) * 2;
   const cell: [number, number] = [extent(0), extent(1)];
-  if (cell.some((n) => n > 10000))
-    throw Error("Single district exceeds the 10 km map cell limit");
+  const limit = regionalCellLimit(layout,10000);
+  if (cell.some((n) => n > limit))
+    throw Error("Single district exceeds the "+limit/1000+" km map cell limit");
   const road = layout.objects.find(
     (o) =>
       o.solid &&

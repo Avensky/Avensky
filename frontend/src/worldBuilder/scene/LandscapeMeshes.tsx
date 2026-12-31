@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, IcosahedronGeometry,
+import { Color, DoubleSide, IcosahedronGeometry, MeshDepthMaterial, RGBADepthPacking,
   InstancedMesh, Object3D, Vector3 } from "three";
 import type { LayoutObject } from "../document/layoutDocument";
 import { useFrame } from "@react-three/fiber";
@@ -8,84 +8,47 @@ import { useNetworkStore } from "../../store/session/networkStore";
 import { useWorldStore } from "../../store/world/worldStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { surfaceWeatherAt, tornadoSite } from "../../world/tornadoTrack";
-import { gust } from "../../world/landscapeWeather";
+import { leafMotion } from "./leafMotion";
+import { applyTreeWind } from "./treeWind";
 import { pineBatches, uploadInstances } from "./pineLod";
-import { terrainIndices } from "../document/terrainGrid";
+import { stagingAssetsEnabled } from "../../assets/runtimeAssets";
+import { NearbyTrees } from "./NearbyTrees";
+import { treeModels, treeSeed } from "./treeDetail";
+import { pineGeometry, pineSpray } from "./pineGeometry";
+import { coastalPalm } from "./coastalPalm";
+import { streetTree } from "./streetTree";
+import { pavementFinish } from "../../world/props/pavementWeather";
+import { surfaceShader } from "./streetSurface";
+import type { DataTexture, MeshStandardMaterial } from "three";
+import { naturalSurface, riverBankSurface, terrainGeometry, terrainShader } from "./terrainSurface";
+import { coastalPaintedRoad, coastalRoadFinish } from "./coastalRoadPaint";
 
-export function TerrainSurface({ item, wireframe }: { item: LayoutObject; wireframe: boolean }) {
-  const geometry = useMemo(() => {
-    const grid = item.terrain!, mesh = new BufferGeometry();
-    // Compute slope in metres before normalization for the editor transform.
-    mesh.setAttribute("position", new Float32BufferAttribute(grid.points.flatMap(p =>
-      p.map((v,i) => v * item.size[i])), 3));
-    mesh.setIndex(terrainIndices(grid));
-    mesh.computeVertexNormals();
-    const color = new Color(item.color), stone = new Color("#777972"), tint = new Color();
-    const colors: number[] = [];
-    grid.points.forEach(([x,y,z],i) => {
-      const slope = Math.abs(mesh.attributes.normal.getY(i));
-      const steep = Math.min(1, Math.max(0,(.86-slope)*4));
-      const grain = Math.sin(117*x+19*y+76*z)*.09 + Math.cos(61*z-51*y)*.065;
-      tint.copy(color);
-      if (item.piece === "terrain-grid") tint.lerp(stone,steep).multiplyScalar(.95+grain);
-      colors.push(tint.r,tint.g,tint.b);
-    });
-    mesh.setAttribute("color", new Float32BufferAttribute(colors, 3));
-    mesh.scale(1/item.size[0],1/item.size[1],1/item.size[2]);
-    return mesh;
-  }, [item]);
+export function TerrainSurface({ item, wireframe, concrete, asphalt, rain, photo, field, neighbours }: {
+  item: LayoutObject; wireframe: boolean; concrete?: DataTexture | null; asphalt?: DataTexture | null; rain?: MeshStandardMaterial["onBeforeCompile"]; photo?: MeshStandardMaterial; field?: DataTexture | null; neighbours?: LayoutObject[];
+}) {
+  const soil = field && naturalSurface(item);
+  const riverBank=riverBankSurface(item);
+  const tracks = (soil === "sand" || soil === "dirt") && !!item.terrain?.trail && item.terrain.columns === 3;
+  const mode = asphalt || rain ? "asphalt" : concrete ? "concrete" : tracks ? "tracks" : soil ? "soil" : "plain";
+  const geometry = useMemo(() => terrainGeometry(item, mode, neighbours), [item, mode, neighbours]);
   useEffect(() => () => geometry.dispose(), [geometry]);
+  const colors = geometry.hasAttribute("color");
+  const painted = coastalPaintedRoad(item);
+  const asphaltFinish = useMemo(() => {
+    const dry = asphalt ? surfaceShader(asphalt,"asphalt",photo) : undefined;
+    const finish = rain ? pavementFinish(rain,dry) : dry;
+    return painted && finish ? coastalRoadFinish(finish) : finish;
+  }, [asphalt,photo,rain,painted]);
   return <mesh geometry={geometry} receiveShadow castShadow>
-    <meshStandardMaterial vertexColors roughness={.95} side={DoubleSide} wireframe={wireframe}/>
+    {asphaltFinish ? <meshStandardMaterial key={(photo?.uuid??"asphalt")+(rain?"-rain":"")+(painted?"-painted":"")} color={item.color} roughness={.9} side={DoubleSide}
+      onBeforeCompile={asphaltFinish} customProgramCacheKey={()=>["district-asphalt",!!asphalt,!!photo,!!rain,painted].join("-")}/> :
+      concrete ? <meshStandardMaterial key="concrete" color={item.color} roughness={.95} side={DoubleSide}
+      onBeforeCompile={surfaceShader(concrete,"concrete")} customProgramCacheKey={()=>"exchange-walk"}/> :
+      field && soil ? <meshStandardMaterial key={field.uuid + soil + mode + riverBank} color={item.color} roughness={.95} side={DoubleSide}
+        onBeforeCompile={terrainShader(field, soil, tracks, riverBank)} customProgramCacheKey={() => "land-" + mode + (riverBank ? "-river-bank":"")}/> :
+      <meshStandardMaterial key="plain" color={colors ? "#ffffff" : item.color} vertexColors={colors}
+        roughness={.95} side={DoubleSide} wireframe={wireframe}/>}
   </mesh>;
-}
-
-function pineGeometry(live: boolean, distant = false) {
-  const positions: number[] = [], colors: number[] = [], indices: number[] = [];
-  // Tapered trunk and overlapping branch layers. All pines share one mesh.
-  for (let layer=0; layer<=6; layer++) {
-    if (distant && (layer===2 || layer===4)) continue;
-    const trunk = layer === 0, base = positions.length/3, sides = trunk || distant ? 6 : 13;
-    const foot = trunk ? 0 : .11 + (layer-1)*.123, top = trunk ? .72 : .45 + (layer-1)*.11;
-    const radius = trunk ? .034 : .49 - (layer-1)*.061;
-    // At distance each retained layer shares a tip. Keep the same trunk,
-    // crown height, staggered tiers and tint, without the grass blades.
-    if (distant) {
-      positions.push(0,top,0);
-      colors.push(...(trunk ? [1.2,.4,.25] : [1.22,1.28,1.12]));
-    }
-    for (let j=0; j<sides; j++) {
-      const a = j*2*Math.PI/sides+layer*1.7, r = radius*(trunk ? 1 : .82+.18*Math.sin(j*4+layer));
-      const x = r*Math.cos(a), z = r*Math.sin(a);
-      positions.push(x,foot+(trunk ? 0 : .04*Math.sin(8*a)),z);
-      const shade = .52+layer*.055;
-      if (trunk) colors.push(1.85,.58,.32);
-      else colors.push(shade,shade,shade);
-      if (distant) {
-        indices.push(base+1+j,base,base+1+(j+1)%sides);
-        continue;
-      }
-      positions.push(x*.12,top,z*.12);
-      if (trunk) colors.push(1.2,.4,.25);
-      else colors.push(1.22,1.28,1.12);
-      const k = base+j*2, next = base+((j+1)%sides)*2;
-      indices.push(k,k+1,next,next,k+1,next+1);
-    }
-  }
-  // Low blades share the pine draw and wind shear. Sink their roots to
-  // accommodate the planting depth on sloped World Builder patches.
-  if (live && !distant) for (let i=0; i<45; i++) {
-    const a=i*2.4, r=.14+.25*Math.sin(i*17)**2;
-    const x=r*Math.cos(a), z=r*Math.sin(a), k=positions.length/3;
-    positions.push(x-.008,-.04,z-.006,x+.008,-.04,z+.006,x+.032*Math.sin(i),.054+.023*Math.cos(i*8),z+.028);
-    colors.push(.38,.55,.32,.48,.7,.34,2.1,1.85,.8);
-    indices.push(k,k+1,k+2);
-  }
-  const mesh = new BufferGeometry();
-  mesh.setAttribute("position",new Float32BufferAttribute(positions,3));
-  mesh.setAttribute("color",new Float32BufferAttribute(colors,3));
-  mesh.setIndex(indices); mesh.computeVertexNormals();
-  return mesh;
 }
 
 function rockGeometry() {
@@ -100,24 +63,41 @@ function rockGeometry() {
   return mesh;
 }
 
-export function ScenicProps({ items, pine, onSelect, live = false, local = false, adaptive = true }: {
-  items: LayoutObject[]; pine: boolean; live?: boolean; adaptive?: boolean; onSelect?: (id:string) => void; local?: boolean;
+export function ScenicProps({ items, pine, onSelect, live = false, local = false, adaptive = true, broadleaf=false, detailed=true, species }: {
+  items: LayoutObject[]; pine: boolean; live?: boolean; adaptive?: boolean; detailed?:boolean; species?:string; broadleaf?:boolean; onSelect?: (id:string) => void; local?: boolean;
 }) {
   const ref = useRef<InstancedMesh>(null), far = useRef<InstancedMesh>(null);
   const batches = useRef<ReturnType<typeof pineBatches> | null>(null);
   // Interactive editor instances keep their stable source indices and full mesh.
   const split = adaptive && pine && live && !local && !onSelect && items.length>=32;
-  const distant = useMemo(()=>split ? pineGeometry(true,true) : null,[split]);
-  const geometry = useMemo(() => pine ? pineGeometry(live) : rockGeometry(), [pine, live]);
+  const palm = species === "coastal-feather-palm";
+  const distant = useMemo(()=>split ? (palm ? coastalPalm(true) : broadleaf?streetTree(true):pineGeometry(true,true)) : null,[split,palm,broadleaf]);
+  const geometry = useMemo(() => palm ? coastalPalm(!adaptive) : broadleaf ? streetTree(!adaptive, species ? treeSeed(species) : undefined) : pine ? pineGeometry(live) : rockGeometry(), [pine,live,palm,broadleaf,adaptive,species]);
+  const spray = useMemo(()=>pine && !broadleaf && !palm && detailed ? pineSpray() : null,[pine,broadleaf,palm,detailed]);
+  useEffect(()=>()=>spray?.dispose(),[spray]);
+  const modelsEnabled = !palm && stagingAssetsEnabled && live && pine && adaptive && detailed && !local && !onSelect;
+  const models = useMemo(()=>modelsEnabled ? treeModels() : null,[modelsEnabled]);
+  const palmClock = useRef({ value: 0 });
+  const palmWind = useMemo<MeshStandardMaterial["onBeforeCompile"] | undefined>(() => palm
+    ? (...args) => leafMotion(palmClock.current)(...args) : undefined, [palm]);
+  const palmDepth = useMemo(() => {
+    if (!palm) return;
+    const mat = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, side: DoubleSide });
+    mat.onBeforeCompile = (...args) => leafMotion(palmClock.current)(...args);
+    return mat;
+  }, [palm]);
+  useEffect(() => () => palmDepth?.dispose(), [palmDepth]);
   const last = useRef(-Infinity);
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
-  useFrame(({camera}) => {
+  useFrame(({camera, clock}) => {
     if (!live || !pine || !ref.current) return;
     const lod = batches.current;
     lod?.update(camera);
+    models?.sync(ref.current,lod);
     const still = reduced?.matches || usePreferencesStore.getState().reducedMotion;
     const t = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
-    const tick = still ? -1 : Math.floor(t*15);
+    palmClock.current.value = still ? 0 : clock.elapsedTime;
+    const tick = still ? -1 : Math.floor(clock.elapsedTime*15);
     if (tick === last.current) return;
     last.current = tick;
     const map = useWorldStore.getState().map, site = tornadoSite(map);
@@ -126,13 +106,13 @@ export function ScenicProps({ items, pine, onSelect, live = false, local = false
     // picking and shadow geometry all use the same matrix.
     items.forEach(({position:[x,y,z],size:[,h]},i) => {
       const mesh = lod ? lod.meshes[lod.level[i]] : primary;
-      const offset = (lod ? lod.slot[i] : i)*16;
-      const matrix = mesh.instanceMatrix.array;
-      if (still) { matrix[offset+4]=matrix[offset+6]=0; return; }
+      const model = models?.ready.get(i);
+      const offset = model ? 0 : (lod ? lod.slot[i] : i)*16;
+      const matrix = model ? model.matrix.elements : mesh.instanceMatrix.array;
+      if (model) model.matrixWorldNeedsUpdate=true;
+      if (still) { matrix[offset+4]=matrix[offset+6]=0; matrix[offset+5]=h; return; }
       const wind = surfaceWeatherAt(site,t,x,z,y+1,map);
-      const flex = h * .0055 * gust(t,x,z);
-      matrix[offset+4] = flex * wind.windX;
-      matrix[offset+6] = flex * wind.windZ;
+      applyTreeWind(matrix, offset, h, wind, clock.elapsedTime, x, z, palm ? 1.32 : 1);
     });
     uploadInstances(primary.instanceMatrix,primary.count);
     if (far.current) uploadInstances(far.current.instanceMatrix,far.current.count);
@@ -141,6 +121,7 @@ export function ScenicProps({ items, pine, onSelect, live = false, local = false
   useEffect(() => () => distant?.dispose(),[distant]);
   useLayoutEffect(() => {
     const mesh = ref.current!, transform = new Object3D(), color = new Color();
+    models?.reset();
     mesh.count=items.length;
     mesh.visible=true;
     items.forEach((item,i) => {
@@ -158,16 +139,17 @@ export function ScenicProps({ items, pine, onSelect, live = false, local = false
     batches.current = far.current ? pineBatches(items,mesh,far.current) : null;
     if (!batches.current) mesh.computeBoundingSphere();
     last.current = -Infinity;
-  }, [items,local,distant,geometry]);
-  return <><instancedMesh ref={ref} args={[geometry,undefined,items.length]} castShadow receiveShadow
+  }, [items,local,distant,geometry,models]);
+  return <><instancedMesh ref={ref} args={[geometry,undefined,items.length]} customDepthMaterial={palmDepth} castShadow receiveShadow
     onClick={onSelect ? e => {
       if (e.button === 0 && e.delta < 5 && e.instanceId !== undefined) {
         e.stopPropagation(); onSelect(items[e.instanceId].id);
       }
     } : undefined}>
-    <meshStandardMaterial roughness={.97} vertexColors={pine} side={DoubleSide}/>
+    <meshStandardMaterial onBeforeCompile={palmWind} roughness={.97} map={spray} alphaTest={spray ? .52 : 0} vertexColors={pine} side={DoubleSide}/>
   </instancedMesh>
-  {distant && <instancedMesh ref={far} args={[distant,undefined,items.length]} castShadow receiveShadow>
-    <meshStandardMaterial roughness={.97} vertexColors side={DoubleSide}/>
-  </instancedMesh>}</>;
+  {distant && <instancedMesh ref={far} args={[distant,undefined,items.length]} customDepthMaterial={palmDepth} castShadow receiveShadow>
+    <meshStandardMaterial onBeforeCompile={palmWind} roughness={.97} vertexColors side={DoubleSide}/>
+  </instancedMesh>}
+  {models && <NearbyTrees items={items} broadleaf={broadleaf} ready={models.ready}/>}</>;
 }

@@ -5,6 +5,7 @@ import villageItems from "../../../../packages/wardrobe-catalog/character-villag
 import importedItems from "../../../../packages/wardrobe-catalog/character-garments.json";
 import discoveredManifest from "../../../../packages/wardrobe-catalog/discovered-wardrobe-garments.json";
 import fittedItems from "../../../../packages/wardrobe-catalog/fitted-garments.json";
+import swimwearItems from "../../../../packages/wardrobe-catalog/swimwear-exports.json";
 import rookOriginalItems from "../../../../packages/wardrobe-catalog/rook-original-outfits.json";
 
 export const wardrobeGarmentReplacements = {
@@ -14,6 +15,7 @@ export const wardrobeGarmentReplacements = {
   dress: ["corset", "shirt", "skirt", "underskirt", "shorts", "sleeves", "belt", "bow"],
   hat: ["hat"],
   bow: ["bow"],
+  bra: [], briefs: [],
   socks: [],
   coat: [],
   harness: [],
@@ -73,6 +75,8 @@ export function setWardrobeRemoval(choice: CharacterChoice, slot: WardrobeRemova
 export type WardrobeGarment = {
   id: string; label: string; section: string; category: string; slot: WardrobeGarmentSlot;
   piece: ClothingPiece; url?: string; villageNode?: string; mobileUrl?: string; revisionUrl?: string; retired?: boolean;
+  dye?: { color: string; accent?: string };
+  pbrAtlasSha256?: string;
   tucksHair?: boolean;
   scalpCap?: boolean;
   preserveSkin?: boolean;
@@ -84,11 +88,17 @@ export type WardrobeGarment = {
 
 const discoveredItems = discoveredManifest as WardrobeGarment[];
 export const importedWardrobeItems: WardrobeGarment[] = [
-  ...(importedItems as WardrobeGarment[]).filter(item => !item.retired), ...discoveredItems, ...(fittedItems as WardrobeGarment[]),
+  ...(importedItems as WardrobeGarment[]).filter(item => !item.retired), ...discoveredItems, ...(fittedItems as WardrobeGarment[]), ...(swimwearItems as WardrobeGarment[]),
 ];
 
 export const villageWardrobeItems = villageItems as WardrobeGarment[];
-const wardrobeItems = [...importedWardrobeItems, ...villageWardrobeItems, ...(rookOriginalItems as WardrobeGarment[])];
+// The private donor still contains the harness for individual selection.
+// Describe what a complete preset actually wears without changing its mesh contract.
+const rookPresets = (rookOriginalItems as WardrobeGarment[]).map(item => item.pieces?.includes("harness") ? {
+  ...item, label: item.label.replace(" · harness", ""),
+  outfit: { ...item.outfit, description: "Worn with jeans and shoes. Harnesses are available separately." },
+} : item);
+const wardrobeItems = [...importedWardrobeItems, ...villageWardrobeItems, ...rookPresets];
 
 export function getWardrobeGarment(id?: string) {
   return wardrobeItems.find(item => item.id === id);
@@ -124,7 +134,7 @@ export function hasWardrobeRevisionMesh(item: WardrobeGarment, scene: Object3D) 
 
 export function setWardrobeGarment(choice: CharacterChoice, slot: WardrobeGarmentSlot, id?: string): CharacterChoice {
   const item = getWardrobeGarment(id);
-  if (id && item?.slot !== slot) return choice;
+  if (id && (item?.slot !== slot || ((slot === "bra" || slot === "briefs") && choice.id !== "mara-vega"))) return choice;
   const garments = { ...choice.garments };
   if (id) {
     garments[slot] = id;

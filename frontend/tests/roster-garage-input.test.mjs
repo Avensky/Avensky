@@ -430,8 +430,8 @@ test("only the initial hit chooses the actor and UI presses are ignored", () => 
   root.dataset.garageReady = "true";
   root.setPointerCapture = root.releasePointerCapture = () => {};
   root.hasPointerCapture = () => true;
-  const pointer = (type, x, target = surface) => target.dispatchEvent(new window.PointerEvent(type, {
-    pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, clientX: x, bubbles: true, cancelable: true,
+  const pointer = (type, x, target = surface, id = 1) => target.dispatchEvent(new window.PointerEvent(type, {
+    pointerId: id, pointerType: "touch", isPrimary: id === 1, button: 0, clientX: x, bubbles: true, cancelable: true,
   }));
   let hitCount = 0, turn = 0;
   const actor = { hit: x => { hitCount++; return x < 100; }, turn: angle => { turn += angle; } };
@@ -465,6 +465,13 @@ test("only the initial hit chooses the actor and UI presses are ignored", () => 
     pointer("pointermove", 120);
     pointer("pointerup", 120);
     assert.ok(motion.targetYaw < previous && motion.targetYaw > 2 * Math.PI, "reversing crosses no artificial seam");
+    const original = motion.targetYaw;
+    motion.onFoot = true;
+    for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+      pointer(type, type === "pointerdown" ? 60 : 160, surface, 2);
+    }
+    assert.ok(motion.targetYaw > original, "the second thumb orbits while walking");
+    assert.ok(Math.abs(turn - .8) < 1e-10, "the second thumb leaves actor facing to movement");
   } finally {
     controls.abort();
     dom.window.close();
@@ -560,5 +567,28 @@ test("orbit holds without rendering until the player is idle, then wakes the res
     controls.abort();
     dom.window.close();
     Object.assign(globalThis, previous);
+  }
+});
+
+test('Eyes opens in front of a turned rig, clears the skull and follows subsequent head turns', () => {
+  for (const [eye, waist, depth] of [[1.5583, 1.0954, .0895], [1.6688, 1.2734, .1323]]) {
+    const travel = new GarageCameraTravel(), camera = new PerspectiveCamera(46, 1, .05, 150);
+    const body = rosterCamera('create', 'body'), eyes = rosterCamera('create', 'eyes');
+    body.subject = eyes.subject = 'ready';
+    travel.frame(camera, body, 1200, 800, 1, 0, 0, 0, true);
+    const heading = .68 + Math.PI;
+    const point = (angle, depth) => new Vector3(Math.sin(angle) * depth, eye, Math.cos(angle) * depth);
+    const target = point(heading, depth);
+    eyes.fitPortrait(eye, waist, target.x, target.z, heading);
+    travel.frame(camera, eyes, 1200, 800, 1, 0, 0, 16, false);
+    assert.equal(travel.phase, 'framed', 'the approach from the opposite side never crosses the skull');
+    const offset = camera.position.clone().sub(target);
+    assert.ok(offset.length() >= .26 && offset.normalize().dot(new Vector3(Math.sin(heading), 0, Math.cos(heading))) > .99);
+    const revision = eyes.framingRevision;
+    const next = heading + .45, moved = point(next, depth);
+    eyes.fitPortrait(eye, waist, moved.x, moved.z, next);
+    travel.frame(camera, eyes, 1200, 800, 1, 0, 0, 32, false);
+    assert.equal(eyes.framingRevision, revision, 'animation follows the head without restarting a camera transition');
+    assert.ok(camera.position.clone().sub(moved).normalize().dot(new Vector3(Math.sin(next), 0, Math.cos(next))) > .99);
   }
 });

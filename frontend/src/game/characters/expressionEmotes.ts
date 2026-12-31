@@ -2,8 +2,9 @@ import type { Emote } from "./garageEmotes";
 
 const fingertips = {
   leftHand: [.86, -.24, .62], rightHand: [-.86, -.24, .62],
-  leftPalm: [[-.94, .29, .21], [0, -.48, .87]], rightPalm: [[.94, .29, .21], [0, -.48, .87]],
-  fingers: ["point", "point"], joinIndexTips: true,
+  leftPalm: [[-1, .10, .24], [0, -.22, -.98]], rightPalm: [[1, .10, .24], [0, -.22, -.98]],
+  elbows: { l: [1, -.4, .24], r: [-1, -.4, .24] },
+  fingers: ["point", "point"], joinIndexTips: true, indexPadGap: .016,
 } as const;
 const handOnChest = {
   rightHand: [-.26, -.22, .5], rightPalm: [[.77, .42, -.1], [0, 0, -1]], fingers: [null, "open"],
@@ -27,7 +28,7 @@ const EXPRESSION_EMOTES = [
     [.16, { leftHand: [1.36, -.45, .57], rightHand: [-1.36, -.44, .57], head: [.13, -.07, -.035], rise: -.016, face: [-.11, .28] }],
     [.33, { ...fingertips, torso: [.07, 0, .015], head: [.075, -.045, -.065], sway: -.023, rise: -.025, face: [-.09, .76], wetEyes: .68 }],
     [.46, { ...fingertips, leftHand: [.84, -.26, .65], rightHand: [-.83, -.23, .66], head: [-.055, -.02, -.035], sway: -.016, rise: -.029, face: [.02, 1], wetEyes: .92 }],
-    [.58, { ...fingertips, joinIndexTips: false, leftHand: [1.12, -.26, .63], rightHand: [-1.1, -.23, .62], head: [-.077, .045, .045], rise: -.023, face: [.15, .86], wetEyes: .9 }],
+    [.58, { ...fingertips, indexPadGap: .067, leftHand: [1.12, -.26, .63], rightHand: [-1.1, -.23, .62], head: [-.077, .045, .045], rise: -.023, face: [.15, .86], wetEyes: .9 }],
     [.69, { ...fingertips, head: [-.105, .045, .066], sway: .02, rise: -.024, face: [.51, .65], wetEyes: .73 }],
     [.85, { leftHand: [1.31, -.42, .57], rightHand: [-1.29, -.42, .57], head: [.095, .045, .04], rise: -.016, face: [.64, .35], wetEyes: .24 }],
   ] },
@@ -90,9 +91,40 @@ const EXPRESSION_EMOTES = [
     [.62, { rightHand: [-.93, .06, .72], rightPalm: [[.08, .36, 1], [1, 0, -.07]], fingers: [null, "thumb-up"], head: [.11, .05, .04], sway: -.037, rise: -.025, face: [.96, .52] }],
     [.83, { rightHand: [-1.33, -.35, .6], head: [.035, .04, .045], face: [.68, .31] }],
   ] },
+  { id: "201", name: "Double blink", thumbnail: "face", duration: 2.3, keys: [
+    [.26, {}], [.30, { blink: 1 }], [.32, { blink: 1 }], [.377, {}],
+    [.435, {}], [.47, { blink: .96 }], [.49, { blink: .96 }], [.56, {}],
+  ] },
+  { id: "202", name: "Left wink", thumbnail: "face", duration: 2.5, keys: [
+    [.23, { face: [.22, .16] }], [.31, { lids: [1, 0], face: [.50, .18], head: [0, 0, .028] }],
+    [.45, { lids: [1, 0], face: [.61, .18], head: [0, 0, .035] }],
+    [.54, { face: [.58, .20], head: [0, 0, .024] }], [.74, { face: [.28, .1] }],
+  ] },
+  { id: "203", name: "Right wink", thumbnail: "face", duration: 2.5, keys: [
+    [.23, { face: [.22, .16] }], [.31, { lids: [0, 1], face: [.50, .18], head: [0, 0, -.028] }],
+    [.45, { lids: [0, 1], face: [.61, .18], head: [0, 0, -.035] }],
+    [.54, { face: [.58, .20], head: [0, 0, -.024] }], [.74, { face: [.28, .1] }],
+  ] },
+  { id: "204", name: "Thoughtful squint", thumbnail: "face", duration: 3, keys: [
+    [.20, { blink: .12, face: [0, -.12] }],
+    [.40, { blink: .53, face: [.02, -.36], head: [.034, -.055, .035] }],
+    [.57, { blink: .47, face: [.07, -.25], head: [.037, -.065, .03] }],
+    [.76, { blink: .08, face: [.17, .18], head: [-.013, -.025, .01] }],
+  ] },
+  { id: "205", name: "Eyebrow flash", thumbnail: "face", duration: 2.1, keys: [
+    [.23, {}], [.31, { face: [.13, 1], head: [-.025, 0, 0] }],
+    [.42, { face: [.23, .88], head: [-.023, 0, 0] }], [.56, { face: [.32, .06] }],
+    [.73, { face: [.18, .04] }],
+  ] },
+  { id: "206", name: "Closed-eye smile", thumbnail: "face", duration: 3.1, keys: [
+    [.20, { face: [.43, .17] }], [.30, { blink: .84, face: [.81, .26] }],
+    [.39, { blink: 1, face: [1, .20], head: [.035, 0, 0] }],
+    [.56, { blink: 1, face: [.96, .17], head: [.038, 0, 0] }],
+    [.66, { blink: .08, face: [.84, .15] }], [.80, { face: [.44, .08] }],
+  ] },
 ] as const satisfies readonly Emote[];
 
-const BAG_COMPATIBLE = ["053", "057", "059"];
+const BAG_COMPATIBLE = ["053", "057", "059", "201", "202", "203", "204", "205", "206"];
 
 export function availableExpressionEmotes(bag: boolean) {
   return bag ? EXPRESSION_EMOTES.filter(emote => BAG_COMPATIBLE.includes(emote.id)) : EXPRESSION_EMOTES;

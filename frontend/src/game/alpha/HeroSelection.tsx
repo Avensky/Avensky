@@ -8,12 +8,10 @@ import { useMenuPressOwner } from "../../components/menus/useMenuPressOwner";
 import {
   useAlphaStore,
   HEROES,
-  HERO_FILTERS,
   isMatchMode,
   isPlannedMode,
   canonicalGameMode,
   modeTeamSize,
-  type HeroFilter,
 } from "../../store/alpha/alphaStore";
 import { useSocialStore } from "../../store/social/socialStore";
 import { useNetworkStore } from "../../store/session/networkStore";
@@ -26,7 +24,8 @@ import { deploySelectedHero } from "./sessionActions";
 import {SelectionFooter} from './SelectionChrome';
 import {SceneTabHeader} from "../../components/menus/SceneTabHeader";
 import { HeroRoster } from "./HeroRoster";
-import { heroRoleHeaderTabs, heroMatchesFilter } from "./heroRoleFilters";
+import type { VehicleFilter } from "./vehicleDirectory";
+import { careerFilters, vehicleHeaderTabs, heroMatchesFilter } from "./heroRoleFilters";
 import { PreMatchTeamPreview } from "../stats/PreMatchTeamPreview";
 import { LobbyChat } from "./LobbyChat";
 import { PreviewZoom } from "../preview/PreviewZoom";
@@ -43,7 +42,7 @@ export function HeroSelection({ overlay = false }: { overlay?: boolean } = {}) {
     world = useConnectionView(s => s.worldName);
   const active = view?.alpha?.active;
   const mode = overlay && active ? active.mode : selectedMode;
-  const [role, setRole] = useState<HeroFilter>("all");
+  const [role, setRole] = useState<VehicleFilter>("all");
   const setStatus = useScreenNotice();
   const [busy, setBusy] = useState(false);
   const pending = useRef(false),
@@ -54,7 +53,7 @@ export function HeroSelection({ overlay = false }: { overlay?: boolean } = {}) {
   const matchHeader = match && !overlay;
   const pressOwner = useMenuPressOwner();
   const allowBoats=!match && !planned;
-  useEffect(() => { if (!allowBoats && (role === "air" || role === "sea")) setRole("all"); }, [allowBoats, role]);
+  useEffect(() => { if (!allowBoats && role === "sea") setRole("all"); }, [allowBoats, role]);
   const confirmedTeam = match && inMode && (active?.team === "red" || active?.team === "blue")
     ? active.team : undefined;
   const customWorld = Boolean(world && !active);
@@ -68,17 +67,17 @@ export function HeroSelection({ overlay = false }: { overlay?: boolean } = {}) {
     else useAlphaStore.setState({ selectionInitialized: true });
   }, [inMode, active]);
   const remembered = useRef(new WeakMap<HTMLElement, number>());
-  const filter = useCallback((next: HeroFilter) => {
+  const filter = useCallback((next: VehicleFilter) => {
     if (pending.current) return;
     setRole(next);
 
   }, []);
   const tab = useCallback(
     (step: number) => {
-      const filters=HERO_FILTERS.filter(item=>allowBoats||!["air","sea"].includes(item));
+      const filters=careerFilters(allowBoats);
       filter(
         filters[
-          (filters.indexOf(role) + step + filters.length) %
+          (filters.findIndex(item=>item===role) + step + filters.length) %
             filters.length
         ],
       );
@@ -191,7 +190,7 @@ export function HeroSelection({ overlay = false }: { overlay?: boolean } = {}) {
     }
     const focused = active?.closest<HTMLElement>("[data-hero]");
     const id = focused?.dataset.hero ??
-      useAlphaStore.getState().previewHero ??
+      HEROES.find(candidate => candidate.id === useAlphaStore.getState().previewHero && heroMatchesFilter(candidate, role, allowBoats))?.id ??
       HEROES.find((candidate) => heroMatchesFilter(candidate, role, allowBoats))?.id;
     if (!id) return;
     void choose(id);
@@ -216,10 +215,10 @@ export function HeroSelection({ overlay = false }: { overlay?: boolean } = {}) {
         titleTeam={confirmedTeam}
         character={{readOnly: PLAYER_ONBOARDING || matchHeader || overlay}}
         showProgress={matchHeader}
-        tabs={heroRoleHeaderTabs(allowBoats)}
+        tabs={vehicleHeaderTabs(careerFilters(allowBoats))}
         tablistClassName="hero-pick-tabs"
         activeTab={role}
-        onTabChange={next => filter(next as HeroFilter)}
+        onTabChange={next => filter(next as VehicleFilter)}
         idPrefix="hero-selection-role"
         panelId="hero-role-panel"
         busy={busy}

@@ -5,7 +5,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
 import { PerspectiveCamera, Quaternion, Vector3 } from "three";
-import { starterDriverCameraPreset, starterDriverModel, translateSourceCamera } from "../src/utils/starterDriverCamera.ts";
+import { brzDriverFrameX, starterDriverCameraPreset, starterDriverModel, translateSourceCamera } from "../src/utils/starterDriverCamera.ts";
+
+import { applyCameraFraming } from "../src/components/camera/cameraPlacement.ts";
+import { applyBrzWheelCenter, brzWheelLift } from "../src/vehicles/cockpit/brzWheelFit.ts";
 
 const near = (actual, expected) => actual.forEach((value, index) => assert.ok(Math.abs(value - expected[index]) < 1e-9, `${actual} != ${expected}`));
 test("starter Driver defaults use the authored side/eye and all existing starter aliases", () => {
@@ -14,7 +17,7 @@ test("starter Driver defaults use the authored side/eye and all existing starter
     const preset = starterDriverCameraPreset("FIRST_PERSON", vehicle);
     near(preset.offset, [.36, 1.0289902855, -.1053619692]);
     const direction = new Vector3(...preset.targetOffset).sub(new Vector3(...preset.offset)).normalize();
-    assert(Math.abs(Math.atan2(direction.x, direction.z) + 11 * Math.PI / 180) < 1e-12);
+    assert(Math.abs(Math.atan2(direction.x, direction.z)) < 1e-12);
     assert(Math.abs(Math.asin(direction.y) + 15 * Math.PI / 180) < 1e-12, 'yaw must retain the full 15-degree downward pitch');
   }
   for (const vehicle of ["ae86", " Toyota_AE86 "]) {
@@ -39,7 +42,8 @@ test("default cockpit framing stays in the actual driver's head in every phone o
     const camera = new PerspectiveCamera(75, width / height, .05, 100);
     camera.position.fromArray(preset.offset); camera.lookAt(new Vector3(...preset.targetOffset));
     camera.updateWorldMatrix(true, false);
-    const wheel = new Vector3(.36, .686, .252).project(camera);
+    applyCameraFraming(camera, brzDriverFrameX(camera.aspect, camera.fov));
+    const wheel = applyBrzWheelCenter(new Vector3(), brzWheelLift(preset.offset[1])).project(camera);
     const screenX = (wheel.x + 1) / 2, screenY = (1 - wheel.y) / 2;
     near(preset.offset, starterDriverCameraPreset("FIRST_PERSON", "brz").offset);
     assert.ok(screenX > .1 && screenX < .5, `physical steering remains reachable on the left at ${width}x${height}: ${screenX}`);
@@ -47,7 +51,7 @@ test("default cockpit framing stays in the actual driver's head in every phone o
     assert.ok(wheel.z > -1 && wheel.z < 1);
     if (width > height) {
       const upperConsole = new Vector3(.001, .794, .379).project(camera);
-      assert.ok(upperConsole.x > 0 && upperConsole.x < 1, "real center console is on the driver's right");
+      assert.ok(upperConsole.x > wheel.x && upperConsole.x < 1, "real center console stays to the right of the wheel");
       assert.ok(upperConsole.y > -1 && upperConsole.y < .2, "upper console remains below the road");
     }
   }

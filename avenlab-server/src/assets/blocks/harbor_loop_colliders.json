@@ -44994,7 +44994,7 @@
       {
         "id": "overlook-south-edge",
         "name": "overlook-south-edge",
-        "piece": "overlook-parapet",
+        "piece": "highway-guardrail",
         "position": [
           -617.8,
           0,
@@ -45002,11 +45002,11 @@
         ],
         "size": [
           0.4,
-          0.85,
+          1.05,
           24
         ],
         "yaw": 0,
-        "color": "#99a6a8",
+        "color": "#9da9aa",
         "locked": false,
         "solid": true,
         "parts": [
@@ -45029,7 +45029,7 @@
       {
         "id": "overlook-south-corner",
         "name": "overlook-south-corner",
-        "piece": "overlook-parapet",
+        "piece": "highway-guardrail",
         "position": [
           -610,
           0,
@@ -45037,11 +45037,11 @@
         ],
         "size": [
           15.2,
-          0.85,
+          1.05,
           0.4
         ],
         "yaw": 0,
-        "color": "#99a6a8",
+        "color": "#9da9aa",
         "locked": false,
         "solid": true,
         "parts": [
@@ -45099,36 +45099,6 @@
             "shape": "box",
             "position": [
               0,
-              1.7555555555555555,
-              -0.4875
-            ],
-            "size": [
-              1,
-              1.511111111111111,
-              0.025
-            ],
-            "rise": 0.1111111111111111,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.7555555555555555,
-              0.4875
-            ],
-            "size": [
-              1,
-              1.511111111111111,
-              0.025
-            ],
-            "rise": 0.1111111111111111,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0266666666666666,
               0
             ],
@@ -45140,6 +45110,78 @@
             "color": "#ddbf78",
             "rise": 0.1111111111111111,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-1-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          0.03125,
+          -187.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.05952380952380952
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-1-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          0.03125,
+          -187.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.05952380952380952
           }
         ]
       },
@@ -45181,36 +45223,6 @@
             "shape": "box",
             "position": [
               0,
-              1.5666666666666667,
-              -0.4875
-            ],
-            "size": [
-              1,
-              1.1333333333333333,
-              0.025
-            ],
-            "rise": 0.25,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.5666666666666667,
-              0.4875
-            ],
-            "size": [
-              1,
-              1.1333333333333333,
-              0.025
-            ],
-            "rise": 0.25,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.02,
               0
             ],
@@ -45222,6 +45234,78 @@
             "color": "#ddbf78",
             "rise": 0.25,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-2-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          0.15625,
+          -182.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.17857142857142858
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-2-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          0.15625,
+          -182.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.17857142857142858
           }
         ]
       },
@@ -45263,36 +45347,6 @@
             "shape": "box",
             "position": [
               0,
-              1.4,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.7999999999999999,
-              0.025
-            ],
-            "rise": 0.29411764705882354,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.4,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.7999999999999999,
-              0.025
-            ],
-            "rise": 0.29411764705882354,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0141176470588236,
               0
             ],
@@ -45304,6 +45358,78 @@
             "color": "#ddbf78",
             "rise": 0.29411764705882354,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-3-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          0.40625,
+          -177.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.2976190476190476
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-3-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          0.40625,
+          -177.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.2976190476190476
           }
         ]
       },
@@ -45345,36 +45471,6 @@
             "shape": "box",
             "position": [
               0,
-              1.2833333333333332,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.5666666666666667,
-              0.025
-            ],
-            "rise": 0.2916666666666667,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.2833333333333332,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.5666666666666667,
-              0.025
-            ],
-            "rise": 0.2916666666666667,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.01,
               0
             ],
@@ -45386,6 +45482,78 @@
             "color": "#ddbf78",
             "rise": 0.2916666666666667,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-4-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          0.78125,
+          -172.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.41666666666666663
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-4-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          0.78125,
+          -172.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.41666666666666663
           }
         ]
       },
@@ -45427,36 +45595,6 @@
             "shape": "box",
             "position": [
               0,
-              1.206060606060606,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.4121212121212121,
-              0.025
-            ],
-            "rise": 0.2727272727272727,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.206060606060606,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.4121212121212121,
-              0.025
-            ],
-            "rise": 0.2727272727272727,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0072727272727273,
               0
             ],
@@ -45468,6 +45606,78 @@
             "color": "#ddbf78",
             "rise": 0.2727272727272727,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-5-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          1.28125,
+          -167.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.5357142857142857
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-5-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          1.28125,
+          -167.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.5357142857142857
           }
         ]
       },
@@ -45509,36 +45719,6 @@
             "shape": "box",
             "position": [
               0,
-              1.1545454545454545,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.3090909090909091,
-              0.025
-            ],
-            "rise": 0.25,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.1545454545454545,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.3090909090909091,
-              0.025
-            ],
-            "rise": 0.25,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0054545454545454,
               0
             ],
@@ -45550,6 +45730,78 @@
             "color": "#ddbf78",
             "rise": 0.25,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-6-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          1.90625,
+          -162.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.6547619047619048
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-6-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          1.90625,
+          -162.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.6547619047619048
           }
         ]
       },
@@ -45591,36 +45843,6 @@
             "shape": "box",
             "position": [
               0,
-              1.0220779220779221,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.04415584415584416,
-              0.025
-            ],
-            "rise": 0.8571428571428571,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.0220779220779221,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.04415584415584416,
-              0.025
-            ],
-            "rise": 0.8571428571428571,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0007792207792208,
               0
             ],
@@ -45632,6 +45854,78 @@
             "color": "#ddbf78",
             "rise": 0.8571428571428571,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-7-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          10.5,
+          -105
+        ],
+        "size": [
+          110,
+          4.125,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.1272727272727273,
+              0
+            ],
+            "size": [
+              1,
+              0.2545454545454546,
+              1
+            ],
+            "solid": true,
+            "rise": 4
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-7-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          10.5,
+          -105
+        ],
+        "size": [
+          110,
+          4.125,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.1272727272727273,
+              0
+            ],
+            "size": [
+              1,
+              0.2545454545454546,
+              1
+            ],
+            "solid": true,
+            "rise": 4
           }
         ]
       },
@@ -45673,36 +45967,6 @@
             "shape": "box",
             "position": [
               0,
-              1.0213166144200627,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.04263322884012539,
-              0.025
-            ],
-            "rise": 0.034482758620689655,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.0213166144200627,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.04263322884012539,
-              0.025
-            ],
-            "rise": 0.034482758620689655,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0007523510971787,
               0
             ],
@@ -45714,6 +45978,78 @@
             "color": "#ddbf78",
             "rise": 0.034482758620689655,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-8-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          19.09375,
+          -47.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.6547619047619048
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-8-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          19.09375,
+          -47.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.6547619047619048
           }
         ]
       },
@@ -45755,36 +46091,6 @@
             "shape": "box",
             "position": [
               0,
-              1.0207317073170732,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.041463414634146344,
-              0.025
-            ],
-            "rise": 0.027439024390243903,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.0207317073170732,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.041463414634146344,
-              0.025
-            ],
-            "rise": 0.027439024390243903,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0007317073170732,
               0
             ],
@@ -45796,6 +46102,78 @@
             "color": "#ddbf78",
             "rise": 0.027439024390243903,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-9-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          19.71875,
+          -42.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.5357142857142857
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-9-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          19.71875,
+          -42.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.5357142857142857
           }
         ]
       },
@@ -45837,36 +46215,6 @@
             "shape": "box",
             "position": [
               0,
-              1.0202985074626865,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.04059701492537313,
-              0.025
-            ],
-            "rise": 0.020895522388059702,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.0202985074626865,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.04059701492537313,
-              0.025
-            ],
-            "rise": 0.020895522388059702,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0007164179104477,
               0
             ],
@@ -45878,6 +46226,78 @@
             "color": "#ddbf78",
             "rise": 0.020895522388059702,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-10-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          20.21875,
+          -37.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.41666666666666663
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-10-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          20.21875,
+          -37.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.41666666666666663
           }
         ]
       },
@@ -45919,36 +46339,6 @@
             "shape": "box",
             "position": [
               0,
-              1.02,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.04,
-              0.025
-            ],
-            "rise": 0.014705882352941176,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.02,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.04,
-              0.025
-            ],
-            "rise": 0.014705882352941176,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0007058823529411,
               0
             ],
@@ -45960,6 +46350,78 @@
             "color": "#ddbf78",
             "rise": 0.014705882352941176,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-11-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          20.59375,
+          -32.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.2976190476190476
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-11-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          20.59375,
+          -32.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.2976190476190476
           }
         ]
       },
@@ -46001,36 +46463,6 @@
             "shape": "box",
             "position": [
               0,
-              1.0198250728862974,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.03965014577259475,
-              0.025
-            ],
-            "rise": 0.008746355685131196,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.0198250728862974,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.03965014577259475,
-              0.025
-            ],
-            "rise": 0.008746355685131196,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0006997084548106,
               0
             ],
@@ -46042,6 +46474,78 @@
             "color": "#ddbf78",
             "rise": 0.008746355685131196,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-12-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          20.84375,
+          -27.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.17857142857142858
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-12-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          20.84375,
+          -27.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.17857142857142858
           }
         ]
       },
@@ -46083,36 +46587,6 @@
             "shape": "box",
             "position": [
               0,
-              1.0197674418604652,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.03953488372093023,
-              0.025
-            ],
-            "rise": 0.0029069767441860465,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.0197674418604652,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.03953488372093023,
-              0.025
-            ],
-            "rise": 0.0029069767441860465,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0006976744186047,
               0
             ],
@@ -46128,9 +46602,81 @@
         ]
       },
       {
+        "id": "overlook-south-rail-13-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          20.96875,
+          -22.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.05952380952380952
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-rail-13-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          20.96875,
+          -22.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": -90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.05952380952380952
+          }
+        ]
+      },
+      {
         "id": "overlook-south-turnout",
         "name": "overlook-south-turnout",
-        "piece": "overlook-parapet",
+        "piece": "highway-guardrail",
         "position": [
           -626,
           21,
@@ -46138,11 +46684,11 @@
         ],
         "size": [
           16,
-          0.85,
+          1.05,
           0.4
         ],
         "yaw": 0,
-        "color": "#99a6a8",
+        "color": "#9da9aa",
         "locked": false,
         "solid": true,
         "parts": [
@@ -46235,7 +46781,7 @@
       {
         "id": "overlook-north-edge",
         "name": "overlook-north-edge",
-        "piece": "overlook-parapet",
+        "piece": "highway-guardrail",
         "position": [
           -617.8,
           0,
@@ -46243,11 +46789,11 @@
         ],
         "size": [
           0.4,
-          0.85,
+          1.05,
           24
         ],
         "yaw": 0,
-        "color": "#99a6a8",
+        "color": "#9da9aa",
         "locked": false,
         "solid": true,
         "parts": [
@@ -46270,7 +46816,7 @@
       {
         "id": "overlook-north-corner",
         "name": "overlook-north-corner",
-        "piece": "overlook-parapet",
+        "piece": "highway-guardrail",
         "position": [
           -610,
           0,
@@ -46278,11 +46824,11 @@
         ],
         "size": [
           15.2,
-          0.85,
+          1.05,
           0.4
         ],
         "yaw": 0,
-        "color": "#99a6a8",
+        "color": "#9da9aa",
         "locked": false,
         "solid": true,
         "parts": [
@@ -46340,36 +46886,6 @@
             "shape": "box",
             "position": [
               0,
-              1.7555555555555555,
-              -0.4875
-            ],
-            "size": [
-              1,
-              1.511111111111111,
-              0.025
-            ],
-            "rise": 0.1111111111111111,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.7555555555555555,
-              0.4875
-            ],
-            "size": [
-              1,
-              1.511111111111111,
-              0.025
-            ],
-            "rise": 0.1111111111111111,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0266666666666666,
               0
             ],
@@ -46381,6 +46897,78 @@
             "color": "#ddbf78",
             "rise": 0.1111111111111111,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-1-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          0.03125,
+          187.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.05952380952380952
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-1-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          0.03125,
+          187.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.05952380952380952
           }
         ]
       },
@@ -46422,36 +47010,6 @@
             "shape": "box",
             "position": [
               0,
-              1.5666666666666667,
-              -0.4875
-            ],
-            "size": [
-              1,
-              1.1333333333333333,
-              0.025
-            ],
-            "rise": 0.25,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.5666666666666667,
-              0.4875
-            ],
-            "size": [
-              1,
-              1.1333333333333333,
-              0.025
-            ],
-            "rise": 0.25,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.02,
               0
             ],
@@ -46463,6 +47021,78 @@
             "color": "#ddbf78",
             "rise": 0.25,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-2-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          0.15625,
+          182.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.17857142857142858
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-2-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          0.15625,
+          182.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.17857142857142858
           }
         ]
       },
@@ -46504,36 +47134,6 @@
             "shape": "box",
             "position": [
               0,
-              1.4,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.7999999999999999,
-              0.025
-            ],
-            "rise": 0.29411764705882354,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.4,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.7999999999999999,
-              0.025
-            ],
-            "rise": 0.29411764705882354,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0141176470588236,
               0
             ],
@@ -46545,6 +47145,78 @@
             "color": "#ddbf78",
             "rise": 0.29411764705882354,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-3-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          0.40625,
+          177.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.2976190476190476
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-3-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          0.40625,
+          177.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.2976190476190476
           }
         ]
       },
@@ -46586,36 +47258,6 @@
             "shape": "box",
             "position": [
               0,
-              1.2833333333333332,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.5666666666666667,
-              0.025
-            ],
-            "rise": 0.2916666666666667,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.2833333333333332,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.5666666666666667,
-              0.025
-            ],
-            "rise": 0.2916666666666667,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.01,
               0
             ],
@@ -46627,6 +47269,78 @@
             "color": "#ddbf78",
             "rise": 0.2916666666666667,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-4-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          0.78125,
+          172.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.41666666666666663
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-4-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          0.78125,
+          172.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.41666666666666663
           }
         ]
       },
@@ -46668,36 +47382,6 @@
             "shape": "box",
             "position": [
               0,
-              1.206060606060606,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.4121212121212121,
-              0.025
-            ],
-            "rise": 0.2727272727272727,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.206060606060606,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.4121212121212121,
-              0.025
-            ],
-            "rise": 0.2727272727272727,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0072727272727273,
               0
             ],
@@ -46709,6 +47393,78 @@
             "color": "#ddbf78",
             "rise": 0.2727272727272727,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-5-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          1.28125,
+          167.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.5357142857142857
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-5-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          1.28125,
+          167.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.5357142857142857
           }
         ]
       },
@@ -46750,36 +47506,6 @@
             "shape": "box",
             "position": [
               0,
-              1.1545454545454545,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.3090909090909091,
-              0.025
-            ],
-            "rise": 0.25,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.1545454545454545,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.3090909090909091,
-              0.025
-            ],
-            "rise": 0.25,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0054545454545454,
               0
             ],
@@ -46791,6 +47517,78 @@
             "color": "#ddbf78",
             "rise": 0.25,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-6-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          1.90625,
+          162.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.6547619047619048
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-6-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          1.90625,
+          162.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.6547619047619048
           }
         ]
       },
@@ -46832,36 +47630,6 @@
             "shape": "box",
             "position": [
               0,
-              1.0220779220779221,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.04415584415584416,
-              0.025
-            ],
-            "rise": 0.8571428571428571,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.0220779220779221,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.04415584415584416,
-              0.025
-            ],
-            "rise": 0.8571428571428571,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0007792207792208,
               0
             ],
@@ -46873,6 +47641,78 @@
             "color": "#ddbf78",
             "rise": 0.8571428571428571,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-7-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          10.5,
+          105
+        ],
+        "size": [
+          110,
+          4.125,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.1272727272727273,
+              0
+            ],
+            "size": [
+              1,
+              0.2545454545454546,
+              1
+            ],
+            "solid": true,
+            "rise": 4
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-7-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          10.5,
+          105
+        ],
+        "size": [
+          110,
+          4.125,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.1272727272727273,
+              0
+            ],
+            "size": [
+              1,
+              0.2545454545454546,
+              1
+            ],
+            "solid": true,
+            "rise": 4
           }
         ]
       },
@@ -46914,36 +47754,6 @@
             "shape": "box",
             "position": [
               0,
-              1.0213166144200627,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.04263322884012539,
-              0.025
-            ],
-            "rise": 0.034482758620689655,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.0213166144200627,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.04263322884012539,
-              0.025
-            ],
-            "rise": 0.034482758620689655,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0007523510971787,
               0
             ],
@@ -46955,6 +47765,78 @@
             "color": "#ddbf78",
             "rise": 0.034482758620689655,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-8-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          19.09375,
+          47.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.6547619047619048
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-8-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          19.09375,
+          47.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.6547619047619048
           }
         ]
       },
@@ -46996,36 +47878,6 @@
             "shape": "box",
             "position": [
               0,
-              1.0207317073170732,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.041463414634146344,
-              0.025
-            ],
-            "rise": 0.027439024390243903,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.0207317073170732,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.041463414634146344,
-              0.025
-            ],
-            "rise": 0.027439024390243903,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0007317073170732,
               0
             ],
@@ -47037,6 +47889,78 @@
             "color": "#ddbf78",
             "rise": 0.027439024390243903,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-9-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          19.71875,
+          42.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.5357142857142857
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-9-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          19.71875,
+          42.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.5357142857142857
           }
         ]
       },
@@ -47078,36 +48002,6 @@
             "shape": "box",
             "position": [
               0,
-              1.0202985074626865,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.04059701492537313,
-              0.025
-            ],
-            "rise": 0.020895522388059702,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.0202985074626865,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.04059701492537313,
-              0.025
-            ],
-            "rise": 0.020895522388059702,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0007164179104477,
               0
             ],
@@ -47119,6 +48013,78 @@
             "color": "#ddbf78",
             "rise": 0.020895522388059702,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-10-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          20.21875,
+          37.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.41666666666666663
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-10-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          20.21875,
+          37.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.41666666666666663
           }
         ]
       },
@@ -47160,36 +48126,6 @@
             "shape": "box",
             "position": [
               0,
-              1.02,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.04,
-              0.025
-            ],
-            "rise": 0.014705882352941176,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.02,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.04,
-              0.025
-            ],
-            "rise": 0.014705882352941176,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0007058823529411,
               0
             ],
@@ -47201,6 +48137,78 @@
             "color": "#ddbf78",
             "rise": 0.014705882352941176,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-11-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          20.59375,
+          32.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.2976190476190476
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-11-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          20.59375,
+          32.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.2976190476190476
           }
         ]
       },
@@ -47242,36 +48250,6 @@
             "shape": "box",
             "position": [
               0,
-              1.0198250728862974,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.03965014577259475,
-              0.025
-            ],
-            "rise": 0.008746355685131196,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.0198250728862974,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.03965014577259475,
-              0.025
-            ],
-            "rise": 0.008746355685131196,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0006997084548106,
               0
             ],
@@ -47283,6 +48261,78 @@
             "color": "#ddbf78",
             "rise": 0.008746355685131196,
             "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-12-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          20.84375,
+          27.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.17857142857142858
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-12-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          20.84375,
+          27.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.17857142857142858
           }
         ]
       },
@@ -47324,36 +48374,6 @@
             "shape": "box",
             "position": [
               0,
-              1.0197674418604652,
-              -0.4875
-            ],
-            "size": [
-              1,
-              0.03953488372093023,
-              0.025
-            ],
-            "rise": 0.0029069767441860465,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
-              1.0197674418604652,
-              0.4875
-            ],
-            "size": [
-              1,
-              0.03953488372093023,
-              0.025
-            ],
-            "rise": 0.0029069767441860465,
-            "color": "#99a6a8"
-          },
-          {
-            "shape": "box",
-            "position": [
-              0,
               1.0006976744186047,
               0
             ],
@@ -47369,9 +48389,81 @@
         ]
       },
       {
+        "id": "overlook-north-rail-13-0",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -617.8,
+          20.96875,
+          22.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.05952380952380952
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-rail-13-1",
+        "name": "Overlook guardrail",
+        "piece": "highway-guardrail",
+        "position": [
+          -602.2,
+          20.96875,
+          22.5
+        ],
+        "size": [
+          5,
+          1.05,
+          0.4
+        ],
+        "yaw": 90,
+        "color": "#9da9aa",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.05952380952380952
+          }
+        ]
+      },
+      {
         "id": "overlook-north-turnout",
         "name": "overlook-north-turnout",
-        "piece": "overlook-parapet",
+        "piece": "highway-guardrail",
         "position": [
           -626,
           21,
@@ -47379,11 +48471,11 @@
         ],
         "size": [
           16,
-          0.85,
+          1.05,
           0.4
         ],
         "yaw": 0,
-        "color": "#99a6a8",
+        "color": "#9da9aa",
         "locked": false,
         "solid": true,
         "parts": [
@@ -47546,7 +48638,7 @@
       {
         "id": "overlook-sea-wall",
         "name": "overlook-sea-wall",
-        "piece": "overlook-parapet",
+        "piece": "highway-guardrail",
         "position": [
           -633.8,
           21,
@@ -47554,11 +48646,11 @@
         ],
         "size": [
           0.4,
-          0.85,
+          1.05,
           39.2
         ],
         "yaw": 0,
-        "color": "#99a6a8",
+        "color": "#9da9aa",
         "locked": false,
         "solid": true,
         "parts": [
@@ -47651,7 +48743,7 @@
       {
         "id": "overlook-hill-wall",
         "name": "overlook-hill-wall",
-        "piece": "overlook-parapet",
+        "piece": "highway-guardrail",
         "position": [
           -602.2,
           21,
@@ -47659,11 +48751,11 @@
         ],
         "size": [
           0.4,
-          0.85,
+          1.05,
           40
         ],
         "yaw": 0,
-        "color": "#99a6a8",
+        "color": "#9da9aa",
         "locked": false,
         "solid": true,
         "parts": [
@@ -49639,36 +50731,88 @@
           "overlook-south-edge",
           "overlook-south-corner",
           "overlook-south-grade-1",
+          "overlook-south-rail-1-0",
+          "overlook-south-rail-1-1",
           "overlook-south-grade-2",
+          "overlook-south-rail-2-0",
+          "overlook-south-rail-2-1",
           "overlook-south-grade-3",
+          "overlook-south-rail-3-0",
+          "overlook-south-rail-3-1",
           "overlook-south-grade-4",
+          "overlook-south-rail-4-0",
+          "overlook-south-rail-4-1",
           "overlook-south-grade-5",
+          "overlook-south-rail-5-0",
+          "overlook-south-rail-5-1",
           "overlook-south-grade-6",
+          "overlook-south-rail-6-0",
+          "overlook-south-rail-6-1",
           "overlook-south-grade-7",
+          "overlook-south-rail-7-0",
+          "overlook-south-rail-7-1",
           "overlook-south-grade-8",
+          "overlook-south-rail-8-0",
+          "overlook-south-rail-8-1",
           "overlook-south-grade-9",
+          "overlook-south-rail-9-0",
+          "overlook-south-rail-9-1",
           "overlook-south-grade-10",
+          "overlook-south-rail-10-0",
+          "overlook-south-rail-10-1",
           "overlook-south-grade-11",
+          "overlook-south-rail-11-0",
+          "overlook-south-rail-11-1",
           "overlook-south-grade-12",
+          "overlook-south-rail-12-0",
+          "overlook-south-rail-12-1",
           "overlook-south-grade-13",
+          "overlook-south-rail-13-0",
+          "overlook-south-rail-13-1",
           "overlook-south-turnout",
           "overlook-north-entry",
           "overlook-north-bend",
           "overlook-north-edge",
           "overlook-north-corner",
           "overlook-north-grade-1",
+          "overlook-north-rail-1-0",
+          "overlook-north-rail-1-1",
           "overlook-north-grade-2",
+          "overlook-north-rail-2-0",
+          "overlook-north-rail-2-1",
           "overlook-north-grade-3",
+          "overlook-north-rail-3-0",
+          "overlook-north-rail-3-1",
           "overlook-north-grade-4",
+          "overlook-north-rail-4-0",
+          "overlook-north-rail-4-1",
           "overlook-north-grade-5",
+          "overlook-north-rail-5-0",
+          "overlook-north-rail-5-1",
           "overlook-north-grade-6",
+          "overlook-north-rail-6-0",
+          "overlook-north-rail-6-1",
           "overlook-north-grade-7",
+          "overlook-north-rail-7-0",
+          "overlook-north-rail-7-1",
           "overlook-north-grade-8",
+          "overlook-north-rail-8-0",
+          "overlook-north-rail-8-1",
           "overlook-north-grade-9",
+          "overlook-north-rail-9-0",
+          "overlook-north-rail-9-1",
           "overlook-north-grade-10",
+          "overlook-north-rail-10-0",
+          "overlook-north-rail-10-1",
           "overlook-north-grade-11",
+          "overlook-north-rail-11-0",
+          "overlook-north-rail-11-1",
           "overlook-north-grade-12",
+          "overlook-north-rail-12-0",
+          "overlook-north-rail-12-1",
           "overlook-north-grade-13",
+          "overlook-north-rail-13-0",
+          "overlook-north-rail-13-1",
           "overlook-north-turnout",
           "overlook-crest",
           "overlook-turnout",

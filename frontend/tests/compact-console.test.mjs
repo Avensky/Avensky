@@ -442,7 +442,12 @@ test("compact cockpit, GPS and inspection preserve authoritative state", async (
         );
         const gate = document.querySelector(".shift-gate"),
           knob = by("Drag gear stick");
-        gate.getBoundingClientRect = () => ({ width: 100, height: 100 });
+        const unexpectedLayoutRead = () => assert.fail("Confirming a gear forced layout on the shifter gate");
+        gate.getBoundingClientRect = unexpectedLayoutRead;
+        Object.defineProperties(gate, {
+          clientWidth: { get: unexpectedLayoutRead },
+          clientHeight: { get: unexpectedLayoutRead },
+        });
         let frames;
         knob.animate = (keyframes, options) => {
           frames = keyframes;
@@ -461,8 +466,10 @@ test("compact cockpit, GPS and inspection preserve authoritative state", async (
           ),
         );
         assert.equal(frames.length, 4);
-        assert.match(frames[1].transform, /50px, 26px/);
-        assert.match(frames[2].transform, /0px, 26px/);
+        assert.match(frames[0].transform, /50cqw, 53cqh/);
+        assert.match(frames[1].transform, /50cqw, 26cqh/);
+        assert.match(frames[2].transform, /0cqw, 26cqh/);
+        assert.match(frames[3].transform, /0cqw, 0cqh/);
         assert.equal(knob.style.left, "36%");
         assert.equal(input.getState().input.cockpit_mask, before);
       },

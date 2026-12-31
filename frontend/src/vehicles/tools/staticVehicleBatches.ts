@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, Float32BufferAttribute, Material, Mesh,
+  BufferAttribute, BufferGeometry, Float32BufferAttribute, FloatType, Material, Mesh,
   MeshPhysicalMaterial, MeshStandardMaterial, Object3D, PropertyBinding, StaticDrawUsage,
   type AnimationClip, type InterleavedBufferAttribute,
 } from "three";
@@ -15,6 +15,7 @@ type BatchOptions = {
 type GeometryEntry = { geometry: BufferGeometry; users: number };
 type StaticMesh = Mesh<BufferGeometry, MeshStandardMaterial>;
 const geometries = new Map<string, GeometryEntry>();
+const batchSources = new WeakMap<Mesh, { geometry: BufferGeometry; sources: readonly StaticMesh[] }>();
 const bufferIds = new WeakMap<object, number>();
 let nextBufferId = 1;
 function bufferId(buffer: object | null) {
@@ -76,8 +77,10 @@ function attributeLayout(geometry: BufferGeometry) {
     // Positions/directions become floats before applying a transform, so a
     // quantized normal or position is not rounded back into its source format.
     const transformed = name === "position" || name === "normal" || name === "tangent";
+    // Interleaved directions and positions become standalone float attributes in transformedGeometry.
+    const gpuType = "gpuType" in attribute ? attribute.gpuType : transformed ? FloatType : null;
     layout.push([name, attribute.itemSize, transformed ? "Float32Array" : attribute.array.constructor.name,
-      transformed ? false : attribute.normalized, "gpuType" in attribute ? attribute.gpuType : null]);
+      transformed ? false : attribute.normalized, gpuType]);
   }
   return JSON.stringify(layout);
 }
@@ -281,6 +284,7 @@ export function batchStaticVehicleMeshes(root: Object3D, options: BatchOptions =
     // This provenance is separate from geometry groups: it does not multiply
     // draws, and keeps authored part identities available to diagnostics.
     batch.userData.staticVehicleParts = sources.map(source => ({ name: source.name, uuid: source.uuid, ...source.userData }));
+    batchSources.set(batch, { geometry: owned.geometry, sources });
     for (const source of sources) parent.remove(source);
     parent.add(batch);
     stats.sourceMeshes += sources.length; stats.batches++; stats.savedDrawRanges += sources.length - 1;
@@ -290,6 +294,7 @@ export function batchStaticVehicleMeshes(root: Object3D, options: BatchOptions =
       stats.geometryBytes += attribute.array.buffer.byteLength;
     }
     releases.push(() => {
+      batchSources.delete(batch);
       batch.removeFromParent();
       for (const source of sources) parent.add(source);
       owned.release();
@@ -304,5 +309,57 @@ export function batchStaticVehicleMeshes(root: Object3D, options: BatchOptions =
       const indices = new Map(order.map((child, index) => [child, index]));
       parent.children.sort((a, b) => (indices.get(a) ?? Infinity) - (indices.get(b) ?? Infinity));
     }
+  } };
+}
+
+/** Static merges concatenate vertex buffers in source order. Paint can
+ * address those ranges without splitting the batch or copying geometry. */
+export function staticVehicleBatchSources(batch: Mesh) {
+  const entry = batchSources.get(batch);
+  if (!entry) return;
+  // A vinyl print wraps the same source buffers with one UV attribute.
+  // Articulated subsets replace the index and deliberately fail this check.
+  if (entry.geometry === batch.geometry || (entry.geometry.index === batch.geometry.index &&
+      entry.geometry.attributes.position === batch.geometry.attributes.position)) return entry.sources;
+}
+
+/** Temporarily articulate an assembly without permanently excluding its parts
+ * from static batching. One owner per batch. Keep the instance's live finish. */
+export function separateVehicleParts(batch: Mesh, select: (name: string) => boolean) {
+  const entry = batchSources.get(batch);
+  if (!entry || entry.geometry !== batch.geometry || !entry.geometry.index) return;
+  const { geometry: original, sources } = entry;
+  const selected = sources.filter(source => select(source.name));
+  if (!selected.length) return;
+  const length = (source: Mesh) => source.geometry.index?.count ?? source.geometry.attributes.position.count;
+  const index = entry.geometry.index.array;
+  const removed = selected.reduce((n, part) => n + length(part), 0);
+  if (sources.reduce((n, part) => n + length(part), 0) !== index.length) return;
+  // Merging concatenates the source index ranges. Borrow all the static vertex
+  // buffers and only copy the surviving ranges, never re-transform the shell.
+  const subset = new BufferGeometry();
+  const retained = index.slice(0, index.length - removed);
+  let read = 0, write = 0;
+  for (const source of sources) {
+    const count = length(source);
+    if (!selected.includes(source)) {
+      retained.set(index.subarray(read, read + count), write);
+      write += count;
+    }
+    read += count;
+  }
+  subset.attributes = original.attributes;
+  subset.boundingSphere = original.boundingSphere;
+  subset.setIndex(new BufferAttribute(retained, 1));
+  batch.geometry = subset;
+  const parts = selected.map(source => {
+    const copy: Mesh = source.clone(false);
+    copy.material = batch.material;
+    return copy;
+  });
+  return { parts, dispose() {
+    if (batch.geometry === subset) batch.geometry = original;
+    subset.attributes = {}; // Do not free the shared body buffers.
+    subset.dispose();
   } };
 }

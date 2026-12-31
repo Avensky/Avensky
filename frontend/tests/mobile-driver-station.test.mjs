@@ -391,6 +391,15 @@ test("mobile HUD groups, assisted shifter and enlarged resource dials", async (t
         assert.deepEqual(prefs.getState().hudGroups, DEFAULT_HUD_GROUPS);
         const before = input.getState().input.cockpit_mask;
         await act(async () => tab("Drivetrain").click());
+        const tip = () => document.querySelector("[data-driving-tip]");
+        assert.match(tip().textContent, /10–25°/);
+        for (const name of ["E-brake tap", "Lift-off", "Flick", "Trail braking", "Power oversteer", "Slipstream", "Clean pass", "Clean drift"]) {
+          await act(async () => row("driving-tips").click());
+          assert.equal(tip().dataset.drivingTip, name);
+          if (name === "Slipstream") assert.match(tip().textContent, /25 points/);
+          if (name === "Clean pass") assert.match(tip().textContent, /100 more points/);
+        }
+        assert.equal(input.getState().input.cockpit_mask, before);
         await act(async () => row("shift-layout").click());
         assert.equal(prefs.getState().shiftLayout, "automatic");
         assert.equal(
@@ -573,7 +582,7 @@ test("mobile HUD groups, assisted shifter and enlarged resource dials", async (t
       },
     );
     await t.test(
-      "hiding every telemetry group stops the shared display and clock timers",
+      "only the climate strip starts the HUD clock and hiding telemetry stops both timers",
       async () => {
         await act(async () => root.render(null));
         const interval = window.setInterval,
@@ -599,10 +608,13 @@ test("mobile HUD groups, assisted shifter and enlarged resource dials", async (t
             [...timers.values()].filter((timer) => timer.ms === 50).length,
             1,
           );
-          assert.equal(
-            [...timers.values()].filter((timer) => timer.ms === 30000).length,
-            1,
-          );
+          const clockTimers = () =>
+            [...timers.values()].filter((timer) => timer.ms === 30000).length;
+          assert.equal(clockTimers(), 0);
+          assert.equal(document.querySelector(".cabin-clock"), null);
+          await act(async () => prefs.getState().setHudGroup("climate", true));
+          assert.equal(document.querySelectorAll(".cabin-clock").length, 1);
+          assert.equal(clockTimers(), 1);
           await act(async () =>
             prefs.getState().update({
               hudGroups: Object.fromEntries(

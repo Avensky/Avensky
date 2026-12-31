@@ -4,7 +4,7 @@ const groupSize = 16, capacity = 1024, margin = .05;
 
 // Project the three half-axes of a unit box. Column 0 includes the vertical
 // rise of a sloping rail. Destroyed slots can have all three axes collapsed.
-function outside(frustum: Frustum, m: Float32Array, slot: number) {
+export function boxOutsideFrustum(frustum: Frustum, m: Float32Array, slot: number) {
   const i = slot * 16;
   for (const { normal: { x, y, z }, constant } of frustum.planes) {
     const center = x * m[i+12] + y * m[i+13] + z * m[i+14] + constant;
@@ -33,7 +33,7 @@ function updateBounds(groups: Box3[], m: Float32Array, count: number) {
   }
 }
 
-function copySlots(source: InstancedBufferAttribute, target: InstancedBufferAttribute, slots: Uint16Array, count: number) {
+export function copyBoxSlots(source: InstancedBufferAttribute, target: InstancedBufferAttribute, slots: Uint16Array, count: number) {
   const size = source.itemSize;
   for (let i = 0; i < count; i++) {
     const from = slots[i] * size;
@@ -54,7 +54,7 @@ function trim(mesh: InstancedMesh, end: number) {
 function trimTail(mesh: InstancedMesh, frustum: Frustum, m: Float32Array) {
   const limit = Math.max(0, mesh.count - 2048);
   let end = mesh.count;
-  while (end > limit && outside(frustum, m, end - 1)) end--;
+  while (end > limit && boxOutsideFrustum(frustum, m, end - 1)) end--;
   return trim(mesh, end);
 }
 
@@ -89,7 +89,7 @@ export function createRearBoxDraw(mesh: InstancedMesh) {
       if (!frustum.intersectsBox(groups[first / groupSize])) continue;
       const end = Math.min(first + groupSize, count);
       for (let i = first; i < end; i++) {
-        if (outside(frustum, m, i)) continue;
+        if (boxOutsideFrustum(frustum, m, i)) continue;
         if (visible === capacity) {
           // Never truncate a dense view. The scratch list is now incomplete.
           cached = -1;
@@ -107,8 +107,8 @@ export function createRearBoxDraw(mesh: InstancedMesh) {
       proxy.instanceColor = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(DynamicDrawUsage);
     }
     if (changed || cached !== visible || colors !== instanceColor || colorVersion !== instanceColor.version) {
-      copySlots(instanceMatrix, proxy.instanceMatrix, slots, visible);
-      copySlots(instanceColor, proxy.instanceColor!, slots, visible);
+      copyBoxSlots(instanceMatrix, proxy.instanceMatrix, slots, visible);
+      copyBoxSlots(instanceColor, proxy.instanceColor!, slots, visible);
       cached = visible;
       colors = instanceColor;
       colorVersion = colors.version;

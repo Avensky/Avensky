@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { root } from "./staging-release.mjs";
+import { requireLocalCloudOnlyFleet } from "./hydrate-fleet-assets.mjs";
 
 const syncScripts = [
   "scripts/sync-vehicle-asset-catalog.mjs",
@@ -27,7 +28,10 @@ export function prepareBuild(mode = "local") {
     return;
   }
   for (const script of colliderScripts) run(script, "--check");
-  if (mode !== "colliders") for (const script of generatedScripts) run(script);
+  if (mode !== "colliders") {
+    requireLocalCloudOnlyFleet(undefined, undefined, mode);
+    for (const script of generatedScripts) run(script);
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -31,9 +31,10 @@ that collapse. Source topology and UVs remain unchanged. The supplied DirectX
 normal maps are converted to the glTF positive-Y convention by inverting green.
 Original 4K material maps stay private and unchanged.
 
-Both exporters produce a coherent outfit with the matching cut skin. Removing
-individual coat, shirt or trouser meshes from these assemblies is not an
-approved mixing operation. Their visible pieces remain individually tintable.
+Both exporters produce a complete outfit with matching cut skin. The complete
+preset uses that authored assembly. The per-piece catalog below handles
+individual garment removal by restoring the corresponding body coverage and
+substituting full shirt sleeves when the coat comes off.
 
 ## Reproduce the private exports
 
@@ -143,3 +144,158 @@ only after those successful readbacks. The two upload PRs supply assets; the
 subsequent runtime PR activates their player-facing outfits and catalog URLs.
 Future changes must repeat the full readback procedure in
 `scripts/assets/README.md`; a catalog row or ticket alone is not a receipt.
+
+## Per-piece wardrobe and alpha fit review
+
+The layered catalog contains 93 entries in 12 slots. Four entries use the
+fitted clothes already embedded in Rook, 34 address individual components in
+the seven Dorian outfits and the leather-jacket outfit, and 55 come from Edition
+03 of the private medieval collection. A component keeps its source outfit ID
+as part of its identity, including jeans and shoes shared in appearance across
+several looks. Glasses and the shop bag use their existing accessory controls.
+
+Rook starts in Dorian 06 with the original collared shirt, tie, jeans
+and shoes. A previously equipped outfit remains a complete preset until
+the player edits a layer. That first edit materializes its effective slots and
+dyes. Each subsequent edit stages a new draft. Equip commits a full slot
+snapshot, including deliberately empty slots. Discard restores the equipped
+snapshot. Dye colors are keyed by item and authored material channel and
+survive unequipping. Removing a support releases dependent pieces such as a
+pouch attached to a belt. Selecting a fitted accessory can preview its matching
+support. Choosing a complete original outfit restores that preset.
+
+The runtime checks donor meshes and native binds before replacing the visible
+look. Each actor keeps its own skeleton, garment materials and coverage. The
+complete native body supplies skin when garments come off. When a coat is
+removed, open shirts use the full shirt from 07, buttoned shirts use 06, and
+turtlenecks use 02. Hood trials use the included tucked hairstyle. Old complete
+presets use the matched cuts. The original harness meshes stay in the donor
+assets for individual selection. Complete outfits 02, 06 and 07 leave them off.
+
+### Everyday and Archive
+
+Rook's default Everyday collection contains the seven Dorian presets and
+the fitted leather jacket set. The separate pieces include one long coat,
+one short coat, the leather jacket, three full-sleeve shirt styles, jeans,
+shoes and a tie. The two medieval choices are the folded-hood jacket
+(`jacket-01`) and Split coat (`gambeson-02`). Find both under **Coats & vests**.
+They still occupy the top slot in saves. **No coat or vest** removes
+either one. **No shirt or tunic** leaves them in place. **Shirts & tunics**
+and **Coats & vests** open their galleries directly. **Bottoms & shoes**
+groups trousers, kilts, waist pieces and shoes. **Outfits** contains complete
+and saved outfits. Existing custom lists stay intact.
+If Split coat is missing, open Archive and choose **Keep in Everyday**.
+Its first individual trial starts with black cloth (#101015). Trim and metal
+keep their authored colors. An empty saved palette records a deliberate
+return to Original. Existing equipped looks and Outfit 07 (Split-front coat)
+keep their colors.
+
+Archive holds the other 53 medieval pieces, all seven medieval sets,
+harnesses, extra donor copies and earlier fitted basics. For each new
+import, check the silhouette against the existing pieces and verify coverage
+in motion before adding its ID to the default list in `rookArchive.ts`.
+The collection records style preferences. Physical fit still needs separate
+review, especially for seated coat hems and underarms.
+
+Open a category and select Archive to try an item. **Keep in Everyday**
+and **Move to Archive** affect only this device, profile and character
+slot. Each card has its own preference. Keeping an outfit does not promote
+all its components. The currently worn or previewed piece stays accessible
+with an Archived label until removed or replaced. Equip and Discard still
+control the look independently. The full catalog resolves old saves, dyes,
+required supports and individual removal. Storage errors leave the catalog
+usable and temporary changes last until the tab closes.
+
+### Matching shirts and long coats
+
+Pick a Dorian long coat (01, 03 or 05) and any Dorian shirt in either
+order. The shirt style determines which original outfit supplies both the
+coat and the cut shirt with cuffs. The three coats share the same geometry
+and skin weights. Removing the coat brings back the full sleeves. Keep
+the picked IDs and dye keys in saves, even when a different outfit supplies
+the visible meshes. The portrait and garage use the same mapping.
+
+| Shirt style | Shirt IDs | Matched outfit | Full sleeves |
+| --- | --- | --- | --- |
+| Open | 01, 07 | 01 | 07 |
+| Collared, with optional tie | 03, 04, 06 | 03 | 06 |
+| Turtleneck | 02, 05 | 05 | 02 |
+
+For other individual torso choices, the last pick replaces the previous
+piece. This includes the fitted base shirt, short coat, leather jacket,
+medieval garments and harnesses. A missing matched outfit also falls back
+to one piece. A tie needs a compatible shirt. Choosing a tie can preview
+its matching shirt. Replacing a support releases dependent items such as
+pouches on displaced belts. Review changes before Equip. Discard restores
+the prior look.
+
+Full outfits retain their matched coat and shirt or vest and tunic. Open the
+individual garment and choose **Wear without shirt** or **Wear without
+outerwear** to separate them. For Vests 04 and 05, `presetTop` identifies the
+only shirt allowed with that vest. Both vest-only and paired saves are valid.
+Older mixed saves have no selection order. The preview keeps outerwear ahead
+of an unrelated shirt and either garment ahead of a harness. Viewing a save
+leaves the stored choices and dye channels intact.
+
+On an open native coat, the shirt region hides arm skin beneath the sleeves
+using the arm joint weights. The chest and hands stay exposed. Body cuts
+compare the two skins in the rest pose so an export with its ground lift
+baked into the vertices can match one with the lift in its bind transforms.
+
+Private previews on Rook used the original meshes with reduced textures.
+All three shirt styles showed the expected cuffs and full sleeves after coat
+removal. Trousers still crossed the hem during a stride and in the seated
+steering pose. The source hem depends on dedicated coat bones. A trial
+that moved the front panels with the legs reduced walking intersections
+but increased seated intersections. Keep it out of the runtime.
+
+For future imports, check both the full sleeve and the coat cut, then test
+the hem independently of the torso. The local geometry check sampled idle,
+walk, run, a seated pose, steering and both BRZ transitions. Crouching was
+a synthetic stress test. Triangle contacts can include hidden seams. Review
+the exact released meshes and textures through complete animations with
+the vehicle visible before approving a refit.
+
+### Local asset setup
+
+Install the existing Rook actor and original outfit donors using the paths in
+the registered Rook catalogs. To add the medieval fits to a private local
+checkout, run the following before starting the development server.
+
+```sh
+python3 scripts/characters/rook/install_medieval_layers.py /private/Rook-Medieval-Wardrobe-v3.zip
+```
+
+The installer verifies the size and SHA-256 of all 55 pieces and the tucked hair
+before replacing local files. Its outputs are ignored by Git. The shared staging release reads these assets
+from private storage through the registered medieval export manifest.
+
+### Local evidence
+
+- The exact native Rook actor, seven Dorian assemblies, leather jacket, and
+  the jacket's mobile derivative match their registered binary digests.
+- All 55 medieval pieces bound and accepted dyes on Rook. Six hoods selected
+  tucked hair. Removing all clothing restored the native skin partitions.
+- Outfit 06 and Outfit 07 displayed finite geometry over 31 sampled poses
+  each. Both show trousers through the upper-thigh cloth when boarding and
+  sitting in the BRZ. Keep these two in on-foot NPC review until corrected.
+  The short buckle and toggle gambesons are additional side-character candidates.
+- Account and named-outfit tests round-tripped all 12 slots, removal and dyes.
+  A source-safe catalog test tried, recolored, removed and restored each of
+  the 93 entries from the original starter. Broad movement approval, physical
+  phone performance and signed-in visual review of the new layered catalog remain open.
+
+
+### Medieval staging delivery
+
+The private sender used the ticket from [run 48027464785](https://github.com/Avensky/Avensky/actions/runs/48027464785)
+at catalog commit `ccd3932b26cf04c7560161a25aabb09e0bafee99`. On 2026-12-08 it
+downloaded and checked both storage copies of each of the 55 garments and
+the tucked hairstyle. All 112 byte counts and SHA-256 digests matched.
+The 56 distinct models total 75,758,668 bytes. The registered
+`rook-medieval-exports.json` contains their exact game paths, sizes and digests.
+
+The release request in `scripts/assets/rook-medieval-readback-request.json`
+identifies this batch for independent remote verification. The two medieval
+sets remain under review for driving because of the seated thigh clipping
+documented above.

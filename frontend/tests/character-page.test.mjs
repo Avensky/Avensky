@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
 import { act, createElement as h } from 'react';
-import { AnimationMixer, LoopOnce, Object3D, Vector3 } from 'three';
+import { AnimationMixer, LoopOnce, Object3D, SkinnedMesh, Vector3 } from 'three';
 
 function characterTestDom() {
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
@@ -346,7 +346,9 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await playEmote('.character-emotes .character-emote-row:last-child [data-emote-id]');
     assert.equal(preview.getState().emote.id, '050');
     await chooseEmoteGroup('Expressions');
-    assert.equal(document.querySelectorAll('.character-emotes [data-emote-id]').length, 10);
+    assert.equal(document.querySelectorAll('.character-emotes [data-emote-id]').length, 16);
+    await playEmote('[data-emote-id="202"]');
+    assert.equal(preview.getState().emote.id, '202');
     await playEmote('.character-emotes .character-emote-row:first-child [data-emote-id]');
     assert.equal(preview.getState().emote.id, '051');
     await chooseEmoteGroup('Roadside');
@@ -588,9 +590,11 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await click('#character-editor-tab-body');
     const bodyCards = [...document.querySelectorAll('.wardrobe-body-category[data-body-section]')];
     assert.deepEqual(bodyCards.map(card => card.getAttribute('aria-label')),
-      ['Hairstyle', 'Hair color', 'Eyebrow color', 'Eyes', 'Tattoos', 'Skin tone', 'Makeup']);
+      ['Hairstyle', 'Hair color', 'Eyebrows', 'Eyebrow color', 'Eyes', 'Tattoos', 'Skin tone', 'Makeup']);
     const previews = bodyCards.map(card => card.querySelector('[data-body-preview="' + card.dataset.bodySection + '"]'));
-    const illustrated = previews.filter(picture => picture.dataset.bodyPreview !== 'eyes');
+    assert.ok(previews.find(picture => picture.dataset.bodyPreview === 'browStyle').querySelector('path[d]'),
+      'the eyebrow tile draws the selected silhouette');
+    const illustrated = previews.filter(picture => !['eyes', 'browStyle'].includes(picture.dataset.bodyPreview));
     assert.ok(illustrated.every(picture => picture?.querySelector('image')?.getAttribute('href')));
     assert.equal(previews.find(picture => picture.dataset.bodyPreview === 'eyes').dataset.nativeEye, 'original',
       'the Eyes overview uses the character’s native iris detail');
@@ -607,6 +611,8 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.ok(find('[data-eye-texture=dorian-eye-17] img').getAttribute('src').endsWith('dorian-eye-17.v1.webp'));
     t.mock.timers.enable({ apis: ['setTimeout'] });
     await body.pick('eyes', 'dorian-eye-12');
+    await body.pick('browStyle', 'lifted');
+    await body.pick('browStyle', 'thickness-up');
     await body.pick('brows', 'copper');
     await body.pick('skin', 'deep');
     await body.pick('hair', 'espresso', true);
@@ -744,6 +750,8 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.equal(requests.length, 2, 'equip also sends pending changes in a single write');
     assert.equal(requests[1].character.appearance.eye_type, 'dorian-eye-12');
     assert.equal(requests[1].character.appearance.eye_color, 'original');
+    assert.equal(requests[1].character.appearance.brow_style, 'lifted');
+    assert.deepEqual(requests[1].character.appearance.brow_adjustments, { thickness: .1, height: 0, spacing: 0, curvature: 0 });
     assert.equal(requests[1].character.appearance.brow_color, 'copper');
     assert.equal(requests[1].character.appearance.skin, 'deep');
     assert.equal(requests[1].character.appearance.hair_color, 'espresso');
@@ -797,7 +805,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.match(find('[data-open-character]').textContent, /Your character/);
     await click('[data-hero=camaro]');
     assert.equal(title(), 'GARAGE');
-    assert.equal(headerPortrait().dataset.cacheOnly, 'false', 'the full garage can prepare a custom vehicle portrait');
+    assert.equal(headerPortrait(), null, 'the full garage leaves the header clear');
     assert.equal(alpha.getState().previewHero, 'camaro');
     assert.equal(loadouts.getState().defaultHero, 'brz');
     const garageCamera = () => find('[aria-label="Garage camera and drive preview"] [data-camera-choice][aria-pressed="true"]').getAttribute('aria-label');
@@ -932,7 +940,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.equal(document.activeElement.dataset.bodySection, 'hair');
     await body.open('makeup');
     assert.deepEqual([...document.querySelectorAll('[data-creator-channel]')].map(node => node.getAttribute('aria-label')),
-      ['Lipstick', 'Eyeshadow', 'Eyeliner']);
+      ['Lipstick', 'Eyeshadow', 'Eyeliner', 'Blush']);
     const beforeBrowsing = drafts.at(-1);
     await click('[data-creator-channel=eyeliner]');
     assert(find('[data-color-field=eyeliner]'));
@@ -946,6 +954,13 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.equal(preview.getState().camera, 'Makeup');
     await move('back');
     assert.equal(document.activeElement.dataset.creatorChannel, 'eyeliner');
+    await click('[data-creator-channel=blush]');
+    assert.equal(find('[data-creator-option=none]').getAttribute('aria-pressed'), 'true');
+    await click('[data-creator-option=apricot]');
+    assert.equal(drafts.at(-1).appearance.blush, 'apricot');
+    assert.equal(drafts.at(-1).appearance.eyeliner, 'cat-eye');
+    await move('back');
+    assert.equal(document.activeElement.dataset.creatorChannel, 'blush');
     await move('back');
     assert.equal(document.activeElement.dataset.bodySection, 'makeup');
     await body.pick('hairstyle', 'Space_Buns');
@@ -1012,7 +1027,9 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert(customization.querySelector('[data-customize-vehicle] .hero-portrait-art'));
     await click('[data-customize-vehicle]');
     assert(find('.vehicle-studio'));
-    assert(find('[data-customize-vehicle][aria-current="page"]'));
+    assert.equal(find('.menu-frame-header .menu-header-actions'),null);
+    await click('.menu-frame-header [data-header-back]');
+    assert(find('[data-vehicle-picker]'));
 
     await click('[data-open-character]');
     await click('#character-editor-tab-body');
@@ -1371,6 +1388,74 @@ test('Wardrobe gives touch the footer space and restores hints for the active ke
   }
 });
 
+test('Rims and Tires share one draft, retain split axles and limit choices by vehicle', async () => {
+  const {close} = characterTestDom();
+  let vite, root;
+  try {
+    vite = await createServer({server:{middlewareMode:true,hmr:false,ws:false,watch:null},appType:'custom',logLevel:'error'});
+    const load = path => vite.ssrLoadModule('/src/' + path);
+    const {WheelAppearance} = await load('game/heroes/WheelAppearance.tsx');
+    const {FACTORY_APPEARANCE, heroAppearanceForSave} = await load('vehicles/cosmetics/heroLoadouts.ts');
+    const {createRoot} = await import('react-dom/client');
+    root = createRoot(document.getElementById('root'));
+    const original = {...FACTORY_APPEARANCE, body:'#abcdef', rimStyle:'wire', rimColor:'#efb748'};
+    let current = original;
+    const show = (section, vehicle='sierra', canSave=true) => act(async () => {
+      root.render(h(WheelAppearance, {key:vehicle+section, section, vehicle, current, canSave,
+        preview:patch => { current = {...current, ...patch}; }}));
+    });
+    const get = selector => document.querySelector(selector);
+    const tap = selector => act(async () => {
+      const element = get(selector);
+      assert.ok(element, selector);
+      for (const type of ['pointerdown', 'pointerup', 'click']) {
+        element.dispatchEvent(new window.PointerEvent(type, {bubbles:true,cancelable:true,pointerType:'touch',button:0}));
+      }
+    });
+    await show('tires');
+    assert.equal(get('select option:last-child').value, '120');
+    await tap('[data-wheel-axle="front"]');
+    assert.equal(get('select option:last-child').value, '125');
+    assert.equal(current, original, 'opening or switching axles cannot create a custom set');
+    await tap('[data-wheel-option="snow"]');
+    assert.equal(current.wheels.front.tread, 'snow');
+    assert.equal(current.wheels.rear.tread, 'donor');
+    assert.equal(current.wheels.rear.face, original.rimColor);
+    await show('tires');
+    await tap('[data-wheel-axle="both"]');
+    assert.equal(get('[data-wheel-part="tread"][aria-pressed=true]'), null);
+    await tap('[data-wheel-option="white"]');
+    await show('rims');
+    await tap('[data-wheel-axle="rear"]');
+    await tap('[data-wheel-option="ae86"]');
+    await show('rims');
+    await tap('[aria-label="Face: Cyan"]');
+    const {front, rear} = heroAppearanceForSave(current, 'sierra').wheels;
+    assert.deepEqual([front.tread, rear.tread], ['snow','donor']);
+    assert.deepEqual([front.wall, rear.wall], ['white','white']);
+    assert.deepEqual([front.rim, rear.rim], ['wire','ae86']);
+    assert.deepEqual([front.face, rear.face], ['#efb748','#19ceec']);
+    assert.equal(current.body, original.body);
+    const prior = current;
+    await show('rims','sierra',false);
+    await tap('[data-wheel-option="steel"]');
+    assert.equal(current, prior);
+    current = original;
+    await show('rims','enforcer');
+    assert.equal(get('select option:first-child').value, '95');
+    assert.equal(get('select option:last-child').value, '120');
+    await show('rims','supra-1998');
+    assert.ok(get('[data-rim-style="wire"]'));
+    assert.equal(get('[data-wheel-axle]'), null);
+    await show('tires','supra-1998');
+    assert.equal(get('#root').children.length, 0);
+  } finally {
+    if (root) await act(async () => root.unmount());
+    await vite?.close();
+    close();
+  }
+});
+
 test('spatial garage stations open the wardrobe and vehicle chooser, inspect their options and return', async t => {
   const {close} = characterTestDom();
   let vite, root;
@@ -1385,6 +1470,11 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
     const {usePreferencesStore: prefs} = await load('store/preferences/preferencesStore.ts');
     const {useCharacterPreviewStore: preview} = await load('game/characters/characterPreviewStore.ts');
     const {routeMenuAction} = await load('controls/inputRouting.ts');
+    const client = await load("net/socialClient.ts");
+    client.setSocialConnection({readyState:1, send:body => {
+      const request = JSON.parse(body);
+      queueMicrotask(() => client.receiveSocialResult({request_id:request.request_id, ok:true, data:{}}));
+    }});
     social.setState({view:{profile:{id:'driver',active_character_id:'ava',name:'ava',progression:{character:DEFAULT_CHARACTER,default_hero:'brz'}}}});
     loadouts.getState().adopt('driver','brz');
     const {createRoot} = await import('react-dom/client');
@@ -1408,16 +1498,15 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
       const tabs = [...document.querySelectorAll('.menu-frame-header [data-controller-tab-only] [role=tab], .hero-workshop > [data-controller-tab-only] [role=tab]')];
       const originalTab = tabs.find(tab => tab.getAttribute('aria-selected') === 'true');
       const backButton = document.querySelector('.menu-frame-header [data-header-back]');
-      const rightActions = document.querySelectorAll('.menu-frame-header [data-selection-action]:not(:disabled)');
       assert.equal(document.activeElement, originalTab);
       await act(async () => tabs[0].click());
       await key('KeyQ');
       assert.equal(document.activeElement, backButton, 'Q focuses Back without leaving');
       await controller('previous_tab');
+      assert.equal(document.querySelector('.menu-frame-header .menu-header-actions'), null);
+      assert.equal(document.activeElement, tabs.at(-1), 'LB from Back wraps to the last section');
+      assert.equal(tabs.at(-1).getAttribute('aria-selected'), 'true');
       if (entry === 'wardrobe') {
-        assert.equal(document.querySelector('.menu-frame-header .menu-header-actions'), null);
-        assert.equal(document.activeElement, tabs.at(-1), 'LB from Back wraps to the last Wardrobe section');
-        assert.equal(tabs.at(-1).getAttribute('aria-selected'), 'true');
         assert.deepEqual(tabs.map(tab => tab.textContent.trim()), ['Apparel', 'Body', 'Emotes', 'Poses', 'Accessories', 'Settings']);
         assert.ok(document.querySelector('[aria-label="Hand spacing"]'), 'the final Wardrobe tab contains its shared fit settings');
         await controller('previous_tab');
@@ -1431,10 +1520,6 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         await controller('back');
         assert.equal(document.activeElement.dataset.category, 'props');
         await act(async () => tabs.at(-1).click());
-      } else {
-        assert.equal(rightActions.length, 2, 'Vehicle keeps both customization shortcuts');
-        assert.equal(document.activeElement, rightActions[rightActions.length - 1], 'LB wraps to the outermost right action');
-        assert.equal(tabs[0].getAttribute('aria-selected'), 'true', 'focusing a header action preserves the current section');
       }
       await key('KeyE');
       assert.equal(document.activeElement, backButton);
@@ -1446,11 +1531,23 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
       const contentStart = document.activeElement;
       assert.ok(contentStart.closest('.hero-workshop-body, .hero-workshop-actions'), 'WASD enters the options');
       await key('KeyW');
-      assert.equal(document.activeElement, contentStart, 'up at the first content row stays in the body');
+      if (entry === 'vehicle') {
+        assert.ok(contentStart.matches('[data-grid-item][aria-pressed=true]'), 'enter on the selected vehicle');
+        assert.ok(document.activeElement.closest('[data-vehicle-zone=tools]'), 'up reaches catalog tools');
+        await key('KeyS');
+        assert.ok(document.activeElement === contentStart, 'down returns to the selected vehicle');
+      } else {
+        assert.ok(document.activeElement === contentStart, 'up at the first content row stays in the body');
+      }
       if (entry === 'wardrobe') {
         const bodyTiles = [...document.querySelectorAll('[data-body-section]')];
         assert.deepEqual(bodyTiles.map(tile => tile.getAttribute('aria-label')),
-          ['Hairstyle', 'Hair color', 'Eyebrow color', 'Eyes', 'Tattoos', 'Skin tone', 'Makeup']);
+          ['Hairstyle', 'Hair color', 'Eyebrows', 'Eyebrow color', 'Eyes', 'Tattoos', 'Skin tone', 'Makeup']);
+        await act(async () => document.querySelector('[data-body-section="browStyle"]').click());
+        assert.equal(preview.getState().camera, 'Eyes');
+        assert.equal(document.querySelectorAll('.creator-brow-grid [data-creator-option]').length, 9);
+        await controller('back');
+        assert.equal(document.activeElement.dataset.bodySection, 'browStyle');
         const hairColor = document.querySelector('[data-body-section="hair"]');
         await act(async () => hairColor.click());
         assert.equal(preview.getState().camera, 'Hair');
@@ -1546,17 +1643,73 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         assert.equal(chosen(), 'camaro');
         assert.equal(loadouts.getState().defaultHero, 'brz', 'previewing a portrait preserves the equipped main');
         assert.equal(document.querySelector('.vehicle-studio'), null);
-        await act(async () => [...document.querySelectorAll('.hero-workshop-actions [type=button]')].find(item => item.textContent.includes('Customize')).click());
-        assert.equal(document.getElementById('vehicle-appearance-tab-paint').getAttribute('aria-selected'), 'true');
+        const customize = document.querySelector('.hero-workshop-actions [data-vehicle-customize]');
+        assert.equal(customize.lastChild.textContent, 'Customize');
+        await act(async () => customize.click());
+        assert.ok(document.querySelector('.look-grid'));
+        const press = selector => act(async () => document.querySelector(selector).click());
+        const wheelAction = text => act(async () =>
+          [...document.querySelectorAll('.look-options [role=button]')].find(button => button.textContent === text).click());
+        const apply = () => press('.look-commit [role=button]:last-child');
+        const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 380)); });
+        assert.equal(document.querySelector('[aria-label="Wheels & tires"]'), null);
+        const beforePaint = loadouts.getState().draft.appearance;
+        await press('[data-look="rims"]');
+        await wheelAction('Custom wheels');
+        const rimWidth = document.querySelector('select[aria-label="Rim width"]');
+        rimWidth.focus();
+        await controller('right');
+        assert.equal(rimWidth.value, '105');
+        assert.equal(loadouts.getState().draft.appearance.wheels.rear.tireWidth, 100);
+        assert.ok(!loadouts.getState().loadouts.camaro?.wheels, 'width preview leaves saved wheels alone');
+        await apply();
+        await settle();
+        assert.equal(loadouts.getState().loadouts.camaro.wheels.front.rimWidth, 105);
+        await press('.look-back');
+        assert.equal(document.activeElement.dataset.look, 'rims');
+        await press('[data-look="tires"]');
+        await press('[data-wheel-axle="rear"]');
+        const tireWidth = document.querySelector('select[aria-label="Tire width"]');
+        tireWidth.focus();
+        await controller('left');
+        assert.equal(tireWidth.value, '95');
+        assert.equal(loadouts.getState().draft.appearance.wheels.front.tireWidth, 100);
+        assert.equal(loadouts.getState().draft.appearance.wheels.front.rimWidth, 105);
+        await apply();
+        await settle();
+        assert.equal(loadouts.getState().loadouts.camaro.wheels.rear.tireWidth, 95);
+        await wheelAction('Remove custom wheels');
+        await apply();
+        await settle();
+        assert.equal(loadouts.getState().loadouts.camaro.wheels, null);
+        assert.deepEqual(loadouts.getState().draft.appearance, beforePaint);
+        await press('.look-back');
+        await press('[data-look="color"]');
+        await press('[data-look="stripes"]');
+        assert.equal(document.querySelector('select[aria-label="Stripe pattern"]'), null);
+        const pattern = () => document.querySelector('[data-stripe][aria-pressed="true"]').dataset.stripe;
+        assert.equal(pattern(), '0');
+        document.querySelector('[data-stripe="0"]').focus();
+        await controller('right');
+        assert.equal(document.activeElement.dataset.stripe, '1');
+        assert.equal(pattern(), '0', 'moving focus alone leaves the car unchanged');
+        await controller('activate');
+        assert.equal(pattern(), '1');
+        assert.deepEqual(loadouts.getState().draft.appearance, beforePaint, 'vinyl stays in the garage');
+        await press('.look-back');
+        assert.equal(document.activeElement.dataset.look,'stripes');
+        await press('[data-look="finish"]');
         document.querySelector('input[aria-label="Metallic reflection strength"]').focus();
         await key('KeyE');
         assert.equal(document.activeElement.id, 'vehicle-studio-tab-performance', 'Q/E leaves an option field for primary sections');
         await key('KeyQ');
         assert.equal(document.activeElement.id, 'vehicle-studio-tab-paint');
         await act(async () => routeMenuAction('next_option'));
-        assert.equal(document.getElementById('vehicle-appearance-tab-body').getAttribute('aria-selected'), 'true');
+        assert.equal(document.querySelector('.look-menu').dataset.editor,'color');
         await act(async () => routeMenuAction('previous_option'));
-        assert.equal(document.getElementById('vehicle-appearance-tab-paint').getAttribute('aria-selected'), 'true');
+        assert.equal(document.querySelector('.look-menu').dataset.editor,'lights');
+        await act(async () => routeMenuAction('back'));
+        assert.equal(document.activeElement.dataset.look,'lights');
         await act(async () => routeMenuAction('back'));
         assert.equal(chosen(), 'camaro', 'Back restores the previewed vehicle');
         assert.equal(loadouts.getState().defaultHero, 'brz');
@@ -1569,6 +1722,7 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
       assert.equal(ui.getState().screen,'main');
       await act(async () => root.render(null));
     }
+    client.setSocialConnection(null);
   } finally {
     if (root) await act(async () => root.unmount());
     await vite?.close();
@@ -1682,8 +1836,14 @@ test('all emote batches return to rest and keep planted and lifted feet distinct
     const turntable = new Object3D();
     turntable.rotation.y = 1;
     turntable.add(model.root);
+    // Facial takes can move only the eyelids, with the body completely at rest.
+    const face = new SkinnedMesh();
+    face.name = 'HEAD_FACE4';
+    face.morphTargetDictionary = {smile:0, brow:1, blink:2, blinkLeft:3, blinkRight:4};
+    face.morphTargetInfluences = [0,0,0,0,0];
+    model.root.add(face);
     const capture = () => {
-      const values = [];
+      const values = [...face.morphTargetInfluences];
       model.root.traverse(node => { if (node.isGroup) values.push(...node.position, ...node.quaternion); });
       return values;
     };
@@ -1692,7 +1852,7 @@ test('all emote batches return to rest and keep planted and lifted feet distinct
     const mixer = new AnimationMixer(model.root);
     const ids = clips.map(clip => clip.name.split(' ')[0]);
     const numbered = [...ids.filter(id => /^\d+$/.test(id)), ...COCKPIT_TAKES.filter(take => /^\d+$/.test(take.id)).map(take => take.id)].sort();
-    assert.deepEqual(numbered, Array.from({length: 200}, (_, i) => String(i + 1).padStart(3, '0')));
+    assert.deepEqual(numbered, Array.from({length: 206}, (_, i) => String(i + 1).padStart(3, '0')));
     const stanceIds = ['stance-pockets', 'stance-hand-on-hip', 'stance-crossed-ankles'];
     assert.deepEqual(AUTOMATIC_GARAGE_EMOTE_IDS, ['035', '002', '005', '009', '010', ...stanceIds]);
     assert(COCKPIT_TAKES.every(({ id }) => !ids.includes(id)));
@@ -1753,6 +1913,9 @@ test('all emote batches return to rest and keep planted and lifted feet distinct
       action.stop();
       assert(capture().every((value, i) => Math.abs(value - rest[i]) < 1e-6), clip.name);
     }
+    model.root.remove(face);
+    face.geometry.dispose();
+    face.material.dispose();
     const map = createEmoteProp('map');
     model.root.add(map.root);
     const [unfold] = buildEmoteClips(model.root, [findGaragePreviewEmote('141', false)], new Map([['map', map]]));

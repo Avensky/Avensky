@@ -32,7 +32,8 @@ export async function readInputEnvironment(page, multiprocess) {
         cssWidth: bounds.width, cssHeight: bounds.height, left: bounds.left, top: bounds.top,
         viewportWidth: innerWidth, viewportHeight: innerHeight, touchAction: getComputedStyle(element).touchAction };
     });
-    return { processes, canvas, syntheticPointerActionsEnabled };
+    return { processes, canvas, syntheticPointerActionsEnabled,
+      driverTracing: commandLine.arguments.includes('--enable-gpu-service-tracing') };
   } finally { await session.detach(); }
 }
 

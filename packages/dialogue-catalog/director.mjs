@@ -87,7 +87,8 @@ export function createDialogueDirector(catalog, options = {}) {
     return pool.at(-1);
   }
   function duration(line) {
-    return Math.min(9000, Math.max(2400, 850 + line.subtitle.trim().split(/\s+/).length * 330));
+    const readingTime = 850 + line.subtitle.trim().split(/\s+/).length * 330;
+    return Math.min(9000, Math.max(2400, line.durationMs ?? readingTime));
   }
   function display(line, now) {
     const actor = active.event.actors[line.speaker];

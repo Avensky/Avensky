@@ -7,7 +7,7 @@ export type MissionRadioNotice = {
   message: string;
   kind: "briefing" | "complete" | "update";
   raceResult?: "win" | "podium" | "finish" | "dnf";
-  source?: "ctf" | "quest" | "uri";
+  source?: "ctf" | "quest" | "uri" | "dispatch";
 };
 export const useMissionRadioStore = create<{
   current: MissionRadioNotice | null;
@@ -15,7 +15,7 @@ export const useMissionRadioStore = create<{
   publish: (notice: MissionRadioNotice) => void;
   dismissCurrent: (id?: string) => void;
   clear: () => void;
-  clearSource: (source: "ctf" | "quest" | "uri") => void;
+  clearSource: (source: "ctf" | "quest" | "uri" | "dispatch") => void;
 }>((set) => ({
   current: null,
   history: [],

@@ -1,0 +1,99 @@
+name: Road reviews
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/road-reviews.yml'
+      - 'frontend/scripts/road-reviews.mjs'
+      - 'frontend/src/reviews/**'
+      - 'frontend/src/worldBuilder/**'
+      - 'frontend/src/world/**'
+      - 'frontend/src/navigation/lanes/**'
+      - 'frontend/src/main.tsx'
+      - 'frontend/src/App.tsx'
+      - 'frontend/src/index.css'
+      - 'frontend/index.html'
+      - 'frontend/reviews.html'
+      - 'frontend/src/game/GameUI.tsx'
+      - 'frontend/src/game/modes/RegionalRoadCamera.tsx'
+      - 'frontend/src/game/qa/**'
+      - 'frontend/tests/review-drive.test.mjs'
+      - 'frontend/tests/regional-road-study.test.mjs'
+      - 'frontend/vite.config.ts'
+      - 'frontend/package*.json'
+      - 'frontend/tests/regional-bay*.test.mjs'
+      - 'frontend/tests/regional-strand*.test.mjs'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/road-reviews.yml'
+      - 'frontend/scripts/road-reviews.mjs'
+      - 'frontend/src/reviews/**'
+      - 'frontend/src/worldBuilder/**'
+      - 'frontend/src/world/**'
+      - 'frontend/src/navigation/lanes/**'
+      - 'frontend/src/main.tsx'
+      - 'frontend/src/App.tsx'
+      - 'frontend/src/index.css'
+      - 'frontend/index.html'
+      - 'frontend/reviews.html'
+      - 'frontend/src/game/GameUI.tsx'
+      - 'frontend/src/game/modes/RegionalRoadCamera.tsx'
+      - 'frontend/src/game/qa/**'
+      - 'frontend/tests/review-drive.test.mjs'
+      - 'frontend/tests/regional-road-study.test.mjs'
+      - 'frontend/vite.config.ts'
+      - 'frontend/package*.json'
+      - 'frontend/tests/regional-bay*.test.mjs'
+      - 'frontend/tests/regional-strand*.test.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: road-reviews-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      GIT_LFS_SKIP_SMUDGE: '1'
+      REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REVISION }}
+          persist-credentials: false
+          lfs: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci --prefer-offline --no-audit --no-fund
+      - name: Verify regional road geometry and lane profiles
+        working-directory: frontend
+        run: node --test tests/regional-bay*.test.mjs tests/regional-strand*.test.mjs tests/regional-road-study.test.mjs tests/review-drive.test.mjs tests/stagingLap.test.mjs
+      - name: Install isolated Chromium tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/review" --ignore-scripts --no-save --no-audit --no-fund playwright-core@1.56.1
+          google-chrome --version
+          echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Capture matched road studies and exercise Reviews
+        env:
+          NODE_PATH: ${{ runner.temp }}/review/node_modules
+        run: node frontend/scripts/road-reviews.mjs "$RUNNER_TEMP/road-reviews"
+      - uses: actions/upload-artifact@v4
+        id: report
+        with:
+          name: road-reviews-${{ env.REVISION }}
+          path: ${{ runner.temp }}/road-reviews/
+          retention-days: 21
+          if-no-files-found: error
+          compression-level: 0
+      - name: Link the offline report
+        run: |
+          echo "### Road studies · $REVISION" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Download the report](${{ steps.report.outputs.artifact-url }}), extract it and open **index.html**. These synthetic views do not verify the installed map or vehicle physics." >> "$GITHUB_STEP_SUMMARY"

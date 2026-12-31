@@ -1,10 +1,10 @@
-import { Html, OrbitControls, PerspectiveCamera } from "@react-three/drei";
+import { Html } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { pieceById, type LayoutObject } from "../document/layoutDocument";
 import { localBounds } from "../roads/layoutSnapping";
 import { PieceModel } from "../scene/LayoutMeshes";
-import { useEditorPalette } from "../state/editorPreferences";
+import { ModelPreviewStage } from "./ModelPreviewStage";
 
 function PreviewScene({
   item,
@@ -15,8 +15,7 @@ function PreviewScene({
   collision: boolean;
   cutaway: boolean;
 }) {
-  const palette = useEditorPalette(),
-    b = localBounds(item),
+  const b = localBounds(item),
     center = b.min.map((n, i) => (n + b.max[i]) / 2) as [
       number,
       number,
@@ -35,30 +34,7 @@ function PreviewScene({
         : item;
   return (
     <>
-      <color attach="background" args={[palette.background]} />
-      <hemisphereLight args={["#e7f1ff", "#142539", 2.8]} />
-      <directionalLight position={[span, span * 2, span]} intensity={3} />
-      <PerspectiveCamera
-        makeDefault
-        position={[
-          center[0] + span * 0.95,
-          center[1] + span * 0.85,
-          center[2] + span * 1.2,
-        ]}
-        fov={42}
-        near={0.02}
-        far={span * 20}
-      />
-      <OrbitControls
-        makeDefault
-        target={center}
-        minDistance={span * 0.15}
-        maxDistance={span * 4}
-      />
-      <gridHelper
-        args={[span * 2, 20, palette.axis, palette.grid]}
-        position={[0, -0.025, 0]}
-      />
+      <ModelPreviewStage center={center} span={span} />
       <group scale={item.size}>
         <PieceModel
           item={preview}

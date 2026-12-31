@@ -93,3 +93,64 @@ The measurement starts at activation of the identified source tree and ends when
 When the renderer callback is inside an identifiable acknowledgment message, the trace follows the message ID back to its sender. The report records whether the send fell within a display draw or surface aggregation and separates transmission time from the time the earlier frame spent downstream.
 
 The report retains the host move and full impact-to-camera-presentation intervals. Missing frame identities, incomplete queue intervals and ambiguous deadline observations stay labeled. Counts of begin-frame sequence increments alone cannot establish how many renderer deadlines fired or how many images the player saw.
+
+## Replay on an accelerated Chromium host
+
+From the repository root on a GPU-equipped host, use the same models, browser and Playwright module as the software run. Point `AUDIT_OUTPUT` at a new directory outside the checkout. This example selects the original on-screen needle gauges in the integrated BRZ and measures the confirmed return to the cockpit.
+
+```sh
+node frontend/scripts/audit-world-entry.mjs \
+  --gpu-backend hardware --original-hud-respawn --death-audit --cold-recovery-only --road-models \
+  --touch-orbit --input-latency --touch-multiprocess --frame-pipeline-only \
+  --brz "$BRZ_GLB" --hero "$VESPER_GLB" --playwright-module "$AUDIT_PLAYWRIGHT_MODULE" \
+  --chromium "$AUDIT_CHROMIUM" --output "$AUDIT_OUTPUT" --dpr 0.5 --asset-delay 1800 --no-screenshots
+```
+
+Read `environment.gpu` in `report.json`. When Chromium explicitly reports WebGL or WebGL 2 disabled or unavailable at startup, hardware mode records that status and exits before loading the game. Missing or inconclusive startup data allows the game to load.
+
+At cockpit readiness, before the fatal snapshot, hardware mode checks the gameplay canvas's unmasked WebGL renderer and Chromium's GPU-process GL renderer. Both must identify hardware, and Chromium must report accelerated WebGL and GPU compositing, for `hardwareVerified` to be true. A missing, masked, virtual or software renderer on either side disqualifies the capture. Use a current fixture build for hardware mode. Older pinned fixtures without a gameplay context accessor report an unknown renderer.
+
+The default remains SwiftShader. For a paired software capture, repeat the command in a fresh output directory with `--gpu-backend swiftshader`. Both modes use a headless browser and record Chromium presentation feedback. Physical display timing requires a separate measurement.
+
+## Read the original needle HUD respawn capture
+
+With `--original-hud-respawn`, open `deathAudit.originalHudRespawn` in `report.json`. Check `status`, `drivingNeedlesVerified`, `restoredNeedlesVerified` and each endpoint’s status. The HUD samples record the original speed, RPM, fuel and coolant needle transforms, their effective CSS opacities and whether the dashboard intersects the viewport.
+
+| Endpoint | Qualifying main-scene render |
+|---|---|
+| `seat` | The connected, uncovered, drivable BRZ is back at the safe spawn using the original scene and camera. Its eye is within 3 cm of the occupied seat sampled before impact. |
+| `seatAndMirror` | The seated frame completed one center-mirror render into the previously warmed texture and drew the mirror face. |
+| `seatMirrorAndNeedleDom` | The same seated and refreshed-mirror frame also sampled all four visible original SVG needles in the DOM. |
+
+The clock begins at controlled socket delivery. Eight consecutive main-scene submissions are recorded. Each measured display endpoint requires the render mark, unique Chromium animation-frame feedback and its originating compositor frame. If the earliest qualifying submission has missing or shared feedback, its time stays empty. A later verified observation has its own render number and time. Browser feedback timestamps the scene frame. The separate DOM readings describe needle styles and visibility at submission. Physical pixel appearance requires an optical measurement.
+
+The `previousWreck` record follows the last completed exterior submission before the respawn packet. Its signed return, submission and presentation offsets use the same socket-receipt zero as the seated frames. A positive presentation offset means Chromium reported the old wreck frame after the new spawn arrived. An absent marker, intervening render or ambiguous compositor identity leaves these offsets empty.
+
+### Follow the restored frame into the display swap
+
+Add `--respawn-swap-trace` to the original-HUD command above for a detailed recording. The same flag works with either GPU backend. Choose a fresh output directory with space for the native event stream. Chromium collects additional GPU and compositor events, so compare timings from runs that use the same capture mode.
+
+Read `deathAudit.respawnSwapTrace` in `report.json`. The capture receipt includes a relative NDJSON path, byte count, event count, and SHA-256 digest. Keep the raw trace with the report for offline review. A partial capture can help diagnose an interrupted run. A complete trace and a resolved frame are separate outcomes.
+
+The analysis selects the earliest seated game render with the warmed mirror redrawn and the four original needles visible in the DOM. It reconstructs that render's browser presentation and compositor frame from the trace. The receipt, surface aggregation, swap send, GPU post, finish, and acknowledgment must form a linked sequence before it reports a queue duration.
+
+| Report field | Measurement |
+|---|---|
+| `snapshotToFeedbackMs` | Confirmed spawn packet to Chromium presentation feedback for that frame. |
+| `drawToFeedbackMs` | Browser display draw to presentation feedback. |
+| `swapQueueMs` | Display's swap request to the start of the GPU thread task that performed it. |
+| `queuedContextActivation` | Overlap of recorded EGL context activation calls with that queue interval on the target GPU thread. |
+| `preSwapContextActivation` | Recorded context activation between the task starting and calling the underlying swap API. |
+| `dependency` | The synchronization release that made the task runnable, plus the original command and issuing frame when their identities can be followed. |
+
+Context activation wall time includes waits. CPU time covers only the calling thread and only complete events with thread-clock timestamps. Compare `wholeThreadCpuMs` with its `wholeTimedWallMs` coverage. A backend can omit EGL events or use a different graphics API. In that case, the corresponding times are null. A matched queue can still have an unresolved producer. A release identifies the last dependency proven by the trace. Work queued before it can account for elapsed time.
+
+### Locate time after Chromium posts the restored frame
+
+Run the same original-HUD swap replay twice in fresh browser processes. Use `--respawn-swap-trace` for the first run and add `--respawn-gl-calls` for the second. Give each run its own output directory and use the same production inputs, Chromium binary, GPU backend and viewport. The second run enables Chromium's GPU service tracing. Recording individual driver calls adds overhead. Evaluate the frame identity, cockpit, mirror, and eight HUD observations in each run.
+
+`analysis.postSubmit` joins the selected GPU thread's post-submit and finish events with the exact native swap call and the independently matched browser feedback timestamp. It reports when the swap call returned, time within the call, time from its return to completion, and any observed native pixel readback during the measured interval. A synchronous read can wait for previously submitted rendering work. Its wall duration alone cannot identify time spent copying pixels. Thread CPU covers the calling thread.
+
+`analysis.peerPostToFinish` compares the selected swap with other uniquely linked swaps on the same Viz and GPU threads during the capture. The counts distinguish qualifying swaps from excluded sends. Multiple surfaces can share those threads. The selected cockpit has a separate game-frame identity. The median, 90th percentile and maximum describe the qualifying comparison swaps.
+
+Keep the hardware-verification receipt with each result. The endpoint is Chromium's presentation feedback timestamp. Headless software rendering and physical display timing need separate observations.

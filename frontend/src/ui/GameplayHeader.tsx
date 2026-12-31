@@ -1,3 +1,4 @@
+import { passengerBus } from "../game/social/busSeat";
 import { useCombatStore } from "../combat/combatStore";
 import { ControlGlyph } from "../components/controller/ControlGlyph";
 import { useMenuInputDevice } from "../components/controller/useMenuInputDevice";
@@ -18,6 +19,8 @@ export function GameplayHeader({ walking }: { walking: boolean }) {
   const pressOwner = useMenuPressOwner(".gameplay-header");
   const device = useMenuInputDevice();
   const camera = useGameStore(state => state.camera);
+  const passenger = useMotionView(s => !!passengerBus(s));
+  const cameraLabel = passenger && camera === "FIRST_PERSON" ? "Passenger" : drivingCameraLabel(camera);
   const editor = useGameStore(state => state.editor);
   const connected = useConnectionView(state => state.connected);
   const recovery = useRecoveryCameraStore(state => state.session);
@@ -40,11 +43,18 @@ export function GameplayHeader({ walking }: { walking: boolean }) {
     <nav className="garage-entry-actions" aria-label={walking ? "World settings" : "Camera and settings"}>
       {!walking && <button type="button" className="garage-entry-action joined-header-action driving-camera-action"
         disabled={!ready || editor || !connected || !available || scoped || !canCycleDrivingCamera()} onClick={cycleDrivingCamera}
-        aria-label={recovering ? "Center recovery camera. Drag to orbit" : `Change camera. Current view: ${drivingCameraLabel(camera)}`}
-        title={recovering ? "Center recovery camera" : `Camera · ${drivingCameraLabel(camera)}`} aria-keyshortcuts="C F6">
-        <MenuIcon name="display" /><span className="gameplay-camera-label">{recovering ? "Orbit" : drivingCameraLabel(camera)}</span>
+        aria-label={recovering ? "Center recovery camera. Drag to orbit" : `Change camera. Current view: ${cameraLabel}`}
+        title={recovering ? "Center recovery camera" : `Camera · ${cameraLabel}`} aria-keyshortcuts="C F6">
+        <MenuIcon name="display" /><span className="gameplay-camera-label">{recovering ? "Orbit" : cameraLabel}</span>
         {device !== "touch" && <span className="gameplay-camera-key"><ControlGlyph controller="VIEW" keyboard="C" /></span>}
       </button>}
+      <button type="button" className="garage-entry-action joined-header-action gameplay-phone-action" data-phone-launcher
+        aria-label="Open phone" aria-haspopup="dialog" aria-keyshortcuts="Shift+P"
+        title={walking ? "Phone · Shift+P or D-pad Up" : "Phone · Shift+P"}
+        disabled={!ready || editor || !connected || !available || recovering || scoped}
+        onClick={() => useUIStore.getState().setOverlay("phone")}>
+        <MenuIcon name="phone" /><span>Phone</span>
+      </button>
       <button type="button" className="garage-entry-action joined-header-action touch-pause-button" disabled={!ready}
         aria-label="Pause menu" aria-keyshortcuts="Escape" title="Settings · Pause menu"
         onClick={() => useUIStore.getState().openPause()}><MenuIcon name="settings" /></button>

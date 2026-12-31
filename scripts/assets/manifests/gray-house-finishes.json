@@ -1,0 +1,17 @@
+[
+  {
+    "url": "/textures/interiors/gray-house/marble.jpg",
+    "sha256": "72346f7642fac93f9cdcb35d3d246fe2f65706d3a20d8569687281f9f780f389",
+    "size": 248258
+  },
+  {
+    "url": "/textures/interiors/gray-house/plaster.jpg",
+    "sha256": "1ef6c6dd6dab864574229d39a719dcb43f12227cdded3c6a2450342124336013",
+    "size": 863311
+  },
+  {
+    "url": "/textures/interiors/gray-house/wood.jpg",
+    "sha256": "93af571224c719774c2fad3e860f971ce1ceda72e2dfe74207173d86d07082f7",
+    "size": 227079
+  }
+]

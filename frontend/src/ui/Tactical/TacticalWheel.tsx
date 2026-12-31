@@ -220,12 +220,30 @@ export function TacticalWheel() {
     function onAction(event: Event) {
       if (!valid()) return;
       const action = (event as CustomEvent<MenuAction>).detail;
+      const directory = page === "map" ? root.current?.querySelector<HTMLButtonElement>('[data-map-places][aria-expanded="true"]') : null;
+      if (action === "back" && directory) { directory.click(); directory.focus(); return; }
       if (action === "back") { back(); return; }
       const focused = document.activeElement as HTMLElement | null;
       if (action === "activate" && focused && root.current?.contains(focused)) { focused.click(); return; }
       const headers = Array.from(root.current?.querySelectorAll<HTMLElement>("[data-tactical-header]") ?? []);
       const inHeader = focused?.hasAttribute("data-tactical-header");
       if (page === "map") {
+        if (!directory && (action === "left" || action === "right") &&
+            focused?.matches("[data-map-places], [data-map-trails]")) {
+          const destinations = Array.from(root.current?.querySelectorAll<HTMLButtonElement>("[data-map-places], [data-map-trails]") ?? []);
+          if (destinations.length > 1) {
+            destinations.find(button => button !== focused)?.focus({preventScroll:true});
+            return;
+          }
+        }
+        if (directory && ["left","right","up","down"].includes(action)) {
+          const places = Array.from(root.current?.querySelectorAll<HTMLButtonElement>("[data-gps-place]") ?? []);
+          const index = places.findIndex(p => p === focused);
+          const step = action === "left" ? -1 : action === "right" ? 1 : action === "up" ? -2 : 2;
+          const next = places[Math.max(0, Math.min(places.length-1,index+step))];
+          next?.focus();
+          return;
+        }
         if (["left", "right", "up", "down"].includes(action)) {
           if (inHeader && (action === "left" || action === "right")) {
             headers[(headers.indexOf(focused!) + 1) % headers.length]?.focus({ preventScroll: true });

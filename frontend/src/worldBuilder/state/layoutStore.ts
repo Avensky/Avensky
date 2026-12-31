@@ -10,6 +10,7 @@ import {
   layoutJSON,
   parseLayout,
   parseLayoutText,
+  pieceById,
   removePiece,
   updatePiece,
   type LayoutObject,
@@ -21,6 +22,8 @@ import { snapLayoutPosition } from "../roads/layoutSnapping";
 import { layoutLevel, type LayoutLevel } from "../document/layoutLevels";
 import { addScopeMembers } from "../document/layoutScopes";
 import { useWorldEditorNavigation } from "./worldEditorNavigation";
+import { assertCornerHotelAccessReady, usesCornerHotelAccess } from "../models/cornerHotelAccess";
+import { cornerHotelAccessAvailable } from "../models/cornerHotelAccessArt";
 type LayoutState = {
   doc: WorldLayout | null;
   projectId: string | null;
@@ -36,7 +39,8 @@ type LayoutState = {
   placing: string | null;
   navigation: "orbit" | "pan";
   tool: "select" | "translate" | "rotate" | "scale";
-  focus: "layout" | "selected" | "deck";
+  focus: "layout" | "selected" | "deck" | "place";
+  focusedPlace: { name: string; center: V3; radius: number } | null;
   view: "3d" | "plan";
   camera: "iso" | "top";
   cameraRevision: number;
@@ -130,6 +134,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   snapBasis: "outer",
   magnetRadius: 1.5,
   focus: "layout",
+  focusedPlace: null,
   view: "3d",
   camera: "iso",
   cameraRevision: 0,
@@ -175,9 +180,12 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
       doc = parseLayout({ ...doc, spawns: sourceSpawns }, mapId);
     set({
       selectedSpawn: null,
+      focusedPlace: null,
       doc,
       projectId,
       saved,
+      ...(usesCornerHotelAccess(doc.objects) && !cornerHotelAccessAvailable()
+        ? { status: "Corner Hotel model pack is not ready. The saved layout can be reviewed, but placement and testing are unavailable." } : {}),
       past: [],
       future: [],
       selected: null,
@@ -200,7 +208,8 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
       selectedSpawn: doc.spawns?.some((p) => p.id === s.selectedSpawn)
         ? s.selectedSpawn
         : null,
-      status,
+      status: usesCornerHotelAccess(doc.objects) && !cornerHotelAccessAvailable()
+        ? "Corner Hotel model pack is not ready. The saved layout can be reviewed, but placement and testing are unavailable." : status,
     });
   },
   select: (selected) => set({ selected, selectedSpawn: null, placing: null }),
@@ -217,6 +226,8 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   place: (position) => {
     const s = get();
     if (!s.doc || !s.placing) return;
+    const piece = pieceById(s.placing);
+    if (piece) assertCornerHotelAccessReady([piece], cornerHotelAccessAvailable());
     let doc = addPiece(s.doc, s.placing, position, s.placementYaw);
     const placed = doc.objects.at(-1)!;
     if (s.magnet) {
@@ -246,6 +257,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   duplicate: () => {
     const s = get();
     if (!s.doc || !s.selected) return;
+    assertCornerHotelAccessReady(s.doc.objects.filter(item => item.id === s.selected), cornerHotelAccessAvailable());
     const doc = duplicatePiece(s.doc, s.selected, Math.max(s.snap, 1));
     s.commit(doc, "Duplicate created.");
     set({ selected: doc.objects.at(-1)!.id, placing: null, tool: "translate" });

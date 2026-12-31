@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { createServer } from "vite";
 import { act, createElement as h, StrictMode } from "react";
-import { AnimationMixer, Group, LoopOnce } from "three";
+import { AnimationMixer, Group, LoopOnce, SkinnedMesh } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 test("paused Wardrobe playback survives replacement rigs without changing take, time or owner", async t => {
@@ -30,12 +30,12 @@ test("paused Wardrobe playback survives replacement rigs without changing take, 
       resolveId(source) { if (source === "virtual:paused-fit-fiber") return moduleId; },
       load(id) { if (id === moduleId) return `import { useLayoutEffect } from 'react';
         export const frames = new Set(); export const DriverBag = () => null; export const InteractionChair = () => null;
-        const invalidate = () => {}; export function useThree(select) { return select({ invalidate }); }
+        export const draws = { requests: 0 }; const invalidate = () => { draws.requests++; }; export function useThree(select) { return select({ invalidate }); }
         export function useFrame(callback) { useLayoutEffect(() => { frames.add(callback); return () => frames.delete(callback); }, [callback]); }`; },
     }], server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
     const load = path => vite.ssrLoadModule(`/src/${path}`);
     const { GarageEmotePlayer } = await load("game/characters/GarageEmotePlayer.tsx");
-    const { frames } = await vite.ssrLoadModule("virtual:paused-fit-fiber");
+    const { frames, draws } = await vite.ssrLoadModule("virtual:paused-fit-fiber");
     const { useCharacterPreviewStore: preview } = await load("game/characters/characterPreviewStore.ts");
     const { usePreferencesStore: preferences } = await load("store/preferences/preferencesStore.ts");
     const { useSocialStore: social } = await load("store/social/socialStore.ts");
@@ -86,6 +86,71 @@ test("paused Wardrobe playback survives replacement rigs without changing take, 
       assert(actionFor(root, request.id), "the selected clip has actually been bound and sampled");
       return root;
     };
+
+    function nativeLids(root) {
+      const mesh = new SkinnedMesh();
+      mesh.userData.avenskyRig = "rook-dorian-v1";
+      mesh.morphTargetDictionary = { eyeBlinkLeft: 0, eyeBlinkRight: 1 };
+      mesh.morphTargetInfluences = [0, 0];
+      root.add(mesh);
+      return mesh;
+    }
+
+    await t.test("paused left wink stays one-sided through a replacement fit", async () => {
+      await render(null);
+      const original = await rig("male");
+      const lids = nativeLids(original);
+      await act(async () => preview.setState({ emote: null, playbackPaused: false, automaticEmotes: false, insideCar: false }));
+      await render(original);
+      await act(async () => { preview.setState({ emote: { id: "202" } }); tick(.95); preview.setState({ playbackPaused: true }); });
+      assert(lids.morphTargetInfluences[0] > .99 && lids.morphTargetInfluences[1] === 0);
+      await render(null); original.removeFromParent();
+      const replacement = await rig("male", true);
+      const next = nativeLids(replacement);
+      await render(replacement);
+      assert(next.morphTargetInfluences[0] > .99 && next.morphTargetInfluences[1] === 0);
+      await render(null); replacement.removeFromParent();
+    });
+
+    await t.test("demand mode wakes for complete blinks during a quiet idle and a held roster pose", async t => {
+      let now = 0, nextId = 1;
+      const timers = new Map();
+      t.mock.method(performance, "now", () => now);
+      t.mock.method(window, "setTimeout", (callback, wait) => {
+        const id = nextId++;
+        timers.set(id, { callback, at: now + wait });
+        return id;
+      });
+      t.mock.method(window, "clearTimeout", id => { timers.delete(id); });
+      const still = { head: [.02, 0, 0] };
+      const rosterEmote = { id: "held-eyes-test", name: "Held expression", duration: 4.5,
+        keys: [[0, {}], [.12, still], [.86, still], [1, {}]] };
+      for (const props of [{}, { rosterEmote }]) {
+        await act(async () => preview.setState({ emote: null, playbackPaused: false, automaticEmotes: false }));
+        const root = await rig("male");
+        const face = nativeLids(root);
+        await render(root, props);
+        const start = now;
+        let before = -1, drawn = 0, closed = false, reopened = false;
+        while (now - start < 3000) {
+          for (const [id, timer] of timers) if (timer.at <= now) {
+            timers.delete(id); timer.callback();
+          }
+          if (before !== draws.requests) {
+            before = draws.requests; drawn++;
+            for (const frame of frames) frame({ frameloop: "demand" }, 1 / 60);
+            const weight = face.morphTargetInfluences[0];
+            if (weight > .85) closed = true;
+            if (closed && weight < .01) reopened = true;
+          }
+          now += 1000 / 60;
+        }
+        assert(closed && reopened, "eyelids close and reopen while the body is at rest");
+        assert(drawn < 100, "a sleeping actor does not keep the canvas continuously rendering");
+        await render(null); root.removeFromParent();
+        assert.equal(timers.size, 0, "actor teardown removes its pending wakes");
+      }
+    });
 
     for (const [name, request, seconds, model] of [
       ["moving emote", { id: "walk-casual" }, .8, "female"],

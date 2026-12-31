@@ -1,3 +1,4 @@
+import { installedMapId } from "../../store/selection/worldCatalogCore.ts";
 import { worldProjectDatabase } from "./worldProjectDatabase.ts";
 import {
   initialMapLayout,
@@ -6,6 +7,7 @@ import {
 } from "../document/layoutDocument.ts";
 import {
   MAX_JSON_BYTES,
+  installedMapDocument,
   parseMapDocument,
   type MapDocument,
 } from "../document/mapDocument.ts";
@@ -106,7 +108,8 @@ function projectSummary(value: unknown): WorldProjectSummary {
     throw Error("A local project cannot claim a saved world identity.");
   if (project.template !== undefined && (typeof project.template !== "string" || project.template.length > 160))
     throw Error("Invalid world template reference.");
-  if (project.legacyMapId !== undefined && project.legacyMapId !== project.mapId)
+  if (project.legacyMapId !== undefined && project.legacyMapId !== project.mapId &&
+      installedMapId(project.legacyMapId) !== project.mapId)
     throw Error("Invalid legacy draft reference.");
   return { ...project, name: worldProjectName(project.name) };
 }
@@ -121,7 +124,8 @@ export function parseStoredWorldProject(value: unknown, expectedId?: string): St
     throw Error("The project ID does not match its saved document.");
   const document = parseMapDocument(candidate.document, project.mapId);
   if (!document.authored_layout) throw Error("The project has no editable layout.");
-  return { format: "avensky-world-project", version: 1, project, document };
+  return { format: "avensky-world-project", version: 1,
+    project: { ...project, mapId: installedMapId(project.mapId) }, document: installedMapDocument(document) };
 }
 
 function localReadStoredWorldProject(id: string, storage: ProjectStorage = localStorage) {

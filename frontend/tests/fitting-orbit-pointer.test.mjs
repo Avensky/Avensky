@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createRoot, events, extend } from '@react-three/fiber';
 import { JSDOM } from 'jsdom';
 import { act, createElement as h, Fragment } from 'react';
-import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Vector3 } from 'three';
+import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Spherical, Vector3 } from 'three';
 import { createServer } from 'vite';
 
 test('mouse and touch drags pick the actor or orbit the garage independently', async () => {
@@ -149,12 +149,18 @@ test('mouse and touch drags pick the actor or orbit the garage independently', a
     assert.equal(driverRaycasts, 0, 'a disabled turntable ignores hovering');
 
     const { PreviewTurntable, VehicleDragVolume } = await vite.ssrLoadModule('/src/game/preview/PreviewTurntable.tsx');
+    const { readRosterSticks } = await vite.ssrLoadModule('/src/game/preview/rosterStickControls.ts');
+    const { orbitGarageCamera } = await vite.ssrLoadModule('/src/game/preview/garageOrbitAngles.ts');
+    const { usePreferencesStore } = await vite.ssrLoadModule('/src/store/preferences/preferencesStore.ts');
+    const { selectVehicleView } = await vite.ssrLoadModule('/src/game/preview/vehicleBrowsePreviewStore.ts');
+    const pivot = new Vector3(0, .5, 0), sphere = new Spherical();
+    const onStickOrbit = (yaw, pitch) => orbitGarageCamera(camera.position, pivot, yaw, pitch, sphere);
     const bounds = new Box3(new Vector3(-.5, -.5, -.5), new Vector3(.5, .5, .5));
     let table;
     await act(async () => {
       store = root.render(h(Fragment, null,
         h('primitive', { object: camera }, h(FittingCameraOrbit, { onDrag: (x, y) => deltas.push([x, y]) })),
-        h(PreviewTurntable, { onReady: object => { table = object; }, inspectExterior: true, spin: false },
+        h(PreviewTurntable, { onReady: object => { table = object; }, inspectExterior: true, spin: false, onStickOrbit },
           h(VehicleDragVolume, { bounds }))));
     });
     store.getState().scene.updateMatrixWorld(true);
@@ -190,6 +196,27 @@ test('mouse and touch drags pick the actor or orbit the garage independently', a
         assert.deepEqual(deltas.at(-1), [-30, 0], 'the reverse swipe is preserved at every heading');
       }
     }
+
+    await act(async () => usePreferencesStore.setState({ cameraSensitivity:.5, reducedMotion:true }));
+    selectVehicleView("Exterior");
+    store.getState().advance(.2, false);
+    const eye = camera.position.clone();
+    assert.equal(readRosterSticks(1,1,1,1000), false, 'a stale roster poll cannot turn the vehicle');
+    assert.equal(readRosterSticks(0,0,0,1000,"vehicle"), true);
+    for (let i=1; i<=60; i++) readRosterSticks(0,0,1,1000+i*1000/60,"vehicle");
+    store.getState().advance(.3, false);
+    assert.ok(Math.abs(table.rotation.y-1.3)<1e-7, 'one second turns the actual model at half sensitivity');
+    assert.deepEqual(camera.position, eye);
+    readRosterSticks(.8,-.5,0,2040,"vehicle");
+    store.getState().advance(.4, false);
+    assert.ok(camera.position.x < eye.x && camera.position.y > eye.y, 'camera moves in yaw and pitch');
+    assert.ok(Math.abs(camera.position.distanceTo(pivot)-eye.distanceTo(pivot))<1e-7);
+    assert.ok(Math.abs(table.rotation.y-1.3)<1e-7, 'camera movement leaves the turntable alone');
+    selectVehicleView("Exterior");
+    store.getState().advance(.5, false);
+    assert.equal(table.rotation.y, 0, 'camera reset also clears the stick turn');
+    await render(true);
+    assert.equal(readRosterSticks(1,1,1,2100,"vehicle"), false, 'leaving Vehicles releases the analog controls');
   } finally {
     if (root) await act(async () => root.unmount());
     await vite?.close();

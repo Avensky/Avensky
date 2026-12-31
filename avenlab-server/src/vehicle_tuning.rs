@@ -1,5 +1,8 @@
 //! Bounded editor and garage tuning. Omitted fields always come from the factory
 //! config, so restoring a preset cannot retain hidden values from an old tune.
+#[path = "road_tire_setup.rs"]
+mod road_tire_setup;
+pub(crate) use road_tire_setup::TireSetup;
 use crate::vehicle_state::VehicleConfig;
 use serde_json::{Map, Value};
 
@@ -11,6 +14,8 @@ pub fn validated_config(mut c: VehicleConfig, patch: &Map<String, Value>) -> Res
         let mut factors=std::collections::BTreeMap::<String,f64>::new();
         for (id,value) in stages {
             let stage=value.as_u64().filter(|v|*v<=3).ok_or("Mod stage must be an integer from 0 to 3.")?;
+            // Ignore obsolete saved stages on vehicles without a mount.
+            if id == "nitrous" && c.resources.nos_seconds <= 0.0 { continue; }
             let effects=catalog.get(id).and_then(|p|p["effects"].as_object()).ok_or("Unknown mod part.")?;
             for (stat,amount) in effects {*factors.entry(stat.clone()).or_insert(1.0)+=amount.as_f64().ok_or("Invalid mod effect")?*stage as f64;}
         }
@@ -22,7 +27,7 @@ pub fn validated_config(mut c: VehicleConfig, patch: &Map<String, Value>) -> Res
         return validated_config(c,&resolved);
     }
     let tracked=c.tracked;
-    let marine=c.wheels==0;
+    let marine=c.is_vessel();
     let mass_bounds=if marine {(c.mass*0.85,c.mass*1.15)}else{(300.0,60000.0)};
     let thrust_limit=if marine {c.engine_force*1.4}else if tracked {300000.0}else{200000.0};
     for (key, value) in patch {
@@ -126,10 +131,27 @@ mod tests {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct SuspensionFit {
+    pub air_out_mm: u8,
+    pub hydraulics: Option<crate::hydraulics::Travel>,
+}
+
+#[derive(serde::Deserialize, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+enum AirPreset { Aired, Low, Cruise, Lift }
+
 /// A garage setup consists of bounded detents, never arbitrary physics fields.
 #[derive(serde::Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 struct Ride {
+    air_preset: Option<AirPreset>,
+    hydraulic_preset: Option<crate::hydraulics::Mode>,
+    tire_setup: TireSetup,
+    nitrous_bottle: bool,
+    nitrous_compact: bool,
+    nitrous_count: Option<u8>,
+    nitrous_fill: Option<u8>,
     stages: Map<String, Value>,
     gearbox: Gearbox,
     height: i8,
@@ -138,6 +160,32 @@ struct Ride {
     rebound: i8,
     front: i8,
     rear: i8,
+}
+
+impl Ride {
+    fn road_height(&self, c: &VehicleConfig) -> Result<f32, String> {
+        let Some(mode) = self.air_preset else {
+            // Keep the six saved detents independent of the measured shell limit.
+            let drop = c.suspension_fit.map_or(20, |fit| fit.air_out_mm);
+            return Ok((0.01 * f32::from(self.height)).max(-f32::from(drop) / 1000.));
+        };
+        let fit = c.suspension_fit.ok_or("Unsupported air suspension setting")?;
+        // The first column identifies the original v1 saved detent. Only a
+        // matching fitted kit can request the extended range on these hulls.
+        let (detent, metres) = match mode {
+            AirPreset::Aired => (-1, -f32::from(fit.air_out_mm) / 1000.),
+            // Reserve at least 5 mm between Low and Air out on shallow arches.
+            AirPreset::Low => (-2, -f32::from(fit.air_out_mm.saturating_sub(5).min(20)) / 1000.),
+            AirPreset::Cruise => (0, 0.0),
+            AirPreset::Lift => (2, 0.046),
+        };
+        if [self.height, self.spring, self.compression, self.rebound, self.front, self.rear]
+                != [detent, -1, 0, 1, 0, 0]
+        {
+            return Err("Unsupported air suspension setting".into());
+        }
+        Ok(metres)
+    }
 }
 
 #[derive(serde::Deserialize, Default)]
@@ -164,16 +212,113 @@ fn install_parts(mut c: VehicleConfig, stages: &Map<String, Value>) -> Result<Ve
     c.brake_force = c.brake_force.min(stock.brake_force * cap(1.32, 1.24));
     c.suspension_damping_ratio = c.suspension_damping_ratio.min(stock.suspension_damping_ratio * cap(1.24, 1.2));
     c.resources.model.cooling_multiplier = c.resources.cooling_multiplier.min(stock.resources.cooling_multiplier * cap(1.3, 1.2));
+    // Each garage turbo stage requests 12% more force. Credit charge
+    // efficiency on the delivered increment only, after the power cap.
+    // An already capped build must not earn free cooling from another stage.
+    use crate::road_hulls::RoadHull;
+    if c.engine_force > 0.0 && matches!(stock.road_hull, Some(RoadHull::Brz | RoadHull::Camaro))
+        && stages.get("turbo").and_then(Value::as_u64).unwrap_or(0) > 0
+    {
+        let mut without = stages.clone();
+        without.remove("turbo");
+        let baseline = validated_config(stock, serde_json::json!({"mod_stages": without}).as_object().unwrap())?;
+        let extra = (c.engine_force - baseline.engine_force).max(0.0);
+        // Retain 40% of the additional thermal load. The original engine
+        // load still heats normally and actual fuel use tracks shaft work.
+        c.resources.model.heat_rate_multiplier *= 1.0 - 0.60 * extra / c.engine_force;
+    }
     let stage = stages.get("gearing").and_then(Value::as_u64).unwrap_or(0);
     c.resources.model.final_drive /= 1. + stage as f32 * 0.04;
     Ok(c)
 }
 
-pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig, String> {
+// Rebuild from the admitted physical model before checking the bay, street
+// or fallback. The same request can contain a practice powertrain, but only
+// the running gear crosses into Free Drive. Never accept raw physics fields.
+pub(crate) fn regional_ride(base: VehicleConfig, request: Option<&Value>) -> Result<VehicleConfig, String> {
+    if !base.wheeled_ground() || base.motorcycle {
+        return Err("This vehicle has no road suspension setup.".into());
+    }
+    let mut fit = match request {
+        Some(v) => serde_json::from_value::<Ride>(v.clone()).map_err(|_| "Invalid garage settings")?,
+        None => Ride::default(),
+    };
+    fit.stages.retain(|key, _| matches!(key.as_str(), "tires" | "suspension"));
+    apply_ride(base, Ride {
+        height: fit.height, spring: fit.spring, compression: fit.compression,
+        rebound: fit.rebound, front: fit.front, rear: fit.rear,
+        air_preset: fit.air_preset, hydraulic_preset: fit.hydraulic_preset,
+        stages: fit.stages, tire_setup: fit.tire_setup,
+        ..Ride::default()
+    })
+}
+
+#[cfg(test)]
+pub(crate) fn regional_brz_config(request: Option<&Value>) -> Result<VehicleConfig, String> {
+    let stock = crate::vehicle_setup::config_for_vehicle("brz").ok_or("Unknown vehicle.")?;
+    regional_ride(stock, request)
+}
+
+pub fn garage_ride(c: VehicleConfig, value: &Value) -> Result<VehicleConfig, String> {
     let r: Ride = serde_json::from_value(value.clone()).map_err(|_| "Invalid garage settings")?;
-    if c.tracked || c.wheels != 4 || [r.height, r.spring, r.compression, r.rebound, r.front, r.rear]
+    // Practice and standalone trial setups still require measured fitment.
+    // Only the regional launcher's road catalog admits the other fleet rigs.
+    if r.tire_setup != TireSetup::STOCK && c.suspension_fit.is_none()
+        && !matches!(c.road_hull, Some(crate::road_hulls::RoadHull::Brz | crate::road_hulls::RoadHull::Camaro))
+    {
+        return Err("Unsupported tire setup".into());
+    }
+    apply_ride(c, r)
+}
+
+fn apply_ride(mut c: VehicleConfig, r: Ride) -> Result<VehicleConfig, String> {
+    if !c.wheeled_ground() || [r.height, r.spring, r.compression, r.rebound, r.front, r.rear]
         .iter().any(|v| !(-2..=2).contains(v)) {
         return Err("Unsupported suspension setting".into());
+    }
+    use crate::road_hulls::RoadHull;
+    if r.hydraulic_preset.is_some() && (r.air_preset.is_some()
+        || c.suspension_fit.and_then(|fit| fit.hydraulics).is_none()
+        || [r.height, r.spring, r.compression, r.rebound, r.front, r.rear] != [-1, 1, 2, 1, -1, -1])
+    {
+        return Err("Unsupported hydraulic suspension setting".into());
+    }
+    if matches!(c.road_hull, Some(RoadHull::Brz)) {
+        if r.hydraulic_preset.is_some() {
+            // Fixed kit mounts, in metres. The BRZ wheel openings are aft
+            // of the original physics axles. Allow room inside both lips
+            // on the compressed side of a lean. See factoryWheelFit.ts.
+            c.front_axle_z = 1.313;
+            c.rear_axle_z = -1.299;
+            c.front_track_width = 1.600;
+            c.rear_track_width = 1.684;
+        } else if c.hydraulic_preset.is_some() {
+            let stock = crate::vehicle_setup::BRZ;
+            c.front_axle_z = stock.front_axle_z;
+            c.rear_axle_z = stock.rear_axle_z;
+            c.front_track_width = stock.front_track_width;
+            c.rear_track_width = stock.rear_track_width;
+        }
+    }
+    c.hydraulic_preset = r.hydraulic_preset;
+    // Compounds change grip only. Tilt needs a matching visual wheel rig.
+    let camber = matches!(c.road_hull, Some(RoadHull::Brz | RoadHull::Camaro));
+    if !r.tire_setup.valid()
+        || (r.tire_setup.has_camber() && !camber)
+        || (r.tire_setup != TireSetup::STOCK && (!c.wheeled_ground() || c.motorcycle))
+    {
+        return Err("Unsupported tire setup".into());
+    }
+    c.tire_setup = r.tire_setup;
+    if r.nitrous_fill.is_some_and(|n| n > 100) {
+        return Err("Invalid bottle fill".into());
+    }
+    if r.nitrous_bottle {
+        let count = r.nitrous_count.unwrap_or(1);
+        if !(1..=3).contains(&count) { return Err("Invalid bottle count".into()); }
+        c.resources.nos_seconds *= count as f32 * if r.nitrous_compact { 0.5 } else { 1.0 };
+    } else {
+        c.resources.nos_seconds = 0.0;
     }
     if !r.stages.is_empty() { c = install_parts(c, &r.stages)?; }
     match r.gearbox {
@@ -189,11 +334,38 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
         Gearbox::Low => return Err("Low range requires an off-road transfer case".into()),
     }
     let scale = |step: i8| 1. + 0.1 * f32::from(step);
-    let height = 0.01 * f32::from(r.height);
-    let sag = c.suspension_sag / scale(r.spring);
+    let height = r.road_height(&c)?;
+    let original_floor = c.chassis_floor_y();
+    let mut sag = c.suspension_sag / scale(r.spring);
     // k = static load / sag. Compensate the resulting ride-height change
     // so spring rate and perch height remain independently adjustable.
-    c.suspension_rest_length += height + (sag - c.suspension_sag);
+    // A conventional spring changes static sag. A damper or anti-roll
+    // adjustment must never move the mechanical compression stop. Keep its
+    // body-space position fixed so usable bump travel changes by exactly
+    // the ride-height adjustment, on either side of any named preset.
+    let conventional = r.air_preset.is_none() && r.hydraulic_preset.is_none();
+    if let Some(pickup) = c.pickup.as_mut().filter(|_| conventional) {
+        if let Some(limit) = pickup.droop_limit {
+            // Each raised perch step adds 5 mm of unladen reach, until
+            // the strap runs out. A lifted body already uses part of the
+            // shell's droop allowance. Damping edits never move either stop.
+            let droop = (sag + height.max(0.) * 0.5).min(limit - height);
+            pickup.droop_offset = droop - sag;
+            pickup.landing_damper |= height > 0.;
+            sag = droop;
+        }
+    }
+    let compact = r.hydraulic_preset.is_some()
+        && c.suspension_fit.and_then(|fit| fit.hydraulics) == Some(crate::hydraulics::Travel::Compact);
+    let extension = height + (sag - c.suspension_sag);
+    if conventional || compact {
+        c.suspension_max_length += extension;
+    } else {
+        // Preserve the measured strokes of air bags and longer cylinders.
+        let travel = if c.pickup.is_some() { height.max(0.) } else { 0. };
+        c.suspension_max_length += travel;
+        c.suspension_rest_length += extension - travel;
+    }
     c.suspension_sag = sag;
     c.center_of_mass_height += height;
     c.arb_front *= scale(r.front);
@@ -202,7 +374,128 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
     if c.suspension_rest_length < 0.01 || c.center_of_mass_height < 0.05 {
         return Err("Insufficient ride height for this setup".into());
     }
+    if r.hydraulic_preset.is_some() {
+        let min = c.suspension_fit.and_then(|fit| fit.hydraulics)
+            .ok_or("Unsupported hydraulic suspension setting")?.min_stroke();
+        let clearance = c.nominal_chassis_y(0.) + original_floor + min;
+        if c.suspension_max_length <= c.suspension_sag || c.suspension_rest_length + min < 0.01 || clearance < 0.05
+            || clearance <= c.suspension_max_length - c.suspension_sag
+        {
+            return Err("Insufficient hydraulic suspension clearance".into());
+        }
+    }
+    if r.air_preset.is_some() {
+        // Air bags support the cargo past normal sag. With the stock helper
+        // rate the cable reel consumes the last millimetres over a road joint.
+        // Keep the empty ride height, full travel and mechanical stops intact.
+        if let Some(pickup) = c.pickup.as_mut() {
+            pickup.helper_rate = 1.50;
+        }
+        // Check the original underbody before a low ride can trim the hull.
+        let clearance = c.nominal_chassis_y(0.) + original_floor;
+        let compression = c.suspension_max_length - c.suspension_sag;
+        if clearance < 0.05 || clearance <= compression {
+            return Err("Insufficient air suspension clearance".into());
+        }
+    }
     validated_config(c, &Map::new())
+}
+
+#[test]
+fn hydraulic_fit_requires_all_six_detents_and_an_audited_chassis() {
+    use crate::vehicle_setup::config_for_vehicle;
+    use serde_json::json;
+    let kit = json!({"hydraulic_preset":"left","height":-1,"spring":1,
+        "compression":2,"rebound":1,"front":-1,"rear":-1});
+    let car = config_for_vehicle("brz").unwrap();
+    for field in ["height","spring","compression","rebound","front","rear"] {
+        let mut bad = kit.clone();
+        bad[field] = json!(0);
+        assert!(garage_ride(car, &bad).is_err(), "{field}");
+    }
+    for patch in [json!({"hydraulic_preset":"hop"}), json!({"hydraulic_preset":0.5}),
+        json!({"air_preset":"aired"}), json!({"stroke":0.4})] {
+        let mut bad = kit.clone();
+        bad.as_object_mut().unwrap().extend(patch.as_object().unwrap().clone());
+        assert!(garage_ride(car, &bad).is_err());
+    }
+    for id in ["charger70", "enforcer", "ae86", "toyota-ae86", "toyota_ae86", "timecar"] {
+        let base = config_for_vehicle(id).unwrap();
+        assert!(practice_ride(id, base, &kit).is_ok());
+        let mut hop = kit.clone();
+        hop["hydraulic_preset"] = json!("hop");
+        assert!(practice_ride(id, base, &hop).is_err());
+    }
+    for id in ["gt86"] {
+        assert!(practice_ride(id, config_for_vehicle(id).unwrap(), &kit).is_err());
+    }
+    let mut low = car;
+    low.suspension_rest_length -= 0.05;
+    assert!(garage_ride(low, &kit).is_err());
+    let mut legacy = kit.clone();
+    legacy.as_object_mut().unwrap().remove("hydraulic_preset");
+    let old = garage_ride(car, &legacy).unwrap();
+    assert!(old.hydraulic_preset.is_none());
+    let mut mixed = kit;
+    mixed["stages"] = json!({"brakes":2,"suspension":3});
+    mixed["tire_setup"] = json!({"compound":"rain","front":-1,"rear":-2});
+    let tuned = garage_ride(car, &mixed).unwrap();
+    assert_eq!(tuned.hydraulic_preset, Some(crate::hydraulics::Mode::Left));
+    assert!(tuned.tire_setup != TireSetup::STOCK && tuned.brake_force > car.brake_force);
+    assert_eq!(tuned.nominal_chassis_y(0.), old.nominal_chassis_y(0.));
+    assert_eq!(tuned.chassis_floor_y(), car.chassis_floor_y());
+    let mounts = |c: VehicleConfig| [c.front_axle_z, c.rear_axle_z, c.front_track_width, c.rear_track_width];
+    assert_eq!(mounts(tuned), [1.313, -1.299, 1.600, 1.684]);
+    assert_eq!(mounts(car), [1.38, -1.22, 1.68, 1.78]);
+    assert_eq!(mounts(old), mounts(car));
+    assert_eq!(mounts(garage_ride(tuned, &json!({})).unwrap()), mounts(car));
+    let camaro = config_for_vehicle("camaro").unwrap();
+    assert_eq!(mounts(garage_ride(camaro, &mixed).unwrap()), mounts(camaro));
+}
+
+#[test]
+fn air_requires_a_matching_kit_and_preserves_manual_tuning() {
+    use crate::vehicle_setup::config_for_vehicle;
+    use serde_json::json;
+    let brz = config_for_vehicle("brz").unwrap();
+    let manual = json!({"height":-1,"spring":-1,"rebound":1});
+    let custom = garage_ride(brz, &manual).unwrap();
+    assert!((custom.nominal_chassis_y(0.) - brz.nominal_chassis_y(0.) + 0.01).abs() < 1e-5);
+    let mut kit = manual;
+    kit["air_preset"] = json!("aired");
+    for key in ["height", "spring", "compression", "rebound", "front", "rear"] {
+        let mut bad = kit.clone();
+        bad[key] = json!(if key == "rebound" { 0 } else { 1 });
+        assert!(garage_ride(brz, &bad).is_err(), "{key}");
+    }
+    for value in [json!("lift"), json!("invalid"), json!(-55), json!({"height":-55})] {
+        let mut bad = kit.clone();
+        bad["air_preset"] = value;
+        assert!(garage_ride(brz, &bad).is_err());
+    }
+    for id in ["ae86", "toyota-ae86", "toyota_ae86", "timecar"] {
+        let base = config_for_vehicle(id).unwrap();
+        let aired = practice_ride(id, base, &kit).unwrap();
+        assert!((aired.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) + 0.015).abs() < 1e-5);
+    }
+    for id in ["gt86"] {
+        assert!(garage_ride(config_for_vehicle(id).unwrap(), &kit).is_err());
+    }
+    let mut too_low = brz;
+    // 120 mm stock clearance less 60 mm and the 15 mm BRZ drop leaves
+    // 45 mm, below the 50 mm floor even with the shallower kit.
+    too_low.suspension_rest_length -= 0.060;
+    assert!(garage_ride(too_low, &kit).is_err());
+    kit["stages"] = json!({"brakes":2, "suspension":3});
+    kit["tire_setup"] = json!({"compound":"rain","front":-2,"rear":-1});
+    for id in ["brz", "camaro"] {
+        let base = config_for_vehicle(id).unwrap();
+        let mixed = practice_ride(id, base, &kit).unwrap();
+        let drop = if id == "brz" { 0.015 } else { 0.055 };
+        assert!((mixed.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) + drop).abs() < 1e-5);
+        assert!(mixed.brake_force > base.brake_force && mixed.suspension_damping_ratio > base.suspension_damping_ratio);
+        assert!(mixed.tire_setup != TireSetup::STOCK);
+    }
 }
 
 #[test]
@@ -214,7 +507,9 @@ fn ride_adjustments_are_bounded_and_independent() {
         for step in [-2, 2] {
             let tuned = garage_ride(base, &json!({"spring":step,"height":step,"front":step,"rear":-step,
                 "compression":-step,"rebound":step})).unwrap();
-            assert!((tuned.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) - step as f32 * 0.01).abs() < 1e-5);
+            let limit = base.suspension_fit.map_or(20, |fit| fit.air_out_mm);
+            let height = (step as f32 * 0.01).max(-f32::from(limit) / 1000.);
+            assert!((tuned.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) - height).abs() < 1e-5);
             assert_eq!(tuned.engine_force, base.engine_force);
             assert_eq!(tuned.mu_base, base.mu_base);
             assert_eq!(tuned.arb_front > base.arb_front, step > 0);
@@ -234,7 +529,7 @@ fn garage_builds_are_bounded_and_change_wheel_output() {
     use serde_json::json;
     let car = config_for_vehicle("frs").unwrap();
     let truck = config_for_vehicle("sierra").unwrap();
-    let sport = garage_ride(car, &json!({"gearbox":"sport","stages":{"gearing":2,"turbo":3,"intake":3,"nitrous":3}})).unwrap();
+    let sport = garage_ride(car, &json!({"nitrous_bottle":true,"gearbox":"sport","stages":{"gearing":2,"turbo":3,"intake":3,"nitrous":3}})).unwrap();
     assert!((sport.engine_force / car.engine_force - 1.45).abs() < 0.001);
     assert!(sport.resources.shift_seconds < car.resources.shift_seconds);
     assert!(sport.resources.gear_ratios[1] > car.resources.gear_ratios[1]);
@@ -288,3 +583,65 @@ fn frs_cruise_kickdown_and_taller_final_drive() {
     assert!(climb.gear < level.gear);
     assert!(geared.rpm < cruise.rpm);
 }
+
+#[test]
+fn nitrous_requires_a_fitted_model_and_installed_bottle() {
+    use crate::vehicle_setup::config_for_vehicle;
+    use serde_json::json;
+    for id in ["timecar", "interceptor", "enforcer", "brz", "frs", "gt86", "mini", "supra",
+        "camaro", "ae86", "skyline34", "charger70", "sierra", "cx30", "fortuner", "landcruiser"] {
+        let car = config_for_vehicle(id).unwrap();
+        assert!(car.resources.nos_seconds > 0.0, "{id}");
+        for installed in [false, true] {
+            let build = garage_ride(car, &json!({"nitrous_bottle":installed,"stages":{"nitrous":1}})).unwrap();
+            assert_eq!(build.resources.nos_seconds > 0.0, installed, "{id}");
+            assert_eq!(build.engine_force > car.engine_force, installed, "{id}");
+        }
+    }
+}
+
+// The shared chassis is not enough to identify the available mounting points.
+pub(crate) fn practice_ride(id: &str, c: VehicleConfig, value: &Value) -> Result<VehicleConfig, String> {
+    use crate::road_hulls::RoadHull;
+    let limit = match c.road_hull {
+        Some(RoadHull::Brz | RoadHull::Gt86) => 3,
+        _ if matches!(id.trim().to_ascii_lowercase().as_str(), "mini" | "mini-cooper") => 2,
+        _ => 1,
+    };
+    if value.get("nitrous_count").and_then(Value::as_u64).unwrap_or(1) > limit {
+        return Err("Not enough bottle mounts".into());
+    }
+    garage_ride(c, value)
+}
+
+// Only used on fresh practice spawns. A saved reading may reduce the starting
+// charge, never extend the fitted capacity or refill an existing vehicle.
+pub(crate) fn apply_bottle_fill(car: &mut crate::vehicle_state::Vehicle, request: &Value) {
+    if request.get("nitrous_bottle").and_then(Value::as_bool) != Some(true) { return; }
+    if let Some(fill) = request.get("nitrous_fill").and_then(Value::as_u64) {
+        let seconds = car.config.resources.nos_seconds * fill.min(100) as f32 / 100.0;
+        car.powertrain.nos_remaining_s = car.powertrain.nos_remaining_s.min(seconds);
+    }
+}
+
+#[test]
+fn practice_bank_capacity_requires_real_slots() {
+    use serde_json::json;
+    for (id, limit) in [("frs",3), ("gt86",3), ("mini",2), ("camaro",1), ("timecar",1)] {
+        let c = crate::vehicle_setup::config_for_vehicle(id).unwrap();
+        let fit = |n, small| practice_ride(id,c,&json!({"nitrous_bottle":true,"nitrous_count":n,"nitrous_compact":small}));
+        assert_eq!(fit(limit,false).unwrap().resources.nos_seconds, limit as f32 * 10.);
+        assert_eq!(fit(limit,true).unwrap().resources.nos_seconds, limit as f32 * 5.);
+        assert!(fit(limit+1,false).is_err());
+        assert!(fit(0,true).is_err());
+        assert!(practice_ride(id,c,&json!({"nitrous_bottle":true,"nitrous_fill":101})).is_err());
+    }
+}
+
+#[cfg(test)]
+#[path = "road_upgrade_tests.rs"]
+mod road_upgrade_tests;
+
+#[cfg(test)]
+#[path = "road_offroad_test.rs"]
+mod offroad_test;

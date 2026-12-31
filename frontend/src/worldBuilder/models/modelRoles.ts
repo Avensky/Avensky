@@ -1,4 +1,9 @@
 export type ModelRole='floor'|'walls'|'roof'|'floor-detail'|'roof-detail'|'details'|'omit';
+/** Opted-in authored exports declare structural membership in mesh extras.
+ * Untagged furniture stays detail regardless of face orientation or height. */
+export function authoredModelRole(value: unknown): ModelRole {
+ return value === 'floor' || value === 'walls' || value === 'roof' ? value : 'details';
+}
 // Explicit structural membership. Decorative fixtures never inflate a room's
 // collider; the same classification is used by extraction and rendering.
 export function garageRole(node:string,centerY:number,normalY:number):ModelRole {

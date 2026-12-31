@@ -1,4 +1,4 @@
-import { emptyLayout, parseLayout, type V3, type WorldLayout } from "../document/layoutDocument.ts";
+import { emptyLayout, parseLayout, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { alpineAlignment, capSteps, portalScale, south } from "./alpineAlignment.ts";
 import { alpineTerrain, type AlpineRecipe } from "./alpineTerrain.ts";
 import { gradeSwitchbacks } from "./alpineSwitchbacks.ts";
@@ -34,9 +34,15 @@ export function alpineLandscape(recipe: AlpineRecipe, planOnly=false) {
   return {spine,terrain};
 }
 
+// Queue both cars in the outbound lane. The second pad sits on the pit
+// junction, outside the server's six-metre occupied-spawn radius.
+export function alpineStart(index: number, x=0, z=0): V3 {
+  return [x-2.5,0,z-209-index*12];
+}
+
 /** A single non-repeating, editable Free Drive project. The start stripe
  * sits on the actual viaduct, clear of the junction and both spawn poses. */
-export function alpineCircuit(recipe: AlpineRecipe): WorldLayout {
+export function legacyAlpineCircuit(recipe: AlpineRecipe): WorldLayout {
   const {spine:{route,rails,lights},terrain} = alpineLandscape(recipe);
   const path = terrain.alignment;
   const stripe = colliderBox("alpine-start","bay-stripe",[0,.012,-200],[10.8,.02,.55],"#fff7d1",0,false);
@@ -58,8 +64,24 @@ export function alpineCircuit(recipe: AlpineRecipe): WorldLayout {
   ] as const;
   const title = "Alpine Circuit · "+recipe.seed+(outer.length ? " · Outer ridges" : "")
     +(recipe.switchbacks ? " · Switchbacks" : recipe.openForest && recipe.biome==="forest" ? " · Open forest" : "");
-  return parseLayout({...emptyLayout(COASTAL_MAP_ID),title,ground:false,repeat:false,
-    objects:districts.flatMap(d=>d[2]),
+  const objects=districts.flatMap(d=>d[2]);
+  return {...emptyLayout(COASTAL_MAP_ID),title,ground:false,repeat:false,objects,
     groups:districts.map(([id,name,items])=>({id,name,kind:"district",parentId:null,objectIds:items.map(o=>o.id)})),
-    spawns:(["red","blue"] as const).map((team,i)=>({id:"spawn-"+team+"-1",team,position:[i ? 2.5 : -2.5,0,-209],yaw:0}))});
+    spawns:(["red","blue"] as const).map((team,i)=>({id:"spawn-"+team+"-1",team,position:[i?2.5:-2.5,0,-209],yaw:0}))};
+}
+
+// The renderer and server share these decimal transforms. Extra precision on
+// road parts keeps paint parallel to the tilted slabs at every bend.
+export function compactAlpineObjects(objects: LayoutObject[]): LayoutObject[] {
+  return objects.map(item=>{
+    if(!["excavated-road","highway-guardrail","scenic-pine","scenic-rock"].includes(item.piece)) return item;
+    const decimals=item.piece==="excavated-road"?9:7;
+    return JSON.parse(JSON.stringify(item,(_,v)=>typeof v==="number"?+v.toFixed(decimals):v));
+  });
+}
+
+export function alpineCircuit(recipe: AlpineRecipe): WorldLayout {
+  const doc=legacyAlpineCircuit(recipe);
+  return parseLayout({...doc,objects:compactAlpineObjects(doc.objects),
+    spawns:doc.spawns!.map((pad,i)=>({...pad,position:alpineStart(i)}))});
 }

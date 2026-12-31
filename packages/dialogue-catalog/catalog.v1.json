@@ -7284,8 +7284,8 @@
       "lines": [
         {
           "id": "wardrobe.item.002.01",
-          "text": "Hmm. Maybe in a different color.",
-          "subtitle": "Hmm. Maybe in a different color.",
+          "text": "Maybe in a different color.",
+          "subtitle": "Maybe in a different color.",
           "speaker": "self",
           "personalityPreference": null,
           "emotion": "neutral",
@@ -16756,7 +16756,15 @@
       "category": "garage",
       "language": "en-US",
       "tags": [],
-      "eligibility": {},
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "beat",
+            "op": "eq",
+            "value": "shop"
+          }
+        ]
+      },
       "provenance": {
         "origin": "original Avensky dialogue draft",
         "thirdPartyText": false,
@@ -16777,6 +16785,51 @@
             "assetId": null
           },
           "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.origin.song",
+      "type": "line",
+      "triggerId": "garage.origin",
+      "category": "garage",
+      "language": "en-US",
+      "tags": [
+        "garage_song"
+      ],
+      "eligibility": {
+        "contexts": [
+          "garage"
+        ],
+        "predicates": [
+          {
+            "field": "beat",
+            "op": "eq",
+            "value": "song"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.origin.song.01",
+          "text": "♪ Sun goes down. The tide rolls in. ♪",
+          "subtitle": "♪ Sun goes down. The tide rolls in. ♪",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "softly sung",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null,
+          "durationMs": 6500
         }
       ]
     },
@@ -16948,7 +17001,7 @@
           {
             "field": "beat",
             "op": "eq",
-            "value": "home"
+            "value": "hum"
           }
         ]
       },
@@ -16960,8 +17013,8 @@
       "lines": [
         {
           "id": "idle.story.hum.01",
-          "text": "Mm, mm-mm…",
-          "subtitle": "Mm, mm-mm…",
+          "text": "[Hums a tune]",
+          "subtitle": "[Hums a tune]",
           "speaker": "self",
           "personalityPreference": null,
           "emotion": "neutral",
@@ -16972,6 +17025,51 @@
             "assetId": null
           },
           "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.story.song",
+      "type": "line",
+      "triggerId": "idle.story",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "garage_song"
+      ],
+      "eligibility": {
+        "contexts": [
+          "garage"
+        ],
+        "predicates": [
+          {
+            "field": "beat",
+            "op": "eq",
+            "value": "song"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.story.song.01",
+          "text": "♪ Sun goes down. The tide rolls in. ♪",
+          "subtitle": "♪ Sun goes down. The tide rolls in. ♪",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "softly sung",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null,
+          "durationMs": 6500
         }
       ]
     },

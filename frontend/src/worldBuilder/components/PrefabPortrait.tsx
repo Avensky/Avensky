@@ -4,14 +4,15 @@ import { isFence } from "../fences/catalog";
 import { useEffect, useRef, useState } from "react";
 import type { Piece } from "../document/layoutDocument";
 import { Thumbnail } from "./EditorArtwork";
-import { prefabPortrait, portraitSource } from "./prefabPortraits";
+import { objectPortrait, prefabPortrait, portraitSource } from "./prefabPortraits";
 
 /** Lazy, cached asset portraits; keeps schematic art for authored box prefabs. */
-export function PrefabPortrait({ piece }: { piece: Piece }) {
+export function PrefabPortrait({ piece, transportFile }: { piece: Piece; transportFile?: Blob }) {
   const fence=useFenceKit(isFence(piece.id))?.shapes.get(piece.id);
   const holder = useRef<HTMLSpanElement>(null);
-  const [image, setImage] = useState<string | null>(null);
-  const hasModel = Boolean(portraitSource(piece));
+  const [portrait, setPortrait] = useState<{ image: string; file?: Blob }>();
+  const image = portrait?.file === transportFile ? portrait?.image : undefined;
+  const hasModel = Boolean(transportFile || portraitSource(piece));
   useEffect(() => {
     if (!hasModel || !holder.current) return;
     let active = true;
@@ -19,8 +20,18 @@ export function PrefabPortrait({ piece }: { piece: Piece }) {
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
-        prefabPortrait(piece)?.then(
-          (value) => { if (active) setImage(value); },
+        const model = piece.model;
+        const picture = transportFile && model
+          ? objectPortrait("transport-" + model.asset + "-" + model.source_sha256, async () => {
+            const [{ readTransportScene }, { releaseLocalScene }] = await Promise.all([
+              import("../models/transportArt"), import("../scene/releaseLocalScene"),
+            ]);
+            const object = await readTransportScene(model.asset, transportFile);
+            return { object, dispose: () => releaseLocalScene(object) };
+          }, { direction: [.65, .6, 1.5] })
+          : prefabPortrait(piece);
+        picture?.then(
+          (value) => { if (active) setPortrait({ image: value, file: transportFile }); },
           () => { /* Preserve the schematic if a GLB is unavailable. */ },
         );
       },
@@ -28,7 +39,7 @@ export function PrefabPortrait({ piece }: { piece: Piece }) {
     );
     observer.observe(holder.current);
     return () => { active = false; observer.disconnect(); };
-  }, [piece, hasModel]);
+  }, [piece, hasModel, transportFile]);
   if (fence) return <FencePortrait piece={piece} geometry={fence}/>;
   return (
     <span className="le-portrait" ref={holder}>

@@ -27,3 +27,8 @@ avenlab-server/runtime/
 /frontend/local-garage-audio/
 
 /frontend/public/audio/radio/
+
+# Licensed Rook actor, native donor outfits and private fitting exports
+/frontend/public/models/characters/male/rook/*.glb
+/frontend/public/models/characters/male/wardrobe/dorian/*.glb
+/frontend/public/models/characters/male/wardrobe/alpha/rook-medieval/

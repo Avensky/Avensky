@@ -26,6 +26,7 @@
     "title": "Night racer",
     "bio": "Rook learned the city running deliveries after dark. Now he organizes hill climbs and judges a run by how much speed you carry out of the last corner.",
     "outfits": [
+      { "id": "dorian-original-06", "name": "Shirt and tie · harness", "jacket": "#e9e9e7", "trim": "#634b3b" },
       { "id": "night-run", "name": "Night run", "jacket": "#493851", "trim": "#dfa9ea" },
       { "id": "race-crew", "name": "Race crew", "jacket": "#664139", "trim": "#f2c56d" },
       { "id": "dorian-original-01", "name": "Long coat · open shirt", "jacket": "#202126", "trim": "#e9e9e7" },
@@ -33,7 +34,6 @@
       { "id": "dorian-original-03", "name": "Long coat · shirt and tie", "jacket": "#202126", "trim": "#e9e9e7" },
       { "id": "dorian-original-04", "name": "Short coat · shirt and tie", "jacket": "#202126", "trim": "#e9e9e7" },
       { "id": "dorian-original-05", "name": "Long coat · turtleneck", "jacket": "#202126", "trim": "#2d2b29" },
-      { "id": "dorian-original-06", "name": "Shirt and tie · harness", "jacket": "#e9e9e7", "trim": "#634b3b" },
       { "id": "dorian-original-07", "name": "Open shirt · harness", "jacket": "#e9e9e7", "trim": "#634b3b" },
       { "id": "rook-leather-jacket", "name": "Fitted leather jacket", "jacket": "#49311f", "trim": "#202126" }
     ]

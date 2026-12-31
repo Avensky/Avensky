@@ -3,7 +3,7 @@ import { ClusterFlags, clusterFlag } from "../../store/telemetry/clusterMasks";
 import { VehicleFlags, hasFlag } from "../../store/input/protocol/inputMasks";
 import { ResourceFlags } from "../../store/telemetry/resourceMasks";
 import { SPEED_LAMP_POSITIONS } from "./gaugeGeometry";
-import { cockpitStatus } from "../../store/input/protocol/cockpitMasks";
+import { cockpitStatus, unpackCockpit } from "../../store/input/protocol/cockpitMasks";
 import type { DisplayPower } from "./dashboardModel";
 
 const Lamp = memo(function Lamp({
@@ -147,12 +147,13 @@ export const ResourceLights = memo(function ResourceLights({
   live: boolean;
   cockpitMask: number | null;
 }) {
-  const assist = cockpitMask === null ? 0 : (cockpitMask >>> 4) & 3;
+  const { assist } = unpackCockpit(cockpitMask ?? 0);
   const traction = cockpitStatus(cockpitMask);
   const latched = traction.tractionLatchedOff || assist === 3;
   const temporarilyOff = traction.launchOff || (!latched && !tcsEnabled && (assist === 1 || assist === 2));
   const checking = power === "cranking";
   const bulbCheck = checking || power === "on";
+  const sport = live && (bulbCheck || power === "running") && assist === 1;
   const state = (flag: number) =>
     Boolean(fields & flag) && clusterFlag(mask, flag);
   const supplied = (flag: number) => mask !== null && Boolean(fields & flag);
@@ -218,8 +219,8 @@ export const ResourceLights = memo(function ResourceLights({
         aria-label={`Traction off symbol: ${live && (latched || temporarilyOff) && !tcsEnabled ? "on" : "off"}`}>
         <span className="gauge-skid-icon" aria-hidden="true" />OFF
       </span>
-      <span className="gauge-vsc-warning" data-lamp="VSC mode" data-sport={assist === 1}
-        data-active={live && assist === 1} aria-label={`VSC SPORT: ${live && assist === 1 ? "on" : "off"}`}>
+      <span className="gauge-vsc-warning" data-lamp="VSC mode" role="img"
+        data-active={sport} aria-label={`VSC SPORT: ${sport ? "on" : "off"}`}>
         VSC<br />SPORT
       </span>
       <Lamp

@@ -14,6 +14,8 @@ import { recordedVoiceUrl } from "./voiceAudition";
 import { CHARACTER_VOICES, equippedCharacterVoice, type CharacterVoiceId } from "./characterVoices";
 import { dialogueActorKey, harborBulletin, setStoryMark, storyMark } from "./garageStory";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
+import { useRadioStore } from "../../store/radio/radioStore";
+import { characterSpeech } from "./characterSpeech";
 
 // The garage actor reports real animation starts. Use an exact text-and-audio
 // pair whenever a trigger has recorded lines.
@@ -42,6 +44,8 @@ let idleReadyAt = Infinity;
 let idleSpeaker: string | null = null;
 let idleTurn = 0;
 let lastIdleAt = -Infinity;
+const SONG_GAP_MS = 8 * 60_000;
+let nextSongAt = Infinity;
 const pokeTracker = createPokeTracker();
 
 // Preserve the existing saved personality enum. These provisional mappings affect
@@ -79,6 +83,7 @@ export function activateGarageDialogue(speakerId: string, context: GarageDialogu
     idleSpeaker = speakerId;
     idleTurn = 0;
     lastIdleAt = -Infinity;
+    nextSongAt = performance.now() + SONG_GAP_MS;
   }
   pokeTracker.reset();
   deferGarageIdle();
@@ -116,8 +121,10 @@ export function greetGarage() {
   const speaker = current.speakerId;
   if (storyMark(speaker, "firstDay") == null) setStoryMark(speaker, "firstDay", harborBulletin().day);
   if (storyMark(speaker, "opening") === "pending") {
-    if (emitGarageDialogue("garage.origin", { transitionComplete: true, firstStory: true }) === "started")
+    if (emitGarageDialogue("garage.origin", { transitionComplete: true, firstStory: true, beat: "song" }) === "started") {
       setStoryMark(speaker, "opening", "told");
+      nextSongAt = performance.now() + SONG_GAP_MS;
+    }
     return;
   }
   emitGarageDialogue("garage.enter", { transitionComplete: true });
@@ -127,16 +134,25 @@ export function notifyGarageIdleAnimation(emote: string) {
   if (current?.context === "garage" && idleEntriesByEmote.has(emote)) notifyGarageIdle(emote);
 }
 
+export const garageRadioAudible = (radio: ReturnType<typeof useRadioStore.getState>) =>
+  radio.inRange && radio.powered && radio.playing && !radio.muted && radio.volume > 0;
+
 export function notifyGarageIdle(emote?: string) {
   const now = performance.now();
   if (!current || now < idleReadyAt || now - lastIdleAt < 90000 || dialogueDirector.getSnapshot()) return;
   if (current.context === "heroes" && useUIStore.getState().workshopEntry !== "wardrobe") return;
   if (current.context === "world_editor" && useGarageEditor.getState().page !== "room") return;
   const { speakerId, context } = current;
+  if (context === "garage" && storyMark(speakerId, "opening") === "pending") return;
   const { day, bulletin } = harborBulletin();
   const fields = { combatActive: false, speechChannelAvailable: true, idleEligible: true, alone: true };
   let result;
-  if (idleTurn % 3 === 1 && storyMark(speakerId, "news") !== day) {
+  if (characterSpeech.hasForegroundSpeech()) return;
+  const radioAudible = garageRadioAudible(useRadioStore.getState());
+  if (context === "garage" && idleTurn % 3 === 2 && now >= nextSongAt && !radioAudible) {
+    result = emitGarageDialogue("idle.story", { ...fields, beat: "song" });
+    if (result === "started") nextSongAt = now + SONG_GAP_MS;
+  } else if (idleTurn % 3 === 1 && storyMark(speakerId, "news") !== day) {
     result = emitGarageDialogue("idle.story", { ...fields, beat: "news", bulletin });
     if (result === "started") setStoryMark(speakerId, "news", day);
   } else if (context === "garage" && idleTurn % 3 === 0 && (idleTurn > 0 || emote === "005")) {

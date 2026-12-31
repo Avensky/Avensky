@@ -57,6 +57,11 @@ export const PAUSE_MENU_ITEMS = [
     label: "Parking",
     description: "Reserve a bay or return to your space.",
   },
+  {
+    id: "phone",
+    label: "Phone",
+    description: "Open your apps and messages.",
+  },
 ] as const;
 
 type PauseRailItem = Exclude<(typeof PAUSE_MENU_ITEMS)[number]["id"], "resume">;
@@ -73,7 +78,7 @@ export const PAUSE_CHANGE_VEHICLE_INDEX = PAUSE_MENU_ITEMS.findIndex((item) => i
 export const PAUSE_PARKING_INDEX = PAUSE_MENU_ITEMS.findIndex((item) => item.id === "parking");
 const PAUSE_MENU_RAILS = [
   { ...pauseRail("Drive", "vehicle_select", "cockpit", "parking", "settings", "debug_menu"), controller: "LB", keyboard: "Q" },
-  { ...pauseRail("Session", "missions", "career", "social", "leave_game"), controller: "RB", keyboard: "E" },
+  { ...pauseRail("Session", "missions", "career", "social", "phone", "leave_game"), controller: "RB", keyboard: "E" },
 ] as const;
 
 export function pauseMenuRails(vehicleSelectionAvailable: boolean, parkingAvailable: boolean) {

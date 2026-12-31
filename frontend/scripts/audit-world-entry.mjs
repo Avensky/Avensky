@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { checkGpuStartup, gpuBackendFromArgs, gpuLaunchOptions, inspectGpuBackend, requireRequestedGpuBackend } from './harbor-gpu-backend.mjs';
 import { openCadenceSession, measureCadenceWindow, measureRasterControl, measureDrawControl, summarizeCadence, summarizeImpact } from './recovery-frame-cadence.mjs';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
@@ -12,6 +13,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // production GameUI and the installed authored world with controlled transport.
 // Private GLBs/captures remain at caller-selected paths outside the checkout.
 const args = process.argv.slice(2);
+const gpuBackend = gpuBackendFromArgs(args);
+const linuxDisplay = args.some(arg => arg === '--linux-display' || arg.startsWith('--linux-display='))
+  ? await import('./harbor-linux-launch.mjs') : null;
+const displayMode = linuxDisplay?.linuxDisplayMode(args);
+if (displayMode && (process.platform !== 'linux' || gpuBackend !== 'swiftshader' || !args.includes('--respawn-gl-calls') ||
+    !args.includes('--touch-multiprocess') || !args.includes('--no-screenshots') || args.includes('--sync-gpu')))
+  throw Error('--linux-display requires a Linux multiprocess SwiftShader respawn driver trace without screenshots or a GPU drain.');
 const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback;
 const deathDiagnostics = args.includes('--death-audit');
 const observeDeath = args.includes('--observe-death-orbit');
@@ -27,6 +35,16 @@ const multiprocess = args.includes('--touch-multiprocess');
 const routeChallenge = args.includes('--input-route-challenge');
 const frameDelivery = args.includes('--frame-delivery');
 const framePipelineOnly = args.includes('--frame-pipeline-only');
+const originalHudRespawn = args.includes('--original-hud-respawn');
+const respawnSwapTrace = args.includes('--respawn-swap-trace');
+const respawnGlCalls = args.includes('--respawn-gl-calls');
+const verifyForwardBoxes = args.includes('--verify-forward-boxes');
+if (verifyForwardBoxes && (!originalHudRespawn || respawnSwapTrace || gpuBackend !== 'swiftshader'))
+  throw Error('--verify-forward-boxes requires a separate SwiftShader --original-hud-respawn replay without --respawn-swap-trace.');
+if (respawnGlCalls && !respawnSwapTrace) throw Error('--respawn-gl-calls requires --respawn-swap-trace.');
+if (respawnSwapTrace && !originalHudRespawn) throw Error('--respawn-swap-trace requires --original-hud-respawn.');
+if (originalHudRespawn && (!framePipelineOnly || args.includes('--frame-limit')))
+  throw Error('--original-hud-respawn requires the standard --frame-pipeline-only replay.');
 const visualStateAudit = args.includes('--visual-state-audit');
 const drawSchedulerAudit = args.includes('--draw-scheduler-audit');
 if (drawSchedulerAudit && (!visualStateAudit || routeChallenge))
@@ -82,6 +100,12 @@ const runnerSha256 = sha256(await readFile(fileURLToPath(import.meta.url)));
 const installedDependencies = { frontendLockSha256: sha256(await readFile(join(frontend, 'package-lock.json'))),
   threeVersion: JSON.parse(await readFile(join(frontend, 'node_modules/three/package.json'), 'utf8')).version };
 const source = { checkoutHead, runner: { path: runnerPath, sha256: runnerSha256 }, node: process.version, installedDependencies };
+if (displayMode) {
+  const path = 'frontend/scripts/harbor-linux-launch.mjs';
+  source.linuxDisplayObserver = { path, sha256: sha256(await readFile(join(checkout, path))) };
+}
+const gpuBackendPath = 'frontend/scripts/harbor-gpu-backend.mjs';
+source.gpuBackend = { path: gpuBackendPath, sha256: sha256(await readFile(join(checkout, gpuBackendPath))) };
 const observerPath = join(frontend, 'previews/world-entry-gl-probe.js');
 const observerScript = glAttribution ? await readFile(observerPath, 'utf8') : null;
 if (observerScript) source.glObserver = { path: 'frontend/previews/world-entry-gl-probe.js',
@@ -97,6 +121,17 @@ if (frameLimit) {
   source.frameLimitObserver = { path: limitPath, sha256: sha256(limitScript) };
   const path = 'frontend/scripts/frame-limit-motion.mjs';
   source.frameLimitMotion = { path, sha256: sha256(await readFile(join(checkout, path))) };
+}
+const hudRespawn = originalHudRespawn ? await import('./harbor-original-hud-respawn.mjs') : null;
+if (hudRespawn) {
+  const path = 'frontend/scripts/harbor-original-hud-respawn.mjs';
+  source.originalHudRespawnAnalysis = { path, sha256: sha256(await readFile(join(checkout, path))) };
+}
+if (respawnSwapTrace) {
+  for (const name of ['harbor-respawn-swap-capture', 'harbor-respawn-swap', 'harbor-swap-dependency', 'harbor-present-gl', 'harbor-respawn-first-draw']) {
+    const path = 'frontend/scripts/' + name + '.mjs';
+    source[name] = { path, sha256: sha256(await readFile(join(checkout, path))) };
+  }
 }
 const frameGpuPath = 'frontend/previews/world-entry-frame-gpu.js';
 const frameGpuScript = frameDelivery ? await readFile(join(checkout, frameGpuPath), 'utf8') : null;
@@ -213,6 +248,10 @@ await build({ configFile: false, root: frontend, mode: 'staging', define, logLev
       if (!(await stat(path).catch(() => null))?.isFile()) continue;
       inputs[path.slice(checkout.length + 1)] = createHash('sha256').update(await readFile(path)).digest('hex');
     }
+    // Vite inlines this nested CSS import without giving it a Rollup module ID.
+    // The shifter comparison needs the gate's sizing rules alongside its component.
+    const gateStyle = 'frontend/src/ui/Cockpit/styles/mechanical.css';
+    inputs[gateStyle] = sha256(await readFile(join(checkout, gateStyle)));
     await writeFile(join(output, 'build-sources.json'), JSON.stringify(inputs, null, 2));
   } }],
   build: { lib: { entry: join(frontend, 'previews/world-entry-audit.tsx'), formats: ['es'],
@@ -315,10 +354,13 @@ const playwrightUrl = import.meta.resolve(playwrightModule);
 const playwrightPackage = JSON.parse(await readFile(join(dirname(fileURLToPath(playwrightUrl)), 'package.json'), 'utf8'));
 assert(['playwright', 'playwright-core'].includes(playwrightPackage.name), 'The supplied module must belong to an installed Playwright package');
 const { chromium } = await import(playwrightUrl);
-const launchOptions = { executablePath: option('--chromium', process.env.CHROME_BIN), headless: true,
+const gpuLaunch = gpuLaunchOptions(gpuBackend);
+const displayLaunch = linuxDisplay?.linuxDisplayOptions(displayMode);
+const launchOptions = { executablePath: option('--chromium', process.env.CHROME_BIN), headless: displayLaunch?.headless ?? true,
+  ...(gpuLaunch.ignoreDefaultArgs ? { ignoreDefaultArgs: gpuLaunch.ignoreDefaultArgs } : {}),
   args: ['--no-sandbox', '--disable-dev-shm-usage', ...(inputLatency ? ['--enable-automation'] : []),
-    ...(multiprocess ? [] : ['--single-process', '--no-zygote']), '--use-gl=angle',
-    '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] };
+    ...(multiprocess ? [] : ['--single-process', '--no-zygote']), ...gpuLaunch.args, ...(displayLaunch?.args ?? []),
+    ...(respawnGlCalls ? ['--enable-gpu-service-tracing'] : [])] };
 // BrowserServer exposes the actual child process without private Playwright
 // properties, so native process loss is distinguishable from an app exception.
 const browserServer = deathDiagnostics ? await chromium.launchServer(launchOptions) : null;
@@ -327,6 +369,7 @@ const browser = browserServer ? await chromium.connect(browserServer.wsEndpoint(
 const context = await browser.newContext({ deviceScaleFactor: 1 });
 const report = { source, release, environment: { node: process.version, playwright: playwrightPackage.version,
   playwrightPackage: playwrightPackage.name, chromium: browser.version(), chromiumArguments: launchOptions.args,
+  gpu: { requested: gpuBackend, gameplay: null, rendererKind: 'unknown', chromium: null, hardwareVerified: false, appleVirtualMetalVerified: false },
   threeInstalled: installedDependencies.threeVersion, threeAtBuild: source.build.provenance?.installedDependencies?.threeVersion ?? null,
   checkoutHead, buildHead: source.build.provenance?.buildHead ?? null, productionBase: source.build.productionParity?.commit ?? null }, cases: [], errors: [], injectedFailureErrors: [], unavailableAssets: [], console: [], requests: [], crashed: false };
 if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviations: [], gestures: [],
@@ -336,9 +379,11 @@ if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviation
     coldFirstRecoveryOnly: coldRecovery, touchOrbit, firstExterior, inputLatency, multiprocess, routeChallenge, visualStateAudit,
     ...(drawSchedulerAudit ? { drawSchedulerAudit: true } : {}),
     ...(frameLimit ? { frameLimit } : {}),
+    ...(originalHudRespawn ? { originalHudRespawn: true } : {}),
+    ...(respawnSwapTrace ? { respawnSwapTrace: true, respawnGlCalls } : {}),
     ...(traceFramePipeline ? { frameDelivery, drainFrameBacklog, framePipelineOnly } : {}), frameCadence, nativeCadence, glAttribution, rainBeforeImpact, weatherFirstUse, verifyPreparedWeather },
-  environment: 'Controlled transport and motion; Chromium SwiftShader. Timing is local diagnostic evidence, not phone performance.' };
-let activePage, nativeTrace, touchAudit, orbitPresentation, inputEnvironment, preSwipeClock;
+  environment: 'Controlled transport and motion in Chromium. Graphics details are in environment.gpu. Timing measures this host.' };
+let activePage, nativeTrace, touchAudit, orbitPresentation, respawnSwapCapture, inputEnvironment, preSwipeClock;
 const hostClock = visualStateAudit ? await import('./harbor-host-clock.mjs') : null;
 const motionCaptures = [];
 const limitCheckpoints = [];
@@ -469,11 +514,18 @@ function verifyWeatherReplay(profile) {
   return receipts;
 }
 try {
+  // Keep the browser's graphics status even if the fixture never creates its
+  // first gameplay context. Only an observed game context can qualify a run.
+  if (gpuBackend !== 'swiftshader') {
+    report.environment.gpu = await inspectGpuBackend(browser, null, gpuBackend);
+    checkGpuStartup(report.environment.gpu);
+  }
   const query = new URLSearchParams({ dpr: option('--dpr', '1') });
   if (args.includes('--sync-gpu')) query.set('sync_gpu', '1');
   if (deathDiagnostics) query.set('death_audit', '1');
   if (frameCadence) query.set('frame_cadence', '1');
   if (touchOrbit) query.set('touch_orbit', '1');
+  if (originalHudRespawn) query.set('original_hud_respawn', '1');
   if (frameLimit) query.set('frame_limit', frameLimit);
   if (frameCadence || touchOrbit || weatherFirstUse || verifyPreparedWeather) query.set('weather_first_use', '1');
   const address = `http://127.0.0.1:${server.address().port}/?${query}`;
@@ -498,6 +550,12 @@ try {
   }
   const page = await context.newPage();
   activePage = page;
+  if (verifyForwardBoxes) {
+    const path = 'frontend/previews/world-entry-forward-boxes.js';
+    const script = await readFile(join(checkout, path), 'utf8');
+    source.forwardBoxProbe = { path, sha256: sha256(script) };
+    await page.addInitScript({ content: script });
+  }
   if (limitScript) await page.addInitScript({ content: limitScript });
   if (touchScript) await page.addInitScript({ content: traceFramePipeline
     ? 'window.auditFramePipeline = true;\n' + touchScript : touchScript });
@@ -556,7 +614,14 @@ try {
   await capture('entry-first-frames');
   await page.waitForFunction(() => { const state = window.audit.state(); return state.eye && state.cockpit.console && !state.loading && state.reveals.length || state.fatal; }, null, { timeout: 180000 });
   const ready = await capture('entry-ready');
+  if (displayMode)
+    report.environment.linuxDisplay = await linuxDisplay.inspectLinuxDisplay(displayMode, browser, page, browserServer.process().pid);
+  const observedGpu = await inspectGpuBackend(browser, page, gpuBackend);
+  // Preserve the earlier browser evidence if the page or GPU process was lost.
+  if (gpuBackend !== 'swiftshader') observedGpu.atLaunch = report.environment.gpu;
+  report.environment.gpu = observedGpu;
   assert(!ready.fatal, 'production world must not enter the application error fallback');
+  requireRequestedGpuBackend(report.environment.gpu);
   assert.equal(ready.cameraMode, 'FIRST_PERSON');
   assert.equal(ready.map, 'harbor_gate');
   assert.equal(ready.authoredObjects, 1209, 'the actual installed map is rendered');
@@ -632,7 +697,7 @@ try {
     await settle(); const cancelled = await page.evaluate(() => window.audit.state());
     assert.equal(cancelled.cameraDraft, null); assert.equal(cancelled.savedCamera, null);
     assert.equal(cancelled.cameraMode, original.cameraMode);
-    assert(!cancelled.projection.view?.enabled, 'Cancel restores the unshifted default');
+    assert.deepEqual(cancelled.projection.view, original.projection.view, 'Cancel restores the original driver framing');
     assert(Math.hypot(...cancelled.camera.map((value, i) => value - original.camera[i])) < 1e-4);
     await page.evaluate(() => window.audit.openCamera());
     await preset.click(); await page.getByRole('button', { name: 'Save view', exact: true }).click();
@@ -702,6 +767,8 @@ try {
   if (deathDiagnostics) await page.evaluate(() => window.audit.mark('alive-before-impact'));
   await page.evaluate(() => window.audit.fullSpeed());
   await settle(deathDiagnostics ? 12 : 4); const fast = await capture('full-speed-first-person');
+  const drivingHud = originalHudRespawn ? await page.evaluate(() => window.audit.originalHudState()) : null;
+  let measuredRespawn;
   if (nativeTrace) await nativeTrace.start();
   if (frameCadence) await cadenceWindow('cadence-driving', 'FIRST_PERSON', false);
   assert(fast.canDrive && !fast.health.defeated, 'the driving scene is live before the impact');
@@ -800,7 +867,11 @@ try {
     const { openTouchOrbit } = await import('./touch-orbit.mjs');
     const { startOrbitPresentation } = await import('./orbit-presentation.mjs');
     touchAudit = await openTouchOrbit(context, page, firstExterior, inputLatency, visualStateAudit);
-    orbitPresentation = await startOrbitPresentation(page, { inputLatency, frameDelivery: traceFramePipeline, frameGpuObserved: frameDelivery, visualStateAudit, drawSchedulerAudit });
+    if (respawnSwapTrace) {
+      const { openRespawnSwapCapture } = await import('./harbor-respawn-swap-capture.mjs');
+      respawnSwapCapture = openRespawnSwapCapture(output);
+    }
+    orbitPresentation = await startOrbitPresentation(page, { inputLatency, frameDelivery: traceFramePipeline, frameGpuObserved: frameDelivery, visualStateAudit, drawSchedulerAudit, respawnSwapCapture });
     if (hostClock) preSwipeClock = await hostClock.sampleHarborHostClock(page);
   }
   async function captureMotion(view) {
@@ -838,7 +909,28 @@ try {
     }
     const trials = reference ? [...data.trials, reference.trial] : data.trials;
     const captures = reference ? [...data.captures, reference.capture] : data.captures;
-    const presentation = await orbitPresentation.finish(trials, captures, frameLimit ? motionCaptures : null);
+    const marks = measuredRespawn ? hudRespawn.respawnFrameMarks(measuredRespawn.capture.frames) : [];
+    const presentation = await orbitPresentation.finish(trials, captures, frameLimit ? motionCaptures : null, marks, measuredRespawn?.capture.previousWreck);
+    if (measuredRespawn) {
+      const native = presentation.originalHudRespawn;
+      report.deathAudit.originalHudRespawn = hudRespawn.summarizeOriginalHudRespawn(measuredRespawn, native?.cases, native?.pipelines, native?.previousWreck);
+      if (respawnSwapCapture) {
+        const { analyzeRespawnSwapTrace } = await import('./harbor-respawn-swap.mjs');
+        const capture = respawnSwapCapture.receipt();
+        const { analyzeHarborFirstDraw } = await import('./harbor-respawn-first-draw.mjs');
+        const recovery = report.deathAudit.originalHudRespawn;
+        const tracePath = join(output, capture.path);
+        const control = displayMode && reference ? {
+          trial: reference.trial,
+          presentation: presentation.cases.find(row => row.label === reference.trial.label),
+          pipeline: presentation.changedFramePipeline.cases.find(row => row.label === reference.trial.label),
+        } : undefined;
+        const analysis = await analyzeRespawnSwapTrace(tracePath, recovery, control);
+        if (capture.complete && capture.dataLossOccurred === false)
+          analysis.firstDraw = await analyzeHarborFirstDraw(tracePath, recovery, analysis);
+        report.deathAudit.respawnSwapTrace = { capture, analysis };
+      }
+    }
     if (hostClock) presentation.hostClock = hostClock.summarizeHarborHostClock(
       preSwipeClock, postSwipeClock, data.trials, data.captures, presentation.cases);
     const routes = presentation.inputLatency?.routes;
@@ -903,7 +995,14 @@ try {
     assert.equal(waiting.recoveryLabel, 'Waiting for safe spawn');
     if (deathDiagnostics) orbitState(waiting, 'zero recovery timer ' + cycle);
     if (deathDiagnostics) await page.evaluate(phase => window.audit.mark(phase), 'confirmed-recovery-' + cycle);
-    await page.evaluate(() => window.audit.respawn());
+    const captured = originalHudRespawn ? await page.evaluate(() => window.audit.captureOriginalHudRespawn()) : null;
+    if (verifyForwardBoxes) {
+      const receipt = await page.evaluate(() => window.auditForwardBoxPixels());
+      await writeFile(join(output, 'forward-box-pixels.json'), JSON.stringify(receipt, null, 2));
+      const { assertForwardBoxPixels } = await import('./harbor-forward-pixels.mjs');
+      assertForwardBoxPixels(receipt);
+    }
+    if (!originalHudRespawn) await page.evaluate(() => window.audit.respawn());
     await settle();
     const revived = cycle === 1 ? await capture('impact-recovered-first-person') : await page.evaluate(() => window.audit.state());
     assertLiveCockpit(revived, 'recovery ' + cycle);
@@ -912,6 +1011,9 @@ try {
     assert.deepEqual(revived.body, [-57.2, .43, -270], 'recovery uses the confirmed safe pose');
     assert(revived.renders > defeated.renders, 'the actual renderer continues across defeat and recovery');
     restored = revived;
+    if (captured) measuredRespawn = { capture: captured, before: hudRespawn.respawnBoundary(waiting),
+      after: hudRespawn.respawnBoundary(revived), seated: hudRespawn.respawnBoundary(fast), drivingHud,
+      restoredHud: await page.evaluate(() => window.audit.originalHudState()) };
     if (touchAudit && !wreckTouchOnly) {
       await touchAudit.healthy();
       await captureMotion('healthy');
@@ -1009,7 +1111,7 @@ try {
         'chase/overhead views', 'camera adjustment'],
       explicitPreparations: weatherFirstUse ? ['rain onset during recovery orbit', 'lightning after cockpit return'] :
         rainBeforeImpact ? ['rain in first person'] : [],
-      environment: 'Fresh Chromium process and page; detailed driver/cockpit entry completes before impact. First exterior recovery view is cold in this run; browser/OS disk caches and software-driver caches are not purged.' };
+      environment: 'Fresh Chromium process and page; detailed driver/cockpit entry completes before impact. First exterior recovery view is cold in this run; browser/OS disk and graphics-driver caches are not purged.' };
     if (glAttribution) {
       const profile = trace.glAttribution;
       assert(profile?.observedRenderers.length, 'The observer saw an actual Three renderer');
@@ -1105,6 +1207,9 @@ try {
   // commands there can hang or obscure the original audit failure.
   const pageAvailable = () => !report.crashed && browser.isConnected() && !activePage?.isClosed();
   if (pageAvailable() && orbitPresentation) await clean('end-orbit-trace', () => orbitPresentation.close());
+  if (respawnSwapCapture && !report.deathAudit.respawnSwapTrace) {
+    report.deathAudit.respawnSwapTrace = { capture: respawnSwapCapture.receipt(), analysis: null };
+  }
   if (pageAvailable() && touchAudit) await clean('close-touch-session', () => touchAudit.close());
   if (pageAvailable() && nativeTrace) await clean('end-cadence-trace', () => nativeTrace.close());
   if (pageAvailable()) await checkpointDiagnostics();

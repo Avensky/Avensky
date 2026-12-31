@@ -95,6 +95,7 @@ const fragment = `
 
 export function DriverWindshield({ player, visible = true }: { player: string; visible?: boolean }) {
   const glass = useRef<Mesh<BufferGeometry, ShaderMaterial>>(null);
+  const drewOnCanvas = useRef(false);
   const read = useFleetPoseReader();
   const map = useWorldStore(s => s.map);
   const covered = useMemo(() => rainCover(map), [map]);
@@ -166,6 +167,12 @@ export function DriverWindshield({ player, visible = true }: { player: string; v
     surface.visible = false;
     if (!visible || !pose || pose.health?.defeated) return;
     const binding = getWindshieldSurface(player);
+    const sensor = state.current;
+    const u = surface.material.uniforms;
+    u.water.value = sensor.water;
+    // Dry glass emits no fragments when the car supplies its own blades.
+    // Keep the first canvas draw so the first rain or washer pass is already warm.
+    if (drewOnCanvas.current && binding?.hasPhysicalWipers && sensor.water === 0) return;
     surface.visible = true;
     surface.geometry = binding?.geometry ?? fallback;
     if (binding) {
@@ -186,9 +193,6 @@ export function DriverWindshield({ player, visible = true }: { player: string; v
       surface.updateMatrix();
     }
     surface.matrixWorldNeedsUpdate = true;
-    const sensor = state.current;
-    const u = surface.material.uniforms;
-    u.water.value = sensor.water;
     u.angle.value = .07 + 1.77 * sensor.sweep;
     // Real blades stay visible at park. The generic blades must too: fading
     // them by sweep angle caused the apparent on/off flicker every cycle.
@@ -204,5 +208,6 @@ export function DriverWindshield({ player, visible = true }: { player: string; v
     strip.needsUpdate = true;
   });
   return <mesh ref={glass} name="driver-windshield" renderOrder={400} raycast={() => {}}
+    onAfterRender={renderer => { if (renderer.getRenderTarget() === null) drewOnCanvas.current = true; }}
     geometry={fallback} material={material} matrixAutoUpdate={false} frustumCulled={false} dispose={null} />;
 }

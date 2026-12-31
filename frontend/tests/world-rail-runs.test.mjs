@@ -49,6 +49,10 @@ test("Summit keeps editable parking and shoulder pieces, with one new median",()
   assert.ok(panels.some(o=>o.id.startsWith("garage-slope-") && o.destruction.enabled));
   const extra={...objects.find(o=>o.id==="viaduct"),id:"other-viaduct"};
   assert.equal(railCount([...objects,extra])-railCount(objects),railCount([extra]));
+  // Area placement prefixes every ID, including the editable shoulders.
+  const embedded=objects.map(o=>({...o,id:"land-12-"+o.id}));
+  assert.equal(railCount(embedded),railCount(objects));
+  assert.equal(fitted(embedded).filter(o=>o.id.startsWith("@land-12-viaduct:")).length,65);
 });
 test("fence variants and legacy straight runs honor placement, overrides and tile damage",()=>{
   for(const id of [...fenceShapes.map(([id])=>id),"downtown-metal-barrier"])
@@ -117,3 +121,5 @@ test("steel masts stay intact while rail ends and diagonal bend chords disappear
     assert.equal(g.groups[0].count,6);
   }
 });
+
+import './helpers/trolleyGuidePicking.mjs';

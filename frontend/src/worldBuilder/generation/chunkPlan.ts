@@ -4,12 +4,15 @@ import { scopeChildren } from "../document/layoutScopes.ts";
 import { validateValley, type ValleyRecipe } from "../document/valleyProfile.ts";
 import { colliderBox } from "./excavation.ts";
 import { lakeAster, landscapeRoad, type LakeRecipe } from "./lakeAster.ts";
+import { parkPond, type PondKind } from "./parkPond.ts";
+import { waterfrontDistrict, waterfrontNames, type WaterfrontStyle } from "./waterfrontDistrict.ts";
 import { riverValley } from "./riverValley.ts";
 import { placeLandscape, sides } from "./landscapePlacement.ts";
 import { linkDistricts } from "./districtLink.ts";
+import { isMooredMarinaBoat } from "../props/sceneryDetail.ts";
 
-export type ChunkRecipe = {kind:"city";seed:number;blocks:2|3} |
-  {kind:"lake";settings:LakeRecipe} | {kind:"river";settings:ValleyRecipe};
+export type ChunkRecipe = {kind:"waterfront";style:WaterfrontStyle;seed:number;includeParking?:boolean} | {kind:"city";seed:number;blocks:2|3} |
+  {kind:"pond";style:PondKind} | {kind:"lake";settings:LakeRecipe} | {kind:"river";settings:ValleyRecipe};
 export type ChunkPlan = {version:1;recipe:ChunkRecipe;side:typeof sides[number];anchor:string|null;connect:boolean};
 
 // Only accept generator parameters. No arbitrary meshes, URLs or instructions.
@@ -20,14 +23,22 @@ export function readChunkPlan(text:string):ChunkPlan {
     (p.anchor!==null && (typeof p.anchor!=="string" || !/^[\w-]{1,96}$/.test(p.anchor))))
     throw Error("Check the plan version, anchor, direction and connection.");
   const recipe=p.recipe;
-  if (recipe?.kind==="river") validateValley(recipe.settings);
+  if (recipe?.kind==="pond") {
+    if (recipe.style!=="duck" && recipe.style!=="park") throw Error("Choose a duck pond or park pond.");
+  } else if (recipe?.kind==="river") validateValley(recipe.settings);
   else {
     const seed=recipe?.kind==="lake"?recipe.settings?.seed:recipe?.seed;
     if (!Number.isSafeInteger(seed) || seed<0 || seed>4294967295) throw Error("Choose a whole seed from 0 to 4294967295.");
     if (recipe.kind==="city") {
       if (![2,3].includes(recipe.blocks)) throw Error("Choose a 2 × 2 or 3 × 3 city grid.");
+    } else if (recipe.kind==="waterfront") {
+      if (!Object.hasOwn(waterfrontNames, recipe.style)) throw Error("Choose a listed waterfront style.");
+      if (recipe.includeParking !== undefined && typeof recipe.includeParking !== "boolean")
+        throw Error("Visitor parking must be enabled or disabled.");
+      if (recipe.includeParking && recipe.style !== "yacht-basin" && recipe.style !== "marina-cove")
+        throw Error("Choose a marina style for visitor parking.");
     } else if (recipe.kind!=="lake" || !["sparse","dense"].includes(recipe.settings.forest) || !["hills","peaks"].includes(recipe.settings.relief))
-      throw Error("Choose a city, lake or river recipe.");
+      throw Error("Choose a city, lake, pond, river or waterfront recipe.");
   }
   return p;
 }
@@ -64,6 +75,8 @@ export function cityGrid(seed:number,blocks:2|3) {
 }
 
 export function generateChunk(recipe:ChunkRecipe) {
+  if (recipe.kind==="waterfront") return waterfrontDistrict(recipe.style, recipe.seed, recipe.includeParking);
+  if (recipe.kind==="pond") return parkPond(recipe.style);
   if (recipe.kind==="city") return cityGrid(recipe.seed,recipe.blocks);
   if (recipe.kind==="river") return riverValley(recipe.settings);
   return lakeAster(recipe.settings);
@@ -74,7 +87,15 @@ export function previewChunk(base:WorldLayout,plan:ChunkPlan,map?:MapDocument|nu
   const {recipe,side,anchor,connect}=readChunkPlan(JSON.stringify(plan));
   const districts=scopeChildren(base,null);
   if (anchor && !districts.some(g=>g.id===anchor)) throw Error("Choose an existing district.");
-  const placement=placeLandscape(base,generateChunk(recipe),side,map,anchor);
+  const source = generateChunk(recipe);
+  const rows = source.groups?.filter(group => group.parentId === "waterfront-slips");
+  let moorings = null;
+  if (rows?.length) {
+    const boats = new Set(source.objects.filter(isMooredMarinaBoat).map(object => object.id));
+    const slipBoats = rows.reduce((total, row) => total + row.objectIds.filter(id => boats.has(id)).length, 0);
+    moorings = { docks:rows.length, slipBoats, sideTies:boats.size - slipBoats };
+  }
+  const placement = {...placeLandscape(base,source,side,map,anchor), moorings};
   const from=anchor??districts[0]?.id;
   if (!from || !connect) return {...placement,link:null,reason:""};
   try {

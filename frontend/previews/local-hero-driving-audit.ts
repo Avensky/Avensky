@@ -6,7 +6,7 @@ import { prepareVillager, applyVillagerLook } from "../src/game/characters/villa
 import { characterLook } from "../src/game/characters/characterCatalog";
 import { createPreparedHeroLeasePool, preparedHeroKey } from "../src/game/characters/preparedHeroLease";
 import { prepareLocalHeroSeat } from "../src/vehicles/drivers/localHeroSeat";
-import { createDriverFleet } from "../src/vehicles/drivers/driverFleet";
+import { isCompleteRookDorian } from "../src/game/characters/rookDorian";
 import { GARAGE_STATIONS } from "../src/game/preview/garageStations";
 import { VEHICLE_MODEL_PATHS } from "../src/vehicles/tools/vehicleModelPaths";
 import { starterDriverCameraPreset } from "../src/utils/starterDriverCamera";
@@ -26,30 +26,29 @@ let assetLoads = 0;
 const load = (url: string) => { assetLoads++; return loader.loadAsync(url); };
 const frame = new Group(); scene.add(frame);
 const garage = new Group();
-type Hero = "Vesper" | "Rook";
+type Hero = "Vesper" | "Dorian";
 type Car = "brz" | "ae86";
 type View = "exterior" | "chase" | "driver";
-const appearance = { body: "female", skin: "#d49673", hair: "#4a251b", hairStyle: "long", headwear: "hat", headwearColor: "#eed29a", top: "#6f203f", bottom: "#172b4a" } as const;
-
 try {
   const sources = {
     Vesper: await load("/models/characters/villagers/villager-female/villager-female.portrait.glb"),
-    Rook: await load("/models/characters/villagers/villager-male/villager-male.glb"),
+    Dorian: await load("/models/characters/male/rook/rook-dorian.v1.glb"),
   };
+  if (!isCompleteRookDorian(sources.Dorian.scene)) throw new Error("The complete Dorian hero is required.");
   const cars = { brz: (await load(VEHICLE_MODEL_PATHS.brz)).scene, ae86: (await load(VEHICLE_MODEL_PATHS.ae86)).scene };
   for (const car of Object.values(cars)) { frame.add(car); car.visible = false; }
   const pools = { Vesper: createPreparedHeroLeasePool<ReturnType<typeof prepareVillager>, { look: ReturnType<typeof characterLook> }>(),
-    Rook: createPreparedHeroLeasePool<ReturnType<typeof prepareVillager>, { look: ReturnType<typeof characterLook> }>() };
-  const counts = { Vesper: { prepares: 0, prepareMs: 0 }, Rook: { prepares: 0, prepareMs: 0 } };
+    Dorian: createPreparedHeroLeasePool<ReturnType<typeof prepareVillager>, { look: ReturnType<typeof characterLook> }>() };
+  const counts = { Vesper: { prepares: 0, prepareMs: 0 }, Dorian: { prepares: 0, prepareMs: 0 } };
   const owners = { garage: Symbol("garage"), driving: Symbol("driving"), walking: Symbol("walking") };
-  const looks = { Vesper: characterLook({ id: "mara-vega", outfit: "shop-crew" })!, Rook: characterLook({ id: "jules-okafor", outfit: "race-crew" })! };
+  const looks = { Vesper: characterLook({ id: "mara-vega", outfit: "shop-crew" })!, Dorian: characterLook({ id: "jules-okafor", outfit: "race-crew" })! };
   const create = (name: Hero) => () => {
     const start = performance.now();
     const model = prepareVillager(sources[name].scene, { female: name === "Vesper", animateFace: true });
     applyVillagerLook(model, looks[name]); counts[name].prepareMs += performance.now() - start; counts[name].prepares++;
     return model;
   };
-  const factories = { Vesper: create("Vesper"), Rook: create("Rook") };
+  const factories = { Vesper: create("Vesper"), Dorian: create("Dorian") };
   let shown: { name: Hero; lease: NonNullable<ReturnType<typeof pools.Vesper.acquire>>; seat: ReturnType<typeof prepareLocalHeroSeat> } | undefined;
   const releaseShown = () => { if (!shown) return; shown.seat?.stop(); shown.lease.release(); shown = undefined; };
   const placeCamera = (model: Car, view: View) => {
@@ -72,7 +71,8 @@ try {
     const lease = pool.acquire(key, preview, owners.driving, factories[name])!;
     frame.add(lease.model.root); applyVillagerLook(lease.model, looks[name]);
     const seat = prepareLocalHeroSeat(lease.model.root, car, lease.model.fittedHair);
-    seat?.update(view === "driver"); shown = { name, lease, seat };
+    if (!seat) { lease.release(); throw new Error(`Unable to fit ${name} in ${car}`); }
+    seat.update(view === "driver"); shown = { name, lease, seat };
     placeCamera(car, view); renderer.render(scene, camera);
     document.getElementById("label")!.textContent = `${name} · ${car.toUpperCase()} · ${view} · actual selected hero`;
     const point = (joint: string) => frame.worldToLocal(lease.model.root.getObjectByName(joint)!.getWorldPosition(new Vector3())).toArray();
@@ -98,19 +98,12 @@ try {
   };
   const measure = () => {
     const rows: Record<string, unknown> = {};
-    for (const name of ["Vesper", "Rook"] as const) {
+    for (const name of ["Vesper", "Dorian"] as const) {
       const handoff = lifecycle(name);
       const variants: Record<string, unknown> = {};
       for (const car of ["brz", "ae86"] as const) {
         const exterior = sample(name, car, "exterior"), chase = sample(name, car, "chase"), driver = sample(name, car, "driver");
-        sample(name, car, "exterior");
-        const actor = shown!.lease.model.root; actor.visible = false;
-        const proxy = createDriverFleet([{ id: "local", vehicle_id: car }], { pose: () => ({ position: [0, 0, 0], rotation: [0, 0, 0, 1] }),
-          appearance: () => ({ ...appearance, body: name === "Vesper" ? "female" : "male" }), offset: (_, out) => out.set(0, 0, 0) });
-        scene.add(proxy.root); proxy.update(camera, 600, 1, false); renderer.render(scene, camera);
-        const oldProxy = { draws: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-        proxy.dispose(); actor.visible = true;
-        variants[car] = { exterior, chase, driver, baselineProceduralProxy: oldProxy };
+        variants[car] = { exterior, chase, driver };
       }
       rows[name] = { ...counts[name], lifecycle: handoff, variants };
     }

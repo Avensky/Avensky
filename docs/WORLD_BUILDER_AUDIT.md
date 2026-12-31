@@ -1,5 +1,84 @@
 # World Builder audit — grow one connected district at a time
 
+## Installed driving worlds
+
+Choose a world in Free Drive to start at its authored spawn points. Under **World Editor → World Projects → Templates**, choose a starting map for an editable draft.
+
+| World | Starting layout |
+| --- | --- |
+| West Ridge Waterfront | West Broadway in Depot Quarter, with GPS routes to the Big E, Waterfront Gardens and West Ridge Library Square. |
+| Summit Crossing | A forested ridge loop with a two-level garage and breakaway rails. |
+| Alpine Circuit | Two mountain switchbacks join the Outer Ridges circuit. |
+| Regional Drive | Start downtown and follow the regional road network out of the city. |
+
+## Geographic District
+
+Open **Generate → Geographic District**. **San Diego** starts with an original four-block sketch of the western edge of downtown. **Create separate project** saves the street network, sidewalks, terrain and individual block districts for editing. The old project stays intact. Team starts face opposite directions along West Broadway.
+
+The [Kettner and Broadway transit stops](https://www.san.org/before-you-go-travel-tips/public-transportation/), the [depot’s twin tiled towers](https://www.greatamericanstations.org/stations/san-diego-ca-san/) and the [former downtown gallery](https://mcasd.org/about/viewpoints/letter-to-the-community-11-22) informed the layout. Twin Dome Depot, Pacific Crown, Harbor Art Museum and Mariner’s Square are original game landmarks. The bay is closer to Pacific Highway, West C continues across the rail yard and all streets carry two-way traffic. Coordinates and relief are illustrative. No imagery or GIS download is bundled.
+
+- **Street spacing** shortens centerline distances to 65%, 80% or 95% before building roads. The clear width stays 9 m. Hills climb east and Valley drops toward the middle where spacing permits. Both use level junctions and a 4.5% grade ceiling. Closely spaced junctions can leave a flat section.
+- **Fill blocks** finds enclosed street polygons, reserves access around all roads and places landmarks before shops, other buildings, trees and lights. A short or narrow block may stay empty. Switch mixes to vary the ordinary frontage. **Streets only** leaves room for hand placement. Rebuilding generates a new project and never replays changes over manual edits.
+- **Average km/h including stops** changes the planning estimate only. The preview reports total road length separately from shortest street distance between opposite extremes on the longer axis. At 30 km/h including stops a 40-minute city journey takes 20 km of connected route. This is a target for linking future districts. It does not add traffic, simulate delays or stretch these four blocks.
+
+### Depot Quarter to the waterfront
+
+Choose **Waterfront drive → Fill blocks → Create separate project**. The six-block preset joins Depot Quarter to Harbor Drive at Harbor Gardens Way, Pier C Street and Broadway Pier Approach. Both drivers start on West Broadway. In Free Drive, open the full GPS map, choose **Places → Big E · docked carrier**, then select **Twin Dome Depot** for the return. The carrier stop is on Harbor Drive beside the quay viewer. The cockpit and full map use the same streets and curbside arrival points.
+
+| District use | Places to find |
+| --- | --- |
+| Public services | Central Library, Harbor Police Station, Harbor Fire Station |
+| Health care | Bayfront Hospital, Bayview Doctors’ Office |
+| Business | Quay Gas Station with two pump islands |
+| Transit | Twin Dome Depot |
+| Waterfront and skyline | Waterfront Gardens, the docked Big E and Harbor Exchange Tower, with Pacific Crown across downtown |
+
+The default 80% Hills preset generates 1.92 km of streets. A two-client release-server replay saved the project, reopened it in the editor and drove both cars from their original West Broadway spawns to Big E and back to the depot. Each client checked both cars for wheel contact, chassis height and arrival. Run `AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/release/avenlab-server" node --test deploy/staging-access/waterfront-drive.test.mjs` from the repository root.
+
+The buildings supply editable exterior landmarks and GPS destinations. Fuel sales, appointments and emergency response remain future interactions. **Streets only** preserves the district roads for hand building. Imported GeoJSON uses its own streets and parcels.
+
+### West Ridge Library Square
+
+Choose **West Ridge Waterfront** in the Free Drive map list to start on West Broadway in the rebuilt district. In **World Builder → Projects → Templates**, the same installed template creates an independent, editable project. Its 825 pieces include Depot Quarter, the Big E waterfront, and Library Square. The installed world uses the stable map ID `west_ridge_waterfront`. [Installed map source](../avenlab-server/src/assets/blocks/west_ridge_waterfront_colliders.json)
+
+Open the saved Depot Quarter–waterfront project. In **Generate → West Ridge Library Square**, review the two northern approaches and choose **Add West Ridge Library Square**. The editor opens the new West Ridge district. One **Undo** restores the draft from before the addition. **Save** keeps the square in the same project. A previously exported layout opens through **Test → Import Layout**.
+
+Harbor Ridge Drive and Pacific Ridge Approach meet at Library Square. Reading Room Lane, West Ridge Service Lane and Market Lane complete the block. From **GPS → Places**, select **West Ridge Library** to arrive beside the central walk. **Central Library** still serves downtown. The square includes a bookshop, laundromat, two smaller commercial frontages and a reading courtyard with tables and chairs.
+
+The preview checks the saved junctions, terrain and existing placements. If a hand-placed building or spawn occupies the square, the preview identifies the conflict and leaves the draft intact. A district already containing West Ridge keeps its existing square.
+
+Two BRZs starting on West Broadway completed a local release-server replay on the 825-piece waterfront save. From the Big E curb, each covered 588 m to West Ridge Library. The return covered 421 m on Harbor Ridge Drive or 882 m on Pacific Ridge Approach with Harbor barricaded. Both clients observed all four tires on the pavement across elevations from 0 to 32.06 m, with a 20 km/h target in West Ridge.
+
+The local two-client replay also checks the last stretch on foot. With test cars parked at the library curb, one driver exits and walks along the 17.84 m approach. The observer must see them grounded at the doorstep. The geometry regression checks ground support, step height and headroom across the full player width. To exercise an existing saved waterfront in the driving and walking replays, set `AVENSKY_TEST_WATERFRONT_LAYOUT` to its layout JSON and run the waterfront command above.
+
+### Import a neighborhood
+
+In **Import GeoJSON**, choose a local file or paste a FeatureCollection and choose **Preview streets**. Use connected LineString or MultiLineString features with 2D WGS84 longitude and latitude. Include a street name in the name or ROADNAME property. Crop, simplify and remove private, unbuilt or non-driving segments before importing. The [San Diego roads catalog](https://data.sandiego.gov/datasets/gis-roads-all/) includes those classes. Check the source license before sharing a derived project.
+
+The browser projects points into local metres, snaps nodes within a source metre, splits at crossings and deduplicates segments. The first importer assumes surface streets throughout. It rejects marked bridges, tunnels and nonzero layers. Omitted levels would produce intersections. One-way restrictions, source heights, imagery, traffic signals and building footprints are outside this importer. No remote URLs are fetched. The project stores generated pieces and an origin and profile summary. Keep the original GeoJSON for another import.
+
+Inputs are bounded at 256 KiB, 512 positions, 96 resulting street segments and 1 km per axis after compression. Keep 12 m between junctions. The editor validates the resulting piece and live message budgets before creation. The same checks now cover Water Crossings. When necessary, the largest Wooded preset omits distant generated ridge pines.
+
+## Water Crossings
+
+Open **Generate → Water Crossings** and choose a starting road. The generator saves a separate Coastal District project with a 64 m channel and three linked roads. The diagram exaggerates elevation. Rebuild after changing the design dimensions. Moving individual pieces by hand does not recalculate the crossing.
+
+Choose a shoreline before creating the project.
+
+- **Marina** adds a paved harbor walk, keeper houses, coastal ridges and 12 moored yachts. On the west bank, continue past the tunnel junction and turn toward the water on Marina Drive. The return loop meets a quay. A sloped gangway leads to the floating pontoon and nine finger docks. The optional Transit archive adds detailed yacht models. The yachts are scenery and leave both shipping berths free.
+- **Wooded** keeps the keeper houses and replaces the long walks with rocky slopes, meadows and pine groves.
+- **Open** keeps the original flat banks. For an earlier Water Crossings project with intact banks, choose **Marina** or **Wooded** and select **Preview shoreline**. Inspect the result in 3D, then cancel or apply. Applying keeps the original road profile and start points. One Undo restores the old banks. Check any custom placements before applying. If the original banks were edited, use **Create separate project**.
+
+All three shorelines share the same crossings.
+
+- **Lift** has two 32 m leaves. A simulated vessel on a collision course requests a lift when it lacks 0.5 m of clearance. The signals turn red and lane routing closes before the leaves rise. The mechanism waits for cars on the deck. After the stern clears, the automatic lift holds for six seconds before lowering. A manually raised bridge stays up. All leaves in a map share the same motion. A static docked model cannot request an opening.
+- **Overpass** provides 45 or 64 m under the lowest girder at mean water level for the 41 or 60 m vessel setting. Both options include a 4 m allowance. The approaches lengthen to stay within the selected 6%, 8% or 10% grade. The piers stand on land.
+- **Tunnel** descends through inland portals beneath 54 or 72 m of water. The central roof sits 3 m below the bottom of the solid bed. A continuous road and roof keep the camera and vehicle dry beneath the navigable water. Deleting the roof exposes the road to the water hazard.
+
+For a vessel test, enter in a car, apply the project in **Test**, then use **Change vehicle → Sea**. Each team needs a free berth. Switch back to a road vehicle to return to an available road spawn. Follow a bank road to either alternate crossing if the lift is operating.
+
+**Connect → Tunnel Pieces** lists BridgeSet, Highway, Tunnel System and Modular Segments. **Drivable only** filters the 73 models to 47 with measured road paths. Segments needs a separate approach. Use **Tunnel model packs** to install the private Structures archive for all four families. The optional Transit archive supplies detailed arch, pier, bore and asphalt art for Water Crossings. The layout retains its roads and collision geometry without either archive.
+
 ## Editor walkthrough
 
 The old header sorted tools by content. A creator could generate a lake and still have to work out which project changed, where its roads ended and whether traffic could leave. Use this sequence for both hand-authored and generated additions.
@@ -13,6 +92,8 @@ The old header sorted tools by content. A creator could generate a lake and stil
 | **Test** | Inspect the roads, lane count and districts with no direct exit. Save and reopen before a drive test. | Check both directions in a vehicle and look for obstructed junctions. A local draft can exceed live test limits. |
 
 ## Reusable plans for AI and manual editing
+
+For seeded waterfront districts or furnishing an existing park or sand beach, see [Marinas and beaches in the World Editor](WATERFRONT_EDITOR.md).
 
 Copy the JSON from **Reusable chunk plan** during preview. Paste one plan at a time into **Generate → Import chunk plan → Load plan**. The editor checks the recipe and uses the same preview and confirmation as the controls. No network model call, script execution or unattended writes are involved.
 

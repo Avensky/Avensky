@@ -1,9 +1,21 @@
+import { mastHardware } from "../roads/signalMast.ts";
+import type { SignalPart } from "../roads/downtownFixtures.ts";
 import { partTransform, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { fixtureDamage, fixtureFeed } from "../generation/fixturePieces.ts";
 import type { HighwayLamp } from "../generation/highwayLamps.ts";
 import { streetProp } from "../props/streetPropCatalog.ts";
 
-function lens(item: LayoutObject) {
+function lens(item: SignalPart) {
+  if(item.piece==="downtown-signal-post"){
+    const mast=mastHardware(item);
+    if(mast){
+      const [w,h,d]=item.size;
+      return {...partTransform(item,{shape:"box",position:[mast.lampReach/w-.443,mast.lampHeight/h,0],
+        size:[.48/w,.034/h,.22/d]}),color:"#ffedc8"};
+    }
+    const x=.37+(item.lampExtension??0)/item.size[0];
+    return {...partTransform(item,{shape:"box",position:[x,.974,0],size:[.18,.005,.56]}),color:"#ffe6ab"};
+  }
   if (item.piece === "highway-lamp" && "lensOffset" in item) {
     const [x,y,z] = (item as HighwayLamp).lensOffset;
     const [sx,sy,sz] = item.size, a = item.yaw * Math.PI / 180;
@@ -40,11 +52,12 @@ export function fixturePlan(objects: LayoutObject[], prefix = "", exclude: strin
     const source = (strip && posts.get(fixtureFeed(item.id) ?? "")) || item;
     const maxHp = source.destruction?.hp ?? fixtureDamage(source.piece)?.hp ?? 1;
     return [{ ...face, id: item.id, source: source.id, key: prefix+source.id,
+      outdoor: ["downtown-signal-post", "harbor-lamp", "highway-lamp", "lamp"].includes(item.piece),
       maxHp, phase: phase(prefix+source.id), flicker: item.piece === "pass-flicker" }];
   });
 }
-type Face = ReturnType<typeof fixturePlan>[number];
-export function brightness(face: Face, hp: number, seconds: number, reduced: boolean) {
+export type FixtureFace = ReturnType<typeof fixturePlan>[number];
+export function brightness(face: FixtureFace, hp: number, seconds: number, reduced: boolean) {
   if (hp <= 0) return .012; // Leave a dark physical housing on an unpowered strip.
   const damage = Math.max(0, 1 - hp / face.maxHp);
   const base = 1 - .55*damage;

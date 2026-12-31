@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PerspectiveCamera, Vector3 } from "three";
-import { applyEditorViewport, editorProjectionFraming, uncoveredEditorViewport } from "../src/worldBuilder/scene/editorViewport.ts";
+import { applyEditorViewport, editorFrameSubjects, editorProjectionFraming, uncoveredEditorViewport } from "../src/worldBuilder/scene/editorViewport.ts";
+
+test("framing a distant beach keeps unrelated spawns and objects outside its camera bounds", () => {
+  const beach = {id:"beach", position:[2000,2,40]}, road = {id:"road", position:[20,2,-80]};
+  const start = {id:"start", position:[-2000,2,0]}, doc = {objects:[beach,road], spawns:[start]};
+  assert.deepEqual(editorFrameSubjects(doc,true,beach.id,null), {objects:[beach],spawns:[]});
+  assert.deepEqual(editorFrameSubjects(doc,true,null,start.id), {objects:[],spawns:[start]});
+  assert.deepEqual(editorFrameSubjects(doc,false,beach.id,null), doc);
+});
 
 const intersects = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 const frames = [

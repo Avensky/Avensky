@@ -4,6 +4,26 @@ on:
   pull_request:
     paths:
       - "frontend/src/controls/**"
+      - "frontend/src/game/hub/**"
+      - "frontend/tests/hub-ledge-*.test.mjs"
+      - "frontend/tests/hub-corner-transfer.test.mjs"
+      - "frontend/tests/hub-surface-follow.test.mjs"
+      - "frontend/tests/hub-wall-climbing.test.mjs"
+      - "frontend/tests/hub-swimming.test.mjs"
+      - "frontend/tests/hub-movement-controls.test.mjs"
+      - "frontend/tests/hub-locomotion-vault.test.mjs"
+      - "frontend/tests/hub-detailed-joints.test.mjs"
+      - "frontend/scripts/humanoid-motion.ts"
+      - "frontend/tests/humanoid-motion.test.mjs"
+      - "frontend/src/game/hub/hubGait.ts"
+      - "frontend/src/game/hub/hubCharacterMotion.ts"
+      - "frontend/src/game/hub/hubMotionPresentation.ts"
+      - ".github/workflows/driving-controls.yml"
+      - "frontend/src/audio/radioRange.ts"
+      - "frontend/src/store/radio/**"
+      - "frontend/src/game/dialogue/RadioDjCaptions.tsx"
+      - "frontend/src/game/dialogue/talkRadio.ts"
+      - "frontend/tests/radio-*.test.mjs"
       - "frontend/src/combat/**"
       - "frontend/src/components/menus/ScreenNotice.tsx"
       - "frontend/src/components/menus/screenNotice.css"
@@ -36,6 +56,14 @@ on:
       - "frontend/src/store/menus/**"
       - "frontend/src/ui/Tactical/**"
       - "frontend/src/ui/DrivingHUD.tsx"
+      - "frontend/src/ui/Dashboard/**"
+      - "frontend/src/store/telemetry/*.ts"
+      - "frontend/src/store/session/networkStore.ts"
+      - "frontend/src/store/session/vehicleConfigStore.ts"
+      - "frontend/src/net/rustSocket.ts"
+      - "frontend/src/net/snapshotDelivery.ts"
+      - "frontend/src/net/snapshotDecoder.ts"
+      - "frontend/src/net/compactSnapshot.ts"
       - "frontend/src/ui/ChatDock.tsx"
       - "frontend/src/ui/drivingHud.css"
       - "frontend/src/ui/GameplayHeader.tsx"
@@ -59,6 +87,7 @@ on:
       - "frontend/src/game/preview/garageParkingCamera.ts"
       - "frontend/src/game/preview/garageBoarding.ts"
       - "frontend/src/game/preview/garageCockpit.ts"
+      - "frontend/src/game/preview/garagePedalRig.ts"
       - "frontend/src/game/preview/prepareGarageFleetVehicle.ts"
       - "frontend/src/game/preview/garageDriveMotion.ts"
       - "frontend/src/game/preview/garageStations.ts"
@@ -82,6 +111,11 @@ on:
       - "frontend/tests/camera-placement.test.mjs"
       - "frontend/tests/camera-adjustment.test.mjs"
       - "frontend/tests/recovery-camera.test.mjs"
+      - "frontend/tests/vehicle-hud.test.mjs"
+      - "frontend/tests/network-snapshot-delivery.test.mjs"
+      - "frontend/tests/snapshot-delivery.test.mjs"
+      - "frontend/tests/compact-snapshot.test.mjs"
+      - "frontend/tests/fixtures/compact-snapshot*.json"
       - "frontend/tests/vehicle-health-hud.test.mjs"
       - "frontend/tests/recovery-hud.test.mjs"
       - "frontend/tests/health-visibility.test.mjs"
@@ -109,7 +143,12 @@ on:
       - "frontend/tests/wheel-console.test.mjs"
       - "frontend/tests/side-mirrors.test.mjs"
       - "frontend/tests/driver-view-batches.test.mjs"
+      - "frontend/tests/brz-pedal-geometry.test.mjs"
       - "frontend/tests/driver-shift.test.mjs"
+      - "frontend/tests/brz-lever-hardware.test.mjs"
+      - "frontend/tests/brz-center-stack.test.mjs"
+      - "frontend/tests/brz-doors.test.mjs"
+      - "frontend/tests/brz-gauge-clearance.test.mjs"
       - "frontend/tests/driver-cockpit.test.mjs"
       - "frontend/tests/brz-column-targets.test.mjs"
       - "frontend/tests/driver-steering.test.mjs"
@@ -132,6 +171,7 @@ on:
       - "frontend/tests/local-hero-presentation.test.mjs"
       - "frontend/tests/world-cockpit-controls.test.mjs"
       - "frontend/tests/cockpit-canvas-gauges.test.mjs"
+      - "frontend/tests/brz-instrument-detail.test.mjs"
       - "frontend/tests/wiper-controls.test.mjs"
       - "frontend/tests/weather-wipers.test.mjs"
       - "frontend/tests/weather-windshield-surface.test.mjs"
@@ -142,6 +182,11 @@ on:
       - "frontend/tests/tank-controls.test.mjs"
       - "frontend/tests/tank-weapons.test.mjs"
       - ".github/workflows/driving-controls.yml"
+
+# A newer commit supersedes only the previous checks for the same PR.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -154,7 +199,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci
+      - name: Verify human ledge hang, shimmy, controlled descent and controls
+        working-directory: frontend
+        run: >-
+          node --test --test-concurrency=1
+          tests/hub-ledge-hang.test.mjs tests/hub-corner-transfer.test.mjs
+          tests/hub-surface-follow.test.mjs tests/hub-wall-climbing.test.mjs
+          tests/hub-locomotion-vault.test.mjs tests/hub-detailed-joints.test.mjs tests/humanoid-motion.test.mjs
+          tests/hub-swimming.test.mjs tests/hub-motion-presentation.test.mjs
+          tests/hub-movement-controls.test.mjs
       - name: Verify input ownership, vehicle entry and contextual actions
         working-directory: frontend
         run: >-
@@ -166,6 +222,10 @@ jobs:
           tests/camera-placement.test.mjs
           tests/camera-adjustment.test.mjs
           tests/recovery-camera.test.mjs
+          tests/vehicle-hud.test.mjs
+          tests/network-snapshot-delivery.test.mjs
+          tests/snapshot-delivery.test.mjs
+          tests/compact-snapshot.test.mjs
           tests/vehicle-health-hud.test.mjs
           tests/recovery-hud.test.mjs
           tests/health-visibility.test.mjs
@@ -181,11 +241,17 @@ jobs:
           tests/controller-drive.test.mjs
           tests/mobile-driver-station.test.mjs
           tests/cockpit-instruments.test.mjs
+          tests/radio-*.test.mjs
           tests/cockpit-controls.test.mjs
           tests/wheel-console.test.mjs
           tests/side-mirrors.test.mjs
           tests/driver-view-batches.test.mjs
+          tests/brz-pedal-geometry.test.mjs
           tests/driver-shift.test.mjs
+          tests/brz-lever-hardware.test.mjs
+          tests/brz-center-stack.test.mjs
+          tests/brz-doors.test.mjs
+          tests/brz-gauge-clearance.test.mjs
           tests/driver-cockpit.test.mjs
           tests/brz-column-targets.test.mjs
           tests/driver-steering.test.mjs
@@ -200,6 +266,7 @@ jobs:
           tests/local-hero-presentation.test.mjs
           tests/world-cockpit-controls.test.mjs
           tests/cockpit-canvas-gauges.test.mjs
+          tests/brz-instrument-detail.test.mjs
           tests/wiper-controls.test.mjs
           tests/weather-wipers.test.mjs
           tests/weather-windshield-surface.test.mjs

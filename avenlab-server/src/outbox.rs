@@ -65,6 +65,16 @@ impl Sender {
             } else { false }
         });
     }
+    // Drop replaceable scenery updates under backpressure. Reserve capacity
+    // for authoritative vehicle events and reliable request replies.
+    pub fn send_optional(&self, text: String) {
+        if self.tx.capacity() <= self.tx.max_capacity() / 2 || self.failed.borrow().is_some() { return; }
+        let bytes = text.len();
+        if self.budget.fetch_update(Ordering::Relaxed, Ordering::Relaxed,
+            |used| used.checked_add(bytes).filter(|next| *next <= self.max_bytes/2)).is_ok() {
+            let _ = self.tx.try_send(Message { text, bytes, budget: self.budget.clone() });
+        }
+    }
     pub fn send(&self, text: String) -> Result<(), ()> {
         if self.failed.borrow().is_some() { return Err(()); }
         let bytes = text.len();

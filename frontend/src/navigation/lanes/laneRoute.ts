@@ -1,4 +1,6 @@
+import { deckBreak, laneDeck, onDeck } from "./viaductLaneSurface.ts";
 import { distance, interpolate, laneTurn, type DrivingLane, type DrivingMap, type LanePoint, type Transport } from "./drivingLanes.ts";
+import {filletOffsetSockets, type OffsetSocketJoin} from './offsetSocketTurn.ts';
 
 export type LanePosition = {
   lane: number;
@@ -10,7 +12,7 @@ export type LanePosition = {
 export function projectLane(l: DrivingLane, lane: number, p: { x: number; z: number; y?: number }): LanePosition {
   const dx = l.end.x - l.start.x, dz = l.end.z - l.start.z, squared = dx * dx + dz * dz;
   const t = Math.max(0, Math.min(1, ((p.x - l.start.x) * dx + (p.z - l.start.z) * dz) / (squared || 1)));
-  const point = interpolate(l.start, l.end, t);
+  const point = onDeck(interpolate(l.start, l.end, t),laneDeck(l));
   const gap = Math.hypot(p.x - point.x, p.z - point.z, p.y === undefined ? 0 : p.y - point.y);
   return { lane, t, point, distance: gap };
 }
@@ -40,7 +42,8 @@ export function locateLane(map: DrivingMap, p: {
 /** Dijkstra on legal exits only. A destination behind the driver on the same
  * one-way lane requires a legal lap back to that lane. */
 
-export function lanePath(map: DrivingMap, start: Pick<LanePosition, "lane" | "t">, end: Pick<LanePosition, "lane" | "t">): number[] | null {
+export function lanePath(map: DrivingMap, start: Pick<LanePosition, "lane" | "t">, end: Pick<LanePosition, "lane" | "t">,
+  allowTurn?: (from: DrivingLane, to: DrivingLane) => boolean): number[] | null {
   if (start.lane === end.lane && start.t <= end.t)
     return [start.lane];
   const cost = new Map<number, number>(), parent = new Map<number, number>(), open = new Set<number>();
@@ -53,7 +56,7 @@ export function lanePath(map: DrivingMap, start: Pick<LanePosition, "lane" | "t"
   }
   const first = map.lanes[start.lane];
   for (const n of first.next)
-    visit(-1, n, distance(first.end, map.lanes[n].start));
+    if (!allowTurn || allowTurn(first, map.lanes[n])) visit(-1, n, distance(first.end, map.lanes[n].start));
   while (open.size) {
     let current = -1, best = Infinity;
     for (const n of open)
@@ -70,17 +73,25 @@ export function lanePath(map: DrivingMap, start: Pick<LanePosition, "lane" | "t"
     open.delete(current);
     const l = map.lanes[current];
     for (const n of l.next)
-      visit(current, n, best + l.length + distance(l.end, map.lanes[n].start));
+      if (!allowTurn || allowTurn(l, map.lanes[n])) visit(current, n, best + l.length + distance(l.end, map.lanes[n].start));
   }
   return null;
 }
 
-export function routePoints(map: DrivingMap, path: number[], start: LanePoint, end: LanePoint) {
-  const points = [start];
+export function routePoints(map: DrivingMap, path: number[], start: LanePoint, end: LanePoint,
+  pose?: {x:number;z:number;y?:number}) {
+  const points = [start], joins:OffsetSocketJoin[]=[];
   for (let i = 0; i < path.length - 1; i++) {
     const a = map.lanes[path[i]], b = map.lanes[path[i + 1]];
-    points.push(a.end, ...laneTurn(a, b));
+    const seam = deckBreak(a,points[points.length-1],a.end);
+    if (seam) points.push(seam);
+    points.push(a.end);
+    const before=points.length-1;
+    points.push(...laneTurn(a, b));
+    joins.push({from:path[i],to:path[i+1],pathIndex:i,before,after:points.length-1});
   }
+  const seam = deckBreak(map.lanes[path[path.length-1]],points[points.length-1],end);
+  if (seam) points.push(seam);
   points.push(end);
-  return points.filter((p, i) => !i || distance(p, points[i - 1]) > .005);
+  return filletOffsetSockets(map,path,points,joins,pose).filter((p,i,all)=>!i||distance(p,all[i-1])>.005);
 }

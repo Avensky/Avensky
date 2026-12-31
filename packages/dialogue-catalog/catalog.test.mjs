@@ -87,3 +87,20 @@ test('garage jokes stay in the right scene and have complete native scripts', ()
   }
   assert.match(es.regions['es-ES']['vehicle.select.inspection'], /ITV/);
 });
+
+test('the wardrobe thought is spoken and the family tune is captioned', () => {
+  const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'));
+  const es = read('./garage-es.v1.json').lines;
+  const ja = read('./garage-ja.v1.json');
+  const jaVariants = read('./garage-ja-variants.v1.json');
+  const english = id => c.entries.find(entry => entry.id === id).lines[0].subtitle;
+  const wardrobe = 'wardrobe.item.002', humming = 'idle.story.hum';
+  assert.equal(english(wardrobe), 'Maybe in a different color.');
+  assert.equal(es[wardrobe], 'Tal vez en otro color.');
+  assert.equal(ja[wardrobe], '別の色もいいかも。');
+  assert.equal(jaVariants.yui[wardrobe], 'ちがう色もかわいいかも。');
+  assert.equal(english(humming), '[Hums a tune]');
+  assert.equal(es[humming], '[Tararea una melodía]');
+  assert.equal(ja[humming], '［鼻歌を歌う］');
+  assert.ok(Object.values(jaVariants).every(variant => !(humming in variant)));
+});

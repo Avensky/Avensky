@@ -1,3 +1,5 @@
+import { TIMES_SQUARE_MAP } from "../../store/selection/worldCatalogCore.ts";
+
 export type WorldShape={x:number;y:number;z:number;w:number;h:number;d:number;yaw:number;color:string};
 /** Bounded geometry preview from the same Rust document as both world selectors.
  * These silhouettes are map geometry, not a claim to be final GLB photography. */
@@ -6,6 +8,8 @@ export function worldPreviewShapes(value:unknown):WorldShape[]{
  const doc=value as Record<string,unknown>,layout=doc.authored_layout as {objects?:unknown[]}|undefined;
  if(Array.isArray(layout?.objects))return layout.objects.slice(0,1500).flatMap(raw=>{
   const o=raw as {position?:number[];size?:number[];yaw?:number;color?:string;piece?:string};
+  // This district already supplies a measured silhouette for each building.
+  if(doc.map_id===TIMES_SQUARE_MAP && o.piece==='stage-times-square')return [];
   if(!o.position||!o.size||![...o.position,...o.size].every(Number.isFinite))return [];
   return [{x:o.position[0],y:o.position[1],z:o.position[2],w:Math.max(.2,o.size[0]),h:Math.max(.2,o.size[1]),d:Math.max(.2,o.size[2]),yaw:(Number.isFinite(o.yaw)?o.yaw!:0)*Math.PI/180,color:/^#[\da-f]{6}$/i.test(o.color??'')?o.color!:'#718390'}];
  });

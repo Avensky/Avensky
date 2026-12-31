@@ -740,7 +740,7 @@ test("wheel and console share authoritative packed controls without additional s
     await t.test(
       "clocks share one slow timer and the future server countdown changes only on whole seconds",
       async () => {
-        const { CabinClock, GearClock, MatchClock } = await load(
+        const { CabinClock, MatchClock } = await load(
           "ui/Cockpit/CabinClock.tsx",
         );
         await act(async () => root.render(null));
@@ -771,7 +771,6 @@ test("wheel and console share authoritative packed controls without additional s
                 "div",
                 null,
                 h(CabinClock),
-                h("svg", null, h(GearClock, { lit: true })),
                 h(MatchClock),
               ),
             ),

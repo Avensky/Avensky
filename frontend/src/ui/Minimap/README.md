@@ -43,3 +43,7 @@ saved minimap size/visibility preferences. Later snapshots and menu close do
 not reopen a map the player has minimized.
 
 In Harbor Canal matches the Rust world samples living teammates' 100 m sectors at 4 Hz. A reliable world-scoped chart is sent to the appropriate team on a change or a new connection. The chart lasts for the world session. A land defender starts with both city banks charted. A carrier team discovers resources by scouting. The full Navigation map exposes known fuel and repair sites and distinguishes unexplored sectors. This controls the GPS display; static world geometry still goes to all players.
+
+## La Jolla Summit time trial
+
+On Mini San Diego, open the cockpit's Navigation tab and choose **Summit time trial**. GPS leads to the Mount Soledad staging area. Cross the green start downhill, pass the two amber checkpoint gates, and cross the finish at La Jolla Shores. The timer uses the vehicle's grounded position and the 60 Hz simulation clock. Leaving the roadway, reversing or teleporting ends the current attempt. Return to the summit for another run, or choose **Leave Summit trial**. Times and course markers are personal to this session.

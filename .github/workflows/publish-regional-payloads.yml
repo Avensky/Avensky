@@ -1,0 +1,153 @@
+name: Publish regional fixture payloads
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  staging-role:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions: {}
+    outputs:
+      arn: ${{ steps.role.outputs.arn }}
+    steps:
+      - id: role
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          if [[ ! "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$ ]]; then
+            echo '::error::The established staging publisher role variable is unavailable in this run.'
+            exit 1
+          fi
+          printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: staging-role
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Keep the established main-branch OIDC subject; no environment on the writer.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          lfs: false
+          persist-credentials: false
+          # Keep both catalogued model pointers. The browser checks the actual
+          # private bytes only after the same-run storage verification.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/build-regional-contract.mjs
+            /scripts/check-regional-models.mjs
+            /scripts/assets/regional_payload_delivery.py
+            /scripts/assets/verify_rook_storage.py
+            /frontend/package*.json
+            /frontend/tsconfig*.json
+            /frontend/scripts/*.json
+            /frontend/scripts/exact-regional-catalogs.mts
+            /frontend/tests/fixtures/
+            /frontend/tests/helpers/weatherGl.mjs
+            /frontend/src/
+            !/frontend/src/**/*.zip
+            /frontend/public/models/buildings/commercial/dining/cafe-01-3x2.glb
+            /frontend/public/models/roads/Road_Narrow_Oneway/Road_Narrow_Oneway_LOD0.glb
+            /avenlab-server/src/assets/
+            /packages/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install the model parser, browser smoke dependencies and publisher SDK
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          python3 -m pip install --disable-pip-version-check 'boto3==1.40.76' &
+          sdk=$!
+          npm --prefix frontend ci --prefer-offline --no-audit --no-fund
+          wait "$sdk"
+      - name: Check deterministic public source bytes before storage authorization
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: node scripts/build-regional-contract.mjs --check
+      - name: Validate fixed catalog and restrict the write and read session
+        id: scope
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          policy="$(python3 scripts/assets/regional_payload_delivery.py prepare \
+            --receipt "$RUNNER_TEMP/regional-payload-publication.json" \
+            --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID")"
+          [[ -n "$policy" ]]
+          printf 'policy=%s\n' "$policy" >> "$GITHUB_OUTPUT"
+      - id: writer
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.staging-role.outputs.arn }}
+          role-duration-seconds: 900
+          role-session-name: regional-payloads-${{ github.run_id }}
+          inline-session-policy: ${{ steps.scope.outputs.policy }}
+          output-env-credentials: false
+          output-credentials: true
+          mask-aws-account-id: true
+      - name: Read both exact private models and publish the seven public payloads
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.writer.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.writer.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.writer.outputs.aws-session-token }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          python3 scripts/assets/regional_payload_delivery.py publish \
+            --receipt "$RUNNER_TEMP/regional-payload-publication.json" \
+            --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" \
+            --models-dir "$RUNNER_TEMP/regional-models"
+      - name: Parse and draw both verified models through the production resource path
+        env:
+          REGIONAL_MODEL_SOURCE_ROOT: ${{ runner.temp }}/regional-models
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: node scripts/check-regional-models.mjs --receipt "$RUNNER_TEMP/regional-model-smoke.json"
+      - name: Complete the receipt only after both real models passed the browser smoke
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          python3 scripts/assets/regional_payload_delivery.py finalize \
+            --receipt "$RUNNER_TEMP/regional-payload-publication.json" \
+            --smoke-receipt "$RUNNER_TEMP/regional-model-smoke.json" \
+            --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
+      - name: Remove private model readbacks from the runner
+        if: always()
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import shutil
+          shutil.rmtree(Path(os.environ["RUNNER_TEMP"]) / "regional-models", ignore_errors=True)
+          PY
+      - name: Preserve the nonsecret complete-readback receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: regional-payload-publication
+          path: |
+            ${{ runner.temp }}/regional-payload-publication.json
+            ${{ runner.temp }}/regional-model-smoke.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7

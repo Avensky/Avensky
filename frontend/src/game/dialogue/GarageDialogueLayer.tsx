@@ -6,10 +6,12 @@ import { ROOK_ID } from "../characters/characterCatalog";
 import { useLocalCharacter } from "../characters/deviceCharacter";
 import { useGarageParking } from "../preview/garageParkingStore";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
-import { activateGarageDialogue, deferGarageIdle, dialogueActorKey, dialogueDirector, emitGarageDialogue, greetGarage, notifyGarageIdle, type GarageDialogueContext } from "./garageDialogueRuntime";
+import { activateGarageDialogue, deferGarageIdle, dialogueActorKey, dialogueDirector, emitGarageDialogue, garageRadioAudible, greetGarage, notifyGarageIdle, type GarageDialogueContext } from "./garageDialogueRuntime";
 import { equippedCharacterVoice } from "./characterVoices";
 import { useGarageDialogueAudio } from "./useGarageDialogueAudio";
 import { characterSpeech } from "./characterSpeech";
+import { storyMark } from "./garageStory";
+import { useRadioStore } from "../../store/radio/radioStore";
 import "./dialogueSubtitle.css";
 
 export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean }) {
@@ -47,23 +49,42 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
   useLayoutEffect(() => { if (announced.current !== routeKey) announced.current = null; }, [routeKey]);
   const snapshot = useSyncExternalStore(dialogueDirector.subscribe, dialogueDirector.getSnapshot, () => null);
 
+  const line = context && snapshot?.speakerId === speakerId && (ambient || !snapshot.triggerId.startsWith("idle.")) ? snapshot : null;
+  const { audioLocked, waitingForAudio } = useGarageDialogueAudio(voices, ambient, context ? routeKey : null, voice, line);
+  const pendingOpening = context === "garage" && speakerId !== null && storyMark(speakerId, "opening") === "pending";
+  const radioAudible = useRadioStore(garageRadioAudible);
+  const foregroundSpeech = useSyncExternalStore(characterSpeech.subscribe, characterSpeech.hasForegroundSpeech, () => false);
+  const waitForOpening = pendingOpening && (line !== null || (voices && (audioLocked || radioAudible || foregroundSpeech)));
+
   useLayoutEffect(() => { characterSpeech.stop(); }, [owner, slot]);
   useLayoutEffect(() => { if (blocked || parking) characterSpeech.stop(); }, [blocked, parking]);
 
   useLayoutEffect(() => {
     if (!context || !speakerId) return;
-    const deactivate = activateGarageDialogue(speakerId, context);
-    // Avoid playing a route greeting on a reversible focus/hover or StrictMode
-    // effect rehearsal. This runs only after the visible route has committed.
-    const enter = window.setTimeout(() => {
+    return activateGarageDialogue(speakerId, context);
+  }, [context, speakerId]);
+
+  useEffect(() => {
+    if (!context || waitForOpening) return;
+    let enter = 0;
+    const schedule = () => {
+      window.clearTimeout(enter);
       if (announced.current === routeKey || document.hidden) return;
-      announced.current = routeKey;
-      if (context === "garage") greetGarage();
-      else emitGarageDialogue(context === "heroes" ? "garage.hero" : "garage.editor",
-        { station: context, transitionComplete: true });
-    }, 300);
-    return () => { window.clearTimeout(enter); deactivate(); };
-  }, [context, speakerId, routeKey]);
+      // Wait for the committed scene and, for a new career's song, browser audio unlock.
+      enter = window.setTimeout(() => {
+        if (context === "garage") greetGarage();
+        else emitGarageDialogue(context === "heroes" ? "garage.hero" : "garage.editor",
+          { station: context, transitionComplete: true });
+        announced.current = routeKey;
+      }, 300);
+    };
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      window.clearTimeout(enter);
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, [context, waitForOpening, routeKey]);
 
   useEffect(() => {
     if (!snapshot || !context) return;
@@ -108,10 +129,8 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
     };
   }, [context, ambient, reduced, speakerId, wardrobe, room]);
 
-  const line = context && snapshot?.speakerId === speakerId && (ambient || !snapshot.triggerId.startsWith("idle.")) ? snapshot : null;
-  const waitingForAudio = useGarageDialogueAudio(voices, ambient, context ? routeKey : null, voice, line);
   return <div className="dialogue-subtitle-region" data-dialogue-context={context ?? undefined} role="status" aria-live="polite" aria-atomic="true">
-    {waitingForAudio && <span className="dialogue-audio-hint menu-panel-frame">Tap or press a key to hear your character</span>}
+    {(waitingForAudio || (pendingOpening && audioLocked)) && <span className="dialogue-audio-hint menu-panel-frame">Tap or press a key to hear your character</span>}
     {subtitles && line && <div className="dialogue-subtitle menu-panel-frame">
       <span className="dialogue-subtitle-speaker">{name ?? "Character"}</span>
       <span className="dialogue-subtitle-text">{line.subtitle}</span>

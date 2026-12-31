@@ -1,3 +1,7 @@
+import { geiselCatalogPiece } from "../generation/geiselLibrary.ts";
+import { aquariumCatalogPiece } from "../generation/birchAquarium.ts";
+import { apparelRack, districtSignPieces } from "../generation/districtShopfronts.ts";
+import { retailPieces } from "../generation/retailHalls.ts";
 import {modelAsset,newModel} from "../models/modelCatalog.ts";
 export const glassDamage = {enabled:true, hp:3, smallArms:1, cannon:1, bomb:1, rubble:'clear' as const};
 export const isServiceGarage = (id: string) => ["fuel-station","repair-shop","service-center"].includes(id);
@@ -204,6 +208,15 @@ const arrow: LayoutPart[] = [
   box([0, 0.5, -0.4], [0.2, 1, 0.14], undefined, false),
 ];
 export const EXTRA_PIECES: Piece[] = [
+  aquariumCatalogPiece, geiselCatalogPiece,
+  {
+    id: "coastal-feather-palm", label: "Coastal feather palm", category: "greenery", collection: "Coastal planting",
+    description: "Wind-responsive palm with arching fronds and a ringed trunk.",
+    size: [7, 11, 7], color: "#ffffff",
+    parts: [box([.017, .415, 0], [.083, .83, .083], "#947c60")],
+  },
+  ...retailPieces,
+  ...districtSignPieces, apparelRack,
   {
     id: "terrain-grass", label: "Grass verge", category: "blocks", collection: "Off-road terrain",
     description: "A grassy run-off area. Rain reduces grip further.",

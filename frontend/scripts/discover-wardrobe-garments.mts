@@ -24,6 +24,7 @@ type Glb = {
   skins?: { inverseBindMatrices?: number; joints?: number[] }[];
   accessors?: { type?: string; componentType?: number; count: number }[];
   buffers?: { uri?: string; byteLength: number }[];
+  materials?: { extras?: { tintChannel?: string }; pbrMetallicRoughness?: { baseColorFactor?: number[] } }[];
   images?: { uri?: string; bufferView?: number }[];
   bufferViews?: { buffer: number; byteOffset?: number; byteLength: number }[];
 };
@@ -45,7 +46,7 @@ const families = [
 ] as const;
 const filenamePattern = /^([a-z0-9]+(?:-[a-z0-9]+)*)(?:\.(garage|mobile))?\.glb$/;
 
-function readGlbJson(file: URL): Glb | undefined {
+export function readGlbJson(file: URL): Glb | undefined {
   let descriptor: number | undefined;
   try {
     descriptor = openSync(file, "r");
@@ -101,7 +102,7 @@ function hasCompatibleBind(node: RigNode | undefined, expected: RigNode) {
   });
 }
 
-function compatibleGarment(file: URL, expectedRig: readonly { node: RigNode; parent: string | undefined }[], piece: string, nodePattern: RegExp) {
+export function compatibleGarment(file: URL, expectedRig: readonly { node: RigNode; parent: string | undefined }[], piece: string, nodePattern: RegExp) {
   const model = readGlbJson(file);
   if (!Array.isArray(model?.nodes) || !Array.isArray(model.meshes) || !Array.isArray(model.skins)
     || !Array.isArray(model.accessors) || model.asset?.version !== "2.0") return false;
@@ -122,12 +123,16 @@ function compatibleGarment(file: URL, expectedRig: readonly { node: RigNode; par
   });
 }
 
+export function vesperWardrobeRig() {
+  const rig: { nodes: RigNode[]; skins: { joints: number[] }[] } = JSON.parse(readFileSync(femaleRig, "utf8"));
+  const parents = parentNames(rig.nodes);
+  return rig.skins[0].joints.map(index => ({ node: rig.nodes[index], parent: parents.get(index) }));
+}
+
 /** Curated exports, retired pieces, and legacy copies own their existing names. */
 export function discoverWardrobeGarments(publicRoot = wardrobePublicRoot,
   catalog: readonly CuratedGarment[] = JSON.parse(readFileSync(wardrobeCatalogFile, "utf8"))): DiscoveredWardrobeGarment[] {
-  const rig: { nodes: RigNode[]; skins: { joints: number[] }[] } = JSON.parse(readFileSync(femaleRig, "utf8"));
-  const rigParents = parentNames(rig.nodes);
-  const expectedRig = rig.skins[0].joints.map(index => ({ node: rig.nodes[index], parent: rigParents.get(index) }));
+  const expectedRig = vesperWardrobeRig();
   const curatedStems = new Set(catalog.flatMap(({ url, mobileUrl, revisionUrl }) => [url, mobileUrl, revisionUrl]
     .map(path => filenamePattern.exec(path?.split("/").at(-1) ?? "")?.[1])));
   const ids = new Set(catalog.map(({ id }) => id));

@@ -1,3 +1,4 @@
+import { parkingStructure } from "../src/worldBuilder/generation/parkingStructure.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -103,3 +104,53 @@ for (const [name,generate] of [["Summit Crossing",mountainPass],["Alpine Circuit
     }
   });
 }
+
+test("all 224 spiral bays route both ways and a closed turn isolates only the floors beyond it", () => {
+  const layout=parkingStructure({above:5,below:2});
+  const world={map_id:layout.map_id,authored_layout:layout};
+  const entry={x:-1.8,y:0,z:-90}, exit={x:1.8,y:0,z:-90};
+  const graph=liveDrivingMap(world,"",0,0);
+  const closed=liveDrivingMap({...world},"park-p2-ramp-9",0,0);
+  const bays=layout.objects.filter(o=>o.piece==="parking-bay");
+  assert.equal(bays.length,224);
+  for (const bay of bays) {
+    const [x,h,z]=bay.position,y=h-.003,dest={x,y,z,parkingBayId:bay.id};
+    const inbound=drivingDirections(graph,entry,0,dest);
+    const outbound=drivingDirections(graph,dest,bay.yaw,exit);
+    assert.ok(inbound && outbound,bay.id);
+    assert.ok(Math.abs(inbound.at(-1).y-y)<.01 && Math.abs(outbound[0].y-y)<.01,bay.id);
+    assert.ok(Math.abs(outbound.at(-1).y)<.01,bay.id);
+    assert.equal(Boolean(drivingDirections(closed,entry,0,dest)),y<8,bay.id);
+    assert.equal(drivingDirections(graph,entry,0,{...dest,y:y+4}),null);
+  }
+});
+
+import { railGaps, nearbyGaps } from "../src/navigation/lanes/railGaps.ts";
+import { guardrail } from "../src/worldBuilder/generation/harborPieces.ts";
+
+test("GPS locates fitted gaps on the right deck without invalidating the lane graph", () => {
+  const rail = guardrail("span", -1.75, 15, 1.75, 15, 12);
+  rail.size[0] = 10.5;
+  rail.yaw = 90;
+  const layout = { repeat:false, objects:[rail] };
+  const world = { map_id:"harbor_gate", cell:[100,200], layout:{kind:"fixed_grid",origin:[-1,2]}, authored_layout:layout };
+  const initial = liveDrivingMap(world, "", 0, 0);
+  const closed = roadClosures(layout, {asset_health:{"@span:0":0,"@span:1":2}});
+  assert.equal(closed, "");
+  assert.equal(liveDrivingMap(world, closed, 0, 0), initial);
+  const gaps = railGaps(world, "@span:0|@span:1|@span:lamp1|unrelated");
+  assert.equal(gaps.length, 2);
+  assert.deepEqual(nearbyGaps(gaps,-100,13,421,600), [{id:"@span:0", x:-100,y:12,z:418.5}]);
+  assert.deepEqual(nearbyGaps(gaps,-100,1,421,600), []);
+  assert.deepEqual(nearbyGaps(gaps,-100,13,0,600), []);
+  assert.deepEqual(railGaps(world, ""), []);
+});
+
+test("streamed guardrail damage stays tile-local and authored obstacles still affect routes", () => {
+  const rail = guardrail("edge", -1, 4, 1, 4, 0);
+  const layout = { repeat:true, objects:[rail] };
+  const world = { authored_layout:layout, chunks:[{x:-1,z:0,origin:[-100,0,0]}, {x:0,z:0,origin:[0,0,0]}] };
+  assert.deepEqual(railGaps(world,"-1,0/edge|1,1/edge"), [{id:"-1,0/edge",x:-100,y:0,z:4}]);
+  assert.equal(railGaps(world,"edge").length,2);
+  assert.equal(roadClosures(layout,{asset_health:{"-1,0/@panel:3":0,"-1,0/edge":0}}),"-1,0/edge");
+});

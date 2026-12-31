@@ -61,11 +61,14 @@ export class SnapshotDelivery<T extends { tick: number }> {
     this.frame = null;
   }
 
-  private flush() {
+  // Either the renderer or the fallback callback can arrive first. Invalidate
+  // the other callback even if the browser has already dequeued it.
+  flush() {
+    if (!this.pending) return;
     this.cancelFrame();
     const receipt = this.pending;
     this.pending = null;
-    if (receipt) this.publish(receipt);
+    this.publish(receipt);
   }
 
   reset() {

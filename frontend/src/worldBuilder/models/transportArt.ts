@@ -1,6 +1,8 @@
 import {stripFixedRails} from "../fences/railGeometry";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
+import { useTransit, type Family } from "../scene/transitPack";
+import { deckMaterials } from "../scene/streetSurface";
 import { localArt } from "../state/localArt";
 import { modelAsset, transportAssets } from "./modelCatalog";
 
@@ -51,24 +53,42 @@ export function useTransportKit() {
   useEffect(()=>{void restore();},[]);
   return useTransportStatus();
 }
+// Ranking the palette should not initiate a read of either local archive.
+export function useInstalledTransportPieces() {
+  const kit = useTransportStatus(state => state.kit);
+  const transit = useTransit(state => state.files);
+  return useMemo(() => new Set([...Object.keys(kit ?? {}), ...Object.keys(transit ?? {})]
+    .map(id => "prefab-" + id)), [kit, transit]);
+}
 // Share a single parse across visible copies. Release high-detail meshes when
 // the final copy leaves the near-camera budget.
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Mesh, type Group, type Material } from "three";
+export async function readTransportScene(id:string,blob:Blob){
+  const bytes=await blob.arrayBuffer();
+  if (await digest(bytes)!==modelAsset(id)?.lods[0].sha256) throw Error("Revision mismatch");
+  const gltf=await new GLTFLoader().parseAsync(bytes,"");
+  stripFixedRails(id,gltf);
+  // The verified BridgeSet models have separate road, kerb and lining
+  // materials. Mark only the measured carriageway primitives for scans.
+  const asphalt=deckMaterials[id];
+  if(asphalt)gltf.scene.traverse(node=>{
+    if(node instanceof Mesh && asphalt.includes(gltf.parser.associations.get(node.material)?.materials??-1))
+      node.userData.scannedDeck=true;
+  });
+  return gltf.scene;
+}
+
 const pool=new Map<Blob,{users:number,scene:Promise<Group>}>();
 export function useTransportScene(id:string) {
   const {kit}=useTransportKit();
-  const blob=kit?.[id];
+  const fitted=useTransit(s=>s.files?.[id as Family]);
+  const blob=kit?.[id]??fitted;
   const [ready,setReady]=useState<{blob:Blob,root:Group}>();
   useEffect(()=>{
     if (!blob) return;
     let active=true;
-    const entry=pool.get(blob)??{users:0,scene:blob.arrayBuffer().then(async bytes=>{
-      if (await digest(bytes)!==modelAsset(id)?.lods[0].sha256) throw Error("Revision mismatch");
-      const gltf=await new GLTFLoader().parseAsync(bytes,"");
-      stripFixedRails(id,gltf);
-      return gltf.scene;
-    })};
+    const entry=pool.get(blob)??{users:0,scene:readTransportScene(id,blob)};
     pool.set(blob,entry);
     entry.users++;
     void entry.scene.then(root=>{

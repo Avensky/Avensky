@@ -28,7 +28,7 @@ function scheduleSample() {
       const context = canvas.getContext("2d");
       if (!context) throw new Error("Color preview canvas unavailable");
       const pixels = context.createImageData(source.width, source.height);
-      pixels.data.set(tintIrisPixels(source.data, request.color, option.color, true));
+      pixels.data.set(tintIrisPixels(source.data, request.color, option.color, true, source.width));
       context.putImageData(pixels, 0, 0);
       samples.set(key, canvas.toDataURL("image/png"));
     } catch { failedSamples.add(key); }

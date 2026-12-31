@@ -99,7 +99,11 @@ test('each shipping FR-S rim spins around its own cambered brake disc',async()=>
     const rotor=new Mesh(geometry);
     rotor.matrixAutoUpdate=false;rotor.matrix.fromArray(node.getWorldMatrix());
     const axle=brzWheelAxle(rotor);
-    assert(axle.x>.999 && Math.abs(axle.y)>.021 && Math.abs(axle.y)<.026,node.getName());
+    // The export has different front and rear camber. A shared y cutoff
+    // of .026 incorrectly rejected the 1.5 degree front discs.
+    const camber=Math.asin(Math.abs(axle.y))*180/Math.PI;
+    const expected=node.getName().startsWith('WHEEL_F')?1.5:1.4;
+    assert(axle.x>.999 && Math.abs(camber-expected)<.01,node.getName()+" camber "+camber);
     assert.equal(Math.sign(axle.y),node.getName().endsWith('L')?1:-1);
     const spin=new Quaternion().setFromAxisAngle(axle,Math.PI*.75);
     assert(axle.clone().applyQuaternion(spin).distanceTo(axle)<1e-6);

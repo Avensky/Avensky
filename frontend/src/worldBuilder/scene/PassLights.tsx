@@ -4,6 +4,7 @@ import { Color, InstancedMesh, Object3D } from "three";
 import { vehiclePresentationSeconds } from "../../hooks/usePhysicsInterpolator";
 import { useNetworkStore } from "../../store/session/networkStore";
 import type { LayoutObject } from "../document/layoutDocument";
+import { useStreetLampBatch } from "../../world/streetLampBatch";
 import { brightness, fixturePlan } from "./fixtureLighting";
 import { createInstanceVisibility } from "./instanceVisibility";
 
@@ -18,6 +19,7 @@ export function FixtureLights({objects, tilePrefix, exclude, hiddenIds}: Props) 
 // colors are uploaded. A damaged feed affects brightness, never the tunnel roof.
 function LensBatch({faces, hiddenIds}: {faces: ReturnType<typeof fixturePlan>; hiddenIds?: ReadonlySet<string>}) {
   const ref = useRef<InstancedMesh>(null);
+  const outdoor = useStreetLampBatch(ref, faces, hiddenIds);
   const visibility = useRef<ReturnType<typeof createInstanceVisibility> | null>(null);
   const reduced = useRef(true);
   useEffect(()=>{
@@ -56,7 +58,8 @@ function LensBatch({faces, hiddenIds}: {faces: ReturnType<typeof fixturePlan>; h
     let changed = false;
     for (let i=0; i<faces.length; i++) {
       const face = faces[i], hp = health?.[face.key] ?? health?.[face.source] ?? face.maxHp;
-      const value = Math.fround(brightness(face,hp,time,reduced.current));
+      const daylightGain = face.outdoor && outdoor ? .065 + .935 * outdoor.power.current : 1;
+      const value = Math.fround(brightness(face,hp,time,reduced.current) * daylightGain);
       if (value === values.current[i]) continue;
       values.current[i] = value;
       mesh.setColorAt(i, tint.copy(colors[i]).multiplyScalar(value));

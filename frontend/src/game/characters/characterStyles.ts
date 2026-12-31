@@ -1,6 +1,6 @@
 import styles from "../../../../packages/wardrobe-catalog/character-styles.json";
 import { CHARACTER_PERSONALITIES, type CharacterPersonality } from "./characterPersonality";
-import { ROOK_ID, VILLAGER_ID, availableHairStyles, characterAppearance, type CharacterChoice } from "./characterCatalog";
+import { ROOK_ID, VILLAGER_ID, availableHairStyles, characterAppearance, isEquippableOutfit, type CharacterChoice } from "./characterCatalog";
 
 export type CharacterBody = "female" | "male";
 
@@ -16,9 +16,15 @@ export function attitudeName(id: string) {
 
 export function styleLook(style: typeof styles[number], body: CharacterBody) {
   const outfit = style[body];
-  return { id: body === "female" ? VILLAGER_ID : ROOK_ID, identity: body, outfit: outfit.outfit,
+  const outfitId = body === "male" && !isEquippableOutfit({ id: ROOK_ID, outfit: outfit.outfit })
+    ? style.male.previousOutfit : outfit.outfit;
+  const itemColors = outfitId === "dorian-original-06" && outfit.color !== "original" ? {
+    [`${outfitId}:shirt`]: { color: outfit.color },
+    [`${outfitId}:collar`]: { color: outfit.accent },
+  } : undefined;
+  return { id: body === "female" ? VILLAGER_ID : ROOK_ID, identity: body, outfit: outfitId,
     appearance: { hair: body === "female" ? "Village_Braid_01" : "natural", hair_color: "original", skin: "original", headwear: "none",
-      color: outfit.color, accent: outfit.accent, personality: style.attitude as CharacterPersonality } } satisfies CharacterChoice;
+      color: outfit.color, accent: outfit.accent, item_colors: itemColors, personality: style.attitude as CharacterPersonality } } satisfies CharacterChoice;
 }
 
 /** Starter kits own the outfit and its emotes. Appearance choices belong to the player. */

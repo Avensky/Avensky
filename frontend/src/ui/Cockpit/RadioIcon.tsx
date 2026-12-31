@@ -7,6 +7,10 @@ type Transport =
   | "pause"
   | "restart"
   | "source"
+  | "muted"
+  | "speaker"
+  | "volumeUp"
+  | "volumeDown"
   | "power";
 /** Vector transport icons render consistently without an emoji/font dependency. */
 export function RadioIcon({ name }: { name: Transport }) {
@@ -44,6 +48,16 @@ export function RadioIcon({ name }: { name: Transport }) {
         <>
           <path d="M5 8a8 8 0 1 1-1 8" />
           <path d="M4 3v6h6" />
+        </>
+      ) : name === "muted" || name === "speaker" ? (
+        <>
+          <path d="M3 9h4l5-5v16l-5-5H3z" />
+          <path d={name === "muted" ? "M16 9l6 6m0-6-6 6" : "M16 8q4 4 0 8m3-11q6 7 0 14"} />
+        </>
+      ) : name === "volumeUp" || name === "volumeDown" ? (
+        <>
+          <path d="M2 9h3l5-4v14l-5-4H2zM14 12h8" />
+          {name === "volumeUp" && <path d="M18 8v8" />}
         </>
       ) : name === "power" ? (
         <>

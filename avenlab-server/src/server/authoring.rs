@@ -2,6 +2,17 @@ use super::*;
 use crate::social::authoring::Driver;
 
 impl Server {
+    // Read-only and connection-local. Never publish the draft in social_state.
+    pub(super) async fn pair_scenes(&self, player: &str) -> Result<Value, String> {
+        let actor = self.actor(player).await?;
+        let permissions = self.staff.permissions(self.data.lock().await.profile(&actor)?);
+        if !permissions.game_master {
+            return Err("Only the game master can review paired scenes.".into());
+        }
+        serde_json::from_str(include_str!("pair-scenes.v1.json"))
+            .map_err(|_| "The paired scene catalog is unavailable.".to_owned())
+    }
+
     pub(super) async fn author(
         &self,
         player: &str,
@@ -56,23 +67,21 @@ impl Server {
                 let enabled = value["enabled"].as_bool().ok_or("Choose on or off.")?;
                 let world = data.worlds.get(&id).ok_or("Unknown world.")?;
                 if enabled
-                    && (world.mode.is_some() || !world.listed || world.password_hash.is_some())
+                    && (world.is_staging_marina() || world.mode.is_some() || !world.listed || world.password_hash.is_some())
                 {
                     return Err("Choose a listed, unlocked player world.".into());
                 }
                 if action == "world_set_main" {
                     if enabled {
                         data.authored.main_world = Some(id);
+                        data.authored.main_world_cleared = false;
                     } else if data.authored.main_world == Some(id) {
                         data.authored.main_world = None;
+                        data.authored.main_world_cleared = true;
                     }
                 } else if enabled {
                     if !compatible.contains(&world.map)
-                        || data
-                            .authored
-                            .documents
-                            .get(&id)
-                            .or_else(|| data.saved_maps.get(&world.map))
+                        || data.world_document(id, &world.map)
                             .is_some_and(|doc| doc["quickplay"]["objective"] != "ctf")
                     {
                         return Err("Choose a world with an installed CTF objective.".into());

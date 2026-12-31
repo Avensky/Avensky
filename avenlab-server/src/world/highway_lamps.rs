@@ -36,6 +36,7 @@ pub(super) fn expand(layout: &mut AuthoredLayout) {
         let (sin, cos) = f64::from(parent.yaw).to_radians().sin_cos();
         for (index, &[x, y, z, ..]) in rows.iter().enumerate() {
             lamps.push(LayoutObject {
+                finishes: None, trolley: None,
                 id: format!("@{}:lamp{index}", parent.id),
                 name: "Highway lamp".into(),
                 piece: "highway-lamp".into(),
@@ -138,7 +139,8 @@ mod tests {
     fn fitted_masts_consume_one_shape_each_outside_the_guardrail_limit() {
         let mut doc = ramp();
         let num_lamps = fixtures(&doc.objects[0].piece).len();
-        let mut free = 16384 - 1 - super::super::rails::count(&doc) - num_lamps;
+        let max = super::super::authored_layout::MAX_LAYOUT_SHAPES;
+        let mut free = max - 1 - super::super::rails::count(&doc) - num_lamps;
         let mut example = doc.clone();
         expand(&mut example);
         let mut filler = example.objects[1].clone();
@@ -156,6 +158,6 @@ mod tests {
         filler.parts = vec![shape];
         doc.objects.push(filler);
         let error = doc.validate("test").unwrap_err();
-        assert!(error.to_string().contains("16384 shapes"));
+        assert!(error.to_string().contains(&format!("{max} shapes")));
     }
 }

@@ -1,3 +1,4 @@
+import { useUIStore } from "../../store/menus/uiStore";
 import { memo } from "react";
 import { MissionApps } from "./MissionApps";
 import { RadioPanel } from "./RadioPanel";
@@ -33,6 +34,7 @@ export const ConsoleDisplay = memo(function ConsoleDisplay({
     >
       {showRadio && <RadioPanel
         compact
+        onBrowse={() => useUIStore.getState().openCockpit("radio")}
         singleRow={style === "no-tabs"}
         transportVisible={style !== "streamlined"}
         onMinimize={onMinimize}

@@ -66,6 +66,48 @@ test('installed BRZ and seated driver: the rear sensor skips only the offscreen 
       mainView();
       assert.ok(withDriverHeadVisible(actorId, fullDriver));
       mainView();
+      const { prepareBrzSideMirrors } = await vite.ssrLoadModule('/src/vehicles/cockpit/sideMirrors.ts');
+      const { Frustum } = await import('three');
+      const sides = prepareBrzSideMirrors(car);
+      for (let i = 0; i < 256; i++) seat.update(true, 0);
+      try {
+        for (const side of [sides.left, sides.right]) {
+          const lens = side.camera, view = { side: true, camera: lens, resources: {} };
+          world.updateMatrixWorld(true);
+          const surfaces = withDriverHeadVisible(actorId, () => {
+            const list = [];
+            hero.root.traverseVisible(m => { if (m.isSkinnedMesh) list.push(m); });
+            return list;
+          }, view);
+          assert.ok(surfaces.length >= 12, 'upload the original visible driver once per context');
+          for (const steer of [-1, 0, 1]) {
+            seat.update(true, steer);
+            world.updateMatrixWorld(true);
+            const frustum = new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(
+              lens.projectionMatrix, lens.matrixWorldInverse));
+            const omitted = withDriverHeadVisible(actorId, () => surfaces.filter(m => !visible(m)), view);
+            assert.ok(omitted.length >= 8, 'keep the driver outside the side view when bounds permit');
+            // Compute actual skinned vertices independently of the per-bone boxes.
+            for (const mesh of omitted) {
+              let separated = 3;
+              for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+                mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld);
+                if (frustum.planes[0].distanceToPoint(point) >= 0) separated &= ~1;
+                if (frustum.planes[1].distanceToPoint(point) >= 0) separated &= ~2;
+              }
+              assert.ok(separated, 'no visible part lost from ' + mesh.name);
+            }
+            mainView();
+          }
+          assert.throws(() => withDriverHeadVisible(actorId, () => { throw Error('interrupt side'); }, view), /interrupt side/);
+          assert.ok(withDriverHeadVisible(actorId, () => surfaces.every(visible)));
+          mainView();
+          lens.lookAt(seatFrame.localToWorld(new Vector3().fromArray(seat.eye)));
+          world.updateMatrixWorld(true);
+          assert.ok(withDriverHeadVisible(actorId, () => surfaces.filter(visible).length >= 4, view),
+            'a door rotated back toward the seat reveals the driver');
+        }
+      } finally { sides.dispose(); }
       camera.rotateY(Math.PI); world.updateMatrixWorld(true);
       point.fromArray(seat.eye).applyMatrix4(seatFrame.matrixWorld).project(camera);
       assert.ok(Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) < 1, 'the seated eye is in the reversed view');
@@ -136,4 +178,45 @@ test('seated bounds follow skinning and rigid parts and leave uncertain views in
     driver.visible = false;
     assert.equal(rendered(), false);
   } finally { geometry.dispose(); material.dispose(); rig.dispose(); }
+});
+
+test('side driver bounds track current bones, reject unknown shaders and retire changed weights', async () => {
+  const { Bone, Float32BufferAttribute, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry,
+    Skeleton, SkinnedMesh, Uint16BufferAttribute } = await import('three');
+  const { createRearDriverMask, registerBundledDriverSurfaces } = await import('../src/game/characters/seatedDriverBounds.ts');
+  const world = new Group(), frame = new Group(), root = new Group(), lens = new PerspectiveCamera(40, 1, .05, 20);
+  const bone = new Bone(), rig = new Skeleton([bone]), geometry = new PlaneGeometry(.1, .1);
+  const material = new MeshStandardMaterial(), mesh = new SkinnedMesh(geometry, material);
+  const weights = new Float32BufferAttribute(Array.from({ length: 4 }, () => [1, 0, 0, 0]).flat(), 4);
+  geometry.setAttribute('skinIndex', new Uint16BufferAttribute(new Uint16Array(16), 4));
+  geometry.setAttribute('skinWeight', weights);
+  world.add(frame, lens); frame.add(root); root.add(bone, mesh);
+  mesh.bind(rig);
+  frame.position.set(2, 0, -1);
+  registerBundledDriverSurfaces(root);
+  const mask = createRearDriverMask(root), side = { camera: lens, resources: {}, side: true };
+  const rendered = () => { world.updateMatrixWorld(true); return mask(side, () => mesh.visible); };
+  try {
+    assert.equal(rendered(), true, 'retain first head upload');
+    assert.equal(rendered(), true, 'draw original surfaces until their bounds are ready');
+    while (!mask.warmSide()) { /* advance virtual frames */ }
+    assert.equal(rendered(), false);
+    bone.position.x = -2;
+    assert.equal(rendered(), true, 'an animated joint crossed the lens');
+    bone.position.x = 0;
+    assert.equal(rendered(), false);
+    mesh.morphTargetInfluences = [.05];
+    assert.equal(rendered(), true);
+    mesh.morphTargetInfluences[0] = 0;
+    const original = material.onBeforeCompile;
+    material.onBeforeCompile = () => {};
+    assert.equal(rendered(), true);
+    material.onBeforeCompile = original;
+    assert.equal(rendered(), false);
+    weights.setX(0, 0); weights.needsUpdate = true;
+    assert.equal(rendered(), true);
+    assert.equal(mesh.visible, true);
+  } finally {
+    geometry.dispose(); material.dispose(); rig.dispose();
+  }
 });

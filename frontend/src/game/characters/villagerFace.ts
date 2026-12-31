@@ -1,8 +1,10 @@
 import { Color, Float32BufferAttribute, MathUtils, SkinnedMesh, Vector2, Vector4, type MeshStandardMaterial, type Object3D, type Texture } from "three";
+import { createBlush, eyelinerStyle, FACE_MAKEUP_GLSL } from "./faceMakeup";
 import type { CharacterLook } from "./characterCatalog";
 import { acquireSharedFaceGeometry } from "./sharedFaceGeometry";
 import { driverFaceTargets, faceMesh, FACE_SHAPES, FACE_LOOKS, VESPER_SOFT_CONTOUR, VESPER_DEFINED_CONTOUR, VILLAGER_EYES } from "./driverFaceRig";
 import { AUTHORED_IRIS_TINT_GLSL, authoredEye, createAuthoredEyeSelection, registerAuthoredEyes } from "./authoredEyes";
+import { createIrisMist, IRIS_DISC_GLSL, IRIS_UV_RADIUS, NATIVE_IRIS_REFERENCE, VESPER_IRIS_GLSL } from "./irisPigment";
 import { resolveEyeAppearance } from "./eyeAppearance";
 export { driverEyeFit, driverFaceTargets, VILLAGER_EYES } from "./driverFaceRig";
 
@@ -13,9 +15,12 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
   const fit = VILLAGER_EYES[female ? "female" : "male"];
   const irisColor = { value: new Color(female ? "#8a7347" : "#68422b") };
   const irisDarkness = { value: 0 };
+  const nativeIrisReference = { value: irisColor.value.clone() };
+  const mist = createIrisMist();
   const authoredMap = { value: null as Texture | null };
   const authoredStrength = { value: 0 };
   const authoredTintStrength = { value: 0 };
+  const authoredNeutral = { value: 1 };
   const authoredReference = { value: new Color() };
   // Vesper's details atlas bakes the native iris bowl into its normal map.
   // Authored replacements bring their own iris detail, as on the Rook rig.
@@ -25,6 +30,7 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
   const browStrength = { value: 0 };
   const shadowPigment = { value: new Color() };
   const shadowStrength = { value: 0 };
+  const blush = createBlush();
   const linerStyle = { value: 0 };
   // Upper-lid boundaries measured on each rig's authored face, in bind-space meters.
   const lidShape = { value: new Vector4(fit.x + .0015, fit.y + (female ? -.0009 : -.0042), .0142, female ? .0054 : .0058) };
@@ -55,13 +61,16 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
       }
     }
     if (material.name === "MAT_SkinFace") {
-      material.customProgramCacheKey = () => "villager-face-makeup-v2";
+      material.customProgramCacheKey = () => female ? "vesper-face-makeup-v3" : "villager-face-makeup-v3";
       material.onBeforeCompile = shader => {
-        Object.assign(shader.uniforms, { shadowPigment, shadowStrength, linerStyle, lidShape, lipPigment, lipStrength, lipShape, lipFront: { value: fit.z - .015 } });
+        Object.assign(shader.uniforms, {
+          ...blush.uniforms, shadowPigment, shadowStrength, linerStyle, lidShape,
+          lipPigment, lipStrength, lipShape, lipFront: { value: fit.z - .015 },
+        });
         shader.vertexShader = "varying vec3 vLipBind;\n" + shader.vertexShader.replace(
           "#include <begin_vertex>", "#include <begin_vertex>\nvLipBind = position;",
         );
-        shader.fragmentShader = `varying vec3 vLipBind;
+        shader.fragmentShader = FACE_MAKEUP_GLSL + `varying vec3 vLipBind;
           uniform vec3 lipPigment, shadowPigment;
           uniform float shadowStrength, linerStyle;
           uniform vec4 lidShape;
@@ -69,6 +78,7 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
           uniform vec4 lipShape;
         ` + shader.fragmentShader.replace("#include <map_fragment>", `
           #include <map_fragment>
+          diffuseColor.rgb = cheekBlush(diffuseColor.rgb, vLipBind, lidShape.xy, lipFront - 0.023);
           if ((shadowStrength > 0.0 || linerStyle > 0.0) && vLipBind.z > lipFront - 0.023) {
             float u = (abs(vLipBind.x) - lidShape.x) / lidShape.z;
             float y = vLipBind.y - lidShape.y;
@@ -81,28 +91,8 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
             float detail = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
             diffuseColor.rgb = mix(diffuseColor.rgb, shadowPigment * (0.48 + sqrt(detail)), shadow * shadowStrength);
             if (linerStyle > 0.0) {
-              float outerLid = smoothstep(-0.85, 0.60, u);
-              float thickness = 0.0011 + 0.0010 * outerLid;
-              // Cat eye starts on the lid, so its silhouette still reads under a fringe.
-              if (linerStyle >= 2.0) thickness += 0.0028 * outerLid;
-              float upper = (1.0 - smoothstep(thickness * 0.45, thickness, abs(lid - thickness * 0.45))) * fade;
-              float wing = 0.0;
-              if (linerStyle >= 2.0) {
-                float t = clamp((u - 0.78) / 0.86, 0.0, 1.0);
-                float outer = smoothstep(0.72, 0.94, u) * (1.0 - smoothstep(1.52, 1.66, u));
-                float sweep = 0.0038 + 0.0044 * t * t;
-                wing = (1.0 - smoothstep(0.0004, 0.0024 - 0.0016 * t, abs(y - sweep))) * outer;
-                if (linerStyle > 2.0) {
-                  // Extend the lower lash into a second flick below the upper wing.
-                  // The exposed lid keeps the two strokes legible beneath the stock fringe.
-                  float lowerLid = -0.0050 * arch + 0.0016 * u;
-                  float lowerFlick = mix(lowerLid, 0.0016 + 0.0024 * t, smoothstep(0.85, 1.04, u));
-                  float stroke = 1.0 - smoothstep(0.00095, 0.0021, abs(y - lowerFlick));
-                  float taper = smoothstep(-0.34, 0.35, u) * (1.0 - smoothstep(1.50, 1.68, u));
-                  wing = max(wing, stroke * taper);
-                }
-              }
-              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.010, 0.006, 0.010), 0.92 * max(upper, wing));
+              float lowerLid = -0.0050 * arch + 0.0016 * u;
+              diffuseColor.rgb = eyeliner(diffuseColor.rgb, linerStyle, u, y, lid, lowerLid, fade, false, ${female});
             }
           }
           if (lipStrength > 0.0 && vLipBind.z > lipFront) {
@@ -124,9 +114,11 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
     const iris = material.name === (female ? "MAT_Details" : "MAT_Eyes");
     if (!iris && material.name !== "MAT_LashBrow") continue;
     if (iris) irisMaterials.push(material);
-    material.customProgramCacheKey = () => iris ? "villager-authored-iris-v3" : "villager-brow";
+    material.customProgramCacheKey = () => iris ? "villager-authored-iris-v4" : "villager-brow";
     material.onBeforeCompile = shader => {
       shader.uniforms.faceTint = iris ? irisColor : browColor;
+      shader.uniforms.nativeIrisReference = nativeIrisReference;
+      Object.assign(shader.uniforms, mist.uniforms);
       shader.uniforms.eyeCenter = { value: new Vector2(fit.x, fit.y) };
       shader.uniforms.irisRadius = { value: fit.radius };
       shader.uniforms.irisDarkness = irisDarkness;
@@ -135,13 +127,15 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
       shader.uniforms.authoredEyeStrength = authoredStrength;
       shader.uniforms.authoredEyeTintStrength = authoredTintStrength;
       shader.uniforms.authoredEyeReference = authoredReference;
+      shader.uniforms.authoredEyeNeutral = authoredNeutral;
       shader.uniforms.authoredEyeFront = { value: fit.z - .004 };
       shader.uniforms.authoredEyeNormalStrength = authoredNormalStrength;
       shader.vertexShader = "varying vec3 vFaceBind;\n" + shader.vertexShader.replace(
         "#include <begin_vertex>", "#include <begin_vertex>\nvFaceBind = position;",
       );
       shader.fragmentShader = `varying vec3 vFaceBind;
-        uniform vec3 faceTint;
+        uniform vec3 faceTint, nativeIrisReference;
+        uniform float eyeMistEnabled, eyeMistPhase;
         uniform vec2 eyeCenter;
         uniform float irisRadius;
         uniform float irisDarkness;
@@ -150,16 +144,15 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
         uniform float authoredEyeStrength;
         uniform float authoredEyeTintStrength;
         uniform vec3 authoredEyeReference;
+        uniform float authoredEyeNeutral;
         uniform float authoredEyeFront;
         uniform float authoredEyeNormalStrength;
-        ` + (iris ? AUTHORED_IRIS_TINT_GLSL : "") + shader.fragmentShader.replace("#include <map_fragment>", iris ? `
+        ` + (iris ? AUTHORED_IRIS_TINT_GLSL + VESPER_IRIS_GLSL + IRIS_DISC_GLSL : "") + shader.fragmentShader.replace("#include <map_fragment>", iris ? `
           #include <map_fragment>
           vec2 eye = (vec2(abs(vFaceBind.x), vFaceBind.y) - eyeCenter) / irisRadius;
           float radial = length(eye);
-          float streak = sin(atan(eye.y, eye.x + 0.00001) * 31.0 + radial * 14.0);
-          vec3 pigment = faceTint * (0.78 + 0.14 * streak);
-          pigment *= 1.0 - 0.73 * smoothstep(0.78, 1.0, radial);
-          pigment = mix(vec3(0.0015), pigment, smoothstep(0.36, 0.44, radial));
+          vec3 detail = vesperIris(eye, nativeIrisReference);
+          vec3 pigment = mix(detail, vesperIris(eye, faceTint), irisTintCoverage(radial));
           float irisMask = 1.0 - smoothstep(0.95, 1.06, radial);
           diffuseColor.rgb = mix(diffuseColor.rgb, pigment, irisMask * (1.0 - authoredEyeStrength));
           if (authoredEyeStrength > 0.0) {
@@ -169,16 +162,21 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
             // eyes. ImageBitmap/glTF UVs run down the source image's Y axis.
             vec2 authoredEye = vec2(vFaceBind.x - sign(vFaceBind.x) * eyeCenter.x,
               vFaceBind.y - eyeCenter.y) / irisRadius;
-            vec2 eyeUv = vec2(0.5) + vec2(authoredEye.x, -authoredEye.y) * 0.203;
+            vec2 eyeUv = vec2(0.5) + vec2(authoredEye.x, -authoredEye.y) * ${IRIS_UV_RADIUS};
             vec3 originalPigment = texture2D(authoredEyeMap, eyeUv).rgb;
-            vec3 selectedPigment = tintIrisPigment(originalPigment, faceTint, authoredEyeReference, 1.0);
-            originalPigment = mix(originalPigment, selectedPigment, authoredEyeTintStrength);
+            detail = originalPigment;
+            vec3 selectedPigment = tintIrisPigment(originalPigment, faceTint, authoredEyeReference, authoredEyeNeutral);
+            originalPigment = mix(originalPigment, selectedPigment, authoredEyeTintStrength * irisTintCoverage(radial));
             float front = step(authoredEyeFront, vFaceBind.z);
             diffuseColor.rgb = mix(diffuseColor.rgb, originalPigment, irisMask * front);
           }
         ` : `
           #include <map_fragment>
           float brow = smoothstep(eyeCenter.y + 0.009, eyeCenter.y + 0.014, vFaceBind.y) * browStrength;
+          ${female ? `#ifdef USE_MAP
+            // Vesper's full brow, including its low outer tip, occupies a separate atlas island.
+            brow = step(0.8, vMapUv.x) * browStrength;
+          #endif` : ""}
           float detail = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
           diffuseColor.rgb = mix(diffuseColor.rgb, faceTint * (0.64 + 0.54 * detail), brow);
         `);
@@ -196,6 +194,7 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
         // Cap highlights inside dark irises while preserving the whites and lids.
         vec3 darkIris = min(outgoingLight, faceTint * 1.8 + vec3(0.003));
         outgoingLight = mix(outgoingLight, darkIris, irisMask * irisDarkness * (1.0 - authoredEyeStrength));
+        if (eyeMistEnabled > 0.0 && vFaceBind.z >= authoredEyeFront) outgoingLight += irisMist(eye, detail, faceTint, eyeMistPhase);
         #include <opaque_fragment>
       `);
     };
@@ -210,7 +209,8 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
     const eyes = resolveEyeAppearance(look.appearance);
     authoredMap.value = texture;
     authoredStrength.value = 1;
-    authoredReference.value.set(authoredEye(eyes.type)?.color ?? "#8a7347");
+    authoredReference.value.set(authoredEye(eyes.type)?.color ?? NATIVE_IRIS_REFERENCE);
+    authoredNeutral.value = eyes.type === "rook-native" ? 0 : 1;
     authoredTintStrength.value = eyes.color === "original" ? 0 : 1;
     irisColor.value.set(look.iris);
     updateCorneas(0);
@@ -227,15 +227,17 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
   const apply = (look: CharacterLook) => {
     shadowStrength.value = look.eyeshadow ? .75 : 0;
     if (look.eyeshadow) shadowPigment.value.set(look.eyeshadow);
-    const liner = look.appearance.eyeliner;
-    linerStyle.value = liner === "graphic" ? 3 : liner === "cat-eye" ? 2 : liner === "classic" ? 1 : 0;
+    blush.select(look.blush);
+    linerStyle.value = eyelinerStyle(look.appearance.eyeliner);
     lipStrength.value = look.lipstick ? .84 : 0;
     if (look.lipstick) lipPigment.value.set(look.lipstick);
+    nativeIrisReference.value.set(female || look.appearance.eye_type === "vesper-native" ? "#8a7347" : NATIVE_IRIS_REFERENCE);
+    mist.select(look.appearance.eye_effect);
     selection(look);
     browStrength.value = look.brow ? 1 : 0;
     if (look.brow) browColor.value.set(look.brow);
   };
-  return Object.assign(apply, { ready: selection.ready, dispose: selection.dispose });
+  return Object.assign(apply, { ready: selection.ready, dispose: selection.dispose, sampleEyeEffect: mist.sample });
 }
 
 /** Masks follow the two villagers' bind-pose coordinates in meters. */
@@ -247,6 +249,7 @@ export function addVillagerFaceShapes(root: Object3D, female = true, animate = t
     const material = mesh.material.name;
     const skin = material === "MAT_SkinFace";
     const lash = material === "MAT_LashBrow";
+    const strandUv = lash && mesh.geometry.getAttribute("uv");
     const eye = material === "MAT_Cornea" || material === "MAT_Eyes";
     const details = material === "MAT_Details";
     const alternative = female && skin;
@@ -258,6 +261,8 @@ export function addVillagerFaceShapes(root: Object3D, female = true, animate = t
       const smile = new Float32Array(positions.count * 3);
       const brow = new Float32Array(positions.count * 3);
       const blink = new Float32Array(positions.count * 3);
+      const blinkLeft = animate ? new Float32Array(blink.length) : undefined;
+      const blinkRight = animate ? new Float32Array(blink.length) : undefined;
       const contour = alternative ? new Float32Array(positions.count * 3) : undefined;
       const defined = alternative ? new Float32Array(positions.count * 3) : undefined;
       for (let i = 0; i < positions.count; i++) {
@@ -298,19 +303,25 @@ export function addVillagerFaceShapes(root: Object3D, female = true, animate = t
             * softBand(Math.abs(y - fit.y - .017), .005, .026);
           brow[offset + 1] = .008 * eyebrow * eyeWidth * front;
         }
+        // The outer brow overlaps the lid mask in Y, especially on the male rig.
+        if (strandUv && strandUv.getX(i) >= .8) continue;
         const eyeball = eye || (details && y > fit.y - .018);
         const lid = eyeWidth * softBand(Math.abs(y - fit.y + .003), .012, .024) * front;
         if (eyeball || skin || lash) {
           const close = eyeball ? .94 : lid * (lash ? softBand(Math.abs(y - fit.y + .006), .011, .021) : 1);
           blink[offset + 1] = (fit.y - .005 + .07 * (side - fit.x) - y) * close;
           if (eyeball) blink[offset + 2] = -.0025;
+          // The rig faces +Z. Positive bind-space X is the character's left.
+          const half = x > 0 ? blinkLeft! : blinkRight!;
+          half[offset + 1] = blink[offset + 1];
+          half[offset + 2] = blink[offset + 2];
         }
       }
 
       const geometry = mesh.geometry.clone();
       geometry.morphTargetsRelative = true;
       const shapeNames = [...(animate ? FACE_SHAPES : []), ...(contour ? [VESPER_SOFT_CONTOUR, VESPER_DEFINED_CONTOUR] : [])];
-      const offsets = [...(animate ? [smile, brow, blink] : []), ...(contour && defined ? [contour, defined] : [])];
+      const offsets = [...(animate ? [smile, brow, blink, blinkLeft!, blinkRight!] : []), ...(contour && defined ? [contour, defined] : [])];
       geometry.morphAttributes.position = offsets.map((offsets, i) => {
         const attribute = new Float32BufferAttribute(offsets, 3);
         attribute.name = shapeNames[i];
