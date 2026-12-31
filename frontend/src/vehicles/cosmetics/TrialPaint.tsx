@@ -4,7 +4,7 @@ import { EMPTY_GARAGE_TEST, useGarageDiagnostics } from "../../game/preview/gara
 import { VEHICLE_PAINT_PRESETS } from "../../game/heroes/vehiclePaintPresets";
 import { KitCard, KitGrid } from "../../game/heroes/KitCard";
 import { FleetPortrait } from "../../game/heroes/FleetProfile";
-import { stagingTestVehicle } from "../stagingTestVehicles";
+import { lightbodyId, stagingTestVehicle } from "../stagingTestVehicles";
 import { KitThumb, TrialPart, TrialProfile } from "./TrialKitArt";
 import { usePatrolChoice } from "./usePatrolChoice";
 import { FamilyPaintChoices, type PaintBuild } from "./FamilyPaintChoices";
@@ -17,7 +17,7 @@ import {WINDOW_TONES,type WindowTone} from "../../game/preview/windowTones";
 import { finishes, type TrialStyle } from "./trialFinish";
 import { StreetActions, StreetControls } from "./StreetControls";
 import { factoryStreet } from "./streetParts";
-import { pickupPatrol } from "./pickupPatrol";
+import { hasPickupEditor } from "./pickupEquipment";
 import { useStreetEditor } from "./useStreetParts";
 import { factory, useChoice } from "./useTrialPaint";
 
@@ -70,7 +70,7 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
   const patrol=usePatrolChoice(id);
   const owner = useSocialStore(s => s.view?.profile.id ?? s.profileOwner);
   const editor=useStreetEditor(id);
-  const [paintOpen,setPaintOpen]=useState(!pickupPatrol(id));
+  const [paintOpen,setPaintOpen]=useState(!hasPickupEditor(id));
   const {choice,change:savePaint,key,street}=useChoice(id,true);
   const a80 = id === "stage-supra-1998";
   const tint = choice.color || (a80 ? "#ea510e" : id === "review-civic-ek9-spoon" ? "#087b79" : "#286fdd");
@@ -94,7 +94,7 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
       </KitGrid>}
     </div>
   </details> : null;
-  if (!key || (pickupPatrol(id) && !editor)) return bodyKits;
+  if (!key || (hasPickupEditor(id) && !editor)) return bodyKits;
   return <>
   {bodyKits}
   {editor && <StreetControls id={id} editor={editor} look={look}/>}
@@ -132,7 +132,7 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
       <button type="button" className="menu-control" disabled={!choice.color} onClick={()=>change(factory)}>Restore factory</button>
     </div>
   </details>
-  {(id === WRX_STI || id === "review-wrx-sti-spec-c") && <TrialLights key={JSON.stringify([id, owner, key])} id={id} color={tint}/>}
+  {(id === lightbodyId || id === WRX_STI || id === "review-wrx-sti-spec-c") && <TrialLights key={JSON.stringify([id, owner, key])} id={id} color={tint}/>}
   {editor && <StreetActions editor={editor}/>}
   </>;
 }
