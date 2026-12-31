@@ -16,7 +16,7 @@ export type HeroAppearance = BodyKit & HoodOptions & PanelPaint & PlateStyle & {
  body:string; finish:PaintFinish; metallic:number; seats:"factory"|"black"|"red"; skin:string;
  wheels?:Setup|null; wrap?:string; rimStyle?:string; rimColor?:string; trunkProp?:"factory"|"blue-bottle";
  trailKit?:TrailKit;
- roofStyle?:"factory"|"solid";
+ roofStyle?:"factory"|"solid"|"single-cab";
  coast_base?:CoastBase; coast_kit?:CoastKit;
  ae86_parts?:Ae86Parts;
 };
@@ -37,7 +37,8 @@ export function normalizeHeroAppearance(value?:Partial<HeroAppearance>|null,vehi
   seats:value?.seats==="black"||value?.seats==="red"?value.seats:"factory",
   skin:typeof value?.skin==="string"?value.skin:FACTORY_APPEARANCE.skin,
   trunkProp:value?.trunkProp==="blue-bottle"&&brz?"blue-bottle":"factory",
-  roofStyle:value?.roofStyle==="solid"&&(vehicle===undefined||vehicle==="camaro")?"solid":"factory",
+  roofStyle:value?.roofStyle==="solid"&&(vehicle===undefined||vehicle==="camaro")?"solid":
+    value?.roofStyle==="single-cab"&&(vehicle===undefined||vehicle==="sierra")?"single-cab":"factory",
   trailKit:vehicle==="ae86" && value?.ae86_parts?.hood==="mesa" ? "factory" : trailFor(value?.trailKit,vehicle),
   coast_base:brz&&(value?.coast_base==="gt86"||value?.coast_base==="frs")?value.coast_base:"brz",
   coast_kit:brz&&(value?.coast_kit==="v1"||value?.coast_kit==="v2")?value.coast_kit:"stock",

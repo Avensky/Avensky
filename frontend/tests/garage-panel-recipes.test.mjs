@@ -48,13 +48,13 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
     const discard = ".look-commit [role=button]:first-child";
     const piece = id => click('[data-recipe-piece="'+id+'"]');
     let preview;
-    function Workshop({copy}) {
+    function Workshop({copy, model = vehicle}) {
       const [draft,tryLook] = useState(null);
       const [appearance,save] = useState(garage[copy]);
       preview = draft ?? appearance;
-      return h(VehicleAppearance,{ vehicle,profile,glass:tint,draft,tryLook,appearance,
+      return h(VehicleAppearance,{ vehicle:model,profile,glass:tint,draft,tryLook,appearance,
         apply:look=>{garage[copy]=look;save(look);},canSave:true,navigation:null,
-        skins:[{id:"factory"}],presets:[],onStagesChange:value=>saveBuild(vehicle,{stages:value}) });
+        skins:[{id:"factory"}],presets:[],onStagesChange:value=>saveBuild(model,{stages:value}) });
     }
     root = createRoot(get("main"));
     const click = selector => act(async () => {
@@ -137,6 +137,27 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
     const wheels = recipePieces(vehicle,withWheels({rim:"mesh",tread:"mud"}),withWheels({rim:"wire",tread:"rain"}));
     assert.deepEqual(wheels.find(p=>p.id==="rims").patch.wheels,withWheels({rim:"mesh",tread:"rain"}).wheels);
     assert.deepEqual(wheels.find(p=>p.id==="rubber").patch.wheels,withWheels({rim:"wire",tread:"mud"}).wheels);
+
+    assert.equal(get("[data-sierra-cab]"),null);
+    const crew = normalize({body:"#083947",trailKit:"baja"},"sierra");
+    garage[3] = crew;
+    const originalTruckGear = installedGear("sierra");
+    await act(async()=>root.render(h(Workshop,{key:"sierra",copy:3,model:"sierra"})));
+    await click('[data-look="kits"]');
+    const single = '[data-sierra-cab="single-cab"]', factory = '[data-sierra-cab="factory"]';
+    assert.equal(get(factory).getAttribute("aria-pressed"),"true");
+    await click(single);
+    assert.deepEqual(preview,{...crew,roofStyle:"single-cab"});
+    await click(discard);
+    assert.deepEqual(preview,crew);
+    await click(single);
+    await click('[data-trail-kit="rally"]');
+    await click(apply);
+    assert.deepEqual(garage[3],{...crew,roofStyle:"single-cab",trailKit:"rally"});
+    await click(factory);
+    await click(apply);
+    assert.deepEqual(garage[3],{...crew,trailKit:"rally"});
+    assert.deepEqual(installedGear("sierra"),originalTruckGear);
   } finally {
     if (root) await act(async () => root.unmount());
     await server?.close();
@@ -146,4 +167,29 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
       else delete globalThis[key];
     }
   }
+});
+
+test("Sierra cab recipes and saves keep the chosen trail equipment and reject other chassis", async () => {
+  const { heroAppearanceForSave:save, normalizeHeroAppearance:normalize } = await import("../src/vehicles/cosmetics/heroLoadouts.ts");
+  const { recipePieces, trailPackage } = await import("../src/game/heroes/buildRecipe.ts");
+  for (const trailKit of ["factory", "rally", "baja"]) {
+    const crew = normalize({body:"#083947",trailKit}, "sierra");
+    assert.equal(crew.roofStyle, "factory");
+    const single = {...crew,roofStyle:"single-cab"};
+    const wire = save(single,"sierra");
+    assert.equal(wire.roofStyle,"single-cab");
+    assert.deepEqual(normalize(wire,"sierra"),single);
+    assert.equal(normalize(wire).roofStyle,"single-cab");
+    const cab = recipePieces("sierra",single,crew).find(piece=>piece.id==="cab");
+    assert.deepEqual(cab.patch,{roofStyle:"single-cab"});
+    const restored = save({...single,roofStyle:"factory"},"sierra");
+    assert.ok(!("roofStyle" in restored));
+    assert.deepEqual(normalize(restored,"sierra"),crew);
+    for (const id of ["camaro","brz","review-sierra-2500-hd-double-cab"]) {
+      assert.ok(!("roofStyle" in save(single,id)));
+    }
+    for (const kit of ["rally","baja"]) assert.ok(!("roofStyle" in trailPackage("sierra",single,kit).look));
+  }
+  assert.equal(normalize({roofStyle:"solid"},"sierra").roofStyle,"factory");
+  assert.equal(normalize({roofStyle:"solid"},"camaro").roofStyle,"solid");
 });

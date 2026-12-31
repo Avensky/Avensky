@@ -102,6 +102,8 @@ function maskedTrim(mesh: Mesh, source: MeshStandardMaterial, fit: MirrorFit, ba
 // before the mirror faces. Both exports retain the same vertices.
 const sierraFits: readonly MirrorFit[] = [
   ...mirrorParts.sierra,
+  // Separating the wheel removes 52 triangles after the centre pane.
+  { ...mirrorParts.sierra[0], count: 2451 },
   { ...mirrorParts.sierra[1], count: 18597, ranges: [[4506,4559],[6156,6199]] },
 ];
 

@@ -1,3 +1,4 @@
+import { sierraFleetCab, usesSierraCab } from "../../vehicles/tools/sierraFleetCab.ts";
 import {useWindowTint} from "../../vehicles/cosmetics/useWindowTint";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -46,7 +47,9 @@ function FleetPreviewObject({ art, children, platform, model, driver, onSettled,
   const invalidate = useThree(state => state.invalidate);
   const appearance = useHeroLoadouts(state => state.draft?.vehicle === model ? state.draft.appearance : state.loadouts[model]) ?? FACTORY_APPEARANCE;
   const {tone} = useWindowTint(model);
-  const create = useCallback(() => prepareGarageFleetVehicle(art.scene, model, tone), [art.scene, model, tone]);
+  const singleCab = usesSierraCab(model, appearance.roofStyle);
+  const create = useCallback(() => prepareGarageFleetVehicle(
+    singleCab ? sierraFleetCab(art.scene) : art.scene, model, tone), [art.scene, model, tone, singleCab]);
   const prepared = useCommittedResource(create);
   const layout = useMemo(() => fleetVehicleLayout(art.scene, model, platform), [art.scene, model, platform]);
   const { bounds, display, showroomBounds } = layout;
