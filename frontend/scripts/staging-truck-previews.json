@@ -76,5 +76,31 @@
     "url": "/models/staging-detail/trucks/f150-single-cab.glb",
     "size": 15375920,
     "sha256": "988ea17b397113f1dc5d781e90ce82fcc08ab59d685d2a603b3caca56b79273e"
+  },
+  {
+    "id": "review-f450-platinum",
+    "label": "Ford F-450 Platinum",
+    "kind": "Pickup",
+    "dimensions": [
+      2.75752,
+      2.44518,
+      6.65675
+    ],
+    "url": "/models/staging-detail/trucks/f450-platinum.glb",
+    "size": 1874640,
+    "sha256": "d8a778984d4fd3bf886bc2df47c1d0b5f00ff75fe8b8d312d859a18a3686bc9c"
+  },
+  {
+    "id": "review-cars3-2021-ram-1500-trx",
+    "label": "Ram 1500 TRX",
+    "kind": "Pickup",
+    "dimensions": [
+      2.51077,
+      2.07244,
+      5.93788
+    ],
+    "url": "/models/staging-detail/trucks/ram-1500-trx.glb",
+    "size": 7450516,
+    "sha256": "4e192a510fdb50c0160d315cb7e488955ceafa7e0c1b2beac09b99843ce0be8f"
   }
 ]

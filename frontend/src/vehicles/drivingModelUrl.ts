@@ -1,3 +1,4 @@
+import pickupDistance from "../../scripts/staging-pickup-distance.json" with {type:"json"};
 import miataBase from "../../scripts/staging-miata-base.json" with {type:"json"};
 import { bajaDetail } from "./tacomaBaja.ts";
 import packed from "../../scripts/staging-fleet-geometry.json" with { type: "json" };
@@ -5,7 +6,7 @@ import road from "../../scripts/staging-fleet-road.json" with { type: "json" };
 import detail from "../../scripts/staging-fleet-detail.json" with { type: "json" };
 import approved from "../../scripts/staging-fleet-driving.json" with { type: "json" };
 import { assetAvailable, stagingAssetsEnabled } from "../assets/runtimeAssets.ts";
-import { roadMetadata, type StagingTestVehicle } from "./stagingTestVehicles.ts";
+import { roadMetadata, stockTrxId, workshopMetadata, type StagingTestVehicle } from "./stagingTestVehicles.ts";
 
 const source = "/models/staging-evaluation/vehicles/normalized/kawasaki-ninja-cyberpunk.glb";
 const driving = "/models/staging-driving/kawasaki-ninja-cyberpunk-2k.glb";
@@ -70,6 +71,14 @@ const reviewed = [
 // Admission and local imports keep the registered source and digest.
 export function drivingModelUrl(vehicle: Pick<StagingTestVehicle, "id" | "url">) {
   if (!stagingAssetsEnabled || !assetAvailable(vehicle.url)) return vehicle.url;
+  if (vehicle.id === stockTrxId) {
+    const near = workshopMetadata.get(stockTrxId);
+    const far = pickupDistance.find(row => row.id === vehicle.id);
+    return near?.url === vehicle.url && near.sha256 === "4e192a510fdb50c0160d315cb7e488955ceafa7e0c1b2beac09b99843ce0be8f" &&
+      near.size === 7450516 && far?.url === "/models/staging-driving/trucks/ram-1500-trx-distance.glb" &&
+      far.sha256 === "eaba2acafc4a4fa481ca8e41c80bfadbfee28205a2b0645c4786f8249a81d459" &&
+      far.size === 3924992 && assetAvailable(far.url) ? far.url : vehicle.url;
+  }
   const baja = bajaDetail(vehicle);
   if (baja) return baja.url;
   if (vehicle.id === "review-kawasaki-ninja-cyberpunk" && vehicle.url === source)

@@ -13,7 +13,8 @@ import {useWindowTint} from "./useWindowTint";
 import {WINDOW_TONES,type WindowTone} from "../../game/preview/windowTones";
 import { finishes, type TrialStyle } from "./trialFinish";
 import { StreetActions, StreetControls } from "./StreetControls";
-import { factoryStreet, streetPickup } from "./streetParts";
+import { factoryStreet } from "./streetParts";
+import { pickupPatrol } from "./pickupPatrol";
 import { useStreetEditor } from "./useStreetParts";
 import { factory, useChoice } from "./useTrialPaint";
 
@@ -46,7 +47,7 @@ function RallyControls({color}:{color:string}) {
 export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly PaintBuild[]; familyBuilds?:ReactNode}) {
   const patrol=usePatrolChoice(id);
   const editor=useStreetEditor(id);
-  const [paintOpen,setPaintOpen]=useState(!streetPickup(id));
+  const [paintOpen,setPaintOpen]=useState(!pickupPatrol(id));
   const {choice,change:savePaint,key,street}=useChoice(id,true);
   const a80 = id === "stage-supra-1998";
   const tint = choice.color || (a80 ? "#ea510e" : "#286fdd");
@@ -70,7 +71,7 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
       </KitGrid>}
     </div>
   </details> : null;
-  if (!key || (streetPickup(id) && !editor)) return bodyKits;
+  if (!key || (pickupPatrol(id) && !editor)) return bodyKits;
   return <>
   {bodyKits}
   {editor && <StreetControls id={id} editor={editor} look={look}/>}

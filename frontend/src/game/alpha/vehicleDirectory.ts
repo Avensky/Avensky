@@ -46,6 +46,8 @@ const fleet: Record<string, Description> = {
   "stage-city-bus": ["Bus & van", "Transit bus", "City Bus", "passenger"],
   "review-tacoma-single-cab": ["Pickups", "Pickup", undefined, "Toyota Tacoma Single Cab work truck palm parcel delivery Mexican GTR Black Cherry twin turbo V8"],
   "review-cars3-ford-f-150-raptor": ["Pickups", "Pickup", undefined, "Ford F150 Raptor single cab short bed work truck Mexican GTR Canyon Copper twin turbo V8"],
+  "review-f450-platinum": ["Pickups", "Pickup", undefined, "Ford Super Duty F450 F-450 Platinum work truck dually diesel palm utility"],
+  "review-cars3-2021-ram-1500-trx": ["Pickups", "Pickup", undefined, "Ram Dodge 1500 TRX 2021 stock supercharged V8 off-road work truck palm courier"],
   "review-tacoma-baja-sprint": ["Pickups", "Pickup", undefined, "Toyota Tacoma Baja Sprint off-road work truck palm parts courier"],
   "review-strand-rescue-08": ["Work pickups", "Rescue pickup", undefined, "work truck palm beach patrol supplies"],
   "stage-van": ["Bus & van", "Van", "Work Van", "cargo delivery"],

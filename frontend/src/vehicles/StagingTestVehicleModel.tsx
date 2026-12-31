@@ -16,6 +16,8 @@ import { normalizedWheels } from "./tools/normalizedWheels";
 import { bindElectraGlide, isElectraGlide } from "./tools/electraGlide";
 import { useRallyEquipment } from "./cosmetics/useRallyEquipment";
 import { useStreetPickup } from "./cosmetics/useStreetPickup";
+import { hasPickupOptics } from "./tools/pickupRoadOptics";
+import { TelemetryFields } from "../store/session/vehicleConfigStore";
 import { streetPickup } from "./cosmetics/streetParts";
 import { useTrialPaint } from "./cosmetics/useTrialPaint";
 import { hasCargoFit } from "./nitrousFits";
@@ -191,7 +193,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   const work = useMemo(() => worldWorkEquipment(root, vehicle.id, entityId), [root, vehicle.id, entityId]);
   useLayoutEffect(() => work?.reset, [work]);
   const lamps = useMemo(() => fit ? undefined : prepareReviewLampDraw(vehicle.id, root), [fit, root, vehicle.id]);
-  const pickupPosition = streetPickup(vehicle.id) ? root.position : undefined;
+  const pickupPosition = streetPickup(vehicle.id) || hasPickupOptics(vehicle.id) ? root.position : undefined;
   useLayoutEffect(() => bindLampFit(entityId, vehicle.id, lamps?.mesh.geometry,
     trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle) / 2 : 0, pickupPosition), [entityId, vehicle.id, lamps, trophy, pickupPosition]);
   useLayoutEffect(() => () => lamps?.dispose(), [lamps]);
@@ -234,7 +236,8 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     roadLamps.current?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime);
     // Follow the shell even on the first pose, before wheel samples arrive.
     if (lamps && pickupPosition) lamps.mesh.position.copy(pickupPosition);
-    lamps?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime);
+    lamps?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime,
+      pose.gear === -1 && Boolean((pose.telemetry_mask ?? 0) & TelemetryFields.GEAR));
     kitLights.current = Boolean((pose.vehicle_mask & VehicleFlags.HEADLIGHTS) || ((pose.cluster_mask ?? 0) & 8));
     rally.current?.setLights(kitLights.current);
     patrol.current?.update(clock.elapsedTime,kitLights.current,steadyPatrolLights());

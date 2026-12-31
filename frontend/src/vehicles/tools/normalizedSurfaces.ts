@@ -17,6 +17,8 @@ export function bajaGlazing(mesh: Mesh, slot: string) {
 const glazing = /mm_windows\d*$|^trueno:MAT_Glass_203$|:MI_Glass1$|Window(?:Inside|C)?_Material1$|^m:MAT_Glass_013$|:M_Glass_WindowFront_Low1$|^(Windshield|Other Glasses than Windshield|Dark Engine View Glass|windows|ClearGlass|Sierra_Window|univ-glass|RLA_miata_glass(_int)?|Vitre|Window Glass|Glass_Window_(LightTinted|HeavilyTinted|DarkTinted))$/i;
 export function isCabinWindow(id: string, slot: string): boolean {
   switch (id) {
+    case "review-cars3-2021-ram-1500-trx": return slot === "Window";
+    case "review-f450-platinum":
     case "review-cars3-ford-f-150-raptor": return slot === "Smoke_Glass";
     case "review-model-3-realistic-graphics":
       return slot === "glass.0" || slot === "glass.1";

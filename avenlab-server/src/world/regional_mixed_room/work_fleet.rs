@@ -453,8 +453,10 @@ mod tests {
             assert!(!palm_vehicle(rejected));
             assert!(palm_vehicle_config(rejected).is_none());
         }
-        assert_eq!(MODELS.len(), 11);
+        assert_eq!(MODELS.len(), 13);
         assert!(work_vehicle("review-cars3-ford-f-150-raptor"));
+        assert!(work_vehicle("review-f450-platinum"));
+        assert!(work_vehicle("review-cars3-2021-ram-1500-trx"));
         assert!(!work_vehicle(BAJA));
         let ems = crate::emergency_vehicle::AMBULANCE_ID;
         assert!(!work_vehicle(ems) && !road_pilot(ems));

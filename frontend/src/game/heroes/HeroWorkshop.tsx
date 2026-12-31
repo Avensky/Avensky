@@ -8,7 +8,7 @@ import "../../theme/suspensionShop.css";
 import {storageFor} from "../preview/vehicleStorage";
 import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
 import { supportsWorkPrint } from "../../vehicles/cosmetics/workPanel";
-import { streetPickup } from "../../vehicles/cosmetics/streetParts";
+import { pickupPatrol } from "../../vehicles/cosmetics/pickupPatrol";
 import { useStreetPending } from "../../vehicles/cosmetics/useStreetParts";
 import { TrialPaint } from "../../vehicles/cosmetics/TrialPaint";
 import { paintable as hasTrialPaint } from "../../vehicles/cosmetics/useTrialPaint";
@@ -291,7 +291,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const [trialShop,setTrialShop]=useState<false|"setup"|"kits">(false);
  const canFitTrial=trial?.id==="stage-supra-1998" && inspecting && !!owner && !referenceOnly && fleetPhase==="ready";
  const shopOpen=canFitTrial && !!trialShop;
- const finishAvailable=!!trial&&(!!owner||!!reviewHero)&&(!referenceOnly||((conversion||streetPickup(trial.id))&&!!reviewHero&&hasFleetTrial(trial.id)))&&hasTrialPaint(trial.id);
+ const finishAvailable=!!trial&&(!!owner||!!reviewHero)&&(!referenceOnly||((conversion||!!pickupPatrol(trial.id))&&!!reviewHero&&hasFleetTrial(trial.id)))&&hasTrialPaint(trial.id);
  const artAvailable=!!trial&&!!owner&&!referenceOnly&&supportsWorkPrint(trial.id);
  const equipmentAvailable=!!trial&&!referenceOnly&&supportsWorkEquipment(trial.id);
  const fleetOptions=!!trial&&(conversion||personalRoad||finishAvailable||artAvailable||equipmentAvailable||builds.length+included.length>1||canFitTrial||(!referenceOnly&&hasCargoFit(trial.id)));
