@@ -83,7 +83,8 @@ test("device sign-in and explicit same-session tab handoff preserve one active p
     const gateUrl = "http://127.0.0.1:" + await listen(gate) + "/socket";
     const email = "handoff@example.test";
     const password = "isolated game handoff test";
-    const post = (path, fields, cookie = "", slot) => fetch(portalUrl + path, {
+    const post = (path, fields, cookie = "", slot) => fetch(portalUrl + (slot ? "/__alpha/tab-session/" +
+      (path === "/sign-in" ? "sign-in" : path.slice("/__alpha/".length)) : path), {
       method: "POST", headers: { origin, cookie, ...(slot ? { "x-avensky-tab-slot": slot } : {}) },
       body: new URLSearchParams(fields), redirect: "manual",
     });

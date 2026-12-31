@@ -17,7 +17,7 @@ export function prepareReviewLampDraw(id: string, root: Object3D) {
     return;
   }
   const a80 = id === "stage-supra-1998" ? bindSupra98Lights(root, draw.geometry) : undefined;
-  const backup = draw.material.uniforms.reversePower;
+  const backup = a80?.reversePower ?? draw.material.uniforms.reversePower;
   const mesh = new InstancedMesh(draw.geometry, draw.material, 1);
   mesh.renderOrder = 2;
   mesh.visible = false;

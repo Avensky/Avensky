@@ -2,7 +2,7 @@ import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useStat
 import { bindWelcomeMenuPanel } from "../../controls/inputRouting";
 import { GameButton } from "../../components/GameButton";
 import { MenuIcon, type MenuIconName } from "../../components/menus/MenuIcon";
-import type { RosterAccountSession } from "../../net/stagingAccount";
+import { openStagingAccount, type RosterAccountSession } from "../../net/stagingAccount";
 import { MenuLoadingStatus } from "../../components/menus/MenuLoadingStatus";
 import { requestSocial } from "../../net/socialClient";
 import { playerDisplayName, useSocialStore } from "../../store/social/socialStore";
@@ -80,7 +80,7 @@ export function GarageProfilePanel({ ref, onBack, accountSession }: {
     {settings.unavailable && <div className="garage-profile-service"><p role="status">{settings.unavailable}</p>
       <GameButton variant="menu" data-controller-row className="account-submit" onPress={settings.retry}>Retry</GameButton>
       <GameButton variant="menu" data-controller-row className="account-submit"
-        onPress={() => window.open("/__alpha/account", "_blank", "noopener,noreferrer")}>Open account portal</GameButton>
+        onPress={() => void settings.run(() => openStagingAccount())}>Open account portal</GameButton>
     </div>}
     {row("name", "Display name", "profile", name !== undefined ? <AccountEditForm onSubmit={saveName} busy={busy}>
       <label data-controller-row>Account display name

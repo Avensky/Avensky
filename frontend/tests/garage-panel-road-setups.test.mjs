@@ -5,9 +5,28 @@ import road from "../../avenlab-server/src/assets/regional-road-fleet.json" with
 import { AMBULANCE_ID } from "../src/vehicles/emergency/emergencyLenses.ts";
 import { applyRoadSetup, checkRoadSetup, fleetSuspension, ridePresets, ridePayload,
   saveRide, saveTires, stockRide } from "../src/net/rideSetup.ts";
-import { supportsActiveSuspension, supportsHeroSetup, supportsFleetSetup } from "../src/net/suspensionKits.ts";
+import { supportsActiveSuspension, supportsHeroSetup, supportsFleetSetup, suspensionSettings } from "../src/net/suspensionKits.ts";
 import { compounds, stockTires, supportsTires, tiresFor, validTireSetup } from "../src/net/tireSetup.ts";
-import { validGear } from "../src/game/heroes/buildRecipe.ts";
+import { commitGear, installedGear, validGear } from "../src/game/heroes/buildRecipe.ts";
+
+test("Dry Sport restores its rates without granting a paid kit, including older named presets",()=>{
+  const id = "brz";
+  try {
+    applyRoadSetup(id,"sport");
+    const free = installedGear(id);
+    assert.equal(free.suspension.setting,null);
+    assert.deepEqual(free.suspension.ride,suspensionSettings.sport.ride);
+    assert.equal(free.tires.setup.compound,"track");
+    applyRoadSetup(id,"factory");
+    const kit = setting => ({...free,suspension:{setting,stage:0,ride:suspensionSettings[setting].ride}});
+    assert.ok(commitGear(id,kit("sport"),[]));
+    assert.deepEqual(installedGear(id),free);
+    for (const setting of ["street","lift","left"]) assert.equal(commitGear(id,kit(setting),[]),false);
+    assert.deepEqual(installedGear(id),free);
+    assert.ok(commitGear(id,kit("sport"),["springs"]));
+    assert.equal(installedGear(id).suspension.setting,"sport");
+  } finally { applyRoadSetup(id,"factory"); }
+});
 
 test("the same bounded tire settings reach the right home departure payload for each road chassis",()=>{
   const heroes=["ae86","brz","camaro","supra","mini","fortuner","landcruiser","cx30","sierra",

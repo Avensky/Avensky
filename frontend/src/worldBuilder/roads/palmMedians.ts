@@ -1,7 +1,7 @@
 import { gradedStreet } from "./gradedStreet.ts";
 import { palmSection, palmOptions } from "./streetSection.ts";
 import { fitTurnPockets, intersectionMedians, pocketFactor, pocketTaper, type MedianOpening } from "./intersectionMedian.ts";
-import { keepsPalmMedian } from "./palmAccess.ts";
+import { earlyPalmLeft, keepsPalmMedian } from "./palmAccess.ts";
 import { westShift } from "./palmWest.ts";
 import { avenueGrade, avenueLanes } from "../../world/palmAvenue.ts";
 import west from "../../../../avenlab-server/src/world/palmWest.json" with { type:"json" };
@@ -19,7 +19,7 @@ function openingsFor(streets:typeof west.junctions):MedianOpening[] {
   // Estimated from the long concrete separators by the car wash and
   // west of Saturn. Leave room for a planted bed before each eastbound bay.
   const crossings=streets.filter(j=>!keepsPalmMedian(j.name)).map(j=>({
-    ...j,turnBay:j.half>=7,
+    ...j,turnBay:j.half>=7,earlyLeft:earlyPalmLeft(j.name),
     forwardReach:j.name==="13th"?76:j.name==="Saturn"?90:undefined,
     backwardReach:j.name==="13th"?99:undefined,
     taper:j.name==="13th" || j.name==="Saturn"?36:undefined,
@@ -31,6 +31,15 @@ function openingsFor(streets:typeof west.junctions):MedianOpening[] {
   ];
 }
 export const palmOpenings=openingsFor(west.junctions);
+// Paint, steering and inspection use the fitted lengths. If a block is
+// shortened, a requested bay may be clipped or omitted by the builder.
+export const palmEarlyBays=palmOpenings.flatMap(j=>{
+  if(!j.earlyLeft)return [];
+  const {dir}=j.earlyLeft,reach=dir>0?j.forward:j.backward;
+  if(!reach)return [];
+  const {name}=west.junctions.find(site=>site.x===j.x)!;
+  return [{name,x:j.x,dir,reach,taper:pocketTaper(j,reach,dir),half:j.half}];
+}).sort((a,b)=>b.x-a.x);
 export const palmPocket=(x:number,dir:number)=>pocketFactor(palmOpenings,x,dir);
 export const turnCurb=.75; // Match the existing Saturn double-left separator.
 const clearance=.26;
@@ -71,11 +80,12 @@ export function buildPalmMedians(deck:Pick<typeof west,"sections"|"junctions">=w
   const stations:number[]=Array.from({length:46},(_,i)=>5845+i);
   for(const j of openings) for(const d of [-1,1]) {
     const reach=d>0?j.forward:j.backward;
-    if(reach) for(let k=0;k<=pocketTaper(j,reach);k++)stations.push(j.x-d*(reach-k));
+    if(reach) for(let k=0;k<=pocketTaper(j,reach,d);k++)stations.push(j.x-d*(reach-k));
   }
   const beds=intersectionMedians({
     from:4216,to:westEnd,openings,stations,
-    roundTip:x=>openings.some(j=>j.taper && Math.abs(j.x-x)<=j.half+1),
+    roundTip:x=>openings.some(j=>Math.abs(j.x-x)<=j.half+1 &&
+      (j.taper || j.earlyLeft?.dir===Math.sign(j.x-x))),
     limits:x=>{const c=row(x).divider;return [palmDivider(x,c,-1,openings),palmDivider(x,c,1,openings)];},
     grade:(x,z)=>row(x).grade(z),
   });

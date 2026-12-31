@@ -36,6 +36,7 @@ test("three tabs select independent accounts and stay isolated during reload, lo
     obj.scopedFetch("/sign-in",{method:"POST",body:new URLSearchParams()});
     obj.scopedFetch("/__alpha/account",{headers:{Accept:"application/json"}});
     assert.equal(calls.length,2);
+    assert.deepEqual(calls.map(c=>new URL(c.url).pathname), ["/__alpha/tab-session/sign-in","/__alpha/tab-session/account"]);
     for(const c of calls){
       assert.equal(c.options.headers.get("x-avensky-tab-slot"),slot(ids[i]));
       assert.equal(c.options.mode,"same-origin");

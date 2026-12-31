@@ -111,6 +111,10 @@ export function createStagingTabSession({ storage, locks, randomUUID, origin, fe
     const url=new URL(input,origin);
     if(url.origin!==origin || url.username || url.password)
       throw Error("Staging selection cannot be sent to another origin");
+    // Scope the route as well as the header so older installed portals fail closed.
+    if (url.pathname === "/sign-in") url.pathname = "/__alpha/tab-session/sign-in";
+    else if (url.pathname.startsWith("/__alpha/") && !url.pathname.startsWith("/__alpha/tab-session/"))
+      url.pathname = "/__alpha/tab-session/" + url.pathname.slice("/__alpha/".length);
     const headers=new Headers(options.headers);
     if(headers.has(header)) throw Error("Staging selector must come from the tab lease");
     headers.set(header,selectedSlot);

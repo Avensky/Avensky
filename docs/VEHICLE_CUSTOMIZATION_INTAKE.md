@@ -20,6 +20,32 @@ The BRZ, Camaro, AE86, Mini, Charger, CX-30, Sierra, Fortuner, Land Cruiser, Sup
 
 For a model revision, verify both sides of both axles in the garage and driving. Check steering lock, suspension travel and fender clearance, especially with the widest tire setting. Phone performance and extreme clearance remain open checks.
 
+### Shared alloy material standard
+
+The shared fleet alloy library keeps factory pigment and authored maps while
+calibrating solid alloy faces (roughness .32, metalness .78) and dark alloy
+(roughness .30, metalness .58) with the same machined highlight shader. The
+BRZ pilot and the topology-specific 1998 Supra and Charger use that standard
+without replacing their radial details. Registered slots in the modern Supra,
+AE86, Camaro, Mini, CX-30, Sierra, Land Cruiser, Fortuner and Skyline R34
+require four matching instances per slot; shared pickup paint is restricted
+to the spinning geometry. Existing showroom wheel colors on the Sierra and
+Land Cruiser are kept consistent on the road. Legacy dark rim tints use the
+same dark finish. The explicit wheel-studio cut/satin/chrome/gloss settings
+and tires, brake/caliper, caps, mixed atlases, and unregistered private models
+are not changed by the registered-slot rule. Existing untextured neutral
+bare-rim repairs can use the dark preset without recoloring them.
+
+Run `REQUIRE_GARAGE_GLB=1 node --test tests/factory-alloy-finish.test.mjs
+tests/brz-rim-finish.test.mjs tests/supra98-surfaces.test.mjs` against the
+current installed road models. Tests cover source isolation, preview and
+detached-carrier material ownership, texture identity, shader composition,
+partial-assembly rejection, and restoration; these do not render texture
+pixels or establish on-device visual quality. Inspect each registered model
+in the garage and in daylight/night driving before marking it visually
+approved. Private staged trial models with unresolved wheel slots require
+their own revision-specific inspection.
+
 ### Wheel buffer and visibility checks
 
 Run `node scripts/benchmark-fitted-wheels.mjs` from frontend. For the baseline use the same script on da08f95 with the same dependencies. It builds all 19 styles with black and white sidewalls. On Node 24.24.0 the combined attribute and index storage for those 38 samples fell from 11,074,560 to 4,715,744 bytes. Median construction and disposal for eight warmed batches went from 105.65 to 64.22 ms in one local comparison. Timings vary by host. The expanded position, normal, UV and group digest matched on both revisions, with 115,360 triangles and 209 groups. This measures geometry buffers and CPU preparation only. It excludes canvas textures, GPU overhead and frame time.

@@ -59,10 +59,11 @@ test("three tab-selected portal grants share one browser cookie jar without sele
   // tabs. The selector alone cannot authenticate a user or recover a grant.
   const jar = new Map();
   const cookie = () => [...jar].map(([name, value]) => name + "=" + value).join("; ");
-  const request = (path, slot, fields) => fetch(portalUrl + path, {
+  const request = (path, slot, fields, extraHeaders = {}) => fetch(portalUrl + (slot === undefined ? path
+    : "/__alpha/tab-session/" + (path === "/sign-in" ? "sign-in" : path.slice("/__alpha/".length))), {
     method: fields ? "POST" : "GET", redirect: "manual",
     headers: { origin, cookie: cookie(), Accept: "application/json",
-      ...(slot === undefined ? {} : { "x-avensky-tab-slot": slot }) },
+      ...(slot === undefined ? {} : { "x-avensky-tab-slot": slot }), ...extraHeaders },
     ...(fields ? { body: new URLSearchParams(fields) } : {}),
   });
   function receiveCookie(response, expectedName) {
@@ -87,7 +88,9 @@ test("three tab-selected portal grants share one browser cookie jar without sele
   async function assertIdentity(slot, email) {
     const session = await request("/__alpha/session", slot);
     assert.equal(session.status, 200);
-    assert.equal((await session.json()).email, email);
+    const sessionData = await session.json();
+    assert.equal(sessionData.email, email);
+    if (slot !== undefined) assert.equal(sessionData.profileId, accountsByEmail.get(email));
     const admission = await fetch(gateUrl, { headers: { origin, cookie: cookie(),
       ...(slot === undefined ? {} : { "sec-websocket-protocol": "avensky-tab-v1." + slot }) } });
     assert.equal(admission.status, 204);
@@ -111,6 +114,28 @@ test("three tab-selected portal grants share one browser cookie jar without sele
     }
   }
   for (const [i, email] of emails.entries()) await assertIdentity(slots[i], email);
+  // Native static GETs have no selector, but may load shared bytes using one
+  // active scoped grant. Neither the socket nor identity APIs use this rule.
+  const scopedOnly = [...jar].filter(([name]) => name !== legacyName).map(([name, value]) => name + "=" + value).join("; ");
+  const nativeVerify = (path, method = "GET", cookies = scopedOnly) => fetch(portalUrl + "/__alpha/verify",
+    { headers: { cookie: cookies, "x-forwarded-uri": path, "x-forwarded-method": method } });
+  for (const path of ["/", "/assets/game.js", "/__staging-assets/fixture/car.glb", "/audio/example.ogg"])
+    assert.equal((await nativeVerify(path)).status, 204, path);
+  for (const path of ["/ws/", "/__alpha/account", "/assets/../__alpha/account", "/assets/%2e%2e/__alpha/account"])
+    assert.equal((await nativeVerify(path)).status, 401, path);
+  assert.equal((await nativeVerify("/assets/game.js", "POST")).status, 401);
+  assert.equal((await nativeVerify("/assets/game.js", "GET", "")).status, 401);
+  assert.equal((await fetch(gateUrl, { headers: { origin, cookie: scopedOnly } })).status, 401);
+  const neutral = await fetch(portalUrl + "/__alpha/tab-session/account", { headers: { cookie: cookie() } });
+  assert.equal(neutral.status, 200);
+  const neutralMarkup = await neutral.text();
+  assert.match(neutralMarkup, /data-tab-bootstrap="\/__alpha\/tab-session\/account"/);
+  assert.doesNotMatch(neutralMarkup, /tab-a@example|tab-b@example|legacy@example|name="password"/);
+  // An old-style selected POST must not reach a different account's mutation.
+  assert.equal((await fetch(portalUrl + "/__alpha/sign-out", { method: "POST",
+    headers: { origin, cookie: cookie(), "x-avensky-tab-slot": slots[0] }, body: new URLSearchParams() })).status, 403);
+  assert.equal((await request("/__alpha/sign-out", slots[0], {}, { "x-avensky-expected-profile": accountsByEmail.get(emails[1]) })).status, 401);
+  await assertIdentity(slots[0], emails[0]);
   const missing = "4".repeat(32);
   assert.equal((await request("/__alpha/session", missing)).status, 401);
   assert.equal((await request("/__alpha/sign-out", missing, {})).status, 401);

@@ -21,6 +21,10 @@ on:
       - "frontend/src/game/characters/GarageDriver.tsx"
       - "frontend/src/game/characters/garageDevice*.ts"
       - "frontend/tests/garage-device-motion.test.mjs"
+      - "frontend/tests/garage-parking-drive.test.mjs"
+      - "frontend/src/game/preview/garageParking*.ts"
+      - "frontend/src/game/preview/garageProjection.ts"
+      - "frontend/src/game/alpha/worldEntryLoading.ts"
       - "frontend/src/game/preview/rosterStickControls.ts"
       - "frontend/src/game/heroes/HoldMainButton.tsx"
       - "frontend/tests/team-controller-navigation.test.mjs"
@@ -72,6 +76,7 @@ on:
       - "frontend/src/vehicles/Brz.tsx"
       - "frontend/src/vehicles/cosmetics/garageRims.ts"
       - "frontend/tests/brz-rim-finish.test.mjs"
+      - "frontend/tests/factory-alloy-finish.test.mjs"
       - "frontend/src/game/preview/garagePointLights.ts"
       - "frontend/src/game/preview/workshopFraming.ts"
       - "frontend/src/game/heroes/normalizedFleet.ts"
@@ -183,6 +188,9 @@ jobs:
             tests/hero-hold-ui.test.mjs tests/hero-abilities.test.mjs \
             tests/team-controller-navigation.test.mjs tests/fitting-orbit-pointer.test.mjs \
             tests/garage-device-motion.test.mjs
+      - name: Verify physical garage exit and walking
+        working-directory: frontend
+        run: node --test --test-concurrency=1 tests/garage-parking-drive.test.mjs
   verify-parts:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -235,7 +243,7 @@ jobs:
         env:
           REQUIRE_GARAGE_GLB: "1"
         run: |
-          node --test --test-concurrency=1 tests/brz-wheel-pivot.test.mjs tests/garage-rims.test.mjs tests/brz-rim-finish.test.mjs \
+          node --test --test-concurrency=1 tests/brz-wheel-pivot.test.mjs tests/garage-rims.test.mjs tests/brz-rim-finish.test.mjs tests/factory-alloy-finish.test.mjs \
             tests/garage-wheel-axes.test.mjs tests/garage-packed-wheels.test.mjs
       - name: Verify fleet, camera, clearance and rendering budgets
         working-directory: frontend

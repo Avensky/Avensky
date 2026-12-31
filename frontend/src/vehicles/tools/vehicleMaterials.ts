@@ -1,3 +1,4 @@
+import { prepareRegisteredAlloys } from "./factoryAlloyFinish.ts";
 import { isBrzFactoryRim } from "./brzRimFinish.ts";
 import { fitVehicleMirrors } from "./vehicleMirrors.ts";
 import { fitAdventureSurfaces } from "./adventureSurfaces.ts";
@@ -237,7 +238,9 @@ export function prepareVehicleVisual(scene: Group, model: string) {
   const releaseCx30 = fitCx30Surfaces(model, root);
   const releaseCharger70 = fitCharger70Surfaces(model, root);
   const releaseMirrors = fitVehicleMirrors(root, model);
+  const releaseAlloys = prepareRegisteredAlloys(model, [root]);
   return { root, materials, glassMaterials, dispose: () => {
+    releaseAlloys?.();
     releaseMirrors?.();
     releaseCharger70?.();
     releaseCx30?.();

@@ -8,7 +8,7 @@ import { controlFixture } from "../worldBuilder/roads/roadProfiles.ts";
 import { elevation } from "./palmNorthGarden.ts";
 import { palmExits, reserveExit } from "../worldBuilder/roads/lotExit.ts";
 import { keepsPalmMedian } from "../worldBuilder/roads/palmAccess.ts";
-import { palmDivider, palmPocket } from "../worldBuilder/roads/palmMedians.ts";
+import { palmDivider, palmEarlyBays, palmPocket } from "../worldBuilder/roads/palmMedians.ts";
 import { palmStops } from "./palmStops.ts";
 import { avenueBrush, glyphs, guide, roadArrow, samplePalm } from "./palmAvenue.ts";
 import { forkApproach, palmFork } from "../worldBuilder/roads/palmFork.ts";
@@ -118,8 +118,23 @@ function markings(g:Brush) {
       }
       // The unpainted concrete curb separates traffic. Delineate the
       // auxiliary lane only where there is room beside the through lane.
-      if(palmPocket(m,d)>0) band(white,lane(a,0),lane(b,0),.14);
+      if(palmPocket(m,d)>0 && !palmEarlyBays.some(j=>j.dir===d && (j.x-m)*d>=0 && (j.x-m)*d<=j.reach))
+        band(white,lane(a,0),lane(b,0),.14);
     }
+  }
+  // Dash the lane entry and draw a continuous white line from the exact
+  // full-width station up to the signal bar or unsignalized median nose.
+  for(const {x,dir,reach,taper,half} of palmEarlyBays) {
+    const site=junctions.find(j=>j.x===x)!;
+    const end=site.profile.control==="signal"?site.half+5.5:half;
+    const stripe=(s:number,w:number)=>{
+      const u=x-dir*s;
+      return point(u,westSection(u)[2]+dir*(palmSection.edge(0)+w),.034);
+    };
+    const draw=(a:number,b:number)=>g.quad(white,stripe(a,-.07),stripe(b,-.07),stripe(b,.07),stripe(a,.07));
+    const full=reach-taper;
+    for(let s=full+2;s<reach;s+=4)draw(s,Math.min(s+2,reach));
+    for(let s=end;s<full;s+=2)draw(s,Math.min(s+2,full));
   }
   for(const mark of palmFork.arrows) {
     const {lanes}=forkApproach(westSection(mark));
@@ -171,7 +186,6 @@ function markings(g:Brush) {
         g.quad(yellow,line(.19,k-.065),line(.19,k+.065),line(1,k+.065),line(1,k-.065));
       }
     }
-    if(profile.control!=="signal") continue;
     for(const dir of [-1,1]) {
       if(name==="Saturn" && dir<0) continue; // existing westbound station
       const stop=x-dir*(half+5.5),c=westSection(stop)[2];
@@ -187,6 +201,7 @@ function markings(g:Brush) {
           return point(u,westSection(u)[2]+dir*(palmSection.edge(-.5)+d+(dir<0?westShift(u):0)),.05);
         });
       }
+      if(profile.control!=="signal") continue;
       const inside=left?palmSection.edge(-1):palmSection.edge(0);
       g.quad(white,p(-.36,inside),p(-.36,14),p(0,14),p(0,inside));
       const clear=keepsPalmMedian(name)?palmSection.edge(0):0;

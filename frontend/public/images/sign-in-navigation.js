@@ -2,6 +2,42 @@
 // the session advances to another form or the protected game document.
 (() => {
   if (window.avenskyPortalNavigation) return;
+  // Keep this key/grammar aligned with src/net/stagingTab.ts. This is a routing
+  // label only; the actual authenticated grants never leave HttpOnly cookies.
+  const slotKey = "avensky.staging.tab-slot.v1";
+  const profileKey = "avensky:staging-tab-profile-v1";
+  const tabPrefix = "/__alpha/tab-session/";
+  function currentSlot() {
+    try {
+      const slot = sessionStorage.getItem(slotKey);
+      return slot === null || /^[0-9a-f]{32}$/.test(slot) ? slot : "invalid";
+    } catch { return "invalid"; }
+  }
+  function beginIndependentSignIn() {
+    const slot = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+    // Persist before the POST. A lost response or a duplicate tab cannot fall
+    // back to an older account; a new credential attempt allocates a new slot.
+    sessionStorage.setItem(slotKey, slot);
+    sessionStorage.removeItem(profileKey);
+    if (currentSlot() !== slot) throw Error("This tab cannot retain its account.");
+  }
+  function scopedFetch(path, options = {}) {
+    const url = new URL(path, location.origin);
+    if (url.origin !== location.origin) throw Error("The account portal is unavailable.");
+    const slot = currentSlot();
+    const headers = new Headers(options.headers);
+    if (slot !== null && options.credentials !== "omit") {
+      headers.set("X-Avensky-Tab-Slot", slot);
+      if (url.pathname === "/sign-in") url.pathname = tabPrefix + "sign-in";
+      else if (url.pathname.startsWith("/__alpha/") && !url.pathname.startsWith(tabPrefix))
+        url.pathname = tabPrefix + url.pathname.slice("/__alpha/".length);
+    }
+    return fetch(url, { credentials: "same-origin", mode: "same-origin", cache: "no-store", ...options, headers });
+  }
+  function canonicalPath(path) {
+    const route = path.startsWith(tabPrefix) ? path.slice(tabPrefix.length) : null;
+    return route === "sign-in" ? "/sign-in" : route === null ? path : "/__alpha/" + route;
+  }
   const gameStyles = new Set();
   function gameDocumentKey(page, base) {
     const assetUrls = selector => [...page.querySelectorAll(selector)].map(node =>
@@ -360,29 +396,26 @@
   }
   // The protected game can also be opened directly with an existing cookie.
   // In either direction only the interface changes ownership. Keep the room.
-  async function showSignIn(signOut, notice) {
+  async function showSignIn(signOut, notice, independent = false) {
     usePublicLogo();
     // Rust can close this player's socket before the revocation response arrives.
     const reveal = signOut ? captureLogout() : undefined;
-    const request = (path, options) => fetch(path, {
-      credentials: "same-origin", mode: "same-origin", cache: "no-store", ...options,
-    });
     let response = signOut
-      ? await request("/__alpha/sign-out", { method: "POST", body: new URLSearchParams() })
+      ? await scopedFetch("/__alpha/sign-out", { method: "POST", body: new URLSearchParams() })
       // A replacement notification belongs to this socket. A newer tab may
       // already own the shared cookie; fetch only the public form markup.
-      : await request("/sign-in", notice ? { credentials: "omit" } : {});
+      : await scopedFetch("/sign-in", notice ? { credentials: "omit" } : {});
     // An expired session may already have been disconnected by another tab.
-    if (signOut && response.status === 403) response = await request("/sign-in");
+    if (signOut && response.status === 403) response = await scopedFetch("/sign-in");
     const next = new URL(response.url);
-    if (!response.ok || next.origin !== location.origin || next.pathname !== "/sign-in")
+    if (!response.ok || next.origin !== location.origin || canonicalPath(next.pathname) !== "/sign-in")
       throw Error("The staging account could not return to sign-in. Try again.");
     const page = new DOMParser().parseFromString(await response.text(), "text/html");
     const main = page.querySelector("main.garage-entry-body");
-    const header = page.querySelector(".garage-entry-header");
-    const room = document.querySelector("[data-live-garage]");
-    if (!room || !header || !main?.querySelector('form.garage-credentials[action="/sign-in"]'))
+    if (!main?.querySelector('form.garage-credentials[action="/sign-in"]'))
       throw Error("The sign-in page is unavailable. Try again.");
+    if (independent && main.dataset.tabGrants !== "1")
+      throw Error("The independent account portal needs an update. Your other tabs have not been changed.");
     if (notice) {
       const notices = page.createElement("aside");
       notices.className = "garage-notices";
@@ -393,14 +426,35 @@
       notices.append(message);
       main.prepend(notices);
     }
+    mountPortal(page, next, main, "/sign-in", reveal, Boolean(notice));
+  }
+  async function showAccount(section = "") {
+    if (currentSlot() === null) throw Error("No selected account tab.");
+    usePublicLogo();
+    const response = await scopedFetch("/__alpha/account");
+    const next = new URL(response.url);
+    if (!response.ok || next.origin !== location.origin || next.pathname !== tabPrefix + "account")
+      throw Error("The selected account portal is unavailable.");
+    const page = new DOMParser().parseFromString(await response.text(), "text/html");
+    const main = page.querySelector("main.garage-entry-body[data-tab-grants='1']");
+    if (!main) throw Error("The selected account portal needs an update.");
+    // Keep the scoped route in history: a native reload uses the neutral
+    // bootstrap, never the legacy account page.
+    mountPortal(page, next, main, next.pathname + (section === "#two-factor" ? section : ""), undefined, true);
+    if (section === "#two-factor") document.getElementById("two-factor")?.scrollIntoView?.({ block: "start" });
+  }
+  function mountPortal(page, next, main, destination, reveal, force = false) {
+    const header = page.querySelector(".garage-entry-header");
+    const room = document.querySelector("[data-live-garage]");
+    if (!room || !header) throw Error("The portal scene is unavailable.");
     finishHandoff();
     // A socket expiry and an explicit logout can both finish at this form.
     if (document.body.classList.contains("garage-entry") && document.querySelector("main.garage-entry-body")) {
-      if (location.pathname !== next.pathname || notice) showPortalForm(page, next.pathname, main);
+      if (location.pathname !== destination || force) showPortalForm(page, destination, main);
       return;
     }
     if (document.body.classList.contains("garage-entry")) {
-      showPortalForm(page, next.pathname, main);
+      showPortalForm(page, destination, main);
       return;
     }
     for (const link of page.querySelectorAll('link[rel=stylesheet]')) includeLink(link, next);
@@ -408,7 +462,7 @@
     if (!reveal) suspendGameStyles();
     document.body.classList.add("garage-entry");
     document.body.append(room, header, main);
-    history.replaceState(null, "", next.pathname);
+    history.replaceState(null, "", destination);
     document.title = page.title;
     if (!document.querySelector('script[src="/__alpha/entry/sign-in-input.js"]')) {
       const script = document.createElement("script");
@@ -418,7 +472,7 @@
     window.dispatchEvent(new Event("avensky:portal-form"));
     reveal?.(suspendGameStyles);
   }
-  window.avenskyPortalNavigation = { showSignIn, beginHandoff, captureLogout };
+  window.avenskyPortalNavigation = { independentTabGrants: 1, showSignIn, showAccount, beginHandoff, captureLogout };
   async function navigate(url, options, submittedForm) {
     if (pending) return;
     pending = true;
@@ -428,18 +482,29 @@
         await showSignIn(true);
         return;
       }
-      const response = await fetch(url, { ...options, credentials: "same-origin", mode: "same-origin", cache: "no-store" });
+      const freshCredentials = options?.method === "POST" && options.body instanceof URLSearchParams &&
+        (canonicalPath(url.pathname) === "/sign-in" || canonicalPath(url.pathname) === "/__alpha/enroll") &&
+        options.body.has("email") && options.body.has("password") && !options.body.has("challenge");
+      // Only the verified new portal form opts into a fresh independent slot.
+      // A scoped session must never submit credentials to an older portal.
+      if (freshCredentials) {
+        if (submittedForm?.closest("main[data-tab-grants='1']")) beginIndependentSignIn();
+        else if (currentSlot() !== null) throw Error("The account portal needs an update.");
+        else sessionStorage.removeItem(profileKey);
+      }
+      const response = await scopedFetch(url, options);
       const next = new URL(response.url);
       if (!response.headers.get("content-type")?.includes("text/html")) throw Error();
       const page = new DOMParser().parseFromString(await response.text(), "text/html");
       const main = page.querySelector("main.garage-entry-body");
       // The sign-in redirect inherits the fragment but drops the query. Keep
       // only these fixed camera destinations through login, MFA and game retry.
-      const preview = ["#palm-benches", "#palm-signals", "#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south", "#palm-16th-saturn"].includes(location.hash)
+      const preview = ["#palm-benches", "#palm-signals", "#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south", "#palm-16th-saturn", "#palm-early-lefts"].includes(location.hash)
         && (url.pathname === "/sign-in" || url.pathname === "/") ? location.hash : "";
       if (main && portalPath(next)) {
-        const fragment = preview && next.pathname === "/sign-in" ? preview : url.hash;
-        showPortalForm(page, next.pathname + next.search + fragment, main);
+        const displayPath = canonicalPath(next.pathname) === "/sign-in" ? "/sign-in" : next.pathname;
+        const fragment = preview && displayPath === "/sign-in" ? preview : url.hash;
+        showPortalForm(page, displayPath + next.search + fragment, main);
         return;
       }
       if (!response.ok || next.origin !== location.origin || next.pathname !== "/" || !page.querySelector("#root"))
@@ -534,4 +599,12 @@
     event.preventDefault();
     void navigate(url);
   });
+  // A native reload of account settings cannot send the selector in its
+  // document request. The server renders this identity-free bootstrap only.
+  const bootstrap = document.querySelector("[data-tab-bootstrap]");
+  if (bootstrap && currentSlot() !== null) {
+    const route = bootstrap.getAttribute("data-tab-bootstrap");
+    if (route === tabPrefix + "account" || route === tabPrefix + "testers")
+      void navigate(new URL(route + location.hash, location.origin));
+  }
 })();

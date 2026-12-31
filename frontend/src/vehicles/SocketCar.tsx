@@ -1,3 +1,4 @@
+import { prepareRegisteredAlloys } from "./tools/factoryAlloyFinish";
 import { fitAdventureSurfaces } from "./tools/adventureSurfaces";
 import { fitCx30Surfaces } from "./tools/cx30Surfaces";
 import { fitCharger70Surfaces } from "./tools/charger70Surfaces";
@@ -44,6 +45,7 @@ export function SocketCar({ entityId, model }: { entityId: string; model: "enfor
   useLayoutEffect(() => fitAdventureSurfaces(model, rig.root, rig.carriers), [rig, model]);
   useLayoutEffect(() => fitCx30Surfaces(model, rig.root, rig.carriers), [rig, model]);
   useLayoutEffect(() => fitCharger70Surfaces(model, rig.root, rig.carriers), [rig, model]);
+  useLayoutEffect(() => prepareRegisteredAlloys(model, [rig.root, ...rig.carriers]), [rig, model]);
   const patrol=usePatrolBar(rig.root,model);
   useVehicleVisualAlignment(model, entityId, visual, rig.carriers, false, 'body');
   const posePriority = useDriverPosePriority(entityId);

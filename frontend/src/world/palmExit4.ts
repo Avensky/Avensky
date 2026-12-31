@@ -8,6 +8,7 @@ import {avenueBrush} from "./palmAvenue.ts";
 import {exit4Center} from "./palmExit4Surface.ts";
 import {elevation} from "./palmNorthGarden.ts";
 import {southboundMast} from "./palmSignals.ts";
+import {freewayDivider} from "./freewayDivider.ts";
 
 type Brush=ReturnType<typeof avenueBrush>;
 type Part=(g:Brush,full:boolean,plants:ReturnType<typeof gardenBrush>,instances:boolean)=>void;
@@ -76,6 +77,7 @@ export function exit4Blocks() {
   for(const [x,y,z,dx,dz] of details.lamps)
     add(x,z,(g,full)=>{if(full)g.lamp(x,y,z,dx,dz);});
   for(const walk of details.walks)add(...exit4Center(walk), (g,full)=>bridgeWalk(g,walk,full));
+  freewayDivider(add);
   bridgeFixtures(add);
   for(const site of coronadoPlanting())add(site.x,site.z,(g,full,plants,instances)=>{
     if(full||instances)site.draw(g,plants,instances);

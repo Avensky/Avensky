@@ -146,3 +146,17 @@ export function sessionCookie(req, name = portalCookieName(req)) {
     .filter(row => row.startsWith(name + "="));
   return cookies.length === 1 ? cookies[0].slice(name.length + 1) : "";
 }
+
+// Native document, module, image and GLB GETs cannot attach a tab header.
+// They may share static bytes within an authorized browser, but never choose
+// a player. The caller must restrict this to shared static-resource routes.
+export function hasScopedBrowserGrant(req, accounts) {
+  if (req.headers[tabHeader] !== undefined || typeof req.headers.cookie !== "string") return false;
+  const names = new Set(req.headers.cookie.split(";").map(row => row.trim().split("=")[0])
+    .filter(name => name?.startsWith(cookieName + "-") && tabSlot.test(name.slice(cookieName.length + 1))));
+  if (names.size > 32) return false;
+  for (const name of names) {
+    if (accounts.viewer(sessionCookie(req, name))) return true;
+  }
+  return false;
+}
