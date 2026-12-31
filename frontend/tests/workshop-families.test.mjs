@@ -282,14 +282,26 @@ test("the workshop keeps one card per family and selects the exact build", async
       await click("[data-vehicle-inspect][aria-pressed=false]");
       const section = get("[data-tacoma-fit]").closest("details");
       if (!section.open) await act(async () => section.querySelector("summary").click());
+      const {placeInBay,currentGarageVehicle,projectedVehicle,useGarageProjection} = await load("game/preview/garageProjection.ts");
+      assert.equal(projectedVehicle(),null,"a disconnected preview never places a truck");
+      await act(async()=>{assert.ok(placeInBay(single,preview.getState().fleetVehicle));});
       for (const id of [trophy,sprint,single]) {
         await click('[data-tacoma-fit="'+id+'"]');
+        assert.equal(currentGarageVehicle().heroId,id);
+        assert.equal(projectedVehicle().craft,preview.getState().fleetVehicle);
         const drive = get("[data-fleet-launch]");
         assert.ok(!drive.disabled);
         assert.equal(drive.dataset.fleetLaunch,id);
         assert.equal(get("[data-project-vehicle]").dataset.projectVehicle,id);
         assert.equal(get("[data-vehicle-favorite]").dataset.vehicleFavorite,single);
       }
+      const {vehicleEntry} = await load("game/heroes/workshopCatalog.ts");
+      const rescue = "review-strand-rescue-08";
+      await act(async()=>{assert.ok(placeInBay(rescue,vehicleEntry(rescue).craft));});
+      const untouched = projectedVehicle();
+      await click('[data-tacoma-fit="'+sprint+'"]');
+      assert.equal(projectedVehicle(),untouched,"fitting a Tacoma cannot replace another parked vehicle");
+      await act(async()=>useGarageProjection.setState({selection:null}));
       await act(async () => root.render(null));
       useSocialStore.setState({registeredProfile:false,view:null});
     });

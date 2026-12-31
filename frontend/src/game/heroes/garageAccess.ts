@@ -1,4 +1,7 @@
 import type { SocialView } from "../../store/social/socialStore";
+import type { Progression } from "../../store/alpha/alphaStore";
+import { tacomaBase } from "../../vehicles/fleetFamilies.ts";
+import { installedConversion } from "../../vehicles/tacomaBaja.ts";
 import type { VehicleEntry } from "../alpha/vehicleDirectory";
 
 // Never treat skins, favorites, the currently previewed car or device presets as a title.
@@ -12,4 +15,11 @@ export function garageCatalog(entries: VehicleEntry[], vehicles?: readonly strin
   if (!vehicles) return entries;
   const owned = new Set(vehicles);
   return entries.filter(item => owned.has(item.hero?.vehicle ?? item.id));
+}
+
+// Titles retain previous builds. Only the active copy's confirmed fit selects a rig.
+export function fittedTacoma(garage: Progression["garage_collection"], titles: readonly string[]) {
+  const id = garage?.fitted?.[tacomaBase] ?? tacomaBase;
+  if (titles.includes(tacomaBase) && titles.includes(id) && installedConversion(tacomaBase))
+    return installedConversion(id);
 }

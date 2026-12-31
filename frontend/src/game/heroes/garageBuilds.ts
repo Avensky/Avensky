@@ -1,12 +1,12 @@
 import catalog from "../../../../avenlab-server/src/assets/garage-builds.json" with {type:"json"};
 import { requestSocial, socialConnectionGeneration } from "../../net/socialClient";
 import { useSocialStore } from "../../store/social/socialStore";
-import { bajaDetail } from "../../vehicles/tacomaBaja";
+import { installedConversion } from "../../vehicles/tacomaBaja";
 import { validCollection } from "./garageOrders";
-import { fleetFamilyId, isTacomaConversion, tacomaBase, tacomaTrophy } from "../../vehicles/fleetFamilies";
+import { fleetFamilyId, tacomaBase } from "../../vehicles/fleetFamilies";
 import type { VehicleEntry } from "../alpha/vehicleDirectory";
 import { garageVehicles } from "./garageAccess";
-import { entries, hasFleetTrial, vehicleEntry } from "./workshopCatalog";
+import { entries, hasFleetTrial } from "./workshopCatalog";
 
 export type BuildOffer = { base: string; item: VehicleEntry };
 const bases = new Map(Object.entries(catalog).flatMap(([base,ids]) => ids.map(id => [id,base] as const)));
@@ -23,14 +23,6 @@ export function buildOffers(titles?: readonly string[]): BuildOffer[] {
         || item.access !== "trial" || !hasFleetTrial(item.id) || fleetFamilyId(item.id) !== fleetFamilyId(base)) return [];
     return [{base,item}];
   });
-}
-
-// A normalized fallback is useful for browsing, but it doesn't include
-// the No. 27 long-travel suspension. Match the existing drive-out gate.
-export function installedConversion(id: string) {
-  if (!isTacomaConversion(id) || !hasFleetTrial(id)) return;
-  const craft = vehicleEntry(id)?.craft;
-  if (craft && (id !== tacomaTrophy || bajaDetail(craft))) return craft;
 }
 
 export async function claimGarageBuild(owner: string, slot: string, vehicle: string, copy?: number) {

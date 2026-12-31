@@ -4,8 +4,10 @@ import { garageCopyKey } from "../../net/garageCopyContext";
 import { buildLabel, isTacomaConversion, tacomaBase, tacomaConversions } from "../../vehicles/fleetFamilies";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 import type { VehicleEntry } from "../alpha/vehicleDirectory";
-import { garageVehicles } from "./garageAccess";
-import { claimGarageBuild, installedConversion, type BuildOffer } from "./garageBuilds";
+import { fittedTacoma, garageVehicles } from "./garageAccess";
+import { installedConversion } from "../../vehicles/tacomaBaja";
+import { placeInBay, projectedVehicle } from "../preview/garageProjection";
+import { claimGarageBuild, type BuildOffer } from "./garageBuilds";
 
 export { tacomaBase, isTacomaConversion };
 
@@ -22,7 +24,7 @@ export function useTacomaBuild(
   const career = !!titles;
   const active = !!choice && isTacomaConversion(choice.id) && !!installedConversion(tacomaBase) &&
     entries.some(item => item.id === tacomaBase) && (!titles || titles.includes(tacomaBase)) &&
-    !!installedConversion(choice.id);
+    (!!installedConversion(choice.id) || (career && garage?.fitted?.[tacomaBase] === choice.id));
   const choices = active ? tacomaConversions.flatMap(id => {
     const claimed = entries.some(item => item.id === id) && (!titles || titles.includes(id));
     const available = claimed || offers.some(o => o.base === tacomaBase && o.item.id === id);
@@ -39,15 +41,22 @@ export function useTacomaBuild(
   const [preview, setPreview] = useState<{scope:string; id:string}>();
   const [status, setStatus] = useState({scope:"", pending:false, message:""});
   const sending = useRef(false);
-  const requested = career ? garage?.fitted?.[tacomaBase] :
+  const requested = titles ? fittedTacoma(garage,titles)?.id :
     preview?.scope === scope ? preview.id : choice?.id === tacomaBase ? local : choice?.id;
-  const selected = choices.find(row => row.claimed && row.id === requested)?.id ?? tacomaBase;
-  const truck = active ? installedConversion(selected) : choice;
+  const selected = choices.find(row => row.claimed && row.id === requested)?.id ?? (career ? undefined : tacomaBase);
+  const unavailable = active && !selected;
+  // Stock is a preview until the owner explicitly fits a replacement.
+  const truck = active ? installedConversion(selected ?? tacomaBase) : choice;
 
   async function fit(id: string) {
     if (!active || sending.current || id === selected || !choices.some(row => row.id === id)) return;
     if (!career) {
       if (key) try { localStorage.setItem(key,id); } catch { /* Session only. */ }
+      // A full-garage tester has no server fit receipt. Only update a Tacoma
+      // already in this driver's bay, never materialize one just by browsing.
+      const bay = !review && projectedVehicle();
+      if (bay && bay.owner === owner && bay.career === slot && isTacomaConversion(bay.craft?.id))
+        placeInBay(id,installedConversion(id));
       setPreview({scope,id});
       return;
     }
@@ -66,6 +75,7 @@ export function useTacomaBuild(
       sending.current = false;
     }
   }
-  return {active,truck,choices,fit,pending:status.pending && active,
-    message:status.scope === scope && active ? status.message : ""};
+  return {active,truck,choices,fit,unavailable,pending:status.pending && active,
+    message:(status.scope === scope && active && status.message) ||
+      (unavailable ? "Saved build unavailable. Showing stock. Fit a build to drive." : "")};
 }

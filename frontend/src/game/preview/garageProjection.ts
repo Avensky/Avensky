@@ -6,14 +6,23 @@ import { create } from "zustand";
 import { useSocialStore } from "../../store/social/socialStore";
 import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
-import { garageVehicles } from "../heroes/garageAccess";
+import { fittedTacoma, garageVehicles } from "../heroes/garageAccess";
+import { isTacomaConversion, tacomaBase } from "../../vehicles/fleetFamilies";
 import { deliveryModels } from "../hub/longbed";
 
 type Social = ReturnType<typeof useSocialStore.getState>;
-export type BaySelection = { owner: string; career?: string | null; main: string; id: string; craft?: StagingTestVehicle };
+export type BaySelection = {
+  owner: string; career?: string | null; main: string; id: string; craft?: StagingTestVehicle;
+  tacomaCopy?: number;
+};
 
 // One temporary bay per active driver. This never writes a title, favorite, or default car.
 export const useGarageProjection = create<{selection:BaySelection|null}>(()=>({selection:null}));
+
+// Parking and departure compare the projection by identity. An unrelated social
+// update must not recenter a manually parked truck or cancel boarding. Keep only
+// the last resolved copy per explicit placement, including a return to stock.
+const resolvedTrucks = new WeakMap<BaySelection,BaySelection>();
 
 export function eligibleProjection(selection:BaySelection|null, social:Social, main:string) {
   const view=social.view;
@@ -22,7 +31,20 @@ export function eligibleProjection(selection:BaySelection|null, social:Social, m
   const titles=garageVehicles(social);
   if (selection.craft) {
     if (selection.id !== selection.craft.id || !deliveryModels.has(selection.id) ||
-        !regionalGarageWorld(view) || (titles && !titles.includes(selection.id))) return null;
+        !regionalGarageWorld(view)) return null;
+    if (selection.tacomaCopy !== undefined) {
+      if (!titles || !isTacomaConversion(selection.id)) return null;
+      const garage = view.profile.progression?.garage_collection;
+      const craft = fittedTacoma(garage,titles);
+      if (!craft || !deliveryModels.has(craft.id)) return null;
+      const tacomaCopy = garage?.active[tacomaBase] ?? 1;
+      const last = resolvedTrucks.get(selection) ?? selection;
+      if (last.craft === craft && last.tacomaCopy === tacomaCopy) return last;
+      const next = {...selection,id:craft.id,craft,tacomaCopy};
+      resolvedTrucks.set(selection,next);
+      return next;
+    }
+    if (titles && !titles.includes(selection.id)) return null;
   } else {
     const hero = HEROES.find(h => h.id === selection.id);
     if (!hero || vehicleSystems(hero.vehicle) !== "road" || (titles && !titles.includes(hero.vehicle))) return null;
@@ -42,8 +64,11 @@ export function placeInBay(id:string,craft?:StagingTestVehicle) {
   const profile=social.view?.profile;
   const main=useHeroLoadouts.getState().defaultHero;
   if (!profile || stagingRoadViewRequested()) return false;
-  const selection={id,craft,owner:profile.id,career:profile.active_character_id,main};
-  if(!eligibleProjection(selection,social,main)) return false;
+  const selection:BaySelection={id,craft,owner:profile.id,career:profile.active_character_id,main};
+  if (craft && isTacomaConversion(id) && garageVehicles(social)?.includes(tacomaBase))
+    selection.tacomaCopy = profile.progression?.garage_collection?.active[tacomaBase] ?? 1;
+  // Reject an out-of-date click instead of placing a different rig.
+  if (eligibleProjection(selection,social,main)?.id !== id) return false;
   useGarageProjection.setState({selection});
   return true;
 }
