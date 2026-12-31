@@ -313,14 +313,58 @@ async fn account_survives_a_restart_and_restores_the_same_character_and_outfit()
     let db = portal_fixture(&server, profile_id);
     db.execute("INSERT INTO sessions VALUES (?1,'tester',?2,2)", rusqlite::params![digest,expires]).unwrap();
     let staged_tx = server.connections.lock().await["staged"].tx.clone();
-    server.attach_staging_profile("staged", profile_id, crate::net::staging_now_ms(), expires, Some(&digest)).await.unwrap();
+    server.attach_staging_profile("staged", profile_id, crate::net::staging_now_ms(), expires, Some(&digest), false).await.unwrap();
     assert_eq!(server.connections.lock().await["staged"].profile_id.as_deref(), Some(profile_id));
     assert_eq!(server.data.lock().await.profiles[profile_id].progression.character.as_ref().unwrap().outfit, "race-crew");
     let issued = crate::net::staging_now_ms();
     server.staging_account(&json!({"action":"disconnect","profile_id":profile_id})).await.unwrap();
     assert_eq!(*staged_tx.failure().borrow(), Some(crate::outbox::CloseReason::SessionEnded));
-    assert!(server.attach_staging_profile("staged", profile_id, issued, expires, Some(&digest)).await.is_err());
+    assert!(server.attach_staging_profile("staged", profile_id, issued, expires, Some(&digest), false).await.is_err());
     cleanup(server).await;
+}
+
+#[tokio::test]
+async fn staging_reconnect_moves_the_same_live_session_only_on_request() {
+    use crate::outbox::CloseReason::DuplicateTab;
+    let mut s = alpha_server();
+    s.accounts = Some(AccountAccess::default());
+    let account = s.staging_account(&json!({"action":"register","name":"Tab driver",
+        "login":"tab-driver","password":"a strong test-only passphrase"})).await.unwrap();
+    let profile = account["profile_id"].as_str().unwrap();
+    let db = portal_fixture(&s, profile);
+    let expires = timestamp() + 3600;
+    let grant = "a".repeat(64);
+    let other = "b".repeat(64);
+    for digest in [&grant, &other] {
+        db.execute("INSERT INTO sessions VALUES(?1,'tester',?2,2)", rusqlite::params![digest, expires]).unwrap();
+    }
+    let now = crate::net::staging_now_ms;
+    let (old, _, _messages) = test_socket(&s).await;
+    let (new, _, _messages2) = test_socket(&s).await;
+    let old_tx = s.connections.lock().await[&old].tx.clone();
+    s.attach_staging_profile(&old, profile, now(), expires, Some(&grant), false).await.unwrap();
+    s.handle(&old, json!({"action":"character_create","name":"Tab racer","style":"night-shift","body":"female"})).await.unwrap();
+    mode(&s, &old, "sandbox", "tank").await;
+    s.spawn(&old, "road_precision", "tank").await.unwrap();
+    let runtime = s.runtime(&old).await.unwrap();
+    let world = s.connections.lock().await[&old].world_id;
+    for (digest, takeover) in [(&grant, false), (&other, true)] {
+        assert_eq!(s.attach_staging_profile(&new, profile, now(), expires, Some(digest), takeover).await, Err(DuplicateTab));
+        assert_eq!(*old_tx.failure().borrow(), None);
+        assert!(runtime.lock().await.physics.vehicles.contains_key(&old));
+    }
+
+    s.attach_staging_profile(&new, profile, now(), expires, Some(&grant), true).await.unwrap();
+    assert_eq!(*old_tx.failure().borrow(), Some(DuplicateTab));
+    assert!(!s.connections.lock().await.contains_key(&old));
+    s.disconnect(&old).await; // A delayed close cannot release the new owner's reservation.
+    assert_eq!(s.connections.lock().await[&new].world_id, world);
+    assert!(runtime.lock().await.physics.vehicles.contains_key(&new));
+    assert!(!runtime.lock().await.physics.vehicles.contains_key(&old));
+    let (retry, _, _messages3) = test_socket(&s).await;
+    assert_eq!(s.attach_staging_profile(&retry, profile, now(), expires, Some(&grant), false).await, Err(DuplicateTab));
+    assert_eq!(s.connections.lock().await[&new].profile_id.as_deref(), Some(profile));
+    cleanup(s).await;
 }
 
 #[tokio::test]
@@ -344,10 +388,10 @@ async fn staging_session_handoff_checkpoints_and_fences_old_connections() {
     let old_tx = s.connections.lock().await[&old].tx.clone();
     // Pre-upgrade verifier, two indistinguishable legacy grants in the same second.
     grant(&c, 1);
-    assert_eq!(s.attach_staging_profile(&old, profile, now(), expires, None).await, Err(SessionEnded));
+    assert_eq!(s.attach_staging_profile(&old, profile, now(), expires, None, false).await, Err(SessionEnded));
     db.execute("DELETE FROM sessions WHERE digest=?1", [&c]).unwrap();
-    s.attach_staging_profile(&old, profile, now(), expires, None).await.unwrap();
-    assert_eq!(s.attach_staging_profile(&other, profile, now(), expires, Some(&a)).await, Err(DuplicateTab));
+    s.attach_staging_profile(&old, profile, now(), expires, None, false).await.unwrap();
+    assert_eq!(s.attach_staging_profile(&other, profile, now(), expires, Some(&a), false).await, Err(DuplicateTab));
     s.handle(&old, json!({"action":"character_create","name":"Original racer","style":"night-shift","body":"female"})).await.unwrap();
     mode(&s, &old, "sandbox", "tank").await;
     s.spawn(&old, "road_precision", "tank").await.unwrap();
@@ -356,9 +400,9 @@ async fn staging_session_handoff_checkpoints_and_fences_old_connections() {
     // Emulate losing the new portal's bridge notification. The signed admission still wins.
     db.execute("DELETE FROM sessions", []).unwrap();
     grant(&b, 2);
-    assert_eq!(s.attach_staging_profile(&other, profile, now(), expires, None).await, Err(SessionEnded));
-    assert_eq!(s.attach_staging_profile(&other, profile, now(), expires, Some(&a)).await, Err(Replaced));
-    s.attach_staging_profile(&new, profile, now(), expires, Some(&b)).await.unwrap();
+    assert_eq!(s.attach_staging_profile(&other, profile, now(), expires, None, false).await, Err(SessionEnded));
+    assert_eq!(s.attach_staging_profile(&other, profile, now(), expires, Some(&a), false).await, Err(Replaced));
+    s.attach_staging_profile(&new, profile, now(), expires, Some(&b), false).await.unwrap();
     assert_eq!(*old_tx.failure().borrow(), Some(Replaced));
     assert_eq!(s.connections.lock().await[&new].world_id, world_id);
     assert!(runtime.lock().await.physics.vehicles.contains_key(&new));
@@ -377,7 +421,7 @@ async fn staging_session_handoff_checkpoints_and_fences_old_connections() {
     }
     assert_eq!(s.connections.lock().await[&new].profile_id.as_deref(), Some(profile));
     assert_eq!(s.data.lock().await.profiles[profile].characters.len(), 2);
-    assert_eq!(s.attach_staging_profile(&other, profile, now(), expires, Some(&b)).await, Err(DuplicateTab));
+    assert_eq!(s.attach_staging_profile(&other, profile, now(), expires, Some(&b), false).await, Err(DuplicateTab));
     let new_tx = s.connections.lock().await[&new].tx.clone();
     db.execute("DELETE FROM sessions", []).unwrap();
     grant(&c, 2);
@@ -386,7 +430,7 @@ async fn staging_session_handoff_checkpoints_and_fences_old_connections() {
     let issued_before_callback = now();
     s.staging_account(&json!({"action":"session_changed","profile_id":profile,"session_digest":c})).await.unwrap();
     assert_eq!(*new_tx.failure().borrow(), Some(Replaced));
-    s.attach_staging_profile(&other, profile, issued_before_callback, expires, Some(&c)).await.unwrap();
+    s.attach_staging_profile(&other, profile, issued_before_callback, expires, Some(&c), false).await.unwrap();
     let other_tx = s.connections.lock().await[&other].tx.clone();
     db.execute("DELETE FROM sessions", []).unwrap();
     // Missed revocation notification also retires an idle owner; current accounts remain intact.
@@ -394,7 +438,7 @@ async fn staging_session_handoff_checkpoints_and_fences_old_connections() {
     assert_eq!(*other_tx.failure().borrow(), Some(SessionEnded));
     assert!(!s.connections.lock().await.contains_key(&other));
     let (after_logout, _, _messages4) = test_socket(&s).await;
-    assert_eq!(s.attach_staging_profile(&after_logout, profile, now(), expires, Some(&c)).await, Err(SessionEnded));
+    assert_eq!(s.attach_staging_profile(&after_logout, profile, now(), expires, Some(&c), false).await, Err(SessionEnded));
     cleanup(s).await;
 }
 
@@ -430,7 +474,7 @@ async fn staging_invite_upgrades_a_guest_without_replacing_the_profile() {
         "password": new_password
     })).await.unwrap();
     assert_eq!(*previous_tx.failure().borrow(), Some(crate::outbox::CloseReason::SessionEnded));
-    assert!(server.attach_staging_profile(&desktop, id, issued, timestamp()+600, None).await.is_err());
+    assert!(server.attach_staging_profile(&desktop, id, issued, timestamp()+600, None, false).await.is_err());
     let denied = server.staging_account(&json!({
         "action": "check", "login": "driver@example.net", "password": old_password
     })).await.unwrap_err();

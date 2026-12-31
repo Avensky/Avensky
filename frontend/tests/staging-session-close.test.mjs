@@ -11,7 +11,7 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     static CONNECTING = 0;
     readyState = 0;
     bufferedAmount = 0;
-    constructor() { sockets.push(this); }
+    constructor(url) { this.url = url; sockets.push(this); }
     open() { this.readyState = 1; this.onopen?.(); }
     close(code = 1000) {
       if (this.readyState === 3) return;
@@ -54,6 +54,7 @@ test("terminal staging closes pause retries and leave the winning player's cooki
       assert.equal(sockets.length, count, "no foreground, watchdog or timer retry");
     };
     const first = transport.connectRustServer();
+    assert.equal(first.url, "wss://staging.avensky.com/ws/");
     first.close(4002);
     assert.equal(social.getState().entryIssue?.kind, "other-tab");
     assert.equal(ui.getState().screen, "welcome");
@@ -62,6 +63,7 @@ test("terminal staging closes pause retries and leave the winning player's cooki
 
     transport.retryEntryConnection();
     const active = sockets.at(-1);
+    assert.equal(active.url, first.url + "?takeover=1", "only a deliberate retry after 4002 requests the session");
     active.open();
     active.receive({ type: "welcome", player_id: "first", server_id: "stage", social_version: 1, staging_sign_in: true });
     active.receive({ type: "social_state", data: { profile: { id: "one", name: "Player" },
@@ -69,7 +71,10 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     active.receive({ type: "social_error", message: "The invitation has expired." });
     assert.equal(social.getState().entryIssue, null, "an in-game social error leaves the transport alone");
     active.close(1006);
-    transport.connectRustServer().open();
+    t.mock.timers.tick(3001);
+    assert.equal(sockets.length, 3);
+    assert.equal(sockets.at(-1).url, first.url, "transport recovery does not repeat a takeover");
+    sockets.at(-1).open();
     sockets.at(-1).receive({ type: "welcome", player_id: "second" });
     verifications.shift()({ status: 401 });
     await Promise.resolve();
@@ -80,7 +85,9 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     stayPaused();
     await new Promise(resolve => setImmediate(resolve));
 
-    transport.connectRustServer().close(1006);
+    transport.retryEntryConnection();
+    assert.equal(sockets.at(-1).url, first.url, "a replaced credential cannot request the session");
+    sockets.at(-1).close(1006);
     verifications.shift()({ status: 401 });
     await Promise.resolve();
     assert.match(formRequests[1][1], /Your session ended/);
