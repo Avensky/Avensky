@@ -1,3 +1,5 @@
+import { mountEmergencyLenses } from "./emergency/emergencyLenses";
+import { worldEmergencyFrame } from "./emergency/emergencySnapshot";
 import { cargoView } from "../world/longbedCargo";
 import { bindLampFit } from "./tools/completeRoadLamps";
 import { isTrophyTruck, trophyFit } from "./tacomaBaja";
@@ -175,6 +177,12 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle) / 2 : 0), [entityId, vehicle.id, lamps, trophy]);
   useLayoutEffect(() => () => lamps?.dispose(), [lamps]);
   const patrol=usePatrolBar(root,vehicle.id);
+  const emergency=useRef<ReturnType<typeof mountEmergencyLenses>>(undefined);
+  useLayoutEffect(()=>{
+    const lenses=mountEmergencyLenses(root,vehicle.id);
+    emergency.current=lenses;
+    return ()=>{lenses?.dispose();emergency.current=undefined;};
+  },[root,vehicle.id]);
   const local = useConnectionView(s=>!!s.playerId && s.playerId===entityId);
   const kitLights = useRef(false);
   useTrialPaint(root,local ? vehicle.id : "",kitLights,local ? undefined : {model:vehicle.id,entityId});
@@ -186,6 +194,11 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   useFrame(({ scene: world, clock, camera }, delta) => {
     const pose = cargoView(getInterpolated(entityId));
     if (!body.current) return;
+    if(emergency.current){
+      const net=useMotionView.getState();
+      emergency.current.update(worldEmergencyFrame(net.snapshot,entityId,
+        Boolean(net.connected && pose),performance.now(),steadyPatrolLights()));
+    }
     body.current.visible = Boolean(pose);
     if (!pose) {
       work?.reset();

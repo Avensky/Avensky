@@ -1,3 +1,4 @@
+import { validEmergencyReading } from "../vehicles/emergency/emergencySnapshot";
 import { validWorkPose } from "./workSnapshot";
 import { readRegionalSignals } from "../worldBuilder/roads/regionalSignals";
 import { applyRegionalLand, validRegionalAdmission } from "./regionalLand";
@@ -482,7 +483,7 @@ function isSnapshot(value: unknown): value is PhysicsSnapshot {
         (entity.driver == null || isDriverAppearance(entity.driver)) &&
         (entity.health?.road_parts === undefined || isRoadPartMask(entity.health.road_parts)) &&
         (entity.health?.hood === undefined || isHoodReading(entity.health.hood, entity.health.road_parts)) &&
-        validWorkPose(entity) && validSmallCraftFields(entity, passengerIds) && validBusFields(entity, passengerIds) &&
+        validEmergencyReading(entity,snap.tick) && validWorkPose(entity) && validSmallCraftFields(entity, passengerIds) && validBusFields(entity, passengerIds) &&
         (entity.wheels === undefined ||
           (Array.isArray(entity.wheels) &&
             entity.wheels.every(
