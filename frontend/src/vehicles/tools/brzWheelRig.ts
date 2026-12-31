@@ -1,9 +1,21 @@
 import { Box3, Group, Matrix4, Quaternion, Vector3, type Mesh, type Object3D } from "three";
+import { brzTireWidth } from "./factoryWheelFit.ts";
 import { brzWheelAxle } from "./brzWheelAxle.ts";
 import { findLargestNamedObject, type WheelCorner } from "./vehicleVisualRig.ts";
 
 const across = new Vector3(1, 0, 0);
 const corners = ["fl", "fr", "rl", "rr"] as const;
+
+// Keep the contact patch of the 330 mm physics wheel when seating the
+// 215 × 625 mm visual assembly, including during a hydraulic pose.
+const exportedRadius = .326;
+const contactRadius = .330;
+const fittedRadius = .3125;
+const bodyRise = .018;
+const contactOffset = new Vector3();
+export function seatBrzContact(body: Object3D, center: Vector3, radius: number) {
+  center.add(contactOffset.set(0, radius - contactRadius, 0).applyQuaternion(body.quaternion));
+}
 
 /** Project the actual vertices, not the corners of an already tilted box. */
 function alignedBox(mesh: Mesh, alignment: Quaternion) {
@@ -21,7 +33,7 @@ export function brzRimSeat(mesh: Mesh) { return rimSeats.get(mesh); }
 
 /** Run once on an unmounted clone. Preserve the complete WHEEL_* subtree,
  * including the offset valve and the small outboard face and emblem pieces. */
-export function extractBrzWheel(root: Object3D, corner: WheelCorner) {
+export function extractBrzWheel(root: Object3D, corner: WheelCorner, live = false) {
   const wheel = findLargestNamedObject(root, [`wheel_${corner}`, `${corner}_wheel`]);
   if (!wheel) return null;
   let tire: Mesh | undefined, disc: Mesh | undefined, rim: Mesh | undefined;
@@ -58,12 +70,24 @@ export function extractBrzWheel(root: Object3D, corner: WheelCorner) {
   const carrier = new Group(), spin = new Group();
   carrier.position.copy(center).applyQuaternion(unalign);
   carrier.add(spin);
-  spin.attach(wheel);
-  return { carrier, spin, axle, radius, corner, front: corner[0] === "f", angle: 0 };
+  // Stretch along the tilted axle below the spin pivot so both stock and
+  // replacement wheels stay circular, centered and independent of steering.
+  const assembly = new Group();
+  assembly.quaternion.copy(unalign);
+  spin.add(assembly);
+  assembly.attach(wheel);
+  const units = radius / exportedRadius;
+  const width = bounds.max.x - bounds.min.x;
+  const scale = fittedRadius / exportedRadius;
+  assembly.scale.set(tire && width > 0 ? brzTireWidth / 1000 * units / width : scale, scale, scale);
+  // Only register the body rise in the live reference. World snapshots
+  // supply wheel centers there, while previews need both corrections now.
+  carrier.position.y -= (bodyRise + (live ? 0 : contactRadius - fittedRadius)) * units;
+  return { carrier, spin, source: wheel, axle, radius: radius * scale, corner, front: corner[0] === "f", angle: 0 };
 }
 
-export function extractBrzWheels(root: Object3D) {
-  return corners.map(corner => extractBrzWheel(root, corner));
+export function extractBrzWheels(root: Object3D, live = false) {
+  return corners.map(corner => extractBrzWheel(root, corner, live));
 }
 
 /** The garage has no wheel snapshots. Derive signed travel from the actual

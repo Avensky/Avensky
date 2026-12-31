@@ -21,15 +21,20 @@ export function remoteRoadDetail(
   let selected: RosterEntity | undefined;
   let best = Infinity;
   return {
-    consider(car: RosterEntity, level: FleetDetail | null, distance: number, mask?: number) {
-      if (disabled || level !== "near" || !lastingDamage(mask) || !pilots.has(car.vehicle_id ?? "")) return;
+    consider(car: RosterEntity, level: FleetDetail | null, distance: number, mask?: number, upgraded = false) {
+      if (disabled || level !== "near" || !pilots.has(car.vehicle_id ?? "")) return;
+      const damaged = lastingDamage(mask);
+      if (!damaged && !(upgraded && (car.vehicle_id === "brz" || car.vehicle_id === "ae86"))) return;
       const retained = current?.id === car.id && current.vehicle_id === car.vehicle_id;
       // Resist jitter at the distance boundary and between adjacent cars.
-      const score = distance - (retained ? 2 : 0);
+      // Use an idle detail slot for a nearby custom body. A damaged
+      // pilot retains priority regardless of the order of the roster.
+      const score = distance - (retained ? 2 : 0) + (damaged ? 0 : 20);
       if (!(distance <= (retained ? 14 : 10) && score < best)) return;
       // The newest packet may run ahead of the visible timeline. Mount only
       // after the rig can apply its first damaged pose without replaying a hit.
-      if (!lastingDamage(readPose(car.id)?.health?.road_parts)) return;
+      const pose = readPose(car.id);
+      if (!pose || (damaged && !lastingDamage(pose.health?.road_parts))) return;
       selected = car;
       best = score;
     },

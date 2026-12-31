@@ -1,7 +1,7 @@
 //! One solid chassis per vehicle. Roof and lower shell are two small convex
 //! children of that single collider. Wheel support, mass and inertia retain
 //! their existing owners. Mirror probes and loose trim never belong to it.
-use crate::vehicle_setup::{AE86, BRZ, CAMARO, GT86, SUPRA, staging_test_config};
+use crate::vehicle_setup::{AE86, BRZ, CAMARO, GT86, SUPRA, staging_test_config, supra_1998_model_scale};
 use crate::vehicle_state::VehicleConfig;
 use rapier3d::prelude::*;
 use std::sync::LazyLock;
@@ -143,29 +143,37 @@ impl RoadHull {
                     [ 0.585, 0.745, 0.078],
                 ],
             },
-            Self::Supra1998 => Profile {
-                // Staging uses originY = 0.510 m. The authored centerline
-                // is 7 mm to the left of the rig. Exclude the high rear wing.
-                center_x: 0.007,
-                belly: [0.000, 0.000],
-                body: [
-                    [-1.775, 0.430, -0.010, 0.250, 0.050],
-                    [-1.597, 0.590,  0.080, 0.465, 0.242],
-                    [-1.245, 0.705,  0.060, 0.565, 0.232],
-                    [-0.900, 0.725,  0.055, 0.600, 0.224],
-                    [ 0.710, 0.716,  0.030, 0.600, 0.192],
-                    [ 1.415, 0.693, -0.035, 0.540, 0.099],
-                    [ 1.685, 0.550, -0.075, 0.380, 0.008],
-                    [ 1.825, 0.245,  0.005, 0.155, 0.016],
-                ],
-                cabin: [
-                    [-1.595, 0.460, 0.232],
-                    [-0.735, 0.480, 0.429],
-                    [-0.440, 0.440, 0.477],
-                    [-0.230, 0.435, 0.486],
-                    [ 0.070, 0.485, 0.444],
-                    [ 0.620, 0.570, 0.186],
-                ],
+            Self::Supra1998 => {
+                // Original measured source stations; world profile scales once.
+                // Exclude the high rear wing.
+                let mut p = Profile {
+                    center_x: 0.007,
+                    belly: [0.000, 0.000],
+                    body: [
+                        [-1.775, 0.430, -0.010, 0.250, 0.050],
+                        [-1.597, 0.590,  0.080, 0.465, 0.242],
+                        [-1.245, 0.705,  0.060, 0.565, 0.232],
+                        [-0.900, 0.725,  0.055, 0.600, 0.224],
+                        [ 0.710, 0.716,  0.030, 0.600, 0.192],
+                        [ 1.415, 0.693, -0.035, 0.540, 0.099],
+                        [ 1.685, 0.550, -0.075, 0.380, 0.008],
+                        [ 1.825, 0.245,  0.005, 0.155, 0.016],
+                    ],
+                    cabin: [
+                        [-1.595, 0.460, 0.232],
+                        [-0.735, 0.480, 0.429],
+                        [-0.440, 0.440, 0.477],
+                        [-0.230, 0.435, 0.486],
+                        [ 0.070, 0.485, 0.444],
+                        [ 0.620, 0.570, 0.186],
+                    ],
+                };
+                let scale = supra_1998_model_scale();
+                p.center_x *= scale;
+                for v in &mut p.belly { *v *= scale; }
+                for station in &mut p.body { for v in station { *v *= scale; } }
+                for station in &mut p.cabin { for v in station { *v *= scale; } }
+                p
             },
         }
     }
@@ -233,10 +241,32 @@ fn stock_shape(hull: RoadHull) -> &'static SharedShape {
     }
 }
 
+// Keep the Baja skid plate between the axles and inside the tire tracks.
+// The old box extended its floor to the bumper corners, so those corners
+// could strike first on a diagonal landing. The overhangs rise 100 mm
+// while the roof, side walls and full parking envelope stay in place.
+static BAJA_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| {
+    let c = staging_test_config("review-tacoma-baja").expect("Baja catalog entry");
+    let [x, y, z] = c.chassis_half_extents;
+    let mut shell = Vec::with_capacity(12);
+    for p in belly_samples(&c) {
+        shell.push(p - Vector::from(c.chassis_com_offset));
+    }
+    for width in [-x, x] {
+        for end in [-z, z] {
+            shell.push(point![width, -y + 0.10, end]);
+            shell.push(point![width, y, end]);
+        }
+    }
+    SharedShape::convex_hull(&shell).expect("valid Baja skid plate")
+});
+
 pub(crate) fn shape(config: &VehicleConfig) -> SharedShape {
     match config.road_hull {
         Some(hull) if hull.belly_drop(config) < hull.profile().belly[0] => hull.build(config),
         Some(hull) => stock_shape(hull).clone(),
+        None if config.motorcycle => crate::vehicle_setup::electra_glide::hull(config),
+        None if config.pickup.is_some_and(|p| p.independent_rear) => BAJA_SHAPE.clone(),
         None => {
             let [x, y, z] = config.chassis_half_extents;
             SharedShape::cuboid(x, y, z)
@@ -345,6 +375,8 @@ mod tests {
                         let origin = poly.points()[index as usize];
                         assert!(face.normal.dot(&(local - origin)) < 1e-4, "{id} {p:?}");
                     }
+                } else if let Some(poly) = solid.as_convex_polyhedron() {
+                    assert!(poly.points().iter().any(|v| (v - p).norm() < 1e-5), "{id} probe {p:?}");
                 } else {
                     let extents = solid.as_cuboid().unwrap().half_extents;
                     assert!(p.x.abs() <= extents.x && p.z.abs() <= extents.z, "{id} {p:?}");
@@ -364,6 +396,32 @@ mod tests {
                     assert!((hit - floor).abs() < 0.001, "{id} at {x}, {z} hit {hit}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn baja_skid_plate_clears_overhangs_and_preserves_the_stock_envelope() {
+        let c = pilot("review-tacoma-baja");
+        let [x, y, z] = c.chassis_half_extents;
+        let solid = shape(&c);
+        let old_box = SharedShape::cuboid(x, y, z);
+        assert_eq!(solid.compute_local_aabb(), old_box.compute_local_aabb());
+        assert_eq!(c.clearance_box(), (c.chassis_half_extents, c.chassis_com_offset));
+        let ride = c.nominal_chassis_y(0.);
+        let floor = ride + c.chassis_floor_y();
+        assert!((floor - 0.235).abs() < 1e-5);
+        for sign in [-1., 1.] {
+            let ray = Ray::new(point![0., -ride, sign * (z - 0.01)], Vector::y());
+            let end = solid.cast_local_ray(&ray, 1., true).unwrap();
+            assert!((end - floor - 0.10).abs() < 0.005);
+            let tilt = Isometry::from_parts(Translation::identity(),
+                Rotation::from_euler_angles(0.14, 0., sign * 0.14));
+            assert!(solid.compute_aabb(&tilt).mins.y - old_box.compute_aabb(&tilt).mins.y > 0.09);
+        }
+        for id in ["sierra", "review-sierra-2500-hd-double-cab", "review-tacoma-trd-pro-2024"] {
+            let other = pilot(id);
+            assert_eq!(shape(&other).as_cuboid().unwrap().half_extents,
+                Vector::from(other.chassis_half_extents), "{id}");
         }
     }
 
@@ -414,7 +472,7 @@ mod tests {
             ("gt86", 0.885, 0.0, 0.130),
             ("camaro", 0.905, 0.0, 0.200),
             ("supra", 0.920, -0.080, 0.115),
-            ("stage-supra-1998", 0.510, 0.0, 0.06296),
+            ("stage-supra-1998", 0.510 * supra_1998_model_scale(), 0.050 * supra_1998_model_scale(), 0.195),
         ] {
             let c = pilot(id);
             assert!((c.nominal_chassis_y(0.) - ride).abs() < 1e-5);
@@ -440,10 +498,11 @@ mod tests {
                     "{id} approach clearance changed at {z}");
             }
             if !matches!(id, "supra" | "stage-supra-1998") { continue; }
-            // The stock models differ in scale. Their beams must still meet
-            // across both ends at the same physical height on level ground.
+            // Compare the verified source-space beam sections in their
+            // registered world frame, not the old undersized body.
             for z in [ends.mins.z + 0.005, ends.maxs.z - 0.005] {
-                for y in [0.485, 0.510] {
+                let scale = if id == "stage-supra-1998" { supra_1998_model_scale() } else { 1. };
+                for y in [0.485 * scale, 0.510 * scale] {
                     assert!(shape.contains_local_point(&point![0., y - ride - offset, z]), "{id} beam at {z}, {y}");
                 }
             }
@@ -516,22 +575,26 @@ mod tests {
             ("gt86", [(-1.90, 0.90), (-0.30, 1.24), (1.40, 0.80), (1.90, 0.67)], -1.35, 1.00),
             ("camaro", [(-2.20, 0.99), (-0.40, 1.36), (1.40, 0.99), (2.10, 0.85)], -1.35, 0.95),
             ("supra", [(-1.98, 0.944), (-0.99, 1.218), (1.54, 0.843), (2.09, 0.646)], -1.54, 0.960),
-            ("stage-supra-1998", [(-1.597, 0.770), (-0.266, 0.994), (1.42, 0.610), (1.597, 0.554)], -1.35, 0.623),
+            // Re-sampled above the fitted tire plane (model Y = -0.070305).
+            // At the tail use the trunk lid beneath the separate raised wing.
+            ("stage-supra-1998", [(-1.597, 0.840), (-0.266, 1.064), (1.42, 0.680), (1.597, 0.625)], -1.35, 0.652),
         ] {
             let c = pilot(id);
             let origin = c.nominal_chassis_y(0.) + c.chassis_com_offset[1];
             let s = shape(&c);
+            let scale = if id == "stage-supra-1998" { supra_1998_model_scale() } else { 1. };
             for (z, expected) in vertical {
+                let (z, expected) = (z * scale, expected * scale);
                 let ray = Ray::new(point![0., 2. - origin, z], -Vector::y());
                 let top = 2. - s.cast_local_ray(&ray, 2., true).unwrap();
-                assert!((top - expected).abs() < 0.04, "{id} top at z={z} was {top}");
+                assert!((top - expected).abs() < 0.04 * scale, "{id} top at z={z} was {top}");
             }
             let side = |sign: Real| {
-                let ray = Ray::new(point![sign * 2., 0.62 - origin, rear_z], -sign * Vector::x());
+                let ray = Ray::new(point![sign * 2., 0.62 * scale - origin, rear_z * scale], -sign * Vector::x());
                 2. - s.cast_local_ray(&ray, 2., true).unwrap()
             };
             let width = (side(-1.) + side(1.)) * 0.5;
-            assert!((width - rear_width).abs() < 0.04, "{id} rear half width was {width}");
+            assert!((width - rear_width * scale).abs() < 0.04 * scale, "{id} rear half width was {width}");
         }
     }
 }

@@ -400,7 +400,7 @@ test('Dressing room swaps tops and corsets and saves approved waist fits', async
   assert.equal(document.querySelector('[data-hairstyle-portrait]').dataset.hairstylePortrait, 'Space_Buns');
   await back();
   assert.equal(previews.at(-1).appearance.hair, 'Space_Buns', 'the browsed cut stays visible in the list');
-  assert.equal(document.querySelector('[data-equip-item]').textContent, 'Equip');
+  assert.equal(document.querySelector('[data-equip-item]').textContent, 'Save style');
   assert.equal(document.querySelector('[data-discard-item-preview]').textContent, 'Discard');
   await click('[data-equip-item]');
   assert.equal(requests.at(-1).character.appearance.hair, 'Space_Buns');

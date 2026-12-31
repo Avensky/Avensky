@@ -205,7 +205,7 @@ export const MOTION_THUMBNAIL_REVISIONS: Readonly<Record<string, string>> = {
   "double-pump": "8167bf7e9d15",
   "finger-guns": "3854dd0d1c1a",
   "generic": "2e373d1af13f",
-  "hail-cab": "aeea5fdc83d3",
+  "hail-cab": "ea61eedad0b6",
   "hands-up-crowd": "8c1a5d5acf09",
   "heart-fingers": "87adf91ae45e",
   "heart-overhead": "26e35281f228",

@@ -1,9 +1,10 @@
-import { garageContextAvailable, softwareGarage, softwareDpr } from "./garageBudget";
+import { garageContextAvailable, privateRegionalStaging, softwareGarage, softwareDpr } from "./garageBudget";
 import { useCallback, Component, useState, Suspense, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { Canvas, useFrame, useLoader, useThree, type RootState } from "@react-three/fiber";
 import { Box3, Mesh, PerspectiveCamera, type Material, type WebGLRenderTarget } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { GarageResidenceBackdrop } from "./GarageResidenceBackdrop";
 import { GarageDoorWall } from "./GarageDoorWall";
 import { prepareGarageDisplay } from "./prepareGarageDisplay";
 import { garagePlacement } from "./garagePlacement";
@@ -21,6 +22,7 @@ declare const __GARAGE_MODEL_URL__: string;
 const decoder = new DRACOLoader().setDecoderPath("/draco/");
 const configure = (loader: GLTFLoader) => { loader.setDRACOLoader(decoder).register(embeddedTextureImages); };
 function GarageObject({ host, camera, entry, shot, detailedDoors }: { host: HTMLElement; camera: PerspectiveCamera; entry: boolean; shot?: GarageEntryShot; detailedDoors: boolean }) {
+  const residence = useSyncExternalStore(subscribe, () => runtime.residence ?? "family");
   const { scene } = useLoader(GLTFLoader, __GARAGE_MODEL_URL__, configure);
   const invalidate = useThree(state => state.invalidate);
   const getScene = useThree(state => state.get);
@@ -108,6 +110,7 @@ function GarageObject({ host, camera, entry, shot, detailedDoors }: { host: HTML
   return <>
     <primitive object={display.root} dispose={null} />
     <primitive object={display.fixtures.lights} />
+    <GarageResidenceBackdrop residence={residence} />
     <GarageDoorWall surface={display.wallSurface} detailed={detailedDoors} cullOutsideShot={entry} />
     <EntryCamera camera={camera} active={entry} shot={shot} bounds={display.cameraBounds} />
     <object3D name="garage-camera-envelope" userData={display.envelope} />
@@ -174,7 +177,7 @@ function EntryCamera({ camera, active, shot, bounds }: { camera: PerspectiveCame
       motion.yaw = following ? yaw : 0;
       motion.pitch = pitch;
     }
-    travel.frame(camera, shot, width, height, dpr, motion.yaw, motion.pitch, now, Boolean(immediate), bounds);
+    travel.frame(camera, shot, width, height, dpr, motion.yaw, motion.pitch, now, Boolean(immediate || motion.onFoot), bounds);
     const page = document.documentElement.dataset;
     if (page.garageShot !== travel.phase) {
       if (travel.phase) {
@@ -201,6 +204,17 @@ export function LiveGarage({ host }: { host: HTMLElement }) {
   const camera = useMemo(() => new PerspectiveCamera(55, 1, .05, 150), []);
   const [limit, setLimit] = useState<number>();
   const [unavailable,setUnavailable] = useState(false);
+  useLayoutEffect(() => {
+    if (unavailable || !privateRegionalStaging()) return;
+    const lost = () => {
+      host.setAttribute("data-garage-unavailable", "");
+      setUnavailable(true);
+      revealGarage(host);
+    };
+    // webglcontextlost does not bubble. Only observe the garage, never the world.
+    host.addEventListener("webglcontextlost", lost, true);
+    return () => host.removeEventListener("webglcontextlost", lost, true);
+  }, [host, unavailable]);
   const attach = useCallback((canvas: HTMLCanvasElement | null) => {
     if (!canvas || canvas.dataset.garageChecked) return;
     canvas.dataset.garageChecked = "true";
@@ -235,6 +249,7 @@ export function LiveGarage({ host }: { host: HTMLElement }) {
       frameloop={hold ? "never" : view && !view.demand ? "always" : "demand"}
       gl={{ antialias: false, alpha: false, powerPreference: "high-performance" }} fallback={null}>
       <GarageFailure host={host}><Suspense fallback={null}><GarageObject host={host} camera={camera} entry={!view || Boolean(view.shot)} shot={view?.shot} detailedDoors={Boolean(runtime.detailedBayDoors)} /></Suspense></GarageFailure>
+      {view?.room}
       {view?.contents}
     </Canvas>
   </GarageFailure>;

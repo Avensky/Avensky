@@ -11,6 +11,7 @@ import { ControllerAction } from "../../components/controller";
 import { MenuBackButton } from "../../components/menus/MenuFrame";
 import { notifyWardrobeCommitted } from "../dialogue/garageDialogueRuntime";
 import { requestSocial } from "../../net/socialClient";
+import { formatAvenBits } from "../hub/hubQuestModel";
 import { canUseDeviceCharacter, selectActiveCharacterName, selectCharacterSlot, selectEquippedCharacter, useSocialStore } from "../../store/social/socialStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { canEditCharacter, useUIStore } from "../../store/menus/uiStore";
@@ -59,6 +60,7 @@ const VEHICLE_EMOTE_CAMERAS = [...CHARACTER_CAMERAS, "Whole car"] as const;
 const COCKPIT_CAMERAS = ["Full body", "Whole car"] as const;
 const EMOTE_PACKS = EMOTE_GROUPS.filter(group => group !== "Garage");
 const NO_VEHICLE_PARTS: VehicleStudioPart[] = [];
+const HAIRCUT_FEE = 50;
 type EmoteSection = PreviewEmoteGroup | "Pose pack" | "Interactions" | "Creator";
 
 function sameWardrobe(a: CharacterChoice["wardrobe"], b: CharacterChoice["wardrobe"]) {
@@ -122,6 +124,8 @@ export function CharacterPage({ onWardrobeBack, onPreview, onReady, tab, preview
   const voice = voiceSlot?.voice_profile;
   const bodyTattoosAvailable = useSocialStore(state => state.bodyTattoosAvailable);
   const saved = useSocialStore(selectEquippedCharacter);
+  const cash = useSocialStore(state => state.view?.profile.progression?.cash);
+  const revision = useSocialStore(state => state.view?.profile.progression?.cosmetics_revision);
   const deviceCharacter = useSocialStore(canUseDeviceCharacter);
   // Null is a supported profile awaiting setup. Older servers omit the field.
   const saveToProfile = Boolean(owner) && saved !== undefined;
@@ -166,7 +170,7 @@ export function CharacterPage({ onWardrobeBack, onPreview, onReady, tab, preview
       ? undefined : current);
   }, [tab, choice.id, suspendEditor]);
   const [locked, setLocked] = useState(Boolean(initialChoice));
-  const [status, setStatus] = useState<"idle" | "pending" | "saving" | "saved" | "local" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "pending" | "saving" | "cutting" | "saved" | "local" | "error">("idle");
   const notify = useScreenNotice();
   const announceEntry = useScreenNotice();
   const [emoteBrowserOpen, setEmoteBrowserOpen] = useState(false);
@@ -202,36 +206,63 @@ export function CharacterPage({ onWardrobeBack, onPreview, onReady, tab, preview
     announceEntry(name ?? "Fitting room", "status", name ? "Fitting room" : undefined);
   }, [locked, announceEntry]);
 
-  const flush = useCallback((): Promise<boolean> => {
+  // Only a priced button can supply a haircut. Keep purchases out of the
+  // ordinary autosave queue, including its retry and reconnect paths.
+  const flush = useCallback((cut?: { next: CharacterChoice; revision: number; trial?: CharacterChoice }): Promise<boolean> => {
+    if (cut && (running.current || queued.current.size)) return Promise.resolve(false);
     clearTimeout(timer.current);
     if (running.current) return running.current;
-    if (!queued.current.size) return Promise.resolve(true);
+    if (!cut && !queued.current.size) return Promise.resolve(true);
     const drain = async () => {
-      setStatus("saving");
-      notify("Saving…");
-      while (queued.current.size) {
-        if (!canEditCharacter()) return false;
-        const [id, next] = queued.current.entries().next().value!;
+      setStatus(cut ? "cutting" : "saving");
+      notify(cut ? "Getting haircut…" : "Saving…");
+      while (cut || queued.current.size) {
+        if (!canEditCharacter()) {
+          if (cut) setStatus("idle");
+          return false;
+        }
+        const [id, next] = cut ? [cut.next.id, cut.next] as const : queued.current.entries().next().value!;
         queued.current.delete(id);
         try {
           if (!owner || useSocialStore.getState().view?.profile.id !== owner) throw Error("Connect your player profile to save.");
-          if (selectCharacterSlot(useSocialStore.getState()) !== slotId) return false;
-          const result = await requestSocial("character_equip", { character: next, character_slot_id: slotId ?? undefined });
+          if (selectCharacterSlot(useSocialStore.getState()) !== slotId) {
+            if (cut) setStatus("idle");
+            return false;
+          }
+          const fields = { character: next, character_slot_id: slotId ?? undefined };
+          const result = cut
+            ? await requestSocial("character_haircut", { ...fields, haircut_revision: cut.revision, haircut_fee: HAIRCUT_FEE })
+            : await requestSocial("character_equip", fields);
           const confirmed = result.character as CharacterChoice | undefined;
           const profile = useSocialStore.getState();
-          if (selectCharacterSlot(profile) !== slotId) return false;
+          if (selectCharacterSlot(profile) !== slotId) {
+            if (cut) setStatus("idle");
+            return false;
+          }
           if (profile.view?.profile.id !== owner || !confirmed || confirmed.id !== next.id || !characterLook(confirmed)) {
             throw Error("The server did not confirm the equipped outfit. Reconnect and retry the save.");
+          }
+          if (cut && (characterAppearance(confirmed).hair !== characterAppearance(next).hair ||
+              typeof result.cash !== "number" || !Number.isSafeInteger(result.cash) || result.cash < 0 ||
+              typeof result.cosmetics_revision !== "number" || !Number.isSafeInteger(result.cosmetics_revision) ||
+              result.cosmetics_revision <= cut.revision)) {
+            throw Error("Haircut unconfirmed. Refresh your profile before trying again.");
           }
           const previous = acknowledged.current;
           profile.acknowledgeProgression(owner, progression => ({ ...progression, character: confirmed }), result);
           acknowledged.current = useSocialStore.getState().view?.profile.progression?.character ?? confirmed;
           if (!queued.current.size && canEditCharacter()) notifyWardrobeCommitted(previous, acknowledged.current);
           setLocked(true);
+          if (cut) {
+            setItemPreview(undefined);
+            setTrial(cut.trial);
+            if (!cut.trial) setLoadedOutfit(false);
+            break;
+          }
         } catch (error) {
           // Keep another model's pending edits and the order in which the player selected them.
-          if (!queued.current.has(id)) queued.current = new Map([[id, next], ...queued.current]);
-          setStatus("error");
+          if (!cut && !queued.current.has(id)) queued.current = new Map([[id, next], ...queued.current]);
+          setStatus(cut ? "idle" : "error");
           const detail = error instanceof Error ? error.message : "Could not save your character.";
           notify(detail);
           return false;
@@ -239,7 +270,7 @@ export function CharacterPage({ onWardrobeBack, onPreview, onReady, tab, preview
       }
       if (acknowledged.current) setChoice(acknowledged.current);
       setStatus("saved");
-      notify("Saved to your profile.");
+      notify(cut ? "Haircut saved · " + formatAvenBits(HAIRCUT_FEE) : "Saved to your profile.");
       return true;
     };
     running.current = drain().finally(() => { running.current = null; });
@@ -331,7 +362,7 @@ export function CharacterPage({ onWardrobeBack, onPreview, onReady, tab, preview
   }
 
   function update(next: CharacterChoice, preview?: CharacterChoice) {
-    if (!canEditCharacter()) return;
+    if (!canEditCharacter() || status === "cutting") return;
     if (PLAYER_ONBOARDING && next.id === choice.id && choice.driver_id) {
       next = { ...next, driver_id: choice.driver_id };
     }
@@ -429,12 +460,30 @@ export function CharacterPage({ onWardrobeBack, onPreview, onReady, tab, preview
   function previewItem(slot: PreviewSlot, source: CharacterChoice) {
     if (canEditCharacter()) setItemPreview({ slot, source });
   }
+  function haircutFor(next?: CharacterChoice) {
+    if (!slotId || !saved || !next || characterAppearance(next).hair === characterAppearance(saved).hair) return;
+    const ready = cash !== undefined && revision !== undefined && Number.isSafeInteger(cash) && Number.isSafeInteger(revision);
+    const affordable = ready && cash >= HAIRCUT_FEE;
+    const disabled = !affordable || status === "saving" || status === "pending" || status === "cutting" || status === "error";
+    const hint = !ready ? "Reconnect to check your balance."
+      : "Balance " + formatAvenBits(cash) + (affordable ? "" : " · Need " + formatAvenBits(HAIRCUT_FEE - cash) + " more");
+    return {
+      price: formatAvenBits(HAIRCUT_FEE), hint, disabled,
+      buy: (trial?: CharacterChoice) => {
+        if (!disabled && canEditCharacter()) void flush({ next, revision, trial });
+      },
+    };
+  }
+  const haircut = item?.slot === "hairstyle" ? haircutFor(applyWardrobeItem(choice, item.source, item.slot)) : undefined;
   const itemActions = {
+    label: haircut && "Haircut · " + haircut.price,
+    hint: haircut?.hint,
     onDiscard: () => setItemPreview(undefined),
-    onEquip: item && editingAllowed && (!saveToProfile || connectedOwner) ? () => {
+    onEquip: item && editingAllowed && !haircut?.disabled && (!saveToProfile || connectedOwner) ? () => {
       if (!canEditCharacter()) return;
-      update(applyWardrobeItem(choice, item.source, item.slot),
-        activeTrial && applyWardrobeItem(activeTrial, item.source, item.slot));
+      const trial = activeTrial && applyWardrobeItem(activeTrial, item.source, item.slot);
+      if (haircut) return haircut.buy(trial);
+      update(applyWardrobeItem(choice, item.source, item.slot), trial);
       setItemPreview(undefined);
       if (saveToProfile) void flush();
     } : undefined,
@@ -447,13 +496,16 @@ export function CharacterPage({ onWardrobeBack, onPreview, onReady, tab, preview
   }
 
   const confirmedFit = useConfirmedRookFit(activeTrial);
+  const outfitCut = haircutFor(activeTrial);
   const equipPreview = activeTrial && isEquippableOutfit(activeTrial)
     ? {
-        disabled: !confirmedFit || !editingAllowed || (saveToProfile && !connectedOwner) || status === "saving",
+        label: outfitCut && "Wear + haircut · " + outfitCut.price,
+        disabled: !confirmedFit || !editingAllowed || (saveToProfile && !connectedOwner) || status === "saving" || !!outfitCut?.disabled,
         hint: !confirmedFit ? "Equip is available when this outfit appears on Rook." : !saveToProfile ? "This device only. Sign in to save outfits to a player profile."
-          : !connectedOwner ? "Reconnect your player profile to equip." : undefined,
+          : !connectedOwner ? "Reconnect your player profile to equip." : outfitCut?.hint,
         onEquip: () => {
           if (!canEditCharacter() || !hasConfirmedRookFit(activeTrial) || (saveToProfile && !connectedOwner) || running.current) return;
+          if (outfitCut) return outfitCut.buy();
           update(activeTrial);
           if (saveToProfile) void flush();
         },
@@ -762,7 +814,7 @@ export function CharacterPage({ onWardrobeBack, onPreview, onReady, tab, preview
       onFocus={revealCharacterControl}>
       <div className="character-stage" ref={observeWorkshopViewport} data-character-viewport data-character-preview={previewChoice.id} data-outfit-preview={previewChoice.outfit}
         aria-label={`Preview of ${characterName ?? "Your character"}`} />
-      {editorFitting && <div className="wardrobe-suspended-editor" hidden={suspendEditor}>
+      {editorFitting && <div className="wardrobe-suspended-editor" hidden={suspendEditor} inert={status === "cutting"}>
         <DressingRoom onRootBack={onWardrobeBack} key={"catalog-" + editorSurface + (rookOwner ?? "")} rookOwner={rookOwner}
           accessories={editorSurface === "accessories"} navigation={editorNavigation} choice={previewChoice} equippedChoice={choice} onChange={editPreviewAppearance} onPreviewOutfit={previewOutfit} onTryOn={tryOn} onLoad={loadOutfit}
         equipPreview={equipPreview} onDiscardPreview={activeTrial ? endOutfitPreview : undefined}
@@ -770,7 +822,7 @@ export function CharacterPage({ onWardrobeBack, onPreview, onReady, tab, preview
         onPreviewProp={next => previewItem("prop", next)} onPreviewAccessory={previewItem} itemActions={itemActions}
         onColors={saveClothingColors} />
       </div>}
-      {editorSurface === "body" && <div className="wardrobe-suspended-editor" hidden={suspendEditor}>
+      {editorSurface === "body" && <div className="wardrobe-suspended-editor" hidden={suspendEditor} inert={status === "cutting"}>
         <WardrobeBody onRootBack={onWardrobeBack} choice={previewChoice} baseChoice={wardrobeChoice} onChange={editBodyAppearance}
         onPreviewHair={next => previewItem("hairstyle", next)} pendingHair={item?.slot === "hairstyle"} itemActions={itemActions}
         navigation={editorNavigation} disabled={!editingAllowed} tattoosAvailable={!saveToProfile || bodyTattoosAvailable} />

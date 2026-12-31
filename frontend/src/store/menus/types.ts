@@ -111,7 +111,7 @@ export type UIState = {
   setActiveMenuIndex: (index: number) => void;
 
   moveActiveMenuSelection: (dir: 1 | -1) => void;
-  activateActiveMenuSelection: () => void;
+  activateActiveMenuSelection: (departure?: { garageHero: string }) => void;
 
   openPause: () => void;
   closeOverlay: () => void;

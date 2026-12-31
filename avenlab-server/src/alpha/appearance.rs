@@ -1,6 +1,7 @@
 //! Small authoritative loadout payload. Rare skins stay entitlement-gated;
 //! editable alpha paint is separate from future paid bundles and emotes.
 use serde::{Serialize, Deserialize};
+use std::collections::BTreeMap;
 
 // Free garage designs use stable IDs. They never grant an owned skin or
 // allow a client to choose an asset URL for another player's renderer.
@@ -15,6 +16,10 @@ const GARAGE_WRAPS: &[&str] = &[
     "jaguar-alado", "ajolote-rosa", "venado-azul", "serpiente-emplumada",
 ];
 const RIM_STYLES: &[&str] = &["factory", "five", "mesh", "eight", "turbine", "wire", "bead"];
+const HOOD_MODELS: &[&str] = &[
+    "camaro", "brz", "ae86", "skyline34", "supra", "supra-1998",
+    "cx30", "fortuner", "landcruiser", "sierra",
+];
 const PANEL_ART: &[&str] = &[
     "factory", "rally", "center", "stinger", "heritage", "velvet-bite", "lone-wolf", "charro-de-plata",
 ];
@@ -23,6 +28,14 @@ const PLATE_MODELS: &[&str] = &[
     "ae86", "brz", "camaro", "charger70", "cx30", "enforcer", "fortuner", "interceptor",
     "landcruiser", "mini", "sierra", "skyline34", "supra", "supra-1998", "timecar",
 ];
+
+fn is_brz_base(value: &str) -> bool {
+    value == "brz"
+}
+
+fn is_stock_kit(value: &str) -> bool {
+    value == "stock"
+}
 
 fn is_factory(value: &str) -> bool {
     value == "factory"
@@ -102,10 +115,32 @@ pub struct HeroAppearance {
     pub trunk_accent: String,
     #[serde(rename = "hoodArt", skip_serializing_if = "is_factory")]
     pub hood_art: String,
+    #[serde(rename = "hoodShell", skip_serializing_if = "is_factory")]
+    pub hood_shell: String,
+    #[serde(rename = "hoodVents", skip_serializing_if = "is_factory")]
+    pub hood_vents: String,
+    #[serde(skip_serializing_if = "is_factory")]
+    pub spoiler: String,
+    #[serde(rename = "frontBumper", skip_serializing_if = "is_factory")]
+    pub front_bumper: String,
+    #[serde(rename = "rearBumper", skip_serializing_if = "is_factory")]
+    pub rear_bumper: String,
+    #[serde(skip_serializing_if = "is_factory")]
+    pub exhaust: String,
     #[serde(rename = "trunkArt", skip_serializing_if = "is_factory")]
     pub trunk_art: String,
     #[serde(rename = "trunkProp", skip_serializing_if = "is_factory")]
     pub trunk_prop: String,
+    #[serde(rename = "trailKit", skip_serializing_if = "is_factory")]
+    pub trail_kit: String,
+    #[serde(skip_serializing_if = "is_brz_base")]
+    pub coast_base: String,
+    #[serde(skip_serializing_if = "is_stock_kit")]
+    pub coast_kit: String,
+    // Independent cosmetic replacements. The chassis and performance
+    // settings always come from the existing AE86 hero.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub ae86_parts: BTreeMap<String, String>,
     #[serde(rename = "plateText", skip_serializing_if = "String::is_empty")]
     pub plate_text: String,
     #[serde(rename = "plateColor", skip_serializing_if = "is_factory")]
@@ -126,6 +161,8 @@ pub struct HeroAppearance {
     pub spoiler_color: String,
     #[serde(rename = "roofColor", skip_serializing_if = "is_factory")]
     pub roof_color: String,
+    #[serde(rename = "roofStyle", skip_serializing_if = "is_factory")]
+    pub roof_style: String,
 }
 impl Default for HeroAppearance {
     fn default() -> Self {
@@ -137,17 +174,71 @@ impl Default for HeroAppearance {
             hood_color: "factory".into(), trunk_color: "factory".into(),
             hood_accent: "factory".into(), trunk_accent: "factory".into(),
             wrap_crop: "factory".into(), hood_crop: "factory".into(), trunk_crop: "factory".into(),
+            spoiler: "factory".into(), exhaust: "factory".into(),
+            front_bumper: "factory".into(), rear_bumper: "factory".into(),
+            hood_shell: "factory".into(), hood_vents: "factory".into(),
             hood_art: "factory".into(), trunk_art: "factory".into(),
             trunk_prop: "factory".into(),
+            trail_kit: "factory".into(),
+            coast_base: "brz".into(),
+            coast_kit: "stock".into(),
+            ae86_parts: BTreeMap::new(),
             plate_text: String::new(), plate_color: "factory".into(), plate_ink: "factory".into(),
             left_door_color: "factory".into(), right_door_color: "factory".into(),
             front_bumper_color: "factory".into(), rear_bumper_color: "factory".into(),
             mirror_caps_color: "factory".into(), spoiler_color: "factory".into(), roof_color: "factory".into(),
+            roof_style: "factory".into(),
         }
     }
 }
 impl HeroAppearance {
+    // Server-owned saved profile only. Keep the same factory-relative
+    // ceiling as the road tuning budget, even with gearing and aero fitted.
+    pub fn wing_speed(&self, vehicle: &str, stock: f32, tuned: f32) -> f32 {
+        let gain = match (vehicle, self.spoiler.as_str()) {
+            ("brz" | "camaro", "sport") => 0.005,
+            ("brz" | "camaro", "track") => 0.01,
+            _ => return tuned,
+        };
+        tuned.max((tuned + stock * gain).min(stock * 1.2))
+    }
+
     pub fn validate(&self, vehicle: &str, owned: &std::collections::BTreeSet<String>) -> Result<(),String> {
+        if self.ae86_parts.iter().any(|(slot, donor)| vehicle != "ae86" || !matches!(
+            (slot.as_str(), donor.as_str()),
+            ("wing" | "skirts" | "arches", "pandem") | ("fogs" | "hood", "mesa")
+        )) {
+            return Err("Choose parts that fit the AE86.".into());
+        }
+        if self.trail_kit != "factory"
+            && (!HOOD_MODELS.contains(&vehicle)
+                || !matches!(self.trail_kit.as_str(), "rally" | "baja")
+                || self.ae86_parts.contains_key("hood"))
+        {
+            return Err("Choose trail equipment that fits this hood.".into());
+        }
+        if !matches!((vehicle, self.coast_base.as_str()), (_, "brz") | ("brz", "gt86" | "frs"))
+            || !matches!((vehicle, self.coast_kit.as_str()), (_, "stock") | ("brz", "v1" | "v2")) {
+            return Err("Choose a compatible Coast 86 body and kit.".into());
+        }
+        if !matches!((vehicle, self.roof_style.as_str()),
+            (_, "factory") | ("camaro", "solid") | ("sierra", "single-cab")) {
+            return Err("Choose a roof that fits this vehicle.".into());
+        }
+        let full_kit = matches!(vehicle, "brz" | "camaro");
+        let bumpers = full_kit || vehicle == "supra-1998";
+        for (choice, supported) in [(&self.spoiler, full_kit), (&self.exhaust, full_kit),
+            (&self.front_bumper, bumpers), (&self.rear_bumper, bumpers)] {
+            if !is_factory(choice) && (!supported || !matches!(choice.as_str(), "sport" | "track")) {
+                return Err("Choose a compatible body kit part.".into());
+            }
+        }
+        if !matches!(self.hood_shell.as_str(), "factory" | "cowl" | "power")
+            || !matches!(self.hood_vents.as_str(), "factory" | "louvers" | "extractors")
+            || ((!is_factory(&self.hood_shell) || !is_factory(&self.hood_vents))
+                && !HOOD_MODELS.contains(&vehicle)) {
+            return Err("Choose a compatible hood and vent set.".into());
+        }
         if !is_color(&self.body) { return Err("Choose a valid body color.".into()); }
         if !is_factory(&self.wrap) && !GARAGE_WRAPS.contains(&self.wrap.as_str()) {
             return Err("Choose a known garage wrap.".into());
@@ -183,7 +274,8 @@ impl HeroAppearance {
                 return Err("Choose a valid artwork crop.".into());
             }
         }
-        let known = |id: &str| PANEL_ART.contains(&id) || GARAGE_WRAPS.contains(&id);
+        let known = |id: &str| PANEL_ART.contains(&id) || GARAGE_WRAPS.contains(&id)
+            || (vehicle == "camaro" && id == "spear");
         if !known(&self.hood_art) || !known(&self.trunk_art) {
             return Err("Choose a known hood or trunk design.".into());
         }
@@ -225,6 +317,182 @@ impl HeroAppearance {
 mod tests {
  use super::*;
  use serde_json::json;
+
+ #[test]
+ fn spear_is_valid_on_either_panel_only_for_the_camaro() {
+     let owned = std::collections::BTreeSet::from(["factory".to_owned()]);
+     let style: HeroAppearance = serde_json::from_value(json!({
+         "body":"#f6f5ef", "hoodArt":"spear", "hoodAccent":"#c51226"
+     })).unwrap();
+     style.validate("camaro", &owned).unwrap();
+     assert!(style.validate("brz", &owned).is_err());
+     let wire = json!(&style);
+     assert_eq!(wire["hoodArt"], "spear");
+     assert!(wire.get("trunkArt").is_none());
+     assert_eq!(serde_json::from_value::<HeroAppearance>(wire).unwrap(), style);
+     let trunk: HeroAppearance = serde_json::from_value(json!({"trunkArt":"spear"})).unwrap();
+     trunk.validate("camaro", &owned).unwrap();
+     assert!(trunk.validate("brz", &owned).is_err());
+     let paired: HeroAppearance = serde_json::from_value(json!({
+         "body":"#f6f5ef", "hoodArt":"spear", "hoodAccent":"#c51226",
+         "trunkArt":"spear", "trunkAccent":"#c51226"
+     })).unwrap();
+     paired.validate("camaro", &owned).unwrap();
+     assert_eq!(serde_json::from_value::<HeroAppearance>(json!(&paired)).unwrap(), paired);
+ }
+
+ #[test]
+ fn camaro_solid_roof_is_independent_of_paint_and_omitted_at_stock() {
+     let owned = std::collections::BTreeSet::from(["factory".to_owned()]);
+     let mut style: HeroAppearance = serde_json::from_value(json!({
+         "body":"#f6f5ef", "hoodArt":"rally", "trunkArt":"rally",
+         "hoodAccent":"#c51226", "trunkAccent":"#c51226", "roofStyle":"solid"
+     })).unwrap();
+     assert!(style.validate("camaro", &owned).is_ok());
+     assert!(style.validate("brz", &owned).is_err());
+     assert_eq!(serde_json::from_value::<HeroAppearance>(json!(&style)).unwrap(), style);
+     style.roof_style = "unknown".into();
+     assert!(style.validate("camaro", &owned).is_err());
+     style.roof_style = "factory".into();
+     let wire = json!(&style);
+     assert!(wire.get("roofStyle").is_none());
+     assert_eq!(wire["hoodArt"], "rally");
+     assert_eq!(serde_json::from_value::<HeroAppearance>(wire).unwrap(), style);
+ }
+
+ #[test]
+ fn sierra_cab_is_optional_and_independent_of_trail_equipment() {
+     let owned = std::collections::BTreeSet::from(["factory".to_owned()]);
+     for kit in ["factory", "rally", "baja"] {
+         let mut style: HeroAppearance = serde_json::from_value(json!({"trailKit": kit})).unwrap();
+         style.validate("sierra", &owned).unwrap();
+         assert_eq!(style.roof_style, "factory");
+         let crew = json!(&style);
+         assert!(crew.get("roofStyle").is_none());
+         style.roof_style = "single-cab".into();
+         style.validate("sierra", &owned).unwrap();
+         for other in ["camaro", "brz", "review-sierra-2500-hd-double-cab"] {
+             assert!(style.validate(other, &owned).is_err());
+         }
+         let wire = json!(&style);
+         assert_eq!(wire["roofStyle"], "single-cab");
+         assert_eq!(serde_json::from_value::<HeroAppearance>(wire).unwrap(), style);
+         style.roof_style = "factory".into();
+         assert_eq!(json!(&style), crew);
+         style.roof_style = "solid".into();
+         assert!(style.validate("sierra", &owned).is_err());
+     }
+ }
+
+ #[test]
+ fn ae86_parts_are_independent_cosmetics_and_stock_stays_compatible() {
+     let owned = std::collections::BTreeSet::from(["factory".to_string()]);
+     let slots = [("wing", "pandem"), ("skirts", "pandem"), ("arches", "pandem"),
+                  ("fogs", "mesa"), ("hood", "mesa")];
+     for mask in 0..(1 << slots.len()) {
+         let mut style = HeroAppearance::default();
+         for (i, &(slot, donor)) in slots.iter().enumerate() {
+             if mask & (1 << i) != 0 {
+                 style.ae86_parts.insert(slot.into(), donor.into());
+             }
+         }
+         assert!(style.validate("ae86", &owned).is_ok());
+         assert_eq!(style.validate("brz", &owned).is_ok(), mask == 0);
+         assert_eq!(style.wing_speed("ae86", 60.0, 61.0), 61.0);
+         let wire = json!(&style);
+         assert_eq!(wire.get("ae86_parts").is_none(), mask == 0);
+         assert_eq!(serde_json::from_value::<HeroAppearance>(wire).unwrap(), style);
+     }
+ }
+
+ #[test]
+ fn trail_hardware_checks_vehicle_and_survives_body_swaps() {
+     let owned = std::collections::BTreeSet::from(["factory".to_owned()]);
+     assert!(json!(HeroAppearance::default()).get("trailKit").is_none());
+     for kit in ["rally", "baja"] {
+         let mut look = HeroAppearance { trail_kit: kit.into(), ..Default::default() };
+         assert_eq!(json!(&look)["trailKit"], kit);
+         assert_eq!(serde_json::from_value::<HeroAppearance>(json!(&look)).unwrap(), look);
+         for &model in HOOD_MODELS {
+             assert!(look.validate(model, &owned).is_ok(), "{model}");
+         }
+         assert!(look.validate("timecar", &owned).is_err());
+         look.coast_base = "frs".into();
+         assert!(look.validate("brz", &owned).is_ok());
+         look.trail_kit = "unknown".into();
+         assert!(look.validate("brz", &owned).is_err());
+     }
+ }
+
+ #[test]
+ fn coast_choices_are_cosmetic_brz_only_and_omitted_at_stock() {
+     let owned = std::collections::BTreeSet::from(["factory".to_owned()]);
+     for base in ["brz", "gt86", "frs"] {
+         for kit in ["stock", "v1", "v2"] {
+             let look = HeroAppearance { coast_base: base.into(), coast_kit: kit.into(), ..Default::default() };
+             let wire = json!(&look);
+             assert_eq!(wire.get("coast_base").is_none(), base == "brz");
+             assert_eq!(wire.get("coast_kit").is_none(), kit == "stock");
+             assert_eq!(serde_json::from_value::<HeroAppearance>(wire).unwrap(), look);
+             assert!(look.validate("brz", &owned).is_ok());
+             assert_eq!(look.wing_speed("brz", 62.0, 62.0), 62.0);
+             for other in ["ae86", "camaro", "gt86", "frs", "stage-coast-86-v1", "stage-coast-86-v2"] {
+                 assert_eq!(look.validate(other, &owned).is_ok(), base == "brz" && kit == "stock");
+             }
+         }
+     }
+ }
+
+ #[test]
+ fn saved_wings_respect_road_budget_and_stock_restoration() {
+     for (vehicle, stock) in [("brz",62.0_f32),("camaro",65.0)] {
+         for (choice, fraction) in [("factory",0.0_f32),("sport",0.005),("track",0.01),("unknown",0.0)] {
+             let a = HeroAppearance { spoiler: choice.into(), ..Default::default() };
+             assert!((a.wing_speed(vehicle,stock,stock) - stock*(1.0+fraction)).abs()<0.0001);
+             assert_eq!(a.wing_speed("supra-1998",stock,stock),stock);
+             assert_eq!(a.wing_speed(vehicle,stock,stock*1.2),stock*1.2);
+             assert_eq!(a.wing_speed(vehicle,stock,stock*1.3),stock*1.3);
+             let tuned = stock * 1.198;
+             assert_eq!(a.wing_speed(vehicle,stock,tuned),if fraction>0.0 { stock*1.2 } else { tuned });
+         }
+     }
+ }
+
+ #[test]
+ fn body_kit_slots_are_vehicle_specific_and_restore_to_stock() {
+     let owned = std::collections::BTreeSet::from(["factory".to_string()]);
+     for key in ["spoiler","exhaust","frontBumper","rearBumper"] {
+         for style in ["factory","sport","track","invalid"] {
+             let a: HeroAppearance = serde_json::from_value(json!({(key):style})).unwrap();
+             for car in ["brz","camaro","supra-1998","mini"] {
+                 let fit = car=="brz" || car=="camaro" || (car=="supra-1998" && key.ends_with("Bumper"));
+                 assert_eq!(a.validate(car,&owned).is_ok(),style=="factory" || (fit && style!="invalid"));
+             }
+             let value=serde_json::to_value(a).unwrap();
+             assert_eq!(value.get(key).is_none(),style=="factory");
+         }
+     }
+ }
+
+ #[test]
+ fn hood_fitments_save_independently() {
+     let owned = std::collections::BTreeSet::from(["factory".to_string()]);
+     for shell in ["factory", "cowl", "power"] {
+         for vents in ["factory", "louvers", "extractors"] {
+             let value = json!({"hoodShell":shell,"hoodVents":vents,"hoodArt":"rally","hoodAccent":"#c51226"});
+             let a: HeroAppearance = serde_json::from_value(value).unwrap();
+             for model in HOOD_MODELS { a.validate(model, &owned).unwrap(); }
+             let saved = serde_json::to_value(&a).unwrap();
+             assert_eq!(saved.get("hoodShell").is_some(), shell != "factory");
+             assert_eq!(saved.get("hoodVents").is_some(), vents != "factory");
+             assert_eq!(a.validate("mini", &owned).is_ok(), shell=="factory" && vents=="factory");
+         }
+     }
+     for invalid in [json!({"hoodShell":"louvers"}),json!({"hoodVents":"cowl"})] {
+         let a: HeroAppearance = serde_json::from_value(invalid).unwrap();
+         assert!(a.validate("camaro", &owned).is_err());
+     }
+ }
 
  #[test]
  fn custom_wheels_require_a_complete_supported_pair() {

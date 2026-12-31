@@ -1,6 +1,9 @@
+import electraProfiles from "../../../avenlab-server/src/assets/electra-glides.json" with { type: "json" };
 import portraits from "./roadPortraitIds.json" with {type:"json"};
+import workshopModels from "../../scripts/staging-truck-previews.json" with { type: "json" };
+import workshopProfiles from "../../../avenlab-server/src/assets/workshop-trucks.json" with { type: "json" };
 import roadProfiles from "../../../avenlab-server/src/assets/normalized-road.json" with { type: "json" };
-import normalized from "../../scripts/pending-fleet.json" with {type:"json"};
+import {roadCatalog as normalized} from "./roadCatalog.ts";
 import definitions from "../../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
 import craft from "../../../avenlab-server/src/assets/staging-air-water-controls.json" with { type: "json" };
 import droneProfiles from "../../../avenlab-server/src/assets/staging-drone-controls.json" with { type: "json" };
@@ -39,7 +42,39 @@ export const normalizedRoad: StagingTestVehicle[] = normalized.map(row => {
   return {...fit, motion:"ground" as const, label:row.label, url:row.url, wheels:[], transform:undefined};
 }).sort((a,b)=>a.label.localeCompare(b.label,"en",{numeric:true}));
 export const roadMetadata = new Map(normalized.map(row=>[row.id,{...row,index:portraits.indexOf(row.id)}]));
-const byId = new Map([...stagingTestVehicles,...normalizedRoad].map(vehicle => [vehicle.id, vehicle]));
+// Trucks released after the five-slot sheet use a neutral profile until
+// the garage renders the player's own finish.
+export const singleCabFordId = "review-cars3-ford-f-150-raptor";
+export const platinumId = "review-f450-platinum";
+export const stockTrxId = "review-cars3-2021-ram-1500-trx";
+export const coloradoId = "review-colorado-z71";
+export const centennialId = "review-silverado-centennial";
+export const raptorCrewId = "review-f150-raptor-crew";
+const pickupProfiles = new Set([singleCabFordId, platinumId, stockTrxId, coloradoId, centennialId, raptorCrewId]);
+export const usesPickupProfile = (id: string) => pickupProfiles.has(id);
+
+// Fixed slots are independent of the garage sort and manifest order. The
+// private strip contains five 256 by 150 renders of the released trucks.
+export const workshopPortraits = [
+  "review-w09-wrecker", "review-w09-trx-recovery", "review-tacoma-single-cab",
+  "review-tacoma-baja-sprint", "review-strand-rescue-08",
+];
+
+// Only measured chassis have network identities. Other workshop builds
+// stay on the turntable, even when the entire model pack is installed.
+export const workshopMetadata = new Map(workshopProfiles.map(fit => {
+  const model = workshopModels.find(row => row.id === fit.id);
+  if (!model) throw new Error("Missing workshop model " + fit.id);
+  return [fit.id, { ...model, index: workshopPortraits.indexOf(fit.id) }] as const;
+}));
+export const workshopTrucks: StagingTestVehicle[] = workshopProfiles.map(fit => {
+  const { label, url } = workshopMetadata.get(fit.id)!;
+  return { ...fit, motion: "ground", label, url, wheels: [], transform: undefined };
+});
+export const electraGlides: StagingTestVehicle[] = electraProfiles.map(profile => ({
+  ...profile, motion: "ground", wheels: [], transform: undefined,
+}));
+const byId = new Map([...stagingTestVehicles,...normalizedRoad,...workshopTrucks,...electraGlides].map(vehicle => [vehicle.id, vehicle]));
 export const stagingTestVehicle = (id?: string | null) => id ? byId.get(id) : undefined;
 export const isTestAircraft = (vehicle?: StagingTestVehicle) =>
   vehicle?.motion === "plane" || vehicle?.motion === "helicopter" || vehicle?.motion === "drone";

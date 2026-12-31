@@ -25,6 +25,8 @@ export function vehicleNoticeSignals(me:PhysicsEntitySnapshot,boostHeld:boolean,
   const roadNos=me.vehicle_id!=='tank'&&(!armed||(!me.guard?.remaining_s&&!me.combat?.ram_remaining));
   return {
     draftPoints:me.drafting?.points,
+    driftPoints:me.drafting?.skills?.drift ?? 0,
+    slipstreamPoints:me.drafting?.skills?.slipstream ?? 0,
     flags:me.resource_mask??0,stunned:armed&&(me.combat?.stun_remaining??0)>0,
     blocked:armed?me.combat?.ram_blocked??'':'',boosting:roadNos&&Boolean(me.vehicle_mask&VehicleFlags.BOOST),
     dry:roadNos&&me.boost_fraction===0&&boostHeld,onDeck,
@@ -42,6 +44,12 @@ export function vehicleNoticeTransitions(previous:ReturnType<typeof vehicleNotic
   if(!current.defeated&&!previous.defeated&&current.draftPoints!==undefined&&previous.draftPoints!==undefined
       &&current.draftPoints>previous.draftPoints){
     notices.push({text:`CLEAN PASS +${current.draftPoints-previous.draftPoints}`,tone:'objective'});
+  }
+  if(!current.defeated && !previous.defeated) {
+    const drift=current.driftPoints-previous.driftPoints;
+    const slipstream=current.slipstreamPoints-previous.slipstreamPoints;
+    if(drift>0)notices.push({text:`CLEAN DRIFT +${drift}`,tone:'objective'});
+    if(slipstream>0)notices.push({text:`SLIPSTREAM +${slipstream}`,tone:'objective'});
   }
   for(const [bit,text] of warnings)if((current.flags&~previous.flags)&bit)notices.push({text,tone:'warning'});
   if(!current.defeated&&current.flags!==previous.flags){

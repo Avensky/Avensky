@@ -8,14 +8,20 @@ import {needsProjection,projectShowroomModel} from '../src/game/preview/showroom
 import {disposeVehicleAsset} from '../src/game/preview/disposeVehicleAsset.ts';
 
 
-test('every fleet entry has a portrait and a dimensionally fitted preview without loading external art',()=>{
+test('every fleet entry has public art or an explicit private-art fallback and a dimensionally fitted preview',()=>{
   const folder = new URL('../public/images/fleet/',import.meta.url);
   const portraits = readdirSync(folder).map(name => name.replace(/\.webp$/, ''));
+  const privateArt = new Set(['stage-silverado-ambulance']);
   assert.equal(portraits.length,48);
-  assert.deepEqual([...portraits].sort(),stagingTestVehicles.map(v=>v.id).sort());
+  assert.deepEqual([...portraits].sort(),stagingTestVehicles.filter(v=>!privateArt.has(v.id)).map(v=>v.id).sort());
+  assert.ok(stagingTestVehicles.some(v=>privateArt.has(v.id)));
   for (const vehicle of stagingTestVehicles) {
-    const data = readFileSync(new URL(vehicle.id+'.webp',folder));
-    assert.equal(data.toString('ascii',8,12),'WEBP');
+    // The EMS card uses its neutral illustration until its authenticated
+    // garage render is ready; do not require a private-model image in Git.
+    if (!privateArt.has(vehicle.id)) {
+      const data = readFileSync(new URL(vehicle.id+'.webp',folder));
+      assert.equal(data.toString('ascii',8,12),'WEBP');
+    }
     const model=fleetMiniature(vehicle);
     const size=new Box3().setFromObject(model).getSize(new Vector3()).toArray();
     size.forEach((n,i)=>assert.ok(n>0 && Math.abs(n-vehicle.dimensions[i])<.0001,vehicle.id));

@@ -1,6 +1,6 @@
 import { detailNames } from "./vehicleDetailViews";
-import { usePreviewZoom } from "./previewZoomStore";
-import { useEffect, useRef } from "react";
+import { selectVehicleView } from "./vehicleBrowsePreviewStore";
+import { useEffect } from "react";
 import type { VehicleModelId } from "../../vehicles/tools/vehicleModelPaths";
 import { GARAGE_STATIONS } from "./garageStations";
 import { GARAGE_CAMERAS, garageCamera, useGarageDrive, type DriveStage, type GarageCamera } from "./garageDriveStore";
@@ -24,12 +24,9 @@ export function GaragePreviewControls({ vehicle }: { vehicle: VehicleModelId }) 
   const detail = useVehicleStudioStore(s => s.detail);
   const follow = useVehicleStudioStore(s => s.followEdits) && camera === "Showroom";
   const editing = useVehicleStudioStore(s => s.activeTab === "paint" || s.activeTab === "performance" || s.activeTab === "tuning" || s.activeTab === "engine");
-  const followButton = useRef<HTMLButtonElement>(null);
   const whole = () => {
-    // The Whole car button disappears after reset. Keep Back in the workshop.
-    followButton.current?.focus({preventScroll:true});
     useVehicleStudioStore.getState().focusDetail(null);
-    usePreviewZoom.setState({level:0});
+    selectVehicleView("Exterior");
     useGarageDrive.setState({camera:"Showroom"});
   };
   const canSteer = station.kind === "wheel" && Boolean(station.steeringParts);
@@ -46,8 +43,8 @@ export function GaragePreviewControls({ vehicle }: { vehicle: VehicleModelId }) 
   return <div className="hero-garage-controls">
     {editing && !active && station.kind === "wheel" && <div className="vehicle-detail-strip" data-controller-row>
       {detail && camera === "Showroom" && <span role="status">{detailNames[detail]}</span>}
-      {(detail || camera !== "Showroom") && <button type="button" onClick={whole}>Whole car</button>}
-      <button type="button" ref={followButton} aria-pressed={follow} title="Move the camera to the part being edited"
+      <button type="button" onClick={whole}>{detail || camera !== "Showroom" ? "Whole car" : "Reset view"}</button>
+      <button type="button" aria-pressed={follow} title="Move the camera to the part being edited"
         onClick={() => {
           if (!follow) useGarageDrive.setState({camera:"Showroom"});
           useVehicleStudioStore.getState().toggleFollow(!follow);

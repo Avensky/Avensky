@@ -27,3 +27,18 @@ export function plateOverrides(style: PlateStyle): PlateStyle {
     ...(plateInk !== STOCK_PLATE.plateInk ? { plateInk } : {}),
   };
 }
+
+// Derived at render time, never saved as an override. Fit the same eight
+// registration cells that the workshop and server use for custom text.
+export function playerRegistration(name?: string) {
+  if (!name || name.includes("@")) return "PLAYER";
+  const ascii = name.normalize("NFKD").replace(/\p{M}/gu, "").replace(/[\s_]+/g, " ");
+  const text = editPlateText(ascii.toUpperCase()).trim();
+  return /[A-Z0-9]/.test(text) ? text : "PLAYER";
+}
+
+export function displayPlate(style: PlateStyle | undefined, registration: string) {
+  const plate = normalizePlate(style);
+  if (!plate.plateText) plate.plateText = registration;
+  return plate;
+}

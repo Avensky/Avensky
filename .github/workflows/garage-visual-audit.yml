@@ -1,5 +1,11 @@
 name: Staging vehicle visual audit
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/garage-visual-audit.yml'
+      - 'frontend/scripts/garage-visual-audit.mjs'
+      - 'frontend/scripts/garage-audit-metrics.mjs'
+      - 'frontend/tests/garage-audit-metrics.test.mjs'
   workflow_dispatch:
   push:
     branches: [main]
@@ -7,17 +13,72 @@ on:
       - '.github/workflows/garage-visual-audit.yml'
       - 'frontend/scripts/garage-visual-audit.mjs'
       - 'frontend/scripts/fleet-textures.mjs'
+      - 'frontend/scripts/garage-audit-metrics.mjs'
+      - 'frontend/src/vehicles/tools/fleetMaterialLibrary.ts'
       - 'frontend/scripts/pending-fleet.json'
+      - 'frontend/scripts/staging-baja-detail.json'
+      - 'frontend/scripts/staging-private-asset-catalogs.json'
+      - 'frontend/src/vehicles/tacomaBaja.ts'
+      - 'frontend/src/vehicles/fleetFamilies.ts'
+      - 'frontend/src/vehicles/tools/bajaWheels.ts'
+      - 'frontend/scripts/audit-baja-travel.mjs'
+      - 'frontend/tests/baja-wheels.test.mjs'
+      - 'frontend/src/game/preview/GarageFleetPreview.tsx'
       - 'frontend/src/vehicles/engine/fleetBays.json'
       - 'frontend/src/vehicles/engine/engineHardware.ts'
       - 'frontend/src/vehicles/engine/enginePose.ts'
       - 'frontend/src/game/preview/garageAlloy.ts'
+      - 'frontend/src/game/preview/fleetCheck.ts'
+      - 'frontend/src/game/preview/FleetCheckPage.tsx'
+      - 'frontend/src/game/preview/VehicleReview.tsx'
+      - 'frontend/src/game/preview/garageFixtureModels.ts'
+      - 'frontend/scripts/staging-garage-workshop-models.json'
+      - 'frontend/src/game/preview/patrolPortrait.ts'
+      - 'frontend/src/vehicles/cosmetics/trialFinish.ts'
+      - 'frontend/src/vehicles/cosmetics/useTrialPaint.ts'
       - 'frontend/src/game/preview/fleetLighting.ts'
       - 'frontend/src/vehicles/tools/normalizedSurfaces.ts'
       - 'frontend/src/vehicles/tools/trialSurfaces.ts'
       - 'frontend/src/vehicles/tools/fleetFinish.ts'
 permissions: {}
 jobs:
+  audit-contract:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          lfs: false
+          persist-credentials: false
+      - run: |
+          node --check frontend/scripts/garage-visual-audit.mjs
+          node --test frontend/tests/garage-audit-metrics.test.mjs
+  published-build:
+    needs: audit-contract
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.find.outputs.run }}
+    steps:
+      - id: find
+        name: Locate a successful staging run for this exact revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in {1..60}; do
+            run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy-staging.yml --branch main --commit "$GITHUB_SHA" --status success --json databaseId --jq '.[0].databaseId // empty')
+            if [[ "$run" =~ ^[0-9]+$ ]]; then
+              printf 'run=%s\n' "$run" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 12
+          done
+          echo "::error::No successful staging run found for this commit."
+          exit 1
   staging-role:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -37,7 +98,7 @@ jobs:
           fi
           printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
   verify:
-    needs: staging-role
+    needs: [staging-role, published-build]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -58,19 +119,19 @@ jobs:
           ref: ${{ github.sha }}
           lfs: false
           persist-credentials: false
-      - name: Wait for the published staging build of this commit
+      - name: Check publication and load the same staging bundle in every batch
         env:
           GH_TOKEN: ${{ github.token }}
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+          PUBLISHED_RUN: ${{ needs.published-build.outputs.run }}
         run: |
-          for i in {1..60}; do
-            run=$(gh run list --workflow deploy-staging.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq '.[0].databaseId // empty')
-            if [[ -n "$run" ]]; then break; fi
-            sleep 12
-          done
-          test -n "$run"
-          gh run download "$run" -n staging-published
+          run="$PUBLISHED_RUN"
+          # The successful deploy's immutable frontend artifact is the exact archive sent to staging.
+          node --input-type=module -e '
+            import { writeFileSync } from "node:fs";
+            writeFileSync("published.json", JSON.stringify({environment: "staging", commit: process.env.GITHUB_SHA}));
+          '
           gh run download "$run" -n staging-frontend
           node -e "if(require('./published.json').commit!==process.env.GITHUB_SHA)process.exit(1)"
           tar -xzf staging.tar.gz
@@ -79,27 +140,67 @@ jobs:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
         run: |
-          git lfs pull --include="frontend/public/models/world/garage_special.glb,frontend/public/images/heroes/**,frontend/public/draco/**,frontend/public/images/logo*,frontend/public/textures/vehicles/normalized-portraits.webp"
-          mkdir qa captures
+          # VehicleReview places the starting character in the workshop even in camera audits.
+          git lfs pull --include="frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb,frontend/public/models/world/garage_special.glb,frontend/public/images/heroes/**,frontend/public/draco/**,frontend/public/images/logo*,frontend/public/textures/vehicles/normalized-portraits.webp"
+          mkdir qa
           npm install --prefix qa --ignore-scripts playwright-core@1.55.0
-          cp frontend/scripts/{garage-visual-audit,fleet-textures}.mjs qa/
+          cp frontend/scripts/{garage-visual-audit,garage-audit-metrics,fleet-textures}.mjs qa/
       - id: scope
         env: *isolated
         run: |
           python3 - <<'PY'
-          import json,re,os
+          import hashlib,json,re,os
           rows=json.load(open('frontend/scripts/pending-fleet.json'))
           assert len(rows)==len({r['id'] for r in rows})==37
+          assert 0<=int(os.environ['BATCH'])<8
+          assets=json.load(open('asset-release.json'))['assets']
+          hero="/models/characters/villagers/villager-female/villager-female.portrait.glb"
+          with open("frontend/public"+hero,"rb") as fixture:
+              data=fixture.read()
+          if len(data)!=assets[hero]["size"] or hashlib.sha256(data).hexdigest()!=assets[hero]["sha256"]:
+              raise ValueError("Workshop character does not match the published release")
+          retired={'review-trueno-ae86-'+s for s in ('1985','project-d','pandem-v1')}
+          assert {row['id'] for row in rows if row['url'] not in assets}==retired
+          rows=[row for row in rows if row['id'] not in retired]
+          assert len(rows)==34
+          assert all('/models/vehicles/land/sports-cars/'+model+'/model.glb' in assets
+                     for model in ('ae86','ae86-mesa','ae86-pandem'))
           batch=rows[int(os.environ['BATCH'])::8]
+          [trophy]=json.load(open('frontend/scripts/staging-baja-detail.json'))
+          for row in batch:
+              if row['id']=='review-tacoma-baja':
+                  entry=assets[trophy['url']]
+                  assert all(entry[k]==trophy[k] for k in ('size','sha256'))
+                  row.update({k:trophy[k] for k in ('url','size','sha256')})
+                  print('baja='+trophy['sha256'],file=open(os.environ['GITHUB_OUTPUT'],'a'))
+          assert len(batch) in (4,5)
           assert all(re.fullmatch('review-[a-z0-9-]+',r['id']) for r in batch)
           json.dump(batch,open('batch.json','w'))
-          ids=[r['sha256'] for r in batch]
+          atlas=assets['/textures/vehicles/normalized-portraits.webp']
+          # VehicleReview mounts the five standard workshop props in the same canvas.
+          workshop=json.load(open('frontend/scripts/staging-garage-workshop-models.json'))
+          room=[]
+          for bundle in ('furniture','wheel-service'):
+              url=f'/models/world/garage-workshop/{bundle}.glb'
+              assert all(assets[url][k]==workshop[url][k] for k in ('size','sha256'))
+              room.append(dict(url=url,size=assets[url]['size'],sha256=assets[url]['sha256']))
+          json.dump(room,open('room.json','w'))
+          ids=[r['sha256'] for r in batch+room]+[atlas['sha256']]
           assert all(re.fullmatch('[a-f0-9]{64}',i) for i in ids)
           prefix='arn:aws:s3:::caring-vegan/staging/objects/'
           policy=dict(Version='2012-10-17',Statement=[dict(Effect='Allow',Action='s3:GetObject',Resource=[prefix+i for i in ids])])
           print('policy='+json.dumps(policy,separators=(',',':')),file=open(os.environ['GITHUB_OUTPUT'],'a'))
           print(*ids,sep='\n',file=open(os.environ['RUNNER_TEMP']+'/survey-ids','w'))
           PY
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.scope.outputs.baja != ''
+        env: *isolated
+        with:
+          node-version: '24'
+      - name: Install the registered wheel rig test dependencies
+        if: steps.scope.outputs.baja != ''
+        env: *isolated
+        run: npm --prefix frontend ci --ignore-scripts --include=dev
       - id: reader
         uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
         with:
@@ -124,6 +225,11 @@ jobs:
           while read -r digest; do
             aws s3api get-object --region us-west-2 --bucket caring-vegan --key "staging/objects/$digest" "$RUNNER_TEMP/fleet/$digest" >/dev/null
           done < "$RUNNER_TEMP/survey-ids"
+      - name: Verify installed Baja tire clearance and shock motion
+        if: steps.scope.outputs.baja != ''
+        env: *isolated
+        run: |
+          AVENSKY_BAJA_DETAIL_GLB="$RUNNER_TEMP/fleet/${{ steps.scope.outputs.baja }}" node --test frontend/tests/baja-wheels.test.mjs
       - name: Render published garage and verify release digests
         env: *isolated
         run: |
@@ -132,11 +238,19 @@ jobs:
       - if: always()
         env: *isolated
         run: rm -rf "$RUNNER_TEMP/fleet"
-      - if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: garage-review-${{ matrix.batch }}-${{ github.run_attempt }}
-          path: |
-            captures/*.jpg
-            captures/report-*.json
-          retention-days: 2
+  results:
+    if: always() && github.ref == 'refs/heads/main'
+    needs: [published-build, verify]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Require all eight rendering batches
+        env:
+          BATCH_STATUS: ${{ needs.verify.result }}
+          RELEASE_STATUS: ${{ needs.published-build.result }}
+        run: |
+          if [[ "$RELEASE_STATUS" != success || "$BATCH_STATUS" != success ]]; then
+            echo "Garage audit incomplete. Inspect the release and batch counters." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "All 34 active normalized garage models passed the automated rendering and integration checks on $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"

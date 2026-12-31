@@ -1,6 +1,6 @@
 import {vehicleModelUrl} from './assetCatalog.ts';
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
-import { useLiveAppearance } from "./cosmetics/useLiveAppearance";
+import { useDriverPosePriority, useLiveAppearance } from "./cosmetics/useLiveAppearance";
 import { useVehicleVisualAlignment } from "../hooks/useVehicleVisualAlignment";
 import {
   forwardRef,
@@ -15,6 +15,7 @@ import { useFrame } from "@react-three/fiber";
 import { Group, MathUtils } from "three";
 
 import { applyBackendWheelPose, socketWheelIndex } from "./tools/vehicleVisualRig";
+import { fitMovingHub } from "./tools/factoryWheelFit";
 import { updateVehicleGlass } from "./tools/vehicleMaterials";
 import {
   createSupraVisualRig,
@@ -40,6 +41,7 @@ export const Supra = forwardRef<Group, SupraProps>(function Supra(
   const { scene } = useAssetGLTF(MODEL_PATH);
   const vehicleGroupRef = useRef<Group>(null!);
   const vehicleVisualGroupRef = useRef<Group>(null!);
+  const posePriority = useDriverPosePriority(entityId);
   useLiveAppearance(vehicleVisualGroupRef, "supra", entityId);
   useImperativeHandle(ref, () => vehicleGroupRef.current, []);
 
@@ -122,13 +124,14 @@ export const Supra = forwardRef<Group, SupraProps>(function Supra(
         0, // Steering is already included in the backend quaternion.
         wheelSpinAngles.current[index],
       );
+      fitMovingHub("supra", wheel.id.toLowerCase(), group, assembly.carrier.position);
     });
 
     const cameraMode = useGameStore.getState().camera;
     const isFirstPerson = isLocalPlayer && cameraMode === "FIRST_PERSON";
     const interpolation = Math.min(delta / 3, 1);
     updateVehicleGlass(rig.glassMaterials, isFirstPerson, interpolation);
-  });
+  }, posePriority);
 
   return (
     <>

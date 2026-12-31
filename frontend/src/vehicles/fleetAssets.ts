@@ -1,3 +1,5 @@
+import { prepareAdventureFleetTrim } from "./tools/adventureSurfaces.ts";
+import { prepareMarussiaFleetTrim } from "./tools/marussiaSurfaces.ts";
 import { prepareAe86FleetTrim, prepareAe86StockPaint } from "./tools/assetMaterialRepairs.ts";
 import { assetUrl } from "../assets/runtimeAssets";
 import {vehicleLodUrl} from './assetCatalog.ts';
@@ -43,6 +45,13 @@ function loadNext(){
         const trim = gltf.scene.getObjectByName("trim");
         if (trim instanceof Mesh) prepareAe86FleetTrim(trim.geometry, e.tier !== "far");
       }
+      if (e.model === "enforcer" || e.model === "interceptor" || e.model === "timecar") {
+        const trim = gltf.scene.getObjectByName("trim");
+        if (trim instanceof Mesh) {
+          if (e.model === "timecar") prepareAdventureFleetTrim(e.model, trim.geometry);
+          else prepareMarussiaFleetTrim(e.model, trim.geometry);
+        }
+      }
       e.art={scene:gltf.scene,tier:e.tier};e.readyRevision=++revision;listeners.forEach(fn=>fn());
     }).catch(()=>{e.retryAt=Date.now()+15000;}).finally(()=>{e.loading=false;active--;loadNext();});
   }
@@ -81,6 +90,10 @@ function baseArt(model:Model):Art{
       transparent:glazing,opacity:glazing ? .42 : 1,depthWrite:!glazing,
     });
     if (model === "ae86" && part.name === "paint") prepareAe86StockPaint(material);
+    if (part.name === "trim") {
+      if (model === "timecar") prepareAdventureFleetTrim(model, geometry);
+      else prepareMarussiaFleetTrim(model, geometry);
+    }
     if (model === "ae86" && part.name === "trim") prepareAe86FleetTrim(geometry);
     const mesh=new Mesh(geometry,material);mesh.name=part.name;mesh.position.fromArray(part.pivot);scene.add(mesh);
   }

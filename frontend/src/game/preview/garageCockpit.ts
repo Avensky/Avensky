@@ -2,6 +2,7 @@ import { Bone, Box3, Group, MathUtils, Mesh, Object3D, Quaternion, Vector3, type
 import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../characters/garageEmotes";
 import { sampleCityDriving } from "./cityDrivingMotion";
 import { needsDrivingSet, type CockpitTake } from "../characters/cockpitEmotes";
+import { rookDorianRoot } from "../characters/driverFaceRig";
 import { driverFaceTargets } from "../characters/villagerFace";
 import type { BrzExitPose, DriveOutPose } from "./garageDriveMotion";
 import type { VehiclePartHinge } from "./vehiclePartRig";
@@ -12,7 +13,7 @@ import { createGaragePedalRig } from "./garagePedalRig";
 import { cockpitWardrobe } from "../characters/cockpitWardrobe";
 import { createGarageHorn } from "../../audio/garageHorn";
 import { workshopWheelFit } from "../../vehicles/tools/workshopHubs";
-import { BRZ_NEUTRAL_KNOB } from "../../vehicles/cockpit/brzGearLever";
+import { BRZ_NEUTRAL_KNOB, moveBrzGearLever, prepareBrzGearLever } from "../../vehicles/cockpit/brzGearLever";
 
 type TakeId = CockpitTake["id"];
 type HandControl = keyof ReturnType<typeof garageControlTargets> | "horn";
@@ -303,17 +304,26 @@ export function prepareGarageCockpit(
     const rest = [head, ...(neck ? [neck] : []), ...(collar ? [collar] : []), ...(torso ? [torso] : []), ...arms.flatMap(({ shoulder, elbow, hand, rig }) =>
       [shoulder, elbow, hand, ...(rig?.fingers.map(({ joint }) => joint) ?? [])]), ...legs.flatMap(({ hip, knee, foot }) => [hip, knee, foot])].map(localRest);
     const pedalRig = !passengerSeat && road?.drivingSet && pedals ? createGaragePedalRig(car, pedals, road.drivingSet) : undefined;
-    const shifter = pedalRig && controls ? createGarageShifter(car, controls.shift) : undefined;
+    // Use the BRZ's actual levers. The generic preview knob sits over its parking brake.
+    const leverKey = `preview-${car.uuid}`;
+    const leversRig = pedalRig && road?.lowCoupe ? prepareBrzGearLever(car, leverKey) : undefined;
+    const shifter = !leversRig && pedalRig && controls
+      ? createGarageShifter(car, road?.lowCoupe ? new Vector3(...BRZ_NEUTRAL_KNOB) : controls.shift) : undefined;
     const expression = (["smile", "brow"] as const).flatMap((shape, channel) => driverFaceTargets(driver, shape)
       .map(({ mesh, index }) => ({ weights: mesh.morphTargetInfluences!, index, rest: mesh.morphTargetInfluences![index],
         focus: RACE_FACE[channel], greeting: channel === 0 ? .55 : .21 })));
     const driverRotation = driver.getWorldQuaternion(new Quaternion()).invert();
     const seatedFeet = legs.map(({ foot }) => driverRotation.clone().multiply(foot.getWorldQuaternion(new Quaternion())).normalize());
+    const rook = (pedalRig || lowDoor) && rookDorianRoot(driver);
     const ballOffsets = pedalRig ? legs.map(({ foot, ball }, index) => {
       if (!ball) return new Vector3(0, -.047, .125).applyQuaternion(seatedFeet[index].clone().invert());
       // The ball joint sits inside the shoe. Move the contact marker down to its sole.
       const wedgeSandals = Boolean(driver.getObjectByName("wardrobe-local-wave-wedges"));
       const point = driver.worldToLocal(ball.getWorldPosition(new Vector3())).add(new Vector3(0, wedgeSandals ? -.034 : -.012, 0));
+      // Rook's foot bones use centimetres. Keep the ankle-to-sole distance in
+      // driver metres and undo only the foot rotation before the pedal pitch.
+      if (rook) return point.sub(driver.worldToLocal(foot.getWorldPosition(new Vector3())))
+        .applyQuaternion(seatedFeet[index].clone().invert());
       return foot.worldToLocal(driver.localToWorld(point));
     }) : undefined;
     const camera = new Object3D();
@@ -367,8 +377,12 @@ export function prepareGarageCockpit(
         const shiftShot = raceStart && phase >= .235 && phase < .375;
         const pedalsShot = raceStart && phase >= .375 && phase < .64;
         camera.userData.drivingSetShot = raceStart ? (shiftShot ? "shift" : pedalsShot ? "pedals" : phase < .235 ? "stare" : "brake") : undefined;
-        const shiftKnob = shifter?.sample(pose.firstGearGate,
-          raceStart ? pose.firstGearForward : pose.handControl === "shift" ? pose.actuate * (id === "drive-shift-down" ? -1 : 1) : 0);
+        const forward = raceStart ? pose.firstGearForward
+          : pose.handControl === "shift" ? pose.actuate * (id === "drive-shift-down" ? -1 : 1) : 0;
+        const brakeLever = pose.handControl === "handbrake" && !!leversRig;
+        const shiftKnob = leversRig
+          ? moveBrzGearLever(leverKey, pose.firstGearGate, forward, brakeLever ? pose.actuate : 0, brakeLever ? 1 : 0)
+          : shifter?.sample(pose.firstGearGate, forward);
         horn.setPressed(Boolean(road && pose.horn));
         if (passengerSeat) {
           camera.position.copy(seat).add(new Vector3(0, headHeight * .72, .06));
@@ -380,7 +394,8 @@ export function prepareGarageCockpit(
           camera.position.copy(center).add(new Vector3(0, .015, .03));
           const eye = new Vector3(seat.x, Math.min(road.roof - .12, seat.y + headHeight + .04), seat.z + .18);
           if (pose.reachControl && controls && pose.handControl) {
-            const focus = pose.handControl === "horn" ? hornPad : controls[pose.handControl];
+            const focus = pose.handControl === "horn" ? hornPad
+              : (pose.handControl === "shift" || brakeLever) && shiftKnob ? shiftKnob : controls[pose.handControl];
             camera.position.lerp(focus, pose.reachControl * .30);
           }
           if (pedals && (id === "drive-brake" || id === "drive-gas")) {
@@ -415,7 +430,10 @@ export function prepareGarageCockpit(
         // The rim axis points toward the seat. Positive angle turns left
         // counterclockwise from the driver's side of the wheel.
         const wheelAngle = pose.steering * 2.25;
-        rimTurn.setFromAxisAngle(axis, steering.length ? wheelAngle : 0);
+        const rookPreview = rook && pedalRig && road?.lowCoupe && !drive && !exit;
+        // Let the rim slide under the grip on deep turns, before a cuff reaches the lap.
+        const handAngle = rookPreview ? MathUtils.clamp(wheelAngle, -.72, .72) : wheelAngle;
+        rimTurn.setFromAxisAngle(axis, steering.length ? handAngle : 0);
         for (const part of steering) {
           wheelTurn.setFromAxisAngle(part.axis, wheelAngle);
           part.object.position.copy(part.position).sub(part.pivot).applyQuaternion(wheelTurn).add(part.pivot);
@@ -457,6 +475,11 @@ export function prepareGarageCockpit(
         const coupe = lowDoor && drive?.insidePull !== undefined;
         const boarding = road && drive && !exit;
         const support = boarding ? drive.supportStep ?? 0 : 0;
+        // Leave room over Rook's trailing knee while the heel crosses the high
+        // sill. The free hand returns before the interior pull takes over.
+        const rookEntry = rook && boarding && coupe && firstFoot === -doorSide;
+        const armLift = rookEntry ? MathUtils.smoothstep(enter, .36, .58) - MathUtils.smoothstep(enter, .72, .91) : 0;
+        const hipRoll = rookEntry ? MathUtils.smoothstep(enter, .52, .66) - MathUtils.smoothstep(enter, .74, .90) : 0;
         // Stay tucked while reaching for the inside pull, then settle upright
         // in one smooth motion when the long door is almost latched.
         const tuck = coupe && neck ? MathUtils.smoothstep(enter, .25, .66) * (1 - MathUtils.smoothstep(drive.closeDoor, .73, 1)) : 0;
@@ -501,6 +524,12 @@ export function prepareGarageCockpit(
         entryHip.y -= .04 * tuck * MathUtils.smoothstep(enter, .66, .79);
         entryHip.x += doorSide * (coupe ? .065 : .20) * leanToPull;
         entryHip.z += (coupe ? .035 : .165) * leanToPull;
+        // Rock back over the cushion and counterbalance at the spine.
+        // The feet still follow the same car-space targets.
+        if (hipRoll) {
+          entryHip.y += .035 * hipRoll;
+          driver.quaternion.multiply(entryRotation.setFromAxisAngle(AXLE, -.43 * hipRoll));
+        }
         driver.position.copy(parent.worldToLocal(car.localToWorld(entryHip)))
           .sub(hip.clone().multiply(driver.scale).applyQuaternion(driver.quaternion));
         if (exit && door) {
@@ -518,10 +547,10 @@ export function prepareGarageCockpit(
           if (pose.bodyYaw) torso.rotateOnAxis(localAxis.copy(UP).applyQuaternion(headAxes), pose.bodyYaw);
           torso.rotateOnAxis(localAxis.copy(AXLE).applyQuaternion(headAxes),
             pose.reachControl * lean + bodyPitch + (coupe ? .98 : .28) * leanToPull +
-            .47 * reachDown + .28 * duckIn - recline);
+            .47 * reachDown + .28 * duckIn - recline + .82 * hipRoll);
           if (coupe) torso.getWorldQuaternion(headAxes).invert().multiply(carRotation);
           torso.rotateOnAxis(localAxis.set(0, 0, 1).applyQuaternion(headAxes),
-            .79 * reachDown - .92 * duckIn - doorSide * (coupe ? .70 : .58) * leanToPull);
+            .79 * reachDown - .92 * duckIn + .04 * armLift - doorSide * (coupe ? .70 : .58) * leanToPull);
         }
         if (coupe && collar && leanToPull) {
           // Let the collarbone follow the reaching shoulder rather than
@@ -601,9 +630,13 @@ export function prepareGarageCockpit(
           // lower. Let it open again before the heel crosses the sill.
           const kneeTuck = coupe && !leading
             ? .34 * (MathUtils.smoothstep(enter, .27, .45) - MathUtils.smoothstep(enter, .52, .65)) : 0;
-          const kneeSpread = leading ? .26 : .26 - .16 * lifted - kneeTuck;
+          const kneeSpread = leading ? .26 : .26 - .16 * lifted - kneeTuck
+            - .20 * armLift * (1 - MathUtils.smoothstep(enter, .81, .88));
+          // Guide the knees around the bottom of the wheel without moving the
+          // soles. The right knee opens as the foot crosses to the brake.
+          const seatedSpread = rookPreview ? (side > 0 ? .18 : .15 + .17 * pose.brakeFoot) : .10;
           const kneePole = boarding ? new Vector3(side * kneeSpread, step * .86, 1 - step * .77).applyQuaternion(carRotation)
-            : road ? new Vector3(side * .10, sit * .86, 1 - sit * .77).applyQuaternion(rootWorldRotation)
+            : road ? new Vector3(side * seatedSpread, sit * .86, 1 - sit * .77).applyQuaternion(rootWorldRotation)
             : new Vector3(side * .11, 1, .12).applyQuaternion(carRotation);
           aimLimb(hip, knee, foot, ankle, kneePole);
           // Maintain the parked shoe's world orientation while its ankle is planted.
@@ -674,21 +707,29 @@ export function prepareGarageCockpit(
             : control === "signal" ? 1 : -1;
           const controlWeight = resting ? 1
             : road && side === consoleHand && !(control === "handbrake" && road.parkingBrake === "pedal") ? pose.reachControl : 0;
+          const columnReach = rookPreview && (control === "signal" || control === "cruise" || control === "ignition");
+          const wiperReach = rookPreview && control === "wipers";
           let controlDirection: Vector3 | undefined;
           let controlNormal: Vector3 | undefined;
           if (controlWeight && control && controls) {
             const target = control === "horn"
               ? hornPad.clone().addScaledVector(axis, MathUtils.lerp(.057, .026, pose.actuate))
-              : control === "shift" && shiftKnob ? shiftKnob.clone()
+              : (control === "shift" || brakeLever) && shiftKnob ? shiftKnob.clone()
               : resting && leverRest ? leverRest.clone() : controls[control].clone();
             if (control === "shift" && !shiftKnob) target.z += pose.actuate * (id === "drive-shift-down" ? -.045 : .045);
-            if (control === "handbrake" && !road?.parkingBrake) target.y += pose.actuate * .065;
+            if (control === "handbrake" && !brakeLever && !road?.parkingBrake) target.y += pose.actuate * .065;
             // Use the direction of the reaching forearm before backing the
             // wrist off the control by the driver's measured palm length.
             controlDirection = control === "horn" ? up.clone().lerp(new Vector3(0, 0, 1), .24).normalize()
               : control === "handbrake" ? new Vector3(side * .63, -.52, .62).normalize()
               : new Vector3(0, -.28, .96);
             controlNormal = control === "horn" ? axis.clone().negate() : new Vector3(-side, -.35, 0).normalize();
+            const coupeLever = road?.lowCoupe && shiftKnob && (control === "shift" || brakeLever);
+            if (coupeLever) {
+              target.y += .052;
+              target.z -= .016;
+              if (rook && brakeLever) target.x -= .020;
+            }
             if (resting) {
               controlDirection.set(side * .20, -.34, .92).normalize();
               controlNormal.set(-side * .13, -.95, -.32).normalize();
@@ -697,10 +738,37 @@ export function prepareGarageCockpit(
               controlDirection.applyAxisAngle(AXLE, pose.actuate * .25);
               controlNormal.applyAxisAngle(AXLE, pose.actuate * .25);
             }
+            // Reach around the column from outside the rim. Press the horn
+            // with the palm across the pad so the forearm stays above the knee.
+            if (columnReach) {
+              if (control === "signal") controlDirection.set(0, -.48, .86).normalize();
+              else controlDirection.set(-side * .60, -.64, .86).normalize();
+            }
+            if (rookPreview && control === "horn") {
+              controlDirection.copy(up).multiplyScalar(.26).add(new Vector3(1, 0, .10)).normalize();
+              target.addScaledVector(axis, .016);
+            }
             if (control === "signal") target.y -= pose.actuate * .018;
-            if (control === "wipers") target.y += pose.actuate * .025;
+            // Rook flicks the underside of the stalk with the index knuckle.
+            if (control === "wipers") target.y += pose.actuate * .025 - (wiperReach ? .022 : 0);
             if (control === "cruise") target.z += pose.actuate * .018;
             wrist.lerp(target.addScaledVector(controlDirection, -palmReach), controlWeight);
+            const arc = Math.sin(Math.PI * controlWeight);
+            if (columnReach) {
+              wrist.x += side * (control === "cruise" ? .13 : .068) * arc;
+              wrist.z -= (control === "cruise" ? .03 : .075) * arc;
+            }
+            if (wiperReach) {
+              // Unhook the fingers over the rim, then circle outside the stalk.
+              wrist.x -= .09 * arc;
+              wrist.y += .08 * arc * (1 - controlWeight);
+              wrist.z += (.30 * (1 - controlWeight) ** 5 - .03) * arc;
+            }
+            if (rookPreview && control === "horn") wrist.z -= .11 * arc;
+            if (coupeLever) {
+              wrist.z -= (rook && brakeLever ? .11 : .14) * arc;
+              if (rook && brakeLever) wrist.x -= .05 * arc;
+            }
           }
           if (release) wrist.lerp(new Vector3(side * (.198 - wave * .021), .235, -.195).add(center), release);
           car.localToWorld(wrist);
@@ -709,7 +777,17 @@ export function prepareGarageCockpit(
             const tuck = Math.sin(Math.PI * enter) * .40;
             wrist.lerp(car.localToWorld(reach.copy(entryHip).add(new Vector3(side * .17, .16, .16))), tuck);
           }
-          const pole = new Vector3(side * (road ? .19 : .47), -1, road ? .39 : -.16).applyQuaternion(carRotation);
+          const freeHand = side === doorSide ? armLift : 0;
+          if (freeHand)
+            wrist.addScaledVector(reach.set(doorSide * .50, .27, -.18).applyQuaternion(carRotation), freeHand * scale);
+          // Let the low-side elbow move out as Rook follows the BRZ rim.
+          let spread = road ? .19 : .47;
+          if (rookPreview) {
+            if (side > 0) spread += .19 * (1 - release);
+            spread += .36 * MathUtils.smoothstep(side * wheelAngle, .12, .62) * (1 - controlWeight);
+            if (columnReach || control === "horn") spread += (columnReach ? .36 : 1.05) * controlWeight;
+          }
+          const pole = new Vector3(side * spread, -1, road ? .39 : -.16).applyQuaternion(carRotation);
           // Avoid an elbow flip as the reaching hand passes below the shoulder.
           if (control === "handbrake" && controlWeight)
             pole.lerp(new Vector3(side * .32, -1, .05).applyQuaternion(carRotation), controlWeight);
@@ -718,6 +796,12 @@ export function prepareGarageCockpit(
           const standingHand = sit < 1 ? hand.quaternion.clone() : null;
           const direction = car.localToWorld(grip).sub(hand.getWorldPosition(new Vector3())).normalize();
           const palmNormal = (levers ? new Vector3(-side * .24, -1, 0) : radial.negate()).applyQuaternion(carRotation);
+          if (freeHand) {
+            // While lifted, follow the forearm instead of pointing back at the rim.
+            const forward = hand.getWorldPosition(new Vector3()).sub(elbow.getWorldPosition(reach)).normalize();
+            direction.lerp(forward, freeHand).normalize();
+            palmNormal.lerp(reach.set(-doorSide, -.4, 0).applyQuaternion(carRotation), freeHand).normalize();
+          }
           if (release) {
             const thumbsUp = id === "102";
             const raisedFingers = thumbsUp ? new Vector3(-side * .23, .15, .96) : new Vector3(side * (.06 - wave * .28), .95, .25);
@@ -726,6 +810,8 @@ export function prepareGarageCockpit(
             palmNormal.lerp(raisedPalm.applyQuaternion(carRotation), release);
           }
           if (controlDirection && controlNormal) {
+            // Keep the fingers facing forward as the wrist swings away from the rim.
+            if (wiperReach) direction.copy(gripDirection).applyQuaternion(carRotation);
             direction.lerp(controlDirection.applyQuaternion(carRotation), controlWeight).normalize();
             palmNormal.lerp(controlNormal.applyQuaternion(carRotation), controlWeight).normalize();
           }
@@ -739,18 +825,21 @@ export function prepareGarageCockpit(
               : name === "thumb" ? .35 : [.48, .88, .65][segment];
             // Open the near hand as it leaves the wheel. Its grip on the
             // inside pull takes over as the fingers settle.
-            const wheelWeight = side === doorSide ? 1 - Math.min(1, 2 * insidePull) : 1;
+            const wheelWeight = side === doorSide ? (1 - Math.min(1, 2 * insidePull)) * (1 - .70 * freeHand) : 1;
             joint.rotateOnAxis(axis, sit * wheelWeight * MathUtils.lerp(MathUtils.lerp(gripCurl, gestureCurl, release), controlCurl, controlWeight));
           }
-          if (control === "horn" && controlWeight && rig.thumb) {
-            // Press with the palm and keep the thumb splayed above the pad's face.
+          const thumbOpen = wiperReach
+            ? MathUtils.smoothstep(controlWeight, 0, .05) * (1 - MathUtils.smoothstep(controlWeight, .05, .4))
+            : control === "horn" ? controlWeight : 0;
+          if (thumbOpen && rig.thumb) {
+            // Keep the thumb clear of the rim during release and above the horn pad when pressing.
             const [base, middle, tip] = rig.thumb;
             const thumbOut = new Vector3(-side, 0, 0).addScaledVector(up, .50).addScaledVector(axis, .38);
             const thumbTip = new Vector3(-side * .35, 0, 0).addScaledVector(up, .78).addScaledVector(axis, .35);
             for (const [joint, child, direction] of [[base, middle, thumbOut], [middle, tip, thumbTip]] as const) {
               const relaxed = joint.quaternion.clone();
               aimDriverJoint(joint, child, direction.applyQuaternion(carRotation));
-              joint.quaternion.slerp(relaxed, 1 - controlWeight);
+              joint.quaternion.slerp(relaxed, 1 - thumbOpen);
             }
           }
           if (release && id === "102" && rig.thumb) {
@@ -797,6 +886,7 @@ export function prepareGarageCockpit(
         horn.stop();
         pedalRig?.dispose();
         shifter?.dispose();
+        leversRig?.dispose();
         wardrobe.stop();
         rest.forEach(restore);
         restore(driverRest);

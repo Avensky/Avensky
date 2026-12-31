@@ -4,10 +4,11 @@ import type { Group } from "three";
 import { useDispatchStore } from "../../store/missions/dispatchStore";
 import { useRenderSettingsStore } from "../../store/presentation/renderSettingsStore";
 import type { NpcWorldParty } from "../../store/missions/dispatchModel";
+import type { HubActor } from "../../game/hub/hubStore";
 import { useFleetPoseReader } from "../../hooks/usePhysicsInterpolator";
 import { npcWalkingPose } from "./npcPassengerMotion";
 
-// Keep the avatar kit out of the normal driving bundle until a real pickup.
+// Load walking guests only when the server has a nearby pickup or exit.
 const YachtArrivalGuest = lazy(() => import("../../worldBuilder/scene/YachtArrivalGuests")
   .then(module => ({default:module.YachtArrivalGuest})));
 
@@ -15,8 +16,8 @@ const none:readonly NpcWorldParty[]=[];
 
 function BoardingParty({party}:{party:NpcWorldParty}) {
   const groups=useRef<(Group|null)[]>([]);
+  const actors=useRef<(HubActor|undefined)[]>([]);
   const timeline=useRef({previous:party,seconds:party.elapsed});
-  const seconds=useRef(0);
   const readVehicle=useFleetPoseReader();
   const lowDetail=useRenderSettingsStore(s=>s.lowDetail);
   useFrame(({camera},dt)=>{
@@ -30,7 +31,6 @@ function BoardingParty({party}:{party:NpcWorldParty}) {
     }
     state.previous=party;
     state.seconds=Math.min(12,state.seconds+Math.min(.1,Math.max(0,dt)));
-    seconds.current=(party.phase==="waiting" ? 0:state.seconds);
     const car=readVehicle(party.driver);
     const nearbyOrigin=party.phase==="exiting" ? party.exit_origin ?? party.pickup : party.pickup;
     const nearCamera=Math.hypot(
@@ -41,18 +41,24 @@ function BoardingParty({party}:{party:NpcWorldParty}) {
       if(!group)continue;
       const pose=npcWalkingPose(party,i,state.seconds,car);
       group.visible=nearCamera && pose.visible;
-      if(!group.visible)continue;
+      if(!group.visible) { actors.current[i]=undefined; continue; }
+      const previous=actors.current[i];
+      const speed=pose.moving && previous && dt>0 ? Math.min(8,Math.hypot(
+        pose.position[0]-previous.feet[0],pose.position[2]-previous.feet[2])/dt) : 0;
+      actors.current[i]={id:group.name,feet:pose.position,yaw:pose.yaw,speed,grounded:true};
       group.position.fromArray(pose.position);
       group.rotation.y=pose.yaw;
     }
-  },-10);
+  },-20);
   return <group name={"npc-ride-share-"+party.trip}>
-    {Array.from({length:party.party_size},(_,i)=>
-      <group key={i} ref={g=>{groups.current[i]=g;}} visible={false}>
-        <Suspense fallback={null}><YachtArrivalGuest slot={i%4} id={party.trip+"-npc-"+i}
-          detailed={false} readActor={()=>undefined} time={()=>seconds.current}/></Suspense>
-      </group>
-    )}
+    {Array.from({length:party.party_size},(_,i)=>{
+      if (party.phase==="boarding" && i<party.boarded) return null;
+      const id=party.trip+"-npc-"+i;
+      return <group key={id} name={id} ref={g=>{groups.current[i]=g;}} visible={false}>
+        <Suspense fallback={null}><YachtArrivalGuest slot={i} id={id}
+          readActor={()=>actors.current[i]}/></Suspense>
+      </group>;
+    })}
   </group>;
 }
 

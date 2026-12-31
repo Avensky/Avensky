@@ -1,3 +1,4 @@
+import { stagingAssetsEnabled } from "../assets/runtimeAssets";
 import {SurveyMap} from "../ui/Minimap/SurveyMap";
 import {TacticalLifecycle,TacticalWheel} from "../ui/Tactical/TacticalWheel";
 import {MinimapSessionLifecycle} from "../ui/Minimap/MinimapSessionLifecycle";
@@ -32,6 +33,7 @@ import { WorldEntryScene } from "./modes/WorldEntryScene";
 import { useGarageParking } from "./preview/garageParkingStore";
 import { useAlphaFlow } from "./alpha/useAlphaFlow";
 import "../theme/theme.css";
+import { GarageRoom } from "./preview/GarageMenuFurnishings";
 import { FullCanvas } from "../FullCanvas";
 import { useUIStore } from "../store";
 import { VehiclePreview } from "./preview";
@@ -79,6 +81,11 @@ const SocialPanel = lazy(() =>
   })),
 );
 const DebugMenu = lazy(() => import("../components/debugger/DebugMenu").then(module => ({ default: module.DebugMenu })));
+const reviewDrive = import.meta.env.MODE === "staging" && stagingAssetsEnabled &&
+  location.origin === "https://staging.avensky.com" && new URLSearchParams(location.search).has("review-drive");
+const DriveCapture = lazy(() => import("../reviews/DriveCapture"));
+const DriveWebGL = lazy(() => import("../reviews/DriveCapture").then(module => ({ default: module.DriveWebGL })));
+const RegionalRoadCamera = lazy(() => import("./modes/RegionalRoadCamera"));
 const DrivingOverlay = lazy(() => import("../ui/DrivingHUD").then(module => ({ default: module.DrivingOverlay })));
 
 
@@ -98,7 +105,7 @@ function GarageWorkshopScene({ entry, onDialogueReady }: { entry: "wardrobe" | "
   useEffect(() => { onDialogueReady(roomReady); return () => onDialogueReady(false); }, [roomReady, onDialogueReady]);
   return <>
     <Workshop onCharacterViewChange={setTab} onCharacterPreviewChange={setDraft} />
-    <FullCanvas preview paused={stationary && !(editingVehicle && driving)} roomReady={roomReady}>
+    <FullCanvas preview room={stationary ? <GarageRoom mode="workshop" /> : null} paused={stationary && !(editingVehicle && driving)} roomReady={roomReady}>
       <VehiclePreview previewScreen="heroes" stationary={stationary} heroLayout awaitingHero onRoomReadyChange={setRoomReady}
         characterDraft={draft} wardrobeOpen={tab !== null} fittingRoom={tab === "appearance" || tab === "accessories"}
         characterOnly={tab !== null && !characterEmoteNeedsGarage(tab, camera, emote, insideCar)} />
@@ -141,6 +148,11 @@ export function GameUI() {
 
   const surface = useRef<HTMLDivElement>(null);
   const garageHandoff = useGarageParking(state => state.committingDeparture) && screen === "sandbox";
+  const pendingCamera = useGarageParking(state => state.departureTarget?.roadView ? state.departureTarget : null);
+  const [roadCamera, keepCamera] = useState<typeof pendingCamera>(null);
+  const overhead = screen === "sandbox" ? pendingCamera ?? roadCamera : null;
+  // Once the Garage releases its target, retain the camera only until this sandbox exits.
+  if (overhead !== roadCamera) keepCamera(overhead);
   const preparingWorld = screen === "sandbox" && isModeLoading && !garageHandoff;
   const entryTarget = useMemo(() => preparingWorld ? captureWorldEntryTarget() : null, [preparingWorld]);
   const worldCover = !garageHandoff && (screen === "sandbox" || screen === "world_builder") &&
@@ -165,7 +177,8 @@ export function GameUI() {
         <GarageWorkshopScene key={JSON.stringify([heroOwner,station])} entry={station} onDialogueReady={setWorkshopDialogueReady} />
       </Suspense>}
       {/* Requires Canvas */}
-      {needsCanvas && (
+      {overhead && <Suspense fallback={null}><RegionalRoadCamera target={overhead} /></Suspense>}
+      {needsCanvas && !overhead && (
         <FullCanvas
           roomReady={roomReady}
           covered={worldCover}
@@ -181,6 +194,7 @@ export function GameUI() {
           )}
           {screen === "sandbox" && (
             <WorldEntryScene screen={screen} editorOpen={overlay === "world_builder"} target={entryTarget}>
+              {reviewDrive && <Suspense fallback={null}><DriveWebGL /></Suspense>}
               {preparingWorld && <FirstFrameReady target={entryTarget} />}
               {garageHandoff && <GarageWorldReveal surface={surface} />}
             </WorldEntryScene>
@@ -188,6 +202,8 @@ export function GameUI() {
         </FullCanvas>
       )}
 
+      {reviewDrive && screen === "sandbox" && !overlay && !isModeLoading && !garageHandoff &&
+        <Suspense fallback={null}><DriveCapture /></Suspense>}
       {screen === "sandbox" && !isModeLoading && !garageHandoff && <HarborArrival />}
       {screen === "sandbox" && <HubFeedback />}
       {screen === "sandbox" && !overlay && <RegionalStreamStatus />}
@@ -195,7 +211,7 @@ export function GameUI() {
       {screen === "sandbox" && !overlay && !worldCover && <CareerCourseHud />}
 
       {/* UI Overlay */}
-      {screen === "sandbox" && !overlay && (
+      {screen === "sandbox" && !overlay && !overhead && (
         <Suspense fallback={null}><DrivingOverlay hud={hud} /></Suspense>
       )}
       {screen === "sandbox" && <CombatHUD />}

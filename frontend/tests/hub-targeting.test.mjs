@@ -27,6 +27,30 @@ test("a rotated BRZ can be reached near either door but not high above it", () =
   assert.equal(canReachHubCar([0, 0, 4], parked), false);
 });
 
+test("high-pivot truck doors use the same sill height as server entry", () => {
+  for (const [vehicle_id, pivot, halfHeight] of [
+    ["review-strand-rescue-08", 1.3202, 1.2077],
+    ["review-tacoma-baja", 1.2383, 1.22189],
+    ["review-tacoma-single-cab", 1.05175, .93925],
+    ["review-tacoma-baja-sprint", 1.2022, 1.0897],
+  ]) {
+    const truck = { ...car(0, 0), vehicle_id, position: [0, pivot, 0],
+      collider: { chassis_half_extents: [1.07087, halfHeight, 2.661] } };
+    assert.equal(canReachHubCar([0, 0, 1.8], truck), true, vehicle_id);
+    assert.equal(canReachHubCar([0, -.25, -1.8], truck), true, vehicle_id);
+    assert.equal(canReachHubCar([0, 2.2, 1.8], truck), false, vehicle_id);
+    assert.equal(canReachHubCar([0, 0, 4], truck), false, vehicle_id);
+  }
+});
+
+test("a tall collider alone does not lower the door of another model", () => {
+  for (const vehicle_id of ["brz", "other", null]) {
+    const parked = { ...car(0, 0), vehicle_id, position: [0, 1.3202, 0],
+      collider: { chassis_half_extents: [1.07087, 1.2077, 2.661] } };
+    assert.equal(canReachHubCar([0, 0, 1.8], parked), false);
+  }
+});
+
 test("on-foot rollover help only targets a nearby stationary road car on the same level", () => {
   const target = { ...car(0, 0), speed: 0, rotation: [0, 0, 1, 0], collider: { wheel_count: 4 }, health: { defeated: false } };
   assert.equal(canFlipOnFoot([2, 0, 0], target), true);

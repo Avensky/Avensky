@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, Float32BufferAttribute, Material, Mesh,
+  BufferAttribute, BufferGeometry, Float32BufferAttribute, FloatType, Material, Mesh,
   MeshPhysicalMaterial, MeshStandardMaterial, Object3D, PropertyBinding, StaticDrawUsage,
   type AnimationClip, type InterleavedBufferAttribute,
 } from "three";
@@ -77,8 +77,10 @@ function attributeLayout(geometry: BufferGeometry) {
     // Positions/directions become floats before applying a transform, so a
     // quantized normal or position is not rounded back into its source format.
     const transformed = name === "position" || name === "normal" || name === "tangent";
+    // Interleaved directions and positions become standalone float attributes in transformedGeometry.
+    const gpuType = "gpuType" in attribute ? attribute.gpuType : transformed ? FloatType : null;
     layout.push([name, attribute.itemSize, transformed ? "Float32Array" : attribute.array.constructor.name,
-      transformed ? false : attribute.normalized, "gpuType" in attribute ? attribute.gpuType : null]);
+      transformed ? false : attribute.normalized, gpuType]);
   }
   return JSON.stringify(layout);
 }

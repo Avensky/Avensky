@@ -37,7 +37,7 @@ export function WorldEntryReadinessDeadline({ target }: { target: WorldEntryTarg
     };
     const stopNetwork = useNetworkStore.subscribe(check), stopWorld = useWorldStore.subscribe(check), stopProfile = useSocialStore.subscribe(check);
     const timeout = setTimeout(() => {
-      failWorldEntry(target, "Your vehicle or character could not finish loading. Try entering again.");
+      failWorldEntry(target, "The world, vehicle or character could not finish loading. Try entering again.");
     }, 45000);
     check();
     return () => { clearTimeout(timeout); stopNetwork(); stopWorld(); stopProfile(); };

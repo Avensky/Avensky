@@ -1,3 +1,5 @@
+import { useHubStore } from "../game/hub/hubStore";
+import { passengerBus } from "../game/social/busSeat";
 import {cityWallScene} from './facades/cityWallScene';
 import {
   Suspense,
@@ -92,10 +94,13 @@ export function CityStreaming({
     if (!rangeChanged && clock.elapsedTime - lastCheck.current < 0.1) return;
     lastCheck.current = clock.elapsedTime;
     previousDistance.current = settings.cityViewDistance;
-    const me = useNetworkStore.getState().getMe();
+    const network = useNetworkStore.getState();
+    const me = passengerBus(network) ?? network.getMe();
+    const hub = useHubStore.getState();
+    const focus = (hub.world === network.room_id && hub.world != null ? hub.actors[network.playerId]?.feet : undefined) ?? me?.position;
     const position =
-      !useGameStore.getState().editor && me
-        ? me.position
+      !useGameStore.getState().editor && focus
+        ? focus
         : [camera.position.x, camera.position.y, camera.position.z];
     camera.getWorldDirection(direction);
     const next = {

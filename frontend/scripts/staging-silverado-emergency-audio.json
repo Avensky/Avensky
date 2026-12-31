@@ -1,0 +1,10 @@
+{
+  "/models/emergency-audio/silverado-wail.bin": {
+    "sha256": "a13db61f43cf3b13c3ca7f41ed9c8afd98a3a7ce0899026783d183fb28f4cd69",
+    "size": 512824
+  },
+  "/models/emergency-audio/silverado-yelp.bin": {
+    "sha256": "7a505e087568a393e4648dd4bc3fb658c03957cd2f03dabf3d7d9e5a3a87ff7e",
+    "size": 416614
+  }
+}

@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { BoxGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Texture } from "three";
+import { BoxGeometry, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, NormalBlending, Raycaster, Texture, Vector3 } from "three";
+import { lensGeometry, lensProfiles } from "../src/vehicles/tools/roadLensData.ts";
 import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
+import { applyWindowTone, DEFAULT_WINDOW_TONE, WINDOW_TONES } from "../src/game/preview/windowTones.ts";
 import { prepareGaragePointLights } from "../src/game/preview/garagePointLights.ts";
 import { projectShowroomModel } from "../src/game/preview/showroomProjection.ts";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
@@ -82,7 +84,7 @@ test("the installed A80 trial uses its color palette and a transparent windshiel
   const release = prepareTrialSurfaces("stage-supra-1998", copy);
   const materials = new Map();
   copy.traverse(node => { if (node.isMesh) materials.set(node.material.name, node.material); });
-  assert.equal(materials.get("wigeon").color.getHexString(), "c41b24");
+  assert.equal(materials.get("wigeon").color.getHexString(), "ea510e");
   assert.equal(materials.get("wigeon_glass").transparent, true);
   assert.equal(materials.get("wigeon_glass").depthWrite, false);
   release();
@@ -153,8 +155,16 @@ for(const id of ["enforcer","interceptor"])test(id+" roof lenses alternate and r
   const [red,blue]=["Patrol red","Patrol blue"].map(n=>scene.getObjectByName(n));
   for(const m of [red,blue]){
     assert.ok(m);
-    m.geometry.computeBoundingBox();
-    assert.ok(m.geometry.boundingBox.min.y>.5 && m.geometry.boundingBox.min.z>-.65);
+    assert.equal(m.material.blending,NormalBlending);
+    const zones = new Set(), p = m.geometry.attributes.position;
+    for (let i=0;i<p.count;i++) {
+      const x=Math.abs(p.getX(i)), y=p.getY(i), z=p.getZ(i);
+      if (y>.5 && Math.abs(z)<.65) zones.add("roof");
+      else if (id==="interceptor" && z>2.1 && y<-.28 && x>.47 && x<.63) zones.add("grille");
+      else if (id==="interceptor" && z< -2.13 && y<-.11 && x>.48 && x<.61) zones.add("rear");
+      else assert.fail(id+" unexpected emergency lens at "+[x,y,z]);
+    }
+    assert.deepEqual(zones,new Set(id==="interceptor" ? ["roof","grille","rear"] : ["roof"]));
   }
   assert.ok(bar.update(0,true,false));
   assert.ok(red.material.opacity>blue.material.opacity);
@@ -166,6 +176,36 @@ for(const id of ["enforcer","interceptor"])test(id+" roof lenses alternate and r
   assert.ok(!red.visible && !blue.visible);
   bar.dispose();
   assert.equal(red.parent,null);
+});
+
+test("Interceptor projectors use the inner bezel and leave the amber turns and bumper strobes separate", async t=>{
+  const {interceptor} = lensProfiles;
+  const lens = lensGeometry(interceptor), p = lens.attributes.position, roles = lens.attributes.lensRole;
+  const front = new Set();
+  for (let i=0;i<p.count;i++) {
+    if (p.getZ(i)<0) continue;
+    const x=p.getX(i), role=roles.getX(i);
+    assert.ok(p.getZ(i)>2 && p.getY(i)>-.25, "no recessed or emergency lenses");
+    if (role===1) assert.ok(Math.abs(x)<.616);
+    else {
+      assert.equal(role,x>0?6:7);
+      assert.ok(Math.abs(x)>.614);
+    }
+    front.add(role);
+  }
+  assert.deepEqual(front,new Set([1,6,7]));
+  lens.dispose();
+
+  const bytes=await readFile(new URL("../public"+vehicleModelUrl("interceptor"),import.meta.url));
+  if(bytes.toString("ascii",0,4)!=="glTF" && !process.env.REQUIRE_GARAGE_GLB)return t.skip("Install interceptor");
+  const {scene}=await loadVehicleGeometry(bytes);
+  scene.updateMatrixWorld(true);
+  for (const [x,y,z] of interceptor.mounts) {
+    const ray=new Raycaster(new Vector3(x,y,3),new Vector3(0,0,-1));
+    const [cover]=ray.intersectObject(scene);
+    assert.equal(cover.object.material.name,"Light_glass","no opaque bumper blocking the projected beam");
+    assert.ok(Math.abs(cover.point.z-z)<.005);
+  }
 });
 
 test("authored cabin slots override masks without tinting trim, lamps or adjacent bodywork", () => {
@@ -265,3 +305,76 @@ test("police graphics reuse high-resolution pixels while keeping independent tex
     first.dispose();second.dispose();source.dispose();
   }
 });
+
+test("TRX glass isolates the windshield, smooths coincident normals and preserves the shared slot", () => {
+  const cab = new Group(), g = new BufferGeometry(), id = "review-w09-trx-recovery";
+  cab.name = "RAM09_Cab";
+  const source = new MeshStandardMaterial({ name: "Smoked safety glass", transparent: true, opacity: .18 });
+  const mesh = new Mesh(g, source), rear = new Mesh(new BoxGeometry(), source);
+  mesh.name = "RAM09_33_Mesh019";
+  cab.add(mesh, rear);
+  const p = new Float32BufferAttribute(new Float32Array(495 * 3), 3), n = p.clone();
+  for (let i = 43; i < 232; i++) {
+    p.setXYZ(i, (i % 3 - 1) * .25, i % 3 === 1 ? 1.7 : 1.6, 1.16);
+    n.setXYZ(i, i % 2 ? .05 : -.05, -.85, -.52);
+  }
+  g.setAttribute("position", p);
+  g.setAttribute("normal", n);
+  g.setIndex(Array.from({length: 1092}, (_,i) => i >= 123 && i < 444 ? 43 + i % 189 : i % 42));
+  const other = prepareTrialSurfaces("review-w09-wrecker", cab);
+  assert.equal(mesh.material, source);
+  other();
+  g.index.setX(0, 43);
+  const unchanged = prepareTrialSurfaces(id, cab);
+  assert.equal(mesh.geometry, g, "reject shared vertices");
+  unchanged();
+  g.index.setX(0, 0);
+  const release = prepareTrialSurfaces(id, cab);
+  const [rest, pane] = mesh.material, copy = mesh.geometry;
+  assert.equal(rest, source);
+  assert.equal(rear.material, source);
+  assert.ok(pane instanceof MeshPhysicalMaterial && pane.userData.cabinWindow);
+  assert.ok(pane.transparent && pane.forceSinglePass && !pane.depthWrite && pane.side === DoubleSide);
+  assert.equal(pane.opacity, WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity);
+  assert.deepEqual(copy.groups.map(g => [g.start, g.count, g.materialIndex]), [[0,771,0],[771,321,1]]);
+  assert.deepEqual(copy.index.array.slice(771), g.index.array.slice(123,444));
+  assert.deepEqual(copy.index.array.slice(0,771), g.index.array.filter((_,i) => i < 123 || i >= 444));
+  assert.equal(copy.attributes.normal.getX(43), copy.attributes.normal.getX(46));
+  assert.notEqual(n.getX(43), n.getX(46));
+  applyWindowTone([pane], "dark-smoke");
+  assert.equal(pane.opacity, WINDOW_TONES["dark-smoke"].opacity);
+  assert.equal(source.opacity, .18);
+  let disposed = 0;
+  for (const owned of [pane,copy]) owned.addEventListener("dispose", () => disposed++);
+  release(); release();
+  assert.equal(disposed, 2);
+  assert.equal(mesh.geometry, g);
+  assert.equal(mesh.material, source);
+});
+
+test("private W09 windshield has a continuous reflection at every split vertex",
+  {skip: !process.env.TRX_RECOVERY_GLB}, async () => {
+    const {scene} = await loadVehicleGeometry(await readFile(process.env.TRX_RECOVERY_GLB));
+    const mesh = scene.getObjectByName("RAM09_33_Mesh019"), g = mesh.geometry;
+    const release = prepareTrialSurfaces("review-w09-trx-recovery", scene);
+    const {position, normal, uv} = mesh.geometry.attributes, samples = new Map();
+    for (let i = 0; i < position.count; i++) {
+      // The GLB decoder can interleave positions and UVs with the corrected normals.
+      for (const attr of [position, uv]) {
+        const orig = attr === position ? g.attributes.position : g.attributes.uv;
+        for (let c = 0; c < attr.itemSize; c++) assert.equal(attr.getComponent(i, c), orig.getComponent(i, c));
+      }
+      const v = new Vector3().fromBufferAttribute(normal, i);
+      if (i < 43 || i >= 232) {
+        assert.deepEqual(v, new Vector3().fromBufferAttribute(g.attributes.normal, i));
+        continue;
+      }
+      const key = new Vector3().fromBufferAttribute(position, i).toArray().join(",");
+      if (samples.has(key)) assert.deepEqual(v, samples.get(key));
+      assert.ok(Math.abs(v.length() - 1) < 1e-6 && v.y < 0 && v.z < 0);
+      samples.set(key, v);
+    }
+    assert.equal(samples.size, 99);
+    release();
+    assert.equal(mesh.geometry, g);
+  });

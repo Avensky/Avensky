@@ -7,6 +7,8 @@ use serde::Serialize;
 use serde_json::{Value,json};
 
 mod dispatch;
+mod delivery;
+mod rejoin;
 mod righting;
 use dispatch::{DRIVER_WAIT, DRIVER_WINDOW, Response};
 
@@ -116,7 +118,11 @@ impl WorldRuntime {
     }
 
     fn driver_ready(&self, id: &str) -> bool {
-        self.round.is_none() && !self.transport_loaded(id) && self.game.clients.contains_key(id) && !self.physics.is_defeated(id) && !self.hub_walking(id)
+        !self.hub_walking(id) && self.road_car_ready(id)
+    }
+
+    fn road_car_ready(&self, id: &str) -> bool {
+        self.round.is_none() && !self.game.bus_rides.contains_key(id) && !self.transport_loaded(id) && self.game.clients.contains_key(id) && !self.physics.is_defeated(id)
             && self.physics.vehicles.get(id).is_some_and(|v| v.config.wheels == 4 && !v.config.tracked)
     }
 
@@ -218,6 +224,7 @@ impl WorldRuntime {
         let speed = self.physics.bodies[car.body].linvel().norm();
         match command {
             "status" => {}
+            "rejoin" => return self.rejoin_pavement(id),
             "road" | "air_down" => {
                 if speed > 0.6 || car.throttle.abs() > 0.05 { return Err("Stop and lift off the throttle first.".into()); }
                 self.physics.vehicles.get_mut(id).unwrap().tires.aired_down = command == "air_down";
@@ -271,7 +278,16 @@ impl WorldRuntime {
             else if request.is_some_and(|j|j.pulling(now)) { "pulling" }
             else if request.is_some_and(|j|j.line.is_some()) { "attaching" }
             else if request.is_some() { "waiting" } else { "idle" };
+        // Keep the legacy 20/35 mode discriminator for older clients. A
+        // retained car can have a different fit from the latest garage save.
+        let c = &car.config;
+        let bump = (c.suspension_max_length - c.suspension_sag).max(0.);
         Ok(json!({"psi":if car.tires.aired_down {20} else {35}, "depth":car.tires.depth,
+            "fitted":{
+                "compound":c.tire_setup.fitted_compound(c.all_terrain_tires),
+                "cold_percent":c.tire_setup.cold_pressure_percent(),
+                "bump_mm":(1000. * bump).round() as u32
+            },
             "near":self.nearest_patrol(id).is_some(),"dispatch":self.patrol_view(id),"eta":request.map(|j| (j.fallback-now).max(0.).ceil() as u32),
             "hailed":request.and_then(Request::patrol).is_some(), "phase":phase,
             "overturned":self.overturned(id), "righting":self.righting_offer(id, None),
@@ -438,6 +454,9 @@ impl WorldRuntime {
     }
 
     pub fn service_roadside(&mut self) {
+        if self.mixed_live.is_some() && self.game.tick % 6 == 0 {
+            self.remember_pavement();
+        }
         let requests: Vec<_> = self.physics.vehicles.iter()
             .filter(|(_,v)|v.tires.request.is_some()).map(|(id,_)|id.clone()).collect();
         for id in &requests { self.service_request(id); }
@@ -516,6 +535,7 @@ mod tests {
     use super::*;
 
     mod dispatch_tests;
+    mod rejoin;
     mod righting;
     mod cable_visibility;
 
@@ -538,6 +558,23 @@ mod tests {
         w.bodies.propagate_modified_body_positions_to_colliders(&mut w.colliders);
         w.query_pipeline.update(&w.colliders);
         (room,car,rig)
+    }
+
+    #[test]
+    fn regional_work_fleet_roadside_reads_the_fitted_body_through_air_down() {
+        let (mut room, _, _) = course();
+        let stock = room.roadside("target", "status").unwrap();
+        assert_eq!(stock["fitted"], json!({"compound":"road","cold_percent":100,"bump_mm":55}));
+        assert_eq!(room.roadside("helper", "status").unwrap()["fitted"]["compound"], "all-terrain");
+        let setup = json!({"height":2,"compression":1,"rebound":1,"front":-1,"rear":-1,
+            "tire_setup":{"compound":"mud","pressure":-1}});
+        let car = room.physics.vehicles.get_mut("target").unwrap();
+        car.config = crate::vehicle_tuning::regional_ride(car.config, Some(&setup)).unwrap();
+        for (action, psi) in [("status",35), ("air_down",20), ("road",35)] {
+            let reply = room.roadside("target",action).unwrap();
+            assert_eq!(reply["psi"],psi);
+            assert_eq!(reply["fitted"],json!({"compound":"mud","cold_percent":90,"bump_mm":75}));
+        }
     }
 
     // Diagnostics only. Use the same chassis offset as the vehicle snapshot.

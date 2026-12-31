@@ -98,7 +98,7 @@ test("the unselected room owns the existing preview and releases roster controls
     assert.equal(readRosterSticks(0, 0, 0, 0), true);
     await act(async () => openGarageRoom());
     assert.equal(globalThis.__avenskyGarage, runtime, "entry reuses the same garage runtime");
-    assert.ok(contains(runtime.preview.contents, "GarageMenuFurnishings"));
+    assert.ok(contains(runtime.preview.room, "GarageRoom"), "the shared room owns the furnishings during editing");
     assert.equal(contains(runtime.preview.contents, "RosterActor"), false);
     assert.equal(contains(runtime.preview.contents, "GarageMenuMarkers"), false);
     assert.equal(readRosterSticks(0, 0, 0, 0), false, "Overview owns input even without an object selection");

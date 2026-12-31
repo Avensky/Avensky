@@ -118,11 +118,18 @@ fn drafting_clean_pass_is_visible_once_to_both_players() {
             let wire = &row["drafting"];
             assert_eq!(wire["ready"], t.ready);
             assert_eq!(wire["points"], t.points);
+            if t.skills.slipstream > 0 {
+                assert_eq!(wire["skills"]["slipstream"], SLIPSTREAM);
+                assert_eq!(t.skills.drift, 0);
+            }
             assert_eq!(wire["strength"].as_f64().unwrap() as f32, t.strength);
             assert_eq!(wire["progress"].as_f64().unwrap() as f32, t.progress);
         }
         if tick == 121 {
             assert!(t.ready && t.progress == 1.);
+            assert_eq!(t.skills.slipstream, SLIPSTREAM);
+            assert_eq!(t.points, 0);
+            println!("SLIPSTREAM tick={tick} points={}", t.skills.slipstream);
         }
         if t.ready && t.progress == 0. {
             outside.get_or_insert(tick);
@@ -158,6 +165,8 @@ fn drafting_clean_pass_is_visible_once_to_both_players() {
     let reverse = room.physics.drafting.telemetry(l).unwrap();
     assert!(reverse.strength > 0.95);
     assert!(!reverse.ready && reverse.progress == 0. && reverse.points == 0);
+    assert_eq!(reverse.skills, Skills::default());
+    assert_eq!(room.physics.drafting.telemetry(h).unwrap().skills.slipstream, SLIPSTREAM);
     assert_eq!(room.physics.drafting.telemetry(h).unwrap().points, BONUS);
 }
 
@@ -200,7 +209,12 @@ fn drafting_missed_window_and_early_exit_do_not_pay() {
         }
         assert_eq!(saw_ready, !early);
         assert_eq!(exit.is_some(), !early);
-        assert!(w.drafting.telemetry(h).is_none());
+        let scored = w.drafting.telemetry(h);
+        assert_eq!(scored.is_none(), early);
+        assert_eq!(scored.unwrap_or_default(), Telemetry {
+            skills: Skills { slipstream: if early { 0 } else { SLIPSTREAM }, ..Skills::default() },
+            ..Telemetry::default()
+        });
     }
 }
 
@@ -243,9 +257,11 @@ fn charge(w: &mut PhysicsWorld, h: Handle) {
     }
     let t = w.drafting.telemetry(h).unwrap();
     assert!(!t.ready && t.progress > 0.98);
+    assert_eq!(t.skills.slipstream, 0);
     w.step(DT);
     let t = w.drafting.telemetry(h).unwrap();
     assert!(t.ready && t.progress == 1. && t.points == 0);
+    assert_eq!(t.skills.slipstream, SLIPSTREAM);
 }
 
 #[test]
@@ -287,7 +303,10 @@ fn drafting_barrier_reset_and_collision_cancel_the_pass() {
         }
         w.step(DT);
         let t = w.drafting.telemetry(h).unwrap_or_default();
-        assert_eq!(t, Telemetry::default(), "{scenario} {t:?}");
+        assert_eq!(t, Telemetry {
+            skills: Skills { slipstream: SLIPSTREAM, ..Skills::default() },
+            ..Telemetry::default()
+        }, "{scenario} {t:?}");
     }
 }
 
@@ -449,4 +468,68 @@ fn drafting_strongest_wake_wins_without_stacking() {
     w.step(DT);
     assert!(w.drafting.telemetry(h).unwrap().progress < 0.02);
     assert_eq!(w.drafting.drivers[&h].attempt.unwrap().leader, near);
+}
+
+#[test]
+fn drafting_slipstream_does_not_pay_again_after_recharging_or_reset() {
+    let (mut w, h, l) = track(0., 7.);
+    charge(&mut w, h);
+    w.drafting.cancel(h);
+    for _ in 0..135 {
+        w.step(DT);
+    }
+    let t = w.drafting.telemetry(h).unwrap();
+    assert!(t.ready);
+    assert_eq!(t.skills.slipstream, 25);
+    assert_eq!(t.points, 0);
+    assert_eq!(w.drafting.telemetry(l).unwrap_or_default().skills, Skills::default());
+    w.despawn_vehicle_for_player("driver");
+    assert!(w.drafting.telemetry(h).is_none() && w.drafting.charged.is_empty());
+}
+
+#[test]
+fn drafting_solo_brz_banks_one_mirrored_drift_only_after_recovery() {
+    // Same 42.5 mph input sequence as drift_pad_one_tap_duration. Use a
+    // single driver, below the minimum drafting speed, on a dry road.
+    for side in [-1., 1.] {
+        for run in ["turn", "reset", "clean"] {
+            let (mut w, h, _) = track(0., 7.);
+            w.despawn_vehicle_for_player("lead");
+            let car = w.vehicles.get_mut("driver").unwrap();
+            car.cockpit.assist = 3;
+            car.vehicle_flags.set(VehicleStateFlags::TCS, false);
+            w.bodies[h].set_linvel(Vector::z() * 19., true);
+            let mut peak = 0;
+            let mut award = None;
+            for tick in 0..330 {
+                let car = w.vehicles.get_mut("driver").unwrap();
+                let catch = run != "turn" && (44..210).contains(&tick);
+                car.steer = side * if (10..44).contains(&tick) { 0.34 }
+                    else if catch { -0.13 } else { 0. };
+                car.throttle = if catch { 1. } else { 0.32 };
+                car.handbrake = if run != "turn" && (15..26).contains(&tick) { 1. } else { 0. };
+                if tick == 210 && run == "reset" {
+                    let pose = *w.bodies[h].position();
+                    w.relocate_vehicle("driver", pose);
+                }
+                w.step(DT);
+                let t = w.drafting.telemetry(h).unwrap_or_default();
+                assert_eq!((t.points, t.skills.slipstream), (0, 0));
+                peak = peak.max(t.skills.pending);
+                if t.skills.drift != 0 {
+                    assert_eq!(run, "clean");
+                    assert_eq!(t.skills.drift, 100);
+                    assert_eq!(t.skills.pending, 0);
+                    award.get_or_insert(tick);
+                }
+            }
+            println!("DRIFT_SCORE side={side} run={run} pending={peak} award_tick={award:?}");
+            assert_eq!(peak, if run == "turn" { 0 } else { 100 });
+            assert_eq!(award.is_some(), run == "clean");
+            if let Some(at) = award {
+                assert!(at >= 210);
+                assert_eq!(w.drafting.telemetry(h).unwrap().skills.drift, 100);
+            }
+        }
+    }
 }

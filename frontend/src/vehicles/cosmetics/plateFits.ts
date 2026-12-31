@@ -3,7 +3,7 @@
 // from centre to either edge in evenly spaced steps (curved holders).
 type Face = {
   x: number; y: number; z: number; width: number; height: number;
-  slope: number; profile?: readonly number[];
+  slope: number; profile?: readonly number[]; lateralSlope?: number;
 };
 function face(x: number, y: number, z: number, width: number, height: number,
   slope = 0, profile?: readonly number[]): Face {
@@ -45,10 +45,39 @@ const fits: Record<string, ReturnType<typeof holder>[]> = {
   timecar: [holder("Mesh046_19", 115, 408, face(0, 99.8, -2025, 296, 142, .229))],
 };
 
+// Device-local kits use measured mounts without expanding server save support.
+const kitFits: typeof fits = {
+  "review-wrx-sti-sti": [holder("Trunk", 2039, 11184, face(3.465, 940, -2245, 300, 148, .23))],
+  "stage-nissan-gt-r-black-edition": [holder("Ultimatelod5", 308, 864,
+    face(0, 638, -2295.5, 302, 150, .232), face(0, 444, 2317, 302, 151, -.022))],
+  "review-camry-xv70-hybrid": [
+    holder("Mesh085_4", 9196, 40173, face(-2.5, 803, -2404, 483, 113, .221)),
+    holder("Mesh069_3", 18873, 63879, face(5, 453, 2400, 525, 129)),
+  ],
+  "review-fortuner-sigma4": [
+    holder("Mesh038_1", 5867, 32367, face(8, 1035.5, -2348, 469, 118)),
+    holder("Mesh105", 1507, 8358, face(-1, 583, 2380, 469, 118)),
+  ],
+  "review-land-cruiser-lc300-vxr": [
+    holder("polySurface207", 383, 2160, face(0, 964.5, -2550.6, 497, 127, .094, [0, .6, 2.5])),
+    holder("polySurface1496", 102, 540, face(0, 532.5, 2393, 497, 127, -.006, [0, -.6, -2.5])),
+  ],
+  "review-bmw-m3-e46-gtr-2005": [
+    holder("mSM_RearKit_0000_001_SM_RearKit_0000_001_MAT_Details_MAT_046", 5679, 28392,
+      face(0, 720, -2280.5, 300, 148, .255)),
+  ],
+  // The off-centre holder follows the angle of the rear bumper. Its far
+  // edge sits 25 mm behind the near edge even with no vertical pitch.
+  "review-wrangler-unlimited-rubicon-2013": [
+    holder("car_suv_jeep_wrangler_rubicondetach_bumper_B_6_license_28adcfc", 212, 396,
+      { ...face(322.8, 609, -2301.8, 288, 124), lateralSlope: .08746 }),
+  ],
+};
+
 export function supportsLicensePlate(model: string) {
   return Object.hasOwn(fits, model);
 }
 
 export function plateHolders(model: string) {
-  return supportsLicensePlate(model) ? fits[model] : [];
+  return supportsLicensePlate(model) ? fits[model] : Object.hasOwn(kitFits, model) ? kitFits[model] : [];
 }

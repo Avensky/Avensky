@@ -40,7 +40,9 @@ impl Surface {
             (Self::Grass, false) => (0.62, 0.56, 0.092),
             (Self::Grass, true)  => (0.80, 0.74, 0.066),
             (Self::Dirt, false)  => (0.75, 0.70, 0.060),
-            (Self::Dirt, true)   => (0.88, 0.83, 0.042),
+            // AT tread bites into compact dirt under power. Keep some
+            // lateral give and rolling loss relative to firm ground.
+            (Self::Dirt, true)   => (0.91, 0.86, 0.036),
             (Self::Sand, false) => (0.57, 0.61, 0.115),
             (Self::Sand, true)  => (0.83, 0.81, 0.065),
             (Self::Mud, false)  => (0.39, 0.32, 0.085),

@@ -1,3 +1,5 @@
+import { BusBoarding } from "../game/social/BusBoarding";
+import { passengerBus } from "../game/social/busSeat";
 import { crewedKayak } from "../game/social/kayakSeat";
 import { KayakBoarding } from "../game/social/KayakBoarding";
 import { SailInstruments } from "../vehicles/SailInstruments";
@@ -67,20 +69,22 @@ export function DrivingOverlay({ hud }: { hud: boolean }) {
   const inspector = usePerformanceOverlayStore(s => s.focused);
   const { recovering } = useVehicleRecovery();
   const inBow = useMotionView(s => Boolean(crewedKayak(s.snapshot?.entities ?? [], s.playerId)));
+  const inBus = useMotionView(s => !!passengerBus(s));
   const nativeConsole = useDriverCockpit(s => s.active && s.console);
   const walking = useHubStore(s => !inBow && s.world === room && Boolean(s.actors[player]));
   const drivingVehicle = useHubStore(s => !inBow && s.world !== null && s.world === room && Boolean(vehicle && s.walkingVehicles.includes(vehicle)) && !s.actors[player]);
   return (
     <>
-      {!walking && (hud || touch) && <DrivingHUD controlsOnly={!hud} />}
-      {!walking && !hud && !touch && <VehicleHealthHUD />}
-      {!walking && !hud && !touch && <div className={nativeConsole && !inBow ? "driving-hud" : "drive-comms-fallback"}
+      <BusBoarding />
+      {!inBus && !walking && (hud || touch) && <DrivingHUD controlsOnly={!hud} />}
+      {!inBus && !walking && !hud && !touch && <VehicleHealthHUD />}
+      {!inBus && !walking && !hud && !touch && <div className={nativeConsole && !inBow ? "driving-hud" : "drive-comms-fallback"}
         data-driving-controls inert={inspector || recovering}
         style={{ display: recovering ? "none" : undefined }}
         onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
         {nativeConsole && !inBow ? <WorldCockpitControls /> : <><DrivingExitControl /><CommsLauncher /></>}
       </div>}
-      <HubHud drivingVehicle={drivingVehicle} walking={walking} showMissions={hud} />
+      <HubHud drivingVehicle={!inBus && drivingVehicle} walking={walking} showMissions={hud} />
       <KayakBoarding />
       <GameplayHeader walking={walking} />
     </>

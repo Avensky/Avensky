@@ -1,7 +1,10 @@
+import { prepareRegisteredAlloys } from "./tools/factoryAlloyFinish";
+import { cleanRoadMarks } from "./tools/roadIdentity";
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
 import { measuredWheelHub, restorePartTransform } from "./tools/vehicleVisualRig";
-import { useLiveAppearance } from "./cosmetics/useLiveAppearance";
+import { camaroWheelScale, fitMovingHub, seatFactoryHub } from "./tools/factoryWheelFit";
+import { useDriverPosePriority, useLiveAppearance } from "./cosmetics/useLiveAppearance";
 import { useVehicleVisualAlignment } from "../hooks/useVehicleVisualAlignment";
 // Camaro.tsx
 
@@ -76,6 +79,7 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
   );
 
   // Allow parent components to access the car group ref
+  const posePriority = useDriverPosePriority(entityId);
   useLiveAppearance(vehicleVisualGroupRef, "camaro", entityId);
   useImperativeHandle(ref, () => vehicleGroupRef.current, []);
 
@@ -224,6 +228,11 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
     return setup;
   }, [scene]);
 
+  useLayoutEffect(() => {
+    const root = vehicleVisualGroupRef.current;
+    if (root) return cleanRoadMarks(root, "camaro");
+  }, [renderedGroups]);
+
   const wheelRigs = useMemo<WheelVisualRig[]>(() => {
     return [
       clonesByGroup["FL_WHEEL"],
@@ -245,9 +254,15 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
         configureObjectMaterials(caliper, false);
         fixed.push(caliper);
       }
-      return measuredWheelHub(parts?.[prefix + "_TIRE"], rolling, fixed);
+      const rig = measuredWheelHub(parts?.[prefix + "_TIRE"], rolling, fixed);
+      seatFactoryHub("camaro", prefix, rig.carrier.position);
+      rig.carrier.scale.x = camaroWheelScale(prefix);
+      rig.previewMatrix.compose(rig.carrier.position, rig.carrier.quaternion, rig.carrier.scale);
+      return rig;
     });
   }, [clonesByGroup, scene]);
+
+  useLayoutEffect(() => prepareRegisteredAlloys("camaro", wheelRigs.map(rig => rig.carrier)), [wheelRigs]);
 
   // Rolling and steering must use separate pivots or one transform will
   // overwrite the other.
@@ -255,7 +270,7 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
 
   useLayoutEffect(() => {
     for (const rig of wheelRigs) {
-      // Restore the authored rest pose before the alignment layout
+      // Restore the fitted rest pose before the alignment layout
       // effect measures wheel centers. The first physics frame replaces
       // position/rotation with backend poses, as before.
       rig.previewMatrix.decompose(
@@ -263,12 +278,7 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
         rig.carrier.quaternion,
         rig.carrier.scale,
       );
-      if (isVehiclePreview) {
-        rig.spin.rotation.set(0, 0, 0);
-      } else {
-        // Runtime position/rotation come from backend world data.
-        rig.carrier.scale.set(1, 1, 1);
-      }
+      if (isVehiclePreview) rig.spin.rotation.set(0, 0, 0);
     }
     if (isVehiclePreview) {
       wheelSpinAngles.current.fill(0);
@@ -333,6 +343,7 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
       const wheelSpeed = wheel.wheel_speed ?? 0;
 
       rig.carrier.position.set(...wheel.position);
+      fitMovingHub("camaro", wheelId, group, rig.carrier.position);
       rig.carrier.quaternion.set(...wheel.rotation);
 
       wheelSpinAngles.current[index] = MathUtils.euclideanModulo(
@@ -341,7 +352,7 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
       );
       rig.spin.rotation.x = wheelSpinAngles.current[index];
     });
-  });
+  }, posePriority);
 
   {
     /* <Dust /> */

@@ -44,7 +44,7 @@ test("character-facing movement keeps steering, camera look and pace independent
   const near = (a, b, label) => assert.ok(Math.abs(a - b) < 1e-8, `${label}: ${a} versus ${b}`);
   try {
     vite = await createServer({ mode: "staging", define: { "import.meta.env.VITE_RUST_WS_URL": JSON.stringify("ws://localhost:9999") },
-      server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
+      server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
     const load = path => vite.ssrLoadModule(`/src/${path}`);
     const { Keyboard } = await load("controls/Keyboard.ts"), { GameController } = await load("controls/GameController.ts");
     const { HubHud } = await load("game/hub/HubHud.tsx");
@@ -129,30 +129,71 @@ test("character-facing movement keeps steering, camera look and pace independent
       assert.equal(hub.getState().actors.me.partner.kind,"fist_bump");
     });
 
-    await check("W+A turns left; releasing A keeps W moving along the new character facing", async () => {
+    await check("W+A strafes diagonally without turning and releasing A keeps W aimed forward", async () => {
+      await reset(.8);
+      assert.match(document.body.textContent, /Strafe/);
+      assert.match(document.body.textContent, /Hold left mouse to turn/);
       await key("keydown", "KeyW"); await key("keydown", "KeyA");
-      let turned;
-      for (let i = 0; i < 12; i++) turned = await send();
-      assert.ok(turned.yaw > 1, "left from the behind view turns toward world +X");
-      await act(async () => hub.setState({ actors: { me: { ...hub.getState().actors.me, yaw: turned.yaw } } }));
+      for (let i = 0; i < 12; i++) {
+        const row = await send();
+        near(row.yaw, .8, "facing is retained");
+        near(row.x, Math.sin(.8 + Math.PI / 4), "diagonal X");
+        near(row.z, Math.cos(.8 + Math.PI / 4), "diagonal Z");
+      }
       await key("keyup", "KeyA");
       const forward = await send();
-      near(forward.yaw, turned.yaw, "facing is retained");
-      near(forward.x, Math.sin(turned.yaw), "forward X"); near(forward.z, Math.cos(turned.yaw), "forward Z");
+      near(forward.yaw, .8, "facing is retained");
+      near(forward.x, Math.sin(.8), "forward X"); near(forward.z, Math.cos(.8), "forward Z");
       await key("keyup", "KeyW"); const idle = await send();
       near(idle.x, 0, "released X"); near(idle.z, 0, "released Z");
     });
-    await check("held S backs up without flipping the facing, and D turns to screen-right", async () => {
+    await check("held S backs up without flipping the facing, and D strafes to screen-right", async () => {
       await reset(.8); await key("keydown", "KeyS");
       for (let i = 0; i < 12; i++) {
         const row = await send(); near(row.yaw, .8, "backward facing");
         near(row.x, -Math.sin(.8), "backward X"); near(row.z, -Math.cos(.8), "backward Z");
         await act(async () => hub.setState({ actors: { me: { ...hub.getState().actors.me, yaw: row.yaw } } }));
       }
-      await reset(); await key("keydown", "KeyD"); const turn = await send();
-      assert.ok(turn.yaw < 0, "right from +Z faces world -X");
-      near(turn.x, 0, "turn in place X"); near(turn.z, 0, "turn in place Z");
-      await key("keydown", "KeyW"); assert.ok((await send()).x < 0);
+      await reset(); await key("keydown", "KeyD"); const right = await send();
+      near(right.yaw, 0, "strafe heading");
+      near(right.x, -1, "strafe right X"); near(right.z, 0, "strafe right Z");
+      await key("keydown", "KeyW"); const diagonal = await send();
+      near(diagonal.x, -Math.SQRT1_2, "diagonal X"); near(diagonal.z, Math.SQRT1_2, "diagonal Z");
+    });
+    await check("touch and gamepad retain stick turning while stationary", async () => {
+      for (const device of ["touch", "gamepad"]) {
+        await reset();
+        controls.setHubMove(device, 1, 0);
+        const row = await send();
+        assert.ok(row.yaw < 0, device);
+        near(row.x, 0, "stationary X"); near(row.z, 0, "stationary Z");
+      }
+    });
+    await check("a held mouse turns in place and W retains that bearing without an orbit rebound", async () => {
+      await reset(.8);
+      controls.turnHubCamera(.45);
+      controls.turnHubWalker(-.35);
+      const idle = await send();
+      near(idle.x, 0, "turning in place X"); near(idle.z, 0, "turning in place Z");
+      near(idle.yaw, .45, "turning starts from confirmed heading");
+      near(controls.getHubCameraYaw(), idle.yaw, "a mouse turn clears the previous look-around");
+      const me = hub.getState().actors.me;
+      near(controls.hubSteeringYaw(me), idle.yaw, "rendered yaw between packets");
+      assert.equal(controls.hubSteeringYaw({ ...me, id: "another" }), undefined);
+      assert.equal(controls.hubSteeringYaw({ ...me, climbing: true }), undefined);
+      await key("keydown", "KeyW");
+      controls.turnHubWalker(-.75);
+      for (let i = 0; i < 10; i++) {
+        const row = await send();
+        near(row.yaw, -.30, "no drift after release");
+        near(row.x, Math.sin(row.yaw), "forward along steering X");
+        near(row.z, Math.cos(row.yaw), "forward along steering Z");
+      }
+      await act(async () => ui.setState({ overlay: "phone" }));
+      controls.turnHubWalker(1.6);
+      assert.equal((await send()).yaw, undefined);
+      await act(async () => ui.setState({ overlay: null }));
+      near((await send()).yaw, -.30, "a phone drag never changes the bearing");
     });
     await check("temporary look-around never steers the body and the camera returns behind confirmed yaw", async () => {
       await reset(1.2); controls.setHubCameraYaw(1.2);

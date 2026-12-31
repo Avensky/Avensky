@@ -13,7 +13,10 @@ export const fleetPanelFits: Record<string, FleetPanelFit> = {
   camaro: {
     surfaces: [
       {mesh:"HOOD_2", material:"ext.001", vertices:674, indices:2292, coords:camaro, hood:true},
-      {mesh:"TRUNK_WING", material:"ext.001", vertices:1003, indices:3336, coords:camaro, trunk:true},
+      // The blade and its two supports share this draw with the deck.
+      // Use complete deck islands so raised spoilers keep the same boundary.
+      {mesh:"TRUNK_WING", material:"ext.001", vertices:1003, indices:3336, coords:camaro,
+        trunk:[[0,2],[27,132],[274,389],[457,570],[716,718],[743,802],[833,1002]]},
     ],
     hood:[1.454,.68,1.27,.80], trunk:[-2.08,.64,.55,1.022],
   },

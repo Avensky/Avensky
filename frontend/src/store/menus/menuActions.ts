@@ -1,6 +1,5 @@
+import { currentGarageVehicle } from "../../game/preview/garageProjection";
 import { useGarageParking } from "../../game/preview/garageParkingStore";
-import { garageParkingVehicle } from "../../game/preview/garageParkingVehicle";
-import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
 import type { StateCreator } from "zustand";
 import { MAIN_MENU_ITEMS, PAUSE_MENU_ITEMS, PAUSE_RESUME_INDEX, pauseMenuRails } from "../../game/menus/menuItems";
@@ -108,21 +107,27 @@ export const createMenuActions: StateCreator<
       : (current + dir + count) % count);
   },
 
-  activateActiveMenuSelection: () => {
+  activateActiveMenuSelection: (departure) => {
     const activeMenu = get().getActiveMenuId();
     if (!activeMenu) return;
 
     const index = get().selectedMenuIndexById[activeMenu] ?? 0;
+    if (departure && (activeMenu !== "main" || MAIN_MENU_ITEMS[index]?.id !== "enter_world")) return;
 
     if (activeMenu === "main") {
       const item = MAIN_MENU_ITEMS[index];
       if (!item || get().mainWorldJoining) return;
       if (item.id === "enter_world") {
         if (get().mainWorldReloadRequired) { reloadGameFiles(); return; }
+        const { craft, heroId } = currentGarageVehicle(departure?.garageHero);
+        if (craft) {
+          useGarageParking.getState().start();
+          return;
+        }
+        if (departure && heroId !== departure.garageHero) return;
         const request = ++mainAdmission;
         const stillJoining = () => request === mainAdmission && get().screen === "main" && get().mainWorldJoining;
         set({ mainWorldJoining: true, mainWorldError: "", mainWorldReloadRequired: false });
-        const { heroId } = garageParkingVehicle(useHeroLoadouts.getState().defaultHero);
         void useGarageParking.getState().startDeparture(heroId, stillJoining)
           .catch(error => {
             if (stillJoining()) {

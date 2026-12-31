@@ -1,13 +1,36 @@
+import {GameButton} from '../../components/GameButton';
 import {counts, grooves} from './wheelPatterns';
 import {STRIPES} from '../preview/garageWraps';
 import {useId, useLayoutEffect, useState} from 'react';
-import {CollapsibleMenuPanel} from '../../components/menus/CollapsibleMenuPanel';
-import {colorChannels} from '../preview/garageRims';
 import {useGarageRimPreview} from './garageRimPreview';
-import {
-  RIMS, TIRES, TREADS, FINISHES, WALLS, editWheels, initialWheels,
-  canFitWheels, wheelWidthRange, tireWidthLimit, type Setup, treadOf, wheelStudyAvailable, type Wheel, type Target,
-} from './wheelStudio';
+import {treadOf, type Wheel} from './wheelStudio';
+
+// Keep the spokes visible on the tile even with a near-black finish.
+function rimBackdrop(color: string) {
+  const [red, green, blue] = [1, 3, 5].map(offset => parseInt(color.slice(offset, offset + 2), 16));
+  return red * .299 + green * .587 + blue * .114 < 100 ? "#b6bfcc" : "#141720";
+}
+
+export function RimIcon({id, color}: {id:string; color:string}) {
+  const count = id === "wire" ? 24 : id === "mesh" ? 12 : id === "eight" ? 8 :
+    id === "turbine" ? 10 : id === "bead" ? 6 : 5;
+  const crossed = id === "wire" || id === "mesh";
+  const backdrop = rimBackdrop(color);
+  return (
+    <svg viewBox="-24 -24 48 48" aria-hidden="true" fill="none" stroke={color}>
+      <circle r="22" fill={backdrop} stroke="#777f8b" />
+      <circle r="18" strokeWidth={id === "bead" ? 4 : 2} />
+      {Array.from({length:count}, (_, n) =>
+        <g key={n} transform={`rotate(${n*360/count})`}>
+          {id === "bead" && <circle cy="-18" r="1" fill={backdrop} stroke="none" />}
+          {crossed ? <path d="M0 -4L-9 -15M0 -4L9 -15" strokeWidth={id === "wire" ? .65 : 1.3} /> :
+            <path d={id === "turbine" ? "M0 -4Q8 -7 5 -17" : "M0 -4V-17"}
+              strokeWidth={id === "factory" ? 6 : id === "five" ? 3.5 : 2.5} />}
+        </g>)}
+      <circle r="4" strokeWidth="2" />
+    </svg>
+  );
+}
 
 const spokes = {
   stock: 'M-4 -5L-4 -33H4V-5Z', brz: 'M-2 -6L-4 -19L-13 -31M2 -6L4 -19L13 -31',
@@ -27,16 +50,16 @@ const spokes = {
   rally: 'M-2 -7L-6 -28V-34H6V-28L2 -7Z',
   steel: '',
 };
-function Sketch({wheel:w, name}: {wheel:Wheel; name:string}) {
+export function WheelArt({wheel:w, detail}: {wheel:Wheel; detail:'rim'|'tire'|'tread'|'wall'}) {
   const id = useId();
   const n = counts[w.rim], tread = treadOf(w);
   const slotted = ['mesh','camaro','brz'].includes(w.rim);
   const tire = w.tireWidth / 100 * 51, rim = w.rimWidth / 100 * 43;
   const shine = {cut:0.42, gloss:0.58, satin:0.15, chrome:0.9}[w.finish];
   const side = {black:'#1d2024', white:'#f6efdb', red:'#e6463b', gold:'#f6c75b'}[w.wall];
-  return <div style={{flex:'1 1 125px', minWidth:0}}>
-    <strong>{name}</strong>
-    <svg viewBox="0 0 176 108" width="100%" role="img" aria-label={name+' '+RIMS[w.rim]+', '+TIRES[w.tire]+', '+TREADS[tread]}>
+  const backdrop = rimBackdrop(w.face);
+  const frame = detail==='tire'?'0 0 176 108':detail==='tread'?'99 0 82 93':'0 0 102 108';
+  return <svg viewBox={frame} aria-hidden="true">
       <defs>
         <linearGradient id={id+'face'} x2="25%" y2="100%">
           <stop stopColor={w.face}/><stop offset=".35" stopColor="white" stopOpacity={shine}/>
@@ -44,17 +67,17 @@ function Sketch({wheel:w, name}: {wheel:Wheel; name:string}) {
           <stop offset="1" stopColor={w.face}/>
         </linearGradient>
         <pattern id={id+'tread'} patternUnits="userSpaceOnUse" width="64" height="14">
-          <rect width="64" height="14" fill="#3a4046"/>
+          <rect width="64" height="14" fill="#69717c"/>
           <path d={grooves[tread]} stroke="#090e16" strokeWidth={tread==='mud'?5:2.5} fill="none"/>
         </pattern>
       </defs>
-      <g transform="translate(51 54)">
+      {detail!=='tread' && <g transform="translate(51 54)">
         <circle r="49" fill="#16191f" stroke="#404957"/>
         <circle r="43" fill="none" stroke={side} strokeWidth={w.wall==='white'?6:2}/>
         <g transform={'scale('+({stock:.92,brz:1,ae86:.96,cx30:.86}[w.tire])+')'}>
-          <circle r="35" fill={w.rim==='steel'?w.face:'#10141e'} stroke={w.lip} strokeWidth="4"/>
+          <circle r="35" fill={w.rim==='steel'?w.face:backdrop} stroke={w.lip} strokeWidth="4"/>
           {Array.from({length:n},(_,i)=><g key={i} transform={'rotate('+(360*i/n)+')'}>
-            {w.rim==='steel'?<circle cy="-25" r="5" fill="#12151a"/>:
+            {w.rim==='steel'?<circle cy="-25" r="5" fill={backdrop}/>:
               <path d={spokes[w.rim]} fill={slotted?'none':w.face} stroke={slotted?w.face:'none'} strokeWidth={w.rim==='mesh'?1.6:3}/>}
           </g>)}
           <circle r="32" fill={'url(#'+id+'face)'} opacity={shine*.55}/>
@@ -62,90 +85,15 @@ function Sketch({wheel:w, name}: {wheel:Wheel; name:string}) {
           {Array.from({length:5},(_,i)=><circle key={i} cy="-7" r="1.8" transform={'rotate('+i*72+')'} fill={w.hardware}/>)}
           <circle r="4" fill={w.hardware}/>
         </g>
-      </g>
-      <g transform={'translate('+(140-tire/2)+' 5) scale('+(tire/64)+' 1)'}>
+      </g>}
+      {(detail==='tire' || detail==='tread') && <g transform={'translate('+(140-tire/2)+' 5) scale('+(tire/64)+' 1)'}>
         <rect width="64" height="85" rx="7" fill={'url(#'+id+'tread)'} stroke="#14161c"/>
-      </g>
-      <rect x={140-rim/2} y="95" width={rim} height="6" fill={w.face} stroke={w.lip}/>
-    </svg>
-    <small>Rim {w.rimWidth}% · tire {w.tireWidth}%</small>
-  </div>;
+      </g>}
+      {detail==='tire' && <rect x={140-rim/2} y="95" width={rim} height="6" fill={w.face} stroke={w.lip}/>}
+    </svg>;
 }
 
-const fields = {rim:RIMS, tire:TIRES, tread:TREADS, finish:FINISHES, wall:WALLS};
-const labels = {rim:'Rim design', tire:'Tire', tread:'Tread', finish:'Finish', wall:'Sidewall'};
-export function WheelStudioPanel({vehicle,installed,edit}: {vehicle:string;installed?:Setup|null;edit:(patch:{wheels:Setup|null})=>void}) {
-  const [setup, setSetup] = useState(() => installed ?? initialWheels(vehicle));
-  const [target, setTarget] = useState<Target>('both');
-  const [tint, setTint] = useState(false);
-  const channels = colorChannels(vehicle);
-  const fits = canFitWheels(vehicle);
-  const [fitted,setFitted] = useState(false);
-  const bound = useGarageRimPreview(s => s.bound === vehicle);
-  useLayoutEffect(() => {
-    if (!fitted && (!channels || !tint)) return;
-    const preview = {id:vehicle, setup, fitted};
-    useGarageRimPreview.setState({preview});
-    return () => {
-      if (useGarageRimPreview.getState().preview === preview) useGarageRimPreview.setState({preview:null});
-    };
-  }, [channels, tint, vehicle, setup, fitted]);
-
-  if (!wheelStudyAvailable(vehicle)) return null;
-  const w = setup[target==='rear'?'rear':'front'];
-  const set = (change: Partial<Wheel>) => setSetup(old => editWheels(old, target, change));
-  const [minWidth,maxWidth]=wheelWidthRange(vehicle);
-  const mixed = target==='both' && (Object.keys(w) as (keyof Wheel)[]).some(k => setup.front[k]!==setup.rear[k]);
-  return <CollapsibleMenuPanel className="vehicle-studio-card vehicle-paint-group"
-    title="Wheels & tires" summary={installed?'Equipped':fits?'Custom set':'Sketch only'} defaultCollapsed>
-    <div style={{display:'flex', flexWrap:'wrap', gap:8}}>
-      <Sketch name="Front" wheel={setup.front}/><Sketch name="Rear" wheel={setup.rear}/>
-    </div>
-    <small>{fits?'Custom designs use the original hubs. Widths are visual only. Grip stays unchanged.':'Sketch only. This vehicle has no verified tire fit yet.'}</small>
-    {fits && <>
-      <button type="button" className="menu-control" data-controller-row aria-pressed={fitted}
-        onClick={()=>{setTint(false);setFitted(!fitted);}}>{fitted?'End wheel preview':'Preview wheels on car'}</button>
-      <button type="button" className="menu-control" data-controller-row
-        onClick={()=>{setFitted(false);setTint(false);edit({wheels:setup});}}>Equip wheels</button>
-      {installed && <button type="button" className="menu-control" data-controller-row
-        onClick={()=>{setFitted(false);setTint(false);edit({wheels:null});setSetup(initialWheels(vehicle));}}>Remove custom wheels</button>}
-    </>}
-    <label data-controller-row>Apply changes to
-      <select value={target} onChange={e=>setTarget(e.target.value as Target)}>
-        <option value="both">Both axles</option><option value="front">Front only</option><option value="rear">Rear only</option>
-      </select>
-    </label>
-    {mixed && <small>Controls show the front. Each edit changes only that field on both axles.</small>}
-    {(Object.keys(fields) as (keyof typeof fields)[]).map(key=>
-      <label key={key} data-controller-row>{labels[key]}
-        <select value={w[key]} onChange={e=>set({[key]:e.target.value})}>
-          {Object.entries(fields[key]).map(([id,title])=><option key={id} value={id}>{title}</option>)}
-        </select>
-      </label>)}
-    {(['face','lip','hardware'] as const).map(key=>
-      <label key={key} data-controller-row>{key==='face'?'Rim face':key==='lip'?'Lip / barrel':'Hardware'}
-        <input type="color" value={w[key]} onChange={e=>set({[key]:e.target.value})}/>
-      </label>)}
-    {(['rimWidth','tireWidth'] as const).map(key=>
-      <label key={key} data-controller-row>{key==='rimWidth'?'Rim width':'Tire width'} <output>{w[key]}%</output>
-        <select aria-label={key==='rimWidth'?'Rim width':'Tire width'} value={w[key]} onChange={e=>set({[key]:Number(e.target.value)})}>
-          {Array.from({length:11},(_,i)=>75+5*i).map(v=><option key={v} value={v}
-            disabled={v<minWidth || v>(key==='tireWidth'?tireWidthLimit(vehicle,target):maxWidth)}>{v}%</option>)}
-        </select>
-      </label>)}
-    {maxWidth<125 && <small>Body clearance limits both widths to {minWidth}–{maxWidth}%.</small>}
-    {vehicle==="sierra" && tireWidthLimit(vehicle,target)<125 && <small>Sierra rear tires clear the trim up to 120%. Select Front only for 125%.</small>}
-    {channels && <button type="button" className="menu-control" data-controller-row aria-pressed={tint}
-      onClick={()=>{setFitted(false);setTint(v=>!v);}}>{tint?'Restore model colors':'Try colors on model'}</button>}
-    <small aria-live="polite">{fitted?'Preview active. Equip to save.':!tint?'Only equipped wheels carry over to driving.':
-      bound?channels+' on the original model. Other details stay in the sketch.':'No complete wheel map active. Showing sketch only.'}</small>
-    <button type="button" className="menu-control" data-controller-row onClick={()=>{
-      setSetup(initialWheels(vehicle));setFitted(false);setTint(false);setTarget('both');
-    }}>Reset both axles</button>
-  </CollapsibleMenuPanel>;
-}
-
-export function WrapStudioPanel({vehicle}:{vehicle:string}) {
+export function StripePreview({vehicle}:{vehicle:string}) {
   const [style, setStyle] = useState(0);
   const [ink, setInk] = useState('#ee5a16');
   const [accent, setAccent] = useState('#121a36');
@@ -158,17 +106,30 @@ export function WrapStudioPanel({vehicle}:{vehicle:string}) {
       if (useGarageRimPreview.getState().wrap === wrap) useGarageRimPreview.setState({wrap:null});
     };
   }, [vehicle,style,ink,accent]);
-  if (!wheelStudyAvailable(vehicle)) return null;
-  return <CollapsibleMenuPanel className="vehicle-studio-card vehicle-paint-group"
-    title="Stripes & wraps" summary="Garage preview" defaultCollapsed>
-    <label data-controller-row>Pattern
-      <select aria-label="Wrap pattern" value={style} onChange={e=>setStyle(Number(e.target.value))}>
-        {STRIPES.map((title,i)=><option key={title} value={i}>{title}</option>)}
-      </select>
-    </label>
+  const samples = [
+    "none",
+    `linear-gradient(90deg,transparent 21%,${ink} 21% 44%,transparent 44% 56%,${ink} 56% 79%,transparent 79%)`,
+    `linear-gradient(90deg,transparent 25%,${accent} 25% 30%,${ink} 30% 70%,${accent} 70% 75%,transparent 75%)`,
+    `linear-gradient(90deg,transparent 16%,${ink} 16% 33%,transparent 33% 37%,${accent} 37% 43%,transparent 43%)`,
+    `linear-gradient(transparent 70%,${accent} 70% 76%,${ink} 76%)`,
+    `linear-gradient(transparent 38%,${ink} 38% 46%,transparent 46% 54%,${accent} 54% 62%,transparent 62%)`,
+    `linear-gradient(130deg,transparent 35%,${ink} 35% 58%,${accent} 58% 65%,transparent 65%)`,
+    `linear-gradient(165deg,transparent 30%,${ink} 30% 43%,white 43% 56%,${accent} 56% 69%,transparent 69%)`,
+    `linear-gradient(transparent 44%,${accent} 44% 52%,${ink} 52%)`,
+    `conic-gradient(${ink} 25%,${accent} 0 50%,${ink} 0 75%,${accent} 0)`,
+    `linear-gradient(110deg,transparent 20%,${ink} 20% 30%,transparent 30% 38%,${ink} 38% 48%,transparent 48%)`,
+    `linear-gradient(168deg,transparent 42%,${ink} 42% 59%,${accent} 59% 65%,transparent 65%)`,
+    `linear-gradient(${ink},${accent})`,
+  ];
+  return <div className="stripe-preview">
+    <div className="stripe-patterns" role="group" aria-label="Stripe pattern" data-controller-row data-controller-columns="auto">
+      {STRIPES.map((title,i)=><GameButton key={title} variant="custom" data-stripe={i}
+        aria-pressed={style===i} onPress={()=>setStyle(i)}>
+        <i aria-hidden="true" style={{backgroundImage:samples[i]}}/>{title}
+      </GameButton>)}
+    </div>
     <label data-controller-row>Primary ink<input type="color" value={ink} onChange={e=>setInk(e.target.value)}/></label>
     <label data-controller-row>Accent ink<input type="color" value={accent} onChange={e=>setAccent(e.target.value)}/></label>
-    <small aria-live="polite">{style&&!bound?'Waiting for a compatible painted body.':'Temporarily replaces the side wrap. Exit to restore it.'}</small>
-    <button type="button" className="menu-control" data-controller-row onClick={()=>setStyle(0)}>Clear stripe preview</button>
-  </CollapsibleMenuPanel>;
+    <p aria-live="polite">{style&&!bound?'Waiting for a compatible painted body.':'Garage preview only. Back restores your original wrap.'}</p>
+  </div>;
 }

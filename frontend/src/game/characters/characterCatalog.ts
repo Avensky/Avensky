@@ -1,3 +1,4 @@
+import type { BrowAdjustments } from "./browShape";
 import { getRookLayer, rookLayerAvailable, type RookWardrobe } from "./rookWardrobe";
 import { validRookWardrobe } from "./rookWardrobeValidation";
 import type { HairPalette } from "./fittedWardrobe/hairColors";
@@ -19,10 +20,11 @@ import { eyePigmentColor } from "./eyeAppearance";
 export const CHARACTERS = catalog.filter(item => item.id !== "niko-park");
 export const CHARACTER_APPEARANCE_OPTIONS = appearanceOptions;
 export type CharacterStyleField = keyof typeof appearanceOptions;
-type OptionalAppearanceField = "eye_shape" | "eye_effect" | "brow_style" | "eye_type" | "eye_color" | "brow_color" | "glasses" | "tattoo" | "makeup" | "eyeshadow" | "eyeliner" | "face_shape";
+type OptionalAppearanceField = "eye_shape" | "eye_effect" | "brow_style" | "eye_type" | "eye_color" | "brow_color" | "glasses" | "tattoo" | "makeup" | "eyeshadow" | "eyeliner" | "blush" | "face_shape";
 export type CharacterAppearance = Record<Exclude<CharacterStyleField, OptionalAppearanceField>, string>
   & Partial<Record<OptionalAppearanceField, string>> & {
     hair_palette?: HairPalette; hair_groom?: HairGroom; accent?: string; item_colors?: Record<string, PieceColors>; personality?: CharacterPersonality; animation_fit?: AnimationFit;
+    brow_adjustments?: BrowAdjustments;
     bra_style?: "push-up";
     briefs_style?: BriefsStyle;
   };
@@ -227,6 +229,7 @@ export function characterLook(choice: CharacterChoice | null | undefined) {
     brow: color("brow_color"),
     // Native Rook starts bare; saved legacy Rose is interpreted by its face shader.
     lipstick: appearanceOptions.makeup.find(option => option.id === appearance.makeup)?.color,
+    blush: appearanceOptions.blush.find(option => option.id === appearance.blush)?.color,
     eyeshadow: appearanceOptions.eyeshadow.find(option => option.id === appearance.eyeshadow)?.color,
   };
 }

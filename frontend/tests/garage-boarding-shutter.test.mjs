@@ -52,6 +52,10 @@ test("the walk opens the planned shutter, cancellation closes it, and the car fo
     gl: { render() {}, setSize() {}, setPixelRatio() {}, getPixelRatio: () => 1 } });
   const { scene: driver } = await new GLTFLoader().parseAsync(await readFile("tests/fixtures/villager-male-rig.json", "utf8"), "");
   const actor = new THREE.Group(), rig = new THREE.Group();
+  const { roomWalker } = await load("garageWalkInput.ts");
+  const walker = roomWalker("account/driver");
+  const start = new THREE.Vector3(walker.x, 0, walker.z);
+  actor.position.copy(start);
   actor.name = "roster-character-pivot"; rig.name = "garage-driver"; actor.add(rig); rig.add(driver);
   actor.userData.actorAsset = { rigId: "driver", available: true };
   let now = 0, store;
@@ -78,7 +82,7 @@ test("the walk opens the planned shutter, cancellation closes it, and the car fo
   const openings = () => GARAGE_BAY_DOORS.map((_, i) => garageBayOpening(i));
   const begin = () => act(async () => { void parking.getState().startDeparture("brz", () => true); });
   await t.test("the deck, driver and open bay share the rear view on a phone and a wide screen", () => {
-    const door = GARAGE_BAY_DOORS[0];
+    const door = GARAGE_BAY_DOORS[1];
     for (const [width, height] of [[1920,1080], [390,844], [600,600]]) {
       for (const model of ["brz", "ae86"]) {
         const camera = new THREE.PerspectiveCamera(55, width/height, .05, 150);
@@ -90,8 +94,8 @@ test("the walk opens the planned shutter, cancellation closes it, and the car fo
           assert(Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) < 1, `${model} ${width}px at ${x},${y},${z}`);
         };
         for (const side of [-1,1]) {
-          visible(side * .25, 1.85, 0);
-          visible(side * .25, 0, 0);
+          visible(start.x + side * .25, 1.85, start.z);
+          visible(start.x + side * .25, 0, start.z);
           visible(pose.x + side * 1.3, 0, pose.z - .44);
           visible(door.position[0] + side * door.width/2, door.height, door.position[2]);
         }
@@ -105,13 +109,13 @@ test("the walk opens the planned shutter, cancellation closes it, and the car fo
   assert.equal(new Set(parkedTires.map(([x,z]) => Math.sign(x) + "/" + Math.sign(z))).size, 4,
     "the waiting car holds pressure at all four corners");
   await begin(); await advance(.8);
-  assert(actor.position.x < -.7, "the standing character is walking");
+  assert(actor.position.distanceTo(start) > .7 && actor.position.distanceTo(deckOrigin) < start.distanceTo(deckOrigin), "the standing character is walking toward the deck");
   assert(lit().length > parkedTires.length, "the walking rig lights a cell in addition to the tires");
   assert.equal(launch.value, 0, "footsteps cannot trigger launch");
   assert.equal(charge.value, 0, "walking alone does not start the turbine");
   assert.equal(bladeAngle.value, 0);
-  assert(garageBayOpening(0) > .15 && garageBayOpening(0) < 1);
-  assert.deepEqual(openings().slice(1), [0, 0]);
+  assert(garageBayOpening(1) > .15 && garageBayOpening(1) < 1);
+  assert.deepEqual(openings().filter((_, i) => i !== 1), [0, 0]);
   assert.deepEqual(pose, initialGaragePose());
   await advance(2);
   assert(charge.value > 0 && charge.value < 1 && bladeAngle.value > 0);
@@ -119,10 +123,10 @@ test("the walk opens the planned shutter, cancellation closes it, and the car fo
   assert.deepEqual(openings(), [0, 0, 0]);
   assert.deepEqual(activeCells(), parkedTires, "only the parked tires stay lit after cancellation");
   assert.equal(charge.value, 0, "canceling boarding winds back down");
-  assert.equal(actor.position.length(), 0);
+  assert.ok(actor.position.equals(start));
   await begin(); await advance(3);
   assert.equal(parking.getState().departurePhase, "boarding");
-  assert.deepEqual(openings(), [1, 0, 0]);
+  assert.deepEqual(openings(), [0, 1, 0]);
   assert.deepEqual(pose, initialGaragePose());
   assert.equal(launch.value, 0, "opening the door cannot trigger launch");
   const spin = bladeAngle.value;
@@ -133,7 +137,7 @@ test("the walk opens the planned shutter, cancellation closes it, and the car fo
   assert.notDeepEqual(activeCells(), parkedTires, "the pressure follows the moving car");
   assert.equal(charge.value, 1);
   assert.notEqual(bladeAngle.value, spin);
-  assert.deepEqual(openings(), [1, 0, 0]);
+  assert.deepEqual(openings(), [0, 1, 0]);
   await advance(6);
   assert.equal(parking.getState().departurePhase, "outside");
   assert(rearClearOfBays(pose, boardingCar));

@@ -178,3 +178,50 @@ test("the roster hands off exactly one exterior through loading, damage, low det
     dom.window.close();
   }
 });
+
+test("a nearby upgraded coupe can reuse an idle rig but cannot displace visible damage", () => {
+  for (const reverse of [false, true]) {
+    const selector = remoteRoadDetail(false, b, id => pose(id === b.id ? 0 : 3));
+    if (reverse) selector.consider(a, "near", 10, 3);
+    selector.consider(b, "near", 2, 0, true);
+    if (!reverse) {
+      assert.equal(selector.selected, b);
+      selector.consider(a, "near", 10, 3);
+    }
+    assert.equal(selector.selected, a);
+  }
+  const skip = () => assert.fail("no pose requested");
+  for (const [low, level, d, car] of [[true, "near", 2, b], [false, "medium", 5, b],
+    [false, "near", 11, b], [false, "near", 1, a]]) {
+    const selector = remoteRoadDetail(low, undefined, skip);
+    selector.consider(car, level, d, 0, true);
+    assert.equal(selector.selected, undefined);
+  }
+});
+
+test("a fitted AE86 uses one nearby detail slot and releases it on reset or damage to another car", () => {
+  const car = { id:"trueno", vehicle_id:"ae86" };
+  const noRead = () => assert.fail("ineligible AE86 must not request a pose");
+  for (const [low, level, distance, fitted] of [[true,"near",2,true], [false,"medium",4,true],
+    [false,"near",11,true], [false,"near",3,false]]) {
+    const selector = remoteRoadDetail(low, undefined, noRead);
+    selector.consider(car, level, distance, 0, fitted);
+    assert.equal(selector.selected, undefined);
+  }
+  const select = (current, distance, fitted) => {
+    const selector = remoteRoadDetail(false, current, () => pose(0));
+    selector.consider(car, "near", distance, 0, fitted);
+    return selector.selected;
+  };
+  assert.equal(select(undefined, 10, true), car);
+  assert.equal(select(car, 14, true), car);
+  assert.equal(select(car, 14.1, true), undefined);
+  assert.equal(select(car, 2, false), undefined);
+  for (const damageFirst of [true, false]) {
+    const selector = remoteRoadDetail(false, car, id => pose(id === a.id ? 3 : 0));
+    if (damageFirst) selector.consider(a, "near", 10, 3);
+    selector.consider(car, "near", 1, 0, true);
+    if (!damageFirst) selector.consider(a, "near", 10, 3);
+    assert.equal(selector.selected, a);
+  }
+});

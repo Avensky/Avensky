@@ -1,3 +1,4 @@
+import { GARAGE_PARKING } from "./garageServiceLayout.ts";
 import type { PerspectiveCamera } from "three";
 
 /** Carry the displayed lens through the two camera controllers, including a manually zoomed exit. */
@@ -17,53 +18,78 @@ export type ShowroomBounds = { radius: number; halfHeight: number; centerY: numb
 // The camera belongs to the bay. Use the same fit during loading, in the
 // reduced preview and after the selected vehicle has finished decoding.
 export const bayFrame: ShowroomBounds = {radius:3.45, halfHeight:1.38, centerY:1.38};
+// The exterior camera can orbit beyond the doors or a rack. Cut away the
+// foreground outside the pad without clipping the rotating vehicle.
+export function inspectionNear(near: number, eyeDistance: number) {
+  return Math.max(near, eyeDistance - 4.6);
+}
+
 export function trialDisplayScale(diameter:number,height:number){
-  return Math.min(1.32, 2*bayFrame.radius/diameter, 2*bayFrame.halfHeight/height);
+  // Keep real-world scale for road vehicles that fit. Oversized holograms
+  // must clear the same furnished disk through a complete rotation.
+  return Math.min(1, 2*GARAGE_PARKING.radius/diameter, 2*bayFrame.halfHeight/height);
 }
 
-/** Fit a turning vehicle's horizontal footprint and projected height inside the open part of the screen. */
-export function showroomZoom(bounds: ShowroomBounds, distance: number, elevation: number, fov: number,
-  frameHeight: number, availableWidth: number, availableHeight: number) {
-  const tan = Math.tan(fov * Math.PI / 360);
-  const rise = Math.abs(Math.sin(elevation)), run = Math.cos(elevation);
-  const depth = Math.max(.1, distance - bounds.radius * run - bounds.halfHeight * rise);
-  const halfHeight = Math.max(.1, bounds.halfHeight * run + bounds.radius * rise);
-  // The horizontal projection of a bounding circle has its extremum at the tangent to the eye.
-  const sphere = Math.max(.1, Math.hypot(bounds.radius, bounds.halfHeight));
-  const horizontal = Math.sqrt(Math.max(.01, distance ** 2 - sphere ** 2)) / sphere;
-  return .90 * tan / frameHeight * Math.min(availableWidth * horizontal, availableHeight * depth / halfHeight);
-}
-
-type Opening = {left:number;top:number;width:number;height:number};
-
-// A longer vehicle name, loading badge or inspection tools must never move
-// the lens. Adopt a new opening only for a resize or explicit catalog swap.
-export function createBayOpening() {
-  let saved: Opening | null = null, w=0, h=0;
-  return (area: Opening | null, width:number, height:number, picking:boolean) => {
-    if (width!==w || height!==h) { saved=null; w=width; h=height; }
-    if (area?.width && area.height && (!saved || (picking &&
-        (Math.abs(area.left-saved.left)>width*.2 || Math.abs(area.top-saved.top)>height*.24)))) {
-      saved={...area};
-    }
-    return saved;
-  };
-}
-
-// One low three-quarter shot for the entire roster. Use the canvas, never the
-// size of a title, a filter drawer or the bounds of an intermediate LOD.
+// One low three-quarter shot independent of model, name, loading state and LOD.
 export const vehicleEye = [5.3, 2.02, 6.8] as const;
 export const vehicleAimHeight = 1.22;
-export function vehicleLens(width:number,height:number) {
-  const focal = Math.min(width * (width>height ? .82 : 1.07), height * (height < 460 ? 1.17 : 1.24));
-  return 360 / Math.PI * Math.atan(height / (2*focal));
+// Keep the normal exterior orbit below the roof lights, even on a long drag.
+export const vehicleEyeCeiling = 4.25;
+
+type Opening = { left: number; top: number; width: number; height: number };
+type VehicleView = "customizer" | "catalog" | "inspect" | "studio" | "hidden";
+
+/** Match the 28vw side catalog, the portrait rail or the actual editor opening.
+ * The editor's zoom rail and bottom camera controls overlap its measured box. */
+export function vehicleOpening(width: number, height: number, view: VehicleView,
+  catalogLeft: boolean, editor: Opening | null) {
+  if (view === "hidden") return { left: 0, top: 0, width, height };
+  // A panel can still be measuring or sliding offscreen during a tab switch.
+  // Never fit the entire platform into a collapsed or stale rectangle.
+  if (view === "studio" && editor && editor.left >= -1 && editor.top >= -1 &&
+      editor.left + editor.width <= width + 1 && editor.top + editor.height <= height + 1 &&
+      editor.width - 44 >= width * .18 && editor.height - 50 >= height * .18) {
+    return { left: editor.left, top: editor.top, width: editor.width - 44, height: editor.height - 50 };
+  }
+  const portrait = width <= height;
+  const compact = height < 460;
+  if (view === "inspect") {
+    const w = width * (portrait ? .98 : .94);
+    const h = height * (compact ? .76 : .87);
+    return { left: (width - w) / 2, top: height * (portrait ? .49 : .46) - h / 2, width: w, height: h };
+  }
+  // Keep the car above the bottom controls and the 42% / 46% portrait tray.
+  if (portrait) {
+    return { left: width * .01, top: height * .105, width: width * .98, height: height * .38 };
+  }
+  const h = height * (compact ? .71 : .80);
+  const top = height * .44 - h / 2;
+  if (view === "customizer") {
+    const rail = Math.min(440, Math.max(228, width * .28));
+    const inset = Math.min(18, Math.max(6, height * .015));
+    return { left: inset, top, width: Math.max(1, width - rail - 3 * inset), height: h };
+  }
+  const narrow = width / height < 1.52;
+  const w = width * (narrow ? .71 : .667);
+  const shift = narrow ? .15 : .16;
+  const x = width * (.5 + (catalogLeft ? shift : -shift));
+  return { left: x - w / 2, top, width: w, height: h };
 }
-// Match the 28vw catalog. The perspective projects the long nose farther
-// right than the rear, so leave additional clearance on the mirrored side.
-export function vehiclePanelShift(width:number,height:number,left:boolean) {
-  return width>height ? width*(left?-.12:height>=460 && width/height>1.52 ? .176 : .15) : 0;
-}
-export function vehicleFocusY(width:number,height:number,inspecting=false) {
-  if(width<=height && !inspecting)return height*.295;
-  return height * (width < height ? .43 : .445);
+
+/** Fit the bay's turning cylinder at the chosen viewing angle.
+ * The horizontal extreme is the tangent to a circular end. Vertical extremes
+ * are at the four corners of the cylinder's section through the eye. */
+export function showroomZoom(bounds: ShowroomBounds, distance: number, elevation: number, fov: number,
+  frameHeight: number, availableWidth: number, availableHeight: number, aimOffset = 0) {
+  const rise = Math.sin(elevation), run = Math.cos(elevation);
+  const radius = bounds.radius;
+  const low = -bounds.halfHeight - aimOffset;
+  const high = bounds.halfHeight - aimOffset;
+  const depth = distance - Math.max(low * rise, high * rise);
+  const horizontal = Math.sqrt(Math.max(.01, depth ** 2 - (radius * run) ** 2)) / radius;
+  const project = (y: number, z: number) =>
+    Math.abs(y * run - z * rise) / Math.max(.1, distance - y * rise - z * run);
+  const vertical = Math.max(project(low, radius), project(low, -radius), project(high, radius), project(high, -radius));
+  return .97 * Math.tan(fov * Math.PI / 360) / frameHeight *
+    Math.min(availableWidth * horizontal, availableHeight / vertical);
 }

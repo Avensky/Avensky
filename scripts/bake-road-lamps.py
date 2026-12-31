@@ -117,7 +117,9 @@ def sections(model,node,material,tri):
         elif 'lightg_material' in m and abs(x)<.05 and y>1.0 and z< -1.0 and dx>.20:yield STOP,tri
         elif 'lightg_material' in m and abs(x)<.16 and z< -1.8 and dy<.01:yield PLATE,tri
     elif model=='skyline34':
-        if 'red_glass' in m and z< -1.5:yield TAIL,tri
+        # Four red rings only. The center stop and low reflector share
+        # this slot, but neither should come on with the running lights.
+        if 'red_glass' in m and z< -1.5 and y>0 and abs(x)>.35:yield TAIL,tri
         elif 'ambar' in m and z< -1.5:yield side,tri
         elif 'ambar' in m and z>1.7:yield FOG,tri
         elif 'lighta_material1.001' in m and z>1.7:yield (side if abs(x)>.69 else HEAD),tri
@@ -133,8 +135,11 @@ def sections(model,node,material,tri):
     elif model=='interceptor':
         if m=='red_glass' and z< -1.8:yield TAIL,tri
         elif m=='orange_glass' and z< -1.8:yield side,tri
-        elif m=='light_glass' and z>1.65:
-            yield (HEAD if y>-.18 else FOG if y<-.27 else side),tri
+        # The recessed pair at Z=1.91 is behind the opaque police bumper.
+        # On the exposed covers the 61 mm inner projector ends at |X|=.615,
+        # exactly on the amber seam. The lower red/blue units are strobes.
+        elif m=='light_glass' and z>2 and y>-.27:
+            yield from split(HEAD,side,.36)
     elif model=='enforcer':
         if m=='glass_light' and z>1.5 and dx<.16:yield (HEAD if y>-.13 else FOG if y<-.23 else side),tri
         elif m=='glass_light' and z< -1.8 and .1<y<.3:yield (TAIL if abs(x)<.62 else side),tri
@@ -178,7 +183,7 @@ def simplifier(path):
     return fn
 
 def encode(model,simplify):
-    doc,buf=lod.read_source(ASSETS/(('supra_2020' if model=='supra' else model)+'.glb'))
+    doc,buf=lod.read_source(ASSETS/lod.relative_asset(lod.CATALOG[model]['model']))
     byrole=defaultdict(list);floor=999.;bumper=[];atlas=None;uv_by_position={}
     for name,mesh,t in lod.walk(doc):
         for p in mesh['primitives']:
@@ -217,6 +222,11 @@ def encode(model,simplify):
                 if not hit.any():break
                 points.append([x,y,(a[:,2]+one*u[:,2]+two*v[:,2])[hit].max()+.004])
             if len(points)==4:byrole[FOG].append(np.array(points)[[[0,1,2],[0,2,3]]])
+    if model == "timecar":
+        # This export has one of the two low front turn covers.
+        left = [t for t in byrole[LEFT] if t[:,:,2].min() > 2]
+        if left and not any(t[:,:,2].max() > 0 for t in byrole[RIGHT]):
+            byrole[RIGHT].extend(t[:,::-1] * [-1,1,1] for t in left)
     # Keep source contours and compress the original triangles to millimetres.
     vertices_out=[]; indices=[]; codes=[]; bounds={}
     for k,parts in sorted(byrole.items()):
@@ -251,6 +261,10 @@ def encode(model,simplify):
     def b64(array):return base64.b64encode(array.tobytes()).decode()
     all_xyz=np.concatenate(vertices_out)
     roles=np.array(codes,dtype='u1')
+    for side,amber,red in ((1,LEFT,RED_LEFT),(-1,RIGHT,RED_RIGHT)):
+        flank=all_xyz[:,0]*side>0
+        assert (flank & (roles==amber) & (all_xyz[:,2]>0)).any(), (model,side,"front indicator")
+        assert (flank & ((roles==amber)|(roles==red)) & (all_xyz[:,2]<0)).any(), (model,side,"rear indicator")
     head=all_xyz[(roles==HEAD)|(roles==POPUP)]/1000
     mounts=[((head[head[:,0]*side>0].min(0)+head[head[:,0]*side>0].max(0))/2).round(4).tolist() for side in (1,-1)]
     print(model,round(floor,3),sorted(bounds),len(indices)//3,flush=True)

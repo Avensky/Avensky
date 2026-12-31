@@ -1,5 +1,6 @@
 //! Staging free-drive rooms retain a parked road car and move its driver on foot.
 pub(crate) mod taxi;
+pub(crate) mod travel;
 mod swimming;
 mod climbing;
 mod fall_damage;
@@ -8,6 +9,7 @@ mod ledge_catch;
 mod vaulting;
 mod parkour;
 mod greetings;
+mod benches;
 use crate::physics::{PhysicsWorld, SIMULATION_DT};
 use rapier3d::{control::KinematicCharacterController, prelude::*};
 use rapier3d::na::{Quaternion, UnitQuaternion};
@@ -109,10 +111,15 @@ struct Walker {
     jump: u32,
     transition: Option<VehicleTransition>,
     taxi: Option<taxi::Ride>,
+    bench: Option<&'static str>,
 }
 
 #[derive(Serialize)]
 struct Actor<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    summon: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    delivery: Option<travel::Delivery<'a>>,
     id: &'a str,
     feet: [f32; 3],
     yaw: f32,
@@ -148,10 +155,13 @@ struct Actor<'a> {
     transition: Option<&'a VehicleTransition>,
     #[serde(skip_serializing_if = "Option::is_none")]
     taxi: Option<taxi::PassengerFrame<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bench: Option<&'static str>,
 }
 
 #[derive(Default)]
 pub struct Hub {
+    pub(crate) visit: Option<travel::Stop>,
     walkers: HashMap<String, Walker>,
     greetings: greetings::Greetings,
     sent_empty_frame: bool,
@@ -216,12 +226,12 @@ impl Hub {
     pub fn walking(&self, id: &str) -> bool { self.walkers.contains_key(id) }
     pub(crate) fn standing_still(&self, id: &str) -> bool {
         self.walkers.get(id).is_some_and(|actor| actor.grounded && actor.speed <= 0.4
-            && actor.transition.is_none() && actor.taxi.is_none())
+            && actor.transition.is_none() && actor.taxi.is_none() && actor.bench.is_none())
     }
     pub(crate) fn ready_for_kayak(&self, id: &str) -> bool {
         self.walkers.get(id).is_none_or(|actor| actor.grounded && !actor.swimming &&
             actor.grip.is_none() && actor.vault.is_none() && actor.dead_until.is_none() &&
-            actor.transition.is_none() && actor.taxi.is_none())
+            actor.transition.is_none() && actor.taxi.is_none() && actor.bench.is_none())
     }
     pub fn feet(&self, id: &str) -> Option<[f32; 3]> {
         self.walkers.get(id).map(|actor| [actor.feet.x, actor.feet.y, actor.feet.z])
@@ -233,6 +243,7 @@ impl Hub {
     /// A client's displayed marker, cached position or parked car is not proof.
     pub fn validate_reach(&self, id: &str, target: [f32; 3], physics: &PhysicsWorld, reach: f32) -> Result<(), &'static str> {
         let actor = self.walkers.get(id).ok_or("Step out of your car to interact.")?;
+        if actor.bench.is_some() { return Err("Stand up from the bench first."); }
         if actor.transition.is_some() { return Err("Finish getting in or out of your car first."); }
         if !actor.grounded || actor.swimming || actor.grip.is_some() ||
             actor.vault.is_some() || actor.dead_until.is_some() ||
@@ -273,17 +284,19 @@ impl Hub {
             fall_ticks:0,caught_this_fall:false,catch_grace_until:None,catch_lockout_until:0,
                 health:fall_damage::HUMAN_MAX_HEALTH,
             deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
-            motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
+            motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None, bench: None });
     }
     #[cfg(test)]
     pub(crate) fn set_test_walker_recovery(&mut self, id: &str, feet: [f32; 3]) {
         self.walkers.get_mut(id).unwrap().grounded_at = feet.into();
     }
     pub fn remove(&mut self, id: &str) {
+        if self.visit.as_ref().is_some_and(|stop| stop.driver == id) { self.visit = None; }
         self.greetings.clear_actor(id);
         self.walkers.remove(id);
     }
     pub fn suspend(&mut self, id: &str) {
+        if self.visit.as_ref().is_some_and(|stop| stop.driver == id) { self.visit = None; }
         self.greetings.clear_actor(id);
         if let Some(walker) = self.walkers.get_mut(id) {
             walker.last_input = None;
@@ -294,6 +307,7 @@ impl Hub {
                 walker.vertical=-0.15;
             }
             walker.transition = None;
+            walker.release_bench();
         }
     }
     pub(crate) fn clear_regional_intent(&mut self, id: &str) {
@@ -316,6 +330,7 @@ impl Hub {
                 walker.vertical=-0.15;
             }
             walker.transition = None;
+            walker.release_bench();
             self.walkers.insert(new.into(), walker);
         }
     }
@@ -325,7 +340,7 @@ impl Hub {
             !motion.climb_vertical.is_finite() || !motion.climb_lateral.is_finite() ||
             motion.yaw.is_some_and(|yaw| !yaw.is_finite()) { return; }
         if let Some(actor) = self.walkers.get_mut(id) {
-            if actor.vault.is_some() || actor.transition.is_some() || actor.dead_until.is_some() ||
+            if actor.bench.is_some() || actor.vault.is_some() || actor.transition.is_some() || actor.dead_until.is_some() ||
                 actor.taxi.as_ref().is_some_and(taxi::Ride::riding) { return; }
             motion.x = motion.x.clamp(-1.0, 1.0);
             motion.z = motion.z.clamp(-1.0, 1.0);
@@ -350,6 +365,12 @@ impl Hub {
 
     pub(crate) fn interact_with_readiness(&mut self, id: &str, target: Option<&str>, model: &str, tick: u64,
         physics: &mut PhysicsWorld, mut permitted: impl FnMut([f32; 3], [f32; 3], f32) -> bool) -> Result<(), &'static str> {
+        if let Some(slot) = target.and_then(|t| t.strip_prefix("bench:")) {
+            return self.bench_interaction(id, slot, physics, permitted);
+        }
+        if self.walkers.get(id).is_some_and(|actor| actor.bench.is_some()) {
+            return Err("Stand up from the bench first.");
+        }
         if self.in_taxi(id) { return Err("Finish your taxi ride first."); }
         if physics.is_defeated(id) { return Err("Wait for your car to recover."); }
         let vehicle = physics.vehicles.get(id).ok_or("Spawn your car first.")?;
@@ -397,8 +418,13 @@ impl Hub {
             if actor.transition.is_some() { return Err("Finish getting in or out of your car first."); }
             if target != Some(id) { return Err("Select your parked car."); }
             let nearby = [1.0, -1.0].into_iter().any(|side| {
+                // Tall pickup pivots (especially Rescue 08) are above the
+                // driver's reach check. Reference the door above the sill.
+                let door_y = if !animated && travel::VEHICLES.contains(&model) {
+                    (0.80 - vehicle.config.chassis_half_extents[1]).min(0.)
+                } else { 0. };
                 let door = *body.translation() + body.rotation() * Vector::new(
-                    side * (vehicle.config.chassis_half_extents[0] + 0.12), 0.0, -0.18);
+                    side * (vehicle.config.chassis_half_extents[0] + 0.12), door_y, -0.18);
                 let delta = actor.feet - door;
                 if delta.x.hypot(delta.z) >= 1.65 || delta.y.abs() >= 1.25 { return false; }
                 let origin = actor.feet + Vector::y() * 0.68;
@@ -442,7 +468,7 @@ impl Hub {
                 fall_ticks:0,caught_this_fall:false,catch_grace_until:None,catch_lockout_until:0,
                 health:fall_damage::HUMAN_MAX_HEALTH,
                 deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
-                motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
+                motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None, bench: None });
             if animated { self.walkers.get_mut(id).unwrap().yaw = yaw - side * 0.59; }
         }
         if animated {
@@ -461,6 +487,12 @@ impl Hub {
             actor.motion = Motion::default(); actor.last_input = None; actor.speed = 0.0; actor.vertical = 0.0;
         }
         if let Some(walker) = self.walkers.get_mut(id) { walker.taxi = None; }
+        if vehicle.config.motorcycle {
+            let mass = crate::vehicle_setup::electra_glide::rider_mass(vehicle.config, entering);
+            let body = &mut physics.bodies[vehicle.body];
+            body.set_additional_mass_properties(mass, true);
+            body.recompute_mass_properties_from_colliders(&physics.colliders);
+        }
         park(physics, id);
         Ok(())
     }
@@ -579,7 +611,7 @@ impl Hub {
                     }
                 }
             }
-            if walker.taxi.as_ref().is_some_and(taxi::Ride::riding) { continue; }
+            if walker.bench.is_some() || walker.taxi.as_ref().is_some_and(taxi::Ride::riding) { continue; }
             if let Some(transition) = &walker.transition {
                 if !transition_valid(physics, id, transition) {
                     walker.transition = None;
@@ -1138,6 +1170,10 @@ impl Hub {
 
     pub fn frame(&mut self, world: usize, tick: u64, connected: impl Fn(&str) -> bool) -> Option<String> {
         let actors: Vec<_> = self.walkers.iter().filter(|(id, _)| connected(id)).map(|(id, actor)| Actor {
+            bench: actor.bench,
+            summon: self.visit.as_ref().filter(|v| actor.bench.is_none() && v.driver == id.as_str() && v.started.is_none()
+                && v.nearby(actor.feet.into())).map(|_| true),
+            delivery: self.visit.as_ref().filter(|v| v.driver == id.as_str()).and_then(|v| v.frame(tick)),
             id, feet: [actor.feet.x, actor.feet.y, actor.feet.z], yaw: actor.yaw, speed: actor.speed, grounded: actor.grounded,
             vertical_speed: if actor.grounded || actor.swimming || actor.grip.is_some() ||
                 actor.vault.is_some() || actor.dead_until.is_some() ||
@@ -1225,7 +1261,7 @@ mod tests {
                 fall_ticks:0,caught_this_fall:false,catch_grace_until:None,catch_lockout_until:0,
                 health:fall_damage::HUMAN_MAX_HEALTH,
                 deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
-                motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
+                motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None, bench: None });
         for tick in 0..60 {
             hub.input("avatar", Motion { z: 1.0, ..Motion::default() }, tick);
             hub.step(&physics, tick);

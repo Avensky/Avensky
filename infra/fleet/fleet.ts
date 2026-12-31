@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 const root = resolve(__dirname, '../..');
 export function archiveKeys(
   request = JSON.parse(readFileSync(resolve(root, 'scripts/assets/fleet-publish-request.json'), 'utf8')),
-  catalog = readFileSync(resolve(root, 'frontend/scripts/pending-fleet.json'), 'utf8')
+  catalog = readFileSync(resolve(root, 'scripts/assets/fleet-pack-catalog.json'), 'utf8')
 ): string[] {
   const hash = createHash('sha256').update(catalog.replace(/\r\n/g, '\n')).digest('hex');
   if (request?.publish !== true || request.manifest !== hash ||

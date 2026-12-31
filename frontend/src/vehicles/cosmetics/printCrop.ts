@@ -34,7 +34,7 @@ export function printFrame(id: string, choice?: string) {
 
 // Unit frame shared by door, horizontal deck and vertical tailgate shaders.
 // A soft edge avoids a hard rectangle where the donor's ribbons cross it.
-export function cropShader(name: string) {
+export function cropShader(name: string, sample = "texture2D") {
   return `
   vec4 ${name}(sampler2D art, vec2 p, vec4 frame, float shape) {
     vec2 q = p;
@@ -42,7 +42,7 @@ export function cropShader(name: string) {
     if (shape == 2.0) q.x *= 1.22;
     float d = shape == 4.0 ? (abs(q.x)+abs(q.y))*.84 : length(q);
     vec2 uv = frame.xy + p * frame.z * vec2(1.0,frame.w) * (shape == 1.0 ? .48 : 1.0);
-    vec4 ink = texture2D(art, uv);
+    vec4 ink = ${sample}(art, uv);
     ink.a *= 1.0 - smoothstep(.84, 1.0, d);
     ink.a *= step(0.0,min(uv.x,uv.y))*step(max(uv.x,uv.y),1.0);
     return ink;

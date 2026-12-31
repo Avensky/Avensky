@@ -38,3 +38,11 @@ export function activateWaterReturn(): boolean {
   button.click();
   return true;
 }
+
+// Share the visible HUD action, pending state and moving-bus exit lock.
+export function activateBusAction(action: "pose" | "leave") {
+  const button = document.querySelector<HTMLElement>(`[data-bus-action="${action}"]`);
+  if (!button) return false;
+  if (button.getAttribute("aria-disabled") !== "true") button.click();
+  return true;
+}

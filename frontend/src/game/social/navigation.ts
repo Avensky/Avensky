@@ -29,7 +29,7 @@ export function enterWorld(result: Record<string, unknown>, mode?: "sandbox") {
 /** Admission always targets the server's designated shared hub. The caller can
  * invalidate a pending request if the profile or visible menu is replaced. */
 export async function admitOpenWorld(stillJoining: () => boolean, prepare?: (world: NonNullable<ReturnType<typeof currentOpenWorld>>) => Promise<void>,
-  scopedJoin?: (worldId: number) => Promise<Record<string, unknown>>) {
+  scopedJoin?: (worldId: number) => Promise<Record<string, unknown>>, admissionMs?: number) {
   const player = useSocialStore.getState().view?.profile;
   if (!player) throw Error("Connect your player profile to enter the shared world.");
   const currentView = () => {
@@ -48,7 +48,7 @@ export async function admitOpenWorld(stillJoining: () => boolean, prepare?: (wor
   const admission = (async () => {
     const joined = scopedJoin ? await scopedJoin(world.id) : view.current_world_id === world.id
       ? { world_id: world.id, map: world.map }
-      : await requestSocial("world_join", { world_id: world.id });
+      : await requestSocial("world_join", { world_id: world.id }, admissionMs);
     if (joined.world_id !== world.id || joined.map !== world.map)
       throw Error("The server assigned a different world. Return to the garage and try again.");
   })();

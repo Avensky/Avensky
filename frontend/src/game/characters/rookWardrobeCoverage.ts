@@ -1,7 +1,7 @@
 import { BufferGeometry, Matrix4, SkinnedMesh, Vector3, type Object3D } from "three";
 import { MeshBVH, type HitPointInfo } from "three-mesh-bvh";
 import type { RookWardrobe } from "./rookWardrobe";
-import { getRookLayer } from "./rookWardrobe";
+import { getRookLayer, rookLeatherJacketPair } from "./rookWardrobe";
 
 const cutSurfaces = new WeakMap<Object3D, { tree: MeshBVH; rootToBody: Matrix4 }>();
 
@@ -45,6 +45,7 @@ function upperSkin(key: string, point: Vector3) {
 export function coverRookSkin(root: Object3D, state: RookWardrobe, donors: Map<string, Object3D>) {
   const owned: BufferGeometry[] = [];
   const outer = getRookLayer(state.slots.outer);
+  const collaredLeather = rookLeatherJacketPair(state.slots.top, state.slots.outer);
   const top = getRookLayer(state.slots.top) ?? (outer?.donorOutfit === "rook-leather-jacket" ? outer : undefined);
   const pants = getRookLayer(state.slots.pants), shoes = getRookLayer(state.slots.shoes);
   const cuts = [top, pants, shoes].map(item => item?.source === "original" ? cutSurface(donors.get(item.id)) : undefined);
@@ -82,6 +83,10 @@ export function coverRookSkin(root: Object3D, state: RookWardrobe, donors: Map<s
       // ankle or hand. The bounds are in the native body's metre-scale bind frame.
       const region = coverage ?? (local.y < .18 ? "shoes" : local.y > 1.05 || Math.abs(local.x) > .26 ? "shirt" : "pants");
       const cut = cuts[region === "shirt" ? 0 : region === "pants" ? 1 : 2];
+      // The coat-cut shirt leaves a V at the throat. Cover the chest below
+      // its new neckline, keeping the centre of the neck and hands intact.
+      if (collaredLeather && region === "shirt" && Math.abs(point.x) < .13 && point.z > .022
+        && point.y > 1.36 && point.y < 1.478 + Math.min(.062, Math.abs(point.x) * 1.5)) continue;
       let visible = !coverage;
       if (cut) visible = Boolean(cut.tree.closestPointToPoint(point.applyMatrix4(cut.rootToBody), hit, 0, .00005)) && hit.distance < .00005;
       else if (coverage === "pants") visible = !pants;

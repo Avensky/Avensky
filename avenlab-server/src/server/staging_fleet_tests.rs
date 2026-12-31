@@ -27,6 +27,46 @@ fn launch(room: &mut WorldRuntime, id: &str) -> rapier3d::prelude::RigidBodyHand
 }
 
 #[test]
+fn marina_work_equipment_checks_driver_park_support_and_input_age() {
+    let (mut room, sender) = marina();
+    let body = launch(&mut room, "stage-medium-truck");
+    let pose = |room: &WorldRuntime| room.game.entities["pilot"].work.as_ref().unwrap().pose();
+    let mut packet: InputPacket = serde_json::from_value(json!({
+        "type":"input", "seq":1, "dt":0.0167, "throttle":0, "steer":0,
+        "brake":1, "handbrake":0, "vehicleMask":1, "playerMask":64, "cockpit_mask":193
+    })).unwrap();
+    // Sit under the service brake without a parking latch.
+    for _ in 0..90 {
+        packet.seq += 1;
+        sender.send_replace(Some(packet.clone()));
+        room.tick(0.);
+    }
+    assert_eq!(pose(&room), 0);
+    packet.parking_brake = Some(1.);
+    packet.seq += 1;
+    sender.send_replace(Some(packet.clone()));
+    room.physics.wheels.get_mut(&body).unwrap()[0].grounded = false;
+    room.tick(0.);
+    assert_eq!(pose(&room), 0);
+    for _ in 0..30 { room.tick(0.); }
+    let held = pose(&room);
+    assert!((1..158).contains(&held));
+    for _ in 0..40 { room.tick(0.); }
+    assert_eq!(pose(&room), held, "stale deploy must freeze");
+    packet.parking_brake = Some(0.);
+    packet.throttle = 1.;
+    packet.brake = 0.;
+    packet.seq += 1;
+    sender.send_replace(Some(packet));
+    room.tick(0.);
+    let car = &room.physics.vehicles["pilot"];
+    assert_eq!((car.throttle, car.brake), (0., 1.));
+    for _ in 0..40 { room.tick(0.); }
+    assert_eq!(pose(&room), 0);
+    assert_eq!(room.physics.vehicles["pilot"].throttle, 0.);
+}
+
+#[test]
 fn marina_accepts_ground_fleet_and_preserves_the_active_body() {
     let (mut room, _input) = marina();
     let body = launch(&mut room, "hornet-quadcopter");
@@ -35,7 +75,11 @@ fn marina_accepts_ground_fleet_and_preserves_the_active_body() {
     let normalized: Vec<Value> =
         serde_json::from_str(include_str!("../assets/normalized-road.json")).unwrap();
     let ground: Vec<_> = ground.iter().chain(normalized.iter()).filter(|row| row["fleetGroup"].is_string()).collect();
-    assert_eq!(ground.len(), 50);
+    assert_eq!(ground.len(), 52);
+    assert!(ground.iter().any(|row| row["id"] == "stage-silverado-ambulance"));
+    for id in ["stage-coast-86-v1", "stage-coast-86-v2"] {
+        assert!(staging_fleet_config(id).is_none(), "{id} must not be a standalone vehicle");
+    }
     for vehicle in ground {
         let id = vehicle["id"].as_str().unwrap();
         assert_eq!(launch(&mut room, id), body, "{id}");

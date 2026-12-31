@@ -1,4 +1,5 @@
 import { Color, Float32BufferAttribute, MathUtils, SkinnedMesh, Vector2, Vector4, type MeshStandardMaterial, type Object3D, type Texture } from "three";
+import { createBlush, eyelinerStyle, FACE_MAKEUP_GLSL } from "./faceMakeup";
 import type { CharacterLook } from "./characterCatalog";
 import { acquireSharedFaceGeometry } from "./sharedFaceGeometry";
 import { driverFaceTargets, faceMesh, FACE_SHAPES, FACE_LOOKS, VESPER_SOFT_CONTOUR, VESPER_DEFINED_CONTOUR, VILLAGER_EYES } from "./driverFaceRig";
@@ -29,6 +30,7 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
   const browStrength = { value: 0 };
   const shadowPigment = { value: new Color() };
   const shadowStrength = { value: 0 };
+  const blush = createBlush();
   const linerStyle = { value: 0 };
   // Upper-lid boundaries measured on each rig's authored face, in bind-space meters.
   const lidShape = { value: new Vector4(fit.x + .0015, fit.y + (female ? -.0009 : -.0042), .0142, female ? .0054 : .0058) };
@@ -59,13 +61,16 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
       }
     }
     if (material.name === "MAT_SkinFace") {
-      material.customProgramCacheKey = () => "villager-face-makeup-v2";
+      material.customProgramCacheKey = () => female ? "vesper-face-makeup-v3" : "villager-face-makeup-v3";
       material.onBeforeCompile = shader => {
-        Object.assign(shader.uniforms, { shadowPigment, shadowStrength, linerStyle, lidShape, lipPigment, lipStrength, lipShape, lipFront: { value: fit.z - .015 } });
+        Object.assign(shader.uniforms, {
+          ...blush.uniforms, shadowPigment, shadowStrength, linerStyle, lidShape,
+          lipPigment, lipStrength, lipShape, lipFront: { value: fit.z - .015 },
+        });
         shader.vertexShader = "varying vec3 vLipBind;\n" + shader.vertexShader.replace(
           "#include <begin_vertex>", "#include <begin_vertex>\nvLipBind = position;",
         );
-        shader.fragmentShader = `varying vec3 vLipBind;
+        shader.fragmentShader = FACE_MAKEUP_GLSL + `varying vec3 vLipBind;
           uniform vec3 lipPigment, shadowPigment;
           uniform float shadowStrength, linerStyle;
           uniform vec4 lidShape;
@@ -73,6 +78,7 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
           uniform vec4 lipShape;
         ` + shader.fragmentShader.replace("#include <map_fragment>", `
           #include <map_fragment>
+          diffuseColor.rgb = cheekBlush(diffuseColor.rgb, vLipBind, lidShape.xy, lipFront - 0.023);
           if ((shadowStrength > 0.0 || linerStyle > 0.0) && vLipBind.z > lipFront - 0.023) {
             float u = (abs(vLipBind.x) - lidShape.x) / lidShape.z;
             float y = vLipBind.y - lidShape.y;
@@ -85,28 +91,8 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
             float detail = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
             diffuseColor.rgb = mix(diffuseColor.rgb, shadowPigment * (0.48 + sqrt(detail)), shadow * shadowStrength);
             if (linerStyle > 0.0) {
-              float outerLid = smoothstep(-0.85, 0.60, u);
-              float thickness = 0.0011 + 0.0010 * outerLid;
-              // Cat eye starts on the lid, so its silhouette still reads under a fringe.
-              if (linerStyle >= 2.0) thickness += 0.0028 * outerLid;
-              float upper = (1.0 - smoothstep(thickness * 0.45, thickness, abs(lid - thickness * 0.45))) * fade;
-              float wing = 0.0;
-              if (linerStyle >= 2.0) {
-                float t = clamp((u - 0.78) / 0.86, 0.0, 1.0);
-                float outer = smoothstep(0.72, 0.94, u) * (1.0 - smoothstep(1.52, 1.66, u));
-                float sweep = 0.0038 + 0.0044 * t * t;
-                wing = (1.0 - smoothstep(0.0004, 0.0024 - 0.0016 * t, abs(y - sweep))) * outer;
-                if (linerStyle > 2.0) {
-                  // Extend the lower lash into a second flick below the upper wing.
-                  // The exposed lid keeps the two strokes legible beneath the stock fringe.
-                  float lowerLid = -0.0050 * arch + 0.0016 * u;
-                  float lowerFlick = mix(lowerLid, 0.0016 + 0.0024 * t, smoothstep(0.85, 1.04, u));
-                  float stroke = 1.0 - smoothstep(0.00095, 0.0021, abs(y - lowerFlick));
-                  float taper = smoothstep(-0.34, 0.35, u) * (1.0 - smoothstep(1.50, 1.68, u));
-                  wing = max(wing, stroke * taper);
-                }
-              }
-              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.010, 0.006, 0.010), 0.92 * max(upper, wing));
+              float lowerLid = -0.0050 * arch + 0.0016 * u;
+              diffuseColor.rgb = eyeliner(diffuseColor.rgb, linerStyle, u, y, lid, lowerLid, fade, false, ${female});
             }
           }
           if (lipStrength > 0.0 && vLipBind.z > lipFront) {
@@ -241,8 +227,8 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
   const apply = (look: CharacterLook) => {
     shadowStrength.value = look.eyeshadow ? .75 : 0;
     if (look.eyeshadow) shadowPigment.value.set(look.eyeshadow);
-    const liner = look.appearance.eyeliner;
-    linerStyle.value = liner === "graphic" ? 3 : liner === "cat-eye" ? 2 : liner === "classic" ? 1 : 0;
+    blush.select(look.blush);
+    linerStyle.value = eyelinerStyle(look.appearance.eyeliner);
     lipStrength.value = look.lipstick ? .84 : 0;
     if (look.lipstick) lipPigment.value.set(look.lipstick);
     nativeIrisReference.value.set(female || look.appearance.eye_type === "vesper-native" ? "#8a7347" : NATIVE_IRIS_REFERENCE);
@@ -263,6 +249,7 @@ export function addVillagerFaceShapes(root: Object3D, female = true, animate = t
     const material = mesh.material.name;
     const skin = material === "MAT_SkinFace";
     const lash = material === "MAT_LashBrow";
+    const strandUv = lash && mesh.geometry.getAttribute("uv");
     const eye = material === "MAT_Cornea" || material === "MAT_Eyes";
     const details = material === "MAT_Details";
     const alternative = female && skin;
@@ -316,6 +303,8 @@ export function addVillagerFaceShapes(root: Object3D, female = true, animate = t
             * softBand(Math.abs(y - fit.y - .017), .005, .026);
           brow[offset + 1] = .008 * eyebrow * eyeWidth * front;
         }
+        // The outer brow overlaps the lid mask in Y, especially on the male rig.
+        if (strandUv && strandUv.getX(i) >= .8) continue;
         const eyeball = eye || (details && y > fit.y - .018);
         const lid = eyeWidth * softBand(Math.abs(y - fit.y + .003), .012, .024) * front;
         if (eyeball || skin || lash) {

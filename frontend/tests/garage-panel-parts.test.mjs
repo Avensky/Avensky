@@ -127,7 +127,11 @@ for (const model of ["brz", "camaro", "supra-1998"]) {
       const keys = new Set(hits.flatMap(h => h.mirrorVertices ? ["mirrorCapsColor", h.color] : [h.color]));
       const masked = sources.length > 1 || !!hits[0].mirrorVertices || !!hits[0].roof;
       if (masked) assert.match(shader.vertexShader, /gl_VertexID/);
-      if (model === "camaro") assert.match(shader.fragmentShader, /neutral \* paintBand/);
+      if (model === "camaro") {
+        if (keys.has("mirrorCapsColor")) {
+          assert.match(shader.fragmentShader, /if \(avPartColor.r >= 0.0\) \{\s*diffuseColor.rgb = avPartColor;/);
+        } else assert.match(shader.fragmentShader, /neutral \* paintBand/);
+      }
       if (keys.has("spoilerColor")) assert.equal(shader.uniforms.avtrunkDesign.value, 2);
       [...keys].forEach((key, i) => {
         const uniform = shader.uniforms[masked ? "avPart" + i : "avPartColor"];
@@ -137,6 +141,25 @@ for (const model of ["brz", "camaro", "supra-1998"]) {
       });
     }
     assert.deepEqual([...seen].sort(), selected.sort());
+    if (model === "camaro") {
+      const shell = captured.find(item => item.key === "roofColor").mesh;
+      const fender = compile(shell.material);
+      const hood = compile(root.getObjectByName("HOOD_2").material);
+      const trunk = compile(root.getObjectByName("TRUNK_WING").material);
+      assert.match(fender.vertexShader, /avShellLocal/);
+      assert.match(fender.fragmentShader, /avFenderTint/);
+      const tint = fender.uniforms.avFenderTint.value;
+      assert.ok(tint.r < 0);
+      await paint.update({ ...style, hoodArt:"spear", hoodAccent:"#c51226", trunkArt:"factory" });
+      assert.equal(hood.uniforms.avhoodDesign.value, 6);
+      assert.equal(hood.uniforms.avhoodAccent.value.getHexString(), "c51226");
+      assert.equal(trunk.uniforms.avtrunkDesign.value, 0);
+      assert.equal(tint.getHexString(), "c51226");
+      await paint.update({ ...style, hoodArt:"spear", hoodAccent:"#2288ee" });
+      assert.equal(tint.getHexString(), "2288ee");
+      await paint.update({ ...style, hoodArt:"rally", hoodAccent:"#c51226" });
+      assert.ok(tint.r < 0, "legacy rally has no fender decals");
+    }
     await paint.update({ ...style, leftDoorColor: "#bb7799" });
     for (const { mesh, uniform, key, version } of captured) {
       assert.equal(mesh.material.version, version, "changing a swatch needs no program rebuild");

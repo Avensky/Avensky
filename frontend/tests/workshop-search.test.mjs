@@ -37,3 +37,31 @@ test("collection searches keep access, counts and the original selected vehicle"
   assert.deepEqual(ids("Sail & paddle", { access: "trial" }, "sea"), []);
   assert.deepEqual(filterVehicles(entries, "all", "Classics"), []);
 });
+
+test("Favorites use the exact vehicle key across career, fleet trials and previews", () => {
+  const baja = "review-tacoma-baja", model = "review-model-3-standard-source";
+  const sport = "review-model-3-realistic-graphics";
+  const directory = vehicleDirectory([
+    { id: "mechanic", vehicle: "fortuner", name: "Mechanic", role: "support" },
+  ], [
+    { id: baja, label: "Toyota Tacoma · Baja", motion: "ground", fleetGroup: "car" },
+    { id: "review-tacoma-baja-sprint", label: "Baja Sprint", motion: "ground", fleetGroup: "truck" },
+    { id: model, label: "Model 3", motion: "ground", fleetGroup: "car" },
+    { id: sport, label: "Model 3 Sport", motion: "ground", fleetGroup: "car" },
+  ],new Set([baja,model]));
+  const saved = ["fortuner",baja,model,sport,"removed-from-release"];
+  const favorites = (filters,selected=model) => workshopResults(directory,"all",
+    {mode:"Class",group:"",access:"",query:"",anchor:0,favoritesOnly:true,...filters},selected,saved);
+  assert.deepEqual(favorites().results.map(item=>item.id),["mechanic",baja,model]);
+  assert.deepEqual(favorites({},sport).results.map(item=>item.id),["mechanic",baja,sport]);
+  assert.equal(favorites().groups[0].count,3);
+  assert.equal(favorites().accessModes[0].count,3);
+  assert.deepEqual(favorites({query:"Baja"}).results.map(item=>item.id),[baja]);
+  assert.deepEqual(favorites({access:"preview"}).results.map(item=>item.id),[sport]);
+  assert.equal(favorites().accessModes.find(option=>option.value==="trial").count,2);
+  const sprint="review-tacoma-baja-sprint";
+  assert.equal(favorites({favoritesOnly:false}).results.length,3);
+  assert.deepEqual(favorites({favoritesOnly:false, query:"Baja Sprint"}).results.map(item=>item.id),[sprint]);
+  assert.deepEqual(favorites({query:"Baja Sprint"}).results,[]);
+  assert.equal(favorites({},sport).results[2].access,"preview");
+});

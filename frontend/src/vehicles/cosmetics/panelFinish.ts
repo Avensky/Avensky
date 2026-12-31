@@ -1,6 +1,13 @@
+import { mountBodyKit } from "./mountBodyKit.ts";
+import { mountHood } from "./hoodFit.ts";
+import { mountRoadFlaps } from "../tools/wrxRally.ts";
+import { fitsHood, trailFor } from "./hoodOptions.ts";
 import { mountWeave } from "./carbonWeave.ts";
 import { cropIndex, cropShader, printFrame } from "./printCrop.ts";
 import { mountPartPaint } from "./partFinish.ts";
+import { fitSierraCab } from "./sierraCab.ts";
+import { usesSierraCab } from "../tools/sierraFleetCab.ts";
+import { mountCamaroRoof } from "./camaroRoof.ts";
 import { Color, Mesh, MeshStandardMaterial, type Object3D, type Texture } from "three";
 import { garageWrap } from "./garageStyles.ts";
 import { acquireGaragePrint } from "./garageWrap.ts";
@@ -41,7 +48,7 @@ function vertexMask(mask?: PanelMask): string {
   return `(gl_VertexID < ${mask[mid][0]} ? ${vertexMask(mask.slice(0,mid))} : ${vertexMask(mask.slice(mid))})`;
 }
 
-const designIndex: Record<string, number> = {factory:0, heritage:1, rally:2, center:3, stinger:4};
+const designIndex: Record<string, number> = {factory:0, heritage:1, rally:2, center:3, stinger:4, spear:6};
 
 // The Camaro 50 stripe follows the orange outline measured on the factory
 // atlas. Reconstruct it in panel coordinates so it can take another color,
@@ -82,7 +89,19 @@ const artwork = `
       return mix(base,ink.rgb,ink.a * fade);
     }
     float mask;
-    if (design == 1.0) {
+    if (design == 6.0) {
+      // Match the band widths at both windows. Taper toward each outer
+      // edge and round the end of the white slot in panel metres.
+      float run = side > 0.0 ? 1.21 : frame.z;
+      float alongPanel = side > 0.0 ? avPanelPoint.z - .96 : (1.0 - t) * run;
+      float u = clamp(alongPanel / run, 0.0, 1.0);
+      float outer = mix(.245, .208, u);
+      float inner = mix(.063, .045, u);
+      float joinAt = side > 0.0 ? .956 : .68 * run;
+      float slot = length(vec2(avPanelPoint.x, max(alongPanel - joinAt, 0.0))) - inner;
+      float feather = max(.0006, .65 * fwidth(slot));
+      mask = avBand(abs(avPanelPoint.x), outer, aa * frame.y) * smoothstep(-feather, feather, slot);
+    } else if (design == 1.0) {
       float outer = .48, inner = .42;
       if (side > 0.0) {
         outer = .39 + .19 * smoothstep(.075,.22,t) - .125 * smoothstep(.22,.94,t);
@@ -95,6 +114,11 @@ const artwork = `
       base = mix(base,vec3(.0212),avBand(d,.34,aa) * avBand(t-.5,.45,edge));
     } else if (design == 2.0) {
       mask = max(avBand(d-.224,.16,aa), avBand(d-.421,.011,aa));
+      if (AV_CAMARO && side > 0.0 && accent.r > 3.0*max(accent.g,accent.b)) {
+        float mark = t - .16 * (d-.69);
+        float pair = max(avBand(mark-.225,.022,edge), avBand(mark-.302,.022,edge));
+        mask = max(mask, pair*avBand(d-.69,.114,aa));
+      }
     } else {
       float width = design == 3.0 ? .29 : mix(.045,.465,smoothstep(.02,.94,t));
       mask = max(avBand(d,width,aa),avBand(d-width-.042,.012,aa));
@@ -152,6 +176,7 @@ export function mountPanelPaint(root: Object3D, model: string, invalidate?: () =
   const fit = panelFit(model);
   if (!fit) return;
   const layers = {hood:makeLayer("hood",invalidate), trunk:makeLayer("trunk",invalidate)};
+  const wing = model === "camaro" ? {value:new Color("#1f1f1f")} : undefined;
   const release: Array<() => void> = [];
   const present = new Set<Panel>();
   root.traverse(mesh => {
@@ -197,8 +222,16 @@ export function mountPanelPaint(root: Object3D, model: string, invalidate?: () =
         calls += `if (avPanelSide * ${sign} > .5${fragment})
           diffuseColor.rgb = avFinish(${name}Frame, ${sign}, ${name}Color.r < 0.0 ? ${inherit} : ${name}Color, ${name}Accent, ${name}Design, ${name}Image, ${name}Crop, ${name}Shape, ${name}Aspect);\n`;
       }
-      shader.fragmentShader = declarations + artwork.replace("AV_VENTED",String(model === "camaro" || model === "brz")).replaceAll("AV_FRS",String(model === "brz")).replace("AV_VERTICAL_REAR", String(!!fit.rearVertical)) +
+      shader.fragmentShader = declarations + artwork.replace("AV_CAMARO",String(model === "camaro")).replace("AV_VENTED",String(model === "camaro" || model === "brz")).replaceAll("AV_FRS",String(model === "brz")).replace("AV_VERTICAL_REAR", String(!!fit.rearVertical)) +
         shader.fragmentShader.replace("#include <roughnessmap_fragment>", calls + "#include <roughnessmap_fragment>");
+      if (wing && surface.mesh === "TRUNK_WING") {
+        // Restore solid paint after the temporary projected patterns, before
+        // lighting. The raised blade overlaps the deck in every top view.
+        shader.uniforms.avWingColor = wing;
+        shader.fragmentShader = "uniform vec3 avWingColor;\n" + shader.fragmentShader.replace(
+          "#include <normal_fragment_begin>",
+          "if (avPanelSide > -.5) diffuseColor.rgb = avWingColor;\n#include <normal_fragment_begin>");
+      }
     };
     mesh.material = paint;
     panels.forEach(panel => present.add(panel));
@@ -209,9 +242,10 @@ export function mountPanelPaint(root: Object3D, model: string, invalidate?: () =
   });
   return {
     update(appearance?: HeroAppearance) {
-      const style = normalizePanelPaint(appearance);
+      const style = normalizePanelPaint(appearance, model);
       const body = appearance?.body && /^#[\da-f]{6}$/i.test(appearance.body) ? appearance.body :
         model === "camaro" ? "#1f1f1f" : undefined;
+      if (wing && body) wing.value.set(body);
       return Promise.all([...present].map(panel => layers[panel].update(style, body))).then(results => results.every(Boolean));
     },
     dispose() {
@@ -227,15 +261,58 @@ export function mountPanelPaint(root: Object3D, model: string, invalidate?: () =
 export function mountWorkshopPaint(root: Object3D, model: string, invalidate?: () => void) {
   const panels = mountPanelPaint(root, model, invalidate);
   if (!panels) return;
+  const hoods: ReturnType<typeof mountHood>[] = [];
+  const fit = panelFit(model);
+  let singleCab = false, lights = false;
+  let restoreCab: ReturnType<typeof fitSierraCab>;
+  function mountHoods() {
+    if (!fitsHood(model) || !fit?.hood) return;
+    const frame = fit.hood;
+    root.traverse(child => {
+      if (!(child instanceof Mesh)) return;
+      const mask = binding(child,fit)?.hood;
+      if (mask && typeof mask !== "string") hoods.push(mountHood(child,model,frame,mask));
+    });
+  }
+  mountHoods();
+  const kit = mountBodyKit(root,model);
   const parts = mountPartPaint(root, model);
+  const roof = model === "camaro" ? mountCamaroRoof(root) : undefined;
   const weave = mountWeave(root,model);
+  let guards: ReturnType<typeof mountRoadFlaps>;
   return {
+    setLights(on: boolean) { lights = on; for (const hood of hoods) hood.setLights(on); },
     update(appearance?: HeroAppearance) {
+      // The hood captures its base geometry. Remove it before swapping
+      // cabs, then bind it to the new shell so a hood reset keeps the cab.
+      const nextCab = usesSierraCab(model, appearance?.roofStyle);
+      if (singleCab !== nextCab) {
+        for (const hood of hoods.splice(0)) hood.dispose();
+        restoreCab?.();
+        restoreCab = nextCab ? fitSierraCab(root) : undefined;
+        singleCab = nextCab;
+        mountHoods();
+      }
+      for (const hood of hoods) {
+        hood.update(appearance);
+        hood.setLights(lights);
+      }
+      const flaps = hoods.length > 0 && trailFor(appearance?.trailKit,model) !== "factory" &&
+        !(model === "ae86" && appearance?.ae86_parts?.hood === "mesa");
+      if (flaps) guards ??= mountRoadFlaps(root,model);
+      else if (guards) { guards.dispose(); guards = undefined; }
+      kit?.update(appearance);
       weave.update(appearance);
       parts?.update(appearance);
+      roof?.update(appearance);
       return panels.update(appearance);
     },
     dispose() {
+      guards?.dispose();
+      for (const hood of hoods.splice(0)) hood.dispose();
+      restoreCab?.();
+      kit?.dispose();
+      roof?.dispose();
       weave.dispose();
       parts?.dispose();
       panels.dispose();

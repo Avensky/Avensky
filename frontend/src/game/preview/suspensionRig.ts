@@ -1,6 +1,6 @@
 import {shift,settle,type Tune} from '../../vehicles/tuning/geometry.ts';
 import { Box3, Matrix4, Vector3, type Object3D, type Mesh } from "three";
-import type { Stance } from "../../net/suspensionKits.ts";
+import { compactHydraulics, shortHydraulics, type Stance } from "../../net/suspensionKits.ts";
 
 const corners = ["FL", "FR", "RL", "RR"];
 function relativeTo(root: Object3D, child: Object3D) {
@@ -27,16 +27,17 @@ function centerOf(root: Object3D, wheel: Object3D) {
     : bounds.getCenter(new Vector3());
 }
 
-export function suspensionRig(root: Object3D, liftShared?: (height: number) => void) {
+export function suspensionRig(root: Object3D, liftShared?: (height: number) => void, modelScale = 1) {
   const nodes = new Map<string, Object3D>();
   root.traverse((node) => nodes.set(node.name.toUpperCase(), node));
   const wheels = corners.map((c) => nodes.get("WHEEL_" + c) ?? nodes.get(c + "_WHEEL"));
   if (wheels.some((w) => !w)) return null;
   const hubs = wheels.map((w) => centerOf(root, w!));
   const span = (a: number, b: number, axis: "x" | "z") => hubs[a][axis] - hubs[b][axis];
-  const track = (span(0, 1, "x") + span(2, 3, "x")) / 2;
+  // +X is driver left. Socket models label the negative-X wheel FL.
+  const track = (Math.abs(span(0, 1, "x")) + Math.abs(span(2, 3, "x"))) / 2;
   const length = (span(0, 2, "z") + span(1, 3, "z")) / 2;
-  if (Math.abs(track) < 0.45 || Math.abs(length) < 0.9) return null;
+  if (track < 0.45 || Math.abs(length) < 0.9) return null;
   const center = hubs.reduce((v, h) => v.add(h), new Vector3()).multiplyScalar(0.25);
   if (root.matrixAutoUpdate) root.updateMatrix();
   const initial = root.matrix.clone(),
@@ -63,7 +64,11 @@ export function suspensionRig(root: Object3D, liftShared?: (height: number) => v
     inverse = new Matrix4(),
     raised = new Matrix4();
   let adjusted=false,lastBump=0,elapsed=4,frequency=1.55,damping=.62;
+  let preload = 0.024, compact = false;
   function fit(model:string,tune:Tune,pulse:number,rate:number) {
+    compact = compactHydraulics(model);
+    if (compact) hopTime = 1;
+    preload = shortHydraulics(model) ? 0.015 : 0.024;
     adjusted=false;
     for(const p of parts){
       const hub=hubs[p.i],d=shift(model,tune,p.front?"front":"rear",hub.x);
@@ -98,7 +103,7 @@ export function suspensionRig(root: Object3D, liftShared?: (height: number) => v
   }
   function set(next: Stance, hop = 0) {
     target = next;
-    if (hop && hop !== lastHop) hopTime = 0;
+    if (!compact && hop && hop !== lastHop) hopTime = 0;
     if (!hop) hopTime = 1;
     lastHop = hop;
     active = true;
@@ -118,9 +123,9 @@ export function suspensionRig(root: Object3D, liftShared?: (height: number) => v
     const flight = Math.max(0, 4.905 * (t - 0.24) * (0.54 - t));
     const pulse =
       t < 0.13
-        ? -0.024 * Math.sin(((t / 0.13) * Math.PI) / 2)
+        ? -preload * Math.sin(((t / 0.13) * Math.PI) / 2)
         : t < 0.24
-          ? -0.024 + (0.184 * (t - 0.13)) / 0.11
+          ? -preload + ((0.16 + preload) * (t - 0.13)) / 0.11
           : t < 0.54
             ? 0.16 + flight
             : t < 0.65
@@ -130,9 +135,11 @@ export function suspensionRig(root: Object3D, liftShared?: (height: number) => v
                 : 0;
     elapsed=reduced?4:Math.min(4,elapsed+dt);
     const motion=elapsed<4?settle(elapsed,frequency,damping)*.001:0;
-    const a = motion + front * 0.001 + (t < 1 ? pulse - front * 0.001 * Math.min(1, t / 0.13, (1 - t) / 0.35) : 0);
-    const b = motion + rear * 0.001;
-    const roll = Math.asin((2 * lean * 0.001) / track);
+    // Stance, preload and flight are physical metres, but hub matrices
+    // live in the original export frame. Convert before solving travel.
+    const a = (motion + front * 0.001 + (t < 1 ? pulse - front * 0.001 * Math.min(1, t / 0.13, (1 - t) / 0.35) : 0)) / modelScale;
+    const b = (motion + rear * 0.001) / modelScale;
+    const roll = Math.asin((2 * lean * 0.001) / (track * modelScale));
     const pitch = -Math.asin((a - b) / length / Math.cos(roll));
     move
       .makeTranslation(center.x, center.y + (a + b) * 0.5, center.z)
@@ -143,7 +150,7 @@ export function suspensionRig(root: Object3D, liftShared?: (height: number) => v
     root.matrix.multiplyMatrices(initial, move);
     root.matrixWorldNeedsUpdate = true;
     inverse.copy(move).invert();
-    raised.copy(inverse).multiply(spin.makeTranslation(0, flight, 0));
+    raised.copy(inverse).multiply(spin.makeTranslation(0, flight / modelScale, 0));
     for (const p of parts) {
       p.node.matrixAutoUpdate = false;
       p.node.matrix

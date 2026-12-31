@@ -22,11 +22,12 @@ function onStage(object: Object3D, root: Object3D) {
   return current === root;
 }
 
-/** The home floor stays put as the car leaves. The workshop variant lives in
- * the inspection turntable, so both the tiles and the foot samples turn. */
-export function GarageTurbineDeck({ radius = 3.1, parked = false }: { radius?: number; parked?: boolean }) {
+/** The physical deck belongs to the room. Only standalone previews mount a
+ * local deck under a rotating subject. Tire contacts transform into its frame. */
+export function GarageTurbineDeck({ radius = GARAGE_PARKING.radius, parked = false, workshop = false }:
+  { radius?: number; parked?: boolean; workshop?: boolean }) {
   const deck = useMemo(() => createGarageTurbine(radius), [radius]);
-  const position = parked ? home : centre;
+  const position = parked || workshop ? home : centre;
   const group = useRef<Group>(null);
   const vehicle = useRef<Object3D>(null);
   const sampleTires = useMemo(() => createTireSampler(), []);
@@ -74,9 +75,10 @@ export function GarageTurbineDeck({ radius = 3.1, parked = false }: { radius?: n
   useFrame(({ scene }, delta) => {
     const root = group.current;
     if (!root) return;
-    const stage = parked ? scene : root.parent ?? scene;
-    if (!vehicle.current || !onStage(vehicle.current, stage)) {
-      vehicle.current = stage.getObjectByName(parked ? "garage-parked-vehicle" : "selection-vehicle-glb") ?? null;
+    const stage = parked || workshop ? scene : root.parent ?? scene;
+    const subject = parked ? "garage-parked-vehicle" : "selection-vehicle-glb";
+    if (vehicle.current?.name !== subject || !onStage(vehicle.current, stage)) {
+      vehicle.current = stage.getObjectByName(subject) ?? null;
     }
     const car = vehicle.current;
     if (car && onStage(car, stage) && car.children[0]?.visible) {

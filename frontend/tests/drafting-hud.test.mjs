@@ -89,6 +89,37 @@ test('the local draft meter follows live packets and clean passes announce exact
     await act(() => send(undefined));
     assert.equal(label(), null);
     assert.deepEqual(awards(), [], 'cancelling a charged pass pays nothing');
+
+    const skills = { slipstream: 25, drift: 0, tenths: 0, pending: 0 };
+    const ready = { ...wake, progress: 1, ready: true, skills };
+    const idle = { ...earned, points: 0, skills };
+    await act(() => send(wake));
+    await act(() => send(ready));
+    assert.deepEqual(awards(), ['SLIPSTREAM +25']);
+    assert.equal(label().querySelector('.drafting-score').textContent, '25 pts');
+    await act(() => send({ ...ready }));
+    assert.deepEqual(awards(), ['SLIPSTREAM +25']);
+    await act(() => send(idle));
+    assert.equal(label(), null);
+    const slide = { ...idle, skills: { ...skills, tenths: 12, pending: 50 } };
+    await act(() => send(slide));
+    assert.equal(meter().getAttribute('aria-label'), 'Drift hold');
+    assert.equal(meter().getAttribute('aria-valuenow'), '60');
+    assert.match(label().textContent, /Recover \+50/);
+    await act(() => send(idle));
+    assert.deepEqual(awards(), ['SLIPSTREAM +25'], 'an aborted slide never pays');
+    await act(() => send(slide));
+    const banked = { ...idle, skills: { ...skills, drift: 50 } };
+    await act(() => send(banked));
+    assert.equal(label(), null);
+    assert.equal(awards().filter(text => text === 'CLEAN DRIFT +50').length, 1);
+    assert(!awards().some(text => text.includes('CLEAN PASS')));
+    await act(() => send({ ...banked, points: 100, ready: true }));
+    assert.equal(label().querySelector('.drafting-score').textContent, '175 pts');
+    assert(awards().includes('CLEAN PASS +100'));
+    await act(() => network.getState().setConnected(false));
+    await act(() => { connect(); send({ ...banked, points: 100 }); });
+    assert.deepEqual(awards(), [], 'rejoining never pays an old driving balance');
   } finally {
     await act(() => root.unmount());
     await vite?.close();

@@ -1,6 +1,10 @@
 # Garage fleet trials
 
-On private staging, open **Garage → Vehicle**. **Trucks** shows the Sierra and six work trucks. Choose a work truck and select **Drive at marina** to launch on supported ground. Sierra uses its existing garage and career options. **Air** offers both AH-64 variants, the Hornet Quadcopter and the Granad BA1000T. Select an aircraft and use **Fly at marina**. The trial keeps the player's saved main vehicle.
+In **Garage → Vehicle**, choose **Road → Toyota Tacoma · Baja** for No. 27. **Customize** opens the available paint and tint controls. **Favorite** saves a shortcut on this device and keeps the main vehicle unchanged. **Drive Out** starts from home. On a standalone review page, select **Open in Garage**, sign in if needed and open **Vehicle** to resume the selection. Review paint stays separate from the signed-in finish.
+
+On private staging, open **Garage → Vehicle → Utility**. Choose an eligible work vehicle and select **Drive Out** for [bus and truck practice](STAGING_OPEN_WORLD.md#palm-avenue-bus-and-truck-practice). **Work pickups** includes the Single Cab, Baja Sprint and Strand Rescue 08. These three require the installed main world. Other trials with a marina launch show **Drive at marina**. Sierra retains its garage and career options under **Road**. **Air** offers both AH-64 variants, the Hornet Quadcopter and the Granad BA1000T. Select an aircraft and use **Fly at marina**. The trial keeps the player’s saved main vehicle.
+
+On a work pickup, open **Customize → Body paint** to change its finish or window tint. Each pickup remembers its own color on this device for the signed-in profile. **Restore factory** returns to the original paint. The Strand Rescue lettering and equipment keep their own colors. Other drivers see the factory finish.
 
 Alternatively, use **Social → Worlds → Harbor Flight & Marina → Enter Marina**. **Pause → Fleet** switches among six work trucks, two drones, two helicopters, three planes, and nine boats and ships. The server checks the requested road spawn, helipad, runway or berth. One player can use the saved test world at a time.
 
@@ -129,3 +133,7 @@ The 37 normalized vehicles appear in Garage → Vehicle → All on staging. Sear
 [Private fleet transfer run 51194948130](https://github.com/Avensky/Avensky/actions/runs/51194948130) verified all 37 individual objects at 14efac936492eada55369c3a07897200d5c7dfc5 before registration. The historical filename pending-fleet.json stays stable for the importer and publisher. Verify replacements in a separate pending manifest before promoting them.
 
 Garage CI runs the clearance sweep, wheel geometry budget, release coverage, surface restoration and headlight comparison. The headlight fixture alternates the baseline order, checks light output, pixel parity and shader counts, and records timings that include GPU readback. Compare timings on like hardware only.
+
+### Checking wheel and body repairs
+
+Use **Customize → Rims** for a close view. On the A91 CF, Granvia, Fortuner and Model 3 Realistic Graphics, check the center caps with the wheel facing the camera. The Palomar R keeps a red caliper under silver spokes. Mission 500 has plain racing slicks and the Granvia uses dark rubber with its original tread relief. Rotate back to **Exterior** on the WRX Spec C to check the graphite body, then try a different paint color. The light pod, ducts and hinges should stay dark. These repairs affect rendered models. Catalog names still identify the vehicles, and the private source assets are unchanged.

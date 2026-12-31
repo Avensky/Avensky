@@ -4,14 +4,14 @@ import {
   Vector3, Vector4, WebGLRenderTarget,
   type BufferGeometry, type Camera, type Object3D, type Scene, type WebGLRenderer,
 } from "three";
-import { withRearSceneView } from "../../world/rearSceneView";
-import { projectCockpitKeepout, type CockpitRect } from "./cockpitProjection";
-import { createSideCameraMask } from "./sideCameraBatches";
-import { createRearCameraBatchMask } from "./rearCameraBatches";
-import { gatePlanarReflectionCapture } from "../../game/preview/garageFloorEffects";
-import { splitVehicleAssembly } from "../../game/preview/splitGarageSteering";
+import { withRearSceneView } from "../../world/rearSceneView.ts";
+import { projectCockpitKeepout, type CockpitRect } from "./cockpitProjection.ts";
+import { createSideCameraMask } from "./sideCameraBatches.ts";
+import { createRearCameraBatchMask } from "./rearCameraBatches.ts";
+import { gatePlanarReflectionCapture } from "../../game/preview/garageFloorEffects.ts";
+import { splitVehicleAssembly } from "../../game/preview/splitGarageSteering.ts";
 import type { RearDriverView } from "../drivers/driverEye";
-import { bindSecondaryVehicleView } from "../drivers/secondaryVehicleViews";
+import { bindSecondaryVehicleView } from "../drivers/secondaryVehicleViews.ts";
 
 /** The installed car already has a mirror face. Preserve its exact outline,
  * curved edge and frame while displaying the live rear camera feed. */

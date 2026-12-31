@@ -8,11 +8,11 @@ import { getVehicleStockPerformance } from "../heroes/vehiclePerformance.ts";
 import { garageSpec, subscribeGarageSpecs } from "../../net/garageSpecs.ts";
 
 export function readings(model: string, tune = currentTune(model)) {
-  const { road } = suspensionView(model);
+  const { road, roadMM } = suspensionView(model);
   const stock = getVehicleStockPerformance(model);
   return evaluate(model, tune, {
     ...stock,
-    roadMM: road.height * 10,
+    roadMM,
     spring: road.spring,
     front: garageSpec(model)?.front,
   });
@@ -30,9 +30,9 @@ export function connectWorkshop(
   let lastPulse = pulseFor(model),
     sequence = 0;
   const refresh = () => {
-    const { stance, hop } = suspensionView(model);
+    const { stance, hop, road } = suspensionView(model);
     const t = currentTune(model);
-    const freq = 1.55 * Math.sqrt((t.spring / 100) * (1 + suspensionView(model).road.spring / 10));
+    const freq = 1.55 * Math.sqrt((t.spring / 100) * (1 + road.spring / 10));
     const pulse = pulseFor(model);
     if (pulse !== lastPulse && pulse) sequence++;
     lastPulse = pulse;

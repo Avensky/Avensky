@@ -13,3 +13,86 @@
   cursor: ns-resize;
   pointer-events: auto;
 }
+
+/* Reserve the same edge while the reference photo gives way to the live car.
+   The camera measures .vehicle-stage inside this padding. */
+[data-vehicle-picker] > .hero-picker-preview {
+  --picker-rail-right: 52px;
+  --picker-rail-left: 0px;
+  padding-inline: var(--picker-rail-left) var(--picker-rail-right);
+}
+[data-vehicle-picker] .hero-preview-zoom {
+  inset: 0 0 auto auto;
+  flex-direction: column;
+  align-items: center;
+  width: 44px;
+  pointer-events: auto;
+}
+@media (orientation: landscape) {
+  [data-vehicle-picker][data-catalog-first] > .hero-picker-preview {
+    --picker-rail-left: 52px;
+    --picker-rail-right: 0px;
+  }
+  [data-vehicle-picker][data-catalog-first] .hero-preview-zoom { inset: 0 auto auto 0; }
+}
+[data-vehicle-picker] .hero-preview-zoom--vertical { height: min(100%, 376px); }
+/* At 320px high, five controls fit with a continuous track and no gutters. */
+@media (max-height: 350px) {
+  [data-vehicle-picker] .hero-preview-zoom--vertical { gap: 0; }
+}
+[data-vehicle-picker] .hero-preview-zoom button.menu-control {
+  display: grid;
+  place-items: center;
+  flex: 0 1 44px;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  font: 700 20px/1 system-ui;
+  background: var(--catalog-face);
+  border: 1px solid var(--app-line);
+  touch-action: manipulation;
+}
+[data-vehicle-picker] .hero-preview-zoom button.preview-zoom-reset {
+  font: 700 12px/1 system-ui;
+  font-variant-numeric: tabular-nums;
+}
+[data-vehicle-picker] .hero-preview-zoom .preview-zoom-slider {
+  flex: 1 0 44px;
+  min-height: 44px;
+  height: auto;
+  width: 44px;
+}
+.hero-preview-zoom--vertical :is(button,input):focus {
+  outline: 2px solid var(--app-accent);
+  outline-offset: -2px;
+}
+/* Keep native range semantics and touch handling. Use the same fill for the
+   picker and studio and leave high-contrast system controls intact. */
+@media (forced-colors: none) {
+  .hero-preview-zoom--vertical .preview-zoom-slider {
+    appearance: none;
+    touch-action: none;
+    padding: 0;
+    border: 0;
+    background: linear-gradient(to top, var(--app-accent) var(--zoom-progress),
+      var(--app-panel) var(--zoom-progress)) center / 8px calc(100% - 16px) no-repeat,
+      linear-gradient(var(--app-line),var(--app-line)) center / 10px calc(100% - 16px) no-repeat;
+  }
+  .hero-preview-zoom--vertical .preview-zoom-slider::-webkit-slider-thumb {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--app-panel);
+    border-radius: 50%;
+    background: var(--app-accent);
+  }
+  .hero-preview-zoom--vertical .preview-zoom-slider::-moz-range-track { background: transparent; }
+  .hero-preview-zoom--vertical .preview-zoom-slider::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--app-panel);
+    border-radius: 50%;
+    background: var(--app-accent);
+  }
+}

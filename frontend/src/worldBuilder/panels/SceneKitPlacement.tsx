@@ -1,11 +1,15 @@
 import { furnishings, furnishingFor } from "../generation/furnishing";
+import { circleKits } from "../generation/roundabouts";
 import { turningStreetTemplates } from "../generation/turningStreets";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { WorldButton, WorldGeometryPicture } from "../components/WorldEditorChrome";
 import type { LayoutObject, V3, WorldLayout } from "../document/layoutDocument";
 import { selectionBounds } from "../document/layoutScopes";
-import { placeSceneKit, reusableSceneGroups, sceneKits, sceneTemplate, SHOPPING_MALL_SCENE_ID } from "../generation/sceneKits";
+import { previewSceneKit, reusableSceneGroups, sceneKits, sceneTemplate, SHOPPING_MALL_SCENE_ID } from "../generation/sceneKits";
+import { buildStreetBlock, streetPresets, streetRecipe, type StreetRecipe } from "../generation/streetBlock";
+import { previewStreetBlock } from "../generation/placeStreetBlock";
+import { StreetBlockControls } from "./StreetBlockControls";
 import { shoppingMallAvailable, shoppingMallDeliveryAvailable, useShoppingMallReady } from "../models/shoppingMallArt";
 import { SHOPPING_MALL_ID } from "../models/shoppingMallCatalog";
 import { stagingSceneryFor } from "../props/stagingScenery";
@@ -19,12 +23,32 @@ import { useValleyPreview } from "../state/excavationPreview";
 import { useLayoutStore } from "../state/layoutStore";
 import "./excavationTools.css";
 
-type Review = { base: WorldLayout; doc: WorldLayout; groupId: string; addedPieces: LayoutObject[]; origin: V3; yaw: number };
+type Review = { previewOnly?: string; base: WorldLayout; doc: WorldLayout; groupId: string; addedPieces: LayoutObject[]; origin: V3; yaw: number; parentId: string | null };
+const streetId = "street-block";
+const streetKey = "avensky.street-block.v1";
+const noObjects: LayoutObject[] = [];
 
-export function SceneKitPlacement({ base, parentId, enter }: {
-  base: WorldLayout; parentId: string | null; enter: (id: string) => void;
+function streetChoice(recipe: StreetRecipe) {
+  try { return {recipe, template: buildStreetBlock(recipe)}; }
+  catch (e) { return {recipe, error: e instanceof Error ? e.message : "Check the street settings."}; }
+}
+
+function lastStreetChoice() {
+  try {
+    const value = localStorage.getItem(streetKey);
+    if (value) {
+      const restored = streetChoice(streetRecipe(JSON.parse(value)));
+      if (restored.template) return restored;
+    }
+  } catch { /* Invalid settings and unavailable storage both use the first preset. */ }
+  return streetChoice(streetPresets[0].recipe);
+}
+
+export function SceneKitPlacement({ base, parentId, enter, startStreet = false }: {
+  base: WorldLayout; parentId: string | null; enter: (id: string) => void; startStreet?: boolean;
 }) {
-  const [kitId, setKitId] = useState(sceneKits[0].id);
+  const [kitId, setKitId] = useState(startStreet ? streetId : sceneKits[0].id);
+  const [choice, setChoice] = useState(() => startStreet ? lastStreetChoice() : null);
   const [coordinates, setCoordinates] = useState(() => {
     const { cursor, placementYaw } = useLayoutStore.getState();
     return [...cursor, placementYaw].map(String);
@@ -35,33 +59,40 @@ export function SceneKitPlacement({ base, parentId, enter }: {
   const cancelRef = useRef<HTMLDivElement>(null);
   const samples = useMemo(() => reusableSceneGroups(base), [base]);
   const currentKit = kitId.startsWith("group:") && !samples.some(s => "group:" + s.id === kitId) ? sceneKits[0].id : kitId;
-  const kit = useMemo(() => sceneTemplate(base, currentKit), [base, currentKit]);
+  const street = currentKit === streetId ? choice : null;
+  useEffect(() => {
+    if (!street?.template) return;
+    try { localStorage.setItem(streetKey, JSON.stringify(street.recipe)); }
+    catch { /* Keep the street editable if device storage is unavailable. */ }
+  }, [street]);
+  const kit = useMemo(() => street ? street.template : sceneTemplate(base, currentKit), [base, currentKit, street]);
+  const objects = kit?.objects ?? noObjects;
   const furniture = furnishingFor(currentKit);
-  const usesMall = kit.objects.some(member => member.model?.asset === SHOPPING_MALL_ID);
+  const usesMall = objects.some(member => member.model?.asset === SHOPPING_MALL_ID);
   const mallDeliveryAvailable = shoppingMallDeliveryAvailable();
   const mallReady = useShoppingMallReady(usesMall);
   const mallPending = usesMall && !mallReady;
-  const usesCornerHotel = usesCornerHotelAccess(kit.objects);
+  const usesCornerHotel = usesCornerHotelAccess(objects);
   const cornerHotelDelivered = cornerHotelAccessDelivered();
   const cornerHotelReady = useCornerHotelAccessReady(usesCornerHotel);
   const cornerHotelPending = usesCornerHotel && !cornerHotelReady;
-  const bounds = useMemo(() => selectionBounds({ ...base, objects: kit.objects }, kit.objects.map(o => o.id))!, [base, kit]);
-  const detailedArtMissing = kit.objects.some(member => {
+  const bounds = useMemo(() => street ? null : selectionBounds({ ...base, objects }, objects.map(o => o.id)), [base, objects, street]);
+  const detailedArtMissing = objects.some(member => {
     const staged = stagingSceneryFor(member.piece);
     return staged && (!stagingAssetsEnabled || !staged.urls.some(assetAvailable));
   });
   const house16Ready = useHouse16Ready();
-  const house16 = includesHouse16(kit.objects);
+  const house16 = includesHouse16(objects);
   const housePending = house16 && !house16Ready;
-  const loftArtMissing = kit.objects.some(member => member.model &&
+  const loftArtMissing = objects.some(member => member.model &&
     isLoftInterior13Asset(member.model.asset) && !assetAvailable(modelAsset(member.model.asset)!.lods[0].url));
   const currentBuilding = base.groups?.find(g => g.id === parentId && g.kind === "building");
-  if (review && base !== review.base) {
+  if (review && (base !== review.base || parentId !== review.parentId)) {
     setReview(null);
     setError("The map changed. Preview this placement again.");
   }
   useEffect(() => {
-    if (!review || base !== review.base) return;
+    if (!review || base !== review.base || parentId !== review.parentId) return;
     useValleyPreview.setState({ preview: review });
     const cancel = (e: Event) => { e.preventDefault(); setReview(null); };
     window.addEventListener("avenlab:cancel-authoring", cancel);
@@ -70,7 +101,7 @@ export function SceneKitPlacement({ base, parentId, enter }: {
       window.removeEventListener("avenlab:cancel-authoring", cancel);
       if (useValleyPreview.getState().preview === review) useValleyPreview.setState({ preview: null });
     };
-  }, [base, review]);
+  }, [base, parentId, review]);
 
   useEffect(() => {
     if (!picking) return;
@@ -90,6 +121,7 @@ export function SceneKitPlacement({ base, parentId, enter }: {
   }, [picking]);
 
   function preview(findNearby = false) {
+    if (!kit || review) return;
     try {
       if (house16 && !house16Available()) throw Error("Choose House16.glb before previewing.");
       if (loftArtMissing) throw Error("The loft model pack is not available in this build yet.");
@@ -97,12 +129,15 @@ export function SceneKitPlacement({ base, parentId, enter }: {
       if (usesMall && !shoppingMallAvailable()) throw Error("The shopping mall is not ready to place yet.");
       const [x, y, z, yaw] = coordinates.map(value => value.trim() ? Number(value) : NaN);
       const { magnet, magnetRadius } = useLayoutStore.getState();
-      const placement = placeSceneKit(base, currentKit, parentId, [x, y, z], yaw, magnet ? magnetRadius : 0, findNearby);
+      const placement = street?.template
+        ? previewStreetBlock(base, street.template, parentId, [x, y, z], yaw, magnet ? magnetRadius : 0)
+        : previewSceneKit(base, currentKit, parentId, [x, y, z], yaw, magnet ? magnetRadius : 0, findNearby);
       const { layout, groupId, origin, yaw: placedYaw } = placement;
       useLayoutStore.setState({ placing: null, selected: null, view: "plan" });
       if (findNearby) setCoordinates([...origin, placedYaw].map(String));
       setPicking(false);
-      setReview({ base, doc: layout, groupId, origin, yaw: placedYaw, addedPieces: layout.objects.slice(base.objects.length) });
+      setReview({ base, doc: layout, groupId, parentId, origin, yaw: placedYaw, previewOnly: placement.previewOnly?.reason,
+        addedPieces: placement.previewOnly?.objects ?? layout.objects.slice(base.objects.length) });
       setError("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to place this scene.");
@@ -110,7 +145,8 @@ export function SceneKitPlacement({ base, parentId, enter }: {
   }
   function apply() {
     const state = useLayoutStore.getState();
-    if ((house16 && !house16Available()) || loftArtMissing || !review || state.doc !== review.base || useValleyPreview.getState().preview !== review) return;
+    if (!kit || review?.parentId !== parentId) return;
+    if ((house16 && !house16Available()) || loftArtMissing || !review || review.previewOnly || state.doc !== review.base || useValleyPreview.getState().preview !== review) return;
     if (usesCornerHotel && !cornerHotelAccessAvailable()) {
       setError("Corner Hotel is not ready to place yet.");
       return;
@@ -126,12 +162,18 @@ export function SceneKitPlacement({ base, parentId, enter }: {
     setCoordinates(values => values.map((v, j) => j === i ? value : v));
     setError("");
   }
-  return <div className="ww-route ww-scene-kit">
+  return <div className="ww-route ww-scene-kit" data-street={!!street}>
     <label className="ww-route-field">Scene
-      <select value={currentKit} disabled={!!review} onChange={e => { setKitId(e.target.value); setError(""); }}>
+      <select value={currentKit} disabled={!!review || picking} onChange={e => {
+        if (e.target.value === streetId && !choice) setChoice(lastStreetChoice());
+        setKitId(e.target.value);
+        setError("");
+      }}>
         <optgroup label="Furnish a room">{furnishings.map(entry =>
           <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
-        <optgroup label="Street junctions">{turningStreetTemplates.map(entry =>
+        <optgroup label="Street junctions">
+          <option value={streetId}>Streets &amp; blocks</option>
+          {[...turningStreetTemplates, ...circleKits].map(entry =>
           <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
         <optgroup label="Scene kits">{sceneKits.filter(entry => !furnishingFor(entry.id)).map(entry =>
           <option key={entry.id} value={entry.id} disabled={(entry.id === SHOPPING_MALL_SCENE_ID && !mallDeliveryAvailable)
@@ -141,10 +183,23 @@ export function SceneKitPlacement({ base, parentId, enter }: {
             || (!cornerHotelDelivered && usesCornerHotelAccess(base.objects.filter(member => group.objectIds.includes(member.id))))}>{group.name} · {group.objectIds.length} pieces ({group.id})</option>)}</optgroup>}
       </select>
     </label>
-    <WorldGeometryPicture objects={kit.objects} label={kit.name + " arrangement"}/>
-    <div className="ww-route-summary"><strong>{kit.objects.length} editable pieces</strong>
-      <span>{Math.ceil(bounds.max[0] - bounds.min[0])} × {Math.ceil(bounds.max[2] - bounds.min[2])} m</span></div>
-    <p className="ww-route-note">{kit.use}</p>
+    {street?.template && <div className="ww-route-summary" role="status" aria-label="Street dimensions">
+      <strong>{street.template.spaces} parking {street.template.spaces === 1 ? "space" : "spaces"}</strong>
+      <span>{+street.template.width.toFixed(2)} m wide · {+street.template.length.toFixed(2)} m total</span>
+    </div>}
+    {street && !review && !picking && <StreetBlockControls recipe={street.recipe} valid={!!kit} yaw={Number(coordinates[3]) || 0}
+      change={(value, plan) => {
+        setChoice(plan ?? streetChoice(value));
+        if (plan?.yaw !== undefined) editCoordinate(3, String(plan.yaw));
+        setError("");
+      }}/>}
+    {street?.error && <p className="ww-route-error" role="alert">{street.error}</p>}
+    {kit && !(street && (picking || review)) && <>
+      <WorldGeometryPicture objects={objects} label={kit.name + " arrangement"}/>
+      <div className="ww-route-summary"><strong>{objects.length} editable pieces</strong>
+        {bounds && <span>{Math.ceil(bounds.max[0] - bounds.min[0])} × {Math.ceil(bounds.max[2] - bounds.min[2])} m</span>}</div>
+      <p className="ww-route-note">{kit.use}</p>
+    </>}
     {furniture && <p className="ww-route-note">{review
       ? "Standing spaces checked. Confirm floor support and the route to the door."
       : "Check this spot or try nearby positions up to 1 m away at the same height."}</p>}
@@ -167,9 +222,10 @@ export function SceneKitPlacement({ base, parentId, enter }: {
     {loftArtMissing && <p className="ww-route-note" role="status">Loft Interior 13 is awaiting its model pack. Placement is unavailable in this build.</p>}
     {review ? <>
       <div className="ww-route-summary"><span>X {+review.origin[0].toFixed(2)} · Y {+review.origin[1].toFixed(2)} · Z {+review.origin[2].toFixed(2)} · {+review.yaw.toFixed(1)}°</span></div>
+      {review.previewOnly && <p className="ww-route-note" role="status">{review.previewOnly}</p>}
       <div className="ww-route-actions" ref={cancelRef}>
         <WorldButton onPress={() => setReview(null)}>Adjust placement</WorldButton>
-        <WorldButton className="ww-primary" disabled={housePending || loftArtMissing || mallPending || cornerHotelPending} onPress={apply}>{kit.sourceId ? "Place copy" : currentBuilding ? "Add to building" : "Place scene"}</WorldButton>
+        <WorldButton className="ww-primary" disabled={!kit || !!review.previewOnly || housePending || loftArtMissing || mallPending || cornerHotelPending} onPress={apply}>{street ? "Place street" : kit?.sourceId ? "Place copy" : currentBuilding ? "Add to building" : "Place scene"}</WorldButton>
       </div>
     </> : picking ? <>
       <p className="ww-route-note" role="status">Click or tap the plan to set the scene anchor.</p>
@@ -187,7 +243,7 @@ export function SceneKitPlacement({ base, parentId, enter }: {
         const cursor: V3 = useLayoutStore.getState().cursor;
         setCoordinates([...cursor.map(String), coordinates[3]]); setError("");
       }}>Use editor cursor</WorldButton></div>
-      <WorldButton className="ww-primary" disabled={housePending || loftArtMissing || mallPending || cornerHotelPending} onPress={() => preview()}>Preview on plan</WorldButton>
+      <WorldButton className="ww-primary" disabled={!kit || housePending || loftArtMissing || mallPending || cornerHotelPending} onPress={() => preview()}>Preview on plan</WorldButton>
       {furniture && <WorldButton disabled={loftArtMissing} onPress={() => preview(true)}>Find nearby space</WorldButton>}
     </>}
     {error && <p className="ww-route-error" role="alert">{error}</p>}

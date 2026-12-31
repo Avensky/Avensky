@@ -1,6 +1,11 @@
+import { prepareBrzFactoryRims } from "./tools/brzRimFinish";
+import { cargoView } from "../world/longbedCargo";
+import { cleanRoadMarks } from "./tools/roadIdentity";
+import { DrivingCoast } from "./CoastExterior";
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
-import { extractBrzWheels } from "./tools/brzWheelRig";
+import { extractBrzWheels, seatBrzContact } from "./tools/brzWheelRig";
+import { fitMovingHub, seatFactoryHub } from "./tools/factoryWheelFit";
 import { useLiveAppearance } from "./cosmetics/useLiveAppearance";
 import { useVehicleVisualAlignment } from "../hooks/useVehicleVisualAlignment";
 import { BrzDriverCockpit } from "./cockpit/BrzDriverCockpit";
@@ -9,6 +14,7 @@ import { BrzDriverCockpit } from "./cockpit/BrzDriverCockpit";
 import {
   forwardRef,
   useEffect,
+  useLayoutEffect,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -67,15 +73,23 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
     const sourceRoot = scene.getObjectByName(BRZ_ROOT_NAME) ?? scene;
     const root = sourceRoot.clone(true);
 
-    const extractedWheels = extractBrzWheels(root);
+    const extractedWheels = extractBrzWheels(root, !isVehiclePreview);
+    for (const wheel of extractedWheels) {
+      if (wheel) seatFactoryHub("brz", wheel.corner, wheel.carrier.position);
+    }
 
     return {
       vehicleVisualRoot: root,
       wheels: extractedWheels.map(w => w?.carrier ?? null),
       extractedWheels,
     };
-  }, [scene]);
+  }, [scene, isVehiclePreview]);
 
+  useLayoutEffect(() => {
+    const finish = prepareBrzFactoryRims([vehicleVisualRoot, ...wheels.filter(wheel => wheel !== null)]);
+    return () => finish.dispose();
+  }, [vehicleVisualRoot, wheels]);
+  useLayoutEffect(() => cleanRoadMarks(vehicleVisualRoot, "brz", wheels), [vehicleVisualRoot, wheels]);
   useVehicleVisualAlignment(
     "brz",
     entityId,
@@ -101,7 +115,7 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
   const wheelSpinAngles = useRef([0, 0, 0, 0]);
 
   useFrame(({ scene: world }, delta) => {
-    // Keep the selection model in its imported GLB pose. A previous game
+    // Keep the selection model on its factory mounts. A previous game
     // may still have an interpolated snapshot for this player.
     if (isVehiclePreview) return;
 
@@ -113,7 +127,7 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
 
     if (!id) return roadParts?.reset();
 
-    const interp = getInterpolated(id);
+    const interp = cargoView(getInterpolated(id));
     if (!interp) return roadParts?.reset();
 
     const camMode = gameState.camera;
@@ -143,6 +157,8 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
       const assembly = extractedWheels[index];
       if (!assembly) return;
       assembly.carrier.position.set(...wheel.position);
+      fitMovingHub("brz", wheelId, group, assembly.carrier.position);
+      seatBrzContact(group, assembly.carrier.position, assembly.radius);
       assembly.carrier.quaternion.set(...wheel.rotation);
 
       wheelSpinAngles.current[index] = MathUtils.euclideanModulo(
@@ -166,6 +182,8 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
           <primitive object={vehicleVisualRoot} />
           {!isVehiclePreview && <BrzDriverCockpit model={vehicleVisualRoot} entityId={entityId} />}
         </group>
+        <DrivingCoast stock={vehicleVisualRoot} entityId={entityId} setup={isVehiclePreview}
+          body={vehicleGroupRef} wheels={extractedWheels}/>
         {isVehiclePreview &&
           wheels.map((wheel, i) =>
             wheel ? (

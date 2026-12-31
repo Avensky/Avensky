@@ -145,6 +145,17 @@ export type Progression = {
   matches: number;
   credits: number;
   cash?: number;
+  garage_vehicles?: string[];
+  garage_revision?: number;
+  garage_gear?: Record<string, import("../../net/garageGearSync").GearSave>;
+  garage_collection?: {
+    counts: Record<string, number>;
+    active: Record<string, number>;
+    fitted?: Record<string, string>;
+    finishes: Record<string, string[]>;
+    veyrite: number;
+  };
+  garage_suspension?: Record<string, string[]>;
   hauling?: import("../../game/hub/jobsModel").HaulCareer;
   driving_jobs?: import("../../game/hub/careerJobsModel").DrivingCareer;
   rookie_cup_title?: { heat_id: string; vehicle_id: string; issued_at: number; lap_ms: number; avb: number };
@@ -256,7 +267,11 @@ export const useAlphaStore = create<{
  * the same garage and animation owner; only chooseHero confirms a loadout. */
 export function showFavoriteHero() {
   const hero=HEROES.find(h=>h.id===useHeroLoadouts.getState().defaultHero);
-  const vehicle=hero?.vehicle??usePreferencesStore.getState().favoriteVehicles[0];
+  // A fleet trial can be first in the garage shortlist without being
+  // selectable in a match. Keep the account's main hero authoritative.
+  const vehicle=hero?.vehicle??usePreferencesStore.getState().favoriteVehicles.find(
+    id=>vehicleCatalog.some(v=>v.id===id)
+  );
   const index=vehicleCatalog.findIndex(v=>v.id===vehicle);
   if(index>=0)useSelectionStore.setState({vehicleIndex:index});
 }

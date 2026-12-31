@@ -41,7 +41,7 @@ async function workshopFixture() {
   const equipped = { id: "mara-vega", outfit: "dockwear", appearance: { hair: "Mia_01", personality: "friendly" } };
   social.setState({ view: { profile: { id: "motion-owner", active_character_id: "motion-career", name: "Ava",
     characters: [{ id: "motion-career", name: "Ava", appearance: equipped }],
-    progression: { character: equipped, cosmetics_revision: 1 },
+    progression: { character: equipped, cosmetics_revision: 1, cash: 50 },
   } } });
   writeLocalOutfit("Fitting rehearsal", { ...equipped, garments: { top: "top-01" } });
   ui.getState().setScreen("heroes", "wardrobe");
@@ -65,9 +65,9 @@ async function workshopFixture() {
     select.dispatchEvent(new window.Event("change", { bubbles: true }));
   });
   return { find, click, tab, back, choose, preview, previews, views, requests, equipped, ui, social, selectEquippedCharacter, load,
-    async acknowledge(request) {
+    async acknowledge(request, receipt = {}) {
       await act(async () => client.receiveSocialResult({ request_id: request.request_id, ok: true,
-        data: { character: request.character, cosmetics_revision: ++cosmeticsRevision } }));
+        data: { character: request.character, cosmetics_revision: ++cosmeticsRevision, ...receipt } }));
     },
     async close() {
       await act(async () => root.unmount());
@@ -184,6 +184,28 @@ test("Wardrobe Settings retains motion playback, library position, trial and one
   } finally { await f.close(); }
 });
 
+test("saved outfits disclose a haircut only when the saved cut differs", async () => {
+  const f = await workshopFixture();
+  try {
+    const { writeLocalOutfit } = await f.load("game/characters/localOutfits.ts");
+    writeLocalOutfit("Evening", { ...f.equipped, appearance: { ...f.equipped.appearance, hair: "Space_Buns" } });
+    await f.click("[data-apparel-entry=outfits]");
+    await f.click("[data-category=saved]");
+    await f.click('[aria-label="Fitting rehearsal"]');
+    assert.equal(f.find(".saved-outfit-wear").textContent, "Wear outfit");
+    await f.click('[aria-label="Evening"]');
+    assert.equal(f.requests.length, 0);
+    assert.equal(f.find(".saved-outfit-wear").textContent, "Wear + haircut · 50 AVB");
+    await f.click(".saved-outfit-wear");
+    assert.equal(f.requests.length, 1);
+    assert.equal(f.requests[0].action, "character_haircut");
+    await f.acknowledge(f.requests[0], { cash: 0 });
+    assert.equal(f.selectEquippedCharacter(f.social.getState()).appearance.hair, "Space_Buns");
+    await f.click('[aria-label="Fitting rehearsal"]');
+    assert.equal(f.find(".saved-outfit-wear").disabled, true);
+  } finally { await f.close(); }
+});
+
 test("a staged hairstyle or prop stays separate from animation-fit saves", async t => {
   const f = await workshopFixture();
   try {
@@ -220,7 +242,8 @@ test("a staged hairstyle or prop stays separate from animation-fit saves", async
     assert.equal(turns.getState().characterYaw, .3);
     assert.equal(turns.getState().garageYaw, .6);
     assert(document.activeElement.matches("[data-equip-item]"), "Back returns focus to the originating item action");
-    assert.equal(f.find("[data-equip-item]").disabled, false, "the originating item still offers explicit Equip");
+    assert.equal(f.find("[data-equip-item]").disabled, false);
+    assert.equal(f.find("[data-equip-item]").textContent, "Haircut · 50 AVB");
     await f.click("[data-discard-item-preview]");
     assert.equal(f.previews.at(-1).appearance.hair, "Mia_01");
     await f.tab("accessories");

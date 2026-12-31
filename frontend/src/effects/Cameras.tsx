@@ -1,4 +1,9 @@
 import { crewedKayak } from "../game/social/kayakSeat";
+import { useShallow } from "zustand/react/shallow";
+import { riderView } from "../game/social/busSeat";
+import { busId } from "../net/busSnapshot";
+import { busDriverSpot } from "../vehicles/bus/busLayout";
+import { createBusPassengerView } from "../vehicles/bus/busPassengerView";
 import { kayakSeatEye } from "../vehicles/boatPropulsion";
 import { useConnectionView, useMotionView } from "../store/session/networkViews";
 import {cameraGround,cameraSeabed} from '../utils/cameraGround';
@@ -19,8 +24,9 @@ import { stagingTestVehicle } from "../vehicles/stagingTestVehicles";
 import { RotatingCamera } from "./RotatingCamera";
 import { HubCamera } from "../game/hub/HubCamera";
 import { useHubStore } from "../game/hub/hubStore";
-import { useEffect, useLayoutEffect, useRef } from "react";
-import { flushSync, useFrame } from "@react-three/fiber";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { supra98DriverFov } from "../vehicles/tools/supra98Eye";
+import { flushSync, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls as ThreeOrbitControls } from "three-stdlib";
 import { usePreferencesStore } from "../store/preferences/preferencesStore";
 import { useGameStore } from "../store/presentation/gameStore";
@@ -149,6 +155,7 @@ function cameraPresetForVehicle(
 export default function Cameras() {
   const scope=useCombatStore(s=>s.scope&&s.enabled);
   const fov = usePreferencesStore((s) => s.fov);
+  const aspect = useThree(s => s.size.width / s.size.height);
   const reducedMotion = usePreferencesStore((s) => s.reducedMotion);
   const overlay = useUIStore((s) => s.overlay);
   const screen = useUIStore((state) => state.screen);
@@ -162,7 +169,15 @@ export default function Cameras() {
   const playerWorld = useConnectionView(state => state.room_id);
   const walking = useHubStore(state => Boolean(playerId && state.actors[playerId]));
   const crewHelm = useMotionView(state => crewedKayak(state.snapshot?.entities ?? [], state.playerId)?.id);
-  const cameraPlayer = crewHelm ?? playerId;
+  const ride = useMotionView(useShallow(riderView));
+  const cameraPlayer = ride?.driver ?? crewHelm ?? playerId;
+  const aboard = !!ride;
+  useLayoutEffect(() => {
+    if (!aboard) return;
+    const { camera, setCamera } = useGameStore.getState();
+    setCamera("FIRST_PERSON");
+    return () => setCamera(camera);
+  }, [aboard]);
   const playerVehicleId = useMotionView(state => snapshotEntity(state.snapshot, cameraPlayer)?.vehicle_id ?? null);
   const snapshotSinking = useMotionView(state=>{
     const health=snapshotEntity(state.snapshot,state.playerId)?.health;
@@ -178,7 +193,7 @@ export default function Cameras() {
   const savedProfile = useVehicleEditorStore(s => s.cameras[playerVehicleId ?? ""]);
   const adjustmentSession = useCameraAdjustmentStore(s => s.session);
   const adjustment = matchesCameraAdjustment(adjustmentSession) ? adjustmentSession : null;
-  const rawProfile = crewHelm ? undefined : adjustment?.draft ?? savedProfile;
+  const rawProfile = ride || crewHelm ? undefined : adjustment?.draft ?? savedProfile;
   const profile = rawProfile ? normalizeCameraPlacement(rawProfile) : undefined;
   const cameraInspect = adjustment?.mode === "orbit";
   const starter = starterDriverCameraPreset(camMode, playerVehicleId, Boolean(profile));
@@ -193,8 +208,18 @@ export default function Cameras() {
   // exact profile beneath them instead of handing off to a different default.
   const rigActive = !crewHelm && !recovering && !adjustment && editorSession && overlay !== "vehicle_select" &&
     (overlay !== "world_builder" || cameraEditing) && cameraView !== "chase" && camMode === expectedMode;
-  const socket = kayakSeatEye(playerVehicleId ?? "", crewHelm ? 1 : 0) ?? DRIVER_EYE_SOCKETS[playerVehicleId ?? ""];
-  if (!profile && socket && camMode === "FIRST_PERSON") {
+  const busOrigin = playerVehicleId === busId ? stagingTestVehicle(busId)?.originY : undefined;
+  const passenger = useMemo(() => createBusPassengerView(), []);
+  useLayoutEffect(() => passenger.clear, [passenger, aboard]);
+  useFrame(({ clock }, delta) => {
+    if (ride && busOrigin != null) passenger.update(clock, playerId, playerWorld, ride, busOrigin, delta, reducedMotion);
+  }, -15);
+  const socket = busOrigin != null ? [busDriverSpot.eye[0], busDriverSpot.eye[1] - busOrigin, busDriverSpot.eye[2]] as const :
+    kayakSeatEye(playerVehicleId ?? "", crewHelm ? 1 : 0) ?? DRIVER_EYE_SOCKETS[playerVehicleId ?? ""];
+  if (ride && busOrigin != null && camMode === "FIRST_PERSON") {
+    playerCameraPreset.offset = passenger.offset;
+    playerCameraPreset.targetOffset = passenger.targetOffset;
+  } else if (!profile && socket && camMode === "FIRST_PERSON") {
     playerCameraPreset.offset = [...socket];
     playerCameraPreset.targetOffset = [socket[0], socket[1], socket[2] + 20];
   }
@@ -205,8 +230,8 @@ export default function Cameras() {
       profile.y + Math.sin(pitch)*20, profile.z + Math.cos(yaw)*Math.cos(pitch)*20];
   }
   const controlsRef = useRef<ThreeOrbitControls | null>(null);
-  const walkingActive = !crewHelm && walking && Boolean(playerId) && screen === "sandbox" && !editor;
-  const scopeActive = !crewHelm && !recovering && scope && screen === "sandbox" && overlay === null && Boolean(playerVehicleId);
+  const walkingActive = !ride && !crewHelm && walking && Boolean(playerId) && screen === "sandbox" && !editor;
+  const scopeActive = !ride && !crewHelm && !recovering && scope && screen === "sandbox" && overlay === null && Boolean(playerVehicleId);
   const inspectionActive = !recovering && (cameraInspect || (editor && screen === "sandbox" && !cameraEditing && overlay !== "vehicle_select"));
   const inDriverSeat = !recovering && camMode === "FIRST_PERSON" && !walkingActive && !scopeActive && !inspectionActive &&
     overlay !== "vehicle_select" && (!editor || rigActive);
@@ -244,6 +269,8 @@ export default function Cameras() {
     );
   }
 
+  const drivingFov = inDriverSeat && !profile && !rigActive && playerVehicleId === "stage-supra-1998"
+    ? supra98DriverFov(aspect, fov) : fov;
   const isGallery =
     camMode === "GALLERY" &&
     (screen === "sandbox_setup");
@@ -261,7 +288,7 @@ export default function Cameras() {
     <>
       <PerspectiveCamera
         makeDefault
-        fov={profile && (camMode === "FIRST_PERSON" || rigActive) ? profile.fov : fov}
+        fov={profile && (camMode === "FIRST_PERSON" || rigActive) ? profile.fov : drivingFov}
         near={0.05}
         position={[0, 7, 12]}
       />
@@ -287,7 +314,7 @@ export default function Cameras() {
       {recovering && recoverySession && <RecoveryCameraControls
         key={`recovery:${recoverySession.world}:${recoverySession.playerId}:${recoverySession.vehicleId}`}
         playerId={recoverySession.playerId} offset={cameraPresetForVehicle(recoverySession.vehicleId).offset} />}
-      {isDriving && playerId && playerVehicleId &&
+      {isDriving && !ride && playerId && playerVehicleId &&
         vehicleSystems(playerVehicleId) === "road" &&
         <DriverWindshield key={`${playerWorld}:${playerId}:${playerVehicleId}`} player={playerId} visible={inDriverSeat && !reducedMotion} />}
       <VehicleCameraRig playerId={playerId} vehicleId={playerVehicleId ?? ""} enabled={rigActive} reducedMotion={reducedMotion} showMarker={cameraEditing && (cameraView === "chase" || cameraView === "bird")} />

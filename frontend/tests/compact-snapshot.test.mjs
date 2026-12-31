@@ -23,6 +23,25 @@ test('masked updates are exact, immutable and recover after skipped updates',()=
  assert.deepEqual(skipped.decode(fixture.delta),fixture.updated,'each delta rebuilds from the baseline, not the last arrival');
 });
 
+test('remote BRZ appearance follows Coast changes and resets in compact snapshots', () => {
+ const decoder = new SnapshotDecoder();
+ const key = structuredClone(fixture.keyframe);
+ const peer = packet => decoder.decode(packet, 'alpha').data.entities[1].appearance;
+ assert.equal(key.data[3][1][2], 'brz');
+ const stock = key.data[3][1][32];
+ const fitted = { ...stock, coast_base: 'frs', coast_kit: 'v2' };
+ // Entity list (3), remote player (1), appearance (32). Added/removed keys replace the object.
+ const delta = appearance => ({ ...fixture.delta, patch: [1, 8, 0, [1, 2, 0, [1, 0, 1, [0, appearance]]]] });
+ assert.deepEqual(peer(key), stock);
+ assert.deepEqual(peer(delta(fitted)), fitted);
+ assert.deepEqual(peer({ ...fixture.delta, patch: null }), stock);
+ const equipped = structuredClone(key);
+ equipped.data[3][1][32] = fitted;
+ assert.deepEqual(peer(equipped), fitted);
+ assert.deepEqual(peer(delta(stock)), stock);
+ assert.deepEqual(key.data[3][1][32], stock);
+});
+
 test('missing baselines and corrupt masks request one resync and recover',()=>{
  const decoder=new SnapshotDecoder();
  assert.equal(decoder.decode(fixture.delta),null); assert(decoder.takeResyncRequest());
@@ -157,7 +176,8 @@ test('drafting telemetry follows its visible car and clears across immutable key
  assert.equal(active.data.entities[0].drafting, undefined);
  assert.equal(active.data.entities[1].vehicle_id, 'brz');
  assert.deepEqual(active.data.entities[1].drafting, charging);
- const awarded = { strength: 0, progress: 0, ready: false, points: 100 };
+ const awarded = { strength: 0, progress: 0, ready: false, points: 100,
+  skills: { slipstream: 25, drift: 150, tenths: 12, pending: 50 } };
  assert.deepEqual(decoder.decode(delta({ ...timing, drafting: [[1, awarded]] })).data.entities[1].drafting, awarded);
  assert.equal(decoder.decode({ ...delta(timing), patch: null }).data.entities[1].drafting, undefined);
  keyframe.data[6] = { ...timing, drafting: [[1, charging]] };
@@ -169,6 +189,12 @@ test('drafting telemetry follows its visible car and clears across immutable key
 test('invalid or duplicate drafting rows never reach the HUD', () => {
  const packet = structuredClone(fixture.compact);
  const draft = { strength: 0, progress: 1, ready: true, points: 0 };
+ const valid = { slipstream: 25, drift: 100, tenths: 12, pending: 50 };
+ for (const skills of [null, [], {}, { ...valid, drift: -1 }, { ...valid, slipstream: 2 ** 32 },
+    { ...valid, tenths: 21 }, { ...valid, tenths: 4.5 }, { ...valid, pending: 100 }, { ...valid, pending: 999 }]) {
+  packet.data[6].drafting = [[1, { ...draft, skills }]];
+  assert.equal(decodeCompactSnapshot(packet), null);
+ }
  for (const value of [null, {}, [[-1, draft]], [[3, draft]], [[1, draft], [1, draft]],
      [[1, { ...draft, strength: NaN }]], [[1, { ...draft, progress: 1.1 }]],
      [[1, { ...draft, points: -100 }]], [[1, { ...draft, ready: 1 }]]]) {

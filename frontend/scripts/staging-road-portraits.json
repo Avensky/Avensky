@@ -3,5 +3,10 @@
     "url": "/textures/vehicles/normalized-portraits.webp",
     "sha256": "56cc52ac50b5797737ee5a4966ade0b89bb28b372779df76aa07a986cddacf43",
     "size": 754712
+  },
+  {
+    "url": "/textures/vehicles/workshop-trucks.webp",
+    "sha256": "86e115d6f94aaef8b44546549930304dc25599916824e80824c3efddffd394cc",
+    "size": 79492
   }
 ]

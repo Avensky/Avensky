@@ -1,3 +1,4 @@
+import { LongbedCall } from "../../ui/Minimap/LongbedCall";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ControlGlyph } from "../../components/controller";
 import { MenuIcon, type MenuIconName } from "../../components/menus/MenuIcon";
@@ -16,6 +17,8 @@ import { useDispatchTab } from "./useDispatchTab";
 import { useHubStore } from "./hubStore";
 import { useRideShareTab } from "./useRideShareTab";
 import { useTaxiTab } from "./useTaxiTab";
+import { PalmPracticeControls } from "./PalmPractice";
+import { TrolleyControl } from "./TrolleyControl";
 import { JobsBoard } from "./JobsBoard";
 import type { JobsTab } from "./jobsModel";
 import { useCareerTrial } from "./careerJobsModel";
@@ -72,10 +75,13 @@ function RideShareApp() { return <AppActions tab={useRideShareTab()} />; }
 function DispatchApp() { return <AppActions tab={useDispatchTab()} />; }
 function TravelApp({ open }: { open: (app: "taxi" | "rideshare" | "dispatch") => void }) {
   return <section className="phone-app-page" aria-label="Travel and recovery">
+    <LongbedCall />
+    <PalmPracticeControls />
     <p className="phone-app-status">Arrange a ride, pick up riders, or request roadside assistance. Actual service availability is checked by Dispatch.</p>
     <button type="button" className="phone-app-row" onClick={() => open("taxi")}><span><strong>Call a taxi</strong><small>Pickup, home garage and tow-yard trips where supported</small></span></button>
     <button type="button" className="phone-app-row" onClick={() => open("rideshare")}><span><strong>Drive Ride Share</strong><small>Earn fares by transporting players and NPC groups</small></span></button>
     <button type="button" className="phone-app-row" onClick={() => open("dispatch")}><span><strong>Roadside & towing</strong><small>Rescue requests, player flatbeds and vehicle reclaim</small></span></button>
+    <TrolleyControl />
     <h2 className="phone-travel-heading">Regional tow yards · planned</h2>
     <p className="phone-app-status">These seven locations are development plans, not operational pickup destinations. Harbor Tow Yard remains the only current in-game tow-yard service.</p>
     {regionalYards.yards.map(yard =>
@@ -148,7 +154,10 @@ export function HarborPhone() {
     const route = (event: Event) => {
       if (useUIStore.getState().overlay !== "phone" || !root.current) return;
       const action = (event as CustomEvent<MenuAction>).detail;
-      const buttons = Array.from(root.current.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+      // Compact travel views can hide the header and unrelated actions.
+      // A disabled dispatch control should yield focus to a visible action.
+      const buttons = Array.from(root.current.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"))
+        .filter(button => button.checkVisibility?.() !== false);
       const active = document.activeElement as HTMLElement;
       if (action === "back") back();
       else if (action === "activate" && buttons.includes(active as HTMLButtonElement)) active.click();

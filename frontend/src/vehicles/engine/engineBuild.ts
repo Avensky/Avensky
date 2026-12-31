@@ -1,3 +1,5 @@
+import { useHeroLoadouts } from "../cosmetics/heroLoadouts.ts";
+import { wingGain } from "../cosmetics/sharedUpgrades.ts";
 import { installedNitrous } from "../../game/heroes/cabinLayout.ts";
 import catalog from "../../../../avenlab-server/src/assets/vehicle-mods.json" with { type: "json" };
 import { buildFor, saveBuild } from "../../net/rideSetup.ts";
@@ -69,6 +71,7 @@ export function projectBuild(
   build: Record<string, number>,
   gearbox = buildFor(vehicle).gearbox,
   spec = garageSpec(vehicle),
+  spoiler: import("../cosmetics/bodyKits.ts").KitStyle = useHeroLoadouts.getState().loadouts[vehicle]?.spoiler ?? "factory",
 ) {
   const limits = getVehicleTuningLimits(vehicle),
     stock = getVehicleStockPerformance(vehicle, spec);
@@ -80,6 +83,7 @@ export function projectBuild(
     for (const [stat, amount] of Object.entries(part.effects))
       effects[stat] = (effects[stat] ?? 1) + amount * n;
   }
+  effects.max_speed = (effects.max_speed ?? 1) + wingGain(vehicle,spoiler);
   const cap = (key: string, limit: number) => Math.min(limit, effects[key] ?? 1);
   return {
     engine_force: stock.engine_force * cap("engine_force", limits.engine),

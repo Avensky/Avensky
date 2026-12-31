@@ -1,29 +1,138 @@
+import { useSocialStore } from "../../store/social/socialStore";
+import { GarageLampSwitches } from "../../game/preview/GarageVehicleDiagnostics";
+import { EMPTY_GARAGE_TEST, useGarageDiagnostics } from "../../game/preview/garageDiagnosticsStore";
+import { VEHICLE_PAINT_PRESETS } from "../../game/heroes/vehiclePaintPresets";
+import { KitCard, KitGrid } from "../../game/heroes/KitCard";
+import { FleetPortrait } from "../../game/heroes/FleetProfile";
+import { stagingTestVehicle } from "../stagingTestVehicles";
+import { KitThumb, TrialPart, TrialProfile } from "./TrialKitArt";
+import { usePatrolChoice } from "./usePatrolChoice";
+import { FamilyPaintChoices, type PaintBuild } from "./FamilyPaintChoices";
+import { useEffect, useState, type ReactNode } from "react";
+import { GameButton } from "../../components/GameButton";
+import { useWrxRallyChoice } from "./useWrxRally";
+import { factoryRally, fullRally, rallyParts, WRX_STI } from "./wrxRallyChoice";
 import {useWindowTint} from "./useWindowTint";
 import {WINDOW_TONES,type WindowTone} from "../../game/preview/windowTones";
 import { finishes, type TrialStyle } from "./trialFinish";
+import { StreetActions, StreetControls } from "./StreetControls";
+import { factoryStreet } from "./streetParts";
+import { pickupPatrol } from "./pickupPatrol";
+import { useStreetEditor } from "./useStreetParts";
 import { factory, useChoice } from "./useTrialPaint";
 
-export function TrialPaint({id}:{id:string}) {
-  const {choice,change,key}=useChoice(id);
-  const {tone,save}=useWindowTint(id);
+const rallyLabels = {
+  lamps: "Light pods", flaps: "Mud flaps", wheels: "Wheels", spoiler: "Spoiler", livery: "Avensky livery",
+};
+
+function RallyControls({color}:{color:string}) {
+  const { choice, change, key } = useWrxRallyChoice(WRX_STI);
+  const [open, setOpen] = useState(false);
   if (!key) return null;
-  return <details className="work-print">
+  const fitted = rallyParts.filter(part => choice[part]).length;
+  const full=<TrialProfile body="sedan" fit="rally" color={color}/>;
+  return <details className="work-print" name="trial-finish" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary data-layer-back={open || undefined} style={{minHeight:44}}><KitThumb>{full}</KitThumb>Rally</summary>
+    <div>
+      <KitGrid label="Avensky Rally">
+        <KitCard label="Full kit" picture={full} aria-pressed={fitted===rallyParts.length}
+          fitted={fitted===rallyParts.length} onPress={()=>change(fullRally)}/>
+        <KitCard label="Factory" picture={<TrialProfile body="sedan" fit="factory" color={color}/>}
+          aria-pressed={fitted===0} fitted={fitted===0} onPress={()=>change(factoryRally)}/>
+        {rallyParts.map(part=><KitCard key={part} data-rally-part={part} label={rallyLabels[part]}
+          picture={<TrialPart part={part} color={color}/>} fitted={choice[part]} aria-pressed={choice[part]}
+          onPress={()=>change({...choice,[part]:!choice[part]})}/>)}
+      </KitGrid>
+    </div>
+  </details>;
+}
+
+// Preview only. Closing the layer returns to the normal showroom lights.
+function TrialLights({id, color}:{id:string; color:string}) {
+  const test = useGarageDiagnostics(s => s.tests[id]);
+  const update = useGarageDiagnostics(s => s.update);
+  const reset = useGarageDiagnostics(s => s.reset);
+  useEffect(() => () => reset(id), [id, reset]);
+  return <details className="work-print" name="trial-finish" onToggle={event => {
+    if (event.currentTarget.open) update(id, { lights: "low" });
+    else reset(id);
+  }}>
+    <summary data-layer-back={test ? true : undefined} style={{minHeight:44}}>
+      <KitThumb><TrialPart part="lamps" color={color}/></KitThumb>Lights
+    </summary>
+    <div className="garage-diagnostics" data-controller-row data-controller-columns="auto">
+      <GarageLampSwitches test={test ?? EMPTY_GARAGE_TEST} change={patch => update(id, patch)} reverse />
+    </div>
+  </details>;
+}
+
+export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly PaintBuild[]; familyBuilds?:ReactNode}) {
+  const patrol=usePatrolChoice(id);
+  const owner = useSocialStore(s => s.view?.profile.id ?? s.profileOwner);
+  const editor=useStreetEditor(id);
+  const [paintOpen,setPaintOpen]=useState(!pickupPatrol(id));
+  const {choice,change:savePaint,key,street}=useChoice(id,true);
+  const a80 = id === "stage-supra-1998";
+  const tint = choice.color || (a80 ? "#ea510e" : id === "review-civic-ek9-spoon" ? "#087b79" : "#286fdd");
+  const {tone:savedTone,save:saveTone}=useWindowTint(id);
+  const tone=street?.tone ?? savedTone;
+  const look=street ?? {parts:factoryStreet.parts,paint:choice,tone};
+  const change=(paint:TrialStyle)=>editor ? editor.preview({...look,paint}) : savePaint(paint);
+  const save=(tone:WindowTone)=>editor ? editor.preview({...look,tone}) : saveTone(tone);
+  const craft=stagingTestVehicle(id);
+  const body=id==="review-fortuner-sigma4" ? "suv" : "sedan";
+  const bodyKits = (familyBuilds || (patrol.kit && patrol.key)) ? <details key={patrol.key || id} className="work-print" name="trial-finish">
+    <summary style={{minHeight:44}}>{craft && <KitThumb><FleetPortrait craft={craft}/></KitThumb>}Body kits</summary>
+    <div className="look-menu">
+      {familyBuilds}
+      {patrol.kit && patrol.key && <KitGrid label="Patrol equipment">
+        <KitCard label={familyBuilds ? "Civilian" : "Factory"}
+          picture={<TrialProfile body={body} fit="factory" color={choice.color || "#a2b3c1"}/>}
+          fitted={!patrol.fitted} aria-pressed={!patrol.fitted} onPress={()=>patrol.change(false)}/>
+        <KitCard label={patrol.kit.label} picture={<TrialProfile body={body} fit="patrol" color={choice.color || "#f3f6ee"}/>}
+          fitted={patrol.fitted} aria-pressed={patrol.fitted} onPress={()=>patrol.change(true)}/>
+      </KitGrid>}
+    </div>
+  </details> : null;
+  if (!key || (pickupPatrol(id) && !editor)) return bodyKits;
+  return <>
+  {bodyKits}
+  {editor && <StreetControls id={id} editor={editor} look={look}/>}
+  {id === WRX_STI && <RallyControls key={key} color={tint}/>}
+  <details className="work-print" open={paintOpen} onToggle={e=>setPaintOpen(e.currentTarget.open)} name="trial-finish">
     <summary>Body paint</summary>
     <div data-controller-row>
-      <small>Local to this device</small>
+      {a80 && <div className="look-menu" role="group" aria-label="1998 paint schemes" data-controller-row data-controller-columns="2">
+        <GameButton variant="menu" aria-pressed={!choice.color} onPress={()=>change(factory)}>Emberline</GameButton>
+        <GameButton variant="menu" aria-pressed={choice.color==="#c41b24"}
+          onPress={()=>change({color:"#c41b24",finish:"Gloss"})}>Archive red</GameButton>
+      </div>}
+      <div className="vehicle-swatches" role="group" aria-label="Paint colors" data-controller-row data-controller-columns="4">
+        {VEHICLE_PAINT_PRESETS.filter(({color})=>["#f1f3f4","#131820","#454b57","#b5c6d5","#be1732","#087e88","#1456d9","#19a8ff"].includes(color)).map(({color,label})=>
+          <GameButton variant="custom" key={color} aria-label={label} aria-pressed={choice.color===color}
+            onPress={()=>change({...choice,color})}><span style={{backgroundColor:color}}/></GameButton>)}
+      </div>
+      <label>Custom color
+        <input aria-label="Body tint" type="color" value={tint}
+          onChange={e=>change({...choice,color:e.target.value})}/>
+      </label>
       <label>Window tint
         <select aria-label="Window tint" value={tone} onChange={e=>save(e.target.value as WindowTone)}>
           {Object.entries(WINDOW_TONES).map(([value,t])=><option key={value} value={value}>{t.label}</option>)}
         </select>
       </label>
-      <input aria-label="Body tint" type="color" value={choice.color||"#286fdd"}
-        onChange={e=>change({...choice,color:e.target.value})}/>
+      <label>Paint finish
       <select aria-label="Paint finish" value={choice.color?choice.finish:""}
-        onChange={e=>change({color:choice.color||"#286fdd",finish:e.target.value as TrialStyle["finish"]})}>
+        onChange={e=>change({color:tint,finish:e.target.value as TrialStyle["finish"]})}>
         <option disabled value="">Factory</option>
         {Object.keys(finishes).map(name=><option key={name}>{name}</option>)}
-      </select>
+      </select></label>
+      {!editor && <small>Saved on this device</small>}
+      {builds && <FamilyPaintChoices vehicle={id} builds={builds} apply={change}/>}
       <button type="button" className="menu-control" disabled={!choice.color} onClick={()=>change(factory)}>Restore factory</button>
     </div>
-  </details>;
+  </details>
+  {(id === WRX_STI || id === "review-wrx-sti-spec-c") && <TrialLights key={JSON.stringify([id, owner, key])} id={id} color={tint}/>}
+  {editor && <StreetActions editor={editor}/>}
+  </>;
 }

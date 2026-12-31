@@ -168,7 +168,7 @@ export function DressingRoom({ onRootBack, rookOwner, choice, equippedChoice = c
   onRootBack?: () => void; navigation?: Ref<WardrobeNavigation>;
   choice: CharacterChoice; equippedChoice?: CharacterChoice; onChange: (choice: CharacterChoice) => void;
   onPreviewOutfit?: (choice: CharacterChoice) => void; onTryOn: (choice: CharacterChoice) => void;
-  equipPreview?: { disabled: boolean; hint?: string; onEquip: () => void };
+  equipPreview?: { disabled: boolean; label?: string; hint?: string; onEquip: () => void };
   onDiscardPreview?: () => void;
   onLoad?: (choice: CharacterChoice) => void; onEndPreview?: () => void;
   onColors?: (choice: CharacterChoice) => void;
@@ -741,7 +741,7 @@ export function DressingRoom({ onRootBack, rookOwner, choice, equippedChoice = c
         disabled={!equipPreview || equipPreview.disabled || Boolean(inspected?.unavailable)} onClick={event => {
           equipPreview?.onEquip();
           restorePreviewFocus(event.currentTarget);
-        }}>Equip</button>
+        }}>{equipPreview?.label ?? "Equip"}</button>
       <button type="button" className="menu-control" data-discard-outfit-preview
         data-restore-equipped={skirtCatalog && !inspected || undefined} disabled={!onDiscardPreview} onClick={event => {
           onDiscardPreview?.();

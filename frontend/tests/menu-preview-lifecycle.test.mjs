@@ -13,8 +13,9 @@ const surfaceId = "\0" + surface;
 function testSurfaces() {
   const retained = new Set(["react", "../FullCanvas", "./store/menus/uiStore",
     "./game/welcome/GarageMenuBackdrop", "./game/preview/RosterGaragePreview",
-    "./modes/WorldEntryScene", "./heroes/loadGarageWorkshop", "./game/preview/garageParkingStore", "./preview/garageParkingStore", "./store/input/inputStore"]);
+    "./modes/WorldEntryScene", "./heroes/loadGarageWorkshop", "./game/preview/garageParkingStore", "./preview/garageParkingStore", "./preview/GarageMenuFurnishings", "./store/input/inputStore"]);
   const stubs = {
+    addEffect: "() => () => {}",
     useSocialStore: "select => select({})",
     useVehicleStudioStore: "select => select({ activeTab: globalThis.__avenskyGarage?.editTab ?? null })",
     useGarageDrive: "select => select({ stage: 'idle', camera: globalThis.__avenskyGarage?.view ?? null })",
@@ -96,7 +97,7 @@ test("Heroes, Main and Play hand off one startup garage; the live world owns a s
     await vite.ssrLoadModule("/src/game/modes/WorldContents.tsx");
     const { useUIStore } = await vite.ssrLoadModule("/src/store/menus/uiStore.ts");
     const { VehiclePreview } = await vite.ssrLoadModule(surface);
-    const { GarageMenuFurnishings } = await vite.ssrLoadModule("/src/game/preview/GarageMenuFurnishings.tsx");
+    const { GarageRoom } = await vite.ssrLoadModule("/src/game/preview/GarageMenuFurnishings.tsx");
     const runtime = globalThis.__avenskyGarage;
     runtime.owner = "startup"; // The standalone entry has already mounted its renderer.
     const room = document.querySelector("[data-live-garage]"), canvas = room.querySelector("canvas");
@@ -116,7 +117,7 @@ test("Heroes, Main and Play hand off one startup garage; the live world owns a s
       inRoom(home, true);
       assert.equal(gameplay(), null);
       assert.equal(runtime.preview.demand, true);
-      assert.ok(findElement(runtime.preview.contents, GarageMenuFurnishings));
+      assert.equal(findElement(runtime.preview.room, GarageRoom)?.props.mode, "parked");
     };
     const preview = (id, stationary = false, demand = stationary) => {
       const slot = document.querySelector(".garage-preview-slot");
@@ -132,6 +133,7 @@ test("Heroes, Main and Play hand off one startup garage; the live world owns a s
     for (const station of ["wardrobe", "vehicle"]) {
       await act(async () => useUIStore.getState().setScreen("heroes", station));
       preview("heroes", station === "vehicle");
+      assert.equal(findElement(runtime.preview.room, GarageRoom)?.props.mode, station === "vehicle" ? "workshop" : undefined);
       assert.equal(findElement(runtime.preview.contents, VehiclePreview).props.characterOnly, station === "wardrobe");
       await screen("main"); main();
     }

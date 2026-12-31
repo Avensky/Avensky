@@ -89,7 +89,8 @@ export default function App() {
     <div className="canvas-container">
       <SceneAmbience />
       <div className="game-viewport" inert={rotate}>
-        <GarageMenuBackdrop visible={holdingGarage || showGarageBackdrop} hold={holdingGarage} />
+        <GarageMenuBackdrop visible={holdingGarage || showGarageBackdrop} hold={holdingGarage}
+          previewCareer={welcome ? welcomeCharacter?.careerId ?? null : undefined} />
         {homeVisit ? <RosterGaragePreview mode="roster" choice={garageChoice ?? undefined} homeVisit />
           : (garageCharacter || screen === "main" || holdingGarage) && <RosterGaragePreview {...(garageCharacter ?? { mode: "main" })} />}
         {welcome ? <WelcomeScreen onGarageCharacter={setWelcomeCharacter} /> : <Suspense fallback={null}><GameUI /></Suspense>}

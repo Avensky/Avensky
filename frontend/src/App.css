@@ -96,3 +96,4 @@ canvas {
 
 /* Only exposed garage space captures drags. Touches on menu controls can still scroll. */
 .garage-orbit-surface { position:absolute; inset:0; z-index:-1; touch-action:none; }
+html[data-mouse-steering="true"], html[data-mouse-steering="true"] * { cursor: none !important; }

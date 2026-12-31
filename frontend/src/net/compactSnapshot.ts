@@ -1,4 +1,7 @@
+import { unpackEmergencySignals } from "../vehicles/emergency/emergencySnapshot.ts";
+import { unpackWorkPoses } from "./workSnapshot.ts";
 import { unpackSmallCraft } from './smallCraftSnapshot.ts';
+import { unpackBus } from './busSnapshot.ts';
 import { isConstructionView } from '../vehicles/construction.ts';
 import { isDriverAppearance } from '../game/characters/driverAppearance.ts';
 
@@ -64,6 +67,14 @@ export function decodeCompactSnapshot(message: unknown) {
       if (drawbridge) data.drawbridge=drawbridge;
       if (storm_works) data.storm_works=storm_works;
       data.server_timing=timing;
+    }
+    if (isWireObject(data.server_timing) && data.server_timing.logan_trolley !== undefined) {
+      const { logan_trolley: trip, ...timing } = data.server_timing;
+      if (!isWireObject(trip) || typeof trip.start !== "number" || !Number.isFinite(trip.start) || trip.start < 0 ||
+          typeof data.simulation_time_s !== "number" || trip.start > data.simulation_time_s ||
+          typeof trip.outbound !== "boolean") return null;
+      data.logan_trolley = trip;
+      data.server_timing = timing;
     }
     if (isWireObject(data.server_timing) && data.server_timing.construction !== undefined) {
       const { construction, ...timing } = data.server_timing;
@@ -144,7 +155,18 @@ export function decodeCompactSnapshot(message: unknown) {
             typeof progress !== "number" || !(progress >= 0 && progress <= 1) ||
             typeof ready !== "boolean" || typeof points !== "number" ||
             !Number.isInteger(points) || points < 0 || points > 0xffffffff) return null;
-        entities[row].drafting = { strength, progress, ready, points };
+        const { skills } = draft;
+        if (skills !== undefined) {
+          if (!isWireObject(skills)) return null;
+          const { drift, slipstream, tenths, pending } = skills;
+          if (![drift, slipstream].every(n => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 0xffffffff) ||
+              typeof tenths !== "number" || !Number.isInteger(tenths) || tenths < 0 || tenths > 20 ||
+              (pending !== 0 && pending !== 50 && pending !== 100) ||
+              (pending === 50 && tenths < 10) || (pending === 100 && tenths < 20)) return null;
+          entities[row].drafting = { strength, progress, ready, points, skills: { drift, slipstream, tenths, pending } };
+        } else {
+          entities[row].drafting = { strength, progress, ready, points };
+        }
       }
       data.server_timing = timing;
     }
@@ -168,6 +190,12 @@ export function decodeCompactSnapshot(message: unknown) {
     }
     if (isWireObject(data.server_timing) && ("paddle_strokes" in data.server_timing || "paddle_crews" in data.server_timing || "sail_trims" in data.server_timing))
       data.server_timing = unpackSmallCraft(data.server_timing, entities);
+    if (isWireObject(data.server_timing) && "bus_riders" in data.server_timing)
+      data.server_timing = unpackBus(data.server_timing, entities);
+    if (isWireObject(data.server_timing) && "work_poses" in data.server_timing)
+      data.server_timing = unpackWorkPoses(data.server_timing, entities);
+    if (isWireObject(data.server_timing) && "emergency_signals" in data.server_timing)
+      data.server_timing = unpackEmergencySignals(data.server_timing, entities, data.tick);
     return {type:'snapshot',world_id:wire.world_id,data:{...data,entities}};
   } catch { return null; }
 }

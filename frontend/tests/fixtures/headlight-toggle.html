@@ -4,9 +4,11 @@
 <pre id="results">Measuring lamp changes…</pre>
 <script type="module">
 import {
-  AmbientLight, BoxGeometry, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, PerspectiveCamera,
-  PointLight, REVISION, Scene, SpotLight, WebGLRenderer, WebGLRenderTarget,
+  AmbientLight, BoxGeometry, PlaneGeometry, BufferAttribute, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, PerspectiveCamera,
+  PointLight, REVISION, Scene, SpotLight, WebGLRenderer, WebGLRenderTarget, InstancedMesh, OrthographicCamera,
 } from 'three';
+import { prepareRoadLampSurface } from '/src/vehicles/tools/roadLampSurface.ts';
+import { lensProfiles } from '/src/vehicles/tools/roadLamps.ts';
 import { prepareGaragePointLights } from '/src/game/preview/garagePointLights.ts';
 import { applyHeadlightBeam, setHeadlightOutput } from '/src/vehicles/tools/headlightBeam.ts';
 
@@ -97,5 +99,99 @@ for (const mode of ['garage', 'road', 'road-shadows']) {
     return {state, maxChannelDiff: diff, calls, depth, lit: [before.lit, lit], ms: [before.ms, ms]};
   });
 }
+// Render the actual measured optics after the timing samples. Restrict the
+// depth range to one end of the car and keep all readbacks in memory.
+function checkLensPixels() {
+  const renderer = new WebGLRenderer();
+  renderer.debug.onShaderError = () => { throw Error("Lamp shader compilation failed"); };
+  const w = 768, h = 576;
+  const target = new WebGLRenderTarget(w, h);
+  const camera = new OrthographicCamera(-1.1, 1.1, 1.25, -.4, .05, 3.95);
+  const scene = new Scene(), pixels = new Uint8Array(4*w*h);
+  renderer.setClearColor(0, 0);
+  renderer.setRenderTarget(target);
+  let passed = 0;
+  try {
+    for (const [id, profile] of Object.entries(lensProfiles)) {
+      if (['brz','camaro','ae86'].includes(id)) continue;
+      const lamp = prepareRoadLampSurface(profile, 1);
+      const mesh = new InstancedMesh(lamp.geometry, lamp.material, 1);
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+      function frame(end, night, brake, turn = 0) {
+        camera.position.set(0, 0, end * 4);
+        camera.lookAt(0, 0, 0);
+        lamp.state.setXYZW(0, night, brake, turn, turn);
+        lamp.upload();
+        renderer.render(scene, camera);
+        renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
+        if (renderer.info.render.calls !== 1) throw Error(id + ' lens draw count');
+        let left = 0, right = 0, lit = 0, bright = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (!pixels[i + 3]) continue;
+          lit++;
+          const hot = end > 0 ? pixels[i + 2] > 96 : pixels[i] > 140 && pixels[i + 1] < 100;
+          if (hot) {
+            if (i / 4 % w < w / 2) left++; else right++;
+          }
+          bright += pixels[i + 2];
+        }
+        return { left, right, lit, bright };
+      }
+      try {
+        const off = frame(1, 0, 0), low = frame(1, 1, 0), stop = frame(-1, 0, 1);
+        if (off.lit || !low.left || !low.right || !stop.left || !stop.right)
+          throw Error(id + ' missing projector or brake light');
+        if (frame(-1, 0, 0).lit) throw Error(id + ' brake lights stuck on');
+        if (id === 'charger70' && frame(-1, 0, 1, 1).lit >= stop.lit)
+          throw Error('Charger brake overrode inactive indicator chamber');
+        if (id === 'mini' && frame(1, 2, 0).bright <= low.bright)
+          throw Error('Mini high beams did not widen');
+        passed++;
+      } finally {
+        scene.remove(mesh);
+        mesh.dispose();
+        lamp.dispose();
+      }
+    }
+    if (passed < 11) throw Error('Missing stock lens profiles');
+    // Check a single broad imported clear cover over a pale reflector.
+    // Its outer glass must remain clear even when the projector lights up.
+    const cover = new PlaneGeometry(.32, .16);
+    cover.setAttribute('lensRole', new BufferAttribute(new Uint8Array(4).fill(1), 1));
+    const lamp = prepareRoadLampSurface(cover, 1);
+    const assembly = new InstancedMesh(lamp.geometry, lamp.material, 1);
+    const close = new OrthographicCamera(-.16, .16, .12, -.12, .01, 2);
+    close.position.z = 1;
+    scene.add(assembly);
+    try {
+      const read = (night) => {
+        lamp.state.setXYZW(0, night, 0, 0, 0);
+        lamp.upload();
+        renderer.render(scene, close);
+        renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
+        return [0, .027, .038, .08].map(x => {
+          const i = 4 * (w * (h / 2) + w / 2 + Math.round(x * w / .32));
+          return [pixels[i + 2], pixels[i + 3]];
+        });
+      };
+      const [core, trim, ring, glass] = read(1);
+      if (core[0] < 190 || ring[0] < 170 || trim[0] > ring[0] / 2 || glass[1] !== 0)
+        throw Error('Projector ring lost contrast or fogged the outer cover');
+      if (read(2)[1][0] <= trim[0] || read(0).some(([,alpha]) => alpha))
+        throw Error('Beam switch or light release failed');
+    } finally {
+      scene.remove(assembly);
+      assembly.dispose();
+      lamp.dispose();
+    }
+    return passed;
+  } finally {
+    target.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+  }
+}
+report.fittedLenses = checkLensPixels();
 document.getElementById('results').textContent = JSON.stringify(report, null, 2);
 </script>

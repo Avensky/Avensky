@@ -1,0 +1,12 @@
+.logan-service { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; padding:.7rem; border:1px solid var(--app-line,#476258); border-radius:1rem; background:#102532; }
+.logan-service div { flex:1 1 12rem; }
+.logan-service small { display:block; margin-top:.2rem; color:#b2deda; font-variant-numeric:tabular-nums; }
+.logan-service button { border:1px solid #68969e; border-radius:.65rem; padding:.4rem .7rem; background:#173d48; }
+.phone-overlay:has(.logan-service[data-riding=true]) { background:none; align-items:end; }
+.phone-shell:has(.logan-service[data-riding=true]) { width:min(96vw,58rem); height:auto; max-height:46dvh; }
+.phone-shell:has(.logan-service[data-riding=true]) .phone-app-page { padding:0; }
+.phone-shell:has(.logan-service[data-riding=true]) .phone-app-page > :not(.logan-service) { display:none; }
+@media (max-height:510px) {
+  .phone-shell:has(.logan-service[data-riding=true]) .phone-header { display:none; }
+  .logan-service { padding:.35rem; font-size:.83rem; }
+}

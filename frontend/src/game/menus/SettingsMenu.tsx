@@ -32,6 +32,7 @@ import {
   interpolationControl,
 } from "../../components/menus/cityQualityControl";
 import { useVoiceAudition } from "../dialogue/useVoiceAudition";
+import { drivingTips } from "./drivingTips";
 import { garageSettingsRows } from "./garageSettingsRows";
 import {useVehicleAudioSettings} from '../../audio/vehicleAudioSettings';
 import type {VehicleAudioSettings} from '../../audio/audioSettings';
@@ -77,6 +78,9 @@ export function SettingsMenu() {
   );
   const setNotice = useScreenNotice();
   const [bindingIssue, setBindingIssue] = useState("");
+  const [tipIndex, setTipIndex] = useState(0);
+  const tips = drivingTips(keyLabel(prefs.bindings.handbrake), keyLabel(prefs.bindings.brake));
+  const tip = tips[tipIndex];
   const audioVolume=(key:keyof Pick<VehicleAudioSettings,'master'|'ambience'|'engines'|'tires'|'tracks'|'turbo'|'nitrous'|'echo'>,label:string):MenuRow=>({
     id:'audio-'+key,label,value:`${Math.round(audio[key]*100)}%`,adjustable:true,
     action:direction=>audio.update({[key]:Math.round((audio[key]+direction*.05)*100)/100}),
@@ -421,7 +425,22 @@ export function SettingsMenu() {
                         : "automatic",
                   }),
               },
+              {
+                id: "driving-tips",
+                label: "Driving tips",
+                description: "Tap or use left and right to switch techniques.",
+                value: `${tipIndex + 1}/${tips.length} · ${tip.name}`,
+                adjustable: true,
+                action: dir => setTipIndex(i => (i + dir + tips.length) % tips.length),
+              },
             ],
+            content: (
+              <div role="status" aria-atomic="true" data-driving-tip={tip.name}
+                className="space-y-2 border-l-2 border-cyan-400 px-4 py-2 text-sm leading-relaxed text-slate-300">
+                <strong className="text-white">{tip.cue}</strong>
+                <p>{tip.text}</p>
+              </div>
+            ),
           },
           {
             id: "audio",
@@ -507,7 +526,7 @@ export function SettingsMenu() {
             ],
             content: (
               <div className="mt-1 space-y-2 text-xs leading-relaxed text-slate-400">
-                <p>{keyLabel(prefs.bindings.brake)} Service brake · {keyLabel(prefs.bindings.handbrake)} E-brake · Tap while turning above 25 km/h to initiate a drift. Hold the key for 0.6 s to reach full rear brake and release to regain grip. Hold the on-screen lever at any speed to keep the pressure. Tap it again to release.</p>
+                <p>{keyLabel(prefs.bindings.brake)} Service brake · {keyLabel(prefs.bindings.handbrake)} E-brake · Tap while turning above 16 mph to initiate a drift. See Drivetrain → Driving tips for techniques and points. Hold the key for 0.6 s to reach full rear brake and release to regain grip. Hold the on-screen lever at any speed to keep the pressure. Tap it again to release.</p>
                 <p>C / F6 Change camera · Shift+C Actions · F Get out / get in / interact in supported open worlds · Stop before getting out. L Mission Log · {keyLabel(prefs.bindings.headlights)} Headlights · E Engine · H Change vehicle · Shift+H Hazards · Z/X Indicators · Q ABS · T TCS · Page Up / Page Down shift · Shift Tank Ram / car boost · N Horn · R Reset.</p>
                 <p>On foot: W/S or up/down Move forward/back · A/D or left/right Turn · Hold Shift or use the Run toggle · Drag to look around · Space Jump · F Interact · Esc Cancel preparation / leave conversation / pause.</p>
                 <p>Tab Hold scoreboard · F2 Debugger · F3 Latency overlay · Shift+F3 Performance details · F8 Start/stop capture · ` Terminal.</p>

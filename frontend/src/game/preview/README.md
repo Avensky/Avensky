@@ -57,12 +57,14 @@ bay and floor between reflected lights. Orbit the car or open a door to check
 that the highlights move while painted mirror caps keep their color. This
 preview omits moving actors and leaves the driving cameras unchanged.
 
-The full FR-S (BRZ), Camaro, AE86, Mini, CX-30, Fortuner, Land Cruiser,
-Enforcer and Interceptor use their separate mirror faces. The 1998 Supra
-uses only the center mirror because its side glass shares trim. The FR-S
-and Camaro also have measured mirror regions in their near and medium
-browse models. Run `node --test tests/garage-mirrors.test.mjs` from
-`frontend` with those models hydrated after replacing a mesh.
+Dedicated panes use a reflective coating. When glass shares trim, the full
+vehicle uses measured triangle ranges in `mirrorFits.ts` or the cockpit's
+`mirrorParts.ts`. On the 1998 Supra, check both door panes and the center
+mirror. The exhaust shares the door material name and must stay chrome.
+The open Rubicon uses pillar mounts. FR-S and Camaro browse models have
+separate near and medium fits. Run `node --test tests/garage-mirrors.test.mjs
+tests/fleet-mirror-inlays.test.mjs` from `frontend` with the models hydrated
+after replacing a mesh.
 
 For glass checks, look through the BRZ from both sides and the rear, then open
 Inspect. Compare the Skyline and Sierra with their portraits. In the Patrol,
@@ -166,6 +168,11 @@ local imports. It checks each digest, decoded bounds, platform fit, wheel hubs,
 glazing, paint restoration, portrait slot and the dimensions of the shared sheet.
 It does not drive the cars or judge the appearance of a rendered portrait.
 
+For a smaller run, [check the three work pickups](https://staging.avensky.com/?fleet-check=work-pickups).
+This checks their separate portrait strip and all 15 paintable parts on
+each pickup. Inspect the grille, wheel centers and tailgate in the garage.
+The Strand Rescue 08 door graphics and both Baja Sprint spares should remain.
+
 Compare the Sierra with smaller cars from the same Vehicle view. Light smoke
 is the default until a profile saves a different tint on this device. Inspect
 both sides of the Enforcer and Interceptor after their full models load.
@@ -179,7 +186,20 @@ On SwiftShader, llvmpipe and other detected software drivers the shared room
 caps the backing buffer at 900,000 pixels, skips the bloom and planar passes,
 and uses one direct light per decorative bank. The emissive surfaces, glow
 quads and fixture probe remain. Hardware keeps its existing quality settings.
-Use `?garage-safe` to force this path if the browser hides its renderer.
+On private regional staging, a detected software renderer or unavailable
+WebGL context opens the overhead view. Use `?garage-safe` to request it
+directly, including on devices that hide the renderer. Both Enter World and
+Drive use the normal garage spawn and server checks. The overhead view uses
+a BRZ loaner if necessary and leaves the saved favorite alone. If the
+renderer stops during boarding, choose Enter World again to retry.
+If the tab crashes during the first 30 seconds of garage startup, reload
+that tab within two minutes of startup for one overhead attempt. A
+tab-local timestamp clears on normal navigation or after 30 seconds.
+When tab storage is unavailable, use `?garage-safe` directly.
+
+Remove `?garage-safe` to return to the usual 3D view on hardware. Use
+`?garage-3d` to test 3D on a software driver with a working WebGL context.
+Elsewhere, `?garage-safe` forces the software budget.
 Run `node --test tests/garage-budget.test.mjs` to compare 12 direct lights
 with one on a 12-bulb work light and check the pixel ceiling.
 
@@ -187,3 +207,17 @@ For a staging-only visual review use `?vehicle-review=landcruiser` or
 `?vehicle-review=sierra`. This mounts the Vehicle chooser on the live garage
 without starting the character roster or the game connection. Check normal
 character entry separately. This shortcut cannot verify profile saves.
+
+### Point Loma circuit on private staging
+
+With the corrected Point Loma room active as the regional main world, use
+`?ib-loop-check` on staging. Check room status, choose the reviewed private
+Point Loma guide and start the BRZ lap. Keep the tab open. The guide stays
+local. The server chooses a fixed starting position for this run and requires
+an empty grid, a fresh signed-in departure and the pinned collision release.
+Ordinary Enter World departures still use the garage pads.
+
+The clock runs from the first forward crossing to the second. The runout
+allows the BRZ to stop. Inspect tire contact, travel and load along with the
+Voltaire and Famosa samples. A stopped or interrupted run is incomplete.
+A grid lap does not verify the drive from the garage to the circuit.

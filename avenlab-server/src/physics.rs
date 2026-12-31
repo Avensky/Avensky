@@ -105,7 +105,10 @@ pub struct PhysicsWorld {
     pub(crate) runoff: Option<crate::weather::pavement::Runoff>,
     pub(crate) relief: crate::weather::terrain::Relief,
     pub(crate) coast:Option<crate::harbor::Coast>,
+    // Set only by the verified mixed-room loader, never by a map document.
+    pub(crate) native_mixed_ground: bool,
     pub(crate) simulation_time_s: f64,
+    pub(crate) logan_trolley: Option<crate::server::logan_trolley::Departure>,
     pub bridge_motion: Option<crate::harbor::BridgeMotion>,
     bridge_tick: u64,
     automatic_lift: bool,
@@ -172,6 +175,7 @@ impl PhysicsWorld {
         self.clear_storm_works();
         self.land_tornado = false;
         self.drawbridges.clear();
+        self.logan_trolley = None;
         self.bridge_tick=0;
         self.automatic_lift=false;
         self.bridge_motion=map.authored_layout.as_ref().filter(|l|
@@ -180,6 +184,7 @@ impl PhysicsWorld {
         self.serviced_home.clear();
         self.runoff = crate::weather::pavement::Runoff::from_map(&map);
         self.relief = crate::weather::terrain::Relief::build(&map);
+        self.native_mixed_ground = false;
         self.coast=crate::harbor::Coast::from_map(&map);
         self.has_impact_barriers = false;
         if let Some(layout) = &map.authored_layout {
@@ -341,7 +346,7 @@ impl PhysicsWorld {
             v.powertrain=Powertrain::new(v.config.resources);v.cockpit=crate::cockpit::Cockpit::default();
             v.windup=Default::default();
             v.brake_heat=Default::default();
-            v.parking_tires=Default::default();
+            v.landing=Default::default();v.parking_tires=Default::default();
             v.rotors=Default::default();v.water_lift=[0.;4];v.small_craft=Default::default();v.ram=crate::ram::RamState::default();
             v.throttle=0.0;v.steer=0.0;v.brake=0.0;v.handbrake=0.0;v.pitch=0.0;v.yaw=0.0;v.roll=0.0;v.ascend=0.0;
             v.player_flags=0;v.vehicle_flags=if v.powertrain.running { VehicleStateFlags::ENGINE_ON } else { VehicleStateFlags::empty() };v.steer_angle=0.0;v.steer_rate=0.0;v.steering=SteeringState::default();
@@ -685,6 +690,7 @@ impl PhysicsWorld {
         if old==new{return self.vehicles.contains_key(old);}
         if self.vehicles.contains_key(new){return false;}
         let Some(mut vehicle)=self.vehicles.remove(old) else{return false};
+        vehicle.hydraulics.cancel_hop();
         self.drafting.cancel(vehicle.body);
         vehicle.throttle=0.0;vehicle.steer=0.0;vehicle.brake=0.0;vehicle.handbrake=0.0;
         self.body_to_player.insert(vehicle.body,new.into());self.vehicles.insert(new.into(),vehicle);
@@ -779,8 +785,9 @@ impl PhysicsWorld {
             runoff: None,
             relief: Default::default(),
             coast:None,
+            native_mixed_ground: false,
             simulation_time_s: 0.0,
-            drawbridges: Vec::new(), bridge_motion:None, bridge_tick:0, automatic_lift:false,
+            drawbridges: Vec::new(), logan_trolley: None, bridge_motion:None, bridge_tick:0, automatic_lift:false,
             has_impact_barriers: false,
             land_tornado: false,
             soil: Default::default(),
@@ -1153,7 +1160,8 @@ impl PhysicsWorld {
         body.set_angvel(Vector::zeros(), true); body.reset_forces(true); body.reset_torques(true);
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.query_pipeline.update(&self.colliders);
-        if let Some(v)=self.vehicles.get_mut(player_id){v.ram.cancel();v.windup=Default::default();v.parking_tires=Default::default();v.rideshare=None;}
+        if let Some(v)=self.vehicles.get_mut(player_id){v.ram.cancel();v.windup=Default::default();v.landing=Default::default();v.parking_tires=Default::default();v.rideshare=None;}
+        if let Some(v) = self.vehicles.get_mut(player_id) { v.hydraulics.recenter(); }
         if self.assigned_hero(player_id)!=Some("tank"){self.cancel_guard(player_id);}
         self.falling_seconds.remove(player_id);
         Ok(())
@@ -1232,7 +1240,10 @@ impl PhysicsWorld {
         let vehicle = self.vehicles.get_mut(player_id).unwrap();
         vehicle.rideshare = None;
         vehicle.windup = Default::default();
+        vehicle.balance = Default::default();
+        vehicle.landing = Default::default();
         vehicle.parking_tires = Default::default();
+        vehicle.hydraulics.recenter();
         self.synchronize_queries();
         self.falling_seconds.remove(player_id);
     }
@@ -1356,6 +1367,13 @@ impl PhysicsWorld {
         &mut self, id: String, vehicle_id: &str, team: &str, config: VehicleConfig,
         runway_id: Option<&str>,
     ) -> Result<RigidBodyHandle, String> {
+        self.spawn_vehicle_at_site(id, vehicle_id, team, config, runway_id, None)
+    }
+
+    pub(crate) fn spawn_vehicle_at_site(
+        &mut self, id: String, vehicle_id: &str, team: &str, config: VehicleConfig,
+        runway_id: Option<&str>, road_grid: Option<[f32; 4]>,
+    ) -> Result<RigidBodyHandle, String> {
         if self.vehicles.contains_key(&id){return Err("Vehicle already spawned".into());}
         if runway_id.is_some() && !config.is_aircraft() {
             return Err("Choose an aircraft for this runway.".into());
@@ -1365,7 +1383,13 @@ impl PhysicsWorld {
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.query_pipeline.update(&self.colliders);
         let construction_spawn = self.construction_spawn_pose(vehicle_id, RigidBodyHandle::invalid(), config).transpose()?;
-        let (spawn_x, spawn_z, spawn_yaw, road_surface_y) = if let Some((pose, top)) = construction_spawn {
+        let (spawn_x, spawn_z, spawn_yaw, road_surface_y) = if let Some([x, road, z, yaw]) = road_grid {
+            let pose = Isometry::new(vector![x, config.spawn_height(road), z], vector![0., yaw, 0.]);
+            if !self.road_spawn_clear(config, pose, road) {
+                return Err("The staging grid is obstructed or lacks wheel support.".into());
+            }
+            (x, z, yaw, road)
+        } else if let Some((pose, top)) = construction_spawn {
             (pose.translation.x, pose.translation.z, std::f32::consts::FRAC_PI_2, top)
         } else if config.is_vessel() {
             self.validate_vessel_for_region(vehicle_id)?;
@@ -1488,7 +1512,9 @@ impl PhysicsWorld {
         self.vehicles.insert(
             id.clone(),
             Vehicle {
+                hydraulics: crate::hydraulics::Controller::new(config.hydraulic_preset),
                 trail: crate::trail_drive::TrailDrive::from_reduction(config.resources.reduction),
+                landing: Default::default(),
                 brake_heat: Default::default(),
                 parking_tires: Default::default(),
                 windup: Default::default(),
@@ -1514,6 +1540,7 @@ impl PhysicsWorld {
                 steering: SteeringState::default(),
                 rack_torque: 0.0,
                 rack_torque_filtered: 0.0,
+                balance: Default::default(),
                 vehicle_flags: if config.propulsion == crate::vehicle_state::BoatPropulsion::Motor {
                     VehicleStateFlags::ENGINE_ON | VehicleStateFlags::ABS | VehicleStateFlags::TCS
                 } else { VehicleStateFlags::empty() },
@@ -1740,6 +1767,8 @@ impl PhysicsWorld {
         vehicle.ram.cancel();
         vehicle.tires = Default::default();
         vehicle.trail = crate::trail_drive::TrailDrive::from_reduction(config.resources.reduction);
+        vehicle.hydraulics = crate::hydraulics::Controller::new(config.hydraulic_preset);
+        vehicle.landing = Default::default();
         vehicle.parking_tires = Default::default();
         vehicle.windup = Default::default();
         vehicle.freight = None; // Replacing a chassis ends its work ticket.
@@ -1766,6 +1795,7 @@ impl PhysicsWorld {
         vehicle.steering = SteeringState::default();
         vehicle.rack_torque = 0.0;
         vehicle.rack_torque_filtered = 0.0;
+        vehicle.balance = Default::default();
         vehicle.player_flags = 0;
         self.register_vehicle(handle, config);
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
@@ -2183,7 +2213,7 @@ impl PhysicsWorld {
         // smoothing has one owner inside apply_vehicle_forces, not a second
         // rack integrator or a second control pass here.
         // Apply suspension + traction + tire forces exactly once per substep.
-        let brz_brake_reserves = self.apply_vehicle_forces(dt);
+        self.apply_vehicle_forces(dt);
         if !self.trailers.is_empty() { self.apply_trailer_forces(dt); }
         // Each motion class contributes its forces before the same Rapier step.
         self.apply_watercraft_forces(dt);
@@ -2225,10 +2255,6 @@ impl PhysicsWorld {
             &crate::rollover::RoadContacts,
             &(),
         );
-
-        // Spend the same substep's remaining static tire budget only after
-        // integration, while the actual fixed pavement contact still agrees.
-        self.finish_brz_brake_reserves(brz_brake_reserves);
 
         // Collision normal impulses are Rapier's results, after integration.
         // Inspect only each vehicle's contacts; never scan all city colliders.
@@ -2365,15 +2391,17 @@ impl PhysicsWorld {
                 }
             } else if !self.is_defeated(id) {
                 let road = self.spawn_poses.get(id).map(|s| s.1).unwrap_or(0.0);
-                // A bridge, hillside, or tunnel can be far below the
-                // recorded spawn. Recover an unsupported fall, not a car
-                // seated on a real lower road. Use actual resolved wheel
-                // loads, never a height-only assumption or a fallback plane.
-                let supported = vehicle.config.wheeled_ground()
-                    && self.wheels.get(&vehicle.body).is_some_and(|wheels|
-                        wheels.iter().filter(|w| w.grounded && w.normal_force >= 50.).count() >= 2);
                 let elapsed = self.falling_seconds.entry(id.clone()).or_default();
-                if p.y < road - 20.0 && !supported {
+                // A downhill run from Point Loma can stay below the grid for
+                // minutes. Suspension contacts are refreshed each substep.
+                // The mixed room also verifies all four fixed supports after
+                // the tick, independently of this out-of-world recovery timer.
+                let below_spawn = p.y < road - 20.0;
+                let supported = below_spawn && self.native_mixed_ground
+                    && vehicle.config.motion == MotionClass::Ground
+                    && self.wheels.get(&vehicle.body)
+                        .is_some_and(|wheels| wheels.iter().filter(|w| w.grounded).count() >= 3);
+                if below_spawn && !supported {
                     *elapsed += dt;
                     if *elapsed >= 2.0 { recover.push(id.clone()); }
                 } else { *elapsed = 0.0; }
@@ -2673,6 +2701,30 @@ mod tests {
     }
 
     #[test]
+    fn mixed_low_road_keeps_grounded_brz_but_still_recovers_a_real_fall() {
+        let mut world = flat_world();
+        world.native_mixed_ground = true;
+        // Reproduce the Point Loma grid elevation above a low, continuous road.
+        let map = Arc::make_mut(world.active_map.as_mut().unwrap());
+        map.team_spawns.red[0].surface_y = Some(24.56686);
+        let handle = world.spawn_vehicle_for_player("low-road".into(), [0.; 3], "brz", "red").unwrap();
+        let config = world.vehicles["low-road"].config;
+        world.bodies[handle].set_translation(vector![10., config.spawn_height(0.32), 5.], true);
+        // Hold the car on the lower surface for two full recovery intervals.
+        for _ in 0..260 { world.step(SIMULATION_DT); }
+        assert!(!world.ctf_reset_players.contains("low-road"));
+        assert!((world.bodies[handle].translation().x - 10.).abs() < 1.);
+        assert!(world.wheels[&handle].iter().all(|wheel| wheel.grounded));
+
+        world.bodies[handle].set_translation(vector![45., -40., 65.], true);
+        for _ in 0..60 { world.step(SIMULATION_DT); }
+        assert!(world.bodies[handle].translation().y < -20.);
+        for _ in 0..65 { world.step(SIMULATION_DT); }
+        assert!(world.ctf_reset_players.contains("low-road"));
+        assert!(world.bodies[handle].translation().y > 24.);
+    }
+
+    #[test]
     fn reset_and_fall_recovery_return_to_recorded_spawn() {
         let mut world=flat_world();
         let handle=world.spawn_vehicle_for_player("fall-test".into(),[0.0;3],"brz","red").unwrap();
@@ -2857,6 +2909,122 @@ mod tests {
         world.install_map(Arc::new(map));
         world.update_loaded_blocks_around_players();
         world
+    }
+
+    #[test]
+    fn electra_glides_bank_both_ways_and_settle_after_braking() {
+        for model in crate::vehicle_setup::electra_glide::ids() {
+            for steer in [-1., 1.] {
+                let mut world = flat_world();
+                let config = crate::world::regional_mixed_room::palm_vehicle_config(model).unwrap();
+                let h = world.spawn_vehicle_with_config("rider".into(), model, "red", config).unwrap();
+                for _ in 0..90 { world.step(SIMULATION_DT); }
+                let forward = world.bodies[h].rotation() * Vector::z();
+                world.bodies[h].set_linvel(forward * 9., true);
+                let v = world.vehicles.get_mut("rider").unwrap();
+                v.powertrain.engine_requested = true;
+                v.brake = 0.;
+                v.handbrake = 0.;
+                v.steer = steer;
+                let mut peak = 0.0_f32;
+                let mut contact_ticks = 0;
+                for _ in 0..120 {
+                    world.step(SIMULATION_DT);
+                    let b = &world.bodies[h];
+                    let right = b.rotation() * Vector::x();
+                    let up = b.rotation() * Vector::y();
+                    let bank = right.y.atan2(up.y).to_degrees();
+                    peak = peak.max(steer * bank);
+                    assert!(bank.abs() < 30., "{model}: {bank}");
+                    contact_ticks += usize::from(world.wheels[&h].iter().all(|wheel| wheel.grounded));
+                }
+                let v = world.vehicles.get_mut("rider").unwrap();
+                v.steer = 0.;
+                v.brake = 1.;
+                for _ in 0..240 { world.step(SIMULATION_DT); }
+                let b = &world.bodies[h];
+                eprintln!("{model} steer {steer}: inward bank {peak:.2} deg, contact {contact_ticks}/120, stop {:.3} m/s", b.linvel().norm());
+                assert!(peak > 5. && contact_ticks >= 108, "{model}");
+                assert!(b.linvel().norm() < 0.1 && (b.rotation() * Vector::y()).y > 0.995, "{model}");
+            }
+        }
+    }
+
+    #[test]
+    fn electra_glides_track_a_forty_millimeter_road_crown() {
+        for model in crate::vehicle_setup::electra_glide::ids() {
+            let mut world = flat_world();
+            let c = crate::world::regional_mixed_room::palm_vehicle_config(model).unwrap();
+            let h = world.spawn_vehicle_with_config("rider".into(), model, "red", c).unwrap();
+            for _ in 0..90 { world.step(SIMULATION_DT); }
+            let start = *world.bodies[h].translation();
+            let rotation = *world.bodies[h].rotation();
+            let forward = rotation * Vector::z();
+            // Heights for a rounded, 4 m long speed table. Build one
+            // continuous top surface so neither tire hits an internal curb.
+            let mut points = Vec::new();
+            let mut tris = Vec::new();
+            for (i, height) in [0., 0.02, 0.04, 0.04, 0.04, 0.02, 0.].into_iter().enumerate() {
+                for side in [-3., 3.] {
+                    let offset = rotation * vector![side, 0., 4. + i as f32 * (4./6.)];
+                    points.push(point![start.x + offset.x, 0.32 + height, start.z + offset.z]);
+                }
+                if i > 0 {
+                    let j = 2 * (i as u32 - 1);
+                    tris.extend([[j, j + 2, j + 1], [j + 1, j + 2, j + 3]]);
+                }
+            }
+            world.colliders.insert(ColliderBuilder::trimesh(points, tris).build());
+            world.synchronize_queries();
+            world.bodies[h].set_linvel(forward * 8., true);
+            let v = world.vehicles.get_mut("rider").unwrap();
+            v.brake = 0.;
+            v.handbrake = 0.;
+            let mut contact = 0;
+            let mut ticks = 0;
+            let mut distance = 0.;
+            let mut pitch = 0.0_f32;
+            while distance < 13. && ticks < 180 {
+                world.step(SIMULATION_DT);
+                let b = &world.bodies[h];
+                distance = (b.translation() - start).dot(&forward);
+                pitch = pitch.max((b.rotation() * Vector::z()).y.abs().asin().to_degrees());
+                contact += usize::from(world.wheels[&h].iter().all(|w| w.grounded));
+                ticks += 1;
+            }
+            eprintln!("{model}: crown {distance:.2} m, pitch {pitch:.2} deg, contact {contact}/{ticks}");
+            assert!(distance >= 13. && pitch < 12. && contact * 100 >= ticks * 90, "{model}");
+        }
+    }
+
+    #[test]
+    fn electra_glides_dismount_and_remount_in_place_with_separate_rider_load() {
+        for model in crate::vehicle_setup::electra_glide::ids() {
+            assert!(crate::hub::travel::WALKING_MODELS.contains(&model));
+            assert!(!crate::hub::travel::VEHICLES.contains(&model));
+            assert!(crate::vehicle_setup::config_for_vehicle(model).is_none());
+            assert!(crate::vehicle_setup::staging_test_config(model).is_none());
+            assert!(crate::vehicle_setup::staging_fleet_config(model).is_none());
+            let mut world = flat_world();
+            let c = crate::world::regional_mixed_room::palm_vehicle_config(model).unwrap();
+            let h = world.spawn_vehicle_with_config("rider".into(), model, "red", c).unwrap();
+            for _ in 0..120 { crate::hub::park(&mut world, "rider"); world.step(SIMULATION_DT); }
+            let mounted_com = world.bodies[h].mass_properties().local_mprops.local_com.y;
+            let mut hub = crate::hub::Hub::default();
+            hub.interact("rider", None, model, 120, &mut world).unwrap();
+            assert!(hub.walking("rider"));
+            assert!((world.bodies[h].mass() - (c.mass - 80.)).abs() < 0.01);
+            assert!(world.bodies[h].mass_properties().local_mprops.local_com.y < mounted_com);
+            for tick in 121..241 {
+                crate::hub::park(&mut world, "rider");
+                world.step(SIMULATION_DT);
+                hub.step(&world, tick);
+            }
+            hub.interact("rider", Some("rider"), model, 242, &mut world).unwrap();
+            assert!(!hub.walking("rider"));
+            assert!((world.bodies[h].mass() - c.mass).abs() < 0.01);
+            assert_eq!(world.vehicles["rider"].body, h);
+        }
     }
 
     #[test]
@@ -3077,7 +3245,7 @@ mod tests {
             include_str!("assets/staging-test-vehicles.json")
         ).unwrap();
         let road: Vec<serde_json::Value> = serde_json::from_str(include_str!("assets/normalized-road.json")).unwrap();
-        assert_eq!(road.len(), 37);
+        assert_eq!(road.len(), 38);
         entries.extend(road);
         assert!(entries.iter().any(|entry| entry["id"] == crate::physics::construction::TATRA));
         for entry in entries {
@@ -3807,7 +3975,7 @@ mod tests {
                 &serde_json::json!({"compression":compression, "rebound":rebound})).unwrap();
             world.configure_vehicle_for_player("driver", config).unwrap();
             world.bodies[body].set_linvel(Vector::y() * speed, true);
-            let _ = world.apply_vehicle_forces(SIMULATION_DT);
+            world.apply_vehicle_forces(SIMULATION_DT);
             world.wheels[&body].iter().map(|w| w.normal_force).sum::<f32>()
         };
         let down = load(-0.1, 0, 0);

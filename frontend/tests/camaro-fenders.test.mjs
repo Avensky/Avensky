@@ -50,7 +50,11 @@ test("both Camaro fender graphics have solid body paint underneath", async t => 
   const body = car.root.getObjectByName("BODY");
   assert.equal(decal.visible,false);
   assert.equal(scene.getObjectByName(decal.name).visible,true);
-  for (const name of ["GRILL","REARBUMPER_badges","CHEVY_EMBLEM","BODY"]) {
+  for (const name of ["REARBUMPER_badges","CHEVY_EMBLEM"]) {
+    assert.equal(car.root.getObjectByName(name).visible,false,name);
+    assert.equal(scene.getObjectByName(name).visible,true,name+" remains on the cached source");
+  }
+  for (const name of ["GRILL","BODY"]) {
     assert.equal(car.root.getObjectByName(name).visible,true,name);
   }
   applyShowroomPaint(car.root,"camaro","factory","#cc3344");

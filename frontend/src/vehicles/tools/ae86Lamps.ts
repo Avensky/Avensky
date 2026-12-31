@@ -1,8 +1,14 @@
+import { withReflector } from "./lampReflector.ts";
 import { MeshStandardMaterial, type Material, type Mesh } from "three";
 
 // Left and right share one untextured cover. Use vehicle-local metres, centred
 // on the measured optical axis. The original reflector cups stay behind it.
 export const ae86Optics = /* glsl */`
+  // Only the lower bulb of the stacked pair has a clear reverse chamber.
+  bool ae86Reverse(vec3 p) {
+    float x = abs(p.x + .029);
+    return p.z < -1.88 && x >= .440 && x <= .504 && p.y >= .628 && p.y <= .682;
+  }
   float ribbing(vec3 p) {
     vec2 grid = vec2(abs(p.x + .029) + abs(p.z) * .25, p.y) * vec2(670., 920.);
     vec2 contrast = 1. - smoothstep(vec2(1.), vec2(4.), fwidth(grid));
@@ -28,18 +34,25 @@ export const ae86Optics = /* glsl */`
 const coverShader: MeshStandardMaterial["onBeforeCompile"] = shader => {
   shader.vertexShader = "varying vec3 pane;\n" + shader.vertexShader.replace("#include <begin_vertex>", `
     #include <begin_vertex>
-    pane = position - vec3(0.,.004961,0.);
+    pane = position;
+    #ifndef AE86_FLEET_GLASS
+      pane.y -= .004961;
+    #endif
   `);
   shader.fragmentShader = "varying vec3 pane;\n" + ae86Optics + shader.fragmentShader.replace("#include <color_fragment>", `
     #include <color_fragment>
     float x = abs(pane.x + .029);
-    bool clearPane = pane.z < 0. && x < .336;
+    bool clearPane = ae86Reverse(pane);
+    // The narrow inboard strip is passive, with no bulb behind it.
+    float ae86Marker = pane.z < -1.88 && x >= .304 && x < .336 &&
+      pane.y >= .628 && pane.y <= .735 ? 1. : 0.;
     bool amberPane = pane.z > 0. || x >= .64;
     vec3 dye = amberPane ? vec3(.46,.074,.002) : vec3(.36,.002,.005);
     float prism = ribbing(pane);
     diffuseColor.rgb = (clearPane ? vec3(.57,.61,.63) : dye) * (.70 + prism + .32 * filament(pane));
     diffuseColor.a *= clearPane ? .35 : 1. + prism * .35;
   `);
+  shader.fragmentShader = withReflector(shader.fragmentShader, "ae86Marker");
 };
 
 export function ae86LensMaterial(source?: MeshStandardMaterial) {
@@ -51,7 +64,11 @@ export function ae86LensMaterial(source?: MeshStandardMaterial) {
   cover.roughness = .23;
   cover.metalness = 0;
   cover.forceSinglePass = true;
-  cover.onBeforeCompile = coverShader;
+  // The simplified glass is already in vehicle space.
+  cover.onBeforeCompile = source ? coverShader : (shader, renderer) => {
+    coverShader(shader, renderer);
+    shader.vertexShader = "#define AE86_FLEET_GLASS 1\n" + shader.vertexShader;
+  };
   return cover;
 }
 
@@ -65,11 +82,17 @@ export function ae86LampPart(node: Mesh, source: Material) {
   if (node.name === "LightLenses" && (Math.abs(r - .8) < .001 || r === 1) && /^LampCovers(\.\d+)?$/.test(source.name)) {
     return ae86LensMaterial(source);
   }
-  if (source.name === "Reflector.002" && node.geometry.index?.count === 25764) {
+  const indices = node.geometry.index?.count;
+  const popup = indices === 6684 && node.geometry.getAttribute("position")?.count === 1190;
+  if (source.name === "Reflector.002" && (indices === 25764 || popup)) {
     const cup = source.clone();
-    cup.color.setHex(0x55565a);
-    cup.metalness = .78;
-    cup.roughness = .31;
+    cup.color.setHex(popup ? 0x99a9b8 : 0x55565a);
+    cup.metalness = popup ? .68 : .78;
+    cup.roughness = popup ? .24 : .31;
+    cup.transparent = false;
+    cup.opacity = 1;
+    cup.depthWrite = true;
+    cup.userData.opticalInsert = true;
     return cup;
   }
 }

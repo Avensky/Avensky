@@ -1,8 +1,12 @@
+import { prepareRegisteredAlloys } from "./tools/factoryAlloyFinish";
+import { cleanRoadMarks } from "./tools/roadIdentity";
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
-import {popupAngle} from './tools/roadLamps';
-import { measuredWheelHub, restorePartTransform } from "./tools/vehicleVisualRig";
-import { useLiveAppearance } from "./cosmetics/useLiveAppearance";
+import { createAe86Lighting, type Ae86Lighting } from "./tools/ae86Lighting";
+import { measuredAe86Hub, restorePartTransform } from "./tools/vehicleVisualRig";
+import { fitMovingHub } from "./tools/factoryWheelFit";
+import { DrivingAe86Parts } from "./Ae86Exterior";
+import { useDriverPosePriority, useLiveAppearance } from "./cosmetics/useLiveAppearance";
 import { useVehicleVisualAlignment } from "../hooks/useVehicleVisualAlignment";
 import {
   forwardRef,
@@ -60,10 +64,11 @@ const PARTS = {
 
 type Ae86Props = PropsWithChildren<{
   entityId?: string;
+  ae86Lights?: Ae86Lighting;
 }>;
 
 export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
-  { children, entityId },
+  { children, entityId, ae86Lights },
   ref: React.Ref<Group>,
 ) {
   const { scene } = useAssetGLTF(MODEL_PATH); //load the model and get the scene
@@ -77,11 +82,11 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
   const headlightRef = useRef<Object3D | null>(null);
 
   // Allow parent components to access the car group ref
+  const posePriority = useDriverPosePriority(entityId);
   useLiveAppearance(vehicleVisualRef, "ae86", entityId);
   useImperativeHandle(ref, () => vehicleGroupRef.current, []);
 
-  // Headlight animation state
-  const headlightRotation = useRef(0);
+  const lighting = useMemo(() => ae86Lights ?? createAe86Lighting(), [ae86Lights]);
 
   // One completed backend timeline drives both the body and world-space wheels.
   const { getInterpolated } = useVehiclePhysicsInterpolator(entityId);
@@ -138,6 +143,11 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
     return setup;
   }, [scene]);
 
+  useLayoutEffect(() => {
+    const body = clonesByGroup.BODY?.[PARTS.body];
+    if (body) return cleanRoadMarks(body, "ae86");
+  }, [clonesByGroup]);
+
   const wheelRigs = useMemo(() => {
     return (["fl", "fr", "rl", "rr"] as const).map(corner => {
       const parts = clonesByGroup["WHEEL_" + corner.toUpperCase()];
@@ -148,10 +158,12 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
         const source = part && scene.getObjectByName(part.name);
         if (source) restorePartTransform(part, source);
       }
-      return measuredWheelHub(wheel, [wheel], caliper ? [caliper] : []);
+      return measuredAe86Hub(corner, wheel, caliper);
     });
   }, [clonesByGroup, scene]);
   const wheels = useMemo(() => wheelRigs.map(rig => rig?.carrier ?? null), [wheelRigs]);
+
+  useLayoutEffect(() => prepareRegisteredAlloys("ae86", wheels), [wheels]);
 
   useVehicleVisualAlignment(
     "ae86",
@@ -178,12 +190,11 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
     }
   }, [isVehiclePreview, wheelRigs]);
 
-  useFrame(({ scene: world }, delta) => {
-    // Selection previews use the transforms imported from the GLB. Do not let
+  useFrame(({ scene: world, clock }, delta) => {
+    // Selection previews use the factory mounts. Do not let
     // a stale backend snapshot move the preview vehicle or its wheels.
     if (isVehiclePreview) return;
 
-    const inputState = useInputStore.getState();
     const networkState = useNetworkStore.getState();
 
     const localPlayerId = networkState.playerId;
@@ -194,8 +205,6 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
 
     const interp = getInterpolated(id);
     if (!interp) return roadParts?.reset();
-
-    const input = inputState.input;
 
     const group = vehicleGroupRef.current;
 
@@ -221,6 +230,7 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
       // The caliper follows steering and suspension. Only the tire, rim and
       // brake disc roll about the hub.
       rig.carrier.position.set(...wheel.position);
+      fitMovingHub("ae86", wheelId, group, rig.carrier.position);
       rig.carrier.quaternion.set(...wheel.rotation);
 
       wheelSpinAngles.current[index] = MathUtils.euclideanModulo(
@@ -231,25 +241,19 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
       rig.spin.rotation.x = wheelSpinAngles.current[index];
     });
 
-    const vehicleMask = isLocalPlayer
-      ? input.vehicleMask
-      : ((interp as { vehicle_mask?: number }).vehicle_mask ?? 0);
-    const headlights = hasFlag(
-      interp.vehicle_mask ?? vehicleMask,
-      VehicleFlags.HEADLIGHTS,
-    );
+    // Road lenses and beams use the interpolated masks even for the driver.
+    // Only a standalone rig without a network mask reads local input.
+    const mask = interp.vehicle_mask ?? (!ae86Lights && isLocalPlayer ? useInputStore.getState().input.vehicleMask : 0);
     const highBeam = Boolean((interp.cluster_mask ?? 0) & (1 << 3));
-    headlightRotation.current = popupAngle(headlightRotation.current, headlights, highBeam, delta);
-    if (headlightRef.current) {
-      headlightRef.current.rotation.x = headlightRotation.current;
-    }
-
-  });
+    const angle = lighting.lift(clock.elapsedTime, delta, hasFlag(mask, VehicleFlags.HEADLIGHTS), highBeam);
+    if (headlightRef.current) headlightRef.current.rotation.x = angle;
+  }, posePriority);
 
   return (
     <>
       <group ref={vehicleGroupRef}>
         <group ref={vehicleVisualRef}>{renderedGroups.BODY}</group>
+        <DrivingAe86Parts lighting={lighting} body={vehicleVisualRef} entityId={entityId} setup={isVehiclePreview}/>
         {isVehiclePreview &&
           wheels.map((wheel, i) =>
             wheel ? (

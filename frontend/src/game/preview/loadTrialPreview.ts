@@ -1,3 +1,4 @@
+import truckPreviews from "../../../scripts/staging-truck-previews.json" with { type: "json" };
 import {localFleetFile} from "../heroes/normalizedFleet";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
@@ -12,6 +13,7 @@ let loader: GLTFLoader | undefined;
 let previousDecode: Promise<void> = Promise.resolve();
 
 export async function loadTrialPreview(path: string, signal: AbortSignal, verifyDigest?: string) {
+  verifyDigest ??= truckPreviews.find(row => row.url === path)?.sha256;
   const file=verifyDigest ? undefined : localFleetFile(path);
   const url=file?"":assetUrl(path);
   const response=file??await fetch(url,{signal});

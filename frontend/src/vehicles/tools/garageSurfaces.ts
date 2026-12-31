@@ -1,4 +1,5 @@
 import { Vector4, type MeshStandardMaterial } from "three";
+import { CLEAR_LAMP_OPACITY } from "./fleetFinish.ts";
 import dimensions from "../tuning/dimensions.json" with {type:"json"};
 
 // Right/left X, height above the tire floor, Z. Derived from roadLensGeometry
@@ -39,9 +40,11 @@ export function garageSurfaces(material:MeshStandardMaterial, model:string, laye
     `);
     const glass=layer==="glass";
     const detail=layer==="blower";
+    if (glass) shader.uniforms.frontCoverOpacity = { value: model === "brz" ? .16 : CLEAR_LAMP_OPACITY };
     shader.fragmentShader=`
       varying vec3 surfacePoint;
       uniform vec4 opticalCenter, axleCenters, surfaceFit;
+      ${glass ? "uniform float frontCoverOpacity;" : ""}
     `+shader.fragmentShader.replace("#include <lights_physical_fragment>",`
       vec3 sp=surfacePoint;
       vec3 rgb=diffuseColor.rgb;
@@ -54,7 +57,7 @@ export function garageSurfaces(material:MeshStandardMaterial, model:string, laye
         float lx=sp.x>0.0 ? opticalCenter.x : opticalCenter.y;
         vec3 lamp=sp-vec3(lx,opticalCenter.zw);
         if(abs(lamp.x)<.34 && abs(lamp.y)<.20 && abs(lamp.z)<.32 && spread<.15) {
-          diffuseColor=vec4(.70,.82,.91,.16);
+          diffuseColor=vec4(.70,.82,.91,frontCoverOpacity);
           metalnessFactor=0.0;
           roughnessFactor=.09;
           totalEmissiveRadiance=vec3(.008,.012,.018);

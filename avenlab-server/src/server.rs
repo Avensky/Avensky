@@ -4,7 +4,7 @@ use crate::{
     social::{accounts::AccountAccess, actions::SocialAction, database, model::*, security},
     spawn::Team,
     state::{InputPacket},
-    world_sessions::WorldRuntime,
+    world_sessions::{SpawnSite, WorldRuntime},
 };
 use serde_json::{Value, json};
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
@@ -32,6 +32,12 @@ tokio::task_local! {
     static STRAND_LIVE_DIR: PathBuf;
     static STRAND_PILOT: bool;
 }
+enum GarageStart {
+    Team,
+    Home,
+    Grid(SpawnSite),
+}
+
 pub struct Server {
     private_staging: bool,
     marina_collection_enabled: bool,
@@ -95,7 +101,7 @@ impl Server {
         Ok(Self {
             private_staging,
             marina_collection_enabled: staging_marina::collection_enabled()?,
-            staff: crate::social::authoring::Staff::load(),
+            staff: crate::social::authoring::Staff::load(private_staging),
             operations: Mutex::new(()),
             chat: Mutex::new(Default::default()),
             matches: Mutex::new(Default::default()),
@@ -253,6 +259,7 @@ impl Server {
     }
     // Replacements must checkpoint/remove the old socket and restore its lease atomically.
     async fn disconnect_locked(&self, player: &str) {
+        if let Some(access) = &self.accounts { access.set_garage_reviewer(player, None); }
         {
             let mut clients = self.connections.lock().await;
             let Some(client) = clients.get(player) else { return; };
@@ -415,10 +422,21 @@ impl Server {
             let strand_dir = if strand_main { std::env::var_os("AVENLAB_STAGING_STRAND_DIR").map(PathBuf::from) } else { None };
             #[cfg(test)]
             let strand_dir = if strand_main { STRAND_LIVE_DIR.try_with(Clone::clone).ok() } else { None };
+            let mixed = if strand_main { crate::world::regional_mixed_room::configured()? } else { None };
+            if mixed.is_some() && (strand_dir.is_some() || data.authored.main_world != Some(world_id)) {
+                return Err("Select the regional main world and exactly one collision provider.".into());
+            }
             let saved_map = if strand_main { None } else { data.world_document(source_id, &map).cloned() };
             drop(data);
             let mut loaded = tokio::task::spawn_blocking(move || {
-                if strand_main {
+                if let Some((directory,digest)) = mixed {
+                    let (physics,live) = crate::world::regional_mixed_room::open(&directory,&digest)?;
+                    let mut game=crate::state::SharedGameState::new();
+                    game.room_id=world_id;
+                    let mut room=WorldRuntime::from_parts(game,physics);
+                    room.mixed_live=Some(live);
+                    Ok(room)
+                } else if strand_main {
                     // Legacy fixtures are isolated to specifically scoped tests.
                     #[cfg(test)]
                     if strand_dir.is_none() && (trial.is_some() || legacy_pilot) {
@@ -466,7 +484,10 @@ impl Server {
             if self.private_staging && world.is_staging_marina() {
                 loaded.physics.install_construction_yard();
             }
-            if loaded.strand_live.is_none() && crate::hub::available(&world) { loaded.enable_hub(); }
+            if loaded.mixed_live.as_ref().is_some_and(|live| live.walkable())
+                || (!loaded.streamed_trial() && crate::hub::available(&world)) {
+                loaded.enable_hub();
+            }
             Arc::new(Mutex::new(loaded))
         };
         if let Some(mode) = world.mode {
@@ -542,11 +563,62 @@ impl Server {
         self.spawn_with_ride(player, map, vehicle, departure, None).await
     }
     pub async fn spawn_with_ride(&self, player: &str, map: &str, vehicle: &str, departure: Option<&str>, ride: Option<&serde_json::Value>) -> Result<(), String> {
+        self.spawn_from_garage(player, map, vehicle, departure, ride, GarageStart::Team).await
+    }
+    pub(crate) async fn spawn_request(&self, player: &str, request: &Value) -> Result<(), String> {
+        let map = request["map"].as_str().unwrap_or_default();
+        let vehicle = request["vehicle"].as_str().unwrap_or_default();
+        let departure = request["garage_departure"].as_str();
+        let Some(grid) = request.get("staging_grid") else {
+            if self.private_staging && map == "binational_practice" && crate::hub::supports_vehicle(vehicle)
+                && request["mode"] == "sandbox"
+                && (request["garage_start"] == "home"
+                    || (request.get("garage_start").is_none() && departure.is_some_and(|ticket| !ticket.is_empty())))
+            {
+                return self.spawn_from_garage(player, map, vehicle, departure, request.get("ride"), GarageStart::Home).await;
+            }
+            return self.spawn_with_ride(player, map, vehicle, departure, request.get("ride")).await;
+        };
+        // A named diagnostic on a frozen installation. No coordinates or ride overrides.
+        let site = match grid.as_str() {
+            Some("point-loma") => SpawnSite::PointLoma,
+            Some("palm-avenue-west") => SpawnSite::PalmAvenue { west: true },
+            Some("palm-avenue-east") => SpawnSite::PalmAvenue { west: false },
+            Some("palm-flyover-left") => SpawnSite::PalmFlyover { left: true },
+            Some("palm-flyover-right") => SpawnSite::PalmFlyover { left: false },
+            Some("palm-north-left") => SpawnSite::PalmNorth { left: true },
+            Some("palm-north-straight") => SpawnSite::PalmNorth { left: false },
+            Some("exit-5a-inside") => SpawnSite::Exit5a { inside: true },
+            Some("exit-5a-outside") => SpawnSite::Exit5a { inside: false },
+            _ => return Err("Invalid staging grid request.".into()),
+        };
+        if !self.private_staging
+            || request["mode"].as_str() != Some("sandbox") || map != "binational_practice"
+            || vehicle != "brz" || departure.is_none_or(str::is_empty)
+            || request.as_object().is_none_or(|fields| fields.keys().any(|key|
+                !matches!(key.as_str(), "type" | "map" | "mode" | "vehicle" | "garage_departure" | "staging_grid")))
+        {
+            return Err("Invalid staging grid request.".into());
+        }
+        self.spawn_from_garage(player, map, vehicle, departure, None, GarageStart::Grid(site)).await
+    }
+    async fn spawn_from_garage(&self, player: &str, map: &str, vehicle: &str, departure: Option<&str>,
+        ride: Option<&Value>, start: GarageStart) -> Result<(), String> {
+        let diagnostic = matches!(start, GarageStart::Grid(_));
         let map = installed_map_id(map);
         let _operation = self.operations.lock().await;
         let current = {
             let clients = self.connections.lock().await;
             let client = clients.get(player).ok_or("The connection closed.")?;
+            if diagnostic && (client.staging_session.is_none() || client.profile_id.is_none() || client.world_id.is_none()) {
+                return Err("Join the staging main world from a signed-in garage first.".into());
+            }
+            if matches!(start, GarageStart::Home) && vehicle != "brz"
+                && (client.staging_session.as_deref().is_none_or(str::is_empty)
+                    || client.profile_id.is_none() || client.world_id.is_none())
+            {
+                return Err("Choose your vehicle from the signed-in Garage first.".into());
+            }
             if departure.is_some() && client.garage_departure.as_deref() != departure {
                 return Err("This garage departure is no longer active.".into());
             }
@@ -554,6 +626,10 @@ impl Server {
         };
         if let Some(world_id) = current {
             let data=self.data.lock().await;
+            if diagnostic && (data.regional_entry() != Some(world_id) || data.authored.main_world != Some(world_id)
+                || !data.worlds.get(&world_id).is_some_and(|w| w.mode.is_none() && w.map == map)) {
+                return Err("The staging grid requires regional Free Drive as the main world.".into());
+            }
             let matches=data.worlds.get(&world_id).is_some_and(|world|world.map==map ||
                 (map=="streaming_endless_city" && world.mode.is_some_and(|m|m.bucket()==0) &&
                  crate::harbor::VARIANTS.contains(&world.map.as_str())));
@@ -627,11 +703,11 @@ impl Server {
         }
         let initial=!room.physics.vehicles.contains_key(player);
         let practice = allow_ride && room.round.is_none();
-        // First private streamed trial certifies the stock chassis only.
-        // Saved appearance stays available, but tuning does not change the
-        // measured footprint or powertrain used by this diagnostic.
-        let ride = ride.filter(|_| practice && room.strand_live.is_none());
-        let server_default = if room.strand_live.is_some() { None } else { server_default };
+        // Never apply a general practice build to a streamed room. The normal
+        // regional home departure filters the chosen chassis settings below.
+        let home_ride = ride;
+        let ride = ride.filter(|_| practice && !room.streamed_trial());
+        let server_default = if room.streamed_trial() { None } else { server_default };
         // A completely stock garage sends no ride object. Treat this exactly
         // like a build with no bottle, without changing fixed match loadouts.
         let no_bottle = initial && practice && !ride.is_some_and(|v| v.get("nitrous_bottle").and_then(serde_json::Value::as_bool) == Some(true))
@@ -645,7 +721,49 @@ impl Server {
             if let Some(value) = ride { c = crate::vehicle_tuning::practice_ride(vehicle, c, value)?; }
             Some(c)
         } else { None };
-        room.spawn(player, vehicle)?;
+        if let GarageStart::Grid(site) = start {
+            if !initial || !practice || current != Some(room.game.room_id) || !room.game.clients.contains_key(player)
+                || room.game.clients.len() != 1 || room.game.entities.len() != 1 || room.club.team_race.is_some()
+            {
+                return Err("The staging grid requires a fresh solo Free Drive departure.".into());
+            }
+            room.spawn_for_departure(player, vehicle, site)?;
+        } else if matches!(start, GarageStart::Home) && practice && room.mixed_live.is_some()
+            && current == Some(room.game.room_id) && room.game.clients.contains_key(player)
+            && let Some(actor) = profile.as_deref()
+        {
+            let (site, copy) = {
+                let data = self.data.lock().await;
+                if data.regional_entry() == current && data.authored.main_world == current {
+                    let driver = data.profile(actor)?;
+                    if (self.player_accounts_enabled() || driver.account.is_some()) && !self.full_garage(player, driver) {
+                        if vehicle != "brz" && !driver.progression.garage_vehicles().contains(vehicle) {
+                            return Err("Choose a vehicle you own for Free Drive.".into());
+                        }
+                        for (field, kit) in [("air_preset", "air"), ("hydraulic_preset", "hydraulic")] {
+                            if home_ride.is_some_and(|ride| ride.get(field).is_some_and(|v| !v.is_null()))
+                                && !driver.progression.garage_suspension.get(vehicle).is_some_and(|set| set.contains(kit))
+                            {
+                                return Err("Choose a suspension kit owned by this car.".into());
+                            }
+                        }
+                    }
+                    (SpawnSite::Home(room.garage_departure_site(&data, actor)), Some(driver.progression.running_gear_copy(vehicle)))
+                } else { (SpawnSite::Team, None) }
+            };
+            if let Some(copy) = copy && let Some(car) = room.physics.vehicles.get(player)
+                && room.game.entities.get(player).and_then(|e| e.vehicle_id.as_deref()) == Some(vehicle)
+            {
+                let base = crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?;
+                car.confirm_running_gear(copy, &crate::vehicle_tuning::regional_ride(base, home_ride)?)?;
+            }
+            room.spawn_with_home_ride(player, vehicle, site, home_ride)?;
+            if initial && let Some(car) = room.physics.vehicles.get_mut(player) {
+                car.tires.garage_copy = copy;
+            }
+        } else {
+            room.spawn(player, vehicle)?;
+        }
         // A stock practice spawn only changes resource capacity. Rebuilding the
         // same chassis here incorrectly applies the vehicle swap clearance test.
         let config = if stock_without_bottle {
@@ -663,6 +781,19 @@ impl Server {
             }
             config
         };
+        // Apply once on a fresh free-drive spawn, including builds with no
+        // ride payload. Keep fixed matches and stock diagnostics unchanged.
+        let mut config = config;
+        if initial && practice && !room.streamed_trial() && appearance.spoiler != "factory" {
+            if let (Some(stock), Some(car)) = (crate::vehicle_setup::config_for_vehicle(vehicle),
+                                                room.physics.vehicles.get_mut(player)) {
+                let speed = appearance.wing_speed(vehicle, stock.max_speed, car.config.max_speed);
+                if speed > car.config.max_speed {
+                    car.config.max_speed = speed;
+                    config = Some(car.config);
+                }
+            }
+        }
         if let Some(config) = config {
             room.game.broadcast_vehicle_config_json(player,serde_json::json!({
                 "type":"vehicle_config","data":crate::state::VehicleConfigPayload::new(player,config)
@@ -707,6 +838,18 @@ impl Server {
         if !self.connections.lock().await.contains_key(player) {
             return Err("The connection closed.".into());
         }
+        if action == "regional_installation_get" {
+            return self.regional_installation(player, &value).await;
+        }
+        if action == "staging_bus_ride" {
+            return self.staging_bus_ride(player, &value).await;
+        }
+        if action == "regional_trolley_depart" {
+            return self.depart_trolley(player, &value).await;
+        }
+        if matches!(action, "regional_teleport" | "regional_delivery") {
+            return self.regional_teleport(player, &value).await;
+        }
         // Chat does not serialize profiles, republish social views or touch physics.
         if action == "dispatch" { return self.handle_dispatch(player, &value).await; }
         if action == "roadside" {
@@ -725,6 +868,22 @@ impl Server {
             }
             return room.roadside(player, command);
         }
+        if action == "hydraulics" {
+            let runtime = self.runtime(player).await?;
+            let mut room = runtime.lock().await;
+            let command = value["command"].as_str().ok_or("Choose a hydraulic setting.")?;
+            // A retained vehicle keeps its installed kit. Only a fresh practice
+            // spawn can fit one. Do not accept a target player from the client.
+            let current = room.game.entities.get(player).and_then(|e| e.vehicle_id.as_deref());
+            if value["world"].as_u64() != Some(room.game.room_id as u64)
+                || current.is_none() || value["vehicle"].as_str() != current
+                || room.round.is_some() || room.streamed_trial() || room.hub_walking(player)
+            {
+                if command == "status" { return Ok(json!({"mode": null, "cooldown": 0})); }
+                return Err("Choose your current practice vehicle.".into());
+            }
+            return room.physics.hydraulic_action(player, command);
+        }
         if action == "trail_drive" {
             let runtime = self.runtime(player).await?;
             let mut room = runtime.lock().await;
@@ -734,7 +893,7 @@ impl Server {
                 || value.get("vehicle").and_then(Value::as_str) != Some(id) {
                 return Err("Select your current off-road vehicle.".into());
             }
-            if room.hub_walking(player) { return Err("Get back in the driver’s seat.".into()); }
+            if room.hub_walking(player) || room.game.bus_rides.contains_key(player) { return Err("Get back in the driver’s seat.".into()); }
             let requested = value.get("setting").map(|v| serde_json::from_value(v.clone()))
                 .transpose().map_err(|_| "Invalid transfer case setting.")?;
             let setting = room.physics.trail_drive(player, requested)?;
@@ -763,7 +922,7 @@ impl Server {
             | "rookie_cup_invite" | "rookie_cup_accept" | "rookie_cup_decline") {
             return self.handle_team_race(player, action, &value).await;
         }
-        if matches!(action, "parking_get" | "parking_reserve" | "parking_return" | "parking_release") {
+        if matches!(action, "parking_get" | "parking_reserve" | "parking_return" | "parking_release" | "residence_grant" | "residence_revoke") {
             return self.handle_parking(player, action, &value).await;
         }
         if matches!(action, "uri_get" | "uri_talk" | "uri_accept" | "uri_cancel") {
@@ -777,11 +936,28 @@ impl Server {
                 .to_string()
         };
         let result = match action {
+            "residence_get" | "residence_move" => return self.personal_residence(player, action, &value).await,
             "garage_layout_get" | "garage_layout_save" => return self.personal_garage(player, action, &value).await,
+            "garage_order" => {
+                let receipt = self.place_garage_order(player, &value).await?;
+                self.publish_for(Some(player)).await;
+                return Ok(receipt);
+            }
+            "garage_build_claim" => {
+                let receipt = self.claim_garage_build(player, &value).await?;
+                self.publish_for(Some(player)).await;
+                return Ok(receipt);
+            }
+            "garage_running_gear_save" => return self.save_running_gear(player, &value).await,
+            "garage_suspension_buy" => {
+                let receipt = self.buy_garage_suspension(player, &value).await?;
+                self.publish_for(Some(player)).await;
+                return Ok(receipt);
+            }
             "character_create" | "character_create_styled" | "character_select" | "character_delete" | "character_voice_equip" => self.handle_character_slots(player, &value).await?,
             "roster_save" | "world_approve" | "world_set_main" => self.author(player, action, &value).await?,
             "mode_join" | "mode_cancel" | "mode_leave" | "hero_select" | "skin_redeem" | "skin_equip"
-            | "hero_loadout_save" | "character_equip" | "character_outfit_save" | "character_outfit_delete"
+            | "hero_loadout_save" | "character_equip" | "character_haircut" | "character_outfit_save" | "character_outfit_delete"
             | "editor_apply" => self.handle_alpha(player, &value).await?,
 
             // These handlers reply directly or publish their own config/gameplay packet.
@@ -1055,6 +1231,8 @@ impl Server {
 
 mod authoring;
 mod garage;
+mod regional_installation;
+pub(crate) mod logan_trolley;
 mod alpha_sessions;
 mod editor_documents;
 mod staging_marina;
@@ -1062,6 +1240,7 @@ mod career_trials;
 mod team_race;
 mod marina_hauling;
 mod kayak_crew;
+mod bus;
 mod characters;
 mod identity;
 mod staging_sign_in;

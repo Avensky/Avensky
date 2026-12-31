@@ -3,6 +3,8 @@ import {EngineHud} from "./EngineShop";
 import {TuningHud} from "./GarageTuner";
 import {hasProfile} from "../../vehicles/tuning/geometry";
 import { observeSuspension, suspensionDirty, suspensionView } from "../preview/suspensionPreview";
+import { stockTires, tiresFor } from "../../net/tireSetup";
+import { hasChassisOffsets, observeTune, savedTune } from "../../vehicles/tuning/store";
 import { buildFor, subscribeRide } from "../../net/rideSetup";
 import { VEHICLE_APPEARANCE_TABS, STOCK_VEHICLE_SUMMARY, vehicleStudioSection } from "./vehicleStudioTabs";
 import { observeWorkshopViewport } from "../preview/workshopViewport";
@@ -137,6 +139,7 @@ export function VehicleStudio({
   const stage = (id: string) => Math.max(0, Math.min(limits.maxStage, displayStages[id] ?? 0));
   const spec = useSyncExternalStore(subscribeGarageSpecs, () => garageSpec(vehicleId));
   const ride = useSyncExternalStore(observeSuspension, () => suspensionView(vehicleId).road);
+  const roadMM = useSyncExternalStore(observeSuspension, () => suspensionView(vehicleId).roadMM);
   const ridePreview = useSyncExternalStore(observeSuspension, () => suspensionDirty(vehicleId));
   const gearbox = useSyncExternalStore(subscribeRide, () => buildFor(vehicleId).gearbox);
   const layout = marine ? "PROP & RUDDER" : systems === "tracked" ? "TRACK DRIVE"
@@ -154,7 +157,9 @@ export function VehicleStudio({
     : ["engine_force", "max_speed", "acceleration", "quarter_mile", "mu_base", "brake_force"];
   const readouts = rows.filter(row => keys.includes(row.key)).sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key));
   const hasDetails = marine || Boolean(spec || rows.some(row => row.key === "fuel_economy"));
-  const tuned = Object.values(stages).some(value => value > 0) || gearbox !== "stock" || Object.values(ride).some(value => value !== 0);
+  const customTires = useSyncExternalStore(subscribeRide, () => tiresFor(vehicleId) !== stockTires);
+  const customChassis = useSyncExternalStore(observeTune, () => hasChassisOffsets(savedTune(vehicleId)));
+  const tuned = customTires || customChassis || Object.values(stages).some(value => value > 0) || gearbox !== "stock" || Object.values(ride).some(value => value !== 0);
   const stockCooling = getVehicleStockPerformance(vehicleId).cooling_multiplier ?? 1;
   const coolingBonus = Math.round(((displaySummary.cooling_multiplier ?? stockCooling) / stockCooling - 1) * 100);
   const indicators: GarageStat[] = [
@@ -219,7 +224,7 @@ export function VehicleStudio({
             <div className="drivetrain-readings" id={contentId + "-drivetrain"} hidden={collapsedPanels.drivetrain}>
               <VehicleDrivetrainSummary id={contentId + "-specs"} vehicle={vehicleId} speedUnit={speedUnit} weight={rows.find(row => row.key === "mass")?.valueText ?? "—"}
                 economy={rows.find(row => row.key === "fuel_economy")?.valueText}
-                spec={spec && { ...spec, sag: Math.round(spec.sag / (1 + ride.spring / 10)), clearance: spec.clearance + ride.height * 10 }}
+                spec={spec && { ...spec, sag: Math.round(spec.sag / (1 + ride.spring / 10)), clearance: spec.clearance + roadMM }}
                 layout={layout} damping={resolved.suspension_damping_ratio} yawDamping={displaySummary.angular_damping}
                 expanded={hasDetails && more}
                 heading={hasDetails && <OverlayHeading title="Full specs" open={more} target={contentId + "-specs"}

@@ -1,7 +1,19 @@
+import { prepareRegisteredAlloys } from "./factoryAlloyFinish.ts";
+import { isBrzFactoryRim } from "./brzRimFinish.ts";
+import { fitVehicleMirrors } from "./vehicleMirrors.ts";
+import { fitAdventureSurfaces } from "./adventureSurfaces.ts";
+import { fitCx30Surfaces } from "./cx30Surfaces.ts";
+import { fitCharger70Surfaces } from "./charger70Surfaces.ts";
+import { fitSupra98Surfaces } from "./supra98Surfaces.ts";
+import { cleanRoadMarks } from "./roadIdentity.ts";
+import { separateOpticalGlass } from "./sportsOptics.ts";
+import { finishReflection, reflectionRole } from "./fleetReflections.ts";
 import {garageSurfaces} from "./garageSurfaces.ts";
 import { WINDOW_TONES, DEFAULT_WINDOW_TONE, type WindowTone } from "../../game/preview/windowTones.ts";
+import { fitMarussiaSurfaces } from "./marussiaSurfaces.ts";
 import { fitWheelWells } from "./wheelWell.ts";
-import { archiveLens, clearLamp, frontCover, finishBareRim, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
+import { fitFactoryWheels } from "./factoryWheelFit.ts";
+import { archiveLens, clearLamp, frontCover, finishBareRim, finishDarkAlloy, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
 import { ae86DetailSlot, applyAe86Details } from "./ae86Details.ts";
 import {prepareLampLenses} from "./lampLenses.ts";
 import { repairArchiveSupra, repairAe86Material, repairSupraHighlights } from "./assetMaterialRepairs.ts";
@@ -74,6 +86,16 @@ export function isVehicleWindowMaterial(name: string, object?: Object3D, model?:
   if ((model === "sierra" && name === "glass") || (model === "mini" && name === "RoofGlass") ||
       (model === "landcruiser" && name === "roof_glass")) return true;
   if (model === "supra-1998" && name === "wigeon_glass") return true;
+  // The factory AE86 exports its cabin glazing in the exact Glass assembly.
+  // Keep the original slot identity through both the live rig and garage clone.
+  if (model === "ae86" && object) {
+    for (let part: Object3D | null = object; part; part = part.parent) {
+      if (part.name !== "Glass") continue;
+      if (nonWindowGlass.test(name) || /rubber|seal|trim|plastic|chrome|metal|opaque/i.test(name)) return false;
+      return /^glass(?:[._ -]?\d+)*$/i.test(name) ||
+        /window|windshield|windscreen|wind_screen/i.test(name) || object.name === "Glass";
+    }
+  }
   if (model === "camaro" && /^black_glass/i.test(name)) return false;
   if (model === "camaro" && object && isCamaroWindow(object)) return true;
   if (nonWindowGlass.test(name)) return false;
@@ -116,8 +138,13 @@ function asPhysicalGlass(source: Material) {
 // Used by both the complete-GLB preview and the runtime TSX rigs. Textures and
 // geometry remain shared; only materials belong to a particular vehicle instance.
 export function createVehicleMaterial(source: Material, glass: boolean, model: MaterialRepairModel): Material {
-  if (glass) return asPhysicalGlass(source);
+  if (glass) return separateOpticalGlass(asPhysicalGlass(source), model);
   const material = source.clone();
+  const reflection = reflectionRole(model, source);
+  if (reflection && material instanceof MeshStandardMaterial) {
+    finishReflection(material, reflection);
+    return material;
+  }
   if (material instanceof MeshStandardMaterial && model !== "ae86") {
     // GLBs contain widely varying HDR chrome defaults. Keep each model's
     // textures and color, but prevent mirror-sharp highlights in the shared
@@ -134,14 +161,15 @@ export function createVehicleMaterial(source: Material, glass: boolean, model: M
       material.clearcoatRoughness = Math.max(material.clearcoatRoughness, 0.2);
     }
   }
+  if (model === "brz" && isBrzFactoryRim(material)) finishDarkAlloy(material);
   if (model === "supra") repairSupraHighlights(material);
   if (model === "supra-1998") repairArchiveSupra(material);
   material.needsUpdate = true;
   return material;
 }
 
-// The BRZ exports a second tint sheet on each pane. The Skyline exports the
-// inner faces separately. Blending both at 50% obscures 75% of the cabin.
+// The BRZ exports a second tint sheet on each pane. Blending both at 50%
+// obscures 75% of the cabin.
 // Keep the double-sided base pane intact, including its unpaired edges.
 function redundantWindow(mesh: Mesh, model: string) {
   if (!mesh.parent || mesh.children.length || Array.isArray(mesh.material)) return false;
@@ -152,17 +180,13 @@ function redundantWindow(mesh: Mesh, model: string) {
     return mesh.parent.children.some(other => other instanceof Mesh && other.visible &&
       other.name === pane && other.material.name === slot);
   }
-  if (model === "skyline34" && slot === "rNissan_SkylineGTRR34F2_1999Window_Material1.001" &&
-      mesh.geometry.index?.count === 654) {
-    return mesh.parent.children.some(other => other instanceof Mesh && other.visible &&
-      other.material.name === slot.slice(0, -4) && other.geometry.index?.count === 1578);
-  }
   return false;
 }
 
 export function prepareVehicleVisual(scene: Group, model: string) {
   // Clone the complete scene, including wheel collections beside VEHICLE_ROOT.
   const root = cloneSkeleton(scene) as Group;
+  fitFactoryWheels(root, model);
   const releaseWells=fitWheelWells(root,model);
   const materials = new Set<Material>();
   const glassMaterials = new Set<MeshPhysicalMaterial>();
@@ -174,13 +198,13 @@ export function prepareVehicleVisual(scene: Group, model: string) {
     if (redundantWindow(object, model)) object.visible = false;
     if (model === "camaro" && isCamaroFenderDecal(object)) object.visible = false;
     const repair = (source: Material) => {
-      const lens=frontCover(model,source,object.name) || model==="supra-1998" && archiveLens(source.name,object.name);
+      const lens=frontCover(model, source, object.name, !Array.isArray(object.material)) || model==="supra-1998" && archiveLens(source.name,object.name);
       // These two exports reuse roof paint and black body paint on the spokes.
       // Split only the wheel variant, leaving the original trim and tire maps intact.
       const spoke=/^SPIN_(?:FL|FR|RL|RR)_GEO/i.test(object.name) &&
         ((model==="landcruiser" && source.name==="roof_secondary") ||
          (model==="sierra" && source.name==="BlackPaint"));
-      const wheel=spoke ? "alloy" : model==="ae86" ? undefined : missingWheelFinish(source,object.name);
+      const wheel=spoke ? "alloy" : model==="ae86" || model==="brz" && isBrzFactoryRim(source) ? undefined : missingWheelFinish(source,object.name);
       const glass = !lens && isVehicleWindowMaterial(source.name, object, model) || (model === "supra" && isSupraWindowMaterial(source.name));
       const opaqueCamaroSurface = model === "camaro" && !glass && isCamaroOpaqueSurface(source, object);
       const detail = model === "ae86" && !glass ? ae86DetailSlot(object, source) : undefined;
@@ -206,8 +230,28 @@ export function prepareVehicleVisual(scene: Group, model: string) {
     };
     object.material = Array.isArray(object.material) ? object.material.map(repair) : repair(object.material);
   });
+  const releaseMarks = cleanRoadMarks(root, model);
+  const releaseMarussia=fitMarussiaSurfaces(model,root);
   const releaseLenses=prepareLampLenses(root, model);
-  return { root, materials, glassMaterials, dispose: () => { releaseLenses(); releaseWells?.(); for (const material of materials) material.dispose(); } };
+  const releaseSupra = model === "supra-1998" ? fitSupra98Surfaces(root) : undefined;
+  const releaseAdventure = fitAdventureSurfaces(model, root);
+  const releaseCx30 = fitCx30Surfaces(model, root);
+  const releaseCharger70 = fitCharger70Surfaces(model, root);
+  const releaseMirrors = fitVehicleMirrors(root, model);
+  const releaseAlloys = prepareRegisteredAlloys(model, [root]);
+  return { root, materials, glassMaterials, dispose: () => {
+    releaseAlloys?.();
+    releaseMirrors?.();
+    releaseCharger70?.();
+    releaseCx30?.();
+    releaseAdventure?.();
+    releaseSupra?.();
+    releaseLenses();
+    releaseMarussia?.();
+    releaseMarks?.();
+    releaseWells?.();
+    for (const material of materials) material.dispose();
+  } };
 }
 
 const interiorTint = new Color(0xffffff);

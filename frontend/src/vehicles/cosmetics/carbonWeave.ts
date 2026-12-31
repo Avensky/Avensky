@@ -1,12 +1,13 @@
 import { Color, Mesh, MeshStandardMaterial, type Object3D } from "three";
-import { isVehicleBodyMaterial } from "../../game/preview/garageVehiclePaint.ts";
+import { isVehicleBodyMaterial, setVeyrite, shadeVeyrite, veyriteSkin } from "../../game/preview/garageVehiclePaint.ts";
+import { underCamaroCoat } from "../../game/preview/camaroPaint.ts";
 
 export const CARBON = "#292e34";
 const graphite = new Color(CARBON);
 
 // Use object coordinates so opening a door or rotating the turntable cannot
 // slide the weave. Blend to solid graphite before individual tows alias.
-export function installWeave(material: MeshStandardMaterial, enabled: { value: boolean }) {
+export function installWeave(material: MeshStandardMaterial, enabled: { value: boolean }, deckOnly = false) {
   const compile = material.onBeforeCompile, cache = material.customProgramCacheKey;
   const key = cache.call(material);
   material.customProgramCacheKey = () => key + "|twill-1";
@@ -37,9 +38,11 @@ export function installWeave(material: MeshStandardMaterial, enabled: { value: b
             roughnessFactor = clamp(roughnessFactor + (.5-over)*.105*visible,.08,1.0);
           }
         }`);
+    shadeVeyrite(shader, deckOnly);
   };
   material.needsUpdate = true;
   return () => {
+    setVeyrite(material);
     material.onBeforeCompile = compile;
     material.customProgramCacheKey = cache;
     material.needsUpdate = true;
@@ -48,16 +51,26 @@ export function installWeave(material: MeshStandardMaterial, enabled: { value: b
 
 export function mountWeave(root: Object3D, model: string) {
   const enabled = {value:false};
-  const materials = new Set<MeshStandardMaterial>();
+  const materials = new Map<MeshStandardMaterial, string>();
   root.traverse(mesh => {
     if (!(mesh instanceof Mesh)) return;
     for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-      if (m instanceof MeshStandardMaterial && isVehicleBodyMaterial(m.name,model)) materials.add(m);
+      if (m instanceof MeshStandardMaterial && isVehicleBodyMaterial(m.name,model)) materials.set(m, mesh.name);
     }
   });
-  const release = Array.from(materials, m => installWeave(m,enabled));
+  // These rear panels share a draw with the raised wing. Reuse the fitted
+  // deck mask. Standalone spoiler meshes never receive the pearl coat.
+  const release = Array.from(materials, ([m,name]) => {
+    const deckOnly = name === "TRUNK_WING" || name === "boot_ok001_2" || name.startsWith("tWing6a_");
+    const mount = () => installWeave(m,enabled,deckOnly);
+    return model === "camaro" ? underCamaroCoat(m, mount) : mount();
+  });
   return {
-    update(style?: object) {
+    update(style?: { body?: string; skin?: string }) {
+      const skin = veyriteSkin(style);
+      for (const [material,name] of materials) {
+        if (!/spoiler/i.test(name)) setVeyrite(material, skin);
+      }
       enabled.value = Object.entries(style ?? {}).some(([k,v]) =>
         (k === "body" || k.endsWith("Color") || k.endsWith("Accent")) && typeof v === "string" && v.toLowerCase() === CARBON);
     },

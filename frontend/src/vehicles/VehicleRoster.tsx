@@ -38,10 +38,16 @@ import { Supra } from "./Supra";
 import { Tank } from "./Tank";
 import {NavalVessel} from './NavalVessel';
 import { VehiclePresentation } from "./VehicleReadiness";
+import { ae86Edition } from "./ae86Installed";
 import { canonicalVehicleId } from "./vehicleIdentity";
 import { assetAvailable, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import { stagingTestVehicle } from "./stagingTestVehicles";
 import { StagingTestVehicleModel } from "./StagingTestVehicleModel";
+
+function hasAe86Lighting(vehicle: RosterEntity["vehicle_id"]) {
+  const id = canonicalVehicleId(vehicle);
+  return id === "ae86" || Boolean(ae86Edition(id));
+}
 
 function VehicleFallback({
   entity,
@@ -105,7 +111,10 @@ function GlbVehicle({ entity, fallbackTier }: { entity: RosterEntity; fallbackTi
 
   let model: ReactNode;
 
-  switch (vehicleId) {
+  // Finish in-flight legacy sessions with the hero while preserving the
+  // server's presentation identity for acknowledgement and handoff.
+  const modelId = ae86Edition(vehicleId) ? "ae86" : vehicleId;
+  switch (modelId) {
     case "enforcer":
     case "interceptor":
     case "charger70":
@@ -115,14 +124,14 @@ function GlbVehicle({ entity, fallbackTier }: { entity: RosterEntity; fallbackTi
     case "fortuner":
     case "landcruiser":
     case "mini":
-      model = <SocketCar entityId={entity.id} model={vehicleId} />;
+      model = <SocketCar entityId={entity.id} model={modelId} />;
       break;
 
     case "cx30":
       model = <Cx30 entityId={entity.id} />;
       break;
     case "ae86":
-      model = <Ae86 entityId={entity.id} />;
+      model = <Ae86 entityId={entity.id} ae86Lights={entity.ae86Lights} />;
       break;
 
     case "brz":
@@ -174,7 +183,7 @@ export const VehicleRoster = memo(function VehicleRoster() {
   const previewHero=useAlphaStore(s=>s.previewHero);
   const previewVehicle=previewHero==='hawaii-rescue'||previewHero==='louisiana'?previewHero:preview;
   const overrides = useRenderSettingsStore((s) => s.vehicleOverrides);
-  const selectRoster = useMemo(() => createRosterSelector(), []);
+  const selectRoster = useMemo(() => createRosterSelector(hasAe86Lighting), []);
   const entities = useMotionView(selectRoster);
   const lampsEnabled=useRenderSettingsStore(s=>s.vehicleLights);
   // Use the same asset as GlbVehicle even when the snapshot says Scion FR-S.
@@ -182,16 +191,20 @@ export const VehicleRoster = memo(function VehicleRoster() {
   const lampCars = useMemo(() => entities
     .filter(e => ['glb','hybrid'].includes(overrides[e.id] ?? mode))
     .map(car => {
-      const model = canonicalVehicleId(car.vehicle_id);
+      const id = canonicalVehicleId(car.vehicle_id);
+      // A saved edition can be wearing its original donor ID while the
+      // actual rig (and both moving lenses) are the installed AE86.
+      const model = ae86Edition(id) ? "ae86" : id;
       return model === car.vehicle_id ? car : { ...car, vehicle_id: model };
     }), [entities, overrides, mode]);
-  const bowGuests = useMotionView(useShallow(state =>
-    (state.snapshot?.entities ?? []).flatMap(entity => entity.paddle_crew ? [entity.paddle_crew[0]] : [])));
-  const occupiedCars = useMemo(() => lampCars.filter(car => !bowGuests.includes(car.id)
-    && (overlay !== "vehicle_select" || car.id !== local)), [lampCars, bowGuests, overlay, local]);
+  const passengers = useMotionView(useShallow(state =>
+    (state.snapshot?.entities ?? []).flatMap(entity => entity.paddle_crew ? [entity.paddle_crew[0]] :
+      entity.bus_riders?.map(([guest]) => guest) ?? [])));
+  const occupiedCars = useMemo(() => lampCars.filter(car => !passengers.includes(car.id) && car.vehicle_id !== "stage-city-bus"
+    && (overlay !== "vehicle_select" || car.id !== local)), [lampCars, passengers, overlay, local]);
   const transitions = useHubTransitionStore(state => state.transitions);
   const preparing = useHubTransitionStore(state => state.preparing ?? state.awaiting);
-  const transitionCars = entities.filter(entity => supportsHubTransition(entity.vehicle_id) && !bowGuests.includes(entity.id)
+  const transitionCars = entities.filter(entity => supportsHubTransition(entity.vehicle_id) && !passengers.includes(entity.id)
     && (transitions[entity.id] || preparing?.actorId === entity.id));
 
   const driver = lampCars.find(car=>car.id===local);

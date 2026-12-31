@@ -1,5 +1,6 @@
+import { hasSkylineLivery, skylinePaint } from "./skylinePaint.ts";
 import { setCamaroPaintMap } from "./camaroPaint.ts";
-import { Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
+import { Color, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
 import type { PaintFinish } from "../../vehicles/cosmetics/paintFinishes";
 
 /** The AE86 exports pure-white, fairly polished paint. Under HDR garage lamps
@@ -41,6 +42,7 @@ export function applyShowroomPaint(root: Object3D, model: string, finish: "facto
       seen.add(material);
       // Three serializes userData when cloning a panel. A Color would turn
       // into an integer and reset would lose the original linear channels.
+      if (model === "skyline34") skylinePaint(material, !overrideColor && finish === "factory");
       const original = material.userData.showroomFactoryColor ??= material.color.toArray();
       if (model === "camaro") setCamaroPaintMap(material, Boolean(overrideColor) || finish !== "factory");
       if (!overrideColor && finish === "factory") material.color.fromArray(original);
@@ -63,6 +65,53 @@ const vehicleBodyMaterialNames:Record<string,RegExp>={
 };
 
 export function isVehicleBodyMaterial(name:string,model:string){return vehicleBodyMaterialNames[model]?.test(name)??false;}
+
+const veyrite = {
+  tideglass: { body: "#096d74", shoulder: "#1cb3af", edge: "#adf9d8" },
+  nightfall: { body: "#342965", shoulder: "#b52b89", edge: "#ffba59" },
+};
+export type VeyriteSkin = keyof typeof veyrite;
+
+/** A matching swatch alone is still ordinary paint. Old saves can also
+ * retain a skin ID after the player has repainted the body by hand. */
+export function veyriteSkin(style?: { skin?: string; body?: string } | null): VeyriteSkin | undefined {
+  const skin = style?.skin;
+  return (skin === "tideglass" || skin === "nightfall") &&
+    style?.body?.toLowerCase() === veyrite[skin].body ? skin : undefined;
+}
+
+// Three includes defines in its program key even when a vinyl layer wraps
+// onBeforeCompile. Ordinary paints retain the original shader and key.
+export function setVeyrite(material: MeshStandardMaterial, skin?: VeyriteSkin) {
+  const { defines } = material as MeshStandardMaterial & { defines: Record<string, number | string> };
+  const next = skin === "tideglass" ? 1 : skin === "nightfall" ? 2 : undefined;
+  if (defines.AV_VEYRITE === next) return;
+  if (next) defines.AV_VEYRITE = next;
+  else delete defines.AV_VEYRITE;
+  material.needsUpdate = true;
+}
+
+/** After the Skyline normal repair and all artwork, shift just the body
+ * pigment. Preserve neutral atlas shading, alpha and the physical lighting. */
+export function shadeVeyrite(shader: Parameters<MeshStandardMaterial["onBeforeCompile"]>[0], deckOnly = false) {
+  const code = shader.defines?.AV_VEYRITE;
+  if (!code || (deckOnly && !shader.uniforms.avtrunkFrame)) return;
+  const palette = code === 1 ? veyrite.tideglass : veyrite.nightfall;
+  const rgb = (hex: string) => "vec3(" + new Color(hex).toArray().map(c => c.toFixed(8)).join(",") + ")";
+  shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_maps>", `
+    #include <normal_fragment_maps>
+    {
+      const vec3 pigment = ${rgb(palette.body)};
+      float shade = dot(diffuseColor.rgb, pigment) / dot(pigment, pigment);
+      vec3 delta = diffuseColor.rgb - shade * pigment;
+      if (${deckOnly ? "avPanelSide < -.5 && " : ""}shade > .015 && dot(delta,delta) < .0000003 * shade * shade) {
+        vec3 viewDir = isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition);
+        float tilt = 1. - clamp(dot(normal,viewDir),0.,1.);
+        vec3 pearl = mix(pigment, ${rgb(palette.shoulder)}, .76 * smoothstep(.05,.66,tilt));
+        diffuseColor.rgb = shade * mix(pearl, ${rgb(palette.edge)}, .86 * smoothstep(.58,.99,tilt));
+      }
+    }`);
+}
 
 /** The full models, portrait bake and instanced fleet share this response. */
 export function applyPaintFinish(material: MeshStandardMaterial, softness: number, finish: PaintFinish, metallic: number) {
@@ -99,7 +148,10 @@ export function applyShowroomHighlights(root: Object3D, softness: number, finish
         material.transmission = 0;
         material.needsUpdate = true;
       }
-      applyPaintFinish(material, softness, finish, metallic);
+      // Stock loadouts resolve to gloss. Keep the silver livery's broader
+      // reflections without changing repaints or high-gloss finishes.
+      const stockSilver = model === "skyline34" && finish === "gloss" && hasSkylineLivery(material);
+      applyPaintFinish(material, softness, stockSilver ? "factory" : finish, metallic);
     }
   });
 }

@@ -176,7 +176,7 @@ test("alpha selection, queue and HUD route to their own state owners", async (t)
             worldName: null,
             worldMap: null,
           });
-          prefs.getState().update({ favoriteVehicles: ["brz"] });
+          prefs.getState().update({ favoriteVehicles: ["review-tacoma-baja", "brz"] });
           alpha.getState().clearHero();
           alpha.getState().chooseMode("sandbox");
           ui.setState({ screen: "mode_select", overlay: null });

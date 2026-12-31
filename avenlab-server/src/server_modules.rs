@@ -37,6 +37,7 @@ mod state;
 use avenlab_physics::suspension as suspension_contact;
 mod vehicle_debug;
 mod trail_drive;
+mod hydraulics;
 mod windup;
 mod brake_heat;
 mod parking_tire;
@@ -50,6 +51,9 @@ mod tow_yard;
 mod trailer;
 use avenlab_physics::tracked_drive;
 mod vehicle_setup;
+#[cfg(test)]
+mod silverado_handling_test;
+mod emergency_vehicle;
 mod vehicle_state;
 mod vehicle_tuning;
 mod world;

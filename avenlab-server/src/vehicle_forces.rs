@@ -25,6 +25,7 @@ pub(crate) mod pavement_seam;
 
 #[path = "pickup_suspension.rs"]
 mod pickup_suspension;
+pub(crate) use pickup_suspension::Landing;
 
 static CONTACT_TRACE_ENABLED: OnceLock<bool> = OnceLock::new();
 static CONTACT_TRACE_TICK: AtomicU32 = AtomicU32::new(0);
@@ -122,7 +123,7 @@ fn wheel_pose_rotation(
     rotation: Rotation<Real>, forward: Vector<Real>, ground_normal: Option<Vector<Real>>,
     steer_angle: f32,
 ) -> [f32; 4] {
-    // This ray-wheel solver has no camber linkage. Grounded wheels use the
+    // The base orientation precedes the static axle tilt. Tracks and independent Baja hubs use the
     // contact frame instead of inheriting the body's entire roll/pitch. Their
     // centers, orientation and diagnostics now agree about the support plane.
     // Airborne wheels retain chassis orientation and steering; never pin them.
@@ -151,27 +152,46 @@ impl ImpulseAccumulator {
     }
 }
 
-type BrakeContactReserve = (ColliderHandle, Point<Real>, Vector<Real>, Vector<Real>, Real);
-
-/// A one-substep budget remaining after the anchored tire impulses. Never
-/// persists across a contact swap, throttle change, or physics substep.
-pub(crate) struct BrzBrakeReserve {
-    handle: RigidBodyHandle,
-    contacts: [Option<BrakeContactReserve>; 4],
+// The regional road network uses real distances. Keep the stock tank and
+// shaft-work calculation, without the accelerated fuel clock of short matches.
+fn road_trip_resources(
+    config: &crate::vehicle_state::VehicleConfig,
+    regional_free_drive: bool,
+) -> crate::powertrain::ResourceConfig {
+    let mut resources = config.resources;
+    if !regional_free_drive || !config.wheeled_ground() {
+        return resources;
+    }
+    if resources.fuel_rate_multiplier > 1.0 {
+        resources.fuel_rate_multiplier = 1.0;
+        // At 120 Hz, 0.8 L/h rounds to zero per f32 subtraction on a
+        // full 50 L tank. 1.8 L/h still registers on the 72 L cars.
+        if resources.idle_liters_per_hour > 0.0 {
+            resources.idle_liters_per_hour = resources.idle_liters_per_hour.max(1.8);
+        }
+    }
+    if config.road_hull == Some(crate::road_hulls::RoadHull::Brz) {
+        // Sustained second and third gear used to trigger repeated thermal
+        // recovery. Scale the fitted radiator, retaining upgrade differences
+        // and the shared overheat, damage and reduced-power thresholds.
+        resources.cooling_multiplier *= 2.0;
+    }
+    resources
 }
 
 impl PhysicsWorld {
     /// Sense and solve each substep. Snapshot geometry is refreshed separately
     /// after Rapier finishes integrating the outer step.
-    pub(crate) fn apply_vehicle_forces(&mut self, dt: Real) -> Vec<BrzBrakeReserve> {
-        let mut brake_reserves = Vec::new();
+    pub(crate) fn apply_vehicle_forces(&mut self, dt: Real) {
         let multiplayer = self.vehicles.len() > 1;
         // The crawl rebound correction is reviewed for free driving only.
         // Competitive combat keeps the factory response used by damage/guard
         // mechanics; the room's existing server-owned mode is authoritative.
         let free_driving = !self.combat_allowed();
+        let regional_free_drive = free_driving && self.active_map_id() == Some("binational_practice");
         // The final tire solve owns road eligibility for the next frame.
         self.drafting.paved.clear();
+        self.drafting.drift_road.clear();
         // Reuse per-call buffers across vehicles; no data survives a substep.
         let mut thermal_dt=0.0;
         if self.tire_thermals {
@@ -195,8 +215,12 @@ impl PhysicsWorld {
         for (&handle, wheels) in self.wheels.iter_mut() {
             let Some(body_ro) = self.bodies.get(handle) else { continue };
             let Some(player_id) = self.body_to_player.get(&handle) else { continue };
-            if self.vehicles.get(player_id).is_some_and(|v| v.yard_custody || v.carried_by.is_some()) { continue; }
             let Some(vehicle) = self.vehicles.get_mut(player_id) else { continue };
+            if vehicle.yard_custody || vehicle.carried_by.is_some() {
+                vehicle.landing = Default::default();
+                vehicle.hydraulics.recenter();
+                continue;
+            }
             let disabled = self.vehicle_health.get(player_id).is_some_and(|h|h.defeated);
             vehicle.vehicle_flags.remove(VehicleStateFlags::DECK_HOLD);
             let road_vehicle = vehicle.config.wheeled_ground();
@@ -211,6 +235,12 @@ impl PhysicsWorld {
             let in_park = !disabled && !vehicle.config.tracked && vehicle.cockpit.enabled && vehicle.cockpit.gear == 8;
             if disabled || wheels.is_empty() || vehicle.config.tracked { vehicle.rotors = Default::default(); }
             if wheels.is_empty() { continue; }
+            if vehicle.config.hydraulic_preset.is_some() {
+                vehicle.hydraulics.step(
+                    dt, body_ro, wheels, &vehicle.config,
+                    disabled || self.trailers.contains_key(&handle), vehicle.throttle,
+                );
+            }
             for wheel in wheels.iter_mut(){wheel.skid_intensity=0.0;wheel.tire_contact=None;}
 
             let local_velocity = body_ro.rotation().inverse() * body_ro.linvel();
@@ -249,7 +279,7 @@ impl PhysicsWorld {
                 && vehicle.cockpit.enabled && vehicle.cockpit.gear == 8 {
                 vehicle.throttle.clamp(0., 1.)
             } else if pivot_demand { steer_input.abs() * 0.85 } else { throttle };
-            let mut engine_resources=vehicle.config.resources;
+            let mut engine_resources = road_trip_resources(&vehicle.config, regional_free_drive);
             if vehicle.config.tracked||guarding||limping{vehicle.powertrain.boost_requested=false;}
             // Ram softens the extra stress with a bounded net heat budget; it must
             // not turn the unchanged radiator into an ability-powered cooler.
@@ -259,10 +289,14 @@ impl PhysicsWorld {
             }
             let base_top_speed = if vehicle.powertrain.thermal_recovery { (vehicle.config.max_speed * 0.35).min(8.0) } else { vehicle.config.max_speed * ram_speed / engine_resources.reduction };
             let base_top_speed = if limping { base_top_speed.min(crate::roadside::LIMP_SPEED) } else { base_top_speed };
-            if !disabled { vehicle.powertrain.advance_drive(engine_resources, Demand {
+            // A partial pedal is used to balance a powered slide. Keep the
+            // existing shift schedule there and outside regional Free Drive.
+            let coast_hold = regional_free_drive && (engine_throttle <= 0.05
+                || (handbrake < 0.05 && local_velocity.x.abs() < 0.15 * longitudinal_speed.abs()));
+            if !disabled { vehicle.powertrain.advance_with_shift_policy(engine_resources, Demand {
                 throttle:engine_throttle, longitudinal_speed,
                 wheel_radius: vehicle.config.wheel_radius, engine_force: vehicle.config.engine_force, top_speed:base_top_speed,
-            }, dt, !vehicle.config.tracked && !wheels.is_empty()); }
+            }, dt, !vehicle.config.tracked && !wheels.is_empty(), coast_hold); }
             if vehicle.config.tracked{
                 let consuming=vehicle.ram.active()&&vehicle.powertrain.running&&!vehicle.powertrain.thermal_recovery;
                 if consuming{vehicle.powertrain.nos_remaining_s=(vehicle.powertrain.nos_remaining_s-dt).max(0.0);}
@@ -281,6 +315,7 @@ impl PhysicsWorld {
             contacts.clear();
             suspension_contacts.clear();
             let body_mass = body_ro.mass() as f32;
+            let (load_damping, brake_bias) = vehicle.config.work_response(body_mass);
             // N per wheel at the nominal equal-load state. Actual spring/ARB
             // loads below control grip; this reference is only a scaling basis.
             let wheel_mass = body_mass / wheels.len() as f32;
@@ -288,6 +323,11 @@ impl PhysicsWorld {
             let mut compression = [None;4];
             let mut loads = [0.0;4];
             let thermal=self.tire_thermals && !vehicle.config.tracked;
+            let setup = vehicle.config.tire_setup;
+            let all_terrain = setup.all_terrain(vehicle.config.all_terrain_tires);
+            let aired = vehicle.tires.aired_down;
+            let flotation = setup.rut_footprint(aired);
+            let rolling = setup.rolling_drag(aired);
 
             let cfg = steering_config(vehicle);
             let guard_steering=if guarding {(1.0/(1.0+longitudinal_speed.abs()/120.0)).max(0.75)}else{1.0};
@@ -295,7 +335,10 @@ impl PhysicsWorld {
             let lock = if vehicle.config.pickup.is_some() {
                 1. - 0.30 * ((longitudinal_speed.abs() - 4.) / 17.).clamp(0., 1.)
             } else { 1. };
-            let target = if vehicle.config.tracked {0.0}else{steer_input * cfg.max_steer_angle*guard_steering*lock};
+            let max_angle = if vehicle.config.motorcycle {
+                crate::vehicle_setup::electra_glide::steer_limit(&vehicle.config, longitudinal_speed)
+            } else { cfg.max_steer_angle };
+            let target = if vehicle.config.tracked {0.0}else{steer_input * max_angle*guard_steering*lock};
             // One active steering strategy: a 0.10 s exponential response.
             // The legacy torque rack is not called. Ackermann below is geometry,
             // not another smoothing pass; positive input turns toward local -X.
@@ -311,9 +354,11 @@ impl PhysicsWorld {
             vehicle.tires.sink = [0.; 4];
             let mut radii = [0.; 4];
             let mut pavement_grade = [None; 4];
-            let footprint = vehicle.config.pickup.map(|_| pickup_suspension::Footprint {
-                body: body_ro, query: &self.query_pipeline, bodies: &self.bodies, colliders: &self.colliders,
-            });
+            let footprint = (vehicle.config.pickup.is_some() || self.native_mixed_ground)
+                .then_some(pickup_suspension::Footprint {
+                    shoulder: self.native_mixed_ground && vehicle.config.pickup.is_none(),
+                    body: body_ro, query: &self.query_pipeline, bodies: &self.bodies, colliders: &self.colliders,
+                });
             for wheel in wheels.iter_mut() {
                 let id = WheelId::from_debug(&wheel.debug_id);
                 if !disabled { radii[id.index()] = wheel.radius; }
@@ -324,8 +369,13 @@ impl PhysicsWorld {
                 let measured = match &footprint {
                     Some(probe) => probe.contact(wheel, &vehicle.steering, fz_ref, ray),
                     None => ray,
-                };
+                }.filter(|(_, hit)| hit.compression > 0.
+                    || !vehicle.config.pickup.is_some_and(|p| p.independent_rear)
+                    || pickup_suspension::baja_reaches(wheel, body_ro, hit.hit_point, hit.ground_normal));
                 let Some((support, mut contact)) = measured else {
+                    if vehicle.config.pickup.is_some_and(|p| p.landing_damper) {
+                        vehicle.landing[id.index()].airborne(dt);
+                    }
                     if thermal && thermal_dt>0.0 {wheel.thermal.step(thermal_dt,vehicle.config.resources.ambient_c,longitudinal_speed,0.0,0.0,0.0);}
                     wheel.grounded = false;
                     wheel.compression = 0.0;
@@ -355,7 +405,9 @@ impl PhysicsWorld {
                     let surface = Surface::from_collider_tag(self.colliders[support].user_data);
                     if crate::soft_ground::soft(surface) {
                         let depth = self.soil.read(contact.hit_point.coords.into(), surface, self.simulation_time_s);
-                        let burden = crate::soft_ground::resistance(depth, vehicle.config.all_terrain_tires, vehicle.tires.aired_down);
+                        let base = crate::soft_ground::resistance(depth, all_terrain, vehicle.tires.aired_down);
+                        // Even a wide, deflated tire sinks fully in a bottomless rut.
+                        let burden = (base * (1. - flotation * (1. - depth))).clamp(0., 1.);
                         resistance[id.index()] = burden;
                         if contact.normal_force > 100. { vehicle.tires.depth = vehicle.tires.depth.max(depth); }
                         // Lower the effective spring support in an existing rut.
@@ -377,16 +429,18 @@ impl PhysicsWorld {
                 } else {
                     1.0
                 };
-                let scale = vehicle.config.damper_scale[usize::from(rebound)] * factory_rebound;
-                if scale != 1. {
-                    // Keep the shared solver's road-normal velocity, bump stop
-                    // and impact cap. Change only the damper part of support.
+                let scale = vehicle.config.damper_scale[usize::from(rebound)] * factory_rebound
+                    * load_damping[usize::from(!id.is_front())];
+                let spring = vehicle.config.spring_compression(contact.compression);
+                if scale != 1. || spring != contact.compression {
+                    // Preserve the physical wheel position, road-normal velocity,
+                    // bump stop and impact cap when the spring is preloaded.
                     let alignment = (body_ro.rotation() * Vector::y()).dot(&contact.ground_normal).max(0.35);
-                    let support = |factor| crate::suspension_contact::compute_suspension_force(
-                        contact.compression, contact.suspension_vel, wheel.stiffness, wheel.damping * factor,
+                    let support = |stroke, factor| crate::suspension_contact::compute_suspension_force(
+                        stroke, contact.suspension_vel, wheel.stiffness, wheel.damping * factor,
                     ) / alignment;
-                    let stop = (contact.normal_force - support(1.)).max(0.);
-                    contact.normal_force = (support(scale) + stop).min(2.2 * fz_ref);
+                    let stop = (contact.normal_force - support(contact.compression, 1.)).max(0.);
+                    contact.normal_force = (support(spring, scale) + stop).min(2.2 * fz_ref);
                 }
 
                 if let Some(pickup) = vehicle.config.pickup.filter(|_| !id.is_front()) {
@@ -398,6 +452,27 @@ impl PhysicsWorld {
                     let alignment = (body_ro.rotation() * Vector::y()).dot(&contact.ground_normal).max(0.35);
                     let helper = wheel.stiffness * pickup.helper_rate * extra * extra / (travel * alignment);
                     contact.normal_force = (contact.normal_force + helper).min(2.2 * fz_ref);
+                }
+
+                // Use a single resolved load for the strut, tire and telemetry.
+                // Don't interpret a moving carrier's velocity as landing speed.
+                if let Some(pickup) = vehicle.config.pickup.filter(|p| p.landing_damper) {
+                    let landing = &mut vehicle.landing[id.index()];
+                    if self.colliders[support].parent().is_none_or(|h| self.bodies[h].is_fixed()) {
+                        let fraction = if id.is_front() { pickup.empty_front } else { 1. - pickup.empty_front };
+                        let alignment = (body_ro.rotation() * Vector::y()).dot(&contact.ground_normal);
+                        let speed = -contact.suspension_vel * alignment;
+                        let gain = landing.compression(speed);
+                        if gain > 0. {
+                            let target = pickup_suspension::landing_support(
+                                contact.normal_force, fz_ref * 2. * fraction, alignment,
+                                speed, wheel.max_length - contact.compression,
+                            );
+                            contact.normal_force += gain * (target - contact.normal_force);
+                        }
+                    } else {
+                        *landing = Default::default();
+                    }
                 }
 
                 // On a vessel deck, or when parked on another moving road,
@@ -453,7 +528,7 @@ impl PhysicsWorld {
                 WheelId::FL, WheelId::FR, &mut loads, &compression,
                 vehicle.config.arb_front, fz_ref,
             );
-            let rear_scale = if vehicle.config.pickup.is_some() {
+            let rear_scale = if vehicle.config.pickup.is_some_and(|p| !p.independent_rear) {
                 let scale = articulation_scale(compression, body_ro.linvel().norm());
                 pickup_suspension::link_loads(&mut loads, (1. - scale) / 0.8);
                 scale
@@ -514,6 +589,8 @@ impl PhysicsWorld {
                     loads[contact.wheel.index()], fz_ref, vehicle.config.load_sensitivity,
                 );
                 let surface = surfaces[contact.wheel.index()];
+                let mut road_rain = 0.;
+                let mut depth = 0.;
                 if exposed {
                     // Keep the same longitudinal and lateral budget for both
                     // axles. ABS and traction control see the reduced limits.
@@ -522,6 +599,7 @@ impl PhysicsWorld {
                     let rain = if grade.is_some() && wetness > 0. {
                         crate::weather::road_wetness(self.simulation_time_s,x,z)
                     } else { wetness };
+                    road_rain = rain;
                     let loss = rain * match surface {
                         Surface::Firm => 0.10,
                         Surface::Sand => 0.04,
@@ -529,7 +607,7 @@ impl PhysicsWorld {
                         Surface::Grass => 0.22,
                         Surface::Dirt => 0.12,
                     };
-                    let depth = grade.map_or(0., |slope| crate::weather::pavement::depth(
+                    depth = grade.map_or(0., |slope| crate::weather::pavement::depth(
                         self.runoff, contact.hit_point, slope, rain));
                     let water = crate::weather::pavement::loss(depth, contact.v_long);
                     let i = contact.wheel.index();
@@ -542,22 +620,29 @@ impl PhysicsWorld {
                 if !exposed && previous_lift[index] > 0. {
                     vehicle.water_lift[index] = crate::weather::pavement::lift(previous_lift[index],0.,0.,1.,dt);
                 }
+                if (aired || setup != crate::vehicle_tuning::TireSetup::STOCK) && matches!(surface, Surface::Firm) {
+                    let (long, lat) = setup.contact_grip(contact.wheel.is_front(), road_rain, depth,
+                        contact.normal_force / fz_ref.max(1.), aired);
+                    contact.mu_long *= long;
+                    contact.mu_lat *= lat;
+                }
                 let support = 1. - vehicle.water_lift[index];
                 contact.mu_long *= support;
                 contact.mu_lat *= support;
-                if matches!(surface, Surface::Firm) && vehicle.tires.aired_down {
-                    let drag = -0.018 * contact.normal_force * dt * (contact.v_long / 2.).clamp(-1., 1.);
+                if matches!(surface, Surface::Firm) && rolling > 0. {
+                    let drag = -rolling * contact.normal_force * dt * (contact.v_long / 2.).clamp(-1., 1.);
                     impulses.at_points.push((Vector::from(contact.forward) * drag, Point::from(contact.hit_point)));
                 }
                 if !matches!(surface, Surface::Firm) {
-                    let tire = surface.tire_response(vehicle.config.all_terrain_tires);
-                    contact.mu_long *= tire.drive_grip;
-                    contact.mu_lat *= tire.lateral_grip;
+                    let tire = surface.tire_response(all_terrain);
+                    let (drive, lateral, drag_scale) = setup.loose_response(surface, aired);
+                    contact.mu_long *= tire.drive_grip * drive;
+                    contact.mu_lat *= tire.lateral_grip * lateral;
                     let rut = resistance[index];
                     let bog = ((rut - 0.06) / 0.94).clamp(0., 1.);
                     contact.mu_long *= 1. - 0.97 * bog;
                     contact.mu_lat *= 1. - 0.35 * bog;
-                    let drag = tire.rolling_impulse(contact.v_long, contact.normal_force, dt)
+                    let drag = drag_scale * tire.rolling_impulse(contact.v_long, contact.normal_force, dt)
                         - (contact.v_long / 0.45).clamp(-1., 1.) * contact.normal_force * bog * 0.52 * dt;
                     impulses.at_points.push((Vector::from(contact.forward) * drag, Point::from(contact.hit_point)));
                 }
@@ -632,7 +717,7 @@ impl PhysicsWorld {
                 abs_limit: vehicle.config.abs_nx_limit,
                 tcs_limit: vehicle.config.tcs_nx_limit * if vehicle.cockpit.enabled && vehicle.cockpit.assist == 1 { 1.15 } else { 1.0 },
                 driven_wheels: wheels.iter().filter(|wheel| wheel.drive).count().max(1) as f32,
-                base_front_bias: 0.66, bias_gain: 0.25,
+                base_front_bias: brake_bias, bias_gain: 0.25,
                 wheelbase: vehicle.config.wheelbase(), mu_base: vehicle.config.mu_base,
             };
             let power = &mut vehicle.powertrain;
@@ -701,45 +786,20 @@ impl PhysicsWorld {
             vehicle.powertrain.axle_slip = contacts.iter().filter(|p| p.drive && p.grounded)
                 .map(|p| vehicle.rotors[p.wheel.index()].slip_speed(radii[p.wheel.index()]))
                 .sum::<f32>() / ctx.driven_wheels;
-            // A full BRZ/FR-S service brake on real pavement must hold through
-            // bounded static tire friction, not by zeroing chassis velocity
-            // before the next suspension/gravity impulse. Do not engage on
-            // loose ground, airborne wheels, during throttle or at road speed.
-            let fixed_pavement = |i: usize| parking_ground[i].is_some_and(|h| {
-                let c = &self.colliders[h];
-                c.user_data == crate::weather::pavement::PAVEMENT_TAG
-                    && c.parent().is_none_or(|parent| self.bodies[parent].is_fixed())
-            });
-            let brz_service_request = matches!(vehicle.config.road_hull, Some(crate::road_hulls::RoadHull::Brz))
-                && !disabled && !stunned && !guarding && !vehicle.ram.active() && !in_park
-                && vehicle.brake > 0.8 && control.brake > 0.8 && vehicle.throttle.abs() < 0.001
-                && control.throttle.abs() < 0.001
-                && contacts.iter().filter(|p| p.grounded && p.normal_force >= 50.
-                    && fixed_pavement(p.wheel.index())).count() >= 3;
-            let brz_service_hold = brz_service_request && body_ro.linvel().x.hypot(body_ro.linvel().z) < 0.45;
-            // Park remains unchanged. For a full service-brake stop, all
-            // actually loaded paved wheels may hold, each limited by the
-            // same axle pressure split and resolved grip ellipse.
-            // The residual static friction budget is used at the same
-            // wheel contacts AFTER other suspension and tire impulses.
-            // This damps low-speed f32 velocity chatter without a pose snap,
-            // a second full tire-force budget, or an airborne brake hold.
-            let mut brz_reserve = [None; 4];
-            if in_park || brz_service_hold {
+            // Park locks the driven wheels and engages the rear cable. Replace
+            // their rolling tire impulse at walking speed, retaining the same
+            // road frame, grip ellipse and contact point. Missed contacts release.
+            if in_park {
                 let loaded = contacts.iter().filter(|p| p.grounded && p.normal_force >= 50.);
                 for (patch, impulse) in loaded.zip(&mut tire_impulses) {
-                    if in_park && patch.wheel.is_front() && !patch.drive { continue; }
+                    if patch.wheel.is_front() && !patch.drive { continue; }
                     let i = patch.wheel.index();
-                    if brz_service_hold && !fixed_pavement(i) { continue; }
                     let Some(ground) = parking_ground[i] else { continue };
                     let support = &self.colliders[ground];
                     let point = Point::from(patch.hit_point);
                     let axes = [Vector::from(patch.forward), Vector::from(patch.side)];
                     let relative_velocity = axes[0] * patch.v_long + axes[1] * patch.v_lat;
-                    let brake_share = if in_park { 0.5 } else if patch.wheel.is_front() {
-                        ctx.base_front_bias * 0.5 * control.brake
-                    } else { (1. - ctx.base_front_bias) * 0.5 * control.brake + control.handbrake * 0.5 };
-                    let limits = [(patch.mu_long * patch.normal_force).min(vehicle.config.brake_force * brake_share),
+                    let limits = [(patch.mu_long * patch.normal_force).min(vehicle.config.brake_force * 0.5),
                         patch.mu_lat * patch.normal_force];
                     if let Some((anchor, j)) = crate::parking_tire::Anchor::impulse(
                         previous_parking[i], ground, support.position(), point,
@@ -747,14 +807,6 @@ impl PhysicsWorld {
                     ) {
                         vehicle.parking_tires[i] = Some(anchor);
                         impulse.impulse = j.into();
-                        if brz_service_hold {
-                            let used = (j.dot(&axes[0]) / (limits[0] * dt))
-                                .hypot(j.dot(&axes[1]) / (limits[1] * dt)).clamp(0., 1.);
-                            // A conservative circle inside the remaining
-                            // friction ellipse, in N*s; each wheel owns it.
-                            let spare = limits[0].min(limits[1]) * dt * (1. - used);
-                            brz_reserve[i] = Some((ground, point, axes[0], axes[1], spare));
-                        }
                     }
                 }
             }
@@ -796,8 +848,8 @@ impl PhysicsWorld {
                             } else { 0. };
                             let rate = crate::soft_ground::digging(surfaces[index], patch.v_long,
                                 assisted.throttle, excess, patch.normal_force, vehicle.tires.aired_down,
-                                vehicle.config.all_terrain_tires);
-                            self.soil.cut(patch.hit_point, surfaces[index], self.simulation_time_s, rate * dt);
+                                all_terrain);
+                            self.soil.cut(patch.hit_point, surfaces[index], self.simulation_time_s, rate * (1. - flotation) * dt);
                         }
                         // Loose ground can trigger the slip lamp, but cannot take a rubber decal.
                         wheel.skid_intensity = if matches!(surfaces[index], Surface::Firm) { intensity } else { 0. };
@@ -847,6 +899,14 @@ impl PhysicsWorld {
             if planar_speed>0.001 {
                 let force=vehicle.config.resources.road_resistance(vehicle.config.engine_force,body_mass,vehicle.config.linear_damping,vehicle.config.max_speed*ram_speed*nos_speed,planar_speed,contacts.iter().any(|p|p.grounded));
                 let aero=vehicle.config.resources.road_resistance(vehicle.config.engine_force,body_mass,vehicle.config.linear_damping,vehicle.config.max_speed*ram_speed*nos_speed,planar_speed,false);
+                // Scoring only. Require all four contacts on pavement, even in
+                // solo driving. Keep the multiplayer drag calculation separate.
+                if road_vehicle && !disabled && !stunned && !in_park && parking == 0.
+                    && longitudinal_speed >= crate::drafting::DRIFT_MIN_SPEED
+                    && pavement_grade.iter().all(Option::is_some)
+                {
+                    self.drafting.drift_road.insert(handle);
+                }
                 let paved = !disabled && longitudinal_speed >= crate::drafting::MIN_SPEED
                     && pavement_grade.iter().flatten().count() >= 2;
                 let reduction = if paved && multiplayer {
@@ -858,69 +918,28 @@ impl PhysicsWorld {
                 impulses.linear.push(vector![-velocity.x/planar_speed*impulse,0.0,-velocity.z/planar_speed*impulse]);
             }
             let speed = (velocity.x * velocity.x + velocity.z * velocity.z).sqrt();
-            if !in_park && !brz_service_request && service.max(vehicle.cockpit.drift.pitch).max(control.handbrake) > 0.8 && control.throttle.abs() < 0.001 && speed < 0.08 {
+            let brake_hold = !in_park && service.max(vehicle.cockpit.drift.pitch).max(control.handbrake) > 0.8
+                && control.throttle.abs() < 0.001 && speed < 0.08;
+            if brake_hold {
                 // A near-rest brake hold only removes planar drift/yaw. It does
                 // not freeze suspension motion, pitch or roll, or affect launch.
                 body.set_linvel(vector![0.0, velocity.y, 0.0], true);
                 let angular = *body.angvel();
                 body.set_angvel(vector![angular.x, 0.0, angular.z], true);
             }
+            let supported_bike = vehicle.config.motorcycle && loads[..2].iter().sum::<f32>() >= 100.
+                && loads[2..].iter().sum::<f32>() >= 100.;
+            if vehicle.config.motorcycle {
+                vehicle.balance.assist(body, &vehicle.config, supported_bike, dt);
+            }
             impulses.apply(body);
-            if brz_service_hold && brz_reserve.iter().flatten().count() >= 3 {
-                brake_reserves.push(BrzBrakeReserve { handle, contacts: brz_reserve });
-            }
-        }
-        brake_reserves
-    }
-
-    /// Consume only the remaining per-wheel static friction ellipse after
-    /// Rapier integrates gravity, suspension and damping. A pre-integration
-    /// velocity correction can be undone by the solve at large world positions.
-    /// No pose/velocity assignment, duplicate tire budget, or chassis freeze.
-    pub(crate) fn finish_brz_brake_reserves(&mut self, reserves: Vec<BrzBrakeReserve>) {
-        for reserve in reserves {
-            let handle = reserve.handle;
-            let Some(id) = self.body_to_player.get(&handle) else { continue };
-            let Some(vehicle) = self.vehicles.get(id) else { continue };
-            if vehicle.brake <= 0.8 || vehicle.throttle.abs() >= 0.001
-                || vehicle.ram.active() || vehicle.ram.stun_remaining > 0.
-                || vehicle.yard_custody || vehicle.carried_by.is_some()
-                || self.vehicle_health.get(id).is_some_and(|h| h.defeated) { continue; }
-            let Some(body) = self.bodies.get(handle) else { continue };
-            let v = *body.linvel();
-            if !body.is_enabled() || !v.iter().all(|x| x.is_finite())
-                || v.x.hypot(v.z) >= 0.45 || v.y.abs() >= 0.35
-                || body.colliders().iter().any(|&h| self.narrow_phase.contact_pairs_with(h)
-                    .any(|p| p.has_any_active_contact)) { continue; }
-            let Some(wheels) = self.wheels.get(&handle) else { continue };
-            let mut confirmed = [None; 4];
-            for (i, item) in reserve.contacts.into_iter().enumerate() {
-                let Some((ground, old_point, forward, side, spare)) = item else { continue };
-                if spare <= 0. { continue; }
-                let Some(wheel) = wheels.iter().find(|w| WheelId::from_debug(&w.debug_id).index() == i) else { continue };
-                if !wheel.grounded || wheel.normal_force < 50. { continue; }
-                // The same cast used by the real suspension, at the integrated
-                // pose. Never spend the old contact's budget on an absent,
-                // shifted, dynamic, or newly streamed road collider.
-                let hit = pavement_seam::cast(
-                    wheel, handle, &self.query_pipeline, &self.bodies, &self.colliders,
-                    |q| build_suspension_contact_with_collider(
-                        wheel, &vehicle.steering, body, q, &self.bodies, &self.colliders,
-                        handle, body.mass() * 9.81 / 4., crate::physics::vehicle_collision_groups(false)));
-                let Some((hit_ground, contact)) = hit else { continue };
-                let point = Point::from(contact.hit_point);
-                if hit_ground != ground || (point - old_point).norm() > 0.04 { continue; }
-                confirmed[i] = Some((point, forward, side, spare));
-            }
-            if confirmed.iter().flatten().count() < 3 { continue; }
-            let budget: Real = confirmed.iter().flatten().map(|(_, _, _, spare)| *spare).sum();
-            if !budget.is_finite() || budget <= 0. { continue; }
-            let desired = vector![-v.x, 0., -v.z] * body.mass();
-            let Some(body) = self.bodies.get_mut(handle) else { continue };
-            for (point, forward, side, spare) in confirmed.into_iter().flatten() {
-                let tangent = forward * desired.dot(&forward) + side * desired.dot(&side);
-                let j = (tangent * (spare / budget)).cap_magnitude(spare);
-                body.apply_impulse_at_point(j, point, true);
+            if brake_hold && supported_bike {
+                let v = *body.linvel();
+                if v.x.hypot(v.z) < 0.08 {
+                    let a = *body.angvel();
+                    body.set_linvel(vector![0., v.y, 0.], true);
+                    body.set_angvel(vector![a.x, 0., a.z], true);
+                }
             }
         }
     }
@@ -956,9 +975,11 @@ impl PhysicsWorld {
             let mut driven_contacts = 0;
             let mut support = 0.0;
             let mut trace_wheels = String::new();
-            let footprint = vehicle.config.pickup.map(|_| pickup_suspension::Footprint {
-                body, query: &self.query_pipeline, bodies: &self.bodies, colliders: &self.colliders,
-            });
+            let footprint = (vehicle.config.pickup.is_some() || self.native_mixed_ground)
+                .then_some(pickup_suspension::Footprint {
+                    shoulder: self.native_mixed_ground && vehicle.config.pickup.is_none(),
+                    body, query: &self.query_pipeline, bodies: &self.bodies, colliders: &self.colliders,
+                });
             for wheel in wheels.iter_mut() {
                 let origin = pos * wheel.offset;
                 if vehicle.carried_by.is_some() {
@@ -982,7 +1003,10 @@ impl PhysicsWorld {
                         crate::physics::vehicle_collision_groups(false)));
                 let ground = footprint.as_ref()
                     .and_then(|probe| probe.edge(wheel, ground.as_ref().map(|h| h.compression)))
-                    .map(|(_, hit)| hit).or(ground);
+                    .map(|(_, hit)| hit).or(ground)
+                    .filter(|hit| hit.compression > 0.
+                        || !vehicle.config.pickup.is_some_and(|p| p.independent_rear)
+                        || pickup_suspension::baja_reaches(wheel, body, hit.hit_point, hit.ground_normal));
                 let hit_point = ground.as_ref().map(|hit| hit.hit_point);
                 let strut = pos.rotation * -Vector::y();
                 let center = if let Some(hit) = &ground {
@@ -1016,9 +1040,19 @@ impl PhysicsWorld {
                     local_forward.x.atan2(local_forward.z)
                 } else { 0.0 };
                 wheel.world_rotation = wheel_pose_rotation(
-                    pos.rotation, raw_forward, ground.as_ref().filter(|_| vehicle.config.tracked).map(|hit| hit.ground_normal),
+                    pos.rotation, raw_forward, ground.as_ref().filter(|_| {
+                        vehicle.config.tracked || vehicle.config.pickup.is_some_and(|p| p.independent_rear)
+                    }).map(|hit| hit.ground_normal),
                     wheel.steer_angle,
                 );
+                // Apply local roll after steering. Opposite signs keep both tops
+                // inboard without moving the centers or rotating the contact ray.
+                let tilt = vehicle.config.tire_setup.tilt(wheel.steer);
+                if tilt > 0. {
+                    let [x,y,z,w] = wheel.world_rotation;
+                    let (s,c) = (0.5 * tilt.to_radians() * wheel.offset.x.signum()).sin_cos();
+                    wheel.world_rotation = [x*c+y*s, y*c-x*s, z*c+w*s, w*c-z*s];
+                }
                 let normal = ground.as_ref().map_or_else(Vector::y, |hit| hit.ground_normal);
                 let (forward, side) = planar_wheel_basis(raw_forward, normal);
                 let velocity = kinematics::point_velocity(
@@ -1090,7 +1124,7 @@ impl PhysicsWorld {
                         hit_point.map(|p| center.y - wheel.radius - p.y).unwrap_or(f32::NAN), v_long);
                 }
             }
-            if vehicle.config.pickup.is_some() && wheels.len() == 4 {
+            if vehicle.config.pickup.is_some_and(|p| !p.independent_rear) && wheels.len() == 4 {
                 pickup_suspension::orient_rear(wheels, pos.rotation, vehicle.config.rear_track_width);
                 if wheel_debug {
                     for (debug, wheel) in self.debug_overlay.wheels.iter_mut().rev().zip(wheels.iter().rev()).take(2) {
@@ -1117,6 +1151,65 @@ mod tests {
     use super::*;
     use crate::aven_tire::steering::SteeringState;
     use crate::vehicle_setup::BRZ;
+
+    #[test]
+    fn regional_brz_can_hold_freeway_load_without_exhausting_fuel_or_overheating() {
+        let car = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
+        let resources = road_trip_resources(&car, true);
+        // Fixed-speed bench loads, six minutes each. Even 20 m/s represents
+        // 7.2 km, just over one 4.42 mi Point Loma lap.
+        for speed in [20.0, 25.0, 30.0, 45.0, car.max_speed] {
+            let mut engine = Powertrain::new(car.resources);
+            let demand = Demand {
+                throttle: 1.0,
+                longitudinal_speed: speed,
+                wheel_radius: car.wheel_radius,
+                engine_force: car.engine_force,
+                top_speed: car.max_speed,
+            };
+            assert_eq!(engine.fuel_liters, 50.0);
+            for _ in 0..360 * 120 {
+                engine.advance_drive(resources, demand, 1.0 / 120.0, true);
+                assert!(!engine.thermal_recovery, "heat intervention at {speed} m/s");
+            }
+            let used = 50.0 - engine.fuel_liters;
+            assert!((1.0..8.0).contains(&used), "used {used} L at {speed} m/s");
+            assert!(engine.running);
+            engine.temperature_c = car.resources.overheat_c + 1.0;
+            engine.advance_drive(resources, demand, 1.0 / 120.0, true);
+            assert!(engine.thermal_recovery);
+            engine.fuel_liters = 0.0;
+            engine.advance_drive(resources, demand, 1.0 / 120.0, true);
+            assert!(!engine.running);
+            assert_eq!(engine.fuel_liters, 0.0);
+        }
+    }
+
+    #[test]
+    fn regional_free_drive_keeps_idle_burn_and_match_fuel_rules_separate() {
+        let mut world = PhysicsWorld::new();
+        world.select_map("binational_practice").unwrap();
+        world.set_combat_allowed(false);
+        world.spawn_vehicle_for_player("driver".into(), [0.; 3], "brz", "red").unwrap();
+        let full = world.vehicles["driver"].powertrain.fuel_liters;
+        world.apply_vehicle_forces(1.0 / 120.0);
+        let remaining = world.vehicles["driver"].powertrain.fuel_liters;
+        assert!(remaining < full, "idling should use fuel on a full tank");
+        world.set_combat_allowed(true);
+        world.apply_vehicle_forces(1.0 / 120.0);
+        let match_use = remaining - world.vehicles["driver"].powertrain.fuel_liters;
+        assert!(match_use > full - remaining);
+        let car = &world.vehicles["driver"].config;
+        let original = road_trip_resources(car, false);
+        assert_eq!(original.fuel_rate_multiplier, BRZ.resources.fuel_rate_multiplier);
+        assert_eq!(original.cooling_multiplier, 1.13);
+        let tank = crate::vehicle_setup::config_for_vehicle("tank").unwrap();
+        assert_eq!(road_trip_resources(&tank, true).fuel_rate_multiplier,
+                   tank.resources.fuel_rate_multiplier);
+        let camaro = crate::vehicle_setup::config_for_vehicle("camaro").unwrap();
+        assert_eq!(road_trip_resources(&camaro, true).cooling_multiplier,
+                   camaro.resources.cooling_multiplier);
+    }
 
     #[test]
     fn grounded_wheels_follow_the_contact_plane_instead_of_chassis_roll() {
@@ -1156,7 +1249,9 @@ mod tests {
         world.register_vehicle(handle, BRZ);
         world.body_to_player.insert(handle, "test".into());
         world.vehicles.insert("test".into(), Vehicle {
+            hydraulics: crate::hydraulics::Controller::new(BRZ.hydraulic_preset),
             trail: Default::default(),
+            landing: Default::default(),
             brake_heat: Default::default(),
             parking_tires: Default::default(),
             windup: Default::default(),
@@ -1170,6 +1265,7 @@ mod tests {
             pitch: 0.0, yaw: 0.0, roll: 0.0, ascend: 0.0,
             steer_angle: 0.0, steer_rate: 0.0, steering: SteeringState::default(),
             rack_torque: 0.0, rack_torque_filtered: 0.0,
+            balance: Default::default(),
             vehicle_flags: VehicleStateFlags::ENGINE_ON, player_flags: 0,
             powertrain: Powertrain::new(BRZ.resources),
             cockpit: crate::cockpit::Cockpit::default(),

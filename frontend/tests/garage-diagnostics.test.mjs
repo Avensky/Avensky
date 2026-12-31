@@ -85,11 +85,14 @@ test("garage diagnostics use measured mounts and preserve live controls and shar
       const original = garageMounts("ae86", "exhaust");
       assert.equal(original[0][1], exhaustOutlets.ae86[0][1] + lensProfiles.ae86.floor);
       assert.deepEqual(garageMounts("ae86", "headlights"), lensProfiles.ae86.mounts);
-      diagnostics.update("ae86", { lights: "high", signal: "hazards", brake: true, nitrous: true });
+      assert.equal(EMPTY_GARAGE_TEST.reverse, false);
+      diagnostics.update("ae86", { lights: "high", signal: "hazards", brake: true, reverse: true, nitrous: true });
       diagnostics.adjust("ae86", "exhaust", 0, 2, -2.22);
       diagnostics.adjust("ae86", "exhaust", 0, 2, NaN);
       const test = useGarageDiagnostics.getState().tests.ae86;
       assert.equal(test.markers, true);
+      assert.equal(test.reverse, true);
+      assert.equal((useGarageDiagnostics.getState().tests.brz ?? EMPTY_GARAGE_TEST).reverse, false);
       assert.deepEqual(garageMounts("ae86", "exhaust", test), [[original[0][0], original[0][1], -2.22]]);
       assert.deepEqual(garageLampState(test, .25), [2, 1, 2, 2]);
       assert.deepEqual(garageLampState(test, .75), [2, 1, 1, 1]);
@@ -99,6 +102,35 @@ test("garage diagnostics use measured mounts and preserve live controls and shar
       diagnostics.reset("ae86");
       assert.equal(useGarageDiagnostics.getState().tests.ae86, undefined);
       assert.deepEqual(garageMounts("ae86", "exhaust"), original);
+    });
+    await t.test("measured lamp coordinates preserve signal roles and the three bespoke rigs", async () => {
+      const { prepareRoadLampSurface } = await load("vehicles/tools/roadLampSurface.ts");
+      const { lensGeometry } = await load("vehicles/tools/roadLamps.ts");
+      for (const [id, profile] of Object.entries(lensProfiles)) {
+        const lamp = prepareRoadLampSurface(profile, 2);
+        const base = lensGeometry(profile);
+        try {
+          const { lensLocal, lensRole, position } = lamp.geometry.attributes;
+          assert.deepEqual(lamp.geometry.index.array, base.index.array);
+          assert.deepEqual(position.array, base.attributes.position.array);
+          assert.deepEqual(lensRole.array, base.attributes.lensRole.array);
+          if (["brz", "camaro", "ae86"].includes(id)) {
+            assert.equal(lensLocal, undefined);
+            assert.equal(lamp.material.defines.FITTED_LENSES, undefined);
+            continue;
+          }
+          assert.equal(lamp.material.defines.FITTED_LENSES, 1);
+          assert.equal(lensLocal.count, position.count);
+          assert.equal(lensLocal.itemSize, 2);
+          assert(lensLocal.array.every(Number.isFinite));
+          for (let i = 0; i < lensLocal.count; i++) {
+            if ([3, 6, 7, 10].includes(lensRole.getX(i))) {
+              assert.equal(lensLocal.getX(i), 0, id + " unrelated lens");
+              assert.equal(lensLocal.getY(i), 0);
+            }
+          }
+        } finally { base.dispose(); lamp.dispose(); }
+      }
     });
     await t.test("GR Supra rear cover owns the plate bulbs and leaves the high stop in place", async () => {
       const { prepareRoadLampSurface } = await load("vehicles/tools/roadLampSurface.ts");

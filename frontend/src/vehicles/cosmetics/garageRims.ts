@@ -1,3 +1,4 @@
+import { finishDarkAlloy } from "../tools/fleetFinish.ts";
 import {
   CylinderGeometry, ExtrudeGeometry, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial,
   Shape, Vector2, Vector3, BufferGeometry, type Material, type Object3D,
@@ -156,6 +157,7 @@ export function applyGarageRims(root: Object3D, model: string, rimStyle = "facto
   if (setup) return installSet(root, model, frame, setup);
   const replace = Object.hasOwn(spokes, rimStyle);
   const tint = /^#[0-9a-f]{6}$/i.test(rimColor);
+  if (model === "skyline34" && tint) return tintSkylineRims(root, rimColor);
   if (!supportsGarageRims(model) || (!replace && !tint)) return noop;
   const fit = fits[model];
   const anchors: Mesh[] = [], slots: Mesh[] = [];
@@ -171,6 +173,7 @@ export function applyGarageRims(root: Object3D, model: string, rimStyle = "facto
   if (anchors.length !== 4) return noop;
   const originals = slots.map(mesh => mesh.material);
   const metal = new MeshStandardMaterial({color: tint ? rimColor : "#c7cdd7", roughness: .27, metalness: .68});
+  if (tint && Math.max(metal.color.r, metal.color.g, metal.color.b) < .10) finishDarkAlloy(metal);
   const owned = [metal], wheels: Mesh[] = [];
   const geometry = replace ? rimGeometry(rimStyle) : undefined;
   if (geometry) {
@@ -198,14 +201,54 @@ export function applyGarageRims(root: Object3D, model: string, rimStyle = "facto
   };
 }
 
+// Lip, barrel and spokes. The adjacent .012 and brack slots include brake
+// hardware and rubber, so only these three slots take the factory tint.
+const skylineAlloy = ["rim", "riminside",
+  "rNissan_SkylineGTRR34F2_1999_Wheel1A_3D_3DWheel1A_Material1.013"];
+
+function tintSkylineRims(root: Object3D, color: string) {
+  const slots = new Map<Mesh, MeshStandardMaterial>();
+  const found = new Set<string>();
+  root.traverse(mesh => {
+    if (!(mesh instanceof Mesh) || !(mesh.material instanceof MeshStandardMaterial) ||
+        !skylineAlloy.includes(mesh.material.name)) return;
+    const spin = spinnerOf(mesh);
+    if (!spin) return;
+    const corner = spin.name.startsWith("SPIN_") ? spin.name.slice(-2) : spin.name.slice(0, 2);
+    found.add(corner + "/" + mesh.material.name);
+    slots.set(mesh, mesh.material);
+  });
+  if (found.size !== 4 * skylineAlloy.length || slots.size !== found.size) return noop;
+
+  // Keep the authored normal and metal maps and the prepared lighting hooks.
+  const tinted = new Map<MeshStandardMaterial, MeshStandardMaterial>();
+  for (const [mesh, source] of slots) {
+    let local = tinted.get(source);
+    if (!local) {
+      local = source.clone();
+      local.color.set(color);
+      local.onBeforeCompile = source.onBeforeCompile;
+      local.customProgramCacheKey = source.customProgramCacheKey;
+      if (Math.max(local.color.r, local.color.g, local.color.b) < .10) finishDarkAlloy(local);
+      tinted.set(source, local);
+    }
+    mesh.material = local;
+  }
+  return () => {
+    for (const [mesh, source] of slots) mesh.material = source;
+    for (const material of tinted.values()) material.dispose();
+    slots.clear();
+    tinted.clear();
+  };
+}
+
 // These complete sets use the measured rubber envelope. Keep them out
 // of the legacy rim-only picker, especially the single-piece Timecar wheel.
 const shells:Record<string,{ratio:number; width?:number; hide:string[]}> = {
   timecar:{ratio:.65,width:.95,hide:[]},
-  enforcer:{ratio:.80,hide:["rim"]},
-  interceptor:{ratio:.78,width:.95,hide:["Rim","Rim2","Iner:_A4_AC_02"]},
-  skyline34:{ratio:.80,width:.90,hide:["rim","riminside",
-    "rNissan_SkylineGTRR34F2_1999_Wheel1A_3D_3DWheel1A_Material1.013",
+  enforcer:{ratio:.80,hide:["rim","badges"]},
+  interceptor:{ratio:.78,hide:["Rim","Rim2","Iner:_A4_AC_02"]},
+  skyline34:{ratio:.80,hide:[...skylineAlloy,
     tireSlots.skyline34.slice(0,-1)+"4", tireSlots.skyline34.slice(0,-1)+"5"]},
 };
 function spinnerOf(mesh:Mesh) {
@@ -293,10 +336,23 @@ function installSet(root:Object3D, model:string, frame:Object3D, setup:Setup) {
     const key=axle+[outer,depth,mid].map(x=>x.toFixed(3)).join('/');
     let set=sets.get(key);
     if (!set) {
-      // Narrow the baseline at the shoulder and lip together. Preserve
-      // axle center, rolling radius and saved CX-30 width choices.
-      const scale=model==="cx30" && axle==="rear" ? .76 : segmented ? .95 : shell?.width ?? 1;
-      set=fittedWheel(setup[axle],outer,depth,mid,scale);
+      const scale = model === "cx30" && axle === "rear" ? .76 : shell?.width ?? 1;
+      // Map each saved slider independently onto the space between the
+      // inner hardware and the fender. Never rewrite the saved wheel.
+      const wheel = setup[axle];
+      const width = model === "brz" ? (v:number) => 100 + (v-100)*.24
+        : model === "camaro" ? (v:number) => depth*100 + (v-100)*(axle === "front" ? .35 : .65)
+        : model === "ae86" ? (v:number) => 75 + (v-75)/2
+        : model === "timecar" && axle === "front" ? (v:number) => 75 + (v-75)*.8
+        : model === "enforcer" && axle === "front" ? (v:number) => 100 + (v-100)*.2 : null;
+      // Both lips sit inside the shoulder. The Charger has little room
+      // beyond stock at full travel, especially along the front links.
+      const chargerWidth = (v: number) => v <= 100 ? v : 100 + (v - 100) * (axle === "front" ? .20 : .24);
+      const fitted = model === "charger70" ? { ...wheel,
+        tireWidth: chargerWidth(wheel.tireWidth), rimWidth: chargerWidth(wheel.rimWidth) * depth * .86 }
+        : model === "mini" || model === "sierra" ? { ...wheel, rimWidth: wheel.rimWidth * depth * .94 }
+        : width ? { ...wheel, tireWidth:width(wheel.tireWidth), rimWidth:width(wheel.rimWidth) } : wheel;
+      set=fittedWheel(fitted,outer,depth,mid,scale);
       sets.set(key,set);
     }
     pivot.geometry=set.mesh.geometry;

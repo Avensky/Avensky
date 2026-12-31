@@ -1,3 +1,6 @@
+import { fitVehicleMirrors } from "../tools/vehicleMirrors";
+import { usePlayerPlate } from "./usePlayerPlate";
+import { displayPlate } from "./plateStyle";
 import {useWindowTint} from "./useWindowTint";
 import {applyWindowTone} from "../../game/preview/windowTones";
 import { useLayoutEffect } from "react";
@@ -6,7 +9,7 @@ import { useCabinLayout } from "../../game/heroes/cabinLayout";
 import { useKits } from "../nitrousInventory";
 import { brzCargoProp } from "./garageCargo";
 import { useCabinControls } from "../../components/camera/cabinControls";
-import { useGameStore } from "../../store/presentation/gameStore";
+import { isLocalDriverView } from "../cockpit/driverView";
 import { prepareCabinTrim } from "../cockpit/cabinTrim";
 import { driverCabinProfile } from "../cockpit/brzWheelPosition";
 import { mountLicensePlate } from "./licensePlate";
@@ -38,24 +41,42 @@ function wheelRoot(visual: Object3D, model: string, id: string) {
  return presentation?.name===name && presentation.userData.vehicleId===model ? presentation : visual;
 }
 
-function updatePlateLights(plate: ReturnType<typeof mountLicensePlate>, entityId?: string) {
-  if (!plate) return;
+function updateLights(plate: ReturnType<typeof mountLicensePlate>, panels: ReturnType<typeof mountWorkshopPaint>, entityId?: string) {
+  if (!plate && !panels) return;
   const { snapshot, playerId } = useMotionView.getState();
   const mask = snapshotEntity(snapshot, entityId ?? playerId)?.vehicle_mask ?? 0;
-  plate.setNight(useRenderSettingsStore.getState().vehicleLights && Boolean(mask & VehicleFlags.HEADLIGHTS));
+  const on = useRenderSettingsStore.getState().vehicleLights && Boolean(mask & VehicleFlags.HEADLIGHTS);
+  plate?.setNight(on);
+  panels?.setLights(on);
 }
 
-// JSON snapshots allocate new axle objects even when every setting matches.
-// Reuse the pair so ordinary motion packets do not remount the wheels.
-function createWheelSelector() {
+// Snapshots allocate new nested objects even when every setting matches.
+// Reuse equal choices so motion packets do not remount a fitted car.
+function createAppearanceSelector() {
   let last:HeroAppearance['wheels'];
+  let parts:HeroAppearance['ae86_parts'];
   return (value:HeroAppearance)=>{
+   if (value.ae86_parts && value.ae86_parts !== parts) {
+     if (parts && shallow(parts,value.ae86_parts)) value={...value,ae86_parts:parts};
+     else parts=value.ae86_parts;
+   }
    const next=value.wheels;
    if (!next || next===last) return value;
    if (last && shallow(last.front,next.front) && shallow(last.rear,next.rear)) return {...value,wheels:last};
    last=next;
    return value;
   };
+}
+
+function appearanceOwner(local: string | null | undefined, entityId?: string) {
+ return local && (!entityId || entityId===local) ? local : undefined;
+}
+
+// Only the driver's body needs to precede PlayerCameraControls (-1).
+// Keep remote poses at the roster's normal handoff point so a replacement
+// vehicle has its rims and damage state before it takes over the exterior.
+export function useDriverPosePriority(entityId?: string) {
+ return useConnectionView(s=>appearanceOwner(s.playerId,entityId) ? -20 : 0);
 }
 
 /** Snapshot appearance is authoritative. Clone only this instance's body paint;
@@ -67,9 +88,10 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
  const changing=useUIStore(s=>s.overlay === "vehicle_select");
  const local=useConnectionView(s => s.playerId);
  const preview=useHeroLoadouts(s=>s.loadouts[model]);
- const stableWheels=useMemo(()=>createWheelSelector(),[]);
- const confirmed=useMotionView(useShallow(s=>stableWheels(snapshotEntity(s.snapshot,entityId??s.playerId)?.appearance??FACTORY_APPEARANCE)));
- const owner=local && (!entityId || entityId===local) ? local : undefined;
+ const stableAppearance=useMemo(()=>createAppearanceSelector(),[]);
+ const confirmed=useMotionView(useShallow(s=>stableAppearance(snapshotEntity(s.snapshot,entityId??s.playerId)?.appearance??FACTORY_APPEARANCE)));
+ const registration=usePlayerPlate(entityId && entityId!==local ? entityId : undefined);
+ const owner=appearanceOwner(local,entityId);
  // The visual group is in the measured scene frame, above the imported
  // vehicle root and independent of every wheel, including on SocketCar.
  const {tone}=useWindowTint(owner ? model : undefined);
@@ -94,20 +116,24 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
  // Expose only the current instance-owned window materials. View rigs can
  // clear their own glass without touching the cached GLB or another car.
  const glassMaterials=useRef(new Set<MeshPhysicalMaterial>());
- const applied=useRef<{root:Object3D;visual:Object3D;model:string;tone:string;owner?:string;entityId?:string;simplifyTransmission:boolean;appearance:HeroAppearance;plate:ReturnType<typeof mountLicensePlate>;cabin?:ReturnType<typeof prepareCabinTrim>;restore:()=>void}|null>(null);
+ const applied=useRef<{root:Object3D;visual:Object3D;model:string;tone:string;owner?:string;entityId?:string;simplifyTransmission:boolean;appearance:HeroAppearance;registration:string;panels:ReturnType<typeof mountWorkshopPaint>;plate:ReturnType<typeof mountLicensePlate>;cabin?:ReturnType<typeof prepareCabinTrim>;restore:()=>void}|null>(null);
  useEffect(()=>{const state=applied,glass=glassMaterials;return()=>{state.current?.restore();state.current=null;glass.current.clear();};},[]);
  // R3F may attach the owned primitive after React layout effects. Apply once
  // on the first ready frame, then only when the authoritative loadout changes.
  useFrame(({clock,size,camera})=>{
   const root=ref.current,visual=root?.children[0];
   if(!root||!visual)return;
-  const profile=owner && model!=="brz" && !changing && useGameStore.getState().camera==="FIRST_PERSON"
-    ? driverCabinProfile(owner) : undefined;
+  const driving=!!owner && model!=="brz" && !changing && isLocalDriverView(owner);
+  const profile=driving ? driverCabinProfile(owner) : undefined;
   const last=applied.current;
   if(last?.root===root&&last.visual===visual&&last.model===model&&last.tone===tone&&last.owner===owner&&last.entityId===entityId&&last.appearance===appearance&&last.simplifyTransmission===simplifyTransmission){
-   last.cabin?.apply(profile);
+   last.cabin?.apply(profile,driving);
    last.cabin?.tick(clock.elapsedTime,size.width<1000,camera);
-   updatePlateLights(last.plate, entityId);
+   if (last.registration !== registration) {
+     last.plate?.update(displayPlate(appearance, registration));
+     last.registration = registration;
+   }
+   updateLights(last.plate, last.panels, entityId);
    return;
   }
   applied.current?.restore();
@@ -150,15 +176,17 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
   // instanced car or borrow the local player's workshop draft.
   const wheelOwner=owner ?? (appearance.wheels ? entityId : undefined);
   const releaseRims=wheelOwner ? applyGarageRims(wheelRoot(root,model,wheelOwner),model,appearance.rimStyle,appearance.rimColor,root,appearance.wheels) : undefined;
-  const plate = mountLicensePlate(root, model, appearance);
-  updatePlateLights(plate, entityId);
+  const plate = mountLicensePlate(root, model, displayPlate(appearance, registration));
+  updateLights(plate, panels, entityId);
   const cabin=owner ? prepareCabinTrim(root,model) : undefined;
+  const releaseMirrors = cabin ? undefined : fitVehicleMirrors(root, model);
   if(cabin){
-    cabin.apply(profile);
+    cabin.apply(profile,driving);
     cabin.tick(clock.elapsedTime,size.width<1000,camera);
     useCabinControls.setState({driver:owner,steering:cabin.steering,sides:cabin.sides});
   }
-  applied.current={cabin,tone,root,visual,model,owner,entityId,simplifyTransmission,appearance,plate,restore:()=>{
+  applied.current={cabin,tone,root,visual,model,owner,entityId,simplifyTransmission,appearance,registration,panels,plate,restore:()=>{
+   releaseMirrors?.();
    if(cabin){
     cabin.dispose();
     if(useCabinControls.getState().sides===cabin.sides)useCabinControls.setState({driver:undefined,steering:false,sides:[]});

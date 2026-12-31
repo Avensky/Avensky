@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {Keyboard} from "../../src/controls/Keyboard";
 import {ProgressiveParking} from "../../src/ui/Cockpit/mechanical/ProgressiveParking";
 import {inputRef} from "../../src/store/input/inputStore";
-import {activeAnalogSources,handbrakeAtSend} from "../../src/store/input/deviceAnalog";
+import {activeAnalogSources,handbrakeAtSend,resetSteering,steeringAtSend} from "../../src/store/input/deviceAnalog";
 
 export function DrivingControlCapture({vehicle,revision,automatedKeyboard=false}) {
   const [device,setDevice]=useState("keyboard");
@@ -42,6 +42,7 @@ export function DrivingControlCapture({vehicle,revision,automatedKeyboard=false}
 
   function record() {
     if (timer.current!==null) return;
+    resetSteering();
     const started=performance.now(),samples=[];
     setDownload(null);
     setStatus("Recording for 3 seconds");
@@ -60,7 +61,8 @@ export function DrivingControlCapture({vehicle,revision,automatedKeyboard=false}
         stop("Capture interrupted. Keep the fixture visible and retry.");
         return;
       }
-      const {steer,throttle,brake,handbrake}=inputRef.current;
+      const {throttle,brake,handbrake}=inputRef.current;
+      const steer=steeringAtSend(inputRef.current,vehicle,now);
       const buffered=handbrakeAtSend(inputRef.current,vehicle,now);
       const other=activeAnalogSources(now).find(source=>{
         const family=source==="keyboard" || source==="gamepad" ? source : "touch";
@@ -73,7 +75,7 @@ export function DrivingControlCapture({vehicle,revision,automatedKeyboard=false}
       // frs_control_sample_replay checks both endpoints and uses the
       // send-buffered cable for a tap that fell between samples.
       const axes=[steer,throttle,brake,handbrake,buffered];
-      const neutral=axes.every(value=>Math.abs(value)<.001);
+      const neutral=inputRef.current.steer===0 && axes.every(value=>Math.abs(value)<.001);
       if (!samples.length && !neutral) {
         stop("Start with all controls neutral and record again.");
         return;

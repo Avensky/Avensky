@@ -4,7 +4,7 @@ import type { SocialWorld } from "../../store/social/socialStore";
 
 /** world_changed clears the previous map before map_snapshot installs the new one.
  * This is the same geometry gameplay consumes; no second collider JSON download. */
-async function installedSnapshot(world: SocialWorld, signal: AbortSignal): Promise<MapSnapshot> {
+export async function installedSnapshot(world: SocialWorld, signal: AbortSignal, timeoutMs = 15000): Promise<MapSnapshot> {
   const read = () => {
     const map = useWorldStore.getState().map;
     return useNetworkStore.getState().room_id === world.id && map?.map_id === world.map ? map : null;
@@ -18,20 +18,20 @@ async function installedSnapshot(world: SocialWorld, signal: AbortSignal): Promi
       const map = read();
       if (map) { clean(); resolve(map); }
     });
-    const timer = setTimeout(() => { clean(); reject(Error("The Harbor map did not arrive. Try Enter World again.")); }, 15000);
+    const timer = setTimeout(() => { clean(); reject(Error("The map did not arrive. Try Enter World again.")); }, timeoutMs);
     const clean = () => { clearTimeout(timer); unsubscribe(); signal.removeEventListener("abort", abort); };
     signal.addEventListener("abort", abort, { once: true });
   });
 }
 
-export async function preloadGarageDestination(world: SocialWorld, signal: AbortSignal) {
+export async function preloadGarageDestination(world: SocialWorld, signal: AbortSignal, admissionMs?: number) {
   signal.throwIfAborted();
   let timeout: ReturnType<typeof setTimeout> | undefined;
   let abort: (() => void) | undefined;
   try {
     const [map, runtime] = await Promise.race([
       Promise.all([
-        installedSnapshot(world, signal),
+        installedSnapshot(world, signal, admissionMs),
         import("../modes/preloadWorldApproach"),
         import("../modes/WorldContents"),
       ]),

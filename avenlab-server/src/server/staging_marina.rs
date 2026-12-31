@@ -143,26 +143,80 @@ impl Server {
             .and_then(|id| usize::try_from(id).ok())
             .filter(|id| Some(*id) == connection.world_id)
             .ok_or("Join your fleet world before choosing a craft.")?;
-        let (regional, claim) = {
+        let requested = request["vehicle"].as_str().ok_or("Choose a fleet craft.")?;
+        let (regional, work, claim, copy) = {
             let data = self.data.lock().await;
             let world = data.worlds.get(&world_id).ok_or("Fleet world closed.")?;
-            if !world.is_staging_marina() && !world.regional_flight_practice() {
+            let work = world.mode.is_none() && world.map == "binational_practice"
+                && data.authored.main_world == Some(world_id) && data.regional_entry() == Some(world_id);
+            // The EMS fleet trial is temporary access, not a
+            // title, reward, or client-selected role. Never route this trial
+            // through a fallback world or an unsigned/characterless session.
+            if requested == crate::emergency_vehicle::AMBULANCE_ID && work {
+                let profile = data.profile(&actor)?;
+                if !self.player_accounts_enabled() || profile.account.is_none()
+                    || profile.active_character.as_ref().is_none_or(|id| !profile.characters.contains_key(id))
+                {
+                    return Err("Choose a signed-in character for the ambulance trial.".into());
+                }
+            }
+            if work && (connection.staging_session.as_deref().is_none_or(str::is_empty)
+                || request.get("garage_departure").is_some_and(|v| v.as_str().is_none_or(str::is_empty))
+                || connection.garage_departure.as_deref() != request["garage_departure"].as_str()
+                || !crate::world::regional_mixed_room::palm_vehicle(requested)
+                || request.get("suspension").is_some_and(|ride| !regional_suspension_fields(requested, ride))
+                || request.as_object().is_none_or(|fields| fields.keys().any(|key|
+                    !matches!(key.as_str(), "type" | "action" | "request_id" | "world_id" | "vehicle" | "garage_departure" | "garage_start" | "suspension"))))
+            {
+                return Err("Choose a stock Free Drive vehicle from your signed-in Garage.".into());
+            }
+            if work && requested != crate::emergency_vehicle::AMBULANCE_ID
+                && (requested == "stage-supra-1998" || request.get("suspension").is_some())
+            {
+                let driver = data.profile(&actor)?;
+                if (self.player_accounts_enabled() || driver.account.is_some()) && !self.full_garage(player, driver)
+                    && !driver.progression.garage_vehicles().contains(requested)
+                {
+                    return Err("Choose a vehicle you own for Free Drive.".into());
+                }
+            }
+            // An older client cannot accidentally start a Palm trial here,
+            // and a stale home request must never launch at the marina.
+            if (work && request["garage_start"] != "home") || (!work && request.get("garage_start").is_some()) {
+                return Err("Choose Drive Out from the current Vehicle menu to start at home.".into());
+            }
+            if !work && matches!(requested, "review-miata-mx5-base" | "review-civic-ek9-spoon" | "review-wrx-sti-sti") {
+                return Err("Choose Drive Out from your normal regional home garage.".into());
+            }
+            if !work && !world.is_staging_marina() && !world.regional_flight_practice() {
                 return Err("Choose Harbor Flight & Marina or the regional practice world.".into());
             }
-            let regional = world.regional_flight_practice();
+            let regional = work || world.regional_flight_practice();
             let claim = if regional {
                 None
             } else {
                 super::marina_hauling::active_claim(data.profile(&actor)?, player)
             };
-            (regional, claim)
+            let copy = if work { Some(data.profile(&actor)?.progression.running_gear_copy(requested)) } else { None };
+            (regional, work, claim, copy)
         };
-        let requested = request["vehicle"].as_str().ok_or("Choose a fleet craft.")?;
         if !self.staging_craft_available(requested) {
             return Err("Choose an installed marina craft.".into());
         }
-        let mut config = crate::vehicle_setup::staging_fleet_config(requested)
-            .ok_or("Choose an available fleet vehicle.")?;
+        let mut config = if work {
+            crate::world::regional_mixed_room::palm_vehicle_config(requested)
+        } else {
+            crate::vehicle_setup::staging_fleet_config(requested)
+        }.ok_or("Choose an available fleet vehicle.")?;
+        // Validate the ride before any world changes. The independent trial
+        // bottle policy below still owns capacity, refill and retained seats.
+        if let Some(ride) = request.get("suspension") {
+            config = if work {
+                crate::vehicle_tuning::regional_ride(config, Some(ride))?
+            } else {
+                trial_suspension(requested, config, ride)?
+            };
+        }
         let bottle = trial_bottle_capacity(requested, request);
         if let Some(seconds) = bottle {
             config.resources.nos_seconds = seconds;
@@ -190,6 +244,11 @@ impl Server {
         if room.club.team_race.as_ref().is_some_and(|heat| heat.holds_grid(player) || heat.driving(player)) {
             return Err("Finish or leave your team race before changing vehicles.".into());
         }
+        if work && (room.game.room_id != world_id || !room.game.clients.contains_key(player)
+            || room.mixed_live.is_none() || room.physics.combat_allowed() || room.round.is_some())
+        {
+            return Err("Enter the current Free Drive installation first.".into());
+        }
         room.physics.check_construction_claim(player, requested)?;
         let entity = room
             .game
@@ -197,8 +256,9 @@ impl Server {
             .get(player)
             .ok_or("Join the marina before spawning.")?;
         if runway.is_none() && entity.vehicle_id.as_deref() == Some(requested)
-            && room.physics.vehicles.contains_key(player)
+            && let Some(car) = room.physics.vehicles.get(player)
         {
+            if let Some(copy) = copy { car.confirm_running_gear(copy, &config)?; }
             if let Some(claim) = claim { room.physics.claim_haul(claim); }
             // Changing the mount on a retained car must not reset the vehicle
             // or refill its gauges. A reinstalled empty bottle needs service.
@@ -210,12 +270,26 @@ impl Server {
                     }
                 }
             }
-            return Ok(json!({"world_id":world_id,"vehicle":requested}));
+            let mut reply = json!({"world_id":world_id,"vehicle":requested});
+            if work { reply["garage_origin"] = json!("retained"); }
+            return Ok(reply);
         }
         let team = entity.team;
-        let handle = room
-            .physics
-            .launch_staging_craft(player, requested, team.as_str(), config, runway)?;
+        let mut reply = json!({"world_id":world_id,"vehicle":requested});
+        let handle = if work {
+            let home = {
+                let data = self.data.lock().await;
+                room.garage_departure_site(&data, &actor)
+            };
+            let room = &mut *room;
+            let (handle, origin) = room.mixed_live.as_mut().ok_or("Free Drive is unavailable.")?
+                .spawn_fitted_garage_vehicle(&mut room.physics, player, requested, team.as_str(), home, config)?;
+            if let Some(car) = room.physics.vehicles.get_mut(player) { car.tires.garage_copy = copy; }
+            reply["garage_origin"] = json!(origin);
+            handle
+        } else {
+            room.physics.launch_staging_craft(player, requested, team.as_str(), config, runway)?
+        };
         if bottle.is_some() {
             if let Some(car) = room.physics.vehicles.get_mut(player) {
                 crate::vehicle_tuning::apply_bottle_fill(car, request);
@@ -228,20 +302,16 @@ impl Server {
         }
         room.clear_kayak_seat(player);
         connection.input_tx.send_replace(None);
-        room.game.attach_body(player, handle);
-        room.game.set_vehicle_id(player, requested);
         if let Some(entity) = room.game.entities.get_mut(player) {
             entity.last_packet = None;
             entity.driver = Some(driver);
             entity.appearance = Default::default();
         }
-        let room = &mut *room;
-        room.game
-            .broadcast_vehicle_config(player, &room.physics.vehicles[player]);
+        room.attach_spawned_vehicle(player, requested, handle);
         let _ = connection.tx.send(
             json!({"type":"vehicle_changed","player_id":player,"vehicle":requested}).to_string(),
         );
-        Ok(json!({"world_id":world_id,"vehicle":requested}))
+        Ok(reply)
     }
 }
 
@@ -332,6 +402,52 @@ fn marina_document(collection_enabled: bool) -> Result<Value, String> {
 #[cfg(test)]
 #[path = "staging_fleet_tests.rs"]
 mod fleet_tests;
+
+// A regional fleet ticket can carry only running gear. The stock catalog
+// still owns every engine, collision shape, landing valve and wheel mount.
+fn regional_suspension_fields(id: &str, ride: &Value) -> bool {
+    !crate::vehicle_setup::electra_glide::ids().any(|model| model == id)
+        && ride.as_object().is_some_and(|fields| !fields.is_empty() && fields.keys().all(|key| {
+            matches!(key.as_str(), "height" | "spring" | "compression" | "rebound" | "front" | "rear" | "tire_setup")
+                || (id == "stage-supra-1998" && matches!(key.as_str(), "air_preset" | "hydraulic_preset"))
+        }))
+}
+
+fn trial_suspension(id: &str, config: crate::vehicle_state::VehicleConfig, ride: &Value)
+    -> Result<crate::vehicle_state::VehicleConfig, String>
+{
+    if id != "stage-supra-1998" || !ride.as_object().is_some_and(|fields| fields.keys().all(|key|
+        matches!(key.as_str(), "height" | "spring" | "compression" | "rebound" | "front" | "rear"
+            | "air_preset" | "hydraulic_preset" | "tire_setup")))
+    {
+        return Err("Unsupported fleet suspension.".into());
+    }
+    crate::vehicle_tuning::garage_ride(config, ride)
+}
+
+#[test]
+fn trial_suspension_only_accepts_measured_chassis_and_road_settings() {
+    let id = "stage-supra-1998";
+    let base = crate::vehicle_setup::staging_fleet_config(id).unwrap();
+    let air = json!({"air_preset":"aired","height":-1,"spring":-1,"rebound":1});
+    let fitted = trial_suspension(id, base, &air).unwrap();
+    assert!((base.nominal_chassis_y(0.) - fitted.nominal_chassis_y(0.) - 0.020).abs() < 1e-5);
+    assert!(trial_suspension("stage-nissan-gt-r-black-edition", base, &air).is_err());
+    let tires = json!({"tire_setup":{"compound":"rain"}});
+    let wet = trial_suspension(id, base, &tires).unwrap();
+    assert_eq!(wet.nominal_chassis_y(0.), base.nominal_chassis_y(0.));
+    assert!(wet.tire_setup.grip(true, 1., 1.).0 > 1.);
+    let mut combined = air;
+    combined["tire_setup"] = tires["tire_setup"].clone();
+    let custom = trial_suspension(id, base, &combined).unwrap();
+    assert_eq!(custom.tire_setup, wet.tire_setup);
+    assert_eq!(custom.nominal_chassis_y(0.), fitted.nominal_chassis_y(0.));
+    for invalid in [json!({"tire_setup":{"front":-1}}), json!({"tire_setup":{"radius":0.5}}),
+        json!({"spring":3}), json!({"stages":{"turbo":1}}), json!({"gearbox":"sport"}),
+        json!({"nitrous_bottle":true}), json!({"height":-1,"air_preset":"aired"}), json!(null)] {
+        assert!(trial_suspension(id, base, &invalid).is_err());
+    }
+}
 
 // Only surveyed cargo areas accept a removable trial bottle. Leave
 // independent vessel, aircraft and other trial resources unchanged.

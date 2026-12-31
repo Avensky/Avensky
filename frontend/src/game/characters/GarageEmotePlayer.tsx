@@ -1,4 +1,6 @@
 import { pullOn, waistFit, type DressingClock } from "./clothingChange";
+import { WalkContext } from "../preview/garageWalkInput";
+import { GarageStride, resolveGarageMotion } from "./garageWalkingCycle";
 import { GarageIdleAnimation } from "../dialogue/garageDialogueRuntime";
 import { MIRROR_MAKEUP_EMOTES, makeupPreviewEmote, type MirrorCheckFit } from "./mirrorCheck";
 import { useFittingTurnStore } from "./fittingControlsStore";
@@ -154,6 +156,7 @@ export function GarageEmotePlayer({ dressing, root, bag = false, previewPacks = 
   useLayoutEffect(() => { previewFits.current = { leanFit, mirrorFit }; }, [leanFit, mirrorFit]);
   const panel = useContext(GaragePanelTarget);
   const onGarageIdleAnimation = useContext(GarageIdleAnimation);
+  const walker = useContext(WalkContext);
   const panelPlayback = useRef<{
     opening: NonNullable<ReturnType<typeof preparePanelOpening>>;
     approach?: ReturnType<typeof prepareBrzApproach>;
@@ -190,6 +193,7 @@ export function GarageEmotePlayer({ dressing, root, bag = false, previewPacks = 
     mixer: AnimationMixer;
     actions: Map<string, AnimationAction>;
     roster?: RosterEmotePlayback;
+    stride?: GarageStride;
     automatic: AnimationAction[];
     active: AnimationAction | null;
     release: { elapsed: number; weight: number } | null;
@@ -324,7 +328,7 @@ export function GarageEmotePlayer({ dressing, root, bag = false, previewPacks = 
       }
     }
     if (selection) {
-      state.roster = new RosterEmotePlayback(mixer, idle, emote => compileGarageClip(root, emote, state, true));
+      state.roster = new RosterEmotePlayback(mixer, idle, emote => compileGarageClip(root, resolveGarageMotion(root, emote), state, true));
       invalidate();
     }
     return () => {
@@ -400,7 +404,8 @@ export function GarageEmotePlayer({ dressing, root, bag = false, previewPacks = 
 
   function advancePose(current: NonNullable<typeof player.current>, delta: number) {
     const hold = held.current;
-    if (hold && !hold.ready) return;
+    if (hold && !hold.ready && !walker?.moving) return;
+    if (hold && walker?.moving) window.clearTimeout(hold.wake);
     held.current = null;
     let step = Math.min(delta, .1);
     if (rosterEmote) {
@@ -411,6 +416,13 @@ export function GarageEmotePlayer({ dressing, root, bag = false, previewPacks = 
       rosterFrameAt.current = now;
       const roster = current.roster;
       if (!roster) return;
+      if (walker?.moving) {
+        current.stride ??= new GarageStride();
+        if (heldProp.current) heldProp.current.visible = false;
+        current.stride.sample(root, roster, walker, step);
+        invalidate();
+        return;
+      }
       if (roster.select(rosterEmote)) onGarageIdleAnimation?.(rosterEmote.id);
       const active = roster.active;
       if (!active) return;

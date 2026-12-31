@@ -1,13 +1,28 @@
+import { pandemId, pandemWheels } from "./pandemWheels.ts";
 import { pairedBounds, unpackAxles } from "./packedRoadWheels.ts";
 import { Box3, Group, Mesh, SkinnedMesh, Vector3, type Object3D } from "three";
-import { roadMetadata, type StagingTestVehicle } from "../stagingTestVehicles.ts";
+import { roadMetadata, workshopMetadata, type StagingTestVehicle } from "../stagingTestVehicles.ts";
 import { registerWheelHub } from "./wheelAxis.ts";
+import { bajaWheels } from "./bajaWheels.ts";
+import { workshopWheels } from "./workshopWheels.ts";
+import { isPickupCenter } from "./pickupGrille.ts";
 
 // These exports have no reliable node names. Match round components against
 // each measured axle, then use the outer tyre's own center for the spin axis.
 export function normalizedWheels(root:Object3D, vehicle:StagingTestVehicle, steering:Group) {
+  if (vehicle.motion !== "ground") return [];
+  const workshop = workshopMetadata.get(vehicle.id);
+  if (workshop) return workshop.url === vehicle.url ? workshopWheels(root, vehicle, steering) : [];
   const row=roadMetadata.get(vehicle.id);
-  if (!row || vehicle.motion!=="ground") return [];
+  if (!row) return [];
+  if (vehicle.id === pandemId) {
+    const wheels = pandemWheels(root, steering);
+    if (wheels) return wheels;
+  }
+  if (vehicle.id==="review-tacoma-baja") {
+    const wheels=bajaWheels(root,steering);
+    if (wheels) return wheels;
+  }
   unpackAxles(root,vehicle.id);
   const bike=row.kind==="Motorcycle";
   const hubs=[true,false].flatMap(steers=>(bike?[0]:[-1,1]).map(side=>({
@@ -24,7 +39,9 @@ export function normalizedWheels(root:Object3D, vehicle:StagingTestVehicle, stee
     if (pair) box.copy(pair).getSize(size);
     else box.setFromObject(mesh,true).getSize(size);
     const radius=(size.y+size.z)/4;
-    if (size.x>.54 || radius<.08 || radius>vehicle.wheelRadius*1.28 || Math.abs(size.y-size.z)>.15*radius) return;
+    // The 43 mm cap otherwise stays behind when the black hub steers.
+    const smallCap=radius<.08 && vehicle.id==="review-tacoma-trd-pro-2024" && isPickupCenter(mesh);
+    if (size.x>.54 || (radius<.08 && !smallCap) || radius>vehicle.wheelRadius*1.28 || Math.abs(size.y-size.z)>.15*radius) return;
     const center=box.getCenter(new Vector3());
     const hub=hubs.find(({target})=>Math.abs(target.x-center.x)<.23 && Math.abs(target.z-center.z)<.17 && Math.abs(target.y-center.y)<.15);
     hub?.parts.push({mesh,center,radius});

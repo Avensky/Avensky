@@ -21,7 +21,8 @@ const asset = skip ? undefined : (await loadVehicleGeometry(bytes)).scene;
 const measured = {
   left:      [1887, 702,852,38,1016,1029,344],
   right:     [1887, -1016,852,38,-702,1029,344],
-  front:     [12162, -968,93,1369,968,691,2281],
+  // The upper return is part of the fitted wheel opening and departs with the fascia.
+  front:     [12162, -968,93,1369,968,704,2281],
   rear:      [11510, -937,131,-2224,937,769,-1580],
   leftDoor:  [9267, 627,231,-878,952,1160,502],
   rightDoor: [8864, -952,231,-878,-627,1160,502],
@@ -60,6 +61,15 @@ function setup(t, reorder = false) {
   t.after(() => { batch.dispose(); rig.dispose(); });
   return { root, world };
 }
+
+test("GR Supra keeps the source fascia at its original height when fitting the wheel arches", { skip }, t => {
+  setup(t);
+  const raw = asset.clone(true);
+  const fit = fitRoadParts(raw, model);
+  t.after(() => fit.dispose());
+  raw.updateMatrixWorld(true);
+  assert.deepEqual(measure(fit.bindings.front), [12162, -968,93,1369,968,691,2281]);
+});
 
 test("GR Supra fits seven assemblies without capturing the wing, belt, windscreen or engine", { skip }, async t => {
   const { root } = setup(t, true), before = visible(root);
@@ -121,7 +131,10 @@ test("GR Supra releases and restores every part, including the plate and carried
   const pilot = pilotRoadParts(model), tick = mask => pilot.update(root, world, mask, .025);
   for (const [i, key] of Object.keys(measured).entries()) {
     const bit = 1 << (2 * i);
-    const missing = measured[key][0] + (key.endsWith("Door") ? measured[key.slice(0,-4)][0] : key === "rear" ? 2 : 0);
+    // The source fit still includes both badge islands. Hidden triangles
+    // must stay absent on the detached fascia and after a repair.
+    const hiddenBadge = key === "front" ? 40 : key === "rear" ? 74 - 40 : 0;
+    const missing = measured[key][0] - hiddenBadge + (key.endsWith("Door") ? measured[key.slice(0,-4)][0] : key === "rear" ? 2 : 0);
     tick(0); tick(bit); tick(2 * bit); tick(3 * bit);
     const dropped = world.getObjectByName("road-debris-" + key);
     assert.ok(dropped, key);

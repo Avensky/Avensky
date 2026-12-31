@@ -1,3 +1,4 @@
+import { passengerBus } from "../game/social/busSeat";
 import { crewedKayak } from "../game/social/kayakSeat";
 import {cameraGround} from '../utils/cameraGround';
 import {useWorldStore} from '../store/world/worldStore';
@@ -85,7 +86,7 @@ export function PlayerCameraControls({
       canDrag:()=> {
         const ui = useUIStore.getState(), scope = useCombatStore.getState().scope;
         const network = useNetworkStore.getState();
-        const ownsView = network.playerId === playerId ||
+        const ownsView = network.playerId === playerId || passengerBus(network)?.id === playerId ||
           crewedKayak(network.snapshot?.entities ?? [], network.playerId)?.id === playerId;
         return enabled && network.connected && ownsView && Boolean(network.getMe()) &&
           (canUseDrivingCamera(ui, scope) || Boolean(onAdjustLook && !scope &&

@@ -174,17 +174,14 @@ export function testerAccounts(path, key, game) {
     run("INSERT INTO sessions (digest, email, expires, login_protocol) VALUES (?, ?, ?, 2)", hash(value), email, now() + SESSION_AGE);
     return value;
   }
-  // Called only after all required credentials are verified, inside the same
-  // write transaction. Hold the new grant until the player accepts the switch.
+  // Called only after all required credentials (including MFA when enabled)
+  // are verified, inside the same write transaction. A successful sign-in on
+  // another device replaces the previous grant immediately; a returning
+  // browser retains its own valid session.
   function verifiedSignIn(email, browserToken) {
     const prior = get("SELECT digest FROM sessions WHERE email = ? AND expires > ?", email, now());
-    if (!prior) return { session: session(email) };
-    if (browserToken && prior.digest === hash(browserToken)) return { current: true };
-    const handoff = token();
-    run("DELETE FROM session_handoffs WHERE expires <= ?", now());
-    run("INSERT OR REPLACE INTO session_handoffs (digest, prior_session, expires) VALUES (?, ?, ?)",
-      hash(handoff), prior.digest, now() + SIGN_IN_AGE);
-    return { handoff };
+    if (prior && browserToken && prior.digest === hash(browserToken)) return { current: true };
+    return { session: session(email) };
   }
   async function validPassword(record, password) {
     if (typeof password !== "string" || password.length > 256) return false;

@@ -462,6 +462,94 @@ test('all Dorian shirts and long coats pair in either order and restore their so
   }
 });
 
+test('leather keeps its own jacket and uses the collared cut and optional tie in either order', async () => {
+  const { getRookLayer, previewRookPiece, rookLayersFor, withRookLayer } = await vite.ssrLoadModule('/src/game/characters/rookWardrobe.ts');
+  const { rookLayerAssetRequests } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeLayers.ts');
+  const outer = 'rook-leather-jacket:coat', tie = 'dorian-original-06:collar';
+  const pick = (state, id) => previewRookPiece(state, getRookLayer(id));
+  for (const number of ['03', '04', '06']) {
+    const top = 'dorian-original-' + number + ':shirt';
+    const dyes = { [outer]: { color: '#141820' }, [top]: { color: '#edf0ff' }, [tie]: { color: '#921f3f' } };
+    const start = { ...choice(), rookWardrobe: { slots: { pants: 'rook-base:pants' }, dyes } };
+    for (const trial of [pick(pick(pick(start, top), tie), outer), pick(pick(pick(start, outer), top), tie)]) {
+      const saved = JSON.parse(JSON.stringify(trial));
+      assert.deepEqual(rookLayersFor(saved), { slots: { pants: 'rook-base:pants', top, outer, tie }, dyes });
+      assert.equal(catalog.isEquippableOutfit(saved), true);
+      const shirtOnly = withRookLayer(saved, 'outer'), jacketOnly = withRookLayer(saved, 'top');
+      assert.deepEqual(shirtOnly.rookWardrobe.slots, { pants: 'rook-base:pants', top, tie });
+      assert.deepEqual(jacketOnly.rookWardrobe.slots, { pants: 'rook-base:pants', outer });
+      for (const kind of ['garage', 'portrait']) {
+        const requests = rookLayerAssetRequests(saved.rookWardrobe, kind);
+        assert.equal(requests.length, 3);
+        assert.match(requests.find(row => row.id === outer).url, /rook-leather-jacket/);
+        for (const id of [top, tie]) assert.match(requests.find(row => row.id === id).url, /dorian-original-03/);
+        assert.match(rookLayerAssetRequests(shirtOnly.rookWardrobe, kind).find(row => row.id === top).url, /dorian-original-06/);
+      }
+    }
+  }
+  const full = choice('rook-leather-jacket'), top = 'dorian-original-06:shirt';
+  assert.deepEqual(pick(full, top).rookWardrobe.slots, { ...rookLayersFor(full).slots, top });
+  assert.deepEqual(pick(pick(full, top), 'dorian-original-06:harness').rookWardrobe.slots,
+    { harness: 'dorian-original-06:harness', pants: 'rook-leather-jacket:pants', shoes: 'rook-leather-jacket:shoes' });
+});
+
+test('leather clears the back waistband and folds at the lap on both original and layered Rook', async () => {
+  const { resolveRookLayerSources } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeLayers.ts');
+  const root = actor(), leather = donor('rook-leather-jacket'), shirt = donor('dorian-original-03');
+  const coat = leather.scene.getObjectByName('original-coat').geometry;
+  const pants = leather.scene.getObjectByName('original-pants').geometry;
+  const bib = shirt.scene.getObjectByName('original-shirt').geometry;
+  coat.attributes.position.array.set([0, 1.035, -.061, .10, 1.021, .15, .30, 1.15, .05]);
+  pants.attributes.position.array.set([0, 1.035, -.073, .10, 1.02, .15, .13, .64, .04]);
+  bib.attributes.position.array.set([0, 1.45, .145, .04, 1.48, .13, -.03, 1.48, .13]);
+  bib.setIndex([0, 1, 2]);
+  const state = { slots: { outer: 'rook-leather-jacket:coat', pants: 'rook-leather-jacket:pants',
+    top: 'dorian-original-06:shirt', tie: 'dorian-original-06:collar' } };
+  const resolved = resolveRookLayerSources(root, state, 'garage',
+    url => url.includes('rook-leather-jacket') ? leather.scene : shirt.scene);
+  assert.equal(resolved.unavailable, false);
+  try {
+    for (const options of [{ garments: [leather] }, { rookWardrobe: state, rookLayers: resolved.layers }]) {
+      const model = prepareVillager(root, { female: false, ...options });
+      const jacket = model.root.getObjectByName('original-coat'), jeans = model.root.getObjectByName('original-pants');
+      const fitted = jacket.geometry;
+      let released = 0;
+      fitted.addEventListener('dispose', () => released++);
+      try {
+        assert.notEqual(fitted, coat);
+        assert.notEqual(jeans.geometry, pants);
+        assert.ok(fitted.attributes.position.getZ(0) < jeans.geometry.attributes.position.getZ(0) - .002);
+        assert.equal(fitted.attributes.position.getX(2), coat.attributes.position.getX(2), 'sleeve unchanged');
+        assert.equal(jeans.geometry.attributes.position.getZ(2), pants.attributes.position.getZ(2), 'leg unchanged');
+        if (options.rookWardrobe) {
+          const top = model.root.getObjectByName('original-shirt');
+          assert.equal(top.userData.rookLayerId, state.slots.top);
+          assert.notEqual(top.geometry, bib);
+          assert.deepEqual([...top.geometry.index.array], [0, 1, 2]);
+          assert.ok(top.geometry.attributes.position.getZ(0) < bib.attributes.position.getZ(0));
+        }
+        const thigh = model.root.getObjectByName('thigh_l');
+        thigh.rotation.x = -2.1;
+        model.root.updateMatrixWorld(true);
+        jacket.onBeforeRender();
+        jeans.onBeforeShadow();
+        assert.ok(jacket.morphTargetInfluences[0] > .5);
+        assert.equal(jeans.morphTargetInfluences[0], jacket.morphTargetInfluences[0]);
+        assert.equal(fitted.morphAttributes.position[0].getY(0), fitted.attributes.position.getY(0), 'rear stays down');
+        assert.ok(fitted.morphAttributes.position[0].getY(1) > fitted.attributes.position.getY(1));
+        thigh.rotation.x = 0;
+        model.root.updateMatrixWorld(true);
+        jacket.onBeforeRender();
+        assert.equal(jacket.morphTargetInfluences[0], 0);
+      } finally { model.dispose(); }
+      assert.equal(released, 1);
+      assert.equal(jacket.geometry, coat);
+      assert.equal(jeans.geometry, pants);
+      assert.equal(coat.morphAttributes.position, undefined);
+    }
+  } finally { disposeSources(root, leather.scene, shirt.scene); }
+});
+
 test('the short coat keeps its own preset and long coats keep a tie only with a collared shirt', async () => {
   const { getRookLayer, previewRookPiece, rookLayersFor, rookLongCoatCompatible, withRookLayer } =
     await vite.ssrLoadModule('/src/game/characters/rookWardrobe.ts');
@@ -528,7 +616,8 @@ test('an uninstalled matched cut blocks a saved pair and leaves each available p
   const local = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error',
     define: { __ROOK_DORIAN_ENABLED__: 'true', __STAGING_ASSET_RELEASE__: 'null',
-      __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(['dorian-original-01', 'dorian-original-06']) } });
+      __DRESSING_ROOM_MOBILE_IDS__: '[]', __DRESSING_ROOM_REVISION_IDS__: '[]',
+      __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(['dorian-original-01', 'dorian-original-06', 'rook-leather-jacket']) } });
   try {
     const { getRookLayer, previewRookPiece } = await local.ssrLoadModule('/src/game/characters/rookWardrobe.ts');
     const { isEquippableOutfit } = await local.ssrLoadModule('/src/game/characters/characterCatalog.ts');
@@ -539,11 +628,15 @@ test('an uninstalled matched cut blocks a saved pair and leaves each available p
     assert.deepEqual(previewRookPiece(shirt, getRookLayer(outer)), coat);
     assert.deepEqual(previewRookPiece(coat, getRookLayer(top)), shirt);
     assert.equal(isEquippableOutfit(coat) && isEquippableOutfit(shirt), true);
+    const leather = 'rook-leather-jacket:coat', jacket = previewRookPiece(empty, getRookLayer(leather));
+    assert.equal(isEquippableOutfit({ ...choice(), rookWardrobe: { slots: { top, outer: leather } } }), false);
+    assert.deepEqual(previewRookPiece(shirt, getRookLayer(leather)), jacket);
+    assert.deepEqual(previewRookPiece(jacket, getRookLayer(top)), shirt);
     assert.equal(previewRookPiece(empty, getRookLayer('dorian-original-01:shirt')), undefined, 'full sleeves also need 07');
   } finally { await local.close(); }
 });
 
-test('all 93 × 93 individual choices only pair Dorian shirts with long coats and keep valid saves', async () => {
+test('all 93 × 93 individual choices keep only fitted shirt and coat combinations', async () => {
   const { previewRookPiece, rookLayersFor } = await vite.ssrLoadModule('/src/game/characters/rookWardrobe.ts');
   const { validRookWardrobe } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeValidation.ts');
   const start = choice('dorian-original-06');
@@ -559,8 +652,12 @@ test('all 93 × 93 individual choices only pair Dorian shirts with long coats an
       assert.equal(validRookWardrobe(saved), true, label);
       assert.equal(saved.slots[second.slot], second.id, label);
       if (torso.filter(slot => saved.slots[slot]).length > 1) {
-        assert.match(saved.slots.top, /^dorian-original-0[1-7]:shirt$/, label);
-        assert.match(saved.slots.outer, /^dorian-original-0[135]:coat$/, label);
+        if (saved.slots.outer === 'rook-leather-jacket:coat') {
+          assert.match(saved.slots.top, /^dorian-original-0[346]:shirt$/, label);
+        } else {
+          assert.match(saved.slots.top, /^dorian-original-0[1-7]:shirt$/, label);
+          assert.match(saved.slots.outer, /^dorian-original-0[135]:coat$/, label);
+        }
         assert.equal(saved.slots.harness, undefined, label);
       }
       if (saved.slots.tie) assert.match(saved.slots.top, /^(rook-base|dorian-original-0[346]):shirt$/, label);

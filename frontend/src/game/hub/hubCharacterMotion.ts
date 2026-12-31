@@ -4,15 +4,16 @@ import { airAction, AIR_ACTIONS, createParkourPlayback, PARKOUR_CLIPS, parkourCl
 import { createHubBalance } from "./hubBalance";
 import { createGreetingClock, GREETING_CLIPS } from "./hubGreetingMotion";
 import { fitRunning } from "./fitRunning";
-import { fitMotion, fitUprightWalk, fitVesperWalk, vesperWalkStride } from "./fitMotion";
+import { measureHubGait } from "./measureHubGait";
 import { createHubSkirt } from "./hubSkirt";
-import { walkSource } from "./walkSource";
+export { measureHubGait } from "./measureHubGait";
 import { createHubHandContacts } from "./hubHandContacts";
-import { AnimationMixer, MathUtils, Vector3, type Object3D } from "three";
+import { AnimationMixer, MathUtils, Vector3, type AnimationAction, type Object3D } from "three";
 import { HAIL_CAB, PICKUP_THANKS } from "../characters/everydayEmotes";
 import { buildEmoteClips, type Emote } from "../characters/garageEmotes";
+import { garageWalkingCycle } from "../characters/garageWalkingCycle";
 import type { HubActor } from "./hubStore";
-import { DEFAULT_GAIT_RIG, gaitCycleDistance, gaitPhase, gaitWrists, sampleHubGait, type GaitFootRig, type GaitRig } from "./hubGait";
+import { DEFAULT_GAIT_RIG, gaitCycleDistance, gaitPhase, sampleHubGait, type GaitFootRig, type GaitRig } from "./hubGait";
 import { createHubMotionPresentation, type HubMotionActor } from "./hubMotionPresentation";
 import { createHubVaultEmotes, displayedVaultProgress, vaultBlend, VAULT_CROSS_END, VAULT_MIN_HEIGHT, VAULT_MAX_HEIGHT, DEFAULT_VAULT_HEIGHT, VAULT_MOTIONS, DEFAULT_VAULT_RIG, type VaultRig, type VaultMotion } from "./hubVaultMotion";
 import { createHubJumpEmotes, sampleJumpAirWeights, sampleJumpTransitionWeights,
@@ -35,41 +36,6 @@ const createMotionState = (): MotionState => ({
 // Three evaluates every track for any positive action weight. End a completed
 // fade instead of evaluating invisible gait/gesture tracks indefinitely.
 const FINISHED_FADE_WEIGHT = 1e-6;
-
-export function measureHubGait(root: Object3D): GaitRig {
-  root.updateWorldMatrix(true, true);
-  const feet = { ...DEFAULT_GAIT_RIG.feet };
-  let complete = true;
-  for (const side of ["l", "r"] as const) {
-    const joints = ["thigh", "calf", "foot", "ball"].map(name => root.getObjectByName(`${name}_${side}`));
-    if (joints.some(joint => !joint)) { complete = false; continue; }
-    const [hip, knee, ankle, toe] = joints.map(joint => root.worldToLocal(joint!.getWorldPosition(new Vector3())));
-    const length = hip.distanceTo(knee) + knee.distanceTo(ankle);
-    if (!(length > 0 && Number.isFinite(length))) { complete = false; continue; }
-    feet[side] = { hip: hip.toArray(), ankle: ankle.toArray(), length,
-      toe: toe.sub(ankle).toArray(), heel: [0, -Math.max(.05, ankle.y + root.position.y), -.07 * length / .81],
-    } satisfies GaitFootRig;
-  }
-  const rig: GaitRig = { scale: (feet.l.length + feet.r.length) / 1.62, feet, skirtRoom: root.userData.skirtHandRoom };
-  const name = root.userData.animationRigName;
-  if (complete && (name === "Dorian" || name === "Vesper")) {
-    // Fit once at the review speed. Gameplay advances the normalized keys
-    // by resolved ground travel, so the clip cannot move the actor.
-    rig.runner = name;
-    const speed = 1.05;
-    const upright = fitUprightWalk(fitMotion(walkSource, rig, {
-      loop: true, speed, maxStride: name === "Vesper" ? vesperWalkStride(rig) : undefined,
-    }));
-    const walk = name === "Vesper"
-      ? fitVesperWalk(upright, root.getObjectByName("wardrobe-pants-04")?.visible ? "pants-04" : undefined)
-      : upright;
-    rig.walk = {
-      distance: speed * walk.duration,
-      keys: walk.keys.map(([phase, pose]) => [phase, { ...pose, wrists: gaitWrists(phase) }]),
-    };
-  }
-  return rig;
-}
 
 /** Fit this character's two original arms to collision-derived rail contact
  * targets once at rig creation, without new models or per-frame allocations.
@@ -329,6 +295,21 @@ export function createHubCharacterMotion(root: Object3D) {
   const actions = clips.map(clip => {
     const action = mixer.clipAction(clip); action.play(); action.paused = true; return action;
   });
+  // Only fit lateral clips an actor actually uses. The IK compiler needs
+  // the rest pose. These weights are all reapplied before drawing this frame.
+  const steps = new Map<number, { action: AnimationAction; stride: number; weight: number }>();
+  function fitStep(key: number) {
+    contacts?.restore();
+    for (const action of actions) action.setEffectiveWeight(0);
+    for (const step of steps.values()) step.action.setEffectiveWeight(0);
+    mixer.update(0);
+    root.updateMatrixWorld(true);
+    const { emote, stride } = garageWalkingCycle(root, key >= 8, key % 8);
+    const [clip] = buildEmoteClips(root, [emote]);
+    const action = mixer.clipAction(clip);
+    action.play(); action.paused = true;
+    steps.set(key, { action, stride, weight: 0 });
+  }
   const sampled = createMotionState();
   const weights = { ...sampled.weights };
   const priorFeet = new Vector3();
@@ -339,7 +320,7 @@ export function createHubCharacterMotion(root: Object3D) {
   let greetingPhase = 0;
   let pickupStage: NonNullable<HubActor["taxi"]>["stage"] | undefined;
   let pickupElapsed = 0, pickupDone = false;
-  let hasFeet = false, direction = 1;
+  let hasFeet = false, direction = 1, bearing = 0;
   let time = 0, phase = 0, disposed = false;
   // Edge-triggered visual takeoff/landing; never delays controller input.
   let knownContact = false, wasGrounded = false, wasFreeAir = false;
@@ -348,7 +329,10 @@ export function createHubCharacterMotion(root: Object3D) {
   let launchElapsed = Infinity, landingElapsed = Infinity;
   function reset() {
     if (disposed) return;
-    time = 0; phase = 0; hasFeet = false; direction = 1; priorFeet.set(0, 0, 0);
+    time = 0; phase = 0; hasFeet = false; direction = 1; bearing = 0; priorFeet.set(0, 0, 0);
+    for (const step of steps.values()) {
+      step.weight = 0; step.action.setEffectiveWeight(0); step.action.time = 0;
+    }
     knownContact = false; wasGrounded = false; wasFreeAir = false;
     previousAirSpeed = 0; impactSpeed = 0; vaultImpact = 0; running = false; flight = lift = 0;
     balance?.reset();
@@ -475,12 +459,25 @@ export function createHubCharacterMotion(root: Object3D) {
         const dx = shown.feet[0] - priorFeet.x, dz = shown.feet[2] - priorFeet.z;
         const distance = Math.hypot(dx, dz);
         if (hasFeet && distance > .0005 && distance < 1) {
-          const along = dx * Math.sin(shown.yaw!) + dz * Math.cos(shown.yaw!);
-          if (Math.abs(along) > distance * .35) direction = Math.sign(along);
+          // Resolve sideways travel from the rendered feet, including peers
+          // and sliding along walls. A stationary turn never takes a step.
+          const sin = Math.sin(shown.yaw!), cos = Math.cos(shown.yaw!);
+          const angle = Math.atan2(dz * sin - dx * cos, dx * sin + dz * cos);
+          const octant = Math.PI / 4;
+          if (Math.cos(angle - bearing * octant) < Math.cos(octant * .56))
+            bearing = (Math.round(angle / octant) + 8) % 8;
         }
         priorFeet.fromArray(shown.feet); hasFeet = true;
       }
-      if (state.speed < .035) direction = 1;
+      if (state.speed < .035 || !continuous || !supportedGround || pull || !shown.feet) bearing = 0;
+      direction = bearing === 4 ? -1 : 1;
+      const lateral = bearing % 4 !== 0;
+      const stepWeight = lateral ? state.weights.walk + state.weights.brisk + state.weights.run : 0;
+      const stepKey = bearing + (actor.speed > 3 ? 8 : 0);
+      if (stepWeight > 0) {
+        if (!steps.has(stepKey)) fitStep(stepKey);
+        state.weights.walk = state.weights.brisk = state.weights.run = 0;
+      }
       // Phase direction reverses only when the body actually moves back.
       // A slow backpedal gets a short dedicated stride rather than a
       // reversed forward-walk blend.
@@ -495,14 +492,24 @@ export function createHubCharacterMotion(root: Object3D) {
         const next = weights[motion] + (target - weights[motion]) * blend;
         weights[motion] = target === 0 && next < FINISHED_FADE_WEIGHT ? 0 : next;
       }
-      const cycleDistance = weights.walk * walkDistance + weights.brisk * briskDistance
+      let cycleDistance = weights.walk * walkDistance + weights.brisk * briskDistance
         + (weights.run + weights.backRun) * runDistance
         + weights.backWalk * backWalkDistance;
+      for (const [key, step] of steps) {
+        const target = key === stepKey ? stepWeight : 0;
+        step.weight += (target - step.weight) * blend;
+        if (target === 0 && step.weight < FINISHED_FADE_WEIGHT) step.weight = 0;
+        cycleDistance += step.weight * step.stride;
+      }
       // Resolved movement, including analog input and collision blocking, sets
       // cadence. Neither the clips nor their timing integrate world position.
       if (actor.grounded && !actor.swimming && !actor.climbing && !actor.vaulting && !actor.dead &&
           state.speed >= .035 && cycleDistance > .01) {
-        phase = gaitPhase(phase + direction * dt * Math.min(2.8, state.speed / cycleDistance));
+        phase = gaitPhase(phase + direction * dt * Math.min(lateral ? 5 : 2.8, state.speed / cycleDistance));
+      }
+      for (const step of steps.values()) {
+        step.action.setEffectiveWeight(step.weight);
+        step.action.time = phase;
       }
       for (let index = 0; index < motions.length; index++) {
         const motion = motions[index];
@@ -543,7 +550,7 @@ export function createHubCharacterMotion(root: Object3D) {
           (shown.vaulting && !shown.dead)) {
         const press = pull?.progress ?? (shown.climbing &&
           (shown.climb_contact?.height !== undefined || shown.climb_mode === "cornering") ? 0 : undefined);
-        skirt?.update(weights.run + weights.backRun, dt, shown.vaulting ? progress : undefined, press);
+        skirt?.update(weights.run + weights.backRun + (stepKey >= 8 ? stepWeight : 0), dt, shown.vaulting ? progress : undefined, press);
       } else skirt?.reset();
       if (launchElapsed !== Infinity) launchElapsed = Math.min(JUMP_LAUNCH_SECONDS, launchElapsed + dt);
       if (landingElapsed !== Infinity) landingElapsed = Math.min(JUMP_LAND_SECONDS, landingElapsed + dt);

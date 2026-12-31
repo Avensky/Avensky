@@ -4,7 +4,7 @@ const palmOut = [[0, 1, .05], [0, -.05, 1]] as const;
 const palmUp = [[0, .08, 1], [0, 1, -.08]] as const;
 const raised = {
   right: [[-.46, .75, .44], [-.03, 1, .17]], rightPalm: palmOut,
-  fingers: [null, "open"], sway: -.022, head: [-.1, -.25, .06], face: [.48, .38],
+  fingers: [null, "open"], head: [-.1, -.25, .06], face: [.48, .38],
 } as const;
 const thanks = {
   right: [[-.38, -.35, .7], [.14, .83, .48]], rightPalm: palmOut,
@@ -66,7 +66,7 @@ export const EVERYDAY_EMOTES: readonly Emote[] = [
   ] },
   { id: "high-five", name: "High five", duration: 1.95, keys: [
     [.17, { ...thanks, rise: -.046, torso: [-.1, -.15, 0] }],
-    [.33, { ...raised, rightHand: [-1.11, .53, .44] }],
+    [.33, { ...raised, sway: -.022, rightHand: [-1.11, .53, .44] }],
     [.46, { ...thanks, rightHand: [-.74, .31, .91], torso: [.14, .2, 0], head: [-.16, 0, 0] }],
     [.54, { ...thanks, rightHand: [-.88, .36, .75], head: [-.09, -.04, .12] }],
     [.7, { ...thanks, head: [.11, 0, 0], rise: -.03, fingers: [null, "fist"] }],

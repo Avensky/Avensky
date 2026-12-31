@@ -63,7 +63,7 @@ function outfitSignature(choice: CharacterChoice) {
 type SavedOutfitsProps = {
   choice: CharacterChoice;
   equippedChoice?: CharacterChoice;
-  equipPreview?: { disabled: boolean; hint?: string; onEquip: () => void };
+  equipPreview?: { disabled: boolean; label?: string; hint?: string; onEquip: () => void };
   onTryOn: (choice: CharacterChoice) => void;
   onEndPreview?: () => void;
   clearPreview?: boolean;
@@ -222,13 +222,15 @@ export function SavedOutfits({ choice, equippedChoice, equipPreview, onTryOn, on
         disabled={!onEndPreview} onClick={endPreview}>Return to equipped</button>}
       {equippedChoice && cards.length > 0 && <button type="button" className="menu-control saved-outfit-wear"
         data-equip-outfit title={equipPreview?.hint} disabled={!equipPreview || equipPreview.disabled || !active || active.worn}
-        onClick={equipPreview?.onEquip}>Wear outfit</button>}
+        onClick={equipPreview?.onEquip}>{equipPreview?.label ?? "Wear outfit"}</button>}
     </div>
+    {active && equipPreview?.label && <p className="saved-outfit-message" role="status">{equipPreview.hint}</p>}
     {profileReadOnly && <p className="saved-outfit-message">Connect your profile to change profile saves. Cached outfits can still be tried on.</p>}
     {cards.length > 0 && <div data-controller-row><button className="menu-control saved-outfit-manage-toggle" type="button"
       aria-expanded={manageOpen} aria-controls={manageId} onClick={() => setManage(!manageOpen)}>Manage outfits</button></div>}
     <div id={manageId} hidden={!manageOpen}>
-      <form className="saved-outfit-form" aria-label="Save current outfit" onSubmit={save}>
+      <form className="saved-outfit-form" aria-label="Save current outfit" onSubmit={save}
+        hidden={pending} aria-busy={pending} style={pending ? { display: "none" } : undefined}>
         <label data-controller-row>Outfit name
           <input className="menu-control" value={name} maxLength={MAX_NAME_LENGTH * 2} autoComplete="off"
             onChange={event => { setName(event.target.value); setMessage(""); }} />
@@ -243,6 +245,7 @@ export function SavedOutfits({ choice, equippedChoice, equipPreview, onTryOn, on
             aria-label={`Delete ${trimmedName}`} disabled={readOnly || pending} onClick={() => void changeOutfits("character_outfit_delete", trimmedName)}>Delete outfit</button>}
         </div>
       </form>
+      {pending && <p className="saved-outfit-message" role="status">Updating saved outfits…</p>}
       {saveProblem && <p className="saved-outfit-message" role="status">{saveProblem}</p>}
     </div>
   </div>;

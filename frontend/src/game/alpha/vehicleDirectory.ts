@@ -1,3 +1,5 @@
+import { cityElectra, sheriffElectra, touringElectra } from "../../vehicles/electraFleet.ts";
+import { AMBULANCE_ID } from "../../vehicles/emergency/emergencyLenses.ts";
 import type { HEROES } from "../../store/alpha/alphaStore";
 import { roadMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
 
@@ -16,7 +18,7 @@ type Access = keyof typeof ACCESS_LABELS;
 type Description = [group: string, type: string, name?: string, aliases?: string];
 const models: Record<string, [Category, ...Description]> = {
   ae86: ["cars", "Sports cars", "Coupe", "Toyota AE86", "Corolla Trueno, Sprinter Trueno"],
-  brz: ["cars", "Sports cars", "Sports coupe", "Subaru BRZ"],
+  brz: ["cars", "Sports cars", "Sports coupe", "Subaru BRZ", "Coast 86 GT86 FR-S Rocket Bunny V1 V2 widebody"],
   camaro: ["cars", "Muscle cars", "Muscle car", "Chevrolet Camaro", "Chevy"],
   supra: ["cars", "Sports cars", "Sports coupe", "Toyota Supra"],
   mini: ["cars", "Compacts", "Hatchback", "MINI Cooper"],
@@ -35,15 +37,28 @@ const models: Record<string, [Category, ...Description]> = {
 };
 
 const fleet: Record<string, Description> = {
+  [touringElectra]: ["Motorcycles", "Touring motorcycle", undefined, "Harley Davidson civilian base touring cruiser bike"],
+  [sheriffElectra]: ["Patrol", "Police motorcycle", undefined, "Harley Davidson FLHTP highway patrol bike sheriff"],
+  [cityElectra]: ["Patrol", "Police motorcycle", undefined, "Harley Davidson FLHTP city police bike"],
+  [AMBULANCE_ID]: ["Service", "Ambulance", "EMS Ambulance", "Silverado Chevrolet Chevy Avensky EMS medical rescue emergency response paramedic"],
   "stage-supra-1998": ["Sports cars", "Sports coupe", "1998 Toyota Supra"],
   "stage-nissan-gt-r-black-edition": ["Patrol", "Patrol car", "Nissan GT-R Patrol", "police"],
   "stage-city-bus": ["Bus & van", "Transit bus", "City Bus", "passenger"],
-  "stage-van": ["Bus & van", "Van", "Van"],
-  "stage-garbage-truck": ["Service", "Refuse truck", "Garbage Truck", "sanitation"],
-  "stage-heavy-truck-01": ["Freight", "Heavy truck", "Heavy Truck 01", "cargo"],
-  "stage-heavy-truck-02": ["Freight", "Heavy truck", "Heavy Truck 02", "cargo"],
-  "stage-heavy-truck-03": ["Freight", "Heavy truck", "Heavy Truck 03", "cargo"],
-  "stage-medium-truck": ["Freight", "Medium truck", "Medium Truck", "cargo"],
+  "review-tacoma-single-cab": ["Pickups", "Pickup", undefined, "Toyota Tacoma Single Cab work truck palm parcel delivery Mexican GTR Black Cherry twin turbo V8"],
+  "review-cars3-ford-f-150-raptor": ["Pickups", "Pickup", undefined, "Ford F150 Raptor single cab short bed work truck Mexican GTR Canyon Copper twin turbo V8"],
+  "review-colorado-z71": ["Pickups", "Pickup", undefined, "Chevrolet Chevy Colorado Z71 crew cab off-road work truck Palm courier"],
+  "review-silverado-centennial": ["Pickups", "Pickup", undefined, "2018 Chevrolet Chevy Silverado Centennial work truck Palm utility"],
+  "review-f150-raptor-crew": ["Pickups", "Pickup", undefined, "Ford F150 F-150 Raptor crew cab four door off-road work truck Palm courier"],
+  "review-f450-platinum": ["Pickups", "Pickup", undefined, "Ford Super Duty F450 F-450 Platinum work truck dually diesel palm utility"],
+  "review-cars3-2021-ram-1500-trx": ["Pickups", "Pickup", undefined, "Ram Dodge 1500 TRX 2021 stock supercharged V8 off-road work truck palm courier"],
+  "review-tacoma-baja-sprint": ["Pickups", "Pickup", undefined, "Toyota Tacoma Baja Sprint off-road work truck palm parts courier"],
+  "review-strand-rescue-08": ["Work pickups", "Rescue pickup", undefined, "work truck palm beach patrol supplies"],
+  "stage-van": ["Bus & van", "Van", "Work Van", "cargo delivery"],
+  "stage-garbage-truck": ["Service", "Refuse truck", "Garbage Truck", "sanitation refuse waste collection"],
+  "stage-heavy-truck-01": ["Freight", "Tractor trailer", undefined, "Heavy Truck 01 cargo pallets enclosed trailer"],
+  "stage-heavy-truck-02": ["Freight", "Car carrier", undefined, "Heavy Truck 02 cargo car hauler double deck"],
+  "stage-heavy-truck-03": ["Service", "Aerial lift", undefined, "Heavy Truck 03 utility boom basket cherry picker electrical truck electrician power line"],
+  "stage-medium-truck": ["Freight", "Delivery truck", undefined, "Medium Truck cargo parcel liftgate lift gate tail lift loading elevator"],
   "stage-semi-truck-white-trailer": ["Freight", "Tractor trailer", "White Semi", "cargo 18 wheeler"],
   "stage-forklift": ["Equipment", "Forklift", "Industrial Forklift", "warehouse lift"],
   "stage-zbl-excavator": ["Equipment", "Excavator", "ZBL Excavator", "construction digger"],
@@ -85,6 +100,7 @@ export function heroClass(hero: Hero) {
 export function fleetClass(craft: StagingTestVehicle): Category {
   if (craft.motion === "boat") return "sea";
   if (craft.motion !== "ground") return "air";
+  if (craft.fleetGroup === "police") return "special";
   return craft.fleetGroup === "car" ? "cars" : "trucks";
 }
 
@@ -96,7 +112,13 @@ function describeCraft(craft: StagingTestVehicle): Description {
       row.kind === "Race car" ? "Race cars" : /civic|trueno/.test(row.id) ? "Compacts" :
       /camry|model-3|wrx/.test(row.id) ? "Sedans" : "Sports cars";
     return [group, row.kind, row.label, "normalized " + row.make +
-      (/bomex|versus/.test(row.id) ? " racing gauges JZA80" : row.kind === "Motorcycle" ? " bike" : "")];
+      (row.id === "review-sierra-2500-hd-double-cab" ? " pickup utility work truck" :
+       row.kind === "Van" ? " work van" :
+       row.id === "review-civic-ek9-spoon" ? " Honda Civic EK9" :
+       row.id === "review-gr-supra-lb-silhouette" ? " Toyota GR Supra LB Silhouette" :
+       row.id === "review-wrx-sti-sti" ? " rally full kit" :
+       row.id === "review-tacoma-baja" ? " Baja No. 27 Baja concept car off-road desert racing trophy truck" :
+       /bomex|versus/.test(row.id) ? " racing gauges JZA80" : row.kind === "Motorcycle" ? " bike" : "")];
   }
   if (fleet[craft.id]) return fleet[craft.id];
   switch (craft.motion) {
@@ -134,7 +156,10 @@ export function vehicleDirectory(heroes: readonly Hero[], vehicles: readonly Sta
       const terms = indexTerms(name, hero.name, hero.vehicle, hero.id, VEHICLE_CLASSES[category], group, type, aliases, hero.role, "garage customize");
       return { id: hero.id, name, category, group, type, terms, hero, access: "garage" as const };
     }),
-    ...vehicles.map(craft => {
+    // The ambulance is not a reference preview. A future release must provide
+    // the matching authoritative profile and verified asset before exposing it.
+    ...vehicles.filter(craft => craft.id !== AMBULANCE_ID ||
+      (installed.has(AMBULANCE_ID) && craft.motion === "ground" && craft.fleetGroup === "utility")).map(craft => {
       const category = fleetClass(craft);
       const [group, type, name = craft.label, aliases = ""] = describeCraft(craft);
       const access = installed.has(craft.id) ? "trial" as const : "preview" as const;

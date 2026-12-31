@@ -1,3 +1,5 @@
+import { workBinding } from "../vehicles/workControls";
+import { passengerBus } from "../game/social/busSeat";
 import { useDriverCockpit } from "../vehicles/cockpit/cockpitProjection";
 import { closeBrzFocus, toggleBrzMap } from "../vehicles/cockpit/brzFocus";
 import { activeConstructionVehicle, equipmentBinding, equipmentBindings } from "../vehicles/construction";
@@ -38,7 +40,7 @@ import { useNetworkStore } from "../store/session/networkStore";
 import { useVehicleConfigStore } from "../store/session/vehicleConfigStore";
 import { cockpitStatus, unpackCockpit } from "../store/input/protocol/cockpitMasks";
 import { stepManualGear } from "./drivetrainActions";
-import { activateWaterReturn, cycleDrivingCamera } from "./drivingCamera";
+import { activateBusAction, activateWaterReturn, cycleDrivingCamera } from "./drivingCamera";
 import {
   canDrive,
   canNavigateMenu,
@@ -327,6 +329,16 @@ export function Keyboard() {
         }
         return;
       }
+      if ((event.code === "KeyF" || event.code === "KeyG") && !event.repeat &&
+          !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey &&
+          activateBusAction(event.code === "KeyF" ? "pose" : "leave")) {
+        event.preventDefault();
+        return;
+      }
+      if (event.code !== "Escape" && passengerBus(useNetworkStore.getState())) {
+        release();
+        return;
+      }
       const mode = hubMode();
       if (hubTransitionLocked()) {
         if (event.code === "Escape" && useHubTransitionStore.getState().preparing) {
@@ -359,7 +371,9 @@ export function Keyboard() {
       const store = useInputStore.getState();
       const network = useNetworkStore.getState();
       const activeEquipment = activeConstructionVehicle(network.snapshot?.construction?.equipment, network.playerId, network.getMe()?.vehicle_id);
-      const equipmentKey = equipmentBinding(activeEquipment, event.code);
+      const equipmentKey = equipmentBinding(activeEquipment, event.code) ??
+        (network.connected && ui.screen === "sandbox" && !isAnalogKey(event.code)
+          ? workBinding(network.getMe(), event.code) : undefined);
       if (equipmentKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
         event.preventDefault();
         if (!event.repeat) store.setHeldPlayerFlag("keyboard", equipmentKey.flag, true);

@@ -8,13 +8,13 @@ import type {LayoutObject,V3} from "../document/layoutDocument";
 import {lengthXZ,lerp,wireSupports,contactHeight} from "../generation/railCrossings";
 import {carPitch,runningTracks,isAutomaticGate,trolleyService} from "./trolleyService";
 
-type Box=[V3,V3,string,number?,number?];
+export type Box=[V3,V3,string,number?,number?];
 type Service=NonNullable<ReturnType<typeof trolleyService>>;
 type Select={onSelect?:(id:string)=>void};
 const rad=Math.PI/180;
 const clockSeconds=(live:boolean,elapsed:number)=>live?vehiclePresentationSeconds(useNetworkStore.getState().snapshot):elapsed;
 
-function Boxes({boxes}:{boxes:Box[]}){
+export function Boxes({boxes}:{boxes:Box[]}){
   const ref=useRef<InstancedMesh>(null);
   useLayoutEffect(()=>{
     const mesh=ref.current!,pose=new Object3D(),color=new Color();
@@ -126,6 +126,9 @@ for(const d of [-1,1]){
       [[1.19*side,1.84,d*2.66],[.08,1.08,.22],"#bb212c"],
       [[1.19*side,1.84,d*1.12],[.08,1.08,.1],"#b7bdba"]);
   }
+}
+export function TrolleyShell() {
+  return <Boxes boxes={car}/>;
 }
 const standard={paint:"#c91c29",wrap:"plain"} as const;
 function Shuttle({service,live,visible,low,line,carOffset}:{line:number;carOffset:number;service:Service;live:boolean;visible:Set<string>;low:boolean}){

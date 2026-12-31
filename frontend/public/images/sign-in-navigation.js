@@ -3,6 +3,17 @@
 (() => {
   if (window.avenskyPortalNavigation) return;
   const gameStyles = new Set();
+  function gameDocumentKey(page, base) {
+    const assetUrls = selector => [...page.querySelectorAll(selector)].map(node =>
+      new URL(node.getAttribute(node.tagName === "SCRIPT" ? "src" : "href"), base))
+      .filter(url => url.origin === location.origin && url.pathname.startsWith("/assets/"))
+      .map(url => url.href);
+    const modules = assetUrls('script[type="module"][src]');
+    return modules.length ? JSON.stringify([modules, assetUrls('link[rel="stylesheet"][href]')]) : null;
+  }
+  // A direct protected page has its original entry scripts in the DOM. A
+  // public sign-in document records the verified entry on its first mount.
+  let loadedGameKey = gameDocumentKey(document, location.href);
   let pending = false;
   let handoff;
   let finishLogout;
@@ -108,7 +119,7 @@
     layer.setAttribute("aria-hidden", "true");
     if (header && getComputedStyle(header).display !== "none") layer.append(header.cloneNode(true));
     const form = main.querySelector("form.garage-credentials");
-    if (form) {
+    if (form && !form.closest(".garage-entry-card")?.hasAttribute("data-portal-submitting")) {
       const body = document.createElement("div");
       body.className = "garage-entry-body";
       const card = document.createElement("div");
@@ -132,7 +143,7 @@
     document.documentElement.dataset.entryHandoff = "waiting";
     handoff = { layer, status, timer: undefined };
   }
-  function retryGame(room, header) {
+  function retryGame(room, header, destination) {
     finishHandoff();
     suspendGameStyles();
     document.body.append(room);
@@ -143,12 +154,51 @@
     const main = document.createElement("main");
     main.className = "garage-entry-body";
     main.innerHTML = '<section class="garage-entry-card" data-controller-rows data-controls-ready="true" aria-label="Game connection">' +
-      '<p role="alert">The game could not load. Try again to continue.</p><nav data-controller-row><a href="/">Retry game</a></nav></section>';
+      '<p role="alert">The game could not load. Try again to continue.</p><nav data-controller-row><a href="/" data-document-retry>Retry game</a></nav></section>';
+    main.querySelector("[data-document-retry]").setAttribute("href", destination);
     document.body.append(main);
     window.dispatchEvent(new Event("avensky:portal-form"));
   }
   function portalPath(url) {
     return url.origin === location.origin && (url.pathname === "/sign-in" || url.pathname.startsWith("/__alpha/"));
+  }
+  function beginSubmission(form, url) {
+    const card = form?.closest(".garage-entry-card");
+    if (!card) return () => {};
+    const focused = card.contains(document.activeElement) ? document.activeElement : undefined;
+    const hiddenChildren = [...card.children].map(child => ({
+      child, inert: child.inert, hidden: child.getAttribute("aria-hidden"),
+    }));
+    const minHeight = card.style.minHeight;
+    const height = card.getBoundingClientRect().height;
+    if (height > 0) card.style.minHeight = height + "px";
+    focused?.blur?.();
+    for (const { child } of hiddenChildren) {
+      child.inert = true;
+      child.setAttribute("aria-hidden", "true");
+    }
+    card.dataset.portalSubmitting = "true";
+    const notice = document.createElement("div");
+    notice.dataset.portalSubmitStatus = "";
+    notice.setAttribute("role", "status");
+    notice.textContent = url.pathname === "/sign-in"
+      ? (form.querySelector('[name="challenge"]') ? "Verifying sign-in…" : "Signing in…")
+      : url.pathname === "/__alpha/sign-out" ? "Signing out…" : "Sending request…";
+    card.append(notice);
+    let ended = false;
+    return (restoreFocus = false) => {
+      if (ended) return;
+      ended = true;
+      notice.remove();
+      delete card.dataset.portalSubmitting;
+      card.style.minHeight = minHeight;
+      for (const { child, inert, hidden } of hiddenChildren) {
+        child.inert = inert;
+        if (hidden === null) child.removeAttribute("aria-hidden");
+        else child.setAttribute("aria-hidden", hidden);
+      }
+      if (restoreFocus && focused?.isConnected) focused.focus?.({ preventScroll: true });
+    };
   }
   function showError(text) {
     const card = document.querySelector(".garage-entry-card");
@@ -175,10 +225,39 @@
   }
   function includeLink(link, base) {
     const href = new URL(link.getAttribute("href"), base);
-    if (href.origin !== location.origin || Array.from(document.head.querySelectorAll("link")).some(
-      existing => existing.rel === link.rel && existing.href === href.href)) return;
+    if (href.origin !== location.origin) return;
+    const existing = Array.from(document.head.querySelectorAll("link")).find(
+      candidate => candidate.rel === link.rel && candidate.href === href.href);
+    if (existing) return existing;
     link.href = href.href;
     document.head.append(link);
+    return link;
+  }
+  async function prepareGameStyles(page, base) {
+    const links = [...page.querySelectorAll('link[rel="stylesheet"][href]')];
+    await Promise.all(links.map(source => {
+      const url = new URL(source.getAttribute("href"), base);
+      if (url.origin !== location.origin || !url.pathname.startsWith("/assets/")) return;
+      const link = includeLink(source, base);
+      if (!link) return;
+      link.disabled = false;
+      if (link.sheet) return;
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => finish(false), 8000);
+        function finish(ready) {
+          clearTimeout(timer);
+          link.removeEventListener("load", loaded);
+          link.removeEventListener("error", failed);
+          if (ready) resolve();
+          else reject(Error("The game stylesheet could not load."));
+        }
+        function loaded() { finish(true); }
+        function failed() { finish(false); }
+        link.addEventListener("load", loaded, { once: true });
+        link.addEventListener("error", failed, { once: true });
+        if (link.sheet) loaded();
+      });
+    }));
   }
   function suspendGameStyles() {
     for (const link of document.head.querySelectorAll('link[rel=stylesheet]')) {
@@ -340,21 +419,27 @@
     reveal?.(suspendGameStyles);
   }
   window.avenskyPortalNavigation = { showSignIn, beginHandoff, captureLogout };
-  async function navigate(url, options) {
+  async function navigate(url, options, submittedForm) {
     if (pending) return;
     pending = true;
+    const endSubmission = beginSubmission(submittedForm, url);
     try {
       if (url.pathname === "/__alpha/sign-out" && options?.method === "POST") {
         await showSignIn(true);
         return;
       }
-      const response = await fetch(url, { ...options, credentials: "same-origin", mode: "same-origin" });
+      const response = await fetch(url, { ...options, credentials: "same-origin", mode: "same-origin", cache: "no-store" });
       const next = new URL(response.url);
       if (!response.headers.get("content-type")?.includes("text/html")) throw Error();
       const page = new DOMParser().parseFromString(await response.text(), "text/html");
       const main = page.querySelector("main.garage-entry-body");
+      // The sign-in redirect inherits the fragment but drops the query. Keep
+      // only these fixed camera destinations through login, MFA and game retry.
+      const preview = ["#palm-benches", "#palm-signals", "#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south", "#palm-16th-saturn", "#palm-early-lefts", "#strand-north"].includes(location.hash)
+        && (url.pathname === "/sign-in" || url.pathname === "/") ? location.hash : "";
       if (main && portalPath(next)) {
-        showPortalForm(page, next.pathname + next.search + url.hash, main);
+        const fragment = preview && next.pathname === "/sign-in" ? preview : url.hash;
+        showPortalForm(page, next.pathname + next.search + fragment, main);
         return;
       }
       if (!response.ok || next.origin !== location.origin || next.pathname !== "/" || !page.querySelector("#root"))
@@ -374,6 +459,15 @@
         field.removeAttribute("value");
         if (field.autocomplete?.includes("password")) field.type = "password";
       }
+      const destination = preview ? "/?ib-loop-check" + preview : "/";
+      const nextGameKey = gameDocumentKey(page, next);
+      if (loadedGameKey && loadedGameKey !== nextGameKey) {
+        // A new release cannot safely share old React modules, lazy chunks or
+        // stylesheet state. The successful POST already established the session.
+        // Navigate with a fresh GET; never replay login or MFA credentials.
+        location.replace(destination);
+        return;
+      }
       beginHandoff(outgoing, previousHeader);
       window.dispatchEvent(new Event("avensky:leave-portal-form"));
       const entering = handoff;
@@ -381,7 +475,7 @@
       outgoing.remove();
       previousHeader?.remove();
       document.body.classList.remove("garage-entry");
-      history.replaceState(null, "", "/");
+      history.replaceState(null, "", destination);
       for (const link of gameStyles) link.disabled = false;
       gameStyles.clear();
       document.title = page.title;
@@ -394,20 +488,27 @@
       // These are the same module URLs as the public entry, so React and the
       // renderer retain their identity as the protected bundle starts.
       try {
+        // Finish the matching styles before the first roster or recovery paint.
+        // A module's load alone is not proof that its extracted CSS is available.
+        for (const link of page.querySelectorAll('link[rel=modulepreload]')) includeLink(link, next);
+        await prepareGameStyles(page, next);
         if (window.dispatchEvent(new Event("avensky:resume-game", { cancelable: true }))) {
-          for (const link of page.querySelectorAll('link[rel=stylesheet],link[rel=modulepreload]'))
-            includeLink(link, next);
           for (const module of modules) await import(module.href);
         }
+        loadedGameKey = nextGameKey;
         // A release can change underneath a warm page. Older game bundles
         // do not dispatch entry-view, so they must still receive the interface.
         if (handoff === entering && !entering.receivedView) entering.timer = setTimeout(fadeAfterPaint, 1600);
       } catch {
-        if (root.isConnected && !document.body.classList.contains("garage-entry")) retryGame(room, previousHeader);
+        if (root.isConnected && !document.body.classList.contains("garage-entry")) retryGame(room, previousHeader, destination);
       }
     } catch {
+      endSubmission(true);
       showError("Couldn’t open the next screen. Check your connection and try again.");
-    } finally { pending = false; }
+    } finally {
+      endSubmission();
+      pending = false;
+    }
   }
   window.addEventListener("avensky:portal-navigate", event => {
     if (!document.body.classList.contains("garage-entry")) return;
@@ -420,11 +521,14 @@
     const url = new URL(form.action);
     if (!portalPath(url)) return;
     event.preventDefault();
-    void navigate(url, { method: "POST", body: new URLSearchParams(new FormData(form, event.submitter)) });
+    if (pending) return;
+    // Capture the successful controls and the clicked submitter before hiding
+    // the form. Inert controls must never change the submitted payload.
+    void navigate(url, { method: "POST", body: new URLSearchParams(new FormData(form, event.submitter)) }, form);
   });
   document.addEventListener("click", event => {
     const link = event.target.closest?.("a[href]");
-    if (!document.body.classList.contains("garage-entry") || !link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target) return;
+    if (!document.body.classList.contains("garage-entry") || !link || link.hasAttribute("data-document-retry") || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target) return;
     const url = new URL(link.href);
     if (!portalPath(url) && url.href !== location.origin + "/") return;
     event.preventDefault();

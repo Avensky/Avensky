@@ -1,3 +1,4 @@
+import { passengerBus } from "../game/social/busSeat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { MapSnapshot } from "../store/world/worldStore";
@@ -124,7 +125,7 @@ function RegionalWorldSession({ map, layout, visible, children, scope: initialSc
   useFrame(() => {
     const server = useRegionalStreamStore.getState().server;
     if (!visible || !alive.current || !sameRegionalScope(server, scope) || !currentRegionalScope(scope)) return;
-    const state = useMotionView.getState(), me = state.getMe(), hub = useHubStore.getState();
+    const state = useMotionView.getState(), me = passengerBus(state) ?? state.getMe(), hub = useHubStore.getState();
     const walker = hub.world === scope.world_id ? hub.actors[state.playerId] : undefined;
     const position = walker?.feet ?? me?.position;
     const tick = walker ? hub.tick : state.snapshot?.tick ?? state.tick ?? -1;
