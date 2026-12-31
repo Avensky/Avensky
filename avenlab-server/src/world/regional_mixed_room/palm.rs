@@ -392,6 +392,14 @@ mod tests {
     }
 
     #[test]
+    fn regional_palm_saturn_realigned_approaches() {
+        for lane in ["saturnSouth", "saturnNorth"] {
+            let guide = super::super::crossing::connector_guide(lane);
+            drive_fixture(&resample(&guide), Grid::Saturn, lane);
+        }
+    }
+
+    #[test]
     fn regional_palm_exit4_turn_to_ninth() {
         let guide = super::super::crossing::connector_guide("exit4West");
         let approach = super::super::crossing::connector_guide("coronadoApproach");

@@ -82,10 +82,14 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
     [5354,14820,6.21,6,5.2],[5932,14848,5.26,6,5.2],
     [6152,14850,4.96,6.3,5.2],[6541,14853,3.88,8.2,5.2],
   ];
+  const crossings=gridCrossings();
+  const saturnNode=crossings.find(c=>c.name==="Saturn")?.south;
+  if(!saturnNode) throw Error("Missing Saturn / Coronado junction");
+  const [saturnX,saturnZ]=saturnNode;
   const ib=[
     [4546.55,15462.2,3.09,6.65,6.35],[4890,15455,6.15,6,7.25],
     [5349,15446,8.25,6,7.4],[6146,15425,8.65,6.3,10.5],
-    [6555,15426,8.21,8.2,10.5],
+    [saturnX,saturnZ,8.21,8.2,10.5],
   ];
   const pad=([x,z,y,w,h]:Row)=>[point(x-w,z,y,h,0),point(x+w,z,y,h,0)];
   const end=([x,z,y,w,h]:Row,d:number)=>point(z+d*h,x,y,w,0);
@@ -101,8 +105,8 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
   const saturn=street(roads,"Saturn",3,[
     lip("Saturn"),point(14736,6507,1.71,8),point(14792,6524,2.94,8.2),
     end(donax[5],-1),end(donax[5],1),point(14940,6550,4.9,8.2),
-    point(15024,6556,5.54,8.2),point(15142,6555,6.94,8.4),
-    point(15252,6555,7.85,8.4),point(15362,6555,8.19,8.4),end(ib[4],-1),
+    point(15024,6556,5.54,8.2),point(15142,6562,6.94,8.4),
+    point(15252,6567,7.85,8.4),point(15362,saturnX,8.19,8.4),end(ib[4],-1),
   ],[[donax[5][1],donax[5][4],1,0,0]]);
   street(links,"Southland Plaza",2,[
     point(plaza[0]+plaza[3],plaza[1],plaza[2],plaza[4],0),
@@ -137,23 +141,26 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
     ...pad(ib[0]),point(4712,15459,4.9,7.25),
     ...pad(ib[1]),point(5086,15451,7.53,7.25),...pad(ib[2]),
     point(5520,15442,7.54,8.7),point(5736,15433,7.88,10.5),
-    ...pad(ib[3]),point(6340,15425,8.42,10.5),...pad(ib[4]),
+    // Rejoin the existing Thermal block west of Saturn. Keep the 18th
+    // Street landing level between the two transitions.
+    ...pad(ib[3]),point(6340,(ib[3][1]+saturnZ)/2,8.42,10.5),
+    point(6395,(ib[3][1]+saturnZ)/2,8.42,10.5),...pad(ib[4]),
   ],ib.map(([x,,,w],i)=>[x,w,1,0,+(i!==1)]));
 
   // End one intersection half-width short of the Exit 4 southbound
   // terminal. Neither the ramp nor the grade-separated I-5 crossing is a
-  // continuation of this surface. Blend the local survey into the county
-  // alignment, retaining Saturn's existing level intersection.
+  // continuation of this surface. Follow the mapped centerline directly.
+  // Ease only the grade from the level junction into the coastal relief.
   const endX=trace.exitCoronadoSB.at(-1)![0]-10;
   const source=trace.coronadoWest.slice().reverse();
   const start=boulevard.rows.at(-1)!;
   const controls=[start];
-  const blend=(x:number)=>{
+  const gradeBlend=(x:number)=>{
     const u=Math.min(1,(x-start[0])/470);
     return u*u*(3-2*u);
   };
   for(let x=start[0]+58;x<endX-32;x+=58) {
-    const t=blend(x), z=start[1]+t*(samplePalm(source,x)[1]-start[1]);
+    const t=gradeBlend(x), z=samplePalm(source,x)[1];
     controls.push(point(x,z,start[2]+t*(coastHeight(x,z)-start[2]),10.5));
   }
   const terminal=samplePalm(source,endX)[1], height=coastHeight(endX,terminal);
@@ -178,7 +185,7 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
     street.openings.sort((a,b)=>a[0]-b[0]);
     return j;
   }
-  for(const {name,palm,donax:middle,south} of gridCrossings()) {
+  for(const {name,palm,donax:middle,south} of crossings) {
     if(roads.some(r=>r.name===name)) continue;
     const first=lip(name);
     const fit=(p:number[])=>round(first[1]+p[0]-palm[0]);
@@ -209,12 +216,13 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
     const a=(i+1)*Math.PI/24;
     return palm(6488.5+14*Math.sin(a),14691.6-14*Math.cos(a));
   });
+  const saturnLip=saturn.rows.at(-1)![0];
   const routes={
-    saturnSouth:[...approach,...turn,palm(6502.5,14701),...line(saturn,14711.75,15404,-3.5)],
-    saturnNorth:[...line(saturn,15403,14711.75,3.5),
+    saturnSouth:[...approach,...turn,palm(6502.5,14701),...line(saturn,14711.75,saturnLip-11.5,-3.5)],
+    saturnNorth:[...line(saturn,saturnLip-12.5,14711.75,3.5),
       ...Array.from({length:11},(_,i)=>palm(6509.5,14704-i*8)),...line(north,14613.75,14312,2.55)],
     donaxEast:line(donaxRoad,4543,6530,1.75),
-    coronadoWest:line(boulevard,6554,4521,-2.1),
+    coronadoWest:line(boulevard,saturnX-1,4521,-2.1),
     coronadoApproach:line(boulevard,endX-11,4521,-2.1),
     thermal:line(thermal,14725,14841,-2),
   };

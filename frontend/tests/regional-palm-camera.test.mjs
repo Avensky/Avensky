@@ -10,6 +10,7 @@ import cycle from "../../avenlab-server/src/world/palmCycle.json" with { type: "
 import north from "../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
 import { westSection } from "../src/world/palmWestSurface.ts";
 import { palmVistas } from "../src/game/qa/palmVistas.ts";
+import trace from "../src/worldBuilder/roads/palmGridTrace.json" with {type:"json"};
 import { samplePalm } from "../src/world/palmAvenue.ts";
 import { sectorsNear } from "../src/world/regionalSurface.ts";
 import { onPalmDeck } from "../src/world/palmCrossing.ts";
@@ -179,6 +180,12 @@ test("Every fixed Palm camera waits for its own road and signed sector, includin
       const owner=palmStreetKeyAt(u,v) ?? exit4KeyAt(u,v);
       if(owner) loaded.add(owner);
     }
+    if(mode==="hollistersaturn") {
+      assert.equal(ready(),false,"center block alone cannot show both intersections");
+      loaded.add(palmStreetKeyAt(...trace.saturn.at(-1)));
+      assert.equal(ready(),false,"wait for the ramp");
+      loaded.add(exit4KeyAt(...palmVistas.exit4.focus));
+    }
     view.ready = (u,v) => [...roads.values()].some(onRoad => onRoad(u,v));
     assert.equal(ready(),true,mode);
     loaded.delete(near);
@@ -214,6 +221,13 @@ test("Switching from the crossing to Main and Saturn cannot reuse the previous t
   assert.equal(saturn(),true);
 });
 
+
+test("The Coronado aerial shows both ends of the avenue and both curbs",()=>{
+  const show=frame("hollistersaturn");
+  for(const [x,z] of [trace.saturn.at(-1),trace.exitCoronadoSB.at(-1)]) {
+    for (const dx of [-16,16])for(const dz of [-20,20])show(x+dx,12,z+dz);
+  }
+});
 
 test("The Exit 4 cameras frame the full west-facing ramp, overhead sign and three stop-line lanes",()=>{
   const overview=frame("exit4west"),sign=frame("exit4sign"),turn=frame("exit4");
