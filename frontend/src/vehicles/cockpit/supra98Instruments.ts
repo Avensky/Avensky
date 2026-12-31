@@ -82,8 +82,9 @@ export function supra98Readings(data?: Pick<VehicleTelemetry,"signal"|"vehicleId
 const descriptors = [{ label:"MPH", max:120, step:20 }, { label:"RPM", max:9000, step:1000 }] as const;
 function dialTexture(canvas: HTMLCanvasElement, index: number) {
   canvas.width = canvas.height = 256;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  const ctx: CanvasRenderingContext2D = context;
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.minFilter = LinearFilter;
