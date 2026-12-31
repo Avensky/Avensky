@@ -65,6 +65,9 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       "/models/staging-detail/tacoma-baja-27.glb":true,
       "/models/staging-detail/trucks/tacoma-single-cab.glb":true,
       "/models/staging-detail/trucks/f150-single-cab.glb":true,
+      "/models/staging-detail/trucks/f450-platinum.glb":true,
+      "/models/staging-detail/trucks/ram-1500-trx.glb":true,
+      "/models/staging-driving/trucks/ram-1500-trx-distance.glb":true,
       "/models/vehicles/land/sports-cars/supra-1998/model.glb":true}}) },
     cacheDir: cache, optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, hmr: false, ws: false } });
@@ -315,14 +318,14 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     worldState.setState({map:null});
   });
 
-  await t.test("Mexican GTR parts travel under the owned base truck title without tune overrides", async t => {
+  await t.test("Mexican GTR and Border Patrol parts travel under the owned base truck title without tune overrides", async t => {
     const {nextRequest} = start(t);
     const {launchGarageFleet,garageTrialWorld}=await load("game/social/launchGarageFleet");
     const main={...hub,id:14,map:"binational_practice",regional_garage_fleet:true};
     const view={...social.getState().view,worlds:[main],main_world_id:main.id,regional_world_id:main.id};
     social.setState({view});
     const reply=(request,data)=>receiveSocialResult({request_id:request.request_id,ok:true,data});
-    for (const vehicle of ["review-tacoma-single-cab","review-cars3-ford-f-150-raptor"]) {
+    for (const vehicle of ["review-tacoma-single-cab","review-cars3-ford-f-150-raptor","review-f450-platinum","review-cars3-2021-ram-1500-trx"]) {
       assert.equal(garageTrialWorld(view,vehicle),main);
       assert.equal(garageTrialWorld({...view,regional_world_id:null},vehicle),undefined);
       assert.equal(garageTrialWorld({...view,worlds:[{...main,regional_garage_fleet:false}]},vehicle),undefined);

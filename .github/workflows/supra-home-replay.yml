@@ -1,4 +1,4 @@
-name: A80 home and Palm native offline replay binary
+name: Supra server and Palm offline check on merged code
 on:
   push:
     branches: ['qa/a80-home-palm-3b0b8a36']
@@ -20,8 +20,9 @@ jobs:
           CARGO_PROFILE_TEST_DEBUG: '0'
         run: |
           set -euo pipefail
-          git diff --exit-code 3b0b8a36d3a3d1f6098c023bcd4915f293ee1fb0 -- avenlab-server ':(exclude)avenlab-server/src/world/regional_mixed_room/work_fleet.rs'
-          test "$(git hash-object avenlab-server/src/world/regional_mixed_room/work_fleet.rs)" = 7770031ab10f2a09795da3b612f5ed11d8e7b50c
+          git diff --exit-code 58da7fe2f51127f9e8a27bf9fe8f063d0c23a3f0 -- avenlab-server ':(exclude)avenlab-server/src/world/regional_mixed_room/work_fleet.rs' ':(exclude)avenlab-server/src/server/tests/regional.rs'
+          test "$(git hash-object avenlab-server/src/world/regional_mixed_room/work_fleet.rs)" = 3aaa6c191e705197ce6d7d872349f81e4c533e5e
+          test "$(git hash-object avenlab-server/src/server/tests/regional.rs)" = ca59008d107820791ff6652292ddf537c0296716
           cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_a80_home_and_palm --no-run --message-format=json > "$RUNNER_TEMP/supra-build.jsonl"
           mkdir -p "$RUNNER_TEMP/supra-replay"
           python3 - "$RUNNER_TEMP/supra-build.jsonl" "$RUNNER_TEMP/supra-replay/native-tests" <<'PY'
@@ -33,8 +34,9 @@ jobs:
           cd "$RUNNER_TEMP/supra-replay"
           chmod 700 native-tests
           ./native-tests --list | grep -F 'work_fleet::tests::regional_a80_home_and_palm: test'
+          ./native-tests --list | grep -F 'server::tests::regional::regional_a80_garage_wire: test'
           sha256sum native-tests > SHA256SUMS
-          printf '%s\n' '3b0b8a36d3a3d1f6098c023bcd4915f293ee1fb0' > SOURCE_COMMIT
+          printf '%s\n' '58da7fe2f51127f9e8a27bf9fe8f063d0c23a3f0' > SOURCE_COMMIT
           git -C "$GITHUB_WORKSPACE" rev-parse HEAD > BUILD_COMMIT
       - uses: actions/upload-artifact@v4
         with:

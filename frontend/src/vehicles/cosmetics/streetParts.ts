@@ -39,7 +39,7 @@ export function streetPackage(id:string) {
 }
 
 // Reject incomplete and unknown choices, including foreign material and asset names.
-export function parseStreetLook(raw:string | null):StreetLook | undefined {
+export function parseStreetLook(raw:string | null, id?:string):StreetLook | undefined {
   if (!raw) return;
   try {
     const {parts,paint,tone} = JSON.parse(raw);
@@ -52,6 +52,9 @@ export function parseStreetLook(raw:string | null):StreetLook | undefined {
         typeof paint.color !== "string" || !/^(?:#[0-9a-f]{6})?$/i.test(paint.color) ||
         typeof paint.finish !== "string" || !Object.hasOwn(finishes,paint.finish) ||
         typeof tone !== "string" || !Object.hasOwn(WINDOW_TONES,tone)) return;
+    // The larger pickups share only the finish and patrol controls. A copied
+    // single-cab save must never switch on its performance or rim settings.
+    if (id && !streetPickup(id) && (parts.rims!=="factory" || streetSlots.some(key=>parts[key]))) return;
     return {parts,paint:{color:paint.color,finish:paint.finish},tone:tone as WindowTone};
   } catch { return; }
 }

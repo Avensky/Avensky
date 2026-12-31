@@ -440,20 +440,43 @@ test("production driving camera follows a translated and rotated vehicle across 
       const { stagingTestVehicle } = await vite.ssrLoadModule("/src/vehicles/stagingTestVehicles.ts");
       const { driverCameraProfile } = await vite.ssrLoadModule("/src/components/camera/driverCameraProfile.ts");
       const row = stagingTestVehicle(id), scale = row.modelScale ?? 1;
-      const expected = [-.211*scale, .865304*scale-row.originY, -.138*scale];
+      const expected = [-.266*scale, .885304*scale-row.originY, -.158*scale];
       await move({ vehicle_id: id, rotation: rotation(.04, -1.9, .02) });
       close(localEye(), expected, "archive seat follows the rigid body at installed scale");
       const snapshot = driverCameraProfile(entity, 75);
       close(new THREE.Vector3(snapshot.x, snapshot.y, snapshot.z), expected, "adjustment uses the same seat");
       const saved = vehicleEditor.getState().cameras;
+      const {innerWidth, innerHeight} = window;
+      const resize = async (width, height) => {
+        Object.assign(window, {innerWidth: width, innerHeight: height});
+        await act(async () => store.getState().setSize(width, height, 0, 0));
+        await frames();
+        return store.getState().camera;
+      };
       try {
-        const manual = {...snapshot, x: snapshot.x + .07};
+        await act(async () => preferences.setState({fov:55}));
+        for (const [width, height] of [[390,844], [844,390], [360,800]]) {
+          const camera = await resize(width, height);
+          const factory = driverCameraProfile(entity, 55);
+          close(localEye(), expected, "rotation must not move the seat");
+          assert.equal(camera.fov, factory.fov);
+          if (width < height) assert.ok(camera.fov > 55);
+          else assert.equal(camera.fov, 55);
+          assert.ok(!camera.view?.enabled);
+        }
+        const manual = {...snapshot, x: snapshot.x + .07, fov: 55, frameX: 0};
         await act(async () => vehicleEditor.setState({ cameras: {...saved, [id]: manual} }));
         await frames();
         close(localEye(), [manual.x, manual.y, manual.z], "saved seat takes precedence");
+        assert.equal(store.getState().camera.fov, 55);
+        assert.ok(!store.getState().camera.view?.enabled);
       } finally {
-        await act(async () => vehicleEditor.setState({ cameras: saved }));
-        await frames();
+        await act(async () => {
+          vehicleEditor.setState({ cameras: saved });
+          preferences.setState({fov: ordinaryFov});
+        });
+        await resize(844, 390);
+        Object.assign(window, {innerWidth, innerHeight});
       }
     });
     await move({ vehicle_id: "ae86", position: [-1180, 51, 1392], rotation: rotation(-.08, -2.1, .04) });

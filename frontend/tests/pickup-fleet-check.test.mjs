@@ -5,6 +5,7 @@ import test from "node:test";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { checkRoadModel, reserveFleetPortrait } from "../src/game/preview/fleetCheck.ts";
 import { singleCabFordId, stagingTestVehicle, workshopMetadata, workshopTrucks } from "../src/vehicles/stagingTestVehicles.ts";
+import distance from "../scripts/staging-pickup-distance.json" with {type:"json"};
 import centers from "../src/game/preview/roadCenters.json" with {type:"json"};
 
 const tacoma = "review-tacoma-single-cab";
@@ -16,7 +17,9 @@ test("the F-150 has its own measured fit and never borrows a Tacoma portrait", (
   assert.equal(slots.size, 0);
   assert.deepEqual(centers[ford.sha256], [-.004252, .96841, -.001578]);
   for (const {id} of workshopTrucks) reserveFleetPortrait(id, slots);
-  assert.equal(slots.size, workshopTrucks.length - 1);
+  assert.equal(slots.size, 3);
+  assert.deepEqual(workshopTrucks.filter(t=>workshopMetadata.get(t.id).index===-1).map(t=>t.id).sort(),
+    [singleCabFordId,"review-f450-platinum","review-cars3-2021-ram-1500-trx"].sort());
   assert.throws(() => reserveFleetPortrait(tacoma, slots), /Duplicate portrait/);
   assert.throws(() => reserveFleetPortrait("unknown", slots), /Missing model metadata/);
 });
@@ -32,13 +35,16 @@ test("the neutral Ford profile cannot excuse a broken sheet index on another tru
   } finally { truck.index = saved; }
 });
 
-for (const [id, file, windows, paintedParts, headlights, brakes] of [
+for (const [id, file, windows, paintedParts, headlights, brakes, far] of [
+  ["review-f450-platinum", process.env.AVENSKY_F450_GLB, 1, 2, 120, 410],
+  ["review-cars3-2021-ram-1500-trx", process.env.AVENSKY_TRX_GLB, 1, 3, 359, 1721],
+  ["review-cars3-2021-ram-1500-trx", process.env.AVENSKY_TRX_DISTANCE_GLB, 1, 3, 137, 379, true],
   [singleCabFordId, process.env.AVENSKY_STREET_F150_GLB, 1, 1, 222, 140],
   [tacoma, process.env.AVENSKY_STREET_TACOMA_GLB, 5, 15, 2488, 1608],
 ]) {
   if (!file) continue;
-  test(id + " released model passes its own rig, finishes, headlight and brake checks", async () => {
-    const row = reserveFleetPortrait(id, new Set());
+  test(id + (far ? " driving" : "") + " released model passes its own rig, finishes, headlight and brake checks", async () => {
+    const row = far ? distance.find(r=>r.id===id) : reserveFleetPortrait(id, new Set());
     const bytes = await readFile(file);
     assert.equal(createHash("sha256").update(bytes).digest("hex"), row.sha256);
     const {scene} = await loadVehicleGeometry(bytes);

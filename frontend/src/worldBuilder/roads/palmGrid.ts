@@ -1,5 +1,6 @@
+import {outerJunction} from "./splitRampIntersection.ts";
 import { coronadoCenter, coronadoLanes } from "./centerTurnLane.ts";
-import { coronadoExit } from "./exitApproach.ts";
+import { coronadoExit, coronadoNorthExit } from "./exitApproach.ts";
 import trace from "./palmGridTrace.json" with {type:"json"};
 import { gridCrossings, southAxis } from "./palmGridLinks.ts";
 import { streetFlow, streetSection, type DirectedLanes } from "./streetSection.ts";
@@ -11,8 +12,10 @@ type Segment={
   id:string; street:string; from:string; to:string; points:number[][];
   kind:Kind; installed:boolean; group:string; lanes:Counts|null;
   approach?:typeof coronadoExit;
+  splitRamp?:typeof outerJunction;
   stopLines?:Record<"westbound"|"eastbound"|"northbound"|"southbound",number>;
   bikes?:boolean;
+  palmAccess?:"right-in-out";
   source:"photo"|"mapped"|"estimate"|"inherited"|"verified"|"selected";
 };
 const pair=(n:number,center=false):Counts=>({forward:n,backward:n,center});
@@ -50,6 +53,30 @@ function survey() {
       add(key(name)+"-partial",street,"Donax",name==="16th"?"Elm":"Elder",
         slice(guide,donax,guide.at(-1)!),"local",false,null,group,"estimate");
     }
+  }
+  // Keep north connections distinct from the southern segment groups:
+  // adjusting a count south of Palm cannot grant an extra turning lane.
+  add("saturn-boundary-plaza","Saturn Blvd","Boundary","Southland Plaza",trace.saturnNorth.slice(0,8),
+    "connector",true,pair(1),"saturn-north","estimate");
+  const locals=[
+    ["13th St","North end","Palm",trace.street13North],
+    ["Florence St","North end","Palm",trace.florenceNorth],
+    ["Cypress Ave","Florence","13th",trace.cypress.slice(2)],
+    ["Calla Ave","Florence","13th",trace.calla.slice(2)],
+    ["Carol St","Thermal","Saturn",trace.carol],
+    ["Doris St","Alice","Saturn",trace.doris],
+    ["15th St","North end","Palm",trace.street15North],
+    ["16th St","North end","Palm",trace.street16North],
+    ["Thermal Ave","Canal","Palm",trace.thermalNorth],
+    ["Alice St","Doris","Palm",trace.alice],
+    ["Betty St","Doris","Palm",trace.betty],
+    ["Claire St","Doris","Palm",trace.claire],
+  ] as const;
+  for(const [street,from,to,points] of locals) {
+    const id=key(street)+"-north";
+    add(id,street,from,to,points,"local",true,pair(1),id,"estimate");
+    if(to==="Palm" && points!==trace.street13North && points!==trace.florenceNorth)
+      list.at(-1)!.palmAccess="right-in-out";
   }
   const east=trace.palmEast.slice().reverse();
   const palmExit=east.find(p=>p[0]===6926.09)!;
@@ -91,17 +118,21 @@ function survey() {
       shared?"coronado-access":i===1?"interchange":isIB?"ib-west":"coronado",shared||i===1?"photo":"estimate");
     if(shared||i===1)list.at(-1)!.bikes=true;
   }
-  add("outer","Hollister / Outer Rd","Palm","Coronado",trace.hollisterOuter,"connector",false,pair(1),"outer","estimate");
+  add("outer","Hollister / Outer Rd","Palm","Coronado",trace.hollisterOuter,"connector",true,pair(1),"outer","estimate");
+  list.at(-1)!.splitRamp=outerJunction;
   for(const [r,street] of [["Palm","Palm"],["Coronado","Coronado"]] as const) {
     for(const dir of ["NB","SB"] as const) {
       const id=`exit${r}${dir}` as const;
-      if(id==="exitCoronadoSB") {
-        add(id,"I-5 exits","I-5 SB",street,trace[id],"ramp",true,
-          {forward:coronadoExit.entryLanes,backward:0,center:false},id,"photo");
-        list.at(-1)!.approach=coronadoExit;
-      } else add(id,"I-5 exits","I-5 "+dir,street,trace[id],"ramp",r==="Palm",null,id,"estimate");
+      if(r==="Coronado") {
+        const south=dir==="SB", approach=south?coronadoExit:coronadoNorthExit;
+        add(id,"I-5 exits","I-5 "+dir,street,trace[id],"ramp",true,
+          {forward:approach.entryLanes,backward:0,center:false},id,south?"photo":"estimate");
+        list.at(-1)!.approach=approach;
+      } else add(id,"I-5 exits","I-5 "+dir,street,trace[id],"ramp",true,null,id,"estimate");
     }
   }
+  add("i5CoronadoApproachNB","Interstate 5","South of Exit 4","Coronado",trace.i5CoronadoApproachNB,
+    "freeway",true,{forward:4,backward:0,center:false},"i5CoronadoApproachNB","estimate");
   for(const dir of ["SB","NB"] as const) {
     const sb=dir==="SB";
     add("i5"+dir,"Interstate 5",sb?"Palm":"Coronado",sb?"Coronado":"Palm",sb?trace.i5SB:trace.i5NB,"freeway",sb,

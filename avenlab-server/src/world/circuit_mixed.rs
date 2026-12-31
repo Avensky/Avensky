@@ -27,10 +27,12 @@ const MIN_RESERVE: usize = 4;
 // Match ground page preparation and deck admission. The short southern
 // arms include their shoulders and overlap the avenue at each curb lip.
 // Preserve the gaps between them for the unmodified neighborhood.
-const CORONADO_BOUNDS: [[f32; 4]; 5] = [
+const CORONADO_BOUNDS: [[f32; 4]; 7] = [
     [6550., 7371., 15408., 15493.], // Coronado Avenue
     [7085., 7585., 14884., 15518.31], // Exit 4 southbound
     [7330., 7805., 15100., 15655.], // I-5 crossing, return ramp and Outer Road
+    [7575., 8010., 15520., 16130.], // Northbound approach, exit taper and ramp
+    [7360., 7430., 14740., 15140.], // Hollister south of Palm Station
     [6964., 6992., 15482., 15525.], // Green Bay Street
     [7240., 7267., 15482., 15522.], // Nestor Way
 ];

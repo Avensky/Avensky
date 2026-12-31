@@ -1,3 +1,4 @@
+import { f450PatrolId, trxPatrolId } from "./pickupPatrol.ts";
 import { model3VisualId } from "../tools/model3Optics.ts";
 import { sierraPaint } from "../tools/sierraSurfaces.ts";
 import { Mesh, MeshStandardMaterial, type Object3D } from "three";
@@ -20,6 +21,8 @@ const shells:Record<string,RegExp>={
   "review-model-3-standard-source":/^(?:Vertex finish)?$/,
   "review-tacoma-baja":/^(?:color_6383466|Midnight blue \| TRD metallic)$/,
   "review-tacoma-trd-pro-2024":/^Deep Ocean Blue/,
+  [f450PatrolId]:/^Street_Paint$/,
+  [trxPatrolId]:/^TRX_Paint$/,
   "review-tacoma-single-cab":workshopBlue,
   "review-cars3-ford-f-150-raptor":/^Street_Paint$/,
   "review-tacoma-baja-sprint":workshopBlue,

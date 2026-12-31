@@ -41,7 +41,9 @@ test("Palm has distinct signed bus and loading zones past each junction, clear o
 });
 
 test("Supported work vehicles start at the native westbound launch and can complete five stops both ways",()=>{
-  assert.equal(approved.length,11);
+  assert.equal(approved.length,13);
+  assert.equal(practiceRole("review-f450-platinum"),"Utility");
+  assert.equal(practiceRole("review-cars3-2021-ram-1500-trx"),"Courier");
   assert.equal(practiceRole("review-cars3-ford-f-150-raptor"),"Courier");
   assert.equal(practiceRole("review-tacoma-baja"),undefined);
   assert.throws(()=>practiceRun("review-tacoma-baja","west"));

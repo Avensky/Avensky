@@ -1,3 +1,5 @@
+import {southboundMast} from "./palmSignals.ts";
+import {outerJunction} from "../worldBuilder/roads/splitRampIntersection.ts";
 import {type avenueBrush} from "./palmAvenue.ts";
 import {signalLayers} from "./bayColors.ts";
 import {exit4PlantHeight} from "./palmExit4Surface.ts";
@@ -11,14 +13,14 @@ const lift=([x,y,z]:P,d:number)=>[x,y+d,z];
 // The curb and parapet follow the native sidewalk section joints, including
 // the changing road width on both approaches and the slope of the deck.
 export function bridgeWalk(g:Brush,[a,b,c,d]:P[],full:boolean) {
-  const south=c[2]>a[2];
+  const south=(b[0]-a[0])*(c[2]-a[2])>(b[2]-a[2])*(c[0]-a[0]);
   function panel(u:P,v:P,l:P,r:P,layer=concrete){
     if(south)g.quad(layer,u,v,r,l);
     else g.quad(layer,l,r,v,u);
   }
   panel(lift(a,.009),lift(c,.009),lift(b,.009),lift(d,.009));
   panel(lift(a,-.18),a,lift(b,-.18),b);
-  const bridge=a[0]>=7470 && b[0]<=7600;
+  const bridge=a[0]>=7470 && b[0]<=7600 && Math.min(a[2],b[2])>15455;
   panel(c,lift(c,bridge?-1.4:-.6),d,lift(d,bridge?-1.4:-.6));
   if(!bridge)return;
   const edge=(v:P,h:number,inset=0)=>[v[0],v[1]+h,v[2]+(south?-1:1)*inset];
@@ -77,10 +79,18 @@ export function bridgeFixtures(add:Add) {
     }
   });
   for(const [x,z,d,name] of [[7372.7,15459,-1,"HOLLISTER ST"],[7723,15491,1,"OUTER RD"],
-    [7705,15460,-1,"OUTER RD"]] as const){
+    [7700,15460,-1,"OUTER RD"]] as const){
     const y=exit4PlantHeight(x,z);
     if(y!==undefined)add(x,z,(g,full)=>{if(full)signal(g,x,y-.04,z,d,name);});
   }
+  // Give approaching Outer Road traffic a far-side head for each lane.
+  const base=7722,z=15495,ground=exit4PlantHeight(base,z);
+  if(ground!==undefined)add(base,z,(g,full)=>{
+    if(!full)return;
+    southboundMast(g,base,ground-.04,z,[],outerJunction.approaching);
+    g.sign({kind:"street",text:"CORONADO AVE",yaw:Math.PI,
+      position:[outerJunction.doubles,ground+7.45,z-.12],width:4.35,height:.81});
+  });
   for(const [x,z,d] of [[7408,15457,-1],[7686,15493,1]]){
     const y=exit4PlantHeight(x,z);
     if(y===undefined)continue;

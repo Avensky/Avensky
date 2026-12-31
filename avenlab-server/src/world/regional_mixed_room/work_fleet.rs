@@ -418,6 +418,36 @@ mod tests {
                 assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));
                 eprintln!("A80 fitted={} home pass={pass}, four grounded", setup.is_some());
                 if pass == 0 {
+                    let home_start = *w.bodies[h].translation();
+                    let mut at_brake = None;
+                    for tick in 0..800 {
+                        let v = w.vehicles.get_mut("driver").unwrap();
+                        v.powertrain.engine_requested = true;
+                        v.handbrake = 0.;
+                        v.steer = 0.;
+                        let driving = tick > 75 && at_brake.is_none();
+                        v.throttle = if driving { 0.45 } else { 0. };
+                        v.brake = if driving { 0. } else { 1. };
+                        assert!(room.before_step(&mut w));
+                        w.step(SIMULATION_DT);
+                        room.after_step(&mut w);
+                        let rigid = &w.bodies[h];
+                        let dz = rigid.translation().z - home_start.z;
+                        let speed = rigid.linvel().norm();
+                        assert!((rigid.translation().x-home_start.x).abs() < 0.4);
+                        assert!(rigid.rotation().transform_vector(&Vector::y()).y > 0.95);
+                        if dz >= 8.0 {
+                            at_brake.get_or_insert((speed, dz));
+                        }
+                        if at_brake.is_some() && speed < 0.25 { break; }
+                    }
+                    let exit = *w.bodies[h].translation();
+                    let (speed, dz) = at_brake.expect("did not clear bay");
+                    let travel = exit.z - home_start.z;
+                    let end_speed = w.bodies[h].linvel().norm();
+                    eprintln!("A80 driveway fitted={} total={travel:.3} m speed={speed:.3} m/s braking={:.3} m final={end_speed:.3} m/s", setup.is_some(),travel-dz);
+                    assert!(speed > 1. && travel > dz && travel < 14. && end_speed < 0.25);
+                    assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));
                     let at = *w.bodies[h].translation();
                     let fuel = w.vehicles["driver"].powertrain.fuel_liters;
                     let target = room.palm_destination(&mut w, "driver", "palm-launch").unwrap();
@@ -576,8 +606,10 @@ mod tests {
             assert!(!palm_vehicle(rejected));
             assert!(palm_vehicle_config(rejected).is_none());
         }
-        assert_eq!(MODELS.len(), 11);
+        assert_eq!(MODELS.len(), 13);
         assert!(work_vehicle("review-cars3-ford-f-150-raptor"));
+        assert!(work_vehicle("review-f450-platinum"));
+        assert!(work_vehicle("review-cars3-2021-ram-1500-trx"));
         assert!(!work_vehicle(BAJA));
         let ems = crate::emergency_vehicle::AMBULANCE_ID;
         assert!(!work_vehicle(ems) && !road_pilot(ems));

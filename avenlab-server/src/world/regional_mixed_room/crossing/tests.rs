@@ -4,18 +4,18 @@ use super::super::{POINT_LOMA_MANIFEST, native_pavement, open, paved_wheels, rac
 mod baja_drive;
 
 #[test]
-fn regional_coronado_avenue_cuts_high_ground_only_under_the_approach() {
+fn regional_coronado_avenue_blends_high_ground_to_the_untouched_survey() {
     use super::super::{FRAME, MixedRing, Scene};
     use crate::{loose_surface::Surface, weather::pavement::PAVEMENT_TAG};
     use sha2::{Digest, Sha256};
 
-    // A raised survey cell beneath the final flat approach and another
-    // 30 m to the south, clear of the new Exit 4 terminal. Both remain
-    // inside the grading search margin.
+    // Check the approach, the sloping verge beside the Hollister arm,
+    // then the unmodified survey outside the 20 m blend. All three
+    // samples remain in the grading search window.
     let mut bytes = b"AVMIX001".to_vec();
     for value in FRAME { bytes.extend(value.to_le_bytes()); }
-    for n in [2u32, 0] { bytes.extend(n.to_le_bytes()); }
-    for dz in [0u32, 30] {
+    for n in [3u32, 0] { bytes.extend(n.to_le_bytes()); }
+    for dz in [0u32, 30, 80] {
         for word in [492080, 3604350 - dz, 1, 3, 1] { bytes.extend(word.to_le_bytes()); }
         for [x, z] in [[7356f32, 15466.], [7356., 15475.], [7365., 15466.]] {
             for value in [x, 18., z + dz as f32] { bytes.extend(value.to_le_bytes()); }
@@ -34,14 +34,17 @@ fn regional_coronado_avenue_cuts_high_ground_only_under_the_approach() {
         islands: &mut IslandManager::new(), query: &mut QueryPipeline::new(),
     };
     let [x, y, z] = streets::plan().routes["coronadoApproach"][0];
-    for (dz, height, tag) in [(0, y, PAVEMENT_TAG), (30, 18., dirt)] {
+    // Independently sampled client vertex heights at the 30 m cell.
+    let bank = 16.491634 + (x-7356.)/9.*(12.169148-16.491634)
+        + (z-15466.)/9.*(16.500883-16.491634);
+    for (dz, height, tag) in [(0, y, PAVEMENT_TAG), (30, bank, dirt), (80, 18., dirt)] {
         ring.sync_room(&mut scene, &[(492080, 3604350 - dz)].into(), 4).unwrap();
         let ray = Ray::new(point![x, 20., z + dz as f32], -Vector::y());
         let (handle, depth) = scene.query.cast_ray(
             scene.bodies, scene.colliders, &ray, 20., true, QueryFilter::only_fixed(),
         ).unwrap();
         assert_eq!(scene.colliders[handle].user_data, tag);
-        assert!((20. - depth - height).abs() < 0.003);
+        assert!((20. - depth - height).abs() < 0.003, "station {dz} expected {height}, hit {}", 20. - depth);
     }
 }
 

@@ -44,6 +44,8 @@ test("Coronado keeps the same mature plants in both ramp interiors across stream
   const root=new Vector3(),nearest=new Vector3();
   for(const {x,y,z,radius} of plants) {
     assert.ok(Math.abs(y-elevation(plan.soil,x,z))<.002,"root off the bank at "+[x,z]);
+    // Match the BRZ test over the dirt crest, including full-size foliage.
+    if(z>=15494 && z<=15552)assert.ok(Math.abs(x-7659)-radius>=2,"blocked hill at "+[x,z]);
     root.set(x,0,z);
     const margin=(radius+3)**2;
     assert.ok(pavement.every(tri=>root.distanceToSquared(tri.closestPointToPoint(root,nearest))>margin),

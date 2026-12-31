@@ -16,7 +16,7 @@ import { exit4KeyAt, nearExit4 } from "./palmExit4Surface.ts";
 import { palmStreetBlocks } from "./palmStreets.ts";
 import { bajaTrail, onBajaTrail } from "./bajaTrail.ts";
 import { palmMedians } from "./palmMedians.ts";
-import { palmSidewalk } from "./palmSidewalk.ts";
+import { onPalmApproach, palmSidewalk } from "./palmSidewalk.ts";
 import { palmRainbow, onPalmRainbow } from "./palmRainbow.ts";
 import { nearPalmStreetBlocks, palmStreetKeyAt } from "./palmWestSurface.ts";
 import { roadProcessor } from "./regionalRoadProcessor";
@@ -223,6 +223,7 @@ export function streamRoadSectors(
         const owner=palmStreetKeyAt(x,z) ?? (exit4 ? exit4KeyAt(x,z) : null);
         if(owner)return !!loaded.get(owner)?.length;
       }
+      if (rainbow && loaded.has("palm-walks") && onPalmApproach(x,z)) return true;
       if (rainbow && loaded.has("palm-rainbow") && onPalmRainbow(x,z)) return true;
       if (trail && loaded.has("baja-trail") && onBajaTrail(x,z)) return true;
       if (crossing && loaded.has("palm-main") && onPalmMain(x,z)) return true;

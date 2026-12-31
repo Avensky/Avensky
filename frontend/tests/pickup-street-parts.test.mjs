@@ -230,8 +230,20 @@ test("garage previews stay separate from installed parts, paint, portraits and o
     await click("[data-street-part=cover]");
     await click("[data-street-apply]");
     assert.equal(readStreetParts(ford).cover,true);
-    for (const id of [ford,tacoma]) {
+    for (const id of [ford,tacoma,"review-f450-platinum","review-cars3-2021-ram-1500-trx"]) {
+      await show({id,owned:false});
+      assert.equal(get("[data-border-set]"),null);
       await show({id});
+      if (!streetPackage(id)) {
+        assert.equal(get("[data-street-set]"),null);
+        if (!get(".street-kit").open) await click(".street-kit summary");
+        const cards = get("[aria-label='Border Patrol']").children;
+        assert.equal(cards.length,7);
+        for (const card of cards) {
+          assert.ok(card.matches(".kit-card[aria-pressed]"));
+          assert.ok(card.querySelector("svg"));
+        }
+      }
       const before=readStreetParts(id);
       assert.equal(get("[data-border-set]").dataset.borderSet,id);
       await click("[data-border-set]");

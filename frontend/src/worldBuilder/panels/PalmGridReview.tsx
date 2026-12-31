@@ -60,10 +60,14 @@ function Counts({road,save,reset}:{road:Segment; save:(v:Edits[string])=>void; r
       and {road.stopLines.eastbound} eastbound lanes, each including a left turn.
       Hollister has {road.stopLines.northbound} northbound lanes and the I-5 exit has {road.stopLines.southbound} southbound lanes.
       The counts below cover through lanes across the junction.</p>}
-    {road.approach && <p>Exit 4 widens from one lane to two, then three. At the stop line, from the driver's left,
+    {road.splitRamp && <p>Coronado signal · {road.splitRamp.approaching.length} lanes approaching,
+      {" "}{road.splitRamp.receiving.length} returning. Across the avenue, {road.splitRamp.entrance.lanes.length} lanes
+      enter I-5 North beside {road.splitRamp.exit.lanes.length} exit lanes. The island and offset are estimated.</p>}
+    {road.id==="exitCoronadoNB" && <p>Exit 4 opens into a left onto westbound Coronado and a right onto eastbound Coronado. The upstream lane count and taper are estimates.</p>}
+    {road.id==="exitCoronadoSB" && <p>Exit 4 widens from one lane to two, then three. At the stop line, from the driver's left,
       turn left across I-5, continue straight to Hollister St or turn right toward Imperial Beach.
-      The westbound route continues to Saturn. The other arms end near the signal. Taper lengths and grade are estimated.</p>}
-    <label>{road.approach?"Entry lanes from I-5 South":"Through to "+road.to}
+      The westbound route continues to Saturn. The eastbound route crosses the bridge to Outer Road. Taper lengths and grade are estimated.</p>}
+    <label>{road.approach?"Entry lanes from "+road.from:"Through to "+road.to}
       <select value={forward} disabled={locked} onChange={e=>setForward(e.target.value)}>
         <option disabled value="">Set</option>{options}
       </select>
