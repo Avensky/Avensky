@@ -37,6 +37,7 @@ export interface PhysicsSnapshot {
   match_state?: CtfMatchState | null;
   /** Immutable packet data; changed damage maps replace the previous object. */
   asset_health?: Readonly<Record<string,number>>;
+  storm_event?: import("../../world/stormEvent").StormEvent;
   storm_works?: import("../../world/stormWorks").WorkSite;
   construction?: import("../../vehicles/construction").ConstructionView;
   logan_trolley?: { start: number; outbound: boolean };

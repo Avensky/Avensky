@@ -1,5 +1,7 @@
 # World weather
 
+See the [storm survival and city recovery roadmap](STORM_SURVIVAL.md) for the playable prototype, regional hurricane trial, tornado route requirements, repairs and side missions.
+
 Every live world uses its own simulation clock. Drivers at the same location and simulation time experience the same weather, including players who join late. The [cycle profile](../avenlab-server/src/assets/weather-cycle.json) controls both the browser and the server. The sky preset sets the default lighting. Harbor Loop also has a short [aurora night](#aurora-night) between fronts.
 
 | Local weather time | Phase | Rain intensity | Coastal swell | What changes |
@@ -109,7 +111,9 @@ The event repeats every 1,200 seconds. The warning only appears for nearby drive
 
 The server checks the two surface slabs, spawn clearance and map origin once on selection. Only an eligible installed map sends the optional `land_tornado` flag. A copied editor layout cannot enable it. If the strip changes, revalidate its boundaries before updating the gate. Keep the [shared profile](../avenlab-server/src/assets/weather-cycle.json), [browser track](../frontend/src/world/tornadoTrack.ts) and [server wind](../avenlab-server/src/weather.rs) together.
 
-Tangential wind reaches 18 m/s between 2 and 5 m from the center and blends back to the ordinary front at 10 m. It ramps in and out over three seconds at each end of the crossing. The same local direction steers rain and tire spray. The existing lateral load, speed threshold, shelter and acceleration cap still apply. There is no vehicle lift, damage, extra hull force or change to road grip from the vortex. The offshore waterspout remains visual.
+Tangential wind reaches 18 m/s between 2 and 5 m from the center and blends back to the ordinary front at 10 m. It ramps in and out over three seconds at each end of the crossing. The same local direction steers rain and tire spray. The existing lateral load, speed threshold, shelter and acceleration cap still apply. A separate [updraft](../avenlab-server/src/weather.rs) can lift exposed light cars in the central 3.4 m when contact reaches 95%. It tapers with height and upward speed, and is capped at 21 kN and 17 m/s². Overhead cover prevents the impulse. The vortex adds no direct damage, extra hull force or change to road grip. The offshore waterspout remains visual.
+
+The [lift regression](../avenlab-server/src/road_assists_test.rs) separately checks the exposed FR-S, a roofed FR-S and a Land Cruiser, then checks all four wheels after landing. See [the tornado crossing](ROAD_FEEDBACK_AND_STORM_RECOVERY.md#tornado-crossing) for the replay position.
 
 In a half-second FR-S simulation on sand at 10 m/s, the event moved the car sideways 2.18 cm. The baseline and a temporary roof over the same route both measured zero lateral drift. All four tires stayed grounded. Replay `tornado_crosswind_on_sand_keeps_the_frs_grounded_and_respects_cover` after changes to the profile.
 

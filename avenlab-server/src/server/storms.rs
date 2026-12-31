@@ -1,0 +1,109 @@
+//! Admission runs under the server operation lock. The room tick only reads
+//! an immutable clock, never the social store or the registration set.
+use super::*;
+use crate::weather::episode::{ANCHOR, Ledger, ROAD};
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default().as_millis() as u64
+}
+
+fn supported(physics: &mut crate::physics::PhysicsWorld) -> bool {
+    use rapier3d::prelude::*;
+    let Some(map) = physics.active_map_definition() else { return false };
+    if map.map_id != "binational_practice" || map.authored_anchor() != [0, 0] { return false; }
+    let Some(layout) = map.authored_layout.as_ref() else { return false };
+    if layout.repeat || !layout.replaces_base() { return false; }
+    let mut roads = layout.objects.iter().enumerate().filter(|(_, o)| o.id == ROAD);
+    let Some((index, road)) = roads.next() else { return false };
+    if roads.next().is_some() || !road.solid || road.piece != "excavated-road" { return false; }
+
+    // A replacement deck at the same XZ must never stand in for this road.
+    // Newly loaded rooms may not have stepped their physics pipeline yet.
+    let [x, y, z] = ANCHOR;
+    physics.query_pipeline.update(&physics.colliders);
+    let ray = Ray::new(point![x, y + 0.05, z], -Vector::y());
+    physics.query_pipeline.cast_ray(&physics.bodies, &physics.colliders, &ray, 0.1,
+        true, QueryFilter::only_fixed()).is_some_and(|(handle, distance)| {
+            (0.05 - distance).abs() <= 0.02 &&
+                physics.colliders[handle].parent().is_some_and(|body|
+                    physics.bodies[body].user_data == (index + 1) as u128)
+        })
+}
+
+impl Server {
+    pub(super) async fn bind_storm(&self, room: &mut WorldRuntime) {
+        if room.physics.combat_allowed() || !supported(&mut room.physics) { return; }
+        let Some(revision) = room.physics.map_revision() else { return };
+        let world = room.game.room_id;
+        let mut data = self.data.lock().await;
+        if data.regional_entry() != Some(world) { return; }
+        let now = now_ms();
+        let clock = if let Some(saved) = data.regional_storm.as_ref().filter(|s|
+            s.world_id == world && s.map_revision == revision && now >= s.started_ms) {
+            saved.clock(now)
+        } else {
+            let previous = data.clone();
+            let ledger = Ledger {
+                world_id: world, map_revision: revision.to_string(), epoch: id(), started_ms: now,
+                registration: String::new(), careers: Default::default(),
+            };
+            let clock = ledger.clock(now);
+            data.regional_storm = Some(ledger);
+            drop(data);
+            if let Err(error) = self.commit(previous).await {
+                eprintln!("[weather] Storm registration unavailable in room {world}: {error}");
+                return;
+            }
+            clock
+        };
+        room.physics.simulation_time_s = clock.offset_s;
+        room.game.storm_clock = Some(clock);
+    }
+
+    pub(super) async fn handle_storm(&self, player: &str, action: &str, value: &Value) -> Result<Value, String> {
+        let client = self.connections.lock().await.get(player).cloned().ok_or("The connection closed.")?;
+        let actor = client.profile_id.as_deref().ok_or("Choose a player profile first.")?;
+        let world = client.world_id.ok_or("Enter San Diego–Baja first.")?;
+        let runtime = self.runtime(player).await?;
+        let room = runtime.lock().await;
+        if client.garage_departure.is_some() || room.round.is_some() || room.game.room_id != world
+            || !room.game.clients.contains_key(player) {
+            return Err("Enter shared free drive first.".into());
+        }
+        let event = room.game.storm_event(&room.physics).ok_or("No active regional hurricane.")?;
+        if value["world_id"].as_u64() != Some(world as u64)
+            || value["map_revision"].as_str() != Some(event.map_revision.as_str())
+            || value["event_id"].as_str() != Some(event.event_id.as_str()) {
+            return Err("This hurricane bulletin has expired.".into());
+        }
+        let mut data = self.data.lock().await;
+        let career = data.profile(actor)?.career_id().to_string();
+        let ledger = data.regional_storm.as_ref().filter(|s|
+            data.regional_entry() == Some(world) && s.world_id == world && s.map_revision == event.map_revision
+            && room.game.storm_clock.as_ref().is_some_and(|clock| clock.epoch == s.epoch))
+            .ok_or("This regional route has changed.")?;
+        let joined = ledger.registration == event.event_id && ledger.careers.contains(&career);
+        let reply = |registered: bool| json!({"event_id":event.event_id,"registered":registered});
+        let join = action == "storm_join";
+        if action == "storm_status" || join == joined { return Ok(reply(joined)); }
+        if join {
+            if event.phase != "warning" { return Err("The first wall has arrived. Registration closed.".into()); }
+            if room.physics.is_defeated(player) || !room.physics.vehicles.get(player).is_some_and(|v|
+                !v.config.is_aircraft() && !v.config.is_vessel() && !v.yard_custody && v.carried_by.is_none()) {
+                return Err("Enter an active road vehicle to join.".into());
+            }
+        }
+        drop(room);
+        let previous = data.clone();
+        let ledger = data.regional_storm.as_mut().expect("validated regional storm");
+        if ledger.registration != event.event_id {
+            ledger.registration.clone_from(&event.event_id);
+            ledger.careers.clear();
+        }
+        if join { ledger.careers.insert(career); } else { ledger.careers.remove(&career); }
+        drop(data);
+        self.commit(previous).await?;
+        Ok(reply(join))
+    }
+}

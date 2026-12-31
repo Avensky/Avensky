@@ -405,6 +405,7 @@ impl Server {
             let map = world.map.clone();
             let data = self.data.lock().await;
             let source_id = data.match_source(world_id).unwrap_or(world_id);
+            let regional = data.regional_entry() == Some(world_id) && source_id == world_id && world.mode.is_none();
             // The owner selected a clean 1:1 replacement for the normal staging
             // regional entry. Never layer it on legacy saved terrain or fall back
             // to the compressed regional source. Keep production and other rooms
@@ -484,6 +485,9 @@ impl Server {
             if self.private_staging && world.is_staging_marina() {
                 loaded.physics.install_construction_yard();
             }
+            // Keep the new collision-provider admission authoritative. The legacy
+            // authored storm route cannot reset clocks in the installed streamed room.
+            if regional && !loaded.streamed_trial() { self.bind_storm(&mut loaded).await; }
             if loaded.mixed_live.as_ref().is_some_and(|live| live.walkable())
                 || (!loaded.streamed_trial() && crate::hub::available(&world)) {
                 loaded.enable_hub();
@@ -837,6 +841,9 @@ impl Server {
         let _operation = self.operations.lock().await;
         if !self.connections.lock().await.contains_key(player) {
             return Err("The connection closed.".into());
+        }
+        if matches!(action, "storm_status" | "storm_join" | "storm_leave") {
+            return self.handle_storm(player, action, &value).await;
         }
         if action == "regional_installation_get" {
             return self.regional_installation(player, &value).await;
@@ -1258,6 +1265,7 @@ mod guard;
 mod support;
 mod chat;
 mod quests;
+mod storms;
 mod uri;
 mod parking;
 #[cfg(test)]

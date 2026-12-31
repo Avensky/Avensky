@@ -1,3 +1,4 @@
+import { isStormEvent } from '../world/stormEvent.ts';
 import { unpackEmergencySignals } from "../vehicles/emergency/emergencySnapshot.ts";
 import { unpackWorkPoses } from "./workSnapshot.ts";
 import { unpackSmallCraft } from './smallCraftSnapshot.ts';
@@ -61,6 +62,12 @@ export function decodeCompactSnapshot(message: unknown) {
       }
       attachments=trailers;
       data.server_timing=timing;
+    }
+    if (isWireObject(data.server_timing) && data.server_timing.storm_event !== undefined) {
+      const { storm_event, ...timing } = data.server_timing;
+      if (!isStormEvent(storm_event, data.simulation_time_s) || storm_event.world_id !== wire.world_id) return null;
+      data.storm_event = storm_event;
+      data.server_timing = timing;
     }
     if(isWireObject(data.server_timing) && (data.server_timing.drawbridge || data.server_timing.storm_works)) {
       const {drawbridge,storm_works,...timing}=data.server_timing;

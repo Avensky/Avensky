@@ -1,3 +1,4 @@
+import { isStormEvent } from "../world/stormEvent";
 import { validEmergencyReading } from "../vehicles/emergency/emergencySnapshot";
 import { validWorkPose } from "./workSnapshot";
 import { readRegionalSignals } from "../worldBuilder/roads/regionalSignals";
@@ -476,6 +477,7 @@ function isSnapshot(value: unknown): value is PhysicsSnapshot {
   return (
     Number.isSafeInteger(snap.tick) &&
     snap.tick >= 0 &&
+    (snap.storm_event === undefined || isStormEvent(snap.storm_event, snap.simulation_time_s)) &&
     Array.isArray(snap.entities) &&
     snap.entities.every(
       (entity) =>

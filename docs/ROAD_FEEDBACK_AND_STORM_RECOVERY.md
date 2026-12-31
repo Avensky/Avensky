@@ -78,8 +78,10 @@ Check the actual reported route by eye, including modified tires and wet roads.
 Use Harbor Loop at simulation time 1,013 s on the sand strip, x = -242 m,
 z = -248.608 m. The short core impulse respects overhead cover, elevation,
 mass and vertical speed. It affects road cars on admitted routes. A single
-instanced mesh carries 36 visual fragments close to the funnel. Reduced
-motion disables them. They have no colliders or independent damage.
+instanced mesh groups 36 boxes into rail sections, mailboxes, bins and
+loose litter within 180 m. Reduced motion disables them. They have no
+colliders or independent damage. See [storm survival and city recovery](STORM_SURVIVAL.md)
+for the physical debris and shared work plan.
 
 ## Temporary storm closures
 

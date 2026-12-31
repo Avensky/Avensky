@@ -10,6 +10,7 @@ This is the entry point for the new world plan. It records intended behavior and
 | --- | --- |
 | [Story and progression](STORY_PROGRESSION.md) | Complete Borrowed Keys vanilla campaign, characters, racing references, AvenBits and housing proposals, and future city expansions |
 | [World design](WORLD_DESIGN.md) | Shared-world defaults, justified instances, NPC occupancy, contested objectives, world life, map goals and revision consistency |
+| [Storm survival and city recovery](STORM_SURVIVAL.md) | Playable reference, San Diego–Baja hurricane and tornado missions, debris, shared road repairs, tow and mail jobs, release checks and rollback |
 | [Storm improvement pipeline](WEATHER.md#storm-improvement-pipeline) | Harbor storm priorities, shelter and sound, wet surfaces, regional weather, and checks for driving, sailing and future flight |
 | [Quest pipeline](QUEST_PIPELINE.md) | Authoring flow, proposed quest contract, authoritative state and rewards, competition, respawns, checkpoints and multiplayer acceptance |
 | [Tunnel discovery and guild access](QUEST_PIPELINE.md#tunnel-discovery-and-guild-access) | Shared destinations, career service calls, social visits, guild premises and optional world events |

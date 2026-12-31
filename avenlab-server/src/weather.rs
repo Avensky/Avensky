@@ -2,6 +2,7 @@
 use rapier3d::prelude::*;
 use std::sync::LazyLock;
 
+pub(crate) mod episode;
 mod regional;
 pub(crate) mod pavement;
 pub(crate) mod terrain;

@@ -1,12 +1,13 @@
 import { useContext, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Object3D, type InstancedMesh, MathUtils, type Mesh, type PlaneGeometry, type ShaderMaterial } from "three";
+import { type InstancedMesh, MathUtils, type Mesh, type PlaneGeometry, type ShaderMaterial } from "three";
 import { vehiclePresentationSeconds } from "../hooks/usePhysicsInterpolator";
 import { usePreferencesStore } from "../store/preferences/preferencesStore";
 import { useNetworkStore } from "../store/session/networkStore";
 import { useWorldStore } from "../store/world/worldStore";
 import { cloudNoise } from "./cloudNoise";
 import { StormFlashContext } from "./stormFlash";
+import { createDebrisUpdater, debrisCount, showDebris } from "./tornadoDebris";
 import { tornadoAt, tornadoSite, type TornadoSite } from "./tornadoTrack";
 
 // One depth-tested sheet. Narrow the lower rows to avoid shading empty
@@ -91,7 +92,7 @@ export function LandTornado() {
 function Column({ site, day }: { site: TornadoSite; day: boolean }) {
   const mesh = useRef<Mesh<PlaneGeometry, ShaderMaterial>>(null);
   const fragments = useRef<InstancedMesh>(null);
-  const shard = useMemo(() => new Object3D(), []);
+  const updateDebris = useMemo(() => createDebrisUpdater(), []);
   const flash = useContext(StormFlashContext);
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
   const uniforms = useMemo(() => ({
@@ -110,21 +111,10 @@ function Column({ site, day }: { site: TornadoSite; day: boolean }) {
     const dx = camera.position.x - event.x, dz = camera.position.z - event.z;
     const distance = Math.hypot(dx, dz);
     const still = reduced?.matches || usePreferencesStore.getState().reducedMotion;
-    if (debris && !still && event.contact > 0 && distance < 180) {
+    if (debris && showDebris(event.contact, distance, still)) {
       debris.visible = true;
       debris.position.set(event.x, event.y, event.z);
-      for (let i=0; i<debris.count; i++) {
-        const u = (event.age * (.22 + (i%5)*.025) + i*.618034) % 1;
-        const turn = i*2.4 + u*12;
-        const arc = Math.sin(Math.PI*u) * event.contact;
-        const radius = 1.6 + u * 7;
-        shard.position.set(Math.cos(turn)*radius, .18 + arc*(3+i%11), Math.sin(turn)*radius);
-        shard.rotation.set(turn*2, turn, i+u*19);
-        shard.scale.set(.2+.09*(i%4), .055, .13+.04*(i%3)).multiplyScalar(arc);
-        shard.updateMatrix();
-        debris.setMatrixAt(i,shard.matrix);
-      }
-      debris.instanceMatrix.needsUpdate = true;
+      updateDebris(debris, event.age, event.contact);
     }
     if (distance <= 6 || distance >= 790) return;
     plane.visible = true;
@@ -141,10 +131,10 @@ function Column({ site, day }: { site: TornadoSite; day: boolean }) {
     u.daylight.value = day ? 1 : .09;
   });
   return <>
-    <instancedMesh ref={fragments} args={[undefined, undefined, 36]} visible={false}
+    <instancedMesh ref={fragments} args={[undefined, undefined, debrisCount]} visible={false}
       frustumCulled={false} raycast={() => {}} name="tornado-fragments">
       <boxGeometry />
-      <meshStandardMaterial color="#655545" roughness={.92} />
+      <meshStandardMaterial roughness={.82} />
     </instancedMesh>
     <mesh ref={mesh} name="land-tornado" visible={false} raycast={() => {}}>
     <planeGeometry args={[230, 104, 1, 16]} />
