@@ -35,9 +35,11 @@ export function scrapeState(time){
 }
 export function scrapePose(time,role){
   const q=scrapeState(time),{t}=q,active=hold(t,.08,1.15,7.24,9.14);
+  // Vesper can stay taller with a small hip hinge; the deeper early
+  // squat hid a reachable dock contact. Dorian retains his prior fit.
   return {id:"scrapeScraps",t,role,end:scrapeTake.duration,scrape:q,active,grip:q.grip,offset:0,start:0,
-    feet:[[0,0,0],[0,0,0]],gap:(role?-.024:-.035)*active,squat:(role?.116:.143)*active,
-    bow:.33*active,pitch:.78*active,turn:-.08*active,nod:.07*hold(t,5.61,5.93,6.41,6.84),
+    feet:[[0,0,0],[0,0,0]],gap:(role?-.024:-.035)*active,squat:(role?.085:.143)*active,
+    bow:(role?.38:.33)*active,pitch:.78*active,turn:-.08*active,nod:.07*hold(t,5.61,5.93,6.41,6.84),
     face:{smile:.05+.10*hold(t,5.61,6.1,7.0,8.7),brow:.11*active,blink:hold(t,.3,.4,.46,.59)+hold(t,6.83,6.95,7.01,7.14)}};
 }
 export function scrapeHand(p,right,rest,track){
@@ -45,8 +47,9 @@ export function scrapeHand(p,right,rest,track){
   const approach=[.235,1.075,.36,-.43,-.08,.13,.15,0];
   if(!right){
     const loose=1-q.steady;
-    const contact=[.43-.057-.026*loose,.79+.0905+(p.role?.013:0)+.040*loose+.006*Math.sqrt(loose),
-      .140+(p.role?.004:0)+.030*loose+.018*Math.sqrt(loose),-.20,.67,1.38-.23*loose,.16+.37*(1-loose),0];
+    // Preserve a millimetre-scale fitted clearance at the plate rim.
+    const contact=[.43-.057+(p.role?.006:0)-.026*loose,.79+.0905+(p.role?.016:0)+.040*loose+.006*Math.sqrt(loose),
+      .140+(p.role?.004:0)+.030*loose+.018*Math.sqrt(loose),-.20+(p.role?.12:0),.67,1.38-.23*loose,.16+.37*(1-loose),0];
     return track(t,[[0,rest],[.58,approach],[1.18,contact],[7.2,contact],[7.82,approach],[9.15,rest]]);
   }
   const contact=scrapeGripFrame(q,p.role);
@@ -58,10 +61,13 @@ export function scrapeHand(p,right,rest,track){
 // handle through closed knuckles or holding a universal hand position.
 export function scrapeGripFrame(q,role){
   const {along,normal,center,grip,working}=q;
-  const dock=role?[-.008,.004,0,-.28]:[-.008,.004,.006,-.22];
-  const work=role?[-.020,-.004,.018,-.34]:[-.012,.008,.018,-.28];
+  const dock=role?[-.01467,.004,.004,-.28]:[-.008,.004,.006,-.22];
+  const work=role?[-.01933,-.004,.02133,-.34]:[-.012,.008,.018,-.28];
   const [f,n,l,curl]=blend(dock,work,working);
-  const forward=(role?.0175:.0125)+.040*(1-grip)+f*grip;
+  // Ease the opening hand toward the free end while its fingers uncurl.
+  // This vanishes at full grip and at release, so the tool never jumps.
+  const opening=role?4*grip*(1-grip):0;
+  const forward=(role?.0175:.0125)+.040*(1-grip)+f*grip-.010*opening;
   const inward=(role?.02575:.0225)+.04*(1-grip)+n*grip;
   const side=[along[1]*normal[2]-along[2]*normal[1],along[2]*normal[0]-along[0]*normal[2],along[0]*normal[1]-along[1]*normal[0]];
   const palm=center.map((v,i)=>v-(.040+forward)*along[i]-inward*normal[i]+l*side[i]*grip);

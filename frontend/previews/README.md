@@ -119,7 +119,7 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 51 scenes and 146 Dorian and Vesper
+repeats the scan. **Check all** registers 67 scenes and 234 Dorian and Vesper
 cases including both bed sides, six table arrangements, 27 coffee paths, 27 water paths,
 three guest refill paths and
 two matches covering all nine sign pairs. The development preview also
@@ -256,15 +256,124 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Unload dishwasher** (`?take=unloadDishwasher&solo=Vesper`) is a separate
+8.8-second solo preview starting with one clean cup in the pre-opened rack
+after an explicitly completed cycle. It reuses the fitted reversible grip
+path for safe removal along the tine, rotates upright, docks to the empty
+counter, opens the hand and returns to rest. Inspect 3.75 s grip, 4.75 s lift,
+5.25 s overhead/reverse turn, 6.60 s lowering, 7.15 s set-down, 7.74 s release,
+8.80 s rest. A separate local clean/cycle-complete guard rejects dirty or
+unconfirmed cups, busy hands, occupied counter and lost claims; both load
+and unload contend for the same local dish/slot/station claims. Preview
+replay resets the starting fixture, not the live inventory.
+
+```sh
+node --test tests/unload-dishwasher-activities.test.mjs
+node scripts/check-home-joints.mjs --unload-dishwasher-contact --hero Vesper --file /path/to/fresh-private-preview.html --json unload-dishwasher-contact.json
+```
+
+**Load dishwasher** (`?take=loadDishwasher&solo=Vesper`) is an 8.8-second
+solo preview for one used tumbler and a pre-opened upper wire basket.
+Grip, lift, turn the mouth downward, insert along the locating tine,
+release into the supported slot and recover. The drawer remains open;
+this is not a completed dishwashing cycle. Detail, reverse and overhead
+views show grip at 1.50 s, lift at 2.20, inversion at 3.55, rack placement
+at 4.85, release at 5.48, withdrawal at 6.38 and rest at 8.80.
+Local reservations reject unavailable cup, rack, occupied or busy hands,
+running/closed/full appliance and blocked approach. The generated review
+fixture uses the catalogued island height, not an owned dishwasher.
+
+```sh
+node --test tests/dishwasher-activities.test.mjs
+node scripts/check-home-joints.mjs --dishwasher-contact --hero Vesper --file /path/to/fresh-private-preview.html --json dishwasher-contact.json
+```
+
+**Rinse a cup** (`?take=rinseCup&solo=Vesper`) is a 9.8-second
+solo preview: one hollow used tumbler, opposed right thumb and fingers,
+sensor fill, swirl, drain, dock, release and arm recovery. Inspect grip
+at 1.50 s, fill at 2.90 s, overhead/reverse swirl at 4.20 s,
+drain at 5.85 s, release at 7.50 s and rest at 9.80 s.
+The shared local dish/kitchen claim rejects missing, busy or occupied
+items, blocked approach, lost water and interruptions. The sink/cup
+are review fixtures at the catalogued island height, not owned-mesh
+validation. Repeat the 60 Hz fitted contact scan on both hero outfits:
+
+```sh
+node --test tests/rinse-cup-activities.test.mjs
+node scripts/check-home-joints.mjs --rinse-cup-contact --hero Vesper --file /path/to/fresh-private-preview.html --json rinse-cup-contact.json
+```
+
+**Wash dishes** (`?take=washDishes&solo=Vesper`) is a 10.4-second
+cleanup preview. One supported plate, left rim support, opposed
+right sponge grip, two short scrubbing passes, sponge docking,
+sensor rinse, separate releases and planted rest. Inspect the grip
+at 1.60 s, lift at 2.20 s, scrub at 3.27/4.18 s, dock at 6.32 s,
+rinse at 7.40 s and return at 10.40 s. Use detail, reverse and
+overhead views. The local claim spans dish and kitchen stations;
+a missing, occupied, obstructed or interrupted fixture stops
+water and releases only its own claim. Nine targeted fixture tests
+cover both registered heroes and the claim boundaries. Run:
+
+```sh
+node --test tests/wash-dishes-activities.test.mjs
+node scripts/check-home-joints.mjs --wash-contact --hero Vesper --url http://localhost:5174/previews/home-greetings.html --json wash-contact.json
+```
+
+Use `--file` for a fresh private fitted offline build. The contact
+scan checks opposing sponge faces, left rim, hand/garment clearances
+and planted feet at 60 Hz; no full mesh/collider certification.
+Vesper tested, Dorian exact outfit and Rook blocked. The sink/rack
+and sponge are generated fixtures, local rollback only; owned
+inventory, live multiplayer, fluid behavior, final visual approval
+and deployment are not established.
+
+**Carry dishes to sink** (`?take=carryDishes`) is a 9.8-second
+standalone cleanup take. Choose Dorian or Vesper and the left or right
+sink. One used plate transfers from collection support to both hands
+to a dry drainboard. The actor takes two alternating lateral steps
+along the counter, ending at the sink, not back at the starting mark.
+Inspect grip at 1.63 s, lift at 2.35 s, planted steps at 3.13 and
+4.65 s, lowering at 6.90 s, release at 7.30 s and rest at 9.8 s.
+Joint return compares the translated actor's local frame with unchanged
+limits. The optional fitted contact check measures upper-thumb and
+lower-finger contact separately, counter and garment clearance and
+planted-foot drift:
+
+```sh
+node scripts/check-home-joints.mjs --carry-contact --hero Vesper --side 1 --url http://localhost:5174/previews/home-greetings.html --json carry-contact.json
+```
+
+Use `--side -1` for the reverse route. Claims span the dining plate and
+kitchen island/sink; missing, busy, blocked, dropped or interrupted
+fixtures revoke the local reservation without touching another actor's
+claim. The generated counter/sink and deterministic rollback are
+preview-only; owned item/collider fit, a real dropped-dish recovery,
+world routing and multiplayer persistence are not implemented here.
+Vesper is fitted and tested; the exact Dorian outfit and Rook remain
+unavailable on the current build.
+
 **Scrape scraps** (`?take=scrapeScraps`) is a new 9.4-second
 tested preview for both heroes. The left hand steadies the supported
 plate while the right hand moves two separate scraps into a caddy and
 returns the same scraper. Inspect grip at 1.5 s, the two passes near
 2.65 and 4.8 s, overhead at 3.39 s, release at 6.95 s and rest
 at 9.4 s. This uses generated fixtures, not owned inventory/colliders.
-Seven focused tests and cumulative 430 Node tests pass. The fresh fitted
-strict browser audit passed all 230 cases (66 scenes). Minor rim/handle
-contact refinements and user visual approval remain open. See
+Nine focused tests and cumulative 432 Node tests pass. The Dec 19 fitted
+Vesper regression resolves rim/handle contact and release penetration.
+The fresh strict joint scan has 60 clear cases and 171 unavailable
+(231 total; current Dorian outfit bytes mismatch the catalog, Rook missing).
+The older 230-case clear run is historical, not a pass on this revision.
+Run the optional 60 Hz skinned-vertex contact check on either fitted hero:
+
+```sh
+node scripts/check-home-joints.mjs --scrape-contact --hero Vesper --url http://localhost:5174/previews/home-greetings.html --json scrape-contact.json
+```
+
+Use `--hero Dorian` when the exact outfit is installed (or `--file` for
+a freshly built offline fitted preview). This local diagnostic checks
+the rim, handle, table and feet, including approach and release; it
+does not certify continuous mesh collision or world inventory.
+Final user visual approval and full hero coverage remain open. See
 [LIFE_ANIMATIONS.md](LIFE_ANIMATIONS.md) for exact times and coverage.
 
 **Stack plates** (`?take=stackPlates`) adds one used plate to

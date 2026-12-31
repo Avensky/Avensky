@@ -1,3 +1,7 @@
+import {dishwasherPose,dishwasherUnloadPose,dishwasherHand} from "./dishwasher-motion.mjs";
+import {rinseCupPose,rinseCupHand,rotateRinseGrip} from "./rinse-cup-motion.mjs";
+import {washDishesPose,washDishesHand} from "./wash-dishes-motion.mjs";
+import {carryDishesPose,carryDishesHand} from "./carry-dishes-motion.mjs";
 import {scrapePose,scrapeHand} from "./scrape-scraps-motion.mjs";
 import {clearTablePose,clearTableHand,clearTableTake,stackPlatesTake} from "./clear-table-motion.mjs";
 import {packLeftoversPose} from "./pack-leftovers-motion.mjs";
@@ -296,7 +300,7 @@ function cupHand(p, lap) {
 }
 
 export function expression(p) {
-  if (p.id==="dinnerCall" || p.thankCook || p.lastPiece || p.glassRaise || p.mealTalk || p.passDish || p.napkin || p.bite || p.portion || p.setting || p.scrape || p.burnt || p.reheat || p.ovenCheck || p.oven || p.drain || p.boil || p.plate || p.flip || p.seal || p.taste || p.season || p.batter || p.measure || p.sandwich || p.produce || p.fridge || p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.stir || p.wipe || p.invitation) return p.face;
+  if (p.id==="dinnerCall" || p.thankCook || p.lastPiece || p.glassRaise || p.mealTalk || p.passDish || p.napkin || p.bite || p.portion || p.setting || p.dishwasher || p.rinseCup || p.washDishes || p.carryDishes || p.scrape || p.burnt || p.reheat || p.ovenCheck || p.oven || p.drain || p.boil || p.plate || p.flip || p.seal || p.taste || p.season || p.batter || p.measure || p.sandwich || p.produce || p.fridge || p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.stir || p.wipe || p.invitation) return p.face;
   const { t, role } = p;
   const blink = (at) => hold(t, at - .082, at, at + .025, at + .157);
   const sip = p.id === "sip", react = p.id === "pass" || p.id === "toast";
@@ -600,6 +604,11 @@ export function partnerPose(id, time, role, withVesper = false, take = takes[id]
   if (id==="packLeftovers") return packLeftoversPose(coffeePose("pass",0,role,take.duration),time,take);
   if (id==="portion") return portionPose(coffeePose("pass",0,role,take.duration),time,take);
   if (id==="dinnerCall") return dinnerCallPose(time,role,take);
+  if (id==="loadDishwasher") return dishwasherPose(time,role);
+  if (id==="unloadDishwasher") return dishwasherUnloadPose(time,role);
+  if (id==="rinseCup") return rinseCupPose(time,role);
+  if (id==="washDishes") return washDishesPose(time,role);
+  if (id==="carryDishes") return carryDishesPose(time,role,take);
   if (id==="scrapeScraps") return scrapePose(time,role);
   if (id==="clearTable"||id==="stackPlates") return clearTablePose(time,role,take??(id==="stackPlates"?stackPlatesTake():clearTableTake()));
   if (id==="setPlaces") return setPlacesPose(time,role,take);
@@ -733,6 +742,10 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   if (id==="brush") key = right ? toothbrush(p,rest,track).hand : rest;
   else if (p.ovenCheck) key=mix(rest,[.209,rest[1]-.035,.30,-1.16,.04,.09,.19,0],active);
   else if (id==="dinnerCall") key=dinnerCallHand(p,right,rest,track,h);
+  else if (p.dishwasher) key=dishwasherHand(p,right,rest,track);
+  else if (id==="rinseCup") key=rinseCupHand(p,right,rest,track);
+  else if (id==="washDishes") key=washDishesHand(p,right,rest,track);
+  else if (id==="carryDishes") key=carryDishesHand(p,right,rest,track);
   else if (id==="scrapeScraps") key=scrapeHand(p,right,rest,track);
   else if (id==="clearTable"||id==="stackPlates") key=clearTableHand(p,right,rest,track);
   else if (id==="setPlaces") key=setPlacesHand(p,right,rest,track);
@@ -815,14 +828,20 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const palm = [x, y, side * z];
   const pan=p.drain?.gripFrame ?? p.plate?.pan ?? p.flip?.pan;
   if (pan?.tilt) tiltGrip(pan,palm,along,normal);
+  if (p.rinseCup && right) rotateRinseGrip(p.rinseCup,palm,along,normal);
   const wrist = palm.map((n, i) => n - palmLength * along[i]);
   const pole = [-.82 + .58 * active, -1, side * (.7 + (id === "showdown" ? .92 : .06) * active)];
   if (p.burnt && !right) pole.splice(0,3,-.82,-1,-.7);
   if (p.reheat && right) {pole[0]-=.2*active;pole[2]-=.13*active;}
-  if (p.scrape || p.setting || p.oven || p.drain || (p.boil && right) || p.plate || p.flip || p.seal || p.sandwich || p.measure || p.batter || p.season) {
+  if (((p.dishwasher || p.rinseCup) && right) || p.washDishes || p.carryDishes || p.scrape || p.setting || p.oven || p.drain || (p.boil && right) || p.plate || p.flip || p.seal || p.sandwich || p.measure || p.batter || p.season) {
     pole[0]-=.86*active;
     pole[1]+=.84*active;
     pole[2]-=.4*side*active;
+  }
+  if (p.dishwasher && right) {
+    const k=hold(p.dishwasher.motionTime??t,2.6,3.4,5.5,6.55);
+    // Rotate the elbow down and outside the torso while the cup inverts.
+    pole[1]-=.5*k;pole[2]+=k;
   }
   if (p.produce && right) {
     pole[0]-=.86*active;
