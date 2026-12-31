@@ -87,3 +87,9 @@
 @media (orientation:portrait) {
   .vehicle-browser [data-catalog-swap] { display:none; }
 }
+/* Keep search and the first picture row visible on short screens. */
+.vehicle-refine .refine-scroll { container-type:size; }
+@container (max-height: 148px) {
+  .vehicle-refine .refine-grid [role=button] { gap:2px; padding-block:2px; }
+  .vehicle-refine .vehicle-choice-art { height:clamp(24px, calc(100cqh - 80px), 52px); }
+}

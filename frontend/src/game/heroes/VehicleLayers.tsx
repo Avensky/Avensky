@@ -39,6 +39,7 @@ export function VehicleLayers({ entries, category, position, favorites, catalogF
   const { count, modes } = useMemo(() => {
     const browse = (current: CatalogPosition) => workshopResults(entries, category, current, null, favorites);
     const base = browse(draft);
+    const pictured = new Set<string>();
     const modes = vehicleFacets(category).map(mode => {
       const current = mode === "Access" ? draft : focusGroup(draft, mode);
       const options = mode === "Access" ? base.accessModes : (current === draft ? base : browse(current)).groups;
@@ -47,7 +48,13 @@ export function VehicleLayers({ entries, category, position, favorites, catalogF
       const active = options.find(option => value && option.value === value);
       return { mode, current, choices, value, active };
     }).filter(({choices, value}) => choices.length > 1 || value);
-    return { count:base.results.length, modes };
+    const tiles = modes.map(tile => {
+      const item = tile.active?.example ?? tile.choices.find(c => !pictured.has(c.example.id))?.example
+        ?? tile.choices[0]?.example;
+      if (item) pictured.add(item.id);
+      return { ...tile, item };
+    });
+    return { count:base.results.length, modes:tiles };
   }, [category, draft, entries, favorites]);
   const layer = modes.find(item => item.mode === facet);
   const choose = (value: string) => {
@@ -112,8 +119,7 @@ export function VehicleLayers({ entries, category, position, favorites, catalogF
             <VehiclePicture item={example}/>
             <span>{label} <b>{count}</b></span>
           </GameButton>
-        ) : modes.map(({ mode, choices, active, value }, index) => {
-          const item = active?.example ?? choices[index % choices.length]?.example;
+        ) : modes.map(({ mode, item, active, value }) => {
           return <GameButton variant="custom" key={mode} data-filter-mode={mode} pressFeedback
             onPress={() => setFacet(mode)}>
             {item && <VehiclePicture item={item}/>}

@@ -36,6 +36,10 @@
   [data-vehicle-picker][data-catalog-first] .hero-preview-zoom { inset: 0 auto auto 0; }
 }
 [data-vehicle-picker] .hero-preview-zoom--vertical { height: min(100%, 376px); }
+/* At 320px high, five controls fit with a continuous track and no gutters. */
+@media (max-height: 350px) {
+  [data-vehicle-picker] .hero-preview-zoom--vertical { gap: 0; }
+}
 [data-vehicle-picker] .hero-preview-zoom button.menu-control {
   display: grid;
   place-items: center;

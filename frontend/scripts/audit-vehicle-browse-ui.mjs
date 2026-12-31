@@ -97,6 +97,15 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
    await press(zoom+' [aria-label="Zoom vehicle in"]');
    await page.locator(zoom+' input[aria-orientation=vertical][aria-valuetext="115%"]').waitFor();
    await checkZoom('zoom');
+   const cards=await page.locator('.vehicle-strip .hero-roster-grid').evaluate(grid=>{
+    const bounds=grid.getBoundingClientRect();
+    return [...grid.querySelectorAll('[data-grid-item]')].map(card=>{
+     const rect=card.getBoundingClientRect(),label=card.querySelector('.vehicle-choice-name').getBoundingClientRect();
+     return {height:rect.height,top:rect.top-bounds.top,bottom:bounds.bottom-label.bottom};
+    });
+   });
+   assert(cards.length && cards.every(c=>c.height>=44 && c.top>=-1 && c.bottom>=-1),
+    name+' catalog fits every card and label '+JSON.stringify(cards));
    await press(zoom+' [aria-label="Reset vehicle zoom"]');
    await page.locator(zoom+' input[aria-valuetext="100%"]').waitFor();
    await press('[data-open-vehicle-actions]');

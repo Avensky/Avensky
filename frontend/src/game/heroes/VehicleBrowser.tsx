@@ -3,7 +3,7 @@ import { GameButton } from "../../components/GameButton";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import type { HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
 import {fleetRevision, subscribeFleetFiles} from "./normalizedFleet";
-import { useEffectEvent, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ACCESS_LABELS, type VehicleEntry } from "../alpha/vehicleDirectory";
 import { buildLabel, fleetFamilyLabel } from "../../vehicles/fleetFamilies";
 import { ae86Installed } from "../../vehicles/ae86Installed";
@@ -11,13 +11,22 @@ import { entries as allEntries, initialCatalogPosition, workshopBuilds, WORKSHOP
 import { activeFilters, favoriteVehicleId, lawClass, workshopResults, type WorkshopCategory, type CatalogPosition } from "./workshopGroups";
 import "./vehicleFilters.css";
 
-// Keep the selected index, not a page number, so rotation preserves the car.
-function stripCapacity() {
-  return Math.min(6, Math.max(2, Math.floor((window.innerWidth - 112) / 112)));
-}
-function subscribeWidth(listener: () => void) {
-  window.addEventListener("resize", listener);
-  return () => window.removeEventListener("resize", listener);
+// Measure the pane including its pager so showing page arrows cannot feed back
+// into the row count. Keep the selected index stable through rotation.
+function usePageRows(layerOpen?: boolean) {
+  const strip = useRef<HTMLDivElement>(null);
+  const [rows, setRows] = useState(3);
+  useLayoutEffect(() => {
+    const pane = strip.current;
+    if (!pane || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      const height = entry.contentRect.height;
+      if (height) setRows(Math.max(1, Math.min(3, Math.floor((height - 48) / 90))));
+    });
+    observer.observe(pane);
+    return () => observer.disconnect();
+  }, [layerOpen]);
+  return {strip, rows};
 }
 
 export function VehicleBrowser({ catalog, category, selected, main, looks, disabled, position, onPosition, catalogFirst, onSwap, onChoose, onInspect, onPreview, onPageChange }: {
@@ -44,7 +53,8 @@ export function VehicleBrowser({ catalog, category, selected, main, looks, disab
     [entries, category, position, selected, favorites]);
   const filters = activeFilters(position);
   const title = category === "all" ? "Vehicles" : WORKSHOP_TABS.find(tab => tab.id === category)?.label;
-  const pageSize = useSyncExternalStore(subscribeWidth, stripCapacity, () => 6);
+  const {strip, rows} = usePageRows(layerOpen);
+  const pageSize = rows * 2;
   const pages = Math.ceil(results.length / pageSize);
   // Removing the final favorite on a page should reveal the previous page.
   const page = Math.min(Math.floor(anchor / pageSize), Math.max(0, pages - 1));
@@ -116,9 +126,9 @@ export function VehicleBrowser({ catalog, category, selected, main, looks, disab
           </svg><span>Refine</span>
         </GameButton>
       </div>
-      <div className="vehicle-strip" data-pages={pages>1}>
+      <div ref={strip} className="vehicle-strip" data-pages={pages>1}>
         <div ref={grid} className="hero-roster-grid" data-controller-grid data-controller-row data-controller-columns={2}
-          role="group" aria-label="Vehicle results">
+          role="group" aria-label="Vehicle results" style={{gridTemplateRows:"repeat(" + rows + ", minmax(0, 1fr))"}}>
           {visible.map((item, index) => <button key={item.id} type="button" className="hero-portrait-card vehicle-choice"
             data-hero={item.hero?.id} data-access={item.access} data-fleet-craft={item.access === "trial" ? item.id : undefined}
             data-fleet-reference={item.access === "preview" ? item.id : undefined} data-grid-item data-role={item.hero?.role}
