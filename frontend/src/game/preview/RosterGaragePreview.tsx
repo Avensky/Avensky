@@ -9,6 +9,8 @@ import { getGarageMotion, setGaragePreview, type GarageEntryShot } from "./LiveG
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
 import { garageRoomEditorCamera } from "./garageRoomEditorCamera";
 import { roomWalker, WalkContext, type GarageWalker } from "./garageWalkInput";
+import { GarageDeviceCue } from "../characters/garageDeviceCue";
+import { finishGarageDeviceReturn, useGarageDeviceSession } from "./garageDeviceSession";
 import { useGarageWalk } from "./useGarageWalk";
 import { garageMenuCamera } from "./garageMenuCamera";
 import { boardingCamera, departureCamera, insideDepartureCar } from "./garageBoarding";
@@ -66,6 +68,9 @@ function bindActorInput(shot: ActorShot, actor: NonNullable<ActorShot["actor"]>)
 function RosterActor({ choice, mode, creatorFrame, creatorEmotes, shot, walker }: GarageCharacterSelection & { shot: ActorShot; walker?: GarageWalker }) {
   const pivot = useRef<Group>(null);
   useGarageWalk(pivot, walker);
+  const returning = useGarageDeviceSession(s => Boolean(walker && s.returning === walker.owner));
+  const finishReturn = useCallback(() => { if (walker) finishGarageDeviceReturn(walker.owner); }, [walker]);
+  useLayoutEffect(() => () => { if (returning) finishReturn(); }, [returning, finishReturn]);
   const actorAsset = useMemo(() => ({ rigId: choice.id, available: undefined as boolean | undefined }), [choice.id]);
   const portraitRig = useRef<{ shot: ActorShot; id: string; head: Object3D; waist: Object3D; eyes: boolean } | null>(null);
   const portraitPoints = useMemo(() => ({ position: new Vector3(), waist: new Vector3(), forward: new Vector3() }), []);
@@ -132,8 +137,10 @@ function RosterActor({ choice, mode, creatorFrame, creatorEmotes, shot, walker }
     <AssetBoundary resetKey={choice.id} fallback={<UnavailableRosterActor settled={settled} />}>
       <GarageIdleAnimation.Provider value={mode === "main" ? notifyGarageIdleAnimation : null}>
         <WalkContext.Provider value={walker ?? null}>
+        <GarageDeviceCue.Provider value={returning ? { mode: "stow", onDone: finishReturn } : null}>
         <Suspense fallback={null}><GarageDriver choice={choice} upright rosterPreview creatorEmotes={creatorEmotes}
           onSettled={settled} /></Suspense>
+        </GarageDeviceCue.Provider>
         </WalkContext.Provider>
       </GarageIdleAnimation.Provider>
     </AssetBoundary>

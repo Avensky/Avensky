@@ -53,6 +53,10 @@ pub struct Progression {
     garage_builds: BTreeSet<String>,
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub(crate) garage_suspension: std::collections::BTreeMap<String, BTreeSet<String>>,
+    /// Running gear choices are saved per career and numbered car. The spawn
+    /// path validates each request separately and never grants parts or titles.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) garage_gear: BTreeMap<String, serde_json::Value>,
     pub(crate) garage_revision: u64,
     pub(crate) collection: super::collection::Collection,
     pub owned: BTreeSet<String>,
@@ -91,6 +95,7 @@ impl Default for Progression {
             garage_legacy_access: None,
             garage_builds: Default::default(),
             garage_suspension: Default::default(),
+            garage_gear: Default::default(),
             garage_revision: 0,
             collection: Default::default(),
             owned: BTreeSet::from(["factory".into()]),
@@ -214,6 +219,14 @@ impl Progression {
         }
         vehicles
     }
+    // A fitted Tacoma conversion belongs to the selected base truck's copy.
+    pub(crate) fn running_gear_copy(&self, vehicle: &str) -> u32 {
+        let base = if tacoma_upgrade(vehicle) && self.fitted_builds().get(TACOMA).copied() == Some(vehicle) {
+            TACOMA
+        } else { vehicle };
+        self.collection.active(base)
+    }
+
     pub(super) fn fitted_builds(&self) -> BTreeMap<&str, &str> {
         let mut selected = BTreeMap::new();
         let copy = self.collection.active(TACOMA);

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { textureReport } from "../scripts/fleet-textures.mjs";
 import bays from "../src/vehicles/engine/fleetBays.json" with { type:"json" };
-import fleet from "../scripts/pending-fleet.json" with { type:"json" };
+import { roadCatalog as fleet } from "../src/vehicles/roadCatalog.ts";
 
 
 test("every normalized vehicle has a known inspection layout",async()=>{
@@ -16,6 +16,8 @@ test("every normalized vehicle has a known inspection layout",async()=>{
   assert.equal(bays["review-wrangler-rubicon-4xe-2024"],"I4-hybrid");
   assert.equal(bays["review-corvette-stingray-c8-2019"],"mid-V8");
   assert.equal(bays["review-civic-ek9-spoon"],"transverse-I4");
+  assert.equal(bays["review-miata-mx5-base"],"I4");
+  assert.equal(bays["review-miata-mx5-mx5"],"I4");
   assert.equal(trialEngine("review-unknown"),false);
 });
 

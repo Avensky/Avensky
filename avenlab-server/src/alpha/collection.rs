@@ -150,6 +150,37 @@ mod tests {
     }
 
     #[test]
+    fn regional_work_fleet_purchases_are_separate_base_titles() {
+        let mut p = Progression::default();
+        let trucks = [
+            ("review-f450-platinum", 16_000),
+            ("review-cars3-2021-ram-1500-trx", 28_000),
+            ("review-colorado-z71", 8_000),
+            ("review-silverado-centennial", 16_000),
+            ("review-f150-raptor-crew", 28_000),
+        ];
+        p.cash = trucks.iter().map(|(_, price)| *price).sum();
+        for (id, price) in trucks {
+            assert!(!p.garage_vehicles().contains(id));
+            let mut buy = order(&p, Kind::Buy, 1, price, 0);
+            buy.vehicle = id.into();
+            let mut free = buy.clone();
+            free.avb = 0;
+            assert!(p.garage_order(&free).is_err());
+            assert!(p.garage_order(&buy).unwrap());
+            p = serde_json::from_value(json!(p)).unwrap();
+            assert!(!p.garage_order(&buy).unwrap());
+            assert_eq!(p.collection.counts[id], 1);
+            assert!(p.garage_vehicles().contains(id));
+        }
+        assert_eq!(p.cash, 0);
+        assert_eq!(p.collection.counts.len(), trucks.len());
+        assert!(!p.garage_vehicles().contains("review-w09-trx-recovery"));
+        assert!(!p.garage_vehicles().contains("review-cars3-ford-f-150-raptor"));
+        assert!(!p.garage_vehicles().contains(crate::emergency_vehicle::AMBULANCE_ID));
+    }
+
+    #[test]
     fn copies_survive_saves_and_never_spend_on_retry() {
         let mut p:Progression = serde_json::from_value(json!({
             "cash":56000, "credits":31, "default_hero":"supra",

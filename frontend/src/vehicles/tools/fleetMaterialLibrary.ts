@@ -9,6 +9,7 @@ export const FLEET_MATERIAL_LIBRARY_VERSION = 1;
 export const FLEET_SURFACES = Object.freeze({
   "tire-rubber": Object.freeze({ color: "#1d2023", roughness: .88, metalness: 0 }),
   "rim-alloy": Object.freeze({ color: "#8996a4", roughness: .32, metalness: .78 }),
+  "rim-dark-alloy": Object.freeze({ color: "#353a40", roughness: .30, metalness: .58 }),
   "rim-painted": Object.freeze({ color: "#353a40", roughness: .38, metalness: .48 }),
   "body-gloss": Object.freeze({ color: "#d0d5dc", roughness: .24, metalness: .42 }),
   "body-satin": Object.freeze({ color: "#d0d5dc", roughness: .48, metalness: .25 }),

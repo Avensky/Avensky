@@ -5,6 +5,8 @@ import { prepareLampLenses } from "../src/vehicles/tools/lampLenses.ts";
 import { lensProfiles, SERVICE_BRAKE_LAMP } from "../src/vehicles/tools/roadLensData.ts";
 import { prepareRoadLampSurface } from "../src/vehicles/tools/roadLampSurface.ts";
 import { prepareReviewLampDraw } from "../src/vehicles/tools/reviewLampDraw.ts";
+import { fitSupra98Surfaces } from "../src/vehicles/tools/supra98Surfaces.ts";
+import { isReverseGear, useVehicleConfigStore, TelemetryFields } from "../src/store/session/vehicleConfigStore.ts";
 import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
 import { prepareGaragePointLights } from "../src/game/preview/garagePointLights.ts";
 import { VehicleFlags } from "../src/store/input/protocol/inputMasks.ts";
@@ -130,7 +132,7 @@ test("on a shared window slot, diagnostics hide the front optic without hiding c
   }
 });
 
-test("1998 Supra measures lamp covers independently of cabin glass and flashes the outside edge during braking", () => {
+function supraLampCovers() {
   const root = new Group();
   root.add(part("wigeon_glass", 282, 1446, [-.565, .579, .419, .534, 1.546, 1.788]),
     part("wigeon_glass", 348, 1722, [-.518, .532, .579, .665, -1.697, -1.592]),
@@ -138,6 +140,47 @@ test("1998 Supra measures lamp covers independently of cabin glass and flashes t
     part("frontstpd1j.0", 26, 78, [-.113, .127, .729, .745, -1.653, -1.639]));
   // The innermost part of the real rear cluster sits inside the generic 20 cm boundary.
   root.children[1].geometry.attributes.position.setX(1, -.13617);
+  return root;
+}
+
+test("A80 reverse follows each driver's confirmed gear even when the other lights never change", t => {
+  const config = useVehicleConfigStore.getState();
+  t.after(config.reset);
+  const root = supraLampCovers();
+  const tail = part("Toyota_Supra_Light_2", 3214, 6366);
+  tail.name = "tail_lights0001_2";
+  tail.geometry.setAttribute("uv", new Float32BufferAttribute(new Float32Array(3214 * 2), 2));
+  root.add(tail);
+  const draw = prepareReviewLampDraw("stage-supra-1998", root);
+  const restore = fitSupra98Surfaces(root);
+  t.after(() => { draw.dispose(); restore(); });
+  const shader = { ...ShaderLib.standard, uniforms: {} };
+  tail.material.onBeforeCompile(shader);
+  const { a80Reverse, a80Power } = shader.uniforms;
+  const check = (player, pose, expected) => {
+    draw.update(0, 0, .2, isReverseGear(player, pose));
+    assert.equal(a80Reverse.value, expected);
+    assert.deepEqual(a80Power.value.toArray(), [0,0,0,0]);
+  };
+  const reverse = { gear: -1 };
+  check("driver", reverse, 0);
+  config.receive("driver", { max_speed: 60, hud: { telemetry_mask: TelemetryFields.GEAR } });
+  check("driver", reverse, 1);
+  check("peer", reverse, 0);
+  check("peer", { ...reverse, telemetry_mask: TelemetryFields.GEAR }, 1);
+  for (const telemetry_mask of [0, TelemetryFields.RPM, -1, 2.5])
+    check("driver", { ...reverse, telemetry_mask }, 0);
+  for (const gear of [0, 1, undefined, -2]) {
+    check("driver", reverse, 1);
+    check("driver", { gear }, 0);
+  }
+  check("driver", reverse, 1);
+  config.reset();
+  check("driver", reverse, 0);
+});
+
+test("1998 Supra measures lamp covers independently of cabin glass and flashes the outside edge during braking", () => {
+  const root = supraLampCovers();
   const draw = prepareReviewLampDraw("stage-supra-1998", root);
   assert.ok(draw);
   const { turnEdge, lampState, lensRole } = draw.mesh.geometry.attributes;

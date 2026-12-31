@@ -14,6 +14,7 @@ import { westSection } from "../src/world/palmWestSurface.ts";
 import { palmVistas } from "../src/game/qa/palmVistas.ts";
 import trace from "../src/worldBuilder/roads/palmGridTrace.json" with {type:"json"};
 import { samplePalm } from "../src/world/palmAvenue.ts";
+import { createPalmSignalCycle } from "../src/world/palmSignalCycle.ts";
 import { sectorsNear } from "../src/world/regionalSurface.ts";
 import { onPalmDeck } from "../src/world/palmCrossing.ts";
 import { onPalmRainbow } from "../src/world/palmRainbow.ts";
@@ -183,7 +184,7 @@ test("Shared camera replaces and releases sector meshes without disposing stream
   t.after(()=>{life.abort();tile.dispose();replacement.dispose();material.dispose();});
   for(const g of [tile,replacement]) g.addEventListener("dispose",()=>disposed++);
   const props=()=>({replace(){},summary:()=>"loaded"});
-  const context={Mesh,stationCars:[],palmCrossings:new Set([manifest]),
+  const context={Mesh,createPalmSignalCycle,stationCars:[],palmCrossings:new Set([manifest]),
     createPalmStreetlights:props,createPalmSigns:props,createStationFleet:props,createPalmVegetation:props,
     detailPalmMaterials:()=>()=>released++,
     openRoadViewSurface:async(data,world,revision,signal,replace)=>{
@@ -317,6 +318,10 @@ test("Nestor and Green Bay look west across each turn pocket with both bike lane
 test("The Exit 4 cameras frame the full west-facing ramp, overhead sign and three stop-line lanes",()=>{
   const terminal=frame("coronadoterminal");
   for(const [x,z] of [[7308,15475],[7417,15475],[7379,15440],[7379,15515]])terminal(x,11.6,z);
+  const divider=frame("i5divider");
+  for(const [z,x,y] of exit4.divider)if(z>15235 && z<15260) {
+    for(const d of [-4,0,4])divider(x+d,y+(d===0?1.02:0),z-d);
+  }
   const overview=frame("exit4west"),sign=frame("exit4sign"),turn=frame("exit4");
   for(const face of exit4.road)for(const point of face)overview(...point);
   for(const x of [7170.8,7178])for(const h of [9.8,13.06])sign(x,h,15094.85);

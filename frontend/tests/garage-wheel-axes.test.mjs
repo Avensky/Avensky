@@ -194,10 +194,10 @@ test("1998 Supra showroom and live carriers agree on track and ground with stock
     const live = new Vector3().fromArray(wheel.center);
     seatSupra98Hub(live);
     assert.ok(hub.position.distanceTo(live) < .002);
-    assert.ok(Math.abs(live.y - supra98Ground - car.wheelRadius) < .0001);
+    assert.ok(Math.abs(live.y - supra98Ground - car.wheelRadius / car.modelScale) < .0001);
     const tire = new Box3().setFromObject(hub,true);
     assert.ok(Math.abs(tire.min.y - supra98Ground) < .001);
-    assert.ok(Math.abs(tire.max.y - tire.min.y - 2 * car.wheelRadius) < .001);
+    assert.ok(Math.abs(tire.max.y - tire.min.y - 2 * car.wheelRadius / car.modelScale) < .001);
   }
   restore();
   assert.equal(liner.geometry, original);

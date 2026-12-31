@@ -49,7 +49,7 @@ function stageFixture() {
   return {
     name: 'heroes-vehicle-loading-fixture', enforce: 'pre',
     transform(source, id) {
-      if (id.endsWith('/VehiclePreview.tsx')) {
+      if (id.endsWith('/VehiclePreview.tsx') || id.endsWith('/GarageDeviceActor.tsx')) {
         return source.replace(/from "([^"]+)"/g, (original, path) =>
           path === '@react-three/drei' || unrelated.includes(path.split('/').at(-1)) ? 'from "' + surfaces + '"' : original);
       }
@@ -138,6 +138,47 @@ test('Heroes browses exteriors first and keeps vehicle interactions on the detai
       return visible;
     };
     const garage = () => act(async () => studio.getState().setActiveTab('body'));
+
+    await t.test('the fleet device keeps the room actor through browsing, detail loading and camera changes', async () => {
+      const { roomWalker, bindWalker, setWalkInput } = await load('game/preview/garageWalkInput.ts');
+      const { useVehicleBrowsePreview: browse } = await load('game/preview/vehicleBrowsePreviewStore.ts');
+      const { useGarageDrive: drive } = await load('game/preview/garageDriveStore.ts');
+      const walker = roomWalker('local');
+      Object.assign(walker, { x: 6.8, z: -.35, yaw: Math.PI / 2 });
+      const release = bindWalker(() => {}, walker);
+      release();
+      walker.leaveRoom(false);
+      const roomActor = () => store.getState().scene.getObjectByName('garage-device-actor');
+      await fresh(); await render();
+      const actor = roomActor();
+      assert.ok(actor?.visible);
+      assert.equal(actor.parent, store.getState().scene, 'actor is not on the rotating platform');
+      assert.deepEqual(actor.position.toArray(), [6.8, 0, -.35]);
+      assert.equal(actor.rotation.y, walker.yaw);
+      assert.equal(setWalkInput('stick', 1, 0), false, 'device does not reactivate walking');
+      await act(async () => browse.setState({ inspecting: true, customizing: true }));
+      assert.equal(roomActor(), actor);
+      await garage();
+      assert.equal(roomActor(), actor, 'actor is independent of detail loading');
+      await settle(full);
+      assert.equal(roomActor(), actor);
+      await act(async () => drive.setState({ camera: 'Cockpit' }));
+      assert.equal(roomActor(), actor, 'camera alone does not seat the character');
+      await act(async () => alpha.getState().preview('camaro'));
+      assert.equal(roomActor(), actor);
+      await settle(camaro);
+      assert.equal(roomActor(), actor);
+      await act(async () => {
+        studio.getState().setActiveTab(null);
+        browse.setState({ inspecting: false, customizing: false });
+      });
+      assert.equal(roomActor(), actor);
+      assert.deepEqual(actor.position.toArray(), [walker.x, 0, walker.z]);
+      await render({ wardrobeOpen: true, characterOnly: true });
+      assert.equal(roomActor(), undefined, 'wardrobe owns the only character');
+      await render();
+      assert.deepEqual(roomActor().position.toArray(), [walker.x, 0, walker.z]);
+    });
 
     await t.test('Appearance reuses the roster car and Emotes promotes it without a blank or a later downgrade', async () => {
       await fresh(); await render();
@@ -272,6 +313,7 @@ test('Heroes browses exteriors first and keeps vehicle interactions on the detai
       assert.ok(camera.view.offsetX > 100);
       await act(async () => browse.setState({ customizing: false, inspecting: false }));
       await garage();
+      await settle(full);
       await act(async () => actor.setState({ viewport: { left: 10, top: 40, width: 550, height: 440 } }));
       settleCamera();
       assert.equal(camera.view.offsetX, 217);

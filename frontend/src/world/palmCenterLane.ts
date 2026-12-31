@@ -1,5 +1,5 @@
 import { avenueBrush, roadArrow, samplePalm } from "./palmAvenue.ts";
-import { centerUse, turnsAt, type CenterLane } from "../worldBuilder/roads/centerTurnLane.ts";
+import { centerUse, terminalCrossing, turnsAt, type CenterLane } from "../worldBuilder/roads/centerTurnLane.ts";
 import { streetStandards } from "../worldBuilder/roads/streetSection.ts";
 import type { fitStreetSide } from "../worldBuilder/roads/sideStreetFit.ts";
 
@@ -11,7 +11,7 @@ type Stripe=(g:Brush,layer:number,a:Row,b:Row,left:number,right:number,width:num
 // Split markings at the exact control lines, independently of the spacing
 // of the native grade panels. A painted center lane is never a raised bed.
 export function centerPaint(lane:CenterLane,rows:Row[],fit:Fit,stripe:Stripe) {
-  const stop=lane.end-4.5;
+  const {stop,from,to}=terminalCrossing(lane);
   const pockets=lane.sites.map(site=>({...turnsAt(site),signal:site.signal}));
   const arrows=pockets.flatMap(({west,east,from,to})=>[
     {x:west-(west-from)*.73,d:1},{x:east+(to-east)*.72,d:-1},
@@ -70,12 +70,19 @@ export function centerPaint(lane:CenterLane,rows:Row[],fit:Fit,stripe:Stripe) {
     const w=lane.width,center=d*w;
     stripe(g,3,section(bar),section(bar-d*.42),center,center,3*w,.054);
     const half=section(bar)[3];
-    for(let k=-half+.7;k<half-.3;k+=1.56) {
-      // At Hollister, the north half of the zebra is skewed away
-      // from the ramp. Keep it entirely on the level west approach.
-      const skew=terminal?Math.min(0,(k+w/2)*.38):0;
-      stripe(g,terminal?3:4,section(bar+d*(1+skew)),section(bar+d*(4+skew)),k,k,.78,.057);
+    if(terminal) {
+      // Fit equal white bars and gaps from curb to curb. Both ends sit
+      // beyond the stop line where all longitudinal paint has finished.
+      const a=section(from),b=section(to);
+      const bars=Math.round(2*half/1.12+.5),width=2*half/(2*bars-1);
+      for(let i=0;i<bars;i++) {
+        const offset=-half+(2*i+.5)*width;
+        stripe(g,3,a,b,offset,offset,width,.057);
+      }
+      return;
     }
+    for(let k=-half+.7;k<half-.3;k+=1.56)
+      stripe(g,4,section(bar+d),section(bar+4*d),k,k,.78,.057);
   }
 
   function junction(g:Brush,index:number) {

@@ -23,3 +23,11 @@ export function exitApproach(spec:typeof coronadoExit) {
     return {count,width};
   };
 }
+
+// The terminal has two separate turns. The single-lane upstream section,
+// taper and storage lengths are working estimates for the northbound exit.
+export const coronadoNorthExit={
+  entryLanes:1,laneWidth:3.65,stopSetback:19,solid:32,
+  turns:["left","right"],destinations:["Coronado Ave west","Coronado Ave east"],
+  widen:[{start:154,end:105}],arrows:[64,8],
+};

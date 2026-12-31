@@ -1,3 +1,5 @@
+import { prepareUtilityAlloys } from "./utilityAlloyFinish.ts";
+import { pickupOptics } from "./pickupRoadOptics.ts";
 import { fitStreetGrille } from "./streetGrille.ts";
 import { miataFitId } from "../miataBase.ts";
 import { isGrKit } from "./grSupraLamps.ts";
@@ -20,7 +22,7 @@ import { cleanFortunerMarks } from "./fortunerMarks.ts";
 import { cleanRoadHubMarks } from "./roadHubMarks.ts";
 import { cleanBadge, fleetBadgeRole } from "./fleetBadges.ts";
 import { finishReflection, reflectionRole } from "./fleetReflections.ts";
-import { civicPalomarSurface, fitPalomarExhaust, palomarCover, palomarMirrors } from "./civicPalomar.ts";
+import { civicHardware, civicPalomarSurface, fitPalomarExhaust, palomarCover, palomarMirrors } from "./civicPalomar.ts";
 import { fitStockRoadDetails } from "./stockRoadDetails.ts";
 import { usesMoldedLamps } from "./lampHardware.ts";
 import { model3Optic, model3VisualId } from "./model3Optics.ts";
@@ -157,16 +159,59 @@ function miataOptics(mesh: Mesh) {
     const y = position.getY(index.getX(i));
     if (i >= middle && i < end ? !(y > .92 && y < 1.37) : !(y < -.06 && y > -.22)) return;
   }
-  const copy = source.clone();
-  const order: number[] = Array.from(index.array as ArrayLike<number>);
-  const window = order.splice(middle, end - middle);
-  copy.setIndex(order.concat(window));
+  return separateLampGlass(mesh, glass, middle, end, "Miata pop-up lamp cover", true);
+}
+
+// The front lamp covers and the cabin share Smoke_Glass on both crew
+// exports. Changing the driver's tint must never darken the projectors.
+function crewGlazing(mesh: Mesh) {
+  const source = mesh.geometry, glass = mesh.material;
+  if (mesh.name !== "F150_Smoke_Glass" || !(glass instanceof MeshStandardMaterial) ||
+      glass.name !== "Smoke_Glass" || !glass.userData.cabinWindow || source.groups.length ||
+      source.index?.count !== 11238 || source.attributes.position?.count !== 3087) return;
+  const middle = 468, end = 6318;
+  for (let i = 0; i < source.index.count; i++) {
+    const z = source.attributes.position.getZ(source.index.getX(i));
+    if (i >= middle && i < end ? !(z > 2.46 && z < 2.78) : !(z > -1.05 && z < 1.66)) return;
+  }
+  return separateLampGlass(mesh, glass, middle, end, "Crew lamp cover", false);
+}
+
+// The rear quarter windows, windshields and clear signal/reverse panes
+// are interleaved on the Palomar. Keep the owner's tint off the rear lamps.
+function palomarGlazing(mesh: Mesh) {
+  const source = mesh.geometry, glass = mesh.material, p = source.attributes.position;
+  if (!(glass instanceof MeshStandardMaterial) || glass.name !== "m:MAT_Glass_013" ||
+      !glass.userData.cabinWindow || source.groups.length || p?.count !== 426 ||
+      source.index?.count !== 1452 || source.drawRange.start || source.drawRange.count < 1452) return;
+  const windows: number[] = [], lamps: number[] = [];
+  for (let i = 0; i < source.index.count; i++) {
+    const v = source.index.getX(i), y = p.getY(v);
+    const lamp = i < 138 || (i >= 450 && i < 600) || (i >= 990 && i < 1122);
+    if (lamp ? !(y > -2.06 && y < -1.89) : !(y > -1.69 && y < 1.15)) return;
+    (lamp ? lamps : windows).push(v);
+  }
+  return groupLampGlass(mesh, glass, windows, lamps, "Palomar rear lamp cover", false);
+}
+
+function separateLampGlass(mesh: Mesh, glass: MeshStandardMaterial, middle: number, end: number,
+    name: string, windowInMiddle: boolean) {
+  const order = Array.from(mesh.geometry.index!.array as ArrayLike<number>);
+  const range = order.splice(middle, end - middle);
+  return groupLampGlass(mesh, glass, order, range, name, windowInMiddle);
+}
+
+function groupLampGlass(mesh: Mesh, glass: MeshStandardMaterial, order: number[], range: number[],
+    name: string, windowInMiddle: boolean) {
+  const source = mesh.geometry, copy = source.clone();
+  copy.setIndex(order.concat(range));
   copy.addGroup(0, order.length, 0);
-  copy.addGroup(order.length, window.length, 1);
-  const lens = new MeshStandardMaterial({ name: "Miata pop-up lamp cover" });
+  copy.addGroup(order.length, range.length, 1);
+  const lens = new MeshStandardMaterial({ name });
   clearLamp(lens);
+  lens.userData.opticalCover = true;
   mesh.geometry = copy;
-  mesh.material = [lens, glass];
+  mesh.material = windowInMiddle ? [lens, glass] : [glass, lens];
   return () => {
     if (mesh.geometry === copy) mesh.geometry = source;
     copy.dispose();
@@ -212,6 +257,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
     if (grille) releaseTrim.push(grille);
     if (gate) releaseTrim.push(gate);
   }
+  const pickup = pickupOptics(id);
   const molded = usesMoldedLamps(id);
   const trueno = id === "review-trueno-ae86-1985";
   const shells = trueno ? truenoShells : id === "review-trueno-ae86-pandem-v1" ? pandemShells : undefined;
@@ -219,6 +265,24 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   const saved = new Map<Mesh, Mesh["material"]>();
   for (const root of roots) root.traverse(mesh => {
     if (!(mesh instanceof Mesh) || saved.has(mesh)) return;
+    // Keep the authored optics and their maps. The moving road lamps own
+    // brightness, and the clear covers must not hide the emitting faces.
+    if (pickup && mesh.material instanceof MeshStandardMaterial) {
+      const source = mesh.material;
+      const cover = pickup.covers.test(source.name);
+      const emitter = pickup.emitters.test(source.name);
+      if (cover || emitter) {
+        let variants = owned.get(source);
+        if (!variants) { variants = new Map(); owned.set(source, variants); }
+        const material = variants.get("optics") ?? source.clone();
+        if (cover || source.transparent) material.depthWrite = false;
+        if (emitter && material instanceof MeshStandardMaterial) material.emissiveIntensity = 0;
+        variants.set("optics",material);
+        saved.set(mesh,source);
+        mesh.material = material;
+        return;
+      }
+    }
     const badge = fleetBadgeRole(id, mesh);
     if (badge && mesh.material instanceof MeshStandardMaterial) {
       const source = mesh.material;
@@ -277,14 +341,16 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       const restore = plainGrille(mesh);
       if (restore) releaseTrim.push(restore);
     }
-    if (id === "review-bmw-m3-e46-gtr-2005") {
-      const lens = palomarCover(mesh) ?? palomarMirrors(mesh);
-      if (lens) {
+    if (id === "review-civic-ek9-spoon" || id === "review-bmw-m3-e46-gtr-2005") {
+      const trim = id === "review-civic-ek9-spoon" ? civicHardware(mesh) : palomarCover(mesh) ?? palomarMirrors(mesh);
+      if (trim) {
         saved.set(mesh, mesh.material);
-        mesh.material = lens;
-        releaseTrim.push(() => lens.dispose());
+        mesh.material = trim;
+        releaseTrim.push(() => trim.dispose());
         return;
       }
+    }
+    if (id === "review-bmw-m3-e46-gtr-2005") {
       const restore = fitPalomarExhaust(mesh);
       if (restore) releaseTrim.push(restore);
     }
@@ -463,6 +529,8 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       mesh.material = next;
     }
     const releaseGlazing = id === "review-sierra-2500-hd-double-cab" ? sierraGlazing(mesh) :
+      id === "review-f150-raptor-crew" ? crewGlazing(mesh) :
+      id === "review-bmw-m3-e46-gtr-2005" ? palomarGlazing(mesh) :
       id === "stage-city-bus" ? fitBusGlass(mesh) :
       id === "review-w09-trx-recovery" ? fitTrxWindshield(mesh) :
       id === "review-corvette-stingray-harlows" ? torreyOptics(mesh) :
@@ -498,7 +566,9 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   const identity = roots.map(root => cleanTouringIdentity(id, root));
   const mirrors = roots.map(root => fitVehicleMirrors(root, id));
   const external = roots.map(root => fitAdventureMirrors(id, root));
+  const releaseAlloys = prepareUtilityAlloys(id, ...roots);
   return () => {
+    releaseAlloys?.();
     for (const restore of external) restore?.();
     for (const restore of mirrors) restore?.();
     for (const restore of identity) restore?.();

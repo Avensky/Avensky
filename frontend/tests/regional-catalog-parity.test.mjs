@@ -44,12 +44,12 @@ test("measured catalog fingerprints survive Vite dev and both staging and produc
   }
 });
 
-async function verifySurfaces(t, names, minimumSaved) {
+async function verifySurfaces(t, names, minimumSaved, directory = "../../avenlab-server/src/world") {
   const expected = await Promise.all(names.map(async name =>
-    (await import("../../avenlab-server/src/world/" + name + ".json", { with: { type: "json" } })).default));
+    (await import(directory + "/" + name + ".json", { with: { type: "json" } })).default));
   const entry = "virtual:palm-surface-parity";
   const source = names.map(name =>
-    `import ${name} from "../../avenlab-server/src/world/${name}.json";`).join("\n")
+    `import ${name} from "${directory}/${name}.json";`).join("\n")
     + "\nglobalThis.palmSurfaces = [" + names.join(",") + "];";
   async function bundle(mode) {
     const result = await build({ mode, configFile: false, logLevel: "error",
@@ -67,7 +67,7 @@ async function verifySurfaces(t, names, minimumSaved) {
   runInNewContext(packed, context);
   assert.deepEqual(JSON.parse(JSON.stringify(context.palmSurfaces)), expected);
   const saved = Buffer.byteLength(original) - Buffer.byteLength(packed);
-  t.diagnostic("Staging Palm bundle saved " + saved + " bytes before transport compression");
+  t.diagnostic("Staging surface bundle saved " + saved + " bytes before transport compression");
   assert.ok(saved > minimumSaved);
 }
 
@@ -78,4 +78,45 @@ test("Palm staging surfaces reproduce every native coordinate in a smaller clien
 
 test("Exit 4 road, guides and paint round-trip exactly and save over 200 kB on staging", async t => {
   await verifySurfaces(t, ["palmExit4", "palmExit4Paint"], 200000);
+});
+
+test("Palm horizon surveys keep every elevation and save over 350 kB on staging", async t => {
+  await verifySurfaces(t, ["miniSanDiegoSurvey", "binationalSurvey"], 350000, "../src/worldBuilder/generation");
+});
+
+test("South Bay road sections retain every coordinate in the staging bundle",async t=>{
+  await verifySurfaces(t,["southBayRoadSections"],80000,"../src/worldBuilder/roads");
+});
+
+test("The staging pavement worker keeps the same Exit 4 terrain and contact heights",async t=>{
+  const input="virtual:worker-test";
+  async function worker(pack){
+    const result=await build({mode:"staging",configFile:false,logLevel:"error",
+      plugins:[{name:"worker-entry",resolveId:id=>id===input?"\0"+input:undefined,
+        load:id=>id==="\0"+input?'import W from "/src/world/regionalPavement.worker.ts?worker"; globalThis.worker=W;':undefined}],
+      worker:{plugins:()=>pack?[exactRegionalCatalogs()]:[]},
+      build:{write:false,minify:true,rollupOptions:{input}}});
+    const asset=[result].flat().flatMap(r=>r.output).find(chunk=>chunk.fileName.includes("regionalPavement.worker"));
+    assert.ok(asset);
+    return Buffer.from(asset.source).toString("utf8");
+  }
+  function run(source){
+    let handler,reply;
+    const self={addEventListener:(name,callback)=>{if(name==="message")handler=callback;},
+      postMessage:message=>{reply=message;}};
+    runInNewContext(source,{self,TextDecoder,TextEncoder,atob});
+    const surface=new ArrayBuffer(72);
+    new Uint8Array(surface,0,8).set(new TextEncoder().encode("AVSURF01"));
+    new Uint32Array(surface,8,2).set([3,1]);
+    new Float32Array(surface,16,9).set([7705,22,15506,7705,22,15508,7716,22,15506]);
+    new Uint32Array(surface,52,3).set([0,1,2]);
+    handler({data:{id:1,surface,coastal:true,exit5a:true,crossing:true,west:true,station:true,exit4:true}});
+    assert.ok(reply.parts?.[0].positions[1]<11);
+    return JSON.stringify(reply.parts);
+  }
+  const original=await worker(false),packed=await worker(true);
+  assert.equal(run(packed),run(original));
+  const saved=Buffer.byteLength(original)-Buffer.byteLength(packed);
+  t.diagnostic("Pavement worker savings in bytes "+saved);
+  assert.ok(saved>500000);
 });

@@ -175,9 +175,9 @@ test("confirmed logout retires the original UI over the unchanged room, includin
   } finally { dom.window.close(); }
 });
 
-function entryFixture() {
+function entryFixture(hash = "") {
   const dom = new JSDOM('<body class="garage-entry">' + garageBackdrop() + garageBrandHeader("/__alpha/entry") + credentials +
-    '</body>', { url: base + "/sign-in", runScripts: "outside-only", pretendToBeVisual: true });
+    '</body>', { url: base + "/sign-in" + hash, runScripts: "outside-only", pretendToBeVisual: true });
   const { window } = dom;
   const { document } = window;
   const room = document.querySelector("[data-live-garage]");
@@ -201,6 +201,45 @@ function entryFixture() {
     submit: () => document.querySelector("form").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })),
     tick: () => new Promise(resolve => setImmediate(resolve)) };
 }
+
+for (const preview of ["#palm-benches", "#palm-signals", "#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south", "#palm-16th-saturn", "#palm-early-lefts", "#strand-north"]) test(preview + " survives a failed sign-in and MFA before the game mounts", async () => {
+  const { window, document, answers, requests, mount, submit, tick } = entryFixture(preview);
+  try {
+    const factor = '<main class="garage-entry-body"><section class="garage-entry-card">' +
+      '<form method="post" action="/sign-in"><input type="hidden" name="challenge" value="fixture">' +
+      '<input name="code"></form></section></main>';
+    answers.push([400, "/sign-in", credentials], [200, "/sign-in", factor], [200, "/", protectedPage]);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      submit();
+      await tick();
+      assert.equal(window.location.href, base + "/sign-in" + preview);
+    }
+    let atMount;
+    window.addEventListener("avensky:resume-game", event => {
+      atMount = window.location.href;
+      mount(event);
+    });
+    document.querySelector("[name=code]").value = "123456";
+    submit();
+    await tick();
+    assert.equal(atMount, base + "/?ib-loop-check" + preview);
+    assert.deepEqual(requests, Array(3).fill(["POST", "/sign-in"]));
+    assert.equal(window.sessionStorage.length + window.localStorage.length, 0);
+  } finally { window.close(); }
+});
+
+test("sign-in never treats arbitrary fragments as return addresses", async () => {
+  for (const hash of ["", "#//example.test", "#palm-benches?takeover=1", "#strand-north?takeover=1"]) {
+    const { window, answers, mount, submit, tick } = entryFixture(hash);
+    try {
+      window.addEventListener("avensky:resume-game", mount);
+      answers.push([200, "/", protectedPage]);
+      submit();
+      await tick();
+      assert.equal(window.location.href, base + "/");
+    } finally { window.close(); }
+  }
+});
 
 test("submitted credentials stay hidden until the roster starts its camera shot", async () => {
   const { window, document, canvas, answers, mount, submit, tick } = entryFixture();
@@ -335,15 +374,16 @@ test("a rejected password and the MFA challenge remain real forms; a failed veri
     assert.equal(code.value, "");
     assert.equal(document.querySelector("[name=challenge], #garage-entry-handoff, form"), null);
 
-    window.addEventListener("avensky:resume-game", mount);
-    window.matchMedia = () => ({ matches: true });
-    answers.push([200, "/", protectedPage]);
-    retry.click();
-    await tick();
-    window.dispatchEvent(new window.CustomEvent("avensky:entry-view", { detail: "ready" }));
-    assert.equal(document.querySelector("#garage-entry-handoff"), null, "reduced motion makes the game immediately interactive");
+    const click = new window.MouseEvent("click", { bubbles: true, cancelable: true });
+    assert.equal(retry.hasAttribute("data-document-retry"), true, "retry goes through a fresh document rather than the failed module cache");
+    // Observe at the document after the router; jsdom cannot navigate documents.
+    document.addEventListener("click", event => {
+      assert.equal(event.defaultPrevented, false);
+      event.preventDefault();
+    }, { once: true });
+    retry.dispatchEvent(click);
     assert.equal(document.querySelector("canvas"), canvas);
-    assert.deepEqual(requests, [["POST","/sign-in"],["POST","/sign-in"],["POST","/sign-in"],["GET","/"]]);
+    assert.deepEqual(requests, [["POST","/sign-in"],["POST","/sign-in"],["POST","/sign-in"]]);
   } finally { window.close(); }
 });
 
@@ -389,4 +429,96 @@ test("a stalled avatar and an unavailable renderer both release the roster", asy
       assert.equal(document.querySelector("#garage-entry-handoff"), null);
     } finally { window.close(); }
   }
+});
+
+test("a warm portal waits for matching game CSS before resuming the roster", async () => {
+  const { window, document, answers, mount, submit, tick } = entryFixture();
+  try {
+    let resumes = 0;
+    window.addEventListener("avensky:resume-game", event => { resumes++; mount(event); });
+    answers.push([200, "/", protectedPage + '<link rel="stylesheet" href="/assets/game-new.css">']);
+    submit();
+    await tick();
+    const link = document.querySelector('link[href$="/assets/game-new.css"]');
+    assert.ok(link);
+    assert.equal(resumes, 0, "never paint an unstyled roster before CSS arrives");
+    link.dispatchEvent(new window.Event("load"));
+    await tick();
+    assert.equal(resumes, 1);
+    assert.ok(document.querySelector("#root canvas"));
+  } finally { window.close(); }
+});
+
+test("a missing game stylesheet leaves an explicit fresh-document retry", async () => {
+  const { window, document, answers, mount, submit, tick, requests } = entryFixture();
+  try {
+    let resumes = 0;
+    window.addEventListener("avensky:resume-game", event => { resumes++; mount(event); });
+    answers.push([200, "/", protectedPage + '<link rel="stylesheet" href="/assets/game-new.css">']);
+    submit();
+    await tick();
+    document.querySelector('link[href$="/assets/game-new.css"]').dispatchEvent(new window.Event("error"));
+    await tick();
+    assert.equal(resumes, 0);
+    assert.ok(document.querySelector("a[data-document-retry]"));
+    assert.equal(document.querySelector("#root"), null);
+    assert.deepEqual(requests, [["POST", "/sign-in"]]);
+  } finally { window.close(); }
+});
+
+test("a newer protected release never resumes the previous module", async () => {
+  const { window, document, answers, mount, submit, tick, requests } = entryFixture();
+  try {
+    let resumes = 0;
+    window.addEventListener("avensky:resume-game", event => { resumes++; mount(event); });
+    answers.push([200, "/", protectedPage]);
+    submit();
+    await tick();
+    assert.equal(resumes, 1);
+    window.addEventListener("avensky:leave-game", () => document.querySelector("#root")?.remove());
+    window.fetch = async (url, options) => {
+      requests.push([options.method ?? "GET", new URL(url, base).pathname]);
+      return { ok: true, url: base + "/sign-in", text: async () => garageBrandHeader("/__alpha/entry") + credentials };
+    };
+    await window.avenskyPortalNavigation.showSignIn(false, "Return to sign-in");
+    window.fetch = async (url, options) => {
+      requests.push([options.method ?? "GET", new URL(url, base).pathname]);
+      return { ok: true, url: base + "/", headers: new Headers({ "content-type": "text/html" }),
+        text: async () => protectedPage.replace("/assets/game.js", "/assets/game-next.js") };
+    };
+    submit();
+    await tick();
+    // jsdom does not implement a full-document Location.replace, but the stale
+    // resume and dynamic import must not happen in the original document.
+    assert.equal(resumes, 1);
+    assert.equal(document.querySelector("#root"), null);
+    assert.deepEqual(requests, [["POST", "/sign-in"], ["GET", "/sign-in"], ["POST", "/sign-in"]]);
+  } finally { window.close(); }
+});
+
+test("the fatal recovery surface has intrinsic brand and control sizing without external styles", async () => {
+  const { default: ts } = await import("typescript");
+  const { createRequire } = await import("node:module");
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const source = await readFile(new URL("../src/StagingLoadError.tsx", import.meta.url), "utf8");
+  const compiled = ts.transpileModule(source, { compilerOptions: {
+    jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
+  }}).outputText;
+  const module = { exports: {} };
+  new Function("require", "module", "exports", compiled)(createRequire(import.meta.url), module, module.exports);
+  const html = renderToStaticMarkup(createElement(module.exports.StagingLoadError));
+  const { window } = new JSDOM(html);
+  try {
+    const { document } = window;
+    const main = document.querySelector('main[role="alert"]');
+    assert.ok(main);
+    assert.equal(main.style.position, "fixed");
+    assert.equal(main.style.overflow, "auto");
+    assert.equal(document.querySelector("img").getAttribute("width"), "32");
+    assert.equal(document.querySelector("img").getAttribute("height"), "32");
+    assert.equal(document.querySelector("button").style.minHeight, "48px");
+    assert.equal(document.querySelector("button").textContent, "Retry game");
+    assert.equal(document.querySelector("link[rel=stylesheet]"), null);
+  } finally { window.close(); }
 });

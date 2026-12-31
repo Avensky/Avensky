@@ -1,3 +1,4 @@
+import { bindGearTransport, flushGearSaves } from "./garageGearSync.ts";
 import type { CharacterVoiceId, VoicePace } from "../game/dialogue/characterVoices";
 import { returnToStagingSignIn } from "./stagingAccount";
 import { stagingAccountPortal } from "../game/welcome/config";
@@ -92,6 +93,8 @@ export function requestSocial(
   fields: Record<string, unknown> = {},
   timeoutMs = 12000,
 ): Promise<Record<string, unknown>> {
+  if (["world_join","garage_order","garage_build_claim","character_select","character_create",
+      "character_create_styled","account_logout"].includes(action)) flushGearSaves();
   const socket = connection;
   if (!socket || socket.readyState !== WebSocket.OPEN)
     return Promise.reject(new Error("Connect to the game server first."));
@@ -122,6 +125,9 @@ export function requestSocial(
     }
   });
 }
+bindGearTransport(requestSocial, () => useSocialStore.setState({
+  message: "Running gear is on this device. Reconnect and save again to sync."
+}), error => error instanceof SocialCommandDenied);
 export class SocialCommandDenied extends Error {}
 export function receiveSocialResult(value: Response) {
   if (typeof value.request_id !== "string") return;

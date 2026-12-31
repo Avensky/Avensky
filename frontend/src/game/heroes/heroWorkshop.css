@@ -544,17 +544,6 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
 .look-menu .look-art.parts-art { background-size:202% 202%; }
 .look-menu .look-grid .parts-art { inset:0; }
 .look-menu .look-nav { position:sticky; top:0; z-index:3; background:#0d1119fa; }
-.look-menu[data-editor=kits] .look-palette {
-  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(30%,106px),1fr)); gap:5px;
-}
-.look-menu[data-editor=kits] .look-palette[data-controller-columns="2"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
-.look-menu[data-editor=kits] .look-palette [role=button] {
-  padding:7px 4px; min-height:48px; font:750 1em/1.2 system-ui; background:#ffffff0c;
-  white-space:normal; overflow-wrap:anywhere; border:1px solid #ffffff26; text-transform:none; letter-spacing:normal;
-}
-.look-menu[data-editor=kits] .look-palette [role=button][aria-pressed=true] {
-  color:var(--app-accent); border-color:currentColor; background:color-mix(in srgb,var(--app-accent) 15%,transparent);
-}
 .look-menu .build-entry { display:flex; gap:5px; margin:5px 0; }
 .look-menu .build-entry > :first-child { flex:1; min-width:0; }
 .build-entry :is(input,button) {
@@ -570,15 +559,6 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
 .build-entry span { overflow-wrap:anywhere; }
 .saved-builds small { display:block; font:600 12px/1.25 system-ui; color:#cdd3dd; }
 .saved-builds .panel-color-title { display:flex; align-items:center; justify-content:space-between; gap:4px; margin:4px 0 7px; }
-.family-builds .look-grid button.look-tile {
-  display:flex; flex-direction:column; align-items:flex-start; min-width:0; padding:4px 9px 8px;
-  gap:3px; height:auto; border:0; text-align:left; touch-action:pan-y;
-}
-.family-builds .look-tile :is(.fleet-portrait,.hero-portrait-art) { width:100%; height:72px; display:block; }
-.family-builds .look-tile img { object-fit:contain; width:100%; height:100%; }
-.family-builds .look-tile span { font-size:14px; }
-.family-builds .look-tile small { font:650 11px/1 system-ui; color:var(--app-accent); }
-.family-builds button[aria-pressed=true] { box-shadow:inset 0 -3px var(--app-accent); }
 @media (orientation:portrait) and (min-width:375px) and (max-width:900px) {
   .look-menu > .look-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .look-menu > .look-grid .look-tile { height:clamp(78px,10.5dvh,120px); }
@@ -603,8 +583,6 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
 .look-menu .build-entry [data-preset-parts] { max-width:30%; }
 .look-menu .build-entry [data-save-preset] { max-width:42%; }
 .look-menu .build-entry [data-load-preset] { justify-content:flex-start; }
-.look-menu .look-palette [data-ae86-preset] { flex-direction:column; gap:4px; }
-.look-menu [data-ae86-preset] svg { width:100%; height:clamp(38px,13cqw,58px); pointer-events:none; }
 @media (orientation:portrait) and (max-width:900px) {
   .vehicle-studio-preview-area .vehicle-reference-preview { margin-bottom:48px; }
   .vehicle-studio-preview-area .vehicle-reference-preview figcaption { max-width:100%; font-size:11px; }
@@ -640,7 +618,7 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
   padding:clamp(8px,1vw,16px); background:var(--catalog-face); border:1px solid var(--catalog-line);
   color:var(--app-text); touch-action:pan-y; scrollbar-width:thin;
 }
-.fleet-customizer h3 { margin:0 0 10px; color:var(--app-accent); font:italic 900 clamp(16px,1.6vw,25px)/1.2 system-ui; text-transform:uppercase; }
+.fleet-stock-stats { margin:0 0 12px; font:700 14px/1.4 system-ui; color:var(--app-text); }
 .fleet-customizer :is(summary,.menu-control) {
   min-height:44px; width:100%; cursor:pointer; font:700 14px/1.25 system-ui; text-align:left; padding:13px 8px;
   border-top:1px solid var(--catalog-line);

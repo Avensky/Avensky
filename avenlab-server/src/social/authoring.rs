@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Default)]
 pub struct Staff {
     pub master: String,
+    pub staging_masters: BTreeSet<String>,
     pub characters: BTreeSet<String>,
     pub worlds: BTreeSet<String>,
 }
@@ -17,7 +18,7 @@ pub struct Permissions {
     pub edit_main_world: bool,
 }
 impl Staff {
-    pub fn load() -> Self {
+    pub fn load(private_staging: bool) -> Self {
         let read = |name| std::env::var(name).unwrap_or_default();
         let team = |name| {
             read(name)
@@ -29,6 +30,7 @@ impl Staff {
         };
         Self {
             master: read("AVENSKY_GAME_MASTER_ID").trim().to_owned(),
+            staging_masters: if private_staging { team("AVENSKY_STAGING_GAME_MASTER_IDS") } else { BTreeSet::new() },
             characters: team("AVENSKY_CHARACTER_EDITOR_IDS"),
             worlds: team("AVENSKY_WORLD_EDITOR_IDS"),
         }
@@ -37,7 +39,7 @@ impl Staff {
         if profile.account.is_none() {
             return Permissions::default();
         }
-        let master = profile.id == self.master;
+        let master = profile.id == self.master || self.staging_masters.contains(&profile.id);
         Permissions {
             game_master: master,
             edit_characters: master || self.characters.contains(&profile.id),

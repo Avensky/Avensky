@@ -15,6 +15,9 @@ export type CenterLane={
   sites:TurnSite[];
 };
 export const coronadoLanes={forward:2,backward:2,center:true};
+// Inbound Hollister stop bar measured east from the separator. Parking
+// begins outside the last edge. Paint and signal targets share the dividers.
+export const hollisterNorth={inside:.5,split:3.9,outside:7.3};
 export function coronadoCenter():CenterLane {
   const lane=streetSection({lanes:coronadoLanes,left:"none",right:"none",bikes:true});
   // Matched TIGER/Line nodes. Side entrance offsets, pocket lengths and
@@ -44,10 +47,17 @@ export function centerFactor(lane:CenterLane,s:number) {
   return s>lane.end?0:ease(lane.start,lane.start+lane.taper,s);
 }
 
+// The stop line, white bars and flush curb landings use the same stations.
+export function terminalCrossing(lane:CenterLane) {
+  const stop=lane.end-4.5;
+  return {stop,from:stop+1,to:stop+4};
+}
+
 export function centerUse(lane:CenterLane,s:number) {
   if(s<lane.start || s>lane.end)return "none";
-  if(s>=lane.end-4.5)return "crossing";
-  if(s>=lane.end-4.5-lane.terminalStorage)return "eastbound";
+  const {stop}=terminalCrossing(lane);
+  if(s>=stop)return "crossing";
+  if(s>=stop-lane.terminalStorage)return "eastbound";
   for(const site of lane.sites) {
     const {west,east,from,to}=turnsAt(site);
     if(s<from || s>to)continue;

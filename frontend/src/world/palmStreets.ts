@@ -1,5 +1,9 @@
+import { inSaturnApproach } from "../worldBuilder/roads/saturnApproach.ts";
+import { northExits } from "../worldBuilder/roads/lotExit.ts";
+import { saturnPanel } from "./palmSaturnPaint.ts";
 import { centerPaint } from "./palmCenterLane.ts";
-import { turnsAt, type CenterLane } from "../worldBuilder/roads/centerTurnLane.ts";
+import { avenueLighting } from "./coronadoLighting.ts";
+import type { CenterLane } from "../worldBuilder/roads/centerTurnLane.ts";
 import { signalLayers } from "./bayColors.ts";
 import { approachPlan } from "../worldBuilder/roads/approachPlan.ts";
 import { joinPalmWalks, streetLinks, streetEdgeProfile, streetOpening } from "../worldBuilder/roads/sideStreetFit.ts";
@@ -53,6 +57,10 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
         span(g,2,lo(a),hi(a),hi(b),lo(b));
         span(g,5,edge(a,d,0,-.09),edge(a,d,5,-.38),edge(b,d,5,-.38),edge(b,d,0,-.09));
         if(!full)continue;
+        if(street.queue && inSaturnApproach(street.queue,m)) {
+          if(d<0) saturnPanel(g,a,b,street.queue);
+          continue;
+        }
         if(band && paint && m>=band.start && m<=band.end) {
           if(d<0)paint.panel(g,a,b);
           continue;
@@ -100,6 +108,7 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
   // White cycle stencils on the measured crown. Add double chevrons in
   // shared lanes and keep symbols outside crossings, driveways and flares.
   for(let s=first+31;s<last-14;s+=64) {
+    if(street.queue && inSaturnApproach(street.queue,s+3*street.queue.dir)) continue;
     const row=samplePalm(rows,s);
     add(east?s:row[1],east?row[1]:s,(g,full)=>{
       if(!full)return;
@@ -132,7 +141,7 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
       }
     });
   }
-  function signal(g:Brush,s:number,d:number,sign:string,turn=false) {
+  function signal(g:Brush,s:number,d:number,sign:string) {
     const arm=samplePalm(rows,s),side=d*(east?1:-1),w=arm[3];
     const base=edge(arm,side,.75,-.45);
     g.post(8,...base,.134,7.54);
@@ -140,8 +149,8 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
     box(g,8,at(arm,side*(w+.75)/2,6.77),.17,.16,w+.75);
     const f=fit(arm,side),count=f.extra>.75?2:1;
     const width=((f.separate?f.travel:f.outside)-f.yellow)/count;
-    for(let j=turn?-1:0;j<count;j++) {
-      const u=j<0?0:side*(f.yellow+(j+.5)*width);
+    for(let j=0;j<count;j++) {
+      const u=side*(f.yellow+(j+.5)*width);
       box(g,16,at(arm,u,5.32),.14,1.44,.73);
       const point=(along:number,offset:number,h:number):Point=>{
         const p=at(arm,u+offset,h);
@@ -152,7 +161,7 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
       for(let k=0;k<3;k++) {
         const y=5.6+.44*k;
         const rim=(t:number)=>point(.27,.15*Math.sin(t),y+.15*Math.cos(t));
-        for(let m=0;m<10;m++) g.tri(j<0?(k===2?signalLayers.red:20):k?20:signalLayers.green,point(.27,0,y),rim(m*.62832),rim((m+1)*.62832));
+        for(let m=0;m<10;m++) g.tri(k?20:signalLayers.green,point(.27,0,y),rim(m*.62832),rim((m+1)*.62832));
         g.visor(...point(.27,0,y),east?-d:0,east?0:-d);
       }
     }
@@ -164,20 +173,16 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
   if(band && paint) {
     add(last,rows.at(-1)![1],(g,full)=>{if(full)paint.terminal(g);});
     band.sites.forEach((site,index)=>{
-      const {x,z,north,northHalf,southHalf,name}=site;
+      const {x,z,northHalf,southHalf,name}=site;
       const through={forward:lanes/2,backward:lanes/2};
-      const controls=approachPlan({north:1,south:1},through,site.signal?"signal":"minor-stop",true);
-      const {west,east}=turnsAt(site);
+      const lighting=avenueLighting(rows,through,fit,site);
       add(x,z,(g,full)=>{
         if(!full)return;
         paint.junction(g,index);
-        for(const {axis,side,rule} of controls.arms) {
-          if(axis==="main") {
-            if(rule==="signal")signal(g,side>0?east-1:west+1,-side,name.toUpperCase(),true);
-            continue;
-          }
-          const fromNorth=side<0;
-          const arm=fromNorth?north:x,half=fromNorth?northHalf:southHalf;
+        lighting.draw(g);
+        for(const {axis,side,rule} of lighting.controls.arms) {
+          if(axis==="main")continue;
+          const fromNorth=side<0,half=fromNorth?northHalf:southHalf;
           const radius=samplePalm(rows,x)[3];
           const road=plan.roads.find(r=>r.name===name+(fromNorth?" access":""))!;
           const line=(v:number,t:number):Point=>{
@@ -190,34 +195,20 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
           if(rule==="stop") {
             const post=line(5.4,half+.65);
             stopAssembly(g.sign,post,fromNorth?Math.PI:0,"CORONADO AVE",name.toUpperCase());
-          } else {
-            // Red for the side arms while both through movements show
-            // green. A far-side post clears the staggered entrances.
-            const [, ,y]=samplePalm(rows,x);
-            const base=arm+side*(half+1),far=z-side*(radius+.8);
-            const head=arm+side*half*.52;
-            g.post(8,base,y-.25,far,.13,7.1);
-            g.box(8,(base+head)/2,y+6.62,far,Math.abs(base-head)+.28,.16,.18);
-            g.box(15,head,y+5.26,far,.7,1.42,.24);
-            for(let k=0;k<3;k++) {
-              const h=y+5.53+k*.44,f=far+side*.14;
-              const rim=(i:number)=>[head+.15*Math.cos(i*Math.PI/6),h+.15*Math.sin(i*Math.PI/6),f];
-              for(let i=0;i<12;i++)g.tri(k===2?signalLayers.red:20,[head,h,f],rim(i),rim(i+1));
-              g.visor(head,h,f,0,side);
-            }
-            g.sign({kind:"street",text:"CORONADO AVE",position:[(head+base)/2,y+7.08,far+side*.1],
-              yaw:fromNorth?Math.PI:0,width:3.9,height:.74});
           }
         }
       });
     });
   }
-  for(const [s,half,,,lights] of openings) {
+  for(const [s,half,north,south,lights] of openings) {
     if(!lights) continue;
     const label=!east?"SOUTHLAND":s<4600?"9TH ST":s<5500?"13TH ST":s<6300?"THERMAL AVE":"SATURN BLVD";
+    const lighting=band && north && !south && Math.abs(s+half-band.start)<.01
+      ? avenueLighting(rows,{forward:lanes/2,backward:lanes/2},fit,{x:s,half}) : undefined;
     const row=samplePalm(rows,s);
     add(east?s:row[1],east?row[1]:s,(g,full)=>{
       if(!full)return;
+      lighting?.draw(g);
       for(const d of [-1,1]) {
         if(s-d*(half+6)<first || s-d*(half+6)>last) continue;
         const side=east?d:-d;
@@ -226,7 +217,7 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
         for(let k=.35;k<a[3]-.35;k+=1.07) for(const dir of [-1,1])
           stripe(g,3,a,b,dir*k,dir*k,.46,.052);
         stripe(g,3,line(4.8),line(5.25),side*a[3]/2,side*a[3]/2,a[3]-.55,.049);
-        signal(g,Math.min(last,Math.max(first,s+d*(half+.91))),d,label);
+        if(!lighting)signal(g,Math.min(last,Math.max(first,s+d*(half+.91))),d,label);
       }
     });
   }
@@ -263,6 +254,48 @@ function donaxStop(add:Register) {
   });
 }
 
+// Approach plates and stop bars belong to their own street block. At
+// Palm, paint a right arrow on the inbound lane before the flush apron.
+function northStops(add:Register) {
+  function stop(r:Street,east:boolean,d:number,across:string,along:string,right=false) {
+    const rows=r.rows;
+    const s=(d<0?rows[0]:rows.at(-1)!)[0]-d*(right?1:4);
+    const side=east?d:-d;
+    const [,c,y,w,g]=samplePalm(rows,s);
+    add(east?s:c,east?c:s,(brush,full)=>{
+      if(!full)return;
+      const point=(back:number,lateral:number)=>{
+        const [u,v,h,,fall]=samplePalm(rows,s-d*back);
+        const a=side*lateral;
+        return east?[u,h-Math.abs(a)*fall+.045,v+a]:[v+a,h-Math.abs(a)*fall+.045,u];
+      };
+      brush.quad(3,point(0,.24),point(.38,.24),point(.38,w-.22),point(0,w-.22));
+      const edge=c+side*(w+.67);
+      const post=east?[s,y-w*g,edge]:[edge,y-w*g,s];
+      stopAssembly(brush.sign,post,east?-d*Math.PI/2:d>0?Math.PI:0,across,along);
+      if(right) {
+        const p=(u:number,v:number)=>point(u,w/2+v);
+        brush.quad(3,p(5,-.6),p(5,-.22),p(2.6,-.22),p(2.6,-.6));
+        brush.quad(3,p(2.6,-.6),p(2.6,.45),p(2.21,.45),p(2.21,-.6));
+        brush.tri(3,p(3.23,.42),p(2.4,1.42),p(1.57,.42));
+      }
+    });
+  }
+  for(const {name,x} of northExits) {
+    const arm=plan.roads.find(r=>r.name===name && r.rows.at(-1)![1]===x)!;
+    const street=name.toUpperCase()+(name==="Thermal"?" AVE":" ST");
+    stop(arm,false,1,"PALM AVE",street,true);
+    if(["Alice","Betty","Claire"].includes(name))stop(arm,false,-1,"DORIS ST",street);
+  }
+  for(const [name,left,right] of [["Carol","THERMAL AVE","SATURN BLVD"],
+      ["Calla","FLORENCE ST","13TH ST"],["Cypress","FLORENCE ST","13TH ST"],["Doris","","SATURN BLVD"]]) {
+    const link=plan.links.find(r=>r.name===name)!;
+    const street=name.toUpperCase()+(name==="Carol" || name==="Doris"?" ST":" AVE");
+    if(left)stop(link,true,-1,left,street);
+    stop(link,true,1,right,street);
+  }
+}
+
 export const palmStreetWalks=(links:Street[])=>joinPalmWalks(west,walks,links);
 
 function schedule(trail:boolean,add:Register) {
@@ -292,6 +325,7 @@ function schedule(trail:boolean,add:Register) {
   for(const run of runs) walk(run);
   for(const corner of corners) walk(corner.arc,corner.origin);
   donaxStop(add);
+  northStops(add);
   for(const site of palmStreetSites())
     add(site.x,site.z,(g,full,plants,instances)=>{
       if(full || instances)site.draw(g,plants,instances);

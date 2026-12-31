@@ -63,9 +63,14 @@ export function palmStreetSites() {
   // the other cross streets or restart the boulevard at a different seed.
   for (const road of plan.roads) {
     schedule(road,false);
-    if(road.name==="Saturn" && road.lanes===3) sequence.reset(2197409405);
+    if(road.name==="Saturn")sequence.reset(road.lanes===4?4064627826:2197409405);
+    if(road.name==="13th" && road.rows[0][0]<14600)sequence.reset(1056705570);
   }
   sequence.reset(781088612);
-  for (const link of plan.links) schedule(link,true);
+  for (const link of plan.links) {
+    if(link.name==="Donax")sequence.reset(3618777586);
+    if(link.name==="Imperial Beach / Coronado")sequence.reset(19531);
+    schedule(link,true);
+  }
   return sites;
 }

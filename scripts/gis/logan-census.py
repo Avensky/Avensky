@@ -1,6 +1,7 @@
 """Crop a local Census TIGER/Line edge archive for public road authoring.
 
 Usage: python3 scripts/gis/logan-census.py tl_2025_06073_edges.zip
+Append --strand-north to regenerate frontend/src/worldBuilder/roads/strandNorth.json.
 No network, GIS installation, DBF address fields, or private map required.
 The bounds cover the Logan street grid and the SR-75 bridge approach.
 """
@@ -76,6 +77,31 @@ CHAINS = [
 STRAND = [195749444,195709785,195709786,601660051,601660050,195680175,195345066,195680179,195690205,195659783,195659782,195682288,195682287,195709674,195742330,195682279,195682264,195709647,195709646,195682271,195410124,195682301,195682300,195682295,623527807,652232532,652232533,632902764,195704542]
 
 
+# SR-75 west from 9th, then north on the eastern carriageway. The county
+# edge names change between State Rte 75 and Silver Strand Blvd at the Cays.
+FROM_NINTH = [
+    636005344, 636005347, 636005350, 644937177, 644937178, 636005356,
+    636468050, 636005374, 652232528, 652232529, 636005380, 636468047,
+    640260011, 640260012, 636468037, 656277057, 636468036, 636005456,
+]
+FROM_ORANGE = [
+    636467997, 648942847, 648942848, 636007009, 601660044, 601660045,
+    656284639, 636007395, 636007398, 653206726, 653188211, 636007608,
+    636467985, 636005539, 636005536, 652130930, 652130931, 652130927,
+    195742850, 652130663, 195709664, 195709645, 195709648,
+]
+
+
+def strand_north(records):
+    """Survey guide only. The two TIGER chains overlap without sharing a node."""
+    south, north = trace(records, FROM_NINTH), trace(records, FROM_ORANGE)
+    # Keep the first vertex beyond the overlap on each side. This single
+    # interpolated span south of the Cays does not authorize a routing edge.
+    if not (north[-3][1] < south[-1][1] < north[-2][1] < north[-1][1] < south[-2][1]):
+        raise ValueError("Review the Silver Strand TIGER overlap")
+    return south[:-1] + north[-3::-1]
+
+
 def projected(pt):
     # Same near-origin metre approximation as loganScenery.ts. Use the
     # approved frame as an estimate in the county crop. No address interpolation.
@@ -143,6 +169,10 @@ if __name__ == "__main__":
     path = sys.argv[1]
     if "--index" in sys.argv:
         inventory(path, True)
+    elif "--strand-north" in sys.argv:
+        ids = set(FROM_NINTH + FROM_ORANGE)
+        records = {k:(name,points) for k,name,_,points in streets(path,True) if k in ids}
+        print(json.dumps(strand_north(records), separators=(",", ":")))
     elif "--strand" in sys.argv:
         records = {k:(name,points) for k,name,_,points in streets(path,True) if k in STRAND}
         print(json.dumps(trace(records,STRAND), separators=(",", ":")))

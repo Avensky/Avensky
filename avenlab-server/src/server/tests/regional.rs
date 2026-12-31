@@ -646,6 +646,91 @@ async fn regional_installation_reports_only_the_callers_admitted_runtime() {
     cleanup(s).await;
 }
 
+#[tokio::test]
+async fn coast_trail_home_departures_keep_the_selected_gear_and_the_regional_power_limit() {
+    let mut s = server(3, 8);
+    s.private_staging = true;
+    let entry = {
+        let mut data = s.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        let id = data.regional_entry().unwrap();
+        data.authored.main_world = Some(id);
+        id
+    };
+    let (a, _, _) = client(&s, "Rally coupe").await;
+    let (b, _, _) = client(&s, "Baja coupe").await;
+    for (id, base) in [(&a, "frs"), (&b, "gt86")] {
+        s.handle(id, json!({"action":"hero_loadout_save","hero":"brz","make_default":false,
+            "appearance":{"coast_base":base}})).await.unwrap();
+        s.handle(id, json!({"action":"world_join","world_id":entry,"garage_departure":"trail-test"})).await.unwrap();
+    }
+    let shared = s.runtime(&a).await.unwrap();
+    {
+        let mut room = shared.lock().await;
+        let (physics, mixed) = crate::world::regional_mixed_room::recovery_fixture();
+        room.strand_live = None;
+        room.mixed_live = Some(mixed);
+        room.physics = physics;
+    }
+    let stock = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
+    for (id, base, spring, compression) in [(&a, "frs", -2, -1), (&b, "gt86", 0, 1)] {
+        let request = json!({"type":"spawn_request","map":"binational_practice","vehicle":"brz",
+            "mode":"sandbox","garage_start":"home","garage_departure":"trail-test",
+            "ride":{"height":2,"spring":spring,"compression":compression,"rebound":1,"front":-1,"rear":-1,
+                "tire_setup":{"compound":"all-terrain","front":-2,"rear":-1},
+                "stages":{"turbo":3,"tires":3,"suspension":2},"nitrous_bottle":true,"gearbox":"low"}});
+        s.spawn_request(id, &request).await.unwrap();
+        let (body, pose) = {
+            let mut room = shared.lock().await;
+            let car = room.physics.vehicles.get_mut(id).unwrap();
+            car.powertrain.fuel_liters = 3.;
+            let body = car.body;
+            (body, *room.physics.bodies[body].position())
+        };
+        s.spawn_request(id, &request).await.unwrap();
+        for (path, value) in [
+            ("/ride", json!({})), ("/ride/tire_setup/compound", json!("mud")),
+            ("/ride/compression", json!(0)), ("/ride/stages/tires", json!(0)),
+            ("/ride/stages/suspension", json!(0)), ("/ride/rear", json!(0)),
+        ] {
+            let mut changed = request.clone();
+            *changed.pointer_mut(path).unwrap() = value;
+            assert!(s.spawn_request(id, &changed).await.unwrap_err().contains("Leave Free Drive"), "{path}");
+        }
+        // An ordinary reconnect still resumes the body with no garage request.
+        s.spawn(id, "binational_practice", "brz").await.unwrap();
+        let mut reset = request.clone();
+        reset.as_object_mut().unwrap().remove("garage_departure");
+        reset.as_object_mut().unwrap().remove("ride");
+        assert!(s.spawn_request(id, &reset).await.unwrap_err().contains("Leave Free Drive"));
+        let room = shared.lock().await;
+        let car = &room.physics.vehicles[id];
+        let c = car.config;
+        assert_eq!(car.tires.garage_copy, Some(1));
+        assert!(car.confirm_running_gear(2, &c).is_err());
+        assert_eq!(car.body, body);
+        assert_eq!(*room.physics.bodies[body].position(), pose);
+        assert_eq!(car.powertrain.fuel_liters, 3.);
+        assert_eq!(room.game.entities[id].appearance.coast_base, base);
+        assert!(c.tire_setup.all_terrain(false));
+        assert_eq!((c.tire_setup.tilt(true), c.tire_setup.tilt(false)), (2., 1.));
+        assert!((c.mu_base - stock.mu_base * 1.24).abs() < 1e-5);
+        assert!((c.suspension_damping_ratio - stock.suspension_damping_ratio * 1.16).abs() < 1e-5);
+        assert_eq!(c.damper_scale, [if spring == 0 { 1.1 } else { 0.9 }, 1.1]);
+        assert_eq!(c.resources.nos_seconds, 0.);
+        assert_eq!(c.resources.reduction, stock.resources.reduction);
+        assert_eq!((c.engine_force, c.max_speed, c.resources.model.final_drive),
+            (stock.engine_force, stock.max_speed, stock.resources.model.final_drive));
+    }
+    let mut room = shared.lock().await;
+    for _ in 0..120 { room.tick(0.); }
+    for id in [&a, &b] {
+        assert_trial_contacts_silent(&room.physics, room.physics.vehicles[id].body);
+    }
+    drop(room);
+    cleanup(s).await;
+}
+
 fn point_loma_request() -> Value {
     json!({"type":"spawn_request","map":"binational_practice","vehicle":"brz","mode":"sandbox",
         "garage_departure":"grid-test","staging_grid":"point-loma"})
@@ -782,7 +867,8 @@ async fn regional_work_fleet_rejects_stale_garage_unsupported_models_and_overrid
     s.handle(&driver, json!({"action":"world_join","world_id":entry,"garage_departure":"work-1"})).await.unwrap();
     let request = |id: &str| json!({"type":"social_request","action":"staging_fleet_select","request_id":"social-1",
         "world_id":entry,"vehicle":id,"garage_departure":"work-1","garage_start":"home"});
-    let models = || ["stage-city-bus", "review-tacoma-baja"].into_iter().chain(crate::vehicle_setup::workshop_truck_ids());
+    let models = || ["stage-city-bus", "review-tacoma-baja", "stage-supra-1998", "review-wrx-sti-sti"]
+        .into_iter().chain(crate::vehicle_setup::workshop_truck_ids());
     let denied = "Choose a stock Free Drive vehicle from your signed-in Garage.";
     for id in models() {
         assert_eq!(s.handle(&driver, request(id)).await.unwrap_err(), denied, "{id}");
@@ -808,18 +894,54 @@ async fn regional_work_fleet_rejects_stale_garage_unsupported_models_and_overrid
             ("garage_departure", json!("stale")), ("garage_departure", Value::Null),
             ("position", json!([4, 1, 4])), ("nitrous_bottle", json!(true)),
             ("suspension", json!({})), ("runway_id", json!("regional-runway-san")),
+            ("suspension", json!({"engine_force":1})), ("suspension", json!({"wheel_radius":0.6})),
+            ("suspension", json!({"stages":{"turbo":1}})), ("suspension", json!({"nitrous_bottle":true})),
         ] {
             let mut bad = request(id);
             bad[field] = value;
             assert_eq!(s.handle(&driver, bad).await.unwrap_err(), denied, "{id} {field}");
         }
         if runtime.lock().await.mixed_live.is_none() {
+            let mut fitted = request(id);
+            fitted["suspension"] = json!({"height":2, "spring":-2, "compression":-1, "rebound":0,
+                "front":-1, "rear":-1, "tire_setup":{"compound":"all-terrain","front":0,"rear":0}});
+            assert_eq!(s.handle(&driver, fitted).await.unwrap_err(),
+                "Enter the current Free Drive installation first.", "{id}");
             assert_eq!(s.handle(&driver, request(id)).await.unwrap_err(),
                 "Enter the current Free Drive installation first.", "{id}");
         }
     }
     assert!(runtime.lock().await.physics.vehicles.is_empty());
     assert_eq!(tokio::fs::read(&s.path).await.unwrap(), original);
+
+    // Exercise the retained route on the public fixture without pretending it
+    // is a signed installation eligible to admit a new player vehicle.
+    let model = "review-tacoma-baja";
+    let body = {
+        let mut room = runtime.lock().await;
+        let (mut physics, mixed) = crate::world::regional_mixed_room::recovery_fixture();
+        let config = crate::world::regional_mixed_room::palm_vehicle_config(model).unwrap();
+        let handle = physics.spawn_vehicle_with_config(driver.clone(), model, "red", config).unwrap();
+        let car = physics.vehicles.get_mut(&driver).unwrap();
+        car.tires.garage_copy = Some(1);
+        car.tires.aired_down = true;
+        room.physics = physics;
+        room.strand_live = None;
+        room.mixed_live = Some(mixed);
+        room.attach_spawned_vehicle(&driver, model, handle);
+        handle
+    };
+    assert_eq!(s.handle(&driver, request(model)).await.unwrap()["garage_origin"], "retained");
+    let mut changed = request(model);
+    changed["suspension"] = json!({"tire_setup":{"compound":"mud", "pressure":-1}});
+    assert!(s.handle(&driver, changed).await.unwrap_err().contains("Leave Free Drive"));
+    {
+        let room = runtime.lock().await;
+        let car = &room.physics.vehicles[&driver];
+        assert_eq!(car.body, body);
+        assert!(car.tires.aired_down);
+        assert_eq!(car.config.tire_setup, crate::vehicle_tuning::TireSetup::STOCK);
+    }
     cleanup(s).await;
 }
 

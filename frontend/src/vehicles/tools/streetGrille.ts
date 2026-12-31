@@ -4,9 +4,11 @@ import { BufferGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, typ
 // Follow its curve across the nose with five dark, bevelled horizontal vanes.
 export function fitStreetGrille(id:string,root:Object3D) {
   if(id!=="review-cars3-ford-f-150-raptor")return;
+  // The bed repair changes the shared graphite mesh counts, not the nose.
   const insert=root.getObjectByName("F150_Graphite");
   if(!(insert instanceof Mesh) || insert.parent?.name!=="F150_Single_Cab" ||
-      insert.geometry.index?.count!==196398 || insert.geometry.attributes.position?.count!==67717 ||
+      !((insert.geometry.index?.count===196398 && insert.geometry.attributes.position?.count===67717) ||
+        (insert.geometry.index?.count===195867 && insert.geometry.attributes.position?.count===67722)) ||
       !(insert.material instanceof MeshStandardMaterial) || insert.material.name!=="Graphite" ||
       insert.getObjectByName("Street grille"))return;
   const points:number[]=[],indices:number[]=[];

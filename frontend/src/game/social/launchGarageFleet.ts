@@ -10,6 +10,7 @@ import { useSocialStore, type SocialView } from "../../store/social/socialStore"
 import { roadMetadata, workshopMetadata } from "../../vehicles/stagingTestVehicles";
 import { bajaDetail } from "../../vehicles/tacomaBaja";
 import { drivingModelUrl } from "../../vehicles/drivingModelUrl";
+import { registeredFleetTransfer } from "../../assets/fleetTransfer";
 import workFleet from "../../../../avenlab-server/src/assets/regional-work-fleet.json" with { type: "json" };
 import roadFleet from "../../../../avenlab-server/src/assets/regional-road-fleet.json" with { type: "json" };
 import { useNetworkStore } from "../../store/session/networkStore";
@@ -34,7 +35,7 @@ export function enterStagingFleet(map: string) {
 export function garageTrialWorld(view: SocialView | null | undefined, id?: string) {
   if(id === AMBULANCE_ID) return emsTrialAllowed(view) ? regionalGarageWorld(view) : undefined;
   const baja = id === "review-tacoma-baja";
-  if (baja || isElectraGlide(id) || (id && roadFleet.includes(id)) || (id && workFleet.includes(id) && view?.regional_world_id != null)) {
+  if (baja || isElectraGlide(id) || (id && roadFleet.includes(id)) || (id && (workFleet.includes(id) || id === "stage-supra-1998") && view?.regional_world_id != null)) {
     const main = regionalGarageWorld(view);
     if (!main) return;
     if (baja) {
@@ -46,6 +47,12 @@ export function garageTrialWorld(view: SocialView | null | undefined, id?: strin
       // Keep the garage preview, but never launch a trial using the source as a fallback.
       const civic = roadMetadata.get(id);
       if (!civic || drivingModelUrl(civic) === civic.url) return;
+    }
+    if (id === "review-wrx-sti-sti") {
+      // Both reviewed release pins must exist; a non-decoding browser may
+      // render the original exact GLB, never the retired dirt donor.
+      const wrx = roadMetadata.get(id);
+      if (!wrx || !registeredFleetTransfer(wrx, wrx.url)) return;
     }
     return main;
   }
@@ -93,7 +100,8 @@ export async function launchGarageFleet(id: string, current: () => boolean) {
     }
     const launched = await requestSocial("staging_fleet_select", {
       world_id: world.id, vehicle: id,
-      ...(regional ? { garage_start: "home", garage_departure: admission.ticket } : { ...fleetBottleSelection(id), ...fleetSuspension(id) }),
+      ...(regional ? { garage_start: "home", garage_departure: admission.ticket } : fleetBottleSelection(id)),
+      ...((regional || id === "stage-supra-1998") && fleetSuspension(id)),
     });
     if (!active()) return false;
     if (launched.world_id !== world.id || launched.vehicle !== id)

@@ -85,11 +85,14 @@ test("garage diagnostics use measured mounts and preserve live controls and shar
       const original = garageMounts("ae86", "exhaust");
       assert.equal(original[0][1], exhaustOutlets.ae86[0][1] + lensProfiles.ae86.floor);
       assert.deepEqual(garageMounts("ae86", "headlights"), lensProfiles.ae86.mounts);
-      diagnostics.update("ae86", { lights: "high", signal: "hazards", brake: true, nitrous: true });
+      assert.equal(EMPTY_GARAGE_TEST.reverse, false);
+      diagnostics.update("ae86", { lights: "high", signal: "hazards", brake: true, reverse: true, nitrous: true });
       diagnostics.adjust("ae86", "exhaust", 0, 2, -2.22);
       diagnostics.adjust("ae86", "exhaust", 0, 2, NaN);
       const test = useGarageDiagnostics.getState().tests.ae86;
       assert.equal(test.markers, true);
+      assert.equal(test.reverse, true);
+      assert.equal((useGarageDiagnostics.getState().tests.brz ?? EMPTY_GARAGE_TEST).reverse, false);
       assert.deepEqual(garageMounts("ae86", "exhaust", test), [[original[0][0], original[0][1], -2.22]]);
       assert.deepEqual(garageLampState(test, .25), [2, 1, 2, 2]);
       assert.deepEqual(garageLampState(test, .75), [2, 1, 1, 1]);

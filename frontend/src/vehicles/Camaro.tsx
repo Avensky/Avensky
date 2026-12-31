@@ -1,3 +1,4 @@
+import { prepareRegisteredAlloys } from "./tools/factoryAlloyFinish";
 import { cleanRoadMarks } from "./tools/roadIdentity";
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
@@ -260,6 +261,8 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
       return rig;
     });
   }, [clonesByGroup, scene]);
+
+  useLayoutEffect(() => prepareRegisteredAlloys("camaro", wheelRigs.map(rig => rig.carrier)), [wheelRigs]);
 
   // Rolling and steering must use separate pivots or one transform will
   // overwrite the other.

@@ -1,6 +1,8 @@
 // Rounded game alignment. The V52 road/ground profile supplies the rolling
 // grades. Seat both ends and the 9th Street outlet on the installed room.
 // Street sequence and approaches adapted from SanGIS via San Diego County.
+import { northExits, throatStations } from "./lotExit.ts";
+import { saturnQueue } from "./saturnApproach.ts";
 import { palmSection } from "./streetSection.ts";
 import { avenueGrade, avenueLanes, samplePalm } from "../../world/palmAvenue.ts";
 type Point=number[];
@@ -112,7 +114,10 @@ export function buildPalmWest(first:Point) {
       const lip=sections.filter(p=>Math.abs(p[0]-x)<=half).map(p=>surface(p,p[edge]));
       const distance=Math.abs(end-z);
       const across=(k:number,t:number)=>{
-        const p=lip[k], dx=(p[0]-x)/half, reach=half>6?half-1:half-.65;
+        const p=lip[k], dx=(p[0]-x)/half;
+        // Keep the Palm crosswalk endpoints. Saturn widens beyond the
+        // crossing to carry the six visible lanes instead of pinching to 16 m.
+        const reach=name==="Saturn"?saturnQueue.lipHalf:half>6?half-1:half-.65;
         const outlet=tie ? [4548.34+9.352*dx,3.74-Math.abs(dx)*(dx<0?.32:.11),end] :
           [x+dx*reach,y-.14-.009*distance-.075*Math.abs(dx),end];
         return p.map((v,j)=>v+(outlet[j]-v)*t);
@@ -183,6 +188,16 @@ export function buildPalmWest(first:Point) {
     turn.push(x>=start && z<=s[4]?surface(s,z):[x,h+(b-h)*(z-n)/(e-n),z]);
   }
   const routes={east,west,strand,beach:turn};
-  return JSON.parse(JSON.stringify({junctions,sections,cut,armCuts,deck,soil,beach,routes},
+  // The public walk and the north edge of Palm share every tangent
+  // vertex. Splitting the whole profile would perturb the opposite curb,
+  // turn guides and median. Only subdivide the north triangle.
+  const stations=new Set(sections.map(row=>row[0]));
+  const curb=sections.map(r=>{
+    const [x,y,c,n,,,,fall]=r.map(round);
+    return [x,round(y-(c-n)*fall),n];
+  });
+  const northSplits=northExits.flatMap(throatStations).filter(x=>!stations.has(x))
+    .sort((a,b)=>a-b).map(x=>samplePalm(curb,x));
+  return JSON.parse(JSON.stringify({junctions,sections,northSplits,cut,armCuts,deck,soil,beach,routes},
     (_,v)=>typeof v==="number"?round(v):v));
 }

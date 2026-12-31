@@ -1,3 +1,5 @@
+import { KitCard, KitGrid } from "./KitCard";
+import { RideArt } from "./RunningGearArt";
 import { garageHeight } from "./vehiclePerformance";
 import { useState, useSyncExternalStore } from "react";
 import { fittedSetting, installSuspension, rideFor, saveRide, ridePresets, subscribeRide, type Ride } from "../../net/rideSetup";
@@ -10,6 +12,7 @@ const fields: [keyof Ride, string][] = [
 ];
 
 export function RideControls({ vehicle, speedUnit }: { vehicle: string; speedUnit: "kmh" | "mph" }) {
+  const [temporary, setTemporary] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
   const ride = useSyncExternalStore(subscribeRide, () => rideFor(vehicle));
   const fitted = useSyncExternalStore(subscribeRide, () => fittedSetting(vehicle));
@@ -17,21 +20,26 @@ export function RideControls({ vehicle, speedUnit }: { vehicle: string; speedUni
   const hydraulic = hydraulicPresetFor(vehicle, fitted);
   const height = roadHeightMM(vehicle, fitted, ride);
   return <fieldset className="ride-setup">
-    <legend>Suspension · {vehicle === "stage-supra-1998" ? "Fleet trial" : "Practice"}</legend>
-    <div className="ride-presets" data-controller-row>
-      {Object.entries(ridePresets).map(([title, setup]) => <button type="button" key={title}
-        aria-pressed={fields.every(([k]) => setup[k] === ride[k])}
-        onClick={() => saveRide(vehicle, setup)}>{title}</button>)}
-    </div>
+    <legend>Spring and damper presets</legend>
+    <KitGrid label="Suspension presets">
+      {Object.entries(ridePresets).map(([title, setup]) => {
+        const selected = fields.every(([k]) => setup[k] === ride[k]) && !air && !hydraulic;
+        const badge = title==="Baja" ? "Firm · +20 mm" : title==="Rally" ? "Soft · +20 mm" :
+          title==="Circuit" ? "Firm · −10 mm" : "Factory";
+        return <KitCard key={title} data-ride-preset={title} label={title} badge={badge}
+          picture={<RideArt preset={title}/>} fitted={selected} aria-pressed={selected}
+          onPress={()=>setTemporary(!saveRide(vehicle, setup))}/>;
+      })}
+    </KitGrid>
     <button type="button" data-controller-row className="ride-adjust-toggle" aria-expanded={adjusting}
       onClick={() => setAdjusting(value => !value)}>{adjusting ? "Hide adjustments" : "Fine-tune suspension"}</button>
     {adjusting && fields.map(([field, name]) => {
       const step = ride[field];
       const index = field === "height" && air ? airModes.indexOf(air) : -1;
       const change = (delta: number) => {
-        if (index < 0) return saveRide(vehicle, { ...ride, [field]: step + delta });
+        if (index < 0) return setTemporary(!saveRide(vehicle, { ...ride, [field]: step + delta }));
         const next = airModes[index + delta];
-        if (next) installSuspension(vehicle, next);
+        if (next) setTemporary(!installSuspension(vehicle, next));
       };
       return <div key={field} className="ride-adjust" data-controller-row>
         <span>{name}</span>
@@ -42,7 +50,7 @@ export function RideControls({ vehicle, speedUnit }: { vehicle: string; speedUni
     })}
     {adjusting && air && <small>Ride height cycles through air settings. Changing a rate returns to manual suspension.</small>}
     {adjusting && hydraulic && <small>{suspensionSettings[hydraulic].label} at rest. Manual adjustments replace hydraulics.</small>}
-    <small>Rally softens springs over rough roads. Baja keeps the same lift and adds compression damping for landings.</small>
-    <small>Relative to stock. Applies on your next fresh {vehicle === "stage-supra-1998" ? "fleet" : "practice"} spawn.</small>
+    <small>Changes suspension only. The tire compound stays fitted.</small>
+    {temporary && <small role="status">Saved for this session only.</small>}
   </fieldset>;
 }

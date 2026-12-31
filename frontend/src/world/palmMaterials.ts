@@ -96,7 +96,17 @@ const concrete = `
 // common mineral tint softens the triangular color breaks where fill from
 // the hill meets the lower freeway bank. No extra texture or image requests.
 const soil = `
-  vec2 bank=abs(vPalm.xz-vec2(109.0,24.0))-vec2(240.0,311.0);
+  // One world-space finish across surveyed land, the freeway fill and
+  // the visual relief. Keep broad colour changes in aerial views while
+  // the smaller grains and normal perturbations fade with distance.
+  vec2 bank=abs(vPalm.xz-vec2(415.0,480.0))-vec2(555.0,710.0);
+  float overlap=1.0-smoothstep(0.0,74.0,max(bank.x,bank.y));
+  vec2 groundUV=vPalm.xz*.0026;
+  vec2 loam=texture2D(palmGrain,groundUV).ba-.5;
+  vec3 sand=mix(vec3(.31,.285,.144),vec3(.49,.369,.229),
+    clamp(.54+1.48*loam.x+.76*loam.y,0.,1.));
+  diffuseColor.rgb=mix(diffuseColor.rgb,sand*(1.+.23*weathering+.18*mineral),overlap);
+  palmWeight=max(palmWeight,overlap*(1.0-smoothstep(95.0,220.0,length(vViewPosition))));
   palmWeight*=1.0-smoothstep(0.0,35.0,max(bank.x,bank.y));
   vec2 bed=vPalm.xz+vPalm.y*vec2(.28,-.31);
   vec2 gravel=texture2D(palmGrain,bed*.205).rb-.5;
@@ -139,13 +149,15 @@ function detail(material: MeshStandardMaterial, tile: DataTexture, surface: "asp
       .replace("#include <map_fragment>", `#include <map_fragment>
         // Uniform branch avoids sampling textures while driving elsewhere.
         bool nearPalm=${surface==="soil"
-          ? "all(lessThan(abs(cameraPosition.xz-vec2(7009.0,14624.0)),vec2(500.0,575.0)))"
-          : "all(lessThan(abs(cameraPosition.xz-vec2(5790.0,14320.0)),vec2(1790.0,1430.0)))"};
+          ? "all(lessThan(abs(cameraPosition.xz-vec2(7315.0,15080.0)),vec2(900.0,1060.0)))"
+          : "all(lessThan(abs(cameraPosition.xz-vec2(6050.0,14480.0)),vec2(2050.0,1590.0)))"};
         float palmHeight=0.0, palmRoughness=0.0, palmWeight=0.0;
         if (nearPalm) {
           vec2 ave=abs(vPalm.xz-vec2(-1190.0,265.0))-vec2(1536.0,620.0);
           vec2 freeway=abs(vPalm.xz-vec2(157.0,-450.0))-vec2(186.0,951.0);
           float edgePalm=min(max(ave.x,ave.y),max(freeway.x,freeway.y));
+          vec2 connector=abs(vPalm.xz-vec2(570.0,577.0))-vec2(453.0,474.0);
+          edgePalm=min(edgePalm,max(connector.x,connector.y));
           palmWeight=(1.0-smoothstep(0.0,36.0,edgePalm))
             *(1.0-smoothstep(95.0,220.0,length(vViewPosition)));
           vec2 broad=(mat2(.917,.399,-.399,.917)*vPalm.xz+vPalm.y*vec2(.48,.84))*.048;
@@ -159,6 +171,41 @@ function detail(material: MeshStandardMaterial, tile: DataTexture, surface: "asp
         roughnessFactor=clamp(roughnessFactor+palmWeight*palmRoughness,.04,1.0);
       `)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n"+relief);
+  };
+}
+
+// These two batches also contain unrelated steelwork and dark trim across
+// the region. Keep their original finishes away from the Saturn intersection.
+// Use a single program and the road tile's filtered channels. The oblique
+// projection runs continuously around the shafts and along both curved arms.
+function signalFinish(material: MeshStandardMaterial, tile: DataTexture, mast: boolean) {
+  material.customProgramCacheKey=()=>"palm-signal-finish-v1";
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.palmGrain={value:tile};
+    shader.uniforms.palmGalvanized={value:mast?1:0};
+    shader.vertexShader="varying vec3 vPalm;\n"+shader.vertexShader.replace(
+      "#include <project_vertex>", "#include <project_vertex>\n"+position);
+    shader.fragmentShader=`
+      varying vec3 vPalm;
+      uniform sampler2D palmGrain;
+      uniform float palmGalvanized;
+    `+shader.fragmentShader.replace("#include <metalnessmap_fragment>", `
+      #include <metalnessmap_fragment>
+      if (all(lessThan(abs(cameraPosition.xz-vec2(6506.0,14664.75)),vec2(200.0)))) {
+        vec2 offsetSaturn=abs(vPalm.xz-vec2(-394.0,64.75));
+        float finishWeight=(1.0-smoothstep(34.0,46.0,max(offsetSaturn.x,offsetSaturn.y)))
+          *(1.0-smoothstep(90.0,150.0,length(vViewPosition)));
+        vec2 metalUV=vPalm.xz+vPalm.y*vec2(.73,-.89);
+        vec2 grain=texture2D(palmGrain,metalUV*1.7).bg-.5;
+        // Powder-coated graphite and satin zinc in linear light. Vary the
+        // highlight more than the tint and leave normals smooth at a distance.
+        vec3 finishTint=mix(vec3(.021,.026,.031),vec3(.47,.52,.56),palmGalvanized);
+        float fleck=mix(.05*grain.y,.095*grain.x+.04*grain.y,palmGalvanized);
+        diffuseColor.rgb=mix(diffuseColor.rgb,finishTint*(1.0+fleck),finishWeight);
+        roughnessFactor=mix(roughnessFactor,mix(.65,.44,palmGalvanized)+.08*grain.x,finishWeight);
+        metalnessFactor=mix(metalnessFactor,mix(.035,.32,palmGalvanized),finishWeight);
+      }
+    `);
   };
 }
 
@@ -182,9 +229,12 @@ export function detailPalmMaterials(materials: readonly MeshStandardMaterial[]) 
   pavementDepth(materials);
   const tile=aggregateTile();
   detail(materials[1],tile,"asphalt");
+  detail(materials[0],tile,"soil");
   detail(materials[4],tile,"soil");
   detail(materials[6],tile,"concrete");
   detail(materials[9],tile,"soil");
+  signalFinish(materials[7],tile,true);
+  signalFinish(materials[14],tile,false);
   for(let layer=bajaLayers.dirt;layer<=bajaLayers.sandTrack;layer++) {
     if(materials[layer-1]) detail(materials[layer-1],tile,"trail");
   }

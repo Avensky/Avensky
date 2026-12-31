@@ -30,11 +30,12 @@ import { useRallyEquipment } from "../../vehicles/cosmetics/useRallyEquipment";
 import { useStreetPickup } from "../../vehicles/cosmetics/useStreetPickup";
 import { useTrialPaint } from "../../vehicles/cosmetics/useTrialPaint";
 import { trialDisplayScale } from "./workshopFraming";
+import { stagingModelScale } from "../../vehicles/stagingModelScale";
 import { hasCargoFit } from "../../vehicles/nitrousFits";
 import { useKits } from "../../vehicles/nitrousInventory.ts";
 import { usePatrolBar, steadyPatrolLights } from "../../vehicles/tools/usePatrolBar";
 import { useFrame, useThree } from "@react-three/fiber";
-import { capturePatrolPortrait } from "./patrolPortrait";
+import { capturePatrolPortrait, fleetPortraitReady } from "./patrolPortrait";
 import { patrolId, usePatrolPortrait } from "./patrolPortraitStore";
 import { useWorkPrint } from "../../vehicles/cosmetics/useWorkPrint";
 import { useCabinLayout } from "../heroes/cabinLayout";
@@ -128,12 +129,15 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     if (bounds.isEmpty() || !Number.isFinite(size.lengthSq()) || !size.lengthSq()) throw Error("Invalid model dimensions");
     // A tall mast or a wide wing must clear the pad throughout a turn.
     const diameter = Math.hypot(size.x, size.z);
-    const scale = trialDisplayScale(diameter,size.y);
+    // Reduced illustrations are already built from world dimensions.
+    const modelScale = illustrated ? 1 : stagingModelScale(vehicle.id);
+    const framingScale = trialDisplayScale(diameter * modelScale,size.y * modelScale);
+    const scale = modelScale * framingScale;
     const halfHeight = size.y * scale / 2;
     const showroomBounds = { radius: diameter * scale / 2, halfHeight, centerY: halfHeight };
     const offset = envelope.getCenter(new Vector3()).multiplyScalar(-scale);
     offset.y = -bounds.min.y * scale;
-    return { model, scale, offset, bounds, showroomBounds, archiveSupra, trophy };
+    return { model, scale, framingScale, modelScale, offset, bounds, showroomBounds, archiveSupra, trophy };
   }, [scene, vehicle.id, illustrated]);
   useLayoutEffect(() => {
     if (!painted) return;
@@ -151,14 +155,14 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   useLayoutEffect(()=>{
     cabin.current.value=view==="Exterior" && vehicle.id!=="review-wrangler-adventure-rubicon" ? 1 : 0;
   },[view,vehicle.id]);
-  const hologram = illustrated || storageFor(vehicle)!=="Garage" || display.scale < 1 || needsProjection(vehicle.dimensions);
+  const hologram = illustrated || storageFor(vehicle)!=="Garage" || display.framingScale < 1 || needsProjection(vehicle.dimensions);
   const invalidate = useThree(s => s.invalidate);
   // Keep the measured light overlay separate from the original showroom
   // meshes. Paint, inspection and disposal operate on the source alone.
   const lampMount = useRef<Group>(null);
   useLayoutEffect(() => {
     const mount = lampMount.current;
-    if (illustrated || (!road && !display.archiveSupra && vehicle.id !== patrolId) || !mount) return;
+    if (illustrated || (!road && !pickup && !display.archiveSupra && vehicle.id !== patrolId) || !mount) return;
     const lights = prepareReviewLampDraw(vehicle.id, display.model);
     if (!lights) return;
     lights.update(VehicleFlags.HEADLIGHTS, 0);
@@ -169,12 +173,12 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
       lights.dispose();
       invalidate();
     };
-  }, [display, illustrated, road, vehicle.id, invalidate]);
+  }, [display, illustrated, road, pickup, vehicle.id, invalidate]);
   const suspension = useRef<ReturnType<typeof suspensionRig>>(null);
   useLayoutEffect(() => {
     if (!display.archiveSupra) return;
     const restore = fitWheelWells(display.model, "supra-1998");
-    const rig = suspension.current = suspensionRig(display.model);
+    const rig = suspension.current = suspensionRig(display.model, undefined, display.modelScale);
     const refresh = () => {
       rig?.set(suspensionView(vehicle.id).stance);
       invalidate();
@@ -225,7 +229,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     const shot=views.wheel;
     if(shot){
       const fit = display.trophy ? trophyFit : vehicle;
-      shot.at.set(-fit.frontTrack/2,fit.wheelRadius,fit.frontAxle);
+      shot.at.set(-fit.frontTrack/2,fit.wheelRadius,fit.frontAxle).divideScalar(display.modelScale);
       // The parked pickup keeps its original sockets before the driving
       // rig centers the chassis around the physics origin.
       if (pickup) {
@@ -233,8 +237,8 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
         if (socket?.parent === display.model) shot.at.copy(socket.position);
       }
       shot.eye.copy(shot.at).add(new Vector3(-2,.2,.48));
-      shot.rise=fit.wheelRadius*3.1;
-      shot.span=fit.wheelRadius*4;
+      shot.rise=fit.wheelRadius*3.1/display.modelScale;
+      shot.span=fit.wheelRadius*4/display.modelScale;
     }
     return views;
   },[display,road,pickup,vehicle]);
@@ -245,8 +249,11 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   useStreetPickup(display.model, paintId, portraitKey);
   useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
   useEffect(()=>{
-    if(!inspecting || !painted || illustrated || view!=="Exterior" || (!road && !isElectraGlide(vehicle.id) && vehicle.id!==patrolId &&
-        !truckPreviews.some(truck => truck.id === vehicle.id && truck.url === vehicle.url))) return;
+    // A private add-on can finish after the base truck. Do not cache the
+    // intermediate frame as the player's completed equipment selection.
+    if(!portraitKey || !fleetPortraitReady({id:vehicle.id,inspecting,painted,illustrated,view,
+      existing:!!road || display.archiveSupra || isElectraGlide(vehicle.id) || vehicle.id===patrolId ||
+        truckPreviews.some(truck => truck.id===vehicle.id && truck.url===vehicle.url)})) return;
     const capture=new AbortController();
     // The first read can coincide with a busy render target. Retry once
     // while still inspecting this exact model, never after leaving it.
@@ -333,7 +340,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
       {(road && road.kind!=="Motorcycle" || pickup && view==="Rims") && <pointLight position={lamp} intensity={view==="Engine"?8:view==="Rims"?rimPower:cabinPower(vehicle.id)} distance={2.4} color="#fff5ea"/>}
       <primitive object={display.model} />
       {!illustrated && inspecting && vehicle.id === busId && <BusCabin preview previewStanding={passengerStanding}/>}
-      {!illustrated && (road || display.archiveSupra || vehicle.id === patrolId) && <group ref={lampMount} visible={view === "Exterior"} />}
+      {!illustrated && (road || pickup || display.archiveSupra || vehicle.id === patrolId) && <group ref={lampMount} visible={view === "Exterior"} />}
       <VehicleDragVolume bounds={display.bounds}/>
     </group>
   </group>;

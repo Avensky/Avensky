@@ -27,6 +27,9 @@ test("Walks, islands and paths load on the same admitted block and unload outsid
   assert.ok(shown.get("palm-station").length);
   assert.ok(stream.ready(7411,14661) && stream.ready(7417,14592));
   assert.ok(!stream.ready(7411,14592),"rail bed is not road or platform");
+  stream.update(6392,14640);
+  assert.ok(stream.ready(6392,14641) && stream.ready(6392,14635) && stream.ready(6392,14627));
+  assert.ok(!stream.ready(6400,14635),"outside the north Thermal return");
   stream.update(5560,14666);
   assert.deepEqual(shown.get("palm-station"),[]);
   assert.ok(!stream.ready(7411,14661));
@@ -82,10 +85,11 @@ test("Walks, islands and paths load on the same admitted block and unload outsid
   const exits=()=>[...shown].filter(([k,l])=>k.startsWith("palm-exit4:") && l.length);
   live.update(7380,15458);
   assert.ok(live.ready(7380,15458) && live.ready(7358,15474));
-  assert.ok(!live.ready(7715,15475),"the northbound ramp is still a trace");
+  assert.ok(live.ready(7715,15475) && live.ready(7553,15475),"Outer Road and the bridge stream with the return");
+  assert.ok(!live.ready(7788,15475),"the avenue ends beyond Outer Road");
   assert.ok(exits().length);
   live.update(4546,15462);
-  assert.ok(!live.ready(7380,15458));
+  assert.ok(!live.ready(7380,15458) && !live.ready(7715,15475));
   assert.equal(exits().length,0);
   live.update(7380,15458);
   assert.ok(exits().length);

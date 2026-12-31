@@ -23,23 +23,17 @@ test("Only the verified private garden URLs are requested, and changed bytes can
   }
   const life = new AbortController(), seen = [], added = [];
   t.after(()=>life.abort());
-  let finish;
-  const all = new Promise(resolve=>{finish=resolve;});
   t.mock.method(TextureLoader.prototype,"loadAsync",async()=>new Texture());
   t.mock.method(globalThis,"fetch",async(url,opts)=>{
     seen.push(url);
     assert.equal(opts.signal,life.signal);
-    if (seen.length===catalog.length) finish();
     return new Response(new Uint8Array([0,1]));
   });
   const decode=t.mock.method(GLTFLoader.prototype,"parseAsync",async()=>{throw Error("Invalid model");});
-  loadPlantModels(life.signal,id=>added.push(id));
-  await all;
-  await new Promise(resolve=>setImmediate(resolve));
+  await loadPlantModels(life.signal,id=>added.push(id));
   assert.deepEqual(seen.sort(),catalog.map(r=>"/__staging-assets/garden-test"+r.url).sort());
   assert.equal(decode.mock.callCount(),0);
-  assert.deepEqual(added,["agave"]);
-  assert.ok(!added.some(id=>catalog.some(row=>row.id===id)));
+  assert.deepEqual(added,[]);
 });
 
 test("A checked model keeps its pivot and leaf motion, while a missing mask cannot display the wrong plant", async t=>{
@@ -62,12 +56,8 @@ test("A checked model keeps its pivot and leaf motion, while a missing mask cann
   const life=new AbortController();
   t.after(()=>life.abort());
   const ids=new Map();
-  const done=Promise.withResolvers();
-  loadPlantModels(life.signal,(id,model)=>{
-    ids.set(id,model);
-    if(catalog.every(row=>ids.has(row.id))) done.resolve();
-  });
-  await done.promise;
+  await loadPlantModels(life.signal,(id,model)=>ids.set(id,model));
+  assert.deepEqual([...ids.keys()].sort(),catalog.map(row=>row.id).sort());
   const g=ids.get("helios").parts[0].geometry;
   g.computeBoundingBox();
   assert.ok(Math.abs(g.boundingBox.min.x+.3)<1e-5);
@@ -103,10 +93,8 @@ test("A checked model keeps its pivot and leaf motion, while a missing mask cann
   mask=false;
   const missing=new AbortController(), fallback=[];
   const before=GLTFLoader.prototype.parseAsync.mock.callCount();
-  loadPlantModels(missing.signal,id=>fallback.push(id));
-  for(let i=0;i<60 && GLTFLoader.prototype.parseAsync.mock.callCount()<before+catalog.length;i++)
-    await new Promise(resolve=>setTimeout(resolve,5));
+  await loadPlantModels(missing.signal,id=>fallback.push(id));
   assert.equal(GLTFLoader.prototype.parseAsync.mock.callCount(),before+catalog.length);
-  assert.deepEqual(fallback,["agave"]);
+  assert.deepEqual(fallback,[]);
   missing.abort();
 });

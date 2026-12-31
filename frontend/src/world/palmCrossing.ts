@@ -25,9 +25,13 @@ export function crossingY(x:number, y:number, z:number, road:boolean) {
   if (!road) y=loopCut(x,y,z);
   if (road && y>12 && x>=6935.635 && x<=7002.65 && z>=14672 && z<=14695)
     y+=.45*ease((x-6935.635)/25)*ease((7002.65-x)/42.015);
-  if (x<6958 || x>7155 || z<14500 || z>14900) return y;
+  if (x<6958 || x>7155 || z<14500 || z>14927) return y;
   if (!road) {
-    const cut = ease((x-7029)/14)*ease((z-14559)/16)*ease((7110-x)/12);
+    // Ease the tight bridge cut out to full-width shoulders. Keep the
+    // southbound slip backing clear to its last row, then round the end.
+    const open = ease((z-14676)/32);
+    const cut = ease(1+(x-7043)/(14+18*open))*ease(1+(7098-x)/(12+20*open))
+      *ease((z-14559)/16)*ease((14927-z)/32);
     return y - cut*Math.max(0, y-1.95);
   }
   if (x<=7118 && z<=14694.5 && y>4 && (x>7040 || y>12))
@@ -62,7 +66,7 @@ export function onPalmDeck(x:number, z:number) {
 
 // Bounded, receipt-gated assets shared by the driving camera and map view.
 // The native provider cuts the same top faces into its 10 m cells.
-export function palmCrossing(): Layer[] {
+export function palmCrossing(exit4=false): Layer[] {
   const faces = new Map<number, number[]>();
   const tri = (layer:number,a:P,b:P,c:P) => {
     let list=faces.get(layer);
@@ -132,7 +136,7 @@ export function palmCrossing(): Layer[] {
     layers.push({layer, geometry});
   }
   layers.push(...palmSignals(), ...avenuePaint(), ...palmBridge(14647.5,14671.5),
-    ...palmGarden(), ...palmNorthGarden(), ...palmEmbankment(), ...palmNorth(), ...northBridge(),
+    ...palmGarden(), ...palmNorthGarden(), ...palmEmbankment(), ...palmNorth(), ...northBridge(exit4),
     ...palmLoop(), ...palmCycle());
   return layers;
 }

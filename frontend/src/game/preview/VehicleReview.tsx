@@ -13,6 +13,7 @@ import { GarageRoom } from "./GarageMenuFurnishings";
 
 import { useTrialPortraitKey } from "../../vehicles/cosmetics/useTrialPaint";
 import { usePatrolPortrait } from "./patrolPortraitStore";
+import { AMBULANCE_ID } from "../../vehicles/emergency/emergencyLenses";
 
 // Inspection replaces the catalog. Wait for this finish to be captured
 // before leaving Exterior, then verify the actual card back in the catalog.
@@ -48,7 +49,7 @@ export default function VehicleReview({model}:{model:string}) {
   return <div className="canvas-container"><div className="game-viewport">
     <GarageMenuBackdrop visible/>
     {active && <>
-      {!body && model.startsWith("review-") && <PortraitReady model={model}/>}
+      {!body && (model.startsWith("review-") || model===AMBULANCE_ID) && <PortraitReady model={model}/>}
       <HeroWorkshop reviewHero={id} reviewTrial={body ? undefined : model} reviewBody={body}/>
       <FullCanvas preview paused room={<GarageRoom mode="workshop" />} roomReady={ready}>
         <VehiclePreview previewScreen="heroes" stationary heroLayout awaitingHero onRoomReadyChange={setReady}/>

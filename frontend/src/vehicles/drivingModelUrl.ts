@@ -1,3 +1,4 @@
+import pickupDistance from "../../scripts/staging-pickup-distance.json" with {type:"json"};
 import miataBase from "../../scripts/staging-miata-base.json" with {type:"json"};
 import { bajaDetail } from "./tacomaBaja.ts";
 import packed from "../../scripts/staging-fleet-geometry.json" with { type: "json" };
@@ -5,7 +6,7 @@ import road from "../../scripts/staging-fleet-road.json" with { type: "json" };
 import detail from "../../scripts/staging-fleet-detail.json" with { type: "json" };
 import approved from "../../scripts/staging-fleet-driving.json" with { type: "json" };
 import { assetAvailable, stagingAssetsEnabled } from "../assets/runtimeAssets.ts";
-import { roadMetadata, type StagingTestVehicle } from "./stagingTestVehicles.ts";
+import { roadMetadata, raptorCrewId, stockTrxId, workshopMetadata, type StagingTestVehicle } from "./stagingTestVehicles.ts";
 
 const source = "/models/staging-evaluation/vehicles/normalized/kawasaki-ninja-cyberpunk.glb";
 const driving = "/models/staging-driving/kawasaki-ninja-cyberpunk-2k.glb";
@@ -66,10 +67,32 @@ const reviewed = [
     driveSize: 34903052, driveSha: "acf664e4480af2f11847e6183f7d79018eaea0155afa08eebe6c8e579fcf01f9" },
 ];
 
+const pickupPairs = new Map([
+  [stockTrxId, {
+    slug: "ram-1500-trx",
+    sourceSize: 7450516, sourceSha: "4e192a510fdb50c0160d315cb7e488955ceafa7e0c1b2beac09b99843ce0be8f",
+    driveSize: 3924992, driveSha: "eaba2acafc4a4fa481ca8e41c80bfadbfee28205a2b0645c4786f8249a81d459",
+  }],
+  [raptorCrewId, {
+    slug: "f150-raptor-crew",
+    sourceSize: 16235080, sourceSha: "1147a416863930689009ac2d6d82da1e8ad7812200c1b19f80182e2561e6c553",
+    driveSize: 9230412, driveSha: "ca3adcee1cf90b43746b3c9d91011f70ccf11f5098da4e09a3a919d62ebf71b4",
+  }],
+]);
+
 // The Baja upgrade also serves inspection. Other derivatives are driving only.
 // Admission and local imports keep the registered source and digest.
 export function drivingModelUrl(vehicle: Pick<StagingTestVehicle, "id" | "url">) {
   if (!stagingAssetsEnabled || !assetAvailable(vehicle.url)) return vehicle.url;
+  const pickup = pickupPairs.get(vehicle.id);
+  if (pickup) {
+    const near = workshopMetadata.get(vehicle.id);
+    const far = pickupDistance.find(row => row.id === vehicle.id);
+    return near?.url === vehicle.url && near.url === "/models/staging-detail/trucks/" + pickup.slug + ".glb" &&
+      near.sha256 === pickup.sourceSha && near.size === pickup.sourceSize &&
+      far?.url === "/models/staging-driving/trucks/" + pickup.slug + "-distance.glb" &&
+      far.sha256 === pickup.driveSha && far.size === pickup.driveSize && assetAvailable(far.url) ? far.url : vehicle.url;
+  }
   const baja = bajaDetail(vehicle);
   if (baja) return baja.url;
   if (vehicle.id === "review-kawasaki-ninja-cyberpunk" && vehicle.url === source)
