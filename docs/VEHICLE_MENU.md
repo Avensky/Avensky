@@ -111,7 +111,7 @@ Use **Save preset** to learn a setup on this device for this character and chass
 
 ## Open world
 
-Use the server garage list for players and preserve authorized full-garage access. Check the exact model, character, connection and destination again after saves flush. Place in bay is a display action. Only Drive Out requests entry from this panel. A regional assignment prevents falling back to a separate marina. Leave unsupported vehicles in preview. The stock road pilot list admits only the Miata to the normal regional home departure; it does not grant work jobs, walking, vehicle transport, or custom tuning. Reuse the normal garage departure and fleet admission handlers. Keep direction, camera, tab and Back input inside the active menu.
+Use the server garage list for players and preserve authorized full-garage access. Check the exact model, character, connection and destination again after saves flush. Place in bay is a display action. Only Drive Out requests entry from this panel. A regional assignment prevents falling back to a separate marina. Leave unsupported vehicles in preview. The stock road pilot list admits both the clean stock-style Base and the original Modified Miata to the normal regional home departure, with separate saved IDs. Base requires both released model pins; it does not grant work jobs, walking, vehicle transport, or custom tuning. Reuse the normal garage departure and fleet admission handlers. Keep direction, camera, tab and Back input inside the active menu.
 
 ## Changing this flow
 

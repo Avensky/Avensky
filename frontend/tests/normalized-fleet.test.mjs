@@ -65,7 +65,7 @@ test('an older release without the AE86 parts keeps all 37 normalized sources an
   }
   assert.deepEqual((await review(t,pending)).installedPreviews(),[]);
 });
-test('the current release offers exactly the other 34 normalized sources and retains all 37 source IDs',async t=>{
+test('the current release offers 34 original normalized sources plus the Miata Base',async t=>{
   const {id,assets:paths}=stagingRelease();
   const vite=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false,ws:false},
     optimizeDeps:{noDiscovery:true,include:[]},define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id,paths})}});
@@ -77,8 +77,8 @@ test('the current release offers exactly the other 34 normalized sources and ret
   assert.ok(paths['/textures/vehicles/normalized-portraits.webp']?.size);
   const retired=['review-trueno-ae86-1985','review-trueno-ae86-project-d','review-trueno-ae86-pandem-v1'];
   const active=availableFleet().filter(row=>roadMetadata.has(row.id)).map(row=>row.id);
-  assert.equal(active.length,34);
-  assert.deepEqual(active.sort(),catalog.map(row=>row.id).filter(id=>!retired.includes(id)).sort());
+  assert.equal(active.length,35);
+  assert.deepEqual(active.sort(),[...catalog.map(row=>row.id).filter(id=>!retired.includes(id)), 'review-miata-mx5-base'].sort());
   for(const [index,row] of catalog.entries()){
     assert.equal(roadMetadata.get(row.id).index,index);
     assert.equal(roadMetadata.get(row.id).sha256,row.sha256);
@@ -195,22 +195,38 @@ test("work pickup paint follows the measured shell through restoration and leave
   }
 });
 
-// The new base deliberately stays a preview until its own native admission.
-test('Miata base requires both verified release pins, keeps the old trial identity and shares its family',async t=>{
-  const pins = JSON.parse(await readFile(new URL('../scripts/staging-miata-base.json',import.meta.url),'utf8'));
-  const {assets} = stagingRelease();
+// Both exact release pins are required. The normal regional allowlist owns admission.
+test('Miata Base requires both release pins and keeps the Modified trial identity',async t=>{
+  const pins=JSON.parse(await readFile(new URL('../scripts/staging-miata-base.json',import.meta.url),'utf8'));
+  const {assets}=stagingRelease();
   for(const {url,sha256,size} of pins) assert.deepEqual(assets[url],{sha256,size});
-  const base = pins.find(row=>row.id==='review-miata-mx5-base');
-  const partial = await review(t,collectApprovedPrivateAssets([[base]]));
-  assert.deepEqual(partial.installedPreviews(),[]);
-  const api = await review(t,collectApprovedPrivateAssets([pins]));
-  const rows = api.installedPreviews();
-  assert.equal(rows.length,1);
-  assert.equal(rows[0].id,base.id);
-  assert.equal(rows[0].access,'preview');
-  assert.equal(rows[0].craft.url,base.url);
-  const {fleetFamilyId,buildLabel} = await import('../src/vehicles/fleetFamilies.ts');
-  assert.equal(fleetFamilyId(base.id),fleetFamilyId('review-miata-mx5-mx5'));
-  assert.equal(buildLabel(base.id),'Base');
-  assert.equal(buildLabel('review-miata-mx5-mx5'),'Modified');
+  const base=pins.find(row=>row.id==='review-miata-mx5-base');
+  const modified=catalog.find(row=>row.id==='review-miata-mx5-mx5');
+  for (const rows of [[base],[pins[1]],pins]) {
+    const paths=collectApprovedPrivateAssets([[modified],rows]);
+    const vite=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false,ws:false},
+      optimizeDeps:{noDiscovery:true,include:[]},define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id:'base',paths})}});
+    t.after(()=>vite.close());
+    const {availableGarageFleet}=await vite.ssrLoadModule('/src/game/social/stagingFleet.ts');
+    const {installedPreviews}=await vite.ssrLoadModule('/src/game/heroes/normalizedFleet.ts');
+    const {drivingModelUrl}=await vite.ssrLoadModule('/src/vehicles/drivingModelUrl.ts');
+    const {roadMetadata}=await vite.ssrLoadModule('/src/vehicles/stagingTestVehicles.ts');
+    const {fleetFamilyId,buildLabel}=await vite.ssrLoadModule('/src/vehicles/fleetFamilies.ts');
+    const fleet=availableGarageFleet();
+    assert.ok(fleet.some(row=>row.id===modified.id));
+    assert.equal(fleet.some(row=>row.id===base.id),rows.length===2);
+    assert.ok(!installedPreviews().some(row=>row.id===base.id));
+    assert.equal(roadMetadata.get(base.id).sha256,base.sha256);
+    assert.equal(fleetFamilyId(base.id),fleetFamilyId(modified.id));
+    assert.equal(buildLabel(base.id),'Base');
+    assert.equal(buildLabel(modified.id),'Modified');
+    if(rows.length===2){
+      assert.equal(fleet.find(row=>row.id===base.id).mass,1060);
+      assert.equal(drivingModelUrl(base),pins[1].url);
+      assert.equal(drivingModelUrl({...base,url:modified.url}),modified.url);
+      const prior=roadMetadata.get(base.id);
+      roadMetadata.set(base.id,{...prior,sha256:'0'.repeat(64)});
+      try{assert.equal(drivingModelUrl(base),base.url);}finally{roadMetadata.set(base.id,prior);}
+    }else assert.equal(drivingModelUrl(base),base.url);
+  }
 });
