@@ -43,8 +43,11 @@ node --input-type=module -e "import {buildStrandCorridor} from './frontend/src/w
 The Palm native drive workflow exports this route for the pinned normal room.
 At intervals of at most half a metre, it checks the loaded pages, deck height,
 normal and four wheel positions. All five sections must join exactly before
-one stock BRZ attempts the trip and a two-second stop. A map preview or a
-pavement pass alone cannot verify a continuous drive.
+one stock BRZ attempts the trip and a two-second stop. At Orange, the driver
+brakes below 0.15 m/s and selects Park using the same input as the Palm
+turns. With both brakes released, the vehicle must stay within 5 cm of
+the initial hold position. A map preview or a pavement pass alone cannot
+verify a continuous drive.
 
 The live markings follow measured asphalt. Check the cycle buffer taper at
 7th and bus stop bypass at Rainbow. The bay-side path needs a clear strip
