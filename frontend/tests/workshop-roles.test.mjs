@@ -19,12 +19,12 @@ const ids = (...args) => browse(...args).results.map(v=>v.id);
 
 test("Law shows eligible patrol builds and military vehicles and keeps civilian donors on Road",()=>{
   const patrol = ids("law",{group:"Patrol"});
-  const pickups=["review-tacoma-single-cab","review-cars3-ford-f-150-raptor","review-f450-platinum","review-cars3-2021-ram-1500-trx"];
+  const pickups=["review-tacoma-single-cab","review-cars3-ford-f-150-raptor","review-f450-platinum","review-cars3-2021-ram-1500-trx","review-colorado-z71","review-silverado-centennial","review-f150-raptor-crew"];
   assert.deepEqual(new Set(patrol),new Set(["enforcer","interceptor","stage-nissan-gt-r-black-edition",camry,suv,...pickups]));
   for (const section of ["law","cars","trucks"]) {
     assert.deepEqual(new Set(ids(section,{query:"Border Patrol"})),new Set(pickups));
   }
-  for (const [index,query] of ["Pacific 14","Dune 26","Sierra 45","Mesa 38"].entries()) {
+  for (const [index,query] of ["Pacific 14","Dune 26","Sierra 45","Mesa 38","Canyon 71","Summit 18","Ridge 62"].entries()) {
     assert.deepEqual(ids("law",{query}),[pickups[index]]);
     assert.deepEqual(ids("law",{},null,garageCatalog(directory,[pickups[index]])),[pickups[index]]);
   }
@@ -68,9 +68,9 @@ test("pickup families preserve role, active model, title, search and favorites",
   assert.deepEqual(ids("cars",{query:"Baja No. 27"}),[baja]);
   assert.ok(ids("trucks",{query:"parcel delivery"}).includes(cab));
   const {results,groups}=browse("trucks",{group:"Work pickups"});
-  assert.equal(results.length,5);
+  assert.equal(results.length,8);
   assert.ok(results.some(x=>x.id==="review-cars3-ford-f-150-raptor"));
-  assert.equal(groups.find(g=>g.value==="Work pickups").count,5);
+  assert.equal(groups.find(g=>g.value==="Work pickups").count,8);
 });
 
 test("utility jobs find the registered chassis",()=>{

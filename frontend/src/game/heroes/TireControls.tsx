@@ -17,7 +17,9 @@ type Layer = keyof typeof sections;
 
 // The stock compound already uses A/T on factory trail vehicles.
 const factoryTrail = new Set(["sierra","fortuner","landcruiser","review-tacoma-baja",
-  "review-tacoma-baja-sprint","review-tacoma-single-cab","review-cars3-ford-f-150-raptor","review-strand-rescue-08"]);
+  "review-tacoma-baja-sprint","review-tacoma-single-cab","review-cars3-ford-f-150-raptor","review-strand-rescue-08",
+  "review-f450-platinum","review-cars3-2021-ram-1500-trx",
+  "review-colorado-z71","review-silverado-centennial","review-f150-raptor-crew"]);
 const notes = {
   mud: "Deep lugs for soft ground.",
   road: "Balanced for mixed conditions.",
