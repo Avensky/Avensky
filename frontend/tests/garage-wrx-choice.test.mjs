@@ -102,7 +102,29 @@ test("the Rally and patrol inspector updates the local car and portrait without 
     assert.deepEqual(options(), [fullRally, factoryRally]);
     assert.deepEqual(readRally(key), saved);
     assert.ok(portrait().includes("spoiler"));
+    const { useGarageDiagnostics } = await load("game/preview/garageDiagnosticsStore.ts");
+    const lights = () => useGarageDiagnostics.getState().tests[WRX_STI];
+    const lampLayer = [...document.querySelectorAll("summary")].find(el => el.textContent.trim() === "Lights");
+    const toggle = () => act(async () => {
+      lampLayer.click();
+      await new Promise(resolve => window.setTimeout(resolve, 10));
+    });
+    const beforeLights = portrait();
+    await toggle();
+    assert.equal(lights()?.lights, "low");
+    for (const label of ["Brake lights", "Reverse lights", "Left"]) {
+      await act(async () => [...document.querySelectorAll(".garage-diagnostics button")]
+        .find(el => el.textContent === label).click());
+    }
+    assert.deepEqual([lights().brake, lights().reverse, lights().signal], [true, true, "left"]);
+    assert.equal(portrait(), beforeLights);
+    await toggle();
+    assert.equal(lights(), undefined);
+    assert.deepEqual(readRally(key), saved);
+    await toggle();
+    assert.equal(lights().reverse, false);
     await show("owner");
+    assert.equal(lights(), undefined);
     assert.deepEqual(options(), [saved, factoryRally]);
     window.history.replaceState({}, "", "/");
     await show(null);

@@ -417,7 +417,7 @@ fn bottomed_road_fleet_baja_powers_out_of_a_soft_landing() {
                 b.translation().z,
                 b.linvel().z * MPH
             );
-            assert!(sink > 0.01 && w.vehicles["p"].tires.sink == [0.; 4]);
+            assert!(sink > 0.01 && w.vehicles["p"].tires.sink.iter().all(|&d| d == 0.));
             assert!(b.translation().z > 12. && b.linvel().z * MPH > 12.);
             assert!(w.wheels[&h].iter().all(|w| w.grounded && w.normal_force > 100.));
             assert!((b.translation().y - rest).abs() < 0.035 && b.linvel().y.abs() < 0.1);

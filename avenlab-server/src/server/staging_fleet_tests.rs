@@ -85,7 +85,7 @@ fn marina_accepts_ground_fleet_and_preserves_the_active_body() {
         assert_eq!(launch(&mut room, id), body, "{id}");
         let rig = &room.physics.vehicles["pilot"];
         assert_eq!(rig.config.motion, MotionClass::Ground, "{id}");
-        assert_eq!(room.physics.wheels[&body].len(), 4, "{id}");
+        assert_eq!(room.physics.wheels[&body].len(), rig.config.wheels, "{id}");
     }
     assert!(staging_fleet_config("stage-unknown").is_none());
 }

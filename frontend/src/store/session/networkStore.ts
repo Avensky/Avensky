@@ -67,7 +67,8 @@ export type PhysicsData = {
   // steeringValue: number
 };
 
-export type WheelId = "fl" | "fr" | "rl" | "rr";
+// Additional non-steering axles are numbered from the second pair, e.g. rl2.
+export type WheelId = "fl" | "fr" | "rl" | "rr" | `${"rl" | "rr"}${number}`;
 
 export interface WheelSnapshot {
   id: WheelId;

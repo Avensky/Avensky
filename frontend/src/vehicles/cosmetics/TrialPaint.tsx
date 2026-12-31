@@ -1,3 +1,6 @@
+import { useSocialStore } from "../../store/social/socialStore";
+import { GarageLampSwitches } from "../../game/preview/GarageVehicleDiagnostics";
+import { EMPTY_GARAGE_TEST, useGarageDiagnostics } from "../../game/preview/garageDiagnosticsStore";
 import { VEHICLE_PAINT_PRESETS } from "../../game/heroes/vehiclePaintPresets";
 import { KitCard, KitGrid } from "../../game/heroes/KitCard";
 import { FleetPortrait } from "../../game/heroes/FleetProfile";
@@ -5,7 +8,7 @@ import { stagingTestVehicle } from "../stagingTestVehicles";
 import { KitThumb, TrialPart, TrialProfile } from "./TrialKitArt";
 import { usePatrolChoice } from "./usePatrolChoice";
 import { FamilyPaintChoices, type PaintBuild } from "./FamilyPaintChoices";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { GameButton } from "../../components/GameButton";
 import { useWrxRallyChoice } from "./useWrxRally";
 import { factoryRally, fullRally, rallyParts, WRX_STI } from "./wrxRallyChoice";
@@ -44,8 +47,28 @@ function RallyControls({color}:{color:string}) {
   </details>;
 }
 
+// Preview only. Closing the layer returns to the normal showroom lights.
+function TrialLights({id, color}:{id:string; color:string}) {
+  const test = useGarageDiagnostics(s => s.tests[id]);
+  const update = useGarageDiagnostics(s => s.update);
+  const reset = useGarageDiagnostics(s => s.reset);
+  useEffect(() => () => reset(id), [id, reset]);
+  return <details className="work-print" name="trial-finish" onToggle={event => {
+    if (event.currentTarget.open) update(id, { lights: "low" });
+    else reset(id);
+  }}>
+    <summary data-layer-back={test ? true : undefined} style={{minHeight:44}}>
+      <KitThumb><TrialPart part="lamps" color={color}/></KitThumb>Lights
+    </summary>
+    <div className="garage-diagnostics" data-controller-row data-controller-columns="auto">
+      <GarageLampSwitches test={test ?? EMPTY_GARAGE_TEST} change={patch => update(id, patch)} reverse />
+    </div>
+  </details>;
+}
+
 export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly PaintBuild[]; familyBuilds?:ReactNode}) {
   const patrol=usePatrolChoice(id);
+  const owner = useSocialStore(s => s.view?.profile.id ?? s.profileOwner);
   const editor=useStreetEditor(id);
   const [paintOpen,setPaintOpen]=useState(!pickupPatrol(id));
   const {choice,change:savePaint,key,street}=useChoice(id,true);
@@ -109,6 +132,7 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
       <button type="button" className="menu-control" disabled={!choice.color} onClick={()=>change(factory)}>Restore factory</button>
     </div>
   </details>
+  {(id === WRX_STI || id === "review-wrx-sti-spec-c") && <TrialLights key={JSON.stringify([id, owner, key])} id={id} color={tint}/>}
   {editor && <StreetActions editor={editor}/>}
   </>;
 }
