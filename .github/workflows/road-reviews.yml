@@ -21,6 +21,7 @@ on:
       - 'frontend/vite.config.ts'
       - 'frontend/package*.json'
       - 'frontend/tests/regional-bay*.test.mjs'
+      - 'frontend/tests/regional-strand*.test.mjs'
   push:
     branches: [main]
     paths:
@@ -43,6 +44,7 @@ on:
       - 'frontend/vite.config.ts'
       - 'frontend/package*.json'
       - 'frontend/tests/regional-bay*.test.mjs'
+      - 'frontend/tests/regional-strand*.test.mjs'
   workflow_dispatch:
 
 permissions:
@@ -73,7 +75,7 @@ jobs:
       - run: npm --prefix frontend ci --prefer-offline --no-audit --no-fund
       - name: Verify regional road geometry and lane profiles
         working-directory: frontend
-        run: node --test tests/regional-bay*.test.mjs tests/regional-road-study.test.mjs tests/review-drive.test.mjs tests/stagingLap.test.mjs
+        run: node --test tests/regional-bay*.test.mjs tests/regional-strand*.test.mjs tests/regional-road-study.test.mjs tests/review-drive.test.mjs tests/stagingLap.test.mjs
       - name: Install isolated Chromium tools
         run: |
           npm install --prefix "$RUNNER_TEMP/review" --ignore-scripts --no-save --no-audit --no-fund playwright-core@1.56.1

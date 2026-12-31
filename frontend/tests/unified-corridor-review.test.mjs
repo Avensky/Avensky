@@ -5,7 +5,7 @@ import { JSDOM } from "jsdom";
 import { act, createElement } from "react";
 import { createServer } from "vite";
 
-test("The street review generates each I-5 approach on request and clears stale results", async () => {
+test("The street review generates each I-5 approach and Palm to Orange on demand without stale results", async () => {
   const {window} = new JSDOM('<div id="root"></div>', {url:"http://localhost/", pretendToBeVisual:true});
   const {document, localStorage, HTMLElement, Element, Event, CustomEvent} = window;
   const globals = {window, document, localStorage, HTMLElement, Element, Event, CustomEvent, IS_REACT_ACT_ENVIRONMENT:true};
@@ -15,13 +15,18 @@ test("The street review generates each I-5 approach on request and clears stale 
   let root, vite;
   try {
     const {createRoot}=await import("react-dom/client");
-    let loaded=false;
+    let loaded=false,strandLoaded=false;
     vite=await createServer({root:fileURLToPath(new URL("../",import.meta.url)), configFile:false,
       esbuild:{jsx:"automatic"}, optimizeDeps:{noDiscovery:true}, appType:"custom", logLevel:"error",
       plugins:[{name:"review-test", enforce:"pre", load(id){
         if (id.endsWith(".css")) return "";
+        // Load the real bridge fit through Node so the SSR transform avoids
+        // compiling the entire editor placement catalog for this panel.
+        if (id.endsWith("/roads/registeredStreets.ts"))
+          return 'import {createRequire} from "node:module"; export const {islandBoundDeck}=createRequire(import.meta.url)("./registeredStreets.ts");';
         if (id.endsWith("/roads/coronadoCorridor.ts")) loaded=true;
-      }}], server:{middlewareMode:true,hmr:false,ws:false}});
+        if (id.endsWith("/roads/strandCorridor.ts")) strandLoaded=true;
+      }}], server:{middlewareMode:true,hmr:false,ws:false,watch:null}});
     const load=file=>vite.ssrLoadModule("/src/worldBuilder/"+file);
     const {CorridorReview}=await load("panels/CorridorReview.tsx");
     root=createRoot(document.getElementById("root"));
@@ -56,6 +61,24 @@ test("The street review generates each I-5 approach on request and clears stale 
         tr.cells[0].firstChild.textContent,+tr.cells[1].textContent,+tr.cells[2].textContent
       ]),route.sections.map(s=>[s.name,s.lanes,s.opposing]));
     }
+    await act(async()=>click("9th → Orange"));
+    assert.equal(review.querySelector("svg"),null);
+    assert.equal(strandLoaded,false);
+    let strand;
+    await act(async()=>{
+      click("Generate corridor");
+      const {buildStrandCorridor}=await load("roads/strandCorridor.ts");
+      strand=buildStrandCorridor();
+    });
+    assert.match(review.textContent,/Palm at 9th Street to Orange Avenue/);
+    assert.doesNotMatch(review.textContent,/Drive blocked|I-5 South exit/);
+    assert.ok(review.textContent.includes((strand.lengthM/1000).toFixed(2)+" km"));
+    assert.equal(review.querySelectorAll(".ww-route-overview polyline").length,strand.sections.length);
+    assert.deepEqual([...review.querySelectorAll("svg text")].map(t=>t.textContent),["9th","Orange"]);
+    assert.deepEqual([...review.querySelectorAll("tbody tr")].map(tr=>[...tr.cells].map(c=>c.textContent)),
+      strand.sections.map(s=>[s.name,(s.startM/1000).toFixed(2),(s.lengthM/1000).toFixed(2)]));
+    await act(async()=>click("I-5 North"));
+    assert.equal(review.querySelector("svg"),null);
     assert.equal(JSON.stringify(localStorage),before);
   } finally {
     if(root) await act(async()=>root.unmount());
