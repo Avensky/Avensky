@@ -284,18 +284,19 @@ export function VehiclePreview({
   const emotePose = vehicleFit && (insideCar || fittingToCar || vehicleFit.clearance) ? vehicleFit : parkedDriverFit;
   // The fleet device is a camera/UI handoff, not a character visibility toggle.
   // Only an actual boarding or wardrobe session needs the vehicle-relative rig.
-  const [wardrobeDeviceIntro, setWardrobeDeviceIntro] = useState(workshop && wardrobeOpen && fittingRoom);
+  const [introState, setIntroState] = useState(() => ({
+    active: workshop && wardrobeOpen && fittingRoom, draft: characterDraft,
+  }));
   const wardrobeDeviceEligible = useCharacterPreviewStore(s => !s.insideCar && !s.emote && !s.playbackPaused && s.camera === "Full body");
-  const wardrobeIntro = wardrobeDeviceIntro && wardrobeOpen && fittingRoom && characterOnly && wardrobeDeviceEligible;
-  useLayoutEffect(() => {
-    if (wardrobeDeviceIntro && !wardrobeIntro) setWardrobeDeviceIntro(false);
-  }, [wardrobeDeviceIntro, wardrobeIntro]);
-  const introDraft = useRef(characterDraft);
-  useLayoutEffect(() => {
-    if (introDraft.current && introDraft.current !== characterDraft) setWardrobeDeviceIntro(false);
-    introDraft.current = characterDraft;
-  }, [characterDraft]);
-  const finishWardrobeIntro = useCallback(() => setWardrobeDeviceIntro(false), []);
+  const wardrobeIntro = introState.active && wardrobeOpen && fittingRoom && characterOnly && wardrobeDeviceEligible &&
+    (!introState.draft || introState.draft === characterDraft);
+  // A changed draft or explicit fitting action permanently ends this entry cue.
+  // Reconcile the stored entry state during render so cancellation cannot flash
+  // the old gesture for one commit or schedule a cascading layout-effect render.
+  if (introState.active && (!wardrobeIntro || introState.draft !== characterDraft)) {
+    setIntroState({ active: wardrobeIntro, draft: characterDraft });
+  }
+  const finishWardrobeIntro = useCallback(() => setIntroState(previous => previous.active ? { ...previous, active: false } : previous), []);
   const deviceDriver = workshop && !wardrobeOpen && !stationActive ? garageDriver : null;
   const activeDriver = wardrobeOpen ? driver : deviceDriver ? null : garageDriver;
   const driverPose = vehicleEmotes ? emotePose : garageDriverPose;
