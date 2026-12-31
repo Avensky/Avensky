@@ -53,9 +53,13 @@ fn regional_coronado_avenue_blends_high_ground_to_the_untouched_survey() {
         islands: &mut IslandManager::new(), query: &mut QueryPipeline::new(),
     };
     let [x, y, z] = streets::plan().routes["coronadoApproach"][0];
-    // Independently sampled client vertex heights at the 30 m cell.
-    let bank = 16.491634 + (x-7356.)/9.*(12.169148-16.491634)
-        + (z-15466.)/9.*(16.500883-16.491634);
+    // The client independently checks these three survey vertices in
+    // regional-palm-exit4-terrain. Cast inside that same triangle here.
+    let [[ax, az, a], [bx, bz, b], [cx, cz, c]]: [[f32; 3]; 3] = serde_json::from_str(
+        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/hollister-bank.json")),
+    ).unwrap();
+    assert_eq!([ax, az, bx, bz, cx, cz], [7356., 15496., 7365., 15496., 7356., 15505.]);
+    let bank = a + (x - ax) / (bx - ax) * (b - a) + (z + 30. - az) / (cz - az) * (c - a);
     for (dz, height, tag) in [(0, y, PAVEMENT_TAG), (30, bank, dirt), (80, 18., dirt)] {
         ring.sync_room(&mut scene, &[(492080, 3604350 - dz)].into(), 4).unwrap();
         let ray = Ray::new(point![x, 20., z + dz as f32], -Vector::y());
@@ -266,7 +270,10 @@ fn regional_palm_avenue_wheel_support() {
             w.step(crate::physics::SIMULATION_DT);
             live.after_step(&mut w);
         }
-        assert_eq!(paved_wheels(&w,w.vehicles["operator"].config,*w.bodies[h].position()),4);
+        let rig = w.vehicles["operator"].config;
+        assert_eq!(w.wheels[&h].len(), rig.wheels, "{model} registered mounts");
+        assert_eq!(paved_wheels(&w, rig, *w.bodies[h].position()), rig.wheels,
+            "{model} needs pavement under every physical hub at Palm departure");
         super::super::work_fleet::assert_drive_and_stop(&mut live, &mut w, "operator", model);
         w.despawn_vehicle_for_player("operator");
     }
