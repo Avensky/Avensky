@@ -25,7 +25,7 @@ export function skylinePaint(material: MeshStandardMaterial, factory: boolean) {
     material.clearcoatRoughness = .38;
   }
   const key = material.customProgramCacheKey(), previous = material.onBeforeCompile;
-  material.customProgramCacheKey = () => key + "|skyline-silver-v2";
+  material.customProgramCacheKey = () => key + "|skyline-silver-v3";
   material.onBeforeCompile = function(shader, renderer) {
     previous.call(this, shader, renderer);
     shader.uniforms.avSkylineStock = enabled;
@@ -57,6 +57,14 @@ export function skylinePaint(material: MeshStandardMaterial, factory: boolean) {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.055,.31,.64),
           avSkylineStock * avKeyline * avDeck);
       `).replace("#include <normal_fragment_begin>", `
+        // The raised R34 blade and both end plates share the full shell.
+        // The deck ends below .35 m. The blade starts above .45 m.
+        // Restore graphite after vinyl and before angle-dependent pigment.
+        if (avBody.z < -1.92 && avBody.y > .40) {
+          diffuseColor.rgb = vec3(.021, .025, .032);
+          metalnessFactor = .28;
+          roughnessFactor = .42;
+        }
         #include <normal_fragment_begin>
         float avDoor = smoothstep(.735,.79,avX)
           * smoothstep(-.39,-.29,avBody.y) * (1. - smoothstep(.07,.18,avBody.y))
