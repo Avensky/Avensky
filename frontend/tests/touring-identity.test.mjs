@@ -117,6 +117,9 @@ test("XV70 loses the grille and trunk marks while the plates, grille bars and wh
       g.attributes.position.setXYZ(k, ...point);
     }
   };
+  area(grille,0,2992,11,[1.286,1.546,-.893]);
+  area(grille,2992,5973,15,[1.286,1.546,.893]);
+  area(grille,14845,14850,15,[1.286,1.546,.893]);
   area(grille,11864,14842,7395,[.046529,1.425141,.024413]);
   area(hatch,0,2807,21,[.507133,-.252263,.159729]);
   area(hatch,2807,5798,1643,[.511216,-.166522,-.00644]);
@@ -134,7 +137,7 @@ test("XV70 loses the grille and trunk marks while the plates, grille bars and wh
   area(axle,2822,5644,7,[3.833,1.080,-.875]);
   assert.equal(cleanTouringIdentity("supra",root),undefined);
   const undo = cleanTouringIdentity(id,root);
-  for (const [mesh,faces] of [[grille,2978],[hatch,9215],[front,120],[rear,120],[axle,5644]]) {
+  for (const [mesh,faces] of [[grille,8956],[hatch,9215],[front,120],[rear,120],[axle,5644]]) {
     assert.equal(mesh.geometry.index.count, original[root.children.indexOf(mesh)].index.count - 3*faces);
     if (mesh === hatch) {
       assert.deepEqual(mesh.geometry.index.array.slice(0,1208*3),original[1].index.array.slice(5798*3,7006*3));
@@ -149,7 +152,42 @@ test("XV70 loses the grille and trunk marks while the plates, grille bars and wh
     assert.equal(m.visible,true);
   });
   // Unknown exports with a shared island must retain the source grille.
-  grille.geometry.index.setX(0,7395);
+  grille.geometry.index.setX(6800*3,7395);
   assert.equal(cleanTouringIdentity(id,grille),undefined);
   assert.equal(grille.geometry,original[0]);
+});
+
+test("XV70 paint repair levels the oval on an owned lid and preserves the plate edge and fender shape", () => {
+  const lid=draw("Mesh085_4","EX_CarPaint",9196,40173);
+  const sides=draw("TOYOTO_CAMRY_EX_CARPAINT_BODY_MESH","EX_CarPaint",44445,223512);
+  const originals=[lid,sides].map(mesh=>{
+    const g=mesh.geometry, count=g.attributes.position.count;
+    g.setAttribute("normal",new BufferAttribute(new Float32Array(count*3),3));
+    g.setAttribute("uv",new BufferAttribute(new Float32Array(count*2),2));
+    g.attributes.position.setXYZ(0,.5046,-.179,0);
+    g.attributes.position.setXYZ(1,.5,-.253,0);
+    g.attributes.normal.setXYZ(0,1,0,0);
+    g.attributes.normal.setXYZ(1,1,0,0);
+    mesh.material.map=new Texture();
+    return [mesh.geometry,mesh.material];
+  });
+  const root=new Group().add(lid,sides);
+  const undo=cleanTouringIdentity("review-camry-xv70-hybrid",root);
+  assert.notEqual(lid.geometry,originals[0][0]);
+  assert.equal(sides.geometry,originals[1][0]);
+  assert.ok(Math.abs(lid.geometry.attributes.position.getX(0)-.49522)<.0001);
+  assert.equal(lid.geometry.attributes.position.getX(1),.5);
+  assert.ok(originals[0][0].attributes.position.getX(0)>.504);
+  for (const mesh of [lid,sides]) {
+    const shader={vertexShader:"#include <begin_vertex>",fragmentShader:"#include <map_fragment>"};
+    mesh.material.onBeforeCompile(shader);
+    assert.match(shader.vertexShader,/xvPanelMM = position/);
+    assert.match(shader.fragmentShader,/texture2D\(map,cleanUV\)/);
+    assert.match(shader.fragmentShader,/#include <map_fragment>/);
+  }
+  undo();
+  root.children.forEach((mesh,i)=>{
+    assert.equal(mesh.material,originals[i][1]);
+    assert.equal(mesh.geometry,originals[i][0]);
+  });
 });

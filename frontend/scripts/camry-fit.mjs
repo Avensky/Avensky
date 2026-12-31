@@ -32,19 +32,28 @@ export function inspectCs(id,scene) {
   if (id !== "review-camry-xv70-hybrid" && id !== "camry-drive") return;
   // The hatch has 2807 script, 2992 emblem and 3416 hybrid triangles.
   const expected = {
-    Mesh069_2:2978, Mesh069_8:120, Mesh085_8:120, Mesh085_7:9215, Mesh003_6:5644,
+    Mesh069_2:8956, Mesh069_8:120, Mesh069_9:552, Mesh069_11:264, Mesh085_8:120, Mesh085_7:9215, Mesh003_6:5644,
     polySurface27:2812, polySurface59:2798, Mesh085_9:270,
-    Mesh085_1:0, Mesh085_2:0, Mesh085_3:0, Mesh085_4:0, Mesh069_3:0,
+    TOYOTO_CAMRY_EX_CARPAINT_BODY_MESH:0, Mesh085_1:0, Mesh085_2:0, Mesh085_3:0, Mesh085_4:0, Mesh069_3:0,
   };
   const saved = Object.keys(expected).map(name => {
     const mesh = scene.getObjectByName(name);
     if (!mesh?.geometry?.index) throw Error("Missing Camry trim " + name);
-    return {mesh, before:mesh.geometry, visible:mesh.visible};
+    return {mesh, before:mesh.geometry, original:mesh.material, visible:mesh.visible};
   });
   const undo = cleanTouringIdentity("review-camry-xv70-hybrid",scene);
   const dropped = {};
   try {
     for (const {mesh,before} of saved) {
+      if (before.attributes.position.count === 9196 || before.attributes.position.count === 44445) {
+        if (!mesh.material.userData.camryPlainPaint) throw Error("Camry baked emblem " + mesh.name);
+        if (mesh.name === "Mesh085_4") {
+          let leveled=0;
+          for (let i=0;i<9196;i++)
+            if (Math.abs(before.attributes.position.getX(i)-mesh.geometry.attributes.position.getX(i))>.0005) leveled++;
+          if (leveled<100 || leveled>350) throw Error("Camry lid crown " + leveled);
+        }
+      }
       const now = mesh.visible ? mesh.geometry.index.count : 0;
       dropped[mesh.name] = (before.index.count - now)/3;
       if ((mesh.name === "Mesh003_6" || mesh.name === "Mesh085_7") && dropped[mesh.name] !== expected[mesh.name])
@@ -54,8 +63,8 @@ export function inspectCs(id,scene) {
   } finally {
     undo?.();
   }
-  for (const {mesh,before,visible} of saved) {
-    if (mesh.geometry !== before || mesh.visible !== visible) throw Error("Camry cleanup drift " + mesh.name);
+  for (const {mesh,before,visible,original} of saved) {
+    if (mesh.geometry !== before || mesh.material !== original || mesh.visible !== visible) throw Error("Camry cleanup drift " + mesh.name);
     const n = dropped[mesh.name];
     if (n !== expected[mesh.name])
       throw Error("Camry trim fit " + mesh.name);

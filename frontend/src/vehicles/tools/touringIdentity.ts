@@ -200,10 +200,95 @@ function stripInside(mesh: Mesh, first: number, end: number, inside: (x: number,
   return removeRanges(mesh, ranges);
 }
 
+// The XV70 lid has a raised boss under the removable oval. Reconstruct the
+// crown from the two clean longitudinal sections 93 mm either side of centre.
+// Each station is height, depth and depth slope, in the exported local frame.
+const lidProfile = [
+  [-236,501.5,-.134],[-221,499,-.166],[-207,496.6,-.164],[-192,494.3,-.143],
+  [-179,492.8,-.075],[-165,492.2,.019],[-150,493.3,.137],[-132,496.7,.213],[-116,500.5,.192],
+] as const;
+
+function levelCamryLid(base: BufferGeometry) {
+  const copy = base.clone(), {position:p,normal:n} = copy.attributes;
+  for (let i=0; i<p.count; i++) {
+    const y=p.getY(i)*1000, z=p.getZ(i)*1000;
+    if (p.getX(i)<.485 || y<=-236 || y>=-116 || Math.abs(z)>=93 || n.getX(i)<.7) continue;
+    const j=lidProfile.findIndex(([at])=>at>=y);
+    const [a,l,m]=lidProfile[j-1], [b,r,h]=lidProfile[j];
+    // Cubic Hermite interpolation joins the paint tangents at each station.
+    const span=b-a, t=(y-a)/span, delta=(r-l)/span;
+    const u=3*delta-2*m-h, v=m+h-2*delta;
+    const depth=l+span*t*(m+t*(u+t*v))+.00028*(93*93-z*z);
+    const dy=m+t*(2*u+3*t*v), dz=.00056*z;
+    const w=Math.min(1,(93-Math.abs(z))/10,(y+236)/5,(-116-y)/5);
+    p.setX(i,(1-w)*p.getX(i)+w*depth/1000);
+    const x=n.getX(i)*(1-w)+w, ny=n.getY(i)*(1-w)-w*dy, nz=n.getZ(i)*(1-w)+w*dz;
+    const len=Math.hypot(x,ny,nz);
+    n.setXYZ(i,x/len,ny/len,nz/len);
+  }
+  return copy;
+}
+
+// The factory atlas includes shadows of the removed emblems. Sample the
+// clean paint next to each badge on the same UV island. Fade back to the
+// unmodified atlas before the panel edge. Trial paint copies this hook.
+function cleanCamryPaint(mesh: Mesh, lid: boolean) {
+  const source=mesh.material, base=mesh.geometry;
+  if (!(source instanceof MeshStandardMaterial) || !source.map || !base.attributes.normal ||
+      !base.attributes.uv || source.userData.camryPlainPaint) return;
+  const paint=source.clone();
+  paint.userData.camryPlainPaint=true;
+  const skin=lid ? levelCamryLid(base) : base;
+  paint.customProgramCacheKey=()=>source.customProgramCacheKey()+"-xv70-"+(lid?"lid":"sides");
+  paint.onBeforeCompile=(shader,renderer)=>{
+    source.onBeforeCompile(shader,renderer);
+    const varying="varying vec3 xvPanelMM;\n";
+    shader.vertexShader=varying+shader.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\n xvPanelMM = position * 1000.;");
+    const mask=lid ? `
+      vec2 oval = (xvPanelMM.yz - vec2(-178.,0.))/vec2(47.,68.);
+      float badge = 1. - smoothstep(1.,1.18,length(oval));
+      vec2 lower = abs(xvPanelMM.yz - vec2(-483.,-377.));
+      float hybrid = 1. - smoothstep(1.,1.22,max(lower.x/15.,lower.y/75.));
+      float fade = max(badge,hybrid)*step(465.,xvPanelMM.x);
+      vec2 cleanUV = vec2(badge > 0. ? .4066 : .1781-vMapUv.x, vMapUv.y);`
+      : `
+      vec2 marks = abs(xvPanelMM.xy - vec2(1337.,1554.));
+      float fade = (1.-smoothstep(1.,1.2,max(marks.x/70.,marks.y/16.)))*step(870.,abs(xvPanelMM.z));
+      vec2 cleanUV = vec2(xvPanelMM.z>0. ? .4433 : .1105, vMapUv.y);`;
+    shader.fragmentShader=varying+shader.fragmentShader.replace("#include <map_fragment>", `
+      #ifdef USE_MAP
+        vec4 xvBase = diffuseColor;
+      #endif
+      #include <map_fragment>
+      #ifdef USE_MAP
+        ${mask}
+        vec3 samplePaint = texture2D(map,cleanUV).rgb;
+        diffuseColor.rgb = mix(diffuseColor.rgb, xvBase.rgb*samplePaint, fade);
+      #endif`);
+  };
+  mesh.geometry=skin;
+  mesh.material=paint;
+  return () => {
+    if (mesh.geometry===skin) mesh.geometry=base;
+    if (mesh.material===paint) mesh.material=source;
+    if (skin!==base) skin.dispose();
+    paint.dispose();
+  };
+}
+
 function camry(mesh: Mesh) {
+  if (mesh.name === "Mesh085_4" && matches(mesh, "EX_CarPaint", 9196, 40173))
+    return cleanCamryPaint(mesh, true);
+  if (mesh.name === "TOYOTO_CAMRY_EX_CARPAINT_BODY_MESH" && matches(mesh, "EX_CarPaint", 44445, 223512))
+    return cleanCamryPaint(mesh, false);
   if (mesh.name === "Mesh069_2" && matches(mesh, "Ex_chrome", 9005, 44550))
-    return stripInside(mesh, 11864, 14842, (x,y,z) =>
-      x > 30 && x < 73 && y > 1352 && y < 1465 && Math.abs(z) < 84, 2978);
+    return stripInside(mesh, 0, 14850, (x,y,z) =>
+      x > 30 && x < 73 && y > 1352 && y < 1465 && Math.abs(z) < 84 ||
+      x > 1265 && x < 1410 && y > 1538 && y < 1570 && Math.abs(z) > 883, 2978 + 2992 + 2986);
+  if (mesh.name === "Mesh069_9" && matches(mesh, "Ex_blue", 316, 1656)) return hide(mesh);
+  if (mesh.name === "Mesh069_11" && matches(mesh, "Ex_Plasatic_SH", 19754, 97890))
+    return strip(mesh, [73,1463,13], 420, [[6524,6788]]);
   if (mesh.name === "Mesh069_8" && matches(mesh, "Decals", 219, 1032))
     return strip(mesh, [52,1407,58], 81, [[223,343]]);
   // Leave the plate artwork at faces 120..163, and both plate supports.
