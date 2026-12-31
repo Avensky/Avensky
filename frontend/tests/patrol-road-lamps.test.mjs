@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { Box3, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
+import { Box3, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from "three";
 import { VehicleFlags } from "../src/store/input/protocol/inputMasks.ts";
 import { stagingTestVehicle } from "../src/vehicles/stagingTestVehicles.ts";
 import { prepareReviewLampDraw } from "../src/vehicles/tools/reviewLampDraw.ts";
@@ -28,14 +28,23 @@ function verifyLights(id, scene, head, tail, stop) {
   assert.ok(draw);
   const geometry = draw.mesh.geometry;
   const {lensRole, lampState, position, lensLocal} = geometry.attributes;
-  const counts = {1:0, 4:0, 5:0};
+  const fitted = id === sedan && stop === 146;
+  const counts = {};
   for (const i of geometry.index.array) {
     const role = lensRole.getX(i);
-    counts[role]++;
+    counts[role] = (counts[role] ?? 0) + 1;
+    if (fitted) {
+      if (role === 6 || role === 7) assert.equal(position.getX(i) > 0, role === 6);
+      else assert.equal(position.getZ(i) > 0, role === 1 || role === 3 || role === 12);
+      continue;
+    }
     assert.ok(role === 1 ? position.getZ(i) > 1.9 : position.getZ(i) < -1.8);
     if (role === 5) assert.ok(Math.abs(position.getX(i)) < .2);
   }
-  assert.deepEqual(counts, {1:head * 3, 4:tail * 3, 5:stop * 3});
+  const expected = fitted
+    ? {1:head, 3:712, 5:tail + stop, 6:1645, 7:1645, 11:406, 12:52, 13:312}
+    : {1:head, 4:tail, ...(stop ? {5:stop} : {})};
+  assert.deepEqual(counts, Object.fromEntries(Object.entries(expected).map(([key, n]) => [key,n * 3])));
   assert.ok(lensLocal.array.every(Number.isFinite));
   for (const [mask, cluster, night, brake] of [
     [VehicleFlags.HEADLIGHTS,0,1,0], [0,SERVICE_BRAKE_LAMP,0,1], [0,8 | SERVICE_BRAKE_LAMP,2,1], [0,0,0,0],
@@ -47,7 +56,7 @@ function verifyLights(id, scene, head, tail, stop) {
   draw.dispose();
 }
 
-test("sedan uses red trunk glass once and leaves blinkers and bumper reflectors alone", () => {
+test("sedan fallback uses the trunk glass once when the individual inserts are missing", () => {
   const root = new Group();
   const projector = pane("OP_Glass",868,3564,-.770,.773,.684,.758,1.995,2.018);
   root.add(projector,
@@ -83,7 +92,8 @@ test("Sigma 4 isolates front bulbs, keeps the center stop optional and rejects m
 
 for (const [id, file, head, tail, stop] of [
   [gtr, process.env.AVENSKY_PATROL_GLB, 464, 768, 52],
-  [sedan, process.env.AVENSKY_CAMRY_GLB, 1188, 2650, 0],
+  [sedan, process.env.AVENSKY_CAMRY_GLB, 1188, 364, 146],
+  [sedan, process.env.AVENSKY_CAMRY_ROAD_GLB, 1188, 364, 146],
   [suv, process.env.AVENSKY_SIGMA4_GLB, 1618, 718, 770],
 ]) {
   if (!file) continue;
@@ -104,6 +114,12 @@ for (const [id, file, head, tail, stop] of [
           bounds.expandByPoint(new Vector3().fromBufferAttribute(position, i));
       }
       const center = bounds.getCenter(new Vector3());
+      if (id === sedan) {
+        const origin = new Vector3(...mount);
+        const [cover] = new Raycaster(origin, new Vector3(0,0,-1)).intersectObject(scene.getObjectByName("Mesh_4"),false);
+        assert.ok(cover.distance > .008 && cover.distance < .012);
+        center.z = origin.z;
+      }
       assert.ok(center.distanceTo(new Vector3(...mount)) < .002);
       assert.ok(Math.abs(mount[1] - originY) < .16);
     }

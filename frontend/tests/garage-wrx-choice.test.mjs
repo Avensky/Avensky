@@ -132,9 +132,9 @@ test("the Rally and patrol inspector updates the local car and portrait without 
     await show("owner", specC);
     assert.equal(get("[data-rally-part]"), null);
     assert.deepEqual(options(), [factoryRally, factoryRally]);
-    // Both Model 3 saves reuse this inspector. The preview belongs to
+    // All three sedans reuse this inspector. The preview belongs to
     // the current owner and must never be written into a saved finish.
-    for (const id of ["review-model-3-standard-source", "review-model-3-realistic-graphics"]) {
+    for (const id of ["review-camry-xv70-hybrid", "review-model-3-standard-source", "review-model-3-realistic-graphics"]) {
       await show("owner", id);
       const layer = [...document.querySelectorAll("summary")].find(el => el.textContent.trim() === "Lights");
       const look = portrait();
