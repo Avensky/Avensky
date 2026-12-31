@@ -13,7 +13,7 @@ const naturalEyes = ["brown", "hazel", "green", "blue", "gray", "dark-walnut", "
   "obsidian", "espresso", "charcoal", "pine", "midnight", "plum"];
 const authoredEyes = Array.from({ length: 18 }, (_, index) => `dorian-eye-${String(index + 1).padStart(2, "0")}`);
 
-async function appearanceUI(run, release = null) {
+async function appearanceUI(run, release = null, fittedHairIds = null) {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/", pretendToBeVisual: true });
   const previous = new Map();
   for (const key of ["window", "document", "navigator", "HTMLElement", "HTMLInputElement", "HTMLButtonElement",
@@ -27,7 +27,8 @@ async function appearanceUI(run, release = null) {
   try {
     vite = await createServer({
       root: fileURLToPath(new URL("..", import.meta.url)), mode: "development",
-      define: { __ROOK_DORIAN_ENABLED__: "true", __STAGING_ASSET_RELEASE__: JSON.stringify(release) },
+      define: { __ROOK_DORIAN_ENABLED__: "true", __STAGING_ASSET_RELEASE__: JSON.stringify(release),
+        ...(fittedHairIds ? { __FITTED_HAIR_IDS__: JSON.stringify(fittedHairIds) } : {}) },
       optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false },
       appType: "custom", logLevel: "error",
     });
@@ -594,5 +595,5 @@ test("selected creator hairstyles show the next color step without changing the 
     await tap(section("hairstyle"));
     assert.equal(cut("Space_Buns").getAttribute("aria-pressed"), "true");
     assert.equal(create.state.choice.appearance.hair_color, "black");
-  });
+  }, null, ["Space_Buns"]);
 });
