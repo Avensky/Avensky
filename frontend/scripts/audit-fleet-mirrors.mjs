@@ -5,7 +5,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Box3, ShaderLib, Vector3 } from "three";
+import { Box3, Group, MathUtils, ShaderLib, Vector3 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { prepareGarageMirrors } from "../src/game/preview/garageMirrors.ts";
 import { prepareGaragePointLights } from "../src/game/preview/garagePointLights.ts";
@@ -71,14 +71,28 @@ function markedSides(root, garage) {
   return [...sides].sort().join(" ") || "unconfirmed";
 }
 
-export function auditMirrors({ id, hero }, scene, checkCamera) {
+export function auditMirrors(entry, scene, checkCamera) {
+  const { id, hero } = entry;
   const visual = hero ? prepareVehicleVisual(scene, id) : { root: clone(scene) };
   const { root } = visual;
   const dispose = hero ? visual.dispose : prepareTrialSurfaces(id, root);
+  // A diagonal export (e.g. the forklift) has no meaningful left/right until
+  // mounted with the same alignment as StagingTestVehicleModel. Reuse that
+  // frame for the glass and the camera survey, including the garage pass.
+  const chassis=new Group(), mount=new Group();
+  chassis.add(mount);
+  if (entry.transform) {
+    const {size,rawSize,yaw,origin}=entry.transform;
+    mount.scale.fromArray(size).divide(new Vector3().fromArray(rawSize));
+    mount.position.fromArray(origin).multiply(mount.scale).negate();
+    chassis.rotation.y=MathUtils.degToRad(yaw);
+  }
+  mount.add(root);
+  const frame=new Group().add(chassis);
   let leave;
   try {
-    const road = markedSides(root, false);
-    checkCamera?.(root);
+    const road = markedSides(frame, false);
+    checkCamera?.(frame);
     if (hero) {
       const hubs = [];
       root.traverse(part => {
@@ -92,9 +106,10 @@ export function auditMirrors({ id, hero }, scene, checkCamera) {
     }
     if (hero) prepareGarageMirrors(root, id, visual.materials);
     leave = prepareGaragePointLights(root, "vehicle");
-    return { road, garage: markedSides(root, true) };
+    return { road, garage: markedSides(frame, true) };
   } finally {
     leave?.();
+    root.removeFromParent();
     dispose?.();
   }
 }

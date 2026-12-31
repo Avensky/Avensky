@@ -1,4 +1,4 @@
-import { Group, MathUtils, PerspectiveCamera, Vector3 } from "three";
+import { PerspectiveCamera, Vector3 } from "three";
 import { prepareCabinTrim } from "../src/vehicles/cockpit/cabinTrim.ts";
 import { readSecondaryVehicleViews } from "../src/vehicles/drivers/secondaryVehicleViews.ts";
 // Run before and after the existing staging survey's tightly scoped S3
@@ -89,18 +89,8 @@ function checkRail(model, scene) {
 // Run on the same prepared scene as the material survey. Exercise the
 // local driver at factory aim, restore the model before the garage pass,
 // and report only the directions that actually submitted a rear view.
-export function checkCameraFit(entry, model) {
+export function checkCameraFit(entry, frame) {
   if (entry.id==="brz") return "BRZ";
-  const chassis=new Group(), mount=new Group(), previous=model.parent;
-  chassis.add(mount);
-  if (entry.transform) {
-    const {size,rawSize,yaw,origin}=entry.transform;
-    mount.scale.fromArray(size).divide(new Vector3().fromArray(rawSize));
-    mount.position.fromArray(origin).multiply(mount.scale).negate();
-    chassis.rotation.y=MathUtils.degToRad(yaw);
-  }
-  mount.add(model);
-  const frame=new Group().add(chassis);
   const rig=prepareCabinTrim(frame,entry.id,!entry.hero);
   const camera=new PerspectiveCamera(46,1.6,.03,150);
   const visible=[];
@@ -126,9 +116,6 @@ export function checkCameraFit(entry, model) {
     assert.equal(readSecondaryVehicleViews().length,0);
   } finally {
     rig?.dispose();
-    model.removeFromParent();
-    previous?.add(model);
-    model.updateMatrixWorld(true);
   }
   return visible.sort().join(" ") || "none";
 }

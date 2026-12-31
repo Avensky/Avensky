@@ -76,6 +76,14 @@ test("excavator glass replaces only the two exact zero-specular faces", () => {
   bracket.name = "mount";
   root.add(...pair, bracket);
   assert.deepEqual(auditMirrors(fleet.find(v => v.id === id), root), { road: "+X -X", garage: "+X -X" });
+  // A diagonal export with a long chassis should measure as installed.
+  const cab = body(3, "body");
+  cab.geometry.attributes.position.setXYZ(0,0,0,-5).setXYZ(1,0,0,5);
+  root.add(cab);
+  root.rotation.y = Math.PI / 4;
+  const transform = { yaw:-45, origin:[0,0,0], size:[1,1,1], rawSize:[1,1,1] };
+  assert.deepEqual(auditMirrors({id,transform},root), { road: "+X -X", garage: "+X -X" });
+  assert.deepEqual(auditMirrors({id},root), { road:"unconfirmed", garage:"unconfirmed" });
   const restore = prepareTrialSurfaces(id, root);
   assert.ok(pair.every(m => m.material.userData.mirrorFace && m.material.side === DoubleSide));
   assert.equal(bracket.material, saved);
