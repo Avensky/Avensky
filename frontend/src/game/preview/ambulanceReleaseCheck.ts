@@ -17,7 +17,7 @@ const materials=(root:Group)=>{
 
 // Fresh, digest-verified diagnostic scene only; no player/session state or audio.
 export function checkAmbulanceRelease(root:Group, vehicle:StagingTestVehicle) {
-  requireFit(vehicle.id===AMBULANCE_ID && vehicle.fleetGroup==="utility", "Not the admitted Utility ambulance");
+  requireFit(vehicle.id===AMBULANCE_ID && "fleetGroup" in vehicle && vehicle.fleetGroup==="utility", "Not the admitted Utility ambulance");
   root.updateMatrixWorld(true);
   const bounds=new Box3().setFromObject(root,true);
   requireFit(bounds.getSize(new Vector3()).distanceTo(new Vector3().fromArray(vehicle.dimensions))<.003, "Ambulance dimensions differ from profile");
