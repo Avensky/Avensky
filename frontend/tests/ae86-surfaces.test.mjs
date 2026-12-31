@@ -62,11 +62,11 @@ test("simplified AE86 groups only lens faces for the garage, keeping one traffic
   prepareAe86FleetTrim(geometry, true);
   assert.deepEqual(geometry.getAttribute("color").array, traffic.getAttribute("color").array);
   const rgb = geometry.getAttribute("color");
-  assert.ok(rgb.getX(0) > .3 && rgb.getY(0) < .01);
+  assert.ok(rgb.getZ(0) > rgb.getX(0), "lower stacked reverse cell");
   assert.ok(rgb.getX(3) < .01 && rgb.getX(9) < .01);
   for (const i of [6, 12, 15]) assert.ok(rgb.getX(i) > .5 && rgb.getY(i) > .1);
   assert.equal(rgb.getX(18), .8);
-  assert.ok(rgb.getZ(21) > rgb.getX(21));
+  assert.ok(rgb.getX(21) > .3 && rgb.getY(21) < .01, "unpowered red reflector");
   assert.deepEqual(geometry.groups.map(g => [g.start,g.count,g.materialIndex]), [[0,9,0],[9,15,1]]);
   const index = geometry.index.array;
   assert.deepEqual([...index.slice(0,9)].sort((a,b) => a-b), [3,4,5,9,10,11,18,19,20]);
