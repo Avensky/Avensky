@@ -910,6 +910,11 @@ impl Server {
         let result = match action {
             "residence_get" | "residence_move" => return self.personal_residence(player, action, &value).await,
             "garage_layout_get" | "garage_layout_save" => return self.personal_garage(player, action, &value).await,
+            "garage_order" => {
+                let receipt = self.place_garage_order(player, &value).await?;
+                self.publish_for(Some(player)).await;
+                return Ok(receipt);
+            }
             "garage_build_claim" => {
                 let receipt = self.claim_garage_build(player, &value).await?;
                 self.publish_for(Some(player)).await;

@@ -556,3 +556,59 @@ async fn garage_layout_is_private_revisioned_and_survives_sqlite_restart() {
     assert!(saved.profile(other["profile_id"].as_str().unwrap()).unwrap().garage.is_none());
     assert!(saved.worlds.is_empty());
 }
+
+#[tokio::test]
+async fn road_orders_check_ownership_save_identity_and_database_retries() {
+    let mut s = server(2,6);
+    s.private_staging = true;
+    s.accounts = Some(AccountAccess::default());
+    let registered = s.staging_account(&json!({"action":"register","name":"Garage Driver",
+        "login":"garage-order","password":"a test-only garage passphrase"})).await.unwrap();
+    let owner = registered["profile_id"].as_str().unwrap();
+    let db = portal_fixture(&s,owner);
+    db.execute_batch("ALTER TABLE testers ADD COLUMN admin INTEGER NOT NULL DEFAULT 0;").unwrap();
+    let session = "c".repeat(64);
+    let expiry = timestamp()+600;
+    db.execute("INSERT INTO sessions VALUES(?1,'tester',?2,2)",rusqlite::params![session,expiry]).unwrap();
+    let (driver,_view,_messages)=test_socket(&s).await;
+    s.attach_staging_profile(&driver,owner,crate::net::staging_now_ms(),expiry,Some(&session)).await.unwrap();
+    let create=|name:&str| json!({"action":"character_create","name":name,"style":"street","body":"male"});
+    let first=s.handle(&driver,create("First Driver")).await.unwrap();
+    let slot=&first["profile"]["active_character_id"];
+    let mut buy=json!({"action":"garage_order","character_slot_id":slot,"confirm":true,
+        "order":{"kind":"buy","vehicle":"skyline34","number":1,"avb":28000,"veyrite":0,
+                 "revision":0,"cosmetics":first["profile"]["progression"]["cosmetics_revision"]}});
+    assert!(s.handle(&driver,buy.clone()).await.is_err());
+    s.data.lock().await.profiles.get_mut(owner).unwrap().progression.cash=56000;
+    for (key,value) in [("avb",json!(0)),("vehicle",json!("review-w09-wrecker")),("number",json!(7))] {
+        let mut bad=buy.clone();
+        bad["order"][key]=value;
+        assert!(s.handle(&driver,bad).await.is_err());
+    }
+    let (a,b)=tokio::join!(s.handle(&driver,buy.clone()),s.handle(&driver,buy.clone()));
+    let receipt=a.unwrap();
+    assert_eq!(receipt,b.unwrap());
+    assert_eq!(receipt["cash"],28000);
+    buy["order"]["cosmetics"]=receipt["cosmetics_revision"].clone();
+    buy["order"]["number"]=json!(2);
+    buy["order"]["revision"]=json!(1);
+    let second=s.handle(&driver,buy.clone()).await.unwrap();
+    assert_eq!(second["cash"],0);
+    let mut save=json!({"action":"hero_loadout_save","character_slot_id":slot,"hero":"skyline34",
+        "appearance":{"skin":"nightfall"},"garage_copy":1});
+    assert!(s.handle(&driver,save.clone()).await.is_err());
+    save["appearance"]=json!({"body":"#123456"});
+    save["garage_copy"]=json!(2);
+    assert!(s.handle(&driver,save.clone()).await.is_err());
+    save["garage_copy"]=json!(1);
+    s.handle(&driver,save).await.unwrap();
+    let other=s.handle(&driver,create("Second Driver")).await.unwrap();
+    assert_eq!(other["profile"]["progression"]["garage_collection"]["counts"],json!({}));
+    assert!(s.handle(&driver,buy).await.is_err());
+    let dbstate=database::load_or_import(&s.path.with_extension("sqlite3"),&s.path).unwrap();
+    let saved=dbstate.profile(owner).unwrap().characters[slot.as_str().unwrap()].inactive.as_ref().unwrap();
+    assert_eq!(saved.collection.counts["skyline34"],2);
+    assert_eq!(saved.cash,0);
+    drop(db);
+    cleanup(s).await;
+}
