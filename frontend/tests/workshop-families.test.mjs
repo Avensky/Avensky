@@ -181,8 +181,10 @@ test("the workshop keeps one card per family and selects the exact build", async
       }
       for (const id of ids) {
         await act(async () => root.render(h(HeroWorkshop, { key: id, reviewHero: HEROES[0].id, reviewTrial: id })));
-        const card = get('[data-fleet-craft][aria-pressed="true"]');
-        assert.equal(card?.dataset.fleetCraft, id, "the selected card keeps its own preview identity");
+        const card = get('[data-fleet-reference][aria-pressed="true"]');
+        assert.equal(card?.dataset.fleetReference, id, "the selected card keeps its own preview identity");
+        assert.equal(card.dataset.access, "preview");
+        assert.equal(card.hasAttribute("data-fleet-craft"), false, "the card is not a trial vehicle");
         assert.equal(preview.getState().fleetVehicle?.id, id);
         assert.equal(get("[data-family-build]"), null, "no shared recovery build picker on the catalog");
         await act(async () => root.render(null));

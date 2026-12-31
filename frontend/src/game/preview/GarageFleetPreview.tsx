@@ -249,7 +249,9 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   useStreetPickup(display.model, paintId, portraitKey);
   useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
   useEffect(()=>{
-    if(!fleetPortraitReady({id:vehicle.id,inspecting,painted,illustrated,view,
+    // A private add-on can finish after the base truck. Do not cache the
+    // intermediate frame as the player's completed equipment selection.
+    if(!portraitKey || !fleetPortraitReady({id:vehicle.id,inspecting,painted,illustrated,view,
       existing:!!road || display.archiveSupra || isElectraGlide(vehicle.id) || vehicle.id===patrolId ||
         truckPreviews.some(truck => truck.id===vehicle.id && truck.url===vehicle.url)})) return;
     const capture=new AbortController();

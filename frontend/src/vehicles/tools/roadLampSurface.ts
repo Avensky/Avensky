@@ -37,10 +37,10 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
   const fitted = brz || profile === lensProfiles.camaro;
   const gr = profile === lensProfiles.supra ? 0 :
     profile instanceof BufferGeometry ? profile.userData.grLensOffset : undefined;
-  const backup = profile instanceof BufferGeometry && profile.userData.pickupReverse;
+  const backup = profile instanceof BufferGeometry && (profile.userData.pickupReverse || profile.userData.reverseLamps);
   return new ShaderMaterial({
     uniforms:{...(backup ? {reversePower:{value:0}} : {}),hinge:{value:new Vector3(...AE_HINGE)},redMask:{value:mask}},
-    defines: { ...(backup ? { PICKUP_REVERSE:1 } : {}),
+    defines: { ...(backup ? { REVERSE_LAMPS:1 } : {}),
       ...(profile instanceof BufferGeometry ? { MEASURED_COVER:1 } : {}),
       ...(profile instanceof BufferGeometry && profile.userData.moldedLenses ? { MOLDED_LENSES:1 } : {}),
       ...(mask ? { PROFILE_RED_MASK:1 } : {}), ...(ae86 ? { AE86_OPTICS:1 } : {}),
@@ -52,7 +52,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3,toneMapped:false,
     vertexShader:`
       uniform vec3 hinge;
-      #ifdef PICKUP_REVERSE
+      #ifdef REVERSE_LAMPS
         uniform float reversePower;
       #endif
       attribute float lensRole;
@@ -87,7 +87,8 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         #endif
         vec3 p=position;
         float night=lampState.x, brake=lampState.y, l=lampState.z, r=lampState.w;
-        float code=lensRole;
+        // A separate inner high beam uses the same projector optics.
+        float code=lensRole==12. ? (night>1.5 ? 1. : 0.) : lensRole;
         #ifdef MEASURED_COVER
           turnFlash = (p.x > 0. ? l : r) > 1.5 ? turnEdge : 0.;
         #endif
@@ -119,7 +120,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           float turn=code==8. ? l : r;
           lightColor=turn<.5 ? tail : vec4(1.,.025,.009,turn>1.5 ? .94 : 0.);
         }
-        #ifdef PICKUP_REVERSE
+        #ifdef REVERSE_LAMPS
           if(code==11.) lightColor=vec4(.90,.94,1.,.92*reversePower);
         #endif
         if(code==10.) lightColor=vec4(.89,.81,.63,night>.5 ? .49 : 0.);

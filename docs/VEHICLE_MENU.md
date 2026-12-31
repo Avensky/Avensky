@@ -27,7 +27,8 @@ flowchart TD
   Visual -->|Compatible pickup| Patrol["Border Patrol"]
   Visual -->|Single cab| Street["Mexican GTR"]
   Visual -->|Chevrolet crew cab| Trail["Off-road equipment"]
-  Street & Patrol & Trail --> PickupParts["Preview kit or individual parts"]
+  Visual -->|Raptor Crew Cab| Police["Police equipment"]
+  Street & Patrol & Trail & Police --> PickupParts["Preview kit or individual parts"]
   PickupParts -->|Apply or discard| Visual
   Performance --> Setup["Stock specifications and compatible upgrades"]
   Studio -->|Back| Cards
@@ -115,6 +116,8 @@ In **Road → Pickups**, the Tacoma starts with the Single Cab. TRD Pro, Baja Sp
 Search for **Mexican GTR** or open **Road → Pickups**. Each single cab includes its matching parts in **Customize → Mexican GTR**. The Tacoma gets **Black Cherry** and the F-150 gets **Canyon Copper**. Neither kit needs a separate purchase. Use **Full kit** as a starting point or choose individual parts. **Factory truck** previews a reset. Apply to keep your choices or discard to restore the last saved truck.
 
 Find the same single cabs in **Law → Patrol** or search for **Border Patrol**. Open **Customize → Border Patrol** for the Tacoma’s **Pacific 14** in gloss white and teal or the F-150’s **Dune 26** in satin sand and green. **Patrol kit** adds the paint and equipment to your current setup. You can also choose the paint, side graphics, roof lightbar and brush guard independently. **Remove gear** keeps the paint. For the original finish, use **Body paint → Restore factory**. Choose **Apply** to save or **Discard** to go back. The lightbar follows the headlights when driving and stays steady with reduced motion enabled. These fictional kits grant no police abilities.
+
+On the **F-150 Raptor Crew Cab**, open **Customize → Visual → Police equipment**. Tap **Push bar** or **Police lightbar** to fit it. Tap again to remove it. Each part replaces only the matching Ridge 62 part and keeps your paint and side graphics. Choose **Border Patrol → Patrol kit** to restore the complete Ridge 62 package or **Factory truck** to return to stock. Apply saves the preview on the same truck. Police equipment grants no police abilities.
 
 Paint, tint, rim finish and parts stay on this device for the selected character and numbered truck. The same copy keeps its paint and tint in Baja Sprint and No. 27. Switch back to the road truck to restore its street parts. Full-garage review fits last for the session. The twin turbos change the local engine sound. These visual and audio changes leave handling and power unchanged and do not replicate to other players.
 

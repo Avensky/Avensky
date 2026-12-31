@@ -1,5 +1,5 @@
 import { DoubleSide, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, type Material } from 'three';
-import { applyFleetSurface, sharedFleetRoughness } from './fleetMaterialLibrary.ts';
+import { applyFleetSurface, FLEET_SURFACES, sharedFleetRoughness } from './fleetMaterialLibrary.ts';
 
 // The A80 uses the same grey placeholder on all of its optical covers.
 export function archiveLens(slot:string, part:string){
@@ -49,26 +49,36 @@ export function frontCover(model:string, m:Material, part:string, single = true)
 }
 
 // Object coordinates keep the brushed finish on UV-less alloy imports.
-export function machineAlloy(m:MeshStandardMaterial){
+export function machineAlloy(m:MeshStandardMaterial, mask?: { expression: string; scale: number }){
+  const standard = FLEET_SURFACES['rim-alloy'];
   const key=m.customProgramCacheKey();
   // Another model-specific finish may already have composed this shader.
   if (key.includes("-turned-alloy")) return;
   const previous=m.onBeforeCompile;
-  m.customProgramCacheKey=()=>key+"-turned-alloy";
+  m.customProgramCacheKey=()=>key+"-turned-alloy"+(mask ? "|masked:"+mask.expression+":"+mask.scale : "");
   m.onBeforeCompile=function(shader,renderer){
     previous.call(this,shader,renderer);
     shader.vertexShader="varying vec3 alloyPosition;\n"+shader.vertexShader.replace("#include <begin_vertex>",
       "#include <begin_vertex>\n alloyPosition=position;");
     shader.fragmentShader="varying vec3 alloyPosition;\n"+shader.fragmentShader.replace("#include <lights_physical_fragment>",`
-      float brushing=dot(alloyPosition,vec3(51.,1060.,83.));
+      float brushing=dot(alloyPosition,vec3(51.,1060.,83.))${mask ? "*"+mask.scale.toFixed(8) : ""};
       float lines=cos(brushing)*(1.-smoothstep(1.,3.,fwidth(brushing)));
       float edge=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
       vec3 reflected=reflect(-normalize(vViewPosition),normal);
       float stripe=1.-smoothstep(.018,.19,abs(reflected.y-.43));
+      ${mask ? `
+      float alloyMask=clamp(${mask.expression},0.,1.);
+      diffuseColor.rgb*=mix(1.,.84+.12*lines+.14*edge,alloyMask);
+      totalEmissiveRadiance+=vec3(.13,.15,.17)*stripe*alloyMask;
+      roughnessFactor=mix(roughnessFactor,clamp(${standard.roughness.toFixed(2)}+.055*lines,.19,.52),alloyMask);
+      metalnessFactor=mix(metalnessFactor,${standard.metalness.toFixed(2)},alloyMask);
+      totalEmissiveRadiance+=diffuseColor.rgb*(.09+.32*edge*edge)*alloyMask;
+      ` : `
       diffuseColor.rgb*=.84+.12*lines+.14*edge;
       totalEmissiveRadiance+=vec3(.13,.15,.17)*stripe;
       roughnessFactor=clamp(roughnessFactor+.055*lines,.19,.52);
       totalEmissiveRadiance+=diffuseColor.rgb*(.09+.32*edge*edge);
+      `}
       #include <lights_physical_fragment>
     `);
   };

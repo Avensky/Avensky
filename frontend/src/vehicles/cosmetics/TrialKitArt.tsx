@@ -96,6 +96,23 @@ export function TrialPart({part, color, desert}:{part:Part; color:string; desert
       <rect x="15" y="22" width="130" height="24" rx="6" fill="#263447" stroke="#bbc7cf" strokeWidth="3"/>
       {[22,42,62,82,102,122].map(x=><rect key={x} x={x} y="27" width="16" height="14" fill={x<80?"#ff4058":"#329cff"}/>)}
       <path d="M21 30H139" stroke="#fff8" strokeWidth="3"/></>}
+    {part==="policeLightbar" && <>
+      <path d="M28 57H47L51 44H34ZM113 57H132L126 44H109Z" fill="#17202a" stroke="#8c9cab" strokeWidth="2"/>
+      <path d="M8 40L19 25H141L152 40V48H8Z" fill="#34404b" stroke="#b1bdc6" strokeWidth="2"/>
+      <path d="M12 38H148" stroke="#101820" strokeWidth="14"/>
+      {[13,30,47,64,81,98,115,132].map(x=><rect key={x} x={x} y="33" width="15" height="10" rx="1"
+        fill={x<64?"#fe3347":x>81?"#298bff":"#dae4ee"}/>)}
+      <path d="M14 35H146" stroke="#fff9" strokeWidth="2"/>
+    </>}
+    {part==="policeGuard" && <g fill="#162331" stroke="#a5b5c2" strokeWidth="2">
+      <rect x="34" y="21" width="92" height="8" rx="3"/>
+      <path d="M33 41H127V54H33Z"/>
+      {[30,113].map(x=><g key={x} transform={"translate("+x+" 0)"}>
+        <path d="M0 65V17L5 9H16V69Z"/>
+        <path d="M4 20V58" stroke="#546b7c" strokeWidth="4"/>
+        <path d="M11 24V28M11 45V49" strokeWidth="3"/>
+      </g>)}
+    </g>}
     {part==="graphics" && <><path d="M12 59L32 24H68L87 36H98L134 14H154L99 59Z" fill={desert?"#245742":"#00634f"} stroke={color} strokeWidth="2"/>
       <path d="M12 65H100L149 24M3 57L22 24" fill="none" stroke={desert?"#e9b355":"#6ee2c5"} strokeWidth="4"/></>}
     {part==="exhaust" && [48,108].map(x=><g key={x} transform={"translate("+x+" 40)"}>

@@ -39,6 +39,7 @@
   "frontend/scripts/staging-fleet-transfer.json",
   "frontend/scripts/staging-baja-detail.json",
   "frontend/scripts/staging-truck-previews.json",
+  "frontend/scripts/staging-crew-equipment.json",
   "frontend/scripts/staging-pickup-distance.json",
   "frontend/scripts/staging-ib-coronado-race-room.json",
   "frontend/scripts/staging-ib-coronado-garage-room.json",

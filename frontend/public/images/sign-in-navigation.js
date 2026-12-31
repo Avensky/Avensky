@@ -435,7 +435,7 @@
       const main = page.querySelector("main.garage-entry-body");
       // The sign-in redirect inherits the fragment but drops the query. Keep
       // only these fixed camera destinations through login, MFA and game retry.
-      const preview = ["#palm-benches", "#palm-signals", "#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south", "#palm-16th-saturn", "#palm-early-lefts"].includes(location.hash)
+      const preview = ["#palm-benches", "#palm-signals", "#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south", "#palm-16th-saturn", "#palm-early-lefts", "#strand-north"].includes(location.hash)
         && (url.pathname === "/sign-in" || url.pathname === "/") ? location.hash : "";
       if (main && portalPath(next)) {
         const fragment = preview && next.pathname === "/sign-in" ? preview : url.hash;
