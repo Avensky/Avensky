@@ -71,6 +71,74 @@ test("signed-out requests can load only the garage entry graph and its exact rel
   }
 });
 
+test("enrollment accepts an intact invitation URL or raw code without changing authentication", async t => {
+  const accounts = testerAccounts(":memory:", randomBytes(32));
+  const server = createPortal({ origin, accounts });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(async () => { await new Promise(resolve => server.close(resolve)); accounts.close(); });
+  const base = `http://127.0.0.1:${server.address().port}/__alpha/`;
+  const code = "a".repeat(64);
+  const allowed = origin + "/__alpha/enroll#" + code;
+  const page = await (await fetch(base + "enroll")).text();
+  assert.match(page, /Invitation link or code/);
+  assert.match(page, /name="invite" minlength="64" maxlength="512" pattern="\[0-9a-f\]\{64\}"/);
+  const script = await (await fetch(base + "invite.js")).text();
+  function fixture(hash = "", name = "invite") {
+    const events = new Map(), historyCalls = [], label = { hidden: false };
+    const field = { name, value: "", closest: () => label,
+      addEventListener: (type, handler) => events.set(type, handler) };
+    runInNewContext(script, {
+      URL, location: { origin, pathname: name === "invite" ? "/__alpha/enroll" : "/__alpha/reset", hash },
+      history: { replaceState: (...args) => historyCalls.push(args) },
+      document: { querySelector: () => field },
+    });
+    return { field, label, historyCalls, paste(value) { field.value = value; events.get("input")?.(); return field.value; } };
+  }
+  for (const hash of ["#" + code, "#%61" + code.slice(1)]) {
+    const view = fixture(hash);
+    assert.equal(view.field.value, code);
+    assert.equal(view.label.hidden, false, "the recovered code can be corrected");
+    assert.deepEqual(historyCallsOf(view), ["/__alpha/enroll"]);
+  }
+  function historyCallsOf(view) { return view.historyCalls.map(args => args[2]); }
+  for (const hash of ["", "#token=" + code, "#%GG", "#" + code.toUpperCase(), "#short"]) {
+    const view = fixture(hash);
+    assert.equal(view.field.value, "");
+    assert.equal(view.label.hidden, false);
+    assert.equal(view.historyCalls.length, 0);
+  }
+  const view = fixture();
+  for (const value of [code, "  " + code + "  ", allowed, origin + "/__alpha/enroll#%61" + code.slice(1)]) {
+    assert.equal(view.paste(value), code);
+  }
+  for (const value of ["https://other.invalid/__alpha/enroll#" + code,
+    origin + "/__alpha/reset#" + code, origin + "/__alpha/enroll?token=" + code,
+    origin + "/__alpha/enroll#token=" + code, origin + "/__alpha/enroll#%GG",
+    origin + "/__alpha/enroll#" + code + "0", "https://x@" + origin.slice(8) + "/__alpha/enroll#" + code]) {
+    assert.equal(view.paste(value), value, "a noncanonical value must not become an invitation");
+  }
+  const reset = fixture("#" + code, "reset");
+  assert.equal(reset.field.value, code);
+  assert.equal(reset.label.hidden, true, "password-reset link behavior is unchanged");
+  assert.deepEqual(historyCallsOf(reset), ["/__alpha/reset"]);
+  const invited = accounts.issueInvite("invite-fixture@example.net", true);
+  const selected = view.paste(origin + "/__alpha/enroll#" + invited.code);
+  assert.equal(selected, invited.code);
+  const post = (email, from = origin) => fetch(base + "enroll", {
+    method: "POST", redirect: "manual", headers: { origin: from },
+    body: new URLSearchParams({ email, invite: selected, password }),
+  });
+  assert.equal((await post(invited.email, "https://other.invalid")).status, 403);
+  assert.equal((await post("different-fixture@example.net")).status, 400);
+  const accepted = await post(invited.email);
+  assert.equal(accepted.status, 303);
+  const cookie = accepted.headers.get("set-cookie");
+  assert.match(cookie, /^__Host-avensky-alpha=[a-f0-9]{64};.*HttpOnly; Secure; SameSite=Lax$/);
+  assert.equal((await fetch(base + "verify", { headers: { cookie: cookie.split(";")[0] } })).status, 204);
+  assert.equal((await post(invited.email)).status, 400, "an invite stays single-use");
+});
+
 test("invites grant access once and revocation invalidates existing cookies", async t => {
   const accounts = testerAccounts(":memory:", randomBytes(32));
   const delivered = [];
