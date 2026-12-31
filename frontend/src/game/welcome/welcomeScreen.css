@@ -384,6 +384,8 @@ html[data-ui-scheme="light"] .garage-notices[data-recovery] {
   --frame-cut-br: .65em;
   --frame-line-color: color-mix(in srgb, var(--garage-menu-ink) 43%, transparent);
   flex: 1 1 auto;
+  /* The moving highlight must never widen the scrollable phone menu. */
+  overflow: clip;
   display: flex;
   align-items: center;
   justify-content: center;
