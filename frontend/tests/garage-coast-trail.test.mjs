@@ -1,0 +1,73 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { BoxGeometry, Mesh, MeshStandardMaterial } from "three";
+import { mountHood } from "../src/vehicles/cosmetics/hoodFit.ts";
+import { heroAppearanceForSave, normalizeHeroAppearance } from "../src/vehicles/cosmetics/heroLoadouts.ts";
+import { sharedUpgrades } from "../src/vehicles/cosmetics/sharedUpgrades.ts";
+import { hoodModels } from "../src/vehicles/cosmetics/hoodOptions.ts";
+import { applyRoadSetup, checkRoadSetup, rideFor, ridePayload } from "../src/net/rideSetup.ts";
+import { tiresFor } from "../src/net/tireSetup.ts";
+
+test("an FR-S and Sierra can exchange supported gear without replacing a body kit or registration",()=>{
+  const look=normalizeHeroAppearance({trailKit:"baja",coast_base:"frs",coast_kit:"v2"},"brz");
+  const saved=heroAppearanceForSave(look,"brz");
+  assert.equal(saved.coast_base,"frs");
+  assert.equal(saved.coast_kit,"v2");
+  for(const model of hoodModels) {
+    const donor=model==="brz"?"sierra":"brz";
+    assert.deepEqual(sharedUpgrades(donor,model,saved),{trailKit:"baja"});
+  }
+  for(const model of ["tank","timecar","unknown"]) {
+    assert.deepEqual(sharedUpgrades("brz",model,saved),{});
+    assert.deepEqual(sharedUpgrades(model,"brz",saved),{});
+    assert.equal(heroAppearanceForSave(look,model).trailKit,undefined);
+  }
+  assert.equal(normalizeHeroAppearance({trailKit:"baja",ae86_parts:{hood:"mesa"}},"ae86").trailKit,"factory");
+  assert.equal(heroAppearanceForSave({...look,trailKit:"factory"},"brz").trailKit,undefined);
+  assert.equal(normalizeHeroAppearance({trailKit:"bad"},"brz").trailKit,"factory");
+});
+
+test("rail needs both supports, follows the hood, responds to lights and leaves no duplicates",()=>{
+  for(const [car,sign] of [["brz",-1],["sierra",1]]) {
+    const mesh=new Mesh(new BoxGeometry(1.4,.03,1.15).translate(0,.7,sign*1.4),new MeshStandardMaterial());
+    const original=mesh.geometry;
+    const rig=mountHood(mesh,car,[1.4,.65,1.15,.7],true);
+    for(const trailKit of ["rally","baja","rally"]) {
+      rig.update({trailKit});
+      rig.update({trailKit});
+      const rail=mesh.getObjectByName("Avensky Rally hardware");
+      assert.ok(rail && rail.position.z * sign > 1.4);
+      assert.equal(rail.parent.children.length,1);
+      assert.equal(rail.parent.parent,mesh);
+      const lens=rail.getObjectByName("Rally optic");
+      rig.setLights(false);
+      assert.equal(lens.material.emissiveIntensity,0);
+      rig.setLights(true);
+      assert.ok(lens.material.emissiveIntensity>1);
+    }
+    rig.update({trailKit:"factory"});
+    assert.equal(mesh.children.length,0);
+    rig.dispose();
+    assert.equal(mesh.geometry,original);
+  }
+  const half=new Mesh(new BoxGeometry(.55,.03,1).translate(.3,.7,1.4));
+  const failed=mountHood(half,"sierra",[1.4,.6,1,.7],true);
+  failed.update({trailKit:"baja"});
+  assert.equal(half.children.length,0);
+  failed.dispose();
+});
+
+test("Rally and Baja use the ordinary ride protocol and revert without active suspension flags",()=>{
+  for(const model of ["brz","sierra","camaro","ae86"]) {
+    for(const [name,lift] of [["rally",1],["baja",2]]) {
+      applyRoadSetup(model,name);
+      const ride=rideFor(model);
+      assert.equal(ride.height,lift);
+      assert.ok(ride.rebound>0 && ride.front<0 && ride.rear<0);
+      assert.deepEqual(ridePayload(model),{ride});
+      assert.equal(checkRoadSetup(ride,tiresFor(model),{}).preset,name);
+    }
+    applyRoadSetup(model,"factory");
+    assert.deepEqual(ridePayload(model),{});
+  }
+});

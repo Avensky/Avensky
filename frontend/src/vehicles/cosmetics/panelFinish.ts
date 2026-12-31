@@ -273,6 +273,7 @@ export function mountWorkshopPaint(root: Object3D, model: string, invalidate?: (
   const roof = model === "camaro" ? mountCamaroRoof(root) : undefined;
   const weave = mountWeave(root,model);
   return {
+    setLights(on: boolean) { for (const hood of hoods) hood.setLights(on); },
     update(appearance?: HeroAppearance) {
       hoods.forEach(hood => hood.update(appearance));
       kit?.update(appearance);

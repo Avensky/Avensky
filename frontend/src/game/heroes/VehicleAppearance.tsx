@@ -8,7 +8,7 @@ import { buildFor, subscribeRide } from "../../net/rideSetup";
 import { projectBuild } from "../../vehicles/engine/engineBuild";
 import { useSyncExternalStore } from "react";
 import { availableSlots, kitLabels } from "../../vehicles/cosmetics/bodyKits";
-import { fitsHood, hoodShells, hoodVents } from "../../vehicles/cosmetics/hoodOptions";
+import { fitsHood, hoodShells, hoodVents, trailKits, type TrailKit } from "../../vehicles/cosmetics/hoodOptions";
 import { camaroStripes, matchesCamaroStripe } from "../../vehicles/cosmetics/camaroStripes";
 import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
 import { setCabinLayout } from "./cabinLayout";
@@ -538,8 +538,19 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
           {family}
         </>}
         {page==="kits" && ae86 && <Ae86PartsControls parts={current.ae86_parts} disabled={!canSave}
-          onChange={ae86_parts=>{preview({ae86_parts});useVehicleStudioStore.getState().focusDetail(null,true);}}/>}
+          onChange={ae86_parts=>{preview(ae86_parts?.hood==="mesa" ? {ae86_parts,trailKit:"factory"} : {ae86_parts});useVehicleStudioStore.getState().focusDetail(null,true);}}/>}
         {page==="kits" && coast && <CoastControls current={current} preview={preview} canSave={canSave}/>}
+        {page==="kits" && fitsHood(vehicle) && !mesaHood && <>
+          <div className="panel-color-title">Off-road equipment</div>
+          <div className="look-palette" data-controller-row>
+            {(Object.keys(trailKits) as TrailKit[]).map(trailKit=>
+              <GameButton key={trailKit} variant="custom" disabled={!canSave} data-trail-kit={trailKit}
+                aria-pressed={(current.trailKit ?? "factory")===trailKit}
+                onPress={()=>preview({trailKit})}>{trailKits[trailKit]}</GameButton>)}
+          </div>
+          <p>Rally adds four driving lights. Baja adds a reinforced guard.{coastBody && " Both include mudflaps."}
+            {" "}For the matching suspension, choose Rally or Baja under Tires.</p>
+        </>}
         {page==="kits" && !coastBody && <>
           {kitSlots.includes("spoiler") && <WingReadout vehicle={vehicle} current={current}/>}
           {donors.length>0 && <>

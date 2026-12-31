@@ -58,6 +58,12 @@ function option(
 }
 export const suspensionSettings = {
   stock: option(null, "Stock", 0),
+  // Normal server detents keep extra rebound control over a crest
+  // and let the axles articulate independently on broken surfaces.
+  gravel: { ...option(null, "Rally", 1),
+    ride: { height:1, spring:-1, compression:0, rebound:1, front:-1, rear:-1 } },
+  desert: { ...option(null, "Baja", 2),
+    ride: { height:2, spring:0, compression:1, rebound:1, front:-1, rear:-1 } },
   street: option("springs", "Street", -1),
   sport: option("springs", "Sport", -2),
   aired: option("air", "Air out", -1, -55),

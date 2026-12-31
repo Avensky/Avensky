@@ -58,6 +58,8 @@ export function TireControls({vehicle, stages = {}, onStagesChange}: Props) {
           onClick={() => select(key)}>{roadSetups[key].label}</button>)}
     </div>
     <small>Wet pairs rain tires with stock ride settings. Dry pairs track tires with Sport springs.
+      Rally raises the car 10 mm with softer springs. Baja adds 20 mm over stock with firmer compression for landings.
+      Both use factory rubber and softer anti-roll bars.
       {(!!stages.tires || !!stages.suspension || offsets) && " Factory also resets tire and suspension stages and chassis preview offsets."}</small>
     <div className="ride-presets" data-controller-row>
       {compounds.map(compound=><button type="button" key={compound}

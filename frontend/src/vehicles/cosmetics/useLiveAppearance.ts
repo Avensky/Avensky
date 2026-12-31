@@ -41,11 +41,13 @@ function wheelRoot(visual: Object3D, model: string, id: string) {
  return presentation?.name===name && presentation.userData.vehicleId===model ? presentation : visual;
 }
 
-function updatePlateLights(plate: ReturnType<typeof mountLicensePlate>, entityId?: string) {
-  if (!plate) return;
+function updateLights(plate: ReturnType<typeof mountLicensePlate>, panels: ReturnType<typeof mountWorkshopPaint>, entityId?: string) {
+  if (!plate && !panels) return;
   const { snapshot, playerId } = useMotionView.getState();
   const mask = snapshotEntity(snapshot, entityId ?? playerId)?.vehicle_mask ?? 0;
-  plate.setNight(useRenderSettingsStore.getState().vehicleLights && Boolean(mask & VehicleFlags.HEADLIGHTS));
+  const on = useRenderSettingsStore.getState().vehicleLights && Boolean(mask & VehicleFlags.HEADLIGHTS);
+  plate?.setNight(on);
+  panels?.setLights(on);
 }
 
 // Snapshots allocate new nested objects even when every setting matches.
@@ -103,7 +105,7 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
  // Expose only the current instance-owned window materials. View rigs can
  // clear their own glass without touching the cached GLB or another car.
  const glassMaterials=useRef(new Set<MeshPhysicalMaterial>());
- const applied=useRef<{root:Object3D;visual:Object3D;model:string;tone:string;owner?:string;entityId?:string;simplifyTransmission:boolean;appearance:HeroAppearance;registration:string;plate:ReturnType<typeof mountLicensePlate>;cabin?:ReturnType<typeof prepareCabinTrim>;restore:()=>void}|null>(null);
+ const applied=useRef<{root:Object3D;visual:Object3D;model:string;tone:string;owner?:string;entityId?:string;simplifyTransmission:boolean;appearance:HeroAppearance;registration:string;panels:ReturnType<typeof mountWorkshopPaint>;plate:ReturnType<typeof mountLicensePlate>;cabin?:ReturnType<typeof prepareCabinTrim>;restore:()=>void}|null>(null);
  useEffect(()=>{const state=applied,glass=glassMaterials;return()=>{state.current?.restore();state.current=null;glass.current.clear();};},[]);
  // R3F may attach the owned primitive after React layout effects. Apply once
  // on the first ready frame, then only when the authoritative loadout changes.
@@ -120,7 +122,7 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
      last.plate?.update(displayPlate(appearance, registration));
      last.registration = registration;
    }
-   updatePlateLights(last.plate, entityId);
+   updateLights(last.plate, last.panels, entityId);
    return;
   }
   applied.current?.restore();
@@ -164,7 +166,7 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
   const wheelOwner=owner ?? (appearance.wheels ? entityId : undefined);
   const releaseRims=wheelOwner ? applyGarageRims(wheelRoot(root,model,wheelOwner),model,appearance.rimStyle,appearance.rimColor,root,appearance.wheels) : undefined;
   const plate = mountLicensePlate(root, model, displayPlate(appearance, registration));
-  updatePlateLights(plate, entityId);
+  updateLights(plate, panels, entityId);
   const cabin=owner ? prepareCabinTrim(root,model) : undefined;
   const releaseMirrors = fitVehicleMirrors(root, model);
   if(cabin){
@@ -172,7 +174,7 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
     cabin.tick(clock.elapsedTime,size.width<1000,camera);
     useCabinControls.setState({driver:owner,steering:cabin.steering,sides:cabin.sides});
   }
-  applied.current={cabin,tone,root,visual,model,owner,entityId,simplifyTransmission,appearance,registration,plate,restore:()=>{
+  applied.current={cabin,tone,root,visual,model,owner,entityId,simplifyTransmission,appearance,registration,panels,plate,restore:()=>{
    releaseMirrors?.();
    if(cabin){
     cabin.dispose();

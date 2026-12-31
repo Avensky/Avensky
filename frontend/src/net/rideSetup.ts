@@ -101,6 +101,8 @@ export const roadSetups = {
   factory: { label: "Factory", compound: "road", setting: "stock" },
   wet: { label: "Wet road", compound: "rain", setting: "stock" },
   sport: { label: "Dry sport", compound: "track", setting: "sport" },
+  rally: { label: "Rally", compound: "road", setting: "gravel" },
+  baja: { label: "Baja", compound: "road", setting: "desert" },
 } as const;
 export type RoadSetup = keyof typeof roadSetups;
 
