@@ -96,8 +96,13 @@ export function gameSocketGate({ accounts, key, origin }) {
     catch { res.writeHead(503).end(); return; }
     if (!viewer?.game_profile) { res.writeHead(401).end(); return; }
     const issued = Date.now();
-    const proof = createHmac("sha256", key)
-      .update(`avensky-staging-ws:${viewer.game_profile}:${issued}:${viewer.expires}:${viewer.digest}`).digest("hex");
+    const mac = createHmac("sha256", key)
+      .update(`avensky-staging-ws:${viewer.game_profile}:${issued}:${viewer.expires}:${viewer.digest}`);
+    // A mixed old/new gateway or modified protocol must fail rather than
+    // silently admit the legacy account. Old unscoped proof format is stable.
+    if (selectedCookie !== cookieName)
+      mac.update(":tab:" + req.headers["sec-websocket-protocol"]);
+    const proof = mac.digest("hex");
     res.writeHead(204, {
       "X-Avensky-Alpha-Profile": viewer.game_profile,
       "X-Avensky-Alpha-Expires": String(viewer.expires),
