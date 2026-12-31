@@ -1,73 +1,154 @@
-import { useLayoutEffect, useRef } from "react";
-import { entries as allEntries } from "./workshopCatalog";
-import { workshopResults, type CatalogPosition, type WorkshopCategory } from "./workshopGroups";
-import { VehicleSilhouette } from "./VehicleSilhouette";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { GameButton } from "../../components/GameButton";
+import type { HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
+import { HeroPortrait } from "../alpha/HeroPortrait";
+import type { VehicleEntry } from "../alpha/vehicleDirectory";
+import { FleetPortrait } from "./FleetProfile";
+import { allowFleetFiles, openFleetFiles } from "./normalizedFleet";
+import { vehicleFacets, type VehicleFacet } from "./vehicleMenuFlow";
+import { initialCatalogPosition } from "./workshopCatalog";
+import { activeFilters, focusGroup, workshopResults, type CatalogPosition, type WorkshopCategory } from "./workshopGroups";
 
-const groundTypes = [["cars", "Road"], ["trucks", "Utility"]] as const;
-const topTypes = [["ground", "Ground"], ["law", "Law"], ["air", "Air"], ["sea", "Water"]] as const;
-const types = [...groundTypes, ...topTypes] as const;
-export function VehicleLayers({ catalog, category, position, favorites, onStep, close }: {
-  catalog?: typeof allEntries;
+export function VehiclePicture({ item, appearance }: { item: VehicleEntry; appearance?: HeroAppearance }) {
+  return <span className="vehicle-choice-art" aria-hidden="true">
+    {item.craft ? <FleetPortrait craft={item.craft}/> :
+      <HeroPortrait hero={item.id} appearance={appearance} cacheOnly showStyleStatus={false}/>}
+  </span>;
+}
+
+export function VehicleLayers({ entries, category, position, favorites, catalogFirst, onSwap, localPreview, commit, clear, close }: {
+  entries: VehicleEntry[];
   category: WorkshopCategory;
   position: CatalogPosition;
   favorites: readonly string[];
-  onStep: (type: WorkshopCategory, next: CatalogPosition, open?:boolean) => void;
+  catalogFirst: boolean;
+  onSwap: () => void;
+  localPreview: boolean;
+  commit: (next: CatalogPosition) => void;
+  clear: () => void;
   close: () => void;
 }) {
-  const entries = catalog ?? allEntries;
-  const panel = useRef<HTMLDivElement>(null);
-  const type = types.find(([key]) => key === category)?.[1];
-  const { vehicleClass, group, mode } = position;
-  const refinement = category === "cars" ? "Make" : "Size";
-  const selected = vehicleClass && mode === refinement ? group : "";
-  const ground=position.ground && !type;
-  const land=category==="cars"||category==="trucks";
-  const level = !type ? ground ? "Ground" : "Vehicle type" : !vehicleClass ? "Class" : refinement;
-  const base: CatalogPosition = { query:position.query, access:position.access, favoritesOnly:position.favoritesOnly, group:"", anchor:0, mode:"Class" };
-  const nested: CatalogPosition = { ...base, vehicleClass, mode:refinement };
-  const browse = (type: WorkshopCategory, next: CatalogPosition) => workshopResults(entries,type,next,null,favorites);
-  const families = ground ? groundTypes : topTypes;
-  const options = !type ? families.map(([value,label])=>{
-    if(value==="ground"){
-      const {results}=browse("all",{...base,ground:true});
-      return {value,label,count:results.length,example:results[0]};
-    }
-    const {results}=browse(value,base);
-    return {value,label,count:results.length,example:results[0]};
-  }) : browse(category,vehicleClass?nested:base).groups.slice(1);
-  const scope = vehicleClass?nested:ground?{...base,ground:true}:base;
-  const all = browse(category,scope).results.length;
-  useLayoutEffect(()=>{
-    const menu=panel.current;
-    const button=menu?.querySelector<HTMLButtonElement>('[aria-pressed=true], [data-layer-option]:not(:disabled)');
-    button?.focus({preventScroll:true});
-    if(menu)menu.scrollTop=0;
-  },[category,vehicleClass,ground]);
-  const back=()=> vehicleClass ? onStep(category,base,true) : land ? onStep("all",{...base,ground:true},true) : type||ground ? onStep("all",base,true) : close();
-  return <section className="vehicle-layers" aria-label="Browse vehicles">
-    <div className="vehicle-path" data-controller-row>
-      <button type="button" data-layer-back aria-label="Back one vehicle layer" onClick={back}>‹</button>
-      <button type="button" onClick={()=>onStep("all",base,true)}>Vehicles</button>
-      {land && <button type="button" onClick={()=>onStep("all",{...base,ground:true},true)}>Ground</button>}
-      {type && <button type="button" onClick={()=>onStep(category,base,true)}>{type}</button>}
-      {vehicleClass && <strong>{vehicleClass}</strong>}
+  const [facet, setFacet] = useState<VehicleFacet | null>(null);
+  const [query, setQuery] = useState(position.query);
+  const [fileState, setFileState] = useState("");
+  const panel = useRef<HTMLElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const restore = useRef<VehicleFacet | null>(null);
+  const draft = useMemo(() => ({ ...position, query }), [position, query]);
+  const { count, modes } = useMemo(() => {
+    const browse = (current: CatalogPosition) => workshopResults(entries, category, current, null, favorites);
+    const base = browse(draft);
+    const modes = vehicleFacets(category).map(mode => {
+      const current = mode === "Access" ? draft : focusGroup(draft, mode);
+      const options = mode === "Access" ? base.accessModes : (current === draft ? base : browse(current)).groups;
+      const choices = options.filter(option => option.value && option.count);
+      const value = mode === "Access" ? current.access : current.group;
+      const active = options.find(option => value && option.value === value);
+      return { mode, current, choices, value, active };
+    }).filter(({choices, value}) => choices.length > 1 || value);
+    return { count:base.results.length, modes };
+  }, [category, draft, entries, favorites]);
+  const layer = modes.find(item => item.mode === facet);
+  const choose = (value: string) => {
+    if (layer) commit({ ...layer.current, [layer.mode === "Access" ? "access" : "group"]:value });
+  };
+  const back = () => {
+    if (!layer) { close(); return; }
+    restore.current = layer.mode;
+    setFacet(null);
+  };
+
+  // Never steal focus for a text field on touch. B returns to the same picture.
+  useLayoutEffect(() => {
+    const root = panel.current;
+    if (!root) return;
+    const target = restore.current ? '[data-filter-mode="' + restore.current + '"]' : '[data-layer-option][aria-pressed=true]';
+    restore.current = null;
+    const focus = root.querySelector<HTMLElement>(target)
+      ?? root.querySelector<HTMLElement>("[data-layer-option], [data-filter-mode]")
+      ?? root.querySelector<HTMLElement>("[data-layer-back]");
+    focus?.focus({preventScroll:true});
+  }, [facet]);
+  const apply = () => commit(draft);
+  return <section ref={panel} className="vehicle-refine" aria-label="Refine vehicles">
+    <div className="refine-heading" data-controller-row>
+      <GameButton variant="custom" data-layer-back aria-label={layer ? "Back to Refine" : "Back to vehicles"}
+        pressFeedback onPress={back}>
+        <span aria-hidden="true">‹</span> {layer?.mode ?? "Refine"}
+      </GameButton>
+      {(layer ? !!layer.value : activeFilters(draft).length > 0 || !!position.query) &&
+        <GameButton variant="custom" data-filter-clear aria-label={layer ? "Clear " + layer.mode : "Clear filters"}
+          pressFeedback onPress={layer ? () => choose("") : clear}>Clear</GameButton>}
     </div>
-    <div className="vehicle-layer-title">{level}</div>
-    <div ref={panel} className="vehicle-groups" data-controller-grid data-controller-columns={2} role="group" aria-label={level}>
-      <div data-controller-row><button type="button" data-layer-option="all" onClick={()=>{
-        onStep(category,scope);
-      }}><span>↳</span><span>Show all models</span><span>{all}</span></button></div>
-      {options.filter(option=>!catalog||option.count).map(({value,label,count,example})=><div key={value} data-controller-row>
-        <button type="button" data-layer-option={value} disabled={!count} aria-pressed={selected===value}
-          onClick={()=>{
-            if(!type && value==="ground")onStep("all",{...base,ground:true},true);
-            else if(!type)onStep(value as WorkshopCategory,base,true);
-            else if(!vehicleClass)onStep(category,{...nested,vehicleClass:value},true);
-            else {onStep(category,{...nested,group:value});}
-          }}>
-          <VehicleSilhouette example={example}/><span>{label}</span><span>{count}</span>
-        </button>
-      </div>)}
+    <div key={facet ?? "refine"} className="refine-scroll"
+      onFocus={event => event.target.scrollIntoView?.({ block:"nearest", inline:"nearest" })}>
+      {!layer && <div className="refine-search" data-controller-row>
+        <input ref={field} type="search" value={query} aria-label="Search vehicles" placeholder="Search vehicles"
+          autoComplete="off" spellCheck={false} enterKeyHint="search" maxLength={80}
+          onChange={event => setQuery(event.currentTarget.value)}
+          onKeyDown={event => {
+            if (event.nativeEvent.isComposing) return;
+            if (event.key === "Escape") {
+              event.preventDefault();
+              back();
+            } else if (event.key === "Enter") {
+              event.preventDefault();
+              apply();
+            } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              panel.current?.querySelector<HTMLElement>(event.key === "ArrowUp" ? "[data-layer-back]" :
+                "[data-filter-mode], [data-filter-results]")?.focus({preventScroll:true});
+            }
+          }}/>
+        {query && <GameButton variant="custom" aria-label="Clear search"
+          onPress={() => { setQuery(""); field.current?.focus(); }}>×</GameButton>}
+      </div>}
+      <div className="refine-grid" data-controller-row data-controller-columns="2"
+        role="group" aria-label={layer?.mode ?? "Filter options"}>
+        {layer ? layer.choices.map(({ value, label, count, example }) =>
+          <GameButton variant="custom" key={value} pressFeedback data-layer-option={value}
+            aria-pressed={layer.value === value} onPress={() => choose(value)}>
+            <VehiclePicture item={example}/>
+            <span>{label} <b>{count}</b></span>
+          </GameButton>
+        ) : modes.map(({ mode, choices, active, value }, index) => {
+          const item = active?.example ?? choices[index % choices.length]?.example;
+          return <GameButton variant="custom" key={mode} data-filter-mode={mode} pressFeedback
+            onPress={() => setFacet(mode)}>
+            {item && <VehiclePicture item={item}/>}
+            <span>{mode}</span>
+            {value && <small>{active?.label ?? value}</small>}
+          </GameButton>;
+        })}
+      </div>
     </div>
+    {!layer && <div className="refine-footer" data-controller-row>
+      <GameButton variant="custom" data-catalog-swap aria-label="Swap vehicle and catalog" title="Swap vehicle and catalog"
+        aria-pressed={catalogFirst} onPress={onSwap}>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 8h17l-4-4M21 16H4l4 4"/>
+        </svg>
+      </GameButton>
+      {localPreview && allowFleetFiles && <>
+        <input hidden ref={picker} type="file" accept=".glb" multiple onChange={async event => {
+          const files = Array.from(event.currentTarget.files ?? []);
+          event.currentTarget.value = "";
+          if (!files.length) return;
+          setFileState("…");
+          try {
+            const count = await openFleetFiles(files);
+            if (!panel.current) return;
+            setFileState(String(count));
+            if (count) commit({ ...initialCatalogPosition(), query:"normalized" });
+          } catch { setFileState("!"); }
+        }}/>
+        <GameButton variant="custom" disabled={fileState === "…"} aria-label="Open private fleet GLBs for local preview"
+          title="Preview matching private fleet GLBs on this device" onPress={() => picker.current?.click()}>{fileState || "+ GLB"}</GameButton>
+      </>}
+      <GameButton variant="custom" data-filter-results pressFeedback onPress={apply}>
+        Show {count} {count === 1 ? "vehicle" : "vehicles"}
+      </GameButton>
+    </div>}
   </section>;
 }

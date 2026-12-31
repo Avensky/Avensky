@@ -44,13 +44,18 @@ test("the workshop keeps one card per family and selects the exact build", async
     const get = selector => document.querySelector(selector);
     const options = () => [...document.querySelectorAll("[data-family-build]")].map(b=>b.dataset.familyBuild);
     const build = id => get('[data-family-build="'+id+'"]');
+    const click = selector => act(async () => {
+      const target = get(selector);
+      assert.ok(target && !target.disabled, selector);
+      target.click();
+    });
     const openBuilds = async () => {
       const hero = get("[data-vehicle-customize]");
       if (hero) {
         await act(async()=>hero.click());
         await act(async()=>get('[data-look="kits"]').click());
       } else {
-        await act(async()=>get(".fleet-inspect > button[aria-pressed=false]").click());
+        await click("[data-vehicle-inspect][aria-pressed=false]");
         const summary = get(".family-builds").closest("details").querySelector("summary");
         await act(async()=>summary.click());
       }
@@ -63,11 +68,14 @@ test("the workshop keeps one card per family and selects the exact build", async
     const controller = detail => act(async () => {
       window.dispatchEvent(new CustomEvent("avenlab:panel-action", { detail }));
     });
-    const check = id => {
+    const check = async id => {
       assert.equal(get(".vehicle-build select"),null);
       assert.equal(get("[data-family-build]"),null,"no second build picker on the catalog");
       const card = get('[data-grid-item][aria-pressed="true"]');
       assert.ok(card && !card.disabled && !card.closest("[hidden]"), "visible selection for " + id);
+      assert.equal(get("[data-fleet-launch],[data-open-garage]"), null, "no launch controls on the catalog");
+      await click("[data-open-vehicle-actions]");
+      assert.equal(get("[data-grid-item]"), null, "actions replace the catalog");
       if (id === "ae86") {
         assert.equal(card.dataset.hero, id);
         assert.equal(preview.getState().fleetVehicle, null);
@@ -76,10 +84,13 @@ test("the workshop keeps one card per family and selects the exact build", async
         assert.equal(card.dataset.fleetCraft, id);
         assert.equal(preview.getState().fleetVehicle.id, id);
         if (get("[data-open-garage]")) {
+          assert.ok(get("[data-vehicle-favorite]"));
           assert.equal(get("[data-open-garage]").dataset.openGarage, id);
           assert.equal(get("[data-fleet-launch]"),null);
         } else assert.equal(get("[data-fleet-launch]").dataset.fleetLaunch, id);
       }
+      await click("[data-actions-back]");
+      assert.equal(document.activeElement, get("[data-open-vehicle-actions]"));
     };
     root = createRoot(get("main"));
     await t.test("grouping retains the hero, filtered trial, and separate chassis generations", async () => {
@@ -129,19 +140,17 @@ test("the workshop keeps one card per family and selects the exact build", async
       assert.deepEqual(results.filter(row => ae86.includes(row.id)).map(row => row.id), [pandem]);
       assert.equal(results[position.anchor].id, pandem);
       await act(async () => root.render(h(HeroWorkshop, { key: "review", reviewHero: HEROES[0].id, reviewTrial })));
-      check(pandem);
-      assert.ok(get("[data-open-garage]"));
-      assert.ok(get("[data-vehicle-favorite]"));
+      await check(pandem);
       await act(async () => get('[data-fleet-craft][aria-pressed="true"]').click());
       assert.ok(get("[data-vehicle-picker][data-inspecting]"));
       assert.ok(get(".fleet-customizer"));
       assert.equal(get(".inspection-views"),null);
-      await act(async () => get(".fleet-inspect > button[aria-pressed=true]").click());
-      check(pandem);
+      await click("[data-vehicle-inspect][aria-pressed=true]");
+      await check(pandem);
       await openBuilds();
       assert.deepEqual(new Set(options()),new Set(ae86));
       await choose(stock);
-      check(stock);
+      await check(stock);
       await openBuilds();
       build(stock).focus();
       const adjacent = options()[(options().indexOf(stock)^1)];
@@ -150,9 +159,9 @@ test("the workshop keeps one card per family and selects the exact build", async
       await controller("left");
       assert.equal(document.activeElement.dataset.familyBuild,stock);
       await choose("ae86");
-      check("ae86");
+      await check("ae86");
       await choose(project);
-      check(project);
+      await check(project);
     });
 
     await t.test("Sierra variants keep their own tab, selection and access after a round trip", async () => {
@@ -164,7 +173,7 @@ test("the workshop keeps one card per family and selects the exact build", async
       assert.ok(get('[data-hero=sierra][aria-pressed=true]'));
       await choose(hd);
       assert.equal(tab("trucks").getAttribute("aria-selected"), "true");
-      check(hd);
+      await check(hd);
       await choose("sierra");
       assert.equal(tab("cars").getAttribute("aria-selected"), "true");
       assert.ok(get('[data-hero=sierra][aria-pressed=true]'));
@@ -186,7 +195,7 @@ test("the workshop keeps one card per family and selects the exact build", async
         useHeroLoadouts.getState().adopt("unit", "mechanic", {});
         root.render(h(HeroWorkshop, { key: "unit" }));
       });
-      check(suv);
+      await check(suv);
       await openBuilds();
       const headings = [...document.querySelectorAll(".fleet-customizer summary")].filter(s => s.textContent === "Body kits");
       assert.equal(headings.length, 1);
@@ -225,7 +234,7 @@ test("the workshop keeps one card per family and selects the exact build", async
         localStorage.setItem("avensky.trialPaint.1.other."+stock, JSON.stringify({color:"#00ff00",finish:"Metallic"}));
         root.render(h(HeroWorkshop, { key: "driver" }));
       });
-      check(pandem);
+      await check(pandem);
       assert.equal(window.location.search+window.location.hash,"?extra=1#ok");
       assert.equal(useHeroLoadouts.getState().defaultHero,"ae86");
       assert.equal(requests.length,0);
@@ -239,22 +248,24 @@ test("the workshop keeps one card per family and selects the exact build", async
       assert.deepEqual(saved(pandem), {color:"#eea501",finish:"Matte"});
       assert.equal(useHeroLoadouts.getState().loadouts.ae86.body, "#025eaa");
       assert.equal(saved(stock), null);
-      await act(async () => get(".fleet-inspect > button[aria-pressed=true]").click());
-      await act(async () => get('[aria-label="Search and filter vehicles"]').click());
+      await click("[data-vehicle-inspect][aria-pressed=true]");
+      await click("[data-open-filters]");
       await act(async () => {
         const field = get('[aria-label="Search vehicles"]');
         Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(field, "Model 3");
         field.dispatchEvent(new Event("input", { bubbles: true }));
       });
+      assert.equal(get("[data-grid-item]"), null, "previewing search keeps the catalog hidden");
+      await click("[data-filter-results]");
       assert.equal(document.querySelectorAll("[data-grid-item]").length, 1);
-      await act(async () => get('[data-fleet-craft="' + standard + '"]').click());
-      check(standard);
+      await check(standard);
       await openBuilds();
       assert.deepEqual(new Set(options()), new Set([standard, realistic]));
       await choose(realistic);
-      check(realistic);
+      await check(realistic);
       assert.deepEqual(requests, []);
-      await act(async () => get("[data-fleet-launch]").click());
+      await click("[data-open-vehicle-actions]");
+      await click("[data-fleet-launch]");
       assert.deepEqual(requests.map(r => [r.action, r.world_id, r.vehicle]), [
         ["world_join", world.id, undefined], ["staging_fleet_select", world.id, realistic],
       ]);

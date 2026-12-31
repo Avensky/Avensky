@@ -22,7 +22,7 @@ export function MenuShortcuts({
   hold?: boolean;
   chat?: boolean;
   directions?: "vertical" | "both";
-  secondaryTabs?: boolean;
+  secondaryTabs?: boolean | string;
   selectLabel?: string;
   selectAction?: boolean;
   navigate?: boolean;
@@ -41,7 +41,7 @@ export function MenuShortcuts({
         </span>}
         {selectAction && <span><ControlGlyph controller="A" /> {selectLabel ?? (hold ? "Select / hold" : "Select")}</span>}
         {tabs && <span><span className="controller-shortcut-keys"><ControlGlyph controller={["LB", "RB"]} keyboard="Q / E" /></span> Tabs</span>}
-        {secondaryTabs && <span><ControlGlyph controller={["LT", "RT"]} keyboard="1 / 3" /> Field</span>}
+        {secondaryTabs && <span><ControlGlyph controller={["LT", "RT"]} keyboard="1 / 3" /> {typeof secondaryTabs === "string" ? secondaryTabs : "Field"}</span>}
         {chat && <span><ControlGlyph controller="X" keyboard="T" /> Chat</span>}
       </>}
       {back && (backAction ? (
