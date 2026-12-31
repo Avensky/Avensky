@@ -70,6 +70,19 @@ const credentials = '<main class="garage-entry-body"><section class="garage-entr
   '</form><div class="garage-recovery"><a href="/__alpha/forgot-password">Forgot password?</a></div></section></main>';
 const protectedPage = '<div id="root"></div><script type="module" src="/assets/game.js"></script>';
 const portalScript = await readFile(new URL("../public/images/sign-in-navigation.js", import.meta.url), "utf8");
+function fixtureLocks(window, held = new Set()) {
+  Object.defineProperty(window.navigator, "locks", { configurable: true, value: {
+    async request(name, options, callback) {
+      assert.equal(options.mode, "exclusive");
+      assert.equal(options.ifAvailable, true);
+      if (held.has(name)) return callback(null);
+      held.add(name);
+      try { return await callback({ name }); }
+      finally { held.delete(name); }
+    },
+  } });
+}
+
 
 test("a blocked tab can open the public sign-in form without logging out the active tab", async () => {
   const { window } = new JSDOM('<div id="root">' + garageBackdrop() + '</div>', { url: base, runScripts: "outside-only" });
@@ -224,6 +237,7 @@ function entryFixture(hash = "") {
     document.querySelector("#root").append(room, screen);
     document.querySelector("#startup-screen").remove();
   }
+  fixtureLocks(window);
   window.eval(portalScript);
   return { window, document, canvas, requests, answers, mount,
     submit: () => document.querySelector("form").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })),
@@ -270,8 +284,8 @@ test("three duplicate-like tabs assign independent sign-in slots and retain each
   } finally { for (const { window } of fixtures) window.close(); }
 });
 
-test("tab-local selector and player identity fail closed without legacy fallback", () => {
-  const { window } = new JSDOM("", { url: base });
+test("tab-local selector and player identity fail closed without legacy fallback", async () => {
+  const { window } = new JSDOM("", { url: base, runScripts: "outside-only" });
   const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
   try {
     Object.defineProperty(globalThis, "window", { value: window, configurable: true });
@@ -279,6 +293,10 @@ test("tab-local selector and player identity fail closed without legacy fallback
     assert.equal(stagingSocketProtocol(true), "avensky-reconnect-v1");
     const slot = "c".repeat(32);
     window.sessionStorage.setItem(STAGING_TAB_SLOT_KEY, slot);
+    assert.equal(stagingSocketProtocol(), "avensky-tab-v1.invalid", "no socket before lease");
+    fixtureLocks(window);
+    window.eval(portalScript);
+    assert.equal(await window.avenskyPortalNavigation.ensureTabLease(), true);
     assert.equal(stagingSocketProtocol(), "avensky-tab-v1." + slot);
     assert.equal(stagingSocketProtocol(true), "avensky-tab-reconnect-v1." + slot);
     const request = stagingPortalRequest("/__alpha/account/email-request");
@@ -292,6 +310,8 @@ test("tab-local selector and player identity fail closed without legacy fallback
     window.sessionStorage.setItem(STAGING_TAB_SLOT_KEY, "corrupt");
     assert.equal(stagingSocketProtocol(), "avensky-tab-v1.invalid");
     assert.equal(stagingPortalRequest("/__alpha/session").headers.get("X-Avensky-Tab-Slot"), "invalid");
+    window.sessionStorage.removeItem(STAGING_TAB_SLOT_KEY);
+    assert.equal(stagingSocketProtocol(), "avensky-tab-v1.invalid", "lost storage cannot fall back to legacy");
   } finally {
     if (previous) Object.defineProperty(globalThis, "window", previous);
     else delete globalThis.window;
@@ -311,6 +331,7 @@ test("selected account actions and native account reload never use the legacy ro
   let profileId = "profile-a";
   try {
     window.sessionStorage.setItem(STAGING_TAB_SLOT_KEY, slot);
+    assert.equal(await window.avenskyPortalNavigation.ensureTabLease(), true);
     Object.defineProperty(globalThis, "window", { value: window, configurable: true });
     Object.defineProperty(globalThis, "fetch", { configurable: true, value: async (url, options) => {
       requests.push([url, options.headers.get("X-Avensky-Tab-Slot"), options.headers.get("X-Avensky-Expected-Profile")]);
@@ -359,6 +380,7 @@ test("selected account actions and native account reload never use the legacy ro
       assert.equal(options.headers.get("X-Avensky-Tab-Slot"), slot);
       return { ok: true, url: base + accountPath, headers: new Headers({ "content-type": "text/html" }), text: async () => account };
     };
+    fixtureLocks(reload);
     reload.eval(portalScript);
     await new Promise(resolve => setImmediate(resolve));
     assert.match(reload.document.querySelector("main").textContent, /Selected account/);
@@ -685,4 +707,25 @@ test("the fatal recovery surface has intrinsic brand and control sizing without 
     assert.equal(document.querySelector("button").textContent, "Retry game");
     assert.equal(document.querySelector("link[rel=stylesheet]"), null);
   } finally { window.close(); }
+});
+
+
+test("copied portal storage cannot use the original tab lease or POST a logout", async () => {
+  const held = new Set(), slot = "b".repeat(32);
+  const tabs = [new JSDOM("", { url: base, runScripts: "outside-only" }), new JSDOM("", { url: base, runScripts: "outside-only" })];
+  try {
+    for (const { window } of tabs) {
+      fixtureLocks(window, held);
+      window.sessionStorage.setItem(STAGING_TAB_SLOT_KEY, slot);
+      window.eval(portalScript);
+    }
+    assert.equal(await tabs[0].window.avenskyPortalNavigation.ensureTabLease(), true);
+    assert.equal(await tabs[1].window.avenskyPortalNavigation.ensureTabLease(), false);
+    assert.equal(tabs[0].window.avenskyPortalNavigation.hasTabLease(slot), true);
+    let requests = 0;
+    tabs[1].window.fetch = async () => { requests++; throw Error("Unexpected request"); };
+    await assert.rejects(tabs[1].window.avenskyPortalNavigation.showSignIn(true), /cannot use another tab/);
+    assert.equal(requests, 0);
+    assert.equal(tabs[0].window.avenskyPortalNavigation.hasTabLease(slot), true);
+  } finally { for (const { window } of tabs) window.close(); }
 });

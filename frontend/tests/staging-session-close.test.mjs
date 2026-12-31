@@ -44,7 +44,7 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     transport = await vite.ssrLoadModule("/src/net/rustSocket.ts");
     const { useSocialStore: social } = await vite.ssrLoadModule("/src/store/social/socialStore.ts");
     const { useUIStore: ui } = await vite.ssrLoadModule("/src/store/menus/uiStore.ts");
-    window.avenskyPortalNavigation = { async showSignIn(...args) { formRequests.push(args); } };
+    window.avenskyPortalNavigation = { async showSignIn(...args) { formRequests.push(args); }, hasTabLease(slot) { return slot === "a".repeat(32); } };
     t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
     const stayPaused = () => {
       const count = sockets.length;
@@ -136,3 +136,4 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     }
   }
 });
+

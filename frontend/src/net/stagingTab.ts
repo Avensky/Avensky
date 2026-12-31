@@ -4,11 +4,28 @@ export const STAGING_TAB_PROFILE_KEY = "avensky:staging-tab-profile-v1";
 const prefix = "/__alpha/tab-session/";
 const invalidSlot = "invalid";
 
+type TabLeaseNavigation = { ensureTabLease?(): Promise<boolean>; hasTabLease?(slot: string): boolean; hasAnyTabLease?(): boolean };
+function leaseNavigation(): TabLeaseNavigation | undefined {
+  return (window as Window & { avenskyPortalNavigation?: TabLeaseNavigation }).avenskyPortalNavigation;
+}
+
+export async function prepareStagingTabLease(): Promise<boolean> {
+  if (typeof window === "undefined" || window.location.origin !== "https://staging.avensky.com") return true;
+  try {
+    if (window.sessionStorage.getItem(STAGING_TAB_SLOT_KEY) === null) return !leaseNavigation()?.hasAnyTabLease?.();
+    if (!leaseNavigation()?.ensureTabLease) {
+      const script = "/__alpha/entry/sign-in-navigation.js";
+      await import(/* @vite-ignore */ script);
+    }
+    return await leaseNavigation()?.ensureTabLease?.() === true;
+  } catch { return false; }
+}
+
 export function stagingTabSlot(): string | null {
   if (typeof window === "undefined") return null;
   try {
     const slot = window.sessionStorage.getItem(STAGING_TAB_SLOT_KEY);
-    return slot === null || /^[0-9a-f]{32}$/.test(slot) ? slot : invalidSlot;
+    return slot === null ? (leaseNavigation()?.hasAnyTabLease?.() ? invalidSlot : null) : /^[0-9a-f]{32}$/.test(slot) && leaseNavigation()?.hasTabLease?.(slot) === true ? slot : invalidSlot;
   } catch {
     // Broken tab storage is not a reason to select another account.
     return invalidSlot;
@@ -42,3 +59,4 @@ export function stagingPortalRequest(path: string, headers: HeadersInit = {}): {
     : path === "/sign-in" ? prefix + "sign-in" : path;
   return { path: route, headers: selected };
 }
+

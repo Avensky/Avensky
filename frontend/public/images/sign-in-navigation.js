@@ -7,30 +7,83 @@
   const slotKey = "avensky.staging.tab-slot.v1";
   const profileKey = "avensky:staging-tab-profile-v1";
   const tabPrefix = "/__alpha/tab-session/";
-  function currentSlot() {
+  let activeLease, pendingLease;
+  function savedSlot() {
     try {
       const slot = sessionStorage.getItem(slotKey);
       return slot === null || /^[0-9a-f]{32}$/.test(slot) ? slot : "invalid";
     } catch { return "invalid"; }
   }
-  function beginIndependentSignIn() {
-    const slot = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
-    // Persist before the POST. A lost response or a duplicate tab cannot fall
-    // back to an older account; a new credential attempt allocates a new slot.
-    sessionStorage.setItem(slotKey, slot);
-    sessionStorage.removeItem(profileKey);
-    if (currentSlot() !== slot) throw Error("This tab cannot retain its account.");
+  function hasTabLease(slot) {
+    return Boolean(activeLease && activeLease.slot === slot && savedSlot() === slot);
   }
-  function scopedFetch(path, options = {}) {
+  function currentSlot() {
+    const slot = savedSlot();
+    if (slot === null && !activeLease) return null;
+    return hasTabLease(slot) ? slot : "invalid";
+  }
+  async function claimTabLease(slot) {
+    if (!navigator.locks?.request || !/^[0-9a-f]{32}$/.test(slot)) return undefined;
+    let resolveClaim, release;
+    const claimed = new Promise(resolve => { resolveClaim = resolve; });
+    const held = new Promise(resolve => { release = resolve; });
+    const lease = { slot, release };
+    try {
+      Promise.resolve(navigator.locks.request("avensky.staging.tab:" + slot,
+        { mode: "exclusive", ifAvailable: true }, lock => {
+          resolveClaim(lock ? lease : undefined);
+          return lock ? held : undefined;
+        })).catch(() => resolveClaim(undefined)).finally(() => {
+          if (activeLease === lease) activeLease = undefined;
+        });
+    } catch { resolveClaim(undefined); }
+    return claimed;
+  }
+  async function ensureTabLease() {
+    const slot = savedSlot();
+    if (slot === null) return !activeLease;
+    if (hasTabLease(slot)) return true;
+    if (activeLease || slot === "invalid") return false;
+    if (pendingLease) return pendingLease;
+    pendingLease = (async () => {
+      const lease = await claimTabLease(slot);
+      if (!lease) return false;
+      if (savedSlot() !== slot) { lease.release(); return false; }
+      activeLease = lease;
+      return true;
+    })().finally(() => { pendingLease = undefined; });
+    return pendingLease;
+  }
+  async function beginIndependentSignIn() {
+    // Only explicit credential submission may change the selected account.
+    // Keep the old lease until the new one is held and persisted; do not
+    // revoke the old grant or modify another document's sessionStorage.
+    if (pendingLease) await pendingLease;
+    const slot = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+    const lease = await claimTabLease(slot);
+    if (!lease) throw Error("This tab cannot select an independent account.");
+    try {
+      sessionStorage.setItem(slotKey, slot);
+      sessionStorage.removeItem(profileKey);
+      if (savedSlot() !== slot) throw Error("This tab cannot retain its account.");
+    } catch (error) { lease.release(); throw error; }
+    const old = activeLease;
+    activeLease = lease;
+    old?.release();
+  }
+  async function scopedFetch(path, options = {}) {
     const url = new URL(path, location.origin);
     if (url.origin !== location.origin) throw Error("The account portal is unavailable.");
-    const slot = currentSlot();
     const headers = new Headers(options.headers);
-    if (slot !== null && options.credentials !== "omit") {
-      headers.set("X-Avensky-Tab-Slot", slot);
-      if (url.pathname === "/sign-in") url.pathname = tabPrefix + "sign-in";
-      else if (url.pathname.startsWith("/__alpha/") && !url.pathname.startsWith(tabPrefix))
-        url.pathname = tabPrefix + url.pathname.slice("/__alpha/".length);
+    if (options.credentials !== "omit") {
+      if ((savedSlot() !== null || activeLease) && !await ensureTabLease()) throw Error("This tab cannot use another tab's account. Sign in independently.");
+      const slot = currentSlot();
+      if (slot !== null) {
+        headers.set("X-Avensky-Tab-Slot", slot);
+        if (url.pathname === "/sign-in") url.pathname = tabPrefix + "sign-in";
+        else if (url.pathname.startsWith("/__alpha/") && !url.pathname.startsWith(tabPrefix))
+          url.pathname = tabPrefix + url.pathname.slice("/__alpha/".length);
+      }
     }
     return fetch(url, { credentials: "same-origin", mode: "same-origin", cache: "no-store", ...options, headers });
   }
@@ -472,7 +525,7 @@
     window.dispatchEvent(new Event("avensky:portal-form"));
     reveal?.(suspendGameStyles);
   }
-  window.avenskyPortalNavigation = { independentTabGrants: 1, showSignIn, showAccount, beginHandoff, captureLogout };
+  window.avenskyPortalNavigation = { independentTabGrants: 1, ensureTabLease, hasTabLease, hasAnyTabLease: () => Boolean(activeLease), showSignIn, showAccount, beginHandoff, captureLogout };
   async function navigate(url, options, submittedForm) {
     if (pending) return;
     pending = true;
@@ -488,7 +541,7 @@
       // Only the verified new portal form opts into a fresh independent slot.
       // A scoped session must never submit credentials to an older portal.
       if (freshCredentials) {
-        if (submittedForm?.closest("main[data-tab-grants='1']")) beginIndependentSignIn();
+        if (submittedForm?.closest("main[data-tab-grants='1']")) await beginIndependentSignIn();
         else if (currentSlot() !== null) throw Error("The account portal needs an update.");
         else sessionStorage.removeItem(profileKey);
       }
@@ -608,3 +661,4 @@
       void navigate(new URL(route + location.hash, location.origin));
   }
 })();
+

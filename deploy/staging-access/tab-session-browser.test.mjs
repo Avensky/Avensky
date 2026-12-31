@@ -26,6 +26,7 @@ test("real Chromium cookie jar isolates three draft portal grants and active clo
   const key = await readFile(join(dir, "key.pem"));
   const cert = await readFile(join(dir, "cert.pem"));
   const helper = await readFile(new URL("../../frontend/src/net/stagingTabSession.mjs", import.meta.url));
+  const productionNavigation = await readFile(new URL("../../frontend/public/images/sign-in-navigation.js", import.meta.url), "utf8");
   const emails = ["a@example.test", "b@example.test", "c@example.test"];
   const profiles = new Map(emails.map((email, i) => [email, String(i + 1).repeat(32)]));
   const password = "synthetic tab fixture password only";
@@ -132,4 +133,42 @@ test("real Chromium cookie jar isolates three draft portal grants and active clo
   assert.deepEqual(await identity(pages[0]), { status: 200, email: emails[0] });
   assert.deepEqual(await identity(pages[2]), { status: 200, email: emails[2] });
   assert.deepEqual(calls.filter(c => c[0] === "disconnect"), [["disconnect", profiles.get(emails[1])]]);
+  // Exercise the production navigation script, not just the standalone
+  // helper. Fresh isolated context; these labels are synthetic and no real
+  // portal grants are issued or inspected here.
+  const production = await browser.newContext({ ignoreHTTPSErrors: true });
+  await production.route("**/*", route => new URL(route.request().url()).origin === origin
+    ? route.continue() : route.abort());
+  const actualPages = [];
+  for (const slot of slots) {
+    const page = await production.newPage();
+    actualPages.push(page);
+    await page.goto(origin + "/fixture");
+    await page.evaluate(value => sessionStorage.setItem("avensky.staging.tab-slot.v1", value), slot);
+    await page.addScriptTag({ content: productionNavigation });
+    assert.equal(await page.evaluate(() => window.avenskyPortalNavigation.ensureTabLease()), true);
+  }
+  // Native reload releases the old document lease, reacquires the same slot.
+  await actualPages[0].reload();
+  await actualPages[0].addScriptTag({ content: productionNavigation });
+  assert.equal(await actualPages[0].evaluate(() => window.avenskyPortalNavigation.ensureTabLease()), true);
+  const actualPopupPromise = actualPages[0].waitForEvent("popup");
+  await actualPages[0].evaluate(() => { window.open("/fixture", "_blank"); });
+  const actualPopup = await actualPopupPromise;
+  await actualPopup.waitForLoadState();
+  assert.equal(await actualPopup.evaluate(() => sessionStorage.getItem("avensky.staging.tab-slot.v1")), slots[0]);
+  await actualPopup.addScriptTag({ content: productionNavigation });
+  assert.equal(await actualPopup.evaluate(() => window.avenskyPortalNavigation.ensureTabLease()), false);
+  let logoutRequests = 0;
+  actualPopup.on("request", request => { if (request.url().includes("sign-out")) logoutRequests++; });
+  assert.equal(await actualPopup.evaluate(async () => {
+    try { await window.avenskyPortalNavigation.showSignIn(true); return false; }
+    catch { return true; }
+  }), true);
+  assert.equal(logoutRequests, 0);
+  for (let i = 0; i < 3; i++)
+    assert.equal(await actualPages[i].evaluate(slot => window.avenskyPortalNavigation.hasTabLease(slot), slots[i]), true);
+  await production.close();
+
 });
+
