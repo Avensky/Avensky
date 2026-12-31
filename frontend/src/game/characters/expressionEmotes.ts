@@ -2,8 +2,9 @@ import type { Emote } from "./garageEmotes";
 
 const fingertips = {
   leftHand: [.86, -.24, .62], rightHand: [-.86, -.24, .62],
-  leftPalm: [[-.94, .29, .21], [0, -.48, .87]], rightPalm: [[.94, .29, .21], [0, -.48, .87]],
-  fingers: ["point", "point"], joinIndexTips: true,
+  leftPalm: [[-1, .10, .24], [0, -.22, -.98]], rightPalm: [[1, .10, .24], [0, -.22, -.98]],
+  elbows: { l: [1, -.4, .24], r: [-1, -.4, .24] },
+  fingers: ["point", "point"], joinIndexTips: true, indexPadGap: .016,
 } as const;
 const handOnChest = {
   rightHand: [-.26, -.22, .5], rightPalm: [[.77, .42, -.1], [0, 0, -1]], fingers: [null, "open"],
@@ -27,7 +28,7 @@ const EXPRESSION_EMOTES = [
     [.16, { leftHand: [1.36, -.45, .57], rightHand: [-1.36, -.44, .57], head: [.13, -.07, -.035], rise: -.016, face: [-.11, .28] }],
     [.33, { ...fingertips, torso: [.07, 0, .015], head: [.075, -.045, -.065], sway: -.023, rise: -.025, face: [-.09, .76], wetEyes: .68 }],
     [.46, { ...fingertips, leftHand: [.84, -.26, .65], rightHand: [-.83, -.23, .66], head: [-.055, -.02, -.035], sway: -.016, rise: -.029, face: [.02, 1], wetEyes: .92 }],
-    [.58, { ...fingertips, joinIndexTips: false, leftHand: [1.12, -.26, .63], rightHand: [-1.1, -.23, .62], head: [-.077, .045, .045], rise: -.023, face: [.15, .86], wetEyes: .9 }],
+    [.58, { ...fingertips, indexPadGap: .067, leftHand: [1.12, -.26, .63], rightHand: [-1.1, -.23, .62], head: [-.077, .045, .045], rise: -.023, face: [.15, .86], wetEyes: .9 }],
     [.69, { ...fingertips, head: [-.105, .045, .066], sway: .02, rise: -.024, face: [.51, .65], wetEyes: .73 }],
     [.85, { leftHand: [1.31, -.42, .57], rightHand: [-1.29, -.42, .57], head: [.095, .045, .04], rise: -.016, face: [.64, .35], wetEyes: .24 }],
   ] },

@@ -1,3 +1,4 @@
+import { useWorldStore } from "../store/world/worldStore";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DoubleSide, Group, Vector3, type PerspectiveCamera, type OrthographicCamera } from "three";
@@ -12,6 +13,7 @@ import { regionalGrassTiles } from "./regionalGrass";
 import { MiniSanDiegoSurface } from "./MiniSanDiegoSurface";
 import { CoastalPlanting } from "./CoastalPlanting";
 import { isRegionalLand, isRegionalWater } from "./regionalSurfaceGeometry";
+import { SouthBayGroundContext, southBayBroadGround } from "./southBayGreenResidency";
 
 function setFarPlane(camera: PerspectiveCamera | OrthographicCamera, distance: number) {
   camera.far = distance;
@@ -28,14 +30,18 @@ export function ThreeCityStream({layout,showSkyline,children}: {
   const viewDistance = useRenderSettingsStore(s => s.cityViewDistance);
   const localRange = resolveCityViewDistance(quality, viewDistance);
   const touch = useMemo(() => window.matchMedia?.("(pointer: coarse)")?.matches ?? false, []);
-  const { skyline, clip } = threeCityRanges(localRange, viewDistance === "auto", touch, layout.map_id);
+  const [aerial,setAerial] = useState(false);
+  const regionalTrial = useWorldStore(s => !!s.map?.regionalLand);
   const binational = layout.map_id === "binational_practice";
+  const { skyline, clip } = threeCityRanges(localRange, viewDistance === "auto", touch, layout.map_id,aerial,regionalTrial);
   const surveyed = showSkyline && (layout.map_id === "mini_san_diego" || binational);
   const district = useMemo(() => surveyed ? { ...layout,
     objects: layout.objects.filter(item => !isRegionalLand(item) && !isRegionalWater(item) && !isGrass(item))
   } : layout, [layout, surveyed]);
   const grass = useMemo(() => surveyed ? regionalGrassTiles(layout.objects) : [], [surveyed, layout.objects]);
   const index = useMemo(() => indexCitySectors(district.objects), [district.objects]);
+  const greenGround = useMemo(() => indexCitySectors(binational && surveyed ? southBayBroadGround(layout.objects) : []),
+    [binational, surveyed, layout.objects]);
   const buildings = useMemo(() => district.objects.filter(isCitySkyline), [district.objects]);
   const root = useRef<Group>(null);
   const point = useMemo(() => new Vector3(), []);
@@ -47,7 +53,12 @@ export function ThreeCityStream({layout,showSkyline,children}: {
     return () => setFarPlane(camera,original);
   }, [camera, clip, showSkyline]);
   useFrame(() => {
-    if ((!grass.length && !Number.isFinite(localRange)) || !root.current) return;
+    if (!root.current) return;
+    if (binational && viewDistance==="auto") {
+      const high = camera.getWorldPosition(point).y > (aerial ? 240 : 320);
+      if(high!==aerial) setAerial(high);
+    }
+    if (!grass.length && !Number.isFinite(localRange)) return;
     const local = root.current.worldToLocal(camera.getWorldPosition(point));
     const col = sectorAt(local.x), row = sectorAt(local.z);
     if (col !== sector[0] || row !== sector[1]) setSector([col, row]);
@@ -57,6 +68,8 @@ export function ThreeCityStream({layout,showSkyline,children}: {
         ? visibleCityDistrict(index, buildings, sector[0], sector[1], localRange, skyline)
         : nearbyCityObjects(index, sector[0], sector[1], localRange)}
     : district, [district, index, buildings, localRange, skyline, sector, showSkyline]);
+  const residentGreenGround = useMemo(() => nearbyCityObjects(greenGround,sector[0],sector[1],
+    Number.isFinite(localRange) ? localRange : skyline), [greenGround,sector,localRange,skyline]);
   const farSurface = useMemo(() => showSkyline && skyline > localRange ? cityBackdrop(district.objects) : undefined,
     [district.objects, showSkyline, skyline, localRange]);
   useLayoutEffect(() => {
@@ -65,13 +78,13 @@ export function ThreeCityStream({layout,showSkyline,children}: {
   useLayoutEffect(() => () => farSurface?.geometry.dispose(), [farSurface]);
   return <group ref={root}>
     {surveyed && <MiniSanDiegoSurface key={layout.map_id} objects={layout.objects} binational={binational} />}
-    {surveyed && !binational && <CoastalPlanting objects={layout.objects} />}
-    {grass.filter(tile => sector[0] >= tile.left-1 && sector[0] <= tile.right+1 &&
+    {surveyed && !aerial && <CoastalPlanting objects={layout.objects} regional={binational} />}
+    {!aerial && grass.filter(tile => sector[0] >= tile.left-1 && sector[0] <= tile.right+1 &&
       sector[1] >= tile.top-1 && sector[1] <= tile.bottom+1).map(tile =>
       <GrassCover key={tile.key} objects={tile.objects} totalPatches={tile.totalPatches}/>)}
     {farSurface && <mesh geometry={farSurface.geometry} name="district-distant-ground">
       <meshStandardMaterial vertexColors roughness={1} side={DoubleSide}/>
     </mesh>}
-    {children(visible)}
+    <SouthBayGroundContext.Provider value={residentGreenGround}>{children(visible)}</SouthBayGroundContext.Provider>
   </group>;
 }

@@ -1,7 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from "three";
 import { isTorreyPine, torreyBluffPine } from "../props/torreyPines.ts";
 import { torreyPineCrown } from "./torreyPineCrown.ts";
-import { treeSeed } from "./treeDetail.ts";
+import { treeSeed } from "./treeSeed.ts";
 
 export type CanopyLevel = "close" | "middle" | "coarse";
 
@@ -147,3 +147,4 @@ export function geographicTreeCanopy(species: string, level: CanopyLevel) {
   }
   return finish();
 }
+

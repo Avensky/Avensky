@@ -62,6 +62,20 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
       };
       try {
         await transport.tuneRadioStation("soft-landing", radioStations.find(s => s.id === "soft-landing").tracks[0].id);
+        assert.ok(radio.getState().songNotice.includes(radio.getState().artist));
+        const finish = transport.reserveSongBreak("soft-landing");
+        const song = radio.getState().credits.id;
+        assert.equal(radio.getState().atBreak, false);
+        music.ended = true;
+        music.onended();
+        assert.equal(radio.getState().atBreak, true);
+        assert.equal(radio.getState().credits.id, song);
+        finish();
+        assert.equal(radio.getState().atBreak, false);
+        assert.notEqual(radio.getState().credits.id, song);
+        // Retune to a full recording regardless of which excerpt was next.
+        await transport.tuneRadioStation("soft-landing", song);
+        music.ended = false;
         const short = transport.beginBroadcast(false);
         await wait(350);
         assert.ok(!music.paused && Math.abs(music.volume - .6 * .19) < .001);
@@ -185,7 +199,7 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
       assert.deepEqual(commercial(500), ads[0]);
       for (const [station, { series }] of Object.entries(shows)) {
         assert.equal(radioStations.find(s => s.id === station).tracks.filter(t => !t.id.startsWith("review-")).length,
-          ({ "midnight-pass": 15, "neon-seoul": 7 })[station] ?? 2);
+          ({ "midnight-pass": 7, "neon-seoul": 7 })[station] ?? 6);
         const program = djProgram(station, "test-" + station);
         const next = () => program.next().value;
         assert.ok(next().text);

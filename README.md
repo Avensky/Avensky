@@ -18,6 +18,22 @@ Open **http://localhost:5174**. Choose **Player profile → Continue as guest**.
 
 If you received the transfer bundle, follow its **START-HERE.md** before installing dependencies. Preparing models on first launch takes longer than subsequent launches.
 
+### Review the world or prepare an update
+
+On private staging, open **Garage → World Editor → World updates → Inspect items**
+and select an item. **Inspect shopping mall** opens the mall directly. Inspection
+does not require creating an update, placing an object or saving a world.
+For final driving and walking checks, return to the staging Garage and choose
+**Enter World**. The editor's **Test & Save** checks an authoring session; it is
+not final acceptance of the deployed shared world.
+
+**My world** contains update drafts for the same San Diego–Baja world. Older
+local maps remain recoverable in **Archive**. Follow the
+[single-world checkpoint](docs/world-builder/single-world-staging.md): freeway
+connections and elevations first, railroad expansion afterward, and a planned
+Logan home/garage once its road frontage is established. See the
+[world editor guide](frontend/src/worldBuilder/README.md#prepare-world-updates).
+
 ### Harbor dispatch
 
 In **Harbor Loop** free drive, open **Mission Log → Dispatch**. Answer a friend's call with a 4WD, request roadside help, or haul bed cargo or a loaded recovery flatbed with the Sierra. The tow yard is on South Avenue. [See the driving and recovery guide](docs/HARBOR_DISPATCH.md) for bay limits, owner release and multiplayer checks.
@@ -89,6 +105,13 @@ review. Its [source audit](docs/animation/audits/2026-12-02-library/README.md)
 separates the existing library from proposed sequencer and playback features.
 
 ## World, story and character direction
+
+The [Infinite City streaming program](docs/world-builder/infinite-world-streaming.md)
+records the original goal reaffirmed on December 13: one continuous San Diego–Baja
+world, reusable assets and bounded active regions. Current regional streaming
+pilots retain full server collision; the next milestones separate authored
+world size from resident physics, rendering and network budgets. This direction
+does not claim that native collision streaming is already delivered.
 
 The [world and quest roadmap](docs/WORLD_ROADMAP.md) organizes the next development milestones: a living shared Harbor, the Borrowed Keys vanilla campaign, character continuity, and later city expansions. Ordinary quests and NPC relationships belong in the shared world; selected objectives can be contested and require real respawn waits. Only scenes that need a different story state or incompatible action use a limited instance.
 

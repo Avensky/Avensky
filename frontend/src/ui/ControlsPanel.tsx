@@ -36,13 +36,16 @@ export default function ControlsPanel({ controlsOnly = false, cockpitInstruments
   const roadControls = !flight && !propulsion;
   const layout = usePreferencesStore((s) => s.touchLayout);
   const liveIntegrated = useDriverCockpit(s => s.active);
+  const liveConsole = useDriverCockpit(s => s.console);
   const integrated = cockpitPresentation?.active ?? liveIntegrated;
+  const fitted = roadControls && integrated && (cockpitPresentation?.console ?? liveConsole);
   const physicalControls = useRef<HTMLElement>(null);
   const aimControls=!propulsion&&!controlsOnly&&allowed&&armed&&groups.turret;
-  const expanded=roadControls&&(groups.parking||groups.shifter||groups.ignition||(!controlsOnly&&groups.assists));
+  const expanded=roadControls&&(groups.parking||groups.shifter||(!fitted&&(groups.ignition||(!controlsOnly&&groups.assists))));
   useLayoutEffect(() => physicalControls.current ? bindCockpitBlocker("drive-dock", physicalControls.current,
-    ".console-foot-controls > *, .drive-comms-slot > *, .dock-equipment") : undefined,
-    [groups, layout, integrated, aimControls, expanded, flight, propulsion]);
+    // The landscape equipment wrapper uses display: contents and has no box.
+    ".console-foot-controls > *, .drive-comms-slot > *, .dock-equipment, .hud-parking, .hud-shifter, .turret-aim-module") : undefined,
+    [groups, layout, integrated, fitted, aimControls, expanded, flight, propulsion]);
   return (
     <>
       {flight && <FlightPracticeReadout/>}
@@ -51,13 +54,14 @@ export default function ControlsPanel({ controlsOnly = false, cockpitInstruments
         ref={physicalControls}
         className="drive-dock"
         data-futuristic={groups.futuristic}
+        data-native-dash={integrated && roadControls && !aimControls}
         data-expanded={expanded}
         data-aim-controls={aimControls}
         aria-label={propulsion ? "Boat controls" : flight ? "Aircraft controls" : "Drive controls"}
       >
-        {/* The transparent handbrake area is also a press target. Give exit and Comms
-            their own row; bottom anchoring keeps every physical control put. */}
-        <div className="drive-comms-slot"><DrivingExitControl /><CommsLauncher /></div>
+        {/* The fitted dashboard owns these actions. Other layouts reserve a
+            separate row clear of the transparent handbrake press target. */}
+        {!fitted && <div className="drive-comms-slot"><DrivingExitControl /><CommsLauncher /></div>}
         {(expanded||aimControls) && (
           <div className="dock-equipment">
             <div
@@ -81,8 +85,8 @@ export default function ControlsPanel({ controlsOnly = false, cockpitInstruments
         {groups.futuristic && aimControls && <VehicleAbilityActions/>}
         {/* This row defines the shared radio/HVAC width in styles/layout.css. */}
         <div className="console-foot-controls">
-          {roadControls && (!groups.futuristic || integrated) && <DrivingIgnition/>}
-          {(roadControls && !controlsOnly && (!groups.futuristic || cockpitInstruments) &&
+          {roadControls && !fitted && (!groups.futuristic || integrated) && <DrivingIgnition/>}
+          {(roadControls && !fitted && !controlsOnly && (!groups.futuristic || cockpitInstruments) &&
             <HudGroup
               id="assists"
               title="DRIVING ASSISTS"

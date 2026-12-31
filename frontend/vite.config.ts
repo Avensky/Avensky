@@ -5,19 +5,42 @@ import { fileURLToPath } from "node:url";
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { garageBackdrop, GARAGE_MODEL_PATH } from "./src/theme/garageEntry.ts";
 import { garageVoicePacks } from "./scripts/garage-voice-packs.mts";
+import { exactRegionalCatalogs } from "./scripts/exact-regional-catalogs.mts";
 import { build, defineConfig, loadEnv, type UserConfig, type ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 import { discoveredWardrobeCatalogFile, isWardrobeCatalogInput, wardrobeCatalogFile, wardrobeDirectory } from "./scripts/discover-wardrobe-garments.mts";
 import { findVillagerModel, hasCharacterModel, hasCompleteGarmentPanels, hasCompatibleWardrobeRevision, installedPackedVesperPortrait, rookActorUrls, vesperActorUrls } from "./scripts/character-model-paths.mts";
+import { cacheStagingReact } from "./scripts/staging-react-cache.mts";
 import { prepareBuild } from "./scripts/prepare-build.mjs";
 import { prepareRadio } from "./scripts/prepare-radio.mjs";
 import { publicRoot, releaseOutput, stagingRelease, type StagingRelease } from "./scripts/staging-release.mjs";
-import { isStreamedAsset } from "./src/assets/assetPaths.ts";
+import { isStreamedAsset, packAssetPaths } from "./src/assets/assetPaths.ts";
 import { resolveDeploymentEnvironment } from "./src/net/deploymentEnvironment.ts";
 
 const frontend = fileURLToPath(new URL(".", import.meta.url));
+
+// Legacy media has no game/UI consumers. Keep the originals for
+// local/source previews, but leave them out of bounded staging release archives.
+const sourceOnlyPublicMedia = new Set([
+  "/images/space.png",
+  "/images/SEASTRIKE-2043.png",
+  "/images/niwc.jpg",
+  "/images/niwc2.jpg",
+  "/images/niwc3.png",
+  // Current heroes use /images/heroes/*.webp.
+  "/portraits/boats/hawaii-rescue.png",
+  // These old standalone effects have no consumers. Keep the active
+  // car_start.mp3, current driving audio and every station track.
+  "/sounds/accelerate.mp3",
+  "/sounds/boost.mp3",
+  "/sounds/crash.mp3",
+  "/sounds/engine.mp3",
+  "/sounds/honk.mp3",
+  "/sounds/tire-brake.mp3",
+  "/sounds/water.mp3",
+]);
 
 function assetDefines(release: StagingRelease | null) {
   const hasModel = (file: URL) => release
@@ -81,9 +104,7 @@ function assetDefines(release: StagingRelease | null) {
     : hasModel(garmentFile(style.url)));
   return {
     __FITTED_HAIR_IDS__: JSON.stringify(activeHair.map(style => style.id)),
-    __STAGING_ASSET_RELEASE__: JSON.stringify(release && {
-      id: release.id, paths: Object.fromEntries(Object.keys(release.assets).map(path => [path, true])),
-    }),
+    __STAGING_ASSET_RELEASE__: JSON.stringify(release && packAssetPaths(release.id, Object.keys(release.assets))),
     __HEROES_VEHICLE_PREVIEWS__: JSON.stringify(heroesVehiclePreviews),
     __ROOK_LAYER_ASSET_PATHS__: JSON.stringify(installedRookLayers),
     __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(activeImports
@@ -116,14 +137,23 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   // Offline world fixtures need the staging feature gates with installed local
   // assets. This opt-in is serve-only; release builds always use the manifest.
   const localHubPreview = command === "serve" && process.env.AVENSKY_LOCAL_HUB_PREVIEW === "1";
+  // Staging copies public files only in writeBundle. Start radio downloads
+  // now, handle early failures immediately, and require success before copy.
+  const radio = command === "build" && staging ? Promise.allSettled([prepareRadio()]) : null;
   if (command === "build") {
-    await prepareRadio();
+    if (!staging) await prepareRadio();
     prepareBuild(staging ? "staging" : "local");
+  }
+  const reactPlugins = react({ babel: { plugins: [["babel-plugin-react-compiler"]] } });
+  if (command === "build" && mode === "staging" && staging && process.env.AVENSKY_REACT_CACHE) {
+    cacheStagingReact(reactPlugins, frontend, process.env.AVENSKY_REACT_CACHE);
   }
   const release = staging && !localHubPreview ? stagingRelease(process.env.AVENSKY_PREBUILT_ASSETS) : null;
   return {
     publicDir: staging && command === "serve" && !localHubPreview ? false : undefined,
-    define: { ...assetDefines(release), __GARAGE_MODEL_URL__: JSON.stringify(release
+    define: { ...assetDefines(release),
+      __REVIEW_COMMIT__: JSON.stringify(staging ? process.env.GITHUB_SHA ?? "local" : "local"),
+      __GARAGE_MODEL_URL__: JSON.stringify(release
       ? "/__staging-assets/" + release.id + GARAGE_MODEL_PATH : GARAGE_MODEL_PATH) },
     // The road workbench has its own virtual bundle / preview build. Scanning all
     // preview HTML at app startup wasted work and attempted to resolve that bundle.
@@ -135,6 +165,10 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         input: [
           fileURLToPath(new URL("./src/game/welcome/garageRoomElement.ts", import.meta.url)),
           fileURLToPath(new URL("./index.html", import.meta.url)),
+          ...(staging ? [
+            fileURLToPath(new URL("./reviews.html", import.meta.url)),
+            fileURLToPath(new URL("./fleet-delivery.html", import.meta.url)),
+          ] : []),
           fileURLToPath(new URL("./previews/wardrobe-asset.html", import.meta.url)),
           fileURLToPath(new URL("./previews/geographic-city.html", import.meta.url)),
           fileURLToPath(new URL("./previews/binational-atlas.html", import.meta.url)),
@@ -142,8 +176,12 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         ],
       },
     },
+    // The pavement worker owns another copy of the exact terrain and
+    // collision inputs. Apply the same lossless packing as the main thread.
+    worker: { plugins: () => staging ? [exactRegionalCatalogs()] : [] },
     resolve: { dedupe: ["react", "react-dom", "three"] },
     plugins: [
+      exactRegionalCatalogs(),
       garageVoicePacks(),
       {
         name: "startup-garage",
@@ -154,6 +192,9 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
             // The startup image, preload and tab icon outlive a staging logout.
             // Serve the same SVG the public portal already allows without a cookie.
             if (staging && command === "build") html = html.replaceAll('"/images/logo.svg"', '"/__alpha/entry/logo.svg"');
+            // Caddy falls back to index.html. Leave before the garage starts.
+            if (staging && command === "build") html = html.replace("<head>", `<head>
+              <script>if(location.pathname==='/reviews'||location.pathname==='/reviews/')location.replace('/reviews.html'+location.search+location.hash)</script>`);
             return html.replace("<!-- staging garage -->", garageBackdrop());
           },
         },
@@ -161,6 +202,8 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
       release && {
         name: "staging-public-files",
         generateBundle(_, bundle) {
+          this.emitFile({ type: "asset", fileName: "review-build.json",
+            source: JSON.stringify({ commit: process.env.GITHUB_SHA ?? "local" }) });
           const entry = Object.values(bundle).find(chunk => chunk.type === "chunk" && chunk.isEntry &&
             chunk.facadeModuleId?.endsWith("/game/welcome/garageRoomElement.ts"));
           if (!entry || entry.type !== "chunk") throw new Error("Missing live garage entry");
@@ -190,17 +233,22 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
               rollupOptions: { output: { inlineDynamicImports: true } },
             },
           });
+          if (radio) {
+            const [result] = await radio;
+            if (result.status === "rejected") throw result.reason;
+          }
           const source = fileURLToPath(publicRoot);
           cpSync(source, resolve(frontend, options.dir ?? "dist-staging"), {
             recursive: true,
             filter: file => {
               const path = "/" + relative(source, file).split(sep).join("/");
-              return !/\.glb$/i.test(path) && !isStreamedAsset(path) && !path.startsWith("/models/heroes-generated/");
+              return !/\.glb$/i.test(path) && !isStreamedAsset(path) && !path.startsWith("/models/heroes-generated/")
+                && !sourceOnlyPublicMedia.has(path);
             },
           });
           mkdirSync(new URL(".", releaseOutput), { recursive: true });
           const temporary = new URL(releaseOutput.href + "." + process.pid);
-          writeFileSync(temporary, JSON.stringify(release, null, 2) + "\n");
+          writeFileSync(temporary, JSON.stringify(release) + "\n");
           renameSync(temporary, releaseOutput);
         },
       },
@@ -237,7 +285,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
           server.httpServer?.once("close", () => { clearTimeout(timer); server.watcher.off("add", refresh).off("change", refresh).off("unlink", refresh); });
         },
       },
-      react({ babel: { plugins: [["babel-plugin-react-compiler"]] } }),
+      reactPlugins,
       tailwindcss(),
     ],
     server: {

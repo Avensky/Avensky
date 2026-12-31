@@ -12,15 +12,52 @@ This is the entry point for the new world plan. It records intended behavior and
 | [World design](WORLD_DESIGN.md) | Shared-world defaults, justified instances, NPC occupancy, contested objectives, world life, map goals and revision consistency |
 | [Storm improvement pipeline](WEATHER.md#storm-improvement-pipeline) | Harbor storm priorities, shelter and sound, wet surfaces, regional weather, and checks for driving, sailing and future flight |
 | [Quest pipeline](QUEST_PIPELINE.md) | Authoring flow, proposed quest contract, authoritative state and rewards, competition, respawns, checkpoints and multiplayer acceptance |
+| [Tunnel discovery and guild access](QUEST_PIPELINE.md#tunnel-discovery-and-guild-access) | Shared destinations, career service calls, social visits, guild premises and optional world events |
 | [Character creation](CHARACTER_CREATION_PLAN.md) | Preserve the current creator and careers; extend model and rig capabilities as additional assets arrive |
 | [Staging open world](STAGING_OPEN_WORLD.md) | Current Harbor entry, route authoring, source commands and remaining runtime work |
 | [Approved menus](MENU_DESIGN.md) | Existing controller, touch, camera, garage and character handoff behavior |
 
 Read [AGENTS.md](../AGENTS.md) first. The newer shared-world direction in these plans supersedes the earlier campaign draft's blanket personal/party isolation for dramatic actions. Shared events can alter a public room under authored rules. The campaign supplies story intent; world and quest documents define how that intent works with other players present.
 
+## Continuous-world infrastructure priority
+
+The first [Bay Loop](../frontend/src/worldBuilder/generation/unifiedDistrictAtlas.json)
+starts at the family garage in Barrio Logan. Connect Logan Avenue and Chicano
+Park to Downtown, the Coronado Bridge, Coronado, the full Silver Strand and
+Imperial Beach. Return via Palm Avenue and I-5. The same milestone includes
+a short, public [underwater highway](world-builder/underwater-highway.md)
+between Imperial Beach and the Downtown waterfront. Both directions must
+work during a bridge closure. The tunnel is still planned.
+
+The staging room has garage markers in Logan and Imperial Beach. Preserve
+each career’s move-in and the server’s parking checks. Verify the driveway,
+doors and streets from the BRZ in the [same shared world](world-builder/single-world-staging.md).
+The district plan and earlier renders alone cannot establish which buildings,
+street connections or tunnel approaches are playable. Review models in Inspect
+items, then check the installed route in Enter World. Keep road grades and
+overpass clearance ahead of new rail expansion.
+
+The owner reaffirmed the original Infinite City goal on December 13, 2026:
+**one continuous San Diego–Baja world with bounded active regions**. Follow
+[the streaming implementation program](world-builder/infinite-world-streaming.md)
+for IW0 source accounting, IW1 native collision residency, IW2 partitioned
+storage/client interest, IW3 shared assets and interiors, and IW4 integrated
+acceptance. These infrastructure milestones support the living-world plan.
+Independent implementation proceeds while existing Bay Loop/Coronado route
+gates remain open. The legacy authored shape budget is not a live collider
+count; preserve current guards until validated replacement paths exist.
+
 ## Baseline and remaining work
 
+[South Bay corridor integration](world-builder/south-bay-corridors.md) adds the reviewed I-5, SR-54, I-805, SR-125 and H / East H district to the existing San Diego–Baja source, with native mall/college GPS arrivals and terrain-owned greenery. It preserves the Coronado landing and replaces the overlapping I-5 section through explicit boundary transitions. The initial candidate nearly fills the unchanged authored-complexity budget; geometry, native driving, visual and physical-device acceptance are recorded separately in that guide.
+
+[U4 regional contract pilot](REGIONAL_CONTRACT_PILOT.md) adds optional versioned manifests, shared-feature ownership, physical saved-anchor validation, and an asset-free two-sector road/water fixture for the single San Diego–Baja world. Invalid candidates are rejected before replacing the active world. The [regional readiness pilot](REGIONAL_READINESS_PILOT.md) prepares and releases primitive geometry by sector, retains shared bridge geometry, and holds each car or walking actor until its occupied/swept sectors are ready. The [remote payload pilot](REGIONAL_PAYLOAD_PILOT.md) now fetches versioned primitive records, verifies and persistently caches their bytes, renders the fetched records, and gates staging activation on complete storage readback. Its two-client HTTP test covers partial/corrupt delivery, independent peer travel, same-body Retry and a warm reconnect. The [measured model dependency pilot](REGIONAL_MODEL_PILOT.md) extends that path to a fixed road LOD and café model, with verified retained draw resources and a private actual-model browser gate before staging activation. Full client source snapshots and server collision remain resident. Broader model/LOD coverage, travel modes, persistent location migration, ownership permissions, real geography and physical-phone performance remain open.
+
 [Detachable roadside rails](WORLD_DESIGN.md#detachable-roadside-rails) covers independent impact panels on transport models, generated parking and the fence kit. Verify visual transitions and two-client driving on staging before signing off on mobile performance.
+
+The [connected coastal route pilot](REGIONAL_COASTAL_PILOT.md) joins the verified model approaches to a 651 m coastal drive across three streamed sectors. Its scenic revision holds the road 5–7.4 m above the ocean, adds exposed cliffs, two sandy coves with connected pull-offs, inland ridges and a shallow marsh, and paints the curved two-way pavement. Terrain-owned procedural vegetation follows physical surfaces and releases with its owners. The World Editor retains the original verified course and separate editable drafts; focused two-driver acceptance covers the turnarounds, both rest stops and cold/warm delivery. Six production-renderer views include the driver's eye and marsh channel. [Seven private Swamp Forest candidates](SWAMP_FOREST_PREPARATION.md) are prepared for later optimization and activation; the commercial plants are not active dependencies yet. These are authored local coordinates; surveyed geography, actual sea/air traversal and physical-device performance remain open.
+
+The [river and scenic lighting pass](RIVER_LIGHTING_PASS.md) gives new River Valley drafts flat inland water, bend-following surface flow and shallow sand/stone banks. Older drafts upgrade only after review and preserve edit guards. The coastal pilot and river drafts share the sky, key light and water sun direction, optional bounded shadows and an occluded flare. Existing road geometry is retained. The paid River Mountains source has prior inventory evidence and an older storage route; its [read-only verification](assets/RIVER_MOUNTAINS_SOURCE.md) precedes derivative activation. Dense forests on both sides of the mountain road and a fitted tunnel remain next scenery work.
 
 [Breakaway lights](WORLD_DESIGN.md#breakaway-lights) adds individual highway masts, streetlamp impacts and local outages in Summit Crossing. Check damage and recovery across clients.
 
@@ -83,7 +120,7 @@ Exit evidence: the competing requests produce one valid claim, the losing attemp
 
 ### W2 — Borrowed Keys opening chapter
 
-The current entry increment is **A Place to Start** at AVENSKY TECH Yard: Uri's introduction, synthetic voice/subtitles, a short shared keys handoff and a loan record for the selected road car. It connects to the existing Inez job while preserving legacy delivery careers. A loan does not implement first ownership; keep the following race/title milestone explicit.
+**A Place to Start** at AVENSKY TECH Yard introduces Uri with voice and subtitles, a shared keys handoff and a loan record. It connects to the existing Inez job and supports legacy delivery careers. The [Rookie Cup pilot](CAREER_AND_JOBS_PIPELINE.md#borrowed-keys--rookie-cup-pilot) exercises a head-to-head race and the first title transaction on the temporary apron.
 
 Implement Q01–Q05: Nico's borrowed car, a novice race, route-aware first ownership, Inez's legitimate paid work, and a relationship introduction. Make ordinary travel, work and social beats shared. Specify the race's event membership, course occupancy, credit and retry behavior; a public event does not acquire different physics or difficulty for different entrants.
 
@@ -103,6 +140,8 @@ Exit evidence: the player stays shared during ordinary social play, enters the s
 
 Develop Harbor's day/night routines, businesses and night meets, then Aster Ridge and Lake Aster. Add the AE86 delivery chain, FR-S lake circuit and GT-R/Charger event. Expand directed driving lanes, walking access, tunnels and viaducts around these actual activities. Use neighborhood generation with editable parcels and protected circulation; add housing through a verified ownership path.
 
+Plan the [Point Loma service pilot](CAREER_AND_JOBS_PIPELINE.md#service-calls-at-shared-tunnel-destinations) alongside the tunnel work. Test two different jobs and a non-working guest at one shared destination. Every main career should eventually reach each shared discovery site through its own work. Guild premises can follow later. Keep the membership limit open.
+
 Exit evidence: schedules connect to reachable places, public events resolve and recover, map edits update all derived artifacts, and a measured mobile budget holds with nearby players and ambient actors. Trolley passenger service and larger autonomous city growth remain separate increments until their movement, authority and performance are proved.
 
 ### W5 — Complete vanilla and continue life after it
@@ -114,6 +153,10 @@ Exit evidence: the full campaign reaches an appropriate ending from supported br
 ### W6 — Another city in the same career
 
 Prototype one Vela City neighborhood with a travel handoff, one existing owned car, one local contact and one event. Keep old homes, money, relationships and origin rewards intact. Prove this small transfer before expanding the city or undertaking the Cairnfall and Sundrift concepts.
+
+## Future world event candidate — Outbreak
+
+The [pandemic scenario](QUEST_PIPELINE.md#optional-world-events) is the first choice to explore for an optional event in the existing region. Reuse service locations and public refuges. Keep the vanilla campaign complete on its own. The city expansion track and the event release schedule are separate decisions.
 
 ## Future expansion candidate — Underwater vehicle exits and exploration
 

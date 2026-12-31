@@ -4,6 +4,7 @@ import { PointLight, Vector3 } from "three";
 import { vehiclePresentationSeconds } from "../hooks/usePhysicsInterpolator";
 import { useNetworkStore } from "../store/session/networkStore";
 import { useWorldStore } from "../store/world/worldStore";
+import { roadProfile } from "../worldBuilder/roads/roadProfiles";
 import { lampStations } from "../worldBuilder/generation/highwayLamps";
 import { brightness } from "../worldBuilder/scene/fixtureLighting";
 import { streetLampPower } from "../worldBuilder/scene/streetLampPower";
@@ -18,6 +19,7 @@ export function StreetLampLighting({children}: {children: ReactNode}) {
   const field = useMemo(() => ({batches: new Set<LampBatch>(), power}), []);
   const layout = useWorldStore(state => state.map?.authored_layout);
   const hasOutdoorLights = useMemo(() => layout?.objects.some(item =>
+    item.piece === "downtown-signal-post" || roadProfile(item.piece)?.control==="signal" ||
     item.piece === "harbor-lamp" || item.piece === "lamp" || lampStations(item.piece).length > 0), [layout]);
   const first = useRef<PointLight>(null), second = useRef<PointLight>(null);
   const next = useRef(0);

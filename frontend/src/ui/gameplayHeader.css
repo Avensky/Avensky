@@ -15,7 +15,8 @@
   font: italic 750 .72rem/1 system-ui, sans-serif;
 }
 .gameplay-header .driving-camera-action {
-  --action-width: calc(94px + var(--angled-tab-cut));
+  width: max-content;
+  padding-inline: calc(var(--angled-tab-cut) / 2 + 8px);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -40,7 +41,9 @@
 }
 
 .gameplay-header .gameplay-phone-action {
-  --action-width: calc(55px + var(--angled-tab-cut));
+  width: max-content;
+  padding-inline: calc(var(--angled-tab-cut) / 2 + 9px);
+  padding-block: 0 max(0px, calc(var(--angled-hit-min) - var(--action-face-height)));
   display: flex;
   align-items: center;
   justify-content: center;

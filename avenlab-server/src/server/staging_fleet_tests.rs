@@ -27,19 +27,65 @@ fn launch(room: &mut WorldRuntime, id: &str) -> rapier3d::prelude::RigidBodyHand
 }
 
 #[test]
+fn marina_work_equipment_checks_driver_park_support_and_input_age() {
+    let (mut room, sender) = marina();
+    let body = launch(&mut room, "stage-medium-truck");
+    let pose = |room: &WorldRuntime| room.game.entities["pilot"].work.as_ref().unwrap().pose();
+    let mut packet: InputPacket = serde_json::from_value(json!({
+        "type":"input", "seq":1, "dt":0.0167, "throttle":0, "steer":0,
+        "brake":1, "handbrake":0, "vehicleMask":1, "playerMask":64, "cockpit_mask":193
+    })).unwrap();
+    // Sit under the service brake without a parking latch.
+    for _ in 0..90 {
+        packet.seq += 1;
+        sender.send_replace(Some(packet.clone()));
+        room.tick(0.);
+    }
+    assert_eq!(pose(&room), 0);
+    packet.parking_brake = Some(1.);
+    packet.seq += 1;
+    sender.send_replace(Some(packet.clone()));
+    room.physics.wheels.get_mut(&body).unwrap()[0].grounded = false;
+    room.tick(0.);
+    assert_eq!(pose(&room), 0);
+    for _ in 0..30 { room.tick(0.); }
+    let held = pose(&room);
+    assert!((1..158).contains(&held));
+    for _ in 0..40 { room.tick(0.); }
+    assert_eq!(pose(&room), held, "stale deploy must freeze");
+    packet.parking_brake = Some(0.);
+    packet.throttle = 1.;
+    packet.brake = 0.;
+    packet.seq += 1;
+    sender.send_replace(Some(packet));
+    room.tick(0.);
+    let car = &room.physics.vehicles["pilot"];
+    assert_eq!((car.throttle, car.brake), (0., 1.));
+    for _ in 0..40 { room.tick(0.); }
+    assert_eq!(pose(&room), 0);
+    assert_eq!(room.physics.vehicles["pilot"].throttle, 0.);
+}
+
+#[test]
 fn marina_accepts_ground_fleet_and_preserves_the_active_body() {
     let (mut room, _input) = marina();
     let body = launch(&mut room, "hornet-quadcopter");
     let ground: Vec<Value> =
         serde_json::from_str(include_str!("../assets/staging-test-vehicles.json")).unwrap();
-    let ground: Vec<_> = ground.iter().filter(|row| row["fleetGroup"].is_string()).collect();
-    assert_eq!(ground.len(), 13);
+    let normalized: Vec<Value> =
+        serde_json::from_str(include_str!("../assets/normalized-road.json")).unwrap();
+    let ground: Vec<_> = ground.iter().chain(normalized.iter()).filter(|row| row["fleetGroup"].is_string()).collect();
+    assert_eq!(ground.len(), 52);
+    assert!(ground.iter().any(|row| row["id"] == "stage-silverado-ambulance"));
+    for id in ["stage-coast-86-v1", "stage-coast-86-v2"] {
+        assert!(staging_fleet_config(id).is_none(), "{id} must not be a standalone vehicle");
+    }
     for vehicle in ground {
         let id = vehicle["id"].as_str().unwrap();
         assert_eq!(launch(&mut room, id), body, "{id}");
         let rig = &room.physics.vehicles["pilot"];
         assert_eq!(rig.config.motion, MotionClass::Ground, "{id}");
-        assert_eq!(room.physics.wheels[&body].len(), 4, "{id}");
+        assert_eq!(room.physics.wheels[&body].len(), rig.config.wheels, "{id}");
     }
     assert!(staging_fleet_config("stage-unknown").is_none());
 }
@@ -151,14 +197,11 @@ fn construction(room: &WorldRuntime) -> Value {
     serde_json::to_value(room.physics.construction_view()).unwrap()
 }
 
-#[test]
-fn marina_forklift_lifts_moves_releases_and_keeps_pallets_after_switching() {
-
-    let (mut room, _input) = marina();
+fn loaded_forklift(room: &mut WorldRuntime) -> (rapier3d::prelude::RigidBodyHandle, Value) {
     room.physics.install_construction_yard();
-    let body = launch(&mut room, "stage-forklift");
-    work_sample(&mut room, 0, 90);
-    let original = construction(&room);
+    let body = launch(room, "stage-forklift");
+    work_sample(room, 0, 90);
+    let original = construction(room);
     let x = original["cargo"][0]["position"][0].as_f64().unwrap() as f32;
     assert!((room.physics.bodies[body].translation().x + 415.).abs() < 0.2);
 
@@ -166,8 +209,45 @@ fn marina_forklift_lifts_moves_releases_and_keeps_pallets_after_switching() {
     // Start with the tines centered under the first marked pallet.
     position.x = x - 1.47;
     room.physics.bodies[body].set_translation(position, true);
-    work_sample(&mut room, 1 << 12, 1);
+    work_sample(room, 1 << 12, 1);
+    assert_eq!(construction(room)["equipment"]["loaded"], true);
+    (body, original)
+}
+
+#[test]
+fn marina_forklift_blocks_righting_until_the_driver_releases_the_pallet() {
+    use rapier3d::prelude::{Isometry, Vector};
+
+    let (mut room, _input) = marina();
+    let (body, _) = loaded_forklift(&mut room);
+    let parked = *room.physics.bodies[body].position();
+    let overturned = parked * Isometry::new(Vector::zeros(), Vector::z() * std::f32::consts::PI);
+    let tip = |room: &mut WorldRuntime| {
+        let rig = &mut room.physics.bodies[body];
+        rig.set_position(overturned, true);
+        rig.set_linvel(Vector::zeros(), true);
+        rig.set_angvel(Vector::zeros(), true);
+    };
+    tip(&mut room);
+    let status = room.roadside("pilot", "status").unwrap();
+    assert_eq!(status["overturned"], true);
+    assert_eq!(status["can_call"], false);
+    assert!(room.roadside("pilot", "call").is_err());
     assert_eq!(construction(&room)["equipment"]["loaded"], true);
+
+    room.physics.bodies[body].set_position(parked, true);
+    work_sample(&mut room, 0, 1);
+    work_sample(&mut room, 1 << 12, 1);
+    assert_eq!(construction(&room)["equipment"]["loaded"], false);
+    tip(&mut room);
+    assert_eq!(room.roadside("pilot", "call").unwrap()["phase"], "waiting");
+}
+
+#[test]
+fn marina_forklift_lifts_moves_releases_and_keeps_pallets_after_switching() {
+    let (mut room, _input) = marina();
+    let (body, original) = loaded_forklift(&mut room);
+    let x = original["cargo"][0]["position"][0].as_f64().unwrap();
     work_sample(&mut room, 1 << 6, 70);
     let raised = construction(&room);
     let y = raised["cargo"][0]["position"][1].as_f64().unwrap();
@@ -185,7 +265,7 @@ fn marina_forklift_lifts_moves_releases_and_keeps_pallets_after_switching() {
     }
     work_sample(&mut room, 0, 75);
     let moved = construction(&room);
-    assert!(moved["cargo"][0]["position"][0].as_f64().unwrap() > f64::from(x) + 1.0, "{moved}");
+    assert!(moved["cargo"][0]["position"][0].as_f64().unwrap() > x + 1.0, "{moved}");
     work_sample(&mut room, 1 << 7, 60);
     work_sample(&mut room, 1 << 12, 30);
     let released = construction(&room);
@@ -321,4 +401,33 @@ fn marina_fill_run_carries_soil_by_road_to_the_aggregate_yard() {
     let back = construction(&room);
     assert_eq!(back["earthworks"]["haul"]["delivered"], delivered);
     assert_ne!(back["earthworks"]["heights"], loaded_at_apron["earthworks"]["heights"]);
+}
+
+#[test]
+fn marina_supra_bottle_changes_do_not_refill_a_retained_vehicle() {
+    let (mut room, _input) = marina();
+    let id = "stage-supra-1998";
+    let mut config = staging_fleet_config(id).unwrap();
+    let capacity = super::trial_bottle_capacity(id, &json!({"nitrous_bottle":true})).unwrap();
+    config.resources.nos_seconds = capacity;
+    let body = room.physics.launch_staging_craft("pilot", id, "red", config, None).unwrap();
+    let car = room.physics.vehicles.get_mut("pilot").unwrap();
+    assert!(capacity > 0.0);
+    assert_eq!(car.powertrain.nos_remaining_s, capacity);
+    crate::vehicle_tuning::apply_bottle_fill(car, &json!({"nitrous_bottle":true,"nitrous_fill":50}));
+    assert_eq!(car.powertrain.nos_remaining_s, capacity / 2.0);
+    crate::vehicle_tuning::apply_bottle_fill(car, &json!({"nitrous_bottle":true,"nitrous_fill":100}));
+    car.powertrain.boost_requested = true;
+    car.powertrain.boost_active = true;
+    let fuel = car.powertrain.fuel_liters;
+    assert!(!super::change_trial_bottle(car, capacity));
+    assert_eq!(car.powertrain.nos_remaining_s, capacity / 2.0);
+    assert!(super::change_trial_bottle(car, 0.0));
+    assert_eq!(car.config.resources.nos_seconds, 0.0);
+    assert_eq!(car.powertrain.nos_remaining_s, 0.0);
+    assert!(!car.powertrain.boost_requested && !car.powertrain.boost_active);
+    assert!(super::change_trial_bottle(car, capacity));
+    assert_eq!(car.powertrain.nos_remaining_s, 0.0);
+    assert_eq!(car.powertrain.fuel_liters, fuel);
+    assert_eq!(car.body, body);
 }

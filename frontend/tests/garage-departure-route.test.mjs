@@ -18,12 +18,14 @@ test("an auto-departure follows the parked pose and stops its bumper at a closed
     assert.ok(pose.z > parked.z);
     assert.ok(fitsGarage(pose.x,pose.z,pose.yaw,body,()=>0,tools));
     assert.equal(pose.speed,0);
+    assert.ok(drive.exitBay >= 0);
+    const plannedOnly = index => Number(index === drive.exitBay);
     let travelled = 0;
     while (!rearClearOfBays(pose,body) && travelled++ < 1600) {
       const before = {...pose};
-      drive.step(pose,1/60,()=>1,false);
+      drive.step(pose,1/60,plannedOnly,false);
       assert.ok(Math.hypot(pose.x-before.x,pose.z-before.z) < .055, "car stays on a continuous route");
-      assert.ok(fitsGarage(pose.x,pose.z,pose.yaw,body,()=>1,tools));
+      assert.ok(fitsGarage(pose.x,pose.z,pose.yaw,body,plannedOnly,tools));
     }
     assert.ok(rearClearOfBays(pose,body));
   }

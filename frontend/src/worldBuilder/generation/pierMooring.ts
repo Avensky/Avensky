@@ -10,8 +10,34 @@ import { clipFootprint } from "./terrainCuts.ts";
 import { isWaterRegion, waterSurfaceAt } from "./waterRegions.ts";
 
 export const mooringFleet = Object.values(harborFleets).flat();
-export const isMooringPier = (item: LayoutObject) => item.solid && (item.piece === "pier" || item.piece === "quay-wall");
+const nativeDock = (item:LayoutObject) => item.model &&
+  modelSolid("floor",item.model) &&
+  (item.model.asset === "lsp-pontoon" || item.model.asset.startsWith("lsp-marina-")) &&
+  !item.model.asset.startsWith("lsp-marina-regional-bank-");
+export const isMooringPier = (item: LayoutObject) => item.solid &&
+  (item.piece === "pier" || item.piece === "quay-wall" || !!nativeDock(item));
 type Frame = {x:number; z:number; yaw:number};
+
+/** Native dock origins are deck anchors, while older primitive piers are
+ * anchored at their bottoms. Use measured floor geometry for native berths. */
+export function mooringPierFrame(pier:LayoutObject) {
+  let x= pier.position[0], z= pier.position[2], w= pier.size[0], d= pier.size[2];
+  const y= pier.position[1];
+  let top = y+pier.size[1];
+  if (nativeDock(pier)) {
+    const asset = modelAsset(pier.model!.asset)!;
+    const points = asset.colliders.filter(mesh => mesh.role === "floor").flatMap(mesh => mesh.vertices);
+    if (!points.length) throw Error("The dock has no measured boarding surface.");
+    const lo = [0,1,2].map(i => Math.min(...points.map(p => p[i]*pier.size[i]/asset.size[i])));
+    const hi = [0,1,2].map(i => Math.max(...points.map(p => p[i]*pier.size[i]/asset.size[i])));
+    const cx=(lo[0]+hi[0])/2, cz=(lo[2]+hi[2])/2;
+    const angle=pier.yaw*Math.PI/180, c=Math.cos(angle), s=Math.sin(angle);
+    x += c*cx+s*cz; z += -s*cx+c*cz;
+    w=hi[0]-lo[0]; d=hi[2]-lo[2]; top=y+hi[1];
+  }
+  const alongX = w >= d;
+  return {x,z,yaw:pier.yaw+(alongX?90:0),span:Math.max(w,d),width:Math.min(w,d),top};
+}
 
 function transform(points: V3[], frame: Frame, toLocal = false): V3[] {
   const a = frame.yaw * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
@@ -119,11 +145,9 @@ export function previewPierMooring(base:WorldLayout, pierId:string, piece:string
   if (!pier || !isMooringPier(pier)) throw Error("Choose a solid pier or quay wall.");
   if (!mooringFleet.some(id => id === piece)) throw Error("Choose a registered harbor vessel.");
   const {model,profile,length,beam} = harborVesselFit(piece);
-  const alongX = pier.size[0] >= pier.size[2];
-  const span = Math.max(pier.size[0],pier.size[2]), width = Math.min(pier.size[0],pier.size[2]);
+  const {span,width,top:deck,...frame} = mooringPierFrame(pier);
   const endMargin = Math.max(1,length*.025), room = (span-length)/2-endMargin;
   if (room < 0) throw Error(model.label+" needs at least "+Math.ceil(length+2*endMargin)+" m of straight pier.");
-  const frame = {x:pier.position[0],z:pier.position[2],yaw:pier.yaw+(alongX?90:0)};
   const reach = span/2 + length*1.5 + width/2 + beam + 2;
   const nearby = base.objects.filter(o => {
     // Imported meshes may have an offset origin. Authored box parts may also
@@ -145,7 +169,6 @@ export function previewPierMooring(base:WorldLayout, pierId:string, piece:string
     const [[cx,,cz]] = transform([[sideOffset,0,offset]],frame);
     const level = waterSurfaceAt(waters,cx,cz);
     if (level === null) continue;
-    const deck = pier.position[1]+pier.size[1];
     if (deck < level-.05 || deck > level+model.size[1]-profile.draft) continue;
     besideDeck = true;
     for (const forward of [1,-1]) {

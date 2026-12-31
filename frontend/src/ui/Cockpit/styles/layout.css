@@ -266,6 +266,18 @@
     padding-bottom: 140px;
   }
 }
+/* The native portrait wheel already occupies the lower half of the image.
+   Use the old wheel spacer for Exit and Comms, below the gear lever, so the
+   speed, gear and instrument tap remain clear. */
+@media (orientation: portrait) {
+  .drive-dock[data-native-dash=true] .dock-equipment {
+    order: -1;
+    padding-bottom: 0;
+  }
+}
+@media (orientation: portrait) and (max-height: 740px) {
+  .drive-dock[data-native-dash=true] { --hud-shifter-size: 82px; }
+}
 /* Very short phones keep the full set visible; shrink decoration before the
    map/console gap disappears. Buttons retain their circular aspect ratio. */
 @media (max-height: 340px) and (orientation: landscape) {

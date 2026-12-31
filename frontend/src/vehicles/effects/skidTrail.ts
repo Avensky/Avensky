@@ -6,7 +6,16 @@ import type {WheelSnapshot} from '../../store/session/networkStore';
 export function currentSkid(mask:number|undefined,wheels:WheelSnapshot[]|undefined,wheel:WheelSnapshot) {
  if(!wheel.grounded || !wheel.tire_contact || !((mask??0)&ClusterFlags.SKID_ACTIVE))return null;
  const live=wheels?.find(item=>item.id===wheel.id);
- return live?.grounded && live.tire_contact && live.tire_contact[6]>0 ? wheel.tire_contact : null;
+ if(!live?.grounded || !live.tire_contact)return null;
+ const strength=live.tire_contact[6];
+ if(!Number.isFinite(strength)||strength<=0)return null;
+ // Retain the interpolated position and normal, but never paint harder
+ // than the current wheel. Positive scrub can be below the rubber cutoff.
+ const pose=wheel.tire_contact;
+ if(strength>=pose[6])return pose;
+ const faded:Contact=[...pose];
+ faded[6]=strength;
+ return faded;
 }
 
 export type V3=[number,number,number];

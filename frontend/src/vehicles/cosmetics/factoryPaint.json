@@ -1,0 +1,252 @@
+{
+  "brz": {
+    "model": "Subaru BRZ",
+    "reference": "2017 · US bulletin",
+    "sources": ["https://static.nhtsa.gov/odi/tsbs/2016/MC-10182596-9999.pdf#page=6"],
+    "note": "Includes special colors listed in the service bulletin. Availability varies by edition.",
+    "colors": [
+      ["K7X", "WR Blue Pearl", "#1647a4", "pearl"],
+      ["NAD", "Charlesite Yellow", "#ffda1c", "solid"],
+      ["K1X", "Crystal White Pearl", "#f1f2ed", "pearl"],
+      ["M7Y", "Pure Red", "#cf1927", "solid"],
+      ["D4S", "Crystal Black Silica", "#13151c", "metallic"],
+      ["G1U", "Ice Silver Metallic", "#bbc1c8", "metallic"],
+      ["M3Y", "Hyper Blue", "#59a1d4", "solid"]
+    ]
+  },
+  "frs": {
+    "model": "Scion FR-S",
+    "reference": "2016 · Canada",
+    "sources": ["https://s3.amazonaws.com/scion.site.p01/scion/media/content/vehicles/frs/2016/2016_Scion_Brochure_FR-S_en.pdf#page=1"],
+    "note": "Shares the BRZ model. Matching codes use the same preview across both badges.",
+    "colors": [
+      ["H8R", "Hot Lava", "#e46526", "metallic"],
+      ["K3X", "Oceanic", "#143865", "pearl"],
+      ["61K", "Asphalt", "#50545d", "metallic"],
+      ["G1U", "Steel", "#bbc1c8", "metallic"],
+      ["D4S", "Raven", "#13151c", "metallic"],
+      ["K1X", "Halo", "#f1f2ed", "pearl"],
+      ["M7Y", "Ablaze", "#cf1927", "solid"]
+    ]
+  },
+  "camaro": {
+    "model": "Chevrolet Camaro",
+    "reference": "2017 · US",
+    "sources": ["https://www.camaro6.com/forums/attachment.php?attachmentid=811639&d=1469989146#page=87"],
+    "note": "GM order code followed by the WA paint number.",
+    "colors": [
+      ["GD1", "Hyper Blue Metallic", "#1261ae", "metallic", "WA-388A"],
+      ["G7C", "Red Hot", "#df2121", "solid", "WA-130X"],
+      ["G7D", "Bright Yellow", "#ffce15", "solid", "WA-131X"],
+      ["G7E", "Garnet Red Tintcoat", "#86162f", "tintcoat", "WA-132X"],
+      ["G7Q", "Nightfall Gray Metallic", "#51545c", "metallic", "WA-139X"],
+      ["GAN", "Silver Ice Metallic", "#b7bdc3", "metallic", "WA-636R"],
+      ["GAZ", "Summit White", "#f5f5ef", "solid", "WA-8624"],
+      ["GB8", "Mosaic Black Metallic", "#17181f", "metallic", "WA-384A"],
+      ["GBA", "Black", "#0e0e10", "solid", "WA-8555"],
+      ["GGB", "Arctic Blue Metallic", "#91b4c8", "metallic", "WA-413B"]
+    ]
+  },
+  "ae86": {
+    "model": "Toyota AE86",
+    "reference": "1985 · Japan",
+    "sources": ["https://www.aeu86.org/technical/ae86-colorcodes/"],
+    "note": "Single colors only. Two-tone combinations 2T7 (041 + 202) and 2T6 (3E6 + 202) require separate lower-body masks.",
+    "colors": [
+      ["041", "White", "#f5f2e7", "solid"],
+      ["148", "Silver Metallic", "#a3a8ac", "metallic"],
+      ["3E6", "Red", "#c22220", "solid"],
+      ["159", "Medium Gray Metallic", "#555961", "metallic"]
+    ]
+  },
+  "cx30": {
+    "model": "Mazda CX-30",
+    "reference": "2023 · Jamaica brochure",
+    "sources": ["https://mazdaja.com/media/sntgu3qo/2023_cx-30_4a-rhg-_digital_catalogs_brochures-e-brochure.pdf#page=11"],
+    "note": "",
+    "colors": [
+      ["46V", "Soul Red Crystal Metallic", "#b20f25", "metallic"],
+      ["46G", "Machine Grey Metallic", "#535357", "metallic"],
+      ["48T", "Zircon Sand Metallic", "#9e947e", "metallic"],
+      ["47S", "Platinum Quartz Metallic", "#c4beb1", "metallic"],
+      ["47C", "Polymetal Grey Metallic", "#717f8a", "metallic"],
+      ["47A", "Ceramic Metallic", "#d6dbdc", "metallic"],
+      ["42M", "Deep Crystal Blue Mica", "#1b304e", "mica"],
+      ["41W", "Jet Black Mica", "#11151a", "mica"],
+      ["25D", "Snowflake White Pearl Mica", "#efefeb", "pearl"],
+      ["A4D", "Arctic White", "#f6f7f7", "solid"]
+    ]
+  },
+  "charger70": {
+    "model": "Dodge Charger R/T",
+    "reference": "1970 · US",
+    "sources": ["https://1970chargerregistry.com/Production/rt_sheet_decoder.html", "https://xr793.com/wp-content/uploads/2016/11/1970-Dodge-Charger.pdf#page=5"],
+    "note": "",
+    "colors": [
+      ["EV2", "Hemi Orange", "#eb5023", "metallic"],
+      ["FC7", "Plum Crazy", "#633584", "metallic"],
+      ["FJ5", "Sublime", "#a5d631", "solid"],
+      ["FY1", "Top Banana", "#ffd920", "solid"],
+      ["BL1", "Beige", "#e5d1ae", "solid"],
+      ["DY3", "Cream", "#f6e7b4", "solid"],
+      ["EB3", "Light Blue Metallic", "#8fb2cb", "metallic"],
+      ["EB5", "Bright Blue Metallic", "#2865a3", "metallic"],
+      ["EB7", "Dark Blue Metallic", "#1f3352", "metallic"],
+      ["EF8", "Dark Green Metallic", "#354432", "metallic"],
+      ["EK2", "Go Mango", "#f47628", "solid"],
+      ["EW1", "White", "#edeae3", "solid"],
+      ["FE5", "Medium Red", "#c92327", "solid"],
+      ["FF4", "Light Green Metallic", "#99a783", "metallic"],
+      ["FJ6", "Green Go", "#46a538", "solid"],
+      ["FK5", "Dark Burnt Orange", "#934124", "metallic"],
+      ["FM3", "Panther Pink", "#eb6e9b", "solid"],
+      ["FT6", "Dark Tan Metallic", "#705544", "metallic"],
+      ["FY4", "Light Gold Metallic", "#c9b27d", "metallic"],
+      ["TX9", "Black", "#101012", "solid"]
+    ]
+  },
+  "sierra": {
+    "model": "GMC Sierra 1500",
+    "reference": "2024 · US AT4 family",
+    "sources": ["https://hrmotor.se/wp-content/uploads/2024/02/WOR05608-GMC-Carmodels-HMB01.pdf#page=6", "https://gmauthority.com/blog/2023/12/2024-gmc-sierra-1500-gets-new-downpour-metallic-paint-first-look/"],
+    "note": "Family reference. Check individual AT4X trim availability.",
+    "colors": [
+      ["GLT", "Dynamic Blue Metallic", "#096fae", "metallic"],
+      ["GNT", "Volcanic Red Tintcoat", "#982333", "tintcoat"],
+      ["GNO", "Thunderstorm Gray", "#666b6e", "solid"],
+      ["GXN", "Deep Bronze Metallic", "#4a4238", "metallic"],
+      ["GXD", "Sterling Metallic", "#989ea5", "metallic"],
+      ["GAZ", "Summit White", "#f5f5ef", "solid"],
+      ["GBA", "Onyx Black", "#0e0e10", "solid"]
+    ]
+  },
+  "supra": {
+    "model": "Toyota GR Supra",
+    "reference": "2020 · US",
+    "sources": ["https://www.toyota.com/content/dam/toyota/brochures/pdf/2020/gr-supra_ebrochure.pdf#page=32", "https://autopaintusa.com/paint/2020/toyota/supra"],
+    "note": "Toyota code followed by the cross-reference paint code.",
+    "colors": [
+      ["D06", "Nitro Yellow", "#fddb13", "solid", "B21"],
+      ["D05", "Renaissance Red 2.0", "#d01a25", "solid", "A61"],
+      ["D07", "Downshift Blue", "#103673", "metallic", "C10"],
+      ["D01", "Absolute Zero", "#efefed", "metallic", "A96"],
+      ["D02", "Tungsten", "#a7abad", "metallic", "A83"],
+      ["D03", "Turbulence Gray", "#53555a", "metallic", "C2Y"],
+      ["D04", "Nocturnal", "#121218", "pearl", "475"],
+      ["D08", "Phantom", "#65686d", "matte", "C3A"]
+    ]
+  },
+  "skyline34": {
+    "model": "Nissan Skyline GT-R R34",
+    "reference": "1999–2002 · Japan",
+    "sources": ["https://thejdmregistry.com/r34/colours"],
+    "note": "Across the R34 generation. Midnight Purple uses one representative hue with a pearl-like reflection.",
+    "colors": [
+      ["TV2", "Bayside Blue", "#104a9b", "metallic"],
+      ["LV4", "Midnight Purple II", "#422354", "shift"],
+      ["LX0", "Midnight Purple III", "#542451", "shift"],
+      ["JW0", "Millennium Jade", "#8d9881", "metallic"],
+      ["EY0", "Silica Brass", "#bda171", "metallic"],
+      ["AR2", "Active Red", "#d7282c", "solid"],
+      ["EV1", "Lightning Yellow", "#ffd826", "solid"],
+      ["QM1", "White", "#efefeb", "solid"],
+      ["GV1", "Black Pearl", "#19171e", "pearl"],
+      ["KR4", "Sonic Silver", "#b7bec6", "metallic"],
+      ["WV2", "Sparkling Silver", "#767982", "metallic"],
+      ["QX1", "Pearl White", "#f2f0e8", "pearl"],
+      ["KV2", "Athlete Silver", "#a2a8b2", "metallic"]
+    ]
+  },
+  "mini": {
+    "model": "MINI Cooper S F56",
+    "reference": "2016 · US",
+    "sources": ["https://minimedia.iconicweb.com/mediasite/attachments/F56_Ordering_Guide_May21-2015.pdf#page=5"],
+    "note": "",
+    "colors": [
+      ["B22", "British Racing Green", "#104836", "metallic"],
+      ["B70", "Volcanic Orange", "#ff951b", "solid"],
+      ["850", "Pepper White", "#f7efd9", "solid"],
+      ["851", "Chili Red", "#d32424", "solid"],
+      ["C24", "MINI Yours Lapisluxury Blue", "#132d52", "solid"],
+      ["A62", "White Silver", "#dfe1de", "metallic"],
+      ["A94", "Midnight Black", "#151719", "metallic"],
+      ["B49", "Iced Chocolate", "#523d36", "metallic"],
+      ["B69", "Deep Blue", "#183575", "metallic"],
+      ["B71", "Moonwalk Gray", "#87888b", "metallic"],
+      ["B83", "Blazing Red", "#911e23", "metallic"],
+      ["B86", "Electric Blue", "#229bc1", "metallic"]
+    ]
+  },
+  "fortuner": {
+    "model": "Toyota Fortuner",
+    "reference": "2022 · Australia",
+    "sources": ["https://s3-ap-southeast-2.amazonaws.com/imotor-cms/files_cms/79446_toyota-ebrochure-fortuner-oct22-sv.pdf#page=13"],
+    "note": "",
+    "colors": [
+      ["3U5", "Feverish Red", "#9a192d", "mica"],
+      ["4W9", "Phantom Brown", "#453932", "metallic"],
+      ["040", "Glacier White", "#f6f6f2", "solid"],
+      ["070", "Crystal Pearl", "#f2efe7", "pearl"],
+      ["1D6", "Silver Sky", "#b1b7bf", "metallic"],
+      ["1G3", "Graphite", "#505156", "metallic"],
+      ["8X8", "Saturn Blue", "#142541", "mica"],
+      ["218", "Eclipse Black", "#14161a", "mica"]
+    ]
+  },
+  "landcruiser": {
+    "model": "Toyota LandCruiser 300",
+    "reference": "2022 · Australia",
+    "sources": ["https://xr793.com/wp-content/uploads/2023/10/2022-Toyota-LC300-AUS.pdf#page=24"],
+    "note": "",
+    "colors": [
+      ["4V8", "Dusty Bronze", "#a48b74", "metallic"],
+      ["3Q3", "Merlot Red", "#5a1a28", "mica"],
+      ["8X8", "Saturn Blue", "#142541", "mica"],
+      ["040", "Glacier White", "#f6f6f2", "solid"],
+      ["090", "Arctic White", "#f4f6f7", "pearl"],
+      ["070", "Crystal Pearl", "#f2efe7", "pearl"],
+      ["202", "Ebony", "#101012", "solid"],
+      ["1F7", "Silver Pearl", "#bcbfc2", "metallic"],
+      ["1G3", "Graphite", "#505156", "metallic"],
+      ["218", "Eclipse Black", "#14161a", "mica"]
+    ]
+  },
+  "interceptor": {
+    "model": "Interceptor · Diablo SV",
+    "reference": "1997–99 · Diablo reference",
+    "sources": ["https://www.lamborghiniregistry.com/paint-codes/giallo-2", "https://www.lamborghiniregistry.com/paint-codes/giallo-perlato"],
+    "note": "The mesh badges indicate Diablo SV. These period Diablo paints are independent of the police graphics. Exact model year unconfirmed.",
+    "colors": [
+      ["*0028", "Giallo", "#fbc51b", "solid"],
+      ["*0027/1", "Giallo Perlato", "#f8c71f", "pearl"]
+    ]
+  },
+  "timecar": {
+    "model": "Time Car · DeLorean",
+    "reference": "DMC-12 · Unpainted",
+    "sources": ["https://support.delorean.com/kb/a86/painted-deloreans-updated.aspx"],
+    "note": "Brushed stainless steel. The original bare body has no factory paint ID. Use the model finish or a custom color.",
+    "colors": []
+  },
+  "enforcer": {
+    "model": "Enforcer · Marussia B2",
+    "reference": "Unconfirmed",
+    "sources": ["https://www.ultimatecarpage.com/car/5182/Marussia-B2.html"],
+    "note": "No reliable production paint chart located. Custom colors remain available.",
+    "colors": []
+  },
+  "supra-1998": {
+    "model": "Toyota Supra A80",
+    "reference": "1998 · US archive",
+    "sources": ["https://autopaintusa.com/paint/1998/toyota/supra"],
+    "note": "Archived model. Reference only.",
+    "colors": [
+      ["6Q7", "Imperial Jade Pearl", "#214b3e", "pearl"],
+      ["040", "Super White", "#f6f6f2", "solid"],
+      ["202", "Black", "#101012", "solid"],
+      ["3L2", "Renaissance Red", "#c41b24", "solid"],
+      ["1B9", "Quicksilver", "#b1b6bc", "metallic"],
+      ["8L5", "Royal Sapphire Pearl", "#203e79", "pearl"]
+    ]
+  }
+}

@@ -16,7 +16,8 @@ import drivers from "../../../../packages/wardrobe-catalog/vehicle-drivers.json"
 // capacity changes. Cosmetic records never contain asset URLs or profile data.
 export const MAX_HUB_CHARACTERS = 64;
 const choiceKeys = ["id", "outfit", "driver_id", "appearance", "prop", "wardrobe", "garments", "wardrobeTrial", "wardrobeEase", "removedClothing", "bra", "rookWardrobe"];
-const appearanceKeys = [...Object.keys(appearanceOptions), "accent", "item_colors", "animation_fit", "bra_style", "briefs_style", "hair_palette", "hair_groom"];
+const appearanceKeys = [...Object.keys(appearanceOptions), "accent", "item_colors", "animation_fit", "bra_style", "briefs_style", "hair_palette", "hair_groom", "brow_adjustments"];
+const browKeys = ["thickness", "height", "spacing", "curvature"];
 const requiredAppearance = ["hair", "hair_color", "skin", "headwear", "color"];
 const hairPieces = ["crown", "bangs", "left-side", "right-side", "left-braid", "right-braid", "nape", "bun", "ponytail"];
 const removals = ["top", "corset", "skirt", "shoes", "socks", "hat", "bow", "bonnet-bow", "harness", "bracer", "dress", "sleeves", "belt", "underskirt", "village-skirt", "outer-skirt", "coat"];
@@ -78,6 +79,7 @@ function appearance(value: unknown, character: string): boolean {
     if (!options.some(item => item.id === entry && (!("characterId" in item) || !item.characterId || item.characterId === character))) return false;
   }
   if (!optional(value.accent, hex) || !optional(value.hair_palette, palette)
+    || !optional(value.brow_adjustments, brow => keys(brow, browKeys) && browKeys.every(key => numberIn(brow[key], -1, 1)))
     || !optional(value.item_colors, colors => itemColors(colors, character))
     || !optional(value.animation_fit, fit => oneOf(fit, ["auto", "full", "fitted"]))
     || !optional(value.bra_style, style => female && style === "push-up")

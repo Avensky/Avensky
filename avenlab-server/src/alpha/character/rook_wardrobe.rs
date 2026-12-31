@@ -8,6 +8,9 @@ struct LayerPiece {
     id: String,
     slot: String,
     channels: Vec<String>,
+    // A vest can stand alone. Its complete preset still requires the matching tunic.
+    #[serde(rename = "presetTop")]
+    preset_top: Option<String>,
     #[serde(default)]
     requires: BTreeMap<String, Vec<String>>,
 }
@@ -42,8 +45,10 @@ impl RookWardrobe {
 
     pub fn is_valid(&self) -> bool {
         self.slots.iter().all(|(slot, id)| PIECES.get(id).is_some_and(|piece| {
-            &piece.slot == slot && piece.requires.iter().all(|(required, options)|
-                self.slots.get(required).is_some_and(|worn| options.contains(worn)))
+            &piece.slot == slot
+                && piece.preset_top.as_ref().is_none_or(|top| self.slots.get("top").is_none_or(|worn| worn == top))
+                && piece.requires.iter().all(|(required, options)|
+                    self.slots.get(required).is_some_and(|worn| options.contains(worn)))
         })) && self.dyes.as_ref().is_none_or(|dyes| dyes.iter().all(|(id, colors)|
             PIECES.get(id).is_some_and(|piece| colors.iter().all(|(channel, color)|
                 piece.channels.contains(channel) && hex_color(color)))))

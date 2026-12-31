@@ -80,6 +80,39 @@ Each row pairs a shift with a distinct career bonus and an optional sidequest. S
 
 Clinic cases, field science, interviews, performances, and coding tasks use fictional game systems. Career perks are in-world capabilities, such as permission to book a vehicle, use a workbench, or host an event. Define each perk together with the interaction that makes it valuable.
 
+### Odd jobs
+
+**Wrong Yellow Coupe** · Proposed repossession shift · Freight · `freight.repo.yellow-coupe.v1`
+
+Dispatch sends the driver to collect a yellow coupe in the San Diego–Baja world. Two identical cars are parked together. The dispatcher insists, “It’s the yellow one.” Check the last four characters of the plate on the work order before backing in. The driver can request a second reading if the plate is hidden.
+
+- Reserve one unoccupied NPC vehicle for the shift. A wrong plate, occupied car or player vehicle keeps the hook locked. A missed approach leaves the job open for another try.
+- Use the reversing camera to center the lift. Secure both front tires on a compatible car or use the hydraulic rollback for a low car. Deliver it to the marked yard, unload, and pull clear. An owner can call in a last-minute payment and turn the pickup into a release on site.
+- Have the server verify the target, assignment, attachment, destination and release. Record a single receipt in Mission Log for a completed delivery or a confirmed call-off. Cancellation and disconnect must release the reservation and leave the car recoverable.
+- Before listing the offer in Dispatch, verify a clean run, a look-alike refusal, an interrupted pickup and two drivers claiming the same order. The regional tow controls, equipment checks and yard locations still need staging verification.
+
+## Service calls at shared tunnel destinations
+
+**Proposed pilot.** Choose one main career. Each row gives that character a complete reason to visit the same Point Loma motor pool and do a service there. One row is enough. Keep the existing side-gig slot separate from guild membership. Follow the [shared discovery and access rules](QUEST_PIPELINE.md#tunnel-discovery-and-guild-access).
+
+| Main career | Work order | On-site finish |
+| --- | --- | --- |
+| Racing | Check a reopened stretch for the club | Run the reserved test section and report a missed marker to the marshal |
+| Hauling | Bring fill for a damaged approach | Tip at the surface transfer bay, then walk down and confirm the load with the foreman |
+| Freight | Take a replacement starter from the family garage | Deliver the part to the motor pool counter and collect the crew’s signature |
+| Ride Share | Bring the relief crew to work | Stop at the marked bay and see the booked crew through check-in |
+| Doctor | Cover a mobile clinic visit | Match fictional case cards to follow-up appointments at the crew clinic |
+| Scientist | Check a faulty water-level display | Compare the gauge with the station log and flag the faulty reading |
+| Actor | Help film a crew orientation | Rehearse and complete a scene at the marked pedestrian exit |
+| Musician | Set up the night shift benefit | Complete soundcheck on the workshop stage and hand over to the host |
+| Celebrity | Host the crew benefit | Welcome the shift and complete the presentation with its organizer |
+| Coder | Fix a dispatch board showing the wrong bay | Replay a sample booking and verify the corrected bay on the board |
+| Mechanic | Get the crew van running | Fit the shop’s spare starter and demonstrate a clean start to the driver |
+
+Each shift supplies its own equipment and crew. The mechanic can use shop stock even if no freight player is online. The benefit can run with an NPC host or performer. Friends may join for the visit alone.
+
+For the Coronado boat shed, downtown freight bay, Point Loma motor pool and La Jolla lookout, track coverage by **career × destination**. A cell needs an offer, first-entry permission, a reachable work point, evidence of service and a return route. Flag missing cells before making a destination part of shared discovery. Start by testing Freight and Mechanic separately, then together. The other sites still need their own briefs.
+
 ## Build one complete job at a time
 
 ### 1. Write the shift and the promotion
@@ -126,6 +159,27 @@ A Yard Trainee accepts the `marina-fill` offer in Harbor Flight & Marina. The pl
 Once the driver finishes two orders, Bulk Fill Order moves them to Bay B and increases the total to 1,000 L at 275 AVB per 1,000 L. Two 550 L trips earn 151 AVB each. The first advances the order and the second counts it as completed. This gives the player a new approach to learn and a reason to plan another trip. [Marina Fill Run staging guide](STAGING_OPEN_WORLD.md#marina-fill-run-at-harbor-flight--marina).
 
 ## Harbor Driving Club story expansion
+
+### Borrowed Keys · Rookie Cup pilot
+
+In **Harbor Flight & Marina → Phone → Jobs → Careers**, select **Join Rookie Cup** with two signed-in
+characters. Bring a BRZ, or join without a car to use the session BRZ. Both drivers follow one checkpoint
+lap from neighboring grid slots. The course is shared with the other club events, and only one event
+uses it at a time.
+
+To race a friend, add each other as teammates and enter the same marina world. Select **Invite friend**
+on the Rookie Cup card and choose their name. They can select **Accept and join heat** on their Rookie
+Cup card to start the countdown. The invite holds the second seat for two minutes. Declining, canceling,
+or leaving the world clears the reservation.
+
+The first driver across the line earns a restored AE86 title and 200 AVB after both drivers finish.
+The title and payout save together to the winning character. A forfeit leaves the title available in
+the next heat, and a repeat win retains the original receipt. Load the AE86 from the existing Garage
+roster. Rookie Cup and Daily casual claims are independent.
+
+The pilot uses the apron’s published `rookie_grid` positions in the
+[course catalog](../avenlab-server/src/assets/staging-career-course.json). The Quayside route, Nico and
+Dev’s scenes, and starter grants from restoration and 3v3-first entry are separate campaign work.
 
 ### It Works on My Machine
 

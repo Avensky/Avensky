@@ -267,9 +267,11 @@ test("layout UI places, edits, locks, undoes, saves and routes controller action
       2,
     );
     const selected = layout.getState().selected;
-    await route("previous_tab");
-    assert.equal(document.querySelector('[role="tab"][aria-selected="true"]').textContent, "Build");
-    assert.equal(layout.getState().selected, selected, "shoulder navigation changes sections without selecting another object");
+    for (const tab of ["Items", "Shop", "Build"]) {
+      await route("previous_tab");
+      assert.equal(document.querySelector('[role="tab"][aria-selected="true"]').textContent, tab);
+      assert.equal(layout.getState().selected, selected, "shoulder navigation changes sections without selecting another object");
+    }
     await details();
     await click(button("scene"));
     const original = layout.getState().doc.objects.find(object => object.id === id);

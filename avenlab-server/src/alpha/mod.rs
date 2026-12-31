@@ -5,6 +5,8 @@ pub mod career;
 pub mod character;
 pub mod policy;
 pub mod progression;
+pub(crate) mod collection;
+pub(crate) mod veyrite;
 use crate::spawn::Team;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet, VecDeque};

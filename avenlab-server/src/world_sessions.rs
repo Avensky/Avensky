@@ -1,5 +1,8 @@
 //! One immutable map and one isolated Rapier world per occupied game world.
 //! The server's existing 60 Hz scheduler ticks all worlds; idle worlds are dropped.
+mod regional_land;
+pub(crate) mod parking_support;
+mod horton_signal;
 use crate::{
     physics::{PhysicsWorld, SIMULATION_DT},
     spawn::Team,
@@ -11,6 +14,9 @@ use serde_json::json;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{watch};
+
+mod regional;
+pub(crate) mod work_equipment;
 
 #[derive(Debug, Clone)]
 pub struct RoundPlayerSnapshot {
@@ -25,7 +31,24 @@ pub struct CompletedRound {
     pub result: crate::ctf::CtfCompletion,
     pub players: Vec<RoundPlayerSnapshot>,
 }
+pub(crate) enum SpawnSite {
+    Team,
+    PointLoma,
+    Exit5a { inside: bool },
+    PalmNorth { left: bool },
+    PalmAvenue { west: bool },
+    PalmFlyover { left: bool },
+    Home(Option<([f32; 4], &'static str)>),
+}
+
 pub struct WorldRuntime {
+    // A saved edit may replace a deck while a disconnected driver retains
+    // this physics room. Never reconfirm that bay using superseded support.
+    pub(crate) saved_parking_support: Option<parking_support::ParkingSupport>,
+    regional_land: Option<regional_land::RegionalStream>,
+    pub(crate) mixed_live: Option<crate::world::regional_mixed_room::MixedRoom>,
+    pub(crate) strand_live: Option<crate::world::strand_live::LiveRoom>,
+    horton: Option<horton_signal::Signal>,
     pub game: SharedGameState,
     pub physics: PhysicsWorld,
     pub round: Option<crate::ctf::CtfRound>,
@@ -37,8 +60,10 @@ pub struct WorldRuntime {
     pub(crate) transport: crate::server::friend_transport::Service,
     pub(crate) yard: crate::server::yard::Service,
     pub(crate) club: crate::career_course::Club,
+    regional: regional::Readiness,
 }
 impl WorldRuntime {
+    pub(crate) fn streamed_trial(&self)->bool { self.strand_live.is_some() || self.mixed_live.is_some() }
     pub fn new(id: usize, map: &str) -> Result<Self, String> {
         let physics=if crate::harbor::VARIANTS.contains(&map) {
             PhysicsWorld::for_harbor_room(id,map).map_err(|e|e.to_string())?
@@ -49,10 +74,16 @@ impl WorldRuntime {
         };
         let mut game = SharedGameState::new();
         game.room_id = id;
-        Ok(Self::from_parts(game, physics))
+        let mut room = Self::from_parts(game, physics);
+        room.regional_land = regional_land::RegionalStream::installed(&room.physics);
+        Ok(room)
     }
     pub fn from_parts(game: SharedGameState, physics: PhysicsWorld) -> Self {
-        Self { game, physics, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
+        let mut regional = regional::Readiness::new(&physics);
+        for id in game.clients.keys() { regional.connect(id); }
+        // Editor Test Drive uses the same authored approaches as a shared room.
+        let horton = horton_signal::Signal::installed(&physics);
+        Self { game, physics, saved_parking_support: None, regional_land: None, mixed_live: None, strand_live: None, regional, horton, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
             harbor_intel: Default::default(), hub: None, yard: Default::default(), transport: Default::default(), club: Default::default() }
     }
     pub fn enable_hub(&mut self) { self.hub = Some(crate::hub::Hub::default()); }
@@ -120,19 +151,42 @@ impl WorldRuntime {
             if let Some(hub) = &mut self.hub { hub.input(id, input, self.game.tick); }
         }
     }
-    pub fn hub_interact(&mut self, id: &str, world: usize, target: Option<&str>) -> Result<bool, &'static str> {
-        if world != self.game.room_id || !self.game.clients.contains_key(id) { return Err("Join the staging hub first."); }
+    fn authorize_hub_target(&self, id: &str, target: Option<&str>) -> Result<(), &'static str> {
+        // Standing changes no vehicle or room. Never strand a seated player
+        // because another player started an event or the parked car moved.
+        if target == Some("bench:stand") { return Ok(()); }
+        if target.is_some_and(|t| t.starts_with("bench:"))
+            && (self.round.is_some() || !self.mixed_live.as_ref().is_some_and(|live| live.walkable())) {
+            return Err("These benches are available at Palm Avenue station.");
+        }
         if self.game.kayak_bows.values().any(|bow| bow == id) { return Err("Leave the kayak bow seat first."); }
         if self.transport_loaded(id) { return Err("Unload the transported car before changing seats."); }
         if self.rideshare_busy(id) { return Err("Finish or cancel your fare before leaving the driver seat."); }
         if self.yard_held(id) { return Err("Reclaim your vehicle through Dispatch at the yard first."); }
-        let hub = self.hub.as_mut().ok_or("Walking is available in the staging Open World.")?;
-        let entity = self.game.entities.get_mut(id).ok_or("Spawn your road car first.")?;
-        if !entity.vehicle_id.as_deref().is_some_and(crate::hub::supports_vehicle) {
+        if self.mixed_live.is_some() && (self.club.team_race.is_some() || self.club.trials.contains_key(id)
+            || self.game.bus_rides.contains_key(id)
+            || self.hub.as_ref().and_then(|h|h.visit.as_ref()).is_some_and(|v|v.driver == id && v.started.is_some())) {
+            return Err("Finish the current ride, event or delivery first.");
+        }
+        let entity = self.game.entities.get(id).ok_or("Spawn your road car first.")?;
+        if !entity.vehicle_id.as_deref().is_some_and(|model| match &self.mixed_live {
+            Some(live) => live.walkable() && crate::hub::travel::WALKING_MODELS.contains(&model),
+            None => crate::hub::supports_vehicle(model),
+        }) {
             return Err("Choose a supported road car in the garage before getting out.");
         }
-        hub.interact(id, target, entity.vehicle_id.as_deref().unwrap(), self.game.tick, &mut self.physics)?;
-        entity.last_packet = None;
+        Ok(())
+    }
+    pub fn hub_interact(&mut self, id: &str, world: usize, target: Option<&str>) -> Result<bool, &'static str> {
+        if world != self.game.room_id || !self.game.clients.contains_key(id) { return Err("Join the staging hub first."); }
+        self.authorize_hub_target(id, target)?;
+        let hub = self.hub.as_mut().ok_or("Walking is available in the staging Open World.")?;
+        let entity = self.game.entities.get_mut(id);
+        let model = entity.as_deref().and_then(|e| e.vehicle_id.as_deref()).unwrap_or_default();
+        hub.interact_with_readiness(id, target, model, self.game.tick, &mut self.physics,
+            |from, to, radius| self.mixed_live.as_ref().is_none_or(|live| live.walker_ready(to))
+                && self.regional.permits_walker(id, from, to, radius))?;
+        if let Some(entity) = entity { entity.last_packet = None; }
         if hub.walking(id) && let Some(vehicle) = self.physics.vehicles.get_mut(id) { vehicle.rideshare = None; }
         if let Some(frame) = hub.frame(self.game.room_id, self.game.tick, |id| self.game.clients.contains_key(id)) {
             self.game.hub_frame = Some(frame.into());
@@ -229,19 +283,27 @@ impl WorldRuntime {
         self.game.register_client(id.into(), tx, frame, input);
         self.game.add_entity(id, EntityType::Vehicle);
         self.game.apply_spawn_info(&spawn);
+        self.regional.connect(id);
         spawn.team
     }
     /// No transport remains for a leased practice body. Clear all held intent.
     pub fn detach(&mut self,id:&str){
-        if self.club.team_race.as_ref().is_some_and(|heat| heat.holds_grid(id)) {
+        if let Some(stream) = &mut self.regional_land { stream.forget(id); }
+        if self.club.team_race.as_ref().is_some_and(|heat| heat.holds_grid(id)
+            || heat.pending_invite().is_some_and(|invite| invite.guest_player == id)) {
             self.withdraw_team_racer(id);
         }
         self.transport.disconnect(id);
         self.yard.cancel_countdown(id);
         self.clear_kayak_seat(id);
+        self.release_bus_rides(id);
         if let Some(hub) = &mut self.hub { hub.suspend(id); }
         self.harbor_intel.forget_connection(id);
+        if let Some(v) = self.physics.vehicles.get(id) { self.physics.drafting.cancel(v.body); }
         self.game.unregister_client(id);
+        // Keep a leased body guarded while peers remain in this room. No old
+        // socket readiness survives detach or the later connection rebind.
+        self.regional.connect(id);
         self.physics.suspend_shields(id);
         if let Some(e)=self.game.entities.get_mut(id){e.last_packet=None;}
         if let Some(v)=self.physics.vehicles.get_mut(id){v.throttle=0.0;v.steer=0.0;v.brake=1.0;v.handbrake=0.0;v.ram.cancel();}
@@ -249,7 +311,10 @@ impl WorldRuntime {
     }
     pub fn resume(&mut self,old:&str,new:&str,connection:&crate::server::Connection)->bool{
         if !self.game.entities.contains_key(old)||!self.physics.vehicles.contains_key(old){return false;}
+        // Keep the replacement socket's freshly admitted terrain window.
+        let regional_land = self.regional_land.take();
         self.leave(new); // Release the temporary admission entity, not the leased body.
+        self.regional_land = regional_land;
         if !self.physics.reassign_player(old,new){return false;}
         if let Some(trial) = self.club.trials.remove(old) {
             self.club.trials.insert(new.into(), trial);
@@ -261,12 +326,19 @@ impl WorldRuntime {
         self.round_players.remove(old); // the resumed driver now has the replacement connection ID
         let mut entity=self.game.entities.remove(old).unwrap();entity.id=new.into();entity.last_packet=None;
         self.game.entities.insert(new.into(),entity);
-        self.game.register_client(new.into(),connection.tx.clone(),connection.frame.clone(),connection.input.clone());true
+        self.game.register_client(new.into(),connection.tx.clone(),connection.frame.clone(),connection.input.clone());
+        // Admission starts at the team pad. Queue the retained body's terrain
+        // before spawn_ready instead of waiting up to six simulation ticks.
+        self.update_regional_land(Some(new));
+        self.regional.remove(old); self.regional.connect(new); true
     }
     pub fn leave(&mut self, id: &str) {
+        if let Some(stream) = &mut self.regional_land { stream.forget(id); }
+        self.regional.remove(id);
         self.withdraw_team_racer(id);
         self.club.trials.remove(id);
         self.clear_kayak_seat(id);
+        self.release_bus_rides(id);
         self.leave_parking_tow(id);
         self.leave_transport(id);
         self.yard.remove(id);
@@ -281,7 +353,25 @@ impl WorldRuntime {
         self.game.unregister_client(id);
         self.game.remove_entity(id);
     }
+    // Both stock fleet and career cars publish a new physics body here.
+    // Retaining an existing body must preserve equipment and fuel state.
+    pub(crate) fn attach_spawned_vehicle(&mut self, id: &str, model: &str, handle: RigidBodyHandle) {
+        self.game.attach_body(id, handle);
+        self.game.set_vehicle_id(id, model);
+        if let Some(vehicle) = self.physics.vehicles.get(id) {
+            self.game.broadcast_vehicle_config(id, vehicle);
+        }
+    }
+
     pub fn spawn(&mut self, id: &str, vehicle: &str) -> Result<(), String> {
+        self.spawn_for_departure(id, vehicle, SpawnSite::Team)
+    }
+    pub(crate) fn spawn_for_departure(&mut self, id: &str, vehicle: &str, site: SpawnSite) -> Result<(), String> {
+        self.spawn_with_home_ride(id, vehicle, site, None)
+    }
+
+    pub(crate) fn spawn_with_home_ride(&mut self, id: &str, vehicle: &str, site: SpawnSite,
+        home_ride: Option<&serde_json::Value>) -> Result<(), String> {
         let entity = self
             .game
             .entities
@@ -289,26 +379,103 @@ impl WorldRuntime {
             .ok_or("Join a world before spawning.")?;
         let team = entity.team;
         let newly_spawned = !self.physics.vehicles.contains_key(id);
-        let handle = if let Some(current) = self.physics.vehicles.get(id) {
+        if newly_spawned && let Some(live) = &self.strand_live {
+            live.admit_vehicle(vehicle,self.physics.vehicles.len())?;
+        }
+        let mut origin = None;
+        let mut installed_home = None;
+        if newly_spawned && let Some(live) = &mut self.mixed_live {
+            if vehicle != "brz" && self.round.is_none() && crate::hub::supports_vehicle(vehicle)
+                && let SpawnSite::Home(home) = site
+            {
+                // Additional road chassis use the fleet's measured, fully supported
+                // bay or street, never a team spawn or a diagnostic starting grid.
+                let base = crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?;
+                let config = crate::vehicle_tuning::regional_ride(base, home_ride)?;
+                let (handle, label) = live.spawn_fitted_garage_vehicle(
+                    &mut self.physics, id, vehicle, team.as_str(), home, config,
+                )?;
+                origin = Some(label);
+                installed_home = Some(handle);
+            } else {
+                live.admit_vehicle(vehicle,self.physics.vehicles.len())?;
+            }
+        }
+        let handle = if let Some(handle) = installed_home {
+            handle
+        } else if let SpawnSite::Exit5a { inside } = site {
+            let live = self.mixed_live.as_mut().ok_or("Exit 5A is not installed.")?;
+            live.spawn_exit_5a(&mut self.physics, id, vehicle, team.as_str(), inside)?
+        } else if let SpawnSite::PalmNorth { left } = site {
+            let live = self.mixed_live.as_mut().ok_or("Palm northbound is not installed.")?;
+            live.spawn_palm_north(&mut self.physics, id, vehicle, team.as_str(), left)?
+        } else if let SpawnSite::PalmAvenue { west } = site {
+            let live = self.mixed_live.as_mut().ok_or("Palm Avenue is not installed.")?;
+            live.spawn_palm_avenue(&mut self.physics, id, vehicle, team.as_str(), west)?
+        } else if let SpawnSite::PalmFlyover { left } = site {
+            let live = self.mixed_live.as_mut().ok_or("The Palm flyover is not installed.")?;
+            live.spawn_palm_flyover(&mut self.physics, id, vehicle, team.as_str(), left)?
+        } else if matches!(site, SpawnSite::PointLoma) {
+            let live = self.mixed_live.as_mut().ok_or("Point Loma is not installed.")?;
+            live.spawn_point_loma(&mut self.physics, id, vehicle, team.as_str())?
+        } else if let Some(current) = self.physics.vehicles.get(id) {
             if entity.vehicle_id.as_deref() != Some(vehicle) {
                 return Err("Your active vehicle differs from this request. Leave the current world, then return from Garage to change cars.".into());
             }
             current.body
         } else {
-            self.physics
-                .spawn_vehicle_for_player(id.into(), [0.0; 3], vehicle, team.as_str())
-                .map_err(|error| error.to_string())?
+            // The native map pins collision at both homes. The physics admission
+            // synchronizes new bodies, checks the padded hull and checks all four
+            // wheels before recording a recovery pose. Never move a live driver.
+            let mut home_spawn = None;
+            let mut home_config = None;
+            if let SpawnSite::Home(candidate) = site {
+                // Use the same validated geometry at the bay, street and
+                // regional fallback. Never refit a car after spawn_ready.
+                let base = crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?;
+                let config = if vehicle == "brz" && self.mixed_live.is_some() && self.round.is_none() {
+                    crate::vehicle_tuning::regional_ride(base, home_ride)?
+                } else { base };
+                home_config = Some(config);
+                origin = Some("regional_start");
+                if let Some((pose, label)) = candidate {
+                    if let Ok(body) = self.physics.spawn_vehicle_at_site(
+                        id.into(), vehicle, team.as_str(), config, None, Some(pose),
+                    ) {
+                        home_spawn = Some(body);
+                        origin = Some(label);
+                    }
+                }
+                // Use local public pavement if the family bay is unavailable.
+                // A moved-in player's other residence keeps its own fallback.
+                if home_spawn.is_none() && !matches!(candidate, Some((_, "imperial_beach")))
+                    && let Some(live) = self.mixed_live.as_mut()
+                    && let Some(body) = live.logan_street(&mut self.physics, id, vehicle, team.as_str(), config)
+                {
+                    home_spawn = Some(body);
+                    origin = Some("logan_street");
+                }
+            }
+            match (home_spawn, home_config) {
+                (Some(body), _) => body,
+                (None, Some(config)) => self.physics.spawn_vehicle_with_config(id.into(), vehicle, team.as_str(), config)?,
+                (None, None) => self.physics.spawn_vehicle_for_player(id.into(), [0.0; 3], vehicle, team.as_str())?,
+            }
         };
-        self.game.attach_body(id, handle);
         if newly_spawned {
-            self.game.set_vehicle_id(id, vehicle);
+            self.attach_spawned_vehicle(id, vehicle, handle);
+        } else {
+            self.game.attach_body(id, handle);
         }
-        if let Some(current) = self.physics.vehicles.get(id).filter(|_|newly_spawned) {
-            self.game.broadcast_vehicle_config(id, current);
-        }
+        self.send_regional_state(id);
         let tx = self.game.clients.get(id).ok_or("The connection closed.")?;
         // Map arrives on join/restore or a real map edit; spawning does not reinstall it.
-        let _=tx.send(json!({"type":"spawn_ready","player_id":id,"vehicle":vehicle,"map":self.physics.active_map_id(),"newly_spawned":newly_spawned}).to_string());
+        let mut ready = json!({"type":"spawn_ready","player_id":id,"vehicle":vehicle,
+            "map":self.physics.active_map_id(),"newly_spawned":newly_spawned});
+        if let Some(label) = origin {
+            ready["garage_origin"] = json!(label);
+        }
+        let _ = tx.send(ready.to_string());
         Ok(())
     }
     pub fn send_existing_configs(&self, viewer:&str, tx: &crate::outbox::Sender) {
@@ -349,25 +516,41 @@ impl WorldRuntime {
         self.service_kayak_bows();
         let mut debug = DebugFlags::NONE;
         for entity in self.game.entities.values_mut() {
+            if let Some(signal) = &mut entity.emergency {
+                let blocked = self.round.is_some() || !self.game.clients.contains_key(&entity.id)
+                    || entity.awaiting_control_release || self.game.bus_rides.contains_key(&entity.id)
+                    || self.game.kayak_bows.values().any(|bow| bow == &entity.id)
+                    || self.hub.as_ref().is_some_and(|hub| hub.walking(&entity.id) || hub.in_taxi(&entity.id))
+                    || self.physics.is_defeated(&entity.id)
+                    || self.physics.vehicles.get(&entity.id).is_none_or(|v| v.body != entity.body_handle
+                        || v.yard_custody || v.carried_by.is_some());
+                if blocked { signal.set(crate::emergency_vehicle::Mode::Off, self.game.tick); }
+            }
             if self.club.team_race.as_ref().is_some_and(|heat| heat.holds_grid(&entity.id)) {
                 entity.last_packet = None;
                 crate::hub::park(&mut self.physics, &entity.id);
                 continue;
             }
             if self.game.kayak_bows.values().any(|bow| bow == &entity.id) { continue; }
-            if entity.awaiting_kayak_release {
-                // A dropped helm may return the guest while their paddle trigger is held.
-                // Require a fresh neutral sample before any of it reaches the parked craft.
+            if self.game.bus_rides.contains_key(&entity.id) {
+                entity.last_packet = None;
+                crate::hub::park(&mut self.physics, &entity.id);
+                continue;
+            }
+            if entity.awaiting_control_release {
+                // A disconnect can return a passenger while a control is still held.
+                // Require a fresh neutral sample before driving the parked vehicle.
                 let neutral = entity.last_packet.take().is_some_and(|packet| {
                     packet.throttle.abs() < 0.02 && packet.steer.abs() < 0.05 &&
                         packet.playerMask & (1 << 5) == 0 && packet.combat.as_ref().is_none_or(|p| !p.fire && !p.ram)
                 });
-                entity.awaiting_kayak_release = !neutral;
+                entity.awaiting_control_release = !neutral;
                 crate::hub::park(&mut self.physics, &entity.id);
                 continue;
             }
             if self.physics.vehicles.get(&entity.id).is_some_and(|v| v.yard_custody || v.carried_by.is_some()) {
                 entity.last_packet = None;
+                if let Some(tool) = &mut entity.work { tool.reset(); }
                 continue;
             }
             if self.hub.as_ref().is_some_and(|hub| hub.walking(&entity.id)) {
@@ -377,7 +560,11 @@ impl WorldRuntime {
             }
             // Consume dead inputs without caching them across respawn. A held
             // packet from before defeat must never restart driving or firing.
-            if self.physics.is_defeated(&entity.id) {entity.last_packet=None;continue;}
+            if self.physics.is_defeated(&entity.id) {
+                entity.last_packet = None;
+                if let Some(tool) = &mut entity.work { tool.reset(); }
+                continue;
+            }
             if entity.body_handle == RigidBodyHandle::invalid() {
                 continue;
             }
@@ -387,6 +574,27 @@ impl WorldRuntime {
                     .apply_player_input_packet(&entity.id, packet);
                 self.physics.combat_tick(&entity.id,packet.seq,packet.combat.as_ref());
             }
+            if let Some(tool) = &mut entity.work
+                && let Some(car) = self.physics.vehicles.get_mut(&entity.id)
+            {
+                // Road inputs are cached across ticks. A lost release must not
+                // drive a lift indefinitely or count as releasing a floor stop.
+                let mask = entity.last_packet.as_ref()
+                    .filter(|_| self.game.clients.contains_key(&entity.id)
+                        && self.game.tick.saturating_sub(entity.last_input_tick) < 30)
+                    .map(|input| input.playerMask);
+                let supported = car.tires.request.is_none()
+                    && self.physics.wheels.get(&car.body)
+                        .is_some_and(|ws| ws.len() == car.config.wheels && ws.iter().all(|w| w.grounded))
+                    && self.physics.bodies.get(car.body).is_some_and(|body| {
+                        body.linvel().norm() < 0.5 && body.angvel().norm() < 0.5
+                            && (body.rotation() * rapier3d::prelude::Vector::y()).y >= 0.9
+                    });
+                if tool.advance(mask, car.cockpit.parked(), supported, car.throttle) {
+                    car.throttle = 0.;
+                    car.brake = 1.;
+                }
+            }
         }
         if (self.game.tick+1)%crate::snapshot_wire::AUX_DIVISOR!=0 {debug=DebugFlags::NONE;}
         self.physics.set_debug_flags(debug);
@@ -395,22 +603,52 @@ impl WorldRuntime {
         // A live map replacement and a late join must see the same wave phase.
         self.physics.simulation_time_s = self.game.tick as f64 / crate::physics::SIMULATION_HZ;
         self.service_yard();
+        self.regional_before_step();
+        self.physics.drafting.inactive.clear();
+        for (id, car) in &self.physics.vehicles {
+            if !self.game.clients.contains_key(id) || self.hub_walking(id) || self.game.bus_rides.contains_key(id) {
+                self.physics.drafting.inactive.insert(car.body);
+            }
+        }
+        if let Some(live) = &mut self.strand_live {
+            if !live.before_step(&mut self.physics) {
+                return self.game.publish_physics_frame(&self.physics);
+            }
+        }
+        if let Some(live) = &mut self.mixed_live && !live.before_step_with_walkers(
+            &mut self.physics, self.hub.iter().flat_map(|hub| hub.walker_positions()),
+        ) {
+            return self.game.publish_physics_frame(&self.physics);
+        }
         self.physics.step(SIMULATION_DT);
+        if let Some(live) = &mut self.mixed_live { live.after_step(&mut self.physics); }
+        self.service_bus_rides();
+        if let Some(live) = &mut self.strand_live {
+            if !live.after_step(&mut self.physics) {
+                return self.game.publish_physics_frame(&self.physics);
+            }
+        }
+        if self.game.tick % 6 == 0 { self.stream_regional_land(); self.update_horton(); }
+        self.regional_after_step();
         self.step_career_trials();
         self.service_roadside();
         if self.game.tick % 4 == 0 && let Some(hub) = &mut self.hub {
             hub.refresh_shared_destinations(|id| self.yard.at_overflow(id));
         }
         self.service_player_rides();
+        self.service_regional_delivery();
         if let Some(hub) = &mut self.hub {
             hub.service_taxis(&self.physics, self.game.tick, |id| self.yard.at_overflow(id));
-            hub.step(&self.physics, self.game.tick);
+            hub.step_with_readiness(&self.physics, self.game.tick,
+                |id, from, to, radius| self.mixed_live.as_ref().is_none_or(|live| live.walker_ready(to))
+                    && self.regional.check_walker(id, from, to, radius));
             if (self.game.tick % 4 == 0 || self.game.hub_frame.is_none())
                 && let Some(frame) = hub.frame(self.game.room_id, self.game.tick, |id| self.game.clients.contains_key(id))
             {
                 self.game.hub_frame = Some(frame.into());
             }
         }
+        self.publish_regional_changes();
         self.harbor_intel.tick(&self.game,&self.physics);
         self.physics.advance_field_service(SIMULATION_DT, |id| self.game.clients.contains_key(id));
         self.physics.advance_guard_boosts(SIMULATION_DT, |id| self.game.clients.contains_key(id));
@@ -434,6 +672,17 @@ impl WorldRuntime {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn palm_bench_requires_the_installed_walking_room() {
+        let mut room = WorldRuntime::new(7, "road_precision").unwrap();
+        room.enable_hub();
+        let (slot, feet, _) = crate::hub::Hub::test_bench_slots().next().unwrap();
+        room.place_test_walker("a", feet, true);
+        assert_eq!(room.authorize_hub_target("a", Some(&format!("bench:{slot}"))),
+            Err("These benches are available at Palm Avenue station."));
+        assert!(room.hub_interact("a", 8, Some("bench:stand")).is_err());
+    }
 
     #[test]
     fn hub_characters_follow_walkers_equips_join_resume_and_last_leave() {

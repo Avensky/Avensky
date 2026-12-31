@@ -1,0 +1,22 @@
+[
+  {
+    "url": "/models/interiors/corner-hotel-pilot/corner-hotel-loft-host.glb",
+    "sha256": "b396f73be9871ec00f1de67ffee7c71b7788a84a3c530505462d450c091d3a92",
+    "size": 1037324
+  },
+  {
+    "url": "/models/interiors/corner-hotel-pilot/corner-hotel-common-access.glb",
+    "sha256": "d15c3b7bf29c4f5b46b301bcac6df7cfd6614c85dacdb59e4f6f8e378a295c3b",
+    "size": 93548
+  },
+  {
+    "url": "/models/interiors/corner-hotel-pilot/corner-hotel-loft13-two-exits.glb",
+    "sha256": "026025f280197d586708fcc8ac7a48237049476078a6ba5622ae5478e1337224",
+    "size": 13087900
+  },
+  {
+    "url": "/models/interiors/corner-hotel-pilot/corner-hotel-collision.v1.bin",
+    "sha256": "4971095224faea0032bfae2026ea3fe5df42f56434c56d101725488a32997373",
+    "size": 503008
+  }
+]

@@ -29,6 +29,7 @@ export const useCharacterPreviewStore = create<{
   focusRevision: number;
   preserveOrbitRevision: number | null;
   playbackPaused: boolean;
+  dressingRoom: boolean;
   automaticEmotes: boolean;
   camera: Camera;
   zoom: number;
@@ -50,7 +51,7 @@ export const useCharacterPreviewStore = create<{
   leanAvailable: boolean;
   mirrorAvailable: boolean;
 }>(() => ({ viewport: null, selectedPiece: "corset", focusRevision: 0, preserveOrbitRevision: null, playbackPaused: false, automaticEmotes: true,
-  camera: "Full body", zoom: 1, emote: null, loopEmote: false, cockpitVehicle: null, cockpitAvailable: false,
+  dressingRoom: false, camera: "Full body", zoom: 1, emote: null, loopEmote: false, cockpitVehicle: null, cockpitAvailable: false,
   cockpitError: null, insideCar: false, brzDoorReady: false, brzDoorBusy: false, brzPassengerAvailable: false,
   brzPassenger: false, brzExitSupported: false, brzExitReady: false, brzExiting: false,
   brzEngineAvailable: false, brzHoodBusy: false,

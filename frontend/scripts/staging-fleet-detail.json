@@ -1,0 +1,17 @@
+[
+  {
+    "url": "/models/staging-driving/kawasaki-ninja-zx-6r-2k.glb",
+    "size": 12572380,
+    "sha256": "903657da84b3acab616ac965e2af8c8172031d4afbc827659fed9b6a9d9b3b2b"
+  },
+  {
+    "url": "/models/staging-driving/corvette-stingray-harlows-2k.glb",
+    "size": 17618792,
+    "sha256": "b47183b646accf965636932300077411c95c165bf7a12f3322f767c5dbf3c438"
+  },
+  {
+    "url": "/models/staging-driving/trueno-ae86-project-d-2k.glb",
+    "size": 4819904,
+    "sha256": "bc078d8f3495fbfd1da7d5ddca5f9d1fa2a83fc2943c7dfcf5ab78a5cfdb1fb0"
+  }
+]

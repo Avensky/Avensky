@@ -13,6 +13,7 @@ export type Rumor = {
   at: number;
 };
 export type HarborBook = ConversationBook & {
+  title?: string | null;
   career: string;
   revision: number;
   contacts: Record<ContactId, Bond>;

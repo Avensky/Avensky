@@ -28,6 +28,8 @@ export class HubCameraObstruction {
   private blocker: Object3D | undefined;
   private carrier: string | undefined;
 
+  invalidate() { this.lastProbe = -Infinity; }
+
   constrain(target: Vector3, eye: Vector3, objects: Object3D[], now = performance.now(), carrier?: string) {
     const distance = this.direction.copy(eye).sub(target).length();
     if (distance < .15) return eye;

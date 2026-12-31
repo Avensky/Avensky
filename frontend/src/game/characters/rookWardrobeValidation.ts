@@ -17,6 +17,7 @@ export function validRookWardrobe(value: unknown): boolean {
   for (const [slot, id] of Object.entries(slots)) {
     const piece = typeof id === "string" ? getRookLayer(id) : undefined;
     if (!piece || piece.slot !== slot) return false;
+    if (piece.presetTop && slots.top !== undefined && slots.top !== piece.presetTop) return false;
     for (const [required, options] of Object.entries(piece.requires ?? {})) {
       const support = slots[required];
       if (typeof support !== "string" || !options.includes(support)) return false;

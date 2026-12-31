@@ -38,17 +38,21 @@ test("a cold parked car stays hidden until the world's full source is ready and 
   const brz = makeSource(2, 4.4), sierra = makeSource(2.4, 6);
   try {
     const { GarageParkedVehicle } = await vite.ssrLoadModule("/src/game/preview/GarageParkedVehicle.tsx");
-    const { garageParkingVehicle } = await vite.ssrLoadModule("/src/game/preview/garageParkingVehicle.ts");
+    const { garageParkingVehicle, useGarageParkingVehicle } = await vite.ssrLoadModule("/src/game/preview/garageParkingVehicle.ts");
     const { vehicleModelUrl } = await vite.ssrLoadModule("/src/vehicles/assetCatalog.ts");
     const { useHeroLoadouts, FACTORY_APPEARANCE } = await vite.ssrLoadModule("/src/vehicles/cosmetics/heroLoadouts.ts");
     const loadouts = useHeroLoadouts.getState();
     await renderer.configure({ frameloop: "never", size: { width: 640, height: 360, top: 0, left: 0 },
       gl: { render() {}, setSize() {}, setPixelRatio() {}, getPixelRatio: () => 1 } });
     let store, footprint;
+    function Parked() {
+      const { model } = useGarageParkingVehicle();
+      return createElement(GarageParkedVehicle, { model, onFootprint: size => { footprint = size; } });
+    }
     const factory = brz.children[0].material, original = factory.color.getHexString();
     loadouts.adopt("driver", "brz", { brz: { ...FACTORY_APPEARANCE, body: "#e40822", finish: "matte" } });
     await act(async () => { store = renderer.render(createElement(Suspense, { fallback: null },
-      createElement(GarageParkedVehicle, { onFootprint: size => { footprint = size; } }))); });
+      createElement(Parked))); });
     const car = () => store.getState().scene.getObjectByName("garage-parked-vehicle");
     assert.equal(car(), undefined, "a cold request never exposes the embedded fleet seed");
     assert.deepEqual([...new Set(assets.requests)], [vehicleModelUrl("brz")]);
@@ -66,7 +70,9 @@ test("a cold parked car stays hidden until the world's full source is ready and 
     assert.notEqual(painted.material, factory);
     assert.equal(painted.material.color.getHexString(), "e40822");
     assert.equal(factory.color.getHexString(), original);
-    assert.match(painted.material.customProgramCacheKey(), /garage-point-lights-room$/);
+    // Shader decorators may append their own cache-key segment (carbon twill).
+    assert.ok(painted.material.customProgramCacheKey().split("|").includes("garage-point-lights-room"),
+      "the garage room lighting shader remains in the composed cache key");
 
     assets.sources.set(vehicleModelUrl("sierra"), sierra);
     await act(async () => loadouts.adopt("driver", "sierra"));
@@ -90,4 +96,39 @@ test("a cold parked car stays hidden until the world's full source is ready and 
     delete globalThis.__GARAGE_FULL_VEHICLE__;
     delete globalThis.IS_REACT_ACT_ENVIRONMENT;
   }
+});
+
+test("opening Vehicle keeps the parked object and skips the fleet tier and promotion timer", async t => {
+  const { vehicleBrowserFixture } = await import("./helpers/vehicle-browser-fixture.mjs");
+  // Hold the optional fleet module forever. The chooser must still be usable.
+  const fixture = await vehicleBrowserFixture({ holdFleetModule: true });
+  t.after(() => fixture.close());
+  const { vehicleModelUrl } = await fixture.load("vehicles/assetCatalog.ts");
+  const path = vehicleModelUrl("brz");
+  await fixture.renderParked();
+  await fixture.ready(() => fixture.full.entries.has(path));
+  await fixture.settle(path);
+  const scene = fixture.scene(), original = scene.getObjectByName("garage-parked-vehicle").children[0].children[0];
+  assert.ok(original);
+  const origin = node => node.getWorldPosition(new THREE.Vector3());
+  const parked = origin(scene.getObjectByName("garage-parked-vehicle"));
+  assert.equal(scene.getObjectByName("garage-parked-vehicle")?.userData.tier, "full");
+  await fixture.render();
+  assert.equal(fixture.scene(), scene);
+  assert.ok(origin(scene.getObjectByName("browser-audit-turntable")).distanceTo(parked) < 1e-6,
+    "the workshop spins about the parked vehicle's anchor");
+  assert.equal(scene.getObjectByName("garage-parked-vehicle"), undefined);
+  assert.equal(fixture.fleetModule.requests, 0);
+  assert.ok(scene.getObjectByName("selection-vehicle-glb")?.children[0] === original, "the prepared bay object is reused");
+  assert.equal(fixture.browse.getState().visibleVehicle, "brz");
+  assert.equal(fixture.studio.getState().availableVehicle, null);
+  assert.equal(scene.getObjectByName("loading:Summoning vehicle"), undefined);
+  await fixture.customize();
+  assert.equal(fixture.studio.getState().availableVehicle, "brz");
+  assert.ok(origin(scene.getObjectByName("browser-audit-turntable")).distanceTo(parked) < 1e-6);
+  const editable = fixture.renderedAsset();
+  await fixture.back();
+  assert.ok(fixture.renderedAsset() === editable);
+  assert.deepEqual(fixture.trace, [{ kind: "full", url: path }]);
+  assert.equal(fixture.loadouts.getState().defaultHero, "brz");
 });

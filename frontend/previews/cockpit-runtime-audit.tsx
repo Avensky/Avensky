@@ -107,7 +107,7 @@ ui.setState({ screen: "sandbox", overlay: null, isModeLoading: false });
 debug.setState({ interpolationEnabled: false });
 prefs.setState({ fov: 75, dashboardBrightness: 1, highContrast: false, showTouchControls: true,
   showDriveControls: true, hudGroups: { ...prefs.getState().hudGroups, climate: false, futuristic: true } });
-useCockpitView.setState({ integrated: true, centerConsole: true, consoleTab: "nav", gaugePlacement: "console" });
+useCockpitView.setState({ integrated: true, consoleTab: "nav", gaugePlacement: "console" });
 combat.setState({ scope: false });
 hub.setState({ world: 7, actors: {}, walkingVehicles: ["brz"] });
 applyUITheme(prefs.getState().theme);

@@ -1,9 +1,11 @@
+import { fleetBottleSelection } from "../heroes/cabinLayout";
 import { ControllerAction } from "../../components/controller";
 import { useAlphaStore } from "../../store/alpha/alphaStore";
 import { enterStagingFleet } from "./launchGarageFleet";
 import { useUIStore } from "../../store/menus/uiStore";
 import { useEffect, useState } from "react";
 import { AssistedInput } from "../../components/text/AssistedInput";
+import { PendingForm } from "../../components/menus/PendingForm";
 import { refreshInstalledWorlds, useWorldCatalog } from "../../store/selection/worldCatalog";
 import { worldTemplateGroups } from "../../store/selection/worldTemplates";
 import { enterWorld } from "./navigation";
@@ -30,11 +32,13 @@ export function WorldsPage({
   const [name, setName] = useState("MY WORLD"),
     [selectedMap, setMap] = useState("");
   const installed = useWorldCatalog(s=>s.maps);
+  const [archive,setArchive] = useState(false);
+  const regional = view.regional_world_id;
   const availableMaps = view.maps.filter(id=>installed.some(item=>item.id===id));
   useEffect(()=>{void refreshInstalledWorlds();},[]);
   const templateGroups = worldTemplateGroups(installed.filter(entry => view.maps.includes(entry.id)));
   const [showTestMaps, setShowTestMaps] = useState(false);
-  const visibleGroups = templateGroups.filter(group => showTestMaps || group.label !== "Test maps");
+  const visibleGroups = templateGroups.filter(group => group.label !== "Archive" && (showTestMaps || group.label !== "Test maps"));
   const templates = visibleGroups.flatMap(group => group.maps);
   const map = templates.find(entry => entry.id === selectedMap)?.id ?? templates[0]?.id ?? "";
   const [password, setPassword] = useState(""),
@@ -81,7 +85,7 @@ export function WorldsPage({
         ? useNetworkStore.getState().getMe()?.vehicle_id : undefined;
       const first = fleet.find(craft => craft.id === currentCraft) ?? fleet.find(craft => craft.id === "stage-iolla") ?? fleet[0];
       if (!first) { onStatus("The fleet models are unavailable in this release."); return; }
-      const launched = await command("staging_fleet_select", { world_id: result.world_id, vehicle: first.id }, "Fleet ready");
+      const launched = await command("staging_fleet_select", { world_id: result.world_id, vehicle: first.id, ...fleetBottleSelection(first.id) }, "Fleet ready");
       if (launched && typeof result.map === "string") enterStagingFleet(result.map);
     }
   };
@@ -151,12 +155,7 @@ export function WorldsPage({
             </div>
           </>
         )}
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void join();
-          }}
-        >
+        <PendingForm pendingLabel="Joining world…" onSubmit={() => join()}>
           <AssistedInput
             label="WORLD INVITE CODE"
             value={code}
@@ -182,7 +181,7 @@ export function WorldsPage({
           <button type="submit" className="menu-control">
             {selected ? `JOIN ${selected.name}` : "JOIN BY CODE"}
           </button>
-        </form>
+        </PendingForm>
         {current?.invite_code && (
           <>
             <p className="social-code">{current.invite_code}</p>
@@ -199,14 +198,9 @@ export function WorldsPage({
           </>
         )}
       </section>
-      <section className="social-card">
+      {regional == null && <section className="social-card">
         <h2>CREATE A WORLD</h2>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void create();
-          }}
-        >
+        <PendingForm pendingLabel="Creating and joining world…" onSubmit={() => create()}>
           <AssistedInput
             label="WORLD NAME"
             value={name}
@@ -272,12 +266,16 @@ export function WorldsPage({
           <button type="submit" className="menu-control" disabled={!map}>
             CREATE & JOIN
           </button>
-        </form>
-      </section>
+        </PendingForm>
+      </section>}
       <section className="social-card social-wide">
-        <h2>AVAILABLE & SAVED WORLDS</h2>
+        <h2>{regional == null ? "AVAILABLE & SAVED WORLDS" : "SAN DIEGO–BAJA"}</h2>
+        {regional != null && view.worlds.some(w=>w.id!==regional && !w.mode) &&
+          <button type="button" className="menu-control" aria-expanded={archive} onClick={()=>setArchive(!archive)}>
+            {archive ? "Hide archived rooms" : "Show archived rooms"}
+          </button>}
         <div className="social-world-list">
-          {view.worlds.filter(world=>availableMaps.includes(world.map)).map((world) => (
+          {view.worlds.filter(world=>availableMaps.includes(world.map) && (regional == null || world.id === regional || (archive && !world.mode))).map((world) => (
             <article key={world.id}>
               <div>
                 <strong>{world.name}</strong>

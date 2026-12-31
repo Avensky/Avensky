@@ -78,7 +78,7 @@ test("the Fleet picker can launch and inspect all eight distinct private collect
   assert.equal(render(), "");
 });
 
-test("the regional Fleet picker offers only the Shelter Island RIB and selectable aircraft from all four airports", async t => {
+test("the regional Fleet picker offers road trials, the Shelter Island RIB and selectable aircraft from all four airports", async t => {
   const paths = { ...stagingRelease().assets, ...release.paths };
   const vite = await createServer({ ...enabledMarinaVite, define: { __STAGING_ASSET_RELEASE__: JSON.stringify({ id: "regional", paths }) } });
   t.after(() => vite.close());
@@ -98,6 +98,12 @@ test("the regional Fleet picker offers only the Shelter Island RIB and selectabl
   assert.deepEqual([...departures.matchAll(/value="regional-runway-([^"]+)"/g)].map(match => match[1]), ["san", "myf", "sdm", "tij"]);
   assert.match(flight, /Arrival runway/);
   assert.match(flight, /Start practice flight/);
+  const road=renderFor("stage-supra-1998");
+  assert.match(road,/stage-nissan-gt-r-black-edition/);
+  assert.match(road,/stage-supra-1998/);
+  assert.match(road,/stage-city-bus/);
+  assert.doesNotMatch(road,/stage-forklift|stage-tatra-815|stage-zbl-excavator|Departure runway/);
+  assert.match(road,/Switch vehicle/);
   const boat = renderFor("stage-harbor-rib");
   const boats = boat.match(/<optgroup label="Boats and ships">(.*?)<\/optgroup>/s)?.[1];
   assert.deepEqual([...boats.matchAll(/value="([^"]+)"/g)].map(match => match[1]), ["stage-harbor-rib"]);

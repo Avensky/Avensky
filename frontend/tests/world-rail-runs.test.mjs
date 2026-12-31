@@ -121,3 +121,5 @@ test("steel masts stay intact while rail ends and diagonal bend chords disappear
     assert.equal(g.groups[0].count,6);
   }
 });
+
+import './helpers/trolleyGuidePicking.mjs';

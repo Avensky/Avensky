@@ -63,6 +63,8 @@ export type Preferences = {
   assistHudLayout: "three" | "extended";
   /** Instrument gain; engine-off dimming multiplies this saved level. */
   dashboardBrightness: number;
+  /** Single speed scale is the FR-S driving default; dual remains selectable. */
+  frsAnalogScale: "single" | "dual";
   fov: number;
   cameraSensitivity: number;
   turretYawSensitivity:number;
@@ -116,6 +118,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   parkingBrakeStyle: "lever",
   assistHudLayout: "three",
   dashboardBrightness: 1,
+  frsAnalogScale: "single",
   fov: 75,
   cameraSensitivity: 1,
   turretYawSensitivity:1,
@@ -206,6 +209,7 @@ export function sanitizePreferences(value: unknown): Preferences {
     parkingBrakeStyle: data.parkingBrakeStyle === "button" ? "button" : "lever",
     assistHudLayout: data.assistHudLayout === "extended" ? "extended" : "three",
     dashboardBrightness: numeric("dashboardBrightness", 0.1, 1),
+    frsAnalogScale: data.frsAnalogScale === "dual" ? "dual" : "single",
     shiftLayout: data.shiftLayout === "automatic" ? "automatic" : "h-pattern",
     hudGroups,
     wheelDrop: numeric("wheelDrop", 0, 0.55),

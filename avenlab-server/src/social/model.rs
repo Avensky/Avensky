@@ -1,8 +1,9 @@
+use super::world_resume::ResumeKind;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use uuid::Uuid;
 
-const MAP_DIRECTORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/assets/blocks");
+pub(crate) const MAP_DIRECTORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/assets/blocks");
 
 #[derive(PartialEq)]
 struct MapFileVersion {
@@ -155,6 +156,9 @@ pub struct Profile {
     pub account: Option<super::accounts::Account>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub garage: Option<super::garage::SavedGarage>,
+    /// Saved independently for each career. Only validated server checkpoints can be published.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub world_resumes: BTreeMap<String, super::world_resume::WorldResume>,
     pub friends: BTreeSet<String>,
     #[serde(default)]
     pub progression: crate::alpha::progression::Progression,
@@ -245,6 +249,12 @@ pub struct SavedCharacter {
 }
 
 impl Profile {
+    // The reservation is account-wide, even when a different career releases it.
+    pub(crate) fn forget_parking_in(&mut self, world: usize) {
+        self.world_resumes.retain(|_, point|
+            point.kind != ResumeKind::Parking || point.world_id != world);
+    }
+
     pub fn career_id(&self) -> &str {
         self.active_character.as_deref().or(self.next_character_id.as_deref()).unwrap_or(&self.id)
     }
@@ -270,8 +280,16 @@ impl Profile {
         if let Some(daily) = &self.daily_jobs {
             view["daily_jobs"] = daily.view(timestamp());
             view["progression"]["driving_jobs"] = self.progression.driving_jobs.view();
+            if let Some(title) = &self.progression.rookie_cup_title {
+                view["progression"]["rookie_cup_title"] = serde_json::json!(title);
+            }
         }
         if slots_enabled {
+            view["progression"]["garage_collection"] = self.progression.collection_view();
+            view["progression"]["garage_vehicles"] = serde_json::json!(self.progression.garage_vehicles());
+            view["progression"]["garage_suspension"] = serde_json::json!(self.progression.garage_suspension);
+            view["progression"]["garage_gear"] = serde_json::json!(self.progression.garage_gear);
+            view["progression"]["garage_revision"] = serde_json::json!(self.progression.garage_revision);
             let characters: Vec<_> = self.characters.iter().map(|(id, slot)| {
                 let progression = slot.inactive.as_ref().unwrap_or(&self.progression);
                 serde_json::json!({
@@ -367,6 +385,11 @@ impl World {
         map_visible(&self.map, staging) && (staging || !self.is_staging_marina())
     }
 
+    pub fn is_regional_hub(&self) -> bool {
+        self.map == "binational_practice" && self.owner_id.is_none() && self.mode.is_none()
+            && self.listed && self.password_hash.is_none() && self.name == "San Diego–Baja"
+    }
+
     pub fn is_garage_hub(&self) -> bool {
         self.map == HARBOR_GATE && self.owner_id.is_none() && self.mode.is_none()
             && self.listed && self.password_hash.is_none()
@@ -374,6 +397,37 @@ impl World {
 }
 
 impl SocialData {
+    // Never change an old room's map or reinterpret its saved coordinates.
+    pub fn regional_entry(&self) -> Option<usize> {
+        self.authored.main_world.and_then(|id| self.worlds.get(&id))
+            .filter(|w| w.map == "binational_practice" && w.mode.is_none() && w.listed && w.password_hash.is_none())
+            .or_else(|| self.worlds.values().find(|w| w.is_regional_hub())).map(|w| w.id)
+    }
+
+    pub fn unassigned_regional_hub(&self) -> Option<usize> {
+        if self.authored.main_world.is_some() || self.authored.main_world_cleared {
+            return None;
+        }
+        let mut hubs = self.worlds.values().filter(|world| world.is_regional_hub());
+        let hub = hubs.next()?;
+        hubs.next().is_none().then_some(hub.id)
+    }
+
+    pub fn ensure_regional_entry(&mut self) -> anyhow::Result<()> {
+        if self.regional_entry().is_some() { return Ok(()); }
+        anyhow::ensure!(self.worlds.len() < 256 && !self.worlds.contains_key(&self.next_world),
+            "No free room slot for San Diego–Baja");
+        let room = self.next_world;
+        self.next_world += 1;
+        self.worlds.insert(room, World {
+            id: room, name: "San Diego–Baja".into(), map: "binational_practice".into(),
+            owner_id: None, mode: None, listed: true, password_hash: None,
+            max_players: MAX_WORLD_PLAYERS, invite_code: id(),
+            tire_thermals: crate::tire_thermals::server_default(),
+        });
+        Ok(())
+    }
+
     /// Room metadata is cheap. Physics starts on admission under the usual capacity limits.
     pub fn ensure_garage_hub(&mut self) -> anyhow::Result<()> {
         if self.worlds.values().any(World::is_garage_hub) { return Ok(()); }
@@ -452,6 +506,34 @@ impl SocialData {
                 data.authored.classic_fleet_rooms.insert(world.id);
             }
         }
+        // Refuse corrupt or cross-career saved checkpoints at database load.
+        // A stale checkpoint must never decide where a client spawns.
+        for (world_id, titles) in &data.authored.residences {
+            anyhow::ensure!(data.worlds.get(world_id).is_some_and(|world| world.mode.is_none()), "Invalid residential world");
+            for (home, title) in titles {
+                anyhow::ensure!(data.profiles.get(&title.owner).is_some_and(|profile| profile.has_residential_career(&title.career)) &&
+                    title.placement.position.iter().all(|v| v.is_finite() && v.abs() < 1_000_000.) &&
+                    title.placement.yaw.is_finite() && title.placement.size.iter().all(|v| v.is_finite() && *v > 0.) &&
+                    !data.parking.get(world_id).is_some_and(|claims| claims.values().any(|id| id == home.marker())),
+                    "Invalid residential ownership or bay");
+            }
+        }
+        for profile in data.profiles.values_mut() {
+            let active = profile.active_character.clone().unwrap_or_else(|| profile.id.clone());
+            let owner = profile.id.clone();
+            let careers: BTreeSet<String> = profile.characters.keys().cloned().collect();
+            profile.world_resumes.retain(|career, checkpoint| {
+                !career.is_empty() && career.len() <= 80 &&
+                (career == &owner || careers.contains(career) || career == &active) &&
+                checkpoint.valid() &&
+                (checkpoint.kind != ResumeKind::Garage || !super::residence::Residence::ALL.iter().any(|home|
+                    checkpoint.garage_id.as_deref() == Some(home.id()) && !data.authored.residences.get(&checkpoint.world_id)
+                        .and_then(|titles| titles.get(home)).is_some_and(|t| t.reserved && t.owner == owner && t.career == *career))) &&
+                // Older releases removed the bay but left its private resume behind.
+                (checkpoint.kind != ResumeKind::Parking ||
+                    data.parking.get(&checkpoint.world_id).is_some_and(|claims| claims.contains_key(&owner)))
+            });
+        }
         for (world, owners) in &data.parking {
             let mut bays = BTreeSet::new();
             anyhow::ensure!(
@@ -516,6 +598,7 @@ impl SocialData {
                 token_hash: super::security::token_hash(&token),
                 account: None,
                 garage: None,
+                world_resumes: BTreeMap::new(),
                 friends: BTreeSet::new(),
                 progression: Default::default(),
                 rescue_day: None,
@@ -592,5 +675,53 @@ mod map_catalog_tests {
         fs::write(&b, serde_json::to_vec(&load_fixture("bravo")).unwrap()).unwrap();
         assert_eq!(maps.list(&dir, false, false), ["bravo"]);
         fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod regional_entry_tests {
+    use super::*;
+
+    #[test]
+    fn regional_default_requires_a_single_unassigned_shared_hub() {
+        let mut data = SocialData::default();
+        data.ensure_garage_hub().unwrap();
+        assert_eq!(data.unassigned_regional_hub(), None);
+        data.ensure_regional_entry().unwrap();
+        let hub = data.regional_entry().unwrap();
+        assert_eq!(data.unassigned_regional_hub(), Some(hub));
+
+        let mut other = data.worlds[&hub].clone();
+        other.id = data.next_world;
+        data.worlds.insert(other.id, other);
+        assert_eq!(data.unassigned_regional_hub(), None);
+        data.worlds.get_mut(&data.next_world).unwrap().owner_id = Some("player".into());
+        assert_eq!(data.unassigned_regional_hub(), Some(hub));
+
+        data.authored.main_world = Some(data.next_world);
+        assert_eq!(data.unassigned_regional_hub(), None);
+        data.authored.main_world = None;
+        data.authored.main_world_cleared = true;
+        let saved = SocialData::decode(&serde_json::to_vec(&data).unwrap()).unwrap();
+        assert_eq!(saved.unassigned_regional_hub(), None);
+    }
+
+    #[test]
+    fn regional_entry_preserves_legacy_rooms_and_reuses_the_same_destination() {
+        let mut data = SocialData::default();
+        data.ensure_garage_hub().unwrap();
+        let legacy = data.worlds.values().next().unwrap().id;
+        data.authored.main_world = Some(legacy);
+        data.ensure_regional_entry().unwrap();
+        let entry = data.regional_entry().unwrap();
+        assert_ne!(entry, legacy);
+        assert!(data.worlds[&legacy].is_garage_hub());
+        assert_eq!(data.authored.main_world, Some(legacy));
+        let mut saved: SocialData = serde_json::from_slice(&serde_json::to_vec(&data).unwrap()).unwrap();
+        saved.ensure_regional_entry().unwrap();
+        assert_eq!(saved.worlds.len(), 2);
+        assert_eq!(saved.regional_entry(), Some(entry));
+        saved.worlds.get_mut(&entry).unwrap().listed = false;
+        assert_eq!(saved.regional_entry(), None);
     }
 }

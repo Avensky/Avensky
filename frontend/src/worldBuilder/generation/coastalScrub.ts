@@ -1,6 +1,6 @@
 import type { Planting, ShrubPlant } from "./coastalPlanting.ts";
 import { plantingGround, plantingRadius, plantingTileSize } from "./coastalPlanting.ts";
-import { landCoverAt, waterAt } from "./miniSanDiegoGeo.ts";
+import * as localSurvey from "./miniSanDiegoGeo.ts";
 
 type Ground = ReturnType<typeof plantingGround>;
 const tile = (n: number) => Math.floor(n/plantingTileSize);
@@ -13,7 +13,8 @@ function noise(x: number, z: number) {
   return ((n ^ n >>> 16) >>> 0) / 0x100000000;
 }
 
-export function coastalScrub(ground: Ground, flowers: Planting[]) {
+export function coastalScrub(ground: Ground, flowers: Planting[],
+    {landCoverAt,waterAt}: Pick<typeof localSurvey,"landCoverAt"|"waterAt"> = localSurvey) {
   const gardens = new Map<string, Planting[]>();
   for (const p of flowers) {
     const key = tile(p.x)+","+tile(p.z);

@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "milestone": "WBE-V1",
+  "runId": "immersive-world-20261214T0410Z",
+  "sourceBase": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+  "mapId": "binational_practice",
+  "mapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+  "claim": {
+    "branch": "feature/world-editor-immersive-preview-20261213",
+    "worktree": "/workspace/scratch/18ba401b80bf/Avensky-immersive-world",
+    "expiresAt": "2026-12-14T06:15:00Z",
+    "trackingIssue": "https://github.com/Avensky/Avensky/issues/622",
+    "pullRequest": "https://github.com/Avensky/Avensky/pull/629"
+  },
+  "status": "source implemented; focused tests passed; required CI and staging release pending",
+  "files": [
+    {
+      "path": "frontend/src/worldBuilder/components/WorldViewControls.tsx",
+      "sha256": "6c084e8080edd60d6b78dbd5c947cfb2db5e031fad9ed73f8403255e1a4be9e0"
+    },
+    {
+      "path": "frontend/src/worldBuilder/scene/worldViewCamera.ts",
+      "sha256": "51e814183cf2c9a57665697349a4e04c0def51f21e49aa02c67ab25dffe67eff"
+    },
+    {
+      "path": "frontend/src/worldBuilder/scene/EditorOverviewLayer.tsx",
+      "sha256": "6e07d7005da61fc26f4201328ef8d0055a75ef6996d75a455b3c4c0bb965b911"
+    },
+    {
+      "path": "frontend/src/worldBuilder/scene/editorOverview.ts",
+      "sha256": "e4eab6899f9521ac57183fdf1c5ff9a74fdb6414f97d3df9eb38713a35a7311d"
+    },
+    {
+      "path": "frontend/src/worldBuilder/scene/LayoutScene.tsx",
+      "sha256": "18aafb94db2c34c13fef05b625ac6447c36f43f57ac33b6ebec59bd269330691"
+    },
+    {
+      "path": "frontend/src/worldBuilder/scene/LayoutPlan.tsx",
+      "sha256": "82c58c56730a18d9616ea6bd98391c21f9c5da9b3180e4a63f68ed8177b6ba27"
+    },
+    {
+      "path": "frontend/src/worldBuilder/panels/LayeredWorldEditor.tsx",
+      "sha256": "3ba38c539f6226ea715fa23659a7e626182343a27d7ff18742a7bffc488a1592"
+    },
+    {
+      "path": "frontend/src/worldBuilder/worldWorkspace.css",
+      "sha256": "287122a0707d30e5af19020d27138c204b19a12961773adac32804a2137fd7b9"
+    },
+    {
+      "path": "frontend/src/worldBuilder/components/worldViewInput.ts",
+      "sha256": "afa7af17ff74f4aacdc68de2109d41301aed8cfaa689f2a0b5c7444f51bbf4db"
+    }
+  ],
+  "validation": {
+    "cameraAndPlanAndViewport": {
+      "command": "node --test tests/world-view-camera.test.mjs tests/world-plan-gestures.test.mjs tests/world-editor-viewport.test.mjs",
+      "passed": 17
+    },
+    "viewControls": {
+      "command": "node --test tests/world-view-controls.test.mjs",
+      "passed": 8
+    },
+    "existingMobileAndLayout": {
+      "command": "node --test --test-concurrency=1 tests/world-editor-mobile.test.mjs tests/world-layout.test.mjs",
+      "passed": 13
+    },
+    "completeSourceOverview": {
+      "command": "node --test tests/world-editor-overview.test.mjs",
+      "passed": 4
+    },
+    "typecheck": {
+      "command": "npm run typecheck",
+      "passed": true
+    },
+    "whitespace": {
+      "command": "git diff --check",
+      "passed": true
+    },
+    "focusedEslint": {
+      "passed": true,
+      "errors": 0,
+      "existingWarnings": 1,
+      "note": "Existing LayeredWorldEditor useMemo dependency warning is unchanged."
+    }
+  },
+  "evidenceBoundaries": {
+    "nativeGameplayAccepted": false,
+    "physicalPhoneAccepted": false,
+    "stagingAccepted": false,
+    "editorCameraLodIsPhysicsResidency": false,
+    "newWorldOrSaveIdentity": false
+  },
+  "releaseGate": {
+    "baselineRun": "https://github.com/Avensky/Avensky/actions/runs/49206090819",
+    "reason": "Frontend publisher failed: [Errno 28] No space left on device",
+    "action": "Recheck host capacity through existing operator maintenance and latest source/CI before authorized staging integration; no repeated failed publish attempts or blind release deletion"
+  },
+  "independentLanes": [
+    "Native IW1 PR626",
+    "Mall GE02 PR625",
+    "Asset LOD PR627",
+    "Road and urban access pipelines"
+  ],
+  "nextAction": "Complete required PR checks and source handoff; after capacity gate clears, merge approved UI source and verify exact staged revisions, phone framing/touch/GPU traces and same-world acceptance.",
+  "ciFollowup": {
+    "parentCandidate": "ad2482694b2ccfc21476debcccb14300bd89407c",
+    "initialRun": 49212933637,
+    "initialFailure": "frontend-environment: component-only export and render-phase ref mutation lint rules",
+    "fixes": [
+      "Extract controller zoom helper and shared input ID to worldViewInput.ts",
+      "Synchronize committed Plan view ref in useLayoutEffect"
+    ],
+    "rechecked": [
+      "Camera/Plan/viewport 17 passed",
+      "World-view HUD 8 passed",
+      "Focused ESLint passed",
+      "Integrated TypeScript passed"
+    ],
+    "independentReview": "Read-only followup diff review found no material behavior or dependency issue; no lint suppression."
+  },
+  "offlineReview": {
+    "candidate": "ad2482694b2ccfc21476debcccb14300bd89407c",
+    "prototypeLibraryFileId": "libfile_fde3_f-f4bfd0ada73c8191822a90eb2f4609dd_417098404d5c81919138e57ae85db070",
+    "packageLibraryFileId": "libfile_fde3_f-b168e6993bac81919a29560dcbb2f71d_417098404d5c81919138e57ae85db070",
+    "packageSha256": "92716fee84560e53e90e0ab9e82ef42064abc7753021ee20409781666fff9bed",
+    "evidenceClass": "offline-ui-preview-and-illustrations",
+    "functionalChecksPassed": 13,
+    "note": "Saved before lint-only followup; recorded provenance intentionally retains its original candidate. Not browser screenshots or native/staging acceptance."
+  }
+}

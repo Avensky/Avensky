@@ -79,7 +79,7 @@ export function drivingDirections(map: DrivingMap, pose: Pose, heading: number |
       for (const goal of goals) {
         const path = pathBetween(map,start,goal);
         if (!path) continue;
-        const points = routePoints(map,path,start.point,goal.point);
+        const points = routePoints(map,path,start.point,goal.point,pose);
         const length=points.reduce((n,p,i)=>i ? n+distance(points[i-1],p) : n,0);
         if (length<best) { result=points; best=length; }
       }
@@ -100,7 +100,7 @@ export function drivingDirections(map: DrivingMap, pose: Pose, heading: number |
       if (!goal || goal.distance > 80) continue;
       const path = pathBetween(map, start, goal, service, destination.stopIndex);
       if (path) {
-        const points = routePoints(map, path, start.point, goal.point);
+        const points = routePoints(map, path, start.point, goal.point, pose);
         if (to && place) points.push(place);
         return points;
       }

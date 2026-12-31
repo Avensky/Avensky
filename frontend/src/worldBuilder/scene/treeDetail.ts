@@ -2,6 +2,7 @@ import { Matrix4, type Group, type InstancedMesh, type Vector3 } from "three";
 import type { LayoutObject } from "../document/layoutDocument.ts";
 import { stagingScenery } from "../props/stagingScenery.ts";
 import { uploadInstances, type pineBatches } from "./pineLod.ts";
+export { treeSeed } from "./treeSeed.ts";
 
 // Limit the GLTF cache to two species per family, even on a long drive.
 export function treePalette(broadleaf: boolean, available: (url: string) => boolean) {
@@ -12,14 +13,6 @@ export function treePalette(broadleaf: boolean, available: (url: string) => bool
       const ratio = (s:number[]) => Math.max(s[0],s[2])/s[1];
       return ratio(a.rawSize)-ratio(b.rawSize);
     }).slice(0,2).map(definition => ({ definition, url: definition.urls.find(available)! }));
-}
-
-// Adjacent street trees can have exactly the same yaw. Stagger their
-// animation and species by permanent ID, independent of selection order.
-export function treeSeed(id:string) {
-  let seed=2166136261;
-  for(let i=0;i<id.length;i++) seed=Math.imul(seed^id.charCodeAt(i),16777619);
-  return seed>>>0;
 }
 
 // Use a retention bonus as well as a wider exit radius to prevent clone churn
@@ -63,3 +56,4 @@ export function treeModels() {
   }
   return {ready,sync,reset:()=>shown.clear()};
 }
+

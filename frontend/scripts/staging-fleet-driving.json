@@ -1,0 +1,22 @@
+[
+  {
+    "url": "/models/staging-driving/sprinter-2006-2k.glb",
+    "size": 11119012,
+    "sha256": "58e9b1e0c9d3c4d062c4be60dc558984db485c582f190b1b990289a18e9601bb"
+  },
+  {
+    "url": "/models/staging-driving/camry-xv70-hybrid-2k.glb",
+    "size": 47179664,
+    "sha256": "39159d377d5df12493af2b49f110a80233adaf38b8b5f9855ff66deefad02283"
+  },
+  {
+    "url": "/models/staging-driving/land-cruiser-lc300-vxr-2k.glb",
+    "size": 49778228,
+    "sha256": "884cdef2778bb4dda03cfd5d7a5615e0983dc84759d00da21d7df58b2dcd1eb5"
+  },
+  {
+    "url": "/models/staging-driving/fortuner-sigma4-2k.glb",
+    "size": 53066576,
+    "sha256": "27e656555f1993dbd114507a94ba7c86e351ce296bae53840bde9a0ffa1771ae"
+  }
+]

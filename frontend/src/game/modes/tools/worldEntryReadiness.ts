@@ -1,6 +1,6 @@
 import type { Camera, Object3D, Mesh } from "three";
 import { useNetworkStore } from "../../../store/session/networkStore";
-import { useWorldStore } from "../../../store/world/worldStore";
+import { useWorldStore, type MapSnapshot } from "../../../store/world/worldStore";
 import { useSocialStore } from "../../../store/social/socialStore";
 import { useGameStore, type Camera as DrivingView } from "../../../store/presentation/gameStore";
 import { HEROES, useAlphaStore, type PlayMode } from "../../../store/alpha/alphaStore";
@@ -10,6 +10,7 @@ import { canonicalVehicleId } from "../../../vehicles/vehicleIdentity";
 import { vehiclePresentation } from "../../../vehicles/vehiclePresentation";
 import type { CameraPoint } from "../../../utils/starterDriverCamera";
 import type { GarageDepartureTarget } from "../../preview/garageDepartureTarget";
+import { regionalPresentationState } from "../../../store/world/regionalStreamStore";
 
 export type WorldEntryTarget = GarageDepartureTarget & { mode?: PlayMode };
 type CameraOwner = DrivingView | "walking" | "inspection" | "editor" | "scope";
@@ -18,6 +19,17 @@ type AppliedCamera = {
   needsDriverEye: boolean; eye?: CameraPoint;
 };
 const appliedCameras = new WeakMap<Camera, AppliedCamera>();
+
+// A private mixed room has no regional_manifest or fallback floor. Its
+// visible 3D stream binds before the first frame, including the receipt wait.
+// Never let another canvas or an earlier map release the current cover.
+type SurfaceEntry = { map: MapSnapshot; ready: (x: number, z: number) => boolean };
+const privateSurfaces = new WeakMap<Object3D, SurfaceEntry>();
+export function bindPrivateSurfaceEntry(scene: Object3D, map: MapSnapshot, ready: SurfaceEntry["ready"]) {
+  const entry = { map, ready };
+  privateSurfaces.set(scene, entry);
+  return () => { if (privateSurfaces.get(scene) === entry) privateSurfaces.delete(scene); };
+}
 
 /** Published only after the active controller has applied an authoritative pose.
  * A camera selection or a mounted model cannot stand in for a rendered view. */
@@ -86,6 +98,10 @@ function heroPresentation(scene: Object3D, playerId: string) {
 export function worldEntryPresentation(scene: Object3D, camera: Camera, frame: number, target: WorldEntryTarget | null) {
   const session = worldEntrySession(target);
   if (session !== "ready" || !target) return session;
+  const regional = regionalPresentationState();
+  // Regional errors own a same-world Retry control. They must not take the
+  // generic vehicle-failure path while the admitted body is safely held.
+  if (regional !== "ready") return "loading";
   const net = useNetworkStore.getState(), me = net.getMe(), hub = useHubStore.getState();
   const game = useGameStore.getState();
   const walking = hub.world === target.worldId && Boolean(hub.actors[target.playerId]) && !game.editor;
@@ -98,6 +114,11 @@ export function worldEntryPresentation(scene: Object3D, camera: Camera, frame: n
   if (model !== "ready") return model;
   const applied = appliedCameras.get(camera);
   if (!applied || applied.playerId !== target.playerId || applied.worldId !== target.worldId || applied.frame !== frame) return "loading";
+  const surface = privateSurfaces.get(scene);
+  if (surface) {
+    const point = walking ? hub.actors[target.playerId].feet : me?.position;
+    if (surface.map !== useWorldStore.getState().map || !point || !surface.ready(point[0], point[2])) return "loading";
+  }
   if (walking) return applied.owner === "walking" ? "ready" : "loading";
   if (applied.owner === "walking" || applied.vehicle !== canonicalVehicleId(target.vehicle)) return "loading";
   if (["GALLERY", "DEFAULT", "FIRST_PERSON", "BIRDS_EYE"].includes(applied.owner) && applied.owner !== game.camera) return "loading";

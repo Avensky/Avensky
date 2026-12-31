@@ -4,14 +4,14 @@ import {
   Vector3, Vector4, WebGLRenderTarget,
   type BufferGeometry, type Camera, type Object3D, type Scene, type WebGLRenderer,
 } from "three";
-import { withRearSceneView } from "../../world/rearSceneView";
-import { projectCockpitKeepout, type CockpitRect } from "./cockpitProjection";
-import { createSideCameraMask } from "./sideCameraBatches";
-import { createRearCameraBatchMask } from "./rearCameraBatches";
-import { gatePlanarReflectionCapture } from "../../game/preview/garageFloorEffects";
-import { splitVehicleAssembly } from "../../game/preview/splitGarageSteering";
+import { withRearSceneView } from "../../world/rearSceneView.ts";
+import { projectCockpitKeepout, type CockpitRect } from "./cockpitProjection.ts";
+import { createSideCameraMask } from "./sideCameraBatches.ts";
+import { createRearCameraBatchMask } from "./rearCameraBatches.ts";
+import { gatePlanarReflectionCapture } from "../../game/preview/garageFloorEffects.ts";
+import { splitVehicleAssembly } from "../../game/preview/splitGarageSteering.ts";
 import type { RearDriverView } from "../drivers/driverEye";
-import { bindSecondaryVehicleView } from "../drivers/secondaryVehicleViews";
+import { bindSecondaryVehicleView } from "../drivers/secondaryVehicleViews.ts";
 
 /** The installed car already has a mirror face. Preserve its exact outline,
  * curved edge and frame while displaying the live rear camera feed. */
@@ -51,6 +51,7 @@ function fitsSmallCenterTarget(rect: CockpitRect, view: MainView, alreadySmall: 
 }
 
 export type RearViewFrame = {
+  profile?: import("../../components/camera/cameraPlacement").CameraPlacement;
   active: boolean;
   elapsedSeconds: number;
   compact: boolean;
@@ -140,6 +141,10 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
   const textureMatrix = new Matrix4().set(1 / size.x, 0, 0, -bounds.min.x / size.x,
     0, 1 / size.y, 0, -bounds.min.y / size.y, 0, 0, 1, 0, 0, 0, 0, 1);
   const normalSize = sideBudget ? { width: 256, height: 192 } : { width: 512, height: 160 };
+  // Preserve center visibility and side cadence. Reduce only the side
+  // render targets after sustained pressure, never for a single long frame.
+  const reducedSide = { width: 112, height: 84 };
+  let reduced = false, streak = 0;
   const compactSize = sideBudget ? { width: 160, height: 120 } : { width: 384, height: 120 };
   const target = new WebGLRenderTarget(normalSize.width, normalSize.height, { samples: 0, type: HalfFloatType });
   const material = new ShaderMaterial({ name: "physical-rear-camera-display",
@@ -231,7 +236,19 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
     update(next: RearViewFrame, smallCenter = false) {
       if (disposed) return;
       const detailPixels = next.compact ? compactSize : normalSize;
-      const targetPixels = smallCenter && next.compact && !sideBudget ? smallCenterTarget : detailPixels;
+      const dt = next.elapsedSeconds - frame.elapsedSeconds;
+      if (!sideBudget || !next.compact || !next.active || !frame.active || !frame.compact || dt < 0) {
+        streak = 0;
+        reduced = false;
+      } else if (dt > 0) {
+        streak = dt < .25 && (reduced ? dt < .031 : dt > .040) ? streak + 1 : 0;
+        if (streak >= (reduced ? 60 : 12)) {
+          reduced = !reduced;
+          streak = 0;
+        }
+      }
+      const targetPixels = reduced ? reducedSide :
+        smallCenter && next.compact && !sideBudget ? smallCenterTarget : detailPixels;
       if (targetPixels !== pixels || next.active !== frame.active) mirror.forceUpdate = true;
       frame = next;
       pixels = targetPixels;
@@ -349,6 +366,7 @@ export function prepareBrzRearViewMirror(root: Object3D) {
     new Vector3(localBounds.min.x, localBounds.max.y, 0)];
   const eye = new Vector3(), rear = new Vector3().fromArray(BRZ_REAR_VIEW_TARGET);
   const lastEye = new Vector3(NaN, NaN, NaN);
+  let lastYaw = 0, lastPitch = 0;
   let active = false, smallCenter = false, disposed = false;
   return {
     mirror: surface.mirror, source, arm: arm.root, housing: housing.root, frameCorners, camera: sensor.camera, cameraMount: sensor.mount,
@@ -356,9 +374,18 @@ export function prepareBrzRearViewMirror(root: Object3D) {
       if (disposed) return;
       const enabled = next.active && next.eye.every(Number.isFinite);
       eye.fromArray(next.eye);
-      if (enabled && (!active || eye.distanceToSquared(lastEye) > 1e-8)) {
+      const yaw = enabled ? (next.profile?.centerMirrorYaw ?? 0) * Math.PI / 180 : 0;
+      const pitch = enabled ? (next.profile?.centerMirrorPitch ?? 0) * Math.PI / 180 : 0;
+      const changed = yaw !== lastYaw || pitch !== lastPitch;
+      if (changed) {
+        sensor.camera.rotation.set(pitch, yaw, 0, "YXZ");
+        surface.mirror.forceUpdate = true;
+        lastYaw = yaw; lastPitch = pitch;
+      }
+      if (enabled && (!active || changed || eye.distanceToSquared(lastEye) > 1e-8)) {
         lastEye.copy(eye);
         aimRearViewMount(frontJoint, rearJoint, center, normal, eye, rear, arm.root.quaternion, housing.root.quaternion);
+        housing.root.rotateY(yaw / 2).rotateX(pitch / 2);
         arm.root.updateWorldMatrix(true, true);
       } else if (!enabled && active) {
         arm.root.quaternion.identity(); housing.root.quaternion.identity();

@@ -1,3 +1,5 @@
+import { createVehicleMaterial, isVehicleWindowMaterial } from "./vehicleMaterials";
+import { ae86DetailSlot, applyAe86Details } from "./ae86Details.ts";
 import { repairAe86Material } from "./assetMaterialRepairs.ts";
 // setupVehicleParts.tsx
 import React from 'react'
@@ -80,10 +82,20 @@ export function setupVehicleParts({
                     const mat = mesh.material;
 
                     const applyMaterial = (sourceMat: THREE.Material) => {
-                        if (isPartTransparent) return sharedGlassMaterial;
+                        // The AE86's Glass slot must retain its source name and
+                        // instance ownership for live tint and cockpit visibility.
+                        // Other transparent assemblies keep their existing setup.
+                        if (model === "ae86" && partName === "Glass") {
+                            if (isVehicleWindowMaterial(sourceMat.name, mesh, model))
+                                return createVehicleMaterial(sourceMat, true, model);
+                        } else if (isPartTransparent) return sharedGlassMaterial;
 
                         const clonedMat = sourceMat.clone?.() ?? sourceMat;
-                        if(model === "ae86") repairAe86Material(clonedMat);
+                        if (model === "ae86") {
+                            repairAe86Material(clonedMat);
+                            const slot = ae86DetailSlot(mesh, sourceMat);
+                            if (slot) applyAe86Details(mesh, slot, clonedMat);
+                        }
                         clonedMat.transparent = false;
                         clonedMat.opacity = 1;
                         clonedMat.depthWrite = true;
@@ -120,3 +132,4 @@ export function setupVehicleParts({
 
     return { clonesByGroup, renderedGroups }
 }
+

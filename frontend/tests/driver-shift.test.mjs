@@ -806,6 +806,11 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
       assert.equal(pedals.visible, false);
       assert.deepEqual(mesh.geometry.attributes.position.array, original);
       if (stock) assert.equal(stock.geometry, shared);
+      const exteriorHand = point('middle_01_r');
+      update({gear: 0, throttle: 0}, 0);
+      assert(point('middle_01_r').distanceTo(exteriorHand) < .001, 'switching to the idle cockpit keeps the shifter grip');
+      seat.update(false, 0);
+      assert(point('middle_01_r').distanceTo(exteriorHand) < .001, 'returning to exterior keeps the same neutral grip');
       const rest = point('ball_r');
       update({brake: 1, delta: .1});
       assert(point('ball_r').distanceTo(rest) > .01);

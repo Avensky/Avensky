@@ -1,0 +1,44 @@
+name: World residency accounting
+on:
+  pull_request:
+    paths: &residency
+      - '.github/workflows/world-residency.yml'
+      - 'scripts/report-world-residency.mjs'
+      - 'scripts/prepare-unified-world-sectors.mjs'
+      - 'frontend/tests/world-residency-budget.test.mjs'
+      - 'frontend/tests/unified-sector-packaging.test.mjs'
+      - 'frontend/src/worldBuilder/**'
+      - 'frontend/src/game/preview/worldGarageResume.ts'
+      - 'frontend/src/assets/**'
+      - 'frontend/src/store/selection/generated/maps.json'
+      - 'avenlab-server/src/assets/blocks/**'
+      - 'avenlab-server/src/assets/models/**'
+      - 'packages/world-catalog/**'
+  push:
+    branches: [main]
+    paths: *residency
+permissions:
+  contents: read
+jobs:
+  source-accounting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GIT_LFS_SKIP_SMUDGE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify source ownership and active-union accounting
+        run: node --test frontend/tests/world-residency-budget.test.mjs frontend/tests/unified-sector-packaging.test.mjs
+      - name: Record offline accounting for this exact checkout
+        run: node scripts/report-world-residency.mjs > world-residency.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: world-residency-offline-accounting
+          path: world-residency.json
+          if-no-files-found: error
+          retention-days: 14

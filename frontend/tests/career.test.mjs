@@ -69,12 +69,16 @@ test('career records retain authoritative totals and profile-scoped request owne
   social.setState({view:{profile:{id:'owner',name:'CAREER DRIVER',progression},worlds:[],alpha:{skins:[{id:'factory',name:'Factory',color:'#fff',cost:0},{id:'pink',name:'Pink',color:'#ff00bb',cost:1}]}}});ui.setState({screen:'career',overlay:null});
   const tab=async name=>act(async()=>navigation.getState().selectTab(name));
   await t.test('career shares header/footer, presents real bests, and preserves progression/favorites/skin/achievement tools',async()=>{
+   preferences.setState({inputDevice:'controller'});
    await act(async()=>root.render(h(CareerMenu)));assert.equal(document.querySelector('.alpha-header h1').textContent,'CAREER');assert(document.querySelector('.alpha-selection-footer .controller-key'));assert.equal(document.querySelectorAll('[role="tab"]').length,8);
    assert.match(document.querySelector('.career-profile-strip').textContent,/CAREER DRIVER/);assert.match(document.querySelector('.career-metrics').textContent,/4,000/);
    await tab('statistics');assert.match(document.querySelector('thead').textContent,/Avg \/ session/);const streak=[...document.querySelectorAll('tbody tr')].find(row=>row.textContent.includes('Best elimination streak'));assert.deepEqual([...streak.querySelectorAll('td')].map(x=>x.textContent),['—','9','—']);
    await tab('progression');assert.match(document.querySelector('.career-tools').textContent,/Bronze · 1 wins/);
    await tab('favorites');const favorite=document.querySelector('.career-tool-row'),vehicle=favorite.dataset.menuRow,before=preferences.getState().favoriteVehicles.includes(vehicle);await act(async()=>favorite.click());assert.equal(preferences.getState().favoriteVehicles.includes(vehicle),!before);assert.equal(social.getState().view.profile.progression.default_hero,'tank');
-   await tab('customize');assert.match(document.querySelector('.career-tools').textContent,/Skin vouchers/);const pink=document.querySelector('[data-menu-row="pink"]');let pending;await act(async()=>pink.click());pending=sent.at(-1);assert.equal(pending.action,'skin_redeem');assert.equal(pending.skin,'pink');await act(async()=>client.receiveSocialResult({request_id:pending.request_id,ok:true,data:{}}));
+   await tab('customize');assert.match(document.querySelector('.career-tools').textContent,/Skin vouchers/);const pink=document.querySelector('[data-menu-row="pink"]');let pending;
+   const calls=sent.length;
+   await act(async()=>pink.click());assert.equal(sent.length,calls);assert.match(pink.textContent,/CONFIRM/);
+   await act(async()=>pink.click());pending=sent.at(-1);assert.equal(pending.action,'skin_redeem');assert.equal(pending.skin,'pink');await act(async()=>client.receiveSocialResult({request_id:pending.request_id,ok:true,data:{}}));
    await tab('achievements');assert.match(document.querySelector('.career-tools').textContent,/not tracked, earned or claimable/);await tab('leaderboard');assert.match(document.querySelector('.career-empty').textContent,/Ranked standings are pending/);
   });
   await t.test('changing the authenticated profile immediately clears history and ignores its pending page',async()=>{

@@ -14,10 +14,13 @@ import type { startGarageDepartureAudio } from "./garageDepartureAudio";
 import type { VehiclePartHinge } from "./vehiclePartRig";
 
 export function prepareBoardingPath(origin: Vector3, car: Group, dimensions: GarageCarFootprint,
-  seat: readonly number[], obstacles: readonly GarageParkingObstacle[]) {
+  seat: readonly number[], obstacles: readonly GarageParkingObstacle[], grip?: Object3D) {
   const side = Math.sign(seat[0]), halfWidth = dimensions.width / 2, halfLength = dimensions.length / 2;
   const start = car.worldToLocal(origin.clone()).setY(0);
-  const goal = new Vector3(side * (halfWidth + .29), 0, seat[2] - .27);
+  // Stand behind the trailing edge of a long coupe door. The grip and the
+  // walking destination must include the full car's floor-centering offset.
+  const stopZ = grip ? car.worldToLocal(grip.getWorldPosition(new Vector3())).z - .545 : seat[2] - .27;
+  const goal = new Vector3(side * (halfWidth + .29), 0, stopZ);
   const hull = new Box3(new Vector3(-halfWidth - .17, 0, -halfLength - .19), new Vector3(halfWidth + .17, 2, halfLength + .19));
   // Transform the few nearby workshop footprints once into the car's frame. Allow a tight
   // stance next to a rack at a right-hand-drive door, where broad rectangles may overlap.
@@ -55,7 +58,9 @@ export function prepareBoardingPath(origin: Vector3, car: Group, dimensions: Gar
 
 /** Animate the roster rig that is already on screen. Only the parked car's floor
  * transform moves during the rollout; the seated skeleton needs no per-frame IK. */
-export function boardGarageCar(actor: Group, driver: Object3D, model: VehicleModelId, audio?: Pick<NonNullable<ReturnType<typeof startGarageDepartureAudio>>, "footstep" | "door" | "buckle">) {
+export function boardGarageCar(actor: Group, driver: Object3D, model: VehicleModelId,
+  audio?: Pick<NonNullable<ReturnType<typeof startGarageDepartureAudio>>, "footstep" | "door" | "buckle">,
+  measuredDoor?: VehiclePartHinge) {
   const home = actor.position.clone(), rotation = actor.quaternion.clone();
   const shadow = actor.getObjectByName("preview-contact-shadow");
   const car = new Group(), motion = new Group();
@@ -68,7 +73,7 @@ export function boardGarageCar(actor: Group, driver: Object3D, model: VehicleMod
   const station = parkedDriverStation(model, boardingCar);
   const side = Math.sign(station.seat[0]);
   const path = prepareBoardingPath(actor.getWorldPosition(new Vector3()), car, boardingCar, station.seat,
-    garageParkingObstacles(usePersonalGarage.getState().layout));
+    garageParkingObstacles(usePersonalGarage.getState().layout), measuredDoor?.handle);
   const walkTime = path.length / 1.48;
   const point = new Vector3(), heading = new Vector3(), finalFacing = path.facing;
   const rest = new AnimationMixer(driver);
@@ -84,7 +89,7 @@ export function boardGarageCar(actor: Group, driver: Object3D, model: VehicleMod
   pull.position.copy(handle.position); pull.position.x -= side * .09;
   hinge.add(handle, pull);
   car.add(hinge);
-  const door: VehiclePartHinge = { part: side > 0 ? "door-left" : "door-right", axis: gullwing ? "z" : "y",
+  const door: VehiclePartHinge = measuredDoor ?? { part: side > 0 ? "door-left" : "door-right", axis: gullwing ? "z" : "y",
     pivot: hinge, closed: 0, angle: 0, open: side * (gullwing ? 1 : -1.01), handle, interiorPull: pull };
   let lastFootfall = 0, doorPlayed = false, bucklePlayed = false;
   let cockpit: CockpitPlayback | null = null, seated = false;
@@ -124,7 +129,7 @@ export function boardGarageCar(actor: Group, driver: Object3D, model: VehicleMod
       }
       if (!seated) {
         const sinceArrival = seconds - walkTime;
-        const entry = sampleBrzEntry(sinceArrival);
+        const entry = sampleBrzEntry(sinceArrival, model === "brz");
         if (!doorPlayed && entry.door > 0) {
           doorPlayed = true;
           audio?.door();

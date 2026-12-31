@@ -7,7 +7,7 @@ import { towYard } from "../../world/towYard";
 import { projectMinimapContact } from "./minimapContacts";
 
 type Position = readonly [number, number, number];
-type View = { range: number; centerX: number; centerZ: number; circular: boolean; survey?: boolean };
+type View = { range: number; centerX: number; centerZ: number; circular: boolean; aspect?: number; survey?: boolean };
 const colors = { rideshare: "#c3abff", vehicle: "#80dbfc", yard: "#f7bc62", patrol: "#ffde77", rescue: "#ff9365", freight: "#59eed5" };
 const icons = {
   rideshare: "M0-3a1.35 1.35 0 1 1 0 2.7A1.35 1.35 0 0 1 0-3ZM-2.5 2.8v-.65a2.5 2.5 0 0 1 5 0v.65Z",
@@ -26,7 +26,7 @@ function Pin({ view, kind, label, position, active }: {
   const [x, , z] = position;
   const { range, centerX, centerZ, circular, survey } = view;
   const pin = survey ? { x, z, edge: false } :
-    projectMinimapContact({ x, z }, centerX, centerZ, range * (circular ? .80 : .9), circular);
+    projectMinimapContact({ x, z }, centerX, centerZ, range * (circular ? .80 : .9), circular, view.aspect);
   if (!pin || (pin.edge && !active)) return null;
   const bearing = Math.atan2(z - centerZ, x - centerX) * 180 / Math.PI;
   const size = range / (survey ? 250 : circular ? 85 : 145);
