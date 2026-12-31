@@ -1,0 +1,219 @@
+{
+  "schemaVersion": 1,
+  "label": "offline authored-plan geometry and route-graph test",
+  "planSha256": "e6ec91e59c0c900d912b1a87f215801a7f4556535eba6204e71cba94070b9c0a",
+  "sourceRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+  "validatorSha256": "eaf746d8c64723bbf03a7db8f808c644644111572c967eeed09970c1110e62ab",
+  "nativeAcceptance": false,
+  "stagingAcceptance": false,
+  "buildingCodeComplianceClaim": false,
+  "passed": true,
+  "failureCount": 0,
+  "failures": [],
+  "checks": [
+    {
+      "name": "stable-id-uniqueness",
+      "result": "pass",
+      "detail": {
+        "records": 576,
+        "duplicates": []
+      }
+    },
+    {
+      "name": "peer-room-nonoverlap-and-floor-containment",
+      "result": "pass",
+      "detail": {
+        "peerPairs": 381,
+        "failures": []
+      }
+    },
+    {
+      "name": "fixture-containment",
+      "result": "pass",
+      "detail": {
+        "fixtures": 257,
+        "outside": []
+      }
+    },
+    {
+      "name": "floor-fixture-nonoverlap",
+      "result": "pass",
+      "detail": {
+        "failures": []
+      }
+    },
+    {
+      "name": "reserved-route-envelope-fixture-clearance",
+      "result": "pass",
+      "detail": {
+        "routeSegments": 125,
+        "failures": []
+      }
+    },
+    {
+      "name": "reserved-route-floor-and-opening-continuity",
+      "result": "pass",
+      "detail": {
+        "exactArrangementCells": 576,
+        "failures": [],
+        "qualification": "Planar route ribbons fit declared open apertures and clear floor zones. Moving door leaves, stairs/lifts and native capsules remain untested."
+      }
+    },
+    {
+      "name": "door-shared-boundary-and-clear-width",
+      "result": "pass",
+      "detail": {
+        "doors": 84,
+        "failures": []
+      }
+    },
+    {
+      "name": "public-space-door-and-vertical-connection-graph",
+      "result": "pass",
+      "detail": {
+        "publicSpaces": 42,
+        "unreachable": [],
+        "qualification": "Graph plus clear reserved route envelopes, not native navigation mesh/capsule or building-code proof. Site-to-port links are supplied by the coordinated site plan."
+      }
+    },
+    {
+      "name": "frozen-program-counts",
+      "result": "pass",
+      "detail": {
+        "bowling": 8,
+        "arcade": 20,
+        "screens": 4,
+        "cinemaFixedSeats": 544,
+        "mobilityPlaces": 8,
+        "retailUnits": 6
+      }
+    },
+    {
+      "name": "bowling-manufacturer-bounding-fit",
+      "result": "pass",
+      "detail": {
+        "laneEnvelopeM": [
+          13.621,
+          25.53
+        ],
+        "hallClearM": [
+          20,
+          39.8
+        ],
+        "laneEquipmentSideClearM": 3.1895,
+        "dedicatedSideAisleM": 2.4,
+        "rearServiceClearM": 4,
+        "spectatorAndReturnZoneM": 10.27,
+        "source": "qubicaamf-facility-guide"
+      }
+    },
+    {
+      "name": "coordinated-footprint-clearance",
+      "result": "pass",
+      "detail": {
+        "siteRect": [
+          -140,
+          -170,
+          140,
+          190
+        ],
+        "coreRect": [
+          -24,
+          -72,
+          24,
+          72
+        ],
+        "garageRect": [
+          64,
+          -48,
+          128,
+          48
+        ],
+        "failures": [],
+        "qualification": "Source site props and exact current world connections require separate relocation/collision audit; this compares frozen design envelopes."
+      }
+    },
+    {
+      "name": "finite-coordinates-and-dimensions",
+      "result": "pass",
+      "detail": {
+        "failures": []
+      }
+    },
+    {
+      "name": "door-floor-binding",
+      "result": "pass",
+      "detail": {
+        "failures": []
+      }
+    },
+    {
+      "name": "per-cinema-seat-instance-and-tier-binding",
+      "result": "pass",
+      "detail": {
+        "cinemas": 4,
+        "failures": []
+      }
+    },
+    {
+      "name": "shared-core-physical-instance-binding",
+      "result": "pass",
+      "detail": {
+        "failures": []
+      }
+    },
+    {
+      "name": "core-rise-flight-and-cab-dimensions",
+      "result": "pass",
+      "detail": {
+        "failures": []
+      }
+    },
+    {
+      "name": "fixed-expansion-unit-identities",
+      "result": "pass",
+      "detail": {
+        "unitIds": [
+          "NC01",
+          "NC02",
+          "NC03",
+          "SC01",
+          "SC02",
+          "SC03"
+        ]
+      }
+    },
+    {
+      "name": "catalog-provenance-binding",
+      "result": "pass",
+      "detail": {
+        "catalogs": 1,
+        "failures": []
+      }
+    }
+  ],
+  "metrics": {
+    "recordCounts": {
+      "buildings": 3,
+      "floors": 4,
+      "spaces": 55,
+      "doors": 84,
+      "paths": 105,
+      "fixtures": 257,
+      "ports": 14,
+      "connections": 4,
+      "activities": 44,
+      "retailUnits": 6
+    },
+    "publicSpaces": 42,
+    "reservedRouteSegments": 125,
+    "exactRouteCoverageCells": 576
+  },
+  "negativeControls": {
+    "fixture-blocks-arrival-route": true,
+    "door-narrower-than-reserved-route": true,
+    "upper-floor-disconnected": true,
+    "overlapping-peer-rooms": true,
+    "missing-seat-instance": true
+  }
+}

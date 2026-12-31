@@ -1,0 +1,5405 @@
+{
+  "format": "avensky-main-mall-source-gallery-routes",
+  "version": 1,
+  "createdUtc": "2026-12-14T06:58:31Z",
+  "status": "source-specific route plan; conditional offline checks, not native or staging acceptance",
+  "binding": {
+    "repositoryRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "mapId": "binational_practice",
+    "mapFile": "avenlab-server/src/assets/blocks/binational_practice_colliders.json",
+    "mapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+    "objectId": "south-bay-plaza-bonita-mall",
+    "sourceAssetId": "shopping-mall-galleria",
+    "descriptorSha256": "6f674774b4e7e7eb230542002f39196af1b551af44506dc06db4f98efc9728e8",
+    "sourceShellSha256": "257e486746d10a72880b3a0d4a4609a52279161eb7c18b2bb3f0f25f9c8f7a4b",
+    "collisionSha256": "508ceaed04251bd3718e7205018cfcd63c0924073d3bbb13b91a791b5c195202",
+    "privateSourceCollisionManifestSha256": "9ccada7dbc5ec7a63601adb6f6be605ee59c257f2b649bf1d04fcd48b89835c0",
+    "nativeRevision": null,
+    "deployedRevision": null,
+    "acceptance": "source-plan-only; no current native or deployed acceptance asserted"
+  },
+  "coordinates": "Original source metres, +Z Garden Row/regional south, -Z Park Row/regional north. No saved-object orientation change.",
+  "sourcePreparation": {
+    "commonPropRelocations": [
+      {
+        "sourceName": "Directory_Totem_3",
+        "sourceNode": 245,
+        "originalBounds": {
+          "min": [
+            -6.199999809265137,
+            5.5,
+            29.8799991607666
+          ],
+          "max": [
+            -5.0,
+            7.860000133514404,
+            30.1200008392334
+          ]
+        },
+        "proposedBounds": {
+          "min": [
+            -7.370000839233398,
+            5.5,
+            29.40000009536743
+          ],
+          "max": [
+            -7.129999160766602,
+            7.860000133514404,
+            30.59999990463257
+          ]
+        },
+        "translationOfCenter": [
+          -7.25,
+          6.680000066757202,
+          30
+        ],
+        "yawDeltaDegrees": 90,
+        "floorY": 5.5,
+        "reason": "Keep existing source totem, rotate its thin edge along the gallery and shift into the outer furnishing strip. It blocks the1.8m source gallery otherwise.",
+        "status": "proposed matched art/collision relocation; not installed",
+        "proposedBoundsOtherCollisionIntersections": [],
+        "sourceAssetSha256": "257e486746d10a72880b3a0d4a4609a52279161eb7c18b2bb3f0f25f9c8f7a4b",
+        "sourceCollisionSha256": "508ceaed04251bd3718e7205018cfcd63c0924073d3bbb13b91a791b5c195202",
+        "nativeAccepted": false,
+        "targetSourceFloorSupport": [
+          {
+            "xz": [
+              -7.370000839233398,
+              29.40000009536743
+            ],
+            "sourceFloorY": 5.5
+          },
+          {
+            "xz": [
+              -7.370000839233398,
+              30.0
+            ],
+            "sourceFloorY": 5.5
+          },
+          {
+            "xz": [
+              -7.370000839233398,
+              30.59999990463257
+            ],
+            "sourceFloorY": 5.5
+          },
+          {
+            "xz": [
+              -7.25,
+              29.40000009536743
+            ],
+            "sourceFloorY": 5.499999999999999
+          },
+          {
+            "xz": [
+              -7.25,
+              30.0
+            ],
+            "sourceFloorY": 5.5
+          },
+          {
+            "xz": [
+              -7.25,
+              30.59999990463257
+            ],
+            "sourceFloorY": 5.5
+          },
+          {
+            "xz": [
+              -7.129999160766602,
+              29.40000009536743
+            ],
+            "sourceFloorY": 5.5
+          },
+          {
+            "xz": [
+              -7.129999160766602,
+              30.0
+            ],
+            "sourceFloorY": 5.5
+          },
+          {
+            "xz": [
+              -7.129999160766602,
+              30.59999990463257
+            ],
+            "sourceFloorY": 5.5
+          }
+        ],
+        "targetFootprintSupported": true
+      },
+      {
+        "sourceName": "Directory_Totem_4",
+        "sourceNode": 246,
+        "originalBounds": {
+          "min": [
+            5.0,
+            5.5,
+            -46.71999740600586
+          ],
+          "max": [
+            6.199999809265137,
+            7.860000133514404,
+            -46.47999954223633
+          ]
+        },
+        "proposedBounds": {
+          "min": [
+            7.130001068115234,
+            5.5,
+            -47.19999990463257
+          ],
+          "max": [
+            7.369998931884766,
+            7.860000133514404,
+            -46.00000009536743
+          ]
+        },
+        "translationOfCenter": [
+          7.25,
+          6.680000066757202,
+          -46.6
+        ],
+        "yawDeltaDegrees": 90,
+        "floorY": 5.5,
+        "reason": "Keep existing source totem, rotate its thin edge along the gallery and shift into the outer furnishing strip. It blocks the1.8m source gallery otherwise.",
+        "status": "proposed matched art/collision relocation; not installed",
+        "proposedBoundsOtherCollisionIntersections": [],
+        "sourceAssetSha256": "257e486746d10a72880b3a0d4a4609a52279161eb7c18b2bb3f0f25f9c8f7a4b",
+        "sourceCollisionSha256": "508ceaed04251bd3718e7205018cfcd63c0924073d3bbb13b91a791b5c195202",
+        "nativeAccepted": false,
+        "targetSourceFloorSupport": [
+          {
+            "xz": [
+              7.130001068115234,
+              -47.19999990463257
+            ],
+            "sourceFloorY": 5.5
+          },
+          {
+            "xz": [
+              7.130001068115234,
+              -46.6
+            ],
+            "sourceFloorY": 5.5
+          },
+          {
+            "xz": [
+              7.130001068115234,
+              -46.00000009536743
+            ],
+            "sourceFloorY": 5.5
+          },
+          {
+            "xz": [
+              7.25,
+              -47.19999990463257
+            ],
+            "sourceFloorY": 5.5
+          },
+          {
+            "xz": [
+              7.25,
+              -46.6
+            ],
+            "sourceFloorY": 5.5
+          },
+          {
+            "xz": [
+              7.25,
+              -46.00000009536743
+            ],
+            "sourceFloorY": 5.5
+          },
+          {
+            "xz": [
+              7.369998931884766,
+              -47.19999990463257
+            ],
+            "sourceFloorY": 5.500000000000001
+          },
+          {
+            "xz": [
+              7.369998931884766,
+              -46.6
+            ],
+            "sourceFloorY": 5.5
+          },
+          {
+            "xz": [
+              7.369998931884766,
+              -46.00000009536743
+            ],
+            "sourceFloorY": 5.5
+          }
+        ],
+        "targetFootprintSupported": true
+      }
+    ],
+    "newStorefrontOrPilotOpeningVolumes": [
+      {
+        "unit": "GE02",
+        "entryId": "sd-plaza-bonita/GE02/entry-01",
+        "min": [
+          7.630026166768739,
+          0,
+          46.259999281639665
+        ],
+        "max": [
+          8.530026166768739,
+          2.10004,
+          47.15994239791354
+        ],
+        "clearWidthMetres": 0.8999431162738745,
+        "purpose": "source-matched temporary-door opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_GE02",
+          "Empty_GE02_Door_Leaf"
+        ]
+      },
+      {
+        "unit": "GE04",
+        "entryId": "sd-plaza-bonita/GE04/entry-01",
+        "min": [
+          7.6499999999999995,
+          0,
+          27.1
+        ],
+        "max": [
+          8.549999999999999,
+          2.10004,
+          28.9
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_GE04",
+          "Shopfronts"
+        ]
+      },
+      {
+        "unit": "GE05",
+        "entryId": "sd-plaza-bonita/GE05/entry-01",
+        "min": [
+          7.6499999999999995,
+          0,
+          19.1
+        ],
+        "max": [
+          8.549999999999999,
+          2.10004,
+          20.9
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_GE05"
+        ]
+      },
+      {
+        "unit": "GE10",
+        "entryId": "sd-plaza-bonita/GE10/entry-01",
+        "min": [
+          7.6499999999999995,
+          0,
+          -20.9
+        ],
+        "max": [
+          8.549999999999999,
+          2.10004,
+          -19.1
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_GE10",
+          "Shopfronts"
+        ]
+      },
+      {
+        "unit": "GE14",
+        "entryId": "sd-plaza-bonita/GE14/entry-01",
+        "min": [
+          7.6499999999999995,
+          0,
+          -52.9
+        ],
+        "max": [
+          8.549999999999999,
+          2.10004,
+          -51.1
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_GE14"
+        ]
+      },
+      {
+        "unit": "GW03",
+        "entryId": "sd-plaza-bonita/GW03/entry-01",
+        "min": [
+          -8.549999999999999,
+          0,
+          35.1
+        ],
+        "max": [
+          -7.6499999999999995,
+          2.10004,
+          36.9
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_GW03"
+        ]
+      },
+      {
+        "unit": "GW07",
+        "entryId": "sd-plaza-bonita/GW07/entry-01",
+        "min": [
+          -8.549999999999999,
+          0,
+          3.1
+        ],
+        "max": [
+          -7.6499999999999995,
+          2.10004,
+          4.9
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_GW07",
+          "Shopfronts"
+        ]
+      },
+      {
+        "unit": "GW10",
+        "entryId": "sd-plaza-bonita/GW10/entry-01",
+        "min": [
+          -8.549999999999999,
+          0,
+          -20.9
+        ],
+        "max": [
+          -7.6499999999999995,
+          2.10004,
+          -19.1
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_GW10"
+        ]
+      },
+      {
+        "unit": "GW14",
+        "entryId": "sd-plaza-bonita/GW14/entry-01",
+        "min": [
+          -8.549999999999999,
+          0,
+          -52.9
+        ],
+        "max": [
+          -7.6499999999999995,
+          2.10004,
+          -51.1
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_GW14"
+        ]
+      },
+      {
+        "unit": "UE00",
+        "entryId": "sd-plaza-bonita/UE00/entry-01",
+        "min": [
+          7.6499999999999995,
+          5.5,
+          59.1
+        ],
+        "max": [
+          8.549999999999999,
+          7.60004,
+          60.9
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_UE00"
+        ]
+      },
+      {
+        "unit": "UE04",
+        "entryId": "sd-plaza-bonita/UE04/entry-01",
+        "min": [
+          7.6499999999999995,
+          5.5,
+          27.1
+        ],
+        "max": [
+          8.549999999999999,
+          7.60004,
+          28.9
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_UE04",
+          "Shopfronts"
+        ]
+      },
+      {
+        "unit": "UE05",
+        "entryId": "sd-plaza-bonita/UE05/entry-01",
+        "min": [
+          7.6499999999999995,
+          5.5,
+          19.1
+        ],
+        "max": [
+          8.549999999999999,
+          7.60004,
+          20.9
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_UE05"
+        ]
+      },
+      {
+        "unit": "UE06",
+        "entryId": "sd-plaza-bonita/UE06/entry-01",
+        "min": [
+          7.6499999999999995,
+          5.5,
+          11.1
+        ],
+        "max": [
+          8.549999999999999,
+          7.60004,
+          12.9
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_UE06"
+        ]
+      },
+      {
+        "unit": "UE09",
+        "entryId": "sd-plaza-bonita/UE09/entry-01",
+        "min": [
+          7.6499999999999995,
+          5.5,
+          -12.9
+        ],
+        "max": [
+          8.549999999999999,
+          7.60004,
+          -11.1
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_UE09",
+          "Shopfronts"
+        ]
+      },
+      {
+        "unit": "UE11",
+        "entryId": "sd-plaza-bonita/UE11/entry-01",
+        "min": [
+          7.6499999999999995,
+          5.5,
+          -28.9
+        ],
+        "max": [
+          8.549999999999999,
+          7.60004,
+          -27.1
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_UE11"
+        ]
+      },
+      {
+        "unit": "UE12",
+        "entryId": "sd-plaza-bonita/UE12/entry-01",
+        "min": [
+          7.6499999999999995,
+          5.5,
+          -36.9
+        ],
+        "max": [
+          8.549999999999999,
+          7.60004,
+          -35.1
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_UE12",
+          "Shopfronts"
+        ]
+      },
+      {
+        "unit": "UE13",
+        "entryId": "sd-plaza-bonita/UE13/entry-01",
+        "min": [
+          7.6499999999999995,
+          5.5,
+          -44.9
+        ],
+        "max": [
+          8.549999999999999,
+          7.60004,
+          -43.1
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_UE13"
+        ]
+      },
+      {
+        "unit": "UW00",
+        "entryId": "sd-plaza-bonita/UW00/entry-01",
+        "min": [
+          -8.549999999999999,
+          5.5,
+          59.1
+        ],
+        "max": [
+          -7.6499999999999995,
+          7.60004,
+          60.9
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_UW00"
+        ]
+      },
+      {
+        "unit": "UW03",
+        "entryId": "sd-plaza-bonita/UW03/entry-01",
+        "min": [
+          -8.549999999999999,
+          5.5,
+          35.1
+        ],
+        "max": [
+          -7.6499999999999995,
+          7.60004,
+          36.9
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_UW03",
+          "Shopfronts"
+        ]
+      },
+      {
+        "unit": "UW04",
+        "entryId": "sd-plaza-bonita/UW04/entry-01",
+        "min": [
+          -8.549999999999999,
+          5.5,
+          27.1
+        ],
+        "max": [
+          -7.6499999999999995,
+          7.60004,
+          28.9
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_UW04"
+        ]
+      },
+      {
+        "unit": "UW05",
+        "entryId": "sd-plaza-bonita/UW05/entry-01",
+        "min": [
+          -8.549999999999999,
+          5.5,
+          19.1
+        ],
+        "max": [
+          -7.6499999999999995,
+          7.60004,
+          20.9
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_UW05"
+        ]
+      },
+      {
+        "unit": "UW07",
+        "entryId": "sd-plaza-bonita/UW07/entry-01",
+        "min": [
+          -8.549999999999999,
+          5.5,
+          3.1
+        ],
+        "max": [
+          -7.6499999999999995,
+          7.60004,
+          4.9
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_UW07",
+          "Shopfronts"
+        ]
+      },
+      {
+        "unit": "UW08",
+        "entryId": "sd-plaza-bonita/UW08/entry-01",
+        "min": [
+          -8.549999999999999,
+          5.5,
+          -4.9
+        ],
+        "max": [
+          -7.6499999999999995,
+          7.60004,
+          -3.1
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_UW08"
+        ]
+      },
+      {
+        "unit": "UW10",
+        "entryId": "sd-plaza-bonita/UW10/entry-01",
+        "min": [
+          -8.549999999999999,
+          5.5,
+          -20.9
+        ],
+        "max": [
+          -7.6499999999999995,
+          7.60004,
+          -19.1
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_UW10",
+          "Shopfronts"
+        ]
+      },
+      {
+        "unit": "UW11",
+        "entryId": "sd-plaza-bonita/UW11/entry-01",
+        "min": [
+          -8.549999999999999,
+          5.5,
+          -28.9
+        ],
+        "max": [
+          -7.6499999999999995,
+          7.60004,
+          -27.1
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_UW11"
+        ]
+      },
+      {
+        "unit": "UW13",
+        "entryId": "sd-plaza-bonita/UW13/entry-01",
+        "min": [
+          -8.549999999999999,
+          5.5,
+          -44.9
+        ],
+        "max": [
+          -7.6499999999999995,
+          7.60004,
+          -43.1
+        ],
+        "clearWidthMetres": 1.8,
+        "purpose": "proposed occupied storefront opening",
+        "state": "conditional future matched art/collision revision; not installed",
+        "affectedSourceComponentNames": [
+          "Empty_UW13",
+          "Shopfronts"
+        ]
+      }
+    ],
+    "upperEndBridge": "source-audit.json selected bridge intervention; original shop/toilet/stair/floor/rail identities retained",
+    "nativeGe02Handoff": {
+      "pullRequest": 625,
+      "currentHead": "61b44385066229ba4fd95999705b69648d5b1273",
+      "implementationRevision": "b6453e4",
+      "sourceManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+      "history": {
+        "motionEnvelopeHead": "8f612d9b3c61034740b5bea01fc850d690579f7c",
+        "motionEnvelopeSyntheticCi": "passed"
+      },
+      "currentCi": "inactive walking-reach fixture CI pending at parent latest read",
+      "productionActivated": false,
+      "nativeGameplayAccepted": false,
+      "note": "Current native-lane handoff pointer only. It does not supersede source geometry, activate doors or accept a furnished shop."
+    }
+  },
+  "routes": [
+    {
+      "id": "sd-plaza-bonita/route/G-east-gallery",
+      "kind": "side-gallery",
+      "sourceLocalWaypoints": [
+        [
+          4.0,
+          0,
+          57.0
+        ],
+        [
+          4.0,
+          0,
+          27.05
+        ],
+        [
+          3.85,
+          0,
+          27.05
+        ],
+        [
+          3.85,
+          0,
+          3.55
+        ],
+        [
+          5.05,
+          0,
+          3.55
+        ],
+        [
+          5.05,
+          0,
+          -3.55
+        ],
+        [
+          4.0,
+          0,
+          -3.55
+        ],
+        [
+          4.0,
+          0,
+          -18.95
+        ],
+        [
+          3.85,
+          0,
+          -18.95
+        ],
+        [
+          3.85,
+          0,
+          -30.55
+        ],
+        [
+          3.65,
+          0,
+          -30.55
+        ],
+        [
+          3.65,
+          0,
+          -57.0
+        ],
+        [
+          4.0,
+          0,
+          -57.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false
+    },
+    {
+      "id": "sd-plaza-bonita/route/G-west-gallery",
+      "kind": "side-gallery",
+      "sourceLocalWaypoints": [
+        [
+          -3.5,
+          0,
+          54.5
+        ],
+        [
+          -3.5,
+          0,
+          24.05
+        ],
+        [
+          -1.05,
+          0,
+          24.05
+        ],
+        [
+          -1.05,
+          0,
+          19.95
+        ],
+        [
+          -3.85,
+          0,
+          19.95
+        ],
+        [
+          -3.85,
+          0,
+          12.95
+        ],
+        [
+          -4.0,
+          0,
+          12.95
+        ],
+        [
+          -4.0,
+          0,
+          6.0
+        ],
+        [
+          -4.1,
+          0,
+          6.0
+        ],
+        [
+          -4.1,
+          0,
+          5.95
+        ],
+        [
+          -4.2,
+          0,
+          5.95
+        ],
+        [
+          -4.2,
+          0,
+          5.9
+        ],
+        [
+          -4.25,
+          0,
+          5.9
+        ],
+        [
+          -4.25,
+          0,
+          5.85
+        ],
+        [
+          -4.35,
+          0,
+          5.85
+        ],
+        [
+          -4.35,
+          0,
+          5.8
+        ],
+        [
+          -4.4,
+          0,
+          5.8
+        ],
+        [
+          -4.4,
+          0,
+          5.75
+        ],
+        [
+          -4.5,
+          0,
+          5.75
+        ],
+        [
+          -4.5,
+          0,
+          5.7
+        ],
+        [
+          -4.55,
+          0,
+          5.7
+        ],
+        [
+          -4.55,
+          0,
+          5.65
+        ],
+        [
+          -4.65,
+          0,
+          5.65
+        ],
+        [
+          -4.65,
+          0,
+          5.6
+        ],
+        [
+          -4.7,
+          0,
+          5.6
+        ],
+        [
+          -4.7,
+          0,
+          5.55
+        ],
+        [
+          -4.8,
+          0,
+          5.55
+        ],
+        [
+          -4.8,
+          0,
+          5.5
+        ],
+        [
+          -4.85,
+          0,
+          5.5
+        ],
+        [
+          -4.85,
+          0,
+          5.45
+        ],
+        [
+          -4.9,
+          0,
+          5.45
+        ],
+        [
+          -4.9,
+          0,
+          5.4
+        ],
+        [
+          -4.95,
+          0,
+          5.4
+        ],
+        [
+          -4.95,
+          0,
+          5.35
+        ],
+        [
+          -5.0,
+          0,
+          5.35
+        ],
+        [
+          -5.0,
+          0,
+          5.3
+        ],
+        [
+          -5.05,
+          0,
+          5.3
+        ],
+        [
+          -5.05,
+          0,
+          5.25
+        ],
+        [
+          -5.1,
+          0,
+          5.25
+        ],
+        [
+          -5.1,
+          0,
+          5.2
+        ],
+        [
+          -5.15,
+          0,
+          5.2
+        ],
+        [
+          -5.15,
+          0,
+          5.15
+        ],
+        [
+          -5.2,
+          0,
+          5.15
+        ],
+        [
+          -5.2,
+          0,
+          5.05
+        ],
+        [
+          -5.25,
+          0,
+          5.05
+        ],
+        [
+          -5.25,
+          0,
+          5.0
+        ],
+        [
+          -5.3,
+          0,
+          5.0
+        ],
+        [
+          -5.3,
+          0,
+          4.95
+        ],
+        [
+          -5.35,
+          0,
+          4.95
+        ],
+        [
+          -5.35,
+          0,
+          4.85
+        ],
+        [
+          -5.4,
+          0,
+          4.85
+        ],
+        [
+          -5.4,
+          0,
+          4.8
+        ],
+        [
+          -5.45,
+          0,
+          4.8
+        ],
+        [
+          -5.45,
+          0,
+          4.75
+        ],
+        [
+          -5.5,
+          0,
+          4.75
+        ],
+        [
+          -5.5,
+          0,
+          4.65
+        ],
+        [
+          -5.55,
+          0,
+          4.65
+        ],
+        [
+          -5.55,
+          0,
+          4.55
+        ],
+        [
+          -5.6,
+          0,
+          4.55
+        ],
+        [
+          -5.6,
+          0,
+          4.45
+        ],
+        [
+          -5.65,
+          0,
+          4.45
+        ],
+        [
+          -5.65,
+          0,
+          4.35
+        ],
+        [
+          -5.7,
+          0,
+          4.35
+        ],
+        [
+          -5.7,
+          0,
+          4.25
+        ],
+        [
+          -5.75,
+          0,
+          4.25
+        ],
+        [
+          -5.75,
+          0,
+          4.15
+        ],
+        [
+          -5.8,
+          0,
+          4.15
+        ],
+        [
+          -5.8,
+          0,
+          4.05
+        ],
+        [
+          -5.85,
+          0,
+          4.05
+        ],
+        [
+          -5.85,
+          0,
+          3.95
+        ],
+        [
+          -5.9,
+          0,
+          3.95
+        ],
+        [
+          -5.9,
+          0,
+          3.85
+        ],
+        [
+          -5.95,
+          0,
+          3.85
+        ],
+        [
+          -5.95,
+          0,
+          3.7
+        ],
+        [
+          -6.0,
+          0,
+          3.7
+        ],
+        [
+          -6.0,
+          0,
+          3.55
+        ],
+        [
+          -6.05,
+          0,
+          3.55
+        ],
+        [
+          -6.05,
+          0,
+          3.4
+        ],
+        [
+          -6.1,
+          0,
+          3.4
+        ],
+        [
+          -6.1,
+          0,
+          3.25
+        ],
+        [
+          -6.15,
+          0,
+          3.25
+        ],
+        [
+          -6.15,
+          0,
+          3.05
+        ],
+        [
+          -6.2,
+          0,
+          3.05
+        ],
+        [
+          -6.2,
+          0,
+          2.85
+        ],
+        [
+          -6.25,
+          0,
+          2.85
+        ],
+        [
+          -6.25,
+          0,
+          2.65
+        ],
+        [
+          -6.3,
+          0,
+          2.65
+        ],
+        [
+          -6.3,
+          0,
+          2.4
+        ],
+        [
+          -6.35,
+          0,
+          2.4
+        ],
+        [
+          -6.35,
+          0,
+          1.95
+        ],
+        [
+          -6.4,
+          0,
+          1.95
+        ],
+        [
+          -6.4,
+          0,
+          1.3
+        ],
+        [
+          -6.45,
+          0,
+          1.3
+        ],
+        [
+          -6.45,
+          0,
+          -12.1
+        ],
+        [
+          -4.35,
+          0,
+          -12.1
+        ],
+        [
+          -4.35,
+          0,
+          -19.95
+        ],
+        [
+          -3.65,
+          0,
+          -19.95
+        ],
+        [
+          -3.65,
+          0,
+          -46.95
+        ],
+        [
+          -3.45,
+          0,
+          -46.95
+        ],
+        [
+          -3.45,
+          0,
+          -49.05
+        ],
+        [
+          -4.0,
+          0,
+          -49.05
+        ],
+        [
+          -4.0,
+          0,
+          -57.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false
+    },
+    {
+      "id": "sd-plaza-bonita/route/U-east-gallery",
+      "kind": "side-gallery",
+      "sourceLocalWaypoints": [
+        [
+          6.0,
+          5.5,
+          62.5
+        ],
+        [
+          6.0,
+          5.5,
+          17.55
+        ],
+        [
+          5.5,
+          5.5,
+          17.55
+        ],
+        [
+          5.5,
+          5.5,
+          17.45
+        ],
+        [
+          5.45,
+          5.5,
+          17.45
+        ],
+        [
+          5.45,
+          5.5,
+          17.25
+        ],
+        [
+          5.4,
+          5.5,
+          17.25
+        ],
+        [
+          5.4,
+          5.5,
+          17.1
+        ],
+        [
+          5.35,
+          5.5,
+          17.1
+        ],
+        [
+          5.35,
+          5.5,
+          16.95
+        ],
+        [
+          5.3,
+          5.5,
+          16.95
+        ],
+        [
+          5.3,
+          5.5,
+          16.75
+        ],
+        [
+          5.25,
+          5.5,
+          16.75
+        ],
+        [
+          5.25,
+          5.5,
+          -8.2
+        ],
+        [
+          6.0,
+          5.5,
+          -8.2
+        ],
+        [
+          6.0,
+          5.5,
+          -30.5
+        ],
+        [
+          5.45,
+          5.5,
+          -30.5
+        ],
+        [
+          5.45,
+          5.5,
+          -30.65
+        ],
+        [
+          5.4,
+          5.5,
+          -30.65
+        ],
+        [
+          5.4,
+          5.5,
+          -30.95
+        ],
+        [
+          5.35,
+          5.5,
+          -30.95
+        ],
+        [
+          5.35,
+          5.5,
+          -31.25
+        ],
+        [
+          5.3,
+          5.5,
+          -31.25
+        ],
+        [
+          5.3,
+          5.5,
+          -36.2
+        ],
+        [
+          6.0,
+          5.5,
+          -36.2
+        ],
+        [
+          6.0,
+          5.5,
+          -61.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "Directory_Totem_3",
+        "Directory_Totem_4"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false
+    },
+    {
+      "id": "sd-plaza-bonita/route/U-west-gallery",
+      "kind": "side-gallery",
+      "sourceLocalWaypoints": [
+        [
+          -5.2,
+          5.5,
+          62.5
+        ],
+        [
+          -6.0,
+          5.5,
+          62.5
+        ],
+        [
+          -6.0,
+          5.5,
+          41.5
+        ],
+        [
+          -5.45,
+          5.5,
+          41.5
+        ],
+        [
+          -5.45,
+          5.5,
+          41.35
+        ],
+        [
+          -5.4,
+          5.5,
+          41.35
+        ],
+        [
+          -5.4,
+          5.5,
+          41.05
+        ],
+        [
+          -5.35,
+          5.5,
+          41.05
+        ],
+        [
+          -5.35,
+          5.5,
+          40.75
+        ],
+        [
+          -5.3,
+          5.5,
+          40.75
+        ],
+        [
+          -5.3,
+          5.5,
+          38.65
+        ],
+        [
+          -5.6,
+          5.5,
+          38.65
+        ],
+        [
+          -5.6,
+          5.5,
+          38.6
+        ],
+        [
+          -5.85,
+          5.5,
+          38.6
+        ],
+        [
+          -5.85,
+          5.5,
+          38.55
+        ],
+        [
+          -5.95,
+          5.5,
+          38.55
+        ],
+        [
+          -5.95,
+          5.5,
+          38.5
+        ],
+        [
+          -6.0,
+          5.5,
+          38.5
+        ],
+        [
+          -6.0,
+          5.5,
+          -14.55
+        ],
+        [
+          -5.4,
+          5.5,
+          -14.55
+        ],
+        [
+          -5.4,
+          5.5,
+          -14.6
+        ],
+        [
+          -5.35,
+          5.5,
+          -14.6
+        ],
+        [
+          -5.35,
+          5.5,
+          -17.0
+        ],
+        [
+          -5.4,
+          5.5,
+          -17.0
+        ],
+        [
+          -5.4,
+          5.5,
+          -17.45
+        ],
+        [
+          -6.0,
+          5.5,
+          -17.45
+        ],
+        [
+          -6.0,
+          5.5,
+          -61.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "Directory_Totem_3",
+        "Directory_Totem_4"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false
+    },
+    {
+      "id": "sd-plaza-bonita/route/G-positive-z-east",
+      "kind": "main-vestibule",
+      "sourceLocalWaypoints": [
+        [
+          4,
+          0,
+          70
+        ],
+        [
+          4,
+          0,
+          57
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "preserve-source-prepared-open-sliding-entrance-pairs"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false
+    },
+    {
+      "id": "sd-plaza-bonita/route/G-negative-z-east",
+      "kind": "main-vestibule",
+      "sourceLocalWaypoints": [
+        [
+          4,
+          0,
+          -70
+        ],
+        [
+          4,
+          0,
+          -57
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "preserve-source-prepared-open-sliding-entrance-pairs"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false
+    },
+    {
+      "id": "sd-plaza-bonita/route/G-negative-z-west",
+      "kind": "main-vestibule",
+      "sourceLocalWaypoints": [
+        [
+          -4,
+          0,
+          -70
+        ],
+        [
+          -4,
+          0,
+          -57
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "preserve-source-prepared-open-sliding-entrance-pairs"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false
+    },
+    {
+      "id": "sd-plaza-bonita/route/G-positive-z-west",
+      "kind": "main-vestibule",
+      "sourceLocalWaypoints": [
+        [
+          -4,
+          0,
+          70
+        ],
+        [
+          -4,
+          0,
+          57.2
+        ],
+        [
+          -5.5,
+          0,
+          57.2
+        ],
+        [
+          -5.5,
+          0,
+          54.5
+        ],
+        [
+          -3.5,
+          0,
+          54.5
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "preserve-source-prepared-open-sliding-entrance-pairs"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false
+    },
+    {
+      "id": "sd-plaza-bonita/route/U-cross-negative",
+      "kind": "upper-cross-bridge",
+      "sourceLocalWaypoints": [
+        [
+          -6,
+          5.5,
+          -20
+        ],
+        [
+          6,
+          5.5,
+          -20
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false
+    },
+    {
+      "id": "sd-plaza-bonita/route/U-cross-positive",
+      "kind": "upper-cross-bridge",
+      "sourceLocalWaypoints": [
+        [
+          -6,
+          5.5,
+          20
+        ],
+        [
+          6,
+          5.5,
+          20
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false
+    },
+    {
+      "id": "sd-plaza-bonita/route/G-end-cross",
+      "kind": "ground-crossing",
+      "sourceLocalWaypoints": [
+        [
+          -4,
+          0,
+          57.2
+        ],
+        [
+          4,
+          0,
+          57.2
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false
+    },
+    {
+      "id": "sd-plaza-bonita/route/G-central-cross",
+      "kind": "ground-crossing",
+      "sourceLocalWaypoints": [
+        [
+          -3.85,
+          0,
+          19.5
+        ],
+        [
+          4,
+          0,
+          19.5
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE01-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          4.0,
+          0,
+          57.0
+        ],
+        [
+          4.0,
+          0,
+          59.0
+        ],
+        [
+          7.0,
+          0,
+          59.0
+        ],
+        [
+          7.0,
+          0,
+          60.0
+        ],
+        [
+          7.1,
+          0,
+          60.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE01",
+      "entryId": "sd-plaza-bonita/GE01/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.400954999999996,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE01-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          0,
+          60.0
+        ],
+        [
+          8.1,
+          0,
+          59.9995275
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE01",
+      "entryId": "sd-plaza-bonita/GE01/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.400954999999996,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE02-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          4.0,
+          0,
+          46.7
+        ],
+        [
+          7.1,
+          0,
+          46.7
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE02",
+      "entryId": "sd-plaza-bonita/GE02/entry-01",
+      "entryCoordinateEvidence": "source-measured-temporary-door-pilot",
+      "sourceExistingOrProposedOpeningWidthMetres": 0.8999431162738745,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE02-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          0,
+          46.7
+        ],
+        [
+          8.08002616676874,
+          0,
+          46.7099708397766
+        ]
+      ],
+      "clearWidthMetres": 0.7,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/GE02/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE02",
+      "entryId": "sd-plaza-bonita/GE02/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 0.8999431162738745,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE03-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          4.0,
+          0,
+          36.0
+        ],
+        [
+          7.1,
+          0,
+          36.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE03",
+      "entryId": "sd-plaza-bonita/GE03/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4000099999999946,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE03-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          0,
+          36.0
+        ],
+        [
+          8.1,
+          0,
+          36.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE03",
+      "entryId": "sd-plaza-bonita/GE03/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4000099999999946,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE04-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          4.0,
+          0,
+          28.0
+        ],
+        [
+          7.1,
+          0,
+          28.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE04",
+      "entryId": "sd-plaza-bonita/GE04/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE04-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          0,
+          28.0
+        ],
+        [
+          8.1,
+          0,
+          28.0
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/GE04/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE04",
+      "entryId": "sd-plaza-bonita/GE04/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE05-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          3.85,
+          0,
+          20.0
+        ],
+        [
+          7.1,
+          0,
+          20.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE05",
+      "entryId": "sd-plaza-bonita/GE05/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE05-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          0,
+          20.0
+        ],
+        [
+          8.1,
+          0,
+          20
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/GE05/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE05",
+      "entryId": "sd-plaza-bonita/GE05/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE09-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          4.0,
+          0,
+          -12.0
+        ],
+        [
+          7.1,
+          0,
+          -12.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE09",
+      "entryId": "sd-plaza-bonita/GE09/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.399998,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE09-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          0,
+          -12.0
+        ],
+        [
+          8.1,
+          0,
+          -12.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE09",
+      "entryId": "sd-plaza-bonita/GE09/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.399998,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE10-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          3.85,
+          0,
+          -20.0
+        ],
+        [
+          3.9,
+          0,
+          -20.0
+        ],
+        [
+          3.9,
+          0,
+          -21.0
+        ],
+        [
+          6.9,
+          0,
+          -21.0
+        ],
+        [
+          6.9,
+          0,
+          -20.0
+        ],
+        [
+          7.1,
+          0,
+          -20.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE10",
+      "entryId": "sd-plaza-bonita/GE10/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE10-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          0,
+          -20.0
+        ],
+        [
+          8.1,
+          0,
+          -20.0
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/GE10/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE10",
+      "entryId": "sd-plaza-bonita/GE10/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE11-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          3.85,
+          0,
+          -28.0
+        ],
+        [
+          4.4,
+          0,
+          -28.0
+        ],
+        [
+          4.4,
+          0,
+          -29.1
+        ],
+        [
+          6.75,
+          0,
+          -29.1
+        ],
+        [
+          6.75,
+          0,
+          -28.0
+        ],
+        [
+          7.1,
+          0,
+          -28.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE11",
+      "entryId": "sd-plaza-bonita/GE11/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4000020000000006,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE11-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          0,
+          -28.0
+        ],
+        [
+          8.1,
+          0,
+          -28.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE11",
+      "entryId": "sd-plaza-bonita/GE11/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4000020000000006,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE12-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          3.65,
+          0,
+          -36.0
+        ],
+        [
+          7.1,
+          0,
+          -36.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE12",
+      "entryId": "sd-plaza-bonita/GE12/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4000099999999946,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE12-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          0,
+          -36.0
+        ],
+        [
+          8.1,
+          0,
+          -36.0
+        ]
+      ],
+      "clearWidthMetres": 1.4,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE12",
+      "entryId": "sd-plaza-bonita/GE12/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4000099999999946,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE14-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          3.65,
+          0,
+          -52.0
+        ],
+        [
+          7.1,
+          0,
+          -52.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE14",
+      "entryId": "sd-plaza-bonita/GE14/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GE14-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          0,
+          -52.0
+        ],
+        [
+          8.1,
+          0,
+          -52
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/GE14/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GE14",
+      "entryId": "sd-plaza-bonita/GE14/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW01-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -3.5,
+          0,
+          54.5
+        ],
+        [
+          -7.0,
+          0,
+          54.5
+        ],
+        [
+          -7.0,
+          0,
+          57.3
+        ],
+        [
+          -7.05,
+          0,
+          57.3
+        ],
+        [
+          -7.05,
+          0,
+          57.4
+        ],
+        [
+          -7.1,
+          0,
+          57.4
+        ],
+        [
+          -7.1,
+          0,
+          60.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW01",
+      "entryId": "sd-plaza-bonita/GW01/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4029999999999987,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW01-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          0,
+          60.0
+        ],
+        [
+          -8.1,
+          0,
+          60.001495000000006
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW01",
+      "entryId": "sd-plaza-bonita/GW01/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4029999999999987,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW02-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -3.5,
+          0,
+          44.0
+        ],
+        [
+          -7.1,
+          0,
+          44.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW02",
+      "entryId": "sd-plaza-bonita/GW02/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4029999999999987,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW02-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          0,
+          44.0
+        ],
+        [
+          -8.1,
+          0,
+          44.001495000000006
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW02",
+      "entryId": "sd-plaza-bonita/GW02/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4029999999999987,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW03-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -3.5,
+          0,
+          36.0
+        ],
+        [
+          -7.1,
+          0,
+          36.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW03",
+      "entryId": "sd-plaza-bonita/GW03/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW03-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          0,
+          36.0
+        ],
+        [
+          -8.1,
+          0,
+          36.0
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/GW03/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW03",
+      "entryId": "sd-plaza-bonita/GW03/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW04-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -3.5,
+          0,
+          28.0
+        ],
+        [
+          -7.1,
+          0,
+          28.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW04",
+      "entryId": "sd-plaza-bonita/GW04/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4000020000000006,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW04-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          0,
+          28.0
+        ],
+        [
+          -8.1,
+          0,
+          28.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW04",
+      "entryId": "sd-plaza-bonita/GW04/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4000020000000006,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW06-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -4.0,
+          0,
+          12.0
+        ],
+        [
+          -7.1,
+          0,
+          12.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW06",
+      "entryId": "sd-plaza-bonita/GW06/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.399998,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW06-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          0,
+          12.0
+        ],
+        [
+          -8.1,
+          0,
+          12.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW06",
+      "entryId": "sd-plaza-bonita/GW06/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.399998,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW07-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -5.85,
+          0,
+          4.0
+        ],
+        [
+          -7.1,
+          0,
+          4.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW07",
+      "entryId": "sd-plaza-bonita/GW07/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW07-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          0,
+          4.0
+        ],
+        [
+          -8.1,
+          0,
+          4.0
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/GW07/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW07",
+      "entryId": "sd-plaza-bonita/GW07/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW08-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -6.45,
+          0,
+          -4.0
+        ],
+        [
+          -7.1,
+          0,
+          -4.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW08",
+      "entryId": "sd-plaza-bonita/GW08/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4000000000000004,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW08-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          0,
+          -4.0
+        ],
+        [
+          -8.1,
+          0,
+          -4.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW08",
+      "entryId": "sd-plaza-bonita/GW08/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4000000000000004,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW10-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -3.65,
+          0,
+          -20.0
+        ],
+        [
+          -7.1,
+          0,
+          -20.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW10",
+      "entryId": "sd-plaza-bonita/GW10/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW10-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          0,
+          -20.0
+        ],
+        [
+          -8.1,
+          0,
+          -20.0
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/GW10/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW10",
+      "entryId": "sd-plaza-bonita/GW10/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW11-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -3.65,
+          0,
+          -28.0
+        ],
+        [
+          -7.1,
+          0,
+          -28.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW11",
+      "entryId": "sd-plaza-bonita/GW11/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4000020000000006,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW11-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          0,
+          -28.0
+        ],
+        [
+          -8.1,
+          0,
+          -28.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW11",
+      "entryId": "sd-plaza-bonita/GW11/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4000020000000006,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW13-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -3.65,
+          0,
+          -44.0
+        ],
+        [
+          -7.1,
+          0,
+          -44.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW13",
+      "entryId": "sd-plaza-bonita/GW13/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4000099999999946,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW13-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          0,
+          -44.0
+        ],
+        [
+          -8.1,
+          0,
+          -44.0
+        ]
+      ],
+      "clearWidthMetres": 1.4,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW13",
+      "entryId": "sd-plaza-bonita/GW13/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4000099999999946,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW14-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -4.0,
+          0,
+          -52.0
+        ],
+        [
+          -7.1,
+          0,
+          -52.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW14",
+      "entryId": "sd-plaza-bonita/GW14/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/GW14-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          0,
+          -52.0
+        ],
+        [
+          -8.1,
+          0,
+          -52
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/GW14/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "GW14",
+      "entryId": "sd-plaza-bonita/GW14/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE00-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          6.0,
+          5.5,
+          60.0
+        ],
+        [
+          7.1,
+          5.5,
+          60.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE00",
+      "entryId": "sd-plaza-bonita/UE00/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE00-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          5.5,
+          60.0
+        ],
+        [
+          8.1,
+          5.5,
+          60
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/UE00/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE00",
+      "entryId": "sd-plaza-bonita/UE00/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE02-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          6.0,
+          5.5,
+          44.0
+        ],
+        [
+          7.1,
+          5.5,
+          44.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE02",
+      "entryId": "sd-plaza-bonita/UE02/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4029999999999987,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE02-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          5.5,
+          44.0
+        ],
+        [
+          8.1,
+          5.5,
+          44.001495000000006
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE02",
+      "entryId": "sd-plaza-bonita/UE02/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4029999999999987,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE04-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          6.0,
+          5.5,
+          28.0
+        ],
+        [
+          7.1,
+          5.5,
+          28.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE04",
+      "entryId": "sd-plaza-bonita/UE04/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE04-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          5.5,
+          28.0
+        ],
+        [
+          8.1,
+          5.5,
+          28.0
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/UE04/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE04",
+      "entryId": "sd-plaza-bonita/UE04/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE05-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          6.0,
+          5.5,
+          20.0
+        ],
+        [
+          7.1,
+          5.5,
+          20.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE05",
+      "entryId": "sd-plaza-bonita/UE05/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE05-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          5.5,
+          20.0
+        ],
+        [
+          8.1,
+          5.5,
+          20.0
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/UE05/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE05",
+      "entryId": "sd-plaza-bonita/UE05/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE06-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          5.25,
+          5.5,
+          12.0
+        ],
+        [
+          7.1,
+          5.5,
+          12.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE06",
+      "entryId": "sd-plaza-bonita/UE06/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE06-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          5.5,
+          12.0
+        ],
+        [
+          8.1,
+          5.5,
+          12.0
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/UE06/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE06",
+      "entryId": "sd-plaza-bonita/UE06/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE09-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          6.0,
+          5.5,
+          -12.0
+        ],
+        [
+          7.1,
+          5.5,
+          -12.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE09",
+      "entryId": "sd-plaza-bonita/UE09/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE09-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          5.5,
+          -12.0
+        ],
+        [
+          8.1,
+          5.5,
+          -12.0
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/UE09/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE09",
+      "entryId": "sd-plaza-bonita/UE09/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE10-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          6.0,
+          5.5,
+          -20.0
+        ],
+        [
+          7.1,
+          5.5,
+          -20.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE10",
+      "entryId": "sd-plaza-bonita/UE10/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4000020000000006,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE10-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          5.5,
+          -20.0
+        ],
+        [
+          8.1,
+          5.5,
+          -20.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE10",
+      "entryId": "sd-plaza-bonita/UE10/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4000020000000006,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE11-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          6.0,
+          5.5,
+          -28.0
+        ],
+        [
+          7.1,
+          5.5,
+          -28.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE11",
+      "entryId": "sd-plaza-bonita/UE11/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE11-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          5.5,
+          -28.0
+        ],
+        [
+          8.1,
+          5.5,
+          -28.0
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/UE11/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE11",
+      "entryId": "sd-plaza-bonita/UE11/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE12-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          5.3,
+          5.5,
+          -36.0
+        ],
+        [
+          7.1,
+          5.5,
+          -36.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE12",
+      "entryId": "sd-plaza-bonita/UE12/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE12-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          5.5,
+          -36.0
+        ],
+        [
+          8.1,
+          5.5,
+          -36.0
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/UE12/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE12",
+      "entryId": "sd-plaza-bonita/UE12/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE13-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          6.0,
+          5.5,
+          -44.0
+        ],
+        [
+          7.1,
+          5.5,
+          -44.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE13",
+      "entryId": "sd-plaza-bonita/UE13/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE13-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          5.5,
+          -44.0
+        ],
+        [
+          8.1,
+          5.5,
+          -44.0
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/UE13/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE13",
+      "entryId": "sd-plaza-bonita/UE13/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE14-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          6.0,
+          5.5,
+          -52.0
+        ],
+        [
+          7.1,
+          5.5,
+          -52.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE14",
+      "entryId": "sd-plaza-bonita/UE14/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 7.1200019999999995,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE14-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          5.5,
+          -52.0
+        ],
+        [
+          8.1,
+          5.5,
+          -52.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE14",
+      "entryId": "sd-plaza-bonita/UE14/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 7.1200019999999995,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE15-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          6.0,
+          5.5,
+          -60.0
+        ],
+        [
+          7.1,
+          5.5,
+          -60.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE15",
+      "entryId": "sd-plaza-bonita/UE15/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 7.1200019999999995,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UE15-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          7.1,
+          5.5,
+          -60.0
+        ],
+        [
+          8.1,
+          5.5,
+          -60.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UE15",
+      "entryId": "sd-plaza-bonita/UE15/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 7.1200019999999995,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW00-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -6.0,
+          5.5,
+          60.0
+        ],
+        [
+          -7.1,
+          5.5,
+          60.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW00",
+      "entryId": "sd-plaza-bonita/UW00/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW00-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          5.5,
+          60.0
+        ],
+        [
+          -8.1,
+          5.5,
+          60.0
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/UW00/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW00",
+      "entryId": "sd-plaza-bonita/UW00/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW01-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -6.0,
+          5.5,
+          52.0
+        ],
+        [
+          -7.1,
+          5.5,
+          52.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW01",
+      "entryId": "sd-plaza-bonita/UW01/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4029999999999987,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW01-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          5.5,
+          52.0
+        ],
+        [
+          -8.1,
+          5.5,
+          51.998504999999994
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW01",
+      "entryId": "sd-plaza-bonita/UW01/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.4029999999999987,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW03-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -6.0,
+          5.5,
+          36.0
+        ],
+        [
+          -7.1,
+          5.5,
+          36.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW03",
+      "entryId": "sd-plaza-bonita/UW03/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW03-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          5.5,
+          36.0
+        ],
+        [
+          -8.1,
+          5.5,
+          36.0
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/UW03/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW03",
+      "entryId": "sd-plaza-bonita/UW03/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW04-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -6.0,
+          5.5,
+          28.0
+        ],
+        [
+          -7.1,
+          5.5,
+          28.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW04",
+      "entryId": "sd-plaza-bonita/UW04/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW04-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          5.5,
+          28.0
+        ],
+        [
+          -8.1,
+          5.5,
+          28.0
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/UW04/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW04",
+      "entryId": "sd-plaza-bonita/UW04/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW05-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -6.0,
+          5.5,
+          20.0
+        ],
+        [
+          -7.1,
+          5.5,
+          20.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW05",
+      "entryId": "sd-plaza-bonita/UW05/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW05-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          5.5,
+          20.0
+        ],
+        [
+          -8.1,
+          5.5,
+          20
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/UW05/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW05",
+      "entryId": "sd-plaza-bonita/UW05/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW07-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -6.0,
+          5.5,
+          4.0
+        ],
+        [
+          -7.1,
+          5.5,
+          4.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW07",
+      "entryId": "sd-plaza-bonita/UW07/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW07-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          5.5,
+          4.0
+        ],
+        [
+          -8.1,
+          5.5,
+          4.0
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/UW07/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW07",
+      "entryId": "sd-plaza-bonita/UW07/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW08-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -6.0,
+          5.5,
+          -4.0
+        ],
+        [
+          -7.1,
+          5.5,
+          -4.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW08",
+      "entryId": "sd-plaza-bonita/UW08/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW08-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          5.5,
+          -4.0
+        ],
+        [
+          -8.1,
+          5.5,
+          -4.0
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/UW08/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW08",
+      "entryId": "sd-plaza-bonita/UW08/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW09-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -6.0,
+          5.5,
+          -12.0
+        ],
+        [
+          -7.1,
+          5.5,
+          -12.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW09",
+      "entryId": "sd-plaza-bonita/UW09/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.399998,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW09-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          5.5,
+          -12.0
+        ],
+        [
+          -8.1,
+          5.5,
+          -12.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW09",
+      "entryId": "sd-plaza-bonita/UW09/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 2.399998,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW10-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -6.0,
+          5.5,
+          -20.0
+        ],
+        [
+          -7.1,
+          5.5,
+          -20.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW10",
+      "entryId": "sd-plaza-bonita/UW10/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW10-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          5.5,
+          -20.0
+        ],
+        [
+          -8.1,
+          5.5,
+          -20.0
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/UW10/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW10",
+      "entryId": "sd-plaza-bonita/UW10/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW11-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -6.0,
+          5.5,
+          -28.0
+        ],
+        [
+          -7.1,
+          5.5,
+          -28.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW11",
+      "entryId": "sd-plaza-bonita/UW11/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW11-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          5.5,
+          -28.0
+        ],
+        [
+          -8.1,
+          5.5,
+          -28
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/UW11/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW11",
+      "entryId": "sd-plaza-bonita/UW11/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW13-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -6.0,
+          5.5,
+          -44.0
+        ],
+        [
+          -7.1,
+          5.5,
+          -44.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW13",
+      "entryId": "sd-plaza-bonita/UW13/entry-01",
+      "entryCoordinateEvidence": "proposed-storefront-coordinate",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW13-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          5.5,
+          -44.0
+        ],
+        [
+          -8.1,
+          5.5,
+          -44.0
+        ]
+      ],
+      "clearWidthMetres": 1.6,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "sd-plaza-bonita/UW13/entry-01-source-opening-revision"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW13",
+      "entryId": "sd-plaza-bonita/UW13/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 1.8,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW14-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -6.0,
+          5.5,
+          -52.0
+        ],
+        [
+          -7.1,
+          5.5,
+          -52.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW14",
+      "entryId": "sd-plaza-bonita/UW14/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 7.1200019999999995,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW14-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          5.5,
+          -52.0
+        ],
+        [
+          -8.1,
+          5.5,
+          -52.0
+        ]
+      ],
+      "clearWidthMetres": 0.7,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW14",
+      "entryId": "sd-plaza-bonita/UW14/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 7.1200019999999995,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW15-approach",
+      "kind": "unit-approach",
+      "sourceLocalWaypoints": [
+        [
+          -6.0,
+          5.5,
+          -60.0
+        ],
+        [
+          -7.1,
+          5.5,
+          -60.0
+        ]
+      ],
+      "clearWidthMetres": 1.8,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW15",
+      "entryId": "sd-plaza-bonita/UW15/entry-01",
+      "entryCoordinateEvidence": "source-wall-cross-section-opening",
+      "sourceExistingOrProposedOpeningWidthMetres": 7.1200019999999995,
+      "fixturePolicy": "No original furnished-shop or equipped-food fit-out moved."
+    },
+    {
+      "id": "sd-plaza-bonita/route/UW15-threshold",
+      "kind": "unit-threshold",
+      "sourceLocalWaypoints": [
+        [
+          -7.1,
+          5.5,
+          -60.0
+        ],
+        [
+          -8.1,
+          5.5,
+          -60.0
+        ]
+      ],
+      "clearWidthMetres": 0.7,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "unit": "UW15",
+      "entryId": "sd-plaza-bonita/UW15/entry-01",
+      "sourceExistingOrProposedOpeningWidthMetres": 7.1200019999999995,
+      "scope": "Public entrance approach to threshold, not acceptance of an unfurnished interior."
+    },
+    {
+      "id": "sd-plaza-bonita/route/lift-1-G",
+      "kind": "lift-boarding-gate",
+      "sourceLocalWaypoints": [
+        [
+          5.05,
+          0,
+          1.3
+        ],
+        [
+          4.03,
+          0,
+          1.3
+        ]
+      ],
+      "clearWidthMetres": 1.0,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "glass-lift-1-landing-and-car-native-controller"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": false,
+        "remainingIntersections": [
+          {
+            "name": "Glass_Lift_1",
+            "sourceNode": 1511,
+            "segmentIndexes": [
+              0
+            ],
+            "triangleIntersections": 6
+          },
+          {
+            "name": "Glass_Lift_1_Car_Door_Leaf_L",
+            "sourceNode": 1512,
+            "segmentIndexes": [
+              0
+            ],
+            "triangleIntersections": 26
+          },
+          {
+            "name": "Glass_Lift_1_Car_Door_Leaf_R",
+            "sourceNode": 1513,
+            "segmentIndexes": [
+              0
+            ],
+            "triangleIntersections": 26
+          },
+          {
+            "name": "Glass_Lift_1_Landing_G_Leaf_L",
+            "sourceNode": 1517,
+            "segmentIndexes": [
+              0
+            ],
+            "triangleIntersections": 26
+          },
+          {
+            "name": "Glass_Lift_1_Landing_G_Leaf_R",
+            "sourceNode": 1518,
+            "segmentIndexes": [
+              0
+            ],
+            "triangleIntersections": 26
+          }
+        ],
+        "expectedClosedDoorGate": true
+      },
+      "nativeAccepted": false,
+      "sourceLandingLeafEnvelopeWidthMetres": 1.12,
+      "gateReason": "Source landing/car doors are closed; ground shaft sill/body also intersects conservative foot-volume. These exact components require a functioning native lift/car and measured threshold support, not deletion of the shaft."
+    },
+    {
+      "id": "sd-plaza-bonita/route/lift-2-G",
+      "kind": "lift-boarding-gate",
+      "sourceLocalWaypoints": [
+        [
+          5.05,
+          0,
+          -1.3
+        ],
+        [
+          4.03,
+          0,
+          -1.3
+        ]
+      ],
+      "clearWidthMetres": 1.0,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "glass-lift-2-landing-and-car-native-controller"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": false,
+        "remainingIntersections": [
+          {
+            "name": "Glass_Lift_2",
+            "sourceNode": 1523,
+            "segmentIndexes": [
+              0
+            ],
+            "triangleIntersections": 6
+          },
+          {
+            "name": "Glass_Lift_2_Landing_G_Leaf_L",
+            "sourceNode": 1529,
+            "segmentIndexes": [
+              0
+            ],
+            "triangleIntersections": 26
+          },
+          {
+            "name": "Glass_Lift_2_Landing_G_Leaf_R",
+            "sourceNode": 1530,
+            "segmentIndexes": [
+              0
+            ],
+            "triangleIntersections": 26
+          }
+        ],
+        "expectedClosedDoorGate": true
+      },
+      "nativeAccepted": false,
+      "sourceLandingLeafEnvelopeWidthMetres": 1.12,
+      "gateReason": "Source landing/car doors are closed; ground shaft sill/body also intersects conservative foot-volume. These exact components require a functioning native lift/car and measured threshold support, not deletion of the shaft."
+    },
+    {
+      "id": "sd-plaza-bonita/route/lift-1-U",
+      "kind": "lift-boarding-gate",
+      "sourceLocalWaypoints": [
+        [
+          5.35,
+          5.5,
+          1.3
+        ],
+        [
+          4.03,
+          5.5,
+          1.3
+        ]
+      ],
+      "clearWidthMetres": 1.0,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "glass-lift-1-landing-and-car-native-controller"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": false,
+        "remainingIntersections": [
+          {
+            "name": "Glass_Lift_1_Landing_U_Leaf_L",
+            "sourceNode": 1519,
+            "segmentIndexes": [
+              0
+            ],
+            "triangleIntersections": 26
+          },
+          {
+            "name": "Glass_Lift_1_Landing_U_Leaf_R",
+            "sourceNode": 1520,
+            "segmentIndexes": [
+              0
+            ],
+            "triangleIntersections": 26
+          }
+        ],
+        "expectedClosedDoorGate": true
+      },
+      "nativeAccepted": false,
+      "sourceLandingLeafEnvelopeWidthMetres": 1.12,
+      "gateReason": "Source landing/car doors are closed; ground shaft sill/body also intersects conservative foot-volume. These exact components require a functioning native lift/car and measured threshold support, not deletion of the shaft."
+    },
+    {
+      "id": "sd-plaza-bonita/route/lift-2-U",
+      "kind": "lift-boarding-gate",
+      "sourceLocalWaypoints": [
+        [
+          5.35,
+          5.5,
+          -1.3
+        ],
+        [
+          4.03,
+          5.5,
+          -1.3
+        ]
+      ],
+      "clearWidthMetres": 1.0,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [
+        "glass-lift-2-landing-and-car-native-controller"
+      ],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": false,
+        "remainingIntersections": [
+          {
+            "name": "Glass_Lift_2_Car_Door_Leaf_L",
+            "sourceNode": 1524,
+            "segmentIndexes": [
+              0
+            ],
+            "triangleIntersections": 26
+          },
+          {
+            "name": "Glass_Lift_2_Car_Door_Leaf_R",
+            "sourceNode": 1525,
+            "segmentIndexes": [
+              0
+            ],
+            "triangleIntersections": 26
+          },
+          {
+            "name": "Glass_Lift_2_Landing_U_Leaf_L",
+            "sourceNode": 1531,
+            "segmentIndexes": [
+              0
+            ],
+            "triangleIntersections": 26
+          },
+          {
+            "name": "Glass_Lift_2_Landing_U_Leaf_R",
+            "sourceNode": 1532,
+            "segmentIndexes": [
+              0
+            ],
+            "triangleIntersections": 26
+          }
+        ],
+        "expectedClosedDoorGate": true
+      },
+      "nativeAccepted": false,
+      "sourceLandingLeafEnvelopeWidthMetres": 1.12,
+      "gateReason": "Source landing/car doors are closed; ground shaft sill/body also intersects conservative foot-volume. These exact components require a functioning native lift/car and measured threshold support, not deletion of the shaft."
+    },
+    {
+      "id": "sd-plaza-bonita/route/lift-1-G-call",
+      "kind": "lift-call-approach",
+      "sourceLocalWaypoints": [
+        [
+          5.05,
+          0,
+          1.3
+        ],
+        [
+          4.7,
+          0,
+          1.3
+        ]
+      ],
+      "clearWidthMetres": 1.0,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "landingDoorId": "sd-plaza-bonita/source-port/glass-lift-1-landing-g"
+    },
+    {
+      "id": "sd-plaza-bonita/route/lift-2-G-call",
+      "kind": "lift-call-approach",
+      "sourceLocalWaypoints": [
+        [
+          5.05,
+          0,
+          -1.3
+        ],
+        [
+          4.7,
+          0,
+          -1.3
+        ]
+      ],
+      "clearWidthMetres": 1.0,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "landingDoorId": "sd-plaza-bonita/source-port/glass-lift-2-landing-g"
+    },
+    {
+      "id": "sd-plaza-bonita/route/lift-1-U-call",
+      "kind": "lift-call-approach",
+      "sourceLocalWaypoints": [
+        [
+          5.35,
+          5.5,
+          1.3
+        ],
+        [
+          4.7,
+          5.5,
+          1.3
+        ]
+      ],
+      "clearWidthMetres": 1.0,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "landingDoorId": "sd-plaza-bonita/source-port/glass-lift-1-landing-u"
+    },
+    {
+      "id": "sd-plaza-bonita/route/lift-2-U-call",
+      "kind": "lift-call-approach",
+      "sourceLocalWaypoints": [
+        [
+          5.35,
+          5.5,
+          -1.3
+        ],
+        [
+          4.7,
+          5.5,
+          -1.3
+        ]
+      ],
+      "clearWidthMetres": 1.0,
+      "clearHeightTestedMetres": 2,
+      "walkingDatums": "Original source metres; native feet settle onto measured support.",
+      "requires": [],
+      "sourceSat": {
+        "method": "Exact triangle/AABB13-axis separating-axis intersection, conservative square corner caps, walkingY+0.05..+2; floor contact excluded. Uses only two declared common prop transforms and exact bounded future frontage cuts.",
+        "conditionalSourceClear": true,
+        "remainingIntersections": []
+      },
+      "nativeAccepted": false,
+      "landingDoorId": "sd-plaza-bonita/source-port/glass-lift-2-landing-u"
+    }
+  ],
+  "frozenUnitEntryCoverage": [
+    "GE01",
+    "GE02",
+    "GE03",
+    "GE04",
+    "GE05",
+    "GE09",
+    "GE10",
+    "GE11",
+    "GE12",
+    "GE14",
+    "GW01",
+    "GW02",
+    "GW03",
+    "GW04",
+    "GW06",
+    "GW07",
+    "GW08",
+    "GW10",
+    "GW11",
+    "GW13",
+    "GW14",
+    "UE00",
+    "UE02",
+    "UE04",
+    "UE05",
+    "UE06",
+    "UE09",
+    "UE10",
+    "UE11",
+    "UE12",
+    "UE13",
+    "UE14",
+    "UE15",
+    "UW00",
+    "UW01",
+    "UW03",
+    "UW04",
+    "UW05",
+    "UW07",
+    "UW08",
+    "UW09",
+    "UW10",
+    "UW11",
+    "UW13",
+    "UW14",
+    "UW15"
+  ],
+  "rasterMethod": "Private source-only0.05m grid generated from exact collision triangles clipped to walkingY+0.05..+2, with source floor projection erosion and conservative square-agent dilation. Routes verified independently against3D source triangles above. Raster and source meshes are not published.",
+  "actualAcceptance": {
+    "native": false,
+    "multiplayer": false,
+    "saveReconnect": false,
+    "performance": false,
+    "staging": false
+  },
+  "summary": {
+    "routes": 112,
+    "conditionalSourceSatClear": 108,
+    "sourceClosedLiftBoardingGates": 4,
+    "mainGalleryClearWidthMetres": 1.8,
+    "preservedShopInteriorRelocations": 0,
+    "commonPropRelocations": 2,
+    "all46UnitApproachAndThresholdRoutesConditionallySourceClear": true,
+    "sourceVestibuleThroatsClearAt2_4m": true,
+    "nativeAccepted": false
+  },
+  "vestibuleThroats": [
+    {
+      "id": "sd-plaza-bonita/vestibule/positive-z-east",
+      "sourceSideAlias": "South",
+      "sourceLocalCenterX": 4,
+      "sourceLocalOuterZ": 63.91,
+      "sourceLocalInnerZ": 59.91,
+      "proposedClearApproachWidthMetres": 2.4,
+      "plazaWidthMetres": 3,
+      "taperMustCompleteBeforeLocalAbsZ": 65.5,
+      "sourceMainLeavesPreparedStaticOpen": true,
+      "nativeAccepted": false,
+      "sourceSat": {
+        "clear": true,
+        "remainingIntersections": [],
+        "method": "Exact current source-triangle/AABB envelope through both prepared-open thresholds; conservative square caps."
+      }
+    },
+    {
+      "id": "sd-plaza-bonita/vestibule/positive-z-west",
+      "sourceSideAlias": "South",
+      "sourceLocalCenterX": -4,
+      "sourceLocalOuterZ": 63.91,
+      "sourceLocalInnerZ": 59.91,
+      "proposedClearApproachWidthMetres": 2.4,
+      "plazaWidthMetres": 3,
+      "taperMustCompleteBeforeLocalAbsZ": 65.5,
+      "sourceMainLeavesPreparedStaticOpen": true,
+      "nativeAccepted": false,
+      "sourceSat": {
+        "clear": true,
+        "remainingIntersections": [],
+        "method": "Exact current source-triangle/AABB envelope through both prepared-open thresholds; conservative square caps."
+      }
+    },
+    {
+      "id": "sd-plaza-bonita/vestibule/negative-z-east",
+      "sourceSideAlias": "North",
+      "sourceLocalCenterX": 4,
+      "sourceLocalOuterZ": -63.91,
+      "sourceLocalInnerZ": -59.91,
+      "proposedClearApproachWidthMetres": 2.4,
+      "plazaWidthMetres": 3,
+      "taperMustCompleteBeforeLocalAbsZ": 65.5,
+      "sourceMainLeavesPreparedStaticOpen": true,
+      "nativeAccepted": false,
+      "sourceSat": {
+        "clear": true,
+        "remainingIntersections": [],
+        "method": "Exact current source-triangle/AABB envelope through both prepared-open thresholds; conservative square caps."
+      }
+    },
+    {
+      "id": "sd-plaza-bonita/vestibule/negative-z-west",
+      "sourceSideAlias": "North",
+      "sourceLocalCenterX": -4,
+      "sourceLocalOuterZ": -63.91,
+      "sourceLocalInnerZ": -59.91,
+      "proposedClearApproachWidthMetres": 2.4,
+      "plazaWidthMetres": 3,
+      "taperMustCompleteBeforeLocalAbsZ": 65.5,
+      "sourceMainLeavesPreparedStaticOpen": true,
+      "nativeAccepted": false,
+      "sourceSat": {
+        "clear": true,
+        "remainingIntersections": [],
+        "method": "Exact current source-triangle/AABB envelope through both prepared-open thresholds; conservative square caps."
+      }
+    }
+  ],
+  "retainedThresholdExceptions": [
+    {
+      "unit": "GE12",
+      "routeId": "sd-plaza-bonita/route/GE12-threshold",
+      "testedApproachWidthMetres": 1.4,
+      "sourceFrontageGapWidthMetres": 2.4000099999999946,
+      "reason": "Preserved original furnishing/counter just inside the frontage limits a straight conservative approach. The wider frontage observation alone does not establish a clear furnished interior.",
+      "nativeAccepted": false
+    },
+    {
+      "unit": "GW01",
+      "routeId": "sd-plaza-bonita/route/GW01-threshold",
+      "testedApproachWidthMetres": 1.6,
+      "sourceFrontageGapWidthMetres": 2.4029999999999987,
+      "reason": "Preserved original furnishing/counter just inside the frontage limits a straight conservative approach. The wider frontage observation alone does not establish a clear furnished interior.",
+      "nativeAccepted": false
+    },
+    {
+      "unit": "GW13",
+      "routeId": "sd-plaza-bonita/route/GW13-threshold",
+      "testedApproachWidthMetres": 1.4,
+      "sourceFrontageGapWidthMetres": 2.4000099999999946,
+      "reason": "Preserved original furnishing/counter just inside the frontage limits a straight conservative approach. The wider frontage observation alone does not establish a clear furnished interior.",
+      "nativeAccepted": false
+    },
+    {
+      "unit": "UW14",
+      "routeId": "sd-plaza-bonita/route/UW14-threshold",
+      "testedApproachWidthMetres": 0.7,
+      "sourceFrontageGapWidthMetres": 7.1200019999999995,
+      "reason": "Preserved original furnishing/counter just inside the frontage limits a straight conservative approach. The wider frontage observation alone does not establish a clear furnished interior.",
+      "nativeAccepted": false
+    },
+    {
+      "unit": "UW15",
+      "routeId": "sd-plaza-bonita/route/UW15-threshold",
+      "testedApproachWidthMetres": 0.7,
+      "sourceFrontageGapWidthMetres": 7.1200019999999995,
+      "reason": "Preserved original furnishing/counter just inside the frontage limits a straight conservative approach. The wider frontage observation alone does not establish a clear furnished interior.",
+      "nativeAccepted": false
+    }
+  ],
+  "reviewNotes": [
+    "FourG/U galleries are real source-specific polylines; the fountain bypass has closely spaced points to retain its curve. They are not unreviewed x±6 lines.",
+    "Upper cross-bridges arez±20. Upper+52 is void; upper−52 cuts retained food furniture.",
+    "Six planned entries avoid retained columns: GE05z20,GE14z−52,GW14z−52,UE00z60,UW05z20,UW11z−28. Stable unit/door IDs are unchanged.",
+    "Existing lifts are required to become functional. Their four boarding edges intentionally retain explicit closed-door/body gates; clear call approaches do not count as lift gameplay acceptance.",
+    "The conditional frontage volumes are implementation contracts; original assets were not changed and no native collider acceptance is inferred."
+  ],
+  "baselineSha256": "5741da44f8e661a14656f52afac8eca07f6481ee48d0e6988bd444efcfaf3b26",
+  "baselineGeometrySignatureSha256": "9f1c1325abd4d5092127fcb824df85b6f53ffce9c992fb36dd843e5ebe8e5021"
+}

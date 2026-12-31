@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "label": "offline authored-plan geometry check",
+  "planSha256": "2e51e7de62831e955d800256f21d250ce9fb9f095131ca7e965a4155c5428fee",
+  "sourceBinding": {
+    "repository": "Avensky/Avensky",
+    "baseRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "mapId": "binational_practice",
+    "sourceObjectId": "south-bay-plaza-bonita-mall",
+    "assetId": "shopping-mall-galleria",
+    "sourceSha256": "257e486746d10a72880b3a0d4a4609a52279161eb7c18b2bb3f0f25f9c8f7a4b",
+    "nativeRevision": null,
+    "collisionRevision": null,
+    "deployedRevision": null
+  },
+  "nativeAcceptance": false,
+  "stagingAcceptance": false,
+  "passed": true,
+  "failureCount": 0,
+  "failures": [],
+  "checks": {
+    "assertions": 30401
+  },
+  "metrics": {
+    "capacity": {
+      "PK-B1": 78,
+      "PK-G": 78,
+      "PK-U1": 78
+    },
+    "accessibleStalls": 12,
+    "pedestrianRouteCount": 24,
+    "vehicleSweptRouteCount": 16,
+    "vehicleSweptPoses": 1769,
+    "minimumAuthoredTurnRadius": 5,
+    "sweptVehicleEnvelope": {
+      "length": 5.1,
+      "width": 2.2,
+      "wheelbase": 2.853,
+      "rearOverhang": 1.2
+    },
+    "rampMaximumGradePercent": {
+      "PK-RAMP-B1-G": 6.153846,
+      "PK-RAMP-G-U1": 10.576923
+    },
+    "minimumStackedClearHeadroom": 2.6,
+    "minimumQuasistaticBellyGap": 0.02856,
+    "minimumQuasistaticRoofGap": 0.396063,
+    "rampProfilePoses": 3204,
+    "geometrySampling": {
+      "sweptPolygonEdgeStepMaximum": 0.15,
+      "rampStationStep": 0.1,
+      "bodyLongitudinalSamples": 52,
+      "turnArcSamplesPerArc": 91
+    }
+  },
+  "negativeControls": {
+    "column-in-pedestrian-crossing": true,
+    "overlapping-stalls": true,
+    "legacy-four-metre-upper-end": true,
+    "missing-basement-ramp-opening": true
+  }
+}

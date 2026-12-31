@@ -1,0 +1,20 @@
+{
+  "evidenceType": "offline DOM functional checks and native Canvas2D execution",
+  "htmlSha256": "cbc9ea01bade568215e4f21283d37f12c5fc8bdcc4f77267dcecc3e20343bc94",
+  "checks": [
+    "Every 37 scene executes and selects at 1440x1000.",
+    "Wheel zoom preserves the world point under the pointer.",
+    "Drag pans without selecting a room.",
+    "Pinch preserves centroid focus, scales correctly, releases pointers and avoids selection.",
+    "Accessible item selection exposes exact ID and dimensions.",
+    "Repeated input coalesces into one drawing frame; idle has no drawing loop.",
+    "Every 37 scene executes and selects at 390x844.",
+    "Mobile inspector opens/closes through the actual DOM controls.",
+    "Every 37 scene executes and selects at 844x390.",
+    "Every 37 scene executes and selects at 320x568."
+  ],
+  "noNetworkRequests": true,
+  "noBrowserScreenshot": true,
+  "noNativeAcceptance": true,
+  "browserGate": "Local Chromium binary unavailable; Playwright browser download returned HTTP403. CSS layout and physical-device acceptance remain open. Rendered images combine exact Canvas commands with an illustrated HUD."
+}
