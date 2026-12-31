@@ -367,8 +367,13 @@ impl Server {
             digest.to_owned()
         } else {
             let digest = self.legacy_portal_session(profile, expires).await?;
-            if existing.is_some() {
-                return Err(CloseReason::DuplicateTab);
+            if let Some((old, previous, tx)) = existing {
+                // A legacy verifier binds the profile and expiry. Never move
+                // play unless they resolve to the same unique active grant.
+                if !takeover || previous.as_deref() != Some(digest.as_str()) {
+                    return Err(CloseReason::DuplicateTab);
+                }
+                retire = Some((old, tx, CloseReason::DuplicateTab));
             }
             digest
         };
@@ -377,9 +382,13 @@ impl Server {
         if let Some((old, tx, reason)) = retire {
             // Portal writes run outside the game lock. Do not displace the
             // incumbent if the grant changed during the checks above.
-            let live = self.portal_sessions(vec![profile.to_owned()]).await
-                .map_err(|_| CloseReason::Transport)?;
-            session_status(&live, profile, &owned_digest)?;
+            if session.is_some() {
+                let live = self.portal_sessions(vec![profile.to_owned()]).await
+                    .map_err(|_| CloseReason::Transport)?;
+                session_status(&live, profile, &owned_digest)?;
+            } else if self.legacy_portal_session(profile, expires).await? != owned_digest {
+                return Err(CloseReason::SessionEnded);
+            }
             tx.close(reason);
             self.disconnect_locked(&old).await;
         }

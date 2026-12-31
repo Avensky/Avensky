@@ -12,6 +12,7 @@ use tokio_tungstenite::{
 };
 
 const STAGING_ORIGIN: &str = "https://staging.avensky.com";
+pub(super) const RECONNECT_PROTOCOL: &str = "avensky-reconnect-v1";
 pub const PROOF_MAX_AGE_MS: u64 = 5_000;
 
 pub fn staging_now_ms() -> u64 {
@@ -122,9 +123,9 @@ impl StagingGate {
             expires,
             issued,
             session: session.map(str::to_owned),
-            // A reconnect request is intent only. It cannot identify an owner,
-            // and legacy proofs do not establish which session sent it.
-            takeover: session.is_some() && request.uri().query() == Some("takeover=1"),
+            // A subprotocol expresses intent only. Keep the exact /ws/ and
+            // /socket URLs intact when the proxy forwards the authorization check.
+            takeover: header("sec-websocket-protocol") == RECONNECT_PROTOCOL,
         }
     }
 }
@@ -199,12 +200,15 @@ mod tests {
         );
         let mut reconnect = request(&profile, now, &format!("{digest}.{tag}"));
         *reconnect.uri_mut() = "/ws/?takeover=1".parse().unwrap();
-        assert!(matches!(gate.admit(&reconnect), Admission::Player { takeover: true, .. }));
-        *reconnect.uri_mut() = "/ws/?takeover=0".parse().unwrap();
         assert!(matches!(gate.admit(&reconnect), Admission::Player { takeover: false, .. }));
-        let mut legacy = request(&profile, now, &signed(now));
-        *legacy.uri_mut() = "/ws/?takeover=1".parse().unwrap();
-        assert!(matches!(gate.admit(&legacy), Admission::Player { takeover: false, .. }));
+        *reconnect.uri_mut() = "/ws/".parse().unwrap();
+        reconnect.headers_mut().insert("sec-websocket-protocol", RECONNECT_PROTOCOL.parse().unwrap());
+        assert!(matches!(gate.admit(&reconnect), Admission::Player { takeover: true, .. }));
+        reconnect.headers_mut().insert("sec-websocket-protocol", "unknown".parse().unwrap());
+        assert!(matches!(gate.admit(&reconnect), Admission::Player { takeover: false, .. }));
+        let mut invalid = request(&"b".repeat(32), now, &signed(now));
+        invalid.headers_mut().insert("sec-websocket-protocol", RECONNECT_PROTOCOL.parse().unwrap());
+        assert!(matches!(gate.admit(&invalid), Admission::Denied));
         for proof in [
             format!("{}.{tag}", "e".repeat(64)),
             format!("{digest}.{}", signed(now)),

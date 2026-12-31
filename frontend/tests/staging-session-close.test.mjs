@@ -11,7 +11,7 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     static CONNECTING = 0;
     readyState = 0;
     bufferedAmount = 0;
-    constructor(url) { this.url = url; sockets.push(this); }
+    constructor(url, protocols) { this.url = url; this.protocols = protocols; sockets.push(this); }
     open() { this.readyState = 1; this.onopen?.(); }
     close(code = 1000) {
       if (this.readyState === 3) return;
@@ -55,6 +55,7 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     };
     const first = transport.connectRustServer();
     assert.equal(first.url, "wss://staging.avensky.com/ws/");
+    assert.equal(first.protocols, undefined);
     first.close(4002);
     assert.equal(social.getState().entryIssue?.kind, "other-tab");
     assert.equal(ui.getState().screen, "welcome");
@@ -63,7 +64,8 @@ test("terminal staging closes pause retries and leave the winning player's cooki
 
     transport.retryEntryConnection();
     const active = sockets.at(-1);
-    assert.equal(active.url, first.url + "?takeover=1", "only a deliberate retry after 4002 requests the session");
+    assert.equal(active.url, first.url, "the verifier receives the normal WebSocket route");
+    assert.equal(active.protocols, "avensky-reconnect-v1", "only a deliberate retry after 4002 requests the session");
     active.open();
     active.receive({ type: "welcome", player_id: "first", server_id: "stage", social_version: 1, staging_sign_in: true });
     active.receive({ type: "social_state", data: { profile: { id: "one", name: "Player" },
@@ -73,7 +75,8 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     active.close(1006);
     t.mock.timers.tick(3001);
     assert.equal(sockets.length, 3);
-    assert.equal(sockets.at(-1).url, first.url, "transport recovery does not repeat a takeover");
+    assert.equal(sockets.at(-1).url, first.url);
+    assert.equal(sockets.at(-1).protocols, undefined, "transport recovery does not repeat a takeover");
     sockets.at(-1).open();
     sockets.at(-1).receive({ type: "welcome", player_id: "second" });
     verifications.shift()({ status: 401 });
@@ -86,7 +89,8 @@ test("terminal staging closes pause retries and leave the winning player's cooki
     await new Promise(resolve => setImmediate(resolve));
 
     transport.retryEntryConnection();
-    assert.equal(sockets.at(-1).url, first.url, "a replaced credential cannot request the session");
+    assert.equal(sockets.at(-1).url, first.url);
+    assert.equal(sockets.at(-1).protocols, undefined, "a replaced credential cannot request the session");
     sockets.at(-1).close(1006);
     verifications.shift()({ status: 401 });
     await Promise.resolve();

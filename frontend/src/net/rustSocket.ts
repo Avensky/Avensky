@@ -522,7 +522,11 @@ function openRustConnection(takeOver: boolean): WebSocket {
   const decoder = new SnapshotDecoder();
   const url = getRustWsUrl();
   const usesStagingPortal = url === STAGING_PORTAL_SOCKET && window.location.origin === STAGING_PORTAL_ORIGIN;
-  const connection = new WebSocket(usesStagingPortal && takeOver ? url + "?takeover=1" : url);
+  // Keep the staging verifier's route unchanged. Only the explicit handoff
+  // negotiates a subprotocol and requires the game to acknowledge it.
+  const connection = usesStagingPortal && takeOver
+    ? new WebSocket(url, "avensky-reconnect-v1")
+    : new WebSocket(url);
   socket = connection;
   let pendingResult: unknown;
   // Old callbacks cannot clear or close the replacement session.
