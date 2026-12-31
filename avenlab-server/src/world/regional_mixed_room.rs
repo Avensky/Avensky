@@ -1010,6 +1010,7 @@ mod tests {
             crate::weather::pavement::PAVEMENT_TAG,
         ).unwrap();
         crossing::install(&mut catalog, groups).unwrap();
+        street_ground::install(&mut catalog, groups).unwrap();
         room.swap(&mut w, &Keys::new()).unwrap();
         room.ring = MixedRing::new(catalog);
         room.ring.enable_free_drive();

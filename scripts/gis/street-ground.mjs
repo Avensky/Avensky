@@ -133,13 +133,14 @@ function streets(sample) {
 // corner excludes the entire cell on both client and server.
 function dry(u,v) {
   if(u<4486) return v>=14525 && v<=14735;
-  if(u>6636) return v>=15405 && v<=15555 && u<=7076;
+  if(u>6636) return (v>=15405 && v<=15555 && u<=7326)
+    || (v>=14405 && v<=14525 && u<=6746);
   if(v<14525) return (u>=5176 && u<=5426) || (u>=6336 && u<=6636);
   return true;
 }
 const patches=[
   patch(2756,1555,3106,1755,5,()=>true,()=>{}),
-  patch(4236,14195,7076,15575,10,dry,streets),
+  patch(4216,14195,7326,15575,10,dry,streets),
 ];
 
 // Shape the 8.25 m gap opposite the garage. The first open row is

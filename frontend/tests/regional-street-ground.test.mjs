@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { coastHeight } from "../src/world/regionalRelief.ts";
+import { riverDistance } from "../src/world/regionalRivers.ts";
+import streets from "../../avenlab-server/src/world/palmStreets.json" with { type: "json" };
 import plan from "../../avenlab-server/src/world/streetGround.json" with { type: "json" };
 import { streetGroundBlocks } from "../src/world/streetGround.ts";
 import { bindPalmInstallation, streetGroundInstallations } from "../src/world/regionalSurface.ts";
@@ -105,4 +108,32 @@ test("teleports unload the previous ground and stationary updates reuse a single
   window.update(10000, 0);
   assert.equal(disposed, 2);
   assert.equal(live.size, 0);
+});
+
+test("infill stays on dry land and below existing street crowns and both edges", () => {
+  for (const {x,z,step,rows} of plan.patches) {
+    rows.forEach((row,j) => row.forEach((cm,i) => {
+      if (cm === -32768) return;
+      const u=x+i*step, v=z+j*step;
+      assert.ok(cm>0 && coastHeight(u,v)>0 && riverDistance(u,v)>64);
+    }));
+  }
+  const {x,z,step,rows} = plan.patches[1];
+  function dirt(u,v) {
+    const a=(u-x)/step, b=(v-z)/step;
+    const i=Math.floor(a), j=Math.floor(b), t=a-i, q=b-j;
+    const [nw,ne]=rows[j].slice(i,i+2), [sw,se]=rows[j+1].slice(i,i+2);
+    assert.ok(Math.min(nw,ne,sw,se)>0);
+    return (t+q<=1 ? nw*(1-t-q)+ne*t+sw*q : se*(t+q-1)+sw*(1-t)+ne*(1-q))/100;
+  }
+  for (const [roads,east] of [[streets.roads,false],[streets.links,true]]) {
+    for (const road of roads) for (const [s,c,y,w,g] of road.rows) {
+      // The eastern end of Coronado belongs to the Exit 4 installation.
+      if (east && s>=7325) continue;
+      for (const d of [-w,0,w]) {
+        const ground=east ? dirt(s,c+d) : dirt(c+d,s);
+        assert.ok(ground < y-Math.abs(d)*g,road.name);
+      }
+    }
+  }
 });
