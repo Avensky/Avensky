@@ -5,6 +5,15 @@ import { useHubStore } from "../../../game/hub/hubStore";
 import { validEmergencyReading } from "../../../vehicles/emergency/emergencySnapshot";
 import type { EmergencyMode } from "../../../vehicles/emergency/emergencySignals";
 
+function sendEmergencyMode(next:EmergencyMode) {
+  const net=useNetworkStore.getState(), me=net.getMe(), snapshot=net.snapshot;
+  if(!net.connected || net.room_id===null || !snapshot || !me || me.vehicle_id!==AMBULANCE_ID ||
+     !me.emergency || me.health?.defeated || !validEmergencyReading(me,snapshot.tick) ||
+     typeof snapshot.received_at_ms!=="number" || performance.now()-snapshot.received_at_ms>1500 ||
+     (net.playerId && useHubStore.getState().actors[net.playerId]) || socket?.readyState!==WebSocket.OPEN)return;
+  socket.send(JSON.stringify({type:"emergency_mode",world_id:net.room_id,mode:next}));
+}
+
 function EmergencyControls() {
   const mode=useNetworkStore(s=>{
     const me=s.getMe();
@@ -14,17 +23,9 @@ function EmergencyControls() {
   const player=useNetworkStore(s=>s.playerId);
   const walking=useHubStore(s=>Boolean(player && s.actors[player]));
   if(mode===null || walking)return null;
-  function change(next:EmergencyMode) {
-    const net=useNetworkStore.getState(), me=net.getMe(), snapshot=net.snapshot;
-    if(!net.connected || net.room_id===null || !snapshot || !me || me.vehicle_id!==AMBULANCE_ID ||
-       !me.emergency || me.health?.defeated || !validEmergencyReading(me,snapshot.tick) ||
-       typeof snapshot.received_at_ms!=="number" || performance.now()-snapshot.received_at_ms>1500 ||
-       (net.playerId && useHubStore.getState().actors[net.playerId]) || socket?.readyState!==WebSocket.OPEN)return;
-    socket.send(JSON.stringify({type:"emergency_mode",world_id:net.room_id,mode:next}));
-  }
   return <div className="cockpit-segments" role="group" aria-label="Emergency signals">
     {(["off","lights","wail","yelp"] as const).map(value=><button key={value} aria-label={"Emergency "+value}
-      aria-pressed={mode===value} onClick={()=>change(value)}>{value.toUpperCase()}</button>)}
+      aria-pressed={mode===value} onClick={()=>sendEmergencyMode(value)}>{value.toUpperCase()}</button>)}
   </div>;
 }
 import { toggleTurnSignal } from "../stalks/commands";
