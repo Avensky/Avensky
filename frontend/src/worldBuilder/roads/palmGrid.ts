@@ -13,6 +13,7 @@ type Segment={
   approach?:typeof coronadoExit;
   stopLines?:Record<"westbound"|"eastbound"|"northbound"|"southbound",number>;
   bikes?:boolean;
+  palmAccess?:"right-in-out";
   source:"photo"|"mapped"|"estimate"|"inherited"|"verified"|"selected";
 };
 const pair=(n:number,center=false):Counts=>({forward:n,backward:n,center});
@@ -50,6 +51,30 @@ function survey() {
       add(key(name)+"-partial",street,"Donax",name==="16th"?"Elm":"Elder",
         slice(guide,donax,guide.at(-1)!),"local",false,null,group,"estimate");
     }
+  }
+  // Keep north connections distinct from the southern segment groups:
+  // adjusting a count south of Palm cannot grant an extra turning lane.
+  add("saturn-boundary-plaza","Saturn Blvd","Boundary","Southland Plaza",trace.saturnNorth.slice(0,8),
+    "connector",true,pair(1),"saturn-north","estimate");
+  const locals=[
+    ["13th St","North end","Palm",trace.street13North],
+    ["Florence St","North end","Palm",trace.florenceNorth],
+    ["Cypress Ave","Florence","13th",trace.cypress.slice(2)],
+    ["Calla Ave","Florence","13th",trace.calla.slice(2)],
+    ["Carol St","Thermal","Saturn",trace.carol],
+    ["Doris St","Alice","Saturn",trace.doris],
+    ["15th St","North end","Palm",trace.street15North],
+    ["16th St","North end","Palm",trace.street16North],
+    ["Thermal Ave","Canal","Palm",trace.thermalNorth],
+    ["Alice St","Doris","Palm",trace.alice],
+    ["Betty St","Doris","Palm",trace.betty],
+    ["Claire St","Doris","Palm",trace.claire],
+  ] as const;
+  for(const [street,from,to,points] of locals) {
+    const id=key(street)+"-north";
+    add(id,street,from,to,points,"local",true,pair(1),id,"estimate");
+    if(to==="Palm" && points!==trace.street13North && points!==trace.florenceNorth)
+      list.at(-1)!.palmAccess="right-in-out";
   }
   const east=trace.palmEast.slice().reverse();
   const palmExit=east.find(p=>p[0]===6926.09)!;

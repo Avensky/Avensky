@@ -53,6 +53,13 @@ CHAINS = {
     # The north part of Thermal reaches Palm farther east. Leave the median intact.
     "thermal": [195355228, 195355230, 195355270, 195355272, 195355274, 195355276, 195355278],
     "street18": [195357669, 195357678, 195357698, 649321061, 649321062, 649321174],
+    "doris": [195357673, 195357679, 195357681],
+    "thermalNorth": [195357641, 195357645, 195357646, 195357647, 195357644, 195357664, 195357666, 636005223],
+    "street13North": [653180528, 195355142, 652229575, 652229576],
+    "florenceNorth": [195355134, 195688389, 636005276],
+    "carol": [195357648, 195357659],
+    "cypress": [612871625, 655815534],
+    "calla": [612871633, 195355147],
     # Partial. Straight 16th ends at Elm. Do not bridge the jog to the south.
     "street16": [636005247, 195355218, 195355219, 195355249, 195355251],
     "street13": [636005274, 195355150, 195355166, 195355167, 195355175, 195355177],
@@ -90,7 +97,10 @@ RAMPS = {
 
 
 def extract(archive):
-    keys = {key for chain in (*CHAINS.values(), *RAMPS.values()) for key in chain}
+    # Single-edge north arms are oriented from their northern end to Palm.
+    arms = {"alice": 636005220, "betty": 636005217, "claire": 636005214,
+            "street15North": 636005258, "street16North": 636005246}
+    keys = set(arms.values()) | {key for chain in (*CHAINS.values(), *RAMPS.values()) for key in chain}
     records = {key: (name, pts) for key, name, _, pts in source["streets"](archive, True) if key in keys}
     if keys - records.keys():
         raise ValueError("Missing San Diego grid edges. Use the 2025 EDGES archive.")
@@ -121,6 +131,25 @@ def extract(archive):
         south = crossing & (nodes("imperialBeachWest") | nodes("coronadoWest"))
         if bool(south) == (street in ("street16", "florencePartial")):
             raise ValueError(f"Review the southern end of {street}")
+
+    for name, key in arms.items():
+        line = records[key][1]
+        if tuple(line[0]) in nodes("palmWest"):
+            line = line[::-1]
+        if tuple(line[-1]) not in nodes("palmWest"):
+            raise ValueError(f"Missing Palm connection on {name}")
+        if name in ("alice", "betty", "claire") and tuple(line[0]) not in nodes("doris"):
+            raise ValueError(f"Missing Doris connection on {name}")
+        parts[name] = [source["projected"](p) for p in line]
+
+    for street in ("thermalNorth", "street13North", "florenceNorth"):
+        if not nodes(street) & nodes("palmWest"):
+            raise ValueError(f"Missing westbound Palm connection on {street}")
+    for link, west, east in (("carol", "thermalNorth", "saturnNorth"),
+                             ("cypress", "florenceNorth", "street13North"),
+                             ("calla", "florenceNorth", "street13North")):
+        if not all(nodes(link) & nodes(end) for end in (west, east)):
+            raise ValueError(f"Missing endpoint of {link}")
 
     trace(records, CHAINS["palmWest"] + CHAINS["strandCurve"])
     trace(records, CHAINS["saturnNorth"] + CHAINS["saturn"])

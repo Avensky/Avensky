@@ -7,6 +7,7 @@ import trace from "./palmGridTrace.json" with {type:"json"};
 import { coastHeight } from "../../world/regionalRelief.ts";
 import { centerFactor, coronadoCenter, turnsAt, type CenterLane, type TurnSite } from "./centerTurnLane.ts";
 import { ease } from "./exitApproach.ts";
+import { northExits, northLanding } from "./lotExit.ts";
 import { gridCrossings } from "./palmGridLinks.ts";
 
 type Row = number[]; // station, transverse center, crown height, half-width, fall
@@ -99,12 +100,16 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
   const plaza=[6514,14466,1.97,10.5,6.4];
   // Saturn carries a center turning lane south of Palm. The divided
   // boulevard north of Palm loses a lane and then narrows past the plaza.
+  const carol=[6443,14388,1.88,5,4.5], westSaturn=[6515,14406,1.93,8.3,4.5];
+  const dorisSaturn=[6511,14519,1.87,10.5,4];
+  const opening=(j:Row,side:number)=>[j[1],j[4],+(side<0),+(side>0),0];
   const north=street(roads,"Saturn",4,[
+    point(trace.saturnNorth[0][1],6517,1.61,5.3),point(14262,6517,1.61,5.3),
     point(14299,6516,1.63,5.35),point(14343,6516,1.75,5.55),
-    point(14392,6515,1.88,7.6),point(14434,6514,1.96,9.65),
-    end(plaza,-1),end(plaza,1),point(14519,6511,1.87,10.5),
+    point(14392,6515,1.88,7.6),end(westSaturn,-1),end(westSaturn,1),point(14434,6514,1.96,9.65),
+    end(plaza,-1),end(plaza,1),end(dorisSaturn,-1),end(dorisSaturn,1),
     point(14568,6506,1.53,10.1),lip("Saturn",-1),
-  ],[[plaza[1],plaza[4],0,1,1]]);
+  ],[opening(westSaturn,-1),[plaza[1],plaza[4],0,1,1],opening(dorisSaturn,-1)]);
   const saturn=street(roads,"Saturn",3,[
     lip("Saturn"),point(14736,6507,1.71,8),point(14792,6524,2.94,8.2),
     end(donax[5],-1),end(donax[5],1),point(14940,6550,4.9,8.2),
@@ -114,11 +119,16 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
   street(links,"Southland Plaza",2,[
     point(plaza[0]+plaza[3],plaza[1],plaza[2],plaza[4],0),
     point(6570,14466,2.16,6),point(6629,14467,2.33,5.7),
+    // Estimated, level 20 m return at the back of the plaza.
+    point(6650,14467,2.38,5.7),point(6670,14467,2.41,10,0),point(6690,14467,2.41,10,0),
   ]);
   const thermal=street(roads,"Thermal",2,[lip("Thermal"),point(14769,6166,4.36,6),end(donax[4],-1)]);
   street(roads,"16th",2,[lip("16th"),point(14765,5934,4.91,6),end(donax[3],-1)]);
-  street(roads,"13th",2,[point(14274,5353,2.71,5.3),point(14345,5353,3.12,5.6),
-    point(14484,5356,4.87,6),point(14563,5358,5.83,6),lip("13th",-1)]);
+  const cypress13=[5356,14301,3.01,5.5,4.5],calla13=[5358,14477,4.87,6,4.5];
+  street(roads,"13th",2,[point(trace.street13North[0][1],5356,2.65,5.3),
+    end(cypress13,-1),end(cypress13,1),point(14345,5356,3.12,5.6),
+    end(calla13,-1),end(calla13,1),point(14563,5358,5.83,6),lip("13th",-1)],
+    [opening(cypress13,-1),opening(calla13,-1)]);
   street(roads,"13th",2,[lip("13th"),point(14757,5357,5.84,6),end(donax[2],-1)]);
   street(roads,"11th",2,[lip("11th"),point(14749,4895,5.17,6),end(donax[1],-1)]);
   for(const [name,i,k] of [["Thermal",4,3],["13th",2,2],["11th",1,1]] as const) {
@@ -231,6 +241,43 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
     return side;
   }
   const [greenBay,nestor]=band.sites.map(access);
+  // Keep each surveyed north street on the north carriageway. Preserve
+  // their topology even where the fitted Saturn junction shortens Doris.
+  // Centerline offsets, grades, turn rights and widths are gameplay fits.
+  const cypressF=[5245,14299,3.26,5,4.5],callaF=[5243,14478,5.86,5,4.5];
+  street(roads,"Florence",2,[point(trace.florenceNorth[0][1],5247,2.92,5),
+    end(cypressF,-1),end(cypressF,1),end(callaF,-1),end(callaF,1),lip("Florence",-1)],
+    [opening(cypressF,1),opening(callaF,1)]);
+  for(const [name,a,b] of [["Cypress",cypressF,cypress13],["Calla",callaF,calla13],
+      ["Carol",carol,westSaturn]] as const) {
+    street(links,name,2,[pad(a)[1],pad(b)[0]]);
+  }
+  const doris:Row[]=[];
+  for(const exit of northExits) {
+    const landing=northLanding(west.sections,exit);
+    const [z,x,y,w]=landing;
+    const approach=point(z-13,x,y,w,0);
+    if(exit.name==="Thermal") {
+      const axis=trace.thermalNorth.map(([x,z])=>[z,x]);
+      const section=(s:number,h:number)=>point(s,samplePalm(axis,s)[1]-1.21,h,w);
+      street(roads,exit.name,2,[section(axis[0][0],1.73),section(14352,1.83),
+        end(carol,-1),end(carol,1),section(14428,1.91),section(14470,1.98),
+        section(14506,2.04),section(14547,2.04),approach,landing],[opening(carol,1)]);
+    } else if(exit.name==="15th" || exit.name==="16th") {
+      const traceLine=exit.name==="15th"?trace.street15North:trace.street16North;
+      street(roads,exit.name,2,[point(traceLine[0][1],x,y-.04,w),approach,landing]);
+    } else {
+      const top=[x,14518,2.1-(x-6420)*.003,w,4];
+      doris.push(top);
+      street(roads,exit.name,2,[end(top,1),approach,landing]);
+    }
+  }
+  street(links,"Doris",2,[...doris.flatMap(pad),pad(dorisSaturn)[0]],
+    doris.map(([x,,,w])=>[x,w,0,1,0]));
+
+  // The terminal avenue supplies the Exit 4 ramp lip.
+  links.push(...links.splice(links.indexOf(boulevard),1));
+
   // Begin on the inside westbound lane, cross the broken yellow at
   // the pocket entrance and finish in the southbound receiving lane.
   function leftTurn(site:TurnSite,side:Street) {

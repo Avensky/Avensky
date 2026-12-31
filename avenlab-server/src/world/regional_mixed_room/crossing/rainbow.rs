@@ -278,7 +278,10 @@ fn regional_palm_walks_page_across_the_seam_without_granting_road_access() {
         }
     }
     // Both sides of each new Coronado junction must tie into the walk.
-    assert_eq!(access.walks.side.corners.len(), 68 + 4 + 4);
+    // Carol, Calla and Cypress add four corners each. The turn at
+    // Alice and three T junctions on Doris add another seven.
+    assert_eq!(access.walks.side.corners.len(), 68 + 4 + 4 + 12 + 7);
+    assert_eq!(access.walks.lots.len(), 1 + 6);
     for center in [6972.97, 7253.54] {
         let corners = access.walks.side.corners.iter().filter(|corner| {
             let [x, _, z] = corner.origin;

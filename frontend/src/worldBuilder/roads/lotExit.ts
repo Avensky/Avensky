@@ -1,11 +1,32 @@
+import { samplePalm } from "../../world/palmAvenue.ts";
+import { streetStandards } from "./streetSection.ts";
+
 // X is the longitudinal street station. Side -1 is the north curb.
 // A drive crosses the whole walk at street grade, then narrows through
 // two quarter circles into the lot. Keep the pedestrian strip continuous.
 export type LotExit={x:number; side:-1|1; width:number; radius:number; depth:number; blend:number};
 export const lotExitStandards={width:6.5,radius:2.5,depth:8,blend:3.5} as const;
+// Staggered north approaches meet only westbound Palm. They get a
+// lowered bike crossing, not a through opening in the divided road.
+// Keep the surveyed order but fit the last three mouths to the shorter
+// installed gap between 18th and Saturn. These widths are estimates.
+function northExit(name:string,x:number,width=8,radius=3) {
+  return {name,x,side:-1 as const,width,radius,depth:10,blend:3.5};
+}
+export const thermalNorth=northExit("Thermal",6392,10,5);
+export const northExits=[
+  northExit("15th",5765),northExit("16th",5937),thermalNorth,
+  northExit("Alice",6420),northExit("Betty",6447),northExit("Claire",6474),
+];
+export function northLanding(sections:number[][],exit:LotExit) {
+  const {x,depth,width}=exit;
+  const [,h,c,n,,,,fall]=samplePalm(sections,x);
+  return [round(n-streetStandards.walk-depth),x,round(h-(c-n)*fall),width/2,0];
+}
 export const palmExits:LotExit[]=[
   // Estimated from the June 2026 westbound view at 1350 Palm.
   {x:5419,side:-1,...lotExitStandards},
+  ...northExits,
 ];
 export function reserveExit(exit:LotExit):[number,number] {
   const reach=exit.width/2+exit.radius+exit.blend;
@@ -13,7 +34,7 @@ export function reserveExit(exit:LotExit):[number,number] {
 }
 const round=(n:number)=>Math.round(n*10000)/10000;
 
-export function fitLotExit(run:number[][],exit:LotExit,rise:number) {
+export function fitLotExit(run:number[][],exit:LotExit,rise:number,landing?:number[]) {
   const {x,side,width,radius,depth,blend}=exit;
   const half=width/2, mouth=half+radius,[start,end]=reserveExit(exit);
   if(!Number.isFinite(start+end+rise+depth) || !(width>0 && radius>0 && depth>radius &&
@@ -39,7 +60,10 @@ export function fitLotExit(run:number[][],exit:LotExit,rise:number) {
   // Compare in the same 0.1 mm precision as the fitted walk. A fractional
   // station on a rounding boundary must keep both ends of the mouth.
   const inside=walk.filter(r=>r[0]>=round(x-mouth) && r[0]<=round(x+mouth));
-  const point=(r:number[],d:number)=>[r[0],r[1],round(r[side<0?2:3]+side*d)];
+  // A public side street flattens at its first cross section. Carry that
+  // edge verbatim to the back of the apron, leaving Palm's crown intact.
+  const point=(r:number[],d:number)=>d===depth && landing ?
+    [r[0],landing[2],landing[0]] : [r[0],r[1],round(r[side<0?2:3]+side*d)];
   const arc=(r:number[])=>{
     if(r[0]>=round(x-half) && r[0]<=round(x+half))return radius;
     const k=Math.min(radius,Math.max(0,mouth-Math.abs(r[0]-x)));

@@ -174,7 +174,7 @@ keeps 64 m of overlap on departure. Fixtures use the existing shared models and 
 The CPU view can still draw plant geometry. The server independently pages 10 m collision
 tiles. Leaving the camera window never removes another driver's contact surface.
 
-For the trail-enabled plan, 774 samples visit a maximum of 24 of 32 blocks at once, with
+Before adding the north side of Palm, 774 samples visit a maximum of 24 of 32 blocks at once, with
 up to 14 detailed. The whole grid uses 13,112,928 bytes of position and normal arrays.
 The largest settled sample uses 3,044,880 bytes. While swapping owners, old and new arrays
 can overlap, reaching 3,820,680 bytes here. A stationary focus makes no new builds. Leaving
@@ -333,8 +333,7 @@ a second left, the straight return and a right to Palm East. Westbound
 Palm also has a right turn to the return. These movements, the two
 bridge types and the gravel and planting layout follow the owner's
 reference views. The curvature, crossfalls, lane transition distances,
-pier spacing, hill and shoulder grades are game estimates. Signals show
-one fixed phase. The Main Street ramp ends at a temporary
+pier spacing, hill and shoulder grades are game estimates. The ramp signals cycle with Palm Avenue. The Main Street ramp ends at a temporary
 marker before the street intersection. The four through lanes continue.
 
 On staging, use the development map in a stopped solo BRZ. Points 5
@@ -485,7 +484,7 @@ and [pedestrian plan](https://www.sandiego.gov/sites/default/files/2024-03/dsd_a
 inform the street order and openings. The local 12.4 m level, signal positions,
 approach lengths, turn pockets, platform and track spacing are gameplay fits.
 Side streets are short approaches. Both platforms have walking support. Gate
-arms are raised, signal faces have a fixed phase and structures are visual.
+arms are raised, street signals cycle and structures are visual.
 Palm has no active train service, signal preemption or player boarding yet.
 The existing shared trolley short turn is in Barrio Logan.
 
@@ -560,15 +559,17 @@ Drive Palm from the I-5 crossing to the fork for the beach and Silver
 Strand. Turn north on Saturn for the Southland Plaza entrance, or south
 for Donax and Coronado. Donax runs west to 9th with connections to Palm
 at Thermal, 16th, 13th and 11th. Thermal, 13th and 11th continue south
-to the Imperial Beach Boulevard and Coronado Avenue corridor. The north
-ends of Saturn and 13th and the plaza driveway are partial extensions.
+to the Imperial Beach Boulevard and Coronado Avenue corridor. North of Palm, Saturn reaches the Boundary Avenue alignment and 13th reaches
+the northern end of its survey. The plaza driveway ends in a level 20 m turnaround.
+The terminal street names locate the ends of this build. Cross traffic on Boundary
+and Canal is outside this update.
 
 Use the [city corridor map](https://www.sandiego.gov/sites/default/files/legacy/planning/community/profiles/otaymesanestor/palmavesd/pdf/palm_ave_corridor_map_11x17.pdf)
 and [technical report](https://www.sandiego.gov/sites/default/files/final_palm_avenue_technical_report.pdf)
 for the Saturn street layout. Elevations are gameplay estimates tied to
 the fitted Palm profile, 9th Street pavement and broad South Bay relief.
 Street widths, grades and lengths between anchors remain adjustable.
-Signals display a fixed phase. Poles, chevrons and guardrails are visual.
+Signals cycle in Free Drive. Poles, chevrons and guardrails are visual.
 
 Stop the BRZ in the normal solo staging room. Open **M → Test travel**.
 Point 9 faces Donax from Saturn. Point 10 faces the two-lane flyover next
@@ -621,7 +622,42 @@ opening in the existing road schedule. Keep the curb edges, lane widths,
 grades and absent approaches from the installed road. The six large
 openings retain their signals. Fourteen smaller side approaches stop at
 Palm. Donax and 11th uses the two-lane all-way plan as a gameplay estimate.
-The heads show fixed aspects. Signs do not enforce vehicle behaviour.
+The six additional north approaches have separate stop controls.
+Signs and signals are visual. The game does not issue penalties for red lights.
+
+### Palm Station to 9th
+
+[Review the 22 westbound camera positions](https://staging.avensky.com/?ib-loop-check#palm-signals)
+without opening a player socket. The preview uses the road geometry and a grid
+under the cut, with a separate playback clock. Step between locations, switch to
+Overhead or select 8× speed. Enter the signed world to review installed terrain
+and vehicle contact. Free Drive uses simulation time shared by the room.
+
+The fit preserves 15 surface junctions between station access and 9th,
+plus the I-5 North and South ramp signals. New north arms at 15th, 16th,
+Thermal, Alice, Betty and Claire take right turns only. The two 16th arms
+share one camera. Thermal north is about 221 m east of its southern arm.
+Keep the existing left-turn restrictions. The game estimates these movements,
+widths, tapers and grades. The county traces in `scripts/gis/palm-grid.py` supply
+street order and connectivity. The four links are Carol, Doris, Calla and Cypress.
+
+The 10 signals follow an 80-second game cycle offset for a westbound 35 mph
+progression. Palm gets 46 seconds of green, then 4 amber and 2 all red.
+Cross traffic gets 22 green, 4 amber and 2 all red. Signals display red if
+the room clock is unavailable. Still renders retain a reference phase.
+
+After regenerating the blocks, run `node frontend/build-palm-blocks.mjs --turns`
+to write steering guides for native tests. Then run the normal `--check` and
+`node --test frontend/tests/regional-palm-turns.test.mjs`. The inventory checks
+115 directional movements and both lanes of the westbound Saturn left for
+116 paths in all. Tire checks sample the rendered pavement every half metre
+or less, independently of the compressed native guides.
+
+Run `cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_palm_turns_drive`
+for a fresh stock BRZ on each approach. The test rejects unsupported wheels,
+off-road travel, aborted runs, resets and missed stops. The private westbound
+drive repeats the turns on the verified regional installation. These tests
+exercise the turn geometry independently of the signal clock.
 
 The walk generator fits a 14 ft radius at 45 corners and reduces the
 radius at the west Delaware and northeast Saturn tapers. Its sampled

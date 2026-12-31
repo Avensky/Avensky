@@ -2,12 +2,24 @@ import crossing from "../../../avenlab-server/src/world/palmCrossing.json" with 
 import loop from "../../../avenlab-server/src/world/palmLoop.json" with { type:"json" };
 import walks from "../../../avenlab-server/src/world/palmWalks.json" with { type:"json" };
 import west from "../../../avenlab-server/src/world/palmWest.json" with { type:"json" };
+import { northExits } from "../worldBuilder/roads/lotExit.ts";
 import { palmWalkWidth } from "../worldBuilder/roads/palmWalks.ts";
 import { avenueBrush, samplePalm } from "./palmAvenue.ts";
 import { elevation } from "./palmNorthGarden.ts";
 import { westSection } from "./palmWestSurface.ts";
 
 const concrete=7, joint=20, white=3;
+
+// The two-lane throat belongs to the walk layer between the outer
+// westbound curb and the first side-street panel. Do not report the raised
+// sections or the adjoining parcel driveway as road coverage.
+export function onPalmApproach(x:number,z:number) {
+  const exit=northExits.find(e=>Math.abs(x-e.x)<=e.width/2+e.radius);
+  if(!exit)return false;
+  const curb=westSection(x)[3];
+  if(z>curb || z<curb-palmWalkWidth-exit.depth-1)return false;
+  return z>=curb-palmWalkWidth || walks.lots.some(l=>Number.isFinite(elevation(l.deck,x,z)));
+}
 
 export function palmSidewalk() {
   const g=avenueBrush();
