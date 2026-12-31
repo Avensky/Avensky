@@ -1,3 +1,4 @@
+import { setback } from "../../worldBuilder/props/parkBench";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Raycaster, Vector2, Vector3, type Group, type Object3D } from "three";
@@ -151,6 +152,8 @@ export function HubCamera({ player }: { player: string }) {
     const focus = passenger?.position ?? targetPosition.current.fromArray(transitionFocus ?? actor.feet)
       .addScaledVector(camera.up, transitionFocus ? -.2 : 1.04);
     const heading = passenger?.yaw ?? actor.yaw;
+    if (actor.bench && !passenger && !transitionFocus)
+      focus.add(lookOffset.current.set(-Math.sin(heading) * setback, -.29, -Math.cos(heading) * setback));
     if (world.current !== hub.world || hubPositionJump(lastFeet.current, actor.feet)) {
       setHubCameraYaw(heading);
       obstruction.current!.invalidate();

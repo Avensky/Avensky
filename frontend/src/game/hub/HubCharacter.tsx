@@ -1,4 +1,5 @@
-import { prepareBusHero } from "../../vehicles/bus/busHero";
+import { benchById } from "./hubBenches";
+import { prepareBenchHero, prepareBusHero } from "../../vehicles/bus/busHero";
 import { localBusProgress } from "../../vehicles/bus/busPassengerView";
 import { isCompleteRookDorian } from "../characters/rookDorian";
 import type { BusSpot } from "../../vehicles/bus/busLayout";
@@ -107,6 +108,7 @@ function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicl
       let seatedVehicle: RosterEntity["vehicle_id"];
       const focus = new Vector3(), lookDirection = new Vector3(), carRotation = new Quaternion();
       let paddler: ReturnType<typeof prepareKayakPaddler>;
+      let bench: { id: string; rig: NonNullable<ReturnType<typeof prepareBenchHero>> } | undefined;
       let busRider: ReturnType<typeof prepareBusHero>;
       const originalVisibility = model.root.visible;
       const faceMask = (kayak || aboard) && local ? createDriverViewMask(model.root, model.fittedHair) : undefined;
@@ -158,6 +160,25 @@ function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicl
             transitionPlayback.stop(); transitionPlayback = undefined; setHubTransitionFocus(actorId);
           }
           if (actor || transition) { switchGrip = 0; seated?.stop(); seated = undefined; }
+          const slot = actor?.bench && benchById(actor.bench);
+          if (bench && (!actor || transition || actor.dead || actor.taxi || actor.climbing || actor.swimming ||
+              !actor.grounded || Math.abs(actor.speed) > .4 || (slot && slot.id !== bench.id))) {
+            bench.rig.stop(); bench = undefined;
+          }
+          if (slot && !transition && !bench && model.root.parent) {
+            motion?.reset();
+            const pose = prepareBenchHero(model.root, slot.height);
+            if (pose) bench = { id: slot.id, rig: pose };
+          }
+          if (bench) {
+            const still = usePreferencesStore.getState().reducedMotion || systemMotion?.matches;
+            if (bench.rig.update(!!slot, delta, still) < 1 || slot) {
+              model.root.visible = true;
+              model.detachedCorset?.updateShoulders?.();
+              return;
+            }
+            bench.rig.stop(); bench = undefined;
+          }
           if (transition && rig && actor && !transitionPlayback)
             transitionPlayback = createHubVehiclePerformance(model.root, rig, transition, actor, walking());
           model.root.visible = Boolean(actor) && (!transition || Boolean(transitionPlayback));
@@ -220,13 +241,14 @@ function ReadyHero({ pullUp, preview, canPrepare, actorId, readActor, readVehicl
         dispose() {
           blink.clear();
           faceMask?.restore();
+          bench?.rig.stop();
           busRider?.stop();
           paddler?.stop();
           if (kayak || aboard) model.root.visible = originalVisibility;
           seated?.stop(); transitionPlayback?.stop(); setHubTransitionFocus(actorId); motion?.dispose();
         },
       };
-  }, [model, actorId, local, kayak, aboard, pullUp]);
+  }, [model, actorId, local, kayak, aboard, pullUp, systemMotion]);
   const resources = useCommittedResource(create);
   const preparing = useHubTransitionStore(s => s.preparing?.actorId === actorId);
   useLayoutEffect(() => {

@@ -1,17 +1,40 @@
+import { setback } from "../../worldBuilder/props/parkBench";
 import { Quaternion, Vector3, type Object3D } from "three";
 import { aimDriverJoint, aimLimb, driverArm, driverHand } from "../../game/characters/garageEmotes";
 import { cockpitWardrobe } from "../../game/characters/cockpitWardrobe";
 import { busDriverSpot, busSpot, standingSpots, type BusSpot } from "./busLayout";
-import { advanceBusMotion, busStride } from "./busMotion";
+import { advanceBusMotion, benchStride, busStride } from "./busMotion";
 
 function passengerIndex(spot: BusSpot) {
   return standingSpots.findIndex((_, i) => busSpot(i, spot.standing) === spot);
 }
 
+// A fixed bench uses the rider solver with an unobstructed path forward.
+// The parent stays at the replicated standing point for the entire motion.
+export function prepareBenchHero(root: Object3D, height: number) {
+  const cushion: BusSpot = { standing: false, floor: 0, position: [0,height,-setback],
+    left: [.115,.195,.265], right: [-.115,.195,.265], eye: [0,height+.79,-setback+.095] };
+  const standing: BusSpot = { ...cushion, standing: true, position: [0,0,0], eye: [0,1.58,.095] };
+  const rig = prepareRider(root, standing, cushion);
+  if (!rig) return;
+  let progress = 1;
+  return {
+    update(sitting: boolean, delta: number, reducedMotion = false) {
+      progress = advanceBusMotion(progress, !sitting, delta * 1.5, reducedMotion);
+      return rig.update(standing, delta, reducedMotion, progress);
+    },
+    stop: rig.stop,
+  };
+}
+
+export function prepareBusHero(root: Object3D, initial: BusSpot) {
+  return prepareRider(root, initial);
+}
+
 /** Keep the same leased skeleton throughout the ride. Its parent is the
  * current network destination, so all intermediate offsets are relative to
  * that spot. The moving hull carries the settled pose without further IK. */
-export function prepareBusHero(root: Object3D, initial: BusSpot) {
+function prepareRider(root: Object3D, initial: BusSpot, bench?: BusSpot) {
   const seat = root.parent, pelvis = root.getObjectByName("pelvis");
   if (!seat || !pelvis) return;
   const original = root.position.clone(), visible = root.visible;
@@ -49,9 +72,9 @@ export function prepareBusHero(root: Object3D, initial: BusSpot) {
     const rotation = seat.getWorldQuaternion(new Quaternion());
     const scale = seat.getWorldScale(new Vector3()).x;
     const driving = spot === busDriverSpot;
-    const cushion = slot < 0 ? spot : busSpot(slot, false);
+    const cushion = bench ?? (slot < 0 ? spot : busSpot(slot, false));
     const standing = slot < 0 ? spot : busSpot(slot, true);
-    const path = slot < 0 ? undefined : busStride(cushion, standing, progress);
+    const path = bench ? benchStride(bench, progress) : slot < 0 ? undefined : busStride(cushion, standing, progress);
     const rise = path?.rise ?? 0, reach = path?.reach ?? 0;
     const offset = new Vector3();
     if (path) offset.set(path.x - spot.position[0],
@@ -99,7 +122,7 @@ export function prepareBusHero(root: Object3D, initial: BusSpot) {
   return {
     update(next: BusSpot, deltaSeconds: number, reducedMotion = false, progressOverride?: number) {
       const index = next === spot ? slot : passengerIndex(next);
-      const phase = index < 0 || index !== slot ? Number(next.standing) :
+      const phase = bench ? progressOverride ?? progress : index < 0 || index !== slot ? Number(next.standing) :
         progressOverride ?? advanceBusMotion(progress, next.standing, deltaSeconds, reducedMotion);
       if (next === spot && phase === progress) return progress;
       spot = next;
