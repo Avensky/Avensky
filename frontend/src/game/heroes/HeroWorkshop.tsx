@@ -276,6 +276,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const storage=trial?storageFor(trial):undefined;
  const hologram=trial?illustrated||storage!=="Garage"||needsProjection(trial.dimensions):selectedEntry?.hero?.vehicle==="hawaii-rescue"||selectedEntry?.hero?.vehicle==="louisiana";
  const fleetPhase=useVehicleBrowsePreview(s=>s.fleetPhase);
+ const previewSpec=useVehicleBrowsePreview(s=>s.fleetVehicle===trial&&s.fleetPhase==="ready"?s.fleetSpec:undefined);
  const inspectionView=useVehicleBrowsePreview(s=>s.inspectionView);
  const passengerStanding=useVehicleBrowsePreview(s=>s.busPassengerStanding);
  const detailFailed=useVehicleBrowsePreview(s=>Boolean(!trial&&s.detailFailure&&s.detailFailure===selectedEntry?.hero?.vehicle));
@@ -861,11 +862,11 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
      {emptyResults?<section className="vehicle-identity" aria-live="polite"><h2>No matching vehicles</h2></section>:selectedEntry&&<section className="vehicle-identity" aria-label="Selected vehicle" aria-live="polite">
       <div>{selectedEntry.type}<span>{ACCESS_LABELS[selectedEntry.access]}</span>
        {hologram&&<span>{illustrated?"Scale study":"Hologram"} · {storage??"Marina"}</span>}
-       {trial&&<span>{(trial.dimensions[2]*3.28084).toFixed(1)} ft long</span>}
+       {trial&&<span>{((previewSpec?.length??trial.dimensions[2])*3.28084).toFixed(1)} ft long</span>}
        {!trial&&isMainVehicle&&<span>✓ Main</span>}
        {!stationEntry&&!trial&&<span>{definition?.role.toUpperCase()}</span>}
       </div>
-      <h2>{selectedEntry.name}</h2>
+      <h2>{previewSpec?.name??selectedEntry.name}</h2>
       {!inspecting&&stock&&<p className="vehicle-quick-stats" aria-label="Stock specifications">
        {Math.round(stock.max_speed*2.236936)} MPH · {Math.round(stock.mass*2.204623).toLocaleString("en-US")} lbs
       </p>}

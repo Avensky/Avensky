@@ -240,6 +240,8 @@ test("the workshop keeps one card per family and selects the exact build", async
       assert.equal(section.querySelector("summary").textContent,"Body kits");
       if (!section.open) await act(async () => section.querySelector("summary").click());
       assert.deepEqual(new Set(options()), new Set(["review-tacoma-trd-pro-2024","review-strand-rescue-08"]));
+      const {settleFleetPreview} = await load("game/preview/vehicleBrowsePreviewStore.ts");
+      const {trophyFit} = await load("vehicles/tacomaBaja.ts");
       const reset = preview.getState().resetView;
       for (const id of [sprint,trophy,single]) {
         assert.equal(build(id),null);
@@ -251,6 +253,13 @@ test("the workshop keeps one card per family and selects the exact build", async
         assert.equal(preview.getState().inspecting,true);
         assert.equal(get("[data-vehicle-favorite]").dataset.vehicleFavorite,single);
         assert.equal(get("[data-open-garage]").dataset.openGarage,id);
+        const model = preview.getState().fleetVehicle;
+        const name = "Toyota Tacoma · Baja No. 27";
+        await act(async()=>settleFleetPreview(model,"ready",id===trophy ?
+          {name,length:trophyFit.dimensions[2]} : undefined));
+        const header = get('[aria-label="Selected vehicle"]');
+        assert.equal(header.querySelector("h2").textContent===name,id===trophy);
+        assert.ok(header.textContent.includes((id===single ? "17.5" : "17.9")+" ft long"));
         assert.equal(get("[data-fleet-launch]"),null);
       }
       await act(async () => root.render(null));
