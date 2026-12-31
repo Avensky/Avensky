@@ -954,8 +954,24 @@ test("duplicate staging tab offers a manual account switch without signing out t
   assert.equal(social.getState().entryIssue?.kind, "other-tab");
   assert.ok(document.activeElement === button("Reconnect"));
   assert.ok(button("Use another account"));
+  assert.equal(document.querySelectorAll(".garage-entry-brand").length, 1);
+  const recovery = document.querySelector(".garage-notices[data-recovery]");
+  assert.equal(recovery.querySelector("h1").textContent, "Play here?");
+  const description = label => document.getElementById(button(label).getAttribute("aria-describedby"))?.textContent;
+  assert.match(description("Reconnect"), /pause the other tab/i);
+  assert.match(description("Use another account"), /private window/i);
+  // Mobile wraps the second choice below the first. Only the visible row changes.
+  button("Reconnect").getBoundingClientRect = () => ({ top: 0, height: 48 });
+  button("Use another account").getBoundingClientRect = () => ({ top: 56, height: 48 });
+  await action("down");
+  assert.ok(document.activeElement === button("Use another account"));
+  await action("up");
+  assert.ok(document.activeElement === button("Reconnect"));
+  assert.equal(sockets.length, 1);
+  assert.equal(requests.length, 0);
   assert.match(document.querySelector('.garage-notices [role="status"]').textContent, /pause the other tab/i);
   await act(async () => button("Reconnect").click());
+  assert.equal(document.querySelector(".garage-notices[data-recovery]"), null);
   assert.equal(sockets.length, 2);
   assert.equal(sockets[0].protocols, undefined);
   assert.equal(sockets[1].url, "wss://staging.avensky.com/ws/");
