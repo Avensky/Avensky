@@ -1,5 +1,9 @@
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { ElectraGlidePresentation } from "./ElectraGlidePresentation";
+import { mountAmbulanceWheel, ambulanceTravelHeight } from "./emergency/ambulanceWheelRig";
+import { mountAmbulanceRoadLamps } from "./emergency/ambulanceRoadLamps";
+import { mountEmergencyLenses } from "./emergency/emergencyLenses";
+import { worldEmergencyFrame } from "./emergency/emergencySnapshot";
 import { cargoView } from "../world/longbedCargo";
 import { bindLampFit } from "./tools/completeRoadLamps";
 import { isTrophyTruck, trophyFit } from "./tacomaBaja";
@@ -126,6 +130,10 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     const authored = isElectraGlide(vehicle.id);
     const electra = authored ? bindElectraGlide(root, vehicle.id) : undefined;
     const rolling = authored ? [] : vehicle.wheels.flatMap(definition => {
+      if (vehicle.id === "stage-silverado-ambulance") {
+        const fitted=mountAmbulanceWheel(root,steering,definition);
+        return fitted?[fitted]:[];
+      }
       // GLTFLoader strips reserved characters from nodes such as wheel.001.
       const mesh = root.getObjectByName(definition.name) ?? root.getObjectByName(PropertyBinding.sanitizeNodeName(definition.name));
       if (!mesh) return [];
@@ -184,7 +192,19 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   useLayoutEffect(() => bindLampFit(entityId, vehicle.id, lamps?.mesh.geometry,
     trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle) / 2 : 0), [entityId, vehicle.id, lamps, trophy]);
   useLayoutEffect(() => () => lamps?.dispose(), [lamps]);
+  const roadLamps=useRef<ReturnType<typeof mountAmbulanceRoadLamps>>(undefined);
+  useLayoutEffect(()=>{
+    const mounted=mountAmbulanceRoadLamps(root,vehicle.id);
+    roadLamps.current=mounted;
+    return ()=>{mounted?.dispose();roadLamps.current=undefined;};
+  },[root,vehicle.id]);
   const patrol=usePatrolBar(root,vehicle.id);
+  const emergency=useRef<ReturnType<typeof mountEmergencyLenses>>(undefined);
+  useLayoutEffect(()=>{
+    const lenses=mountEmergencyLenses(root,vehicle.id);
+    emergency.current=lenses;
+    return ()=>{lenses?.dispose();emergency.current=undefined;};
+  },[root,vehicle.id]);
   const local = useConnectionView(s=>!!s.playerId && s.playerId===entityId);
   const kitLights = useRef(false);
   useTrialPaint(root,local ? vehicle.id : "",kitLights,local ? undefined : {model:vehicle.id,entityId});
@@ -196,11 +216,18 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   useFrame(({ scene: world, clock, camera }, delta) => {
     const pose = cargoView(getInterpolated(entityId));
     if (!body.current) return;
+    if(emergency.current){
+      const net=useMotionView.getState();
+      emergency.current.update(worldEmergencyFrame(net.snapshot,entityId,
+        Boolean(net.connected && pose),performance.now(),steadyPatrolLights()));
+    }
     body.current.visible = Boolean(pose);
     if (!pose) {
+      roadLamps.current?.update(0,0,clock.elapsedTime);
       work?.reset();
       return roadParts?.reset();
     }
+    roadLamps.current?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime);
     lamps?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime);
     kitLights.current = Boolean((pose.vehicle_mask & VehicleFlags.HEADLIGHTS) || ((pose.cluster_mask ?? 0) & 8));
     rally.current?.setLights(kitLights.current);
@@ -273,6 +300,10 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       if (archiveSupra) pivot.position.y = samples[best].y + bodyOrigin;
       else if (workHubs) {
         pivot.position.y = workHubHeight(definition.center[1], samples[best].y, bodyOrigin, vehicle.wheelRadius, vehicle.id);
+      } else if (vehicle.id === "stage-silverado-ambulance" && vehicle.motion === "ground") {
+        // Preserve the fitted hub centers, following only actual native travel.
+        const nominal = pose.collider?.nominal_wheel_center_y ?? vehicle.wheelRadius - bodyOrigin;
+        pivot.position.y=ambulanceTravelHeight(definition.center[1],samples[best].y,nominal);
       } else if (vehicle.id === "review-sierra-2500-hd-double-cab" && vehicle.motion === "ground") {
         // Apply only the change from the parked hub height.
         // Keep the slight offset of each authored tire relative to its axle.

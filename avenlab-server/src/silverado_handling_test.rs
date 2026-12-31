@@ -88,7 +88,9 @@ fn course(loaded: bool, bump_side: Option<f32>) -> (PhysicsWorld, RigidBodyHandl
 
 #[test]
 fn candidate_is_not_registered_and_keeps_nominal_fit() {
-    for id in [ID, "silverado-ambulance", "stage-silverado-ambulance"] {
+    assert!(config_for_vehicle("stage-silverado-ambulance").is_none());
+    assert!(staging_fleet_config("stage-silverado-ambulance").is_some());
+    for id in [ID, "silverado-ambulance"] {
         assert!(config_for_vehicle(id).is_none());
         assert!(staging_fleet_config(id).is_none());
         assert!(staging_test_config(id).is_none());

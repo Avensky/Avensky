@@ -203,6 +203,25 @@ export function fleetMiniature(craft: StagingTestVehicle) {
     part(0x329bea,-.46,2.82,.41,.52,.25,.82);
     part(redLamp,-.46,2.82,-.41,.52,.25,.82);
     wheel(-3,1.79,.87);wheel(3.05,1.79,.87);
+  } else if (is("ambulance")) {
+    // Original, dimensionally fitted directory illustration; no private model
+    // geometry or textures. The authenticated garage uses the actual GLB.
+    part(dark,0,.9,0,9.7,.48,2.72);
+    shell(ice,[[.65,.92,2.85,1.24],[2.7,.92,2.85,1.25],[3.55,.92,1.94,1.25],[4.92,.92,1.91,1.2]]);
+    part(glass,3.08,2.38,0,.12,.75,2.3).rotation.z=.58;
+    part(ice,-2.05,2.19,0,5.48,2.72,2.96);
+    part(redLamp,-2.05,1.63,0,5.5,.24,3.0);
+    part(steel,-4.86,.93,0,.22,.22,2.95);
+    part(steel,4.96,.99,0,.18,.28,2.48);
+    for (const side of [-1,1]) {
+      part(glass,1.93,2.38,side*1.25,1.2,.63,.06);
+      part(glass,-.72,2.62,side*1.5,.95,.46,.06);
+      part(dark,-4.88,2.18,side*.73,.06,1.55,1.32);
+      part(ice,4.94,1.53,side*.86,.08,.26,.5);
+      part(redLamp,-4.85,3.25,side*1.17,.08,.24,.42);
+      part(redLamp,.73,3.37,side*1.02,.12,.23,.6);
+    }
+    wheel(-3.05,1.37,.72);wheel(3.13,1.25,.72);
   } else {
     const bus=is("bus"),van=is("van"), lift=is("forklift"), dig=is("excavator"), long=is("semi"), tip=is("tatra");
     const refuse=is("garbage"), service=lift||dig, tractor=long||is("01");

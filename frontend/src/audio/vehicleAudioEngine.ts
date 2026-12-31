@@ -123,7 +123,7 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
       const runtime=getRuntime();
       if(!runtime||runtime.context.state!=='running'||!settings.enabled||settings.master<=0){releaseGraph();return;}
       const selected=states.filter(s=>s.running||s.rolling>.01||s.slip>.01).slice(0,Math.min(6,settings.maxVoices));
-      if(!selected.length){releaseGraph();return;}
+      if(!selected.length){positionListener(runtime.context.listener,listener,runtime.context.currentTime);releaseGraph();return;}
       const continuing=!graph&&!!recorded;
       const g=init(runtime),now=g.context.currentTime,dt=Math.min(.2,Math.max(.01,delta));
       // The transferred engine is already audible. Do not restart a graph fade

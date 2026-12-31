@@ -114,3 +114,22 @@ test('verified private manifest matches runtime pins and is registered in the re
  assert.deepEqual(manifest,Object.fromEntries(Object.values(SILVERADO_RECORDED_LOOPS).map(s=>[s.path,{sha256:s.sha256,size:s.bytes}])));
  assert.equal(active.filter(p=>p==='frontend/scripts/staging-silverado-emergency-audio.json').length,1);
 });
+
+import {createWorldEmergencyAudio} from '../src/vehicles/emergency/worldEmergencyAudio.ts';
+import {AMBULANCE_ID} from '../src/vehicles/emergency/emergencyLenses.ts';
+test('shared world siren owner caps nearby voices and releases on stale data or context replacement',()=>{
+ const first=fakeGraph(),second=fakeGraph(),world=createWorldEmergencyAudio();
+ const runtime={context:first.ctx,output:first.output};
+ const entities=[['near',2,'wail'],['mid',8,'yelp'],['far',120,'wail'],['lights',1,'lights'],['third',10,'wail']]
+ .map(([id,x,mode])=>({id,position:[x,0,0],vehicle_id:AMBULANCE_ID,emergency:{mode,changed_at_tick:60}}));
+ const snapshot={tick:90,tick_dt_s:1/60,received_at_ms:1000,entities};
+ const run=(r,s,t)=>world.update(r,s,t,[0,0,0],[0,0,1],true,2);
+ run(runtime,snapshot,1000);
+ assert.equal(first.panners.length,2);assert.equal(first.sources.length,2);
+ run(runtime,snapshot,1050);assert.equal(first.sources.length,2);
+ run(runtime,snapshot,2600);assert.ok(first.panners.every(p=>p.disconnected));
+ run(runtime,{...snapshot,received_at_ms:2600},2600);assert.equal(first.panners.length,4);
+ run({context:second.ctx,output:second.output},{...snapshot,received_at_ms:2600},2600);
+ assert.ok(first.panners.every(p=>p.disconnected));assert.equal(second.sources.length,2);
+ world.silence();assert.ok(second.panners.every(p=>p.disconnected));
+});
