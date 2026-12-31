@@ -2,6 +2,7 @@ import { clearGarageValue, readGarageValue } from "../../net/garageCopyContext.t
 import { useFinishVehicle, useGarageCopyKey } from "./useGarageCopyKey";
 import { mountLicensePlate } from "./licensePlate";
 import { usePlayerPlate } from "./usePlayerPlate";
+import { mountPickupPatrol } from "../tools/borderPatrol";
 import { mountPatrolKit } from "../tools/patrolKit";
 import { steadyPatrolLights } from "../tools/usePatrolBar";
 import { usePatrolChoice } from "./usePatrolChoice";
@@ -70,6 +71,7 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
   const {choice,key,street}=useChoice(id,preview);
   const {tone:savedTone}=useWindowTint(id);
   const tone=street?.tone ?? savedTone;
+  const patrol=street?.parts.patrol;
   const registration=usePlayerPlate(remote?.entityId);
   const model=remote?.model ?? id;
   const plate=useRef<ReturnType<typeof mountLicensePlate>>(undefined);
@@ -105,7 +107,8 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
   useLayoutEffect(()=>{
     if (!paintable(id)) return;
     const restore=choice.color ? applyTrialPaint(root,id,choice) : undefined;
-    const active=fitted ? mountPatrolKit(root,id,!!choice.color) : undefined;
+    const active=fitted ? mountPatrolKit(root,id,!!choice.color) :
+      patrol ? mountPickupPatrol(root,id,patrol) : undefined;
     kit.current=active;
     invalidate();
     return ()=>{
@@ -113,9 +116,11 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
       active?.dispose();
       restore?.();
     };
-  },[root,id,choice,invalidate,fitted]);
+  },[root,id,choice,invalidate,fitted,patrol]);
   useFrame(({clock})=>{
     plate.current?.setNight(lights?.current ?? true);
+    // Keep parked pickups idle. Only the turntable or a driven truck needs the beacon animation.
+    if (patrol && (!patrol.lightbar || (!preview && !lights))) return;
     if (kit.current?.update(clock.elapsedTime,lights?.current ?? true,steadyPatrolLights()) && !lights)
       invalidate();
   });
