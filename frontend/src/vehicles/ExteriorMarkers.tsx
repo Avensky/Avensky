@@ -1,3 +1,4 @@
+import {isReverseGear} from "../store/session/vehicleConfigStore";
 import {isRoadPartDetached} from "./damage/roadParts";
 import {useEffect,useMemo,useRef} from 'react';
 import {useFrame} from '@react-three/fiber';
@@ -29,7 +30,8 @@ function ModelLenses({id,cars}:{id:string;cars:RosterEntity[]}) {
       const right=hazard||Boolean(mask&VehicleFlags.BLINKER_RIGHT);
       // Keep closing even when this car has no illuminated faces to draw.
       const angle=car.ae86Lights?.lift(clock.elapsedTime,dt,on,high) ?? 0;
-      if(!on&&!brake&&!left&&!right){
+      const reversing=!!draw.reverse && isReverseGear(car.id,pose);
+      if(!on&&!brake&&!left&&!right&&!reversing){
         car.ae86Lights?.updateFogs(false);
         continue;
       }
@@ -43,12 +45,7 @@ function ModelLenses({id,cars}:{id:string;cars:RosterEntity[]}) {
       const night=high?2:on?1:0;
       const l=left ? lampSignal('left',on,brake,mask,blink) ? 2 : 1 : 0;
       const r=right ? lampSignal('right',on,brake,mask,blink) ? 2 : 1 : 0;
-      const stop=Number(brake);
-      if(draw.state.getX(count)!==night||draw.state.getY(count)!==stop||
-         draw.state.getZ(count)!==l||draw.state.getW(count)!==r||draw.lift.getX(count)!==Math.fround(angle)||
-         (draw.covers && draw.covers.getX(count)!==missing)){
-        draw.state.setXYZW(count,night,stop,l,r);draw.lift.setX(count,angle);draw.covers?.setX(count,missing);stateChanged=true;
-      }
+      if(draw.write(count,night,Number(brake),l,r,angle,missing,reversing))stateChanged=true;
       count++;
     }
     mesh.count=count;

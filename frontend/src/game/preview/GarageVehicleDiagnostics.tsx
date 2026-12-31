@@ -63,7 +63,7 @@ export function GarageVehicleDiagnostics({ vehicle }: { vehicle: string }) {
   const change = (next: Partial<Omit<GarageVehicleTest, "positions">>) => {
     update(vehicle, next);
     const { focusDetail } = useVehicleStudioStore.getState();
-    if (next.brake !== undefined) focusDetail("tail", true);
+    if (next.brake !== undefined || next.reverse !== undefined) focusDetail("tail", true);
     if (next.lights !== undefined || next.lens !== undefined) focusDetail("nose", true);
   };
 
@@ -93,6 +93,8 @@ export function GarageVehicleDiagnostics({ vehicle }: { vehicle: string }) {
       <div className="garage-test-row">
         <button type="button" className="menu-control" aria-pressed={test.brake}
           onClick={() => change({ brake: !test.brake })}>Brake lights</button>
+        {vehicle === "ae86" && <button type="button" className="menu-control" aria-pressed={test.reverse}
+          onClick={() => change({ reverse: !test.reverse })}>Reverse lights</button>}
       </div>
       {lensCount ? <Choices label="Headlight glass" modes={lensStyles} active={test.lens}
         choose={lens => change({ lens })} /> : <p>{lensCount === null ? "Checking headlight glass…" : "No separate headlight covers in this model."}</p>}
