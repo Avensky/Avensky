@@ -8,6 +8,7 @@ import { avenueGrade, avenueLanes, samplePalm } from "../../world/palmAvenue.ts"
 import { elevation } from "../../world/palmNorthGarden.ts";
 import { saturnStop, saturnQueue, saturnSouth } from "./saturnApproach.ts";
 import { palmJunction } from "./approachPlan.ts";
+import { keepsPalmMedian } from "./palmAccess.ts";
 import { palmPocket } from "./palmMedians.ts";
 import { westShift } from "./palmWest.ts";
 import { northExits } from "./lotExit.ts";
@@ -107,6 +108,9 @@ export function palmTurns(step=.5):PalmTurn[] {
   for(const j of sites) {
     const arms=(axis:string)=>j.arms.filter(a=>a.axis===axis).map(a=>a.side);
     for(const main of arms("main")) for(const side of arms("side")) for(const entering of [true,false]) {
+      // Entering and leaving a side arm use opposite Palm directions.
+      // Neither movement can turn left across a continuous divider.
+      if(keepsPalmMedian(j.name) && (main===side)===entering)continue;
       // The Harris stop line excludes the westbound left. No U-turns.
       const westLeft=entering && main>0 && side>0;
       if(westLeft && j.name==="Harris")continue;

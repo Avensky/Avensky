@@ -1,5 +1,6 @@
+import { withReflector } from "./lampReflector.ts";
 import {
-  DataTexture, ShaderChunk, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial,
+  DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial,
   RepeatWrapping, Vector4, type BufferGeometry, type Object3D,
 } from "three";
 import { clearLamp, machineAlloy } from "./fleetFinish.ts";
@@ -233,20 +234,6 @@ for (const wheel of ["wheel004", "wheel005", "wheel006", "wheel007"]) {
   parts.set(wheel + "_1", ["wheel.1", 4671, 12354, "rim"]);
   parts.set(wheel + "_2", ["wheel.2", 1100, 3660, "lug"]);
   parts.set(wheel + "_3", ["wheel.3", 115, 315, "rotor"]);
-}
-
-// Return some incident headlight energy toward the source. Use the spotlight
-// after attenuation, cookie and shadows, without lighting up in the dark.
-function withReflector(fragment: string) {
-  const lights = ShaderChunk.lights_fragment_begin;
-  const spot = lights.indexOf("getSpotLightInfo(");
-  if (spot < 0) return fragment;
-  const block = lights.slice(0, spot) + lights.slice(spot).replace("RE_Direct(", `
-    reflectedLight.directDiffuse += diffuseColor.rgb * directLight.color
-      * max(0.,dot(geometryNormal, directLight.direction))
-      * (1.9 * smoothstep(.955, .998, dot(geometryViewDir, directLight.direction)));
-    RE_Direct(`);
-  return fragment.replace("#include <lights_fragment_begin>", block);
 }
 
 function shade(m: MeshStandardMaterial, role: Finish, c: Circuit, cluster: { value: boolean }) {

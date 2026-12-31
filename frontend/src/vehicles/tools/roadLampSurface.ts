@@ -45,6 +45,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
       ...(profile instanceof BufferGeometry && profile.userData.moldedLenses ? { MOLDED_LENSES:1 } : {}),
       ...(mask ? { PROFILE_RED_MASK:1 } : {}), ...(ae86 ? { AE86_OPTICS:1 } : {}),
       ...(fitted ? { PROJECTOR_OPTICS:1 } : ae86 ? {} : { FITTED_LENSES:1 }),
+      ...(profile === lensProfiles.skyline34 ? { SKYLINE_OPTICS:1 } : {}),
       ...(profile === lensProfiles.supra ? { SUPRA_PLATE:1 } : {}),
       ...(typeof gr === "number" ? { GR_LENS_HEIGHT:gr.toFixed(3) } : {}) },
     transparent:true,depthWrite:false,side:DoubleSide,forceSinglePass:true,
@@ -100,7 +101,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           bool frontCover = code == 3. || ((code == 6. || code == 7.) && p.z > 2.);
           bool rearCover = code == 5. && p.y < .6;
           #endif
-          if ((frontCover && mod(lostCovers, 2.) > .5) || (rearCover && lostCovers > 1.5)) {
+          if ((frontCover && mod(lostCovers, 2.) > .5) || (rearCover && mod(lostCovers, 4.) > 1.5)) {
             gl_Position = vec4(2., 2., 2., 1.);
             return;
           }
@@ -124,6 +125,14 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         if(code==10.) lightColor=vec4(.89,.81,.63,night>.5 ? .49 : 0.);
         #ifdef FITTED_LENSES
           optic = vec4(lensLocal, code, night);
+          #ifdef SKYLINE_OPTICS
+            // Low beams use the outer projectors. The inner pair adds high beam.
+            if (code==1. && abs(p.x)<.54 && night<1.5) lightColor.a=0.;
+            if (code==4.) {
+              vec2 q=vec2(abs(p.x),p.y);
+              optic.xy=q.x>.54 ? (q-vec2(.650,.172))/.096 : (q-vec2(.457,.152))/.073;
+            }
+          #endif
           #ifdef GR_LENS_HEIGHT
             // The factory bake splits the outer end off as a turn signal.
             // Reunite it with the rest of the light guide on all three kits.
@@ -152,6 +161,8 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           }
         #endif
         #ifdef AE86_OPTICS
+          // The fitted Mesa reflector takes over the factory fog circuit.
+          if(code == 3. && lostCovers >= 4.) lightColor.a = 0.;
           pane = code == 4. || code == 6. || code == 7. ? p : vec3(0.);
           // Keep both signals independent when the brakes or tails are on.
           intensity = vec2(tail.a, (p.x > -.029 ? l : r) > 1.5 ? .95 : 0.);
@@ -228,6 +239,22 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           // One role per triangle. Perspective interpolation can land a few
           // ulps off the integer even on an otherwise uniform face.
           float role=floor(optic.z+.5);
+          #ifdef SKYLINE_OPTICS
+            if (role==4.) {
+              // Dim annular running lights, with a broader red area on the brake.
+              // The inner openings have their own amber turn-signal geometry.
+              float radius=length(optic.xy);
+              float blur=clamp(fwidth(radius),.025,.24);
+              float ring=1.-smoothstep(.052,.125+blur,abs(radius-.786));
+              float rim=1.-smoothstep(.92,1.+blur,radius);
+              float brake=step(.8,lit.a);
+              lit.rgb=mix(vec3(.64,.002,.006),vec3(1.,.014,.004),brake);
+              lit.a=rim*mix(.29+.49*ring,.73+.26*ring,brake);
+              gl_FragColor=lit;
+              #include <colorspace_fragment>
+              return;
+            }
+          #endif
           if(role==1.){
             // Light the projector and its ring while preserving the chrome
             // and dividers under the rest of the original clear cover.
@@ -244,6 +271,10 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
             #endif
             lit.rgb=mix(vec3(.94,.86,.70),vec3(.93,.97,1.),max(core,halo));
             lit.a=min(1.,.12+.88*core+.71*halo+.23/(1.+radius*16.));
+            #ifdef SKYLINE_OPTICS
+              // Blend the projector rim into the reflector instead of a hard disc.
+              lit.a*=1.-smoothstep(.036,.050,radius);
+            #endif
             #ifdef MEASURED_COVER
               // These imported covers often span chrome and several bulbs.
               // Confine the BRZ ring to its projector. Resolve the separator

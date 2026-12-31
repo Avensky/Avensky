@@ -89,6 +89,16 @@ test("Palm grid carries Saturn lane suggestions south and protects local field c
     assert.match(panel.textContent,/one lane to two, then three/);
     assert.match(panel.textContent,/straight to Hollister St/);
     assert.equal(input(2).value,"1");
+    await choose(0,"Thermal Ave");
+    assert.match(panel.textContent,/Right turns only to and from eastbound Palm/);
+    await choose(1,"thermal-ave-north");
+    assert.match(panel.textContent,/Right turns only to and from westbound Palm/);
+    await choose(0,"18th St");
+    assert.match(panel.textContent,/Right turns only to and from eastbound Palm/);
+    await choose(0,"Palm Ave");
+    await choose(1,"palm-18th");
+    assert.match(panel.textContent,/raised median runs continuously/);
+    assert.doesNotMatch(panel.textContent,/Shared left-turn lane/);
   } finally {
     if(root) await act(async()=>root.unmount());
     await vite?.close();
