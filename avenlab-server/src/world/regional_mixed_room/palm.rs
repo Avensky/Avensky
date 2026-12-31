@@ -225,6 +225,7 @@ mod tests {
         let mut index = 0usize;
         let mut ticks = 0;
         let mut rest = 0;
+        let mut parked_at = None;
         let mut last_progress = 0;
         let mut distance = 0_f32;
         let mut error = 0_f32;
@@ -275,6 +276,16 @@ mod tests {
             car.throttle = if settle || ending { 0. } else { (0.45*(goal-speed)).clamp(0., 1.) };
             car.brake = if settle || ending { 1. } else { (0.30*(speed-goal)).clamp(0., 1.) };
             car.handbrake = if ending && speed < 0.5 { 1. } else { 0. };
+            // Finish a short turn with the usual automatic Park request
+            // after braking. Drive can creep on the graded approaches.
+            if local && ending && speed < 0.15 && parked_at.is_none() {
+                let park = (2 << 24) | (1 << 6) | (8 << 7);
+                car.cockpit.receive(Some(park), speed, true);
+                parked_at = Some((p.x, p.z));
+            }
+            if let Some((x, z)) = parked_at {
+                if car.cockpit.gear != 8 || (p.x - x).hypot(p.z - z) > 0.20 { break; }
+            }
             car.steer = if ending { 0. } else {
                 (-(2.*car.config.wheelbase()*lateral).atan2((lateral*lateral+forward*forward).max(0.25))
                     / car.config.max_steer_angle).clamp(-1., 1.)
@@ -294,7 +305,11 @@ mod tests {
                     offroad += 1;
                 }
             }
-            if ending && speed < 0.15 { rest += 1; } else { rest = 0; }
+            if ending && speed < 0.15 && (!local || parked_at.is_some()) {
+                rest += 1;
+            } else {
+                rest = 0;
+            }
             if rest >= (2./SIMULATION_DT) as usize { break; }
         }
         let progress = stations[index];
