@@ -1,32 +1,29 @@
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { GameButton } from "../../components/GameButton";
-import { ColorSwatch } from "../../components/menus/ColorSwatch";
 import { SecondaryTabRow } from "../../components/menus/SecondaryTabRow";
 import type { MenuAction } from "../../controls/inputRouting";
 import { useTextKeyboardStore } from "../../store/text/keyboardStore";
-import { CHARACTER_APPEARANCE_OPTIONS as options, characterAppearance, characterLook,
+import { CHARACTER_APPEARANCE_OPTIONS as options, characterAppearance, characterLook, characterMakeupOptions, characterMakeupValue,
   type CharacterAppearance, type CharacterChoice } from "../characters/characterCatalog";
-import { appearanceHairPalette, DEFAULT_HAIR_PALETTE, HAIR_COLOR_THEMES, HAIR_COLOR_ZONES, type HairColorZone, type HairPalette } from "../characters/fittedWardrobe/hairColors";
+import { appearanceHairPalette, DEFAULT_HAIR_PALETTE, HAIR_COLOR_THEMES, HAIR_COLOR_ZONES, isSharedCut, solidHairPalette, type HairColorZone, type HairPalette } from "../characters/fittedWardrobe/hairColors";
 import { BRAIDED_PONYTAIL_THEMES } from "../characters/fittedWardrobe/hairGroom";
 import { CreatorOption } from "./CreatorOption";
+import { BodyFeaturePreview } from "../characters/BodyFeaturePreview";
+import { authoredEye } from "../characters/authoredEyes";
+import { assetAvailable } from "../../assets/runtimeAssets";
 import "./creatorColors.css";
 
-import { creatorColorChannels, colorChannelLabels as labels, type ColorChannel, type ColorStep } from "./creatorColorChannels";
+import { creatorColorChannels, isMakeupChannel, colorChannelLabels as labels, type ColorChannel, type ColorStep } from "./creatorColorChannels";
 
 type Swatch = { id: string; label: string; color?: string };
 const ponytailThemes = { ...BRAIDED_PONYTAIL_THEMES, ...HAIR_COLOR_THEMES };
 const hairColors = [...options.hair_color,
   ...(["Honey Blonde", "Platinum Smoke", "Bright Copper", "Black Cherry", "Midnight Teal", "Icy Blue", "Violet Dusk", "Rose Quartz"] as const)
     .map(label => ({ id: label, label, color: HAIR_COLOR_THEMES[label].base }))];
-const linerStrokes: Record<string, string> = {
-  classic: "M4 18 Q12 9 24 16",
-  "cat-eye": "M4 18 Q12 9 23 15 L29 11 Q26 16 23 17",
-  graphic: "M4 18 Q12 9 23 15 L29 10 M21 18 Q25 18 28 15",
-};
 
 export function CreatorColors({ step, choice, onChoice, busy, onContinue, wardrobeField }: {
   step: ColorStep; choice: CharacterChoice; onChoice: (next: CharacterChoice, change: Partial<CharacterAppearance>) => void; busy: boolean; onContinue?: () => void;
-  wardrobeField?: { channel: ColorChannel; renderSample: (option: Swatch, preset?: HairPalette) => ReactNode };
+  wardrobeField?: { channel: ColorChannel };
 }) {
   const [requested, setChannel] = useState<ColorChannel>("base");
   const id = useId();
@@ -36,18 +33,26 @@ export function CreatorColors({ step, choice, onChoice, busy, onContinue, wardro
   const themes: Record<string, HairPalette> = appearance.hair === "Mia_01" ? ponytailThemes : HAIR_COLOR_THEMES;
   const look = characterLook(choice);
   const natural = characterLook({ id: choice.id, outfit: choice.outfit });
-  const channels = creatorColorChannels(step, appearance.hair);
+  const channels = creatorColorChannels(step, appearance.hair, choice.id);
   const requestedChannel = wardrobeField?.channel ?? requested;
   const channel = channels.includes(requestedChannel) ? requestedChannel : channels[0];
   const palette = appearanceHairPalette(appearance);
   const base = look?.hair ?? DEFAULT_HAIR_PALETTE.base;
   const currentPalette = palette ?? { ...DEFAULT_HAIR_PALETTE, base, roots: base, highlights: base, tips: base };
+  // A fresh single-color choice dyes the whole cut. Once the player sets
+  // different roots, highlights or tips, subsequent base edits respect them.
+  const singleColor = !appearance.hair_palette || HAIR_COLOR_ZONES.every(zone => currentPalette[zone] === currentPalette.base);
+  const dyeZone = (zone: HairColorZone, color: string) => zone === "base" && isSharedCut(appearance.hair) && singleColor
+    ? solidHairPalette(color) : { ...currentPalette, [zone]: color };
   const mix = channel === "highlights" ? "highlightStrength" : channel === "tips" ? "tipBlend" : undefined;
   const mixLabel = channel === "highlights" ? "Highlight strength" : "Tip blend";
   let values: Swatch[], active: string, change: (option: Swatch) => Partial<CharacterAppearance>;
-  if (channel === "brow_color" || channel === "skin" || channel === "eye_color" || channel === "makeup" || channel === "eyeshadow" || channel === "eyeliner") {
-    values = channel === "makeup" ? options.makeup.filter(option => !option.legacy) : options[channel];
-    active = appearance[channel] ?? (channel === "brow_color" || channel === "skin" || channel === "eye_color" ? "original" : "none");
+  if (channel === "brow_color" || channel === "skin" || channel === "eye_color" || isMakeupChannel(channel)) {
+    active = channel === "makeup" ? characterMakeupValue(choice.id, appearance.makeup)
+      : appearance[channel] ?? (channel === "brow_color" || channel === "skin" || channel === "eye_color" ? "original" : "none");
+    // The catalog is identical in both surfaces. A missing staged texture stays
+    // visible with its availability state, rather than silently shrinking it.
+    values = channel === "makeup" ? characterMakeupOptions(choice.id, active) : options[channel];
     change = option => ({ [channel]: option.id });
   } else if (channel === "presets") {
     const themeNames = Object.keys(themes);
@@ -63,14 +68,19 @@ export function CreatorColors({ step, choice, onChoice, busy, onContinue, wardro
     change = option => {
       if (channel === "base" && option.id === "original") return { hair_color: "original", hair_palette: undefined };
       const stock = options.hair_color.some(item => item.id === option.id);
-      if (channel === "base" && stock && !appearance.hair_palette) return { hair_color: option.id };
-      return { hair_color: channel === "base" && stock ? option.id : appearance.hair_color, hair_palette: { ...currentPalette, [channel]: option.color! } };
+      if (channel === "base" && stock) {
+        if (!appearance.hair_palette) return { hair_color: option.id };
+        if (isSharedCut(appearance.hair) && singleColor) return { hair_color: option.id, hair_palette: undefined };
+      }
+      return { hair_color: channel === "base" && stock ? option.id : appearance.hair_color, hair_palette: dyeZone(channel, option.color!) };
     };
   }
   function apply(patch: Partial<CharacterAppearance>) {
     onChoice({ ...choice, appearance: { ...appearance, ...patch } }, patch);
   }
   function pick(option: Swatch) {
+    const texture = channel === "eye_color" && authoredEye(option.id);
+    if (busy || (texture && !assetAvailable(texture.url))) return;
     if (active !== option.id) apply(change(option));
   }
   function focusSwatch() {
@@ -113,28 +123,35 @@ export function CreatorColors({ step, choice, onChoice, busy, onContinue, wardro
     <div id={id + "-colors"} role={!inWardrobe && channels.length > 1 ? "tabpanel" : "group"}
       aria-labelledby={!inWardrobe && channels.length > 1 ? id + channel : undefined} aria-label={inWardrobe || channels.length === 1 ? labels[channel] : undefined}
       className="creator-preview-field" data-color-field={channel}>
-      <div ref={group} key={channel} className={"creator-options creator-color-options " + (channel === "eyeliner" ? "creator-style-options" : "creator-swatches")}
+      <div ref={group} key={channel} className="creator-options creator-color-options creator-appearance-options"
         data-controller-row data-controller-columns="auto" role="group" aria-label={labels[channel] + " options"}>
-        {values.map(option => {
+        {values.map((option, index) => {
           const color = option.id === "original" ? (channel === "eye_color" ? natural?.iris : channel === "skin" ? natural?.skin : channel === "brow_color" ? look?.hair : natural?.hair) : option.color;
           const preset = channel === "presets" ? themes[option.id] : undefined;
-          return <CreatorOption key={option.id} id={option.id} label={option.label} selected={active === option.id}
-            hideTooltip={channel === "eyeliner"} busy={busy} onFocusOption={() => { if (onContinue && !movingToChannel.current) pick(option); }} onPick={() => pick(option)} onConfirm={onContinue}>
-            {wardrobeField ? wardrobeField.renderSample({ ...option, color }, preset) : preset ? <span className="creator-preset-sample" aria-hidden="true" style={{
-              "--roots": preset.roots, "--base": preset.base, "--highlights": preset.highlights, "--tips": preset.tips,
-            } as CSSProperties} /> : channel === "eyeliner" ? (
-              <svg viewBox="0 0 32 24" aria-hidden="true">
-                <path className="creator-eye-outline" d="M2 15 Q13 1 28 14 Q16 23 2 15 Z" />
-                {linerStrokes[option.id] && <path d={linerStrokes[option.id]} />}
-              </svg>
-            ) : color ? <ColorSwatch color={color} /> : <span aria-hidden="true">∅</span>}
-          </CreatorOption>;
+          const texture = channel === "eye_color" && authoredEye(option.id);
+          const unavailable = Boolean(texture && !assetAvailable(texture.url));
+          const eyeGroup = channel === "eye_color" && (index === 0 || (texture && !authoredEye(values[index - 1].id)));
+          return <Fragment key={option.id}>
+            {eyeGroup && <h3 className="creator-appearance-group">{texture ? "Character eye textures" : "Natural colors"}</h3>}
+            <CreatorOption id={option.id} label={option.label} selected={active === option.id}
+              className="creator-appearance-card" hideTooltip busy={busy || unavailable}
+              onFocusOption={() => { if (onContinue && !movingToChannel.current) pick(option); }} onPick={() => pick(option)} onConfirm={onContinue}>
+              <span className="creator-appearance-picture">
+                <BodyFeaturePreview feature={step} channel={channel} characterId={choice.id} option={option.id} tint={color} palette={preset} />
+                {color && <span className="creator-appearance-color" aria-hidden="true" style={{
+                  background: preset ? `linear-gradient(90deg,${preset.roots} 25%,${preset.base} 25% 50%,${preset.highlights} 50% 75%,${preset.tips} 75%)` : color,
+                }} />}
+              </span>
+              <span className="creator-appearance-label">{option.label}</span>
+              {unavailable && <small className="creator-appearance-status">Unavailable</small>}
+            </CreatorOption>
+          </Fragment>;
         })}
         {inWardrobe && HAIR_COLOR_ZONES.includes(channel as HairColorZone) &&
           <label className="creator-option wardrobe-custom-dye chamfered-frame" title="Custom color">
             <span aria-hidden="true">+</span><input type="color" disabled={busy} value={currentPalette[channel as HairColorZone]}
               aria-label={labels[channel] + " custom color"}
-              onChange={event => apply({ hair_palette: { ...currentPalette, [channel]: event.target.value } })} />
+              onChange={event => apply({ hair_palette: dyeZone(channel as HairColorZone, event.target.value) })} />
           </label>}
       </div>
       {mix && <div className="creator-mix" data-controller-row role="group" aria-label={mixLabel}>

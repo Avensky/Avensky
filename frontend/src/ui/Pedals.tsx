@@ -24,10 +24,10 @@ function PedalFace({ kind }: { kind: "reverse" | "brake" | "gas" }) {
 
 /** Pedals merge touch intent with other devices. Contact artwork is local to the
  * actual press; merged aria-pressed state must never leave a border selected. */
-export default function Pedals({ brakeOnly = false }: { brakeOnly?: boolean }) {
+export default function Pedals({ brakeOnly = false, flight = false }: { brakeOnly?: boolean; flight?: boolean }) {
   const contact = useMomentaryFeedback();
   const throttle = useInputStore((s) => s.input.throttle),
-    brake = useInputStore((s) => s.input.brake);
+    brake = useInputStore((s) => s.input.brake), lift = useInputStore((s) => s.input.handbrake);
   const held = useRef({ forward: false, reverse: false, brake: false });
   const press = (action: keyof typeof held.current, value: boolean) => {
     held.current[action] = value;
@@ -36,7 +36,8 @@ export default function Pedals({ brakeOnly = false }: { brakeOnly?: boolean }) {
         ? {}
         : {
             throttle:
-              Number(held.current.forward) - Number(held.current.reverse),
+              Number(held.current.forward) - Number(!flight && held.current.reverse),
+            ...(flight ? { handbrake: Number(held.current.reverse) } : {}),
           }),
       brake: Number(held.current.brake),
     });
@@ -46,40 +47,39 @@ export default function Pedals({ brakeOnly = false }: { brakeOnly?: boolean }) {
       {...contact}
       className="driving-pedals"
       role="group"
-      aria-label="Pedals"
+      aria-label={flight ? "Flight controls" : "Pedals"}
     >
       {!brakeOnly && (
         <HoldButton
           className="driving-pedal driving-reverse"
-          aria-label="Reverse"
-          aria-pressed={throttle < 0}
+          aria-label={flight ? "Lift" : "Reverse"}
+          aria-pressed={flight ? lift > 0 : throttle < 0}
           onHold={(value) => press("reverse", value)}
         >
-          <PedalFace kind="reverse" />
-          <span>R</span>
-          <small>REVERSE</small>
+          {flight ? <span aria-hidden="true">↑</span> : <><PedalFace kind="reverse" /><span>R</span></>}
+          <small>{flight ? "LIFT" : "REVERSE"}</small>
         </HoldButton>
       )}
       <HoldButton
         className="driving-pedal driving-brake"
-        aria-label="Brake"
+        aria-label={flight ? "Descend" : "Brake"}
         aria-pressed={brake > 0}
         onHold={(value) => press("brake", value)}
       >
         <PedalFace kind="brake" />
           <img src="/images/brakePedal.png" alt="" draggable={false} />
-        <small>BRAKE</small>
+        <small>{flight ? "DESCEND" : "BRAKE"}</small>
       </HoldButton>
       {!brakeOnly && (
         <HoldButton
           className="driving-pedal driving-gas"
-          aria-label="Accelerate"
+          aria-label={flight ? "Throttle" : "Accelerate"}
           aria-pressed={throttle > 0}
           onHold={(value) => press("forward", value)}
         >
           <PedalFace kind="gas" />
           <img src="/images/gasPedal.png" alt="" draggable={false} />
-          <small><span className="pedal-classic-name">GAS</span><span className="pedal-modern-name">THROTTLE</span></small>
+          <small>{flight ? "THROTTLE" : <><span className="pedal-classic-name">GAS</span><span className="pedal-modern-name">THROTTLE</span></>}</small>
         </HoldButton>
       )}
     </div>

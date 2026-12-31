@@ -1,0 +1,71 @@
+name: Authorize staging radio previews
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/radio-previews.yml
+      - scripts/assets/radio-preview-recipient.pem
+      - frontend/scripts/staging-radio-previews.json
+permissions: {}
+jobs:
+  publisher-role:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions: {}
+    outputs:
+      arn: ${{ steps.config.outputs.arn }}
+    steps:
+      - name: Read the staging publisher role
+        id: config
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          if [[ -z "$ROLE" ]]; then
+            echo "::error::Set STAGING_ASSET_ROLE_ARN under Settings → Environments → staging → Environment variables."
+            exit 1
+          fi
+          if [[ ! "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$ ]]; then
+            echo "::error::STAGING_ASSET_ROLE_ARN must be an AWS IAM role ARN."
+            exit 1
+          fi
+          printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
+
+  authorize:
+    # A job without an environment receives the main-branch OIDC subject trusted by AWS.
+    needs: publisher-role
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          lfs: false
+          sparse-checkout: |
+            scripts/assets
+            packages/wardrobe-catalog
+            frontend/scripts
+      - name: Check delivery certificate
+        run: openssl x509 -in scripts/assets/radio-preview-recipient.pem -noout -checkend 900
+      - name: Install the S3 client
+        run: python -m pip install --quiet boto3==1.40.76
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.publisher-role.outputs.arn }}
+          role-duration-seconds: 1800
+          role-session-name: avensky-radio-${{ github.run_id }}
+          mask-aws-account-id: true
+      - name: Seal content-only upload grants
+        run: python scripts/assets/radio_preview_delivery.py issue scripts/assets/radio-preview-recipient.pem "$RUNNER_TEMP/ticket.cms"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: radio-preview-ticket
+          path: ${{ runner.temp }}/ticket.cms
+          if-no-files-found: error
+          retention-days: 1

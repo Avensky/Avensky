@@ -4,18 +4,43 @@ import { relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { garageBackdrop, GARAGE_MODEL_PATH } from "./src/theme/garageEntry.ts";
-import { build, defineConfig, loadEnv, type ViteDevServer } from "vite";
+import { garageVoicePacks } from "./scripts/garage-voice-packs.mts";
+import { exactRegionalCatalogs } from "./scripts/exact-regional-catalogs.mts";
+import { build, defineConfig, loadEnv, type UserConfig, type ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 import { discoveredWardrobeCatalogFile, isWardrobeCatalogInput, wardrobeCatalogFile, wardrobeDirectory } from "./scripts/discover-wardrobe-garments.mts";
-import { characterLod, findVillagerModel, hasCharacterModel, hasCompatibleWardrobeRevision, installedPackedVesperPortrait, vesperActorUrls } from "./scripts/character-model-paths.mts";
+import { findVillagerModel, hasCharacterModel, hasCompleteGarmentPanels, hasCompatibleWardrobeRevision, installedPackedVesperPortrait, rookActorUrls, vesperActorUrls } from "./scripts/character-model-paths.mts";
+import { cacheStagingReact } from "./scripts/staging-react-cache.mts";
 import { prepareBuild } from "./scripts/prepare-build.mjs";
+import { prepareRadio } from "./scripts/prepare-radio.mjs";
 import { publicRoot, releaseOutput, stagingRelease, type StagingRelease } from "./scripts/staging-release.mjs";
-import { isStreamedAsset } from "./src/assets/assetPaths.ts";
+import { isStreamedAsset, packAssetPaths } from "./src/assets/assetPaths.ts";
 import { resolveDeploymentEnvironment } from "./src/net/deploymentEnvironment.ts";
 
 const frontend = fileURLToPath(new URL(".", import.meta.url));
+
+// Legacy media has no game/UI consumers. Keep the originals for
+// local/source previews, but leave them out of bounded staging release archives.
+const sourceOnlyPublicMedia = new Set([
+  "/images/space.png",
+  "/images/SEASTRIKE-2043.png",
+  "/images/niwc.jpg",
+  "/images/niwc2.jpg",
+  "/images/niwc3.png",
+  // Current heroes use /images/heroes/*.webp.
+  "/portraits/boats/hawaii-rescue.png",
+  // These old standalone effects have no consumers. Keep the active
+  // car_start.mp3, current driving audio and every station track.
+  "/sounds/accelerate.mp3",
+  "/sounds/boost.mp3",
+  "/sounds/crash.mp3",
+  "/sounds/engine.mp3",
+  "/sounds/honk.mp3",
+  "/sounds/tire-brake.mp3",
+  "/sounds/water.mp3",
+]);
 
 function assetDefines(release: StagingRelease | null) {
   const hasModel = (file: URL) => release
@@ -38,7 +63,9 @@ function assetDefines(release: StagingRelease | null) {
   }]));
 
   const dressingRoomImports: { id: string; url: string; mobileUrl?: string; revisionUrl?: string; retired?: boolean }[] =
-    [wardrobeCatalogFile, discoveredWardrobeCatalogFile, new URL("../packages/wardrobe-catalog/fitted-garments.json", import.meta.url)]
+    [wardrobeCatalogFile, discoveredWardrobeCatalogFile, new URL("../packages/wardrobe-catalog/fitted-garments.json", import.meta.url),
+      new URL("../packages/wardrobe-catalog/rook-original-outfits.json", import.meta.url),
+      new URL("../packages/wardrobe-catalog/swimwear-exports.json", import.meta.url)]
       .flatMap(file => JSON.parse(readFileSync(file, "utf8")));
   const activeImports = dressingRoomImports.filter(item => !item.retired);
   const garmentFile = (url: string) => new URL(`./public${url}`, import.meta.url);
@@ -46,6 +73,12 @@ function assetDefines(release: StagingRelease | null) {
     revisionUrl && (release ? release.wardrobeRevisions.includes(id) && hasModel(garmentFile(revisionUrl))
       : hasCompatibleWardrobeRevision(garmentFile(revisionUrl), garmentFile(url))),
   ).map(({ id }) => id);
+  const rookLayers: { source?: string; url?: string; size?: number; sha256?: string }[] =
+    JSON.parse(readFileSync(new URL("../packages/wardrobe-catalog/rook-layer-pieces.json", import.meta.url), "utf8"));
+  const tuckedHair = JSON.parse(readFileSync(new URL("../packages/wardrobe-catalog/rook-layer-support.json", import.meta.url), "utf8"));
+  const installedRookLayers = [...rookLayers.filter(row => row.source === "medieval"), tuckedHair]
+    .filter(row => row.url && (release ? release.assets[row.url]?.sha256 === row.sha256 : hasModel(garmentFile(row.url))))
+    .map(row => row.url);
   const bagFolder = "/models/characters/female/props/bag-black-gold";
   const bagModelUrl = [
     `${bagFolder}/bag-black-gold-mobile.glb`,
@@ -55,6 +88,7 @@ function assetDefines(release: StagingRelease | null) {
     "/models/characters/shop-bag.glb",
   ].find(url => hasModel(new URL(`./public${url}`, import.meta.url)));
   const rook = findVillagerModel("male", hasModel);
+  const rookUrls = rookActorUrls(rook, publicRoot, hasModel);
   const vesper = findVillagerModel("female", hasModel);
   const { model: vesperModelUrl, portrait: authoredPortrait } = vesperActorUrls(vesper, publicRoot, hasModel);
   const portraitHash = authoredPortrait && release?.assets[authoredPortrait]?.sha256;
@@ -70,13 +104,14 @@ function assetDefines(release: StagingRelease | null) {
     : hasModel(garmentFile(style.url)));
   return {
     __FITTED_HAIR_IDS__: JSON.stringify(activeHair.map(style => style.id)),
-    __STAGING_ASSET_RELEASE__: JSON.stringify(release && {
-      id: release.id, paths: Object.fromEntries(Object.keys(release.assets).map(path => [path, true])),
-    }),
+    __STAGING_ASSET_RELEASE__: JSON.stringify(release && packAssetPaths(release.id, Object.keys(release.assets))),
     __HEROES_VEHICLE_PREVIEWS__: JSON.stringify(heroesVehiclePreviews),
+    __ROOK_LAYER_ASSET_PATHS__: JSON.stringify(installedRookLayers),
     __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(activeImports
       .filter(item => item.url && hasModel(garmentFile(item.url))).map(item => item.id)),
-    __DRESSING_ROOM_MOBILE_IDS__: JSON.stringify(activeImports.filter(item => item.mobileUrl && hasModel(garmentFile(item.mobileUrl))).map(item => item.id)),
+    __DRESSING_ROOM_MOBILE_IDS__: JSON.stringify(activeImports.filter(item => item.mobileUrl
+      && hasModel(garmentFile(item.mobileUrl))
+      && hasCompleteGarmentPanels(item.id, garmentFile(item.mobileUrl), release?.assets[item.mobileUrl]?.sha256)).map(item => item.id)),
     __DRESSING_ROOM_REVISION_IDS__: JSON.stringify(installedRevisions),
     __STANDALONE_CORSET_LODS__: JSON.stringify(standaloneCorsetLods),
     __BUNDLED_WARDROBE_LODS__: JSON.stringify(bundledWardrobeLods),
@@ -86,23 +121,39 @@ function assetDefines(release: StagingRelease | null) {
     __CHARACTER_BAG_URL__: JSON.stringify(bagModelUrl ?? null),
     __VILLAGER_MODEL_URL__: JSON.stringify(vesperModelUrl),
     __VILLAGER_PORTRAIT_URL__: JSON.stringify(packedPortrait ?? authoredPortrait),
-    __CHARACTER_MODEL_FALLBACKS__: JSON.stringify(packedPortrait && authoredPortrait ? { [packedPortrait]: authoredPortrait } : {}),
-    __ROOK_MODEL_URL__: JSON.stringify(characterLod(rook, "garage", hasModel) ?? rook?.sourceUrl ?? null),
-    __ROOK_PORTRAIT_URL__: JSON.stringify(characterLod(rook, "portrait", hasModel) ?? rook?.sourceUrl ?? null),
+    __CHARACTER_MODEL_FALLBACKS__: JSON.stringify({
+      ...(packedPortrait && authoredPortrait ? { [packedPortrait]: authoredPortrait } : {}),
+      ...rookUrls.fallbacks,
+    }),
+    __ROOK_MODEL_URL__: JSON.stringify(rookUrls.model),
+    __ROOK_PORTRAIT_URL__: JSON.stringify(rookUrls.portrait),
+    __ROOK_DORIAN_ENABLED__: JSON.stringify(rookUrls.dorian),
   };
 }
 
-export default defineConfig(({ command, mode }) => {
+export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   const env = loadEnv(mode, frontend, "VITE_");
   const staging = resolveDeploymentEnvironment(mode, env.VITE_DEPLOY_ENV) === "staging";
   // Offline world fixtures need the staging feature gates with installed local
   // assets. This opt-in is serve-only; release builds always use the manifest.
   const localHubPreview = command === "serve" && process.env.AVENSKY_LOCAL_HUB_PREVIEW === "1";
-  if (command === "build") prepareBuild(staging ? "staging" : "local");
+  // Staging copies public files only in writeBundle. Start radio downloads
+  // now, handle early failures immediately, and require success before copy.
+  const radio = command === "build" && staging ? Promise.allSettled([prepareRadio()]) : null;
+  if (command === "build") {
+    if (!staging) await prepareRadio();
+    prepareBuild(staging ? "staging" : "local");
+  }
+  const reactPlugins = react({ babel: { plugins: [["babel-plugin-react-compiler"]] } });
+  if (command === "build" && mode === "staging" && staging && process.env.AVENSKY_REACT_CACHE) {
+    cacheStagingReact(reactPlugins, frontend, process.env.AVENSKY_REACT_CACHE);
+  }
   const release = staging && !localHubPreview ? stagingRelease(process.env.AVENSKY_PREBUILT_ASSETS) : null;
   return {
     publicDir: staging && command === "serve" && !localHubPreview ? false : undefined,
-    define: { ...assetDefines(release), __GARAGE_MODEL_URL__: JSON.stringify(release
+    define: { ...assetDefines(release),
+      __REVIEW_COMMIT__: JSON.stringify(staging ? process.env.GITHUB_SHA ?? "local" : "local"),
+      __GARAGE_MODEL_URL__: JSON.stringify(release
       ? "/__staging-assets/" + release.id + GARAGE_MODEL_PATH : GARAGE_MODEL_PATH) },
     // The road workbench has its own virtual bundle / preview build. Scanning all
     // preview HTML at app startup wasted work and attempted to resolve that bundle.
@@ -114,12 +165,24 @@ export default defineConfig(({ command, mode }) => {
         input: [
           fileURLToPath(new URL("./src/game/welcome/garageRoomElement.ts", import.meta.url)),
           fileURLToPath(new URL("./index.html", import.meta.url)),
+          ...(staging ? [
+            fileURLToPath(new URL("./reviews.html", import.meta.url)),
+            fileURLToPath(new URL("./fleet-delivery.html", import.meta.url)),
+          ] : []),
           fileURLToPath(new URL("./previews/wardrobe-asset.html", import.meta.url)),
+          fileURLToPath(new URL("./previews/geographic-city.html", import.meta.url)),
+          fileURLToPath(new URL("./previews/binational-atlas.html", import.meta.url)),
+          fileURLToPath(new URL("./previews/freeway-atlas.html", import.meta.url)),
         ],
       },
     },
+    // The pavement worker owns another copy of the exact terrain and
+    // collision inputs. Apply the same lossless packing as the main thread.
+    worker: { plugins: () => staging ? [exactRegionalCatalogs()] : [] },
     resolve: { dedupe: ["react", "react-dom", "three"] },
     plugins: [
+      exactRegionalCatalogs(),
+      garageVoicePacks(),
       {
         name: "startup-garage",
         transformIndexHtml: {
@@ -129,6 +192,9 @@ export default defineConfig(({ command, mode }) => {
             // The startup image, preload and tab icon outlive a staging logout.
             // Serve the same SVG the public portal already allows without a cookie.
             if (staging && command === "build") html = html.replaceAll('"/images/logo.svg"', '"/__alpha/entry/logo.svg"');
+            // Caddy falls back to index.html. Leave before the garage starts.
+            if (staging && command === "build") html = html.replace("<head>", `<head>
+              <script>if(location.pathname==='/reviews'||location.pathname==='/reviews/')location.replace('/reviews.html'+location.search+location.hash)</script>`);
             return html.replace("<!-- staging garage -->", garageBackdrop());
           },
         },
@@ -136,6 +202,8 @@ export default defineConfig(({ command, mode }) => {
       release && {
         name: "staging-public-files",
         generateBundle(_, bundle) {
+          this.emitFile({ type: "asset", fileName: "review-build.json",
+            source: JSON.stringify({ commit: process.env.GITHUB_SHA ?? "local" }) });
           const entry = Object.values(bundle).find(chunk => chunk.type === "chunk" && chunk.isEntry &&
             chunk.facadeModuleId?.endsWith("/game/welcome/garageRoomElement.ts"));
           if (!entry || entry.type !== "chunk") throw new Error("Missing live garage entry");
@@ -165,17 +233,22 @@ export default defineConfig(({ command, mode }) => {
               rollupOptions: { output: { inlineDynamicImports: true } },
             },
           });
+          if (radio) {
+            const [result] = await radio;
+            if (result.status === "rejected") throw result.reason;
+          }
           const source = fileURLToPath(publicRoot);
           cpSync(source, resolve(frontend, options.dir ?? "dist-staging"), {
             recursive: true,
             filter: file => {
               const path = "/" + relative(source, file).split(sep).join("/");
-              return !/\.glb$/i.test(path) && !isStreamedAsset(path) && !path.startsWith("/models/heroes-generated/");
+              return !/\.glb$/i.test(path) && !isStreamedAsset(path) && !path.startsWith("/models/heroes-generated/")
+                && !sourceOnlyPublicMedia.has(path);
             },
           });
           mkdirSync(new URL(".", releaseOutput), { recursive: true });
           const temporary = new URL(releaseOutput.href + "." + process.pid);
-          writeFileSync(temporary, JSON.stringify(release, null, 2) + "\n");
+          writeFileSync(temporary, JSON.stringify(release) + "\n");
           renameSync(temporary, releaseOutput);
         },
       },
@@ -212,7 +285,7 @@ export default defineConfig(({ command, mode }) => {
           server.httpServer?.once("close", () => { clearTimeout(timer); server.watcher.off("add", refresh).off("change", refresh).off("unlink", refresh); });
         },
       },
-      react({ babel: { plugins: [["babel-plugin-react-compiler"]] } }),
+      reactPlugins,
       tailwindcss(),
     ],
     server: {

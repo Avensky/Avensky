@@ -18,7 +18,7 @@ export function RosterRigHandoff({ preview, requested, creating, children }: {
   const [playing, setPlaying] = useState(freshEntry);
   const entered = useRef(freshEntry);
   const progress = useRef(freshEntry ? midpoint : -1);
-  const coverage = useRef({ value: freshEntry ? .05 : 1 }).current;
+  const [coverage] = useState(() => ({ value: freshEntry ? .05 : 1, set(value: number) { this.value = value; } }));
   const invalidate = useThree(s => s.invalidate);
   const candidate = preview.look.character.id;
   const current = shown.look.character.id;
@@ -28,7 +28,7 @@ export function RosterRigHandoff({ preview, requested, creating, children }: {
     const swap = candidate !== current;
     const intro = creating && !entered.current;
     if (reduced || motionPreference?.matches) {
-      coverage.value = 1;
+      coverage.set(1);
       if (playing) setPlaying(false);
       entered.current = creating;
       setShown(preview);
@@ -49,7 +49,7 @@ export function RosterRigHandoff({ preview, requested, creating, children }: {
     const t = reduced || motionPreference?.matches ? 1 : Math.min(1, last + Math.min(.075, delta) / .72);
     progress.current = t;
     const visibility = t < midpoint ? 1 - MathUtils.smoothstep(t, 0, midpoint) : MathUtils.smoothstep(t, midpoint, 1);
-    coverage.value = .05 + .95 * visibility;
+    coverage.set(.05 + .95 * visibility);
     if (last < midpoint && t >= midpoint && candidate === requested) setShown(preview);
     if (t === 1) setPlaying(false);
     invalidate();
@@ -57,6 +57,6 @@ export function RosterRigHandoff({ preview, requested, creating, children }: {
 
   return <>
     {children(shown, coverage)}
-    {progress.current >= 0 && <GarageMaterialization active={playing} subject="character" progress={progress} footprint={[.82, .72]} offset={[0, 0]} />}
+    {playing && <GarageMaterialization active={playing} subject="character" progress={progress} footprint={[.82, .72]} offset={[0, 0]} />}
   </>;
 }

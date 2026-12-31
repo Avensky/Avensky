@@ -1,3 +1,4 @@
+import { fixtureDamage } from "../worldBuilder/generation/fixturePieces";
 import { kitAsset } from "../worldBuilder/mapKit/catalog";
 import { addPiece } from "../worldBuilder/document/layoutDocument";
 import { useState } from "react";
@@ -14,7 +15,7 @@ export function CombatAuthoringPanel() {
   const doc = useLayoutStore(s => s.doc), selected = useLayoutStore(s => s.selected);
   const item = doc?.objects.find(o => o.id === selected);
   const [role, setRole] = useState(0), [aim, setAim] = useState({ x: 0, y: 0 });
-  const settings = item?.destruction ?? destructionDefaults;
+  const settings = item?.destruction ?? fixtureDamage(item?.piece ?? "") ?? destructionDefaults;
   const permanent = (item && kitAsset(item.piece)?.permanent) || item?.piece === "coastal-land-bridge" || item?.piece === "coastal-land";
   const update = (patch: Partial<DestructionSettings>) => layoutAction(() => {
     if (item && !item.locked) useLayoutStore.getState().update({ destruction: { ...settings, ...patch, ...(permanent ? { enabled: false } : {}) } });

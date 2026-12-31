@@ -1,5 +1,5 @@
 // Deterministic scene-work counts, not a CPU/GPU/FPS benchmark.
-// node scripts/audit-scene-work.mjs --output ../performance/reports/scene-work.json
+// From the repo root: node frontend/scripts/audit-scene-work.mjs --output docs/performance/audits/YYYY-MM-DD/scene-work.json
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -82,11 +82,14 @@ generated.push({ map: { map_id: 'harbor_exchange', authored_layout: harborExchan
 const generatedMaps = generated.map(({ map, seed }) => inventory(map, 'Current generator, using committed build-script seed/default; not an installed/live snapshot', seed));
 const catalog = JSON.parse(await readFile(resolve(frontend, 'src/store/selection/generated/maps.json'), 'utf8'));
 const installedMaps = [];
+const installedDocuments = new Map();
 for (const entry of catalog) {
   const path = `avenlab-server/src/assets/blocks/${entry.id}_colliders.json`;
   try {
     const bytes = await readFile(resolve(repo, path));
-    installedMaps.push({ path, sha256: sha256(bytes), ...inventory(JSON.parse(bytes), 'Installed server document') });
+    const document = JSON.parse(bytes);
+    installedDocuments.set(entry.id, document);
+    installedMaps.push({ path, sha256: sha256(bytes), ...inventory(document, 'Installed server document') });
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
     installedMaps.push({ id: entry.id, path, available: false });
@@ -100,7 +103,8 @@ const buildingFrame = await frameFactory('src/world/props/HarborStructures.tsx',
 const cityFrame = await frameFactory('src/world/CityStreaming.tsx', 'PreparedCityAsset');
 await source('src/world/cityShadows.ts');
 await source('src/game/preview/garageFloorEffects.ts');
-const harbor = generated[2].map.authored_layout.objects;
+const lodMap = installedDocuments.get('harbor_gate') ?? generated[2].map;
+const harbor = lodMap.authored_layout.objects;
 
 function kitWork(frames, mode = {}) {
   const scene = new Scene();
@@ -171,7 +175,7 @@ function buildingWake() {
     correctedOnAnotherFrameAtSeconds: .3, followupInvalidationInCallback: false,
     scope: 'Existing HarborBuildingLods behavior under a single final demanded render; not a measured visible pop or frame time.' };
 }
-function cityWork(visuals) {
+function cityWork(visualIds, shadows = true) {
   const scene = new Scene(), camera = new PerspectiveCamera(60, 1, .1, 1000);
   for (let i = 0; i < 1000; i++) scene.add(new Group());
   const lights = [new DirectionalLight(), new SpotLight(), new PointLight()];
@@ -179,7 +183,7 @@ function cityWork(visuals) {
     light.position.set(index * 10, 20, 10); light.castShadow = true; scene.add(light);
     if (light.target) scene.add(light.target);
   }
-  const assets = Array.from({ length: visuals }, () => ({ group: new Group(), update: null }));
+  const assets = visualIds.map(id => ({ group: new Group(), update: null, visual: { id } }));
   for (const asset of assets) scene.add(asset.group);
   scene.updateMatrixWorld(true);
   const counts = { callbacks: 0, cameraUpdates: 0, cameraFrustumBuilds: 0, shadowCollections: 0, visibleNodeVisits: 0, lightShadowMatrixUpdates: 0 };
@@ -196,18 +200,22 @@ function cityWork(visuals) {
     const frustum = new Frustum(), projection = new Matrix4();
     const set = frustum.setFromProjectionMatrix;
     frustum.setFromProjectionMatrix = function (...args) { counts.cameraFrustumBuilds++; return set.apply(this, args); };
-    asset.update = (_, view, shadows, volumes) => {
-      assert(shadows);
+    asset.update = (_, view, receivedShadows, volumes) => {
+      assert.equal(receivedShadows, shadows);
       const encode = item => item.planes.map(plane => [...plane.normal.toArray(), plane.constant]);
-      delivered.push({ view: encode(view), shadows: volumes.map(encode) });
+      delivered.push({ view: encode(view), shadows: (volumes ?? []).map(encode) });
     };
     counts.callbacks++;
-    cityFrame({ asset, camera, projection, frustum, placements: [], shadows: true, scene, shadowFrusta: [],
+    cityFrame({ asset, camera, projection, frustum, placements: [], visual: asset.visual, shadows, scene, shadowFrusta: [],
       collectCityShadowFrusta: (...args) => { counts.shadowCollections++; return collectCityShadowFrusta(...args); } })();
   }
-  for (const value of delivered) assert.deepEqual(value, delivered[0], 'Stationary inputs give each asset identical camera/shadow frusta');
-  return { preparedVisuals: visuals, syntheticNonLightNodes: 1000, shadowLights: 3, shadowFaces: delivered[0].shadows.length, counts,
-    equalFrustaAcrossVisuals: true, scope: 'One frame with explicit synthetic scene size; no claim that a currently deployed map has this visual/node count. Shadows-off omits every shadow collection.' };
+  for (const value of delivered) assert.deepEqual(value.view, delivered[0].view, 'Stationary inputs give each asset identical camera frusta');
+  const casterFrusta = delivered.filter(value => value.shadows.length);
+  for (const value of casterFrusta) assert.deepEqual(value.shadows, casterFrusta[0].shadows, 'All caster assets receive identical light frusta');
+  return { preparedVisuals: visualIds.length, visualIds, shadows, syntheticNonLightNodes: 1000, shadowLights: 3,
+    shadowFacesPerVisual: delivered.map(value => value.shadows.length), counts,
+    equalCameraFrustaAcrossVisuals: true, equalShadowFrustaAcrossCasters: true,
+    scope: 'One frame with explicit synthetic scene size; not a live map count. Roads skip shadow collections, as does every visual when shadows are off.' };
 }
 function reflectionWork({ name, fps, frames, floorRate, mirrorRate, timed = true }) {
   const scene = new Scene(), camera = new PerspectiveCamera(); camera.position.set(0, 3, 8); camera.updateMatrixWorld();
@@ -235,29 +243,40 @@ function reflectionWork({ name, fps, frames, floorRate, mirrorRate, timed = true
     scope: 'Both planes front-facing, floor submitted first, stationary inputs, original capture replaced with a counter; actual render passes, pixels, GPU time and occlusion excluded.' };
 }
 const canvas = await source('src/FullCanvas.tsx');
+const garage = await source('src/game/preview/LiveGarage.tsx');
 const demandNode = findAll(canvas, node => ts.isVariableDeclaration(node) && node.name.getText(canvas) === 'demand')[0];
 const loopNode = findAll(canvas, node => ts.isJsxAttribute(node) && node.name.getText(canvas) === 'frameloop')[0];
-assert(demandNode?.initializer && loopNode?.initializer && ts.isJsxExpression(loopNode.initializer));
+const garageLoopNode = findAll(garage, node => ts.isJsxAttribute(node) && node.name.getText(garage) === 'frameloop')[0];
+assert(demandNode?.initializer && loopNode?.initializer && ts.isJsxExpression(loopNode.initializer)
+  && garageLoopNode?.initializer && ts.isJsxExpression(garageLoopNode.initializer));
 const demandFor = compile(demandNode.initializer.getText(canvas), ['authoring', 'paused', 'preview', 'compact', 'reducedMotion']);
-const loopFor = compile(loopNode.initializer.expression.getText(canvas), ['covered', 'demand']);
+const worldLoopFor = compile(loopNode.initializer.expression.getText(canvas), ['demand']);
+const garageLoopFor = compile(garageLoopNode.initializer.expression.getText(garage), ['hold', 'view']);
 const clockElement = findAll(canvas, node => ts.isJsxSelfClosingElement(node) && node.tagName.getText(canvas) === 'PreviewFrameClock');
 assert.equal(clockElement.length, 1);
 const clockBranch = clockElement[0].parent;
 assert(ts.isBinaryExpression(clockBranch) && clockBranch.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken);
-const clockFor = compile(clockBranch.left.getText(canvas), ['compact', 'covered', 'paused', 'authoring', 'reducedMotion']);
+const clockFor = compile(clockBranch.left.getText(canvas), ['compact', 'paused', 'reducedMotion']);
 const previewPolicies = [
-  ['desktop-active', false, false, true, false, false, false],
-  ['queue-paused', false, true, true, false, false, false],
-  ['compact-active', false, false, true, true, false, false],
-  ['preference-reduced-motion', false, false, true, false, true, false],
-  ['covered-main', false, false, true, false, false, true],
-  ['authoring', true, false, false, false, false, false],
-].map(([name, authoring, paused, preview, compact, reducedMotion, covered]) => ({ name,
-  frameloop: loopFor(covered, demandFor(authoring, paused, preview, compact, reducedMotion)),
-  compactClockEnabled: clockFor(compact, covered, paused, authoring, reducedMotion),
+  ['desktop-active', false, false, false, false],
+  ['queue-paused', true, false, false, false],
+  ['compact-active', false, true, false, false],
+  ['preference-reduced-motion', false, false, true, false],
+  ['held-garage-during-world-handoff', false, false, false, true],
+].map(([name, paused, compact, reducedMotion, hold]) => ({ name, renderOwner: 'LiveGarage',
+  frameloop: garageLoopFor(hold, { demand: demandFor(false, paused, true, compact, reducedMotion) }),
+  compactClockEnabled: clockFor(compact, paused, reducedMotion),
 }));
+previewPolicies.push({ name: 'entry-without-workshop', renderOwner: 'LiveGarage', frameloop: garageLoopFor(false, null), compactClockEnabled: false });
 assert.deepEqual(previewPolicies.map(item => item.frameloop), ['always', 'demand', 'demand', 'demand', 'never', 'demand']);
 assert.equal(previewPolicies.filter(item => item.compactClockEnabled).length, 1);
+const worldPolicies = [
+  { name: 'active-world', renderOwner: 'FullCanvas', frameloop: worldLoopFor(demandFor(false, false, false, false, false)) },
+  { name: 'authoring', renderOwner: 'FullCanvas', frameloop: worldLoopFor(demandFor(true, false, false, false, false)) },
+  { name: 'world-under-loading-cover', renderOwner: 'FullCanvas', frameloop: worldLoopFor(demandFor(false, false, false, false, false)),
+    reason: 'The cover hides the incoming world while it prepares its first frame; LiveGarage holds the outgoing frame separately.' },
+];
+assert.deepEqual(worldPolicies.map(item => item.frameloop), ['always', 'demand', 'always']);
 const renderSettings = await source('src/store/presentation/renderSettingsStore.ts');
 const presets = Object.fromEntries(['BASELINE_SETTINGS', 'LOW_DETAIL'].map(name => {
   const variable = findAll(renderSettings, node => ts.isVariableDeclaration(node) && node.name.getText(renderSettings) === name)[0];
@@ -271,13 +290,15 @@ const report = {
     head: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim(), node: process.version,
     threeRevision: REVISION, typescript: ts.version, auditScriptSha256: sha256(await readFile(fileURLToPath(import.meta.url))),
     method: 'Current TypeScript AST extracts production useFrame callbacks; dependencies are explicit Three-only fixtures. Actual shared shadow/reflection helpers are called directly. Counts/assertions only, with no React mount, GLB load, WebGL, CPU timing or FPS claim.',
-    scope: 'Counts describe normal visual authored-layout mode. Collision-only/force-detail gates are exercised separately. Generated documents are distinct from unavailable installed documents/live server snapshots.',
+    scope: 'Counts describe normal visual authored-layout mode. Collision-only/force-detail gates are exercised separately. Generated documents are distinct from installed documents and live server snapshots; missing installed files are reported explicitly.',
   },
   maps: { generated: generatedMaps, installed: installedMaps, renderPresets: presets, livePersistedSettings: 'Unknown; no signed-in browser or running renderer inspected.' },
   lod: { kit: [kitWork(60), kitWork(60, { collisionOnly: true }), kitWork(60, { forceDetail: true })],
+    fixtureMap: { id: lodMap.map_id, installed: installedDocuments.has('harbor_gate') },
     roads: [roadWork(60, false), roadWork(60, true)], models: [modelWork(60, false), modelWork(60, true)], buildingDemandWake: buildingWake() },
-  sharedCityFrameWork: [1, 2, 4].map(cityWork),
-  preview: { policies: previewPolicies, reflections: [
+  sharedCityFrameWork: [1, 2, 4].map(count => cityWork(Array.from({ length: count }, (_, i) => `buildings-${i}`)))
+    .concat([cityWork(['blocks', 'roads']), cityWork(['blocks', 'roads'], false)]),
+  preview: { policies: previewPolicies, worldPolicies, reflections: [
     { name: 'desktop-floor', fps: 60, frames: 120, floorRate: 24 },
     { name: 'compact-floor', fps: 30, frames: 60, floorRate: 15 },
     { name: 'desktop-fitting-floor-and-wall', fps: 60, frames: 120, floorRate: 12, mirrorRate: 24 },

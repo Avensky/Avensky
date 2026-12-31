@@ -67,12 +67,12 @@ test("late packets cause fewer held frames without reversing render time",async(
   const vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:"custom",logLevel:"error"});
   try{
     const {PhysicsInterpolationBuffer}=await vite.ssrLoadModule("/src/hooks/usePhysicsInterpolator.ts");
-    const {charted,harborRoads}=await vite.ssrLoadModule("/src/ui/Minimap/HarborChart.tsx");
+    const {charted,harborRoads}=await vite.ssrLoadModule("/src/ui/Minimap/harborChartGeometry.ts");
     assert.equal(charted("8000000000000001",-399,-399),true);
     assert.equal(charted("8000000000000001",399,399),true);
     assert.equal(charted("8000000000000001",99,99),false);
-    const layout=harborCanal("red",7).authored_layout,roads=harborRoads(layout,false);
-    assert.equal(roads.length-harborRoads(layout,true).length,1);
+    const layout=harborCanal("red",7).authored_layout,roads=harborRoads(layout);
+    assert.equal(roads.length-harborRoads(layout,layout.objects.find(o=>o.piece==="canal-breakable").id).length,1);
     const {surveyPosition,useSurvey,personalChart}=await vite.ssrLoadModule("/src/ui/Minimap/surveyedCells.ts");
     const box={id:"home",kind:"road",center:[10,0,10],half_extents:[2,1,2]};
     const far={...box,id:"far",center:[210,0,10]};

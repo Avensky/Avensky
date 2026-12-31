@@ -1,0 +1,214 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Vehicle material lighting audit</title>
+<canvas></canvas>
+<pre id="result">Comparing vehicle material lighting…</pre>
+<script type="module">
+import {
+  BoxGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
+  PerspectiveCamera, PointLight, REVISION, Scene, SphereGeometry, WebGLRenderer, WebGLRenderTarget,
+} from 'three';
+import { prepareGaragePointLights } from '/src/game/preview/garagePointLights.ts';
+import { garagePaintedFinish } from '/src/game/preview/garagePaintedFinish.ts';
+import { prepareGarageDashboard } from '/src/game/preview/garageDashboard.ts';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { embeddedTextureImages } from '/src/assets/embeddedTextureImages.ts';
+import { prepareVehicleVisual } from '/src/vehicles/tools/vehicleMaterials.ts';
+import { applyShowroomPaint, applyShowroomHighlights } from '/src/game/preview/garageVehiclePaint.ts';
+import { applyWindowTone } from '/src/game/preview/windowTones.ts';
+import { measurePreviewBounds, fitPreviewToPlatform, DEFAULT_PREVIEW_PLATFORM } from '/src/game/preview/previewPlacement.ts';
+import { prepareGarageDisplay } from '/src/game/preview/prepareGarageDisplay.ts';
+import { garagePlacement } from '/src/game/preview/garagePlacement.ts';
+import { collectGarageFixtures } from '/src/game/preview/garageFixtures.ts';
+import { applyGarageLighting } from '/src/theme/garageLighting.ts';
+import { GARAGE_STATIONS } from '/src/game/preview/garageStations.ts';
+
+const quantile = (values, q) => [...values].sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * q))];
+const summary = values => ({ samples: values.length, median: quantile(values, .5), p95: quantile(values, .95), min: Math.min(...values), max: Math.max(...values) });
+const frames = 12, width = 320, height = 180, lightCount = 32;
+const real = new URLSearchParams(location.search).has('real-brz');
+const captureImages = new URLSearchParams(location.search).has('images');
+
+try {
+  const renderer = new WebGLRenderer({ canvas: document.querySelector('canvas'), antialias: false });
+  renderer.setSize(width, height);
+  renderer.setPixelRatio(1);
+  renderer.setClearColor(0, 0);
+  const gl = renderer.getContext();
+  const camera = new PerspectiveCamera(42, width / height, .1, 100);
+  camera.position.set(0, 1.5, 6.5); camera.lookAt(0, .5, 0); camera.updateMatrixWorld();
+  const target = new WebGLRenderTarget(width, height, { depthBuffer: true });
+  target.texture.colorSpace = renderer.outputColorSpace;
+  const box = new BoxGeometry(1.3, .65, 2.1, 12, 6, 18), sphere = new SphereGeometry(.7, 32, 20);
+  const station = { kind: 'wheel', rim: [0, .3, 0] };
+  const configurations = [
+    { id: 'dark-gloss', color: '#171a20', finish: 'high-gloss', roughness: .18, metalness: .7, clearcoat: .32 },
+    { id: 'pale-satin', color: '#f1e7d4', finish: 'satin', roughness: .48, metalness: .35, clearcoat: .1 },
+    { id: 'red-matte', color: '#8b1f1d', finish: 'matte', roughness: .82, metalness: .05, clearcoat: 0 },
+  ];
+  let source, garageSource, assetLoadMs;
+  const preparation = [];
+  if (real) {
+    const decoder = new DRACOLoader().setDecoderPath('/draco/').setWorkerLimit(2);
+    const loader = new GLTFLoader().setDRACOLoader(decoder).register(embeddedTextureImages);
+    const started = performance.now();
+    [source, garageSource] = await Promise.all([
+      loader.loadAsync('/models/vehicles/land/sports-cars/brz/model.glb'),
+      loader.loadAsync('/models/world/garage_special.glb'),
+    ]);
+    assetLoadMs = performance.now() - started;
+    decoder.dispose();
+    camera.position.set(2.8, 2.5, 5.8); camera.lookAt(0, 1.17, 0); camera.updateMatrixWorld();
+  }
+  function realScene(optimized) {
+    const scene = new Scene();
+    const started = performance.now();
+    const car = prepareVehicleVisual(source.scene, 'brz');
+    const materialMs = performance.now() - started;
+    const measuredAt = performance.now();
+    const measurements = measurePreviewBounds(car.root, 'brz');
+    const measureBoundsMs = performance.now() - measuredAt;
+    const display = fitPreviewToPlatform(measurements, DEFAULT_PREVIEW_PLATFORM);
+    car.root.position.set(...display.position); car.root.scale.setScalar(display.scale);
+    const turntable = new Group(); turntable.rotation.y = Math.PI / 2; turntable.add(car.root); scene.add(turntable);
+    applyWindowTone(car.glassMaterials, 'light-smoke');
+    const dashboard = prepareGarageDashboard(car.root, GARAGE_STATIONS.brz);
+    if (optimized) prepareGaragePointLights(car.root);
+    const room = prepareGarageDisplay(garageSource.scene);
+    room.root.scale.multiplyScalar(.06);
+    room.root.position.set(...garagePlacement(room.root, 'Plane_PISTE'));
+    for (const name of ['Plane_PISTE', 'RB_Tour', 'RB_Tour001', 'RB_Tour.001']) {
+      const part = room.root.getObjectByName(name); if (part) part.visible = false;
+    }
+    applyGarageLighting(room.root, 'pit-wall', false, .64);
+    const fixtures = collectGarageFixtures(room.root);
+    fixtures.updateEmission({ rack: 1, work: 1, ceiling: 1, glow: .5, warmth: 1 });
+    const probe = fixtures.capture(renderer);
+    scene.environment = probe.texture;
+    scene.add(room.root, fixtures.lights);
+    let meshes = 0, triangles = 0, pointLights = 0, spotLights = 0;
+    car.root.traverse(node => {
+      if (node instanceof Mesh) { meshes++; triangles += (node.geometry.index?.count ?? node.geometry.attributes.position?.count ?? 0) / 3; }
+    });
+    fixtures.lights.traverse(node => { if (node.isPointLight) pointLights++; if (node.isSpotLight) spotLights++; });
+    preparation.push({ optimized, materialMs, measureBoundsMs, meshes, triangles, pointLights, spotLights });
+    return { scene, root: car.root, materials: [...car.materials], dashboard, room: room.root,
+      dispose() { dashboard.dispose(); car.dispose(); room.dispose(); fixtures.dispose(); probe.dispose(); },
+    };
+  }
+  function makeScene(optimized) {
+    const scene = new Scene(), root = new Group(), materials = [];
+    for (let i = 0; i < lightCount; i++) {
+      const lamp = new PointLight(i % 2 ? '#f2c49b' : '#a0c9e2', .9, i < 3 ? 0 : 3.8, 2);
+      const angle = i / lightCount * Math.PI * 2;
+      lamp.position.set(Math.cos(angle) * (i % 3 ? 6.5 : 2.5), 1.7 + i % 4 * .18, Math.sin(angle) * 6.5);
+      scene.add(lamp);
+    }
+    for (let i = 0; i < 3; i++) {
+      const material = i === 1 ? new MeshPhysicalMaterial({ clearcoat: .32, roughness: .18, metalness: .7 })
+        : new MeshStandardMaterial({ roughness: .18, metalness: .7 });
+      material.name = i === 2 ? 'dashboard' : 'body';
+      // Exercise composition with the parked-car paint hook and dashboard hook.
+      if (i === 0) material.onBeforeCompile = garagePaintedFinish;
+      const mesh = new Mesh(i === 1 ? sphere : box, material);
+      mesh.name = i === 2 ? 'dashboard' : 'body';
+      mesh.position.set((i - 1) * 1.6, i === 1 ? .65 : .35, 0);
+      root.add(mesh); materials.push(material);
+    }
+    const dashboard = prepareGarageDashboard(root, station);
+    if (optimized) prepareGaragePointLights(root);
+    scene.add(root);
+    return { scene, root, materials, dashboard };
+  }
+  const baseline = real ? realScene(false) : makeScene(false), bounded = real ? realScene(true) : makeScene(true);
+  const samplePixel = new Uint8Array(4);
+  const draw = sample => {
+    renderer.setRenderTarget(target);
+    const started = performance.now();
+    renderer.render(sample.scene, camera);
+    // Readback forces completion; gl.finish alone may be batched by the browser.
+    renderer.readRenderTargetPixels(target, width / 2, height / 2, 1, 1, samplePixel);
+    return performance.now() - started;
+  };
+  // These sequential first draws share texture/program warming. They must not
+  // be treated as a cold-start improvement; warmed frames below alternate order.
+  const sequentialFirstDrawMs = { baseline: draw(baseline), bounded: draw(bounded) };
+  const bytes = width * height * 4;
+  const left = new Uint8Array(bytes), right = new Uint8Array(bytes);
+  const comparisons = [];
+  const images = {};
+  for (const settings of configurations) for (const dashboardActive of [false, true]) {
+    for (const sample of [baseline, bounded]) {
+      if (real) {
+        applyShowroomPaint(sample.root, 'brz', 'factory', settings.color);
+        applyShowroomHighlights(sample.root, .45, settings.finish, settings.metalness, 'brz');
+      } else {
+        for (const material of sample.materials) {
+          material.color.set(settings.color); material.roughness = settings.roughness; material.metalness = settings.metalness;
+          if (material instanceof MeshPhysicalMaterial) material.clearcoat = settings.clearcoat;
+        }
+      }
+      sample.dashboard.setActive(dashboardActive); sample.dashboard.update();
+      // Remove the room only for the alpha mask; its real lights and environment stay active.
+      if (real) sample.room.visible = false;
+      draw(sample);
+      renderer.readRenderTargetPixels(target, 0, 0, width, height, sample === baseline ? left : right);
+      if (real) sample.room.visible = true;
+      if (captureImages && settings.id === 'pale-satin' && !dashboardActive) {
+        draw(sample);
+        const pixels = new Uint8Array(bytes), canvas = document.createElement('canvas');
+        renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels);
+        canvas.width = width; canvas.height = height;
+        const context = canvas.getContext('2d'), image = context.createImageData(width, height);
+        for (let row = 0; row < height; row++) image.data.set(pixels.subarray(row * width * 4, (row + 1) * width * 4), (height - row - 1) * width * 4);
+        context.putImageData(image, 0, 0);
+        images[sample === baseline ? 'baseline' : 'bounded'] = canvas.toDataURL('image/png');
+      }
+    }
+    let maxChannelDifference = 0, differingChannels = 0, totalDifference = 0, illuminatedPixels = 0, subjectPixels = 0;
+    for (let i = 0; i < bytes; i++) {
+      const difference = Math.abs(left[i] - right[i]);
+      maxChannelDifference = Math.max(maxChannelDifference, difference);
+      if (difference) differingChannels++;
+      totalDifference += difference;
+      if (i % 4 === 0 && left[i] + left[i + 1] + left[i + 2] > 3) illuminatedPixels++;
+      if (i % 4 === 3 && left[i] > 0) subjectPixels++;
+    }
+    comparisons.push({ id: settings.id, dashboardActive, maxChannelDifference, differingChannels, meanChannelDifference: totalDifference / bytes, illuminatedPixels, subjectPixels });
+  }
+  // Alternate order after warm-up so the second variant is not always favored.
+  const renderMs = { baseline: [], bounded: [] };
+  for (let frame = 0; frame < frames; frame++) {
+    for (const name of frame % 2 ? ['bounded', 'baseline'] : ['baseline', 'bounded'])
+      renderMs[name].push(draw(name === 'baseline' ? baseline : bounded));
+  }
+  const debug = gl.getExtension('WEBGL_debug_renderer_info');
+  const result = {
+    threeRevision: REVISION, renderer: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+    fixture: real ? 'real-brz-authored-garage-lights' : 'synthetic-materials',
+    viewport: { width, height, dpr: 1 }, configuredPointLights: real ? preparation[0].pointLights : lightCount, dashboardPointLights: 1,
+    ...(real ? { localAssetLoadAndDecodeMs: assetLoadMs, preparation } : {}),
+    comparisons, sequentialFirstDrawMs,
+    firstDrawScope: 'Diagnostic only: baseline draws first, bounded reuses uploaded source textures and warmed shared programs. Not a cold-load before/after comparison.',
+    preparationScope: 'Repeated executions of the same unchanged material-cloning and exact-bound measurement functions; second execution benefits from JIT/source-cache warming. Not an optimization comparison.',
+    blockingRenderMs: { baseline: summary(renderMs.baseline), bounded: summary(renderMs.bounded) },
+    rawBlockingRenderMs: renderMs,
+    draws: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+    scope: real
+      ? 'Actual BRZ GLB materials and garage fixture lights/environment. Palette comparison hides the room to verify the vehicle mask; timing renders car plus room. Static imported geometry, no hinges, batching, driver, platform, bloom or planar reflection. Render-plus-readback headless/software cost; no physical device FPS or whole-menu latency. Local asset load is not a staging download measurement.'
+      : 'Synthetic vehicle-like Standard/Physical materials with 32 authored-range point lights plus the production dashboard light. Includes production parked-paint and dashboard hooks. Pixel parity and render-plus-readback software/headless cost only; no game assets, physical device FPS, network, GLB decode or whole-menu latency.',
+  };
+  window.vehicleLightingAudit = result;
+  if (captureImages) window.vehicleLightingImages = images;
+  document.querySelector('#result').textContent = JSON.stringify(result, null, 2);
+  for (const sample of [baseline, bounded]) {
+    if (sample.dispose) sample.dispose();
+    else { sample.dashboard.dispose(); sample.materials.forEach(material => material.dispose()); }
+  }
+  box.dispose(); sphere.dispose(); target.dispose(); renderer.dispose(); renderer.forceContextLoss();
+} catch (error) {
+  window.vehicleLightingAuditError = String(error);
+  document.querySelector('#result').textContent = String(error);
+}
+</script>

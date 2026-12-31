@@ -4,6 +4,7 @@ import { useGameStore } from "../store/presentation/gameStore";
 import { isDrivingScreen, useUIStore } from "../store/menus/uiStore";
 import { performanceOverlayHasFocus } from "../performance/performanceOverlayStore";
 import { useTextKeyboardStore } from "../store/text/keyboardStore";
+import { hasRecoveryCamera } from "../components/camera/recoveryCamera";
 
 export type MenuAction =
   | "up"
@@ -70,6 +71,7 @@ export function hasSecondaryMenuControls(ui: ReturnType<typeof useUIStore.getSta
 export function canDrive() {
   const ui = useUIStore.getState();
   return (
+    !hasRecoveryCamera() &&
     !useNetworkStore.getState().getMe()?.health?.defeated &&
     useNetworkStore.getState().snapshot?.match_state?.phase !== "ended" &&
     !useTextKeyboardStore.getState().session &&
@@ -98,6 +100,10 @@ export function canNavigateMenu() {
         "career",
         "missions",
         "vehicle_select",
+        "staging_fleet",
+        "parking",
+        "taxi_home",
+        "phone",
         "leave_game",
         "cockpit",
         "world_builder",
@@ -161,6 +167,10 @@ export function routeMenuAction(action: MenuAction) {
       "career",
       "missions",
       "vehicle_select",
+      "staging_fleet",
+      "parking",
+      "taxi_home",
+      "phone",
       "leave_game",
       "cockpit",
       "world_builder",

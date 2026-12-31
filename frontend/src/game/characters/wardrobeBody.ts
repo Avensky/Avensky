@@ -16,6 +16,12 @@ export function getWardrobeActorBody(scene: Object3D) {
   return isBoundSkin(cut) ? cut : undefined;
 }
 
+/** Only hair can bind to Dorian's head. Garment donors still require a Vesper body. */
+export function getHairSkeleton(scene: Object3D) {
+  const head = scene.getObjectByName("Rook_Head");
+  return isBoundSkin(head) ? head.skeleton : getWardrobeActorBody(scene)?.skeleton;
+}
+
 export function sharesWardrobeRig(source: SkinnedMesh, skeleton: Skeleton) {
   const bones = source.skeleton?.bones;
   return Boolean(bones?.length && bones.length === skeleton.bones.length

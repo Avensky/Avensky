@@ -17,10 +17,23 @@ export function linearTicks(max: number, minorStep: number, majorStep: number, a
   });
 }
 
-export const speedAngle = (kph: number) => SPEED_START + kph / SPEED_MAX_KPH * SPEED_SWEEP;
-// 160 mph is 257.49504 km/h. It stops just before 260 on the same physical needle.
-export const MPH_TICKS = linearTicks(SPEED_MAX_MPH, 5, 20, value => speedAngle(value * MPH_TO_KPH));
-export const KPH_TICKS = linearTicks(SPEED_MAX_KPH, 5, 20, speedAngle);
+// Both the SVG cluster and the cockpit texture use one physical scale per
+// needle. For example, 160 mph stops just before 260 km/h.
+export const speedFaceMax = (kph = SPEED_MAX_KPH) => Math.max(80, Math.ceil(kph / 20) * 20);
+export const speedAngle = (kph: number, maxKph = SPEED_MAX_KPH) => SPEED_START + kph / maxKph * SPEED_SWEEP;
+export function speedTicks(maxKph: number) {
+  const mphMax = Math.floor(maxKph / MPH_TO_KPH / 5) * 5;
+  return [
+    linearTicks(mphMax, 5, maxKph <= 160 ? 10 : 20, value => speedAngle(value * MPH_TO_KPH, maxKph)),
+    linearTicks(maxKph, 5, 20, value => speedAngle(value, maxKph)),
+  ] as const;
+}
+export const [MPH_TICKS, KPH_TICKS] = speedTicks(SPEED_MAX_KPH);
+
+export const RPM_START = 3 * Math.PI / 4, RPM_END = 2 * Math.PI - Math.PI / 36;
+export const rpmFaceMax = (rpm = 9000) => Math.max(1000, Math.ceil(rpm / 500) * 500);
+export const rpmAngle = (rpm: number, max: number) => RPM_START + Math.min(1, Math.max(0, rpm / max)) * (RPM_END - RPM_START);
+export const rpmTicks = (max: number) => linearTicks(max / 1000, .25, 1, value => rpmAngle(value * 1000, max));
 
 // Follow the left outer edge of the neighboring RPM circle, not the speed hub.
 // Matches the 36% / 40% cluster layout and its 5% overlap.

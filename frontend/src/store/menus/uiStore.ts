@@ -4,6 +4,8 @@ import { PAUSE_RESUME_INDEX } from "../../game/menus/menuItems";
 import { useInputStore } from "../input/inputStore";
 import { canOpenVehicleSelection } from "../alpha/matchHeroChange";
 import { PLAYER_ONBOARDING } from "../../game/welcome/config";
+import { currentFleetWorld } from "../../game/social/stagingFleet";
+import { useSocialStore } from "../social/socialStore";
 
 import { createMenuActions } from "./menuActions";
 import { isDrivingScreen, type SignalMission, type UIState } from "./types";
@@ -12,6 +14,9 @@ export { isDrivingScreen } from "./types";
 export const useUIStore = create<UIState>()((set, get, api) => ({
   ...createMenuActions(set, get, api),
   missionLogParent: null,
+  missionLogTab: "log",
+  phoneApp: "home",
+  phoneParent: null,
   settingsTab: "display",
   settingsParent: null,
   openSettings: (settingsTab = "display") =>
@@ -43,6 +48,7 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
       workshopEntry: screen === "heroes" && (section === "wardrobe" || section === "vehicle" || section === "character") ? section : null,
       heroSelectionParent: screen === "hero_select" && get().screen === "main" ? "main" : "mode_select",
       mainWorldJoining: false,
+      phoneParent: null,
       mainWorldError: "",
       mainWorldReloadRequired: false,
       overlay: null,
@@ -66,19 +72,25 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
   vehicleSelectionParent: null,
   openVehicleSelection: () => {
     const state = get();
+    const fleet = currentFleetWorld(useSocialStore.getState().view);
     if (
       !isDrivingScreen(state.screen) ||
       state.isModeLoading ||
       (state.overlay !== null && state.overlay !== "pause" && state.overlay !== "team_lineup") ||
-      !canOpenVehicleSelection()
+      (!fleet && !canOpenVehicleSelection())
     )
       return;
-    set({ overlay: "vehicle_select", vehicleSelectionParent: state.overlay });
+    set({ overlay: fleet ? "staging_fleet" : "vehicle_select", vehicleSelectionParent: state.overlay });
   },
-  setOverlay: (overlay) => {
+  setOverlay: (overlay, tab: "log" | "taxi" | "jobs" | "map" = "log") => {
+    if (overlay === "phone") {
+      if (!isDrivingScreen(get().screen) || get().isModeLoading) return;
+      set({ overlay, phoneApp: tab === "map" || tab === "taxi" || tab === "jobs" ? tab : "home", phoneParent: get().overlay === "pause" ? "pause" : null });
+      return;
+    }
     if(overlay==="missions"){
       const parent=get().overlay;
-      set({overlay,missionLogParent:parent==="cockpit"||parent==="pause"||parent==="tactical"?parent:null});
+      set({overlay,missionLogTab:tab==="taxi"?"taxi":"log",missionLogParent:parent==="cockpit"||parent==="pause"||parent==="tactical"||parent==="phone"?parent:null});
       return;
     }
     if (overlay === "debug_menu") {
@@ -101,6 +113,8 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
         "pause",
         "debug_menu",
         "vehicle_select",
+        "staging_fleet",
+        "parking",
         "leave_game",
         "team_lineup",
         "cockpit",
@@ -157,6 +171,10 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
   },
   backToParentMenu: () => {
     if(get().overlay === "match_results") return;
+    if (get().overlay === "phone") {
+      set({ overlay: get().phoneParent, phoneParent: null });
+      return;
+    }
     if(get().overlay==="missions"){
       set({overlay:get().missionLogParent,missionLogParent:null});
       return;
@@ -165,7 +183,7 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
       set({ overlay: get().settingsParent, settingsParent: null });
     else if (get().overlay === "debug_menu")
       set({ overlay: get().debugMenuParent, debugMenuParent: "pause" });
-    else if (get().overlay === "vehicle_select")
+    else if (get().overlay === "vehicle_select" || get().overlay === "staging_fleet")
       set({
         overlay: get().vehicleSelectionParent,
         vehicleSelectionParent: null,

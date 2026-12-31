@@ -2,6 +2,7 @@ import { useMotionView } from "../../store/session/networkViews";
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { usePreferencesStore } from '../../store/preferences/preferencesStore';
 import { useCombatStore } from '../../combat/combatStore';
+import { useDriverCockpit } from '../../vehicles/cockpit/cockpitProjection';
 
 import { observeHudLayout, setHudStyle } from '../hud/observeHudLayout';
 import './futuristicHUD.css';
@@ -12,14 +13,15 @@ export function CenterCombatDock({children}: {children: ReactNode}) {
   const root = useRef<HTMLDivElement>(null);
   const groups = usePreferencesStore(s => s.hudGroups), touch = usePreferencesStore(s => s.showTouchControls), drive = usePreferencesStore(s => s.showDriveControls), drop = usePreferencesStore(s => s.wheelDrop);
   const armed = useCombatStore(s => s.enabled);
+  const integrated = useDriverCockpit(s => s.active);
   const match = useMotionView(s => Boolean(s.snapshot?.match_state));
   useLayoutEffect(() => {
     const element = root.current, hud = element?.closest<HTMLElement>('.driving-hud');
     if (!element || !hud) return;
-    const selector = '.wheel-hud,.wheel-ignition-station,.drive-dock .hud-parking,.drive-dock .hud-shifter,.turret-aim-module,.drive-dock .turret-actions,.console-foot-controls > .hud-group,.console-foot-controls > .ignition-hud,.driving-chat,.hud-top-left,.instrument-hud,.hud-utilities';
+    const selector = '.wheel-hud,.world-cockpit-target,.wheel-ignition-station,.drive-dock .hud-parking,.drive-dock .hud-shifter,.turret-aim-module,.drive-dock .turret-actions,.console-foot-controls > .hud-group,.console-foot-controls > .ignition-hud,.drive-comms-slot,.driving-chat,.hud-top-left,.instrument-hud,.hud-utilities';
     // Combat fallbacks are siblings of the driving HUD, not its descendants.
     // They still own screen space, including when the optional aim deck is off.
-    const externalSelector = '.ctf-match-hud,.revive-action-fallback,.guard-boost-fallback,.vehicle-defeated-banner';
+    const externalSelector = '.gameplay-header,.ctf-match-hud,.revive-action-fallback,.guard-boost-fallback,.vehicle-defeated-banner';
     const obstacles = () => [...hud.querySelectorAll(selector), ...document.querySelectorAll(externalSelector)];
     const readTargets = () => [element, ...obstacles()];
     const measure = () => {
@@ -28,8 +30,8 @@ export function CenterCombatDock({children}: {children: ReactNode}) {
       // CSS owns the desired panel width. Only actual layout changes measure
       // this; a wider desktop panel still yields to the existing free lanes.
       const preferred = Number.parseFloat(window.getComputedStyle(element).maxWidth);
-      const maximum = Math.min(Number.isFinite(preferred) ? preferred : width - margin * 2, width - margin * 2), minimum = Math.min(220, maximum);
-      if (groups.futuristic) {
+      const maximum = Math.min(Number.isFinite(preferred) ? preferred : width - margin * 2, width - margin * 2), minimum = Math.min(integrated ? 144 : 220, maximum);
+      if (groups.futuristic && !integrated) {
         // The cluster uses the pedal bank’s bottom inset. When it cannot fit between the
         // physical controls, give it a separate bottom row and lift those controls.
         const wheel = hud.querySelector('.wheel-hud')?.getBoundingClientRect();
@@ -63,6 +65,12 @@ export function CenterCombatDock({children}: {children: ReactNode}) {
         setHudStyle(hud,'--station-lift',lift);
         setHudStyle(hud,'--right-station-lift',split?'0px':lift);
         return;
+      }
+      // An attached wheel cannot be lifted like a floating HUD. The compact
+      // combat strip uses a free lane around all projected controls instead.
+      if (integrated) {
+        setHudStyle(hud, '--station-lift', '0px');
+        setHudStyle(hud, '--right-station-lift', '0px');
       }
       const occupied = obstacles().map(node => node.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0);
       if (!element.style.width) setHudStyle(element, 'width', `${maximum}px`);
@@ -101,6 +109,6 @@ export function CenterCombatDock({children}: {children: ReactNode}) {
       hud.style.removeProperty('--right-station-lift');
       for (const key of ['width', 'left', 'bottom', 'transform']) element.style.removeProperty(key);
     };
-  }, [groups, touch, drive, drop, armed, match]);
-  return <div ref={root} className="center-combat-dock">{children}</div>;
+  }, [groups, touch, drive, drop, armed, match, integrated]);
+  return <div ref={root} className="center-combat-dock" data-integrated={integrated}>{children}</div>;
 }

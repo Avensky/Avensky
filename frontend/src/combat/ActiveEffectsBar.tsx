@@ -32,7 +32,7 @@ export function ActiveEffectsBar(){
  const boostHeld=useInputStore(s=>Boolean(s.input.vehicleMask&VehicleFlags.BOOST));
  const signals=useMotionView(useShallow(s=>{
   const me=s.connected?s.getMe():undefined;
-  return readEffectSignals(me,boostHeld,onNavalDeck(me,s.snapshot));
+  return readEffectSignals(me,boostHeld,onNavalDeck(me));
  }));
  const live=useVehicleFeedbackFreshness(s=>s.signal==='live');
  const visible=useUIStore(s=>s.screen==='sandbox'&&s.overlay===null&&!s.isModeLoading);

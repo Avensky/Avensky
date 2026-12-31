@@ -1,0 +1,79 @@
+{
+  "sourceCheckpoint": "e32fab51f669387bfac77155adb0b88c3736079c",
+  "node": "v24.22.3",
+  "regression": {
+    "cwd": "frontend",
+    "command": "node --test --test-concurrency=1 tests/game-boundary.test.mjs tests/menu-routing.test.mjs tests/garage-selection.test.mjs tests/garage-model-suspension.test.mjs tests/heroes-vehicle-loading.test.mjs tests/garage-vehicle-lighting.test.mjs tests/garage-vehicle-paint.test.mjs tests/garage-parked-vehicle.test.mjs tests/fleet-vehicle-preview.test.mjs tests/garage-station-navigation.test.mjs tests/hero-roster.test.mjs tests/portrait-bake-policy.test.mjs tests/hud-performance.test.mjs tests/hero-hold-ui.test.mjs tests/pose-pack-import.test.mjs tests/garage-session-navigation.test.mjs tests/character-vehicle-readiness.test.mjs tests/vehicle-browse-ui.test.mjs tests/vehicle-browser-loading.test.mjs",
+    "exitCode": 0,
+    "tests": 71,
+    "passed": 71,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 62942.347586,
+    "logSha256": "b8e75775a20d179e22f2ac4e072a6aaf4db18ae690a892c1ba27bb0bb28d07e6"
+  },
+  "build": {
+    "cwd": "repository root",
+    "command": "VITE_DEPLOY_ENV=staging VITE_RUST_WS_URL=wss://api-staging.avensky.com/ws/ VITE_PLAYER_ONBOARDING=1 npm --prefix frontend run build -- --mode staging",
+    "exitCode": 0,
+    "includes": "tsc -b && vite build --mode staging",
+    "viteSeconds": 29.45,
+    "logSha256": "21179b367c89e65c8bdadc92dfa831ee89155323d4b732008ecc3e6fc9ad340b",
+    "warnings": [
+      "Existing emitted chunks exceed 500 kB; sizes are reported, not suppressed."
+    ]
+  },
+  "sourceHashVerification": {
+    "request": {
+      "filesChecked": 10,
+      "mismatches": []
+    },
+    "bundle": {
+      "filesChecked": 14,
+      "mismatches": []
+    },
+    "render": {
+      "filesChecked": 17,
+      "mismatches": []
+    },
+    "ui": {
+      "filesChecked": 5,
+      "mismatches": []
+    }
+  },
+  "otherEvidence": {
+    "uiViews": 21,
+    "uiReport": "vehicle-reference-ui.json",
+    "requestBudgets": "vehicle-browser-before.json and vehicle-browser-after.json",
+    "bundle": "vehicle-menu-bundle-final.json",
+    "actualAssetQuality": "fleet-preview-brz.json and fleet-preview-ae86.json"
+  },
+  "limits": [
+    "Bundle baseline/current compilations pass, but its broader existing Main collider gate exits 1 in both snapshots.",
+    "An earlier aggregate run had one station-navigation worker failure; isolated assertions passed with dependency-scan teardown warnings. The final fixture disables the irrelevant SSR dependency scan without changing assertions.",
+    "The separate historical character-page suite is not wholly green: cases 3, 4 and 6 reproduce baseline assertions; case 2 baseline worker failure remains inconclusive.",
+    "No physical desktop or phone latency, FPS, heap plateau or GPU-memory measurement is claimed.",
+    "Exact-head remote CI and staging publisher results are attached to the PR after publication."
+  ],
+  "testSourceSha256": {
+    "tests/game-boundary.test.mjs": "c5a06375c10d67220e15a19f6b9112f8205fe9d762180a8d68227b336ea4b196",
+    "tests/menu-routing.test.mjs": "4e67b3b3a2f56143e95085963ef80ef3483dd3a2b8179cf512313c8be70bf2c8",
+    "tests/garage-selection.test.mjs": "acad516a160ca1ce91b0e7a118ebb5da25adaf41c00619bd672c17b780a40ad7",
+    "tests/garage-model-suspension.test.mjs": "1af86f26532ef5e9f41dd6e5f4fbdb3747406034f8abaa8c0087a1e18d61be04",
+    "tests/heroes-vehicle-loading.test.mjs": "bfd351dd5a816c7e3339a52cb23efcde8bfafc1dcdf7f3637fe2b488385540ba",
+    "tests/garage-vehicle-lighting.test.mjs": "f8e9a2eae9585dca48a88bf3189fafd5172e6df11948987219dbe3bb8bb15508",
+    "tests/garage-vehicle-paint.test.mjs": "e3c8456dd1ce14aba6da87956dacecbb98037033142d0a690d17b1eacde12c8e",
+    "tests/garage-parked-vehicle.test.mjs": "b15121b70ca4b0ea853243d2728c191f2f8e48f25c5ef9bcc4225bf75835021e",
+    "tests/fleet-vehicle-preview.test.mjs": "4d23848df2be545b784f6f2a94a9527fd0cf34ce7210f262f6a5f08fa88a6cb3",
+    "tests/garage-station-navigation.test.mjs": "ffb86395ff4abd92e836fedc8b1abd62be77da76ba44539b7664f07cc02b1672",
+    "tests/hero-roster.test.mjs": "6c65aad3549805e26856533a270a49252dd9a9eda7cad8ceb851b9f961684381",
+    "tests/portrait-bake-policy.test.mjs": "48d22a70967480b3df91692534bff6b6b9b6d80c21bf8a2411c00da95db59c28",
+    "tests/hud-performance.test.mjs": "505ea2032601324024f7b5a9b5f2ac6b4c9835d75e76adc6d8012a90d00bee07",
+    "tests/hero-hold-ui.test.mjs": "a44cd9f7815487c246337f856bd519c5fb9a2e43347866d897e6032514d4b83c",
+    "tests/pose-pack-import.test.mjs": "238b4cca63a9c3e117a17a7f315ba3eb70a42398a92781e4629edd5c5497619f",
+    "tests/garage-session-navigation.test.mjs": "35a47612532e2aa4b55cac265ad1c84a55e62ef35a440a39b51ce05bc2f3099d",
+    "tests/character-vehicle-readiness.test.mjs": "3b3b2779b737dd76af88020e57eb76157668f23d27629b1673e0f839919aefa9",
+    "tests/vehicle-browse-ui.test.mjs": "0d8a0536112625aa92eadbc3e2a126d61d47a116ffa09716ffa485322c8602cc",
+    "tests/vehicle-browser-loading.test.mjs": "c8946ede67bbc610a7d1c5d75fa21aa511d7440ed5ee7c6b917018df679c6403"
+  }
+}

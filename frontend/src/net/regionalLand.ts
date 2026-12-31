@@ -1,0 +1,92 @@
+import { validateTerrain } from "../worldBuilder/document/terrainGrid.ts";
+import type { MapSnapshot } from "../store/world/worldStore";
+import type { LayoutObject } from "../worldBuilder/document/layoutDocument";
+
+export type LandWindow = { start: number; count: number; sequence: number };
+type Delta = {
+  world_id: number; map_revision: string; sequence: number; order: string[]; added: LayoutObject[];
+};
+const hasLandId = (o: LayoutObject) => typeof o?.id === "string" && o.id.startsWith("binational-land-");
+
+const vector = (v: number[]) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+
+// The installed stream computes coverage from unrotated bounds. Validate
+// newly received grids once, before replacing any retained tile references.
+function incomingTile(o: LayoutObject) {
+  if (!hasLandId(o) || o.piece !== "terrain-grid" || o.yaw !== 0 || !vector(o.position) || !vector(o.size) ||
+      o.size.some(n => n <= 0)) return false;
+  try {
+    validateTerrain(o.terrain);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function indexWindow(objects: LayoutObject[], {start, count}: LandWindow, admitting: boolean, nextOrder?: string[]) {
+  if (!Array.isArray(objects) || !Number.isSafeInteger(start) || start < 0 ||
+      !Number.isSafeInteger(count) || count < 0 || start + count > objects.length) return null;
+  // The server replaces one contiguous run. A tile outside it would survive
+  // every splice and could appear twice when the driver returns.
+  const available = new Map<string, LayoutObject>();
+  const globalTileIds = new Set<string>();
+  for (const [index, object] of objects.entries()) {
+    const retained = index >= start && index < start + count;
+    const landId = hasLandId(object);
+    if ((landId && object.piece === "terrain-grid") !== retained) return null;
+    if (!retained) {
+      // Globals survive the splice. A different piece can still own the same ID.
+      if (landId) globalTileIds.add(object.id);
+      continue;
+    }
+    if (!Array.isArray(object.terrain?.points) || available.has(object.id) ||
+        (admitting && !incomingTile(object))) return null;
+    available.set(object.id, object);
+  }
+  for (const id of globalTileIds) if (available.has(id)) return null;
+  if (globalTileIds.size && nextOrder?.some(id => globalTileIds.has(id))) return null;
+  return available;
+}
+
+// A replacement socket can receive a complete map before negotiating a
+// regional window. Check that first window before exposing it to the store.
+export function validRegionalAdmission(map: MapSnapshot): boolean {
+  const window = map.regionalLand;
+  if (window === undefined) return true;
+  if (!window || window.sequence !== 0 || map.map_id !== "binational_practice" ||
+      !Number.isSafeInteger(map.combat_world_id) || typeof map.map_revision !== "string" ||
+      !map.map_revision || !map.authored_layout) return false;
+  return indexWindow(map.authored_layout.objects, window, true) !== null;
+}
+
+/** Ordered, reliable socket. Ignore stale deliveries. A missing dependency
+ * requires a fresh admission before replacing any part of the existing map. */
+export function applyRegionalLand(map: MapSnapshot | null, delta: Delta): MapSnapshot | null {
+  const window = map?.regionalLand, layout = map?.authored_layout;
+  if (!map || !window || !layout || map.map_id !== "binational_practice" ||
+      map.combat_world_id !== delta.world_id || !map.map_revision || map.map_revision !== delta.map_revision) return map;
+  const { start, count, sequence } = window;
+  if (!Number.isSafeInteger(sequence) || sequence < 0 ||
+      !Number.isSafeInteger(delta.sequence) || delta.sequence < 0) return null;
+  if (delta.sequence <= sequence) return map;
+  if (delta.sequence !== sequence + 1 ||
+      !Array.isArray(delta.order) || !Array.isArray(delta.added) ||
+      delta.order.length > 2048 || delta.added.length > delta.order.length) return null;
+  const available = indexWindow(layout.objects, window, false, delta.order);
+  if (!available) return null;
+  for (const o of delta.added) {
+    if (!incomingTile(o) || available.has(o.id)) return null;
+    available.set(o.id, o);
+  }
+  const next: LayoutObject[] = [];
+  for (const id of delta.order) {
+    const object = available.get(id);
+    if (!object) return null;
+    next.push(object);
+    available.delete(id);
+  }
+  if (delta.added.some(o => available.has(o.id))) return null;
+  const objects = [...layout.objects.slice(0, start), ...next, ...layout.objects.slice(start + count)];
+  return { ...map, regionalLand: { start, count: next.length, sequence: delta.sequence },
+    authored_layout: { ...layout, objects } };
+}

@@ -1,8 +1,14 @@
 //! Small, authoritative cockpit state. Packed requests are sampled with normal
 //! input; they never add another physics step, timer, or socket writer.
 //! FR-S switch states; Sport relaxes traction limits but is not a VSC yaw model.
+pub(crate) const SKID_CONFIRM_S: f32 = 0.075;
+
+#[path = "drift_brake.rs"]
+mod drift_brake;
+
 #[derive(Clone, Debug)]
 pub struct Cockpit {
+    pub(crate) drift: drift_brake::DriftBrake,
     pub enabled: bool,
     pub automatic: bool,
     pub gear: u8, // 0=N, 1..6, 7=R, 8=P (automatic only)
@@ -13,8 +19,10 @@ pub struct Cockpit {
     pub lights: u8, // 0=off, 1=auto running lights, 2=low, 3=high
     pub wipers: u8, // off/low/mid/high, used by the vehicle renderer
     pub washer: bool,
-    pub assist: u8, // normal / VSC Sport / TRAC off / TRAC + VSC off
+    pub assist: u8, // normal / VSC Sport / manual TRAC off / latched TRAC + VSC off
     pub traction_active: bool,
+    // Duration of continuous scrub per wheel. Never fed back to the controller.
+    pub skid_seconds: [f32; crate::vehicle_setup::physical_axles::MAX_WHEELS],
     traction_requested: bool, // Sport supports TRAC on or off independently
     cruise_enabled: bool,
     cruise_target: Option<f32>,
@@ -36,8 +44,8 @@ pub struct Cockpit {
     forward_shift: Option<u8>,
 }
 impl Default for Cockpit {
-    fn default() -> Self { Self { enabled:false, automatic:true, gear:1, parking:false, parking_strength:0, parking_fraction:0.0, precise_parking:false,
-        lights:1, wipers:0, washer:false, assist:0, traction_active:false, traction_requested:true,
+    fn default() -> Self { Self { drift:Default::default(), enabled:false, automatic:true, gear:1, parking:false, parking_strength:0, parking_fraction:0.0, precise_parking:false,
+        lights:1, wipers:0, washer:false, assist:0, traction_active:false, skid_seconds:Default::default(), traction_requested:true,
         cruise_enabled:false, cruise_target:None, last_target:None, rearmed:false, traction_latched_off:false, launch_slip_seen:false, launch_clear_s:0.0,
         revision:0, rejected:0, last_request:None, rejected_gear:None,
         cabin_mask:4, key_override:false, key_position:2, key_inserted:true,
@@ -51,6 +59,17 @@ impl Cockpit {
     /// survives another command written before the next 60 Hz send; those
     /// commands must not quantize a partial latch to one-third detents.
     pub fn receive_with_parking(&mut self, packed: Option<u32>, parking_fraction: Option<f32>, speed: f32, traction_requested: bool) {
+        self.receive_drive(packed, parking_fraction, speed, traction_requested, |_| true);
+    }
+
+    pub fn receive_drive(
+        &mut self,
+        packed: Option<u32>,
+        parking_fraction: Option<f32>,
+        speed: f32,
+        traction_requested: bool,
+        ratio_allowed: impl FnOnce(u8) -> bool,
+    ) {
         let Some(packed) = packed else { return };
         let precise = parking_fraction.filter(|value| value.is_finite()).map(|value| value.clamp(0.0, 1.0));
         if let Some(fraction) = precise {
@@ -90,7 +109,13 @@ impl Cockpit {
         let gear = ((packed >> 7) & 15) as u8;
         let selection = (gear, automatic);
         if first || command == 2 || command == 11 || (selection != (self.gear, self.automatic) && self.rejected_gear != Some(selection)) {
-            if gear > 8 || (!automatic && gear == 8) { self.rejected = 1; self.rejected_gear = Some(selection); }
+            // Plain D asks the automatic to choose the ratio. An explicit
+            // forward tap or manual selection instead has to clear redline.
+            let forced_ratio = (1..=6).contains(&gear) && (!automatic || command == 11);
+            if gear > 8 || (!automatic && gear == 8) || (forced_ratio && !ratio_allowed(gear)) {
+                self.rejected = 1;
+                self.rejected_gear = Some(selection);
+            }
             else if (gear == 8 && speed.abs() > 0.5)
                 || (gear == 7 && speed > 0.6)
                 || (gear > 0 && gear < 7 && speed < -0.6) { self.rejected = 2; self.rejected_gear = Some(selection); }
@@ -179,7 +204,11 @@ impl Cockpit {
     pub fn tcs_enabled(&self, requested: bool) -> bool {
         if !self.enabled { return requested; }
         if self.traction_latched_off { return false; }
-        match self.assist { 1 => self.traction_requested || self.rearmed, 2 => self.rearmed, 3 => false, _ => true }
+        match self.assist {
+            1 => self.traction_requested,
+            2 | 3 => false,
+            _ => true,
+        }
     }
     pub fn advance(&mut self, dt: f32, speed: f32, throttle: f32, brake: f32, handbrake: f32, running: bool) -> (f32, f32) {
         if dt.is_finite() && dt > 0.0 && dt <= 0.1 { self.wipe_remaining_s = (self.wipe_remaining_s - dt).max(0.0); }
@@ -201,8 +230,9 @@ impl Cockpit {
         (throttle, brake)
     }
     pub fn launch_off(&self) -> bool {
-        self.enabled && !self.traction_latched_off && !self.rearmed
-            && (self.assist == 2 || (self.assist == 1 && !self.traction_requested))
+        // Only Sport grants a single launch. In Normal the driver owns
+        // the TRAC switch through any number of slip/recovery cycles.
+        self.enabled && self.assist == 1 && !self.traction_latched_off && !self.traction_requested
     }
     /// Consume grounded drive saturation and the existing tire solver's slip state.
     /// Airborne frames cannot pretend that grip recovered; no speed timer,
@@ -215,7 +245,6 @@ impl Cockpit {
             self.launch_clear_s += dt;
             if self.launch_clear_s >= 0.12 {
                 self.rearmed = true; self.traction_requested = true;
-                if self.assist == 2 { self.assist = 0; }
                 self.launch_slip_seen = false; self.launch_clear_s = 0.0;
             }
         }
@@ -227,6 +256,7 @@ impl Cockpit {
             | (if self.cruise_enabled { 1 << 2 } else { 0 })
             | (if self.parked() || handbrake > 0.05 { 1 << 9 } else { 0 })
             | (if self.traction_active { 1 << 10 } else { 0 })
+            | (if self.skid_seconds.iter().any(|&t| t >= SKID_CONFIRM_S) { 1 << 13 } else { 0 })
     }
     pub fn snapshot(&self) -> u32 {
         (self.lights as u32) | ((self.wipers as u32) << 2) | ((self.assist as u32) << 4)
@@ -281,6 +311,28 @@ mod tests {
     fn packet(gear:u32, automatic:bool, assist:u32, command:u32, revision:u32) -> u32 {
         (gear << 7) | ((automatic as u32) << 6) | (assist << 4) | (command << 24) | (revision << 16)
     }
+    #[test]
+    fn refused_downshift_acknowledges_the_packet_without_changing_the_ratio() {
+        let mut c = Cockpit::default();
+        c.receive(Some(packet(5, false, 0, 2, 1)), 30.0, true);
+        let denied = packet(1, false, 0, 2, 2);
+        c.receive_drive(Some(denied), Some(0.25), 30.0, true, |_| false);
+        assert_eq!(c.manual_gear(), Some(5));
+        assert_eq!((c.snapshot() >> 16) & 255, 2);
+        assert_eq!((c.snapshot() >> 28) & 3, 1);
+        assert_eq!(c.parking_force(), 0.25);
+        c.receive_drive(Some(denied), None, 2.0, true, |_| true);
+        assert_eq!(c.manual_gear(), Some(5), "no delayed shift on repeated input");
+        c.receive(Some(packet(1, false, 0, 6, 3)), 2.0, true);
+        assert_eq!(c.manual_gear(), Some(5), "lighting cannot replay a rejected selection");
+        c.receive_drive(Some(packet(1, true, 0, 11, 4)), None, 30.0, true, |_| false);
+        assert_eq!(c.take_forward_shift(), None);
+        assert_eq!(c.manual_gear(), Some(5));
+        c.receive_drive(Some(packet(1, true, 0, 2, 5)), None, 30.0, true, |_| false);
+        assert_eq!(c.manual_gear(), None, "D leaves the ratio to the automatic");
+        assert_eq!((c.snapshot() >> 28) & 3, 0);
+    }
+
     #[test] fn precise_pressure_is_continuous_and_survives_other_commands_and_released_momentary_input() {
         let mut c=Cockpit::default();
         for (index, force) in [0.012, 0.137, 0.381, 0.678, 1.0].into_iter().enumerate() {
@@ -414,8 +466,44 @@ mod tests {
         c.receive(packet(7,false,0,2,3).into(),10.0,true);assert_eq!(c.gear,8);
         c.receive(packet(7,false,0,2,4).into(),0.0,true);assert_eq!(c.manual_gear(),Some(-1));
     }
-    #[test] fn launch_off_waits_for_a_grounded_slip_event_and_grip_recovery() {
-        let mut c=Cockpit::default();c.receive(packet(1,true,2,1,1).into(),0.0,false);
+    #[test]
+    fn normal_trac_switch_survives_repeated_slips_and_can_be_toggled_back_on() {
+        let mut c = Cockpit::default();
+        let dt = 1.0 / 120.0;
+        for (revision, selector, enabled) in [(1, 0, true), (2, 2, false), (3, 0, true)] {
+            let request = packet(1, true, selector, 1, revision);
+            for _ in 0..3 {
+                for frame in 0..40 {
+                    c.receive(Some(request), 10.0, enabled);
+                    c.advance(dt, 10.0, 0.8, 0.0, 0.0, true);
+                    c.observe_traction(dt, true, frame < 20, true);
+                    assert_eq!(c.tcs_enabled(!enabled), enabled);
+                    assert_eq!((c.snapshot() >> 4) & 3, selector);
+                    assert_eq!(c.snapshot() & ((1 << 14) | (1 << 15) | (1 << 25)), 0);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn leaving_sport_cancels_launch_recovery_without_changing_the_chosen_trac_state() {
+        let mut c = Cockpit::default();
+        c.receive(Some(packet(1, true, 1, 1, 1)), 0.0, false);
+        c.observe_traction(0.02, true, true, true);
+        c.receive(Some(packet(1, true, 2, 1, 2)), 10.0, false);
+        for _ in 0..10 { c.observe_traction(0.02, true, false, true); }
+        assert!(!c.tcs_enabled(true));
+        assert!(!c.launch_off());
+        // An unrelated headlight command cannot move the selector.
+        c.receive(Some(packet(1, true, 0, 6, 3)), 10.0, true);
+        assert!(!c.tcs_enabled(true));
+        c.advance(0.02, 0.0, 0.0, 0.0, 0.0, false);
+        assert!(c.tcs_enabled(false));
+        assert_eq!(c.assist, 0);
+    }
+
+    #[test] fn sport_launch_off_waits_for_a_grounded_slip_event_and_grip_recovery() {
+        let mut c=Cockpit::default();c.receive(packet(1,true,1,1,1).into(),0.0,false);
         assert!(c.launch_off()); assert!(!c.tcs_enabled(true));
         for _ in 0..240 { c.advance(1.0/120.0,30.0,1.0,0.0,0.0,true);c.observe_traction(1.0/120.0,true,false,true); }
         assert!(!c.tcs_enabled(true), "speed and time alone cannot end launch mode");
@@ -426,10 +514,11 @@ mod tests {
         assert!(!c.tcs_enabled(true), "one short grip sample cannot rearm");
         c.observe_traction(1.0/120.0,true,true,true);
         for _ in 0..15 { c.observe_traction(1.0/120.0,true,false,true); }
-        assert!(c.tcs_enabled(false)); assert!(!c.launch_off()); assert_eq!(c.assist,0);
-        c.receive(packet(1,true,2,1,1).into(),0.0,false);
+        assert!(c.tcs_enabled(false)); assert!(!c.launch_off()); assert_eq!(c.assist,1);
+        assert_ne!(c.snapshot() & (1 << 25), 0);
+        c.receive(packet(1,true,1,1,1).into(),0.0,false);
         assert!(c.tcs_enabled(false), "an identical held packet cannot replay a launch");
-        c.receive(packet(1,true,2,1,2).into(),0.0,false);
+        c.receive(packet(1,true,1,1,2).into(),0.0,false);
         assert!(c.launch_off(), "a new explicit tap arms a new launch");
     }
     #[test] fn launch_recovery_preserves_sport_and_engine_off_resets_all_off_states() {

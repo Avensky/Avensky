@@ -1,0 +1,24 @@
+{
+  "vehicles": {
+    "ae86":        { "layout": "coupe",     "driverSeatXZ": [-0.397, -0.07], "rowDepth": [0.67] },
+    "brz":         { "layout": "coupe",     "driverSeatXZ": [0.36, -0.17], "rowDepth": [0.59] },
+    "camaro":      { "layout": "coupe",     "driverSeatXZ": [0.356, -0.23], "rowDepth": [0.62] },
+    "mini":        { "layout": "coupe",     "driverSeatXZ": [0.333, -0.31], "rowDepth": [0.64] },
+    "skyline34":   { "layout": "coupe",     "driverSeatXZ": [-0.355, -0.1], "rowDepth": [0.68] },
+    "charger70":   { "layout": "bench",     "driverSeatXZ": [0.383, 0.06], "rowDepth": [0.77] },
+    "cx30":        { "layout": "bench",     "driverSeatXZ": [0.382, -0.13], "rowDepth": [0.78] },
+    "sierra":      { "layout": "bench",     "driverSeatXZ": [0.421, 0.58], "rowDepth": [0.84] },
+    "fortuner":    { "layout": "threeRow",  "driverSeatXZ": [-0.373, -0.01], "rowDepth": [0.78, 1.51] },
+    "landcruiser": { "layout": "threeRow",  "driverSeatXZ": [0.396, -0.04], "rowDepth": [0.82, 1.59] },
+    "supra":       { "layout": "twoSeater", "driverSeatXZ": [0.375, -0.43], "rowDepth": [] },
+    "enforcer":    { "layout": "twoSeater", "driverSeatXZ": [0.341, -0.08], "rowDepth": [] },
+    "interceptor": { "layout": "twoSeater", "driverSeatXZ": [0.37, 0.12], "rowDepth": [] },
+    "timecar":     { "layout": "twoSeater", "driverSeatXZ": [0.411, -0.12], "rowDepth": [] }
+  },
+  "layouts": {
+    "twoSeater": ["front_passenger"],
+    "coupe": ["rear_right", "rear_left", "front_passenger"],
+    "bench": ["rear_right", "rear_left", "rear_center", "front_passenger"],
+    "threeRow": ["rear_right", "rear_left", "rear_center", "third_row_right", "third_row_left", "front_passenger"]
+  }
+}

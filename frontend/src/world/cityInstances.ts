@@ -86,7 +86,8 @@ export function createCityInstances(source: Object3D, capacity: number, fastGlas
   const stats = { transformRebuilds: 0 };
   const world = new Matrix4(), visual = new Matrix4(), rotation = new Quaternion(), position = new Vector3(), scale = new Vector3(), box = new Box3();
   const indices: number[] = [], reducedIndices: number[] = [];
-  const update = (next: readonly CityPlacement[], frustum: Frustum, shadows: boolean, shadowFrusta?: readonly Frustum[]) => {
+  const update = (next: readonly CityPlacement[], frustum: Frustum, shadows: boolean,
+    shadowFrusta?: readonly Frustum[], captureFrusta?: readonly Frustum[]) => {
     if (next.length > capacity) throw new Error("City instance capacity exceeded");
     let moved = placementTransforms.length !== next.length;
     next.forEach(({ chunk, visual: asset }, i) => {
@@ -117,14 +118,17 @@ export function createCityInstances(source: Object3D, capacity: number, fastGlas
         box.copy(batch.boxes[index]).applyMatrix4(group.matrixWorld);
         const level = batch.block ? next[index].blocks?.[batch.block] ?? "full" : "full";
         if (level === "proxy") return;
+        // The rear-camera screen shares this scene. Keep only placements that
+        // either rendered view can see, within each camera's actual far plane.
+        const visible = frustum.intersectsBox(box) || !!captureFrusta?.some(view => view.intersectsBox(box));
         if (level === "reduced" && batch.reduced) {
-          if (frustum.intersectsBox(box)) reducedIndices.push(index);
+          if (visible) reducedIndices.push(index);
           return;
         }
         // Roads/glass receive light without casting opaque slabs. Offscreen
         // buildings are retained only if a live light can see their bounds.
         const casts = shadows && batch.fullDraw.castsShadow;
-        if (frustum.intersectsBox(box) || (casts && (!shadowFrusta || shadowFrusta.some(light => light.intersectsBox(box))))) indices.push(index);
+        if (visible || (casts && (!shadowFrusta || shadowFrusta.some(light => light.intersectsBox(box))))) indices.push(index);
       });
       const visible = indices.length;
       const changed = moved || visible !== batch.visibleIndices.length || indices.some((index, i) => index !== batch.visibleIndices[i]);

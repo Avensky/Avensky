@@ -1,8 +1,11 @@
-import { emptyLayout, parseLayout, pieceById, type LayoutGroup, type LayoutObject, type V3, type WorldLayout } from '../document/layoutDocument.ts';
+import { rebuildRails } from "../fences/rebuildRails.ts";
+import { emptyLayout, makePieceObject, pieceById, type LayoutGroup, type LayoutObject, type V3, type WorldLayout } from '../document/layoutDocument.ts';
 import { mapExport, parseMapText, type MapDocument } from '../document/mapDocument.ts';
+import { addHarborOverlook } from './harborOverlook.ts';
 import { coastalTerrain } from './coastalTerrain.ts';
 import { colliderBox, excavateRoute } from './excavation.ts';
 import { excavationRun } from './excavationProfile.ts';
+import { harborPassengerLiner, passengerLinerDraft } from './harborPassengerLiner.ts';
 import { CARRIER, guardrailRun } from './harborPieces.ts';
 
 export const HARBOR_LOOP_ID = 'harbor_loop';
@@ -174,7 +177,24 @@ export function harborLoop(): WorldLayout {
   }
   add('helipad-h-bar', 'Helipad H marking', 'road-marking', [-450, .125, 185], [8, .02, 1.1], '#e4d8b5', false); district.add('helipad-h-bar');
   path('helipad-access', 'Helipad service access', [[-450, .12, 206], [-450, 0, 270]]);
+  // Along the north edge of South Shoreline Avenue. Both tops meet the
+  // asphalt at zero elevation, so a driver can choose either line at speed.
+  const southDeck = doc.objects.find(item => item.id.startsWith('south-avenue-') && item.piece === 'excavated-road')!;
+  const trailCenterZ = southDeck.position[2] + southDeck.size[0] / 2 + 10;
+  for (const [index, piece] of ['terrain-sand', 'terrain-mud'].entries()) {
+    const template = pieceById(piece)!;
+    const strip = add('south-' + piece, template.label, piece,
+      [-289 + index * 90, SHORE_TOP, trailCenterZ], [90, -SHORE_TOP, 20], template.color);
+    district.add(strip.id);
+  }
   trimStraightJoints(doc.objects);
+  addHarborOverlook(doc);
+  for (const o of doc.objects) if (o.id.startsWith('overlook-')) district.add(o.id);
+
+  // A fixed anchorage west of the headland, clear of both launch routes.
+  // The visual and the stepped marine collision proxy share one editable transform.
+  doc.objects.push(makePieceObject(harborPassengerLiner,'headland-liner','Passenger liner · west anchorage',
+    [-855,HARBOR_LOOP_SEA_LEVEL-passengerLinerDraft,-24],-12));
 
   const carrier = pieceById(CARRIER)!;
   doc.objects.push({ id: 'harbor-loop-carrier', name: 'Big E · static offshore test deck', piece: CARRIER, position: [650, 6, 0], size: [...carrier.size], yaw: 0, color: carrier.color, solid: true, locked: false, parts: structuredClone(carrier.parts) });
@@ -190,12 +210,12 @@ export function harborLoop(): WorldLayout {
   coastalTerrain(doc.objects);
 
   const groups: LayoutGroup[] = [
-    { id: 'harbor-district', name: 'Harbor district', kind: 'district', parentId: null, objectIds: [...district], bounds: { min: [-620, -60.04, -350], max: [220, 60, 350] } },
+    { id: 'harbor-district', name: 'Harbor district', kind: 'district', parentId: null, objectIds: [...district], bounds: { min: [-634, -60.04, -350], max: [220, 60, 350] } },
     { id: 'workshop-block', name: 'Harbor workshop block', kind: 'block', parentId: 'harbor-district', objectIds: [...block], bounds: { min: [-470, 0, -345], max: [-335, 16, -260] } },
     { id: 'harbor-workshop', name: 'Harbor workshop', kind: 'building', parentId: 'workshop-block', objectIds: [...workshop] },
     { id: 'harbor-empty-block', name: 'Empty harbor block', kind: 'block', parentId: 'harbor-district', objectIds: [], bounds: { min: [-230, 0, 285], max: [-130, 24, 340] } },
   ];
-  return parseLayout({ ...doc, groups });
+  return rebuildRails({ ...doc, groups }).doc;
 }
 
 /** Installable source and a local-project template share this exact document. */
@@ -206,6 +226,6 @@ export function harborLoopMap(): MapDocument {
     cell: [HARBOR_LOOP_WATER_SPAN + 32, HARBOR_LOOP_WATER_SPAN + 32], surface: { road_y: 0 },
     layout: { kind: 'fixed_grid', origin: [0, 0], size: [1, 1] },
     visuals: [], roads: [], buildings: [], authored_layout: harborLoop(),
-    metadata: { name: 'Harbor Loop', description: '3.07 km open-water test envelope with a curved high bridge, shoreline return, workshop block and static carrier deck. Helicopter flight controller pending.' },
+    metadata: { name: 'Harbor Loop', description: '3.07 km open-water test envelope with a coastal overlook, anchored passenger liner, high bridge, loose-surface trails, workshop and static carrier deck. Helicopter flight controller pending.' },
   }));
 }

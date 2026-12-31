@@ -1,8 +1,7 @@
 import {manualShiftPattern,manualShiftGate} from './shiftPattern';
-import {useMemo} from 'react';
 /** H/automatic selector visuals and drag intent. Rust chooses/gates actual gears;
  * slot geometry and routed knob motion live in geometry.ts. */
-import { useEffect, useRef, type PointerEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, type PointerEvent } from "react";
 import { selectDriveGear } from "../../../controls/drivetrainActions";
 import { usePreferencesStore } from "../../../store/preferences/preferencesStore";
 import { inNeutralLane, shiftKnobRoute } from "./geometry";
@@ -21,12 +20,14 @@ export function GearSelector({
   disabled,
   pending,
   gearCount=6,
+  manualMode = false,
 }: {
   automatic: boolean;
   gear: number;
   disabled: boolean;
   pending: boolean;
   gearCount?:number;
+  manualMode?: boolean;
 }) {
   const contact = useMomentaryFeedback();
   const reduced = usePreferencesStore((s) => s.reducedMotion);
@@ -45,7 +46,7 @@ export function GearSelector({
       moved: boolean;
       neutral: boolean;
     } | null>(null);
-  const select = (next: number) => selectDriveGear(next);
+  const select = (next: number) => selectDriveGear(next, automatic);
   const shown = useRef(position);
   const reset = () => {
     if (knob.current) {
@@ -53,7 +54,7 @@ export function GearSelector({
       knob.current.style.top = `${position.y}%`;
     }
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = knob.current;
     if (!node || drag.current) return;
     const from = shown.current;
@@ -65,10 +66,11 @@ export function GearSelector({
       node.animate &&
       (from.x !== position.x || from.y !== position.y)
     ) {
-      const rect = gate.current!.getBoundingClientRect();
+      // The gate is the query container. Its inner box tracks the percentage
+      // slots, including when the HUD resizes during a shift.
       animation.current = node.animate(
         shiftKnobRoute(from, position, automatic).map((point) => ({
-          transform: `translate(-50%, -50%) translate(${((point.x - position.x) * rect.width) / 100}px, ${((point.y - position.y) * rect.height) / 100}px)`,
+          transform: `translate(-50%, -50%) translate(${point.x - position.x}cqw, ${point.y - position.y}cqh)`,
         })),
         { duration: 260, easing: "ease-in-out" },
       );
@@ -207,7 +209,7 @@ export function GearSelector({
           ? "SHIFT REQUESTED"
           : automatic
             ? "AUTOMATIC"
-            : "H-PATTERN · AUTO ASSIST"}
+            : manualMode ? "MANUAL · CLUTCH ASSIST" : "H-PATTERN · AUTO ASSIST"}
       </small>
     </section>
   );

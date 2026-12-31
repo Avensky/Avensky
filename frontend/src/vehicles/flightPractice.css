@@ -1,0 +1,16 @@
+.regional-flight-status {
+  position: absolute;
+  left: 50%;
+  top: max(4px, env(safe-area-inset-top));
+  transform: translateX(-50%);
+  max-width: min(32rem, 66vw);
+  padding: .3rem .65rem;
+  background: rgb(15 22 27 / .8);
+  color: #f4f4e8;
+  border-radius: .25rem;
+  text-align: center;
+  font: 500 .75rem/1.3 system-ui, sans-serif;
+  pointer-events: none;
+}
+.regional-flight-status strong, .regional-flight-status span { display: block; }
+@media (max-width: 600px) { .regional-flight-status { max-width: 55vw; font-size: .68rem; } }

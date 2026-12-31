@@ -42,6 +42,9 @@ test("each direction visits every available station once before wrapping, and it
 
 test("a held or noisy diagonal only moves garage focus once while the camera travels", async () => {
   const vite = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)),
+    // This SSR-only controller test needs no application dependency scan. A
+    // background scan can outlive the short test and race server teardown.
+    optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, ws: false, hmr: false }, appType: "custom", logLevel: "error" });
   try {
     const { createMenuDirections } = await vite.ssrLoadModule("/src/controls/menuDirections.ts");

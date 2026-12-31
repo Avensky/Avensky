@@ -21,7 +21,7 @@ export const HeroPortrait = memo(function HeroPortrait({ hero, className = "", a
   const driving = useUIStore(s => isDrivingScreen(s.screen));
   const deferred = cacheOnly || driving;
   const item = HEROES.find(item => item.id === hero) ?? heroForVehicle(hero);
-  const saved = useHeroLoadouts(s => item ? (s.draft?.vehicle === item.vehicle ? s.draft.appearance : s.loadouts[item.vehicle]) : undefined);
+  const saved = useHeroLoadouts(s => appearance === undefined && item ? (s.draft?.vehicle === item.vehicle ? s.draft.appearance : s.loadouts[item.vehicle]) : undefined);
   const style = normalizeHeroAppearance(appearance === undefined ? saved : appearance);
   const model = item?.vehicle as VehicleModelId | undefined;
   // Keep the subscription keyed to a primitive when the appearance object changes.
@@ -32,24 +32,30 @@ export const HeroPortrait = memo(function HeroPortrait({ hero, className = "", a
     () => custom && model ? peekStyledPortrait(model, style, windowTone) : null, () => null);
   const [image, setImage] = useState<{ key: string; src: string | null }>({ key: "", src: null });
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [failedFactory, setFailedFactory] = useState<string | null>(null);
   useEffect(() => {
     if (deferred || !custom || !model || cached) return;
     let live = true;
-    const [, body, finish, metallic] = JSON.parse(key) as [string, string, HeroAppearance["finish"], number, WindowTone];
-    const value = { ...FACTORY_APPEARANCE, body, finish, metallic };
+    const controller = new AbortController();
+    const [, body, finish, metallic, , wrap, rimStyle, rimColor, overrides] = JSON.parse(key) as
+      [string, string, HeroAppearance["finish"], number, WindowTone, string, string, string, Partial<HeroAppearance>];
+    const value = { ...FACTORY_APPEARANCE, body, finish, metallic, wrap, rimStyle, rimColor, ...overrides };
     const timer = window.setTimeout(() => {
       // The store can change before React runs this effect's cleanup.
       if (!live || isDrivingScreen(useUIStore.getState().screen)) return;
-      void getStyledPortrait(model, value, windowTone).then(src => { if (live) setImage({ key, src }); }, () => { if (live) setImage({ key, src: null }); });
+      void getStyledPortrait(model, value, windowTone, controller.signal).then(src => { if (live) setImage({ key, src }); }, () => { if (live) setImage({ key, src: null }); });
     }, 120);
-    return () => { live = false; window.clearTimeout(timer); };
+    return () => { live = false; window.clearTimeout(timer); controller.abort(); };
   }, [deferred, custom, key, model, cached, windowTone]);
-  const ready = cached || (custom && image.key === key && image.src);
-  const src = ready || (item ? item.vehicle==='louisiana'?'/images/heroes/louisiana.svg':`/images/heroes/${item.vehicle}.webp` : "");
+  // A cached object URL may have expired. Fall through to the bundled vehicle
+  // portrait before using initials, without starting another model bake.
+  const styled = cached || (custom && image.key === key && image.src);
+  const ready = styled && styled !== failedSrc;
+  const src = (ready && styled) || (item ? `/images/heroes/${item.vehicle}.webp` : "");
   const phase = custom ? ready ? "ready" : deferred ? "deferred" : image.key === key ? "unavailable" : "loading" : "factory";
   return (
     <span className={`hero-portrait-art ${className}`} data-role={item?.role} data-cache-only={deferred} data-style={phase} aria-busy={phase === "loading" || undefined} style={{ "--portrait-paint": style.body === "factory" ? "#bac5cf" : style.body === "theme" ? "var(--app-accent)" : style.body } as CSSProperties}>
-      {item && src !== failedSrc ? <img src={src} width="320" height="216" alt="" decoding="async" draggable={false} onError={() => setFailedSrc(src)} /> : <span className="hero-portrait-fallback" aria-hidden="true">{item?.name.slice(0, 2) ?? "?"}</span>}
+      {item && (ready || src !== failedFactory) ? <img src={src} width="320" height="216" alt="" decoding="async" draggable={false} onError={() => ready ? setFailedSrc(src) : setFailedFactory(src)} /> : <span className="hero-portrait-fallback" aria-hidden="true">{item?.name.slice(0, 2) ?? "?"}</span>}
       {showStyleStatus && custom && !ready && <span className="hero-portrait-style-status"><i aria-hidden="true" />{deferred ? "SAVED STYLE" : phase === "unavailable" ? "STYLE PREVIEW UNAVAILABLE" : "UPDATING PORTRAIT"}</span>}
     </span>
   );

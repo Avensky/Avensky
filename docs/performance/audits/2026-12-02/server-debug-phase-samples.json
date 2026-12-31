@@ -1,0 +1,94 @@
+[
+  {
+    "evidence": "server-harbor-1-compact-r1.json",
+    "selected_sample_count": 16,
+    "sample_kind": "First sixteen ticks above16.6667ms, not a representative phase histogram",
+    "selected_sample_statistics": {
+      "physics_ms": {
+        "median": 25.4559445,
+        "p95": 28.840991
+      },
+      "prepublication_work_ms": {
+        "median": 25.479138499999998,
+        "p95": 28.866176
+      },
+      "tick_wall_ms": {
+        "median": 25.566508499999998,
+        "p95": 29.780648
+      },
+      "post_work_plus_other_ms": {
+        "median": 0.1117284999999999,
+        "p95": 0.914472
+      }
+    }
+  },
+  {
+    "evidence": "server-harbor-1-compact-r2.json",
+    "selected_sample_count": 16,
+    "sample_kind": "First sixteen ticks above16.6667ms, not a representative phase histogram",
+    "selected_sample_statistics": {
+      "physics_ms": {
+        "median": 24.958772000000003,
+        "p95": 26.806614
+      },
+      "prepublication_work_ms": {
+        "median": 24.9838765,
+        "p95": 26.852918
+      },
+      "tick_wall_ms": {
+        "median": 25.2014565,
+        "p95": 27.366697
+      },
+      "post_work_plus_other_ms": {
+        "median": 0.11309299999999922,
+        "p95": 0.8666529999999995
+      }
+    }
+  },
+  {
+    "evidence": "server-harbor-6-compact-r1.json",
+    "selected_sample_count": 16,
+    "sample_kind": "First sixteen ticks above16.6667ms, not a representative phase histogram",
+    "selected_sample_statistics": {
+      "physics_ms": {
+        "median": 28.585249,
+        "p95": 58.167973999999994
+      },
+      "prepublication_work_ms": {
+        "median": 28.653995000000002,
+        "p95": 58.479102
+      },
+      "tick_wall_ms": {
+        "median": 29.9924655,
+        "p95": 71.928021
+      },
+      "post_work_plus_other_ms": {
+        "median": 0.46495,
+        "p95": 14.225641000000003
+      }
+    }
+  },
+  {
+    "evidence": "server-harbor-6-legacy-r1.json",
+    "selected_sample_count": 16,
+    "sample_kind": "First sixteen ticks above16.6667ms, not a representative phase histogram",
+    "selected_sample_statistics": {
+      "physics_ms": {
+        "median": 28.9441895,
+        "p95": 32.739123
+      },
+      "prepublication_work_ms": {
+        "median": 29.0153795,
+        "p95": 32.818498
+      },
+      "tick_wall_ms": {
+        "median": 29.7544835,
+        "p95": 33.459998
+      },
+      "post_work_plus_other_ms": {
+        "median": 0.6527139999999978,
+        "p95": 1.1143869999999971
+      }
+    }
+  }
+]

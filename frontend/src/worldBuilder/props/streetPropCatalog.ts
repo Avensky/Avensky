@@ -10,9 +10,9 @@ const definitions: (Omit<StreetProp, "category" | "parts"> & { parts?: Piece["pa
   { id:"downtown-plastic-barrier", node:"Downtown_PlasticBarrier", label:"Plastic roadblock", size:[1.968,1,.762], color:"#c06e45", description:"Individually placeable construction barrier" },
   { id:"downtown-signal-post", node:"Downtown_SignalPost", label:"Traffic signal post", size:[2.358,7,.309], color:"#6d7679", description:"Curbside pole and arm; attach the signal head separately",
     parts:[{shape:"box",position:[-.443,.49,0],size:[.115,.98,.89]}] },
-  { id:"downtown-signal-head", node:"Downtown_SignalHead", label:"Traffic signal head", size:[.239,.74,.332], color:"#54595e", description:"Separate fixture for intersections", solid:false },
+  { id:"downtown-signal-head", node:"Downtown_SignalHead", label:"Traffic signal head", size:[.239,.74,.332], color:"#54595e", description:"Timed three-lamp signal. The lenses face local −X; cross traffic follows the opposite phase.", solid:false },
 ];
-export const streetProps: StreetProp[] = definitions.map(prop => ({category:"city-props",collection:"Downtown Object Props",source:"/models/world/props/DowntownObj_Props.glb",parts:solidBody,...prop}));
+export const streetProps: StreetProp[] = definitions.map(prop => ({category:"city-props",collection:"Downtown Object Props",source:"/models/roads/Downtown_Roadworks.glb",parts:solidBody,...prop}));
 const harborNames:Record<string,[string,string]> = {
   FoodCart:['cart','Hot dog cart'], CafeTable:['table','Sidewalk café table'], CafeChair:['chair','Café chair'],
   Bin:['bin','Street bin'], NewsBox:['news','Newspaper box'], AlleyBags:['bags','Alley trash bags'],

@@ -1,0 +1,18 @@
+name: Authorize private staging trousers
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/assets/trouser-recipient.pem
+      - packages/wardrobe-catalog/trouser-exports.json
+permissions: {}
+jobs:
+  deliver:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/wardrobe-upload.yml
+    with:
+      trouser_delivery: true

@@ -4,19 +4,24 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "predev": "node scripts/prepare-build.mjs",
+    "predev": "node scripts/prepare-build.mjs dev",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
-    "test:garage-exit": "node --test --test-concurrency=1 tests/garage-world-preload.test.mjs tests/garage-drive-admission.test.mjs tests/garage-chunk-recovery.test.mjs tests/garage-board-driver.test.mjs tests/garage-departure-route.test.mjs tests/garage-angled-clearance.test.mjs tests/garage-parking-drive.test.mjs tests/garage-structure.test.mjs",
+    "test:garage-exit": "node --test --test-concurrency=1 tests/garage-world-preload.test.mjs tests/garage-destination-readiness.test.mjs tests/garage-drive-admission.test.mjs tests/garage-chunk-recovery.test.mjs tests/garage-world-reveal.test.mjs tests/world-entry-readiness.test.mjs tests/world-entry-recovery.test.mjs tests/garage-parked-vehicle.test.mjs tests/vehicle-identity.test.mjs tests/garage-board-driver.test.mjs tests/garage-departure-route.test.mjs tests/garage-angled-clearance.test.mjs tests/garage-parking-drive.test.mjs tests/garage-structure.test.mjs tests/garage-boarding-shutter.test.mjs tests/garage-room-placement.test.mjs tests/personal-garage-save.test.mjs tests/menu-preview-lifecycle.test.mjs tests/vehicle-browse-ui.test.mjs",
     "test:performance": "node --test tests/*.test.mjs",
     "audit:wardrobe": "node scripts/audit-wardrobe.mjs",
+    "audit:animations": "node scripts/audit-animation-catalog.mjs",
+    "build:animation-thumbnails": "node scripts/build-animation-thumbnails.mjs",
+    "check:animation-thumbnails": "node scripts/build-animation-thumbnails.mjs --check",
     "build:roads": "node ../scripts/build-road-colliders.mjs && node ../scripts/build-road-test-map.mjs",
     "build:prefabs": "node ../scripts/build-placement-colliders.mjs && node ../scripts/build-workshop-yard.mjs",
     "assets:lock-colliders": "node scripts/prepare-build.mjs colliders",
+    "assets:fleet": "node scripts/hydrate-fleet-assets.mjs",
     "assets:prepare": "node scripts/prepare-staging-assets.mjs",
+    "assets:radio": "node scripts/prepare-radio.mjs",
     "test:assets": "node --test tests/cloud-assets.test.mjs"
   },
   "dependencies": {
@@ -32,6 +37,7 @@
     "zustand": "5.0.14"
   },
   "devDependencies": {
+    "@dimforge/rapier3d-compat": "0.12.0",
     "@eslint/js": "^9.39.1",
     "@gltf-transform/core": "4.3.0",
     "@gltf-transform/extensions": "4.3.0",

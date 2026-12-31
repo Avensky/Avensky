@@ -1,3 +1,6 @@
+import { useLoader } from "@react-three/fiber";
+import { GarageGLTFLoader } from "../../worldBuilder/models/garageLoader";
+import { departureHomeUrl } from "../../worldBuilder/models/roomModels";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { assetAvailable } from "../../assets/runtimeAssets";
 import { useRenderSettingsStore } from "../../store/presentation/renderSettingsStore";
@@ -29,4 +32,11 @@ export function preloadWorldApproach(map: MapSnapshot) {
     if (urls.size >= 3) break;
   }
   for (const url of urls) useAssetGLTF.preload(url, "/draco/");
+}
+
+// Start the same cached request used by RoomModelVisual while the garage
+// still covers the world. The house is large, so never fetch it for IB.
+export function preloadDepartureHome(map: MapSnapshot, origin: string) {
+  const url = departureHomeUrl(map, origin);
+  if (url) useLoader.preload(GarageGLTFLoader, url);
 }

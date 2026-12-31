@@ -2,10 +2,13 @@
 // validated, generated /world-builder/catalog.json manifest at runtime.
 import { create } from "zustand";
 import { useSocialStore } from "../social/socialStore";
+import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
+import { timesSquareModel } from "../../worldBuilder/props/timesSquareSource";
 import maps from "./generated/maps.json";
 import {installedMapDefinitions,visibleMapDefinitions,reuseMapDefinitions,type MapDefinition} from "./worldCatalogCore";
 export type {MapDefinition} from "./worldCatalogCore";
-export const mapCatalog: MapDefinition[] = maps;
+const timesSquareAvailable = stagingAssetsEnabled && assetAvailable(timesSquareModel.url);
+export const mapCatalog: MapDefinition[] = visibleMapDefinitions(maps, null, timesSquareAvailable);
 
 type WorldCatalogState = {
   installed: MapDefinition[];
@@ -14,7 +17,7 @@ type WorldCatalogState = {
   status: string;
 };
 const serverMaps = () => useSocialStore.getState().view?.maps ?? null;
-const available = (installed: MapDefinition[]) => visibleMapDefinitions(installed,serverMaps());
+const available = (installed: MapDefinition[]) => visibleMapDefinitions(installed,serverMaps(),timesSquareAvailable);
 export const useWorldCatalog = create<WorldCatalogState>(() => ({
   installed: [], maps: [], ready: false, status: "Discovering installed worlds…",
 }));
@@ -39,8 +42,9 @@ export function refreshInstalledWorlds(): Promise<void> {
       const installed=installedMapDefinitions(await response.json());
       useWorldCatalog.setState(current=>{
         const stableInstalled=reuseMapDefinitions(current.installed,installed);
-        return {installed:stableInstalled,maps:reuseMapDefinitions(current.maps,available(stableInstalled)),ready:true,
-          status:installed.length?`${installed.length} installed world(s) found`:`No installed worlds found`};
+        const maps=reuseMapDefinitions(current.maps,available(stableInstalled));
+        return {installed:stableInstalled,maps,ready:true,
+          status:maps.length?`${maps.length} available world(s)`:`No available worlds found`};
       });
     }catch(error){
       useWorldCatalog.setState({installed:[],maps:[],ready:true,

@@ -1,11 +1,47 @@
 import {
   BufferGeometry, Color, DoubleSide, Float32BufferAttribute, MathUtils, MeshStandardMaterial,
-  Ray, SkinnedMesh, Triangle, Uint16BufferAttribute, Vector3, type Skeleton,
+  Ray, SkinnedMesh, Triangle, Uint16BufferAttribute, Vector3, type Skeleton, type Object3D,
 } from "three";
 import { MeshBVH } from "three-mesh-bvh";
 import type { PieceColors } from "./clothingPieces";
 import type { CharacterLook } from "./characterCatalog";
+import { blendGownSkin } from "./gownDrape";
+import { fitWardrobeSurface } from "./wardrobeSurface";
+import { wardrobeCoverageSurface } from "./wardrobeCoverage";
 import { HOODED_GOWN } from "./wardrobeDressFit";
+
+/** Tuck Vesper's textured front locks inside the actual hood at each bind-pose height. */
+export function fitHoodFringe(source: BufferGeometry, garment: Object3D) {
+  const fringe = fitWardrobeSurface(source, [p => p.z - .025, p => p.y - 1.412], 0, true);
+  if (!fringe) return;
+  const walls: MeshBVH[] = [];
+  garment.traverse(part => {
+    if (!(part instanceof SkinnedMesh) || !part.name.startsWith("CLOTH_MEDIEVAL_05_")) return;
+    const wall = wardrobeCoverageSurface(part.geometry, [1.41, 1.75]);
+    if (wall) walls.push(wall);
+  });
+  const position = fringe.getAttribute("position"), ray = new Ray(), point = new Vector3();
+  for (let i = 0; i < position.count; i++) {
+    point.fromBufferAttribute(position, i);
+    ray.origin.set(0, point.y, .016);
+    ray.direction.subVectors(point, ray.origin);
+    const radius = ray.direction.length();
+    if (!radius) continue;
+    ray.direction.normalize();
+    let limit = radius;
+    for (const wall of walls) {
+      const hit = wall.raycastFirst(ray, DoubleSide);
+      if (hit) limit = Math.min(limit, Math.max(0, hit.distance - .006));
+    }
+    if (limit < radius) {
+      ray.at(limit, point);
+      position.setXYZ(i, point.x, point.y, point.z);
+    }
+  }
+  walls.forEach(wall => wall.geometry.dispose());
+  fringe.computeBoundingSphere();
+  return fringe;
+}
 
 export const HOODED_GOWN_DYES = [
   { key: "color", piece: "dress", field: "color", label: "Gown fabric", original: "#392d46", theme: "color" },
@@ -44,6 +80,7 @@ function gownCloth(source: BufferGeometry, skeleton: Skeleton) {
   const prepared = source.clone(), position = source.getAttribute("position");
   const indices = source.getAttribute("skinIndex"), weights = source.getAttribute("skinWeight");
   const armJoints = skeleton.bones.map(({ name }) => /^(?:upperarm|lowerarm|hand)(?:_twist_\d+)?_[lr]$/.test(name));
+  const head = skeleton.bones.findIndex(bone => bone.name === "head");
   const regions = new Float32Array(position.count * 2);
   const point = new Vector3();
   for (let vertex = 0; vertex < position.count; vertex++) {
@@ -52,6 +89,9 @@ function gownCloth(source: BufferGeometry, skeleton: Skeleton) {
     for (let channel = 0; channel < 4; channel++) {
       if (armJoints[indices.getComponent(vertex, channel)]) followsArm += weights.getComponent(vertex, channel);
     }
+    // Turn the opening with the face while leaving the cowl seated on the shoulders.
+    const hood = MathUtils.smoothstep(point.y, 1.395, 1.52) * (1 - followsArm);
+    if (head >= 0 && hood > .001) blendGownSkin(prepared, vertex, new Map([[head, hood]]), 1 - hood);
     const cuff = MathUtils.smoothstep(Math.abs(point.x), .225, .333) * MathUtils.smoothstep(followsArm, .48, .88);
     const front = MathUtils.smoothstep(point.z, .02, .09);
     const skirt = (1 - MathUtils.smoothstep(point.y, .93, 1.05)) * (1 - MathUtils.smoothstep(Math.abs(point.x), .08, .128));

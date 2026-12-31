@@ -11,8 +11,21 @@ const stockDyes = appearanceOptions.hair_color.flatMap(({ id, label, color, zone
   zones ? [{ id, label, palette: { base: color, ...zones } }] : []);
 const stockPalettes = new Map(stockDyes.map(dye => [dye.id, dye.palette]));
 
-export function appearanceHairPalette(appearance: { hair_color: string; hair_palette?: HairPalette }) {
-  return appearance.hair_palette ?? stockPalettes.get(appearance.hair_color);
+export function isSharedCut(hair: string) {
+  return /^[RV]Cut_\d{2}$/.test(hair);
+}
+
+export function solidHairPalette(color: string) {
+  return palette(color, color, color, color);
+}
+
+// Single-color swatches previously fell through to the original chestnut atlas.
+const solidDyes = new Map(appearanceOptions.hair_color.filter(option => option.id !== "original")
+  .map(option => [option.id, solidHairPalette(option.color)]));
+
+export function appearanceHairPalette(appearance: { hair?: string; hair_color: string; hair_palette?: HairPalette }) {
+  return appearance.hair_palette ?? stockPalettes.get(appearance.hair_color)
+    ?? (isSharedCut(appearance.hair ?? "") ? solidDyes.get(appearance.hair_color) : undefined);
 }
 
 export const HAIR_COLOR_THEMES = {

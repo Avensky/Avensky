@@ -14,9 +14,11 @@ impl Server {
         });
         if !has_recipient { return; }
 
-        // Discovery validates the installed collider files. Read them once per
-        // publication on a blocking worker, outside the social/physics locks.
-        let Ok(maps) = tokio::task::spawn_blocking(available_maps).await else {
+        // Check the installed catalog on a blocking worker, outside the social
+        // and physics locks. Only new or changed maps need full validation.
+        let staging = self.private_staging;
+        let work_fleet = staging && crate::world::regional_mixed_room::work_fleet_configured();
+        let Ok(maps) = tokio::task::spawn_blocking(move || available_maps(staging)).await else {
             return;
         };
         // Read room phases before acquiring the control-plane data locks. A
@@ -70,7 +72,9 @@ impl Server {
                     super::uri::view(&data, profile, player, world, definition, now)));
             let person = |id: &String| {
                 let online = by_profile.get(id.as_str()).copied();
-                json!({"id":id,"name":data.profiles.get(id).map(|p|p.display_name()).unwrap_or("Unavailable player"),"online":online.is_some(),"team":online.filter(|peer|peer.world_id==client.world_id && client.world_id.is_some()).map(|peer|peer.team.as_str())})
+                let title = data.profiles.get(id).and_then(|p| p.active_character.as_deref())
+                    .and_then(|career| data.relationships.title(career));
+                json!({"id":id,"title":title,"name":data.profiles.get(id).map(|p|p.display_name()).unwrap_or("Unavailable player"),"online":online.is_some(),"team":online.filter(|peer|peer.world_id==client.world_id && client.world_id.is_some()).map(|peer|peer.team.as_str())})
             };
             let players: Vec<Value> = clients
                 .values()
@@ -81,14 +85,48 @@ impl Server {
             let teammates: Vec<Value> = profile.friends.iter().map(person).collect();
             let requests:Vec<Value>=data.friend_requests.iter().filter(|(from,to)|from==actor || to==actor).map(|(from,to)|json!({"player":person(if from==actor{to}else{from}),"incoming":to==actor})).collect();
             let groups:Vec<Value>=data.groups.values().filter(|group|group.members.contains(actor)||group.invited.contains(actor)).map(|group|json!({"id":group.id,"name":group.name,"owner_id":group.owner_id,"joined":group.members.contains(actor),"members":group.members.iter().map(person).collect::<Vec<_>>(),"invited":if group.owner_id==*actor{group.invited.iter().map(person).collect::<Vec<_>>()}else{vec![]}})).collect();
-            let invitations:Vec<Value>=data.world_invites.iter().filter(|invite|invite.to==*actor && invite.expires>now).filter_map(|invite|data.worlds.get(&invite.world_id).map(|world|json!({"id":invite.id,"world_id":world.id,"world_name":world.name,"map":world.map,"from":person(&invite.from),"tire_thermals":world.tire_thermals,"locked":world.password_hash.is_some(),"expires":invite.expires}))).collect();
-            let worlds:Vec<Value>=data.worlds.values().filter(|world|world.listed || world.owner_id.as_ref()==Some(actor) || client.world_id==Some(world.id) || data.world_invites.iter().any(|invite|invite.to==*actor && invite.world_id==world.id && invite.expires>now)).map(|world|{
+            let invitations:Vec<Value>=data.world_invites.iter().filter(|invite|invite.to==*actor && invite.expires>now).filter_map(|invite|data.worlds.get(&invite.world_id).filter(|world| world.visible_in_environment(staging)).map(|world|json!({"id":invite.id,"world_id":world.id,"world_name":world.name,"map":world.map,"from":person(&invite.from),"tire_thermals":world.tire_thermals,"locked":world.password_hash.is_some(),"expires":invite.expires}))).collect();
+            let worlds:Vec<Value>=data.worlds.values().filter(|world|world.visible_in_environment(staging))
+                .filter(|world|world.listed || world.owner_id.as_ref()==Some(actor) || client.world_id==Some(world.id) || data.world_invites.iter().any(|invite|invite.to==*actor && invite.world_id==world.id && invite.expires>now)).map(|world|{
                 let members = world_members.get(&world.id).map(Vec::as_slice).unwrap_or_default();
                 let can_share=world.owner_id.as_ref()==Some(actor)||client.world_id==Some(world.id);
                 let walkable = crate::hub::available(world);
-                json!({"can_edit":data.can_edit_world(world,actor,permissions),"mode_approved":data.authored.approved.contains_key(&world.id),"id":world.id,"name":world.name,"map":world.map,"owner_id":world.owner_id,"listed":world.listed,"mode":world.mode,"team_size":world.mode.map(|mode|crate::alpha::MatchFormat::for_world(mode,world.max_players).team_size),"max_players":if walkable{world.max_players.min(self.max_players)}else if alpha.enabled&&world.mode.is_none(){1}else{world.max_players},"players":members.len(),"active":runtimes.contains_key(&world.id),"tire_thermals":world.tire_thermals,"walkable":walkable,"locked":world.password_hash.is_some(),"invite_code":if can_share{Some(&world.invite_code)}else{None},"members":if can_share { members } else { &[] }})
+                let mut entry = json!({"can_edit":data.can_edit_world(world,actor,permissions),"mode_approved":data.authored.approved.contains_key(&world.id),"id":world.id,"name":world.name,"map":world.map,"owner_id":world.owner_id,"listed":world.listed,"mode":world.mode,"team_size":world.mode.map(|mode|crate::alpha::MatchFormat::for_world(mode,world.max_players).team_size),"max_players":if walkable || self.private_staging && world.is_staging_marina(){world.max_players.min(self.max_players)}else if alpha.enabled&&world.mode.is_none(){1}else{world.max_players},"players":members.len(),"active":runtimes.contains_key(&world.id),"tire_thermals":world.tire_thermals,"walkable":walkable,"locked":world.password_hash.is_some(),"invite_code":if can_share{Some(&world.invite_code)}else{None},"members":if can_share { members } else { &[] }});
+                if world.is_staging_marina() { entry["staging_marina"] = json!(true); }
+                if staging && super::team_race::venue_available(&data, world) { entry["team_race"] = json!(true); }
+                if work_fleet && client.staging_session.as_deref().is_some_and(|s| !s.is_empty())
+                    && data.authored.main_world == Some(world.id) && data.regional_entry() == Some(world.id)
+                {
+                    entry["walkable"] = json!(true);
+                    entry["regional_garage_fleet"] = json!(true);
+                    entry["regional_work_fleet"] = json!(true);
+                    entry["regional_baja_trial"] = json!(true);
+                    // Only a server with the admitted service chassis and a
+                    // registered active character advertises the temporary trial.
+                    if self.player_accounts_enabled() && profile.account.is_some()
+                        && profile.active_character.as_ref().is_some_and(|id| profile.characters.contains_key(id))
+                        && crate::world::regional_mixed_room::palm_vehicle_config(crate::emergency_vehicle::AMBULANCE_ID).is_some()
+                    {
+                        entry["regional_ems_trial"] = json!(true);
+                    }
+                }
+                if staging && world.regional_flight_practice() { entry["regional_flight"] = json!(true); }
+                entry
             }).collect();
-            let view=json!({"type":"social_state","data":{"quest":quest,"uri":uri,"walking_vehicles":crate::hub::WALKING_VEHICLES,"permissions":permissions,"main_world_id":data.authored.main_world,"garage_world_id":data.worlds.values().find(|w| w.is_garage_hub()).map(|w| w.id),"roster":data.authored.drivers.values().collect::<Vec<_>>(),"profile":profile.player_view(self.player_accounts_enabled()),"alpha":Self::alpha_view_for_phases(&alpha,actor,player,&clients,&data,self.max_active_worlds,&phases),"players":players,"teammates":teammates,"requests":requests,"groups":groups,"worlds":worlds,"world_invites":invitations,"current_world_id":client.world_id,"limits":{"active_worlds":runtimes.len(),"max_active_worlds":self.max_active_worlds,"active_players":active_players,"max_players":self.max_players},"maps":maps}}).to_string();
+            // Only publish a server-confirmed checkpoint for this character in
+            // the currently configured shared world. No client-provided XYZ is trusted.
+            let world_resume = data.authored.main_world.and_then(|world_id|
+                data.worlds.get(&world_id).and_then(|world|
+                    profile.world_resumes.get(profile.career_id())
+                        .filter(|resume| resume.for_world(world_id, &world.map))));
+            let walking_vehicles = if work_fleet && client.world_id.is_some()
+                && client.world_id == data.authored.main_world && client.world_id == data.regional_entry()
+            {
+                &crate::hub::travel::WALKING_MODELS[..]
+            } else {
+                &crate::hub::WALKING_VEHICLES[..]
+            };
+            let view=json!({"type":"social_state","data":{"radio_ratings":data.radio.view(actor),"relationships":profile.active_character.as_deref().map(|id| data.relationships.view(id,now)),"quest":quest,"uri":uri,"walking_vehicles":walking_vehicles,"permissions":permissions,"full_garage":self.full_garage(player,profile),"regional_world_id":data.regional_entry(),"main_world_id":data.authored.main_world,"world_resume":world_resume,"garage_world_id":data.worlds.values().find(|w| w.is_garage_hub()).map(|w| w.id),"roster":data.authored.drivers.values().collect::<Vec<_>>(),"profile":profile.player_view(self.player_accounts_enabled()),"alpha":Self::alpha_view_for_phases(&alpha,actor,player,&clients,&data,self.max_active_worlds,&phases),"players":players,"teammates":teammates,"requests":requests,"groups":groups,"worlds":worlds,"world_invites":invitations,"current_world_id":client.world_id,"limits":{"active_worlds":runtimes.len(),"max_active_worlds":self.max_active_worlds,"active_players":active_players,"max_players":self.max_players},"maps":maps}}).to_string();
             client.social.send_if_modified(|current| {
                 if current.as_ref() == Some(&view) {
                     false

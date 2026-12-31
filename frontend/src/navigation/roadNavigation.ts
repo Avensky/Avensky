@@ -13,6 +13,7 @@ export function buildRoadGraph(boxes: DebugAabbBox[]): RoadGraph {
     roads: Road[] = [];
   for (const box of boxes) {
     if (
+      box.id === "authored_ground" ||
       !["road", "intersection"].includes(box.kind) ||
       !box.center?.every(Number.isFinite) ||
       !box.half_extents?.every(Number.isFinite)

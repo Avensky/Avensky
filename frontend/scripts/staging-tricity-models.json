@@ -1,0 +1,232 @@
+[
+  {
+    "url": "/models/buildings/tricities/Industrial-Bin_000.glb",
+    "sha256": "f403e3d1ef97f213fe67144a720f5fd22885ec99a2b5b49f9b3b02bcc78a0a54",
+    "size": 290988
+  },
+  {
+    "url": "/models/buildings/tricities/Industrial-Dumpster_000.glb",
+    "sha256": "fe6daa4648f46f29cd5a6e7488e3cbbfa0583955d206e937da54addcb88ad572",
+    "size": 383328
+  },
+  {
+    "url": "/models/buildings/tricities/Industrial-Forklift_000.glb",
+    "sha256": "fb8a78e23dbe181e48f05f8f78551b74c6a7fb0a867f7231f42fef813a6ca2eb",
+    "size": 1581172
+  },
+  {
+    "url": "/models/buildings/tricities/Industrial-Industrial_Crate_000.glb",
+    "sha256": "b35c27bc7b19f5be3957ccc79fd29d0ab131588651ce72ba7081bd58983c6a6f",
+    "size": 398608
+  },
+  {
+    "url": "/models/buildings/tricities/Industrial-Lamp_Assembly_A.glb",
+    "sha256": "bd609e79ece62c1f9076ca2219e9d602be1a6722ca544941d3a6d974a0001d59",
+    "size": 385140
+  },
+  {
+    "url": "/models/buildings/tricities/Industrial-Lamp_Assembly_B.glb",
+    "sha256": "9ca445a65a238e27441c16ebfff072f680d7725aae6a9d2030c9aa6cc226ac97",
+    "size": 385896
+  },
+  {
+    "url": "/models/buildings/tricities/Industrial-RoadConstructionCone_000.glb",
+    "sha256": "b39e66f15f40ecba79faec698befa4fe18b6e17e8006b3343ce731e2b50991d4",
+    "size": 169684
+  },
+  {
+    "url": "/models/buildings/tricities/Industrial-Sign_Assembly_A.glb",
+    "sha256": "9db573cb3a82b522b7ab63d15f851e40a5eedd2cacaae1db1043b3f28edf57d2",
+    "size": 444572
+  },
+  {
+    "url": "/models/buildings/tricities/Industrial-TrashBags_000.glb",
+    "sha256": "1602b290c228d30fde67b1c29bd149c18f003c1651697fee45271b9fc8fd5504",
+    "size": 474016
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-Arcade.glb",
+    "sha256": "c7109d1f28d2d3a8704d74f1244446b72b6ec97d0a5cd8a14d8bded5808852e4",
+    "size": 827340
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-Bookstore.glb",
+    "sha256": "06ec3b06a344a00328104150d15895f4f43fec49659e1506dfd3172ea5ecc8fa",
+    "size": 533716
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-Cafe.glb",
+    "sha256": "33ce84791b3a18227bcc1b8450fd0beb5e0ca2eb00d2b151933cfb638c00bc38",
+    "size": 423656
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-Comedy.glb",
+    "sha256": "95a93680314ca4d53567f9447d8361f6449e56d816f9c673fb35917a0fb51154",
+    "size": 865624
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-CornerOffice.glb",
+    "sha256": "bf84d78c8e33feb578e5f8f1f24864cf5766731b23588dc0226f908097c38b38",
+    "size": 813452
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-Flatiron.glb",
+    "sha256": "83f84aabb65635d0ad55f7d19e2451afca7783d5965e3c06a8685cfafdcc055e",
+    "size": 5616260
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-Laundry.glb",
+    "sha256": "c84961737213d14bd877e4a1be6da7b7d5b88956e1f6e7bd2cdca409547cd2d5",
+    "size": 336240
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-Office.glb",
+    "sha256": "564a24db761bc491df89620c63fa14e7d6e1829599c9874739f495354fed91f4",
+    "size": 711604
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-RetailTower.glb",
+    "sha256": "dad3c8404717e43b6a3e67c1ba95dac1882aa1b382a37f23cbae11ff291c98f9",
+    "size": 1363084
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-Tower.glb",
+    "sha256": "064ef3fc4380daecb2738155bb2fb3a82745dbed1801dafb0efc078c760b4927",
+    "size": 695384
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-backwater-burger.glb",
+    "sha256": "e366688ef9ff32eed36b6c211d302a3066c0d377c7f54faa4c04865444e601ce",
+    "size": 604528
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-com-low-01-2x2-level-1.glb",
+    "sha256": "707a2f3bf04873f23e84b8cf1ab70429ee1ce04a999462fb4906ca5564c47a15",
+    "size": 802240
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-com-low-01-2x3-level-1.glb",
+    "sha256": "fc39c561ee0811bafa961e6133457c919e31c90668c5d11eda69e0f8868ef9b0",
+    "size": 950376
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-eastbank-public-works.glb",
+    "sha256": "1d999567f1a8d2eb766c6cbf84151200516d3fea902930b1305d9ba96029fba2",
+    "size": 1396012
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-freight-warehouse.glb",
+    "sha256": "6eb05afaf998f2ebed908ae3c591f3abec69c30005a6fb430bdc6f795a18f3b0",
+    "size": 691788
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-fry-guys-1x3.glb",
+    "sha256": "94b45d437c4ae0babe02a56ef1a6a983f60f260e812456908d55d99ff361d38b",
+    "size": 941340
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-industrial-block-one.glb",
+    "sha256": "9c25914372b51bc63150c3f8658ba78e027e8ba68f70aa3b46ea80220feaa3cf",
+    "size": 3833044
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-industrial-brick-commercial.glb",
+    "sha256": "b9e8e05d29ed3a15bcfa1f650438cc5b3709878da7acefe608ecce78f7255e7d",
+    "size": 5399524
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-industrial-canal-works.glb",
+    "sha256": "fe3c23b47f25422178af5944ff9b41ccefb131986eb95d94a4653db5f81710de",
+    "size": 4667320
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-industrial-dockside-works.glb",
+    "sha256": "bbb9e4af4d192c4628fc65f78d069b65ef26ec8a919ff33f42acfcd366c0e1cd",
+    "size": 4595172
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-industrial-east-canal.glb",
+    "sha256": "641441991ee48ea0f234a80c80b39eeea2192948d33e4ec30f16042c9f172fd6",
+    "size": 3645656
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-industrial-foundry-row.glb",
+    "sha256": "86ad9102e8c6d4be03c7d2f20ecba08f4cfa10749461d1ae82ed77dae4bbf4d6",
+    "size": 3722288
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-industrial-freight-court.glb",
+    "sha256": "b755d08e4b06e3656ef8fde814c92041fd58407fc985aa8cd75da4d1bf14b871",
+    "size": 4968320
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-industrial-yellow-brick-works.glb",
+    "sha256": "88322ff7ca38aeadb42d73a31b63546630fb547571d4868fea1ead28af9a8d8f",
+    "size": 4297928
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-ridge-bungalow.glb",
+    "sha256": "1a991b31bf4ba52ffb3fe7b53965f1e59ce5317f1bb9ff34a5c7f63a274ade1c",
+    "size": 925232
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-ridge-courtyard-house.glb",
+    "sha256": "ab4b975b161c0e53ace6dfec8ad36f62c1a4e250c535aaf54ea308476fb1064d",
+    "size": 881896
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-ridge-duplex.glb",
+    "sha256": "b74377e9943caf082d81c29cdf883ec6a6a906b959e183ebe135daa3a9b1ebf9",
+    "size": 971136
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-ridge-library.glb",
+    "sha256": "abfac34da12041e4e675be8ff66bc75fe4be6541950b7df2241fbb8847192617",
+    "size": 1564112
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-shop-03b-3x2-level-1.glb",
+    "sha256": "8877a7a47a202f874784d6e19b1f01946b09b657a1bdadf7e14c39fc8eaea927",
+    "size": 919880
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-suburbs-elm-apartments.glb",
+    "sha256": "e646b899a4aca1defdbd65d144172dc4d1298ae32aeec6e62385212dd7742cf7",
+    "size": 6295084
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-suburbs-garden-row.glb",
+    "sha256": "8c41d2005f272e2d5ef3cb533139c0e88065cc6cad8af422848b92f02050925b",
+    "size": 4815828
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-suburbs-juniper-house.glb",
+    "sha256": "ea44d96520fb73c08024c9f1f500007bb97781ea8a75f5e37b4348d9c647316e",
+    "size": 5392524
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-suburbs-linden-house.glb",
+    "sha256": "6d424e3d2f1f375b9737f47b55abf98b34efdca55159d720bac785f22201e546",
+    "size": 5356896
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-suburbs-maple-house.glb",
+    "sha256": "c7106620293453c43ecf32fd8db6a751eac8d04b138b6413cf1e7ffe60cff090",
+    "size": 4851208
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-suburbs-market-row.glb",
+    "sha256": "4217f79918780dee994926a2cf325da063e40faededef0459ba8159c7382e7b2",
+    "size": 6396404
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-suburbs-park-apartments.glb",
+    "sha256": "ee88ec7b38de14524efd7f8db790b2c81664217c4951933612d8c019aada8548",
+    "size": 6224840
+  },
+  {
+    "url": "/models/buildings/tricities/Infill-suburbs-willow-court.glb",
+    "sha256": "c5b4cb622b774c521faf7aea341c3d18103e08027f820cba4b8d9261bb88be78",
+    "size": 4861732
+  }
+]

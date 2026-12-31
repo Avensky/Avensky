@@ -21,12 +21,14 @@ impl PhysicsWorld {
     /// Impact batches validate all attackers before resolving reciprocal lethal
     /// hits. This path preserves that simultaneous policy and credits one event.
     pub(crate) fn apply_validated_vehicle_damage(&mut self,victim:&str,attacker:Option<&str>,amount:f32,kind:&str)->bool {
+        if self.vehicles.get(victim).is_some_and(|v| v.yard_custody) { return false; }
         if self.dive_protected(victim) || self.garage_protected(victim) || attacker.is_some_and(|id| self.garage_protected(id)) {return false;}
         let amount=amount*if self.ctf_carriers.contains(victim){crate::ctf::CARRIER_DAMAGE_FACTOR}else{1.0};
         let amount=self.absorb_guard_damage(victim,attacker,amount,kind);
         self.record_vehicle_damage(victim,attacker,amount,kind)
     }
     pub(crate) fn defeat_from_environment(&mut self, victim: &str, reason: &str) {
+        if self.vehicles.get(victim).is_some_and(|v| v.yard_custody) { return; }
         let Some(health) = self.vehicle_health.get_mut(victim) else { return };
         if health.lost_to_environment() { return; }
         if health.defeated && health.disabled_reason != "fuel" {
@@ -67,11 +69,14 @@ impl PhysicsWorld {
     }
 
     fn disable_vehicle_controls(&mut self,player:&str){
+        self.return_flatbed(player);
         self.barrages.remove(player);
         self.suspend_shields(player);
         if let Some(vehicle)=self.vehicles.get_mut(player){
             vehicle.throttle=0.0;vehicle.steer=0.0;vehicle.brake=0.0;vehicle.handbrake=0.0;
             vehicle.pitch=0.0;vehicle.yaw=0.0;vehicle.roll=0.0;vehicle.ascend=0.0;vehicle.player_flags=0;
+            vehicle.windup = Default::default();
+            vehicle.rideshare = None;
             vehicle.ram.cancel();vehicle.ram.requested=false;
             vehicle.powertrain.boost_requested=false;vehicle.powertrain.boost_active=false;vehicle.powertrain.running=false;
             vehicle.powertrain.engine_requested=false;vehicle.powertrain.drive_throttle=0.0;vehicle.powertrain.direction_brake=0.0;
@@ -146,9 +151,10 @@ impl PhysicsWorld {
         let before_fuel=target_vehicle.powertrain.fuel_liters;
         target_vehicle.powertrain.refill_gauges(target_vehicle.config.resources);
         let fuel_gained=target_vehicle.powertrain.fuel_liters-before_fuel;
-        target_vehicle.powertrain.engine_requested=true;target_vehicle.powertrain.running=true;target_vehicle.powertrain.rpm=target_vehicle.config.resources.idle_rpm;
+        let has_motor = target_vehicle.config.propulsion == crate::vehicle_state::BoatPropulsion::Motor;
+        target_vehicle.powertrain.engine_requested=has_motor;target_vehicle.powertrain.running=has_motor;target_vehicle.powertrain.rpm=target_vehicle.config.resources.idle_rpm;
         target_vehicle.powertrain.boost_requested=false;target_vehicle.powertrain.boost_active=false;
-        target_vehicle.vehicle_flags.insert(VehicleStateFlags::ENGINE_ON);target_vehicle.vehicle_flags.remove(VehicleStateFlags::BOOST);
+        target_vehicle.vehicle_flags.set(VehicleStateFlags::ENGINE_ON,has_motor);target_vehicle.vehicle_flags.remove(VehicleStateFlags::BOOST);
         target_vehicle.throttle=0.0;target_vehicle.steer=0.0;target_vehicle.brake=0.0;target_vehicle.handbrake=0.0;target_vehicle.player_flags=0;
         target_vehicle.ram.cancel();target_vehicle.ram.requested=false;
         let health=self.vehicle_health.get_mut(target).unwrap();let (combat,healed)=health.revive();let maximum_hp=health.max_hp;health.stats.gain_fuel(fuel_gained);
@@ -197,10 +203,11 @@ impl PhysicsWorld {
 
     pub(crate) fn advance_vehicle_lives(&mut self,dt:f32){
         if !dt.is_finite()||dt<=0.0{return;}
-        let empty:Vec<_>=self.vehicles.iter().filter(|(id,v)|!self.is_defeated(id)&&v.config.resources.fuel_capacity_liters.is_finite()&&v.config.resources.fuel_capacity_liters>0.0&&v.powertrain.fuel_liters.is_finite()&&v.powertrain.fuel_liters<=0.0).map(|(id,_)|id.clone()).collect();
+        let empty:Vec<_>=self.vehicles.iter().filter(|(id,v)|!v.yard_custody&&!self.is_defeated(id)&&v.config.resources.fuel_capacity_liters.is_finite()&&v.config.resources.fuel_capacity_liters>0.0&&v.powertrain.fuel_liters.is_finite()&&v.powertrain.fuel_liters<=0.0).map(|(id,_)|id.clone()).collect();
         for id in empty {if self.vehicle_health.get_mut(&id).is_some_and(|health|health.disable_for_fuel()){self.disable_vehicle_controls(&id);}}
         let mut ready=Vec::new();
         for (id,health) in &mut self.vehicle_health {
+            if self.vehicles.get(id).is_some_and(|v| v.yard_custody) { continue; }
             if health.defeated {
                 if let Some(vehicle)=self.vehicles.get_mut(id) {
                     vehicle.ram.cooldown=(vehicle.ram.cooldown-dt).max(0.0);
@@ -220,10 +227,12 @@ impl PhysicsWorld {
             let cooldown=vehicle.ram.cooldown;
             vehicle.ram=crate::ram::RamState::default();vehicle.ram.cooldown=cooldown;
             vehicle.powertrain=crate::powertrain::Powertrain::new(vehicle.config.resources);
+            vehicle.small_craft=Default::default();
+            vehicle.brake_heat = Default::default();
             vehicle.powertrain.refill_gauges(vehicle.config.resources);
             vehicle.cockpit=crate::cockpit::Cockpit::default();
             vehicle.throttle=0.0;vehicle.steer=0.0;vehicle.brake=0.0;vehicle.handbrake=0.0;vehicle.player_flags=0;
-            vehicle.vehicle_flags.insert(VehicleStateFlags::ENGINE_ON);
+            vehicle.vehicle_flags.set(VehicleStateFlags::ENGINE_ON,vehicle.powertrain.running);
             vehicle.vehicle_flags.remove(VehicleStateFlags::BOOST);
             if let Some(body)=self.bodies.get_mut(vehicle.body){body.set_enabled(true);for handle in body.colliders(){if let Some(c)=self.colliders.get_mut(*handle){c.set_collision_groups(crate::physics::vehicle_collision_groups(false));c.set_enabled(true);}}}
             if self.tire_thermals {if let Some(wheels)=self.wheels.get_mut(&vehicle.body){for wheel in wheels {wheel.thermal=Default::default();}}}

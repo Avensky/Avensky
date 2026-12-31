@@ -1,3 +1,9 @@
+export const CLASSIC_FLEET_MAP = "harbor_canal_fleet_classic";
+export const TIMES_SQUARE_MAP = "times_square";
+export function installedMapId(mapId: string): string {
+  return mapId === CLASSIC_FLEET_MAP ? "harbor_canal_fleet" : mapId;
+}
+
 /** Manifest normalization shared by the world picker and headless tests. */
 export type MapDefinition = {id:string;name:string;desc:string};
 // Zustand selectors must return the same reference while their source state
@@ -29,6 +35,7 @@ export function installedMapDefinitions(manifest:unknown):MapDefinition[]{
   });
 }
 
-export function visibleMapDefinitions(installed:MapDefinition[],serverIds:string[]|null){
-  return serverIds===null?installed:installed.filter(map=>serverIds.includes(map.id));
+export function visibleMapDefinitions(installed:MapDefinition[],serverIds:string[]|null, timesSquareAvailable=false){
+  return installed.filter(map => (map.id !== TIMES_SQUARE_MAP || timesSquareAvailable) &&
+    (serverIds === null || serverIds.includes(map.id)));
 }

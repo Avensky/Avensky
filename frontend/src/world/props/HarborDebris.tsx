@@ -1,13 +1,22 @@
+import {FallingLeaf} from "./BridgeLeaf";
+import {FallenFixture} from "./FallenFixture";
+import {isFence} from "../../worldBuilder/fences/catalog";
 import {useEffect,useRef,useState} from 'react';
 import {useFrame} from '@react-three/fiber';
 import type {Group,Mesh} from 'three';
 import {PieceModel} from '../../worldBuilder/scene/LayoutMeshes';
 import type {LayoutObject,WorldLayout} from '../../worldBuilder/document/layoutDocument';
 import {useNetworkStore} from '../../store/session/networkStore';
+import {swellHeight} from '../coastalWaves';
+import {vehiclePresentationSeconds} from '../../hooks/usePhysicsInterpolator';
 import {bridgeAngle} from './bridgeMotion';
 
 type Fall={item:LayoutObject;key:number;start:number;angle:number};
-const canFall=(o:LayoutObject)=>['canal-lift','highway-guardrail','downtown-metal-barrier'].includes(o.piece);
+function canTip(o: LayoutObject) {
+  return ["pass-marker", "lamp", "harbor-lamp", "highway-lamp"].includes(o.piece);
+}
+
+const canFall=(o:LayoutObject)=>isFence(o.piece)||['canal-lift','downtown-metal-barrier'].includes(o.piece);
 function DebrisPiece({fall,layout}:{fall:Fall;layout:WorldLayout}){
   const root=useRef<Group>(null),ring=useRef<Mesh>(null);
   const {item}=fall;
@@ -31,8 +40,9 @@ function DebrisPiece({fall,layout}:{fall:Fall;layout:WorldLayout}){
       const sign=Math.sign((item.position[0]-258)*nx+(item.position[2]-439)*nz)||1;
       dx=sign*nx;dz=sign*nz;
     }else if(!lift){
-      if(Math.abs(item.position[2])>285)dz=Math.sign(item.position[2]);
-      else dx=(Math.abs(item.position[0])<40?-1:1)*Math.sign(item.position[0]);
+      const a=item.yaw*Math.PI/180;
+      const side=/(river-rail|garage-slope)-2-/.test(item.id)?-1:1;
+      dx=side*Math.sin(a);dz=side*Math.cos(a);
     }
     const drop=1.7*t-4.905*t*t;
     o.position.set(item.position[0]+dx*3*t,item.position[1]+(waterfront?drop:Math.max(-.44,drop)),item.position[2]+dz*3*t);
@@ -43,42 +53,48 @@ function DebrisPiece({fall,layout}:{fall:Fall;layout:WorldLayout}){
       const age=t-impact;
       ring.current.visible=waterfront && age>=0 && age<.72;
       if(ring.current.visible){
-        const x=item.position[0]+dx*3*impact+(lift?(item.yaw===0?1:-1)*item.size[0]*.38:0);
-        ring.current.position.set(x,surface+.01,item.position[2]+dz*3*impact);
+        const reach=lift?item.size[0]*.38:0, yaw=item.yaw*Math.PI/180;
+        const x=item.position[0]+dx*3*impact+reach*Math.cos(yaw);
+        const z=item.position[2]+dz*3*impact-reach*Math.sin(yaw);
+        const time = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
+        ring.current.position.set(x, surface+swellHeight(x,z,time)+.04, z);
         ring.current.scale.setScalar((lift?2.4:1.1)*(.3+age*3.2));
       }
     }
   });
   return <><group ref={root} position={item.position}>
-    <group scale={item.size}><PieceModel item={item}/></group>
+    {lift?<FallingLeaf item={item}/>:<group scale={item.size}><PieceModel item={item}/></group>}
   </group><mesh ref={ring} visible={false} rotation={[-Math.PI/2,0,0]}>
     <ringGeometry args={[.78,1,24]}/><meshBasicMaterial color="#a4c2c7" transparent opacity={.55} depthWrite={false}/>
   </mesh></>;
 }
 
 export function HarborDebris({layout,destroyed}:{layout:WorldLayout;destroyed:string}){
-  const prev=useRef<{layout:WorldLayout;id:number|undefined;ids:Set<string>}|null>(null);
+  const prev=useRef<{layout:WorldLayout;id:number|undefined;destroyed:string;ids:Set<string>}|null>(null);
   const serial=useRef(0);
   const [falls,setFalls]=useState<Fall[]>([]);
-  useEffect(()=>{
+  useFrame(()=>{
     const snap=useNetworkStore.getState().snapshot;
-    const ids=new Set(destroyed.split('|').filter(Boolean)),old=prev.current;
+    const old=prev.current;
     const id=useNetworkStore.getState().room_id??undefined;
-    if(!snap){prev.current=null;setFalls([]);return;}
-    prev.current={layout,id,ids};
+    if(!snap){if(old){prev.current=null;setFalls([]);}return;}
+    if(old?.layout===layout && old.id===id && old.destroyed===destroyed)return;
+    const ids=new Set(destroyed.split('|').filter(Boolean));
+    prev.current={layout,id,destroyed,ids};
     // Joining a damaged world starts with its confirmed gap.
     if(!old||old.layout!==layout||old.id!==id){setFalls([]);return;}
     const start=performance.now();
-    const added=layout.objects.filter(o=>ids.has(o.id)&&!old.ids.has(o.id)&&canFall(o)).map(item=>({
+    const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const added=layout.objects.filter(o=>ids.has(o.id)&&!old.ids.has(o.id)&&(canFall(o)||(!reduced && canTip(o)))).map(item=>({
       item,key:++serial.current,start,angle:bridgeAngle(snap.tick,snap.drawbridge),
     }));
     setFalls(current=>[...current.filter(f=>ids.has(f.item.id)),...added].slice(-16));
-  },[layout,destroyed]);
+  });
   useEffect(()=>{
     if(!falls.length)return;
     const remaining=3400-(performance.now()-falls[0].start);
     const timer=setTimeout(()=>setFalls(current=>current.filter(f=>performance.now()-f.start<3400)),Math.max(5,remaining));
     return ()=>clearTimeout(timer);
   },[falls]);
-  return <>{falls.map(f=><DebrisPiece key={f.key} fall={f} layout={layout}/>)}</>;
+  return <>{falls.map(f=>canTip(f.item) ? <FallenFixture key={f.key} item={f.item} start={f.start}/> : <DebrisPiece key={f.key} fall={f} layout={layout}/>)}</>;
 }

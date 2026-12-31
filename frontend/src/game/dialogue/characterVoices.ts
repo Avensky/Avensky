@@ -4,18 +4,38 @@ import type { CharacterPersonality } from "../characters/characterPersonality";
 
 export const CHARACTER_VOICES = [
   { id: "grounded", body: "male", label: "Grounded", pitchLabel: "Low", delivery: "Resonant" },
-  { id: "dry", body: "male", label: "Dry", pitchLabel: "Mid", delivery: "Measured" },
-  { id: "quick", body: "male", label: "Quick", pitchLabel: "High", delivery: "Energetic" },
+  { id: "dry", body: "male", label: "Dry", pitchLabel: "Mid", delivery: "British · Measured" },
+  { id: "quick", body: "male", label: "Quick", pitchLabel: "Mid", delivery: "Energetic" },
   { id: "steady", body: "male", label: "Steady", pitchLabel: "Low", delivery: "Collected" },
+  { id: "spark", body: "male", label: "Spark", pitchLabel: "Mid", delivery: "Lively · American" },
+  { id: "echo", body: "male", label: "Echo", pitchLabel: "Low", delivery: "Conversational · American" },
+  { id: "fable", body: "male", label: "Fable", pitchLabel: "Mid", delivery: "Expressive · British" },
+  { id: "ren", body: "male", label: "Ren · Japanese", locale: "ja-JP", pitchLabel: "Low", delivery: "Warm" },
+  { id: "sora", body: "male", label: "Sora · Japanese", locale: "ja-JP", pitchLabel: "Mid", delivery: "Easygoing" },
+  { id: "daichi", body: "male", label: "Daichi · Japanese", locale: "ja-JP", pitchLabel: "Low", delivery: "Measured" },
+  { id: "mateo", body: "male", label: "Mateo · Spanish (Mexico)", locale: "es-MX", pitchLabel: "Mid", delivery: "Warm" },
+  { id: "gael", body: "male", label: "Gael · Spanish (LatAm)", locale: "es-419", pitchLabel: "Low", delivery: "Conversational" },
+  { id: "pablo", body: "male", label: "Pablo · Spanish (Spain)", locale: "es-ES", pitchLabel: "Mid", delivery: "Direct" },
   { id: "clear", body: "female", label: "Clear", pitchLabel: "Low", delivery: "Conversational" },
   { id: "bright", body: "female", label: "Bright", pitchLabel: "High", delivery: "Expressive" },
   { id: "velvet", body: "female", label: "Velvet", pitchLabel: "Mid", delivery: "Smooth" },
   { id: "poised", body: "female", label: "Poised", pitchLabel: "High", delivery: "Composed" },
+  { id: "hana", body: "female", label: "Hana · Japanese", locale: "ja-JP", pitchLabel: "Mid", delivery: "Gentle" },
+  { id: "yui", body: "female", label: "Yui · Japanese", locale: "ja-JP", pitchLabel: "High", delivery: "Playful" },
+  { id: "mio", body: "female", label: "Mio · Japanese", locale: "ja-JP", pitchLabel: "Very high", delivery: "Lilting" },
+  { id: "luz", body: "female", label: "Luz · Spanish (LatAm)", locale: "es-419", pitchLabel: "Mid", delivery: "Conversational" },
+  { id: "alma", body: "female", label: "Alma · Spanish (Argentina)", locale: "es-AR", pitchLabel: "Mid", delivery: "Rioplatense" },
+  { id: "irene", body: "female", label: "Irene · Spanish (Spain)", locale: "es-ES", pitchLabel: "Mid", delivery: "Clear" },
   // Preserve the audio and label for previously saved characters.
   { id: "warm", body: null, label: "Warm", pitchLabel: "Mid", delivery: "Smooth" },
 ] as const;
 
 export type CharacterVoiceId = typeof CHARACTER_VOICES[number]["id"];
+
+export function voiceLocale(id: CharacterVoiceId) {
+  const profile = CHARACTER_VOICES.find(voice => voice.id === id);
+  return profile && "locale" in profile ? profile.locale : "en";
+}
 
 export const VOICE_PACES = [
   { id: "natural", label: "Natural", rate: 1 },
@@ -73,7 +93,8 @@ export function suggestCharacterVoice(body: CharacterBody, attitude: CharacterPe
 }
 
 export function equippedCharacterVoice(body: CharacterBody, attitude: CharacterPersonality | undefined, saved?: CharacterVoiceId | null) {
-  // Warm predates the category picker and remains valid for saved slots.
-  if (saved === "warm" || (saved && voicesForBody(body).some(voice => voice.id === saved))) return saved;
+  // The saved voice belongs to this career. Body/style suggest defaults only;
+  // changing a model must not silently replace an explicitly equipped voice.
+  if (saved && CHARACTER_VOICES.some(voice => voice.id === saved)) return saved;
   return suggestCharacterVoice(body, attitude, {});
 }

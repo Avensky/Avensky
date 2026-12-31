@@ -45,6 +45,27 @@ test('duplicate or reordered packets cannot replace a newer not-yet-published po
   assert.equal(delivery.coalesced, 0);
 });
 
+test('a renderer flush supersedes only its own fallback, whichever callback runs first', () => {
+  const {delivery, callbacks, published, render} = fixture();
+  delivery.offer({tick:1}, 10);
+  delivery.offer({tick:2}, 20);
+  const alreadyReady = [...callbacks.values()][0];
+  delivery.offer({tick:3}, 30);
+  delivery.flush();
+  delivery.flush();
+  assert.equal(callbacks.size, 0);
+  assert.deepEqual(published.map(p=>p.snapshot.tick), [1,3]);
+  assert.equal(published.at(-1).receivedMs, 30);
+  delivery.offer({tick:4}, 40);
+  alreadyReady();
+  assert.equal(published.at(-1).snapshot.tick, 3);
+  assert.equal(callbacks.size, 1);
+  render();
+  delivery.flush();
+  assert.deepEqual(published.map(p=>p.snapshot.tick), [1,3,4]);
+  assert.equal(delivery.coalesced, 1);
+});
+
 test('lifecycle boundaries publish immediately and supersede queued movement', () => {
   const {delivery, callbacks, published, render} = fixture();
   delivery.offer({tick:1, defeated:false}, 10);

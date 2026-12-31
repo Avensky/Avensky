@@ -1,14 +1,16 @@
 import { BufferGeometry, Float32BufferAttribute, MathUtils, Triangle, Uint16BufferAttribute, Vector3, type Skeleton } from "three";
 import { MeshBVH, type HitPointInfo } from "three-mesh-bvh";
 
+export const BELL_SLEEVE_GOWN = "medieval-02";
 export const HOODED_GOWN = "medieval-05";
 export const LACED_LINEN_DRESS = "medieval-01";
+export const RIBBON_WAIST_GOWN = "medieval-03";
 export const LINEN_NIGHTGOWN = "linen-nightgown";
 export const LINEN_NIGHTGOWN_BINDING = "CLOTH_LINEN_NIGHTGOWN_1_1";
 export const LINEN_NIGHTGOWN_FABRIC = "CLOTH_LINEN_NIGHTGOWN_2_0";
 
 export function usesLongGownFit(id: string) {
-  return id === "medieval-02" || id === LINEN_NIGHTGOWN;
+  return id === BELL_SLEEVE_GOWN || id === LINEN_NIGHTGOWN;
 }
 
 export function needsCloseDressFit(id: string) {
@@ -45,6 +47,7 @@ export function prepareCloseDressFit(body: BufferGeometry, skeleton: Skeleton, i
   if (!index || !skin || !normals || !body.hasAttribute("skinIndex") || !body.hasAttribute("skinWeight")) return;
   const arms = armSides(skeleton);
   const followsBody = usesLongGownFit(id);
+  const seatDepth = id === LINEN_NIGHTGOWN ? .012 : .039;
   const parts = [[], [], []] as number[][];
   const classifications = Uint8Array.from({ length: skin.count }, (_, vertex) => vertexArm(body, arms, vertex));
   for (let face = 0; face < index.count; face += 3) {
@@ -75,7 +78,7 @@ export function prepareCloseDressFit(body: BufferGeometry, skeleton: Skeleton, i
         const seatEase = followsBody && point.z < -.025
           ? MathUtils.smoothstep(point.y, .66, .84) * (1 - MathUtils.smoothstep(point.y, .92, 1.01))
             * MathUtils.smoothstep(-point.z, .025, .087) : 0;
-        const kneeEase = id === "medieval-02" && point.z > .02
+        const kneeEase = id === BELL_SLEEVE_GOWN && point.z > .02
           ? MathUtils.smoothstep(point.y, .36, .50) * (1 - MathUtils.smoothstep(point.y, .57, .73))
             * MathUtils.smoothstep(point.z, .02, .115) : 0;
         if (id === LINEN_NIGHTGOWN && point.y < .24) {
@@ -88,7 +91,7 @@ export function prepareCloseDressFit(body: BufferGeometry, skeleton: Skeleton, i
         if (seatEase || kneeEase) {
           fitted ??= source.clone();
           fitted.getAttribute("position").setXYZ(vertex, point.x * (1 + .065 * seatEase), point.y,
-            point.z - .039 * seatEase + .024 * kneeEase);
+            point.z - seatDepth * seatEase + .024 * kneeEase);
         }
         if (point.y <= (followsBody ? .77 : .90) || point.y >= 1.46) continue;
         const arm = vertexArm(source, arms, vertex);
@@ -138,7 +141,7 @@ export function prepareCloseDressFit(body: BufferGeometry, skeleton: Skeleton, i
         fitted ??= source.clone();
         point.addScaledVector(normal, adjustment);
         fitted.getAttribute("position").setXYZ(vertex, point.x * (1 + .065 * seatEase), point.y,
-          point.z - .039 * seatEase + .024 * kneeEase);
+          point.z - seatDepth * seatEase + .024 * kneeEase);
       }
       if (fitted) {
         if (joints && weights) {

@@ -1,4 +1,5 @@
 import type { MenuRow } from "../../components/menus/TabbedMenu";
+import { garageFloorFinish } from "../../assets/surfaceFinishCatalog";
 import {
   DEFAULT_GARAGE_EFFECTS,
   type GarageEffects,
@@ -105,7 +106,7 @@ export function garageSettingsRows(
     {
       id: "garage-floorFinish",
       label: "Floor finish",
-      value: settings.floorFinish === "metal" ? "Brushed steel" : "Sealed concrete",
+      value: garageFloorFinish(settings.floorFinish).label,
       action: () => update({ floorFinish: settings.floorFinish === "metal" ? "concrete" : "metal" }),
     },
     {

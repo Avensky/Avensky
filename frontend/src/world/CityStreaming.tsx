@@ -1,3 +1,5 @@
+import { useHubStore } from "../game/hub/hubStore";
+import { passengerBus } from "../game/social/busSeat";
 import {cityWallScene} from './facades/cityWallScene';
 import {
   Suspense,
@@ -39,6 +41,7 @@ import {
   CITY_REDUCED_ASSET,
 } from "./cityBlocks";
 import { collectCityShadowFrusta } from "./cityShadows";
+import { readSecondaryVehicleViews } from "../vehicles/drivers/secondaryVehicleViews";
 
 // Drei attaches its shared Draco loader after extendLoader returns.
 const cityLoader = (loader: {
@@ -91,10 +94,13 @@ export function CityStreaming({
     if (!rangeChanged && clock.elapsedTime - lastCheck.current < 0.1) return;
     lastCheck.current = clock.elapsedTime;
     previousDistance.current = settings.cityViewDistance;
-    const me = useNetworkStore.getState().getMe();
+    const network = useNetworkStore.getState();
+    const me = passengerBus(network) ?? network.getMe();
+    const hub = useHubStore.getState();
+    const focus = (hub.world === network.room_id && hub.world != null ? hub.actors[network.playerId]?.feet : undefined) ?? me?.position;
     const position =
-      !useGameStore.getState().editor && me
-        ? me.position
+      !useGameStore.getState().editor && focus
+        ? focus
         : [camera.position.x, camera.position.y, camera.position.z];
     camera.getWorldDirection(direction);
     const next = {
@@ -328,6 +334,7 @@ function PreparedCityAsset({
   const frustum = useMemo(() => new Frustum(), []),
     projection = useMemo(() => new Matrix4(), []);
   const shadowFrusta = useMemo(() => [] as Frustum[], []);
+  const captureFrusta = useMemo(() => [] as Frustum[], []);
   useEffect(() => {
     const abort = new AbortController(),
       progress = beginCityPreparation(visual.id);
@@ -404,12 +411,20 @@ function PreparedCityAsset({
       camera.matrixWorldInverse,
     );
     frustum.setFromProjectionMatrix(projection);
+    const views = readSecondaryVehicleViews();
+    for (let i = 0; i < views.length; i++) {
+      const view = views[i].camera;
+      (captureFrusta[i] ??= new Frustum()).setFromProjectionMatrix(
+        projection.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse));
+    }
+    captureFrusta.length = views.length;
     asset.group.updateWorldMatrix(true, false);
     asset.update(
       placements,
       frustum,
       shadows,
       shadows && visual.id !== "roads" ? collectCityShadowFrusta(scene, shadowFrusta) : undefined,
+      captureFrusta,
     );
   }, 0);
   if (!supported)

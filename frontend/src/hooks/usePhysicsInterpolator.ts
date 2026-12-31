@@ -1,3 +1,4 @@
+import { blendCrew, blendStroke } from "../net/smallCraftSnapshot";
 import { useConnectionView, useMotionView } from "../store/session/networkViews";
 // Render completed backend poses on a short timeline; never simulate forces here.
 import { useCallback, useEffect, useRef } from "react";
@@ -45,6 +46,7 @@ type TimedPose = { timeMs: number; pose: PhysicsEntitySnapshot };
 type History = {
   frames: TimedPose[];
   lastTick?: number;
+  respawns?: number;
   lastServerMs?: number;
   lastReceivedMs: number;
 };
@@ -122,7 +124,7 @@ function interpolateWheels(
       ...wheel,
       position: start.toArray() as [number,number,number],
       rotation: startRotation.toArray() as [number,number,number,number],
-      tire_contact: t<1 ? (prev.tire_contact && wheel.tire_contact ? prev.tire_contact.map((v,i)=>v+(wheel.tire_contact![i]-v)*t) as WheelSnapshot['tire_contact'] : prev.tire_contact) : wheel.tire_contact,
+      tire_contact: t<1 ? (prev.tire_contact && wheel.tire_contact ? prev.tire_contact.map((v,i)=>v+(wheel.tire_contact![i]-v)*t) as WheelSnapshot['tire_contact'] : null) : wheel.tire_contact,
       wheel_speed: lerpNumber(prev.wheel_speed, wheel.wheel_speed, t),
       steer_angle: lerpNumber(prev.steer_angle, wheel.steer_angle, t),
       // Contact is a discrete backend result, not a frontend collision test.
@@ -181,8 +183,14 @@ export class PhysicsInterpolationBuffer {
     // A confirmed blink jumps on its first authoritative pose. Do not fly the
     // camera through the gap or interpolate the burst back toward the origin.
     const blink = Boolean((pose.resource_mask ?? 0) & ResourceFlags.BLINK_STRESS) &&
-      !Boolean((prior?.resource_mask ?? 0) & ResourceFlags.BLINK_STRESS);
-    if (!history || receivedMs - history.lastReceivedMs > STALE_GAP_MS || blink) {
+      !((prior?.resource_mask ?? 0) & ResourceFlags.BLINK_STRESS);
+    // Safe respawn relocates the same entity. A teammate can revive it in place
+    // without changing this authoritative total. Older packets may omit stats.
+    const reported = pose.health?.stats?.respawns;
+    const respawns = reported !== undefined && Number.isSafeInteger(reported) && reported >= 0
+      ? Math.max(history?.respawns ?? 0, reported) : history?.respawns;
+    const respawned = history?.respawns !== undefined && respawns !== undefined && respawns > history.respawns;
+    if (!history || receivedMs - history.lastReceivedMs > STALE_GAP_MS || blink || respawned) {
       history = { frames: [], lastReceivedMs: receivedMs };
       this.histories.set(id, history);
     }
@@ -199,6 +207,7 @@ export class PhysicsInterpolationBuffer {
       timeMs = Math.max(tail.timeMs + .01, expected + correction, receivedMs - 12);
     }
     history.frames.push({ timeMs, pose });
+    history.respawns = respawns;
     history.lastTick = tick;
     history.lastServerMs = serverMs;
     history.lastReceivedMs = receivedMs;
@@ -233,6 +242,11 @@ export class PhysicsInterpolationBuffer {
     return {
       ...b.pose,
       position, rotation,
+      ...(a.pose.work_pose !== undefined && b.pose.work_pose !== undefined
+        ? { work_pose: a.pose.work_pose + (b.pose.work_pose - a.pose.work_pose) * t } : {}),
+      ...(a.pose.paddle_stroke && b.pose.paddle_stroke ? { paddle_stroke: blendStroke(a.pose.paddle_stroke, b.pose.paddle_stroke, t) } : {}),
+      ...(a.pose.paddle_crew && b.pose.paddle_crew ? { paddle_crew: blendCrew(a.pose.paddle_crew, b.pose.paddle_crew, t) } : {}),
+      ...(a.pose.trailer && b.pose.trailer ? {trailer:lerpVec3(a.pose.trailer,b.pose.trailer,t)} : {}),
       combat: blendCombatAim(a.pose.combat,b.pose.combat,t),
       guard: a.pose.guard?.panel_yaw !== undefined && b.pose.guard?.panel_yaw !== undefined
         ? {...b.pose.guard, panel_yaw:blendYaw(a.pose.guard.panel_yaw,b.pose.guard.panel_yaw,t)}
@@ -303,6 +317,15 @@ export function beginVehicleRenderFrame(nowMs = performance.now()) {
   renderTimeMs = nowMs;
   frameDelay=presentationDelay.sample(nowMs);
   framePoses.clear();
+}
+
+/** Use the same buffered simulation time for the water, hulls and camera. */
+export function vehiclePresentationSeconds(snapshot: PhysicsSnapshot | null | undefined) {
+  if (!snapshot) return 0;
+  const seconds = snapshot.simulation_time_s ?? snapshot.tick * (snapshot.tick_dt_s ?? 1 / 60);
+  if (snapshot.received_at_ms === undefined || !useDebugViewStore.getState().interpolationEnabled) return seconds;
+  const age = Math.max(0, (renderTimeMs ?? performance.now()) - snapshot.received_at_ms);
+  return Math.max(0, seconds - Math.max(0, frameDelay - age) / 1000);
 }
 
 export function releaseVehicleRenderFrameClock() {

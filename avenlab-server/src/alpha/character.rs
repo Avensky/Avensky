@@ -3,6 +3,8 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 mod driver;
+mod rook_wardrobe;
+use rook_wardrobe::RookWardrobe;
 pub use driver::DriverAppearance;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -22,6 +24,8 @@ pub struct CharacterChoice {
     pub wardrobe: Option<WardrobeChoice>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub garments: Option<BTreeMap<String, String>>,
+    #[serde(rename = "rookWardrobe", default, deserialize_with = "rook_wardrobe::present", skip_serializing_if = "Option::is_none")]
+    pub rook_wardrobe: Option<RookWardrobe>,
     #[serde(rename = "wardrobeTrial", default, skip_serializing_if = "Option::is_none")]
     pub wardrobe_trial: Option<WardrobeChoice>,
     #[serde(rename = "wardrobeEase", default, skip_serializing_if = "Option::is_none")]
@@ -122,6 +126,9 @@ static GARMENTS: LazyLock<Vec<Garment>> = LazyLock::new(|| {
     let fitted: Vec<Garment> = serde_json::from_str(include_str!("../../../packages/wardrobe-catalog/fitted-garments.json"))
         .expect("the fitted garment catalog is valid");
     garments.extend(fitted);
+    let swimwear: Vec<Garment> = serde_json::from_str(include_str!("../../../packages/wardrobe-catalog/swimwear-exports.json"))
+        .expect("the fitted swimwear catalog is valid");
+    garments.extend(swimwear);
     garments
 });
 
@@ -171,6 +178,16 @@ pub struct CharacterAppearance {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     accent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    eye_type: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    eye_effect: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    eye_shape: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    brow_style: Option<String>,
+    #[serde(default, deserialize_with = "BrowAdjustments::present", skip_serializing_if = "Option::is_none")]
+    brow_adjustments: Option<BrowAdjustments>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     eye_color: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     brow_color: Option<String>,
@@ -185,11 +202,36 @@ pub struct CharacterAppearance {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     eyeliner: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    blush: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     face_shape: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     hair_palette: Option<HairPalette>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     hair_groom: Option<HairGroom>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+struct BrowAdjustments {
+    thickness: serde_json::Number,
+    height: serde_json::Number,
+    spacing: serde_json::Number,
+    curvature: serde_json::Number,
+}
+
+impl BrowAdjustments {
+    // A derived struct also accepts a positional array. Match the named fields
+    // required by the browser, and distinguish a missing key from explicit null.
+    fn present<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Option<Self>, D::Error> {
+        let fields = serde_json::Map::deserialize(de)?;
+        Self::deserialize(serde_json::Value::Object(fields)).map(Some).map_err(serde::de::Error::custom)
+    }
+
+    fn is_valid(&self) -> bool {
+        [&self.thickness, &self.height, &self.spacing, &self.curvature].into_iter()
+            .all(|value| value.as_f64().is_some_and(|v| (-1.0..=1.0).contains(&v)))
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -289,6 +331,8 @@ struct Character {
 #[derive(Deserialize)]
 struct Outfit {
     id: String,
+    #[serde(rename = "characterId", default)]
+    character_id: Option<String>,
     #[serde(default)]
     color: Option<String>,
     #[serde(default)]
@@ -309,6 +353,12 @@ static CAST: LazyLock<Vec<Character>> = LazyLock::new(|| {
 #[derive(Deserialize)]
 struct FittedHair {
     id: String,
+    #[serde(default)]
+    deferred: bool,
+    #[serde(rename = "characterId", default)]
+    character_id: Option<String>,
+    #[serde(rename = "alsoFits", default)]
+    also_fits: Option<String>,
     #[serde(rename = "editableGroom", default)]
     editable_groom: bool,
 }
@@ -359,27 +409,42 @@ impl CharacterChoice {
                 briefs_style: look.briefs_style, hair: look.hair.clone(),
                 hair_color: look.hair_color.clone(), skin: look.skin.clone(),
                 headwear: look.headwear.clone(), color: look.color.clone(),
-                accent: look.accent.clone(), eye_color: look.eye_color.clone(),
+                accent: look.accent.clone(), eye_type: look.eye_type.clone(), eye_color: look.eye_color.clone(),
+                eye_effect: look.eye_effect.clone(), eye_shape: look.eye_shape.clone(), brow_style: look.brow_style.clone(),
+                brow_adjustments: look.brow_adjustments.clone(),
                 brow_color: look.brow_color.clone(), glasses: look.glasses.clone(),
                 tattoo: look.tattoo.clone(), makeup: look.makeup.clone(),
                 eyeshadow: look.eyeshadow.clone(), eyeliner: look.eyeliner.clone(),
+                blush: look.blush.clone(),
                 face_shape: look.face_shape.clone(), hair_palette: look.hair_palette.clone(),
                 hair_groom: look.hair_groom.clone(),
             }),
             prop: self.prop.clone(), wardrobe: self.wardrobe.clone(), garments: self.garments.clone(),
+            rook_wardrobe: self.rook_wardrobe.clone(),
             wardrobe_trial: self.wardrobe_trial.clone(), wardrobe_ease: self.wardrobe_ease,
             removed_clothing: self.removed_clothing.clone(), bra: self.bra,
         }))
     }
 
-    fn personality(&self) -> Option<&str> {
+    pub(crate) fn personality(&self) -> Option<&str> {
         self.appearance.as_ref().and_then(|look| look.personality.as_deref())
+    }
+
+    // Match characterAppearance on older saves. Retired cuts are already
+    // migrated by read_appearance; deferred Rook cuts display as Natural.
+    pub(crate) fn hairstyle(&self) -> &str {
+        let hair = self.appearance.as_ref().map_or("natural", |look| look.hair.as_str());
+        if self.id == "jules-okafor" && FITTED_HAIR.iter().any(|style| style.deferred && style.id == hair) {
+            return "natural";
+        }
+        hair
     }
 
     pub fn has_starter_identity(&self, starter: &Self) -> bool {
         self.id == starter.id && self.identity == starter.identity && self.driver_id == starter.driver_id
             && self.outfit == starter.outfit && self.personality() == starter.personality()
             && self.garments == starter.garments && self.wardrobe_trial == starter.wardrobe_trial
+            && self.rook_wardrobe == starter.rook_wardrobe
             && self.wardrobe_ease == starter.wardrobe_ease && self.removed_clothing == starter.removed_clothing
             && self.bra == starter.bra
     }
@@ -403,13 +468,18 @@ impl CharacterChoice {
     }
 
     fn has_valid_garments(&self) -> bool {
+        if !self.rook_wardrobe.as_ref().is_none_or(|wardrobe| self.id == "jules-okafor" && wardrobe.is_valid()) {
+            return false;
+        }
         let top = self.garments.as_ref().is_some_and(|garments| garments.contains_key("top"));
         let dress = self.garments.as_ref().is_some_and(|garments| garments.contains_key("dress"));
+        let pants = self.garments.as_ref().is_some_and(|garments| garments.contains_key("pants"));
         let skirt = self.garments.as_ref().is_some_and(|garments| garments.contains_key("skirt"));
         let armor = self.garments.as_ref().and_then(|garments| garments.get("top")).is_some_and(|id| {
             GARMENTS.iter().any(|garment| &garment.id == id && garment.piece == "armor")
         });
-        if (dress && (top || skirt || self.wardrobe_trial.is_some()))
+        if (dress && (top || skirt || pants || self.wardrobe_trial.is_some()))
+            || (pants && self.garments.as_ref().is_some_and(|g| g.contains_key("skirt") || g.contains_key("underskirt")))
             || (armor && self.wardrobe_trial.is_some())
         {
             return false;
@@ -467,7 +537,8 @@ impl CharacterChoice {
                 let known_piece = CLOTHING_PIECES.iter().any(|entry| entry.id == piece);
                 let wardrobe_set = WARDROBE.iter().find(|set| set.id == variant);
                 let known_variant = match piece {
-                    "bra" | "briefs" => self.id == "mara-vega" && variant == "underwear",
+                    "bra" | "briefs" => self.id == "mara-vega" && (variant == "underwear"
+                        || GARMENTS.iter().any(|garment| garment.id == variant && garment.slot == piece && garment.piece == piece)),
                     _ => CAST.iter().filter(|entry| entry.id == self.id).any(|entry| entry.outfits.iter().any(|outfit| outfit.id == variant))
                         || (self.id == "mara-vega" && wardrobe_set.is_some())
                         || (self.id == "mara-vega" && GARMENTS.iter().any(|garment| garment.id == variant && garment.piece == piece))
@@ -488,7 +559,9 @@ impl CharacterChoice {
                     return false;
                 }
             }
-            if !appearance.accent.as_deref().is_none_or(hex_color) || !appearance.hair_palette.as_ref().is_none_or(HairPalette::is_valid) {
+            if !appearance.accent.as_deref().is_none_or(hex_color)
+                || !appearance.hair_palette.as_ref().is_none_or(HairPalette::is_valid)
+                || !appearance.brow_adjustments.as_ref().is_none_or(BrowAdjustments::is_valid) {
                 return false;
             }
             [
@@ -497,6 +570,10 @@ impl CharacterChoice {
                 ("skin", Some(appearance.skin.as_str())),
                 ("headwear", Some(appearance.headwear.as_str())),
                 ("color", Some(appearance.color.as_str())),
+                ("eye_type", appearance.eye_type.as_deref()),
+                ("eye_shape", appearance.eye_shape.as_deref()),
+                ("eye_effect", appearance.eye_effect.as_deref()),
+                ("brow_style", appearance.brow_style.as_deref()),
                 ("eye_color", appearance.eye_color.as_deref()),
                 ("brow_color", appearance.brow_color.as_deref()),
                 ("glasses", appearance.glasses.as_deref()),
@@ -504,16 +581,20 @@ impl CharacterChoice {
                 ("makeup", appearance.makeup.as_deref()),
                 ("eyeshadow", appearance.eyeshadow.as_deref()),
                 ("eyeliner", appearance.eyeliner.as_deref()),
+                ("blush", appearance.blush.as_deref()),
                 ("face_shape", appearance.face_shape.as_deref()),
             ]
             .into_iter()
             .all(|(field, value)| value.is_none_or(|value| {
-                if field == "face_shape" && self.id != "mara-vega" && value != "original" { return false; }
                 (field == "color" && hex_color(value))
-                    || (field == "hair" && self.id == "mara-vega" && FITTED_HAIR.iter().any(|style| style.id == value))
+                    || (field == "hair" && FITTED_HAIR.iter().any(|style| {
+                        style.id == value && (style.character_id.as_deref().unwrap_or("mara-vega") == self.id
+                            || style.also_fits.as_deref() == Some(self.id.as_str()))
+                    }))
                     || APPEARANCES
                         .get(field)
-                        .is_some_and(|options| options.iter().any(|option| option.id == value))
+                        .is_some_and(|options| options.iter().any(|option| option.id == value
+                            && option.character_id.as_deref().is_none_or(|character| character == self.id)))
             }))
         })
     }
@@ -549,22 +630,60 @@ mod wardrobe_tests {
     }
 
     #[test]
+    fn blush_round_trips_independently_of_other_makeup() {
+        for (body, outfit) in [("mara-vega", "dockwear"), ("jules-okafor", "race-crew")] {
+            let mut entry = json!({"id":body,"outfit":outfit,"appearance":{
+                "hair":"natural","hair_color":"original","skin":"original","headwear":"none","color":"original",
+                "makeup":"mocha","eyeshadow":"champagne","eyeliner":"kohl"
+            }});
+            for shade in ["peach", "rose", "apricot", "berry", "terracotta", "mauve", "none"] {
+                entry["appearance"]["blush"] = json!(shade);
+                let saved: CharacterChoice = serde_json::from_value(entry.clone()).unwrap();
+                assert!(saved.is_equippable(), "{body}/{shade}");
+                assert_eq!(serde_json::to_value(&saved).unwrap(), entry);
+                assert_eq!(serde_json::to_value(saved.public_cosmetics().unwrap()).unwrap(), entry);
+            }
+            entry["appearance"]["blush"] = json!("champagne");
+            let invalid: CharacterChoice = serde_json::from_value(entry).unwrap();
+            assert!(!invalid.is_equippable());
+            assert!(invalid.public_cosmetics().is_none());
+        }
+    }
+
+    #[test]
     fn cosmetics_and_hair_zones_validate_and_round_trip() {
         let palette = json!({"base":"#38261b","roots":"#110f15","highlights":"#b08c43","tips":"#a84c69",
             "highlightStrength":0.42,"tipBlend":0.77});
         for (body, outfit) in [("mara-vega", "dockwear"), ("jules-okafor", "race-crew")] {
             let entry = json!({"id":body,"outfit":outfit,"appearance":{
-                "hair":"natural","hair_color":"original","skin":"mahogany","headwear":"none","color":"original",
-                "makeup":"black","eyeshadow":"smoke","eyeliner":"cat-eye","hair_palette":palette
+                "hair":"natural","hair_color":"original","skin":"pearl","headwear":"none","color":"original",
+                "brow_color":"blond","eye_color":"hazel","makeup":"soft-rose",
+                "eyeshadow":"smoke","eyeliner":"cat-eye","hair_palette":palette
             }});
             let saved: CharacterChoice = serde_json::from_value(entry.clone()).unwrap();
             assert!(saved.is_equippable());
             assert_eq!(saved.driver_appearance().unwrap().hair, "#38261b");
             assert_eq!(serde_json::to_value(&saved).unwrap()["appearance"], entry["appearance"]);
-            for (field, invalid) in [("eyeshadow", json!("unknown")), ("eyeliner", json!("unknown")), ("makeup", json!("unknown"))] {
+            let public = serde_json::to_value(saved.public_cosmetics().unwrap()).unwrap();
+            for field in ["skin", "brow_color", "eye_color", "makeup", "eyeshadow", "eyeliner"] {
+                assert_eq!(public["appearance"][field], entry["appearance"][field], "{body}/{field} reaches other players");
                 let mut bad = entry.clone();
-                bad["appearance"][field] = invalid;
+                bad["appearance"][field] = json!("unknown");
                 assert!(!serde_json::from_value::<CharacterChoice>(bad).unwrap().is_equippable());
+            }
+            for eye in ["original", "dorian-eye-16"] {
+                let mut textured = entry.clone();
+                textured["appearance"]["eye_color"] = json!(eye);
+                let saved: CharacterChoice = serde_json::from_value(textured.clone()).unwrap();
+                assert!(saved.is_equippable());
+                assert_eq!(serde_json::to_value(saved.public_cosmetics().unwrap()).unwrap()["appearance"], textured["appearance"]);
+            }
+            for makeup in ["none", "rose", "black"] {
+                let mut existing = entry.clone();
+                existing["appearance"]["makeup"] = json!(makeup);
+                let saved: CharacterChoice = serde_json::from_value(existing.clone()).unwrap();
+                assert!(saved.is_equippable(), "existing {body}/{makeup} remains valid");
+                assert_eq!(serde_json::to_value(&saved).unwrap()["appearance"], existing["appearance"]);
             }
             for (field, invalid) in [("highlights", json!("yellow")), ("highlightStrength", json!(-0.1)), ("tipBlend", json!(1.1))] {
                 let mut bad = entry.clone();
@@ -575,16 +694,115 @@ mod wardrobe_tests {
     }
 
     #[test]
-    fn fitted_hair_saves_only_on_vespers_rig() {
+    fn eye_type_and_color_persist_independently_without_rewriting_legacy_eyes() {
+        for (body, outfit) in [("mara-vega", "dockwear"), ("jules-okafor", "race-crew")] {
+            let base = json!({"id":body,"outfit":outfit,"appearance":{
+                "hair":"natural","hair_color":"original","skin":"original","headwear":"none","color":"original"
+            }});
+            for eye_type in ["original", "rook-native", "vesper-native", "dorian-eye-02", "dorian-eye-17"] {
+                for eye_color in ["original", "blue", "obsidian"] {
+                    let mut value = base.clone();
+                    value["appearance"]["eye_type"] = json!(eye_type);
+                    value["appearance"]["eye_color"] = json!(eye_color);
+                    let saved: CharacterChoice = serde_json::from_value(value.clone()).unwrap();
+                    assert!(saved.is_equippable(), "{body}/{eye_type}/{eye_color} is a supported combination");
+                    assert_eq!(serde_json::to_value(&saved).unwrap()["appearance"], value["appearance"]);
+                    assert_eq!(serde_json::to_value(saved.public_cosmetics().unwrap()).unwrap()["appearance"], value["appearance"]);
+                }
+            }
+            for legacy in [None, Some("blue"), Some("dorian-eye-16")] {
+                let mut value = base.clone();
+                if let Some(color) = legacy { value["appearance"]["eye_color"] = json!(color); }
+                let saved: CharacterChoice = serde_json::from_value(value.clone()).unwrap();
+                assert!(saved.is_equippable());
+                assert_eq!(serde_json::to_value(&saved).unwrap(), value, "legacy saves keep their exact fields");
+            }
+            for shape in ["original", "round", "hooded"] {
+                for brow in ["original", "arched", "straight"] {
+                    for effect in ["none", "soft-glow"] {
+                        let mut value = base.clone();
+                        for (field, id) in [("eye_shape", shape), ("brow_style", brow), ("eye_effect", effect)] {
+                            value["appearance"][field] = json!(id);
+                        }
+                        let saved: CharacterChoice = serde_json::from_value(value.clone()).unwrap();
+                        assert!(saved.is_equippable(), "{body}/{shape}/{brow}/{effect}");
+                        assert_eq!(serde_json::to_value(&saved).unwrap(), value);
+                        assert_eq!(serde_json::to_value(saved.public_cosmetics().unwrap()).unwrap()["appearance"], value["appearance"]);
+                    }
+                }
+            }
+            for field in ["eye_type", "eye_color", "eye_shape", "eye_effect", "brow_style"] {
+                let mut value = base.clone();
+                value["appearance"][field] = json!("not-an-installed-eye");
+                assert!(!serde_json::from_value::<CharacterChoice>(value).unwrap().is_equippable());
+            }
+        }
+    }
+
+    #[test]
+    fn eyebrow_presets_and_adjustments_survive_saves_and_public_projection() {
+        for (body, outfit) in [("mara-vega", "dockwear"), ("jules-okafor", "race-crew")] {
+            for style in ["original", "arched", "straight", "rounded", "angled", "lifted", "tapered", "bold", "slim"] {
+                let value = json!({"id":body,"outfit":outfit,"appearance":{
+                    "hair":"natural","hair_color":"original","skin":"original","headwear":"none","color":"original",
+                    "brow_style":style,"brow_color":"espresso","eye_shape":"hooded",
+                    "brow_adjustments":{"thickness":1,"height":-1,"spacing":0.3,"curvature":-0.6}
+                }});
+                let saved: CharacterChoice = serde_json::from_value(value.clone()).unwrap();
+                assert!(saved.is_equippable(), "{body}/{style}");
+                assert_eq!(serde_json::to_value(&saved).unwrap(), value);
+                assert_eq!(serde_json::to_value(saved.public_cosmetics().unwrap()).unwrap(), value);
+            }
+        }
+    }
+
+    #[test]
+    fn eyebrow_adjustments_require_four_bounded_numbers() {
+        let base = json!({"id":"mara-vega","outfit":"dockwear","appearance":{
+            "hair":"natural","hair_color":"original","skin":"original","headwear":"none","color":"original",
+            "brow_adjustments":{"thickness":0,"height":0,"spacing":0,"curvature":0}
+        }});
+        for key in ["thickness", "height", "spacing", "curvature"] {
+            for invalid in [json!(-1.01), json!(1.01), json!("0"), json!(null)] {
+                let mut bad = base.clone();
+                bad["appearance"]["brow_adjustments"][key] = invalid;
+                if let Ok(choice) = serde_json::from_value::<CharacterChoice>(bad) {
+                    assert!(!choice.is_equippable());
+                    assert!(choice.public_cosmetics().is_none());
+                }
+            }
+            let mut missing = base.clone();
+            missing["appearance"]["brow_adjustments"].as_object_mut().unwrap().remove(key);
+            assert!(serde_json::from_value::<CharacterChoice>(missing).is_err());
+        }
+        for invalid in [json!(null), json!([0, 0, 0, 0])] {
+            let mut bad = base.clone();
+            bad["appearance"]["brow_adjustments"] = invalid;
+            assert!(serde_json::from_value::<CharacterChoice>(bad).is_err());
+        }
+        let mut extra = base;
+        extra["appearance"]["brow_adjustments"]["extra"] = json!(0);
+        assert!(serde_json::from_value::<CharacterChoice>(extra).is_err());
+    }
+
+    #[test]
+    fn fitted_hair_saves_only_on_its_target_rig() {
         let mut value = json!({"id":"mara-vega","outfit":"dockwear","appearance":{
             "hair":"Amber_01","hair_color":"original","skin":"original","headwear":"none","color":"original"
         }});
         let equippable = |v| serde_json::from_value::<CharacterChoice>(v).unwrap().is_equippable();
         assert!(equippable(value.clone()));
+        value["appearance"]["hair"] = json!("RCut_01");
+        assert!(!equippable(value.clone()));
+        value["appearance"]["hair"] = json!("RCut_08");
+        value["appearance"]["hair_color"] = json!("black");
+        assert!(equippable(value.clone()), "Tied Locs has a Vesper bind fit");
         value["appearance"]["hair"] = json!("hair-99");
         assert!(!equippable(value.clone()));
         value["id"] = json!("jules-okafor");
         value["outfit"] = json!("night-run");
+        value["appearance"]["hair"] = json!("RCut_01");
+        assert!(equippable(value.clone()));
         value["appearance"]["hair"] = json!("Amber_01");
         assert!(!equippable(value.clone()));
         value["appearance"]["hair"] = json!("natural");
@@ -630,6 +848,35 @@ mod wardrobe_tests {
     }
 
     #[test]
+    fn vesper_trousers_round_trip_and_replace_other_bottoms() {
+        for n in 1..=5 {
+            let mut value = json!({"id":"mara-vega","outfit":"dockwear",
+                "garments":{"pants":format!("pants-{n:02}"),"shoes":"local-wave-wedges"}});
+            let saved: CharacterChoice = serde_json::from_value(value.clone()).unwrap();
+            assert!(saved.is_equippable());
+            assert_eq!(serde_json::to_value(saved).unwrap()["garments"], value["garments"]);
+            for (slot, id) in [("skirt", "village-skirt"), ("dress", "local-tennis-dress"), ("underskirt", "village-petticoat")] {
+                value["garments"][slot] = json!(id);
+                assert!(!serde_json::from_value::<CharacterChoice>(value.clone()).unwrap().is_equippable());
+                value["garments"].as_object_mut().unwrap().remove(slot);
+            }
+        }
+    }
+
+    #[test]
+    fn fitted_swimwear_saves_independent_layers_and_only_matching_dyes() {
+        let mut value = json!({"id":"mara-vega","outfit":"dockwear",
+            "garments":{"bra":"vesper-swim-11-top","briefs":"vesper-swim-15-bottom","pants":"pants-01"},
+            "appearance":{"hair":"natural","hair_color":"original","skin":"original","headwear":"hat","color":"original",
+                "item_colors":{"vesper-swim-11-top:bra":{"color":"#664488"},"underwear:briefs":{"color":"#222222"}}}});
+        let saved: CharacterChoice = serde_json::from_value(value.clone()).unwrap();
+        assert!(saved.is_equippable());
+        assert_eq!(serde_json::to_value(saved).unwrap(), value);
+        value["appearance"]["item_colors"]["vesper-swim-15-bottom:bra"] = json!({"color":"#664488"});
+        assert!(!serde_json::from_value::<CharacterChoice>(value).unwrap().is_equippable());
+    }
+
+    #[test]
     fn equipped_groom_and_fitted_garments_round_trip() {
         let palette = json!({"base":"#302118","roots":"#110908","highlights":"#654c41","tips":"#75504c",
             "tipBlend":0.5,"highlightStrength":0.7});
@@ -664,6 +911,29 @@ mod wardrobe_tests {
         value["id"] = json!("jules-okafor");
         value["outfit"] = json!("night-run");
         assert!(!serde_json::from_value::<CharacterChoice>(value).unwrap().is_equippable());
+    }
+
+    #[test]
+    fn all_identity_contours_round_trip_only_on_their_own_rig() {
+        for (id, outfit, looks, wrong) in [
+            ("mara-vega", "dockwear", ["original", "vesper-soft-contour", "vesper-defined-contour"], "rook-defined-contour"),
+            ("jules-okafor", "night-run", ["original", "rook-soft-contour", "rook-defined-contour"], "vesper-defined-contour"),
+        ] {
+            for face in looks {
+                let value = json!({"id":id,"outfit":outfit,"appearance":{
+                    "hair":"natural","hair_color":"original","skin":"umber","headwear":"none","color":"original",
+                    "face_shape":face
+                }});
+                let saved: CharacterChoice = serde_json::from_value(value.clone()).unwrap();
+                assert!(saved.is_equippable(), "{id}: {face}");
+                assert_eq!(serde_json::to_value(saved).unwrap(), value);
+            }
+            let wrong_rig = json!({"id":id,"outfit":outfit,"appearance":{
+                "hair":"natural","hair_color":"original","skin":"original","headwear":"none","color":"original",
+                "face_shape":wrong
+            }});
+            assert!(!serde_json::from_value::<CharacterChoice>(wrong_rig).unwrap().is_equippable());
+        }
     }
 
     #[test]

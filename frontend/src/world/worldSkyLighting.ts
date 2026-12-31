@@ -1,6 +1,14 @@
 import { Color, DataTexture, EquirectangularReflectionMapping, LinearFilter, SRGBColorSpace } from "three";
 import type { WorldSkyPreset } from "../store/world/worldStore";
 
+// Linear colors also used by the water reflection and the distance fog.
+const clear = new Color("#b9d7e7"), overcast = new Color("#637381");
+const blue = new Color("#397ec1"), slate = new Color("#233241");
+export function daylight(horizon: Color, cloud: number, zenith?: Color) {
+  horizon.copy(clear).lerp(overcast, Math.sqrt(cloud));
+  zenith?.copy(blue).lerp(slate, Math.sqrt(cloud));
+}
+
 const skies = {
   starry_night: {
     horizon: "#060b16", zenith: "#39475e", ground: "#0c1017",
@@ -25,19 +33,14 @@ export function skyReflectionMap(preset: WorldSkyPreset, detailed: boolean) {
   const width = detailed ? 256 : 128, height = width / 2;
   const pixels = new Uint8Array(width * height * 4);
   const horizon = new Color(sky.horizon), ground = new Color(sky.ground), zenith = new Color(sky.zenith);
-  const key = new Color(sky.keyColor), band = new Color(), sample = new Color();
-  // Match the direction of the world key light at (-120, 180, -80).
-  const keyLength = Math.hypot(-120, 180, -80);
-  const keyXZ = new Float64Array(width);
-  for (let column = 0; column < width; column++) {
-    const longitude = 2 * Math.PI * ((column + .5) / width - .5);
-    keyXZ[column] = -120 * Math.cos(longitude) - 80 * Math.sin(longitude);
-  }
+  const band = new Color(), sample = new Color();
+  // This map supplies broad skylight. The shared directional light provides
+  // the moving sun's specular highlight, so no fixed second sun is baked in.
   const bandPixel = new Uint8Array(4);
   bandPixel[3] = 255;
   for (let row = 0; row < height; row++) {
     const latitude = Math.PI * ((row + .5) / height - .5);
-    const y = Math.sin(latitude), ring = Math.cos(latitude);
+    const y = Math.sin(latitude);
     band.copy(horizon).lerp(y < 0 ? ground : zenith, Math.abs(y));
     sample.copy(band).convertLinearToSRGB();
     bandPixel[0] = Math.round(sample.r * 255);
@@ -45,17 +48,7 @@ export function skyReflectionMap(preset: WorldSkyPreset, detailed: boolean) {
     bandPixel[2] = Math.round(sample.b * 255);
     for (let column = 0; column < width; column++) {
       const offset = (row * width + column) * 4;
-      const towardKey = (ring * keyXZ[column] + 180 * y) / keyLength;
-      if (towardKey <= 0) {
-        pixels.set(bandPixel, offset);
-        continue;
-      }
-      const highlight = towardKey ** 48 * .22 * sky.keyIntensity;
-      sample.copy(key).multiplyScalar(highlight).add(band).convertLinearToSRGB();
-      pixels[offset] = Math.min(255, Math.round(sample.r * 255));
-      pixels[offset + 1] = Math.min(255, Math.round(sample.g * 255));
-      pixels[offset + 2] = Math.min(255, Math.round(sample.b * 255));
-      pixels[offset + 3] = 255;
+      pixels.set(bandPixel, offset);
     }
   }
   const texture = new DataTexture(pixels, width, height);

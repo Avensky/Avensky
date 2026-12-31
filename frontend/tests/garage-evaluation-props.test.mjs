@@ -205,3 +205,121 @@ test("moving the shelf updates four tires and its detailed model without replaci
     assert.ok(Math.abs(position.elements[14] - 4.925) < 1e-5);
   });
 });
+
+test("the shop follows the installed release and the live room only requests placed models", async () => {
+  const { assets } = stagingRelease();
+  await withGarageRenderer(assets, async ({ load, render, setLoader }) => {
+    const { shopModels, SHOP_LIBRARY } = await load("garageShop.ts");
+    const { shopAvailable } = await load("useShopObject.ts");
+    const { GarageShopObjects } = await load("GarageShopObjects.tsx");
+    assert.equal(shopModels.size, 128);
+    for (const model of shopModels.values())
+      assert.equal(shopAvailable(model), model.url.startsWith("/open-art/") || !!assets[model.url], model.url);
+    const requests = new Set();
+    const source = new THREE.Mesh(new THREE.BoxGeometry());
+    const library = { scene: new THREE.Group().add(source), parser: { associations: new Map([[source, { nodes: 217 }]]) } };
+    setLoader(url => { requests.add(url); return library; });
+    await render(createElement(GarageShopObjects));
+    assert.equal(requests.size, 0);
+    const extras = {
+      "shop-217-1": { x: 2, z: 3, yaw: 0 },
+      "shop-217-2": { x: 6, z: 3, yaw: 1.2 },
+    };
+    const scene = await render(createElement(GarageShopObjects, { extras }));
+    assert.deepEqual(requests, new Set([SHOP_LIBRARY]));
+    const first = scene.getObjectByName("shop-217-1"), second = scene.getObjectByName("shop-217-2");
+    assert.equal(second.rotation.y, 1.2);
+    assert.equal(first.children[0].name, "Workbench");
+    assert.equal(first.children[0].children[0].geometry, source.geometry);
+    await render(createElement(GarageShopObjects, { extras: { "shop-217-1": { x: 4, z: 3, yaw: 0 } } }));
+    assert.equal(scene.getObjectByName("shop-217-1"), first);
+    assert.equal(first.position.x, 4);
+    assert.equal(scene.getObjectByName("shop-217-2"), undefined);
+  });
+});
+
+test("saved interior copies remain removable placeholders without loading unavailable private models", async () => {
+  await withGarageRenderer({}, async ({ load, render, setLoader }) => {
+    const { shopModels } = await load("garageShop.ts");
+    const { shopAvailable } = await load("useShopObject.ts");
+    const { GarageShopObjects } = await load("GarageShopObjects.tsx");
+    const { removeGarageObject, DEFAULT_GARAGE_LAYOUT } = await load("garageServiceLayout.ts");
+    const requests = [];
+    setLoader(url => { requests.push(url); throw Error("An unavailable model must not load"); });
+    assert.equal(shopAvailable(shopModels.get(1302)), false);
+    assert.equal(shopAvailable(shopModels.get(1311)), false);
+    const extras = {
+      "shop-1302-1": { x: 2, z: 3, yaw: .5 },
+      "shop-1311-1": { x: 6, z: 3, yaw: 1.2 },
+    };
+    const scene = await render(createElement(GarageShopObjects, { extras }));
+    for (const id of Object.keys(extras)) {
+      const object = scene.getObjectByName(id);
+      assert.ok(object, id);
+      assert.equal(object.rotation.y, extras[id].yaw);
+    }
+    assert.deepEqual(requests, []);
+    const removed = removeGarageObject({ ...DEFAULT_GARAGE_LAYOUT, extras }, "shop-1311-1");
+    await render(createElement(GarageShopObjects, { extras: removed.extras }));
+    assert.equal(scene.getObjectByName("shop-1311-1"), undefined);
+    assert.ok(scene.getObjectByName("shop-1302-1"));
+    assert.deepEqual(requests, []);
+  });
+});
+
+test("staging replaces the old fixtures and shelf tires with lit models at the saved placements", async () => {
+  const { assets } = stagingRelease();
+  await withGarageRenderer(assets, async ({ load, render, setLoader }) => {
+    const { GarageMenuFurnishings } = await load("GarageMenuFurnishings.tsx");
+    const { garageFixture } = await load("garageFixtureModels.ts");
+    const { DEFAULT_GARAGE_LAYOUT, garagePropFootprint, validateGarageRoomLayout } = await load("garageServiceLayout.ts");
+    const { HARBOR_WORKSHOP_LAYOUT } = await load("harborWorkshopLayout.ts");
+    const { usePersonalGarage } = await load("../../store/social/personalGarage.ts");
+    const ids = ["lockers", "shelf", "toolbox", "jack", "crane"];
+    const sources = new Map();
+    const geometry = new THREE.BoxGeometry(1, 1, 1);
+    const material = new THREE.MeshStandardMaterial({ color: "#884738" });
+    try {
+      for (const id of ids) {
+        const { model } = garageFixture(id);
+        if (!sources.has(model.url)) sources.set(model.url, { scene: new THREE.Group() });
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.name = model.node;
+        sources.get(model.url).scene.add(mesh);
+      }
+      const requested = new Set();
+      setLoader(url => {
+        requested.add(url);
+        assert.ok(sources.has(url), url);
+        return sources.get(url);
+      });
+      const scene = await render(createElement(GarageMenuFurnishings));
+      assert.deepEqual(requested, new Set(sources.keys()));
+      assert.equal(scene.getObjectByName("garage-furnishing-rubber").count, 0);
+      assert.equal(scene.getObjectByName("garage-furnishing-glass").count, 0);
+      for (const name of ["garage-floor-jack", "garage-engine-hoist", "metal-tool-chest", "metal-shelf", "cabinet"])
+        assert.equal(scene.getObjectByName(name), undefined, name);
+      for (const id of ids) {
+        const object = scene.getObjectByName("garage-fixture-" + id);
+        const pose = DEFAULT_GARAGE_LAYOUT[id];
+        const mesh = object.getObjectByName(garageFixture(id).model.node);
+        assert.equal(mesh.material, material, id);
+        assert.deepEqual(object.position.toArray(), [pose.x, 0, pose.z]);
+        assert.equal(object.rotation.y, pose.yaw);
+        const bounds = new THREE.Box3().setFromObject(object, true);
+        const footprint = garagePropFootprint(id, pose);
+        const center = bounds.getCenter(new THREE.Vector3());
+        assert.ok(Math.abs(center.x - footprint.x) < 1e-6 && Math.abs(center.z - footprint.z) < 1e-6, id);
+      }
+      assert.ok(validateGarageRoomLayout(HARBOR_WORKSHOP_LAYOUT));
+      const shelf = scene.getObjectByName("garage-fixture-shelf");
+      const moved = { x: 7.5, z: 4, yaw: Math.PI / 2 };
+      await act(() => usePersonalGarage.setState({ layout: { ...DEFAULT_GARAGE_LAYOUT, shelf: moved } }));
+      assert.deepEqual(shelf.position.toArray(), [moved.x, 0, moved.z]);
+      assert.equal(shelf.rotation.y, moved.yaw);
+    } finally {
+      material.dispose();
+      geometry.dispose();
+    }
+  });
+});

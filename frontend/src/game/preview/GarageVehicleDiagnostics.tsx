@@ -1,4 +1,5 @@
-import { useScreenNotice } from "../../components/menus/ScreenNotice";
+import { useVehicleStudioStore } from "../heroes/vehicleStudioStore";
+import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import {
   EMPTY_GARAGE_TEST, garageMounts, useGarageDiagnostics,
   type GarageMount, type GaragePoint, type GarageVehicleTest,
@@ -23,6 +24,23 @@ function Choices<T extends string>({ label, modes, active, choose }: {
         onClick={() => choose(mode)}>{name}</button>
     ))}
   </fieldset>;
+}
+
+export function GarageLampSwitches({ test, change, reverse }: {
+  test: GarageVehicleTest;
+  change: (patch: Partial<Pick<GarageVehicleTest, "lights" | "signal" | "brake" | "reverse">>) => void;
+  reverse: boolean;
+}) {
+  return <>
+    <Choices label="Headlights" modes={lightModes} active={test.lights} choose={lights => change({ lights })} />
+    <Choices label="Turn signals" modes={signalModes} active={test.signal} choose={signal => change({ signal })} />
+    <div className="garage-test-row">
+      <button type="button" className="menu-control" aria-pressed={test.brake}
+        onClick={() => change({ brake: !test.brake })}>Brake lights</button>
+      {reverse && <button type="button" className="menu-control" aria-pressed={test.reverse}
+        onClick={() => change({ reverse: !test.reverse })}>Reverse lights</button>}
+    </div>
+  </>;
 }
 
 function Mounts({ vehicle, kind, points }: { vehicle: string; kind: GarageMount; points: GaragePoint[] }) {
@@ -59,7 +77,12 @@ export function GarageVehicleDiagnostics({ vehicle }: { vehicle: string }) {
   const setCopyStatus = useScreenNotice();
   const headlights = garageMounts(vehicle, "headlights", test);
   const exhaust = garageMounts(vehicle, "exhaust", test);
-  const change = (next: Partial<Omit<GarageVehicleTest, "positions">>) => update(vehicle, next);
+  const change = (next: Partial<Omit<GarageVehicleTest, "positions">>) => {
+    update(vehicle, next);
+    const { focusDetail } = useVehicleStudioStore.getState();
+    if (next.brake !== undefined || next.reverse !== undefined) focusDetail("tail", true);
+    if (next.lights !== undefined || next.lens !== undefined) focusDetail("nose", true);
+  };
 
   async function copyPositions() {
     const values = (points: GaragePoint[]) => points.map(point => point.map(value => Number(value.toFixed(4))));
@@ -82,15 +105,11 @@ export function GarageVehicleDiagnostics({ vehicle }: { vehicle: string }) {
   return <>
     <section className="vehicle-studio-card garage-diagnostics" aria-label="Garage lamp tests">
       <header><small>GARAGE TEST</small><h3>Lights</h3></header>
-      <Choices label="Headlights" modes={lightModes} active={test.lights} choose={lights => change({ lights })} />
-      <Choices label="Turn signals" modes={signalModes} active={test.signal} choose={signal => change({ signal })} />
-      <div className="garage-test-row">
-        <button type="button" className="menu-control" aria-pressed={test.brake}
-          onClick={() => change({ brake: !test.brake })}>Brake lights</button>
-      </div>
+      <GarageLampSwitches test={test} change={change} reverse={vehicle === "ae86"} />
       {lensCount ? <Choices label="Headlight glass" modes={lensStyles} active={test.lens}
         choose={lens => change({ lens })} /> : <p>{lensCount === null ? "Checking headlight glass…" : "No separate headlight covers in this model."}</p>}
     </section>
+    <details className="lamp-position-options"><summary data-controller-row>Advanced lighting tests</summary>
     <section className="vehicle-studio-card garage-diagnostics" aria-label="Garage placement tests">
       <header><small>MODEL METRES · X LEFT, Y UP, Z FORWARD</small><h3>Mount positions</h3></header>
       <div className="garage-test-row">
@@ -106,5 +125,6 @@ export function GarageVehicleDiagnostics({ vehicle }: { vehicle: string }) {
         <button type="button" className="menu-control" onClick={() => { reset(vehicle); setCopyStatus(""); }}>Reset tests</button>
       </div>
     </section>
+    </details>
   </>;
 }

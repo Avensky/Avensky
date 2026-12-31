@@ -145,8 +145,12 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
             };
             let mut admission = Admission::Legacy;
             let Ok(Ok(socket)) = tokio::time::timeout(Duration::from_secs(5),
-                accept_hdr_async_with_config(stream, |request: &Request, response: Response| {
+                accept_hdr_async_with_config(stream, |request: &Request, mut response: Response| {
                     if let Some(gate) = &gate { admission = gate.admit(request); }
+                    if matches!(&admission, Admission::Player { takeover: true, .. }) {
+                        response.headers_mut().insert("sec-websocket-protocol",
+                            staging_gate::RECONNECT_PROTOCOL.parse().unwrap());
+                    }
                     Ok(response)
                 }, Some(config))).await else {
                 return;
@@ -158,7 +162,8 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                     staging_gate::service_bridge(&server, socket).await;
                     return;
                 }
-                Admission::Player { profile_id, expires, issued, session } => Some((profile_id, expires, issued, session)),
+                Admission::Player { profile_id, expires, issued, session, takeover } =>
+                    Some((profile_id, expires, issued, session, takeover)),
             };
             drop(permit);
             let (write, mut read) = socket.split();
@@ -170,6 +175,7 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
             let (input_tx, input_rx) = watch::channel::<Option<InputPacket>>(None);
             let frame_tx = crate::snapshot_wire::SnapshotSender::from(frame_tx);
             let snapshot_format = frame_tx.format.clone();
+            let regional_land = frame_tx.regional_land.clone();
             let snapshot_reset=frame_tx.revision.clone();
             let writer_reset=snapshot_reset.clone();
             // A stalled socket cannot hold any game lock. Five-second send
@@ -264,9 +270,11 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                 return;
             }
             let server_id = server.data.lock().await.server_id.clone();
-            let _=tx.send(json!({"type":"welcome","player_id":player,"room_id":0,"team":"blue","spawned":false,"social_version":1,"packed_input_version":1,"compact_snapshot_version":crate::snapshot_wire::VERSION,"snapshot_hz":30,"server_id":server_id,"player_accounts":server.player_accounts_enabled(),"body_tattoos":true,"staging_sign_in":approved.is_some()}).to_string());
-            if let Some((profile, expires, issued, session)) = &approved {
-                if let Err(reason) = server.attach_staging_profile(&player, profile, *issued, *expires, session.as_deref()).await {
+            let _=tx.send(json!({"type":"welcome","garage_specs":crate::vehicle_setup::garage_specs(),"player_id":player,"room_id":0,"team":"blue","spawned":false,"social_version":1,"packed_input_version":1,"compact_snapshot_version":crate::snapshot_wire::VERSION,"snapshot_hz":30,"server_id":server_id,"player_accounts":server.player_accounts_enabled(),"body_tattoos":true,"staging_sign_in":approved.is_some()}).to_string());
+            if let Some((profile, expires, issued, session, takeover)) = &approved {
+                if let Err(reason) = server.attach_staging_profile(
+                    &player, profile, *issued, *expires, session.as_deref(), *takeover,
+                ).await {
                     tx.close(reason);
                     finish_writer(&mut writer, Some(reason)).await;
                     server.disconnect(&player).await;
@@ -279,13 +287,14 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
             let mut pings = RateLimit::new(2, 1);
             let mut hub_motion = RateLimit::new(28, 1);
             let mut hub_actions = RateLimit::new(5, 2);
+            let mut regional_updates = RateLimit::new(20, 2);
             let mut ingress = ingress::IngressBudget::new(Instant::now());
             // Protocol pongs keep idle menus alive, but must not reserve an
             // unidentified connection forever. No per-packet registry lookup.
             let identify_deadline = tokio::time::Instant::now() + Duration::from_secs(30);
             let mut identified = approved.is_some();
             let session_deadline = tokio::time::Instant::now() + Duration::from_secs(
-                approved.as_ref().map(|(_, expires, _, _)| expires.saturating_sub(crate::social::model::timestamp())).unwrap_or_default());
+                approved.as_ref().map(|(_, expires, ..)| expires.saturating_sub(crate::social::model::timestamp())).unwrap_or_default());
             loop {
                 if overflow.borrow().is_some() { break; }
                 let next = tokio::select! {
@@ -342,6 +351,12 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                     }
                     continue;
                 }
+                if message_type == "regional_ready" {
+                    if let Ok(runtime) = server.runtime(&player).await {
+                        runtime.lock().await.regional_ready(&player, &value, regional_updates.allow());
+                    }
+                    continue;
+                }
                 if matches!(message_type, "hub_motion" | "hub_interact") {
                     let allowed = if message_type == "hub_motion" { hub_motion.allow() } else { hub_actions.allow() };
                     if !allowed || text.len() > 512 { continue; }
@@ -379,6 +394,14 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                         // negotiations never change the current wire format.
                         if let Some(version) = value.get("version").and_then(Value::as_u64) {
                             if version == 0 || version == u64::from(crate::snapshot_wire::VERSION) {
+                                if let Some(v) = value.get("regional_land").and_then(Value::as_u64) {
+                                    let was_enabled = regional_land.swap(v == 1, std::sync::atomic::Ordering::Relaxed);
+                                    if v == 1 && !was_enabled && approved.is_some()
+                                        && let Ok(room) = server.runtime(&player).await
+                                    {
+                                        room.lock().await.enable_retained_land(&player);
+                                    }
+                                }
                                 snapshot_format.store(version as u8, std::sync::atomic::Ordering::Relaxed);
                                 snapshot_reset.fetch_add(1,std::sync::atomic::Ordering::Relaxed);
                             }
@@ -409,13 +432,19 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                         };
                         let _ = tx.send(response.to_string());
                     }
+                    "emergency_mode" => {
+                        // Infrequent controls share the existing command rate limiter.
+                        // The sender cannot name another vehicle or supply an epoch.
+                        if text.len() > 256 { continue; }
+                        let Some(world) = value.get("world_id").and_then(Value::as_u64).and_then(|id| usize::try_from(id).ok()) else { continue; };
+                        let Some(mode) = value.get("mode").and_then(|mode| serde_json::from_value::<crate::emergency_vehicle::Mode>(mode.clone()).ok()) else { continue; };
+                        if let Ok(runtime) = server.runtime(&player).await {
+                            let _ = runtime.lock().await.emergency_mode(&player, world, mode);
+                        }
+                    }
                     "spawn_request" => {
-                        let vehicle = value
-                            .get("vehicle")
-                            .and_then(Value::as_str)
-                            .unwrap_or_default();
                         let map = value.get("map").and_then(Value::as_str).unwrap_or_default();
-                        if let Err(message) = server.spawn_for_departure(&player, map, vehicle, value.get("garage_departure").and_then(Value::as_str)).await {
+                        if let Err(message) = server.spawn_request(&player, &value).await {
                             let _ = tx.send(
                                 json!({"type":"spawn_error","map":map,"message":message})
                                     .to_string(),
@@ -433,11 +462,14 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                                 let mut room = runtime.lock().await;
                                 let allowed = server.validate_alpha_vehicle(&player, vehicle).await;
                                 match allowed.and_then(|_| {
-                                    if room.hub_walking(&player) { return Err("Get back into your car before changing vehicles.".into()); }
+                                    if room.hub_walking(&player) || room.game.bus_rides.contains_key(&player) {
+                                        return Err("Get back into your car before changing vehicles.".into());
+                                    }
                                     room.validate_hero_change_location(&player)?;
                                     room.physics.change_vehicle_for_player(&player, vehicle)
                                 }) {
                                     Ok(()) => {
+                                        room.release_bus_rides(&player);
                                         room.game.set_vehicle_id(&player, vehicle);
                                         if let Some(entity)=room.game.entities.get_mut(&player) { entity.appearance=appearance; }
                                         if let Some(entity) = room.game.entities.get_mut(&player) {
@@ -472,11 +504,14 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                     }
                     "service_vehicle_request" => {
                         let result = match server.runtime(&player).await {
-                            Ok(runtime) => runtime
-                                .lock()
-                                .await
-                                .physics
-                                .service_vehicle_for_player(&player),
+                            Ok(runtime) => {
+                                let mut room = runtime.lock().await;
+                                if room.game.bus_rides.contains_key(&player) {
+                                    Err("Return to your vehicle before servicing it.".into())
+                                } else {
+                                    room.physics.service_vehicle_for_player(&player)
+                                }
+                            }
                             Err(error) => Err(error),
                         };
                         let response = match result {

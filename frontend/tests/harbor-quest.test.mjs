@@ -96,3 +96,96 @@ test("quest projection preserves GPS, baselines restored rewards and ignores sta
     assert.deepEqual(useNavigationStore.getState().destination, { x: 90, y: 6, z: 80 });
   } finally { await vite.close(); }
 });
+
+test("opening and reprise resolve to the same equipped singer even with old vocal takes installed", async () => {
+  const { createServer } = await import("vite");
+  const solo = {
+    "song-ren-tide.mp3": "/ren-song.mp3",
+    "ren-idle.story.hum.mp3": "/solo-hum.mp3",
+    "mateo-idle.story.hum.mp3": "/mateo-hum.mp3",
+    "family-mateo-garage.origin.shop.mp3": "/mateo-intro.mp3",
+    "ren-garage.origin.shop.mp3": "/solo-arrival.mp3",
+  };
+  const vite = await createServer({
+    configFile: false, server: { middlewareMode: true, hmr: false, ws: false },
+    define: { __GARAGE_STORY_TAKES__: JSON.stringify(solo) }, optimizeDeps: { noDiscovery: true }, logLevel: "error",
+  });
+  try {
+    const { recordedVoiceUrl } = await vite.ssrLoadModule("/src/game/dialogue/voiceAudition.ts");
+    for (const entry of ["garage.origin.song", "idle.story.song"]) {
+      assert.equal(recordedVoiceUrl("ren", entry), "/ren-song.mp3");
+      assert.equal(recordedVoiceUrl("mateo", entry), undefined, "no substitute hum or spoken introduction");
+    }
+  } finally { await vite.close(); }
+});
+
+test("native and English social readings keep the exact voice, and accepted room lines are scoped and deduplicated", async () => {
+  const { createServer } = await import("vite");
+  const vite = await createServer({ mode: "staging", server: { middlewareMode: true, hmr: false, ws: false }, logLevel: "error" });
+  try {
+    const { CHARACTER_VOICES } = await vite.ssrLoadModule("/src/game/dialogue/characterVoices.ts");
+    const { auditionModes, characterAuditionSamples, voiceAuditionUrl, socialVoiceUrl, inezVoiceUrl, sisterMessageUrl, recordedVoiceUrl } = await vite.ssrLoadModule("/src/game/dialogue/voiceAudition.ts");
+    const { nativeLanguage } = await vite.ssrLoadModule("/src/game/dialogue/socialSpeech.ts");
+    const { useHubStore: hub, nearbyListenerIds, resetHub, receiveNearbySpeech } = await vite.ssrLoadModule("/src/game/hub/hubStore.ts");
+    const { questDialogue, inezLineId } = await vite.ssrLoadModule("/src/game/hub/hubQuestModel.ts");
+    for (const { id } of CHARACTER_VOICES) {
+      const native = nativeLanguage(id);
+      const song = recordedVoiceUrl(id, "garage.origin.song");
+      assert.ok(song?.includes("/song-" + id + "-tide-"), "missing recorded song for " + id);
+      assert.equal(recordedVoiceUrl(id, "idle.story.song"), song);
+      const garage = characterAuditionSamples(id);
+      assert.equal(garage.find(sample => sample.entryId === "garage.origin.song")?.text, "♪ Sun goes down. The tide rolls in. ♪");
+      assert.ok(!garage.some(sample => sample.entryId === "idle.story.hum" || sample.entryId === "garage.origin.shop"));
+      assert.equal(garage.find(sample => sample.entryId === "wardrobe.item.002")?.text, "Maybe in a different color.");
+      const modes = auditionModes(id).filter(mode => mode !== "garage");
+      assert.deepEqual(modes, native === "en" ? ["en"] : [native, "en"]);
+      for (const language of modes) {
+        const lines = characterAuditionSamples(id, language);
+        assert.equal(lines.length, 8, id + " " + language);
+        for (const line of lines) {
+          assert.ok(voiceAuditionUrl(id, line).includes(`/social-${id}-${language}.${line.intent}-`));
+        }
+      }
+      if (native !== "ja") assert.equal(socialVoiceUrl(id, "ja", "hello"), undefined);
+    }
+    for (const key of ["uri", "available", "collect", "waiting", "deliver", "complete"]) {
+      for (const language of ["en", "es"]) assert.ok(inezVoiceUrl(language, key).includes(`/inez-${language}.${key}-`));
+    }
+    for (const language of ["en", "es", "ja"]) assert.ok(sisterMessageUrl(language).includes("/sister-" + language + ".message-"));
+    const { hasSisterMessage, setStoryMark } = await vite.ssrLoadModule("/src/game/dialogue/garageStory.ts");
+    const midnight = Date.UTC(2026, 11, 3);
+    assert.equal(hasSisterMessage("new career", midnight), false);
+    setStoryMark("returning career", "firstDay", String(Math.floor(midnight / 86400000) - 1));
+    assert.equal(hasSisterMessage("returning career", midnight - 1), false);
+    assert.equal(hasSisterMessage("returning career", midnight), true);
+    assert.equal(hasSisterMessage("new career", midnight), false);
+    const waiting = { stage: "collect", shipment: { available: false } };
+    assert.equal(inezLineId(waiting), "waiting");
+    assert.match(questDialogue(waiting, true), /Uri is lending/);
+    const actor = (id, feet) => ({ id, feet, grounded: true });
+    const actors = { a: actor("a", [0,0,0]), b: actor("b", [1,0,0]), far: actor("far", [4,0,0]), upper: actor("upper", [0,3,0]) };
+    hub.setState({ world: 7, actors });
+    assert.deepEqual(nearbyListenerIds(actors, "a"), ["b"]);
+    const packet = { id: 2, world_id: 7, speaker: "b", name: "Driver", voice: "mio", intent: "thanks", language: "en" };
+    receiveNearbySpeech(packet, 7, "a");
+    const accepted = hub.getState().speech;
+    assert.equal(accepted.voice, "mio");
+    assert.equal(accepted.language, "en");
+    for (const override of [{ id: 1 }, { id: 3, language: "es" }, { id: 3, world_id: 8 }, { id: 3, voice: "unknown" }, { id: 3, intent: "arbitrary" }]) {
+      receiveNearbySpeech({ ...packet, ...override }, 7, "a");
+      assert.equal(hub.getState().speech, accepted);
+    }
+    resetHub();
+    assert.equal(hub.getState().speech, null);
+  } finally {
+    await vite.close();
+  }
+});
+
+test("delivery objective uses confirmed pallet weight and clears after handoff", () => {
+  const loaded = view({ stage: "deliver", pallet_kg: 600 });
+  assert.match(questObjective(decodeHubQuest(loaded, 4, "career-a")), /Sierra.*600 kg/);
+  assert.equal(decodeHubQuest({ ...loaded, pallet_kg: -1 }, 4, "career-a"), null);
+  assert.doesNotMatch(questObjective(view({ stage: "complete" })), /kg/);
+  assert.doesNotMatch(questObjective(view({ stage: "deliver" })), /kg/);
+});

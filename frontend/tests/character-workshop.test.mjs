@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { Bone, Box3, BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial,
-  Quaternion, Skeleton, Texture, Uint16BufferAttribute, Vector3 } from "three";
+  Quaternion, Skeleton, SkinnedMesh, Texture, Uint16BufferAttribute, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createServer } from "vite";
 
@@ -17,9 +17,9 @@ test("workshop authoring saves bounded pose tracks and resolves fitted chair tar
   } });
   try {
     const { CHARACTER_TABS, GROWTH_TABS, WARDROBE_TABS } = await load("CharacterPage.tsx");
-    assert.deepEqual(GROWTH_TABS.map(item => item.id), ["attributes", "traits", "specialties", "style", "talents", "voice", "body", "emotes"]);
-    assert.deepEqual(WARDROBE_TABS.map(item => item.id), ["appearance", "body", "accessories"]);
-    assert.deepEqual(CHARACTER_TABS.map(item => item.id), ["attributes", "traits", "specialties", "style", "talents", "voice", "body", "emotes", "appearance", "accessories"]);
+    assert.deepEqual(GROWTH_TABS.map(item => item.id), ["attributes", "traits", "specialties", "style", "talents", "voice", "body"]);
+    assert.deepEqual(WARDROBE_TABS.map(item => item.id), ["appearance", "body", "emotes", "poses", "accessories", "settings"]);
+    assert.deepEqual(CHARACTER_TABS.map(item => item.id), ["attributes", "traits", "specialties", "style", "talents", "voice", "body", "appearance", "emotes", "poses", "accessories", "settings"]);
 
     const { createdEmoteClip, defaultEmoteFrame, creatorTimeline, readCreatedEmotes, writeCreatedEmotes } = await load("emoteAuthoring.ts");
     const frames = [defaultEmoteFrame(), { ...defaultEmoteFrame("pose-greeting"), hold: .8, hands: "Open", facing: "Left" }];
@@ -37,7 +37,7 @@ test("workshop authoring saves bounded pose tracks and resolves fitted chair tar
     assert.throws(() => writeCreatedEmotes("one", [{ ...draft, frames: [{ ...frames[0], hold: -10 }] }]));
     assert.deepEqual(readCreatedEmotes("one"), [draft]);
 
-    const { chairSitClip, CHAIR_SEAT } = await load("garageInteractions.tsx");
+    const { chairSitClip, CHAIR_SEAT } = await load("garageInteractions.ts");
     const stage = new Group();
     stage.position.set(1, .1, 3);
     stage.rotation.y = .7;
@@ -75,7 +75,7 @@ test("workshop authoring saves bounded pose tracks and resolves fitted chair tar
     assert.equal(chairSitClip(actor, undefined), undefined);
 
     const { createVehiclePartRig } = await vite.ssrLoadModule("/src/game/preview/vehiclePartRig.ts");
-    const { preparePanelOpening } = await load("garageInteractions.tsx");
+    const { preparePanelOpening } = await load("garageInteractions.ts");
     const car = new Group();
     const mesh = (name, dimensions, position) => {
       const part = new Mesh(new BoxGeometry(...dimensions));
@@ -149,7 +149,7 @@ test("workshop authoring saves bounded pose tracks and resolves fitted chair tar
 
     const { BRZ_HOOD_SECONDS, BRZ_INSPECT_SECONDS, BRZ_TWEAK_SECONDS, CLOSE_BRZ_HOOD, INSPECT_BRZ_ENGINE,
       TWEAK_BRZ_ENGINE, sampleBrzHood } = await load("brzHoodMotion.ts");
-    const { CLOSE_DRIVER_DOOR, ENTER_PASSENGER, garageDoorForEmote, garagePanelForEmote } = await load("garageInteractions.tsx");
+    const { CLOSE_DRIVER_DOOR, ENTER_PASSENGER, garageDoorForEmote, garagePanelForEmote } = await load("garageInteractions.ts");
     assert.equal(garageDoorForEmote(ENTER_PASSENGER), "passenger-door");
     const openDriverDoor = { part: "door-left", pivot: gripPivot, handle: driverGrip, axis: "y", closed: 0, open: -1, angle: -1 };
     const closeDoor = preparePanelOpening(rig, openDriverDoor, false, true, normal => normal.set(1, 0, 0), CLOSE_DRIVER_DOOR);
@@ -359,6 +359,79 @@ test("gown cuff and binding follow the forearm without changing the skirt or aut
   }
 });
 
+test("Bell gown panels share leg motion and the free cuff drops stay vertical on a turned actor", async () => {
+  const vite = await createServer({ configFile: false, appType: "custom", logLevel: "error",
+    optimizeDeps: { noDiscovery: true, include: [] },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
+  const root = new Group();
+  function joint(name, x, y, z) {
+    const bone = new Bone();
+    bone.name = name;
+    bone.position.set(x, y, z);
+    root.add(bone);
+    return bone;
+  }
+  const bones = [
+    joint("pelvis", 0, .92, 0), joint("thigh_l", .10, .89, 0), joint("thigh_r", -.10, .89, 0),
+    joint("calf_l", .11, .49, 0), joint("calf_r", -.11, .49, 0),
+    joint("lowerarm_l", .278, 1.162, -.026), joint("hand_l", .399, 1.022, .097),
+    joint("lowerarm_r", -.278, 1.162, -.026), joint("hand_r", -.399, 1.022, .097),
+  ];
+  root.updateMatrixWorld(true);
+  const rig = new Skeleton(bones);
+  function part(name, vertices, initialJoint) {
+    const count = vertices.length / 3;
+    const geometry = new BufferGeometry().setIndex(Array.from({ length: count }, (_, i) => i))
+      .setAttribute("position", new Float32BufferAttribute(vertices, 3))
+      .setAttribute("skinIndex", new Uint16BufferAttribute(Array.from({ length: count * 4 }, (_, i) => i % 4 ? 0 : initialJoint), 4))
+      .setAttribute("skinWeight", new Float32BufferAttribute(Array.from({ length: count * 4 }, (_, i) => i % 4 ? 0 : 1), 4));
+    geometry.computeVertexNormals();
+    const mesh = new SkinnedMesh(geometry);
+    mesh.name = name;
+    mesh.bind(rig);
+    root.add(mesh);
+    return mesh;
+  }
+  const panel = [.09, .81, .12, .08, .83, .12, .08, .81, .13];
+  const cloth = part("CLOTH_MEDIEVAL_02_0_0", [...panel,
+    .35, .85, .06, .35, .90, .06, .36, .85, .07, -.35, .85, .06, -.35, .90, .06, -.36, .85, .07], 0);
+  const outer = part("CLOTH_MEDIEVAL_02_1_1", panel, 1), lining = part("CLOTH_MEDIEVAL_LINING", panel, 2);
+  const originals = [cloth, outer, lining].map(mesh => mesh.geometry);
+  let fit;
+  try {
+    const { fitBellSleeveGown } = await vite.ssrLoadModule("/src/game/characters/bellSleeveGown.ts");
+    fit = fitBellSleeveGown([cloth, outer, lining]);
+    assert.equal(fit.lined, true);
+    assert.equal(fitBellSleeveGown([]).lined, false);
+    for (const mesh of [outer, lining]) {
+      for (const name of ["skinIndex", "skinWeight"]) {
+        const values = geometry => Array.from(geometry.attributes[name].array.slice(0, 4));
+        assert.deepEqual(values(cloth.geometry), values(mesh.geometry));
+      }
+    }
+    assert.ok(lining.geometry.attributes.position.getZ(0) < outer.geometry.attributes.position.getZ(0) - .01);
+    assert.equal(originals[2].attributes.skinIndex.getX(0), 2);
+    assert.equal(rig.bones.length, bones.length);
+    bones[5].rotation.set(.7, -.4, 1.1);
+    bones[7].rotation.set(-.9, .3, .6);
+    root.rotation.set(.35, .8, -.18);
+    root.scale.setScalar(1.8);
+    root.updateMatrixWorld(true);
+    for (const i of [3, 6]) {
+      const tip = cloth.localToWorld(cloth.getVertexPosition(i, new Vector3()));
+      const fold = cloth.localToWorld(cloth.getVertexPosition(i + 1, new Vector3()));
+      assert.ok(tip.sub(fold).distanceTo(new Vector3(0, -.05 * 1.8, 0)) < 1e-5);
+    }
+  } finally {
+    fit?.disposeCuffs?.();
+    assert.equal(root.getObjectByName("bell_cuff_l"), undefined);
+    assert.equal(cloth.skeleton, rig);
+    for (const geometry of [...originals, ...(fit?.geometries ?? [])]) geometry.dispose();
+    rig.dispose();
+    await vite.close();
+  }
+});
+
 test("the laced linen skirt keeps clearance and follows the overdress as the legs move", async () => {
   const vite = await createServer({
     configFile: false, appType: "custom", logLevel: "error",
@@ -422,8 +495,8 @@ test("the linen hem and skirt share the same skinned seam and keep the upper bin
   const originalBinding = mergeGeometries([lower, upper]);
   let fit;
   try {
-    const { fitLinenNightgownHem } = await vite.ssrLoadModule("/src/game/characters/linenNightgownHem.ts");
-    fit = fitLinenNightgownHem(originalBinding, fabric);
+    const { fitBoundGownHem } = await vite.ssrLoadModule("/src/game/characters/boundGownHem.ts");
+    fit = fitBoundGownHem(originalBinding, fabric);
     assert(fit);
     const seam = geometry => {
       const { position, skinIndex, skinWeight } = geometry.attributes;
@@ -454,6 +527,49 @@ test("the linen hem and skirt share the same skinned seam and keep the upper bin
   }
 });
 
+test("ribbon gown keeps the outward-facing panel across a UV seam and drops its doubled facing", async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
+  const original = new BufferGeometry();
+  let fitted;
+  try {
+    const { gownOuterSurface } = await vite.ssrLoadModule("/src/game/characters/gownFacings.ts");
+    // Two front-panel triangles use separate UV vertices at their common edge.
+    const panel = [-.1, .6, .14, .1, .6, .14, .1, 1.1, .13, -.1, .6, .14, .1, 1.1, .13, -.1, 1.1, .13];
+    const facing = panel.map((value, i) => i % 3 === 2 ? value - .004 : value);
+    original.setAttribute("position", new Float32BufferAttribute([...panel, ...facing], 3));
+    original.setIndex([0, 1, 2, 3, 4, 5, 6, 8, 7, 9, 11, 10]);
+    fitted = gownOuterSurface(original, "ribbon-panels");
+    assert.deepEqual(Array.from(fitted.index.array), [0, 1, 2, 3, 4, 5]);
+    assert.equal(original.index.count, 12);
+  } finally {
+    fitted?.dispose();
+    original.dispose();
+    await vite.close();
+  }
+});
+
+test("court dress removes both slashed sleeve patterns and retains the bodice and its facings", async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
+  const source = new BufferGeometry();
+  let fitted;
+  try {
+    const { gownOuterSurface } = await vite.ssrLoadModule("/src/game/characters/gownFacings.ts");
+    const panels = [[-.16, .16, 0], [.16, .34, .30], [-.16, -.29, -.31], [-.1, .1, 0]];
+    const xyz = panels.flatMap(([a, b, c], i) => [a, 1.18, .06, b, 1.18, .06, c, 1.30, .06 - .001 * i]);
+    source.setAttribute("position", new Float32BufferAttribute(xyz, 3));
+    source.setIndex(Array.from({ length: 12 }, (_, i) => i));
+    fitted = gownOuterSurface(source, "court-overdress");
+    assert.deepEqual(Array.from(fitted.index.array), [0, 1, 2, 9, 10, 11]);
+    assert.equal(source.index.count, 12);
+    source.setIndex([0, 1, 2, 3, 4, 5, 9, 10, 11]);
+    assert.equal(gownOuterSurface(source, "court-overdress"), undefined);
+  } finally {
+    fitted?.dispose();
+    source.dispose();
+    await vite.close();
+  }
+});
+
 test("medieval garments preserve their atlas and use distinct fabric, quilting and leather finishes", async () => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
   const atlas = new Texture();
@@ -480,6 +596,100 @@ test("medieval garments preserve their atlas and use distinct fabric, quilting a
     assert.equal(new Set(finishes.values()).size, 4);
   } finally {
     atlas.dispose();
+    await vite.close();
+  }
+});
+
+test("gown necklines follow the donor with enough room for the overdress and attached ribbons", async () => {
+  const vite = await createServer({ configFile: false, appType: "custom", logLevel: "error",
+    optimizeDeps: { noDiscovery: true, include: [] },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
+  const geometries = [];
+  function panel(name, vertices, joint) {
+    const geometry = new BufferGeometry().setIndex([0, 1, 2])
+      .setAttribute("position", new Float32BufferAttribute(vertices, 3))
+      .setAttribute("skinIndex", new Uint16BufferAttribute([joint, 0, 0, 0, joint, 0, 0, 0, joint, 0, 0, 0], 4))
+      .setAttribute("skinWeight", new Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], 4));
+    geometry.computeVertexNormals();
+    geometries.push(geometry);
+    const mesh = new SkinnedMesh(geometry);
+    mesh.name = name;
+    return mesh;
+  }
+  try {
+    const { fitGownBodices, fitGownTrim } = await vite.ssrLoadModule("/src/game/characters/gownBodiceFit.ts");
+    const body = panel("body", [-.18, 1.26, .09, .18, 1.26, .09, 0, 1.50, .09], 2);
+    const patch = z => [-.045, 1.35, z, .045, 1.35, z, 0, 1.42, z];
+    const blouse = panel("CLOTH_MEDIEVAL_03_2_0", patch(.12), 3);
+    const outer = panel("CLOTH_MEDIEVAL_03_0_1", patch(.13), 3);
+    const ribbon = panel("CLOTH_MEDIEVAL_03_4_1", patch(.133), 3);
+    const parts = [blouse, outer, ribbon];
+    const original = new Map(parts.map(mesh => [mesh.name, mesh.geometry]));
+    geometries.push(...fitGownBodices(parts, body.geometry), ...fitGownTrim(parts, original));
+    for (let i = 0; i < 3; i++) {
+      const innerDepth = blouse.geometry.attributes.position.getZ(i), outerDepth = outer.geometry.attributes.position.getZ(i);
+      assert.ok(innerDepth > .094 && innerDepth < .10);
+      assert.ok(outerDepth > innerDepth + .006);
+      assert.ok(Math.abs(ribbon.geometry.attributes.position.getZ(i) - outerDepth - .003) < .001);
+      for (const part of parts) assert.equal(part.geometry.attributes.skinIndex.getX(i), 2);
+      assert.equal(original.get(outer.name).attributes.position.getZ(i), Math.fround(.13));
+      assert.equal(original.get(blouse.name).attributes.skinIndex.getX(i), 3);
+    }
+  } finally {
+    for (const geometry of geometries) geometry.dispose();
+    await vite.close();
+  }
+});
+
+test("court armholes bend on both sides without pulling the lining through the strap", async () => {
+  const vite = await createServer({ configFile: false, appType: "custom", logLevel: "error",
+    optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
+  const skeleton = new Skeleton(["spine_04", "clavicle_l", "upperarm_l", "clavicle_r", "upperarm_r"].map(name => {
+    const bone = new Bone();
+    bone.name = name;
+    if (name !== "spine_04") bone.position.set(name.endsWith("_l") ? .128 : -.128, 1.355, -.026);
+    bone.updateMatrixWorld();
+    return bone;
+  }));
+  const geometries = new Set();
+  function panel(name, points) {
+    const geometry = new BufferGeometry().setIndex([0, 1, 2])
+      .setAttribute("position", new Float32BufferAttribute(points.flat(), 3))
+      .setAttribute("skinIndex", new Uint16BufferAttribute(new Uint16Array(12), 4))
+      .setAttribute("skinWeight", new Float32BufferAttribute(points.flatMap(() => [1, 0, 0, 0]), 4));
+    geometry.computeVertexNormals();
+    geometries.add(geometry);
+    const mesh = new SkinnedMesh(geometry);
+    mesh.name = name;
+    mesh.bind(skeleton);
+    return mesh;
+  }
+  try {
+    const { fitGownBodices } = await vite.ssrLoadModule("/src/game/characters/gownBodiceFit.ts");
+    const body = panel("body", [[-.4, 1.15, .015], [.4, 1.15, .015], [0, 1.65, .015]]);
+    for (const side of [1, -1]) {
+      const patch = z => [[.15 * side, 1.30, z], [.11 * side, 1.25, z], [.14 * side, 1.38, z]];
+      const blouse = panel("CLOTH_MEDIEVAL_04_2_1", patch(.034));
+      const strap = panel("CLOTH_MEDIEVAL_04_3_1", patch(.043));
+      const source = strap.geometry;
+      for (const geometry of fitGownBodices([blouse, strap], body.geometry)) geometries.add(geometry);
+      assert.equal(source.index.count, 3);
+      assert.ok(strap.geometry.index.count > 3);
+      const arm = skeleton.bones[side === 1 ? 2 : 4];
+      const atSeam = mesh => mesh.getVertexPosition(0, new Vector3());
+      const resting = atSeam(blouse);
+      for (const angle of [.95, -.85]) {
+        arm.rotation.y = side * angle;
+        arm.updateMatrixWorld();
+        const sleeve = atSeam(blouse), outer = atSeam(strap);
+        assert.ok(sleeve.distanceTo(resting) > .007);
+        assert.ok(outer.z > sleeve.z + .004 && outer.distanceTo(sleeve) < .04);
+      }
+      arm.rotation.y = 0;
+      arm.updateMatrixWorld();
+    }
+  } finally {
+    for (const geometry of geometries) geometry.dispose();
     await vite.close();
   }
 });

@@ -1,3 +1,6 @@
+import { prepareAdventureFleetTrim } from "./tools/adventureSurfaces.ts";
+import { prepareMarussiaFleetTrim } from "./tools/marussiaSurfaces.ts";
+import { prepareAe86FleetTrim, prepareAe86StockPaint } from "./tools/assetMaterialRepairs.ts";
 import { assetUrl } from "../assets/runtimeAssets";
 import {vehicleLodUrl} from './assetCatalog.ts';
 import {BufferGeometry, BufferAttribute, Color, Group, Mesh, MeshStandardMaterial} from 'three';
@@ -8,7 +11,7 @@ import type {FleetDetail} from './fleetDetail';
 
 type Model=keyof typeof seeds;
 type Art={scene:Group;tier:FleetDetail|'seed'};
-type Request={model:Model;tier:FleetDetail;users:number;loading:boolean;retryAt:number;art?:Art};
+type Request={model:Model;tier:FleetDetail;users:number;loading:boolean;retryAt:number;readyRevision?:number;art?:Art};
 const rank={near:3,medium:2,far:1};
 const entries=new Map<string,Request>(),bases=new Map<Model,Art>(),listeners=new Set<()=>void>();
 let revision=0,active=0,loader:GLTFLoader|undefined,retryTimer:ReturnType<typeof setTimeout>|undefined;
@@ -33,7 +36,23 @@ function loadNext(){
     if(active>=2)break;
     active++;e.loading=true;
     Promise.resolve().then(() => currentLoader.loadAsync(assetUrl(vehicleLodUrl(e.model,e.tier)))).then(gltf=>{
-      e.art={scene:gltf.scene,tier:e.tier};revision++;listeners.forEach(fn=>fn());
+      // Normalize the new, unshared paint and trim before the tier enters
+      // the cache. The same factory color drives the garage and traffic.
+      if (e.model === "ae86") {
+        const body = gltf.scene.getObjectByName("paint");
+        if (body instanceof Mesh && body.material instanceof MeshStandardMaterial)
+          prepareAe86StockPaint(body.material);
+        const trim = gltf.scene.getObjectByName("trim");
+        if (trim instanceof Mesh) prepareAe86FleetTrim(trim.geometry, e.tier !== "far");
+      }
+      if (e.model === "enforcer" || e.model === "interceptor" || e.model === "timecar") {
+        const trim = gltf.scene.getObjectByName("trim");
+        if (trim instanceof Mesh) {
+          if (e.model === "timecar") prepareAdventureFleetTrim(e.model, trim.geometry);
+          else prepareMarussiaFleetTrim(e.model, trim.geometry);
+        }
+      }
+      e.art={scene:gltf.scene,tier:e.tier};e.readyRevision=++revision;listeners.forEach(fn=>fn());
     }).catch(()=>{e.retryAt=Date.now()+15000;}).finally(()=>{e.loading=false;active--;loadNext();});
   }
   if(Number.isFinite(nextRetry))retryTimer=setTimeout(loadNext,Math.max(0,nextRetry-Date.now()));
@@ -70,16 +89,22 @@ function baseArt(model:Model):Art{
       metalness:.22,roughness:glazing ? .22 : .48,
       transparent:glazing,opacity:glazing ? .42 : 1,depthWrite:!glazing,
     });
+    if (model === "ae86" && part.name === "paint") prepareAe86StockPaint(material);
+    if (part.name === "trim") {
+      if (model === "timecar") prepareAdventureFleetTrim(model, geometry);
+      else prepareMarussiaFleetTrim(model, geometry);
+    }
+    if (model === "ae86" && part.name === "trim") prepareAe86FleetTrim(geometry);
     const mesh=new Mesh(geometry,material);mesh.name=part.name;mesh.position.fromArray(part.pivot);scene.add(mesh);
   }
   const art:Art={scene,tier:'seed'};bases.set(model,art);return art;
 }
-export function fleetArt(model:string,tier:FleetDetail):Art|undefined{
+export function fleetArt(model:string,tier:FleetDetail,atRevision=revision):Art|undefined{
   if(!isModel(model))return;
   const order= tier==='near' ? ['near','medium','far'] as const : tier==='medium' ? ['medium','near','far'] as const : ['far','medium','near'] as const;
   for(const candidate of order){
-    const ready=entries.get(key(model,candidate))?.art;
-    if(ready)return ready;
+    const entry=entries.get(key(model,candidate));
+    if(entry?.art && entry.readyRevision !== undefined && entry.readyRevision <= atRevision)return entry.art;
   }
   return baseArt(model);
 }

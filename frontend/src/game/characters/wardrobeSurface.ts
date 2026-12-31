@@ -1,4 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, Uint16BufferAttribute, Uint8BufferAttribute, Vector2, Vector3 } from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 /** Bind-space inputs shared by fitted tops and body-derived underwear. */
 export function wardrobeFitInputs(source: BufferGeometry, extraAttributes: readonly string[] = []) {
@@ -115,4 +116,15 @@ export function fitWardrobeSurface(source: BufferGeometry, boundaries: readonly 
   if (uv) geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
   if (coverage) geometry.setAttribute("_aven_coverage", new Uint8BufferAttribute(coverageValues, 1));
   return geometry;
+}
+
+/** Give long triangles vertices at a joint before binding the fabric across the bend. */
+export function splitClothForBends(geometry: BufferGeometry, cuts: readonly number[], coordinate: Boundary = p => p.y) {
+  const segments = cuts.slice(1).flatMap((end, i) => {
+    const segment = fitWardrobeSurface(geometry, [p => coordinate(p) - cuts[i], p => end - coordinate(p)], 0, true);
+    return segment ? [segment] : [];
+  });
+  const fitted = segments.length ? mergeGeometries(segments) : undefined;
+  for (const segment of segments) segment.dispose();
+  return fitted;
 }

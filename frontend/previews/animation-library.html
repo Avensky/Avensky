@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Avensky · Animation library offline fixture</title>
+  <link rel="stylesheet" href="/images/angled-header.css">
+  <script>
+    // This tab uses disposable storage. Trying on or equipping an outfit cannot
+    // overwrite the developer's real device character, favorites or preferences.
+    class FixtureStorage {
+      constructor() { this.values = new Map(); }
+      get length() { return this.values.size; }
+      key(index) { return [...this.values.keys()][index] ?? null; }
+      getItem(key) { return this.values.get(String(key)) ?? null; }
+      setItem(key, value) { this.values.set(String(key), String(value)); }
+      removeItem(key) { this.values.delete(String(key)); }
+      clear() { this.values.clear(); }
+    }
+    Object.defineProperty(window, "localStorage", { value: new FixtureStorage(), configurable: true });
+    Object.defineProperty(window, "sessionStorage", { value: new FixtureStorage(), configurable: true });
+  </script>
+</head>
+<body>
+  <div class="garage-menu-backdrop"><div class="garage-entry-room" data-live-garage></div></div>
+  <div id="root" class="game-wrapper"></div>
+  <script type="module" src="/previews/animation-library.tsx"></script>
+</body>
+</html>

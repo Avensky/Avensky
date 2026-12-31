@@ -1,4 +1,4 @@
-import { useScreenNotice } from "../../components/menus/ScreenNotice";
+import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { formatCharacterName } from "../characters/characterName";
 import {MenuTabButton} from "../../components/menus/MenuTabButton";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -18,12 +18,14 @@ import {ControllerAction} from "../../components/controller";
 import {isTypingTarget} from "../../controls/inputRouting";
 import { trapMenuFocus } from "../../components/menus/menuFocus";
 import { ContactsPage } from "./ContactsPage";
+import { PairReview } from "./PairReview";
 import { CharacterRosterEditor } from "./CharacterRosterEditor";
 import { MainMenuProfile } from "../menus/MainMenuProfile";
 import { WorldsPage } from "./WorldsPage";
 import { TeammatesPage, GroupsPage } from "./PeoplePages";
 import { InvitationsPage } from "./InvitationsPage";
 import { useFormNavigation } from "./useFormNavigation";
+import { PendingForm } from "../../components/menus/PendingForm";
 import "./social.css";
 
 const TABS = ["WORLDS", "TEAMMATES", "GROUPS", "INVITES", "CONTACTS", "PROFILE"] as const;
@@ -41,7 +43,7 @@ function ProfilePage({
   namedCharacter: boolean;
   code?: string;
   available: boolean;
-  onSave: (name: string) => void;
+  onSave: (name: string) => Promise<unknown>;
   onRetry: () => void;
   onNew: (name: string) => void;
 }) {
@@ -52,12 +54,8 @@ function ProfilePage({
     <div className="social-grid">
       <section className="social-card">
         <h2>YOUR PLAYER PROFILE</h2>
-        {namedCharacter ? <p>{formatCharacterName(name)}</p> : <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSave(draft);
-          }}
-        >
+        {namedCharacter ? <p>{formatCharacterName(name)}</p> : <PendingForm
+          pendingLabel="Saving player name…" onSubmit={() => onSave(draft)}>
           <AssistedInput
             label="PLAYER NAME"
             value={draft}
@@ -67,7 +65,7 @@ function ProfilePage({
           <button type="submit" className="menu-control" disabled={!available}>
             SAVE PLAYER NAME
           </button>
-        </form>}
+        </PendingForm>}
         {code && (
           <>
             <p>YOUR PLAYER CODE</p>
@@ -290,9 +288,12 @@ export function SocialPanel() {
             )}
             {tab === "CONTACTS" && (view?.profile.active_character_id ?
               <ContactsPage key={JSON.stringify([view.profile.id, view.profile.active_character_id])}
-                owner={view.profile.id} slot={view.profile.active_character_id} speaker={speaker ?? "You"} personality={personality} />
+                command={command} busy={busy} owner={view.profile.id} slot={view.profile.active_character_id} speaker={speaker ?? "You"} personality={personality} />
               : <p className="social-hint">Select a character to talk to harbor contacts.</p>)}
             {menuWorlds && tab === "PROFILE" && <MainMenuProfile />}
+            {available && view?.permissions?.game_master && tab === "PROFILE" && (
+              <PairReview key={view.profile.id} command={command} busy={busy} />
+            )}
             {view?.permissions?.edit_characters && tab === "PROFILE" && (
               <CharacterRosterEditor key={view.profile.id} overrides={view.roster ?? []} command={command} />
             )}
@@ -304,9 +305,9 @@ export function SocialPanel() {
                 code={view?.profile.id}
                 available={available}
                 onSave={(name) =>
-                  void (view
+                  view
                     ? command("rename", { name }, "Player name saved")
-                    : run(() => identifySocial(name), "Player profile ready"))
+                    : run(() => identifySocial(name), "Player profile ready")
                 }
                 onRetry={() =>
                   void run(() => identifySocial(), "Player profile restored")

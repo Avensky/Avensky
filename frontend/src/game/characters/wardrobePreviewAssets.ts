@@ -1,13 +1,17 @@
 import type { Object3D } from "three";
 import { assetAvailable } from "../../assets/runtimeAssets";
-import { installedHairStyles, type CharacterLook } from "./characterCatalog";
+import { fittedHairAsset, type CharacterLook } from "./characterCatalog";
 import { fitsHairRig } from "./fittedHair";
 import { tennisDressBodyUrl, tennisFittingBodyUrl } from "./fittedWardrobe/alphaAssets";
-import { getWardrobeActorBody, getWardrobeBodyDonor, isWardrobeBodyDonor, WARDROBE_BODY_DONOR_URLS } from "./wardrobeBody";
+import { getHairSkeleton, getWardrobeActorBody, getWardrobeBodyDonor, isWardrobeBodyDonor, WARDROBE_BODY_DONOR_URLS } from "./wardrobeBody";
 import { hasAuthoredLacedBodiceFit, hasBindableStandaloneCorset, rebuiltUnderbustPart } from "./standaloneCorset";
 import { corsetModelUrls, corsetRenderChoice, isRebuiltHighCollarUrl, isRebuiltLacedBodiceUrl, isRebuiltUnderbustUrl, wardrobeModelUrls } from "./wardrobe";
 import { hasBindableWardrobeGarment, removalNeedsVillagerBody, replacesVillagerBody, type WardrobeGarmentSource } from "./wardrobeGarmentFit";
 import { getWardrobeGarment, hasWardrobeRevisionMesh, wardrobeGarmentModelUrl } from "./wardrobeGarments";
+import { acceptsRookModel, rookDorianRoot } from "./rookDorian";
+import { hasBindableRookOriginalOutfit, isRookOriginalOutfit } from "./rookOriginalOutfits";
+
+import { resolveRookLayerSources, rookWardrobeHasHood, type RookLayerSource } from "./rookWardrobeLayers";
 
 const [fittingBodyUrl, legacyBodyUrl] = WARDROBE_BODY_DONOR_URLS;
 
@@ -19,10 +23,27 @@ export type WardrobePreview = {
   scene: Object3D;
   hairSource?: Object3D;
   garments: WardrobeGarmentSource[];
+  rookLayers?: RookLayerSource[];
   garmentBody?: Object3D;
   corsetScene?: Object3D;
   corsetSet?: string;
 };
+
+/** A leased garage rig already supplies the base and every settled garment.
+ * Continue just a late optional hairstyle; do not request a second portrait
+ * body or downgrade to stock hair for the rest of the world session. */
+export function resolveRetainedWardrobePreview(retained: WardrobePreview, sources: WardrobeAssetSources,
+  previous?: WardrobePreview, hairFileUrl?: string) {
+  const style = rookWardrobeHasHood(retained.look.rookWardrobe) ? undefined : fittedHairAsset(retained.look.character.id, retained.look.appearance.hair);
+  const url = !retained.hairSource && style ? hairFileUrl ?? style.url : undefined;
+  const hairScene = url ? assetAvailable(url) ? sources[url] : null : undefined;
+  const mesh = style && hairScene ? hairScene.getObjectByName(style.mesh) : undefined;
+  const hair = fitsHairRig(mesh, getHairSkeleton(retained.scene)) ? mesh : undefined;
+  const preview = hair ? previous?.scene === retained.scene && previous.look === retained.look && previous.hairSource === hair
+    ? previous : { ...retained, hairSource: hair } : retained;
+  return { scene: retained.scene, pendingUrls: [] as string[], unavailable: false, preview,
+    optionalHairUrl: url && hairScene === undefined ? url : undefined };
+}
 
 function isOutfitActor(scene: Object3D | null | undefined, bundledSet?: string) {
   if (scene === undefined) return true; // Request this candidate before trying a lower tier.
@@ -52,6 +73,59 @@ export function resolveWardrobePreview({
   // A candidate omitted from the verified release is already unavailable.
   // Resolve a shipped fallback without throwing inside the live scene.
   const sourceFor = (url: string) => assetAvailable(url) ? sources[url] : null;
+  if (look.character.id === "jules-okafor") {
+    let url: string | undefined = preferredUrl;
+    const visited = new Set<string>();
+    while (url && !visited.has(url)) {
+      visited.add(url);
+      const scene = sourceFor(url);
+      if (scene === undefined) return { scene, pendingUrls: [url], optionalHairUrl: undefined, unavailable: false, preview: previous };
+      if (scene && acceptsRookModel(url, scene)) {
+        const skeleton = getHairSkeleton(scene);
+        const style = skeleton && !rookWardrobeHasHood(look.rookWardrobe) ? fittedHairAsset(look.character.id, look.appearance.hair) : undefined;
+        const hairUrl = style && (hairFileUrl ?? style.url);
+        const loaded = hairUrl ? sourceFor(hairUrl) : undefined;
+        const mesh = style && loaded ? loaded.getObjectByName(style.mesh) : undefined;
+        const hairSource = fitsHairRig(mesh, skeleton) ? mesh : undefined;
+        const pending = loaded === undefined ? hairUrl : undefined;
+        const pendingUrls = pending && !allowStockHair ? [pending] : [];
+        const optionalHairUrl = allowStockHair && (pending || loaded === null) ? hairUrl : undefined;
+        const layers = look.rookWardrobe ? resolveRookLayerSources(scene, look.rookWardrobe, kind, sourceFor) : undefined;
+        if (layers) pendingUrls.push(...layers.pendingUrls);
+        const outfit = look.rookWardrobe ? undefined : getWardrobeGarment(look.garments?.dress);
+        // A legacy fallback can display its own clothes immediately. Downloading a
+        // native outfit for that skeleton cannot produce a compatible preview.
+        const outfitUrl = outfit && isRookOriginalOutfit(outfit) && rookDorianRoot(scene)
+          ? wardrobeGarmentModelUrl(outfit, kind) : undefined;
+        const outfitScene = outfitUrl ? sourceFor(outfitUrl) : undefined;
+        const outfitSource = outfit && outfitScene ? { item: outfit, scene: outfitScene } : undefined;
+        const outfitFits = outfitSource && hasBindableRookOriginalOutfit(scene, outfitSource);
+        if (outfitUrl && outfitScene === undefined) pendingUrls.push(outfitUrl);
+        const unavailable = Boolean(layers?.unavailable) || Boolean(style && !pending && !hairSource && !allowStockHair)
+          || Boolean(outfit && (!outfitUrl || (outfitScene !== undefined && !outfitFits)));
+        const changing = previous?.scene === scene && previous.look.appearance.hair !== look.appearance.hair;
+        // Keep an outfit already fitted to this rig on a failed try-on. During a
+        // character switch, the previous preview can still be Vesper or legacy Rook.
+        if (pendingUrls.length || (pending && changing) || (unavailable && previous?.scene === scene)) {
+          return { scene, pendingUrls, optionalHairUrl, unavailable, preview: previous };
+        }
+        const garments = outfitSource && outfitFits ? [outfitSource] : [];
+        const same = previous?.scene === scene && previous.garments.length === garments.length
+          && previous.garments.every((source, index) => source.item.id === garments[index].item.id && source.scene === garments[index].scene);
+        const nextLayers = layers && !layers.unavailable ? layers.layers : undefined;
+        const priorLayers = previous?.rookLayers;
+        const sameLayers = nextLayers === priorLayers || Boolean(nextLayers && priorLayers && nextLayers.length === priorLayers.length
+          && nextLayers.every((source, i) => priorLayers[i].id === source.id && priorLayers[i].scene === source.scene));
+        const preview: WardrobePreview = same && sameLayers && previous.look === look && previous.hairSource === hairSource ? previous
+          : { look, scene, hairSource, garments: same ? previous.garments : garments, rookLayers: sameLayers ? priorLayers : nextLayers };
+        return { scene, pendingUrls, optionalHairUrl, unavailable, preview };
+      }
+      // Decode success alone cannot promote an incomplete replacement actor.
+      // Keep the current actor until the complete fallback is ready.
+      url = __CHARACTER_MODEL_FALLBACKS__[url];
+    }
+    return { scene: null, pendingUrls: [], optionalHairUrl: undefined, unavailable: true, preview: previous };
+  }
   const preferredPortrait = __VILLAGER_PORTRAIT_URL__;
   const portrait = preferredPortrait && sourceFor(preferredPortrait) === null
     ? __CHARACTER_MODEL_FALLBACKS__[preferredPortrait] ?? preferredPortrait : preferredPortrait;
@@ -143,7 +217,7 @@ export function resolveWardrobePreview({
   if (corsetUrl) urls.add(corsetUrl);
   const assetUrls = [...urls];
   const pendingUrls = assetUrls.filter(asset => sourceFor(asset) === undefined);
-  const style = installedHairStyles(look.character.id).find(item => item.id === look.appearance.hair);
+  const style = fittedHairAsset(look.character.id, look.appearance.hair);
   const hairUrl = style && (hairFileUrl ?? style.url);
   const hairScene = hairUrl ? sourceFor(hairUrl) : undefined;
   const pendingHair = hairScene === undefined ? hairUrl : undefined;

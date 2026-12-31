@@ -1,3 +1,4 @@
+import { rebuildRails } from "../fences/rebuildRails.ts";
 import {coastalTerrain} from './coastalTerrain.ts';
 import { addPiece, parseLayout, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 
@@ -166,6 +167,6 @@ export function coastalDistrict(mapId: string, seed = 1, surface = 0, districtSi
     }
   }
   coastalTerrain(scaled);
-  return parseLayout({ ...district, title: `Coastal district · ${districtSize} · seed ${seed}`, objects: scaled,
-    spawns: district.spawns?.map(p => ({ ...p, position: [p.position[0]*scale, p.position[1], p.position[2]*scale] })) });
+  return rebuildRails({ ...district, title: `Coastal district · ${districtSize} · seed ${seed}`, objects: scaled,
+    spawns: district.spawns?.map(p => ({ ...p, position: [p.position[0]*scale, p.position[1], p.position[2]*scale] })) }).doc;
 }

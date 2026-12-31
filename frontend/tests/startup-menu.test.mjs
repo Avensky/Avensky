@@ -21,11 +21,20 @@ test("real App removes the startup cover and opens the latest main menu without 
       this.dispatchEvent(new dom.window.Event("close"));
     }
   }
+  // Orientation checks mount the real canvas wrapper, but JSDOM has no layout
+  // or WebGL. Leave its size at zero; real rendering is checked in the browser.
+  class UnmeasuredResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  dom.window.ResizeObserver = UnmeasuredResizeObserver;
   const previous = new Map();
   const globals = {
     window: dom.window,
     document: dom.window.document,
     navigator: dom.window.navigator,
+    screen: dom.window.screen,
     HTMLElement: dom.window.HTMLElement,
     Event: dom.window.Event,
     CustomEvent: dom.window.CustomEvent,
@@ -204,6 +213,22 @@ test("real App removes the startup cover and opens the latest main menu without 
       assert.equal(document.querySelector(".game-viewport[inert]"), null);
       await act(async () => ui.getState().setScreen("main"));
     }
+
+    // The editor has a portrait sheet of its own. The gameplay orientation
+    // guard must not make that responsive UI inert in the actual App shell.
+    await act(async () => {
+      await server.ssrLoadModule("/src/worldBuilder/panels/WorldBuilderPanel.tsx");
+      ui.setState({ screen: "world_builder", overlay: null });
+    });
+    assert.equal(document.querySelector(".mobile-rotate-screen"), null, "standalone world editing opens in portrait");
+    assert.equal(document.querySelector(".game-viewport[inert]"), null);
+    await act(async () => ui.setState({ screen: "sandbox", overlay: "world_builder" }));
+    assert.equal(document.querySelector(".mobile-rotate-screen"), null, "an admitted world editor also opens in portrait");
+    assert.equal(document.querySelector(".game-viewport[inert]"), null);
+    await act(async () => ui.setState({ overlay: null }));
+    assert.ok(document.querySelector(".mobile-rotate-screen"), "leaving the editor retains gameplay's landscape requirement");
+    assert.ok(document.querySelector(".game-viewport[inert]"));
+    await act(async () => ui.setState({ screen: "main", overlay: null }));
 
     const { ModeLoadingScreen } = await server.ssrLoadModule(
       "/src/game/ModeLoadingScreen.tsx",

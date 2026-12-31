@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { observeRosterTile, schedulePortraitWork } from "./CharacterPortrait";
+import { observeRosterTile, schedulePortraitWork } from "./portraitScheduling";
 import { bakeCharacterPortrait, peekCharacterPortrait, subscribeCharacterPortrait } from "./bakeCharacterPortrait";
 import { characterLook, type CharacterChoice } from "./characterCatalog";
 import type { ClothingPiece } from "./clothingPieces";

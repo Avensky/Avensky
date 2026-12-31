@@ -1,8 +1,7 @@
 # Avensky dialogue catalog v1
 
 Status: draft catalog and client director with local garage/workshop adapters.
-Fixed audio is available for local auditions. Gameplay uses subtitles, and there are
-no Rust/network dialogue adapters.
+Fixed audio plays in auditions, the personal garage, Wardrobe, the garage room editor, nearby Harbor conversations and the Mission Log family message. English subtitles can be enabled independently.
 The versioned JSON is independent of the voice engine and the runtime.
 
 ## Authoring
@@ -32,13 +31,14 @@ The versioned JSON is independent of the voice engine and the runtime.
 
 Open **Settings → Audio** to choose an audition voice and line, then play or
 stop the preview. Character creation and Audio settings use the same fixed
-English takes for four existing garage, wardrobe, vehicle and playful lines.
+voice-specific takes for four existing garage, wardrobe, vehicle and playful lines.
+The color reaction starts with the character considering a different color in their own language. The garage song has a separate audition with the English lyric caption.
 The clips play on demand and stop when the player changes sample or voice,
 leaves the panel, or hides the page.
 
 New characters choose a voice under **Character build → Voice**. Starter
 style supplies the suggestion unless a single personality trait at rank 3 or
-higher has the highest rank. The creator shows four female or four male voices
+higher has the highest rank. The creator shows ten female or ten male voices
 based on the current body and remembers each body's draft selection. Players
 can audition and save a Natural, Relaxed, or Brisk pace. The audition changes
 speed while preserving pitch. Audio settings can switch between the two lists and defaults to the equipped
@@ -65,13 +65,13 @@ Each take was synthesized and mastered to a −19 LUFS target with a −2 dBTP c
 
 | Profile | Voice and source |
 | --- | --- |
-| Grounded | Kokoro, 80% `am_onyx` and 20% `am_michael` |
-| Dry | Pocket Javert, Kyutai Unmute Voice Donation (CC0) |
+| Grounded | Kokoro, 74% `am_michael` and 26% `am_fenrir` |
+| Dry | Open Line C, 72% `bm_george` and 28% `bm_lewis` (British English) |
 | Warm | Kokoro, 78% `af_bella` and 22% `af_heart` |
 | Clear | Pocket Alba, casual voice performed by Alba MacKenna (CC BY 4.0) |
 | Bright | Pocket Eve, CSTR VCTK Corpus speaker p361 (CC BY 4.0) |
-| Quick | Pocket Marius, Kyutai Unmute Voice Donation (CC0) |
-| Steady | Pocket Charles, CSTR VCTK Corpus speaker p254 (CC BY 4.0) |
+| Quick | Open Line B, 70% `am_puck` and 30% `am_eric` (American English) |
+| Steady | Kokoro, 62% `am_eric` and 38% `am_onyx` |
 | Velvet | Pocket Vera, CSTR VCTK Corpus speaker p229 (CC BY 4.0) |
 | Poised | Pocket Azelma, CSTR VCTK Corpus speaker p303 (CC BY 4.0) |
 
@@ -82,6 +82,16 @@ The audition exports contain synthesized Avensky dialogue.
 The three recorded solo idles use the same voice profiles and mastering,
 with leading silence trimmed to match the garage gestures. They are available
 in the Audio audition picker as well.
+
+## Refreshing the ten male heroes
+
+The final pass after any legacy garage, social, banter or family pack regeneration is:
+
+```sh
+python scripts/record_male_heroes.py /path/to/models /path/to/fresh-session --install
+```
+
+Use a new session directory for each cast or script revision. The renderer skips completed MP3s for interrupted sessions. It uses kokoro-onnx 0.6.1, ONNX Runtime 1.32.0, numpy, ffmpeg, praat-parselmouth 0.4.7 and the Japanese dictionary below. It updates 446 garage and banter clips, 128 social clips and 20 family takes while preserving existing filenames. A profile uses one blend across its native and English readings. The Spanish variety labels describe the script and phonemizer, not a verified actor birthplace. The older individual generators below document the original sessions.
 
 ## Voiced garage idles
 
@@ -102,6 +112,81 @@ recording already playing can finish after its caption expires.
 | Quiet thank you | It's surprisingly quiet today. |
 | Admire the car | Maybe I'll go for a drive. |
 
+### Garage stories and harbor radio
+
+A newly created career opens its first personal-garage visit with the equipped character singing “Tide Rolls In.” The creation acknowledgment arms this performance once on the device. With voices enabled, it waits for browser audio to unlock and for an active radio, conversation or voice preview to finish. Its English caption is “♪ Sun goes down. The tide rolls in. ♪”. The same character can sing it again in the personal garage after at least eight minutes, on a quiet idle turn between ordinary reactions. Character Voices controls the audio. Ambient Dialogue controls the idle reprise. Existing careers keep their arrival bookmark and can hear the song on an idle turn. Mom’s blue bowl, the bathroom mirror, the bus ride to the shop and the gesture-matched lines remain in the regular rotation.
+
+Harbor radio rotates three fictional items at UTC midnight. A character can comment once per date on this device. The Luma Vex visit, ferry and Rico Vane meet give the character something to remember about family. They are ambient lore. Gameplay objectives and NPC appearances still come from the world systems.
+
+Layout reactions follow the server's successful save. Room lights, floor, neon and theme react to actual local preference changes. Wardrobe reactions follow the existing equip acknowledgment. Idle opportunities observe the existing 90-second spacing across these rooms and stop while a menu covers the scene.
+
+### Garage banter
+
+Six new variants cover garage idles, committed coat and vehicle changes, light
+edits and the existing deliberate tap reaction. The jokes use the same speaker
+and cooldowns as the other reactions. The English captions preserve the point of
+each joke while the Spanish casts use regional word choices and the Japanese
+cast uses its own phrasing. Listen to the missing socket and parking lines from
+the Garage audition list.
+
+Regenerate the three `banter-*.zip` packs with
+`scripts/generate-garage-banter.py` using `en`, `es` or `ja` and the
+approved voice files described here. English also needs the pinned Pocket
+weights, stock voice embeddings and the CrispASR CLI. The build serves each
+take separately.
+
+### Japanese and Spanish casting
+
+**Character → Voice** and **Settings → Audio** share the recordings. Each Japanese and Spanish profile covers the same 39 garage, wardrobe, editor and family lines, including **Family · Big brother** and **Idle · Humming**. **Wardrobe · Ready for the shop** previews the Spanish feminine or masculine agreement. Captions use the original English text. Each recording is a separate on-demand MP3.
+
+| Spoken variety | Female | Male |
+| --- | --- | --- |
+| Japanese | Hana (gentle), Yui (playful), Mio (very high, lilting) | Ren (warm), Sora (brighter, easygoing), Daichi (low, measured) |
+| Latin American Spanish | Luz (general Latin American), Alma (Rioplatense) | Mateo (Mexico), Gael (general Latin American) |
+| Spanish from Spain | Irene | Pablo |
+
+The Japanese script is in `garage-ja.v1.json`. Character readings in `garage-ja-variants.v1.json` vary familiarity and register within each gender. Mio asks her brother about her seat with お兄ちゃん. Sora often drops the pronoun and Daichi calls his brother 兄貴. Spanish uses `garage-es.v1.json` with regional wording and explicit alternatives for gender agreement when it applies. The speaker alone changes *peinada/peinado*. An object's grammatical gender stays with the object.
+
+#### Recording recipes and credits
+
+The Japanese recordings use the pinned Kokoro files above, Misaki 0.9.4 Cutlet and UniDic Lite 1.0.8. Hana uses `jf_alpha`. Yui uses 68% `jf_tebukuro` and 32% `jf_alpha` at 1.06×. Mio uses `jf_tebukuro` with a 3.5-semitone lift. The male cast uses native Japanese phonemes with three different stock blends. Ren combines 68% `jm_kumo` with 32% `am_michael`, Sora combines 61% `jm_kumo` with 39% `am_puck`, and Daichi combines 64% `jm_kumo` with 36% `bm_george`. Their dialogue uses no offline pitch shift. The audition pace setting remains independent.
+
+[Kokoro's voice credits](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md#japanese) identify Television Nishinippon announcers' readings of [手袋を買いに](https://github.com/koniwa/koniwa/blob/master/source/tnc/tnc__tebukurowokaini.txt) and [蜘蛛の糸](https://github.com/koniwa/koniwa/blob/master/source/tnc/tnc__kumonoito.txt) in the Koniwa collection, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). These recordings synthesize original Avensky lines.
+
+| Spanish profile | Recording source |
+| --- | --- |
+| Luz and Gael | Kokoro `ef_dora` for Luz. Gael uses 62% `em_alex` and 38% `am_michael`. Both use the Latin American Spanish frontend. |
+| Mateo | Kokoro, 79% `em_santa` and 21% `am_puck`. Mexican script with Latin American Spanish pronunciation. |
+| Alma | Piper `es_AR-daniela-high`, trained by Larcanio. The source is the Argentine volunteer recordings in [OpenSLR 61](https://openslr.org/61/), © 2018–2019 Google, Inc., described by Guevara-Rukoz et al. (2020). Alma's synthesized Avensky takes are offered under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). |
+| Irene | Piper `es_ES-sharvard-medium`, speaker F (1), from the [SHARVARD corpus](https://datashare.ed.ac.uk/handle/10283/574) by Vincent Aubanel, María Luisa García Lecumberri and Martin Cooke, LISTA Consortium, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The recordings are synthesized dialogue. |
+| Pablo | Kokoro, 55% `em_santa` and 45% `em_alex`, with the `es` frontend. |
+
+The Piper files for Spain and Mexico use [revision a60bfb1](https://huggingface.co/rhasspy/piper-voices/tree/a60bfb1358818a92675b3a2d9d48fb8ea47035c1/es). Daniela uses [revision 670c4b3](https://huggingface.co/rhasspy/piper-voices/tree/670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05/es/es_AR/daniela/high). Place the named ONNX files and matching JSON configs alongside the two pinned Kokoro files. Use Piper 1.3.0, kokoro-onnx 0.4.9 and ffmpeg. Both generators accept `--only` with profile IDs. The pack writer normalizes mono 24 kHz, 64 kbps MP3s to a −19 LUFS target and −2 dBTP ceiling. Vite publishes each take with its content hash.
+
+```sh
+python scripts/generate-garage-ja.py --model /path/to/kokoro-v1.0.int8.onnx --voices /path/to/voices-v1.0.bin --only mio sora daichi
+python scripts/generate-garage-es.py --models /path/to/models
+```
+
+The separate Mexican casting reel opens with Mateo, then uses [Qwen3-TTS VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) to try three original adult male readings directed toward rural Sonora, Los Altos de Jalisco and Yucatán. Each reads “Mamá dejó la llave en la mesa. Si alcanzo el camión, llego al taller antes de las ocho.” The model used text directions alone. These regional targets are auditions outside the game roster. Native-speaker casting review and physical-device listening remain open.
+
+## Speaking with the same voice in two languages
+
+The equipped voice supplies the character's first language. Private garage, Wardrobe and room-editor dialogue use that voice's native recordings. In **Character → Voice** or **Settings → Audio**, select a social line and alternate between the native language and English to compare the two readings. Japanese voices keep their original blend, pitch and pace. Spanish speakers keep their original model and speaker. The English practice lines for the four Piper profiles use a short script with pronunciation cues. English profiles have one English reading per intent.
+
+On foot in the Harbor, **Comms → Social** offers eight lines to nearby drivers. The server checks each addressed listener against the existing 2.5 m conversation reach and obstructions. Everyone hears the same take. A group sharing Japanese or Spanish uses that language, including across Spanish regional varieties. A mixed group uses English in the speaker's own voice. English captions follow the dialogue subtitle preference. The parts-shop owner Inez speaks Spanish with a Spanish-speaking hero and English with other heroes. Accepting her delivery or returning the shipment cues a short answer in the hero's equipped voice after server confirmation.
+
+The opening and idle reprise share a single pre-rendered performance per voice in `song.zip`. From the next UTC calendar day after the career’s first garage visit on the device, **Mission Log → Messages** offers a voicemail from the hero’s sister. Her message keeps its own three-note family signature and follows the hero’s native language. Players can replay it or read its transcript.
+
+The scripts are `social-speech.v1.json`, `inez-speech.v1.json` and `sister-message.v1.json`. The recordings use the stock models and attributions above. The English Pocket social takes use the [CSTR no-cloning GGUF conversion](https://huggingface.co/cstr/pocket-tts-GGUF/tree/d10681033bba2211a03e65a741a7951462b04252), SHA-256 `4a2fbce8e24766d32a50d82bfef3f2c6c6b19a8fcb78ea23220d4a0639228655`, and the corresponding Kyutai prepared voice embeddings. Inez blends 70% Kokoro `ef_dora` and 30% `af_sarah` at −1.5 semitones. The sister uses one blend across all three languages, 45% `jf_alpha`, 35% `ef_dora` and 20% `af_heart`. The family motif uses the original recorded voice, raising the second note three semitones and lowering the last note two semitones from the opening pitch.
+
+```sh
+python scripts/generate-social-voices.py --models /path/to/models --only mio mateo inez
+python scripts/generate-social-voices.py --models /path/to/models --pocket-dir /path/to/pocket --crispasr /path/to/crispasr --only clear
+python scripts/garage_family_hum.py
+python scripts/generate-sister-message.py --models /path/to/models
+```
+
 ## Director and local UI
 
 The pure director in `director.mjs` consumes catalog events with injected monotonic
@@ -112,22 +197,19 @@ and advances conversation turns. It drops busy lower-priority events instead of
 queuing stale chatter. Higher priority interrupts an interruptible line; priority
 100 can interrupt a lower-priority protected line. Non-self audience scopes are
 rejected unless an explicitly trusted adapter authorizes them. This is not a
-server security boundary; no multiplayer adapter is installed.
+server security boundary. Nearby Social speech uses the separate server-validated Harbor action described above.
 
 `frontend/src/game/dialogue` integrates the existing committed garage route,
 Heroes workshop readiness, World Editor route, acknowledged wardrobe changes and
 vehicle default/paint saves. No hover, try-on or failed save events. Departure,
-match, health, player session and map events remain unwired. The idle timer starts
-at 45 seconds of inactivity, then 95 seconds between opportunities. It stops for
-menus, hidden tabs, garage driving and loading. Pending audio stays silent.
+match, health, player session and map events remain unwired. The fallback timer starts after 45 seconds of inactivity (12 with reduced motion), then checks every 95 seconds. Visible gesture starts can supply an earlier garage opportunity. Menus, hidden tabs, driving and loading suppress idles.
 
 The subtitle panel reuses `menu-panel-frame`, active `--app-*` palette tokens,
 menu text scale, high-contrast mode and safe-area spacing. Settings → Audio has
 independent subtitle and ambient-chatter switches (on by default for alpha).
 The existing personality enum remains the starter style and emote preset. New
 point builds override local dialogue weights when a valid allocation exists.
-Voice profiles are not assigned yet; the director returns metadata for a future
-audio/animation consumer.
+The garage audio adapter resolves local takes against the equipped profile.
 
 ## RPG dialogue progression (device-local alpha)
  
@@ -264,23 +346,26 @@ and physical-device checks remain necessary before merging.
 
 ## Tactical communication and minimap (local alpha prototype)
 
-The driving HUD has a Comms launcher below the existing minimap, a layered
-category wheel, and eight commands per category. The six categories are
+The driving HUD has a separate Comms launcher beside the physical controls,
+a circular category wheel, and eight commands per category. The six categories are
 Movement, Objective, Support, Awareness, Social and Vehicle. All 48 commands
 come directly from the catalog, with neutral fallback subtitles and no
-personality/level gate. Selecting a command closes the wheel and displays a
-local preview, not a delivered team message. No server-accepted event is
-fabricated, and no socket packet or chat message is sent.
+personality/level gate. Selecting a command closes the wheel. Social lines addressed to nearby drivers on foot use the server-confirmed Harbor conversation. Other commands and solo selections display a local preview.
 
-Controls: Shift+C opens/closes the wheel; arrows/D-pad or left stick navigate,
-Enter/A confirms, Escape/B backs up a layer. The controller opener is View
-while both bumpers are held (existing View shortcuts retain their normal
-behavior otherwise). The touch launcher opens the same wheel. Opening the
+Controls: the Comms launcher opens categories directly. Shift+C and View while
+both bumpers are held retain their optional Actions menu, which includes Comms.
+Either stick aims at a sector, arrows/D-pad follow its visible position, and
+LB/RB or Q/E cycle choices. Enter/A confirms; Escape/B backs up a layer.
+Keyboard 1–8 selects the numbered sector once. The touch launcher opens the
+same wheel; deliberate sector taps activate, while swipes and cancelled
+gestures do not. The active label appears in the center, and each newly opened
+page requires a neutral stick before aiming. Opening the
 overlay releases driving inputs through existing menu routing; multiplayer
 simulation does not pause. The central Minimap action opens the map layer
 but does not create a ping. D-pad/arrows move a map cursor, A/Enter places
 the personal marker on the map, LB/RB or Q/E zooms. Touch and mouse may tap
-directly within the rendered map. The wheel uses themed chamfered controls.
+directly within the rendered map. Curved sectors use the existing theme colors;
+the surrounding Back/Close controls retain their shared chamfered frames.
 
 Pings use the SVG screen transform and the coordinate captured at press,
 including off-road points within the displayed map. Reject outside clicks,
@@ -295,13 +380,14 @@ create one. Go to ping is disabled for missing/expired markers. Scope is
 player, room, team, map and match phase; leaving/changing session clears
 the marker and local preview. Local commands have a one-second cooldown.
 
-This is local UI validation, not authoritative world-bound validation.
-Server work remains: implement whitelisted request/acknowledgment schemas,
+Tactical pings and team commands still use local UI validation.
+Server work for those features remains: implement whitelisted request/acknowledgment schemas,
 validate actual session/team/match, legal position and map bounds, ping
 ownership/expiry/visibility and rate limits, replicate only to authorized
 recipients, and pass only accepted events to the director. No hidden enemy
 location may be inferred or attached to awareness commands; retain the
-existing minimap contact visibility policy. No generated voice or world-space
-markers yet. Review real device/controller behavior and layout; the pure
+existing minimap contact visibility policy. World-space tactical markers remain planned. Review real device/controller behavior and layout; the pure
 catalog/gesture checks do not prove runtime integration. Run npm run
 test:dialogue and frontend build before promotion.
+
+The English male picker includes Spark (audition C, Supertonic 3 M1), Echo (F, Kokoro am_echo) and Fable (G, Kokoro bm_fable). Each retains its four original audition takes under `dialogue/takes`. The other garage and social lines are in the corresponding actor packs. Render those packs with `python scripts/record_shortlisted_voices.py VOICE MODEL_DIRECTORY`. Spark uses sherpa-onnx's Supertonic 3 model directory. Echo and Fable use the pinned Kokoro ONNX model and speaker styles. All three voices play from recorded assets.

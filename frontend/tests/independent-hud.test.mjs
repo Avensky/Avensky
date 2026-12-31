@@ -11,7 +11,7 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
     previous.set(key,Object.getOwnPropertyDescriptor(globalThis,key));
     Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});
   }
-  const vite = await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-independent-hud-test'}), load = path => vite.ssrLoadModule('/src/'+path);
+  const vite = await createServer({define:{'import.meta.env.MODE':JSON.stringify('staging')},server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-independent-hud-test'}), load = path => vite.ssrLoadModule('/src/'+path);
   const root = createRoot(document.getElementById('root'));
   try {
     const {usePreferencesStore:prefs,sanitizePreferences,DEFAULT_PREFERENCES}=await load('store/preferences/preferencesStore.ts');
@@ -61,6 +61,38 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
       await setOnly('display');assert(document.querySelector('.cockpit-radio'));assert.equal(document.querySelector('.mission-apps'),null);assert.equal(document.querySelector('[aria-label="Missions"]'),null);
       await setOnly('hazards');assert(document.querySelector('[aria-label="Hazards"]'));assert.equal(document.querySelector('.climate-panel'),null);
     });
+    await t.test('native Mission Log stays compact while retaining deliberate expansion, Clear history and the saved collapse choice',async()=>{
+      const {bindDriverCockpit}=await load('vehicles/cockpit/cockpitProjection.ts');
+      const {useMissionRadioStore:missions}=await load('store/missions/missionRadioStore.ts');
+      const previousMissions=missions.getState(),previousPanels=panels.getState();
+      const owner=bindDriverCockpit('native-missions',{wheel:true,instruments:true,stalks:true,console:true});
+      try{
+        await setOnly('missions');
+        await act(async()=>{owner.update(true,{});root.render(h(UtilityDock));});
+        assert.equal(document.querySelector('.mission-summary'),null);
+        await act(async()=>panels.setState({displayTab:'missions'}));
+        assert.equal(document.querySelector('.console-display').dataset.compactMissions,'true');
+        assert.match(document.querySelector('.mission-open').getAttribute('aria-label'),/^Open Mission Log/);
+        const summary=document.querySelector('.mission-summary'),groups=prefs.getState().hudGroups;
+        await act(async()=>missions.getState().publish({id:'native-complete',title:'Delivery complete',message:'Confirmed delivery retained in Mission Log',kind:'complete'}));
+        assert.equal(document.querySelector('.mission-summary'),summary);
+        await act(async()=>document.querySelector('[aria-label="Dismiss mission update"]').click());
+        assert.equal(missions.getState().current,null);assert.equal(missions.getState().history[0].id,'native-complete');
+        await act(async()=>document.querySelector('[aria-label="Minimize missions"]').click());
+        assert.equal(panels.getState().radio,false);assert.equal(document.querySelector('.mission-apps'),null);
+        await act(async()=>missions.getState().publish({id:'native-next',title:'Next work update',message:'Read this when ready',kind:'update'}));
+        assert.equal(panels.getState().radio,false,'new notices cannot force the compact app open');
+        assert.equal(document.querySelector('.mission-apps'),null);assert.equal(prefs.getState().hudGroups,groups);
+        await act(async()=>document.querySelector('[aria-label="Open missions"]').click());
+        assert.match(document.querySelector('.mission-summary').textContent,/Next work update/);assert.equal(ui.getState().overlay,null);
+        await act(async()=>document.querySelector('.mission-open').click());
+        assert.equal(ui.getState().overlay,'missions');assert.equal(panels.getState().radio,true);
+        assert.equal(missions.getState().history.length,2,'reading and Clear preserve confirmed update history');
+        assert.equal(document.querySelector('.cockpit-radio'),null);
+      }finally{
+        await act(async()=>{root.render(null);owner.dispose();missions.setState(previousMissions);panels.setState(previousPanels);ui.setState({overlay:null});});
+      }
+    });
     await t.test('physical controls and wheel levers can each be the only widget',async()=>{
       await setOnly('shifter');await act(async()=>root.render(h(ControlsPanel)));assert(document.querySelector('.hud-shifter'));assert.equal(document.querySelector('.pedal-hud'),null);assert.equal(document.querySelector('.hud-parking'),null);assert.equal(document.querySelector('.ignition-hud'),null);
       await setOnly('pedals');assert(document.querySelector('.pedal-hud'));assert.equal(document.querySelector('.hud-shifter'),null);assert.equal(document.querySelector('.hud-assists'),null);
@@ -91,7 +123,7 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
       assert.equal(prefs.getState().hudGroups.performance,true);assert.equal(prefs.getState().climateHudSize,'single');assert.deepEqual(input.getState().input,before);
       await act(async()=>prefs.setState(DEFAULT_PREFERENCES));
     });
-    await t.test('the corner pause cog opens the real menu once and the minimap yields space until touch controls leave',async()=>{
+    await t.test('the shared corner header opens Pause once and the minimap clears it across input devices',async()=>{
       const {DrivingOverlay}=await load('ui/DrivingHUD.tsx');
       const {useNetworkStore:network}=await load('store/session/networkStore.ts'),{useHubStore:hub}=await load('game/hub/hubStore.ts');
       const previousNetwork=network.getState(),previousHub=hub.getState();
@@ -99,7 +131,7 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
       const openPause=ui.getState().openPause,frames=new Map();let frame=0,presses=0;
       const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height,x:left,y:top,toJSON(){return this;}});
       HTMLElement.prototype.getBoundingClientRect=function(){
-        if(this.matches('.touch-pause-button'))return rect(266,8,44,44);
+        if(this.matches('.gameplay-header'))return rect(214,8,96,44);
         if(this.matches('.hud-utilities'))return rect(140,parseFloat(this.style.top)||8,170,100);
         return oldRect.call(this);
       };
@@ -116,10 +148,11 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
         await flush();
         const button=document.querySelector('[aria-label="Pause menu"]');
         assert(button);assert.equal(button.tagName,'BUTTON');assert.equal(button.tabIndex,0);
+        assert(button.closest('.gameplay-header'),'Pause belongs to the shared corner header');
         assert.equal(button.getAttribute('aria-keyshortcuts'),'Escape');
         assert(button.querySelector('svg.menu-icon[aria-hidden="true"]'));
         assert.equal(button.textContent,'','the visible control is a discreet glyph');
-        assert.equal(document.querySelector('.hud-utilities').style.top,'60px','the map clears the real pause target with an 8px gap');
+        assert.equal(document.querySelector('.hud-utilities').style.top,'60px','the map clears the full header target with an 8px gap');
         await act(async()=>{
           const release=new Event('pointerup',{bubbles:true,cancelable:true});
           Object.defineProperties(release,{pointerType:{value:'mouse'},button:{value:0}});button.dispatchEvent(release);
@@ -130,13 +163,12 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
           hub.setState({world:2,actors:{},walkingVehicles:['brz']});
         });
         await flush();
-        const actions=document.querySelector('[data-actions-launcher]');
-        assert.equal(actions.getAttribute('aria-label'),'Open actions');
-        assert(actions.closest('[data-driving-controls]'),'Actions belongs to the visible controls rail');
-        assert.equal(document.querySelector('.driving-exit-action'),null,'the contextual exit lives inside Actions');
-        assert.equal(document.querySelector('.utility-comms-row'),null,'the utility column does not duplicate the Actions launcher');
+        assert.equal(document.querySelector('[data-actions-launcher], .driving-essentials, .driving-brake-hints'),null,'no persistent Actions toolbar or hint strip returns when a vehicle is confirmed');
+        assert(document.querySelector('.drive-dock .driving-exit-action'),'Get out remains directly available with the physical driving controls');
+        assert.equal(document.querySelectorAll('[data-comms-launcher]').length,1,'Comms keeps its direct button without an Actions launcher');
+        assert.equal(document.querySelector('.utility-comms-row'),null,'the utility column does not duplicate direct controls');
         assert.equal(document.querySelector('.hub-actions'),null,'driving does not duplicate the old corner interaction');
-        assert.equal(document.querySelector('.hud-utilities').style.top,'60px','the wide-screen controls rail leaves the pause/map corner clear');
+        assert.equal(document.querySelector('.hud-utilities').style.top,'60px','direct controls do not change the header/map clearance');
         await act(async()=>{
           for(const type of ['pointerdown','pointerup']){
             const event=new Event(type,{bubbles:true,cancelable:true});
@@ -153,8 +185,8 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
         await flush();
         await act(async()=>prefs.getState().update({inputDevice:'keyboard'}));
         await flush();
-        assert.equal(document.querySelector('[aria-label="Pause menu"]'),null);
-        assert.equal(document.querySelector('.hud-utilities').style.top,'8px','removing the sibling target restores the map corner');
+        assert(document.querySelector('.gameplay-header [aria-label="Pause menu"]'),'keyboard users retain the same corner menu');
+        assert.equal(document.querySelector('.hud-utilities').style.top,'60px','changing input device does not move widgets into the header');
       }finally{
         await act(async()=>{root.render(null);ui.setState({openPause,overlay:null});network.setState(previousNetwork);hub.setState(previousHub);prefs.setState(DEFAULT_PREFERENCES);});
         HTMLElement.prototype.getBoundingClientRect=oldRect;window.requestAnimationFrame=oldFrame;window.cancelAnimationFrame=oldCancel;

@@ -1,5 +1,5 @@
 //! Derived once on equip/spawn. Gameplay never fits or replicates wardrobe meshes.
-use super::{hex_color, CharacterChoice, APPEARANCES, CAST, WARDROBE};
+use super::{hex_color, CharacterChoice, WardrobeRemoval, APPEARANCES, CAST, WARDROBE};
 use serde::Serialize;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -29,6 +29,7 @@ impl CharacterChoice {
         let outfit = character.outfits.iter().find(|item| item.id == self.outfit)?;
         let female = self.id != "jules-okafor";
         let appearance = self.appearance.as_ref();
+        let requires_bonnet = self.id == "mara-vega" && appearance.is_some_and(|a| a.hair == "Village_Braid_01");
         let option_color = |field: &str, id: Option<&str>, fallback: &str| -> String {
             let color = id.filter(|id| *id != "original").and_then(|id| {
                 if field == "color" && hex_color(id) { return Some(id); }
@@ -41,11 +42,21 @@ impl CharacterChoice {
             .and_then(|choice| WARDROBE.iter().find(|item| item.id == choice.set)).and_then(|item| item.gameplay_colors.as_ref());
         let variant = self.wardrobe.as_ref().map(|w| w.set.as_str()).unwrap_or(&self.outfit);
         let piece_color = |piece: &str, fallback: &str| -> String {
-            appearance.and_then(|a| a.item_colors.as_ref()).and_then(|colors| colors.get(&format!("{variant}:{piece}")))
+            let key = if requires_bonnet && piece == "hat" { "village-bonnet:hat".into() } else { format!("{variant}:{piece}") };
+            appearance.and_then(|a| a.item_colors.as_ref()).and_then(|colors| colors.get(&key))
                 .and_then(|colors| colors.color.as_deref()).filter(|color| hex_color(color)).unwrap_or(fallback).into()
         };
         let dress = female && self.wardrobe.is_none() && !matches!(self.outfit.as_str(), "dockwear" | "shop-crew");
-        let hat = !dress && (self.id == "mara-vega" || appearance.is_some_and(|a| a.headwear == "hat"));
+        // Match the browser's Classic-only bonnet exception for the effective full gown.
+        let outfit_hood = self.outfit == "medieval-05"
+            && !self.wardrobe.as_ref().is_some_and(|choice| WARDROBE.iter().any(|set| set.id == choice.set && !set.retired))
+            && self.wardrobe_trial.is_none()
+            && self.garments.as_ref().is_none_or(|garments| !["top", "skirt", "pants", "dress"].iter().any(|slot| garments.contains_key(*slot)));
+        let hood = (self.garments.as_ref().is_some_and(|garments| garments.get("dress").is_some_and(|id| id == "medieval-05")) || outfit_hood)
+            && self.removed_clothing.as_ref().is_none_or(|removed| !removed.iter().any(|slot|
+                matches!(slot, WardrobeRemoval::Dress | WardrobeRemoval::Top | WardrobeRemoval::Skirt | WardrobeRemoval::OuterSkirt)));
+        let hat = if requires_bonnet { !hood } else { !dress && (self.id == "mara-vega" || appearance.is_some_and(|a| a.headwear == "hat")) };
+        let top = piece_color(if dress { "dress" } else if female { "corset" } else { "coat" }, authored.map(|colors| colors.top.as_str()).unwrap_or(&fabric));
         Some(DriverAppearance {
             body: if female { "female" } else { "male" }.into(),
             skin: option_color("skin", appearance.map(|a| a.skin.as_str()), if female { "#d49673" } else { "#95553d" }),
@@ -54,8 +65,10 @@ impl CharacterChoice {
             hair_style: if female && !appearance.is_some_and(|a| a.hair == "cropped") { "long" } else { "short" }.into(),
             headwear: if hat { "hat" } else { "none" }.into(),
             headwear_color: piece_color("hat", "#e7cda0"),
-            top: piece_color(if dress { "dress" } else if female { "corset" } else { "coat" }, authored.map(|colors| colors.top.as_str()).unwrap_or(&fabric)),
-            bottom: piece_color(if dress { "dress" } else if female { "skirt" } else { "pants" }, authored.map(|colors| colors.bottom.as_str()).unwrap_or(&fabric)),
+            // Match the full actor's starter-shirt / legacy-coat color alias.
+            top: if female { top } else { self.rook_wardrobe.as_ref().and_then(|w| w.driver_dye(true))
+                .unwrap_or_else(|| piece_color("shirt", &top)) },
+            bottom: self.rook_wardrobe.as_ref().and_then(|w| w.driver_dye(false)).unwrap_or_else(|| piece_color(if dress { "dress" } else if female { "skirt" } else { "pants" }, authored.map(|colors| colors.bottom.as_str()).unwrap_or(&fabric))),
         })
     }
 }

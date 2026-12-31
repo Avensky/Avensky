@@ -48,6 +48,8 @@ export type Preferences = {
   theme: UITheme;
   menuHeaderStyle: MenuHeaderStyle;
   inputDevice: MenuInputPreference;
+  /** Dismissible driving key labels; never disables the controls themselves. */
+  drivingHints: boolean;
   vehicleCosmetics: Pick<VehicleCosmetics,"matchCockpit">;
   garageEffects: GarageEffects;
   ignitionVisibility: "always" | "hidden";
@@ -61,6 +63,8 @@ export type Preferences = {
   assistHudLayout: "three" | "extended";
   /** Instrument gain; engine-off dimming multiplies this saved level. */
   dashboardBrightness: number;
+  /** Single speed scale is the FR-S driving default; dual remains selectable. */
+  frsAnalogScale: "single" | "dual";
   fov: number;
   cameraSensitivity: number;
   turretYawSensitivity:number;
@@ -104,6 +108,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   theme: DEFAULT_GARAGE_THEME,
   menuHeaderStyle: "angled",
   inputDevice: "browser",
+  drivingHints: true,
   vehicleCosmetics: {matchCockpit:DEFAULT_VEHICLE_COSMETICS.matchCockpit},
   garageEffects: DEFAULT_GARAGE_EFFECTS,
   ignitionVisibility: "always",
@@ -113,6 +118,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   parkingBrakeStyle: "lever",
   assistHudLayout: "three",
   dashboardBrightness: 1,
+  frsAnalogScale: "single",
   fov: 75,
   cameraSensitivity: 1,
   turretYawSensitivity:1,
@@ -193,6 +199,7 @@ export function sanitizePreferences(value: unknown): Preferences {
     inputDevice: typeof data.inputDevice === "string" && Object.hasOwn(MENU_INPUT_LABELS, data.inputDevice)
       ? data.inputDevice
       : DEFAULT_PREFERENCES.inputDevice,
+    drivingHints: data.drivingHints !== false,
     vehicleCosmetics: {matchCockpit:sanitizeVehicleCosmetics(data.vehicleCosmetics).matchCockpit},
     garageEffects: sanitizeGarageEffects(data.garageEffects),
     ignitionVisibility: data.ignitionVisibility === "hidden" ? "hidden" : "always",
@@ -202,6 +209,7 @@ export function sanitizePreferences(value: unknown): Preferences {
     parkingBrakeStyle: data.parkingBrakeStyle === "button" ? "button" : "lever",
     assistHudLayout: data.assistHudLayout === "extended" ? "extended" : "three",
     dashboardBrightness: numeric("dashboardBrightness", 0.1, 1),
+    frsAnalogScale: data.frsAnalogScale === "dual" ? "dual" : "single",
     shiftLayout: data.shiftLayout === "automatic" ? "automatic" : "h-pattern",
     hudGroups,
     wheelDrop: numeric("wheelDrop", 0, 0.55),

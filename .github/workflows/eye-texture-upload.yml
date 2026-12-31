@@ -1,0 +1,20 @@
+name: Authorize private character eye textures
+run-name: Character eye upload ${{ github.sha }}
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/eye-texture-upload.yml
+      - scripts/assets/eye-texture-recipient.pem
+      - packages/wardrobe-catalog/eye-textures.json
+permissions: {}
+jobs:
+  deliver:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/wardrobe-upload.yml
+    with:
+      eye_texture_delivery: true

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DoubleSide, MeshStandardMaterial, ShaderLib, Texture } from "three";
+import { DoubleSide, MeshStandardMaterial, ShaderLib, SphereGeometry, Texture } from "three";
+import { manePeakGeometry } from "../src/game/characters/fittedWardrobe/manePeak.ts";
 import { fitCurlyCards } from "../src/game/characters/fittedWardrobe/curlyFit.ts";
 
 test("the Curly fits keep the atlas cutout and apply their own drape before skinning", () => {
@@ -102,4 +103,46 @@ test("each curl underlayer shares its hairline with the seated curls and follows
     assert.equal(skin.uniforms.curlyVisible.value, 0);
   }
   assert.equal(lines.size, 3);
+});
+
+test("the Loose Curl Mane starts at the measured centre and temple hairline on Vesper", async () => {
+  const { curlyEdgeUniform } = await import("../src/game/characters/fittedWardrobe/curlyScalp.ts");
+  const heights = curlyEdgeUniform("Curly_01").value;
+  for (const [bearing, height] of [[-30, 1.610], [-10, 1.611], [0, 1.612], [20, 1.607], [40, 1.602]]) {
+    assert.ok(Math.abs(heights[(36 + bearing / 10) % 36] - height) < .001);
+  }
+});
+
+test("the mane has a shallow central dip with level flanks and keeps the face indices intact", () => {
+  const face = new SphereGeometry(1, 48, 48).scale(.074, .104, .090).translate(0, 1.565, .009);
+  const originalIndices = face.index.array.slice();
+  const roots = manePeakGeometry(face, 7);
+  assert.ok(roots);
+  assert.deepEqual(face.index.array, originalIndices);
+  const { position, skinIndex, skinWeight, uv3 } = roots.attributes;
+  let centre = Infinity, left = Infinity, right = Infinity;
+  for (let i = 0; i < position.count; i++) {
+    const angle = Math.atan2(position.getX(i), position.getZ(i) - .009);
+    const y = position.getY(i);
+    if (Math.abs(angle) < .045) centre = Math.min(centre, y);
+    if (angle > -.38 && angle < -.28) left = Math.min(left, y);
+    if (angle < .38 && angle > .28) right = Math.min(right, y);
+    assert.equal(skinIndex.getX(i), 7);
+    assert.equal(skinWeight.getX(i), 1);
+    assert.ok(uv3.getY(i) < .653);
+  }
+  assert.ok(centre > 1.603 && centre < 1.607);
+  for (const flank of [left, right]) {
+    const dip = flank - centre;
+    assert.ok(dip > .002 && dip < .006);
+  }
+  assert.ok(Math.abs(left - right) < .0015);
+  assert.equal(manePeakGeometry(face, 7), roots);
+  assert.equal(manePeakGeometry(face, -1), undefined);
+  assert.equal(manePeakGeometry(face.clone().translate(.8, 0, 0), 7), undefined);
+  let disposals = 0;
+  roots.addEventListener("dispose", () => disposals++);
+  face.dispose();
+  face.dispose();
+  assert.equal(disposals, 1);
 });

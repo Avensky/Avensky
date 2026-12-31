@@ -1,0 +1,11 @@
+<!doctype html>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; media-src 'none'; object-src 'none'; frame-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  .audit-controls { display:flex; justify-content:space-around; align-items:center; }
+  .audit-controls .wheel-assembly { width:110px; height:110px; }
+  .audit-controls .driving-pedal { width:48px; height:56px; touch-action:none; }
+  .audit-controls .driving-pedal img { display:none; }
+</style>
+<div id="root"></div>
+<script type="module" src="./towing-controls.jsx"></script>

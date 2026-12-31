@@ -33,6 +33,8 @@ The narrative below supplies examples for those policies. A closed race course m
 
 The player wants ordinary things with personal meaning: a reliable car, enough money to say yes to a night out, a workshop where they belong, and somebody waiting when they get home. Let the player experience that life before threatening it. Two hopeful acts give the later conflict something specific to endanger.
 
+The newcomer rode into the city alone with one bag and a shop address. Back home, the sisters shared a bathroom mirror and Mom measured ingredients with a blue bowl. The player can drive, but wants to learn what happens on the other side of a service counter. Uri's shop is the first door worth knocking on. Their first garage line catches them rehearsing that small act of nerve. Later, a song on harbor radio or a new outfit brings home back to mind. The garage remembers those details while the player builds a life here.
+
 Their antihero quality comes from stubborn loyalty, questionable methods under pressure, and the temptation to put one loved person above everyone else. Their development is learning to protect that person without treating the rest of the city as disposable. The story can challenge their choices while taking their devotion seriously.
 
 Driving remains their strongest skill. Major missions revolve around reaching people, moving them, carrying something important, reading roads, managing a vehicle, or relying on a mechanic's judgment. On-foot encounters connect those moments. The final act should still feel like the climax of a gearhead's story.

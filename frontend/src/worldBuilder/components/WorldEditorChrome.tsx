@@ -7,6 +7,7 @@ import { GarageBrandTab } from "../../game/welcome/GarageBrandTab";
 import { drawWorldPortrait, worldPreviewShapes } from "../../game/preview/worldPreviewGeometry";
 import type { LayoutObject } from "../document/layoutDocument";
 import { Icon } from "./EditorArtwork";
+import { worldTabId } from "./worldEditorIds";
 import "../../components/menus/sceneTabHeader.css";
 import "../../game/characters/characters.css";
 import "../../game/welcome/welcomeScreen.css";
@@ -21,7 +22,7 @@ export function WorldEditorHeader({ tabs, active, change, back, backLabel = "Bac
   return <header className="garage-entry-header angled-tab-header ww-header">
     <AngledHeaderLeft leading={<GarageBrandTab onPress={back} aria-label={backLabel} />}>
       <nav className="angled-header-tabs ww-tabs" role="tablist" aria-label="World editor sections">
-        {tabs.map(tab => <AngledGameTab key={tab} id={"world-tab-" + tab.toLowerCase()} aria-controls="world-work-panel"
+        {tabs.map(tab => <AngledGameTab key={tab} id={worldTabId(tab)} aria-controls="world-work-panel"
           selected={active === tab} onPress={() => change(tab)}>{tab}</AngledGameTab>)}
       </nav>
     </AngledHeaderLeft>
@@ -36,11 +37,13 @@ export function WorldEditorHeader({ tabs, active, change, back, backLabel = "Bac
   </header>;
 }
 
-export function WorldButton({ children, onPress, label, disabled, selected, className = "" }: {
-  children: ReactNode; onPress: () => void; label?: string; disabled?: boolean; selected?: boolean; className?: string;
+export function WorldButton({ children, onPress, label, disabled, selected, expanded, controls, describedBy, id, className = "" }: {
+  children: ReactNode; onPress: () => void; label?: string; disabled?: boolean; selected?: boolean;
+  expanded?: boolean; controls?: string; describedBy?: string; id?: string; className?: string;
 }) {
-  return <GameButton variant="custom" pressFeedback className={"ww-button chamfered-frame " + className}
-    aria-label={label} disabled={disabled} selected={selected} onPress={onPress}>{children}</GameButton>;
+  return <GameButton id={id} variant="custom" pressFeedback className={"ww-button chamfered-frame " + className}
+    aria-label={label} aria-pressed={selected} aria-expanded={expanded} aria-controls={controls} aria-describedby={describedBy}
+    disabled={disabled} selected={selected} onPress={onPress}>{children}</GameButton>;
 }
 
 export function WorldTile({ title, detail, children, onPress, selected, label, id }: {

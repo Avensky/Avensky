@@ -1,0 +1,76 @@
+name: Check private World Builder materials
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/world-material-check.yml
+      - scripts/world-material-scope.mjs
+      - scripts/world_material_check.py
+permissions: {}
+jobs:
+  scope:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      contents: read
+    outputs:
+      role: ${{ steps.plan.outputs.role }}
+      batches: ${{ steps.plan.outputs.batches }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: plan
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          [[ "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$ ]]
+          echo "role=$ROLE" >> "$GITHUB_OUTPUT"
+          batches="$(node scripts/world-material-scope.mjs)"
+          echo "batches=$batches" >> "$GITHUB_OUTPUT"
+  inspect:
+    needs: scope
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        batch: ${{ fromJSON(needs.scope.outputs.batches) }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: scope
+        env:
+          BATCH: ${{ matrix.batch }}
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          policy="$(node scripts/world-material-scope.mjs "$BATCH" 2> "$RUNNER_TEMP/models.json")"
+          test -n "$policy"
+          echo "policy=$policy" >> "$GITHUB_OUTPUT"
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.scope.outputs.role }}
+          role-duration-seconds: 900
+          mask-aws-account-id: true
+          inline-session-policy: ${{ steps.scope.outputs.policy }}
+      - name: Check source hashes, transparency and texture dependencies
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: python3 scripts/world_material_check.py "$RUNNER_TEMP/models.json"

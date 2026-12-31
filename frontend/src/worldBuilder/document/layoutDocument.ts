@@ -1,8 +1,21 @@
+import { validateFaces, type Faces } from "./roomFinishes.ts";
+import { CLASSIC_FLEET_MAP, installedMapId } from "../../store/selection/worldCatalogCore.ts";
+import {currentRidgePavement} from "../generation/westRidgePavement.ts";
+import { lampStations } from "../generation/highwayLamps.ts";
+import { fixtureDamage, guideMarker } from "../generation/fixturePieces.ts";
+import {railCount} from "../fences/railRuns.ts";
+import { validateTornadoRoute, type TornadoRoute } from "./tornadoRoute.ts";
+import { validateValley, type ValleyRecipe } from "./valleyProfile.ts";
+import { validateTerrain, terrainOutline, type TerrainGrid } from "./terrainGrid.ts";
 import {coastalTerrain} from '../generation/coastalTerrain.ts';
 import {glassDamage} from './libraryCatalog.ts';
 import { kitAsset, kitPieces } from "../mapKit/catalog.ts";
-import { harborPieces, railDamage } from "../generation/harborPieces.ts";
+import { fencePieces, isFence } from "../fences/catalog.ts";
+import { basculeRailParts, harborPieces, railDamage } from "../generation/harborPieces.ts";
+import { controlPieces } from "../roads/streetControls.ts";
+import { roadProfilePieces } from "../roads/roadProfiles.ts";
 import { streetProps } from "../props/streetPropCatalog.ts";
+import { stagingSceneryPieces } from "../props/stagingScenery.ts";
 import { validateDestruction, type DestructionSettings } from "../../combat/destruction.ts";
 import {
   MODEL_ASSETS,
@@ -41,7 +54,10 @@ export type LayoutPart = {
   color?: string;
   solid?: boolean;
 };
+export type TrolleyLivery = { paint:string; wrap:"plain"|"stripe"|"coast" };
 export type LayoutObject = {
+  finishes?: Faces;
+  trolley?: TrolleyLivery;
   id: string;
   name: string;
   piece: string;
@@ -52,6 +68,7 @@ export type LayoutObject = {
   locked: boolean;
   solid: boolean;
   parts: LayoutPart[];
+  terrain?: TerrainGrid;
   destruction?: DestructionSettings;
   road?: RoadPlacement;
   model?: ModelPlacement;
@@ -81,6 +98,9 @@ export type WorldLayout = {
   spawns?: LayoutSpawn[];
   /** Absent in legacy flat layouts. Objects without membership stay at world level. */
   groups?: LayoutGroup[];
+  /** Optional authoring controls. Runtime geometry always comes from objects. */
+  valley?: ValleyRecipe;
+  tornadoRoute?: TornadoRoute;
   objects: LayoutObject[];
 };
 export type Piece = {
@@ -107,6 +127,7 @@ export type Piece = {
   collection?: string;
   source?: string;
   description: string;
+  destruction?: DestructionSettings;
   size: V3;
   color: string;
   parts: LayoutPart[];
@@ -132,6 +153,11 @@ const RAW_PIECES: Piece[] = [
   ...kitPieces.map((piece) => ({ ...piece, collection: piece.collection ?? "World Builder Map Kit" })),
   ...harborPieces.map((piece) => ({ ...piece, collection: piece.collection ?? "Harbor Infrastructure" })),
   ...streetProps,
+  ...roadProfilePieces,
+  ...controlPieces,
+  ...stagingSceneryPieces,
+  guideMarker,
+  ...fencePieces,
   ...VEHICLE_ASSETS.map((a) => ({
     id: `vehicle-${a.id}`,
     label: `${a.label} background`,
@@ -157,6 +183,7 @@ const RAW_PIECES: Piece[] = [
     collection: asset.collection ?? "Imported Model Assets",
     source: asset.source ?? asset.lods[0]?.url,
     model: newModel(asset),
+    solid: asset.solid !== false,
   })),
   ...ROAD_ASSETS.map((asset) => ({
     id: `glb-${asset.id}`,
@@ -244,6 +271,11 @@ const RAW_PIECES: Piece[] = [
     parts: [box()],
   },
   {
+    id: "ceiling", label: "Ceiling panel", category: "structures",
+    description: "Paint the underside · raise to room height", size: [4, 0.15, 4],
+    color: "#f2efe8", parts: [box()],
+  },
+  {
     id: "floor",
     label: "Floor slab",
     category: "structures",
@@ -289,6 +321,25 @@ const RAW_PIECES: Piece[] = [
     parts: [box()],
   },
   {
+    id: "utility-pole",
+    label: "Distribution pole",
+    category: "props",
+    collection: "Street Utilities",
+    description: "10 m timber pole with a three-insulator crossarm and service transformer.",
+    size: [.92, 10, 2.8],
+    color: "#75634f",
+    parts: [
+      box([0, .49, 0], [.33, .98, .11]),
+      box([0, .927, 0], [.23, .022, 1], "#675443", false),
+      ...[-.44, 0, .44].flatMap(z => [
+        box([0, .949, z], [.11, .029, .034], "#79847e", false),
+        box([0, .968, z], [.19, .018, .062], "#adc3b9", false),
+      ]),
+      box([.29, .75, 0], [.51, .094, .18], "#80908c", false),
+      box([.29, .801, 0], [.56, .01, .2], "#626e70", false),
+    ],
+  },
+  {
     id: "lamp",
     label: "Street light",
     category: "props",
@@ -305,8 +356,8 @@ const RAW_PIECES: Piece[] = [
 export const PIECES: Piece[] = RAW_PIECES.map((piece) => ({ ...piece, collection: piece.collection ?? "AvenLab Core" }));
 // Harbor railings are independent, destructible modules rather than one long
 // collider. Leave headroom for their generated spans and for player edits.
-export const MAX_LAYOUT_OBJECTS = 3072,
-  MAX_LAYOUT_PARTS = 16384,
+export const MAX_LAYOUT_OBJECTS = 3584,
+  MAX_LAYOUT_PARTS = 20480,
   MAX_LAYOUT_BYTES = 8 * 1024 * 1024;
 export const pieceById = (id: string) =>
   PIECES.find((piece) => piece.id === id);
@@ -323,10 +374,24 @@ const vector = (value: unknown, min: number, max: number): value is V3 =>
   Array.isArray(value) &&
   value.length === 3 &&
   value.every(
-    (n) => typeof n === "number" && Number.isFinite(n) && n >= min && n <= max,
+    (n) => typeof n === "number" && Number.isFinite(n) && Math.fround(n) >= Math.fround(min) && Math.fround(n) <= Math.fround(max),
   );
 const color = (value: unknown) =>
   typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+/** Shape budget for validated editor pieces, including catalog collisions and fitted fixtures. */
+export function layoutShapeCount(objects: LayoutObject[], fitted = railCount(objects)) {
+  let shapes = fitted;
+  for (const item of objects) {
+    const {road, model, terrain} = item;
+    shapes += item.parts.length + lampStations(item.piece).length + basculeRailParts(item).length;
+    if (terrain) shapes += 2 * (terrain.columns - 1) * (terrain.points.length / terrain.columns - 1);
+    else if (road) shapes += roadAsset(road.asset)!.colliders.filter(c => roleSolid(c.role, road)).length;
+    else if (model) shapes += modelAsset(model.asset)!.colliders.filter(c => modelSolid(c.role, model)).length;
+    else if (kitAsset(item.piece)) shapes++;
+  }
+  return shapes;
+}
+
 export function parseLayout(value: unknown, mapId?: string): WorldLayout {
   const doc = object(value);
   if (doc.format !== "avenlab-world-layout" || doc.version !== 1)
@@ -352,7 +417,7 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
   if (!Array.isArray(doc.objects) || doc.objects.length > MAX_LAYOUT_OBJECTS)
     throw Error(`Layout limit: ${MAX_LAYOUT_OBJECTS} pieces`);
   if (doc.spawns !== undefined) validateSpawns(doc.spawns);
-  let parts = 0;
+  if (doc.valley !== undefined) validateValley(doc.valley);
   const ids = new Set<string>();
   for (const entry of doc.objects) {
     const item = object(entry);
@@ -392,10 +457,21 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
     )
       throw Error("Invalid piece appearance or collision setting");
     if (
-      [kit, item.road, item.model, item.vehicle].filter((v) => v !== undefined)
+      [kit, item.road, item.model, item.vehicle, item.terrain].filter((v) => v !== undefined)
         .length > 1
     )
       throw Error("Choose one asset type per piece");
+    if (item.finishes !== undefined) validateFaces(item as unknown as LayoutObject);
+    if(item.trolley!==undefined){
+      const livery=object(item.trolley);
+      if(item.piece!=="sidewalk" || !color(livery.paint) || !["plain","stripe","coast"].includes(String(livery.wrap)) || typeof livery.wrap!=="string")
+        throw Error("Invalid trolley livery");
+    }
+    if (item.terrain !== undefined) {
+      if (!["terrain-grid", "tunnel-lining"].includes(String(item.piece))) throw Error("Invalid terrain piece");
+      validateTerrain(item.terrain);
+      if ((item.terrain as TerrainGrid).trail && item.piece !== "terrain-grid") throw Error("Invalid trail piece");
+    }
     if (item.vehicle !== undefined) {
       validateVehicle(item.vehicle);
       if (item.piece !== `vehicle-${item.vehicle.asset}` || item.solid)
@@ -408,27 +484,20 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
         (item.piece !== `prefab-${item.model.asset}` && !isServiceGarage(item.piece))
       )
         throw Error("Prefab piece and asset must agree");
-      parts += modelAsset(item.model.asset)!.colliders.filter((c) =>
-        modelSolid(c.role, item.model as ModelPlacement),
-      ).length;
     }
     if (item.road !== undefined) {
       validateRoad(item.road);
       if (item.piece !== `glb-${item.road.asset}`)
         throw Error("Road piece and asset must agree");
-      parts += roadAsset(item.road.asset)!.colliders.filter((c) =>
-        roleSolid(c.role, item.road as RoadPlacement),
-      ).length;
     }
     if (
       !Array.isArray(item.parts) ||
-      (kit || item.road || item.model || item.vehicle
+      (kit || item.road || item.model || item.vehicle || item.terrain
         ? item.parts.length !== 0
         : !item.parts.length) ||
       item.parts.length > 512
     )
       throw Error("Each piece needs 1–512 explicit shapes");
-    parts += item.parts.length + (kit ? 1 : 0);
     for (const entry of item.parts) {
       const part = object(entry);
       if (
@@ -442,15 +511,22 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
         throw Error("Invalid piece shape");
     }
   }
+  const fitted = railCount(doc.objects as LayoutObject[]);
+  if (fitted > 4096) throw Error("Layout exceeds 4096 fitted guardrail panels");
+  const parts = layoutShapeCount(doc.objects as LayoutObject[], fitted);
   if (parts > MAX_LAYOUT_PARTS)
-    throw Error(`Layout limit: ${MAX_LAYOUT_PARTS} shapes`);
+    throw Error(`Layout limit: ${MAX_LAYOUT_PARTS} shapes (this layout uses ${parts})`);
   if (doc.groups !== undefined) validateLayoutGroups(doc.groups, ids);
-  return structuredClone(doc) as WorldLayout;
+  if (doc.tornadoRoute !== undefined) validateTornadoRoute(doc.tornadoRoute, ids);
+  return currentRidgePavement(structuredClone(doc) as WorldLayout);
 }
 export function parseLayoutText(text: string, mapId?: string) {
   if (new TextEncoder().encode(text).length > MAX_LAYOUT_BYTES)
     throw Error(`Layout JSON exceeds ${MAX_LAYOUT_BYTES / (1024 * 1024)} MiB`);
-  const layout = parseLayout(JSON.parse(text), mapId);
+  const value = JSON.parse(text);
+  if (value?.map_id === CLASSIC_FLEET_MAP && mapId === installedMapId(CLASSIC_FLEET_MAP))
+    return { ...parseLayout(value, CLASSIC_FLEET_MAP), map_id: mapId };
+  const layout = parseLayout(value, mapId);
   // Older saved coastal drafts have thin banks and omit some seabed tiles.
   // Validate the upgraded copy through the normal editor limits before use.
   if (layout.repeat === false && /^(coastal_district|harbor_canal_(blue|red|fleet)|streaming_endless_city)$/.test(layout.map_id)) {
@@ -479,6 +555,28 @@ export const initialMapLayout = (mapId: string, source?: unknown): unknown =>
     title: mapId.replaceAll("_", " "),
     base: "overlay",
   };
+/** Construct the same independent object for catalog placement and multi-piece edits. */
+export function makePieceObject(piece: Piece, id: string, name: string, position: V3, yaw: number): LayoutObject {
+  const damage = piece.destruction ? { ...piece.destruction } : fixtureDamage(piece.id);
+  return {
+    id,
+    name,
+    piece: piece.id,
+    position,
+    size: [...piece.size],
+    yaw: degrees(yaw),
+    color: piece.color,
+    locked: false,
+    solid: piece.solid !== false,
+    parts: structuredClone(piece.parts),
+    ...(damage ? { destruction: damage } : {}),
+    ...(piece.id==="breakaway-glass"?{destruction:{...glassDamage}}:{}),
+    ...(isFence(piece.id)||piece.id==="downtown-metal-barrier"?{destruction:{...railDamage}}:{}),
+    ...(piece.road ? { road: structuredClone(piece.road) } : {}),
+    ...(piece.model ? { model: structuredClone(piece.model) } : {}),
+    ...(piece.vehicle ? { vehicle: structuredClone(piece.vehicle) } : {}),
+  };
+}
 export function addPiece(
   doc: WorldLayout,
   pieceId: string,
@@ -497,23 +595,7 @@ export function addPiece(
       : {}),
     objects: [
       ...doc.objects,
-      {
-        id: `${pieceId}-${n}`,
-        name: `${piece.label} ${n}`,
-        piece: pieceId,
-        position,
-        size: [...piece.size],
-        yaw: degrees(yaw),
-        color: piece.color,
-        locked: false,
-        solid: piece.solid !== false,
-        parts: structuredClone(piece.parts),
-        ...(piece.id==="breakaway-glass"?{destruction:{...glassDamage}}:{}),
-        ...(piece.id==="highway-guardrail"?{destruction:{...railDamage}}:{}),
-        ...(piece.road ? { road: structuredClone(piece.road) } : {}),
-        ...(piece.model ? { model: structuredClone(piece.model) } : {}),
-        ...(piece.vehicle ? { vehicle: structuredClone(piece.vehicle) } : {}),
-      },
+      makePieceObject(piece, `${pieceId}-${n}`, `${piece.label} ${n}`, position, yaw),
     ],
   });
 }
@@ -525,6 +607,7 @@ export function updatePiece(
       LayoutObject,
       | "name"
       | "piece"
+      | "trolley"
       | "parts"
       | "position"
       | "size"
@@ -586,12 +669,13 @@ export function duplicatePiece(doc: WorldLayout, id: string, step: number) {
 export function removePiece(doc: WorldLayout, id: string) {
   if (doc.objects.find((o) => o.id === id)?.locked)
     throw Error("Unlock this piece before deleting");
-  return {
+  return currentRidgePavement({
     ...doc,
+    ...(doc.tornadoRoute?.objectId === id ? { tornadoRoute: undefined } : {}),
     objects: doc.objects.filter((o) => o.id !== id),
     ...(doc.groups ? { groups: doc.groups.map(group => group.objectIds.includes(id)
       ? { ...group, objectIds: group.objectIds.filter(member => member !== id) } : group) } : {}),
-  };
+  });
 }
 // World-space part transforms are shared by the instanced renderer and tests.
 export function partTransform(
@@ -613,7 +697,7 @@ export function partTransform(
   };
 }
 export function footprint(item: LayoutObject): [number, number][] {
-  return objectCorners(item);
+  return item.terrain ? terrainOutline(item) : objectCorners(item);
 }
 export function exampleLayout(mapId: string, surface = 0) {
   let doc = emptyLayout(mapId);

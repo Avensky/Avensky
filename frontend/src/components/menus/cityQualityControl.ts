@@ -1,3 +1,6 @@
+import { usesCityDetail } from "../../world/cityWorlds";
+import { useWorldStore } from "../../store/world/worldStore";
+import { threeCityRanges } from "../../world/threeCityStreaming";
 import type { MenuRow } from "./TabbedMenu";
 import { useRenderSettingsStore } from "../../store/presentation/renderSettingsStore";
 import type { useDebugViewStore } from "../../store/presentation/debugViewStore";
@@ -39,6 +42,10 @@ export function cityViewDistanceControl(
     settings.cityQuality,
     settings.cityViewDistance,
   );
+  const mapId=useWorldStore.getState().map?.map_id;
+  const city = usesCityDetail(mapId);
+  const reach = city ? threeCityRanges(distance, settings.cityViewDistance === "auto",
+    typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse)")?.matches),mapId).skyline : distance;
   return {
     id: "city-view-distance",
     label: "View distance",
@@ -46,11 +53,11 @@ export function cityViewDistanceControl(
     value: original
       ? "All loaded"
       : settings.cityViewDistance === "auto"
-        ? `Auto · ${distance} m`
+        ? `Auto · ${reach} m`
         : `${distance} m`,
     description: original
       ? "Available with Fast or Balanced city detail."
-      : undefined,
+      : city ? "Building skyline range. Nearby equipment and street detail stream separately." : undefined,
     action: (direction = 1) => {
       const current = useRenderSettingsStore.getState();
       if (current.cityQuality === "original") return;

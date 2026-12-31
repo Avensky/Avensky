@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { MapSnapshot } from "../../store/world/worldStore";
 import type { DebugAabbBox } from "../../store/session/networkStore";
-import { charted, isHarbor } from "./HarborChart";
+import { charted, isHarbor } from "./harborChartGeometry";
 
 export type SurveyCell = { x: number; z: number; boxes: DebugAabbBox[] };
 export const useSurvey = create<{

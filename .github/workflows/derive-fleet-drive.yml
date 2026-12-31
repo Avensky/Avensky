@@ -1,0 +1,165 @@
+name: Private fleet driving textures
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/derive-fleet-drive.yml']
+  pull_request:
+    paths:
+      - '.github/workflows/derive-fleet-drive.yml'
+      - 'scripts/assets/derive_fleet_drive.py'
+      - 'scripts/assets/derive_mini_texture.py'
+      - 'scripts/assets/ninja_drive_maps.py'
+      - 'scripts/assets/fleet_drive_maps.py'
+      - 'scripts/assets/fleet_detail_maps.py'
+      - 'scripts/assets/fleet_geometry.py'
+      - 'scripts/assets/test_fleet_geometry.py'
+      - 'scripts/assets/test_fleet_drive.py'
+      - 'scripts/assets/ninja-drive-requirements.txt'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Dry-run (read only) or publish exact previously reviewed digest"
+        required: true
+        type: choice
+        options: [dry-run, publish]
+      batch:
+        description: "Approved source group"
+        required: true
+        type: choice
+        options: [fleet, detail, road, geometry, transfer]
+      pins:
+        description: "Publish only, comma-separated vehicle:sha256:bytes from reviewed dry run"
+        type: string
+        required: false
+permissions: {}
+concurrency:
+  group: avensky-private-fleet-drive
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: scripts/assets
+      - name: Test driving texture filters, GLB layout and pinned writes
+        run: |
+          python3 -m venv "$RUNNER_TEMP/texture-env"
+          "$RUNNER_TEMP/texture-env/bin/python" -m pip install --only-binary=:all: -r scripts/assets/ninja-drive-requirements.txt
+          "$RUNNER_TEMP/texture-env/bin/python" -m unittest discover -v -s scripts/assets -p test_fleet_drive.py
+          "$RUNNER_TEMP/texture-env/bin/python" -m unittest discover -v -s scripts/assets -p test_fleet_geometry.py
+  trigger:
+    needs: test
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    outputs:
+      enabled: ${{ steps.select.outputs.enabled }}
+    steps:
+      - if: github.event_name == 'push'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: .github/workflows
+      - id: select
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            # Only the merge that adds this workflow may get an automatic read.
+            # Later edits and ambiguous history stop before credentials are requested.
+            if [[ ! "$BEFORE" =~ ^[0-9a-f]{40}$ ]] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              echo 'Cannot verify the previous main revision. Use a manual dry-run.'
+              exit 0
+            fi
+            path='.github/workflows/derive-fleet-drive.yml'
+            added="$(git diff --no-renames --diff-filter=A --name-only "$BEFORE" "$GITHUB_SHA" -- "$path")"
+            [[ "$added" == "$path" ]] || exit 0
+          fi
+          echo 'enabled=true' >> "$GITHUB_OUTPUT"
+  staging-role:
+    needs: trigger
+    if: needs.trigger.outputs.enabled == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    environment: staging
+    permissions: {}
+    outputs:
+      arn: ${{ steps.config.outputs.arn }}
+    steps:
+      - id: config
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          if [[ ! "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$ ]]; then
+            echo '::error::The established staging publisher role is unavailable.'
+            exit 1
+          fi
+          printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
+  derive:
+    needs: staging-role
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      MODE: ${{ github.event_name == 'push' && 'dry-run' || inputs.mode }}
+      PINS: ${{ inputs.pins }}
+      BATCH: ${{ inputs.batch || 'fleet' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: scripts/assets
+      - name: Validate exact approved request and restrict session
+        id: scope
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          policy="$(python3 scripts/assets/derive_fleet_drive.py policy)"
+          [[ -n "$policy" ]]
+          printf 'policy=%s\n' "$policy" >> "$GITHUB_OUTPUT"
+      - name: Prepare pinned image and S3 dependencies before login
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          python3 -m venv "$RUNNER_TEMP/texture-env"
+          "$RUNNER_TEMP/texture-env/bin/python" -m pip install --only-binary=:all: -r scripts/assets/ninja-drive-requirements.txt 'boto3==1.40.76'
+      - id: reader
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.staging-role.outputs.arn }}
+          role-duration-seconds: 900
+          role-session-name: fleet-drive-${{ github.run_id }}
+          inline-session-policy: ${{ steps.scope.outputs.policy }}
+          output-env-credentials: false
+          output-credentials: true
+          mask-aws-account-id: true
+      - name: Derive privately and print metadata-only receipt
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.reader.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.reader.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.reader.outputs.aws-session-token }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          "$RUNNER_TEMP/texture-env/bin/python" scripts/assets/derive_fleet_drive.py run

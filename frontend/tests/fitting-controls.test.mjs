@@ -174,7 +174,9 @@ test('personality kits change the wardrobe and base emotes while keeping persona
     const { restoreLocalOutfitHair } = await vite.ssrLoadModule('/src/game/characters/fittedWardrobe/localOutfitHair.ts');
     const oldCards = { ...edited, appearance: { ...edited.appearance, hair: 'hair-12' } };
     for (const choice of [creatorChoice('street', 'female', oldCards), restoreLocalOutfitHair(oldCards),
-      restoreLocalOutfitHair({ ...racer, localHair: { id: 'hair-12', palette: edits.hair_palette, original: false } })]) {
+      restoreLocalOutfitHair({ ...racer, localHair: { id: 'hair-12', palette: edits.hair_palette, original: false } }),
+      ...['Curly_01', 'Curly_02', 'Curly_03'].map(hair =>
+        restoreLocalOutfitHair({ ...racer, appearance: { ...racer.appearance, hair } }))]) {
       assert.equal(choice.appearance.hair, 'natural');
       assert.deepEqual(choice.appearance.hair_palette, edits.hair_palette);
       assert.equal(choice.appearance.hair_groom, undefined);
@@ -191,7 +193,8 @@ test('personality kits change the wardrobe and base emotes while keeping persona
     assert.equal(creatorChoice('trailhead', 'male', cropped).appearance.hair, 'natural',
       'changing rigs replaces the female close crop with a hairstyle displayed in the male gallery');
     const legacyMale = { ...other, appearance: { ...other.appearance, hair: 'cropped' } };
-    assert.equal(creatorChoice('trailhead', 'male', legacyMale).appearance.hair, 'natural');
+    assert.equal(creatorChoice('trailhead', 'male', legacyMale).appearance.hair, 'cropped',
+      'a wardrobe change on the same Rook preserves the saved close crop');
     assert.deepEqual(other.appearance.hair_palette, edits.hair_palette);
     assert.equal(other.appearance.makeup, 'berry');
   } finally { await vite.close(); }

@@ -11,17 +11,19 @@ type Tile = {
   preview?: WardrobeTilePreview;
   pieces?: "outfit" | readonly ClothingPiece[];
   selected?: boolean;
+  rookLayer?: { id: string };
   color?: string;
   accent?: string;
 };
 
 function tileColors(item: Tile, look: CharacterLook) {
+  if (item.rookLayer) return item;
   if (item.pieces === "outfit") {
     return item.selected ? { color: look.fabric, accent: look.trim } : item;
   }
   const piece = item.pieces?.[0];
   if (!piece) return item;
-  if (isUnderwearPiece(piece)) return underwearColors(look, piece);
+  if (isUnderwearPiece(piece) && item.id === `underwear-${piece}`) return underwearColors(look, piece);
   // Selected stock pieces can use the bundled outfit's dye key. Other tiles
   // must read their own saved dye, even when a different piece is being worn.
   const dye = item.selected ? clothingColors(look, piece) : look.appearance.item_colors?.[`${item.id}:${piece}`];

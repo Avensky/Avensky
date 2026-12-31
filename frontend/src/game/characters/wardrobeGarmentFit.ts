@@ -1,3 +1,11 @@
+import { preparePointedBriefSkin } from "./fittedWardrobe/briefSkin";
+import { shareSwimwearAtlas } from "./fittedWardrobe/swimwearAtlas";
+import { fitSwimWrap } from "./fittedWardrobe/swimSkirt";
+import { prepareTennisFabric } from "./fittedWardrobe/tennisFabric";
+import { prepareLacedTrouserCoverage, waistLacingSkinVertices, type LacedTrouser } from "./lacedTrouserCoverage";
+import { fitFrontLacing, fitRibbonFlares } from "./trouserFit";
+import { matchGarmentPanelDyes } from "./garmentPanelDyes";
+import { applyFrontLacedTrim } from "./frontLacedTrousers";
 import { BufferAttribute, type BufferGeometry, Color, Group, MathUtils, MeshStandardMaterial, SkinnedMesh, Vector3, type Material, type Object3D, type Skeleton } from "three";
 import type { MeshBVH } from "three-mesh-bvh";
 import type { CharacterLook } from "./characterCatalog";
@@ -15,6 +23,7 @@ import type { StandaloneCorset } from "./standaloneCorset";
 import { wardrobeGarmentReplacements, wardrobeRemovalPieces, wardrobeReplacedPieces, type getWardrobeGarment, type WardrobeGarmentSlot, type WardrobeRemoval } from "./wardrobeGarments";
 import { prepareWardrobeTopFit } from "./wardrobeTopFit";
 import { WARDROBE_WAIST_OPTIONS } from "./wardrobe";
+import { fitThreeBuckleBracer } from "./threeBuckleBracer";
 import { prepareVillageBonnet } from "./villageBonnet";
 import { smoothUnderarmSkin } from "./villagerUnderarm";
 import { fitVillageBraidOverCollar } from "./villageBraid";
@@ -24,12 +33,21 @@ import { highCollarSkirtWaistband } from "./wardrobeSkirt";
 import { prepareWardrobeCoverage, wardrobeCoverageSurface as bodySurface } from "./wardrobeCoverage";
 import { insideBraNeckline, insideBriefs, prepareWardrobeUnderwear, type BraStyle, type BriefsStyle } from "./wardrobeUnderwear";
 import { getWardrobeActorBody, isWardrobeBodyDonor, sharesWardrobeRig } from "./wardrobeBody";
-import { HOODED_GOWN, LACED_LINEN_DRESS, LINEN_NIGHTGOWN, LINEN_NIGHTGOWN_BINDING, LINEN_NIGHTGOWN_FABRIC,
-  needsCloseDressFit, prepareCloseDressFit, usesLongGownFit } from "./wardrobeDressFit";
-import { fitLinenNightgownHem } from "./linenNightgownHem";
+import { BELL_SLEEVE_GOWN, HOODED_GOWN, LACED_LINEN_DRESS, LINEN_NIGHTGOWN, LINEN_NIGHTGOWN_BINDING, LINEN_NIGHTGOWN_FABRIC,
+  RIBBON_WAIST_GOWN, needsCloseDressFit, prepareCloseDressFit, usesLongGownFit } from "./wardrobeDressFit";
+import { gownOuterSurface } from "./gownFacings";
+import { fitBoundGownHem } from "./boundGownHem";
 import { fitLacedLinenLayers, LACED_LINEN_OVERDRESS, LACED_LINEN_SHIRT, LACED_LINEN_UNDERSKIRT } from "./lacedLinenLayers";
 import { hoodedGownColors, prepareHoodedGown } from "./hoodedGown";
-import { prepareDressSleeves } from "./dressSleeves";
+import { fitGownSkirts, fitHangingCuffs } from "./gownDrape";
+import { fitGownBodices, fitGownTrim, fitRibbonCuffs, hasGownFit } from "./gownBodiceFit";
+import { fitBellSleeveGown, insideBellGown } from "./bellSleeveGown";
+import { prepareDressSleeves, rebuildCourtSleeves } from "./dressSleeves";
+import { fitKaftanSleeves } from "./kaftanSleeves";
+import { fitKaftanOuterTrim } from "./kaftanSurfaces";
+import { fitKaftanContour } from "./kaftanContour";
+import { fitKaftanFrontPanels } from "./kaftanFrontPanels";
+import { fitArmorContour } from "./armorFit";
 import { ORIGINAL_DRESS_BELT_COLORS, restoreDressMaterial } from "./dressMaterials";
 
 export type WardrobeGarmentSource = { item: NonNullable<ReturnType<typeof getWardrobeGarment>>; scene: Object3D; authoredFit?: boolean };
@@ -83,7 +101,7 @@ function fitDressUnderlayers(meshes: readonly SkinnedMesh[], id: keyof typeof dr
 }
 
 export function replacesVillagerBody(slot: WardrobeGarmentSlot) {
-  return slot === "top" || slot === "skirt" || slot === "dress";
+  return slot === "top" || slot === "skirt" || slot === "pants" || slot === "dress";
 }
 
 export function removalNeedsVillagerBody(slot: WardrobeRemoval) {
@@ -130,13 +148,13 @@ function isFabric(mesh: SkinnedMesh) {
     && !/hardware|ornament|buttons|buckle|^laces$|^closure$/.test(tintChannel(mesh.material, mesh));
 }
 
-const coversSkin = new Set<ClothingPiece>(["corset", "shirt", "sleeves", "skirt", "underskirt", "shorts", "shoes", "socks", "dress"]);
+const coversSkin = new Set<ClothingPiece>(["corset", "shirt", "sleeves", "skirt", "underskirt", "shorts", "shoes", "socks", "dress", "pants"]);
 const coversTorso = new Set<ClothingPiece>(["corset", "shirt", "sleeves", "dress", "armor"]);
 const MAX_SHARED_FITTED_MASKS = 8;
 
 type RestoredSkin = {
   upper: boolean; arms: boolean; skirt: boolean; feet: boolean; shortSkirt: boolean; fittedSkirt: boolean; openFrontSkirt: boolean;
-  gownSleeves: boolean; linenNightgown: boolean;
+  gownSleeves: boolean | "court"; linedBellGown?: boolean; fittedGownSkirt?: boolean; linenNightgown: boolean; lacedTrousers?: LacedTrouser; openWaistLacing?: boolean; ribbonFlares?: boolean;
 };
 type SkinCover = { surface: MeshBVH; piece: ClothingPiece; opening?: (point: Vector3) => boolean };
 type TriangleCoverage = (center: Vector3, a: Vector3, b: Vector3, c: Vector3) => boolean;
@@ -283,12 +301,18 @@ function insideGownSleeve(point: Vector3) {
     || (across > .118 && across < .247 && point.y >= 1.29 && point.y < 1.414);
 }
 
+function enclosedLeg(p: Vector3) {
+  return Math.abs(p.x) < .216 && p.y > .72 && p.y < 1.02;
+}
+
 function insideNightgownThigh(point: Vector3) {
   return point.y > .61 && point.y < .82 && point.z > 0;
 }
 
-function insideGownBodice(point: Vector3) {
-  return Math.abs(point.x) > .067 && point.y > 1.14 && point.y < 1.29;
+function insideGownBodice(point: Vector3, court: boolean) {
+  // The closed court armholes also cover the rear shoulder crease during a backward reach.
+  const underArmhole = court && point.z < -.01 && Math.abs(point.x) > .095 && Math.abs(point.x) < .175;
+  return Math.abs(point.x) > .067 && point.y > 1.14 && point.y < (underArmhole ? 1.325 : 1.29);
 }
 
 // A zero byte means the outer clothing or original body cut already hides this triangle.
@@ -308,7 +332,7 @@ function rememberMask<T>(masks: Map<string, T>, key: string, mask: T, limit: num
 }
 
 function fitBodyMask(
-  body: SkinnedMesh, original: SkinnedMesh, full: BufferGeometry, top: boolean, skirt: boolean,
+  body: SkinnedMesh, original: SkinnedMesh, full: BufferGeometry, top: boolean, bottom: boolean,
   restored: RestoredSkin, clothes: SkinCover[], coveredUnderwear: TriangleCoverage | undefined,
   checkTopEdges: boolean, lacedBodice: "tucked" | "over" | undefined,
   strapOpening: ((point: Vector3) => boolean) | undefined, ruffledWaist: "tucked" | "over" | undefined, cache?: BodyMaskCache,
@@ -358,6 +382,9 @@ function fitBodyMask(
   let baseline: MeshBVH | null | undefined;
   let baselineMatches: Int8Array | undefined;
   const hit = { point: new Vector3(), distance: 0, faceIndex: 0 };
+  const trousers = restored.lacedTrousers && prepareLacedTrouserCoverage(restored.lacedTrousers,
+    clothes.filter(({ piece }) => piece === "pants").map(({ surface }) => surface));
+  if (trousers) clothes = clothes.filter(({ piece }) => piece !== "pants");
   const surfaces = clothes.map(({ surface }) => surface);
   const covered = prepareWardrobeCoverage(surfaces);
   const coveredWithoutSkirt = restored.openFrontSkirt
@@ -378,7 +405,9 @@ function fitBodyMask(
   const coveredOpenings = opening
     ? prepareWardrobeCoverage(torsoClothes.filter(cover => cover.opening !== opening).map(({ surface }) => surface))
     : undefined;
-  const arms = restored.arms || restored.gownSleeves ? armVertices(body, full) : undefined;
+  const hipSkin = restored.openWaistLacing && waistLacingSkinVertices(full, body.skeleton);
+  const coveredHip = (hipSkin || restored.ribbonFlares) && prepareWardrobeCoverage(clothes.filter(cover => cover.piece !== "pants").map(cover => cover.surface));
+  const arms = restored.arms || restored.gownSleeves || restored.ribbonFlares ? armVertices(body, full) : undefined;
   let visible = 0;
   for (let i = 0; i < index.count; i += 3) {
     const ai = index.getX(i), bi = index.getX(i + 1), ci = index.getX(i + 2);
@@ -387,8 +416,11 @@ function fitBodyMask(
     // Keep the wrists and shoulder opening beyond the covered band.
     if (restored.gownSleeves) {
       if (arms?.[ai] && arms[bi] && arms[ci] && insideGownSleeve(a) && insideGownSleeve(b) && insideGownSleeve(c)) continue;
-      if (insideGownBodice(a) && insideGownBodice(b) && insideGownBodice(c)) continue;
+      const court = restored.gownSleeves === "court";
+      if (insideGownBodice(a, court) && insideGownBodice(b, court) && insideGownBodice(c, court)) continue;
     }
+    if (restored.fittedGownSkirt && enclosedLeg(a) && enclosedLeg(b) && enclosedLeg(c)) continue;
+    if (restored.linedBellGown && insideBellGown(a) && insideBellGown(b) && insideBellGown(c)) continue;
     // The opaque skirt covers the front of the thighs even when the knees bend.
     if (restored.linenNightgown && insideNightgownThigh(a) && insideNightgownThigh(b) && insideNightgownThigh(c)) continue;
     const upperBody = point.y > 1.10 || (point.y > .87 && Math.abs(point.x) > .17);
@@ -400,10 +432,15 @@ function fitBodyMask(
     // the backs of the knees, while the lower calves clear its hem.
     const openLeg = restored.openFrontSkirt && Math.abs(point.x) < .20 && point.y > .20 && point.y < .90
       && (point.z > 0 || point.y < .55);
-    const restoredSkin = Boolean(restoredTorso || restoredArms || openLeg)
+    const openHip = (hipSkin && (hipSkin[ai] || hipSkin[bi] || hipSkin[ci]))
+      || (restored.ribbonFlares && Math.max(a.y, b.y, c.y) > .956 && point.y < 1.045
+        && !arms?.[ai] && !arms?.[bi] && !arms?.[ci]);
+    const restoredSkin = Boolean(restoredTorso || restoredArms || openLeg || openHip)
+
       || (restored.skirt && point.y > .075 && point.y < 1.24)
       || (restored.feet && point.y < .16);
-    const replaced = restoredSkin || (upperBody ? top : skirt && point.y > .075);
+    const trouserSkin = trousers && Math.abs(point.x) < .24 && point.y > .085 && point.y < 1.11;
+    const replaced = restoredSkin || trouserSkin || (upperBody ? top : bottom && point.y > .075);
     const openLacing = lacedBodice === "tucked" && showsTuckedLacingSkin(point, restored.fittedSkirt);
     if (!openLacing && !replaced) {
       // Each donor triangle has the same distance to the original cut across outfits.
@@ -426,14 +463,15 @@ function fitBodyMask(
     // A lowered waistband also exposes the bottom of the rear opening during a step.
     const ruffledRim = ruffledWaist && (Math.max(a.y, b.y, c.y) >= 1.15
       || (ruffledWaist === "tucked" && restored.fittedSkirt && point.y > 1.11 && point.z < -.025 && Math.abs(point.x) < .04));
-    const isCovered = openLeg && coveredWithoutSkirt ? coveredWithoutSkirt
+    const isCovered = openHip && coveredHip ? coveredHip
+      : openLeg && coveredWithoutSkirt ? coveredWithoutSkirt
       : coveredWithoutCorset && (ruffledRim || strapOpening?.(point)) ? coveredWithoutCorset
       : coveredOpenings && opening?.(point) ? coveredOpenings
       : coveredShoulder && isLacedShoulder(point) ? coveredShoulder : restoredTorso && !restoredArms ? coveredTorso : covered;
     // The stock bodice can move independently of the short skirt at its waistband.
     const openWaist = restored.shortSkirt && !top && point.y > 1.035 && point.y < 1.14;
     const canMask = !openLacing && !openWaist && replaced;
-    if (canMask && isCovered(point, a, b, c, restoredSkin || (upperBody && checkTopEdges))) continue;
+    if (canMask && (trousers?.(point, a, b, c) || isCovered(point, a, b, c, restoredSkin || (upperBody && checkTopEdges)))) continue;
     if (cloth) cloth[i / 3] = canMask ? CHECK_UNDERWEAR : KEEP_SKIN;
     if (canMask && coveredUnderwear?.(point, a, b, c)) continue;
     fittedIndex.array[visible++] = ai;
@@ -465,7 +503,7 @@ export function prepareWardrobeGarments(
   const exposesBottom = removals.includes("skirt") || removals.includes("village-skirt");
   const removeSleeves = Boolean(full) && removedClothing.includes("sleeves");
   const shortSkirt = sources.some(({ item }) => isShortSkirt(item.id));
-  const restored = {
+  const restored: RestoredSkin = {
     upper: exposesTop,
     arms: removals.includes("dress") || (removeSleeves && (removals.includes("sleeves") || sources.some(({ item }) => item.detachableSleeves))),
     skirt: exposesBottom || removals.includes("underskirt") || shortSkirt,
@@ -480,10 +518,12 @@ export function prepareWardrobeGarments(
   const replacements = new Set<ClothingPiece>(removals.flatMap(slot => wardrobeRemovalPieces[slot]));
   const group = new Group();
   group.name = "fitting-room-garments";
-  const materials = new Map<ClothingPiece, { base: Color; color: Color; accent: boolean }[]>();
+  const materials = new Map<ClothingPiece, { base: Color; color: Color; accent: boolean; tennisDye?: { value: number } }[]>();
+  const swimwearAtlases = new Map<string, MeshStandardMaterial>();
   const utilityBeltLeather: { itemId: string; base: Color; color: Color }[] = [];
   const ownedMaterials = new Set<Material>();
   const fittedGarments: BufferGeometry[] = [];
+  const fittedUnderwear: Partial<Record<"bra" | "briefs", Group>> = {};
   const tallSocks: SkinnedMesh[] = [];
   let villageBonnet: ReturnType<typeof prepareVillageBonnet>;
   let disposeVillageShoes: ReturnType<typeof prepareVillageShoes>;
@@ -508,10 +548,11 @@ export function prepareWardrobeGarments(
     group.add(corset.group);
     for (const piece of wardrobeGarmentReplacements.top) replacements.add(piece);
   }
-  let upperGarment = false, skirt = false, skirtNeedsBriefs = false, hasDress = false;
+  let upperGarment = false, skirt = false, pants = false, skirtNeedsBriefs = false, hasDress = false;
   let tucksHair = false;
   let scalpCap = false;
   let skirtRadius: number | undefined;
+  let disposeGownCuffs: (() => void) | undefined;
   let hoodedGown: ReturnType<typeof prepareHoodedGown>;
   for (const { item, scene, authoredFit } of sources) {
     if (replacesVillagerBody(item.slot) && !full?.getIndex()) continue;
@@ -525,6 +566,11 @@ export function prepareWardrobeGarments(
     const isTailoredDress = item.slot === "dress" && needsCloseDressFit(item.id);
     const dyeableBelt = ORIGINAL_DRESS_BELT_COLORS.has(item.id);
     const linenNightgown = item.id === LINEN_NIGHTGOWN;
+    const ribbonGown = item.id === RIBBON_WAIST_GOWN;
+    const courtDress = item.id === "medieval-04";
+    const kaftan = /^medieval-kaftan-0[1-5]$/.test(item.id);
+    const boundLinen = linenNightgown || ribbonGown;
+    const bindingName = ribbonGown ? "CLOTH_MEDIEVAL_03_1_1" : LINEN_NIGHTGOWN_BINDING;
     const fitSleeves = isTailoredDress && prepareDressSleeves(original.skeleton, linenNightgown, full);
     let fabricColor: Color | undefined;
     for (const { part, lining } of wardrobeMeshCandidates({ item, scene }, removeSleeves)) {
@@ -537,6 +583,7 @@ export function prepareWardrobeGarments(
       if (lining) mesh.userData.wardrobeRole = "shorts";
       const cloneMaterial = (source: Material) => {
         const material = source.clone();
+        shareSwimwearAtlas(swimwearAtlases, item.pbrAtlasSha256, material);
         const channel = tintChannel(source, mesh);
         if (isTailoredDress && !lining) restoreDressMaterial(material, item.id, channel, mesh.geometry.hasAttribute("uv"));
         if (item.id === "skirt-02" && channel === "fabric" && !lining && material instanceof MeshStandardMaterial && !material.map) {
@@ -549,10 +596,13 @@ export function prepareWardrobeGarments(
           else if (channel === "fabric") fabricColor ??= base;
           if (dyeableBelt && channel !== "hardware" && /^(?:Belt|Bag)_FRONT_/.test(source.name)) {
             utilityBeltLeather.push({ itemId: item.id, base, color: material.color });
-          } else if ((!isHoodedGown || lining) && !(isTailoredDress && (channel === "hardware" || /(?:belt|bag)/i.test(source.name)))) {
+          } else if (!(item.dye && (channel === "hardware" || channel === "fixed"))
+            && (!isHoodedGown || lining) && !(isTailoredDress && (channel === "hardware" || /(?:belt|bag)/i.test(source.name)))) {
             let palette = materials.get(item.piece);
             if (!palette) materials.set(item.piece, palette = []);
-            palette.push({ base, color: material.color, accent: !lining && channel !== "fabric" });
+            const tennisDye = item.id === "local-tennis-dress" && material instanceof MeshStandardMaterial
+              ? prepareTennisFabric(material) : undefined;
+            palette.push({ base, color: material.color, accent: !lining && channel !== "fabric", tennisDye });
           }
         }
         return material;
@@ -563,6 +613,37 @@ export function prepareWardrobeGarments(
       garment.add(mesh);
     }
     if (!garmentMeshes.length) continue;
+    if (ribbonGown) {
+      for (const mesh of garmentMeshes) {
+        if (mesh.name !== "CLOTH_MEDIEVAL_03_0_1" && mesh.name !== bindingName) continue;
+        const shell = gownOuterSurface(mesh.geometry, "ribbon-panels");
+        if (shell) {
+          mesh.geometry = shell;
+          fittedGarments.push(shell);
+        }
+      }
+    }
+    const trimSources = ribbonGown || courtDress
+      ? new Map(garmentMeshes.map(mesh => [mesh.name, mesh.geometry])) : undefined;
+    const kaftanSources = kaftan ? new Map(garmentMeshes.map(mesh => [mesh.name, mesh.geometry])) : undefined;
+    if (item.id === "pants-01") {
+      applyFrontLacedTrim(garment);
+      const fabric = garmentMeshes.find(mesh => mesh.name === "CLOTH_PANTS_01_FABRIC");
+      if (fabric && full && !Array.isArray(fabric.material) && fabric.material.userData.frontLacedTrimMask) {
+        const fit = fitFrontLacing(fabric, full);
+        if (fit) {
+          fabric.geometry = fit;
+          fittedGarments.push(fit);
+        }
+      }
+    }
+    if (item.id === "pants-04") {
+      restored.ribbonFlares = true;
+      fittedGarments.push(...fitRibbonFlares(garmentMeshes));
+    }
+    if (item.id === "pants-01" || item.id === "pants-02") restored.lacedTrousers = item.id;
+    if (item.id === "pants-03") restored.openWaistLacing = garmentMeshes.some(mesh => mesh.geometry.userData.openWaistLacing === true);
+    if (item.id === "bracer-01") fittedGarments.push(...fitThreeBuckleBracer(garmentMeshes));
     if (item.id === "local-wave-wedges" && full && fullBody instanceof SkinnedMesh) {
       const fit = fitWedgeStraps(garmentMeshes, fullBody);
       if (fit) {
@@ -587,7 +668,7 @@ export function prepareWardrobeGarments(
     const fitSkirt = skirtBody && skirtSurfaces.length ? prepareGothicSkirtFit(skirtBody, skirtSurfaces, item.id, original.skeleton, authoredFit) : undefined;
     const sockBody = item.slot === "socks" && restored.feet && full ? bodySurface(full) : undefined;
     const fitSocks = sockBody && prepareShoelessSockFit(sockBody);
-    const fitDress = isTailoredDress && full && !isHoodedGown
+    const fitDress = isTailoredDress && full && !isHoodedGown && !kaftan
       ? prepareCloseDressFit(full, original.skeleton, item.id) : undefined;
     if (fitDress && (usesLongGownFit(item.id) || item.id === LACED_LINEN_DRESS)) root.userData.longGown = true;
     for (const { geometry } of skirtSurfaces) geometry.dispose();
@@ -600,7 +681,7 @@ export function prepareWardrobeGarments(
       // Fitting the fabric can take it closer to the body, while the fasteners
       // and belts need to retain the space given by the authored layers.
       let fitted = fit?.(source) ?? (lining ? undefined : fitDress?.fit(source, mesh.name, raisedDetail));
-      if (!lining && fitSleeves) fitted = fitSleeves(source, fitted, mesh.name === LINEN_NIGHTGOWN_BINDING,
+      if (!lining && fitSleeves) fitted = fitSleeves(source, fitted, mesh.name === bindingName,
         item.id === LACED_LINEN_DRESS && mesh.name === LACED_LINEN_SHIRT);
       if (fitted) {
         if (fitShortSkirt && mesh.userData.wardrobePart === "fabric") rebuildShortSkirtFabricNormals(mesh.geometry, fitted);
@@ -618,13 +699,46 @@ export function prepareWardrobeGarments(
       }
     }
     fitDress?.dispose();
+    if (full && item.piece === "armor") fittedGarments.push(...fitArmorContour(garmentMeshes, full, item.id));
+    if (kaftanSources) {
+      fittedGarments.push(...fitKaftanOuterTrim(garmentMeshes, kaftanSources));
+      if (full) fittedGarments.push(...fitKaftanContour(garmentMeshes, full, item.id));
+      fittedGarments.push(...fitKaftanFrontPanels(garmentMeshes, item.id));
+      const sleeves = fitKaftanSleeves(garmentMeshes, kaftanSources);
+      if (sleeves) {
+        fittedGarments.push(...sleeves.geometries);
+        disposeGownCuffs = sleeves.disposeCuffs;
+      }
+    }
+    if (full && hasGownFit(item.id)) fittedGarments.push(...fitGownBodices(garmentMeshes, full));
+    if (trimSources) fittedGarments.push(...fitGownTrim(garmentMeshes, trimSources));
+    if (item.id === BELL_SLEEVE_GOWN) {
+      const fit = fitBellSleeveGown(garmentMeshes);
+      fittedGarments.push(...fit.geometries);
+      disposeGownCuffs = fit.disposeCuffs;
+      restored.linedBellGown = fit.lined;
+    }
     if (item.id === LACED_LINEN_DRESS) fittedGarments.push(...fitLacedLinenLayers(garmentMeshes));
-    if (linenNightgown) {
-      const fabric = garmentMeshes.find(mesh => mesh.name === LINEN_NIGHTGOWN_FABRIC);
-      const binding = garmentMeshes.find(mesh => mesh.name === LINEN_NIGHTGOWN_BINDING);
+    if (courtDress) {
+      const sleeves = rebuildCourtSleeves(garment);
+      if (sleeves) {
+        restored.gownSleeves = "court";
+        fittedGarments.push(...sleeves);
+      }
+    }
+    if (boundLinen) {
+      const fabricName = ribbonGown ? "CLOTH_MEDIEVAL_03_2_0" : LINEN_NIGHTGOWN_FABRIC;
+      const fabric = garmentMeshes.find(mesh => mesh.name === fabricName);
+      const binding = garmentMeshes.find(mesh => mesh.name === bindingName);
       if (fabric && binding) {
-        restored.linenNightgown = true;
-        const fit = fitLinenNightgownHem(binding.geometry, fabric.geometry);
+        restored.linenNightgown = linenNightgown;
+        restored.gownSleeves ||= ribbonGown;
+        const cuffs = ribbonGown && fitRibbonCuffs(binding, fabric);
+        if (cuffs) {
+          binding.geometry = cuffs;
+          fittedGarments.push(cuffs);
+        }
+        const fit = fitBoundGownHem(binding.geometry, fabric.geometry, ribbonGown ? .162 : .196);
         if (fit) {
           fabric.geometry = fit.skirt;
           binding.geometry = fit.binding;
@@ -635,10 +749,22 @@ export function prepareWardrobeGarments(
     if (Object.hasOwn(dressLayers, item.id)) {
       fittedGarments.push(...fitDressUnderlayers(garmentMeshes, item.id as keyof typeof dressLayers));
     }
+    if (hasGownFit(item.id) && item.id !== BELL_SLEEVE_GOWN) {
+      const skirts = fitGownSkirts(garmentMeshes);
+      fittedGarments.push(...skirts);
+      restored.fittedGownSkirt = skirts.length > 0;
+      if (skirts.length) root.userData.longGown = true;
+    }
     if (isHoodedGown) {
       hoodedGown = prepareHoodedGown(garmentMeshes.filter(mesh => mesh.userData.wardrobeRole !== "shorts"), original.skeleton);
       restored.gownSleeves = Boolean(hoodedGown);
       if (hoodedGown?.laces) garment.add(hoodedGown.laces);
+    }
+    if ((isHoodedGown && hoodedGown) || item.id === LACED_LINEN_DRESS) {
+      const cuffs = garmentMeshes.filter(mesh => isHoodedGown
+        ? mesh.name.startsWith("CLOTH_MEDIEVAL_05_") && mesh.geometry.hasAttribute("color")
+        : mesh.name === LACED_LINEN_SHIRT && fittedGarments.includes(mesh.geometry));
+      disposeGownCuffs = fitHangingCuffs(cuffs, isHoodedGown ? .46 : .30);
     }
     if (skirtBody) {
       const lining = item.id === "gothic-skirt-01" ? seatHandkerchiefSkirtPanels(garmentMeshes, skirtBody)
@@ -667,7 +793,9 @@ export function prepareWardrobeGarments(
           if (fitsHardware) tuckedSkirtSurfaces.push(surface);
         }
       }
-      if (item.slot === "skirt" || item.slot === "dress") {
+      // A low bell sleeve does not make the skirt wider. Measure the kaftan's
+      // body panels so its cuffs do not force the hands away from the hips.
+      if ((item.slot === "skirt" || item.slot === "dress") && !(kaftan && mesh.name.includes("_SLEEVE_"))) {
         const position = mesh.geometry.getAttribute("position"), point = new Vector3();
         for (let i = 0; i < position.count; i++) {
           point.fromBufferAttribute(position, i);
@@ -683,13 +811,18 @@ export function prepareWardrobeGarments(
     sockBody?.geometry.dispose();
     checkTopEdges ||= item.slot === "top" || item.id === "local-tennis-dress" || Boolean(item.outfit);
     if (fabricColor) for (const color of liningColors) color.copy(fabricColor);
+    if (courtDress || item.id === "pants-04") matchGarmentPanelDyes(garment, fittedGarments);
     group.add(garment);
+    if (item.slot === "bra" || item.slot === "briefs") fittedUnderwear[item.slot] = garment;
     for (const piece of wardrobeReplacedPieces(item)) replacements.add(piece);
     upperGarment ||= item.slot === "top" || item.slot === "dress";
+    pants ||= item.slot === "pants";
     skirt ||= item.slot === "skirt" || item.slot === "dress";
     hasDress ||= item.slot === "dress";
     skirtNeedsBriefs ||= skirtUsesUnderwear(item.id);
   }
+  const swimWrap = group.getObjectByName("wardrobe-vesper-swim-03-skirt");
+  if (swimWrap && fittedUnderwear.briefs) fittedGarments.push(...fitSwimWrap(swimWrap, fittedUnderwear.briefs));
   let villageTuckedWaist: ReturnType<typeof prepareLacedBodiceVillageWaist> | undefined;
   if (shortSkirtSurfaces.length) corset?.fitSkirt?.(shortSkirtSurfaces);
   else if (fitVillageWaist && corset?.fitSkirt) {
@@ -793,7 +926,8 @@ export function prepareWardrobeGarments(
     });
   }
   if (!group.children.length && !replacements.size) return;
-  const collarBraid = !tucksHair && group.getObjectByName("wardrobe-top-03") ? root.getObjectByName("HAIR_HAIR20") : undefined;
+  const collarBraid = !tucksHair && group.getObjectByName("wardrobe-top-03")
+    ? root.getObjectByName("Village_Braid_01") ?? root.getObjectByName("HAIR_HAIR20") : undefined;
   let restoreBraid: ReturnType<typeof fitVillageBraidOverCollar>;
   // The High Collar's over fit encloses Vesper's entire Village belt.
   const coveredBelt = corset?.updateShoulders
@@ -801,12 +935,20 @@ export function prepareWardrobeGarments(
     : undefined;
   const beltWasVisible = coveredBelt?.visible;
   const top = Boolean(corset) || upperGarment;
-  const body = (top || skirt || restoresBody) && full && fullBody instanceof SkinnedMesh ? bindWardrobeGarmentMesh(fullBody, original.skeleton) : undefined;
+  const bottom = skirt || pants;
+  const body = (top || bottom || restoresBody) && full && fullBody instanceof SkinnedMesh ? bindWardrobeGarmentMesh(fullBody, original.skeleton) : undefined;
   const stockBodice = stock.some(({ piece }) => (piece === "corset" || piece === "shirt") && !replacements.has(piece));
   const bra = (exposesTop || Boolean(corset)) && !upperGarment && !stockBodice && (!corset || corset.underbust);
   const tennisDress = hasDress && group.getObjectByName("wardrobe-local-tennis-dress");
-  const briefs = tennisDress ? "under-tennis-dress" : hasDress ? "under-dress" : skirtNeedsBriefs ? "under-skirt" : exposesBottom && !skirt && "standalone";
-  const underwear = body && (bra || briefs) ? prepareWardrobeUnderwear(body, { bra, briefs }) : undefined;
+  const briefs = !restored.linedBellGown && !restored.fittedGownSkirt && (tennisDress ? "under-tennis-dress" : hasDress ? "under-dress"
+    : skirtNeedsBriefs ? "under-skirt" : exposesBottom && !bottom && "standalone");
+  // A fitted panel and its procedural fallback must never draw on the same skin.
+  const stockBra = bra && !fittedUnderwear.bra;
+  const stockBriefs = fittedUnderwear.briefs ? false : briefs;
+  const underwear = body && (stockBra || stockBriefs) ? prepareWardrobeUnderwear(body, { bra: stockBra, briefs: stockBriefs }) : undefined;
+  if (fittedUnderwear.briefs) fittedUnderwear.briefs.visible = Boolean(body && (briefs || (skirt && !pants)));
+  const restoreBriefSkin = fittedUnderwear.briefs?.visible
+    ? preparePointedBriefSkin(original.material, fittedUnderwear.briefs.name) : undefined;
   const braShapes = new Map<Group, { surfaces: MeshBVH[]; covers: TriangleCoverage }>();
   function underwearSurfaces(piece?: Group) {
     const surfaces: MeshBVH[] = [];
@@ -852,6 +994,7 @@ export function prepareWardrobeGarments(
   // The same outer clothing can be reused across underwear styles.
   const clothByWaist = fixedBody && underwear ? new Map<string, Uint8Array>() : undefined;
   if (skirt) root.userData.skirtHandRoom = MathUtils.clamp((skirtRadius ?? .23) - .23, 0, .12);
+  else if (pants) root.userData.skirtHandRoom = 0;
   root.add(group);
   let maskedWaist: string | undefined;
   let maskedBra: BraStyle | undefined;
@@ -859,12 +1002,15 @@ export function prepareWardrobeGarments(
   let socksFitted = false;
   return {
     tucksHair,
+    hood: hoodedGown ? group.getObjectByName(`wardrobe-${HOODED_GOWN}`) : undefined,
     scalpCap,
     apply(look: CharacterLook) {
       if (collarBraid?.visible && !restoreBraid) restoreBraid = fitVillageBraidOverCollar(collarBraid);
       const corsetWaist = look.corset?.waist ?? look.wardrobe?.waist ?? "tucked";
       const waist = `${corset ? corsetWaist : look.wardrobe?.waist ?? "original"}:${look.overEase}`;
-      const showBra = Boolean(underwear?.bra) && (look.bra ?? (restored.upper && !corset));
+      const braEnabled = look.bra ?? (restored.upper && !corset);
+      if (fittedUnderwear.bra) fittedUnderwear.bra.visible = Boolean(body && bra && braEnabled);
+      const showBra = Boolean(underwear?.bra) && braEnabled;
       const braStyle = showBra ? look.appearance.bra_style ?? "classic" : undefined;
       const activeBra = underwear?.setBraStyle(braStyle);
       const briefsStyle = underwear?.setBriefsStyle(look.appearance.briefs_style ?? "briefs");
@@ -924,7 +1070,7 @@ export function prepareWardrobeGarments(
         const underwearCovers: TriangleCoverage | undefined = briefsStyle ? (center, a, b, c) =>
           (center.y < 1.05 && insideBriefs(briefsStyle, a, tennisDress ? "tennis" : hasDress) && insideBriefs(briefsStyle, b, tennisDress ? "tennis" : hasDress) && insideBriefs(briefsStyle, c, tennisDress ? "tennis" : hasDress))
           || Boolean(braCovers?.(center, a, b, c)) : braCovers;
-        fitBodyMask(body, original, full, top, skirt, restored, visibleShapes,
+        fitBodyMask(body, original, full, top, bottom, restored, visibleShapes,
           underwearCovers, checkTopEdges, corset?.group.userData.lacedBodiceStraps ? corsetWaist : undefined,
           strapOpening, ruffledTucked?.userData.ruffledSourceFit === true ? corsetWaist : undefined,
           fittedMasks && { masks: fittedMasks, key: maskKey, limit: maskLimit, clothByWaist, waist });
@@ -945,8 +1091,9 @@ export function prepareWardrobeGarments(
         const dye = clothingColors(look, piece);
         const fabric = dye?.color ?? outfitColor;
         const trim = dye?.accent ?? look.appearance.accent;
-        for (const { color, base, accent } of palette) {
+        for (const { color, base, accent, tennisDye } of palette) {
           const tint = accent ? trim : fabric;
+          if (tennisDye) tennisDye.value = tint ? 1 : 0;
           color.copy(base);
           if (tint) color.set(tint);
         }
@@ -956,6 +1103,7 @@ export function prepareWardrobeGarments(
       group.removeFromParent();
       if (coveredBelt) coveredBelt.visible = Boolean(beltWasVisible);
       underwear?.dispose();
+      restoreBriefSkin?.();
       body?.geometry.dispose();
       villageBonnet?.dispose();
       restoreBraid?.();
@@ -964,6 +1112,7 @@ export function prepareWardrobeGarments(
       villageTuckedWaist?.dispose();
       if (villageBelt) villageBelt.mesh.geometry = villageBelt.original;
       for (const geometry of fittedGarments) geometry.dispose();
+      disposeGownCuffs?.();
       hoodedGown?.dispose();
       for (const { surface } of shapes) surface.geometry.dispose();
       for (const { surfaces } of braShapes.values()) for (const { geometry } of surfaces) geometry.dispose();

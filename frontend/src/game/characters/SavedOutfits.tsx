@@ -1,4 +1,6 @@
-import { useScreenNotice } from "../../components/menus/ScreenNotice";
+import { rookPieceName } from "./rookWardrobeLabels";
+import { ROOK_LAYER_PIECES, rookLayersFor } from "./rookWardrobe";
+import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { requestSocial } from "../../net/socialClient";
 import { canEditCharacter, useUIStore } from "../../store/menus/uiStore";
@@ -29,6 +31,10 @@ function outfitForCharacter(outfit: CharacterChoice, wearer: CharacterChoice): C
 }
 
 function outfitDetails(choice: CharacterChoice) {
+  if (choice.rookWardrobe) {
+    const ids = Object.values(rookLayersFor(choice).slots);
+    return ROOK_LAYER_PIECES.filter(item => ids.includes(item.id)).map(rookPieceName).join(" · ") || "No clothing equipped";
+  }
   const visiblePieces = wornClothing(choice);
   const wardrobe = visiblePieces.includes("corset") ? resolveCharacterWardrobe(choice) : undefined;
   const corset = WARDROBE_CORSETS.find(item => item.id === wardrobe?.set);
@@ -49,7 +55,7 @@ function outfitDetails(choice: CharacterChoice) {
 // Device and profile records can have different key order and omit default fields.
 function outfitSignature(choice: CharacterChoice) {
   return JSON.stringify([choice.id, choice.outfit, choice.wardrobe, choice.wardrobeTrial, choice.wardrobeEase ?? 0,
-    choice.garments ?? {}, (choice.removedClothing ?? []).slice().sort(), choice.bra, choice.prop, characterAppearance(choice)],
+    choice.garments ?? {}, choice.rookWardrobe, (choice.removedClothing ?? []).slice().sort(), choice.bra, choice.prop, characterAppearance(choice)],
     (_key, value) => value && typeof value === "object" && !Array.isArray(value)
       ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value);
 }
@@ -57,7 +63,7 @@ function outfitSignature(choice: CharacterChoice) {
 type SavedOutfitsProps = {
   choice: CharacterChoice;
   equippedChoice?: CharacterChoice;
-  equipPreview?: { disabled: boolean; hint?: string; onEquip: () => void };
+  equipPreview?: { disabled: boolean; label?: string; hint?: string; onEquip: () => void };
   onTryOn: (choice: CharacterChoice) => void;
   onEndPreview?: () => void;
   clearPreview?: boolean;
@@ -216,13 +222,15 @@ export function SavedOutfits({ choice, equippedChoice, equipPreview, onTryOn, on
         disabled={!onEndPreview} onClick={endPreview}>Return to equipped</button>}
       {equippedChoice && cards.length > 0 && <button type="button" className="menu-control saved-outfit-wear"
         data-equip-outfit title={equipPreview?.hint} disabled={!equipPreview || equipPreview.disabled || !active || active.worn}
-        onClick={equipPreview?.onEquip}>Wear outfit</button>}
+        onClick={equipPreview?.onEquip}>{equipPreview?.label ?? "Wear outfit"}</button>}
     </div>
+    {active && equipPreview?.label && <p className="saved-outfit-message" role="status">{equipPreview.hint}</p>}
     {profileReadOnly && <p className="saved-outfit-message">Connect your profile to change profile saves. Cached outfits can still be tried on.</p>}
     {cards.length > 0 && <div data-controller-row><button className="menu-control saved-outfit-manage-toggle" type="button"
       aria-expanded={manageOpen} aria-controls={manageId} onClick={() => setManage(!manageOpen)}>Manage outfits</button></div>}
     <div id={manageId} hidden={!manageOpen}>
-      <form className="saved-outfit-form" aria-label="Save current outfit" onSubmit={save}>
+      <form className="saved-outfit-form" aria-label="Save current outfit" onSubmit={save}
+        hidden={pending} aria-busy={pending} style={pending ? { display: "none" } : undefined}>
         <label data-controller-row>Outfit name
           <input className="menu-control" value={name} maxLength={MAX_NAME_LENGTH * 2} autoComplete="off"
             onChange={event => { setName(event.target.value); setMessage(""); }} />
@@ -237,6 +245,7 @@ export function SavedOutfits({ choice, equippedChoice, equipPreview, onTryOn, on
             aria-label={`Delete ${trimmedName}`} disabled={readOnly || pending} onClick={() => void changeOutfits("character_outfit_delete", trimmedName)}>Delete outfit</button>}
         </div>
       </form>
+      {pending && <p className="saved-outfit-message" role="status">Updating saved outfits…</p>}
       {saveProblem && <p className="saved-outfit-message" role="status">{saveProblem}</p>}
     </div>
   </div>;

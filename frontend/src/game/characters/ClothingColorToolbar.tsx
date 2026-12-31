@@ -6,6 +6,10 @@ import { getCorsetDyeProfile, resolveCorsetDye, type CorsetDyeGroup } from "./co
 import { HOODED_GOWN_DYES, hoodedGownColors } from "./hoodedGown";
 import { HOODED_GOWN } from "./wardrobeDressFit";
 import { ORIGINAL_DRESS_BELT_COLORS } from "./dressMaterials";
+import { ROOK_STARTER_PIECES, rookStarterColor, type RookStarterPiece } from "./rookDorian";
+import { rookDorianEnabled, useRookDorian } from "./rookVisualState";
+import { getWardrobeGarment } from "./wardrobeGarments";
+import { rookLayersFor, withRookDye, type RookLayerPiece } from "./rookWardrobe";
 import "./clothingColorToolbar.css";
 
 const colorPresets = CHARACTER_APPEARANCE_OPTIONS.color.map(({ id, label, color }) => ({ label: id === "original" ? "White" : label, color }));
@@ -45,16 +49,26 @@ type ColorSubject = { choice: CharacterChoice; piece: ClothingPiece };
 
 function clothingPalette({ choice, piece }: ColorSubject) {
   const look = characterLook(choice)!;
+  const originalOutfit = getWardrobeGarment(look.garments?.dress);
+  const nativeOutfit = originalOutfit?.nativeRig === "rook-dorian-v1";
+  const original = nativeOutfit && !!originalOutfit.pieces?.includes(piece);
+  const starter = rookDorianEnabled(choice.id) && !nativeOutfit && ROOK_STARTER_PIECES.includes(piece as RookStarterPiece);
   const gown = piece === "dress" && look.garments?.dress === HOODED_GOWN;
   const dress = look.garments?.dress;
   const originalBeltColor = piece === "dress" && dress ? ORIGINAL_DRESS_BELT_COLORS.get(dress) : undefined;
   const beltColor = originalBeltColor ? look.appearance.item_colors?.[`${dress}:belt`]?.color : undefined;
   const gownDyes = gown ? hoodedGownColors(look) : undefined;
   const colors = clothingColors(look, piece);
-  const underwear = isUnderwearPiece(piece) ? underwearColors(look, piece) : undefined;
+  const fittedDye = Object.values(look.garments ?? {}).map(getWardrobeGarment).find(item => item?.piece === piece)?.dye;
+  const underwear = !fittedDye && isUnderwearPiece(piece) ? underwearColors(look, piece) : undefined;
   const profile = piece === "corset" ? getCorsetDyeProfile(look) : undefined;
   const outfitFabric = look.appearance.color === "original" ? undefined : look.fabric;
-  const rows: DyeRow[] = profile?.groups.map(group => ({
+  const rows: DyeRow[] = fittedDye ? [
+    { key: "color", label: "Fabric", value: colors?.color ?? outfitFabric ?? fittedDye.color, theme: "color" },
+    ...(fittedDye.accent ? [{ key: "accent", label: "Binding", value: colors?.accent ?? look.appearance.accent ?? fittedDye.accent, theme: "accent" } as const] : []),
+  ] : starter ? [{ key: "color", label: "Main", value: rookStarterColor(look, piece as RookStarterPiece), theme: "color" }]
+    : original ? [{ key: "color", label: "Tint", value: colors?.color ?? "#ffffff", theme: "color" }]
+    : profile?.groups.map(group => ({
     ...group, value: resolveCorsetDye(group, colors, outfitFabric, look.appearance.accent) ?? group.original,
   })) ?? (gown ? HOODED_GOWN_DYES.map(group => ({
     ...group, value: gownDyes?.[group.key] ?? (group.key === "color" ? outfitFabric
@@ -65,10 +79,11 @@ function clothingPalette({ choice, piece }: ColorSubject) {
   ]);
   const fabric = rows[0].value;
   const trim = rows.find(row => row.theme === "accent")?.value ?? fabric;
-  return { rows, fabric, trim, colors, profile, gown, gownDyes, underwear, dress, beltColor, originalBeltColor };
+  return { rows, fabric, trim, colors, fittedDye, profile, gown, gownDyes, underwear, dress, beltColor, originalBeltColor, starter, original };
 }
 
 export function ClothingColorEntry({ choice, piece, onOpen }: ColorSubject & { onOpen: () => void }) {
+  useRookDorian(choice.id);
   const { fabric, trim } = clothingPalette({ choice, piece });
   return <div data-controller-row>
     <button type="button" className="apparel-color-entry dressing-color-toggle menu-control menu-panel-frame"
@@ -82,7 +97,8 @@ export function ClothingColorEntry({ choice, piece, onOpen }: ColorSubject & { o
 }
 
 export function ClothingColorToolbar({ choice, piece, onChange }: ColorSubject & { onChange: (next: CharacterChoice) => void }) {
-  const { rows, trim, colors, profile, gown, gownDyes, underwear, dress, beltColor, originalBeltColor } = clothingPalette({ choice, piece });
+  useRookDorian(choice.id);
+  const { rows, trim, colors, fittedDye, profile, gown, gownDyes, underwear, dress, beltColor, originalBeltColor, starter, original } = clothingPalette({ choice, piece });
   const [selectedChannel, setChannel] = useState("themes");
   const [lastTheme, setLastTheme] = useState<OutfitTheme>();
   const channels: { key: string; label: string; value?: string }[] = [
@@ -135,7 +151,7 @@ export function ClothingColorToolbar({ choice, piece, onChange }: ColorSubject &
             label={option.name} title={`${option.name} · Tap again to reverse`} pressed={theme === option} onClick={() => applyTheme(option)} />)}
         </PaletteRow>}
         {row && <ColorRow label={row.label} value={row.value}
-          onChange={color => dye(row.key === "color" && !profile && !underwear && !gown ? { color, accent: trim } : { [row.key]: color })} />}
+          onChange={color => dye(row.key === "color" && !fittedDye && !profile && !underwear && !gown && !starter && !original ? { color, accent: trim } : { [row.key]: color })} />}
         {channel === "belt" && dress && originalBeltColor && <ColorRow label="Utility belt" value={beltColor ?? originalBeltColor}
           onChange={color => onChange(withClothingColors(choice, "belt", { color }, dress))}
           onReset={beltColor ? () => onChange(withClothingColors(choice, "belt", undefined, dress)) : undefined} />}
@@ -149,6 +165,29 @@ export function ClothingColorToolbar({ choice, piece, onChange }: ColorSubject &
             disabled={gownDyes ? !Object.values(gownDyes).some(Boolean) : !colors}
             aria-label={resetLabel} onClick={() => dye()}>{resetLabel}</button>
         </div>
+      </div>
+    </div>
+  </section>;
+}
+
+export function RookLayerColorToolbar({ choice, item, onChange }: {
+  choice: CharacterChoice; item: RookLayerPiece; onChange: (next: CharacterChoice) => void;
+}) {
+  const [channel, setChannel] = useState(item.channels[0]);
+  const dyes = rookLayersFor(choice).dyes?.[item.id] ?? {};
+  const label = (value: string) => value === "color" ? "Tint" : value.replace(/[-_]/g, " ").replace(/^./, letter => letter.toUpperCase());
+  return <section className="dressing-color-toolbar" aria-label="Clothing colors">
+    <div className="dressing-color-panel">
+      <div className="apparel-color-channels" role="group" aria-label="Material colors" data-controller-row data-controller-columns="auto">
+        {item.channels.map(key => <button key={key} type="button" className="menu-control menu-panel-frame"
+          aria-pressed={channel === key} data-color-channel={key} onClick={() => setChannel(key)}>
+          <ColorSwatch color={dyes[key] ?? "#ffffff"} />{label(key)}
+        </button>)}
+      </div>
+      <div className="apparel-color-palette">
+        <ColorRow label={label(channel)} value={dyes[channel] ?? "#ffffff"}
+          onChange={color => onChange(withRookDye(choice, item.id, channel, color))}
+          onReset={dyes[channel] ? () => onChange(withRookDye(choice, item.id, channel)) : undefined} />
       </div>
     </div>
   </section>;

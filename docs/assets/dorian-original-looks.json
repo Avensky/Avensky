@@ -1,0 +1,347 @@
+{
+  "schema": 1,
+  "updated": "2026-12-02",
+  "kind": "documentation_metadata",
+  "status": "archive_candidates",
+  "runtime_catalog": false,
+  "runtime_registered": false,
+  "archive_verification": "passed_local_structural_and_bone_support_audit",
+  "private_delivery": {
+    "owner_authorized": true,
+    "verified": false,
+    "status": "unverified_environment_restriction"
+  },
+  "current_uri_default": {
+    "npc_id": "uri",
+    "anchor": "quest-uri",
+    "visual_revision": "dorian-v1",
+    "file": "uri-dorian.v1.glb",
+    "bytes": 18359120,
+    "sha256": "858ee7d4c1758ca2597a47ed4383afd8e1234d6fc09604fa47e77715d21cd3d6",
+    "changed_by_this_record": false
+  },
+  "source_count_semantics": "Imported native assemblies before export splitting or optimization; not mobile LOD or memory budgets.",
+  "common_source": {
+    "armatures": 1,
+    "materials": 12,
+    "facial_shape_keys_excluding_basis": 84,
+    "native_actions": 0,
+    "supplied_coat_simulation": false,
+    "supplied_hair_simulation": false,
+    "hidden_meshes": 0,
+    "unweighted_vertices": 0,
+    "hair_triangles": 43560,
+    "teeth_triangles": 11442,
+    "root_bones": [
+      "pelvis",
+      "ik_foot_root",
+      "ik_hand_root"
+    ],
+    "common_joint_parents_match_01": true,
+    "common_world_rest_matrix_tolerance": 1e-06,
+    "joints_199_missing_from_209": [
+      "coat_01_FR_R_07",
+      "coat_02_Back_L_06",
+      "coat_02_Back_L_07",
+      "coat_02_Back_R_06",
+      "coat_02_Back_R_07",
+      "coat_02_FR_L_06",
+      "coat_02_FR_L_07",
+      "coat_02_FR_R_05",
+      "coat_02_FR_R_06",
+      "coat_02_FR_R_07"
+    ]
+  },
+  "archive_policy": {
+    "editable_master": "Preserve imported native topology, UVs, transforms, morphs, skeleton and all weights.",
+    "glb": "Positive native influences retained across JOINTS_n and WEIGHTS_n. GLB weights are normalized relative weights, not byte-identical imported weights.",
+    "game_compatibility_verified": false,
+    "required_runtime_clips_present": false,
+    "experimental_top4_file": "dorian-original-01-top4-experimental.glb",
+    "experimental_top4_is_archive_member": false,
+    "editable_master_verification": "Reopened seven scenes; native source fingerprints unchanged and all 27 used images packed."
+  },
+  "materials": {
+    "status": "reconstructed_from_supplied_maps_at_native_uvs",
+    "clothes1_family": "T_SPYMAN_Clothes1_*",
+    "clothes2_baseline_family": "T_SPYMAN_Clothes2_Fabric_*",
+    "pattern_option_family": "T_SPYMAN_Clothes2_Fabric_Patt_*",
+    "pattern_option": "Separate look 07 preview/material option; no verified mapping of fabric families to numbered outfits.",
+    "eye_color_reference": "T_EYES_10_BASECOLOR",
+    "hair_and_brows": "Supplied black color and opacity maps, without recolor.",
+    "decoded_rgb_policy": "Preserve supplied pixels; lossless PNG conversion does not recover detail absent from source WebP/TGA files.",
+    "eyelash_fallback": "Supplied intrinsic opacity with RGB 43,43,43 from the median opaque supplied black-brow color; no supplied lash base color.",
+    "caruncle_fallback": "Unavailable T_SPYGIRL_Head_BaseColor.png replaced by supplied Dorian T_Head_BaseColor at native UVs.",
+    "cornea": "Retain native zero-opacity shell and morphs; source eye map contains catchlights.",
+    "shader_caveats": "Native engine materials unavailable; scalar roughness, alpha cutoffs and face normal strengths reconstructed. Normal RGB preserved; original tangent convention unverified.",
+    "original_engine_appearance_verified": false
+  },
+  "top4_coat_assessment": {
+    "scope": "Temporary copies only; 12 bind/idle/talk/key-toss pose samples with fixed legs. No cloth simulation, independent coat-chain motion or body-collision audit.",
+    "positive_weight_epsilon": 1e-07,
+    "long_coat": {
+      "native_max_influences": 27,
+      "vertices": 3737,
+      "vertices_discarding_weight": 2589,
+      "discarded_fraction_p95": 0.2959492016,
+      "discarded_fraction_max": 0.478810474
+    },
+    "short_coat": {
+      "native_max_influences": 29,
+      "vertices": 3737,
+      "vertices_discarding_weight": 2602,
+      "discarded_fraction_p95": 0.3160274055,
+      "discarded_fraction_max": 0.4799436682
+    },
+    "both_coats_worst_sample": {
+      "pose": "UriKeyToss",
+      "time_seconds": 0.43,
+      "max_displacement_mm": 5.459208582,
+      "p95_displacement_mm": 0.58927
+    },
+    "unrestricted_motion_verified": false
+  },
+  "looks": [
+    {
+      "id": "01",
+      "label": "Long coat with open shirt",
+      "input": {
+        "file": "SKM_SPYMAN_01.fbx",
+        "bytes": 5488528,
+        "sha256": "d03c36043c3d73e9b5048d5420befb57a1cb3953b9aa4d20eccd8f1065195cfa"
+      },
+      "source_budget": {
+        "meshes": 14,
+        "vertices": 56654,
+        "triangles": 96216,
+        "joints": 209
+      },
+      "hair_object": "SKM_SPYMAN_HAIR_COAT",
+      "native_influence_audit": {
+        "maximum": 27,
+        "vertices_over_four": 15149
+      },
+      "archive": {
+        "file": "dorian-original-01-native.glb",
+        "bytes": 37011680,
+        "sha256": "7bc8858d09c94ef59d24ff64648f817df113e176a3f2a8b65312141ac4cec0b9",
+        "verification": "passed_local_structural_and_bone_support_audit",
+        "weight_sets": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      }
+    },
+    {
+      "id": "02",
+      "label": "Turtleneck with harness",
+      "input": {
+        "file": "SKM_SPYMAN_02.fbx",
+        "bytes": 5172480,
+        "sha256": "a99ab50f1de5a8747704ccb6fb207fc33a883fd169541e372133fc698079a8b8"
+      },
+      "source_budget": {
+        "meshes": 13,
+        "vertices": 56715,
+        "triangles": 96214,
+        "joints": 199
+      },
+      "hair_object": "SKM_SPYMAN_HAIR",
+      "native_influence_audit": {
+        "maximum": 11,
+        "vertices_over_four": 13828
+      },
+      "archive": {
+        "file": "dorian-original-02-native.glb",
+        "bytes": 36623704,
+        "sha256": "34a1d385f4c193a64e89ec54758d86ca84a52e11235905a84025ece0ec5dacb8",
+        "verification": "passed_local_structural_and_bone_support_audit",
+        "weight_sets": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "id": "03",
+      "label": "Long coat with shirt and tie",
+      "input": {
+        "file": "SKM_SPYMAN_03.fbx",
+        "bytes": 5542240,
+        "sha256": "7938c59b63acb4e6f5426c5fbcd03d052f633db3b1840dcf3374653c99ada2bf"
+      },
+      "source_budget": {
+        "meshes": 15,
+        "vertices": 56891,
+        "triangles": 96623,
+        "joints": 209
+      },
+      "hair_object": "SKM_SPYMAN_HAIR_COAT",
+      "native_influence_audit": {
+        "maximum": 27,
+        "vertices_over_four": 15248
+      },
+      "archive": {
+        "file": "dorian-original-03-native.glb",
+        "bytes": 37035848,
+        "sha256": "53b9bb8b1eb8620f11b451edb1167351a99d68417010f028a54f93c8c9dac10d",
+        "verification": "passed_local_structural_and_bone_support_audit",
+        "weight_sets": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      }
+    },
+    {
+      "id": "04",
+      "label": "Short coat with shirt and tie",
+      "input": {
+        "file": "SKM_SPYMAN_04.fbx",
+        "bytes": 5550320,
+        "sha256": "e4d713440dd2aa3d3e5c95058a058cd819162503cbc9020abb2be97817000a25"
+      },
+      "source_budget": {
+        "meshes": 15,
+        "vertices": 56891,
+        "triangles": 96623,
+        "joints": 209
+      },
+      "hair_object": "SKM_SPYMAN_HAIR_COAT",
+      "native_influence_audit": {
+        "maximum": 29,
+        "vertices_over_four": 15261
+      },
+      "archive": {
+        "file": "dorian-original-04-native.glb",
+        "bytes": 37120532,
+        "sha256": "7682f94c480483be0a0935c0e83a6f0354211f8493de467522285fe5963a49ab",
+        "verification": "passed_local_structural_and_bone_support_audit",
+        "weight_sets": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      }
+    },
+    {
+      "id": "05",
+      "label": "Long coat with turtleneck",
+      "input": {
+        "file": "SKM_SPYMAN_05.fbx",
+        "bytes": 5516400,
+        "sha256": "54a07d8740333c8583be27884a12f5f6a4a06f56590fd2a565a133ae2ce16034"
+      },
+      "source_budget": {
+        "meshes": 14,
+        "vertices": 56865,
+        "triangles": 96651,
+        "joints": 209
+      },
+      "hair_object": "SKM_SPYMAN_HAIR_COAT",
+      "native_influence_audit": {
+        "maximum": 27,
+        "vertices_over_four": 15089
+      },
+      "archive": {
+        "file": "dorian-original-05-native.glb",
+        "bytes": 37029344,
+        "sha256": "f32dac397a3a0b959cdf7389ac051de69d0f4f37027283475b46e9ba0c032b6f",
+        "verification": "passed_local_structural_and_bone_support_audit",
+        "weight_sets": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      }
+    },
+    {
+      "id": "06",
+      "label": "Shirt and tie with harness",
+      "input": {
+        "file": "SKM_SPYMAN_06.fbx",
+        "bytes": 5170384,
+        "sha256": "3b5345dcde55860ec00116846fd96fab976a1c5c9125ac3b0dd772cdc282f5ee"
+      },
+      "source_budget": {
+        "meshes": 14,
+        "vertices": 56221,
+        "triangles": 95150,
+        "joints": 199
+      },
+      "hair_object": "SKM_SPYMAN_HAIR_Tshirt",
+      "native_influence_audit": {
+        "maximum": 11,
+        "vertices_over_four": 13938
+      },
+      "archive": {
+        "file": "dorian-original-06-native.glb",
+        "bytes": 36586560,
+        "sha256": "830d5c6a11a7de2a4e323cec843113a30e5f00675a5cac0edc7e855615eb66e8",
+        "verification": "passed_local_structural_and_bone_support_audit",
+        "weight_sets": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "id": "07",
+      "label": "Open shirt with harness",
+      "input": {
+        "file": "SKM_SPYMAN_07.fbx",
+        "bytes": 5116192,
+        "sha256": "ae1c61df744f71828c2acdcd8fc57f78e4ba3fcb5e4006e18e6dbc637350e564"
+      },
+      "source_budget": {
+        "meshes": 13,
+        "vertices": 55984,
+        "triangles": 94745,
+        "joints": 199
+      },
+      "hair_object": "SKM_SPYMAN_HAIR_Tshirt",
+      "native_influence_audit": {
+        "maximum": 11,
+        "vertices_over_four": 13834
+      },
+      "archive": {
+        "file": "dorian-original-07-native.glb",
+        "bytes": 36562404,
+        "sha256": "78664f0c477060479bb921847958d6da61f1386e527ddecd9be5f7d4952c6681",
+        "verification": "passed_local_structural_and_bone_support_audit",
+        "weight_sets": [
+          0,
+          1,
+          2
+        ]
+      }
+    }
+  ],
+  "archive_validation_scope": {
+    "all_seven": "Source triangle counts, bone/morph names, positive bone-support sets, maximum influence counts, normalized skin sums and embedded images checked. Each has 84 morph targets and zero animations.",
+    "look_01_additional_check": "Independent full normalized weight-vector comparison in both directions; no missing or extra positive bone support.",
+    "look_01_max_normalized_component_error": 1.1920928955078125e-07,
+    "looks_02_to_07_full_vector_comparison_repeated": false,
+    "runtime_or_movement_signoff": false
+  }
+}

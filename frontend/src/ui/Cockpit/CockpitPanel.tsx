@@ -2,6 +2,7 @@ import {ColumnStalks} from './ColumnStalks';
 import {SteeringSystemPicker} from './panels/SteeringSystemPicker';
 import { TurretPage } from "./panels/TurretPage";
 import { cockpitParent } from "./panels/tabs";
+import { VehicleStatusPage } from "./panels/VehicleStatusPage";
 /** Cockpit shell: shared header/theme, focused pages and confirmed footer.
  * Pages subscribe only while mounted; tabs/navigation and page APIs live in panels/. */
 import { useEffect, useRef } from "react";
@@ -31,6 +32,7 @@ import "./driverConsole.css";
 import { MissionApps } from "./MissionApps";
 import { useMomentaryFeedback } from "./useMomentaryFeedback";
 import { usePhysicalMenuPress } from "../../controls/physicalMenuPress";
+import { CameraAdjustmentPanel } from "./CameraAdjustmentPanel";
 import {
   COCKPIT_TABS,
   useCockpitNavigation,
@@ -44,6 +46,11 @@ import {
 } from "./panels/index";
 
 export function CockpitPanel() {
+  const tab = useUIStore(s => s.cockpitTab);
+  return tab === "camera" ? <CameraAdjustmentPanel /> : <CockpitSystemsPanel />;
+}
+
+function CockpitSystemsPanel() {
   const angled = useAngledMenuHeader();
   const contact = useMomentaryFeedback();
   useEffect(startVehicleTelemetry, []);
@@ -114,6 +121,7 @@ export function CockpitPanel() {
         <div {...contact} className="cockpit-content">
           {(tab === "drive" || tab === "vehicle") && (
             <div className="cockpit-drive-layout">
+              {tab === "vehicle" && <VehicleStatusPage />}
               <DriveControls />
             </div>
           )}

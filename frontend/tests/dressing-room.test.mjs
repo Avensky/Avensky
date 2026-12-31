@@ -170,7 +170,9 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
   const missingImport = 'bowtie-13';
   const missingOutfit = 'medieval-03';
   const fitted = JSON.parse(await readFile(new URL('../../packages/wardrobe-catalog/fitted-garments.json', import.meta.url), 'utf8'));
-  const installed = [...inventory, ...fitted].filter(item => item.id !== missingImport && item.id !== missingOutfit);
+  const swimwear = JSON.parse(await readFile(new URL('../../packages/wardrobe-catalog/swimwear-exports.json', import.meta.url), 'utf8'));
+  const mixedLayers = swimwear.filter(item => ['vesper-swim-11-top', 'vesper-swim-15-bottom'].includes(item.id));
+  const installed = [...inventory, ...fitted, ...mixedLayers].filter(item => item.id !== missingImport && item.id !== missingOutfit);
   const revisedImport = 'gothic-skirt-02';
   const dom = new JSDOM('<div id="root" data-controller-rows></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const original = new Map();
@@ -183,7 +185,9 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
   try {
     const { createRoot } = await import('react-dom/client');
     vite = await createServer({ define: {
+      __ROOK_DORIAN_ENABLED__: "false",
       __VILLAGER_MODEL_URL__: JSON.stringify("/models/characters/villagers/villager-female/villager-female.garage.glb"),
+      __FITTED_HAIR_IDS__: JSON.stringify(['Village_Braid_01', 'Space_Buns']),
       __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(installed.map(item => item.id)),
       __DRESSING_ROOM_MOBILE_IDS__: JSON.stringify(installed.filter(item => item.mobileUrl).map(item => item.id)),
       __DRESSING_ROOM_REVISION_IDS__: JSON.stringify([revisedImport]),
@@ -309,6 +313,15 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     assert(preview.getState().focusRevision > revision, 'reopening a category restores its close-up');
 
     assert(find('[aria-label="Clear Dresses"]').disabled, 'the default outfit has nothing to reset');
+    await open('trousers', 'outer');
+    const trousers = fitted.filter(item => item.slot === 'pants');
+    assert.equal(trousers.length, 5);
+    for (const item of trousers) {
+      await click(`[data-wardrobe-item="${item.id}"]`);
+      assert.equal(trials.pop().garments.pants, item.id);
+      assertPiece('pants');
+      await back();
+    }
     const found = new Set();
     const paths = new Map();
     for (const item of imports) {
@@ -375,7 +388,20 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     assert.equal(document.activeElement.dataset.category, 'headwear');
     await open('underwear');
     assert.deepEqual([...document.querySelectorAll('[data-wardrobe-item]')].map(button => button.dataset.wardrobeItem),
-      ['underwear-bra', 'underwear-briefs']);
+      ['underwear-bra', 'underwear-briefs', ...mixedLayers.map(item => item.id)]);
+    assert.equal(find('[data-wardrobe-item=vesper-swim-12-top]'), null, 'a missing fit has no tile');
+    await click('[data-wardrobe-item=vesper-swim-11-top]');
+    assert.equal(trials.at(-1).garments.bra, 'vesper-swim-11-top');
+    await click('[data-wardrobe-item=vesper-swim-15-bottom]');
+    assert.deepEqual(trials.at(-1).garments, { pants: 'pants-05', bra: 'vesper-swim-11-top', briefs: 'vesper-swim-15-bottom' });
+    await click('[data-apparel-open-color]');
+    await selectColorChannel('Fabric');
+    await click('[aria-label="Fabric color: White"]');
+    assert.deepEqual(changes.at(-1).appearance.item_colors, { 'vesper-swim-15-bottom:briefs': { color: '#ffffff' } });
+    await back();
+    await click('.dressing-details [data-discard-outfit-preview]');
+    assert.equal(find('[data-wardrobe-item=vesper-swim-15-bottom]').getAttribute('aria-pressed'), 'false');
+    trials.length = changes.length = 0;
     assert.equal(changes.length + trials.length, 0, 'category and camera changes preserve the outfit');
     assert(find('[aria-label="Clear Underwear"]').disabled);
     assert(find('[data-wardrobe-item=underwear-bra] .wardrobe-thumbnail'));
@@ -729,15 +755,69 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     assert(!wearingBra() && find(braToggle).disabled, 'the selected top blocks the bra');
     await act(async () => root.unmount()); root = null;
 
-    const rook = CHARACTERS.find(character => character.id === ROOK_ID);
+    const bonnetChoice = { ...DEFAULT_CHARACTER, garments: { hat: 'hat-02' }, removedClothing: ['hat', 'bonnet-bow'],
+      appearance: { ...DEFAULT_CHARACTER.appearance, hair: 'Village_Braid_01', item_colors: { 'hat-02:hat': { color: '#123456' } } } };
+    const bonnetSaved = structuredClone(bonnetChoice);
     root = createRoot(find('#root'));
-    await act(async () => root.render(h(Harness, { initial: { id: rook.id, outfit: rook.outfits[0].id } })));
+    await act(async () => root.render(h(Harness, { initial: bonnetChoice })));
+    const beforeBonnet = changes.length + trials.length;
+    await open('headwear', undefined, 'Bonnets');
+    assert.equal(find('[data-wardrobe-item="village-bonnet"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(find('[data-wardrobe-item="remove-hat"]'), null, 'Classic has no bonnet-removal card');
+    assert(find('[data-wardrobe-item="remove-bonnet-bow"]'), 'the bonnet bow remains an independent choice');
+    await click('[data-wardrobe-item="village-bonnet"]');
+    assert.match(find('.dressing-details').textContent, /Included with Classic Braid/);
+    assert.equal(find('[data-remove-try-on]'), null, 'the included bonnet has no detail-page removal action');
+    assert(find('[data-apparel-open-color]'), 'the included bonnet can still be dyed');
+    assert.equal(changes.length + trials.length, beforeBonnet, 'inspecting the included bonnet preserves the raw saved choice');
+    await click('[data-apparel-open-color]');
+    await selectColorChannel('Main');
+    await click('[aria-label="Main color: White"]');
+    assert.equal(changes.at(-1).appearance.item_colors['village-bonnet:hat'].color, '#ffffff');
+    assert.deepEqual(changes.at(-1).appearance.item_colors['hat-02:hat'], bonnetChoice.appearance.item_colors['hat-02:hat']);
+    assert.deepEqual(changes.at(-1).garments, bonnetChoice.garments);
+    assert.deepEqual(changes.at(-1).removedClothing, bonnetChoice.removedClothing);
+    for (const [collection, id] of [['Beanies', 'hat-02'], ['Visors', 'hat-01'], ['Medieval hoods', 'hood-02']]) {
+      await open('headwear', undefined, collection);
+      const count = changes.length + trials.length;
+      const card = `[data-wardrobe-item="${id}"]`;
+      assert.equal(find(card).getAttribute('aria-description'), 'Classic Braid includes its bonnet');
+      assert.equal(find(card).getAttribute('aria-pressed'), 'false');
+      await click(card);
+      assert.equal(changes.length + trials.length, count, 'inspecting incompatible headwear cannot replace the bonnet');
+      assert.equal(find('[data-apparel-open-color]'), null, 'an incompatible hat cannot change the included bonnet dye');
+      assert.equal(find('[data-remove-try-on]'), null);
+      assert.equal(find('[data-wardrobe-item="remove-hat"]'), null);
+    }
+    assert.deepEqual(bonnetChoice, bonnetSaved);
+    const bonnetNightgown = characterLook({ ...bonnetChoice, outfit: 'linen-nightgown' });
+    assert.equal(bonnetNightgown.garments.dress, 'linen-nightgown');
+    assert.deepEqual(bonnetNightgown.outfitRemovals, ['shoes'], 'barefoot sleepwear keeps its shoe removal while Classic keeps the bonnet');
+    const normalNightgown = characterLook({ ...bonnetChoice, outfit: 'linen-nightgown', appearance: { hair: 'natural' } });
+    assert.deepEqual(normalNightgown.outfitRemovals, ['hat', 'shoes']);
+    await act(async () => root.render(h(Harness, { key: 'natural-headwear', initial: {
+      ...bonnetChoice, appearance: { ...bonnetChoice.appearance, hair: 'natural' },
+    } })));
+    await open('headwear', undefined, 'Beanies');
+    assert.equal(find('[data-wardrobe-item="hat-02"]').getAttribute('aria-description'), null, 'switching away restores normal headwear controls');
+    assert(find('[data-wardrobe-item="remove-hat"]'), 'the saved headwear removal remains restorable with another hairstyle');
+    const normalTrials = trials.length;
+    await click('[data-wardrobe-item="hat-02"]');
+    assert.equal(trials.length, normalTrials + 1);
+    assert.equal(characterLook(trials.at(-1)).garments.hat, 'hat-02');
+    await act(async () => root.unmount()); root = null;
+
+    const rook = CHARACTERS.find(character => character.id === ROOK_ID);
+    // This fixture exercises the legacy glove-bearing actor with the native pack absent.
+    const legacyOutfit = 'night-run';
+    root = createRoot(find('#root'));
+    await act(async () => root.render(h(Harness, { initial: { id: rook.id, outfit: legacyOutfit } })));
     await open('outfits');
     assert.equal(preview.getState().camera, 'Full body');
-    await click(`[data-wardrobe-item="${rook.outfits[0].id}"]`);
+    await click(`[data-wardrobe-item="${legacyOutfit}"]`);
     await click('[data-camera-choice=Hands]');
     assert.equal(preview.getState().camera, 'Hands');
-    assert.equal(find('[data-inspected]').dataset.wardrobeItem, rook.outfits[0].id, 'outfit gloves resolve to Rook’s equipped outfit');
+    assert.equal(find('[data-inspected]').dataset.wardrobeItem, legacyOutfit, 'outfit gloves resolve to Rook’s equipped outfit');
     await click('[data-dressing-piece=pants]');
     assertPiece('pants');
   } finally {

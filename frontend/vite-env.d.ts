@@ -18,7 +18,9 @@ declare const __CHARACTER_MODEL_FALLBACKS__: Record<string, string>;
 declare const __CHARACTER_BAG_URL__: string | null;
 declare const __ROOK_MODEL_URL__: string | null;
 declare const __ROOK_PORTRAIT_URL__: string | null;
+declare const __ROOK_DORIAN_ENABLED__: boolean;
 
+declare const __ROOK_LAYER_ASSET_PATHS__: readonly string[];
 declare const __DRESSING_ROOM_IMPORTED_IDS__: string[];
 declare const __DRESSING_ROOM_MOBILE_IDS__: string[];
 declare const __DRESSING_ROOM_REVISION_IDS__: string[];

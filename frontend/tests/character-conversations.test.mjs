@@ -55,3 +55,37 @@ test("a story carries distinct ordered thoughts and a conversation book can be r
   assert.deepEqual(decodeBook(JSON.stringify({ version: 1, ...auction.book })), auction.book);
   assert.equal(relationshipFor(emptyBook(), inez.id).rapport, 0);
 });
+
+import { calendar, life, lifeKey } from "../src/game/social/harborLives.ts";
+
+test("returning to a career catches up across missed shifts without rolling back jobs", () => {
+  const now = Date.UTC(2026, 11, 3), day = 86400000;
+  const a = lifeKey("one", "career"), b = lifeKey("two", "career");
+  const shift = (d, key = a) => calendar(key, false, now + d * day);
+  assert.equal(life("sol", shift(0)).role, "Grocery clerk");
+  assert.match(life("sol", shift(1)).news, /robbery/);
+  assert.equal(life("sol", shift(2)).role, "Job hunting");
+  const next = life("sol", shift(3));
+  assert.match(next.role, /dispatcher|Ferry clerk/);
+  assert.equal(life("sol", shift(1)).role, next.role);
+  assert.equal(life("sol", shift(400)).role, next.role);
+  assert.equal(life("sol", shift(400, b)).role, "Grocery clerk");
+  for (const id of ["sol","ren","inez","dev"]) {
+    const time = shift(401);
+    const stranger = life(id, time);
+    const partner = life(id, time, "dating");
+    assert.equal(partner.news, stranger.news);
+    assert.ok(partner.reply.startsWith(stranger.reply) && partner.reply !== stranger.reply);
+    assert.notEqual(life(id, time, "ex").reply, partner.reply);
+  }
+});
+
+test("Inez waits for the actual delivery and remembers the first completion date", () => {
+  const key = lifeKey("owner", "delivery");
+  const day = 86400000, now = Date.UTC(2026, 11, 1);
+  calendar(key, false, now);
+  assert.match(life("inez", calendar(key, false, now + 90 * day)).news, /waiting/);
+  assert.match(life("inez", calendar(key, true, now + 90 * day)).reply, /delivery you made/);
+  assert.match(life("inez", calendar(key, true, now + 91 * day)).news, /lights/);
+  assert.match(life("inez", calendar(key, false, now + 92 * day)).news, /apprentice/);
+});

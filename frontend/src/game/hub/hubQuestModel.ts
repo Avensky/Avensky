@@ -1,3 +1,4 @@
+import inezLines from "../../../../packages/dialogue-catalog/inez-speech.v1.json" with { type: "json" };
 /** Server-owned first-delivery state. This module only validates and presents it. */
 export const INEZ_ANCHOR = "quest-inez";
 export const SHIPMENT_ANCHOR = "quest-inez-shipment";
@@ -10,6 +11,7 @@ export type HubQuestView = {
   stage: "available" | "collect" | "deliver" | "complete";
   cash: number; // Persisted/network compatibility key; displayed as AvenBits (AVB).
   reward: number;
+  pallet_kg?: number | null;
   world_id: number;
   revision: string;
   server_now: number;
@@ -28,6 +30,7 @@ export function decodeHubQuest(value: unknown, world: number | null | undefined,
       typeof value.career_id !== "string" || !value.career_id || typeof value.revision !== "string" || !value.revision ||
       !["available", "collect", "deliver", "complete"].includes(String(value.stage)) ||
       !natural(value.cash) || !natural(value.reward) || !Number.isFinite(value.server_now) || !natural(value.sequence) ||
+      (value.pallet_kg != null && !natural(value.pallet_kg)) ||
       (value.route_changed !== undefined && typeof value.route_changed !== "boolean") ||
       !record(value.npc) || !record(value.shipment)) return null;
   const { npc, shipment } = value;
@@ -46,7 +49,7 @@ export function questObjective(view: HubQuestView): string {
   switch (view.stage) {
     case "available": return "Meet Inez at the parts shop.";
     case "collect": return view.route_changed ? "Route changed. Collect a replacement crate at the marked quay." : view.shipment.available ? "Collect the parts crate at the quay." : "Shipment taken. Wait for the next crate.";
-    case "deliver": return "Bring the parts crate back to Inez.";
+    case "deliver": return view.pallet_kg ? `Sierra · ${view.pallet_kg} kg · Return to Inez.` : "Bring the parts crate back to Inez.";
     case "complete": return "Delivery complete. Your first honest payday.";
   }
 }
@@ -70,13 +73,13 @@ export function questAction(view: HubQuestView, anchor: string, meetUriFirst = f
   return { label: "Finish talking", action: "quest_cancel" };
 }
 
-export function questDialogue(view: HubQuestView): string {
-  switch (view.stage) {
-    case "available": return "A customer's car is waiting on a part. Bring the marked crate from the quay to my counter? Five hundred AvenBits for the delivery.";
-    case "collect": return view.shipment.available ? "The marked crate is at the quay. I'll keep the kettle warm." : "Another driver got that shipment. There's another on its way. Take your time.";
-    case "deliver": return "There it is. Set those parts down and we'll get that car moving again.";
-    case "complete": return "You kept your word. That counts for a lot around here. Thanks for the help.";
-  }
+export function inezLineId(view: HubQuestView, meetUri = false): keyof typeof inezLines {
+  if (meetUri) return "uri";
+  return view.stage === "collect" && !view.shipment.available ? "waiting" : view.stage;
+}
+
+export function questDialogue(view: HubQuestView, meetUri = false) {
+  return inezLines[inezLineId(view, meetUri)].en;
 }
 
 /** A delayed result must not roll back the shared state that arrived after it. */

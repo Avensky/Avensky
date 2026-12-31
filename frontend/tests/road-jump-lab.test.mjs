@@ -128,6 +128,8 @@ test("lab pieces support pointer and controller edits in the installed editor", 
     const { WorldBuilderPanel } = await load(
       "worldBuilder/panels/WorldBuilderPanel.tsx",
     );
+    const { useWorldProjectStore: projects } = await load("worldBuilder/state/worldProjectStore.ts");
+    projects.setState({ view: "editor" });
     builder.getState().load(map, "Road & Jump Lab");
     ui.setState({
       screen: "world_builder",
@@ -140,9 +142,11 @@ test("lab pieces support pointer and controller edits in the installed editor", 
     );
     const by = (label) => document.querySelector(`[aria-label="${label}"]`),
       button = (text) =>
-        [...document.querySelectorAll("button")].find(
-          (b) => b.textContent === text,
+        [...document.querySelectorAll('button,[role="button"],[role="tab"]')].find(
+          (b) => (b.getAttribute("aria-label") ?? b.textContent.trim()) === text,
         );
+    await act(async () => button("Test").click());
+    await act(async () => button("Detailed Tools").click());
     await act(async () => button("scene").click());
     const launch = [...document.querySelectorAll(".le-scene-list button")].find(
       (b) => b.textContent.includes("launch-ramp"),
@@ -155,7 +159,8 @@ test("lab pieces support pointer and controller edits in the installed editor", 
         .position[0],
       0.5,
     );
-    await act(async () => by("Undo layout edit").click());
+    await act(async () => by("Undo").click());
+    assert.equal(layout.getState().doc.objects.find(o => o.id === "launch-ramp").position[0], 0);
     await act(async () => {
       by("Increase Position X").focus();
       routeMenuAction("activate");
@@ -165,11 +170,11 @@ test("lab pieces support pointer and controller edits in the installed editor", 
         .position[0],
       0.5,
     );
-    await act(async () => button("TOOLS").click());
-    await act(async () => button("Save").click());
+    await act(async () => by("Save").click());
     const saved = JSON.parse(
       localStorage.getItem("avenlab-layout-v1:road_jump_lab"),
     );
+    assert.equal(saved.objects.find(o => o.id === "launch-ramp").position[0], 0.5);
     assert.equal(saved.ground, false);
     assert.equal(saved.repeat, false);
   } finally {

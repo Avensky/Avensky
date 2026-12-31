@@ -29,6 +29,9 @@ pub const NOS_OUTPUT_BONUS: f32 = 0.35;
 #[derive(Clone, Copy, Debug)]
 pub struct ResourceConfig {
     pub model: DrivetrainConfig,
+    pub reduction: f32,
+    pub shift_seconds: f32,
+    pub utility: bool,
     pub nos_seconds: f32,
     pub impact_damage_multiplier: f32,
 }
@@ -53,6 +56,7 @@ pub const ROAD_RESOURCES: ResourceConfig = ResourceConfig {
         heat_rate_multiplier: 1.35,
         ..DrivetrainConfig::ROAD_CAR
     },
+    reduction: 1., shift_seconds: 0.24, utility: false,
     nos_seconds: 10.0,
     impact_damage_multiplier: 1.0,
 };
@@ -96,9 +100,39 @@ pub const TANK_RESOURCES: ResourceConfig = ResourceConfig {
         max_heat_rise_c_s: 0.3,
         ..ROAD_RESOURCES.model
     },
+    reduction: 1., shift_seconds: 0.24, utility: false,
     nos_seconds: 21.0,
     impact_damage_multiplier: 0.3,
 };
+
+/// A sail or human supplies propulsion. Zero capacity also excludes these hulls
+/// from fuel-starvation recovery and the engine telemetry contract.
+pub const UNPOWERED_RESOURCES: ResourceConfig = ResourceConfig {
+    model: DrivetrainConfig {
+        fuel_capacity_liters: 0.0, idle_liters_per_hour: 0.0, idle_rpm: 0.0,
+        ..ROAD_RESOURCES.model
+    },
+    nos_seconds: 0.0, ..ROAD_RESOURCES
+};
+
+/// Gameplay fuel and cooling budgets for sustained Harbor runs. The tank's
+/// accelerated consumption would exhaust the larger vessel during launch.
+pub const fn vessel_resources(capacity_liters: f32, idle_liters_per_hour: f32) -> ResourceConfig {
+    // Normalize the hull's thermal loads to the studio's stock cooling scale.
+    // This keeps seawater cooling upgrades within the shared tuning range.
+    let thermal_scale = TANK_RESOURCES.model.cooling_multiplier / (capacity_liters * 0.13);
+    ResourceConfig {
+        model: DrivetrainConfig {
+            fuel_capacity_liters: capacity_liters,
+            idle_liters_per_hour,
+            fuel_rate_multiplier: 1.0,
+            thermal_capacity_kj_per_c: capacity_liters * 10.0 * thermal_scale,
+            heat_rate_multiplier: TANK_RESOURCES.model.heat_rate_multiplier * thermal_scale,
+            ..TANK_RESOURCES.model
+        },
+        ..TANK_RESOURCES
+    }
+}
 
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct HudCalibration {
@@ -117,18 +151,19 @@ pub struct HudCalibration {
 }
 impl ResourceConfig {
     pub fn hud(self) -> HudCalibration {
+        let has_motor = self.fuel_capacity_liters > 0.0;
         HudCalibration {
-            forward_gears:self.gear_ratios.len() as u8,
-            cockpit_controls: true,
+            forward_gears:if has_motor { self.gear_ratios.len() as u8 } else { 0 },
+            cockpit_controls: has_motor,
             cockpit_version: 8,
-            cluster_fields: (1 << 2) | (1 << 3) | (1 << 9) | (1 << 10),
-            telemetry_mask: RPM
+            cluster_fields: (1 << 2) | (1 << 3) | (1 << 9) | (1 << 10) | (1 << 13),
+            telemetry_mask: if !has_motor { CONDITION } else { RPM
                 | GEAR
                 | FUEL
                 | TEMPERATURE
                 | CONDITION
                 | ULTIMATE
-                | if self.nos_seconds > 0.0 { BOOST } else { 0 },
+                | if self.nos_seconds > 0.0 { BOOST } else { 0 } },
             max_rpm: self.max_rpm,
             redline_rpm: self.redline_rpm,
             fuel_capacity_liters: self.fuel_capacity_liters,
@@ -142,6 +177,12 @@ impl ResourceConfig {
 /// Game reserves and status effects wrapped around the shared drivetrain.
 #[derive(Clone, Debug)]
 pub struct Powertrain {
+    pub(crate) roadside: crate::roadside::Roadside,
+    pub grade: f32,
+    pub hill_hold_s: f32,
+    pub axle_slip: f32,
+    manual_shift_s: f32,
+    lift_s: f32,
     model: Drivetrain,
     pub boost_requested: bool,
     pub blink_stress_s: f32,
@@ -166,8 +207,12 @@ impl DerefMut for Powertrain {
 
 impl Powertrain {
     pub fn new(config: ResourceConfig) -> Self {
+        let mut model = Drivetrain::new(config.model);
+        if config.fuel_capacity_liters == 0.0 { model.stop_engine(); }
         Self {
-            model: Drivetrain::new(config.model),
+            roadside: Default::default(),
+            grade: 0., hill_hold_s: 0., axle_slip: 0., manual_shift_s: 0., lift_s: 0.,
+            model,
             boost_requested: false,
             blink_stress_s: 0.0,
             ultimate_fraction: 0.0,
@@ -177,13 +222,86 @@ impl Powertrain {
     }
 
     pub fn advance(&mut self, config: ResourceConfig, demand: Demand, dt: f32) {
+        self.advance_drive(config, demand, dt, false);
+    }
+
+    /// Test the requested ratio against both current axle speed and the
+    /// road speed it would couple to once the tires regain traction.
+    pub fn allows_road_gear(&self, config: ResourceConfig, radius: f32, speed: f32, gear: u8) -> bool {
+        if !(1..=6).contains(&gear) || !speed.is_finite() || !self.axle_slip.is_finite() {
+            return false;
+        }
+        let axle = (speed + self.axle_slip).abs().max(speed.abs());
+        let wheel_rpm = axle / radius.max(0.05) * 60.0 / std::f32::consts::TAU;
+        let ratio = config.gear_ratios[gear as usize - 1] * config.final_drive * config.reduction;
+        wheel_rpm * ratio <= config.redline_rpm
+    }
+
+    // The automatic's unloaded shift target falls to 34% of redline.
+    // Keep the engaged ratio on lift, including the short intervals between
+    // samples of a progressively released trigger. Leave downshifts near idle
+    // and protection at high axle or road speed to the shared drivetrain.
+    fn hold_on_lift(&mut self, config: ResourceConfig, demand: Demand, dt: f32, road: bool) -> bool {
+        let gear = self.model.gear;
+        let speed = demand.longitudinal_speed;
+        if !road || self.model.manual_gear.is_some() || !(1..=5).contains(&gear)
+            || !self.model.running || !self.model.engine_requested || self.model.fuel_liters <= 0.
+            || self.model.condition <= 0.05 || speed <= 1. || !speed.is_finite()
+            || !demand.throttle.is_finite() || !self.axle_slip.is_finite()
+        {
+            self.lift_s = 0.;
+            return false;
+        }
+        let pedal = demand.throttle.max(0.);
+        self.lift_s = if pedal <= 0.05 || pedal < self.model.drive_throttle - 0.01 {
+            0.18
+        } else if pedal > self.model.drive_throttle + 0.01 {
+            0.
+        } else {
+            (self.lift_s - dt).max(0.)
+        };
+        if self.lift_s <= 0. { return false; }
+
+        let axle = (speed + self.axle_slip).abs();
+        let rpm_per_mps = 60. * config.gear_ratios[gear as usize - 1] * config.final_drive
+            * config.reduction / (demand.wheel_radius.max(0.05) * std::f32::consts::TAU);
+        axle * rpm_per_mps > 0.34 * config.redline_rpm
+            && axle.max(speed) * rpm_per_mps < 0.95 * config.redline_rpm
+    }
+
+    pub fn advance_drive(&mut self, config: ResourceConfig, demand: Demand, dt: f32, road: bool) {
+        self.advance_with_shift_policy(config, demand, dt, road, false);
+    }
+
+    pub(crate) fn advance_with_shift_policy(
+        &mut self, config: ResourceConfig, mut demand: Demand, dt: f32, road: bool, coast_hold: bool,
+    ) {
         if !dt.is_finite() || dt <= 0.0 || dt > 0.1 {
             return;
+        }
+        // The shared drivetrain already handles automatic shift cuts. For
+        // held manual ratios, ease the driver's gas back in once per actual
+        // engagement. Leave braking, neutral revs and reverse independent.
+        if road && self.model.running && self.model.engine_requested &&
+            let Some(gear @ 1..=6) = self.model.manual_gear
+        {
+            let duration = config.shift_seconds.clamp(0.08, 0.4);
+            if self.model.gear != gear { self.manual_shift_s = duration; }
+            if self.manual_shift_s > 0.0 {
+                let t = (1.0 - self.manual_shift_s / duration).clamp(0.0, 1.0);
+                // The drivetrain converts forward demand into braking on a rollback.
+                if demand.throttle > 0.0 && demand.longitudinal_speed >= -0.6 {
+                    demand.throttle *= t * t * (3.0 - 2.0 * t);
+                }
+                self.manual_shift_s = (self.manual_shift_s - dt).max(0.0);
+            }
+        } else {
+            self.manual_shift_s = 0.0;
         }
         let stressed = self.blink_stress_s > 0.0;
         self.blink_stress_s = (self.blink_stress_s - dt).max(0.0);
         let modifiers = DriveModifiers {
-            auxiliary_fraction: if self.boost_requested && self.nos_remaining_s > 0.0 {
+            auxiliary_fraction: if config.nos_seconds > 0.0 && self.boost_requested && self.nos_remaining_s > 0.0 {
                 (self.nos_remaining_s / dt).clamp(0.0, 1.0)
             } else {
                 0.0
@@ -193,7 +311,21 @@ impl Powertrain {
             fuel_load_scale: if stressed { crate::mechanic::FUEL_MULTIPLIER } else { 1.0 },
             heating_load_scale: if stressed { crate::mechanic::HEAT_MULTIPLIER } else { 1.0 },
         };
-        let applied = self.model.advance(config.model, demand, modifiers, dt);
+        let input = road.then_some(avenlab_physics::drivetrain::RoadDrive {
+            axle_speed: demand.longitudinal_speed + self.axle_slip,
+            // Bound launch load so first gear does not stay pinned on a ramp.
+            // Restore full grade sensitivity as the car reaches road speed.
+            grade: self.grade.min(0.10 + (demand.longitudinal_speed - 15.).clamp(0., 10.) * 0.02),
+            reduction: config.reduction,
+            shift_seconds: config.shift_seconds,
+        });
+        // Hold the ratio for this step only. A timed gear request would delay
+        // kickdown when the driver gets back on the gas. Keep real pedal load,
+        // torque, fuel and RPM in the same authoritative drivetrain step.
+        let hold = self.hold_on_lift(config, demand, dt, road && coast_hold);
+        if hold { self.model.manual_gear = Some(self.model.gear); }
+        let applied = self.model.advance_with_road(config.model, demand, modifiers, dt, input);
+        if hold { self.model.manual_gear = None; }
         self.nos_remaining_s = (self.nos_remaining_s - applied * dt).max(0.0);
         self.boost_active = applied > 0.0 && self.model.running;
     }
@@ -227,6 +359,7 @@ impl Powertrain {
         }
     }
     pub fn resource_mask(&self, config: ResourceConfig) -> u16 {
+        if config.fuel_capacity_liters == 0.0 { return 0; }
         (if self.model.starting() {
             STARTING
         } else {
@@ -249,6 +382,15 @@ impl Powertrain {
             .then(|| (self.nos_remaining_s / config.nos_seconds).clamp(0.0, 1.0))
     }
     pub fn reconfigure(&mut self, previous: ResourceConfig, next: ResourceConfig) {
+        if previous.fuel_capacity_liters == 0.0 || next.fuel_capacity_liters == 0.0 {
+            *self = Self::new(next);
+            return;
+        }
+        self.grade = 0.;
+        self.hill_hold_s = 0.;
+        self.axle_slip = 0.;
+        self.manual_shift_s = 0.;
+        self.lift_s = 0.;
         self.fuel_liters = (self.fuel_liters / previous.fuel_capacity_liters).clamp(0.0, 1.0)
             * next.fuel_capacity_liters;
         self.nos_remaining_s = self.boost_fraction(previous).unwrap_or(0.0) * next.nos_seconds;
@@ -262,6 +404,7 @@ impl Powertrain {
         self.fuel_liters = config.fuel_capacity_liters;
         self.nos_remaining_s = config.nos_seconds;
         self.condition = 1.0;
+        self.roadside = Default::default();
         self.ultimate_fraction = 1.0;
         self.temperature_c = config.initial_temp_c;
         self.thermal_recovery = false;
@@ -330,6 +473,141 @@ mod tests {
         assert!(p.gear>1,"high road speed resumes automatic upshifts");
     }
     use super::*;
+
+    #[test]
+    fn manual_downshift_checks_axle_speed_road_speed_and_tuned_reduction() {
+        let mut config = ROAD_RESOURCES;
+        let mut p = Powertrain::new(config);
+        let radius = 0.32;
+        let limit = config.redline_rpm * radius * std::f32::consts::TAU /
+            (60.0 * config.gear_ratios[0] * config.final_drive);
+        assert!(p.allows_road_gear(config, radius, 0.95 * limit, 1));
+        assert!(!p.allows_road_gear(config, radius, 1.05 * limit, 1));
+        assert!(p.allows_road_gear(config, radius, 1.05 * limit, 2));
+        p.axle_slip = -0.2 * limit;
+        assert!(!p.allows_road_gear(config, radius, 1.05 * limit, 1));
+        p.axle_slip = 0.2 * limit;
+        assert!(!p.allows_road_gear(config, radius, 0.95 * limit, 1));
+        p.axle_slip = 0.0;
+        config.reduction = 2.0;
+        assert!(!p.allows_road_gear(config, radius, 0.75 * limit, 1));
+        assert!(!p.allows_road_gear(config, radius, f32::NAN, 1));
+    }
+
+    #[test]
+    fn regional_brz_automatic_lift_preserves_second_third_and_fourth_at_45_mph() {
+        let c = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
+        let tick = |p: &mut Powertrain, throttle: f32, dt: f32| {
+            p.advance_with_shift_policy(c.resources, demand(throttle, 20.), dt, true, true);
+        };
+        for hz in [60, 120] {
+            let dt = 1. / hz as f32;
+            for (pedal, gear) in [(1., 2), (0.4, 3), (0.2, 4)] {
+                let mut loaded = Powertrain::new(c.resources);
+                for _ in 0..hz { tick(&mut loaded, pedal, dt); }
+                assert_eq!(loaded.gear, gear);
+                if gear == 2 {
+                    let mut cruise = loaded.clone();
+                    for _ in 0..hz { tick(&mut cruise, 0.2, dt); }
+                    assert_eq!(cruise.gear, 4, "a steady lighter pedal resumes normal shifts");
+                }
+                for gradual in [false, true] {
+                    let mut p = loaded.clone();
+                    if gradual {
+                        for fraction in [0.5, 0.25, 0.10] {
+                            for _ in 0..hz / 15 {
+                                tick(&mut p, pedal * fraction, dt);
+                                assert_eq!(p.gear, gear);
+                            }
+                        }
+                    }
+                    let fuel = p.fuel_liters;
+                    for _ in 0..2 * hz {
+                        tick(&mut p, 0., dt);
+                        assert_eq!(p.gear, gear);
+                        assert_eq!(p.manual_gear, None);
+                        assert_eq!(p.drive_throttle, 0.);
+                        assert_eq!(p.direction_brake, 0.);
+                    }
+                    assert_eq!(fuel, p.fuel_liters);
+                    assert!((p.rpm - loaded.rpm).abs() < 5.);
+                    if gear == 4 {
+                        tick(&mut p, 1., dt);
+                        assert!(p.gear < gear, "kickdown must be available immediately");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn regional_brz_lift_keeps_braking_downshifts_and_overrev_protection() {
+        let c = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
+        let tick = |p: &mut Powertrain, pedal: f32, speed: f32| {
+            p.advance_with_shift_policy(c.resources, demand(pedal, speed), 1. / 120., true, true);
+        };
+        let mut p = Powertrain::new(c.resources);
+        p.gear = 2;
+        tick(&mut p, -0.8, 20.);
+        assert_eq!(p.gear, 2);
+        assert_eq!(p.direction_brake, 0.8);
+        assert_eq!(p.drive_throttle, 0.);
+        tick(&mut p, 0., 3.);
+        assert_eq!(p.gear, 1);
+        for slip in [0., 12.] {
+            let mut fast = Powertrain::new(c.resources);
+            fast.gear = 2;
+            fast.axle_slip = slip;
+            tick(&mut fast, 0., 32. - slip);
+            assert!(fast.gear > 2);
+            assert_eq!(fast.manual_gear, None);
+        }
+        p.manual_gear = Some(3);
+        tick(&mut p, 0., 20.);
+        assert_eq!(p.gear, 3);
+        assert_eq!(p.manual_gear, Some(3));
+        p.manual_gear = None;
+        p.engine_requested = false;
+        tick(&mut p, 0., 20.);
+        assert_eq!(p.gear, 0);
+    }
+
+    #[test]
+    fn manual_clutch_lifts_then_eases_into_the_held_ratio_without_replaying() {
+        for duration in [0.132, 0.24, 0.31] {
+            let config = ResourceConfig { shift_seconds: duration, ..ROAD_RESOURCES };
+            let mut p = Powertrain::new(config);
+            let dt = duration / 40.0;
+            p.gear = 2;
+            p.manual_gear = Some(3);
+            let mut previous = 0.0;
+            for i in 0..200 {
+                p.advance_drive(config, demand(0.8, 8.0), dt, true);
+                assert_eq!(p.gear, 3);
+                assert!(p.drive_throttle >= previous);
+                if i == 0 { assert_eq!(p.drive_throttle, 0.0); }
+                if i == 20 { assert!((p.drive_throttle - 0.4).abs() < 0.001); }
+                if i >= 41 { assert_eq!(p.drive_throttle, 0.8); }
+                previous = p.drive_throttle;
+            }
+            p.manual_gear = Some(2);
+            p.advance_drive(config, demand(-0.75, 8.0), dt, true);
+            assert_eq!(p.direction_brake, 0.75, "braking stays immediate");
+            p.advance_drive(config, demand(0.8, -1.0), dt, true);
+            assert_eq!(p.direction_brake, 0.8, "rollback braking stays immediate");
+            p.manual_gear = Some(0);
+            p.advance_drive(config, demand(1.0, 8.0), dt, true);
+            assert_eq!(p.drive_throttle, 0.0);
+            assert_eq!(p.manual_shift_s, 0.0);
+            p.manual_gear = Some(1);
+            p.advance_drive(config, demand(0.8, 0.0), dt, true);
+            assert_eq!(p.drive_throttle, 0.0);
+            p.manual_gear = None;
+            p.advance_drive(config, demand(0.8, 0.0), dt, true);
+            assert_eq!(p.manual_shift_s, 0.0);
+            assert_eq!(p.drive_throttle, 0.8);
+        }
+    }
 
     #[test]
     fn assisted_manual_neutral_rev_and_reverse_use_selected_gear() {

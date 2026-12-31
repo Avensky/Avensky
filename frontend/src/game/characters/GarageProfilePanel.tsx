@@ -6,7 +6,8 @@ import type { RosterAccountSession } from "../../net/stagingAccount";
 import { MenuLoadingStatus } from "../../components/menus/MenuLoadingStatus";
 import { requestSocial } from "../../net/socialClient";
 import { playerDisplayName, useSocialStore } from "../../store/social/socialStore";
-import { AccountActionForm, AccountEditForm, AccountFeedback, AccountSecurity, AccountSubmit, maskAccountEmail, useAccountSettings } from "./AccountSettings";
+import { AccountActionForm, AccountEditForm, AccountFeedback, AccountSecurity, AccountSubmit } from "./AccountSettings";
+import { maskAccountEmail, useAccountSettings } from "./useAccountSettings";
 import "./garageProfilePanel.css";
 
 type Setting = "name" | "email" | "security" | "invite" | "delete";

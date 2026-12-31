@@ -44,7 +44,8 @@ function frames(fit: EyeFit, female: boolean, style: Glasses) {
     for (let i = 0; i < position.count; i++) position.setZ(i, lensDepth(position.getX(i)) - .0003);
     lens.computeVertexNormals();
     lenses.push(lens);
-    curves.push({ points: [rim[0], ...depth.temples.map(([x, height, z]) => new Vector3(side * x, y + height, z))] });
+    const zOffset = fit.z - VILLAGER_EYES[female ? "female" : "male"].z;
+    curves.push({ points: [rim[0], ...depth.temples.map(([x, height, z]) => new Vector3(side * x, y + height, z + zOffset))] });
   }
   const bridge = fit.x - .018;
   curves.push({ points: [new Vector3(-bridge, y + .006, lensDepth(bridge)), new Vector3(0, y + .011, nose),
@@ -88,8 +89,7 @@ function tearline(fit: EyeFit) {
   return tears;
 }
 
-export function prepareVillagerFaceAccessories(root: Object3D, female: boolean, wetEyes: boolean) {
-  const fit = VILLAGER_EYES[female ? "female" : "male"];
+export function prepareVillagerFaceAccessories(root: Object3D, female: boolean, wetEyes: boolean, fit: EyeFit = VILLAGER_EYES[female ? "female" : "male"]) {
   const head = root.getObjectByName("head");
   // Attach an origin in bind coordinates so late changes follow a posed head.
   const faceOrigin = new Group();

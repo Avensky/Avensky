@@ -46,3 +46,6 @@
 .le-transport > button, .le-transport details button { min-height: 36px; }
 .le-transport details { margin-top: .7rem; }
 .le-transport details[open] > * + * { display: block; margin-top: .5rem; }
+.le-transport .le-pace-key::before { content: ""; display: inline-block; width: 1.3em; height: 4px; margin: 0 .5em .18em 0; background: #ff715f; border-radius: 2px; }
+.le-transport .le-pace-speed { display: block; min-height: 1.5em; font-variant-numeric: tabular-nums; }
+.le-transport > output { display: block; padding-block: .5em; font-variant-numeric: tabular-nums; }

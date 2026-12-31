@@ -1,6 +1,7 @@
-import { StrictMode, useState } from "react";
+import { StrictMode, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useFrame } from "@react-three/fiber";
+import type { Group } from "three";
 import { OrbitControls } from "@react-three/drei";
 import { HubAvatar, type HubGesture } from "../src/game/hub/HubAvatars";
 import { HubNpc } from "../src/game/hub/HubNpc";
@@ -25,6 +26,21 @@ const inez: DriverAppearance = { body: "female", skin: "#b77e5f", hair: "#282222
 const actor: HubActor = { id, feet: [-2.6, 0, 0], yaw: 0, speed: 0, grounded: true };
 useNetworkStore.setState({ playerId: id });
 useHubStore.setState({ actors: { [id]: actor }, characters: { [id]: looks.Vesper } });
+
+/** Move the actor's confirmed fixture frame so production locomotion can
+ * measure displayed travel, then recenter this inspection stage for framing.
+ */
+function MovingHero({ gesture }: { gesture?: HubGesture }) {
+  const stage = useRef<Group>(null);
+  useFrame((_, delta) => {
+    const current = useHubStore.getState().actors[id], dt = Math.min(delta, .1);
+    const feet: [number, number, number] = [current.feet[0] + Math.sin(current.yaw) * current.speed * dt,
+      current.feet[1], current.feet[2] + Math.cos(current.yaw) * current.speed * dt];
+    useHubStore.setState({ actors: { [id]: { ...current, feet } } });
+    stage.current?.position.set(actor.feet[0] - feet[0], 0, -feet[2]);
+  }, -3);
+  return <group ref={stage}><HubAvatar id={id} gesture={gesture} /></group>;
+}
 
 export function Preview() {
   const [choice, setChoice] = useState("Vesper");
@@ -65,7 +81,7 @@ export function Preview() {
         <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><planeGeometry args={[25, 25]} /><meshStandardMaterial color="#435452" roughness={1} /></mesh>
         <gridHelper args={[20, 40, "#a8b9ab", "#677c75"]} position={[0, .003, 0]} />
         {visible && <>
-          <HubAvatar id={id} gesture={!reduced && gesture?.kind === "toss" ? { kind: "catch", startedAt: gesture.startedAt } : undefined} />
+          <MovingHero gesture={!reduced && gesture?.kind === "toss" ? { kind: "catch", startedAt: gesture.startedAt } : undefined} />
           <HubNpc id="uri" name="Uri" role="Avensky Tech" position={[0, 0, 0]} yaw={0} appearance={uri} gesture={reduced ? undefined : gesture} />
           <HubNpc id="inez" name="Inez" role="Parts & repairs" position={[2.6, 0, 0]} yaw={0} appearance={inez} />
         </>}

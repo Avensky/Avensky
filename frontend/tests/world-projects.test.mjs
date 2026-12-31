@@ -4,8 +4,9 @@ import { JSDOM } from "jsdom";
 import { createServer } from "vite";
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
-import { addPiece, emptyLayout, layoutJSON } from "../src/worldBuilder/document/layoutDocument.ts";
-import { parseMapDocument } from "../src/worldBuilder/document/mapDocument.ts";
+import { createProjectIndexedDB } from "./helpers/projectIndexedDB.mjs";
+import { addPiece, emptyLayout, layoutJSON, parseLayoutText } from "../src/worldBuilder/document/layoutDocument.ts";
+import { parseMapDocument, parseMapText } from "../src/worldBuilder/document/mapDocument.ts";
 import {
   listStoredWorldProjects, makeWorldProject, readStoredWorldProject,
   removeStoredWorldProject, updateWorldProjectDocument, worldProjectStorageKey,
@@ -72,12 +73,13 @@ test("same-map projects have independent atomic documents and retain source meta
   assert.equal(storage.getItem(worldProjectStorageKey("broken-project")), "{broken", "listing never erases damaged work");
 });
 
-async function withEditor(run) {
+async function withEditor(run, database = createProjectIndexedDB()) {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/", pretendToBeVisual: true });
   const old = new Map();
   for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document,
     navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event,
-    CustomEvent: dom.window.CustomEvent, localStorage: dom.window.localStorage, IS_REACT_ACT_ENVIRONMENT: true })) {
+    CustomEvent: dom.window.CustomEvent, localStorage: dom.window.localStorage,
+    indexedDB: database.factory, IS_REACT_ACT_ENVIRONMENT: true })) {
     old.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   }
@@ -91,7 +93,7 @@ async function withEditor(run) {
     const { useUIStore: ui } = await load("store/menus/uiStore.ts");
     const { useWorldEditorNavigation: navigation } = await load("worldBuilder/state/worldEditorNavigation.ts");
     ui.setState({ screen: "world_builder", overlay: null, isModeLoading: false });
-    await run({ load, builder, layout, projects, actions, ui, navigation, builderStorageKey, layoutStorageKey, dom });
+    await run({ load, builder, layout, projects, actions, ui, navigation, builderStorageKey, layoutStorageKey, dom, database });
   } finally {
     await server.close(); dom.window.close();
     for (const [key, descriptor] of old) {
@@ -112,13 +114,13 @@ test("create, switch, rename and remove preserve independent source/layout histo
     const startingLayout = layout.getState().doc;
     layout.getState().commit(addPiece(startingLayout, "wall", [30, 0, 0]));
     builder.getState().commit({ ...builder.getState().doc, source_revision: "north-revised" });
-    assert.equal(layout.getState().save(), true);
-    builder.getState().save();
+    assert.equal(await layout.getState().save(), true);
+    assert.equal(await builder.getState().save(), true);
     const northHistory = layout.getState().past;
     const second = await actions.createWorldProject({ name: "South Bay", source: base });
     assert.equal(layout.getState().doc.objects.length, 1, "new projects never inherit same-map legacy or active objects");
     layout.getState().commit(addPiece(layout.getState().doc, "wall", [-30, 0, 0]));
-    assert.equal(actions.returnToWorldProjects(), true);
+    assert.equal(await actions.returnToWorldProjects(), true);
     assert.equal(projects.useWorldProjectStore.getState().view, "projects");
     const scene = builder.getState().doc;
     assert.ok(scene, "returning to projects retains the loaded source and editor session");
@@ -128,25 +130,25 @@ test("create, switch, rename and remove preserve independent source/layout histo
     assert.equal(builder.getState().doc.source_revision, "north-revised");
     assert.equal(layout.getState().past, northHistory, "in-session undo history stays with project identity");
     assert.equal(layout.getState().doc.title, "North Bay");
-    layout.getState().initialize(base.map_id, base.authored_layout);
+    await layout.getState().initialize(base.map_id, base.authored_layout);
     assert.equal(layout.getState().doc.objects.length, 2, "source-effect initialization cannot replace the active same-map project");
     layout.getState().undo();
     builder.getState().undo();
     assert.equal(layout.getState().doc, startingLayout);
     assert.equal(builder.getState().doc.source_revision, base.source_revision);
-    actions.renameWorldProject(first.id, "North Cove");
+    await actions.renameWorldProject(first.id, "North Cove");
     assert.equal(layout.getState().doc.title, "North Cove");
     await actions.openWorldProject(second.id);
     assert.equal(layout.getState().doc.objects.length, 2);
     assert.equal(layout.getState().doc.objects.at(-1).position[0], -30);
-    actions.removeWorldProject(first.id);
-    assert.deepEqual(projects.listWorldProjects().map(project => project.id), [second.id]);
+    await actions.removeWorldProject(first.id);
+    assert.deepEqual((await projects.listWorldProjects()).map(project => project.id), [second.id]);
     assert.equal(localStorage.getItem(builderStorageKey(base.map_id)), legacySource);
     assert.equal(localStorage.getItem(layoutStorageKey(base.map_id)), legacyLayout);
-    const saved = projects.readWorldProject(second.id);
+    const saved = await projects.readWorldProject(second.id);
     assert.equal(saved.document.authored_layout.title, "South Bay");
     assert.deepEqual(saved.document.metadata, base.metadata);
-    actions.removeWorldProject(second.id);
+    await actions.removeWorldProject(second.id);
     assert.equal(builder.getState().doc, null);
     assert.equal(layout.getState().doc, null);
     assert.equal(projects.useWorldProjectStore.getState().activeProjectId, null);
@@ -162,22 +164,22 @@ test("legacy migration is a non-destructive, idempotent copy and supports layout
     const sourceBefore = localStorage.getItem(builderStorageKey(base.map_id));
     const layoutBefore = localStorage.getItem(layoutStorageKey(base.map_id));
     const first = await actions.importLegacyWorldProject(base.map_id);
-    actions.renameWorldProject(first.id, "My renamed district");
+    await actions.renameWorldProject(first.id, "My renamed district");
     const again = await actions.importLegacyWorldProject(base.map_id);
     assert.equal(again.id, first.id);
     assert.equal(again.name, "My renamed district");
-    assert.deepEqual(projects.readWorldProject(first.id).document.metadata, base.metadata);
+    assert.deepEqual((await projects.readWorldProject(first.id)).document.metadata, base.metadata);
     assert.equal(localStorage.getItem(builderStorageKey(base.map_id)), sourceBefore);
     assert.equal(localStorage.getItem(layoutStorageKey(base.map_id)), layoutBefore);
     const other = source("harbor_loop");
     actions.configureBuilderMapSources([other]);
     localStorage.setItem(layoutStorageKey(other.map_id), layoutJSON({ ...other.authored_layout, title: "Layout only" }));
     await actions.migrateLegacyWorldProjects();
-    assert.equal(projects.listWorldProjects().length, 2);
-    assert.ok(projects.listWorldProjects().some(project => project.name === "Layout only"));
-    actions.removeWorldProject(first.id);
+    assert.equal((await projects.listWorldProjects()).length, 2);
+    assert.ok((await projects.listWorldProjects()).some(project => project.name === "Layout only"));
+    await actions.removeWorldProject(first.id);
     await actions.migrateLegacyWorldProjects();
-    assert.equal(projects.listWorldProjects().length, 1, "automatic migration cannot resurrect a deleted draft");
+    assert.equal((await projects.listWorldProjects()).length, 1, "automatic migration cannot resurrect a deleted draft");
     assert.equal(localStorage.getItem(builderStorageKey(base.map_id)), sourceBefore);
     assert.equal(localStorage.getItem(layoutStorageKey(base.map_id)), layoutBefore);
     const recovered = await actions.importLegacyWorldProject(base.map_id);
@@ -186,21 +188,18 @@ test("legacy migration is a non-destructive, idempotent copy and supports layout
 });
 
 test("a fresh editor session reopens the persisted project without depending on map draft slots", async () => {
-  let id, entries;
+  let id;
+  const database = createProjectIndexedDB();
   await withEditor(async ({ actions, layout, builder }) => {
     const project = await actions.createWorldProject({ name: "Reloaded harbor", source: source() });
     id = project.id;
     layout.getState().commit(addPiece(layout.getState().doc, "wall", [36, 0, 12]));
     builder.getState().commit({ ...builder.getState().doc, source_revision: "reload-revision" });
-    assert.equal(actions.saveActiveWorldProject(), true);
-    entries = Array.from({ length: localStorage.length }, (_, index) => {
-      const key = localStorage.key(index);
-      return [key, localStorage.getItem(key)];
-    });
-  });
+    assert.equal(await actions.saveActiveWorldProject(), true);
+    assert.equal(localStorage.length, 0, "named projects do not consume legacy map storage");
+  }, database);
   await withEditor(async ({ actions, projects, layout, builder }) => {
-    for (const [key, value] of entries) localStorage.setItem(key, value);
-    assert.equal(projects.listWorldProjects()[0].id, id);
+    assert.equal((await projects.listWorldProjects())[0].id, id);
     await actions.openWorldProject(id);
     assert.equal(layout.getState().doc.objects.at(-1).position[0], 36);
     assert.equal(layout.getState().doc.title, "Reloaded harbor");
@@ -208,29 +207,126 @@ test("a fresh editor session reopens the persisted project without depending on 
     assert.equal(builder.getState().doc.metadata.source_signature, "sha256:original-source");
     assert.equal(layout.getState().saved, layout.getState().doc);
     assert.equal(builder.getState().saved, builder.getState().doc);
-  });
+  }, database);
 });
 
 test("a failed browser save keeps the current project open and does not mark unsaved changes clean", async () => {
-  await withEditor(async ({ actions, projects, layout, dom }) => {
+  await withEditor(async ({ actions, projects, layout, database }) => {
     const project = await actions.createWorldProject({ name: "Quota draft", source: source() });
-    const before = projects.readWorldProject(project.id);
+    const before = await projects.readWorldProject(project.id);
     layout.getState().commit(addPiece(layout.getState().doc, "wall", [45, 0, 0]));
-    const proto = dom.window.Storage.prototype, original = proto.setItem;
-    proto.setItem = () => { throw new DOMException("Storage quota exceeded", "QuotaExceededError"); };
-    try {
-      assert.equal(actions.returnToWorldProjects(), false);
-      assert.equal(projects.useWorldProjectStore.getState().view, "editor");
-      assert.notEqual(layout.getState().saved, layout.getState().doc);
-      await assert.rejects(actions.createWorldProject({ name: "Cannot switch", source: source() }), /quota/i);
-      assert.equal(projects.useWorldProjectStore.getState().activeProjectId, project.id);
-      assert.deepEqual(projects.readWorldProject(project.id), before);
-    } finally { proto.setItem = original; }
+    database.failNextWrite();
+    assert.equal(await actions.returnToWorldProjects(), false);
+    assert.equal(projects.useWorldProjectStore.getState().view, "editor");
+    assert.notEqual(layout.getState().saved, layout.getState().doc);
+    database.failNextWrite();
+    await assert.rejects(actions.createWorldProject({ name: "Cannot switch", source: source() }), /storage|quota/i);
+    assert.equal(projects.useWorldProjectStore.getState().activeProjectId, project.id);
+    assert.deepEqual(await projects.readWorldProject(project.id), before);
+  });
+});
+
+test("individual stores wait for commit, preserve newer edits, and restore through undo", async () => {
+  await withEditor(async ({ actions, projects, builder, layout, database }) => {
+    const project = await actions.createWorldProject({ name: "Pending store saves", source: source() });
+    const savedSource = builder.getState().saved, savedLayout = layout.getState().saved;
+    builder.getState().commit({ ...builder.getState().doc, source_revision: "first-source-edit" });
+    layout.getState().commit(addPiece(layout.getState().doc, "wall", [15, 0, 0]));
+    const sourceToSave = builder.getState().doc, layoutToSave = layout.getState().doc;
+
+    database.holdWrites();
+    const savingLayout = layout.getState().save(), savingSource = builder.getState().save();
+    await database.waitForPendingWrite();
+    assert.equal(layout.getState().saved, savedLayout, "request success alone cannot mark the layout saved");
+    assert.equal(builder.getState().saved, savedSource);
+    builder.getState().commit({ ...builder.getState().doc, source_revision: "newer-source-edit" });
+    layout.getState().commit(addPiece(layout.getState().doc, "wall", [25, 0, 0]));
+    const newerSource = builder.getState().doc, newerLayout = layout.getState().doc;
+    database.releaseWrites();
+    assert.deepEqual(await Promise.all([savingLayout, savingSource]), [true, true]);
+    assert.equal(builder.getState().saved, sourceToSave);
+    assert.equal(layout.getState().saved, layoutToSave);
+    assert.equal(builder.getState().doc, newerSource);
+    assert.equal(layout.getState().doc, newerLayout);
+    assert.match(layout.getState().status, /newer edits.*unsaved/i);
+    const record = await projects.readWorldProject(project.id);
+    assert.equal(record.document.source_revision, "first-source-edit");
+    assert.equal(record.document.authored_layout.objects.length, layoutToSave.objects.length,
+      "overlapping source-only and layout-only saves retain both captured documents");
+
+    database.failNextWrite();
+    assert.equal(await layout.getState().save(), false);
+    assert.equal(layout.getState().saved, layoutToSave);
+    database.failNextWrite();
+    assert.equal(await builder.getState().save(), false);
+    assert.equal(builder.getState().saved, sourceToSave);
+
+    await Promise.all([builder.getState().restore(), layout.getState().restore()]);
+    assert.equal(builder.getState().doc.source_revision, "first-source-edit");
+    assert.equal(layout.getState().doc.objects.length, layoutToSave.objects.length);
+    assert.equal(builder.getState().saved, builder.getState().doc);
+    assert.equal(layout.getState().saved, layout.getState().doc);
+    builder.getState().undo(); layout.getState().undo();
+    assert.equal(builder.getState().doc, newerSource);
+    assert.equal(layout.getState().doc, newerLayout, "restoring keeps the draft available through Undo");
+
+    const other = await projects.persistWorldProject(makeWorldProject({ name: "Other selection", source: source() }));
+    database.holdWrites();
+    const oldLayoutSave = layout.getState().save(), oldSourceSave = builder.getState().save();
+    await database.waitForPendingWrite();
+    projects.activateWorldProject(other.project);
+    builder.getState().load(other.document, "Other project", true);
+    const otherLayout = other.document.authored_layout;
+    layout.setState({ doc: otherLayout, saved: otherLayout, projectId: other.project.id, past: [], future: [] });
+    database.releaseWrites();
+    assert.deepEqual(await Promise.all([oldLayoutSave, oldSourceSave]), [true, true]);
+    assert.equal(builder.getState().doc, other.document);
+    assert.equal(builder.getState().saved, other.document);
+    assert.equal(layout.getState().doc, otherLayout);
+    assert.equal(layout.getState().saved, otherLayout, "completion from the prior project cannot mark the new selection");
+    const oldRecord = await projects.readWorldProject(project.id);
+    assert.equal(oldRecord.document.source_revision, newerSource.source_revision);
+    assert.equal(oldRecord.document.authored_layout.objects.length, newerLayout.objects.length);
+  });
+});
+
+test("late project reads cannot overwrite edits, a reselected project, or a newer layout initialization", async () => {
+  await withEditor(async ({ actions, projects, builder, layout }) => {
+    const base = source();
+    const project = await actions.createWorldProject({ name: "Read race", source: base });
+    let restoringSource = builder.getState().restore(), restoringLayout = layout.getState().restore();
+    builder.getState().commit({ ...builder.getState().doc, source_revision: "edit-after-restore" });
+    layout.getState().commit(addPiece(layout.getState().doc, "wall", [35, 0, 0]));
+    const editedSource = builder.getState().doc, editedLayout = layout.getState().doc;
+    await Promise.all([restoringSource, restoringLayout]);
+    assert.equal(builder.getState().doc, editedSource);
+    assert.equal(layout.getState().doc, editedLayout);
+
+    const sourceHistory = builder.getState().past, layoutHistory = layout.getState().past;
+    restoringSource = builder.getState().restore(); restoringLayout = layout.getState().restore();
+    projects.activateWorldProject(null);
+    projects.activateWorldProject(project);
+    await Promise.all([restoringSource, restoringLayout]);
+    assert.equal(builder.getState().doc, editedSource, "returning to the same ID cannot revive a stale restore");
+    assert.equal(layout.getState().doc, editedLayout);
+    assert.equal(builder.getState().past, sourceHistory);
+    assert.equal(layout.getState().past, layoutHistory);
+
+    layout.setState({ doc: null, projectId: null, saved: null });
+    const initializingProject = layout.getState().initialize(base.map_id, base.authored_layout);
+    projects.activateWorldProject(null);
+    const next = source("harbor_loop");
+    const initializingLegacy = layout.getState().initialize(next.map_id, next.authored_layout);
+    const newerLayout = layout.getState().doc;
+    assert.equal(newerLayout.map_id, next.map_id, "legacy initialization still updates synchronously");
+    await Promise.all([initializingProject, initializingLegacy]);
+    assert.equal(layout.getState().doc, newerLayout);
+    assert.equal(layout.getState().projectId, null);
   });
 });
 
 test("saved-world loading retains server identity and save destination resets when a local project is opened", async () => {
-  await withEditor(async ({ actions, projects, load, ui }) => {
+  await withEditor(async ({ actions, projects, load, ui, layout }) => {
     const base = source();
     const client = await load("net/socialClient.ts"), requests = [];
     let deferApply = false;
@@ -250,7 +346,7 @@ test("saved-world loading retains server identity and save destination resets wh
     assert.equal(requests[0].action, "editor_document_get");
     assert.equal(requests[0].world_id, 42);
     assert.equal(projects.useWorldProjectStore.getState().activeSavedWorldId, 42);
-    assert.equal(projects.listWorldProjects()[0].kind, "saved-world-draft");
+    assert.equal((await projects.listWorldProjects())[0].kind, "saved-world-draft");
     const { EditorTestAction } = await load("game/alpha/EditorTestAction.tsx");
     const root = createRoot(document.getElementById("root"));
     try {
@@ -279,29 +375,61 @@ test("saved-world loading retains server identity and save destination resets wh
       assert.equal(projects.useWorldProjectStore.getState().activeProjectId, next.id);
       assert.equal(ui.getState().overlay, "world_builder", "a completed build cannot close a different project");
       const count = requests.length;
-      await act(async () => actions.removeWorldProject("saved-world-42"));
+      await act(async () => { await actions.removeWorldProject("saved-world-42"); });
       assert.equal(requests.length, count, "removing the local cache does not delete or modify server authority");
+
+      await act(async () => social.setState({ view: { ...social.getState().view, main_world_id: 42 } }));
+      const destination = document.querySelector("select");
+      assert.match(destination.options[1].text, /Owned coast.*shared town/);
+      await act(async () => {
+        destination.value = "42";
+        destination.dispatchEvent(new window.Event("change", { bubbles: true }));
+      });
+      const button = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
+      assert.equal(button("SAVE WORLD & TEST DRIVE").disabled, true, "an independent draft cannot replace the town");
+      const { applyEditorDraft } = await load("game/alpha/applyEditorDraft.ts");
+      await assert.rejects(applyEditorDraft(42), /load the shared town/i);
+      assert.equal(requests.length, count);
+      await act(async () => button("Load shared town").click());
+      assert.equal(requests.at(-1).action, "editor_document_get");
+      assert.equal(requests.at(-1).world_id, 42);
+      assert.equal(projects.useWorldProjectStore.getState().activeSavedWorldId, 42);
+      assert.ok((await projects.listWorldProjects()).some(project => project.id === next.id));
+      assert.equal(button("SAVE WORLD & TEST DRIVE").disabled, false);
+      const readyLayout = layout.getState().doc, sent = requests.length;
+      await act(async () => layout.setState({doc:{...readyLayout,objects:[...readyLayout.objects,
+        {id:"unavailable-mall",model:{asset:"shopping-mall-galleria"}}]}}));
+      assert.equal(button("SAVE WORLD & TEST DRIVE").disabled,true);
+      await assert.rejects(applyEditorDraft(42), /mall.*not ready/i);
+      assert.equal(requests.length,sent,"an unavailable private collider cannot send an apply request");
     } finally { await act(async () => root.unmount()); }
   });
 });
 
 test("late or rejected saved-world responses cannot replace the newly selected local project", async () => {
   await withEditor(async ({ actions, projects, load, layout }) => {
-    const client = await load("net/socialClient.ts"), requests = [];
-    client.setSocialConnection({ readyState: 1, send: body => requests.push(JSON.parse(body)) });
+    const client = await load("net/socialClient.ts"), requests = [], waiters = [];
+    const nextRequest = () => new Promise(resolve => waiters.push(resolve));
+    client.setSocialConnection({ readyState: 1, send: body => {
+      const message = JSON.parse(body); requests.push(message); waiters.shift()?.(message);
+    } });
     await actions.createWorldProject({ name: "Before remote load", source: source() });
+    const firstRequest = nextRequest();
     const pending = actions.loadSavedWorldDraft(42, "coastal_district");
+    await firstRequest;
     const selected = await actions.createWorldProject({ name: "New selection", source: source() });
     client.receiveSocialResult({ request_id: requests[0].request_id, ok: true, data: { document: source() } });
     await pending;
     assert.equal(projects.useWorldProjectStore.getState().activeProjectId, selected.id);
     assert.equal(layout.getState().doc.title, "New selection");
-    assert.ok(projects.listWorldProjects().every(project => project.kind === "local-draft"));
+    assert.ok((await projects.listWorldProjects()).every(project => project.kind === "local-draft"));
+    const secondRequest = nextRequest();
     const rejected = actions.loadSavedWorldDraft(99, "coastal_district");
+    await secondRequest;
     client.receiveSocialResult({ request_id: requests.at(-1).request_id, ok: false, message: "You cannot edit this saved world." });
     await assert.rejects(rejected, /cannot edit/);
     assert.equal(projects.useWorldProjectStore.getState().activeProjectId, selected.id);
-    assert.ok(projects.listWorldProjects().every(project => project.kind === "local-draft"));
+    assert.ok((await projects.listWorldProjects()).every(project => project.kind === "local-draft"));
   });
 });
 
@@ -322,5 +450,42 @@ test("placement joins the active block in the same undo step", async () => {
     assert.equal(layout.getState().past.length, 1);
     layout.getState().undo();
     assert.equal(layout.getState().doc, before, "one undo removes placement and its membership together");
+  });
+});
+
+test("retired Fleet projects preserve hosted identity, old layout-only slots and independent Fleet work", async () => {
+  const classic = "harbor_canal_fleet_classic", fleet = "harbor_canal_fleet";
+  await withEditor(async ({ actions, projects, builder, layout, layoutStorageKey }) => {
+    const base = source(classic);
+    assert.deepEqual(parseMapText(JSON.stringify(base), fleet).authored_layout.objects, base.authored_layout.objects);
+    assert.equal(parseLayoutText(layoutJSON(base.authored_layout), fleet).map_id, fleet);
+    const record = {
+      format: "avensky-world-project", version: 1,
+      project: { id: "saved-world-42", savedWorldId: 42, kind: "saved-world-draft", name: "Private docks",
+        mapId: classic, createdAt: 1, updatedAt: 2 },
+      document: { ...base, metadata: { original_note: classic, vehicle: "brz" } },
+    };
+    localStorage.setItem(worldProjectStorageKey(record.project.id), JSON.stringify(record));
+    const current = await actions.createWorldProject({ name: "Independent Fleet", source: source(fleet) });
+    await actions.openWorldProject(record.project.id);
+    assert.equal(projects.useWorldProjectStore.getState().activeSavedWorldId, 42);
+    assert.equal(builder.getState().doc.map_id, fleet);
+    assert.deepEqual(builder.getState().doc.metadata, record.document.metadata);
+    assert.deepEqual(layout.getState().doc.objects, base.authored_layout.objects);
+    assert.equal(layout.getState().doc.map_id, fleet);
+
+    actions.configureBuilderMapSources([source(fleet)]);
+    const bytes = layoutJSON({ ...base.authored_layout, title: "Original narrow quay" });
+    localStorage.setItem(layoutStorageKey(classic), bytes);
+    const migrated = await actions.importLegacyWorldProject(classic);
+    assert.equal(migrated.mapId, fleet);
+    assert.equal(migrated.legacyMapId, classic);
+    assert.equal((await actions.importLegacyWorldProject(classic)).id, migrated.id);
+    assert.deepEqual((await projects.readWorldProject(migrated.id)).document.authored_layout.objects, base.authored_layout.objects);
+    assert.equal((await projects.readWorldProject(current.id)).project.name, "Independent Fleet");
+    await actions.removeWorldProject(migrated.id);
+    await actions.migrateLegacyWorldProjects();
+    assert.equal(localStorage.getItem(layoutStorageKey(classic)), bytes);
+    assert.equal((await projects.listWorldProjects()).length, 2);
   });
 });

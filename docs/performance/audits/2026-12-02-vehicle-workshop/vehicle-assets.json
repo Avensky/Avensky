@@ -1,0 +1,141 @@
+{
+  "baseline": "1212bc1c1cf588c7563450c7d26ae4777d6f2bcf",
+  "method": "Current catalog paths and verified local GLB byte lengths or tracked Git LFS declared sizes; factory WebP file sizes. Asset sizes do not measure transfer/decode time, GPU cost, or actual device cache state. Paint edits do not write these source files.",
+  "models": [
+    {
+      "model": "brz",
+      "tier": "full",
+      "path": "/models/vehicles/land/sports-cars/brz/model.glb",
+      "bytes": 18193436,
+      "sha256": "3f6b5f2ebd6c5bbf7f1badfcc6d4d04e4b97d229dcbfe578516a1df0ece06f9d",
+      "materializedLocally": true
+    },
+    {
+      "model": "brz",
+      "tier": "medium",
+      "path": "/models/vehicles/land/sports-cars/brz/lod-medium.glb",
+      "bytes": 143452,
+      "sha256": "59064dd2841f39ab6df10953d08617d124617c483f1616c72049f7d0b5671e32",
+      "materializedLocally": true
+    },
+    {
+      "model": "ae86",
+      "tier": "full",
+      "path": "/models/vehicles/land/sports-cars/ae86/model.glb",
+      "bytes": 2622332,
+      "sha256": "0094d8bfd5a4cdf720d633c1857e6c29f5e4e4e9a89316e9404d94d45d90bdf8",
+      "materializedLocally": true
+    },
+    {
+      "model": "ae86",
+      "tier": "medium",
+      "path": "/models/vehicles/land/sports-cars/ae86/lod-medium.glb",
+      "bytes": 193364,
+      "sha256": "16cfb331c8ccf74680bb02055a6d46b3b637fb5bec6d53972a137821f9525024",
+      "materializedLocally": false
+    },
+    {
+      "model": "camaro",
+      "tier": "full",
+      "path": "/models/vehicles/land/sports-cars/camaro/model.glb",
+      "bytes": 898140,
+      "sha256": "0e3b722299dc59bc5dacd4d30402acbb67ecb6cb57ea8a4aa1266a4bcd8ebbd3",
+      "materializedLocally": false
+    },
+    {
+      "model": "camaro",
+      "tier": "medium",
+      "path": "/models/vehicles/land/sports-cars/camaro/lod-medium.glb",
+      "bytes": 48392,
+      "sha256": "41ec3c8edfa687f8463b458ab33d9dede47d69c1b7de522a374db6178b4fcad8",
+      "materializedLocally": false
+    },
+    {
+      "model": "supra",
+      "tier": "full",
+      "path": "/models/vehicles/land/sports-cars/supra/model.glb",
+      "bytes": 9667316,
+      "sha256": "c960da459895ab0ef3ace5d7d37cb6fa5f6e7e4a34c64c9863196e23c5469819",
+      "materializedLocally": false
+    },
+    {
+      "model": "supra",
+      "tier": "medium",
+      "path": "/models/vehicles/land/sports-cars/supra/lod-medium.glb",
+      "bytes": 121868,
+      "sha256": "ba35184d51d0899ae118e30197f4f70d3445db097d7923121bb717e699b30a9b",
+      "materializedLocally": false
+    }
+  ],
+  "factoryPortraits": {
+    "webpCount": 16,
+    "totalWebpBytes": 167914,
+    "files": [
+      {
+        "path": "/images/heroes/ae86.webp",
+        "bytes": 7322
+      },
+      {
+        "path": "/images/heroes/brz.webp",
+        "bytes": 10292
+      },
+      {
+        "path": "/images/heroes/camaro.webp",
+        "bytes": 6208
+      },
+      {
+        "path": "/images/heroes/charger70.webp",
+        "bytes": 8852
+      },
+      {
+        "path": "/images/heroes/cx30.webp",
+        "bytes": 15846
+      },
+      {
+        "path": "/images/heroes/enforcer.webp",
+        "bytes": 11216
+      },
+      {
+        "path": "/images/heroes/fortuner.webp",
+        "bytes": 9408
+      },
+      {
+        "path": "/images/heroes/hawaii-rescue.webp",
+        "bytes": 15516
+      },
+      {
+        "path": "/images/heroes/interceptor.webp",
+        "bytes": 11474
+      },
+      {
+        "path": "/images/heroes/landcruiser.webp",
+        "bytes": 10458
+      },
+      {
+        "path": "/images/heroes/mini.webp",
+        "bytes": 12088
+      },
+      {
+        "path": "/images/heroes/sierra.webp",
+        "bytes": 10446
+      },
+      {
+        "path": "/images/heroes/skyline34.webp",
+        "bytes": 11470
+      },
+      {
+        "path": "/images/heroes/supra.webp",
+        "bytes": 8482
+      },
+      {
+        "path": "/images/heroes/tank.webp",
+        "bytes": 7484
+      },
+      {
+        "path": "/images/heroes/timecar.webp",
+        "bytes": 11352
+      }
+    ]
+  },
+  "sourceGeometryAudit": "vehicle-mesh-work.json"
+}

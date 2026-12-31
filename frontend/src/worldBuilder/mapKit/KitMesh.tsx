@@ -1,3 +1,5 @@
+import {lampId, lampStations} from "../generation/highwayLamps";
+import {stripHighwayEdges} from "../fences/railGeometry";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { useFrame } from "@react-three/fiber";
 import {
@@ -26,10 +28,12 @@ const highwayBorder = new MeshStandardMaterial({
 function Loaded({
   asset,
   url,
+  lampMask,
   tint,
 }: {
   asset: KitAsset;
   url: string;
+  lampMask?: number;
   tint?: MeshBasicMaterial;
 }) {
   const { scene } = useAssetGLTF(url);
@@ -53,9 +57,10 @@ function Loaded({
         }
       }
     });
-    return clone;
-  }, [scene, asset, url, tint]);
-  return <primitive object={model} dispose={null} />;
+    return {clone,owned:stripHighwayEdges("kit-"+asset.id,clone,lampMask)};
+  }, [scene, asset, url, tint, lampMask]);
+  useEffect(()=>()=>model.owned.forEach(g=>g.dispose()),[model]);
+  return <primitive object={model.clone} dispose={null} />;
 }
 
 export function KitMesh({
@@ -65,6 +70,7 @@ export function KitMesh({
   wireframe = false,
   ghost = false,
   forceDetail = false,
+  lampMask,
 }: {
   item: LayoutObject;
   asset: KitAsset;
@@ -72,6 +78,7 @@ export function KitMesh({
   wireframe?: boolean;
   ghost?: boolean;
   forceDetail?: boolean;
+  lampMask?: number;
 }) {
   const group = useRef<Group>(null);
   const [level, setLevel] = useState<number | null>(null);
@@ -138,7 +145,7 @@ export function KitMesh({
         <Suspense fallback={fallback}>
           {file && (
             <group scale={asset.size.map((v) => 1 / v) as V3}>
-              <Loaded asset={asset} url={`/models/roads/${file}`} tint={tint} />
+              <Loaded asset={asset} url={`/models/roads/${file}`} tint={tint} lampMask={lampMask} />
             </group>
           )}
         </Suspense>
@@ -149,12 +156,15 @@ export function KitMesh({
 
 export function KitInstances({
   objects,
+  live, hiddenIds,
   exclude,
   collisionOnly,
   wireframe,
   onSelect,
 }: {
   objects: LayoutObject[];
+  live?: boolean;
+  hiddenIds?: ReadonlySet<string>;
   exclude: string | null;
   collisionOnly: boolean;
   wireframe: boolean;
@@ -184,6 +194,10 @@ export function KitInstances({
             }
           >
             <KitMesh
+              lampMask={live && !wireframe && !collisionOnly
+                ? lampStations(item.piece).reduce((mask, _, i) =>
+                    hiddenIds?.has(lampId(item.id, i)) ? mask | (1 << i) : mask, 0)
+                : undefined}
               item={item}
               asset={asset}
               collisionOnly={collisionOnly}

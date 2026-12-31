@@ -11,7 +11,7 @@ const jawHeight = 1.465;
 const braidGap = .003;
 const rearClothing = new Set<ClothingPiece>(["shirt", "corset", "coat"]);
 const chestClothing = new Set<ClothingPiece>([...rearClothing, "dress", "bra", "collar", "armor", "harness"]);
-type TorsoSurface = { mesh: SkinnedMesh; rear: boolean };
+export type TorsoSurface = { mesh: SkinnedMesh; rear: boolean };
 
 type Strand = { section: number; top: number; bottom: number; rootY: number; rootCount: number; hangX: number; hangCount: number; inner: number[] };
 
@@ -60,7 +60,7 @@ function strandProfiles(meshes: SkinnedMesh[]) {
 
 // Fit once in bind space. Each grid ray is shared by all strands; a strand
 // never needs to raycast or solve a collision while the actor animates.
-function torsoDepth(body: SkinnedMesh, garments: TorsoSurface[], range: readonly [number, number]) {
+export function torsoDepth(body: SkinnedMesh, garments: TorsoSurface[], range: readonly [number, number]) {
   const surfaces = [{ mesh: body, rear: true }, ...garments].flatMap(source => {
     const surface = wardrobeCoverageSurface(source.mesh.geometry, range);
     return surface ? [{ surface, ...source }] : [];
@@ -142,7 +142,7 @@ function torsoDepth(body: SkinnedMesh, garments: TorsoSurface[], range: readonly
           const w = (a ? xx - col : 1 - (xx - col)) * (b ? yy - row : 1 - (yy - row));
           sum += w * hit.depth;
           weight += w;
-          if (skin && !rear && w > 0) for (const [bone, influence] of hit.skin) skin.set(bone, (skin.get(bone) ?? 0) + w * influence);
+          if (skin && w > 0) for (const [bone, influence] of hit.skin) skin.set(bone, (skin.get(bone) ?? 0) + w * influence);
         }
       }
       if (weight < .001) return;
@@ -239,7 +239,7 @@ export function fitMiaPonytail(hair: Object3D, actor: Object3D, body: SkinnedMes
   const spans = [...profiles.values()];
   const depth = torsoDepth(body, surfaces, [Math.min(...spans.map(s => s.bottom)) - .02, Math.max(...spans.map(s => s.top)) + .02]);
   const hanging = new Map(spans.map(strand => [strand.section, hangingBraid(strand, depth)]));
-  const owned: BufferGeometry[] = [];
+  const owned: { mesh: SkinnedMesh; source: BufferGeometry; geometry: BufferGeometry }[] = [];
   for (const mesh of meshes) {
     const original = mesh.geometry;
     const source = original.getAttribute("position");
@@ -248,7 +248,6 @@ export function fitMiaPonytail(hair: Object3D, actor: Object3D, body: SkinnedMes
     const boneIndices = new Map(mesh.skeleton.bones.map((bone, index) => [bone.name, index]));
     const influences = new Map<string, number>();
     const ranked = new Array<number>(4), joints = new Array<number>(4);
-    const spine = boneIndices.get("spine_05");
     // A cloned geometry owns its modified positions/weights and releases them
     // with this actor. Avoid cloning crown-only primitives.
     let geometry: BufferGeometry | undefined;
@@ -276,7 +275,13 @@ export function fitMiaPonytail(hair: Object3D, actor: Object3D, body: SkinnedMes
       // overlapping cards make a dark band. Ease the outer layers together.
       const distance = Math.max(0, inner - z);
       const excess = Math.max(0, distance - .020);
-      const relief = rear ? -(Math.min(distance, .020) + excess / (1 + excess / .016))
+      // Let the lower tail settle closer to the back without flattening its
+      // overlapping locks. Leave the tied section and nape volume unchanged.
+      const settledTail = rear ? 1 - MathUtils.smoothstep(shortened, 1.36, 1.47) : 0;
+      const lowerExcess = Math.max(0, distance - .014);
+      const relief = rear ? -MathUtils.lerp(
+        Math.min(distance, .020) + excess / (1 + excess / .016),
+        Math.min(distance, .014) + lowerExcess / (1 + lowerExcess / .012), settledTail)
         : MathUtils.clamp(z - inner, 0, .009);
       let fittedZ = z;
       if (surface !== undefined) {
@@ -298,13 +303,9 @@ export function fitMiaPonytail(hair: Object3D, actor: Object3D, body: SkinnedMes
       if (!contact) continue;
       const indices = geometry.getAttribute("skinIndex"), weights = geometry.getAttribute("skinWeight");
       if (!indices || !weights) continue;
-      if (rear && contact === 1 && spine !== undefined) {
-        indices.setXYZW(i, spine, 0, 0, 0);
-        weights.setXYZW(i, 1, 0, 0, 0);
-        continue;
-      }
-      // The braids inherit the weights of the actual garment triangle beneath
-      // them. Its chest motion can differ from a single spine joint during emotes.
+      // The hanging braids and rear tail inherit the supporting skin or cloth
+      // weights. A single upper-spine joint can pull the lower tail away from
+      // the back as the torso bends, even when the resting fit is close.
       if (influences.size) {
         for (const [bone, w] of influences) influences.set(bone, w * contact);
       } else influences.set("spine_05", contact);
@@ -338,9 +339,14 @@ export function fitMiaPonytail(hair: Object3D, actor: Object3D, body: SkinnedMes
       geometry.computeBoundingBox();
       geometry.computeBoundingSphere();
       mesh.geometry = geometry;
-      owned.push(geometry);
+      owned.push({ mesh, source: original, geometry });
     }
   }
   depth.dispose();
-  return () => owned.forEach(geometry => geometry.dispose());
+  return () => {
+    for (const { mesh, source, geometry } of owned.splice(0)) {
+      if (mesh.geometry === geometry) mesh.geometry = source;
+      geometry.dispose();
+    }
+  };
 }

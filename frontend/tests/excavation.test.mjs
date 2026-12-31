@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { addPiece, emptyLayout, layoutJSON, parseLayoutText, parseLayout } from '../src/worldBuilder/document/layoutDocument.ts';
+import { MAX_LAYOUT_PARTS, addPiece, emptyLayout, layoutJSON, parseLayoutText, parseLayout } from '../src/worldBuilder/document/layoutDocument.ts';
 import { colliderBox, excavateRoute, presetPath, passageObstructions } from '../src/worldBuilder/generation/excavation.ts';
 import { harborExchange } from '../src/worldBuilder/generation/harborExchange.ts';
 import { waterSurfaceAt } from '../src/worldBuilder/generation/waterRegions.ts';
@@ -77,8 +77,8 @@ test('all mountain presets place successfully and budgets reject oversize genera
   assert.throws(() => excavateRoute(base(), options({ kind: 'canal', points: [[0, 0, 0], [0, 2, 10]] })), /level/);
   const doc = base(), box = colliderBox('box', 'box', [0, 0, 0], [1, 1, 1]);
   box.parts = Array.from({ length: 512 }, () => box.parts[0]);
-  doc.objects = Array.from({ length: 33 }, (_, i) => ({ ...box, id: `box-${i}` }));
-  assert.throws(() => parseLayout(doc), /16384/);
+  doc.objects = Array.from({ length: Math.floor(MAX_LAYOUT_PARTS / box.parts.length) + 1 }, (_, i) => ({ ...box, id: `box-${i}` }));
+  assert.throws(() => parseLayout(doc), new RegExp(`${MAX_LAYOUT_PARTS} shapes`));
 });
 test('Harbor Exchange exports only explicit collision geometry with connected ramp endpoints', () => {
   const doc = harborExchange(), installed = parseMapText(fs.readFileSync(new URL('../../avenlab-server/src/assets/blocks/harbor_exchange_colliders.json', import.meta.url), 'utf8'));
@@ -112,4 +112,18 @@ test('graded floors follow the centreline and shoulders widen the physical corri
  assert.equal(points.at(-1)[1],5+24*grade/100);
  }
  assert.throws(()=>excavateRoute(base(),options({points:[[0,0,0],[0,4,10]]})),/30%/);
+});
+
+test('a fully removed mountain releases only its membership and preserves the geographic area', () => {
+  const doc = base();
+  doc.objects = [colliderBox('small-hill', 'mountain-test', [0, 2, 12], [4, 2, 4]),
+    colliderBox('workshop', 'building', [100, 0, 100], [8, 6, 8])];
+  doc.groups = [{ id: 'quay', name: 'Quay district', kind: 'district', parentId: null,
+    objectIds: ['small-hill', 'workshop'], bounds: { min: [-20, 0, -20], max: [120, 30, 120] } }];
+  const before = structuredClone(doc);
+  const result = excavateRoute(doc, options({ kind: 'road', points: presetPath(24, 0, [0, 0, 0]) }));
+  assert.equal(result.doc.objects.some(object => object.id === 'small-hill'), false);
+  assert.deepEqual(result.doc.groups, [{ ...doc.groups[0], objectIds: ['workshop'] }]);
+  assert.deepEqual(doc, before, 'preview preserves the original mountain and group');
+  assert.deepEqual(parseLayout(result.doc), result.doc);
 });

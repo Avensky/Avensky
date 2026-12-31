@@ -162,6 +162,40 @@ button.physical-hazard[data-hud-held="true"] {
   margin: 16px 0;
   accent-color: var(--app-accent);
 }
+.dashboard-preview {
+  container-type: inline-size;
+  margin-bottom: 12px;
+}
+.dashboard-readings {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0 0 8px;
+  background: var(--app-line);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-readings > div {
+  padding: 5px 0;
+  background: #090e14;
+  color: #fafcff;
+}
+.dashboard-readings dt {
+  color: #bdcad7;
+  font-size: 11px;
+}
+.dashboard-readings dd {
+  margin: 0;
+  font: 700 clamp(17px, 4cqi, 22px)/1.2 ui-monospace, monospace;
+}
+.dashboard-readings [data-sport="true"] :is(dt, dd) {
+  color: #54f58e;
+}
+@container (width < 432px) {
+  .dashboard-readings {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .dashboard-preview .driving-dashboard {
   position: relative;
   inset: auto;
@@ -287,9 +321,20 @@ button.physical-hazard[data-hud-held="true"] {
 }
 
 .cockpit-radio-page {
-  width: min(100%, 420px);
-  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  width: min(100%, 540px);
+  margin: 6px auto;
 }
+.cockpit-radio-page .cockpit-hud-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  align-self: start;
+}
+.cockpit-radio-page .radio-style-buttons { grid-column: 1 / -1; }
+.cockpit-radio-page .radio-style-buttons button { min-width: 0; min-height: 44px; }
 .cockpit-hud-options {
   display: flex;
   justify-content: flex-end;
@@ -311,23 +356,31 @@ button.physical-hazard[data-hud-held="true"] {
     margin: 0;
   }
   .cockpit-brightness-page .dashboard-preview {
+    grid-area: 1 / 2;
     min-width: 0;
-    width: min(100%, calc((100dvh - 120px) * 2.2));
-    justify-self: center;
+    margin: 0;
+    width: 100%;
+  }
+  .dashboard-preview .driving-dashboard {
+    width: min(100%, max(200px, calc((100dvh - 210px) * 2.2)));
+    margin-inline: auto;
   }
 }
 
-/* Saved radio presentation is chosen directly; no nested select on a gamepad. */
-.radio-style-buttons {
+/* Saved HUD styles are chosen directly; no nested select on a gamepad. */
+.radio-style-buttons,
+.gauge-style-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
 }
-.radio-style-buttons button {
+.radio-style-buttons button,
+.gauge-style-buttons button {
   flex: 1;
   min-width: 100px;
 }
-.radio-style-buttons button[aria-pressed="true"] {
+.radio-style-buttons button[aria-pressed="true"],
+.gauge-style-buttons button[aria-pressed="true"] {
   border-color: #b1e2ed;
   color: #fff;
   background: #173140;

@@ -1,3 +1,7 @@
+import { TimesSquareCredit } from "../../worldBuilder/models/TimesSquareCredit";
+import { TIMES_SQUARE_MAP } from "../../store/selection/worldCatalogCore";
+import { usesCityDetail } from "../../world/cityWorlds";
+import { TriCityDetailInstall } from "../../worldBuilder/models/TriCityDetailInstall";
 import { ScreenNotice } from "../../components/menus/ScreenNotice";
 import { useConnectionView } from "../../store/session/networkViews";
 import { SceneTabHeader } from "../../components/menus/SceneTabHeader";
@@ -25,6 +29,7 @@ import {
 } from "../../store/alpha/alphaStore";
 import { useUIStore } from "../../store/menus/uiStore";
 
+import { useWorldCatalog } from "../../store/selection/worldCatalog";
 import { MapSelector } from "../modes/MapSelector";
 import { useSelectionNavigation } from "./useSelectionNavigation";
 import { useSelectionStore } from "../../store/selection/selectionStore";
@@ -48,6 +53,11 @@ export function ModeSelection() {
   const needsProfileChoice=useSocialStore(s=>s.available && s.profileScope===null);
   const selectedWorld=useWorldSelection(s=>s.getSelectedMap());
   const mode = useAlphaStore((s) => s.mode);
+  const regionIndex = useWorldCatalog(s=>s.maps.findIndex(m=>m.id==="binational_practice"));
+  const regionalPicker = (mode==="sandbox" || mode==="editor") && regionIndex>=0;
+  useEffect(()=>{
+    if (regionalPicker) useSelectionStore.setState({mapIndex:regionIndex, mapChosen:true});
+  },[regionalPicker,regionIndex]);
   const teamSize = useAlphaStore((s) => s.teamSize);
   const defaultHero = useHeroLoadouts(s=>s.defaultHero);
   const connected = useConnectionView(s => s.connected);
@@ -143,11 +153,11 @@ export function ModeSelection() {
       }
       if(action!=="left"&&action!=="right")return;
       const step = action === "left" ? -1 : 1;
-      if (mode === "sandbox" || mode === "editor")
+      if (!regionalPicker && (mode === "sandbox" || mode === "editor"))
         useSelectionStore.getState()[step < 0 ? "prevMap" : "nextMap"]();
       setStatus("");
     },
-    [mode,profileReady,connected],
+    [mode,profileReady,connected,regionalPicker],
   );
   useSelectionNavigation(root, { back, tab, direction, confirm: next });
   return (
@@ -181,6 +191,7 @@ export function ModeSelection() {
       />
       <div className="hero-selection-stage" id="mode-selection-panel" role="tabpanel" aria-labelledby={"mode-selection-tab-" + item.id}>
         {(mode==='sandbox'||mode==='editor')&&<WorldPortraitCard map={selectedWorld}/>}
+        {openWorld && hub?.map==="binational_practice" && <WorldPortraitCard map={{id:hub.map,name:hub.name,desc:"Harbor Loop · Silver Strand · Tijuana · Tecate · Ensenada"}}/>}
         {match && <MatchModePortraits selected={teamSize} disabled={busy} onSelect={size=>void next(size)}/>}
         <section className="hero-summary" aria-label="Selected game mode">
           <small>GAME MODE</small>
@@ -205,13 +216,15 @@ export function ModeSelection() {
               {!PLAYER_ONBOARDING && <small>A guest profile keeps your styles and progress in this tab. A device profile keeps them for later visits on this device.</small>}
             </>}
           </div>}
+          {(mode === "sandbox" || mode === "editor") && usesCityDetail(selectedWorld?.id) && <TriCityDetailInstall worldId={selectedWorld?.id}/>}
+          {(mode === "sandbox" || mode === "editor") && selectedWorld?.id === TIMES_SQUARE_MAP && <TimesSquareCredit/>}
           <ScreenNotice message={status || recoveryNotice} />
         </section>
         <div className="hero-chat-panel">
           <LobbyChat />
         </div>
       </div>
-      {(mode === "sandbox" || mode === "editor") && (
+      {!regionalPicker && (mode === "sandbox" || mode === "editor") && (
         <div className="mode-config-bar" data-mode-config data-controller-row>
             <MapSelector
               formNavigation

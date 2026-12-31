@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import { buildLiner } from '../src/world/props/linerGeometry.ts';
 import { harborLoopMap, harborLoopBridgePath, HARBOR_LOOP_SEA_LEVEL, HARBOR_LOOP_WATER_SPAN } from '../src/worldBuilder/generation/harborLoop.ts';
 import { waterSurfaceAt } from '../src/worldBuilder/generation/waterRegions.ts';
 import { buildDrivingMap } from '../src/navigation/lanes/drivingLanes.ts';
@@ -154,4 +155,45 @@ test('land spawns, workshop bays, tunnel and hierarchy remain usable at human sc
   assert([...building].every(id => district.has(id)));
   assert(!district.has('harbor-loop-carrier'), 'offshore infrastructure stays at world scope');
   assert.equal(scopeObjects(layout, 'harbor-empty-block').length, 0);
+});
+
+
+test('loose surfaces meet each other and the paved avenue without an overlapping top or a lip', () => {
+  const sand = layout.objects.find(item => item.piece === 'terrain-sand');
+  const mud = layout.objects.find(item => item.piece === 'terrain-mud');
+  assert.equal(sand.position[0] + sand.size[0] / 2, mud.position[0] - mud.size[0] / 2);
+  for (const strip of [sand, mud]) {
+    const [x, , z] = strip.position;
+    const edge = z - strip.size[2] / 2;
+    assert.equal(pieceById(strip.piece).color, strip.color);
+    assert.equal(strip.position[1] + strip.size[1], 0);
+    for (const [offset, expected] of [[-.03, 'excavated-road'], [.03, strip.piece]]) {
+      const below = [x, -.01, edge + offset];
+      assert.deepEqual(layout.objects.filter(item => occupies(item, below)).map(item => item.piece), [expected]);
+      assert(!solidAt([x, .01, edge + offset]));
+    }
+  }
+});
+
+test('the west passenger anchorage blocks boats and its visual fits the authored envelope', () => {
+  const liner = layout.objects.find(o => o.piece === 'harbor-liner');
+  const [x, y, z] = liner.position;
+  assert(Math.abs(waterSurfaceAt(layout.objects, x, z) - HARBOR_LOOP_SEA_LEVEL) < 1e-8);
+  assert(occupies(liner, [x, HARBOR_LOOP_SEA_LEVEL, z]));
+  assert(occupies(liner, [x, HARBOR_LOOP_SEA_LEVEL - 4, z]));
+  assert(!occupies(liner, [x + 30, HARBOR_LOOP_SEA_LEVEL, z]));
+  assert.equal(y + 6, HARBOR_LOOP_SEA_LEVEL);
+  const { geometry, windows } = buildLiner();
+  try {
+    geometry.computeBoundingBox();
+    const { min, max } = geometry.boundingBox;
+    const [w, h, length] = liner.size;
+    assert(min.x >= -w / 2 - .01 && max.x <= w / 2 + .01);
+    assert(min.z >= -length / 2 - .01 && max.z <= length / 2 + .01);
+    assert(min.y >= -.01 && max.y <= h + .01 && max.y > 45);
+    assert((geometry.index?.count ?? geometry.attributes.position.count) / 3 < 5000);
+  } finally {
+    geometry.dispose();
+    windows.dispose();
+  }
 });

@@ -1,3 +1,7 @@
+import { rebuildCourtSleeves } from "./dressSleeves";
+import { matchGarmentPanelDyes } from "./garmentPanelDyes";
+import { applyFrontLacedTrim } from "./frontLacedTrousers";
+import { prepareKaftanPortraitMaterials } from "./dressMaterials";
 import { LoadingManager, Vector3, type Object3D } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
@@ -32,7 +36,8 @@ export async function preparePortraitOutfit(job: Extract<WardrobePortraitJob, { 
       if (unavailable || !preview) throw Error("The saved outfit is unavailable.");
       const { look, scene, garments, garmentBody, hairSource, corsetScene, corsetSet } = preview;
       const model = prepareVillager(scene, {
-        female: look.female, bag: look.female && job.bag, fitted: usesFittedAnimation(look),
+        female: look.female, bag: job.bag, fitted: usesFittedAnimation(look),
+        rookWardrobe: preview.rookLayers && look.rookWardrobe, rookLayers: preview.rookLayers,
         wetEyes: true, garments, garmentBody, hairSource, removedClothing: look.removedClothing,
         corsetSource: corsetScene && corsetSet ? { set: corsetSet, scene: corsetScene } : undefined,
       });
@@ -50,6 +55,7 @@ export async function renderWardrobeThumbnail(job: WardrobePortraitJob) {
   const decoder = new DRACOLoader(manager).setDecoderPath("/draco/").setWorkerLimit(1);
   const loader = new GLTFLoader(manager).setDRACOLoader(decoder).setMeshoptDecoder(MeshoptDecoder);
   let model: ReturnType<typeof prepareVillager> | undefined;
+  let releaseKaftanMaterials: ReturnType<typeof prepareKaftanPortraitMaterials>;
   try {
     if (job.kind === "outfit") {
       model = await preparePortraitOutfit(job, loader);
@@ -58,8 +64,13 @@ export async function renderWardrobeThumbnail(job: WardrobePortraitJob) {
       return await renderPortraitImage(model.root, camera, size);
     }
     const source = await loadPortraitAsset(loader, job.modelUrl);
+    applyFrontLacedTrim(source);
+    rebuildCourtSleeves(source);
+    matchGarmentPanelDyes(source);
+    releaseKaftanMaterials = prepareKaftanPortraitMaterials(source);
     return await renderPortraitImage(source, frameItem(source, job.nodes), 256);
   } finally {
+    releaseKaftanMaterials?.();
     model?.dispose();
     decoder.dispose();
   }

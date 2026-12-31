@@ -270,6 +270,30 @@ test("instrument scales, confirmed warning lamps and display power states", asyn
     root = createRoot(document.getElementById("root"));
     await act(async () => root.render(h(Dashboard)));
     const displays = () => document.querySelector(".gauge-displays");
+    await t.test("the speed needle moves between LCD digits and units switch at the current speed", async () => {
+      const originalUnit = prefs.getState().speedUnit;
+      const lcd = () => document.querySelector('[data-readout="speed"]').textContent;
+      const pointer = () => document.querySelector(".speedometer-wrapper .gauge-needle").style.transform;
+      try {
+        await act(async () => prefs.setState({ speedUnit: "mph" }));
+        await publish({ speed: 26.70, rpm: 4400 });
+        const before = pointer();
+        assert.equal(lcd(), "60MPH");
+        await publish({ speed: 26.74, rpm: 4400 });
+        assert.notEqual(pointer(), before);
+        assert.equal(lcd(), "60MPH");
+        const needle = pointer();
+        await act(async () => prefs.setState({ speedUnit: "kmh" }));
+        assert.equal(lcd(), "96KM/H");
+        assert.equal(pointer(), needle);
+        await publish({ speed: 27.1, rpm: 4400 });
+        assert.equal(lcd(), "98KM/H");
+      } finally {
+        await act(async () => prefs.setState({ speedUnit: originalUnit }));
+        await publish({});
+      }
+    });
+
     await t.test(
       "FR-S launch icon, latched TRAC OFF and Sport are separate fuel/temp telltales",
       async () => {
@@ -289,6 +313,10 @@ test("instrument scales, confirmed warning lamps and display power states", asyn
           tcsEnabled: false,
           live: true,
         };
+        const style = document.createElement("style");
+        style.textContent = (await load("ui/Dashboard/dashboard.css?inline")).default;
+        document.head.append(style);
+        const sport = () => document.querySelector('.resource-lights [data-lamp="VSC mode"]');
         try {
           await act(async () =>
             root.render(
@@ -304,11 +332,9 @@ test("instrument scales, confirmed warning lamps and display power states", asyn
             document.querySelector('[data-lamp="TRAC OFF"]').dataset.active,
             "false",
           );
-          assert.equal(
-            document.querySelector('.resource-lights [data-lamp="VSC mode"]')
-              .dataset.active,
-            "true",
-          );
+          assert.equal(sport().dataset.active, "true");
+          assert.equal(window.getComputedStyle(sport()).color, "rgb(84, 245, 142)");
+          assert.equal(window.getComputedStyle(sport()).opacity, "1");
           await act(async () =>
             root.render(
               h(ResourceLights, { ...props, cockpitMask: 16 | (1 << 15) }),
@@ -329,6 +355,24 @@ test("instrument scales, confirmed warning lamps and display power states", asyn
               .querySelectorAll("br").length,
             1,
           );
+          assert.equal(sport().dataset.active, "true");
+          for (const [cockpitMask, power, lit] of [
+            [16, "on", true],
+            [16, "cranking", true],
+            [16, "running", true],
+            [16, "off", false],
+            [16, "unavailable", false],
+            [null, "running", false],
+            [0, "running", false],
+            [32, "running", false],
+            [48, "running", false],
+          ]) {
+            await act(async () =>
+              root.render(h(ResourceLights, { ...props, tcsEnabled: true, cockpitMask, power })),
+            );
+            assert.equal(sport().getAttribute("aria-label"), `VSC SPORT: ${lit ? "on" : "off"}`);
+            assert.equal(window.getComputedStyle(sport()).opacity, lit ? "1" : "0");
+          }
           await act(async () =>
             root.render(
               h(ResourceLights, {
@@ -345,12 +389,13 @@ test("instrument scales, confirmed warning lamps and display power states", asyn
               "false",
             );
         } finally {
+          style.remove();
           await act(async () => root.render(h(Dashboard)));
         }
       },
     );
     await t.test(
-      "RPM has the lowered label and a wider lower gear display in place of the odometer",
+      "RPM has the lowered label and a wider lower speed display in place of the odometer",
       () => {
         assert.equal(
           document.querySelector(".gauge-rpm-unit").textContent,
@@ -359,10 +404,10 @@ test("instrument scales, confirmed warning lamps and display power states", asyn
         const gear = document.querySelector('[data-readout="gear"] rect'),
           speed = document.querySelector('[data-readout="speed"] rect');
         assert.ok(
-          +gear.getAttribute("y") >
-            +speed.getAttribute("y") + +speed.getAttribute("height"),
+          +speed.getAttribute("y") >
+            +gear.getAttribute("y") + +gear.getAttribute("height"),
         );
-        assert.ok(+gear.getAttribute("width") > +speed.getAttribute("width"));
+        assert.ok(+gear.getAttribute("width") < +speed.getAttribute("width"));
         assert.equal(
           document.querySelector(
             '.dashboard-speed [aria-label="Vehicle condition"]',
@@ -622,10 +667,7 @@ test("instrument scales, confirmed warning lamps and display power states", asyn
         assert.ok(
           document.querySelector(".fuel-temp-wrapper .resource-ring-hero"),
         );
-        assert.match(
-          document.querySelector(".gauge-lcd-clock").textContent,
-          /\d{2}:\d{2}/,
-        );
+        assert.equal(document.querySelector(".gauge-lcd-clock"), null);
         await publish({ ...data, condition: 0.1 });
         assert.equal(
           document

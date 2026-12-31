@@ -6,6 +6,7 @@ import { CHARACTERS, characterAppearance, characterLook, ROOK_ID, VILLAGER_ID } 
 import { prepareHairPortrait } from "../src/game/characters/hairPortraitOutfit";
 import { frameHairThumbnail, type HairThumbnailView } from "../src/game/characters/hairThumbnail";
 import { renderPortraitImage } from "../src/game/characters/portraitRendering";
+import { requiresVillageBonnet } from "../src/game/characters/hairHeadwear";
 
 export async function capture(id: string, mesh: string, yaw: number, view: HairThumbnailView = "front", size = 320, bangs = true, crownBraid = true) {
   const draco = new DRACOLoader().setDecoderPath("/draco/").setWorkerLimit(1);
@@ -13,16 +14,17 @@ export async function capture(id: string, mesh: string, yaw: number, view: HairT
   const load = (name: string) => loader.loadAsync("/__hair-input/" + name).then(gltf => gltf.scene);
   try {
     const stock = id === "natural-female" || id === "natural-male";
-    const [actor, cut] = await Promise.all([load("actor"), stock ? undefined : load("hair")]);
+    const bundled = stock || requiresVillageBonnet(id);
+    const [actor, cut] = await Promise.all([load("actor"), bundled ? undefined : load("hair")]);
     const source = cut?.getObjectByName(mesh);
-    if (!stock && !source) throw Error("The private GLB is missing the catalog mesh.");
+    if (!bundled && !source) throw Error("The private GLB is missing the catalog mesh.");
     const character = CHARACTERS.find(item => item.id === (id === "natural-male" ? ROOK_ID : VILLAGER_ID))!;
     const look = characterLook({ id: character.id, outfit: character.outfits[0].id,
       appearance: { ...characterAppearance(null), hair: stock ? "natural" : id,
         hair_groom: { pieces: {}, thickness: 0, volume: 0, bangs, crown_braid: crownBraid } } })!;
     const model = await prepareHairPortrait(actor, source, look, url => load(url.endsWith("pack7-top-05.glb") ? "top" : "body"));
     try {
-      const hair = stock ? model.root.getObjectByName(id === "natural-male" ? "HAIR_SHORT" : "HAIR_HAIR20") : model.fittedHair;
+      const hair = bundled ? model.root.getObjectByName(id === "natural-male" ? "HAIR_SHORT" : "HAIR_HAIR20") : model.fittedHair;
       if (!hair) throw Error("The selected hair does not bind to the portrait rig.");
       const head = model.root.getObjectByName("head");
       if (yaw && head?.parent) {

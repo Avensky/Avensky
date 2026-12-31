@@ -13,6 +13,14 @@ export function hasCharacterModel(path: URL) {
   return Boolean(info?.isFile() && info.size >= 256);
 }
 
+/** The original compact hood has an open back skirt and missing shoulder faces.
+ * Skip that particular export so the tier resolver uses the complete gown. */
+export function hasCompleteGarmentPanels(id: string, file: URL, releaseSha?: string) {
+  if (id !== "medieval-05") return true;
+  const digest = releaseSha ?? createHash("sha256").update(readFileSync(file)).digest("hex");
+  return digest !== "78fa44841c3624970cfab109f820616d39f45ae9d0be1c83c238fce7683fe157";
+}
+
 function wardrobeRevisionSignature(path: URL) {
   if (!hasCharacterModel(path)) return;
   try {
@@ -114,6 +122,30 @@ export function vesperActorUrls(asset: ReturnType<typeof findVillagerModel>, roo
   };
   const garage = installed("garage"), portrait = installed("portrait");
   return { model: garage ?? portrait, portrait: portrait ?? garage };
+}
+
+export const rookDorianModelUrl = "/models/characters/male/rook/rook-dorian.v1.glb";
+
+export function rookActorUrls(asset: ReturnType<typeof findVillagerModel>, root = publicRoot, hasModel = hasCharacterModel) {
+  // Keep the stock actor available for an interrupted or invalid private-asset
+  // load. Selective checkouts may contain only its playable/portrait tiers.
+  const base = bundledVillagerPath("male");
+  const installed = (kind: "garage" | "portrait") => {
+    const path = `${base}.${kind}.glb`;
+    return hasModel(new URL(path, root)) ? `/${path}` : null;
+  };
+  const garage = characterLod(asset, "garage", hasModel) ?? asset?.sourceUrl ?? installed("garage");
+  const portrait = characterLod(asset, "portrait", hasModel) ?? asset?.sourceUrl ?? installed("portrait");
+  const fallback = garage ?? portrait;
+  // During a staging build hasModel reads the sealed release, not the local
+  // filesystem. A pending catalog must not make an unverified object active.
+  const dorian = hasModel(new URL(rookDorianModelUrl.slice(1), root));
+  return {
+    model: dorian ? rookDorianModelUrl : fallback,
+    portrait: dorian ? rookDorianModelUrl : portrait ?? garage,
+    dorian,
+    fallbacks: dorian && fallback ? { [rookDorianModelUrl]: fallback } : {},
+  };
 }
 
 const packedPortraitPath = characterPath + "portraits-generated/";

@@ -48,6 +48,16 @@ test('collision preview applies once, undo restores the hill, and stale previews
     await act(async () => button('Preview collision cut').click());
     await act(async () => window.dispatchEvent(new Event('avenlab:cancel-authoring')));
     assert.equal(previews.getState().preview, null);
+    await act(async () => button('Hairpin').click());
+    assert.equal(document.querySelector('[aria-label="Turn (degrees)"]').value, '180');
+    await act(async () => button('Preview collision cut').click());
+    const curve = previews.getState().preview;
+    assert.ok(curve.doc.objects.some(o => o.piece === 'highway-guardrail'));
+    assert.ok(curve.doc.objects.some(o => o.piece === 'excavated-tunnel-roof'));
+    await act(async () => button('Apply excavation').click());
+    assert.deepEqual(layout.getState().doc, curve.doc);
+    assert.equal(Math.abs(Number(document.querySelector('[aria-label="Entry heading (degrees)"]').value)), 180);
+    assert.equal(Number(document.querySelector('[aria-label="Entry Y (m)"]').value), curve.points.at(-1)[1]);
   } finally {
     if (root) await act(async () => root.unmount());
     await vite.close(); dom.window.close();

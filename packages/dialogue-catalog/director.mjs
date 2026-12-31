@@ -71,6 +71,10 @@ export function createDialogueDirector(catalog, options = {}) {
   }
   function choose(items, event) {
     const fresh = items.filter(e => !recent.includes(e.id));
+    // Small pools can fit entirely inside history. Reuse the least recently
+    // heard eligible entry once every variant has had a turn.
+    if (!fresh.length && ["garage", "heroes", "wardrobe", "world_editor"].includes(event.context)) return items.reduce((oldest, item) =>
+      recent.lastIndexOf(item.id) < recent.lastIndexOf(oldest.id) ? item : oldest);
     const pool = fresh.length ? fresh : items;
     let hash = 2166136261;
     for (const ch of event.id) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);
@@ -83,7 +87,8 @@ export function createDialogueDirector(catalog, options = {}) {
     return pool.at(-1);
   }
   function duration(line) {
-    return Math.min(9000, Math.max(2400, 850 + line.subtitle.trim().split(/\s+/).length * 330));
+    const readingTime = 850 + line.subtitle.trim().split(/\s+/).length * 330;
+    return Math.min(9000, Math.max(2400, line.durationMs ?? readingTime));
   }
   function display(line, now) {
     const actor = active.event.actors[line.speaker];

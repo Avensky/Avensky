@@ -1,4 +1,4 @@
-"""Send approved wardrobe GLBs directly from a private pack to the staging bucket."""
+"""Send approved wardrobe models and eye textures from a private pack to staging."""
 import argparse
 import base64
 import hashlib
@@ -33,10 +33,10 @@ def checksum(sha):
     return base64.b64encode(bytes.fromhex(sha)).decode("ascii")
 
 
-def issue(s3, rows, recipient, output):
+def issue(s3, rows, recipient, output, *, content_only=False):
     grants = {}
     for row in rows:
-        for key in keys(row):
+        for key in (keys(row)[:1] if content_only else keys(row)):
             params = {"Bucket": BUCKET, "Key": key}
             put = s3.generate_presigned_url("put_object", ExpiresIn=900, Params={
                 **params, "ACL": OWNER_ACL, "IfNoneMatch": "*", "ChecksumSHA256": checksum(row["sha256"]), "ContentLength": row["size"]})
@@ -106,21 +106,34 @@ def visit_pack(pack, rows, visit):
         for row in rows:
             member = entries.get("objects/" + row["sha256"]) or entries.get(row["browsePath"])
             if member is None or member.file_size != row["size"]:
-                raise AssetError("Missing or incorrectly sized model: " + row["label"])
+                raise AssetError("Missing or incorrectly sized asset: " + row["label"])
             data = archive.read(member)
-            if (hashlib.sha256(data).hexdigest() != row["sha256"] or data[:8] != b"glTF\x02\x00\x00\x00"
-                    or int.from_bytes(data[8:12], "little") != len(data)):
-                raise AssetError("Model differs from the release: " + row["label"])
+            extension = Path(row["browsePath"]).suffix.lower()
+            if extension == ".glb":
+                valid_header = (data[:8] == b"glTF\x02\x00\x00\x00"
+                                and int.from_bytes(data[8:12], "little") == len(data))
+            elif extension == ".webp":
+                valid_header = (len(data) >= 20 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+                                and int.from_bytes(data[4:8], "little") + 8 == len(data)
+                                and data[12:16] in (b"VP8 ", b"VP8L", b"VP8X"))
+            else:
+                raise AssetError("Unsupported wardrobe asset type: " + row["label"])
+            if hashlib.sha256(data).hexdigest() != row["sha256"] or not valid_header:
+                raise AssetError("Asset differs from the release: " + row["label"])
             if visit:
                 visit(row, data)
 
 
-def send(pack, key_file, ticket, rows, opener=None):
+def open_ticket(key_file, ticket):
     payload = subprocess.run(["openssl", "cms", "-decrypt", "-binary", "-inform", "DER", "-in",
                               str(ticket), "-inkey", str(key_file)], capture_output=True)
     if payload.returncode:
         raise AssetError("This private key cannot open the staging ticket")
-    grants = json.loads(payload.stdout)
+    return json.loads(payload.stdout)
+
+
+def send(pack, key_file, ticket, rows, opener=None):
+    grants = open_ticket(key_file, ticket)
     opener = opener or build_opener(NoRedirect())
     for row in rows:
         for key in keys(row):
@@ -147,7 +160,7 @@ def make_recipient(directory):
     return key, cert
 
 
-def publish_auto(pack, rows):
+def publish_auto(pack, rows, *, workflow=WORKFLOW, title="Wardrobe upload ", artifact="wardrobe-ticket"):
     visit_pack(pack, rows, None)
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -155,12 +168,12 @@ def publish_auto(pack, rows):
         ident = hashlib.sha256(cert.read_bytes()).hexdigest()[:20]
         def gh(*args):
             return subprocess.check_output(["gh", *args, "--repo", REPO], text=True)
-        gh("workflow", "run", WORKFLOW, "--ref", "main", "-f", "request_id=" + ident,
+        gh("workflow", "run", workflow, "--ref", "main", "-f", "request_id=" + ident,
            "-f", "recipient=" + base64.b64encode(cert.read_bytes()).decode())
         for _ in range(36):
-            runs = json.loads(gh("run", "list", "--workflow", WORKFLOW, "--branch", "main", "--limit", "100",
+            runs = json.loads(gh("run", "list", "--workflow", workflow, "--branch", "main", "--limit", "100",
                                  "--json", "databaseId,displayTitle"))
-            run = next((r for r in runs if r["displayTitle"] == "Wardrobe upload " + ident), None)
+            run = next((r for r in runs if r["displayTitle"] == title + ident), None)
             if run:
                 break
             time.sleep(5)
@@ -177,8 +190,9 @@ def publish_auto(pack, rows):
             time.sleep(5)
         else:
             raise AssetError("Timed out waiting for GitHub upload authorization")
-        gh("run", "download", run_id, "--name", "wardrobe-ticket", "--dir", str(work))
+        gh("run", "download", run_id, "--name", artifact, "--dir", str(work))
         send(pack, key, work / "ticket.cms", rows)
+        return run_id
 
 
 def main():
@@ -191,6 +205,7 @@ def main():
     issue_args = sub.add_parser("issue")
     issue_args.add_argument("cert", type=Path)
     issue_args.add_argument("output", type=Path)
+    issue_args.add_argument("--only", action="append", metavar="ID", help="Limit the ticket to these current catalog items")
     deliver = sub.add_parser("send")
     deliver.add_argument("pack", type=Path)
     deliver.add_argument("key", type=Path)
@@ -209,7 +224,7 @@ def main():
         from botocore.config import Config
         s3 = boto3.client("s3", region_name=REGION, endpoint_url=f"https://s3.{REGION}.amazonaws.com",
                           config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}))
-        if (CATALOG / "pending-wardrobe.json").is_file():
+        if not args.only and (CATALOG / "pending-wardrobe.json").is_file():
             rows += pack_rows(pending=True, include_installed=True)
         issue(s3, rows, args.cert, args.output)
     elif args.action == "send":

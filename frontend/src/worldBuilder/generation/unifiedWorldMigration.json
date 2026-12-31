@@ -1,0 +1,334 @@
+{
+  "schema_version": 1,
+  "target_world": {
+    "id": "binational_practice",
+    "display_name": "Avensky · San Diego–Baja",
+    "status": "shared_development_host",
+    "note": "Preserve saved room IDs. Harbor Loop is a route in the regional host. Existing nonregional saves are available in the archive.",
+    "archive": {
+      "path": "avenlab-server/src/assets/blocks/binational_practice_colliders.json",
+      "sha256": "ca1336a0206b8d861a91f06f48c5c32b85442feb446856078534ab6d93af44a7",
+      "bytes": 1046397
+    }
+  },
+  "migration_policy": {
+    "hide_old_maps_after_unified_validation": true,
+    "archive_before_delete": true,
+    "delete_runtime_maps": false,
+    "preserve_purchased_sources_in_private_storage": true,
+    "preserve_authored_ids": true,
+    "shared_world_test_drive_goal": true
+  },
+  "sources": [
+    {
+      "id": "mini_san_diego",
+      "status": "archived_bridge_and_village_reprojected",
+      "district": "downtown_la_jolla",
+      "archive": {
+        "path": "avenlab-server/src/assets/blocks/mini_san_diego_colliders.json",
+        "sha256": "f0b2fe4a978c6fab0aab181d0599ed5b06b2ef2e2e80fb6fa91bddadc8d0d52a",
+        "bytes": 2359550
+      }
+    },
+    {
+      "id": "american_three_cities",
+      "status": "archived_rebuild_pending",
+      "district": "downtown_city_blocks",
+      "archive": {
+        "path": "avenlab-server/src/assets/blocks/american_three_cities_colliders.json",
+        "sha256": "0674d0f34114d3777361a21dead12a10d71b5bbd3f83a84a36680d30a6fed277",
+        "bytes": 2224395
+      }
+    },
+    {
+      "id": "regional_drive",
+      "status": "archived_rebuild_pending",
+      "district": "regional_roads",
+      "archive": {
+        "path": "avenlab-server/src/assets/blocks/regional_drive_colliders.json",
+        "sha256": "4c0326599fdbfd652224328819957a0dad6a8a39d8a84841a68659d4eb94a0a4",
+        "bytes": 801729
+      }
+    },
+    {
+      "id": "coastal_district",
+      "status": "archived_rebuild_pending",
+      "district": "coast",
+      "archive": {
+        "path": "avenlab-server/src/assets/blocks/coastal_district_colliders.json",
+        "sha256": "fd43e025cb5d2d4b7fe5ff640c9bab2061f44a1226d22780a2c0581c5815e4f5",
+        "bytes": 55834
+      }
+    },
+    {
+      "id": "lake_aster",
+      "status": "archived_rebuild_pending",
+      "district": "lake_aster",
+      "archive": {
+        "path": "avenlab-server/src/assets/blocks/lake_aster_colliders.json",
+        "sha256": "8ae387420a3dedb0720c8d4c3b6b7dc46567bfb057a1015f6c746b966b11e538",
+        "bytes": 691304
+      }
+    },
+    {
+      "id": "alpine_circuit",
+      "status": "archived_rebuild_pending",
+      "district": "mountain_racing",
+      "archive": {
+        "path": "avenlab-server/src/assets/blocks/alpine_circuit_colliders.json",
+        "sha256": "0992e440defbe46c1190a771b32a85c68ccc6d95d4289e20361c8b10b0388fca",
+        "bytes": 1035002
+      }
+    },
+    {
+      "id": "summit_crossing",
+      "status": "archived_rebuild_pending",
+      "district": "mountain_crossings",
+      "archive": {
+        "path": "avenlab-server/src/assets/blocks/summit_crossing_colliders.json",
+        "sha256": "f193cf06f818daa08eb2199d671c8a2f65205cc3b2e5172e928394596fb738c3",
+        "bytes": 873785
+      }
+    },
+    {
+      "id": "west_ridge_waterfront",
+      "status": "archived_rebuild_pending",
+      "district": "waterfront",
+      "archive": {
+        "path": "avenlab-server/src/assets/blocks/west_ridge_waterfront_colliders.json",
+        "sha256": "a119823caa8551eb67881cd4ead8359ac4af4c0f6b11de454f1e69f7fe0d9b29",
+        "bytes": 872365
+      }
+    },
+    {
+      "id": "harbor_loop",
+      "status": "archived_bay_route_rebuilt",
+      "district": "coronado_bridge_silver_strand_i5_loop",
+      "archive": {
+        "path": "avenlab-server/src/assets/blocks/harbor_loop_colliders.json",
+        "sha256": "ea7d3981c8cc6da4396a7af8bd44b66497fecd1ccce3f3f1b3666abb838f3b5c",
+        "bytes": 1063530
+      }
+    },
+    {
+      "id": "harbor_canal_blue",
+      "status": "archive_ctf_geometry_then_rebuild",
+      "district": "san_diego_bay_ctf",
+      "archive": {
+        "path": "avenlab-server/src/assets/blocks/harbor_canal_blue_colliders.json",
+        "sha256": "65fec79cdc574e4ac07a4b2208874283255792d59178d0e31dfcfbcb2c7f6df5",
+        "bytes": 1834767
+      }
+    },
+    {
+      "id": "harbor_canal_red",
+      "status": "archive_ctf_geometry_then_rebuild",
+      "district": "san_diego_bay_ctf",
+      "archive": {
+        "path": "avenlab-server/src/assets/blocks/harbor_canal_red_colliders.json",
+        "sha256": "1b1dfaf0d4d75f5104c4b8226a265a8e64b339137573c4949a5128ec617ffde3",
+        "bytes": 1838235
+      }
+    },
+    {
+      "id": "harbor_canal_fleet",
+      "status": "archive_ctf_geometry_then_rebuild",
+      "district": "san_diego_bay_ctf",
+      "archive": {
+        "path": "avenlab-server/src/assets/blocks/harbor_canal_fleet_colliders.json",
+        "sha256": "44c74cdcd2c543603536eb906e5cf6af97a198908de0935044a5e866b478cc41",
+        "bytes": 1949728
+      }
+    },
+    {
+      "id": "harbor_gate",
+      "status": "archived_rebuild_pending",
+      "district": "starter_garage",
+      "archive": {
+        "path": "avenlab-server/src/assets/blocks/harbor_gate_colliders.json",
+        "sha256": "6c9e91c2457af4d225a026bf9de21b398f5c0d20a7a64570ca053255abb02c3a",
+        "bytes": 803405
+      }
+    },
+    {
+      "id": "harbor_exchange",
+      "status": "archived_rebuild_pending",
+      "district": "port_industry",
+      "archive": {
+        "path": "avenlab-server/src/assets/blocks/harbor_exchange_colliders.json",
+        "sha256": "d1250805538eca19877f455021d8e0804a65ef6f736e5a3b14a12f87f9a4fb9a",
+        "bytes": 253921
+      }
+    },
+    {
+      "id": "road_precision",
+      "status": "archive_as_internal_test",
+      "district": "internal_tests",
+      "archive": {
+        "path": "avenlab-server/src/assets/blocks/road_precision_colliders.json",
+        "sha256": "d8f57cf1a378132f4f89783239afdbbd5a1b4f5c744edf528612ca8238b0ee46",
+        "bytes": 20985
+      }
+    },
+    {
+      "id": "road_jump_lab",
+      "status": "archive_as_internal_test",
+      "district": "internal_tests",
+      "archive": {
+        "path": "avenlab-server/src/assets/blocks/road_jump_lab_colliders.json",
+        "sha256": "7b5f359eb843a59201884b3a0fd650943ab40ca3515c7e194dc77072ea4fc062",
+        "bytes": 15035
+      }
+    },
+    {
+      "id": "workshop_yard",
+      "status": "archive_as_internal_test",
+      "district": "internal_tests",
+      "archive": {
+        "path": "avenlab-server/src/assets/blocks/workshop_yard_colliders.json",
+        "sha256": "75c613da77a8033e3dcce4ee9ae64458962c5270aa9db23ebc1566df1a7157f1",
+        "bytes": 19418
+      }
+    },
+    {
+      "id": "streaming_endless_city",
+      "status": "archive_as_internal_test",
+      "district": "internal_tests",
+      "archive": {
+        "path": "avenlab-server/src/assets/blocks/streaming_endless_city_colliders.json",
+        "sha256": "43d955d6646a04bca8b21f65d4fb88d53dad9ac368456a160ce07d3ae7475264",
+        "bytes": 2083264
+      }
+    },
+    {
+      "id": "times_square",
+      "status": "archive_as_internal_test",
+      "district": "internal_tests",
+      "archive": {
+        "path": "avenlab-server/src/assets/blocks/times_square_colliders.json",
+        "sha256": "c77e904af2b43f3a82712702ca817e113e1ddc8f650b7f2149f14440fd693e82",
+        "bytes": 104024
+      }
+    }
+  ],
+  "shared_routes": [
+    {
+      "id": "bay_loop",
+      "status": "installed_lane_graph_pending_complete_drive",
+      "sequence": [
+        "downtown_san_diego",
+        "coronado_bridge",
+        "coronado",
+        "silver_strand_sr75",
+        "imperial_beach",
+        "i5",
+        "downtown_san_diego"
+      ]
+    },
+    {
+      "id": "lake_aster_road",
+      "status": "planned",
+      "from": "regional_roads",
+      "to": "lake_aster"
+    },
+    {
+      "id": "highland_downhill",
+      "status": "local_trial_only",
+      "from": "highland_summit",
+      "to": "highland_lake_loop"
+    },
+    {
+      "id": "baja_corridor",
+      "status": "existing_practice_verify_continuity",
+      "sequence": [
+        "san_diego",
+        "san_ysidro_border",
+        "tijuana",
+        "tecate",
+        "ensenada"
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "animated_trees",
+      "source": "frontend/src/worldBuilder/props/stagingScenery.ts",
+      "status": "existing_catalog_verify_runtime_urls_lod"
+    },
+    {
+      "id": "torrey_pines",
+      "source": "frontend/src/worldBuilder/props/torreyPines.ts",
+      "status": "existing_procedural"
+    },
+    {
+      "id": "guardrails",
+      "source": "frontend/src/worldBuilder/generation/harborPieces.ts",
+      "status": "generic_colliders_replace_visuals_after_kit_audit"
+    },
+    {
+      "id": "river_valley",
+      "source": "frontend/src/worldBuilder/generation/riverValley.ts",
+      "status": "existing_procedural_generator"
+    },
+    {
+      "id": "river_mountains_scene",
+      "source": "private River Mountain Scene / Scene 91.blend",
+      "status": "private_asset_requires_glb_conversion_and_license_review"
+    },
+    {
+      "id": "highland_lake",
+      "source": "private Highland Terrain pack / local Pass 7",
+      "status": "local_trial_requires_multiplayer_performance_validation"
+    }
+  ],
+  "lake_race_candidates": [
+    {
+      "id": "hodges",
+      "kind": "reservoir_inspired_engineered_game_circuit",
+      "priority": 1,
+      "status": "design_only"
+    },
+    {
+      "id": "san_vicente",
+      "kind": "reservoir_inspired_long_hillside_drive",
+      "priority": 2,
+      "status": "design_only"
+    },
+    {
+      "id": "lower_otay",
+      "kind": "reservoir_inspired_south_bay_race_route",
+      "priority": 3,
+      "status": "design_only"
+    },
+    {
+      "id": "el_capitan",
+      "kind": "reservoir_inspired_switchback_and_tunnel",
+      "priority": 4,
+      "status": "design_only"
+    },
+    {
+      "id": "cuyamaca",
+      "kind": "reservoir_inspired_mountain_loop",
+      "priority": 5,
+      "status": "local_reference_draft_exists"
+    },
+    {
+      "id": "lake_aster",
+      "kind": "fictional_in_world_destination",
+      "priority": 6,
+      "status": "generator_exists_connect_to_main_world"
+    }
+  ],
+  "acceptance_gates": [
+    "Archive snapshots of each source map including spawns and object identifiers",
+    "Confirm selected main world and coordinate transform",
+    "Build contiguous bay bridge Silver Strand I-5 drivable route, not teleport links",
+    "Rebuild CTF arena inside San Diego Bay and relocate obstructing ship to valid berth",
+    "Integrate Lake Aster and Highland through drivable road corridors",
+    "Verify detailed rail and tree assets are available privately and licensing retained",
+    "Validate river, basin, mountain collision and multiplayer streaming",
+    "Provide one-click test drive and persistent shared world access",
+    "Hide legacy map choices only after validation; do not delete them in first release"
+  ],
+  "archive_revision": "fd2db8c85723e493688b2f8cd91d4d291beef5f2"
+}

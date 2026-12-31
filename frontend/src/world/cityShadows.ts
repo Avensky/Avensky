@@ -6,6 +6,9 @@ export function collectCityShadowFrusta(scene: Object3D, result: Frustum[]) {
   let count = 0;
   scene.traverseVisible(object => {
     if (!(object instanceof DirectionalLight || object instanceof SpotLight || object instanceof PointLight) || !object.castShadow) return;
+    // Powered-down headlights stay registered for shader reuse, without
+    // retaining offscreen city geometry as shadow casters.
+    if (object.intensity === 0) return;
     object.updateWorldMatrix(true, false);
     if (object instanceof DirectionalLight || object instanceof SpotLight) object.target.updateWorldMatrix(true, false);
     for (let face = 0; face < object.shadow.getViewportCount(); face++) {

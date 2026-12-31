@@ -1,3 +1,7 @@
+import { geiselCatalogPiece } from "../generation/geiselLibrary.ts";
+import { aquariumCatalogPiece } from "../generation/birchAquarium.ts";
+import { apparelRack, districtSignPieces } from "../generation/districtShopfronts.ts";
+import { retailPieces } from "../generation/retailHalls.ts";
 import {modelAsset,newModel} from "../models/modelCatalog.ts";
 export const glassDamage = {enabled:true, hp:3, smallArms:1, cannon:1, bomb:1, rubble:'clear' as const};
 export const isServiceGarage = (id: string) => ["fuel-station","repair-shop","service-center"].includes(id);
@@ -204,6 +208,35 @@ const arrow: LayoutPart[] = [
   box([0, 0.5, -0.4], [0.2, 1, 0.14], undefined, false),
 ];
 export const EXTRA_PIECES: Piece[] = [
+  aquariumCatalogPiece, geiselCatalogPiece,
+  {
+    id: "coastal-feather-palm", label: "Coastal feather palm", category: "greenery", collection: "Coastal planting",
+    description: "Wind-responsive palm with arching fronds and a ringed trunk.",
+    size: [7, 11, 7], color: "#ffffff",
+    parts: [box([.017, .415, 0], [.083, .83, .083], "#947c60")],
+  },
+  ...retailPieces,
+  ...districtSignPieces, apparelRack,
+  {
+    id: "terrain-grass", label: "Grass verge", category: "blocks", collection: "Off-road terrain",
+    description: "A grassy run-off area. Rain reduces grip further.",
+    size: [8, .10, 32], color: "#64854a", parts: [box([0, .5, 0], [1, 1, 1])],
+  },
+  {
+    id: "terrain-dirt", label: "Packed dirt", category: "blocks", collection: "Off-road terrain",
+    description: "An unpaved shoulder with less grip than asphalt.",
+    size: [8, .10, 32], color: "#a18461", parts: [box([0, .5, 0], [1, 1, 1])],
+  },
+  {
+    id: "terrain-sand", label: "Loose sand", category: "blocks", collection: "Off-road terrain",
+    description: "Soft sand that scrubs speed. All-terrain tires carry momentum.",
+    size: [16, .25, 32], color: "#c9ac75", parts: [box([0, .5, 0], [1, 1, 1])],
+  },
+  {
+    id: "terrain-mud", label: "Wet mud", category: "blocks", collection: "Off-road terrain",
+    description: "Low-grip mud. All-terrain tires help with starts and steering.",
+    size: [16, .25, 32], color: "#705542", parts: [box([0, .5, 0], [1, 1, 1])],
+  },
   ...(['fuel-station', 'repair-shop', 'service-center'] as const).map((id): Piece => ({
     id, label: id === 'fuel-station' ? 'Fuel station' : id === 'repair-shop' ? 'Repair shop' : 'Service center',
     category: 'garages',

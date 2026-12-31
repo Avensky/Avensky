@@ -130,3 +130,12 @@ test("wardrobe manifest refresh is deterministic and a sparse check preserves th
   await assert.rejects(run("--check"), { code: 1 });
   assert.equal(await readFile(manifest, "utf8"), generated);
 });
+
+test("only the incomplete Hooded gown mobile export falls back to the intact gown", async () => {
+  const { hasCompleteGarmentPanels } = await import("../scripts/character-model-paths.mts");
+  const unused = new URL("./uninstalled-mobile.glb", import.meta.url);
+  const incomplete = "78fa44841c3624970cfab109f820616d39f45ae9d0be1c83c238fce7683fe157";
+  assert.equal(hasCompleteGarmentPanels("medieval-05", unused, incomplete), false);
+  assert.equal(hasCompleteGarmentPanels("medieval-05", unused, "f".repeat(64)), true);
+  assert.equal(hasCompleteGarmentPanels("medieval-04", unused), true);
+});

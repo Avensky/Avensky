@@ -1,8 +1,11 @@
+import { useShallow } from "zustand/react/shallow";
 import {RoadHeadlights} from './RoadHeadlights';
+import {NitrousPurge} from "./NitrousPurge";
 import {NitrousExhaust} from './NitrousExhaust';
 import {ExteriorMarkers} from "./ExteriorMarkers";
 import { useConnectionView, useMotionView } from "../store/session/networkViews";
 import { RemoteFleet, VehicleExterior } from "./RemoteFleet";
+import type { FleetDetail } from "./fleetDetail";
 import { GameplayDrivers } from "./GameplayDrivers";
 import { vehicleAsset } from "../worldBuilder/vehicles/vehicleCatalog";
 import { useUIStore } from "../store/menus/uiStore";
@@ -34,9 +37,16 @@ import { Camaro } from "./Camaro";
 import { Supra } from "./Supra";
 import { Tank } from "./Tank";
 import {NavalVessel} from './NavalVessel';
+import { VehiclePresentation } from "./VehicleReadiness";
+import { ae86Edition } from "./ae86Installed";
+import { canonicalVehicleId } from "./vehicleIdentity";
+import { assetAvailable, stagingAssetsEnabled } from "../assets/runtimeAssets";
+import { stagingTestVehicle } from "./stagingTestVehicles";
+import { StagingTestVehicleModel } from "./StagingTestVehicleModel";
 
-function normalizeVehicleId(vehicleId?: string | null) {
-  return vehicleId?.trim().toLowerCase().replaceAll("_", "-") ?? "";
+function hasAe86Lighting(vehicle: RosterEntity["vehicle_id"]) {
+  const id = canonicalVehicleId(vehicle);
+  return id === "ae86" || Boolean(ae86Edition(id));
 }
 
 function VehicleFallback({
@@ -74,9 +84,9 @@ function NetworkVehicle({
   entity: RosterEntity;
   mode: VisualMode;
 }) {
-  if (mode === "hidden") return null;
+  if (mode === "hidden") return <VehiclePresentation entityId={entity.id} vehicleId={canonicalVehicleId(entity.vehicle_id)} allowEmpty />;
   if (mode === "collider" || mode === "geometry") {
-    return entity.collider ? (
+    return <VehiclePresentation entityId={entity.id} vehicleId={canonicalVehicleId(entity.vehicle_id)}>{entity.collider ? (
       <ColliderVehicle
         id={entity.id}
         shape={entity.collider}
@@ -84,7 +94,7 @@ function NetworkVehicle({
       />
     ) : (
       <VehicleFallback entity={entity} loading />
-    );
+    )}</VehiclePresentation>;
   }
   return (
     <>
@@ -96,12 +106,15 @@ function NetworkVehicle({
   );
 }
 
-function GlbVehicle({ entity }: { entity: RosterEntity }) {
-  const vehicleId = normalizeVehicleId(entity.vehicle_id);
+function GlbVehicle({ entity, fallbackTier }: { entity: RosterEntity; fallbackTier?: FleetDetail }) {
+  const vehicleId = canonicalVehicleId(entity.vehicle_id);
 
   let model: ReactNode;
 
-  switch (vehicleId) {
+  // Finish in-flight legacy sessions with the hero while preserving the
+  // server's presentation identity for acknowledgement and handoff.
+  const modelId = ae86Edition(vehicleId) ? "ae86" : vehicleId;
+  switch (modelId) {
     case "enforcer":
     case "interceptor":
     case "charger70":
@@ -111,39 +124,25 @@ function GlbVehicle({ entity }: { entity: RosterEntity }) {
     case "fortuner":
     case "landcruiser":
     case "mini":
-      model = <SocketCar entityId={entity.id} model={vehicleId} />;
+      model = <SocketCar entityId={entity.id} model={modelId} />;
       break;
 
     case "cx30":
       model = <Cx30 entityId={entity.id} />;
       break;
     case "ae86":
-    case "toyota-ae86":
-      model = <Ae86 entityId={entity.id} />;
+      model = <Ae86 entityId={entity.id} ae86Lights={entity.ae86Lights} />;
       break;
 
     case "brz":
-    case "subaru-brz":
-    case "frs":
-    case "fr-s":
-    case "scion-frs":
-    case "scion-fr-s":
-    case "gt86":
-    case "toyota-gt86":
       model = <Brz entityId={entity.id} />;
       break;
 
     case "camaro":
-    case "camaro-2017":
       model = <Camaro entityId={entity.id} />;
       break;
 
     case "supra":
-    case "supra-2020":
-    case "gr-supra":
-    case "toyota-supra":
-    case "a90":
-    case "toyota-a90":
       model = <Supra entityId={entity.id} />;
       break;
 
@@ -158,12 +157,22 @@ function GlbVehicle({ entity }: { entity: RosterEntity }) {
       model = <NavalVessel entityId={entity.id} model="louisiana"/>;
       break;
 
-    default:
-      return <VehicleFallback entity={entity} />;
+    default: {
+      const testVehicle = stagingTestVehicle(vehicleId);
+      if (!stagingAssetsEnabled || !testVehicle || !assetAvailable(testVehicle.url)) {
+        return <VehicleFallback entity={entity} />;
+      }
+      model = <StagingTestVehicleModel entityId={entity.id} vehicle={testVehicle} />;
+    }
   }
 
-  const loading = <VehicleExterior entity={{...entity,vehicle_id:vehicleId}}/>;
-  return <AssetBoundary fallback={loading}><Suspense fallback={loading}>{model}</Suspense></AssetBoundary>;
+  const loading = stagingTestVehicle(vehicleId)
+    ? <VehicleFallback entity={entity} loading/>
+    : <VehicleExterior entity={{...entity,vehicle_id:vehicleId}} tier={fallbackTier}/>;
+  const unavailable = <VehiclePresentation entityId={entity.id} vehicleId={vehicleId} state="failed">{loading}</VehiclePresentation>;
+  return <AssetBoundary resetKey={vehicleId} fallback={unavailable}><Suspense fallback={loading}>
+    <VehiclePresentation entityId={entity.id} vehicleId={vehicleId}>{model}</VehiclePresentation>
+  </Suspense></AssetBoundary>;
 }
 
 export const VehicleRoster = memo(function VehicleRoster() {
@@ -174,15 +183,28 @@ export const VehicleRoster = memo(function VehicleRoster() {
   const previewHero=useAlphaStore(s=>s.previewHero);
   const previewVehicle=previewHero==='hawaii-rescue'||previewHero==='louisiana'?previewHero:preview;
   const overrides = useRenderSettingsStore((s) => s.vehicleOverrides);
-  const selectRoster = useMemo(createRosterSelector, []);
+  const selectRoster = useMemo(() => createRosterSelector(hasAe86Lighting), []);
   const entities = useMotionView(selectRoster);
   const lampsEnabled=useRenderSettingsStore(s=>s.vehicleLights);
-  const lampCars=useMemo(()=>entities.filter(e=>['glb','hybrid'].includes(overrides[e.id]??mode)),[entities,overrides,mode]);
-  const occupiedCars=useMemo(()=>overlay === "vehicle_select"
-    ? lampCars.filter(car=>car.id!==local) : lampCars,[lampCars,overlay,local]);
+  // Use the same asset as GlbVehicle even when the snapshot says Scion FR-S.
+  // Resolve aliases on roster changes, outside the per-frame lighting loops.
+  const lampCars = useMemo(() => entities
+    .filter(e => ['glb','hybrid'].includes(overrides[e.id] ?? mode))
+    .map(car => {
+      const id = canonicalVehicleId(car.vehicle_id);
+      // A saved edition can be wearing its original donor ID while the
+      // actual rig (and both moving lenses) are the installed AE86.
+      const model = ae86Edition(id) ? "ae86" : id;
+      return model === car.vehicle_id ? car : { ...car, vehicle_id: model };
+    }), [entities, overrides, mode]);
+  const passengers = useMotionView(useShallow(state =>
+    (state.snapshot?.entities ?? []).flatMap(entity => entity.paddle_crew ? [entity.paddle_crew[0]] :
+      entity.bus_riders?.map(([guest]) => guest) ?? [])));
+  const occupiedCars = useMemo(() => lampCars.filter(car => !passengers.includes(car.id) && car.vehicle_id !== "stage-city-bus"
+    && (overlay !== "vehicle_select" || car.id !== local)), [lampCars, passengers, overlay, local]);
   const transitions = useHubTransitionStore(state => state.transitions);
   const preparing = useHubTransitionStore(state => state.preparing ?? state.awaiting);
-  const transitionCars = entities.filter(entity => supportsHubTransition(entity.vehicle_id)
+  const transitionCars = entities.filter(entity => supportsHubTransition(entity.vehicle_id) && !passengers.includes(entity.id)
     && (transitions[entity.id] || preparing?.actorId === entity.id));
 
   const driver = lampCars.find(car=>car.id===local);
@@ -197,9 +219,9 @@ export const VehicleRoster = memo(function VehicleRoster() {
   },[entities,local,mode,overrides,transitions]);
   return (
     <group name="network-vehicle-roster">
-      {lampCars.length>0 && <><ExteriorMarkers cars={lampCars}/><NitrousExhaust cars={lampCars}/></>}
+      {lampCars.length>0 && <><ExteriorMarkers cars={lampCars}/><NitrousExhaust cars={lampCars}/><NitrousPurge cars={lampCars}/></>}
       {lampsEnabled && driver && <RoadHeadlights car={driver}/>}
-      {!!remote.length && <RemoteFleet cars={remote}/>}
+      {!!remote.length && <RemoteFleet cars={remote} DetailedVehicle={overlay === "vehicle_select" ? undefined : GlbVehicle}/>}
       {!!occupiedCars.length && <GameplayDrivers cars={occupiedCars}/>}
       {transitionCars.map(entity => <HubTransitionVehicle key={entity.id} entity={entity}
         model={entity.vehicle_id as "brz" | "camaro"} active={Boolean(transitions[entity.id])} />)}

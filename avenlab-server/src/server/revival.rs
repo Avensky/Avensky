@@ -202,6 +202,8 @@ mod tests {
 
     fn server() -> Server {
         Server {
+            private_staging: false,
+            marina_collection_enabled: false,
             staff: Default::default(),
             accounts: None,
             staging_disconnects: Default::default(),

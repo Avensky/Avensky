@@ -1,10 +1,12 @@
+import { currentGarageVehicle } from "../../game/preview/garageProjection";
 import { useGarageParking } from "../../game/preview/garageParkingStore";
-import { garageParkingVehicle } from "../../game/preview/garageParkingVehicle";
-import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
 import type { StateCreator } from "zustand";
 import { MAIN_MENU_ITEMS, PAUSE_MENU_ITEMS, PAUSE_RESUME_INDEX, pauseMenuRails } from "../../game/menus/menuItems";
+import { canOpenParking } from "../world/parkingMap";
 import { canOpenVehicleSelection } from "../alpha/matchHeroChange";
+import { currentFleetWorld } from "../../game/social/stagingFleet";
+import { useSocialStore } from "../social/socialStore";
 import { useSelectionStore } from "../selection/selectionStore";
 import { useNetworkStore } from "../session/networkStore";
 import { reloadGameFiles, worldEntryFailure } from "../../game/alpha/worldEntryLoading";
@@ -34,7 +36,7 @@ function getActiveMenu(screen: MenuScreen, overlay: UIOverlay): MenuId | null {
 }
 
 function nextPauseIndex(index: number, step: 1 | -1, axis: "horizontal" | "vertical") {
-  const rails = pauseMenuRails(canOpenVehicleSelection());
+  const rails = pauseMenuRails(Boolean(currentFleetWorld(useSocialStore.getState().view)) || canOpenVehicleSelection(), canOpenParking());
   if (index === PAUSE_RESUME_INDEX) {
     if (axis === "horizontal") return rails[step === -1 ? 0 : 1].indices[0];
     return step === -1 ? rails[0].indices[0] : index;
@@ -105,21 +107,27 @@ export const createMenuActions: StateCreator<
       : (current + dir + count) % count);
   },
 
-  activateActiveMenuSelection: () => {
+  activateActiveMenuSelection: (departure) => {
     const activeMenu = get().getActiveMenuId();
     if (!activeMenu) return;
 
     const index = get().selectedMenuIndexById[activeMenu] ?? 0;
+    if (departure && (activeMenu !== "main" || MAIN_MENU_ITEMS[index]?.id !== "enter_world")) return;
 
     if (activeMenu === "main") {
       const item = MAIN_MENU_ITEMS[index];
       if (!item || get().mainWorldJoining) return;
       if (item.id === "enter_world") {
         if (get().mainWorldReloadRequired) { reloadGameFiles(); return; }
+        const { craft, heroId } = currentGarageVehicle(departure?.garageHero);
+        if (craft) {
+          useGarageParking.getState().start();
+          return;
+        }
+        if (departure && heroId !== departure.garageHero) return;
         const request = ++mainAdmission;
         const stillJoining = () => request === mainAdmission && get().screen === "main" && get().mainWorldJoining;
         set({ mainWorldJoining: true, mainWorldError: "", mainWorldReloadRequired: false });
-        const { heroId } = garageParkingVehicle(useHeroLoadouts.getState().defaultHero);
         void useGarageParking.getState().startDeparture(heroId, stillJoining)
           .catch(error => {
             if (stillJoining()) {
@@ -135,6 +143,7 @@ export const createMenuActions: StateCreator<
 
     if (activeMenu === "pause") {
       const item = PAUSE_MENU_ITEMS[index];
+      if (item?.id === "parking" && !canOpenParking()) return;
       if (item) get().setOverlay(item.id === "resume" ? null : item.id);
       return;
     }

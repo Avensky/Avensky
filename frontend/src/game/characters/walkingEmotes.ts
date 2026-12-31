@@ -66,7 +66,9 @@ function garageWalk(heading: number, stride: number, glance: number, soft = fals
       const activity = Math.min(index + phase, stops.length - index - phase, 1);
       const yaw = mix(pelvis[2], next[2], phase);
       const weight = -side * .026 * lift * activity;
-      const counter = -side * Math.cos(phase * Math.PI) * activity;
+      // The recovering leg and the same-side arm move in opposite directions.
+      // The previous sign sent the hand forward with its own advancing foot.
+      const counter = side * Math.cos(phase * Math.PI) * activity;
       const arm = (sign: number): readonly [XYZ, XYZ] => [
         [.25 * sign, -1, counter * sign * .25 + .04], [.12 * sign, -1, .25 + counter * sign * .19],
       ];

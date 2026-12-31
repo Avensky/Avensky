@@ -44,6 +44,14 @@ hands above these gowns as the character lowers into the chair. The nightgown
 also lifts its layered hem away from bare feet during a stride. These adjustments
 run when the outfit loads and use the character's existing skinning in motion.
 
+The Bell-sleeve gown seats its front and back inserts under the folded edges
+of the overdress. Its skirt and sewn-in shorts share hip and knee weights.
+When all three fabric parts are present, the shorts supply the underwear layer.
+Each loose cuff hangs from its forearm using a gravity-aligned joint. The
+upper sleeves, wrist openings and laces keep their existing attachments.
+The garage and mobile models have been checked in rendered standing, walking,
+seated and raised-arm poses. Physical-phone fit review is pending.
+
 The Linen nightgown has a provisional pass for Sleepwear. Its skirt and hem
 binding use one fitted surface with the original trim atlas. Its sleeves wrap
 around the character's open-arm bind pose. A profile sampled from
@@ -60,19 +68,39 @@ atlases supply seams and quilting. Small repeating textures and distinct
 roughness values differentiate linen, twill, satin, quilted cloth and leather.
 
 The Hooded gown keeps its existing cut and outfit ID. Its front laces are
-skinned to the cloth, and the selected hairstyle stays visible under the hood.
+skinned to the cloth. The full integrated outfit retains its tucked-hair
+treatment and conceals the bonnet beneath the hood.
 The full-body fitting room opens the gown's palette for fabric, panels, hood
 and cuffs, and laces. These colors use the existing saved per-piece fields.
-Clearance between individual hairstyles and the hood remains a fitting task.
+Other hood/headwear combinations remain a fitting task.
 
 Source files under `frontend/src/public/models/characters/villager/` may use
 either the `village-` or `villager-` prefix. `npm run dev` and `npm run build`
 copy Vesper's original into Vite's public directory as needed and prepare the
 smaller portrait textures and Rook's garage LOD. Older flat paths under
 `frontend/public` are also accepted.
-Vesper's bonnet is part of her rig and stays equipped for both hairstyles.
+Vesper's bundled bonnet is part of her rig. Classic Braid pairs the original
+bonnet-compatible `HAIR_HAIR20` braid with that bonnet. New Vesper creation uses
+Classic Braid, and her hairstyle picker no longer offers Natural. Existing
+`natural` saves and the `cropped` style keep their headwear behavior; opening
+the picker does not migrate an existing save. Rook's starter selection is
+unchanged.
 Rook's imported model uses its short hair and coat meshes with the editor's
 hair, skin, and clothing color choices.
+
+`settledHair.ts` prepares shared geometry for the current Jasmine bow and Elara
+loose-end corrections. Jasmine's bow moves 4 mm up and 12 mm back without
+reshaping the ribbon or hair. Elara's unsupported terminal fibers bend downward
+while preserving the rooted sections and existing hanging locks. The fit is
+cached by source geometry and variant and released with that source; each actor
+keeps its own skeleton and materials. `miaFit.ts` reduces rear contact relief by
+up to 5.7 mm and attaches the supported tail to the body or garment's weights.
+`crownBraidFit.ts` clears Sophie's front lengths against the worn bodice, with
+supporting garment weights, while retaining the crown, ribbon and back. These
+fits reuse the private catalog GLBs and require no replacement upload.
+Mia and Sophie restore their source geometry and refit after live bra or corset
+shape changes; dyes and animation reuse the fit. Actor disposal releases only
+owned replacements, so repeated clothing trials cannot compound the fit.
 
 Garage and the Sandbox hero picker play Garage Life (001–010), the first
 batch from the emote catalog. Gestures blend back into relaxed breathing with
@@ -329,6 +357,14 @@ colors on the player profile. Opening a saved look starts a fitting preview.
 The × cards toggle individual layers and retain the selected piece so it can
 be restored. Saved looks also keep those layer settings.
 Headwear has separate controls for the Village bonnet and its chin bow.
+Classic Braid (`Village_Braid_01`) requires the bonnet: removal and replacement
+controls are unavailable, and saved bonnet removals or alternative hat selections
+are overridden only while this style is active. Those saved choices resume after
+switching hairstyles. The chin-bow toggle remains independent. The full
+integrated Hooded gown still uses its covered-head treatment to keep the bonnet
+from overlapping the hood. The saved ID and dyes are unchanged. The bonnet-free
+repair was not accepted and its crown penetrated the bonnet, so its unchanged
+GLB is retained only for historical rollback and is not displayed for this style.
 The 14 numbered bow ties use their original skinned neck placement. Higher
 collars can cover part or all of an equipped bow. The Village neck bow has a
 fixed upper-spine and neck attachment because its source ribbon sits at the hip.
@@ -580,7 +616,16 @@ Reset view above the zoom slider restores the current framing. Place rotation an
 playback immediately above the inspector. Keyboard and controller hints sit at the
 bottom edge. Touch input releases the footer space for the inspector.
 
-The six hair, face and complexion category images share one WebP atlas. Their options
+Rook’s Body overview uses the six photos in `bodyArt/body-rook-features.webp`.
+Detailed color tiles use `bodyArt/body-rook.webp`. The 4×4 sheet contains
+256×192 renders of Rook with Swept Layers and High Knot. The first row shows
+the cut, color, skin and brows. The second shows base, roots, highlights and tips.
+The third row shows makeup, lips, shadow and bare lips. The last shows the four
+native eyeliner options. Color cells use transparent masks from matching dark
+and light render passes. Keep the rendered sheet separate from the private
+source meshes and textures. The Eyes picker retains its native iris previews.
+
+Vesper’s six hair, face and complexion category images share one WebP atlas. Their options
 use separate detail atlases, requested when their images appear. Color options
 put their dye behind the material mask to keep the lighting and texture of the
 original sample. Tattoo shares a two-frame WebP between its category and options.
@@ -588,12 +633,9 @@ The frames show the same left upper arm rendered from the mobile wardrobe donor
 with the runtime tattoo shader disabled and enabled. Rebuild the concept atlases with
 `frontend/scripts/bake-body-feature-art.mjs` using the approved concept renders.
 
-For stock hairstyle tiles, bake a 320px WebP of each rig with its first catalog
-outfit, neutral appearance, and the shared Warm Chestnut card palette. Use the same `hairstylePreview`
-worker framing as the fitted cuts. Check the crown, longest end and contrast
-against the actual tile, then replace the matching image in `previews/`.
-Published fitted cuts can reuse their catalog image across browser visits.
-Change the cache revision for the affected framing recipe in `catalogHairImage.ts`. Braided Ponytail and the other fitted cuts use an angled portrait with the fitted Pack 7 Top 05 in white. Both menus share the same images.
+Hairstyle tiles use the portrait worker to render Warm Chestnut on a porcelain bust at 320 px. Paired cuts share Vesper's card when installed. Keep their separate rig IDs for fitting, try-on and saves. The serial queue loads only visible choices. Change the framing version in `catalogHairImage.ts` when changing the bust, and the individual fit revision when geometry changes. Retain stock images as fallbacks for browsers without worker canvas support.
+
+Beyond alpha, fit female hairstyles and female apparel to Rook as separate goals. Preserve the current male-only haircut list until those fits are reviewed.
 
 The Heroes Fitting Room uses the garage with an angled
 mirror that reflects the live character. Ruffled Corset first equips in

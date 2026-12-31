@@ -1,16 +1,13 @@
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Suspense, useMemo, useRef, useState } from "react";
+import { Suspense, useContext, useMemo, useRef, useState } from "react";
 import {
   BufferGeometry,
   DoubleSide,
   Float32BufferAttribute,
   Group,
-  Matrix4,
-  Mesh,
+  MeshStandardMaterial,
   Vector3,
-  type Material,
-  type Object3D,
 } from "three";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import { useRenderSettingsStore } from "../../store/presentation/renderSettingsStore";
@@ -19,87 +16,14 @@ import type { Role } from "../roadKit/roadKitCore";
 import { useEditorPreferences } from "../state/editorPreferences";
 import {
   roadAsset,
-  roleAt,
   roleSolid,
   roleVisible,
   type RoadAsset,
 } from "./roadCatalog";
+import { roadDraws, type RoadDraw } from "./roadDraws";
+import { RegionalModelContext, useRegionalModel } from "../../world/regionalModelContext";
 
-type Draw = { geometry: BufferGeometry; material: Material; role: Role };
-const markingMaterials = new WeakMap<Material, Material>();
-function displayMaterial(source: Material) {
-  if (source.name !== "MarkingRoad") return source;
-  let material = markingMaterials.get(source);
-  if (!material) {
-    material = source.clone();
-    material.polygonOffset = true;
-    material.polygonOffsetFactor = -1;
-    material.polygonOffsetUnits = -4;
-    markingMaterials.set(source, material);
-  }
-  return material;
-}
-const cache = new WeakMap<Object3D, Draw[]>(),
-  collisionCache = new Map<
-    string,
-    { role: Role; geometry: BufferGeometry }[]
-  >();
-function visualDraws(scene: Object3D, asset: RoadAsset): Draw[] {
-  const cached = cache.get(scene);
-  if (cached) return cached;
-  scene.updateMatrixWorld(true);
-  const normalization = new Matrix4()
-    .makeScale(...(asset.size.map((v) => 1 / v) as [number, number, number]))
-    .multiply(new Matrix4().makeRotationY(asset.source_yaw))
-    .multiply(
-      new Matrix4().makeTranslation(
-        -asset.origin[0],
-        -asset.origin[1],
-        -asset.origin[2],
-      ),
-    );
-  const draws: Draw[] = [];
-  scene.traverse((node) => {
-    if (!(node instanceof Mesh)) return;
-    const source = node.geometry
-        .clone()
-        .applyMatrix4(
-          new Matrix4().multiplyMatrices(normalization, node.matrixWorld),
-        ),
-      p = source.getAttribute("position"),
-      materials: Material[] = Array.isArray(node.material)
-        ? node.material
-        : [node.material];
-    const groups = source.groups.length
-      ? source.groups
-      : [{ start: 0, count: source.index?.count ?? p.count, materialIndex: 0 }];
-    for (const group of groups) {
-      const material = materials[group.materialIndex ?? 0],
-        byRole = new Map<Role, number[]>();
-      for (let i = group.start; i < group.start + group.count; i += 3) {
-        const triangle = [0, 1, 2].map((k) =>
-          source.index ? source.index.getX(i + k) : i + k,
-        );
-        const x = triangle.reduce((n, v) => n + p.getX(v), 0) / 3,
-          z = triangle.reduce((n, v) => n + p.getZ(v), 0) / 3;
-        const role = roleAt(material.name, x, z, asset.id),
-          indices = byRole.get(role) ?? [];
-        indices.push(...triangle);
-        byRole.set(role, indices);
-      }
-      for (const [role, indices] of byRole) {
-        const geometry = source.clone();
-        geometry.clearGroups();
-        geometry.setIndex(indices);
-        geometry.computeBoundingSphere();
-        draws.push({ geometry, material: displayMaterial(material), role });
-      }
-    }
-    source.dispose();
-  });
-  cache.set(scene, draws);
-  return draws;
-}
+const collisionCache = new Map<string, { role: Role; geometry: BufferGeometry }[]>();
 function collisionDraws(asset: RoadAsset) {
   let draws = collisionCache.get(asset.id);
   if (draws) return draws;
@@ -125,14 +49,21 @@ function RoadVisual({
   item,
   lod,
   ghost,
+  live,
 }: {
   item: LayoutObject;
+  live: boolean;
   lod: number;
   ghost: boolean;
 }) {
   const asset = roadAsset(item.road!.asset)!,
     gltf = useAssetGLTF(asset.lods[lod].url),
-    draws = useMemo(() => visualDraws(gltf.scene, asset), [gltf.scene, asset]);
+    draws = useMemo(() => roadDraws(gltf.scene, asset), [gltf.scene, asset]);
+  return <PreparedRoadDraws item={item} draws={draws} ghost={ghost} live={live}/>;
+}
+export function PreparedRoadDraws({ item, draws, ghost = false, live = false }: {
+  item: LayoutObject; draws: readonly RoadDraw[]; ghost?: boolean; live?: boolean;
+}) {
   return (
     <group dispose={null}>
       {draws
@@ -143,6 +74,8 @@ function RoadVisual({
             name={`road-visual-${d.role}`}
             geometry={d.geometry}
             material={ghost ? undefined : d.material}
+            onBeforeRender={live && !ghost ? d.rows?.before : d.rows?.restore}
+            onAfterRender={d.rows?.restore}
             receiveShadow
           >
             {ghost && (
@@ -159,12 +92,24 @@ function RoadVisual({
     </group>
   );
 }
+function RegionalRoadVisual({ item, live }: { item: LayoutObject; live: boolean }) {
+  const resource = useRegionalModel(item);
+  if (!resource || resource.kind !== "road") throw Error("The prepared regional road is unavailable.");
+  return <PreparedRoadDraws item={item} draws={resource.draws} live={live}/>;
+}
+// Shared with the cached collision geometry for the lifetime of the catalog.
+// Keep live roads solid while their visual meshes stream in.
+const asphalt = new MeshStandardMaterial({ color: "#46494b", roughness: 1, side: DoubleSide });
+const concrete = new MeshStandardMaterial({ color: "#868889", roughness: 1, side: DoubleSide });
+
 export function RoadCollision({
   item,
+  fallback = false,
   wireframe = true,
   ghost = false,
 }: {
   item: LayoutObject;
+  fallback?: boolean;
   wireframe?: boolean;
   ghost?: boolean;
 }) {
@@ -174,7 +119,15 @@ export function RoadCollision({
     <group dispose={null}>
       {collisionDraws(asset)
         .filter((d) => roleSolid(d.role, item.road!))
-        .map((d) => (
+        .map((d) => fallback ? (
+          <mesh
+            key={`fallback-${d.role}`}
+            name={`road-fallback-${d.role}`}
+            geometry={d.geometry}
+            material={d.role === "surface" ? asphalt : concrete}
+            receiveShadow
+          />
+        ) : (
           <mesh
             key={d.role}
             name={`road-collision-${d.role}`}
@@ -198,15 +151,18 @@ export function RoadCollision({
 }
 export function RoadModel({
   item,
+  live = false,
   collisionOnly = false,
   wireframe = false,
   ghost = false,
 }: {
   item: LayoutObject;
+  live?: boolean;
   collisionOnly?: boolean;
   wireframe?: boolean;
   ghost?: boolean;
 }) {
+  const regional = useContext(RegionalModelContext);
   const quality = useRenderSettingsStore((s) => s.cityQuality),
     detail = useEditorPreferences((s) => s.detail);
   const demand = useThree((s) => s.frameloop === "demand");
@@ -215,7 +171,7 @@ export function RoadModel({
     counter = useRef(0),
     center = useMemo(() => new Vector3(), []);
   useFrame(({ camera }) => {
-    if (item.road!.lod !== "auto" || collisionOnly || !group.current) return;
+    if (regional || item.road!.lod !== "auto" || collisionOnly || !group.current) return;
     if (!demand && autoLod !== null && ++counter.current % 20) return;
     const distance = camera.position.distanceTo(
       group.current.getWorldPosition(center),
@@ -245,6 +201,8 @@ export function RoadModel({
   });
   if (collisionOnly)
     return <RoadCollision item={item} wireframe={wireframe} ghost={ghost} />;
+  if (regional && !ghost) return <RegionalRoadVisual item={item} live={live}/>;
+  const fallback = <RoadCollision item={item} fallback={live && !ghost} wireframe />;
   const lod =
     detail === "low"
       ? 2
@@ -256,14 +214,14 @@ export function RoadModel({
   return (
     <group ref={group}>
       {lod === null ? (
-        <RoadCollision item={item} wireframe />
+        fallback
       ) : (
         <AssetBoundary
           key={`${item.road!.asset}-${lod}`}
-          fallback={<RoadCollision item={item} wireframe />}
+          fallback={fallback}
         >
-          <Suspense fallback={<RoadCollision item={item} wireframe />}>
-            <RoadVisual item={item} lod={lod} ghost={ghost} />
+          <Suspense fallback={fallback}>
+            <RoadVisual item={item} lod={lod} ghost={ghost} live={live} />
           </Suspense>
         </AssetBoundary>
       )}
@@ -272,12 +230,14 @@ export function RoadModel({
 }
 export function RoadInstances({
   objects,
+  live = false,
   exclude,
   collisionOnly,
   wireframe,
   onSelect,
 }: {
   objects: LayoutObject[];
+  live?: boolean;
   exclude: string | null;
   collisionOnly: boolean;
   wireframe: boolean;
@@ -307,6 +267,7 @@ export function RoadInstances({
           >
             <RoadModel
               item={item}
+              live={live}
               collisionOnly={collisionOnly}
               wireframe={wireframe}
             />

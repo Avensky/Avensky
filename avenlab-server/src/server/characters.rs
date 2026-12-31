@@ -24,14 +24,43 @@ fn style_choice(style: &str, body: &str) -> Result<CharacterChoice, String> {
     let entry = STARTER_STYLES.iter().find(|entry| entry["id"] == style)
         .ok_or("Choose a starter style.")?;
     let outfit = &entry[body];
-    let choice: CharacterChoice = serde_json::from_value(json!({
+    let mut draft = json!({
         "id": rig, "identity": body, "outfit": outfit["outfit"],
         "appearance": {
             "hair": "natural", "hair_color": "original", "skin": "original", "headwear": "none",
             "color": outfit["color"], "accent": outfit["accent"], "personality": entry["attitude"]
         }
-    })).map_err(|_| "The starter style is unavailable.")?;
+    });
+    if outfit["outfit"] == "dorian-original-06" && outfit["color"] != "original" {
+        draft["appearance"]["item_colors"] = json!({
+            "dorian-original-06:shirt": { "color": outfit["color"] },
+            "dorian-original-06:collar": { "color": outfit["accent"] }
+        });
+    }
+    let choice: CharacterChoice = serde_json::from_value(draft).map_err(|_| "The starter style is unavailable.")?;
     if !choice.is_equippable() { return Err("The starter style is unavailable.".into()); }
+    Ok(choice)
+}
+
+fn creator_draft(value: &Value, style: &str, starter: &CharacterChoice) -> Result<CharacterChoice, String> {
+    let mut draft = value.clone();
+    // Cached creators still send the previous outfit for this exact personality.
+    // The adopted "original" look and existing wardrobe saves never use this mapping.
+    if starter.outfit == "dorian-original-06" && STARTER_STYLES.iter().any(|entry|
+        entry["id"] == style && entry["male"]["previousOutfit"].as_str().is_some_and(|old| draft["outfit"] == old)) {
+        draft["outfit"] = json!(starter.outfit);
+        if let Some(appearance) = draft["appearance"].as_object_mut() {
+            let kit = json!(starter);
+            if let Some(colors) = kit["appearance"].get("item_colors") {
+                appearance.entry("item_colors").or_insert_with(|| colors.clone());
+            }
+        }
+    }
+    let choice: CharacterChoice = serde_json::from_value(draft)
+        .map_err(|_| "Choose an available character appearance.")?;
+    if !choice.is_equippable() || !choice.has_starter_identity(starter) {
+        return Err("The character appearance does not match the selected starter.".into());
+    }
     Ok(choice)
 }
 
@@ -52,6 +81,7 @@ fn delete_character(profile: &mut Profile, slot_id: &str, confirmation: &str) ->
         }
     }
     profile.characters.remove(slot_id);
+    profile.world_resumes.remove(slot_id);
     Ok(())
 }
 
@@ -120,12 +150,7 @@ impl Server {
             // Validate the entire draft before switching slots. The previous client
             // sends no preview and still uses the server's original preset.
             let choice = if action == "character_create_styled" {
-                let draft: CharacterChoice = serde_json::from_value(value["character"].clone())
-                    .map_err(|_| "Choose an available character appearance.")?;
-                if !draft.is_equippable() || !draft.has_starter_identity(&starter) {
-                    return Err("The character appearance does not match the selected starter.".into());
-                }
-                draft
+                creator_draft(&value["character"], &style, &starter)?
             } else {
                 starter
             };
@@ -179,6 +204,13 @@ impl Server {
         }
         profile.progression.cosmetics_revision = revision;
         let response = json!({ "profile": profile.player_view(true) });
+        if action == "character_delete" {
+            data.relationships.remove(requested);
+            data.authored.residences.retain(|_, titles| {
+                titles.retain(|_, title| title.owner != actor || title.career != requested);
+                !titles.is_empty()
+            });
+        }
         drop(data);
         self.commit(previous).await?;
         Ok(response)
@@ -190,27 +222,65 @@ mod tests {
     use super::*;
 
     #[test]
+    fn male_starter_uses_original_shirt_and_tie_for_all_personalities() {
+        for style in STARTER_STYLES.iter() {
+            let choice = style_choice(style["id"].as_str().unwrap(), "male").unwrap();
+            assert_eq!(choice.outfit, "dorian-original-06");
+            let mut cached = json!(choice);
+            cached["outfit"] = style["male"]["previousOutfit"].clone();
+            cached["appearance"].as_object_mut().unwrap().remove("item_colors");
+            let style_id = style["id"].as_str().unwrap();
+            assert_eq!(creator_draft(&cached, style_id, &choice).unwrap(), choice);
+            assert!(creator_draft(&cached, "original", &choice).is_err());
+            cached["outfit"] = json!("dorian-original-03");
+            assert!(creator_draft(&cached, style_id, &choice).is_err());
+            let appearance = &json!(choice)["appearance"];
+            if style["male"]["color"] == "original" {
+                assert!(appearance.get("item_colors").is_none());
+            } else {
+                assert_eq!(appearance["item_colors"]["dorian-original-06:shirt"]["color"], style["male"]["color"]);
+                assert_eq!(appearance["item_colors"]["dorian-original-06:collar"]["color"], style["male"]["accent"]);
+            }
+        }
+    }
+
+    #[test]
     fn staging_character_voice_equip_saves_only_the_active_character_voice() {
-        let mut data = SocialData::default();
-        let (owner, _) = data.authenticate(None, "Voice Test").unwrap();
-        let profile = data.profiles.get_mut(&owner).unwrap();
-        let choice = style_choice("street", "female").unwrap();
-        profile.progression.character = Some(choice.clone());
-        profile.active_character = Some(owner.clone());
-        profile.characters.insert(owner.clone(), SavedCharacter {
-            name: "Voice Test".into(), style: "street".into(), voice_profile: None, voice_pace: None, inactive: None,
-        });
-        let request = |voice: &str, pace: &str| json!({ "voice_profile": voice, "voice_pace": pace });
-        assert!(equip_voice(profile, "another-slot", &request("bright", "brisk")).is_err());
-        assert!(equip_voice(profile, &owner, &request("grounded", "brisk")).is_err());
-        assert!(equip_voice(profile, &owner, &request("bright", "unknown")).is_err());
-        equip_voice(profile, &owner, &request("bright", "brisk")).unwrap();
-        assert_eq!(profile.player_view(true)["progression"]["character"], json!(choice));
-        let path = std::env::temp_dir().join(format!("avensky-voice-test-{}.sqlite3", id()));
-        database::save(&path, &data).unwrap();
-        let restored = database::load_or_import(&path, &path.with_extension("json")).unwrap();
-        assert_eq!(restored.profiles[&owner].characters[&owner].voice_profile, Some(CharacterVoiceProfile::Bright));
-        assert_eq!(restored.profiles[&owner].characters[&owner].voice_pace, Some(CharacterVoicePace::Brisk));
-        std::fs::remove_file(path).unwrap();
+        for (body, voice, previous, other, expected) in [
+            ("female", "yui", "hana", "ren", CharacterVoiceProfile::Yui),
+            ("male", "ren", "grounded", "yui", CharacterVoiceProfile::Ren),
+            ("male", "sora", "ren", "yui", CharacterVoiceProfile::Sora),
+            ("male", "daichi", "ren", "yui", CharacterVoiceProfile::Daichi),
+            ("male", "mateo", "ren", "yui", CharacterVoiceProfile::Mateo),
+            ("male", "gael", "ren", "yui", CharacterVoiceProfile::Gael),
+            ("male", "pablo", "ren", "yui", CharacterVoiceProfile::Pablo),
+            ("female", "mio", "hana", "ren", CharacterVoiceProfile::Mio),
+            ("female", "luz", "hana", "ren", CharacterVoiceProfile::Luz),
+            ("female", "alma", "hana", "ren", CharacterVoiceProfile::Alma),
+            ("female", "irene", "hana", "ren", CharacterVoiceProfile::Irene),
+        ] {
+            let mut data = SocialData::default();
+            let (owner, _) = data.authenticate(None, "Voice Test").unwrap();
+            let profile = data.profiles.get_mut(&owner).unwrap();
+            let choice = style_choice("street", body).unwrap();
+            profile.progression.character = Some(choice.clone());
+            profile.active_character = Some(owner.clone());
+            profile.characters.insert(owner.clone(), SavedCharacter {
+                name: "Voice Test".into(), style: "street".into(), voice_profile: None, voice_pace: None, inactive: None,
+            });
+            let request = |voice: &str, pace: &str| json!({ "voice_profile": voice, "voice_pace": pace });
+            assert!(equip_voice(profile, "another-slot", &request(voice, "brisk")).is_err());
+            assert!(equip_voice(profile, &owner, &request(other, "brisk")).is_err());
+            assert!(equip_voice(profile, &owner, &request(voice, "unknown")).is_err());
+            equip_voice(profile, &owner, &request(previous, "natural")).unwrap();
+            equip_voice(profile, &owner, &request(voice, "brisk")).unwrap();
+            assert_eq!(profile.player_view(true)["progression"]["character"], json!(choice));
+            let path = std::env::temp_dir().join(format!("avensky-voice-test-{}.sqlite3", id()));
+            database::save(&path, &data).unwrap();
+            let restored = database::load_or_import(&path, &path.with_extension("json")).unwrap();
+            assert_eq!(restored.profiles[&owner].characters[&owner].voice_profile, Some(expected));
+            assert_eq!(restored.profiles[&owner].characters[&owner].voice_pace, Some(CharacterVoicePace::Brisk));
+            std::fs::remove_file(path).unwrap();
+        }
     }
 }

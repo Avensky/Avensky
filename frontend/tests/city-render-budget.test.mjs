@@ -101,7 +101,30 @@ test('shadow volumes follow visible directional/spot/point lights and reuse frus
  const result=collectCityShadowFrusta(scene,[]);assert.equal(result.length,8);const first=result[0];
  sun.position.x=5;collectCityShadowFrusta(scene,result);assert.equal(result[0],first);
  point.visible=false;collectCityShadowFrusta(scene,result);assert.equal(result.length,2);
+ spot.intensity=0;collectCityShadowFrusta(scene,result);assert.equal(result.length,1,'a switched-off lamp retains no shadow casters');
+ spot.intensity=1;collectCityShadowFrusta(scene,result);assert.equal(result.length,2);
  spot.castShadow=false;collectCityShadowFrusta(scene,result);assert.equal(result.length,1);
+});
+
+test('the live rear-camera frustum retains loaded city surfaces without disabling main-view or distance culling',()=>{
+ const f=fixture(),{asset}=f;
+ const rear=new PerspectiveCamera(50,3.2,.05,80);rear.lookAt(0,0,1);rear.updateMatrixWorld(true);
+ const capture=new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(rear.projectionMatrix,rear.matrixWorldInverse));
+ const entries=[placement(0,-10),placement(0,10,'reduced'),placement(0,1000)];
+ const main=frustumAt();
+ assert.equal(asset.update(entries,main,false),2,'rear placements are outside the normal driving view');
+ const matrices=asset.batches.map(batch=>batch.matrices);
+ assert.equal(asset.update(entries,main,false,undefined,[capture]),4,'the mirror includes its nearby reduced buildings');
+ for(const [i,batch]of asset.batches.entries()){
+  assert.equal(batch.mesh.count,1);assert.equal(batch.reduced.count,1);
+  assert.equal(batch.matrices,matrices[i],'a second view does not rebuild source transforms');
+ }
+ const versions=asset.batches.map(batch=>[batch.mesh.instanceMatrix.version,batch.reduced.instanceMatrix.version]);
+ asset.update(entries,main,false,undefined,[capture]);
+ assert.deepEqual(asset.batches.map(batch=>[batch.mesh.instanceMatrix.version,batch.reduced.instanceMatrix.version]),versions,
+  'unchanged view membership keeps existing GPU buffers');
+ assert.equal(asset.update(entries,main,false,undefined,[]),2,'leaving the cockpit releases rear-only scene demand');
+ f.dispose();
 });
 
 test('fallback caster bounds follow packed instances when lights, placements and shadow settings change', () => {

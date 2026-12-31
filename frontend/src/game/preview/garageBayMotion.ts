@@ -32,6 +32,11 @@ export class GarageBayMotion {
     return moving;
   }
 
+  hasOpenBay() {
+    for (const stroke of this.strokes.values()) if (stroke.target === 1) return true;
+    return false;
+  }
+
   subscribe(wake: () => void) {
     this.listeners.add(wake);
     return () => { this.listeners.delete(wake); };

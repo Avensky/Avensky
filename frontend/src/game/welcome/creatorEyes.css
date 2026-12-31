@@ -1,0 +1,7 @@
+.creator-eye-field { min-height: 0; }
+.creator-eye-caption { overflow-wrap: anywhere; }
+/* The trigger hints also consume width: two 50% tabs would wrap into two
+   44px rows and crowd the choices out of a compact portrait inspector. */
+.creator-eye-channels { flex-wrap: nowrap; }
+.creator-eye-channels [role="tab"] { flex: 1 1 0; min-width: 44px; }
+.creator-eye-options .creator-appearance-picture { aspect-ratio: 1.5; }

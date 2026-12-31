@@ -118,6 +118,49 @@ test("the garage editor layers navigation, placement and draft decisions", async
       assert.equal(heading(), "Overview");
     });
 
+    await t.test("adding, canceling, duplicating and removing a prop retain controller focus and history", async () => {
+      await reset();
+      await route("activate");
+      assert.equal(focused(), "category-0");
+      await route("activate");
+      assert.equal(heading(), "Workshop");
+      await click(control("add-1003"));
+      assert.equal(editor.getState().selected, "shop-1003-1");
+      assert.ok(document.querySelector('[data-prop="shop-1003-1"]'));
+      await route("back");
+      assert.deepEqual(personal.getState().layout, defaults);
+      assert.equal(focused(), "add-1003");
+      await route("activate");
+      await route("left");
+      await route("next_option");
+      const placed = personal.getState().layout;
+      assert.notEqual(placed.extras["shop-1003-1"].yaw, 0);
+      await route("activate");
+      assert.equal(focused(), "add-1003");
+      await route("activate");
+      assert.equal(editor.getState().selected, "shop-1003-2");
+      await click(control("undo"));
+      assert.equal(heading(), "Workshop");
+      assert.equal(editor.getState().selected, null);
+      assert.deepEqual(personal.getState().layout, placed);
+      await click(control("redo"));
+      await route("back");
+      await route("back");
+      await click(control("edit"));
+      await click(control("object-shop-1003-2"));
+      await route("next_tab");
+      assert.equal(focused(), "stage-control");
+      await route("left");
+      await route("left");
+      assert.equal(focused(), "tool-remove");
+      await route("activate");
+      assert.deepEqual(personal.getState().layout, placed);
+      await click(control("undo"));
+      assert.ok(control("object-shop-1003-2"));
+      await click(control("redo"));
+      assert.equal(control("object-shop-1003-2"), null);
+    });
+
     await t.test("placement owns the D-pad and Confirm returns to the chooser with undo and redo", async () => {
       await reset();
       await chooseToolbox();

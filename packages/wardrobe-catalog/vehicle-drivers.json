@@ -1,7 +1,7 @@
 {
   "ae86": {
     "female": {"name":"Mara Vega", "outfit":"shop-crew", "color":"#3b5670", "accent":"#a9dfd2"},
-    "male": {"name":"Rook Okafor", "outfit":"night-run", "color":"#3a4654", "accent":"#c3d2e5"}
+    "male": {"name":"Rook Okafor", "outfit":"dorian-original-06", "color":"#e9e9e7", "accent":"#634b3b"}
   },
   "brz": {
     "female": {"name":"Reina Sato", "outfit":"shop-crew", "color":"#556a90", "accent":"#f0b48d"},

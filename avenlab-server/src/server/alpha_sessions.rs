@@ -8,6 +8,8 @@ use crate::alpha::{
 };
 use std::collections::HashSet;
 
+const HAIRCUT_AVB: u64 = 50;
+
 impl Server {
     pub(super) async fn check_alpha_admission(
         &self,
@@ -21,7 +23,7 @@ impl Server {
         let clients = self.connections.lock().await.clone();
         let mode = a.worlds.get(&world_id).copied().unwrap_or(Mode::Sandbox.into());
         let hub_capacity = self.data.lock().await.worlds.get(&world_id)
-            .filter(|world| crate::hub::available(world)).map(|world| world.max_players);
+            .filter(|world| crate::hub::available(world) || self.private_staging && world.is_staging_marina()).map(|world| world.max_players);
         if mode.bucket() == 0 && !a.pending_team.contains_key(player) {
             return Err("Join a match through its hero selection queue.".into());
         }
@@ -199,7 +201,7 @@ impl Server {
     /// Prefer a short-handed live match, then occupied lobbies, then idle worlds.
     async fn admit_mode(&self, ticket: &Ticket) -> Result<Value, String> {
         if !ticket.hero.is_empty() { policy::hero(&ticket.hero)?; }
-        if !map_available(&ticket.map) { return Err("Choose an installed environment.".into()); }
+        if !map_available(&ticket.map, self.private_staging) { return Err("Choose an installed environment.".into()); }
         let quickplay_maps = if ticket.mode.bucket() == 0 { crate::harbor::quickplay_maps() } else { Vec::new() };
         if ticket.mode.bucket()==0 && quickplay_maps.is_empty() {return Err("No installed CTF Quickplay maps are enabled.".into());}
         let format=ticket.format();
@@ -291,12 +293,9 @@ impl Server {
                 .ok_or("The game master has not selected a world for matchmaking.")?;
             data.worlds[&source].map.clone()
         } else {
-            value["map"]
-                .as_str()
-                .unwrap_or("streaming_endless_city")
-                .to_string()
+            installed_map_id(value["map"].as_str().unwrap_or("streaming_endless_city")).to_owned()
         };
-        if !map_available(&map) {
+        if !map_available(&map, self.private_staging) {
             return Err("Choose an installed environment.".into());
         }
         let released={let mut a=self.alpha.lock().await;a.queue.retain(|ticket|ticket.profile!=profile);a.reservations.remove(&profile)};
@@ -348,13 +347,14 @@ impl Server {
                 self.select_hero(player, value["hero"].as_str().unwrap_or(""))
                     .await
             }
-            "editor_apply" => self.apply_editor_document(player, value).await,
+            "editor_apply" => self.apply_editor_document(player, value, crate::vehicle_setup::staging_tests_enabled()).await,
             "editor_document_get" => {
                 let member=self.alpha.lock().await.members.get(player).cloned()
                     .ok_or("Join the World Editor first.")?;
                 if member.mode!=Mode::Editor{return Err("Saved editor maps require the editor slot.".into());}
-                let map=value["map"].as_str().ok_or("Select an installed map.")?;
-                if !map_available(map){return Err("Map is not installed.".into());}
+                let requested=value["map"].as_str().ok_or("Select an installed map.")?;
+                let map=installed_map_id(requested);
+                if !map_available(map, self.private_staging){return Err("Map is not installed.".into());}
                 let actor = self.actor(player).await?;
                 let data = self.data.lock().await;
                 let document = if let Some(id) = value["world_id"].as_u64() {
@@ -362,8 +362,8 @@ impl Server {
                     if world.map != map || !data.can_edit_world(world, &actor, self.staff.permissions(data.profile(&actor)?)) {
                         return Err("You cannot edit this saved world.".into());
                     }
-                    data.authored.documents.get(&world.id).or_else(|| data.saved_maps.get(map))
-                } else { data.saved_maps.get(map) };
+                    data.world_document(world.id, map)
+                } else { data.saved_maps.get(requested) };
                 Ok(json!({"map":map,"document":document}))
             },
             "editor_vehicle_get" | "editor_vehicle_apply" | "editor_vehicle_publish" => self.edit_vehicle(player, value).await,
@@ -372,10 +372,42 @@ impl Server {
                 let hero=value["hero"].as_str().ok_or("Choose a hero.")?;
                 let selected=policy::hero(hero)?;
                 let appearance: crate::alpha::appearance::HeroAppearance=serde_json::from_value(value["appearance"].clone()).map_err(|_|"Invalid appearance payload.")?;
-                let previous=self.data.lock().await.clone();
                 let mut data=self.data.lock().await;
+                let profile = data.profile(&actor)?;
+                // Old clients can still save a single unambiguous career. Never
+                // let a delayed request follow a switch to another character.
+                match value.get("character_slot_id") {
+                    Some(slot) if slot.as_str().is_none() || slot.as_str() != profile.active_character.as_deref() =>
+                        return Err("Reopen this character's garage before saving.".into()),
+                    None if profile.characters.len() > 1 || profile.next_character_id.is_some()
+                        || profile.active_character.as_ref().is_some_and(|slot| slot != &profile.id) =>
+                        return Err("Update your garage to select a character before saving.".into()),
+                    _ => {}
+                }
+                if value.get("cosmetics_revision").is_some_and(|v| v.as_u64() != Some(profile.progression.cosmetics_revision)) {
+                    return Err("Your appearance changed. Review this build again.".into());
+                }
+                if (self.player_accounts_enabled() || profile.account.is_some())
+                    && !self.full_garage(player, profile)
+                    && !profile.progression.garage_vehicles().contains(selected.vehicle) {
+                    return Err("Earn this vehicle before saving a build.".into());
+                }
+                let collection = &profile.progression.collection;
+                if !collection.check_save(selected.vehicle, value.get("garage_copy")) {
+                    return Err("That car is no longer selected. Reopen the garage.".into());
+                }
+                let mut unlocked = profile.progression.owned.clone();
+                if matches!(appearance.skin.as_str(), "tideglass" | "nightfall") {
+                    if !collection.allows(selected.vehicle, &appearance.skin)
+                        || (selected.vehicle == "brz" && collection.active("brz") == 1) {
+                        return Err("Unlock this finish on an owned car first.".into());
+                    }
+                    unlocked.insert(appearance.skin.clone());
+                }
+                appearance.validate(selected.vehicle, &unlocked)?;
+                let previous = data.clone();
                 let p=&mut data.profiles.get_mut(&actor).ok_or("Profile unavailable.")?.progression;
-                appearance.validate(&p.owned)?;
+                p.preserve_garage();
                 p.hero_loadouts.insert(selected.vehicle.into(),appearance.clone());
                 if value["make_default"].as_bool()==Some(true) { p.default_hero=hero.into(); }
                 p.cosmetics_revision = p.cosmetics_revision.saturating_add(1);
@@ -389,7 +421,8 @@ impl Server {
                 }
                 Ok(confirmed)
             }
-            "character_equip" => {
+            "character_equip" | "character_haircut" => {
+                let haircut = value["action"] == "character_haircut";
                 let actor = self.actor(player).await?;
                 let mut choice: crate::alpha::character::CharacterChoice = serde_json::from_value(value["character"].clone())
                     .map_err(|_| "Choose a character and outfit.")?;
@@ -400,6 +433,8 @@ impl Server {
                     if profile.active_character.as_deref() != Some(slot) {
                         return Err("Return to this character's wardrobe to equip the outfit.".into());
                     }
+                } else if haircut {
+                    return Err("Select the character getting the haircut.".into());
                 }
                 let progression = &profile.progression;
                 if choice.driver_id.is_none() {
@@ -417,11 +452,35 @@ impl Server {
                         choice.identity = current.identity;
                     }
                 }
+                let receipt = |p: &crate::alpha::progression::Progression| {
+                    let mut view = p.cosmetics_view();
+                    if haircut { view["cash"] = json!(p.cash); }
+                    view
+                };
+                // A retried save can recover its receipt without paying twice.
                 if progression.character.as_ref() == Some(&choice) {
-                    return Ok(progression.cosmetics_view());
+                    return Ok(receipt(progression));
                 }
+                // Check the normalized choice, including styles from saved outfits.
+                // Creation and the slotless sandbox do not spend career AVB.
+                let changed_cut = profile.active_character.is_some() && progression.character.as_ref()
+                    .is_some_and(|current| current.hairstyle() != choice.hairstyle());
+                if changed_cut && !haircut {
+                    return Err(format!("Confirm the {HAIRCUT_AVB} AVB haircut in the wardrobe."));
+                }
+                let balance = if haircut {
+                    if !changed_cut || value["haircut_fee"].as_u64() != Some(HAIRCUT_AVB)
+                        || value["haircut_revision"].as_u64() != Some(progression.cosmetics_revision) {
+                        return Err("Reopen the wardrobe and confirm the current haircut price.".into());
+                    }
+                    progression.cash.checked_sub(HAIRCUT_AVB)
+                        .ok_or_else(|| format!("A haircut costs {HAIRCUT_AVB} AVB. Insufficient balance."))?
+                } else {
+                    progression.cash
+                };
                 let previous = data.clone();
                 let progression = &mut data.profiles.get_mut(&actor).ok_or("Profile unavailable.")?.progression;
+                progression.cash = balance;
                 progression.character_presets.remove(&choice.id);
                 let active_id = choice.id.clone();
                 let driver = choice.driver_appearance();
@@ -430,7 +489,7 @@ impl Server {
                     progression.character_presets.insert(last.id.clone(), last);
                 }
                 progression.cosmetics_revision = progression.cosmetics_revision.saturating_add(1);
-                let confirmed = progression.cosmetics_view();
+                let confirmed = receipt(progression);
                 drop(data);
                 self.commit(previous).await?;
                 if let Ok(runtime) = self.runtime(player).await {
@@ -605,11 +664,21 @@ impl Server {
         let member = self.alpha.lock().await.members.get(player).cloned()
             .ok_or("Reserve the editor slot first.")?;
         if member.mode != Mode::Editor { return Err("Vehicle tuning is available only in World Editor.".into()); }
-        let vehicle_id = policy::hero(&member.hero)?.vehicle;
-        let factory = crate::vehicle_setup::config_for_vehicle(vehicle_id).ok_or("Unknown vehicle.")?;
         let runtime = self.runtime(player).await?;
         let mut room = runtime.lock().await;
+        let hero_vehicle = policy::hero(&member.hero)?.vehicle;
+        let current_model = room.game.entities.get(player).and_then(|entity| entity.vehicle_id.clone());
+        let vehicle_id = current_model.as_deref().unwrap_or(hero_vehicle);
+        if !self.staging_craft_available(vehicle_id) { return Err("Choose an installed staging test vehicle.".into()); }
+        let prototype = crate::vehicle_setup::staging_test_config(vehicle_id);
+        let factory = prototype.or_else(|| crate::vehicle_setup::config_for_vehicle(vehicle_id)).ok_or("Unknown vehicle.")?;
+        if prototype.is_some() && value["action"] == "editor_vehicle_publish" {
+            return Err("Use Apply Physics to tune this staging vehicle in its test session.".into());
+        }
         if value["action"] == "editor_vehicle_apply" || value["action"] == "editor_vehicle_publish" {
+            if prototype.is_some() && (factory.is_aircraft() || factory.is_vessel()) {
+                return Err("The aircraft and boats use fixed staging test profiles.".into());
+            }
             let patch = value["tuning"].as_object().ok_or("Supply a tuning object.")?;
             let config = crate::vehicle_tuning::validated_config(factory, patch)?;
             room.physics.configure_vehicle_for_player(player, config)?;
@@ -629,7 +698,7 @@ impl Server {
         Ok(json!({"vehicle":vehicle_id,"factory":factory,"current":current,
             "published_default":self.data.lock().await.vehicle_defaults.get(vehicle_id)}))
     }
-    async fn apply_editor_document(&self, player: &str, value: &Value) -> Result<Value, String> {
+    pub(super) async fn apply_editor_document(&self, player: &str, value: &Value, staging: bool) -> Result<Value, String> {
         let member = self
             .alpha
             .lock()
@@ -641,12 +710,27 @@ impl Server {
         if member.mode != Mode::Editor {
             return Err("Live physics edits require the dedicated editor world.".into());
         }
+        let test_vehicle = if let Some(id) = value.get("test_vehicle") {
+            let id = id.as_str().ok_or("Choose an installed staging test vehicle.")?;
+            if !staging { return Err("Staging test vehicles are available in private staging.".into()); }
+            if !self.staging_craft_available(id) { return Err("Choose an installed staging test vehicle.".into()); }
+            let config = crate::vehicle_setup::staging_test_config(id)
+                .ok_or("Choose an installed staging test vehicle.")?;
+            Some((id, config))
+        } else { None };
+        let runway = value.get("runway_id").map(|id| {
+            id.as_str().filter(|id| !id.is_empty() && id.len() <= 96)
+                .ok_or("Choose a runway from this map.")
+        }).transpose()?;
+        if runway.is_some() && !test_vehicle.is_some_and(|(_, config)| config.is_aircraft()) {
+            return Err("Choose an aircraft for this runway.".into());
+        }
         let actor = self.actor(player).await?;
         let target = if let Some(id) = value.get("world_id") {
             let id = id.as_u64().ok_or("Choose a saved world.")? as usize;
             let data = self.data.lock().await;
             let world = data.worlds.get(&id).ok_or("Unknown saved world.")?;
-            if !data.can_edit_world(world, &actor, self.staff.permissions(data.profile(&actor)?)) || value["document"]["map_id"] != world.map {
+            if !data.can_edit_world(world, &actor, self.staff.permissions(data.profile(&actor)?)) || value["document"]["map_id"].as_str().map(installed_map_id) != Some(world.map.as_str()) {
                 return Err("You cannot save this draft to that world.".into());
             }
             if self.connections.lock().await.values().any(|c| c.world_id == Some(id)) {
@@ -654,25 +738,32 @@ impl Server {
             }
             Some(id)
         } else { None };
-        let document = value
-            .get("document")
-            .ok_or("Export a valid editor document.")?;
-        if serde_json::to_vec(document)
-            .map_err(|_| "Invalid document.")?
-            .len()
-            > 2 * 1024 * 1024
-        {
-            return Err("Editor document exceeds the alpha budget.".into());
+        let resolved = super::editor_documents::resolve(value)?;
+        let strand = super::editor_documents::strand_pilot(&resolved.document);
+        if strand {
+            let owner = self.staff.permissions(self.data.lock().await.profile(&actor)?).game_master;
+            super::editor_documents::check_strand(value, &resolved.document, self.private_staging, owner)?;
         }
+        let uses_installed_base = resolved.uses_installed_base;
+        let mut saved_document = resolved.document;
+        migrate_fleet_document(&mut saved_document);
         let file: crate::world::block_colliders::BlockColliderFile =
-            serde_json::from_value(document.clone()).map_err(|_| "Invalid editor map schema.")?;
+            serde_json::from_value(saved_document.clone()).map_err(|_| "Invalid editor map schema.")?;
+        if !staging && file.authored_layout.as_ref().is_some_and(|layout|
+            layout.objects.iter().any(|object| object.piece.starts_with("stage-"))) {
+            return Err("These scenery pieces are available in private staging.".into());
+        }
+        let regional = file.map_id == "binational_practice"
+            && matches!(file.layout, crate::world::block_colliders::MapLayout::FixedGrid {origin: [0,0], size: [1,1]})
+            && file.authored_layout.as_ref().is_some_and(|layout| layout.replaces_base() && !layout.repeat);
+        let cell_limit = if regional { 32_000.0 } else { 5000.0 };
         if file.schema_version != 2
             || file.visuals.len() > 32
             || file.roads.len() + file.buildings.len() > 512
             || file
                 .cell
                 .iter()
-                .any(|v| !v.is_finite() || *v <= 0.0 || *v > 5000.0)
+                .any(|v| !v.is_finite() || *v <= 0.0 || *v > cell_limit)
             || !file.surface.road_y.is_finite()
         {
             return Err("Editor map exceeds the alpha geometry budget.".into());
@@ -707,10 +798,10 @@ impl Server {
         }) {
             return Err("Use installed model assets with finite transforms.".into());
         }
-        if file
+        if !uses_installed_base && file
             .authored_layout
             .as_ref()
-            .is_some_and(|layout| layout.objects.len() > 2048)
+            .is_some_and(|layout| layout.objects.len() > super::editor_documents::MAX_SUBMITTED_OBJECTS)
         {
             return Err("Live editor tests allow up to 2048 authored pieces.".into());
         }
@@ -734,11 +825,20 @@ impl Server {
             .get(&member.world)
             .cloned()
             .ok_or("Editor world closed.")?;
-        if !map_available(&file.map_id) { return Err("Unknown editor environment.".into()); }
+        if !map_available(&file.map_id, self.private_staging) { return Err("Unknown editor environment.".into()); }
+        if strand && world.map != file.map_id {
+            return Err("Start the San Diego–Baja editor session before testing Silver Strand.".into());
+        }
         let mut world = world;
         world.map = file.map_id.clone();
+        let vehicle = test_vehicle.map_or(policy::hero(&member.hero)?.vehicle, |(id, _)| id);
         let old_runtime = self.runtime(player).await?;
-        let previous_config = old_runtime.lock().await.physics.vehicles.get(player).map(|v|v.config);
+        let previous_config = {
+            let old = old_runtime.lock().await;
+            if old.game.entities.get(player).and_then(|entity| entity.vehicle_id.as_deref()) == Some(vehicle) {
+                old.physics.vehicles.get(player).map(|state| state.config)
+            } else { None }
+        };
         let connection = self
             .connections
             .lock()
@@ -746,22 +846,20 @@ impl Server {
             .get(player)
             .cloned()
             .ok_or("Connection closed.")?;
-        let vehicle = policy::hero(&member.hero)?.vehicle;
-        let saved_document=document.clone();
         let mut physics = tokio::task::spawn_blocking(move || {
             crate::physics::PhysicsWorld::from_editor_document(file)
         })
         .await
         .map_err(|_| "Editor physics build failed.")?
         .map_err(|e| e.to_string())?;
-        let handle = physics.spawn_vehicle_for_player(
-            player.into(),
-            [0.0; 3],
-            vehicle,
-            member.team.as_str(),
-        )?;
+        let handle = if let Some((id, config)) = test_vehicle {
+            if config.is_aircraft() || config.is_vessel() { physics.set_combat_allowed(false); }
+            physics.spawn_vehicle_at_runway(player.into(), id, member.team.as_str(), config, runway)?
+        } else {
+            physics.spawn_vehicle_for_player(player.into(), [0.0; 3], vehicle, member.team.as_str())?
+        };
         if let Some(config) = previous_config { physics.configure_vehicle_for_player(player, config)?; }
-        physics.set_assigned_hero(player,&member.hero);
+        if test_vehicle.is_none() { physics.set_assigned_hero(player,&member.hero); }
         let ability=if member.hero=="tank" {"tank_barrier"}else{"guard_boost"};
         let dive_cooldown=self.ability_cooldown(player,"dive_shield").await;
         let guard_cooldown=self.ability_cooldown(player,ability).await;
@@ -789,25 +887,42 @@ impl Server {
             entity.character=self.saved_character(player).await.map(Arc::new);
         }
         physics.set_tire_thermals(world.tire_thermals);
-        let room = WorldRuntime::from_parts(game, physics);
+        let mut room = WorldRuntime::from_parts(game, physics);
         let packet = room.physics.map_snapshot_packet(world.id);
-        let runtime = Arc::new(Mutex::new(room));
+        let stock = self.stock_parking_source(target, &world.map).await?;
+        let retained = if let Some(id) = target {
+            self.runtimes.lock().await.get(&id).cloned()
+        } else { None };
+        let mut support = None;
         // Environment switches update this editor slot only, after successful validation.
         // A preview changes only the editor slot. An explicit save targets one authorized world.
         // Commit before swapping the runtime; a failed disk write keeps both
         // the previous live world and the previous saved map intact.
-        {
+        if !strand {
             let mut data=self.data.lock().await;
             let previous=data.clone();
             if let Some(id) = target {
+                let unsupported = if retained.is_some() || data.parking.contains_key(&id) {
+                    room.unsupported_parking_bays()?
+                } else { Default::default() };
+                if retained.is_some() {
+                    support = Some(room.saved_parking_surfaces());
+                }
+                room.reconcile_parking(&mut data, id, stock.as_ref(), &unsupported)?;
                 data.authored.documents.insert(id, saved_document);
+                data.authored.classic_fleet_rooms.remove(&id);
                 data.authored.approved.remove(&id);
             }
             if let Some(record)=data.worlds.get_mut(&member.world){record.map=world.map.clone();}
+            data.authored.classic_fleet_rooms.remove(&member.world);
             drop(data);
             self.commit(previous).await?;
         }
+        if let Some(retained) = retained {
+            retained.lock().await.saved_parking_support = support;
+        }
         // Only the editor slot is replaced, and only after the full build succeeded.
+        let runtime = Arc::new(Mutex::new(room));
         self.runtimes
             .lock()
             .await
@@ -819,6 +934,7 @@ impl Server {
         let _ = connection
             .tx
             .send(packet);
+        runtime.lock().await.send_regional_state(player);
         Ok(json!({"world_id":world.id,"map":world.map,"applied":true}))
     }
     pub async fn maintain_alpha(&self) {

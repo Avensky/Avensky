@@ -1,0 +1,222 @@
+[
+  {
+    "url": "/models/buildings/commercial/dining/backwater-burger.glb",
+    "sha256": "e366688ef9ff32eed36b6c211d302a3066c0d377c7f54faa4c04865444e601ce",
+    "size": 604528
+  },
+  {
+    "url": "/models/buildings/commercial/dining/cafe-01-3x2.glb",
+    "sha256": "98b54aaa08a20d3c0cb364540468150a1e9c4eb8133bc13e3484f697194a70b9",
+    "size": 581208
+  },
+  {
+    "url": "/models/buildings/commercial/dining/fry-guys-1x3.glb",
+    "sha256": "94b45d437c4ae0babe02a56ef1a6a983f60f260e812456908d55d99ff361d38b",
+    "size": 941340
+  },
+  {
+    "url": "/models/buildings/commercial/dining/shake-it.glb",
+    "sha256": "da718d811ce3216515edd7ff5edbb8187826987c1b750f72efd508bf3aeef95a",
+    "size": 723880
+  },
+  {
+    "url": "/models/buildings/commercial/entertainment/bowling-alley-3x2.glb",
+    "sha256": "86b466b6cf788f3fa001b4f66efdeff3842bbfb207ad8455aa1e0c052c13f895",
+    "size": 611008
+  },
+  {
+    "url": "/models/buildings/commercial/entertainment/comedy-club-2x2.glb",
+    "sha256": "b214dec5e38ad6363228440bf8b78b0e187e6e82b3f684269bb0c3f13263959e",
+    "size": 1357140
+  },
+  {
+    "url": "/models/buildings/commercial/entertainment/game-arcade-3x4.glb",
+    "sha256": "ce7f3cd4e6d087d06e1c083ccac1d76e864ded7f9a2d857cfe644c5188b10b2b",
+    "size": 1642628
+  },
+  {
+    "url": "/models/buildings/commercial/entertainment/karaoke-bar-2x2.glb",
+    "sha256": "cd863e3513a3b145c2126a7ea40a12fb4808a5c97557ee804875a098351f4c06",
+    "size": 714520
+  },
+  {
+    "url": "/models/buildings/commercial/entertainment/skybar-corner.glb",
+    "sha256": "2767301a76ed5587466ff0dbb5ff83baa1dc041edf31c2bcfb266dad4d45eab9",
+    "size": 1593492
+  },
+  {
+    "url": "/models/buildings/commercial/local-business/future-store-4x4-level-2.glb",
+    "sha256": "582cb28f61e5950ce99a0f7e93f4550d25ef65047e6e795f5c199b6b1bc18b49",
+    "size": 748564
+  },
+  {
+    "url": "/models/buildings/commercial/modular/com-01a-1x3-level-3.glb",
+    "sha256": "383381943d2a242b5dcc4c8883a1838871e3a56d33d92187a39d1cece49d5cb5",
+    "size": 2302480
+  },
+  {
+    "url": "/models/buildings/commercial/modular/com-01a-2x4-level-1.glb",
+    "sha256": "2e2ee27c083375a7309f123130866c6aedfa361617c014c07c52fdff50cddca9",
+    "size": 2652452
+  },
+  {
+    "url": "/models/buildings/commercial/modular/com-01a-corner-1x3-level-3.glb",
+    "sha256": "3f31484d41b0f2078afc329dba2771e598099db1bb565ae0da149e8f386632c2",
+    "size": 2312116
+  },
+  {
+    "url": "/models/buildings/commercial/modular/com-03a-4x4-level-1.glb",
+    "sha256": "ebad8e49030f8e3a23eab698a5ad64335bb49ae44279af13e2794d1257973737",
+    "size": 2661660
+  },
+  {
+    "url": "/models/buildings/commercial/modular/com-low-01-1x1-level-3.glb",
+    "sha256": "db9082e22c656d656b5cad194e763b4dbad6f905464fede7d2c1b41a4193d315",
+    "size": 886032
+  },
+  {
+    "url": "/models/buildings/commercial/modular/com-low-01-2x2-level-1.glb",
+    "sha256": "707a2f3bf04873f23e84b8cf1ab70429ee1ce04a999462fb4906ca5564c47a15",
+    "size": 802240
+  },
+  {
+    "url": "/models/buildings/commercial/modular/com-low-01-2x3-level-1.glb",
+    "sha256": "fc39c561ee0811bafa961e6133457c919e31c90668c5d11eda69e0f8868ef9b0",
+    "size": 950376
+  },
+  {
+    "url": "/models/buildings/commercial/modular/eco-commercial-02-4x2.glb",
+    "sha256": "e4bfce356d96a7637c41d8c69f00c43a51b2689ef11aee86198bfe6796b830bb",
+    "size": 651440
+  },
+  {
+    "url": "/models/buildings/commercial/modular/eco-commercial-02-4x4.glb",
+    "sha256": "081d910cf9839db4cbaae25ac5068185a6a9ca61d180ee6b6616423f767c6b18",
+    "size": 386052
+  },
+  {
+    "url": "/models/buildings/commercial/modular/eco-commercial-04-3x3.glb",
+    "sha256": "5fad77cc593f5253f71076997288e8ddad64efe36e164d95178ee2b28bdee478",
+    "size": 1837152
+  },
+  {
+    "url": "/models/buildings/commercial/modular/low-commercial-4x4-level-2.glb",
+    "sha256": "fe1b38fba1bf5a6e5187179ccc7af8d6382bd443ba3aa5a5c06763d445237bab",
+    "size": 1821812
+  },
+  {
+    "url": "/models/buildings/commercial/modular/mcw-2w-13c-level-2.glb",
+    "sha256": "f80fed12e2433934f48259b4cacebcf4306a38f51478ce357e3dc4eee86b1db3",
+    "size": 3524292
+  },
+  {
+    "url": "/models/buildings/commercial/modular/mcw-2w-14d-cor-level-3.glb",
+    "sha256": "6d9a3bbfd793ec51bc6c2dc92a177f2a116e1360319538b10cc501f8e307a986",
+    "size": 6866792
+  },
+  {
+    "url": "/models/buildings/commercial/modular/mcw-2w-14e-level-3.glb",
+    "sha256": "79824098a3108a40a5f7ef77fa8c00f372c91b60c64b472f8385e9b3148ad4bf",
+    "size": 6762460
+  },
+  {
+    "url": "/models/buildings/commercial/modular/mcw-2w-14f-cor-level-3.glb",
+    "sha256": "8348dee292d21976616587258be69b457a694656ec0074f365058370fd39c542",
+    "size": 6864304
+  },
+  {
+    "url": "/models/buildings/commercial/modular/rci-2-3x3.glb",
+    "sha256": "e61b4fc3154bfbf7ac6420e6837888a83d7584254799e81c53c528df9faa63c8",
+    "size": 1365860
+  },
+  {
+    "url": "/models/buildings/commercial/modular/terrace-01-2x2.glb",
+    "sha256": "f82532c59e695fc7ce843ffa60f723f2825ae89ba6a516a897a102fd7f585fb6",
+    "size": 119168
+  },
+  {
+    "url": "/models/buildings/commercial/retail/bookstore-b.glb",
+    "sha256": "18643835f351411a6dde33ca6a502b809f32263dc8f552cee4e613f43fb2b70c",
+    "size": 1071244
+  },
+  {
+    "url": "/models/buildings/commercial/retail/retail-391-3x3-level-2.glb",
+    "sha256": "bcb9cdf5c15db829ffce4dee8c2e4f9bdbe1569cc6e4c5f126dce5543716228c",
+    "size": 2338568
+  },
+  {
+    "url": "/models/buildings/commercial/retail/retail-432-1x3-level-3.glb",
+    "sha256": "fe7c8278496e1461e94dd5662f0bb0c8d8f349d0f42ef0d0823392ddceba6d30",
+    "size": 1000072
+  },
+  {
+    "url": "/models/buildings/commercial/retail/retail-581-3x3-level-1.glb",
+    "sha256": "e8778ada203bc126399f4874d627eb48b75d50556b0fbc83928d2329b26be8c1",
+    "size": 1354728
+  },
+  {
+    "url": "/models/buildings/commercial/retail/retail-994-2x2-level-2.glb",
+    "sha256": "cb3724ab3121e7d8a8721aaced2a8bedd3f3add6061a13f72eb281e4ece85183",
+    "size": 1149056
+  },
+  {
+    "url": "/models/buildings/commercial/retail/shop-01-3x2-level-1.glb",
+    "sha256": "88d1b70db4d54503e42273a21ac3c42a4747ddf161e1f46a8b18801e958b455a",
+    "size": 583532
+  },
+  {
+    "url": "/models/buildings/commercial/retail/shop-03-4x3.glb",
+    "sha256": "69278f411887b4e0e0a06067387ada79a9e597b69b2e81a9a3e0a9b88295334c",
+    "size": 1228692
+  },
+  {
+    "url": "/models/buildings/commercial/retail/shop-03b-3x2-level-1.glb",
+    "sha256": "8877a7a47a202f874784d6e19b1f01946b09b657a1bdadf7e14c39fc8eaea927",
+    "size": 919880
+  },
+  {
+    "url": "/models/buildings/commercial/retail/shop-04-2x3.glb",
+    "sha256": "b1b024e8494f58d3d0411d3b7ef2b34502bc5de89dc09a2e8d5de674eb72a393",
+    "size": 1103960
+  },
+  {
+    "url": "/models/buildings/commercial/retail/shop-07-1x2-level-2.glb",
+    "sha256": "9aa016fa6c6d4073d51ea51228c9530ba403c98794f670781ab77e0968706063",
+    "size": 772956
+  },
+  {
+    "url": "/models/buildings/commercial/retail/shop-09-4x3.glb",
+    "sha256": "0481a3c2c0b7a6b9a7388e244a043acabdc33683b4ece2a5171fbe16a942409f",
+    "size": 1723816
+  },
+  {
+    "url": "/models/buildings/commercial/retail/shop-10-3x2-level-1.glb",
+    "sha256": "841d2cb64f0264655ce4a3e950caa61956c826c8a436dd7b896d9b0c4ab4170d",
+    "size": 1178760
+  },
+  {
+    "url": "/models/buildings/commercial/retail/shop-13-4x3.glb",
+    "sha256": "b284fdabfdc36ea1f42e88ce7ca21f26ecba628d90333403056f8005fd09d49e",
+    "size": 2451860
+  },
+  {
+    "url": "/models/buildings/commercial/retail/shop-1x1-level-3.glb",
+    "sha256": "17e1fb235b96060968e155d9753cc721ef61440928eddb68f2ddec83ed6fcb20",
+    "size": 207528
+  },
+  {
+    "url": "/models/buildings/commercial/retail/souvenir-shop-2x2.glb",
+    "sha256": "6feb5a71b2a02990e19caf9a83fde92955c2d22b2fc1ea44dcd1a1f58ffb965f",
+    "size": 2203056
+  },
+  {
+    "url": "/models/buildings/commercial/services/laundromat.glb",
+    "sha256": "5bc72993aca617d7395902dd3579a445245852ac055f4ee308fd5ecbce3ea81b",
+    "size": 440892
+  },
+  {
+    "url": "/models/buildings/commercial/services/laundry.glb",
+    "sha256": "f5f8712da6301135602f43b648476118e3341e7e6ad1f5333faa432f69eb97d4",
+    "size": 1218208
+  }
+]

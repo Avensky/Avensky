@@ -1,7 +1,7 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { garageEditorDisplayedCamera } from "../../game/preview/garageRoomEditorCamera";
-import { GARAGE_FIXED_OBSTACLES, GARAGE_FLOOR_BOUNDS, GARAGE_PROP_IDS, GARAGE_PROP_LABELS, GARAGE_RESERVED_AREAS,
-  garagePropFootprint, type GaragePropId, type GaragePropPose, type GarageRoomLayout, type GarageParkingObstacle } from "../../game/preview/garageServiceLayout";
+import { GARAGE_FIXED_OBSTACLES, GARAGE_FLOOR_BOUNDS, garageObjectIds, garagePose, garageLabel, GARAGE_RESERVED_AREAS,
+  garagePropFootprint, type GarageObjectId, type GaragePropPose, type GarageRoomLayout, type GarageParkingObstacle } from "../../game/preview/garageServiceLayout";
 import { usePersonalGarage } from "../../store/social/personalGarage";
 import { planPoint, snapValue } from "../document/planProjection";
 import { garageFloorPoint, pickGarageProp } from "./garagePlacement";
@@ -14,13 +14,13 @@ function rect(box: GarageParkingObstacle) {
 }
 
 type ReadPoint = (x: number, y: number) => readonly [number, number] | null;
-type Drag = { pointer: number; id: GaragePropId; pose: GaragePropPose; start: readonly [number, number];
+type Drag = { pointer: number; id: GarageObjectId; pose: GaragePropPose; start: readonly [number, number];
   layout: GarageRoomLayout; owner: string | null; read: ReadPoint; moved: boolean };
 
 export function GaragePlacementSurface({ selected, layout, disabled, editing, showPlan, onSelect, move, record }: {
-  selected: GaragePropId | null; layout: GarageRoomLayout; disabled: boolean; editing: boolean; showPlan: boolean;
-  onSelect: (id: GaragePropId, reframe?: boolean) => void;
-  move: (id: GaragePropId, pose: GaragePropPose) => boolean;
+  selected: GarageObjectId | null; layout: GarageRoomLayout; disabled: boolean; editing: boolean; showPlan: boolean;
+  onSelect: (id: GarageObjectId, reframe?: boolean) => void;
+  move: (id: GarageObjectId, pose: GaragePropPose) => boolean;
   record: (before: GarageRoomLayout) => void;
 }) {
   const drag = useRef<Drag | null>(null);
@@ -38,14 +38,14 @@ export function GaragePlacementSurface({ selected, layout, disabled, editing, sh
     const camera = plan ? null : garageEditorDisplayedCamera()?.clone();
     const read: ReadPoint = plan ? (x, y) => planPoint(x, y, area, view) : (x, y) => camera ? garageFloorPoint(x, y, area, camera) : null;
     const point = read(x, y);
-    const id = plan ? (event.target as Element).closest<SVGElement>("[data-prop]")?.dataset.prop as GaragePropId | undefined
+    const id = plan ? (event.target as Element).closest<SVGElement>("[data-prop]")?.dataset.prop as GarageObjectId | undefined
       : pickGarageProp(x, y, area, layout);
-    if (!point || !id || !GARAGE_PROP_IDS.includes(id)) return;
+    if (!point || !id || !garageObjectIds(layout).includes(id)) return;
     event.preventDefault();
     if (!editing) { onSelect(id); return; }
     host.setPointerCapture(event.pointerId);
     onSelect(id, false);
-    drag.current = { pointer: event.pointerId, id, pose: layout[id], layout, owner: usePersonalGarage.getState().owner, start: point, read, moved: false };
+    drag.current = { pointer: event.pointerId, id, pose: garagePose(layout, id)!, layout, owner: usePersonalGarage.getState().owner, start: point, read, moved: false };
   };
   const update = (event: ReactPointerEvent<Element>) => {
     const d = drag.current;
@@ -75,10 +75,10 @@ export function GaragePlacementSurface({ selected, layout, disabled, editing, sh
       <rect {...{ x: view.x, y: view.z, width: view.width, height: view.depth }} className="garage-plan-floor" />
       {GARAGE_RESERVED_AREAS.map((area, i) => <rect key={i} {...rect(area)} className="garage-plan-lane" />)}
       {GARAGE_FIXED_OBSTACLES.map((area, i) => <rect key={i} {...rect(area)} className="garage-plan-fixture"/>)}
-      {GARAGE_PROP_IDS.map(id => {
-        const box = garagePropFootprint(id, layout[id]);
+      {garageObjectIds(layout).map(id => {
+        const box = garagePropFootprint(id, garagePose(layout, id)!);
         return <g key={id} data-prop={id} data-active={selected === id}>
-          <title>{GARAGE_PROP_LABELS[id]}</title>
+          <title>{garageLabel(id)}</title>
           <circle cx={box.x} cy={box.z} r={.65} fill="transparent" stroke="none" />
           <rect {...rect(box)} className="garage-plan-prop"/>
           <path transform={transform(box)} d="M0 0v-.5l-.17.18m.17-.18.17.18" fill="none" className="garage-plan-heading"/>

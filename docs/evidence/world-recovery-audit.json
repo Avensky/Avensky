@@ -1,0 +1,894 @@
+{
+  "schema": "avensky.world-death-audit.v3",
+  "purpose": "Controlled production-world comparison for temporary defeat orbit, continuity and authored destruction work",
+  "baseline": {
+    "baseCommit": "1dd6bd4ede8b761d0448a885aa14ff223c4ed431",
+    "sourceReceiptSha256": "387e535ad2ad01e86dad4ca89868c31508ef945ba9670b9bb469e84671ba4f27",
+    "bundleReceiptSha256": "385784eb4bcbd534f4e403cb1292b5f5b6794a3e0b85b1a97f9828819206860f",
+    "compiledSourceInputs": 1374,
+    "reportSha256": "f1b1d599e18ba9c71644d158af6eab3ad37e396e2a0ce7df6a2ab625edd736fa",
+    "mode": "observe-baseline",
+    "completedWithoutAssertionFailure": true,
+    "recoveryOrbitContractPassed": false,
+    "captureCases": 17,
+    "recoveryCycles": 3,
+    "uncaughtBrowserErrors": 0,
+    "pageCrash": false,
+    "unexpectedBrowserDisconnect": false,
+    "auditPeakRssKiB": 1184496,
+    "browserExit": {
+      "code": null,
+      "signal": "SIGTRAP",
+      "intentional": true
+    },
+    "confirmedDefeat": {
+      "connected": true,
+      "loading": false,
+      "mode": "FIRST_PERSON",
+      "cameraActionUsable": false,
+      "identityParity": {
+        "scene": true,
+        "camera": true,
+        "roster": true,
+        "drivers": true,
+        "avatar": true
+      },
+      "sameWorldFrames": 113,
+      "coveredFrames": 0,
+      "disconnectedFrames": 0,
+      "resourceRequests": 0
+    },
+    "railDestruction": {
+      "assetId": "harbor-38",
+      "meshCountBefore": 7,
+      "meshCountAfter": 7,
+      "retainedMeshes": 6,
+      "replacedMeshes": 1,
+      "slotsBefore": 5093,
+      "slotsAfter": 5089,
+      "matrixWrites": 9477,
+      "colorWrites": 5089,
+      "unchangedGeometryForRetainedMeshes": true
+    },
+    "gestures": [
+      {
+        "kind": "mouse",
+        "mode": "FIRST_PERSON",
+        "confirmedTicksAdvanced": true,
+        "worldMovedMetres": 14.195,
+        "relativeCameraMovedMetres": 0.1,
+        "directionVectorChange": 0.3297
+      },
+      {
+        "kind": "touch",
+        "mode": "FIRST_PERSON",
+        "confirmedTicksAdvanced": true,
+        "worldMovedMetres": 11.604,
+        "relativeCameraMovedMetres": 0.299,
+        "directionVectorChange": 0.0733
+      }
+    ],
+    "zeroTimerMode": "FIRST_PERSON",
+    "confirmedRecoveryMode": "FIRST_PERSON",
+    "explicitTransportLossConnected": false,
+    "reconnectMode": "FIRST_PERSON",
+    "fatalPhaseTiming": {
+      "frames": 13,
+      "firstRenderDelayMs": 1490.8,
+      "firstCompleteFrameDelayMs": 1500.4,
+      "maximumFrameGapMs": 895.4,
+      "maximumRenderDurationMs": 889.5
+    },
+    "coldLoadingTiming": {
+      "frames": 78,
+      "firstRenderDelayMs": 584.4,
+      "firstCompleteFrameDelayMs": 1089.0,
+      "maximumFrameGapMs": 2626.8,
+      "maximumRenderDurationMs": 2590.2
+    },
+    "environment": {
+      "dpr": 0.5,
+      "synchronousGpu": true,
+      "assetDelayMs": 1800,
+      "screenshots": false,
+      "cameraAdjustmentCases": false
+    },
+    "postAuditReviewCaptures": 0,
+    "omittedSceneryAssets": 14,
+    "fatalPhaseAllInstanceWrites": {
+      "matrices": 9477,
+      "colors": 5089
+    },
+    "recoveryFrameIdentityParity": {
+      "scene": true,
+      "roster": true,
+      "drivers": true,
+      "avatar": true
+    },
+    "recoveryIdentityFramesChecked": 113
+  },
+  "controlledCandidate": {
+    "baseCommit": "2dcc1d3275728620908a40a36e8a70466360eacc",
+    "sourceReceiptSha256": "4e95648ff78b33cd7237619c32443a27b00467339351b3eb48ee9b4094acd3c5",
+    "bundleReceiptSha256": "33c6ace61c24593c3f88548a488b5d86ed0ba3a84602f90bd2468b35039b3f84",
+    "compiledSourceInputs": 1382,
+    "reportSha256": "8241e674e30f2a5b59baee2f042265a8096cf98d3d77d79105217c54656deb39",
+    "mode": "strict-candidate",
+    "completedWithoutAssertionFailure": true,
+    "recoveryOrbitContractPassed": true,
+    "captureCases": 17,
+    "recoveryCycles": 3,
+    "uncaughtBrowserErrors": 0,
+    "pageCrash": false,
+    "unexpectedBrowserDisconnect": false,
+    "auditPeakRssKiB": 1126072,
+    "browserExit": {
+      "code": 0,
+      "signal": null,
+      "intentional": true
+    },
+    "confirmedDefeat": {
+      "connected": true,
+      "loading": false,
+      "mode": "DEFAULT",
+      "cameraActionUsable": true,
+      "identityParity": {
+        "scene": true,
+        "camera": true,
+        "roster": true,
+        "drivers": true,
+        "avatar": true
+      },
+      "sameWorldFrames": 113,
+      "coveredFrames": 0,
+      "disconnectedFrames": 0,
+      "resourceRequests": 0
+    },
+    "railDestruction": {
+      "assetId": "harbor-38",
+      "meshCountBefore": 7,
+      "meshCountAfter": 7,
+      "retainedMeshes": 7,
+      "replacedMeshes": 0,
+      "slotsBefore": 5093,
+      "slotsAfter": 5093,
+      "matrixWrites": 4,
+      "colorWrites": 0,
+      "unchangedGeometryForRetainedMeshes": true
+    },
+    "gestures": [
+      {
+        "kind": "mouse",
+        "mode": "DEFAULT",
+        "confirmedTicksAdvanced": true,
+        "worldMovedMetres": 8.5,
+        "relativeCameraMovedMetres": 4.775,
+        "directionVectorChange": 0.8495
+      },
+      {
+        "kind": "touch",
+        "mode": "DEFAULT",
+        "confirmedTicksAdvanced": true,
+        "worldMovedMetres": 9.946,
+        "relativeCameraMovedMetres": 7.184,
+        "directionVectorChange": 1.1863
+      }
+    ],
+    "zeroTimerMode": "DEFAULT",
+    "confirmedRecoveryMode": "FIRST_PERSON",
+    "explicitTransportLossConnected": false,
+    "reconnectMode": "DEFAULT",
+    "fatalPhaseTiming": {
+      "frames": 15,
+      "firstRenderDelayMs": 2241.8,
+      "firstCompleteFrameDelayMs": 2251.4,
+      "maximumFrameGapMs": 699.8,
+      "maximumRenderDurationMs": 14.4
+    },
+    "coldLoadingTiming": {
+      "frames": 64,
+      "firstRenderDelayMs": 651.6,
+      "firstCompleteFrameDelayMs": 1225.0,
+      "maximumFrameGapMs": 2286.1,
+      "maximumRenderDurationMs": 2249.1
+    },
+    "environment": {
+      "dpr": 0.5,
+      "synchronousGpu": true,
+      "assetDelayMs": 1800,
+      "screenshots": false,
+      "cameraAdjustmentCases": false
+    },
+    "postAuditReviewCaptures": 2,
+    "omittedSceneryAssets": 15,
+    "fatalPhaseAllInstanceWrites": {
+      "matrices": 4,
+      "colors": 0
+    },
+    "recoveryFrameIdentityParity": {
+      "scene": true,
+      "roster": true,
+      "drivers": true,
+      "avatar": true
+    },
+    "recoveryIdentityFramesChecked": 113
+  },
+  "controlledChangedCompiledInputs": [
+    {
+      "path": "frontend/src/combat/VehicleHealthHUD.tsx",
+      "baselineSha256": "0d301aedb55e0d83cd1d6484ffeba325ed1e20f738f72a9846f2de2f6bf03e12",
+      "candidateSha256": "7e030feec28677b89f65415d3128effa8bbd2e5722035087a8959134dc69f0d1"
+    },
+    {
+      "path": "frontend/src/combat/vehicleHealthHUD.css",
+      "baselineSha256": "636ac5e712a06f1bb3e7e94df1f6ffebe6d71de3dfc3a69567f6781c1bc69aa0",
+      "candidateSha256": "6202f9f37521933bb8921f39c5c470b79a21b329e498bb7abae8930c1caacc9c"
+    },
+    {
+      "path": "frontend/src/components/PlayerCameraControls.tsx",
+      "baselineSha256": "4d1c4ede269a2fd6f4b95d5aae29c9ba8da977c40d0656fe21b151b0f000bb54",
+      "candidateSha256": "6524fb52ae226e69884644821e483f4a475f3c31be5e8580854b793f3d87759d"
+    },
+    {
+      "path": "frontend/src/components/camera/RecoveryCameraControls.tsx",
+      "baselineSha256": null,
+      "candidateSha256": "dd53d41ca46b8b633c2c7e6338f71cca7504c7fa34c30ff2b2ac963ac96bc95e"
+    },
+    {
+      "path": "frontend/src/components/camera/recoveryCamera.ts",
+      "baselineSha256": null,
+      "candidateSha256": "b8f0cf092db522824809288303172f8468d620468c06c044e56c5c71e27491ff"
+    },
+    {
+      "path": "frontend/src/controls/drivingCamera.ts",
+      "baselineSha256": "1d83c48b322a7b5b52e6850c4b121432e6f6a5e0de1ac185e98bd2478372377f",
+      "candidateSha256": "b3615050e2c51915f54cb89f2e9afd6f3c2dbbe7912350605f53bf13eef6a423"
+    },
+    {
+      "path": "frontend/src/controls/inputRouting.ts",
+      "baselineSha256": "2fe05c1e8da8075ee6f83afa603fdce413ebb839804c9182b61c33f1b95598ef",
+      "candidateSha256": "e4a999075b04667e79e507030d187109b22af6322f2c83f5d5b4982695d0b709"
+    },
+    {
+      "path": "frontend/src/effects/Cameras.tsx",
+      "baselineSha256": "e5dae0491b8977419095a67accd8fbc5b0cdc9ea03039c634fe7b437a76a48c9",
+      "candidateSha256": "009f78b0a581980a94645ba2da6acdd4d9306f9776cf900d11e5081b0affc963"
+    },
+    {
+      "path": "frontend/src/ui/ChatDock.tsx",
+      "baselineSha256": "18839feef8ffa1c8359bbb854b356cbab4de8e870de754eec948091fea848367",
+      "candidateSha256": "68143a281897ee9fea4dd9bb8ae30a6020bd08b7e707e8487576c0d8eff56bbc"
+    },
+    {
+      "path": "frontend/src/ui/ControlsPanel.tsx",
+      "baselineSha256": "bef5e69dbb938f1960f96cf0b29d7aa37ca99f7393e4e6251a4acf7b1796cfec",
+      "candidateSha256": "4a2278cf534819e06ed309db1a1d7d90c80b48296def915cfbf9ad33c5aac974"
+    },
+    {
+      "path": "frontend/src/ui/DrivingHUD.tsx",
+      "baselineSha256": "07ed002280dd8458e3fcbacb07544b723d7e01f2585d076bdc3fef713953c0b6",
+      "candidateSha256": "09ca63dc77edb6156e89ee3a616f9f977b1b7450f7428ff4b8e5fbf38570cf59"
+    },
+    {
+      "path": "frontend/src/ui/GameplayHeader.tsx",
+      "baselineSha256": "4179b409c1842d91f58461346dabe76194dc2d8c6c5b767581998ac70aab3d24",
+      "candidateSha256": "dd8179bbba3819331616b01f1063f98832c9697001d6ed7c4c60fe10d7ef2335"
+    },
+    {
+      "path": "frontend/src/ui/hud/UtilityDock.tsx",
+      "baselineSha256": "6673042cc6d358666a3d896ccdae31ebbd299a6911f70c4f390b34557e46b154",
+      "candidateSha256": "9a35567b8437c88dbc3ee004842a16e0b499389405cb04fa30eb8e2af2b737ee"
+    },
+    {
+      "path": "frontend/src/world/AuthoredWorld.tsx",
+      "baselineSha256": "21b83aec9009c0e3d308840285bd34a8c965d972deda04ee7440a8b5e68a5a1e",
+      "candidateSha256": "20beeb525c13a9a8b1081038d80934cfe27f7e29ce69b71a20ca02c4b5199883"
+    },
+    {
+      "path": "frontend/src/worldBuilder/fences/privateKit.ts",
+      "baselineSha256": "5d688b3acbcef6737855481db9e9c0bbc0ce84e3be3ee5291246df6c5f5abe49",
+      "candidateSha256": "bebd49be668c59caa9b990111d0dc001e87003742f3a69d4ffe1e853e2dfa514"
+    },
+    {
+      "path": "frontend/src/worldBuilder/generation/districtLink.ts",
+      "baselineSha256": "63ef8d53ddc420ca57cdde6a876990a32822baacf4004b9f4f5a95f44720ca60",
+      "candidateSha256": "8891cad6405e6dca99c22844a5d887319fa2a838b454a2dbd0b98687013f6022"
+    },
+    {
+      "path": "frontend/src/worldBuilder/generation/lakeAster.ts",
+      "baselineSha256": "bf607e5cf0de8fb67a1684fe92c5d155a5e83fc24cfed41bb6108d54058ae1cb",
+      "candidateSha256": "91af2ea87f854f43740a749035d8a92623083078534bbad085cf197188e5aa88"
+    },
+    {
+      "path": "frontend/src/worldBuilder/generation/mountainLink.ts",
+      "baselineSha256": null,
+      "candidateSha256": "e88913c75cc1a1bdf438c4bf8ef7c162c29b7dcd8124037d7a8215d7c7b1f6c8"
+    },
+    {
+      "path": "frontend/src/worldBuilder/panels/DistrictTools.tsx",
+      "baselineSha256": "86885d36e0a8abc3684334bf4579f8f60c6719d827a9de969e4de4966fa7f83b",
+      "candidateSha256": "2ac11bc0f74120d500ad5bc058e6ced8ae1e195f9a674616ee84609d9e661d21"
+    },
+    {
+      "path": "frontend/src/worldBuilder/panels/ExcavationTools.tsx",
+      "baselineSha256": "0b64308e88ca7a67d2d3e43986d42e82e3c4f95011f8b5661b13dc619c6ffa5c",
+      "candidateSha256": "405416b45f0052569125d067e14e726efc56965a8abf0f6b7952acb453fe0d45"
+    },
+    {
+      "path": "frontend/src/worldBuilder/scene/LayoutMeshes.tsx",
+      "baselineSha256": "1ce609cc8e26ac0ee54c4ab1df4f0ba8d62f2a634ea165d23f474a9bb67e9d09",
+      "candidateSha256": "e07723fa0bd68e576d46ef8825d8a01be98a6ae4dba41b85c1f1450c47e96584"
+    },
+    {
+      "path": "frontend/src/worldBuilder/scene/instanceVisibility.ts",
+      "baselineSha256": null,
+      "candidateSha256": "3db4853e6036dc74eb685382312faec8ddac0e18c30888d5995a9dde3765a2f2"
+    },
+    {
+      "path": "frontend/src/worldBuilder/state/excavationPreview.ts",
+      "baselineSha256": "49fb1789c629844b40974279572b6f62e6a6146160b8c8ec8a6826e7b8aaab28",
+      "candidateSha256": "7e2c83a813c02bd49c9b6163dc852b25a7c4bd7e641152491592904e9ef28087"
+    },
+    {
+      "path": "frontend/src/worldBuilder/state/localArt.ts",
+      "baselineSha256": null,
+      "candidateSha256": "d44b7f42c91bcbddce4d8dc483090b80cc15c9ab474241e44d0e6d3b96ff7fab"
+    },
+    {
+      "path": "frontend/src/worldBuilder/tunnels/TunnelLibrary.tsx",
+      "baselineSha256": null,
+      "candidateSha256": "e50c9ed50a7244b47d678fc3d86450eefce05227e15fdabe07f54d50408b6f9d"
+    },
+    {
+      "path": "frontend/src/worldBuilder/tunnels/privateTunnel.ts",
+      "baselineSha256": null,
+      "candidateSha256": "e406ee8b4edcd8fed91d96ff293e77234c66a9347daf30c530b31e5a2b57f938"
+    },
+    {
+      "path": "frontend/src/worldBuilder/tunnels/tunnelGeometry.ts",
+      "baselineSha256": null,
+      "candidateSha256": "e4f4f6ba3e2e995b792cd5f13458243a0e0ba1c8f7dd106a5be73b98c4341965"
+    }
+  ],
+  "installedMap": {
+    "bytes": 803405,
+    "sha256": "6c9e91c2457af4d225a026bf9de21b398f5c0d20a7a64570ca053255abb02c3a"
+  },
+  "parity": {
+    "controlled": {
+      "sameMap": true,
+      "sameVehicle": true,
+      "sameHero": true
+    },
+    "final": {
+      "sameMap": true,
+      "sameVehicle": true,
+      "sameHero": true
+    },
+    "sameInstrumentedFixtureAcrossAllRuns": true,
+    "fixtureSha256": "3585f5609cc5c53fac7d6bcf3a13c785dd76ccb88551393b882ce934648fd4ca"
+  },
+  "measurementScope": {
+    "authoredMatrixAndColorCounts": "THREE.InstancedMesh.setMatrixAt/setColorAt calls for captured meshes below authored-world; includes constructor/setup calls for replaced batches.",
+    "excludedFromMatrixCounts": "Direct BufferAttribute writes, including PR332 ShoreSpray point position/strength updates. No total weather CPU or GPU cost improvement is claimed.",
+    "timing": "Main scene render and RAF heartbeat probes include the complete rendered world, instrumentation overhead and explicit gl.finish. Optional image readbacks occur after timing is frozen."
+  },
+  "limits": [
+    "Controlled transport supplies authoritative-shaped snapshots; this is not a live multiplayer server or Rapier impact replay.",
+    "The real installed map, BRZ and seated Vesper render through production world/UI/camera code; unavailable scenery assets use their existing error boundaries, with the count recorded separately for each run.",
+    "Chromium runs single-process with SwiftShader at DPR 0.5 and explicit gl.finish; trace overhead, software shader compilation and automation affect all frame timings.",
+    "Operation counts and identity/resource parity are stronger causal evidence than these local wall-clock timings; no phone FPS or user-device crash cure is claimed.",
+    "Baseline runtime inputs match commit 1dd6bd4; only the opt-in audit fixture differed. Candidate includes current main plus focused fixes, pinned by compiled-source and bundle receipt hashes.",
+    "Earlier screenshot-enabled baseline attempts lost the whole Chromium process, once before any defeat. Native causes were not recorded; those attempts do not establish a game-death crash.",
+    "Optional phone review captures occur after diagnostics freeze and are excluded from the comparable timing phases.",
+    "The same-tab reconnect after a true transport loss remains in DEFAULT mode; the new world-entry path resets to FIRST_PERSON. Ordinary connected recovery restores the remembered FIRST_PERSON view in all three cycles.",
+    "The optional phone captures contain blue wireframe road fallbacks because private scenery GLBs are deliberately absent; these images verify recovery UI and camera state, not final scenery quality.",
+    "SIGTRAP at intentional single-process Chromium cleanup is retained in the receipts. None of the completed main audits lost the browser unexpectedly during their measured phases.",
+    "Public JSON contains source/receipt digests and derived statistics only, without private model bytes, local private paths, signed URLs or raw screenshots.",
+    "Cold first-ever exterior recovery was subsequently exercised in the separate paired cold comparison. It closed the prior warm-up coverage gap and exposed a proxy rebuild burst; its single paired software-render timing did not demonstrate lower cold-frame latency."
+  ],
+  "warmedCompatibility": {
+    "run": {
+      "baseCommit": "f0037b7bde11e99344d59009f8d33ec026532e35",
+      "sourceReceiptSha256": "6b6c680be01d9d40bad967497e98cfc750f5a2dd4a90b3ced285c289ae3c5331",
+      "bundleReceiptSha256": "ac3fee86a6daea7a86036228b5105004f54ce008dc3e317af0d5d6c92a901490",
+      "compiledSourceInputs": 1384,
+      "reportSha256": "a09bfd2b6437fe05e919b969fb8de84b772bb60c741bb6329d74c068b5dcd682",
+      "mode": "strict-candidate",
+      "completedWithoutAssertionFailure": true,
+      "recoveryOrbitContractPassed": true,
+      "captureCases": 17,
+      "recoveryCycles": 3,
+      "uncaughtBrowserErrors": 0,
+      "pageCrash": false,
+      "unexpectedBrowserDisconnect": false,
+      "auditPeakRssKiB": 1132948,
+      "browserExit": {
+        "code": null,
+        "signal": "SIGTRAP",
+        "intentional": true
+      },
+      "confirmedDefeat": {
+        "connected": true,
+        "loading": false,
+        "mode": "DEFAULT",
+        "cameraActionUsable": true,
+        "identityParity": {
+          "scene": true,
+          "camera": true,
+          "roster": true,
+          "drivers": true,
+          "avatar": true
+        },
+        "sameWorldFrames": 111,
+        "coveredFrames": 0,
+        "disconnectedFrames": 0,
+        "resourceRequests": 0
+      },
+      "railDestruction": {
+        "assetId": "harbor-38",
+        "meshCountBefore": 7,
+        "meshCountAfter": 7,
+        "retainedMeshes": 7,
+        "replacedMeshes": 0,
+        "slotsBefore": 5093,
+        "slotsAfter": 5093,
+        "matrixWrites": 4,
+        "colorWrites": 0,
+        "unchangedGeometryForRetainedMeshes": true
+      },
+      "gestures": [
+        {
+          "kind": "mouse",
+          "mode": "DEFAULT",
+          "confirmedTicksAdvanced": true,
+          "worldMovedMetres": 5.6,
+          "relativeCameraMovedMetres": 4.733,
+          "directionVectorChange": 0.8495
+        },
+        {
+          "kind": "touch",
+          "mode": "DEFAULT",
+          "confirmedTicksAdvanced": true,
+          "worldMovedMetres": 11.439,
+          "relativeCameraMovedMetres": 7.689,
+          "directionVectorChange": 1.2085
+        }
+      ],
+      "zeroTimerMode": "DEFAULT",
+      "confirmedRecoveryMode": "FIRST_PERSON",
+      "explicitTransportLossConnected": false,
+      "reconnectMode": "DEFAULT",
+      "fatalPhaseTiming": {
+        "frames": 12,
+        "firstRenderDelayMs": 83.6,
+        "firstCompleteFrameDelayMs": 89.9,
+        "maximumFrameGapMs": 2203.9,
+        "maximumRenderDurationMs": 9.9
+      },
+      "coldLoadingTiming": {
+        "frames": 64,
+        "firstRenderDelayMs": 561.4,
+        "firstCompleteFrameDelayMs": 1190.7,
+        "maximumFrameGapMs": 1993.3,
+        "maximumRenderDurationMs": 1963.7
+      },
+      "environment": {
+        "dpr": 0.5,
+        "synchronousGpu": true,
+        "assetDelayMs": 1800,
+        "screenshots": false,
+        "cameraAdjustmentCases": false
+      },
+      "postAuditReviewCaptures": 2,
+      "omittedSceneryAssets": 15,
+      "fatalPhaseAllInstanceWrites": {
+        "matrices": 4,
+        "colors": 0
+      },
+      "recoveryFrameIdentityParity": {
+        "scene": true,
+        "roster": true,
+        "drivers": true,
+        "avatar": true
+      },
+      "recoveryIdentityFramesChecked": 111
+    },
+    "changedCompiledInputsFromControlled": [
+      {
+        "path": "frontend/src/world/WeatherSky.tsx",
+        "controlledSha256": "90956a85c810f5bfa45c5d454596d32d7f45442fe70e3a9e1281cd691c629f50",
+        "finalSha256": "294b060b548f3e17f63951be90dbe9b8a94d6de907308ee80012495deb5d69b8"
+      },
+      {
+        "path": "frontend/src/world/landscapeWeather.ts",
+        "controlledSha256": null,
+        "finalSha256": "83ce4673cc21d68d15e72cdcea6f9616ad044afe4664926f99a7bf8fda29af2c"
+      },
+      {
+        "path": "frontend/src/world/props/CoastalWater.tsx",
+        "controlledSha256": "40a569218ff5be502ef12824d1b0db37dfa7b4ca3df8c967c97474989f7fb436",
+        "finalSha256": "18efac53b3193815f57729d4f5a9ed636f1ec8f765f891d2149bd7c996bd5823"
+      },
+      {
+        "path": "frontend/src/world/props/ShoreSpray.tsx",
+        "controlledSha256": null,
+        "finalSha256": "1c57a9950d0574c3fd2b4221b3babc522270c2e13878fd4bf213bcba91351f3f"
+      },
+      {
+        "path": "frontend/src/world/props/WetPavement.tsx",
+        "controlledSha256": "8c3182d1d4591640d4b3d886dbc1496d2bec39a8eddbf8e1fed0bb95bc5c3b06",
+        "finalSha256": "a61aecc38b008ff3341697d61423a4fabe2d817ee38deb3a70bf99f2d273fb7a"
+      },
+      {
+        "path": "frontend/src/world/skyShader.ts",
+        "controlledSha256": "0fa5e8a514f34f63605ef8a7016112b36102583f8715e29014ff7460ab990157",
+        "finalSha256": "e48b16ed04ad8e212f79ecee5008675dd06714f3b2b3e120f791870bdfebbc16"
+      },
+      {
+        "path": "frontend/src/world/terrainWeather.ts",
+        "controlledSha256": "868fde798bcfe2be48322bdd6e5d8162832c6b584b3d12ba35fec1e4ce62244d",
+        "finalSha256": "f5802fd95fb0529460f1ecd3929af30aaf6aea89612ee68d59983a107eb17437"
+      },
+      {
+        "path": "frontend/src/worldBuilder/scene/LandscapeMeshes.tsx",
+        "controlledSha256": "501908204cea3b3e5a7fcc442742ff517b2157bf520df5374a01b7ff1bceab29",
+        "finalSha256": "618e37f56aace115aef246be590ed50538f4ccbfd769c24c62a9ce3cd4b5c535"
+      },
+      {
+        "path": "frontend/src/worldBuilder/scene/LayoutMeshes.tsx",
+        "controlledSha256": "e07723fa0bd68e576d46ef8825d8a01be98a6ae4dba41b85c1f1450c47e96584",
+        "finalSha256": "03c595882cf59e1acf364c158ce66092992ba432c617f543747f5ab608c0cbb8"
+      }
+    ],
+    "sourceNote": "This compatibility run includes merged PR332 weather changes on base f0037b7. The controlled comparison remains the candidate on base 2dcc1d3.",
+    "mainAuditCompleteAttempts": 2,
+    "earlierAttempt": {
+      "reportSha256": "45eb7581e64d14c294a88ac1e0d15a4bbbf841efbc6b0cba7fdde00c2b6273e7",
+      "mainAuditComplete": true,
+      "strictDeviations": [],
+      "unexpectedBrowserErrors": 0,
+      "postAuditFailure": "The optional phone review expected Pinch to zoom but the fixture used its desktop-browser Scroll to zoom fallback.",
+      "correction": "The fixture mounts GameUI without App\u2019s GameController device tracker. The runner now emulates a mobile browser before mounting the review banner, then sends a trusted touch tap to the real Orbit action. No runtime or fixture code changed."
+    },
+    "mobileReview": {
+      "excludedFromTiming": true,
+      "mobileBrowserEmulated": true,
+      "trustedTouchRecenter": true,
+      "hintAssertionPassed": "Pinch to zoom",
+      "completedCaptures": 2
+    },
+    "compiledInputCountChecked": 1384,
+    "compiledInputsMatchedCheckoutWhenCaptured": true
+  },
+  "coldFirstRecoveryComparison": {
+    "before": {
+      "schema": "avensky.cold-first-recovery-before.v1",
+      "baseCommit": "ecd725fd89044f67c713df625cefab464db90637",
+      "sourceNote": "Base ecd725f with the focused death/camera/authored-world fixes and radio-caption recovery CSS guard, before the follow-up building-proxy stability fix.",
+      "compiledSourceInputs": 1387,
+      "sourceReceiptSha256": "f01b547686fa5254d924141033353414e9c4374c5fcacc6826c82596856fa6bc",
+      "bundleReceiptSha256": "5414c3bfa2602355db198176eda6ac520dcf8163fc47935e6e217f50a219617b",
+      "reportSha256": "82062ae69c30b9d0d3d8dce73fb996e1c7ab9050667add213744550fbaeffc47",
+      "scriptOutcome": "The expected all-authored-batches-stable assertion failed after all eight state captures. All other lifecycle checks passed; the cold trace invariants below were independently verified from the retained trace.",
+      "deviations": [
+        "one destroyed rail preserves unrelated authored mesh identities, geometry and slots"
+      ],
+      "recordedStates": [
+        "entry-first-frames",
+        "entry-ready",
+        "full-speed-first-person",
+        "fatal-impact-first-person",
+        "defeat-mouse-orbit",
+        "defeat-touch-orbit",
+        "impact-waiting-for-safe-spawn",
+        "impact-recovered-first-person"
+      ],
+      "coldTrace": {
+        "priorFrames": 87,
+        "priorRenderedModes": [
+          "FIRST_PERSON"
+        ],
+        "recoveryFrames": 61,
+        "coveredFrames": 0,
+        "loadingFrames": 0,
+        "disconnectedFrames": 0,
+        "identityParity": {
+          "scene": true,
+          "roster": true,
+          "drivers": true,
+          "avatar": true
+        },
+        "resourceRequestsAfterImpact": 0,
+        "returnedView": "FIRST_PERSON"
+      },
+      "authoredWork": {
+        "matrixWrites": 1222,
+        "colorWrites": 609,
+        "retainedMeshes": 5,
+        "replacedMeshes": 2,
+        "slotsBefore": 5093,
+        "slotsAfter": 5093,
+        "railBatchRetained": true,
+        "railBatchSlots": 4392,
+        "railMatrixWrites": 4,
+        "buildingProxyMatrixWrites": 1218,
+        "buildingProxyColorWrites": 609
+      },
+      "buildingProxyAttribution": {
+        "source": "frontend/src/world/props/HarborStructures.tsx:HarborBuildingLods",
+        "enterRadiusMetres": 160,
+        "retainedRadiusMetres": 180,
+        "building": "harbor-16",
+        "parts": 15,
+        "firstPersonDistanceMetres": 160.91,
+        "firstRecoveryDistanceMetres": 144.21,
+        "nearPartsBefore": 100,
+        "nearPartsAfter": 115,
+        "farPartsBefore": 509,
+        "farPartsAfter": 494,
+        "description": "The same 609 building proxy parts move between two near/far arrays. Both InstancedMesh objects are replaced, causing 609 constructor identity writes, 609 transform setup writes and 609 color writes.",
+        "observedReplacementCalls": [
+          {
+            "tier": "far",
+            "newSlots": 494,
+            "matrixWrites": 988,
+            "colorWrites": 494
+          },
+          {
+            "tier": "near",
+            "newSlots": 115,
+            "matrixWrites": 230,
+            "colorWrites": 115
+          }
+        ]
+      },
+      "fatalPhaseTimingMs": {
+        "firstRenderDelayMs": 445.59999999403954,
+        "firstCompleteFrameDelayMs": 1809.0999999940395,
+        "frameGapMs": {
+          "samples": 11,
+          "p50": 138.5,
+          "p95": 1601.6000000089407,
+          "p99": 1601.6000000089407,
+          "max": 1601.6000000089407
+        },
+        "renderDurationMs": {
+          "samples": 12,
+          "p50": 8.099999994039536,
+          "p95": 1363.5,
+          "p99": 1363.5,
+          "max": 1363.5
+        },
+        "heartbeatGapMs": {
+          "samples": 11,
+          "p50": 133.40000000000146,
+          "p95": 1599.9000000000015,
+          "p99": 1599.9000000000015,
+          "max": 1599.9000000000015
+        }
+      },
+      "gestures": [
+        {
+          "kind": "mouse",
+          "mode": "DEFAULT",
+          "worldMovedMetres": 8.52420000000265,
+          "relativeCameraMovedMetres": 4.923277106003778,
+          "ticksAdvanced": true
+        },
+        {
+          "kind": "touch",
+          "mode": "DEFAULT",
+          "worldMovedMetres": 12.675700000002564,
+          "relativeCameraMovedMetres": 6.8477412033390905,
+          "ticksAdvanced": true
+        }
+      ],
+      "unexpectedErrors": 0,
+      "pageCrash": false,
+      "browserDisconnected": false,
+      "environment": {
+        "freshChromiumProcess": true,
+        "freshPage": true,
+        "viewport": [
+          844,
+          390
+        ],
+        "dpr": 0.5,
+        "assetDelayMs": 1800,
+        "renderer": "SwiftShader",
+        "explicitGpuFinish": true,
+        "priorFailurePage": false,
+        "priorChaseOrOrbit": false,
+        "priorRainDiagnostic": false
+      },
+      "limits": [
+        "Controlled snapshots exercise presentation, not live-server impact physics.",
+        "This is the first rendered exterior recovery view in the fresh browser process; browser/OS/driver disk caches were not purged.",
+        "The measured wall-clock stall combines cold rendering, LOD transitions, rail destruction, instrumentation and software-driver work. It does not isolate the proxy cost or establish physical-device performance.",
+        "Missing private scenery uses existing fallbacks; the two proxy-array replacements are real behavior of that fallback path.",
+        "Matrix/color counts exclude direct point-buffer writes such as ShoreSpray."
+      ]
+    },
+    "after": {
+      "baseCommit": "ecd725fd89044f67c713df625cefab464db90637",
+      "sourceNote": "Same ecd725f base and radio-caption CSS guard as cold-before, plus the stable building-proxy visibility fix.",
+      "compiledSourceInputs": 1387,
+      "sourceReceiptSha256": "8d50f1e3e16a5cc6283e2164fb08edc087ebee34bbbf58fba072a850379643dc",
+      "bundleReceiptSha256": "4c191c2069dfe3661b4f3327113adc02df0475c104bbae2e2421f21150020dab",
+      "reportSha256": "be165f75108b34c48d8e18403f9f8c679f004ae903b040dbbdcc9d37149fa32d",
+      "scriptPassed": true,
+      "auditComplete": true,
+      "strictDeviations": [],
+      "recordedStates": [
+        "entry-first-frames",
+        "entry-ready",
+        "full-speed-first-person",
+        "fatal-impact-first-person",
+        "defeat-mouse-orbit",
+        "defeat-touch-orbit",
+        "impact-waiting-for-safe-spawn",
+        "impact-recovered-first-person"
+      ],
+      "coldTrace": {
+        "verified": true,
+        "priorRenderedModes": [
+          "FIRST_PERSON"
+        ],
+        "priorFrames": 93,
+        "recoveryFrames": 63,
+        "returnedMode": "FIRST_PERSON",
+        "resourceRequestsAfterImpact": 0,
+        "skippedWarmups": [
+          "injected chunk-failure page",
+          "turn/rain diagnostics",
+          "chase/overhead views",
+          "camera adjustment"
+        ],
+        "environment": "Fresh Chromium process and page; detailed driver/cockpit entry completes before impact. First exterior recovery view is cold in this run; browser/OS disk caches and software-driver caches are not purged.",
+        "coveredFrames": 0,
+        "loadingFrames": 0,
+        "disconnectedFrames": 0,
+        "identityParity": {
+          "scene": true,
+          "roster": true,
+          "drivers": true,
+          "avatar": true
+        }
+      },
+      "unexpectedErrors": 0,
+      "pageCrash": false,
+      "browserDisconnected": false,
+      "authoredWork": {
+        "matrixWrites": 34,
+        "colorWrites": 0,
+        "retainedMeshes": 7,
+        "replacedMeshes": 0,
+        "slotsBefore": 5702,
+        "slotsAfter": 5702,
+        "buildingProxyVisibilityMatrixWrites": 30,
+        "buildingProxyColorWrites": 0,
+        "railMatrixWrites": 4,
+        "allInstancedMatrixWrites": 34,
+        "allInstancedColorWrites": 0
+      },
+      "fatalPhaseTimingMs": {
+        "firstRenderDelayMs": 100.59999999403954,
+        "firstCompleteFrameDelayMs": 1941.2000000029802,
+        "frameGapMs": {
+          "samples": 11,
+          "p50": 526.7999999970198,
+          "p95": 1855.9000000059605,
+          "p99": 1855.9000000059605,
+          "max": 1855.9000000059605
+        },
+        "renderDurationMs": {
+          "samples": 12,
+          "p50": 8,
+          "p95": 1840.6000000089407,
+          "p99": 1840.6000000089407,
+          "max": 1840.6000000089407
+        },
+        "heartbeatGapMs": {
+          "samples": 11,
+          "p50": 516.6999999999971,
+          "p95": 1866.5999999999985,
+          "p99": 1866.5999999999985,
+          "max": 1866.5999999999985
+        }
+      },
+      "gestures": [
+        {
+          "kind": "mouse",
+          "mode": "DEFAULT",
+          "worldMovedMetres": 8.099999999999966,
+          "relativeCameraMovedMetres": 4.9351673983808135,
+          "ticksAdvanced": true
+        },
+        {
+          "kind": "touch",
+          "mode": "DEFAULT",
+          "worldMovedMetres": 9.611599999994098,
+          "relativeCameraMovedMetres": 6.862655985466412,
+          "ticksAdvanced": true
+        }
+      ],
+      "browserExit": {
+        "code": 0,
+        "signal": null,
+        "intentional": true
+      },
+      "peakRssKiB": 999104,
+      "compiledInputsMatchedCheckoutWhenCaptured": true,
+      "environment": {
+        "freshChromiumProcess": true,
+        "freshPage": true,
+        "viewport": [
+          844,
+          390
+        ],
+        "dpr": 0.5,
+        "assetDelayMs": 1800,
+        "renderer": "SwiftShader",
+        "explicitGpuFinish": true
+      }
+    },
+    "changedCompiledInputs": [
+      {
+        "path": "frontend/src/world/props/HarborStructures.tsx",
+        "beforeSha256": "57d1e1b5319654522599be84bb25c20b7c0ec7944d84d88e17e1ac7fa565b4fb",
+        "afterSha256": "ebc7d9dff81f2e284a3b66e20f71d8853d2c41d5a4bfadd5a22699a2e48a2890"
+      },
+      {
+        "path": "frontend/src/worldBuilder/scene/LayoutMeshes.tsx",
+        "beforeSha256": "03c595882cf59e1acf364c158ce66092992ba432c617f543747f5ab608c0cbb8",
+        "afterSha256": "2163274305d4258e4c0192ae4ce269716f013f62c5c9664207d1f578a941071c"
+      }
+    ],
+    "parity": {
+      "sameMap": true,
+      "sameBrz": true,
+      "sameHero": true,
+      "sameFixture": true,
+      "sameGeneratedMapDescription": true,
+      "sameScenarioSettings": true
+    },
+    "assertion": "The all-authored-meshes-stable assertion was kept unchanged: it failed before and passed after the proxy fix.",
+    "coldVersusWarmed": "The earlier full sequence visited chase before defeat. Both paired cold runs use a fresh Chromium process and page, enter directly in FIRST_PERSON, and trigger fatal impact before any chase/orbit/rain/editor diagnostics or injected failure page. Host, browser and driver disk caches were not purged.",
+    "storageTradeoff": {
+      "additionalRetainedProxySlots": 609,
+      "totalAuthoredSlotsBeforeFix": 5093,
+      "totalAuthoredSlotsAfterFix": 5702,
+      "additionalMatrixAttributeBytes": 38976,
+      "additionalColorAttributeBytes": 7308,
+      "additionalTypedAttributeBytes": 46284,
+      "newCanonicalMatrixCopyBytes": 77952,
+      "storageScope": "Source-derived typed-array sizes; matching GPU attribute capacity is also retained. Maps/Sets, JavaScript objects and driver overhead are not included. These are not process-RSS deltas.",
+      "observedFatalFrameSubmittedTrianglesBefore": 363370,
+      "observedFatalFrameSubmittedTrianglesAfter": 370678,
+      "submittedTriangleIncrease": 7308,
+      "triangleScope": "Zero-scaled hidden proxy slots still contribute to renderer submitted-triangle counts when both batches draw. This is not a measurement of GPU time or visible pixel cost."
+    },
+    "timingConclusion": "The source change removes the measured proxy reconstruction burst, but this single paired SwiftShader run did not reduce cold first-exterior latency: first completed post-impact frame 1,809.1 ms before versus 1,941.2 ms after; maximum measured render 1,363.5 ms versus 1,840.6 ms. No first-frame-latency or phone-FPS improvement is claimed.",
+    "sourceGuard": {
+      "discardedBuildCaughtBeforeBrowser": true,
+      "changedPath": "frontend/src/store/selection/generated/maps.json",
+      "reason": "An unrelated generated description was restored during the first cold-after build. The strict current-source guard prevented browser launch; the bundle was rebuilt against the restored file. Accepted before/after receipts contain identical generated map-description hashes."
+    },
+    "remainingLimits": [
+      "Controlled snapshots test presentation and recovery ownership, not live-server collision physics.",
+      "The exact user-device crash was not reproduced. No unexpected application error, WebGL loss or browser crash occurred in the accepted cold-after run.",
+      "Private scenery remains absent, so this comparison includes the real building-facade fallback path.",
+      "Matrix/color counters exclude direct point-buffer writes, including ShoreSpray; global timings include complete rendering and instrumentation.",
+      "Production build/typecheck and CI gates are separate from this instrumented browser bundle."
+    ]
+  },
+  "latestAcceptedSource": {
+    "baseCommit": "ecd725fd89044f67c713df625cefab464db90637",
+    "sourceReceiptSha256": "8d50f1e3e16a5cc6283e2164fb08edc087ebee34bbbf58fba072a850379643dc",
+    "bundleReceiptSha256": "4c191c2069dfe3661b4f3327113adc02df0475c104bbae2e2421f21150020dab",
+    "compiledInputsMatchedCheckoutWhenCaptured": true,
+    "compiledSourceInputs": 1387,
+    "run": "coldFirstRecoveryComparison.after"
+  }
+}

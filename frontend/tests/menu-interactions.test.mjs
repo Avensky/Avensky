@@ -315,7 +315,7 @@ test("mouse, keyboard and polled gamepad navigate the real menus and preferences
         bubbles: true, pointerType:"mouse", button:0,
       })));
       assert.equal(ui.getState().screen, "main");
-      const projects = await waitControl('[aria-label="World projects"]');
+      const projects = await waitControl('[aria-label="World updates"]');
       assert.ok(projects, "World Editor opens its destination picker in the live garage");
       await act(async () => projects.click());
       assert.equal(ui.getState().screen, "world_builder");

@@ -1,7 +1,8 @@
-import { StrictMode, useEffect } from 'react'
+import { StagingLoadError } from "./StagingLoadError";
+import { lazy, Suspense, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client'
 import { endPlayerSession } from './net/endPlayerSession'
-import './index.css'
+import './index.css';
 import App from './App.tsx'
 import { useGLTF } from '@react-three/drei'
 import { stagingAssetsEnabled } from './assets/runtimeAssets'
@@ -9,22 +10,26 @@ import { AssetBoundary } from './components/debugger/AssetBoundary'
 // Serve mesh decoding with the app, including when a CDN is unreachable.
 useGLTF.setDecoderPath('/draco/')
 
-function StagingLoadError() {
-  useEffect(() => {
-    document.getElementById('startup-screen')?.remove();
-    window.dispatchEvent(new CustomEvent('avensky:entry-view', { detail: 'recovery' }));
-  }, [])
-  return <main role="alert">
-    <h1>Staging could not load</h1>
-    <p>Check that you have staging access and reload. If the problem persists, ask the staging operator to check the asset release.</p>
-    <button onClick={() => location.reload()}>Reload</button>
-  </main>
-}
-
+const VehicleReview = lazy(()=>import("./game/preview/VehicleReview"));
+const FleetCheck = lazy(()=>import("./game/preview/FleetCheckPage"));
+const StagingLapCheck = lazy(() => import("./game/qa/StagingLapCheck"));
 let game: Root | undefined;
 function mountGame() {
   if (game) return;
   game = createRoot(document.getElementById('root')!);
+  if (stagingAssetsEnabled && location.origin === "https://staging.avensky.com" && new URLSearchParams(location.search).has("ib-loop-check")) {
+    game.render(<AssetBoundary fallback={<StagingLoadError />}><Suspense fallback={null}><StagingLapCheck /></Suspense></AssetBoundary>);
+    return;
+  }
+  const model=stagingAssetsEnabled && new URLSearchParams(location.search).get("vehicle-review");
+  if (model) {
+    game.render(<AssetBoundary fallback={<StagingLoadError />}><Suspense fallback={null}><VehicleReview model={model}/></Suspense></AssetBoundary>);
+    return;
+  }
+  if (stagingAssetsEnabled && new URLSearchParams(location.search).has("fleet-check")) {
+    game.render(<Suspense fallback={null}><FleetCheck /></Suspense>);
+    return;
+  }
   game.render(
     <StrictMode>
       {stagingAssetsEnabled

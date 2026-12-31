@@ -5,6 +5,7 @@ import { useMenuInputDevice } from "../../components/controller/useMenuInputDevi
 import { isMobileBrowser } from "../../controls/inputDevice";
 import { isTypingTarget } from "../../controls/inputRouting";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
+import { DrivingHintDismiss } from "../../ui/DrivingHintDismiss";
 import { useTextKeyboardStore } from "../../store/text/keyboardStore";
 import { useGarageParking, clearParkingInput, setParkingInput } from "../preview/garageParkingStore";
 import { useGarageParkingVehicle } from "../preview/garageParkingVehicle";
@@ -23,7 +24,9 @@ export function GarageDriveOverlay() {
   const reloadRequired = useGarageParking(state => state.reloadRequired);
   const cameraView = useGarageParking(state => state.cameraView);
   const bindings = usePreferencesStore(state => state.bindings);
-  const { heroId, name, loaner } = useGarageParkingVehicle();
+  const hints = usePreferencesStore(state => state.drivingHints);
+  const { heroId, name, loaner, craft } = useGarageParkingVehicle();
+  const cameraLabel = cameraView === "chase" ? "Chase" : craft ? "Roof" : "Driver";
   const device = useMenuInputDevice();
   const showTouch = device === "touch" || isMobileBrowser();
   // Give the controls their first paint, then fetch the gameplay module while
@@ -128,9 +131,9 @@ export function GarageDriveOverlay() {
         onPress={() => useGarageParking.getState().retryDeparture(heroId)}>
         <ControlGlyph controller="A" keyboard="Enter" />{reloadRequired ? "Reload game" : "Retry"}
       </GameButton>}
-      <GameButton aria-label={`Camera: ${cameraView === "driver" ? "Driver" : "Chase"}`} variant="custom" className="garage-drive-action chamfered-frame" disabled={joining}
+      <GameButton aria-label={`Camera: ${cameraLabel}`} variant="custom" className="garage-drive-action chamfered-frame" disabled={joining}
         onPress={() => useGarageParking.getState().cycleCamera()}>
-        <ControlGlyph controller="VIEW" keyboard="C" /><span>Camera<small>{cameraView === "driver" ? "Driver" : "Chase"}</small></span>
+        <ControlGlyph controller="VIEW" keyboard="C" /><span>Camera<small>{cameraLabel}</small></span>
       </GameButton>
       <GameButton aria-label="Park" variant="custom" className="garage-drive-action chamfered-frame" disabled={joining} onPress={() => useGarageParking.getState().park()}>
         <ControlGlyph controller="Y" keyboard="F" />Park
@@ -138,11 +141,12 @@ export function GarageDriveOverlay() {
     </div>
     {showTouch && <><div className="garage-drive-steering">{control("left")}{control("right")}</div>
       <div className="garage-drive-pedals">{control("reverse")}{control("brake")}{control("forward")}</div></>}
-    {device !== "touch" && <div className="garage-drive-hints">
+    {device !== "touch" && hints && <div className="garage-drive-hints">
         <span><ControlGlyph controller="LS" keyboard={`${keyLabel(bindings.left)} / ${keyLabel(bindings.right)}`}/> Steer</span>
         <span><ControlGlyph controller="RT" keyboard={keyLabel(bindings.forward)}/> Gas</span>
         <span><ControlGlyph controller="LT" keyboard={keyLabel(bindings.reverse)}/> {device === "controller" ? "Brake / reverse" : "Reverse"}</span>
         <span><ControlGlyph controller="B" keyboard={`${keyLabel(bindings.brake)} / ${keyLabel(bindings.handbrake)}`}/> Brake</span>
+        <DrivingHintDismiss />
       </div>}
   </section>;
 }

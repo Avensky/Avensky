@@ -63,3 +63,44 @@ test('all triggers have content, positive cooldowns and known predicates',()=>{
  assert.equal(c.personality.budget,16);assert.equal(c.personality.maximumPerClass,5);
  assert.equal(c.personality.specialtyBudget,4);assert.equal(c.personality.maximumPerSpecialty,2);
 });
+
+test('every Japanese script has a matching English catalog caption', () => {
+  const localized = JSON.parse(readFileSync(new URL('./garage-ja.v1.json', import.meta.url), 'utf8'));
+  for (const [id, translation] of Object.entries(localized)) {
+    assert.match(translation, /[ぁ-んァ-ン]/);
+    assert.ok(c.entries.find(item => item.id === id)?.lines[0].subtitle, id);
+  }
+  assert.match(localized['idle.story.brother'], /お兄ちゃん/);
+});
+
+test('garage jokes stay in the right scene and have complete native scripts', () => {
+  const es = JSON.parse(readFileSync(new URL('./garage-es.v1.json', import.meta.url), 'utf8'));
+  const ja = JSON.parse(readFileSync(new URL('./garage-ja.v1.json', import.meta.url), 'utf8'));
+  const jokes = c.entries.filter(entry => entry.tags.includes('garage_banter'));
+  assert.equal(jokes.length, 6);
+  for (const { id, triggerId, eligibility } of jokes) {
+    assert.ok(es.lines[id] && ja[id], id);
+    assert.equal(triggers.get(triggerId).scope, 'self');
+    if (triggerId === 'idle.story') {
+      assert.deepEqual(eligibility.predicates, [{ field: 'beat', op: 'eq', value: 'home' }]);
+    }
+  }
+  assert.match(es.regions['es-ES']['vehicle.select.inspection'], /ITV/);
+});
+
+test('the wardrobe thought is spoken and the family tune is captioned', () => {
+  const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'));
+  const es = read('./garage-es.v1.json').lines;
+  const ja = read('./garage-ja.v1.json');
+  const jaVariants = read('./garage-ja-variants.v1.json');
+  const english = id => c.entries.find(entry => entry.id === id).lines[0].subtitle;
+  const wardrobe = 'wardrobe.item.002', humming = 'idle.story.hum';
+  assert.equal(english(wardrobe), 'Maybe in a different color.');
+  assert.equal(es[wardrobe], 'Tal vez en otro color.');
+  assert.equal(ja[wardrobe], '別の色もいいかも。');
+  assert.equal(jaVariants.yui[wardrobe], 'ちがう色もかわいいかも。');
+  assert.equal(english(humming), '[Hums a tune]');
+  assert.equal(es[humming], '[Tararea una melodía]');
+  assert.equal(ja[humming], '［鼻歌を歌う］');
+  assert.ok(Object.values(jaVariants).every(variant => !(humming in variant)));
+});

@@ -1,0 +1,252 @@
+name: Palm Exit 5A native drive
+run-name: Drive Palm, Silver Strand, the I-5N flyover and Exit 5A at ${{ github.sha }}
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/palm-5a-native.yml'
+      - 'avenlab-server/src/world/circuit_mixed.rs'
+      - 'avenlab-server/src/server/tests/regional.rs'
+      - 'avenlab-server/src/world/regional_mixed_room.rs'
+      - 'avenlab-server/src/world/regional_mixed_room/logan_crossing.rs'
+      - 'avenlab-server/src/world/regional_mixed_room/street_ground.rs'
+      - 'avenlab-server/src/world/streetGround.json'
+      - 'avenlab-server/src/world/regional_mixed_room/crossing/tests.rs'
+      - 'avenlab-server/src/world/regional_mixed_room/crossing/west.rs'
+      - 'avenlab-server/src/world/regional_mixed_room/palm.rs'
+      - 'avenlab-server/src/world/regional_mixed_room/teleport.rs'
+      - 'avenlab-server/src/world/palm.json'
+      - 'avenlab-server/src/world/palmNorth.json'
+      - 'avenlab-server/src/world/palmWest.json'
+      - 'avenlab-server/src/world/palmMedians.json'
+      - 'avenlab-server/src/world/palmWalks.json'
+      - 'avenlab-server/src/world/palmRainbow.json'
+      - 'avenlab-server/src/world/regional_mixed_room/crossing/rainbow.rs'
+      - 'avenlab-server/src/world/palmStreets.json'
+      - 'avenlab-server/src/world/palmMain.json'
+      - 'avenlab-server/src/world/palmSeats.json'
+      - 'avenlab-server/src/world/palmLoop.json'
+      - 'avenlab-server/src/world/palmCycle.json'
+      - 'avenlab-server/src/world/palmCrossing.json'
+      - 'avenlab-server/src/world/palmStation.json'
+      - 'avenlab-server/src/world/regional_mixed_room/crossing/station.rs'
+      - 'avenlab-server/src/world/regional_mixed_room/crossing.rs'
+      - 'avenlab-server/src/world/regional_mixed_room/crossing/streets.rs'
+      - 'avenlab-server/src/world/regional_mixed_room/crossing/main_street.rs'
+      - 'frontend/src/world/palmFreeDrive.ts'
+      - 'frontend/src/world/strandAlignment.ts'
+      - 'frontend/src/worldBuilder/roads/palmFork.ts'
+      - 'frontend/src/worldBuilder/roads/streetSection.ts'
+      - 'frontend/src/worldBuilder/roads/curbParking.ts'
+      - 'frontend/src/worldBuilder/roads/strand*'
+      - 'avenlab-server/src/world/regional_mixed_room/palm/tests/corridor.rs'
+permissions: {}
+jobs:
+  staging-role:
+    if: github.repository == 'Avensky/Avensky' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    environment: staging
+    permissions: {}
+    outputs:
+      arn: ${{ steps.config.outputs.arn }}
+    steps:
+      - id: config
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          if [[ ! "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$ ]]; then
+            echo '::error::The established staging publisher role variable is unavailable in this run.'
+            exit 1
+          fi
+          printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
+  drive:
+    needs: staging-role
+    if: github.repository == 'Avensky/Avensky' && github.ref == 'refs/heads/main'
+    # Keep the existing main-branch OIDC subject. Only the config job uses staging.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          lfs: false
+          persist-credentials: false
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+      - name: Generate test guides with the game lane sampler
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          node --input-type=module -e "import {palmLane} from './frontend/src/world/palmFreeDrive.ts'; console.log(JSON.stringify([palmLane('inside'),palmLane('outside')]))" > "$RUNNER_TEMP/exit5a-lanes.json"
+          node --input-type=module -e "import {buildStrandCorridor} from './frontend/src/worldBuilder/roads/strandCorridor.ts'; console.log(JSON.stringify(buildStrandCorridor()))" > "$RUNNER_TEMP/strand-north.json"
+      - name: Build the locked server tests before reading private data
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          rustup default stable
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_palm_exit_drive --no-run
+      - id: reader
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.staging-role.outputs.arn }}
+          role-duration-seconds: 900
+          role-session-name: palm-drive-${{ github.run_id }}
+          inline-session-policy: >-
+            {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"s3:GetObject","Resource":"arn:aws:s3:::caring-vegan/staging/objects/5c556cdca0c59875d305d4dc8773e716691532eadf36a70e6295fb46223022be"}]}
+          output-env-credentials: false
+          output-credentials: true
+          mask-aws-account-id: true
+      - name: Verify the frozen Point Loma ZIP and isolate the four native room files
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.reader.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.reader.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.reader.outputs.aws-session-token }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+          AVENLAB_STAGING_RACE_SHA256: d9d4cc503932af299a2be07db0b65a7da645462234b87f99931b7e263dda543f
+        run: |
+          umask 077
+          python3 -I -S - <<'PY'
+          import hashlib, json, os, stat, subprocess, zipfile
+          from pathlib import Path
+
+          digest = "5c556cdca0c59875d305d4dc8773e716691532eadf36a70e6295fb46223022be"
+          private = Path(os.environ["RUNNER_TEMP"]) / "palm-5a-native"
+          archive = private / "room.zip"
+          normal = private / "normal"
+
+          def unpack(bundle, name, limit, expected):
+              entry, = [item for item in bundle.infolist() if item.orig_filename == "normal/" + name]
+              if stat.S_IFMT(entry.external_attr >> 16) not in (0, stat.S_IFREG) or not 0 < entry.file_size <= limit:
+                  raise ValueError()
+              data = bundle.read(entry)
+              if hashlib.sha256(data).hexdigest() != expected:
+                  raise ValueError()
+              with (normal / name).open("xb") as out:
+                  out.write(data)
+
+          try:
+              private.mkdir(mode=0o700)
+              normal.mkdir(mode=0o700)
+              subprocess.run(["aws", "s3api", "get-object", "--region", "us-west-2",
+                              "--bucket", "caring-vegan", "--key", "staging/objects/" + digest,
+                              str(archive)], check=True, timeout=240,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+              with archive.open("rb") as source:
+                  if archive.stat().st_size != 125796690 or hashlib.file_digest(source, "sha256").hexdigest() != digest:
+                      raise ValueError()
+              with zipfile.ZipFile(archive) as bundle:
+                  unpack(bundle, "manifest.json", 16 << 10, os.environ["AVENLAB_STAGING_RACE_SHA256"])
+                  manifest = json.loads((normal / "manifest.json").read_bytes())
+                  unpack(bundle, "world.json", 32 << 20, manifest["document_sha256"])
+                  unpack(bundle, "prefabs.json", 32 << 20, manifest["prefabs_sha256"])
+                  unpack(bundle, "collision.bin", 192 << 20, manifest["collision_sha256"])
+              archive.unlink()
+          except Exception:
+              raise SystemExit("Point Loma read or integrity check failed.") from None
+          PY
+      - name: Drive Palm Avenue, both exits and the freeway return with the native BRZ
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+          AVENLAB_STAGING_RACE_SHA256: d9d4cc503932af299a2be07db0b65a7da645462234b87f99931b7e263dda543f
+          AVENLAB_PALM_LANES: ${{ runner.temp }}/exit5a-lanes.json
+          AVENLAB_PALM_TEST_DIR: ${{ runner.temp }}/palm-5a-native/normal
+          CARGO_NET_OFFLINE: 'true'
+          RUST_TEST_THREADS: '2'
+        run: |
+          umask 077
+          log="$RUNNER_TEMP/palm-5a-native/drive.log"
+          failed=0
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_palm_walks_page_across_the_seam_without_granting_road_access >"$log" 2>&1 || failed=1
+          if [[ "$failed" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log"; then
+            echo '::error::Palm walking, cycling or median contact failed.'
+            failed=1
+          fi
+          status=0
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_logan_garage_crossing -- --ignored --nocapture --test-threads=1 >"$log" 2>&1 || status=$?
+          if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log" ||
+              ! LC_ALL=C grep -aEx 'Logan passes=2 outbound_ticks=[1-9][0-9]* inbound_ticks=[1-9][0-9]*' "$log"; then
+            echo '::error::The two-way Logan garage crossing failed or was skipped.'
+            LC_ALL=C grep -aoE 'src/world/regional_mixed_room/logan_crossing\.rs:[0-9]+:[0-9]+' "$log" || true
+            failed=1
+          fi
+          # Match a fixed allowlist of drive summaries. Raw logs can contain
+          # private geometry, so publish only the counters and assertion sites.
+          check_routes() {
+            local filter="$1" status=0 lane
+            shift
+            cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server "$filter" -- --ignored --nocapture --test-threads=1 >"$log" 2>&1 || status=$?
+            for lane in "$@"; do
+              if ! LC_ALL=C grep -aEx "Exit5A lane=$lane ticks=[0-9]+ distance=[0-9]+([.][0-9]+)? progress=[0-9]+([.][0-9]+)? error=[0-9]+([.][0-9]+)? airborne=[0-9]+ offroad=[0-9]+ speed=[0-9]+([.][0-9]+)? stopped=(true|false)" "$log"; then
+                echo "::error::Missing native BRZ result for $lane."
+                failed=1
+              fi
+            done
+            if [[ "$status" -ne 0 ]] || ! grep -aFq "test result: ok. $# passed; 0 failed;" "$log"; then
+              echo "::error::One or more $filter drives failed or were skipped."
+              LC_ALL=C grep -aoE 'src/world/regional_mixed_room/palm\.rs:[0-9]+:[0-9]+' "$log" || true
+              failed=1
+            fi
+          }
+          check_routes regional_palm_connector_drive_ saturnSouth saturnNorth donaxEast coronadoWest flyoverLeft flyoverRight southRamp
+          check_routes regional_palm_avenue_drive_ avenue-west avenue-east
+          check_routes regional_palm_parking_drive station-parking
+          status=0
+          AVENLAB_CORRIDOR_PATH="$RUNNER_TEMP/strand-north.json" cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_corridor_drive -- --ignored --nocapture --test-threads=1 >"$log" 2>&1 || status=$?
+          if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log" ||
+              ! LC_ALL=C grep -aEx 'Palm hold northbound peak_drift_m=0[.][0-9]{4}' "$log" ||
+              ! LC_ALL=C grep -aEx 'Corridor lane=northbound ticks=[1-9][0-9]* distance=126[0-9]{2}[.][0-9]+ progress=126[0-9]{2}[.][0-9]+ error=[0-9]+[.][0-9]+ airborne=0 offroad=0 speed=[0-9]+[.][0-9]+ stopped=true' "$log"; then
+            echo '::error::9th Street to Orange Avenue failed continuous wheel support, drive or stop.'
+            failed=1
+          fi
+          status=0
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_palm_exit_drive -- --ignored --nocapture >"$log" 2>&1 || status=$?
+          # On failure keep the same strict output filter. Never upload or dump the raw log.
+          LC_ALL=C grep -aEx 'Exit5A lane=(inside|outside|north-left|north-outside|north-straight) ticks=[0-9]+ distance=-?[0-9]+([.][0-9]+)? progress=-?[0-9]+([.][0-9]+)? error=[0-9]+([.][0-9]+)? airborne=[0-9]+ offroad=[0-9]+ speed=-?[0-9]+([.][0-9]+)? stopped=(true|false)' "$log" || true
+          if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log"; then
+            echo '::error::The native Palm drive failed or did not run exactly once.'
+            failed=1
+          fi
+          status=0
+          export AVENLAB_STAGING_MIXED_DIR="$AVENLAB_PALM_TEST_DIR"
+          export AVENLAB_STAGING_MIXED_SHA256="$AVENLAB_STAGING_RACE_SHA256"
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_teleport_solo_stock_brz_keeps_body_gauges_and_original_reset -- --ignored --nocapture >"$log" 2>&1 || status=$?
+          if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log"; then
+            echo '::error::The eleven live-map teleport fixtures failed or were skipped.'
+            LC_ALL=C grep -aoE 'src/server/tests/regional\.rs:[0-9]+:[0-9]+' "$log" || true
+            failed=1
+          else
+            echo 'Palm map passed all eleven 25-second idle holds, launch, vehicle state and recovery.'
+          fi
+          status=0
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_palm_avenue_wheel_support -- --ignored --nocapture >"$log" 2>&1 || status=$?
+          if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log"; then
+            echo '::error::The new Palm arterial wheel support test failed or was skipped.'
+            LC_ALL=C grep -aoE 'src/world/regional_mixed_room/crossing/tests\.rs:[0-9]+:[0-9]+' "$log" || true
+            exit 1
+          fi
+          echo 'Palm Avenue approaches and freeway slips have four-wheel support.'
+          exit "${failed:-0}"
+      - name: Remove private inputs and test log
+        if: always()
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: rm -rf -- "$RUNNER_TEMP/strand-north.json" "$RUNNER_TEMP/palm-5a-native" "$RUNNER_TEMP/exit5a-lanes.json"

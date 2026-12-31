@@ -29,7 +29,7 @@ The skirt galleries contain five pieces each. The catalog keeps the same model p
 
 Skirts and petticoats are near passing. Remaining visual checks include regular skirt contact with tucked corsets and deep folds on the Gothic skirts. Socks have passed their alpha review. The five Pack 7 tops and five corsets have individual alpha approval. The linen nightgown and belted tunic have provisional passes. Other garments remain under development unless their fit notes record a later decision. See the [character fit review](../../frontend/src/game/characters/README.md#current-fit-review) for checks by garment and pose.
 
-The Midnight Harbor Dress uses the original `dockwear` ID with navy fabric and black trim. Court Doubles in Sport combines `local-tennis-dress` and `local-wave-wedges` on the original rig. Both fitted pieces must be installed for the complete look to be available. The preset uses the player's hair and saved piece dyes. The [staging asset guide](../../docs/CLOUD_ASSETS.md) covers its privately served fitting body and models.
+The Midnight Harbor Dress uses the original `dockwear` ID with navy fabric and black trim. Court Doubles in Sport combines `local-tennis-dress` and `local-wave-wedges` on the original rig. Both fitted pieces must be installed for the complete look to be available. The Wave Wedge Sandals passed their alpha appearance review. The owner would prefer slightly tighter straps in a later polish pass. The preset uses the player's hair and saved piece dyes. The [staging asset guide](../../docs/CLOUD_ASSETS.md) covers its privately served fitting body and models.
 
 ## Edit the catalog
 

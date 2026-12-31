@@ -1,11 +1,14 @@
-import { useThree } from "@react-three/fiber";
+import { usesCityDetail } from "../../world/cityWorlds";
+import {withHighwayLamps} from "../generation/highwayLamps";
+import {railObjects,railParent} from "../fences/railRuns";
+import { useFrame, useThree } from "@react-three/fiber";
 import {
   OrbitControls,
   Line,
   PerspectiveCamera,
   TransformControls,
 } from "@react-three/drei";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Group, MOUSE, TOUCH, Vector3, type PerspectiveCamera as ThreeCamera } from "three";
 import type { OrbitControls as OrbitControlsImpl, TransformControls as TransformControlsImpl } from "three-stdlib";
 import {
@@ -28,12 +31,23 @@ import { CARRIER,DESTROYER,HAWAII_DOCKED,LOUISIANA_DOCKED,deckPanorama } from ".
 import {recordedNavalRoute} from '../generation/navalRoutes';
 import { ChunkGuide } from "./ChunkGuide";
 import { LayoutInstances, PieceModel } from "./LayoutMeshes";
+import { EditorOverviewLayer } from "./EditorOverviewLayer";
+import { nextEditorOverview } from "./editorOverview";
+import { riverFlowField, type RiverFlow } from "../generation/riverFlow";
 import { SpawnMarkers } from "./SpawnMarkers";
 import { WorldReference } from "./WorldReference";
-import { useExcavationPreview } from '../state/excavationPreview';
+import { useExcavationPreview, useValleyPreview } from '../state/excavationPreview';
 import { scopeBounds, scopeObjects } from "../document/layoutScopes";
 import { useWorldEditorNavigation } from "../state/worldEditorNavigation";
 import { useWorldProjectStore } from "../state/worldProjectStore";
+import { editorFrameSubjects, editorProjectionFraming } from "./editorViewport";
+import { useEditorCameraViewport } from "./useEditorCameraViewport";
+import { createWorldViewPublisher, dollyWorldCamera, readWorldCameraCommand, WORLD_CAMERA_EVENT,
+  worldCameraViewSpan, worldViewSnapshot } from "./worldViewCamera";
+
+import { useYachtArrivalPreview } from "../state/yachtArrivalPreview";
+
+const YachtArrivalPlayback = lazy(() => import("./YachtArrivalPlayback").then(m => ({default:m.YachtArrivalPlayback})));
 
 function layoutFrame(
   objects: LayoutObject[],
@@ -80,6 +94,7 @@ function layoutFrame(
         ? Math.max(...highs)
         : Math.max(0, ...highs);
   return {
+    bounds: { min: [minX, minY, minZ] as V3, max: [maxX, maxY, maxZ] as V3 },
     center: [
       (minX + maxX) / 2,
       (minY + maxY) * (tight ? 0.5 : 0.25),
@@ -90,7 +105,7 @@ function layoutFrame(
       (tight ? 2.4 : 1.65),
   };
 }
-function SelectedObject({ item }: { item: LayoutObject }) {
+function SelectedObject({ item, riverFlow }: { item: LayoutObject; riverFlow?:RiverFlow }) {
   const mode = useLayoutStore((s) => s.tool),
     grid = useLayoutStore((s) => s.snap),
     angle = useLayoutStore((s) => s.angleSnap),
@@ -207,6 +222,7 @@ function SelectedObject({ item }: { item: LayoutObject }) {
       >
         <PieceModel
           item={item}
+          riverFlow={riverFlow}
           selected
           wireframe={wireframe}
           collisionOnly={wireframe}
@@ -235,6 +251,10 @@ export default function LayoutScene() {
   const navalRoute=useMemo(()=>recordedNavalRoute(doc?.objects??[]),[doc]);
   const orbit=useRef<OrbitControlsImpl>(null);
   const ownCamera = useRef<ThreeCamera>(null);
+  const viewPublisher = useRef<ReturnType<typeof createWorldViewPublisher> | null>(null);
+  // Authoring already renders on demand. This catches viewport-lens changes on
+  // those rendered frames without starting another frame clock or idle loop.
+  useFrame(() => viewPublisher.current?.change());
   const scopeId = useWorldEditorNavigation(s => s.scopeId);
   const projectId = useWorldProjectStore(s => s.activeProjectId);
   const scope = doc?.groups?.some(group => group.id === scopeId) ? scopeId : null;
@@ -256,53 +276,111 @@ export default function LayoutScene() {
     if(orbit.current){orbit.current.target.y+=delta;orbit.current.update();}
     invalidate();
   },[floorLevel,invalidate]);
+  const place = useLayoutStore(s => s.focus === "place" ? s.focusedPlace : null);
   const [frame] = useState(() => {
+    if (place) {
+      const { center, radius } = place, [x,y,z] = center;
+      return { center, span: radius * 3.3, bounds: {
+        min: [x-radius,y-2,z-radius] as V3, max: [x+radius,y+8,z+radius] as V3,
+      } };
+    }
     if (doc && scope && focus !== "selected") {
       const bounds = scopeBounds(doc, scope);
       if (bounds) return {
+        bounds,
         center: bounds.min.map((n, i) => (n + bounds.max[i]) / 2) as V3,
         span: Math.max(18, bounds.max[0] - bounds.min[0], bounds.max[2] - bounds.min[2], bounds.max[1] - bounds.min[1]) * 1.75,
       };
     }
+    const tight = focus === "selected";
+    const subjects = editorFrameSubjects(doc, tight, selected, selectedSpawn);
     return layoutFrame(
-      focus === "selected" && selected
-        ? (doc?.objects.filter((o) => o.id === selected) ?? [])
-        : (doc?.objects ?? []),
-      focus === "selected",
+      subjects.objects, tight,
       (reference || doc?.base === "overlay") && source && focus !== "selected"
         ? source.cell
         : undefined,
-      focus === "selected" && selectedSpawn
-        ? doc?.spawns?.filter((p) => p.id === selectedSpawn)
-        : doc?.spawns,
+      subjects.spawns,
     );
   });
+  const defaultPosition = useMemo<V3>(() => camera === "top"
+    ? [frame.center[0], frame.center[1] + frame.span * 1.25, frame.center[2] + .001]
+    : [frame.center[0] + frame.span * .65, frame.center[1] + frame.span * .65, frame.center[2] + frame.span * .7], [camera, frame]);
+  const framing = useMemo(() => restoredPose?.framing ?? editorProjectionFraming(frame.bounds, defaultPosition, frame.center),
+    [restoredPose, frame, defaultPosition]);
+  useEditorCameraViewport(ownCamera, framing, focus === "deck");
   useLayoutEffect(() => {
     const camera = ownCamera.current, controls = orbit.current;
     return () => {
       if (!camera || !controls) return;
       useWorldEditorNavigation.setState(state => ({ cameraBookmarks: { ...state.cameraBookmarks,
-        [cameraKey]: { position: camera.position.toArray() as V3, target: controls.target.toArray() as V3 },
+        [cameraKey]: { position: camera.position.toArray() as V3, target: controls.target.toArray() as V3, framing },
       } }));
     };
-  }, [cameraKey]);
+  }, [cameraKey, framing]);
   useEffect(() => {
+    const controls = orbit.current;
+    if (!controls || !ownCamera.current) return;
+    const maximum = Math.max(1800, frame.span * 4);
+    const publisher = createWorldViewPublisher(() => {
+      const active = ownCamera.current;
+      if (!active) return null;
+      const eye = active.position.toArray() as V3, target = controls.target.toArray() as V3;
+      const distance = active.position.distanceTo(controls.target);
+      return worldViewSnapshot("3d", distance, 3, maximum, target, eye, worldCameraViewSpan(active, distance));
+    });
+    viewPublisher.current = publisher;
+    const changed = () => publisher.change(), settled = () => publisher.change(true);
+    controls.addEventListener("change", changed);
+    controls.addEventListener("end", settled);
+    settled();
     const move = (event: Event) => {
       const controls = orbit.current, camera = ownCamera.current;
       if (!controls || !camera) return;
-      const command = (event as CustomEvent<string>).detail, offset = camera.position.clone().sub(controls.target);
-      if (command === "left" || command === "right") offset.applyAxisAngle(new Vector3(0, 1, 0), command === "left" ? -.2 : .2);
-      else if (command === "in" || command === "out") offset.multiplyScalar(command === "in" ? .85 : 1.15);
-      else return;
-      if (offset.length() < 3 || offset.length() > Math.max(1800, frame.span * 4)) return;
-      camera.position.copy(controls.target).add(offset); controls.update(); invalidate();
+      const command = readWorldCameraCommand((event as CustomEvent<unknown>).detail);
+      if (command === "left" || command === "right") {
+        const offset = camera.position.clone().sub(controls.target);
+        offset.applyAxisAngle(new Vector3(0, 1, 0), command === "left" ? -.2 : .2);
+        camera.position.copy(controls.target).add(offset);
+      } else {
+        const next = dollyWorldCamera(camera.position.toArray() as V3, controls.target.toArray() as V3,
+          command, 3, maximum);
+        if (!next) return;
+        camera.position.fromArray(next);
+      }
+      controls.update(); changed(); invalidate();
     };
-    window.addEventListener("avenlab:world-camera", move);
-    return () => window.removeEventListener("avenlab:world-camera", move);
+    window.addEventListener(WORLD_CAMERA_EVENT, move);
+    return () => {
+      window.removeEventListener(WORLD_CAMERA_EVENT, move);
+      controls.removeEventListener("change", changed);
+      controls.removeEventListener("end", settled);
+      publisher.dispose();
+      if (viewPublisher.current === publisher) viewPublisher.current = null;
+    };
   }, [frame.span, invalidate]);
   const excavation = useExcavationPreview(s => s.preview);
-  const preview = excavation?.base === doc ? excavation : null;
-  const selectedObject = preview ? undefined : doc?.objects.find((o) => o.id === selected),
+  const valley = useValleyPreview(s => s.preview);
+  const preview = excavation?.base === doc ? excavation : valley?.base === doc ? valley : null;
+  const arrivalSession = useYachtArrivalPreview(s => s.session);
+  const arrivals = arrivalSession && arrivalSession.doc === doc && !preview && !placing && !wireframe ? arrivalSession.site : null;
+  // Begin with source geometry, so a distant cold view cannot trigger detailed
+  // asset requests before its viewport lens has been measured. Precision
+  // previews keep their existing renderer. This state never reaches physics.
+  const [overviewTier, setOverviewTier] = useState(true);
+  const preciseView = wireframe || Boolean(preview || arrivals) || focus === "deck";
+  const overview = overviewTier && !preciseView;
+  useFrame(() => {
+    const active = ownCamera.current, controls = orbit.current;
+    if (!active || !controls) return;
+    const next = nextEditorOverview(overviewTier,
+      worldCameraViewSpan(active, active.position.distanceTo(controls.target)));
+    if (next !== overviewTier) setOverviewTier(next);
+  });
+  useEffect(() => {
+    if (arrivalSession && !arrivals && useYachtArrivalPreview.getState().session === arrivalSession)
+      useYachtArrivalPreview.getState().stop();
+  }, [arrivals, arrivalSession]);
+  const selectedObject = preview || arrivals ? undefined : doc?.objects.find((o) => o.id === selected),
     piece = placing ? pieceById(placing) : undefined;
   const [panorama]=useState(()=>focus==="deck" && doc && selectedObject && [CARRIER,DESTROYER,HAWAII_DOCKED,LOUISIANA_DOCKED].includes(selectedObject.piece) ?
     deckPanorama(selectedObject,doc.objects):null);
@@ -344,6 +422,7 @@ export default function LayoutScene() {
   };
   const select = useCallback(
     (id: string | null) => {
+      if(id)id=railParent(id);
       const state = useLayoutStore.getState(), currentScope = useWorldEditorNavigation.getState().scopeId;
       if (id && currentScope && state.doc?.groups?.some(group => group.id === currentScope) &&
           !scopeObjects(state.doc, currentScope, { recursive: true }).some(object => object.id === id)) return;
@@ -351,6 +430,13 @@ export default function LayoutScene() {
     },
     [],
   );
+  const sources=preview?.doc.objects ?? doc?.objects;
+  const riverFlows=useMemo(()=>!overview && sources ? riverFlowField(sources) : undefined,[sources,overview]);
+  const fitted=useMemo(()=>overview ? sources ?? [] : withHighwayLamps(railObjects(sources??[])),[sources,overview]);
+  const display=useMemo(()=>selectedObject?.piece==="highway-guardrail" && !placing && !preview
+    ? fitted.filter(o=>railParent(o.id)!==selectedObject.id) : fitted,[fitted,placing,preview,selectedObject]);
+  const stationary = useMemo(() => arrivals ? display.filter(o => !arrivals.boats.some(b => b.id === o.id)) : display,
+    [display, arrivals]);
   const floor = source?.surface.road_y ?? 0;
   const activePlane = cursor[1];
   // Slightly above the water/road skin, so the active floor remains visible
@@ -371,17 +457,7 @@ export default function LayoutScene() {
         ref={ownCamera}
         makeDefault
         position={
-          restoredPose ? restoredPose.position : panorama ? panorama.eye : camera === "top"
-            ? [
-                frame.center[0],
-                frame.center[1] + frame.span * 1.25,
-                frame.center[2] + 0.001,
-              ]
-            : [
-                frame.center[0] + frame.span * 0.65,
-                frame.center[1] + frame.span * 0.65,
-                frame.center[2] + frame.span * 0.7,
-              ]
+          restoredPose ? restoredPose.position : panorama ? panorama.eye : defaultPosition
         }
         fov={42}
         near={1}
@@ -414,8 +490,8 @@ export default function LayoutScene() {
         }}
         onClick={(e) => {
           if (e.delta >= 5 || e.button !== 0 || navigation === "pan" || preview) return;
-          e.stopPropagation();
-          if (placing)
+          if (placing) {
+            e.stopPropagation();
             layoutAction(() =>
               useLayoutStore
                 .getState()
@@ -423,7 +499,11 @@ export default function LayoutScene() {
                   [snap(e.point.x, grid), cursor[1], snap(e.point.z, grid)],
                 ),
             );
-          else select(null);
+          } else {
+            // Low authored pieces can sit beneath the construction guide.
+            // Let their pick handlers receive the same click.
+            select(null);
+          }
         }}
       >
         <planeGeometry args={[10000, 10000]} />
@@ -435,11 +515,17 @@ export default function LayoutScene() {
           <meshStandardMaterial color={palette.floor} roughness={1} />
         </mesh>
       )}
-      {(placing || selected) && <gridHelper
+      {!arrivals && (placing || selected) && <gridHelper
         args={[gridDivisions * gridStep, gridDivisions, palette.axis, palette.grid]}
         position={[snap(frame.center[0], gridStep), activeGuide + .015, snap(frame.center[2], gridStep)]}
       />}
       <ChunkGuide floor={floor} />
+      {place && <group position={place.center}>
+        <mesh rotation={[-Math.PI / 2,0,0]} position={[0,.2,0]} renderOrder={10}>
+          <ringGeometry args={[1.7,2.3,32]}/><meshBasicMaterial color={palette.accent} depthTest={false} depthWrite={false}/>
+        </mesh>
+        <Line points={[[0,.3,0],[0,6,0]]} color={palette.accent} lineWidth={2} depthTest={false} renderOrder={10}/>
+      </group>}
       {scope && doc && (() => {
         const bounds = scopeBounds(doc, scope);
         if (!bounds) return null;
@@ -447,23 +533,30 @@ export default function LayoutScene() {
         return <Line points={[[x,y+.4,z],[right,y+.4,z],[right,y+.4,far],[x,y+.4,far],[x,y+.4,z]]} color={palette.accent} lineWidth={2}/>;
       })()}
       {source && (reference || doc?.base === "overlay") && (
-        <WorldReference source={source} full={reference} />
+        <WorldReference source={source} full={reference && !overview} />
       )}
-      <SpawnMarkers />
+      {!preview || preview !== valley ? <SpawnMarkers /> : null}
       {navalRoute.length>1&&<Line points={navalRoute.map(mark=>[mark.position[0],mark.position[1]+1.3,mark.position[2]] as [number,number,number])}
         color="#45d9f3" lineWidth={2.5} dashed={false} />}
-      {doc && (
+      {doc && (overview ? <EditorOverviewLayer objects={sources ?? []}
+        exclude={placing || preview || arrivals ? null : selected}
+        onSelect={placing || preview ? undefined : select} /> : (
         <LayoutInstances
-          objects={preview?.doc.objects ?? doc.objects}
-          exclude={placing || preview ? null : selected}
+          objects={stationary}
+          flowObjects={sources}
+          limitCityScenery={usesCityDetail(doc.map_id)}
+          exclude={placing || preview || arrivals ? null : selected}
           onSelect={placing || preview ? undefined : select}
           wireframe={wireframe}
-          collisionOnly={wireframe || Boolean(preview)}
+          collisionOnly={wireframe || Boolean(preview && preview === excavation)}
         />
-      )}
-      {preview && <LayoutInstances objects={preview.clearance} wireframe />}
+      ))}
+      {arrivals && <Suspense fallback={<LayoutInstances objects={arrivals.boats}/>}>
+        <YachtArrivalPlayback site={arrivals}/>
+      </Suspense>}
+      {preview && preview === excavation && <LayoutInstances objects={excavation.clearance} wireframe />}
       {selectedObject && !placing && (
-        <SelectedObject key={selectedObject.id} item={selectedObject} />
+        <SelectedObject key={selectedObject.id} item={selectedObject} riverFlow={riverFlows?.get(selectedObject.id)} />
       )}
       {phantom && (
         <group

@@ -2,9 +2,11 @@
 
 Use sign-in, character selection, and character creation as the references for new garage menus. Carry their input behavior and visual language into the final game. Profile uses the same header and navigation rules. Selecting a character opens the Garage. Its four stations are the main menu.
 
-For in-world quest details, work apps, texts, voicemail and maps, follow [Quest presentation](QUEST_PRESENTATION.md). Reuse the existing dialogue/mission/navigation areas, keep **Mission Log**, preserve compact presentation, and provide a readable expanded phone surface occupying approximately 50–80% of the visible viewport. Keep the top-left team and bottom-center instrument areas reserved. The canonical guide defines geometry, one-layer input ownership, map returns and Uri's text/voicemail-first contact rule; the expanded phone remains proposed until implemented and verified.
+For in-world quest details, work apps, texts, voicemail and maps, follow [Quest presentation](QUEST_PRESENTATION.md). Reuse the existing dialogue/mission/navigation areas, keep **Mission Log**, preserve compact presentation, and provide a readable expanded phone surface occupying approximately 50–80% of the visible viewport. Keep the top-left team and bottom-center instrument areas reserved. The canonical guide defines geometry, one-layer input ownership, map returns and Uri's text/voicemail-first contact rule; the in-world Phone now provides an app home screen and the existing Mission Log reader.
 
 Mobile Pause access is an upper-right corner cog with an accessible **Pause menu** label and a safe-area-aware 44 × 44 CSS pixel target. Reserve its space beside the navigation/app area; it must not overlap maps or contextual interactions. Do not restore centered Pause text. Follow [the HUD region contract](QUEST_PRESENTATION.md#hud-regions-and-pause-access) in walking, driving and hidden-HUD layouts.
+
+The world HUD has no persistent Actions toolbar, Actions launcher or attached brake-hint strip. Keep Camera/Pause in the upper-right header, direct Comms beside the physical controls and a compact direct Get out control for supported vehicles. On foot, retain Run, Jump and the nearby interaction action. These controls remain usable with optional instrument groups hidden. The existing keyboard/controller Actions shortcut can still open its overlay; removing its persistent launcher must not remove touch interaction, Mission Log or Map access. See [driving controls](DRIVING_CONTROLS.md).
 
 ## Each input has a job
 
@@ -30,6 +32,8 @@ Let real text inputs handle typing, autofill, and password managers. While editi
 | Character creation | The angled Avensky Back control participates in the primary tab cycle. Show visual tiles and swatches, with one caption below Hairstyle, Eyes, and Eyeliner. Keep Continue/Create in a compact bottom-right action with a glyph and open space behind it. Choose the name on Personality. Appearance tabs use quiet emotes. Previewing a personality blends into its gestures and changes the wardrobe while preserving the player’s chosen face, hair, and colors. |
 | Profile | Keep the selected character gesturing in the same garage as the roster. Show touch feedback as soon as the player presses the tab, and show loading in the panel while Profile data is pending. Use the branded header for Back. Back closes the open settings row first and then returns to the screen that opened Profile. |
 
+When staging reports this account is active in another tab, focus **Reconnect** first. A deliberate press moves play here and pauses the other tab. Only the same authenticated session may move. Opening a tab, regaining focus or reconnecting after network loss must never take over. **Use another account** opens the existing public sign-in form without sending a logout. Explain that signing in changes the account for the browser profile. For simultaneous play, open the second account in a private window or a separate profile. Keep both actions reachable by touch, keyboard and controller.
+
 Use the shared angled-header scale and theme tokens. Mirror the right-hand cuts, join adjacent tabs edge to edge, and highlight the tab face or accent edge. Keep icons inside the tab free of extra focus boxes. Use the main menu’s 65% row surface, one continuous border around chamfered edges, short labels, and a clear accent for selection. In a joined stack, cut the upper corners on the first bar and the lower corners on the last. Keep text and glyphs fully legible over the scene.
 
 Keep touch targets at least 44 CSS pixels where the player taps. Use the shared game button for new touch controls, with an accessible name, role, and selected or expanded state. Decorative images and labels stay inert. A single touch release should produce a single action. In landscape, protect controls from curved edges. In portrait, clear the status bar once and extend the garage behind the bottom safe area. Keep mobile text entry from displacing the game canvas.
@@ -50,9 +54,35 @@ Draw one continuous top edge across the joined right tabs and a single diagonal 
 
 Display character names with an initial capital for each part, as in **Vesper Vega** or **O’Neil**. Preserve intentionally mixed spelling such as **McKay**. Use the shared formatter when rendering a character name. Keep the original text for editing, saving and the exact-name deletion prompt. Profile’s **Display name** is the account name and keeps its owner’s spelling. [Character name formatter](../frontend/src/game/characters/characterName.ts)
 
+## Mobile-first picture cards
+
+**Show, don’t tell.** This is a required pattern for layered menus at every screen size. A phone in portrait keeps the live subject above the choices. In landscape the subject stays on the left. The inspector scrolls independently. Desktop keeps the same layers.
+
+Every body kit, trim, vehicle variant and interchangeable part uses the roster’s profile-picture card. Start with a cached portrait. For individual parts, crop to the affected area or draw the actual difference on a consistent silhouette. For example, the Rally thumbnail shows four lamps and the Baja thumbnail shows the guard. One live model shows the result. Use a short caption, one useful badge if needed, an accessible name, a theme-colored selection and an installed check. All tap targets must measure at least 44 × 44 CSS pixels. Preserve readable labels at larger text sizes.
+
+A category opens a single grid and replaces the previous choices. Back, Escape and controller B restore the originating card and keep pending edits within Body kits. A tap previews compatible equipment. Apply and Discard finish the edit. Keep claims, paid purchases and Drive Out separate. Put errors and availability feedback where a player needs them. Keep dropdowns, text-only choices, instructions and settings forms out of the grid. Additional background or a second 3D model per tile makes the garage harder to see and costs memory.
+
+Use `KitGrid` and `KitCard` in the workshop. Native transaction buttons reuse `KitFace`. Update the shared navigation registry and exercise both phone orientations, controller focus and Back when adding a route.
+
 ## From character creation to garage customization
 
-The creator took the fitting room’s visual choices and gave each decision its own tab. Go from Gender → Looks → Skin tone → Hairstyle → Hair color → Eyes → Makeup → Personality. The last step includes the player’s name. Personality changes starter clothing and gestures while retaining earlier appearance choices. After creation, Character → Style describes the character’s saved gender, personality, starter style and associated gestures. Wardrobe opens on Apparel and keeps Body and Accessories beside it in the left header. Keep outfit try-on and equip operations tied to the active character’s identity. Describe additional career or mission bonuses here when the game actually grants them.
+The creator took the fitting room’s visual choices and gave each decision its own tab. Both starter bodies go from Gender → Looks → Skin tone → Hairstyle → Hair color → Eyebrow color → Eyes → Makeup → Voice → Personality. The last step includes the player’s name. Personality changes starter clothing and gestures while retaining earlier appearance choices. After creation, Character → Style describes the character’s saved gender, personality, starter style and associated gestures. Wardrobe opens on Apparel and keeps Body and Accessories beside it in the left header. Keep outfit try-on and equip operations tied to the active character’s identity. Describe additional career or mission bonuses here when the game actually grants them.
+
+Gender uses two equally sized portrait cards that together fill the creator inspector’s width on desktop. Looks offers three rendered choices for each starter body: the original face, a softer contour and a more defined contour, shown as Look 1–3. These are supported face changes on the existing rigs and retain the character’s saved identity, expression controls and selected colors.
+
+In Character Creation, **Hair** opens **Hairstyle** and **Hair color**. **Eyes** opens **Eye shape**, **Iris type**, **Iris color**, **Eyebrows**, **Eyebrow color** and **Eye effects**. Back returns to the same group and restores focus to the field just edited. Keep the current outfit, hair and face visible throughout these edits. Frame Eyes from outside the head on the character’s forward side, including after an orbit from behind.
+
+### Wardrobe inspectors
+
+Keep Apparel, Body, Accessories, Emotes, Poses and Settings frameless over the garage. Use one compact `AppearanceHeading` above the content with an italic accent title and a 44 px Back target on the left. Use the same one-level navigation and focus restoration as controller Back. Keep the tile grid within 3 px of the heading. Give the collection its own scroll area and reserve space for Equip and Discard. Use three category columns on phones where labels fit. Verify portrait and landscape with the last label fully reachable, safe areas clear and no preview on a scroll gesture.
+
+Male Body category photos are independent of the detailed pigment and eye previews. Use the approved static Rook artwork in a two-by-two grid for Outfits, Middle, Outer and Overwear. Keep labels and frames in the UI. When there is no separate shirt, show the three remaining layers in one row where space permits. For subcategories use the original open shirt, jeans and shoes, and leather jacket. Preserve accurate item and saved outfit previews. Both editors use the same Warm Chestnut porcelain bust for a shared haircut. Keep the current rig’s own fit on the live character.
+
+The creator’s Hairstyle gallery uses a taller, scrollable three-column grid; the live character supplies the preview, so there is no duplicate selected-style portrait beside the choices. Wardrobe keeps its item details and explicit Equip/Discard actions. Back closes the current detail and restores focus before leaving its section.
+
+Creation and Wardrobe Body use the same appearance cards, visible shade labels and option catalog for skin, brows, eyes and makeup. Skin retains the lighter options and uses neutralized medium and dark pigments on both starter rigs to reduce the extra red cast from their authored skin maps. Eyes has separate **Eye type** and **Eye color** controls: choose the original eyes or an authored texture, then color that choice while preserving its iris detail. **Original color** restores the selected type’s authored color. Changing either channel preserves the other; older texture selections still resolve without rewriting the save just by opening the editor. Keep unavailable texture choices visible with an explanation. A body switch retains the active makeup choice in the picker even if it is normally hidden on the other body; visiting a field never rewrites the saved draft.
+
+Voice is a primary creator tab and remains available from the Personality build tiles. Both entry points edit the same voice and pace values, audition through the same controls, and save through the existing character creation payload. Keep Continue reachable from the Voice controls with directional navigation as well as touch. These implemented controls and appearance adjustments do not constitute physical-device acceptance or final visual sign-off; verify both phone orientations and the existing station round trips before making that claim.
 
 Apply the same pattern when adding a garage option.
 
@@ -72,6 +102,19 @@ On Wardrobe Details, the secondary cycle runs **Camera angles → Rotate and pla
 
 In Wardrobe, a drag beginning on the character turns the body. A drag beginning in the room orbits the camera. Keep that choice for the whole gesture, even if the pointer crosses the silhouette. A tap on the character can still play a gesture. Center the pose play/pause control between the two body-rotation arrows. The two outer double arrows orbit the garage camera. A tap turns the selected subject by 15 degrees. Holding the arrow turns it continuously until release. Cancel a hold when the controls lose focus or close. The middle button toggles playback once per press. Leave the space around these controls open to the scene.
 
+Browsing Accessories, including preview, Equip, Discard and Back, keeps the
+player's current inspection angle while reframing the selected item. Only an
+explicit camera choice, Reset, or a change of scene/vehicle context resets
+that orbit immediately; the normal inactivity ease-back still applies.
+Put **Hands: Auto / Close / Wide** in **Wardrobe → Settings → Outfit fit**.
+Keep settings out of the Emotes and Poses inspectors so their space belongs
+to the drawn tiles. Close brings lowered arms inward for pants and narrow
+dresses, while Wide makes room for fuller skirts. Settings is a shared home
+for wardrobe controls, starting with this fit preference. Visiting it retains
+the current motion, paused frame, camera, clothing trial and staged hair/prop.
+Back returns to the originating tab, its scroll position and focused control;
+the underlying editor's Equip/Discard decision stays intact.
+
 Give the left rail camera angles that help with the active task. Apparel includes close-ups of worn items. Body offers the hair, eyes and makeup shots used by its editors. Keep animation choices in Emotes. Use two columns of camera buttons on landscape phones and one in portrait or on desktop. Directional focus follows the visible rows and columns. Check the last preset and the full bottom row on a short landscape phone.
 
 Align the first camera angle and Reset view at the top of the preview. Give angle presets, Reset and Hide 30 px glyphs on 40 px faces. Their faces sit just above the 34 px turn circles in size and all five turn controls and both rails keep 44 px touch targets. Put Reset view above the zoom slider and Hide interface below it. Give the slider a longer travel distance when height permits, preserving both end buttons on short screens. Give both buttons pronounced top-left and bottom-right cuts with a continuous themed edge. Reset returns to the current shot at its default zoom. Hide removes the controls, including the eye itself, and keeps the live preview running. The first deliberate touch, key or controller input restores the interface and its focus. Check that this input cannot also equip an item, change a tab or turn the camera.
@@ -80,8 +123,10 @@ Show brief save and action feedback in the shared notice area just below the top
 
 | Garage station | Path through the live preview |
 | --- | --- |
-| Wardrobe | Open Apparel at the mirror. Accessories has its own tiles for headwear, bows, glasses and gear, and handheld props. Body opens illustrated tiles for Hairstyle, Hair color, Eyebrow color, Eye color, Tattoos, Skin tone and Makeup. Frame the Tattoo tile around the twin upper-arm bands and leave the shirt sleeve visible. Give image tiles a prominent cut at the top left and smaller cuts on the other corners. Hair color and Makeup open an illustrated channel picker, then the shade or shape choices. Back retraces each level and restores focus to the tile that opened it. In Apparel, keep the player’s outfit visible while the inspector drills from layer to category to garment. |
-| Vehicle | Open Vehicles with the main car in view, or the first available vehicle on a fresh profile. A tile previews that vehicle. Customize opens Appearance, with Paint, Body, Lights and Portrait in the secondary row. Performance and Abilities are primary tabs. Back from Customize returns to the chooser. An explicit Set main hold changes the account's main vehicle. |
+| Wardrobe | Open Apparel at the mirror. Accessories has its own tiles for headwear, bows, glasses and gear, and handheld props. Body opens illustrated tiles for Hairstyle, Hair color, Eyebrow color, Eyes, Tattoos, Skin tone and Makeup. Frame the Tattoo tile around the twin upper-arm bands and leave the shirt sleeve visible. Give image tiles a prominent cut at the top left and smaller cuts on the other corners. Hair color and Makeup open an illustrated channel picker, then the shade or shape choices. Eyes shares the creator’s Eye type and Eye color controls. Back retraces each level and restores focus to the tile that opened it. In Apparel, keep the player’s outfit visible while the inspector drills from layer to category to garment. |
+| Vehicle | Follow the [vehicle menu flow](VEHICLE_MENU.md). The header sets the category. Triggers cycle the lower focus groups. Cards preview, Customize opens the editor, and the upper right holds contextual garage commands. The left stick turns the car and the right orbits the camera. View toggles the interface. X sets main and Y toggles Favorite in the catalog. Keyboard and touch retain the Set main hold. Back returns one layer. |
+
+Vehicle browsing reuses coherent cached medium/near fleet exteriors and requests only the selected vehicle's installed near LOD. Use a cached reference image until that exterior is ready; the smallest embedded seeds are unsuitable for close inspection. Load the full vehicle for Customize or vehicle Emotes, keep its exterior or reference visible during preparation, and reuse the completed full model on Back. A missing optional exterior must not trigger a full-model download during browsing; vehicles without an authored fleet exterior remain on their reference image and explicit Customize action. Keep part and cockpit controls unavailable until the selected vehicle's detailed rig is ready. Roster and header portraits consume their cache; render an edited vehicle portrait only when its Portrait section opens. Unrelated character controls load at their own editor entry, with pending or failed work in the UI and Back still available.
 
 Apparel starts with Outfits and the garment layers available to the rig. On Vesper, Outfits opens Dresses, Sleepwear, Gowns, Travelwear, Sport and Saved outfits directly. Outer → Skirts opens the Classic and Gothic galleries. Each skirt gallery starts with a split action row. Remove skirt previews the removal, and Remove preview restores the equipped look. Keep garment tiles to a name, image, dye and selection mark. Record fit status in the wardrobe catalog README. The layer map assigns individual pieces to Underwear, Inner, Middle, Outer and Overwear. For example, a petticoat belongs under Inner, a corset under Middle and a skirt under Outer. The shared header Back retraces each step and returns focus to its tile. Show the current decision once, with room for the pictures.
 
@@ -104,6 +149,30 @@ Open Wardrobe from the active roster slot’s equipped look. Body edits save to 
 
 Start from [creator options](../frontend/src/game/welcome/CreatorOption.tsx), [creator color channels](../frontend/src/game/welcome/CreatorColors.tsx) and [shared swatches](../frontend/src/components/menus/ColorSwatch.tsx). The [workshop](../frontend/src/game/heroes/HeroWorkshop.tsx) owns station entry and the return path. [CharacterPage](../frontend/src/game/characters/CharacterPage.tsx) and [DressingRoom](../frontend/src/game/characters/DressingRoom.tsx) own character preview and clothing choices. [VehicleStudio](../frontend/src/game/heroes/VehicleStudio.tsx) presents the vehicle controls and [HeroSaveQueue](../frontend/src/game/heroes/HeroSaveQueue.ts) serializes loadout saves.
 
+### Emotes and Poses beside Body
+
+The December 2 direction returns **Emotes** and **Poses** to Wardrobe, beside
+**Body**. The December 3 follow-up adds **Settings** after Accessories for
+shared fit controls. Keep **Apparel / Body / Emotes / Poses / Accessories /
+Settings** in the shared header. This supersedes the older Character-only Emotes placement. Use the
+[animation pipeline](ANIMATION_PIPELINE.md) for source organization and review.
+
+Use static drawn body tiles to make posture and motion easy to browse. Only
+the selected hero animates; do not introduce live card canvases or regenerate
+portraits when an outfit changes. Keep a compact inspector to the right in
+landscape and one full-width lower inspector in portrait. Extra desktop space
+belongs to the character and garage. Filters and fit-review tools are deliberate
+disclosures, not a permanent second column or an automatic large review form.
+
+Opening either tab keeps the exact clothing trial and any staged hair/prop.
+Returning restores its controls and the explicit Equip/Discard decision.
+Playback, pose selection and fit-setting changes must not equip pending items.
+Reuse the shared camera, turn, zoom and pause controls; Back returns one layer
+and restores focus. Keep the existing pose-step creator and start/action/end
+sequence available, with device-local save wording. Scrubbing, playback rate,
+Recent and a queue of complete motions remain proposed until implemented and
+checked.
+
 ## One garage and one camera
 
 Mount the real 3D garage once. Sign-in, the roster, the creator, Profile, the Garage stations, and views in Play and Heroes change the UI, actor, or camera shot on that scene. On cold entry, show the logo on neutral black, reveal the garage, then fade in the controls. On return or logout, retain the canvas and fade the UI layers. Keep the header’s size steady throughout its fade.
@@ -122,17 +191,43 @@ Each direction cycles through every available station and wraps to the beginning
 
 Use the room itself to explain the stations. A short label and a familiar icon sit on a translucent chamfered plate. Keep the footer open and the character visible. Retain the 2×2 station layout on narrow screens and reserve the joined header for Back, Career, Social and Settings.
 
-The Garage is a personal space for the signed-in account. World Editor at the drafting desk opens the choice between arranging the personal garage and editing a world project. Keep the garage visible when editing furniture. The editable groups are the desk, lockers, stocked shelf, tool chest, floor jack and engine hoist. Drag a prop in the room or on the World Editor floor plan. Directional input moves a prop in 0.25 m steps, and the rotation controls turn it 15°. A draft updates the physical props, their station markers, and their collision footprints together. Save commits to that account, and Discard restores its saved placement. Preserve the sightline to the lockers and a clear route through the bay doors. The default layout puts the tools at the edges and matching tires on the shelf. Reserve the center for a future turntable and lift.
+The Garage is a personal space for the signed-in account. World Editor at the drafting desk opens the choice between arranging the personal garage and editing a world project. Keep the garage visible when editing furniture. The six permanent stations are the desk, lockers, stocked shelf, tool chest, floor jack and engine hoist. Drag a prop in the room or on the World Editor floor plan. Directional input moves a prop in 0.25 m steps, and the rotation controls turn it 15°. A draft updates the physical props, their station markers, and their collision footprints together. Save commits to that account, and Discard restores its saved placement. Preserve the sightline to the lockers and a clear route through the bay doors. The default layout puts the tools at the edges and matching tires on the shelf. Reserve the center for a future turntable and lift.
 
 Edit Garage opens on Overview with a neutral room shot and no selected furnishing. Keep Overview, Objects, Layout and Utilities beside branded Back in the first header row; use the mirrored Undo, Redo and Save faces on the right. The middle section strip scrolls on narrow screens. Show picture tiles on the right, reveal movement and rotation only after choosing an object, and put the floor plan at the upper right in Layout and placement. Confirm keeps an object's draft changes; Back or Cancel restores that placement session's starting draft. Saving establishes a new checkpoint. Leaving a changed layout offers Keep Editing, Save and Leave, or Discard Changes.
 
-The Add Object catalog currently identifies the six furnishings already installed and opens their placement controls. Extra instances, removal and custom furniture require a future account-layout schema extension. Floor, Lighting, Neon Sign, Reflections and Garage Theme expose the existing device appearance preferences and save automatically on that device. They do not change the account's saved furniture layout. Use the [offline editor preview](../frontend/previews/garage-editor.html) for reproducible navigation and layout checks; it does not verify server persistence or physical-phone performance.
+Add Object groups the available props into Workshop, Tires & power, Storage, Supplies, Safety & bins, Break area, Gray House and Loft Interior 13. The registered shop catalog contains 128 models; the active asset release controls which choices appear. The [shared interior inventory](ITEM_CATALOG.md#interior-furniture-shared-placement) adds sixteen floor-supported furniture objects and records why six fixtures or layered surfaces remain world-only. Load model previews when their cards become visible. The editor finds a free floor position for each new copy and keeps the six permanent stations available for repositioning. Edit Object lists every copy. Press RB or E during placement to reach the tools, including Remove. Undo and Redo cover additions and removals. The account layout allows up to 32 extra copies in the optional `extras` map. Omit it when empty to retain the original six-station format. Model URLs stay out of account saves.
 
-Enter World starts the trip from the Garage. Keep the selected character in view as they walk to the driver’s door, get seated, and roll through the opening. Begin preparing the shared Harbor during boarding. Show errors in the Garage and let the player retry. If boarding is canceled or a spawn fails, release the Harbor seat reserved for that attempt. Preserve any seat the player held before starting. Reveal gameplay when the server has confirmed the player, vehicle, and map and the live world has drawn a frame. Hold the last garage frame during the blend, then release its preview. Reduced motion gets a short handoff.
+Floor, Lighting, Neon Sign, Reflections and Garage Theme expose the existing device appearance preferences and save automatically on that device. They do not change the account's saved furniture layout. Use the [offline editor preview](../frontend/previews/garage-editor.html) for reproducible navigation and layout checks; it does not verify server persistence or physical-phone performance.
+
+Enter World starts the trip from the Garage. Keep the selected character in view as they walk to the driver’s door, get seated, and roll through the opening. Begin preparing the shared Harbor during boarding. Show errors in the Garage and let the player retry. If boarding is canceled or a spawn fails, release the Harbor seat reserved for that attempt. Preserve any seat the player held before starting. Reveal gameplay when the server has confirmed the player, vehicle, and map and the live world has drawn the local detailed vehicle with its applied player camera. An occupied source-calibrated driver view also waits for the visible seated hero and its measured eye. Hold the last garage frame during the blend, then release its preview. Reduced motion gets a short handoff; both manual and cinematic open-world entry start in first person. Fresh authenticated recovery uses the same presentation gate. See the [world entry audit](WORLD_ENTRY_AUDIT.md) for failure recovery and validation limits.
+
+The parked car loads the same complete GLB and decoded cache used by its world renderer. Leave the bay empty until it is ready; do not expose or pin a coarse fleet seed for departure. Measure the complete car before boarding or manual motion starts, and keep the source geometry and textures shared while the garage owns its materials and door pivots. A vehicle load has a 45-second limit and an explicit retry. Retrying a parked model does not join the world or move a car still inside the bay. If presentation fails after the server has already confirmed the spawn, return to the Garage with a retry message while preserving that confirmed session and career. Other players retain their distance-based fleet LODs.
+
+For both Drive and Enter World, show only a short apron fading into the light beyond the shutters. The actual streets appear with the admitted world. Keep the last car view on screen during loading and show a progress label after 1.2 seconds. Once the first live frame is ready, fade to black over 140 ms, hold for 60 ms, then reveal the driver's view and let the exposure settle over 480 ms. Daylight briefly warms the scene. Night stays neutral. Reduced motion skips the effect.
+
+Pin the confirmed account, career, room, map, player and vehicle for the reveal. A hidden or suspended earlier model does not satisfy readiness. Keep checking through the blend and cancel it if the detailed vehicle disappears. Restore the held garage shot and wait for a new painted frame. The 45-second presentation deadline runs outside the world Suspense boundary so stalled map code or assets cannot strand the handoff.
+
+Carry the starter coupe's steady engine source through that handoff. Finish loading, transfer audio ownership to the confirmed local car, then dispose the garage sequence. Do not restart a second engine or repeat the departure acceleration recording as a loop. The temporary recorded engine is limited to AE86/BRZ/FR-S/GT86; keep other vehicles in their existing sound families. Pause or cancel must respect engine and master volume, game mute, hidden tabs and session freshness. See the [garage audio asset notes](../scripts/assets/README.md#garage-departure-sound) for provenance and private delivery.
 
 Drive is a separate choice for players who want to steer the car out themselves. Tap Drive, press F, or press Xbox X. Steer with the left stick, accelerate with RT, and brake or reverse with LT. On keyboard use the driving bindings or arrow keys. Park with F, controller Y, Esc, or the visible Park action. B applies the preview's low-speed brake; Space remains the normal keyboard brake. Change between Chase and Driver with C, F6, controller View, or Camera. These manual view choices do not change the cinematic Enter World departure. An approaching car opens its bay. Keep the physics clearance in sync with the visible shutter, and wait for the rear of the car to clear before joining the Harbor. Keep the garage on screen until the server confirms the player's vehicle and map. Follow the [driving controls contract](DRIVING_CONTROLS.md) for live-world differences, held-input behavior and device hints.
 
 Introduce assets at the first screen that can use them. Sign-in needs the room itself. The roster adds the selected actor. The Garage stations add the equipped road car and workshop props. The seat and moving driver’s door become active for boarding. Begin warming the admitted map when the player chooses Enter World, using the same asset caches as gameplay. Tie the reveal to a painted frame. Re-entering a menu should reuse the scene and the models already introduced.
+
+The selected hero remains the local driver. Transfer the prepared dressed rig
+between the garage, the driving seat and on-foot presentation with one active
+scene owner. Stop the outgoing animation controllers before transfer; holding
+the garage's last painted frame must not leave a controller able to reset the
+live driver's pose later. Use the authored cockpit calibration and retain the
+equipped appearance. Driver view may hide obstructing head/hair meshes while
+preserving the external driver's identity. Keep other players' seated occupants
+on the lightweight fleet path.
+
+Character speech has one foreground playback owner, including pending decoding.
+Use the active career's equipped voice; body and personality only suggest a
+default when no known voice is saved. A reconnect with cached appearance waits
+for the voice identity. Cancel old auditions and garage chatter on boarding, and
+keep NPC speech silent while the world is hidden by loading or the held garage
+frame. Deliberate NPC conversations retain their own voices after world entry.
 
 ## Where to make changes
 

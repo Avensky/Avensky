@@ -28,14 +28,20 @@ test("the same character walks to their driver door, boards the seat, and moves 
       const head = () => driver.getObjectByName("head").getWorldPosition(new Vector3());
       const home = hip(), standingHead = head();
       let maxSwing = 0, lastOpenHip, seconds = 0;
-      const boarding = boardGarageCar(actor,driver,model);
+      const cues = [];
+      const boarding = boardGarageCar(actor, driver, model, {
+        footstep: side => cues.push(side),
+        door: () => cues.push("door"),
+        buckle: () => cues.push("belt"),
+      });
       while (seconds < 25) {
         const done = boarding.sample(seconds);
         if (boardingDoor.opening > maxSwing) { maxSwing = boardingDoor.opening; lastOpenHip = hip(); }
         if (done) break;
         seconds += 1/25;
       }
-      assert(seconds < 25 && maxSwing > .98);
+      assert(seconds < 25);
+      assert.equal(maxSwing, .75, `${model} holds a partial opening while boarding`);
       const station = parkedDriverStation(model, boardingCar), sign = Math.sign(station.seat[0]);
       assert((lastOpenHip.x - initial.x) * sign > boardingCar.width/2, `${model} approaches its driver's side`);
       assert(lastOpenHip.distanceTo(home) > .7);
@@ -47,6 +53,9 @@ test("the same character walks to their driver door, boards the seat, and moves 
       parked.z += 1.75;
       boarding.sample(seconds + 1);
       assert(hip().distanceTo(seated.add(new Vector3(0,0,1.75))) < .002, "same seated skeleton follows the car");
+      assert(cues.length > 4);
+      assert.deepEqual(cues.slice(-2), ["door", "belt"]);
+      assert(cues.slice(0, -2).every((side, i) => side === i % 2));
       boarding.dispose();
       assert(home.distanceTo(hip()) < .003, "cancellation restores the original roster pose");
 
@@ -80,6 +89,7 @@ test("a cold Enter World waits for its own character and equipped car and report
     extend(THREE);
     const { GarageBoardingPerformance } = await vite.ssrLoadModule("/src/game/preview/GarageBoardingPerformance.tsx");
     const { useGarageParking } = await vite.ssrLoadModule("/src/game/preview/garageParkingStore.ts");
+    const { useUIStore } = await vite.ssrLoadModule("/src/store/menus/uiStore.ts");
     await renderer.configure({ frameloop: "never", size: { width: 640, height: 360, top: 0, left: 0 },
       gl: { render() {}, setSize() {}, setPixelRatio() {}, getPixelRatio: () => 1 } });
     let elapsed = 0, finished = 0, error = "", onTimeout;
@@ -109,12 +119,26 @@ test("a cold Enter World waits for its own character and equipped car and report
     const body = new Group(); body.add(new Group()); car.add(body);
     store.getState().scene.add(car);
     const head = () => driver.getObjectByName("head").getWorldPosition(new Vector3());
-    const home = head(); frame(1);
+    const home = head();
+    car.userData.tier = "seed"; frame(5);
+    assert(head().distanceTo(home) < .001, "the coarse exterior cannot start boarding even when its children are mounted");
+    car.userData.tier = "full"; frame(1);
     assert.equal(finished, 0); assert(head().distanceTo(home) > .4, "the visible actor approaches the loaded car first");
     frame(9);
     assert(finished > 0);
+    const seated = head();
+    await act(async () => {
+      useUIStore.setState({ screen: "main" });
+      useGarageParking.setState({ committingDeparture: true });
+    });
+    assert(head().distanceTo(seated) < .001, "pre-admission commit cannot detach the visible garage hero");
+    await act(async () => useUIStore.setState({ screen: "sandbox" }));
+    assert(head().distanceTo(home) < .003, "held-frame handoff stops the old boarding controller before transfer");
+    const liveWorld = new Group(); liveWorld.add(driver); driver.position.set(12, 2, 8);
+    const afterTransfer = head();
     await render(undefined, 2);
     assert.match(error, /Choose a character/);
+    assert(head().distanceTo(afterTransfer) < .001, "delayed garage unmount cannot reset the transferred live hero");
   } finally {
     await act(async () => { renderer.unmount(); });
     if (previous) globalThis.window = previous; else delete globalThis.window;

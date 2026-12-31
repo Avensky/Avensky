@@ -22,7 +22,7 @@ export type BrzHoodProp = {
   place(amount: number): void;
 };
 
-export function prepareBrzHardware(root: Group) {
+export function prepareBrzHardware(root: Group, { splitLevers = true } = {}) {
   const assemblies: NonNullable<ReturnType<typeof splitVehicleAssembly>>[] = [];
   const localPoint = (source: Mesh, point: readonly [number, number, number]) =>
     root.worldToLocal(source.localToWorld(new Vector3(...point)));
@@ -73,19 +73,42 @@ export function prepareBrzHardware(root: Group) {
     };
   })() : undefined;
   const wiperSource = root.getObjectByName(WIPER_LEFT.sourceName);
-  const axis = wiperSource instanceof Mesh
-    ? localPoint(wiperSource, [0, .73, -.68]).sub(localPoint(wiperSource, [0, 0, 0])).normalize()
-    : new Vector3(0, 1, 0);
   const left = split(WIPER_LEFT, "brz-wiper-left", [-.637, .748, -.929]);
   const right = split(WIPER_RIGHT, "brz-wiper-right", [-.270, .768, -.949]);
-  split(PARKING_BRAKE, "brz-parking-brake", [-.081, .446, .052]);
-  split(SHIFT_KNOB, "brz-shift-knob", [-.002, .54, -.255]);
+  // Contact ends of the export's separate rubber components, in the same
+  // checked source frame as the moving meshes. Rain projects these segments
+  // about the actual pivot/axis instead of guessing a circular screen arc.
+  function wipe(pivot: Group | undefined, sourceAxis: readonly [number, number, number],
+    near: readonly [number, number, number], far: readonly [number, number, number], radians: number) {
+    if (!pivot || !(wiperSource instanceof Mesh)) return undefined;
+    const axis = localPoint(wiperSource, sourceAxis).sub(localPoint(wiperSource, [0, 0, 0])).normalize();
+    const metadata = { axis: axis.toArray(),
+      near: localPoint(wiperSource, near).sub(pivot.position).toArray(),
+      far: localPoint(wiperSource, far).sub(pivot.position).toArray(), radians };
+    pivot.userData.windshieldWiper = metadata;
+    return { axis, radians };
+  }
+  // Fit each physical spindle to its part of the curved windshield. A shared
+  // guessed normal lifted the blades 10–17 cm from the glass during a pass.
+  // The driver's 80-degree endpoint follows the A-pillar; the longer passenger
+  // reach already meets the upper glass at 49 degrees and must not cross it.
+  const leftWipe = wipe(left, [-.226419, .778151, -.585845],
+    [-.364731, .816511, -.854375], [.160885, .812880, -.898458], MathUtils.degToRad(-80));
+  const rightWipe = wipe(right, [-.069299, .793276, -.604906],
+    [.226249, .805533, -.902343], [.674086, .813133, -.725336], -.86);
+  // The garage needs separately selectable parts. In the driver's car the
+  // lever animator owns Mesh117, including its release button and shift cap.
+  // Splitting those triangles here would leave static copies over both boots.
+  if (splitLevers) {
+    split(PARKING_BRAKE, "brz-parking-brake", [-.081, .446, .052]);
+    split(SHIFT_KNOB, "brz-shift-knob", [-.002, .54, -.255]);
+  }
   return {
     objects: assemblies.map(item => item.root),
     prop,
-    wipers: left && right ? (amount: number) => {
-      left.quaternion.setFromAxisAngle(axis, -amount * 1.01);
-      right.quaternion.setFromAxisAngle(axis, -amount * .86);
+    wipers: left && right && leftWipe && rightWipe ? (amount: number) => {
+      left.quaternion.setFromAxisAngle(leftWipe.axis, amount * leftWipe.radians);
+      right.quaternion.setFromAxisAngle(rightWipe.axis, amount * rightWipe.radians);
     } : undefined,
     dispose() { for (const assembly of assemblies.reverse()) assembly.dispose(); },
   };

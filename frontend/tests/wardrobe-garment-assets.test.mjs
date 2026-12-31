@@ -23,15 +23,18 @@ const garmentDir = 'models/characters/female/wardrobe/';
 const bundledDir = 'models/characters/wardrobe/';
 const catalog = JSON.parse(await readFile(new URL('../../packages/wardrobe-catalog/character-garments.json', import.meta.url), 'utf8'));
 const wardrobeSets = JSON.parse(await readFile(new URL('../../packages/wardrobe-catalog/character-wardrobe.json', import.meta.url), 'utf8'));
-const garmentFiles = catalog.flatMap(item => [item.url, item.mobileUrl].filter(Boolean).map(url => url.slice(1)));
+const garmentFiles = catalog.flatMap(item => [...new Set([item.url, item.mobileUrl].filter(Boolean))].map(url => url.slice(1)));
 const hoodIds = Array.from({ length: 7 }, (_, index) => `hood-0${index + 1}`);
 const hoodFiles = new Set(catalog.filter(item => hoodIds.includes(item.id))
   .flatMap(item => [item.url.slice(1), item.mobileUrl.slice(1)]));
-const supersededHoodFiles = new Set([
+const supersededGarmentFiles = new Set([
   "models/characters/female/wardrobe/hoods/hood-01.garage.glb",
   "models/characters/female/wardrobe/hoods/hood-01.mobile.glb",
   "models/characters/female/wardrobe/hoods/hood-02.garage.glb",
   "models/characters/female/wardrobe/hoods/hood-02.mobile.glb",
+  // This simplification connects distant shell points and destroys the rings.
+  // Both current tiers use the intact 18,488-triangle source until a new LOD is reviewed.
+  "models/characters/female/wardrobe/armor/armor-01.mobile.glb",
 ]);
 const rigTolerance = 2e-5;
 const isLfsPointer = bytes => bytes.subarray(0, 64).toString().startsWith('version https://git-lfs.github.com/spec/v1');
@@ -50,7 +53,7 @@ test('each loose female garment and its available model tiers are in the wardrob
     assert(item.url.startsWith(`/${garmentDir}`), item.id);
     const hasMobile = ['coat', 'dress', 'hat'].includes(item.slot) || /^(skirt|armor|bracer)-/.test(item.id);
     assert.equal(Boolean(item.mobileUrl), hasMobile, item.id);
-    if (hasMobile) assert.equal(item.mobileUrl, item.url.replace(/\.garage\.glb$/, '.mobile.glb'));
+    if (hasMobile) assert.equal(item.mobileUrl, item.id === 'armor-01' ? item.url : item.url.replace(/\.garage\.glb$/, '.mobile.glb'));
   }
   const files = await readdir(new URL(garmentDir, publicDir), { recursive: true });
   const revisions = new Set(catalog.flatMap(item => item.revisionUrl ? [item.revisionUrl.slice(1)] : []));
@@ -58,7 +61,7 @@ test('each loose female garment and its available model tiers are in the wardrob
     && file !== 'vesper-body.glb' && !file.startsWith('corsets/') && !revisions.has(garmentDir + file));
   // The Sleepwear folder also stores copies of the cataloged dress exports.
   const installed = new Set(imports.map(file => garmentDir + file.replace(/^Sleepwear\//, 'dress/'))
-    .filter(file => !supersededHoodFiles.has(file)));
+    .filter(file => !supersededGarmentFiles.has(file)));
   assert.deepEqual(garmentFiles.filter(file => !hoodFiles.has(file) || installed.has(file)).sort(), [...installed].sort());
   assert.equal(new Set(garmentFiles).size, garmentFiles.length);
 });

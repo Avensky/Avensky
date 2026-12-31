@@ -1,0 +1,104 @@
+name: Rook medieval staging delivery
+run-name: Rook medieval ${{ inputs.operation || 'ticket' }} ${{ inputs.request_id || github.sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Encrypt an upload ticket or independently verify all 112 objects
+        type: choice
+        options: [ticket, verify]
+        default: ticket
+      recipient:
+        description: Base64 public certificate for this sender (defaults to the reviewed public recipient)
+        type: string
+      request_id:
+        description: Public delivery identifier
+        type: string
+  workflow_call:
+    inputs:
+      operation:
+        type: string
+        required: true
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/rook-medieval-upload.yml
+      - scripts/assets/rook-medieval-recipient.pem
+      - packages/wardrobe-catalog/rook-medieval-exports.json
+permissions: {}
+jobs:
+  configuration:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    outputs:
+      role: ${{ steps.config.outputs.role }}
+    steps:
+      - id: config
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          test -n "$ROLE"
+          echo "role=$ROLE" >> "$GITHUB_OUTPUT"
+  deliver:
+    needs: configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          lfs: false
+          sparse-checkout: |
+            scripts/assets
+            packages/wardrobe-catalog
+      - run: python -m pip install --quiet boto3==1.40.76
+      - if: inputs.operation != 'verify'
+        env:
+          CERT: ${{ inputs.recipient }}
+        run: |
+          if [ -n "$CERT" ]; then
+            test "${#CERT}" -le 8192
+            printf '%s' "$CERT" | base64 --decode > "$RUNNER_TEMP/receiver.pem"
+          else
+            cp scripts/assets/rook-medieval-recipient.pem "$RUNNER_TEMP/receiver.pem"
+          fi
+          openssl x509 -in "$RUNNER_TEMP/receiver.pem" -noout -checkend 900
+      - if: inputs.operation != 'verify'
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.configuration.outputs.role }}
+          role-duration-seconds: 1800
+          role-session-name: avensky-wardrobe-${{ github.run_id }}
+          mask-aws-account-id: true
+      - if: inputs.operation != 'verify'
+        run: python scripts/assets/rook_medieval_delivery.py issue "$RUNNER_TEMP/receiver.pem" "$RUNNER_TEMP/ticket.cms"
+      - if: inputs.operation != 'verify'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rook-medieval-ticket
+          path: ${{ runner.temp }}/ticket.cms
+          if-no-files-found: error
+          retention-days: 1
+      - if: inputs.operation == 'verify'
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.configuration.outputs.role }}
+          role-duration-seconds: 1800
+          role-session-name: avensky-wardrobe-${{ github.run_id }}
+          mask-aws-account-id: true
+          inline-session-policy: '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"s3:GetObject","Resource":"arn:aws:s3:::caring-vegan/staging/objects/*"}]}'
+      - if: inputs.operation == 'verify'
+        run: python scripts/assets/rook_medieval_delivery.py verify-remote "$RUNNER_TEMP/readback.json"
+      - if: inputs.operation == 'verify'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rook-medieval-readback
+          path: ${{ runner.temp }}/readback.json
+          if-no-files-found: error
+          retention-days: 30

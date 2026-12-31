@@ -1,0 +1,149 @@
+{
+  "head": "049b04e67c25b0d481d6ec82c236ff9f674ff96f",
+  "node": "v24.22.3",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logicalCpus": 9,
+  "cpuModel": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "scriptSha256": "43122303d6682a10722392538d7d6f7430f92d48ee512c4694af30f5fbaa26d7",
+  "measurementPolicy": "Three sequential isolated repetitions after other build/browser/server processes ended; container scheduling remains uncontrolled. Warmed Node CPU update only, no game renderer, no phone performance claim.",
+  "runs": [
+    {
+      "repeat": 1,
+      "method": "Node CPU only; warmed pure driver update, prebuilt pose fixtures; moving transforms; no renderer, network interpolation, React, GPU, or GLB work",
+      "scenarios": [
+        {
+          "occupants": 16,
+          "culled": false,
+          "measuredFrames": 2000,
+          "medianMs": 0.013187000000016269,
+          "p95Ms": 0.020160999999973228,
+          "maxMs": 1.6459629999999947,
+          "draws": 8,
+          "visibleDrivers": 16
+        },
+        {
+          "occupants": 64,
+          "culled": false,
+          "measuredFrames": 2000,
+          "medianMs": 0.025732000000004973,
+          "p95Ms": 0.0439169999999649,
+          "maxMs": 0.49393099999997503,
+          "draws": 8,
+          "visibleDrivers": 64
+        },
+        {
+          "occupants": 128,
+          "culled": false,
+          "measuredFrames": 2000,
+          "medianMs": 0.048878000000001975,
+          "p95Ms": 0.11513000000002194,
+          "maxMs": 2.5179959999999824,
+          "draws": 8,
+          "visibleDrivers": 128
+        },
+        {
+          "occupants": 128,
+          "culled": true,
+          "measuredFrames": 2000,
+          "medianMs": 0.0031219999999620995,
+          "p95Ms": 0.0355930000000626,
+          "maxMs": 0.2595360000000255,
+          "draws": 0,
+          "visibleDrivers": 0
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "method": "Node CPU only; warmed pure driver update, prebuilt pose fixtures; moving transforms; no renderer, network interpolation, React, GPU, or GLB work",
+      "scenarios": [
+        {
+          "occupants": 16,
+          "culled": false,
+          "measuredFrames": 2000,
+          "medianMs": 0.006738000000012789,
+          "p95Ms": 0.017264000000011492,
+          "maxMs": 0.20100200000001678,
+          "draws": 8,
+          "visibleDrivers": 16
+        },
+        {
+          "occupants": 64,
+          "culled": false,
+          "measuredFrames": 2000,
+          "medianMs": 0.02582200000000512,
+          "p95Ms": 0.04409200000000624,
+          "maxMs": 0.5868010000000368,
+          "draws": 8,
+          "visibleDrivers": 64
+        },
+        {
+          "occupants": 128,
+          "culled": false,
+          "measuredFrames": 2000,
+          "medianMs": 0.047884000000010474,
+          "p95Ms": 0.06930999999997312,
+          "maxMs": 0.41717999999997346,
+          "draws": 8,
+          "visibleDrivers": 128
+        },
+        {
+          "occupants": 128,
+          "culled": true,
+          "measuredFrames": 2000,
+          "medianMs": 0.001944999999977881,
+          "p95Ms": 0.02037099999995462,
+          "maxMs": 0.11324400000000878,
+          "draws": 0,
+          "visibleDrivers": 0
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "method": "Node CPU only; warmed pure driver update, prebuilt pose fixtures; moving transforms; no renderer, network interpolation, React, GPU, or GLB work",
+      "scenarios": [
+        {
+          "occupants": 16,
+          "culled": false,
+          "measuredFrames": 2000,
+          "medianMs": 0.008330000000000837,
+          "p95Ms": 0.01926900000000842,
+          "maxMs": 0.42556100000001607,
+          "draws": 8,
+          "visibleDrivers": 16
+        },
+        {
+          "occupants": 64,
+          "culled": false,
+          "measuredFrames": 2000,
+          "medianMs": 0.02603300000004083,
+          "p95Ms": 0.0635459999999739,
+          "maxMs": 0.5255310000000009,
+          "draws": 8,
+          "visibleDrivers": 64
+        },
+        {
+          "occupants": 128,
+          "culled": false,
+          "measuredFrames": 2000,
+          "medianMs": 0.049852999999984604,
+          "p95Ms": 0.0805840000000444,
+          "maxMs": 0.49473699999998644,
+          "draws": 8,
+          "visibleDrivers": 128
+        },
+        {
+          "occupants": 128,
+          "culled": true,
+          "measuredFrames": 2000,
+          "medianMs": 0.001914999999939937,
+          "p95Ms": 0.019696999999951004,
+          "maxMs": 0.19490200000007007,
+          "draws": 0,
+          "visibleDrivers": 0
+        }
+      ]
+    }
+  ]
+}

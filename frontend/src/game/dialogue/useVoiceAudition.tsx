@@ -1,18 +1,13 @@
+import { AuditionStatus } from "./AuditionStatus";
 import { useEffect, useState } from "react";
 import type { MenuRow } from "../../components/menus/TabbedMenu";
 import type { CharacterBody } from "../characters/characterStyles";
 import { ROOK_ID } from "../characters/characterCatalog";
 import { selectCharacterSlot, selectEquippedCharacter, useSocialStore } from "../../store/social/socialStore";
 import { VOICE_PACES, equippedCharacterVoice, nextVoicePace, voicesForBody, type CharacterVoiceId, type VoicePace } from "./characterVoices";
-import { garageIdleVoiceSamples, voiceAuditionSamples, voiceAuditionUrl, workshopVoiceSamples } from "./voiceAudition";
+import { auditionModes, auditionModeLabel, type AuditionMode, garageIdleVoiceSamples, characterAuditionSamples, voiceAuditionUrl, workshopVoiceSamples } from "./voiceAudition";
 import { useRecordedVoice } from "./useRecordedVoice";
 
-const samples = [...voiceAuditionSamples, ...garageIdleVoiceSamples, ...workshopVoiceSamples];
-
-function AuditionStatus({ message, stop }: { message: string; stop: () => void }) {
-  useEffect(() => stop, [stop]);
-  return <p className="sr-only" role="status">{message}</p>;
-}
 
 export function useVoiceAudition() {
   const character = useSocialStore(selectEquippedCharacter);
@@ -28,7 +23,12 @@ export function useVoiceAudition() {
   const equipped = equippedCharacterVoice(body, character?.appearance?.personality, savedVoice);
   const voice = voices.find(option => option.id === (choices[body] ?? equipped)) ?? voices[0];
   const pacing = VOICE_PACES.find(option => option.id === pace) ?? VOICE_PACES[0];
-  const sample = samples[sampleIndex];
+  const [reading, setReading] = useState<AuditionMode>("garage");
+  const modes = auditionModes(voice.id);
+  const mode = modes.includes(reading) ? reading : "garage";
+  const samples = mode === "garage" ? [...characterAuditionSamples(voice.id), ...garageIdleVoiceSamples, ...workshopVoiceSamples]
+    : characterAuditionSamples(voice.id, mode);
+  const sample = samples[sampleIndex % samples.length];
   const url = voiceAuditionUrl(voice.id, sample);
   useEffect(() => stop, [url, pacing.rate, stop]);
 
@@ -54,6 +54,14 @@ export function useVoiceAudition() {
         const index = voices.indexOf(voice);
         const next = voices[(index + direction + voices.length) % voices.length];
         setChoices(previous => ({ ...previous, [body]: next.id }));
+      },
+    },
+    {
+      id: "dialogue-voice-language", label: "Preview language", value: auditionModeLabel(mode), adjustable: true,
+      action: direction => {
+        stop();
+        if (mode === "garage") setSampleIndex(0);
+        setReading(modes[(modes.indexOf(mode) + direction + modes.length) % modes.length]);
       },
     },
     {

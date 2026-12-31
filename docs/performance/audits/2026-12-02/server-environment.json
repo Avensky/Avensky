@@ -1,0 +1,37 @@
+{
+  "source_revision": "049b04e67c25b0d481d6ec82c236ff9f674ff96f",
+  "observed_at_utc": "2026-12-02T12:27:18.487176+00:00",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "cpu_affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "visible_logical_cpus": 9,
+  "profile": "dev, opt-level=0, debug=0, codegen-units=1, incremental=0",
+  "toolchain": "rustc 1.100.1 (20ddd0171 2026-11-25); cargo 1.100.1 (3acc79c0c 2026-11-05)",
+  "binary_sha256": "e6da0d05e01712c6fb1d56f91376f8719bfe7bc219bf6e6f49271696cf58ad71",
+  "binary_bytes": 37944872,
+  "build_elapsed_s": 22.2,
+  "build_command": "CARGO_TARGET_DIR=/tmp/avensky-story-rust CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_CODEGEN_UNITS=1 cargo build --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server -j 1",
+  "release_build": false,
+  "performance_counter_profiler_available": false,
+  "notes": [
+    "Build reused the existing dependency cache; no product source changes.",
+    "CPU affinity is observed container scheduling access, not dedicated-host capacity.",
+    "No cgroup CPU quota or host isolation guarantee available in this environment."
+  ],
+  "release_build_status": "Blocked: two exact-profile attempts terminated by SIGKILL; second attempt isolated.",
+  "release_build_attempts": [
+    "server-release-build-attempt-1.json",
+    "server-release-build.json"
+  ],
+  "cargo_lock_sha256": "5e9169ce89afa4f0448181982d054c1143ee8b36551725b8be53b323c745b6ac"
+}

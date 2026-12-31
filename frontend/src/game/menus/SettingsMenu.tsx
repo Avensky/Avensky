@@ -1,4 +1,4 @@
-import { useScreenNotice } from "../../components/menus/ScreenNotice";
+import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import {useTireEffectsSettings} from '../../vehicles/effects/tireEffectsSettings';
 import {HEALTH_BAR_LABELS,cycleHealthBarMode} from "../../store/preferences/healthVisibility";
 import {NOTICE_CHANNELS,NOTICE_LABELS,DEFAULT_NOTICE_CHANNELS} from '../../combat/noticeModel';
@@ -32,6 +32,7 @@ import {
   interpolationControl,
 } from "../../components/menus/cityQualityControl";
 import { useVoiceAudition } from "../dialogue/useVoiceAudition";
+import { drivingTips } from "./drivingTips";
 import { garageSettingsRows } from "./garageSettingsRows";
 import {useVehicleAudioSettings} from '../../audio/vehicleAudioSettings';
 import type {VehicleAudioSettings} from '../../audio/audioSettings';
@@ -49,7 +50,7 @@ const BINDING_LABELS: Record<BindingAction, string> = {
   left: "Steer left",
   right: "Steer right",
   brake: "Service brake",
-  handbrake: "E-brake (hold)",
+  handbrake: "E-brake (tap or hold)",
   fire:"Fire primary weapon (hold)",
   secondaryFire:"Fire secondary weapon (hold)",
   nextWeapon:"Next secondary weapon",
@@ -77,7 +78,10 @@ export function SettingsMenu() {
   );
   const setNotice = useScreenNotice();
   const [bindingIssue, setBindingIssue] = useState("");
-  const audioVolume=(key:keyof Pick<VehicleAudioSettings,'master'|'engines'|'tires'|'tracks'|'turbo'|'nitrous'|'echo'>,label:string):MenuRow=>({
+  const [tipIndex, setTipIndex] = useState(0);
+  const tips = drivingTips(keyLabel(prefs.bindings.handbrake), keyLabel(prefs.bindings.brake));
+  const tip = tips[tipIndex];
+  const audioVolume=(key:keyof Pick<VehicleAudioSettings,'master'|'ambience'|'engines'|'tires'|'tracks'|'turbo'|'nitrous'|'echo'>,label:string):MenuRow=>({
     id:'audio-'+key,label,value:`${Math.round(audio[key]*100)}%`,adjustable:true,
     action:direction=>audio.update({[key]:Math.round((audio[key]+direction*.05)*100)/100}),
   });
@@ -154,7 +158,15 @@ export function SettingsMenu() {
     id,label,description:'Shared by the on-screen aiming stick and controller right stick.',value:`${prefs[id]}×`,
     action:dir=>prefs.update({[id]:step([0.25,0.5,0.75,1,1.25,1.5,2,2.5,3],prefs[id],dir)}),
   }));
+  const drivingHintsRow: MenuRow = {
+    id: "driving-hints",
+    label: "Driving hints",
+    description: "Restore or hide the driving key labels in the world and garage. Driving controls remain available.",
+    value: prefs.drivingHints ? "Show" : "Hide",
+    action: () => prefs.update({ drivingHints: !prefs.drivingHints }),
+  };
   const drivingRows: MenuRow[] = [
+    drivingHintsRow,
     {
       id: "driving-layout",
       label: "Driving layout",
@@ -396,7 +408,7 @@ export function SettingsMenu() {
             label: "Drivetrain",
             icon: "drivetrain",
             description:
-              "Choose the shifter layout. Forward driving stays automatic; gear taps briefly override it. Neutral and reverse remain explicit selections. No clutch is required.",
+              "Choose the automatic shifter layout. Switch to Manual under Cockpit → Drive to hold gears with clutch assist.",
             rows: [
               {
                 id: "shift-layout",
@@ -413,7 +425,22 @@ export function SettingsMenu() {
                         : "automatic",
                   }),
               },
+              {
+                id: "driving-tips",
+                label: "Driving tips",
+                description: "Tap or use left and right to switch techniques.",
+                value: `${tipIndex + 1}/${tips.length} · ${tip.name}`,
+                adjustable: true,
+                action: dir => setTipIndex(i => (i + dir + tips.length) % tips.length),
+              },
             ],
+            content: (
+              <div role="status" aria-atomic="true" data-driving-tip={tip.name}
+                className="space-y-2 border-l-2 border-cyan-400 px-4 py-2 text-sm leading-relaxed text-slate-300">
+                <strong className="text-white">{tip.cue}</strong>
+                <p>{tip.text}</p>
+              </div>
+            ),
           },
           {
             id: "audio",
@@ -429,8 +456,9 @@ export function SettingsMenu() {
               ...voiceAudition.rows,
               {id:'tire-volume',label:'Tire squeal volume',value:`${Math.round(tireEffects.volume*100)}%`,adjustable:true,action:direction=>tireEffects.setVolume(Math.round((tireEffects.volume+direction*.05)*100)/100)},
               {id:'tire-marks',label:'Skid marks',value:tireEffects.marks?'On':'Off',action:()=>tireEffects.setMarks(!tireEffects.marks)},
-              {id:'vehicle-audio',label:'Vehicle sounds',value:audio.enabled?'On':'Off',action:()=>audio.update({enabled:!audio.enabled})},
-              audioVolume('master','Vehicle sound master'),
+              {id:'vehicle-audio',label:'Vehicle and environment sounds',value:audio.enabled?'On':'Off',action:()=>audio.update({enabled:!audio.enabled})},
+              audioVolume('master','Effects master'),
+              audioVolume('ambience','Garage and Harbor ambience'),
               audioVolume('engines','Engine and intake'),
               audioVolume('tires','Tires and road noise'),
               audioVolume('tracks','Tank tracks and hull wash'),
@@ -457,7 +485,7 @@ export function SettingsMenu() {
             description:
               "Select a driving or combat action, then press a key. Hold the primary or secondary fire binding to shoot while driving. Fixed shortcuts remain reserved. Menu navigation always uses arrows / WASD, Enter and Escape.",
             rows: [
-
+              drivingHintsRow,
               ...(Object.keys(DEFAULT_BINDINGS) as BindingAction[]).map(
                 (action): MenuRow => ({
                   id: action,
@@ -498,8 +526,8 @@ export function SettingsMenu() {
             ],
             content: (
               <div className="mt-1 space-y-2 text-xs leading-relaxed text-slate-400">
-                <p>{keyLabel(prefs.bindings.brake)} Service brake · {keyLabel(prefs.bindings.handbrake)} E-brake (hold, release to let go). The parking lever instead latches pressure when held; tap the latched lever or its metal tip to release.</p>
-                <p>C / F6 Change camera · Shift+C Actions · F Get out / get in / interact in supported open worlds · Stop before getting out. L Mission Log · {keyLabel(prefs.bindings.headlights)} Headlights · E Engine · H Change vehicle · Shift+H Hazards · Z/X Indicators · Q ABS · T TCS · Shift Tank Ram / car boost · N Horn · R Reset.</p>
+                <p>{keyLabel(prefs.bindings.brake)} Service brake · {keyLabel(prefs.bindings.handbrake)} E-brake · Tap while turning above 16 mph to initiate a drift. See Drivetrain → Driving tips for techniques and points. Hold the key for 0.6 s to reach full rear brake and release to regain grip. Hold the on-screen lever at any speed to keep the pressure. Tap it again to release.</p>
+                <p>C / F6 Change camera · Shift+C Actions · F Get out / get in / interact in supported open worlds · Stop before getting out. L Mission Log · {keyLabel(prefs.bindings.headlights)} Headlights · E Engine · H Change vehicle · Shift+H Hazards · Z/X Indicators · Q ABS · T TCS · Page Up / Page Down shift · Shift Tank Ram / car boost · N Horn · R Reset.</p>
                 <p>On foot: W/S or up/down Move forward/back · A/D or left/right Turn · Hold Shift or use the Run toggle · Drag to look around · Space Jump · F Interact · Esc Cancel preparation / leave conversation / pause.</p>
                 <p>Tab Hold scoreboard · F2 Debugger · F3 Latency overlay · Shift+F3 Performance details · F8 Start/stop capture · ` Terminal.</p>
               </div>
@@ -511,8 +539,9 @@ export function SettingsMenu() {
             icon: "controller",
             preview: <CalibrationPreview tab="controller" preferences={prefs} />,
             description:
-              "RT accelerate · LT service brake / automatic Drive reverse · Left stick steer · Hold B for e-brake · View change camera · LB+RB+View Actions · Y get out / interact in supported open worlds · Start pause. Armed tank: Right stick aim · RB fire · LB charge · Y weapon cycle · R3 angle lock. In menus: A select, B back, LB/RB tabs. Release driving controls after closing a menu before driving again.",
+              "RT accelerate · LT service brake / automatic Drive reverse · A shift up · R3 shift down · Left stick steer · Hold B for e-brake · View change camera · LB+RB+View Actions · Y get out / interact in supported open worlds · Start pause. Armed tank: Right stick aim · RB fire · LB charge · Y weapon cycle · R3 angle lock. In menus: A select, B back, LB/RB tabs. Release driving controls after closing a menu before driving again.",
             rows: [
+              drivingHintsRow,
               {
                 id: "input-device",
                 label: "Input device",
@@ -727,4 +756,3 @@ export function SettingsMenu() {
     </>
   );
 }
-

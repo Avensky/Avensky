@@ -25,11 +25,15 @@ pub fn piece(id: &str) -> Option<&'static KitPiece> {
     PIECES.get_or_init(|| {
         let data: Catalog = serde_json::from_str(include_str!("../assets/roads/map-kit-colliders.json"))
             .expect("valid generated map kit colliders");
-        data.assets.into_iter().map(|p| (p.asset.id.clone(), p)).collect()
+        data.assets.into_iter().map(|mut p| {
+            super::rails::strip_highway_edges(&mut p.asset);
+            (p.asset.id.clone(), p)
+        }).collect()
     }).get(id)
 }
 
 impl KitPiece {
+    pub(super) fn size(&self) -> [f32;3] { self.asset.size }
     pub fn spawn(&self, o: &LayoutObject, index: usize, bodies: &mut RigidBodySet, colliders: &mut ColliderSet,
                  origin: [f32; 3], groups: InteractionGroups) -> Option<RigidBodyHandle> {
         if !o.solid { return None; }

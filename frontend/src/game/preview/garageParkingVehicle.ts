@@ -1,16 +1,18 @@
-import { HEROES } from "../../store/alpha/alphaStore";
+import { resolveGarageVehicle, useProjectedVehicle } from "./garageProjection";
 import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
-import { vehicleSystems } from "../../vehicles/vehicleSystems";
+import { useGarageParking } from "./garageParkingStore";
 
-const loanCar = HEROES.find(hero => hero.id === "brz")!;
-
-/** The physical parking bay and the Open World hand-off share the same road vehicle. */
 export function garageParkingVehicle(defaultHero: string) {
-  const saved = HEROES.find(hero => hero.id === defaultHero);
-  const hero = saved && vehicleSystems(saved.vehicle) === "road" ? saved : loanCar;
-  return { model: hero.vehicle, heroId: hero.id, name: hero.name, loaner: hero !== saved };
+  return resolveGarageVehicle(defaultHero, null);
 }
 
 export function useGarageParkingVehicle() {
-  return garageParkingVehicle(useHeroLoadouts(state => state.defaultHero));
+  const main = useHeroLoadouts(state => state.defaultHero);
+  const departure = useGarageParking(state => state.departureHeroId);
+  const projection = useProjectedVehicle();
+  return resolveGarageVehicle(main, projection, departure);
+}
+
+export function startGarageVehicle() {
+  useGarageParking.getState().start();
 }

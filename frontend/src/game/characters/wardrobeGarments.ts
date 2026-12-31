@@ -5,13 +5,17 @@ import villageItems from "../../../../packages/wardrobe-catalog/character-villag
 import importedItems from "../../../../packages/wardrobe-catalog/character-garments.json";
 import discoveredManifest from "../../../../packages/wardrobe-catalog/discovered-wardrobe-garments.json";
 import fittedItems from "../../../../packages/wardrobe-catalog/fitted-garments.json";
+import swimwearItems from "../../../../packages/wardrobe-catalog/swimwear-exports.json";
+import rookOriginalItems from "../../../../packages/wardrobe-catalog/rook-original-outfits.json";
 
 export const wardrobeGarmentReplacements = {
   top: ["corset", "shirt", "sleeves", "bow"],
   skirt: ["skirt", "underskirt", "shorts", "belt", "bow"],
+  pants: ["skirt", "underskirt", "shorts", "belt"],
   dress: ["corset", "shirt", "skirt", "underskirt", "shorts", "sleeves", "belt", "bow"],
   hat: ["hat"],
   bow: ["bow"],
+  bra: [], briefs: [],
   socks: [],
   coat: [],
   harness: [],
@@ -36,9 +40,9 @@ export function removedWardrobeLayers(choice?: WardrobeLayerChoice | null): read
   const removed = choice?.id === "mara-vega" ? choice.removedClothing : undefined;
   if (!removed?.includes("village-skirt")) return removed ?? noRemovedClothing;
   const garments = choice?.garments;
-  const outfitDress = !choice?.wardrobe && !choice?.wardrobeTrial && !garments?.top && !garments?.skirt && !removed.includes("dress")
+  const outfitDress = !choice?.wardrobe && !choice?.wardrobeTrial && !garments?.top && !garments?.skirt && !garments?.pants && !removed.includes("dress")
     && getWardrobeGarment(choice?.outfit)?.outfit;
-  if (garments?.dress || (garments?.skirt && garments.skirt !== "village-skirt")
+  if (garments?.dress || garments?.pants || (garments?.skirt && garments.skirt !== "village-skirt")
     || (choice?.wardrobe && !garments?.skirt) || outfitDress) {
     return removed.filter(slot => slot !== "village-skirt");
   }
@@ -51,7 +55,7 @@ export function visibleWardrobeGarments(choice?: WardrobeLayerChoice | null) {
   if (!garments || !removed.length) return garments;
   const entries = Object.entries(garments);
   const visible = entries.filter(([slot, id]) => !removed.some(layer => layer === slot
-    || (layer === "corset" && id === "village-bodice") || (layer === "skirt" && slot === "underskirt")
+    || (layer === "corset" && id === "village-bodice") || (layer === "skirt" && (slot === "underskirt" || slot === "pants"))
     || (layer === "outer-skirt" && slot === "skirt")
     || ((layer === "top" || layer === "skirt" || layer === "outer-skirt") && slot === "dress")));
   if (visible.length === entries.length) return garments;
@@ -71,21 +75,30 @@ export function setWardrobeRemoval(choice: CharacterChoice, slot: WardrobeRemova
 export type WardrobeGarment = {
   id: string; label: string; section: string; category: string; slot: WardrobeGarmentSlot;
   piece: ClothingPiece; url?: string; villageNode?: string; mobileUrl?: string; revisionUrl?: string; retired?: boolean;
+  dye?: { color: string; accent?: string };
+  pbrAtlasSha256?: string;
   tucksHair?: boolean;
   scalpCap?: boolean;
   preserveSkin?: boolean;
   detachableSleeves?: boolean;
   description?: string; hideLongHair?: boolean;
+  nativeRig?: "rook-dorian-v1"; characterId?: string; pieces?: ClothingPiece[];
   outfit?: { description: string; barefoot?: boolean; alphaStatus?: "provisional" };
 };
 
 const discoveredItems = discoveredManifest as WardrobeGarment[];
 export const importedWardrobeItems: WardrobeGarment[] = [
-  ...(importedItems as WardrobeGarment[]).filter(item => !item.retired), ...discoveredItems, ...(fittedItems as WardrobeGarment[]),
+  ...(importedItems as WardrobeGarment[]).filter(item => !item.retired), ...discoveredItems, ...(fittedItems as WardrobeGarment[]), ...(swimwearItems as WardrobeGarment[]),
 ];
 
 export const villageWardrobeItems = villageItems as WardrobeGarment[];
-const wardrobeItems = [...importedWardrobeItems, ...villageWardrobeItems];
+// The private donor still contains the harness for individual selection.
+// Describe what a complete preset actually wears without changing its mesh contract.
+const rookPresets = (rookOriginalItems as WardrobeGarment[]).map(item => item.pieces?.includes("harness") ? {
+  ...item, label: item.label.replace(" · harness", ""),
+  outfit: { ...item.outfit, description: "Worn with jeans and shoes. Harnesses are available separately." },
+} : item);
+const wardrobeItems = [...importedWardrobeItems, ...villageWardrobeItems, ...rookPresets];
 
 export function getWardrobeGarment(id?: string) {
   return wardrobeItems.find(item => item.id === id);
@@ -121,18 +134,27 @@ export function hasWardrobeRevisionMesh(item: WardrobeGarment, scene: Object3D) 
 
 export function setWardrobeGarment(choice: CharacterChoice, slot: WardrobeGarmentSlot, id?: string): CharacterChoice {
   const item = getWardrobeGarment(id);
-  if (id && item?.slot !== slot) return choice;
+  if (id && (item?.slot !== slot || ((slot === "bra" || slot === "briefs") && choice.id !== "mara-vega"))) return choice;
   const garments = { ...choice.garments };
   if (id) {
     garments[slot] = id;
     if (slot === "dress") {
       delete garments.top;
       delete garments.skirt;
-    } else if (slot === "top" || slot === "skirt") delete garments.dress;
+      delete garments.pants;
+    } else if (slot === "pants") {
+      delete garments.dress;
+      delete garments.skirt;
+      delete garments.underskirt;
+    } else {
+      if (slot === "top" || slot === "skirt") delete garments.dress;
+      if (slot === "skirt" || slot === "underskirt") delete garments.pants;
+    }
   } else delete garments[slot];
   const replacesBodice = (id || choice.garments?.[slot]) && (slot === "top" || slot === "dress");
   const removed = [...new Set(removedWardrobeLayers(choice)
     .filter(layer => !id || (layer !== slot && !(slot === "skirt" && layer === "outer-skirt")
+      && !(slot === "pants" && (layer === "skirt" || layer === "outer-skirt"))
       && (slot !== "dress" || (layer !== "top" && layer !== "corset" && layer !== "skirt" && layer !== "outer-skirt"))
       && !(id === "village-bodice" && layer === "corset")))
     .map(layer => id && slot === "underskirt" && layer === "skirt" ? "outer-skirt" : layer))];

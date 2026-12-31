@@ -2,6 +2,7 @@ export const VEHICLE_PAINT_PRESETS=[
  {label:"Factory",color:"factory"},
  {label:"Pearl white",color:"#f1f3f4"},
  {label:"Midnight",color:"#131820"},
+ {label:"Carbon fiber",color:"#292e34"},
  {label:"Gunmetal",color:"#454b57"},
  {label:"Champagne",color:"#cbb28d"},
  {label:"Ice silver",color:"#b5c6d5"},
@@ -21,6 +22,18 @@ export const VEHICLE_PAINT_PRESETS=[
  {label:"Lime green",color:"#69a832"},
  {label:"Tangerine orange",color:"#ec721d"},
  {label:"Sunset orange",color:"#f5a02d"},
+ {label:"Endurance blue",color:"#82cdec"},
+ {label:"Competition orange",color:"#ff6516"},
+ {label:"Wimbledon cream",color:"#f4efda"},
+ {label:"Rally yellow",color:"#ffde00"},
+ {label:"Heritage sapphire",color:"#10328a"},
+ {label:"Grand Prix black",color:"#100f14"},
+ {label:"Highland green",color:"#203c30"},
+ {label:"Torch red",color:"#c30d24"},
+ {label:"Woodland bronze",color:"#874222"},
+ {label:"Sunburst gold",color:"#e2b852"},
+ {label:"Surf turquoise",color:"#04a4a0"},
+ {label:"Desert ivory",color:"#f3e8cd"},
 ] as const;
 
 export const HULL_PAINT_PRESETS = [

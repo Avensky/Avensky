@@ -4,6 +4,7 @@ import {createServer} from 'vite';
 
 test('world editor uses the selected shared environment and retains independent drafts',async()=>{
  const server=await createServer({server:{middlewareMode:true},appType:'custom'});
+ const originalFetch=globalThis.fetch;
  try {
   globalThis.localStorage={getItem:()=>null,setItem:()=>{}};
   globalThis.window={dispatchEvent:()=>true};
@@ -13,6 +14,12 @@ test('world editor uses the selected shared environment and retains independent 
   const actions=await server.ssrLoadModule('/src/worldBuilder/state/builderActions.ts');
   const fs=await import('node:fs');
   const docs=mapCatalog.map(m=>JSON.parse(fs.readFileSync(new URL(`../../avenlab-server/src/assets/blocks/${m.id}_colliders.json`,import.meta.url),'utf8')));
+  // The live editor discovers installed maps from this manifest; an offline
+  // fixture must supply it as well as the map bodies, without contacting a host.
+  globalThis.fetch=async url=>{
+   assert.equal(new URL(String(url),'http://localhost').pathname,'/world-builder/catalog.json');
+   return {ok:true,json:async()=>({maps:mapCatalog.map(m=>({map_id:m.id,file:`${m.id}_colliders.json`,name:m.name,desc:m.desc}))})};
+  };
   actions.configureBuilderMapSources(docs);
   ui.setState({screen:'world_builder',overlay:null});
   await actions.loadStandaloneBuilder();
@@ -23,7 +30,7 @@ test('world editor uses the selected shared environment and retains independent 
   assert.equal(selection.getState().getSelectedMap().id,'road_jump_lab');
   await actions.switchBuilderWorld('workshop_yard');
   assert.equal(selection.getState().getSelectedMap().id,'workshop_yard');
- } finally {await server.close();delete globalThis.localStorage;delete globalThis.window;}
+ } finally {await server.close();globalThis.fetch=originalFetch;delete globalThis.localStorage;delete globalThis.window;}
 });
 
 test('vehicle presets are per vehicle and physics payload excludes unsupported fields',async()=>{

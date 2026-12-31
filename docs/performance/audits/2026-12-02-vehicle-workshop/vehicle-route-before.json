@@ -1,0 +1,150 @@
+{
+  "provenance": {
+    "commit": "1212bc1c1cf588c7563450c7d26ae4777d6f2bcf",
+    "baseline": true,
+    "node": "v24.22.3",
+    "react": "19.2.3",
+    "vite": "7.2.5",
+    "harnessSha256": "4af4199603acaf0f2d118017b1f9a085b4b786343301a5d816d6895c51cc2016",
+    "sourceSha256": {
+      "frontend/src/game/menus/MainMenu.tsx": "c8927ad8c807d3755d75bbba15853763f10eee87c9147c81e3a021f47931f008",
+      "frontend/src/game/heroes/HeroWorkshop.tsx": "76272dc9c96ba4e93100dcfada451fe4df0593d673a579231084c1112f2acd61",
+      "frontend/src/game/heroes/HeroSaveQueue.ts": "50b420706ef8f65be3e777ad01ad78ec90cd317f7cafa6e9a0fb2e548d62d226",
+      "frontend/src/game/alpha/HeroPortrait.tsx": "db02ecadfe1cb2b717f1aa65eb6ac411814bb7673a5cac470db3ad1d3078b0c9",
+      "frontend/src/game/alpha/heroPortraitCache.ts": "8fb2c06b5544aff0800dbb12263beab4b570e1e830c3963957ee21933fb8c0cc",
+      "frontend/src/game/alpha/HeroRoster.tsx": "efcedfd41f6e7d0d49a01cd7a25be16b4e11260435d65c0bd3d963a0de8a36e9",
+      "frontend/src/game/heroes/VehicleStudio.tsx": "f6db54bfc6fce44c6a22b91add30b2d94784ecace8ec41c0d5187811db66b9a5",
+      "frontend/src/vehicles/cosmetics/heroLoadouts.ts": "ddf6583a104a81da05cb6fe8f0c40ebc57869f498f0c4e07acf4bf21b23907fa"
+    }
+  },
+  "method": "Warm module route through real MainMenu, HeroWorkshop and stores; individually flushed interactions and logical portrait-delay windows.",
+  "limits": [
+    "JSDOM with development React and Vite SSR; production React Compiler is not applied.",
+    "Baseline mode restores frontend/src from the named revision. Dependencies, Vite configuration and shared catalog files use the current checkout.",
+    "No 3D scene, GLB load/decode, renderer, native layout, network-delivery timing, browser paint or physical-device FPS is measured.",
+    "The portrait bake function returns synthetic image data immediately. Counts show requested work, not its duration or visual quality.",
+    "Window timeouts advance logically; save queue timers use the real clock and Back flushes pending writes. Modules are warmed before measurement."
+  ],
+  "rows": [
+    {
+      "scenario": "main-to-vehicle",
+      "interactions": 1,
+      "reactCommits": 2,
+      "geometryReads": 2,
+      "resizeTargets": 3,
+      "draftWrites": 1,
+      "portraitBakeRequests": 0,
+      "saveRequests": 0
+    },
+    {
+      "scenario": "preview-vehicles",
+      "interactions": 6,
+      "reactCommits": 12,
+      "geometryReads": 0,
+      "resizeTargets": 0,
+      "draftWrites": 6,
+      "portraitBakeRequests": 0,
+      "saveRequests": 0
+    },
+    {
+      "scenario": "open-customization",
+      "interactions": 1,
+      "reactCommits": 2,
+      "geometryReads": 2,
+      "resizeTargets": 1,
+      "draftWrites": 1,
+      "portraitBakeRequests": 0,
+      "saveRequests": 0
+    },
+    {
+      "scenario": "paint-twelve-colors",
+      "interactions": 12,
+      "reactCommits": 36,
+      "geometryReads": 0,
+      "resizeTargets": 0,
+      "draftWrites": 12,
+      "portraitBakeRequests": 12,
+      "saveRequests": 0
+    },
+    {
+      "scenario": "finish-twelve-changes",
+      "interactions": 12,
+      "reactCommits": 26,
+      "geometryReads": 0,
+      "resizeTargets": 0,
+      "draftWrites": 12,
+      "portraitBakeRequests": 2,
+      "saveRequests": 0
+    },
+    {
+      "scenario": "open-portrait-tab",
+      "interactions": 1,
+      "reactCommits": 1,
+      "geometryReads": 0,
+      "resizeTargets": 0,
+      "draftWrites": 0,
+      "portraitBakeRequests": 0,
+      "saveRequests": 0
+    },
+    {
+      "scenario": "window-tint-portrait",
+      "interactions": 4,
+      "reactCommits": 5,
+      "geometryReads": 0,
+      "resizeTargets": 0,
+      "draftWrites": 0,
+      "portraitBakeRequests": 1,
+      "saveRequests": 0
+    },
+    {
+      "scenario": "back-roster-main",
+      "interactions": 2,
+      "reactCommits": 6,
+      "geometryReads": 2,
+      "resizeTargets": 1,
+      "draftWrites": 1,
+      "portraitBakeRequests": 0,
+      "saveRequests": 1
+    },
+    {
+      "scenario": "reopen-saved-vehicle",
+      "interactions": 2,
+      "reactCommits": 3,
+      "geometryReads": 4,
+      "resizeTargets": 4,
+      "draftWrites": 1,
+      "portraitBakeRequests": 0,
+      "saveRequests": 0
+    },
+    {
+      "scenario": "reopen-cached-portrait",
+      "interactions": 1,
+      "reactCommits": 1,
+      "geometryReads": 0,
+      "resizeTargets": 0,
+      "draftWrites": 0,
+      "portraitBakeRequests": 0,
+      "saveRequests": 0
+    }
+  ],
+  "invariants": {
+    "selectedMain": "brz",
+    "owner": "audit-owner",
+    "savedAppearance": {
+      "body": "#123d30",
+      "finish": "satin",
+      "metallic": 0.42,
+      "seats": "factory",
+      "skin": "factory"
+    },
+    "savedOnBack": true,
+    "reopenedAppearanceMatches": true,
+    "headerReusesReadyPortrait": true,
+    "windowTintHasDistinctPortrait": true,
+    "reopenedPortraitReused": true,
+    "mainChanges": 0,
+    "totalPortraitBakeRequests": 15,
+    "totalSaveRequests": 1,
+    "noCanvasMounted": true
+  }
+}

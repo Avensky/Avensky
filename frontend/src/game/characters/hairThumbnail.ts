@@ -11,7 +11,7 @@ export type HairThumbnailView = keyof typeof viewOffset;
 /** The face and the complete cut set the crop. The surrounding dressed actor stays visible. */
 export function frameHairThumbnail(root: Object3D, parts: Object3D[], view: HairThumbnailView) {
   const framed = new Set<Mesh>();
-  const face = root.getObjectByName("HEAD_FACE4") ?? root.getObjectByName("HEAD_WARRIOR");
+  const face = root.getObjectByName("HEAD_FACE4") ?? root.getObjectByName("Rook_Head") ?? root.getObjectByName("HEAD_WARRIOR");
   for (const part of face ? [...parts, face] : parts) part.traverseVisible(node => {
     if (node instanceof Mesh) framed.add(node);
   });

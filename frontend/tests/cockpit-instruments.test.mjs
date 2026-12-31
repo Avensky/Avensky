@@ -387,6 +387,8 @@ test("cockpit instruments keep input, display and audio updates independent", as
           "ui/Cockpit/DriveControls.tsx",
         );
         await act(async () => input.getState().setParkingBrake(0));
+        const previousSpeed = entity.speed;
+        entity.speed = 0;
         await render(h(ParkingBrakeControl));
         let clock = performance.now();
         t.mock.method(performance, "now", () => clock);
@@ -498,16 +500,127 @@ test("cockpit instruments keep input, display and audio updates independent", as
           assert.equal(document.querySelector('[data-hud-held="true"]'), null);
           assert.equal(input.getState().input.throttle, 0);
         } finally {
+          entity.speed = previousSpeed;
           window.setTimeout = later;
           window.clearTimeout = clear;
         }
       },
     );
+    await t.test("moving lever pulses on taps, holds through a stop and unlocks on the next tap", async (t) => {
+      const { ParkingBrakeControl } = await load("ui/Cockpit/DriveControls.tsx");
+      const previousSpeed = entity.speed;
+      entity.speed = 18;
+      await act(async () => input.getState().setParkingBrake(0));
+      await render(h(ParkingBrakeControl, { drift: true }));
+      const packet = () => input.getState().input;
+      const gear = unpackCockpit(packet().cockpit_mask).gear;
+      let clock = performance.now(), id = 0;
+      t.mock.method(performance, "now", () => clock);
+      const timers = new Map();
+      t.mock.method(window, "setTimeout", (fn, ms) => {
+        timers.set(++id, { fn, ms });
+        return id;
+      });
+      t.mock.method(window, "clearTimeout", (key) => timers.delete(key));
+      const advance = async (elapsed, delay) => {
+        const entry = [...timers].find(([, timer]) => timer.ms === delay);
+        assert.ok(entry, "expected timer " + delay);
+        timers.delete(entry[0]);
+        clock += elapsed;
+        await act(async () => { fresh(); entry[1].fn(); });
+      };
+      const point = type => act(async () => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.assign(event, { pointerId: 52, button: 0, clientY: type === "pointermove" ? 15 : 100 });
+        by("Parking brake").dispatchEvent(event);
+      });
+      const release = async () => {
+        await point("pointerup");
+        await point("lostpointercapture");
+        await click("Parking brake");
+      };
+      try {
+        await point("pointerdown");
+        assert.equal(packet().handbrake, 1);
+        clock += 13;
+        await release();
+        assert.equal(packet().handbrake, 1);
+        await advance(47, 47);
+        assert.equal(packet().handbrake, 0);
+        assert.equal(packet().parking_brake, 0);
+        for (const type of ["pointercancel", "lostpointercapture"]) {
+          await point("pointerdown");
+          clock += 80;
+          await point(type);
+          assert.equal(packet().handbrake, 0);
+          assert.equal(packet().parking_brake, 0);
+          assert.equal(timers.size, 0);
+        }
+
+        await point("pointerdown");
+        await point("pointermove");
+        assert.equal(packet().parking_brake, 0, "finger movement cannot change a moving pull");
+        const samples = [];
+        const unsubscribe = input.subscribe(({ input }) => samples.push([input.handbrake, input.parking_brake]));
+        try {
+          await advance(300, 230);
+        } finally {
+          unsubscribe();
+        }
+        assert.equal(packet().parking_brake, 0.5);
+        assert.equal(packet().handbrake, 0);
+        assert.ok(samples.every(([pulse, latch]) => pulse || latch), "no gap during handoff");
+        entity.speed = 0;
+        await advance(310, 50);
+        await release();
+        assert.equal(packet().parking_brake, 1);
+        assert.equal(by("Parking brake").getAttribute("aria-pressed"), "true");
+        assert.equal(timers.size, 0);
+        await point("pointerdown");
+        clock += 32;
+        await release();
+        assert.equal(packet().handbrake, 0);
+        assert.equal(packet().parking_brake, 0);
+
+        entity.speed = 18;
+        await act(async () => fresh());
+        await point("pointerdown");
+        clock += 210;
+        await release();
+        assert.equal(packet().parking_brake, 0.35, "pointerup latches even before the first timer");
+        await point("pointerdown");
+        clock += 45;
+        await release();
+        assert.equal(packet().parking_brake, 0);
+        assert.equal(packet().handbrake, 0, "unlocking at speed must not trigger a drift");
+        assert.equal(unpackCockpit(packet().cockpit_mask).gear, gear);
+        assert.equal(timers.size, 0);
+
+        // A touch release can synthesize a click on the moving metal cap.
+        await point("pointerdown");
+        clock += 330;
+        await point("pointerup");
+        const cap = by("Release parked brake");
+        const tapCap = () => act(async () => cap.dispatchEvent(Object.assign(
+          new dom.window.MouseEvent("click", { bubbles: true, detail: 0 }),
+          { pointerType: "touch" },
+        )));
+        await tapCap();
+        assert.equal(packet().parking_brake, 0.55, "the same touch cannot release the latch");
+        await act(async () => cap.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+        await tapCap();
+        assert.equal(packet().parking_brake, 0);
+        assert.equal(packet().handbrake, 0);
+      } finally {
+        entity.speed = previousSpeed;
+      }
+    });
     await t.test(
       "one ignition key progresses while held, tap stops, and release/pause returns START to ON",
       async () => {
         const { IgnitionSwitch } = await load("ui/Cockpit/IgnitionSwitch.tsx"),
-          { unpackCabin } = await load("store/input/protocol/cabinMasks.ts");
+          { unpackCabin } = await load("store/input/protocol/cabinMasks.ts"),
+          { readIgnitionGesture } = await load("vehicles/cockpit/brzIgnition.ts");
         entity.vehicle_mask = 96;
         entity.cabin_mask = 4 | 4096;
         await act(async () =>
@@ -519,16 +632,16 @@ test("cockpit instruments keep input, display and audio updates independent", as
           1,
         );
         assert.equal(by("Hold to start engine"), null);
-        const point = async (type) =>
+        const point = async (type, x = 0, y = 0) =>
           act(async () => {
             const e = new Event(type, { bubbles: true, cancelable: true });
             Object.assign(e, {
               pointerId: 52,
               button: 0,
-              clientX: 0,
-              clientY: 0,
+              clientX: x,
+              clientY: y,
             });
-            by("Ignition key").dispatchEvent(e);
+            document.querySelector(".ignition-cylinder").dispatchEvent(e);
           });
         const ignition = () =>
           unpackCabin(input.getState().input.cabin_mask).ignition;
@@ -549,8 +662,11 @@ test("cockpit instruments keep input, display and audio updates independent", as
         };
         try {
           await point("pointerdown");
+          assert.equal(readIgnitionGesture().held, true);
+          await point("pointermove", -2, 1);
           await advance(250);
           assert.equal(ignition(), 1);
+          assert.equal(readIgnitionGesture().phase, 1);
           await advance(300);
           assert.equal(ignition(), 2);
           await advance(300);
@@ -561,6 +677,7 @@ test("cockpit instruments keep input, display and audio updates independent", as
           );
           assert.equal(timers.size, 0);
           await point("pointerup");
+          assert.equal(readIgnitionGesture().held, false);
           await click("Ignition key");
           assert.equal(ignition(), 2);
           await point("pointerdown");
@@ -575,7 +692,20 @@ test("cockpit instruments keep input, display and audio updates independent", as
           await act(async () => ui.setState({ overlay: "pause" }));
           assert.equal(ignition(), 2);
           assert.equal(timers.size, 0);
+          assert.equal(readIgnitionGesture().held, false);
           await act(async () => ui.setState({ overlay: null }));
+
+          await render(h(IgnitionSwitch, { native: true, push: true }));
+          assert.ok(by("Engine start button"));
+          assert.equal(document.querySelector(".ignition-cylinder svg"), null);
+          await point("pointerdown");
+          await advance(250);
+          assert.deepEqual(readIgnitionGesture(), { held: true, phase: 3, push: true });
+          assert.equal(ignition(), 3, "push buttons have no rotary detents");
+          await point("pointercancel");
+          assert.equal(readIgnitionGesture().held, false);
+          assert.equal(ignition(), 2);
+          await render(h(IgnitionSwitch));
           await act(async () => {
             entity.vehicle_mask = 97;
             entity.cabin_mask = 4 | 4096 | (2 << 10);
@@ -589,6 +719,7 @@ test("cockpit instruments keep input, display and audio updates independent", as
             "running engine does not disable the key",
           );
           await point("pointerup");
+          assert.equal(readIgnitionGesture().held, false);
           await click("Ignition key");
           assert.equal(ignition(), 2);
         } finally {
@@ -650,6 +781,13 @@ test("cockpit instruments keep input, display and audio updates independent", as
           await point(label, "pointerup", 100 + i);
           await click(label);
           assert.equal(by(label).dataset.held, "false");
+          if (label === "Wiper and washer stalk") {
+            assert.equal(ui.getState().overlay, "cockpit");
+            assert.equal(ui.getState().cockpitTab, "wipers");
+            // The cap now opens the full controls; return to driving before
+            // the next control so this test does not leave a foreground owner.
+            await act(async () => ui.getState().closeOverlay());
+          }
         }
         await point("Cruise control stalk", "pointerdown", 104);
         await point("Cruise control stalk", "pointercancel", 104);
@@ -739,10 +877,11 @@ test("cockpit instruments keep input, display and audio updates independent", as
       },
     );
     await t.test(
-      "cruise and washer direction targets remain pulled until release and cancel held actions on pause",
+      "cruise and MIST retain contact while the washer hold cancels on release and pause",
       async () => {
-        const { ColumnStalks } = await load("ui/Cockpit/ColumnStalks.tsx");
-        await render(h(ColumnStalks));
+        const { ColumnStalks } = await load("ui/Cockpit/ColumnStalks.tsx"),
+          { WipersPanel } = await load("ui/Cockpit/panels/WipersPanel.tsx");
+        await render(h("div", null, h(ColumnStalks), h(WipersPanel)));
         const point = async (label, type, id) =>
           act(async () => {
             const e = new Event(type, { bubbles: true, cancelable: true });
@@ -785,32 +924,52 @@ test("cockpit instruments keep input, display and audio updates independent", as
           assert.equal(actuator.dataset.detent, "0");
           assert.equal(timers.size, 0);
           await point("Wiper and washer stalk up", "pointerdown", 82);
+          const mist = input.getState().input.cockpit_mask;
+          assert.equal((mist >>> 24) & 15, 10, "up requests MIST");
           assert.equal(
-            unpackCockpit(input.getState().input.cockpit_mask).washer,
-            true,
+            unpackCockpit(mist).washer,
+            false,
+            "single wipe never turns on the washer",
           );
           assert.equal(
             by("Wiper and washer stalk").closest(".stalk-actuator").dataset
               .detent,
             "1",
           );
-          assert.equal(timers.size, 0, "held washer needs no repeated timeout");
+          assert.equal(timers.size, 0, "holding MIST must not repeat the command");
+          await act(async () => fresh());
+          assert.equal(input.getState().input.cockpit_mask, mist);
           await point("Wiper and washer stalk up", "pointerup", 82);
+          assert.equal(input.getState().input.cockpit_mask, mist, "release does not issue a second wipe");
+          assert.equal(
+            by("Wiper and washer stalk").closest(".stalk-actuator").dataset.detent,
+            "0",
+          );
+          await point("Hold to wash windshield", "pointerdown", 83);
+          assert.equal(
+            unpackCockpit(input.getState().input.cockpit_mask).washer,
+            true,
+          );
+          assert.equal(by("Hold to wash windshield").getAttribute("aria-pressed"), "true");
+          assert.equal(timers.size, 0, "held washer needs no repeated timeout");
+          await point("Hold to wash windshield", "pointerup", 83);
           assert.equal(
             unpackCockpit(input.getState().input.cockpit_mask).washer,
             false,
           );
-          await point("Wiper and washer stalk up", "pointerdown", 83);
+          assert.equal(by("Hold to wash windshield").getAttribute("aria-pressed"), "false");
+          await point("Hold to wash windshield", "pointerdown", 84);
+          await point("Cruise control stalk up", "pointerdown", 85);
+          assert.equal(actuator.dataset.detent, "1");
+          assert.equal(timers.size, 1, "cruise repeat owns the only timeout");
           await act(async () => ui.setState({ overlay: "pause" }));
           assert.equal(
             unpackCockpit(input.getState().input.cockpit_mask).washer,
             false,
           );
-          assert.equal(
-            by("Wiper and washer stalk").closest(".stalk-actuator").dataset
-              .detent,
-            "0",
-          );
+          assert.equal(by("Hold to wash windshield").getAttribute("aria-pressed"), "false");
+          assert.equal(actuator.dataset.detent, "0");
+          assert.equal(timers.size, 0);
           await act(async () => ui.setState({ overlay: null }));
         } finally {
           window.setTimeout = later;
@@ -876,6 +1035,51 @@ test("cockpit instruments keep input, display and audio updates independent", as
       },
     );
     await t.test(
+      "Drive and the touch shifter switch together on server confirmation",
+      async () => {
+        const { DriveControls, DriveGearControl } = await load(
+          "ui/Cockpit/DriveControls.tsx",
+        );
+        entity.cockpit_mask = 192;
+        entity.gear = 3;
+        await act(async () => {
+          prefs.getState().update({ shiftLayout: "automatic" });
+          input.getState().setInput({ cockpit_mask: undefined });
+          fresh();
+        });
+        await render(h("div", null, h(DriveControls), h(DriveGearControl, { dock: true })));
+        const command = () => unpackCockpit(input.getState().input.cockpit_mask);
+        const confirm = async (gear) => act(async () => {
+          entity.cockpit_mask = (input.getState().input.cockpit_mask & 0xc0ffffff) >>> 0;
+          entity.gear = gear;
+          fresh();
+        });
+        assert.ok(by("Select drive"));
+        await click("Manual transmission");
+        assert.equal(command().automatic, false);
+        assert.equal(command().gear, 3);
+        assert.equal(by("Automatic transmission").getAttribute("aria-pressed"), "true");
+        assert.equal(by("Shift up"), null);
+        await confirm(3);
+        assert.equal(by("Manual transmission").getAttribute("aria-pressed"), "true");
+        assert.ok(by("Select gear 4"));
+        assert.equal(by("Select drive"), null);
+        assert.equal(by("Selected gear").textContent, "M3");
+        await click("Shift up");
+        assert.equal(command().gear, 4);
+        assert.equal(command().automatic, false);
+        await confirm(4);
+        await click("Shift down");
+        assert.equal(command().gear, 3);
+        await confirm(3);
+        await click("Automatic transmission");
+        assert.equal(command().automatic, true);
+        await confirm(3);
+        assert.equal(by("Shift down"), null);
+        assert.ok(by("Select drive"));
+      },
+    );
+    await t.test(
       "gear slots are actions and follow automatic telemetry without a pressed highlight",
       async () => {
         const { DriveGearControl, ParkingBrakeControl } = await load(
@@ -936,14 +1140,14 @@ test("cockpit instruments keep input, display and audio updates independent", as
         await click("Select drive");
         assert.equal(
           (input.getState().input.cockpit_mask >>> 24) & 15,
-          11,
-          "Drive is also a temporary forward action and can engage first at idle",
+          2,
+          "PRND Drive engages automatic without requesting a temporary first-gear override",
         );
       },
     );
     await t.test(
       "playlist skip/replay/restart and volume reuse one audio owner",
-      async () => {
+      async (playlist) => {
         const radio = await load("store/radio/radioStore.ts"),
           descriptor = Object.getOwnPropertyDescriptor(globalThis, "Audio"),
           create = URL.createObjectURL,
@@ -984,10 +1188,39 @@ test("cockpit instruments keep input, display and audio updates independent", as
           await act(async () => radio.loadRadioFiles(files));
           assert.equal(radio.useRadioStore.getState().title, "One");
           assert.equal(radio.useRadioStore.getState().trackCount, 3);
-          await act(async () => radio.nextRadioTrack());
+          await playlist.test("expanded radio puts both dials and transport before the catalog", async () => {
+            const { RadioPage } = await load("ui/Cockpit/panels/HudControlPages.tsx");
+            await render(h(RadioPage));
+            const player = document.querySelector(".cockpit-radio-page").firstElementChild;
+            assert.ok(player.matches(".cockpit-radio"));
+            assert.ok(player.nextElementSibling.matches(".radio-catalog"));
+            const display = by("Now playing");
+            assert.equal(display.querySelector(".radio-station").textContent, "LOCAL AUDIO");
+            assert.equal(display.querySelector("strong").textContent, "One");
+            assert.ok(display.previousElementSibling.contains(by("Radio volume")));
+            assert.ok(display.nextElementSibling.contains(by("Radio track dial")));
+            const transport = display.nextElementSibling.nextElementSibling;
+            assert.ok(transport.matches(".radio-transport"));
+            assert.deepEqual(
+              [...transport.querySelectorAll("button")].map(button => button.getAttribute("aria-label")),
+              ["Radio previous track", "Radio play or pause", "Radio next track",
+                "Radio restart track", "Volume down", "Radio mute", "Volume up", "Radio source"],
+            );
+            await click("Volume up");
+            assert.equal(element.volume, .65);
+            await click("Volume down");
+            assert.equal(element.volume, .6);
+            await click("Radio next track");
+            assert.equal(display.querySelector("strong").textContent, "Two");
+            assert.equal(by("Radio track dial").getAttribute("aria-valuenow"), "2");
+            await click("Radio source");
+            assert.ok(player.contains(by("Radio stations")));
+          });
           assert.equal(radio.useRadioStore.getState().title, "Two");
           const { RadioPanel } = await load("ui/Cockpit/RadioPanel.tsx");
           await render(h(RadioPanel, { compact: true }));
+          assert.ok(by("Radio power").closest(".radio-volume-dial"), "push the volume knob for power");
+          await act(async () => radio.setRadioVolume(.45));
           element.currentTime = 17;
           await click("Radio power");
           assert.equal(by("Radio power").getAttribute("aria-checked"), "false");
@@ -1033,6 +1266,8 @@ test("cockpit instruments keep input, display and audio updates independent", as
           assert.equal(element.currentTime, 17);
           assert.equal(radio.useRadioStore.getState().playing, true);
           assert.equal(by("Radio power").getAttribute("aria-checked"), "true");
+          assert.equal(element.volume,.45,"power-on preserves the volume position");
+          assert.equal(radio.useRadioStore.getState().muted,false,"power and mute stay separate");
           assert.equal(
             localStorage.getItem("avenlab.radio.powered.v1"),
             "true",
@@ -1104,6 +1339,79 @@ test("cockpit instruments keep input, display and audio updates independent", as
           await act(async () => radio.setRadioPower(true));
           assert.equal(radio.useRadioStore.getState().playing, true);
           assert.equal(count, 1, "power cycling reuses the same Audio owner");
+
+          await click("Radio source");
+          const stationMenu = by("Radio stations");
+          const rap = [...stationMenu.querySelectorAll("button")].find(button => button.textContent === "Rap");
+          await act(async () => rap.click());
+          assert.equal(by("Radio source").getAttribute("aria-expanded"), "false");
+          assert.equal(radio.useRadioStore.getState().stationId, "block-party");
+          assert.match(element.src, /^\/audio\/radio\/.*\.(mp3|m4a)$/);
+          assert.equal(localStorage.getItem("avenlab.radio.station.v1"), "block-party");
+          const { dialMotion } = await load("ui/Cockpit/controlGeometry.ts");
+          assert.equal(dialMotion(175, -169, 0, 15).ticks, 1);
+          assert.equal(dialMotion(-175, 169, 0, 15).ticks, -1);
+          const key = (label, code) => act(async () => by(label).dispatchEvent(
+            new dom.window.KeyboardEvent("keydown", { key: code, bubbles: true, cancelable: true })));
+          const firstSong = radio.useRadioStore.getState().credits.id;
+          await key("Radio track dial", "ArrowRight");
+          assert.notEqual(radio.useRadioStore.getState().credits.id, firstSong);
+          element.currentTime = 40;
+          await key("Radio track dial", "ArrowLeft");
+          assert.equal(radio.useRadioStore.getState().credits.id, firstSong, "reverse skips instead of restarting");
+          await key("Radio volume", "End");
+          await key("Radio volume", "ArrowUp");
+          assert.equal(radio.useRadioStore.getState().volume, 1);
+          await key("Radio volume", "ArrowDown");
+          assert.equal(radio.useRadioStore.getState().volume, .95);
+          const tracks = new Set();
+          const size = radio.useRadioStore.getState().trackCount;
+          for (let i = 0; i < size; i++) {
+            tracks.add(radio.useRadioStore.getState().credits.id);
+            if (i < size - 1) await act(async () => radio.nextRadioTrack());
+          }
+          assert.equal(tracks.size, size, "every track plays before the station reshuffles");
+          const lastTrack = radio.useRadioStore.getState().credits.id;
+          await act(async () => {
+            element.ended = true;
+            element.onended();
+            element.ended = false;
+          });
+          assert.notEqual(radio.useRadioStore.getState().credits.id, lastTrack);
+          assert.equal(radio.useRadioStore.getState().trackIndex, 0);
+          const nextSong = radio.useRadioStore.getState().credits.id;
+          await key("Radio track dial", "ArrowLeft");
+          assert.equal(radio.useRadioStore.getState().credits.id, lastTrack);
+          await key("Radio track dial", "ArrowRight");
+          assert.equal(radio.useRadioStore.getState().credits.id, nextSong);
+          const { useSocialStore: social } = await load("store/social/socialStore.ts");
+          const client = await load("net/socialClient.ts");
+          const sent = [];
+          client.setSocialConnection({ readyState: 1, send(data) {
+            const req = JSON.parse(data);
+            sent.push(req);
+            client.receiveSocialResult({ request_id: req.request_id, ok: true, data: {} });
+          } });
+          const refresh = mine => act(async () => social.setState({ view: { profile: { id: "owner" },
+            radio_ratings: { [nextSong]: { mine, hearts: 3, dislikes: 1 } } } }));
+          await refresh(0);
+          await click("Heart song");
+          assert.equal(sent.at(-1).track, nextSong);
+          assert.equal(sent.at(-1).vote, 1);
+          await refresh(1);
+          assert.equal(by("Heart song").getAttribute("aria-pressed"), "true");
+          await click("Heart song");
+          assert.equal(sent.at(-1).vote, 0);
+          await click("Dislike song");
+          assert.equal(sent.at(-1).vote, -1);
+          assert.equal(radio.useRadioStore.getState().credits.id, nextSong);
+          client.setSocialConnection(null);
+          await click("Radio source");
+          assert.equal(document.querySelectorAll(".radio-credits a").length, 2);
+          await act(async () => radio.loadRadioFiles(files));
+          assert.equal(radio.useRadioStore.getState().stationId, null);
+          assert.equal(radio.useRadioStore.getState().credits, null);
+          assert.equal(count, 1, "both sources use the same Audio owner");
         } finally {
           URL.createObjectURL = create;
           URL.revokeObjectURL = revoke;

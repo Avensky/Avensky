@@ -1,3 +1,4 @@
+import { ridePayload } from "../../../net/rideSetup";
 import { useConnectionView } from "../../../store/session/networkViews";
 import { useGameStore, useSelectionStore, useUIStore } from "../../../store";
 import { useRenderSettingsStore } from "../../../store/presentation/renderSettingsStore";
@@ -39,7 +40,7 @@ export function SandboxSetup({ collapsed, setCollapsed }: Sandbox) {
     socket?.send?.(
       JSON.stringify({
         type: "spawn_request",
-        vehicle: vehicle.id,
+        vehicle: vehicle.id, ...ridePayload(vehicle.id),
         map: map.id,
         mode: "sandbox",
       }),

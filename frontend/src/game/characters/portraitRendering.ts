@@ -3,17 +3,27 @@ import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { packExportForUrl } from "./wardrobePack";
 import { localHairUrl, restoreHairFile } from "./previewHairFile";
 import { assetUrl } from "../../assets/runtimeAssets";
+import { acceptsRookModel } from "./rookDorian";
+import { waitForAuthoredEyes } from "./authoredEyes";
 
 export async function loadPortraitAsset(loader: GLTFLoader, url: string): Promise<Object3D> {
-  try {
-    const file = packExportForUrl(url);
-    const source = file && await restoreHairFile(file) ? localHairUrl(file) : undefined;
-    return (await loader.loadAsync(source ?? assetUrl(url))).scene;
-  } catch (error) {
-    const original = __CHARACTER_MODEL_FALLBACKS__[url];
-    if (!original) throw error;
-    return (await loader.loadAsync(assetUrl(original))).scene;
+  const visited = new Set<string>();
+  let candidate: string | undefined = url;
+  let failure: unknown = new Error("No compatible character portrait is available.");
+  while (candidate && !visited.has(candidate)) {
+    visited.add(candidate);
+    try {
+      const file = packExportForUrl(candidate);
+      const source = file && await restoreHairFile(file) ? localHairUrl(file) : undefined;
+      const scene = (await loader.loadAsync(source ?? assetUrl(candidate))).scene;
+      if (!acceptsRookModel(candidate, scene)) throw new Error("The Rook replacement is incomplete.");
+      return scene;
+    } catch (error) {
+      failure = error;
+      candidate = __CHARACTER_MODEL_FALLBACKS__[candidate];
+    }
   }
+  throw failure;
 }
 
 /** Frame the chosen skinned meshes. A portrait can retain surrounding clothing in the image. */
@@ -75,6 +85,7 @@ export async function renderPortraitImage(root: Object3D, camera: OrthographicCa
     renderer.toneMapping = ACESFilmicToneMapping;
     if (lighting === "hair") renderer.toneMappingExposure = 1.2;
     renderer.setClearColor(0, 0);
+    await waitForAuthoredEyes(root);
     renderer.render(scene, camera);
     return await canvas.convertToBlob({ type: "image/webp", quality: .90 });
   } finally {

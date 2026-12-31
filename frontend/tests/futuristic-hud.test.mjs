@@ -8,7 +8,7 @@ test('futuristic HUD mixes with classic gauges and filters teammate resources',a
  Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});
  try{
   server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-futuristic-hud-test',optimizeDeps:{noDiscovery:true,include:[]}});const load=p=>server.ssrLoadModule('/src/'+p);
-  await admitArmedRoom(server,2);
+  const world=await admitArmedRoom(server,2);
   const {usePreferencesStore:prefs,sanitizePreferences}=await load('store/preferences/preferencesStore.ts'),{useNetworkStore:network}=await load('store/session/networkStore.ts'),{useUIStore:ui}=await load('store/menus/uiStore.ts');
   const {useVehicleTelemetryStore:telemetry,updateVehicleTelemetry}=await load('store/telemetry/vehicleTelemetryStore.ts'),{useVehicleConfigStore:configs,DEFAULT_GAUGE_CONFIG}=await load('store/session/vehicleConfigStore.ts');
   const {FuturisticHUD}=await load('ui/FuturisticHUD/FuturisticHUD.tsx'),{VehicleHealthHUD}=await load('combat/VehicleHealthHUD.tsx'),{TeammateHUD}=await load('ui/FuturisticHUD/TeammateHUD.tsx'),{HudGroup}=await load('ui/HudGroup.tsx');
@@ -80,6 +80,62 @@ test('futuristic HUD mixes with classic gauges and filters teammate resources',a
   await act(async()=>{network.setState(s=>({snapshot:{...s.snapshot,received_at_ms:performance.now()-1000}}));updateVehicleTelemetry();});assert.equal(meter('FUEL').getAttribute('aria-valuetext'),'—');assert.equal(meter('HULL HP').getAttribute('aria-valuetext'),'—');assert.equal(meter('Ultimate charge').getAttribute('aria-valuenow'),null);assert(document.querySelector('.barrage-action [aria-label="Ultimate charge unavailable"]'));
   assert.equal(resourceReadings({...telemetry.getState().data,signal:'live',fuelLiters:20,config:{...DEFAULT_GAUGE_CONFIG,fuelCapacityLiters:0}}).fuel,null);assert.equal(combatHealth({...me,health:{...health,max_hp:0}}),null);
   await act(async()=>{me.health=health;send();prefs.getState().update({hudGroups:{futuristic:false,gauges:true}});});assert.equal(document.querySelector('.futuristic-hud'),null);assert.equal(document.querySelector('.vehicle-health-hud'),null,'retired hull overlay never returns');
+  const {useCombatStore:combat}=await load('combat/combatStore.ts');
+  await act(async()=>{
+   me.vehicle_id='brz';me.ultimate_fraction=1;send();combat.setState({enabled:true});
+   prefs.getState().update({healthBars:'none',hudGroups:{futuristic:true,turret:false}});
+   root.render(h(FuturisticHUD,{cockpit:true}));
+  });
+  assert.equal(document.querySelectorAll('.cockpit-ultimate-action .barrage-action').length,1,'native cockpit keeps an independent Ultimate action when the ability deck is hidden');
+  assert.equal(document.querySelector('.cockpit-ultimate-action button').disabled,false);
+  assert.equal(meter('HULL HP'),null,'hiding health cannot also hide the Ultimate action');
+  assert.equal(meter('FUEL'),null,'native cockpit does not duplicate stock fuel');
+  await act(async()=>prefs.getState().update({healthBars:'all',hudGroups:{turret:true}}));
+  assert(meter('HULL HP'));
+  assert.equal(document.querySelector('.cockpit-ultimate-action'),null,'the visible ability deck retains sole ownership of its Ultimate button');
+  await act(async()=>combat.setState({enabled:false}));
+  assert(document.querySelector('.cockpit-ultimate-action'),'a disabled ability deck cannot remove the independent action');
+  await act(async()=>world.setState(s=>({map:{...s.map,combat_allowed:false}})));
+  assert.equal(document.querySelector('.futuristic-hud'),null,'unarmed rooms receive no cockpit combat strip or action');
+
+  const {CenterCombatDock}=await load('ui/FuturisticHUD/CenterCombatDock.tsx');
+  const {useDriverCockpit}=await load('vehicles/cockpit/cockpitProjection.ts');
+  const oldRect=HTMLElement.prototype.getBoundingClientRect;
+  const oldWidth=Object.getOwnPropertyDescriptor(HTMLElement.prototype,'clientWidth');
+  const oldHeight=Object.getOwnPropertyDescriptor(window,'innerHeight');
+  const style=document.createElement('style');style.textContent='.center-combat-dock{max-width:260px}';document.head.append(style);
+  const box=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height,x:left,y:top,toJSON(){return this;}});
+  try {
+   Object.defineProperty(window,'innerHeight',{configurable:true,value:390});
+   Object.defineProperty(HTMLElement.prototype,'clientWidth',{configurable:true,get(){return this.classList.contains('driving-hud')?844:0;}});
+   HTMLElement.prototype.getBoundingClientRect=function(){
+    if(this.classList.contains('world-cockpit-wheel'))return box(20,200,340,250);
+    if(this.classList.contains('world-cockpit-console'))return box(410,180,150,50);
+    if(this.classList.contains('hud-parking'))return box(610,220,224,162);
+    if(this.classList.contains('center-combat-dock'))return box(parseFloat(this.style.left)||0,390-(parseFloat(this.style.bottom)||8)-56,parseFloat(this.style.width)||260,56);
+    return oldRect.call(this);
+   };
+   await act(async()=>{
+    useDriverCockpit.setState({active:true});
+    root.render(h('div',{className:'driving-hud'},
+     h('div',{className:'world-cockpit-target world-cockpit-wheel'}),
+     h('div',{className:'world-cockpit-target world-cockpit-console'}),
+     h('aside',{className:'drive-dock'},h('div',{className:'hud-parking'})),
+     h(CenterCombatDock,null,h('button',null,'Ultimate'))));
+   });
+   const dock=document.querySelector('.center-combat-dock').getBoundingClientRect();
+   for(const selector of ['.world-cockpit-wheel','.world-cockpit-console','.hud-parking']){
+    const obstacle=document.querySelector(selector).getBoundingClientRect();
+    assert.ok(dock.right<=obstacle.left||dock.left>=obstacle.right||dock.bottom<=obstacle.top||dock.top>=obstacle.bottom,`combat actions must clear ${selector}`);
+   }
+   assert.equal(document.querySelector('.driving-hud').style.getPropertyValue('--station-lift'),'0px','the physical wheel cannot be lifted like floating artwork');
+   await act(async()=>root.render(null));
+  } finally {
+   HTMLElement.prototype.getBoundingClientRect=oldRect;
+   if(oldWidth)Object.defineProperty(HTMLElement.prototype,'clientWidth',oldWidth);else delete HTMLElement.prototype.clientWidth;
+   if(oldHeight)Object.defineProperty(window,'innerHeight',oldHeight);
+   style.remove();
+  }
   await act(async()=>network.setState({connected:false}));assert.equal(readTeammates().length,0);
  }finally{if(root)await act(async()=>root.unmount());await server?.close();dom.window.close();for(const[key,value]of originals){if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key];}}
 });

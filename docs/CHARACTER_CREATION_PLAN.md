@@ -31,6 +31,11 @@ The first stage is not a creator redesign. Follow the existing tab order, shared
 
 ## Keep identity separate from rendering capability
 
+For reuse across the two starter bases, follow [character rendering and shared
+work](CHARACTER_RENDERING.md). Share immutable source/derived data and compatible
+bone palettes within one actor while retaining each player's own pose,
+appearance state and career. Model reuse does not itself batch player draws.
+
 Use the existing save schema as the starting point. The following are responsibilities to preserve or make explicit when a real additional model needs them; these labels are not new wire fields or permission to create a second profile system.
 
 | Responsibility | Stable meaning | What may change later |
@@ -79,3 +84,10 @@ Author personality variants as different ways to express intent. Keep essential 
 - One additional real model is checked in the garage, while driving, on foot, and beside another player before claiming a reusable multi-model pipeline.
 
 These are future implementation acceptance criteria. This planning change does not assert that the checks above have been executed or that additional models have been integrated.
+
+## Post-alpha fitting goals
+
+Both goals are independent of alpha readiness. During alpha, Rook offers Natural and the [active male cuts](STAGING_HAIR_PREVIEW.md). Vesper can also wear those cuts.
+
+1. **Fit female hairstyles to Rook.** Start with the four deferred transfers. Check the forehead, exposed ears, crown, collar and nape through head turns and driving poses. Confirm dye, portraits and saved choices on both rigs before restoring each pairing.
+2. **Fit female clothing to Rook.** Start with one top and one bottom. Author the body masks and weights for Rook, then check seams, coverage and sleeve deformation through idle, reaching, walking and seated driving. Verify layering, dyes and Equip/Discard before expanding the collection.

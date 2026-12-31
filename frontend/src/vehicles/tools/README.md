@@ -11,6 +11,40 @@ confirmed headlights/high-beam snapshots. It caches exact low-beam settings and
 restores them on release, with no extra lamps, timers or React subscriptions.
 AE86.tsx also adjusts its existing pop-up opening rate during a flash.
 
+### Headlight toggle measurement
+
+Both garage tests and the local driver's beams keep their spotlights registered
+while off. Zero output pauses shadow updates and releases offscreen city casters.
+Changing visibility had forced Three to compile fresh lighting programs on the
+first switch. Keeping the two slots shifts some work to initial scene rendering
+and can increase idle fragment cost, especially with shadows.
+
+From `frontend/`, run the following command and open
+`/tests/fixtures/headlight-toggle.html` on the printed local URL. Repeat with
+`?stable-first` to reverse comparison order.
+
+```sh
+node --input-type=module -e 'import {createServer} from "vite"; const server = await createServer({configFile:false, publicDir:false, optimizeDeps:{entries:["tests/fixtures/headlight-toggle.html"]}}); await server.listen(); server.printUrls()'
+```
+
+The synthetic scene compares the visibility switch from `332fe7c1` with the
+shared output helper. Six fresh Chromium 138 launches with alternating order,
+ANGLE SwiftShader, Three r181 and a 160×90 target produced these median blocking
+render and readback times in milliseconds. Each pair gives baseline → updated.
+
+| Lighting | First off frame | First low beam | Returning to off |
+| --- | ---: | ---: | ---: |
+| Garage, 32 point lights | 254.4 → 343.9 | 314.0 → 12.8 | 14.6 → 15.5 |
+| Road | 221.9 → 249.9 | 287.0 → 10.1 | 7.6 → 3.2 |
+| Road with shadows | 173.5 → 458.4 | 539.8 → 61.2 | 3.6 → 6.6 |
+
+Across all 90 comparisons, pixel differences were zero and draw counts matched.
+First activation added two lit programs in the baseline and zero in the updated
+path. Both variants still compiled one depth program when shadows were first used.
+The shadowed scene issued nine draws while lit and three while off. These times
+include software rendering and shared host load. The fixture isolates beam
+projection and excludes lens artwork, full UI, real models and device latency.
+
 ## Static production batches
 
 `staticVehicleBatches.ts` combines compatible opaque sibling meshes after the

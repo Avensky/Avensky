@@ -1,3 +1,7 @@
+import rookOutfits from "./apparelArt/rook-outfits.webp?no-inline";
+import rookMiddle from "./apparelArt/rook-middle.webp?no-inline";
+import rookOuter from "./apparelArt/rook-outer.webp?no-inline";
+import rookOverwear from "./apparelArt/rook-overwear.webp?no-inline";
 import outfits from "./apparelArt/outfits.webp";
 import underwear from "./apparelArt/underwear.webp";
 import inner from "./apparelArt/inner.webp";
@@ -18,6 +22,13 @@ export const apparelLayerArt = {
   Outer: outer,
   Overwear: overwear,
 } as const;
+
+export const rookLayerArt: Partial<Record<keyof typeof apparelLayerArt, string>> = {
+  Outfits: rookOutfits,
+  Middle: rookMiddle,
+  Outer: rookOuter,
+  Overwear: rookOverwear,
+};
 
 const garmentArt: Readonly<Partial<Record<string, string>>> = {
   "gothic-01": lacedBodice,

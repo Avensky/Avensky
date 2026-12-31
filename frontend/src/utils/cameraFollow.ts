@@ -20,11 +20,19 @@ export class VehicleCameraFollower {
   reset() { this.initialized = false; }
 
   update(pose: Pose, offset: Vec3, targetOffset: Vec3, yaw: number, pitch: number,
-    positionSpeed: number, targetSpeed: number, delta: number, worldAligned=false) {
+    positionSpeed: number, targetSpeed: number, delta: number, worldAligned=false, firstPerson=false) {
     this.orbitRotation.setFromEuler(this.orbitEuler.set(pitch, yaw, 0, "YXZ"));
-    this.desiredPosition.fromArray(offset).applyQuaternion(this.orbitRotation);
-    this.desiredTarget.fromArray(targetOffset).applyQuaternion(this.orbitRotation);
-    if (!this.initialized) {
+    this.desiredPosition.fromArray(offset);
+    this.desiredTarget.fromArray(targetOffset);
+    if (firstPerson) {
+      // A seated look turns around the eye, not the chassis origin. Keep the
+      // eye fixed even when its source-model alignment arrives after spawn.
+      this.desiredTarget.sub(this.desiredPosition).applyQuaternion(this.orbitRotation).add(this.desiredPosition);
+    } else {
+      this.desiredPosition.applyQuaternion(this.orbitRotation);
+      this.desiredTarget.applyQuaternion(this.orbitRotation);
+    }
+    if (firstPerson || !this.initialized) {
       this.localPosition.copy(this.desiredPosition);
       this.localTarget.copy(this.desiredTarget);
       this.initialized = true;

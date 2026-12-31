@@ -1,20 +1,85 @@
 //! Harbor variants are selected once per new lobby. Discovery belongs to its runtime.
 use crate::{physics::PhysicsWorld, state::SharedGameState, spawn::Team};
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::LazyLock};
 
+use crate::world::authored_layout::PartShape;
 use crate::world::block_colliders::{BlockColliderFile, MapLayout};
 use rapier3d::prelude::Vector;
+use avenlab_physics::watercraft::WaterSample;
 
-struct WaterTile {
+#[derive(serde::Deserialize)]
+struct Swell {
+    kx: f32,
+    kz: f32,
+    amplitude: f32,
+    cycles: u32,
+    phase: f32,
+}
+
+// Wave vectors are in radians/metre. Whole cycles per four minutes keep
+// the shader and server phases continuous across the clock wrap.
+static SWELLS: LazyLock<Vec<Swell>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("assets/harbor-waves.json"))
+        .expect("invalid Harbor swell profile")
+});
+
+fn coastal_swell(x: f32, z: f32, seconds: f64) -> (f32, f32) {
+    let t = seconds.rem_euclid(240.0) as f32;
+    let mut height = 0.0;
+    let mut vertical_speed = 0.0;
+    for wave in SWELLS.iter() {
+        let omega = std::f32::consts::TAU * wave.cycles as f32 / 240.0;
+        let (sin, cos) = (x * wave.kx + z * wave.kz + wave.phase - t * omega).sin_cos();
+        height += wave.amplitude * sin;
+        vertical_speed -= wave.amplitude * omega * cos;
+    }
+    let weather = crate::weather::at(seconds, x, z);
+    // The changing swell envelope also contributes to vertical water velocity.
+    (
+        height * weather.swell,
+        vertical_speed * weather.swell + height * weather.swell_rate,
+    )
+}
+
+struct Footprint {
     center: [f32; 2],
     half: [f32; 2],
     sin: f32,
     cos: f32,
+}
+
+impl Footprint {
+    fn local_x(&self, x: f32, z: f32) -> Option<f32> {
+        let dx = x - self.center[0];
+        let dz = z - self.center[1];
+        let local_x = self.cos * dx - self.sin * dz;
+        let local_z = self.sin * dx + self.cos * dz;
+        (local_x.abs() <= self.half[0] && local_z.abs() <= self.half[1]).then_some(local_x)
+    }
+}
+
+struct WaterTile {
+    footprint: Footprint,
     surface: f32,
+    coastal: bool,
+}
+
+struct RoadSlab {
+    footprint: Footprint,
+    level: f32,
+    grade: f32,
+}
+
+impl RoadSlab {
+    fn height(&self, x: f32, z: f32) -> Option<f32> {
+        Some(self.level + self.grade * self.footprint.local_x(x, z)?)
+    }
 }
 
 pub(crate) struct Coast {
     tiles: Vec<WaterTile>,
+    roads: Vec<RoadSlab>,
+    roofs: Vec<RoadSlab>,
     min: [f32; 2],
     max: [f32; 2],
     low_level: f32,
@@ -23,12 +88,25 @@ pub(crate) struct Coast {
 impl Coast {
     /// Return the actual painted-water level; an inland road or missing
     /// water tile must never magically support a naval hull.
-    pub fn water_surface_at(&self, x:f32,z:f32)->Option<f32> {
-        self.tiles.iter().find_map(|tile|{
-            let dx=x-tile.center[0];let dz=z-tile.center[1];
-            let local_x=tile.cos*dx-tile.sin*dz;
-            let local_z=tile.sin*dx+tile.cos*dz;
-            (local_x.abs()<=tile.half[0] && local_z.abs()<=tile.half[1]).then_some(tile.surface)
+    fn tile_at(&self, x: f32, z: f32) -> Option<&WaterTile> {
+        self.tiles.iter().find(|tile| tile.footprint.local_x(x, z).is_some())
+    }
+
+    /// Authored mean level for placement, clearance and revival checks.
+    pub fn water_surface_at(&self, x: f32, z: f32) -> Option<f32> {
+        self.tile_at(x, z).map(|tile| tile.surface)
+    }
+
+    pub(crate) fn sample_water(&self, x: f32, z: f32, seconds: f64) -> Option<WaterSample> {
+        let tile = self.tile_at(x, z)?;
+        let (displacement, speed) = if tile.coastal {
+            coastal_swell(x, z, seconds)
+        } else {
+            (0.0, 0.0)
+        };
+        Some(WaterSample {
+            height: tile.surface + displacement,
+            velocity: Vector::y() * speed,
         })
     }
 
@@ -36,7 +114,8 @@ impl Coast {
         let layout = map.authored_layout.as_ref().filter(|layout| !layout.repeat)?;
         let MapLayout::FixedGrid { origin, size } = map.layout else { return None };
         let mut coast = Self {
-            tiles: Vec::new(), min: [0.; 2], max: [0.; 2], low_level: f32::INFINITY,
+            tiles: Vec::new(), roads: Vec::new(), roofs: Vec::new(),
+            min: [0.; 2], max: [0.; 2], low_level: f32::INFINITY,
         };
         for axis in 0..2 {
             coast.min[axis] = (origin[axis] as f32 - 0.5) * map.cell[axis];
@@ -61,8 +140,34 @@ impl Coast {
                 if object.piece == "coastal-water-visual" {
                     coast.low_level = coast.low_level.min(surface);
                 }
-                coast.tiles.push(WaterTile { center: [x, z], half: [hx, hz], sin, cos, surface });
+                coast.tiles.push(WaterTile {
+                    footprint: Footprint { center: [x, z], half: [hx, hz], sin, cos },
+                    surface,
+                    coastal: object.piece == "coastal-water-visual",
+                });
             }
+            // The first box is the structural slab. Detail strips, paint and
+            // breakable scenery must never carve a hole in the water hazard.
+            let (slabs, face) = match object.piece.as_str() {
+                "excavated-road" => (&mut coast.roads, 0.5),
+                "excavated-tunnel-roof" => (&mut coast.roofs, -0.5),
+                _ => continue,
+            };
+            if !object.solid || object.destruction.as_ref().is_some_and(|d| d.enabled) { continue; }
+            let Some(part) = object.parts.first() else { continue };
+            if !part.solid || !matches!(part.shape, PartShape::Box) { continue; }
+            let dx = part.position[0] * object.size[0];
+            let dz = part.position[2] * object.size[2];
+            let width = part.size[0] * object.size[0];
+            slabs.push(RoadSlab {
+                footprint: Footprint {
+                    center: [x + cos * dx + sin * dz, z - sin * dx + cos * dz],
+                    half: [width * 0.5, part.size[2] * object.size[2] * 0.5],
+                    sin, cos,
+                },
+                level: object.position[1] + (part.position[1] + face * part.size[1]) * object.size[1],
+                grade: part.rise.unwrap_or_default() * object.size[1] / width,
+            });
         }
         if coast.low_level == f32::INFINITY {
             coast.low_level = layout.objects.iter().filter(|o| o.solid)
@@ -73,35 +178,45 @@ impl Coast {
         (!coast.tiles.is_empty()).then_some(coast)
     }
 
+    // Match cameraWater. Allow minor tire penetration at a grade
+    // transition and bound the vertical search to the editor's 24 m clearance.
+    fn above_road(&self, x: f32, y: f32, z: f32) -> bool {
+        self.roads.iter().any(|road| road.height(x, z)
+            .is_some_and(|floor| (-0.35..=24.0).contains(&(y - floor))))
+    }
+
+    fn in_tunnel(&self, x: f32, y: f32, z: f32, surface: f32) -> bool {
+        self.roofs.iter().any(|roof| roof.height(x, z)
+            .is_some_and(|ceiling| y < ceiling && ceiling < surface))
+            && self.above_road(x, y, z)
+    }
+
+    pub(crate) fn dry_contact(&self, x: f32, y: f32, z: f32) -> bool {
+        self.water_surface_at(x, z).is_none_or(|surface|
+            y >= surface || self.in_tunnel(x, y, z, surface))
+    }
+
     pub fn hazard(&self, position: &Vector<f32>, chassis_bottom: f32) -> Option<&'static str> {
         if position.x < self.min[0] || position.x > self.max[0]
             || position.z < self.min[1] || position.z > self.max[1] {
             return Some("out_of_bounds");
         }
+        let (x, y, z) = (position.x, position.y, position.z);
         for water in &self.tiles {
-            if chassis_bottom > water.surface { continue; }
-            let dx = position.x - water.center[0];
-            let dz = position.z - water.center[1];
-            let local_x = water.cos * dx - water.sin * dz;
-            let local_z = water.sin * dx + water.cos * dz;
-            if local_x.abs() <= water.half[0] && local_z.abs() <= water.half[1] {
+            if chassis_bottom <= water.surface && water.footprint.local_x(x, z).is_some()
+                && !self.in_tunnel(x, y, z, water.surface) {
                 return Some("water");
             }
         }
-        // A fall through a gap without a painted water tile is also fatal.
-        (position.y < self.low_level - 2.).then_some("out_of_bounds")
+        // Approaches on dry land can descend below the coastal fall plane.
+        (y < self.low_level - 2. && !self.above_road(x, y, z)).then_some("out_of_bounds")
     }
 }
 pub const VARIANTS: [&str; 3] = ["harbor_canal_red","harbor_canal_blue","harbor_canal_fleet"];
 /// Only explicitly installed, server-validated CTF environments enter the
 /// Quickplay rotation. A deleted map disappears without editing this list.
 pub fn quickplay_maps()->Vec<String> {
-    let directory=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/assets/blocks");
-    crate::social::model::available_maps().into_iter().filter(|id|{
-        let path=directory.join(format!("{id}_colliders.json"));
-        crate::world::block_colliders::load_block_collider_file(path.to_string_lossy().into_owned())
-            .ok().and_then(|map|map.quickplay).is_some_and(|entry|entry.objective=="ctf")
-    }).collect()
+    crate::social::model::available_quickplay_maps()
 }
 pub fn queue_map(world:usize)->Option<String> {
     let choices=quickplay_maps();
@@ -197,10 +312,36 @@ mod tests {
     use crate::world_sessions::WorldRuntime;
     use rapier3d::prelude::*;
     #[test]
+    fn coastal_wave_phase_matches_rendering_and_wraps_without_a_jump() {
+        let map: BlockColliderFile =
+            serde_json::from_str(include_str!("assets/blocks/harbor_loop_colliders.json")).unwrap();
+        let coast = Coast::from_map(&map).unwrap();
+        let sample = |t| coast.sample_water(420., -420., t).unwrap();
+        let now = sample(17.0);
+        assert!((now.height + 8.124128).abs() < 0.0001);
+        assert!((sample(257.0).height - now.height).abs() < 0.0001);
+        let derivative = (sample(17.01).height - sample(16.99).height) / 0.02;
+        assert!((derivative - now.velocity.y).abs() < 0.001);
+        assert!((sample(239.999).height - sample(240.001).height).abs() < 0.002);
+        for t in [55., 115., 140., 175.] {
+            let dy = (sample(t + 0.01).height - sample(t - 0.01).height) / 0.02;
+            assert!((dy - sample(t).velocity.y).abs() < 0.002);
+        }
+        assert!((sample(140.).height + 8.0).abs() < 1.29);
+        let left = coast.sample_water(511.999, -420., 17.).unwrap();
+        let right = coast.sample_water(512.001, -420., 17.).unwrap();
+        assert!((left.height - right.height).abs() < 0.001);
+        assert!(coast.sample_water(1600., 0., 17.).is_none());
+    }
+
+    #[test]
     fn harbor_exchange_water_is_local_and_does_not_flood_lower_dry_roads() {
         let mut map: BlockColliderFile = serde_json::from_str(include_str!("assets/blocks/harbor_exchange_colliders.json")).unwrap();
         let coast = Coast::from_map(&map).unwrap();
         assert_eq!(coast.water_surface_at(0., 60.), Some(-2.));
+        let canal = coast.sample_water(0., 60., 17.0).unwrap();
+        assert_eq!(canal.height, -2.0);
+        assert_eq!(canal.velocity, Vector::zeros());
         assert_eq!(coast.water_surface_at(62., 60.), None);
         assert_eq!(coast.hazard(&vector![62., 0., 60.], -0.1), None);
         assert_eq!(coast.hazard(&vector![0., -3., 60.], -4.), Some("water"));
@@ -211,6 +352,61 @@ mod tests {
         assert_eq!(raised.water_surface_at(0., 60.), Some(28.));
         assert_eq!(raised.hazard(&vector![62., 0., 60.], -0.1), None);
     }
+    #[test]
+    fn coastal_tunnel_is_dry_only_between_its_graded_floor_and_ceiling() {
+        let mut map: BlockColliderFile = serde_json::from_str(
+            include_str!("assets/blocks/harbor_exchange_colliders.json")
+        ).unwrap();
+        map.layout = MapLayout::FixedGrid { origin: [1, -1], size: [1, 1] };
+        map.cell = [200., 200.];
+        let objects = &mut map.authored_layout.as_mut().unwrap().objects;
+        let mut slab = objects[0].clone();
+        slab.solid = true;
+        slab.destruction = None;
+        slab.yaw = -90.;
+        slab.size = [80., 2., 10.];
+        slab.parts = serde_json::from_value(serde_json::json!([{
+            "shape": "box", "position": [0, 0.125, 0], "size": [1, 0.25, 1], "rise": 4
+        }])).unwrap();
+        let mut sea = slab.clone();
+        sea.piece = "coastal-water-visual".into();
+        sea.position = [0., -12., 0.];
+        sea.size = [120., 4., 48.];
+        sea.yaw = 0.;
+        sea.solid = false;
+        let mut road = slab.clone();
+        road.piece = "excavated-road".into();
+        road.position = [0., -24.5, 0.];
+        slab.piece = "excavated-tunnel-roof".into();
+        slab.position = [0., -18., 0.];
+        *objects = vec![sea, road, slab];
+
+        let coast = Coast::from_map(&map).unwrap();
+        // After grid translation and yaw the road rises along world Z.
+        // At z=-180 the floor is -22, ceiling -16 and sea level -8.
+        let hazard = |x, y, z| coast.hazard(&vector![x, y, z], y - 0.5);
+        assert_eq!(hazard(200., -17., -180.), None);
+        assert_eq!(hazard(200., -17., -220.), Some("water"));
+        assert_eq!(hazard(206., -21., -180.), Some("water"));
+        assert_eq!(hazard(200., -23., -180.), Some("water"));
+        assert_eq!(hazard(200., -9., -180.), Some("water"));
+        assert!(coast.dry_contact(200., -22., -180.));
+        assert!(!coast.dry_contact(200., -12., -180.));
+        assert_eq!(coast.water_surface_at(200., -180.), Some(-8.));
+        assert!(coast.sample_water(200., -180., 12.).unwrap().height > -10.);
+        // The open approach is below the ocean fall plane on dry land.
+        assert_eq!(hazard(200., -20., -170.), None);
+        assert_eq!(hazard(206., -20., -170.), Some("out_of_bounds"));
+        assert_eq!(hazard(200., -24., -170.), Some("out_of_bounds"));
+
+        for missing in [1, 2] {
+            map.authored_layout.as_mut().unwrap().objects[missing].solid = false;
+            let open = Coast::from_map(&map).unwrap();
+            assert_eq!(open.hazard(&vector![200., -17., -180.], -17.5), Some("water"));
+            map.authored_layout.as_mut().unwrap().objects[missing].solid = true;
+        }
+    }
+
     #[test]
     fn bridge_lever_requires_a_safe_ship_passage_window(){
         let mut bridge=BridgeMotion::default();
@@ -240,6 +436,62 @@ mod tests {
         }
         let hull=Ray::new(point![-2.,0.,z-5.],Vector::z());
         assert!(!w.colliders.iter().any(|(_,c)|c.shape().cast_ray(c.position(),&hull,10.,true).is_some()));
+    }
+
+    #[test]
+    fn drawbridge_rails_follow_each_leaf_through_the_lift() {
+        let mut world = PhysicsWorld::for_harbor_room(2, VARIANTS[2]).unwrap();
+        let map = world.map_snapshot().unwrap();
+        let layout = map.authored_layout.as_ref().unwrap();
+        let leaves: Vec<_> = layout.objects.iter().enumerate().filter(|(_, o)| o.piece == "canal-lift")
+            .map(|(i, _)| world.bodies.iter().find(|(_, b)| b.user_data == (i+1) as u128).unwrap().0).collect();
+        assert_eq!(leaves.len(), 2);
+        world.bridge_motion.as_mut().unwrap().select(0, RAMP_ANGLE);
+        for tick in [0, 120, 240] {
+            world.move_drawbridges(tick);
+            world.step(crate::physics::SIMULATION_DT);
+            for &leaf in &leaves {
+                let body = &world.bodies[leaf];
+                assert_eq!(body.colliders().len(), 3);
+                for x in [0.08, 16., 31.92] {
+                    for side in [-1., 1.] {
+                        let ray = Ray::new(body.position() * point![x, 0.5, 0.],
+                            body.rotation() * vector![0., 0., side]);
+                        let hit = body.colliders().iter().filter_map(|h| {
+                            let c = &world.colliders[*h];
+                            c.shape().cast_ray(c.position(), &ray, 10., true)
+                        }).min_by(f32::total_cmp).expect("edge rail catches a lateral strike");
+                        assert!((hit - 8.32).abs() < 0.01, "rail intrudes into the driving lane at {hit}");
+                    }
+                }
+            }
+        }
+        assert!((support(&world, 0., 8.39).unwrap() + 60.).abs() < 0.02,
+            "fully raised rails leave the navigation channel clear");
+    }
+
+    #[test]
+    fn brz_stays_on_the_closed_drawbridge_after_striking_either_rail() {
+        for side in [-1., 1.] {
+            let mut world = PhysicsWorld::for_harbor_room(2, VARIANTS[2]).unwrap();
+            let car = world.spawn_vehicle_for_player("driver".into(), [0.; 3], "brz", "blue").unwrap();
+            let body = &mut world.bodies[car];
+            body.set_position(Isometry::translation(side * 16., 1., side * 3.), true);
+            body.set_angvel(Vector::zeros(), true);
+            body.set_linvel(Vector::zeros(), true);
+            world.bodies.propagate_modified_body_positions_to_colliders(&mut world.colliders);
+            world.query_pipeline.update(&world.colliders);
+            for _ in 0..90 { world.step(crate::physics::SIMULATION_DT); }
+            world.bodies[car].set_linvel(vector![0., 0., side * 14.], true);
+            let mut reached = 0_f32;
+            for _ in 0..75 {
+                world.step(crate::physics::SIMULATION_DT);
+                let position = world.bodies[car].translation();
+                reached = reached.max(side * position.z);
+                assert!(position.y > 0. && reached < 8.39, "driver escaped the rail at {position:?}");
+            }
+            assert!(reached > 5.5, "driver never reached the rail: {reached}");
+        }
     }
 
     #[test]

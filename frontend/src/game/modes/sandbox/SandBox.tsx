@@ -1,6 +1,6 @@
 import { VehicleScene } from "../../../vehicles/VehicleScene";
+import { NpcRideShareWorld } from "../../../vehicles/drivers/NpcRideShareWorld";
 import { CityScene } from "../../../world";
-import { FirstFrameReady } from "../tools/FirstFrameReady";
 import { HubAvatars } from "../../hub/HubAvatars";
 import { useHubStore } from "../../hub/hubStore";
 import { HubQuestWorld } from "../../hub/HubQuestWorld";
@@ -10,8 +10,8 @@ export function Sandbox() {
   const hub = useHubStore(s => s.world !== null);
   return (
     <>
-      <FirstFrameReady />
       <VehicleScene />
+      <NpcRideShareWorld />
       <CityScene />
       {hub && <HubAvatars />}
       {hub && <HubQuestWorld />}
