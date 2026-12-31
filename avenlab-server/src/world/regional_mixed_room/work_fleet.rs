@@ -390,7 +390,7 @@ mod tests {
             }
             eprintln!("{model}: {origin} to Palm, four tires down");
             w.despawn_vehicle_for_player("driver");
-            if matches!(model, "review-miata-mx5-base" | "review-civic-ek9-spoon") {
+            if matches!(model, "review-miata-mx5-base" | "review-civic-ek9-spoon" | "review-wrx-sti-sti") {
                 assert_eq!(origin, "family_garage");
                 let (back, returned_origin) = room
                     .spawn_garage_vehicle(&mut w, "driver", model, "red", Some(home))
@@ -446,6 +446,7 @@ mod tests {
             "review-tacoma-trd-pro-2024",
             "review-w09-wrecker",
             "review-w09-trx-recovery",
+            "review-wrx-sti-spec-c",
             "brz",
             "",
         ] {
@@ -455,7 +456,7 @@ mod tests {
         assert_eq!(MODELS.len(), 11);
         assert!(work_vehicle("review-cars3-ford-f-150-raptor"));
         assert!(!work_vehicle(BAJA));
-        assert_eq!(ROAD_PILOTS.len(), 3);
+        assert_eq!(ROAD_PILOTS.len(), 4);
         let model = "review-miata-mx5-mx5";
         assert!(road_pilot(model) && !work_vehicle(model));
         assert!(!crate::hub::travel::WALKING_MODELS.contains(&model));
@@ -477,6 +478,13 @@ mod tests {
         assert_eq!(civic.mass, 1050.);
         assert_eq!(civic.max_speed, 49.);
         assert!(!civic.motorcycle && civic.resources.nos_seconds == 0.);
+        let wrx_id = "review-wrx-sti-sti";
+        assert!(road_pilot(wrx_id) && !work_vehicle(wrx_id));
+        assert!(!crate::hub::travel::WALKING_MODELS.contains(&wrx_id));
+        let wrx = palm_vehicle_config(wrx_id).unwrap();
+        assert_eq!(wrx.mass, 1520.);
+        assert_eq!(wrx.max_speed, 56.);
+        assert!(!wrx.motorcycle && wrx.resources.nos_seconds == 0.);
         let [x, _, z, yaw] = crossing::work_departure().unwrap();
         assert!(yaw.sin() < -0.99);
         for id in MODELS.iter().map(String::as_str).chain([BAJA]).chain(electra_glide::ids()).chain(ROAD_PILOTS.iter().map(String::as_str)) {

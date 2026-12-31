@@ -10,6 +10,7 @@ import { useSocialStore, type SocialView } from "../../store/social/socialStore"
 import { roadMetadata, workshopMetadata } from "../../vehicles/stagingTestVehicles";
 import { bajaDetail } from "../../vehicles/tacomaBaja";
 import { drivingModelUrl } from "../../vehicles/drivingModelUrl";
+import { registeredFleetTransfer } from "../../assets/fleetTransfer";
 import workFleet from "../../../../avenlab-server/src/assets/regional-work-fleet.json" with { type: "json" };
 import roadFleet from "../../../../avenlab-server/src/assets/regional-road-fleet.json" with { type: "json" };
 import { useNetworkStore } from "../../store/session/networkStore";
@@ -43,6 +44,12 @@ export function garageTrialWorld(view: SocialView | null | undefined, id?: strin
       // Keep the garage preview, but never launch a trial using the source as a fallback.
       const civic = roadMetadata.get(id);
       if (!civic || drivingModelUrl(civic) === civic.url) return;
+    }
+    if (id === "review-wrx-sti-sti") {
+      // Both reviewed release pins must exist; a non-decoding browser may
+      // render the original exact GLB, never the retired dirt donor.
+      const wrx = roadMetadata.get(id);
+      if (!wrx || !registeredFleetTransfer(wrx, wrx.url)) return;
     }
     return main;
   }

@@ -2663,11 +2663,11 @@ async fn staging_regional_road_trials_use_supported_ground_without_a_runway() {
     let normalized: Vec<serde_json::Value> =
         serde_json::from_str(include_str!("../assets/normalized-road.json")).unwrap();
     assert_eq!(normalized.len(), 38);
-    for regional_only in ["review-miata-mx5-base", "review-civic-ek9-spoon"] {
+    for regional_only in ["review-miata-mx5-base", "review-civic-ek9-spoon", "review-wrx-sti-sti"] {
         assert!(server.handle(&player, launch(regional_only)).await.is_err());
     }
     for car in ["stage-supra-1998","stage-nissan-gt-r-black-edition"].into_iter()
-        .chain(normalized.iter().map(|v| v["id"].as_str().unwrap()).filter(|id| !matches!(*id, "review-miata-mx5-base" | "review-civic-ek9-spoon"))) {
+        .chain(normalized.iter().map(|v| v["id"].as_str().unwrap()).filter(|id| !matches!(*id, "review-miata-mx5-base" | "review-civic-ek9-spoon" | "review-wrx-sti-sti"))) {
         server.handle(&player,launch(car)).await.unwrap();
         let room = runtime.lock().await;
         assert_eq!(room.game.entities[&player].vehicle_id.as_deref(),Some(car));
