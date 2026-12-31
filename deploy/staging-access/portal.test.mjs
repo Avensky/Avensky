@@ -41,7 +41,8 @@ test("three tab-selected portal grants share one browser cookie jar without sele
   };
   const accounts = testerAccounts(":memory:", randomBytes(32), game);
   const portal = createPortal({ origin, accounts, game });
-  const gate = gameSocketGate({ origin, accounts, key: randomBytes(32).toString("hex") });
+  const key = randomBytes(32).toString("hex");
+  const gate = gameSocketGate({ origin, accounts, key });
   async function address(server) {
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
@@ -96,6 +97,12 @@ test("three tab-selected portal grants share one browser cookie jar without sele
         "sec-websocket-protocol": "avensky-tab-reconnect-v1." + slot } });
       assert.equal(reconnect.status, 204);
       assert.equal(reconnect.headers.get("x-avensky-alpha-profile"), accountsByEmail.get(email));
+      for (const [response, protocol] of [[admission, "avensky-tab-v1." + slot],
+        [reconnect, "avensky-tab-reconnect-v1." + slot]]) {
+        const digest = createHash("sha256").update(jar.get(legacyName + "-" + slot)).digest("hex");
+        const text = `avensky-staging-ws:${accountsByEmail.get(email)}:${response.headers.get("x-avensky-alpha-issued")}:${response.headers.get("x-avensky-alpha-expires")}:${digest}:tab:${protocol}`;
+        assert.equal(response.headers.get("x-avensky-alpha-proof"), digest + "." + createHmac("sha256", key).update(text).digest("hex"));
+      }
       const verified = await fetch(portalUrl + "/__alpha/verify", { headers: { cookie: cookie(),
         "x-avensky-tab-slot": slot, "x-forwarded-uri": "/__staging-assets/fixture/car.glb" } });
       assert.equal(verified.status, 204);
