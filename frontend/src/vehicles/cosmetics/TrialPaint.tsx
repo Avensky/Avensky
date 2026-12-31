@@ -45,6 +45,8 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
   const editor=useStreetEditor(id);
   const [paintOpen,setPaintOpen]=useState(!streetPickup(id));
   const {choice,change:savePaint,key,street}=useChoice(id,true);
+  const a80 = id === "stage-supra-1998";
+  const tint = choice.color || (a80 ? "#ea510e" : "#286fdd");
   const {tone:savedTone,save:saveTone}=useWindowTint(id);
   const tone=street?.tone ?? savedTone;
   const look=street ?? {parts:factoryStreet.parts,paint:choice,tone};
@@ -72,13 +74,18 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
   <details className="work-print" open={paintOpen} onToggle={e=>setPaintOpen(e.currentTarget.open)} name="trial-finish">
     <summary>Body paint</summary>
     <div data-controller-row>
+      {a80 && <div className="look-menu" role="group" aria-label="1998 paint schemes" data-controller-row data-controller-columns="2">
+        <GameButton variant="menu" aria-pressed={!choice.color} onPress={()=>change(factory)}>Emberline</GameButton>
+        <GameButton variant="menu" aria-pressed={choice.color==="#c41b24"}
+          onPress={()=>change({color:"#c41b24",finish:"Gloss"})}>Archive red</GameButton>
+      </div>}
       <div className="vehicle-swatches" role="group" aria-label="Paint colors" data-controller-row data-controller-columns="4">
         {VEHICLE_PAINT_PRESETS.filter(({color})=>["#f1f3f4","#131820","#454b57","#b5c6d5","#be1732","#087e88","#1456d9","#19a8ff"].includes(color)).map(({color,label})=>
           <GameButton variant="custom" key={color} aria-label={label} aria-pressed={choice.color===color}
             onPress={()=>change({...choice,color})}><span style={{backgroundColor:color}}/></GameButton>)}
       </div>
       <label>Custom color
-        <input aria-label="Body tint" type="color" value={choice.color||"#286fdd"}
+        <input aria-label="Body tint" type="color" value={tint}
           onChange={e=>change({...choice,color:e.target.value})}/>
       </label>
       <label>Window tint
@@ -88,7 +95,7 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
       </label>
       <label>Paint finish
       <select aria-label="Paint finish" value={choice.color?choice.finish:""}
-        onChange={e=>change({color:choice.color||"#286fdd",finish:e.target.value as TrialStyle["finish"]})}>
+        onChange={e=>change({color:tint,finish:e.target.value as TrialStyle["finish"]})}>
         <option disabled value="">Factory</option>
         {Object.keys(finishes).map(name=><option key={name}>{name}</option>)}
       </select></label>

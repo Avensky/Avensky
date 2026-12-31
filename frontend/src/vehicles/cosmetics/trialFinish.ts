@@ -9,6 +9,7 @@ export type TrialStyle = {color:string;finish:keyof typeof finishes};
 // Preserve the maps on printed bodywork, including race numbers and sponsors.
 const workshopBlue = /^Deep Ocean Blue \| Metallic flake \+ clearcoat$/;
 const shells:Record<string,RegExp>={
+  "stage-supra-1998":/^wigeon$/,
   "review-gr-supra-lb-silhouette":/2020(?:PaintC|Textured2A)_Material1$/,
   "review-supra-jza80-bomex":/1994(PaintA|TexturedA)_Material1$/,
   "review-kawasaki-ninja-cyberpunk":/^100[23]$/,
@@ -41,6 +42,12 @@ export function applyTrialPaint(root:Object3D,id:string,style:TrialStyle) {
       coat=source.clone();
       coat.onBeforeCompile=source.onBeforeCompile;
       coat.customProgramCacheKey=source.customProgramCacheKey;
+      // Disable only the factory artwork on this copy. Keep the separate
+      // hatch wing mask and avoid sharing defines with the factory coat.
+      if (id === "stage-supra-1998") {
+        const custom = coat as MeshStandardMaterial & { defines: Record<string, unknown> };
+        custom.defines = { ...custom.defines, AV_A80_SOLID: 1 };
+      }
       // This export bakes a constant factory blue into all nine body parts.
       // Suppress that multiplier only on the temporary, custom-painted copy.
       if (id==="review-model-3-standard-source") coat.vertexColors=false;

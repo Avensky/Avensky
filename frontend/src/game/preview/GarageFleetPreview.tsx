@@ -246,7 +246,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
   useEffect(()=>{
     if(!fleetPortraitReady({id:vehicle.id,inspecting,painted,illustrated,view,
-      existing:!!road || isElectraGlide(vehicle.id) || vehicle.id===patrolId ||
+      existing:!!road || display.archiveSupra || isElectraGlide(vehicle.id) || vehicle.id===patrolId ||
         truckPreviews.some(truck => truck.id===vehicle.id && truck.url===vehicle.url)})) return;
     const capture=new AbortController();
     // The first read can coincide with a busy render target. Retry once

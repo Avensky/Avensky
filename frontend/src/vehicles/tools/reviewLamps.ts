@@ -16,7 +16,8 @@ type Part = [slot: string, vertices: number, indices: number, role: 1 | 4 | 5,
 // Keep these separate from the baked fleet profiles to avoid double lenses.
 export const reviewBeamMounts = new Map<string, number[][]>([
   ["stage-nissan-gt-r-black-edition", [[-.739, .725, 1.921], [.739, .725, 1.921]]],
-  ["stage-supra-1998", [[-.407, .477, 1.705], [.421, .477, 1.705]]],
+  // The centre projector, 10 mm ahead of the exterior lens at its axis.
+  ["stage-supra-1998", [[-.430, .463, 1.711], [.444, .463, 1.711]]],
   ["review-camry-xv70-hybrid", [[-.734, .721, 2.007], [.736, .721, 2.007]]],
   ["review-fortuner-sigma4", [[-.715, 1.026, 1.967], [.715, 1.026, 1.967]]],
 ]);
