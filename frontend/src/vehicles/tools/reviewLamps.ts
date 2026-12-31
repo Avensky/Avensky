@@ -1,3 +1,4 @@
+import { miataFitId } from "../miataBase.ts";
 import { grPane, isGrKit, measureGrKit } from "./grSupraLamps.ts";
 import { hasStockProjectors, measureStockProjectors } from "./stockRoadDetails.ts";
 import { usesMoldedLamps } from "./lampHardware.ts";
@@ -144,7 +145,7 @@ function matchesDraw([name, vertices, indices]: Part, slot: string, g: BufferGeo
 // Reuse the exact dedicated draw signatures for the unlit hardware. A
 // shared glass, chrome or atlas name alone cannot identify a light.
 export function reviewLampRole(id: string, mesh: Mesh, slot: string) {
-  return parts.get(id)?.find(part => matchesDraw(part, slot, mesh.geometry))?.[3];
+  return parts.get(miataFitId(id))?.find(part => matchesDraw(part, slot, mesh.geometry))?.[3];
 }
 
 function matches({ min, max }: Box3, [left, right, bottom, top, back, front]: number[]) {
@@ -195,7 +196,7 @@ const rallyStops: Part[] = [
 function lampPlan(id: string, root: Object3D) {
   // The original Baja still loads when the optional truck is unavailable.
   if (id === "review-tacoma-baja" && !root.getObjectByName("TT27_Sprung")) return;
-  const plan = parts.get(model3VisualId(id, root));
+  const plan = parts.get(miataFitId(model3VisualId(id, root)));
   if (plan && id === "review-wrx-sti-spec-c" && root.getObjectByName("x0_light_combi_pod_bl") &&
       root.getObjectByName("x0_light_combi_pod_br")) return [...plan, ...rallyStops];
   return plan;

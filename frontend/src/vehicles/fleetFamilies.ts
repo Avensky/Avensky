@@ -18,6 +18,10 @@ const families: readonly Family[] = [
     ["review-tacoma-baja", "Baja No. 27"],
     ["review-strand-rescue-08", "Strand Rescue 08"],
   ]],
+  ["Mazda MX-5 Miata", [
+    ["review-miata-mx5-mx5", "Modified"],
+    ["review-miata-mx5-base", "Base"],
+  ]],
   ["Tesla Model 3", [
     ["review-model-3-standard-source", "Standard"],
     ["review-model-3-realistic-graphics", "Performance"],

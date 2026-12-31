@@ -1,3 +1,4 @@
+import { miataFitId } from "../miataBase.ts";
 import { grPane } from "./grSupraLamps.ts";
 import { DoubleSide, FrontSide, MeshPhysicalMaterial, MeshStandardMaterial, type Material, type Mesh } from "three";
 import { clearLamp } from "./fleetFinish.ts";
@@ -88,7 +89,7 @@ export function sportsOptic(model: string, mesh: Mesh, m: Material) {
     cover.userData.opticalCover = true;
     return cover;
   }
-  if (model === "review-miata-mx5-mx5" && matches("RLA_miata_brakelight", 622, 1644)) {
+  if (miataFitId(model) === "review-miata-mx5-mx5" && matches("RLA_miata_brakelight", 622, 1644)) {
     const part = insert(m, 0xffffff, .21, .32);
     // The atlas has a neutral reverse bulb. The imported vertex colors
     // tint it lime green and suppress the red and amber textures.
