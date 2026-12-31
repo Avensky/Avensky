@@ -1,4 +1,5 @@
-import { Box3, Vector3 } from 'three';
+import { Box3, Line3, Matrix4, Vector3 } from 'three';
+import { ExtendedTriangle, MeshBVH } from 'three-mesh-bvh';
 
 // Offline fit only. No model bytes, garage option, attachment, or save mapping.
 // The approved factory and donor objects must be supplied by the caller.
@@ -136,4 +137,125 @@ export function fitSupra98VarisHood(factoryScene, donorScene) {
     throw new Error('A80 hood held-out perimeter exceeds fit gate');
   }
   return {paint:paintGeometry,carbon:carbonGeometry,audit};
+}
+
+
+// Preserve the factory hood hinge rather than deriving a new pivot from the
+// modified vent geometry. Match the indexed rest-space fit in roadParts.ts:
+// all three bound stock hood components, including the trim and the latch.
+const HOOD_TRIM = ['bonnet_ok001',38,90,1829204088];
+const HOOD_LATCH = ['bonnet_ok001_3',140,204,619684413];
+const CONTACT_MM = .5; // disregard isolated points and sub-mm intersection segments
+
+function meshData(geometry,name) {
+  const attribute=geometry.attributes.position;
+  const points=Array.from({length:attribute.count},(_,i)=>new Vector3().fromBufferAttribute(attribute,i));
+  const indices=geometry.index?.array ?? points.map((_,i)=>i);
+  if (indices.length%3 || !points.every(finite) || Array.from(indices).some(i=>i<0||i>=points.length))
+    throw new Error('Invalid clearance geometry');
+  const bounds=new Box3();
+  for(const i of indices) bounds.expandByPoint(points[i]);
+  return {geometry,name,points,indices,bounds};
+}
+
+function hoodPivot(parts) {
+  const bounds=new Box3();
+  let minZ=Infinity, rearLow=Infinity, rearHigh=-Infinity;
+  for(const part of parts) {
+    bounds.union(part.bounds);
+    for(const i of part.indices) {
+      const p=part.points[i];
+      if(p.z<minZ-1e-5) { minZ=p.z; rearLow=rearHigh=p.y; }
+      else if(p.z<=minZ+1e-5) { rearLow=Math.min(rearLow,p.y); rearHigh=Math.max(rearHigh,p.y); }
+    }
+  }
+  const center=bounds.getCenter(new Vector3());
+  if(bounds.isEmpty()||!Number.isFinite(rearLow+rearHigh)) throw new Error('Cannot resolve factory hood hinge');
+  return center.set(center.x,(rearLow+rearHigh)*.5,minZ);
+}
+
+function summarizeContacts(moving,fixed,pivot,degrees) {
+  const pose=new Matrix4().makeTranslation(pivot.x,pivot.y,pivot.z)
+    .multiply(new Matrix4().makeRotationX(-degrees*Math.PI/180))
+    .multiply(new Matrix4().makeTranslation(-pivot.x,-pivot.y,-pivot.z));
+  const points=moving.points.map(p=>p.clone().applyMatrix4(pose));
+  const bounds=new Box3();
+  for(const i of moving.indices) bounds.expandByPoint(points[i]);
+  const hits=[];
+  const tri=new ExtendedTriangle(), segment=new Line3(), triangleBounds=new Box3();
+  for(const neighbor of fixed) {
+    if(!neighbor.bounds.intersectsBox(bounds)) continue;
+    neighbor.bvh ??= new MeshBVH(neighbor.geometry,{indirect:true});
+    let crossings=0,maxSegmentMm=0;
+    for(let i=0;i<moving.indices.length;i+=3) {
+      tri.a.copy(points[moving.indices[i]]);
+      tri.b.copy(points[moving.indices[i+1]]);
+      tri.c.copy(points[moving.indices[i+2]]);
+      tri.needsUpdate=true;
+      triangleBounds.setFromPoints([tri.a,tri.b,tri.c]);
+      neighbor.bvh.shapecast({
+        intersectsBounds:b=>b.intersectsBox(triangleBounds),
+        intersectsTriangle:other=>{
+          // A coplanar intersection does not supply a meaningful crossing
+          // segment; reset the output to avoid reusing the previous segment.
+          segment.start.set(0,0,0); segment.end.set(0,0,0);
+          if(tri.intersectsTriangle(other,segment,true)) {
+            const mm=segment.distance()*PHYSICAL_MM;
+            if(mm>CONTACT_MM) { crossings++; maxSegmentMm=Math.max(maxSegmentMm,mm); }
+          }
+          return false;
+        },
+      });
+    }
+    if(crossings) hits.push({fixed:neighbor.name,crossings,maxSegmentMm});
+  }
+  return hits;
+}
+
+/** Offline conservative sampled-sweep check. Compare the actual stock skin
+ * with the two fitted donor skins, keeping the original three-piece hinge
+ * and all fixed meshes. Intersection-segment length is NOT penetration depth.
+ * A held fit must not be admitted; a clear result still requires continuous
+ * motion, physical clearance, textured visual and reversible garage checks.
+ * No fitted bytes, source geometry, or temporary scene are published. */
+export function auditSupra98VarisHoodClearance(factoryScene,donorScene) {
+  const stockParts=[HOOD_TRIM,STOCK,HOOD_LATCH].map(spec=>extract(factoryScene,spec));
+  const fitted=fitSupra98VarisHood(factoryScene,donorScene);
+  const disposable=[];
+  try {
+    const fromStock=part=>{
+      const geo=part.mesh.geometry.clone().applyMatrix4(part.matrix);
+      disposable.push(geo);
+      return meshData(geo,part.mesh.name);
+    };
+    const moving=stockParts.map(fromStock);
+    const pivot=hoodPivot(moving);
+    const fixed=[];
+    const omitted=new Set(stockParts.map(p=>p.mesh));
+    const rootInverse=factoryScene.matrixWorld.clone().invert();
+    factoryScene.traverse(o=>{
+      if(!o.isMesh||omitted.has(o)) return;
+      const geo=o.geometry.clone().applyMatrix4(rootInverse.clone().multiply(o.matrixWorld));
+      disposable.push(geo);
+      fixed.push(meshData(geo,o.name));
+    });
+    if(!fixed.length) throw new Error('No factory neighboring geometry');
+    const paint=meshData(fitted.paint,'paint'),carbon=meshData(fitted.carbon,'carbon');
+    const stockSkin=moving[1],samples=[];
+    // Fine sampling of the entire 0–90° hinge arc including closure, not just
+    // open endpoints. This is still discrete, never a continuous-motion proof.
+    for(let angle=0;angle<=90;angle++) {
+      samples.push({angle,
+        stock:summarizeContacts(stockSkin,fixed,pivot,angle),
+        paint:summarizeContacts(paint,fixed,pivot,angle),
+        carbon:summarizeContacts(carbon,fixed,pivot,angle),
+      });
+    }
+    const reviewRequired=samples.some(row=>row.paint.length||row.carbon.length);
+    return {status:reviewRequired?'held-intersection':'sampled-clear',samples,
+      fixedMeshes:fixed.length, angularStepDeg:1, minimumSegmentMm:CONTACT_MM};
+  } finally {
+    fitted.paint.dispose(); fitted.carbon.dispose();
+    for(const geo of disposable) geo.dispose();
+  }
 }

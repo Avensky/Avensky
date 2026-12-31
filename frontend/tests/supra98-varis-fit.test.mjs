@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import {Group,Vector3} from 'three';
 import {loadVehicleGeometry} from '../scripts/load-vehicle-geometry.mjs';
-import {fitSupra98VarisHood} from '../scripts/supra98-varis-fit.mjs';
+import {auditSupra98VarisHoodClearance,fitSupra98VarisHood} from '../scripts/supra98-varis-fit.mjs';
 
 test('Varis fit cannot admit missing or unrecognized donor geometry',()=>{
   assert.throws(()=>fitSupra98VarisHood(new Group(),new Group()),/mesh missing/);
@@ -51,4 +51,30 @@ test('private A80 hood fits both actual donor surfaces without changing source a
     fitted[key].dispose(); moved[key].dispose();
   }
   console.log('Private fit perimeter (mm)',JSON.stringify(fitted.audit));
+});
+
+
+test('unverified or missing factory hinge cannot produce a sweep receipt',()=>{
+  assert.throws(()=>auditSupra98VarisHoodClearance(new Group(),new Group()),/mesh missing/);
+});
+
+test('actual private Varis assembly fails closed when its carbon underside crosses fixed geometry', {
+  skip: !SUPRA_BASE_GLB || !SUPRA_VARIS_GLB ? 'requires both approved private objects' : false
+}, async()=>{
+  const [factory,donor]=await Promise.all([SUPRA_BASE_GLB,SUPRA_VARIS_GLB].map(async p=>
+    (await loadVehicleGeometry(await readFile(p))).scene));
+  const report=auditSupra98VarisHoodClearance(factory,donor);
+  assert.equal(report.samples.length,91);
+  assert.equal(report.angularStepDeg,1);
+  assert.equal(report.samples[0].angle,0);
+  assert.equal(report.samples.at(-1).angle,90);
+  assert.ok(report.fixedMeshes>0);
+  assert.equal(report.status,'held-intersection');
+  assert.equal(report.samples[0].paint.length,0);
+  assert.ok(report.samples[0].carbon.some(x=>x.fixed==='body002_5'&&x.crossings>0));
+  // Never certify based on the fully open endpoint alone.
+  assert.ok(report.samples.slice(1,10).some(row=>row.carbon.length));
+  console.log('Private sweep status',report.status, 'angles',report.samples.length,
+    'paint contact samples',report.samples.filter(s=>s.paint.length).length,
+    'carbon contact samples',report.samples.filter(s=>s.carbon.length).length);
 });
