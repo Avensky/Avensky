@@ -1,0 +1,42 @@
+name: Miata native offline replay binary
+on:
+  push:
+    branches: ['qa/miata-private-native-replay']
+permissions:
+  contents: read
+jobs:
+  binary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          lfs: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Compile locked server test executable without access to private data
+        env:
+          CARGO_PROFILE_TEST_DEBUG: '0'
+        run: |
+          set -euo pipefail
+          git diff --exit-code a2ad5be43f838e95aa8861572222f940d10166f9 -- avenlab-server
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_garage_fleet_installed_home_and_solo_brake --no-run --message-format=json > "$RUNNER_TEMP/miata-build.jsonl"
+          mkdir -p "$RUNNER_TEMP/miata-replay"
+          python3 - "$RUNNER_TEMP/miata-build.jsonl" "$RUNNER_TEMP/miata-replay/native-tests" <<'PY'
+          import json, shutil, sys
+          paths = [r["executable"] for r in map(json.loads,open(sys.argv[1])) if r.get("reason") == "compiler-artifact" and r.get("executable") and r.get("profile",{}).get("test") and r.get("target",{}).get("name") == "avenlab-server"]
+          assert len(paths) == 1
+          shutil.copy2(paths[0],sys.argv[2])
+          PY
+          cd "$RUNNER_TEMP/miata-replay"
+          chmod 700 native-tests
+          ./native-tests --list | grep -F 'work_fleet::tests::regional_garage_fleet_installed_home_and_solo_brake: test'
+          sha256sum native-tests > SHA256SUMS
+          printf '%s\n' 'a2ad5be43f838e95aa8861572222f940d10166f9' > SOURCE_COMMIT
+          git -C "$GITHUB_WORKSPACE" rev-parse HEAD > BUILD_COMMIT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: miata-native-replay-linux-x86_64
+          path: ${{ runner.temp }}/miata-replay/
+          if-no-files-found: error
+          retention-days: 1
