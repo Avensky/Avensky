@@ -177,6 +177,7 @@ jobs:
           if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log" ||
               ! LC_ALL=C grep -aEx 'Logan passes=2 outbound_ticks=[1-9][0-9]* inbound_ticks=[1-9][0-9]*' "$log"; then
             echo '::error::The two-way Logan garage crossing failed or was skipped.'
+            LC_ALL=C grep -aoE 'src/world/regional_mixed_room/logan_crossing\.rs:[0-9]+:[0-9]+' "$log" || true
             failed=1
           fi
           # Match a fixed allowlist of drive summaries. Raw logs can contain
