@@ -300,7 +300,15 @@ export function GameController() {
         return;
       }
 
-      const heroHoldAllowed=ui.screen==="heroes"&&ui.overlay===null&&!ui.isModeLoading&&!keyboardOpen&&menuArmed&&canNavigateMenu();
+      const heroHoldAllowed=ui.screen==="heroes"&&ui.overlay===null&&!ui.isModeLoading&&!keyboardOpen&&menuArmed&&canNavigateMenu()&&
+        !performanceOverlayHasFocus()&&(!textOwnsPreview||document.activeElement?.matches(".preview-zoom-slider"));
+      if(heroHoldAllowed&&!heroMainHeld&&!panelPressHeld&&(edges[3]||edges[8])){
+        // Reuse the picker controls, including all visibility and availability guards.
+        const button=document.querySelector<HTMLButtonElement>(edges[3]
+          ? ".hero-workshop:not([inert]):not(.hero-workshop--hidden) [data-vehicle-favorite]:enabled"
+          : "[data-vehicle-picker] .garage-hide-toggle:enabled");
+        if(button){reportMenuDevice("controller");button.click();return;}
+      }
       if(!heroHoldAllowed||!pressed(2))releaseHeroMain(!heroHoldAllowed);
       else if(edges[2]&&!heroMainHeld){heroMainHeld=true;window.dispatchEvent(new CustomEvent("avenlab:hero-main-hold",{detail:{pressed:true}}));}
       if(heroMainHeld){if(edges[1]){releaseHeroMain();routeMenuAction("back");}return;}
@@ -441,7 +449,14 @@ export function GameController() {
         }
         const now = performance.now();
         let navigationSticks: boolean | "left" | "stations" = true;
-        if ((ui.screen === "welcome" || ui.screen === "main") && !ui.overlay && !keyboardOpen && !performanceOverlayHasFocus()) {
+        if (ui.screen === "heroes" && !ui.overlay && !keyboardOpen && !performanceOverlayHasFocus()) {
+          // The D-pad owns menu movement. Reserve the sticks even while the
+          // vehicle is loading or the preview is in a fixed cockpit shot.
+          const deadzone = usePreferencesStore.getState().controllerDeadzone;
+          const vehicle = readRosterSticks(axis(pad.axes[2], deadzone), axis(pad.axes[3], deadzone),
+            axis(pad.axes[0], deadzone), now, "vehicle");
+          navigationSticks = !vehicle && ui.workshopEntry !== "vehicle";
+        } else if ((ui.screen === "welcome" || ui.screen === "main") && !ui.overlay && !keyboardOpen && !performanceOverlayHasFocus()) {
           const deadzone = usePreferencesStore.getState().controllerDeadzone;
           const turn = axis(pad.axes[2], deadzone);
           if (ui.screen === "welcome" && welcomeUsesMenuStick()) {

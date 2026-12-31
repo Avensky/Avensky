@@ -617,6 +617,7 @@ export function VehiclePreview({
 
       <group position={workshop && !wardrobeOpen ? bayCenter : undefined}>
       <PreviewTurntable onReady={setTurntable} inspectExterior={exteriorInspection} spin={showPlatform && !workshop && !wardrobeOpen && !stationary && !reducedMotion && garageView === "Showroom"}
+        onStickOrbit={exteriorInspection && fittingOrbitEnabled && stageReady ? orbitBy : undefined}
         locked={inspectionView!=="Exterior" || detailActive || (!vehicleId && !fleetVehicle) || wardrobeOpen || stationActive && garageView !== "Showroom"} restoreAngle={wardrobeOpen}>
         <group rotation={[0, Math.PI / 2, 0]}>
           <group ref={motion}>

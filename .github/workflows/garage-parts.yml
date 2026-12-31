@@ -10,6 +10,15 @@ on:
       - "frontend/scripts/audit-vehicle-browse-ui.mjs"
       - "frontend/src/game/heroes/HeroWorkshop.tsx"
       - "frontend/src/game/heroes/heroWorkshop.css"
+      - "frontend/src/controls/GameController.ts"
+      - "frontend/src/game/preview/PreviewTurntable.tsx"
+      - "frontend/src/game/preview/VehiclePreview.tsx"
+      - "frontend/src/game/preview/rosterStickControls.ts"
+      - "frontend/src/game/heroes/HoldMainButton.tsx"
+      - "frontend/tests/team-controller-navigation.test.mjs"
+      - "frontend/tests/fitting-orbit-pointer.test.mjs"
+      - "frontend/tests/hero-hold-ui.test.mjs"
+      - "frontend/tests/hero-abilities.test.mjs"
       - "frontend/src/game/heroes/VehicleActions.tsx"
       - "frontend/src/game/heroes/VehicleBrowser.tsx"
       - "frontend/src/game/heroes/VehicleLayers.tsx"
@@ -155,7 +164,8 @@ jobs:
         run: |
           node --test --test-concurrency=2 tests/vehicle-browse-ui.test.mjs tests/vehicle-preview-zoom.test.mjs \
             tests/garage-drive-admission.test.mjs tests/garage-save-routing.test.mjs tests/workshop-families.test.mjs \
-            tests/hero-hold-ui.test.mjs tests/hero-abilities.test.mjs
+            tests/hero-hold-ui.test.mjs tests/hero-abilities.test.mjs \
+            tests/team-controller-navigation.test.mjs tests/fitting-orbit-pointer.test.mjs
   verify-parts:
     runs-on: ubuntu-latest
     timeout-minutes: 10

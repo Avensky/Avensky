@@ -14,19 +14,25 @@ flowchart TD
   Cards --> Refine["Refine"]
   Refine -->|Search or choose a picture| Results
   Cards -->|Focus or tap| Preview["Preview selected vehicle"]
-  Preview -->|Customize| Studio["Available parts and builds"]
+  Preview -->|A · Customize| Studio["Available parts and builds"]
   Studio -->|Back| Cards
-  Preview --> Actions["Actions"]
-  Actions -->|Back| Preview
-  Actions -->|Inspect 3D| Inspect["Inspection"]
-  Inspect -->|Back| Cards
-  Actions -->|Place in bay| Display["Garage display"]
-  Actions -->|Drive Out| Check{"Saves and world admission valid?"}
+  Preview -->|View or eye| Hidden["Preview without interface"]
+  Hidden -->|View, eye or Back| Preview
+  Preview --> Header["Upper right · available commands"]
+  Header -->|Place in bay| Display["Garage display"]
+  Header -->|Drive Out| Check{"Saves and world admission valid?"}
   Check -->|No| Preview
   Check -->|Yes| World["Enter current world"]
 ~~~
 
-The lower focus cycle is **catalog → actions → zoom → tools**. It wraps and skips unavailable controls.
+The secondary focus cycle is **catalog → zoom → tools → world**. It wraps and skips unavailable controls.
+
+| Controller | Selected vehicle |
+| --- | --- |
+| A | Customize |
+| X | Set main |
+| Y | Favorite |
+| VIEW | Hide interface |
 
 | Header | Possible Refine tiles |
 | --- | --- |
@@ -37,10 +43,8 @@ The lower focus cycle is **catalog → actions → zoom → tools**. It wraps an
 | Air | Class, Size, Collection, Access |
 | Water | Class, Size, Collection, Access |
 
-| Action | Effect |
+| Upper right | Effect |
 | --- | --- |
-| Inspect 3D | Opens inspection. Back restores the catalog. |
-| Favorite | Toggles this exact vehicle in Favorites. |
 | Place in bay | Places or returns the display vehicle. Remains in the garage. |
 | Fit nitrous | Toggles a compatible trial loadout. |
 | Stand up | Toggles the bus passenger posture. |
@@ -59,7 +63,13 @@ The lower focus cycle is **catalog → actions → zoom → tools**. It wraps an
 | Preview | D-pad to card | Arrows to card | Tap a different card |
 | Follow the focused choice | A | Enter | Tap once |
 | Go back one layer | B | Escape | Back arrow |
-| Change main vehicle when available | Hold X | Hold X | Hold Set main |
+| Set main in the catalog | X once | Hold X | Hold Set main |
+| Toggle favorite | Y | Y | Tap Favorite |
+| Hide or restore the interface | View | Activate the eye | Tap the eye |
+
+The left stick turns the vehicle on the platform. The right stick orbits the exterior camera. Both work with the interface hidden. Fixed detail and cockpit shots keep their camera constraints. The D-pad alone moves focus between cards. A on the selected vehicle opens customization when available. On an explicitly focused tool A activates that tool. The editor retains its hold to change the main vehicle.
+
+The upper right is for commands that depend on the vehicle or its location. Use LT from the catalog to reach the last available group, then Left or Right to choose a command. Up or Down from the header returns to the catalog. A review link offers Open in Garage. Reference vehicles only expose supported previews.
 
 Triggers move focus only. Remember usable controls, skip hidden groups and never auto-confirm. In the studio the lower cycle belongs to the active editor. Back first restores hidden controls, then leaves the innermost layer. Return focus to the opener or current tile. Show the hardware hints only for the active input.
 
@@ -69,7 +79,7 @@ Triggers move focus only. Remember usable controls, skip hidden groups and never
 | --- | --- |
 | Law showed a road coupe | VehicleBrowser reconciles against the visible page after category, filter, favorite, page or viewport changes. Keep the selection if present, otherwise preview the first match. Empty results have no vehicle actions. |
 | A second category selector competed with the header | Workshop categories appear once. Refine replaces the cards. Search within the category, combine picture filters, clear one filter or reset them. Hide choices with only one possible value. Favorites narrows the same list. Swap changes the catalog side in landscape. Local model import is a development tool. |
-| Five actions competed with the footer | The preview has a primary Customize or Inspect action and an Actions button. The actions panel replaces the cards, opens on Back and presents only applicable commands. Keep alternate builds under Body kits. |
+| Five actions competed with the footer | Use the footer for direct shortcuts and the upper right for garage commands. The eye and View share one inspection mode. Keep alternate builds under Body kits. |
 | Horizontal zoom covered the title | Use the shared vertical zoom, drag track and percent reset. Reserve the side nearest the catalog. |
 | Browsing risked applying changes | A preview never buys, equips, changes the main vehicle, moves a physical car or leaves the garage. Keep edits in the existing save and approval flow. A favorite, saved look or build never grants ownership. |
 
