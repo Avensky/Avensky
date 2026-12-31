@@ -256,6 +256,23 @@ one southbound lane. Keep curb parking separate. See the existing improvements o
 The narrow separator uses paint here. The street grid keeps stop-line counts separate
 from through traffic in the junction.
 
+Check [Hollister at night](https://staging.avensky.com/?ib-loop-check#palm-hollisterlights).
+The four lighted arms carry 11 heads. Both Coronado approaches have three,
+the off-ramp has three and northbound Hollister has two. The game treats
+the second northbound lane as a right turn because the opposite ramp only
+feeds traffic into the intersection. The pole setbacks and timing are estimates.
+
+Follow Coronado west to the [Saturn T](https://staging.avensky.com/?ib-loop-check#palm-coronadosaturn).
+The two southbound turns at Saturn are inferred from the center lane and the T.
+This signal alternates the avenue and the north leg. Green Bay and Hollister
+have separate protected turn phases. Nestor has paired highway lamps.
+
+For another junction, pass the motor lane count and its inner and outer
+markings in driver order to `laneCenters`. Add each marked turn at its
+own center and supply the far curb to `approachPlan` through `california`.
+Check the arm against the incoming stop line, including any stagger.
+Run `node --test frontend/tests/regional-palm-coronado-lighting.test.mjs`.
+
 Face west at [Nestor Way](https://staging.avensky.com/?ib-loop-check#palm-nestor)
 and [Green Bay Street](https://staging.avensky.com/?ib-loop-check#palm-greenbay).
 Each block has two through lanes each way plus a shared center lane. The fifth lane

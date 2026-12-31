@@ -5,9 +5,10 @@ import details from "../../../avenlab-server/src/world/palmExit4Paint.json" with
 import plan from "../../../avenlab-server/src/world/palmExit4.json" with {type:"json"};
 import {streetBlockIndex} from "../worldBuilder/roads/streetBlockStream.ts";
 import {avenueBrush} from "./palmAvenue.ts";
-import {exit4Center} from "./palmExit4Surface.ts";
+import {exit4Center,exit4PlantHeight} from "./palmExit4Surface.ts";
 import {elevation} from "./palmNorthGarden.ts";
-import {southboundMast} from "./palmSignals.ts";
+import {terminalLighting} from "./coronadoLighting.ts";
+import {coronadoCenter,coronadoLanes} from "../worldBuilder/roads/centerTurnLane.ts";
 import {freewayDivider} from "./freewayDivider.ts";
 
 type Brush=ReturnType<typeof avenueBrush>;
@@ -45,20 +46,6 @@ function exitSign(add:(x:number,z:number,draw:Part)=>void) {
   });
 }
 
-function terminal(g:Brush) {
-  // Face the three pockets at the north stop bar. A green right arrow
-  // leads to the installed westbound route, with other exits held red.
-  const {centers,movements}=details.arrowGroups.at(-1)!;
-  const x=centers[movements.indexOf("through")][0],z=15492.3;
-  // Land outside the eastern parking lane and its curved return.
-  const base=x+15;
-  const ground=elevation(plan.soil,base,z)-.06;
-  const heads=(open:boolean)=>centers.filter((_,i)=>(movements[i]==="right")===open).map(p=>p[0]);
-  southboundMast(g,base,ground,z,heads(true),heads(false));
-  g.sign({kind:"street",text:"CORONADO AVE",yaw:Math.PI,
-    position:[x,ground+7.48,z-.12],width:4.35,height:.81});
-}
-
 // Registration is separate from the earlier Palm grid. An older signed
 // room must retain its original end of pavement and untouched terrain.
 export function exit4Blocks() {
@@ -84,6 +71,10 @@ export function exit4Blocks() {
     if(full||instances)site.draw(g,plants,instances);
   });
   exitSign(add);
-  add(7379.97,15475.615,(g,full)=>{if(full)terminal(g);});
+  const ramp=details.arrowGroups.at(-1)!;
+  const x=ramp.centers[ramp.movements.indexOf("through")][0],z=15475.615;
+  add(x,z,(g,full)=>{
+    if(full)terminalLighting(g,x,z,coronadoCenter().width,coronadoLanes,ramp,exit4PlantHeight);
+  });
   return blocks;
 }

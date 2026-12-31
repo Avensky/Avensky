@@ -79,7 +79,7 @@ export function bridgeFixtures(add:Add) {
       g.sign({kind:"street",text:"CORONADO AVE",position:[7536.5+d*26,11.68,mid+11.73*d+(d<0?northInset:0)],yaw:d>0?0:Math.PI,width:5.9,height:.85});
     }
   });
-  for(const [x,z,d,name] of [[7372.7,15459,-1,"HOLLISTER ST"],[7723,15491,1,"OUTER RD"],
+  for(const [x,z,d,name] of [[7723,15491,1,"OUTER RD"],
     [7700,15460,-1,"OUTER RD"]] as const){
     const y=exit4PlantHeight(x,z);
     if(y!==undefined)add(x,z,(g,full)=>{if(full)signal(g,x,y-.04,z,d,name);});

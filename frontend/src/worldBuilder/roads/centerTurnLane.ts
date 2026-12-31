@@ -15,6 +15,9 @@ export type CenterLane={
   sites:TurnSite[];
 };
 export const coronadoLanes={forward:2,backward:2,center:true};
+// Inbound Hollister stop bar measured east from the separator. Parking
+// begins outside the last edge. Paint and signal targets share the dividers.
+export const hollisterNorth={inside:.5,split:3.9,outside:7.3};
 export function coronadoCenter():CenterLane {
   const lane=streetSection({lanes:coronadoLanes,left:"none",right:"none",bikes:true});
   // Matched TIGER/Line nodes. Side entrance offsets, pocket lengths and
