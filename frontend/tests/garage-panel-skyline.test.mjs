@@ -85,6 +85,39 @@ test("stock R34 has a broad silver highlight and honors custom paint and high gl
   }
 });
 
+test("the R34 sweep shares the factory switch and leaves the player's wrap ink intact", async () => {
+  const { BoxGeometry, ShaderLib, MeshPhysicalMaterial } = await import("three");
+  const { applyShowroomPaint } = await import("../src/game/preview/garageVehiclePaint.ts");
+  const { bindGarageWrap } = await import("../src/game/preview/garageWraps.ts");
+  for (const type of ["standard","physical"]) {
+    const material = type === "standard" ? new MeshStandardMaterial() : new MeshPhysicalMaterial();
+    material.name = "rNissan_SkylineGTRR34F2_1999Paint_Material1";
+    const mesh = new Mesh(new BoxGeometry(1.8,1.3,4.5),material);
+    applyShowroomPaint(mesh,model,"factory");
+    const wrap = bindGarageWrap(mesh,model);
+    wrap.apply({ id:model, style:4, ink:"#df1209", accent:"#ffeedd" });
+    const shader = { ...ShaderLib[type], uniforms:{} };
+    material.onBeforeCompile(shader);
+    const { avSkylineStock, avStyle, avInk } = shader.uniforms;
+    const code = shader.fragmentShader;
+    assert.match(code,/avSkylineStock \* smoothstep\(.+avX\)/);
+    assert.match(code,/fwidth\(avRibbonDistance\)/);
+    assert.doesNotMatch(code,/vec3 avInk\s*=/);
+    assert.ok(code.indexOf("avCoverage.z") < code.indexOf("mix(avInk, avAccent"));
+    for (const color of [undefined, "#102030", undefined]) {
+      applyShowroomPaint(mesh,model,"factory",color);
+      assert.equal(avSkylineStock.value,Number(!color));
+      assert.equal(avStyle.value,4);
+      assert.equal(avInk.value.getHexString(),"df1209");
+      assert.equal(material.opacity,1);
+      assert.equal(material.transparent,false);
+    }
+    wrap.dispose();
+    mesh.geometry.dispose();
+    material.dispose();
+  }
+});
+
 test("sparse R34 door normals share a crown without changing hard returns or source vertices",async()=>{
   const {Float32BufferAttribute}=await import("three");
   const {smoothSkylinePaint}=await import("../src/vehicles/tools/skylineNormals.ts");

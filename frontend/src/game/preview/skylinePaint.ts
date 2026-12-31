@@ -25,7 +25,7 @@ export function skylinePaint(material: MeshStandardMaterial, factory: boolean) {
     material.clearcoatRoughness = .38;
   }
   const key = material.customProgramCacheKey(), previous = material.onBeforeCompile;
-  material.customProgramCacheKey = () => key + "|skyline-silver-v3";
+  material.customProgramCacheKey = () => key + "|skyline-pacific-break-v4";
   material.onBeforeCompile = function(shader, renderer) {
     previous.call(this, shader, renderer);
     shader.uniforms.avSkylineStock = enabled;
@@ -49,13 +49,38 @@ export function skylinePaint(material: MeshStandardMaterial, factory: boolean) {
         float avDeck = smoothstep(-.09,.025,avBody.y);
         float avBand = 1. - smoothstep(.099-avAA,.099+avAA,avGap);
         float avKeyline = 1. - smoothstep(.005-avAA,.005+avAA,abs(avGap-.115));
-        float avSide = abs(avBody.y + .292 + .027 * avBody.z);
-        float avEdge = max(.001, fwidth(avSide));
-        float avSill = smoothstep(.76,.84,avX) * (1. - smoothstep(.022-avEdge,.022+avEdge,avSide));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.016,.058,.188),
-          avSkylineStock * max(avBand * avDeck, avSill));
+          avSkylineStock * avBand * avDeck);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.055,.31,.64),
           avSkylineStock * avKeyline * avDeck);
+
+        // Pacific Break. The same local distance aft drives both doors.
+        // Taper the ribbons to points and carry the crest over the rear arch.
+        float avAft = -avBody.z;
+        float avRise = smoothstep(-.34,1.55,avAft);
+        float avSpine = -.189 + .077 * avAft + .24 * avRise;
+        float avAcross = avBody.y - avSpine;
+        float avWidth = min(.081, min(.065 * (avAft + .95), .125 * (1.88 - avAft)));
+        float avSweep = avWidth - abs(avAcross);
+        float avCrest = min(.011, min(.020 * (avAft + .64), .029 * (1.54 - avAft)))
+          - abs(avAcross - avWidth - .021);
+
+        // The lower stroke lifts away from the sill. Two staggered silver
+        // cuts follow the same rake across the blue ribbons.
+        float avFork = min(avSpine - avWidth - .021 - avBody.y,
+          avBody.y + .35 - .045 * avAft - .35 * smoothstep(.31,1.34,avAft));
+        avFork = min(avFork, avAft + .87 + 2.9 * (avBody.y + .275));
+        float avRake = avAft - .66 * avBody.y;
+        float avCuts = min(abs(avRake - .735) - .019, abs(avRake - .835) - .009);
+        avSweep = min(avSweep, max(avCuts, avAcross - .016));
+        avFork = min(avFork, min(avCuts, .99 - avRake));
+        vec3 avRibbonDistance = vec3(avSweep, avFork, avCrest);
+        vec3 avFeather = max(vec3(.0007), fwidth(avRibbonDistance) * .60);
+        vec3 avCoverage = smoothstep(-avFeather, avFeather, avRibbonDistance)
+          * (avSkylineStock * smoothstep(.755,.815,avX));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012,.055,.355), avCoverage.x);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.009,.025,.117), avCoverage.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.035,.30,.84), avCoverage.z);
       `).replace("#include <normal_fragment_begin>", `
         // The raised R34 blade and both end plates share the full shell.
         // The deck ends below .35 m. The blade starts above .45 m.
