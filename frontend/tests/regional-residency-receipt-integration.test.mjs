@@ -54,8 +54,9 @@ test("two readers keep shared placement leases through real readiness receipts",
       client.setRegionalConnection({ readyState: 1, send: data => sent.push(JSON.parse(data)) });
       client.receiveRegionalState({ ...scope, accepted_seq: 0, ready, required: ready, held: false });
     };
-    const receipt = (packet, ready = packet.ready.map(item => item.id)) => client.receiveRegionalReceipt({
-      ...scope, request_epoch: scope.epoch, seq: packet.seq, accepted_seq: packet.seq,
+    const receipt = (packet, ready = packet.ready.map(item => item.id), collisionIndexDigest = scope.collision_index_digest) => client.receiveRegionalReceipt({
+      ...scope, collision_index_digest: collisionIndexDigest,
+      request_epoch: scope.epoch, seq: packet.seq, accepted_seq: packet.seq,
       ready, required: ready, held: false, ok: true,
     });
     const transmit = async (controller, publication) => {
@@ -100,6 +101,10 @@ test("two readers keep shared placement leases through real readiness receipts",
     const transition = publish(second);
     const accepted = client.reportRegionalReady(scope, [EAST]);
     const packet = sent.at(-1);
+    receipt(packet, [EAST], "d".repeat(64));
+    await Promise.resolve();
+    assert.equal(leases.get("u4-road-west"), 1,
+      "a receipt from a different collision release cannot release final support");
     receipt(packet, [WEST]);
     await Promise.resolve();
     assert.equal(leases.get("u4-road-west"), 1, "mismatched receipt cannot release final support");
