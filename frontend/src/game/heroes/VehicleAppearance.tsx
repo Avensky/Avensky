@@ -315,8 +315,9 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
     if (cars) layers.push(["cars",variantPicture]);
   }
   const activeLayer=layers.find(([id])=>id===layer)?.[0];
-  // Discarding a body may also remove its compatible parts.
-  useLayoutEffect(()=>{if (layer && !activeLayer) setLayer(null);},[layer,activeLayer]);
+  // Forget an incompatible part before rendering the new body. Otherwise
+  // fitting the old body again could reopen a discarded part's menu.
+  if (layer !== null && !activeLayer) setLayer(null);
   const parent = activeLayer ? "Body kits" : collection ? (artwork ? "Artwork" : "Wraps") : artwork ? targetLabels[target] : paintPage ? "Body paint" : "Appearance";
   const title = activeLayer ? kitLayers[activeLayer] : collection ?? (artwork ? targetLabels[target]+" artwork" : paintPage ? paintTiles[paintPage].title :
     section?.title ?? (page === "portrait" ? "Portrait" : "Factory reset"));
