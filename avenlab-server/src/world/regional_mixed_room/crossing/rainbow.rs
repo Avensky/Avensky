@@ -24,6 +24,7 @@ struct LotExit {
 #[derive(Deserialize)]
 struct SideWalks {
     runs: Vec<Vec<[f32; 6]>>,
+    caps: Vec<Vec<[f32; 6]>>,
     corners: Vec<Corner>,
 }
 
@@ -79,7 +80,7 @@ impl Access {
                     || l.crossing.is_some_and(|i| i >= walks.rows.len())
             })
             || walks.side.runs.is_empty()
-            || walks.side.runs.iter().any(|run| run.len() < 2)
+            || walks.side.runs.iter().chain(&walks.side.caps).any(|run| run.len() < 2)
             || walks.side.corners.iter().any(|corner| corner.arc.len() < 2)
             || walks.corners.iter().any(|corner| corner.arc.len() < 2)
             || walks.rows.iter().any(|run| {
@@ -196,10 +197,9 @@ impl Access {
             let faces = if lot.crossing.is_some() { &mut aprons } else { &mut deck };
             faces.extend(lot.deck);
         }
-        catalog.add_trail_surface(&aprons, groups, pavement, false)?;
         // The connector walks and the two Donax driveway gaps use the
         // same diagonal and graded edge pairs as the active street mesh.
-        for run in &self.walks.side.runs {
+        for run in self.walks.side.runs.iter().chain(&self.walks.side.caps) {
             ribbon(&mut deck, run, |[x, y, z, a, b, c]| [[x, y, z], [a, b, c]]);
         }
         for corner in self.walks.side.corners {
@@ -209,9 +209,10 @@ impl Access {
             for pair in corner.arc.windows(2) {
                 let [x, y, z, ..] = pair[0];
                 let [a, b, c, ..] = pair[1];
-                deck.push([corner.origin, [x, y, z], [a, b, c]]);
+                aprons.push([corner.origin, [x, y, z], [a, b, c]]);
             }
         }
+        catalog.add_trail_surface(&aprons, groups, pavement, false)?;
         // The narrow concrete dividers share their edge stations and
         // triangle diagonals with the planted sections on either side.
         for (bed, panels) in self.medians.beds.iter().zip(&self.medians.concrete) {
@@ -304,13 +305,21 @@ fn regional_palm_walks_page_across_the_seam_without_granting_road_access() {
             let [x, _, z] = corner.origin;
             (x - center).abs() < 11. && (z - 15475.).abs() < 13.
         });
-        assert_eq!(corners.count(), 4);
+        assert_eq!(corners.clone().count(), 4);
+        for corner in corners {
+            let k = corner.arc.len() / 2;
+            let a = corner.arc[k - 1];
+            let b = corner.arc[k];
+            let point = std::array::from_fn(|i| (corner.origin[i] + a[i] + b[i]) / 3.);
+            probes.push((point, PAVEMENT_TAG));
+        }
     }
     for run in access
         .walks
         .side
         .runs
         .iter()
+        .chain(&access.walks.side.caps)
         .chain(access.walks.side.corners.iter().map(|c| &c.arc))
     {
         let k = run.len() / 2;
