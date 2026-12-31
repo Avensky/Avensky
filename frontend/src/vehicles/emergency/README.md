@@ -55,3 +55,14 @@ The mixer also positions the shared listener if no engine voice is active.
 This branch registers no ambulance profile, storage release or entitlement.
 It needs hosted native checks and a real two-client staging drive once the
 model's distribution rights are cleared.
+
+
+## A19 recorded-siren readiness
+
+The shared world audio owner now prepares both pinned recordings when a fresh,
+nearby, non-defeated ambulance is present, even before its siren is activated.
+This is silent preparation on the existing unlocked audio context, not a voice
+or autoplay. Unregistered clips still make no request, and stale or out-of-range
+vehicles cannot trigger preparation. If a driver activates a siren before the
+download is ready, the existing fallback and phase-aligned crossfade remain.
+A real staging drive and listening review remain separate validation gates.
