@@ -54,7 +54,7 @@ export function DrivingCoast(props: Source) {
   const saved = useMotionView(useShallow(s => {
     const a = snapshotEntity(s.snapshot, props.entityId ?? s.playerId)?.appearance;
     if (!a) return undefined;
-    return { trailKit:a.trailKit, coast_base:a.coast_base, coast_kit:a.coast_kit, body:a.body, finish:a.finish,
+    return { trailKit:a.trailKit, coast_base:a.coast_base, coast_kit:a.coast_kit, body:a.body, skin:a.skin, finish:a.finish,
       metallic:a.metallic, rimColor:a.rimColor, spoiler:a.spoiler, rearBumper:a.rearBumper,
       hoodColor:a.hoodColor, trunkColor:a.trunkColor, spoilerColor:a.spoilerColor };
   }));

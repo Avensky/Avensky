@@ -12,8 +12,17 @@ const catalogs = new Set([
 // native collision. Pack their original JSON only for staging builds.
 const palmSurfaces = new Set([
   "palmRainbow", "palmMain", "palmWalks", "palmLoop", "palmWest", "palmNorth", "palmMedians",
+  "palmExit4", "palmExit4Paint",
   "palmStreets", "palmStation", "palmCrossing", "palmCycle", "bajaTrail",
 ].map(name => fileURLToPath(new URL(`../../avenlab-server/src/world/${name}.json`, import.meta.url)).replaceAll("\\", "/")));
+
+// Palm Station's skyline uses both local and regional elevation grids.
+// Keep the survey inputs intact, including all samples and attribution.
+const reliefSurveys = new Set([
+  "../src/worldBuilder/generation/miniSanDiegoSurvey.json",
+  "../src/worldBuilder/generation/binationalSurvey.json",
+  "../src/worldBuilder/roads/southBayRoadSections.json",
+].map(path => fileURLToPath(new URL(path, import.meta.url)).replaceAll("\\", "/")));
 
 /** Native JSON transforms can round decimal collider measurements before
  * emitting JavaScript. An exact f32 halfway value then hashes to the adjacent
@@ -29,7 +38,7 @@ export function exactRegionalCatalogs(): Plugin {
     enforce: "post",
     transform(_code, id) {
       const path = id.replaceAll("\\", "/");
-      if (!catalogs.has(path) && !(staging && palmSurfaces.has(path))) return;
+      if (!catalogs.has(path) && !(staging && (palmSurfaces.has(path) || reliefSurveys.has(path)))) return;
       const source = readFileSync(id, "utf8");
       JSON.parse(source);
       // Preserve every numeric token. The receiver counts uncompressed JS

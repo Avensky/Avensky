@@ -6,6 +6,7 @@ import { auditReviewLamps, measureReviewLamps } from "../src/vehicles/tools/revi
 import { prepareReviewLampDraw } from "../src/vehicles/tools/reviewLampDraw.ts";
 import { VehicleFlags } from "../src/store/input/protocol/inputMasks.ts";
 import { applyTrialPaint } from "../src/vehicles/cosmetics/trialFinish.ts";
+import { fitStockRoadDetails, stockLampSource } from "../src/vehicles/tools/stockRoadDetails.ts";
 
 const mission = "review-camry-stock-car-nascar-2015", gt = "review-supra-jza80-bomex", gts = "review-supra-jza80-versus";
 function draw(name, vertices, indices, material = name) {
@@ -78,23 +79,116 @@ test("Mission removes the complete race kit as a unit and restores the original 
   assert.equal(root.children.length,7);
 });
 
-test("Solana GT front lenses bypass window tint while the grille retains its bumper slots", () => {
+test("Solana GT covers bypass tint on both ends, the high stop and the markers", () => {
   const root = new Group();
   const pane = draw("panes",3036,11520,"T:Toyota_SupraMKIVF1_1994Window_Material1");
   const grille = draw("grille",388,1224,"T:Toyota_SupraMKIVF1_1994Grille1A_Material1");
-  pane.geometry.index.array.fill(1797,7278);
+  const source = pane.geometry;
+  for (const [vertex, first, end] of [
+    [285,284,528], [443,528,816], [659,816,932], [743,932,1288], [999,1288,1654],
+    [1241,1654,1850], [1407,1850,2426], [1797,2426,3840],
+  ]) source.index.array.fill(vertex,first*3,end*3);
   grille.geometry.index.array.fill(268,864);
   root.add(pane,grille);
   const glass = pane.material, vent = grille.material;
   const restore = prepareTrialSurfaces(gt,root);
   assert.ok(pane.material[0].userData.cabinWindow);
   assert.ok(pane.material[1].userData.opticalCover);
+  assert.ok(!pane.material[1].userData.cabinWindow);
+  const split = pane.geometry.groups[1];
+  assert.equal(split.count,9216);
+  assert.deepEqual([...new Set(pane.geometry.index.array.slice(split.start))],[285,659,743,999,1407,1797]);
+  assert.deepEqual([...new Set(pane.geometry.index.array.slice(0,split.start))],[0,443,1241]);
+  assert.equal(stockLampSource(pane).geometry,source);
+  assert.equal(stockLampSource(grille),undefined);
   assert.equal(grille.material[0],vent);
   assert.equal(grille.material[1].transparent,false);
   assert.equal(grille.geometry.groups[1].count,864);
   restore();
   assert.equal(grille.material,vent);
   assert.equal(pane.material,glass);
+  assert.equal(pane.geometry,source);
+  assert.equal(stockLampSource(pane),undefined);
+  // A single mixed glass/body triangle invalidates the entire split.
+  source.index.setX(0,285);
+  const release = fitStockRoadDetails(gt,root);
+  assert.equal(stockLampSource(pane),undefined);
+  assert.equal(pane.geometry,source);
+  release();
+});
+
+test("GT-S protects the plate lights and red side reflectors and rejects stale lamp sources", () => {
+  const pane = draw("lenses",1992,8184,"Glass_light"), plate = pane.material;
+  const reflector = draw("reflector",288,1452,"red_glass"), red = reflector.material;
+  const root = new Group().add(pane,reflector), source = pane.geometry;
+  source.index.array.fill(440,744*3,2542*3);
+  source.index.array.fill(1872,2542*3,2658*3);
+  source.index.array.fill(1944,2658*3);
+  const restore = fitStockRoadDetails(gts,root);
+  const split = pane.geometry, pair = pane.material;
+  assert.deepEqual(split.groups.map(g => g.count),[348,7836]);
+  assert.equal(split.index.getX(0),1872);
+  assert.equal(pair[0],plate);
+  assert.ok(pair[1].userData.opticalCover && !pair[1].depthWrite);
+  assert.equal(reflector.material,red);
+  assert.equal(stockLampSource(pane).material,plate);
+  pane.material = plate;
+  assert.equal(stockLampSource(pane),undefined);
+  pane.material = pair;
+  pane.geometry = source;
+  assert.equal(stockLampSource(pane),undefined);
+  pane.geometry = split;
+  assert.equal(stockLampSource(pane).geometry,source);
+  let disposed = 0;
+  for (const owned of [split,pair[1]]) owned.addEventListener("dispose",() => disposed++);
+  restore();
+  restore();
+  assert.equal(disposed,2);
+  assert.equal(stockLampSource(pane),undefined);
+  assert.equal(pane.geometry,source);
+  assert.equal(pane.material,plate);
+});
+
+test("Solana opaque lamp bowls retain the original lamp index and reject shifted rear clusters", () => {
+  for (const [id,name,vertices,indices,each,back,frontBounds,rearBounds] of [
+    [gt,"T:Toyota_SupraMKIVF1_1994LightA_Material1",16550,38112,2991,4190,
+      [.7051,.5401,1.8288,.6850,2.1276],[.6323,.7657,-2.1945,.9537,-2.0226]],
+    [gts,"supra:FnF_SupraMKIVF2_1994LightA_Material1",11538,49506,3257,7790,
+      [.7094,.5447,1.8306,.6936,2.1362],[.6477,.7723,-2.1897,.9790,-2.0412]],
+  ]) {
+    const mesh = draw("atlas",vertices,indices,name), original = mesh.material, g = mesh.geometry;
+    const root = new Group().add(mesh);
+    original.transparent = true;
+    original.depthWrite = false;
+    let start = 0;
+    for (const [base,sign,count,bounds] of [
+      [1,1,each,frontBounds],[4,-1,each,frontBounds],[7,1,back/2,rearBounds],[10,-1,back/2,rearBounds],
+    ]) {
+      const [x,y,z,top,end] = bounds, p = g.attributes.position;
+      p.setXYZ(base,sign*x,y,z);
+      p.setXYZ(base+1,sign*x*.7,top,z);
+      p.setXYZ(base+2,sign*x,y,end);
+      for (let n=0;n<count;n++,start+=3) g.index.array.set([base,base+1,base+2],start);
+    }
+    const restore = fitStockRoadDetails(id,root);
+    assert.equal(stockLampSource(mesh).geometry,g);
+    assert.equal(stockLampSource(mesh).material,original);
+    assert.equal(mesh.geometry.groups[1].count,(2*each+back)*3);
+    assert.ok(mesh.material[1].userData.opticalInsert && mesh.material[1].depthWrite && !mesh.material[1].transparent);
+    assert.equal(mesh.material[0],original);
+    assert.equal(g.index.getX(0),1);
+    assert.equal(mesh.geometry.index.getX(0),0);
+    restore();
+    assert.equal(stockLampSource(mesh),undefined);
+    assert.equal(mesh.geometry,g);
+    assert.equal(mesh.material,original);
+    assert.ok(original.transparent && !original.depthWrite);
+    g.attributes.position.setZ(7,-2.4);
+    const reject = fitStockRoadDetails(id,root);
+    assert.equal(mesh.geometry,g);
+    assert.equal(stockLampSource(mesh),undefined);
+    reject();
+  }
 });
 
 test("GT-S painted center insert follows custom paint and leaves side trim and non-hood grilles intact", () => {

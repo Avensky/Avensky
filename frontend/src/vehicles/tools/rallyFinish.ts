@@ -37,6 +37,32 @@ function partition(mesh: Mesh, [vertices, indices, painted, shell]: Panel) {
   return { mesh, paint, trim };
 }
 
+// The raised trunk script shares one draw with the key cylinder. Keep both
+// sections of the cylinder only when the whole measured layout still matches.
+function removeTrunkScript(boot: Mesh) {
+  const siblings = boot.parent?.children.filter(child => child.name === "x0_boot_1");
+  const mesh = siblings?.length === 1 && siblings[0];
+  if (!(mesh instanceof Mesh) || !(mesh.material instanceof MeshStandardMaterial) || mesh.material.name !== "mat_0") return;
+  const original = mesh.geometry;
+  const { attributes: { position }, index, groups, drawRange } = original;
+  if (position?.count !== 466 || index?.count !== 1035 || groups.length || drawRange.start || drawRange.count < 1035) return;
+  const cylinder: number[] = [];
+  for (let i = 0; i < index.count; i++) {
+    const v = index.getX(i), x = position.getX(v), y = position.getY(v), z = position.getZ(v);
+    const lock = (i >= 150 && i < 174) || i >= 975;
+    if (lock) {
+      if (!(x > -.304 && x < -.263 && y > -.309 && y < -.269 && z > -.739 && z < -.731)) return;
+      cylinder.push(v);
+    } else if (!(x > .204 && x < .382 && y > -.300 && y < -.278 && z > -.740 && z < -.722)) return;
+  }
+  const replacement = original.clone().setIndex(cylinder);
+  mesh.geometry = replacement;
+  return () => {
+    if (mesh.geometry === replacement) mesh.geometry = original;
+    replacement.dispose();
+  };
+}
+
 export function cleanRallyFinish(id: string, root: Object3D) {
   if (id !== "review-wrx-sti-spec-c") return;
   const parts = new Map<string, Mesh>();
@@ -55,8 +81,7 @@ export function cleanRallyFinish(id: string, root: Object3D) {
     if (mesh?.material === source) return partition(mesh, panel);
   });
   if (!pieces.every(piece => piece !== undefined)) return;
-  // The relief map has no sponsor art. The albedo atlas also serves engine,
-  // grille and trim materials, so drop it on these two local copies only.
+  // Keep engine, grille and trim materials on their original atlas.
   const coat = source.clone();
   coat.map = null;
   coat.color.set("#404955");
@@ -64,9 +89,26 @@ export function cleanRallyFinish(id: string, root: Object3D) {
   detail.name = "Rally graphite trim";
   detail.color.set("#202329");
   detail.roughness = .58;
+  const boot = parts.get("x0_boot")!;
+  const restoreScript = removeTrunkScript(boot);
+  const deck = coat.clone();
+  // The trunk samples engine hardware from the normal atlas. Use the
+  // authored panel normals, including on the player's paint copy.
+  deck.normalMap = null;
+  // Only the main body reaches this far back in its local coordinates.
+  // Fade out the same misplaced relief around the rear lamp surrounds.
+  coat.customProgramCacheKey = () => "spec-c-rear-finish-v1";
+  coat.onBeforeCompile = shader => {
+    shader.vertexShader = "varying float panelZ;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>", "#include <begin_vertex>\n panelZ = position.z;");
+    shader.fragmentShader = "varying float panelZ;\n" + shader.fragmentShader.replace(
+      "#include <normal_fragment_maps>", `vec3 panelNormal = normal;
+      #include <normal_fragment_maps>
+      normal = normalize(mix(panelNormal, normal, smoothstep(-1.86, -1.65, panelZ)));`);
+  };
   const changes = pieces.map(({ mesh, paint, trim }) => {
     const original = mesh.geometry;
-    mesh.material = trim.length && !paint.length ? detail : coat;
+    mesh.material = mesh === boot ? deck : trim.length && !paint.length ? detail : coat;
     if (paint.length && trim.length) {
       const painted = original.clone().setIndex(paint);
       const fixed = new Mesh(original.clone().setIndex(trim), detail);
@@ -85,7 +127,11 @@ export function cleanRallyFinish(id: string, root: Object3D) {
   return () => {
     if (!changes.length) return;
     for (const restore of changes.splice(0)) restore?.();
-    for (const mesh of parts.values()) if (mesh.material === coat || mesh.material === detail) mesh.material = source;
+    restoreScript?.();
+    for (const mesh of parts.values()) {
+      if (mesh.material === coat || mesh.material === detail || mesh.material === deck) mesh.material = source;
+    }
+    deck.dispose();
     detail.dispose();
     coat.dispose();
   };

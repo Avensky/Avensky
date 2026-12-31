@@ -3,7 +3,7 @@ import test from "node:test";
 import { CylinderGeometry, Group, Mesh, Vector3 } from "three";
 import { stagingTestVehicle } from "../src/vehicles/stagingTestVehicles.ts";
 import { normalizedWheels } from "../src/vehicles/tools/normalizedWheels.ts";
-import { bajaHubHeight, fitBajaCoilovers, updateBajaSuspension } from "../src/vehicles/tools/bajaWheels.ts";
+import { bajaHubHeight, updateBajaSuspension } from "../src/vehicles/tools/bajaWheels.ts";
 
 const baja = stagingTestVehicle("review-tacoma-baja");
 const group = name => Object.assign(new Group(), { name });
@@ -121,7 +121,8 @@ test("TT27 follows the server rest plane with independent bump and droop on eith
     for (const r of [baja.wheelRadius, .47]) {
       assert.ok(Math.abs(bajaHubHeight(y, r - baja.originY + d, baja.originY, r) - target) < 1e-8);
     }
-    assert.equal(bajaHubHeight(y, -10, baja.originY, .47), y - .125);
+    assert.equal(bajaHubHeight(y, -10, baja.originY, baja.wheelRadius), y - .125);
+    assert.ok(Math.abs(bajaHubHeight(y, -10, baja.originY, .47) - (y - .17625)) < 1e-8);
     assert.equal(bajaHubHeight(y, 10, baja.originY, .47), y + .155);
     assert.equal(bajaHubHeight(y, NaN, baja.originY, .47), y);
   }
@@ -130,55 +131,39 @@ test("TT27 follows the server rest plane with independent bump and droop on eith
   });
 });
 
-// Run on a private host with the registered derivative. No model data in Git.
-const detailFile = process.env.AVENSKY_BAJA_DETAIL_GLB;
-test("mounted TT27 shock seats, cross pins and wishbones stay connected throughout 280 mm of travel",
-  { skip: !detailFile }, async () => {
-  const { readFile } = await import("node:fs/promises");
-  const { createHash } = await import("node:crypto");
-  const { loadVehicleGeometry } = await import("../scripts/load-vehicle-geometry.mjs");
-  const [receipt] = JSON.parse(await readFile(new URL("../scripts/staging-baja-detail.json", import.meta.url)));
-  const bytes = await readFile(detailFile);
-  assert.equal(bytes.length, receipt.size);
-  assert.equal(createHash("sha256").update(bytes).digest("hex"), receipt.sha256);
-  const { scene } = await loadVehicleGeometry(bytes);
-  scene.updateMatrixWorld(true);
-  const original = new Map();
-  scene.traverse(o => original.set(o, o.matrix.clone()));
-  const undo = fitBajaCoilovers(scene);
-  assert.equal(typeof undo, "function");
-  assert.equal(fitBajaCoilovers(scene), undefined);
-  undo();
-  scene.updateMatrixWorld(true);
-  for (const [node, matrix] of original) assert.ok(matrix.equals(node.matrix));
-
-  const root = scene.clone(true), steering = new Group();
-  assert.ok(fitBajaCoilovers(root));
-  root.updateMatrixWorld(true);
+test("No. 27 follows a lifted landing through split travel and recovers to its loaded height", () => {
+  const root = fixture(), steering = new Group();
   const hubs = normalizedWheels(root, baja, steering);
-  assert.equal(hubs.length, 4);
-  for (const { definition, pivot } of hubs) {
-    const tag = (definition.steers ? "F" : "R") + (definition.left ? "R_" : "L_");
-    const part = name => root.getObjectByName(tag + name);
-    const pin = part("Mount0128"), rod = part("Rod"), coil = part("Coil");
-    const top = point(pin).lerp(tip(pin), .460 / pin.scale.y);
-    const shaftOffset = tip(part("Halfshaft")).sub(point(pivot));
-    const armOffset = tip(part("Upper0")).sub(point(part("Knuckle")));
-    let length = Infinity;
-    for (let mm = -125; mm <= 155; mm++) {
-      const y = .47 + mm / 1000;
-      updateBajaSuspension(pivot, y);
-      assert.ok(Math.abs(pivot.position.y - y) < 1e-7);
-      assert.ok(rod.scale.y < length && coil.scale.y > 0);
-      length = rod.scale.y;
-      near(point(rod), point(part("Lower1")).lerp(tip(part("Lower1")), .5));
-      near(tip(rod), top);
-      near(tip(part("Bypass")), top);
-      near(tip(part("Foot")), point(coil));
-      near(tip(coil), point(part("Hat")));
-      near(tip(part("Upper1")), tip(part("Upper0")));
-      near(tip(part("Upper0")).sub(point(part("Knuckle"))), armOffset);
-      near(tip(part("Halfshaft")).sub(point(pivot)), shaftOffset);
+  const loaded = .47 - baja.originY - .020;
+  const captured = [];
+  for (const offsets of [[0, 0, 0, 0], [-135, -135, -135, -135], [175, 35, -80, -135],
+    [-25, 40, 70, 130], [0, 0, 0, 0]]) {
+    for (const [i, { pivot, definition }] of hubs.entries()) {
+      const offset = offsets[i] / 1000;
+      const target = bajaHubHeight(definition.center[1], loaded + offset, baja.originY, .47, loaded);
+      updateBajaSuspension(pivot, target);
+      assert.ok(Math.abs(pivot.position.y - (definition.center[1] - .020 + offset)) < 1e-7);
+      const rod = root.getObjectByName(["FR_Rod", "FL_Rod", "RR_Rod", "RL_Rod"][i]);
+      captured[i] ??= { hub: point(pivot), rod: point(rod), top: tip(rod), length: rod.scale.y };
+      const initial = captured[i];
+      near(tip(rod), initial.top);
+      if (offset === 0) {
+        near(point(pivot), initial.hub);
+        near(point(rod), initial.rod);
+      } else {
+        assert.ok(offset * (initial.length - rod.scale.y) > 0);
+      }
     }
   }
+  const stock = .47 - baja.originY;
+  assert.ok(Math.abs(bajaHubHeight(.47, loaded - .15625, baja.originY, .47, loaded) - .29375) < 1e-7);
+  assert.ok(Math.abs(bajaHubHeight(.47, stock + .020, baja.originY, .47, stock + .020) - .490) < 1e-7);
 });
+
+// The mesh and its unredacted coordinates stay on the private host.
+const detailFile = process.env.AVENSKY_BAJA_DETAIL_GLB;
+test("mounted TT27 tire clearance, suspension linkage and recovery across 310 mm of Baja travel",
+  { skip: !detailFile }, async () => {
+    const { auditBajaTravel } = await import("../scripts/audit-baja-travel.mjs");
+    console.log(JSON.stringify(await auditBajaTravel(detailFile)));
+  });

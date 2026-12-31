@@ -5,10 +5,12 @@ import { corridorPavement } from "../roads/streetCorridor.ts";
 import "./corridorReview.css";
 
 type Builder = typeof import("../roads/coronadoCorridor.ts").buildCoronadoCorridor;
-type Approach = Parameters<Builder>[0];
+type Approach = Parameters<Builder>[0] | "strand";
 type Corridor = ReturnType<Builder>;
+type Strand = ReturnType<typeof import("../roads/strandCorridor.ts").buildStrandCorridor>;
+const approaches={northbound:"I-5 North",southbound:"I-5 South",strand:"9th → Orange"} as const;
 
-function RouteTrace({route}:{route:Corridor}) {
+function RouteTrace({route}:{route:Corridor|Strand}) {
   // Project X/Z in native metres, north up. Each guide ends at its own
   // endpoint so a missing link can never appear as a straight road.
   let west=Infinity, north=Infinity, east=-Infinity, south=-Infinity;
@@ -18,14 +20,17 @@ function RouteTrace({route}:{route:Corridor}) {
   }
   const sections=route.sections.filter(s=>s.guide.length);
   if(!sections.length)return null;
+  const strand=!("holds" in route);
+  const holds=strand?[]:route.holds;
   for(const s of sections)for(const [x,,z] of s.guide)include(x,z);
-  for(const h of route.holds)include(h.x,h.z);
+  for(const h of holds)include(h.x,h.z);
   const scale=Math.min(72/Math.max(1,east-west),160/Math.max(1,south-north));
   const X=(x:number)=>44+(x-(east+west)/2)*scale;
   const Y=(z:number)=>102+(z-(south+north)/2)*scale;
   const [start,,startZ]=sections[0].guide[0], [end,,endZ]=sections.at(-1)!.guide.at(-1)!;
   const labelX=(x:number)=>Math.min(75,Math.max(13,X(x)));
-  return <svg className="ww-route-overview" viewBox="0 0 88 204" role="img" aria-label="Generated route from I-5 to Imperial Beach, north up">
+  const label=strand?"Palm at 9th Street via Silver Strand to Orange Avenue, north up":"Generated route from I-5 to Imperial Beach, north up";
+  return <svg className="ww-route-overview" viewBox="0 0 88 204" role="img" aria-label={label}>
     {sections.map((s,i)=><polyline key={i} fill="none" stroke={i%2?"#82b8eb":"#77d9ce"} strokeWidth="3"
       strokeLinejoin="round" points={s.guide.map(([x,,z])=>X(x).toFixed(2)+","+Y(z).toFixed(2)).join(" ")}>
       <title>{s.name}</title>
@@ -33,12 +38,32 @@ function RouteTrace({route}:{route:Corridor}) {
     <g fill="#edeee9" fontSize="12" fontWeight="700" textAnchor="middle">
       <circle cx={X(start)} cy={Y(startZ)} r="2.5"/>
       <circle cx={X(end)} cy={Y(endZ)} r="2.5"/>
-      <text x={labelX(start)} y={Y(startZ)-9}>I-5</text>
-      <text x={labelX(end)} y={Y(endZ)+17}>IB</text>
+      <text x={labelX(start)} y={Y(startZ)+(strand?17:-9)}>{strand?"9th":"I-5"}</text>
+      <text x={strand?Math.max(25,X(end)):labelX(end)} y={Y(endZ)+(strand?-9:17)}>{strand?"Orange":"IB"}</text>
     </g>
-    {route.holds.map((h,i)=><path key={i} d="M0 -4L4 0L0 4L-4 0Z" fill="#f4c376" stroke="#091623"
+    {holds.map((h,i)=><path key={i} d="M0 -4L4 0L0 4L-4 0Z" fill="#f4c376" stroke="#091623"
       transform={"translate("+X(h.x)+" "+Y(h.z)+")"}><title>{h.name}</title></path>)}
   </svg>;
+}
+
+function StrandReview({route}:{route:Strand}) {
+  return <>
+    <div className="ww-corridor-overview">
+      <RouteTrace route={route}/>
+      <div role="status">
+        <p><strong>{(route.lengthM/1000).toFixed(2)} km</strong>Palm at 9th Street to Orange Avenue</p>
+        <p>Stay in either through lane at Delaware for Silver Strand. The two left lanes lead to the beach.</p>
+      </div>
+    </div>
+    <table>
+      <caption>Northbound via Silver Strand</caption>
+      <thead><tr><th scope="col">Section</th><th scope="col">Start (km)</th><th scope="col">Length (km)</th></tr></thead>
+      <tbody>{route.sections.map(s=><tr key={s.name}>
+        <th scope="row">{s.name}</th>
+        <td>{(s.startM/1000).toFixed(2)}</td><td>{(s.lengthM/1000).toFixed(2)}</td>
+      </tr>)}</tbody>
+    </table>
+  </>;
 }
 
 // Inspect a joint from the same generated pavement and lane ribbons as
@@ -92,7 +117,7 @@ function Review({route}:{route:Corridor}) {
 
 export function CorridorReview() {
   const [approach,setApproach]=useState<Approach>("northbound");
-  const [route,setRoute]=useState<Corridor|null>(null);
+  const [route,setRoute]=useState<Corridor|Strand|null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   async function generate() {
@@ -100,8 +125,13 @@ export function CorridorReview() {
     setRoute(null);
     setError("");
     try {
-      const {buildCoronadoCorridor}=await import("../roads/coronadoCorridor.ts");
-      setRoute(buildCoronadoCorridor(approach));
+      if(approach==="strand") {
+        const {buildStrandCorridor}=await import("../roads/strandCorridor.ts");
+        setRoute(buildStrandCorridor());
+      } else {
+        const {buildCoronadoCorridor}=await import("../roads/coronadoCorridor.ts");
+        setRoute(buildCoronadoCorridor(approach));
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to generate the corridor.");
     } finally {
@@ -110,20 +140,20 @@ export function CorridorReview() {
   }
 
   return <details className="ww-corridor">
-    <summary>I-5 → Coronado → Imperial Beach</summary>
+    <summary>Silver Strand and Coronado routes</summary>
     <div className="ww-corridor-tools">
-      <p>Choose an I-5 approach to preview the bridge and Silver Strand. This preset leaves the world unchanged.</p>
-      <div className="ww-action-row" role="group" aria-label="Exit approach">
-        {(["northbound","southbound"] as const).map(side=>
+      <p>{approach==="strand"?"Follow Palm Avenue west from 9th Street, then take Silver Strand north to Orange Avenue.":"Take the Coronado Bridge from I-5 and follow Silver Strand to Imperial Beach."} Previewing leaves the world unchanged.</p>
+      <div className="ww-action-row" role="group" aria-label="Route">
+        {(Object.keys(approaches) as Approach[]).map(side=>
           <WorldButton key={side} selected={approach===side} disabled={busy} onPress={()=>{
             if(side!==approach){setApproach(side);setRoute(null);setError("");}
-          }}>{side==="northbound"?"I-5 North":"I-5 South"}</WorldButton>)}
+          }}>{approaches[side]}</WorldButton>)}
       </div>
       <WorldButton className="ww-primary" disabled={busy} onPress={()=>void generate()}>
         {busy?"Generating…":"Generate corridor"}
       </WorldButton>
       {error && <p role="alert">{error}</p>}
-      {route && <Review route={route}/>}
+      {route && ("holds" in route?<Review route={route}/>:<StrandReview route={route}/>)}
     </div>
   </details>;
 }

@@ -1,0 +1,14 @@
+[
+  {
+    "id": "review-cars3-2021-ram-1500-trx",
+    "url": "/models/staging-driving/trucks/ram-1500-trx-distance.glb",
+    "size": 3924992,
+    "sha256": "eaba2acafc4a4fa481ca8e41c80bfadbfee28205a2b0645c4786f8249a81d459"
+  },
+  {
+    "id": "review-f150-raptor-crew",
+    "url": "/models/staging-driving/trucks/f150-raptor-crew-distance.glb",
+    "size": 9230412,
+    "sha256": "ca3adcee1cf90b43746b3c9d91011f70ccf11f5098da4e09a3a919d62ebf71b4"
+  }
+]

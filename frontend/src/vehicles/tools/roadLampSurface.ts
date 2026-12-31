@@ -1,4 +1,5 @@
 import { fitLensCoordinates } from "./fitLensCoordinates.ts";
+import { ae86BeamClear, ae86BeamOpen } from "./ae86Beam.ts";
 import { ae86Optics } from "./ae86Lamps.ts";
 import { BufferAttribute, BufferGeometry, DataTexture, DoubleSide, InstancedBufferAttribute, LinearFilter, RedFormat, ShaderMaterial, Vector3 } from "three";
 import { AE_HINGE, bytes, lensGeometry, lensProfiles, type RoadLensProfile } from "./roadLensData.ts";
@@ -37,18 +38,27 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
   const fitted = brz || profile === lensProfiles.camaro;
   const gr = profile === lensProfiles.supra ? 0 :
     profile instanceof BufferGeometry ? profile.userData.grLensOffset : undefined;
+  const backup = profile instanceof BufferGeometry && (profile.userData.pickupReverse || profile.userData.reverseLamps);
   return new ShaderMaterial({
-    uniforms:{hinge:{value:new Vector3(...AE_HINGE)},redMask:{value:mask}},
-    defines: { ...(profile instanceof BufferGeometry ? { MEASURED_COVER:1 } : {}),
+    uniforms:{...(backup ? {reversePower:{value:0}} : {}),hinge:{value:new Vector3(...AE_HINGE)},redMask:{value:mask}},
+    defines: { ...(backup ? { REVERSE_LAMPS:1 } : {}),
+      ...(profile instanceof BufferGeometry ? { MEASURED_COVER:1 } : {}),
       ...(profile instanceof BufferGeometry && profile.userData.moldedLenses ? { MOLDED_LENSES:1 } : {}),
       ...(mask ? { PROFILE_RED_MASK:1 } : {}), ...(ae86 ? { AE86_OPTICS:1 } : {}),
       ...(fitted ? { PROJECTOR_OPTICS:1 } : ae86 ? {} : { FITTED_LENSES:1 }),
+      ...(profile === lensProfiles.skyline34 ? { SKYLINE_OPTICS:1 } : {}),
       ...(profile === lensProfiles.supra ? { SUPRA_PLATE:1 } : {}),
       ...(typeof gr === "number" ? { GR_LENS_HEIGHT:gr.toFixed(3) } : {}) },
     transparent:true,depthWrite:false,side:DoubleSide,forceSinglePass:true,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3,toneMapped:false,
     vertexShader:`
       uniform vec3 hinge;
+      #ifdef REVERSE_LAMPS
+        uniform float reversePower;
+      #endif
+      #ifdef AE86_OPTICS
+        attribute float reversing;
+      #endif
       attribute float lensRole;
       attribute vec4 lampState;
       attribute float lift;
@@ -68,7 +78,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
       #endif
       #ifdef AE86_OPTICS
         varying vec3 pane;
-        varying vec2 intensity;
+        varying vec3 intensity;
       #endif
       #ifdef PROFILE_RED_MASK
         varying vec2 lensUV;
@@ -81,7 +91,8 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         #endif
         vec3 p=position;
         float night=lampState.x, brake=lampState.y, l=lampState.z, r=lampState.w;
-        float code=lensRole;
+        // A separate inner high beam uses the same projector optics.
+        float code=lensRole==12. ? (night>1.5 ? 1. : 0.) : lensRole;
         #ifdef MEASURED_COVER
           turnFlash = (p.x > 0. ? l : r) > 1.5 ? turnEdge : 0.;
         #endif
@@ -95,7 +106,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           bool frontCover = code == 3. || ((code == 6. || code == 7.) && p.z > 2.);
           bool rearCover = code == 5. && p.y < .6;
           #endif
-          if ((frontCover && mod(lostCovers, 2.) > .5) || (rearCover && lostCovers > 1.5)) {
+          if ((frontCover && mod(lostCovers, 2.) > .5) || (rearCover && mod(lostCovers, 4.) > 1.5)) {
             gl_Position = vec4(2., 2., 2., 1.);
             return;
           }
@@ -113,9 +124,20 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           float turn=code==8. ? l : r;
           lightColor=turn<.5 ? tail : vec4(1.,.025,.009,turn>1.5 ? .94 : 0.);
         }
+        #ifdef REVERSE_LAMPS
+          if(code==11.) lightColor=vec4(.90,.94,1.,.92*reversePower);
+        #endif
         if(code==10.) lightColor=vec4(.89,.81,.63,night>.5 ? .49 : 0.);
         #ifdef FITTED_LENSES
           optic = vec4(lensLocal, code, night);
+          #ifdef SKYLINE_OPTICS
+            // Low beams use the outer projectors. The inner pair adds high beam.
+            if (code==1. && abs(p.x)<.54 && night<1.5) lightColor.a=0.;
+            if (code==4.) {
+              vec2 q=vec2(abs(p.x),p.y);
+              optic.xy=q.x>.54 ? (q-vec2(.650,.172))/.096 : (q-vec2(.457,.152))/.073;
+            }
+          #endif
           #ifdef GR_LENS_HEIGHT
             // The factory bake splits the outer end off as a turn signal.
             // Reunite it with the rest of the light guide on all three kits.
@@ -144,9 +166,16 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           }
         #endif
         #ifdef AE86_OPTICS
+          // The fitted Mesa reflector takes over the factory fog circuit.
+          if(code == 3. && lostCovers >= 4.) lightColor.a = 0.;
           pane = code == 4. || code == 6. || code == 7. ? p : vec3(0.);
           // Keep both signals independent when the brakes or tails are on.
-          intensity = vec2(tail.a, (p.x > -.029 ? l : r) > 1.5 ? .95 : 0.);
+          intensity = vec3(tail.a, (p.x > -.029 ? l : r) > 1.5 ? .95 : 0., reversing);
+          if (code == 2. && night > .5) {
+            float clearance = smoothstep(${ae86BeamClear}, ${ae86BeamOpen}, -lift);
+            lightColor = night > 1.5 ? vec4(1.,.98,.90,.99) : vec4(warm,.83);
+            lightColor.a *= clearance;
+          }
         #endif
         if(hinged && lift!=0.) {
           vec3 d=p-hinge;
@@ -164,7 +193,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
       #endif
       #ifdef AE86_OPTICS
         varying vec3 pane;
-        varying vec2 intensity;
+        varying vec3 intensity;
       #endif
       #ifdef PROFILE_RED_MASK
         uniform sampler2D redMask;
@@ -220,6 +249,22 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           // One role per triangle. Perspective interpolation can land a few
           // ulps off the integer even on an otherwise uniform face.
           float role=floor(optic.z+.5);
+          #ifdef SKYLINE_OPTICS
+            if (role==4.) {
+              // Dim annular running lights, with a broader red area on the brake.
+              // The inner openings have their own amber turn-signal geometry.
+              float radius=length(optic.xy);
+              float blur=clamp(fwidth(radius),.025,.24);
+              float ring=1.-smoothstep(.052,.125+blur,abs(radius-.786));
+              float rim=1.-smoothstep(.92,1.+blur,radius);
+              float brake=step(.8,lit.a);
+              lit.rgb=mix(vec3(.64,.002,.006),vec3(1.,.014,.004),brake);
+              lit.a=rim*mix(.29+.49*ring,.73+.26*ring,brake);
+              gl_FragColor=lit;
+              #include <colorspace_fragment>
+              return;
+            }
+          #endif
           if(role==1.){
             // Light the projector and its ring while preserving the chrome
             // and dividers under the rest of the original clear cover.
@@ -236,6 +281,10 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
             #endif
             lit.rgb=mix(vec3(.94,.86,.70),vec3(.93,.97,1.),max(core,halo));
             lit.a=min(1.,.12+.88*core+.71*halo+.23/(1.+radius*16.));
+            #ifdef SKYLINE_OPTICS
+              // Blend the projector rim into the reflector instead of a hard disc.
+              lit.a*=1.-smoothstep(.036,.050,radius);
+            #endif
             #ifdef MEASURED_COVER
               // These imported covers often span chrome and several bulbs.
               // Confine the BRZ ring to its projector. Resolve the separator
@@ -295,15 +344,19 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         #ifdef AE86_OPTICS
           float x = abs(pane.x + .029);
           bool rear = pane.z < -1.88;
-          if (rear && x < .336) discard;
           bool front = pane.z > 1.77;
           if (rear || front) {
-            bool amber = front || x >= .64;
-            float power = amber ? intensity.y : intensity.x;
+            bool reverseCell = ae86Reverse(pane);
+            bool amber = front || (x >= .64 && x <= .725);
+            // Leave the reflector and the walls between the cups dark.
+            bool red = (x >= .337 && x <= .425) || (x >= .521 && x <= .626) ||
+              (x >= .435 && x <= .510 && pane.y >= .697);
+            if (rear && !amber && !red && !reverseCell) discard;
+            float power = reverseCell ? .94 * intensity.z : amber ? intensity.y : intensity.x;
             if (power < .01) discard;
             float glow = filament(pane);
             float pattern = ribbing(pane);
-            vec3 pigment = amber ? vec3(1.,.215,.002) : vec3(1.,.004,.002);
+            vec3 pigment = reverseCell ? vec3(.88,.93,1.) : amber ? vec3(1.,.215,.002) : vec3(1.,.004,.002);
             lit.rgb = pigment * (.7 + pattern + glow) + vec3(.52,.38,.12) * glow * glow;
             lit.a = min(1., power * (.79 + .18 * glow + pattern));
           }
@@ -325,6 +378,9 @@ export function prepareRoadLampSurface(profile: RoadLensProfile | BufferGeometry
   const lift = new InstancedBufferAttribute(new Float32Array(capacity), 1);
   const covers = profile === lensProfiles.ae86 || profile === lensProfiles.brz || profile === lensProfiles.camaro || profile === lensProfiles.supra
     ? new InstancedBufferAttribute(new Uint8Array(capacity), 1) : undefined;
+  // One instanced draw can contain several AE86s in different gears.
+  const reverse = profile === lensProfiles.ae86 ? new InstancedBufferAttribute(new Uint8Array(capacity), 1) : undefined;
+  if (reverse) geometry.setAttribute("reversing", reverse);
   if (covers) geometry.setAttribute("lostCovers", covers);
   geometry.setAttribute("lampState", state);
   geometry.setAttribute("lift", lift);
@@ -339,7 +395,20 @@ export function prepareRoadLampSurface(profile: RoadLensProfile | BufferGeometry
   if (trunkPivot && (profile === lensProfiles.brz || profile === lensProfiles.camaro)) {
     material.uniforms.hinge.value.copy(trunkPivot);
   }
-  return { geometry, state, lift, covers, material, upload() {
+  function write(slot: number, night: number, stop: number, left: number, right: number,
+      angle: number, lost: number, reversing: boolean) {
+    const gear = Number(reversing);
+    if (state.getX(slot) === night && state.getY(slot) === stop && state.getZ(slot) === left &&
+        state.getW(slot) === right && lift.getX(slot) === Math.fround(angle) &&
+        (!covers || covers.getX(slot) === lost) && (!reverse || reverse.getX(slot) === gear)) return false;
+    state.setXYZW(slot, night, stop, left, right);
+    lift.setX(slot, angle);
+    covers?.setX(slot, lost);
+    reverse?.setX(slot, gear);
+    return true;
+  }
+  return { geometry, state, lift, covers, reverse, material, write, upload() {
+    if (reverse) reverse.needsUpdate = true;
     if (covers) covers.needsUpdate = true;
     state.needsUpdate = lift.needsUpdate = true;
   }, dispose() {

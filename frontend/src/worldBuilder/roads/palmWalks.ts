@@ -3,7 +3,7 @@ import { joinPalmWalks, streetLinks } from "./sideStreetFit.ts";
 // Raised approaches descend onto flush curved landings at side streets.
 // Asphalt and pedestrian support share each sampled edge in both engines.
 import { streetStandards } from "./streetSection.ts";
-import { fitLotExit, palmExits, reserveExit } from "./lotExit.ts";
+import { fitLotExit, northExits, northLanding, palmExits, reserveExit } from "./lotExit.ts";
 import { curbReturn } from "./curbReturn.ts";
 import { samplePalm } from "../../world/palmAvenue.ts";
 type Table=number[][];
@@ -15,7 +15,7 @@ const round=(v:number)=>Math.round(v*10000)/10000;
 export function buildPalmWalks(west:West,crossing:{stations:Table},loop:{rows:Table},
     streets?:{roads:Parameters<typeof joinPalmWalks>[3];links:Parameters<typeof streetLinks>[1]}) {
   const rows:Table[]=[];
-  const lots:ReturnType<typeof fitLotExit>["lot"][]=[];
+  const lots:(ReturnType<typeof fitLotExit>["lot"] & {crossing:number|null})[]=[];
   const corners:(ReturnType<typeof curbReturn> & {seam:number[]|null})[]=[];
   function turn(line:Table,x:number,dir:number,north:boolean) {
     const i=line.findIndex(p=>p[0]===x);
@@ -55,9 +55,12 @@ export function buildPalmWalks(west:West,crossing:{stations:Table},loop:{rows:Ta
         return lo<b && hi>a;
       }))throw Error("Overlapping lot exits");
       if(a<=start+apron || b>=end-apron)throw Error("Drive crosses a pedestrian landing");
-      const fit=fitLotExit(run,exit,rise);
+      const landing=northExits.some(e=>e===exit)?northLanding(west.sections,exit):undefined;
+      const fit=fitLotExit(run,exit,rise,landing);
       run=fit.walk;
-      lots.push(fit.lot);
+      // Only a connected street gets a paved crossing on this walk run.
+      // Keep parcel drives, the opposing walk and the raised sides firm.
+      lots.push({...fit.lot,crossing:landing?rows.length:null});
     }
     rows.push(run);
   }

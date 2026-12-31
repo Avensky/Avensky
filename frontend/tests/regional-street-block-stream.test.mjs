@@ -6,7 +6,7 @@ test("Walks, islands and paths load on the same admitted block and unload outsid
   const vite=await createServer({configFile:false,appType:"custom",logLevel:"error",
     server:{middlewareMode:true,hmr:false,watch:null,ws:false},optimizeDeps:{noDiscovery:true,include:[]}});
   t.after(()=>vite.close());
-  const {bindPalmInstallation,palmStationInstallations}=await vite.ssrLoadModule("/src/world/regionalSurface.ts");
+  const {bindPalmInstallation,palmStationInstallations,palmExit4Installations}=await vite.ssrLoadModule("/src/world/regionalSurface.ts");
   const {streamRoadSectors}=await vite.ssrLoadModule("/src/world/roadViewSurface.ts");
   const manifest={version:1,sector_m:160,sectors:{},map_id:"binational_practice",
     map_revision:"60cf963c1bfc50b45c19c9d8dadf60392f7368ac81520fa9ee47d3c4ea159f87",
@@ -27,6 +27,9 @@ test("Walks, islands and paths load on the same admitted block and unload outsid
   assert.ok(shown.get("palm-station").length);
   assert.ok(stream.ready(7411,14661) && stream.ready(7417,14592));
   assert.ok(!stream.ready(7411,14592),"rail bed is not road or platform");
+  stream.update(6392,14640);
+  assert.ok(stream.ready(6392,14641) && stream.ready(6392,14635) && stream.ready(6392,14627));
+  assert.ok(!stream.ready(6400,14635),"outside the north Thermal return");
   stream.update(5560,14666);
   assert.deepEqual(shown.get("palm-station"),[]);
   assert.ok(!stream.ready(7411,14661));
@@ -47,6 +50,7 @@ test("Walks, islands and paths load on the same admitted block and unload outsid
   const entry=pages();
   assert.ok(entry.length>0 && entry.length<32);
   assert.ok(stream.ready(7358,15474));
+  assert.ok(!stream.ready(7380,15458),"older installations end west of Exit 4");
   assert.ok(!stream.ready(4546,15462));
   const disposed=new Map();
   for(const [,layers] of entry)for(const {geometry} of layers) {
@@ -69,4 +73,26 @@ test("Walks, islands and paths load on the same admitted block and unload outsid
   assert.equal(pages().length,0);
   assert.deepEqual(shown.get("palm-medians"),[]);
   assert.deepEqual(shown.get("palm-walks"),[]);
+
+  const exit={...native,palm_exit4:1};
+  const latest=bindPalmInstallation(prior,{native:exit});
+  assert.ok(palmExit4Installations.has(latest));
+  for(const receipt of [native,{...exit,palm_west:0},{...exit,palm_streets:0},{...exit,halted:true}])
+    assert.ok(!palmExit4Installations.has(bindPalmInstallation(latest,{native:receipt})));
+  const life=new AbortController();
+  t.after(()=>life.abort());
+  const live=streamRoadSectors(latest,life.signal,(k,l)=>shown.set(k,l));
+  const exits=()=>[...shown].filter(([k,l])=>k.startsWith("palm-exit4:") && l.length);
+  live.update(7380,15458);
+  assert.ok(live.ready(7380,15458) && live.ready(7358,15474));
+  assert.ok(live.ready(7715,15475) && live.ready(7553,15475),"Outer Road and the bridge stream with the return");
+  assert.ok(!live.ready(7788,15475),"the avenue ends beyond Outer Road");
+  assert.ok(exits().length);
+  live.update(4546,15462);
+  assert.ok(!live.ready(7380,15458) && !live.ready(7715,15475));
+  assert.equal(exits().length,0);
+  live.update(7380,15458);
+  assert.ok(exits().length);
+  life.abort();
+  assert.equal(exits().length,0);
 });

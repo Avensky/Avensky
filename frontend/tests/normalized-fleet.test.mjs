@@ -65,7 +65,7 @@ test('an older release without the AE86 parts keeps all 37 normalized sources an
   }
   assert.deepEqual((await review(t,pending)).installedPreviews(),[]);
 });
-test('the current release offers exactly the other 34 normalized sources and retains all 37 source IDs',async t=>{
+test('the current release offers 34 original normalized sources plus the Miata Base',async t=>{
   const {id,assets:paths}=stagingRelease();
   const vite=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false,ws:false},
     optimizeDeps:{noDiscovery:true,include:[]},define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id,paths})}});
@@ -77,8 +77,8 @@ test('the current release offers exactly the other 34 normalized sources and ret
   assert.ok(paths['/textures/vehicles/normalized-portraits.webp']?.size);
   const retired=['review-trueno-ae86-1985','review-trueno-ae86-project-d','review-trueno-ae86-pandem-v1'];
   const active=availableFleet().filter(row=>roadMetadata.has(row.id)).map(row=>row.id);
-  assert.equal(active.length,34);
-  assert.deepEqual(active.sort(),catalog.map(row=>row.id).filter(id=>!retired.includes(id)).sort());
+  assert.equal(active.length,35);
+  assert.deepEqual(active.sort(),[...catalog.map(row=>row.id).filter(id=>!retired.includes(id)), 'review-miata-mx5-base'].sort());
   for(const [index,row] of catalog.entries()){
     assert.equal(roadMetadata.get(row.id).index,index);
     assert.equal(roadMetadata.get(row.id).sha256,row.sha256);
@@ -140,7 +140,7 @@ test('only measured workshop pickups join the released garage fleet and stay out
   const fitted = availableGarageFleet();
   const ids = new Set(fitted.map(row=>row.id));
   assert.equal(availableFleet().length, 0);
-  assert.equal(fitted.length,3);
+  assert.equal(fitted.length,9);
   assert.deepEqual(previews.map(row=>row.id),['review-w09-wrecker','review-w09-trx-recovery']);
   for (const row of previews) {
     assert.equal(stagingTestVehicle(row.id),undefined);
@@ -154,13 +154,16 @@ test('only measured workshop pickups join the released garage fleet and stay out
     assert.ok(row.mass>0 && row.frontAxle>row.rearAxle);
   }
   const entries = [...vehicleDirectory([],fitted,ids),...previews];
-  assert.equal(new Set(entries.map(row=>row.id)).size,5);
+  assert.equal(new Set(entries.map(row=>row.id)).size,11);
   const filter={mode:'Class',group:'Work pickups',query:'work truck',access:'trial',anchor:0};
   const utility=workshopResults(entries,'trucks',filter);
-  assert.equal(utility.results.length,1);
-  assert.equal(utility.groups.find(row=>row.value===filter.group).count,1);
-  for(const id of ids)
-    assert.deepEqual(workshopResults(entries,'trucks',filter,id).results.map(row=>row.id),[id]);
+  const ford = "review-cars3-ford-f-150-raptor";
+  assert.equal(utility.results.length,7);
+  assert.equal(utility.groups.find(row=>row.value===filter.group).count,7);
+  for(const id of ids) {
+    const group = workshopResults(entries,'trucks',filter,id).results.map(row=>row.id);
+    assert.ok(group.includes(id) && group.includes(ford));
+  }
   assert.equal(workshopResults(entries,'cars',filter).results.length,0);
   delete paths[previews[0].craft.url];
   delete paths[fitted[0].url];
@@ -174,9 +177,12 @@ test("work pickup paint follows the measured shell through restoration and leave
   const { workshopTrucks } = await import("../src/vehicles/stagingTestVehicles.ts");
   for (const { id } of workshopTrucks) {
     const root = new Group();
-    const material = new MeshStandardMaterial({name:
+    const material = new MeshStandardMaterial({name: id === "review-cars3-2021-ram-1500-trx" ? "TRX_Paint" :
+      id === "review-silverado-centennial" ? "CEN_Paint" :
+      ["review-colorado-z71","review-f150-raptor-crew","review-cars3-ford-f-150-raptor","review-f450-platinum"].includes(id) ? "Street_Paint" :
       (id === "review-strand-rescue-08" ? "Strand yellow" : "Deep Ocean Blue") + " | Metallic flake + clearcoat"});
     const shell = Array.from({length:15},()=>new Mesh(undefined, material));
+    if (id === "review-silverado-centennial") shell.forEach(mesh => { mesh.name = "CEN_Body"; });
     const factory = ["Glass_Window_LightTinted", "Lifeguard paint", "Safety stripe", "Tire_Truck",
       "Light_White_E50.0_", material.name + " trim"].map(name=>new MeshStandardMaterial({name}));
     const trim = factory.map(m=>new Mesh(undefined,m));
@@ -192,5 +198,63 @@ test("work pickup paint follows the measured shell through restoration and leave
     restore();
     assert.equal(disposed,1);
     assert.ok(shell.every(mesh=>mesh.material===material));
+  }
+});
+
+// Both exact release pins are required. The normal regional allowlist owns admission.
+test('Miata Base requires both release pins and keeps the Modified trial identity',async t=>{
+  const pins=JSON.parse(await readFile(new URL('../scripts/staging-miata-base.json',import.meta.url),'utf8'));
+  const {assets}=stagingRelease();
+  for(const {url,sha256,size} of pins) assert.deepEqual(assets[url],{sha256,size});
+  const base=pins.find(row=>row.id==='review-miata-mx5-base');
+  const modified=catalog.find(row=>row.id==='review-miata-mx5-mx5');
+  for (const rows of [[base],[pins[1]],pins]) {
+    const paths=collectApprovedPrivateAssets([[modified],rows]);
+    const vite=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false,ws:false},
+      optimizeDeps:{noDiscovery:true,include:[]},define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id:'base',paths})}});
+    t.after(()=>vite.close());
+    const {availableGarageFleet}=await vite.ssrLoadModule('/src/game/social/stagingFleet.ts');
+    const {installedPreviews}=await vite.ssrLoadModule('/src/game/heroes/normalizedFleet.ts');
+    const {drivingModelUrl}=await vite.ssrLoadModule('/src/vehicles/drivingModelUrl.ts');
+    const {roadMetadata}=await vite.ssrLoadModule('/src/vehicles/stagingTestVehicles.ts');
+    const {fleetFamilyId,buildLabel}=await vite.ssrLoadModule('/src/vehicles/fleetFamilies.ts');
+    const fleet=availableGarageFleet();
+    assert.ok(fleet.some(row=>row.id===modified.id));
+    assert.equal(fleet.some(row=>row.id===base.id),rows.length===2);
+    assert.ok(!installedPreviews().some(row=>row.id===base.id));
+    assert.equal(roadMetadata.get(base.id).sha256,base.sha256);
+    assert.equal(fleetFamilyId(base.id),fleetFamilyId(modified.id));
+    assert.equal(buildLabel(base.id),'Base');
+    assert.equal(buildLabel(modified.id),'Modified');
+    if(rows.length===2){
+      assert.equal(fleet.find(row=>row.id===base.id).mass,1060);
+      assert.equal(drivingModelUrl(base),pins[1].url);
+      assert.equal(drivingModelUrl({...base,url:modified.url}),modified.url);
+      const prior=roadMetadata.get(base.id);
+      roadMetadata.set(base.id,{...prior,sha256:'0'.repeat(64)});
+      try{assert.equal(drivingModelUrl(base),base.url);}finally{roadMetadata.set(base.id,prior);}
+    }else assert.equal(drivingModelUrl(base),base.url);
+  }
+});
+
+test("the stock TRX and crew Raptor only use their own verified lighter driving models",async t=>{
+  const {default:distance} = await import('../scripts/staging-pickup-distance.json',{with:{type:'json'}});
+  assert.deepEqual(distance.map(row=>row.id).sort(),["review-cars3-2021-ram-1500-trx","review-f150-raptor-crew"]);
+  for (const far of distance) {
+    const stock = trucks.find(t=>t.id===far.id);
+    const recovery = trucks.find(t=>t.id==="review-w09-trx-recovery");
+    assert.ok(far.size < stock.size);
+    const {assets} = stagingRelease();
+    assert.deepEqual(assets[far.url],{sha256:far.sha256,size:far.size});
+    for (const pair of [[stock],[far],[stock,far]]) {
+      const paths=collectApprovedPrivateAssets([[...pair,recovery]]);
+      const vite=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false,ws:false},
+        optimizeDeps:{noDiscovery:true,include:[]},define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id:'road',paths})}});
+      t.after(()=>vite.close());
+      const {drivingModelUrl}=await vite.ssrLoadModule("/src/vehicles/drivingModelUrl.ts");
+      assert.equal(drivingModelUrl(stock),pair.length===2?far.url:stock.url);
+      assert.equal(drivingModelUrl(recovery),recovery.url);
+      assert.equal(drivingModelUrl({...stock,url:recovery.url}),recovery.url);
+    }
   }
 });

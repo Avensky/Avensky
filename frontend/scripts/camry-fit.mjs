@@ -34,17 +34,24 @@ export function inspectCs(id,scene) {
   const expected = {
     Mesh069_2:8956, Mesh069_8:120, Mesh069_9:552, Mesh069_11:264, Mesh085_8:120, Mesh085_7:9215, Mesh003_6:5644,
     polySurface27:2812, polySurface59:2798, Mesh085_9:270,
-    TOYOTO_CAMRY_EX_CARPAINT_BODY_MESH:0, Mesh085_1:0, Mesh085_2:0, Mesh085_3:0, Mesh085_4:0, Mesh069_3:0,
+    fenderPaint:0, Mesh085_1:0, Mesh085_2:0, Mesh085_3:0, Mesh085_4:0, Mesh069_3:0,
   };
   const saved = Object.keys(expected).map(name => {
-    const mesh = scene.getObjectByName(name);
-    if (!mesh?.geometry?.index) throw Error("Missing Camry trim " + name);
-    return {mesh, before:mesh.geometry, original:mesh.material, visible:mesh.visible};
+    let mesh;
+    if (name === "fenderPaint") {
+      // The named body node is a group. Resolve its paint primitive, not
+      // the sibling with the default material or the parent transform.
+      scene.traverse(node=>{
+        if (node.material?.name==="EX_CarPaint" && node.geometry.attributes.position.count===44445) mesh=node;
+      });
+    } else mesh=scene.getObjectByName(name);
+    if (!mesh?.geometry?.index) { console.log("Camry missing part",name); throw Error("Missing Camry trim " + name); }
+    return {mesh, name, before:mesh.geometry, original:mesh.material, visible:mesh.visible};
   });
   const undo = cleanTouringIdentity("review-camry-xv70-hybrid",scene);
   const dropped = {};
   try {
-    for (const {mesh,before} of saved) {
+    for (const {mesh,name,before} of saved) {
       if (before.attributes.position.count === 9196 || before.attributes.position.count === 44445) {
         if (!mesh.material.userData.camryPlainPaint) throw Error("Camry baked emblem " + mesh.name);
         if (mesh.name === "Mesh085_4") {
@@ -54,19 +61,20 @@ export function inspectCs(id,scene) {
           if (leveled<100 || leveled>350) throw Error("Camry lid crown " + leveled);
         }
       }
+      if (name==="Mesh069_11" && !mesh.getObjectByName("XV70 grille blades")) { console.log("Camry grille failed"); throw Error("Grille center"); }
       const now = mesh.visible ? mesh.geometry.index.count : 0;
-      dropped[mesh.name] = (before.index.count - now)/3;
-      if ((mesh.name === "Mesh003_6" || mesh.name === "Mesh085_7") && dropped[mesh.name] !== expected[mesh.name])
+      dropped[name] = (before.index.count - now)/3;
+      if ((mesh.name === "Mesh003_6" || mesh.name === "Mesh085_7") && dropped[name] !== expected[name])
         console.log("Camry component fit",id,mesh.name,JSON.stringify(componentCounts(before)));
     }
     console.log("Camry removed faces",id,JSON.stringify(dropped));
   } finally {
     undo?.();
   }
-  for (const {mesh,before,visible,original} of saved) {
+  for (const {mesh,name,before,visible,original} of saved) {
     if (mesh.geometry !== before || mesh.material !== original || mesh.visible !== visible) throw Error("Camry cleanup drift " + mesh.name);
-    const n = dropped[mesh.name];
-    if (n !== expected[mesh.name])
+    const n = dropped[name];
+    if (n !== expected[name])
       throw Error("Camry trim fit " + mesh.name);
   }
 }

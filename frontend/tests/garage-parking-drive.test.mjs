@@ -101,7 +101,9 @@ test("steering follows the direction of travel and movement is stable across fra
   assert.equal(bodySpan(coupe,0).z,coupe.length/2);
 });
 
-test("holding the exit sends one deployment, and canceled and failed admissions release the driver", { timeout: 10000 }, async () => {
+// Keep cold Vite initialization outside the timed admission assertions. On a
+// loaded worker it can consume the entire 10-second behavior budget.
+test("holding the exit sends one deployment, and canceled and failed admissions release the driver", { timeout: 60000 }, async t => {
   const fixture = "virtual:garage-admission-fixture";
   const fixtureModule = "\0" + fixture;
   const server = await createServer({
@@ -135,76 +137,78 @@ test("holding the exit sends one deployment, and canceled and failed admissions 
       await server.ssrLoadModule("/src/game/preview/garageParkingStore.ts");
     const net = await server.ssrLoadModule(fixture);
     const { resolveGarageVehicle } = await server.ssrLoadModule("/src/game/preview/garageProjection.ts");
-    const craft = {id: "review-tacoma-baja", label: "Baja No. 27"};
-    const selection = {id: craft.id, craft, main: "brz", owner: "garage"};
-    const truck = resolveGarageVehicle("brz", selection, null, false);
-    assert.equal(truck.model, undefined, "no borrowed BRZ camera or renderer");
-    assert.equal(truck.key, craft.id);
-    assert.equal(truck.heroId, craft.id);
-    assert.equal(resolveGarageVehicle("brz", selection, "sierra", false).key, "sierra");
-    assert.equal(resolveGarageVehicle("sierra", selection, null, true).heroId, "brz");
-    assert.equal(resolveGarageVehicle("sierra", null, null, false).heroId, "sierra");
-    store.getState().start();
-    const assetAttempt = store.getState().vehicleLoadAttempt;
-    setParkingInput("touch", 1, -1);
-    store.getState().failVehicleLoad("The detailed car could not load.");
-    assert.deepEqual(readParkingInput(), { throttle: 0, steer: 0, brake: 0 });
-    assert.equal(store.getState().vehicleLoadFailed, true);
-    store.getState().retryDeparture("brz");
-    assert.equal(store.getState().vehicleLoadAttempt, assetAttempt + 1);
-    assert.equal(store.getState().error, "");
-    assert.equal(net.count, 0, "retrying a failed parked model cannot spawn a car still inside the garage");
-    const receive = net.nextAttempt();
-    setParkingInput("touch", 1, -1);
-    assert.deepEqual(readParkingInput(), { throttle: 1, steer: -1, brake: 0 });
-    const pending = store.getState().depart("brz");
-    await store.getState().depart("brz");
-    const first = await receive;
-    assert.equal(net.count, 1);
-    assert.equal(first.hero, "brz");
-    assert.deepEqual(readParkingInput(), { throttle: 0, steer: 0, brake: 0 });
-    assert.ok(first.valid());
-    store.getState().park();
-    assert.ok(first.valid(), "Park does not abandon an already submitted deployment");
-    store.getState().leave();
-    store.getState().start();
-    assert.equal(first.valid(), false);
-    first.reject(Error("Stale response"));
-    await pending;
-    assert.equal(store.getState().error, "");
-
-    await store.getState().depart("skyline");
-    assert.equal(net.count, 1, "a retry cannot spawn a different vehicle from the boarded car");
-    assert.match(store.getState().error, /vehicle changed/);
-    const receiveRetry = net.nextAttempt();
-    const retry = store.getState().depart("brz");
-    const second = await receiveRetry;
-    second.reject(Error("The Harbor is full"));
-    await retry;
-    assert.ok(store.getState().driving);
-    assert.equal(store.getState().joining, false);
-    assert.equal(store.getState().error, "The Harbor is full");
-    store.getState().clearError();
-    assert.equal(store.getState().error, "");
-
     const { useHeroLoadouts } = await server.ssrLoadModule("/src/vehicles/cosmetics/heroLoadouts.ts");
-    const disconnected = net.nextAttempt();
-    const lost = store.getState().depart("brz");
-    (await disconnected).resolve(false);
-    await lost;
-    assert.equal(store.getState().joining, false);
-    assert.match(store.getState().error, /connection changed/);
+    await t.test("timed admission behavior after fixture setup", { timeout: 10000 }, async () => {
+      const craft = {id: "review-tacoma-baja", label: "Baja No. 27"};
+      const selection = {id: craft.id, craft, main: "brz", owner: "garage"};
+      const truck = resolveGarageVehicle("brz", selection, null, false);
+      assert.equal(truck.model, undefined, "no borrowed BRZ camera or renderer");
+      assert.equal(truck.key, craft.id);
+      assert.equal(truck.heroId, craft.id);
+      assert.equal(resolveGarageVehicle("brz", selection, "sierra", false).key, "sierra");
+      assert.equal(resolveGarageVehicle("sierra", selection, null, true).heroId, "brz");
+      assert.equal(resolveGarageVehicle("sierra", null, null, false).heroId, "sierra");
+      store.getState().start();
+      const assetAttempt = store.getState().vehicleLoadAttempt;
+      setParkingInput("touch", 1, -1);
+      store.getState().failVehicleLoad("The detailed car could not load.");
+      assert.deepEqual(readParkingInput(), { throttle: 0, steer: 0, brake: 0 });
+      assert.equal(store.getState().vehicleLoadFailed, true);
+      store.getState().retryDeparture("brz");
+      assert.equal(store.getState().vehicleLoadAttempt, assetAttempt + 1);
+      assert.equal(store.getState().error, "");
+      assert.equal(net.count, 0, "retrying a failed parked model cannot spawn a car still inside the garage");
+      const receive = net.nextAttempt();
+      setParkingInput("touch", 1, -1);
+      assert.deepEqual(readParkingInput(), { throttle: 1, steer: -1, brake: 0 });
+      const pending = store.getState().depart("brz");
+      await store.getState().depart("brz");
+      const first = await receive;
+      assert.equal(net.count, 1);
+      assert.equal(first.hero, "brz");
+      assert.deepEqual(readParkingInput(), { throttle: 0, steer: 0, brake: 0 });
+      assert.ok(first.valid());
+      store.getState().park();
+      assert.ok(first.valid(), "Park does not abandon an already submitted deployment");
+      store.getState().leave();
+      store.getState().start();
+      assert.equal(first.valid(), false);
+      first.reject(Error("Stale response"));
+      await pending;
+      assert.equal(store.getState().error, "");
 
-    const stale = net.nextAttempt();
-    const joining = store.getState().depart("brz");
-    const ticket = await stale;
-    useHeroLoadouts.setState({ defaultHero: "sierra" });
-    assert.equal(ticket.valid(), false);
-    ticket.resolve();
-    await joining;
-    assert.equal(store.getState().joining, false);
-    assert.equal(store.getState().driving, false, "a changed driver cannot inherit the previous attempt");
-    assert.equal(store.getState().error, "");
+      await store.getState().depart("skyline");
+      assert.equal(net.count, 1, "a retry cannot spawn a different vehicle from the boarded car");
+      assert.match(store.getState().error, /vehicle changed/);
+      const receiveRetry = net.nextAttempt();
+      const retry = store.getState().depart("brz");
+      const second = await receiveRetry;
+      second.reject(Error("The Harbor is full"));
+      await retry;
+      assert.ok(store.getState().driving);
+      assert.equal(store.getState().joining, false);
+      assert.equal(store.getState().error, "The Harbor is full");
+      store.getState().clearError();
+      assert.equal(store.getState().error, "");
+
+      const disconnected = net.nextAttempt();
+      const lost = store.getState().depart("brz");
+      (await disconnected).resolve(false);
+      await lost;
+      assert.equal(store.getState().joining, false);
+      assert.match(store.getState().error, /connection changed/);
+
+      const stale = net.nextAttempt();
+      const joining = store.getState().depart("brz");
+      const ticket = await stale;
+      useHeroLoadouts.setState({ defaultHero: "sierra" });
+      assert.equal(ticket.valid(), false);
+      ticket.resolve();
+      await joining;
+      assert.equal(store.getState().joining, false);
+      assert.equal(store.getState().driving, false, "a changed driver cannot inherit the previous attempt");
+      assert.equal(store.getState().error, "");
+    });
   } finally {
     await server.close();
   }

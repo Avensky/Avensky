@@ -176,6 +176,9 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         ],
       },
     },
+    // The pavement worker owns another copy of the exact terrain and
+    // collision inputs. Apply the same lossless packing as the main thread.
+    worker: { plugins: () => staging ? [exactRegionalCatalogs()] : [] },
     resolve: { dedupe: ["react", "react-dom", "three"] },
     plugins: [
       exactRegionalCatalogs(),

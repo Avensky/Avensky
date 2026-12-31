@@ -1,6 +1,7 @@
 import pins from "../../scripts/staging-baja-detail.json" with { type: "json" };
 import { assetAvailable, stagingAssetsEnabled } from "../assets/runtimeAssets.ts";
-import { roadMetadata, type StagingTestVehicle } from "./stagingTestVehicles.ts";
+import { roadMetadata, stagingTestVehicle, type StagingTestVehicle } from "./stagingTestVehicles.ts";
+import { isTacomaConversion, tacomaTrophy } from "./fleetFamilies.ts";
 import type { Object3D } from "three";
 
 export const trophyFit = {
@@ -8,6 +9,14 @@ export const trophyFit = {
   center: [.00103, 1.22210, .08197],
   wheelRadius: .47, frontTrack: 1.98, frontAxle: 1.79235709, rearAxle: -1.47652316,
 };
+
+// Use the same installed rig in the picker, the physical bay and at the shutter.
+// The normalized Baja fallback can be browsed but has no trophy suspension.
+export function installedConversion(id: string) {
+  if (!isTacomaConversion(id) || !stagingAssetsEnabled) return;
+  const craft = stagingTestVehicle(id);
+  if (craft && assetAvailable(craft.url) && (id !== tacomaTrophy || bajaDetail(craft))) return craft;
+}
 
 // The garage and driver can fall back independently. Use the scene that
 // actually arrived for framing and rigging, including when offline.

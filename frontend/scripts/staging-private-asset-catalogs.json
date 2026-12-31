@@ -7,6 +7,7 @@
   "packages/wardrobe-catalog/swimwear-exports.json",
   "frontend/scripts/staging-garage-departure-audio.json",
   "frontend/scripts/staging-silverado-emergency-audio.json",
+  "frontend/scripts/staging-ems-ambulance.json",
   "frontend/scripts/staging-boxer-audio.json",
   "frontend/scripts/staging-uri-character.json",
   "frontend/scripts/staging-rook-character.json",
@@ -29,6 +30,7 @@
   "frontend/scripts/staging-loft-interior-13.json",
   "frontend/scripts/staging-road-portraits.json",
   "frontend/scripts/pending-fleet.json",
+  "frontend/scripts/staging-miata-base.json",
   "frontend/scripts/staging-ninja-drive.json",
   "frontend/scripts/staging-fleet-driving.json",
   "frontend/scripts/staging-fleet-detail.json",
@@ -37,6 +39,8 @@
   "frontend/scripts/staging-fleet-transfer.json",
   "frontend/scripts/staging-baja-detail.json",
   "frontend/scripts/staging-truck-previews.json",
+  "frontend/scripts/staging-crew-equipment.json",
+  "frontend/scripts/staging-pickup-distance.json",
   "frontend/scripts/staging-ib-coronado-race-room.json",
   "frontend/scripts/staging-ib-coronado-garage-room.json",
   "frontend/scripts/staging-point-loma-room.json",
@@ -51,5 +55,6 @@
   "frontend/scripts/staging-migrated-environment.json",
   "frontend/scripts/staging-migrated-city-chunks.json",
   "frontend/scripts/staging-coast-86.json",
-  "frontend/scripts/staging-ae86-parts.json"
+  "frontend/scripts/staging-ae86-parts.json",
+  "frontend/scripts/staging-electra-glide.json"
 ]

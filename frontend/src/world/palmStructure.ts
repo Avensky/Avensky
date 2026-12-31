@@ -1,4 +1,6 @@
 import { palmWalkWidth } from "../worldBuilder/roads/palmWalks.ts";
+import { dividerApproach } from "./freewayDivider.ts";
+import { guardEnd } from "../worldBuilder/roads/dividerLead.ts";
 import seats from "../../../avenlab-server/src/world/palmSeats.json" with { type: "json" };
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import plan from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
@@ -137,7 +139,8 @@ export function palmBridge(north: number, south: number): Layer[] {
   for (const face of seats.panels) slopePaving(brush,face);
   const bearing=palmY(7073)-2.15;
   brush.block(concrete,7073,bearing,mid,1.85,.88,span-1.35);
-  for(const z of [north+3.5,mid,outer-3.5]) brush.pier(7073,z,1.35,bearing,.76,true);
+  // Match the native column centers. The added sidewalk is asymmetric.
+  for(const z of [north+3.5,center+1.9,outer-3.5]) brush.pier(7073,z,1.35,bearing,.76,true);
   return brush.layers();
 }
 
@@ -173,7 +176,7 @@ function slopePaving(brush:ReturnType<typeof structure>, rows:number[][]) {
 
 // One streaming owner for all three sections. Road, curb, underside and
 // railing follow the same rows without rebuilding on unrelated tile loads.
-export function northBridge() {
+export function northBridge(exit4=false) {
   const brush=structure();
   const {upper,piers,span}=northPlan;
   const outline=[...plan.flyover.map(([x,y,z,w])=>[x,y,z,0,w]), ...span.slice(1)];
@@ -227,6 +230,7 @@ export function northBridge() {
   // median barrier screens the column bases without narrowing a lane.
   for(let i=1;i<plan.north.length;i++) {
     const a=plan.north[i-1], b=plan.north[i];
+    if(exit4 && a[0]>=guardEnd) break;
     const wall=([z,x,y]:number[],u:number,h:number):P=>[x-8.95-u,y+h,z];
     const profile=[[0,-.36],[0,.19],[.19,.46],[.25,.92],[.53,.92],[.7,-.36]];
     for(let j=1;j<profile.length;j++) {
@@ -234,5 +238,6 @@ export function northBridge() {
       brush.quad(concrete,wall(a,u,y),wall(b,u,y),wall(b,v,k),wall(a,v,k));
     }
   }
+  if(exit4) dividerApproach(brush,plan.north);
   return brush.layers();
 }

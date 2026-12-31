@@ -4,6 +4,9 @@ on:
     paths:
       - 'frontend/src/vehicles/cosmetics/licensePlate.ts'
       - 'frontend/tests/player-plates.test.mjs'
+      - 'frontend/tests/ambulance-portrait.test.mjs'
+      - 'frontend/src/game/preview/patrolPortrait.ts'
+      - 'frontend/src/game/preview/GarageFleetPreview.tsx'
       - 'scripts/assets/*player-plate-surfaces.py'
       - '.github/workflows/ambulance-plate-check.yml'
 permissions:
@@ -23,4 +26,4 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --prefix frontend --no-audit --no-fund
       - run: python3 scripts/assets/test-prepare-player-plate-surfaces.py
-      - run: node --test frontend/tests/player-plates.test.mjs
+      - run: node --test frontend/tests/player-plates.test.mjs frontend/tests/ambulance-portrait.test.mjs

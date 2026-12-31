@@ -3,16 +3,17 @@ import { decodeSector } from "./regionalSurface.ts";
 import { crossingY } from "./palmCrossing.ts";
 import { clearPalmFaces, palmEarth } from "./palmSurface.ts";
 import { palmWestEarth, walkEarth } from "./palmWestSurface.ts";
+import { exit4Earth, nearExit4 } from "./palmExit4Surface.ts";
 import { stationEarth } from "./palmStationSurface.ts";
 import { palmX } from "./palmFreeDrive.ts";
 import { finishPavement } from "./regionalPavement.ts";
 
-export type SurfaceJob = { id: number; surface: ArrayBuffer; paint?: ArrayBuffer; coastal?: boolean; exit5a?: boolean; crossing?: boolean; west?: boolean; rainbow?: boolean; station?: boolean };
+export type SurfaceJob = { id: number; surface: ArrayBuffer; paint?: ArrayBuffer; coastal?: boolean; exit5a?: boolean; crossing?: boolean; west?: boolean; rainbow?: boolean; station?: boolean; exit4?: boolean };
 export type PreparedRoad = { layer: number; geometry: BufferGeometry };
 
 // The input is a worker's copy or a private copy used by the fallback.
 // The decoded ground attribute aliases its bytes. Never edit the raw cache.
-export function prepareRoad({ surface, paint, coastal, exit5a, crossing, west, rainbow, station }: SurfaceJob): PreparedRoad[] {
+export function prepareRoad({ surface, paint, coastal, exit5a, crossing, west, rainbow, station, exit4 }: SurfaceJob): PreparedRoad[] {
   const layers = decodeSector(surface);
   if (paint) {
     try {
@@ -26,8 +27,9 @@ export function prepareRoad({ surface, paint, coastal, exit5a, crossing, west, r
   let affected = false;
   if (coastal && exit5a) for (const { geometry, layer } of layers) {
     const sphere = geometry.boundingSphere!;
-    if (sphere.center.x + sphere.radius < (west && crossing ? 4180 : 6450) || sphere.center.x - sphere.radius > (station && crossing ? 7610 : west && crossing ? 7371 : 7240) ||
-        sphere.center.z + sphere.radius < (crossing ? 13200 : 14080) || sphere.center.z - sphere.radius > (west ? 15530 : 15120)) continue;
+    const ramp=exit4 && west && crossing && layer===1 && nearExit4(sphere.center.x,sphere.center.z,sphere.radius);
+    if (!ramp && (sphere.center.x + sphere.radius < (west && crossing ? 4180 : 6450) || sphere.center.x - sphere.radius > (station && crossing ? 7610 : west && crossing ? 7371 : 7240) ||
+        sphere.center.z + sphere.radius < (crossing ? 13200 : 14080) || sphere.center.z - sphere.radius > (west ? 15530 : 15120))) continue;
     if (sphere.center.x + sphere.radius < 6450 &&
         (sphere.center.z + sphere.radius < 14200 || sphere.center.z - sphere.radius > 15530)) continue;
     affected = true;
@@ -41,13 +43,14 @@ export function prepareRoad({ surface, paint, coastal, exit5a, crossing, west, r
         const surfaceY=layer===1 ? palmEarth(x,grade,z) : grade;
         const base=west && layer===1 ? palmWestEarth(x,surfaceY,z) : surfaceY;
         const walked=rainbow && layer===1 ? walkEarth(x,base,z) : base;
-        p.setY(i,station && layer===1 ? stationEarth(x,walked,z) : walked);
+        const yard=station && layer===1 ? stationEarth(x,walked,z) : walked;
+        p.setY(i,ramp ? exit4Earth(x,yard,z) : yard);
       }
     }
     geometry.computeVertexNormals();
     geometry.computeBoundingSphere();
   }
-  return finishPavement(layers, coastal, affected, !!crossing && affected);
+  return finishPavement(layers, coastal, affected, !!crossing && affected, rainbow);
 }
 
 export function packRoad(layers: PreparedRoad[]) {

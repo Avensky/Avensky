@@ -2,6 +2,8 @@ import { BufferAttribute, type BufferGeometry } from "three";
 import plan from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
 import cycle from "../../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
 import junction from "../../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
+import { exit4Earth } from "./palmExit4Surface.ts";
+import { crossingY } from "./palmCrossing.ts";
 import { mainEarth, supersededMain } from "./palmMainSurface.ts";
 import { supersededStation } from "./palmStationSurface.ts";
 import { supersededWest } from "./palmWestSurface.ts";
@@ -29,7 +31,38 @@ export function supersededPalm(x:number,y:number,z:number) {
     (x>=6985.63 && x<=7015.64 && z>=14655.38 && z<=14667.15 && y>=10 && y<=11.1);
 }
 
+// South of the Palm bridge the carriageways bend away from the old
+// rectangular cut. Keep 3 m clear at each shoulder, then roll the ground
+// back over 32 m. Sample each strip against the same original height so
+// overlapping verges don't deepen the cut. Round off the ends in plan.
+function freewayBank(x:number,y:number,z:number) {
+  const run=32, start=14676;
+  if(z<=start || z>=plan.north[plan.north.length-1][0]+run || x<7000 || x>7260)return y;
+  const t=Math.min(1,(z-start)/run);
+  const fade=t*t*(3-2*t);
+  let floor=y;
+  const cut=(station:number,west:number,east:number,height:number)=>{
+    const d=Math.hypot(Math.max(0,west-x-3,x-east-3),z-station)/run;
+    if(d<1)floor=Math.min(floor,y-Math.max(0,y-height+.40)*fade*(1-d*d*(3-2*d)));
+  };
+  for(const rows of [plan.south,plan.north]) {
+    const [s,center,h]=samplePalm(rows,z);
+    cut(s,center-8.95,center+8.95,h);
+  }
+  const [s,west,east,l,r]=samplePalm(junction.exit,z);
+  cut(s,west,east,Math.min(l,r));
+  return floor;
+}
+
+// Shared street scenes without the installed Coronado exit never opt in.
+export function interchangeInfill(x:number,y:number,z:number) {
+  if(x<6900 || x>8052 || z<14500 || z>16172)return y;
+  if(x<=7260 && z<=15122)y=palmEarth(x,crossingY(x,y,z,false),z);
+  return exit4Earth(x,y,z);
+}
+
 export function palmEarth(x:number,y:number,z:number) {
+  y=freewayBank(x,y,z);
   y=mainEarth(x,y,z);
   // Recess the former slip through the last hill section.
   if(x>=6880 && x<=7001 && z>=14672 && z<=14710) {

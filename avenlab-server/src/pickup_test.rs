@@ -348,7 +348,10 @@ fn pickup_linked_axle_conserves_load_and_tracks_diagonal_mud_ruts() {
 fn pickup_lift_extends_bump_travel_and_loaded_cross_slope_keeps_contact() {
     let stock = config_for_vehicle("sierra").unwrap();
     let lifted = crate::vehicle_tuning::garage_ride(stock, &serde_json::json!({"height":2})).unwrap();
-    assert!((lifted.suspension_max_length - stock.suspension_max_length - 0.02).abs() < 1e-6);
+    let bump = |c: &crate::vehicle_state::VehicleConfig| c.suspension_max_length - c.suspension_sag;
+    assert!((bump(&lifted) - bump(&stock) - 0.020).abs() < 1e-6);
+    assert!((lifted.suspension_sag - stock.suspension_sag - 0.010).abs() < 1e-6);
+    assert!((lifted.spring_compression(lifted.suspension_sag) - stock.suspension_sag).abs() < 1e-6);
     assert_eq!(lifted.suspension_rest_length, stock.suspension_rest_length);
     assert!((lifted.nominal_chassis_y(0.) - stock.nominal_chassis_y(0.) - 0.02).abs() < 1e-6);
     assert!((lifted.center_of_mass_height - stock.center_of_mass_height - 0.02).abs() < 1e-6);

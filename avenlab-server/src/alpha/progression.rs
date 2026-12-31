@@ -1,7 +1,7 @@
 //! Pure, persisted economy. Called only by a trusted authoritative match-result
 //! adapter. There is deliberately no WebSocket action for awarding XP or wins.
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use super::character::CharacterChoice;
 
 // Vehicle IDs, not hero aliases. Only approved complete builds can be added
@@ -10,6 +10,12 @@ static GARAGE_BUILDS: std::sync::LazyLock<std::collections::BTreeMap<String, Vec
     std::sync::LazyLock::new(|| {
         serde_json::from_str(include_str!("../assets/garage-builds.json")).expect("garage build catalog")
     });
+
+const TACOMA: &str = "review-tacoma-single-cab";
+
+pub(super) fn tacoma_upgrade(id: &str) -> bool {
+    matches!(id, "review-tacoma-baja-sprint" | "review-tacoma-baja")
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -47,7 +53,12 @@ pub struct Progression {
     garage_builds: BTreeSet<String>,
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub(crate) garage_suspension: std::collections::BTreeMap<String, BTreeSet<String>>,
+    /// Running gear choices are saved per career and numbered car. The spawn
+    /// path validates each request separately and never grants parts or titles.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) garage_gear: BTreeMap<String, serde_json::Value>,
     pub(crate) garage_revision: u64,
+    pub(crate) collection: super::collection::Collection,
     pub owned: BTreeSet<String>,
     pub equipped: String,
     pub default_hero: String,
@@ -84,7 +95,9 @@ impl Default for Progression {
             garage_legacy_access: None,
             garage_builds: Default::default(),
             garage_suspension: Default::default(),
+            garage_gear: Default::default(),
             garage_revision: 0,
+            collection: Default::default(),
             owned: BTreeSet::from(["factory".into()]),
             equipped: "factory".into(),
             default_hero: "brz".into(), hero_loadouts: Default::default(),
@@ -183,6 +196,7 @@ impl Progression {
     fn garage_bases(&self) -> BTreeSet<String> {
         let mut vehicles = self.garage_legacy_access.clone().unwrap_or_else(|| self.previous_garage());
         vehicles.insert(crate::rookie_cup::LOANER_ID.into());
+        vehicles.extend(self.collection.counts.keys().cloned());
         if let Some(title) = &self.rookie_cup_title {
             if title.vehicle_id == crate::rookie_cup::VEHICLE_ID {
                 vehicles.insert(title.vehicle_id.clone());
@@ -205,14 +219,57 @@ impl Progression {
         }
         vehicles
     }
+    // A fitted Tacoma conversion belongs to the selected base truck's copy.
+    pub(crate) fn running_gear_copy(&self, vehicle: &str) -> u32 {
+        let base = if tacoma_upgrade(vehicle) && self.fitted_builds().get(TACOMA).copied() == Some(vehicle) {
+            TACOMA
+        } else { vehicle };
+        self.collection.active(base)
+    }
+
+    pub(super) fn fitted_builds(&self) -> BTreeMap<&str, &str> {
+        let mut selected = BTreeMap::new();
+        let copy = self.collection.active(TACOMA);
+        if let Some(id) = self.collection.fitted.get(TACOMA).and_then(|by_copy| by_copy.get(&copy)) {
+            // A retired option or an old title alone cannot grant a fitted rig.
+            if tacoma_upgrade(id) && self.garage_builds.contains(id)
+                && self.garage_bases().contains(TACOMA)
+                && GARAGE_BUILDS.get(TACOMA).is_some_and(|options| options.contains(id)) {
+                selected.insert(TACOMA, id.as_str());
+            }
+        }
+        selected
+    }
+
     pub(crate) fn claim_garage_build(&mut self, base: &str, vehicle: &str, revision: u64) -> Result<(), String> {
+        self.update_garage_build(base, vehicle, revision, None)
+    }
+
+    /// The unlock belongs to the career. Only the requested, still active
+    /// copy receives the fit. A first unlock and fit consume one revision.
+    pub(crate) fn update_garage_build(
+        &mut self, base: &str, vehicle: &str, revision: u64, copy: Option<u32>,
+    ) -> Result<(), String> {
+        let stock = copy.is_some() && base == vehicle;
         if !self.garage_bases().contains(base)
-            || !GARAGE_BUILDS.get(base).is_some_and(|options| options.iter().any(|id| id == vehicle))
+            || (!stock && !GARAGE_BUILDS.get(base).is_some_and(|options| options.iter().any(|id| id == vehicle)))
         {
             return Err("Choose a build for a vehicle you own.".into());
         }
-        // A lost acknowledgement may be retried after another garage edit.
-        if self.garage_builds.contains(vehicle) && revision <= self.garage_revision {
+        let already = if let Some(number) = copy {
+            if base != TACOMA || (!stock && !tacoma_upgrade(vehicle)) {
+                return Err("Choose an available Tacoma build.".into());
+            }
+            if number == 0 || number != self.collection.active(base)
+                || number > self.collection.counts.get(base).copied().unwrap_or(1) {
+                return Err("That car is no longer selected. Reopen the garage.".into());
+            }
+            self.fitted_builds().get(base).copied().unwrap_or(base) == vehicle
+        } else {
+            self.garage_builds.contains(vehicle)
+        };
+        // A replay can acknowledge the same state, never undo a later edit.
+        if already && revision <= self.garage_revision {
             return Ok(());
         }
         if revision != self.garage_revision {
@@ -220,7 +277,18 @@ impl Progression {
         }
         let next = revision.checked_add(1).ok_or("Garage revision limit reached.")?;
         self.preserve_garage();
-        self.garage_builds.insert(vehicle.into());
+        if !stock {
+            self.garage_builds.insert(vehicle.into());
+        }
+        if let Some(number) = copy {
+            let fits = self.collection.fitted.entry(base.into()).or_default();
+            if stock {
+                fits.remove(&number);
+                if fits.is_empty() { self.collection.fitted.remove(base); }
+            } else {
+                fits.insert(number, vehicle.into());
+            }
+        }
         self.garage_revision = next;
         Ok(())
     }

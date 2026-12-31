@@ -145,8 +145,12 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
             };
             let mut admission = Admission::Legacy;
             let Ok(Ok(socket)) = tokio::time::timeout(Duration::from_secs(5),
-                accept_hdr_async_with_config(stream, |request: &Request, response: Response| {
+                accept_hdr_async_with_config(stream, |request: &Request, mut response: Response| {
                     if let Some(gate) = &gate { admission = gate.admit(request); }
+                    if matches!(&admission, Admission::Player { takeover: true, .. }) {
+                        response.headers_mut().insert("sec-websocket-protocol",
+                            staging_gate::RECONNECT_PROTOCOL.parse().unwrap());
+                    }
                     Ok(response)
                 }, Some(config))).await else {
                 return;
@@ -158,7 +162,8 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                     staging_gate::service_bridge(&server, socket).await;
                     return;
                 }
-                Admission::Player { profile_id, expires, issued, session } => Some((profile_id, expires, issued, session)),
+                Admission::Player { profile_id, expires, issued, session, takeover } =>
+                    Some((profile_id, expires, issued, session, takeover)),
             };
             drop(permit);
             let (write, mut read) = socket.split();
@@ -266,8 +271,10 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
             }
             let server_id = server.data.lock().await.server_id.clone();
             let _=tx.send(json!({"type":"welcome","garage_specs":crate::vehicle_setup::garage_specs(),"player_id":player,"room_id":0,"team":"blue","spawned":false,"social_version":1,"packed_input_version":1,"compact_snapshot_version":crate::snapshot_wire::VERSION,"snapshot_hz":30,"server_id":server_id,"player_accounts":server.player_accounts_enabled(),"body_tattoos":true,"staging_sign_in":approved.is_some()}).to_string());
-            if let Some((profile, expires, issued, session)) = &approved {
-                if let Err(reason) = server.attach_staging_profile(&player, profile, *issued, *expires, session.as_deref()).await {
+            if let Some((profile, expires, issued, session, takeover)) = &approved {
+                if let Err(reason) = server.attach_staging_profile(
+                    &player, profile, *issued, *expires, session.as_deref(), *takeover,
+                ).await {
                     tx.close(reason);
                     finish_writer(&mut writer, Some(reason)).await;
                     server.disconnect(&player).await;
@@ -287,7 +294,7 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
             let identify_deadline = tokio::time::Instant::now() + Duration::from_secs(30);
             let mut identified = approved.is_some();
             let session_deadline = tokio::time::Instant::now() + Duration::from_secs(
-                approved.as_ref().map(|(_, expires, _, _)| expires.saturating_sub(crate::social::model::timestamp())).unwrap_or_default());
+                approved.as_ref().map(|(_, expires, ..)| expires.saturating_sub(crate::social::model::timestamp())).unwrap_or_default());
             loop {
                 if overflow.borrow().is_some() { break; }
                 let next = tokio::select! {
@@ -424,6 +431,16 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                             }
                         };
                         let _ = tx.send(response.to_string());
+                    }
+                    "emergency_mode" => {
+                        // Infrequent controls share the existing command rate limiter.
+                        // The sender cannot name another vehicle or supply an epoch.
+                        if text.len() > 256 { continue; }
+                        let Some(world) = value.get("world_id").and_then(Value::as_u64).and_then(|id| usize::try_from(id).ok()) else { continue; };
+                        let Some(mode) = value.get("mode").and_then(|mode| serde_json::from_value::<crate::emergency_vehicle::Mode>(mode.clone()).ok()) else { continue; };
+                        if let Ok(runtime) = server.runtime(&player).await {
+                            let _ = runtime.lock().await.emergency_mode(&player, world, mode);
+                        }
                     }
                     "spawn_request" => {
                         let map = value.get("map").and_then(Value::as_str).unwrap_or_default();

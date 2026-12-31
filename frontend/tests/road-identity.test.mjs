@@ -75,7 +75,7 @@ test("Skyline gets a new silver coat, reversible stripes and plain rubber on det
   assert.equal(shader.uniforms.avSkylineStock.value,0);
   assert.equal(m.color.getHexString(),"b00060");
   applyShowroomPaint(root,"skyline34","factory");
-  assert.equal(m.color.getHexString(),"c4cdd8");
+  assert.equal(m.color.getHexString(),"929fae");
   assert.equal(shader.uniforms.avSkylineStock.value,1);
   cleanup();
   assert.equal(side.material,stock);

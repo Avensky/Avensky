@@ -1,0 +1,21 @@
+[
+  {
+    "id": "review-miata-mx5-base",
+    "label": "Mazda MX-5 Miata · Base",
+    "make": "Mazda",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/miata-mx5-base.glb",
+    "size": 42611232,
+    "sha256": "cfa215fa1f557e0d5a335afac52eb9f93e558d27bad60e3b01fc03eefb55d825",
+    "dimensions": [
+      1.80905,
+      1.1486,
+      3.92878
+    ]
+  },
+  {
+    "url": "/models/staging-driving/miata-mx5-base-packed.glb",
+    "size": 27829012,
+    "sha256": "356d4eb9c68aa30dcbeec1c9d9ab9ddf7b5e06110f10deb45dcde652594d2b42"
+  }
+]
