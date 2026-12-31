@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshPhysicalMaterial, Texture } from "three";
+import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshPhysicalMaterial, ShaderLib, Texture, DoubleSide } from "three";
 import { prepareLampLenses } from "../src/vehicles/tools/lampLenses.ts";
 import { lensProfiles, SERVICE_BRAKE_LAMP } from "../src/vehicles/tools/roadLensData.ts";
 import { prepareRoadLampSurface } from "../src/vehicles/tools/roadLampSurface.ts";
 import { prepareReviewLampDraw } from "../src/vehicles/tools/reviewLampDraw.ts";
+import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
+import { prepareGaragePointLights } from "../src/game/preview/garagePointLights.ts";
 import { VehicleFlags } from "../src/store/input/protocol/inputMasks.ts";
 import { prepareGarageHeadlightGlass } from "../src/game/preview/garageHeadlightGlass.ts";
 import { createVehicleMaterial } from "../src/vehicles/tools/vehicleMaterials.ts";
@@ -155,4 +157,116 @@ test("1998 Supra measures lamp covers independently of cabin glass and flashes t
     assert.equal(draw.mesh.visible, expected[0] > 0 || expected[1] > 0 || expected.includes(2));
   }
   draw.dispose();
+});
+
+for (const [id, front, back] of [
+  ["review-civic-ek9-spoon", [
+    ["reflector_main", 832, 4098, [-.640, .640, .513, .649, 1.774, 1.916]],
+  ], [
+    ["chrome_red_tails", 6368, 36096, [-.778, .778, .704, .810, -1.856, -1.707]],
+  ]],
+  ["review-camry-xv70-hybrid", [
+    ["OP_Glass", 868, 3564, [-.770, .773, .684, .758, 1.995, 2.018]],
+  ], [
+    ["Light_Emiss", 156, 444, [-.821, .823, .799, .924, -2.366, -1.941]],
+    ["Checker_Emiss", 249, 564, [-.723, .725, .816, .838, -2.360, -2.281]],
+    ["Red_glass", 2012, 6942, [-.627, .629, .798, .932, -2.425, -2.328]],
+  ]],
+  ["review-wrx-sti-sti", [
+    ["Light Bulb", 140, 576, [-.7533, .7603, .7279, .7822, 2.0404, 2.0438]],
+  ], [
+    ["Bright Lights.001", 812, 3072, [-.6712, .6813, .9614, 1.0973, -2.2257, -2.1454]],
+  ]],
+  ["review-model-3-standard-source", [
+    ["AL_MATERIAL_00001", 170, 879, [-.676, -.497, .614, .683, 1.832, 1.917]],
+    ["AL_MATERIAL_00001", 167, 858, [.497, .677, .614, .683, 1.832, 1.917]],
+  ], [
+    ["AL_MATERIAL_00001", 302, 1632, [-.740, .740, .869, .878, -2.284, -2.225]],
+    ["AL_MATERIAL_00001", 413, 2436, [-.337, .337, 1.119, 1.131, -2.096, -2.019]],
+  ]],
+]) {
+  test(id + " keeps the red chamber opaque under garage lighting and powers only the measured draw", () => {
+    const root = new Group(), lenses = [...front, ...back].map(args => part(...args));
+    // Left and right Model 3 projectors are individual, one-sided draws.
+    front.forEach(([, , , [lo, hi]], i) => {
+      if (lo * hi < 0) return;
+      const p = lenses[i].geometry.attributes.position;
+      for (let j = 1; j < p.count; j += 3) p.setX(j, (lo + hi) * .5);
+    });
+    const [slot, v, n] = back[0], other = part(slot, v, n - 3);
+    root.add(...lenses, other);
+    const originals = root.children.map(m => m.material);
+    const restore = prepareTrialSurfaces(id, root);
+    assert.ok(!other.material.userData.opticalInsert);
+    assert.ok(lenses[0].material.userData.opticalCover || lenses[0].material.userData.opticalInsert);
+    const release = prepareGaragePointLights(root, "vehicle");
+    for (const { material } of lenses.slice(front.length)) {
+      assert.ok(material.depthWrite && !material.transparent && material.side === DoubleSide);
+      assert.ok(material.color.r > material.color.b && !material.emissiveIntensity);
+      const shader = { ...ShaderLib.standard };
+      material.onBeforeCompile(shader);
+      assert.match(shader.fragmentShader, /fwidth\(wave\)/);
+      assert.match(shader.fragmentShader, /vehicleNormal/);
+      assert.match(shader.vertexShader, /avLensMM = position/);
+    }
+    const draw = prepareReviewLampDraw(id, root);
+    assert.ok(draw && !draw.mesh.visible);
+    assert.equal(draw.mesh.material.defines.MOLDED_LENSES, 1);
+    if (id === "review-model-3-standard-source") assert.ok(draw.mesh.geometry.attributes.lensRole.array.includes(5));
+    draw.update(VehicleFlags.HEADLIGHTS, 0);
+    assert.deepEqual([...draw.mesh.geometry.attributes.lampState.array], [1, 0, 0, 0]);
+    draw.update(VehicleFlags.BLINKER_RIGHT, SERVICE_BRAKE_LAMP, .2);
+    assert.deepEqual([...draw.mesh.geometry.attributes.lampState.array], [0, 1, 0, 2]);
+    draw.update(0, 0);
+    assert.equal(draw.mesh.visible, false);
+    draw.dispose();
+    release();
+    restore();
+    root.children.forEach((m, i) => assert.equal(m.material, originals[i]));
+  });
+}
+
+test("Marisma renders its outer shell last at either yaw without changing unrelated glass", () => {
+  const root = new Group(), red = part("glass_taillight", 2538, 13728);
+  const clear = part("glass_lights", 6066, 35520), other = part("glass_lights", 6066, 35517);
+  const reverse = part("reverse_glass", 286, 1536);
+  clear.renderOrder = 7;
+  root.add(clear, red, reverse, other);
+  const restore = prepareTrialSurfaces("review-civic-ek9-spoon", root);
+  for (const yaw of [-1.5, 0, 1.5, Math.PI]) {
+    root.rotation.y = yaw;
+    root.updateMatrixWorld(true);
+    assert.ok(red.renderOrder < clear.renderOrder && reverse.renderOrder < clear.renderOrder);
+    assert.ok(clear.renderOrder < 2 && clear.material.opacity < red.material.opacity);
+    assert.equal(other.renderOrder, 0);
+    assert.ok(!other.material.userData.opticalCover);
+  }
+  restore();
+  assert.equal(clear.renderOrder, 7);
+});
+
+test("Spec C lights the two low combination pods without lighting a shared reverse chamber", () => {
+  const root = new Group();
+  const add = (name, slot, v, n, x, y, z) => {
+    const mesh = part(slot, v, n, [...x, ...y, ...z]);
+    mesh.name = name;
+    const p = mesh.geometry.attributes.position;
+    for (let i = 1; i < p.count; i += 3) p.setX(i, (x[0] + x[1]) * .5);
+    root.add(mesh);
+    return mesh;
+  };
+  add("x0_light_glass_fl", "mat_9", 46, 192, [.410, .741], [.564, .746], [1.733, 2.051]);
+  add("x0_light_glass_fr", "mat_9", 46, 192, [-.733, -.402], [.564, .746], [1.733, 2.051]);
+  const left = add("x0_light_combi_pod_bl", "mat_3", 94, 276, [.622, .730], [.672, .791], [-2.037, -1.963]);
+  add("x0_light_combi_pod_br", "mat_3", 94, 276, [-.722, -.614], [.672, .791], [-2.037, -1.963]);
+  const reverse = add("x0_light_rev_pod_bl", "mat_3", 135, 366, [.497, .727], [.794, .879], [-2.069, -1.953]);
+  const id = "review-wrx-sti-spec-c", restore = prepareTrialSurfaces(id, root);
+  const draw = prepareReviewLampDraw(id, root);
+  assert.ok(draw && left.material.color.r > left.material.color.b);
+  assert.ok(reverse.material.color.b > reverse.material.color.r);
+  assert.equal(draw.mesh.geometry.index.count, 2 * (192 + 276));
+  draw.update(0, SERVICE_BRAKE_LAMP);
+  assert.ok(draw.mesh.visible);
+  draw.dispose();
+  restore();
 });

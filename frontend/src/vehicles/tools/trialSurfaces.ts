@@ -20,6 +20,7 @@ import { cleanBadge, fleetBadgeRole } from "./fleetBadges.ts";
 import { finishReflection, reflectionRole } from "./fleetReflections.ts";
 import { civicPalomarSurface, fitPalomarExhaust, palomarCover, palomarMirrors } from "./civicPalomar.ts";
 import { fitStockRoadDetails } from "./stockRoadDetails.ts";
+import { usesMoldedLamps } from "./lampHardware.ts";
 import { model3Optic, model3VisualId } from "./model3Optics.ts";
 import { sierraGlazing } from "./sierraSurfaces.ts";
 import { fitBajaPanels } from "./bajaPanels.ts";
@@ -205,6 +206,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
     if (grille) releaseTrim.push(grille);
     if (gate) releaseTrim.push(gate);
   }
+  const molded = usesMoldedLamps(id);
   const trueno = id === "review-trueno-ae86-1985";
   const shells = trueno ? truenoShells : id === "review-trueno-ae86-pandem-v1" ? pandemShells : undefined;
   const owned = new Map<Material, Map<string, MeshStandardMaterial | MeshBasicMaterial>>();
@@ -238,12 +240,20 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       releaseTrim.push(() => electric.dispose());
       return;
     }
-    if (tacoma || id === "review-wrangler-adventure-rubicon" ||
-        id === "review-wrx-sti-sti" || id === "review-granvia-hybrid" || trueno) {
+    if (tacoma || molded || id === "review-wrangler-adventure-rubicon" ||
+        id === "review-granvia-hybrid" || trueno) {
       const optic = tacoma ? trdOptic(mesh) : reviewOptic(id, mesh);
       if (optic) {
         saved.set(mesh, mesh.material);
         mesh.material = optic;
+        // Render the Marisma's outside clear shell after the red and
+        // reverse panes and before the powered overlay (order 2). Camera
+        // distance sorting alone swaps these nested translucent surfaces.
+        if (id === "review-civic-ek9-spoon" && optic.name === "glass_lights" && optic.userData.opticalCover) {
+          const order = mesh.renderOrder;
+          mesh.renderOrder = 1;
+          releaseTrim.push(() => { mesh.renderOrder = order; });
+        }
         releaseTrim.push(() => optic.dispose());
         return;
       }

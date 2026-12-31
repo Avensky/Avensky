@@ -1,4 +1,5 @@
-import { MeshPhysicalMaterial, MeshStandardMaterial, type Material } from "three";
+import { DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial, type Material } from "three";
+import { faces } from "./mirrorFits.ts";
 
 // Restrict the finish to dedicated reflecting surfaces. In particular the
 // Model 3 uses a mixed mirror slot and is already separated by model3Glazing.
@@ -12,8 +13,11 @@ export function reflectionRole(id: string, source: Material) {
       (source.emissiveIntensity > 0 && source.emissive.getHex() !== 0)) return;
   if (id === "review-civic-ek9-spoon" && civic.test(source.name))
     return source.name === "reflector_taillights" ? "tail" : "bowl";
+  // Let fitVehicleMirrors verify the exact normalized slot and geometry
+  // even if a later export happens to strip the original placeholder maps.
   if (mirror.test(source.name) && !source.transparent && source.opacity === 1 &&
-      (!source.map || id === "review-wrangler-sport-s-1941-2025")) return "mirror";
+      (!source.map || id === "review-wrangler-sport-s-1941-2025") &&
+      !faces.get(id)?.some(face => face[4] && face[1] === source.name)) return "mirror";
   if (silver.test(source.name) && (!source.transparent || id === "review-granvia-hybrid")) return "silver";
   if (id === "review-wrangler-rubicon-4xe-2024" && source.name === "reflectors") return "red";
 }
@@ -39,6 +43,19 @@ export function finishReflection(m: MeshStandardMaterial, role: NonNullable<Retu
   m.transparent = false;
   m.depthWrite = true;
   m.opacity = 1;
-  if (face) m.userData.mirrorFace = true;
-  else m.userData.opticalInsert = true;
+  if (face) {
+    // Reflected copies can have the opposite winding. Never let a baked
+    // shadow or bump on the original trim hide a dedicated silver face.
+    m.side = DoubleSide;
+    m.aoMap = m.lightMap = m.bumpMap = null;
+    m.userData.mirrorFace = true;
+  } else m.userData.opticalInsert = true;
+}
+
+// A measured pane gets its own finish, even when its source has a shared
+// trim or paint slot. GLTFLoader uses derivative shading without normals.
+export function mirrorGlass(name: string, flatShading: boolean) {
+  const pane = new MeshStandardMaterial({ name, flatShading });
+  finishReflection(pane, "mirror");
+  return pane;
 }
