@@ -86,30 +86,31 @@ test("device sign-in and explicit same-session tab handoff preserve one active p
     const post = (path, fields, cookie = "") => fetch(portalUrl + path, {
       method: "POST", headers: { origin, cookie }, body: new URLSearchParams(fields), redirect: "manual",
     });
-    const verify = cookie => fetch(gateUrl, { headers: { origin, cookie } });
-    async function connect(cookie, observe, query = "") {
-      // The auth subrequest always targets /socket. Caddy keeps the browser's
-      // query on the game upgrade and forwards only the verified grant headers.
-      const admission = await verify(cookie);
+    const verify = (cookie, search = "") => fetch(gateUrl + search, { headers: { origin, cookie } });
+    async function connect(cookie, observe, protocol = "") {
+      // The proxy rewrites the path to /socket, preserving the request query.
+      // A query flag would fail admission before the game sees the upgrade.
+      const url = new URL(`ws://127.0.0.1:${port}/ws/`);
+      const admission = await verify(cookie, url.search);
       assert.equal(admission.status, 204);
       assert.equal(admission.headers.has("set-cookie"), false);
       const headers = { Origin: origin };
       for (const [key, value] of admission.headers)
         if (key.startsWith("x-avensky-alpha-")) headers[key] = value;
-      const socket = new WebSocket(`ws://127.0.0.1:${port}/ws/${query}`, { headers });
-      assert.equal(new URL(socket.url).search, query);
+      const socket = new WebSocket(url, { headers, protocols: protocol ? [protocol] : [] });
       sockets.push(socket);
       const event = await observe(socket);
+      assert.equal(socket.protocol, protocol);
       return { socket, event };
     }
-    async function connectProfile(cookie, phase, profile, query = "", characterId) {
+    async function connectProfile(cookie, phase, profile, protocol = "", characterId) {
       const { socket } = await connect(cookie, socket => waitForSocket(socket, "message", phase, 4000, event => {
         const message = JSON.parse(event.data);
         if (message.type !== "social_state") return false;
         assert.equal(message.data.profile.id, profile);
         if (characterId) assert.equal(message.data.profile.active_character_id, characterId);
         return true;
-      }), query);
+      }), protocol);
       return socket;
     }
     async function command(socket, action, fields = {}) {
@@ -154,9 +155,10 @@ test("device sign-in and explicit same-session tab handoff preserve one active p
     assert.equal(deviceB.readyState, WebSocket.OPEN);
 
     // Reconnect transfers just this socket. No login, logout, or replacement cookie.
+    assert.equal((await verify(cookieB, "?takeover=1")).status, 403);
     const [previousTab, winner] = await Promise.all([
       waitForSocket(deviceB, "close", "Previous tab yields to Reconnect", 5000),
-      connectProfile(cookieB, "Reconnect in second tab", profile, "?takeover=1", character),
+      connectProfile(cookieB, "Reconnect in second tab", profile, "avensky-reconnect-v1", character),
     ]);
     assert.equal(previousTab.code, 4002);
     assert.equal((await verify(cookieB)).status, 204);

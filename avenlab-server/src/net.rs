@@ -145,8 +145,12 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
             };
             let mut admission = Admission::Legacy;
             let Ok(Ok(socket)) = tokio::time::timeout(Duration::from_secs(5),
-                accept_hdr_async_with_config(stream, |request: &Request, response: Response| {
+                accept_hdr_async_with_config(stream, |request: &Request, mut response: Response| {
                     if let Some(gate) = &gate { admission = gate.admit(request); }
+                    if matches!(&admission, Admission::Player { takeover: true, .. }) {
+                        response.headers_mut().insert("sec-websocket-protocol",
+                            staging_gate::RECONNECT_PROTOCOL.parse().unwrap());
+                    }
                     Ok(response)
                 }, Some(config))).await else {
                 return;
