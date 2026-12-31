@@ -324,7 +324,9 @@ impl PhysicsWorld {
             let thermal=self.tire_thermals && !vehicle.config.tracked;
             let setup = vehicle.config.tire_setup;
             let all_terrain = setup.all_terrain(vehicle.config.all_terrain_tires);
-            let flotation = setup.flotation(vehicle.tires.aired_down);
+            let aired = vehicle.tires.aired_down;
+            let flotation = setup.rut_footprint(aired);
+            let rolling = setup.rolling_drag(aired);
 
             let cfg = steering_config(vehicle);
             let guard_steering=if guarding {(1.0/(1.0+longitudinal_speed.abs()/120.0)).max(0.75)}else{1.0};
@@ -427,15 +429,16 @@ impl PhysicsWorld {
                     1.0
                 };
                 let scale = vehicle.config.damper_scale[usize::from(rebound)] * factory_rebound;
-                if scale != 1. {
-                    // Keep the shared solver's road-normal velocity, bump stop
-                    // and impact cap. Change only the damper part of support.
+                let spring = vehicle.config.spring_compression(contact.compression);
+                if scale != 1. || spring != contact.compression {
+                    // Preserve the physical wheel position, road-normal velocity,
+                    // bump stop and impact cap when the spring is preloaded.
                     let alignment = (body_ro.rotation() * Vector::y()).dot(&contact.ground_normal).max(0.35);
-                    let support = |factor| crate::suspension_contact::compute_suspension_force(
-                        contact.compression, contact.suspension_vel, wheel.stiffness, wheel.damping * factor,
+                    let support = |stroke, factor| crate::suspension_contact::compute_suspension_force(
+                        stroke, contact.suspension_vel, wheel.stiffness, wheel.damping * factor,
                     ) / alignment;
-                    let stop = (contact.normal_force - support(1.)).max(0.);
-                    contact.normal_force = (support(scale) + stop).min(2.2 * fz_ref);
+                    let stop = (contact.normal_force - support(contact.compression, 1.)).max(0.);
+                    contact.normal_force = (support(spring, scale) + stop).min(2.2 * fz_ref);
                 }
 
                 if let Some(pickup) = vehicle.config.pickup.filter(|_| !id.is_front()) {
@@ -585,6 +588,7 @@ impl PhysicsWorld {
                 );
                 let surface = surfaces[contact.wheel.index()];
                 let mut road_rain = 0.;
+                let mut depth = 0.;
                 if exposed {
                     // Keep the same longitudinal and lateral budget for both
                     // axles. ABS and traction control see the reduced limits.
@@ -601,7 +605,7 @@ impl PhysicsWorld {
                         Surface::Grass => 0.22,
                         Surface::Dirt => 0.12,
                     };
-                    let depth = grade.map_or(0., |slope| crate::weather::pavement::depth(
+                    depth = grade.map_or(0., |slope| crate::weather::pavement::depth(
                         self.runoff, contact.hit_point, slope, rain));
                     let water = crate::weather::pavement::loss(depth, contact.v_long);
                     let i = contact.wheel.index();
@@ -614,23 +618,22 @@ impl PhysicsWorld {
                 if !exposed && previous_lift[index] > 0. {
                     vehicle.water_lift[index] = crate::weather::pavement::lift(previous_lift[index],0.,0.,1.,dt);
                 }
-                if setup != crate::vehicle_tuning::TireSetup::STOCK && matches!(surface, Surface::Firm) {
-                    let (long, lat) = setup.grip(contact.wheel.is_front(), road_rain,
-                        contact.normal_force / fz_ref.max(1.));
+                if (aired || setup != crate::vehicle_tuning::TireSetup::STOCK) && matches!(surface, Surface::Firm) {
+                    let (long, lat) = setup.contact_grip(contact.wheel.is_front(), road_rain, depth,
+                        contact.normal_force / fz_ref.max(1.), aired);
                     contact.mu_long *= long;
                     contact.mu_lat *= lat;
                 }
                 let support = 1. - vehicle.water_lift[index];
                 contact.mu_long *= support;
                 contact.mu_lat *= support;
-                let rolling = setup.pavement_drag() + if vehicle.tires.aired_down { 0.018 } else { 0. };
                 if matches!(surface, Surface::Firm) && rolling > 0. {
                     let drag = -rolling * contact.normal_force * dt * (contact.v_long / 2.).clamp(-1., 1.);
                     impulses.at_points.push((Vector::from(contact.forward) * drag, Point::from(contact.hit_point)));
                 }
                 if !matches!(surface, Surface::Firm) {
                     let tire = surface.tire_response(all_terrain);
-                    let (drive, lateral, drag_scale) = setup.loose_response(surface, vehicle.tires.aired_down);
+                    let (drive, lateral, drag_scale) = setup.loose_response(surface, aired);
                     contact.mu_long *= tire.drive_grip * drive;
                     contact.mu_lat *= tire.lateral_grip * lateral;
                     let rut = resistance[index];

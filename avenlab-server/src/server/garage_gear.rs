@@ -67,10 +67,7 @@ fn next_save(p: &Progression, vehicle: &str, value: &Value, full: bool) -> Resul
             }
         }
     }
-    let base = "review-tacoma-single-cab";
-    let copy = p.collection.active(if p.collection_view()["fitted"][base].as_str() == Some(vehicle) {
-        base
-    } else { vehicle });
+    let copy = p.running_gear_copy(vehicle);
     if value["garage_copy"].as_u64() != Some(u64::from(copy)) {
         return Err("Reopen the selected garage car.".into());
     }
@@ -85,6 +82,32 @@ fn next_save(p: &Progression, vehicle: &str, value: &Value, full: bool) -> Resul
     }
     let next = revision.checked_add(1).ok_or("Setup revision limit reached.")?;
     Ok((key, json!({"revision":next,"setup":setup})))
+}
+
+impl crate::vehicle_state::Vehicle {
+    // Only a fresh departure can install new running gear. An exact retry
+    // must preserve the live body's pose, damage, fuel and roadside pressure.
+    pub(in crate::server) fn confirm_running_gear(&self, copy: u32, requested: &crate::vehicle_state::VehicleConfig)
+        -> Result<(), String>
+    {
+        let current = &self.config;
+        if self.tires.garage_copy != Some(copy)
+            || current.tire_setup != requested.tire_setup
+            || current.mu_base != requested.mu_base
+            || current.hydraulic_preset != requested.hydraulic_preset
+            || current.suspension_rest_length != requested.suspension_rest_length
+            || current.suspension_max_length != requested.suspension_max_length
+            || current.suspension_sag != requested.suspension_sag
+            || current.suspension_damping_ratio != requested.suspension_damping_ratio
+            || current.damper_scale != requested.damper_scale
+            || current.pickup.map(|p| (p.droop_offset, p.helper_rate))
+                != requested.pickup.map(|p| (p.droop_offset, p.helper_rate))
+            || current.arb_front != requested.arb_front || current.arb_rear != requested.arb_rear
+        {
+            return Err("A different car or setup is still active. Leave Free Drive, then choose Drive Out again.".into());
+        }
+        Ok(())
+    }
 }
 
 impl Server {

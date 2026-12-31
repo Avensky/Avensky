@@ -674,20 +674,43 @@ async fn coast_trail_home_departures_keep_the_selected_gear_and_the_regional_pow
     }
     let stock = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
     for (id, base, spring, compression) in [(&a, "frs", -2, -1), (&b, "gt86", 0, 1)] {
-        let mut request = json!({"type":"spawn_request","map":"binational_practice","vehicle":"brz",
+        let request = json!({"type":"spawn_request","map":"binational_practice","vehicle":"brz",
             "mode":"sandbox","garage_start":"home","garage_departure":"trail-test",
             "ride":{"height":2,"spring":spring,"compression":compression,"rebound":1,"front":-1,"rear":-1,
                 "tire_setup":{"compound":"all-terrain","front":-2,"rear":-1},
                 "stages":{"turbo":3,"tires":3,"suspension":2},"nitrous_bottle":true,"gearbox":"low"}});
         s.spawn_request(id, &request).await.unwrap();
-        let body = shared.lock().await.physics.vehicles[id].body;
-        // A replayed request cannot refit a running car or refill its bottle.
-        request["ride"] = json!({});
+        let (body, pose) = {
+            let mut room = shared.lock().await;
+            let car = room.physics.vehicles.get_mut(id).unwrap();
+            car.powertrain.fuel_liters = 3.;
+            let body = car.body;
+            (body, *room.physics.bodies[body].position())
+        };
         s.spawn_request(id, &request).await.unwrap();
+        for (path, value) in [
+            ("/ride", json!({})), ("/ride/tire_setup/compound", json!("mud")),
+            ("/ride/compression", json!(0)), ("/ride/stages/tires", json!(0)),
+            ("/ride/stages/suspension", json!(0)), ("/ride/rear", json!(0)),
+        ] {
+            let mut changed = request.clone();
+            *changed.pointer_mut(path).unwrap() = value;
+            assert!(s.spawn_request(id, &changed).await.unwrap_err().contains("Leave Free Drive"), "{path}");
+        }
+        // An ordinary reconnect still resumes the body with no garage request.
+        s.spawn(id, "binational_practice", "brz").await.unwrap();
+        let mut reset = request.clone();
+        reset.as_object_mut().unwrap().remove("garage_departure");
+        reset.as_object_mut().unwrap().remove("ride");
+        assert!(s.spawn_request(id, &reset).await.unwrap_err().contains("Leave Free Drive"));
         let room = shared.lock().await;
         let car = &room.physics.vehicles[id];
         let c = car.config;
+        assert_eq!(car.tires.garage_copy, Some(1));
+        assert!(car.confirm_running_gear(2, &c).is_err());
         assert_eq!(car.body, body);
+        assert_eq!(*room.physics.bodies[body].position(), pose);
+        assert_eq!(car.powertrain.fuel_liters, 3.);
         assert_eq!(room.game.entities[id].appearance.coast_base, base);
         assert!(c.tire_setup.all_terrain(false));
         assert_eq!((c.tire_setup.tilt(true), c.tire_setup.tilt(false)), (2., 1.));
@@ -890,6 +913,35 @@ async fn regional_work_fleet_rejects_stale_garage_unsupported_models_and_overrid
     }
     assert!(runtime.lock().await.physics.vehicles.is_empty());
     assert_eq!(tokio::fs::read(&s.path).await.unwrap(), original);
+
+    // Exercise the retained route on the public fixture without pretending it
+    // is a signed installation eligible to admit a new player vehicle.
+    let model = "review-tacoma-baja";
+    let body = {
+        let mut room = runtime.lock().await;
+        let (mut physics, mixed) = crate::world::regional_mixed_room::recovery_fixture();
+        let config = crate::world::regional_mixed_room::palm_vehicle_config(model).unwrap();
+        let handle = physics.spawn_vehicle_with_config(driver.clone(), model, "red", config).unwrap();
+        let car = physics.vehicles.get_mut(&driver).unwrap();
+        car.tires.garage_copy = Some(1);
+        car.tires.aired_down = true;
+        room.physics = physics;
+        room.strand_live = None;
+        room.mixed_live = Some(mixed);
+        room.attach_spawned_vehicle(&driver, model, handle);
+        handle
+    };
+    assert_eq!(s.handle(&driver, request(model)).await.unwrap()["garage_origin"], "retained");
+    let mut changed = request(model);
+    changed["suspension"] = json!({"tire_setup":{"compound":"mud", "pressure":-1}});
+    assert!(s.handle(&driver, changed).await.unwrap_err().contains("Leave Free Drive"));
+    {
+        let room = runtime.lock().await;
+        let car = &room.physics.vehicles[&driver];
+        assert_eq!(car.body, body);
+        assert!(car.tires.aired_down);
+        assert_eq!(car.config.tire_setup, crate::vehicle_tuning::TireSetup::STOCK);
+    }
     cleanup(s).await;
 }
 
