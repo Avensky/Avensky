@@ -19,6 +19,7 @@ on:
       - 'frontend/scripts/staging-baja-detail.json'
       - 'frontend/scripts/staging-private-asset-catalogs.json'
       - 'frontend/src/vehicles/tacomaBaja.ts'
+      - 'frontend/src/vehicles/fleetFamilies.ts'
       - 'frontend/src/vehicles/tools/bajaWheels.ts'
       - 'frontend/src/game/preview/GarageFleetPreview.tsx'
       - 'frontend/src/vehicles/engine/fleetBays.json'

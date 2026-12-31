@@ -104,7 +104,7 @@ function describeCraft(craft: StagingTestVehicle): Description {
        row.id === "review-civic-ek9-spoon" ? " Honda Civic EK9" :
        row.id === "review-gr-supra-lb-silhouette" ? " Toyota GR Supra LB Silhouette" :
        row.id === "review-wrx-sti-sti" ? " rally full kit" :
-       row.id === "review-tacoma-baja" ? " Baja No. 27 off-road desert racing trophy truck" :
+       row.id === "review-tacoma-baja" ? " Baja No. 27 Baja concept car off-road desert racing trophy truck" :
        /bomex|versus/.test(row.id) ? " racing gauges JZA80" : row.kind === "Motorcycle" ? " bike" : "")];
   }
   if (fleet[craft.id]) return fleet[craft.id];
