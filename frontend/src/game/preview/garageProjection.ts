@@ -44,7 +44,10 @@ export function eligibleProjection(selection:BaySelection|null, social:Social, m
       resolvedTrucks.set(selection,next);
       return next;
     }
-    if (titles && !titles.includes(selection.id)) return null;
+    // A tester or standalone truck is not an owned copy. If this career
+    // acquires the base, require a fresh placement from the confirmed fit.
+    if (titles && (!titles.includes(selection.id) ||
+        (isTacomaConversion(selection.id) && titles.includes(tacomaBase)))) return null;
   } else {
     const hero = HEROES.find(h => h.id === selection.id);
     if (!hero || vehicleSystems(hero.vehicle) !== "road" || (titles && !titles.includes(hero.vehicle))) return null;

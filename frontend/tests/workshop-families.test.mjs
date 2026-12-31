@@ -282,7 +282,7 @@ test("the workshop keeps one card per family and selects the exact build", async
       await click("[data-vehicle-inspect][aria-pressed=false]");
       const section = get("[data-tacoma-fit]").closest("details");
       if (!section.open) await act(async () => section.querySelector("summary").click());
-      const {placeInBay,currentGarageVehicle,projectedVehicle,useGarageProjection} = await load("game/preview/garageProjection.ts");
+      const {placeInBay,currentGarageVehicle,projectedVehicle,useGarageProjection,eligibleProjection} = await load("game/preview/garageProjection.ts");
       assert.equal(projectedVehicle(),null,"a disconnected preview never places a truck");
       await act(async()=>{assert.ok(placeInBay(single,preview.getState().fleetVehicle));});
       for (const id of [trophy,sprint,single]) {
@@ -301,6 +301,24 @@ test("the workshop keeps one card per family and selects the exact build", async
       const untouched = projectedVehicle();
       await click('[data-tacoma-fit="'+sprint+'"]');
       assert.equal(projectedVehicle(),untouched,"fitting a Tacoma cannot replace another parked vehicle");
+      await act(async()=>{assert.ok(placeInBay(sprint,vehicleEntry(sprint).craft));});
+      const staff = useSocialStore.getState().view;
+      const career = (titles,fitted={}) => ({view:{...staff,full_garage:false,
+        profile:{...staff.profile,progression:{...staff.profile.progression,garage_vehicles:titles,
+          garage_collection:{active:{},counts:{},finishes:{},veyrite:0,fitted}}}}});
+      assert.equal(eligibleProjection(projectedVehicle(),career([sprint]),"brz")?.id,sprint,
+        "a standalone title can still board its own truck");
+      await act(async()=>useSocialStore.setState(career([sprint,single])));
+      assert.equal(projectedVehicle(),null,"a tester selection cannot override the newly owned stock truck");
+      const {roadMetadata} = await load("vehicles/stagingTestVehicles.ts");
+      const pin = roadMetadata.get(trophy);
+      roadMetadata.set(trophy,{...pin,size:1});
+      try {
+        await act(async()=>useSocialStore.setState(career([single,sprint,trophy],{[single]:trophy})));
+        assert.equal(get("[data-fleet-launch]").disabled,true,"missing detail cannot silently launch stock");
+        assert.equal(get("[data-project-vehicle]"),null);
+        assert.equal(get('[data-tacoma-fit="'+single+'"]').getAttribute("aria-pressed"),"false");
+      } finally { roadMetadata.set(trophy,pin); }
       await act(async()=>useGarageProjection.setState({selection:null}));
       await act(async () => root.render(null));
       useSocialStore.setState({registeredProfile:false,view:null});
