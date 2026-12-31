@@ -68,6 +68,17 @@ function createAppearanceSelector() {
   };
 }
 
+function appearanceOwner(local: string | null | undefined, entityId?: string) {
+ return local && (!entityId || entityId===local) ? local : undefined;
+}
+
+// Only the driver's body needs to precede PlayerCameraControls (-1).
+// Keep remote poses at the roster's normal handoff point so a replacement
+// vehicle has its rims and damage state before it takes over the exterior.
+export function useDriverPosePriority(entityId?: string) {
+ return useConnectionView(s=>appearanceOwner(s.playerId,entityId) ? -20 : 0);
+}
+
 /** Snapshot appearance is authoritative. Clone only this instance's body paint;
  * never recolor cached GLTF materials or another player's vehicle. */
 export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, entityId?:string) {
@@ -80,7 +91,7 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
  const stableAppearance=useMemo(()=>createAppearanceSelector(),[]);
  const confirmed=useMotionView(useShallow(s=>stableAppearance(snapshotEntity(s.snapshot,entityId??s.playerId)?.appearance??FACTORY_APPEARANCE)));
  const registration=usePlayerPlate(entityId && entityId!==local ? entityId : undefined);
- const owner=local && (!entityId || entityId===local) ? local : undefined;
+ const owner=appearanceOwner(local,entityId);
  // The visual group is in the measured scene frame, above the imported
  // vehicle root and independent of every wheel, including on SocketCar.
  const {tone}=useWindowTint(owner ? model : undefined);
