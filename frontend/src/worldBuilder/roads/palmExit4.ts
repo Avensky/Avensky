@@ -248,6 +248,11 @@ export function buildPalmExit4(crossing:{south:P[]},streets:{links:{rows:P[]}[];
   }
   guide.push(...streets.routes.coronadoApproach);
   const bridge=buildCoronadoOverpass(quad,arrow,motor,streets.links.at(-1)!.rows,grade);
+  // Keep the poles in the walk, between the bicycle edge and rail.
+  for(const [x,d] of [[7440,1],[7490,-1],[7550,1],[7590,-1],[7640,1],[7690,-1],[7750,1]]){
+    const [[,y,z]]=bridge.walks.find(([a,,c])=>a[0]===x && Math.sign(c[2]-a[2])===d)!;
+    lamps.push([x,round(y-.12),round(z+d*1.3),0,-d]);
+  }
   const north=buildCoronadoNorth();
   road.push(...north.road);soil.push(...north.soil);paint.push(...north.paint);
   return {road,soil,paint,lamps,arrowGroups,walls:bridge.walls,walks:bridge.walks,

@@ -54,7 +54,7 @@ impl Exit {
     ) -> Result<()> {
         catalog.fill_crossing(&self.soil, groups, dirt, true).map_err(str::to_owned)?;
         catalog.add_deck(&self.road, groups, pavement).map_err(str::to_owned)?;
-        catalog.add_walls(&self.walls, groups).map_err(str::to_owned)
+        catalog.add_walls(&self.walls, groups, crate::loose_surface::Surface::Firm as u128).map_err(str::to_owned)
     }
 }
 

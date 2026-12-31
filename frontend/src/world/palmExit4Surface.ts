@@ -49,7 +49,7 @@ function candidates(x:number,z:number) {
   return bins.get(Math.floor(x/size)+":"+Math.floor(z/size));
 }
 
-// Never grant road access on the fill or the future I-5 crossing.
+// Use road triangles at either level. Fill cannot grant road access.
 export function exit4KeyAt(x:number,z:number) {
   const nearby=candidates(x,z);
   if(nearby)for(const {face,owner} of nearby)

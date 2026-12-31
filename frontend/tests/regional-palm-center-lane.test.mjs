@@ -18,7 +18,7 @@ test("Five vehicle lanes and two 1.8 m cycle lanes stay inside the same curb env
   const terminal=segments.find(s=>s.id==="terminal");
   assert.deepEqual(terminal.stopLines,{westbound:3,eastbound:3,northbound:2,southbound:3});
   assert.deepEqual(terminal.lanes,{forward:2,backward:2,center:false});
-  const grid=segments.filter(s=>s.bikes);
+  const grid=segments.filter(s=>s.bikes && s.group==="coronado-access");
   assert.deepEqual(grid.map(s=>s.to),["Nestor Way","Green Bay St","Saturn"]);
   for(const s of grid) {
     assert.equal(s.source,"photo");

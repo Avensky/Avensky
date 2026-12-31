@@ -513,14 +513,14 @@ impl Catalog {
     // Keep vertical barriers on their own non-drivable collider. They
     // travel with the page and consume the normal live triangle budget.
     pub(crate) fn add_walls(
-        &mut self, faces: &[[[f32; 3]; 3]], groups: InteractionGroups,
+        &mut self, faces: &[[[f32; 3]; 3]], groups: InteractionGroups, tag: u128,
     ) -> Result<()> {
         if faces.is_empty() { return Ok(()); }
         let mut patch = Self {
             frame: self.frame, revision: self.revision, tiles: Map::new(),
             owners: Map::new(), widened: Map::new(),
         };
-        patch.add_clipped(faces, groups, crate::loose_surface::Surface::Firm as u128, true)?;
+        patch.add_clipped(faces, groups, tag, true)?;
         self.append_layer(patch, false)
     }
 
@@ -957,13 +957,13 @@ mod tests {
             let road = quad([7751., y, 15471.], [7751., y, 15479.],
                             [7769., y, 15479.], [7769., y, 15471.]);
             catalog.add_deck(&road, groups, 1).unwrap();
-            assert!(catalog.add_walls(&road, groups).is_err());
+            assert!(catalog.add_walls(&road, groups, 0).is_err());
         }
         let overview = catalog.road_overview();
         let wall = quad([7752., 11., 15472.], [7768., 11., 15476.],
                         [7768., 12., 15476.], [7752., 12., 15472.]);
         assert!(catalog.add_deck(&wall, groups, 1).is_err());
-        catalog.add_walls(&wall, groups).unwrap();
+        catalog.add_walls(&wall, groups, 0).unwrap();
         assert_eq!(catalog.road_overview(), overview);
         assert_eq!(catalog.street_stop([7759., 11.5, 15474.]).unwrap()[1], 11.);
         let mut ring = MixedRing::new(catalog);
