@@ -6,6 +6,8 @@ import { strandStops } from "../src/worldBuilder/roads/strandJunctions.ts";
 import { palmJunction } from "../src/worldBuilder/roads/approachPlan.ts";
 import { delawareAccess,splitAccess } from "../src/worldBuilder/roads/channelizedAccess.ts";
 import { californiaApproach } from "../src/worldBuilder/roads/californiaApproach.ts";
+import { samplePalm } from "../src/world/palmAvenue.ts";
+import { elevation } from "../src/world/palmNorthGarden.ts";
 import { onPalmWest } from "../src/world/palmWest.ts";
 import { palmRainbow } from "../src/world/palmRainbow.ts";
 import { signalLenses } from "../src/world/palmSignalCycle.ts";
@@ -42,6 +44,37 @@ test("Delaware separates a right in and right out and keeps its island in the na
     }
   }
   assert.throws(()=>splitAccess(rows[0].toReversed(),point(length,0)),/Order the lip/);
+});
+
+test("Both Delaware turn guides keep four tires on grade around the island and curb returns",()=>{
+  const {island}=delawareAccess(west.sections);
+  const junction=west.junctions.find(j=>j.name==="Delaware");
+  const [enter,leave]=junction.approachGuides;
+  assert.equal(enter[0][0],4334);
+  assert.equal(leave.at(-1)[0],4286);
+  for(const [x,,z] of [enter[0],leave.at(-1)])
+    assert.ok(Math.abs(z-samplePalm(west.sections,x)[3]-1.825)<.001);
+  for(const [side,[x,,z]] of [[1,enter.at(-1)],[-1,leave[0]]]) {
+    assert.ok(Math.abs(x-junction.x-side*1.975)<.001);
+    const distance=z-(junction.z-junction.north);
+    assert.ok(distance>1.4 && distance<=4);
+  }
+  for(const path of [enter,leave]) for(const [i,[x,y,z]] of path.entries()) {
+    const a=path[Math.max(i-1,0)],b=path[Math.min(i+1,path.length-1)];
+    const length=Math.hypot(b[0]-a[0],b[2]-a[2]);
+    const dx=(b[0]-a[0])/length,dz=(b[2]-a[2])/length;
+    if(i) {
+      const step=Math.hypot(x-a[0],z-a[2]);
+      assert.ok(step>.95 && step<=1.001);
+    }
+    for(const axle of [-1.4,1.4]) for(const tire of [-.92,.92]) {
+      const u=x+axle*dx-tire*dz,v=z+axle*dz+tire*dx;
+      const [,h,c,n,,,,fall]=samplePalm(west.sections,u);
+      const ground=v>=n?h-(c-v)*fall:elevation(west.deck,u,v);
+      assert.ok(Math.abs(ground-y)<.09,"tire off pavement at "+[u,v]);
+      assert.ok(!covers([u,y,v],island),"tire on island at "+[u,v]);
+    }
+  }
 });
 
 test("California arms project each vehicle head in lane order and skip the bike buffer",t=>{
