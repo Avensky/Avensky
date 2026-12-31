@@ -1,3 +1,4 @@
+import { cityElectra, sheriffElectra, touringElectra } from "../electraFleet.ts";
 import type { Mesh } from "three";
 
 // Only dedicated glass primitives. The Camaro interior shares int1.001, and
@@ -76,7 +77,17 @@ const tacoma: readonly MirrorFit[] = [
     point: [3053,3612,6860], ranges: [[40,86],[94,99]] },
 ];
 
+// Both police liveries and the civilian touring fairing share the same
+// 32-vertex steering glass. Other trim changes the primitive ordinal.
+const electra: readonly MirrorFit[] = [
+  { material: "mirorglass__env_50_spec_", vertices: 32, count: 108, vertex: 0,
+    point: [-.51445293,.93501532,-.64434814], ranges: [[0,18],[18,36]] },
+];
+
 export const mirrorFits: Record<string, readonly MirrorFit[]> = {
+  [sheriffElectra]: electra,
+  [cityElectra]: electra,
+  [touringElectra]: electra,
   // Measured rear-facing islands in the commercial body atlases. Preserve
   // the separate angled spot mirrors on the split truck assemblies.
   "stage-tatra-815": [

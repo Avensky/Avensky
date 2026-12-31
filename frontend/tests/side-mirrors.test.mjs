@@ -488,3 +488,79 @@ test("a skinned wrecker reads the bound cab in metres and rejects a flexible or 
   assert.deepEqual(flex.sides,[]);
   flex.dispose();
 });
+
+test("Electra mirror feeds follow the bars through full lock even when mounted mid-turn",async()=>{
+  const { prepareCabinTrim }=await vite.ssrLoadModule("/src/vehicles/cockpit/cabinTrim.ts");
+  const { fitVehicleMirrors }=await vite.ssrLoadModule("/src/vehicles/tools/vehicleMirrors.ts");
+  const { cityElectra,sheriffElectra,touringElectra }=await vite.ssrLoadModule("/src/vehicles/electraFleet.ts");
+  for(const id of [cityElectra,sheriffElectra,touringElectra]) {
+    const frame=new Group(), steer=new Group();
+    steer.name="STEER";
+    steer.position.set(0,.337,.853);
+    const axis=new Vector3(0,.89,-.45).normalize();
+    steer.quaternion.setFromAxisAngle(axis,-.56);
+    frame.add(steer);
+    const g=new BufferGeometry(), vertices=[], indices=[];
+    for (const sign of [-1,1]) {
+      const offset=vertices.length/3;
+      for(let n=0;n<16;n++) {
+        const a=n*Math.PI/8;
+        vertices.push(sign*(.462+.075*Math.cos(a)),.97+.049*Math.sin(a),-.64);
+      }
+      for(let n=0;n<18;n++) indices.push(offset,offset+1+n%14,offset+2+n%14);
+    }
+    g.setAttribute("position",new Float32BufferAttribute(vertices,3));
+    g.attributes.position.setXYZ(0,-.51445293,.93501532,-.64434814);
+    g.setIndex(indices);
+    const original=new MeshStandardMaterial({name:"mirorglass__env_50_spec_"});
+    const pane=new Mesh(g,original);
+    steer.add(pane);
+    const restore=fitVehicleMirrors(frame,id);
+    assert.ok(pane.material.userData.mirrorFace);
+    const rig=prepareCabinTrim(frame,id,true);
+    try {
+      assert.deepEqual(rig.sides.sort(),["left","right"]);
+      rig.apply(undefined,true);
+      const eye=new PerspectiveCamera(48,1.6,.02,100);
+      eye.position.set(0,1.6,-.85);
+      for(const angle of [-.56,0,.56]) {
+        steer.quaternion.setFromAxisAngle(axis,angle);
+        for(const side of ["left","right"]) {
+          const panel=frame.getObjectByName("driver-"+side+"-mirror-display");
+          assert.equal(panel.parent,steer);
+          assert.equal(panel.geometry.attributes.position.count,54);
+          eye.lookAt(panel.getWorldPosition(new Vector3()));
+          rig.tick(2+angle,true,eye);
+          assert.ok(panel.visible);
+          assert.ok(panel.camera.getWorldDirection(new Vector3()).z<-.62);
+        }
+      }
+      steer.removeFromParent();
+      rig.tick(4,true,eye);
+      assert.equal(readSecondaryVehicleViews().length,0);
+    } finally { rig.dispose();restore(); }
+    assert.equal(pane.material,original);
+    assert.equal(steer.children.length,1);
+    g.attributes.position.setX(0,-.5);
+    assert.equal(fitVehicleMirrors(frame.add(steer),id),undefined);
+  }
+});
+
+test("a narrow ZX-6R fairing has two fixed camera panes and no center mirror",async()=>{
+  const { prepareCabinTrim }=await vite.ssrLoadModule("/src/vehicles/cockpit/cabinTrim.ts");
+  const root=new Group(), g=new BufferGeometry();
+  g.setAttribute("position",new Float32BufferAttribute([
+    -.44,1,.52, -.32,1,.52, -.4,1.08,.52,
+     .44,1,.52,  .32,1,.52,  .4,1.08,.52,
+  ],3));
+  g.setAttribute("mirrorPane",new Float32BufferAttribute([1,1,1,1,1,1],1));
+  const m=new MeshStandardMaterial();
+  m.userData.mirrorMask="vMirrorPane";
+  root.add(new Mesh(g,m));
+  const rig=prepareCabinTrim(root,"review-kawasaki-ninja-zx-6r",true);
+  try {
+    rig.apply(undefined,true);
+    assert.deepEqual(rig.sides.sort(),["left","right"]);
+    assert.equal(root.children.filter(c=>c.isCamera).length,2);
+  } finally {rig.dispose();}
+});
