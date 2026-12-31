@@ -543,6 +543,42 @@ impl Catalog {
         self.append_layer(patch, trail)
     }
 
+    // Grid-aligned infill can share an existing page without rewriting its
+    // pavement, trail flags or dependencies. Reject any cell spanning pages.
+    pub(crate) fn add_street_ground(
+        &mut self, quads: impl Iterator<Item = [[f32; 3]; 4]>, groups: InteractionGroups, tag: u128,
+    ) -> Result<()> {
+        let mut patch = Self { frame:self.frame, revision:self.revision, tiles:Map::new(), owners:Map::new(), widened:Map::new() };
+        for quad in quads {
+            let [x, _, z] = quad[0];
+            let east = (self.frame[0] + f64::from(x)).round() as i32;
+            let north = (-self.frame[1] - f64::from(z)).round() as i32;
+            let k = (east.div_euclid(10)*10, -(-north).div_euclid(10)*10);
+            let pts = quad.map(|[x, y, z]| point![x, y, z]);
+            if !pts.iter().all(|p| in_tile(p, k, self.frame) && (0.5..=35.).contains(&p.y)) {
+                return Err("street ground outside page");
+            }
+            let tile = patch.tiles.entry(k).or_insert_with(|| Tile {
+                kind: TileKind::Ground, faces: 0,
+                colliders: vec![TileMesh::Indexed(IndexedMesh {
+                    points: Vec::new(), faces: Vec::new(), groups, tag, trail: false,
+                })],
+            });
+            let TileMesh::Indexed(mesh) = &mut tile.colliders[0] else { return Err("street mesh") };
+            if tile.faces >= 8 { return Err("street ground density"); }
+            // Weld adjacent 5 m quads before cooking internal edges.
+            let [nw,sw,ne,se] = pts.map(|p| {
+                if let Some(i) = mesh.points.iter().position(|a| *a == p) { return i as u32; }
+                let i = mesh.points.len() as u32;
+                mesh.points.push(p);
+                i
+            });
+            mesh.faces.extend([[nw,sw,ne],[ne,sw,se]]);
+            tile.faces += 2;
+        }
+        self.append_layer(patch, false)
+    }
+
     fn append_layer(&mut self, patch: Self, trail: bool) -> Result<()> {
         let added = patch.tiles.keys().filter(|k| !self.tiles.contains_key(*k)).count();
         if self.tiles.len() + added > MAX_PAGED_TILES { return Err("catalog cap"); }
@@ -920,6 +956,24 @@ mod tests {
     }
     fn open(b:&[u8])->Result<Catalog> {
         Catalog::decode(b,Sha256::digest(b).into(),InteractionGroups::all(),2,1)
+    }
+    #[test]
+    fn regional_ground_pages_keep_road_order_and_reject_spills() {
+        let groups = InteractionGroups::all();
+        let b = fixture();
+        let mut c = Catalog::decode_paged(&b,Sha256::digest(&b).into(),groups,2,1).unwrap();
+        let quad = |x: f32| [[x,1.,0.],[x,1.,10.],[x+10.,1.,0.],[x+10.,1.,10.]];
+        assert!(c.add_street_ground([quad(30.),quad(41.)].into_iter(),groups,2).is_err());
+        assert_eq!(c.tile_count(),3);
+        c.add_street_ground([quad(10.),quad(30.)].into_iter(),groups,2).unwrap();
+        assert_eq!(c.kind((10,0)),Some(TileKind::GroundRoad));
+        assert_eq!(c.kind((30,0)),Some(TileKind::Ground));
+        assert_eq!(c.kind((40,0)),None);
+        let t = &c.tiles[&(10,0)];
+        assert_eq!(t.faces,4);
+        assert_eq!(t.colliders[0].cook().unwrap().user_data,2);
+        assert_eq!(t.colliders[1].cook().unwrap().user_data,1);
+        assert_eq!(c.tiles[&(30,0)].faces,2);
     }
     #[test]
     fn regional_palm_coronado_south_arms_keep_separate_deck_limits() {
