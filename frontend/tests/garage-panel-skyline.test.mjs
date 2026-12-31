@@ -107,3 +107,24 @@ test("sparse R34 door normals share a crown without changing hard returns or sou
   release();
   assert.equal(mesh.geometry,source);
 });
+
+test("the R34 blends the door reflection after interpolation for both paint and clear coat", async()=>{
+  const {ShaderLib,ShaderChunk,MeshPhysicalMaterial} = await import("three");
+  const {skylinePaint}=await import("../src/game/preview/skylinePaint.ts");
+  for(const type of ["standard","physical"]) {
+    const material = type==="standard" ? new MeshStandardMaterial() : new MeshPhysicalMaterial();
+    const shader = {...ShaderLib[type],uniforms:{}};
+    skylinePaint(material,true);
+    material.onBeforeCompile(shader);
+    assert.match(shader.vertexShader,/avSkylineCrown = normalMatrix/);
+    const source=shader.fragmentShader.replace("#include <normal_fragment_begin>",ShaderChunk.normal_fragment_begin);
+    const begin=source.indexOf("vec3 nonPerturbedNormal = normal;");
+    const blend=source.indexOf("normal = normalize(mix(normal,avCrown");
+    const coat=source.indexOf("nonPerturbedNormal = normal;",blend);
+    assert.ok(begin>0 && blend>begin && coat>blend && coat<source.indexOf("#include <normal_fragment_maps>"));
+    assert.match(source,/smoothstep\(.56,.79,dot\(normal,avCrown\)\)/);
+    skylinePaint(material,false);
+    assert.equal(shader.uniforms.avSkylineStock.value,0);
+    material.dispose();
+  }
+});
