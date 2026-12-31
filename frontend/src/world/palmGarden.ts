@@ -20,12 +20,35 @@ function sample(rows: number[][], x: number, col: number) {
   return a[col] + (b[col] - a[col]) * (x - a[0]) / (b[0] - a[0]);
 }
 
+// The street scheduler can advance the same sequence without drawing a
+// crown. A saved site can then replay its plants independently of load order.
+export function gardenSequence(seed: number) {
+  function random() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  return { random, state: () => seed, reset: (value: number) => { seed = value; } };
+}
+
 // A crossing and its approach vegetation each own one batch per regional
 // material. A private seed keeps their placement independent of load order.
 export function gardenBrush(seed: number, compact = false) {
   const batches = new Map<number, number[]>();
   const plants = plantRecorder(batches);
+  const sequence = gardenSequence(seed);
+  const random = sequence.random;
+  let instances = false;
+  function replay(start: number, direct: boolean, emit: () => void) {
+    const prior = sequence.state(), previous = instances;
+    sequence.reset(start);
+    instances = direct;
+    try { emit(); } finally {
+      instances = previous;
+      sequence.reset(prior);
+    }
+  }
   function tri(color: number, a: Point, b: Point, c: Point) {
+    if (instances && plants.capture(a,b,c)) return;
     let data = batches.get(color);
     if (!data) batches.set(color, data = []);
     data.push(...a, ...b, ...c);
@@ -34,11 +57,6 @@ export function gardenBrush(seed: number, compact = false) {
     tri(color, a, b, c);
     tri(color, a, c, d);
   }
-  function random() {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  }
-
   // Trunks and forked limbs keep a continuous taper, including the root flare.
   function stem(a: Point, b: Point, r: number, s: number, color = bark, sides = 6) {
     const ring = ([x, y, z]: Point, radius: number, i: number): Point =>
@@ -158,7 +176,8 @@ export function gardenBrush(seed: number, compact = false) {
     }
   }
 
-  function finish(): Layer[] {
+  function finish(anchor?: BufferGeometry): Layer[] {
+    plants.bind(anchor);
     return [...batches].map(([layer, vertices]) => {
       const geometry = new BufferGeometry();
       geometry.setAttribute("position",new Float32BufferAttribute(vertices,3));
@@ -169,17 +188,17 @@ export function gardenBrush(seed: number, compact = false) {
     });
   }
   return {
-    tri, quad, random, mound, finish,
+    tri, quad, random, mound, finish, replay,
     // Keep a single distant silhouette for scrub on the freeway cuts.
     // Only this green mound gets a bush instance. Stone riprap and parts
     // of other plants also use mound() and must stay outside the swap.
     scrub: (p: Point, r: number, height: number) =>
-      plants.draw("bush", p, () => mound(p,r,height,leaf,lime)),
-    palm: (p: Point, h: number) => plants.draw("palm", p, () => palm(p,h)),
-    tree: (p: Point, h: number) => plants.draw("tree", p, () => tree(p,h)),
+      plants.draw("bush", p, () => mound(p,r,height,leaf,lime), instances),
+    palm: (p: Point, h: number) => plants.draw("palm", p, () => palm(p,h), instances),
+    tree: (p: Point, h: number) => plants.draw("tree", p, () => tree(p,h), instances),
     bush: (p: Point, r: number, bloom: boolean) =>
-      plants.draw(bloom ? "flower" : "bush", p, () => bush(p,r,bloom)),
-    agave: (p: Point, r: number) => plants.draw("agave", p, () => agave(p,r))
+      plants.draw(bloom ? "flower" : "bush", p, () => bush(p,r,bloom), instances),
+    agave: (p: Point, r: number) => plants.draw("agave", p, () => agave(p,r), instances)
   };
 }
 

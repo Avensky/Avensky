@@ -4,6 +4,47 @@ use super::super::{POINT_LOMA_MANIFEST, native_pavement, open, paved_wheels, rac
 mod baja_drive;
 
 #[test]
+fn regional_coronado_avenue_cuts_high_ground_only_under_the_approach() {
+    use super::super::{FRAME, MixedRing, Scene};
+    use crate::{loose_surface::Surface, weather::pavement::PAVEMENT_TAG};
+    use sha2::{Digest, Sha256};
+
+    // A raised survey cell beneath the final flat approach and another
+    // beyond its endpoint. Both are inside the grading search margin.
+    let mut bytes = b"AVMIX001".to_vec();
+    for value in FRAME { bytes.extend(value.to_le_bytes()); }
+    for n in [2u32, 0] { bytes.extend(n.to_le_bytes()); }
+    for dx in [0u32, 20] {
+        for word in [492080 + dx, 3604350, 1, 3, 1] { bytes.extend(word.to_le_bytes()); }
+        for [x, z] in [[7356f32, 15466.], [7356., 15475.], [7365., 15475.]] {
+            for value in [x + dx as f32, 18., z] { bytes.extend(value.to_le_bytes()); }
+        }
+        for i in 0..3u32 { bytes.extend(i.to_le_bytes()); }
+    }
+    let groups = InteractionGroups::all();
+    let dirt = Surface::Dirt as u128;
+    let mut catalog = Catalog::decode_paged(
+        &bytes, Sha256::digest(&bytes).into(), groups, dirt, PAVEMENT_TAG,
+    ).unwrap();
+    install(&mut catalog, groups).unwrap();
+    let mut ring = MixedRing::new(catalog);
+    let mut scene = Scene {
+        colliders: &mut ColliderSet::new(), bodies: &mut RigidBodySet::new(),
+        islands: &mut IslandManager::new(), query: &mut QueryPipeline::new(),
+    };
+    let [x, y, z] = streets::plan().routes["coronadoApproach"][0];
+    for (dx, height, tag) in [(0, y, PAVEMENT_TAG), (20, 18., dirt)] {
+        ring.sync_room(&mut scene, &[(492080 + dx, 3604350)].into(), 4).unwrap();
+        let ray = Ray::new(point![x + dx as f32, 20., z], -Vector::y());
+        let (handle, depth) = scene.query.cast_ray(
+            scene.bodies, scene.colliders, &ray, 20., true, QueryFilter::only_fixed(),
+        ).unwrap();
+        assert_eq!(scene.colliders[handle].user_data, tag);
+        assert!((20. - depth - height).abs() < 0.003);
+    }
+}
+
+#[test]
 fn regional_palm_north_bank_clears_old_ground_across_tile_seam() {
     let (p,n) = (plan(),north_plan());
     for [x,z,height] in [[7095.635,14451.387,6.8554],[7095.635,14525.387,3.3352],

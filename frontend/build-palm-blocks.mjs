@@ -17,7 +17,10 @@ import loop from "../avenlab-server/src/world/palmLoop.json" with {type:"json"};
 const arg=process.argv[2]??"--check";
 // Read a single editor recipe or a list. Export reusable pieces and
 // traffic paths in block-local coordinates, never another playable map.
-if(arg==="--grid") {
+if(arg==="--stream-grid") {
+  const {measureStreetBlocks}=await import("./scripts/measure-street-blocks.mjs");
+  console.log(JSON.stringify(measureStreetBlocks()));
+} else if(arg==="--grid") {
   const {buildPalmGrid}=await import("./src/worldBuilder/roads/palmGrid.ts");
   const edits=process.argv[3]?JSON.parse(await readFile(process.argv[3],"utf8")):{};
   console.log(JSON.stringify(buildPalmGrid(edits),null,2));

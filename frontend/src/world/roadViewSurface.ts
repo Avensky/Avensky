@@ -10,12 +10,13 @@ import { onPalmDeck, palmCrossing } from "./palmCrossing.ts";
 import { onPalmWest, palmWest } from "./palmWest.ts";
 import { palmMain, nearPalmMain } from "./palmMain.ts";
 import { onPalmMain } from "./palmMainSurface.ts";
-import { palmStreets } from "./palmStreets.ts";
+import { streetBlockWindow } from "../worldBuilder/roads/streetBlockStream.ts";
+import { palmStreetBlocks } from "./palmStreets.ts";
 import { bajaTrail, onBajaTrail } from "./bajaTrail.ts";
 import { palmMedians } from "./palmMedians.ts";
 import { palmSidewalk } from "./palmSidewalk.ts";
 import { palmRainbow, onPalmRainbow } from "./palmRainbow.ts";
-import { onPalmStreet } from "./palmWestSurface.ts";
+import { nearPalmStreetBlocks, palmStreetKeyAt } from "./palmWestSurface.ts";
 import { roadProcessor } from "./regionalRoadProcessor";
 
 export type Layer = { layer: number; geometry: BufferGeometry };
@@ -85,6 +86,17 @@ export function streamRoadSectors(
     loaded.delete(key);
     scene?.invalidate();
   };
+  function streetStream() {
+    const {blocks}=palmStreetBlocks(trail);
+    return streetBlockWindow(blocks,!!display,(key,layers)=>{
+      const old=loaded.get(key);
+      loaded.set(key,layers);
+      display?.(key,layers);
+      scene?.invalidate();
+      if(old)dispose(old);
+    },clear);
+  }
+  let streets:ReturnType<typeof streetStream>|undefined;
   let wanted = new Set<string>();
   async function compose(key: string) {
     const base = raw.get(key);
@@ -109,6 +121,7 @@ export function streamRoadSectors(
   signal.addEventListener("abort", () => {
     for (const request of pending.values()) request.abort();
     for (const key of loaded.keys()) clear(key);
+    streets=undefined;
     raw.clear();
     pending.clear();
     retryAt.clear();
@@ -156,7 +169,12 @@ export function streamRoadSectors(
       }
       if (west) {
         stream("palm-west",x>=3780 && x<=6970 && z>=14150 && z<=15170,palmWest);
-        stream("palm-streets",x>=4140 && x<=7790 && z>=13900 && z<=15880,()=>palmStreets(trail));
+        // Create recipes only on approach. The window evicts all visual
+        // resources on departure, including a teleport to another city.
+        const near=nearPalmStreetBlocks(x,z);
+        if(!streets && near)streets=streetStream();
+        streets?.update(x,z);
+        if(!near && streets && !streets.active.size)streets=undefined;
         if (trail) stream("baja-trail",x>=5440 && x<=6560 && z>=14200 && z<=15800,bajaTrail);
       }
       wanted = new Set<string>();
@@ -192,7 +210,10 @@ export function streamRoadSectors(
       if (crossing && loaded.has("palm-crossing") && onPalmDeck(x,z)) return true;
       if (station && loaded.has("palm-station") && onPalmStation(x,z)) return true;
       if (west && loaded.has("palm-west") && onPalmWest(x,z)) return true;
-      if (west && loaded.has("palm-streets") && onPalmStreet(x,z)) return true;
+      if (west) {
+        const owner=palmStreetKeyAt(x,z);
+        if(owner)return !!loaded.get(owner)?.length;
+      }
       if (rainbow && loaded.has("palm-rainbow") && onPalmRainbow(x,z)) return true;
       if (trail && loaded.has("baja-trail") && onBajaTrail(x,z)) return true;
       if (crossing && loaded.has("palm-main") && onPalmMain(x,z)) return true;
