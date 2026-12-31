@@ -347,7 +347,7 @@ impl PhysicsWorld {
             v.windup=Default::default();
             v.brake_heat=Default::default();
             v.landing=Default::default();v.parking_tires=Default::default();
-            v.rotors=Default::default();v.water_lift=[0.;4];v.small_craft=Default::default();v.ram=crate::ram::RamState::default();
+            v.rotors=Default::default();v.water_lift=Default::default();v.small_craft=Default::default();v.ram=crate::ram::RamState::default();
             v.throttle=0.0;v.steer=0.0;v.brake=0.0;v.handbrake=0.0;v.pitch=0.0;v.yaw=0.0;v.roll=0.0;v.ascend=0.0;
             v.player_flags=0;v.vehicle_flags=if v.powertrain.running { VehicleStateFlags::ENGINE_ON } else { VehicleStateFlags::empty() };v.steer_angle=0.0;v.steer_rate=0.0;v.steering=SteeringState::default();
             self.vehicle_health.insert(id,crate::vehicle_health::VehicleHealth::new(v.config.hull_hp));
@@ -478,7 +478,8 @@ impl PhysicsWorld {
         };
         wheels
             .iter()
-            .map(|w| {
+            .enumerate()
+            .map(|(index, w)| {
                 let id = match w.debug_id.as_str() {
                     "FL" => "fr",
                     "FR" => "fl",
@@ -488,7 +489,7 @@ impl PhysicsWorld {
                 };
 
                 PhysicsWheelSnapshot {
-                    id: id.to_string(),
+                    id: if index < 4 { id.to_string() } else { format!("{id}{}", index / 2) },
                     position: w.world_center,
                     rotation: w.world_rotation,
                     radius: w.radius,
@@ -1295,14 +1296,14 @@ impl PhysicsWorld {
     fn vehicle_recovery_support_at(&self, config: VehicleConfig, pose: Isometry<Real>, road: f32, ignored: Option<ColliderHandle>) -> bool {
         let mut filter = QueryFilter::only_fixed();
         filter.exclude_collider = ignored;
-        [(config.front_track_width*0.5,config.front_axle_z),(-config.front_track_width*0.5,config.front_axle_z),(config.rear_track_width*0.5,config.rear_axle_z),(-config.rear_track_width*0.5,config.rear_axle_z)].iter().all(|(x,z)|{
-            let p=pose*point![*x,0.0,*z];let ray=Ray::new(point![p.x,p.y+2.0,p.z],-Vector::y());
+        config.support_mounts().all(|(x,z)|{
+            let p=pose*point![x,0.0,z];let ray=Ray::new(point![p.x,p.y+2.0,p.z],-Vector::y());
             self.query_pipeline.cast_ray_and_get_normal(&self.bodies,&self.colliders,&ray,6.0,true,filter).is_some_and(|(_,hit)|hit.time_of_impact>0.01&&hit.normal.y>0.7&&(ray.origin.y-hit.time_of_impact-road).abs()<0.8)
         })
     }
 
     /// The shared starter yard has adjacent bays, not combat spawn circles.
-    /// Test actual chassis clearance and all four wheel supports before adding
+    /// Test actual chassis clearance and all physical wheel supports before adding
     /// a body; both teams see the same occupied bays and parked vehicles.
     pub(crate) fn road_spawn_clear(&self, config: crate::vehicle_state::VehicleConfig, pose: Isometry<Real>, road: f32) -> bool {
         let ([hx, hy, hz], [cx, cy, cz]) = config.clearance_box();
@@ -1547,7 +1548,7 @@ impl PhysicsWorld {
                 player_flags: 0,
                 powertrain: Powertrain::new(config.resources),
                 cockpit: crate::cockpit::Cockpit::default(),
-                rotors: Default::default(), water_lift: [0.; 4], small_craft: Default::default(),
+                rotors: Default::default(), water_lift: Default::default(), small_craft: Default::default(),
             },
         );
 
@@ -1781,7 +1782,7 @@ impl PhysicsWorld {
             vehicle.vehicle_flags.remove(VehicleStateFlags::BOOST);
         }
         if transfer.is_some() {
-            vehicle.water_lift = [0.; 4];
+            vehicle.water_lift = Default::default();
             vehicle.handbrake = 0.;
             vehicle.vehicle_flags.remove(VehicleStateFlags::DECK_HOLD);
         }
@@ -3257,7 +3258,7 @@ mod tests {
             let handle = world.spawn_vehicle_with_config("player".into(), id, "red", config)
                 .unwrap_or_else(|e| panic!("{id}: {e}"));
             let start = *world.bodies[handle].position();
-            assert_eq!(world.wheels[&handle].len(), 4);
+            assert_eq!(world.wheels[&handle].len(), config.wheels, "{id}");
             for _ in 0..60 { world.step(SIMULATION_DT); }
             world.vehicles.get_mut("player").unwrap().throttle = 1.0;
             for _ in 0..180 { world.step(SIMULATION_DT); }
@@ -3735,7 +3736,7 @@ mod tests {
         let mut rear_peak = 0_f32;
         for _ in 0..40 {
             world.step(SIMULATION_DT);
-            let [fl,fr,rl,rr] = world.vehicles["driver"].water_lift;
+            let [fl,fr,rl,rr, ..] = world.vehicles["driver"].water_lift;
             front_first |= fl.min(fr)>0.04 && rl.max(rr)==0.;
             rear_peak = rear_peak.max(rl.min(rr));
         }

@@ -236,8 +236,8 @@ fn install_parts(mut c: VehicleConfig, stages: &Map<String, Value>) -> Result<Ve
 // or fallback. The same request can contain a practice powertrain, but only
 // the running gear crosses into Free Drive. Never accept raw physics fields.
 pub(crate) fn regional_ride(base: VehicleConfig, request: Option<&Value>) -> Result<VehicleConfig, String> {
-    if !base.wheeled_ground() || base.motorcycle || base.wheels != 4 {
-        return Err("This vehicle has no four-wheel garage setup.".into());
+    if !base.wheeled_ground() || base.motorcycle {
+        return Err("This vehicle has no road suspension setup.".into());
     }
     let mut fit = match request {
         Some(v) => serde_json::from_value::<Ride>(v.clone()).map_err(|_| "Invalid garage settings")?,
@@ -272,7 +272,7 @@ pub fn garage_ride(c: VehicleConfig, value: &Value) -> Result<VehicleConfig, Str
 }
 
 fn apply_ride(mut c: VehicleConfig, r: Ride) -> Result<VehicleConfig, String> {
-    if c.tracked || c.wheels != 4 || [r.height, r.spring, r.compression, r.rebound, r.front, r.rear]
+    if !c.wheeled_ground() || [r.height, r.spring, r.compression, r.rebound, r.front, r.rear]
         .iter().any(|v| !(-2..=2).contains(v)) {
         return Err("Unsupported suspension setting".into());
     }
