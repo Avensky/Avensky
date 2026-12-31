@@ -6,7 +6,7 @@ import { applyTrialPaint, finishes } from "../../vehicles/cosmetics/trialFinish.
 import { normalizedWheels } from "../../vehicles/tools/normalizedWheels.ts";
 import { splitRoadWheels } from "../../vehicles/tools/packedRoadWheels.ts";
 import { prepareTrialSurfaces } from "../../vehicles/tools/trialSurfaces.ts";
-import { roadMetadata, singleCabFordId, platinumId, stockTrxId, coloradoId, centennialId, raptorCrewId, usesPickupProfile, workshopMetadata, workshopPortraits, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
+import { roadMetadata, singleCabFordId, platinumId, stockTrxId, coloradoId, centennialId, raptorCrewId, lightbodyId, usesPickupProfile, workshopMetadata, workshopPortraits, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
 import { bayFrame, trialDisplayScale } from "./workshopFraming.ts";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "./windowTones.ts";
 import centers from "./roadCenters.json" with {type:"json"};
@@ -51,6 +51,9 @@ export function reserveFleetPortrait(id:string, slots:Set<string>) {
 const pickupSurfaces = new Map([
   [platinumId, { glass: 1, paint: ["F450_Body", "Tailgate_Shell"], lamps: [[120, 410]] }],
   [stockTrxId, { glass: 1, paint: ["TRX_Body", "TRX_Hood", "TRX_Tailgate"], lamps: [[359, 1721], [137, 379]] }],
+  [lightbodyId, { glass: 3, paint: ["LB85_Hood_Lightbody_Paint", "LB85_Tailgate_Lightbody_Paint",
+    "LB85_Door_Left_Lightbody_Paint", "LB85_Door_Right_Lightbody_Paint", "LB85_Bumper_Lightbody_Paint",
+    "LB85_Cab_Lightbody_Paint"], lamps: [[22, 24]] }],
   [coloradoId, { glass: 3, paint: ["Colorado_Body", "Tail_Paint", "Hood_Paint", "Left_Paint", "Right_Paint"], lamps: [[458, 614]] }],
   [centennialId, { glass: 1, paint: ["CEN_Body", "CEN_DoorLeft", "CEN_DoorRight"], lamps: [[232, 412]] }],
   [raptorCrewId, { glass: 1, paint: ["F150_Body"], lamps: [[222, 140]] }],

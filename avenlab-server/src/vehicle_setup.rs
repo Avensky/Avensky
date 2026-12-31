@@ -212,6 +212,7 @@ const RAM_TRX: &str = "review-cars3-2021-ram-1500-trx";
 const COLORADO_Z71: &str = "review-colorado-z71";
 const SILVERADO_CENTENNIAL: &str = "review-silverado-centennial";
 const RAPTOR_CREW: &str = "review-f150-raptor-crew";
+pub(crate) const LIGHTBODY_85: &str = "review-lightbody-85";
 
 // Workshop pickups use regional garage departure and the Palm route. Keep
 // them out of STAGING_TEST_VEHICLES, which also authorizes editor and marina.
@@ -377,13 +378,32 @@ fn fit_trail_struts(c: &mut VehicleConfig, strapped: bool) {
     }
 }
 
+// Six-speed game calibration for the short pickup. The work profile owns
+// axle weights, load response, bump travel, damping and roll stiffness.
+fn fit_lightbody(c: &mut VehicleConfig) {
+    c.engine_force = c.mass * 3.5;
+    c.all_terrain_tires = true;
+    c.differential = FORTUNER.differential;
+    c.max_steer_angle = 0.55;
+    c.suspension_rest_length = 0.117;
+    // The 105 mm curb droop leaves 20 mm for a raised perch or softer
+    // spring. Apply the strap after fit() replaces the pickup settings.
+    let axle = c.pickup.as_mut().expect("compact pickup suspension");
+    axle.droop_limit = Some(0.125);
+    c.resources.model.redline_rpm = 5200.;
+    c.resources.model.max_rpm = 5700.;
+    c.resources.shift_seconds = 0.31;
+    c.resources.model.gear_ratios = [3.60, 2.09, 1.49, 1.12, 0.87, 0.69];
+}
+
 fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     // Dormant until a licensed release adds the exact Utility profile.
     // Never substitute the generic truck tune for this tall chassis.
     if entry.id == "stage-silverado-ambulance" { return ambulance_road_config(); }
     let id = entry.id.as_str();
     let [width, height, length] = entry.dimensions;
-    let light = entry.mass < 2000.0;
+    // The compact pickup is lighter than the generic car cutoff.
+    let light = id != LIGHTBODY_85 && entry.mass < 2000.0;
     let mut config = if light { GT86 } else { SIERRA };
     // A borrowed donor chassis is not proof that the new body has a mount.
     config.resources.nos_seconds = 0.0;
@@ -488,7 +508,11 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     } else {
         config.center_of_mass_height = entry.origin_y * if light { 0.8 } else { 0.85 };
     }
+    config.max_steer_angle = if length > 8.0 { 0.43 } else { 0.56 };
     work_suspension::fit(id, &mut config);
+    if id == LIGHTBODY_85 {
+        fit_lightbody(&mut config);
+    }
     physical_axles::fit(id, &mut config);
     config.wheel_y = config.wheel_radius + config.suspension_rest_length
         + config.suspension_max_length - config.suspension_sag - entry.origin_y;
@@ -497,7 +521,6 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     if entry.id.starts_with("review-kawasaki-") {
         config.center_of_mass_height = 0.22;
     }
-    config.max_steer_angle = if length > 8.0 { 0.43 } else { 0.56 };
     config.ackermann = 0.8;
     config.resources.utility = false;
     config.resources.model.final_drive = config.resources.model.effective_final_drive(config.wheel_radius, config.max_speed);
@@ -1094,12 +1117,13 @@ fn regional_work_fleet_workshop_trucks_only_use_the_palm_pickup_chassis() {
         let c = crate::world::regional_mixed_room::palm_vehicle_config(id).unwrap();
         assert!(c.pickup.is_some() && c.all_terrain_tires && c.suspension_fit.is_none(), "{id}");
         assert!(c.center_of_mass_height < 0.5 * c.front_track_width.min(c.rear_track_width), "{id}");
-        let bump = match id {
-            RAM_TRX | COLORADO_Z71 | SILVERADO_CENTENNIAL => 0.125,
-            _ => 0.155,
+        let (sag, bump) = match id {
+            LIGHTBODY_85 => (0.105, 0.118),
+            RAM_TRX | COLORADO_Z71 | SILVERADO_CENTENNIAL => (0.125, 0.125),
+            _ => (0.125, 0.155),
         };
         assert!((c.suspension_max_length - c.suspension_sag - bump).abs() < 1e-5, "{id}");
-        assert!((c.suspension_sag - 0.125).abs() < 1e-5, "{id}");
+        assert!((c.suspension_sag - sag).abs() < 1e-5, "{id}");
         assert!((c.nominal_chassis_y(0.) - row.origin_y).abs() < 1e-5, "{id}");
         assert!((c.nominal_wheel_center_y() + row.origin_y - row.wheel_radius).abs() < 1e-5, "{id}");
         let bounds = crate::road_hulls::shape(&c).compute_local_aabb();
@@ -1109,8 +1133,9 @@ fn regional_work_fleet_workshop_trucks_only_use_the_palm_pickup_chassis() {
 }
 
 #[test]
-fn regional_work_fleet_full_size_and_midsize_pickups_keep_their_own_hubs() {
+fn regional_work_fleet_pickups_keep_their_own_hubs() {
     for (id, front, rear, front_track, rear_track, radius, shell_center) in [
+        (LIGHTBODY_85, 1.583289, -1.31446, 1.572, 1.572, 0.34845, 0.),
         (F450_PLATINUM, 2.16764, -2.02236, 1.798, 1.9, 0.449, 0.),
         (RAM_TRX, 1.8435, -1.8435, 1.8542, 1.8742, 0.452, -0.1228),
         (COLORADO_Z71, 1.7745, -1.7855, 1.644, 1.676, 0.449, 0.),
@@ -1134,7 +1159,7 @@ fn regional_work_fleet_lift_and_mud_tires_preserve_the_fitted_arch_limits() {
         "height": 2, "spring": -2, "compression": -1, "rebound": 1,
         "tire_setup": {"compound": "mud", "pressure": -1}
     });
-    for (id, limit) in [(COLORADO_Z71, 0.125), (SILVERADO_CENTENNIAL, 0.125), (RAPTOR_CREW, 0.155)] {
+    for (id, limit) in [(LIGHTBODY_85, 0.118), (COLORADO_Z71, 0.125), (SILVERADO_CENTENNIAL, 0.125), (RAPTOR_CREW, 0.155)] {
         let base = crate::world::regional_mixed_room::palm_vehicle_config(id).unwrap();
         let fitted = crate::vehicle_tuning::regional_ride(base, Some(&ride)).unwrap();
         assert_eq!(fitted.tire_setup.fitted_compound(fitted.all_terrain_tires), "mud", "{id}");

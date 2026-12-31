@@ -1,8 +1,8 @@
 use super::*;
 use crate::physics::{PhysicsWorld, SIMULATION_DT};
-use crate::vehicle_setup::staging_fleet_config;
+use crate::vehicle_setup::{LIGHTBODY_85, staging_fleet_config, workshop_truck_config};
 
-const CASES: [(&str, f32); 7] = [
+const CASES: [(&str, f32); 8] = [
     ("stage-city-bus", 450.), // six online rider slots
     ("stage-garbage-truck", 2500.),
     ("stage-heavy-truck-01", 3500.),
@@ -10,11 +10,14 @@ const CASES: [(&str, f32); 7] = [
     ("stage-heavy-truck-03", 1200.),
     ("stage-medium-truck", 1600.),
     ("stage-van", 600.),
+    (LIGHTBODY_85, crate::harbor_delivery::PALLET_KG),
 ];
 
 fn platform(id: &str, bump: bool) -> (PhysicsWorld, RigidBodyHandle) {
     let mut w = crate::support::tests::blank_world();
-    let c = staging_fleet_config(id).unwrap();
+    let c = staging_fleet_config(id)
+        .or_else(|| workshop_truck_config(id))
+        .unwrap();
     let h = w
         .spawn_vehicle_with_config("driver".into(), id, "red", c)
         .unwrap();
@@ -90,11 +93,11 @@ fn settle(w: &mut PhysicsWorld, h: RigidBodyHandle, id: &str, kg: f32) -> f32 {
     0.5 * (wheels[2].compression + wheels[3].compression)
 }
 
-fn stop(w: &mut PhysicsWorld, h: RigidBodyHandle) -> f32 {
+fn stop(w: &mut PhysicsWorld, h: RigidBodyHandle, speed: f32) -> f32 {
     w.simulation_time_s = 12.;
     let start = w.bodies[h].translation().z;
-    w.bodies[h].set_linvel(Vector::z() * 14., true);
-    if let Some(&d) = w.semis.get(&h) { w.bodies[d].set_linvel(Vector::z() * 14., true); }
+    w.bodies[h].set_linvel(Vector::z() * speed, true);
+    if let Some(&d) = w.semis.get(&h) { w.bodies[d].set_linvel(Vector::z() * speed, true); }
     for _ in 0..420 {
         w.step(SIMULATION_DT);
         if w.bodies[h].linvel().z < 0.3 {
@@ -130,12 +133,13 @@ fn regional_work_fleet_axle_rates_and_ballast() {
             full > empty + 0.002 && (restored - empty).abs() < 0.002,
             "{id} rear sag {empty} {full} {restored}"
         );
-        let unloaded = stop(&mut w, h);
+        let speed = if id == LIGHTBODY_85 { 60. / 3.6 } else { 14. };
+        let unloaded = stop(&mut w, h, speed);
         let (mut w, h) = platform(id, false);
         settle(&mut w, h, id, kg);
-        let laden = stop(&mut w, h);
+        let laden = stop(&mut w, h, speed);
         println!(
-            "Work ride {id} kg={kg} rear_mm={:.1}/{:.1} stop_m={unloaded:.2}/{laden:.2}",
+            "Work ride {id} kg={kg} start_m_s={speed:.2} rear_mm={:.1}/{:.1} stop_m={unloaded:.2}/{laden:.2}",
             empty * 1000.,
             full * 1000.
         );
@@ -176,6 +180,48 @@ fn regional_work_fleet_loaded_split_bump_recovery() {
             roll > 0.01 && roll < 15. && w.wheels[&h].iter().all(|x| x.grounded),
             "{id} roll={roll}"
         );
+    }
+}
+
+#[test]
+fn regional_work_fleet_lightbody_turns_in_both_directions_under_load() {
+    let c = workshop_truck_config(LIGHTBODY_85).unwrap();
+    assert_eq!((c.mass, c.max_speed, c.engine_force), (1720., 40., 6020.));
+    assert!((c.brake_force - 14448.).abs() < 0.01);
+    assert_eq!((c.max_steer_angle, c.ackermann), (0.55, 0.8));
+    assert!((c.wheel_y + 0.48060).abs() < 1e-5);
+    assert_eq!(c.pickup.unwrap().droop_limit, Some(0.125));
+    assert_eq!((c.arb_front, c.arb_rear), (15800., 9200.));
+    for kg in [0., crate::harbor_delivery::PALLET_KG] {
+        let turn = |side: f32| {
+            let (mut w, h) = platform(LIGHTBODY_85, false);
+            settle(&mut w, h, LIGHTBODY_85, kg);
+            w.simulation_time_s = 12.;
+            w.vehicles.get_mut("driver").unwrap().brake = 0.;
+            w.bodies[h].set_linvel(Vector::z() * 7., true);
+            let start = w.bodies[h].translation().x;
+            let mut peak = 0_f32;
+            for tick in 0..120 {
+                let steer = if tick < 60 { side * 0.25 } else { 0. };
+                w.vehicles.get_mut("driver").unwrap().steer = steer;
+                w.step(SIMULATION_DT);
+                assert!((w.bodies[h].rotation() * Vector::y()).y > 0.95);
+                for wheel in &w.wheels[&h] {
+                    assert!(wheel.compression <= c.suspension_max_length + 1e-4);
+                    if wheel.steer {
+                        peak = peak.max(wheel.steer_angle.abs());
+                    } else {
+                        assert_eq!(wheel.steer_angle, 0.);
+                    }
+                }
+            }
+            assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));
+            assert!((0.04..0.66).contains(&peak));
+            w.bodies[h].translation().x - start
+        };
+        let (left, right) = (turn(1.), turn(-1.));
+        println!("Lightbody kg={kg} mirrored lateral offsets {left:.3}/{right:.3}");
+        assert!(left * right < -0.01, "no mirrored turn at {kg} kg");
     }
 }
 

@@ -31,27 +31,31 @@ export function coronadoProfile(x:number) {
     yellow:(x>=7730?1:west-east)*w/2,cycleLanes:1};
 }
 
-export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approach:P[],grade:number) {
+export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approach:P[],grade:number,hollisterTangent:number) {
   const walls:P[][]=[],walks:P[][]=[],curbs:P[][]=[],coronadoOverEast:P[]=[],coronadoLoopSouth:P[]=[];
   const level=(x:number)=>grade+(12.35-grade)*ease(7420,7490,x)-1.60*ease(7590,7680,x);
   const at=(x:number,d:number,h=0)=>p(x,level(x)+h,centre+d);
   const face=(a:P,b:P,c:P,d:P)=>{walls.push([a,b,c],[a,c,d]);};
   const corner=layout.entrance.lanes[0]-12;
   const {west,east,off}=outerCorners;
-  const xs=[westStop,7395,7400,7406,deck.hollisterLanding,7418,7420,7427,7443,7462,7488,7490,7590,7629,
+  const xs=[westStop,hollisterTangent,7395,7400,7406,deck.hollisterLanding,7418,7420,7427,7443,7462,7488,7490,7590,7629,
     7640,7667,7680,deck.outerLanding,corner,west.cap,7702,7708,east.cap,off.cap,7730,7778];
   for(let x=7430;x<7778;x+=10)if(!xs.includes(x))xs.push(x);
   xs.sort((a,b)=>a-b);
+  // The eastbound sidewalk starts at the tangent of the Hollister flare,
+  // 2.4 m beyond the opposite stop bar. Keep this short seam straight.
+  const southEdge=(x:number)=>coronadoProfile(x<=hollisterTangent?westStop:x).edge(1);
   for(let i=1;i<xs.length;i++){
     const a=xs[i-1],b=xs[i],s=coronadoProfile(a),t=coronadoProfile(b);
     for(const layer of [2,5]){
       const h=(x:number)=>layer===2?0:-.42-.70*ease(7440,7470,x)*ease(7630,7600,x);
-      quad(layer,at(a,-s.edge(-1),h(a)),at(a,s.edge(1),h(a)),at(b,t.edge(1),h(b)),at(b,-t.edge(-1),h(b)));
+      quad(layer,at(a,-s.edge(-1),h(a)),at(a,southEdge(a),h(a)),at(b,southEdge(b),h(b)),at(b,-t.edge(-1),h(b)));
     }
     for(const d of [-1,1]){
       // A return takes over at the tangent point on the actual road edge.
       if(d<0 && (a<deck.hollisterLanding || (a>=west.cap && b<=east.cap)) || d>0 && a>=corner && b<=off.cap)continue;
-      const start=d*s.edge(d),end=d*t.edge(d);
+      if(d>0 && a<hollisterTangent)continue;
+      const start=d>0?southEdge(a):-s.edge(d),end=d>0?southEdge(b):-t.edge(d);
       const side=(u:number,h:number)=>[at(a,start+d*u,h),at(b,end+d*u,h)];
       const widthA=deckEdge(a,d),widthB=deckEdge(b,d);
       const [l,r]=side(0,.13),u=at(a,start+d*widthA,.13),v=at(b,end+d*widthB,.13);

@@ -17,6 +17,16 @@ function browse(category, overrides={}, active=null, entries=directory, favorite
 }
 const ids = (...args) => browse(...args).results.map(v=>v.id);
 
+test("Lightbody is one civilian chassis across Road and Utility, with no Law entry",()=>{
+  const id="review-lightbody-85";
+  for(const tab of ["all","cars","trucks"]){
+    assert.deepEqual(ids(tab,{query:"Lightbody"}),[id]);
+    assert.deepEqual(ids(tab,{query:"Lightbody"},null,garageCatalog(directory,["brz"])),[]);
+    assert.deepEqual(ids(tab,{query:"Lightbody"},null,garageCatalog(directory,[id])),[id]);
+  }
+  assert.deepEqual(ids("law",{query:"Lightbody"}),[]);
+});
+
 test("Law shows eligible patrol builds and military vehicles and keeps civilian donors on Road",()=>{
   const patrol = ids("law",{group:"Patrol"});
   const pickups=["review-tacoma-single-cab","review-cars3-ford-f-150-raptor","review-f450-platinum","review-cars3-2021-ram-1500-trx","review-colorado-z71","review-silverado-centennial","review-f150-raptor-crew"];
@@ -78,9 +88,9 @@ test("pickup families preserve role, active model, title, search and favorites",
   assert.deepEqual(ids("cars",{query:"Baja No. 27"}),[baja]);
   assert.ok(ids("trucks",{query:"parcel delivery"}).includes(cab));
   const {results,groups}=browse("trucks",{group:"Work pickups"});
-  assert.equal(results.length,8);
+  assert.equal(results.length,9);
   assert.ok(results.some(x=>x.id==="review-cars3-ford-f-150-raptor"));
-  assert.equal(groups.find(g=>g.value==="Work pickups").count,8);
+  assert.equal(groups.find(g=>g.value==="Work pickups").count,9);
 });
 
 test("utility jobs find the registered chassis",()=>{

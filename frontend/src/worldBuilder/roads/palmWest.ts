@@ -107,7 +107,8 @@ export function buildPalmWest(first:Point) {
     quad(deck,a,b,c,d);
     quad(soil,...[a,b,c,d].map(p=>lower(p,.62)) as [Point,Point,Point,Point]);
   }
-  for(const {x,y,z,half,north,south,name} of junctions) {
+  for(const junction of junctions) {
+    const {x,y,z,half,north,south,name}=junction;
     for(const dir of [-1,1]) {
       const length=dir<0?north:south;
       if(!length) continue;
@@ -116,7 +117,15 @@ export function buildPalmWest(first:Point) {
       const lip=sections.filter(p=>Math.abs(p[0]-x)<=half).map(p=>surface(p,p[edge]));
       const distance=Math.abs(end-z);
       if(name==="Delaware") {
-        const {rows}=delawareAccess(sections);
+        const {rows,guides}=delawareAccess(sections);
+        const approachGuides=guides((side,s)=>{
+          const row=at(x+side*(half+s));
+          // Swing wider around the acute return, then settle into the
+          // middle of the marked shoulder before merging westbound.
+          const swing=side<0?.725*(1-ease(s,6,20)):0;
+          return surface(row,row[3]+palmSection.shoulder/2+swing);
+        });
+        Object.assign(junction,{approachGuides});
         for(let j=1;j<rows.length;j++) {
           const a=rows[j-1],b=rows[j];
           for(let i=1;i<a.length;i++)link(a[i-1],a[i],b[i],b[i-1]);

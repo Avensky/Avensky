@@ -1,3 +1,4 @@
+import { model3LampGroup } from "./model3Lamps.ts";
 import { wrxRearLamps } from "./wrxRearLamps.ts";
 import { measureSolanaLamps } from "./solanaLamps.ts";
 import { measurePalomarLamps } from "./palomarLamps.ts";
@@ -27,6 +28,9 @@ export const reviewBeamMounts = new Map<string, number[][]>([
   ["review-supra-jza80-bomex", [[-.532, .603, 2.036], [.532, .603, 2.036]]],
   ["review-supra-jza80-versus", [[-.534, .608, 2.049], [.534, .608, 2.049]]],
   ["stage-supra-1998", [[-.430, .463, 1.711], [.444, .463, 1.711]]],
+  // The Model 3 projectors sit behind the outer cover at z=1.985 m.
+  ["review-model-3-standard-source", [[-.586, .649, 1.995], [.587, .649, 1.995]]],
+  ["review-model-3-realistic-graphics", [[-.586, .649, 1.995], [.587, .649, 1.995]]],
   ["review-camry-xv70-hybrid", [[-.734, .721, 2.007], [.736, .721, 2.007]]],
   ["review-fortuner-sigma4", [[-.715, 1.026, 1.967], [.715, 1.026, 1.967]]],
 ]);
@@ -455,14 +459,22 @@ export function measureReviewLamps(id: string, root: Object3D) {
     else brakes += used;
   }
   const geometry = new BufferGeometry();
-  const rear = wrxRearLamps(id, root, local);
-  if (rear) {
-    const start = roles.length;
-    for (const face of rear.faces) indices.push(start + face);
-    xyz.push(...rear.xyz);
-    roles.push(...rear.roles);
-    geometry.userData.reverseLamps = true;
+  const electric = id === "review-model-3-standard-source" || id === "review-model-3-realistic-graphics";
+  const rear = electric ? model3LampGroup(id, root, local, "rear") : wrxRearLamps(id, root, local);
+  const front = electric ? model3LampGroup(id, root, local, "front") : undefined;
+  if (electric && rear) {
+    // With the red guides fitted, the narrow outer stops serve only the brake.
+    for (let i = 0; i < roles.length; i++) if (roles[i] === 4) roles[i] = 5;
   }
+  for (const group of [front, rear]) {
+    if (!group) continue;
+    const start = roles.length;
+    for (const face of group.faces) indices.push(start + face);
+    xyz.push(...group.xyz);
+    roles.push(...group.roles);
+  }
+  if (rear) geometry.userData.reverseLamps = true;
+  if (front || (electric && rear)) geometry.userData.model3Lamps = true;
   geometry.setAttribute("position", new BufferAttribute(new Float32Array(xyz), 3));
   geometry.setAttribute("lensRole", new BufferAttribute(new Uint8Array(roles), 1));
   geometry.setIndex(indices);

@@ -29,6 +29,8 @@ pub(super) struct Junction {
     pub(super) z: f32,
     pub(super) north: f32,
     pub(super) south: f32,
+    #[serde(rename = "approachGuides")]
+    pub(super) approach_guides: Option<[Vec<super::Vertex>; 2]>,
 }
 
 pub(super) fn plan() -> &'static West {

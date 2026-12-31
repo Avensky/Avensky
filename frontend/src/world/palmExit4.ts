@@ -65,6 +65,10 @@ export function exit4Blocks() {
     add(x,z,(g,full)=>{if(full)g.lamp(x,y,z,dx,dz);});
   for(const panels of [details.walks,details.curbs])for(const edge of panels)
     add(...exit4Center(edge),(g,full)=>bridgeEdge(g,edge,full));
+  for(const [a,b] of details.walkEnds) {
+    const lower=([x,y,z]:number[])=>[x,y-.51,z];
+    add((a[0]+b[0])/2,(a[2]+b[2])/2,g=>g.quad(7,a,b,lower(b),lower(a)));
+  }
   freewayDivider(add);
   bridgeFixtures(add);
   for(const site of coronadoPlanting())add(site.x,site.z,(g,full,plants,instances)=>{

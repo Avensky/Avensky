@@ -52,7 +52,8 @@ import { driverCabinProfile } from "./cockpit/brzWheelPosition";
 import { prepareCabinTrim } from "./cockpit/cabinTrim";
 import { DrivingModel } from "./DrivingModel";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
-import type { StagingTestVehicle } from "./stagingTestVehicles";
+import { lightbodyId, type StagingTestVehicle } from "./stagingTestVehicles";
+import { bindLightbodySuspension } from "./lightbody/suspension.mjs";
 import { prepareHarborRib } from "./harborRibModel";
 import { HAUL_TRUCK } from "./construction";
 import { prepareTatraBed, showTatraBed } from "./tatraBed";
@@ -193,9 +194,20 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   useLayoutEffect(() => {
     if (archiveSupra) return fitWheelWells(root, "supra-1998");
   }, [archiveSupra, root]);
+  const suspension = useRef<ReturnType<typeof bindLightbodySuspension>>(undefined);
   useLayoutEffect(() => {
-    if (vehicle.motion === "ground") return prepareTrialSurfaces(vehicle.id, root, steering);
-  }, [root, steering, vehicle.id, vehicle.motion]);
+    if (vehicle.motion !== "ground") return;
+    // Prepare the per-copy linkage and frame before finishing the metal.
+    // Restore the finish before releasing the geometry it borrowed.
+    const rig = vehicle.id === lightbodyId ? bindLightbodySuspension(root, rolling) : undefined;
+    const restoreSurfaces = prepareTrialSurfaces(vehicle.id, root, steering);
+    suspension.current = rig;
+    return () => {
+      suspension.current = undefined;
+      restoreSurfaces();
+      rig?.dispose();
+    };
+  }, [root, steering, rolling, vehicle.id, vehicle.motion]);
   const work = useMemo(() => worldWorkEquipment(root, vehicle.id, entityId), [root, vehicle.id, entityId]);
   useLayoutEffect(() => work?.reset, [work]);
   const lamps = useMemo(() => fit ? undefined : prepareReviewLampDraw(vehicle.id, root, trailer?.matrix),
@@ -257,7 +269,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     // Follow the shell even on the first pose, before wheel samples arrive.
     if (lamps && pickupPosition) lamps.mesh.position.copy(pickupPosition);
     lamps?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime,
-      isReverseGear(entityId, pose));
+      isReverseGear(entityId, pose), Math.abs(pose.speed));
     kitLights.current = Boolean((pose.vehicle_mask & VehicleFlags.HEADLIGHTS) || ((pose.cluster_mask ?? 0) & 8));
     rally.current?.setLights(kitLights.current);
     patrol.current?.update(clock.elapsedTime,kitLights.current,steadyPatrolLights());
@@ -348,7 +360,9 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       } else pivot.rotation.set(0, definition.steers ? (wheel.steer_angle ?? 0) : 0, 0);
       const angle = MathUtils.euclideanModulo(spin.rotation.x + (wheel.wheel_speed ?? 0) * Math.min(delta, .05), 2*Math.PI);
       spin.rotation.set(angle, 0, 0);
+      suspension.current?.sample(pivot);
     }
+    suspension.current?.update();
     // Give back the drop as the tires use the remaining wheel arch travel.
     if (streetRide.current) {
       const { stockY, drop } = streetRide.current;

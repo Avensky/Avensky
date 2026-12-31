@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { auditF150Bed } from "./helpers/f150-bed-clearance.mjs";
+import { hidePickupProps, pickupEquipment } from "../src/vehicles/cosmetics/pickupEquipment.ts";
 import { checkRoadModel, reserveFleetPortrait } from "../src/game/preview/fleetCheck.ts";
 import { singleCabFordId, stagingTestVehicle, workshopMetadata, workshopTrucks } from "../src/vehicles/stagingTestVehicles.ts";
 import distance from "../scripts/staging-pickup-distance.json" with {type:"json"};
@@ -20,7 +21,7 @@ test("the F-150 has its own measured fit and never borrows a Tacoma portrait", (
   for (const {id} of workshopTrucks) reserveFleetPortrait(id, slots);
   assert.equal(slots.size, 3);
   assert.deepEqual(workshopTrucks.filter(t=>workshopMetadata.get(t.id).index===-1).map(t=>t.id).sort(),
-    [singleCabFordId,"review-f450-platinum","review-cars3-2021-ram-1500-trx","review-colorado-z71","review-silverado-centennial","review-f150-raptor-crew"].sort());
+    [singleCabFordId,"review-f450-platinum","review-cars3-2021-ram-1500-trx","review-colorado-z71","review-silverado-centennial","review-f150-raptor-crew","review-lightbody-85"].sort());
   assert.throws(() => reserveFleetPortrait(tacoma, slots), /Duplicate portrait/);
   assert.throws(() => reserveFleetPortrait("unknown", slots), /Missing model metadata/);
 });
@@ -57,6 +58,7 @@ test("the neutral Ford profile cannot excuse a broken sheet index on another tru
 });
 
 for (const [id, file, windows, paintedParts, headlights, brakes, far] of [
+  ["review-lightbody-85", process.env.AVENSKY_LIGHTBODY_GLB, 3, 6, 22, 24],
   ["review-colorado-z71", process.env.AVENSKY_COLORADO_GLB, 3, 5, 458, 614],
   ["review-silverado-centennial", process.env.AVENSKY_CENTENNIAL_GLB, 1, 3, 232, 412],
   ["review-f150-raptor-crew", process.env.AVENSKY_RAPTOR_CREW_GLB, 1, 1, 222, 140],
@@ -73,6 +75,23 @@ for (const [id, file, windows, paintedParts, headlights, brakes, far] of [
     const bytes = await readFile(file);
     assert.equal(createHash("sha256").update(bytes).digest("hex"), row.sha256);
     const {scene} = await loadVehicleGeometry(bytes);
+    if (id === "review-lightbody-85") {
+      const fits=pickupEquipment(id);
+      for (let mask=0;mask<8;mask++) {
+        const copy=scene.clone(true);
+        const removed=fits.filter((_,i)=>mask&(1<<i)).map(f=>f.slot);
+        const release=hidePickupProps(copy,id,removed);
+        for (const {node,slot} of fits) {
+          assert.equal(copy.getObjectByName(node).visible,!removed.includes(slot));
+          assert.equal(scene.getObjectByName(node).visible,true);
+        }
+        let visible=true;
+        copy.getObjectByName("LB85_Bed_Bar_Spotlights").traverseAncestors(parent=>visible &&= parent.visible);
+        assert.equal(visible,!removed.includes("bedBar"));
+        release();
+        for (const {node} of fits) assert.ok(copy.getObjectByName(node).visible);
+      }
+    }
     if (id === singleCabFordId) {
       const bed = auditF150Bed(scene);
       assert.equal(bed.cases.length, 24);
@@ -86,3 +105,68 @@ for (const [id, file, windows, paintedParts, headlights, brakes, far] of [
     });
   });
 }
+
+import { Group } from "three";
+import { normalizedWheels } from "../src/vehicles/tools/normalizedWheels.ts";
+import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
+import { prepareReviewLampDraw } from "../src/vehicles/tools/reviewLampDraw.ts";
+import { SERVICE_BRAKE_LAMP } from "../src/vehicles/tools/roadLensData.ts";
+import { VehicleFlags } from "../src/store/input/protocol/inputMasks.ts";
+import { bindLightbodySuspension } from "../src/vehicles/lightbody/suspension.mjs";
+import { distribution } from "../src/vehicles/lightbody/focus.mjs";
+import { radiansForSpeed } from "../src/vehicles/lightbody/instruments.mjs";
+
+test("Lightbody keeps the approved fit, MPH calibration and two distinct beam patterns", () => {
+  const row = workshopMetadata.get("review-lightbody-85");
+  assert.equal(row.sha256, "69f07e13d3da4405e322ad55f9950db6137557cce96d3e6be13bb8537852d841");
+  assert.equal(row.size, 3077256);
+  assert.ok(distribution(0, -.44, false) < .10);
+  assert.ok(distribution(0, -.045, true) > 2 * distribution(0, -.045, false));
+  for (const mph of [0, 20, 40, 60, 80]) {
+    assert.ok(Math.abs(radiansForSpeed(mph * .44704) * 180 / Math.PI - (150 + 3 * mph)) < .0001);
+  }
+});
+
+test("Lightbody steel regions, moving hubs, separate optics and reset survive garage departure",
+  { skip: !process.env.AVENSKY_LIGHTBODY_GLB }, async () => {
+  const id = "review-lightbody-85";
+  const {scene} = await loadVehicleGeometry(await readFile(process.env.AVENSKY_LIGHTBODY_GLB));
+  const root = scene.clone(true), axles = new Group();
+  const rolling = normalizedWheels(root, stagingTestVehicle(id), axles);
+  const rig = bindLightbodySuspension(root, rolling);
+  assert.ok(rig);
+  const restore = prepareTrialSurfaces(id, root, axles);
+  const draw = prepareReviewLampDraw(id, root);
+  const metal = ["Guard_Brushed_hardware", "Bed_Bar_Brushed_hardware", "Steps_Brushed_hardware", "Exhaust_Trim"];
+  for (const tag of metal) {
+    const m = root.getObjectByName("LB85_" + tag);
+    assert.equal(m.geometry.attributes.lbSteel.count, m.geometry.attributes.position.count);
+    assert.ok(!scene.getObjectByName(m.name).geometry.attributes.lbSteel);
+  }
+  const lens = key => root.getObjectByName("LB85_" + key).material;
+  draw.update(VehicleFlags.HEADLIGHTS, 0);
+  assert.equal(lens("Cab_Tail").emissiveIntensity, .88);
+  draw.update(VehicleFlags.BLINKER_LEFT, 8 | SERVICE_BRAKE_LAMP, .1, true, 12);
+  assert.ok(lens("Bed_Bar_Spotlights").emissive.r > 0);
+  assert.ok(lens("Cab_Tail").emissiveIntensity > 4);
+  assert.ok(lens("Cab_Reverse").emissiveIntensity > 0);
+  assert.equal(lens("Cab_Rear_signal").filter(m => m.emissiveIntensity > 0).length, 1);
+  draw.update(0, 0);
+  assert.equal(lens("Cab_Reverse").emissiveIntensity, 0);
+  assert.equal(lens("Cab_Tail").emissiveIntensity, 0);
+  for (const {pivot, spin} of rolling) {
+    pivot.position.y += pivot.position.x < 0 ? -.08 : .11;
+    spin.rotation.x = .6;
+    rig.sample(pivot);
+  }
+  rig.update();
+  for (const {spin} of rolling) assert.equal(spin.rotation.x, .6);
+  draw.dispose();
+  restore();
+  rig.dispose();
+  for (const tag of metal) {
+    const m = root.getObjectByName("LB85_" + tag), original = scene.getObjectByName(m.name);
+    assert.equal(m.geometry, original.geometry);
+    assert.equal(m.material, original.material);
+  }
+});
