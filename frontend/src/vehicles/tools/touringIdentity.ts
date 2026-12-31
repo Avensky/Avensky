@@ -163,18 +163,31 @@ function fortuner(mesh: Mesh) {
 // Coordinates are millimetres in each mesh's own frame, so this still works
 // after a wheel is detached, the car moves or the preview rotates.
 function stripInside(mesh: Mesh, first: number, end: number, inside: (x: number, y: number, z: number) => boolean,
-    faces?: number) {
+    faces: number) {
   const { index, attributes: { position } } = mesh.geometry;
   if (!index) return;
-  const selected = new Uint8Array(position.count);
+  // The long chrome moulding passes through the script's bounding box.
+  // Group the complete draw first, including interleaved triangles. A
+  // connected part must fit wholly inside the measured trim before removal.
+  const parent = Int32Array.from({ length: position.count }, (_,i) => i);
+  function component(v: number): number {
+    while (parent[v] !== v) v = parent[v] = parent[parent[v]];
+    return v;
+  }
+  for (let i = 0; i < index.count; i += 3) {
+    const a = component(index.getX(i));
+    parent[component(index.getX(i+1))] = a;
+    parent[component(index.getX(i+2))] = a;
+  }
+  const selected = new Uint8Array(position.count).fill(1);
   for (let i = 0; i < position.count; i++) {
-    if (inside(position.getX(i)*1000, position.getY(i)*1000, position.getZ(i)*1000)) selected[i] = 1;
+    if (!inside(position.getX(i)*1000, position.getY(i)*1000, position.getZ(i)*1000))
+      selected[component(i)] = 0;
   }
   const ranges: Range[] = [];
   let start = -1, count = 0;
   for (let i = first; i < end; i++) {
-    const a = 3*i;
-    if (selected[index.getX(a)] && selected[index.getX(a+1)] && selected[index.getX(a+2)]) {
+    if (selected[component(index.getX(3*i))]) {
       if (start < 0) start = i;
       count++;
     } else if (start >= 0) {
@@ -183,7 +196,7 @@ function stripInside(mesh: Mesh, first: number, end: number, inside: (x: number,
     }
   }
   if (start >= 0) ranges.push([start,end]);
-  if (!count || (faces !== undefined && count !== faces)) return;
+  if (count !== faces) return;
   return removeRanges(mesh, ranges);
 }
 
@@ -200,7 +213,8 @@ function camry(mesh: Mesh) {
     return stripInside(mesh, 0, 10423, (x,y,z) =>
       x > 496 && x < 518 && y > -269 && y < -246 && Math.abs(z) < 213 || // script
       x > 500 && x < 519 && y > -222 && y < -134 && Math.abs(z) < 64 || // emblem
-      x > 473 && x < 499 && y > -498 && y < -469 && z > -450 && z < -305); // hybrid
+      x > 473 && x < 499 && y > -498 && y < -469 && z > -450 && z < -305, // hybrid
+      2807 + 2992 + 3416);
   if (mesh.name === "Mesh085_9" && matches(mesh, "Ex_blue", 158, 810)) return hide(mesh);
   if (mesh.name === "polySurface27" && matches(mesh, "Ex_chrome", 1568, 8436) ||
       mesh.name === "polySurface59" && matches(mesh, "Ex_chrome", 1569, 8394)) return hide(mesh);

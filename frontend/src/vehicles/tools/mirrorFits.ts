@@ -60,7 +60,7 @@ export const faces = new Map<string, Face[]>([
 // on the published full meshes. Require the first indexed point as well
 // as the slot and topology before applying any of these selections.
 export type MirrorFit = {
-  material: string; vertices?: number; count: number; vertex: number;
+  material: string; mesh?: string; vertices?: number; count: number; vertex: number;
   point: readonly number[]; ranges: readonly (readonly number[])[];
 };
 
@@ -95,6 +95,12 @@ export const mirrorFits: Record<string, readonly MirrorFit[]> = {
   "review-wrangler-rubicon-4xe-2024": [
     { material: "Gls", vertices: 276, count: 0, vertex: 0,
       point: [85.916405,128.618515,51.719204], ranges: [[0,46],[46,92]] },
+  ],
+  // Both ZX-6R resolutions keep these two isolated 96-triangle faces
+  // in one draw with the stalks and the surrounding shell.
+  "review-kawasaki-ninja-zx-6r": [
+    { material: "Mesh", mesh: "Side_Mirror", vertices: 4645, count: 21072, vertex: 2873,
+      point: [.66017,.9414,1.53322], ranges: [[1048,1144],[4560,4656]] },
   ],
   "review-wrx-sti-spec-c": [
     { material: "mat_0", vertices: 27, count: 57, vertex: 0,

@@ -107,16 +107,60 @@ function skinRing(geometry: BufferGeometry, {start,end,point}: Detail) {
   if (n.dot(outward) <= 0 || area(lip).dot(outward) >= 0) return false;
   for (let i = 0; i < indices.length; i++)
     if ((i < start*3 || i >= end*3) && lip.has(indices[i])) return false;
-  for (const v of rim) {
-    p.add(read(v));
-    tex.add(new Vector2(uv.getX(v),uv.getY(v)));
-    normal.setXYZ(v,n.x,n.y,n.z);
-  }
+  for (const v of rim) p.add(read(v));
   p.divideScalar(rim.size);
+
+  // The export splits the badge strip off the body at a hard shading seam.
+  // Recover the actual painted side, including coincident vertices with a
+  // different index. Reject the underside and neighbouring folded panels.
+  const skin = [];
+  const sample = new Vector3();
+  for (let i = 0; i < position.count; i++) {
+    if (rim.has(i) || lip.has(i) || sample.fromBufferAttribute(position,i).distanceToSquared(p) > .15**2) continue;
+    const dir = new Vector3().fromBufferAttribute(normal,i);
+    if (dir.dot(n) > .5) skin.push({id:i, at:sample.clone(), dir, distance:0});
+  }
+  const mean = new Vector3();
+  for (const v of rim) {
+    const at = read(v);
+    for (const q of skin) q.distance = q.at.distanceToSquared(at);
+    skin.sort((a,b) => a.distance - b.distance);
+    const nearest = skin[0];
+    if (nearest && nearest.distance <= .00025**2) {
+      normal.setXYZ(v,nearest.dir.x,nearest.dir.y,nearest.dir.z);
+      uv.setXY(v,uv.getX(nearest.id),uv.getY(nearest.id));
+    } else if (nearest && nearest.distance <= .05**2) {
+      // For a retessellated edge, blend nearby samples on the same panel.
+      const dir = new Vector3(), coord = new Vector2();
+      let total = 0;
+      for (const q of skin.slice(0,4)) {
+        if (q.distance > .05**2) break;
+        const weight = 1 / q.distance;
+        dir.addScaledVector(q.dir,weight);
+        coord.x += weight * uv.getX(q.id);
+        coord.y += weight * uv.getY(q.id);
+        total += weight;
+      }
+      dir.normalize();
+      normal.setXYZ(v,dir.x,dir.y,dir.z);
+      uv.setXY(v,coord.x / total,coord.y / total);
+    } else normal.setXYZ(v,n.x,n.y,n.z);
+    mean.add(sample.fromBufferAttribute(normal,v));
+    tex.add(new Vector2(uv.getX(v),uv.getY(v)));
+  }
+  mean.normalize();
   tex.divideScalar(rim.size);
+  // Fit the crown from the rim tangents. Each tangent on a quadratic
+  // panel predicts twice the height from the rim to the centre.
+  let crown = 0;
+  for (const v of rim) {
+    sample.fromBufferAttribute(normal,v);
+    crown += sample.dot(read(v).sub(p)) / Math.max(.5,sample.dot(mean));
+  }
+  p.addScaledVector(mean,crown / (2 * rim.size));
   for (const v of lip) {
     position.setXYZ(v,p.x,p.y,p.z);
-    normal.setXYZ(v,n.x,n.y,n.z);
+    normal.setXYZ(v,mean.x,mean.y,mean.z);
     uv.setXY(v,tex.x,tex.y);
   }
   return true;

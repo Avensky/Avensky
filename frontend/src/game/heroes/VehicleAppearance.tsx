@@ -8,7 +8,7 @@ import { buildFor, subscribeRide } from "../../net/rideSetup";
 import { projectBuild } from "../../vehicles/engine/engineBuild";
 import { useSyncExternalStore } from "react";
 import { availableSlots, kitLabels } from "../../vehicles/cosmetics/bodyKits";
-import { fitsHood, hoodShells, hoodVents, trailKits, type TrailKit } from "../../vehicles/cosmetics/hoodOptions";
+import { fitsFlaps, fitsHood, hoodShells, hoodVents, trailKits, type TrailKit } from "../../vehicles/cosmetics/hoodOptions";
 import { camaroStripes, matchesCamaroStripe } from "../../vehicles/cosmetics/camaroStripes";
 import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
 import { setCabinLayout } from "./cabinLayout";
@@ -548,8 +548,8 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
                 aria-pressed={(current.trailKit ?? "factory")===trailKit}
                 onPress={()=>preview({trailKit})}>{trailKits[trailKit]}</GameButton>)}
           </div>
-          <p>Rally adds four driving lights. Baja adds a reinforced guard.{coastBody && " Both include mudflaps."}
-            {" "}For the matching suspension, choose Rally or Baja under Upgrades → Suspension.</p>
+          <p>Rally adds four driving lights. Baja adds a reinforced guard.{fitsFlaps(vehicle) && " Both include mudflaps."}
+            {" "}For the matching suspension, choose Rally or Baja under Performance → Suspension.</p>
         </>}
         {page==="kits" && !coastBody && <>
           {kitSlots.includes("spoiler") && <WingReadout vehicle={vehicle} current={current}/>}

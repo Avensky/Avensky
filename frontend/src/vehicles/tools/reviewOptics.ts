@@ -1,5 +1,5 @@
 import { FrontSide, Mesh, MeshStandardMaterial } from "three";
-import { lampHardware } from "./lampHardware.ts";
+import { lampHardware, marismaChamber } from "./lampHardware.ts";
 import { reviewLampRole } from "./reviewLamps.ts";
 import { clearLamp } from "./fleetFinish.ts";
 
@@ -15,13 +15,20 @@ export function reviewOptic(id: string, mesh: Mesh) {
   switch (id) {
     case "review-civic-ek9-spoon": {
       // A clear shell covers a red pane, two clear inserts and a chrome
-      // chamber. Use one wall per pane over depth-writing reflectors.
+      // chamber. Retain the measured partitions under the clear shell.
       if (matches("glass_lights", 3148, 18096) || matches("glass_lights", 6066, 35520) ||
-          matches("reverse_glass", 466, 2544) || matches("reverse_glass", 286, 1536))
-        return lampHardware(mesh, m.name, "clear");
-      if (matches("glass_taillight", 2538, 13728)) return lampHardware(mesh, m.name, "rear");
+          matches("reverse_glass", 466, 2544) || matches("reverse_glass", 286, 1536) ||
+          matches("vray_headlights", 4136, 22464)) {
+        const pane = lampHardware(mesh, m.name, "clear");
+        pane.color.setHex(0xffffff);
+        pane.opacity = .045;
+        return pane;
+      }
+      if (matches("glass_taillight", 2538, 13728)) return marismaChamber(mesh, m.name, true);
       const role = reviewLampRole(id, mesh, m.name);
-      if (role === 4 || matches("reflector_taillights", 480, 2448)) return lampHardware(mesh, m.name, "tail");
+      if (role === 4 || matches("chrome_tails_veryshinyuwu", 13780, 75324))
+        return marismaChamber(mesh, m.name);
+      if (matches("reflector_taillights", 480, 2448)) return lampHardware(mesh, m.name, "tail");
       if (role === 1 || matches("chrome_lights", 4476, 25548)) return lampHardware(mesh, m.name, "reflector");
       return;
     }

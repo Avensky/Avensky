@@ -2,7 +2,7 @@ import { cleanTouringIdentity } from "../src/vehicles/tools/touringIdentity.ts";
 
 // Numeric fit diagnostics only. The two hub badges share chrome with the
 // rest of the wheel hardware. Report only large components, in local mm.
-function hubCounts({index,attributes:{position:p}}) {
+function componentCounts({index,attributes:{position:p}}) {
   const parents = Int32Array.from({length:p.count},(_,i) => i);
   function head(i) {
     while (i !== parents[i]) i = parents[i] = parents[parents[i]];
@@ -30,7 +30,7 @@ function hubCounts({index,attributes:{position:p}}) {
 
 export function inspectCs(id,scene) {
   if (id !== "review-camry-xv70-hybrid" && id !== "camry-drive") return;
-  // Removed triangles. The hatch includes interleaved single-face pieces.
+  // The hatch has 2807 script, 2992 emblem and 3416 hybrid triangles.
   const expected = {
     Mesh069_2:2978, Mesh069_8:120, Mesh085_8:120, Mesh085_7:9215, Mesh003_6:5644,
     polySurface27:2812, polySurface59:2798, Mesh085_9:270,
@@ -47,8 +47,8 @@ export function inspectCs(id,scene) {
     for (const {mesh,before} of saved) {
       const now = mesh.visible ? mesh.geometry.index.count : 0;
       dropped[mesh.name] = (before.index.count - now)/3;
-      if (mesh.name === "Mesh003_6" && dropped[mesh.name] !== expected.Mesh003_6)
-        console.log("Camry rear hub fit",id,JSON.stringify(hubCounts(before)));
+      if ((mesh.name === "Mesh003_6" || mesh.name === "Mesh085_7") && dropped[mesh.name] !== expected[mesh.name])
+        console.log("Camry component fit",id,mesh.name,JSON.stringify(componentCounts(before)));
     }
     console.log("Camry removed faces",id,JSON.stringify(dropped));
   } finally {
@@ -57,7 +57,7 @@ export function inspectCs(id,scene) {
   for (const {mesh,before,visible} of saved) {
     if (mesh.geometry !== before || mesh.visible !== visible) throw Error("Camry cleanup drift " + mesh.name);
     const n = dropped[mesh.name];
-    if (mesh.name === "Mesh085_7" ? n < expected.Mesh085_7 || n > 10423 : n !== expected[mesh.name])
+    if (n !== expected[mesh.name])
       throw Error("Camry trim fit " + mesh.name);
   }
 }

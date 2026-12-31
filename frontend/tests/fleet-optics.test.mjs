@@ -270,3 +270,37 @@ test("Spec C lights the two low combination pods without lighting a shared rever
   draw.dispose();
   restore();
 });
+
+test("Marisma keeps the full-height chrome backing ruby except at the clear indicator and reverse band", () => {
+  const root = new Group(), cup = part("chrome_tails_veryshinyuwu", 13780, 75324);
+  const pane = part("glass_taillight", 2538, 13728), narrow = part("chrome_red_tails", 6368, 36096);
+  const reverse = part("reverse_glass", 286, 1536), front = part("glass_lights", 3148, 18096);
+  const bowl = part("chrome_lights", 4476, 25548), vray = part("vray_headlights", 4136, 22464);
+  const near = part("chrome_tails_veryshinyuwu", 13780, 75321);
+  root.add(cup, pane, narrow, reverse, front, bowl, vray, near);
+  const originals = root.children.map(m => m.material);
+  const restore = prepareTrialSurfaces("review-civic-ek9-spoon", root);
+  const release = prepareGaragePointLights(root, "vehicle");
+  assert.ok(cup.material.depthWrite && narrow.material.depthWrite);
+  assert.ok(pane.material.opacity > .8 && pane.material.transparent && !pane.material.depthWrite);
+  assert.notEqual(pane.material.customProgramCacheKey(), cup.material.customProgramCacheKey());
+  for (const mesh of [cup, pane, narrow]) {
+    const shader = { ...ShaderLib.standard };
+    mesh.material.onBeforeCompile(shader);
+    assert.match(shader.vertexShader, /marismaHeight = position.y/);
+    assert.match(shader.fragmentShader, /599.-aa,599.\+aa/);
+    assert.match(shader.fragmentShader, /663.-aa,663.\+aa/);
+    assert.match(shader.fragmentShader, /min\(seam, rim/);
+    assert.match(shader.fragmentShader, /vehicleNormal/);
+    assert.equal(shader.fragmentShader.includes("mix(opacity, .065"), mesh === pane);
+  }
+  for (const { material } of [reverse, front, vray]) {
+    assert.ok(material.transparent && material.opacity < .06);
+    assert.equal(material.color.getHex(), 0xffffff);
+  }
+  assert.ok(bowl.material.metalness > .7 && bowl.material.depthWrite);
+  assert.ok(!near.material.userData.opticalInsert);
+  release();
+  restore();
+  root.children.forEach((m, i) => assert.equal(m.material, originals[i]));
+});

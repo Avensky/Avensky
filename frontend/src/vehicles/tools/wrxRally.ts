@@ -4,7 +4,8 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { TrailKit } from "../cosmetics/hoodOptions.ts";
+import { factoryAxles, camaroCenter } from "./factoryWheelFit.ts";
+import { fitsFlaps, type FlapModel, type TrailKit } from "../cosmetics/hoodOptions.ts";
 import type { WrxRallyChoice } from "../cosmetics/wrxRallyChoice.ts";
 
 function bounds(root: Object3D, name: string) {
@@ -88,6 +89,35 @@ function flapAt(x:number,top:number,z:number,height:number,sign:number,add:Add) 
     add("teal", flap(new BoxGeometry(.015,.044,.003).rotateZ(-sign*.47)
       .translate(sign*(.101-offset),-height+.036,-.0065)));
   }
+}
+
+// Neutral wheel centres from the installed garage survey, in metres.
+// Socket cars remove their wheel nodes before drawing the moving shell.
+// Use the identical frame in the garage and on the road.
+type Fit = { y:number; radius:number; center?:number; axles?:readonly [number,number,number] };
+const trailAxles: Record<FlapModel, Fit> = {
+  // The truck and SUV tuples give half track, front Z and rear Z.
+  sierra:      {y:-.6928, radius:.4305, axles:[.8665,2.0058,-1.703]},
+  fortuner:    {y:-.6060, radius:.3725, axles:[.7715,1.4004,-1.350]},
+  landcruiser: {y:-.5570, radius:.4134, axles:[.8436,1.5262,-1.327]},
+  cx30:        {y:-.5044, radius:.3407, axles:[.8125,1.2449,-1.374]},
+  // These four share their axle anchors with factory wheel fit.
+  brz:         {y:.3274, radius:.3275},
+  camaro:      {y:.3633, radius:.3617, center:camaroCenter},
+  skyline34:   {y:-.368, radius:.3234},
+  ae86:        {y:.265, radius:.265, center:-.02925},
+};
+export function mountRoadFlaps(root:Object3D,model:string) {
+  if (!fitsFlaps(model)) return;
+  const {center=0,y,radius,axles} = trailAxles[model];
+  const stock = factoryAxles.get(model);
+  if (!stock && !axles) return;
+  const hubs = (["front","rear"] as const).flatMap(end => {
+    const x = stock ? stock[end].track/2 : axles![0];
+    const z = stock ? stock[end].z : axles![end === "front" ? 1 : 2];
+    return [-1,1].map(side=>({definition:{center:[center+side*x,y,z]}}));
+  });
+  return mountAxleFlaps(root,hubs,radius);
 }
 
 export function mountAxleFlaps(root:Object3D, hubs:readonly {definition:{center:readonly number[]}}[], radius:number) {
