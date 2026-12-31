@@ -6,13 +6,24 @@ use rapier3d::prelude::*;
 
 type Section = (SharedShape, Vector<f32>, MassProperties);
 
-fn section(c: VehicleConfig, lo: f32, hi: f32, z: f32, mass: f32) -> Section {
+// The van overhangs the rear wheels. Keep the underframe on the tractor
+// and the box on the trailer, with the underside above the strut origins.
+// A full-height trailer cuboid would intercept the tractor's own rays.
+fn section(c: VehicleConfig, lower: (f32, f32), upper: (f32, f32), z: f32, mass: f32) -> Section {
     let [x, y, _] = c.chassis_half_extents;
-    let half = (hi - lo) * 0.5;
+    let cy = c.chassis_com_offset[1];
+    let split_y = 1.20 - c.nominal_chassis_y(0.);
+    let shell = |(lo, hi): (f32, f32), bottom: f32, top: f32| {
+        let offset = Isometry::translation(0., (top + bottom) * 0.5, (hi + lo) * 0.5);
+        (offset, SharedShape::cuboid(x, (top - bottom) * 0.5, (hi - lo) * 0.5))
+    };
+    let shape = SharedShape::compound(vec![
+        shell(lower, cy - y, split_y), shell(upper, split_y, cy + y)
+    ]);
     let center = point![0., c.center_of_mass_height - c.nominal_chassis_y(0.), z];
+    let half = (upper.1.max(lower.1) - upper.0.min(lower.0)) * 0.5;
     let inertia = vector![y*y + half*half, x*x + half*half, x*x + y*y] * (mass / 3.);
-    (SharedShape::cuboid(x, y, half), vector![0., c.chassis_com_offset[1], (hi + lo)*0.5],
-        MassProperties::new(center, mass, inertia))
+    (shape, Vector::zeros(), MassProperties::new(center, mass, inertia))
 }
 
 // Preserve the registered static axle loads and pitch moment. The kingpin carries
@@ -27,10 +38,11 @@ fn sections(c: VehicleConfig, pin: Point<f32>) -> [Section; 2] {
     let trailer_moment: f32 = rows[2..].iter().map(|r| (1. - front) * r.share * r.z).sum();
     let trailer_z = (trailer_moment + pin_fraction * pin.z) / (1. - tractor);
     let half = c.chassis_half_extents[2];
-    let seam = pin.z + 0.55;
+    let frame = pin.z - 1.25;
+    let nose = pin.z + 2.05;
     [
-        section(c, seam, half, cab_z, c.mass * tractor),
-        section(c, -half, seam, trailer_z, c.mass * (1. - tractor)),
+        section(c, (frame, half), (nose, half), cab_z, c.mass * tractor),
+        section(c, (-half, frame), (-half, nose), trailer_z, c.mass * (1. - tractor)),
     ]
 }
 
@@ -59,6 +71,7 @@ impl PhysicsWorld {
         self.colliders.insert_with_parent(
             ColliderBuilder::new(box_shape).translation(center)
                 .density(0.).friction(0.).friction_combine_rule(CoefficientCombineRule::Min)
+                .active_hooks(crate::rollover::hooks(&c))
                 .collision_groups(vehicle_collision_groups(false)).build(), h, &mut self.bodies
         );
         self.bodies[h].recompute_mass_properties_from_colliders(&self.colliders);

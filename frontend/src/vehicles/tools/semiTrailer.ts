@@ -14,7 +14,7 @@ function splitDraw(g: BufferGeometry, frame: Matrix4, hitch: number): Section {
   if (g.boundingBox) {
     const bounds = g.boundingBox.clone().applyMatrix4(frame);
     if (bounds.max.z < hitch - 1.1) return { van: g };
-    if (bounds.min.z > hitch + 1.7) return { cab: g };
+    if (bounds.min.z > hitch + 2.07) return { cab: g };
   }
   const p = g.getAttribute("position"), index = g.index;
   if (!p) return { cab: g };
@@ -54,14 +54,17 @@ function splitDraw(g: BufferGeometry, frame: Matrix4, hitch: number): Section {
   // Above the fifth wheel the box overhangs the tractor. Below it the
   // frame, fuel tanks and drive axle stay with the cab. Locate the front
   // cap from long connected box panels when they share this material.
-  let nose = hitch + 1;
+  // The white box has its own disconnected front cap and trim draws.
+  // Its measured nose is ahead of the pin but behind the cab bulkhead.
+  let nose = hitch + (hitch > 2 ? 2.07 : 1);
   for (const { min, max } of boxes.values()) {
     if (min.z < -2 && max.y > 2 && max.z > hitch && max.z < hitch + 1.7)
       nose = Math.max(nose, max.z + .025);
   }
   const rear = new Set<number>();
   for (const [component, { min, max }] of boxes) {
-    const cut = max.y >= fifthWheelHeight - .05 ? nose : hitch - 1.1;
+    const cut = max.y >= fifthWheelHeight - .05 && (hitch < 2 || max.z < hitch + 2.07 || min.z < -2)
+      ? nose : hitch - 1.1;
     if ((min.z + max.z) * .5 < cut) rear.add(component);
   }
   function view(van: boolean) {
@@ -104,7 +107,8 @@ export function mountSemiTrailer(root: Group, id: string, steering: Group, hubs:
   function inspect(object: Object3D) {
     if (object.parent) {
       // Keep the original dry-van doors and their local hinge axes intact.
-      if (id === "stage-heavy-truck-01" && /^BigTruck0102(Door|Main)/.test(object.name)) {
+      if (id === "stage-heavy-truck-01" && object.name === "BigTruck0101Main") return;
+      if (id === "stage-heavy-truck-01" && /^BigTruck0102(Door|Main|Trailer)/.test(object.name)) {
         moves.push({ object, parent: object.parent });
         return;
       }

@@ -47,7 +47,7 @@ function body(z, indexed) {
   frame.scale.set(2, .5, 1);
   const g = new BufferGeometry();
   g.setAttribute("position", new Float32BufferAttribute([
-    -1,1,z+2, 1,1,z+2, 1,3,z+1.6,
+    -1,1,z+2.6, 1,1,z+2.6, 1,3,z+2.3,
     -.6,.8,z-.6, .6,.8,z-.6, .6,.9,z+.6,
     -1,1.2,-6, -1,1.2,z+1.2, -1,3,z+1.2,
     1,1.2,z+1.2, 1,3,z+1.2, .1,3,z+1.2,
@@ -65,12 +65,12 @@ function body(z, indexed) {
   return root;
 }
 
-for (const [id, z, file] of [[dry, 1.7897, process.env.AVENSKY_DRY_VAN_GLB], [white, 2.8, process.env.AVENSKY_SEMI_GLB]]) {
+for (const [id, z, file] of [[dry, 1.7897, process.env.AVENSKY_DRY_VAN_GLB], [white, 2.827, process.env.AVENSKY_SEMI_GLB]]) {
   const vehicle = { ...trucks.find(row => row.id === id), motion: "ground" };
   const hitch = new Vector3(0, 1.2, z);
   const definitions = vehicle.wheels.length
     ? [...vehicle.wheels].sort((a,b) => b.center[2] - a.center[2] || a.center[0] - b.center[0])
-    : [6.2, 2.8, -2.8, -4, -5.3].flatMap((axle, i) => [-1, 1].map(x =>
+    : [6.195, 2.827, -2.833, -4.049, -5.265].flatMap((axle, i) => [-1, 1].map(x =>
       ({ center: [x, .51, axle], left: x < 0, steers: i === 0 })));
 
   test(id + " keeps the pin fixed, splits packed faces once and follows all six trailer contacts", () => {

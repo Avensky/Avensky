@@ -86,7 +86,11 @@ impl WorldRuntime {
         if !(1.0..=reach).contains(&meters) || delta.y.abs() > 1.5 {
             return None;
         }
-        let except = |_: ColliderHandle, c: &Collider| excluded.is_none() || c.parent() != excluded;
+        let target_deck = self.physics.semis.get(&car.body).copied();
+        let helper_deck = excluded.and_then(|h| self.physics.semis.get(&h).copied());
+        let except = |_: ColliderHandle, c: &Collider| {
+            c.parent().is_none_or(|h| ![excluded, target_deck, helper_deck].contains(&Some(h)))
+        };
         self.physics
             .query_pipeline
             .cast_ray(

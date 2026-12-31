@@ -3,7 +3,7 @@
 export const fifthWheelHeight = 1.2;
 export function fifthWheelZ(id: unknown) {
   if (id === "stage-heavy-truck-01") return 1.7897;
-  if (id === "stage-semi-truck-white-trailer") return 2.8;
+  if (id === "stage-semi-truck-white-trailer") return 2.827;
 }
 
 const limits = [65, 18, 8];

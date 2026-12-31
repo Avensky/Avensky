@@ -560,6 +560,10 @@ impl MixedRoom {
         {
             b.set_linvel(Vector::zeros(), true);
             b.set_angvel(Vector::zeros(), true);
+            if let Some(&h) = w.semis.get(&v.body) {
+                w.bodies[h].set_linvel(Vector::zeros(), true);
+                w.bodies[h].set_angvel(Vector::zeros(), true);
+            }
         }
     }
     fn valid_structures(&self, w: &PhysicsWorld) -> bool {
@@ -577,7 +581,8 @@ impl MixedRoom {
         let vehicles = w
             .vehicles
             .values()
-            .filter_map(|v| w.bodies.get(v.body))
+            .flat_map(|v| std::iter::once(v.body).chain(w.semis.get(&v.body).copied()))
+            .filter_map(|h| w.bodies.get(h))
             .map(|b| b.colliders().len())
             .sum::<usize>();
         w.colliders.len() == self.structures.len() + self.ring.live_collider_count() + vehicles
@@ -777,13 +782,15 @@ impl MixedRoom {
         let [cx, cy, cz] = v.config.chassis_com_offset;
         let hull = crate::road_hulls::shape(&v.config);
         let path = to * Isometry::translation(cx, cy, cz);
+        let own_deck = w.semis.get(&handle).copied();
+        let external = |_: ColliderHandle, c: &Collider| own_deck.is_none() || c.parent() != own_deck;
         let clear = w.query_pipeline.cast_shape(
             &w.bodies, &w.colliders, &path, &delta, &*hull,
             rapier3d::parry::query::ShapeCastOptions {
                 max_time_of_impact: 1., ..Default::default()
             },
             QueryFilter::default().exclude_sensors().exclude_rigid_body(handle)
-                .groups(crate::physics::vehicle_collision_groups(false)),
+                .predicate(&external).groups(crate::physics::vehicle_collision_groups(false)),
         ).is_none();
         clear.then_some(to)
     }

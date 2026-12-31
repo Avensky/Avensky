@@ -77,7 +77,7 @@ fn settle(w: &mut PhysicsWorld, h: RigidBodyHandle, id: &str, kg: f32) -> f32 {
             wheels
                 .iter()
                 .all(|x| (x.compression - c.suspension_sag).abs() < 0.008),
-            "{id}"
+            "{id} sag {} strokes {:?}", c.suspension_sag, wheels.iter().map(|x| x.compression).collect::<Vec<_>>()
         );
     } else {
         if w.semis.contains_key(&h) {
@@ -171,7 +171,7 @@ fn regional_work_fleet_loaded_split_bump_recovery() {
             }
         }
         println!("Work bump {id} peak_roll={roll:.2}");
-        assert_eq!(crossed, [true; 2], "{id}");
+        assert_eq!(crossed, [true; 2], "{id} position {:?}", w.bodies[h].translation());
         assert!(
             roll > 0.01 && roll < 15. && w.wheels[&h].iter().all(|x| x.grounded),
             "{id} roll={roll}"
