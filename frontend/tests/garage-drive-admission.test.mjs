@@ -59,6 +59,8 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       ...Object.fromEntries(miataBasePins.map(pin=>[pin.url,true])),
       "/models/staging-evaluation/vehicles/normalized/civic-ek9-spoon.glb":true,
       "/models/staging-driving/civic-ek9-spoon-1k.glb":true,
+      "/models/staging-evaluation/vehicles/normalized/wrx-sti-sti.glb":true,
+      "/models/staging-driving/wrx-sti-sti-lossless.bin":true,
       "/models/staging-detail/tacoma-baja-27.glb":true,
       "/models/staging-detail/trucks/tacoma-single-cab.glb":true,
       "/models/staging-detail/trucks/f150-single-cab.glb":true,
@@ -164,6 +166,13 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     assert.equal(garageTrialWorld({...view,regional_world_id:null},civic),undefined);
     assert.equal(garageTrialWorld({...view,main_world_id:29},civic),undefined);
     assert.equal(garageTrialWorld({...view,worlds:[marina,{...main,regional_garage_fleet:false}]},civic),undefined);
+    const wrx = "review-wrx-sti-sti";
+    assert.equal(garageTrialWorld(view,wrx),main);
+    assert.equal(garageTrialWorld({...view,regional_world_id:null},wrx),undefined);
+    assert.equal(garageTrialWorld({...view,main_world_id:29},wrx),undefined);
+    assert.equal(garageTrialWorld({...view,worlds:[marina,{...main,regional_garage_fleet:false}]},wrx),undefined);
+    assert.equal(garageTrialWorld(view,"review-wrx-sti-spec-c"),undefined);
+    await assert.rejects(launchGarageFleet("review-wrx-sti-spec-c",()=>true),/unavailable/);
     const pickup = "review-tacoma-single-cab";
     assert.equal(garageTrialWorld({...view,regional_world_id:null},pickup),undefined);
     assert.equal(garageTrialWorld({...view,worlds:[marina,{...main,regional_garage_fleet:false}]},pickup),undefined);
@@ -187,6 +196,20 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       assert.equal(garageTrialWorld(view,civic),undefined);
       await assert.rejects(launchGarageFleet(civic,()=>true),/unavailable/);
     } finally { roadMetadata.set(civic,civicPin); }
+    const wrxPin = roadMetadata.get(wrx);
+    const { registeredFleetTransfer, drivingTransfer } = await load("assets/fleetTransfer");
+    assert.equal(registeredFleetTransfer(wrxPin,wrxPin.url)?.pin.url,"/models/staging-driving/wrx-sti-sti-lossless.bin");
+    const decoder = globalThis.DecompressionStream;
+    try {
+      globalThis.DecompressionStream = undefined;
+      assert.equal(drivingTransfer(wrxPin,wrxPin.url),undefined);
+      assert.equal(garageTrialWorld(view,wrx),main);
+    } finally { globalThis.DecompressionStream = decoder; }
+    roadMetadata.set(wrx,{...wrxPin,sha256:"0".repeat(64)});
+    try {
+      assert.equal(garageTrialWorld(view,wrx),undefined);
+      await assert.rejects(launchGarageFleet(wrx,()=>true),/unavailable/);
+    } finally { roadMetadata.set(wrx,wrxPin); }
     const pin = roadMetadata.get(baja);
     roadMetadata.set(baja,{...pin,size:1});
     try {
@@ -200,9 +223,10 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       await assert.rejects(launchGarageFleet(miata,()=>true),/WebGL/);
       await assert.rejects(launchGarageFleet(miataBase,()=>true),/WebGL/);
       await assert.rejects(launchGarageFleet(civic,()=>true),/WebGL/);
+      await assert.rejects(launchGarageFleet(wrx,()=>true),/WebGL/);
       assert.equal(socket.sent.length,0);
     } finally { delete globalThis.location; }
-    for (const vehicle of ["stage-city-bus",pickup,baja,sheriffElectra,cityElectra,touringElectra,miata,miataBase,civic,"stage-medium-truck"]) {
+    for (const vehicle of ["stage-city-bus",pickup,baja,sheriffElectra,cityElectra,touringElectra,miata,miataBase,civic,wrx,"stage-medium-truck"]) {
       worldState.setState({map:null});
       network.setState({room_id:marina.id});
       const launch = launchGarageFleet(vehicle,()=>true);
@@ -243,7 +267,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       assert.equal(finish.entered,false);
       reply(finish,{});
     }
-    assert.deepEqual(warmed.splice(0),Array(13).fill(main.map));
+    assert.deepEqual(warmed.splice(0),Array(14).fill(main.map));
     worldState.setState({map:null});
   });
 

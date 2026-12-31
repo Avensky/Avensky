@@ -26,8 +26,10 @@ const profiles = [
     size: 6659738, sha: "dc03163f2e6b07e3de2840f7e81e6ee81297051851b693ade24485321ae28d95" },
 ];
 
-export function drivingTransfer(vehicle: Pick<StagingTestVehicle, "id" | "url">, model: string) {
-  if (!stagingAssetsEnabled || typeof DecompressionStream !== "function" || !globalThis.crypto?.subtle) return;
+// Release membership is independent of browser decode support. The lossless
+// transfer expands to the exact reviewed GLB, so the source is a safe fallback.
+export function registeredFleetTransfer(vehicle: Pick<StagingTestVehicle, "id" | "url">, model: string) {
+  if (!stagingAssetsEnabled) return;
   const spec = profiles.find(item => "review-" + item.slug === vehicle.id);
   const source = roadMetadata.get(vehicle.id);
   if (!spec || !source || source.url !== vehicle.url ||
@@ -41,6 +43,11 @@ export function drivingTransfer(vehicle: Pick<StagingTestVehicle, "id" | "url">,
   const pin = entries.find(row => row.url === dir + "-lossless.bin");
   if (!pin || pin.sha256 !== spec.sha || pin.size !== spec.size || !assetAvailable(pin.url)) return;
   return { pin, model, size: spec.inputSize, sha256: spec.inputSha };
+}
+
+export function drivingTransfer(vehicle: Pick<StagingTestVehicle, "id" | "url">, model: string) {
+  if (typeof DecompressionStream !== "function" || !globalThis.crypto?.subtle) return;
+  return registeredFleetTransfer(vehicle, model);
 }
 
 export type DrivingTransfer = NonNullable<ReturnType<typeof drivingTransfer>>;
