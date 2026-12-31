@@ -16,8 +16,8 @@ export type TravelAccess = {
 export type TravelSession = { access: TravelAccess; player: string; vehicle: string; walking: boolean };
 
 // The supplied markers have already passed the installedTeleports release,
-// origin and geometry checks. The fleet launch is a separate optional point
-// so older clients keep the original eleven pin numbers.
+// origin and geometry checks. Append optional points separately so the
+// original eleven numbers and the fleet start stay in the same order.
 export function testTravelAccess(mode: string, receipt: Record<string, unknown>, sites: DevelopmentPoint[]): TravelAccess | undefined {
   const native = receipt.native as Record<string,unknown> | undefined;
   const world = receipt.world_id;
@@ -29,6 +29,14 @@ export function testTravelAccess(mode: string, receipt: Record<string, unknown>,
       launch.label.trim() && launch.label.length <= 72 && typeof launch.x === "number" &&
       typeof launch.z === "number" && Math.abs(launch.x - 6400) <= 1 && Math.abs(launch.z - 14650.86) <= 1) {
     const {id,label,x,z} = launch;
+    sites = [...sites, {id,label,x,z}];
+  }
+  const station = native.palm_station_point as Partial<DevelopmentPoint> | undefined;
+  // installedTeleports admits the street release only with both approaches.
+  if (native.palm_streets === 1 && native.palm_station === 1 && station?.id === "palm-station" &&
+      station.label === "Palm Station · Garden court" && typeof station.x === "number" &&
+      typeof station.z === "number" && Math.hypot(station.x - 7454.5, station.z - 14639.6) <= 1) {
+    const {id,label,x,z} = station;
     sites = [...sites, {id,label,x,z}];
   }
   return {world, profile:receipt.profile_id, fleet, ...(native.palm_foot_teleport === 1 ? {foot:true} : {}), sites};
@@ -57,12 +65,12 @@ export function soloTravelVehicle(access: TravelAccess | undefined, player: stri
 }
 
 export function footTravelReady(actor: HubActor | undefined) {
-  return !!actor && actor.grounded && Math.abs(actor.speed)<=.2 && !actor.dead && !actor.transition &&
+  return !!actor && !actor.bench && actor.grounded && Math.abs(actor.speed)<=.2 && !actor.dead && !actor.transition &&
     !actor.climbing && !actor.swimming && !actor.vaulting && !actor.parkour && !actor.taxi && !actor.delivery;
 }
 
 export function travelMode(access:TravelAccess|undefined, vehicle:string|undefined, actor:HubActor|undefined) {
-  if (!access || !vehicle) return;
+  if (!access || !vehicle || actor?.bench) return;
   if (!actor) return "driving";
   if (access.foot && deliveryModels.has(vehicle) && !actor.delivery && !actor.transition && !actor.dead && !actor.taxi)
     return "walking";

@@ -1,4 +1,4 @@
-import { benchSeats, catalogBenchSeats, parkBenchPiece, parkBenchSize, type BenchMount } from "../props/parkBench.ts";
+import { benchSeats, catalogBenchSeats, benchDesigns, type BenchMount } from "../props/parkBench.ts";
 
 type Site=Omit<BenchMount,"id">;
 function place(site:Site,u:number,v:number) {
@@ -14,11 +14,12 @@ export function pavilionPiers() {
 export const platformSeat={depth:3.93,top:.535,spacing:.675,pair:3.35,wing:.32};
 
 export function forecourtBenches(site:Site,prefix="palm") {
-  return [-1,1].map((side,i)=>{
-    const {x,y,z,yaw}=place(site,side*9.3,-11.88);
-    return {piece:parkBenchPiece,id:prefix+"-park-"+i,position:[x,y,z] as [number,number,number],
-      size:parkBenchSize,yaw:yaw*180/Math.PI};
-  });
+  const along={park:-11.88,b01:-4.95,b02:4.9};
+  return benchDesigns.flatMap(({piece,size,key})=>[-1,1].map((side,i)=>{
+    const {x,y,z,yaw}=place(site,side*9.3,along[key]);
+    return {piece,id:[prefix,key,i].join("-"),position:[x,y,z] as [number,number,number],
+      size:[...size] as [number,number,number],yaw:yaw*180/Math.PI+(key==="b01"?180:0)};
+  }));
 }
 
 export function trolleyBenches([x,y,z]:[number,number,number],yaw:number,pavilions:readonly Site[],prefix="palm") {

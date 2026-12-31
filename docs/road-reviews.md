@@ -410,6 +410,20 @@ rebuild it. Export leaves the live world untouched. Fit local roads and
 signals separately. Run `node frontend/build-palm-blocks.mjs --check` to
 verify the installed Palm geometry and bench anchors.
 
+Use [Palm Station · seat check](https://staging.avensky.com/?ib-loop-check#palm-benches)
+to cycle Dorian and Vesper through sit and stand on the three forecourt designs.
+This camera reads the installed street and measures both animated rigs locally.
+For a player test, use Map → Test travel → Palm Station · Garden court in the
+solo world, walk to the front of a bench and use Sit on bench, then Stand up.
+The room checks ground support, approach and occupancy for each seat.
+
+Use `catalogBenchSeats` on fitted catalog placements before installing seats.
+It takes the editor’s degree yaw and returns standing points and radian headings.
+Park Bench and Bench 02 have two seats each, Bench 01 has three. The station
+includes two of each for 14 forecourt seats. Full, compact and platforms-only
+layouts have 98, 86 and 48 seats respectively. Verify support and clearance at
+the destination before enabling interaction on other placements.
+
 Check [both platforms](https://staging.avensky.com/?ib-loop-check#palm-platforms)
 and [canopy lighting](https://staging.avensky.com/?ib-loop-check#palm-palmlights).
 The paired ramps and boarding edges follow the existing track centers.

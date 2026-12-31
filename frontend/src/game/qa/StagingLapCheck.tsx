@@ -5,6 +5,7 @@ import "./stagingLap.css";
 
 import { palmViews, palmVistas, type CameraMode } from "./palmVistas";
 import type { PalmFrame } from "./PalmDriveView";
+const PalmBenchCheck = lazy(() => import("./PalmBenchCheck"));
 const Camera = lazy(async () => ({default:(await import("./PalmDriveView")).PalmDriveView}));
 
 const journalKey = "avensky.staging.brzLap.v1";
@@ -261,7 +262,7 @@ export default function StagingLapCheck() {
           {receipt && !running && <button type="button" onClick={()=>setReceipt(null)}>Close view</button>}
         </div>
         {receipt && <Suspense fallback={<p role="status">Loading road camera…</p>}>
-          <Camera receipt={receipt} mode={mode} frame={frame}/>
+          {mode === "benches" ? <PalmBenchCheck receipt={receipt}/> : <Camera receipt={receipt} mode={mode} frame={frame}/>}
         </Suspense>}
         {receipt && mode==="chase" && !running && samples>1 && <label className="palm-scrub">
           Review this drive{reviewed && " · " + movementName(reviewed.lane)}

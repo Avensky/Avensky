@@ -4,10 +4,13 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { JSDOM } from "jsdom";
 import { createServer } from "vite";
-import { soloTravelMember, soloTravelVehicle, testTravelAccess, travelOverview, travelPins } from "../src/ui/Minimap/testTravel.ts";
+import { footTravelReady, soloTravelMember, soloTravelVehicle, testTravelAccess, travelMode, travelOverview, travelPins } from "../src/ui/Minimap/testTravel.ts";
 import fleet from "../../avenlab-server/src/assets/regional-work-fleet.json" with {type:"json"};
+import benches from "../../avenlab-server/src/world/palmBenches.json" with {type:"json"};
 
 const id="review-tacoma-baja";
+const station={id:"palm-station",label:"Palm Station · Garden court",x:7454.5,z:14639.6};
+const stationRelease={palm_streets:1,palm_station:1,palm_station_point:station};
 const launch={id:"palm-launch",label:"Palm Avenue · Fleet start",x:6400,z:14650.861};
 const sites=[{id:"palm-east",label:"Palm Avenue · East",x:6888,z:14661},
   {id:"palm-west",label:"Palm Avenue · West",x:7220,z:14652}];
@@ -42,6 +45,26 @@ test("Solo travel accepts only staged, installed destinations, current membershi
   for(const change of [{connected:false},{playerId:"peer"},{room_id:4},{snapshot:null},
     {snapshot:{...net.snapshot,match_state:{}}},{snapshot:{entities:[car,car]}}])
     assert.equal(soloTravelVehicle(access,"me",{...net,...change}),undefined);
+});
+
+test("Garden court requires the installed station and keeps existing destinations in order",()=>{
+  const read=(changes={})=>testTravelAccess("staging",{...data,native:{...data.native,...stationRelease,...changes}},sites);
+  const full=read({palm_foot_teleport:1});
+  assert.deepEqual(full.sites,[...sites,launch,station]);
+  assert.deepEqual(read({palm_fleet_teleport:0}).sites,[...sites,station]);
+  assert.equal(soloTravelVehicle(full,"me",{...net,snapshot:{entities:[{...car,vehicle_id:"brz"}]}}),"brz");
+  assert.equal(soloTravelVehicle(full,"me",net),id);
+  for(const changes of [{palm_station:0},{palm_streets:0},{palm_station_point:null},
+    ...[{id:"palm-launch"},{label:"Other"},{x:"7454.5"},{z:NaN},{x:7455.6},{z:14638.4}]
+      .map(p=>({palm_station_point:{...station,...p}}))])
+    assert.deepEqual(read(changes).sites,access.sites);
+  const actor={grounded:true,speed:0};
+  assert.equal(travelMode(full,"brz"),"driving");
+  assert.equal(travelMode(full,"brz",actor),"walking");
+  assert.ok(footTravelReady(actor));
+  const seated={...actor,bench:benches[0].id};
+  assert.equal(travelMode(full,"brz",seated),undefined);
+  assert.equal(footTravelReady(seated),false);
 });
 
 test("Travel framing follows the destination set and keeps touch pins separated",()=>{
@@ -133,7 +156,7 @@ test("The full map offers the fleet start, never requests a move while moving or
   assert.match(document.querySelector(".gps-status").textContent,/Palm Avenue · Fleet start/);
 
   const {receiveHubActors,useHubStore:hub}=await load("game/hub/hubStore.ts");
-  const walkingAccess=testTravelAccess("staging",{...data,native:{...data.native,palm_foot_teleport:1}},sites);
+  const walkingAccess=testTravelAccess("staging",{...data,native:{...data.native,...stationRelease,palm_foot_teleport:1}},sites);
   const actor={id:"me",feet:[0,0,1],yaw:0,speed:0,grounded:true};
   let tick=10;
   const walk=patch=>receiveHubActors({world_id:14,tick:tick++,actors:[{...actor,...patch}]},14);
@@ -147,14 +170,25 @@ test("The full map offers the fleet start, never requests a move while moving or
   assert.equal(submit().disabled,true);
   await act(async()=>walk({}));
   assert.match(submit().textContent,/Travel on foot/);
+  const select=document.querySelector(".dev-travel select");
+  assert.equal(select.options[3].textContent,"4 · "+station.label);
+  await act(async()=>{select.value=station.id;select.dispatchEvent(new Event("change",{bubbles:true}));});
+  assert.equal(requests.length,1,"Selecting a destination must not trigger travel.");
   await act(async()=>{network.setState({snapshot:snapshot(0)});submit().click();});
   const {request_id:foot,...travel}=requests[1];
-  assert.deepEqual(travel,{...request,on_foot:true});
-  await act(async()=>client.receiveSocialResult({ok:true,request_id:foot,data:{teleported:true,on_foot:true,point:launch.id}}));
+  assert.deepEqual(travel,{...request,point:station.id,on_foot:true});
+  await act(async()=>client.receiveSocialResult({ok:true,request_id:foot,data:{teleported:true,on_foot:true,point:station.id}}));
+  assert.match(document.querySelector(".gps-status").textContent,/Palm Station · Garden court/);
   assert.match(document.querySelector(".gps-status").textContent,/Vehicle stayed behind/);
   const summon=()=>document.querySelector("[data-summon-vehicle]");
   assert.equal(summon(),null);
-  const feet=[6400,9,14655];
+  await act(async()=>button().click());
+  await act(async()=>{walk({feet:benches[0].feet,bench:benches[0].id});submit().click();});
+  assert.equal(hub.getState().actors.me.bench,benches[0].id);
+  assert.equal(button(),null);
+  assert.equal(submit(),null);
+  assert.equal(requests.length,2,"Sitting down cancels an open picker.");
+  const feet=[7451.3,12.565,14639.6];
   await act(async()=>walk({feet,summon:true}));
   assert.match(summon().textContent,/Baja No. 27/);
   await act(async()=>{social.setState({view:peers});summon().click();});
@@ -165,8 +199,8 @@ test("The full map offers the fleet start, never requests a move while moving or
   assert.equal(requests.length,3);
   const {request_id:call,...dispatch}=requests[2];
   assert.deepEqual(dispatch,{type:"social_request",action:"regional_delivery",world_id:14});
-  await act(async()=>client.receiveSocialResult({ok:true,request_id:call,data:{vehicle:id,world_id:14,point:launch.id}}));
-  const delivery={vehicle:id,drop:[6400,9,14650],yaw:0,grade:0,elapsed_ms:50,duration_ms:10000};
+  await act(async()=>client.receiveSocialResult({ok:true,request_id:call,data:{vehicle:id,world_id:14,point:station.id}}));
+  const delivery={vehicle:id,drop:[station.x,12.4,station.z],yaw:Math.PI,grade:0,elapsed_ms:50,duration_ms:10000};
   await act(async()=>walk({feet,delivery}));
   assert.deepEqual(hub.getState().actors.me.delivery,delivery);
   assert.equal(button(),null);

@@ -4,23 +4,40 @@ import { readFile } from "node:fs/promises";
 import { Group, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createServer } from "vite";
-import { catalogBenchSeats, parkBenchSize, setback } from "../src/worldBuilder/props/parkBench.ts";
+import { catalogBenchSeats, benchDesigns, parkBenchParts, setback } from "../src/worldBuilder/props/parkBench.ts";
 import { buildTrolleyStop } from "../src/worldBuilder/roads/trolleyStop.ts";
 
 test("park bench slots follow catalog scale, facing and rotated station", async () => {
   const catalog = JSON.parse(await readFile("src/worldBuilder/props/stagingScenery.json","utf8"));
-  assert.deepEqual(catalog.find(p=>p.id==="stage-prop-166").size,parkBenchSize);
+  const fits=[[.4402,.038,2],[.4728,.065,3],[.4653,.1372,2]];
   const block = buildTrolleyStop({ yaw:Math.PI/2,origin:[100,0,30] });
-  for (const prop of block.props) {
-    const seats = catalogBenchSeats(prop);
-    assert.equal(seats.length,2);
-    for (const seat of seats) {
-      assert.ok(Math.abs(seat.feet[0]-prop.position[0]-setback)<.0001);
-      assert.ok(Math.abs(seat.height-.485)<.001);
-      assert.deepEqual(block.benches.find(s=>s.id===seat.id),seat);
+  assert.equal(benchDesigns.length,3);
+  for(const [i,{piece,size}] of benchDesigns.entries()){
+    const [height,hip,count]=fits[i];
+    assert.deepEqual(catalog.find(p=>p.id===piece).size,size);
+    const pieces=block.props.filter(prop=>prop.piece===piece);
+    assert.equal(pieces.length,2);
+    for (const prop of pieces) {
+      const seats = catalogBenchSeats(prop);
+      assert.equal(seats.length,count);
+      const direction=i===1?-1:1;
+      for (const seat of seats) {
+        assert.ok(Math.abs(seat.feet[0]-prop.position[0]-direction*(setback+.015+hip))<.0001);
+        assert.equal(seat.height,height);
+        assert.deepEqual(block.benches.find(s=>s.id===seat.id),seat);
+        const u=direction*(prop.position[2]-seat.feet[2]);
+        assert.ok(parkBenchParts(piece).some(([[x,y,z],[w,h,d]])=>
+          Math.abs((y+h/2)*size[1]-height)<1e-5 &&
+          Math.abs(hip-z*size[2])<=d*size[2]/2 && Math.abs(u-x*size[0])<w*size[0]/2));
+      }
+      assert.deepEqual(catalogBenchSeats({...prop,piece:"unfitted"}),[]);
+      for(const bad of [[2,3,.5],[NaN,1,.5],[.6,1,.5],[2,1,.2]])
+        assert.deepEqual(catalogBenchSeats({...prop,size:bad}),[]);
+      const [scaled]=catalogBenchSeats({...prop,size:[1,.95*size[1],.95*size[2]],yaw:0});
+      assert.ok(Math.abs(scaled.height-.95*height)<.00001);
+      assert.ok(Math.abs(scaled.feet[2]-prop.position[2]-setback-.015-.95*hip)<.00001);
+      assert.equal(scaled.feet[0],+prop.position[0].toFixed(5));
     }
-    assert.deepEqual(catalogBenchSeats({...prop,piece:"unfitted"}),[]);
-    assert.deepEqual(catalogBenchSeats({...prop,size:[2,3,.5]}),[]);
   }
 });
 
@@ -30,7 +47,7 @@ test("hero rigs sit, reverse, stand and release all joints on each type of bench
   t.after(()=>server.close());
   const { prepareBenchHero } = await server.ssrLoadModule("/src/vehicles/bus/busHero.ts");
   const types = new Map(buildTrolleyStop().benches.map(s=>[s.height,s]));
-  assert.equal(types.size,3);
+  assert.equal(types.size,5);
   for (const body of ["female","male"]) {
     const file = await readFile("tests/fixtures/villager-"+body+"-rig.json","utf8");
     const { scene:hero } = await new GLTFLoader().parseAsync(file,"");

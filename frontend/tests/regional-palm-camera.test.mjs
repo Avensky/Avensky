@@ -3,10 +3,11 @@ import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import test from "node:test";
 import { compileFunction } from "node:vm";
-import { PerspectiveCamera, Vector3 } from "three";
+import { BufferGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, Vector3 } from "three";
 import exit4 from "../../avenlab-server/src/world/palmExit4.json" with {type:"json"};
 import crossing from "../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
 import cycle from "../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
+import station from "../../avenlab-server/src/world/palmStation.json" with {type:"json"};
 import north from "../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
 import { westSection } from "../src/world/palmWestSurface.ts";
 import { palmVistas } from "../src/game/qa/palmVistas.ts";
@@ -24,7 +25,8 @@ import { onPalmStreet, palmStreetKeyAt } from "../src/world/palmWestSurface.ts";
 // Run the camera's pure readiness check with the real road tests. The
 // remaining TSX module requires React, WebGL and the private asset client.
 const source = readFileSync(new URL("../src/game/qa/PalmDriveView.tsx", import.meta.url), "utf8");
-const check = source.match(/^function staticView\([\s\S]*?^}/m)[0];
+const shared = readFileSync(new URL("../src/game/qa/palmViewScene.ts", import.meta.url), "utf8");
+const check = shared.match(/^export (function staticView\([\s\S]*?^})/m)[1];
 const deps = { palmVistas, sectorsNear, onPalmDeck, onPalmMain, onPalmWest, palmStreetKeyAt, exit4KeyAt };
 const staticView = compileFunction(stripTypeScriptTypes(check) + "\nreturn staticView;", Object.keys(deps))(...Object.values(deps));
 
@@ -161,6 +163,63 @@ test("The eastbound cameras frame the split, yield and full bike crossing at roa
     side(pierX+sign*dx,deckY,pierZ+sign*dz);
     side(pierX,14,pierZ);
   }
+});
+
+test("The seat check frames the full east bench, foot space and standing height",()=>{
+  const show=frame("benches"),{x,y,z}=station.lot.pavilions[0];
+  assert.deepEqual(palmVistas.benches.focus,palmVistas.palmcourt.focus);
+  for(const u of [-.75,.75]) {
+    for(const h of [0,.921]) for(const d of [-.339,.339]) show(x+9.3+u,y+h,z+4.9+d);
+    for(const h of [0,1.95]) show(x+9.3+u,y+h,z+4.9+.78);
+  }
+});
+
+test("Shared camera replaces and releases sector meshes without disposing stream-owned geometry",async t=>{
+  const fn=shared.match(/^export (async function openPalmView\([\s\S]*?^})/m)[1];
+  const scene=new Scene(),life=new AbortController(),manifest={},receipt={world_id:14,map_revision:"r"};
+  const tile=new BufferGeometry(),replacement=new BufferGeometry(),material=new MeshStandardMaterial();
+  let display,layers=[],released=0,disposed=0;
+  t.after(()=>{life.abort();tile.dispose();replacement.dispose();material.dispose();});
+  for(const g of [tile,replacement]) g.addEventListener("dispose",()=>disposed++);
+  const props=()=>({replace(){},summary:()=>"loaded"});
+  const context={Mesh,stationCars:[],palmCrossings:new Set([manifest]),
+    createPalmStreetlights:props,createPalmSigns:props,createStationFleet:props,createPalmVegetation:props,
+    detailPalmMaterials:()=>()=>released++,
+    openRoadViewSurface:async(data,world,revision,signal,replace)=>{
+      assert.equal(data,receipt);
+      assert.equal(world,14);
+      assert.equal(revision,"r");
+      assert.equal(signal,life.signal);
+      display=replace;
+      return {manifest,matches:r=>r===receipt,layers:()=>[layers]};
+    }};
+  const open=compileFunction(stripTypeScriptTypes(fn)+"\nreturn openPalmView;",Object.keys(context))(...Object.values(context));
+  const {sync,loaded}=await open(scene,[material],life.signal,receipt,()=>{});
+  const set=geometry=>{
+    layers=geometry?[{geometry,layer:1}]:[];
+    display("palm-station",layers);
+    sync();
+  };
+  set(tile);
+  const first=scene.children[0];
+  assert.equal(first.geometry,tile);
+  assert.equal(first.material,material);
+  assert.ok(loaded.has("palm-station"));
+  sync();
+  assert.deepEqual(scene.children,[first]);
+  set(replacement);
+  assert.equal(first.parent,null);
+  assert.equal(scene.children[0].geometry,replacement);
+  set(null);
+  assert.equal(scene.children.length,0);
+  assert.equal(loaded.size,0);
+  set(tile);
+  life.abort();
+  sync();
+  assert.equal(released,1);
+  assert.equal(scene.children.length,0);
+  assert.equal(loaded.size,0);
+  assert.equal(disposed,0);
 });
 
 test("Every fixed Palm camera waits for its own road and signed sector, including after eviction", () => {
