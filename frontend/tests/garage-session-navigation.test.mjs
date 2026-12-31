@@ -495,3 +495,30 @@ test("a newer protected release never resumes the previous module", async () => 
     assert.deepEqual(requests, [["POST", "/sign-in"], ["GET", "/sign-in"], ["POST", "/sign-in"]]);
   } finally { window.close(); }
 });
+
+test("the fatal recovery surface has intrinsic brand and control sizing without external styles", async () => {
+  const { default: ts } = await import("typescript");
+  const { createRequire } = await import("node:module");
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const source = await readFile(new URL("../src/StagingLoadError.tsx", import.meta.url), "utf8");
+  const compiled = ts.transpileModule(source, { compilerOptions: {
+    jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
+  }}).outputText;
+  const module = { exports: {} };
+  new Function("require", "module", "exports", compiled)(createRequire(import.meta.url), module, module.exports);
+  const html = renderToStaticMarkup(createElement(module.exports.StagingLoadError));
+  const { window } = new JSDOM(html);
+  try {
+    const { document } = window;
+    const main = document.querySelector('main[role="alert"]');
+    assert.ok(main);
+    assert.equal(main.style.position, "fixed");
+    assert.equal(main.style.overflow, "auto");
+    assert.equal(document.querySelector("img").getAttribute("width"), "32");
+    assert.equal(document.querySelector("img").getAttribute("height"), "32");
+    assert.equal(document.querySelector("button").style.minHeight, "48px");
+    assert.equal(document.querySelector("button").textContent, "Retry game");
+    assert.equal(document.querySelector("link[rel=stylesheet]"), null);
+  } finally { window.close(); }
+});
