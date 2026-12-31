@@ -1,0 +1,44 @@
+name: A80 home and Palm native offline replay binary
+on:
+  push:
+    branches: ['qa/a80-home-palm-3b0b8a36']
+permissions:
+  contents: read
+jobs:
+  binary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          lfs: false
+          fetch-depth: 4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Compile locked server test executable without access to private data
+        env:
+          CARGO_PROFILE_TEST_DEBUG: '0'
+        run: |
+          set -euo pipefail
+          git diff --exit-code 3b0b8a36d3a3d1f6098c023bcd4915f293ee1fb0 -- avenlab-server ':(exclude)avenlab-server/src/world/regional_mixed_room/work_fleet.rs'
+          test "$(git hash-object avenlab-server/src/world/regional_mixed_room/work_fleet.rs)" = 7770031ab10f2a09795da3b612f5ed11d8e7b50c
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_a80_home_and_palm --no-run --message-format=json > "$RUNNER_TEMP/supra-build.jsonl"
+          mkdir -p "$RUNNER_TEMP/supra-replay"
+          python3 - "$RUNNER_TEMP/supra-build.jsonl" "$RUNNER_TEMP/supra-replay/native-tests" <<'PY'
+          import json, shutil, sys
+          paths = [r["executable"] for r in map(json.loads,open(sys.argv[1])) if r.get("reason") == "compiler-artifact" and r.get("executable") and r.get("profile",{}).get("test") and r.get("target",{}).get("name") == "avenlab-server"]
+          assert len(paths) == 1
+          shutil.copy2(paths[0],sys.argv[2])
+          PY
+          cd "$RUNNER_TEMP/supra-replay"
+          chmod 700 native-tests
+          ./native-tests --list | grep -F 'work_fleet::tests::regional_a80_home_and_palm: test'
+          sha256sum native-tests > SHA256SUMS
+          printf '%s\n' '3b0b8a36d3a3d1f6098c023bcd4915f293ee1fb0' > SOURCE_COMMIT
+          git -C "$GITHUB_WORKSPACE" rev-parse HEAD > BUILD_COMMIT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: supra-native-replay-linux-x86_64
+          path: ${{ runner.temp }}/supra-replay/
+          if-no-files-found: error
+          retention-days: 1

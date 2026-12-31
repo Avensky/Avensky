@@ -244,6 +244,11 @@ pub(super) fn assert_drive_and_stop(
     let car = &w.bodies[body];
     let (distance, speed) = braking_at.unwrap_or_else(|| panic!("{id} failed to drive"));
     assert!(car.linvel().norm() < 0.25 && !room.halted, "{id}");
+    if id == "stage-supra-1998" {
+        let stop = start.x - car.translation().x - distance;
+        eprintln!("A80 speed={speed:.3} m/s distance={distance:.3} m braking={stop:.3} m final={:.3} m/s", car.linvel().norm());
+        assert!(speed > 0.5 && stop > 0.);
+    }
     assert_eq!(paved_wheels(w, config, *car.position()), 4, "{id}");
     if pickup {
         let stop = start.x - car.translation().x - distance;
@@ -363,6 +368,76 @@ mod tests {
         assert!(live.before_step(&mut w));
         assert!(live.palm_destination(&mut w, "a", "palm-launch").is_err());
         assert!(w.vehicles.len() == 2 && !live.halted);
+    }
+
+    #[test]
+    #[ignore = "requires the pinned private mixed collision pack"]
+    fn regional_a80_home_and_palm() {
+        let dir = std::env::var("AVENLAB_PALM_TEST_DIR").unwrap();
+        let (mut w, mut room) = open(std::path::Path::new(&dir), POINT_LOMA_MANIFEST).unwrap();
+        w.set_combat_allowed(false);
+        let receipt = room.installation();
+        assert_eq!(receipt["palm_launch"]["id"], "palm-launch");
+        assert_eq!(receipt["palm_station_point"]["id"], "palm-station");
+        assert_eq!(receipt["palm_fleet_teleport"], 1);
+        assert_eq!(receipt["palm_foot_teleport"], 1);
+        let bay = w
+            .active_map_definition()
+            .unwrap()
+            .authored_layout
+            .as_ref()
+            .unwrap()
+            .objects
+            .iter()
+            .find(|it| it.id == "residence-logan-home-bay")
+            .unwrap();
+        let [x, y, z] = bay.position;
+        let home = ([x, y - 0.003, z, bay.yaw.to_radians()], "family_garage");
+        let model = "stage-supra-1998";
+        let base = palm_vehicle_config(model).unwrap();
+        let mud = json!({"height":2,"spring":0,"compression":1,"rebound":-1,"front":-1,"rear":-1,
+            "tire_setup":{"compound":"mud","front":0,"rear":0,"width":1,"sidewall":2,"pressure":-1}});
+        for setup in [None, Some(&mud)] {
+            let config = crate::vehicle_tuning::regional_ride(base, setup).unwrap();
+            assert_eq!(config.resources.nos_seconds, 0.);
+            assert_eq!(config.max_speed, base.max_speed);
+            assert_eq!(config.engine_force, base.engine_force);
+            assert_eq!(config.wheel_radius, base.wheel_radius);
+            for pass in 0..2 {
+                let (h, origin) = room.spawn_fitted_garage_vehicle(&mut w, "driver", model, "red", Some(home), config).unwrap();
+                assert_eq!(origin, "family_garage");
+                let pos = *w.bodies[h].translation();
+                assert!((pos.x - home.0[0]).hypot(pos.z - home.0[2]) < 0.02);
+                for _ in 0..45 {
+                    crate::hub::park(&mut w, "driver");
+                    assert!(room.before_step(&mut w));
+                    w.step(SIMULATION_DT);
+                    room.after_step(&mut w);
+                }
+                assert_eq!(w.wheels[&h].len(), 4);
+                assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));
+                eprintln!("A80 fitted={} home pass={pass}, four grounded", setup.is_some());
+                if pass == 0 {
+                    let at = *w.bodies[h].translation();
+                    let fuel = w.vehicles["driver"].powertrain.fuel_liters;
+                    let target = room.palm_destination(&mut w, "driver", "palm-launch").unwrap();
+                    assert_eq!(*w.bodies[h].translation(), at);
+                    assert_eq!(w.vehicles["driver"].powertrain.fuel_liters, fuel);
+                    w.relocate_vehicle("driver", target);
+                    room.hold_palm_landing(h, target.translation.vector);
+                    for _ in 0..45 {
+                        assert!(room.before_step(&mut w));
+                        w.step(SIMULATION_DT);
+                        room.after_step(&mut w);
+                    }
+                    assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));
+                    assert_drive_and_stop(&mut room, &mut w, "driver", model);
+                    assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));
+                }
+                assert!(!room.halted);
+                w.despawn_vehicle_for_player("driver");
+            }
+        }
     }
 
     #[test]
