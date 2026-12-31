@@ -261,6 +261,13 @@ pub(crate) fn regional_brz_config(request: Option<&Value>) -> Result<VehicleConf
 
 pub fn garage_ride(c: VehicleConfig, value: &Value) -> Result<VehicleConfig, String> {
     let r: Ride = serde_json::from_value(value.clone()).map_err(|_| "Invalid garage settings")?;
+    // Practice and standalone trial setups still require measured fitment.
+    // Only the regional launcher's road catalog admits the other fleet rigs.
+    if r.tire_setup != TireSetup::STOCK && c.suspension_fit.is_none()
+        && !matches!(c.road_hull, Some(crate::road_hulls::RoadHull::Brz | crate::road_hulls::RoadHull::Camaro))
+    {
+        return Err("Unsupported tire setup".into());
+    }
     apply_ride(c, r)
 }
 

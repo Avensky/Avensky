@@ -435,6 +435,27 @@ test("production driving camera follows a translated and rotated vehicle across 
       close(localEye(), eye, "first available pose attaches a newly mounted driving camera");
     });
     await act(async () => alignment.setState({ reports: { driver: { model: "ae86", offset: [-.04, -.81, .07] } } }));
+    await t.test("1998 Supra first person and adjustment share the fitted eye and retain manual settings", async () => {
+      const id = "stage-supra-1998";
+      const { stagingTestVehicle } = await vite.ssrLoadModule("/src/vehicles/stagingTestVehicles.ts");
+      const { driverCameraProfile } = await vite.ssrLoadModule("/src/components/camera/driverCameraProfile.ts");
+      const row = stagingTestVehicle(id), scale = row.modelScale ?? 1;
+      const expected = [-.211*scale, .865304*scale-row.originY, -.138*scale];
+      await move({ vehicle_id: id, rotation: rotation(.04, -1.9, .02) });
+      close(localEye(), expected, "archive seat follows the rigid body at installed scale");
+      const snapshot = driverCameraProfile(entity, 75);
+      close(new THREE.Vector3(snapshot.x, snapshot.y, snapshot.z), expected, "adjustment uses the same seat");
+      const saved = vehicleEditor.getState().cameras;
+      try {
+        const manual = {...snapshot, x: snapshot.x + .07};
+        await act(async () => vehicleEditor.setState({ cameras: {...saved, [id]: manual} }));
+        await frames();
+        close(localEye(), [manual.x, manual.y, manual.z], "saved seat takes precedence");
+      } finally {
+        await act(async () => vehicleEditor.setState({ cameras: saved }));
+        await frames();
+      }
+    });
     await move({ vehicle_id: "ae86", position: [-1180, 51, 1392], rotation: rotation(-.08, -2.1, .04) });
     report("first-person immediately after changing vehicle model");
     const ae86Eye = starterDriverCameraPreset("FIRST_PERSON", "ae86").offset.map((value, index) => value + [-.04, -.81, .07][index]);

@@ -27,7 +27,7 @@ function centerOf(root: Object3D, wheel: Object3D) {
     : bounds.getCenter(new Vector3());
 }
 
-export function suspensionRig(root: Object3D, liftShared?: (height: number) => void) {
+export function suspensionRig(root: Object3D, liftShared?: (height: number) => void, modelScale = 1) {
   const nodes = new Map<string, Object3D>();
   root.traverse((node) => nodes.set(node.name.toUpperCase(), node));
   const wheels = corners.map((c) => nodes.get("WHEEL_" + c) ?? nodes.get(c + "_WHEEL"));
@@ -135,9 +135,11 @@ export function suspensionRig(root: Object3D, liftShared?: (height: number) => v
                 : 0;
     elapsed=reduced?4:Math.min(4,elapsed+dt);
     const motion=elapsed<4?settle(elapsed,frequency,damping)*.001:0;
-    const a = motion + front * 0.001 + (t < 1 ? pulse - front * 0.001 * Math.min(1, t / 0.13, (1 - t) / 0.35) : 0);
-    const b = motion + rear * 0.001;
-    const roll = Math.asin((2 * lean * 0.001) / track);
+    // Stance, preload and flight are physical metres, but hub matrices
+    // live in the original export frame. Convert before solving travel.
+    const a = (motion + front * 0.001 + (t < 1 ? pulse - front * 0.001 * Math.min(1, t / 0.13, (1 - t) / 0.35) : 0)) / modelScale;
+    const b = (motion + rear * 0.001) / modelScale;
+    const roll = Math.asin((2 * lean * 0.001) / (track * modelScale));
     const pitch = -Math.asin((a - b) / length / Math.cos(roll));
     move
       .makeTranslation(center.x, center.y + (a + b) * 0.5, center.z)
@@ -148,7 +150,7 @@ export function suspensionRig(root: Object3D, liftShared?: (height: number) => v
     root.matrix.multiplyMatrices(initial, move);
     root.matrixWorldNeedsUpdate = true;
     inverse.copy(move).invert();
-    raised.copy(inverse).multiply(spin.makeTranslation(0, flight, 0));
+    raised.copy(inverse).multiply(spin.makeTranslation(0, flight / modelScale, 0));
     for (const p of parts) {
       p.node.matrixAutoUpdate = false;
       p.node.matrix

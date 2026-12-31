@@ -527,12 +527,19 @@ test('vehicle browsing keeps cached references until the matching model is visib
     await act(async()=>new Promise(resolve=>setTimeout(resolve,340)));
     await act(async()=>settleFleetPreview(browse.getState().fleetVehicle,'ready'));
     const mount = '[data-trunk-nitrous]';
+    assert.match(launch().textContent,/Drive Out/);
+    assert.equal(document.querySelector(mount),null,'regional A80 takes running gear only');
+    const regionalView = social.getState().view;
+    await act(async()=>social.setState({view:{...session,worlds:[marina]}}));
+    assert.match(launch().textContent,/marina/i);
     assert.equal(document.querySelector(mount).getAttribute('aria-pressed'),'false');
     await click(mount);
     assert.equal(document.querySelector(mount).getAttribute('aria-pressed'),'true');
     await click(mount);
     assert.equal(document.querySelector(mount).getAttribute('aria-pressed'),'false');
+    await act(async()=>social.setState({view:regionalView}));
     assert.doesNotMatch(launch().textContent,/marina/i);
+    assert.equal(document.querySelector(mount),null);
 
     await act(async()=>ui.getState().setScreen('heroes'));
     await click('[data-open-character]');

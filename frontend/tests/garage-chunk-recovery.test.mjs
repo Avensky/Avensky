@@ -108,7 +108,9 @@ test("Vehicle Drive Out boards the named car once and restores the main car on r
   f.social.setState({ view });
   f.ui.getState().setScreen("heroes", "vehicle");
   assert.equal(canDriveGarageHero("brz", view), true);
-  for (const id of ["sierra", "louisiana", "tank", "review-tacoma-baja", "unknown"]) {
+  assert.equal(canDriveGarageHero("sierra", view), true);
+  assert.equal(canDriveGarageHero("sierra", { ...view, main_world_id: 13 }), false);
+  for (const id of ["louisiana", "tank", "review-tacoma-baja", "unknown"]) {
     assert.equal(canDriveGarageHero(id, view), false);
     assert.throws(() => driveGarageHero(id), /cannot drive out/);
   }

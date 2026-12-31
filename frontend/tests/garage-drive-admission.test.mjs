@@ -86,6 +86,17 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
   const { useGameStore: game } = await load("store/presentation/gameStore");
   const { usePreferencesStore: preferences } = await load("store/preferences/preferencesStore");
   const { warmed, failPreload } = await vite.ssrLoadModule("virtual:garage-runtime");
+  const { saveRide, saveTires, ridePresets, rideFor, fittedSetting, installSuspension, fleetSuspension } = await load("net/rideSetup");
+  const { stockTires, tiresFor } = await load("net/tireSetup");
+  // Restore inside the active career, before the socket teardown resets its copy keys.
+  function preserveRunningGear(vehicle) {
+    const ride = rideFor(vehicle), setting = fittedSetting(vehicle), tires = tiresFor(vehicle);
+    return () => {
+      if (setting) installSuspension(vehicle,setting);
+      else saveRide(vehicle,ride);
+      saveTires(vehicle,tires);
+    };
+  }
   const catalog = await readFile(new URL("../public/world-builder/catalog.json", import.meta.url), "utf8").catch(async error => {
     if (error.code !== "ENOENT") throw error;
     // Source-only checkouts ship the map index without the public world assets.
@@ -242,48 +253,53 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       await assert.rejects(launchGarageFleet(wrx,()=>true),/WebGL/);
       assert.equal(socket.sent.length,0);
     } finally { delete globalThis.location; }
-    const {saveRide,stockRide,saveTires,ridePresets} = await load("net/rideSetup");
-    const {stockTires} = await load("net/tireSetup");
     const selected = [pickup,baja,wrx,ems,"stage-supra-1998"];
     const tires = {...stockTires,compound:"mud",pressure:-1,width:1,sidewall:2};
     const dampers = {...ridePresets.Baja,rebound:-1};
-    for (const id of selected) {
-      saveRide(id, dampers);
-      saveTires(id, tires);
-    }
-    t.after(()=>{for(const id of selected){saveRide(id,stockRide);saveTires(id,stockTires);}});
-    for (const vehicle of ["stage-city-bus","stage-supra-1998",pickup,baja,sheriffElectra,cityElectra,touringElectra,miata,miataBase,civic,wrx,ems,"stage-medium-truck"]) {
-      worldState.setState({map:null});
-      network.setState({room_id:marina.id});
-      const launch = launchGarageFleet(vehicle,()=>true);
-      const join = await nextRequest();
-      assert.deepEqual([join.action,join.world_id],["world_join",main.id]);
-      reply(join,{world_id:main.id,map:main.map,staging_marina:false,garage_departure:join.garage_departure});
-      await nextTurn();
-      assert.equal(socket.sent.at(-1),join);
-      network.setState({room_id:main.id});
-      worldState.getState().setMap({map_id:main.map});
-      const request = await nextRequest();
-      assert.deepEqual([request.action,request.vehicle,request.world_id,request.garage_departure],
-        ["staging_fleet_select",vehicle,main.id,join.garage_departure]);
-      assert.equal(request.garage_start,"home");
-      for (const field of ["nitrous_bottle","runway_id","ride","stages","engine"]) assert.ok(!(field in request));
-      if (selected.includes(vehicle)) assert.deepEqual(request.suspension, {...dampers,tire_setup:tires});
-      else assert.ok(!("suspension" in request));
-      const accepted = vehicle !== "stage-medium-truck";
-      if (accepted) {
-        reply(request,{world_id:main.id,vehicle,garage_origin:"family_garage"});
-        await launch;
-      } else {
-        receiveSocialResult({request_id:request.request_id,ok:false,message:"Occupied"});
-        await assert.rejects(launch,/Occupied/);
+    const vehicles = ["stage-city-bus","stage-supra-1998",pickup,baja,sheriffElectra,cityElectra,touringElectra,miata,miataBase,civic,wrx,ems,"stage-medium-truck"];
+    for (const vehicle of vehicles) {
+      const restore = selected.includes(vehicle) ? preserveRunningGear(vehicle) : null;
+      try {
+        if (restore) {
+          saveRide(vehicle,dampers);
+          saveTires(vehicle,tires);
+        }
+        worldState.setState({map:null});
+        network.setState({room_id:marina.id});
+        const launch = launchGarageFleet(vehicle,()=>true);
+        const join = await nextRequest();
+        assert.deepEqual([join.action,join.world_id],["world_join",main.id]);
+        reply(join,{world_id:main.id,map:main.map,staging_marina:false,garage_departure:join.garage_departure});
+        await nextTurn();
+        assert.equal(socket.sent.at(-1),join);
+        network.setState({room_id:main.id});
+        worldState.getState().setMap({map_id:main.map});
+        const request = await nextRequest();
+        assert.deepEqual([request.action,request.vehicle,request.world_id,request.garage_departure],
+          ["staging_fleet_select",vehicle,main.id,join.garage_departure]);
+        assert.equal(request.garage_start,"home");
+        for (const field of ["nitrous_bottle","runway_id","ride","stages","engine"]) assert.ok(!(field in request));
+        if (selected.includes(vehicle)) assert.deepEqual(request.suspension, {...dampers,tire_setup:tires});
+        else assert.ok(!("suspension" in request));
+        const accepted = vehicle !== "stage-medium-truck";
+        if (accepted) {
+          reply(request,{world_id:main.id,vehicle,garage_origin:"family_garage"});
+          await launch;
+        } else {
+          receiveSocialResult({request_id:request.request_id,ok:false,message:"Occupied"});
+          await assert.rejects(launch,/Occupied/);
+        }
+        const finish = await nextRequest();
+        assert.deepEqual([finish.action,finish.world_id,finish.entered],["garage_departure_finish",main.id,accepted]);
+        reply(finish,{});
+        assert.equal(loadouts.getState().defaultHero,"sierra");
+      } finally {
+        restore?.();
       }
-      const finish = await nextRequest();
-      assert.deepEqual([finish.action,finish.world_id,finish.entered],["garage_departure_finish",main.id,accepted]);
-      reply(finish,{});
-      assert.equal(loadouts.getState().defaultHero,"sierra");
+      assert.deepEqual(fleetSuspension(vehicle),{},vehicle+" returns to its stock request");
     }
-    for (const origin of [undefined,"palm", "logan_street"]) {
+    const rejectedOrigins = [undefined,"palm", "logan_street"];
+    for (const origin of rejectedOrigins) {
       const launch = launchGarageFleet(baja,()=>true);
       const join = await nextRequest();
       reply(join,{world_id:main.id,map:main.map,staging_marina:false,garage_departure:join.garage_departure});
@@ -295,7 +311,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       assert.equal(finish.entered,false);
       reply(finish,{});
     }
-    assert.deepEqual(warmed.splice(0),Array(15).fill(main.map));
+    assert.deepEqual(warmed.splice(0),Array(vehicles.length+rejectedOrigins.length).fill(main.map));
     worldState.setState({map:null});
   });
 
@@ -794,47 +810,51 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       timers.push(ms);
       return nativeTimer(fn, ms, ...args);
     });
-    const { trailPackage, commitGear, installedGear } = await load("game/heroes/buildRecipe");
-    const original = installedGear("brz");
+    const { trailPackage, commitGear } = await load("game/heroes/buildRecipe");
+    const { buildFor, saveBuild } = await load("net/rideSetup");
+    const original = buildFor("brz");
+    const restore = preserveRunningGear("brz");
     const bundle = trailPackage("brz", {coast_base:"frs"}, "baja");
-    assert.ok(commitGear("brz", bundle.gear, []));
-    t.after(() => { commitGear("brz", original, []); });
-    const finished = enter("brz");
-    const join = await nextRequest();
-    assert.equal(join.world_id, regional.id);
-    assert.equal(timers.filter(ms => ms === 30_000).length, 2, "both admission and the snapshot have time to load");
-    receiveSocialResult({ request_id: join.request_id, ok: true,
-      data: { world_id: regional.id, map: regional.map, garage_departure: join.garage_departure } });
-    await nextTurn();
-    assert.equal(socket.sent.length, 1, "wait for the admitted map");
-    network.setState({ room_id: regional.id });
-    worldState.getState().setMap({ map_id: regional.map });
-    const spawn = await nextRequest();
-    assert.equal(spawn.garage_departure, join.garage_departure);
-    assert.equal(spawn.vehicle, "brz");
-    assert.equal(target.roadView, true);
-    assert.deepEqual(spawn.ride.tire_setup, { compound:"all-terrain", front:0, rear:0 });
-    assert.equal(spawn.ride.height, 2);
-    assert.equal(spawn.ride.compression, 1);
-    assert.equal(spawn.garage_start, "home");
-    assert.deepEqual(transitions, []);
-    socket.receive({ ...validSpawn("brz"), map: regional.map, newly_spawned: false, garage_origin: "family_garage" });
-    await finished;
-    assert.equal(target.origin, undefined, "resuming a live car must not announce a new garage start");
-    assert.equal(warmed.length, warmedBefore);
-    assert.deepEqual(transitions, ["sandbox"]);
-    const committed = await nextRequest();
-    assert.equal(committed.entered, true);
-    assert.equal(timers.at(-1), 12000, "the subsequent social request retains its normal deadline");
-    receiveSocialResult({ request_id: committed.request_id, ok: true });
+    try {
+      assert.ok(commitGear("brz", bundle.gear, []));
+      const finished = enter("brz");
+      const join = await nextRequest();
+      assert.equal(join.world_id, regional.id);
+      assert.equal(timers.filter(ms => ms === 30_000).length, 2, "both admission and the snapshot have time to load");
+      receiveSocialResult({ request_id: join.request_id, ok: true,
+        data: { world_id: regional.id, map: regional.map, garage_departure: join.garage_departure } });
+      await nextTurn();
+      assert.equal(socket.sent.length, 1, "wait for the admitted map");
+      network.setState({ room_id: regional.id });
+      worldState.getState().setMap({ map_id: regional.map });
+      const spawn = await nextRequest();
+      assert.equal(spawn.garage_departure, join.garage_departure);
+      assert.equal(spawn.vehicle, "brz");
+      assert.equal(target.roadView, true);
+      assert.deepEqual(spawn.ride.tire_setup, { compound:"all-terrain", front:0, rear:0 });
+      assert.equal(spawn.ride.height, 2);
+      assert.equal(spawn.ride.compression, 1);
+      assert.equal(spawn.garage_start, "home");
+      assert.deepEqual(transitions, []);
+      socket.receive({ ...validSpawn("brz"), map: regional.map, newly_spawned: false, garage_origin: "family_garage" });
+      await finished;
+      assert.equal(target.origin, undefined, "resuming a live car must not announce a new garage start");
+      assert.equal(warmed.length, warmedBefore);
+      assert.deepEqual(transitions, ["sandbox"]);
+      const committed = await nextRequest();
+      assert.equal(committed.entered, true);
+      assert.equal(timers.at(-1), 12000, "the subsequent social request retains its normal deadline");
+      receiveSocialResult({ request_id: committed.request_id, ok: true });
+    } finally {
+      restore();
+      saveBuild("brz",original);
+    }
   });
 
   await t.test("the normal regional home accepts the saved setup on each of the 14 road heroes",async t=>{
     const {socket,nextRequest}=start(t);
     const {HEROES}=await load("store/alpha/alphaStore");
     const {canDriveGarageHero}=await load("game/preview/driveGarageHero");
-    const {saveRide,stockRide,saveTires,ridePresets}=await load("net/rideSetup");
-    const {stockTires}=await load("net/tireSetup");
     globalThis.location=new URL("https://staging.avensky.com/");
     t.after(()=>{delete globalThis.location;});
     const regional={...hub,id:14,map:"binational_practice"};
@@ -849,9 +869,10 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       assert.equal(garageParkingVehicle(id).model,vehicle);
       const tires={...stockTires,compound:"rain",pressure:1,width:2,sidewall:-1};
       const ride={...ridePresets.Rally,rebound:0};
-      saveTires(vehicle,tires);
-      saveRide(vehicle,ride);
+      const restore=preserveRunningGear(vehicle);
       try{
+        saveTires(vehicle,tires);
+        saveRide(vehicle,ride);
         const finished=driveIntoOpenWorld(id,()=>true);
         const spawn=await nextRequest();
         assert.equal(spawn.vehicle,vehicle);
@@ -863,8 +884,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
         socket.receive({...validSpawn(vehicle),map:regional.map,newly_spawned:true,garage_origin:"family_garage"});
         assert.equal(await finished,true);
       } finally {
-        saveTires(vehicle,stockTires);
-        saveRide(vehicle,stockRide);
+        restore();
       }
     }
   });
