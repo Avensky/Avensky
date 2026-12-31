@@ -25,6 +25,14 @@ test("the F-150 has its own measured fit and never borrows a Tacoma portrait", (
   assert.throws(() => reserveFleetPortrait("unknown", slots), /Missing model metadata/);
 });
 
+// Hosted jobs without the private GLB still gate any asset swap. Re-run the
+// actual bed audit before advancing this independently reviewed release pin.
+test("the F-150 bed release remains independently reviewed", () => {
+  const ford = reserveFleetPortrait(singleCabFordId, new Set());
+  assert.equal(ford.sha256, "49ff81ac53fb66616782af03f6c00ea4c105376134c1c93e449be03361240f77");
+  assert.equal(ford.size, 15375836);
+});
+
 test("the neutral Ford profile cannot excuse a broken sheet index on another truck", () => {
   const truck = workshopMetadata.get(tacoma);
   const saved = truck.index;
