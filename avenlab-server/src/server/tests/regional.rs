@@ -1212,3 +1212,90 @@ async fn regional_teleport_solo_stock_brz_keeps_body_gauges_and_original_reset()
     drop(room);
     cleanup(s).await;
 }
+
+#[tokio::test]
+#[ignore = "requires the signed installed free drive room"]
+async fn regional_a80_garage_wire() {
+    let mut s = server(2, 6);
+    s.private_staging = true;
+    s.accounts = Some(AccountAccess::default());
+    let registered = s.staging_account(&json!({"action":"register","name":"Review Driver",
+        "login":"garage-reviewer","password":"a test-only garage passphrase"})).await.unwrap();
+    let profile = registered["profile_id"].as_str().unwrap();
+    let db = portal_fixture(&s, profile);
+    db.execute_batch("ALTER TABLE testers ADD COLUMN admin INTEGER NOT NULL DEFAULT 0;
+        UPDATE testers SET admin=1 WHERE email='tester';").unwrap();
+    let session = "b".repeat(64);
+    let expiry = timestamp() + 600;
+    db.execute("INSERT INTO sessions VALUES(?1,'tester',?2,2)", rusqlite::params![session,expiry]).unwrap();
+    let (driver, view, _messages) = test_socket(&s).await;
+    s.attach_staging_profile(&driver, profile, crate::net::staging_now_ms(), expiry, Some(&session), false).await.unwrap();
+    let _saved = s.handle(&driver, json!({"action":"character_create","name":"Test Driver",
+        "style":"street","body":"male"})).await.unwrap();
+    s.publish_for(Some(&driver)).await;
+    let received: Value = serde_json::from_str(view.borrow().as_ref().unwrap()).unwrap();
+    assert_eq!(received["data"]["full_garage"], true);
+    assert_eq!(received["data"]["permissions"]["game_master"], false);
+
+    let entry = {
+        let mut data = s.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        let id = data.regional_entry().unwrap();
+        data.authored.main_world = Some(id);
+        id
+    };
+    s.handle(&driver, json!({"action":"world_join","world_id":entry,"garage_departure":"a80-wire"})).await.unwrap();
+
+    let model = "stage-supra-1998";
+    let before = {
+        let data = s.data.lock().await;
+        let p = &data.profile(profile).unwrap().progression;
+        assert!(!p.garage_vehicles().contains(model));
+        (p.garage_vehicles(), p.cash, p.garage_revision)
+    };
+    let mut request = json!({"type":"social_request","action":"staging_fleet_select","request_id":"a80-launch",
+        "world_id":entry,"vehicle":model,"garage_departure":"a80-wire","garage_start":"home",
+        "suspension":{"height":2,"spring":0,"compression":1,"rebound":-1,"front":-1,"rear":-1,
+            "tire_setup":{"compound":"mud","front":0,"rear":0,"width":1,"sidewall":2,"pressure":-1}}});
+    let tires = request["suspension"]["tire_setup"].clone();
+    let mut stale = request.clone();
+    stale["garage_departure"] = json!("expired");
+    assert!(s.handle(&driver, stale).await.is_err());
+    let mut invalid = request.clone();
+    invalid["suspension"]["engine"] = json!(2);
+    assert!(s.handle(&driver, invalid).await.is_err());
+    let reply = s.handle(&driver, request.clone()).await.unwrap();
+    assert_eq!(reply["world_id"],entry);
+    assert_eq!(reply["vehicle"],model);
+    let origin = reply["garage_origin"].as_str().unwrap();
+    assert!(matches!(origin,"family_garage" | "logan_street"));
+    let shared = s.runtime(&driver).await.unwrap();
+    let handle = shared.lock().await.physics.vehicles[&driver].body;
+    request["request_id"] = json!("a80-repeat");
+    assert_eq!(s.handle(&driver, request).await.unwrap()["garage_origin"],"retained");
+    s.handle(&driver, json!({"action":"garage_departure_finish","world_id":entry,
+        "garage_departure":"a80-wire","entered":true})).await.unwrap();
+    {
+        let mut room = shared.lock().await;
+        assert!(room.mixed_live.is_some());
+        for _ in 0..120 { room.tick(0.); }
+        let car = &room.physics.vehicles[&driver];
+        assert_eq!(car.body,handle);
+        let base = crate::world::regional_mixed_room::palm_vehicle_config(model).unwrap();
+        assert_eq!(car.config.damper_scale,[1.1,0.9]);
+        assert_eq!(car.config.tire_setup, serde_json::from_value(tires).unwrap());
+        assert!((car.config.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) - 0.02).abs() < 1e-5);
+        assert_eq!(car.config.engine_force,base.engine_force);
+        assert_eq!(car.config.resources.nos_seconds,0.);
+        assert_eq!(room.physics.wheels[&handle].len(),4);
+        assert!(room.physics.wheels[&handle].iter().all(|wheel|wheel.grounded));
+    }
+    {
+        let data = s.data.lock().await;
+        let p = &data.profile(profile).unwrap().progression;
+        assert_eq!((p.garage_vehicles(),p.cash,p.garage_revision),before);
+    }
+    eprintln!("A80 trial {} accepted, duplicate retained, four grounded, inventory unchanged",origin);
+    drop(db);
+    cleanup(s).await;
+}
