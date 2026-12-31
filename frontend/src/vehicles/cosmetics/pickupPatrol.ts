@@ -1,7 +1,12 @@
 import type { TrialStyle } from "./trialFinish.ts";
 
 export const patrolSlots = ["graphics", "lightbar", "guard"] as const;
-export type PickupPatrol = Readonly<Record<typeof patrolSlots[number], boolean>>;
+export const policeStyle = { guard:"policeGuard", lightbar:"policeLightbar" } as const;
+type Slot = typeof patrolSlots[number];
+type PoliceStyle = typeof policeStyle[keyof typeof policeStyle];
+// The original three booleans still control the installed slots. The optional
+// flags replace the corresponding Ridge 62 piece on the Crew Cab.
+export type PickupPatrol = Readonly<Record<Slot, boolean> & Partial<Record<PoliceStyle, true>>>;
 export const fullPatrol: PickupPatrol = { graphics:true, lightbar:true, guard:true };
 
 export const f450PatrolId = "review-f450-platinum";
@@ -10,6 +15,34 @@ export const trxPatrolId = "review-cars3-2021-ram-1500-trx";
 export const coloradoPatrolId = "review-colorado-z71";
 export const centennialPatrolId = "review-silverado-centennial";
 export const crewPatrolId = "review-f150-raptor-crew";
+
+export function validPickupPatrol(value:unknown,id?:string):value is PickupPatrol {
+  if (!value || typeof value!=="object" || Array.isArray(value)) return false;
+  const parts=value as Record<string,unknown>;
+  if (!patrolSlots.every(slot=>typeof parts[slot]==="boolean")) return false;
+  let count:number=patrolSlots.length;
+  for (const [slot,flag] of Object.entries(policeStyle)) {
+    if (!Object.hasOwn(parts,flag)) continue;
+    if (id!==crewPatrolId || !parts[slot] || parts[flag]!==true) return false;
+    count++;
+  }
+  return Object.keys(parts).length===count;
+}
+
+export function patrolSelected(parts:PickupPatrol,slot:Slot,police=false) {
+  return slot==="graphics" ? parts.graphics : parts[slot] && !!parts[policeStyle[slot]]===police;
+}
+
+export function togglePatrolPart(parts:PickupPatrol,slot:Slot,police=false) {
+  const enable=!patrolSelected(parts,slot,police);
+  const next={...parts,[slot]:enable};
+  if (slot!=="graphics") {
+    const flag=policeStyle[slot];
+    if (police && enable) next[flag]=true;
+    else delete next[flag];
+  }
+  return patrolSlots.some(key=>next[key]) ? next : undefined;
+}
 
 type PatrolPackage = { unit:string; label:string; paint:TrialStyle; stock?:string };
 const packages = new Map<string,PatrolPackage>([

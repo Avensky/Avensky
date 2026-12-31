@@ -50,6 +50,7 @@ on:
       - "frontend/tests/fixtures/headlight-toggle.html"
       - "frontend/tests/normalized-fleet.test.mjs"
       - "frontend/tests/workshop-wheels.test.mjs"
+      - "frontend/tests/workshop-families.test.mjs"
       - "frontend/tests/sierra-geometry.test.mjs"
       - "frontend/tests/sierra-fleet-cab.test.mjs"
       - "frontend/src/vehicles/cosmetics/sierraCab.ts"
@@ -77,6 +78,7 @@ on:
       - "frontend/src/vehicles/cosmetics/garageRims.ts"
       - "frontend/tests/brz-rim-finish.test.mjs"
       - "frontend/tests/factory-alloy-finish.test.mjs"
+      - "frontend/tests/utility-alloy-finish.test.mjs"
       - "frontend/src/game/preview/garagePointLights.ts"
       - "frontend/src/game/preview/workshopFraming.ts"
       - "frontend/src/game/heroes/normalizedFleet.ts"
@@ -243,7 +245,7 @@ jobs:
         env:
           REQUIRE_GARAGE_GLB: "1"
         run: |
-          node --test --test-concurrency=1 tests/brz-wheel-pivot.test.mjs tests/garage-rims.test.mjs tests/brz-rim-finish.test.mjs tests/factory-alloy-finish.test.mjs \
+          node --test --test-concurrency=1 tests/brz-wheel-pivot.test.mjs tests/garage-rims.test.mjs tests/brz-rim-finish.test.mjs tests/factory-alloy-finish.test.mjs tests/utility-alloy-finish.test.mjs \
             tests/garage-wheel-axes.test.mjs tests/garage-packed-wheels.test.mjs
       - name: Verify fleet, camera, clearance and rendering budgets
         working-directory: frontend

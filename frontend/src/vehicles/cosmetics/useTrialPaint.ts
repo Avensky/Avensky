@@ -3,6 +3,9 @@ import { useFinishVehicle, useGarageCopyKey } from "./useGarageCopyKey";
 import { mountLicensePlate } from "./licensePlate";
 import { usePlayerPlate } from "./usePlayerPlate";
 import { hidePickupProps } from "./pickupEquipment";
+import { crewEquipment, needsCrewEquipment } from "./crewEquipment";
+import { loadTrialPreview } from "../../game/preview/loadTrialPreview";
+import { assetAvailable } from "../../assets/runtimeAssets";
 import { mountPickupPatrol } from "../tools/borderPatrol";
 import { mountPatrolKit } from "../tools/patrolKit";
 import { steadyPatrolLights } from "../tools/usePatrolBar";
@@ -14,7 +17,7 @@ import { useWrxRallyChoice } from "./useWrxRally";
 import { rallyParts } from "./wrxRallyChoice";
 import {useWindowTint} from "./useWindowTint";
 import {WINDOW_TONES} from "../../game/preview/windowTones";
-import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { create } from "zustand";
 import type { Object3D } from "three";
@@ -64,6 +67,23 @@ export function useTrialPortraitKey(id:string) {
   return usePortraitKey(id,key,choice,street?.tone ?? tone,usePatrolChoice(id).fitted,street);
 }
 
+// The garage, parked rig and local driver can coexist. Decode this optional
+// pack once, and leave a failed request retryable on the next selection.
+let policeSource:Promise<Object3D> | undefined;
+function useCrewEquipment(selected:boolean) {
+  const [source,setSource]=useState<Object3D>();
+  useEffect(()=>{
+    if (!selected || source || !assetAvailable(crewEquipment.url)) return;
+    let current=true;
+    policeSource ??= loadTrialPreview(crewEquipment.url,AbortSignal.timeout(30000),crewEquipment.sha256)
+      .catch(error=>{ policeSource=undefined; throw error; });
+    void policeSource.then(scene=>{ if (current) setSource(scene); },
+      ()=>{ /* Other slots stay available if the optional pack fails. */ });
+    return ()=>{current=false;};
+  },[selected,source]);
+  return selected ? source : undefined;
+}
+
 export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>,
   remote?: { model: string; entityId: string }, preview=false) {
   const {fitted}=usePatrolChoice(id);
@@ -73,6 +93,8 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
   const {tone:savedTone}=useWindowTint(id);
   const tone=street?.tone ?? savedTone;
   const patrol=street?.parts.patrol;
+  const police=needsCrewEquipment(id,patrol);
+  const equipment=useCrewEquipment(police);
   const removed=street?.parts.removed;
   const registration=usePlayerPlate(remote?.entityId);
   const model=remote?.model ?? id;
@@ -111,7 +133,7 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
     const restore=choice.color ? applyTrialPaint(root,id,choice) : undefined;
     const restoreProps=removed && hidePickupProps(root,id,removed);
     const active=fitted ? mountPatrolKit(root,id,!!choice.color) :
-      patrol ? mountPickupPatrol(root,id,patrol) : undefined;
+      patrol ? mountPickupPatrol(root,id,patrol,equipment) : undefined;
     kit.current=active;
     invalidate();
     return ()=>{
@@ -120,7 +142,7 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
       restoreProps?.();
       restore?.();
     };
-  },[root,id,choice,invalidate,fitted,patrol,removed]);
+  },[root,id,choice,invalidate,fitted,patrol,removed,equipment]);
   useFrame(({clock})=>{
     plate.current?.setNight(lights?.current ?? true);
     // Parked pickups stay idle. A driven truck also checks for detached guard mounts.
@@ -128,6 +150,7 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
     if (kit.current?.update(clock.elapsedTime,lights?.current ?? true,steadyPatrolLights()) && !lights)
       invalidate();
   });
-  return usePortraitKey(id,key,choice,tone,fitted,street);
+  const portraitKey=usePortraitKey(id,key,choice,tone,fitted,street);
+  return police && !equipment ? "" : portraitKey;
 }
 
