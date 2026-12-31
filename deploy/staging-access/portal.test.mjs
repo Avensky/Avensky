@@ -1,3 +1,4 @@
+import "./tab-session.test.mjs";
 import assert from "node:assert/strict";
 import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
