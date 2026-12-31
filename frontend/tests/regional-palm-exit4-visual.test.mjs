@@ -39,7 +39,13 @@ test("Both Exit 4 detail levels use the native lane and bank triangles exactly o
     assert.equal(lamps.filter(l=>l.mastGround===undefined).length,details.lamps.length);
     assert.equal(lamps.filter(l=>l.mastGround!==undefined).length,5);
     for(const l of lamps) {
-      assert.equal(exit4KeyAt(l.x,l.z),null);
+      if(exit4KeyAt(l.x,l.z)) {
+        // One Coronado bridge lamp now projects over the paved median.
+        // Its base must still be above the freeway, on the upper deck.
+        assert.equal(l.mastGround,undefined);
+        assert.deepEqual([l.x,l.z],[7550,15486.465]);
+        assert.ok(l.y-elevation(plan.road,l.x,l.z)>7);
+      }
       if(l.mastGround!==undefined) {
         // The entire concrete base, including its inside corner, clears
         // the northbound curb return and edge parking on Hollister.
