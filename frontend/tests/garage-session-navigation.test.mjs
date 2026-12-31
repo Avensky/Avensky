@@ -202,7 +202,7 @@ function entryFixture(hash = "") {
     tick: () => new Promise(resolve => setImmediate(resolve)) };
 }
 
-for (const preview of ["#palm-benches", "#palm-signals"]) test(preview + " survives a failed sign-in and MFA before the game mounts", async () => {
+for (const preview of ["#palm-benches", "#palm-signals", "#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south"]) test(preview + " survives a failed sign-in and MFA before the game mounts", async () => {
   const { window, document, answers, requests, mount, submit, tick } = entryFixture(preview);
   try {
     const factor = '<main class="garage-entry-body"><section class="garage-entry-card">' +

@@ -13,7 +13,7 @@ const choice={forward:2,backward:1,center:true,verified:false};
 
 test("Saturn propagates only south of Palm, preserving locks and separating turn storage",()=>{
   const base=grid(),changed=grid({[first]:choice});
-  assert.deepEqual(base[first].lanes,{forward:1,backward:1,center:true});
+  assert.deepEqual(base[first].lanes,{forward:2,backward:2,center:false});
   assert.deepEqual(base[north].lanes,{forward:2,backward:2,center:false});
   assert.deepEqual(changed[north],base[north]);
   assert.equal(changed[next].suggestedFrom,first);

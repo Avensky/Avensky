@@ -21,7 +21,7 @@ fn section(name: &str) -> Section {
 fn run_turns(installation: Option<&Path>, part: Option<Section>, expected: usize) {
     let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/palm-turns.json")).unwrap();
     let guides: BTreeMap<String, Vec<[f32; 3]>> = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(guides.len(), 116, "Refresh the turn inventory with the editor");
+    assert_eq!(guides.len(), 118, "Refresh the turn inventory with the editor");
     let guides: Vec<_> = guides.into_iter()
         .filter(|(name, _)| part.is_none_or(|s| s == section(name)))
         .collect();
@@ -48,7 +48,7 @@ fn regional_palm_turns_drive_north() {
 
 #[test]
 fn regional_palm_turns_drive_station() {
-    run_turns(None, Some(Section::Station), 24);
+    run_turns(None, Some(Section::Station), 26);
 }
 
 #[test]
@@ -65,5 +65,5 @@ fn regional_palm_turns_drive_fork() {
 #[ignore = "Requires the verified private staging installation"]
 pub(super) fn regional_palm_installed_turns() {
     let dir = std::env::var("AVENLAB_PALM_TEST_DIR").unwrap();
-    run_turns(Some(Path::new(&dir)), None, 116);
+    run_turns(Some(Path::new(&dir)), None, 118);
 }

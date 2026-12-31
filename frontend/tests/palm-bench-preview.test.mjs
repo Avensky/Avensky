@@ -126,10 +126,12 @@ test("Palm bench preview coexists with a busy player session and survives a reje
   assert.ok(local());
   assert.equal(cameras.querySelector('[role="alert"]'), null);
   assert.equal(connections.length, 3, "return to seating without reconnecting");
-  await act(async () => {
-    location.hash = "#palm-signals";
-    await new Promise(resolve => window.setTimeout(resolve, 5));
-  });
-  assert.ok(document.querySelector('[data-signals="local"]'));
-  assert.equal(connections.length, 3, "signal preview must not request a player connection");
+  for(const hash of ["#palm-signals","#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south"]) {
+    await act(async () => {
+      location.hash = hash;
+      await new Promise(resolve => window.setTimeout(resolve, 5));
+    });
+    assert.ok(document.querySelector('[data-signals="local"]'));
+    assert.equal(connections.length, 3, hash+" must not request a player connection");
+  }
 });
