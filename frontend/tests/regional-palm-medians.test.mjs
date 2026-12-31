@@ -7,6 +7,7 @@ import { intersectionMedians, pocketFactor, fitTurnPockets } from "../src/worldB
 import { buildPalmMedians, palmDivider, palmPocket, palmOpenings } from "../src/worldBuilder/roads/palmMedians.ts";
 import { avenueGrade, avenueLanes, samplePalm } from "../src/world/palmAvenue.ts";
 import { palmMedians } from "../src/world/palmMedians.ts";
+import { saturnApproaches } from "../src/world/palmSaturnSignals.ts";
 import { elevation } from "../src/world/palmNorthGarden.ts";
 import { plantPlacements } from "../src/world/palmPlacements.ts";
 import { westSection } from "../src/world/palmWestSurface.ts";
@@ -136,13 +137,16 @@ test("Palm uses a bare Saturn-width return, full turn lane and direction-specifi
   assert.equal(lefts,9);
   assert.ok(medians.concrete[site(6540)].every(Boolean));
   assert.ok(plants.some(p=>p.kind==="palm" && p.x>4942 && p.x<4998));
+  for(const [start,end] of [[5251.4,5282],[6383.4,6416]])
+    assert.ok(plants.some(p=>p.kind==="palm" && p.x>start && p.x<end));
 });
 
 test("13th uses a longer westbound pocket unless the next opening needs a turn",()=>{
   const j=palmOpenings.find(j=>j.x===5358);
   assert.equal(j.backward,99);
-  assert.equal(j.forward,47);
-  assert.equal(palmPocket(5444,-1),1);
+  assert.equal(j.forward,76);
+  assert.equal(palmPocket(5419,-1),1);
+  assert.equal(palmPocket(5439,-1),.5);
   assert.equal(palmPocket(5457,-1),0);
   assert.equal(palmPocket(5419,1),0);
   const cross=x=>({x,half:7,turnBay:true,north:40,south:40});
@@ -150,6 +154,41 @@ test("13th uses a longer westbound pocket unless the next opening needs a turn",
     {forward:3,backward:3},47,6.4)[0].backward;
   assert.equal(fit(cross(90)),45);
   assert.equal(fit({...cross(90),north:0}),76.6);
+});
+
+test("The car wash and Saturn returns flare smoothly from straight concrete to the full bed",()=>{
+  for(const [start,d,width,end] of [[5282,1,.75,5344.6],[5457,-1,.55,5371.4],[6416,1,.75,6490]]) {
+    const rows=medians.beds.find(b=>b[0][0]<=start && b.at(-1)[0]>=start);
+    assert.ok(rows.slice(1).every(([x],i)=>Math.fround(x)>Math.fround(rows[i][0])));
+    let previous=6.08;
+    for(let k=0;k<=36;k++) {
+      const x=start+d*k,[,,n,,s]=samplePalm(rows,x);
+      assert.ok(s-n<=previous+.001 && previous-(s-n)<.24,"sharp curb at "+x);
+      if(!k)assert.ok(Math.abs(s-n-6.08)<.001);
+      if(k===1 || k===36)assert.ok(previous-(s-n)<.015);
+      previous=s-n;
+    }
+    assert.equal(palmPocket(start+d*36,d),1);
+    for(const [x,,n,,s] of rows) {
+      if((x-start)*d<36)continue;
+      const r=(width-.15)/2,dist=(end-x)*d;
+      const inset=dist>=r ? 0 : r-Math.sqrt(r*r-(r-dist)**2);
+      assert.ok(Math.abs((s-n)-(width-2*inset))<.002,"rounded end at "+x);
+      assert.ok(Math.abs((n+s)/2-westSection(x)[2]+d*(.51+width/2))<.001);
+    }
+  }
+});
+
+test("The Saturn mast footing stays entirely on the concrete behind the rounded tip",()=>{
+  const [x,y,z]=saturnApproaches(6506).find(a=>a.heading==="west").median;
+  const i=medians.beds.findIndex(b=>b[0][0]<=x && x<=b.at(-1)[0]);
+  const bed=medians.beds[i];
+  for(const u of [x-.25,x,x+.25]) {
+    const [,a,n,b,s]=samplePalm(bed,u);
+    assert.ok(z-.25>n && z+.25<s);
+    assert.ok(medians.concrete[i][bed.findIndex(r=>r[0]>u)-1]);
+    if(u===x)assert.equal(y,(a+b)/2);
+  }
 });
 
 test("West of 16th one edge stays straight as the planted bed narrows to bare concrete",()=>{

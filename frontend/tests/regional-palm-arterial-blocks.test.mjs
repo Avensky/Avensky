@@ -82,9 +82,9 @@ for(const trail of [false,true])test("Arterial blocks retain Palm geometry and p
     for(const {geometry} of layers)geometry.dispose();
   }
   const original=baseline.summary(), instanced=replaced.summary();
-  // Whole-corridor baseline including the northern cross streets and 24 additional Hollister crossing triangles.
-  assert.equal(original.triangles,trail?202451:202443);
-  assert.equal(instanced.triangles,trail?83547:83539);
+  // Whole-corridor baseline including both six-lane Saturn approaches.
+  assert.equal(original.triangles,trail?201941:201933);
+  assert.equal(instanced.triangles,trail?83037:83029);
   assert.deepEqual([original.signs.length,original.lamps.length,original.plants.length],[104,517,1006]);
 
   const {blocks}=palmStreetBlocks(trail);

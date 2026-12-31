@@ -2,6 +2,7 @@
 // grades. Seat both ends and the 9th Street outlet on the installed room.
 // Street sequence and approaches adapted from SanGIS via San Diego County.
 import { northExits, throatStations } from "./lotExit.ts";
+import { saturnQueue } from "./saturnApproach.ts";
 import { palmSection } from "./streetSection.ts";
 import { avenueGrade, avenueLanes, samplePalm } from "../../world/palmAvenue.ts";
 type Point=number[];
@@ -113,7 +114,10 @@ export function buildPalmWest(first:Point) {
       const lip=sections.filter(p=>Math.abs(p[0]-x)<=half).map(p=>surface(p,p[edge]));
       const distance=Math.abs(end-z);
       const across=(k:number,t:number)=>{
-        const p=lip[k], dx=(p[0]-x)/half, reach=half>6?half-1:half-.65;
+        const p=lip[k], dx=(p[0]-x)/half;
+        // Keep the Palm crosswalk endpoints. Saturn widens beyond the
+        // crossing to carry the six visible lanes instead of pinching to 16 m.
+        const reach=name==="Saturn"?saturnQueue.lipHalf:half>6?half-1:half-.65;
         const outlet=tie ? [4548.34+9.352*dx,3.74-Math.abs(dx)*(dx<0?.32:.11),end] :
           [x+dx*reach,y-.14-.009*distance-.075*Math.abs(dx),end];
         return p.map((v,j)=>v+(outlet[j]-v)*t);

@@ -14,6 +14,7 @@ import { useSelectionStore } from "../../store/selection/selectionStore";
 import type { VehiclePreviewDriverFit } from "./VehiclePreviewModel";
 import { GarageFleetPreview } from "./GarageFleetPreview";
 import { GarageDriver } from "../characters/GarageDriver";
+import { GarageDeviceCue } from "../characters/garageDeviceCue";
 import { GarageDeviceActor } from "./GarageDeviceActor";
 import { PreviewContactShadow } from "./PreviewContactShadow";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
@@ -283,6 +284,20 @@ export function VehiclePreview({
   const emotePose = vehicleFit && (insideCar || fittingToCar || vehicleFit.clearance) ? vehicleFit : parkedDriverFit;
   // The fleet device is a camera/UI handoff, not a character visibility toggle.
   // Only an actual boarding or wardrobe session needs the vehicle-relative rig.
+  const [wardrobeDeviceIntro, setWardrobeDeviceIntro] = useState(workshop && wardrobeOpen && fittingRoom);
+  const wardrobeDeviceEligible = useCharacterPreviewStore(s => !s.insideCar && !s.emote && !s.playbackPaused && s.camera === "Full body");
+  const wardrobeIntro = wardrobeDeviceIntro && wardrobeOpen && fittingRoom && characterOnly && wardrobeDeviceEligible;
+  // The intro is one-shot. Cancel before rendering a different outfit
+  // or pose, while allowing the initial character to finish loading.
+  const [introDraft, setIntroDraft] = useState(characterDraft);
+  if (wardrobeDeviceIntro) {
+    if (!wardrobeIntro || (introDraft && introDraft !== characterDraft)) {
+      setWardrobeDeviceIntro(false);
+    } else if (!introDraft && characterDraft) {
+      setIntroDraft(characterDraft);
+    }
+  }
+  const finishWardrobeIntro = useCallback(() => setWardrobeDeviceIntro(false), []);
   const deviceDriver = workshop && !wardrobeOpen && !stationActive ? garageDriver : null;
   const activeDriver = wardrobeOpen ? driver : deviceDriver ? null : garageDriver;
   const driverPose = vehicleEmotes ? emotePose : garageDriverPose;
@@ -618,7 +633,7 @@ export function VehiclePreview({
         {fittingOrbitEnabled && <FittingCameraOrbit onDrag={orbitCamera} onDragEnd={finishOrbit} />}
       </PerspectiveCamera>
 
-      {deviceDriver && <GarageDeviceActor choice={deviceDriver} />}
+      {deviceDriver && <GarageDeviceActor choice={deviceDriver} activity={JSON.stringify([vehicleId, fleetVehicle?.id, garageTab, fullInspection, customizing, inspectionView, detail])} />}
       <group position={workshop && !wardrobeOpen ? bayCenter : undefined}>
       <PreviewTurntable onReady={setTurntable} inspectExterior={exteriorInspection} spin={showPlatform && !workshop && !wardrobeOpen && !stationary && !reducedMotion && garageView === "Showroom"}
         onStickOrbit={exteriorInspection && fittingOrbitEnabled && stageReady ? orbitBy : undefined}
@@ -632,9 +647,11 @@ export function VehiclePreview({
                 <PreviewContactShadow footprint={[.55, .46]} offset={[0, 0]} />
               </group>
               <GaragePanelTarget.Provider value={panelTarget}>
+                <GarageDeviceCue.Provider value={wardrobeIntro ? { mode: "intro", onDone: finishWardrobeIntro } : null}>
                 <GarageDriver choice={activeDriver} paused={stationary && exteriorInspection} previewPacks={wardrobeOpen} upright={characterOnly || Boolean(panelPose || insideCar && vehicleFit?.clearance)}
                   leanFit={vehicleEmotes ? vehicleFit?.lean : undefined} mirrorFit={vehicleEmotes ? vehicleFit?.mirror : undefined}
                   cockpit={!characterOnly && (vehicleEmotes || garageOpen) ? vehicleFit?.cockpit : undefined} />
+                </GarageDeviceCue.Provider>
               </GaragePanelTarget.Provider>
             </group>}
             {fleetVehicle && (fleetPhase === "loading" || fleetPhase === "ready") &&

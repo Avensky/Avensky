@@ -1,3 +1,4 @@
+import {saturnQueue,saturnSouth} from "./saturnApproach.ts";
 import {outerJunction} from "./splitRampIntersection.ts";
 import { coronadoCenter, coronadoLanes } from "./centerTurnLane.ts";
 import { coronadoExit, coronadoNorthExit } from "./exitApproach.ts";
@@ -12,6 +13,7 @@ type Segment={
   id:string; street:string; from:string; to:string; points:number[][];
   kind:Kind; installed:boolean; group:string; lanes:Counts|null;
   approach?:typeof coronadoExit;
+  queue?:typeof saturnQueue;
   splitRamp?:typeof outerJunction;
   stopLines?:Record<"westbound"|"eastbound"|"northbound"|"southbound",number>;
   bikes?:boolean;
@@ -38,14 +40,16 @@ function survey() {
   }
   const crossings=gridCrossings();
   const north=trace.saturnNorth.slice(7);
-  add("saturn-plaza-palm","Saturn Blvd","Southland Plaza","Palm",north,"connector",true,pair(2));
+  add("saturn-plaza-palm","Saturn Blvd","Southland Plaza","Palm",north,"connector",true,pair(2),"saturn-plaza-palm","photo");
+  list[list.length-1].queue=saturnQueue;
   for(const {name,guide,palm,donax,south} of crossings) {
     const saturn=name==="Saturn", ninth=name==="9th";
     const street=name+(saturn?" Blvd":name==="Thermal"?" Ave":" St");
     const kind=saturn || ninth || name==="13th" || name==="Thermal"?"connector":"local";
     const counts=pair(1,saturn || ninth);
     const group=key(name)+"-south", source=kind==="connector"?"mapped":"estimate";
-    add(key(name)+"-palm-donax",street,"Palm","Donax",slice(guide,saturn?north.at(-1)!:palm,donax),kind,true,counts,group,source);
+    add(key(name)+"-palm-donax",street,"Palm","Donax",slice(guide,saturn?north.at(-1)!:palm,donax),kind,true,saturn?pair(2):counts,group,saturn?"photo":source);
+    if(saturn) list[list.length-1].queue=saturnSouth;
     if(south) {
       const dest=south[0]>=trace.coronadoWest.at(-1)![0]?"Coronado":"IB Blvd";
       add(key(name)+"-donax-"+key(dest),street,"Donax",dest,slice(guide,donax,south),kind,true,counts,group,source);
