@@ -132,6 +132,28 @@ test("the Rally and patrol inspector updates the local car and portrait without 
     await show("owner", specC);
     assert.equal(get("[data-rally-part]"), null);
     assert.deepEqual(options(), [factoryRally, factoryRally]);
+    // Both Model 3 saves reuse this inspector. The preview belongs to
+    // the current owner and must never be written into a saved finish.
+    for (const id of ["review-model-3-standard-source", "review-model-3-realistic-graphics"]) {
+      await show("owner", id);
+      const layer = [...document.querySelectorAll("summary")].find(el => el.textContent.trim() === "Lights");
+      const look = portrait();
+      await act(async () => {
+        layer.click();
+        await new Promise(resolve => window.setTimeout(resolve, 10));
+      });
+      const state = () => useGarageDiagnostics.getState().tests[id];
+      assert.equal(state()?.lights, "low");
+      for (const label of ["High beam", "Reverse lights", "Right", "Brake lights"]) {
+        await act(async () => [...document.querySelectorAll(".garage-diagnostics button")]
+          .find(el => el.textContent === label).click());
+      }
+      assert.deepEqual([state().lights, state().reverse, state().signal, state().brake], ["high", true, "right", true]);
+      assert.equal(portrait(), look);
+      await show("other", id);
+      assert.equal(state(), undefined);
+    }
+    await show("owner", specC);
     const row = roadMetadata.get(WRX_STI);
     roadMetadata.set(WRX_STI, { ...row, sha256: "changed-export" });
     await show("owner");

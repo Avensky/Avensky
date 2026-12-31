@@ -43,6 +43,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
     uniforms:{...(backup ? {reversePower:{value:0}} : {}),hinge:{value:new Vector3(...AE_HINGE)},redMask:{value:mask}},
     defines: { ...(backup ? { REVERSE_LAMPS:1 } : {}),
       ...(profile instanceof BufferGeometry ? { MEASURED_COVER:1 } : {}),
+      ...(profile instanceof BufferGeometry && profile.userData.model3Lamps ? { MODEL3_LAMPS:1 } : {}),
       ...(profile instanceof BufferGeometry && profile.userData.moldedLenses ? { MOLDED_LENSES:1 } : {}),
       ...(mask ? { PROFILE_RED_MASK:1 } : {}), ...(ae86 ? { AE86_OPTICS:1 } : {}),
       ...(fitted ? { PROJECTOR_OPTICS:1 } : ae86 ? {} : { FITTED_LENSES:1 }),
@@ -117,6 +118,12 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         if(code==1. || code==2.) lightColor=vec4(warm,night>.5 ? .88 : 0.);
         bool hinged=code==2.;
         if(code==3.) lightColor=vec4(1.,.60,.19,night==1. ? .78 : 0.);
+        #ifdef MODEL3_LAMPS
+          // Dedicated rear running guides, white brow and low-beam fog strips.
+          if(code==13.) lightColor=vec4(.84,.004,.008,night>.5 ? .76 : 0.);
+          if(code==14.) lightColor=vec4(.77,.89,1.,night>.5 ? .9 : 0.);
+          if(code==3.) lightColor=vec4(.94,.97,1.,night==1. ? .86 : 0.);
+        #endif
         if(code==4.) lightColor=tail;
         if(code==5.) lightColor=vec4(1.,.018,.009,brake*.91);
         if(code==6. || code==7.) lightColor=vec4(amber,(code==6. ? l : r)>1.5 ? .92 : 0.);
@@ -130,6 +137,9 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         if(code==10.) lightColor=vec4(.89,.81,.63,night>.5 ? .49 : 0.);
         #ifdef FITTED_LENSES
           optic = vec4(lensLocal, code, night);
+          #ifdef MODEL3_LAMPS
+            if (code==14. || code==6. || code==7.) optic.xy=vec2(abs(p.x),p.y);
+          #endif
           #ifdef SKYLINE_OPTICS
             // Low beams use the outer projectors. The inner pair adds high beam.
             if (code==1. && abs(p.x)<.54 && night<1.5) lightColor.a=0.;
@@ -263,6 +273,25 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
               gl_FragColor=lit;
               #include <colorspace_fragment>
               return;
+            }
+          #endif
+          #ifdef MODEL3_LAMPS
+            if(role==13.) role=4.;
+            // Keep the body of the light guide visible around its bright
+            // lower edge. Fade the individual optics at driving distance.
+            if(role==14. || role==6. || role==7.) {
+              float pitch=optic.x/.011;
+              float detail=1.-smoothstep(.15,.58,fwidth(pitch));
+              float cell=.5+.5*cos(pitch*6.2831853);
+              if(role==14.) {
+                float edge=.696+max(0.,optic.x-.73)*.72;
+                float filament=1.-smoothstep(.003,.016+fwidth(optic.y),abs(optic.y-edge));
+                lit.rgb=mix(vec3(.36,.56,.79),vec3(.92,.97,1.),filament);
+                lit.a=.46+.48*filament+.06*detail*cell;
+              } else {
+                lit.rgb=vec3(1.,.237+.13*detail*cell,.008);
+                lit.a=.84+.13*detail*cell;
+              }
             }
           #endif
           if(role==1.){

@@ -1,3 +1,4 @@
+import { indexFingerprint } from "../damage/roadPartSlices.ts";
 import { Mesh, type Object3D } from "three";
 
 // The two thin axle-wide overlays share their silver material with interior
@@ -36,11 +37,23 @@ function brakeMark(mesh: Mesh, x: number) {
 }
 
 export function cleanModel3Wheels(id: string, root: Object3D) {
-  if (id !== "review-model-3-realistic-graphics") return;
+  const standard = id === "review-model-3-standard-source";
+  if (!standard && id !== "review-model-3-realistic-graphics") return;
   const hidden: Mesh[] = [];
   root.traverse(mesh => {
     if (!(mesh instanceof Mesh) || !mesh.visible || mesh.children.length || Array.isArray(mesh.material)) return;
     const slot = mesh.material.name;
+    // The two raised body emblems share their chrome slot with interior
+    // trim. Keep the continuous painted hood and hatch underneath them.
+    const hood = mesh.name === (standard ? "AL_UNCLASSIFIED_00172" : "Object_448");
+    const hatch = mesh.name === (standard ? "AL_UNCLASSIFIED_00005" : "Object_258");
+    if ((hood || hatch) && slot === (standard ? "AL_MATERIAL_00000" : "movsteer_1.0.1") &&
+        mesh.geometry.attributes.position?.count === 2026 && mesh.geometry.index?.count === 11244 &&
+        indexFingerprint(mesh.geometry) === (hood ? 2758764117 : 2646503996)) {
+      mesh.visible = false;
+      hidden.push(mesh);
+    }
+    if (standard) return;
     if (slot === "movsteer_1.0.1" && (
         (mesh.name === "Object_458" && hubMark(mesh, -1.977371)) ||
         (mesh.name === "Object_473" && hubMark(mesh, -1.944533))) ||
