@@ -52,6 +52,42 @@ fn dirt_launch_improves_on_the_same_truck_without_extra_pavement_speed() {
 }
 
 #[test]
+fn spring_rate_and_damper_edits_keep_the_mechanical_stop_across_chassis() {
+    use crate::vehicle_tuning::garage_ride;
+    use serde_json::json;
+    for id in ["brz", "camaro", "mini", "cx30", "fortuner", "landcruiser", "sierra",
+        "supra", "skyline34", "interceptor", "enforcer", "charger70", "ae86", "timecar",
+        "stage-supra-1998", "review-tacoma-single-cab", "review-tacoma-baja-sprint",
+        "review-tacoma-baja", "review-cars3-ford-f-150-raptor"]
+    {
+        let base = config_for_vehicle(id).or_else(|| workshop_truck_config(id))
+            .or_else(|| staging_fleet_config(id)).unwrap();
+        let stock = base.suspension_max_length - base.suspension_sag;
+        for (spring, compression) in [(-2, -1), (0, 1), (2, 0)] {
+            for height in [0, 1, 2] {
+                let preset = json!({"height":height, "spring":spring, "compression":compression,
+                    "rebound":1, "front":-1, "rear":-1});
+                for field in ["rebound", "compression", "front", "rear", "unchanged"] {
+                    let mut ride = preset.clone();
+                    if field != "unchanged" { ride[field] = json!(0); }
+                    let c = garage_ride(base, &ride).unwrap();
+                    let lift = height as f32 / 100.;
+                    let available = c.suspension_max_length - c.suspension_sag;
+                    assert!((available - stock - lift).abs() < 1e-6, "{id} {ride}");
+                    assert_eq!(c.suspension_rest_length, base.suspension_rest_length);
+                    assert!((c.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) - lift).abs() < 1e-5);
+                    assert!((c.suspension_sag * (1. + spring as f32 * 0.1) - base.suspension_sag).abs() < 1e-6);
+                    assert_eq!(c.mu_base, base.mu_base);
+                    if height == 2 && spring == -2 && field == "rebound" {
+                        eprintln!("{id} custom Rally compression {:.2} -> {:.2} mm", stock*1000., available*1000.);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn coast_trail_compound_works_under_both_suspensions_without_changing_power_or_pavement() {
     use crate::vehicle_tuning::{practice_ride, regional_brz_config, TireSetup};
     use serde_json::json;

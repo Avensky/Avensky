@@ -19,7 +19,7 @@ The server starts with the chosen vehicle's own chassis on a fresh practice or s
 
 ### Loose ground in Free Drive
 
-The BRZ, FR-S and GT86 body choices use the same admitted BRZ chassis. Fresh home departures accept the all-terrain compound and the exact Rally or Baja suspension settings independently. Both lifted settings retain the factory bump stop and provide 75 mm of compression travel. Other adjustments, including performance stages, camber, air, hydraulics, gearing and nitrous, stay outside regional admission. A retained car keeps its installed setup.
+The BRZ, FR-S and GT86 body choices use the same admitted BRZ chassis. Fresh home departures accept the all-terrain compound and the exact Rally or Baja suspension settings independently. Both lifted settings retain the factory bump stop and provide 75 mm of compression travel. Across road chassis, conventional spring changes adjust static sag while the mechanical stop remains fixed. A 20 mm lift adds 20 mm of compression travel even after editing damping or anti-roll. Air and hydraulic kits retain their separate stroke limits. Other adjustments, including performance stages, camber, air, hydraulics, gearing and nitrous, stay outside regional admission. A retained car keeps its installed setup.
 
 The solver uses each wheel’s surface and supported load after the springs, dampers and anti-roll bars redistribute weight. The existing trail response increases longitudinal and lateral grip and reduces rolling resistance on dirt, sand, grass and mud. The same fit governs digging and sink on soft ground. Pavement retains the factory compound response. A tire change leaves drive layout and low-range eligibility intact.
 

@@ -336,25 +336,22 @@ fn apply_ride(mut c: VehicleConfig, r: Ride) -> Result<VehicleConfig, String> {
     let sag = c.suspension_sag / scale(r.spring);
     // k = static load / sag. Compensate the resulting ride-height change
     // so spring rate and perch height remain independently adjustable.
-    // On pickups the lift extends usable compression travel at the same
-    // bump-stop height. Do not also add the lift to the minimum strut length.
-    // A compact hydraulic cylinder keeps the factory compression stop
-    // at Level. Allocate its lower ride height and firmer spring within
-    // that stroke instead of pulling the stop up into the wheel arch.
+    // A conventional spring changes static sag. A damper or anti-roll
+    // adjustment must never move the mechanical compression stop. Keep its
+    // body-space position fixed so usable bump travel changes by exactly
+    // the ride-height adjustment, on either side of any named preset.
+    let conventional = r.air_preset.is_none() && r.hydraulic_preset.is_none();
     let compact = r.hydraulic_preset.is_some()
         && c.suspension_fit.and_then(|fit| fit.hydraulics) == Some(crate::hydraulics::Travel::Compact);
-    // A lowered conventional kit on a shallow arch uses the stock bump
-    // stop too. A stiffer spring must not push the tire further into the body.
-    let low_springs = height < 0. && r.air_preset.is_none() && r.hydraulic_preset.is_none()
-        && c.suspension_fit.is_some_and(|fit| fit.air_out_mm <= 20);
-    // Keep the 86's original hard stop. Otherwise the softer Rally spring
-    // uses up compression travel even as the car is raised 20 mm.
-    let trail = matches!(c.road_hull, Some(RoadHull::Brz)) && r.trail_suspension();
-    let travel = if compact || low_springs || trail {
-        height + (sag - c.suspension_sag)
-    } else if c.pickup.is_some() { height.max(0.) } else { 0. };
-    c.suspension_max_length += travel;
-    c.suspension_rest_length += height - travel + (sag - c.suspension_sag);
+    let extension = height + (sag - c.suspension_sag);
+    if conventional || compact {
+        c.suspension_max_length += extension;
+    } else {
+        // Preserve the measured strokes of air bags and longer cylinders.
+        let travel = if c.pickup.is_some() { height.max(0.) } else { 0. };
+        c.suspension_max_length += travel;
+        c.suspension_rest_length += extension - travel;
+    }
     c.suspension_sag = sag;
     c.center_of_mass_height += height;
     c.arb_front *= scale(r.front);
