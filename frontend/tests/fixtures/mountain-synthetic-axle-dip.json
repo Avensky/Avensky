@@ -1,0 +1,27 @@
+{
+  "segment": "Synthetic crowned tangent with a transverse dip",
+  "basis": "synthetic",
+  "source": "Designed 100 mm dip and 51 mm crown on a one percent uphill tangent",
+  "datum": "Assumed local zero",
+  "frame": "Local test X uphill, Y up, Z across",
+  "surface": "pavement",
+  "units": "projected-game-metres",
+  "maxRowSpacingM": 6,
+  "centerXZ": [
+    [
+      0,
+      0
+    ],
+    [
+      12,
+      0
+    ]
+  ],
+  "strips": [[
+    [[0,0.0,-2],[0,0.0,-0.8],[0,0.051,0],[0,0.0,0.8],[0,0.0,2]],
+    [[5,0.05,-2],[5,0.05,-0.8],[5,0.101,0],[5,0.05,0.8],[5,0.05,2]],
+    [[6,-0.04,-2],[6,-0.04,-0.8],[6,0.011,0],[6,-0.04,0.8],[6,-0.04,2]],
+    [[7,0.07,-2],[7,0.07,-0.8],[7,0.121,0],[7,0.07,0.8],[7,0.07,2]],
+    [[12,0.12,-2],[12,0.12,-0.8],[12,0.171,0],[12,0.12,0.8],[12,0.12,2]]
+  ]]
+}
