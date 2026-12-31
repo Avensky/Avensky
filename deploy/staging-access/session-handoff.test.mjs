@@ -51,7 +51,7 @@ function waitForSocket(socket, type, phase, milliseconds, accepts = () => true) 
 
 test("device sign-in and explicit same-session tab handoff preserve one active player", {
   skip: !binary && "Set AVENSKY_TEST_GAME_BIN to a built staging-capable game server",
-  timeout: 30_000,
+  timeout: 60_000,
 }, async () => {
   const dir = await mkdtemp(join(tmpdir(), "avensky-handoff-"));
   const key = randomBytes(32).toString("hex");
@@ -83,15 +83,18 @@ test("device sign-in and explicit same-session tab handoff preserve one active p
     const gateUrl = "http://127.0.0.1:" + await listen(gate) + "/socket";
     const email = "handoff@example.test";
     const password = "isolated game handoff test";
-    const post = (path, fields, cookie = "") => fetch(portalUrl + path, {
-      method: "POST", headers: { origin, cookie }, body: new URLSearchParams(fields), redirect: "manual",
+    const post = (path, fields, cookie = "", slot) => fetch(portalUrl + path, {
+      method: "POST", headers: { origin, cookie, ...(slot ? { "x-avensky-tab-slot": slot } : {}) },
+      body: new URLSearchParams(fields), redirect: "manual",
     });
-    const verify = (cookie, search = "") => fetch(gateUrl + search, { headers: { origin, cookie } });
+    const verify = (cookie, search = "", protocol = "") => fetch(gateUrl + search, {
+      headers: { origin, cookie, ...(protocol ? { "sec-websocket-protocol": protocol } : {}) },
+    });
     async function connect(cookie, observe, protocol = "") {
       // The proxy rewrites the path to /socket, preserving the request query.
       // A query flag would fail admission before the game sees the upgrade.
       const url = new URL(`ws://127.0.0.1:${port}/ws/`);
-      const admission = await verify(cookie, url.search);
+      const admission = await verify(cookie, url.search, protocol);
       assert.equal(admission.status, 204);
       assert.equal(admission.headers.has("set-cookie"), false);
       const headers = { Origin: origin };
@@ -180,6 +183,46 @@ test("device sign-in and explicit same-session tab handoff preserve one active p
     assert.equal((await post("/__alpha/sign-out", {}, cookieB)).status, 403);
     assert.equal((await verify(cookieC)).status, 204);
     await connectProfile(cookieC, "Returning device C profile", profile, "", character);
+
+    // One browser profile can carry distinct selected HttpOnly grants. This
+    // fixture uses real portal enrollment, gate MACs and Rust sockets, not real
+    // staging users. Cookie jar sharing does not mean sharing player identity.
+    const jar = [cookieC];
+    const tabs = [];
+    for (const [index, slot] of ["1".repeat(32), "2".repeat(32), "3".repeat(32)].entries()) {
+      const email = `handoff-tab-${index + 1}@example.test`;
+      const invite = accounts.issueInvite(email);
+      const response = await post("/__alpha/enroll", { email, password, invite: invite.code }, jar.join("; "), slot);
+      assert.equal(response.status, 303);
+      const pair = response.headers.get("set-cookie").split(";")[0];
+      assert.ok(pair.startsWith("__Host-avensky-alpha-" + slot + "="));
+      jar.push(pair);
+      tabs.push({ slot, profile: accounts.viewer(pair.split("=")[1]).game_profile });
+    }
+    const sharedCookies = jar.join("; ");
+    for (const tab of tabs) {
+      tab.socket = await connectProfile(sharedCookies, "Independent tab profile", tab.profile, "avensky-tab-v1." + tab.slot);
+    }
+    assert.equal(new Set(tabs.map(tab => tab.profile)).size, 3);
+    const [tabA, tabB, tabC] = tabs;
+    const [pausedA, replacementA] = await Promise.all([
+      waitForSocket(tabA.socket, "close", "Scoped tab A yields", 5000),
+      connectProfile(sharedCookies, "Reconnect scoped tab A", tabA.profile, "avensky-tab-reconnect-v1." + tabA.slot),
+    ]);
+    assert.equal(pausedA.code, 4002);
+    assert.equal(tabB.socket.readyState, WebSocket.OPEN);
+    assert.equal(tabC.socket.readyState, WebSocket.OPEN);
+    const [closedBSlot, signOutB] = await Promise.all([
+      waitForSocket(tabB.socket, "close", "Scoped tab B signs out", 5000),
+      post("/__alpha/sign-out", {}, sharedCookies, tabB.slot),
+    ]);
+    assert.ok(closedBSlot);
+    assert.equal(signOutB.status, 303);
+    assert.equal((await verify(sharedCookies, "", "avensky-tab-v1." + tabB.slot)).status, 401);
+    assert.equal(replacementA.readyState, WebSocket.OPEN);
+    assert.equal(tabC.socket.readyState, WebSocket.OPEN);
+    assert.equal((await verify(sharedCookies, "", "avensky-tab-v1." + tabA.slot)).status, 204);
+    assert.equal((await verify(sharedCookies, "", "avensky-tab-v1." + tabC.slot)).status, 204);
   } finally {
     for (const socket of sockets) socket.close();
     for (const server of [portal, gate]) {
