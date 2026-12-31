@@ -3245,7 +3245,7 @@ mod tests {
             include_str!("assets/staging-test-vehicles.json")
         ).unwrap();
         let road: Vec<serde_json::Value> = serde_json::from_str(include_str!("assets/normalized-road.json")).unwrap();
-        assert_eq!(road.len(), 37);
+        assert_eq!(road.len(), 38);
         entries.extend(road);
         assert!(entries.iter().any(|entry| entry["id"] == crate::physics::construction::TATRA));
         for entry in entries {
