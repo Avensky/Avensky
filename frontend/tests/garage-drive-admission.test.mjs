@@ -59,6 +59,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       ...Object.fromEntries(miataBasePins.map(pin=>[pin.url,true])),
       "/models/staging-detail/tacoma-baja-27.glb":true,
       "/models/staging-detail/trucks/tacoma-single-cab.glb":true,
+      "/models/staging-detail/trucks/f150-single-cab.glb":true,
       "/models/vehicles/land/sports-cars/supra-1998/model.glb":true}}) },
     cacheDir: cache, optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, hmr: false, ws: false } });
@@ -231,6 +232,40 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       reply(finish,{});
     }
     assert.deepEqual(warmed.splice(0),Array(12).fill(main.map));
+    worldState.setState({map:null});
+  });
+
+  await t.test("Mexican GTR parts travel under the owned base truck title without tune overrides", async t => {
+    const {nextRequest} = start(t);
+    const {launchGarageFleet,garageTrialWorld}=await load("game/social/launchGarageFleet");
+    const main={...hub,id:14,map:"binational_practice",regional_garage_fleet:true};
+    const view={...social.getState().view,worlds:[main],main_world_id:main.id,regional_world_id:main.id};
+    social.setState({view});
+    const reply=(request,data)=>receiveSocialResult({request_id:request.request_id,ok:true,data});
+    for (const vehicle of ["review-tacoma-single-cab","review-cars3-ford-f-150-raptor"]) {
+      assert.equal(garageTrialWorld(view,vehicle),main);
+      assert.equal(garageTrialWorld({...view,regional_world_id:null},vehicle),undefined);
+      assert.equal(garageTrialWorld({...view,worlds:[{...main,regional_garage_fleet:false}]},vehicle),undefined);
+      worldState.setState({map:null});
+      network.setState({room_id:hub.id});
+      const launch=launchGarageFleet(vehicle,()=>true);
+      const join=await nextRequest();
+      assert.deepEqual([join.action,join.world_id],["world_join",main.id]);
+      reply(join,{world_id:main.id,map:main.map,staging_marina:false,garage_departure:join.garage_departure});
+      network.setState({room_id:main.id});
+      worldState.getState().setMap({map_id:main.map});
+      const request=await nextRequest();
+      assert.deepEqual([request.action,request.vehicle,request.world_id,request.garage_departure],
+        ["staging_fleet_select",vehicle,main.id,join.garage_departure]);
+      assert.equal(request.garage_start,"home");
+      for (const field of ["engine","turbos","nitrous_bottle","suspension","street_parts"]) assert.ok(!(field in request));
+      reply(request,{world_id:main.id,vehicle,garage_origin:"family_garage"});
+      await launch;
+      const finish=await nextRequest();
+      assert.deepEqual([finish.action,finish.world_id,finish.entered],["garage_departure_finish",main.id,true]);
+      reply(finish,{});
+      assert.deepEqual(warmed.splice(0),[main.map]);
+    }
     worldState.setState({map:null});
   });
 

@@ -453,7 +453,8 @@ mod tests {
             assert!(!palm_vehicle(rejected));
             assert!(palm_vehicle_config(rejected).is_none());
         }
-        assert_eq!(MODELS.len(), 10);
+        assert_eq!(MODELS.len(), 11);
+        assert!(work_vehicle("review-cars3-ford-f-150-raptor"));
         assert!(!work_vehicle(BAJA));
         assert_eq!(ROAD_PILOTS.len(), 2);
         let model = "review-miata-mx5-mx5";

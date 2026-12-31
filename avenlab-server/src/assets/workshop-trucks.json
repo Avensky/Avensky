@@ -1,5 +1,6 @@
 [
   {"id": "review-tacoma-single-cab", "fleetGroup": "utility", "dimensions": [2.14174, 1.8785, 5.322], "mass": 2070, "maxSpeed": 48, "originY": 1.05175, "clearance": 0.225, "frontAxle": 1.777136, "rearAxle": -1.491744, "frontTrack": 1.568085, "rearTrack": 1.568085, "wheelRadius": 0.3954},
   {"id": "review-tacoma-baja-sprint", "fleetGroup": "utility", "dimensions": [2.14174, 2.1794, 5.455], "mass": 2130, "maxSpeed": 46, "originY": 1.2022, "clearance": 0.225, "frontAxle": 1.711148, "rearAxle": -1.557732, "frontTrack": 1.568085, "rearTrack": 1.568085, "wheelRadius": 0.3954},
-  {"id": "review-strand-rescue-08", "fleetGroup": "utility", "dimensions": [2.14174, 2.4154, 5.322], "mass": 2250, "maxSpeed": 42, "originY": 1.3202, "clearance": 0.225, "frontAxle": 1.777136, "rearAxle": -1.491744, "frontTrack": 1.568085, "rearTrack": 1.568085, "wheelRadius": 0.3954}
+  {"id": "review-strand-rescue-08", "fleetGroup": "utility", "dimensions": [2.14174, 2.4154, 5.322], "mass": 2250, "maxSpeed": 42, "originY": 1.3202, "clearance": 0.225, "frontAxle": 1.777136, "rearAxle": -1.491744, "frontTrack": 1.568085, "rearTrack": 1.568085, "wheelRadius": 0.3954},
+  {"id": "review-cars3-ford-f-150-raptor", "fleetGroup": "utility", "dimensions": [2.45784, 1.93682, 5.2565], "mass": 2140, "maxSpeed": 48, "originY": 1.08091, "clearance": 0.225, "frontAxle": 1.632, "rearAxle": -1.337, "frontTrack": 1.82, "rearTrack": 1.82, "wheelRadius": 0.428}
 ]

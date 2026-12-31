@@ -19,7 +19,7 @@ const drills = {
 type Role = keyof typeof drills;
 const roles: Record<string, Role> = {
   "review-tacoma-single-cab": "Delivery", "review-tacoma-baja-sprint": "Courier",
-  "review-strand-rescue-08": "Rescue",
+  "review-strand-rescue-08": "Rescue", "review-cars3-ford-f-150-raptor": "Courier",
   "stage-city-bus": "Bus", "stage-garbage-truck": "Collection", "stage-van": "Delivery",
   "stage-medium-truck": "Delivery", "stage-heavy-truck-01": "Freight",
   "stage-heavy-truck-02": "Transport", "stage-heavy-truck-03": "Utility",

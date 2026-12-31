@@ -59,8 +59,9 @@ test("pickup families preserve role, active model, title, search and favorites",
   assert.deepEqual(ids("cars",{query:"Baja No. 27"}),[baja]);
   assert.ok(ids("trucks",{query:"parcel delivery"}).includes(cab));
   const {results,groups}=browse("trucks",{group:"Work pickups"});
-  assert.equal(results.length,2);
-  assert.equal(groups.find(g=>g.value==="Work pickups").count,2);
+  assert.equal(results.length,3);
+  assert.ok(results.some(x=>x.id==="review-cars3-ford-f-150-raptor"));
+  assert.equal(groups.find(g=>g.value==="Work pickups").count,3);
 });
 
 test("utility jobs find the registered chassis",()=>{

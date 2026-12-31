@@ -1,3 +1,4 @@
+import { fitStreetGrille } from "./streetGrille.ts";
 import { miataFitId } from "../miataBase.ts";
 import { isGrKit } from "./grSupraLamps.ts";
 import { fitAdventureMirrors } from "./adventureMirrors.ts";
@@ -191,6 +192,10 @@ const pandemShells = new Map<number, number>([...fixedGlass, [188, 348], [192, 3
 export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   id = model3VisualId(id, roots[0]);
   const releaseTrim: Array<() => void> = [];
+  for (const root of roots) {
+    const grille = fitStreetGrille(id,root);
+    if (grille) releaseTrim.push(grille);
+  }
   if (id === "review-wrx-sti-spec-c") for (const root of roots) {
     const restore = cleanRallyFinish(id, root);
     if (restore) releaseTrim.push(restore);

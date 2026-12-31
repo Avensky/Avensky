@@ -27,7 +27,7 @@ test("work rigs retain every authored hub offset from full droop to the compress
 });
 
 test("only measured workshop pickups get travel, limited to clear their wheel arches", () => {
-  assert.equal(workshopTrucks.length, 3);
+  assert.equal(workshopTrucks.length, 4);
   for (const { id } of previews) assert.equal(hasWorkHubs(id), workshopMetadata.has(id));
   for (const { id, wheelRadius, originY } of workshopTrucks) {
     assert.ok(hasWorkHubs(id));

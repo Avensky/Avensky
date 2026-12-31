@@ -76,7 +76,7 @@ export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {
   // The private atlas predates the six editions. Use the neutral profile
   // until this player's finish has been rendered by the garage.
   const row = roadMetadata.get(craft.id);
-  if (!portrait && row?.make === "Avensky") return <FleetProfile craft={craft}/>;
+  if (!portrait && (row?.make === "Avensky" || craft.id === "review-cars3-ford-f-150-raptor")) return <FleetProfile craft={craft}/>;
   const truck = workshopPortraits.indexOf(craft.id);
   const slot = truck >= 0 ? truck : row?.index;
   if (!portrait && slot !== undefined) {

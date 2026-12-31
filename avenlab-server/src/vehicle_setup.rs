@@ -398,7 +398,7 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
         "review-sierra-2500-hd-double-cab" => Some(0.80),
         "review-tacoma-baja" => Some(0.75),
         "review-tacoma-trd-pro-2024" | "review-tacoma-single-cab" => Some(0.68),
-        "review-tacoma-baja-sprint" => Some(0.70),
+        "review-tacoma-baja-sprint" | "review-cars3-ford-f-150-raptor" => Some(0.70),
         "review-strand-rescue-08" => Some(0.72),
         "review-fortuner-sigma4" => Some(FORTUNER.center_of_mass_height),
         "review-land-cruiser-lc300-vxr" => Some(LAND_CRUISER.center_of_mass_height),
