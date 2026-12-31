@@ -226,6 +226,7 @@ mod tests {
         let mut ticks = 0;
         let mut rest = 0;
         let mut parked_at = None;
+        let mut drift = 0_f32;
         let mut last_progress = 0;
         let mut distance = 0_f32;
         let mut error = 0_f32;
@@ -278,17 +279,17 @@ mod tests {
             car.handbrake = if ending && speed < 0.5 { 1. } else { 0. };
             // Finish a short turn with the usual automatic Park request
             // after braking. Drive can creep on the graded approaches.
-            if local && ending && speed < 0.25 && parked_at.is_none() {
+            if local && ending && speed < 0.15 && parked_at.is_none() {
                 let park = (2 << 24) | (1 << 6) | (8 << 7);
                 car.cockpit.receive(Some(park), speed, true);
                 parked_at = Some((p.x, p.z));
             }
-            if let Some((x, z)) = parked_at {
+            if parked_at.is_some() {
                 // Let the transmission hold the car, as on the grade
                 // replay. Neither brake input stays on in Park.
                 car.brake = 0.;
                 car.handbrake = 0.;
-                if car.cockpit.gear != 8 || (p.x - x).hypot(p.z - z) > 0.20 { break; }
+                if car.cockpit.gear != 8 { break; }
             }
             car.steer = if ending { 0. } else {
                 (-(2.*car.config.wheelbase()*lateral).atan2((lateral*lateral+forward*forward).max(0.25))
@@ -313,7 +314,19 @@ mod tests {
                     offroad += 1;
                 }
             }
-            if ending && speed < 0.15 && (!local || parked_at.is_some()) {
+            // At rest the last tire impulse can oscillate even when the
+            // chassis stays still. After braking below 0.15 m/s, measure
+            // actual motion over the entire two-second hold, from one
+            // fixed origin. Do not restart the clock if the car rolls.
+            if let Some((x, z)) = parked_at {
+                let q = w.bodies[h].translation();
+                let moved = (q.x - x).hypot(q.z - z);
+                if !moved.is_finite() { break; }
+                drift = drift.max(moved);
+                if drift > 0.05 { break; }
+            }
+            let holding = if local { parked_at.is_some() } else { speed < 0.15 };
+            if ending && holding {
                 rest += 1;
             } else {
                 rest = 0;
@@ -322,6 +335,7 @@ mod tests {
         }
         let progress = stations[index];
         let stopped = rest >= (2./SIMULATION_DT) as usize;
+        if local { println!("Palm hold {lane} peak_drift_m={drift:.4}"); }
         let label = if corridor { "Corridor" } else { "Exit5A" };
         println!("\n{label} lane={lane} ticks={ticks} distance={distance:.2} progress={progress:.2} error={error:.2} airborne={airborne} offroad={offroad} speed={speed:.2} stopped={stopped}");
         stopped && !room.halted && airborne == 0 && offroad == 0 && distance >= progress - 5.

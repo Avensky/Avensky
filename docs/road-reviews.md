@@ -655,8 +655,9 @@ or less, independently of the compressed native guides.
 
 Run `cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_palm_turns_drive`
 for a fresh stock BRZ on each approach. The test rejects unsupported wheels,
-off-road travel, aborted runs, resets and missed stops. The private westbound
-drive repeats the turns on the verified regional installation. These tests
+off-road travel, aborted runs, resets and missed stops. The driver brakes below
+0.15 m/s, selects Park and releases both pedals. The car must stay within 5 cm
+of the parked position for two seconds. The private westbound drive repeats the turns on the verified regional installation. These tests
 exercise the turn geometry independently of the signal clock.
 
 The walk generator fits a 14 ft radius at 45 corners and reduces the
