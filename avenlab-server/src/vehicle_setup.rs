@@ -1,4 +1,5 @@
 pub(crate) mod electra_glide;
+mod commercial;
 
 use rapier3d::prelude::*;
 
@@ -482,6 +483,7 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     } else {
         config.center_of_mass_height = entry.origin_y * if light { 0.8 } else { 0.85 };
     }
+    commercial::apply(id, &mut config);
     config.wheel_y = config.wheel_radius + config.suspension_rest_length
         + config.suspension_max_length - config.suspension_sag - entry.origin_y;
     // The two motorcycle meshes use a narrow paired contact patch per axle

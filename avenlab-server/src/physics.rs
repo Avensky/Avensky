@@ -3240,6 +3240,49 @@ mod tests {
     }
 
     #[test]
+    fn regional_work_fleet_commercial_empty_and_loaded_braking() {
+        for id in ["stage-city-bus", "stage-garbage-truck", "stage-heavy-truck-01",
+            "stage-heavy-truck-02", "stage-heavy-truck-03", "stage-medium-truck",
+            "stage-van", "stage-semi-truck-white-trailer"] {
+            for loaded in [false, true] {
+                let mut world = flat_world();
+                let c = crate::vehicle_setup::staging_fleet_config(id).unwrap();
+                let h = world.spawn_vehicle_with_config("driver".into(), id, "red", c).unwrap();
+                if loaded { world.set_delivery_pallet("driver", true); }
+                let mass = world.bodies[h].mass();
+                assert_eq!(mass > c.mass + 1., loaded, "{id}");
+                for _ in 0..120 { world.step(SIMULATION_DT); }
+                assert!(world.wheels[&h].iter().all(|wheel| wheel.grounded), "{id}");
+                let v = world.vehicles.get_mut("driver").unwrap();
+                v.powertrain.engine_requested = true;
+                v.throttle = 0.8;
+                v.brake = 0.;
+                v.handbrake = 0.;
+                for _ in 0..200 { world.step(SIMULATION_DT); }
+                let speed = world.bodies[h].linvel().norm();
+                assert!(speed > 2., "{id} loaded={loaded} approach speed={speed}");
+                let start = *world.bodies[h].translation();
+                let v = world.vehicles.get_mut("driver").unwrap();
+                v.throttle = 0.;
+                v.brake = 1.;
+                let mut min_up = 1.0_f32;
+                for _ in 0..240 {
+                    world.step(SIMULATION_DT);
+                    min_up = min_up.min((world.bodies[h].rotation() * Vector::y()).y);
+                    if world.bodies[h].linvel().norm() < 0.20 { break; }
+                }
+                let b = &world.bodies[h];
+                let stop = (*b.translation() - start).norm();
+                eprintln!("{id} loaded={loaded} {mass:.0} kg, {speed:.2} m/s -> {stop:.2} m stopping distance, up={min_up:.3}");
+                assert!(b.linvel().norm() < 0.25 && min_up > 0.90, "{id} loaded={loaded}");
+                // Generous development gate, not a claim of real stopping performance.
+                assert!(stop > 0. && stop < speed*speed/4. + 3., "{id} loaded={loaded} stop={stop}");
+                assert!(world.wheels[&h].iter().all(|wheel| wheel.grounded), "{id}");
+            }
+        }
+    }
+
+    #[test]
     fn staging_test_vehicles_accelerate_steer_and_brake_on_an_editor_map() {
         let mut entries: Vec<serde_json::Value> = serde_json::from_str(
             include_str!("assets/staging-test-vehicles.json")
