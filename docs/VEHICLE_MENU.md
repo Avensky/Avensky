@@ -87,6 +87,12 @@ The upper right is for commands that depend on the vehicle or its location. Use 
 
 Triggers move focus only. Remember usable controls, skip hidden groups and never auto-confirm. In the studio the lower cycle belongs to the active editor. Back first restores hidden controls, then leaves the innermost layer. Return focus to the opener or current tile. Show the hardware hints only for the active input.
 
+### Garage exit and device verification
+
+Run `node --test --test-concurrency=1 tests/garage-parking-drive.test.mjs tests/garage-device-motion.test.mjs` from `frontend/`. The garage admission fixture has a separate bounded cold-start allowance for Vite; the actual duplicate, canceled, failed and changed-driver admission assertions retain their 10-second deadline. No runtime timeout or world admission rule is changed. The Garage parts check runs the physical exit and walking suite separately.
+
+Staging revision `88569c83ada5295efbb32faa22c0af2e174e34a2` ([publish run](https://github.com/Avensky/Avensky/actions/runs/52944505290)): a refreshed authenticated female-rig session showed the actor present in the vehicle catalog and customization, the held-device pose and return to idle on Back. The R34 and 1998 Supra both exposed Visual and Performance; the Supra loaded the full 3D model and its tire/suspension options. No purchases or saved upgrades were applied. The fleet trial has fewer compatible options than the hero workshop. Only the existing female character was available in that session; male-rig live review, continuous animation timing, and actual world departure remain unverified.
+
 ## Audit and ownership
 
 | Previous failure | Owner and rule |
