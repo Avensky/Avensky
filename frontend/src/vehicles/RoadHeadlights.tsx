@@ -6,7 +6,7 @@ import { VehicleFlags } from '../store/input/protocol/inputMasks';
 import type { RosterEntity } from './rosterSelector';
 import { applyHeadlightBeam } from './tools/headlightBeam';
 import { supra98Ground } from './tools/factoryWheelFit';
-import { fittedBeamMounts, subscribeLampFit } from './tools/completeRoadLamps';
+import { fittedBeamHeight, fittedBeamMounts, subscribeLampFit } from './tools/completeRoadLamps';
 import { reviewBeamMounts } from './tools/reviewLamps';
 import { stagingTestVehicle } from './stagingTestVehicles';
 import { AE_HINGE, lensProfiles, placeModel, popupAngle } from './tools/roadLamps';
@@ -52,7 +52,10 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
     rig.root.position.fromArray(pose.position);
     rig.root.quaternion.fromArray(pose.rotation);
     // Match the normalized body's local offset even on a banked road.
-    if (originY !== undefined) rig.root.translateY(-originY - (model === "stage-supra-1998" ? supra98Ground : 0));
+    if (originY !== undefined) {
+      const ride = fitted ? fittedBeamHeight(car.id, model) : 0;
+      rig.root.translateY(ride - originY - (model === "stage-supra-1998" ? supra98Ground : 0));
+    }
     else placeModel(rig.root,car,rig.offset);
     const high = Boolean((pose.cluster_mask ?? 0) & 8);
     const on = high || Boolean((pose.vehicle_mask ?? 0) & VehicleFlags.HEADLIGHTS);

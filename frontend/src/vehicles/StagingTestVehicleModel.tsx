@@ -16,6 +16,7 @@ import { normalizedWheels } from "./tools/normalizedWheels";
 import { bindElectraGlide, isElectraGlide } from "./tools/electraGlide";
 import { useRallyEquipment } from "./cosmetics/useRallyEquipment";
 import { useStreetPickup } from "./cosmetics/useStreetPickup";
+import { streetPickup } from "./cosmetics/streetParts";
 import { useTrialPaint } from "./cosmetics/useTrialPaint";
 import { hasCargoFit } from "./nitrousFits";
 import { useKits } from "./nitrousInventory.ts";
@@ -190,8 +191,9 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   const work = useMemo(() => worldWorkEquipment(root, vehicle.id, entityId), [root, vehicle.id, entityId]);
   useLayoutEffect(() => work?.reset, [work]);
   const lamps = useMemo(() => fit ? undefined : prepareReviewLampDraw(vehicle.id, root), [fit, root, vehicle.id]);
+  const pickupPosition = streetPickup(vehicle.id) ? root.position : undefined;
   useLayoutEffect(() => bindLampFit(entityId, vehicle.id, lamps?.mesh.geometry,
-    trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle) / 2 : 0), [entityId, vehicle.id, lamps, trophy]);
+    trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle) / 2 : 0, pickupPosition), [entityId, vehicle.id, lamps, trophy, pickupPosition]);
   useLayoutEffect(() => () => lamps?.dispose(), [lamps]);
   const roadLamps=useRef<ReturnType<typeof mountAmbulanceRoadLamps>>(undefined);
   useLayoutEffect(()=>{
@@ -230,6 +232,8 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       return roadParts?.reset();
     }
     roadLamps.current?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime);
+    // Follow the shell even on the first pose, before wheel samples arrive.
+    if (lamps && pickupPosition) lamps.mesh.position.copy(pickupPosition);
     lamps?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime);
     kitLights.current = Boolean((pose.vehicle_mask & VehicleFlags.HEADLIGHTS) || ((pose.cluster_mask ?? 0) & 8));
     rally.current?.setLights(kitLights.current);
@@ -330,6 +334,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     if (streetRide.current) {
       const { stockY, drop } = streetRide.current;
       root.position.y = stockY - Math.max(0, Math.min(drop, .125 - bump));
+      if (lamps && pickupPosition) lamps.mesh.position.y = pickupPosition.y;
     }
   }, electra ? -.1 : 0);
   // Only the local driver needs live cameras. Read the already-fitted panes

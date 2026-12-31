@@ -90,14 +90,20 @@ export function completeRoadLamps(id: string, root: Object3D, measured?: Pair): 
 }
 
 // Bind lights to the current entity only, even during an asynchronous car swap.
-const mounts = new Map<string, { model: string; points: number[][] }>();
+const mounts = new Map<string, { model: string; points: number[][]; ride?: Vector3 }>();
 const listeners = new Set<() => void>();
 export const subscribeLampFit = (notify: () => void) => { listeners.add(notify); return () => { listeners.delete(notify); }; };
 export function fittedBeamMounts(entity: string, model: string) {
   const fit = mounts.get(entity);
   return fit?.model === model ? fit.points : undefined;
 }
-export function bindLampFit(entity: string, model: string, geometry?: BufferGeometry, zOffset = 0) {
+// Read the current pickup height without rebuilding the spotlights or
+// dispatching a React update for every suspension sample.
+export function fittedBeamHeight(entity: string, model: string) {
+  const fit = mounts.get(entity);
+  return fit?.model === model ? fit.ride?.y ?? 0 : 0;
+}
+export function bindLampFit(entity: string, model: string, geometry?: BufferGeometry, zOffset = 0, ride?: Vector3) {
   if (!geometry?.index || reviewBeamMounts.has(model)) return;
   const {position, lensRole} = geometry.attributes;
   const sides = [new Box3(), new Box3()], p = new Vector3();
@@ -107,9 +113,9 @@ export function bindLampFit(entity: string, model: string, geometry?: BufferGeom
     sides[p.x < 0 ? 0 : 1].expandByPoint(p);
   }
   if (sides.some(box => box.isEmpty())) return;
-  const fit = {model, points: sides.map(box => {
+  const fit = {model, ride, points: sides.map(box => {
     box.getCenter(p);
-    return [p.x, p.y, box.max.z + zOffset + .01];
+    return [p.x + (ride?.x ?? 0), p.y, box.max.z + zOffset + (ride?.z ?? 0) + .01];
   })};
   mounts.set(entity, fit);
   listeners.forEach(listener => listener());
