@@ -1,5 +1,5 @@
 import { clearGarageValue, readGarageValue } from "../../net/garageCopyContext.ts";
-import { useGarageCopyKey } from "./useGarageCopyKey";
+import { useFinishVehicle, useGarageCopyKey } from "./useGarageCopyKey";
 import { useMemo } from "react";
 import { create } from "zustand";
 import { useSocialStore } from "../../store/social/socialStore";
@@ -11,8 +11,9 @@ const useTints = create<Record<string,WindowTone>>(()=>({}));
 export function useWindowTint(model?: string) {
   const owner = useSocialStore(s=>s.view?.profile.id ?? s.profileOwner);
   const review = typeof window!=="undefined" && new URLSearchParams(window.location.search).has("vehicle-review");
-  const key = useGarageCopyKey(review ? "" : model ?? "", review && model ? "avensky.tint.preview."+model :
-    owner && model ? "avensky.tint.1."+JSON.stringify([owner,model]) : "");
+  const vehicle = useFinishVehicle(model ?? "",review);
+  const key = useGarageCopyKey(review ? "" : vehicle, review && vehicle ? "avensky.tint.preview."+vehicle :
+    owner && vehicle ? "avensky.tint.1."+JSON.stringify([owner,vehicle]) : "");
   const initial = useMemo(()=>{
     try {
       const value = key && readGarageValue(key,true);
