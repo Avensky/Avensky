@@ -314,15 +314,20 @@ curved islands at the tracks and paint between Hollister and I-5 North.
 Keep the raised freeway divider west of that signal. The opening radii,
 island offsets and parking capacity are playable estimates.
 
-Compare the [north-facing park and ride](https://staging.avensky.com/?ib-loop-check#palm-parkride)
-with the owner's aerial reference. Keep the frontage, the original 28 spaces
-and the return lane by the platforms. The bus shelter opens into a planted
-forecourt with two rows of bicycle stands. Four more double-loaded aisles behind
-the frontage bring the total to 188 spaces. The generated plan locates
-169 fixed cars and 19 open spaces. Cars use shared civilian exteriors with
-16 finishes and compact collision boxes. The private drive checks the
-westbound right turn and first aisle in a stock BRZ. Use the native bay
-test for parked car clearance. Parking is static and has no reservations.
+Compare the [south-facing park and ride](https://staging.avensky.com/?ib-loop-check#palm-parkride)
+with the owner's aerial. The tracks sit on the right. Follow the curved
+entrance past the diagonal rank, around the planted row ends and back
+along the platform. The central path connects to the promenade at two
+flush crossings. Check [the arrival court](https://staging.avensky.com/?ib-loop-check#palm-palmcourt)
+between the bus stop and cycle racks. Three solar shelters provide timber
+seating and double-sided pay stations. These are visual fixtures only.
+
+The generated layout fits 230 bays, including 201 fixed cars and 29 open
+spaces. Cars use shared civilian exteriors with 16 finishes and compact
+collision boxes. The private drive checks the westbound right turn and
+first aisle in a stock BRZ. Use the native bay test for parked car clearance
+and the frontend parking test for the perimeter and cross aisles.
+Parking is static and has no reservations.
 
 Check [both platforms](https://staging.avensky.com/?ib-loop-check#palm-platforms)
 and [canopy lighting](https://staging.avensky.com/?ib-loop-check#palm-palmlights).
