@@ -137,7 +137,13 @@ test("saved panel coats stay separate on shared body paint, inherit cleanly and 
     assert.equal(color("Hood15"), "654321");
     rig.paint({body: "#112233"}, "clear");
     assert.equal(color("Spoiler8"), "112233");
+    rig.paint({body:"#096d74", skin:"tideglass", hoodColor:"#112233"}, "clear");
+    for (const name of ["Trunk12","Fender8"]) assert.ok(mat(name).defines.AV_VEYRITE);
+    for (const name of ["Hood15","Spoiler4","Spoiler8","Liner","Mount4"])
+      assert.equal(mat(name).defines.AV_VEYRITE,undefined);
+    assert.equal(mat("Fender8",other).defines.AV_VEYRITE,undefined);
     rig.paint({}, "clear");
+    assert.equal(mat("Fender8").defines.AV_VEYRITE,undefined);
     for (const name of ["Hood15", "Trunk12", "Spoiler4", "Spoiler8", "Fender8"])
       assert.equal(color(name), "204080");
   } finally { rig.dispose(); other.dispose(); }

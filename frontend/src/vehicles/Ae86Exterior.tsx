@@ -27,7 +27,7 @@ export function DrivingAe86Parts(road: Road) {
     if (edition) return { ae86_parts:ae86Preset(edition.preset) };
     const a = car?.appearance;
     if (!a) return undefined;
-    return { ae86_parts:normalizeAe86Parts(a.ae86_parts), body:a.body, spoilerColor:a.spoilerColor,
+    return { ae86_parts:normalizeAe86Parts(a.ae86_parts), body:a.body, skin:a.skin, spoilerColor:a.spoilerColor,
       finish:a.finish, metallic:a.metallic };
   }));
   const own = !road.entityId || local === road.entityId;

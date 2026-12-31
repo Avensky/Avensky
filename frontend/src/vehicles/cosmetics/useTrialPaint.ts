@@ -1,3 +1,5 @@
+import { clearGarageValue, readGarageValue } from "../../net/garageCopyContext.ts";
+import { useGarageCopyKey } from "./useGarageCopyKey";
 import { mountLicensePlate } from "./licensePlate";
 import { usePlayerPlate } from "./usePlayerPlate";
 import { mountPatrolKit } from "../tools/patrolKit";
@@ -21,7 +23,7 @@ const usePaint = create<Record<string,TrialStyle>>(()=>({}));
 const paintable = (id: string) => roadMetadata.has(id) || workshopMetadata.has(id);
 function read(key:string) {
   try {
-    const value = JSON.parse(localStorage.getItem(key) ?? "null");
+    const value = JSON.parse(readGarageValue(key,true) ?? "null");
     if (/^#[a-f0-9]{6}$/i.test(value?.color) && Object.hasOwn(finishes,value.finish)) return value as TrialStyle;
   } catch { /* Session-only if storage is unavailable. */ }
   return factory;
@@ -29,8 +31,8 @@ function read(key:string) {
 export function useChoice(id:string) {
   const owner = useSocialStore(s=>s.view?.profile.id ?? s.profileOwner);
   const review = typeof window!=="undefined" && new URLSearchParams(window.location.search).has("vehicle-review");
-  const key = !paintable(id) ? "" : review ? "avensky.trialPaint.preview."+id :
-    owner ? "avensky.trialPaint.1."+owner+"."+id : "";
+  const key = useGarageCopyKey(review ? "" : id, !paintable(id) ? "" : review ? "avensky.trialPaint.preview."+id :
+    owner ? "avensky.trialPaint.1."+owner+"."+id : "");
   const initial = useMemo(()=>key ? read(key) : factory,[key]);
   const choice = usePaint(s=>s[key] ?? initial);
   function change(next:TrialStyle) {
@@ -38,7 +40,7 @@ export function useChoice(id:string) {
     usePaint.setState({[key]:next});
     try {
       if (next.color) localStorage.setItem(key,JSON.stringify(next));
-      else localStorage.removeItem(key);
+      else clearGarageValue(key);
     } catch { /* Keep the session choice. */ }
   }
   return {choice,change,key};

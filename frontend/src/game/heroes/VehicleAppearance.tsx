@@ -42,6 +42,9 @@ import { WheelAppearance } from "./WheelAppearance";
 import { canFitWheels, wheelStudyAvailable } from "./wheelStudio";
 import { supportsGarageRims } from "../../vehicles/cosmetics/garageRims";
 import { SavedBuilds, SkinCollection } from "./SavedBuilds";
+import { useSocialStore } from "../../store/social/socialStore";
+import { commitGear, gearIssue, gearLabel, installedGear, trailPackage, type RunningGear } from "./buildRecipe";
+import { previewSuspension } from "../preview/suspensionPreview";
 
 const categories = [
   { id: "color", title: "Body paint", art: 0, view: null },
@@ -104,6 +107,7 @@ type GalleryProps = Look & {
   builds?: readonly PaintBuild[];
   skins: readonly { id: string; name: string; color: string }[];
   previousWrap?: string;
+  onStagesChange?: (stages:Record<string,number>)=>void;
   panels: ReactNode;
   lights: ReactNode;
   portrait: ReactNode;
@@ -216,7 +220,7 @@ function CoastControls({ current, preview, canSave }: {
   </>;
 }
 
-export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, profile, family, builds, skins, previousWrap, panels, lights, portrait, cabin}: GalleryProps) {
+export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, profile, family, builds, skins, previousWrap, panels, lights, portrait, cabin, onStagesChange}: GalleryProps) {
   const [page, setPage] = useState<Section | null>(null);
   const menu = useRef<HTMLDivElement>(null);
   const origin = useRef<Section | null>(null);
@@ -239,7 +243,21 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const book = books.find(b => b.key === palette);
   const {save:saveTint}=useWindowTint(vehicle);
   const [presetTint,setPresetTint]=useState<WindowTone | null>(null);
-  const changed = !!draft || (page==="kits" && presetTint!==null && presetTint!==glass);
+  const [gear,setGear]=useState<RunningGear|null>(null);
+  const unlocked = useSocialStore(s=>profile && s.view?.profile.id===profile
+    ? s.view.profile.progression?.garage_suspension?.[vehicle] : undefined);
+  const issue = gear ? gearIssue(vehicle,gear,unlocked ?? []) : "";
+  const suspension = gear?.suspension;
+  useLayoutEffect(()=>suspension && !issue
+    ? previewSuspension(vehicle,suspension.setting,suspension.ride) : undefined, [vehicle,suspension,issue]);
+  const changed = !!draft || (page==="kits" && (!!gear || (presetTint!==null && presetTint!==glass)));
+  const stageGear = (next:RunningGear|null) => {
+    const installed = installedGear(vehicle);
+    const delta = {...next};
+    if (JSON.stringify(next?.suspension)===JSON.stringify(installed.suspension)) delete delta.suspension;
+    if (JSON.stringify(next?.tires)===JSON.stringify(installed.tires)) delete delta.tires;
+    setGear(delta.suspension || delta.tires ? delta : null);
+  };
   const look = { vehicle, appearance: draft ?? appearance, presets, glass };
   const current = look.appearance;
   const selectedCode = factoryMatch(vehicle,current)?.code;
@@ -312,6 +330,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
     }
     if (next) origin.current = next;
     setPresetTint(null);
+    setGear(null);
     tryLook(next === "restore" ? {...FACTORY_APPEARANCE} : null);
     setPage(next);
     const view = sections.find(item => item.id === next)?.view ?? null;
@@ -534,8 +553,9 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
         {page==="kits" && <>
           <SavedBuilds profile={profile} vehicle={vehicle} current={current} skins={skins}
             disabled={!canSave || !!coastPending || ae86Pending} preview={preview} glass={glass}
-            onTint={setPresetTint} pendingTint={presetTint}/>
-          {family}
+            onTint={setPresetTint} pendingTint={presetTint}
+            pendingGear={gear} onGear={stageGear} unlocked={unlocked ?? []}/>
+          {family && <fieldset disabled={!!gear || presetTint!==null} style={{display:"contents"}}>{family}</fieldset>}
         </>}
         {page==="kits" && ae86 && <Ae86PartsControls parts={current.ae86_parts} disabled={!canSave}
           onChange={ae86_parts=>{preview(ae86_parts?.hood==="mesa" ? {ae86_parts,trailKit:"factory"} : {ae86_parts});useVehicleStudioStore.getState().focusDetail(null,true);}}/>}
@@ -549,7 +569,16 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
                 onPress={()=>preview({trailKit})}>{trailKits[trailKit]}</GameButton>)}
           </div>
           <p>Rally adds four driving lights. Baja adds a reinforced guard.{fitsFlaps(vehicle) && " Both include mudflaps."}
-            {" "}For the matching suspension, choose Rally or Baja under Performance → Suspension.</p>
+          </p>
+          {profile && <div className="look-palette" data-controller-row data-controller-columns="2">
+            {(["rally","baja"] as const).map(kit=>{
+              const bundle = trailPackage(vehicle,current,kit);
+              return bundle && <GameButton key={kit} variant="custom" disabled={!canSave || !!coastPending || ae86Pending}
+                data-trail-package={kit} onPress={()=>{preview(bundle.look);stageGear(bundle.gear);}}>
+                {trailKits[kit]} set</GameButton>;
+            })}
+          </div>}
+          {profile && <p>Sets pair the equipment with lifted suspension, factory compound and a new tread pattern. Existing upgrade stages stay fitted.</p>}
         </>}
         {page==="kits" && !coastBody && <>
           {kitSlots.includes("spoiler") && <WingReadout vehicle={vehicle} current={current}/>}
@@ -610,6 +639,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
         {page==="portrait" && portrait}
         {page==="restore" && <p>Restore factory paint, {kitSlots.length>0 && "body kits, "}{plateAvailable && "license plate, "}{panelPaint && "panel designs, "}{vehicle==="brz" && "trunk bottle, "}finish, wrap, rims, skin and seat selection? Window tint will return to light smoke.</p>}
       </div>
+      {gear && <p role="status" data-pending-gear>{issue || "Apply to this car · "+gearLabel(gear)}</p>}
       {ae86Pending && <p role="status" data-ae86-pending>{status < 0
         ? "Parts unavailable. Choose Factory or discard this change to retry."
         : "Fitting AE86 parts…"}</p>}
@@ -619,9 +649,13 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
       {(page==="kits" || page==="rims" || page==="tires" || page==="plate" || page==="restore" ||
         (page==="wraps" && (collection || changed)) || (page==="color" && changed) ||
         (paintPage && page!=="stripes")) && <div className="look-actions look-commit" data-controller-row>
-        <GameButton variant="custom" onPress={()=>{if(page==="restore")back();else {tryLook(null);setPresetTint(null);}}} disabled={!changed}>Discard</GameButton>
-        <GameButton variant="custom" disabled={!changed||!canSave||coastPending||ae86Pending} onPress={()=>{
-          if(!changed||!canSave||coastPending||ae86Pending)return;
+        <GameButton variant="custom" onPress={()=>{if(page==="restore")back();else {tryLook(null);setPresetTint(null);setGear(null);}}} disabled={!changed}>Discard</GameButton>
+        <GameButton variant="custom" disabled={!changed||!canSave||coastPending||ae86Pending||!!issue} onPress={()=>{
+          if(!changed||!canSave||coastPending||ae86Pending||issue)return;
+          if(gear){
+            if(!profile || !commitGear(vehicle,gear,unlocked ?? [],onStagesChange))return;
+            setGear(null);
+          }
           if (presetTint!==null) {saveTint(presetTint);setPresetTint(null);}
           if (draft) apply(page==="plate" ? {...draft, ...normalizePlate(draft)} : draft);
           tryLook(null);

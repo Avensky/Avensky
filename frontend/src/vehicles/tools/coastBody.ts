@@ -2,11 +2,12 @@ import { mountAxleFlaps, mountTrailLights } from "./wrxRally.ts";
 import { Box3, DoubleSide, MeshBasicMaterial, Raycaster, Group, MathUtils, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three";
 import type { HeroAppearance } from "../cosmetics/heroLoadouts.ts";
 import { WINDOW_TONES, type WindowTone } from "../../game/preview/windowTones.ts";
+import { setVeyrite, shadeVeyrite, veyriteSkin } from "../../game/preview/garageVehiclePaint.ts";
 import { bindCoastWheels } from "./coastWheels.ts";
 
 export type CoastStyle = Partial<Pick<HeroAppearance,
   "trailKit" | "coast_base" | "coast_kit" | "spoiler" | "rearBumper" | "body" | "finish" | "metallic" | "rimColor" |
-  "hoodColor" | "trunkColor" | "spoilerColor">>;
+  "skin" | "hoodColor" | "trunkColor" | "spoilerColor">>;
 
 // Only the painted shells take a panel color. The hinge carries other pieces,
 // including the plate lamps, spoiler hardware and the hood liner.
@@ -82,7 +83,11 @@ export function assembleCoast(core: Object3D, modules: Object3D) {
     const source = mesh.material as MeshStandardMaterial;
     const slot = source.name === "Body" ? paintSlot(part) : "body";
     const key = source.uuid + slot;
-    if (!materials.has(key)) materials.set(key, { source, material: source.clone(), slot });
+    if (!materials.has(key)) {
+      const material = source.clone();
+      if (source.name === "Body" && slot !== "spoilerColor") material.onBeforeCompile = shader => shadeVeyrite(shader);
+      materials.set(key, { source, material, slot });
+    }
     mesh.material = materials.get(key)!.material;
   }
 
@@ -159,11 +164,14 @@ export function assembleCoast(core: Object3D, modules: Object3D) {
   function paint(style: CoastStyle, tint: WindowTone) {
     const hex = (s?: string) => s && /^#[0-9a-f]{6}$/i.test(s) ? s : undefined;
     const body = hex(style.body), trunkColor = hex(style.trunkColor) ?? body;
+    const skin = veyriteSkin(style);
     const colors = { body, hoodColor: hex(style.hoodColor) ?? body, trunkColor,
       spoilerColor: hex(style.spoilerColor) ?? trunkColor };
     for (const {source, material: m, slot} of materials.values()) {
       if (m.name === "Body") {
         const color = colors[slot];
+        const inherits = slot === "body" || (slot !== "spoilerColor" && !hex(style[slot]));
+        setVeyrite(m, inherits ? skin : undefined);
         if (color) m.color.set(color); else m.color.copy(source.color);
         m.metalness = MathUtils.clamp(style.metallic ?? .42, 0, 1);
         m.roughness = style.finish === "matte" ? .74 : style.finish === "satin" ? .48 :

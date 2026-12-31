@@ -15,6 +15,8 @@ flowchart TD
   Refine -->|Search or choose a picture| Results
   Cards -->|Focus or tap| Preview["Preview selected vehicle"]
   Preview -->|A · Customize| Studio["Available parts and builds"]
+  Studio -->|Body kits| Collection["My cars · select or buy a copy, spend Veyrite"]
+  Studio -->|Body kits| Learned["Learn a build · preview parts or the set · apply"]
   Studio -->|Back| Cards
   Preview -->|View or eye| Hidden["Preview without interface"]
   Hidden -->|View, eye or Back| Preview
@@ -90,6 +92,16 @@ Show one card per family after filtering the authorized vehicles, including Favo
 In **Road → Pickups**, the Tacoma starts with the Single Cab. TRD Pro, Baja Sprint, Baja No. 27 and Strand Rescue use their own rigs, handling and saved favorites. The Sierra starts with the 1500 AT4X and keeps the 2500 HD Double Cab available for work. Searches and Utility filters can land directly on a matching build.
 
 Open **Customize → Body kits** to switch between complete builds or use the existing bolt-on options. **Add to garage** is an explicit, free claim for the active character on private staging. Display only installed builds listed in `garage-builds.json` for a base the character already owns. Wait for the server to confirm the inventory change. Keep the current preview and main vehicle unchanged. Full-garage reviewers can compare builds without making claims. Each build retains its own driving eligibility.
+
+## Cars, presets and Veyrite
+
+In a registered character's personal garage, **Customize → Body kits → My cars** lists the numbered copies of the current road vehicle. The showroom also offers installed base cars missing from the garage. Confirming a price buys the displayed number. A duplicate starts parked. Select its number to edit or drive it. Switching cars is free. BRZ #1 stays a loaner. Earn the AE86 before buying more. Full-garage review access does not spend a career's resources.
+
+The server records registrations, the active number, hero appearances and finish unlocks per character. An order quotes both inventory and appearance revisions. A repeated confirmation cannot charge twice. Base prices follow `garage-market.json`. Another copy of an acquired road build outside that list costs 16,000 AVB. Existing family claims remain free.
+
+Veyrite is a material earned once per milestone. First Delivery and One More Lap each yield one. A Rookie Cup title yields two. Existing proof counts. Tideglass costs one for a finish. Nightfall costs three for a new car and its fitted finish. Both unlock for owned copies of the selected hero model. Preview a finish and use **Apply** to fit it to another copy. The loaner cannot equip rare paint.
+
+Use **Save preset** to learn a setup on this device for this character and chassis. Select the name for a full preview or **Choose parts** to mix compatible pieces. Apply or discard the result. Existing appearance-only presets leave running gear alone. A locked suspension kit still requires its normal unlock. On compatible models, Rally and Baja combine off-road equipment, tread and suspension settings. Tread affects appearance. The existing tire compound and suspension settings drive physics. Installed tuning, trial finishes and presets stay on this device, with separate settings for each car.
 
 ## Open world
 

@@ -1,6 +1,6 @@
 import { heroAppearanceForSave, type HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts.ts";
 
-export type HeroSaveJob = {hero:string;vehicle:string;appearance:HeroAppearance;makeDefault:boolean};
+export type HeroSaveJob = {copy?:number;hero:string;vehicle:string;appearance:HeroAppearance;makeDefault:boolean};
 export type HeroSaveStatus = "idle"|"pending"|"saving"|"saved"|"error";
 type SaveListener = (status:HeroSaveStatus,message:string|undefined,drafts:Readonly<Record<string,HeroAppearance>>,hero:string) => void;
 
