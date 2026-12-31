@@ -132,6 +132,7 @@ mod tests {
         Parking,
         Saturn,
         Boulevard,
+        CoronadoTurn,
         Flyover { left: bool },
         SouthRamp,
         Exit4,
@@ -147,7 +148,8 @@ mod tests {
         w.set_combat_allowed(false);
         assert_eq!(room.installation()["palm_streets"], 1);
         let h = match grid {
-            Grid::Saturn | Grid::Boulevard | Grid::SouthRamp | Grid::Station | Grid::Parking | Grid::Corridor | Grid::Fork | Grid::Exit4 => {
+            Grid::Saturn | Grid::Boulevard | Grid::CoronadoTurn | Grid::SouthRamp | Grid::Station |
+            Grid::Parking | Grid::Corridor | Grid::Fork | Grid::Exit4 => {
                 if matches!(grid, Grid::Exit4) {
                     assert_eq!(room.installation()["palm_exit4"], 1);
                 }
@@ -188,10 +190,11 @@ mod tests {
         let parking = matches!(grid, Grid::Parking);
         let saturn = matches!(grid, Grid::Saturn);
         let boulevard = matches!(grid, Grid::Boulevard);
+        let turn = matches!(grid, Grid::CoronadoTurn);
         let exit4 = matches!(grid, Grid::Exit4);
         let ramp = matches!(grid, Grid::Flyover { .. } | Grid::SouthRamp);
         let n = path.len();
-        assert!(n > if north || saturn || station || parking { 120 } else { 1000 });
+        assert!(n > if north || saturn || station || parking || turn { 120 } else { 1000 });
         let direction = (path[n-1][0] - path[0][0]).signum();
         let mut stations = vec![0_f32];
         for pair in path.windows(2) {
@@ -232,7 +235,7 @@ mod tests {
             let remaining = stations[n-1] - stations[index];
             let ending = remaining < 4.;
             let settle = tick < (2./SIMULATION_DT) as usize;
-            let cruise = if corridor || fork { 5.5 } else if parking { 4.5 } else if avenue || boulevard || ramp || station { 9. } else {
+            let cruise = if corridor || fork { 5.5 } else if parking || turn { 4.5 } else if avenue || boulevard || ramp || station { 9. } else {
                 let bend = if exit4 { (p.x - 7379.97).hypot(p.z - 15475.71) }
                     else if saturn { (p.x - 6506.).hypot(p.z - 14664.75) }
                     else if north { (p.x - 7160.).hypot(p.z - 14659.5) }
@@ -280,7 +283,7 @@ mod tests {
         stopped && !room.halted && airborne == 0 && offroad == 0 && distance >= progress - 5.
             && progress >= stations[n-1] - 4.5
             && progress > if exit4 { 3000. } else if avenue { 2700. } else if boulevard { 1900. } else if north { 100. }
-                else if station { 350. } else if parking { 105. } else if saturn { 500. } else { 700. }
+                else if station { 350. } else if parking { 105. } else if turn { 50. } else if saturn { 500. } else { 700. }
     }
 
     #[test]
@@ -392,6 +395,17 @@ mod tests {
     }
 
     #[test]
+    fn regional_palm_coronado_left_turns() {
+        for (lane, crossing) in [("greenBayLeft", 6977.22), ("nestorLeft", 7253.54)] {
+            let guide = super::super::crossing::connector_guide(lane);
+            let [x, _, z] = *guide.last().unwrap();
+            assert!(guide[0][0] > crossing + 30. && guide[1][0] < guide[0][0]);
+            assert!((x - crossing).abs() < 5. && z > 15500. && z > guide[guide.len()-2][2]);
+            drive_fixture(&resample(&guide), Grid::CoronadoTurn, lane);
+        }
+    }
+
+    #[test]
     fn regional_palm_saturn_realigned_approaches() {
         for lane in ["saturnSouth", "saturnNorth"] {
             let guide = super::super::crossing::connector_guide(lane);
@@ -442,6 +456,9 @@ mod tests {
         // Retain both older starts. Then drive the ramp, right turn and
         // westbound approach through Saturn to 9th with no further spawn.
         connector("exit4West", Grid::Exit4);
+        // Each center-pocket departure gets its own stock BRZ start.
+        connector("greenBayLeft", Grid::CoronadoTurn);
+        connector("nestorLeft", Grid::CoronadoTurn);
     }
 
     #[test]

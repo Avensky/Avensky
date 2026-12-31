@@ -46,9 +46,11 @@ function terminal(g:Brush) {
   // leads to the installed westbound route, with other exits held red.
   const {centers,movements}=details.arrowGroups.at(-1)!;
   const x=centers[movements.indexOf("through")][0],z=15486.975;
-  const ground=elevation(plan.soil,x+8,z)-.06;
+  // Land outside the eastern parking lane and its curved return.
+  const base=x+13;
+  const ground=elevation(plan.soil,base,z)-.06;
   const heads=(open:boolean)=>centers.filter((_,i)=>(movements[i]==="right")===open).map(p=>p[0]);
-  southboundMast(g,x+8,ground,z,heads(true),heads(false));
+  southboundMast(g,base,ground,z,heads(true),heads(false));
   g.sign({kind:"street",text:"CORONADO AVE",yaw:Math.PI,
     position:[x,ground+7.48,z-.12],width:4.35,height:.81});
 }

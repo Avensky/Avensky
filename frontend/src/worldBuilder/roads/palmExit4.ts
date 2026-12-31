@@ -1,4 +1,5 @@
 import trace from "./palmGridTrace.json" with {type:"json"};
+import { coronadoCenter } from "./centerTurnLane.ts";
 import { gradeStreet } from "./palmStreets.ts";
 import { samplePalm } from "../../world/palmAvenue.ts";
 import { coronadoExit, ease, exitApproach } from "./exitApproach.ts";
@@ -97,11 +98,31 @@ export function buildPalmExit4(crossing:{south:P[]},streets:{links:{rows:P[]}[];
   roadbed(motor.slice(0,gate+1));
   roadbed([diverge,...motor.slice(gate+1)]);
   roadbed(exit,true);
-  // Flat apron meets the exact lip. The bridge and Hollister are separate.
-  const east=exit.at(-1)!.left;
+  // Limit both receiving roads to the photographed approaches. Leave the
+  // future bridge and the separate freeway entrance outside the deck.
+  const east=cx+38, south=mid+42, edge=mid+half;
+  const westCurb=cx-6.9,eastCurb=cx+10.9;
   for(const layer of [2,5]){
     const y=layer===2?grade:grade-.42;
-    quad(layer,point(lip,y,corner),point(lip,y,mid+half),point(east,y,mid+half),point(east,y,corner));
+    quad(layer,point(lip,y,corner),point(lip,y,edge),point(east,y,edge),point(east,y,corner));
+  }
+  // Cast the curb returns, shoulders and backing from the same rows.
+  // 21 ft west and 34 ft east of Hollister's narrow separator. The
+  // eastern width includes parking. Stop before Flower Avenue.
+  const sections=Array.from({length:7},(_,i)=>{
+    const t=i*Math.PI/12,flare=3*(1-Math.sin(t));
+    return {z:edge+3*(1-Math.cos(t)),west:westCurb-flare,east:eastCurb+flare};
+  });
+  sections.push({z:south,west:westCurb,east:eastCurb});
+  for(let i=1;i<sections.length;i++){
+    const a=sections[i-1],b=sections[i];
+    const band=(layer:number,h:number,l:number,r:number,u:number,v:number)=>
+      quad(layer,point(l,h,a.z),point(u,h,b.z),point(v,h,b.z),point(r,h,a.z));
+    band(2,grade,a.west,a.east,b.west,b.east);
+    band(5,grade-.42,a.west,a.east,b.west,b.east);
+    band(5,grade-.08,lip,a.west,lip,b.west);
+    const outer=(z:number)=>z===south?eastCurb+4:east;
+    band(5,grade-.08,a.east,outer(a.z),b.east,outer(b.z));
   }
   // Join the two inside shoulders with graded dirt. Split at every
   // edge station so there are no open seams in the triangular island.
@@ -113,10 +134,14 @@ export function buildPalmExit4(crossing:{south:P[]},streets:{links:{rows:P[]}[];
     const a=rows[j-1],b=rows[j];
     return point(sample(a,b,z,k),sample(a,b,z,"y")-.065,z);
   }
-  const lo=(z:number)=>bank(lower,z,"right"),hi=(z:number)=>bank(upper,z,"left");
+  const lo=(z:number)=>bank(lower,z,"right");
+  const hi=(z:number)=>z>=corner?point(east,grade-.065,z):bank(upper,z,"left");
   for(let i=1;i<stations.length;i++){
     const a=stations[i-1],b=stations[i];
     if(lo(b)[0]<hi(b)[0])throw Error("Exit ramp overlaps I-5.");
+    // Turn the dirt boundary at the north edge of the cross street.
+    // Keep the old ramp edge as a vertex to avoid clipping that corner.
+    if(b===corner)triangle(5,hi(a),bank(upper,b,"left"),hi(b));
     quad(5,hi(a),hi(b),lo(b),lo(a));
   }
   // After the ramp ends, continue the freeway verge from the exact
@@ -132,8 +157,6 @@ export function buildPalmExit4(crossing:{south:P[]},streets:{links:{rows:P[]}[];
     quad(5,toe(begin),toe(z),lo(z),lo(begin));
     begin=z;
   }
-  const foot=(x:number,z:number)=>point(x,grade-.08,z);
-  quad(5,foot(lip,mid+half),foot(lip,mid+half+3.5),foot(7390,mid+half+3.5),foot(7390,mid+half));
   function stripe(a:Cross,b:Cross,left:number,right:number,color=3,dashed=false,w=.14) {
     const at=(z:number,d:number)=>point(left+(right-left)*(z-a.z)/(b.z-a.z)+d*w/2,sample(a,b,z,"y")+.032,z);
     const line=(s:number,t:number)=>quad(color,at(s,-1),at(t,-1),at(t,1),at(s,1));
@@ -154,6 +177,47 @@ export function buildPalmExit4(crossing:{south:P[]},streets:{links:{rows:P[]}[];
     for(let j=1;j<m.count;j++)stripe(a,b,x(a,m.width,-1)+j*spec.laneWidth*a.scale,
       x(b,n.width,-1)+j*spec.laneWidth*b.scale,3,remaining[i]>spec.solid);
   }
+  function arrow(at:(left:number,forward:number)=>P,movement:string) {
+    const turn=movement==="left"?1:movement==="right"?-1:0;
+    const end=turn ? .12 : 1.10;
+    quad(3,at(-.14,-2.60),at(.14,-2.60),at(.14,end),at(-.14,end));
+    if(turn) {
+      const bend=(i:number,w:number)=>{
+        const angle=i*Math.PI/16;
+        return at(turn*(.72-(.72+w)*Math.cos(angle)),end+(.72+w)*Math.sin(angle));
+      };
+      for(let k=1;k<=8;k++)quad(3,bend(k-1,-.14),bend(k-1,.14),bend(k,.14),bend(k,-.14));
+      triangle(3,at(turn*.61,-.03),at(turn*.61,1.71),at(turn*1.58,.84));
+    } else triangle(3,at(-.66,1.02),at(.66,1.02),at(0,2.65));
+  }
+
+  // The fifth motor lane changes ownership across the stop. West of
+  // the apron the street builder already stamps the eastbound pocket.
+  const w=coronadoCenter().width;
+  const block=(x:number,z:number,u:number,v:number,layer=3)=>{
+    const y=grade+.032;
+    quad(layer,point(x,y,z),point(x,y,v),point(u,y,v),point(u,y,z));
+  };
+  const eastStop=cx+11.5;
+  block(eastStop-.42,corner,eastStop,mid+w/2-.35);
+  for(const d of [-.5,-2.5,2.5])
+    block(eastStop,mid+w*d-.07,east,mid+w*d+.07);
+  for(const d of [-1.5,1.5])for(let x=eastStop+1;x<east;x+=8)
+    block(x,mid+d*w-.07,Math.min(x+3,east),mid+d*w+.07);
+  for(const d of [-.34,.34])block(eastStop,mid+w/2+d-.07,east,mid+w/2+d+.07,4);
+  arrow((u,v)=>point(eastStop+8-v,grade+.044,mid+u),"left");
+  // Green conflict paint on the bike route across the ramp mouth.
+  for(let x=lip+.4;x<eastStop-1.5;x+=2.2)
+    block(x,corner+.16,x+1.1,mid-2.5*w-.16,18);
+  const northStop=edge+4;
+  for(const z of [edge+.5,northStop-.8])block(westCurb,z,eastCurb,z+.14);
+  block(cx+.5,northStop,cx+7.3,northStop+.42);
+  for(const d of [-.43,.43])block(cx+d-.07,northStop,cx+d+.07,south,4);
+  for(const d of [3.9,7.3])block(cx+d-.07,northStop+.42,cx+d+.07,south);
+  for(let z=northStop+5;z<south-.1;z+=6.5)
+    block(cx+7.37,z,eastCurb-.12,z+.1);
+  arrow((u,v)=>point(cx+2.2-u,grade+.044,northStop+7-v),"left");
+
   // Stamp in driver coordinates. Left points toward positive X and
   // forward follows the ramp tangent. Each corner lies on the local grade.
   const arrowGroups=spec.arrows.map(distance=>{
@@ -170,17 +234,7 @@ export function buildPalmExit4(crossing:{south:P[]},streets:{links:{rows:P[]}[];
         const s=z+v*dz-(u+center)*dx;
         return point(x+v*dx+(u+center)*dz,samplePalm(ramp,s)[2]+.044,s);
       };
-      const turn=movement==="left"?1:movement==="right"?-1:0;
-      const end=turn ? .12 : 1.10;
-      quad(3,at(-.14,-2.60),at(.14,-2.60),at(.14,end),at(-.14,end));
-      if(turn) {
-        const bend=(i:number,w:number)=>{
-          const angle=i*Math.PI/16;
-          return at(turn*(.72-(.72+w)*Math.cos(angle)),end+(.72+w)*Math.sin(angle));
-        };
-        for(let k=1;k<=8;k++)quad(3,bend(k-1,-.14),bend(k-1,.14),bend(k,.14),bend(k,-.14));
-        triangle(3,at(turn*.61,-.03),at(turn*.61,1.71),at(turn*1.58,.84));
-      } else triangle(3,at(-.66,1.02),at(.66,1.02),at(0,2.65));
+      arrow(at,movement);
       return at(0,0);
     });
     return {distance,movements,centers};
@@ -200,13 +254,13 @@ export function buildPalmExit4(crossing:{south:P[]},streets:{links:{rows:P[]}[];
     guide.push(point(x-5.475,y,z));
   }
   for(const r of motor.slice(0,gate))guide.push(pos(r,r.x-r.scale*(5.475+3.65*ease(14965,15062,r.z)+3.275*ease(start,split,r.z))));
-  const turnZ=mid-2.1-15;
+  const radius=12,turnZ=streets.routes.coronadoApproach[0][2]-radius;
   for(const [i,r] of exit.entries())if(r.z<turnZ-1)
     guide.push(pos(r,r.x-(fan(remaining[i]).width-spec.laneWidth)*.5*r.scale));
-  const turnX=cx-spec.laneWidth-15;
+  const turnX=cx-spec.laneWidth-radius;
   for(let i=0;i<=15;i++){
     const a=i*Math.PI/30;
-    guide.push(point(turnX+15*Math.cos(a),grade,turnZ+15*Math.sin(a)));
+    guide.push(point(turnX+radius*Math.cos(a),grade,turnZ+radius*Math.sin(a)));
   }
   guide.push(...streets.routes.coronadoApproach);
   return {road,soil,paint,lamps,arrowGroups,routes:{exit4West:guide}};

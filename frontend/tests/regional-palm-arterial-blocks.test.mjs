@@ -82,10 +82,10 @@ for(const trail of [false,true])test("Arterial blocks retain Palm geometry and p
     for(const {geometry} of layers)geometry.dispose();
   }
   const original=baseline.summary(), instanced=replaced.summary();
-  // Whole-corridor baseline with the relocated Saturn intersection.
-  assert.equal(original.triangles,trail?182124:182116);
-  assert.equal(instanced.triangles,trail?72416:72408);
-  assert.deepEqual([original.signs.length,original.lamps.length,original.plants.length],[28,472,920]);
+  // Whole-corridor baseline with the Green Bay and Nestor arms.
+  assert.equal(original.triangles,trail?184310:184302);
+  assert.equal(instanced.triangles,trail?75130:75122);
+  assert.deepEqual([original.signs.length,original.lamps.length,original.plants.length],[40,474,920]);
 
   const {blocks}=palmStreetBlocks(trail);
   assert.ok(blocks.size>1);

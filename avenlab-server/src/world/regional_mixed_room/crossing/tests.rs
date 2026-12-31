@@ -17,7 +17,7 @@ fn regional_coronado_avenue_cuts_high_ground_only_under_the_approach() {
     for n in [2u32, 0] { bytes.extend(n.to_le_bytes()); }
     for dz in [0u32, 30] {
         for word in [492080, 3604350 - dz, 1, 3, 1] { bytes.extend(word.to_le_bytes()); }
-        for [x, z] in [[7356f32, 15466.], [7356., 15475.], [7365., 15475.]] {
+        for [x, z] in [[7356f32, 15466.], [7356., 15475.], [7365., 15466.]] {
             for value in [x, 18., z + dz as f32] { bytes.extend(value.to_le_bytes()); }
         }
         for i in 0..3u32 { bytes.extend(i.to_le_bytes()); }

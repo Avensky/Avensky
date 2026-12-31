@@ -1,6 +1,7 @@
 import plan from "../../../../avenlab-server/src/world/palmStreets.json" with { type:"json" };
 import trailPlan from "../../../../avenlab-server/src/world/bajaTrail.json" with { type:"json" };
 import { curbReturn } from "./curbReturn.ts";
+import { centerFactor, type CenterLane } from "./centerTurnLane.ts";
 import { streetStandards } from "./streetSection.ts";
 
 type Row = number[];
@@ -27,9 +28,20 @@ export function fitStreetSide(half:number, lanes:number, opening:number, east:bo
 // The two Saturn tapers follow different turn pockets. Only start a
 // dedicated lane when there is a continuous run, not one wide sample
 // on the approach to a pinch point or a short seam on 9th Street.
-export function streetEdgeProfile(street:Street & {lanes:number}, east:boolean, side:number) {
+export function streetEdgeProfile(street:Street & {lanes:number;centerLane?:CenterLane}, east:boolean, side:number) {
   const start=east?5335:side<0?14352:14393;
-  const section=([s,,,w]:Row)=>fitStreetSide(w,street.lanes,(s-start)/(east?260:49),east);
+  const section=([s,,,w]:Row)=>{
+    const fit=fitStreetSide(w,street.lanes,(s-start)/(east?260:49),east);
+    const band=street.centerLane;
+    if(!band || s<=band.start || s>band.end)return fit;
+    const t=centerFactor(band,s),yellow=fit.yellow+(band.width/2-fit.yellow)*t;
+    const split=fit.split+(band.width*1.5-fit.split)*t;
+    const travel=fit.travel+(band.width*2.5-fit.travel)*t;
+    const margin=fit.outside-bike-travel;
+    if(!fit.separate || margin<0 || Math.min(split-yellow,travel-split)<3.25)
+      throw Error("Insufficient room for center lane and bikes at "+s);
+    return {...fit,yellow,split,travel,margin};
+  };
   const runs:number[][]=[];
   let from:number|undefined;
   const {rows}=street;

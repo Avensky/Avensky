@@ -277,7 +277,15 @@ fn regional_palm_walks_page_across_the_seam_without_granting_road_access() {
             probes.push((point, tag));
         }
     }
-    assert_eq!(access.walks.side.corners.len(), 68);
+    // Both sides of each new Coronado junction must tie into the walk.
+    assert_eq!(access.walks.side.corners.len(), 68 + 4 + 4);
+    for center in [6972.97, 7253.54] {
+        let corners = access.walks.side.corners.iter().filter(|corner| {
+            let [x, _, z] = corner.origin;
+            (x - center).abs() < 11. && (z - 15475.).abs() < 13.
+        });
+        assert_eq!(corners.count(), 4);
+    }
     for run in access
         .walks
         .side

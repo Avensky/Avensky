@@ -9,6 +9,7 @@ import crossing from "../../avenlab-server/src/world/palmCrossing.json" with { t
 import cycle from "../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
 import station from "../../avenlab-server/src/world/palmStation.json" with {type:"json"};
 import north from "../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
+import streets from "../../avenlab-server/src/world/palmStreets.json" with { type: "json" };
 import { westSection } from "../src/world/palmWestSurface.ts";
 import { palmVistas } from "../src/game/qa/palmVistas.ts";
 import trace from "../src/worldBuilder/roads/palmGridTrace.json" with {type:"json"};
@@ -239,6 +240,11 @@ test("Every fixed Palm camera waits for its own road and signed sector, includin
       const owner=palmStreetKeyAt(u,v) ?? exit4KeyAt(u,v);
       if(owner) loaded.add(owner);
     }
+    if(mode==="coronadoterminal") {
+      assert.equal(ready(),false,"wait for the long eastbound pocket");
+      loaded.add(palmStreetKeyAt(7315,15475));
+      loaded.add(palmStreetKeyAt(7364,15475));
+    }
     if(mode==="hollistersaturn") {
       assert.equal(ready(),false,"center block alone cannot show both intersections");
       loaded.add(palmStreetKeyAt(...trace.saturn.at(-1)));
@@ -288,7 +294,29 @@ test("The Coronado aerial shows both ends of the avenue and both curbs",()=>{
   }
 });
 
+test("Nestor and Green Bay look west across each turn pocket with both bike lanes in view",()=>{
+  const {rows}=streets.links.find(link=>link.name==="Imperial Beach / Coronado");
+  assert.ok(palmVistas.nestor.focus[0]>palmVistas.greenbay.focus[0]);
+  for(const mode of ["nestor","greenbay"]) {
+    const show=frame(mode);
+    const {eye,aim,focus:[x,z]}=palmVistas[mode];
+    assert.ok(eye[0]>aim[0] && aim[0]>=x && Math.abs(eye[2]-aim[2])<1);
+    const owner=palmStreetKeyAt(x,z);
+    assert.ok(owner);
+    for(const dx of [-35,-10,0,10,35]) {
+      const [s,c,h,w,fall]=samplePalm(rows,x+dx);
+      assert.equal(palmStreetKeyAt(s,c),owner,"the focus block must include both approaches");
+      for(const side of [-1,1]) {
+        show(s,h-fall*w,c+side*w);
+        if(mode==="greenbay" && Math.abs(dx)===10)show(s,h+8,c+side*(w+1));
+      }
+    }
+  }
+});
+
 test("The Exit 4 cameras frame the full west-facing ramp, overhead sign and three stop-line lanes",()=>{
+  const terminal=frame("coronadoterminal");
+  for(const [x,z] of [[7308,15475],[7417,15475],[7379,15440],[7379,15515]])terminal(x,11.6,z);
   const overview=frame("exit4west"),sign=frame("exit4sign"),turn=frame("exit4");
   for(const face of exit4.road)for(const point of face)overview(...point);
   for(const x of [7170.8,7178])for(const h of [9.8,13.06])sign(x,h,15094.85);

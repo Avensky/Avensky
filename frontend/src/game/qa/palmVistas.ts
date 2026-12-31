@@ -6,6 +6,12 @@ type Vista = {
   fov: number;
 };
 
+// Keep both approaches at the same scale. Aim short of the crossing so
+// the westbound pocket stays in the foreground while streaming the junction.
+function westboundPocket(street:string,x:number,y:number,z:number):Vista {
+  return {title:"Coronado Ave · west at "+street, eye:[x+41,y+46,z], aim:[x+12,y,z], focus:[x,z], fov:63};
+}
+
 // +X looks east, +Z looks south. Keep the lens inside or immediately
 // alongside the public right of way, with the stream centered on the subject.
 export const palmVistas = {
@@ -81,7 +87,10 @@ export const palmVistas = {
   exit4sign: { title:"I-5 South · Coronado Avenue sign", eye:[7156.06,5.5,15042.85], aim:[7174.4,7.05,15095], focus:[7174.4,15095], fov:48 },
   exit4: { title:"I-5 South · Exit 4 turns", eye:[7374.5,13.35,15426], aim:[7379,13,15472], focus:[7379.97,15459], fov:51 },
   exit4west: { title:"Coronado Ave · west over Exit 4", eye:[7445,336,15128], aim:[7298,8,15240], focus:[7280,15260], fov:70 },
+  coronadoterminal: { title:"Hollister St · Coronado Avenue lanes", eye:[7367,93,15483], aim:[7367,11.6,15475.615], focus:[7379.97,15475.615], fov:58 },
   hollistersaturn: { title:"Coronado Ave · Hollister to Saturn", eye:[6975,310,15481], aim:[6975,9,15474], focus:[6975,15474], fov:84 },
+  nestor: westboundPocket("Nestor Way",7253.54,10.70,15474.17),
+  greenbay: westboundPocket("Green Bay St",6972.97,10.15,15474.90),
   coronado: { title:"Coronado Avenue", eye:[6267,10.36,15434.5], aim:[6130,9,15422], focus:[6146,15425], fov:48 },
 } satisfies Record<string,Vista>;
 export type PalmVista = keyof typeof palmVistas;

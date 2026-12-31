@@ -5,6 +5,8 @@ import { samplePalm } from "../../world/palmAvenue.ts";
 
 import trace from "./palmGridTrace.json" with {type:"json"};
 import { coastHeight } from "../../world/regionalRelief.ts";
+import { centerFactor, coronadoCenter, turnsAt, type CenterLane, type TurnSite } from "./centerTurnLane.ts";
+import { ease } from "./exitApproach.ts";
 import { gridCrossings } from "./palmGridLinks.ts";
 
 type Row = number[]; // station, transverse center, crown height, half-width, fall
@@ -13,6 +15,7 @@ type Street = {
   name:string; lanes:number; rows:Row[];
   // [station, half opening, negative side, positive side, signal]
   openings:Row[];
+  centerLane?:CenterLane;
 };
 const round=(n:number)=>Math.round(n*10000)/10000;
 const point=(s:number,c:number,y:number,w:number,fall=.013)=>[s,c,y,w,fall];
@@ -53,7 +56,7 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
     [4515.635,4565.635,15435.387,15475.387],
   ];
   function street(target:Street[],name:string,lanes:number,controls:Row[],openings:Row[]=[]) {
-    const r={name,lanes,rows:gradeStreet(controls),openings};
+    const r:Street={name,lanes,rows:gradeStreet(controls),openings};
     target.push(r);
     return r;
   }
@@ -196,13 +199,72 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
     const a=end(mid,1), b=end(last,-1);
     street(roads,name,2,[a,point((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,5),b]);
   }
+  // Two separate curb mouths at each junction. A staggered signal
+  // must not create one broad void in both sidewalks.
+  const band=coronadoCenter();
+  boulevard.centerLane=band;
+  function access(site:TurnSite) {
+    const {x,z,north,northHalf,southHalf,name,signal}=site;
+    const [,,h,w]=samplePalm(boulevard.rows,x);
+    const lips=[...new Set([north-northHalf,north+northHalf,x-southHalf,x+southHalf])].sort((a,b)=>a-b);
+    const before=boulevard.rows.filter(r=>r[0]<lips[0]-9);
+    const after=boulevard.rows.filter(r=>r[0]>lips.at(-1)!+9);
+    const apron=gradeStreet([before.at(-1)!,...lips.map(k=>point(k,z,h,w,0)),after[0]]);
+    boulevard.rows=[...before,...apron.slice(1,-1),...after];
+    boulevard.openings.push([north,northHalf,1,0,0],[x,southHalf,0,1,0]);
+    const entry=point(z-w,north,h,northHalf,0);
+    // Match the short side-street grade to a level vehicle-length
+    // landing for the next block. Preserve both sides of the seam.
+    const [endZ,endX,level]=signal?[15524.38,6978.49,h-.17]:[15521.73,7253.31,h-.13];
+    const side=street(roads,name,2,[
+      point(z+w,x,h,southHalf,0),point(z+w+9,x,h,southHalf,0),
+      point(endZ-15,endX,level,southHalf,0),point(endZ-3,endX,level,southHalf,0),
+      point(endZ,endX,level,southHalf,.002),
+    ]);
+    // Project the curved north access onto constant-Z sections.
+    const curve=Array.from({length:8},(_,i)=>{
+      const a=(8-i)*Math.PI/24;
+      return point(z-w-10-17*Math.sin(a),north-17*(1-Math.cos(a)),h,northHalf/Math.cos(a),.002);
+    });
+    street(roads,name+" access",2,signal?[...curve,point(z-w-10,north,h,northHalf,0),entry]:
+      [point(z-w-33,north,h-.07,4.25),point(z-w-9,north,h,4.25,0),entry]);
+    return side;
+  }
+  const [greenBay,nestor]=band.sites.map(access);
+  // Begin on the inside westbound lane, cross the broken yellow at
+  // the pocket entrance and finish in the southbound receiving lane.
+  function leftTurn(site:TurnSite,side:Street) {
+    const {z}=site,{to}=turnsAt(site);
+    const [,center,h,w]=side.rows[0];
+    // Stay on the graded centerline up to the curb opening. The
+    // turn reaches the south street perpendicular to its first row.
+    const depth=side.rows[0][0]-z, target=center-w/2;
+    const begin=Math.min(target+depth,site.x+site.southHalf);
+    const guide:Row[]=[];
+    for(let s=to+38;s>begin;s-=2) {
+      const [,c,y,,fall]=samplePalm(boulevard.rows,s);
+      const d=-band.width*ease(to-1,to+23,s);
+      guide.push([s,y+fall*d,c+d]);
+    }
+    for(let k=0;k<=14;k++) {
+      const a=k*Math.PI/28;
+      guide.push([begin-(begin-target)*Math.sin(a),h,z+depth*(1-Math.cos(a))]);
+    }
+    for(let s=side.rows[0][0]+2;s<side.rows.at(-1)![0]-5;s+=2) {
+      const [,c,y,width,fall]=samplePalm(side.rows,s);
+      guide.push([c-width/2,y-width/2*fall,s]);
+    }
+    return guide;
+  }
+
   // Derive the drive guides from the same stations as the pavement.
   // End short of the terminal seams so the car can settle under braking.
-  const line=(r:Street,start:number,stop:number,offset:number)=>{
+  const line=(r:Street,start:number,stop:number,offset:number | ((s:number)=>number))=>{
     const count=Math.ceil(Math.abs(stop-start)/9);
     return Array.from({length:count+1},(_,i)=>{
       const s=start+(stop-start)*i/count,[,c,h,,g]=samplePalm(r.rows,s);
-      return links.includes(r)?[s,h-Math.abs(offset)*g,c+offset]:[c+offset,h-Math.abs(offset)*g,s];
+      const d=typeof offset==="number"?offset:offset(s);
+      return links.includes(r)?[s,h-Math.abs(d)*g,c+d]:[c+d,h-Math.abs(d)*g,s];
     });
   };
   const palm=(x:number,z:number)=>{
@@ -223,7 +285,14 @@ export function buildPalmStreets(west:{junctions:Approach[];sections:Row[];deck:
       ...Array.from({length:11},(_,i)=>palm(6509.5,14704-i*8)),...line(north,14613.75,14312,2.55)],
     donaxEast:line(donaxRoad,4543,6530,1.75),
     coronadoWest:line(boulevard,saturnX-1,4521,-2.1),
-    coronadoApproach:line(boulevard,endX-11,4521,-2.1),
+    coronadoApproach:line(boulevard,endX-11,4521,s=>{
+      // Exit 4 lands in the curb lane. Move to the inside through lane
+      // on the dashed section before reaching the Nestor pocket.
+      const inner=2.1+(band.width-2.1)*centerFactor(band,s);
+      return -inner-band.width*ease(7295,7340,s);
+    }),
+    greenBayLeft:leftTurn(band.sites[0],greenBay),
+    nestorLeft:leftTurn(band.sites[1],nestor),
     thermal:line(thermal,14725,14841,-2),
   };
   return JSON.parse(JSON.stringify({roads,links,cut,routes},(_,v)=>typeof v==="number"?round(v):v));

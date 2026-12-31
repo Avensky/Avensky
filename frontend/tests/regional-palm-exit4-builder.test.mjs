@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {coronadoExit,exitApproach} from "../src/worldBuilder/roads/exitApproach.ts";
 import {buildPalmExit4} from "../src/worldBuilder/roads/palmExit4.ts";
-import {elevation} from "../src/world/palmNorthGarden.ts";
+import {faceElevation,elevation} from "../src/world/palmNorthGarden.ts";
 import crossing from "../../avenlab-server/src/world/palmCrossing.json" with {type:"json"};
 import streets from "../../avenlab-server/src/world/palmStreets.json" with {type:"json"};
 import plan from "../../avenlab-server/src/world/palmExit4.json" with {type:"json"};
@@ -53,4 +53,25 @@ test("The outside bank meets the split continuously and carries past the termina
   }
   assert.ok(Number.isFinite(ground(7542,15518)));
   assert.ok(!Number.isFinite(elevation(plan.road,7542,15518)));
+});
+
+
+test("Hollister has a backed five-lane east approach and a narrower two-in, one-out south arm",()=>{
+  const [,mid,h]=streets.links.at(-1).rows.at(-1);
+  const x=7379.97;
+  const paint=(layer,u,v)=>detail.paint.some(([k,...face])=>k===layer && faceElevation(face,x+u,mid+v)!==undefined);
+  // Count both through dividers, left pocket, outer bike stripes and separator.
+  for(const v of [-2.5,-1.5,-.5,1.5,2.5])assert.ok(paint(3,13,v*3.35));
+  for(const v of [-.34,.34])assert.ok(paint(4,13,3.35/2+v));
+  assert.ok(paint(3,20,0) && paint(3,18.66,1.4)); // WB left points south
+  assert.ok(paint(18,-9,-9.5));
+  assert.ok(paint(3,2.2,22) && paint(3,.8,20.66)); // NB left points west
+  assert.ok(paint(3,3.9,24) && paint(3,7.3,24));
+  assert.ok(paint(3,9,19.55) && !paint(3,9,22)); // parking ticks
+  assert.ok(!paint(3,-3,24));
+  for(const [u,v] of [[0,0],[12,-9.7],[37,9.5],[32,-3],[-5,39],[6,38],[9,35]]) {
+    assert.equal(elevation(plan.road,x+u,mid+v),h);
+    assert.ok(Math.abs(elevation(plan.soil,x+u,mid+v)-(h-.42))<.001);
+  }
+  assert.ok(!Number.isFinite(elevation(plan.road,x,mid+46)));
 });
