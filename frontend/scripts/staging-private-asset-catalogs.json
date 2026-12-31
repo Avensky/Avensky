@@ -29,6 +29,7 @@
   "frontend/scripts/staging-loft-interior-13.json",
   "frontend/scripts/staging-road-portraits.json",
   "frontend/scripts/pending-fleet.json",
+  "frontend/scripts/staging-miata-base.json",
   "frontend/scripts/staging-ninja-drive.json",
   "frontend/scripts/staging-fleet-driving.json",
   "frontend/scripts/staging-fleet-detail.json",

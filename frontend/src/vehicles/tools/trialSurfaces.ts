@@ -1,3 +1,4 @@
+import { miataFitId } from "../miataBase.ts";
 import { isGrKit } from "./grSupraLamps.ts";
 import { fitAdventureMirrors } from "./adventureMirrors.ts";
 import { fitVehicleMirrors } from "./vehicleMirrors.ts";
@@ -224,7 +225,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       mesh.material = clean;
       return;
     }
-    if ((id === supra || isGrKit(id) || id === "review-miata-mx5-mx5") && !Array.isArray(mesh.material)) {
+    if ((id === supra || isGrKit(id) || miataFitId(id) === "review-miata-mx5-mx5") && !Array.isArray(mesh.material)) {
       const optic = sportsOptic(id, mesh, mesh.material);
       if (optic) {
         saved.set(mesh, mesh.material);
@@ -460,7 +461,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       id === "stage-city-bus" ? fitBusGlass(mesh) :
       id === "review-w09-trx-recovery" ? fitTrxWindshield(mesh) :
       id === "review-corvette-stingray-harlows" ? torreyOptics(mesh) :
-      id === "review-miata-mx5-mx5" ? miataOptics(mesh) :
+      miataFitId(id) === "review-miata-mx5-mx5" ? miataOptics(mesh) :
       id === "review-corvette-stingray-c8-2019" ? c8Optics(mesh) : fitModel3Glazing(id, mesh);
     if (releaseGlazing) {
       saved.set(mesh, original);
