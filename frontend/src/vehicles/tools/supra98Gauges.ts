@@ -1,4 +1,4 @@
-import { CanvasTexture, SRGBColorSpace, type Object3D, type WebGLProgramParametersWithUniforms } from "three";
+import { CanvasTexture, CircleGeometry, Matrix4, Mesh, SRGBColorSpace, type Object3D, type WebGLProgramParametersWithUniforms } from "three";
 
 // Unpowered print only. Needles, counters and telltales belong to the live cockpit.
 // Centers/radii come from the five UV islands of the archive's 'int' primitive.
@@ -72,11 +72,44 @@ function dialAtlas() {
   return print;
 }
 
-// A live cluster can be mounted after the garage finishes have been fitted.
-// Retire the fallback print whenever that cluster owns the instruments.
+// A separate live cluster supplies the material, canvas, readings and lifetime.
+// Register its two display surfaces in the original recessed faces. The smaller
+// temperature, oil and fuel dials keep the printed atlas in the right UV column.
+const displayFaces = new Map([
+  ["supra98-MPH-dial", { x: -.170977, y: .603603, z: .353768, radius: .0405 }],
+  ["supra98-RPM-dial", { x: -.266963, y: .624746, z: .358187, radius: .0385 }],
+]);
+
 export function watchSupra98Cluster(root: Object3D, present: { value: boolean }) {
+  const dash = root.getObjectByName("int");
+  const mounted = new Map<Mesh, () => void>();
   const sync = () => {
-    present.value = root.children.some(o => o.name === "supra98-MPH-dial" || o.name === "supra98-RPM-dial");
+    for (const [mesh, release] of mounted) {
+      if (mesh.parent === root) continue;
+      release();
+      mounted.delete(mesh);
+    }
+    present.value = false;
+    for (const mesh of root.children) {
+      const face = displayFaces.get(mesh.name);
+      if (!face) continue;
+      present.value = true;
+      if (!(mesh instanceof Mesh) || !dash || mounted.has(mesh)) continue;
+      // Screen right is -X. Follow the measured face slope, leaving 0.6 mm
+      // of depth clearance and a millimeter of space inside the bezel.
+      dash.updateWorldMatrix(true, false);
+      mesh.updateWorldMatrix(true, false);
+      const local = new Matrix4().copy(mesh.matrixWorld).invert().multiply(dash.matrixWorld);
+      const original = mesh.geometry;
+      const fitted = new CircleGeometry(face.radius, 64)
+        .rotateY(Math.PI).rotateX(Math.atan(.203))
+        .translate(face.x, face.y, face.z - .0006).applyMatrix4(local);
+      mesh.geometry = fitted;
+      mounted.set(mesh, () => {
+        if (mesh.geometry === fitted) mesh.geometry = original;
+        fitted.dispose();
+      });
+    }
   };
   sync();
   root.addEventListener("childadded", sync);
@@ -84,6 +117,8 @@ export function watchSupra98Cluster(root: Object3D, present: { value: boolean })
   return () => {
     root.removeEventListener("childadded", sync);
     root.removeEventListener("childremoved", sync);
+    for (const release of mounted.values()) release();
+    mounted.clear();
   };
 }
 
@@ -99,7 +134,7 @@ export function shadeSupra98Gauges(shader: WebGLProgramParametersWithUniforms, m
     a80Dial = vec3(uv.x, (uv.y - .10) * (8. / 3.), dial ? 1. : 0.);`);
   shader.fragmentShader = "varying vec3 a80Dial; uniform sampler2D a80Dials; uniform bool a80LiveCluster;\n" +
     shader.fragmentShader.replace("// A80_INSTRUMENTS", `
-      if (!a80LiveCluster && a80Dial.z > .5) {
+      if (a80Dial.z > .5 && (!a80LiveCluster || a80Dial.x > .625)) {
         vec3 ink = texture2D(a80Dials, a80Dial.xy).rgb;
         diffuseColor.rgb = ink;
         totalEmissiveRadiance += ink * .32;

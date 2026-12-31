@@ -1,3 +1,5 @@
+import { mountSupra98Instruments } from "./cockpit/supra98Instruments";
+import { startVehicleTelemetry, useVehicleTelemetryStore } from "../store/telemetry/vehicleTelemetryStore";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { ElectraGlidePresentation } from "./ElectraGlidePresentation";
 import { mountAmbulanceWheel, ambulanceTravelHeight } from "./emergency/ambulanceWheelRig";
@@ -10,6 +12,7 @@ import { isTrophyTruck, trophyFit } from "./tacomaBaja";
 import { hasWorkHubs, workHubHeight } from "./tools/workTruckHubs";
 import { bajaHubHeight, fitBajaCoilovers, updateBajaSuspension } from "./tools/bajaWheels";
 import { seatSupra98Hub, supra98Ground } from "./tools/factoryWheelFit";
+import { stagingModelScale, sourceHubHeight } from "./stagingModelScale";
 import { fitWheelWells } from "./tools/wheelWell";
 import { prepareReviewLampDraw } from "./tools/reviewLampDraw";
 import { normalizedWheels } from "./tools/normalizedWheels";
@@ -88,7 +91,8 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   const workHubs = vehicle.motion === "ground" && hasWorkHubs(vehicle.id);
   const archiveSupra = vehicle.id === "stage-supra-1998";
   const trophy = useMemo(() => isTrophyTruck(vehicle.id, scene), [vehicle.id, scene]);
-  const bodyOrigin = vehicle.originY + (archiveSupra ? supra98Ground : 0);
+  const modelScale = stagingModelScale(vehicle.id);
+  const bodyOrigin = vehicle.originY + (archiveSupra ? supra98Ground * modelScale : 0);
   const roadParts = usePilotRoadParts(archiveSupra ? "supra-1998" : undefined, entityId, false);
   const bottleStyle = useKits(s => s[vehicle.id]?.style);
   const layout = useCabinLayout(s => s[vehicle.id]);
@@ -211,6 +215,19 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     return ()=>{lenses?.dispose();emergency.current=undefined;};
   },[root,vehicle.id]);
   const local = useConnectionView(s=>!!s.playerId && s.playerId===entityId);
+  const instruments=useRef<ReturnType<typeof mountSupra98Instruments>>(undefined);
+  useLayoutEffect(()=>{
+    if (!archiveSupra || !local) return;
+    const mounted=mountSupra98Instruments(root);
+    if (!mounted) return;
+    instruments.current=mounted;
+    const stop=startVehicleTelemetry();
+    return ()=>{stop();mounted.dispose();instruments.current=undefined;};
+  },[archiveSupra,local,root]);
+  useFrame(({clock})=>{
+    const data=useVehicleTelemetryStore.getState().data;
+    instruments.current?.update(local && body.current?.visible ? data : undefined,clock.elapsedTime);
+  });
   const kitLights = useRef(false);
   const paintKey = useTrialPaint(root,local ? vehicle.id : "",kitLights,local ? undefined : {model:vehicle.id,entityId});
   const streetRide = useStreetPickup(root, local ? vehicle.id : "", paintKey, steering);
@@ -300,14 +317,14 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       let best = -1, nearest = Infinity;
       for (let i = 0; i < wheels.length; i++) {
         if (samples[i].left !== definition.left) continue;
-        const distance = Math.abs(samples[i].z - definition.center[2]);
+        const distance = Math.abs(samples[i].z - definition.center[2] * modelScale);
         if (distance < nearest) { nearest = distance; best = i; }
       }
       if (best < 0) continue;
       const wheel = wheels[best];
       // Steering is a sibling of the shell under the same origin shift.
       // Follow the simulated hub vertically even while leaning or on a bump.
-      if (archiveSupra) pivot.position.y = samples[best].y + bodyOrigin;
+      if (archiveSupra) pivot.position.y = sourceHubHeight(samples[best].y, bodyOrigin, modelScale);
       else if (workHubs) {
         pivot.position.y = workHubHeight(definition.center[1], samples[best].y, bodyOrigin, vehicle.wheelRadius, vehicle.id);
         if (streetRide.current) bump = Math.max(bump, pivot.position.y - definition.center[1]);
@@ -358,7 +375,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     trim?.tick(clock.elapsedTime,size.width<1000,camera);
   });
   return <group ref={body} visible={false} dispose={null}>
-    <group position={[0,-bodyOrigin,trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle)/2 : 0]}>
+    <group position={[0,-bodyOrigin,trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle)/2 : 0]} scale={modelScale}>
       {fit ? <group rotation={[0, fit.yaw, 0]}>
         <group position={fit.position} scale={fit.scale}><primitive object={root}/></group>
       </group> : electra ? <ElectraGlidePresentation id={entityId} model={root} forkDegrees={electra.forkDegrees}/> : <primitive object={root}/>}

@@ -124,3 +124,27 @@ Use the server garage list for players and preserve authorized full-garage acces
 1. Identify the parent, Back destination, input mapping, access rule and side effects. Reuse an existing route for an equivalent option. Review new routes against [Menu design](MENU_DESIGN.md).
 2. Update [the menu registry](../frontend/src/game/heroes/vehicleMenuFlow.ts), the single owning component and its behavioral test together. From frontend run **node scripts/vehicle-menu-flow.mjs --write**. Review the chart and tables with the change.
 3. Run **node scripts/vehicle-menu-flow.mjs** and the vehicle navigation tests. The garage checks reject duplicate route labels, missing action outcomes and a stale generated section. Review portrait, landscape, controller and desktop captures before merging. Verify the station round trip and the return from an unsupported departure.
+
+### 1998 Supra source registration (scale candidate)
+
+The existing `stage-supra-1998` donor measured 1.57801 × 1.01408 × 3.62148 m;
+the 1.25 source-to-world ratio registers it at approximately 1.97 × 1.27 × 4.53 m
+(14.85 ft long), matching the scale of the other JZA80 builds rather than claiming
+factory dimensions. The same catalog row supplies physical chassis dimensions,
+axles, tracks and wheel radius to native physics and the garage. Its four
+`wheels[].center` entries are intentionally still raw GLB coordinates. Keep
+mesh, material/shader, fitted part, wheel-well, and lamp anchors local; apply one
+common scale to their rendered frame and convert physical wheel samples back to
+that frame. The fitted shell collider and its body registration use the same
+ratio. Stock vehicle ID, source asset, part saves, mass and speed are unchanged.
+
+This correction does not admit the 1998 Supra to the normal regional Road lane.
+Verify signed-in gauge readability, fitted material appearance, collision and
+stock/suspension/nitrous drive and return before adding normal-road admission.
+
+The measured fixed undertray has 165 samples spanning 186–264 mm above
+the fitted tire plane. The continuous collision floor is 195 mm; the
+39-section audit keeps the original error budgets (13 mm hull mean error,
+9 mm maximum floor gap, 69 mm maximum floor overlap). Actual source-local
+mirror and breakaway zones are scaled with the same ratio. The archive cockpit retains the five authored unpowered printed faces in the parked garage. Local driving uses two surface-projected analog mph/rpm faces; unknown or stale values display a dash. The live faces intentionally supersede the static print only while present. Versus, Bomex and Varis
+remain separate donor builds pending measured reversible-part fitting.

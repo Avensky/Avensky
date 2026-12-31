@@ -176,6 +176,8 @@ struct StagingTestVehicle {
     front_track: f32,
     rear_track: f32,
     wheel_radius: f32,
+    #[serde(default)]
+    model_scale: Option<f32>,
 }
 
 static STAGING_TEST_VEHICLES: std::sync::LazyLock<Vec<StagingTestVehicle>> =
@@ -187,6 +189,14 @@ static STAGING_TEST_VEHICLES: std::sync::LazyLock<Vec<StagingTestVehicle>> =
         trials.extend(normalized);
         trials
     });
+
+// This is the same source-to-world ratio as the client. Catalog physics
+// dimensions are already world metres; only source-space hull stations
+// and the model-local body lift need the registration factor.
+pub(crate) fn supra_1998_model_scale() -> f32 {
+    STAGING_TEST_VEHICLES.iter().find(|row| row.id == "stage-supra-1998")
+        .and_then(|row| row.model_scale).expect("registered 1998 Supra scale")
+}
 
 const F450_PLATINUM: &str = "review-f450-platinum";
 const RAM_TRX: &str = "review-cars3-2021-ram-1500-trx";
@@ -383,9 +393,13 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     config.chassis_com_offset = [0.0; 3];
     if id == "stage-supra-1998" {
         config.road_hull = Some(RoadHull::Supra1998);
-        // Match the 50 mm body lift in factoryWheelFit.ts. The wheel plane,
-        // mass center and spawn origin stay on the measured trial chassis.
-        config.chassis_com_offset[1] = 0.050;
+        // Match the source-local 50 mm body lift in factoryWheelFit.ts.
+        // The imported shell and wheel plane scale together.
+        config.chassis_com_offset[1] = 0.050 * supra_1998_model_scale();
+        // The registered undertray's 165 sampled heights span 186–264 mm.
+        // Keep the continuous collision floor at 195 mm (at most 9 mm
+        // overlap above the lowest undertray detail), not the old box floor.
+        config.chassis_half_extents[1] = entry.origin_y + config.chassis_com_offset[1] - entry.clearance;
         config.suspension_fit = Some(crate::vehicle_tuning::SuspensionFit {
             air_out_mm: 20, hydraulics: Some(crate::hydraulics::Travel::Compact),
         });
@@ -994,6 +1008,23 @@ pub(crate) fn garage_specs() -> &'static serde_json::Value {
         }
         serde_json::Value::Object(specs)
     })
+}
+
+#[test]
+fn supra_1998_registration_scales_real_chassis_not_mass_or_identity() {
+    let c = staging_fleet_config("stage-supra-1998").unwrap();
+    let expected = [(c.wheel_radius, 0.3144125), (c.front_axle_z, 1.3670875),
+        (c.rear_axle_z, -1.19483875), (c.front_track_width, 1.4925),
+        (c.rear_track_width, 1.4925), (c.nominal_chassis_y(0.), 0.6375),
+        (c.chassis_com_offset[1], 0.0625)];
+    for (actual, target) in expected { assert!((actual - target).abs() < 1e-5); }
+    assert_eq!(supra_1998_model_scale(), 1.25);
+    assert_eq!(c.mass, 1510.);
+    assert_eq!(c.max_speed, 46.);
+    assert_eq!(c.resources.nos_seconds, 0.);
+    assert!(config_for_vehicle("stage-supra-1998").is_none());
+    let bounds = crate::road_hulls::shape(&c).compute_local_aabb();
+    assert!((bounds.maxs.z - bounds.mins.z - 4.5).abs() < 1e-5);
 }
 
 #[test]
