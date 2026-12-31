@@ -287,14 +287,16 @@ export function VehiclePreview({
   const [wardrobeDeviceIntro, setWardrobeDeviceIntro] = useState(workshop && wardrobeOpen && fittingRoom);
   const wardrobeDeviceEligible = useCharacterPreviewStore(s => !s.insideCar && !s.emote && !s.playbackPaused && s.camera === "Full body");
   const wardrobeIntro = wardrobeDeviceIntro && wardrobeOpen && fittingRoom && characterOnly && wardrobeDeviceEligible;
-  useLayoutEffect(() => {
-    if (wardrobeDeviceIntro && !wardrobeIntro) setWardrobeDeviceIntro(false);
-  }, [wardrobeDeviceIntro, wardrobeIntro]);
-  const introDraft = useRef(characterDraft);
-  useLayoutEffect(() => {
-    if (introDraft.current && introDraft.current !== characterDraft) setWardrobeDeviceIntro(false);
-    introDraft.current = characterDraft;
-  }, [characterDraft]);
+  // The intro is one-shot. Cancel before rendering a different outfit
+  // or pose, while allowing the initial character to finish loading.
+  const [introDraft, setIntroDraft] = useState(characterDraft);
+  if (wardrobeDeviceIntro) {
+    if (!wardrobeIntro || (introDraft && introDraft !== characterDraft)) {
+      setWardrobeDeviceIntro(false);
+    } else if (!introDraft && characterDraft) {
+      setIntroDraft(characterDraft);
+    }
+  }
   const finishWardrobeIntro = useCallback(() => setWardrobeDeviceIntro(false), []);
   const deviceDriver = workshop && !wardrobeOpen && !stationActive ? garageDriver : null;
   const activeDriver = wardrobeOpen ? driver : deviceDriver ? null : garageDriver;

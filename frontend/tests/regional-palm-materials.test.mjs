@@ -24,7 +24,7 @@ function shaders() {
 test("Palm textures follow transformed surfaces, preserving paint and other layers",()=>{
   const {mats,hooks,road,cement,release,tile}=shaders();
   mats.forEach((mat,i)=>{
-    if (![1,4,6,7,9,14].includes(i)) assert.equal(mat.onBeforeCompile,hooks[i]);
+    if (![0,1,4,6,7,9,14].includes(i)) assert.equal(mat.onBeforeCompile,hooks[i]);
   });
   assert.notEqual(mats[1].customProgramCacheKey(),mats[6].customProgramCacheKey());
   for (const shader of [road,cement]) {
@@ -102,6 +102,8 @@ test("The two planted banks share a local gravel treatment without texturing the
   assert.equal(mats[4].customProgramCacheKey(),mats[9].customProgramCacheKey());
   assert.notEqual(mats[4].customProgramCacheKey(),mats[6].customProgramCacheKey());
   assert.equal(soil[0].fragmentShader,soil[1].fragmentShader);
+  assert.equal(compile(mats[0]).fragmentShader,soil[0].fragmentShader);
+  assert.ok(soil[0].fragmentShader.includes("vec2 groundUV=vPalm.xz"));
   for (const shader of soil) {
     assert.equal(shader.uniforms.palmGrain.value,tile);
     assert.match(shader.fragmentShader,/vec2 gravel=texture2D/);

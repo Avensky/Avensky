@@ -70,7 +70,8 @@ function Stream({ manifest, readyRef }: { manifest: SurfaceManifest; readyRef: R
     const lamps = palmCrossings.has(manifest) ? createPalmStreetlights(root,life.signal) : undefined;
     const signs = palmCrossings.has(manifest) ? createPalmSigns(root,life.signal) : undefined;
     const fleet = palmCrossings.has(manifest) ? createStationFleet(root,life.signal) : undefined;
-    const planting = palmCrossings.has(manifest) ? createPalmVegetation(root,life.signal) : undefined;
+    const planting = palmCrossings.has(manifest) || usesCoastalFrame(manifest)
+      ? createPalmVegetation(root,life.signal) : undefined;
     const loaded = new Map<string, Mesh[]>();
     const road = streamRoadSectors(manifest, life.signal, (key, layers) => {
       if(key==="palm-station") fleet?.replace(key,layers.length?stationCars:[]);

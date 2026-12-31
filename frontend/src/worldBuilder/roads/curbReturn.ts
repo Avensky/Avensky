@@ -1,6 +1,6 @@
 // Meet the two pavement edges at their actual angle. Points are [east,
 // elevation, south] in metres. Each edge can have its own grade.
-export function curbReturn(origin:number[], along:number[], side:number[], width:number, targetRadius:number) {
+export function curbReturn(origin:number[], along:number[], side:number[], width:number, targetRadius:number, halfCircle=24) {
   const [x,y,z]=origin;
   function edge([u,h,v]:number[]) {
     const length=Math.hypot(u-x,v-z);
@@ -15,7 +15,7 @@ export function curbReturn(origin:number[], along:number[], side:number[], width
   if(!(radius>width)) throw Error("No room for the walk at "+x);
   const nx=-a.dz*Math.sign(cross),nz=a.dx*Math.sign(cross);
   const slope=(b.slope-dot*a.slope)/Math.abs(cross);
-  const sweep=Math.PI-angle, count=Math.ceil(sweep*24/Math.PI);
+  const sweep=Math.PI-angle, count=Math.ceil(sweep*halfCircle/Math.PI);
   const length=[0];
   const arc:number[][]=[];
   for(let i=0;i<=count;i++) {
@@ -45,4 +45,39 @@ export function curbReturn(origin:number[], along:number[], side:number[], width
     Math.min(...arc.flatMap(r=>[r[1],r[4]]),y)-.35];
   const round=(v:number)=>Math.round(v*10000)/10000;
   return {origin:origin.map(round),arc:arc.map(row=>row.map(round)),cut:cut.map(round)};
+}
+
+type P=number[];
+type Quad=(layer:number,a:P,b:P,c:P,d:P)=>void;
+
+// Specify the intersection of the two real pavement edges, before rounding.
+// The avenue and the branch must both end their straight walks at tangency.
+export function streetCorner(x:number,dx:-1|1,dz:-1|1,radius:number) {
+  return {x,dz,radius,cap:x+dx*radius};
+}
+
+// Fit one continuous curb, walk, driving surface and shoulder to the same
+// arc. The outer earth edge blends between the two straight bank sections.
+export function buildStreetCorner(quad:Quad,walks:P[][],corner:ReturnType<typeof streetCorner>,
+  y:number,z:number,bankWidth:number,bankHeight:number) {
+  const {x,dz,radius,cap}=corner,width=2.1;
+  if(radius<=Math.max(7,bankWidth))throw Error("Shoulder folds inside the return at "+x);
+  const {origin,arc}=curbReturn([x,y,z],[cap,y,z],[x,y,z+dz*radius],width,radius,60);
+  const p=(...v:number[])=>v.map(n=>Math.round(n*10000)/10000);
+  const low=([u,h,v]:P)=>p(u,h-.42,v);
+  const rows=arc.map(([u,h,v,a,b,c],i)=>{
+    const t=i/(arc.length-1),f=t*t*(3-2*t);
+    const run=(7+(bankWidth-7)*f)/width;
+    return {road:[u,h,v],curb:p(u,h+.13,v),back:p(a,b+.13,c),
+      toe:p(u+(a-u)*run,y-1.5+(bankHeight+1.5)*f,v+(c-v)*run)};
+  });
+  for(let i=1;i<rows.length;i++){
+    const a=rows[i-1],b=rows[i];
+    quad(2,origin,a.road,b.road,origin);
+    quad(5,low(origin),low(a.road),low(b.road),low(origin));
+    walks.push([a.curb,b.curb,a.back,b.back]);
+    quad(5,a.curb,b.curb,b.back,a.back);
+    quad(5,a.back,b.back,b.toe,a.toe);
+  }
+  return rows.at(-1)!;
 }

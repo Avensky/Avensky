@@ -27,7 +27,13 @@ impl Exit {
     // This short-lived index is needed only while lowering the original
     // ground. Never move existing pavement or flatten the whole interchange.
     pub(super) fn terrain(&self) -> impl Fn(f32, f32, f32) -> f32 + '_ {
-        const RUN: f32 = 20.;
+        // Shallow street verges keep the 20 m falloff. Extend the deep
+        // freeway cut to 32 m, blending back along the climbing ramps.
+        const MAX_RUN: f32 = 32.;
+        fn bank_run(height: f32) -> f32 {
+            let t = ((5.5-height)/1.5).clamp(0.,1.);
+            20. + (MAX_RUN-20.)*t*t*(3.-2.*t)
+        }
         #[derive(Default)]
         struct Bin<'a> {
             faces: Vec<&'a [Vertex;3]>,
@@ -57,7 +63,8 @@ impl Exit {
         // Co-located asphalt and soil edges use the lower backing.
         for (&(u,v), &(a,b)) in &edges {
             if edges.contains_key(&(v,u)) { continue; }
-            let extent = |k: usize| bin(a[k].min(b[k])-RUN)..=bin(a[k].max(b[k])+RUN);
+            let run = bank_run(a[1].min(b[1])-0.40);
+            let extent = |k: usize| bin(a[k].min(b[k])-run)..=bin(a[k].max(b[k])+run);
             for i in extent(0) {
                 for j in extent(2) {
                     bins.entry((i,j)).or_default().banks.push((a,b));
@@ -72,21 +79,23 @@ impl Exit {
                 return y.min(h-0.40);
             }
             // Match palmExit4Surface.ts. Weight adjacent banks by inverse
-            // distance, then fade once to the original ground over RUN.
-            let (mut nearest, mut total, mut drop) = (RUN*RUN, 0., 0.);
+            // distance, then fade once using normalized bank distance.
+            let (mut nearest, mut total, mut drop) = (1_f32, 0., 0.);
             for &(a,b) in &cell.banks {
                 let (dx,dz,u,v) = (b[0]-a[0],b[2]-a[2],x-a[0],z-a[2]);
                 let t = ((dx*u+dz*v)/(dx*dx+dz*dz)).clamp(0.,1.);
                 let d2 = (u-dx*t).powi(2)+(v-dz*t).powi(2);
-                if d2 >= RUN*RUN { continue; }
+                if d2 >= MAX_RUN*MAX_RUN { continue; }
                 let h = a[1]+(b[1]-a[1])*t-0.40;
-                let w = ((1.-d2/(RUN*RUN))/d2.max(1e-6)).powi(2);
-                nearest = nearest.min(d2);
+                let relative = d2/bank_run(h).powi(2);
+                if relative >= 1. { continue; }
+                let w = ((1.-relative)/d2.max(1e-6)).powi(2);
+                nearest = nearest.min(relative);
                 total += w;
                 drop += w*(y-h).max(0.);
             }
             if total == 0. { return y; }
-            let r = nearest.sqrt()/RUN;
+            let r = nearest.sqrt();
             y - drop/total*(1.-r*r*(3.-2.*r))
         }
     }

@@ -25,9 +25,13 @@ export function crossingY(x:number, y:number, z:number, road:boolean) {
   if (!road) y=loopCut(x,y,z);
   if (road && y>12 && x>=6935.635 && x<=7002.65 && z>=14672 && z<=14695)
     y+=.45*ease((x-6935.635)/25)*ease((7002.65-x)/42.015);
-  if (x<6958 || x>7155 || z<14500 || z>14900) return y;
+  if (x<6958 || x>7155 || z<14500 || z>14927) return y;
   if (!road) {
-    const cut = ease((x-7029)/14)*ease((z-14559)/16)*ease((7110-x)/12);
+    // Ease the tight bridge cut out to full-width shoulders. Keep the
+    // southbound slip backing clear to its last row, then round the end.
+    const open = ease((z-14676)/32);
+    const cut = ease(1+(x-7043)/(14+18*open))*ease(1+(7098-x)/(12+20*open))
+      *ease((z-14559)/16)*ease((14927-z)/32);
     return y - cut*Math.max(0, y-1.95);
   }
   if (x<=7118 && z<=14694.5 && y>4 && (x>7040 || y>12))

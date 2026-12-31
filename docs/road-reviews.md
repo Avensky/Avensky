@@ -128,8 +128,18 @@ two exit queues on the left. One entrance lane takes the right turn from Coronad
 the other takes the offset through movement from Outer Road. Check the
 [exit taper](https://staging.avensky.com/?ib-loop-check#palm-exit4north)
 and [frontage bend](https://staging.avensky.com/?ib-loop-check#palm-outerbend).
-The frontage street continues to Palm Station. The separate I-5 North mainline
-between the interchanges is still incomplete.
+The frontage street continues to Palm Station. Follow the two
+curb returns at the Coronado signal. Each sidewalk must remain concentric
+with its pavement through the flared opening. Keep the opposing ramp offset.
+
+Check the [northbound connection](https://staging.avensky.com/?ib-loop-check#palm-northlink)
+from the end of the acceleration lane to the Palm split. The four mainline
+lanes join the existing Palm rows. Their bend and vertical transition are
+fitted to the two installed ends. Run `regional_palm_exit4_north_to_palm`
+for a continuous BRZ drive from Coronado Avenue through the loop, under
+the bridge, along the outside lane, up the next exit and left onto Palm.
+Check both exit banks against the same ground samples on client and server.
+Use only the approved private planting catalog in review captures.
 
 Use `splitRampIntersection` with an exit center, entrance and exit lane counts,
 approaching and receiving counts, lane and shoulder widths, island width and

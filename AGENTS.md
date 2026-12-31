@@ -17,6 +17,7 @@ Structure
 Cloud workflow for every Avensky agent
 - Work independently of the Windows workspace. Use connected GitHub for source and hosted runners for repeatable builds, tests and previews. Use the existing signed-in staging site for game reviews. Continue other work if a private input is unavailable. Keep current access, license and approval limits.
 - For road changes see [cloud reviews](docs/road-reviews.md). For other features run the relevant focused cloud checks. Record the commit and run link, the staging revision actually published and what remains unverified. Keep private game captures, credentials and licensed originals out of public artifacts, code and logs.
+- Use only approved, high-quality props and vegetation in gameplay, previews and aerial captures. For Palm Avenue, Coronado Avenue, Outer Road and the I-5 ramps and hills between them, use Sycamore LOD0 from `frontend/scripts/staging-world-models.json` and Helios, date palm, laurel, rose and oleander from `frontend/scripts/staging-palm-gardens.json`. Verify the release, byte count, SHA-256 and textures. If anything is unavailable, omit that species and disclose the gap in review captures. Keep brush silhouettes hidden. Never fill gaps with procedural agaves, generic trees or other stand-ins. Distant views must derive from the same verified model and show the crown from above. Keep commercial source files and private captures out of the repository.
 Build and validation
 - Use Node 24, npm, stable Rust/Cargo and Git LFS.
 - Install: npm ci and npm --prefix frontend ci.
