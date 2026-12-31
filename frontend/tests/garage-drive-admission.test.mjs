@@ -53,6 +53,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       __STAGING_ASSET_RELEASE__: JSON.stringify({id:"fixture",paths:{"/models/vehicles/flying/drones/hornet-quadcopter/model.glb":true,
       ...Object.fromEntries(electraPins.map(pin=>[pin.url,true])),
       "/models/staging-evaluation/vehicles/traffic/city-bus.glb":true,
+      "/models/staging-roster/ems-ambulance.glb":true,
       "/models/staging-evaluation/vehicles/traffic/medium-truck.glb":true,
       "/models/staging-evaluation/vehicles/normalized/tacoma-baja.glb":true,
       "/models/staging-evaluation/vehicles/normalized/miata-mx5-mx5.glb":true,
@@ -138,7 +139,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     const {nextRequest, socket} = start(t);
     const {launchGarageFleet, garageTrialWorld} = await load("game/social/launchGarageFleet");
     const marina = {id:29, map:"harbor_loop", staging_marina:true};
-    const main = {...hub, id:14, map:"binational_practice", regional_garage_fleet:true};
+    const main = {...hub, id:14, map:"binational_practice", regional_garage_fleet:true,regional_ems_trial:true};
     const view = {...social.getState().view, worlds:[marina,main], main_world_id:main.id, regional_world_id:main.id};
     social.setState({view});
     const reply = (request,data) => receiveSocialResult({request_id:request.request_id,ok:true,data});
@@ -151,6 +152,21 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       assert.equal(garageTrialWorld({...view,main_world_id:29},motorcycle),undefined);
       assert.equal(garageTrialWorld({...view,worlds:[marina,{...main,regional_garage_fleet:false}]},motorcycle),undefined);
     }
+    const ems = "stage-silverado-ambulance";
+    assert.equal(garageTrialWorld(view,ems),main);
+    assert.equal(garageTrialWorld({...view,profile:{id:"account"}},ems),undefined);
+    assert.equal(garageTrialWorld({...view,regional_world_id:null},ems),undefined);
+    assert.equal(garageTrialWorld({...view,main_world_id:29},ems),undefined);
+    assert.equal(garageTrialWorld({...view,worlds:[marina,{...main,regional_ems_trial:false}]},ems),undefined);
+    const { garageCatalog,garageTrialCatalog,emsTrialAllowed }=await load("game/heroes/garageAccess");
+    const catalog=[{id:"brz",access:"garage"},{id:ems,access:"trial"},{id:"stage-city-bus",access:"trial"}];
+    const titles=["brz"];
+    assert.ok(emsTrialAllowed(view));
+    assert.deepEqual(garageTrialCatalog(catalog,titles,true).map(v=>v.id),["brz",ems]);
+    assert.deepEqual(garageCatalog(catalog,titles).map(v=>v.id),["brz"]);
+    assert.deepEqual(garageTrialCatalog(catalog,titles,false).map(v=>v.id),["brz"]);
+    assert.deepEqual(garageTrialCatalog([{id:ems,access:"preview"}],titles,true),[]);
+    assert.deepEqual(titles,["brz"]);
     const miata = "review-miata-mx5-mx5";
     const miataBase = "review-miata-mx5-base";
     assert.equal(garageTrialWorld(view,miataBase),main);
@@ -226,7 +242,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       await assert.rejects(launchGarageFleet(wrx,()=>true),/WebGL/);
       assert.equal(socket.sent.length,0);
     } finally { delete globalThis.location; }
-    for (const vehicle of ["stage-city-bus",pickup,baja,sheriffElectra,cityElectra,touringElectra,miata,miataBase,civic,wrx,"stage-medium-truck"]) {
+    for (const vehicle of ["stage-city-bus",pickup,baja,sheriffElectra,cityElectra,touringElectra,miata,miataBase,civic,wrx,ems,"stage-medium-truck"]) {
       worldState.setState({map:null});
       network.setState({room_id:marina.id});
       const launch = launchGarageFleet(vehicle,()=>true);
@@ -267,7 +283,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       assert.equal(finish.entered,false);
       reply(finish,{});
     }
-    assert.deepEqual(warmed.splice(0),Array(14).fill(main.map));
+    assert.deepEqual(warmed.splice(0),Array(15).fill(main.map));
     worldState.setState({map:null});
   });
 
