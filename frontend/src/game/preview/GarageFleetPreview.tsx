@@ -12,6 +12,7 @@ import { fitWreckerBumper } from "../../vehicles/tools/wreckerBumper";
 import { fitWreckerLamps } from "../../vehicles/tools/wreckerLamps";
 import { mountRecoveryBar } from "../../vehicles/tools/wreckerBar";
 import truckPreviews from "../../../scripts/staging-truck-previews.json" with { type: "json" };
+import { buildLabel, fleetFamilyLabel } from "../../vehicles/fleetFamilies";
 import { bajaDetail, isTrophyTruck, trophyFit } from "../../vehicles/tacomaBaja";
 import { fitBajaCoilovers } from "../../vehicles/tools/bajaWheels";
 import { suspensionRig } from "./suspensionRig";
@@ -108,7 +109,6 @@ export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle })
 function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVehicle; scene: Group; illustrated: boolean }) {
   const renderer = useThree(s=>s.gl), world = useThree(s=>s.scene);
   const painted = usePreviewPaint();
-  useLayoutEffect(() => { if (painted) settleFleetPreview(vehicle, "ready"); }, [vehicle, painted]);
 
   const display = useMemo(() => {
     const model = !illustrated && vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene;
@@ -134,6 +134,15 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     offset.y = -bounds.min.y * scale;
     return { model, scale, offset, bounds, showroomBounds, archiveSupra, trophy };
   }, [scene, vehicle.id, illustrated]);
+  useLayoutEffect(() => {
+    if (!painted) return;
+    // A failed No. 27 download can still display the older donor. Keep its
+    // original name and length unless the suspended trophy rig is present.
+    settleFleetPreview(vehicle, "ready", display.trophy ? {
+      name: fleetFamilyLabel(vehicle.id) + " · " + buildLabel(vehicle.id),
+      length: trophyFit.dimensions[2],
+    } : undefined);
+  }, [vehicle, painted, display.trophy]);
   const road=roadMetadata.get(vehicle.id);
   const pickup=workshopMetadata.has(vehicle.id);
   const view=useVehicleBrowsePreview(s=>s.inspecting?s.inspectionView:"Exterior");
