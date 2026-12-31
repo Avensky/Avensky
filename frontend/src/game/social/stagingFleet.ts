@@ -1,10 +1,11 @@
+import { electraReleaseReady } from "../../vehicles/electraFleet";
 import { ae86Edition } from "../../vehicles/ae86Installed";
 import { bajaDetail } from "../../vehicles/tacomaBaja";
 import { WRX_STI, rallyDonor } from "../../vehicles/cosmetics/wrxRallyChoice";
 import { stagingCraftModels } from "../../vehicles/stagingCraftModels";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import type { SocialView } from "../../store/social/socialStore";
-import { isFleetGround, normalizedRoad, roadMetadata, stagingTestVehicles, workshopTrucks } from "../../vehicles/stagingTestVehicles";
+import { electraGlides, isFleetGround, normalizedRoad, roadMetadata, stagingTestVehicles, workshopTrucks } from "../../vehicles/stagingTestVehicles";
 
 export function currentStagingMarina(view?: SocialView | null) {
   if (!stagingAssetsEnabled) return undefined;
@@ -26,7 +27,8 @@ export function availableFleet() {
 // Keep marina, flight and editor selectors on their own inventory.
 export function availableGarageFleet() {
   if (!stagingAssetsEnabled) return [];
-  return [...availableFleet(), ...workshopTrucks.filter(truck => assetAvailable(truck.url))];
+  return [...availableFleet(), ...workshopTrucks.filter(truck => assetAvailable(truck.url)),
+    ...(electraReleaseReady(assetAvailable) ? electraGlides : [])];
 }
 
 // Keep source IDs, portraits and saved references addressable. Only the

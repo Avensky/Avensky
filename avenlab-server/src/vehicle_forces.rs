@@ -329,7 +329,10 @@ impl PhysicsWorld {
             let lock = if vehicle.config.pickup.is_some() {
                 1. - 0.30 * ((longitudinal_speed.abs() - 4.) / 17.).clamp(0., 1.)
             } else { 1. };
-            let target = if vehicle.config.tracked {0.0}else{steer_input * cfg.max_steer_angle*guard_steering*lock};
+            let max_angle = if vehicle.config.motorcycle {
+                crate::vehicle_setup::electra_glide::steer_limit(&vehicle.config, longitudinal_speed)
+            } else { cfg.max_steer_angle };
+            let target = if vehicle.config.tracked {0.0}else{steer_input * max_angle*guard_steering*lock};
             // One active steering strategy: a 0.10 s exponential response.
             // The legacy torque rack is not called. Ackermann below is geometry,
             // not another smoothing pass; positive input turns toward local -X.
@@ -904,14 +907,29 @@ impl PhysicsWorld {
                 impulses.linear.push(vector![-velocity.x/planar_speed*impulse,0.0,-velocity.z/planar_speed*impulse]);
             }
             let speed = (velocity.x * velocity.x + velocity.z * velocity.z).sqrt();
-            if !in_park && service.max(vehicle.cockpit.drift.pitch).max(control.handbrake) > 0.8 && control.throttle.abs() < 0.001 && speed < 0.08 {
+            let brake_hold = !in_park && service.max(vehicle.cockpit.drift.pitch).max(control.handbrake) > 0.8
+                && control.throttle.abs() < 0.001 && speed < 0.08;
+            if brake_hold {
                 // A near-rest brake hold only removes planar drift/yaw. It does
                 // not freeze suspension motion, pitch or roll, or affect launch.
                 body.set_linvel(vector![0.0, velocity.y, 0.0], true);
                 let angular = *body.angvel();
                 body.set_angvel(vector![angular.x, 0.0, angular.z], true);
             }
+            let supported_bike = vehicle.config.motorcycle && loads[..2].iter().sum::<f32>() >= 100.
+                && loads[2..].iter().sum::<f32>() >= 100.;
+            if vehicle.config.motorcycle {
+                vehicle.balance.assist(body, &vehicle.config, supported_bike, dt);
+            }
             impulses.apply(body);
+            if brake_hold && supported_bike {
+                let v = *body.linvel();
+                if v.x.hypot(v.z) < 0.08 {
+                    let a = *body.angvel();
+                    body.set_linvel(vector![0., v.y, 0.], true);
+                    body.set_angvel(vector![a.x, 0., a.z], true);
+                }
+            }
         }
     }
 
@@ -1236,6 +1254,7 @@ mod tests {
             pitch: 0.0, yaw: 0.0, roll: 0.0, ascend: 0.0,
             steer_angle: 0.0, steer_rate: 0.0, steering: SteeringState::default(),
             rack_torque: 0.0, rack_torque_filtered: 0.0,
+            balance: Default::default(),
             vehicle_flags: VehicleStateFlags::ENGINE_ON, player_flags: 0,
             powertrain: Powertrain::new(BRZ.resources),
             cockpit: crate::cockpit::Cockpit::default(),

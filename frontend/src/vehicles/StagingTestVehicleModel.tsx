@@ -1,3 +1,4 @@
+import { ElectraGlidePresentation } from "./ElectraGlidePresentation";
 import { cargoView } from "../world/longbedCargo";
 import { bindLampFit } from "./tools/completeRoadLamps";
 import { isTrophyTruck, trophyFit } from "./tacomaBaja";
@@ -7,6 +8,7 @@ import { seatSupra98Hub, supra98Ground } from "./tools/factoryWheelFit";
 import { fitWheelWells } from "./tools/wheelWell";
 import { prepareReviewLampDraw } from "./tools/reviewLampDraw";
 import { normalizedWheels } from "./tools/normalizedWheels";
+import { bindElectraGlide, isElectraGlide } from "./tools/electraGlide";
 import { useRallyEquipment } from "./cosmetics/useRallyEquipment";
 import { useTrialPaint } from "./cosmetics/useTrialPaint";
 import { hasCargoFit } from "./nitrousFits";
@@ -89,7 +91,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     const scale = new Vector3().fromArray(size).divide(new Vector3().fromArray(rawSize));
     return { scale, position: new Vector3().fromArray(origin).negate().multiply(scale), yaw: MathUtils.degToRad(yaw) };
   }, [vehicle.transform]);
-  const { root, steering, rolling, rotors, equipment } = useMemo(() => {
+  const { root, steering, rolling, rotors, equipment, electra } = useMemo(() => {
     const root = vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene.clone(true);
     if (trophy) fitBajaCoilovers(root);
     root.updateMatrixWorld(true);
@@ -115,7 +117,10 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     const mainRotor = vehicle.motion === "helicopter" ? root.getObjectByName("MAIN_ROTOR") : undefined;
     if (mainRotor) rotors.push({ pivot: mainRotor, direction: 1 });
     const steering = new Group();
-    const rolling = vehicle.wheels.flatMap(definition => {
+    // Keep the authored fork and swingarm intact, including on an invalid rig.
+    const authored = isElectraGlide(vehicle.id);
+    const electra = authored ? bindElectraGlide(root, vehicle.id) : undefined;
+    const rolling = authored ? [] : vehicle.wheels.flatMap(definition => {
       // GLTFLoader strips reserved characters from nodes such as wheel.001.
       const mesh = root.getObjectByName(definition.name) ?? root.getObjectByName(PropertyBinding.sanitizeNodeName(definition.name));
       if (!mesh) return [];
@@ -132,8 +137,8 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       mesh.matrix.copy(transform);
       return [{ definition, pivot, spin }];
     });
-    if (!vehicle.wheels.length) rolling.push(...splitRoadWheels(root, vehicle.id, steering));
-    if (!rolling.length) rolling.push(...normalizedWheels(root, vehicle, steering));
+    if (!authored && !vehicle.wheels.length) rolling.push(...splitRoadWheels(root, vehicle.id, steering));
+    if (!authored && !rolling.length) rolling.push(...normalizedWheels(root, vehicle, steering));
     const boom = root.getObjectByName("ExcavatorBoom");
     const bucket = root.getObjectByName("ExcavatorBucket");
     const pivot = boom?.parent ? new Group() : undefined;
@@ -160,7 +165,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       load,
       tatra: vehicle.id === HAUL_TRUCK ? prepareTatraBed(root) : undefined,
     };
-    return { root, steering, rolling, rotors, equipment };
+    return { root, steering, rolling, rotors, equipment, electra };
   }, [scene, vehicle, trophy]);
   useLayoutEffect(() => {
     if (archiveSupra) return fitWheelWells(root, "supra-1998");
@@ -231,7 +236,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
         pivot.rotateY(direction * Math.min(delta, .05) * 38);
       }
     }
-    if (!rolling.length) return;
+    if (!rolling.length && !electra) return;
     inverseRotation.copy(body.current.quaternion).invert();
 
     // Select by physical side and axle position. The authored wheel names
@@ -244,6 +249,10 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       sample.left = wheelPose.x < 0;
       sample.y = wheelPose.y;
       sample.z = wheelPose.z;
+    }
+    if (electra && vehicle.motion === "ground") {
+      electra.update(samples, wheels, pose.collider?.nominal_wheel_center_y ?? vehicle.wheelRadius - bodyOrigin, delta);
+      return;
     }
     for (const { definition, pivot, spin } of rolling) {
       let best = -1, nearest = Infinity;
@@ -277,12 +286,12 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       const angle = MathUtils.euclideanModulo(spin.rotation.x + (wheel.wheel_speed ?? 0) * Math.min(delta, .05), 2*Math.PI);
       spin.rotation.set(angle, 0, 0);
     }
-  });
+  }, electra ? -.1 : 0);
   return <group ref={body} visible={false} dispose={null}>
     <group position={[0,-bodyOrigin,trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle)/2 : 0]}>
       {fit ? <group rotation={[0, fit.yaw, 0]}>
         <group position={fit.position} scale={fit.scale}><primitive object={root}/></group>
-      </group> : <primitive object={root}/>}
+      </group> : electra ? <ElectraGlidePresentation id={entityId} model={root} forkDegrees={electra.forkDegrees}/> : <primitive object={root}/>}
       {unpoweredBoatPropulsion(vehicle.id) === "paddle" && <KayakOccupants hull={entityId} vehicle={vehicle.id} model={root}/>}
       {vehicle.id === busId && <OccupiedBus id={entityId}/>}
       {lamps && <primitive object={lamps.mesh}/>}

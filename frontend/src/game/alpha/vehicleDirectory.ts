@@ -1,3 +1,4 @@
+import { cityElectra, sheriffElectra } from "../../vehicles/electraFleet.ts";
 import type { HEROES } from "../../store/alpha/alphaStore";
 import { roadMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
 
@@ -35,6 +36,8 @@ const models: Record<string, [Category, ...Description]> = {
 };
 
 const fleet: Record<string, Description> = {
+  [sheriffElectra]: ["Patrol", "Police motorcycle", undefined, "Harley Davidson FLHTP highway patrol bike sheriff"],
+  [cityElectra]: ["Patrol", "Police motorcycle", undefined, "Harley Davidson FLHTP city police bike"],
   "stage-supra-1998": ["Sports cars", "Sports coupe", "1998 Toyota Supra"],
   "stage-nissan-gt-r-black-edition": ["Patrol", "Patrol car", "Nissan GT-R Patrol", "police"],
   "stage-city-bus": ["Bus & van", "Transit bus", "City Bus", "passenger"],
@@ -88,6 +91,7 @@ export function heroClass(hero: Hero) {
 export function fleetClass(craft: StagingTestVehicle): Category {
   if (craft.motion === "boat") return "sea";
   if (craft.motion !== "ground") return "air";
+  if (craft.fleetGroup === "police") return "special";
   return craft.fleetGroup === "car" ? "cars" : "trucks";
 }
 

@@ -1,3 +1,5 @@
+import { isElectraGlide } from "../../vehicles/electraFleet";
+import { bindKickstand } from "../../vehicles/tools/electraKickstand";
 import { equipmentBounds } from "../../vehicles/tools/cargoEquipment";
 import { useEquipmentPreview } from "./useEquipmentPreview";
 import { fitParkedPandem, pandemId } from "../../vehicles/tools/pandemWheels";
@@ -76,6 +78,16 @@ export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle })
       : loadInspection(vehicle, controller.signal);
     request.then(result => {
       if (controller.signal.aborted) return disposeVehicleAsset(result);
+      // The turntable owns this new scene. Set its parked attitude before
+      // React measures its bounds or publishes it to preview consumers.
+      if (!illustrated && isElectraGlide(vehicle.id)) {
+        const stand = bindKickstand(result);
+        if (stand) {
+          stand.setProgress(1);
+          result.rotation.set(stand.parked.pitchRad, 0, stand.parked.rollRad);
+          result.position.y = stand.parked.heightM;
+        }
+      }
       owned = result;
       setLoaded({vehicle,illustrated,scene:result});
     }, () => {
@@ -218,7 +230,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const portraitKey=useTrialPaint(display.model, illustrated ? "" : vehicle.id);
   useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
   useEffect(()=>{
-    if(!inspecting || !painted || illustrated || view!=="Exterior" || (!road && vehicle.id!==patrolId &&
+    if(!inspecting || !painted || illustrated || view!=="Exterior" || (!road && !isElectraGlide(vehicle.id) && vehicle.id!==patrolId &&
         !truckPreviews.some(truck => truck.id === vehicle.id && truck.url === vehicle.url))) return;
     const capture=new AbortController();
     // The first read can coincide with a busy render target. Retry once

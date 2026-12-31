@@ -1,3 +1,4 @@
+import { isElectraGlide } from "../../vehicles/electraFleet";
 import {useTrialPortraitKey} from "../../vehicles/cosmetics/useTrialPaint";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { roadMetadata, workshopPortraits } from "../../vehicles/stagingTestVehicles";
@@ -7,6 +8,7 @@ import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 
 // Static type illustrations. The 3D inspection is the only place a trial model is requested.
 const profiles = {
+  motorcycle: "M14 39Q19 30 32 31L44 36 57 35 65 25 76 24 87 33 M74 25 83 18 82 10 89 10 93 25 88 29 96 44 M81 20 74 17 69 17 M77 32 66 44H48L37 32 M17 31 18 23 38 23 44 26 53 26 50 30 37 30 M16 35H38V40H15Z M43 47H70L76 43 M86 33Q99 27 106 39",
   jet: "M6 43 39 39 64 26 79 26 87 12 92 12 91 30 111 34 109 40 78 41 50 53 41 53 55 42Z M25 41 34 35 45 36 M70 41 98 38",
   plane: "M6 38Q10 31 21 31H83L99 12H105L101 33 114 36 101 39Q96 44 72 44H20Q9 43 6 38Z M42 39 67 53H77L58 38 M43 31 62 21H72L59 31 M12 34H20L18 31 M26 36H75 M58 47h-9q-5 0-5-4h7",
   helicopter: "M10 40Q19 24 33 25H52L62 31 99 29 105 17H109L108 34 61 39 48 46H21Q12 45 10 40Z M16 34H32V26 M38 26V43H49V30H38 M25 46 22 52H54 M48 46 50 52 M42 25V17 M6 17H80 M99 25 112 38 M112 25 99 38",
@@ -29,6 +31,7 @@ const profiles = {
 
 function fleetProfile(craft: StagingTestVehicle): keyof typeof profiles {
   const id = craft.id;
+  if (isElectraGlide(id)) return "motorcycle";
   switch (craft.motion) {
     case "helicopter": case "drone": return craft.motion;
     case "plane": return id.includes("737") ? "plane" : "jet";
@@ -54,6 +57,8 @@ export function FleetProfile({ craft }: { craft: StagingTestVehicle }) {
   return <svg className="fleet-profile" aria-hidden="true" viewBox="0 0 120 66" stroke="currentColor"
     strokeWidth="1.25" strokeLinejoin="round" strokeLinecap="round" fill="currentColor" fillOpacity=".13">
     <path d={profiles[key]} />
+    {key === "motorcycle" && <><circle cx="27" cy="44" r="10"/><circle cx="96" cy="44" r="10"/>
+      <circle cx="27" cy="44" r="5"/><circle cx="96" cy="44" r="5"/></>}
     {key === "forklift" && <><circle cx="67" cy="44" r="8"/><circle cx="92" cy="44" r="6"/></>}
     {["truck", "tipper", "van", "bus", "car"].includes(key) && <>
       <circle cx="28" cy="43" r="7"/><circle cx="91" cy="43" r="7"/>
@@ -67,7 +72,7 @@ export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {
   const [failed, setFailed] = useState<string>();
   const key=useTrialPortraitKey(craft.id);
   const portrait=usePatrolPortrait(s=>s.keys[craft.id]===key?s.fleet[craft.id]:undefined);
-  if (failed === craft.id && !portrait) return <FleetProfile craft={craft} />;
+  if (!portrait && (failed === craft.id || isElectraGlide(craft.id))) return <FleetProfile craft={craft} />;
   // The private atlas predates the six editions. Use the neutral profile
   // until this player's finish has been rendered by the garage.
   const row = roadMetadata.get(craft.id);

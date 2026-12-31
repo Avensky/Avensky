@@ -1,8 +1,10 @@
+import { cityElectra, sheriffElectra } from "./electraFleet.ts";
 // Group only the supplied, already authorized rows. A shared card never
 // grants an unlock or implies that the shells have interchangeable mounts.
 // First entry is the preferred build when present in the current world.
 type Family = readonly [name: string, builds: readonly (readonly [id: string, label: string])[]];
 const families: readonly Family[] = [
+  ["Electra Glide Police", [[sheriffElectra, "Sheriff"], [cityElectra, "City Police"]]],
   ["GMC Sierra", [
     ["sierra", "1500 AT4X"],
     ["review-sierra-2500-hd-double-cab", "2500 HD · Double Cab"],

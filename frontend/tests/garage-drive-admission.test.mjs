@@ -1,3 +1,5 @@
+import electraPins from "../scripts/staging-electra-glide.json" with { type: "json" };
+import { sheriffElectra, cityElectra } from "../src/vehicles/electraFleet.ts";
 import assert from "node:assert/strict";
 import { on } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -48,6 +50,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
   const vite = await createServer({ appType: "custom", logLevel: "error", plugins: [transportPlugin],
     define: { "import.meta.env.VITE_PRIVATE_REGIONAL_SURFACE_SHA256": JSON.stringify("a".repeat(64)),
       __STAGING_ASSET_RELEASE__: JSON.stringify({id:"fixture",paths:{"/models/vehicles/flying/drones/hornet-quadcopter/model.glb":true,
+      ...Object.fromEntries(electraPins.map(pin=>[pin.url,true])),
       "/models/staging-evaluation/vehicles/traffic/city-bus.glb":true,
       "/models/staging-evaluation/vehicles/traffic/medium-truck.glb":true,
       "/models/staging-evaluation/vehicles/normalized/tacoma-baja.glb":true,
@@ -123,7 +126,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     return { socket, drive, nextRequest, transitions, entryCameras };
   }
 
-  await t.test("stock work and Baja launches wait for the correct main room and never transfer to another world", async t => {
+  await t.test("work vehicles, police bikes and Baja launches wait for the correct main room and never transfer to another world", async t => {
     const {nextRequest, socket} = start(t);
     const {launchGarageFleet, garageTrialWorld} = await load("game/social/launchGarageFleet");
     const marina = {id:29, map:"harbor_loop", staging_marina:true};
@@ -134,6 +137,12 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     assert.equal(garageTrialWorld(view,"stage-tatra-815"),undefined, "regional garage cannot switch the player to a separate marina");
     await assert.rejects(launchGarageFleet("stage-tatra-815",()=>true),/unavailable/);
     assert.equal(garageTrialWorld({...view,regional_world_id:null},"stage-tatra-815"),marina);
+    for (const motorcycle of [sheriffElectra, cityElectra]) {
+      assert.equal(garageTrialWorld(view,motorcycle),main);
+      assert.equal(garageTrialWorld({...view,regional_world_id:null},motorcycle),undefined);
+      assert.equal(garageTrialWorld({...view,main_world_id:29},motorcycle),undefined);
+      assert.equal(garageTrialWorld({...view,worlds:[marina,{...main,regional_garage_fleet:false}]},motorcycle),undefined);
+    }
     const pickup = "review-tacoma-single-cab";
     assert.equal(garageTrialWorld({...view,regional_world_id:null},pickup),undefined);
     assert.equal(garageTrialWorld({...view,worlds:[marina,{...main,regional_garage_fleet:false}]},pickup),undefined);
@@ -163,7 +172,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       await assert.rejects(launchGarageFleet(baja,()=>true),/WebGL/);
       assert.equal(socket.sent.length,0);
     } finally { delete globalThis.location; }
-    for (const vehicle of ["stage-city-bus",pickup,baja,"stage-medium-truck"]) {
+    for (const vehicle of ["stage-city-bus",pickup,baja,sheriffElectra,cityElectra,"stage-medium-truck"]) {
       worldState.setState({map:null});
       network.setState({room_id:marina.id});
       const launch = launchGarageFleet(vehicle,()=>true);
@@ -204,7 +213,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       assert.equal(finish.entered,false);
       reply(finish,{});
     }
-    assert.deepEqual(warmed.splice(0),Array(7).fill(main.map));
+    assert.deepEqual(warmed.splice(0),Array(9).fill(main.map));
     worldState.setState({map:null});
   });
 

@@ -51,5 +51,6 @@
   "frontend/scripts/staging-migrated-environment.json",
   "frontend/scripts/staging-migrated-city-chunks.json",
   "frontend/scripts/staging-coast-86.json",
-  "frontend/scripts/staging-ae86-parts.json"
+  "frontend/scripts/staging-ae86-parts.json",
+  "frontend/scripts/staging-electra-glide.json"
 ]
