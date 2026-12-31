@@ -1,6 +1,6 @@
 import { buildFor, fittedSetting, installSuspension, rideFor, ridePresets, saveBuild, saveRide, saveTires, stockRide, type Ride } from "../../net/rideSetup.ts";
 import { isSetting, kits, sameRide, supportsHydraulics, suspensionSettings, type SettingId } from "../../net/suspensionKits.ts";
-import { compounds, stockTires, supportsCamber, supportsTires, tiresFor, type TireSetup } from "../../net/tireSetup.ts";
+import { allTerrainTires, compounds, stockTires, supportsCamber, supportsTires, tiresFor, type TireSetup } from "../../net/tireSetup.ts";
 import { ae86Slots, normalizeAe86Parts } from "../../vehicles/cosmetics/ae86Parts.ts";
 import { availableSlots, kitLabels, normalizeBodyKit } from "../../vehicles/cosmetics/bodyKits.ts";
 import { fitsHood, normalizeHood } from "../../vehicles/cosmetics/hoodOptions.ts";
@@ -96,7 +96,7 @@ export function trailPackage(vehicle:string, current:HeroAppearance, kit:"rally"
     look:{trailKit:kit,wheels:editWheels(wheelSetup(vehicle,current),"both",{tread:kit==="rally"?"at":"mud"})},
     gear:{
       suspension:{ride:kit==="rally"?ridePresets.Rally:ridePresets.Baja,setting:null,stage:stages.suspension ?? 0},
-      tires:{setup:stockTires,stage:stages.tires ?? 0},
+      tires:{setup:allTerrainTires,stage:stages.tires ?? 0},
     },
   };
 }

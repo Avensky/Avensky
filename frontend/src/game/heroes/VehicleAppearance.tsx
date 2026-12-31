@@ -587,7 +587,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
                 {trailKits[kit]} set</GameButton>;
             })}
           </div>}
-          {profile && <p>Sets pair the equipment with lifted suspension, factory compound and a new tread pattern. Existing upgrade stages stay fitted.</p>}
+          {profile && <p>Both sets fit all-terrain tires and lift the car 20 mm. Rally softens the springs. Baja adds compression damping for landings. Existing upgrade stages stay fitted.</p>}
         </>}
         {page==="kits" && !coastBody && <>
           {kitSlots.includes("spoiler") && <WingReadout vehicle={vehicle} current={current}/>}

@@ -74,7 +74,7 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
     await click('[data-trail-package="baja"]');
     assert.equal(preview.trailKit,"baja");
     assert.equal(preview.wheels.front.tread,"mud");
-    assert.match(get("[data-pending-gear]").textContent,/Baja/);
+    assert.match(get("[data-pending-gear]").textContent,/Baja.*all-terrain tires/);
     assert.deepEqual(suspensionView(vehicle).road,ridePresets.Baja);
     assert.deepEqual(gear(),originalGear);
     const input = get('[aria-label="Preset name"]');
@@ -112,7 +112,7 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
     assert.equal(preview.trailKit,"baja");
     await click(apply);
     assert.equal(garage[2].body,originalLook.body);
-    assert.deepEqual(gear().tires,originalGear.tires);
+    assert.deepEqual(gear().tires,{setup:{compound:"all-terrain",front:0,rear:0},stage:3});
     assert.deepEqual(stages(),{tires:3,suspension:2,engine:3});
     assert.equal(buildFor(vehicle).gearbox,"sport");
     const full = gear();
