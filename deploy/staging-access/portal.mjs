@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { emailAddress, SESSION_AGE, testerAccounts } from "./accounts.mjs";
-import { cookieName, gameBridge, gameSocketGate, sessionCookie } from "./game-bridge.mjs";
+import { gameBridge, gameSocketGate, portalCookieName, sessionCookie } from "./game-bridge.mjs";
 
 const base = "/__alpha";
 const signInPath = "/sign-in";
@@ -221,12 +221,14 @@ ${deletionRequests.length ? `<h2>Pending profile deletion requests</h2><ul>${del
       res.end(body);
     };
     const json = (status, value) => send(status, JSON.stringify(value), { "Content-Type": "application/json; charset=utf-8" });
+    const selectedCookie = portalCookieName(req);
+    if (!selectedCookie) return send(400);
     const wantsJson = req.headers.accept?.includes("application/json");
     const signInRequired = () => wantsJson ? json(401, { error: "Sign in required." }) : send(403);
     const redirect = (location, value) => send(303, "", {
       Location: location,
       ...(value === undefined ? {} : {
-        "Set-Cookie": `${cookieName}=${value}; Max-Age=${value ? SESSION_AGE : 0}; ${cookieFlags}`,
+        "Set-Cookie": `${selectedCookie}=${value}; Max-Age=${value ? SESSION_AGE : 0}; ${cookieFlags}`,
       }),
     });
     const finishSignIn = async (location, token) => {
@@ -400,7 +402,7 @@ ${deletionRequests.length ? `<h2>Pending profile deletion requests</h2><ul>${del
         await accounts.resetPassword(resetInput.email, resetInput.code, value("password"), value("code").trim());
         return game ? send(200, page("Password updated", "<p>Use your new password to sign in. If you still have an invitation to accept, open the invite first.</p>"
           + `${backToSignIn}`, "", true), {
-          "Set-Cookie": `${cookieName}=; Max-Age=0; ${cookieFlags}`,
+          "Set-Cookie": `${selectedCookie}=; Max-Age=0; ${cookieFlags}`,
         }) : redirect(signInPath, "");
       }
       // A session can change while the POST body is arriving.
