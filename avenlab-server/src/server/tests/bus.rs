@@ -69,7 +69,7 @@ async fn regional_bus_riders_change_pose_in_motion_and_return_to_parked_car() {
         )
     };
     let mut sim = room.lock().await;
-    let mut spawn = |id: &str, model, x| {
+    let mut spawn = |id: &str, model, x, z| {
         let team = sim.game.entities[id].team;
         let config = crate::vehicle_setup::config_for_vehicle(model)
             .or_else(|| crate::vehicle_setup::staging_fleet_config(model))
@@ -82,16 +82,18 @@ async fn regional_bus_riders_change_pose_in_motion_and_return_to_parked_car() {
                 team.as_str(),
                 config,
                 None,
-                Some([x, 1., 3., 0.]),
+                Some([x, 1., z, 0.]),
             )
-            .unwrap();
+            .unwrap_or_else(|e| panic!("{model} spawn at ({x}, {z}): {e}"));
         sim.game.attach_body(id, handle);
         sim.game.set_vehicle_id(id, model);
         handle
     };
-    let bus = spawn(&driver, BUS, 0.);
-    let car = spawn(&guest, "brz", 4.);
-    spawn(&second, "brz", -4.);
+    let bus = spawn(&driver, BUS, 0., 3.);
+    let car = spawn(&guest, "brz", 4., 3.);
+    // The initial tile ends at x = -4.365. Park in tandem on its supported
+    // side so both passengers have a clear, independent path to the bus.
+    spawn(&second, "brz", 4., -2.6);
     input(&pilot, 0, 0., 1., false);
     input(&rider, 0, 0., 1., false);
     input(&other, 0, 0., 1., false);
