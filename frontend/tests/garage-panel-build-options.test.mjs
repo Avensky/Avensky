@@ -62,10 +62,12 @@ test("a build needs its base, an explicit click and a confirmed career receipt",
     const click = selector => act(async()=>get(selector).click());
     await click("[data-vehicle-customize]");
     await click('[data-look="kits"]');
+    assert.equal(get("[data-add-build]"),null);
+    await click("[data-kit-layer=variants]");
     const add = id => '[data-add-build="'+id+'"]';
     const select = id => '[data-family-build="'+id+'"]';
     assert.ok(get(select("supra")));
-    assert.ok(get(add(apex)));
+    assert.ok(get(add(apex)).querySelector(".vehicle-choice-art"));
     assert.equal(get(select(a91)),null);
     assert.equal(sent.length,0);
     await act(async()=>{get(add(a91)).click();get(add(a91)).click();});

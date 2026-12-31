@@ -1,7 +1,6 @@
-.garage-collection{display:grid;gap:.38rem;margin:.7rem 0;padding:.65rem 0;border-block:1px solid #dec38b48;font-size:.88rem}
+.garage-collection{display:grid;grid-template-columns:minmax(0,1fr);scroll-margin-top:70px;gap:.38rem;margin:.7rem 0;padding:.65rem 0;border-block:1px solid #dec38b48;font-size:.88rem}
 .garage-collection label,.garage-collection button,.garage-collection .panel-color-title{display:flex;align-items:center;justify-content:space-between;gap:.48rem;flex-wrap:wrap}
-.garage-collection select,.garage-collection button{min-height:2.35rem;padding:.42rem .62rem;border:1px solid #fff3;background:#151921;color:inherit;font:inherit;font-weight:650;text-align:left;cursor:pointer}
-.garage-collection select{max-width:100%;min-width:0;flex:1 1 9rem;color:#fff}
+.garage-collection button{min-height:44px;padding:.42rem .62rem;border:1px solid #fff3;background:#151921;color:inherit;font:inherit;font-weight:650;text-align:left;cursor:pointer}
 .garage-collection .copy-row{display:flex;gap:.38rem;flex-wrap:wrap}
 .garage-collection .copy-row button{flex:1;justify-content:center;white-space:nowrap}
 .garage-collection small{font-size:.8rem;color:#efcea0;margin-left:auto}
