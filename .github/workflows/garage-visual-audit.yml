@@ -134,7 +134,8 @@ jobs:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
         run: |
-          git lfs pull --include="frontend/public/models/world/garage_special.glb,frontend/public/images/heroes/**,frontend/public/draco/**,frontend/public/images/logo*,frontend/public/textures/vehicles/normalized-portraits.webp"
+          # VehicleReview places the starting character in the workshop even in camera audits.
+          git lfs pull --include="frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb,frontend/public/models/world/garage_special.glb,frontend/public/images/heroes/**,frontend/public/draco/**,frontend/public/images/logo*,frontend/public/textures/vehicles/normalized-portraits.webp"
           mkdir qa
           npm install --prefix qa --ignore-scripts playwright-core@1.55.0
           cp frontend/scripts/{garage-visual-audit,garage-audit-metrics,fleet-textures}.mjs qa/
@@ -142,11 +143,16 @@ jobs:
         env: *isolated
         run: |
           python3 - <<'PY'
-          import json,re,os
+          import hashlib,json,re,os
           rows=json.load(open('frontend/scripts/pending-fleet.json'))
           assert len(rows)==len({r['id'] for r in rows})==37
           assert 0<=int(os.environ['BATCH'])<8
           assets=json.load(open('asset-release.json'))['assets']
+          hero="/models/characters/villagers/villager-female/villager-female.portrait.glb"
+          with open("frontend/public"+hero,"rb") as fixture:
+              data=fixture.read()
+          if len(data)!=assets[hero]["size"] or hashlib.sha256(data).hexdigest()!=assets[hero]["sha256"]:
+              raise ValueError("Workshop character does not match the published release")
           retired={'review-trueno-ae86-'+s for s in ('1985','project-d','pandem-v1')}
           assert {row['id'] for row in rows if row['url'] not in assets}==retired
           rows=[row for row in rows if row['id'] not in retired]
