@@ -141,7 +141,7 @@ impl PhysicsWorld {
         vehicle.rotors = Default::default();
         vehicle.windup = Default::default();
         vehicle.tires.depth = 0.;
-        vehicle.tires.sink = [0.; 4];
+        vehicle.tires.sink = Default::default();
         self.refresh_tow_queries();
         self.refresh_vehicle_wheel_snapshots();
         Ok(())

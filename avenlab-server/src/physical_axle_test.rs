@@ -117,3 +117,64 @@ fn physical_axles_keep_neighboring_rear_contacts_over_a_gap() {
         }
     }
 }
+
+#[test]
+fn physical_axles_keep_one_grip_budget_per_output_on_split_surfaces() {
+    use super::axle_forces::{distribute, driveline};
+    use crate::aven_tire::{ContactPatch, Impulse, WheelId, state::TireState};
+    let patch = |z, load, long, lat| ContactPatch {
+        wheel: WheelId::RL,
+        grounded: load > 0.,
+        drive: true,
+        hit_point: [-1., 0., z],
+        apply_point: [-1., 0., z],
+        forward: [0., 0., 1.],
+        side: [1., 0., 0.],
+        v_long: 10.,
+        v_lat: 0.,
+        normal_force: load,
+        mu_long: long,
+        mu_lat: lat,
+        compression_ratio: 0.5,
+        vel_world: [0., 0., 10.],
+        brake_dir: [0., 0., -1.],
+        speed_planar: 10.,
+        roll_factor: 1.,
+        brake: 0.,
+        steer_angle: 0.,
+        yaw_rate: 0.,
+        relative_com: [0., 0., z],
+        tire_state: TireState::Grip,
+    };
+    let mut tires = [
+        patch(1., 4000., 1., 0.5),
+        patch(-1., 0., 1., 1.),
+        patch(-2., 8000., 0.25, 0.5),
+        patch(-3., 2000., 1., 1.),
+    ];
+    let mut drive = Vec::new();
+    driveline(&tires, &mut drive);
+    assert_eq!(drive.len(), 1);
+    let shaft = drive[0];
+    assert_eq!(shaft.normal_force, 14000.);
+    assert!((shaft.mu_long * shaft.normal_force - 8000.).abs() < 0.01);
+    assert!((shaft.mu_lat * shaft.normal_force - 8000.).abs() < 0.01);
+    // 10 ms at a combined 60% lateral and 80% longitudinal demand.
+    for sign in [-1., 1.] {
+        let mut forces = vec![Impulse {
+            impulse: [48., 0., sign * 64.],
+            at_point: Some(shaft.hit_point),
+        }];
+        distribute(&drive, &mut forces, &mut tires);
+        assert_eq!(forces.len(), 3);
+        let mut total = Vector::zeros();
+        for (j, tire) in forces.iter().zip(tires.iter().filter(|t| t.grounded)) {
+            assert_eq!(j.at_point, Some(tire.hit_point));
+            let x = j.impulse[0] / (0.01 * tire.normal_force * tire.mu_lat);
+            let z = j.impulse[2] / (0.01 * tire.normal_force * tire.mu_long);
+            assert!((x.hypot(z) - 1.).abs() < 1e-5);
+            total += Vector::from(j.impulse);
+        }
+        assert!((total - vector![48., 0., sign * 64.]).norm() < 1e-4);
+    }
+}
