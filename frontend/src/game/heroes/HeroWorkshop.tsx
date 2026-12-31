@@ -1,3 +1,4 @@
+import { AMBULANCE_ID } from "../../vehicles/emergency/emergencyLenses";
 import { placeInBay, useProjectedVehicle } from "../preview/garageProjection";
 import { deliveryModels } from "../hub/longbed";
 import { TireControls } from "./TireControls";
@@ -67,7 +68,7 @@ import { buildLabel, fleetFamilyId, fleetFamilyLabel } from "../../vehicles/flee
 import { currentOpenWorld } from "../social/openWorld";
 import {canDriveGarageHero,driveGarageHero} from "../preview/driveGarageHero";
 import { favoriteVehicleId, inSection, primarySection, workshopResults, type WorkshopCategory } from "./workshopGroups";
-import { fittedTacoma, garageCatalog, garageVehicles } from "./garageAccess";
+import { fittedTacoma, garageVehicles, garageTrialCatalog, emsTrialAllowed } from "./garageAccess";
 import { entries as allEntries, workshopBuilds, WORKSHOP_TABS, initialCatalogPosition, hasFleetTrial, vehicleEntry } from "./workshopCatalog";
 import { FleetPortrait } from "./FleetProfile";
 import {HoldMainButton} from "./HoldMainButton";
@@ -169,7 +170,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const registered=useSocialStore(s=>s.registeredProfile);
  const offers=useMemo(()=>buildOffers(registered && connected && characterSlot ? titles : undefined),
    [registered,connected,characterSlot,titles]);
- const personal=useMemo(()=>titles?garageCatalog(allEntries,titles):null,[titles]);
+ const emsTrial=useSocialStore(s=>stationEntry&&!reviewHero&&s.registeredProfile&&emsTrialAllowed(s.view));
+ const personal=useMemo(()=>titles?garageTrialCatalog(allEntries,titles,emsTrial):null,[titles,emsTrial]);
  const entries=personal??allEntries;
  const garageTabs=useMemo(()=>!personal?WORKSHOP_TABS:WORKSHOP_TABS.filter(tab=>tab.id==="all"||
    (tab.id!=="concepts"&&workshopResults(personal,tab.id as WorkshopCategory,initialCatalogPosition(null,"all",personal)).results.length>0)),[personal]);
@@ -570,7 +572,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
    const social=useSocialStore.getState();
    const active=social.view?.profile;
    const titles=stationEntry?garageVehicles(social):undefined;
-   if(useUIStore.getState().overlay || (titles&&(!titles.includes(favoriteVehicleId(selectedEntry))||
+   const fleetTrial=!project&&trial?.id===AMBULANCE_ID&&social.registeredProfile&&emsTrialAllowed(social.view);
+   if(useUIStore.getState().overlay || (titles&&((!titles.includes(favoriteVehicleId(selectedEntry))&&!fleetTrial)||
       (conversion&&!titles.includes(tacomaBase)))))return false;
    if(conversion&&titles){
     const saved=active?.progression?.garage_collection;
@@ -864,7 +867,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
    {page==="heroes"&&role!=="concepts"&&<div className="hero-picker-stage hero-workshop-picker" data-vehicle-picker data-preview-ready={trial&&fleetPhase==="ready"?trial.id:undefined} data-catalog-first={!inspecting&&catalogFirst||undefined} data-inspecting={inspecting||undefined} data-customizing={customizing||undefined} data-hero-filter={role} id="hero-workshop-role-panel" role="tabpanel" aria-labelledby={"hero-workshop-role-tab-"+role}>
     <div className="hero-picker-scene hero-picker-preview">
      {emptyResults?<section className="vehicle-identity" aria-live="polite"><h2>No matching vehicles</h2></section>:selectedEntry&&<section className="vehicle-identity" aria-label="Selected vehicle" aria-live="polite">
-      <div>{selectedEntry.type}<span>{ACCESS_LABELS[selectedEntry.access]}</span>
+      <div>{selectedEntry.type}<span>{trial?.id===AMBULANCE_ID&&emsTrial?"Fleet trial · not owned":ACCESS_LABELS[selectedEntry.access]}</span>
        {hologram&&<span>{illustrated?"Scale study":"Hologram"} · {storage??"Marina"}</span>}
        {trial&&<span>{((previewSpec?.length??trial.dimensions[2])*3.28084).toFixed(1)} ft long</span>}
        {!trial&&isMainVehicle&&<span>✓ Main</span>}
