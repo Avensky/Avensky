@@ -498,7 +498,7 @@ function splitCarbon(source,plane) {
 }
 
 function surfaceCrossings(a,b,self=false) {
-  const tree=new MeshBVH(b.geometry,{indirect:true}),tr=new ExtendedTriangle(),segment=new Line3(),bounds=new Box3();
+  const tree=b.bvh??=new MeshBVH(b.geometry,{indirect:true}),tr=new ExtendedTriangle(),segment=new Line3(),bounds=new Box3();
   const welded=p=>p.toArray().map(n=>Math.round(n*10000)).join(',');
   const aw=self?a.points.map(welded):[],bw=self?b.points.map(welded):[];
   let crossings=0,maxSegmentMm=0;
@@ -652,7 +652,7 @@ function gapSummary(rows,key) {
 // Compare both outer assemblies about the SAME provisional front roof edge;
 // unchanged factory glass/lamp/plastic and badge belong to the moving hatch
 // in this experiment. Existing source intersections are NOT clearance.
-function trialHatchSweep(factoryScene,frame,wing,candidate,flange,disposable) {
+function trialHatchSweep(factoryScene,frame,wing,candidate,flange,disposable,mounts=[]) {
   const top=frame.bounds.max.z,edge=Array.from(frame.indices,i=>frame.points[i]).filter(p=>p.z>=top-.025);
   if(!edge.length)throw new Error('Cannot estimate hatch trial hinge');
   const pivot=frame.bounds.getCenter(new Vector3());
@@ -669,7 +669,7 @@ function trialHatchSweep(factoryScene,frame,wing,candidate,flange,disposable) {
   let stockContactAngles=0,candidateContactAngles=0,newNeighborAngles=0,raisedSegmentAngles=0;
   for(let angle=0;angle<=80;angle+=2){
     const base=[frame,wing].flatMap(p=>summarizeContacts(p,fixed,pivot,-angle)),
-      next=[candidate,flange].flatMap(p=>summarizeContacts(p,fixed,pivot,-angle));
+      next=[candidate,flange,...mounts].flatMap(p=>summarizeContacts(p,fixed,pivot,-angle));
     if(base.length)stockContactAngles++;if(next.length)candidateContactAngles++;
     if(next.some(n=>!base.some(b=>b.fixed===n.fixed)))newNeighborAngles++;
     if(next.some(n=>n.maxSegmentMm>Math.max(0,...base.filter(b=>b.fixed===n.fixed).map(b=>b.maxSegmentMm))+1))raisedSegmentAngles++;
@@ -746,4 +746,194 @@ export function fitSupra98VarisHatchLampFlange(factoryScene,donorScene) {
     for(const geo of disposable)geo.dispose();
     if(!returned){fitted.geometry.dispose();flange?.dispose();}
   }
+}
+
+// Small game mesh mounting tabs, not a real-world mechanical design. Make
+// two closed, finite-thickness solids on actual boundary edges to bridge the
+// factory flange to the donor shell. Neither original mesh is changed.
+const TAB_WIDTH_MM=8,TAB_THICKNESS_MM=1;
+function solidMount(a,b,c,d) {
+  const n=b.clone().sub(a).cross(c.clone().sub(a));
+  if(n.lengthSq()<1e-12)throw new Error('Degenerate hatch mount');
+  n.normalize().multiplyScalar(TAB_THICKNESS_MM/(2*PHYSICAL_MM));
+  const points=[a,b,c,d].map(p=>p.clone().add(n)).concat([a,b,c,d].map(p=>p.clone().sub(n)));
+  const idx=[0,1,2,1,3,2,4,6,5,5,6,7];
+  for(const [x,y] of [[0,1],[1,3],[3,2],[2,0]])idx.push(x,x+4,y,y,x+4,y+4);
+  const geometry=new BufferGeometry().setAttribute('position',new Float32BufferAttribute(points.flatMap(p=>p.toArray()),3))
+    .setAttribute('uv',new Float32BufferAttribute([0,0,1,0,0,1,1,1,0,0,1,0,0,1,1,1],2)).setIndex(idx);
+  geometry.computeVertexNormals();geometry.computeBoundingBox();geometry.computeBoundingSphere();
+  return geometry;
+}
+const boxGapMm=(a,b)=>PHYSICAL_MM*Math.hypot(Math.max(0,a.min.x-b.max.x,b.min.x-a.max.x),
+  Math.max(0,a.min.y-b.max.y,b.min.y-a.max.y),Math.max(0,a.min.z-b.max.z,b.min.z-a.max.z));
+function meshDistanceMm(a,b) {
+  a.bvh??=new MeshBVH(a.geometry,{indirect:true});
+  return (a.bvh.closestPointToGeometry(b.geometry,new Matrix4())?.distance??Infinity)*PHYSICAL_MM;
+}
+function mountHatchFlange(shell,flange,fixed) {
+  shell.bvh??=new MeshBVH(shell.geometry,{indirect:true});
+  const {points,edges}=weldedEdges(flange),pool=[];
+  try {
+    for(const e of edges.filter(e=>e.faces.length===1)) {
+      const a0=points[e.a],b0=points[e.b],length=a0.distanceTo(b0)*PHYSICAL_MM;
+      if(length<TAB_WIDTH_MM)continue;
+      for(const t of [.2,.35,.5,.65,.8]) {
+        const half=TAB_WIDTH_MM/(2*length);if(t-half<0||t+half>1)continue;
+        const a=a0.clone().lerp(b0,t-half),b=a0.clone().lerp(b0,t+half),
+          c=shell.bvh.closestPointToPoint(a)?.point,d=shell.bvh.closestPointToPoint(b)?.point;
+        if(!c||!d)continue;
+        const span=[a.distanceTo(c),b.distanceTo(d)].map(v=>v*PHYSICAL_MM),targetWidth=c.distanceTo(d)*PHYSICAL_MM;
+        if(Math.min(...span)<2||Math.max(...span)>28||targetWidth<4||targetWidth>12)continue;
+        let geometry,interior,keep=false;
+        try {
+          geometry=solidMount(a,b,c,d);
+          const tab=meshData(geometry,'flange mount');
+          // The tab intentionally meets both anchor surfaces at its ends.
+          // The interior must not cut across either skin, and the full solid
+          // must avoid every remaining factory mesh, including the lens.
+          interior=solidMount(a.clone().lerp(c,.1),b.clone().lerp(d,.1),a.clone().lerp(c,.9),b.clone().lerp(d,.9));
+          const inner=meshData(interior,'mount inner span');
+          if(surfaceCrossings(inner,shell).crossings||surfaceCrossings(inner,flange).crossings)continue;
+          if(weldedEdges(tab).edges.some(e=>e.faces.length!==2)||faceGroups(tab)!==1)continue;
+          let clearance=80;
+          for(const neighbor of fixed){
+            if(boxGapMm(tab.bounds,neighbor.bounds)>=clearance)continue;
+            clearance=Math.min(clearance,meshDistanceMm(neighbor,tab));
+            if(clearance<1)break;
+          }
+          if(clearance<1)continue;
+          const shellContact=meshDistanceMm(shell,tab),flangeContact=meshDistanceMm(flange,tab);
+          if(shellContact>.1||flangeContact>.1)continue;
+          pool.push({tab,center:a.clone().lerp(b,.5),span:Math.max(...span),clearance,shellContact,flangeContact});keep=true;
+        }finally{interior?.dispose();if(!keep)geometry?.dispose();}
+      }
+    }
+    const center=flange.bounds.getCenter(new Vector3()).x,rank=(a,b)=>b.clearance-a.clearance||a.span-b.span,
+      left=pool.filter(p=>p.center.x<center).sort(rank)[0],right=pool.filter(p=>p.center.x>center).sort(rank)[0];
+    if(!left||!right||left.center.distanceTo(right.center)*PHYSICAL_MM<200||meshDistanceMm(left.tab,right.tab)<1)
+      throw new Error('Cannot locate independent clear lamp flange mounts');
+    const chosen=[left,right];
+    for(const p of pool)if(!chosen.includes(p))p.tab.geometry.dispose();
+    // Ownership transferred only after all geometry and attachment gates.
+    pool.length=0;
+    return {parts:chosen.map(p=>p.tab),audit:{widthMm:TAB_WIDTH_MM,thicknessMm:TAB_THICKNESS_MM,
+      spacingMm:left.center.distanceTo(right.center)*PHYSICAL_MM,spansMm:chosen.map(p=>p.span),
+      remainingSurfaceClearanceMm:chosen.map(p=>p.clearance),shellContactMm:chosen.map(p=>p.shellContact),
+      flangeContactMm:chosen.map(p=>p.flangeContact)}};
+  }finally{for(const p of pool)p.tab.geometry.dispose();}
+}
+
+/** Explicit debadged Varis hatch candidate, consistent with clean fleet livery.
+ * Omitting the identified rear badge resolves its contact ONLY for this
+ * alternate hatch; stock and all original graphics/materials remain intact.
+ * Runtime must atomically swap the original outer frame/wing and that exact
+ * badge (and restore them on stock), not hide every source logo globally.
+ * No garage integration, export admission, or authored hatch motion here. */
+export function fitSupra98VarisDebadgedHatch(factoryScene,donorScene) {
+  const factory=extract(factoryScene,FACTORY_HATCH),badge=extract(factoryScene,HATCH_BADGE),
+    donor=extract(donorScene,VARIS_HATCH),plastic=extract(factoryScene,HATCH_PLASTIC);
+  if(badge.mesh.material?.name!=='Toyota_Supra_Badge')throw new Error('Rear badge material changed');
+  const groups=weldedComponents(factory),frameGroup=groups.find(g=>g.vertices.length===818&&g.indices.length===1034*3),
+    wingGroup=groups.find(g=>g.vertices.includes(0));
+  if(!frameGroup||!wingGroup||frameGroup===wingGroup)throw new Error('Unknown factory hatch split');
+  const fitted=fitSupra98VarisHatchLampFlange(factoryScene,donorScene),disposable=[];let mounted,retainedFactoryPaint,returned=false;
+  try {
+    const asData=(part,indices=part.indices)=>{
+      const g=part.mesh.geometry.clone().applyMatrix4(part.matrix);g.setIndex(Array.from(indices));
+      disposable.push(g);return meshData(g,part.mesh.name);
+    };
+    const shell=meshData(fitted.geometry,'Varis hatch'),flange=meshData(fitted.flange,'retained lamp flange'),fixed=[],
+      inverse=factoryScene.matrixWorld.clone().invert();
+    factoryScene.traverse(m=>{
+      if(!m.isMesh||m===factory.mesh||m===badge.mesh)return;
+      const g=m.geometry.clone().applyMatrix4(inverse.clone().multiply(m.matrixWorld));
+      disposable.push(g);fixed.push(meshData(g,m.name));
+    });
+    const remaining=groups.filter(g=>g!==frameGroup&&g!==wingGroup).flatMap(g=>g.indices);
+    if(!remaining.length)throw new Error('Missing retained factory hatch trim');
+    retainedFactoryPaint=compactFactoryFaces(factory,remaining);
+    fixed.push(meshData(retainedFactoryPaint,'retained factory hatch trim'));
+    mounted=mountHatchFlange(shell,flange,fixed);
+    const motion=trialHatchSweep(factoryScene,asData(factory,frameGroup.indices),asData(factory,wingGroup.indices),shell,flange,
+      disposable,mounted.parts);
+    if(motion.newNeighborAngles||motion.raisedSegmentAngles)throw new Error('Lamp mounts add trial sweep crossings');
+    returned=true;
+    return {status:'candidate-debadged-hatch-mounted',geometry:fitted.geometry,flange:fitted.flange,
+      mounts:mounted.parts.map(p=>p.geometry),retainedFactoryPaint,omittedFactoryBadge:HATCH_BADGE[0],
+      // Export recipe only: the caller must bind the two paint sources to
+      // one selected vehicle finish, and leave the actual stock lamp, lens
+      // and interior plastic untouched. Restore the original full source
+      // mesh and rear badge on stock. Do not install any partial assembly.
+      assembly:{replaceFactoryMesh:FACTORY_HATCH[0],omitFactoryBadge:HATCH_BADGE[0],
+        preserveFactoryMeshes:[HATCH_PLASTIC[0],HATCH_GLASS[0],HATCH_LAMP[0],'boot_ok001_3','boot_ok001_4'],
+        materials:{shell:{source:'donor',mesh:VARIS_HATCH[0],name:donor.mesh.material.name,role:'selected-body-paint'},
+          flangeAndRetained:{source:'factory',mesh:FACTORY_HATCH[0],name:factory.mesh.material.name,role:'selected-body-paint'},
+          mounts:{source:'factory',mesh:HATCH_PLASTIC[0],name:plastic.mesh.material.name,role:'interior-plastic'}}},
+      audit:{lamp:fitted.audit,mounts:mounted.audit,trialMotion:motion,retainedFactoryTriangles:remaining.length/3,
+        removedFactoryOuterTriangles:(frameGroup.indices.length+wingGroup.indices.length)/3,
+        stockRestorationRequired:true,holds:['runtime-hatch-hinge-and-motion','textured-material-appearance','private-export-and-reversible-garage-integration']}};
+  }finally{
+    for(const g of disposable)g.dispose();
+    if(!returned){fitted.geometry.dispose();fitted.flange.dispose();retainedFactoryPaint?.dispose();for(const p of mounted?.parts??[])p.geometry.dispose();}
+  }
+}
+
+/** Build a private five-piece GLB document from the verified fitted assembly.
+ * Source documents are caller supplied and never mutated. Only the three
+ * referenced source MATERIALS (and their dependencies), not the stock cars,
+ * are copied. The export is a candidate; paint-role extras are a contract
+ * for future reversible runtime mounting, not an active vehicle registry. */
+export async function buildSupra98VarisHatchDocument(factoryDocument,donorDocument,fitted) {
+  if(fitted?.status!=='candidate-debadged-hatch-mounted'||fitted.mounts?.length!==2||
+      !fitted.assembly?.materials||!fitted.retainedFactoryPaint||!factoryDocument?.getRoot||!donorDocument?.getRoot)
+    throw new Error('Verified complete hatch assembly required');
+  const {Document}=await import('@gltf-transform/core');
+  const {copyToDocument}=await import('@gltf-transform/functions');
+  const doc=new Document(),buffer=doc.createBuffer('private-hatch-buffer'),scene=doc.createScene('A80 hatch candidate');
+  const copied=new Map();
+  function transfer(source,name){
+    const matches=source.getRoot().listMaterials().filter(m=>m.getName()===name);
+    if(matches.length!==1)throw new Error('Missing or ambiguous hatch material');
+    const material=matches[0];if(copied.has(material))return copied.get(material);
+    // This input's only material extension is specular. Do not transfer
+    // source mesh-compression extensions into an uncompressed part asset.
+    for(const property of material.listExtensions()){
+      const extension=source.getRoot().listExtensionsUsed().find(x=>x.extensionName===property.extensionName);
+      if(!extension||extension.extensionName!=='KHR_materials_specular')throw new Error('Unreviewed hatch material extension');
+      doc.createExtension(extension.constructor).setRequired(extension.isRequired());
+    }
+    const result=copyToDocument(doc,source,[material]).get(material);
+    if(!result)throw new Error('Material copy failed');copied.set(material,result);return result;
+  }
+  const bindings=fitted.assembly.materials,paint=transfer(donorDocument,bindings.shell.name),stock=transfer(factoryDocument,bindings.flangeAndRetained.name),
+    plastic=transfer(factoryDocument,bindings.mounts.name);
+  const accessors=[['position','POSITION','VEC3'],['normal','NORMAL','VEC3'],['uv','TEXCOORD_0','VEC2'],
+    ['uv1','TEXCOORD_1','VEC2'],['tangent','TANGENT','VEC4']];
+  function add(name,geometry,material,role){
+    const primitive=doc.createPrimitive().setMaterial(material),positions=geometry.attributes.position;
+    if(!geometry.index||!positions||!geometry.attributes.normal||!geometry.attributes.uv)
+      throw new Error('Hatch export has incomplete geometry');
+    for(const [attribute,semantic,type] of accessors){
+      const a=geometry.attributes[attribute];if(!a)continue;
+      if(a.count!==positions.count)throw new Error('Hatch export mismatched attribute count');
+      const data=new Float32Array(a.count*a.itemSize),getters=['getX','getY','getZ','getW'];
+      for(let i=0;i<a.count;i++)for(let j=0;j<a.itemSize;j++)data[i*a.itemSize+j]=a[getters[j]](i);
+      if(!data.every(Number.isFinite))throw new Error('Non-finite hatch export attribute');
+      primitive.setAttribute(semantic,doc.createAccessor(name+' '+semantic).setType(type).setArray(data).setBuffer(buffer));
+    }
+    const indices=Array.from(geometry.index.array);
+    if(indices.some(i=>i<0||i>=positions.count))throw new Error('Hatch export invalid index');
+    const array=positions.count<=65535?new Uint16Array(indices):new Uint32Array(indices);
+    primitive.setIndices(doc.createAccessor(name+' indices').setType('SCALAR').setArray(array).setBuffer(buffer));
+    const mesh=doc.createMesh(name).addPrimitive(primitive),node=doc.createNode(name).setMesh(mesh).setExtras({partRole:role,privateCandidate:true});
+    scene.addChild(node);
+  }
+  add('varis-hatch-shell',fitted.geometry,paint,'selected-body-paint');
+  add('factory-lamp-flange',fitted.flange,stock,'selected-body-paint');
+  add('factory-retained-trim',fitted.retainedFactoryPaint,stock,'selected-body-paint');
+  add('lamp-mount-left',fitted.mounts[0],plastic,'interior-plastic');
+  add('lamp-mount-right',fitted.mounts[1],plastic,'interior-plastic');
+  doc.getRoot().setExtras({candidate:'A80-varis-debadged-hatch',assembly:fitted.assembly,
+    activation:'held-until-runtime-and-private-publication-verified'});
+  return doc;
 }

@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {NodeIO} from '@gltf-transform/core';
+import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
+import draco from 'draco3dgltf';
+import {MeshoptDecoder} from 'meshoptimizer';
 import test from 'node:test';
 import {Group,Vector3} from 'three';
 import {loadVehicleGeometry} from '../scripts/load-vehicle-geometry.mjs';
-import {auditSupra98VarisHoodClearance,fitSupra98VarisHatch,fitSupra98VarisHatchLampFlange,fitSupra98VarisHood,fitSupra98VarisShallowHood} from '../scripts/supra98-varis-fit.mjs';
+import {auditSupra98VarisHoodClearance,fitSupra98VarisHatch,fitSupra98VarisHatchLampFlange,fitSupra98VarisDebadgedHatch,buildSupra98VarisHatchDocument,fitSupra98VarisHood,fitSupra98VarisShallowHood} from '../scripts/supra98-varis-fit.mjs';
 
 test('Varis fit cannot admit missing or unrecognized donor geometry',()=>{
   assert.throws(()=>fitSupra98VarisHood(new Group(),new Group()),/mesh missing/);
@@ -183,4 +188,91 @@ test('actual retained factory lamp flange is connected and restores the dense bo
     }
     console.log('Private hatch assembly audit',JSON.stringify(audit));
   }finally{result.geometry.dispose();result.flange.dispose();}
+});
+
+test('private hatch GLB cannot export an incomplete or unverified assembly',async()=>{
+  await assert.rejects(buildSupra98VarisHatchDocument(null,null,{}),/complete hatch assembly required/);
+});
+
+test('debadged hatch cannot admit unverified factory geometry',()=>{
+  assert.throws(()=>fitSupra98VarisDebadgedHatch(new Group(),new Group()),/mesh missing/);
+});
+
+test('actual debadged hatch mounts the retained lamp flange with two independent closed solids and preserves stock badge',{
+  skip:!SUPRA_BASE_GLB||!SUPRA_VARIS_GLB?'requires both approved private objects':false
+},async()=>{
+  const [factory,donor]=await Promise.all([SUPRA_BASE_GLB,SUPRA_VARIS_GLB].map(async p=>
+    (await loadVehicleGeometry(await readFile(p))).scene));
+  const badge=factory.getObjectByName('bonnet_ok001_2'),before=badge.geometry.attributes.position.array.slice(),
+    badgeIndex=badge.geometry.index.array.slice();
+  const result=fitSupra98VarisDebadgedHatch(factory,donor);
+  try{
+    assert.equal(result.status,'candidate-debadged-hatch-mounted');
+    assert.equal(result.omittedFactoryBadge,badge.name);
+    assert.ok(result.audit.stockRestorationRequired);
+    assert.equal(badge.visible,true);
+    assert.deepEqual(badge.geometry.attributes.position.array,before);
+    assert.deepEqual(badge.geometry.index.array,badgeIndex);
+    assert.equal(result.mounts.length,2);
+    assert.equal(result.assembly.replaceFactoryMesh,'boot_ok001_2');
+    assert.deepEqual(result.assembly.preserveFactoryMeshes,['boot_ok001','stiv_r34_tailgateglass','boot_ok001_1','boot_ok001_3','boot_ok001_4']);
+    assert.equal(result.retainedFactoryPaint.index.count,203*3);
+    assert.equal(result.audit.retainedFactoryTriangles+result.audit.removedFactoryOuterTriangles,factory.getObjectByName('boot_ok001_2').geometry.index.count/3);
+    assert.ok(result.retainedFactoryPaint.attributes.uv1&&result.retainedFactoryPaint.attributes.tangent);
+    assert.equal(result.assembly.materials.shell.role,'selected-body-paint');
+    assert.equal(result.assembly.materials.flangeAndRetained.role,'selected-body-paint');
+    for(const g of result.mounts){
+      assert.equal(g.attributes.position.count,8);
+      assert.equal(g.index.count,36);
+      assert.ok(g.attributes.normal&&g.attributes.uv);
+      const edges=new Map();
+      for(let i=0;i<g.index.count;i+=3)for(let e=0;e<3;e++){
+        const a=g.index.getX(i+e),b=g.index.getX(i+(e+1)%3),k=a<b?`${a}/${b}`:`${b}/${a}`;
+        edges.set(k,(edges.get(k)??0)+1);
+      }
+      assert.ok([...edges.values()].every(n=>n===2),'closed tab manifold');
+    }
+    assert.ok(result.audit.mounts.spacingMm>200);
+    assert.ok(result.audit.mounts.spansMm.every(x=>x>=2&&x<=28));
+    assert.ok(result.audit.mounts.remainingSurfaceClearanceMm.every(x=>x>=1));
+    assert.ok(result.audit.mounts.shellContactMm.every(x=>x<=.1));
+    assert.ok(result.audit.mounts.flangeContactMm.every(x=>x<=.1));
+    assert.equal(result.audit.trialMotion.newNeighborAngles,0);
+    assert.equal(result.audit.trialMotion.raisedSegmentAngles,0);
+    assert.ok(result.audit.holds.includes('runtime-hatch-hinge-and-motion'));
+    // Material-preserving private export round-trip. No runner attachment,
+    // source upload, registered staging object or public material is created.
+    await MeshoptDecoder.ready;
+    const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'draco3d.decoder':await draco.createDecoderModule(),'meshopt.decoder':MeshoptDecoder});
+    const [factoryDoc,donorDoc]=await Promise.all([SUPRA_BASE_GLB,SUPRA_VARIS_GLB].map(async p=>io.readBinary(await readFile(p))));
+    const originalMaterialCounts=[factoryDoc.getRoot().listMaterials().length,donorDoc.getRoot().listMaterials().length];
+    const document=await buildSupra98VarisHatchDocument(factoryDoc,donorDoc,result),bytes=await io.writeBinary(document),
+      loaded=await io.readBinary(bytes),root=loaded.getRoot(),nodes=root.listScenes()[0].listChildren();
+    assert.equal(root.listMeshes().length,5);assert.equal(nodes.length,5);
+    const repeat=await io.writeBinary(await buildSupra98VarisHatchDocument(factoryDoc,donorDoc,result));
+    assert.deepEqual(repeat,bytes,'deterministic private GLB bytes');
+    assert.deepEqual([factoryDoc.getRoot().listMaterials().length,donorDoc.getRoot().listMaterials().length],originalMaterialCounts);
+    assert.equal(root.listMaterials().length,3);
+    assert.equal(root.getExtras().activation,'held-until-runtime-and-private-publication-verified');
+    const expected=[result.geometry,result.flange,result.retainedFactoryPaint,...result.mounts];
+    for(let i=0;i<nodes.length;i++){
+      const prim=nodes[i].getMesh().listPrimitives()[0],geo=expected[i];
+      assert.deepEqual(Array.from(prim.getIndices().getArray()),Array.from(geo.index.array));
+      const pos=prim.getAttribute('POSITION').getArray(),a=geo.attributes.position;
+      assert.equal(pos.length,a.count*3);
+      for(let j=0;j<a.count;j++)assert.deepEqual(Array.from(pos.slice(j*3,j*3+3)),[a.getX(j),a.getY(j),a.getZ(j)]);
+      for(const [key,semantic] of [['normal','NORMAL'],['uv','TEXCOORD_0'],['uv1','TEXCOORD_1'],['tangent','TANGENT']]){
+        const attr=geo.attributes[key];if(!attr)continue;
+        const values=prim.getAttribute(semantic).getArray(),getters=['getX','getY','getZ','getW'];
+        for(let j=0;j<attr.count;j++)for(let k=0;k<attr.itemSize;k++)assert.ok(Math.abs(values[j*attr.itemSize+k]-attr[getters[k]](j))<1e-6);
+      }
+      assert.equal(nodes[i].getExtras().partRole,i<3?'selected-body-paint':'interior-plastic');
+    }
+    assert.ok(nodes[1].getMesh().listPrimitives()[0].getAttribute('TEXCOORD_1'));
+    assert.ok(nodes[2].getMesh().listPrimitives()[0].getAttribute('TANGENT'));
+    assert.equal(nodes[0].getMesh().listPrimitives()[0].getMaterial().getName(),result.assembly.materials.shell.name);
+    assert.ok(nodes[0].getMesh().listPrimitives()[0].getMaterial().getExtension('KHR_materials_specular'));
+    console.log('Private export round trip',JSON.stringify({bytes:bytes.byteLength,sha256:createHash('sha256').update(bytes).digest('hex'),parts:nodes.length}));
+    console.log('Private mount geometry audit',JSON.stringify({mounts:result.audit.mounts,trialMotion:result.audit.trialMotion}));
+  }finally{result.geometry.dispose();result.flange.dispose();result.retainedFactoryPaint.dispose();result.mounts.forEach(g=>g.dispose());}
 });
