@@ -1,3 +1,4 @@
+import { coronadoCenter, coronadoLanes } from "./centerTurnLane.ts";
 import { coronadoExit } from "./exitApproach.ts";
 import trace from "./palmGridTrace.json" with {type:"json"};
 import { gridCrossings, southAxis } from "./palmGridLinks.ts";
@@ -10,6 +11,8 @@ type Segment={
   id:string; street:string; from:string; to:string; points:number[][];
   kind:Kind; installed:boolean; group:string; lanes:Counts|null;
   approach?:typeof coronadoExit;
+  stopLines?:Record<"westbound"|"eastbound"|"northbound"|"southbound",number>;
+  bikes?:boolean;
   source:"photo"|"mapped"|"estimate"|"inherited"|"verified"|"selected";
 };
 const pair=(n:number,center=false):Counts=>({forward:n,backward:n,center});
@@ -61,9 +64,11 @@ function survey() {
   const boundary=trace.coronadoWest.at(-1)!;
   const terminal=trace.exitCoronadoSB.at(-1)!;
   const end=[terminal[0]-10, terminal[1]];
+  const band=coronadoCenter();
   const nodes=[
     {name:"Outer Rd",p:trace.exitCoronadoNB.at(-1)!},
     {name:"I-5 South",p:terminal},
+    ...band.sites.map(({name,x,z})=>({name,p:[x,z]})),
     ...crossings.filter(c=>c.south).map(c=>({name:c.name,p:c.south})),
     {name:"City line",p:boundary},
   ].sort((a,b)=>b.p[0]-a.p[0]);
@@ -71,11 +76,20 @@ function survey() {
     const a=nodes[i-1], b=nodes[i], isIB=a.p[0]<=boundary[0];
     const points=slice(southAxis,a.p,b.p);
     if(a.p===terminal) {
-      add("terminal","Coronado Ave","I-5 South","West approach",[terminal,end],"arterial",true,pair(2),"terminal","estimate");
+      // Only through lanes cross the box. Keep the counts at its four
+      // stop lines separate, including the inbound-only freeway ramp.
+      add("terminal","Coronado Ave","I-5 South","West approach",[terminal,end],"arterial",true,pair(2),"terminal","photo");
+      list.at(-1)!.stopLines={
+        westbound:coronadoLanes.forward+1,eastbound:coronadoLanes.backward+1,
+        northbound:2,southbound:coronadoExit.turns.length,
+      };
       points.splice(0,points.findIndex(p=>p[0]<end[0]),end);
     }
+    const shared=b.p[0]>=trace.saturn.at(-1)![0] && a.p[0]<=terminal[0];
     add("south-"+key(a.name),isIB?"Imperial Beach Blvd":"Coronado Ave",a.p===terminal?"West approach":a.name,b.name,
-      points,"arterial",i>1,pair(isIB?1:2),i===1?"interchange":isIB?"ib-west":"coronado","estimate");
+      points,"arterial",i>1,shared?{...coronadoLanes}:pair(isIB?1:2),
+      shared?"coronado-access":i===1?"interchange":isIB?"ib-west":"coronado",shared?"photo":"estimate");
+    if(shared)list.at(-1)!.bikes=true;
   }
   add("outer","Hollister / Outer Rd","Palm","Coronado",trace.hollisterOuter,"connector",false,pair(1),"outer","estimate");
   for(const [r,street] of [["Palm","Palm"],["Coronado","Coronado"]] as const) {

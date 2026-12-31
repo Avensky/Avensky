@@ -52,11 +52,11 @@ test("Saturn keeps its asymmetric widening and removes orphan bike stripes on sh
   assert.ok(donax.rows.every(r=>!streetEdgeProfile(donax,true,1)(r).separate));
 });
 
-test("68 curved corners meet both walks and 27 Palm connectors meet the original graded landings",()=>{
+test("76 curved corners meet both walks and 27 Palm connectors meet the original graded landings",()=>{
   const {runs,corners}=palmStreetWalks(plan.links);
   const ends=runs.flatMap(run=>[run[0],run.at(-1)]);
   const connected=arc=>ends.filter(end=>end.every((v,k)=>v===arc[k])).length;
-  assert.equal(corners.length,68);
+  assert.equal(corners.length,76);
   for(const {arc} of corners) {
     assert.equal(connected(arc[0]),1);
     assert.equal(connected(arc.at(-1)),1);

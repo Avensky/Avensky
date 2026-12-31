@@ -24,10 +24,15 @@ const MAX_PAGED_TILES: usize = 200_000;
 const MAX_FACES: usize = 800;
 const MAX_VERTICES: usize = 2_400;
 const MIN_RESERVE: usize = 4;
-// Give the west approach and the southbound ramp separate limits, used
-// both for deck admission and the original ground pages beneath them.
-const CORONADO_APPROACH: [f32; 4] = [6550., 7371., 15408., 15493.];
-const EXIT4_SB: [f32; 4] = [7085., 7585., 14884., 15518.31];
+// Match ground page preparation and deck admission. The short southern
+// arms include their shoulders and overlap the avenue at each curb lip.
+// Preserve the gaps between them for the unmodified neighborhood.
+const CORONADO_BOUNDS: [[f32; 4]; 4] = [
+    [6550., 7371., 15408., 15493.], // Coronado Avenue
+    [7085., 7585., 14884., 15518.31], // Exit 4 southbound
+    [6964., 6992., 15482., 15525.], // Green Bay Street
+    [7240., 7267., 15482., 15522.], // Nestor Way
+];
 type Result<T> = std::result::Result<T, &'static str>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -288,7 +293,7 @@ impl Catalog {
             let interchange = (6490.0..=7240.0).contains(&x) && (14080.0..=15110.0).contains(&z);
             let avenue = (4130.0..=6550.0).contains(&x) && (14500.0..=14785.0).contains(&z);
             let streets = (4460.0..=6700.0).contains(&x) && (14180.0..=15550.0).contains(&z);
-            let coronado = [CORONADO_APPROACH, EXIT4_SB].into_iter().any(|bounds| {
+            let coronado = CORONADO_BOUNDS.into_iter().any(|bounds| {
                 let [w, e, n, s] = bounds.map(f64::from);
                 (w-20.0..=e+20.0).contains(&x) && (n-20.0..=s+20.0).contains(&z)
             });
@@ -383,7 +388,7 @@ impl Catalog {
                 && !inside(4150., 6530., 14520., 14765.)
                 && !inside(2600., 4270., 13300., 14700.) // Rainbow, beach and bay paths
                 && !inside(4480., 6680., 14200., 15530.)
-                && ![CORONADO_APPROACH, EXIT4_SB].into_iter().any(|[w,e,n,s]| inside(w,e,n,s))
+                && !CORONADO_BOUNDS.into_iter().any(|[w,e,n,s]| inside(w,e,n,s))
                 && !inside(6880., 7100., 13200., 14110.)
             {
                 return Err("deck bounds");
@@ -870,6 +875,34 @@ mod tests {
     }
     fn open(b:&[u8])->Result<Catalog> {
         Catalog::decode(b,Sha256::digest(b).into(),InteractionGroups::all(),2,1)
+    }
+    #[test]
+    fn regional_palm_coronado_south_arms_keep_separate_deck_limits() {
+        let mut b = b"AVMIX001".to_vec();
+        for a in [0f64, 0.] { b.extend(a.to_le_bytes()); }
+        for n in [3u32, 0] { b.extend(n.to_le_bytes()); }
+        for east in [6970i32, 7040, 7250] {
+            b.extend(east.to_le_bytes());
+            b.extend((-15520i32).to_le_bytes());
+            b.extend(1u32.to_le_bytes());
+            put_mesh(&mut b, east as f32, 11., 15520.);
+        }
+        let groups = InteractionGroups::all();
+        let mut catalog = Catalog::decode_paged(&b, Sha256::digest(&b).into(), groups, 2, 1).unwrap();
+        catalog.grade_crossing(|_, y, _, _| y - 2., |_, _, _| false).unwrap();
+        for (east, y) in [(6970, 9.), (7040, 11.), (7250, 9.)] {
+            let ground = &catalog.tiles[&(east, -15520)].colliders[0];
+            assert!(ground.vertices().iter().all(|p| p.y == y));
+        }
+        let end = |x, z| [[x, 10., z], [x + 2., 10., z], [x, 10., z - 3.]];
+        let green_bay = end(6978.49, 15524.38);
+        let nestor = end(7253.31, 15521.73);
+        catalog.add_deck(&[green_bay, nestor], groups, 1).unwrap();
+        // Reject both an intervening street and a face with individually
+        // valid vertices that would bridge the two separate openings.
+        for face in [end(7040., 15521.), [green_bay[0], green_bay[1], nestor[0]]] {
+            assert_eq!(catalog.add_deck(&[face], groups, 1), Err("deck bounds"));
+        }
     }
     #[test]
     fn palm_deck_clips_welds_and_pages_without_replacing_lower_roads() {

@@ -41,6 +41,12 @@ test("Both Exit 4 detail levels use the native lane and bank triangles exactly o
     for(const l of lamps) {
       assert.equal(exit4KeyAt(l.x,l.z),null);
       if(l.mastGround!==undefined) {
+        // The entire concrete base, including its inside corner, clears
+        // the northbound curb return and edge parking on Hollister.
+        for(const dx of [-.29,.29])for(const dz of [-.29,.29]){
+          assert.equal(exit4KeyAt(l.x+dx,l.z+dz),null);
+          assert.ok(Number.isFinite(elevation(plan.soil,l.x+dx,l.z+dz)));
+        }
         const fill=elevation(plan.soil,l.x,l.z);
         assert.ok(fill>=l.mastGround && fill<l.mastGround+.42);
       }

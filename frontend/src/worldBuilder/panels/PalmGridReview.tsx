@@ -53,9 +53,14 @@ function Counts({road,save,reset}:{road:Segment; save:(v:Edits[string])=>void; r
   const options=[0,1,2,3,4].map(n=><option key={n} value={n}>{n}</option>);
   return <div className="ww-palm-counts">
     <p role="status">{road.installed?"Fitted street":"Planned street"} · {road.lanes?confidence[road.source]:"Needs a lane count"}</p>
+    {road.bikes && <p>Bike lanes run along both curbs. {center && shared && "The shared center lane becomes a left-turn pocket at each approach."}</p>}
+    {road.stopLines && <p>At the fitted stop lines, Coronado has {road.stopLines.westbound} westbound
+      and {road.stopLines.eastbound} eastbound lanes, each including a left turn.
+      Hollister has {road.stopLines.northbound} northbound lanes and the I-5 exit has {road.stopLines.southbound} southbound lanes.
+      The counts below cover through lanes across the junction.</p>}
     {road.approach && <p>Exit 4 widens from one lane to two, then three. At the stop line, from the driver's left,
       turn left across I-5, continue straight to Hollister St or turn right toward Imperial Beach.
-      The westbound turn is connected. Taper lengths and grade are estimated.</p>}
+      The westbound route continues to Saturn. The other arms end near the signal. Taper lengths and grade are estimated.</p>}
     <label>{road.approach?"Entry lanes from I-5 South":"Through to "+road.to}
       <select value={forward} disabled={locked} onChange={e=>setForward(e.target.value)}>
         <option disabled value="">Set</option>{options}

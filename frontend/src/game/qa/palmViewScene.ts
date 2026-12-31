@@ -28,9 +28,10 @@ export function staticView(
 ) {
   const { focus, eye } = palmVistas[mode];
   const [sector] = sectorsNear(view.manifest, ...focus);
-  if (mode === "hollistersaturn") {
+  if (mode === "hollistersaturn" || mode === "coronadoterminal") {
     // The center of this view can load before either end of the avenue.
-    const ends = [focus, [6569.59,15471.48], palmVistas.exit4.focus];
+    const ends = mode === "hollistersaturn" ? [focus, [6569.59,15471.48], palmVistas.exit4.focus]
+      : [focus,[7315,15475],[7364,15475]];
     const keys = ends.map(([x,z]) => palmStreetKeyAt(x,z) ?? exit4KeyAt(x,z));
     return () => (!sector || loaded.has(sector)) && ends.every(([x,z],i) => {
       const key = keys[i];

@@ -57,7 +57,7 @@ test("Every Palm junction is named and only the 14 minor inbound arms have stop 
 
 test("11th and Donax use all four near-right posts outside pavement",t=>{
   const {sites}=sector(t,palmStreets);
-  const posts=sites.filter(o=>o.kind==="post");
+  const posts=sites.filter(o=>o.kind==="post" && Math.abs(o.position[0]-4894)<20);
   assert.equal(posts.length,4);
   assert.equal(new Set(posts.map(o=>o.yaw)).size,4);
   for(const {position:[x,,z],yaw} of posts) {

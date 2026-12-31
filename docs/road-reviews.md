@@ -106,9 +106,28 @@ In the grid, select **I-5 exits → I-5 SB → Coronado**. The entry count is on
 The owner's overhead reference shows two intervening lanes and two groups of
 three arrows at the terminal. From the driver's left, the movements are left across I-5,
 straight to Hollister and right onto westbound Coronado Avenue. Only the right turn
-connects to a receiving road here. The other signal heads show static red aspects.
-The separate return loop, the overpass, Hollister / Outer Road and northbound ramps
-remain to be fitted. The southbound mainline is fitted only to the end of the trace.
+continues beyond the first block. Signals are static. The separate return loop,
+the overpass, the rest of Hollister / Outer Road and northbound ramps remain to
+be fitted. The southbound mainline is fitted only to the end of the trace.
+
+In the [north-up terminal view](https://staging.avensky.com/?ib-loop-check#palm-coronadoterminal),
+each Coronado approach has two through lanes and one left. Two lanes receive traffic
+on the opposite side. The east and south surfaces extend 38 m and 42 m from the
+center. Hollister has two lanes approaching from the south, including a left, and
+one southbound lane. Keep curb parking separate. See the existing improvements on
+[sheet 1, PDF page 28](https://www.sandiego.gov/sites/default/files/dsd_ho-21-043_hollister_gas_nup_cup.pdf).
+The narrow separator uses paint here. The street grid keeps stop-line counts separate
+from through traffic in the junction.
+
+Face west at [Nestor Way](https://staging.avensky.com/?ib-loop-check#palm-nestor)
+and [Green Bay Street](https://staging.avensky.com/?ib-loop-check#palm-greenbay).
+Each block has two through lanes each way plus a shared center lane. The fifth lane
+feeds westbound lefts on the near side and eastbound lefts on the far side. The two
+outside bicycle lanes are additional. Green Bay has a staggered signal and two yellow
+crosswalks. At Nestor only the side approaches stop. The builder uses separate openings
+for the two curbs and tapers the center lane back into the existing Saturn approach.
+The aerials guide the counts. Lane widths, pocket lengths, access curves and grades
+are estimates. Check both short southbound turns with the native BRZ guides.
 
 The [Hollister to Saturn aerial](https://staging.avensky.com/?ib-loop-check#palm-hollistersaturn)
 frames both ends of Coronado Avenue in landscape. The ramp signal is at Hollister.
@@ -120,7 +139,7 @@ The transition back to the installed Thermal alignment runs west of Saturn throu
 
 The builder continues the four southbound lanes from the Palm deck through the split.
 The reference establishes the lane sequence. Widening 170–132 m and 78–43 m before the
-stop bar, the 15 m right turn and vertical profile are estimates. The working centerline
+stop bar, the 12 m right turn and vertical profile are estimates. The working centerline
 moves up to roughly 26 m from the county ramp trace near the freeway to clear the
 existing paired decks, then aligns with the junction. Keep the through freeway below
 the avenue when adding the bridge. Do not join the outgoing loop to the off-ramp.

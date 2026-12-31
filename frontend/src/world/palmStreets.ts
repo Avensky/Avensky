@@ -1,3 +1,5 @@
+import { centerPaint } from "./palmCenterLane.ts";
+import { turnsAt, type CenterLane } from "../worldBuilder/roads/centerTurnLane.ts";
 import { signalLayers } from "./bayColors.ts";
 import { approachPlan } from "../worldBuilder/roads/approachPlan.ts";
 import { joinPalmWalks, streetLinks, streetEdgeProfile, streetOpening } from "../worldBuilder/roads/sideStreetFit.ts";
@@ -12,7 +14,7 @@ import { palmStreetSites } from "./palmStreetSites.ts";
 import { streetBlockIndex } from "../worldBuilder/roads/streetBlockStream.ts";
 
 type Row = number[];
-type Street = typeof plan.roads[number];
+type Street = typeof plan.roads[number] & {centerLane?:CenterLane};
 type Point = [number,number,number];
 type Brush = ReturnType<typeof avenueBrush>;
 type Garden = ReturnType<typeof gardenBrush>;
@@ -38,6 +40,8 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
     span(g,l,surface(a,x-w/2,h),surface(a,x+w/2,h),surface(b,u+w/2,h),surface(b,u-w/2,h));
   const edges=[streetEdgeProfile(street,east,-1),streetEdgeProfile(street,east,1)];
   const fit=(r:Row,d:number)=>edges[d<0?0:1](r);
+  const band=street.centerLane;
+  const paint=band && centerPaint(band,rows,fit,stripe);
   for(let i=1;i<rows.length;i++) {
     const a=rows[i-1],b=rows[i],m=(a[0]+b[0])*.5;
     const center=(a[1]+b[1])*.5;
@@ -49,6 +53,10 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
         span(g,2,lo(a),hi(a),hi(b),lo(b));
         span(g,5,edge(a,d,0,-.09),edge(a,d,5,-.38),edge(b,d,5,-.38),edge(b,d,0,-.09));
         if(!full)continue;
+        if(band && paint && m>=band.start && m<=band.end) {
+          if(d<0)paint.panel(g,a,b);
+          continue;
+        }
         const open=streetOpening(curb,m,d);
         const left=fit(a,d), right=fit(b,d);
         const dedicated=left.separate && right.separate;
@@ -124,7 +132,7 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
       }
     });
   }
-  function signal(g:Brush,s:number,d:number,sign:string) {
+  function signal(g:Brush,s:number,d:number,sign:string,turn=false) {
     const arm=samplePalm(rows,s),side=d*(east?1:-1),w=arm[3];
     const base=edge(arm,side,.75,-.45);
     g.post(8,...base,.134,7.54);
@@ -132,8 +140,8 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
     box(g,8,at(arm,side*(w+.75)/2,6.77),.17,.16,w+.75);
     const f=fit(arm,side),count=f.extra>.75?2:1;
     const width=((f.separate?f.travel:f.outside)-f.yellow)/count;
-    for(let j=0;j<count;j++) {
-      const u=side*(f.yellow+(j+.5)*width);
+    for(let j=turn?-1:0;j<count;j++) {
+      const u=j<0?0:side*(f.yellow+(j+.5)*width);
       box(g,16,at(arm,u,5.32),.14,1.44,.73);
       const point=(along:number,offset:number,h:number):Point=>{
         const p=at(arm,u+offset,h);
@@ -144,7 +152,7 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
       for(let k=0;k<3;k++) {
         const y=5.6+.44*k;
         const rim=(t:number)=>point(.27,.15*Math.sin(t),y+.15*Math.cos(t));
-        for(let m=0;m<10;m++) g.tri(k?20:signalLayers.green,point(.27,0,y),rim(m*.62832),rim((m+1)*.62832));
+        for(let m=0;m<10;m++) g.tri(j<0?(k===2?signalLayers.red:20):k?20:signalLayers.green,point(.27,0,y),rim(m*.62832),rim((m+1)*.62832));
         g.visor(...point(.27,0,y),east?-d:0,east?0:-d);
       }
     }
@@ -152,6 +160,57 @@ function scheduleStreet(add:Register,street:Street,east:boolean,curb=street) {
     position[east?0:2]-=d*.105;
     g.sign({kind:"street",text:sign,position,yaw:east?-d*Math.PI/2:d>0?Math.PI:0,
       width:Math.min(w-.2,Math.max(2.7,sign.length*.35)),height:.81});
+  }
+  if(band && paint) {
+    add(last,rows.at(-1)![1],(g,full)=>{if(full)paint.terminal(g);});
+    band.sites.forEach((site,index)=>{
+      const {x,z,north,northHalf,southHalf,name}=site;
+      const through={forward:lanes/2,backward:lanes/2};
+      const controls=approachPlan({north:1,south:1},through,site.signal?"signal":"minor-stop",true);
+      const {west,east}=turnsAt(site);
+      add(x,z,(g,full)=>{
+        if(!full)return;
+        paint.junction(g,index);
+        for(const {axis,side,rule} of controls.arms) {
+          if(axis==="main") {
+            if(rule==="signal")signal(g,side>0?east-1:west+1,-side,name.toUpperCase(),true);
+            continue;
+          }
+          const fromNorth=side<0;
+          const arm=fromNorth?north:x,half=fromNorth?northHalf:southHalf;
+          const radius=samplePalm(rows,x)[3];
+          const road=plan.roads.find(r=>r.name===name+(fromNorth?" access":""))!;
+          const line=(v:number,t:number):Point=>{
+            const [s,c,h,,fall]=samplePalm(road.rows,z+side*(radius+v));
+            return [c+side*t,h-Math.abs(t)*fall+.05,s];
+          };
+          // Inbound right side faces north on the south leg and south
+          // on the north leg. The through road at Nestor has no stop.
+          span(g,3,line(5,.2),line(5,half-.35),line(5.4,half-.35),line(5.4,.2));
+          if(rule==="stop") {
+            const post=line(5.4,half+.65);
+            stopAssembly(g.sign,post,fromNorth?Math.PI:0,"CORONADO AVE",name.toUpperCase());
+          } else {
+            // Red for the side arms while both through movements show
+            // green. A far-side post clears the staggered entrances.
+            const [, ,y]=samplePalm(rows,x);
+            const base=arm+side*(half+1),far=z-side*(radius+.8);
+            const head=arm+side*half*.52;
+            g.post(8,base,y-.25,far,.13,7.1);
+            g.box(8,(base+head)/2,y+6.62,far,Math.abs(base-head)+.28,.16,.18);
+            g.box(15,head,y+5.26,far,.7,1.42,.24);
+            for(let k=0;k<3;k++) {
+              const h=y+5.53+k*.44,f=far+side*.14;
+              const rim=(i:number)=>[head+.15*Math.cos(i*Math.PI/6),h+.15*Math.sin(i*Math.PI/6),f];
+              for(let i=0;i<12;i++)g.tri(k===2?signalLayers.red:20,[head,h,f],rim(i),rim(i+1));
+              g.visor(head,h,f,0,side);
+            }
+            g.sign({kind:"street",text:"CORONADO AVE",position:[(head+base)/2,y+7.08,far+side*.1],
+              yaw:fromNorth?Math.PI:0,width:3.9,height:.74});
+          }
+        }
+      });
+    });
   }
   for(const [s,half,,,lights] of openings) {
     if(!lights) continue;
