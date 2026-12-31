@@ -11,12 +11,12 @@ import { shadeSupra98Gauges, watchSupra98Cluster } from "./supra98Gauges.ts";
 
 // Both the garage and driving rig mount the light controller independently
 // of the material copies. The same car may be prepared in either order.
-type Circuit = { power: Vector4; fitted: boolean; overlay?: BufferGeometry };
+type Circuit = { power: Vector4; reversePower: { value: number }; fitted: boolean; overlay?: BufferGeometry };
 const circuits = new WeakMap<Object3D, Circuit>();
 function circuit(root: Object3D) {
   let c = circuits.get(root);
   if (!c) {
-    c = { power: new Vector4(0, 0, 0, 0), fitted: false };
+    c = { power: new Vector4(0, 0, 0, 0), reversePower: { value: 0 }, fitted: false };
     circuits.set(root, c);
   }
   return c;
@@ -30,10 +30,12 @@ export function bindSupra98Lights(root: Object3D, overlay: BufferGeometry) {
   if (c.fitted) overlay.setDrawRange(0, 0);
   return {
     power: c.power,
+    reversePower: c.reversePower,
     dispose() {
       if (c.overlay !== overlay) return;
       c.overlay = undefined;
       c.power.set(0, 0, 0, 0);
+      c.reversePower.value = 0;
     },
   };
 }
@@ -94,7 +96,8 @@ const inserts = {
   tail: `
     bool amber = st.y > .78 && st.x < .21;
     bool clearCell = st.y > .78 && st.x > .79;
-    bool stop = st.x > .61 && st.y < .20 && abs(p.x - .00683) > .24;
+    // The red rims extend to V=.205. Exclude the shared lock triangles by position.
+    bool stop = st.x > .61 && st.y < .21 && abs(p.x - .00683) > .24;
     if (amber || clearCell || stop) {
       vec2 center = amber ? vec2(.118,.88) : (clearCell ? vec2(.89,.87) : vec2(.712,.11));
       float r = length(st - center) * 11.;
@@ -107,6 +110,10 @@ const inserts = {
       if (stop && power.x > .5) strength = .14 + .72*annulus;
       if (stop && power.y > .5) strength = 1.85 + 2.15*exp(-3.*r*r);
       if (amber && flash) strength = 2.6;
+      if (clearCell && a80Reverse > .5) {
+        pigment = vec3(.93,.97,1.);
+        strength = 1.45 + 2.65*exp(-3.*r*r);
+      }
       totalEmissiveRadiance += pigment * prism * strength;
     } else {
       diffuseColor.rgb = vec3(.015,.017,.021);
@@ -306,6 +313,10 @@ function shade(m: MeshStandardMaterial, role: Finish, c: Circuit, cluster: { val
           ${finishes[role]}
         }
         #include <lights_physical_fragment>`);
+    if (role === "tail") {
+      shader.uniforms.a80Reverse = c.reversePower;
+      shader.fragmentShader = "uniform float a80Reverse;\n" + shader.fragmentShader;
+    }
     if (role === "cabin") shadeSupra98Gauges(shader, cluster);
     if (role === "marker" || role === "signal") shader.fragmentShader = withReflector(shader.fragmentShader);
   };

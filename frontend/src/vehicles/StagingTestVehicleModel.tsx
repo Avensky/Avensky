@@ -20,7 +20,7 @@ import { bindElectraGlide, isElectraGlide } from "./tools/electraGlide";
 import { useRallyEquipment } from "./cosmetics/useRallyEquipment";
 import { useStreetPickup } from "./cosmetics/useStreetPickup";
 import { hasPickupOptics } from "./tools/pickupRoadOptics";
-import { TelemetryFields } from "../store/session/vehicleConfigStore";
+import { isReverseGear } from "../store/session/vehicleConfigStore";
 import { streetPickup } from "./cosmetics/streetParts";
 import { useTrialPaint } from "./cosmetics/useTrialPaint";
 import { hasCargoFit } from "./nitrousFits";
@@ -254,7 +254,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     // Follow the shell even on the first pose, before wheel samples arrive.
     if (lamps && pickupPosition) lamps.mesh.position.copy(pickupPosition);
     lamps?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime,
-      pose.gear === -1 && Boolean((pose.telemetry_mask ?? 0) & TelemetryFields.GEAR));
+      isReverseGear(entityId, pose));
     kitLights.current = Boolean((pose.vehicle_mask & VehicleFlags.HEADLIGHTS) || ((pose.cluster_mask ?? 0) & 8));
     rally.current?.setLights(kitLights.current);
     patrol.current?.update(clock.elapsedTime,kitLights.current,steadyPatrolLights());
