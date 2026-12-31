@@ -8,7 +8,7 @@ import { RimIcon, WheelArt } from "./WheelStudioPanel";
 import { useVehicleStudioStore } from "./vehicleStudioStore";
 import {
   FINISHES, RIMS, TIRES, TREADS, WALLS, canFitWheels, editWheels, initialWheels,
-  tireWidthLimit, wheelWidthRange, type Target, type Wheel,
+  tireWidthLimit, wheelWidthRange, wheelModePatch, type Target, type Wheel,
 } from "./wheelStudio";
 import "./vehicleStylePanels.css";
 
@@ -65,7 +65,6 @@ export function WheelAppearance(props: Props) {
   const {vehicle, section, current, preview, canSave} = props;
   const [target, setTarget] = useState<Target>("both");
   const [channel, setChannel] = useState<keyof typeof channels>("face");
-  const [custom, setCustom] = useState(!!current.wheels);
   const rims = section === "rims";
   const standard = rims && supportsGarageRims(vehicle);
   if (!canFitWheels(vehicle)) return standard ? <StandardRims {...props}/> : null;
@@ -75,6 +74,7 @@ export function WheelAppearance(props: Props) {
     ...(rimColor?.startsWith("#") ? {face:rimColor} : {}),
     ...(rimStyle==="wire" || rimStyle==="mesh" || rimStyle==="turbine" ? {rim:rimStyle} : {}),
   });
+  const custom = !!current.wheels;
   const wheel = target==="rear" ? setup.rear : setup.front;
   const mixed = (key: keyof Wheel) => target==="both" && setup.front[key]!==setup.rear[key];
   const edit = (change: Partial<Wheel>) => preview({wheels:editWheels(setup, target, change)});
@@ -100,8 +100,8 @@ export function WheelAppearance(props: Props) {
 
   return <>
     {standard && <div className="look-palette" role="group" aria-label="Wheel type" data-controller-row>
-      <GameButton variant="custom" aria-pressed={!custom} onPress={()=>setCustom(false)}>Standard rims</GameButton>
-      <GameButton variant="custom" aria-pressed={custom} onPress={()=>setCustom(true)}>Custom wheels</GameButton>
+      <GameButton variant="custom" aria-pressed={!custom} onPress={()=>preview(wheelModePatch(vehicle, false, current))}>Standard rims</GameButton>
+      <GameButton variant="custom" aria-pressed={custom} onPress={()=>preview(wheelModePatch(vehicle, true, current))}>Custom wheels</GameButton>
     </div>}
     {standard && !custom ? <StandardRims {...props}/> : <>
       <div className="look-palette" role="group" aria-label="Axle" data-controller-row>
