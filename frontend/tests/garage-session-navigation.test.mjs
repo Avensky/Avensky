@@ -374,15 +374,16 @@ test("a rejected password and the MFA challenge remain real forms; a failed veri
     assert.equal(code.value, "");
     assert.equal(document.querySelector("[name=challenge], #garage-entry-handoff, form"), null);
 
-    window.addEventListener("avensky:resume-game", mount);
-    window.matchMedia = () => ({ matches: true });
-    answers.push([200, "/", protectedPage]);
-    retry.click();
-    await tick();
-    window.dispatchEvent(new window.CustomEvent("avensky:entry-view", { detail: "ready" }));
-    assert.equal(document.querySelector("#garage-entry-handoff"), null, "reduced motion makes the game immediately interactive");
+    const click = new window.MouseEvent("click", { bubbles: true, cancelable: true });
+    assert.equal(retry.hasAttribute("data-document-retry"), true, "retry goes through a fresh document rather than the failed module cache");
+    // Observe at the document after the router; jsdom cannot navigate documents.
+    document.addEventListener("click", event => {
+      assert.equal(event.defaultPrevented, false);
+      event.preventDefault();
+    }, { once: true });
+    retry.dispatchEvent(click);
     assert.equal(document.querySelector("canvas"), canvas);
-    assert.deepEqual(requests, [["POST","/sign-in"],["POST","/sign-in"],["POST","/sign-in"],["GET","/"]]);
+    assert.deepEqual(requests, [["POST","/sign-in"],["POST","/sign-in"],["POST","/sign-in"]]);
   } finally { window.close(); }
 });
 
@@ -428,4 +429,69 @@ test("a stalled avatar and an unavailable renderer both release the roster", asy
       assert.equal(document.querySelector("#garage-entry-handoff"), null);
     } finally { window.close(); }
   }
+});
+
+test("a warm portal waits for matching game CSS before resuming the roster", async () => {
+  const { window, document, answers, mount, submit, tick } = entryFixture();
+  try {
+    let resumes = 0;
+    window.addEventListener("avensky:resume-game", event => { resumes++; mount(event); });
+    answers.push([200, "/", protectedPage + '<link rel="stylesheet" href="/assets/game-new.css">']);
+    submit();
+    await tick();
+    const link = document.querySelector('link[href$="/assets/game-new.css"]');
+    assert.ok(link);
+    assert.equal(resumes, 0, "never paint an unstyled roster before CSS arrives");
+    link.dispatchEvent(new window.Event("load"));
+    await tick();
+    assert.equal(resumes, 1);
+    assert.ok(document.querySelector("#root canvas"));
+  } finally { window.close(); }
+});
+
+test("a missing game stylesheet leaves an explicit fresh-document retry", async () => {
+  const { window, document, answers, mount, submit, tick, requests } = entryFixture();
+  try {
+    let resumes = 0;
+    window.addEventListener("avensky:resume-game", event => { resumes++; mount(event); });
+    answers.push([200, "/", protectedPage + '<link rel="stylesheet" href="/assets/game-new.css">']);
+    submit();
+    await tick();
+    document.querySelector('link[href$="/assets/game-new.css"]').dispatchEvent(new window.Event("error"));
+    await tick();
+    assert.equal(resumes, 0);
+    assert.ok(document.querySelector("a[data-document-retry]"));
+    assert.equal(document.querySelector("#root"), null);
+    assert.deepEqual(requests, [["POST", "/sign-in"]]);
+  } finally { window.close(); }
+});
+
+test("a newer protected release never resumes the previous module", async () => {
+  const { window, document, answers, mount, submit, tick, requests } = entryFixture();
+  try {
+    let resumes = 0;
+    window.addEventListener("avensky:resume-game", event => { resumes++; mount(event); });
+    answers.push([200, "/", protectedPage]);
+    submit();
+    await tick();
+    assert.equal(resumes, 1);
+    window.addEventListener("avensky:leave-game", () => document.querySelector("#root")?.remove());
+    window.fetch = async (url, options) => {
+      requests.push([options.method ?? "GET", new URL(url, base).pathname]);
+      return { ok: true, url: base + "/sign-in", text: async () => garageBrandHeader("/__alpha/entry") + credentials };
+    };
+    await window.avenskyPortalNavigation.showSignIn(false, "Return to sign-in");
+    window.fetch = async (url, options) => {
+      requests.push([options.method ?? "GET", new URL(url, base).pathname]);
+      return { ok: true, url: base + "/", headers: new Headers({ "content-type": "text/html" }),
+        text: async () => protectedPage.replace("/assets/game.js", "/assets/game-next.js") };
+    };
+    submit();
+    await tick();
+    // jsdom does not implement a full-document Location.replace, but the stale
+    // resume and dynamic import must not happen in the original document.
+    assert.equal(resumes, 1);
+    assert.equal(document.querySelector("#root"), null);
+    assert.deepEqual(requests, [["POST", "/sign-in"], ["GET", "/sign-in"], ["POST", "/sign-in"]]);
+  } finally { window.close(); }
 });
