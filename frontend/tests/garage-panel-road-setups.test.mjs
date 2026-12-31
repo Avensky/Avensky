@@ -26,7 +26,9 @@ test("the same bounded tire settings reach the right home departure payload for 
       for (const compound of compounds) {
         const tires={...stockTires,compound,width:2,sidewall:-1,pressure:-2};
         saveTires(vehicle,tires);
-        assert.deepEqual(payload(),{[regional?"suspension":"ride"]:{...custom,tire_setup:tires}},vehicle);
+        assert.deepEqual(payload(),{[regional?"suspension":"ride"]:{
+          ...custom,tire_setup:tires,...(!regional && {gearbox:"stock"}),
+        }},vehicle);
         assert.equal(checkRoadSetup(stockRide,tires,{}).preset,undefined);
       }
       applyRoadSetup(vehicle,"factory");
