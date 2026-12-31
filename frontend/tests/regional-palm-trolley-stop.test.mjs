@@ -88,7 +88,7 @@ test("Both footprints rotate with occupied and free bays, planting, access, walk
 test("Catalog bench seats stay on the walks and keep stable IDs within one site",()=>{
   const origin=[25,4,-8],yaw=.7;
   const installed=new Set(seats.map(s=>s.id));
-  for(const [parking,count] of [["full",88],["compact",76],["none",48]]) {
+  for(const [parking,count] of [["full",98],["compact",86],["none",48]]) {
     const {benches,props,walks}=buildTrolleyStop({origin,yaw,parking});
     const ids=benches.map(b=>b.id);
     assert.equal(benches.length,count);
@@ -96,9 +96,9 @@ test("Catalog bench seats stay on the walks and keep stable IDs within one site"
     assert.ok(ids.every(id=>!installed.has(id)));
     assert.deepEqual(buildTrolleyStop({origin,yaw,parking,name:"South",seed:0}).benches,benches);
     for(const {feet:[x,y,z]} of benches) assert.ok(Math.abs(elevation(walks,x,z)-y)<.001);
-    assert.equal(props.length,parking==="none"?0:2);
+    assert.equal(props.length,parking==="none"?0:6);
     const catalog=props.flatMap(catalogBenchSeats);
-    assert.equal(catalog.length,props.length*2);
+    assert.equal(catalog.length,parking==="none"?0:14);
     for(const seat of catalog) assert.deepEqual(benches.find(b=>b.id===seat.id),seat);
   }
 });

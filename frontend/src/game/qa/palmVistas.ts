@@ -37,6 +37,7 @@ export const palmVistas = {
   station: { title:"Palm Avenue Station", eye:[7464,69,14729], aim:[7410,12.4,14636], focus:[7410.74,14661.51], fov:59 },
   parkride: { title:"Palm Station · park and ride", eye:[7460,121,14355], aim:[7455,12.4,14517], focus:[7456,14560], fov:40 },
   palmcourt: { title:"Palm Station · garden court", eye:[7431.6,14.23,14643.1], aim:[7435.1,14.47,14634.5], focus:[7436,14634], fov:57 },
+  benches: { title:"Palm Station · seat check", eye:[7447.45,14.03,14642.75], aim:[7445.04,13.47,14639.77], focus:[7436,14634], fov:39 },
   platforms: { title:"Palm Station · boarding platforms", eye:[7415.9,14.58,14634], aim:[7413.1,14.9,14609], focus:[7416,14609], fov:65 },
   palmlights: { title:"Palm Station at night", eye:[7423.54,21.5,14651.51], aim:[7411.84,12.45,14620.51], focus:[7416,14620.5], fov:28 },
   parking: { title:"Turn into station parking", eye:[7462,14.45,14655], aim:[7453,13.25,14617], focus:[7458,14633], fov:65 },

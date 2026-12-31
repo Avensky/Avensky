@@ -325,6 +325,7 @@ mod tests {
         w.set_combat_allowed(false);
         let receipt = room.installation();
         assert_eq!(receipt["palm_launch"]["id"], "palm-launch");
+        assert_eq!(receipt["palm_station_point"]["id"], "palm-station");
         assert_eq!(receipt["palm_fleet_teleport"], 1);
         assert_eq!(receipt["palm_foot_teleport"], 1);
         let bay = w
@@ -352,7 +353,8 @@ mod tests {
             assert!((at.x - sx).hypot(at.z - sz) < 0.02);
             let fuel = w.vehicles["driver"].powertrain.fuel_liters;
             if model == BAJA {
-                for site in receipt["palm_teleports"].as_array().unwrap() {
+                for site in receipt["palm_teleports"].as_array().unwrap().iter()
+                    .chain(std::iter::once(&receipt["palm_station_point"])) {
                     let point = site["id"].as_str().unwrap();
                     let pose = room.palm_destination(&mut w, "driver", point).unwrap();
                     let (drop, yaw) = crate::world::regional_mixed_room::drop_pose(&w, "driver", pose);
