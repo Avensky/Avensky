@@ -2,9 +2,10 @@
   "sierra": [
     "review-sierra-2500-hd-double-cab"
   ],
-  "review-tacoma-trd-pro-2024": [
-    "review-tacoma-single-cab",
+  "review-tacoma-single-cab": [
+    "review-tacoma-trd-pro-2024",
     "review-tacoma-baja-sprint",
+    "review-tacoma-baja",
     "review-strand-rescue-08"
   ],
   "review-model-3-standard-source": [

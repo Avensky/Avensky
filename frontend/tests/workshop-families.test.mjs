@@ -113,8 +113,10 @@ test("the workshop keeps one card per family and selects the exact build", async
         ["review-wrangler-unlimited-rubicon-2013","review-wrangler-rubicon-4xe-2024"],
         ["review-corvette-grand-sport-1962","review-corvette-stingray-c8-2019"],
         ["review-camry-stock-car-nascar-2015","review-camry-xv70-hybrid"],
-        ["review-tacoma-baja","review-tacoma-trd-pro-2024"],
       ]) assert.notEqual(fleetFamilyId(a),fleetFamilyId(b));
+      for (const id of ["review-tacoma-baja","review-tacoma-baja-sprint","review-tacoma-trd-pro-2024"]) {
+        assert.equal(fleetFamilyId(id),"review-tacoma-single-cab");
+      }
       const position = {...initialCatalogPosition(), access:"trial", query:"Trueno"};
       const filtered = workshopResults(entries,"all",position,"ae86");
       assert.equal(filtered.results.length,1);

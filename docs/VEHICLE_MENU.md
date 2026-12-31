@@ -77,6 +77,8 @@ Triggers move focus only. Remember usable controls, skip hidden groups and never
 
 Show one card per family after filtering the authorized vehicles, including Favorites. Keep the active build on the card when it matches. Otherwise prefer the factory model if present. Different chassis generations such as the JZA80 and GR Supra keep separate cards.
 
+In **Road → Pickups**, the Tacoma starts with the Single Cab. TRD Pro, Baja Sprint, Baja No. 27 and Strand Rescue use their own rigs, handling and saved favorites. The Sierra starts with the 1500 AT4X and keeps the 2500 HD Double Cab available for work. Searches and Utility filters can land directly on a matching build.
+
 Open **Customize → Body kits** to switch between complete builds or use the existing bolt-on options. **Add to garage** is an explicit, free claim for the active character on private staging. Display only installed builds listed in `garage-builds.json` for a base the character already owns. Wait for the server to confirm the inventory change. Keep the current preview and main vehicle unchanged. Full-garage reviewers can compare builds without making claims. Each build retains its own driving eligibility.
 
 ## Open world

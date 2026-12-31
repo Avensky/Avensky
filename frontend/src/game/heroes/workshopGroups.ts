@@ -44,7 +44,9 @@ const road: Record<string, [make: string, ...collections: string[]]> = {
   landcruiser: ["Toyota", "Off-road", "Weekend trips"],
   fortuner: ["Toyota", "Off-road", "Weekend trips"],
   sierra: ["GMC", "Off-road", "Weekend trips"],
+  "review-tacoma-single-cab": ["Toyota", "Weekend trips"],
   "review-tacoma-baja": ["Toyota", "Off-road"],
+  "review-tacoma-baja-sprint": ["Toyota", "Off-road"],
   enforcer: ["Marussia", "Emergency response"],
   interceptor: ["Other", "Emergency response"],
   "stage-nissan-gt-r-black-edition": ["Nissan", "Emergency response"],
@@ -102,6 +104,8 @@ export const classNameFor = (item: VehicleEntry) =>
 
 export function inSection(item: VehicleEntry, category: WorkshopCategory) {
   if (category === "law") return !!lawClass(item);
+  // Keep the existing work route and its parcel jobs available in Utility.
+  if (category === "trucks" && workshopMetadata.has(item.id)) return true;
   return category === "all" || primarySection(item) === category;
 }
 const collections: Record<string, string[]> = {
@@ -123,7 +127,10 @@ function patrolTerms(item: VehicleEntry) {
 
 function tags(item: VehicleEntry, mode: GroupMode): string[] {
   const details = road[favoriteVehicleId(item)];
-  if (mode === "Collection" && workshopMetadata.has(item.id)) return ["City services"];
+  if (workshopMetadata.has(item.id)) {
+    if (mode === "Make" && details) return [details[0]];
+    if (mode === "Collection") return ["City services", ...(details?.slice(1) ?? [])];
+  }
   if(item.id.startsWith("review-")){
     if(mode==="Make")return [roadMetadata.get(item.id)?.make ?? item.name.split(" ")[0]];
     if(mode==="Collection")return ["Normalized fleet", ...(details?.slice(1) ?? []), ...(patrolTerms(item) ? ["Emergency response"] : [])];
@@ -163,7 +170,8 @@ export function workshopResults(entries: VehicleEntry[], category: WorkshopCateg
   // represent the card even when the factory vehicle isn't favorited.
   const saved = position.favoritesOnly ? new Set(favorites) : null;
   const cards = (items: VehicleEntry[]) => groupFleet(items, activeId);
-  const classify = (item: VehicleEntry) => category === "law" ? lawClass(item)! : classNameFor(item);
+  const classify = (item: VehicleEntry) => category === "law" ? lawClass(item)! :
+    category === "trucks" && workshopMetadata.has(item.id) && item.group === "Pickups" ? "Work pickups" : classNameFor(item);
   const labels = (item: VehicleEntry, facet: GroupMode) =>
     facet === "Class" ? [classify(item)] : tags(item, facet);
   const within = Object.entries(position.within ?? {}) as [GroupMode, string][];
