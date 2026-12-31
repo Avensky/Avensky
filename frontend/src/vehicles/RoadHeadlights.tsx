@@ -4,6 +4,7 @@ import { Group, SpotLight, Vector3 } from 'three';
 import { useFleetPoseReader } from '../hooks/usePhysicsInterpolator';
 import { VehicleFlags } from '../store/input/protocol/inputMasks';
 import type { RosterEntity } from './rosterSelector';
+import { setSupra98BeamOrigin } from './tools/supra98Beam';
 import { applyHeadlightBeam } from './tools/headlightBeam';
 import { supra98Ground } from './tools/factoryWheelFit';
 import { fittedBeamHeight, fittedBeamMounts, subscribeLampFit } from './tools/completeRoadLamps';
@@ -66,6 +67,8 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
         const dy=y-AE_HINGE[1], dz=z-AE_HINGE[2], a=lift.current;
         lamp.position.setY(AE_HINGE[1]+dy*Math.cos(a)-dz*Math.sin(a));
         lamp.position.setZ(AE_HINGE[2]+dy*Math.sin(a)+dz*Math.cos(a));
+      } else if (model === "stage-supra-1998") {
+        setSupra98BeamOrigin(lamp, mounts[i], high);
       }
       applyHeadlightBeam(lamp,on,high);
     }
