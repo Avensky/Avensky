@@ -50,7 +50,7 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
   const [paintOpen,setPaintOpen]=useState(!pickupPatrol(id));
   const {choice,change:savePaint,key,street}=useChoice(id,true);
   const a80 = id === "stage-supra-1998";
-  const tint = choice.color || (a80 ? "#ea510e" : "#286fdd");
+  const tint = choice.color || (a80 ? "#ea510e" : id === "review-civic-ek9-spoon" ? "#087b79" : "#286fdd");
   const {tone:savedTone,save:saveTone}=useWindowTint(id);
   const tone=street?.tone ?? savedTone;
   const look=street ?? {parts:factoryStreet.parts,paint:choice,tone};

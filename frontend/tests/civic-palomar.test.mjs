@@ -39,7 +39,7 @@ test("Marisma loses donor lettering but keeps instruments, separate panes and cu
     part(root, 56, "chrome_tails_veryshinyuwu"), part(root, 49, "swheel_badge"), part(root, 51, "rim_badge")];
   const panes = [part(root, 11, "windows"), part(root, 43, "int_glass")];
   const lens = part(root, 18, "glass_lights");
-  const retention = [part(root, 13, "blitz_gauge"), part(root, 29, "gaugecluster"), part(root, 15, "Tyre")];
+  const retention = [part(root, 25, "INT_battery"), part(root, 13, "blitz_gauge"), part(root, 29, "gaugecluster"), part(root, 15, "Tyre")];
   const grille = part(root, 8, "grille"), original = root.children.map(mesh => mesh.material);
   const undo = prepareTrialSurfaces(civic, root);
   const factory = shell.material;
@@ -58,6 +58,8 @@ test("Marisma loses donor lettering but keeps instruments, separate panes and cu
     const shader = { fragmentShader: "#include <map_fragment>\n#include <normal_fragment_maps>" };
     material.onBeforeCompile(shader);
     assert.match(shader.fragmentShader, /fract\(vMapUv\)/);
+    if (material.name === "INT_battery") assert.match(shader.fragmentShader, /diffuse \* vec3/);
+    if (material.name === "gaugecluster") assert.match(shader.fragmentShader, /p.y > \.968/);
   }
   for (const pane of panes) {
     assert.equal(pane.material.userData.cabinWindow, true);
@@ -72,6 +74,72 @@ test("Marisma loses donor lettering but keeps instruments, separate panes and cu
   assert.equal(shell.material, factory);
   undo();
   root.children.forEach((mesh, i) => assert.equal(mesh.material, original[i]));
+});
+
+test("Marisma cutouts write depth without filling the grille or symbol backgrounds", () => {
+  const root = new Group();
+  const grille = part(root, 8, "grille", shape(10, 24));
+  grille.userData.avenlab = { id: "node_00018" };
+  grille.material.map.repeat.set(80, 80);
+  const symbols = part(root, 38, "int_swheel_symbols");
+  const heater = part(root, 65, "defrost");
+  const original = root.children.map(mesh => mesh.material);
+  const undo = prepareTrialSurfaces(civic, root);
+  for (const [i, mesh] of root.children.entries()) {
+    opaque(mesh.material);
+    if (mesh !== grille) assert.equal(mesh.material.map, original[i].map);
+    assert.equal(mesh.material.alphaTest, mesh === heater ? 0 : .35);
+    assert.ok(original[i].transparent);
+  }
+  assert.equal(symbols.material.normalMap, original[1].normalMap);
+  assert.equal(grille.material.map.source, original[0].map.source);
+  assert.equal(grille.material.map.repeat.x, 28);
+  assert.equal(original[0].map.repeat.x, 80);
+  let released = 0;
+  grille.material.map.addEventListener("dispose", () => released++);
+  undo();
+  assert.equal(released, 1);
+  root.children.forEach((mesh, i) => assert.equal(mesh.material, original[i]));
+});
+
+test("Marisma side art resets with the body and never reaches the wing or mirror mounts", () => {
+  const root = new Group(), body = part(root, 7, "EXT_CARPAINT"), source = body.material;
+  const shared = (id, vertices, indices) => {
+    const mesh = new Mesh(shape(vertices, indices), source);
+    mesh.userData.avenlab = { id };
+    root.add(mesh);
+    return mesh;
+  };
+  const wing = shared("node_00017", 2379, 12720), mount = shared("node_00012", 1685, 9072);
+  const cap = shared("node_00011", 5226, 26526), other = shared("node_00017", 2379, 6);
+  const undo = prepareTrialSurfaces(civic, root);
+  const factory = body.material, trim = [wing.material, mount.material];
+  const shader = { vertexShader: "#include <begin_vertex>", fragmentShader: "#include <map_fragment>" };
+  factory.onBeforeCompile(shader);
+  assert.match(shader.vertexShader, /marismaPoint = position/);
+  assert.match(shader.fragmentShader, /#ifndef AV_MARISMA_SOLID/);
+  assert.equal(other.material, factory);
+  let disposed = 0;
+  for (const m of trim) {
+    assert.equal(m.color.getHex(), 0x222d34);
+    assert.ok(!m.transparent && m.depthWrite && !m.map);
+    m.addEventListener("dispose", () => disposed++);
+  }
+  for (const finish of ["Gloss", "Satin", "Matte", "Metallic"]) {
+    const restore = applyTrialPaint(root, civic, { color: "#ff2010", finish });
+    opaque(body.material);
+    assert.equal(body.material, cap.material);
+    assert.equal(body.material.color.getHex(), 0xff2010);
+    assert.equal(body.material.defines.AV_MARISMA_SOLID, 1);
+    assert.equal(wing.material, trim[0]);
+    assert.equal(mount.material, trim[1]);
+    restore();
+    assert.equal(body.material, factory);
+    assert.equal(factory.defines.AV_MARISMA_SOLID, undefined);
+  }
+  undo();
+  assert.equal(disposed, 2);
+  root.children.forEach(mesh => assert.equal(mesh.material, source));
 });
 
 test("Palomar solid trim preserves the two edition masks and separates lamp glass from cabin tint", () => {

@@ -52,9 +52,9 @@ export function applyTrialPaint(root:Object3D,id:string,style:TrialStyle) {
       coat.customProgramCacheKey=source.customProgramCacheKey;
       // Disable only the factory artwork on this copy. Keep the separate
       // hatch wing mask and avoid sharing defines with the factory coat.
-      if (id === "stage-supra-1998") {
+      if (id === "stage-supra-1998" || id === "review-civic-ek9-spoon") {
         const custom = coat as MeshStandardMaterial & { defines: Record<string, unknown> };
-        custom.defines = { ...custom.defines, AV_A80_SOLID: 1 };
+        custom.defines = { ...custom.defines, [id === "stage-supra-1998" ? "AV_A80_SOLID" : "AV_MARISMA_SOLID"]: 1 };
       }
       // This export bakes a constant factory blue into all nine body parts.
       // Suppress that multiplier only on the temporary, custom-painted copy.
