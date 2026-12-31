@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { batchMetrics, expectsEngine } from "../scripts/garage-audit-metrics.mjs";
+import { batchMetrics, expectsEngine, pageFault } from "../scripts/garage-audit-metrics.mjs";
 
 const sources = JSON.parse(readFileSync(new URL("../scripts/pending-fleet.json", import.meta.url)));
 const retired = new Set(["1985", "project-d", "pandem-v1"].map(s => "review-trueno-ae86-" + s));
@@ -46,10 +46,28 @@ test("missing or invalid checks never count as a rendered vehicle", () => {
   assert.throws(()=>batchMetrics([],[]));
   assert.throws(()=>batchMetrics([row,row],[record(row),record(row)]));
 });
+test("distinguish a failed atlas and a page exception even when the paint checks pass", () => {
+  const row = rows.find(expectsEngine);
+  const error = new TypeError("Failed to load /private/hidden.glb");
+  const result = {...record(row), errors: [error.name], atlasVerified: false,
+    faults: [{type: pageFault(error), integration: false}, {type: "private string", integration: true}]};
+  const report = batchMetrics([row], [result]);
+  assert.equal(report.failed, 1);
+  assert.equal(report.paintChecks, 4);
+  assert.equal(report.missingAtlases, 1);
+  assert.equal(report.pageErrors, 2);
+  assert.equal(report.integrationPageErrors, 1);
+  assert.equal(report.fault_model, 1);
+  assert.doesNotMatch(JSON.stringify(report), /private|hidden|TypeError/);
+  assert.ok(Object.values(report).every(Number.isSafeInteger));
+});
+
 test("hosted checks never upload captures or diagnostics", () => {
   const workflow=readFileSync(new URL("../../.github/workflows/garage-visual-audit.yml", import.meta.url),"utf8");
   assert.doesNotMatch(workflow, /upload-artifact|captures\//);
   assert.match(workflow,/fleetMaterialLibrary\.ts/);
+  assert.match(workflow, /'furniture','wheel-service'/);
+  assert.match(workflow, /for r in batch\+room/);
   assert.match(workflow,/batch: \[0,1,2,3,4,5,6,7\]/);
   assert.match(workflow,/require\('\.\/published\.json'\)\.commit!==process.env.GITHUB_SHA/);
 });
