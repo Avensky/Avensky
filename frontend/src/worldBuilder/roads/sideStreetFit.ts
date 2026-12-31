@@ -118,8 +118,16 @@ export function fitStreetWalks(roads:Street[], links:Street[], landings:{lip:Row
       if(distance>ramp) run.splice(first?1:run.length-1,0,p.map((v,i)=>v+(q[i]-v)*ramp/distance));
     }
     for(let i=1;i<run.length-1;i++) {
-      run[i][1]+=rise;
-      run[i][4]+=rise;
+      // A nearby corner can consume most of the first station. Start
+      // the rise there and finish it on the following pavement panel.
+      const p=run[i];
+      let lift:number=rise;
+      for (const end of [run[0],run.at(-1)!]) for (const k of [0,3]) {
+        const length=Math.hypot(p[k]-end[k],p[k+2]-end[k+2]);
+        if(length<2.4) lift=Math.min(lift,.08*length-(p[k+1]-end[k+1]));
+      }
+      p[1]+=Math.max(0,lift);
+      p[4]+=Math.max(0,lift);
     }
   }
   return {runs,corners};

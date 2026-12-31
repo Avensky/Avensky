@@ -104,6 +104,7 @@ fn regional_palm_width_and_ownership() {
 #[cfg(test)]
 mod tests {
     mod corridor;
+    mod fork;
 
     use super::super::{crossing::{parking_guide, station_guide}, open, paved_wheels, race_pages, tests::palm_fixture,
         MixedRoom, PhysicsWorld, POINT_LOMA_MANIFEST, SIMULATION_DT};
@@ -134,6 +135,7 @@ mod tests {
         Flyover { left: bool },
         SouthRamp,
         Corridor,
+        Fork,
     }
 
     // Use the live guides. No transforms after spawn and no tire, engine,
@@ -144,7 +146,11 @@ mod tests {
         w.set_combat_allowed(false);
         assert_eq!(room.installation()["palm_streets"], 1);
         let h = match grid {
-            Grid::Saturn | Grid::Boulevard | Grid::SouthRamp | Grid::Station | Grid::Parking | Grid::Corridor => {
+            Grid::Saturn | Grid::Boulevard | Grid::SouthRamp | Grid::Station | Grid::Parking | Grid::Corridor | Grid::Fork => {
+                if matches!(grid, Grid::Fork) {
+                    assert_eq!(room.installation()["palm_west"], 1);
+                    assert_eq!(room.installation()["palm_rainbow"], 1);
+                }
                 if matches!(grid, Grid::Station | Grid::Parking) {
                     assert_eq!(room.installation()["palm_station"], 1);
                 }
@@ -199,13 +205,14 @@ mod tests {
         let mut speed = 0_f32;
         let mut previous = *w.bodies[h].translation();
         let corridor = matches!(grid, Grid::Corridor);
-        let timeout = if corridor { 60. + stations[n-1] / 4. }
+        let fork = matches!(grid, Grid::Fork);
+        let timeout = if corridor || fork { 60. + stations[n-1] / 4. }
             else if avenue || boulevard || ramp || station { 540. } else { 180. };
         for tick in 1..=(timeout / SIMULATION_DT) as usize {
             ticks = tick;
             let p = *w.bodies[h].translation();
             let f = w.bodies[h].rotation() * Vector::z();
-            if (avenue || boulevard || station) && (!f.x.is_finite() || f.x * direction <= 0.65) { break; }
+            if (avenue || boulevard || station || fork) && (!f.x.is_finite() || f.x * direction <= 0.65) { break; }
             speed = w.bodies[h].linvel().x.hypot(w.bodies[h].linvel().z);
             let step = (p.x - previous.x).hypot(p.z - previous.z);
             if !speed.is_finite() || !step.is_finite() || step > 0.5 { break; }
@@ -220,7 +227,7 @@ mod tests {
             let remaining = stations[n-1] - stations[index];
             let ending = remaining < 4.;
             let settle = tick < (2./SIMULATION_DT) as usize;
-            let cruise = if corridor { 5.5 } else if parking { 4.5 } else if avenue || boulevard || ramp || station { 9. } else {
+            let cruise = if corridor || fork { 5.5 } else if parking { 4.5 } else if avenue || boulevard || ramp || station { 9. } else {
                 let bend = if saturn { (p.x - 6506.).hypot(p.z - 14664.75) }
                     else if north { (p.x - 7160.).hypot(p.z - 14659.5) }
                     else { (p.x - 6919.3).hypot(p.z - 14646.5) };
@@ -325,6 +332,19 @@ mod tests {
         assert!(drive(Path::new(&dir), &resample(&through), Grid::Station, name));
     }
 
+    fn drive_fixture(path: &[[f32; 3]], kind: Grid, name: &str) {
+        let (mut w, mut room) = palm_fixture();
+        assert!(room.installation().get("palm_station").is_none());
+        w.set_combat_allowed(false);
+        let grid = super::guide_grid(path);
+        let mut keys = room.pins.clone();
+        keys.extend(race_pages(grid[0], grid[2], 0., 0.).unwrap());
+        room.swap(&mut w, &keys).unwrap();
+        let config = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
+        let h = w.spawn_vehicle_at_site("pilot".into(), "brz", "red", config, None, Some(grid)).unwrap();
+        assert!(follow(w, room, h, path, kind, name));
+    }
+
     #[test]
     fn regional_palm_station_braking_and_wheel_contact() {
         for (guide, kind, name) in [
@@ -332,17 +352,7 @@ mod tests {
             (station_guide(true), Grid::Station, "station-west"),
             (parking_guide().to_vec(), Grid::Parking, "station-parking"),
         ] {
-            let (mut w, mut room) = palm_fixture();
-            assert!(room.installation().get("palm_station").is_none());
-            w.set_combat_allowed(false);
-            let path = resample(&guide);
-            let grid = super::guide_grid(&path);
-            let mut keys = room.pins.clone();
-            keys.extend(race_pages(grid[0], grid[2], 0., 0.).unwrap());
-            room.swap(&mut w, &keys).unwrap();
-            let config = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
-            let h = w.spawn_vehicle_at_site("pilot".into(), "brz", "red", config, None, Some(grid)).unwrap();
-            assert!(follow(w, room, h, &path, kind, name));
+            drive_fixture(&resample(&guide), kind, name);
         }
     }
 
@@ -358,12 +368,21 @@ mod tests {
     #[ignore = "Requires the verified private staging installation"]
     fn regional_palm_avenue_drive_west() {
         drive_avenue(true, "avenue-west");
+        fork::regional_palm_fork_beach_drive();
+        fork::regional_palm_fork_strand_drive();
     }
 
     #[test]
     #[ignore = "Requires the verified private staging installation"]
     fn regional_palm_avenue_drive_east() {
         drive_avenue(false, "avenue-east");
+    }
+
+    #[test]
+    fn regional_coronado_avenue_approach_to_ninth() {
+        let path = resample(&super::super::crossing::connector_guide("coronadoApproach"));
+        assert!(path[0][0] > 7350. && path.last().unwrap()[0] < 4530.);
+        drive_fixture(&path, Grid::Boulevard, "coronadoApproach");
     }
 
     fn connector(name: &str, grid: Grid) {
@@ -394,6 +413,7 @@ mod tests {
     #[ignore = "Requires the verified private staging installation"]
     fn regional_palm_connector_drive_coronado_west() {
         connector("coronadoWest", Grid::Boulevard);
+        connector("coronadoApproach", Grid::Boulevard);
     }
 
     #[test]

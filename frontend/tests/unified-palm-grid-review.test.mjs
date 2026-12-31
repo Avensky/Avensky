@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { JSDOM } from "jsdom";
+import { act, createElement } from "react";
+import { createServer } from "vite";
+
+test("Palm grid carries Saturn lane suggestions south and protects local field checks", async () => {
+  const {window} = new JSDOM('<div id="root"></div>', {url:"http://localhost/", pretendToBeVisual:true});
+  const {document, localStorage, HTMLElement, Element, Event, CustomEvent} = window;
+  const globals = {window, document, localStorage, HTMLElement, Element, Event, CustomEvent, IS_REACT_ACT_ENVIRONMENT:true};
+  const previous = new Map(Object.keys(globals).map(k=>[k, Object.getOwnPropertyDescriptor(globalThis,k)]));
+  for (const [k,value] of Object.entries(globals)) Object.defineProperty(globalThis,k,{value,configurable:true});
+  window.HTMLCanvasElement.prototype.getContext=()=>null;
+  let root, vite;
+  try {
+    const {createRoot}=await import("react-dom/client");
+    let loaded=false;
+    vite=await createServer({root:fileURLToPath(new URL("../",import.meta.url)), configFile:false,
+      esbuild:{jsx:"automatic"}, optimizeDeps:{noDiscovery:true}, appType:"custom", logLevel:"error",
+      plugins:[{name:"review-test", enforce:"pre", load(id){
+        if (id.endsWith(".css")) return "";
+        if (id.endsWith("/roads/palmGrid.ts")) loaded=true;
+      }}], server:{middlewareMode:true,hmr:false,ws:false}});
+    const load=file=>vite.ssrLoadModule("/src/worldBuilder/"+file);
+    const {PalmGridReview}=await load("panels/PalmGridReview.tsx");
+    root=createRoot(document.getElementById("root"));
+    const mount=async key=>{
+      await act(async()=>root.render(createElement(PalmGridReview,{key})));
+      const panel=document.querySelector(".ww-palm-grid");
+      assert.equal(panel.querySelector("svg"),null);
+      return panel;
+    };
+    let panel=await mount(0);
+    assert.equal(loaded,false);
+    async function open() {
+      await act(async()=>{
+        panel.open=true;
+        panel.dispatchEvent(new Event("toggle"));
+        await load("roads/palmGrid.ts");
+      });
+      assert.ok(panel.querySelector("svg"),panel.textContent);
+    }
+    await open();
+    const input=i=>panel.querySelectorAll("select")[i];
+    const choose=async(i,value)=>act(async()=>{
+      input(i).value=value;
+      input(i).dispatchEvent(new Event("change",{bubbles:true}));
+    });
+    const press=async label=>act(async()=>[...panel.querySelectorAll('[role="button"],button')]
+      .find(b=>b.textContent===label).click());
+    const verify=async()=>act(async()=>panel.querySelectorAll('input[type="checkbox"]')[1].click());
+    const first="saturn-palm-donax", second="saturn-donax-coronado", north="saturn-plaza-palm";
+    assert.equal(input(1).value,first);
+    assert.ok(panel.querySelectorAll("svg polyline").length>3);
+    assert.ok(panel.querySelectorAll("svg circle").length===2);
+    const count=()=>[input(2).value,input(3).value,panel.querySelector("input").checked];
+    await choose(1,north);
+    const before=count();
+    await choose(1,first);
+    await choose(2,"2");
+    await press("Apply lanes");
+    await choose(1,second);
+    assert.deepEqual(count(),["2","1",true]);
+    assert.match(panel.querySelector('[role="status"]').textContent,/Suggested/);
+    await verify();
+    await press("Apply lanes");
+    await choose(1,first);
+    await choose(2,"1");
+    await press("Apply lanes");
+    await choose(1,north);
+    assert.deepEqual(count(),before);
+    panel=await mount(1);
+    await open();
+    await choose(1,second);
+    assert.deepEqual(count(),["2","1",true]);
+    assert.match(panel.querySelector('[role="status"]').textContent,/Verified/);
+    assert.ok(input(2).disabled);
+    await verify();
+    await press("Reset segment");
+    assert.equal(input(2).value,"1");
+    assert.match(panel.querySelector('[role="status"]').textContent,/Suggested/);
+  } finally {
+    if(root) await act(async()=>root.unmount());
+    await vite?.close();
+    window.close();
+    for(const [k,descriptor] of previous) {
+      if(descriptor) Object.defineProperty(globalThis,k,descriptor);
+      else delete globalThis[k];
+    }
+  }
+});

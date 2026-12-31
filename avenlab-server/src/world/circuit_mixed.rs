@@ -375,6 +375,7 @@ impl Catalog {
                 && !inside(4150., 6530., 14520., 14765.)
                 && !inside(2600., 4270., 13300., 14700.) // Rainbow, beach and bay paths
                 && !inside(4480., 6680., 14200., 15530.)
+                && !inside(6550., 7371., 15408., 15493.) // Coronado Ave ends before the Exit 4 ramp
                 && !inside(6880., 7100., 13200., 14110.)
             {
                 return Err("deck bounds");

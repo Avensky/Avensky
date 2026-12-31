@@ -6,6 +6,7 @@ import { estimateStrandGrade } from "../roads/strandGrade.ts";
 import { lakeMap } from "../generation/lakeAster.ts";
 import { checkLiveDistrict } from "../generation/liveDistrict.ts";
 import { createWorldProject } from "../state/builderActions";
+import { PalmGridReview } from "./PalmGridReview";
 import { CorridorReview } from "./CorridorReview";
 import "./realStreets.css";
 
@@ -59,6 +60,7 @@ export default function RealStreets({run}:{run:(work:()=>Promise<unknown>, label
   };
 
   return <section className="ww-real-streets" aria-label="Real street builder">
+    <PalmGridReview/>
     <CorridorReview/>
     <h3>Barrio Logan &amp; Coronado Bridge</h3>
     <p>1:1 · 2025 U.S. Census street lines. Adjust estimated lanes and grades before building. The bridge ends at the surveyed cuts. Its ramps are still separate.</p>
