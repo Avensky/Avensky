@@ -23,6 +23,20 @@ Use `intersectionMedians` in `worldBuilder/roads/intersectionMedian.ts` for a di
 
 Compare [the left-turn divider at 11th](https://staging.avensky.com/?ib-loop-check#palm-pocket) with [the wider planted median](https://staging.avensky.com/?ib-loop-check#palm-median). On the regular 3+3 section the 6.08 m bed curves down to a bare 0.75 m concrete divider, taken from Saturn. The 3.55 m auxiliary lane opens 47 m from the center with a 13 m taper. At 11th this leaves 21.5 m of queue before the stop line. The entire taper stays free of planting. A panel flag drives both the visible concrete and native firm surface. At Thermal and 16th only westbound has a receiving street for a left turn. The crossing remains open, with no eastbound left or U-turn arrow inferred. Preserve Saturn’s separately fitted double left and the beach fork.
 
+### Palm from 16th to Thermal
+
+[Inspect the whole median](https://staging.avensky.com/?ib-loop-check#palm-16th-thermal)
+or select **Close up** and drag along the curb. This road preview opens
+after sign-in without requesting a player connection.
+
+Keep one raised island between the 16th Street and Thermal Avenue
+crosswalks. The current fit leaves 207.2 m of continuous divider.
+The left pocket narrows the island near 16th. Concrete joins the
+planted bed without a driveway opening. The separate north entrance
+to Thermal past 18th remains right-in and right-out only. The geometry
+build checks for one continuous bed, and the native walking test checks
+vehicle contact across its concrete, soil and 10 m loading boundaries.
+
 ### Palm westbound at 16th and 13th
 
 The 2011 westward view and June 2026 frontage views guide the shape.
@@ -31,8 +45,8 @@ At [16th](https://staging.avensky.com/?ib-loop-check#palm-divider), hold
 the north edge straight, fit a twin-arm light to the bare island and open
 the south edge into the planted bed. The westbound dividers here and
 at 13th narrow to 0.55 m. At [13th](https://staging.avensky.com/?ib-loop-check#palm-queue)
-allow 99 m to the junction center. A 13 m taper and 12.5 m stop offset
-leave 73.5 m of full-width queue. The opposite approach keeps 47 m.
+allow 99 m to the junction center. A 36 m taper and 12.5 m stop offset
+leave 50.5 m of full-width queue. The opposite approach uses 76 m.
 Use optional forwardReach or backwardReach on the street schedule.
 The next opening limits the reach and opposing pockets share a short block.
 

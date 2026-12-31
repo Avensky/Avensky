@@ -15,6 +15,7 @@ import { palmStation } from "../../world/palmStation";
 import { createPalmStreetlights } from "../../world/palmStreetlights";
 import { palmStreetBlocks } from "../../world/palmStreets";
 import { palmWest } from "../../world/palmWest";
+import { palmDividerBlock } from "../../worldBuilder/roads/palmMedians";
 import { northExits } from "../../worldBuilder/roads/lotExit";
 import { saturnQueue, saturnSouth, saturnStop } from "../../worldBuilder/roads/saturnApproach";
 import { daylight, surfaceMaterials } from "./palmViewScene";
@@ -36,6 +37,10 @@ const stops = [
   }),
 ].sort((a,b)=>b.x-a.x);
 type Stop = typeof stops[number];
+const {from,to}=palmDividerBlock();
+const midpoint=(from+to)/2;
+const [,level,axis]=samplePalm(west.sections,midpoint);
+const divider:Stop={x:midpoint,y:level,z:axis,name:"16th St – Thermal Ave",lights:false};
 const saturnIndex=stops.findIndex(stop=>stop.x===saturn);
 const headings=["Northbound","Southbound","Eastbound","Westbound"] as const;
 type Heading=typeof headings[number];
@@ -51,7 +56,9 @@ const saturnViews={
 } as const;
 
 // Use the same generated sectors as Free Drive without opening a game socket.
-function Intersection({stop,high,heading,seconds}:{stop:Stop;high:boolean;heading:Heading;seconds:number}) {
+function Intersection({stop,high,heading,seconds,position=midpoint}:{
+  stop:Stop;high:boolean;heading:Heading;seconds:number;position?:number;
+}) {
   const {scene,get,invalidate,size}=useThree();
   const tick=useRef<((seconds:number)=>boolean)|null>(null);
   const {x,y,z}=stop;
@@ -73,9 +80,8 @@ function Intersection({stop,high,heading,seconds}:{stop:Stop;high:boolean;headin
           layers.push(...block.build(true,false));
       }
     }
-    // Fit the regional relief to the road cut. A near tile around Saturn
-    // keeps the curb returns and the full median taper on dry ground.
-    if(x===saturn) {
+    // Fit regional relief to the cut around the featured approaches.
+    if(x===saturn || stop===divider) {
       const earth=layers.map(l=>l.layer===5?{...l,reliefGround:true}:l);
       layers.push(...buildBackdrop(Math.round(x/64)*64,Math.round(z/64)*64,[earth],false));
     }
@@ -92,7 +98,7 @@ function Intersection({stop,high,heading,seconds}:{stop:Stop;high:boolean;headin
     base.position.set(x,-2,z);
     const grid=new GridHelper(800,80,0xa89e7d,0xaba17e);
     grid.position.set(Math.round(x/10)*10,-1.95,Math.round(z/10)*10);
-    grid.visible=x!==saturn;
+    grid.visible=x!==saturn && stop!==divider;
     scene.add(base,grid);
     const meshes=layers.map(({geometry,layer})=>{
       const mesh=new Mesh(geometry,lights.materialFor(geometry)??materials[layer-1]);
@@ -114,14 +120,28 @@ function Intersection({stop,high,heading,seconds}:{stop:Stop;high:boolean;headin
       sky.dispose();
       scene.clear();
     };
-  },[scene,section,x,y,z,invalidate]);
+  },[scene,section,x,y,z,stop,invalidate]);
   useLayoutEffect(()=>{
     const {camera}=get();
     if(!(camera instanceof PerspectiveCamera))return;
     const tall=size.width<size.height;
     camera.clearViewOffset();
     camera.fov=high?53:tall?56:36;
-    if(high) {
+    if(stop===divider) {
+      const {width:w,height:h}=size;
+      const [,grade,crown]=samplePalm(west.sections,position);
+      camera.fov=48;
+      if(high) {
+        const target=new Vector3(x+(tall?18:12),y,z);
+        const eye=tall?new Vector3(214,270,46):new Vector3(67,221,151);
+        camera.position.copy(eye).multiplyScalar(tall?Math.max(1,800/h):1).add(target);
+        camera.lookAt(target);
+      } else {
+        camera.position.set(position+17,grade+15,crown-9);
+        camera.lookAt(position,grade,crown);
+      }
+      camera.setViewOffset(w,h,0,28,w,h);
+    } else if(high) {
       const dx=heading==="Westbound"?1:heading==="Eastbound"?-1:0;
       const dz=heading==="Northbound"?1:heading==="Southbound"?-1:0;
       if(x===saturn && dx) {
@@ -150,32 +170,47 @@ function Intersection({stop,high,heading,seconds}:{stop:Stop;high:boolean;headin
     }
     camera.updateProjectionMatrix();
     invalidate();
-  },[get,x,y,z,high,heading,size,invalidate]);
+  },[get,x,y,z,high,heading,size,invalidate,stop,position]);
   useLayoutEffect(()=>{ if(tick.current?.(seconds))invalidate(); },[seconds,stop,invalidate]);
   return null;
 }
 
 export default function PalmSignalCheck() {
+  const block=location.hash==="#palm-16th-thermal";
+  const [position,move]=useState(midpoint);
   const direct=headings.find(h=>location.hash==="#palm-saturn-"+h.replace("bound","").toLowerCase());
   const [index,select]=useState(direct?saturnIndex:0);
-  const [high,setHigh]=useState(false), [fast,setFast]=useState(false);
+  const [high,setHigh]=useState(block), [fast,setFast]=useState(false);
   const [approach,setApproach]=useState<Heading>(direct??"Westbound");
   const [seconds,setSeconds]=useState(direct?palmOffset(saturn)+9:39);
-  const stop=stops[index];
+  const stop=block?divider:stops[index];
   const atSaturn=stop.x===saturn, heading=atSaturn?approach:"Westbound";
   const travel=heading==="Northbound"?"north":heading==="Southbound"?"south":null;
   useEffect(()=>{ document.getElementById("startup-screen")?.remove(); },[]);
   useEffect(()=>{
+    if(block)return;
     const timer=window.setInterval(()=>setSeconds(t=>t+1),fast?125:1000);
     return ()=>window.clearInterval(timer);
-  },[fast]);
+  },[block,fast]);
   return <main className="palm-inspect" data-saturn={atSaturn}>
     <Canvas flat frameloop="demand" dpr={[1,1.5]} camera={{near:.2,far:3900}} gl={{antialias:true,alpha:false}}>
-      <Intersection stop={stop} high={high} heading={heading} seconds={seconds}/>
+      <Intersection stop={stop} high={high} heading={heading} seconds={seconds} position={position}/>
     </Canvas>
-    <header><div><small>{travel?"Saturn Blvd":"Palm Avenue"} · {heading}</small><h1>{travel?"Palm Avenue":stop.name}</h1></div>
+    <header><div><small>{block?"Palm Avenue · Median":(travel?"Saturn Blvd":"Palm Avenue")+" · "+heading}</small><h1>{travel?"Palm Avenue":stop.name}</h1></div>
       <a href="#reviews" aria-label="Close preview">×</a></header>
-    <section aria-label="Intersection preview">
+    {block?<section aria-label="Palm median">
+      <div className="palm-options">
+        <button aria-pressed={high} onClick={()=>setHigh(true)}>Full block</button>
+        <button aria-pressed={!high} onClick={()=>setHigh(false)}>Close up</button>
+      </div>
+      {!high && <div className="palm-selector">
+        <span>16th</span>
+        <input type="range" aria-label="Position along median" min={from} max={to} step={.1}
+          value={position} onChange={e=>move(e.currentTarget.valueAsNumber)}/>
+        <span>Thermal</span>
+      </div>}
+      <small>Road preview · No player session</small>
+    </section>:<section aria-label="Intersection preview">
       <div className="palm-phase">
         {atSaturn ? movements.map(([move,label,description])=>{
           const phase=saturnAspect(travel??move,seconds);
@@ -203,6 +238,6 @@ export default function PalmSignalCheck() {
         <button aria-pressed={fast} onClick={()=>setFast(!fast)}>8× speed</button>
       </div>
       <small>{atSaturn && `${index+1} / ${stops.length} · `}Road preview · No player session</small>
-    </section>
+    </section>}
   </main>;
 }

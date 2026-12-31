@@ -204,3 +204,43 @@ test("West of 16th one edge stays straight as the planted bed narrows to bare co
     if(x>5845)assert.equal(medians.concrete[i][k],true);
   });
 });
+
+test("Palm has one uninterrupted island between the 16th and Thermal crossings",t=>{
+  const from=5950.4,to=6157.6;
+  const index=medians.beds.findIndex(b=>b[0][0]===from && b.at(-1)[0]===to);
+  assert.ok(index>=0);
+  const rows=medians.beds[index],cap=medians.concrete[index];
+  assert.equal(cap.length,rows.length-1);
+  const edited=structuredClone(west);
+  edited.junctions.push({...west.junctions.find(j=>j.name==="16th"),name:"Inferred entrance",x:6050});
+  assert.throws(()=>buildPalmMedians(edited),/continuous median/);
+
+  const layers=palmMedians();
+  t.after(()=>layers.forEach(({geometry})=>geometry.dispose()));
+  const faces=[];
+  for(const layer of [7,13]) {
+    const p=layers.find(l=>l.layer===layer).geometry.attributes.position;
+    const vertex=i=>[p.getX(i),p.getY(i),p.getZ(i)];
+    for(let i=0;i<p.count;i+=3)if(p.getX(i)>from-.01 && p.getX(i)<to+.01)
+      faces.push([vertex(i),vertex(i+1),vertex(i+2)]);
+  }
+  // Follow the actual divider as its centre moves to open the turn lane.
+  for(let x=from+.01;x<to;x+=.25) {
+    const [,,n,,s]=samplePalm(rows,x);
+    const [,y,c,,,,,slope]=westSection(x);
+    for(const f of [.06,.5,.94]) {
+      const z=n+(s-n)*f;
+      assert.ok(elevation(faces,x,z)>y-Math.abs(c-z)*slope+.09,"missing raised surface at "+x);
+    }
+  }
+  // Look horizontally across both seams, halfway up the 18 mm lip.
+  let joins=0;
+  for(let i=1;i<cap.length;i++)if(cap[i]!==cap[i-1]) {
+    const [x,a,n,b,s]=rows[i];
+    const ends=faces.filter(tri=>tri.every(v=>Math.abs(v[0]-x)<.001))
+      .map(tri=>tri.map(([u,y,z])=>[z,u,y]));
+    for(const f of [.2,.5,.8])assert.ok(Math.abs(elevation(ends,n+(s-n)*f,a+(b-a)*f+.009)-x)<.001);
+    joins++;
+  }
+  assert.equal(joins,2);
+});

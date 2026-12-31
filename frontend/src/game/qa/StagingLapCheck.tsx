@@ -127,7 +127,7 @@ function RoomDetails({ room }: { room: StagingRoomStatus }) {
 }
 
 function signalPreview() {
-  return ["#palm-signals","#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south"].includes(location.hash) ? location.hash : "";
+  return ["#palm-signals","#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south", "#palm-16th-thermal"].includes(location.hash) ? location.hash : "";
 }
 
 export default function StagingLapCheck() {

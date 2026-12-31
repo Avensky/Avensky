@@ -5,6 +5,15 @@ import { westShift } from "./palmWest.ts";
 import { avenueGrade, avenueLanes } from "../../world/palmAvenue.ts";
 import west from "../../../../avenlab-server/src/world/palmWest.json" with { type:"json" };
 
+const crosswalkClearance=6.4;
+
+// Block reported as continuous. The offset Thermal north entrance on
+// the far side of 18th is a different, right-in/right-out connection.
+export function palmDividerBlock(streets=west.junctions) {
+  const start=streets.find(j=>j.name==="16th")!,end=streets.find(j=>j.name==="Thermal")!;
+  return {from:start.x+start.half+crosswalkClearance,to:end.x-end.half-crosswalkClearance};
+}
+
 function openingsFor(streets:typeof west.junctions):MedianOpening[] {
   // Estimated from the long concrete separators by the car wash and
   // west of Saturn. Leave room for a planted bed before each eastbound bay.
@@ -15,7 +24,7 @@ function openingsFor(streets:typeof west.junctions):MedianOpening[] {
     taper:j.name==="13th" || j.name==="Saturn"?36:undefined,
   }));
   return [
-    ...fitTurnPockets(crossings,palmSection,47,6.4),
+    ...fitTurnPockets(crossings,palmSection,47,crosswalkClearance),
     // Inside lane departure for the beach crosses the opposite carriageway.
     {x:4301,half:29,pocket:0},
   ];
@@ -69,6 +78,11 @@ export function buildPalmMedians(deck:Pick<typeof west,"sections"|"junctions">=w
     limits:x=>{const c=row(x).divider;return [palmDivider(x,c,-1,openings),palmDivider(x,c,1,openings)];},
     grade:(x,z)=>row(x).grade(z),
   });
+  // A future driveway or inferred cross street must not cut this island.
+  // Fail the bake instead of publishing a crossing through a confirmed curb.
+  const {from,to}=palmDividerBlock(deck.junctions);
+  if(!beds.some(b=>Math.abs(b[0][0]-from)<.001 && Math.abs(b.at(-1)![0]-to)<.001))
+    throw Error("Palm needs one continuous median between 16th and Thermal");
   // Use the actual turn-lane edges east of Saturn. Leave the narrow paint
   // separation, signal opening and structural bridge parapets alone.
   beds.push(...intersectionMedians({ from:6526,to:6740,openings:[],

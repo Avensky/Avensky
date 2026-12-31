@@ -343,6 +343,39 @@ fn regional_palm_walks_page_across_the_seam_without_granting_road_access() {
     let bed = access.medians.beds.iter().max_by_key(|b| b.len()).unwrap();
     let [x, a, n, b, s] = bed[bed.len() / 2];
     probes.push(([x, (a + b) * 0.5, (n + s) * 0.5], Surface::Dirt as u128));
+    // One raised strip between the 16th and Thermal crosswalks. Probe
+    // every panel, both sides of material changes and every page seam.
+    let (bed, panels) = access
+        .medians
+        .beds
+        .iter()
+        .zip(&access.medians.concrete)
+        .find(|(rows, _)| rows[0][0] <= 5950.5 && rows.last().unwrap()[0] >= 6157.5)
+        .expect("continuous Palm divider from 16th to Thermal");
+    assert!(bed[0][0] >= 5950. && bed.last().unwrap()[0] <= 6158.);
+    assert!(panels[0] && *panels.last().unwrap() && panels.contains(&false));
+    for (pair, &concrete) in bed.windows(2).zip(panels) {
+        let west = pair[0][0];
+        let east = pair[1][0];
+        let tag = if concrete { Surface::Firm } else { Surface::Dirt };
+        let mut probe = |x| {
+            let [_, a, n, b, s] = at(pair, x).unwrap();
+            let [_, crown, ..] = at(&super::west::plan().sections, x).unwrap();
+            let y = (a + b) * 0.5;
+            assert!(y > crown + 0.09, "divider drops to road grade at {x}");
+            probes.push(([x, y, (n + s) * 0.5], tag as u128));
+        };
+        let inset = ((east - west) * 0.25).min(0.02);
+        probe(west + inset);
+        probe((west + east) * 0.5);
+        probe(east - inset);
+        let page = ((f64::from(west) + FRAME[0]) / 10.).ceil() * 10.;
+        let seam = (page - FRAME[0]) as f32;
+        if west + 0.02 < seam && seam < east - 0.02 {
+            probe(seam - 0.02);
+            probe(seam + 0.02);
+        }
+    }
     // Follow each flared landing through its own walk. Preserve the
     // car wash driveway as firm and probe the raised edge independently.
     assert_eq!(access.walks.lots.iter().filter(|l| l.crossing.is_some()).count(), 6);
