@@ -242,7 +242,17 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       await assert.rejects(launchGarageFleet(wrx,()=>true),/WebGL/);
       assert.equal(socket.sent.length,0);
     } finally { delete globalThis.location; }
-    for (const vehicle of ["stage-city-bus",pickup,baja,sheriffElectra,cityElectra,touringElectra,miata,miataBase,civic,wrx,ems,"stage-medium-truck"]) {
+    const {saveRide,stockRide,saveTires,ridePresets} = await load("net/rideSetup");
+    const {stockTires} = await load("net/tireSetup");
+    const selected = [pickup,baja,wrx,ems,"stage-supra-1998"];
+    const tires = {...stockTires,compound:"mud",pressure:-1,width:1,sidewall:2};
+    const dampers = {...ridePresets.Baja,rebound:-1};
+    for (const id of selected) {
+      saveRide(id, dampers);
+      saveTires(id, tires);
+    }
+    t.after(()=>{for(const id of selected){saveRide(id,stockRide);saveTires(id,stockTires);}});
+    for (const vehicle of ["stage-city-bus","stage-supra-1998",pickup,baja,sheriffElectra,cityElectra,touringElectra,miata,miataBase,civic,wrx,ems,"stage-medium-truck"]) {
       worldState.setState({map:null});
       network.setState({room_id:marina.id});
       const launch = launchGarageFleet(vehicle,()=>true);
@@ -257,7 +267,9 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       assert.deepEqual([request.action,request.vehicle,request.world_id,request.garage_departure],
         ["staging_fleet_select",vehicle,main.id,join.garage_departure]);
       assert.equal(request.garage_start,"home");
-      for (const field of ["nitrous_bottle","suspension","runway_id"]) assert.ok(!(field in request));
+      for (const field of ["nitrous_bottle","runway_id","ride","stages","engine"]) assert.ok(!(field in request));
+      if (selected.includes(vehicle)) assert.deepEqual(request.suspension, {...dampers,tire_setup:tires});
+      else assert.ok(!("suspension" in request));
       const accepted = vehicle !== "stage-medium-truck";
       if (accepted) {
         reply(request,{world_id:main.id,vehicle,garage_origin:"family_garage"});
@@ -815,5 +827,45 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     assert.equal(committed.entered, true);
     assert.equal(timers.at(-1), 12000, "the subsequent social request retains its normal deadline");
     receiveSocialResult({ request_id: committed.request_id, ok: true });
+  });
+
+  await t.test("the normal regional home accepts the saved setup on each of the 14 road heroes",async t=>{
+    const {socket,nextRequest}=start(t);
+    const {HEROES}=await load("store/alpha/alphaStore");
+    const {canDriveGarageHero}=await load("game/preview/driveGarageHero");
+    const {saveRide,stockRide,saveTires,ridePresets}=await load("net/rideSetup");
+    const {stockTires}=await load("net/tireSetup");
+    globalThis.location=new URL("https://staging.avensky.com/");
+    t.after(()=>{delete globalThis.location;});
+    const regional={...hub,id:14,map:"binational_practice"};
+    const view={...social.getState().view,worlds:[regional],current_world_id:regional.id,
+      regional_world_id:regional.id,main_world_id:regional.id};
+    social.setState({view});
+    network.setState({room_id:regional.id});
+    worldState.getState().setMap({map_id:regional.map});
+    const road=HEROES.filter(h=>canDriveGarageHero(h.id,view));
+    assert.equal(road.length,14);
+    for (const {id,vehicle} of road) {
+      assert.equal(garageParkingVehicle(id).model,vehicle);
+      const tires={...stockTires,compound:"rain",pressure:1,width:2,sidewall:-1};
+      const ride={...ridePresets.Rally,rebound:0};
+      saveTires(vehicle,tires);
+      saveRide(vehicle,ride);
+      try{
+        const finished=driveIntoOpenWorld(id,()=>true);
+        const spawn=await nextRequest();
+        assert.equal(spawn.vehicle,vehicle);
+        assert.equal(spawn.garage_start,"home");
+        assert.equal(spawn.garage_departure,undefined);
+        assert.deepEqual(spawn.ride.tire_setup,tires);
+        assert.equal(spawn.ride.spring,-2);
+        assert.equal(spawn.ride.rebound,0);
+        socket.receive({...validSpawn(vehicle),map:regional.map,newly_spawned:true,garage_origin:"family_garage"});
+        assert.equal(await finished,true);
+      } finally {
+        saveTires(vehicle,stockTires);
+        saveRide(vehicle,stockRide);
+      }
+    }
   });
 });

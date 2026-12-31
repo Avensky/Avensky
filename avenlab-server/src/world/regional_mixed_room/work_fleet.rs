@@ -1,4 +1,4 @@
-//! Stock fleet vehicles depart from the same installed residential sites as
+//! Tuned road vehicles depart from the same installed residential sites as
 //! the BRZ. Palm is a separate destination for solo development travel.
 use super::*;
 use crate::{vehicle_setup::electra_glide, vehicle_state::VehicleConfig};
@@ -25,7 +25,8 @@ fn work_vehicle(model: &str) -> bool {
 pub(super) const BAJA: &str = "review-tacoma-baja";
 
 pub(crate) fn palm_vehicle(model: &str) -> bool {
-    model == BAJA || model == crate::emergency_vehicle::AMBULANCE_ID || work_vehicle(model) || road_pilot(model) || electra_glide::ids().any(|id| id == model)
+    model == BAJA || model == "stage-supra-1998" || model == crate::emergency_vehicle::AMBULANCE_ID
+        || work_vehicle(model) || road_pilot(model) || electra_glide::ids().any(|id| id == model)
 }
 
 pub(crate) fn palm_vehicle_config(model: &str) -> Option<VehicleConfig> {
@@ -54,13 +55,13 @@ pub(super) fn footprint(config: &VehicleConfig) -> f64 {
 }
 
 impl MixedRoom {
-    fn admit_fleet(&self, w: &PhysicsWorld, id: &str, model: &str) -> Result<()> {
+    fn admit_road_vehicle(&self, w: &PhysicsWorld, id: &str, model: &str) -> Result<()> {
         if !self.race
             || self.manifest != POINT_LOMA_MANIFEST
             || self.halted
             || !w.native_mixed_ground
             || w.active_map_id() != Some("binational_practice")
-            || !palm_vehicle(model)
+            || !(palm_vehicle(model) || crate::hub::supports_vehicle(model))
             || !self.valid_structures(w)
         {
             return Err("This vehicle requires the current Free Drive installation.".into());
@@ -74,24 +75,34 @@ impl MixedRoom {
     // The caller resolves the career's home from its installed marker. The only
     // alternate is the same public Logan street used by the BRZ. Never send a
     // blocked vehicle to Palm or move a retained car for a retry.
-    pub(crate) fn spawn_garage_vehicle(
+    pub(crate) fn spawn_fitted_garage_vehicle(
         &mut self,
         w: &mut PhysicsWorld,
         id: &str,
         model: &str,
         team: &str,
         home: Option<([f32; 4], &'static str)>,
+        config: VehicleConfig,
     ) -> Result<(RigidBodyHandle, &'static str)> {
-        self.admit_fleet(w, id, model)?;
+        self.admit_road_vehicle(w, id, model)?;
         if let Some((bay, label)) = home {
-            match self.spawn_fleet_at(w, id, model, team, bay, false) {
+            match self.spawn_fitted_at(w, id, model, team, bay, false, config) {
                 Ok(body) => return Ok((body, label)),
                 Err(error) if self.halted || label == "imperial_beach" => return Err(error),
                 Err(_) => {}
             }
         }
-        self.spawn_fleet_at(w, id, model, team, LOGAN_STREET, true)
+        self.spawn_fitted_at(w, id, model, team, LOGAN_STREET, true, config)
             .map(|body| (body, "logan_street"))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn spawn_garage_vehicle(
+        &mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str,
+        home: Option<([f32; 4], &'static str)>,
+    ) -> Result<(RigidBodyHandle, &'static str)> {
+        let config = palm_vehicle_config(model).ok_or("Choose a stock Free Drive vehicle.")?;
+        self.spawn_fitted_garage_vehicle(w, id, model, team, home, config)
     }
 
     // Preserve the fixed start for repeatable native course and braking tests.
@@ -104,11 +115,12 @@ impl MixedRoom {
         model: &str,
         team: &str,
     ) -> Result<RigidBodyHandle> {
-        self.admit_fleet(w, id, model)?;
+        self.admit_road_vehicle(w, id, model)?;
         let grid = crossing::work_departure().ok_or("Palm Avenue departure is unavailable.")?;
         self.spawn_fleet_at(w, id, model, team, grid, true)
     }
 
+    #[cfg(test)]
     fn spawn_fleet_at(
         &mut self,
         w: &mut PhysicsWorld,
@@ -119,6 +131,13 @@ impl MixedRoom {
         street: bool,
     ) -> Result<RigidBodyHandle> {
         let config = palm_vehicle_config(model).ok_or("Choose a stock Free Drive vehicle.")?;
+        self.spawn_fitted_at(w, id, model, team, grid, street, config)
+    }
+
+    fn spawn_fitted_at(
+        &mut self, w: &mut PhysicsWorld, id: &str, model: &str, team: &str,
+        grid: [f32; 4], street: bool, config: VehicleConfig,
+    ) -> Result<RigidBodyHandle> {
         let [x, road, z, yaw] = grid;
         let radius = footprint(&config);
         for other in w.vehicles.values() {
@@ -264,7 +283,7 @@ mod tests {
         room.ring.enable_free_drive();
         room.race = true;
         let pad = crossing::work_departure().unwrap();
-        for id in MODELS.iter().map(String::as_str).chain([BAJA, crate::emergency_vehicle::AMBULANCE_ID]).chain(electra_glide::ids()).chain(ROAD_PILOTS.iter().map(String::as_str)) {
+        for id in MODELS.iter().map(String::as_str).chain([BAJA, "stage-supra-1998", crate::emergency_vehicle::AMBULANCE_ID]).chain(electra_glide::ids()).chain(ROAD_PILOTS.iter().map(String::as_str)) {
             // The ordinary endpoint must reject an unpinned source.
             assert!(
                 room.spawn_palm_vehicle(&mut w, "driver", id, "red")
@@ -278,6 +297,35 @@ mod tests {
             );
             assert_eq!(w.vehicles.len(), 1);
             assert_drive_and_stop(&mut room, &mut w, "driver", id);
+            w.despawn_vehicle_for_player("driver");
+        }
+    }
+
+    #[test]
+    fn regional_work_fleet_and_heroes_spawn_with_fitted_tires_and_custom_damping() {
+        // Exercise placement on a public test road. Only the signed installation
+        // can admit cars through the live player route.
+        let (mut w, mut room) = recovery_fixture();
+        let setup = json!({"height":2,"spring":-2,"compression":-1,"rebound":0,"front":-1,"rear":-1,
+            "tire_setup":{"compound":"rain","front":0,"rear":0}});
+        let fleet = MODELS.iter().chain(ROAD_PILOTS.iter()).map(String::as_str)
+            .chain([BAJA, "stage-supra-1998", crate::emergency_vehicle::AMBULANCE_ID]);
+        for id in crate::hub::WALKING_VEHICLES.into_iter().chain(fleet) {
+            let base = crate::vehicle_setup::config_for_vehicle(id)
+                .or_else(|| palm_vehicle_config(id)).unwrap_or_else(|| panic!("{id} missing"));
+            let config = crate::vehicle_tuning::regional_ride(base, Some(&setup))
+                .unwrap_or_else(|e| panic!("{id}: {e}"));
+            let body = room.spawn_fitted_at(&mut w, "driver", id, "red", [4., 1., 250., 0.], true, config)
+                .unwrap_or_else(|e| panic!("{id}: {e}"));
+            let actual = w.vehicles["driver"].config;
+            assert_eq!(actual.damper_scale, [0.9, 1.], "{id}");
+            assert!(actual.tire_setup.grip(true, 1., 1.).0 > 1., "{id}");
+            assert!((actual.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) - 0.02).abs() < 1e-5, "{id}");
+            assert_eq!((actual.engine_force, actual.max_speed, actual.wheel_radius),
+                (base.engine_force, base.max_speed, base.wheel_radius), "{id}");
+            assert_eq!(actual.resources.nos_seconds, 0., "{id}");
+            assert_eq!(w.wheels[&body].len(), 4, "{id}");
+            assert!(room.before_step(&mut w), "{id}");
             w.despawn_vehicle_for_player("driver");
         }
     }
@@ -340,7 +388,7 @@ mod tests {
             .unwrap();
         let [x, y, z] = bay.position;
         let home = ([x, y - 0.003, z, bay.yaw.to_radians()], "family_garage");
-        for model in std::iter::once(BAJA).chain(MODELS.iter().map(String::as_str)).chain(electra_glide::ids()).chain(ROAD_PILOTS.iter().map(String::as_str)) {
+        for model in [BAJA, "stage-supra-1998"].into_iter().chain(MODELS.iter().map(String::as_str)).chain(electra_glide::ids()).chain(ROAD_PILOTS.iter().map(String::as_str)) {
             let (h, origin) = room
                 .spawn_garage_vehicle(&mut w, "driver", model, "red", Some(home))
                 .unwrap_or_else(|e| panic!("{model} garage: {e}"));

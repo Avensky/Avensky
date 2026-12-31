@@ -382,11 +382,28 @@ impl WorldRuntime {
         if newly_spawned && let Some(live) = &self.strand_live {
             live.admit_vehicle(vehicle,self.physics.vehicles.len())?;
         }
-        if newly_spawned && let Some(live) = &self.mixed_live {
-            live.admit_vehicle(vehicle,self.physics.vehicles.len())?;
-        }
         let mut origin = None;
-        let handle = if let SpawnSite::Exit5a { inside } = site {
+        let mut installed_home = None;
+        if newly_spawned && let Some(live) = &mut self.mixed_live {
+            if vehicle != "brz" && self.round.is_none() && crate::hub::supports_vehicle(vehicle)
+                && let SpawnSite::Home(home) = site
+            {
+                // Additional road chassis use the fleet's measured, fully supported
+                // bay or street, never a team spawn or a diagnostic starting grid.
+                let base = crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?;
+                let config = crate::vehicle_tuning::regional_ride(base, home_ride)?;
+                let (handle, label) = live.spawn_fitted_garage_vehicle(
+                    &mut self.physics, id, vehicle, team.as_str(), home, config,
+                )?;
+                origin = Some(label);
+                installed_home = Some(handle);
+            } else {
+                live.admit_vehicle(vehicle,self.physics.vehicles.len())?;
+            }
+        }
+        let handle = if let Some(handle) = installed_home {
+            handle
+        } else if let SpawnSite::Exit5a { inside } = site {
             let live = self.mixed_live.as_mut().ok_or("Exit 5A is not installed.")?;
             live.spawn_exit_5a(&mut self.physics, id, vehicle, team.as_str(), inside)?
         } else if let SpawnSite::PalmNorth { left } = site {
@@ -415,11 +432,10 @@ impl WorldRuntime {
             if let SpawnSite::Home(candidate) = site {
                 // Use the same validated geometry at the bay, street and
                 // regional fallback. Never refit a car after spawn_ready.
+                let base = crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?;
                 let config = if vehicle == "brz" && self.mixed_live.is_some() && self.round.is_none() {
-                    crate::vehicle_tuning::regional_brz_config(home_ride)?
-                } else {
-                    crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?
-                };
+                    crate::vehicle_tuning::regional_ride(base, home_ride)?
+                } else { base };
                 home_config = Some(config);
                 origin = Some("regional_start");
                 if let Some((pose, label)) = candidate {

@@ -163,14 +163,6 @@ struct Ride {
 }
 
 impl Ride {
-    // Conventional Rally and Baja presets. Match every detent so a lift,
-    // active kit or cosmetic package alone cannot select this travel.
-    fn trail_suspension(&self) -> bool {
-        self.air_preset.is_none() && self.hydraulic_preset.is_none()
-            && matches!([self.height, self.spring, self.compression, self.rebound, self.front, self.rear],
-                [2, -2, -1, 1, -1, -1] | [2, 0, 1, 1, -1, -1])
-    }
-
     fn road_height(&self, c: &VehicleConfig) -> Result<f32, String> {
         let Some(mode) = self.air_preset else {
             // Keep the six saved detents independent of the measured shell limit.
@@ -240,27 +232,31 @@ fn install_parts(mut c: VehicleConfig, stages: &Map<String, Value>) -> Result<Ve
     Ok(c)
 }
 
-// The regional garage admits the 86 family as "brz". Only the two measured
-// suspension presets and the A/T compound cross this boundary, independently.
-// Rebuild from factory values before placement. Keep stages, camber, active
-// suspension, powertrain and bottle requests out of the streamed world.
+// Rebuild from the admitted physical model before checking the bay, street
+// or fallback. The same request can contain a practice powertrain, but only
+// the running gear crosses into Free Drive. Never accept raw physics fields.
+pub(crate) fn regional_ride(base: VehicleConfig, request: Option<&Value>) -> Result<VehicleConfig, String> {
+    if !base.wheeled_ground() || base.motorcycle || base.wheels != 4 {
+        return Err("This vehicle has no four-wheel garage setup.".into());
+    }
+    let mut fit = match request {
+        Some(v) => serde_json::from_value::<Ride>(v.clone()).map_err(|_| "Invalid garage settings")?,
+        None => Ride::default(),
+    };
+    fit.stages.retain(|key, _| matches!(key.as_str(), "tires" | "suspension"));
+    apply_ride(base, Ride {
+        height: fit.height, spring: fit.spring, compression: fit.compression,
+        rebound: fit.rebound, front: fit.front, rear: fit.rear,
+        air_preset: fit.air_preset, hydraulic_preset: fit.hydraulic_preset,
+        stages: fit.stages, tire_setup: fit.tire_setup,
+        ..Ride::default()
+    })
+}
+
+#[cfg(test)]
 pub(crate) fn regional_brz_config(request: Option<&Value>) -> Result<VehicleConfig, String> {
     let stock = crate::vehicle_setup::config_for_vehicle("brz").ok_or("Unknown vehicle.")?;
-    let mut fit = Ride::default();
-    if let Some(r) = request.and_then(|v| serde_json::from_value::<Ride>(v.clone()).ok()) {
-        if r.trail_suspension() {
-            fit.height = r.height;
-            fit.spring = r.spring;
-            fit.compression = r.compression;
-            fit.rebound = r.rebound;
-            fit.front = r.front;
-            fit.rear = r.rear;
-        }
-        if r.tire_setup.valid() && r.tire_setup.all_terrain(false) {
-            fit.tire_setup = TireSetup::ALL_TERRAIN;
-        }
-    }
-    apply_ride(stock, fit)
+    regional_ride(stock, request)
 }
 
 pub fn garage_ride(c: VehicleConfig, value: &Value) -> Result<VehicleConfig, String> {
@@ -302,7 +298,7 @@ fn apply_ride(mut c: VehicleConfig, r: Ride) -> Result<VehicleConfig, String> {
     let camber = matches!(c.road_hull, Some(RoadHull::Brz | RoadHull::Camaro));
     if !r.tire_setup.valid()
         || (r.tire_setup.has_camber() && !camber)
-        || (r.tire_setup != TireSetup::STOCK && c.suspension_fit.is_none() && !camber)
+        || (r.tire_setup != TireSetup::STOCK && (!c.wheeled_ground() || c.motorcycle))
     {
         return Err("Unsupported tire setup".into());
     }

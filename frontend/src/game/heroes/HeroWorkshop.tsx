@@ -2,7 +2,7 @@ import { AMBULANCE_ID } from "../../vehicles/emergency/emergencyLenses";
 import { placeInBay, useProjectedVehicle } from "../preview/garageProjection";
 import { deliveryModels } from "../hub/longbed";
 import { TireControls } from "./TireControls";
-import { RideControls } from "./RideControls";
+import { supportsActiveSuspension, supportsFleetSetup } from "../../net/suspensionKits";
 import { SuspensionShop } from "./SuspensionShop";
 import "../../theme/suspensionShop.css";
 import {storageFor} from "../preview/vehicleStorage";
@@ -289,7 +289,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const passengerStanding=useVehicleBrowsePreview(s=>s.busPassengerStanding);
  const detailFailed=useVehicleBrowsePreview(s=>Boolean(!trial&&s.detailFailure&&s.detailFailure===selectedEntry?.hero?.vehicle));
  const [trialShop,setTrialShop]=useState<false|"setup"|"kits">(false);
- const canFitTrial=trial?.id==="stage-supra-1998" && inspecting && !!owner && !referenceOnly && fleetPhase==="ready";
+ const canFitTrial=!!trial && supportsFleetSetup(trial.id) &&
+  (trial.id==="stage-supra-1998" || trialWorld?.regional_garage_fleet===true) && inspecting && !!owner && !referenceOnly && fleetPhase==="ready";
  const shopOpen=canFitTrial && !!trialShop;
  const finishAvailable=!!trial&&(!!owner||!!reviewHero)&&(!referenceOnly||((conversion||streetPickup(trial.id))&&!!reviewHero&&hasFleetTrial(trial.id)))&&hasTrialPaint(trial.id);
  const artAvailable=!!trial&&!!owner&&!referenceOnly&&supportsWorkPrint(trial.id);
@@ -630,7 +631,11 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const back=async()=>{
   if(launchPending.current)return;
   if(useGarageDrive.getState().panelsHidden){useGarageDrive.setState({panelsHidden:false});return;}
-  if(shopOpen){setTrialShop(trialShop==="kits"?"setup":false);return;}
+  if(shopOpen){
+    const gearBack=root.current?.querySelector<HTMLButtonElement>("[data-gear-back]");
+    if(gearBack)gearBack.click();else setTrialShop(trialShop==="kits"?"setup":false);
+    return;
+   }
   if(refining){root.current?.querySelector<HTMLElement>("[data-layer-back]")?.click();return;}
   if(inspecting){
    const open=root.current?.querySelector<HTMLDetailsElement>(".fleet-customizer .work-print[open]:has(.kit-grid)");
@@ -904,10 +909,9 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
       {trialShop==="setup"?<div className="trial-road-setup">
        <div className="ride-presets" data-controller-row>
         <button type="button" className="menu-control" onClick={()=>setTrialShop(false)}>‹ Inspection</button>
-        <button type="button" className="menu-control" onClick={()=>setTrialShop("kits")}>Suspension shop</button>
+        {supportsActiveSuspension(trial.id)&&<button type="button" className="menu-control" onClick={()=>setTrialShop("kits")}>Suspension shop</button>}
        </div>
-       <TireControls vehicle={trial.id}/>
-       <RideControls vehicle={trial.id} speedUnit="mph"/>
+       <TireControls key={trial.id} vehicle={trial.id}/>
       </div>:<SuspensionShop vehicle={trial.id} speedUnit="mph" trial
        view={angle=>selectVehicleView(angle==="arch"?"Rims":"Exterior")} close={()=>setTrialShop("setup")}/>}
      </div>}

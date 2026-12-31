@@ -648,7 +648,6 @@ async fn regional_installation_reports_only_the_callers_admitted_runtime() {
 
 #[tokio::test]
 async fn coast_trail_home_departures_keep_the_selected_gear_and_the_regional_power_limit() {
-    use crate::vehicle_tuning::TireSetup;
     let mut s = server(3, 8);
     s.private_staging = true;
     let entry = {
@@ -679,7 +678,7 @@ async fn coast_trail_home_departures_keep_the_selected_gear_and_the_regional_pow
             "mode":"sandbox","garage_start":"home","garage_departure":"trail-test",
             "ride":{"height":2,"spring":spring,"compression":compression,"rebound":1,"front":-1,"rear":-1,
                 "tire_setup":{"compound":"all-terrain","front":-2,"rear":-1},
-                "stages":{"turbo":3,"tires":3},"nitrous_bottle":true,"gearbox":"low"}});
+                "stages":{"turbo":3,"tires":3,"suspension":2},"nitrous_bottle":true,"gearbox":"low"}});
         s.spawn_request(id, &request).await.unwrap();
         let body = shared.lock().await.physics.vehicles[id].body;
         // A replayed request cannot refit a running car or refill its bottle.
@@ -690,11 +689,15 @@ async fn coast_trail_home_departures_keep_the_selected_gear_and_the_regional_pow
         let c = car.config;
         assert_eq!(car.body, body);
         assert_eq!(room.game.entities[id].appearance.coast_base, base);
-        assert_eq!(c.tire_setup, TireSetup::ALL_TERRAIN);
+        assert!(c.tire_setup.all_terrain(false));
+        assert_eq!((c.tire_setup.tilt(true), c.tire_setup.tilt(false)), (2., 1.));
+        assert!((c.mu_base - stock.mu_base * 1.24).abs() < 1e-5);
+        assert!((c.suspension_damping_ratio - stock.suspension_damping_ratio * 1.16).abs() < 1e-5);
         assert_eq!(c.damper_scale, [if spring == 0 { 1.1 } else { 0.9 }, 1.1]);
         assert_eq!(c.resources.nos_seconds, 0.);
         assert_eq!(c.resources.reduction, stock.resources.reduction);
-        assert_eq!((c.engine_force, c.max_speed, c.mu_base), (stock.engine_force, stock.max_speed, stock.mu_base));
+        assert_eq!((c.engine_force, c.max_speed, c.resources.model.final_drive),
+            (stock.engine_force, stock.max_speed, stock.resources.model.final_drive));
     }
     let mut room = shared.lock().await;
     for _ in 0..120 { room.tick(0.); }
@@ -841,7 +844,8 @@ async fn regional_work_fleet_rejects_stale_garage_unsupported_models_and_overrid
     s.handle(&driver, json!({"action":"world_join","world_id":entry,"garage_departure":"work-1"})).await.unwrap();
     let request = |id: &str| json!({"type":"social_request","action":"staging_fleet_select","request_id":"social-1",
         "world_id":entry,"vehicle":id,"garage_departure":"work-1","garage_start":"home"});
-    let models = || ["stage-city-bus", "review-tacoma-baja"].into_iter().chain(crate::vehicle_setup::workshop_truck_ids());
+    let models = || ["stage-city-bus", "review-tacoma-baja", "stage-supra-1998", "review-wrx-sti-sti"]
+        .into_iter().chain(crate::vehicle_setup::workshop_truck_ids());
     let denied = "Choose a stock Free Drive vehicle from your signed-in Garage.";
     for id in models() {
         assert_eq!(s.handle(&driver, request(id)).await.unwrap_err(), denied, "{id}");
@@ -867,12 +871,19 @@ async fn regional_work_fleet_rejects_stale_garage_unsupported_models_and_overrid
             ("garage_departure", json!("stale")), ("garage_departure", Value::Null),
             ("position", json!([4, 1, 4])), ("nitrous_bottle", json!(true)),
             ("suspension", json!({})), ("runway_id", json!("regional-runway-san")),
+            ("suspension", json!({"engine_force":1})), ("suspension", json!({"wheel_radius":0.6})),
+            ("suspension", json!({"stages":{"turbo":1}})), ("suspension", json!({"nitrous_bottle":true})),
         ] {
             let mut bad = request(id);
             bad[field] = value;
             assert_eq!(s.handle(&driver, bad).await.unwrap_err(), denied, "{id} {field}");
         }
         if runtime.lock().await.mixed_live.is_none() {
+            let mut fitted = request(id);
+            fitted["suspension"] = json!({"height":2, "spring":-2, "compression":-1, "rebound":0,
+                "front":-1, "rear":-1, "tire_setup":{"compound":"all-terrain","front":0,"rear":0}});
+            assert_eq!(s.handle(&driver, fitted).await.unwrap_err(),
+                "Enter the current Free Drive installation first.", "{id}");
             assert_eq!(s.handle(&driver, request(id)).await.unwrap_err(),
                 "Enter the current Free Drive installation first.", "{id}");
         }

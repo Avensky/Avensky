@@ -2,7 +2,7 @@
 
 ## Factory and custom road setups
 
-In Performance → Suspension, compare tire and suspension settings against the server's factory chassis. The 1998 Supra uses Inspect 3D → Tires & suspension in the fleet. Rolling diameter is the physics contact diameter. Some cars have different front and rear tire artwork. Stock sag and clearance refer to the unmodified vehicle.
+In Performance → Suspension, compare tire and suspension settings against the server's factory chassis. Open Tires & suspension for a compatible fleet vehicle. Rolling diameter is the physics contact diameter. Some cars have different front and rear tire artwork. Stock sag and clearance refer to the unmodified vehicle.
 
 | Setting | Tires | Suspension |
 | --- | --- | --- |
@@ -15,13 +15,19 @@ In Performance → Suspension, compare tire and suspension settings against the 
 
 Presets apply when selected. Weather never silently replaces a saved choice. Wet and dry presets retain installed upgrade stages and visual offsets. These remain marked Custom until the settings match a preset. Factory clears tire and suspension stages, kit selection and saved chassis preview adjustments. It preserves unrelated upgrades, paint, rim and tread art, test surface and gearbox. The BRZ/FR-S and Camaro support per-axle camber. Other measured cars use zero additional camber.
 
-The server starts with the chosen vehicle's own chassis on a fresh practice or supported fleet spawn. A retained car keeps its current setup. Switch vehicles and return to refit. Competitive loadouts stay separate.
+A fresh practice or Free Drive departure uses the chosen vehicle's chassis and the installed running gear. A retained car keeps its current setup. Switch vehicles and return to refit. Competitive loadouts stay separate.
 
 ### Loose ground in Free Drive
 
-The BRZ, FR-S and GT86 body choices use the same admitted BRZ chassis. Fresh home departures accept the all-terrain compound and the exact Rally or Baja suspension settings independently. Both lifted settings retain the factory bump stop and provide 75 mm of compression travel. Across road chassis, conventional spring changes adjust static sag while the mechanical stop remains fixed. A 20 mm lift adds 20 mm of compression travel even after editing damping or anti-roll. Air and hydraulic kits retain their separate stroke limits. Other adjustments, including performance stages, camber, air, hydraulics, gearing and nitrous, stay outside regional admission. A retained car keeps its installed setup.
+The BRZ, FR-S and GT86 body choices use the same admitted BRZ chassis. Each admitted four-wheel road vehicle uses its own running gear on a fresh home departure. This includes all 14 regular chassis, the registered work vehicles and road pilots, the No. 27, the 1998 Supra and the ambulance. The server validates tire settings, suspension detents and applicable upgrades before checking clearance and support. Air and hydraulic modes require measured mounts. A retained car, fixed grid and match keep their existing configuration. Power, gearing and nitrous upgrades stay outside regional admission.
 
-The solver uses each wheel’s surface and supported load after the springs, dampers and anti-roll bars redistribute weight. The existing trail response increases longitudinal and lateral grip and reduces rolling resistance on dirt, sand, grass and mud. The same fit governs digging and sink on soft ground. Pavement retains the factory compound response. A tire change leaves drive layout and low-range eligibility intact.
+Conventional springs change sag while the mechanical stop remains fixed. A 20 mm lift adds 20 mm of compression travel even after editing damping or anti-roll. This gives the 86 family 75 mm, Sierra 115 mm and No. 27 175 mm of nominal compression travel. Air and hydraulic kits retain their separate stroke limits.
+
+Factory A/T vehicles already have trail tread. All-terrain retains road grip and reduces rolling resistance on loose surfaces. Mud tires improve drive and lateral bite in mud at the expense of pavement and sand. Rain favors wet pavement and Track favors dry pavement. None of these choices unlocks a transfer case.
+
+**Tire tuning** adjusts physical width and sidewall by 5% per step and cold pressure by 10% per step, two steps either side of stock. These are relative game settings. The simulation holds outer diameter and hub positions constant. Width, flex and inflation influence loaded grip, rolling loss, soft-ground traction and rutting. The recovery air-down action remains separate. Appearance edits only change mesh and artwork.
+
+Confirmed settings sync with the signed-in career and vehicle copy. A previously local tune remains usable until that copy has a server record. Edit the setup once to save it to the career. Save revisions reject conflicting writes from another device.
 
 ## Checks
 
