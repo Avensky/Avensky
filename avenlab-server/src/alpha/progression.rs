@@ -48,6 +48,7 @@ pub struct Progression {
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub(crate) garage_suspension: std::collections::BTreeMap<String, BTreeSet<String>>,
     pub(crate) garage_revision: u64,
+    pub(crate) collection: super::collection::Collection,
     pub owned: BTreeSet<String>,
     pub equipped: String,
     pub default_hero: String,
@@ -85,6 +86,7 @@ impl Default for Progression {
             garage_builds: Default::default(),
             garage_suspension: Default::default(),
             garage_revision: 0,
+            collection: Default::default(),
             owned: BTreeSet::from(["factory".into()]),
             equipped: "factory".into(),
             default_hero: "brz".into(), hero_loadouts: Default::default(),
@@ -183,6 +185,7 @@ impl Progression {
     fn garage_bases(&self) -> BTreeSet<String> {
         let mut vehicles = self.garage_legacy_access.clone().unwrap_or_else(|| self.previous_garage());
         vehicles.insert(crate::rookie_cup::LOANER_ID.into());
+        vehicles.extend(self.collection.counts.keys().cloned());
         if let Some(title) = &self.rookie_cup_title {
             if title.vehicle_id == crate::rookie_cup::VEHICLE_ID {
                 vehicles.insert(title.vehicle_id.clone());

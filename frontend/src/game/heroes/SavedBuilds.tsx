@@ -1,15 +1,17 @@
 import { useRef, useState } from "react";
+import { GameButton } from "../../components/GameButton";
 import { requestSocial } from "../../net/socialClient";
 import { selectCharacterSlot, useSocialStore } from "../../store/social/socialStore";
 import { normalizeHeroAppearance, type HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
-import { availableSlots, normalizeBodyKit } from "../../vehicles/cosmetics/bodyKits";
-import { fitsHood, normalizeHood } from "../../vehicles/cosmetics/hoodOptions";
+import { availableSlots } from "../../vehicles/cosmetics/bodyKits";
+import { fitsHood } from "../../vehicles/cosmetics/hoodOptions";
 import { ae86Donors, ae86Installed } from "../../vehicles/ae86Installed";
 import { coastInstalled } from "../../vehicles/coastInstalled";
 import { WINDOW_TONES, type WindowTone } from "../preview/windowTones";
 import { useVehicleStudioStore } from "./vehicleStudioStore";
+import { bodyParts, gearIssue, gearLabel, installedGear, recipePieces, validGear, type RunningGear } from "./buildRecipe";
 
-type Build = { name:string; appearance:HeroAppearance; tint:WindowTone };
+type Build = { name:string; appearance:Required<HeroAppearance>; tint:WindowTone; gear?:RunningGear };
 type Options = {
   profile:string|null;
   current:HeroAppearance;
@@ -22,6 +24,9 @@ type Props = Options & {
   pendingTint:WindowTone|null;
   onTint:(tone:WindowTone)=>void;
   skins:readonly {id:string}[];
+  pendingGear:RunningGear|null;
+  onGear:(gear:RunningGear|null)=>void;
+  unlocked:readonly string[];
 };
 
 function readBuilds(key:string, vehicle:string):Build[] {
@@ -31,7 +36,9 @@ function readBuilds(key:string, vehicle:string):Build[] {
     return saved.flatMap(row => {
       if (typeof row?.name!=="string" || !row.name.trim() || !Object.hasOwn(WINDOW_TONES,row.tint)
         || !row.appearance || !/^(factory|theme|#[0-9a-f]{6})$/i.test(row.appearance.body)) return [];
-      return [{name:row.name.slice(0,32), tint:row.tint, appearance:normalizeHeroAppearance(row.appearance,vehicle)}];
+      // Older presets had only appearance and tint. Never invent a stock tune for them.
+      const gear = row.gear?.suspension && row.gear?.tires && validGear(vehicle,row.gear) ? row.gear : undefined;
+      return [{name:row.name.slice(0,32), tint:row.tint, appearance:normalizeHeroAppearance(row.appearance,vehicle),gear}];
     });
   } catch { return []; }
 }
@@ -44,17 +51,20 @@ function description(look:HeroAppearance) {
 }
 
 // Named snapshots stay on this device. Only Apply submits a vehicle loadout.
-export function SavedBuilds({profile,vehicle,current,skins,disabled,preview,glass,pendingTint,onTint}:Props) {
+export function SavedBuilds({profile,vehicle,current,skins,disabled,preview,glass,pendingTint,onTint,pendingGear,onGear,unlocked}:Props) {
   const slot = useSocialStore(selectCharacterSlot);
   const key = "avensky.builds.1."+JSON.stringify([profile,profile ? slot : null,vehicle]);
   const [builds,setBuilds] = useState(()=>readBuilds(key,vehicle));
   const [name,setName] = useState("");
+  const [expanded,setExpanded] = useState<string|null>(null);
   const [remove,setRemove] = useState<string|null>(null);
   const [notice,setNotice] = useState("");
   const clean = name.trim();
   const duplicate = builds.some(b=>b.name.toLowerCase()===clean.toLowerCase());
   const look = normalizeHeroAppearance(current,vehicle);
   const tint = pendingTint ?? glass;
+  const selected = {...installedGear(vehicle),...pendingGear};
+  const gear = profile && selected.suspension && selected.tires ? selected : undefined;
   const hasKit = availableSlots(vehicle).length>0 || fitsHood(vehicle) || vehicle==="ae86" || vehicle==="brz";
   function write(next:Build[],message:string) {
     try {localStorage.setItem(key,JSON.stringify(next));}
@@ -62,6 +72,7 @@ export function SavedBuilds({profile,vehicle,current,skins,disabled,preview,glas
     setBuilds(next);
     setNotice(message);
     setRemove(null);
+    setExpanded(null);
     setName("");
   }
   return <section className="saved-builds" aria-label="Saved presets">
@@ -70,7 +81,7 @@ export function SavedBuilds({profile,vehicle,current,skins,disabled,preview,glas
       <input type="text" maxLength={32} aria-label="Preset name" placeholder="Name this build"
         value={name} onChange={e=>{setName(e.target.value);setNotice("");}}/>
       <button type="button" data-save-preset disabled={disabled||!clean||duplicate} onClick={()=>
-        write([{name:clean,appearance:look,tint},...builds],clean+" saved on this device.")}>Save preset</button>
+        write([{name:clean,appearance:look,tint,gear},...builds],clean+" saved on this device.")}>Save preset</button>
     </div>
     {(duplicate||notice) && <p role="status">{duplicate?"That name is in use. Choose another.":notice}</p>}
     {builds.map(build=>{
@@ -78,31 +89,65 @@ export function SavedBuilds({profile,vehicle,current,skins,disabled,preview,glas
       const locked = style.skin!=="factory" && !skins.some(s=>s.id===style.skin);
       const missing = (ae86Donors(style.ae86_parts) && !ae86Installed) ||
         (style.coast_base!=="brz" && !coastInstalled);
-      const active = build.tint===tint && JSON.stringify(style)===JSON.stringify(look);
-      return <div className="build-entry" key={build.name} data-controller-row>
-        <button type="button" aria-pressed={active} disabled={disabled||locked||!!missing}
+      const issue = build.gear && gearIssue(vehicle,build.gear,unlocked);
+      const active = build.tint===tint && JSON.stringify(style)===JSON.stringify(look) &&
+        (!build.gear || JSON.stringify(build.gear)===JSON.stringify(gear));
+      const open = expanded===build.name;
+      const parts = open ? recipePieces(vehicle,style,look) : [];
+      return <div key={build.name}>
+      <div className="build-entry" data-controller-row>
+        <button type="button" aria-pressed={active} disabled={disabled||locked||!!missing||!!issue}
           data-load-preset={build.name} onClick={()=>{
             onTint(build.tint);
+            onGear(build.gear ?? null);
             preview(style);
             setNotice(""); setRemove(null);
             useVehicleStudioStore.getState().focusDetail(null,true);
           }}>
           <i aria-hidden="true" style={{background:style.body.startsWith("#")?style.body:"#9da8b5"}}/>
-          <span>{build.name}<small>{locked?"Unlock skin first":missing?"Kit unavailable":description(style)}</small></span>
+          <span>{build.name}<small>{locked?"Unlock skin first":missing?"Kit unavailable":issue || ((build.gear?"Full set":"Appearance only")+" · "+description(style))}</small></span>
         </button>
         {hasKit && remove!==build.name && <button type="button" data-preset-parts={build.name}
           aria-label={"Use parts only from "+build.name} disabled={disabled||!!missing}
           onClick={()=>{
-            const {ae86_parts,coast_base,coast_kit,roofStyle} = style;
-            preview({...normalizeBodyKit(style,vehicle),...normalizeHood(style,vehicle),ae86_parts,coast_base,coast_kit,roofStyle});
+            preview(bodyParts(vehicle,style));
             setNotice("Body parts only · "+build.name);
             setRemove(null);
             useVehicleStudioStore.getState().focusDetail(null,true);
-          }}>Parts only</button>}
+          }}>Body only</button>}
         {remove===build.name ? <>
           <button type="button" onClick={()=>setRemove(null)}>Keep</button>
           <button type="button" onClick={()=>write(builds.filter(b=>b!==build),"Preset removed.")}>Delete</button>
-        </> : <button type="button" aria-label={"Remove "+build.name} onClick={()=>setRemove(build.name)}>×</button>}
+        </> : <button type="button" aria-label={"Remove "+build.name} onClick={()=>{setExpanded(null);setRemove(build.name);}}>×</button>}
+      </div>
+      {remove!==build.name && <>
+        <div className="build-entry" data-controller-row>
+          <button type="button" aria-expanded={open} data-preset-mix={build.name}
+            aria-label={"Choose parts from "+build.name} onClick={()=>setExpanded(open?null:build.name)}>
+            <span>{open?"Hide parts":"Choose parts"}{build.gear && <small>{gearLabel(build.gear)}</small>}</span>
+          </button>
+        </div>
+        {open && <div className="look-palette" data-controller-row data-controller-columns="2" role="group"
+          aria-label={build.name+" parts"}>
+          {parts.map(({id,label,patch})=>{
+            const unavailable = (ae86Donors(patch.ae86_parts) && !ae86Installed) ||
+              (id==="coast" && style.coast_base!=="brz" && !coastInstalled);
+            return <GameButton variant="custom" key={id} data-recipe-piece={id}
+              disabled={disabled || !!unavailable || (locked && id==="paint")}
+              aria-pressed={Object.entries(patch).every(([key,value])=>JSON.stringify(look[key as keyof HeroAppearance])===JSON.stringify(value))}
+              onPress={()=>preview(patch)}>{label}</GameButton>;
+          })}
+          <GameButton variant="custom" aria-pressed={tint===build.tint} disabled={disabled}
+            onPress={()=>onTint(build.tint)}>Window tint</GameButton>
+          {build.gear && (["suspension","tires"] as const).map(id=>
+            <GameButton variant="custom" key={id} data-recipe-piece={id}
+              aria-pressed={JSON.stringify(gear?.[id])===JSON.stringify(build.gear?.[id])}
+              disabled={disabled || !profile || (id==="suspension" && !!issue)}
+              onPress={()=>onGear({...pendingGear,[id]:build.gear?.[id]})}>
+              {id==="suspension"?"Suspension":"Tire setup"}
+            </GameButton>)}
+        </div>}
+      </>}
       </div>;
     })}
     {pendingTint && pendingTint!==glass && <p>Apply also sets glass to {WINDOW_TONES[pendingTint].label}.</p>}

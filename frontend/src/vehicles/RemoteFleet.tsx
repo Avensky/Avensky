@@ -16,21 +16,25 @@ import {coastInstalled} from './coastInstalled';
 import {remoteRoadDetail} from './damage/remoteRoadDetail';
 import type {RosterEntity} from './rosterSelector';
 import {normalizePaintFinish,type PaintFinish} from './cosmetics/paintFinishes';
-import {applyPaintFinish} from '../game/preview/garageVehiclePaint';
+import {applyPaintFinish,setVeyrite,shadeVeyrite,veyriteSkin,type VeyriteSkin} from '../game/preview/garageVehiclePaint';
 
 const metallicOf=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)?Math.max(0,Math.min(1,value)):.42;
 const unit=new Vector3(1,1,1);
 const hidden=new Matrix4().makeScale(0,0,0);
 const up=new Vector3(0,1,0),axle=new Vector3(1,0,0);
-type BatchProps={model:string;tier:FleetDetail|'seed';cars:RosterEntity[];scene:Group;finish?:PaintFinish;metallic?:number};
-function FleetBatch({model,tier,cars,scene,finish='gloss',metallic=.42}:BatchProps){
+type BatchProps={model:string;tier:FleetDetail|'seed';cars:RosterEntity[];scene:Group;finish?:PaintFinish;metallic?:number;skin?:VeyriteSkin};
+function FleetBatch({model,tier,cars,scene,finish='gloss',metallic=.42,skin}:BatchProps){
   const paintMaterials=useMemo(()=>scene.children.map(source=>{
     if(!(source instanceof Mesh)||source.name!=='paint')return null;
     const material=(source.material as MeshStandardMaterial).clone();
     material.color.set(0xffffff);
     applyPaintFinish(material, .45, finish, metallic);
+    if(skin){
+      setVeyrite(material,skin);
+      material.onBeforeCompile = shader => shadeVeyrite(shader);
+    }
     return material;
-  }),[scene,finish,metallic]);
+  }),[scene,finish,metallic,skin]);
   useEffect(()=>()=>paintMaterials.forEach(material=>material?.dispose()),[paintMaterials]);
   const parts=useMemo(()=>scene.children.filter((m):m is Mesh=>m instanceof Mesh),[scene]);
   const meshes=useRef<(InstancedMesh|null)[]>([]);
@@ -99,22 +103,24 @@ export function VehicleExterior({entity,tier='medium'}:{entity:RosterEntity;tier
   useEffect(()=>retainFleetArt(model,tier),[model,tier]);
   const finish=useNetworkStore(s=>normalizePaintFinish(snapshotEntity(s.snapshot,entity.id)?.appearance?.finish));
   const metallic=useNetworkStore(s=>metallicOf(snapshotEntity(s.snapshot,entity.id)?.appearance?.metallic));
+  const skin=useNetworkStore(s=>veyriteSkin(snapshotEntity(s.snapshot,entity.id)?.appearance));
   const art=fleetArt(model,tier);
-  return art?<FleetBatch model={model} cars={[entity]} finish={finish} metallic={metallic} {...art}/>:null;
+  return art?<FleetBatch model={model} cars={[entity]} finish={finish} metallic={metallic} skin={skin} {...art}/>:null;
 }
 
 // Pose packets usually leave every finish unchanged. Allocate one new
 // snapshot only on a material edit, and keep prior React snapshots immutable.
 function createFinishSelector(cars:RosterEntity[]){
-  let last:{finish:PaintFinish;metallic:number}[]=[];
+  let last:{finish:PaintFinish;metallic:number;skin?:VeyriteSkin}[]=[];
   return (s:ReturnType<typeof useNetworkStore.getState>)=>{
     let next=last;
     for(let i=0;i<cars.length;i++){
       const appearance=snapshotEntity(s.snapshot,cars[i].id)?.appearance;
       const finish=normalizePaintFinish(appearance?.finish),metallic=metallicOf(appearance?.metallic);
-      if(last[i]?.finish===finish && last[i].metallic===metallic)continue;
+      const skin=veyriteSkin(appearance);
+      if(last[i]?.finish===finish && last[i].metallic===metallic && last[i].skin===skin)continue;
       if(next===last)next=last.slice();
-      next[i]={finish,metallic};
+      next[i]={finish,metallic,skin};
     }
     last=next;
     return last;
@@ -176,13 +182,13 @@ export function RemoteFleet({cars,DetailedVehicle}:{
       // The detailed rig owns its own Suspense/error exterior. Never draw
       // a second, intact instance underneath the missing panels.
       if(car===detailed)continue;
-      const {finish,metallic}=finishes[index];
+      const {finish,metallic,skin}=finishes[index];
       const tier=levels.get(car.id),model=car.vehicle_id;
       if(!tier||!model)continue;
       const art=fleetArt(model,tier,version);
       if(!art)continue;
-      const key=model+'-'+art.tier+'-'+finish+'-'+metallic;
-      const group=batches.get(key)??{model,...art,finish,metallic,cars:[]};
+      const key=model+'-'+art.tier+'-'+finish+'-'+metallic+'-'+(skin??'');
+      const group=batches.get(key)??{model,...art,finish,metallic,skin,cars:[]};
       group.cars.push(car);batches.set(key,group);
     }
     return [...batches];

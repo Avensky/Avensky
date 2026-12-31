@@ -2,6 +2,7 @@ import { Group, Mesh, MeshStandardMaterial, type BufferGeometry, type Object3D }
 import type { HeroAppearance } from "../cosmetics/heroLoadouts.ts";
 import type { Ae86Slot } from "../cosmetics/ae86Parts.ts";
 import { ae86PartFinish } from "./ae86Finishes.ts";
+import { setVeyrite, shadeVeyrite, veyriteSkin } from "../../game/preview/garageVehiclePaint.ts";
 import { ae86PartNodes, ae86Surfaces, fitAe86Surface } from "./ae86PartGeometry.ts";
 
 export { ae86PartNodes };
@@ -39,6 +40,8 @@ export function assembleAe86Parts(donors: Donors) {
       if (!source || !(source.material instanceof MeshStandardMaterial)) throw Error("Missing AE86 " + part.slot);
       const geometry = fitAe86Surface(source, part);
       const material = ae86PartFinish(source.material, sources[donor]);
+      // Slot 7 is the painted arch and skirt shell. The hood is carbon.
+      if (part.material === 7) material.onBeforeCompile = shader => shadeVeyrite(shader);
       const m = new Mesh(geometry,material);
       m.name = "ae86-" + part.slot + "-" + part.node + "-" + part.material;
       m.castShadow = !material.transparent;
@@ -65,6 +68,7 @@ export function assembleAe86Parts(donors: Donors) {
   }
   function choose(style: Partial<HeroAppearance>, damage = 0, paint?: MeshStandardMaterial) {
     const parts = style.ae86_parts;
+    const skin = veyriteSkin(style);
     for (const [slot, donor] of installed) {
       groups[slot].visible = parts?.[slot] === donor &&
         !(slot === "hood" && (damage >> 12 & 3) === 3) &&
@@ -72,6 +76,7 @@ export function assembleAe86Parts(donors: Donors) {
     }
     for (const {slot,material,original} of paintable) {
       const wing = slot === "wing";
+      if (!wing) setVeyrite(material,skin);
       const color = wing ? style.spoilerColor : style.body;
       if (color && /^#[0-9a-f]{6}$/i.test(color)) material.color.set(color);
       else material.color.copy(!wing && paint ? paint.color : original);

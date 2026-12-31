@@ -1,3 +1,4 @@
+import { clearGarageValue, garageCopyKey, readGarageValue, subscribeGarageCopies } from "./garageCopyContext.ts";
 import { stockTires, storeTires, supportsTires, tiresFor, type TireSetup } from "./tireSetup.ts";
 import { nitrousRequest } from "../game/heroes/cabinLayout.ts";
 import { airPresetFor, hydraulicPresetFor, isSetting, sameRide, suspensionSettings, type SettingId } from "./suspensionKits.ts";
@@ -11,7 +12,8 @@ export const ridePresets: Record<string, Ride> = {
 };
 const entries = new Map<string, Ride>();
 const listeners = new Set<() => void>();
-const key = (vehicle: string) => "avensky.ride.v1." + vehicle;
+subscribeGarageCopies(() => listeners.forEach(listener => listener()));
+const key = (vehicle: string) => garageCopyKey(vehicle, "avensky.ride.v1." + vehicle);
 const isStock = (ride: Ride) => Object.values(ride).every(value => value === 0);
 
 function validRide(value: unknown): value is Ride {
@@ -23,28 +25,28 @@ function validRide(value: unknown): value is Ride {
 }
 
 export function rideFor(vehicle: string): Ride {
-  const existing = entries.get(vehicle);
+  const existing = entries.get(key(vehicle));
   if (existing) return existing;
   let ride: Ride = stockRide;
   try {
-    const raw = JSON.parse(localStorage.getItem(key(vehicle)) ?? "null");
+    const raw = JSON.parse(readGarageValue(key(vehicle)) ?? "null");
     if (validRide(raw)) ride = Object.freeze(raw);
   } catch { /* Private browsing or an older saved setup. */ }
-  entries.set(vehicle, ride);
+  entries.set(key(vehicle), ride);
   return ride;
 }
 
 // A saved kit ID is valid only when its six saved detents still match.
 const fitted = new Map<string, SettingId|null>();
-const fittingKey = (vehicle:string) => "avensky.suspension.v1." + vehicle;
+const fittingKey = (vehicle:string) => garageCopyKey(vehicle, "avensky.suspension.v1." + vehicle);
 export function fittedSetting(vehicle:string): SettingId|null {
   const ride = rideFor(vehicle);
-  if (!fitted.has(vehicle)) {
+  if (!fitted.has(fittingKey(vehicle))) {
     let id:string|null=null;
-    try { id=localStorage.getItem(fittingKey(vehicle)); } catch { /* Session only. */ }
-    fitted.set(vehicle,isSetting(id) && sameRide(ride,suspensionSettings[id].ride) ? id : null);
+    try { id=readGarageValue(fittingKey(vehicle)); } catch { /* Session only. */ }
+    fitted.set(fittingKey(vehicle),isSetting(id) && sameRide(ride,suspensionSettings[id].ride) ? id : null);
   }
-  return fitted.get(vehicle) ?? (isStock(ride) ? "stock" : null);
+  return fitted.get(fittingKey(vehicle)) ?? (isStock(ride) ? "stock" : null);
 }
 export function installSuspension(vehicle:string, id:SettingId) {
   return writeRide(vehicle,{...suspensionSettings[id].ride},id);
@@ -55,14 +57,14 @@ export function saveRide(vehicle:string, ride:Ride) {
 function writeRide(vehicle: string, ride: Ride, id:SettingId|null) {
   if (!validRide(ride)) return false;
   ride = Object.freeze({...ride});
-  fitted.set(vehicle,id);
+  fitted.set(fittingKey(vehicle),id);
   let persisted=true;
-  entries.set(vehicle, ride);
+  entries.set(key(vehicle), ride);
   try {
-    if (isStock(ride)) localStorage.removeItem(key(vehicle));
+    if (isStock(ride)) clearGarageValue(key(vehicle));
     else localStorage.setItem(key(vehicle), JSON.stringify(ride));
     if (id && id!=="stock") localStorage.setItem(fittingKey(vehicle),id);
-    else localStorage.removeItem(fittingKey(vehicle));
+    else clearGarageValue(fittingKey(vehicle));
   } catch { persisted=false; }
   listeners.forEach(listener => listener());
   return persisted;
@@ -70,26 +72,26 @@ function writeRide(vehicle: string, ride: Ride, id:SettingId|null) {
 
 type Build = { induction?: "factory" | "single" | "twin" | "blower"; stages: Record<string, number>; gearbox: "stock" | "sport" | "low" };
 const builds = new Map<string, Build>();
-const buildKey = (vehicle: string) => "avensky.build.v1." + vehicle;
+const buildKey = (vehicle: string) => garageCopyKey(vehicle, "avensky.build.v1." + vehicle);
 export function buildFor(vehicle: string): Build {
-  const cached = builds.get(vehicle);
+  const cached = builds.get(buildKey(vehicle));
   if (cached) return cached;
   let build: Build = { stages: {}, gearbox: "stock" };
   try {
-    const raw = JSON.parse(localStorage.getItem(buildKey(vehicle)) ?? "null");
+    const raw = JSON.parse(readGarageValue(buildKey(vehicle)) ?? "null");
     if (raw && ["stock", "sport", "low"].includes(raw.gearbox) &&
       raw.stages && typeof raw.stages === "object" && !Array.isArray(raw.stages) &&
       Object.values(raw.stages).every(n => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 3))
       build = raw;
   } catch { /* Ignore damaged local data. */ }
-  builds.set(vehicle, build);
+  builds.set(buildKey(vehicle), build);
   return build;
 }
 
 export function saveBuild(vehicle: string, patch: Partial<Build>) {
   const build = { ...buildFor(vehicle), ...patch };
   if (!build.stages.turbo) delete build.induction;
-  builds.set(vehicle, build);
+  builds.set(buildKey(vehicle), build);
   let persisted = true;
   try { localStorage.setItem(buildKey(vehicle), JSON.stringify(build)); }
   catch { persisted = false; }

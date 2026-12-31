@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { JSDOM } from "jsdom";
+import { act, createElement as h, useState } from "react";
+import { createServer } from "vite";
+
+test("Named builds copy individual parts or a full off-road setup across cars without buying hardware", async () => {
+  const { window } = new JSDOM("<main></main>", { url:"http://localhost/", pretendToBeVisual:true });
+  const original = new Map();
+  let server, root;
+  try {
+    const globals = { window, IS_REACT_ACT_ENVIRONMENT:true };
+    for (const key of ["document","navigator","HTMLElement","HTMLSelectElement","Event","CustomEvent",
+      "localStorage","requestAnimationFrame","cancelAnimationFrame"]) globals[key] = window[key];
+    for (const [key, value] of Object.entries(globals)) {
+      original.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+      Object.defineProperty(globalThis, key, { value, writable:true, configurable:true });
+    }
+    const { createRoot } = await import("react-dom/client");
+    window.HTMLElement.prototype.scrollIntoView = () => {};
+    server = await createServer({ appType:"custom", logLevel:"error", cacheDir:"node_modules/.vite-recipe-kit",
+      define:{ __STAGING_ASSET_RELEASE__:JSON.stringify({ id:"fixture", paths:{} }) },
+      optimizeDeps:{ noDiscovery:true, include:[] }, server:{ middlewareMode:true, hmr:false, ws:false, watch:null } });
+    const load = path => server.ssrLoadModule("/src/" + path);
+    const { VehicleAppearance } = await load("game/heroes/VehicleAppearance.tsx");
+    const { normalizeHeroAppearance:normalize } = await load("vehicles/cosmetics/heroLoadouts.ts");
+    const { useSocialStore } = await load("store/social/socialStore.ts");
+    const { saveBuild, buildFor, saveTires, ridePresets } = await load("net/rideSetup.ts");
+    const { setGarageCopyContext } = await load("net/garageCopyContext.ts");
+    const { suspensionSettings } = await load("net/suspensionKits.ts");
+    const { suspensionView } = await load("game/preview/suspensionPreview.ts");
+    const { initialWheels, editWheels } = await load("game/heroes/wheelStudio.ts");
+    const { installedGear, commitGear, recipePieces } = await load("game/heroes/buildRecipe.ts");
+    const vehicle = "camaro", profile = "alice", slot = "one", tint = "light-smoke";
+    const progression = { garage_suspension:{}, credits:0, owned:["factory"] };
+    useSocialStore.setState({view:{ profile:{ id:profile, active_character_id:slot, progression },
+      alpha:{ skins:[] }, worlds:[] }});
+    const key = "avensky.builds.1."+JSON.stringify([profile,slot,vehicle]);
+    localStorage.setItem(key, JSON.stringify([{name:"Legacy",appearance:{body:"#931d29"},tint}]));
+    const originalLook = normalize({body:"#ce1818",spoiler:"track",frontBumper:"sport"},vehicle);
+    const secondLook = normalize({body:"#f6f6f6",rearBumper:"sport"},vehicle);
+    const garage = { 1:originalLook, 2:secondLook };
+    const gear = () => installedGear(vehicle);
+    const stages = () => buildFor(vehicle).stages;
+    const select = number => setGarageCopyContext(profile,slot,{[vehicle]:number});
+    const get = selector => document.querySelector(selector);
+    const apply = ".look-commit [role=button]:last-child";
+    const discard = ".look-commit [role=button]:first-child";
+    const piece = id => click('[data-recipe-piece="'+id+'"]');
+    let preview;
+    function Workshop({copy}) {
+      const [draft,tryLook] = useState(null);
+      const [appearance,save] = useState(garage[copy]);
+      preview = draft ?? appearance;
+      return h(VehicleAppearance,{ vehicle,profile,glass:tint,draft,tryLook,appearance,
+        apply:look=>{garage[copy]=look;save(look);},canSave:true,navigation:null,
+        skins:[{id:"factory"}],presets:[],onStagesChange:value=>saveBuild(vehicle,{stages:value}) });
+    }
+    root = createRoot(get("main"));
+    const click = selector => act(async () => {
+      const button = get(selector);
+      assert.ok(button && !button.disabled && button.getAttribute("aria-disabled") !== "true" && !button.closest("[hidden]"),
+        "Expected an active button for " + selector);
+      button.click();
+    });
+    const open = async copy => {
+      await act(async()=>root.render(h(Workshop,{key:copy,copy})));
+      await click('[data-look="kits"]');
+    };
+    select(1);
+    saveBuild(vehicle,{stages:{tires:3,suspension:2,engine:1}});
+    await open(1);
+    const originalGear = gear();
+    await click('[data-trail-package="baja"]');
+    assert.equal(preview.trailKit,"baja");
+    assert.equal(preview.wheels.front.tread,"mud");
+    assert.match(get("[data-pending-gear]").textContent,/Baja/);
+    assert.deepEqual(suspensionView(vehicle).road,ridePresets.Baja);
+    assert.deepEqual(gear(),originalGear);
+    const input = get('[aria-label="Preset name"]');
+    await act(async()=>{
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"value").set.call(input,"Dust");
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    await click("[data-save-preset]");
+    await click(discard);
+    assert.deepEqual(gear(),originalGear);
+    assert.deepEqual(suspensionView(vehicle).road,originalGear.suspension.ride);
+    assert.deepEqual(preview,originalLook);
+    await act(async()=>{
+      select(2);
+      saveTires(vehicle,{compound:"rain",front:-1,rear:-2});
+      saveBuild(vehicle,{stages:{tires:1,suspension:0,engine:3},gearbox:"sport"});
+    });
+    await open(2);
+    const before = gear();
+    await click('[data-preset-mix="Dust"]');
+    await piece("tires");
+    assert.deepEqual(gear(),before);
+    await click(discard);
+    await piece("spoiler");
+    await piece("suspension");
+    assert.deepEqual(preview,{...secondLook,spoiler:"track"});
+    assert.deepEqual(gear(),before);
+    await click(apply);
+    assert.deepEqual(garage[2],{...secondLook,spoiler:"track"});
+    assert.deepEqual(gear().suspension.ride,ridePresets.Baja);
+    assert.deepEqual(gear().tires,before.tires);
+    assert.deepEqual(stages(),{tires:1,suspension:2,engine:3});
+    await click('[data-load-preset="Dust"]');
+    assert.equal(preview.frontBumper,"sport");
+    assert.equal(preview.trailKit,"baja");
+    await click(apply);
+    assert.equal(garage[2].body,originalLook.body);
+    assert.deepEqual(gear().tires,originalGear.tires);
+    assert.deepEqual(stages(),{tires:3,suspension:2,engine:3});
+    assert.equal(buildFor(vehicle).gearbox,"sport");
+    const full = gear();
+    assert.match(get('[data-load-preset="Legacy"]').textContent,/Appearance only/);
+    await click('[data-load-preset="Legacy"]');
+    await click(apply);
+    assert.equal(garage[2].body,"#931d29");
+    assert.deepEqual(gear(),full);
+    const air = {tires:before.tires,suspension:{setting:"aired",ride:suspensionSettings.aired.ride,stage:2}};
+    assert.equal(commitGear(vehicle,air,[]),false);
+    assert.equal(commitGear(vehicle,{...air,tires:{...air.tires,stage:9}},["air"]),false);
+    assert.deepEqual(gear(),full,"a locked or malformed set cannot apply in part");
+    await act(async()=>assert.equal(commitGear(vehicle,air,["air"]),true));
+    assert.deepEqual(gear(),air);
+    await act(async()=>select(1));
+    assert.deepEqual(gear(),originalGear);
+    assert.deepEqual(garage[1],originalLook);
+    const ae = parts => normalize({ae86_parts:parts},"ae86");
+    const pieces = recipePieces("ae86",ae({wing:"pandem",skirts:"pandem"}),ae({fogs:"mesa"}));
+    assert.deepEqual(pieces.find(p=>p.id==="ae86-wing").patch,{ae86_parts:{wing:"pandem",fogs:"mesa"}});
+    const withWheels = patch=>normalize({wheels:editWheels(initialWheels(vehicle),"both",patch)},vehicle);
+    const wheels = recipePieces(vehicle,withWheels({rim:"mesh",tread:"mud"}),withWheels({rim:"wire",tread:"rain"}));
+    assert.deepEqual(wheels.find(p=>p.id==="rims").patch.wheels,withWheels({rim:"mesh",tread:"rain"}).wheels);
+    assert.deepEqual(wheels.find(p=>p.id==="rubber").patch.wheels,withWheels({rim:"wire",tread:"mud"}).wheels);
+  } finally {
+    if (root) await act(async () => root.unmount());
+    await server?.close();
+    window.close();
+    for (const [key, descriptor] of original) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});

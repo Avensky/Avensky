@@ -236,3 +236,50 @@ impl Server {
         Ok(result)
     }
 }
+
+impl Server {
+    /// Control-plane operations serialize this purchase with job payouts,
+    /// appearance edits and character changes. All prices are checked here.
+    pub(super) async fn place_garage_order(&self, player: &str, value: &Value) -> Result<Value,String> {
+        use crate::alpha::collection::Order;
+        let owner = self.actor(player).await?;
+        if !self.private_staging || !self.player_accounts_enabled() ||
+            !self.connections.lock().await.get(player)
+                .is_some_and(|client| client.staging_session.as_deref().is_some_and(|id| !id.is_empty())) {
+            return Err("Sign in to the staging garage first.".into());
+        }
+        let slot = value["character_slot_id"].as_str().ok_or("Select a character first.")?;
+        let order: Order = serde_json::from_value(value["order"].clone()).map_err(|_|"Review this order again.")?;
+        if value["confirm"].as_bool() != Some(true) || !self.staging_craft_available(&order.vehicle)
+            || !installed_build_chassis(&order.vehicle) {
+            return Err("Confirm an installed road car.".into());
+        }
+        let mut data = self.data.lock().await;
+        let profile = data.profile(&owner)?;
+        if profile.account.is_none() || profile.active_character.as_deref() != Some(slot)
+            || !profile.characters.contains_key(slot) || self.full_garage(player, profile) {
+            return Err("Orders require the selected character's own garage.".into());
+        }
+        let mut p = profile.progression.clone();
+        let changed = p.garage_order(&order)?;
+        let result = json!({"order":order, "character_slot_id":slot,
+            "garage_revision":p.garage_revision, "garage_collection":p.collection_view(),
+            "garage_vehicles":p.garage_vehicles(), "garage_suspension":p.garage_suspension,
+            "cash":p.cash, "hero_loadouts":p.hero_loadouts, "cosmetics_revision":p.cosmetics_revision});
+        if changed {
+            let previous = data.clone();
+            data.profiles.get_mut(&owner).ok_or("Profile unavailable.")?.progression = p;
+            drop(data);
+            self.commit(previous).await?;
+        }
+        Ok(result)
+    }
+}
+
+#[test]
+fn showroom_chassis_have_road_physics() {
+    for (id, price) in crate::alpha::collection::MARKET.iter() {
+        assert!(installed_build_chassis(id), "{id}");
+        assert!([8000,16000,28000].contains(price));
+    }
+}

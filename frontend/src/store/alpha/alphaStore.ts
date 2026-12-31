@@ -147,6 +147,12 @@ export type Progression = {
   cash?: number;
   garage_vehicles?: string[];
   garage_revision?: number;
+  garage_collection?: {
+    counts: Record<string, number>;
+    active: Record<string, number>;
+    finishes: Record<string, string[]>;
+    veyrite: number;
+  };
   garage_suspension?: Record<string, string[]>;
   hauling?: import("../../game/hub/jobsModel").HaulCareer;
   driving_jobs?: import("../../game/hub/careerJobsModel").DrivingCareer;
