@@ -11,3 +11,30 @@ The recorded bank pins two independently verified, mono 48 kHz PCM16 loops (5.34
 Focused checks: `node --test frontend/tests/emergency-siren.test.mjs`. To additionally validate the actual private WAV bytes, set `AVENSKY_PRIVATE_SIREN_DIR` to a private directory containing wail.wav and yelp.wav; do not copy those recordings into the public checkout. Player input, fitted lamps, native multiplayer and physical-device audition remain separate gates.
 
 The verified delivery manifest is `frontend/scripts/staging-silverado-emergency-audio.json`. Both exact immutable staging objects were uploaded with owner-only access and fully read back: 512824 and 416614 bytes, each SHA-256 matching its runtime pin. Anonymous HEAD returned HTTP 403 for both. Only the two optimized loops are registered; the original recording stays in the licensed private source library. The staging release and in-game vehicle/audio binding still require live verification.
+
+## A10 isolated lamp fit and Utility garage preparation
+
+On the private asset host only, run
+`python3 scripts/assets/prepare-emergency-lenses.py SOURCE.glb REVIEW.json PRIVATE-OUTPUT.glb RECEIPT.json`.
+The review must match the source SHA-256 exactly. The script splits only reviewed
+red emergency triangles into tagged materials, preserving existing node
+transforms, vertex buffers, source materials and texture bytes. Ordinary lighting
+roles are checked for overlap. Never commit the reviewed triangle report or
+commercial model. The optional private Three loader test accepts
+`AVENSKY_PRIVATE_EMERGENCY_GLB` on the authorized asset host.
+
+The material binder clones each tagged lens material per instance, rejects
+incomplete side mappings, and never changes ordinary lamps. Garage inspection
+has a silent alternating preview, with reduced-motion steady illumination and
+cleanup on exit. The local showroom clock is deliberately not used by driving
+vehicles. The Utility directory has a Service/Ambulance descriptor, gated by an
+installed authoritative ground/utility profile and the existing garage ownership
+filter. No profile, asset release membership, or server admission is added here.
+
+A09 native handling passed its four candidate tests; that test-only profile
+still needs production registration after license clearance. Before activation,
+confirm player plates and ordinary road lights, wire driver input and authoritative
+replicated emergency mode/epoch (including remote vehicles and teardown), connect
+the shared sound owner to the recorded bank, and test the normal garage-to-world
+round trip. Never publish an uncleared donor or expose the local preview as a
+player-entitlement or driving implementation.

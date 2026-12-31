@@ -1,3 +1,4 @@
+import { AMBULANCE_ID } from "../../vehicles/emergency/emergencyLenses.ts";
 import type { HEROES } from "../../store/alpha/alphaStore";
 import { roadMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
 
@@ -35,6 +36,7 @@ const models: Record<string, [Category, ...Description]> = {
 };
 
 const fleet: Record<string, Description> = {
+  [AMBULANCE_ID]: ["Service", "Ambulance", "Silverado Ambulance", "Chevrolet Chevy EMS medical rescue emergency response paramedic"],
   "stage-supra-1998": ["Sports cars", "Sports coupe", "1998 Toyota Supra"],
   "stage-nissan-gt-r-black-edition": ["Patrol", "Patrol car", "Nissan GT-R Patrol", "police"],
   "stage-city-bus": ["Bus & van", "Transit bus", "City Bus", "passenger"],
@@ -143,7 +145,10 @@ export function vehicleDirectory(heroes: readonly Hero[], vehicles: readonly Sta
       const terms = indexTerms(name, hero.name, hero.vehicle, hero.id, VEHICLE_CLASSES[category], group, type, aliases, hero.role, "garage customize");
       return { id: hero.id, name, category, group, type, terms, hero, access: "garage" as const };
     }),
-    ...vehicles.map(craft => {
+    // The ambulance is not a reference preview. A future release must provide
+    // the matching authoritative profile and verified asset before exposing it.
+    ...vehicles.filter(craft => craft.id !== AMBULANCE_ID ||
+      (installed.has(AMBULANCE_ID) && craft.motion === "ground" && craft.fleetGroup === "utility")).map(craft => {
       const category = fleetClass(craft);
       const [group, type, name = craft.label, aliases = ""] = describeCraft(craft);
       const access = installed.has(craft.id) ? "trial" as const : "preview" as const;

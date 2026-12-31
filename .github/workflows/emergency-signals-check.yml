@@ -4,6 +4,13 @@ on:
     paths:
       - 'frontend/src/vehicles/emergency/**'
       - 'frontend/tests/emergency-siren.test.mjs'
+      - 'frontend/tests/emergency-lenses.test.mjs'
+      - 'frontend/tests/workshop-roles.test.mjs'
+      - 'frontend/tests/workshop-search.test.mjs'
+      - 'frontend/src/game/preview/GarageFleetPreview.tsx'
+      - 'frontend/src/game/alpha/vehicleDirectory.ts'
+      - 'frontend/src/game/heroes/workshopGroups.ts'
+      - 'scripts/assets/*emergency-lenses.py'
       - 'frontend/scripts/staging-silverado-emergency-audio.json'
       - '.github/workflows/emergency-signals-check.yml'
 permissions:
@@ -19,4 +26,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test frontend/tests/emergency-siren.test.mjs
+      - run: python3 scripts/assets/test-prepare-emergency-lenses.py
+      - run: node --test frontend/tests/emergency-siren.test.mjs frontend/tests/emergency-lenses.test.mjs frontend/tests/workshop-roles.test.mjs frontend/tests/workshop-search.test.mjs
+      - run: node frontend/scripts/vehicle-menu-flow.mjs
