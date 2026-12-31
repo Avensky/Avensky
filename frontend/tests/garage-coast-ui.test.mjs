@@ -113,7 +113,18 @@ test('BRZ Coast body kits preview, inspect, save and restore without selecting a
       useCoastError.setState(false);
       useCoastReady.setState(true);
     });
+    // Discard a widebody while inside one of its exclusive part pickers.
     await kit('v2');
+    await layer('wing');
+    await click(discard);
+    assert.deepEqual(draft(),originalLook);
+    assert.equal(get('[data-kit-back]'),null);
+    assert.equal(get('[data-kit-layer=wing]'),null);
+    assert.ok(get('[data-kit-layer=frontBumper]'));
+    assert.equal(saves().length,0);
+    await layer('wide');
+    await kit('v2');
+    assert.equal(get('[data-kit-back]').dataset.kitBack,'wide');
     assert.equal(draft().coast_base,'gt86');
     await layer('base');
     await base('frs');
