@@ -265,10 +265,10 @@ mod tests {
             error = error.max(delta(index));
             if error > 1.65 || (p.y - path[index][1]).abs() > 2.5 || tick-last_progress > (6./SIMULATION_DT) as usize { break; }
             let remaining = stations[n-1] - stations[index];
-            // Finish on the eased foot of the hill, clear of the steep descent.
-            let ending = remaining < if hill { 1.5 } else { 4. };
+            let ending = remaining < 4.;
             let settle = tick < (2./SIMULATION_DT) as usize;
-            let cruise = if corridor || fork || return_loop || outer { 5.5 } else if parking || turn || hill { 4.5 }
+            // Cross the loose crest at a controlled crawl (about 8 mph).
+            let cruise = if hill { 3.5 } else if corridor || fork || return_loop || outer { 5.5 } else if parking || turn { 4.5 }
                 else if avenue || boulevard || ramp || station || crossing { 9. } else {
                 let bend = if exit4 { (p.x - 7379.97).hypot(p.z - 15475.71) }
                     else if north_exit { (p.x - 7715.8).hypot(p.z - 15475.615) }
