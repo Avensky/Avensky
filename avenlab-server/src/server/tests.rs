@@ -2467,6 +2467,43 @@ async fn reads_leave_other_social_subscribers_alone_and_mutations_still_broadcas
 }
 
 #[tokio::test]
+async fn additional_game_masters_require_registered_profile_ids() {
+    let mut s = server(4, 10);
+    s.private_staging = true;
+    s.accounts = Some(AccountAccess::default());
+    let (original, original_id, _) = client(&s, "Original").await;
+    let (first, first_id, _) = client(&s, "First").await;
+    let (second, second_id, _) = client(&s, "Second").await;
+    let (ordinary, _, _) = client(&s, "Ordinary").await;
+    s.staff.master = original_id["profile_id"].as_str().unwrap().to_owned();
+    for id in [&first_id, &second_id] {
+        s.staff.staging_masters.insert(id["profile_id"].as_str().unwrap().to_owned());
+    }
+    let review = json!({"action":"pair_scenes_get"});
+    for socket in [&original, &first, &second, &ordinary] {
+        assert!(s.handle(socket, review.clone()).await.is_err(), "guests cannot administer");
+    }
+    for (socket, login) in [(&original,"master_original"), (&first,"master_first"), (&second,"master_second"), (&ordinary,"master_ordinary")] {
+        s.handle(socket, json!({"action":"account_register","login":login,
+            "password":"long player passphrase for testing","name":"Test"})).await.unwrap();
+    }
+    for (socket, identity) in [(&original,&original_id), (&first,&first_id), (&second,&second_id)] {
+        assert!(s.handle(socket, review.clone()).await.is_ok());
+        let data = s.data.lock().await;
+        let profile = data.profile(identity["profile_id"].as_str().unwrap()).unwrap();
+        let permissions = s.staff.permissions(profile);
+        assert!(permissions.game_master && permissions.edit_characters && permissions.edit_main_world);
+        assert!(s.full_garage(socket, profile));
+    }
+    assert!(s.handle(&ordinary, review.clone()).await.is_err());
+    s.staff.staging_masters.remove(first_id["profile_id"].as_str().unwrap());
+    assert!(s.handle(&first, review.clone()).await.is_err());
+    assert!(s.handle(&second, review.clone()).await.is_ok());
+    assert!(s.handle(&original, review).await.is_ok());
+    cleanup(s).await;
+}
+
+#[tokio::test]
 async fn game_master_controls_roster_main_world_and_matchmaking() {
     let mut s = server(4, 10);
     s.accounts = Some(AccountAccess::default());

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { Group, ShaderLib, SRGBColorSpace } from "three";
+import { BufferGeometry, Group, Mesh, PerspectiveCamera, Vector3, ShaderLib, SRGBColorSpace } from "three";
+import { supra98DriverEye } from "../src/vehicles/tools/supra98Eye.ts";
+import { supra98Ground } from "../src/vehicles/tools/factoryWheelFit.ts";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { shadeSupra98Gauges, watchSupra98Cluster } from "../src/vehicles/tools/supra98Gauges.ts";
 
@@ -19,6 +21,7 @@ function compile() {
   shadeSupra98Gauges(shader, {value:false});
   assert.match(shader.vertexShader, /varying vec3 a80Dial/);
   assert.match(shader.fragmentShader, /texture2D\(a80Dials, a80Dial.xy\)/);
+  assert.match(shader.fragmentShader, /!a80LiveCluster \|\| a80Dial\.x > \.625/);
   return shader.uniforms.a80Dials.value;
 }
 
@@ -88,4 +91,50 @@ test("an installed instrument cluster takes precedence in either order", () => {
   stop();
   root.remove(live);
   assert.equal(cluster.value, true);
+});
+
+test("A80 driver can see both fitted live dials through a change of model scale", () => {
+  for (const modelScale of [1, 1.25]) {
+    const originY = .51 * modelScale;
+    const root = new Group(), dash = new Group();
+    root.position.y = -originY - supra98Ground * modelScale;
+    root.scale.setScalar(modelScale);
+    dash.name = "int";
+    root.add(dash);
+    const speed = new Mesh(new BufferGeometry()), tach = new Mesh(new BufferGeometry());
+    speed.name = "supra98-MPH-dial";
+    tach.name = "supra98-RPM-dial";
+    const originals = [speed.geometry, tach.geometry];
+    const active = {value:false};
+    root.add(speed);
+    const stop = watchSupra98Cluster(root, active);
+    root.add(tach);
+    const eye = new Vector3(...supra98DriverEye({originY, modelScale}));
+    const camera = new PerspectiveCamera(55, 9/16, .01, 40);
+    camera.position.copy(eye);
+    camera.lookAt(eye.x, eye.y, eye.z + 20);
+    camera.updateMatrixWorld();
+    let releases = 0;
+    for (const [i, mesh] of [speed, tach].entries()) {
+      const { position, uv } = mesh.geometry.attributes;
+      assert.notEqual(mesh.geometry, originals[i]);
+      const center = new Vector3().fromBufferAttribute(position, 0);
+      assert.ok(Math.abs(center.x - [-.170977, -.266963][i]) < .0001);
+      assert.ok(Math.abs(center.y - [.603603, .624746][i]) < .0001);
+      for (let j = 1; j < position.count; j++) {
+        const point = new Vector3().fromBufferAttribute(position, j);
+        assert.ok(Math.abs(point.z - center.z - .203 * (point.y - center.y)) < .0001);
+        assert.ok((point.x-center.x) * (uv.getX(j)-.5) <= 1e-7);
+        const ndc = point.applyMatrix4(mesh.matrixWorld).project(camera);
+        assert.ok(Math.abs(ndc.x) < 1 && Math.abs(ndc.y) < 1 && Math.abs(ndc.z) < 1);
+      }
+      mesh.geometry.addEventListener("dispose", () => ++releases);
+    }
+    root.remove(speed);
+    assert.equal(speed.geometry, originals[0]);
+    assert.ok(active.value);
+    stop();
+    assert.equal(tach.geometry, originals[1]);
+    assert.equal(releases, 2);
+  }
 });

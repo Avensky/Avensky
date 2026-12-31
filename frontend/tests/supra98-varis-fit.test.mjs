@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import {Group,Vector3} from 'three';
 import {loadVehicleGeometry} from '../scripts/load-vehicle-geometry.mjs';
-import {auditSupra98VarisHoodClearance,fitSupra98VarisHood} from '../scripts/supra98-varis-fit.mjs';
+import {auditSupra98VarisHoodClearance,fitSupra98VarisHatch,fitSupra98VarisHood} from '../scripts/supra98-varis-fit.mjs';
 
 test('Varis fit cannot admit missing or unrecognized donor geometry',()=>{
   assert.throws(()=>fitSupra98VarisHood(new Group(),new Group()),/mesh missing/);
@@ -77,4 +77,33 @@ test('actual private Varis assembly fails closed when its carbon underside cross
   console.log('Private sweep status',report.status, 'angles',report.samples.length,
     'paint contact samples',report.samples.filter(s=>s.paint.length).length,
     'carbon contact samples',report.samples.filter(s=>s.carbon.length).length);
+});
+
+
+test('unrecognized hatch or missing donor cannot produce a modular fit',()=>{
+  assert.throws(()=>fitSupra98VarisHatch(new Group(),new Group()),/mesh missing/);
+});
+
+test('actual private Varis hatch keeps its lip and excludes both widened quarter panels', {
+  skip: !SUPRA_BASE_GLB || !SUPRA_VARIS_GLB ? 'requires both approved private objects' : false
+}, async()=>{
+  const [factory,donor]=await Promise.all([SUPRA_BASE_GLB,SUPRA_VARIS_GLB].map(async p=>
+    (await loadVehicleGeometry(await readFile(p))).scene));
+  const original=donor.getObjectsByProperty('isMesh',true).find(m=>m.name.includes('Wing6b_Paint'));
+  const source=original.geometry.attributes.uv,index=original.geometry.index.array.slice();
+  const fitted=fitSupra98VarisHatch(factory,donor);
+  assert.equal(fitted.status,'candidate-window-frame-only');
+  assert.equal(fitted.geometry.index.count,2286*3);
+  assert.equal(fitted.geometry.attributes.position.count,1389);
+  assert.equal(fitted.audit.excludedQuarterTriangles,3144);
+  const uv=fitted.geometry.attributes.uv;
+  for(let i=0;i<uv.count;i++){
+    const j=fitted.sourceVertices[i];
+    assert.ok(uv.getX(i)===source.getX(j)&&uv.getY(i)===source.getY(j),'preserve source UVs');
+  }
+  assert.ok(index.every((v,i)=>v===original.geometry.index.array[i]),'source index unchanged');
+  assert.ok(fitted.audit.innerWidthRmsMm<3&&fitted.audit.innerHeightRmsMm<3);
+  assert.ok(fitted.audit.apertureSamples>=50);
+  console.log('Private hatch frame audit',JSON.stringify(fitted.audit));
+  fitted.geometry.dispose();
 });

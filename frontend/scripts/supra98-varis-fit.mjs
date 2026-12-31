@@ -1,4 +1,4 @@
-import { Box3, Line3, Matrix4, Vector3 } from 'three';
+import { Box3, BufferGeometry, Float32BufferAttribute, Line3, Matrix4, Vector3 } from 'three';
 import { ExtendedTriangle, MeshBVH } from 'three-mesh-bvh';
 
 // Offline fit only. No model bytes, garage option, attachment, or save mapping.
@@ -258,4 +258,130 @@ export function auditSupra98VarisHoodClearance(factoryScene,donorScene) {
     fitted.paint.dispose(); fitted.carbon.dispose();
     for(const geo of disposable) geo.dispose();
   }
+}
+
+
+// The Varis part called "wing" is three welded components: one complete
+// hatch with integral lip, plus two widened quarter panels. Only the central
+// hatch is eligible for this *offline* fit. Never graft the quarter panels,
+// or claim the lip is a separate interchangeable bolt-on spoiler.
+const FACTORY_HATCH = ['boot_ok001_2',1935,7293,0xd083e715];
+const VARIS_HATCH = ['varis_BWing6b_Paint_Geo_lodA_Wing6b_Paint_Geo_lodA_Toy_79cb8af',3220,16290,0x3eb68a6d];
+
+function weldedComponents(part) {
+  const parents=part.points.map((_,i)=>i), keys=new Map();
+  const root=i=>{ while(parents[i]!==i){parents[i]=parents[parents[i]];i=parents[i];}return i; };
+  const join=(a,b)=>{a=root(a);b=root(b);if(a!==b)parents[b]=a;};
+  for(let i=0;i<part.points.length;i++){
+    const key=part.points[i].toArray().map(n=>Math.round(n*10000)).join(',');
+    if(keys.has(key))join(i,keys.get(key));else keys.set(key,i);
+  }
+  for(let i=0;i<part.indices.length;i+=3){
+    join(part.indices[i],part.indices[i+1]);join(part.indices[i],part.indices[i+2]);
+  }
+  const groups=new Map();
+  for(let i=0;i<part.indices.length;i+=3){
+    const a=part.indices[i],key=root(a);
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(a,part.indices[i+1],part.indices[i+2]);
+  }
+  return [...groups.values()].map(indices=>{
+    const vertices=[...new Set(indices)], bounds=new Box3();
+    for(const i of vertices)bounds.expandByPoint(part.points[i]);
+    return {points:part.points,indices,bounds,vertices};
+  });
+}
+
+function ringSection(g,z) {
+  const hits=[];
+  for(let i=0;i<g.indices.length;i+=3)for(let e=0;e<3;e++){
+    const a=g.points[g.indices[i+e]],b=g.points[g.indices[i+(e+1)%3]];
+    if(a.z===b.z||z<Math.min(a.z,b.z)||z>Math.max(a.z,b.z))continue;
+    hits.push(a.clone().lerp(b,(z-a.z)/(b.z-a.z)));
+  }
+  if(!hits.length)throw new Error('Missing hatch cross-section');
+  const low=Math.min(...hits.map(p=>p.x)),high=Math.max(...hits.map(p=>p.x)),center=(low+high)*.5;
+  const left=hits.filter(p=>p.x<center),right=hits.filter(p=>p.x>=center);
+  if(!left.length||!right.length)throw new Error('Missing hatch side');
+  const il=Math.max(...left.map(p=>p.x)),ir=Math.min(...right.map(p=>p.x));
+  return {outer:[low,high],inner:[il,ir],y:[
+    Math.max(...left.filter(p=>p.x>=il-.002).map(p=>p.y)),
+    Math.max(...right.filter(p=>p.x<=ir+.002).map(p=>p.y)),
+  ]};
+}
+const openRing=s=>s.inner[1]-s.inner[0]>.25;
+
+function compactHatch(part,component,mapper,scale) {
+  const source=part.mesh.geometry;
+  if(part.mesh.isSkinnedMesh||source.attributes.tangent||source.attributes.uv1||
+      Object.values(source.morphAttributes).some(a=>a.length)) throw new Error('Unsupported hatch donor attributes');
+  const baked=source.clone().applyMatrix4(part.matrix);
+  try {
+    const {position,normal,uv}=baked.attributes, mapping=new Map(), p=[],n=[],u=[];
+    const point=new Vector3(),norm=new Vector3();
+    for(const i of component.vertices){
+      mapping.set(i,mapping.size);
+      const v=mapper(point.fromBufferAttribute(position,i));
+      norm.fromBufferAttribute(normal,i).divide(scale).normalize();
+      if(!finite(v)||!finite(norm))throw new Error('Non-finite hatch fit');
+      p.push(...v.toArray());n.push(...norm.toArray());u.push(uv.getX(i),uv.getY(i));
+    }
+    const geo=new BufferGeometry();
+    geo.setAttribute('position',new Float32BufferAttribute(p,3));
+    geo.setAttribute('normal',new Float32BufferAttribute(n,3));
+    geo.setAttribute('uv',new Float32BufferAttribute(u,2));
+    geo.setIndex(component.indices.map(i=>mapping.get(i)));
+    geo.computeBoundingBox();geo.computeBoundingSphere();
+    return geo;
+  } finally { baked.dispose(); }
+}
+
+/** Fit the central hatch against the stock window FRAME. This does not
+ * certify actual glass contact, the tail panel, rear lamps, seals, opening
+ * motion, or material appearance. No factory part is hidden or changed. */
+export function fitSupra98VarisHatch(factoryScene,donorScene) {
+  const factory=extract(factoryScene,FACTORY_HATCH),donor=extract(donorScene,VARIS_HATCH);
+  const a=weldedComponents(factory),b=weldedComponents(donor);
+  const stock=a.filter(g=>g.vertices.length===818&&g.indices.length===1034*3);
+  const center=b.filter(g=>g.vertices.length===1389&&g.indices.length===2286*3);
+  if(stock.length!==1||center.length!==1||b.length!==3||
+     b.filter(g=>g.indices.length===1572*3).length!==2)
+    throw new Error('Hatch or quarter-panel topology changed');
+  const A=stock[0],B=center[0],sizeA=A.bounds.getSize(new Vector3()),sizeB=B.bounds.getSize(new Vector3());
+  const cA=A.bounds.getCenter(new Vector3()),cB=B.bounds.getCenter(new Vector3());
+  const sx=sizeA.x/sizeB.x,sz=sizeA.z/sizeB.z;
+  if(!Number.isFinite(sx+sz)||sx<.75||sx>.86||sz<.75||sz>.86) throw new Error('Hatch source extent changed');
+  const map=(p,dy=0)=>new Vector3((p.x-cB.x)*sx+cA.x,p.y*sx+dy,(p.z-cB.z)*sz+cA.z);
+  const mapped={points:B.points.map(p=>map(p)),indices:B.indices};
+  // Fit a single vertical datum from the inner window-frame edges only.
+  // The rear lip deliberately differs from the stock tail: don't flatten it.
+  const offsets=[];
+  for(let i=0;i<21;i++){
+    const z=zAt(A,.25+.64*i/20),one=ringSection(A,z),two=ringSection(mapped,z);
+    if(openRing(one)&&openRing(two)) for(let j=0;j<2;j++) offsets.push(one.y[j]-two.y[j]);
+  }
+  if(offsets.length<30)throw new Error('Insufficient common window opening');
+  offsets.sort((a,b)=>a-b);
+  const dy=offsets[Math.floor(offsets.length/2)];
+  if(!Number.isFinite(dy)||Math.abs(dy)>.1)throw new Error('Hatch vertical datum changed');
+  const geometry=compactHatch(donor,B,p=>map(p,dy),new Vector3(sx,sx,sz));
+  try {
+    // Audit the actual transformed triangles, not the training sections.
+    const f=meshData(geometry,'hatch');
+    const errors=[];let apertureSamples=0,openingMismatch=0;
+    for(let i=0;i<99;i++){
+      const z=zAt(A,(i+.63)/100),one=ringSection(A,z),two=ringSection(f,z);
+      if(openRing(one)!==openRing(two))openingMismatch++;
+      if(!openRing(one)||!openRing(two))continue;
+      apertureSamples++;
+      for(let j=0;j<2;j++)errors.push([(one.inner[j]-two.inner[j])*PHYSICAL_MM,(one.y[j]-two.y[j])*PHYSICAL_MM]);
+    }
+    const rms=k=>Math.sqrt(errors.reduce((sum,row)=>sum+row[k]**2,0)/errors.length);
+    const max=k=>Math.max(...errors.map(row=>Math.abs(row[k])));
+    const audit={apertureSamples,openingMismatch,innerWidthRmsMm:rms(0),innerHeightRmsMm:rms(1),
+      maxInnerWidthMm:max(0),maxInnerHeightMm:max(1),excludedQuarterTriangles:2*1572};
+    if(apertureSamples<50||openingMismatch>2||audit.innerWidthRmsMm>3||audit.innerHeightRmsMm>3||
+      audit.maxInnerWidthMm>15||audit.maxInnerHeightMm>7)throw new Error('Hatch window-frame aperture differs');
+    return {geometry,audit,sourceVertices:[...B.vertices],status:'candidate-window-frame-only'};
+  } catch(error){geometry.dispose();throw error;}
 }
