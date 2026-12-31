@@ -10,7 +10,7 @@ import outlets from "../src/vehicles/tools/exhaustOutlets.json" with { type: "js
 import { ae86DetailSlot } from "../src/vehicles/tools/ae86Details.ts";
 import { prepareLampLenses } from "../src/vehicles/tools/lampLenses.ts";
 import { prepareAe86FleetTrim } from "../src/vehicles/tools/assetMaterialRepairs.ts";
-import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts";
+import { isVehicleWindowMaterial, prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts";
 import { splitAe86DriverDoor } from "../src/game/preview/ae86DriverDoor.ts";
 
 test("the fixed AE86 covers and clear popup lenses can share a source without sharing a tint", () => {
@@ -184,4 +184,76 @@ test("installed AE86 has detailed steering, exhaust, wipers, cloth and door hard
     assert.equal(door.geometry.index.count, triangles * 3);
     assert.ok(door.geometry.hasAttribute("color"));
   }
+});
+
+test("AE86 cabin glazing keeps source identity and an independent tint in the road and garage rigs", async t => {
+  const vite = await createServer({ configFile: false, appType: "custom", logLevel: "error",
+    optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false } });
+  t.after(() => vite.close());
+  const { setupVehicleParts } = await vite.ssrLoadModule("/src/vehicles/tools/setupVehicleParts.tsx");
+  const path = process.env.AVENSKY_AE86_MODEL_PATH ??
+    new URL("../public/models/vehicles/land/sports-cars/ae86/model.glb", import.meta.url);
+  const bytes = await readFile(path);
+  if (bytes.toString("ascii", 0, 4) !== "glTF") return t.skip("Install the factory AE86 through Git LFS");
+  const { scene } = await loadVehicleGeometry(bytes);
+  const original = scene.getObjectByName("Glass");
+  assert.ok(original, "Factory Glass assembly");
+  const paneSlots = root => {
+    const materials = [];
+    root.traverse(object => {
+      if (!(object instanceof Mesh)) return;
+      for (const material of [object.material].flat())
+        if (isVehicleWindowMaterial(material.name, object, "ae86")) materials.push(material);
+    });
+    return materials;
+  };
+  const source = paneSlots(original);
+  assert.ok(source.length > 0, "Actual factory window material must be recognized");
+  const groups = [{name:"BODY",parts:["Glass"],transparent:["Glass"]}];
+  const a = setupVehicleParts({ scene, model:"ae86", groups }).clonesByGroup.BODY.Glass;
+  const b = setupVehicleParts({ scene, model:"ae86", groups }).clonesByGroup.BODY.Glass;
+  const garage = prepareVehicleVisual(scene, "ae86");
+  t.after(() => garage.dispose());
+  const roadA = paneSlots(a), roadB = paneSlots(b), parked = paneSlots(garage.root.getObjectByName("Glass"));
+  assert.deepEqual(roadA.map(m=>m.name), source.map(m=>m.name));
+  for (const set of [roadA,roadB,parked]) {
+    assert.equal(set.length,source.length);
+    for (const m of set) assert.ok(m.transparent && !m.depthWrite && m.opacity > 0 && m.opacity < 1);
+  }
+  for (let i=0;i<source.length;i++) {
+    assert.notEqual(roadA[i],source[i]); assert.notEqual(roadA[i],roadB[i]);
+    assert.notEqual(roadA[i],parked[i]);
+    const opacity = roadB[i].opacity;
+    roadA[i].opacity = .05;
+    assert.equal(roadB[i].opacity,opacity);
+  }
+  for (const set of [roadA,roadB]) for (const m of new Set(set)) m.dispose();
+});
+
+test("AE86 window classification excludes neighboring opaque and optical surfaces", () => {
+  const glass = new Group(); glass.name = "Glass";
+  const pane = new Mesh(); pane.name = "Pane"; glass.add(pane);
+  const lens = new Mesh(); lens.name = "LightLenses";
+  assert.equal(isVehicleWindowMaterial("Glass.002", pane, "ae86"),true);
+  for (const name of ["RubberSeal","LightGlass","GlassSurround","MirrorGlass","BlackPlastic"])
+    assert.equal(isVehicleWindowMaterial(name,pane,"ae86"),false,name);
+  assert.equal(isVehicleWindowMaterial("Glass.002",lens,"ae86"),false);
+});
+
+test("AE86 live rig leaves window tint isolated, even with a shared authored slot", async t => {
+  const vite = await createServer({ configFile: false, appType: "custom", logLevel: "error",
+    optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false } });
+  t.after(() => vite.close());
+  const { setupVehicleParts }=await vite.ssrLoadModule("/src/vehicles/tools/setupVehicleParts.tsx");
+  const scene=new Group(), glass=new Group();glass.name="Glass";scene.add(glass);
+  const source=new MeshStandardMaterial({name:"Glass.002"}), pane=new Mesh(new BoxGeometry(),source);
+  pane.name="Pane";glass.add(pane);
+  const groups=[{name:"BODY",parts:["Glass"],transparent:["Glass"]}];
+  const build=()=>setupVehicleParts({scene,model:"ae86",groups}).clonesByGroup.BODY.Glass.children[0].material;
+  const a=build(),b=build();
+  assert.equal(a.name,source.name);assert.equal(b.name,source.name);
+  assert.notEqual(a,b);assert.notEqual(a,source);
+  assert.ok(a.transparent&&!a.depthWrite);assert.equal(source.transparent,false);
+  const opacity=b.opacity;a.opacity=.05;assert.equal(b.opacity,opacity);
+  a.dispose();b.dispose();source.dispose();pane.geometry.dispose();
 });
