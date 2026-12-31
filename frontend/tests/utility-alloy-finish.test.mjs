@@ -61,3 +61,60 @@ test('ambulance exact faces only, tread, body, and donor materials stay untouche
   for(const [n,m] of treads)assert.equal(n.material,m);
   restore();for(const [n,m] of faces)assert.equal(n.material,m);
 });
+
+test('Tatra six fitted wheel assemblies normalize alloy and tread only, including detached axles',()=>{
+  const root=new Group(),axles=new Group(),source=new MeshStandardMaterial({name:'Material.001',map:new Texture()});
+  const data=[
+    ['FrontLeft',[[3513,6402],[3028,3300],[81,81]]],['FrontRight',[[3417,6300],[3155,3411],[69,69]]],
+    ['MiddleLeft',[[6732,11166],[4762,5718],[532,540]]],['MiddleRight',[[6473,9699],[4782,6174],[1210,1554]]],
+    ['RearLeft',[[5049,8184],[6308,8604],[611,633]]],['RearRight',[[5487,8814],[6082,7998],[615,615]]],
+  ];
+  const wheels=[];
+  for(const [name,parts] of data){const hub=new Group();hub.name='Tatra'+name;axles.add(hub);
+    for(const [i,[v,k]] of parts.entries()){const n=mesh(name+'_Object_'+(19+i),source,v,k);hub.add(n);wheels.push(n);}}
+  const body=mesh('TatraDumpBody',source);root.add(body);
+  assert.equal(prepareUtilityAlloys('stage-tatra-815',root),undefined);
+  const restore=prepareUtilityAlloys('stage-tatra-815',root,axles);assert.ok(restore);
+  for(const n of wheels){assert.notEqual(n.material,source);assert.equal(n.material.map,source.map);const s=shader(n.material);assert.match(s,/float rubberMask/);assert.match(s,/smoothstep\(\.20,\.23/);}
+  assert.equal(body.material,source);restore();restore();
+  for(const n of wheels)assert.equal(n.material,source);
+  wheels[0].geometry.setIndex([0,1,2]);assert.equal(prepareUtilityAlloys('stage-tatra-815',root,axles),undefined);
+});
+
+test('forklift isolates four disconnected rim rings and tire carcasses inside the packed body',()=>{
+  const root=new Group(),parent=new Group();parent.name='Forklift_000';root.add(parent);
+  const source=new MeshStandardMaterial({name:'Forklift2',map:new Texture(),roughness:.6});
+  const regions=[
+    [198,2971,-4052,1365,136,1318,1318],[198,-2822,-4052,1356,136,1318,1318],
+    [198,2796,-4305,-5923,110,1071,1071],[198,-2625,-4305,-5932,110,1071,1071],
+    [228,2616,-4052,1365,838,2531,2532],[228,-2467,-4052,1357,838,2531,2532],
+    [228,2508,-4305,-5924,682,2060,2061],[228,-2336,-4305,-5931,682,2060,2061],
+  ];
+  const pos=[],idx=[];
+  for(const [count,x,y,z,dx,dy,dz] of regions){
+    const offset=pos.length/3;
+    // Independent connected synthetic rings with exact extrema and unique vertices.
+    for(let i=0;i<count;i++){
+      const t=i/count*2*Math.PI;
+      pos.push(x+(i%2?-.5:.5)*dx,y+Math.cos(t)*dy/2,z+Math.sin(t)*dz/2);
+    }
+    // Explicit extrema make the test independent of odd half-ring sampling.
+    pos[3*(offset+1)+1]=y+dy/2;pos[3*(offset+2)+1]=y-dy/2;
+    pos[3*(offset+3)+2]=z+dz/2;pos[3*(offset+4)+2]=z-dz/2;
+    for(let i=1;i<count-1;i++)idx.push(offset,offset+i,offset+i+1);
+  }
+  const outside=pos.length/3;
+  while(pos.length/3<8915)pos.push(0,0,8000+pos.length);
+  while(idx.length<24600)idx.push(outside,outside+1,outside+2);
+  const g=new BufferGeometry();g.setAttribute('position',new Float32BufferAttribute(pos,3));g.setAttribute('uv',new Float32BufferAttribute(new Float32Array(8915*2),2));g.setIndex(idx);
+  const n=new Mesh(g,source);n.name='Mesh';parent.add(n);
+  const fork=mesh('Forks_and_carriage',source);parent.add(fork);
+  const restore=prepareUtilityAlloys('stage-forklift',root);assert.ok(restore);
+  assert.notEqual(n.geometry,g);assert.equal(g.attributes.wheelFinishRegion,undefined);
+  const a=n.geometry.attributes.wheelFinishRegion;let rim=0,tire=0;
+  for(let i=0;i<a.count;i++){rim+=a.getX(i);tire+=a.getY(i);assert.ok(a.getX(i)+a.getY(i)<=1);}
+  assert.equal(rim,792);assert.equal(tire,912);assert.equal(a.getX(outside),0);assert.equal(a.getY(outside),0);
+  assert.match(shader(n.material),/wheelFinishMask.x/);assert.equal(fork.material,source);assert.equal(n.material.map,source.map);
+  restore();restore();assert.equal(n.geometry,g);assert.equal(n.material,source);
+  g.attributes.position.setX(0,0);assert.equal(prepareUtilityAlloys('stage-forklift',root),undefined);
+});
