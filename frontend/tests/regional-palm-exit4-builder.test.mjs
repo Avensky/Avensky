@@ -117,6 +117,35 @@ test("Each side of the overpass has one undivided bicycle lane, including both g
   }
 });
 
+test("Only the eastbound sidewalk crosses I-5 and both north landings meet the curb",()=>{
+  const {walks,curbs}=detail,mid=15475.615;
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<.001,`${a} differs from ${b}`);
+  const [start,,back]=curbs[0],[,end,,far]=curbs.at(-1);
+  assert.equal(start[0],7412);
+  assert.equal(end[0],7690);
+  assert.ok(walks.some(([,b,,d])=>b.join()===start.join() && d.join()===back.join()));
+  assert.ok(walks.some(([a,,c])=>a.join()===end.join() && c.join()===far.join()));
+  assert.ok(!walks.some(([a,b])=>a[0]<7690 && b[0]>7412 && a[2]>mid-17 && a[2]<mid));
+  for(const [i,[a,b,c,d]] of curbs.entries()){
+    if(i)assert.deepEqual([a,c],[curbs[i-1][1],curbs[i-1][3]]);
+    near(a[2]-c[2],i===0?2.1:.4);
+    near(b[2]-d[2],i===curbs.length-1?2.1:.4);
+    if(a[0]<7470 || b[0]>7600)continue;
+    const x=(a[0]+b[0])/2,edge=(a[2]+b[2])/2;
+    const south=walks.find(([l,r])=>l[0]===a[0] && r[0]===b[0] && l[2]>mid);
+    assert.ok(south);
+    near(south[2][2]-south[0][2],2.1);
+    // The removed walk must not leave a flat shelf above the freeway.
+    const top=(a[1]+b[1])/2;
+    near(elevation(plan.soil,x,edge-.1),top);
+    assert.ok(elevation(plan.soil,x,edge-1)<top-1);
+    near(elevation(plan.soil,x,(south[0][2]+south[1][2])/2+1),top);
+    // Match the inner face of the parapet along every span section.
+    for(const p of [a,b])assert.ok(plan.walls.some(face=>face.some(([u,y,z])=>
+      u===p[0] && y>p[1]+1 && Math.abs(z-(p[2]-.17))<.001)));
+  }
+});
+
 test("Both entrance drives begin in an avenue through lane and sweep the entire right turn",()=>{
   const mid=15475.615;
   for(const [d,guide] of [[-1,plan.routes.coronadoLoopSouth],[1,plan.routes.coronadoLoopNorth]]) {

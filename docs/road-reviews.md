@@ -156,7 +156,12 @@ Heading west toward Hollister, look for one left, two through and one
 right into the I-5 South return. The right splits off before the other three
 reach the light. The reverse approach adds turn storage toward Outer Road.
 The crest carries two motor lanes and one bike lane each way. Each bike
-lane crosses the turning path in green. Entry radii, widths, tapers and elevations
+lane crosses the turning path in green. Only the eastbound (south) side
+has a sidewalk across I-5. On the westbound edge, check the narrow curb
+and rail outside the bike lane. The full sidewalks resume at the Hollister
+ramp crossing and Outer Road corner. The owner confirmed the sides.
+The 0.4 m curb, 2.1 m sidewalk and landing tapers are game estimates.
+Entry radii, widths, tapers and elevations
 are fitted estimates. Check the seven overpass and freeway guides with
 `regional_palm_exit4_bridge_loop_and_both_mainlines`.
 
