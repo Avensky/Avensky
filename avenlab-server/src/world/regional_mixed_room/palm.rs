@@ -104,6 +104,7 @@ fn regional_palm_width_and_ownership() {
 #[cfg(test)]
 mod tests {
     mod corridor;
+    mod divider;
     mod fork;
     mod turns;
 
@@ -171,6 +172,9 @@ mod tests {
         assert_eq!(room.installation()["exit_5a"], true);
         w.set_combat_allowed(false);
         assert_eq!(room.installation()["palm_streets"], 1);
+        if lane == "coronadoToPalm" {
+            divider::check(&mut w, &mut room);
+        }
         let h = match grid {
             Grid::Saturn | Grid::Boulevard | Grid::CoronadoTurn | Grid::SouthRamp | Grid::Station |
             Grid::PalmTurn | Grid::Parking | Grid::Corridor | Grid::Fork | Grid::Exit4 |

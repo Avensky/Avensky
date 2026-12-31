@@ -76,10 +76,7 @@ export function buildCoronadoNorth(westbound:Point[],palm:Point[]) {
     stripe(a,b,-7.3,4);
     stripe(a,b,7.3);
     if(dash)for(const d of [-3.65,0,3.65])stripe(a,b,d);
-    for(const sign of [-1,1]){
-      const d=sign*half,w=sign*3;
-      quad(5,a(d,-.05),b(d,-.05),b(d+w,-.41),a(d+w,-.41));
-    }
+    quad(5,a(half,-.05),b(half,-.05),b(half+3,-.41),a(half+3,-.41));
   }
   const northToPalm=link.map(({ring})=>ring(5.475)).reverse();
 
@@ -172,5 +169,8 @@ export function buildCoronadoNorth(westbound:Point[],palm:Point[]) {
 
   const exit=buildNorthExit(freeway(start),westbound,quad,triangle,rim);
   coronadoUnderNorth.unshift(...exit.under);
-  return {road,soil,paint,lamps:exit.lamps,routes:{coronadoUnderNorth,coronadoLoopNorth,outerToNorth,northToPalm,...exit.routes}};
+  // Use actual edge vertices, including the normal-to-travel sections.
+  const inside=[...link.slice(0,-1).map(p=>p.ring(-half)),
+    ...stations.slice(1).reverse().map(s=>freeway(s)(-half)),...exit.inside];
+  return {road,soil,paint,inside,lamps:exit.lamps,routes:{coronadoUnderNorth,coronadoLoopNorth,outerToNorth,northToPalm,...exit.routes}};
 }

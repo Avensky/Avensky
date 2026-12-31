@@ -1,3 +1,4 @@
+import {freewayMedian} from "./freewayMedian.ts";
 import {buildCoronadoOverpass,southLoopThroat} from "./coronadoOverpass.ts";
 import {buildCoronadoNorth} from "./coronadoNorth.ts";
 import trace from "./palmGridTrace.json" with {type:"json"};
@@ -29,8 +30,8 @@ export function buildPalmExit4(crossing:{south:P[];north:P[]},streets:{links:{ro
   // existing paired Palm decks and reserve clearance below Coronado.
   const main=gradeStreet([section(z0,x0,y0),section(14950,7132.8,3.55),section(15010,7153.1,3.75),
     section(start,7162.9,3.83),section(15090,7184,3.99),section(split,7225,4.15),
-    section(15206,7265.6,4.26),section(15275,7327.8,4.38),section(15338,7388,4.46),
-    section(15408,7458,4.54),section(15475,7520.19,4.58),section(15518.31,7556.01,4.59),section(15592,7616.95,4.62)],7);
+    section(15206,7279.4,4.26),section(15275,7347.5,4.38),section(15338,7403,4.46),
+    section(15408,7462.3,4.54),section(15475,7520.19,4.58),section(15518.31,7556.01,4.59),section(15592,7616.95,4.62)],7);
   function profile(rows:P[],z:number) {
     const [,x,y]=samplePalm(rows,z);
     const a=samplePalm(rows,z-5),b=samplePalm(rows,z+5);
@@ -257,7 +258,14 @@ export function buildPalmExit4(crossing:{south:P[];north:P[]},streets:{links:{ro
   const north=buildCoronadoNorth(bridge.routes.coronadoOverWest,crossing.north);
   lamps.push(...bridge.outerLamps,...north.lamps);
   road.push(...north.road);soil.push(...north.soil);paint.push(...north.paint);
-  return {road,soil,paint,lamps,arrowGroups,walls:bridge.walls,walks:bridge.walks,
+  const southEdge=[...crossing.south.slice(0,-1).map(([z,x,y])=>point(x+8.95,y,z)),
+    ...motor.map(r=>pos(r,r.left))];
+  const northEdge=[...crossing.north.slice(0,-1).map(([z,x,y])=>point(x-8.95,y,z)),...north.inside];
+  const divider=freewayMedian(southEdge,northEdge,[
+    {from:14624,to:14673.8,lead:38,x:z=>7073+.018*(z-14661.4)-.96*ease(14651,14626,z)},
+    {from:mid-9,to:mid+9,lead:32,x:z=>7536.5+.87*(z-mid)},
+  ],quad,bridge.walls);
+  return {road,soil,paint,lamps,arrowGroups,walls:bridge.walls,walks:bridge.walks,divider,
     routes:{exit4West:guide,...bridge.routes,...north.routes}};
 }
 

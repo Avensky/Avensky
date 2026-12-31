@@ -154,6 +154,14 @@ fitted to the two installed ends. Run `regional_palm_exit4_north_to_palm`
 for a continuous BRZ drive from Coronado Avenue through the loop, under
 the bridge, along the outside lane, up the next exit and left onto Palm.
 Check both exit banks against the same ground samples on client and server.
+Check the [I-5 divider](https://staging.avensky.com/?ib-loop-check#palm-i5divider)
+from Palm to Coronado at both road detail levels. Follow each inside yellow
+line along the bend. The two paved shoulders meet a continuous concrete
+barrier that widens around the seven bridge columns. The fitted section
+keeps at least 2 m clear on each side. Check both faces of the barrier and
+the drivable shoulders at streaming boundaries with
+`regional_palm_exit4_owns_both_shoulders_and_the_center_barrier`.
+
 Use only the approved private planting catalog in review captures.
 
 Use `splitRampIntersection` with an exit center, entrance and exit lane counts,

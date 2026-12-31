@@ -166,7 +166,7 @@ export function streamRoadSectors(
       // Dirt follows its own block owners and never marks a road ready.
       ground?.update(x,z);
       if (crossing) {
-        stream("palm-crossing",x>=6230 && x<=7640 && z>=13860 && z<=15290,palmCrossing);
+        stream("palm-crossing",x>=6230 && x<=7640 && z>=13860 && z<=15290,()=>palmCrossing(exit4));
         stream("palm-main",nearPalmMain(x,z),palmMain);
       }
       if (station) stream("palm-station",x>=6820 && x<=7980 && z>=14100 && z<=15200,palmStation);
