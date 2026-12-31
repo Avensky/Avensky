@@ -16,12 +16,12 @@ const search = (query, entries = directory) => workshopResults(entries,"cars",
 
 test("search and purchase use one base title for each Mexican GTR option",()=>{
   assert.deepEqual(search("Mexican GTR"), [cab]);
-  for (const id of [cab]) {
-    assert.deepEqual(search(streetPackage(id).label),[id]);
-    assert.deepEqual(search("Mexican GTR",garageCatalog(directory,[id])),[id]);
-    assert.ok(prices[id]>0);
-    assert.equal(workshopTrucks.filter(row=>row.id===id).length,1);
-  }
+  assert.deepEqual(search(streetPackage(cab).label),[cab]);
+  assert.deepEqual(search("Mexican GTR",garageCatalog(directory,[cab])),[cab]);
+  assert.ok(prices[cab]>0);
+  assert.equal(workshopTrucks.filter(row=>row.id===cab).length,1);
+  assert.deepEqual(search(streetPackage(ford).label),[]);
+  assert.equal(prices[ford],undefined);
   assert.deepEqual(search("Mexican GTR",garageCatalog(directory,["review-tacoma-baja"])),[]);
   assert.deepEqual(Object.keys(prices).filter(k=>/mexican|black-cherry|canyon-copper/.test(k)),[]);
 });
