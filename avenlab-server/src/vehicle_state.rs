@@ -92,7 +92,10 @@ pub struct VehicleConfig {
     pub max_steer_angle: f32,    // radians
     pub ackermann: f32,          // 0..1 blend (0 = parallel, 1 = full ackermann)
 
-    pub wheels: usize,                  // number of wheels (for load distribution);
+    /// Count of physical supports. Coaxial dual tires share one strut.
+    pub wheels: usize,
+    #[serde(skip)]
+    pub(crate) axles: Option<&'static [crate::vehicle_setup::physical_axles::Axle]>,
     pub wheel_radius: f32,              // meters (for visual size + suspension geometry)
     // This solver uses rest + max as its zero-load/full-droop length and caps
     // compression at max. These names are retained for the network config.
@@ -137,9 +140,9 @@ pub struct Vehicle {
     pub tires: crate::soft_ground::Tires,
     pub trail: crate::trail_drive::TrailDrive,
     pub(crate) hydraulics: crate::hydraulics::Controller,
-    pub(crate) landing: [crate::vehicle_forces::Landing; 4],
+    pub(crate) landing: [crate::vehicle_forces::Landing; crate::vehicle_setup::physical_axles::MAX_WHEELS],
     pub(crate) brake_heat: crate::brake_heat::BrakeHeat,
-    pub(crate) parking_tires: [Option<crate::parking_tire::Anchor>; 4],
+    pub(crate) parking_tires: [Option<crate::parking_tire::Anchor>; crate::vehicle_setup::physical_axles::MAX_WHEELS],
     pub(crate) windup: crate::windup::Windup,
     pub(crate) carried_by: Option<RigidBodyHandle>,
     pub(crate) yard_custody: bool,
@@ -183,7 +186,7 @@ pub struct Vehicle {
     pub powertrain: Powertrain,
     pub cockpit: crate::cockpit::Cockpit,
     pub rotors: [crate::aven_tire::rotation::Rotor; 4],
-    pub water_lift: [f32; 4],
+    pub water_lift: [f32; crate::vehicle_setup::physical_axles::MAX_WHEELS],
     pub(crate) small_craft: crate::naval::small_craft::Controls,
 }
 
@@ -290,6 +293,21 @@ impl VehicleConfig {
 
     pub fn nominal_chassis_y(&self, road_y: f32) -> f32 {
         self.geometry().nominal_chassis_y(road_y)
+    }
+
+    /// Same registration order for suspension, recovery and road admission.
+    pub(crate) fn support_mounts(&self) -> impl Iterator<Item = (f32, f32)> + '_ {
+        (0..self.wheels).map(move |i| {
+            let (half_track, z) = if let Some(axles) = self.axles {
+                let axle = &axles[i / 2];
+                (axle.half_track, axle.z)
+            } else if i < 2 {
+                (self.front_track_width * 0.5, self.front_axle_z)
+            } else {
+                (self.rear_track_width * 0.5, self.rear_axle_z)
+            };
+            (if i % 2 == 0 { -half_track } else { half_track }, z)
+        })
     }
 
     pub fn wheelbase(&self) -> f32 {

@@ -585,7 +585,7 @@ impl WorldRuntime {
                     .map(|input| input.playerMask);
                 let supported = car.tires.request.is_none()
                     && self.physics.wheels.get(&car.body)
-                        .is_some_and(|ws| ws.iter().filter(|w| w.grounded).count() >= 4)
+                        .is_some_and(|ws| ws.len() == car.config.wheels && ws.iter().all(|w| w.grounded))
                     && self.physics.bodies.get(car.body).is_some_and(|body| {
                         body.linvel().norm() < 0.5 && body.angvel().norm() < 0.5
                             && (body.rotation() * rapier3d::prelude::Vector::y()).y >= 0.9

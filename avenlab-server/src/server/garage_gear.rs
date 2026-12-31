@@ -9,7 +9,7 @@ fn checked_gear(vehicle: &str, setup: &Value) -> Result<Option<&'static str>, St
     } else {
         crate::world::regional_mixed_room::palm_vehicle_config(vehicle)
     }
-    .filter(|c| c.wheeled_ground() && c.wheels == 4 && !c.motorcycle)
+    .filter(|c| c.wheeled_ground() && !c.motorcycle)
     .ok_or("Unsupported running gear.")?;
     let valid = |value: &Value, keys: &[&str]| value.as_object().is_some_and(|map|
         map.len() == keys.len() && keys.iter().all(|key| map.contains_key(*key)));
@@ -145,6 +145,9 @@ fn coast_garage_gear_round_trip_is_private_bounded_and_copy_specific() {
         "tires":{"compound":"mud","front":0,"rear":0,"pressure":-1,"sidewall":1,"width":1},
         "stages":{"tires":0,"suspension":0}
     }});
+    for id in ["stage-garbage-truck", "stage-heavy-truck-01", "stage-heavy-truck-03"] {
+        assert!(checked_gear(id, &request["setup"]).is_ok(), "{id}");
+    }
     let save = |p:&Progression, request:&Value| next_save(p,"brz",request,true);
     let (key, saved) = save(&p,&request).unwrap();
     assert_eq!(key, "brz#1");

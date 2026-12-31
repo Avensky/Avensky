@@ -1,7 +1,7 @@
 import profiles from "../../avenlab-server/src/assets/work-suspension.json" with {type:"json"};
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import { hasWorkHubs, workHubHeight } from "../src/vehicles/tools/workTruckHubs.ts";
+import { hasWorkHubs, hubSampleIndex, workHubHeight } from "../src/vehicles/tools/workTruckHubs.ts";
 import { workshopMetadata, workshopTrucks } from "../src/vehicles/stagingTestVehicles.ts";
 import trucks from "../../avenlab-server/src/assets/staging-test-vehicles.json" with {type:"json"};
 import workFleet from "../../avenlab-server/src/assets/regional-work-fleet.json" with {type:"json"};
@@ -28,6 +28,40 @@ test("work rigs retain every authored hub offset from full droop to the compress
   }
   for (const id of ["stage-semi-truck-white-trailer", "review-w09-wrecker", "review-w09-trx-recovery", "stage-supra-1998", "review-tacoma-baja"]) {
     assert.ok(!hasWorkHubs(id));
+  }
+});
+
+test("each physical hub follows only its own bump and rebound regardless of snapshot order", () => {
+  const rigs = trucks.filter(t => t.wheels.length > 4);
+  assert.deepEqual(rigs.map(t => t.wheels.length).sort((a,b) => a-b), [6,6,6,10]);
+  for (const rig of rigs) {
+    const { id, originY, wheelRadius, wheels } = rig;
+    const vehicle = { ...rig, motion: "ground" };
+    const parked = wheelRadius - originY;
+    for (const moving of wheels) {
+      for (const travel of [.06, -.04]) {
+        const samples = wheels.map(hub => ({
+          left: hub.center[0] < 0, z: hub.center[2], y: parked + (hub === moving ? travel : 0),
+        })).reverse();
+        for (const hub of wheels) {
+          const index = hubSampleIndex(samples, hub, vehicle, 1);
+          assert.ok(index >= 0, id);
+          const y = workHubHeight(hub.center[1], samples[index].y, originY, wheelRadius, id);
+          assert.ok(Math.abs(y - hub.center[1] - (hub === moving ? travel : 0)) < 1e-6, id + " " + hub.name);
+        }
+      }
+    }
+  }
+});
+
+test("legacy four-contact snapshots support the dry van tractor and all three trailer axles", () => {
+  const rig = trucks.find(t => t.id === "stage-heavy-truck-01");
+  const vehicle = { ...rig, motion: "ground" };
+  assert.ok(rig.wheels.some(hub => !hub.steers && hub.center[2] > 0));
+  const samples = [rig.frontAxle, rig.rearAxle].flatMap(z => [true,false].map(left => ({ z, left })));
+  for (const hub of rig.wheels) {
+    const index = hubSampleIndex(samples, hub, vehicle, 1);
+    assert.equal(index, (hub.steers ? 0 : 2) + (hub.left ? 0 : 1));
   }
 });
 

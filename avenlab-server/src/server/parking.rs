@@ -211,17 +211,16 @@ impl WorldRuntime {
         let handle = vehicle.body;
         let config = vehicle.config;
         let body = physics.bodies.get(handle).ok_or("Car unavailable.")?;
-        if config.wheels != 4
-            || config.tracked
+        if !config.wheeled_ground()
             || body.linvel().norm() >= 0.5
             || body.angvel().norm() >= 0.5
             || (body.rotation() * Vector::y()).y < 0.9
             || !physics
                 .wheels
                 .get(&handle)
-                .is_some_and(|w| w.iter().filter(|w| w.grounded).count() == 4)
+                .is_some_and(|w| w.len() == config.wheels && w.iter().all(|wheel| wheel.grounded))
         {
-            return Err("Stop on level ground with all four wheels down first.".into());
+            return Err("Stop on level ground with all wheels down first.".into());
         }
         let current = *body.position();
         physics
@@ -274,13 +273,7 @@ impl WorldRuntime {
         let (half, center) = config.clearance_with_margin(CHASSIS_PADDING_M);
         let hull = pose * Isometry::translation(center[0], center[1], center[2]);
         // A missing deck must never resolve to the street or a different deck.
-        for (x, z) in [
-            (0., 0.),
-            (config.front_track_width * 0.5, config.front_axle_z),
-            (-config.front_track_width * 0.5, config.front_axle_z),
-            (config.rear_track_width * 0.5, config.rear_axle_z),
-            (-config.rear_track_width * 0.5, config.rear_axle_z),
-        ] {
+        for (x, z) in std::iter::once((0., 0.)).chain(config.support_mounts()) {
             if self.saved_parking_support.as_ref().is_some_and(|saved| !saved.supports(&frame, x, z)) {
                 return Err("The updated world has no parking surface here.".into());
             }

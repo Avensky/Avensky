@@ -1,6 +1,8 @@
 pub(crate) mod electra_glide;
 #[path = "work_suspension.rs"]
 pub(crate) mod work_suspension;
+#[path = "physical_axles.rs"]
+pub(crate) mod physical_axles;
 
 use rapier3d::prelude::*;
 
@@ -183,6 +185,8 @@ struct StagingTestVehicle {
     wheel_radius: f32,
     #[serde(default)]
     model_scale: Option<f32>,
+    #[serde(default)]
+    wheels: Vec<physical_axles::Hub>,
 }
 
 static STAGING_TEST_VEHICLES: std::sync::LazyLock<Vec<StagingTestVehicle>> =
@@ -485,6 +489,7 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
         config.center_of_mass_height = entry.origin_y * if light { 0.8 } else { 0.85 };
     }
     work_suspension::fit(id, &mut config);
+    physical_axles::fit(id, &mut config);
     config.wheel_y = config.wheel_radius + config.suspension_rest_length
         + config.suspension_max_length - config.suspension_sag - entry.origin_y;
     // The two motorcycle meshes use a narrow paired contact patch per axle
@@ -540,20 +545,23 @@ impl PhysicsWorld {
         }
         let (stiffness, damping) = suspension_from_sag(
             config.mass,
-            config.wheels,
+            4, // quarter-car reference, then divide each group across its mounts
             config.spring_compression(config.suspension_sag),
             config.suspension_damping_ratio,
         );
 
-        let half_front_track = config.front_track_width * 0.5;
-        let half_rear_track = config.rear_track_width * 0.5;
-        let front_z = config.front_axle_z;
-        let rear_z = config.rear_axle_z;
-
-        let make_wheel = |x, z, drive, steer, id: WheelId| {
-            // The same static sag needs stiffer springs on the heavier axle.
-            // Damper coefficient scales linearly with supported mass at fixed sag.
-            let share = config.pickup.map_or(1., |p| {
+        // WheelId denotes one of the four drivetrain outputs. A physical
+        // spring is identified by its stable mount index, including ray misses.
+        let wheels = config.support_mounts().enumerate().map(|(i, (x, z))| {
+            let id = match i {
+                0 => WheelId::FL,
+                1 => WheelId::FR,
+                _ if i % 2 == 0 => WheelId::RL,
+                _ => WheelId::RR,
+            };
+            let steer = id.is_front() && !config.tracked;
+            let drive = config.tracked || id.is_front() == config.front_wheel_drive;
+            let share = config.support_share(i) * config.pickup.map_or(1., |p| {
                 if id.is_front() { 2. * p.empty_front } else { 2. * (1. - p.empty_front) }
             });
             Wheel::new(WheelConfig {
@@ -567,21 +575,7 @@ impl PhysicsWorld {
                 drive,
                 steer,
             })
-        };
-
-        // Physics coordinates: +Z forward, +X side; these internal IDs are used
-        // for Ackermann/ARB. The existing asset-ID mapping occurs once when
-        // snapshots are serialized, preserving the current correct visual sides.
-        // This implementation registers four wheels for every current config.
-        let drive_front = config.tracked || config.front_wheel_drive;
-        let drive_rear = config.tracked || !config.front_wheel_drive;
-        let wheels = vec![
-            make_wheel(-half_front_track, front_z, drive_front, !config.tracked, WheelId::FL),
-            make_wheel(half_front_track, front_z, drive_front, !config.tracked, WheelId::FR),
-            make_wheel(-half_rear_track, rear_z, drive_rear, false, WheelId::RL),
-            make_wheel(half_rear_track, rear_z, drive_rear, false, WheelId::RR),
-        ];
-
+        }).collect();
         self.wheels.insert(body, wheels);
     }
 }
@@ -614,6 +608,7 @@ pub const AE86: VehicleConfig = VehicleConfig {
     tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
     motorcycle: false,
+    axles: None,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,
@@ -834,6 +829,7 @@ pub const SUPRA: VehicleConfig = VehicleConfig {
     tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
     motorcycle: false,
+    axles: None,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,
@@ -906,6 +902,7 @@ pub const TANK: VehicleConfig = VehicleConfig {
     tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
     motorcycle: false,
+    axles: None,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,

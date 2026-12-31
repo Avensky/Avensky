@@ -98,7 +98,7 @@ impl MixedRoom {
             if self.swap(w, &previous).is_err() {
                 self.halted = true;
             }
-            return Err("No clear four-wheel landing at this point.".into());
+            return Err("No clear landing with all wheels supported at this point.".into());
         };
         Ok(pose)
     }
@@ -168,7 +168,7 @@ fn supported_pose(w: &PhysicsWorld, id: &str, [x, hint, z, yaw]: [f32; 4]) -> Op
         vector![x, road + clearance / hit.normal.y, z].into(),
         Rotation::face_towards(&tangent, &hit.normal),
     );
-    (paved_wheels(w, config, pose) == 4
+    (paved_wheels(w, config, pose) == config.wheels
         && w.vehicle_recovery_support(config, pose, road)
         && w.vehicle_pose_clear(car.body, config, pose)
         && !w.coast.as_ref().is_some_and(|c| c.hazard(&pose.translation.vector, road).is_some()))
