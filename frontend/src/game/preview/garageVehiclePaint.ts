@@ -1,4 +1,4 @@
-import { skylinePaint } from "./skylinePaint.ts";
+import { hasSkylineLivery, skylinePaint } from "./skylinePaint.ts";
 import { setCamaroPaintMap } from "./camaroPaint.ts";
 import { Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
 import type { PaintFinish } from "../../vehicles/cosmetics/paintFinishes";
@@ -101,7 +101,10 @@ export function applyShowroomHighlights(root: Object3D, softness: number, finish
         material.transmission = 0;
         material.needsUpdate = true;
       }
-      applyPaintFinish(material, softness, finish, metallic);
+      // Stock loadouts resolve to gloss. Keep the silver livery's broader
+      // reflections without changing repaints or high-gloss finishes.
+      const stockSilver = model === "skyline34" && finish === "gloss" && hasSkylineLivery(material);
+      applyPaintFinish(material, softness, stockSilver ? "factory" : finish, metallic);
     }
   });
 }

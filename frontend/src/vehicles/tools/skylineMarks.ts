@@ -1,4 +1,4 @@
-import type { Mesh } from "three";
+import { Mesh } from "three";
 import { removeMarkIslands, type MarkFit } from "./markIslands.ts";
 import { smoothSkylinePaint } from "./skylineNormals.ts";
 
@@ -16,5 +16,17 @@ const marks = new Map<string, MarkFit>([
 ]);
 
 export function finishSkyline(mesh: Mesh) {
-  return removeMarkIslands(mesh, marks.get(mesh.name)) ?? smoothSkylinePaint(mesh);
+  // The outer pane is double-sided. A second layer of tinted inner faces
+  // makes the cabin darker on the road than in the garage.
+  const windowSlot = "rNissan_SkylineGTRR34F2_1999Window_Material1";
+  if (mesh.visible && !mesh.children.length && !Array.isArray(mesh.material) &&
+      mesh.material.name === windowSlot + ".001" && mesh.geometry.index?.count === 654 &&
+      mesh.parent?.children.some(other => other instanceof Mesh && other.visible &&
+        other.material.name === windowSlot && other.geometry.index?.count === 1578)) {
+    mesh.visible = false;
+    return () => { mesh.visible = true; };
+  }
+  // Mirror panes share the grille draw and the steering wheel shares the
+  // cabin draw. Both still use their exported triangle ranges after cleanup.
+  return removeMarkIslands(mesh, marks.get(mesh.name), "preserve") ?? smoothSkylinePaint(mesh);
 }
