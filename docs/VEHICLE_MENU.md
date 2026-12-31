@@ -15,14 +15,18 @@ flowchart TD
   Refine -->|Search or choose a picture| Results
   Cards -->|Focus or tap| Preview["Preview selected vehicle"]
   Preview -->|A · Customize| Studio["Available parts and builds"]
-  Studio -->|Body kits| Kits["Picture cards"]
+  Studio --> Visual["Visual"]
+  Studio --> Performance["Performance"]
+  Visual -->|Body kits| Kits["Picture cards"]
   Kits -->|Variants| Builds["Choose a complete build"]
   Kits -->|Off-road equipment or another part| Options["Preview one set or part"]
   Options -->|Back with preview| Kits
   Kits -->|My cars| Collection["Select or buy a copy, spend Veyrite"]
+  Visual -->|My cars · fleet| Collection
   Kits -->|Saved presets| Learned["Learn a build · preview parts or the set · apply"]
-  Studio -->|Single cab| Street["Mexican GTR or Border Patrol · preview kit or individual parts"]
-  Street -->|Apply or discard| Studio
+  Visual -->|Single cab| Street["Mexican GTR or Border Patrol · preview kit or individual parts"]
+  Street -->|Apply or discard| Visual
+  Performance --> Setup["Stock specifications and compatible upgrades"]
   Studio -->|Back| Cards
   Preview -->|View or eye| Hidden["Preview without interface"]
   Hidden -->|View, eye or Back| Preview
@@ -75,7 +79,9 @@ The secondary focus cycle is **catalog → zoom → tools → world**. It wraps 
 | Toggle favorite | Y | Y | Tap Favorite |
 | Hide or restore the interface | View | Activate the eye | Tap the eye |
 
-The left stick turns the vehicle on the platform. The right stick orbits the exterior camera. Both work with the interface hidden. Fixed detail and cockpit shots keep their camera constraints. The D-pad alone moves focus between cards. A on the selected vehicle opens customization when available. On an explicitly focused tool A activates that tool. The editor retains its hold to change the main vehicle.
+Using the fleet hologram changes the camera and the active controls, not the character’s visibility. Keep the selected, dressed character at the last room-space walking pose while browsing, selecting vehicles, customizing or inspecting details. The character is independent of the vehicle turntable and its loading state; close-up shots may naturally frame the character out of view. Only an explicit boarding sequence switches to the vehicle-relative driver. Back restores walking at the same position.
+
+The left stick turns the vehicle on the platform. The right stick orbits the exterior camera. Both work with the interface hidden. Fixed detail and cockpit shots keep their camera constraints. The D-pad alone moves focus between cards. A on the selected vehicle opens the studio. Hero and fleet vehicles share Visual and Performance tabs; additional hero editors stay available for compatible vehicles. Visual owns finish, body kits and equipment; Performance owns stock specifications and supported setup or power upgrades. A reference model still gets both tabs, but never gains an editable part, an entitlement or world admission merely by opening them. On an explicitly focused tool A activates that tool. The editor retains its hold to change the main vehicle.
 
 The upper right is for commands that depend on the vehicle or its location. Use LT from the catalog to reach the last available group, then Left or Right to choose a command. Up or Down from the header returns to the catalog. A review link offers Open in Garage. Reference vehicles only expose supported previews.
 
@@ -107,17 +113,17 @@ Open **Customize → Body kits**. Tap **Variants** to switch complete builds on 
 
 ## Cars, presets and Veyrite
 
-In a registered character's personal garage, **Customize → Body kits → My cars** lists the numbered copies of the current road vehicle. The showroom also offers installed base cars missing from the garage. Confirming a price buys the displayed number. A duplicate starts parked. Select its number to edit or drive it. Switching cars is free. BRZ #1 stays a loaner. Earn the AE86 before buying more. Full-garage review access does not spend a career's resources.
+In a registered character's personal garage, **Customize → Visual → My cars** (fleet), or **Visual → Body kits → My cars** (hero), lists the numbered copies of the current road vehicle. The showroom also offers installed base cars missing from the garage. Confirming a price buys the displayed number. A duplicate starts parked. Select its number to edit or drive it. Switching cars is free. BRZ #1 stays a loaner. Earn the AE86 before buying more. Full-garage review access does not spend a career's resources.
 
 The server records registrations, the active number, hero appearances and finish unlocks per character. An order quotes both inventory and appearance revisions. A repeated confirmation cannot charge twice. Base prices follow `garage-market.json`. Another copy of an acquired road build outside that list costs 16,000 AVB. Existing family claims remain free.
 
 Veyrite is a material earned once per milestone. First Delivery and One More Lap each yield one. A Rookie Cup title yields two. Existing proof counts. Tideglass costs one for a finish. Nightfall costs three for a new car and its fitted finish. Both unlock for owned copies of the selected hero model. Preview a finish and use **Apply** to fit it to another copy. The loaner cannot equip rare paint.
 
-Under **Body kits → Saved presets**, use **Save preset** to learn a setup on this device for this character and chassis. Tap the portrait for a full preview or **Choose parts** to mix compatible pieces. Apply or discard the result. Existing appearance-only presets leave running gear alone. A locked suspension kit still requires its normal unlock. Under **Body kits → Off-road equipment**, apply **Rally set** or **Baja set** to fit all-terrain tires and lifted suspension together. On the BRZ, FR-S and GT86, these settings take effect on a fresh Free Drive departure. To change just the compound, use **Performance → Suspension → All-terrain**. Equipment and tread artwork alone leave traction unchanged. Reapply a set to update an older road-tire preset. Installed tuning, trial finishes and presets stay on this device, with separate settings for each car.
+Under **Body kits → Saved presets**, use **Save preset** to learn a setup on this device for this character and chassis. Tap the portrait for a full preview or **Choose parts** to mix compatible pieces. Apply or discard the result. Existing appearance-only presets leave running gear alone. A locked suspension kit still requires its normal unlock. Under **Body kits → Off-road equipment**, apply **Rally set** or **Baja set** to fit all-terrain tires and lifted suspension together. Use **Performance → Suspension → Compounds** to change rubber independently. **Tire tuning** changes width, sidewall and pressure. On a compatible fleet vehicle, use **Customize → Performance → Tires & suspension** for the same controls. Equipment and tread artwork alone leave traction unchanged. Reapply a set to update an older road-tire preset. Installed running gear follows the character and numbered car on a fresh Free Drive departure. Trial finishes and the preset library stay on the device.
 
 ## Open world
 
-Use the server garage list for players and preserve authorized full-garage access. Check the exact model, character, connection and destination again after saves flush. Place in bay is a display action. Only Drive Out requests entry from this panel. A regional assignment prevents falling back to a separate marina. Leave unsupported vehicles in preview. The stock road pilot list admits both the clean stock-style Base and the original Modified Miata to the normal regional home departure, with separate saved IDs. Base requires both released model pins. The Civic Marisma R also admits only its released garage source and reviewed selective driving derivative to the normal regional home departure. The clean WRX STI admits only the released garage source and its exact lossless driving transfer, with original-byte fallback on browsers without decompression support. The retired dirt donor does not enter the normal regional road pilot list. These stock road pilots do not grant work jobs, walking, vehicle transport, or custom tuning. Private staging also offers the installed EMS Ambulance as a temporary Utility fleet trial when the server advertises the current regional capability for the registered active character. Drive Out reuses the existing home-departure admission; it never creates ownership, a job, or another world. Reuse the normal garage departure and fleet admission handlers. Keep direction, camera, tab and Back input inside the active menu.
+Use the server garage list for players and preserve authorized full-garage access. Check the exact model, character, connection and destination again after saves flush. Place in bay is a display action. Only Drive Out requests entry from this panel. A regional assignment prevents falling back to a separate marina. Leave unsupported vehicles in preview. The stock road pilot list admits both the clean stock-style Base and the original Modified Miata to the normal regional home departure, with separate saved IDs. Base requires both released model pins. The Civic Marisma R also admits only its released garage source and reviewed selective driving derivative to the normal regional home departure. The clean WRX STI admits only the released garage source and its exact lossless driving transfer, with original-byte fallback on browsers without decompression support. The retired dirt donor does not enter the normal regional road pilot list. The road pilots accept tire and conventional suspension choices. They grant no work jobs, walking or vehicle transport. Private staging also offers the installed EMS Ambulance as a temporary Utility fleet trial when the server advertises the current regional capability for the registered active character. Drive Out reuses the existing home-departure admission; it never creates ownership, a job, or another world. Reuse the normal garage departure and fleet admission handlers. Keep direction, camera, tab and Back input inside the active menu.
 
 ## Changing this flow
 
@@ -138,9 +144,7 @@ common scale to their rendered frame and convert physical wheel samples back to
 that frame. The fitted shell collider and its body registration use the same
 ratio. Stock vehicle ID, source asset, part saves, mass and speed are unchanged.
 
-This correction does not admit the 1998 Supra to the normal regional Road lane.
-Verify signed-in gauge readability, fitted material appearance, collision and
-stock/suspension/nitrous drive and return before adding normal-road admission.
+The running gear update admits the registered 1998 Supra on a fresh regional garage departure. Keep signed-in checks for the dashboard, material appearance, collision, stock and tuned suspension, and the garage return. The separate marina trial retains its nitrous test. Regional spawns keep the normal power limit.
 
 The measured fixed undertray has 165 samples spanning 186–264 mm above
 the fitted tire plane. The continuous collision floor is 195 mm; the

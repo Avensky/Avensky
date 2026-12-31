@@ -1,4 +1,5 @@
 import { signalLayers } from "./bayColors.ts";
+import { palmSignalSites } from "./palmSignalCycle.ts";
 import { avenueBrush } from "./palmAvenue.ts";
 import { rampStripe } from "./palmFreeDrive.ts";
 
@@ -44,15 +45,15 @@ export function palmSignals() {
   }
 
   // A single cantilever lands beyond the south edge of Palm. Both heads
-  // face north and show a static turn aspect, with no traffic controller.
-  southboundMast(g,6935.25,10.9,14668.08,[6927.5,6931.15]);
+  // face north and share the phase of the Exit 5A off-ramp.
+  southboundMast(g,6935.25,10.9,14668.08,[6927.5,6931.15],[],palmSignalSites.south);
   return g.finish();
 }
 
 // Reuse the same far-side assembly on each southbound ramp. Keep the
 // static red aspect over movements whose receiving road is unfinished.
 export function southboundMast(g:ReturnType<typeof avenueBrush>,base:number,ground:number,z:number,
-    turns:number[],closed:number[]=[]) {
+    turns:number[],closed:number[]=[],site?:number) {
   const {box,mastLight,visor,quad,tri}=g;
   const end=Math.min(...turns,...closed)-.55;
   box(concrete, base, ground, z, .58, .42, .58);
@@ -73,8 +74,12 @@ export function southboundMast(g:ReturnType<typeof avenueBrush>,base:number,grou
       for (let i=0; i<12; i++) tri(color, [x,y,z-.205], edge(i+1), edge(i));
     }
     if(!turns.includes(x))continue;
-    const f = z-.213, y=ground+5.57;
-    quad(signalLayers.green,[x+.12,y-.03,f],[x-.015,y-.03,f],[x-.015,y+.03,f],[x+.12,y+.03,f]);
-    tri(signalLayers.green,[x-.015,y-.11,f],[x-.137,y,f],[x-.015,y+.11,f]);
+    const arrow=(k:number,layer:number)=>{
+      const f=z-.213, y=ground+5.57+k*.42;
+      quad(layer,[x+.12,y-.03,f],[x-.015,y-.03,f],[x-.015,y+.03,f],[x+.12,y+.03,f]);
+      tri(layer,[x-.015,y-.11,f],[x-.137,y,f],[x-.015,y+.11,f]);
+    };
+    if(site===undefined)arrow(0,signalLayers.green);
+    else for(let k=0;k<3;k++)g.lens(site,false,k,layer=>arrow(k,layer));
   }
 }

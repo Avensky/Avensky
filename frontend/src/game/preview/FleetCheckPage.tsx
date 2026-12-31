@@ -2,7 +2,7 @@ import {ae86Edition} from "../../vehicles/ae86Installed";
 import {bajaDetail} from "../../vehicles/tacomaBaja";
 import {useEffect,useRef,useState} from "react";
 import {assetAvailable,assetReleaseId,assetUrl} from "../../assets/runtimeAssets";
-import {normalizedRoad,roadMetadata,singleCabFordId,workshopMetadata,workshopTrucks,stagingTestVehicles} from "../../vehicles/stagingTestVehicles";
+import {normalizedRoad,roadMetadata,usesPickupProfile,workshopMetadata,workshopTrucks,stagingTestVehicles} from "../../vehicles/stagingTestVehicles";
 import {loadTrialPreview} from "./loadTrialPreview";
 import {disposeVehicleAsset} from "./disposeVehicleAsset";
 import {checkRoadModel,reserveFleetPortrait} from "./fleetCheck";
@@ -28,7 +28,7 @@ export default function FleetCheckPage(){
     setRunning(true);setResults([]);
     try{
       try {
-        const sheets = new Set(ambulance ? [] : vehicles.filter(v=>v.id!==singleCabFordId).map(v=>workshopMetadata.has(v.id)));
+        const sheets = new Set(ambulance ? [] : vehicles.filter(v=>!usesPickupProfile(v.id)).map(v=>workshopMetadata.has(v.id)));
         if(!sheets.size && vehicles.length)setAtlas("Not applicable — separate neutral profile");
         for (const truck of sheets) {
           const image=new Image();
@@ -76,6 +76,6 @@ export default function FleetCheckPage(){
     <p data-atlas={atlas}>Portrait sheet · {atlas}</p>
     <progress value={results.length} max={vehicles.length || 1}/>
     <p><small>Release {assetReleaseId}</small></p>
-    <ol>{results.map(r=><li data-fleet-report={JSON.stringify(r.report)} key={r.label} style={{color:r.error?"#ffab94":"#95efda"}}>{r.label}{r.report && "trophy" in r.report && r.report.trophy && " No. 27"} · {r.error??"Passed"} · {r.time} ms{r.report && ("doors" in r.report ? ` · ${r.report.wheels} wheels · ${r.report.doors} doors · ${r.report.plates} plate tags · ${r.report.roadLamps} road lamps · ${r.report.emergencyLamps} emergency lenses` : ` · ${r.report.wheels} wheels · ${r.report.windows} glass groups · ${r.report.paintedParts} paint groups · ${r.report.finishes} finishes${r.report.optics ? " · Headlights and brake lenses verified" : ""}`)}</li>)}</ol>
+    <ol>{results.map(r=><li data-fleet-report={JSON.stringify(r.report)} key={r.label} style={{color:r.error?"#ffab94":"#95efda"}}>{r.label}{r.report && "trophy" in r.report && r.report.trophy && " No. 27"} · {r.error??"Passed"} · {r.time} ms{r.report && ("doors" in r.report ? ` · ${r.report.wheels} wheels · ${r.report.doors} doors · ${r.report.plates} plate tags · ${r.report.roadLamps} road lamps · ${r.report.emergencyLamps} emergency lenses` : ` · ${r.report.wheels} wheels · ${r.report.windows} glass group${r.report.windows===1?'':'s'} · ${r.report.paintedParts} paint group${r.report.paintedParts===1?'':'s'} · ${r.report.finishes} finishes${r.report.optics ? " · Headlights and brake lenses verified" : ""}`)}</li>)}</ol>
   </main>;
 }

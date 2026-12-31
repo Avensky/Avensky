@@ -883,7 +883,7 @@ export function fitSupra98VarisDebadgedHatch(factoryScene,donorScene) {
  * referenced source MATERIALS (and their dependencies), not the stock cars,
  * are copied. The export is a candidate; paint-role extras are a contract
  * for future reversible runtime mounting, not an active vehicle registry. */
-export async function buildSupra98VarisHatchDocument(factoryDocument,donorDocument,fitted) {
+export async function buildSupra98VarisHatchDocument(factoryDocument,donorDocument,fitted,hood) {
   if(fitted?.status!=='candidate-debadged-hatch-mounted'||fitted.mounts?.length!==2||
       !fitted.assembly?.materials||!fitted.retainedFactoryPaint||!factoryDocument?.getRoot||!donorDocument?.getRoot)
     throw new Error('Verified complete hatch assembly required');
@@ -933,7 +933,25 @@ export async function buildSupra98VarisHatchDocument(factoryDocument,donorDocume
   add('factory-retained-trim',fitted.retainedFactoryPaint,stock,'selected-body-paint');
   add('lamp-mount-left',fitted.mounts[0],plastic,'interior-plastic');
   add('lamp-mount-right',fitted.mounts[1],plastic,'interior-plastic');
-  doc.getRoot().setExtras({candidate:'A80-varis-debadged-hatch',assembly:fitted.assembly,
+  if(hood){
+    if(hood.status!=='shallow-candidate-sampled-clear'||hood.clearance?.status!=='sampled-clear'||
+       !hood.clearance.samples?.length||hood.clearance.samples.some(x=>x.paint.length||x.carbon.length))
+      throw new Error('Only the separately verified shallow hood can enter the combined candidate');
+    const carbon=transfer(donorDocument,'S:Toyota_SupraMKIVVaris_1994Carbon1_Material1');
+    add('varis-hood-paint',hood.paint,paint,'selected-body-paint');
+    add('varis-hood-carbon',hood.carbon,carbon,'carbon-insert');
+    const extras={candidate:'A80-varis-shallow-hood-clean-hatch',assembly:fitted.assembly,
+      hood:{replaceFactoryMesh:STOCK[0],preserveFactoryMeshes:[HOOD_TRIM[0],HOOD_LATCH[0]],profile:'shallow'},
+      activation:'held-until-runtime-and-private-publication-verified'};
+    doc.getRoot().setExtras(extras);scene.setExtras(extras);
+  }else doc.getRoot().setExtras({candidate:'A80-varis-debadged-hatch',assembly:fitted.assembly,
     activation:'held-until-runtime-and-private-publication-verified'});
   return doc;
+}
+
+/** One seven-piece candidate asset: the separately cleared shallow hood and mounted clean hatch. No source or active registry writes. */
+export async function buildSupra98VarisKitDocument(factoryDocument,donorDocument,factoryScene,donorScene){
+  const hatch=fitSupra98VarisDebadgedHatch(factoryScene,donorScene);let hood;
+  try{hood=fitSupra98VarisShallowHood(factoryScene,donorScene);return await buildSupra98VarisHatchDocument(factoryDocument,donorDocument,hatch,hood);}
+  finally{hatch.geometry.dispose();hatch.flange.dispose();hatch.retainedFactoryPaint.dispose();hatch.mounts.forEach(g=>g.dispose());hood?.paint.dispose();hood?.carbon.dispose();}
 }

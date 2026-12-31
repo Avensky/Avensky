@@ -17,20 +17,23 @@ export function prepareReviewLampDraw(id: string, root: Object3D) {
     return;
   }
   const a80 = id === "stage-supra-1998" ? bindSupra98Lights(root, draw.geometry) : undefined;
+  const backup = draw.material.uniforms.reversePower;
   const mesh = new InstancedMesh(draw.geometry, draw.material, 1);
   mesh.renderOrder = 2;
   mesh.visible = false;
   return {
     mesh,
-    update(mask: number, cluster: number, elapsed = 0) {
+    update(mask: number, cluster: number, elapsed = 0, reversing = false) {
       const night = cluster & 8 ? 2 : mask & VehicleFlags.HEADLIGHTS ? 1 : 0;
       const brake = Number(measured.brakes > 0 && Boolean(cluster & SERVICE_BRAKE_LAMP));
       const phase = elapsed % 1 < .5 ? 2 : 1;
       const left = mask & (VehicleFlags.BLINKER_LEFT | VehicleFlags.HAZARDS) ? phase : 0;
       const right = mask & (VehicleFlags.BLINKER_RIGHT | VehicleFlags.HAZARDS) ? phase : 0;
       if (draw.state.getX(0) === night && draw.state.getY(0) === brake &&
-          draw.state.getZ(0) === left && draw.state.getW(0) === right) return;
-      mesh.visible = Boolean(night || brake || left === 2 || right === 2);
+          draw.state.getZ(0) === left && draw.state.getW(0) === right &&
+          (!backup || backup.value === Number(reversing))) return;
+      if (backup) backup.value = Number(reversing);
+      mesh.visible = Boolean(night || brake || left === 2 || right === 2 || backup?.value);
       draw.state.setXYZW(0, night, brake, left, right);
       a80?.power.set(night, brake, left, right);
       draw.upload();

@@ -82,10 +82,10 @@ for(const trail of [false,true])test("Arterial blocks retain Palm geometry and p
     for(const {geometry} of layers)geometry.dispose();
   }
   const original=baseline.summary(), instanced=replaced.summary();
-  // Whole-corridor baseline with the Green Bay and Nestor arms.
-  assert.equal(original.triangles,trail?184310:184302);
-  assert.equal(instanced.triangles,trail?75130:75122);
-  assert.deepEqual([original.signs.length,original.lamps.length,original.plants.length],[40,474,920]);
+  // Whole-corridor baseline including the northern cross streets and 24 additional Hollister crossing triangles.
+  assert.equal(original.triangles,trail?202451:202443);
+  assert.equal(instanced.triangles,trail?83547:83539);
+  assert.deepEqual([original.signs.length,original.lamps.length,original.plants.length],[104,517,1006]);
 
   const {blocks}=palmStreetBlocks(trail);
   assert.ok(blocks.size>1);

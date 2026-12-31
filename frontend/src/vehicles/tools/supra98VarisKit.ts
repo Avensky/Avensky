@@ -1,0 +1,144 @@
+import { Box3, Group, Matrix4, Mesh, MeshStandardMaterial, Vector3, type Material, type Object3D } from "three";
+import {registerHoodHingeAccessory} from "../damage/roadParts.ts";
+
+// Candidate-only adapter. Deliberately not imported by the live roster,
+// garage or driving model until the private release and actual QA pass.
+// Keep the saved vehicle identity, native chassis and factory rig unchanged.
+const FACTORY = [
+  ["bonnet_ok001_1",964,3222,0x5e884ec5], ["bonnet_ok001",38,90,1829204088],
+  ["bonnet_ok001_3",140,204,619684413], ["boot_ok001_2",1935,7293,0xd083e715],
+  ["boot_ok001",1645,3981,0x6584fba4], ["stiv_r34_tailgateglass",532,1494,0xf8cbb975],
+  ["boot_ok001_1",96,288,0x347ac33b], ["boot_ok001_3",26,78,0xd5f13076],
+  ["boot_ok001_4",74,114,0xa13ecf75], ["bonnet_ok001_2",23,69,0x6273d19],
+] as const;
+const PARTS = [
+  ["varis-hatch-shell",2286*3,"selected-body-paint"],
+  ["factory-lamp-flange",16*3,"selected-body-paint"],
+  ["factory-retained-trim",203*3,"selected-body-paint"],
+  ["lamp-mount-left",36,"interior-plastic"], ["lamp-mount-right",36,"interior-plastic"],
+  ["varis-hood-paint",3378,"selected-body-paint"], ["varis-hood-carbon",992*3,"carbon-insert"],
+] as const;
+const leases=new WeakSet<Object3D>();
+const hash=(a:ArrayLike<number>)=>{let h=2166136261;for(let i=0;i<a.length;i++)h=Math.imul(h^a[i],16777619)>>>0;return h;};
+function unique(root:Object3D,name:string) {
+  const matches:Mesh[]=[];root.traverse(o=>{if(o instanceof Mesh&&o.name===name)matches.push(o);});
+  return matches.length===1&&(matches[0].material instanceof MeshStandardMaterial)?matches[0]:undefined;
+}
+function rootPoints(root:Object3D,mesh:Mesh) {
+  mesh.updateWorldMatrix(true,false);const transform=root.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
+  const a=mesh.geometry.attributes.position;
+  return Array.from({length:a.count},(_,i)=>new Vector3().fromBufferAttribute(a,i).applyMatrix4(transform));
+}
+function hatchPivot(root:Object3D,mesh:Mesh) {
+  // Match the exact stock center island used by the offline sweep, not the
+  // variant's lip or the stock high wing. This is an estimated review hinge.
+  const points=rootPoints(root,mesh),indices=mesh.geometry.index!.array,parents=points.map((_,i)=>i),weld=new Map<string,number>();
+  const find=(i:number):number=>parents[i]===i?i:parents[i]=find(parents[i]);
+  const join=(a:number,b:number)=>{a=find(a);b=find(b);if(a!==b)parents[b]=a;};
+  for(let i=0;i<points.length;i++){
+    const key=points[i].toArray().map(n=>Math.round(n*10000)).join(","),old=weld.get(key);
+    if(old!==undefined)join(i,old);else weld.set(key,i);
+  }
+  for(let i=0;i<indices.length;i+=3){join(indices[i],indices[i+1]);join(indices[i],indices[i+2]);}
+  const groups=new Map<number,number[]>();for(let i=0;i<indices.length;i+=3){const k=find(indices[i]),g=groups.get(k)??[];g.push(indices[i],indices[i+1],indices[i+2]);groups.set(k,g);}
+  const target=[...groups.values()].filter(g=>g.length===1034*3&&new Set(g).size===818);
+  if(target.length!==1)throw new Error("A80 center hatch island changed");
+  const frame=target[0].map(i=>points[i]),bounds=new Box3().setFromPoints(frame),top=bounds.max.z,edge=frame.filter(p=>p.z>=top-.025);
+  if(!edge.length)throw new Error("A80 trial hatch hinge unavailable");
+  const pivot=bounds.getCenter(new Vector3());pivot.set(pivot.x,edge.reduce((s,p)=>s+p.y,0)/edge.length,top);
+  return pivot;
+}
+function restPose(root:Object3D,objects:readonly Mesh[]) {
+  root.updateWorldMatrix(true,true);const inverse=root.matrixWorld.clone().invert();
+  const rows=objects.map(mesh=>({mesh,rest:mesh.matrix.clone(),auto:mesh.matrixAutoUpdate,
+    from:inverse.clone().multiply(mesh.matrixWorld),into:mesh.parent!.matrixWorld.clone().invert().multiply(root.matrixWorld)}));
+  return {
+    move(transform:Matrix4){for(const {mesh,from,into} of rows){mesh.matrixAutoUpdate=false;mesh.matrix.copy(into).multiply(transform).multiply(from);mesh.matrixWorldNeedsUpdate=true;}},
+    restore(){for(const {mesh,rest,auto} of rows){mesh.matrix.copy(rest);mesh.matrixAutoUpdate=auto;mesh.matrixWorldNeedsUpdate=true;}},
+  };
+}
+const rotate=(p:Vector3,radians:number)=>new Matrix4().makeTranslation(p.x,p.y,p.z)
+  .multiply(new Matrix4().makeRotationX(radians)).multiply(new Matrix4().makeTranslation(-p.x,-p.y,-p.z));
+export type VarisPaint={color:string;roughness:number;metalness:number};
+export type VarisKitChoice="factory"|"varis-shallow-clean";
+
+/** Assemble only into an explicitly isolated review clone. Callers may not
+ * treat a successful mount as driving admission or an authored hatch joint.
+ * The factory hood stays the parent, including for existing damage motion.
+ * Do not clone/hide the entire car or replace lamp/glass materials. */
+export function prepareSupra98VarisKitCandidate(root:Object3D,kit:Object3D) {
+  if(leases.has(root))throw new Error("A80 candidate mount already owned");
+  if(kit.userData.candidate!=="A80-varis-shallow-hood-clean-hatch"||
+     kit.userData.activation!=="held-until-runtime-and-private-publication-verified")throw new Error("Unknown A80 private kit");
+  root.updateWorldMatrix(true,true);kit.updateWorldMatrix(true,true);
+  const source=new Map<string,Mesh>();for(const [name,v,i,h] of FACTORY){
+    const mesh=unique(root,name);
+    if(!mesh||!mesh.parent||mesh.geometry.attributes.position?.count!==v||mesh.geometry.index?.count!==i||hash(mesh.geometry.index.array)!==h)
+      throw new Error("A80 source mesh changed: "+name);
+    source.set(name,mesh);
+  }
+  const inputs=PARTS.map(([name,count,role])=>{
+    const mesh=unique(kit,name);
+    if(!mesh||mesh.geometry.index?.count!==count||mesh.userData.partRole!==role||
+       !mesh.geometry.attributes.position||!mesh.geometry.attributes.normal||!mesh.geometry.attributes.uv)
+      throw new Error("Incomplete A80 candidate part: "+name);
+    return {name,role,mesh};
+  });
+  let meshCount=0;kit.traverse(o=>{if(o instanceof Mesh)meshCount++;});if(meshCount!==inputs.length)throw new Error("Unexpected A80 candidate parts");
+  const get=(name:string)=>source.get(name)!;
+  const hood=get("bonnet_ok001_1"),hatch=get("boot_ok001_2"),badge=get("bonnet_ok001_2"),
+    hoodMaterial=hood.material as MeshStandardMaterial,hatchMaterial=hatch.material as MeshStandardMaterial,badgeVisible=badge.visible;
+  if(hoodMaterial.name!=="wigeon"||hatchMaterial.name!=="wigeon"||(badge.material as Material).name!=="Toyota_Supra_Badge")
+    throw new Error("A80 factory paint/badge identity changed");
+  const hoodObjects=[hood,get("bonnet_ok001"),get("bonnet_ok001_3")],hatchObjects=[hatch,get("boot_ok001"),get("stiv_r34_tailgateglass"),
+    get("boot_ok001_1"),get("boot_ok001_3"),get("boot_ok001_4"),badge];
+  const hoodPose=restPose(root,hoodObjects),hatchPose=restPose(root,hatchObjects),hp=hatchPivot(root,hatch);
+  const allHoodPoints=hoodObjects.flatMap(o=>rootPoints(root,o)),hb=new Box3().setFromPoints(allHoodPoints),rear=allHoodPoints.filter(p=>p.z<=hb.min.z+1e-5);
+  if(!rear.length||hb.isEmpty())throw new Error("A80 stock hood hinge unavailable");
+  const bonnetPivot=hb.getCenter(new Vector3());bonnetPivot.set(bonnetPivot.x,(Math.min(...rear.map(p=>p.y))+Math.max(...rear.map(p=>p.y)))/2,hb.min.z);
+  const paint=new MeshStandardMaterial({name:"wigeon",color:hoodMaterial.color,roughness:hoodMaterial.roughness,metalness:hoodMaterial.metalness});
+  const maskHood=hoodMaterial.clone(),maskHatch=hatchMaterial.clone();maskHood.visible=false;maskHatch.visible=false;
+  const owned=[paint,maskHood,maskHatch],hoodGroup=new Group(),hatchGroup=new Group();hoodGroup.name="A80 Varis shallow hood candidate";hatchGroup.name="A80 Varis clean hatch candidate";
+  const kitInverse=kit.matrixWorld.clone().invert(),rootFrame=root.matrixWorld.clone();
+  const attachBasis=(target:Mesh,group:Group)=>{group.matrixAutoUpdate=false;group.matrix.copy(target.matrixWorld.clone().invert().multiply(rootFrame));};
+  attachBasis(hood,hoodGroup);attachBasis(hatch,hatchGroup);
+  try{
+    for(const {name,role,mesh} of inputs){
+      const material=role==="selected-body-paint"?paint:(mesh.material as MeshStandardMaterial).clone();
+      if(material!==paint)owned.push(material);
+      const part=new Mesh(mesh.geometry,material);part.name=name;part.userData.partRole=role;part.matrixAutoUpdate=false;
+      part.matrix.copy(kitInverse).multiply(mesh.matrixWorld);part.castShadow=true;part.receiveShadow=true;
+      if(name.startsWith("varis-hood-")){registerHoodHingeAccessory(part);hoodGroup.add(part);}else hatchGroup.add(part);
+    }
+  }catch(e){for(const material of owned)material.dispose();throw e;}
+  leases.add(root);let choice:VarisKitChoice="factory",disposed=false;
+  const alive=()=>{if(disposed)throw new Error("Disposed A80 candidate mount");};
+  function select(next:VarisKitChoice){
+    alive();if(next!=="factory"&&next!=="varis-shallow-clean")throw new Error("Unknown A80 kit selection");
+    if(next===choice)return;
+    hoodPose.restore();hatchPose.restore();
+    if(next==="factory"){
+      hoodGroup.removeFromParent();hatchGroup.removeFromParent();hood.material=hoodMaterial;hatch.material=hatchMaterial;badge.visible=badgeVisible;
+    }else{
+      // Keep the immutable source mesh in the scene and hide only its draw.
+      // Child parts follow the factory hood transform, not a second pivot.
+      hood.material=maskHood;hatch.material=maskHatch;badge.visible=false;
+      hood.add(hoodGroup);hatch.add(hatchGroup);
+    }
+    choice=next;root.updateWorldMatrix(true,true);
+  }
+  function setPaint(style:VarisPaint){
+    alive();if(!/^#[0-9a-f]{6}$/i.test(style.color)||!Number.isFinite(style.roughness)||style.roughness<0||style.roughness>1||
+      !Number.isFinite(style.metalness)||style.metalness<0||style.metalness>1)throw new Error("Invalid A80 paint");
+    paint.color.set(style.color);paint.roughness=style.roughness;paint.metalness=style.metalness;
+  }
+  function setPreviewPose(hoodDegrees:number,hatchDegrees:number){
+    alive();if(choice!=="varis-shallow-clean")throw new Error("Candidate preview is not mounted");
+    if(!Number.isFinite(hoodDegrees)||hoodDegrees<0||hoodDegrees>90||!Number.isFinite(hatchDegrees)||hatchDegrees<0||hatchDegrees>80)
+      throw new Error("Invalid A80 diagnostic pose");
+    hoodPose.move(rotate(bonnetPivot,-hoodDegrees*Math.PI/180));hatchPose.move(rotate(hp,hatchDegrees*Math.PI/180));root.updateWorldMatrix(true,true);
+  }
+  return {select,setPaint,setPreviewPose,get choice(){return choice;},
+    status:"isolated-preview-only" as const,
+    dispose(){if(disposed)return;select("factory");disposed=true;leases.delete(root);for(const material of owned)material.dispose();}};
+}

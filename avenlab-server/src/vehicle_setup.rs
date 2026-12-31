@@ -198,8 +198,11 @@ pub(crate) fn supra_1998_model_scale() -> f32 {
         .and_then(|row| row.model_scale).expect("registered 1998 Supra scale")
 }
 
-// Workshop pickups only have a reviewed launch on Palm. Keep them out of
-// STAGING_TEST_VEHICLES, which also authorizes the editor and marina.
+const F450_PLATINUM: &str = "review-f450-platinum";
+const RAM_TRX: &str = "review-cars3-2021-ram-1500-trx";
+
+// Workshop pickups use regional garage departure and the Palm route. Keep
+// them out of STAGING_TEST_VEHICLES, which also authorizes editor and marina.
 static WORKSHOP_TRUCKS: std::sync::LazyLock<Vec<StagingTestVehicle>> =
     std::sync::LazyLock::new(|| {
         serde_json::from_str(include_str!("assets/workshop-trucks.json"))
@@ -414,6 +417,8 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
         "review-tacoma-trd-pro-2024" | "review-tacoma-single-cab" => Some(0.68),
         "review-tacoma-baja-sprint" | "review-cars3-ford-f-150-raptor" => Some(0.70),
         "review-strand-rescue-08" => Some(0.72),
+        F450_PLATINUM => Some(0.75),
+        RAM_TRX => Some(0.71),
         "review-fortuner-sigma4" => Some(FORTUNER.center_of_mass_height),
         "review-land-cruiser-lc300-vxr" => Some(LAND_CRUISER.center_of_mass_height),
         "review-wrangler-adventure-rubicon" | "review-wrangler-rubicon-4xe-2024"
@@ -424,12 +429,27 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     if let Some(height) = trail_height {
         config.center_of_mass_height = height;
         config.differential = SIERRA.differential;
-        // Leave 155 mm above the loaded hub before the stop, with 125 mm
-        // of droop. The hub is still 235 mm below the mount at equilibrium.
+        // Default to 155 mm above the loaded hub and 125 mm of droop.
+        // Keep the loaded hub 235 mm below the mount for both travel limits.
         config.suspension_rest_length = 0.080;
         config.suspension_max_length = 0.280;
         config.suspension_sag = 0.125;
         config.suspension_damping_ratio = 0.90;
+        // Handling values are gameplay targets. The Ford rear duals share
+        // a hub on each side, so retain four contact patches and load the
+        // heavier chassis with proportionally stiffer anti-roll bars.
+        if id == F450_PLATINUM {
+            config.arb_front *= entry.mass / SIERRA.mass;
+            config.arb_rear *= entry.mass / SIERRA.mass;
+        } else if id == RAM_TRX {
+            // Both TRX meshes clear 125 mm at full lock. The distance tire
+            // clips the liner at 145 mm. Keep the same full droop and sag.
+            config.suspension_rest_length = 0.110;
+            config.suspension_max_length = 0.250;
+            // The hub midpoint is ahead of the shell center.
+            config.chassis_com_offset[2] = -0.1228;
+            config.engine_force = entry.mass * 4.7;
+        }
     } else {
         config.center_of_mass_height = entry.origin_y * if light { 0.8 } else { 0.85 };
     }
@@ -1043,12 +1063,31 @@ fn regional_work_fleet_workshop_trucks_only_use_the_palm_pickup_chassis() {
         let c = crate::world::regional_mixed_room::palm_vehicle_config(id).unwrap();
         assert!(c.pickup.is_some() && c.all_terrain_tires && c.suspension_fit.is_none(), "{id}");
         assert!(c.center_of_mass_height < 0.5 * c.front_track_width.min(c.rear_track_width), "{id}");
-        assert!(c.suspension_max_length - c.suspension_sag >= 0.15, "{id}");
+        let bump = if id == RAM_TRX { 0.125 } else { 0.155 };
+        assert!((c.suspension_max_length - c.suspension_sag - bump).abs() < 1e-5, "{id}");
+        assert!((c.suspension_sag - 0.125).abs() < 1e-5, "{id}");
         assert!((c.nominal_chassis_y(0.) - row.origin_y).abs() < 1e-5, "{id}");
         assert!((c.nominal_wheel_center_y() + row.origin_y - row.wheel_radius).abs() < 1e-5, "{id}");
         let bounds = crate::road_hulls::shape(&c).compute_local_aabb();
         assert!((row.origin_y + bounds.mins.y - row.clearance).abs() < 1e-5, "{id}");
         assert!((row.origin_y + bounds.maxs.y - row.dimensions[1]).abs() < 1e-5, "{id}");
+    }
+}
+
+#[test]
+fn regional_work_fleet_platinum_and_stock_trx_keep_their_own_hubs() {
+    for (id, front, rear, front_track, rear_track, radius, shell_center) in [
+        (F450_PLATINUM, 2.16764, -2.02236, 1.798, 1.9, 0.449, 0.),
+        (RAM_TRX, 1.8435, -1.8435, 1.8542, 1.8742, 0.452, -0.1228),
+    ] {
+        let c = crate::world::regional_mixed_room::palm_vehicle_config(id).unwrap();
+        assert_eq!(c.wheels, 4, "{id}");
+        assert_eq!((c.front_axle_z, c.rear_axle_z), (front, rear), "{id}");
+        assert_eq!((c.front_track_width, c.rear_track_width), (front_track, rear_track), "{id}");
+        assert_eq!(c.wheel_radius, radius, "{id}");
+        assert_eq!(c.chassis_com_offset[2], shell_center, "{id}");
+        assert_eq!(c.resources.nos_seconds, 0., "{id}");
+        assert!(!c.resources.utility && !c.tracked, "{id}");
     }
 }
 

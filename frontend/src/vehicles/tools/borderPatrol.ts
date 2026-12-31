@@ -3,7 +3,9 @@ import {
   SRGBColorSpace, type Object3D,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { pickupPatrol, type PickupPatrol } from "../cosmetics/pickupPatrol.ts";
+import { mountF450Patrol } from "./sierra45.ts";
+import { mountTrxPatrol } from "./mesa38.ts";
+import { f450PatrolId, trxPatrolId, pickupPatrol, type PickupPatrol } from "../cosmetics/pickupPatrol.ts";
 import { fitPatrolLightbar } from "./patrolKit.ts";
 
 // Paired artwork covers 4.2 m by 1.05 m on each flank. Draw the stripes in
@@ -142,6 +144,8 @@ function brushGuard(frame:Object3D,tacoma:boolean) {
 export function mountPickupPatrol(root:Object3D,id:string,parts:PickupPatrol) {
   const kit=pickupPatrol(id);
   if (!kit || !(parts.guard || parts.graphics || parts.lightbar)) return;
+  if (id===f450PatrolId) return mountF450Patrol(root,parts,kit.unit);
+  if (id===trxPatrolId) return mountTrxPatrol(root,parts,kit.unit);
   const tacoma=id==="review-tacoma-single-cab";
   const shell=root.getObjectByName(tacoma ? "Tacoma_TRD_SingleCab_LongBed" : "F150_Single_Cab");
   if (!shell || shell.parent!==root || shell.getObjectByName("Border Patrol")) return;

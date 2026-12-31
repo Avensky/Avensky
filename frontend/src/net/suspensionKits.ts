@@ -1,4 +1,7 @@
 import type { Ride } from "./rideSetup.ts";
+import workFleet from "../../../avenlab-server/src/assets/regional-work-fleet.json" with { type: "json" };
+import roadFleet from "../../../avenlab-server/src/assets/regional-road-fleet.json" with { type: "json" };
+import { AMBULANCE_ID } from "../vehicles/emergency/emergencyLenses.ts";
 
 export const kits = [
   {
@@ -103,6 +106,11 @@ export function chassisId(vehicle: string) {
   for (const [model, names] of aliases) if (names.some(name => name === id)) return model;
   return id;
 }
+// Use the same regional chassis lists as Drive Out. These cars have manual
+// springs and tires. Only measured wheel wells can fit the active kits.
+const fleet = new Set([...workFleet, ...roadFleet, "review-tacoma-baja", "stage-supra-1998", AMBULANCE_ID]);
+export const supportsFleetSetup = (vehicle: string) => fleet.has(vehicle);
+export const supportsHeroSetup = (vehicle: string) => fitByVehicle.has(chassisId(vehicle)) && !fleet.has(vehicle);
 export const supportsActiveSuspension = (vehicle: string) => fitByVehicle.has(chassisId(vehicle));
 export const supportsHydraulics = (vehicle: string) => !!fitByVehicle.get(chassisId(vehicle))?.hydraulics;
 export const shortHydraulics = (vehicle: string) => fitByVehicle.get(chassisId(vehicle))?.hydraulics === "short";

@@ -2,7 +2,8 @@ import { useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { garageCopyKey, subscribeGarageCopies } from "../../net/garageCopyContext.ts";
 import { useSocialStore } from "../../store/social/socialStore.ts";
-import { factoryStreet, parseStreetLook, streetPickup, type StreetLook, type StreetParts } from "./streetParts.ts";
+import { pickupPatrol } from "./pickupPatrol.ts";
+import { factoryStreet, parseStreetLook, type StreetLook, type StreetParts } from "./streetParts.ts";
 
 type Account = ReturnType<typeof useSocialStore.getState>;
 type Entry = { installed?: StreetLook; draft?: StreetLook; session?:boolean };
@@ -17,7 +18,7 @@ function rememberReview({view,profileOwner}:Account) {
 // The same selected-copy context as the other garage settings survives a reconnect.
 // Only a live title authorizes Apply. The full-fleet tester gets a separate memory slot.
 function scope(id:string, state:Account) {
-  if (!streetPickup(id)) return "";
+  if (!pickupPatrol(id)) return "";
   if (typeof window !== "undefined" && window.location.search.includes("vehicle-review") &&
       new URLSearchParams(window.location.search).has("vehicle-review")) return "preview."+id;
   const {view,profileOwner} = state;
@@ -31,10 +32,10 @@ function scope(id:string, state:Account) {
   return key;
 }
 
-function load(key:string) {
+function load(key:string,id:string) {
   if (!key || key.startsWith("preview.") || key.startsWith("session.")) return;
   if (!persisted.has(key)) {
-    try { persisted.set(key,parseStreetLook(localStorage.getItem(key))); }
+    try { persisted.set(key,parseStreetLook(localStorage.getItem(key),id)); }
     catch { return; }
   }
   return persisted.get(key);
@@ -57,7 +58,7 @@ export function editStreetFinish(id:string,patch:Partial<Pick<StreetLook,"paint"
   const account=useSocialStore.getState();
   const key=scope(id,account);
   if (!account.view || !key || key.startsWith("preview.")) return false;
-  const installed=useLooks.getState()[key]?.installed ?? load(key);
+  const installed=useLooks.getState()[key]?.installed ?? load(key,id);
   if (!installed) return false;
   install(key,{...installed,...patch});
   return true;
@@ -65,7 +66,7 @@ export function editStreetFinish(id:string,patch:Partial<Pick<StreetLook,"paint"
 
 export function readStreetParts(id:string):StreetParts {
   const key = scope(id,useSocialStore.getState());
-  return (useLooks.getState()[key]?.installed ?? load(key) ?? factoryStreet).parts;
+  return (useLooks.getState()[key]?.installed ?? load(key,id) ?? factoryStreet).parts;
 }
 
 function subscribeContext(changed:()=>void) {
@@ -84,7 +85,7 @@ function useStreetKey(id:string) {
 export function useStreetLook(id:string,preview:boolean) {
   const key = useStreetKey(id);
   const choice = useLooks(s=>(preview ? s[key]?.draft : undefined) ?? s[key]?.installed);
-  return choice ?? load(key);
+  return choice ?? load(key,id);
 }
 export function useStreetParts(id:string,preview:boolean):StreetParts {
   return useStreetLook(id,preview)?.parts ?? factoryStreet.parts;

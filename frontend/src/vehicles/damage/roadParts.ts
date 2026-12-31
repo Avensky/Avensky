@@ -28,7 +28,16 @@ const limit = 8;
 const lifetime = 3.8;
 const gravity = 9.81;
 
-function fit(root: Object3D, objects: readonly Object3D[], door?: Matrix4, local?: Matrix4) {
+// A reversible mounted hood skin inherits its original bound mesh's pose,
+// but the stock rig must still measure the original hinge. Use explicit
+// in-memory registration, not GLB userData or names. The real release fit
+// still includes mounted visual children for debris and overall bounds.
+const hoodHingeAccessories = new WeakSet<Mesh>();
+export function registerHoodHingeAccessory(mesh: Mesh) {
+  hoodHingeAccessories.add(mesh);
+}
+
+function fit(root: Object3D, objects: readonly Object3D[], door?: Matrix4, local?: Matrix4, stockHoodHinge = false) {
   root.updateWorldMatrix(true, false);
   // Keep the box in the panel's axes. Measuring an open door against body
   // axes would count the swing as thickness when the door lands flat.
@@ -43,6 +52,7 @@ function fit(root: Object3D, objects: readonly Object3D[], door?: Matrix4, local
   let rearLow = Infinity, rearHigh = -Infinity;
   for (const object of objects) object.traverseVisible(mesh => {
     if (!(mesh instanceof Mesh) || mesh.type !== "Mesh") return;
+    if (stockHoodHinge && mesh !== object && hoodHingeAccessories.has(mesh)) return;
     mesh.updateWorldMatrix(true, false);
     transform.multiplyMatrices(inverse, mesh.matrixWorld);
     const geometry = mesh.geometry, p = geometry.getAttribute("position"), index = geometry.index;
@@ -97,7 +107,7 @@ function mount(root: Object3D, objects: readonly Object3D[]) {
 }
 
 function hinge(root: Object3D, objects: readonly Object3D[], key: RoadPartKey, sign: number) {
-  const { bounds, rearHeight } = fit(root, objects);
+  const { bounds, rearHeight } = fit(root, objects, undefined, undefined, key === "hood");
   if (bounds.isEmpty()) return;
   const pivot = bounds.getCenter(new Vector3());
   const door = key === "leftDoor" || key === "rightDoor";

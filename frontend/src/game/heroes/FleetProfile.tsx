@@ -1,7 +1,7 @@
 import { isElectraGlide } from "../../vehicles/electraFleet";
 import {useTrialPortraitKey} from "../../vehicles/cosmetics/useTrialPaint";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
-import { roadMetadata, singleCabFordId, workshopPortraits } from "../../vehicles/stagingTestVehicles";
+import { roadMetadata, usesPickupProfile, workshopPortraits } from "../../vehicles/stagingTestVehicles";
 import { usePatrolPortrait } from "../preview/patrolPortraitStore";
 import { useState } from "react";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
@@ -76,7 +76,7 @@ export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {
   // The private atlas predates the six editions. Use the neutral profile
   // until this player's finish has been rendered by the garage.
   const row = roadMetadata.get(craft.id);
-  if (!portrait && (row?.make === "Avensky" || craft.id === singleCabFordId)) return <FleetProfile craft={craft}/>;
+  if (!portrait && (row?.make === "Avensky" || usesPickupProfile(craft.id))) return <FleetProfile craft={craft}/>;
   const truck = workshopPortraits.indexOf(craft.id);
   const slot = truck >= 0 ? truck : row?.index;
   if (!portrait && slot !== undefined) {

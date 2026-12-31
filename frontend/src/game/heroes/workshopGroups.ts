@@ -50,6 +50,8 @@ const road: Record<string, [make: string, ...collections: string[]]> = {
   sierra: ["GMC", "Off-road", "Weekend trips"],
   "review-tacoma-single-cab": ["Toyota", "Weekend trips"],
   "review-cars3-ford-f-150-raptor": ["Ford", "American muscle", "Weekend trips"],
+  "review-f450-platinum": ["Ford", "Off-road", "Weekend trips"],
+  "review-cars3-2021-ram-1500-trx": ["Ram", "Off-road", "American muscle"],
   "review-tacoma-baja": ["Toyota", "Off-road"],
   "review-tacoma-baja-sprint": ["Toyota", "Off-road"],
   [AMBULANCE_ID]: ["Avensky", "Emergency response", "City services"],
@@ -189,7 +191,10 @@ export function workshopResults(entries: VehicleEntry[], category: WorkshopCateg
   const within = Object.entries(position.within ?? {}) as [GroupMode, string][];
   const section = entries.filter(item => (!saved || saved.has(favoriteVehicleId(item))) &&
     inSection(item, category) && within.every(([facet, value]) => labels(item, facet).includes(value)));
-  const matches = filterVehicles(section, "all", query, workshopTerms);
+  // “Sierra” is already a GMC family. Match the Ford by full unit name
+  // outside Law so a model search still opens the civilian GMC card.
+  const modelSearch = category !== "law" && query.trim().toLowerCase() === "sierra";
+  const matches = filterVehicles(section, "all", query, modelSearch ? undefined : workshopTerms);
   const values = new Map(section.map(item => [item, labels(item, mode)]));
   const options = [...new Set([...values.values()].flat())];
   if (mode === "Make") options.sort();

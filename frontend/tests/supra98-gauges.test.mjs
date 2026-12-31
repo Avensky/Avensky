@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { BufferGeometry, Group, Mesh, PerspectiveCamera, Vector3, ShaderLib, SRGBColorSpace } from "three";
-import { supra98DriverEye } from "../src/vehicles/tools/supra98Eye.ts";
+import { BufferGeometry, Group, Mesh, PerspectiveCamera, Raycaster, Vector3, ShaderLib, SRGBColorSpace } from "three";
+import { supra98DriverEye, supra98DriverFov } from "../src/vehicles/tools/supra98Eye.ts";
 import { supra98Ground } from "../src/vehicles/tools/factoryWheelFit.ts";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { shadeSupra98Gauges, watchSupra98Cluster } from "../src/vehicles/tools/supra98Gauges.ts";
@@ -74,6 +74,30 @@ test("installed A80 prints only on the five original recessed dial faces", async
     if (a !== -1) counts[a]++;
   }
   assert.deepEqual(counts, [288, 288, 288, 288, 288]);
+  const eye = new Vector3(...supra98DriverEye({originY: -supra98Ground}));
+  const wheel = scene.getObjectByName("stiv_r34_steering_wheel");
+  wheel.updateWorldMatrix(true, true);
+  const ray = new Raycaster(), direction = new Vector3();
+  for (let i = 0; i < p.count; ++i) if (group[i] >= 0) {
+    direction.fromBufferAttribute(p, i).sub(eye);
+    ray.far = direction.length();
+    ray.set(eye, direction.normalize());
+    assert.equal(ray.intersectObject(wheel).length, 0, `wheel covers dial ${group[i]}`);
+  }
+  for (const aspect of [320/812, 360/800, 390/844, 9/16, 3/4, 16/9]) {
+    for (const preference of [55, 75, 110]) {
+      const fov = supra98DriverFov(aspect, preference);
+      const camera = new PerspectiveCamera(fov, aspect, .05, 40);
+      camera.position.copy(eye);
+      camera.lookAt(camera.position.clone().add(new Vector3(0, 0, 1)));
+      camera.updateMatrixWorld();
+      for (let i = 0; i < p.count; i++) if (group[i] >= 0) {
+        const point = new Vector3().fromBufferAttribute(p, i).project(camera);
+        assert.ok(Math.abs(point.x) <= .90 && Math.abs(point.y) < 1, `dial ${group[i]} at ${aspect}, ${preference}°`);
+      }
+      if (aspect >= 1) assert.equal(fov, preference);
+    }
+  }
 });
 
 test("an installed instrument cluster takes precedence in either order", () => {

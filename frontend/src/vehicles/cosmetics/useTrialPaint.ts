@@ -119,8 +119,8 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
   },[root,id,choice,invalidate,fitted,patrol]);
   useFrame(({clock})=>{
     plate.current?.setNight(lights?.current ?? true);
-    // Keep parked pickups idle. Only the turntable or a driven truck needs the beacon animation.
-    if (patrol && (!patrol.lightbar || (!preview && !lights))) return;
+    // Parked pickups stay idle. A driven truck also checks for detached guard mounts.
+    if (patrol && ((!patrol.lightbar && !patrol.guard) || (!preview && !lights))) return;
     if (kit.current?.update(clock.elapsedTime,lights?.current ?? true,steadyPatrolLights()) && !lights)
       invalidate();
   });

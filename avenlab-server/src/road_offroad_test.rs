@@ -52,6 +52,105 @@ fn dirt_launch_improves_on_the_same_truck_without_extra_pavement_speed() {
 }
 
 #[test]
+fn spring_rate_and_damper_edits_keep_the_mechanical_stop_across_chassis() {
+    use crate::vehicle_tuning::garage_ride;
+    use serde_json::json;
+    for id in ["brz", "camaro", "mini", "cx30", "fortuner", "landcruiser", "sierra",
+        "supra", "skyline34", "interceptor", "enforcer", "charger70", "ae86", "timecar",
+        "stage-supra-1998", "review-tacoma-single-cab", "review-tacoma-baja-sprint",
+        "review-tacoma-baja", "review-cars3-ford-f-150-raptor"]
+    {
+        let base = config_for_vehicle(id).or_else(|| workshop_truck_config(id))
+            .or_else(|| staging_fleet_config(id)).unwrap();
+        let stock = base.suspension_max_length - base.suspension_sag;
+        for (spring, compression) in [(-2, -1), (0, 1), (2, 0)] {
+            for height in [0, 1, 2] {
+                let preset = json!({"height":height, "spring":spring, "compression":compression,
+                    "rebound":1, "front":-1, "rear":-1});
+                for field in ["rebound", "compression", "front", "rear", "unchanged"] {
+                    let mut ride = preset.clone();
+                    if field != "unchanged" { ride[field] = json!(0); }
+                    let c = garage_ride(base, &ride).unwrap();
+                    let lift = height as f32 / 100.;
+                    let available = c.suspension_max_length - c.suspension_sag;
+                    assert!((available - stock - lift).abs() < 1e-6, "{id} {ride}");
+                    assert_eq!(c.suspension_rest_length, base.suspension_rest_length);
+                    assert!((c.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) - lift).abs() < 1e-5);
+                    assert!((c.suspension_sag * (1. + spring as f32 * 0.1) - base.suspension_sag).abs() < 1e-6);
+                    assert_eq!(c.mu_base, base.mu_base);
+                    if height == 2 && spring == -2 && field == "rebound" {
+                        eprintln!("{id} custom Rally compression {:.2} -> {:.2} mm", stock*1000., available*1000.);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn regional_contact_patch_controls_are_bounded_and_preserve_suspension_geometry() {
+    use crate::vehicle_tuning::regional_ride;
+    use serde_json::json;
+    let base = config_for_vehicle("brz").unwrap();
+    for key in ["pressure", "sidewall", "width"] {
+        for value in [json!(-3), json!(3), json!(0.5), json!("1")] {
+            let mut request = json!({"tire_setup":{"compound":"mud"}});
+            request["tire_setup"][key] = value;
+            assert!(regional_ride(base, Some(&request)).is_err(), "{request}");
+        }
+        let fit = |step| {
+            let mut request = json!({"tire_setup":{"compound":"all-terrain"}});
+            request["tire_setup"][key] = json!(step);
+            let c = regional_ride(base, Some(&request)).unwrap();
+            assert_eq!(c.wheel_radius, base.wheel_radius);
+            assert_eq!(c.nominal_chassis_y(0.), base.nominal_chassis_y(0.));
+            assert_eq!(c.suspension_max_length, base.suspension_max_length);
+            c.tire_setup
+        };
+        let (a,b) = if key == "pressure" { (fit(-2),fit(2)) } else { (fit(2),fit(-2)) };
+        assert!(a.flotation(false) > b.flotation(false));
+        assert!(a.loose_response(Surface::Sand, false).0 > b.loose_response(Surface::Sand, false).0);
+        assert!(a.pavement_drag() > b.pavement_drag());
+        assert_eq!(fit(0).grip(true, 0., 1.), (1.,1.));
+    }
+    for (id, air, hydraulic) in [("brz",true,true),("stage-supra-1998",true,true),("review-tacoma-baja",false,false)] {
+        let base = config_for_vehicle(id).or_else(|| staging_fleet_config(id)).unwrap();
+        let requests = [
+            (json!({"air_preset":"lift","height":2,"spring":-1,"rebound":1}), air),
+            (json!({"hydraulic_preset":"level","height":-1,"spring":1,"compression":2,
+                "rebound":1,"front":-1,"rear":-1}), hydraulic),
+        ];
+        for (ride, expected) in requests {
+            assert_eq!(regional_ride(base,Some(&ride)).is_ok(),expected,"{id} {ride}");
+        }
+    }
+}
+
+#[test]
+fn saved_mud_compound_and_low_pressure_change_loose_launches_at_factory_power() {
+    use crate::vehicle_tuning::regional_ride;
+    use serde_json::json;
+    for id in ["brz","sierra","stage-supra-1998","review-tacoma-baja"] {
+        let base = config_for_vehicle(id).or_else(|| staging_fleet_config(id)).unwrap();
+        let run = |compound:&str, pressure:i8, surface:Surface| {
+            let ride = json!({"height":2,"spring":-2,"rebound":0,"compression":-1,
+                "tire_setup":{"compound":compound,"pressure":pressure}});
+            let c = regional_ride(base, Some(&ride)).unwrap();
+            assert_eq!(c.engine_force, base.engine_force);
+            assert_eq!(c.resources.reduction, base.resources.reduction);
+            launch_config(id, surface as u128, c)
+        };
+        let at = run("all-terrain",0,Surface::Mud);
+        let mud = run("mud",0,Surface::Mud);
+        let firm = run("all-terrain",2,Surface::Sand);
+        let soft = run("all-terrain",-2,Surface::Sand);
+        eprintln!("{id} 4s mud A/T vs M/T {at:?} {mud:?}, sand high vs low {firm:?} {soft:?}");
+        assert!(mud.0 > at.0 && mud.1 > at.1, "{id} {at:?} {mud:?}");
+        assert!(soft.0 > firm.0 && soft.1 > firm.1, "{id} {firm:?} {soft:?}");
+    }
+}
+
+#[test]
 fn coast_trail_compound_works_under_both_suspensions_without_changing_power_or_pavement() {
     use crate::vehicle_tuning::{practice_ride, regional_brz_config, TireSetup};
     use serde_json::json;
@@ -102,13 +201,13 @@ fn coast_tread_and_suspension_are_independent_and_factory_reset_is_neutral() {
     assert_eq!(tires.tire_setup, TireSetup::ALL_TERRAIN);
     assert_eq!(tires.suspension_max_length, stock.suspension_max_length);
     assert_eq!(tires.damper_scale, stock.damper_scale);
-    for bad in [json!({"height":2,"spring":-2}), json!({"trailKit":"baja"}),
+    let custom = regional_brz_config(Some(&json!({"height":2,"spring":-2}))).unwrap();
+    assert_eq!(custom.tire_setup, TireSetup::STOCK);
+    assert!((custom.suspension_max_length - custom.suspension_sag - 0.075).abs() < 1e-6);
+    for bad in [json!({"height":3}), json!({"trailKit":"baja"}),
         json!({"tire_setup":{"compound":"all-terrain","front":-3}}),
         json!({"tire_setup":{"compound":"all-terrain","grip":8}})] {
-        let untouched = regional_brz_config(Some(&bad)).unwrap();
-        assert_eq!(untouched.tire_setup, TireSetup::STOCK);
-        assert_eq!(untouched.suspension_max_length, stock.suspension_max_length);
-        assert_eq!(untouched.suspension_sag, stock.suspension_sag);
+        assert!(regional_brz_config(Some(&bad)).is_err());
     }
     assert!(garage_ride(config_for_vehicle("tank").unwrap(), &at).is_err());
     let sierra = config_for_vehicle("sierra").unwrap();

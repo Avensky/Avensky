@@ -570,7 +570,7 @@ impl Server {
         let vehicle = request["vehicle"].as_str().unwrap_or_default();
         let departure = request["garage_departure"].as_str();
         let Some(grid) = request.get("staging_grid") else {
-            if self.private_staging && map == "binational_practice" && vehicle == "brz"
+            if self.private_staging && map == "binational_practice" && crate::hub::supports_vehicle(vehicle)
                 && request["mode"] == "sandbox"
                 && (request["garage_start"] == "home"
                     || (request.get("garage_start").is_none() && departure.is_some_and(|ticket| !ticket.is_empty())))
@@ -612,6 +612,12 @@ impl Server {
             let client = clients.get(player).ok_or("The connection closed.")?;
             if diagnostic && (client.staging_session.is_none() || client.profile_id.is_none() || client.world_id.is_none()) {
                 return Err("Join the staging main world from a signed-in garage first.".into());
+            }
+            if matches!(start, GarageStart::Home) && vehicle != "brz"
+                && (client.staging_session.as_deref().is_none_or(str::is_empty)
+                    || client.profile_id.is_none() || client.world_id.is_none())
+            {
+                return Err("Choose your vehicle from the signed-in Garage first.".into());
             }
             if departure.is_some() && client.garage_departure.as_deref() != departure {
                 return Err("This garage departure is no longer active.".into());
@@ -698,7 +704,7 @@ impl Server {
         let initial=!room.physics.vehicles.contains_key(player);
         let practice = allow_ride && room.round.is_none();
         // Never apply a general practice build to a streamed room. The normal
-        // regional home departure filters its two running-gear choices below.
+        // regional home departure filters the chosen chassis settings below.
         let home_ride = ride;
         let ride = ride.filter(|_| practice && !room.streamed_trial());
         let server_default = if room.streamed_trial() { None } else { server_default };
@@ -729,6 +735,19 @@ impl Server {
             let site = {
                 let data = self.data.lock().await;
                 if data.regional_entry() == current && data.authored.main_world == current {
+                    let driver = data.profile(actor)?;
+                    if (self.player_accounts_enabled() || driver.account.is_some()) && !self.full_garage(player, driver) {
+                        if vehicle != "brz" && !driver.progression.garage_vehicles().contains(vehicle) {
+                            return Err("Choose a vehicle you own for Free Drive.".into());
+                        }
+                        for (field, kit) in [("air_preset", "air"), ("hydraulic_preset", "hydraulic")] {
+                            if home_ride.is_some_and(|ride| ride.get(field).is_some_and(|v| !v.is_null()))
+                                && !driver.progression.garage_suspension.get(vehicle).is_some_and(|set| set.contains(kit))
+                            {
+                                return Err("Choose a suspension kit owned by this car.".into());
+                            }
+                        }
+                    }
                     SpawnSite::Home(room.garage_departure_site(&data, actor))
                 } else { SpawnSite::Team }
             };
@@ -920,6 +939,7 @@ impl Server {
                 self.publish_for(Some(player)).await;
                 return Ok(receipt);
             }
+            "garage_running_gear_save" => return self.save_running_gear(player, &value).await,
             "garage_suspension_buy" => {
                 let receipt = self.buy_garage_suspension(player, &value).await?;
                 self.publish_for(Some(player)).await;

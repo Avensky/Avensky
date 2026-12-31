@@ -1,4 +1,6 @@
 use super::*;
+#[path = "garage_gear.rs"]
+mod gear;
 use crate::social::garage::{GarageLayout, SavedGarage};
 
 fn installed_build_chassis(id: &str) -> bool {
