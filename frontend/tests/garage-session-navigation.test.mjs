@@ -388,7 +388,7 @@ test("selected account actions and native account reload never use the legacy ro
   } finally { reload.close(); }
 });
 
-for (const preview of ["#palm-benches", "#palm-signals", "#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south", "#palm-16th-saturn", "#palm-early-lefts"]) test(preview + " survives a failed sign-in and MFA before the game mounts", async () => {
+for (const preview of ["#palm-benches", "#palm-signals", "#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south", "#palm-16th-saturn", "#palm-early-lefts", "#strand-north"]) test(preview + " survives a failed sign-in and MFA before the game mounts", async () => {
   const { window, document, answers, requests, mount, submit, tick } = entryFixture(preview);
   try {
     const factor = '<main class="garage-entry-body"><section class="garage-entry-card">' +
@@ -415,7 +415,7 @@ for (const preview of ["#palm-benches", "#palm-signals", "#palm-saturn-west", "#
 });
 
 test("sign-in never treats arbitrary fragments as return addresses", async () => {
-  for (const hash of ["", "#//example.test", "#palm-benches?takeover=1"]) {
+  for (const hash of ["", "#//example.test", "#palm-benches?takeover=1", "#strand-north?takeover=1"]) {
     const { window, answers, mount, submit, tick } = entryFixture(hash);
     try {
       window.addEventListener("avensky:resume-game", mount);

@@ -15,6 +15,45 @@ Open [staging reviews](https://staging.avensky.com/reviews.html) in a signed-in 
 
 For an installed-world review record the client SHA, map revision, room manifest when available, observed location and camera. Compare the actual render and drive against the intended lanes, terrain supports and underpass space. Record observed failures separately from compiler and browser smoke tests. Integration, physical device testing and release approval require their own evidence.
 
+## Palm at 9th to Orange Avenue
+
+Open the [northbound route plan](https://staging.avensky.com/?ib-loop-check#strand-north).
+The map and elevation slider work without claiming a player connection. Use **Next**
+to advance from Palm at 9th past Rainbow and Coronado Cays to the Orange Avenue
+approach. Zoom in to compare the fitted guide with nearby survey lines. The
+World Editor offers the same **9th → Orange** preset in corridor review.
+
+Both right-hand through lanes at Delaware follow SR 75. The two lefts feed
+Old Palm. The 12.62 km test takes the inside through lane and uses the eastern
+carriageway at Coronado Cays. It ends where the northbound Strand survey meets
+Orange. Lane positions and grades are estimates. The separate I-5 to IB study
+below runs in the other direction and retains its open issues.
+
+Rebuild the northbound reference with the county archive linked below.
+The two TIGER chains overlap south of the Cays. A single interpolated span
+joins the guides there. The inventory job checks this against the public data.
+
+```sh
+python3 scripts/gis/logan-census.py tl_2025_06073_edges.zip --strand-north > strandNorth.json
+cmp strandNorth.json frontend/src/worldBuilder/roads/strandNorth.json
+node --test frontend/tests/regional-strand*.test.mjs
+node --input-type=module -e "import {buildStrandCorridor} from './frontend/src/worldBuilder/roads/strandCorridor.ts'; console.log(JSON.stringify(buildStrandCorridor()))" > strand-north.json
+```
+
+The Palm native drive workflow exports this route for the pinned normal room.
+At intervals of at most half a metre, it checks the loaded pages, deck height,
+normal and four wheel positions. All five sections must join exactly before
+one stock BRZ attempts the trip and a two-second stop. At Orange, the driver
+brakes below 0.15 m/s and selects Park using the same input as the Palm
+turns. With both brakes released, the vehicle must stay within 5 cm of
+the initial hold position. A map preview or a pavement pass alone cannot
+verify a continuous drive.
+
+The live markings follow measured asphalt. Check the cycle buffer taper at
+7th and bus stop bypass at Rainbow. The bay-side path needs a clear strip
+of dry ground. Leave unverified road widths, missing ground and the Cays
+crossing clear. This pass adds no land, crossing deck or cycling collision.
+
 ## Palm intersections and divided streets
 
 Run `node frontend/build-palm-blocks.mjs --check` from the repository root with the same Node 24 dependencies as the street generator. This works offline. To regenerate the shared geometry files after changing the junctions, run `node frontend/build-palm-blocks.mjs avenlab-server/src/world`. Review the resulting diff, then run `node --test frontend/tests/regional-palm-*.test.mjs`. The real streets workflow repeats the check on road edits.
@@ -156,7 +195,12 @@ Heading west toward Hollister, look for one left, two through and one
 right into the I-5 South return. The right splits off before the other three
 reach the light. The reverse approach adds turn storage toward Outer Road.
 The crest carries two motor lanes and one bike lane each way. Each bike
-lane crosses the turning path in green. Entry radii, widths, tapers and elevations
+lane crosses the turning path in green. Only the eastbound (south) side
+has a sidewalk across I-5. On the westbound edge, check the narrow curb
+and rail outside the bike lane. The full sidewalks resume at the Hollister
+ramp crossing and Outer Road corner. The owner confirmed the sides.
+The 0.4 m curb, 2.1 m sidewalk and landing tapers are game estimates.
+Entry radii, widths, tapers and elevations
 are fitted estimates. Check the seven overpass and freeway guides with
 `regional_palm_exit4_bridge_loop_and_both_mainlines`.
 

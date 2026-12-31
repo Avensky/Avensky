@@ -1,3 +1,4 @@
+import { alongStrand, strandCrossing, strandSlope } from "./strandAlignment.ts";
 import { palmHeight, palmTurn, rampStripe } from "./palmFreeDrive.ts";
 import { bayLaneProfiles } from "../worldBuilder/roads/bayLaneProfiles.ts";
 import { BufferGeometry, Float32BufferAttribute } from "three";
@@ -120,11 +121,6 @@ function interchange(x: number, z: number) {
   return null;
 }
 
-// SR-75 reference (not draft) cuts from silver-strand-geographic-realignment.md
-// at 9559a36d. Invert review-silver-strand.py project(), then use the same
-// local frame as regionalRelief. The 160 m search margin is one sector.
-// Never place pavement on these interpolated positions.
-const strandCuts = [[-372,4812], [1162,7220], [2220,9628], [2982,12035], [3476,12356], [3989,14442]];
 const i5Cuts = [[5254,6470], [6684,10849], [7092,14712]];
 
 function corridorSlope(cuts: number[][], x: number, z: number) {
@@ -138,7 +134,7 @@ function corridorSlope(cuts: number[][], x: number, z: number) {
 }
 
 export function onStrand(x: number, z: number) {
-  return corridorSlope(strandCuts, x, z) !== null;
+  return strandSlope(x,z) !== null;
 }
 
 // Native d9d4cc50 also has a narrower, 17.4 m Strand. Keep the same
@@ -162,13 +158,9 @@ function paintSite(x: number, z: number, east: boolean, slope: number): keyof ty
   }
   const junction = interchange(x, z);
   if (junction) return junction;
-  const strand = corridorSlope(strandCuts, x, z);
-  const heading = east ? Math.atan2(1, slope) : Math.atan(slope);
-  if (strand !== null && Math.abs(heading - Math.atan(strand)) < .5) {
-    // The published audit has multiple crossings at its Z=1260 cut.
-    if (Math.abs(z - 10108) < 100) return "uncertain";
-    return "strand";
-  }
+  if (strandCrossing(x,z)) return "uncertain";
+  const strand = strandSlope(x,z);
+  if (strand !== null && alongStrand(strand,east,slope)) return "strand";
   const i5 = corridorSlope(i5Cuts, x, z);
   if (!east && i5 !== null && Math.abs(slope - i5) < .4) return z > i5Cuts[1][1] ? "link" : "main";
   return null;
@@ -247,7 +239,7 @@ function paintHighChannel(rows: Rows, covered: WeakSet<Band>, white: number[], y
   }
 }
 
-function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[], markings: Rows, coastal: boolean, exit5a: boolean, crossing:boolean) {
+function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[], markings: Rows, coastal: boolean, exit5a: boolean, crossing:boolean, rainbow:boolean) {
   function nearby(row: number, a: Band, reach: number) {
     return rows.get(row)?.find(b => Math.abs(center(a) - center(b)) <= reach &&
       Math.abs(width(a) - width(b)) <= 1.4 && Math.abs(a.left - b.left) < reach * .38);
@@ -328,9 +320,14 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
       else out.push(...l, ...nextL, ...h, ...h, ...nextL, ...nextH);
     };
     const phase = ((r % 10) + 10) % 10;
-    const withinStrandEnd = coastal && ((!east && Math.hypot(x+372, z-4812) < 160) ||
-      Math.hypot(x-4040, z-14645) < 180);
+    // Retain only the two locally measured end cuts from the installed
+    // frame. A sector-wide radius also catches streets beside the bend.
+    const withinStrandEnd = coastal && !east && Math.abs(slope)<.5 &&
+      (Math.hypot(x+372, z-4812)<45 || Math.hypot(x-4040, z-14645)<45);
     const site = coastal && (withinStrandEnd && strandShoulder(w) !== null ? "strand" : paintSite(x, z, east, slope));
+    // The authored branch supplies its own traffic-side edge all the way
+    // through the shoulder transition. Leave its cycle crossings clear.
+    const bikeEdge = rainbow && site==="strand" && x>=3970 && x<=4216 && z>=14390 && z<=14601;
 
     // The installed d9d4cc50 cuts differ from the builder profiles.
     // Require eight clear, constant-width rows on this same level. Reject
@@ -433,7 +430,8 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
           // One shared deck. The separate bike path is outside the pavement.
           const { median, laneWidth } = bayLaneProfiles.strand;
           for (const sign of [-1, 1]) {
-            stripe(white, .5, sign * (median / 2 + 2 * laneWidth - .09));
+            if (!bikeEdge || sign !== (east ? -1 : 1))
+              stripe(white, .5, sign * (median / 2 + 2 * laneWidth - .09));
             stripe(yellow, .5, sign * (median / 2 + .1));
             if (phase < 3) stripe(white, .5, sign * (median / 2 + laneWidth));
           }
@@ -456,8 +454,8 @@ function paintRuns(rows: Rows, east: boolean, white: number[], yellow: number[],
         }
       }
     }
-    stripe(white, 0, .26);
-    stripe(white, 1, -.26);
+    if (!bikeEdge || !east) stripe(white, 0, .26);
+    if (!bikeEdge || east) stripe(white, 1, -.26);
     // Keep the shoulders on a taper, but don't fan out guessed dividers
     // across it. Carry one width through small mesh fluctuations so a few
     // centimetres of drift cannot change the lane count mid-dash.
@@ -523,7 +521,7 @@ function paintExit(north: Rows, west: Rows, white: number[], yellow: number[]) {
   }
 }
 
-export function finishPavement(layers: Layer[], coastal = false, exit5a = false, crossing = false) {
+export function finishPavement(layers: Layer[], coastal = false, exit5a = false, crossing = false, rainbow = false) {
   const roads = layers.filter(l => l.layer === 2);
   if (!roads.length) return layers;
   const north = sections(roads, false);
@@ -533,8 +531,8 @@ export function finishPavement(layers: Layer[], coastal = false, exit5a = false,
   if (paint.some(l => !l.geometry.getIndex())) return layers;
   const white: number[] = [], yellow: number[] = [];
   const east = sections(roads, true);
-  paintRuns(north, false, white, yellow, sections(paint, false), coastal, exit5a, crossing);
-  paintRuns(east, true, white, yellow, sections(paint, true), coastal, exit5a, crossing);
+  paintRuns(north, false, white, yellow, sections(paint, false), coastal, exit5a, crossing, rainbow);
+  paintRuns(east, true, white, yellow, sections(paint, true), coastal, exit5a, crossing, rainbow);
   if (exit5a) paintExit(north, east, white, yellow);
   for (const [i, vertices] of [white, yellow].entries()) {
     if (!vertices.length) continue;

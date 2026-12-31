@@ -1,4 +1,4 @@
-//! Two real server connections, the paged native road fixture and stock bodies.
+//! Real server connections, the paged native road fixture and stock bodies.
 //! Only the test launch points replace private map content.
 use super::*;
 use rapier3d::prelude::{ColliderBuilder, Vector};
@@ -21,6 +21,7 @@ async fn regional_bus_riders_change_pose_in_motion_and_return_to_parked_car() {
     s.private_staging = true;
     let (driver, _, _) = client(&s, "Bus driver").await;
     let (guest, _, _) = client(&s, "Bus passenger").await;
+    let (second, _, _) = client(&s, "Second passenger").await;
     let world = {
         let mut data = s.data.lock().await;
         data.ensure_regional_entry().unwrap();
@@ -43,8 +44,9 @@ async fn regional_bus_riders_change_pose_in_motion_and_return_to_parked_car() {
         pilot.frame = compact.into();
         pilot.staging_session = Some("driver".into());
         peers.get_mut(&guest).unwrap().frame = legacy.into();
+        peers.get_mut(&second).unwrap().staging_session = Some("second".into());
     }
-    for id in [&driver, &guest] {
+    for id in [&driver, &guest, &second] {
         s.handle(id, json!({"action":"world_join","world_id":world}))
             .await
             .unwrap();
@@ -57,13 +59,17 @@ async fn regional_bus_riders_change_pose_in_motion_and_return_to_parked_car() {
         s.handle(&guest, request("seated")).await.is_err(),
         "unsigned passenger"
     );
-    let (pilot, rider) = {
+    let (pilot, rider, other) = {
         let mut peers = s.connections.lock().await;
         peers.get_mut(&guest).unwrap().staging_session = Some("guest".into());
-        (peers[&driver].clone(), peers[&guest].clone())
+        (
+            peers[&driver].clone(),
+            peers[&guest].clone(),
+            peers[&second].clone(),
+        )
     };
     let mut sim = room.lock().await;
-    let mut spawn = |id: &str, model, x| {
+    let mut spawn = |id: &str, model, x, z| {
         let team = sim.game.entities[id].team;
         let config = crate::vehicle_setup::config_for_vehicle(model)
             .or_else(|| crate::vehicle_setup::staging_fleet_config(model))
@@ -76,22 +82,35 @@ async fn regional_bus_riders_change_pose_in_motion_and_return_to_parked_car() {
                 team.as_str(),
                 config,
                 None,
-                Some([x, 1., 3., 0.]),
+                Some([x, 1., z, 0.]),
             )
-            .unwrap();
+            .unwrap_or_else(|e| panic!("{model} spawn at ({x}, {z}): {e}"));
         sim.game.attach_body(id, handle);
         sim.game.set_vehicle_id(id, model);
         handle
     };
-    let bus = spawn(&driver, BUS, 0.);
-    let car = spawn(&guest, "brz", 4.);
+    let bus = spawn(&driver, BUS, 0., 3.);
+    let car = spawn(&guest, "brz", 4., 3.);
+    // The initial tile ends at x = -4.365. Park in tandem on its supported
+    // side so both passengers have a clear, independent path to the bus.
+    spawn(&second, "brz", 4., -2.6);
     input(&pilot, 0, 0., 1., false);
     input(&rider, 0, 0., 1., false);
+    input(&other, 0, 0., 1., false);
     for _ in 0..90 {
         sim.tick(0.);
     }
     let parked = *sim.physics.bodies[car].translation();
     let origin = *sim.physics.bodies[bus].translation();
+    let curb = sim.physics.vehicles[&driver].config.mass;
+    let check_mass = |sim: &WorldRuntime, kg: f32| {
+        let actual = sim.physics.bodies[bus].mass();
+        assert!(
+            (actual - curb - kg).abs() < 0.01,
+            "bus {actual} kg, expected {curb} + {kg}"
+        );
+    };
+    check_mass(&sim, 0.);
     drop(sim);
 
     assert!(
@@ -106,6 +125,7 @@ async fn regional_bus_riders_change_pose_in_motion_and_return_to_parked_car() {
         ("world_id", json!(world + 1)),
         ("driver", json!("unconnected")),
         ("position", json!([0, 1, 0])),
+        ("mass", json!(900)),
     ] {
         let mut invalid = request("seated");
         invalid[key] = value;
@@ -142,10 +162,19 @@ async fn regional_bus_riders_change_pose_in_motion_and_return_to_parked_car() {
         .colliders
         .remove(wall, &mut physics.island_manager, &mut physics.bodies, true);
     physics.query_pipeline.update(&physics.colliders);
+    check_mass(&sim, 0.);
     drop(sim);
     for _ in 0..2 {
         assert_eq!(s.handle(&guest, request("seated")).await.unwrap()["slot"], 0);
+        check_mass(&*room.lock().await, 75.);
     }
+    assert_eq!(
+        s.handle(&second, request("standing")).await.unwrap()["slot"],
+        1
+    );
+    check_mass(&*room.lock().await, 150.);
+    s.disconnect(&second).await;
+    check_mass(&*room.lock().await, 75.);
     assert!(
         s.handle(
             &guest,
@@ -183,6 +212,7 @@ async fn regional_bus_riders_change_pose_in_motion_and_return_to_parked_car() {
         sim.tick(0.);
         assert!(sim.physics.bodies[bus].linvel().norm() > 1.);
         assert_eq!(sim.game.bus_rides[&guest].standing, pose == "standing");
+        check_mass(&sim, 75.);
     }
     let mut sim = room.lock().await;
     for _ in 0..1100 {
@@ -208,7 +238,16 @@ async fn regional_bus_riders_change_pose_in_motion_and_return_to_parked_car() {
     assert!(!sim.physics.ctf_reset_players.contains(&guest));
     let frame: Value = serde_json::from_str(&legacy_rx.borrow().as_ref().unwrap().snapshot).unwrap();
     let entities = frame["data"]["entities"].as_array().unwrap();
-    assert_eq!(entities.len(), 2);
+    // A disconnected passenger can retain a parked body for reconnect.
+    // The snapshot must contain the room's exact roster, while only the
+    // still-boarded rider contributes to the bus manifest and mass.
+    let mut actual: Vec<_> = entities.iter().map(|e| e["id"].as_str().unwrap()).collect();
+    let mut expected: Vec<_> = sim.game.entities.keys().map(String::as_str).collect();
+    actual.sort_unstable();
+    expected.sort_unstable();
+    assert_eq!(actual, expected);
+    assert!(entities.iter().all(|e| e["id"] == driver || e.get("bus_riders").is_none()));
+    check_mass(&sim, 75.);
     let host = entities.iter().find(|e| e["id"] == driver).unwrap();
     assert_eq!(host["bus_riders"], json!([[guest, 0, true]]));
     assert_eq!(host["position"][2].as_f64().unwrap() as f32, end.z);
@@ -227,6 +266,7 @@ async fn regional_bus_riders_change_pose_in_motion_and_return_to_parked_car() {
     );
     let mut sim = room.lock().await;
     assert!(sim.game.bus_rides.is_empty());
+    check_mass(&sim, 0.);
     input(&rider, 2, 1., 0., true);
     sim.tick(0.);
     assert_eq!(sim.physics.vehicles[&guest].throttle, 0.);
@@ -246,12 +286,14 @@ async fn regional_bus_riders_change_pose_in_motion_and_return_to_parked_car() {
     drop(sim);
     s.handle(&guest, request("standing")).await.unwrap();
     let mut sim = room.lock().await;
+    check_mass(&sim, 75.);
     input(&pilot, 3, 0., 1., true);
     sim.tick(0.);
     assert!(
         sim.game.bus_rides.is_empty(),
         "driver reset releases the passenger"
     );
+    check_mass(&sim, 0.);
     input(&pilot, 4, 0., 1., false);
     for _ in 0..90 {
         sim.tick(0.);

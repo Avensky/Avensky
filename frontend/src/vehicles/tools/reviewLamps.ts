@@ -1,3 +1,5 @@
+import { measureSolanaLamps } from "./solanaLamps.ts";
+import { measurePalomarLamps } from "./palomarLamps.ts";
 import { hasPickupOptics, measurePickupOptics } from "./pickupRoadOptics.ts";
 import { miataFitId } from "../miataBase.ts";
 import { streetPickup } from "../cosmetics/streetParts.ts";
@@ -17,8 +19,12 @@ type Part = [slot: string, vertices: number, indices: number, role: 1 | 4 | 5,
 // Projector centers in the same tire-floor frame as the measured overlays.
 // Keep these separate from the baked fleet profiles to avoid double lenses.
 export const reviewBeamMounts = new Map<string, number[][]>([
+  // The low beams sit behind the front covers and outside the high pair.
+  ["review-bmw-m3-e46-gtr-2005", [[-.577, .596, 1.944], [.577, .596, 1.944]]],
   ["stage-nissan-gt-r-black-edition", [[-.739, .725, 1.921], [.739, .725, 1.921]]],
   // The centre projector, 10 mm ahead of the exterior lens at its axis.
+  ["review-supra-jza80-bomex", [[-.532, .603, 2.036], [.532, .603, 2.036]]],
+  ["review-supra-jza80-versus", [[-.534, .608, 2.049], [.534, .608, 2.049]]],
   ["stage-supra-1998", [[-.430, .463, 1.711], [.444, .463, 1.711]]],
   ["review-camry-xv70-hybrid", [[-.734, .721, 2.007], [.736, .721, 2.007]]],
   ["review-fortuner-sigma4", [[-.715, 1.026, 1.967], [.715, 1.026, 1.967]]],
@@ -313,8 +319,10 @@ function fordStopCells(mesh: Mesh, matrix: Matrix4) {
 
 /** Owns only the overlay. The GLTF scene, materials and geometry stay shared. */
 export function measureReviewLamps(id: string, root: Object3D) {
+  if (id === "review-bmw-m3-e46-gtr-2005") return measurePalomarLamps(root);
   if (hasPickupOptics(id)) return measurePickupOptics(id, root);
   if (isGrKit(id)) return measureGrKit(id, root);
+  if (id === "review-supra-jza80-bomex" || id === "review-supra-jza80-versus") return measureSolanaLamps(id, root);
   if (hasStockProjectors(id)) return measureStockProjectors(id, root);
   const plan = lampPlan(id, root);
   if (!plan) return;
@@ -463,7 +471,7 @@ export function hasLampPlan(id: string, root: Object3D) {
     });
     return recognized;
   }
-  return hasPickupOptics(id) || hasStockProjectors(id) || !!lampPlan(id,root);
+  return id === "review-bmw-m3-e46-gtr-2005" || hasPickupOptics(id) || hasStockProjectors(id) || !!lampPlan(id,root);
 }
 
 // Return only aggregate counts to the signed-in staging comparison.

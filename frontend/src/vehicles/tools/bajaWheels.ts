@@ -4,13 +4,17 @@ import { registerWheelHub } from "./wheelAxis.ts";
 const suspension = new WeakMap<Group, (centerY: number) => void>();
 const up = new Vector3(0, 1, 0), forward = new Vector3(0, 0, 1);
 
-// The game transmits hub centers at full droop even when the tire is airborne.
-// Use the server's rest plane, never a ground-height estimate. The old catalog
-// and the detailed truck have different radii but the same parked body origin.
+// The mounted shell stays at the factory origin. Subtracting the tuned rest
+// height here would erase a saved lift and leave the tires above the road.
+// Keep the original donor's reference for older snapshots with a different radius.
 export function bajaHubHeight(parkedY: number, localY: number, originY: number,
     radius: number, nominalY = radius - originY) {
-  const travel = localY - nominalY;
-  return Number.isFinite(travel) ? parkedY + MathUtils.clamp(travel, -.125, .155) : parkedY;
+  const trophy = Math.abs(radius - .47) < .0001;
+  const travel = localY - (trophy ? radius - originY : nominalY);
+  // The mechanical bump stop stays fixed. The longest permitted extension
+  // is the 125 mm stock sag at 80% spring rate plus 20 mm of body lift.
+  const drop = trophy ? .125 / .8 + .020 : .125;
+  return Number.isFinite(travel) ? parkedY + MathUtils.clamp(travel, -drop, .155) : parkedY;
 }
 
 export function updateBajaSuspension(pivot: Group, centerY: number) {
