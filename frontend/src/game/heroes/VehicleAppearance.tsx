@@ -1,5 +1,10 @@
-import { Ae86PartsControls } from "./Ae86PartsControls";
-import { ae86Installed, ae86Donors, useAe86Status, ae86Editions } from "../../vehicles/ae86Installed";
+import { KitCard, KitGrid } from "./KitCard";
+import { KitProfile } from "./KitProfile";
+import { kitLayers, type KitLayer } from "./vehicleMenuFlow";
+import { VehiclePortrait } from "./VehicleLayers";
+import { vehicleEntry } from "./workshopCatalog";
+import { Ae86Profile, Ae86PartsControls } from "./Ae86PartsControls";
+import { ae86Preset, ae86Installed, ae86Donors, useAe86Status, ae86Editions } from "../../vehicles/ae86Installed";
 import { FamilyPaintChoices, type PaintBuild } from "../../vehicles/cosmetics/FamilyPaintChoices";
 import { coastInstalled, useCoastReady, useCoastError } from "../../vehicles/coastInstalled";
 import { sharedUpgrades, wingGain } from "../../vehicles/cosmetics/sharedUpgrades";
@@ -8,7 +13,7 @@ import { buildFor, subscribeRide } from "../../net/rideSetup";
 import { projectBuild } from "../../vehicles/engine/engineBuild";
 import { useSyncExternalStore } from "react";
 import { availableSlots, kitLabels } from "../../vehicles/cosmetics/bodyKits";
-import { fitsFlaps, fitsHood, hoodShells, hoodVents, trailKits, type TrailKit } from "../../vehicles/cosmetics/hoodOptions";
+import { fitsHood, hoodShells, hoodVents, trailKits, type TrailKit } from "../../vehicles/cosmetics/hoodOptions";
 import { camaroStripes, matchesCamaroStripe } from "../../vehicles/cosmetics/camaroStripes";
 import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
 import { setCabinLayout } from "./cabinLayout";
@@ -42,6 +47,9 @@ import { WheelAppearance } from "./WheelAppearance";
 import { canFitWheels, wheelStudyAvailable } from "./wheelStudio";
 import { supportsGarageRims } from "../../vehicles/cosmetics/garageRims";
 import { SavedBuilds, SkinCollection } from "./SavedBuilds";
+import { useSocialStore } from "../../store/social/socialStore";
+import { commitGear, gearIssue, gearLabel, installedGear, trailPackage, type RunningGear } from "./buildRecipe";
+import { previewSuspension } from "../preview/suspensionPreview";
 
 const categories = [
   { id: "color", title: "Body paint", art: 0, view: null },
@@ -101,9 +109,12 @@ type GalleryProps = Look & {
   canSave: boolean;
   profile: string | null;
   family: ReactNode;
+  variantPicture?: ReactNode;
+  cars?: ReactNode;
   builds?: readonly PaintBuild[];
   skins: readonly { id: string; name: string; color: string }[];
   previousWrap?: string;
+  onStagesChange?: (stages:Record<string,number>)=>void;
   panels: ReactNode;
   lights: ReactNode;
   portrait: ReactNode;
@@ -148,7 +159,9 @@ const coastBases = [["brz", "Factory BRZ"], ["gt86", "GT86"], ["frs", "FR-S"]] a
 const coastKits = [["stock", "Stock"], ["v1", "Rocket Bunny V1"], ["v2", "Rocket Bunny V2"]] as const;
 const coastDoors = [["door-left", "Left door", "leftDoor"], ["door-right", "Right door", "rightDoor"]] as const;
 
-function CoastControls({ current, preview, canSave }: {
+function CoastControls({ current, preview, canSave, layer, applied }: {
+  layer: KitLayer;
+  applied: HeroAppearance;
   current: HeroAppearance;
   preview: (patch: Partial<HeroAppearance>) => void;
   canSave: boolean;
@@ -167,56 +180,44 @@ function CoastControls({ current, preview, canSave }: {
     preview({ coast_base, coast_kit });
     useVehicleStudioStore.getState().focusDetail(null, true);
   };
+  if (layer === "base") return <KitGrid label="Base model">
+    {coastBases.map(([id,label]) =>
+      <KitCard key={id} label={label} picture={<KitProfile kind="base" value={id}/>}
+        disabled={!canSave} data-coast-base={id} fitted={(applied.coast_base ?? "brz")===id}
+        aria-pressed={base===id} onPress={()=>select(id, id==="brz" ? "stock" : kit)}/>)}
+  </KitGrid>;
+  if (layer === "wide") return <KitGrid label="Coast 86 body kit">
+    {coastKits.map(([id,label]) =>
+      <KitCard key={id} label={label} picture={<KitProfile kind="wide" value={id}/>}
+        disabled={!canSave} data-coast-kit={id} fitted={(applied.coast_kit ?? "stock")===id}
+        aria-pressed={kit===id} onPress={()=>select(base==="brz" && id!=="stock" ? "gt86" : base,id)}/>)}
+  </KitGrid>;
+  if (layer === "doors") return <KitGrid label="Inspect doors">
+    {coastDoors.map(([part,label,shot]) =>
+      <KitCard key={part} data-coast-door={part} label={label} badge={parts[part]?"Open":"Closed"}
+        picture={<KitProfile kind="doors" value={part}/>} disabled={drivingOut || !available?.includes(part)}
+        aria-pressed={parts[part]} onPress={()=>{
+          const studio=useVehicleStudioStore.getState();
+          const open=!studio.parts[part];
+          studio.setPart(part,open);
+          studio.focusDetail(open ? shot : null,true);
+        }}/>)}
+  </KitGrid>;
+  const slot = layer==="wing" ? "spoiler" : "rearBumper";
   return <>
-    <div className="panel-color-title">Coast 86 · Base model</div>
-    <div className="look-palette" role="group" aria-label="Base model" data-controller-row>
-      {coastBases.map(([id, label]) =>
-        <GameButton key={id} variant="custom" disabled={!canSave} data-coast-base={id}
-          aria-pressed={base === id} onPress={() => select(id, id === "brz" ? "stock" : kit)}>
-          {label}
-        </GameButton>)}
-    </div>
-    <div className="panel-color-title">Body kit</div>
-    <div className="look-palette" role="group" aria-label="Coast 86 body kit" data-controller-row>
-      {coastKits.map(([id, label]) =>
-        <GameButton key={id} variant="custom" disabled={!canSave} data-coast-kit={id}
-          aria-pressed={kit === id} onPress={() => select(base === "brz" && id !== "stock" ? "gt86" : base, id)}>
-          {label}
-        </GameButton>)}
-    </div>
-    {kit !== "stock" && <>
-      {([["spoiler", "Rear wing", "wing"], ["rearBumper", "Rear diffuser", "diffuser"]] as const).map(
-        ([slot, title, part]) => <div key={slot}>
-          <div className="panel-color-title">{title}</div>
-          <div className="look-palette" role="group" aria-label={title} data-controller-row>
-            {(["factory", "sport", "track"] as const).map((value, i) =>
-              <GameButton key={value} variant="custom" disabled={!canSave} data-coast-part={part}
-                data-profile={value} aria-pressed={(current[slot] ?? "factory") === value}
-                onPress={() => { preview({[slot]:value}); useVehicleStudioStore.getState().focusDetail("aero",true); }}>
-                {i ? "V"+i+" "+part : "Follow kit"}
-              </GameButton>)}
-          </div>
-        </div>)}
-      <WingReadout vehicle="brz" current={current}/>
-    </>}
-    <div className="panel-color-title">Inspect doors</div>
-    <div className="look-palette" role="group" aria-label="Inspect doors" data-controller-row>
-      {coastDoors.map(([part, label, shot]) =>
-        <GameButton key={part} variant="custom" data-coast-door={part}
-          disabled={drivingOut || !available?.includes(part)} aria-pressed={parts[part]}
-          onPress={() => {
-            const studio = useVehicleStudioStore.getState();
-            const open = !studio.parts[part];
-            studio.setPart(part, open);
-            studio.focusDetail(open ? shot : null, true);
-          }}>
-          {label} · {parts[part] ? "Open" : "Closed"}
-        </GameButton>)}
-    </div>
+    <KitGrid label={kitLayers[layer]}>
+      {(["factory","sport","track"] as const).map((value,i) =>
+        <KitCard key={value} label={i ? "V"+i+" "+layer : "Follow kit"} picture={<KitProfile kind={layer} value={value}/>}
+          disabled={!canSave} data-coast-part={layer} data-profile={value}
+          fitted={(applied[slot] ?? "factory")===value} aria-pressed={(current[slot] ?? "factory")===value}
+          onPress={()=>{preview({[slot]:value});useVehicleStudioStore.getState().focusDetail("aero",true);}}/>)}
+    </KitGrid>
+    {layer==="wing" && <WingReadout vehicle="brz" current={current}/>}
   </>;
 }
 
-export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, profile, family, builds, skins, previousWrap, panels, lights, portrait, cabin}: GalleryProps) {
+export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, profile, family, variantPicture, cars, builds, skins, previousWrap, panels, lights, portrait, cabin, onStagesChange}: GalleryProps) {
+  const [layer, setLayer] = useState<KitLayer | null>(null);
   const [page, setPage] = useState<Section | null>(null);
   const menu = useRef<HTMLDivElement>(null);
   const origin = useRef<Section | null>(null);
@@ -239,7 +240,21 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const book = books.find(b => b.key === palette);
   const {save:saveTint}=useWindowTint(vehicle);
   const [presetTint,setPresetTint]=useState<WindowTone | null>(null);
-  const changed = !!draft || (page==="kits" && presetTint!==null && presetTint!==glass);
+  const [gear,setGear]=useState<RunningGear|null>(null);
+  const unlocked = useSocialStore(s=>profile && s.view?.profile.id===profile
+    ? s.view.profile.progression?.garage_suspension?.[vehicle] : undefined);
+  const issue = gear ? gearIssue(vehicle,gear,unlocked ?? []) : "";
+  const suspension = gear?.suspension;
+  useLayoutEffect(()=>suspension && !issue
+    ? previewSuspension(vehicle,suspension.setting,suspension.ride) : undefined, [vehicle,suspension,issue]);
+  const changed = !!draft || (page==="kits" && (!!gear || (presetTint!==null && presetTint!==glass)));
+  const stageGear = (next:RunningGear|null) => {
+    const installed = installedGear(vehicle);
+    const delta = {...next};
+    if (JSON.stringify(next?.suspension)===JSON.stringify(installed.suspension)) delete delta.suspension;
+    if (JSON.stringify(next?.tires)===JSON.stringify(installed.tires)) delete delta.tires;
+    setGear(delta.suspension || delta.tires ? delta : null);
+  };
   const look = { vehicle, appearance: draft ?? appearance, presets, glass };
   const current = look.appearance;
   const selectedCode = factoryMatch(vehicle,current)?.code;
@@ -277,8 +292,33 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
     parts:{title:targetLabels.parts, art:coastBody?6:3, available:coastBody ? current.coast_kit!=="stock" : hasPartPaint(vehicle)}
   };
   const panel = target === "hood" || target === "trunk" ? target : null;
-  const parent = collection ? (artwork ? "Artwork" : "Wraps") : artwork ? targetLabels[target] : paintPage ? "Body paint" : "Appearance";
-  const title = collection ?? (artwork ? targetLabels[target]+" artwork" : paintPage ? paintTiles[paintPage].title :
+  const hasSkins = useSocialStore(s=>!!profile && s.view?.profile.id===profile && !!s.view.profile.progression &&
+    !!s.view.alpha?.skins?.some(skin=>skin.id!=="factory"));
+  const offRoad = fitsHood(vehicle) && !mesaHood;
+  const wide = coastBody && (current.coast_kit ?? "stock")!=="stock";
+  const layers: [KitLayer,ReactNode][] = [];
+  if (page==="kits") {
+    if (family) layers.push(["variants",variantPicture]);
+    if (coast) layers.push(["base",<KitProfile kind="base" value={current.coast_base}/>],["wide",<KitProfile kind="wide" value="v2"/>]);
+    if (ae86) layers.push(["ae86",<Ae86Profile parts={ae86Preset("mixed")}/>],["aeParts",<Ae86Profile parts={ae86Preset("pandem")}/>]);
+    if (vehicle==="sierra") layers.push(["cab",<KitProfile kind="cab" value="single-cab"/>]);
+    if (offRoad) layers.push(["trail",<KitProfile kind="trail" value="baja"/>]);
+    if (wide) layers.push(["wing",<KitProfile kind="wing" value="track"/>],["diffuser",<KitProfile kind="diffuser" value="track"/>]);
+    if (!coastBody) {
+      for (const slot of kitSlots) layers.push([slot,<KitProfile kind={slot} value="track"/>]);
+      if (offRoad) layers.push(["hood",<KitProfile kind="hood" value="power"/>],["vents",<KitProfile kind="vents" value="louvers"/>]);
+      if (donors.length) layers.push(["donors",<KitProfile kind="spoiler" value="sport"/>]);
+    }
+    if (coast) layers.push(["doors",<KitProfile kind="doors" value="door-left"/>]);
+    layers.push(["presets",<KitProfile kind="preset" color={paintColor(look)}/>]);
+    if (hasSkins) layers.push(["skins",<KitProfile kind="preset" color="#12afa6"/>]);
+    if (cars) layers.push(["cars",variantPicture]);
+  }
+  const activeLayer=layers.find(([id])=>id===layer)?.[0];
+  // Discarding a body may also remove its compatible parts.
+  if (layer && !activeLayer) setLayer(null);
+  const parent = activeLayer ? "Body kits" : collection ? (artwork ? "Artwork" : "Wraps") : artwork ? targetLabels[target] : paintPage ? "Body paint" : "Appearance";
+  const title = activeLayer ? kitLayers[activeLayer] : collection ?? (artwork ? targetLabels[target]+" artwork" : paintPage ? paintTiles[paintPage].title :
     section?.title ?? (page === "portrait" ? "Portrait" : "Factory reset"));
   const paintArea = target === "body" ? "paint" : targetLabels[target].toLowerCase();
   const shot = coastBody && target==="parts" ? "aero" : panelShots[target];
@@ -290,6 +330,20 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
     const same = JSON.stringify(normalizeHeroAppearance(next, vehicle)) === JSON.stringify(normalizeHeroAppearance(appearance, vehicle));
     tryLook(same ? null : next);
   };
+  const hoodChoices = <KitGrid label="Hood shell">
+    {(Object.keys(hoodShells) as (keyof typeof hoodShells)[]).map(hoodShell=>
+      <KitCard key={hoodShell} label={hoodShells[hoodShell]} picture={<KitProfile kind="hood" value={hoodShell}/>}
+        disabled={!canSave} aria-pressed={(current.hoodShell ?? "factory")===hoodShell}
+        fitted={(appearance.hoodShell ?? "factory")===hoodShell}
+        onPress={()=>{preview({hoodShell});useVehicleStudioStore.getState().focusDetail("engine",true);}}/>)}
+  </KitGrid>;
+  const ventChoices = <KitGrid label="Vent inserts">
+    {(Object.keys(hoodVents) as (keyof typeof hoodVents)[]).map(vents=>
+      <KitCard key={vents} label={hoodVents[vents]} picture={<KitProfile kind="vents" value={vents}/>}
+        disabled={!canSave} aria-pressed={(current.hoodVents ?? "factory")===vents}
+        fitted={(appearance.hoodVents ?? "factory")===vents}
+        onPress={()=>{preview({hoodVents:vents});useVehicleStudioStore.getState().focusDetail("engine",true);}}/>)}
+  </KitGrid>;
   const resetPaint = () => {
     if (target === "body") {
       preview({body:"factory",skin:"factory",finish:FACTORY_APPEARANCE.finish,metallic:FACTORY_APPEARANCE.metallic});
@@ -301,6 +355,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   };
   // Child pages share a draft. Leaving the category cancels it.
   const open = (next: Section | null) => {
+    setLayer(null);
     setCollection(null);
     setArtwork(false);
     if (isPaintPage(next) || (next === "color" && paintPage)) {
@@ -312,15 +367,28 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
     }
     if (next) origin.current = next;
     setPresetTint(null);
+    setGear(null);
     tryLook(next === "restore" ? {...FACTORY_APPEARANCE} : null);
     setPage(next);
     const view = sections.find(item => item.id === next)?.view ?? null;
     useVehicleStudioStore.getState().focusDetail(view, true);
   };
-  const cycle = (dir: number) => open(sections[index < 0 ? (dir > 0 ? 0 : sections.length-1) : (index+dir+sections.length)%sections.length].id);
+  const cycle = (dir: number) => {
+    if (activeLayer) {
+      const i=layers.findIndex(([id])=>id===activeLayer);
+      setLayer(layers[(i+dir+layers.length)%layers.length][0]);
+      useVehicleStudioStore.getState().focusDetail(null,true);
+      return;
+    }
+    open(sections[index < 0 ? (dir > 0 ? 0 : sections.length-1) : (index+dir+sections.length)%sections.length].id);
+  };
   const back = () => {
     if (!page) return false;
-    if (collection) {
+    if (activeLayer) {
+      returnFocus.current = '[data-kit-layer="' + activeLayer + '"]';
+      setLayer(null);
+      useVehicleStudioStore.getState().focusDetail(null,true);
+    } else if (collection) {
       returnFocus.current = '[data-collection="' + collection + '"]';
       setCollection(null);
     } else if (artwork) {
@@ -348,7 +416,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
     const scroll = host.closest(".vehicle-studio-panel-content");
     if (scroll && page) scroll.scrollTop = 0;
     if (returnTo) button?.scrollIntoView?.({block:"nearest"});
-  }, [page, collection, artwork]);
+  }, [page, collection, artwork, activeLayer]);
 
   return <div className="look-menu" ref={menu} data-editor={page ?? undefined}>
     {!page ? <>
@@ -368,12 +436,12 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
       </div>
     </> : <>
       <div className="look-nav" data-controller-row>
-        <GameButton variant="custom" className="look-back" data-look-back aria-label={"Back to "+parent} onPress={back}>
+        <GameButton variant="custom" className="look-back" data-look-back data-kit-back={activeLayer} aria-label={"Back to "+parent} onPress={back}>
           {collection ? <WrapCover name={collection}/> : artwork ? <Art index={10}/> :
             paintPage ? <PaintArt index={paintTiles[paintPage].art}/> : section && <Art index={section.art}/>}
           <span aria-hidden="true">‹</span><strong>{title}</strong>
         </GameButton>
-        {section && !paintPage && !collection && <>{[-1,1].map(dir=><GameButton variant="custom" key={dir}
+        {section && !activeLayer && !paintPage && !collection && <>{[-1,1].map(dir=><GameButton variant="custom" key={dir}
           aria-label={dir===1?"Next category":"Previous category"} onPress={()=>cycle(dir)}>{dir===1?"›":"‹"}</GameButton>)}</>}
       </div>
       <div className="look-options" key={page}>
@@ -421,18 +489,8 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
             : <WrapCollections selected={current[`${panel}Art`]} onCollection={setCollection}/>}
         </div> : (target!=="body" || page==="factory" || page==="custom" || page==="editions") && <>
           {!coastBody && !mesaHood && target==="hood" && fitsHood(vehicle) && <>
-            <div className="look-palette" role="group" aria-label="Hood shell" data-controller-row>
-              {(Object.keys(hoodShells) as (keyof typeof hoodShells)[]).map(hoodShell=>
-                <GameButton key={hoodShell} variant="custom" disabled={!canSave}
-                  aria-pressed={(current.hoodShell ?? "factory")===hoodShell}
-                  onPress={()=>preview({hoodShell})}>{hoodShells[hoodShell]}</GameButton>)}
-            </div>
-            <div className="look-palette" role="group" aria-label="Vent inserts" data-controller-row>
-              {(Object.keys(hoodVents) as (keyof typeof hoodVents)[]).map(hoodVentsId=>
-                <GameButton key={hoodVentsId} variant="custom" disabled={!canSave}
-                  aria-pressed={(current.hoodVents ?? "factory")===hoodVentsId}
-                  onPress={()=>preview({hoodVents:hoodVentsId})}>{hoodVents[hoodVentsId]}</GameButton>)}
-            </div>
+            {hoodChoices}
+            {ventChoices}
           </>}
           {coastBody && target !== "body" ? <PaintSwatches name={targetLabels[target]+" color"}
             value={panelColor} applied={appearance[coastColor] ?? "factory"}
@@ -531,72 +589,79 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
             </GameButton>)}
           </div><p>Saved for this car on this device</p>
         </>}
-        {page==="kits" && <>
-          <SavedBuilds profile={profile} vehicle={vehicle} current={current} skins={skins}
-            disabled={!canSave || !!coastPending || ae86Pending} preview={preview} glass={glass}
-            onTint={setPresetTint} pendingTint={presetTint}/>
-          {family}
-        </>}
-        {page==="kits" && ae86 && <Ae86PartsControls parts={current.ae86_parts} disabled={!canSave}
-          onChange={ae86_parts=>{preview(ae86_parts?.hood==="mesa" ? {ae86_parts,trailKit:"factory"} : {ae86_parts});useVehicleStudioStore.getState().focusDetail(null,true);}}/>}
-        {page==="kits" && coast && <CoastControls current={current} preview={preview} canSave={canSave}/>}
-        {page==="kits" && fitsHood(vehicle) && !mesaHood && <>
-          <div className="panel-color-title">Off-road equipment</div>
-          <div className="look-palette" data-controller-row>
+        {page==="kits" && !activeLayer && <KitGrid label="Body kit options">
+          {layers.map(([id,picture])=>
+            <KitCard key={id} data-kit-layer={id} label={kitLayers[id]} picture={picture}
+              onPress={()=>setLayer(id)}/>)}
+        </KitGrid>}
+        {activeLayer==="presets" && <SavedBuilds profile={profile} vehicle={vehicle} current={current} skins={skins}
+          disabled={!canSave || !!coastPending || ae86Pending} preview={preview} glass={glass}
+          onTint={setPresetTint} pendingTint={presetTint}
+          pendingGear={gear} onGear={stageGear} unlocked={unlocked ?? []}/>}
+        {activeLayer==="variants" && <fieldset disabled={!!gear || presetTint!==null} style={{display:"contents"}}>{family}</fieldset>}
+        {activeLayer==="cars" && <fieldset disabled={!!gear || presetTint!==null} style={{display:"contents"}}>{cars}</fieldset>}
+        {(activeLayer==="ae86" || activeLayer==="aeParts") && <Ae86PartsControls individual={activeLayer==="aeParts"}
+          parts={current.ae86_parts} fitted={appearance.ae86_parts} disabled={!canSave}
+          onChange={ae86_parts=>{preview(ae86_parts.hood==="mesa" ? {ae86_parts,trailKit:"factory"} : {ae86_parts});useVehicleStudioStore.getState().focusDetail(null,true);}}/>}
+        {activeLayer && ["base","wide","doors","wing","diffuser"].includes(activeLayer) &&
+          <CoastControls key={activeLayer} layer={activeLayer} current={current} applied={appearance} preview={preview} canSave={canSave}/>}
+        {activeLayer==="cab" && <KitGrid label="Sierra cab">
+          {(["factory","single-cab"] as const).map(roofStyle =>
+            <KitCard key={roofStyle} label={roofStyle==="factory" ? "Crew cab" : "Single cab"}
+              picture={<KitProfile kind="cab" value={roofStyle}/>} disabled={!canSave} data-sierra-cab={roofStyle}
+              aria-pressed={(current.roofStyle ?? "factory")===roofStyle} fitted={(appearance.roofStyle ?? "factory")===roofStyle}
+              onPress={()=>preview({roofStyle})}/>)}
+        </KitGrid>}
+        {activeLayer==="trail" && <>
+          {profile && <KitGrid label="Complete off-road sets">
+            {(["rally","baja"] as const).map(kit=>{
+              const bundle=trailPackage(vehicle,current,kit);
+              if (!bundle) return null;
+              const installed=installedGear(vehicle);
+              const matches=(look:HeroAppearance, running:RunningGear) => look.trailKit===kit &&
+                JSON.stringify(look.wheels)===JSON.stringify(bundle.look.wheels) &&
+                JSON.stringify(running.suspension)===JSON.stringify(bundle.gear.suspension) &&
+                JSON.stringify(running.tires)===JSON.stringify(bundle.gear.tires);
+              return <KitCard key={kit} label={trailKits[kit]+" set"} badge="A/T · +20 mm"
+                picture={<KitProfile kind="trail" value={kit}/>} data-trail-package={kit}
+                aria-label={trailKits[kit]+" set, all-terrain tires, 20 mm lift, "+(kit==="rally"?"softer springs":"firmer compression")}
+                fitted={matches(appearance,installed)} aria-pressed={matches(current,{...installed,...gear})}
+                disabled={!canSave || !!coastPending || ae86Pending}
+                onPress={()=>{preview(bundle.look);stageGear(bundle.gear);}}/>;
+            })}
+          </KitGrid>}
+          <div className="panel-color-title">Equipment only</div>
+          <KitGrid label="Equipment only">
             {(Object.keys(trailKits) as TrailKit[]).map(trailKit=>
-              <GameButton key={trailKit} variant="custom" disabled={!canSave} data-trail-kit={trailKit}
-                aria-pressed={(current.trailKit ?? "factory")===trailKit}
-                onPress={()=>preview({trailKit})}>{trailKits[trailKit]}</GameButton>)}
-          </div>
-          <p>Rally adds four driving lights. Baja adds a reinforced guard.{fitsFlaps(vehicle) && " Both include mudflaps."}
-            {" "}For the matching suspension, choose Rally or Baja under Performance → Suspension.</p>
+              <KitCard key={trailKit} label={trailKits[trailKit]} picture={<KitProfile kind="trail" value={trailKit}/>}
+                disabled={!canSave} data-trail-kit={trailKit} fitted={(appearance.trailKit ?? "factory")===trailKit}
+                aria-pressed={(current.trailKit ?? "factory")===trailKit} onPress={()=>preview({trailKit})}/>)}
+          </KitGrid>
         </>}
-        {page==="kits" && !coastBody && <>
-          {kitSlots.includes("spoiler") && <WingReadout vehicle={vehicle} current={current}/>}
-          {donors.length>0 && <>
-            <div className="panel-color-title">Mix in saved upgrades</div>
-            <div className="look-palette" data-controller-row>
-              {donors.map(({id,patch})=><GameButton key={id} variant="custom" disabled={!canSave}
-                onPress={()=>{preview(patch);useVehicleStudioStore.getState().focusDetail(null,true);}}>
-                {id.toUpperCase()} · {Object.keys(patch).length} compatible
-              </GameButton>)}
-            </div>
-          </>}
-          {!mesaHood && fitsHood(vehicle) && <>
-            <div className="panel-color-title">Hood</div>
-            <div className="look-palette" data-controller-row>
-              {(Object.keys(hoodShells) as (keyof typeof hoodShells)[]).map(hoodShell=>
-                <GameButton key={hoodShell} variant="custom" disabled={!canSave}
-                  aria-pressed={(current.hoodShell ?? "factory")===hoodShell}
-                  onPress={()=>{preview({hoodShell});useVehicleStudioStore.getState().focusDetail("engine",true);}}>
-                  {hoodShells[hoodShell]}</GameButton>)}
-            </div>
-            <div className="panel-color-title">Hood vents</div>
-            <div className="look-palette" data-controller-row>
-              {(Object.keys(hoodVents) as (keyof typeof hoodVents)[]).map(vents=>
-                <GameButton key={vents} variant="custom" disabled={!canSave}
-                  aria-pressed={(current.hoodVents ?? "factory")===vents}
-                  onPress={()=>{preview({hoodVents:vents});useVehicleStudioStore.getState().focusDetail("engine",true);}}>
-                  {hoodVents[vents]}</GameButton>)}
-            </div>
-          </>}
-        </>}
-        {page==="kits" && !coastBody && kitSlots.map(slot=><div key={slot}>
-          <div className="panel-color-title">{kitLabels[slot][0]}</div>
-          <div className="look-palette" role="group" aria-label={kitLabels[slot][0]} data-controller-row>
+        {activeLayer==="donors" && <KitGrid label="Shared parts">
+          {donors.map(({id,patch})=>{
+            const donor=vehicleEntry(id);
+            return <KitCard key={id} label={donor?.name ?? id.toUpperCase()} badge={Object.keys(patch).length+" compatible"}
+              picture={donor ? <VehiclePortrait item={donor}/> : <KitProfile kind="preset" color={savedLooks?.[id]?.body}/>}
+              disabled={!canSave} onPress={()=>{preview(patch);useVehicleStudioStore.getState().focusDetail(null,true);}}/>;
+          })}
+        </KitGrid>}
+        {activeLayer==="hood" && hoodChoices}
+        {activeLayer==="vents" && ventChoices}
+        {kitSlots.filter(slot=>slot===activeLayer).map(slot=><div key={slot}>
+          <KitGrid label={kitLabels[slot][0]}>
             {(["factory","sport","track"] as const).map((style,i)=>
-              <GameButton key={style} variant="custom" data-kit={slot} data-profile={style}
-                disabled={!canSave} aria-pressed={(current[slot] ?? "factory")===style}
+              <KitCard key={style} data-kit={slot} data-profile={style} label={i===0 ? "Stock" : kitLabels[slot][i]}
+                picture={<KitProfile kind={slot} value={style}/>} disabled={!canSave}
+                aria-pressed={(current[slot] ?? "factory")===style} fitted={(appearance[slot] ?? "factory")===style}
                 onPress={()=>{
                   preview({[slot]:style});
                   useVehicleStudioStore.getState().focusDetail(slot==="frontBumper"?"nose":"aero",true);
-                }}>
-                {i===0 ? "Stock" : kitLabels[slot][i]}
-                {(appearance[slot] ?? "factory")===style && <Tick/>}
-              </GameButton>)}
-          </div>
+                }}/>)}
+          </KitGrid>
+          {slot==="spoiler" && <WingReadout vehicle={vehicle} current={current}/>}
         </div>)}
-        {page==="kits" && profile && <SkinCollection profile={profile} current={current} preview={preview} disabled={!canSave}/>}
+        {activeLayer==="skins" && profile && <SkinCollection profile={profile} current={current} preview={preview} disabled={!canSave}/>}
         {page==="panels" && panels}
         {page==="lights" && <div data-controller-row data-controller-columns="auto">{lights}</div>}
         {page==="interior" && <>
@@ -610,18 +675,23 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
         {page==="portrait" && portrait}
         {page==="restore" && <p>Restore factory paint, {kitSlots.length>0 && "body kits, "}{plateAvailable && "license plate, "}{panelPaint && "panel designs, "}{vehicle==="brz" && "trunk bottle, "}finish, wrap, rims, skin and seat selection? Window tint will return to light smoke.</p>}
       </div>
+      {gear && <p role="status" data-pending-gear>{issue || "Apply to this car · "+gearLabel(gear)}</p>}
       {ae86Pending && <p role="status" data-ae86-pending>{status < 0
         ? "Parts unavailable. Choose Factory or discard this change to retry."
         : "Fitting AE86 parts…"}</p>}
       {coastPending && <p role="status" data-coast-pending>{coastError
         ? "Body parts unavailable. Discard the preview or choose Factory BRZ."
         : "Loading body parts…"}</p>}
-      {(page==="kits" || page==="rims" || page==="tires" || page==="plate" || page==="restore" ||
+      {((page==="kits" && (activeLayer || changed)) || page==="rims" || page==="tires" || page==="plate" || page==="restore" ||
         (page==="wraps" && (collection || changed)) || (page==="color" && changed) ||
         (paintPage && page!=="stripes")) && <div className="look-actions look-commit" data-controller-row>
-        <GameButton variant="custom" onPress={()=>{if(page==="restore")back();else {tryLook(null);setPresetTint(null);}}} disabled={!changed}>Discard</GameButton>
-        <GameButton variant="custom" disabled={!changed||!canSave||coastPending||ae86Pending} onPress={()=>{
-          if(!changed||!canSave||coastPending||ae86Pending)return;
+        <GameButton variant="custom" onPress={()=>{if(page==="restore")back();else {tryLook(null);setPresetTint(null);setGear(null);}}} disabled={!changed}>Discard</GameButton>
+        <GameButton variant="custom" disabled={!changed||!canSave||coastPending||ae86Pending||!!issue} onPress={()=>{
+          if(!changed||!canSave||coastPending||ae86Pending||issue)return;
+          if(gear){
+            if(!profile || !commitGear(vehicle,gear,unlocked ?? [],onStagesChange))return;
+            setGear(null);
+          }
           if (presetTint!==null) {saveTint(presetTint);setPresetTint(null);}
           if (draft) apply(page==="plate" ? {...draft, ...normalizePlate(draft)} : draft);
           tryLook(null);

@@ -68,13 +68,13 @@ test("city-prop delivery and mounted proxy geometry",async suite=>{
           totals.triangles+=triangles;
         }
       }
-      assert.equal(totals.placements,70);
+      assert.equal(totals.placements,95);
       assert.equal(requests,0);
       assert.equal(reported.length,0);
       t.diagnostic(JSON.stringify(totals));
     });
 
-    await suite.test("two nearby park benches retain their fitted proxies through a shared file failure and tier changes",async t=>{
+    await suite.test("all three bench designs retain their fitted proxies through a shared file failure and tier changes",async t=>{
       // Bring two saved silhouettes into one synthetic camera neighborhood.
       const benches=savedLayouts().flatMap(map=>map.authored_layout.objects).filter(item=>item.piece===bench.id);
       const items=["aster-duck-pond-bench-0","sd-museum-bench-0"].map((id,i)=>{
@@ -82,6 +82,11 @@ test("city-prop delivery and mounted proxy geometry",async suite=>{
         assert.ok(item,id);
         return {...item,position:[i*5,0,0]};
       });
+      for (const piece of ["stage-prop-224","stage-prop-225"]) {
+        const design=stagingScenery.find(prop=>prop.id===piece);
+        assert.equal(design.urls[0],path);
+        items.push({...items[0],id:piece,piece,size:design.size,parts:design.parts,position:[0,0,items.length*3]});
+      }
       const requests=[];
       let failRequest;
       t.mock.method(globalThis,"fetch",request=>{
@@ -109,17 +114,17 @@ test("city-prop delivery and mounted proxy geometry",async suite=>{
 
       await render(true);
       const baseline=visibleTriangles();
-      assert.deepEqual(baseline,[48,12]);
+      assert.deepEqual(baseline,[240,240,228,300]);
       assert.deepEqual(requests,[]);
       await render(false);
       await frame(1);
       const expectedPath="/__staging-assets/"+release.id+path;
       assert.deepEqual(requests,[expectedPath]);
-      assert.deepEqual(visibleTriangles(),baseline,"both benches have proxies during the pending load");
+      assert.deepEqual(visibleTriangles(),baseline,"all benches have proxies during the pending load");
       await act(async()=>{failRequest();});
-      assert.equal(caught.mock.callCount(),2);
+      assert.equal(caught.mock.callCount(),items.length);
       for (const call of caught.mock.calls) assert.match(call.arguments[0].message,/offline synthetic city-prop failure/);
-      assert.deepEqual(visibleTriangles(),baseline,"both boundaries retain fitted geometry");
+      assert.deepEqual(visibleTriangles(),baseline,"all boundaries retain fitted geometry");
       await render(true);
       await frame(2);
       assert.deepEqual(visibleTriangles(),baseline);
@@ -127,8 +132,8 @@ test("city-prop delivery and mounted proxy geometry",async suite=>{
       await frame(3);
       assert.deepEqual(visibleTriangles(),baseline);
       assert.deepEqual(requests,[expectedPath],"a tier change must not start a retry loop");
-      assert.equal(caught.mock.callCount(),4,"both remounted boundaries handle the cached failure");
-      assert.equal(reported.length,4);
+      assert.equal(caught.mock.callCount(),items.length*2,"all remounted boundaries handle the cached failure");
+      assert.equal(reported.length,items.length*2);
       for (const error of reported) assert.match(error.message,/offline synthetic city-prop failure/);
       t.diagnostic(JSON.stringify({proxyTriangles:baseline,requests:requests.length,boundaryCatches:caught.mock.callCount()}));
     });

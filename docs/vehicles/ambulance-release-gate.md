@@ -30,3 +30,46 @@ Before enabling the actual vehicle in the normal staging world:
 
 The private cache is not a client release manifest. Storage approval is not
 redistribution permission; do not bypass this gate for a preview.
+
+## A15 integration
+
+The project owner confirmed open-source provenance and permission to use the
+Silverado, including authorized uploads; no specific license identifier was
+supplied. A14's 2,270,028-byte GLB (SHA-256
+`34de171c7a52140a6f3e1b58710449340768ba9dcf43025f4520288029cb65fc`)
+was uploaded and verified byte-for-byte in both private archive and staging
+object storage. Anonymous access was denied. A15 proposes admission of the
+measured profile with the digest-only manifest; native CI and normal-world
+visual/functional checks remain required before declaring release complete.
+The neutral garage profile remains until a private portrait is published.
+
+## A17 non-disruptive staging readback
+
+The existing authenticated fleet inspector supports
+`https://staging.avensky.com/?fleet-check=stage-silverado-ambulance` after
+publication of A17. It checks the exact released model digest, dimensions,
+four preserved door nodes, two plate material tags, grille branding, four
+wheel mounts preserving authored transforms, and eight road plus eight
+emergency lamp materials using the runtime binders and deterministic phases.
+This inspector claims no character or world socket and never changes ownership,
+plays audio, or creates another world. It is not a rendered visual or road test.
+A missing model or tag, invalid mount or lamp output fails rather than silently
+skipping. Native and live driving, rendered visual quality, personalized plate
+text and recorded siren listening remain separate release gates.
+
+Private local proof: the exact 2,270,028-byte A14 candidate matched the pin and
+passed the A17 check. CI runs a synthetic fixture and rejects missing door/lamp
+components; the real donor check runs only when the authorized private path
+`AVENSKY_PRIVATE_DRIVING_GLB` is provided. No model files are committed.
+
+
+## A21 catalog portrait
+
+The existing portrait readback now includes the selected, painted EMS model
+in the exterior catalog even before inspection. It uses the same loaded
+private asset and renderer, not a second request, and snapshots clean PBR
+materials with unpowered road/emergency lenses and a neutral registration surface. No source assets, player
+plates or portrait bytes are published; the portrait is cached only in the
+current browser session. The neutral illustration remains on cold load
+until the vehicle is selected or if readback fails. The actual browser
+render still needs staging verification.

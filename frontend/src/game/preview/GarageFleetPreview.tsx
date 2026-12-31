@@ -1,3 +1,5 @@
+import { isElectraGlide } from "../../vehicles/electraFleet";
+import { bindKickstand } from "../../vehicles/tools/electraKickstand";
 import { mountAmbulanceRoadLamps } from "../../vehicles/emergency/ambulanceRoadLamps";
 import { mountEmergencyLenses } from "../../vehicles/emergency/emergencyLenses";
 import { emergencyFrame } from "../../vehicles/emergency/emergencySignals";
@@ -10,6 +12,7 @@ import { fitWreckerBumper } from "../../vehicles/tools/wreckerBumper";
 import { fitWreckerLamps } from "../../vehicles/tools/wreckerLamps";
 import { mountRecoveryBar } from "../../vehicles/tools/wreckerBar";
 import truckPreviews from "../../../scripts/staging-truck-previews.json" with { type: "json" };
+import { buildLabel, fleetFamilyLabel } from "../../vehicles/fleetFamilies";
 import { bajaDetail, isTrophyTruck, trophyFit } from "../../vehicles/tacomaBaja";
 import { fitBajaCoilovers } from "../../vehicles/tools/bajaWheels";
 import { suspensionRig } from "./suspensionRig";
@@ -24,13 +27,15 @@ import {buildHardware} from "../../vehicles/engine/engineHardware";
 import {vehicleDetailViews} from "./vehicleDetailViews";
 import {storageFor} from "./vehicleStorage";
 import { useRallyEquipment } from "../../vehicles/cosmetics/useRallyEquipment";
+import { useStreetPickup } from "../../vehicles/cosmetics/useStreetPickup";
 import { useTrialPaint } from "../../vehicles/cosmetics/useTrialPaint";
 import { trialDisplayScale } from "./workshopFraming";
+import { stagingModelScale } from "../../vehicles/stagingModelScale";
 import { hasCargoFit } from "../../vehicles/nitrousFits";
 import { useKits } from "../../vehicles/nitrousInventory.ts";
 import { usePatrolBar, steadyPatrolLights } from "../../vehicles/tools/usePatrolBar";
 import { useFrame, useThree } from "@react-three/fiber";
-import { capturePatrolPortrait } from "./patrolPortrait";
+import { capturePatrolPortrait, fleetPortraitReady } from "./patrolPortrait";
 import { patrolId, usePatrolPortrait } from "./patrolPortraitStore";
 import { useWorkPrint } from "../../vehicles/cosmetics/useWorkPrint";
 import { useCabinLayout } from "../heroes/cabinLayout";
@@ -44,6 +49,8 @@ import { prepareGaragePointLights } from "./garagePointLights";
 import { loadTrialPreview } from "./loadTrialPreview";
 import { disposeVehicleAsset } from "./disposeVehicleAsset";
 import { prepareHarborRib } from "../../vehicles/harborRibModel";
+import { useGarageDiagnostics } from "./garageDiagnosticsStore";
+import { SERVICE_BRAKE_LAMP } from "../../vehicles/tools/roadLensData";
 import { prepareReviewLampDraw } from "../../vehicles/tools/reviewLampDraw";
 import { VehicleFlags } from "../../store/input/protocol/inputMasks";
 import { prepareTrialSurfaces } from "../../vehicles/tools/trialSurfaces";
@@ -79,6 +86,16 @@ export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle })
       : loadInspection(vehicle, controller.signal);
     request.then(result => {
       if (controller.signal.aborted) return disposeVehicleAsset(result);
+      // The turntable owns this new scene. Set its parked attitude before
+      // React measures its bounds or publishes it to preview consumers.
+      if (!illustrated && isElectraGlide(vehicle.id)) {
+        const stand = bindKickstand(result);
+        if (stand) {
+          stand.setProgress(1);
+          result.rotation.set(stand.parked.pitchRad, 0, stand.parked.rollRad);
+          result.position.y = stand.parked.heightM;
+        }
+      }
       owned = result;
       setLoaded({vehicle,illustrated,scene:result});
     }, () => {
@@ -96,7 +113,6 @@ export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle })
 function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVehicle; scene: Group; illustrated: boolean }) {
   const renderer = useThree(s=>s.gl), world = useThree(s=>s.scene);
   const painted = usePreviewPaint();
-  useLayoutEffect(() => { if (painted) settleFleetPreview(vehicle, "ready"); }, [vehicle, painted]);
 
   const display = useMemo(() => {
     const model = !illustrated && vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene;
@@ -115,13 +131,25 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     if (bounds.isEmpty() || !Number.isFinite(size.lengthSq()) || !size.lengthSq()) throw Error("Invalid model dimensions");
     // A tall mast or a wide wing must clear the pad throughout a turn.
     const diameter = Math.hypot(size.x, size.z);
-    const scale = trialDisplayScale(diameter,size.y);
+    // Reduced illustrations are already built from world dimensions.
+    const modelScale = illustrated ? 1 : stagingModelScale(vehicle.id);
+    const framingScale = trialDisplayScale(diameter * modelScale,size.y * modelScale);
+    const scale = modelScale * framingScale;
     const halfHeight = size.y * scale / 2;
     const showroomBounds = { radius: diameter * scale / 2, halfHeight, centerY: halfHeight };
     const offset = envelope.getCenter(new Vector3()).multiplyScalar(-scale);
     offset.y = -bounds.min.y * scale;
-    return { model, scale, offset, bounds, showroomBounds, archiveSupra, trophy };
+    return { model, scale, framingScale, modelScale, offset, bounds, showroomBounds, archiveSupra, trophy };
   }, [scene, vehicle.id, illustrated]);
+  useLayoutEffect(() => {
+    if (!painted) return;
+    // A failed No. 27 download can still display the older donor. Keep its
+    // original name and length unless the suspended trophy rig is present.
+    settleFleetPreview(vehicle, "ready", display.trophy ? {
+      name: fleetFamilyLabel(vehicle.id) + " · " + buildLabel(vehicle.id),
+      length: trophyFit.dimensions[2],
+    } : undefined);
+  }, [vehicle, painted, display.trophy]);
   const road=roadMetadata.get(vehicle.id);
   const pickup=workshopMetadata.has(vehicle.id);
   const view=useVehicleBrowsePreview(s=>s.inspecting?s.inspectionView:"Exterior");
@@ -129,30 +157,37 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   useLayoutEffect(()=>{
     cabin.current.value=view==="Exterior" && vehicle.id!=="review-wrangler-adventure-rubicon" ? 1 : 0;
   },[view,vehicle.id]);
-  const hologram = illustrated || storageFor(vehicle)!=="Garage" || display.scale < 1 || needsProjection(vehicle.dimensions);
+  const hologram = illustrated || storageFor(vehicle)!=="Garage" || display.framingScale < 1 || needsProjection(vehicle.dimensions);
   const invalidate = useThree(s => s.invalidate);
   // Keep the measured light overlay separate from the original showroom
   // meshes. Paint, inspection and disposal operate on the source alone.
   const lampMount = useRef<Group>(null);
+  const lampDraw = useRef<ReturnType<typeof prepareReviewLampDraw>>(undefined);
+  const test = useGarageDiagnostics(s => s.tests[vehicle.id]);
+  const signal = test?.signal === "left" ? VehicleFlags.BLINKER_LEFT :
+    test?.signal === "right" ? VehicleFlags.BLINKER_RIGHT : test?.signal === "hazards" ? VehicleFlags.HAZARDS : 0;
+  const mask = (test?.lights === "off" ? 0 : VehicleFlags.HEADLIGHTS) | signal;
+  const cluster = (test?.brake ? SERVICE_BRAKE_LAMP : 0) | (test?.lights === "high" ? 8 : 0);
   useLayoutEffect(() => {
     const mount = lampMount.current;
-    if (illustrated || (!road && !display.archiveSupra && vehicle.id !== patrolId) || !mount) return;
+    if (illustrated || (!road && !pickup && !display.archiveSupra && vehicle.id !== patrolId) || !mount) return;
     const lights = prepareReviewLampDraw(vehicle.id, display.model);
     if (!lights) return;
-    lights.update(VehicleFlags.HEADLIGHTS, 0);
+    lampDraw.current = lights;
     mount.add(lights.mesh);
     invalidate();
     return () => {
+      lampDraw.current = undefined;
       mount.remove(lights.mesh);
       lights.dispose();
       invalidate();
     };
-  }, [display, illustrated, road, vehicle.id, invalidate]);
+  }, [display, illustrated, road, pickup, vehicle.id, invalidate]);
   const suspension = useRef<ReturnType<typeof suspensionRig>>(null);
   useLayoutEffect(() => {
     if (!display.archiveSupra) return;
     const restore = fitWheelWells(display.model, "supra-1998");
-    const rig = suspension.current = suspensionRig(display.model);
+    const rig = suspension.current = suspensionRig(display.model, undefined, display.modelScale);
     const refresh = () => {
       rig?.set(suspensionView(vehicle.id).stance);
       invalidate();
@@ -203,7 +238,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     const shot=views.wheel;
     if(shot){
       const fit = display.trophy ? trophyFit : vehicle;
-      shot.at.set(-fit.frontTrack/2,fit.wheelRadius,fit.frontAxle);
+      shot.at.set(-fit.frontTrack/2,fit.wheelRadius,fit.frontAxle).divideScalar(display.modelScale);
       // The parked pickup keeps its original sockets before the driving
       // rig centers the chassis around the physics origin.
       if (pickup) {
@@ -211,18 +246,28 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
         if (socket?.parent === display.model) shot.at.copy(socket.position);
       }
       shot.eye.copy(shot.at).add(new Vector3(-2,.2,.48));
-      shot.rise=fit.wheelRadius*3.1;
-      shot.span=fit.wheelRadius*4;
+      shot.rise=fit.wheelRadius*3.1/display.modelScale;
+      shot.span=fit.wheelRadius*4/display.modelScale;
     }
     return views;
   },[display,road,pickup,vehicle]);
   const inspecting = useVehicleBrowsePreview(s=>s.inspecting);
   const passengerStanding = useVehicleBrowsePreview(s=>s.busPassengerStanding);
-  const portraitKey=useTrialPaint(display.model, illustrated ? "" : vehicle.id);
-  useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
+  const paintId = illustrated ? "" : vehicle.id;
+  const portraitKey = useTrialPaint(display.model, paintId, undefined, undefined, true);
+  useStreetPickup(display.model, paintId, portraitKey);
+  const rally = useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
+  useLayoutEffect(() => {
+    lampDraw.current?.update(mask, cluster, 0, test?.reverse);
+    rally.current?.setLights(Boolean(mask & VehicleFlags.HEADLIGHTS));
+    invalidate();
+  }, [mask, cluster, test, rally, view, display, vehicle.id, illustrated, road, pickup, invalidate]);
   useEffect(()=>{
-    if(!inspecting || !painted || illustrated || view!=="Exterior" || (!road && vehicle.id!==patrolId &&
-        !truckPreviews.some(truck => truck.id === vehicle.id && truck.url === vehicle.url))) return;
+    // A private add-on can finish after the base truck. Do not cache the
+    // intermediate frame as the player's completed equipment selection.
+    if(!portraitKey || !fleetPortraitReady({id:vehicle.id,inspecting,painted,illustrated,view,
+      existing:!!road || display.archiveSupra || isElectraGlide(vehicle.id) || vehicle.id===patrolId ||
+        truckPreviews.some(truck => truck.id===vehicle.id && truck.url===vehicle.url)})) return;
     const capture=new AbortController();
     // The first read can coincide with a busy render target. Retry once
     // while still inspecting this exact model, never after leaving it.
@@ -274,6 +319,10 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     return ()=>{lenses?.dispose();emergency.current=undefined;};
   },[display,vehicle.id,illustrated,invalidate]);
   useFrame(({clock}, delta)=>{
+    if (signal && view === "Exterior" && lampDraw.current) {
+      lampDraw.current.update(mask, cluster, clock.elapsedTime, test?.reverse);
+      invalidate();
+    }
     if (suspension.current?.step(delta)) invalidate();
     if(ambulanceRoad.current?.update(painted && inspecting && view==="Exterior" ? VehicleFlags.HEADLIGHTS : 0,0,clock.elapsedTime))invalidate();
     if(emergency.current){
@@ -309,7 +358,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
       {(road && road.kind!=="Motorcycle" || pickup && view==="Rims") && <pointLight position={lamp} intensity={view==="Engine"?8:view==="Rims"?rimPower:cabinPower(vehicle.id)} distance={2.4} color="#fff5ea"/>}
       <primitive object={display.model} />
       {!illustrated && inspecting && vehicle.id === busId && <BusCabin preview previewStanding={passengerStanding}/>}
-      {!illustrated && (road || display.archiveSupra || vehicle.id === patrolId) && <group ref={lampMount} visible={view === "Exterior"} />}
+      {!illustrated && (road || pickup || display.archiveSupra || vehicle.id === patrolId) && <group ref={lampMount} visible={view === "Exterior"} />}
       <VehicleDragVolume bounds={display.bounds}/>
     </group>
   </group>;

@@ -93,6 +93,21 @@ test("live driving essentials use the actual keyboard and controller routes", as
       h("div", { className: "hub-actions" }, h("button", { id: "foot-button", onClick: () => clicks++ }, "Interact")))));
     const check = async (name, action) => t.test(name, async () => { await reset(); await action(); });
 
+    await check("Z/X and D-pad turns switch sides, cancel on a second tap and preserve hazards", async () => {
+      const { VehicleFlags: F } = await load("store/input/protocol/inputMasks.ts");
+      const mask = () => input.getState().input.vehicleMask;
+      const initial = mask();
+      await stroke("KeyZ"); assert.equal(mask(), initial | F.BLINKER_LEFT);
+      await stroke("KeyX"); assert.equal(mask(), initial | F.BLINKER_RIGHT);
+      await stroke("KeyX"); assert.equal(mask(), initial);
+      await tap(15); assert.equal(mask(), initial | F.BLINKER_RIGHT);
+      await stroke("KeyH", { shiftKey: true });
+      assert.equal(mask(), initial | F.HAZARDS | F.BLINKER_RIGHT);
+      await tap(14); assert.equal(mask(), initial | F.HAZARDS | F.BLINKER_LEFT);
+      await stroke("KeyH", { shiftKey: true });
+      assert.equal(mask(), initial | F.BLINKER_LEFT);
+      await tap(14); assert.equal(mask(), initial);
+    });
     await check("C, F6 and the shared camera action preserve held keyboard throttle and steering", async () => {
       await key("keydown", "KeyW"); await key("keydown", "KeyA");
       await stroke("KeyC");

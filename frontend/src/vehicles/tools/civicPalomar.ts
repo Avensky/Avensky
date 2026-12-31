@@ -3,16 +3,17 @@ import {
   type Material, type Mesh,
 } from "three";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "../../game/preview/windowTones.ts";
+import { marismaPaint } from "./marismaPaint.ts";
 import { clearLamp } from "./fleetFinish.ts";
 
 // The normalized EK9 and E46 both export solid parts in BLEND mode. Use the
 // pinned slots, including the two E46 atlases with existing edition masks.
-// Never convert the grille perforations, symbols, stitching or lamp prisms.
+// Keep cutout alpha on the perforations and symbols. Leave lens blending alone.
 const palomarSolids = new Set([1, 2, 3, 5, 6, 7, 8, 10, 12]);
 const civicSolids = new Set([
   0, 2, 3, 5, 6, 7, 9, 12, 13, 15, 16, 25, 26, 27, 28, 29, 30,
-  32, 33, 34, 35, 36, 37, 39, 45, 48, 49, 50, 51, 52, 53, 55, 56,
-  57, 60, 61, 62, 63,
+  32, 33, 34, 35, 36, 37, 38, 39, 45, 48, 49, 50, 51, 52, 53, 55, 56,
+  57, 60, 61, 62, 63, 65,
 ]);
 // In these slots the normal texture is an all-zero placeholder. Retain the
 // authored tyre tread, carbon weave, perforations and brake disc textures.
@@ -30,12 +31,46 @@ function solid(material: MeshStandardMaterial) {
   }
 }
 
-// Only the lettering islands on the two instrument faces and the sidewall
-// ring. Keep the printed scales, tread and moving needles on their own UVs.
+// Slot 7 also paints the wing and mirror mounts. Split these two draws
+// before caching the body material, without changing the loaded asset.
+export function civicHardware(mesh: Mesh) {
+  const source = mesh.material;
+  if (!(source instanceof MeshStandardMaterial)) return;
+  const slot = source.userData.avenlab?.id, node = mesh.userData.avenlab?.id;
+  const vertices = mesh.geometry.getAttribute("position")?.count, indices = mesh.geometry.index?.count;
+  if (slot === "material_7" && source.name === "EXT_CARPAINT" &&
+      ((node === "node_00017" && vertices === 2379 && indices === 12720) ||
+       (node === "node_00012" && vertices === 1685 && indices === 9072))) {
+    return new MeshStandardMaterial({
+      name: "Marisma graphite trim", color: 0x222d34, metalness: .38, roughness: .33, side: source.side,
+    });
+  }
+  if (slot === "material_8" && node === "node_00018" && source.name === "grille" &&
+      vertices === 10 && indices === 24 && source.map) {
+    const grille = source.clone();
+    solid(grille);
+    // At 80 repeats the holes collapse to one grey mip at garage zoom.
+    // Keep the diamond cutouts readable and isolate their UV transform.
+    const grid = source.map.clone();
+    grid.repeat.set(28, 28);
+    grid.offset.set(0, 0);
+    grille.map = grid;
+    grille.normalMap = null;
+    grille.roughness = .76;
+    if (grille instanceof MeshPhysicalMaterial) grille.specularIntensity = .23;
+    grille.alphaTest = .35;
+    grille.addEventListener("dispose", () => grid.dispose());
+    return grille;
+  }
+}
+
+// Only the ink on the instrument faces, blue battery label and tyre ring.
+// Keep the scales, warning icons, tread and moving needles on their own UVs.
 function unbrandedAtlas(material: MeshStandardMaterial, slot: number) {
   const condition = slot === 13 ?
     "(p.x > .51 && p.x < .67 && p.y > .785 && p.y < .85) || (p.x > .35 && p.x < .51 && p.y > .88 && p.y < .94)" :
-    slot === 29 ? "p.x > .215 && p.x < .37 && p.y > .075 && p.y < .14" :
+    slot === 25 ? "p.x > .15 && p.x < .85 && p.y > .601 && p.y < .70" :
+    slot === 29 ? "(p.x > .215 && p.x < .37 && p.y > .075 && p.y < .14) || (p.x > .225 && p.x < .272 && p.y > .968)" :
     "distance(p, vec2(.5)) > .31";
   material.customProgramCacheKey = () => "civic-clean-atlas-" + slot;
   material.onBeforeCompile = shader => {
@@ -44,7 +79,7 @@ function unbrandedAtlas(material: MeshStandardMaterial, slot: number) {
       #ifdef USE_MAP
         vec2 p = fract(vMapUv);
         bool cleanSurface = ${condition};
-        if (cleanSurface) diffuseColor.rgb = vec3(.018);
+        if (cleanSurface) diffuseColor.rgb = ${slot === 25 ? "diffuse * vec3(.02732, .02732, .15293)" : "vec3(.018)"};
       #endif
     `);
     if (slot === 15) shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_maps>", `
@@ -146,7 +181,8 @@ export function civicPalomarSurface(id: string, source: Material, edition?: Mesh
   const m = edition ?? source.clone();
   solid(m);
   if (blankNormals.has(slot)) m.normalMap = null;
-  if (slot === 13 || slot === 15 || slot === 29) unbrandedAtlas(m, slot);
+  if (slot === 38 && m.map) m.alphaTest = .35;
+  if (slot === 13 || slot === 15 || slot === 25 || slot === 29) unbrandedAtlas(m, slot);
   if (slot === 15) {
     m.roughness = .86;
     m.metalness = 0;
@@ -159,8 +195,9 @@ export function civicPalomarSurface(id: string, source: Material, edition?: Mesh
     if (m instanceof MeshPhysicalMaterial) m.specularIntensityMap = null;
     m.color.set(slot === 7 ? 0x087b79 : slot === 49 ? 0x253337 :
       slot === 51 || slot === 61 ? 0xc37948 : slot === 34 ? 0x8a9399 : 0xc7d1d8);
-    m.metalness = slot === 7 ? .54 : .74;
-    m.roughness = slot === 34 ? .4 : slot === 7 ? .23 : .26;
+    m.metalness = slot === 7 ? .38 : .74;
+    m.roughness = slot === 34 ? .4 : slot === 7 ? .30 : .26;
+    if (slot === 7) marismaPaint(m);
   }
   return m;
 }
@@ -232,6 +269,7 @@ export function palomarMirrors(mesh: Mesh) {
   solid(face);
   face.roughness = Math.max(face.roughness, .22);
   face.userData.mirrorMask = "palomarFace";
+  face.userData.mirrorVertices = [lo, hi];
   face.customProgramCacheKey = () => "palomar-mirror-" + lo;
   face.onBeforeCompile = shader => {
     shader.vertexShader = "varying float palomarFace;\n" + shader.vertexShader.replace(

@@ -1,4 +1,5 @@
 import { gtrLivery } from './gtrPatrol.ts';
+import { isElectraGlide, mountElectraLights } from './electraGlide.ts';
 import {patrolGraphics} from "./patrolGraphics.ts";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3, type Object3D } from 'three';
 
@@ -6,6 +7,7 @@ const patrol='stage-nissan-gt-r-black-edition';
 
 // Sample emergency lenses from the stock shared lamp meshes. No spotlights, shadow maps, per-frame allocations or texture swaps.
 export function mountPatrolBar(root:Object3D,model:string){
+  if(isElectraGlide(model))return mountElectraLights(root,model);
   if(model!=='enforcer' && model!=='interceptor' && model!==patrol)return;
   root.updateWorldMatrix(true,true);
   const inverse=root.matrixWorld.clone().invert();

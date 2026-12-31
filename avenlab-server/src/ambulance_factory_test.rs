@@ -1,4 +1,4 @@
-//! A14 regression: exercise the production staging factory with a non-admitted EMS fixture.
+//! A14 regression: exercise the production staging factory with the admitted EMS profile.
 use crate::{
     physics::{PhysicsWorld, SIMULATION_DT as DT},
     vehicle_setup::{config_for_vehicle, staging_fleet_config, staging_test_config},
@@ -23,9 +23,7 @@ fn fixture() -> super::StagingTestVehicle {
 }
 
 fn candidate() -> VehicleConfig {
-    let entry=fixture();
-    assert!(super::ambulance_profile_matches(&entry));
-    super::staging_road_config(&entry)
+    staging_fleet_config(ID).expect("admitted EMS profile")
 }
 
 #[test]
@@ -69,8 +67,10 @@ fn course(loaded: bool, bump_side: Option<f32>) -> (PhysicsWorld, RigidBodyHandl
 }
 
 #[test]
-fn candidate_is_not_registered_and_keeps_nominal_fit() {
-    for id in [ID, "silverado-ambulance", "stage-silverado-ambulance"] {
+fn admitted_profile_keeps_nominal_fit() {
+    assert!(config_for_vehicle(ID).is_none());
+    assert!(staging_test_config(ID).is_some());
+    for id in ["silverado-ambulance"] {
         assert!(config_for_vehicle(id).is_none());
         assert!(staging_fleet_config(id).is_none());
         assert!(staging_test_config(id).is_none());

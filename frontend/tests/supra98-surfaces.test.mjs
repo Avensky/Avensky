@@ -19,10 +19,13 @@ function insert(name, vertices, indices, source) {
   mesh.name = name;
   return mesh;
 }
-function power(mesh) {
+function uniforms(mesh) {
   const shader = { uniforms: {}, vertexShader: "#include <begin_vertex>", fragmentShader: "#include <lights_physical_fragment>" };
   mesh.material.onBeforeCompile(shader);
-  return shader.uniforms.a80Power.value;
+  return shader.uniforms;
+}
+function power(mesh) {
+  return uniforms(mesh).a80Power.value;
 }
 
 test("A80 prismatic amber and red inserts are distinct and reversible even with a shared donor slot", () => {
@@ -81,6 +84,9 @@ test("staged A80 lights the actual chambers in both mount orders and keeps power
   const release = prepareTrialSurfaces(id, car);
   const restore = prepareTrialSurfaces(id, preview);
   const parked = prepareReviewLampDraw(id, preview);
+  const reverse = uniforms(car.getObjectByName("tail_lights0001_2")).a80Reverse;
+  const previewReverse = uniforms(preview.getObjectByName("tail_lights0001_2")).a80Reverse;
+  assert.equal(uniforms(car.getObjectByName("head_light001_1")).a80Reverse, undefined);
   const head = power(car.getObjectByName("head_light001_1"));
   const other = power(preview.getObjectByName("head_light001_1"));
   for (const part of ["bumper_f0001_2", "body002_2", "tail_lights0001_2", "boot_ok001_3"]) {
@@ -98,13 +104,18 @@ test("staged A80 lights the actual chambers in both mount orders and keeps power
     [VehicleFlags.HAZARDS, 8, .2, [2,0,2,2]],
     [0, 0, .8, [0,0,0,0]],
   ]) {
-    draw.update(mask, cluster, time);
-    assert.deepEqual(head.toArray(), expected);
+    for (const reversing of [true, false, true]) {
+      draw.update(mask, cluster, time, reversing);
+      assert.equal(reverse.value, Number(reversing));
+      assert.equal(previewReverse.value, 0);
+      assert.deepEqual(head.toArray(), expected);
+    }
     assert.deepEqual(other.toArray(), [1,0,0,0]);
   }
   release();
   assert.equal(draw.mesh.geometry.drawRange.count, Infinity);
   draw.dispose();
+  assert.equal(reverse.value, 0);
   parked.dispose();
   assert.deepEqual(other.toArray(), [0,0,0,0]);
   restore();

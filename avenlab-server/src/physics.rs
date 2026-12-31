@@ -1240,6 +1240,7 @@ impl PhysicsWorld {
         let vehicle = self.vehicles.get_mut(player_id).unwrap();
         vehicle.rideshare = None;
         vehicle.windup = Default::default();
+        vehicle.balance = Default::default();
         vehicle.landing = Default::default();
         vehicle.parking_tires = Default::default();
         vehicle.hydraulics.recenter();
@@ -1539,6 +1540,7 @@ impl PhysicsWorld {
                 steering: SteeringState::default(),
                 rack_torque: 0.0,
                 rack_torque_filtered: 0.0,
+                balance: Default::default(),
                 vehicle_flags: if config.propulsion == crate::vehicle_state::BoatPropulsion::Motor {
                     VehicleStateFlags::ENGINE_ON | VehicleStateFlags::ABS | VehicleStateFlags::TCS
                 } else { VehicleStateFlags::empty() },
@@ -1793,6 +1795,7 @@ impl PhysicsWorld {
         vehicle.steering = SteeringState::default();
         vehicle.rack_torque = 0.0;
         vehicle.rack_torque_filtered = 0.0;
+        vehicle.balance = Default::default();
         vehicle.player_flags = 0;
         self.register_vehicle(handle, config);
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
@@ -2909,6 +2912,122 @@ mod tests {
     }
 
     #[test]
+    fn electra_glides_bank_both_ways_and_settle_after_braking() {
+        for model in crate::vehicle_setup::electra_glide::ids() {
+            for steer in [-1., 1.] {
+                let mut world = flat_world();
+                let config = crate::world::regional_mixed_room::palm_vehicle_config(model).unwrap();
+                let h = world.spawn_vehicle_with_config("rider".into(), model, "red", config).unwrap();
+                for _ in 0..90 { world.step(SIMULATION_DT); }
+                let forward = world.bodies[h].rotation() * Vector::z();
+                world.bodies[h].set_linvel(forward * 9., true);
+                let v = world.vehicles.get_mut("rider").unwrap();
+                v.powertrain.engine_requested = true;
+                v.brake = 0.;
+                v.handbrake = 0.;
+                v.steer = steer;
+                let mut peak = 0.0_f32;
+                let mut contact_ticks = 0;
+                for _ in 0..120 {
+                    world.step(SIMULATION_DT);
+                    let b = &world.bodies[h];
+                    let right = b.rotation() * Vector::x();
+                    let up = b.rotation() * Vector::y();
+                    let bank = right.y.atan2(up.y).to_degrees();
+                    peak = peak.max(steer * bank);
+                    assert!(bank.abs() < 30., "{model}: {bank}");
+                    contact_ticks += usize::from(world.wheels[&h].iter().all(|wheel| wheel.grounded));
+                }
+                let v = world.vehicles.get_mut("rider").unwrap();
+                v.steer = 0.;
+                v.brake = 1.;
+                for _ in 0..240 { world.step(SIMULATION_DT); }
+                let b = &world.bodies[h];
+                eprintln!("{model} steer {steer}: inward bank {peak:.2} deg, contact {contact_ticks}/120, stop {:.3} m/s", b.linvel().norm());
+                assert!(peak > 5. && contact_ticks >= 108, "{model}");
+                assert!(b.linvel().norm() < 0.1 && (b.rotation() * Vector::y()).y > 0.995, "{model}");
+            }
+        }
+    }
+
+    #[test]
+    fn electra_glides_track_a_forty_millimeter_road_crown() {
+        for model in crate::vehicle_setup::electra_glide::ids() {
+            let mut world = flat_world();
+            let c = crate::world::regional_mixed_room::palm_vehicle_config(model).unwrap();
+            let h = world.spawn_vehicle_with_config("rider".into(), model, "red", c).unwrap();
+            for _ in 0..90 { world.step(SIMULATION_DT); }
+            let start = *world.bodies[h].translation();
+            let rotation = *world.bodies[h].rotation();
+            let forward = rotation * Vector::z();
+            // Heights for a rounded, 4 m long speed table. Build one
+            // continuous top surface so neither tire hits an internal curb.
+            let mut points = Vec::new();
+            let mut tris = Vec::new();
+            for (i, height) in [0., 0.02, 0.04, 0.04, 0.04, 0.02, 0.].into_iter().enumerate() {
+                for side in [-3., 3.] {
+                    let offset = rotation * vector![side, 0., 4. + i as f32 * (4./6.)];
+                    points.push(point![start.x + offset.x, 0.32 + height, start.z + offset.z]);
+                }
+                if i > 0 {
+                    let j = 2 * (i as u32 - 1);
+                    tris.extend([[j, j + 2, j + 1], [j + 1, j + 2, j + 3]]);
+                }
+            }
+            world.colliders.insert(ColliderBuilder::trimesh(points, tris).build());
+            world.synchronize_queries();
+            world.bodies[h].set_linvel(forward * 8., true);
+            let v = world.vehicles.get_mut("rider").unwrap();
+            v.brake = 0.;
+            v.handbrake = 0.;
+            let mut contact = 0;
+            let mut ticks = 0;
+            let mut distance = 0.;
+            let mut pitch = 0.0_f32;
+            while distance < 13. && ticks < 180 {
+                world.step(SIMULATION_DT);
+                let b = &world.bodies[h];
+                distance = (b.translation() - start).dot(&forward);
+                pitch = pitch.max((b.rotation() * Vector::z()).y.abs().asin().to_degrees());
+                contact += usize::from(world.wheels[&h].iter().all(|w| w.grounded));
+                ticks += 1;
+            }
+            eprintln!("{model}: crown {distance:.2} m, pitch {pitch:.2} deg, contact {contact}/{ticks}");
+            assert!(distance >= 13. && pitch < 12. && contact * 100 >= ticks * 90, "{model}");
+        }
+    }
+
+    #[test]
+    fn electra_glides_dismount_and_remount_in_place_with_separate_rider_load() {
+        for model in crate::vehicle_setup::electra_glide::ids() {
+            assert!(crate::hub::travel::WALKING_MODELS.contains(&model));
+            assert!(!crate::hub::travel::VEHICLES.contains(&model));
+            assert!(crate::vehicle_setup::config_for_vehicle(model).is_none());
+            assert!(crate::vehicle_setup::staging_test_config(model).is_none());
+            assert!(crate::vehicle_setup::staging_fleet_config(model).is_none());
+            let mut world = flat_world();
+            let c = crate::world::regional_mixed_room::palm_vehicle_config(model).unwrap();
+            let h = world.spawn_vehicle_with_config("rider".into(), model, "red", c).unwrap();
+            for _ in 0..120 { crate::hub::park(&mut world, "rider"); world.step(SIMULATION_DT); }
+            let mounted_com = world.bodies[h].mass_properties().local_mprops.local_com.y;
+            let mut hub = crate::hub::Hub::default();
+            hub.interact("rider", None, model, 120, &mut world).unwrap();
+            assert!(hub.walking("rider"));
+            assert!((world.bodies[h].mass() - (c.mass - 80.)).abs() < 0.01);
+            assert!(world.bodies[h].mass_properties().local_mprops.local_com.y < mounted_com);
+            for tick in 121..241 {
+                crate::hub::park(&mut world, "rider");
+                world.step(SIMULATION_DT);
+                hub.step(&world, tick);
+            }
+            hub.interact("rider", Some("rider"), model, 242, &mut world).unwrap();
+            assert!(!hub.walking("rider"));
+            assert!((world.bodies[h].mass() - c.mass).abs() < 0.01);
+            assert_eq!(world.vehicles["rider"].body, h);
+        }
+    }
+
+    #[test]
     fn authored_spawn_uses_saved_location_heading_and_surface_elevation() {
         let mut baseline = flat_world();
         let original = baseline.spawn_vehicle_for_player("ground".into(), [0.0; 3], "brz", "red").unwrap();
@@ -3126,7 +3245,7 @@ mod tests {
             include_str!("assets/staging-test-vehicles.json")
         ).unwrap();
         let road: Vec<serde_json::Value> = serde_json::from_str(include_str!("assets/normalized-road.json")).unwrap();
-        assert_eq!(road.len(), 37);
+        assert_eq!(road.len(), 38);
         entries.extend(road);
         assert!(entries.iter().any(|entry| entry["id"] == crate::physics::construction::TATRA));
         for entry in entries {

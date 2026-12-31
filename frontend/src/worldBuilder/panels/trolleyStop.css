@@ -1,0 +1,12 @@
+.ww-trolley { border-block:1px solid #98c2cc55; padding:.35rem 0; min-width:0; }
+.ww-trolley-body { display:grid; gap:.65rem; padding:.3rem 0 .8rem; }
+.ww-trolley-body form { display:grid; min-width:0; gap:.1rem; }
+.ww-trolley-body input:not([type="checkbox"],[type="range"]),.ww-trolley-body select {
+  min-width:0; padding:.42rem; background:#102d36; color:#efefef; border:1px solid #98c2cc88;
+  font:inherit; border-radius:.25rem; box-sizing:border-box;
+}
+.ww-trolley-body form button { margin-top:.5rem; }
+.ww-trolley-body svg { height:clamp(16rem,42vh,30rem); max-height:none; padding:.5rem; box-sizing:border-box;
+  background-color:#091824; background-image:radial-gradient(#91b8c225 1px,transparent 1px); background-size:16px 16px; }
+.ww-trolley-body strong { color:#95e6d2; }
+.ww-trolley-body :focus-visible { outline:2px solid #f4cb8c; outline-offset:2px; }

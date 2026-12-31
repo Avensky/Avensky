@@ -180,6 +180,17 @@ test('live portraits stay cache-only after delayed timers and cancel menu jobs o
     assert.equal(portrait().dataset.style,'ready');
     assert.equal(portrait().querySelector('img').getAttribute('src'),cache.peekStyledPortrait('brz',fresh,'bronze'));
     assert.equal(cache.peekStyledPortrait('brz',fresh),null,'garage glass previews have their own cache entry');
+
+    const teal={...factory,body:'#096d74'};
+    const pearl={...teal,skin:'tideglass'};
+    assert.equal(cache.portraitStyleKey('brz',teal),cache.portraitStyleKey('brz',{...teal,skin:'ordinary'}));
+    assert.notEqual(cache.portraitStyleKey('brz',teal),cache.portraitStyleKey('brz',pearl));
+    await render({appearance:pearl});
+    const shifted=probe.waitForCall();
+    await act(async()=>{advance(120);await shifted;});
+    assert.equal(probe.calls.at(-1).appearance.skin,'tideglass');
+    assert.equal(cache.peekStyledPortrait('brz',teal),null);
+    assert.ok(cache.peekStyledPortrait('brz',pearl));
   } finally {
     if(root)await act(async()=>root.unmount());
     await vite.close();dom.window.close();

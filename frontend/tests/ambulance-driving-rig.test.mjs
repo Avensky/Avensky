@@ -57,3 +57,19 @@ test('private release rig has four authored hubs; exact geometry pose survives m
   }
  }finally{if(oldSelf===undefined)delete globalThis.self;else globalThis.self=oldSelf;if(oldBitmap===undefined)delete globalThis.createImageBitmap;else globalThis.createImageBitmap=oldBitmap;}
 });
+
+test('admitted EMS profile and private digest enter Utility only when installed',async()=>{
+ const {stagingTestVehicles,isFleetGround}=await import('../src/vehicles/stagingTestVehicles.ts');
+ const {readFile}=await import('node:fs/promises');
+ const craft=stagingTestVehicles.find(row=>row.id==='stage-silverado-ambulance');
+ assert.ok(craft && isFleetGround(craft));
+ const digest=JSON.parse(await readFile(new URL('../scripts/staging-ems-ambulance.json',import.meta.url),'utf8'));
+ assert.deepEqual(digest[craft.url],{sha256:'34de171c7a52140a6f3e1b58710449340768ba9dcf43025f4520288029cb65fc',size:2270028});
+ assert.deepEqual(vehicleDirectory([], [craft]),[]);
+ const entries=vehicleDirectory([], [craft],new Set([craft.id]));
+ assert.equal(entries[0].name,'EMS Ambulance');
+ assert.equal(entries[0].category,'trucks');
+ assert.equal(entries[0].group,'Service');
+ assert.equal(garageCatalog(entries,[]).length,0);
+ assert.equal(garageCatalog(entries,[craft.id]).length,1);
+});

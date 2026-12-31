@@ -1,3 +1,5 @@
+import { withReflector } from "./lampReflector.ts";
+import { miataFitId } from "../miataBase.ts";
 import { grPane } from "./grSupraLamps.ts";
 import { DoubleSide, FrontSide, MeshPhysicalMaterial, MeshStandardMaterial, type Material, type Mesh } from "three";
 import { clearLamp } from "./fleetFinish.ts";
@@ -74,6 +76,24 @@ function coloredCover(m: MeshStandardMaterial, amber = false) {
   return cover;
 }
 
+// The red lenses share one draw with a single low passive reflector. The
+// backing intrudes into the molded rings by up to 4 mm on this export.
+function skylineRedCover(m: MeshStandardMaterial) {
+  const cover = coloredCover(m);
+  cover.emissiveIntensity = 0;
+  cover.customProgramCacheKey = () => "skyline-red-cover";
+  cover.onBeforeCompile = shader => {
+    const varying = "varying float skylineMarker;\n";
+    shader.vertexShader = varying + shader.vertexShader.replace("#include <begin_vertex>", `
+      #include <begin_vertex>
+      skylineMarker = position.y < 0. ? 1. : 0.;
+      if (position.y > .07 && abs(position.x) > .38) transformed.z -= .005;
+    `);
+    shader.fragmentShader = varying + withReflector(shader.fragmentShader, "skylineMarker");
+  };
+  return cover;
+}
+
 export function sportsOptic(model: string, mesh: Mesh, m: Material) {
   if (!(m instanceof MeshStandardMaterial) || m.userData.opticalCover || m.userData.opticalInsert) return;
   const g = mesh.geometry;
@@ -88,7 +108,7 @@ export function sportsOptic(model: string, mesh: Mesh, m: Material) {
     cover.userData.opticalCover = true;
     return cover;
   }
-  if (model === "review-miata-mx5-mx5" && matches("RLA_miata_brakelight", 622, 1644)) {
+  if (miataFitId(model) === "review-miata-mx5-mx5" && matches("RLA_miata_brakelight", 622, 1644)) {
     const part = insert(m, 0xffffff, .21, .32);
     // The atlas has a neutral reverse bulb. The imported vertex colors
     // tint it lime green and suppress the red and amber textures.
@@ -102,7 +122,7 @@ export function sportsOptic(model: string, mesh: Mesh, m: Material) {
     if (matches(skyline + "LightA_Material1", 2913, 7104)) return insert(m, 0x58616c, .46, .32);
     if (matches(skyline + "LightA_Material1.001", 415, 1284)) return insert(m, 0x97acbe, .64, .25);
     if (matches("lightpao", 348, 786)) return insert(m, 0x455971, .49, .16);
-    if (matches("red_glass", 596, 2274)) return coloredCover(m);
+    if (matches("red_glass", 596, 2274)) return skylineRedCover(m);
     if (matches("ambar_glass", 157, 696)) return coloredCover(m, true);
   } else if (model === "stage-supra-1998" || model === "supra-1998") {
     if (matches("Toyota_Supra_Light_2", 2172, 7470)) return insert(m, 0x8c9baa, .78, .26);

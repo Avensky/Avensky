@@ -1,3 +1,7 @@
+pub(crate) mod electra_glide;
+#[path = "work_suspension.rs"]
+pub(crate) mod work_suspension;
+
 use rapier3d::prelude::*;
 
 use crate::aven_tire::{WheelId, differential::Differential};
@@ -89,6 +93,9 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
         _ => None,
     }?;
     if c.tracked || c.motion != MotionClass::Ground { return Some(c); }
+    if id == "sierra" {
+        fit_trail_struts(&mut c, false);
+    }
     // Resolve only after selecting the actual car. Several vehicles share
     // base constants or have no special road hull, but have different wells.
     use crate::vehicle_tuning::SuspensionFit;
@@ -174,6 +181,8 @@ struct StagingTestVehicle {
     front_track: f32,
     rear_track: f32,
     wheel_radius: f32,
+    #[serde(default)]
+    model_scale: Option<f32>,
 }
 
 static STAGING_TEST_VEHICLES: std::sync::LazyLock<Vec<StagingTestVehicle>> =
@@ -186,8 +195,22 @@ static STAGING_TEST_VEHICLES: std::sync::LazyLock<Vec<StagingTestVehicle>> =
         trials
     });
 
-// Workshop pickups only have a reviewed launch on Palm. Keep them out of
-// STAGING_TEST_VEHICLES, which also authorizes the editor and marina.
+// This is the same source-to-world ratio as the client. Catalog physics
+// dimensions are already world metres; only source-space hull stations
+// and the model-local body lift need the registration factor.
+pub(crate) fn supra_1998_model_scale() -> f32 {
+    STAGING_TEST_VEHICLES.iter().find(|row| row.id == "stage-supra-1998")
+        .and_then(|row| row.model_scale).expect("registered 1998 Supra scale")
+}
+
+const F450_PLATINUM: &str = "review-f450-platinum";
+const RAM_TRX: &str = "review-cars3-2021-ram-1500-trx";
+const COLORADO_Z71: &str = "review-colorado-z71";
+const SILVERADO_CENTENNIAL: &str = "review-silverado-centennial";
+const RAPTOR_CREW: &str = "review-f150-raptor-crew";
+
+// Workshop pickups use regional garage departure and the Palm route. Keep
+// them out of STAGING_TEST_VEHICLES, which also authorizes editor and marina.
 static WORKSHOP_TRUCKS: std::sync::LazyLock<Vec<StagingTestVehicle>> =
     std::sync::LazyLock::new(|| {
         serde_json::from_str(include_str!("assets/workshop-trucks.json"))
@@ -305,7 +328,7 @@ fn ambulance_road_config() -> VehicleConfig {
         front_wheel_drive: false,
         differential: Differential::LimitedSlip { preload_nm: 100., power_lock: 0.42 },
         pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.47, helper_rate: 0.75,
-            independent_rear: false, landing_damper: false }),
+            independent_rear: false, landing_damper: false, droop_limit: None, droop_offset: 0., work: None }),
         all_terrain_tires: false,
         front_axle_z: 2.738,
         rear_axle_z: -1.693,
@@ -341,6 +364,14 @@ fn ambulance_road_config() -> VehicleConfig {
 #[cfg(test)]
 #[path = "ambulance_factory_test.rs"]
 mod ambulance_factory_test;
+
+// Keep long struts within the existing softest-spring, full-lift sweep.
+// The three short rigs need a strap at their measured factory droop.
+fn fit_trail_struts(c: &mut VehicleConfig, strapped: bool) {
+    if let Some(pickup) = &mut c.pickup {
+        pickup.droop_limit = Some(if strapped { c.suspension_sag } else { c.suspension_sag / 0.8 + 0.020 });
+    }
+}
 
 fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     // Dormant until a licensed release adds the exact Utility profile.
@@ -378,9 +409,13 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     config.chassis_com_offset = [0.0; 3];
     if id == "stage-supra-1998" {
         config.road_hull = Some(RoadHull::Supra1998);
-        // Match the 50 mm body lift in factoryWheelFit.ts. The wheel plane,
-        // mass center and spawn origin stay on the measured trial chassis.
-        config.chassis_com_offset[1] = 0.050;
+        // Match the source-local 50 mm body lift in factoryWheelFit.ts.
+        // The imported shell and wheel plane scale together.
+        config.chassis_com_offset[1] = 0.050 * supra_1998_model_scale();
+        // The registered undertray's 165 sampled heights span 186–264 mm.
+        // Keep the continuous collision floor at 195 mm (at most 9 mm
+        // overlap above the lowest undertray detail), not the old box floor.
+        config.chassis_half_extents[1] = entry.origin_y + config.chassis_com_offset[1] - entry.clearance;
         config.suspension_fit = Some(crate::vehicle_tuning::SuspensionFit {
             air_out_mm: 20, hydraulics: Some(crate::hydraulics::Travel::Compact),
         });
@@ -395,9 +430,12 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     let trail_height = match id {
         "review-sierra-2500-hd-double-cab" => Some(0.80),
         "review-tacoma-baja" => Some(0.75),
-        "review-tacoma-trd-pro-2024" | "review-tacoma-single-cab" => Some(0.68),
-        "review-tacoma-baja-sprint" => Some(0.70),
+        "review-tacoma-trd-pro-2024" | "review-tacoma-single-cab" | COLORADO_Z71 => Some(0.68),
+        "review-tacoma-baja-sprint" | "review-cars3-ford-f-150-raptor" | RAPTOR_CREW => Some(0.70),
         "review-strand-rescue-08" => Some(0.72),
+        SILVERADO_CENTENNIAL => Some(0.735),
+        F450_PLATINUM => Some(0.75),
+        RAM_TRX => Some(0.71),
         "review-fortuner-sigma4" => Some(FORTUNER.center_of_mass_height),
         "review-land-cruiser-lc300-vxr" => Some(LAND_CRUISER.center_of_mass_height),
         "review-wrangler-adventure-rubicon" | "review-wrangler-rubicon-4xe-2024"
@@ -408,15 +446,45 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     if let Some(height) = trail_height {
         config.center_of_mass_height = height;
         config.differential = SIERRA.differential;
-        // Leave 155 mm above the loaded hub before the stop, with 125 mm
-        // of droop. The hub is still 235 mm below the mount at equilibrium.
+        // Default to 155 mm above the loaded hub and 125 mm of droop.
+        // Keep the loaded hub 235 mm below the mount for both travel limits.
         config.suspension_rest_length = 0.080;
         config.suspension_max_length = 0.280;
         config.suspension_sag = 0.125;
         config.suspension_damping_ratio = 0.90;
+        // The two Chevrolet wheel sweeps cover ±125 mm. Both TRX meshes
+        // clear 125 mm, but the distance tire clips the liner at 145 mm.
+        let strapped = matches!(id, RAM_TRX | COLORADO_Z71 | SILVERADO_CENTENNIAL);
+        if strapped {
+            config.suspension_rest_length = 0.110;
+            config.suspension_max_length = 0.250;
+        }
+        if id == "review-tacoma-baja" || WORKSHOP_TRUCKS.iter().any(|row| row.id == id) {
+            fit_trail_struts(&mut config, strapped);
+        }
+        // Keep the measured shell centers independent of the hub locations.
+        // Engine forces and anti-roll rates are gameplay targets.
+        match id {
+            F450_PLATINUM => {
+                // Each rear pair shares a hub on the heavier four-contact rig.
+                config.arb_front *= entry.mass / SIERRA.mass;
+                config.arb_rear *= entry.mass / SIERRA.mass;
+            }
+            RAM_TRX => {
+                config.chassis_com_offset[2] = -0.1228;
+                config.engine_force = entry.mass * 4.7;
+            }
+            SILVERADO_CENTENNIAL => config.chassis_com_offset[2] = -0.06135,
+            RAPTOR_CREW => {
+                config.chassis_com_offset[2] = -0.00158;
+                config.engine_force = entry.mass * 4.2;
+            }
+            _ => {}
+        }
     } else {
         config.center_of_mass_height = entry.origin_y * if light { 0.8 } else { 0.85 };
     }
+    work_suspension::fit(id, &mut config);
     config.wheel_y = config.wheel_radius + config.suspension_rest_length
         + config.suspension_max_length - config.suspension_sag - entry.origin_y;
     // The two motorcycle meshes use a narrow paired contact patch per axle
@@ -473,7 +541,7 @@ impl PhysicsWorld {
         let (stiffness, damping) = suspension_from_sag(
             config.mass,
             config.wheels,
-            config.suspension_sag,
+            config.spring_compression(config.suspension_sag),
             config.suspension_damping_ratio,
         );
 
@@ -545,6 +613,7 @@ pub const AE86: VehicleConfig = VehicleConfig {
     hydraulic_preset: None,
     tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
+    motorcycle: false,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,
@@ -709,7 +778,8 @@ pub const SIERRA: VehicleConfig = VehicleConfig {
     differential: Differential::AllWheel { preload_nm: 100., power_lock: 0.42, center_lock: 0.5 },
     // Gameplay targets for the empty bed. Preserve the nominal mount height
     // while giving the chassis another 40 mm of travel over sharp crests.
-    pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.54, helper_rate: 0.65, independent_rear: false, landing_damper: false }),
+    pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.54, helper_rate: 0.65,
+        independent_rear: false, landing_damper: false, droop_limit: None, droop_offset: 0., work: None }),
     suspension_rest_length: 0.140, suspension_max_length: 0.205,
     suspension_sag: 0.110, suspension_damping_ratio: 0.90,
     max_steer_angle: 0.66, ackermann: 0.92,
@@ -763,6 +833,7 @@ pub const SUPRA: VehicleConfig = VehicleConfig {
     hydraulic_preset: None,
     tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
+    motorcycle: false,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,
@@ -834,6 +905,7 @@ pub const TANK: VehicleConfig = VehicleConfig {
     hydraulic_preset: None,
     tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
+    motorcycle: false,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,
@@ -972,6 +1044,23 @@ pub(crate) fn garage_specs() -> &'static serde_json::Value {
 }
 
 #[test]
+fn supra_1998_registration_scales_real_chassis_not_mass_or_identity() {
+    let c = staging_fleet_config("stage-supra-1998").unwrap();
+    let expected = [(c.wheel_radius, 0.3144125), (c.front_axle_z, 1.3670875),
+        (c.rear_axle_z, -1.19483875), (c.front_track_width, 1.4925),
+        (c.rear_track_width, 1.4925), (c.nominal_chassis_y(0.), 0.6375),
+        (c.chassis_com_offset[1], 0.0625)];
+    for (actual, target) in expected { assert!((actual - target).abs() < 1e-5); }
+    assert_eq!(supra_1998_model_scale(), 1.25);
+    assert_eq!(c.mass, 1510.);
+    assert_eq!(c.max_speed, 46.);
+    assert_eq!(c.resources.nos_seconds, 0.);
+    assert!(config_for_vehicle("stage-supra-1998").is_none());
+    let bounds = crate::road_hulls::shape(&c).compute_local_aabb();
+    assert!((bounds.maxs.z - bounds.mins.z - 4.5).abs() < 1e-5);
+}
+
+#[test]
 fn garage_matches_resolved_chassis_and_trail_clearance() {
     let specs = garage_specs();
     assert_eq!(specs["brz"], specs["frs"]);
@@ -1007,12 +1096,58 @@ fn regional_work_fleet_workshop_trucks_only_use_the_palm_pickup_chassis() {
         let c = crate::world::regional_mixed_room::palm_vehicle_config(id).unwrap();
         assert!(c.pickup.is_some() && c.all_terrain_tires && c.suspension_fit.is_none(), "{id}");
         assert!(c.center_of_mass_height < 0.5 * c.front_track_width.min(c.rear_track_width), "{id}");
-        assert!(c.suspension_max_length - c.suspension_sag >= 0.15, "{id}");
+        let bump = match id {
+            RAM_TRX | COLORADO_Z71 | SILVERADO_CENTENNIAL => 0.125,
+            _ => 0.155,
+        };
+        assert!((c.suspension_max_length - c.suspension_sag - bump).abs() < 1e-5, "{id}");
+        assert!((c.suspension_sag - 0.125).abs() < 1e-5, "{id}");
         assert!((c.nominal_chassis_y(0.) - row.origin_y).abs() < 1e-5, "{id}");
         assert!((c.nominal_wheel_center_y() + row.origin_y - row.wheel_radius).abs() < 1e-5, "{id}");
         let bounds = crate::road_hulls::shape(&c).compute_local_aabb();
         assert!((row.origin_y + bounds.mins.y - row.clearance).abs() < 1e-5, "{id}");
         assert!((row.origin_y + bounds.maxs.y - row.dimensions[1]).abs() < 1e-5, "{id}");
+    }
+}
+
+#[test]
+fn regional_work_fleet_full_size_and_midsize_pickups_keep_their_own_hubs() {
+    for (id, front, rear, front_track, rear_track, radius, shell_center) in [
+        (F450_PLATINUM, 2.16764, -2.02236, 1.798, 1.9, 0.449, 0.),
+        (RAM_TRX, 1.8435, -1.8435, 1.8542, 1.8742, 0.452, -0.1228),
+        (COLORADO_Z71, 1.7745, -1.7855, 1.644, 1.676, 0.449, 0.),
+        (SILVERADO_CENTENNIAL, 1.81, -1.81, 1.9075, 1.9075, 0.475, -0.06135),
+        (RAPTOR_CREW, 2.022125, -1.726905, 1.82, 1.82, 0.428, -0.00158),
+    ] {
+        let c = crate::world::regional_mixed_room::palm_vehicle_config(id).unwrap();
+        assert_eq!(c.wheels, 4, "{id}");
+        assert_eq!((c.front_axle_z, c.rear_axle_z), (front, rear), "{id}");
+        assert_eq!((c.front_track_width, c.rear_track_width), (front_track, rear_track), "{id}");
+        assert_eq!(c.wheel_radius, radius, "{id}");
+        assert_eq!(c.chassis_com_offset[2], shell_center, "{id}");
+        assert_eq!(c.resources.nos_seconds, 0., "{id}");
+        assert!(!c.resources.utility && !c.tracked, "{id}");
+    }
+}
+
+#[test]
+fn regional_work_fleet_lift_and_mud_tires_preserve_the_fitted_arch_limits() {
+    let ride = serde_json::json!({
+        "height": 2, "spring": -2, "compression": -1, "rebound": 1,
+        "tire_setup": {"compound": "mud", "pressure": -1}
+    });
+    for (id, limit) in [(COLORADO_Z71, 0.125), (SILVERADO_CENTENNIAL, 0.125), (RAPTOR_CREW, 0.155)] {
+        let base = crate::world::regional_mixed_room::palm_vehicle_config(id).unwrap();
+        let fitted = crate::vehicle_tuning::regional_ride(base, Some(&ride)).unwrap();
+        assert_eq!(fitted.tire_setup.fitted_compound(fitted.all_terrain_tires), "mud", "{id}");
+        assert_eq!(fitted.tire_setup.cold_pressure_percent(), 90, "{id}");
+        assert_eq!(fitted.wheel_radius, base.wheel_radius, "{id}");
+        assert_eq!(fitted.engine_force, base.engine_force, "{id}");
+        let lift = fitted.nominal_chassis_y(0.) - base.nominal_chassis_y(0.);
+        assert!((lift - 0.020).abs() < 1e-5, "{id}");
+        // The lift creates more compression travel below the same upper stop.
+        let available = fitted.suspension_max_length - fitted.suspension_sag;
+        assert!((available - lift - limit).abs() < 1e-5, "{id}");
     }
 }
 

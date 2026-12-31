@@ -240,7 +240,9 @@ const palmLabels: MapLabel[] = [
   {name:"9th St",x:4547,z:14815,dx:-12,dy:22},
   {name:"16th St",x:5934,z:14771,dx:-12,dy:24},
   {name:"Imperial Beach Blvd",x:5349,z:15446,dx:-12,dy:25},
-  {name:"Coronado Ave",x:6268,z:15425,dx:-12,dy:25},
+  {name:"Coronado Ave",x:6268,z:15441,dx:-12,dy:25},
+  {name:"Green Bay St",x:6977.22,z:15474.94,dx:12,dy:24},
+  {name:"Nestor Way",x:7253.54,z:15474.17,dx:12,dy:24},
   {name:"Exit 5B · Main St",x:6974,z:13468,dx:16,dy:-9},
 ];
 

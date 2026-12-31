@@ -62,11 +62,17 @@ export const sessionEndNotices = {
   "session-expired": "Your session ended. Sign in again to play.",
 };
 export type SessionEndReason = keyof typeof sessionEndNotices;
+// A duplicate tab still has a valid session. Only an explicit request opens
+// the public form. Its notice makes the portal omit credentials on that GET.
+const signInNotices = {
+  ...sessionEndNotices,
+  "other-tab": "Signing in here changes the account for this browser profile. To play both accounts at once, use a private window or a different browser profile.",
+};
 type PortalNavigation = { showSignIn(signOut: boolean, notice?: string): Promise<void> };
 let returning: { signOut: boolean; done: Promise<void> } | undefined;
 
 /** The server may close the game socket while its sign-out POST is in flight. */
-export function returnToStagingSignIn(signOut = false, reason?: SessionEndReason): Promise<void> {
+export function returnToStagingSignIn(signOut = false, reason?: keyof typeof signInNotices): Promise<void> {
   if (returning) {
     if (!signOut || returning.signOut) return returning.done;
     // A passive session check must never consume a player's explicit revocation.
@@ -80,7 +86,7 @@ export function returnToStagingSignIn(signOut = false, reason?: SessionEndReason
     }
     const navigation = portal.avenskyPortalNavigation;
     if (!navigation) throw new Error("The staging sign-in page is unavailable. Try again.");
-    await navigation.showSignIn(signOut, reason && sessionEndNotices[reason]);
+    await navigation.showSignIn(signOut, reason && signInNotices[reason]);
   })().finally(() => { returning = undefined; });
   returning = { signOut, done };
   return done;

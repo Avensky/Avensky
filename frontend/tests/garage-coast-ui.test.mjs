@@ -67,6 +67,15 @@ test('BRZ Coast body kits preview, inspect, save and restore without selecting a
     const saves=()=>requests.filter(row=>row.appearance);
     const settle=()=>act(async()=>{await new Promise(resolve=>setTimeout(resolve,380));});
     const draft=()=>cache.getState().draft.appearance;
+    const layer = async id => {
+      const active=get("[data-kit-back]")?.dataset.kitBack;
+      if (active===id) return;
+      if (active) {
+        await click("[data-look-back]");
+        assert.equal(document.activeElement.dataset.kitLayer,active);
+      }
+      if (id) await click('[data-kit-layer="'+id+'"]');
+    };
     const base=id=>click('[data-coast-base="'+id+'"]');
     const kit=id=>click('[data-coast-kit="'+id+'"]');
     const door=side=>click('[data-coast-door="door-'+side+'"]');
@@ -80,12 +89,19 @@ test('BRZ Coast body kits preview, inspect, save and restore without selecting a
       studio.getState().setAvailable('brz',['door-left','door-right']);
       studio.getState().toggleFollow(true);
     });
+    assert.equal(get('[data-coast-base]'),null);
+    await layer('base');
     assert.equal(document.querySelectorAll('[data-coast-base]').length,3);
+    await layer('wide');
     assert.equal(document.querySelectorAll('[data-coast-kit]').length,3);
+    await layer('frontBumper');
     assert.ok(get('[data-kit="frontBumper"][data-profile="track"][aria-pressed="true"]'));
+    await layer('wide');
     await kit('v1');
     assert.deepEqual(draft(),{...originalLook,coast_base:'gt86',coast_kit:'v1'});
-    assert.equal(get('[data-kit]'),null);
+    await layer(null);
+    assert.equal(get('[data-kit-layer=frontBumper]'),null);
+    await layer('wide');
     assert.equal(get('[data-coast-pending]').textContent,'Loading body parts…');
     assert.equal(get(apply).getAttribute('aria-disabled'),'true');
     await act(async()=>useCoastError.setState(true));
@@ -97,18 +113,33 @@ test('BRZ Coast body kits preview, inspect, save and restore without selecting a
       useCoastError.setState(false);
       useCoastReady.setState(true);
     });
+    // Discard a widebody while inside one of its exclusive part pickers.
     await kit('v2');
+    await layer('wing');
+    await click(discard);
+    assert.deepEqual(draft(),originalLook);
+    assert.equal(get('[data-kit-back]'),null);
+    assert.equal(get('[data-kit-layer=wing]'),null);
+    assert.ok(get('[data-kit-layer=frontBumper]'));
+    assert.equal(saves().length,0);
+    await layer('wide');
+    await kit('v2');
+    assert.equal(get('[data-kit-back]').dataset.kitBack,'wide');
     assert.equal(draft().coast_base,'gt86');
+    await layer('base');
     await base('frs');
     const part=(name,profile)=>click('[data-coast-part="'+name+'"][data-profile="'+profile+'"]');
+    await layer('wing');
     await part('wing','track');
     assert.equal(draft().spoiler,'track');
     await part('wing','factory');
     assert.equal(draft().spoiler,'factory');
     await part('wing','sport');
+    await layer('diffuser');
     await part('diffuser','sport');
     const wide={...originalLook,coast_base:'frs',coast_kit:'v2',rearBumper:'sport'};
     assert.deepEqual(draft(),wide);
+    await layer('doors');
     for (const side of ['left','right']) {
       await door(side);
       assert.equal(studio.getState().parts['door-'+side],true);
@@ -127,6 +158,7 @@ test('BRZ Coast body kits preview, inspect, save and restore without selecting a
     assert.equal(saves()[0].appearance.spoiler,'sport');
     assert.equal(saves()[0].appearance.rearBumper,'sport');
     assert.deepEqual(cache.getState().loadouts.brz,wide);
+    await layer(null);
     await click('[data-look-back]');
     assert.equal(studio.getState().parts['door-left'],false);
     assert.equal(studio.getState().parts['door-right'],false);
@@ -135,10 +167,12 @@ test('BRZ Coast body kits preview, inspect, save and restore without selecting a
     assert.equal(get('[aria-label="Unlocked hero skin"]'),null);
     await click('[data-look-back]');
     await click('[data-look="kits"]');
+    await layer('skins');
     assert.equal(get('[data-skin="locked"]').disabled,true);
     await click('[data-skin="lagoon"]');
     assert.deepEqual(draft(),{...wide,skin:'lagoon',body:'#008080'});
     await click(discard);
+    await layer(null);
     await click('[data-look-back]');
     await click('[data-look="color"]');
     for (const [id,label,color] of [['hood','Hood','Midnight'],['trunk','Trunk','Pearl white'],['parts','Wing','Torch red']]) {
@@ -156,17 +190,25 @@ test('BRZ Coast body kits preview, inspect, save and restore without selecting a
     await click('[data-look-back]');
     await click('[data-look-back]');
     await click('[data-look="kits"]');
+    await layer('base');
     await base('gt86');
     assert.equal(draft().coast_kit,'v2');
+    await layer('wide');
     await kit('stock');
     assert.deepEqual(draft(),{...wide,coast_base:'gt86',coast_kit:'stock'});
-    assert.equal(get('[data-kit]'),null);
+    await layer(null);
+    assert.equal(get('[data-kit-layer=frontBumper]'),null);
+    await layer('wide');
     await click(discard);
     assert.deepEqual(draft(),wide);
+    await layer('diffuser');
     await part('diffuser','factory');
+    await layer('base');
     await base('brz');
-    assert.equal(get('[data-coast-part]'),null);
+    await layer(null);
+    assert.equal(get('[data-kit-layer=wing]'),null);
     assert.deepEqual(draft(),originalLook);
+    await layer('frontBumper');
     assert.ok(get('[data-kit="frontBumper"][data-profile="track"][aria-pressed="true"]'));
     await click(apply);
     await settle();

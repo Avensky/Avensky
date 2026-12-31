@@ -1,7 +1,9 @@
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import { bayLaneProfiles } from "../worldBuilder/roads/bayLaneProfiles.ts";
 import { groundAt, roadRows, type Layer, type Band } from "./bayGround.ts";
-import { onStrand, strandShoulder } from "./regionalPavement.ts";
+import { coastalPalmSites } from "./palmPlacements.ts";
+import { strandShoulder } from "./regionalPavement.ts";
+import { alongStrand, nearStrand, rainbowEnd, strandCrossing, strandSlope } from "./strandAlignment.ts";
 
 type P = [number, number, number];
 const mid = (b: Band) => (b.lo + b.hi) / 2;
@@ -9,6 +11,7 @@ const width = (b: Band) => b.hi - b.lo;
 
 function batches() {
   const faces = new Map<number, number[]>();
+  const palms = coastalPalmSites();
   function quad(color: number, a: P, b: P, c: P, d: P) {
     let list = faces.get(color);
     if (!list) faces.set(color, list = []);
@@ -38,23 +41,16 @@ function batches() {
     box(21,x+dx*1.9,t-.16,z+dz*1.9,.36,.07,.36);
   }
   function palm(x: number, y: number, z: number, seed: number) {
-    const h = 6.5 + (Math.abs(seed)%7)*.45, t = y+h;
-    box(13,x,y-.32,z,.33,h+.32,.33);
-    for (let j=0; j<10; j++) {
-      const angle = j*2.4 + seed;
-      const u=Math.sin(angle), v=Math.cos(angle), k=j%2;
-      const point = (r:number, dy:number, w=0):P => [x+u*r-v*w, t+dy, z+v*r+u*w];
-      quad(k ? 12 : 19, point(0,-.1), point(.9,.38+k*.48,.38), point(2.35-k*.5,-.8+k*1.27), point(.9,.38+k*.48,-.38));
-    }
+    palms.plant(x,y,z,6.5+(Math.abs(seed)%7)*.45+.86,2.35);
   }
   function finish() {
-    return [...faces].map(([layer, vertices]) => {
+    return palms.bind([...faces].map(([layer, vertices]) => {
       const geometry = new BufferGeometry();
       geometry.setAttribute("position", new Float32BufferAttribute(vertices,3));
       geometry.computeVertexNormals();
       geometry.computeBoundingSphere();
       return { layer, geometry };
-    });
+    }));
   }
   return { quad, box, lamp, palm, finish };
 }
@@ -64,7 +60,8 @@ function batches() {
 // A gap or a bridge must not become land just because scenery is requested.
 export function bayStreetFurniture(x:number, z:number, sectors:readonly Layer[][], distant:boolean): Layer[] {
   if (x < -2400 || x > 8090 || z < 800 || z > 16000) return [];
-  const earth = sectors.flat().filter(l=>l.layer===1).map(l=>l.geometry);
+  const layers = sectors.flat();
+  const earth = layers.filter(l=>l.layer===1).map(l=>l.geometry);
   if (!earth.length) return [];
   const north = roadRows(sectors,false);
   if (!north.size) return [];
@@ -77,31 +74,37 @@ export function bayStreetFurniture(x:number, z:number, sectors:readonly Layer[][
       if (north.get(i)?.some(b=>b.hi>=u-w && b.lo<=u+w)) return false;
     return true;
   }
-  type Path = { row:number; x:number; heights:number[]; scale:number };
+  const branch=layers.find(l=>l.layer===2 && rainbowEnd.has(l.geometry));
+  const landing=branch && rainbowEnd.get(branch.geometry);
+  const endZ=landing ? (landing[0][2]+landing[1][2])/2 : Infinity;
+  const offsets=[-1.5,-1.4,-.06,.06,1.4,1.5];
+  type Path = { row:number; east:boolean; cz:number; points:P[] };
+  const trail:Path[]=[];
   function cycle(a:Path,b:Path) {
-    if (a.row+1!==b.row || Math.abs(a.x-b.x)>1.3 || a.heights.some((h,i)=>Math.abs(h-b.heights[i])>.24)) return;
-    function edge(site:Path, i:number, lift:number):P {
-      const offset = [-1.5,-1.4,-.06,.06,1.4,1.5][i];
-      return [site.x + offset*site.scale,site.heights[i]+lift,site.row];
-    }
+    if ((a.east===b.east && a.row+1!==b.row) || a.points.some(([u,h,v],i)=>
+      Math.abs(h-b.points[i][1])>.24 || Math.abs(u-b.points[i][0])>1.3 || Math.abs(v-b.points[i][2])>1.3)) return;
     // The trail stays off the carriageway. It is not an extra traffic lane
     // or routing edge. Leave daylight at native cross streets and trail gaps.
     for (let i=0; i<5; i++) {
-      const color = i===0 || i===4 ? 17 : i===2 && a.row%6<2 ? 17 : 18;
-      brush.quad(color,edge(a,i,.035),edge(b,i,.035),edge(b,i+1,.035),edge(a,i+1,.035));
+      const color = i===0 || i===4 || (i===2 && (a.row%6+6)%6<2) ? 17 : 18;
+      brush.quad(color,a.points[i],b.points[i],b.points[i+1],a.points[i+1]);
     }
   }
 
+  // Only the Strand needs metre cuts. Other regions keep the sparse
+  // furniture pass, including the initial Palm / trolley station window.
+  const sampleTrail=nearStrand(x,z,range);
   for (const east of [false,true]) {
     const rows = east ? roadRows(sectors,true) : north;
-    let trail:Path|undefined;
     const start = Math.floor((east ? x : z)-range), end=start+range*2;
     for (let row=start;row<=end;row++) {
       const bands = rows.get(row);
-      if (!bands || ((east || row<4700 || row>14500) && row%8!==0)) continue;
+      if (!bands || (!sampleTrail && row%8!==0)) continue;
       for (const a of bands) {
         const u=mid(a), cx=east?row:u, cz=east?u:row;
         if (a.overlap || !visible(cx,cz) || width(a)<5.4 || width(a)>43) continue;
+        const reference=sampleTrail ? strandSlope(cx,cz) : null;
+        if ((reference===null && row%8!==0) || strandCrossing(cx,cz)) continue;
         // The hand-placed signal masts, palms and cycle crossings account
         // for all new turn pockets here. Keep procedural lamps out of lanes.
         if (cx >= 6480 && cx <= 7238 && cz > 14630 && cz < 14699 &&
@@ -111,9 +114,12 @@ export function bayStreetFurniture(x:number, z:number, sectors:readonly Layer[][
         const prev=match(-4), next=match(4);
         if (!prev || !next) continue;
         const slope=(mid(next)-mid(prev))/8;
-        if (Math.abs(slope)>(east ? .99 : 1) || Math.abs(mid(prev)+mid(next)-2*u)>.65) continue;
+        // Same tie break as pavement paint. The 45° cut belongs to Z.
+        if ((east ? Math.abs(slope)>=1 : Math.abs(slope)>1) || Math.abs(mid(prev)+mid(next)-2*u)>.65) continue;
         const scale=Math.hypot(1,slope), w=width(a)/scale;
-        const strand=!east && onStrand(cx,cz);
+        const shoulder=reference!==null && alongStrand(reference,east,slope) ? strandShoulder(w) : null;
+        const strand=shoulder!==null;
+        const baySide=east?-1:1;
         const palm=east && cx>2600 && cx<7500 && Math.abs(cz-14680)<425;
         const village=cx<1800 && cz>1750 && cz<4900;
         const freeway=!east && cx>2450 && cz>1800 && cz<15150 && w>10;
@@ -121,25 +127,40 @@ export function bayStreetFurniture(x:number, z:number, sectors:readonly Layer[][
         if (!(strand || palm || freeway || city)) continue;
         // The continuous parallel two-way Strand path needs an unambiguous
         // main deck, clear dry ground and no other native trail beside it.
-        const shoulder = strand ? strandShoulder(w) : null;
-        if (shoulder !== null) {
-          // Reuse strandPathLayout at 9559a36d. The 3 m path begins 1.6 m
-          // beyond the shoulder, on a perpendicular to the local tangent.
-          // Keep the same centreline offset on the narrower installed deck.
-          const tx=a.hi+(3.1+bayLaneProfiles.strand.shoulder-shoulder)*scale;
-          if (clear(tx,row,1.65*scale,1) && !bands.some(b=>b!==a && b.lo>a.hi && b.lo-a.hi<18)) {
-            const heights=[-1.5,-1.4,-.06,.06,1.4,1.5].map(t=>ground(tx+t*scale,row));
-            if (heights.every(h=>h>.15 && Math.abs(h-a.right)<1.5 && Math.abs(h-heights[2])<.55)) {
-              const site={row,x:tx,heights,scale};
-              if (trail) cycle(trail,site);
-              trail=site;
+        if (shoulder !== null && cz<=endZ &&
+            !bands.some(b=>b!==a && (east ? b.hi<a.lo && a.lo-b.hi<18 : b.lo>a.hi && b.lo-a.hi<18))) {
+          // Offset perpendicular to the measured tangent, so switching
+          // axes at a bend cannot shift a whole path width along the road.
+          const distance=w/2+3.1+bayLaneProfiles.strand.shoulder-shoulder;
+          let dx=(east?slope:1)/scale, dz=-(east?1:slope)/scale;
+          let tx=cx+dx*distance, tz=cz+dz*distance;
+          // Ease onto the final four-metre section of the resident bike
+          // branch only where dry ground follows the whole transition.
+          if (landing && !east && row>endZ-72) {
+            const [left,right]=landing, f=1-(endZ-row)/72, t=f*f*(3-2*f);
+            const ex=(right[0]-left[0])/3, ez=(right[2]-left[2])/3;
+            tx+=t*((left[0]+right[0])/2-(row-endZ)*ez/ex-tx);
+            tz+=t*(row-tz);
+            dx+=t*(ex-dx);
+            dz+=t*(ez-dz);
+          }
+          if (clear(tx,tz,1.5*Math.abs(dx)+.18,1.5*Math.abs(dz)+.18)) {
+            const points=offsets.map((d):P=>{
+              const sx=tx+d*dx, sz=tz+d*dz;
+              return [sx,ground(sx,sz),sz];
+            });
+            const level=east?a.left:a.right;
+            if (points.every(([,h])=>h>.15 && Math.abs(h-level)<1.5 && Math.abs(h-points[2][1])<.55 &&
+              (!landing || row!==endZ || Math.abs(h-landing[0][1])<.2))) {
+              for (const p of points) p[1]+=.035;
+              trail.push({row,east,cz,points});
             }
           }
         }
         if (row%8!==0) continue;
         // Plant only physical median gaps on nearly parallel carriageways.
         // No trees on a painted divider, bridge, intersection or split.
-        if ((freeway || palm) && row%16===0) {
+        if (!strand && (freeway || palm) && row%16===0) {
           const b=bands.find(b=>!b.overlap && b.lo-a.hi>5.6*scale && b.lo-a.hi<13*scale &&
             Math.abs(b.left-a.right)<(freeway ? 1.35 : .5) && Math.abs(width(b)-width(a))<2);
           if (b && [-4,4].every(k=>rows.get(row+k)?.some(c=>Math.abs(c.lo-b.lo-k*slope)<.45 &&
@@ -156,7 +177,8 @@ export function bayStreetFurniture(x:number, z:number, sectors:readonly Layer[][
           const isLamp=phase%(freeway || strand ? 64 : 32)===0;
           if (!isLamp && (phase%24 || (freeway && !palm && !city))) continue;
           // Keep the bay-side bike corridor free of trunks and lamp posts.
-          const offset=strand && side>0 ? 12 : isLamp ? 2.1 : 4.1;
+          if (strand && side===baySide && cz>=endZ-80) continue;
+          const offset=strand && side===baySide ? 12 : isLamp ? 2.1 : 4.1;
           const anchor=edge+side*offset*scale, sx=east?row:anchor, sz=east?anchor:row;
           if (!clear(sx,sz,isLamp ? 1.1 : 2.55) || !visible(sx,sz)) continue;
           const h=ground(sx,sz);
@@ -167,6 +189,10 @@ export function bayStreetFurniture(x:number, z:number, sectors:readonly Layer[][
       }
     }
   }
+  // The registered line is monotone in Z even where X cuts are more
+  // stable. Combine their sections once, leaving unsupported spans open.
+  trail.sort((a,b)=>a.cz-b.cz);
+  for(let i=1;i<trail.length;i++) cycle(trail[i-1],trail[i]);
   // Beach plaza near the Seacoast / Evergreen district pin. Stylized
   // coloured tubes are grounded separately and keep the frontage open.
   if (visible(2928,15070)) {

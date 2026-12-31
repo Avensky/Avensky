@@ -8,9 +8,6 @@ import outlets from './exhaustOutlets.json';
 import { starterDriverModel } from '../../utils/starterDriverCamera';
 
 export const exhaustOutlets:Record<string,number[][]> = outlets;
-export function popupAngle(angle:number, on:boolean, high:boolean, dt:number) {
-  return angle+((on ? -Math.PI/3 : 0)-angle)*(1-Math.exp(-(high ? 22 : 5)*Math.max(0,dt)));
-}
 type Tone='head'|'tail'|'stop'|'plate'|'fog'|'amber';
 export function lampSignal(kind: Tone|'left'|'right', night:boolean, brake:boolean, mask=0, blink=false, high=false): Tone|null {
   if (kind==='left'||kind==='right') {

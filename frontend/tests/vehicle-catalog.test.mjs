@@ -31,7 +31,7 @@ test("model names, legacy names, vehicle types and access are independent filter
   assert.deepEqual(matching("trucks", "Bus & van", "trial"), ["stage-city-bus"]);
   assert.deepEqual(matching("all", "", "preview", "fleet trial"), []);
   assert.equal(matching("all", "", "trial").length, installed.size);
-  assert.equal(matching("all", "", "preview").length, stagingTestVehicles.length - installed.size);
+  assert.equal(matching("all", "", "preview").length, stagingTestVehicles.length - installed.size - 1);
   assert.equal(matching("all", "", "", "quadcopter").length, 3);
 });
 
@@ -77,6 +77,8 @@ test("fleet portraits decode independently with unique artwork and transparent m
   const hashes = new Set();
   let bytes = 0;
   for (const {id} of stagingTestVehicles) {
+    // The licensed release model remains private; the card uses a neutral profile.
+    if (id === "stage-silverado-ambulance") continue;
     const file = new URL("../public/images/fleet/" + id + ".webp", import.meta.url);
     bytes += statSync(file).size;
     const {data, info} = await sharp(fileURLToPath(file)).ensureAlpha().raw().toBuffer({resolveWithObject: true});

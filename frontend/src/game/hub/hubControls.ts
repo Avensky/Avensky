@@ -5,6 +5,8 @@ import { socket } from "../../net/rustSocket";
 import { requestSocial } from "../../net/socialClient";
 import { useInputStore } from "../../store/input/inputStore";
 import { useNetworkStore } from "../../store/session/networkStore";
+import { useWorldStore } from "../../store/world/worldStore";
+import { benchAction } from "./hubBenches";
 import { hubEnabled, supportsHubWalking, useHubStore, type HubActor } from "./hubStore";
 import { canServiceHood, type HoodAction } from "./hoodService";
 import { interactWithQuest } from "./hubQuestClient";
@@ -41,13 +43,14 @@ export function hubMode(): "foot" | "vehicle" | null {
   return supportsHubWalking(connection.getMe()?.vehicle_id) ? "vehicle" : null;
 }
 
-function ridingTaxi() {
+function seated() {
   const { playerId } = useNetworkStore.getState();
-  return useHubStore.getState().actors[playerId]?.taxi?.stage === "riding";
+  const actor = useHubStore.getState().actors[playerId];
+  return !!actor?.bench || actor?.taxi?.stage === "riding";
 }
 
 export function setHubMove(device: Device, x: number, z: number, run = false) {
-  if (hubMode() !== "foot" || !canDrive() || hubTransitionLocked() || ridingTaxi()) { releaseHubMove(device); return; }
+  if (hubMode() !== "foot" || !canDrive() || hubTransitionLocked() || seated()) { releaseHubMove(device); return; }
   if (device === "keyboard" && run && !heldRun.has(device) && !x && !z) cycleGreeting();
   if (run) heldRun.add(device); else heldRun.delete(device);
   updateHeldRun();
@@ -55,7 +58,7 @@ export function setHubMove(device: Device, x: number, z: number, run = false) {
   else intent.delete(device);
 }
 export function setHubClimb(device:Device,held:boolean) {
-  if(held && hubMode()==="foot" && canDrive() && !hubTransitionLocked() && !ridingTaxi())
+  if(held && hubMode()==="foot" && canDrive() && !hubTransitionLocked() && !seated())
     heldClimb.add(device);
   else heldClimb.delete(device);
 }
@@ -78,7 +81,7 @@ export function resetHubControls() {
 export function jumpInHub() {
   const player=useNetworkStore.getState().playerId;
   if (hubMode()==="foot" && canDrive() && !hubTransitionLocked() &&
-      !ridingTaxi() && !useHubStore.getState().actors[player]?.vaulting)
+      !seated() && !useHubStore.getState().actors[player]?.vaulting)
     jump=(jump+1)>>>0;
 }
 // While facing an available player, reuse the pace control without changing
@@ -91,7 +94,7 @@ function cycleGreeting() {
   return true;
 }
 export function toggleHubRun() {
-  if (hubMode() === "foot" && canDrive() && !hubTransitionLocked() && !ridingTaxi() && !cycleGreeting()) useHubPaceStore.setState(state => ({ runMode: !state.runMode }));
+  if (hubMode() === "foot" && canDrive() && !hubTransitionLocked() && !seated() && !cycleGreeting()) useHubPaceStore.setState(state => ({ runMode: !state.runMode }));
 }
 export function setHubCameraYaw(yaw: number) { cameraYaw = wrapHubYaw(yaw); cameraOrbit = 0; }
 export function setHubCameraLooking(value: boolean) { cameraLooking = value; }
@@ -104,7 +107,7 @@ function walkingHeading(player: string, world: number, actor: HubActor, reset = 
 }
 
 function canTurn(actor: HubActor) {
-  return !actor.dead && !actor.transition && !actor.climbing && !actor.vaulting &&
+  return !actor.dead && !actor.bench && !actor.transition && !actor.climbing && !actor.vaulting &&
     !actor.parkour && !actor.greeting && !actor.partner && actor.taxi?.stage !== "riding";
 }
 
@@ -164,7 +167,7 @@ export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: 
     }
     return false;
   }
-  if (ridingTaxi()) {
+  if (seated()) {
     releaseHubMove();
     jump = 0;
     heading = undefined;
@@ -215,7 +218,7 @@ async function helpFlipCar(world: number, target: string) {
     const current = useHubStore.getState();
     const focus = current.selected ?? current.nearby;
     if (current.pending !== id || current.world !== world || hubMode() !== "foot" || !canDrive()
-        || ridingTaxi() || hubTransitionLocked() || focus?.id !== target || !focus.rollover) return;
+        || seated() || hubTransitionLocked() || focus?.id !== target || !focus.rollover) return;
     if (!righting || typeof righting !== "object" || !("ticket" in righting)
         || typeof righting.ticket !== "string" || !righting.ticket.trim()) {
       notice = "Stand still beside the car. The driver needs an open tow call.";
@@ -239,10 +242,10 @@ export function serviceHood(action: HoodAction) { performInteraction(action); }
 function performInteraction(hood?: HoodAction) {
   const mode = hubMode();
   const hub = useHubStore.getState();
-  if (!mode || !canDrive() || ridingTaxi() || hub.pending !== null || hubTransitionLocked() || !socket || socket.readyState !== WebSocket.OPEN) return;
-  if (useHubStore.getState().actors[useNetworkStore.getState().playerId]?.vaulting) return;
-  const target = hub.selected ?? hub.nearby;
+  if (!mode || !canDrive() || hub.pending !== null || hubTransitionLocked() || !socket || socket.readyState !== WebSocket.OPEN) return;
   const network = useNetworkStore.getState(), player = network.playerId;
+  const actor = hub.actors[player];
+  if (actor?.vaulting || actor?.taxi?.stage === "riding" || (hood && actor?.bench)) return;
   const peer = !hood && mode === "foot" && greetingPeer(hub, player);
   if (peer) {
     const pace = useHubPaceStore.getState();
@@ -250,6 +253,8 @@ function performInteraction(hood?: HoodAction) {
     sendHubMotion(socket, performance.now(), false, { peer, kind });
     return;
   }
+  const bench = !hood && mode === "foot" ? benchAction(hub, player, useWorldStore.getState().map) : undefined;
+  const target = bench ? null : hub.selected ?? hub.nearby;
   const car = network.getMe();
   if (hood) {
     const age = performance.now() - (network.snapshot?.received_at_ms ?? -Infinity);
@@ -268,7 +273,7 @@ function performInteraction(hood?: HoodAction) {
     void helpFlipCar(hub.world, target.id);
     return;
   }
-  if (!hood && mode === "foot" && (target?.id !== player || !target.reachable)) {
+  if (!hood && !bench && mode === "foot" && (target?.id !== player || !target.reachable)) {
     useHubStore.setState(state => ({ notice: "Select your parked car and stand beside its door.", noticeRevision: state.noticeRevision + 1 }));
     return;
   }
@@ -288,7 +293,7 @@ function performInteraction(hood?: HoodAction) {
       return;
     }
     resetHubControls();
-    socket.send(JSON.stringify({ type: "hub_interact", world_id: hub.world, request: id, target: hood ?? (mode === "foot" ? target?.id : null) }));
+    socket.send(JSON.stringify({ type: "hub_interact", world_id: hub.world, request: id, target: hood ?? bench ?? (mode === "foot" ? target?.id : null) }));
     window.setTimeout(() => {
       if (request !== id) return; // A rejected attempt must never clear a later retry.
       const current = useHubStore.getState();
@@ -298,7 +303,7 @@ function performInteraction(hood?: HoodAction) {
     }, 3000);
   };
   const model = car?.vehicle_id;
-  if (!hood && supportsHubTransition(model)) {
+  if (!hood && !bench && supportsHubTransition(model)) {
     prepareHubTransition({ actorId: player, vehicle: model, kind: mode === "foot" ? "enter" : "exit" }, (ready, reason) => {
       if (ready) { send(); return; }
       resetHubControls();

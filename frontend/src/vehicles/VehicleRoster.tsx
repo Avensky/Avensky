@@ -44,6 +44,11 @@ import { assetAvailable, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import { stagingTestVehicle } from "./stagingTestVehicles";
 import { StagingTestVehicleModel } from "./StagingTestVehicleModel";
 
+function hasAe86Lighting(vehicle: RosterEntity["vehicle_id"]) {
+  const id = canonicalVehicleId(vehicle);
+  return id === "ae86" || Boolean(ae86Edition(id));
+}
+
 function VehicleFallback({
   entity,
   loading = false,
@@ -126,7 +131,7 @@ function GlbVehicle({ entity, fallbackTier }: { entity: RosterEntity; fallbackTi
       model = <Cx30 entityId={entity.id} />;
       break;
     case "ae86":
-      model = <Ae86 entityId={entity.id} />;
+      model = <Ae86 entityId={entity.id} ae86Lights={entity.ae86Lights} />;
       break;
 
     case "brz":
@@ -178,7 +183,7 @@ export const VehicleRoster = memo(function VehicleRoster() {
   const previewHero=useAlphaStore(s=>s.previewHero);
   const previewVehicle=previewHero==='hawaii-rescue'||previewHero==='louisiana'?previewHero:preview;
   const overrides = useRenderSettingsStore((s) => s.vehicleOverrides);
-  const selectRoster = useMemo(() => createRosterSelector(), []);
+  const selectRoster = useMemo(() => createRosterSelector(hasAe86Lighting), []);
   const entities = useMotionView(selectRoster);
   const lampsEnabled=useRenderSettingsStore(s=>s.vehicleLights);
   // Use the same asset as GlbVehicle even when the snapshot says Scion FR-S.
