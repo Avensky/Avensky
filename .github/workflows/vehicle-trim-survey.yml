@@ -1,12 +1,19 @@
 name: Vehicle trim survey
 on:
   workflow_dispatch:
+    inputs:
+      survey:
+        type: choice
+        options: [mirrors, trim]
+        description: Check all installed mirror pairs or measure the original trim selection
+        default: mirrors
   push:
     branches: [main]
     paths:
       - '.github/workflows/vehicle-trim-survey.yml'
-      - 'frontend/scripts/vehicle-trim-survey.mjs'
-      - 'frontend/scripts/mirror-audit.mjs'
+      - 'frontend/scripts/audit-fleet-mirrors.mjs'
+      - 'frontend/scripts/installed-mirrors.mjs'
+      - 'frontend/scripts/camry-fit.mjs'
 permissions: {}
 jobs:
   staging-role:
@@ -32,6 +39,12 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: ${{ fromJSON(inputs.survey == 'trim' && '["trim"]' || '["0","1","2","3","4","5","6"]') }}
+    env:
+      BATCH: ${{ matrix.batch }}
     # No environment here: retain the existing main-branch OIDC subject.
     permissions:
       contents: read
@@ -44,6 +57,8 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             frontend/scripts
+            frontend/src
+            avenlab-server/src/assets
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -53,7 +68,12 @@ jobs:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - id: mirrors
+        if: matrix.batch != 'trim'
+        env: *isolated
+        run: node frontend/scripts/installed-mirrors.mjs scope
       - id: scope
+        if: matrix.batch == 'trim'
         env: *isolated
         run: |
           python3 - <<'PY'
@@ -81,6 +101,12 @@ jobs:
           print('policy='+json.dumps(policy,separators=(',',':')),file=open(os.environ['GITHUB_OUTPUT'],'a'))
           print(*ids,sep='\n',file=open(os.environ['RUNNER_TEMP']+'/survey-ids','w'))
           PY
+      - name: Confirm a restricted read policy before requesting credentials
+        env:
+          POLICY: ${{ steps.mirrors.outputs.policy || steps.scope.outputs.policy }}
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: test -n "$POLICY" && test -s "$RUNNER_TEMP/survey-ids"
       - id: reader
         uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
         with:
@@ -88,7 +114,7 @@ jobs:
           role-to-assume: ${{ needs.staging-role.outputs.arn }}
           role-duration-seconds: 900
           role-session-name: fleet-survey-${{ github.run_id }}
-          inline-session-policy: ${{ steps.scope.outputs.policy }}
+          inline-session-policy: ${{ steps.mirrors.outputs.policy || steps.scope.outputs.policy }}
           output-env-credentials: false
           output-credentials: true
           mask-aws-account-id: true
@@ -103,9 +129,16 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/survey"
           while read -r digest; do
-            aws s3api get-object --region us-west-2 --bucket caring-vegan --key "staging/objects/$digest" "$RUNNER_TEMP/survey/$digest" >/dev/null
+            if ! aws s3api get-object --region us-west-2 --bucket caring-vegan --key "staging/objects/$digest" "$RUNNER_TEMP/survey/$digest" >/dev/null 2>&1; then
+              echo '::warning::A registered model was unavailable. The verification step will identify the missing model.'
+            fi
           done < "$RUNNER_TEMP/survey-ids"
+      - name: Check both mirror sides on the installed fleet
+        if: matrix.batch != 'trim'
+        env: *isolated
+        run: node frontend/scripts/installed-mirrors.mjs verify
       - name: Verify model bytes and measure trim, lamp and mirror geometry
+        if: matrix.batch == 'trim'
         env: *isolated
         run: node frontend/scripts/vehicle-trim-survey.mjs "$RUNNER_TEMP/survey"
       - if: always()
