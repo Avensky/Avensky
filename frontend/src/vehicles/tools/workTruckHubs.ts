@@ -33,9 +33,11 @@ export function workHubHeight(parked: number, localY: number, originY: number, r
   if (!Number.isFinite(travel)) return parked;
   // Match the F-450 and crew Raptor's longer measured bump travel on the server.
   if (id === platinumId || id === raptorCrewId) return parked + Math.max(-.125, Math.min(.155, travel));
-  // The workshop pickups have 125 mm of droop. Stop short of the inner
-  // front arch, measured 129 mm above the parked tread.
-  if (workshopMetadata.has(id)) return parked + Math.max(-.125, Math.min(.125, travel));
+  // The Lightbody has its own compression stop and a 125 mm droop strap.
+  if (workshopMetadata.has(id)) {
+    const bump = Object.hasOwn(workProfiles, id) ? workProfiles[id as keyof typeof workProfiles].bumpMm / 1000 : .125;
+    return parked + Math.max(-.125, Math.min(bump, travel));
+  }
   if (Object.hasOwn(workProfiles, id)) {
     const { sagMm, bumpMm } = workProfiles[id as keyof typeof workProfiles];
     // At the softest setting the spring uses 1/0.8 of curb sag. A raised
