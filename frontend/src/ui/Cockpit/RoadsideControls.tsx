@@ -13,7 +13,19 @@ import { requestSocial } from "../../net/socialClient";
 import { useNetworkStore } from "../../store/session/networkStore";
 
 const phases = ["idle", "waiting", "attaching", "pulling", "helping"] as const;
+const tread = { road:"Road", rain:"Rain", track:"Track", "all-terrain":"All-terrain", mud:"Mud" };
+type Fit = { compound: keyof typeof tread; cold_percent: number; bump_mm: number };
+
+function validFit(value: unknown): value is Fit {
+  if (!value || typeof value !== "object") return false;
+  const fit = value as Fit;
+  return typeof fit.compound === "string" && Object.hasOwn(tread, fit.compound) &&
+    Number.isInteger(fit.cold_percent) && fit.cold_percent >= 80 && fit.cold_percent <= 120 &&
+    Number.isSafeInteger(fit.bump_mm) && fit.bump_mm >= 0;
+}
+
 type Status = {
+  fitted?: Fit;
   psi: number;
   depth: number;
   near: boolean;
@@ -30,6 +42,7 @@ type Status = {
 type Command = "status" | "road" | "air_down" | "call" | "hail" | "assist" | "cancel" | "right";
 
 function confirmed(value: Record<string, unknown>): value is Status {
+  if (value.fitted !== undefined && !validFit(value.fitted)) return false;
   const offer = value.righting;
   if (value.overturned !== undefined && typeof value.overturned !== "boolean") return false;
   if (offer != null && (typeof offer !== "object" || !("ticket" in offer) ||
@@ -170,9 +183,14 @@ function Roadside({ world, trail }: { world: number; trail: boolean }) {
     {opened && <>
       {!state && !error && <small role="status">Checking dispatch…</small>}
       {state && <>
+        {state.fitted && <small>
+          {tread[state.fitted.compound]} · {state.fitted.cold_percent}% cold · {state.fitted.bump_mm} mm bump travel
+        </small>}
         <small>Rut depth · {Math.round(state.depth*100)}% {state.near && " · Patrol nearby"}</small>
         {idle && <div className="cockpit-segments">
-          <button type="button" aria-pressed={state.psi === 35} onClick={() => send("road")}>35 PSI · Road</button>
+          <button type="button" aria-pressed={state.psi === 35} onClick={() => send("road")}>
+            {state.fitted ? `${35 * state.fitted.cold_percent / 100} PSI · Fitted` : "35 PSI · Road"}
+          </button>
           <button type="button" aria-pressed={state.psi === 20} onClick={() => send("air_down")}>20 PSI · Trail</button>
         </div>}
         <small role="status">{guidance(state)}</small>

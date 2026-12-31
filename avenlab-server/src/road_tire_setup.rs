@@ -39,6 +39,23 @@ impl TireSetup {
         }
     }
 
+    // The roadside air-down override is temporary. Report the tire fitted
+    // to this body even while the driver has the recovery preset engaged.
+    pub(crate) fn fitted_compound(self, factory_at: bool) -> &'static str {
+        match self.compound {
+            Compound::Road if factory_at => "all-terrain",
+            Compound::Road => "road",
+            Compound::AllTerrain => "all-terrain",
+            Compound::Mud => "mud",
+            Compound::Rain => "rain",
+            Compound::Track => "track",
+        }
+    }
+
+    pub(crate) fn cold_pressure_percent(self) -> i32 {
+        100 + 10 * i32::from(self.pressure)
+    }
+
     pub(crate) fn valid(self) -> bool {
         (-2..=0).contains(&self.front) && (-2..=0).contains(&self.rear)
             && [self.width, self.sidewall, self.pressure].iter().all(|v| (-2..=2).contains(v))
