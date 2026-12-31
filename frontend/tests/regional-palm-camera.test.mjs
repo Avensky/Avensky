@@ -4,6 +4,7 @@ import { stripTypeScriptTypes } from "node:module";
 import test from "node:test";
 import { compileFunction } from "node:vm";
 import { PerspectiveCamera, Vector3 } from "three";
+import exit4 from "../../avenlab-server/src/world/palmExit4.json" with {type:"json"};
 import crossing from "../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
 import cycle from "../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
 import north from "../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
@@ -16,13 +17,14 @@ import { onPalmRainbow } from "../src/world/palmRainbow.ts";
 import { onPalmMain } from "../src/world/palmMainSurface.ts";
 import { onPalmWest } from "../src/world/palmWest.ts";
 import { onPalmStation } from "../src/world/palmStationSurface.ts";
+import { exit4KeyAt } from "../src/world/palmExit4Surface.ts";
 import { onPalmStreet, palmStreetKeyAt } from "../src/world/palmWestSurface.ts";
 
 // Run the camera's pure readiness check with the real road tests. The
 // remaining TSX module requires React, WebGL and the private asset client.
 const source = readFileSync(new URL("../src/game/qa/PalmDriveView.tsx", import.meta.url), "utf8");
 const check = source.match(/^function staticView\([\s\S]*?^}/m)[0];
-const deps = { palmVistas, sectorsNear, onPalmDeck, onPalmMain, onPalmWest, palmStreetKeyAt };
+const deps = { palmVistas, sectorsNear, onPalmDeck, onPalmMain, onPalmWest, palmStreetKeyAt, exit4KeyAt };
 const staticView = compileFunction(stripTypeScriptTypes(check) + "\nreturn staticView;", Object.keys(deps))(...Object.values(deps));
 
 test("A parked BRZ repaints at low cost and immediately on tab restore or scrub", () => {
@@ -46,7 +48,7 @@ const near = "a".repeat(64), far = "b".repeat(64);
 const roads = new Map([
   ["palm-station", onPalmStation], ["palm-crossing", onPalmDeck], ["palm-main", onPalmMain],
   ["palm-rainbow", onPalmRainbow], ["palm-medians", onPalmWest], ["palm-walks", onPalmWest],
-  ["palm-streets", onPalmStreet], ["palm-west", onPalmWest],
+  ["palm-exit4", exit4KeyAt], ["palm-streets", onPalmStreet], ["palm-west", onPalmWest],
 ]);
 
 // Match the staging canvas. A view can have the right sector loaded and
@@ -174,7 +176,7 @@ test("Every fixed Palm camera waits for its own road and signed sector, includin
     assert.equal(ready(),false,`${mode} needs the actual authored pavement`);
     for (const key of roads.keys()) loaded.add(key);
     for(const [u,v] of [[x,z],[palmVistas[mode].eye[0],palmVistas[mode].eye[2]]]) {
-      const owner=palmStreetKeyAt(u,v);
+      const owner=palmStreetKeyAt(u,v) ?? exit4KeyAt(u,v);
       if(owner) loaded.add(owner);
     }
     view.ready = (u,v) => [...roads.values()].some(onRoad => onRoad(u,v));
@@ -210,4 +212,15 @@ test("Switching from the crossing to Main and Saturn cannot reuse the previous t
   assert.equal(saturn(),false,"a different street block cannot satisfy the view");
   loaded.add(palmStreetKeyAt(...palmVistas.donax.focus));
   assert.equal(saturn(),true);
+});
+
+
+test("The Exit 4 cameras frame the full west-facing ramp, overhead sign and three stop-line lanes",()=>{
+  const overview=frame("exit4west"),sign=frame("exit4sign"),turn=frame("exit4");
+  for(const face of exit4.road)for(const point of face)overview(...point);
+  for(const x of [7170.8,7178])for(const h of [9.8,13.06])sign(x,h,15094.85);
+  for(const x of [7376.37,7379.97,7383.57]) {
+    turn(x,11.64,15453.5);
+    turn(x,17.1,15486.75);
+  }
 });

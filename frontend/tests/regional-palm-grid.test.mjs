@@ -70,19 +70,25 @@ test("Six additional links cross Donax on level corners. Partial streets end wit
   }
 });
 
-test("Coronado reaches the west approach only. All four exit traces retain their own ramp terminals",()=>{
+test("Exit 4 retains independent highway and ramp counts with only the westbound movement fitted",()=>{
   const g=grid(),road=plan.links.find(s=>s.name==="Imperial Beach / Coronado");
   for(const r of ["Palm","Coronado"])for(const d of ["NB","SB"]) {
     const id="exit"+r+d;
     assert.deepEqual(g[id].points,trace[id]);
-    assert.equal(g[id].installed,r==="Palm");
-    assert.equal(g[id].lanes,null);
+    assert.equal(g[id].installed,r==="Palm" || d==="SB");
+    if(id!=="exitCoronadoSB")assert.equal(g[id].lanes,null);
   }
   const [x,z]=road.rows.at(-1);
   assert.equal(x,trace.exitCoronadoSB.at(-1)[0]-10);
   assert.ok(onPalmStreet(x-2,z));
   assert.ok(!onPalmStreet(x+5,z) && !onPalmStreet(7545,z));
-  assert.equal(g.terminal.installed,false);
+  assert.equal(g.terminal.installed,true);
+  assert.equal(g.i5SB.lanes.forward,4);
+  assert.equal(g.i5NB.installed,false);
+  assert.equal(g.exitCoronadoSB.lanes.forward,1);
+  assert.equal(g.exitCoronadoSB.source,"photo");
+  assert.deepEqual(g.exitCoronadoSB.approach.turns,["left","through","right"]);
+  assert.equal(g.outer.installed,false);
   assert.equal(g["south-outer-rd"].installed,false);
   assert.equal(g["south-i-5-south"].points[0][0],x);
   assert.ok(plan.routes.coronadoApproach[0][0]>7350);

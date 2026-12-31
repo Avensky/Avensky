@@ -1,7 +1,7 @@
 import type { BufferGeometry } from "three";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import {
-  palmStationInstallations, palmRainbowInstallations, bajaTrailInstallations, bindPalmInstallation, palmWestInstallations, palmCrossings, palmInstallations, checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
+  palmExit4Installations, palmStationInstallations, palmRainbowInstallations, bajaTrailInstallations, bindPalmInstallation, palmWestInstallations, palmCrossings, palmInstallations, checkedBytes, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, usesCoastalFrame, validManifest, type SurfaceManifest,
 } from "./regionalSurface";
 import { coastalScene } from "./coastalScene.ts";
 import { palmStation } from "./palmStation.ts";
@@ -10,7 +10,9 @@ import { onPalmDeck, palmCrossing } from "./palmCrossing.ts";
 import { onPalmWest, palmWest } from "./palmWest.ts";
 import { palmMain, nearPalmMain } from "./palmMain.ts";
 import { onPalmMain } from "./palmMainSurface.ts";
-import { streetBlockWindow } from "../worldBuilder/roads/streetBlockStream.ts";
+import { streetBlockWindow, streetBlockSize, streetBlockReach, type StreetBlock } from "../worldBuilder/roads/streetBlockStream.ts";
+import { exit4Blocks } from "./palmExit4.ts";
+import { exit4KeyAt, nearExit4 } from "./palmExit4Surface.ts";
 import { palmStreetBlocks } from "./palmStreets.ts";
 import { bajaTrail, onBajaTrail } from "./bajaTrail.ts";
 import { palmMedians } from "./palmMedians.ts";
@@ -61,6 +63,7 @@ export function streamRoadSectors(
   manifest: SurfaceManifest, signal: AbortSignal,
   display?: (key: string, layers: Layer[]) => void,
 ) {
+  const exit4 = palmExit4Installations.has(manifest);
   const station = palmStationInstallations.has(manifest);
   const west = palmWestInstallations.has(manifest);
   const rainbow = palmRainbowInstallations.has(manifest);
@@ -86,8 +89,7 @@ export function streamRoadSectors(
     loaded.delete(key);
     scene?.invalidate();
   };
-  function streetStream() {
-    const {blocks}=palmStreetBlocks(trail);
+  function streetStream(blocks:ReadonlyMap<string,StreetBlock<Layer[]>>) {
     return streetBlockWindow(blocks,!!display,(key,layers)=>{
       const old=loaded.get(key);
       loaded.set(key,layers);
@@ -96,14 +98,15 @@ export function streamRoadSectors(
       if(old)dispose(old);
     },clear);
   }
-  let streets:ReturnType<typeof streetStream>|undefined;
+  type Window=ReturnType<typeof streetStream>|undefined;
+  let streets:Window,ramp:Window;
   let wanted = new Set<string>();
   async function compose(key: string) {
     const base = raw.get(key);
     if (!base) return;
     const paintKey = paintBySector.get(key);
     const paint = paintKey ? raw.get(paintKey) : undefined;
-    const layers = await prepare(base, paint, usesCoastalFrame(manifest), palmInstallations.has(manifest), crossing, west, rainbow, station);
+    const layers = await prepare(base, paint, usesCoastalFrame(manifest), palmInstallations.has(manifest), crossing, west, rainbow, station, exit4);
     // A later, complete overlay can win the race against the base. An evicted
     // sector can also be requested again with a fresh copy of its base bytes.
     if (signal.aborted || !wanted.has(key) || raw.get(key) !== base
@@ -121,7 +124,7 @@ export function streamRoadSectors(
   signal.addEventListener("abort", () => {
     for (const request of pending.values()) request.abort();
     for (const key of loaded.keys()) clear(key);
-    streets=undefined;
+    streets=ramp=undefined;
     raw.clear();
     pending.clear();
     retryAt.clear();
@@ -172,9 +175,15 @@ export function streamRoadSectors(
         // Create recipes only on approach. The window evicts all visual
         // resources on departure, including a teleport to another city.
         const near=nearPalmStreetBlocks(x,z);
-        if(!streets && near)streets=streetStream();
+        if(!streets && near)streets=streetStream(palmStreetBlocks(trail).blocks);
         streets?.update(x,z);
         if(!near && streets && !streets.active.size)streets=undefined;
+        if(exit4) {
+          const close=nearExit4(x,z,streetBlockSize+streetBlockReach+32);
+          if(!ramp && close)ramp=streetStream(exit4Blocks());
+          ramp?.update(x,z);
+          if(!close && ramp && !ramp.active.size)ramp=undefined;
+        }
         if (trail) stream("baja-trail",x>=5440 && x<=6560 && z>=14200 && z<=15800,bajaTrail);
       }
       wanted = new Set<string>();
@@ -211,7 +220,7 @@ export function streamRoadSectors(
       if (station && loaded.has("palm-station") && onPalmStation(x,z)) return true;
       if (west && loaded.has("palm-west") && onPalmWest(x,z)) return true;
       if (west) {
-        const owner=palmStreetKeyAt(x,z);
+        const owner=palmStreetKeyAt(x,z) ?? (exit4 ? exit4KeyAt(x,z) : null);
         if(owner)return !!loaded.get(owner)?.length;
       }
       if (rainbow && loaded.has("palm-rainbow") && onPalmRainbow(x,z)) return true;

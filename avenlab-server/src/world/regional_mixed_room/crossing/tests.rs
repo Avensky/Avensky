@@ -10,14 +10,15 @@ fn regional_coronado_avenue_cuts_high_ground_only_under_the_approach() {
     use sha2::{Digest, Sha256};
 
     // A raised survey cell beneath the final flat approach and another
-    // beyond its endpoint. Both are inside the grading search margin.
+    // 30 m to the south, clear of the new Exit 4 terminal. Both remain
+    // inside the grading search margin.
     let mut bytes = b"AVMIX001".to_vec();
     for value in FRAME { bytes.extend(value.to_le_bytes()); }
     for n in [2u32, 0] { bytes.extend(n.to_le_bytes()); }
-    for dx in [0u32, 20] {
-        for word in [492080 + dx, 3604350, 1, 3, 1] { bytes.extend(word.to_le_bytes()); }
+    for dz in [0u32, 30] {
+        for word in [492080, 3604350 - dz, 1, 3, 1] { bytes.extend(word.to_le_bytes()); }
         for [x, z] in [[7356f32, 15466.], [7356., 15475.], [7365., 15475.]] {
-            for value in [x + dx as f32, 18., z] { bytes.extend(value.to_le_bytes()); }
+            for value in [x, 18., z + dz as f32] { bytes.extend(value.to_le_bytes()); }
         }
         for i in 0..3u32 { bytes.extend(i.to_le_bytes()); }
     }
@@ -33,9 +34,9 @@ fn regional_coronado_avenue_cuts_high_ground_only_under_the_approach() {
         islands: &mut IslandManager::new(), query: &mut QueryPipeline::new(),
     };
     let [x, y, z] = streets::plan().routes["coronadoApproach"][0];
-    for (dx, height, tag) in [(0, y, PAVEMENT_TAG), (20, 18., dirt)] {
-        ring.sync_room(&mut scene, &[(492080 + dx, 3604350)].into(), 4).unwrap();
-        let ray = Ray::new(point![x + dx as f32, 20., z], -Vector::y());
+    for (dz, height, tag) in [(0, y, PAVEMENT_TAG), (30, 18., dirt)] {
+        ring.sync_room(&mut scene, &[(492080, 3604350 - dz)].into(), 4).unwrap();
+        let ray = Ray::new(point![x, 20., z + dz as f32], -Vector::y());
         let (handle, depth) = scene.query.cast_ray(
             scene.bodies, scene.colliders, &ray, 20., true, QueryFilter::only_fixed(),
         ).unwrap();

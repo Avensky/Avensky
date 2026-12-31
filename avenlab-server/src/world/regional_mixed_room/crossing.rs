@@ -6,6 +6,7 @@ use serde::Deserialize;
 
 mod baja;
 pub(super) use baja::{in_area as in_baja_area, supported_jump};
+mod exit4;
 mod main_street;
 mod rainbow;
 mod station;
@@ -53,6 +54,7 @@ pub(super) fn connector_guide(name: &str) -> Vec<Vertex> {
         }
         return path;
     }
+    if name == "exit4West" { return exit4::guide(); }
     if let Some(route) = streets::plan().routes.get(name) {
         return route.clone();
     }
@@ -269,24 +271,24 @@ fn bank(p: &Crossing, x: f32, mut y: f32, z: f32) -> f32 {
     y
 }
 
+// Reuse the same projected triangle test for hills and off-ramp cuts.
+fn face_height(&[a,b,c]: &[Vertex; 3], x: f32, z: f32) -> Option<f32> {
+    if x < a[0].min(b[0]).min(c[0])-0.001 || x > a[0].max(b[0]).max(c[0])+0.001
+        || z < a[2].min(b[2]).min(c[2])-0.001 || z > a[2].max(b[2]).max(c[2])+0.001
+    { return None; }
+    let (u,v,s,t) = (b[0]-a[0], b[2]-a[2], c[0]-a[0], c[2]-a[2]);
+    let det = u*t-v*s;
+    if det.abs() < 1e-6 { return None; }
+    let i = ((x-a[0])*t-(z-a[2])*s)/det;
+    let j = ((z-a[2])*u-(x-a[0])*v)/det;
+    (i >= -0.0001 && j >= -0.0001 && i+j <= 1.0001)
+        .then(|| a[1]+i*(b[1]-a[1])+j*(c[1]-a[1]))
+}
+
 // Match the planted surface in palmNorthGarden.elevation. The uppermost
 // face wins where the toe of the return overlaps the fluted pier bank.
 fn planted_height(faces: &[[Vertex; 3]], x: f32, z: f32) -> Option<f32> {
-    let mut top = f32::NEG_INFINITY;
-    for &[a,b,c] in faces {
-        if x < a[0].min(b[0]).min(c[0])-0.001 || x > a[0].max(b[0]).max(c[0])+0.001
-            || z < a[2].min(b[2]).min(c[2])-0.001 || z > a[2].max(b[2]).max(c[2])+0.001
-        { continue; }
-        let (u,v,s,t) = (b[0]-a[0], b[2]-a[2], c[0]-a[0], c[2]-a[2]);
-        let det = u*t-v*s;
-        if det.abs() < 1e-6 { continue; }
-        let i = ((x-a[0])*t-(z-a[2])*s)/det;
-        let j = ((z-a[2])*u-(x-a[0])*v)/det;
-        if i >= -0.0001 && j >= -0.0001 && i+j <= 1.0001 {
-            top = top.max(a[1]+i*(b[1]-a[1])+j*(c[1]-a[1]));
-        }
-    }
-    top.is_finite().then_some(top)
+    faces.iter().filter_map(|f| face_height(f,x,z)).reduce(f32::max).filter(|h| h.is_finite())
 }
 
 fn north_bank(p: &Crossing, n: &North, x: f32, mut h: f32, z: f32) -> f32 {
@@ -391,6 +393,8 @@ fn decks(p: &Crossing, n: &North) -> Faces {
 pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Result<()> {
     let mut layout = plan();
     let access = rainbow::Access::load()?;
+    let exit = exit4::load();
+    let lower_ground = exit.terrain();
     for [x,y,z] in layout.banks.iter_mut().flatten() {
         *y=loop_cut((*x).into(),(*y).into(),(*z).into()) as f32;
     }
@@ -408,6 +412,7 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
         {
             floor = floor.min(soil-0.35);
         }
+        floor = lower_ground(x, floor, z);
         station::bank(x.into(), access.bank(x, floor, z).into(), z.into())
     }, replace_road).map_err(str::to_owned)?;
     let dirt = crate::loose_surface::Surface::Dirt as u128;
@@ -421,6 +426,7 @@ pub(super) fn install(catalog: &mut Catalog, groups: InteractionGroups) -> Resul
     catalog.add_deck(&decks(&layout, &north), groups, pavement).map_err(str::to_owned)?;
     west::install(catalog, groups, dirt, pavement)?;
     streets::install(catalog, groups, dirt, pavement)?;
+    exit.install(catalog, groups, dirt, pavement)?;
     main_street::install(catalog, groups, dirt, pavement)?;
     station::install(catalog, groups, dirt, pavement)?;
     access.install(catalog, groups, pavement)?;
