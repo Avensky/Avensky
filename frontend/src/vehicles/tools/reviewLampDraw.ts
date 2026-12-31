@@ -1,5 +1,5 @@
 import { bindSupra98Lights } from "./supra98Surfaces.ts";
-import { InstancedMesh, type Object3D } from "three";
+import { InstancedMesh, type Matrix4, type Object3D } from "three";
 import { VehicleFlags } from "../../store/input/protocol/inputMasks.ts";
 import { prepareRoadLampSurface } from "./roadLampSurface.ts";
 import { SERVICE_BRAKE_LAMP } from "./roadLensData.ts";
@@ -8,7 +8,7 @@ import { measureReviewLamps } from "./reviewLamps.ts";
 import { completeRoadLamps } from "./completeRoadLamps.ts";
 
 // Match the one-second cadence and separate blink phases of ExteriorMarkers.
-export function prepareReviewLampDraw(id: string, root: Object3D) {
+export function prepareReviewLampDraw(id: string, root: Object3D, semiHitch?: Matrix4) {
   const measured = completeRoadLamps(id, root, measureReviewLamps(id, root));
   if (!measured) return;
   const draw = prepareRoadLampSurface(measured.geometry, 1);
@@ -19,6 +19,11 @@ export function prepareReviewLampDraw(id: string, root: Object3D) {
   const a80 = id === "stage-supra-1998" ? bindSupra98Lights(root, draw.geometry) : undefined;
   const backup = a80?.reversePower ?? draw.material.uniforms.reversePower;
   const mesh = new InstancedMesh(draw.geometry, draw.material, 1);
+  if (semiHitch) {
+    draw.material.defines.SEMI_HITCH = 1;
+    draw.material.uniforms.semiHitch = { value: semiHitch };
+    mesh.frustumCulled = false;
+  }
   mesh.renderOrder = 2;
   mesh.visible = false;
   return {

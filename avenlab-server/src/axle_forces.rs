@@ -1,8 +1,16 @@
-//! Resolve suspension separately at every mount. Only the drivetrain uses
-//! the four logical WheelId outputs from the versioned tire library.
+//! Each physical pair gets its own tire solve and rotor state. WheelId is
+//! local to that pair when calling the versioned four-output tire library.
 use super::{articulation_scale, pickup_suspension};
-use crate::aven_tire::{ContactPatch, Impulse, WheelId, anti_roll::apply_arb_load_transfer, v_dot};
-use crate::loose_surface::Surface;
+use crate::aven_tire::{
+    ContactPatch, ControlInput, Impulse, SolveContext, WheelId,
+    anti_roll::apply_arb_load_transfer,
+    brush_lite::{BrushLiteConfig, solve_brush_lite},
+    differential::Differential,
+    rotation::Rotor,
+    solve::{DriveTraction, assess_drive, solve_axle_with_drag},
+    v_mag,
+};
+use crate::trail_drive::{Lock, solve_locked};
 use crate::vehicle_setup::physical_axles::MAX_WHEELS;
 use crate::vehicle_state::VehicleConfig;
 
@@ -54,81 +62,155 @@ pub(super) fn redistribute(
     }
 }
 
-/// Keep the existing torque, brake and differential budgets. Sum post-bar
-/// capacities after local rain, sink and compound. Use a loaded tire's
-/// tangent frame and return components to each tire's own frame below.
-pub(super) fn driveline(patches: &[ContactPatch], drive: &mut Vec<ContactPatch>) {
-    drive.clear();
-    for id in [WheelId::FL, WheelId::FR, WheelId::RL, WheelId::RR] {
-        let mut matching = patches
-            .iter()
-            .filter(|p| p.wheel == id && p.grounded && p.normal_force >= 50.);
-        let Some(first) = matching.next() else {
-            continue;
-        };
-        let mut group = *first;
-        for p in matching {
-            let total = group.normal_force + p.normal_force;
-            let mix = |a: f32, b: f32| a + (b - a) * (p.normal_force / total);
-            group.mu_lat = mix(group.mu_lat, p.mu_lat);
-            group.mu_long = mix(group.mu_long, p.mu_long);
-            group.v_long = mix(group.v_long, p.v_long);
-            group.v_lat = mix(group.v_lat, p.v_lat);
-            group.speed_planar = mix(group.speed_planar, p.speed_planar);
-            group.compression_ratio = mix(group.compression_ratio, p.compression_ratio);
-            group.normal_force = total;
-        }
-        drive.push(group);
-    }
+const MAX_AXLES: usize = MAX_WHEELS / 2;
+
+pub(super) struct Solved {
+    pub impulses: Vec<Impulse>,
+    pub traction: DriveTraction,
+    pub brake_work: f32,
+    pub axle_slip: f32,
+    /// Signed demand in newtons at the two wheels before left/right transfer.
+    pub demand: [f32; MAX_AXLES],
 }
 
-/// Share each force component in proportion to its own grip budget. Thus
-/// every patch has the same normalized ellipse usage. Keep physical order
-/// even when a ray misses, so parking anchors stay on their own supports.
-pub(super) fn distribute(
-    drive: &[ContactPatch],
-    impulses: &mut Vec<Impulse>,
-    patches: &mut [ContactPatch],
-) {
-    debug_assert_eq!(drive.len(), impulses.len());
-    let mut outputs = [None; 4];
-    for (p, j) in drive.iter().zip(impulses.iter()) {
-        outputs[p.wheel.index()] = Some((p, *j));
+/// Split a single equal-radius torque budget between the powered rows.
+/// The center clutch still limits front/rear transfer when both groups are
+/// loaded. The rear group divides its share by usable grip after cornering.
+fn shares(grip: [f32; MAX_AXLES], differential: Differential) -> [f32; MAX_AXLES] {
+    let front = grip[0];
+    let rear = grip[1..].iter().sum::<f32>();
+    if front + rear <= 0. {
+        return [0.; MAX_AXLES];
     }
-    impulses.clear();
-    for p in patches
-        .iter_mut()
-        .filter(|p| p.grounded && p.normal_force >= 50.)
+    let mut ratio = front / (front + rear);
+    if front > 0.
+        && rear > 0.
+        && let Differential::AllWheel { center_lock, .. } = differential
     {
-        let (group, j) = outputs[p.wheel.index()].expect("loaded strut has a drive channel");
-        p.tire_state = group.tire_state;
-        if group.normal_force == p.normal_force {
-            impulses.push(j);
-            continue;
-        }
-        let part = |axis, mu: f32, total_mu: f32| {
-            v_dot(j.impulse, axis) * (mu * p.normal_force)
-                / (total_mu * group.normal_force).max(1e-6)
-        };
-        let longitudinal = part(group.forward, p.mu_long, group.mu_long);
-        let lateral = part(group.side, p.mu_lat, group.mu_lat);
-        impulses.push(Impulse {
-            impulse: std::array::from_fn(|k| p.forward[k] * longitudinal + p.side[k] * lateral),
-            at_point: Some(p.hit_point),
-        });
+        let max_shift = center_lock.clamp(0., 1.) * 0.5;
+        ratio = ratio.clamp(0.5 - max_shift, 0.5 + max_shift);
     }
+    let mut result = [0.; MAX_AXLES];
+    result[0] = ratio;
+    if rear > 0. {
+        for axle in 1..MAX_AXLES {
+            result[axle] = (1. - ratio) * grip[axle] / rear;
+        }
+    }
+    result
 }
 
-/// A shaft is on firm ground only if all its loaded tires are on firm ground.
-pub(super) fn drive_surfaces(
-    surfaces: &[Surface; MAX_WHEELS],
-    loads: &[f32; MAX_WHEELS],
-) -> [Surface; 4] {
-    let mut result = [Surface::Firm; 4];
-    for (i, &surface) in surfaces.iter().enumerate() {
-        if loads[i] >= 50. && !matches!(surface, Surface::Firm) {
-            result[if i < 2 { i } else { 2 + i % 2 }] = surface;
+/// The public model uses mass / 4 for brush response and near-stop braking.
+/// Scale that mass and the rear actuator budget by the physical support
+/// share. Powered axles may exchange drive torque, never brake capacity.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn solve(
+    config: &VehicleConfig,
+    ctx: &SolveContext,
+    input: &ControlInput,
+    pressure: f32,
+    patches: &mut [ContactPatch],
+    mounts: impl Iterator<Item = usize>,
+    radii: [f32; 4],
+    rotors: &mut [Rotor; MAX_WHEELS],
+    differential: Differential,
+    lock: Lock,
+    drag: f32,
+) -> Solved {
+    let mut grip = [0.; MAX_AXLES];
+    let mut counts = [0; MAX_AXLES];
+    let brush = BrushLiteConfig::default();
+    // Missing raycasts are omitted from patches. Keep physical registration
+    // order and identify each pair using the accompanying mount index.
+    for (p, i) in patches.iter_mut().zip(mounts) {
+        counts[i / 2] += 1;
+        p.drive &= !config.trailer_mount(i);
+        if !p.drive || !p.grounded || p.normal_force < 50. {
+            continue;
         }
+        let local = SolveContext {
+            mass: ctx.mass * config.support_share(i),
+            ..*ctx
+        };
+        let lateral = v_mag(solve_brush_lite(&brush, &local, input, p));
+        let used = (lateral / (p.normal_force * p.mu_lat * ctx.dt).max(1e-6)).min(1.);
+        grip[i / 2] += (p.mu_long * p.normal_force).max(0.) * (1. - used * used).sqrt();
+    }
+    debug_assert_eq!(counts.iter().sum::<usize>(), patches.len());
+    let fraction = shares(grip, differential);
+    let previous = std::mem::take(rotors);
+    let mut result = Solved {
+        impulses: Vec::with_capacity(patches.len()),
+        traction: DriveTraction {
+            demand_n: 0.,
+            grounded: false,
+            control_active: false,
+            saturated: false,
+        },
+        brake_work: 0.,
+        axle_slip: 0.,
+        demand: [0.; MAX_AXLES],
+    };
+    let mut start = 0;
+    for (axle, count) in counts.into_iter().enumerate() {
+        if count == 0 {
+            continue;
+        }
+        let pair = &mut patches[start..start + count];
+        start += count;
+        let hub = axle * 2;
+        let output = hub.min(2);
+        let share = config.support_share(hub);
+        let local = SolveContext {
+            engine_force: ctx.engine_force * fraction[axle],
+            driven_wheels: 2.,
+            brake_force: ctx.brake_force * share,
+            mass: ctx.mass * share,
+            ..*ctx
+        };
+        let mut state = [Rotor::default(); 4];
+        state[output..output + 2].copy_from_slice(&previous[hub..hub + 2]);
+        let mut control = *input;
+        control.throttle = super::cornering_throttle(&local, input, pair);
+        let assessment = assess_drive(&local, input, pair);
+        result.traction.grounded |= assessment.grounded;
+        result.traction.saturated |= assessment.saturated;
+        result.traction.control_active |=
+            assessment.control_active || control.throttle.abs() + 1e-5 < input.throttle.abs();
+        result.traction.demand_n = result.traction.demand_n.max(assessment.demand_n);
+        result.demand[axle] = control.throttle * local.engine_force * 0.5;
+        let locked = lock != Lock::Off && !config.trailer_mount(hub);
+        let coast = drag * fraction[axle];
+        let impulses = if locked {
+            solve_locked(
+                lock,
+                &local,
+                &control,
+                pair,
+                radii,
+                &mut state,
+                differential,
+                coast,
+            )
+        } else {
+            solve_axle_with_drag(
+                &local,
+                &control,
+                pair,
+                radii,
+                &mut state,
+                differential,
+                coast,
+            )
+            .impulses
+        };
+        rotors[hub..hub + 2].copy_from_slice(&state[output..output + 2]);
+        for i in output..output + 2 {
+            result.axle_slip += state[i].slip_speed(radii[i]) * fraction[axle] * 0.5;
+        }
+        result.brake_work +=
+            crate::brake_heat::pickup_work(&local, &control, pressure, locked, pair, &impulses);
+        result.impulses.extend(impulses);
     }
     result
 }

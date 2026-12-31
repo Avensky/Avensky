@@ -47,16 +47,26 @@ impl VehicleConfig {
     /// Replace the total manifest on top of a single curb body.
     pub(crate) fn work_load_mass(&self, kg: f32) -> MassProperties {
         let empty = self.mass_properties();
-        let Some(p) = self.pickup.and_then(|axle| axle.work) else {
-            return empty;
+        self.work_payload(kg).map_or(empty, |payload| empty + payload)
+    }
+
+    pub(crate) fn work_payload(&self, kg: f32) -> Option<MassProperties> {
+        let p = self.pickup.and_then(|axle| axle.work)?;
+        if !kg.is_finite() || kg <= 0. { return None; }
+        // The front support of a semitrailer payload is the kingpin. Its
+        // vertical reaction is carried by the tractor drive axle.
+        let z = if let Some(pin) = self.kingpin() {
+            let rows = &self.axles.unwrap()[2..];
+            let bogie = rows.iter().map(|r| r.z * r.share).sum::<f32>()
+                / rows.iter().map(|r| r.share).sum::<f32>();
+            bogie + p.load_front * (pin.z - bogie)
+        } else {
+            self.rear_axle_z + p.load_front * self.wheelbase()
         };
-        if !kg.is_finite() || kg <= 0. {
-            return empty;
-        }
         let center = point![
             0.,
             p.load_height - self.nominal_chassis_y(0.),
-            self.rear_axle_z + p.load_front * self.wheelbase()
+            z
         ];
         let width = 1.6 * self.chassis_half_extents[0];
         let height = 0.8_f32;
@@ -66,7 +76,7 @@ impl VehicleConfig {
             width * width + length * length,
             width * width + height * height
         ] * (kg / 12.);
-        empty + MassProperties::new(center, kg, inertia)
+        Some(MassProperties::new(center, kg, inertia))
     }
 
     /// Maintain damping ratio as the sprung mass changes. Bias follows
@@ -76,10 +86,11 @@ impl VehicleConfig {
             return ([1., 1.], 0.66);
         };
         let extra = (mass / self.mass - 1.).clamp(0., 1.);
-        let front = (p.front + extra * p.load_front) / (1. + extra);
+        let steer_share = if self.kingpin().is_some() { 0. } else { p.load_front };
+        let front = (p.front + extra * steer_share) / (1. + extra);
         let damping = [
-            (1. + extra * p.load_front / p.front).sqrt(),
-            (1. + extra * (1. - p.load_front) / (1. - p.front)).sqrt(),
+            (1. + extra * steer_share / p.front).sqrt(),
+            (1. + extra * (1. - steer_share) / (1. - p.front)).sqrt(),
         ];
         (damping, (front + 0.10).clamp(0.42, 0.69))
     }

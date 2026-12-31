@@ -807,7 +807,8 @@ impl MixedRoom {
                 continue;
             }
             let pose = *body.position();
-            let support = wheel_support(w, v.config, pose);
+            let trailer = w.semis.get(&v.body).map(|&h| *w.bodies[h].position());
+            let support = mounted_support(w, v.config, pose, trailer);
             let upright = (pose.rotation * Vector::y()).y >= 0.85;
             // One unloaded corner on a driveway edge must not reset driver
             // input every tick. Leave that wheel in droop and the remaining hubs
@@ -879,11 +880,21 @@ fn wheel_support(
     c: crate::vehicle_state::VehicleConfig,
     pose: Isometry<f32>,
 ) -> WheelSupport {
+    mounted_support(w, c, pose, None)
+}
+
+fn mounted_support(
+    w: &PhysicsWorld,
+    c: crate::vehicle_state::VehicleConfig,
+    pose: Isometry<Real>,
+    trailer: Option<Isometry<Real>>,
+) -> WheelSupport {
     use crate::loose_surface::Surface;
     let mut result = WheelSupport::default();
     let road_distance = support_distance(c);
-    for (x, z) in c.support_mounts() {
-        let p = pose * point![x, c.wheel_y, z];
+    for (i, (x, z)) in c.support_mounts().enumerate() {
+        let frame = if c.trailer_mount(i) { trailer.unwrap_or(pose) } else { pose };
+        let p = frame * point![x, c.wheel_y, z];
         let ray = Ray::new(point![p.x, p.y + 0.35, p.z], -Vector::y());
         let Some((handle, hit)) = w.query_pipeline.cast_ray_and_get_normal(
             &w.bodies, &w.colliders, &ray, 1.4, true, QueryFilter::only_fixed().exclude_sensors(),

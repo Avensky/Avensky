@@ -19,6 +19,7 @@ pub(crate) struct Axle {
     pub(crate) half_track: f32,
     /// Fraction of the original front or rear group's spring, damper and bar.
     pub(crate) share: f32,
+    pub(crate) trailer: bool,
 }
 
 // Resolve once from immutable catalog data. Config copies and solver steps
@@ -52,11 +53,16 @@ fn stations(entry: &StagingTestVehicle) -> Vec<Axle> {
                     },
                 z,
                 share: 1.,
+                trailer: false,
             })
             .collect::<Vec<_>>()
     } else {
         measured_stations(entry, scale)
     };
+    if matches!(id.as_str(), "stage-heavy-truck-01" | PACKED_SEMI) {
+        assert_eq!(axles.len(), 5, "{id}: verify fifth-wheel attachment");
+        for axle in &mut axles[2..] { axle.trailer = true; }
+    }
     balance(entry, &mut axles);
     axles
 }
@@ -89,6 +95,7 @@ fn measured_stations(entry: &StagingTestVehicle, scale: f32) -> Vec<Axle> {
             z: z / row.len() as f32,
             half_track: (track[1] - track[0]) / row.len() as f32,
             share: 1.,
+            trailer: false,
         });
     }
     axles
@@ -130,6 +137,18 @@ pub(super) fn fit(id: &str, config: &mut VehicleConfig) {
 }
 
 impl VehicleConfig {
+    #[inline]
+    pub(crate) fn trailer_mount(&self, index: usize) -> bool {
+        self.axles.and_then(|rows| rows.get(index / 2)).is_some_and(|a| a.trailer)
+    }
+
+    /// The tractor pivot is over its powered rear axle, 1.20 m above level ground.
+    pub(crate) fn kingpin(&self) -> Option<rapier3d::prelude::Point<f32>> {
+        let rows = self.axles?;
+        if !rows.last()?.trailer { return None; }
+        Some(rapier3d::prelude::Point::new(0., 1.20 - self.nominal_chassis_y(0.), rows[1].z))
+    }
+
     #[inline]
     pub(crate) fn support_share(&self, index: usize) -> f32 {
         self.axles

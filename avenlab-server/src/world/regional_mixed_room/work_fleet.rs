@@ -51,7 +51,14 @@ pub(super) fn footprint(config: &VehicleConfig) -> f64 {
     let r = (w + x.abs() + 0.12)
         .hypot(h + y.abs())
         .hypot(l + z.abs() + 0.18);
-    f64::from(r).max(3.05)
+    // A swept trailer corner can go farther from the vehicle origin than
+    // the straight hull. Bound it by the two distances via the kingpin.
+    let swept = config.kingpin().map_or(r, |pin| {
+        pin.coords.norm() + (w + x.abs() + 0.12)
+            .hypot(h + (y - pin.y).abs())
+            .hypot(l + (z - pin.z).abs() + 0.18)
+    });
+    f64::from(swept).max(3.05)
 }
 
 impl MixedRoom {

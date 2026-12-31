@@ -53,6 +53,9 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3,toneMapped:false,
     vertexShader:`
       uniform vec3 hinge;
+      #ifdef SEMI_HITCH
+        uniform mat4 semiHitch;
+      #endif
       #ifdef REVERSE_LAMPS
         uniform float reversePower;
       #endif
@@ -181,6 +184,9 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           vec3 d=p-hinge;
           p=hinge+vec3(d.x,cos(lift)*d.y-sin(lift)*d.z,sin(lift)*d.y+cos(lift)*d.z);
         }
+        #ifdef SEMI_HITCH
+          if (position.z < 0.) p = (semiHitch * vec4(p, 1.)).xyz;
+        #endif
         gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);
       }`,
     fragmentShader:`

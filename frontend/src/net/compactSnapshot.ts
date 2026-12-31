@@ -1,5 +1,6 @@
 import { unpackEmergencySignals } from "../vehicles/emergency/emergencySnapshot.ts";
 import { unpackWorkPoses } from "./workSnapshot.ts";
+import { unpackSemiHitches } from "./semiHitches.ts";
 import { unpackSmallCraft } from './smallCraftSnapshot.ts';
 import { unpackBus } from './busSnapshot.ts';
 import { isConstructionView } from '../vehicles/construction.ts';
@@ -186,6 +187,13 @@ export function decodeCompactSnapshot(message: unknown) {
         if (!truck.trailer || truck.trailer_owner !== undefined || owner === truck.id) return null;
         truck.trailer_owner = owner;
       }
+      data.server_timing = timing;
+    }
+    // Resolve owned recovery loads first. An integrated semi cannot own
+    // a recovery payload or acquire another truck's optional deck.
+    if (isWireObject(data.server_timing) && data.server_timing.semi_hitches !== undefined) {
+      const { semi_hitches, ...timing } = data.server_timing;
+      if (!unpackSemiHitches(semi_hitches, entities)) return null;
       data.server_timing = timing;
     }
     if (isWireObject(data.server_timing) && ("paddle_strokes" in data.server_timing || "paddle_crews" in data.server_timing || "sail_trims" in data.server_timing))
