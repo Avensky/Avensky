@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import test from 'node:test';
+import {Group,Vector3} from 'three';
+import {loadVehicleGeometry} from '../scripts/load-vehicle-geometry.mjs';
+import {fitSupra98VarisHood} from '../scripts/supra98-varis-fit.mjs';
+
+test('Varis fit cannot admit missing or unrecognized donor geometry',()=>{
+  assert.throws(()=>fitSupra98VarisHood(new Group(),new Group()),/mesh missing/);
+  assert.throws(()=>fitSupra98VarisHood(null,null),/verified source scenes/);
+});
+
+const {SUPRA_BASE_GLB, SUPRA_VARIS_GLB}=process.env;
+test('private A80 hood fits both actual donor surfaces without changing source arrays', {
+  skip: !SUPRA_BASE_GLB || !SUPRA_VARIS_GLB ? 'requires both approved private objects' : false
+}, async()=>{
+  const [factory,donor]=await Promise.all([SUPRA_BASE_GLB,SUPRA_VARIS_GLB].map(async p=>
+    (await loadVehicleGeometry(await readFile(p))).scene));
+  const parts=donor.getObjectsByProperty('isMesh',true).filter(m=>/Hood6a_(Paint|Carbon1)/.test(m.name));
+  assert.equal(parts.length,2);
+  const components=(a)=>Array.from({length:a.count},(_,i)=>[a.getX(i),a.getY(i),...(a.itemSize>2?[a.getZ(i)]:[])]).flat();
+  const same=(a,b)=>a.length===b.length && a.every((x,i)=>x===b[i]);
+  const copies=parts.map(m=>({
+    m, position:m.geometry.attributes.position.array.slice(),normal:m.geometry.attributes.normal.array.slice(),
+    uv:components(m.geometry.attributes.uv),index:m.geometry.index.array.slice(),
+  }));
+  const fitted=fitSupra98VarisHood(factory,donor);
+  assert.equal(fitted.audit.samples,93);
+  assert.ok(fitted.audit.halfWidthRmsMm<3 && fitted.audit.edgeHeightRmsMm<3);
+  for(const c of copies){
+    const geo=/Paint/.test(c.m.name)?fitted.paint:fitted.carbon;
+    assert.ok(same(c.m.geometry.attributes.position.array,c.position),'source positions untouched');
+    assert.ok(same(c.m.geometry.attributes.normal.array,c.normal),'source normals untouched');
+    assert.ok(same(components(c.m.geometry.attributes.uv),c.uv),'source UVs untouched');
+    assert.ok(same(c.m.geometry.index.array,c.index),'source topology untouched');
+    assert.ok(same(components(geo.attributes.uv),c.uv),'fitted UVs untouched');
+    assert.ok(same(geo.index.array,c.index),'fitted topology untouched');
+    assert.ok(!same(geo.attributes.position.array,c.position),'fit actually changes positions');
+    const n=new Vector3();
+    for(let i=0;i<geo.attributes.normal.count;i++) {
+      assert.ok(Math.abs(n.fromBufferAttribute(geo.attributes.normal,i).length()-1)<1e-5);
+    }
+  }
+  // Root placement (e.g. showroom transform) must not leak into source-local fit.
+  factory.position.set(20,10,-30); factory.scale.setScalar(2);
+  donor.position.set(-20,30,10); donor.rotation.y=.8;
+  const moved=fitSupra98VarisHood(factory,donor);
+  for(const key of ['paint','carbon']) {
+    const a=fitted[key].attributes.position.array,b=moved[key].attributes.position.array;
+    for(let i=0;i<a.length;i++) assert.ok(Math.abs(a[i]-b[i])<1e-5);
+    fitted[key].dispose(); moved[key].dispose();
+  }
+  console.log('Private fit perimeter (mm)',JSON.stringify(fitted.audit));
+});
