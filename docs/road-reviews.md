@@ -142,7 +142,8 @@ and turn assignments still need an on-site check.
 
 Run `regional_palm_exit4_northbound_turns_and_outer_road` to drive both exit
 turns and the frontage connection. Run `regional_palm_exit4_outer_hill_both_directions`
-to check tire contact across the dirt crest. The terrain pass eases the cut
+to check tire contact across the [dirt crest](https://staging.avensky.com/?ib-loop-check#palm-outerhill).
+Keep a four-metre gap between mature plants. The terrain pass eases the cut
 back into existing ground over 20 m beyond the surface edges.
 
 In the [north-up terminal view](https://staging.avensky.com/?ib-loop-check#palm-coronadoterminal),

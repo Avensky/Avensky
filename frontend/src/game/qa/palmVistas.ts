@@ -90,6 +90,7 @@ export const palmVistas = {
   exit4north: { title:"I-5 North · Exit 4 to Outer Road", eye:[7861,286,15943], aim:[7740,6,15769], focus:[7770,15780], fov:67 },
   hollisterwalk: { title:"Hollister · Crosswalks and freeway entrance", eye:[7390,82,15503], aim:[7387,11,15470], focus:[7380,15475], fov:47 },
   outerapproach: { title:"Outer Road facing I-5 North", eye:[7709.775,15.8,15448], aim:[7708,10.85,15491], focus:[7707,15490], fov:47 },
+  outerhill: { title:"I-5 North · dirt crest above the loop", eye:[7659,10.45,15561], aim:[7659,12.1,15524], focus:[7659,15558], fov:53 },
   outerbend: { title:"Outer Road to Palm", eye:[7655,161,15443], aim:[7554,9,15337], focus:[7554,15335], fov:62 },
   coronadoover: { title:"Coronado Avenue over I-5", eye:[7565,209,15668], aim:[7549,7,15477], focus:[7553,15475], fov:54 },
   coronadowest: { title:"West to the I-5 South return", eye:[7472,38,15449], aim:[7409,9,15455], focus:[7425,15473], fov:56 },

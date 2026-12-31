@@ -265,7 +265,8 @@ mod tests {
             error = error.max(delta(index));
             if error > 1.65 || (p.y - path[index][1]).abs() > 2.5 || tick-last_progress > (6./SIMULATION_DT) as usize { break; }
             let remaining = stations[n-1] - stations[index];
-            let ending = remaining < 4.;
+            // Finish on the eased foot of the hill, clear of the steep descent.
+            let ending = remaining < if hill { 1.5 } else { 4. };
             let settle = tick < (2./SIMULATION_DT) as usize;
             let cruise = if corridor || fork || return_loop || outer { 5.5 } else if parking || turn || hill { 4.5 }
                 else if avenue || boulevard || ramp || station || crossing { 9. } else {
