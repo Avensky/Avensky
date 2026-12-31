@@ -1,4 +1,4 @@
-import { Box3, BufferGeometry, DoubleSide, Float32BufferAttribute, Line3, Matrix4, Ray, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Float32BufferAttribute, Line3, Matrix4, Ray, Vector3 } from 'three';
 import { ExtendedTriangle, MeshBVH } from 'three-mesh-bvh';
 
 // Offline fit only. No model bytes, garage option, attachment, or save mapping.
@@ -553,5 +553,197 @@ export function fitSupra98VarisShallowHood(factoryScene,donorScene) {
   } finally {
     fitted.carbon.dispose();
     if(!returned){fitted.paint.dispose();shallow?.dispose();}
+  }
+}
+
+// The factory tailgate glass primitive includes the high-mounted brake lamp
+// lens as a separate boundary group. Do not infer a window seal failure from
+// nearest distances to paint alone: the retained factory plastic supports the
+// main glazing. The precise lens pocket needs its own continuous flange.
+const HATCH_PLASTIC=['boot_ok001',1645,3981,0x6584fba4];
+const HATCH_GLASS=['stiv_r34_tailgateglass',532,1494,0xf8cbb975];
+const HATCH_LAMP=['boot_ok001_1',96,288,0x347ac33b];
+const HATCH_BADGE=['bonnet_ok001_2',23,69,0x6273d19];
+const BOUNDARY_STEP_MM=5;
+
+function weldedEdges(part) {
+  const keys=new Map(),points=[],weld=[];
+  for(const p of part.points){
+    const key=p.toArray().map(n=>Math.round(n*10000)).join(',');
+    if(!keys.has(key)){keys.set(key,points.length);points.push(p);}
+    weld.push(keys.get(key));
+  }
+  const edges=new Map();
+  for(let i=0;i<part.indices.length;i+=3)for(let j=0;j<3;j++){
+    const a=weld[part.indices[i+j]],b=weld[part.indices[i+(j+1)%3]];
+    if(a===b)continue;
+    const key=a<b?`${a}/${b}`:`${b}/${a}`;
+    const edge=edges.get(key)??{a,b,faces:[]};
+    edge.faces.push(i/3);edges.set(key,edge);
+  }
+  return {points,edges:[...edges.values()]};
+}
+function connectedGroups(links) {
+  const visited=new Set(),groups=[];
+  for(const i of links.keys()){
+    if(visited.has(i))continue;
+    const group=new Set(),stack=[i];
+    while(stack.length){
+      const a=stack.pop();if(visited.has(a))continue;
+      visited.add(a);group.add(a);stack.push(...links.get(a));
+    }
+    groups.push(group);
+  }
+  return groups;
+}
+function glassBoundary(part,lampBounds) {
+  const {points,edges}=weldedEdges(part),boundary=edges.filter(e=>e.faces.length===1),links=new Map();
+  for(const {a,b} of boundary){
+    if(!links.has(a))links.set(a,[]);if(!links.has(b))links.set(b,[]);
+    links.get(a).push(b);links.get(b).push(a);
+  }
+  const lampBox=lampBounds.clone().expandByScalar(.003);
+  return connectedGroups(links).map(group=>{
+    const samples=[];
+    for(const {a,b} of boundary)if(group.has(a)){
+      const p=points[a],q=points[b],steps=Math.max(1,Math.ceil(p.distanceTo(q)*PHYSICAL_MM/BOUNDARY_STEP_MM));
+      for(let i=0;i<steps;i++)samples.push(p.clone().lerp(q,(i+.5)/steps));
+    }
+    const lens=[...group].every(i=>lampBox.containsPoint(points[i]));
+    return {lens,vertices:group.size,samples};
+  });
+}
+function compactFactoryFaces(part,indices) {
+  const baked=part.mesh.geometry.clone().applyMatrix4(part.matrix),out=new BufferGeometry();
+  try {
+    if(part.mesh.isSkinnedMesh||Object.values(baked.morphAttributes).some(a=>a.length))throw new Error('Unsupported factory flange attributes');
+    const vertices=[...new Set(indices)],mapping=new Map(vertices.map((i,j)=>[i,j]));
+    for(const [name,a] of Object.entries(baked.attributes)){
+      if(a.count!==part.points.length)throw new Error('Unsupported factory flange attribute layout');
+      const array=a.isInterleavedBufferAttribute?a.data.array:a.array,
+        stride=a.isInterleavedBufferAttribute?a.data.stride:a.itemSize,offset=a.isInterleavedBufferAttribute?a.offset:0;
+      const values=new array.constructor(vertices.length*a.itemSize);
+      for(let i=0;i<vertices.length;i++)for(let j=0;j<a.itemSize;j++)values[i*a.itemSize+j]=array[vertices[i]*stride+offset+j];
+      out.setAttribute(name,new BufferAttribute(values,a.itemSize,a.normalized));
+    }
+    out.setIndex(indices.map(i=>mapping.get(i)));out.computeBoundingBox();out.computeBoundingSphere();
+    return out;
+  }catch(error){out.dispose();throw error;}finally{baked.dispose();}
+}
+function areaOf(part) {
+  let area=0;
+  for(let i=0;i<part.indices.length;i+=3){
+    const [a,b,c]=[0,1,2].map(j=>part.points[part.indices[i+j]]);
+    area+=b.clone().sub(a).cross(c.clone().sub(a)).length()*.5;
+  }
+  return area;
+}
+function faceGroups(part) {
+  const links=new Map(Array.from({length:part.indices.length/3},(_,i)=>[i,[]]));
+  for(const {faces} of weldedEdges(part).edges)for(const a of faces)for(const b of faces)if(a!==b)links.get(a).push(b);
+  return connectedGroups(links).length;
+}
+function gapSummary(rows,key) {
+  return {samples:rows.length,rmsMm:Math.sqrt(rows.reduce((s,r)=>s+r[key]**2,0)/rows.length),
+    maxAddedMm:Math.max(...rows.map(r=>r[key]-r.factory)),worseOver5Mm:rows.filter(r=>r[key]-r.factory>5).length};
+}
+
+// Diagnostic only: the live road-part system has no authored hatch hinge.
+// Compare both outer assemblies about the SAME provisional front roof edge;
+// unchanged factory glass/lamp/plastic and badge belong to the moving hatch
+// in this experiment. Existing source intersections are NOT clearance.
+function trialHatchSweep(factoryScene,frame,wing,candidate,flange,disposable) {
+  const top=frame.bounds.max.z,edge=Array.from(frame.indices,i=>frame.points[i]).filter(p=>p.z>=top-.025);
+  if(!edge.length)throw new Error('Cannot estimate hatch trial hinge');
+  const pivot=frame.bounds.getCenter(new Vector3());
+  pivot.set(pivot.x,edge.reduce((s,p)=>s+p.y,0)/edge.length,top);
+  if(!finite(pivot))throw new Error('Non-finite trial hatch hinge');
+  const movingNames=new Set([FACTORY_HATCH[0],HATCH_PLASTIC[0],HATCH_GLASS[0],HATCH_LAMP[0],HATCH_BADGE[0],
+    'boot_ok001_3','boot_ok001_4']);
+  const inverse=factoryScene.matrixWorld.clone().invert(),fixed=[];
+  factoryScene.traverse(m=>{
+    if(!m.isMesh||movingNames.has(m.name))return;
+    const g=m.geometry.clone().applyMatrix4(inverse.clone().multiply(m.matrixWorld));
+    disposable.push(g);fixed.push(meshData(g,m.name));
+  });
+  let stockContactAngles=0,candidateContactAngles=0,newNeighborAngles=0,raisedSegmentAngles=0;
+  for(let angle=0;angle<=80;angle+=2){
+    const base=[frame,wing].flatMap(p=>summarizeContacts(p,fixed,pivot,-angle)),
+      next=[candidate,flange].flatMap(p=>summarizeContacts(p,fixed,pivot,-angle));
+    if(base.length)stockContactAngles++;if(next.length)candidateContactAngles++;
+    if(next.some(n=>!base.some(b=>b.fixed===n.fixed)))newNeighborAngles++;
+    if(next.some(n=>n.maxSegmentMm>Math.max(0,...base.filter(b=>b.fixed===n.fixed).map(b=>b.maxSegmentMm))+1))raisedSegmentAngles++;
+  }
+  return {status:'trial-hinge-only-not-runtime-clearance',samples:41,angularStepDeg:2,stockContactAngles,candidateContactAngles,
+    newNeighborAngles,raisedSegmentAngles};
+}
+
+/** Preserve the existing factory main window and plastic, and return a
+ * separate connected factory brake-lamp flange, using dense actual boundary
+ * samples. The flange is an offline candidate only; badge contact and the
+ * unimplemented runtime hatch hinge remain explicit holds. */
+export function fitSupra98VarisHatchLampFlange(factoryScene,donorScene) {
+  const factory=extract(factoryScene,FACTORY_HATCH),plastic=extract(factoryScene,HATCH_PLASTIC),
+    glass=extract(factoryScene,HATCH_GLASS),lamp=extract(factoryScene,HATCH_LAMP),badge=extract(factoryScene,HATCH_BADGE);
+  const componentsOfStock=weldedComponents(factory),stock=componentsOfStock.filter(g=>g.vertices.length===818&&g.indices.length===1034*3),
+    wing=componentsOfStock.filter(g=>g.vertices.includes(0));
+  if(stock.length!==1||wing.length!==1||wing[0]===stock[0])throw new Error('Factory lamp flange topology changed');
+  const fitted=fitSupra98VarisHatch(factoryScene,donorScene),disposable=[];
+  let flange,returned=false;
+  try {
+    const asData=(part,indices=part.indices)=>{
+      const geo=part.mesh.geometry.clone().applyMatrix4(part.matrix);geo.setIndex(Array.from(indices));
+      disposable.push(geo);return meshData(geo,part.mesh.name);
+    };
+    const frame=asData(factory,stock[0].indices),support=asData(plastic),glassData=asData(glass),lampData=asData(lamp),badgeData=asData(badge),
+      candidate=meshData(fitted.geometry,'Varis central hatch');
+    const groups=glassBoundary(glassData,lamp.bounds),lensGroups=groups.filter(g=>g.lens);
+    if(groups.length!==4||lensGroups.length!==1||lensGroups[0].vertices!==24)throw new Error('Factory glazing/lamp boundary changed');
+    const bvh=part=>part.bvh??=new MeshBVH(part.geometry,{indirect:true});
+    const closest=(part,p)=>bvh(part).closestPointToPoint(p);
+    const distance=(part,p)=>closest(part,p).distance*PHYSICAL_MM;
+    const selected=new Set();
+    // Include the full factory lens-support contact, and augment sparse
+    // vertex probes with every <=5mm perimeter interval. Select source faces
+    // from the indexed actual stock frame, never synthesize a light lens.
+    const lampBox=lamp.bounds.clone().expandByScalar(.003);
+    for(const i of new Set(glassData.indices)){
+      const p=glassData.points[i];if(!lampBox.containsPoint(p))continue;
+      const hit=closest(frame,p);if(hit.distance*PHYSICAL_MM<=15)selected.add(hit.faceIndex);
+    }
+    const rows=groups.flatMap(g=>g.samples.map(p=>{
+      const hit=closest(frame,p),stockDistance=hit.distance*PHYSICAL_MM,plasticDistance=distance(support,p),
+        fitDistance=distance(candidate,p),factoryDistance=Math.min(stockDistance,plasticDistance),
+        fittedDistance=Math.min(fitDistance,plasticDistance);
+      if(g.lens&&stockDistance<=15&&fittedDistance-stockDistance>1)selected.add(hit.faceIndex);
+      return {p,lens:g.lens,factory:factoryDistance,fitted:fittedDistance};
+    }));
+    if(!selected.size)throw new Error('No factory lamp flange needed or found');
+    const indices=[...selected].sort((a,b)=>a-b).flatMap(i=>Array.from(frame.indices.slice(i*3,i*3+3)));
+    flange=compactFactoryFaces(factory,indices);
+    const flangeData=meshData(flange,'retained factory lamp flange'),components=faceGroups(flangeData),
+      areaFraction=areaOf(flangeData)/areaOf(frame);
+    for(const row of rows)row.restored=Math.min(row.fitted,distance(flangeData,row.p));
+    const main=rows.filter(r=>!r.lens),lens=rows.filter(r=>r.lens),near=rows.filter(r=>r.factory<=15),
+      mainBefore=gapSummary(main,'fitted'),lampBefore=gapSummary(lens,'fitted'),lampAfter=gapSummary(lens,'restored'),
+      nearAfter=gapSummary(near,'restored');
+    const donorCrossings=surfaceCrossings(flangeData,candidate),factoryLamp=surfaceCrossings(frame,lampData),
+      retainedLamp=surfaceCrossings(flangeData,lampData),factoryGlass=surfaceCrossings(frame,glassData),
+      retainedGlass=surfaceCrossings(flangeData,glassData),badgeCrossings=surfaceCrossings(candidate,badgeData);
+    if(components!==1||areaFraction>.05||mainBefore.maxAddedMm>1||lens.length<100||near.length<1000||
+      lampBefore.worseOver5Mm===0||lampAfter.maxAddedMm>1||nearAfter.maxAddedMm>1||donorCrossings.crossings||
+      retainedLamp.crossings>factoryLamp.crossings||retainedGlass.crossings>factoryGlass.crossings||
+      retainedLamp.maxSegmentMm>factoryLamp.maxSegmentMm+.01||retainedGlass.maxSegmentMm>factoryGlass.maxSegmentMm+.01)
+      throw new Error('Hatch lamp flange fails dense perimeter or preserved factory contact gate');
+    const trialMotion=trialHatchSweep(factoryScene,frame,asData(factory,wing[0].indices),candidate,flangeData,disposable);
+    returned=true;
+    return {geometry:fitted.geometry,flange,sourceVertices:fitted.sourceVertices,frameAudit:fitted.audit,
+      status:'candidate-lamp-flange-only',audit:{boundarySamples:rows.length,mainGlass:mainBefore,lampBefore,lampAfter,
+        nearFactoryAssembly:nearAfter,components,flangeTriangles:indices.length/3,areaFraction,donorCrossings,
+        factoryLamp,retainedLamp,factoryGlass,retainedGlass,badgeCrossings,trialMotion,
+        holds:['badge-and-attachment-review','runtime-hatch-hinge-and-motion','textured-material-appearance']}};
+  }finally{
+    for(const geo of disposable)geo.dispose();
+    if(!returned){fitted.geometry.dispose();flange?.dispose();}
   }
 }

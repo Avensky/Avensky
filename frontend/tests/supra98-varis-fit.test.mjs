@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import {Group,Vector3} from 'three';
 import {loadVehicleGeometry} from '../scripts/load-vehicle-geometry.mjs';
-import {auditSupra98VarisHoodClearance,fitSupra98VarisHatch,fitSupra98VarisHood,fitSupra98VarisShallowHood} from '../scripts/supra98-varis-fit.mjs';
+import {auditSupra98VarisHoodClearance,fitSupra98VarisHatch,fitSupra98VarisHatchLampFlange,fitSupra98VarisHood,fitSupra98VarisShallowHood} from '../scripts/supra98-varis-fit.mjs';
 
 test('Varis fit cannot admit missing or unrecognized donor geometry',()=>{
   assert.throws(()=>fitSupra98VarisHood(new Group(),new Group()),/mesh missing/);
@@ -139,4 +139,48 @@ test('explicit shallow carbon insert clears all sampled factory hood hinge poses
   }finally{
     standard.paint.dispose();standard.carbon.dispose();shallow.paint.dispose();shallow.carbon.dispose();
   }
+});
+
+test('lamp flange fitting rejects unknown factory lamp or glass',()=>{
+  assert.throws(()=>fitSupra98VarisHatchLampFlange(new Group(),new Group()),/mesh missing/);
+});
+
+test('actual retained factory lamp flange is connected and restores the dense boundary without changing glass, lamp or donor',{
+  skip:!SUPRA_BASE_GLB||!SUPRA_VARIS_GLB?'requires both approved private objects':false
+},async()=>{
+  const [factory,donor]=await Promise.all([SUPRA_BASE_GLB,SUPRA_VARIS_GLB].map(async p=>
+    (await loadVehicleGeometry(await readFile(p))).scene));
+  const watched=[factory.getObjectByName('boot_ok001_2'),factory.getObjectByName('stiv_r34_tailgateglass'),
+    factory.getObjectByName('boot_ok001_1'),factory.getObjectByName('boot_ok001'),
+    donor.getObjectsByProperty('isMesh',true).find(m=>m.name.includes('Wing6b_Paint'))];
+  const copies=watched.map(m=>({m,index:m.geometry.index.array.slice(),attributes:Object.entries(m.geometry.attributes).map(([k,a])=>[k,a.array.slice()])}));
+  const result=fitSupra98VarisHatchLampFlange(factory,donor);
+  try{
+    const {audit,flange}=result;
+    assert.equal(result.status,'candidate-lamp-flange-only');
+    assert.equal(audit.components,1);
+    assert.equal(audit.flangeTriangles,16);
+    assert.equal(flange.index.count,16*3);
+    assert.ok(audit.boundarySamples>=1700);
+    assert.ok(audit.mainGlass.maxAddedMm<=1&&audit.mainGlass.worseOver5Mm===0);
+    assert.ok(audit.lampBefore.worseOver5Mm>100);
+    assert.ok(audit.lampAfter.maxAddedMm<=1&&audit.lampAfter.worseOver5Mm===0);
+    assert.ok(audit.nearFactoryAssembly.maxAddedMm<=1&&audit.nearFactoryAssembly.worseOver5Mm===0);
+    assert.equal(audit.donorCrossings.crossings,0);
+    assert.ok(audit.retainedLamp.crossings<=audit.factoryLamp.crossings);
+    assert.ok(audit.retainedGlass.crossings<=audit.factoryGlass.crossings);
+    assert.ok(audit.badgeCrossings.crossings>0,'unresolved donor badge contact must remain held');
+    assert.ok(audit.holds.includes('runtime-hatch-hinge-and-motion'));
+    assert.equal(audit.trialMotion.samples,41);
+    assert.equal(audit.trialMotion.newNeighborAngles,0);
+    assert.equal(audit.trialMotion.raisedSegmentAngles,0);
+    assert.ok(audit.trialMotion.candidateContactAngles>0,'trial cannot claim clearance over an intersecting baseline');
+    assert.equal(audit.trialMotion.status,'trial-hinge-only-not-runtime-clearance');
+    assert.ok(flange.attributes.uv1&&flange.attributes.tangent,'preserve factory secondary UV and tangent frame');
+    for(const {m,index,attributes} of copies){
+      assert.deepEqual(m.geometry.index.array,index);
+      for(const [k,a] of attributes)assert.deepEqual(m.geometry.attributes[k].array,a);
+    }
+    console.log('Private hatch assembly audit',JSON.stringify(audit));
+  }finally{result.geometry.dispose();result.flange.dispose();}
 });
