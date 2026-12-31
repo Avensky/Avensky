@@ -6,8 +6,11 @@ import { kayakSeatEye } from "../../vehicles/boatPropulsion";
 import { readDriverEye } from "../../vehicles/drivers/driverEye";
 import { modelOffset } from "../../vehicles/tools/roadLamps";
 import { normalizeCameraPlacement, type CameraPlacement } from "./cameraPlacement";
+import { supra98DriverEye } from "../../vehicles/tools/supra98Eye";
+import staging from "../../../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
 
 export const DRIVER_EYE_SOCKETS: Record<string, CameraPoint> = {
+  "stage-supra-1998": supra98DriverEye(staging.find(row => row.id === "stage-supra-1998")!),
   cx30: [.385, .375, .19], mini: [.34, .26, .21],
   sierra: [.38, .59, .64], fortuner: [-.38, .47, .15], landcruiser: [.4, .51, .10],
   // Aft operator position just ahead of the outboard, looking over the bow.
