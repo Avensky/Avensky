@@ -31,3 +31,24 @@ Use a released Box Truck, Bucket Truck, Garbage Truck, Dry Van Semi or Sprinter.
 Leaving Park with the brake released stows the equipment. Drive stays locked until the hardware returns and the accelerator is released. The usual headlight key works on the road and while parked with the equipment stowed. The server rejects deployments with fewer than four tires supported, excessive roll or motion, or stale input. Players nearby see the same equipment position. Clients connected to an older server continue to drive without these controls.
 
 These actions move the equipment only. Carrying physical cargo or riders, freight payouts and on-foot loading need separate integration. Check both a local driver and a nearby observer on staging, including handoff, reset and reconnect.
+
+## Shared alloy finish
+
+The fleet alloy standard is applied at runtime to the measured rim slots of the
+11 pickup/recovery models, city bus, garbage truck, three heavy trucks, medium
+truck, stage van, dry-van semi and Silverado ambulance. The TRX and crew Raptor
+use the same policy on their full and distance models. Only identified driving
+corners are treated on the pickup models; the Baja Sprint's bed spares are
+unchanged. The semi's existing packed wheel splitter retains the same rim
+geometry and material policy. Shared wheel atlases use radial and luminance
+coverage, not global PBR changes; the ambulance also gates the outboard face.
+No model bytes, maps, wheel rig, body paint, decals, optical components, equipment
+or suspension settings are replaced.
+
+Verify on staging in Utility and pickup previews and on the actual road model:
+rotate to both sides in daylight and at night, inspect rims and tread separately,
+then steer and roll the vehicle. Check the ambulance's existing door, wheel,
+lights and siren behavior remains intact. The Tatra 815 and forklift require
+a separate material isolation pass; do not apply an unmasked alloy treatment
+to their shared textures. Headless geometry and shader contract tests are not
+visual or live driving evidence.

@@ -1,3 +1,4 @@
+import { prepareUtilityAlloys } from "./utilityAlloyFinish.ts";
 import { pickupOptics } from "./pickupRoadOptics.ts";
 import { fitStreetGrille } from "./streetGrille.ts";
 import { miataFitId } from "../miataBase.ts";
@@ -542,7 +543,9 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   const identity = roots.map(root => cleanTouringIdentity(id, root));
   const mirrors = roots.map(root => fitVehicleMirrors(root, id));
   const external = roots.map(root => fitAdventureMirrors(id, root));
+  const releaseAlloys = prepareUtilityAlloys(id, ...roots);
   return () => {
+    releaseAlloys?.();
     for (const restore of external) restore?.();
     for (const restore of mirrors) restore?.();
     for (const restore of identity) restore?.();
