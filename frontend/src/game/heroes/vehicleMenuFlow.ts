@@ -14,6 +14,12 @@ export function vehicleFacets(category: WorkshopCategory): readonly VehicleFacet
   return ["Class", ...extra, "Collection", "Access"];
 }
 
+export const vehicleWorkshopModes = [
+  { id: "paint", label: "Visual" },
+  { id: "performance", label: "Performance" },
+] as const;
+export type VehicleWorkshopMode = (typeof vehicleWorkshopModes)[number]["id"];
+
 export const vehicleShortcuts = { A:"Customize", X:"Set main", Y:"Favorite", VIEW:"Hide interface" } as const;
 export const vehicleActions = {
   bay: "Place in bay",

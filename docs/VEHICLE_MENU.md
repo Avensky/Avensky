@@ -15,10 +15,13 @@ flowchart TD
   Refine -->|Search or choose a picture| Results
   Cards -->|Focus or tap| Preview["Preview selected vehicle"]
   Preview -->|A · Customize| Studio["Available parts and builds"]
-  Studio -->|Body kits| Collection["My cars · select or buy a copy, spend Veyrite"]
-  Studio -->|Body kits| Learned["Learn a build · preview parts or the set · apply"]
-  Studio -->|Single cab| Street["Mexican GTR or Border Patrol · preview kit or individual parts"]
-  Street -->|Apply or discard| Studio
+  Studio --> Visual["Visual"]
+  Studio --> Performance["Performance"]
+  Visual -->|Body kits| Collection["My cars · select or buy a copy, spend Veyrite"]
+  Visual -->|Body kits| Learned["Learn a build · preview parts or the set · apply"]
+  Visual -->|Single cab| Street["Mexican GTR or Border Patrol · preview kit or individual parts"]
+  Street -->|Apply or discard| Visual
+  Performance --> Setup["Stock specifications and compatible upgrades"]
   Studio -->|Back| Cards
   Preview -->|View or eye| Hidden["Preview without interface"]
   Hidden -->|View, eye or Back| Preview
@@ -71,7 +74,7 @@ The secondary focus cycle is **catalog → zoom → tools → world**. It wraps 
 | Toggle favorite | Y | Y | Tap Favorite |
 | Hide or restore the interface | View | Activate the eye | Tap the eye |
 
-The left stick turns the vehicle on the platform. The right stick orbits the exterior camera. Both work with the interface hidden. Fixed detail and cockpit shots keep their camera constraints. The D-pad alone moves focus between cards. A on the selected vehicle opens customization when available. On an explicitly focused tool A activates that tool. The editor retains its hold to change the main vehicle.
+The left stick turns the vehicle on the platform. The right stick orbits the exterior camera. Both work with the interface hidden. Fixed detail and cockpit shots keep their camera constraints. The D-pad alone moves focus between cards. A on the selected vehicle opens the studio. Hero and fleet vehicles share Visual and Performance tabs; additional hero editors stay available for compatible vehicles. Visual owns finish, body kits and equipment; Performance owns stock specifications and supported setup or power upgrades. A reference model still gets both tabs, but never gains an editable part, an entitlement or world admission merely by opening them. On an explicitly focused tool A activates that tool. The editor retains its hold to change the main vehicle.
 
 The upper right is for commands that depend on the vehicle or its location. Use LT from the catalog to reach the last available group, then Left or Right to choose a command. Up or Down from the header returns to the catalog. A review link offers Open in Garage. Reference vehicles only expose supported previews.
 

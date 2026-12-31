@@ -640,7 +640,7 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
   padding:clamp(8px,1vw,16px); background:var(--catalog-face); border:1px solid var(--catalog-line);
   color:var(--app-text); touch-action:pan-y; scrollbar-width:thin;
 }
-.fleet-customizer h3 { margin:0 0 10px; color:var(--app-accent); font:italic 900 clamp(16px,1.6vw,25px)/1.2 system-ui; text-transform:uppercase; }
+.fleet-stock-stats { margin:0 0 12px; font:700 14px/1.4 system-ui; color:var(--app-text); }
 .fleet-customizer :is(summary,.menu-control) {
   min-height:44px; width:100%; cursor:pointer; font:700 14px/1.25 system-ui; text-align:left; padding:13px 8px;
   border-top:1px solid var(--catalog-line);
