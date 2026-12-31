@@ -251,7 +251,7 @@ mod tests {
         let mut previous = *w.bodies[h].translation();
         let corridor = matches!(grid, Grid::Corridor);
         let fork = matches!(grid, Grid::Fork);
-        let timeout = if corridor || fork || outer { 60. + stations[n-1] / 4. }
+        let timeout = if corridor || fork || outer || return_loop { 60. + stations[n-1] / 4. }
             else if avenue || boulevard || ramp || station || exit4 { 540. } else { 180. };
         for tick in 1..=(timeout / SIMULATION_DT) as usize {
             ticks = tick;
@@ -534,6 +534,15 @@ mod tests {
     }
 
     #[test]
+    fn regional_palm_exit4_north_to_palm() {
+        let guide = super::super::crossing::connector_guide("coronadoToPalm");
+        assert!(guide[0][2] > 15475.);
+        let end = guide.last().unwrap();
+        assert!(end[2] < 14660. && end[0] < 7070.);
+        drive_fixture(&resample(&guide), Grid::CoronadoLoop, "coronadoToPalm");
+    }
+
+    #[test]
     fn regional_palm_exit4_outer_hill_both_directions() {
         // Independent target heights across the soil crest. The car must
         // stay on all four wheels without touching any pavement.
@@ -601,6 +610,7 @@ mod tests {
         // Retain both older starts. Then drive the ramp, right turn and
         // westbound approach through Saturn to 9th with no further spawn.
         connector("exit4West", Grid::Exit4);
+        connector("coronadoToPalm", Grid::CoronadoLoop);
         // Each center-pocket departure gets its own stock BRZ start.
         connector("greenBayLeft", Grid::CoronadoTurn);
         connector("nestorLeft", Grid::CoronadoTurn);

@@ -1,4 +1,5 @@
 import {coronadoNorthExit} from "./exitApproach.ts";
+import {streetCorner} from "./curbReturn.ts";
 import trace from "./palmGridTrace.json" with {type:"json"};
 
 // Local coordinates: look across the avenue toward the freeway, positive
@@ -43,3 +44,14 @@ export const outerJunction=splitRampIntersection({
   entranceLanes:2,approachLanes:2,receivingLanes:1,offset:1.075,
   separator:1.75,shoulder:.75,laneWidth:coronadoNorthExit.laneWidth,
 });
+
+// Leave the entrance curb to its curved slip lane. The three remaining
+// corners follow the actual lane counts and the opposing road's offset.
+export function splitRampCorners(layout:ReturnType<typeof splitRampIntersection>,streetRadius:number,exitRadius:number){
+  return {
+    west:streetCorner(layout.doubles-layout.approachWidth,-1,-1,streetRadius),
+    east:streetCorner(layout.doubles+layout.receivingWidth,1,-1,streetRadius),
+    off:streetCorner(layout.exit.max,1,1,exitRadius)
+  };
+}
+export const outerCorners=splitRampCorners(outerJunction,10.35,9.6);

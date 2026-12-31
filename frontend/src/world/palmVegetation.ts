@@ -7,7 +7,7 @@ import { applyTreeWind } from "../worldBuilder/scene/treeWind.ts";
 import { weatherAt } from "./weather.ts";
 
 export type GardenSpecies = "helios" | "datePalm" | "rose" | "oleander" | "laurel";
-export type PlantModelId = GardenSpecies | "agave" | "sycamore";
+export type PlantModelId = GardenSpecies | "sycamore";
 export type PlantModel = {
   parts: {geometry: BufferGeometry; material: Material | Material[]}[];
   updateTime?: (seconds:number) => void;
@@ -19,22 +19,21 @@ type Sector = { layers: Layer[]; plants: PlantPlacement[] };
 
 // Species is a property of the root, independent of distance, instance
 // budgets and which model loaded first.
-export function gardenSpecies(p: PlantPlacement):PlantModelId {
+export function gardenSpecies(p: PlantPlacement):PlantModelId | undefined {
   switch(p.kind) {
     case "palm": return p.height>=9.4 ? "helios" : "datePalm";
     case "flower": return p.yaw<2.6 ? "rose" : "oleander";
     case "bush": return "laurel";
     case "tree": return "sycamore";
-    case "agave": return "agave";
+    // Older beds reserve these roots. Leave them empty until art is approved.
+    case "agave": return undefined;
   }
 }
 
-// Near radius, full-mesh budget, last visible distance. At 92 triangles
-// the authored agave can keep the same geometry throughout its range.
+// Near radius, full-mesh budget and last visible distance.
 const detail = {
   helios: [81,18,650], datePalm: [81,18,650], sycamore: [65,9,650],
   rose: [32,16,225], oleander: [32,18,225], laurel: [32,18,225],
-  agave: [210,512,210],
 } as const;
 
 function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
@@ -104,7 +103,7 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
   }
   const near=tier(model.parts,limit,id);
   let far:ReturnType<typeof tier>|undefined, atlas:ReturnType<typeof plantAtlas>|undefined;
-  let pending=id!=="agave";
+  let pending=true;
   const candidates:Candidate[]=[];
   const retained=new Set<PlantPlacement>();
   return {
@@ -142,7 +141,6 @@ function batch(root: Object3D, id: PlantModelId, model: PlantModel) {
       far?.commit();
     },
     animate(seconds:number,wind:ReturnType<typeof weatherAt>) {
-      if(id==="agave") return;
       model.updateTime?.(seconds);
       near.animate(seconds,wind);
       far?.animate(seconds,wind);
@@ -176,7 +174,8 @@ export function createPalmVegetation(root: Object3D, signal: AbortSignal, start 
   function arrange(x: number, z: number) {
     for (const {plants} of sectors.values()) for (const p of plants) {
       const dx=p.x-x, dz=p.z-z;
-      batches.get(gardenSpecies(p))?.offer(p,dx*dx+dz*dz);
+      const id=gardenSpecies(p);
+      if(id) batches.get(id)?.offer(p,dx*dx+dz*dz);
     }
     for(const b of batches.values()) b.place();
     x0=x; z0=z; dirty=false;
@@ -208,7 +207,7 @@ export function createPalmVegetation(root: Object3D, signal: AbortSignal, start 
     },
     tick(x: number, z: number, now: number, gl?:WebGLRenderer) {
       if (!batches.size || !Number.isFinite(x+z+now)) return false;
-      // At most one eight-view texture per frame across the whole corridor.
+      // At most one foliage atlas per frame across the whole corridor.
       if(gl) for(const b of batches.values()) if(b.bake(gl)) { dirty=true;break; }
       const rebuild = dirty || Math.hypot(x-x0,z-z0)>5 || still!==!!reduced?.matches;
       still = !!reduced?.matches;

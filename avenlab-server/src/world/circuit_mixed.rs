@@ -306,7 +306,10 @@ impl Catalog {
             let streets = (4460.0..=6700.0).contains(&x) && (14180.0..=15550.0).contains(&z);
             let coronado = CORONADO_BOUNDS.into_iter().any(|bounds| {
                 let [w, e, n, s] = bounds.map(f64::from);
-                (w-20.0..=e+20.0).contains(&x) && (n-20.0..=s+20.0).contains(&z)
+                // Deep freeway cuts blend over 32 m. Include the adjacent
+                // 10 m page owner without enlarging deck admission.
+                let pad = 32. + 10.;
+                (w-pad..=e+pad).contains(&x) && (n-pad..=s+pad).contains(&z)
             });
             let main = (6860.0..=7120.0).contains(&x) && (13180.0..=14130.0).contains(&z);
             let station = (7210.0..=7610.0).contains(&x) && (14390.0..=14820.0).contains(&z);

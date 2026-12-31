@@ -84,6 +84,7 @@ export const palmVistas = {
   rainbow: { title:"Rainbow bus pull-in", eye:[3961,12.7,14390], aim:[3932,4.3,14354], focus:[3929,14355], fov:54 },
   bikeway: { title:"Bayshore bike connection", eye:[4097,28,14034], aim:[4066,2.3,13987], focus:[4068,13980], fov:54 },
   seacoast: { title:"Beach sidewalk", eye:[3195,8,14653], aim:[3090,3.9,14649], focus:[3125,14650], fov:53 },
+  northlink: { title:"I-5 North · Coronado to Palm", eye:[7320,342,15225], aim:[7257,4,15146], focus:[7257,15146], fov:64 },
   exit4sign: { title:"I-5 South · Coronado Avenue sign", eye:[7156.06,5.5,15042.85], aim:[7174.4,7.05,15095], focus:[7174.4,15095], fov:48 },
   exit4: { title:"I-5 South · Exit 4 turns", eye:[7374.5,13.35,15426], aim:[7379,13,15472], focus:[7379.97,15459], fov:51 },
   exit4west: { title:"Coronado Ave · west over Exit 4", eye:[7655,589,15305], aim:[7525,8,15410], focus:[7500,15425], fov:78 },

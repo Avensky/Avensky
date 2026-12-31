@@ -4,6 +4,25 @@ use super::super::{POINT_LOMA_MANIFEST, native_pavement, open, paved_wheels, rac
 mod baja_drive;
 
 #[test]
+fn regional_palm_freeway_banks_match_client_samples_on_both_exits() {
+    let (p, n) = (plan(), north_plan());
+    for [x,z,expected] in [[7050_f32,14911.,7.475],[7120.,14800.,2.485],[7140.,14800.,5.9397],
+        [7160.,14800.,5.155],[7200.,14980.,8.5478],[7250.,15090.,12.9944]]
+    {
+        let base = grade(x.into(),13.,z.into(),false) as f32;
+        let ground = freeway_bank(&p,&n,x,base,z);
+        assert!((ground-expected).abs()<0.002, "Palm at {x},{z}: {ground}");
+        assert_eq!(freeway_bank(&p,&n,x,1.,z),1.);
+    }
+    let exit = exit4::load();
+    let trim = exit.terrain();
+    for (x,h) in [(7436.5,4.9206),(7446.5,7.9543),(7456.5,11.1104),(7470.5,13.)] {
+        assert!((trim(x,13.,15300.)-h).abs()<0.003, "Coronado at {x}");
+        assert_eq!(trim(x,1.,15300.),1.);
+    }
+}
+
+#[test]
 fn regional_coronado_avenue_blends_high_ground_to_the_untouched_survey() {
     use super::super::{FRAME, MixedRing, Scene};
     use crate::{loose_surface::Surface, weather::pavement::PAVEMENT_TAG};

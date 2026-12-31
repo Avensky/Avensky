@@ -109,7 +109,8 @@ test("Exit 4 retains independent highway and ramp counts across both bridge appr
   assert.ok(!onPalmStreet(x+5,z) && !onPalmStreet(7545,z));
   assert.equal(g.terminal.installed,true);
   assert.equal(g.i5SB.lanes.forward,4);
-  assert.equal(g.i5NB.installed,false);
+  assert.equal(g.i5NB.installed,true);
+  assert.deepEqual(g.i5NB.lanes,g.i5SB.lanes);
   assert.equal(g.exitCoronadoSB.lanes.forward,1);
   assert.equal(g.exitCoronadoSB.source,"photo");
   assert.deepEqual(g.exitCoronadoSB.approach.turns,["left","through","right"]);
