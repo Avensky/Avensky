@@ -33,10 +33,12 @@ import {useSocialStore} from '/src/store/social/socialStore.ts';
 import {useHeroLoadouts} from '/src/vehicles/cosmetics/heroLoadouts.ts';
 import {usePreferencesStore} from '/src/store/preferences/preferencesStore.ts';
 import {useAppTheme} from '/src/theme/useAppTheme.ts';
-useSocialStore.setState({view:{full_garage:true,profile:{id:'browse-fixture',name:'Driver',progression:{default_hero:'brz',hero_loadouts:{}}}}});
+const home={id:33,map:'binational_practice',mode:null,listed:true,locked:false,regional_garage_fleet:true};
+useSocialStore.setState({view:{full_garage:true,regional_world_id:home.id,main_world_id:home.id,worlds:[home],
+ profile:{id:'browse-fixture',name:'Driver',progression:{default_hero:'brz',hero_loadouts:{}}}}});
 window.fixtureIds=()=>workshopResults(entries,'all',initialCatalogPosition('brz'),'brz').results.map(item=>item.id);
 useHeroLoadouts.getState().adopt('browse-fixture','brz');
-usePreferencesStore.setState({menuHeaderStyle:'angled'});
+usePreferencesStore.setState({menuHeaderStyle:'angled',inputDevice:navigator.maxTouchPoints?'touch':'controller'});
 useUIStore.getState().setScreen('heroes','vehicle');
 window.openHeroes=()=>useUIStore.getState().setScreen('heroes');
 window.fixturePanels=enabled=>useVehicleStudioStore.getState().setAvailable(enabled?'brz':null,enabled?['door-left','door-right','hood','trunk']:[]);
@@ -58,7 +60,47 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
   page.on('request',request=>{if(/\.glb(?:$|\?)/.test(request.url()))models.push(request.url());});
   await page.goto(vite.resolvedUrls.local[0]+'tests/fixtures/vehicle-browse-ui-audit.html',{waitUntil:'domcontentloaded',timeout:120000});
   await page.locator('[data-vehicle-picker]').waitFor({timeout:120000});
-  assert.equal(await page.locator('.menu-frame-header .menu-header-actions').count(),0);
+  const footer='.hero-workshop-actions';
+  const commands='.menu-frame-header .menu-header-actions';
+  if(studio){
+   await page.locator('[data-vehicle-reference=brz] img').evaluate(image=>image.decode());
+   await page.screenshot({path:output+'/'+name+'-catalog.png'});
+  }
+  assert.equal(await page.locator('[data-open-vehicle-actions],.fleet-inspect,[data-vehicle-inspect],[data-open-character]').count(),0);
+  await page.locator(commands+' [data-vehicle-drive]:enabled').waitFor();
+  assert.equal(await page.locator(commands+' [data-project-vehicle]').count(),1);
+  assert.equal(await page.locator(commands+' :is(button,[role=button]):not([data-project-vehicle],[data-vehicle-drive])').count(),0);
+  await page.locator(footer+' [data-vehicle-favorite]').waitFor();
+  const shortcuts=await page.evaluate(({commands,footer})=>{
+   const bounds=node=>node.getBoundingClientRect();
+   const box=node=>{
+    const r=bounds(node),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height,
+     reachable:node.matches(':disabled')||node.contains(hit),key:node.querySelector('[data-controller-key]')?.dataset.controllerKey};
+   };
+   const buttons=selector=>[...document.querySelectorAll(selector)].map(box);
+   return {
+    device:document.querySelector('.alpha-selection-footer').dataset.inputDevice,
+    tab:box(document.querySelector('.hero-pick-tabs [aria-selected=true]')),
+    strip:bounds(document.querySelector('.tabbed-angled-scroll')).toJSON(),
+    world:buttons(commands+' :is([data-vehicle-drive],[data-project-vehicle])'),
+    direct:buttons(footer+' :is([data-vehicle-customize],.hero-main-hold,[data-vehicle-favorite])'),
+   };
+  },{commands,footer});
+  views.push({name,section:'shortcuts',...shortcuts});
+  const context=name+' vehicle shortcuts '+JSON.stringify(shortcuts);
+  assert.equal(shortcuts.device,mobile?'touch':'controller',context);
+  assert.equal(shortcuts.direct.length,3,context);
+  assert.equal(shortcuts.world.length,2,context);
+  assert(shortcuts.tab.reachable,context);
+  const overlap=(a,b)=>a.x<b.right-1 && b.x<a.right-1 && a.y<b.bottom-1 && b.y<a.bottom-1;
+  assert(shortcuts.world.every(command=>!overlap(shortcuts.strip,command)),context);
+  for(const group of [shortcuts.direct,shortcuts.world]){
+   assert(group.every((b,i)=>b.reachable && b.x>=-1 && b.right<=width+1 && b.y>=-1 && b.bottom<=height+1 &&
+    b.width>0 && b.height>0 && (!mobile || b.width>=44 && b.height>=44) &&
+    !group.slice(i+1).some(other=>overlap(b,other))),context);
+  }
+  if(!mobile)assert.deepEqual(shortcuts.direct.map(b=>b.key).sort(),['A','X','Y'],context);
   if(studio){
    const press=selector=>mobile?page.locator(selector).tap():page.locator(selector).click();
    const selected='[data-hero="brz"][aria-pressed=true]';
@@ -70,7 +112,7 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
     const layout=await rail.evaluate(element=>{
      const box=node=>node.getBoundingClientRect();
      const rect=box(element), preview=box(element.closest('.hero-picker-preview'));
-     const obstacles=document.querySelectorAll('.vehicle-browser,.fleet-inspect button,.fleet-inspect [role=button],.vehicle-identity,.vehicle-stage');
+     const obstacles=document.querySelectorAll('.vehicle-browser,.hero-workshop-actions,.menu-header-actions,.vehicle-identity,.vehicle-stage');
      const overlaps=[...obstacles].filter(node=>{
       const other=box(node);
       return rect.left<other.right && rect.right>other.left && rect.top<other.bottom && rect.bottom>other.top;
@@ -88,10 +130,8 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
     assert(!layout.overlaps.length && layout.scrollWidth<=width,context);
    };
    await page.locator(selected).waitFor();
-   await page.locator('[data-vehicle-reference=brz] img').evaluate(image=>image.decode());
    assert.equal(await page.locator('[data-vehicle-customize]').count(),1);
-   assert.equal(await page.locator('[data-vehicle-drive],[data-vehicle-inspect],.vehicle-browser select').count(),0);
-   await page.screenshot({path:output+'/'+name+'-catalog.png'});
+   assert.equal(await page.locator('.vehicle-browser select').count(),0);
    // Stand in for the renderer's ready signal. This fixture never downloads a model.
    await page.evaluate(()=>window.fixturePanels(true));
    await press(zoom+' [aria-label="Zoom vehicle in"]');
@@ -108,22 +148,22 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
     name+' catalog fits every card and label '+JSON.stringify(cards));
    await press(zoom+' [aria-label="Reset vehicle zoom"]');
    await page.locator(zoom+' input[aria-valuetext="100%"]').waitFor();
-   await press('[data-open-vehicle-actions]');
-   await page.locator('[data-actions-back]').waitFor();
-   assert.equal(await page.locator('[data-grid-item],[data-open-filters]').count(),0);
-   await checkZoom('actions');
-   await press('[data-actions-back]');
-   await page.locator(selected).waitFor();
-   await press('[data-open-vehicle-actions]');
-   await press('[data-vehicle-inspect]');
-   await page.locator('[data-vehicle-picker][data-inspecting]').waitFor();
-   assert.equal(await page.locator('.vehicle-browser').count(),0);
-   await checkZoom('inspect');
-   await press('[data-header-back]');
+   const favorite=footer+' [data-vehicle-favorite]';
+   await press(favorite);
+   await page.locator(favorite+'[aria-pressed=true]').waitFor();
+   await press(favorite);
+   await page.locator(favorite+'[aria-pressed=false]').waitFor();
+   const eye=zoom+' .garage-hide-toggle';
+   await press(eye);
+   await page.locator(eye+'[aria-pressed=true]').waitFor();
+   assert.equal(await page.locator('.vehicle-browser').isVisible(),false);
+   if(mobile)await press(eye);
+   else await page.keyboard.press('Escape');
+   await page.locator(eye+'[aria-pressed=false]').waitFor();
    await page.locator(selected).waitFor();
    await press('[data-open-filters]');
    await page.locator('[data-layer-back]').waitFor();
-   assert.equal(await page.locator('[data-grid-item],.vehicle-browser select,[data-actions-back]').count(),0);
+   assert.equal(await page.locator('[data-grid-item],.vehicle-browser select,[data-vehicle-customize],[data-vehicle-favorite]').count(),0);
    await checkZoom('filters');
    await press('[data-filter-mode=Class]');
    await page.locator('[data-layer-option]').first().waitFor();
@@ -161,7 +201,11 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
     assert(bounds.inset>=4 && bounds.tabInset>=3 && bounds.width<=width,context);
     assert.equal(await page.locator('.menu-frame-header .menu-header-actions').count(),0);
    };
-   await press('[data-vehicle-customize]');
+   if(mobile)await press('[data-vehicle-customize]');
+   else {
+    await page.locator('.hero-pick-tabs [aria-selected=true]').focus();
+    await page.evaluate(()=>window.dispatchEvent(new CustomEvent('avenlab:panel-action',{detail:'activate'})));
+   }
    await page.locator('[data-look=wraps]').waitFor();
    await checkHeader('appearance');
    await page.locator('[data-look=wraps]').scrollIntoViewIfNeeded();
@@ -273,7 +317,7 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
   });
   assert.deepEqual(strip.ids.slice().sort(),expected.sort(),name+' all selectable IDs have a portrait');
   assert.equal(strip.unique,strip.total,name+' each vehicle appears once');
-  assert.equal(strip.maximum,name==='phone'?2:6);
+  assert([2,4,6].includes(strip.maximum),name+' catalog pages use whole rows');
   views.push({name,strip});
   for(const model of ['brz','louisiana','hawaii-rescue']){
    if(selectedModel&&selectedModel!==model)continue;
@@ -286,6 +330,9 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
    for(let i=0;i<strip.pages && !await choice.count() && await more.count();i++)await more.click();
    assert.equal(await choice.count(),1,name+' can browse to '+model);
    if(await choice.getAttribute('aria-pressed')!=='true')await choice.click();
+   // A belongs to pagination while an arrow has focus. Return it to the car.
+   await choice.focus();
+   await page.locator('[data-vehicle-customize]').waitFor();
    await page.locator('[data-vehicle-reference="'+model+'"]').waitFor();
    await page.locator('[data-vehicle-reference] img').evaluate(async image=>{await image.decode();});
    const bounds=await page.evaluate(()=>{
@@ -301,7 +348,7 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
    assert(!hideOverlapsCaption,name+' Hide Interface does not cover the caption');
    assert(bounds.caption.bottom<=bounds.footer.y,name+' caption does not cover footer');
    assert(bounds.scrollWidth<=bounds.viewportWidth,name+' has no horizontal overflow');
-   assert(bounds.customize.height>=44,name+' Customize is touch-sized');
+   if(mobile)assert(bounds.customize.height>=44,name+' Customize is touch-sized');
    views.push({name,model,...bounds});
    await page.locator('[data-vehicle-customize]').click();
    await page.locator('.vehicle-studio-preview-area [data-vehicle-reference]').waitFor();
@@ -336,7 +383,7 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
  }
  assert.deepEqual(failures,[]);assert.deepEqual(models,[],'static chooser must not request a full model');
  const sources=['src/game/heroes/VehicleBrowser.tsx','src/game/heroes/workshopGroups.ts','src/game/heroes/workshopCatalog.ts','src/game/heroes/HeroWorkshop.tsx','src/game/heroes/VehicleStudio.tsx','src/game/heroes/VehicleAppearance.tsx','src/theme/vehicleStudio.css','src/game/heroes/heroWorkshop.css','src/game/characters/characterTabs.ts','src/game/preview/vehicleBrowsePreviewStore.ts'];
- sources.push('src/game/heroes/VehicleActions.tsx','src/game/heroes/VehicleLayers.tsx','src/game/heroes/vehicleMenuFlow.ts','src/game/heroes/vehicleFilters.css',
+ sources.push('src/game/heroes/VehicleActions.tsx','src/game/heroes/HoldMainButton.tsx','src/game/heroes/VehicleLayers.tsx','src/game/heroes/vehicleMenuFlow.ts','src/game/heroes/vehicleFilters.css',
   'src/game/preview/PreviewZoom.tsx','src/game/preview/PreviewZoomSlider.tsx','src/game/preview/previewZoomSlider.css');
  const sourceSha256=Object.fromEntries(await Promise.all(sources.map(async path=>[path,createHash('sha256').update(await readFile(resolve(frontend,path))).digest('hex')])));
  const report={head:execFileSync('git',['rev-parse','HEAD'],{cwd:frontend,encoding:'utf8'}).trim(),node:process.version,browser:browser.version(),harnessSha256:createHash('sha256').update(await readFile(fileURLToPath(import.meta.url))).digest('hex'),sourceSha256,fixture:'Real HeroWorkshop UI and styles; shared 3D garage omitted. Character module is deliberately rejected once and replaced only for Retry hit testing. No device/GPU timing claims.',views,failures,modelRequests:models};

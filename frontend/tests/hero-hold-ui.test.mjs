@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {JSDOM} from 'jsdom';import {createServer} from 'vite';import {createElement as h,act} from 'react';import {createRoot} from 'react-dom/client';
-test('shared portrait selection opens settings; only a complete X hold sets main via keyboard, pointer or gamepad',async()=>{
+test('vehicle picker shortcuts work directly while the studio and pointer retain hold-to-confirm',async()=>{
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/',pretendToBeVisual:true}),original=new Map();let root,server,clock=0,id=0;const frames=new Map(),requests=[];
  const pad={index:2,id:'Xbox',connected:true,axes:[0,0,0,0],buttons:Array.from({length:16},()=>({pressed:false,value:0}))};
  for(const [k,v]of Object.entries({window:dom.window,document:dom.window.document,navigator:dom.window.navigator,HTMLElement:dom.window.HTMLElement,HTMLSelectElement:dom.window.HTMLSelectElement,Event:dom.window.Event,CustomEvent:dom.window.CustomEvent,localStorage:dom.window.localStorage,IS_REACT_ACT_ENVIRONMENT:true,requestAnimationFrame:cb=>{frames.set(++id,cb);return id;},cancelAnimationFrame:k=>frames.delete(k)})){original.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{value:v,writable:true,configurable:true});}
@@ -279,8 +279,8 @@ test('shared portrait selection opens settings; only a complete X hold sets main
   await act(async()=>prefs.getState().update({inputDevice:'keyboard'}));
   let b=document.querySelector('.hero-main-hold');assert(b.querySelector(':scope > .keyboard-key[data-keyboard-key=X]'));assert.equal(b.querySelector('.hero-main-orbit'),null);await pointer(b,'pointerdown');await advance(500);assert(Number(b.querySelector('[role="progressbar"]').getAttribute('aria-valuenow'))>0);await pointer(b,'pointerup');await advance(1500);assert.equal(requests.length,0);
   await key('KeyX');await advance(1100);await key('KeyX','keyup');await advance(200);assert.equal(requests.length,0);
-  await act(async()=>document.querySelector('.menu-frame-title [data-header-back]').click());assert.equal(document.querySelector('.vehicle-studio'),null);assert.equal(document.querySelectorAll('.hero-workshop-actions .controller-action').length,1);
-  assert.ok(document.querySelector('.fleet-inspect [data-vehicle-customize]'),'one Customize action next to the preview');
+  await act(async()=>document.querySelector('.menu-frame-title [data-header-back]').click());assert.equal(document.querySelector('.vehicle-studio'),null);
+  assert.ok(document.querySelector('.hero-workshop-actions [data-vehicle-customize]'),'Customize is a footer shortcut');
   assert.ok(document.querySelector('.hero-workshop-actions .hero-main-hold'));
   await key('KeyX');await advance(1250);await settle();assert.equal(requests.filter(r=>r.make_default).length,1);assert.equal(cache.getState().defaultHero,'camaro');assert.equal(document.querySelector('.hero-main-hold').dataset.main,'true');await advance(2000);assert.equal(requests.filter(r=>r.make_default).length,1);await key('KeyX','keyup');
   assert.equal(useSocialStore.getState().view.profile.progression.default_hero,'camaro','the save reply updates the account before its next snapshot');
@@ -328,5 +328,66 @@ test('shared portrait selection opens settings; only a complete X hold sets main
   assert(document.querySelector('.hero-main-orbit [data-controller-key=X]'));
   pad.buttons[2].pressed=true;await advance(16);await advance(600);pad.buttons[2].pressed=false;await advance(16);await advance(1000);assert.equal(cache.getState().defaultHero,'camaro');
   pad.buttons[2].pressed=true;await advance(16);await advance(1250);await settle();assert.equal(cache.getState().defaultHero,'brz');pad.buttons[2].pressed=false;await advance(16);
+
+  // Poll the real gamepad handler in the vehicle station. A card preview,
+  // favorites, and a main vehicle change each have a different side effect.
+  await act(async()=>{
+   ui.getState().setScreen('heroes','vehicle');
+   root.render(h('div',null,h(GameController),h(HeroLoadoutSync),h(HeroWorkshop,{key:'vehicle'})));
+  });
+  const press=async(index,hold=0)=>{
+   pad.buttons[index].pressed=true;
+   await advance(16);
+   if(hold)await advance(hold);
+   pad.buttons[index].pressed=false;
+   await advance(16);
+  };
+  const selected=()=>document.querySelector('[data-grid-item][aria-pressed=true]');
+  const mainCount=()=>requests.filter(r=>r.make_default).length;
+  const prior=mainCount();
+  await advance(16);
+  assert.ok(document.activeElement.matches('[role=tab][aria-selected=true]'));
+  await press(0);
+  assert.ok(document.querySelector('.vehicle-studio'),'A on the active category opens the selected vehicle');
+  await press(1);
+  assert.equal(selected().dataset.hero,'brz');
+  await press(15);
+  assert.equal(selected().dataset.hero,'supra','D-pad right previews without selecting a command');
+  await press(0);
+  assert.ok(document.querySelector('.vehicle-studio'),'A on the selected card also opens Customize');
+  await press(1);
+  assert.equal(selected().dataset.hero,'supra');
+  await press(3,1000);
+  assert.deepEqual(prefs.getState().favoriteVehicles,['supra'],'held Y favorites the highlighted vehicle once');
+  assert.equal(cache.getState().defaultHero,'brz');
+  assert.ok(document.activeElement===selected(),'a favorite shortcut preserves card focus');
+  await press(3);
+  assert.deepEqual(prefs.getState().favoriteVehicles,[]);
+  await press(8);
+  assert.equal(drive.getState().panelsHidden,true,'View shares the eye toggle');
+  await press(3);
+  assert.deepEqual(prefs.getState().favoriteVehicles,[],'hidden shortcuts cannot favorite');
+  await press(1);
+  assert.equal(drive.getState().panelsHidden,false);
+  assert.equal(ui.getState().screen,'heroes');
+  await act(async()=>document.querySelector('[data-open-filters]').focus());
+  assert.ok(!document.querySelector('[data-vehicle-customize]'),'an A prompt follows the focused tool');
+  await press(0);
+  assert.ok(document.querySelector('[data-filter-results]'),'A opens Refine when the tool has focus');
+  await press(3);
+  await press(2);
+  await settle();
+  assert.deepEqual(prefs.getState().favoriteVehicles,[]);
+  assert.equal(mainCount(),prior,'Refine never accepts a stale main or favorite shortcut');
+  await press(1);
+  assert.equal(selected().dataset.hero,'supra');
+  await act(async()=>selected().focus());
+  await press(2);
+  await settle();
+  assert.equal(cache.getState().defaultHero,'supra','one short X press changes main in the catalog');
+  assert.equal(mainCount(),prior+1);
+  await press(2,1300);
+  await settle();
+  assert.equal(mainCount(),prior+1,'pressing X on the main vehicle does not duplicate saves');
  }finally{if(root)await act(async()=>root.unmount());await server?.close();dom.window.close();if(oldNow)Object.defineProperty(performance,'now',oldNow);else delete performance.now;for(const [k,v]of original)if(v)Object.defineProperty(globalThis,k,v);else delete globalThis[k];}
 });

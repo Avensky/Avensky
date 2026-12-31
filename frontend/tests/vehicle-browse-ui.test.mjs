@@ -130,13 +130,9 @@ test('vehicle browsing keeps cached references until the matching model is visib
       await click('[data-layer-option="'+value+'"]');
       assert.ok(selected(),'applying an available facet returns to a selected card');
     };
-    const actions=async()=>{
-      await click('[data-open-vehicle-actions]');
-      assert.equal(document.querySelector('[data-grid-item]'),null,'actions replace the vehicle grid');
-      assert.equal(document.querySelector('[data-open-filters]'),null,'only one right-hand layer can be active');
-      assert.ok(document.activeElement.matches('[data-actions-back]'),'opening Actions cannot focus a departure');
-    };
-    const launch=()=>document.querySelector('[data-fleet-launch]');
+    const launch=()=>document.querySelector('.menu-frame-header [data-fleet-launch]');
+    const favorite=()=>document.querySelector('.hero-workshop-actions [data-vehicle-favorite]');
+    const fleetPrimary='.hero-workshop-actions [data-vehicle-inspect][aria-pressed=false]';
     const session = social.getState().view;
     const garage = async (titles, developer=false) => act(async()=>social.setState({view:{
       ...session,permissions:{game_master:developer},profile:{...session.profile,progression:{
@@ -172,9 +168,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(slider.getAttribute('aria-valuetext'),'100%');
     await act(async()=>selected().focus());
     await control('next_option');
-    assert.ok(document.activeElement.closest('.fleet-inspect'),'RT moves from the selected vehicle to its actions');
-    await control('next_option');
-    assert.ok(rail.contains(document.activeElement),'RT reaches the zoom rail');
+    assert.ok(rail.contains(document.activeElement),'RT goes directly from the selected vehicle to zoom');
     assert.equal(slider.value,'0','toolbar navigation does not zoom or choose a vehicle');
     await act(async()=>slider.focus());
     await control('right');
@@ -198,19 +192,24 @@ test('vehicle browsing keeps cached references until the matching model is visib
       ['ALL','ROAD','UTILITY','LAW','AIR','WATER','CONCEPTS']);
     assert.equal(document.querySelectorAll('[data-grid-item]').length,6);
     assert.match(document.querySelector('.vehicle-identity').textContent,/Sports coupe.*Garage.*Subaru BRZ/);
-    assert.equal(document.querySelector('.menu-frame-header .menu-header-actions'),null,'the vehicle picker leaves the upper right clear');
+    assert.ok(!document.querySelector('.fleet-inspect, [data-open-vehicle-actions], [data-actions-back]'),
+      'the catalog has no separate Customize or Actions toolbar');
     assert.equal(reference().querySelector("strong").textContent, "Subaru BRZ");
     const picker=document.querySelector('[data-vehicle-picker]');
-    assert.equal(document.querySelector('.hero-workshop-actions .controller-action:not(.hero-main-hold)'),null,
-      'the footer does not duplicate Customize');
-    assert.equal(document.querySelector('[data-vehicle-drive]'),null,'departing requires a separate choice');
+    assert.equal(document.querySelectorAll('[data-vehicle-customize]').length,1);
+    assert.ok(document.querySelector('.hero-workshop-actions [data-vehicle-customize]'));
+    assert.ok(!document.querySelector('[data-vehicle-drive]:enabled'), 'a missing world cannot admit a departure');
     await click('#hero-workshop-role-tab-law');
     assert.equal(selected().dataset.hero,'enforcer','Law selects the first visible match when BRZ is out of scope');
     assert.match(document.querySelector('.vehicle-identity').textContent,/Marussia B2 Enforcer/);
     assert.equal(reference().dataset.vehicleReference,'enforcer');
-    await actions();
-    assert.equal(document.querySelector('[data-vehicle-favorite]').dataset.vehicleFavorite,'enforcer');
-    await control('back');
+    assert.equal(favorite().dataset.vehicleFavorite,'enforcer');
+    await key('KeyY');
+    assert.equal(favorite().getAttribute('aria-pressed'),'true');
+    assert.deepEqual(prefs.getState().favoriteVehicles,['enforcer']);
+    await key('KeyY');
+    assert.equal(favorite().getAttribute('aria-pressed'),'false');
+    assert.equal(loadouts.getState().defaultHero,'brz','Y never changes the main car');
     await control('previous_tab');
     assert.equal(picker.dataset.heroFilter,'trucks','LB moves to the preceding primary tab');
     await control('previous_tab');
@@ -246,13 +245,15 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(document.querySelector('canvas'),canvas);
     assert.equal(characterLoads,0);
     assert.equal(document.querySelector('[data-vehicle-customize]').disabled,false);
-    await actions();
-    await click('[data-vehicle-inspect]');
-    assert.equal(browse.getState().inspecting,true);
-    assert.equal(document.querySelectorAll('[data-grid-item]').length,0);
-    assert.equal(picker.hasAttribute('data-catalog-first'),false,'inspect always fills the open area');
+    assert.ok(!document.querySelector('[data-vehicle-inspect]'),'the live vehicle uses one room view');
+    await click('.garage-hide-toggle');
+    assert.equal(document.querySelector('.garage-hide-toggle').getAttribute('aria-pressed'),'true');
+    assert.equal(browse.getState().inspecting,false,'hiding the interface keeps the same preview');
+    await key('KeyY');
+    assert.deepEqual(prefs.getState().favoriteVehicles,[],'a hidden menu cannot favorite the car');
     await control('back');
-    assert.equal(document.activeElement.dataset.hero,'brz');
+    assert.equal(document.querySelector('.garage-hide-toggle').getAttribute('aria-pressed'),'false');
+    assert.equal(selected().dataset.hero,'brz');
     assert.ok(picker.hasAttribute('data-catalog-first'),'Back restores the chosen layout');
     await click('[data-open-filters]');
     await click('[aria-label="Swap vehicle and catalog"]');
@@ -304,7 +305,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
     await typeQuery('no such kayak');
     await click('[data-filter-results]');
     assert.ok(document.querySelector(".vehicle-empty"));
-    assert.equal(document.querySelector('[data-open-vehicle-actions]:not(:disabled),[data-vehicle-customize]:not(:disabled)'),null,
+    assert.ok(!document.querySelector('[data-vehicle-drive]:enabled,[data-vehicle-customize]:enabled,[data-vehicle-favorite]:enabled,[data-project-vehicle]:enabled'),
       'no stale vehicle actions are usable for empty results');
     await click('.vehicle-empty [data-filter-clear]');
     assert.equal(document.querySelectorAll("[data-grid-item]").length, 6);
@@ -323,22 +324,17 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.ok(study.querySelector('.fleet-portrait img'));
     await previewCard('[data-fleet-reference]');
     assert.equal(browse.getState().fleetIllustration, true);
-    await actions();
     assert.equal(launch().disabled, true);
-    await control('back');
     assert.match(document.querySelector('.vehicle-identity').textContent, /Preview only.*Scale study/);
     assert.ok(document.querySelector('[data-hero=tank]'),'tracked vehicles stay available beside work trucks');
     assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft),
       ['review-strand-rescue-08','stage-garbage-truck','stage-zbl-excavator']);
     await previewCard('[data-fleet-craft="review-strand-rescue-08"]');
-    await actions();
     assert.equal(launch().disabled,true);
     assert.match(launch().textContent,/Preview only/);
-    await control('back');
     await previewCard('[data-fleet-craft="stage-garbage-truck"]');
     const marina={id:44,staging_marina:true};
     await act(async()=>social.setState({view:{...session,worlds:[marina]}}));
-    await actions();
     assert.match(launch().textContent,/Drive at marina/);
     const palm = {id:33,map:'binational_practice',mode:null,listed:true,locked:false,regional_garage_fleet:true};
     await act(async()=>social.setState({view:{...social.getState().view,
@@ -347,8 +343,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(launch().disabled,false);
     assert.equal(document.querySelector('[data-trunk-nitrous]'),null,'the work route uses the stock chassis');
     const {useWorkEquipment}=await load("game/heroes/workEquipmentStore.ts");
-    await control('back');
-    await click('.fleet-inspect .garage-customize');
+    await click(fleetPrimary);
     const moves=[];
     const equipment=()=>[...document.querySelectorAll('.work-print')].find(section=>section.querySelector('summary')?.textContent==='Rear hopper');
     assert.equal(equipment(),undefined,'wait until a matching rig is ready');
@@ -362,14 +357,12 @@ test('vehicle browsing keeps cached references until the matching model is visib
     await control('back');
     await previewCard('[data-fleet-craft="review-strand-rescue-08"]');
     assert.equal(browse.getState().fleetVehicle.id,'review-strand-rescue-08');
-    await actions();
     assert.equal(browse.getState().fleetIllustration,false);
     assert.match(launch().textContent,/Drive Out/);
     assert.equal(launch().disabled,false);
     assert.equal(document.querySelector('[data-trunk-nitrous]'),null);
     assert.equal(loadouts.getState().defaultHero,'brz');
-    await control('back');
-    await click('.fleet-inspect .garage-customize');
+    await click(fleetPrimary);
     assert.equal(equipment(),undefined,'switching vehicles hides the old rig');
     await act(async()=>useWorkEquipment.setState({command:undefined}));
     const finish = document.querySelector('[aria-label="Paint finish"]');
@@ -395,7 +388,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(document.querySelector('[aria-label="Zoom vehicle in"]'),null);
     await act(async()=>new Promise(resolve=>setTimeout(resolve,340)));
     assert.equal(browse.getState().fleetPhase,'loading','3D starts automatically for the selected trial');
-    await click('.fleet-inspect button[aria-pressed="false"]');
+    await click(fleetPrimary);
     assert.equal(browse.getState().inspecting,true);
     assert.equal(document.querySelector('.vehicle-browser'),null);
     await control('back');
@@ -412,12 +405,10 @@ test('vehicle browsing keeps cached references until the matching model is visib
     const drone=browse.getState().fleetVehicle;
     assert.equal(drone?.id,'hornet-quadcopter');
     await act(async()=>social.setState({view:{...social.getState().view,worlds:[palm,marina]}}));
-    await actions();
     assert.equal(launch().disabled,true,'an assigned regional garage never redirects an unavailable aircraft to a marina');
     assert.doesNotMatch(launch().textContent,/marina/i);
     assert.equal(document.querySelector('.hero-main-hold'),null,'trial vehicles cannot overwrite the career favorite');
     assert.equal(loadouts.getState().defaultHero,'brz');
-    await control('back');
     await click('#hero-workshop-role-tab-sea');
     assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft),['stage-uss-nimitz']);
     await previewCard('[data-fleet-craft="stage-uss-nimitz"]');
@@ -429,17 +420,15 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(browse.getState().fleetPhase,'loading','a late drone cannot replace the current profile');
     await act(async()=>settleFleetPreview(browse.getState().fleetVehicle,'failed'));
     assert.match(document.querySelector('.fleet-projection').textContent,/unavailable/);
-    await actions();
     await click('[data-vehicle-action=retry]');
     assert.equal(browse.getState().fleetPhase,'loading','a failed request can be retried');
-    await actions();
     assert.equal(launch().disabled,true);
     assert.doesNotMatch(launch().textContent,/marina/i);
     await act(async()=>social.setState({view:{...session,worlds:[marina]}}));
     assert.match(launch().textContent,/Sail at marina/,'standalone marina compatibility is retained');
+    assert.equal(browse.getState().inspecting,true,'the header leaves the fleet view in place');
     await control('back');
-    assert.equal(browse.getState().inspecting,true,'Back from actions reveals the prior inspection');
-    await control('back');
+    assert.equal(browse.getState().inspecting,false);
     await click('#hero-workshop-role-tab-cars');
     const visibleIds = () => [...document.querySelectorAll('.vehicle-strip [data-grid-item]')].map(el => el.dataset.hero || el.dataset.fleetCraft || el.dataset.fleetReference);
     assert.deepEqual(visibleIds(), ['brz','supra','skyline34','ae86','camaro','charger70']);
@@ -449,20 +438,18 @@ test('vehicle browsing keeps cached references until the matching model is visib
       main_world_id:palm.id,regional_world_id:palm.id,
       worlds:[{...palm,regional_garage_fleet:false,regional_baja_trial:true,regional_work_fleet:true},marina]}}));
     await previewCard('[data-fleet-craft="review-tacoma-baja"]');
-    await actions();
     assert.equal(launch().disabled,true,'work-only server');
     assert.doesNotMatch(document.querySelector('[data-vehicle-picker]').textContent,/Palm Ave/);
-    assert.ok(document.querySelector('[data-vehicle-picker] [data-fleet-launch]'));
+    assert.equal(launch().dataset.fleetLaunch,'review-tacoma-baja');
     const star='[data-vehicle-favorite="review-tacoma-baja"]';
     await click(star);
     assert.equal(document.querySelector(star).getAttribute('aria-pressed'),'true');
-    await control('back');
     await click('[aria-label="Show favorite vehicles"]');
     assert.deepEqual(visibleIds(),['review-tacoma-baja']);
     assert.ok(document.querySelector('[data-grid-item][data-favorite=true]'));
     await click('[aria-label="Show favorite vehicles"]');
-    await click('.fleet-inspect .garage-customize');
-    assert.equal(document.querySelector('.menu-frame-header .menu-header-actions'),null);
+    await click(fleetPrimary);
+    assert.ok(!document.querySelector('.menu-frame-header [data-open-character]'));
     assert.ok(document.querySelector('.fleet-customizer details[open] [aria-label="Body tint"]'));
     assert.equal(document.querySelector('.inspection-views'),null);
     await click('.vehicle-swatches [aria-label="Cobalt blue"]');
@@ -470,14 +457,26 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(loadouts.getState().defaultHero,'brz');
     await control('back');
     assert.equal(document.querySelector('.fleet-customizer'),null);
-    await actions();
     assert.equal(document.querySelector(star).getAttribute('aria-pressed'),'true');
     await act(async()=>social.setState({view:{...social.getState().view,
       worlds:[palm]}}));
     assert.equal(launch().disabled,false);
     assert.match(launch().textContent,/Drive Out/);
     const {projectedVehicle,eligibleProjection,useGarageProjection}=await load('game/preview/garageProjection.ts');
-    await click('[data-project-vehicle="review-tacoma-baja"]');
+    await act(async()=>selected().focus());
+    await control('previous_option');
+    assert.ok(document.activeElement.closest('.menu-frame-header [data-vehicle-zone="world"]'),
+      'LT from the selected truck reaches the available world commands');
+    assert.equal(document.activeElement.dataset.projectVehicle,'review-tacoma-baja');
+    await control('right');
+    assert.ok(document.activeElement===launch(),'the D-pad moves between available header commands');
+    await control('left');
+    assert.equal(document.activeElement.dataset.projectVehicle,'review-tacoma-baja');
+    assert.equal(ui.getState().screen,'heroes','world commands wait for explicit activation');
+    await control('next_option');
+    assert.ok(document.activeElement===selected(),'RT returns to the current truck without departing');
+    await control('previous_option');
+    await control('activate');
     assert.equal(ui.getState().screen,'main');
     assert.equal(projectedVehicle()?.craft?.id,'review-tacoma-baja');
     assert.equal(loadouts.getState().defaultHero,'brz','projecting a truck keeps the saved default');
@@ -491,7 +490,6 @@ test('vehicle browsing keeps cached references until the matching model is visib
     });
     assert.equal(browse.getState().fleetVehicle?.id,'review-tacoma-baja');
     assert.equal(document.querySelector('canvas'),canvas);
-    await actions();
     const reset='[data-project-vehicle="review-tacoma-baja"]';
     assert.match(document.querySelector(reset).textContent,/Return to platform/);
     await click(reset);
@@ -528,7 +526,6 @@ test('vehicle browsing keeps cached references until the matching model is visib
     await previewCard('[data-fleet-craft="stage-supra-1998"]');
     await act(async()=>new Promise(resolve=>setTimeout(resolve,340)));
     await act(async()=>settleFleetPreview(browse.getState().fleetVehicle,'ready'));
-    await actions();
     const mount = '[data-trunk-nitrous]';
     assert.equal(document.querySelector(mount).getAttribute('aria-pressed'),'false');
     await click(mount);
@@ -536,7 +533,6 @@ test('vehicle browsing keeps cached references until the matching model is visib
     await click(mount);
     assert.equal(document.querySelector(mount).getAttribute('aria-pressed'),'false');
     assert.doesNotMatch(launch().textContent,/marina/i);
-    await control('back');
 
     await act(async()=>ui.getState().setScreen('heroes'));
     await click('[data-open-character]');

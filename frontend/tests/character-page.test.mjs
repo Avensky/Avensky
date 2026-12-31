@@ -1643,8 +1643,8 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         assert.equal(chosen(), 'camaro');
         assert.equal(loadouts.getState().defaultHero, 'brz', 'previewing a portrait preserves the equipped main');
         assert.equal(document.querySelector('.vehicle-studio'), null);
-        const customize = document.querySelector('[data-vehicle-customize]');
-        assert.equal(customize.textContent, 'Customize');
+        const customize = document.querySelector('.hero-workshop-actions [data-vehicle-customize]');
+        assert.equal(customize.lastChild.textContent, 'Customize');
         await act(async () => customize.click());
         assert.ok(document.querySelector('.look-grid'));
         const press = selector => act(async () => document.querySelector(selector).click());

@@ -52,9 +52,8 @@ import { roadMetadata, workshopMetadata, type StagingTestVehicle } from "../../v
 import { ACCESS_LABELS, type VehicleEntry } from "../alpha/vehicleDirectory";
 import { usePreviewZoom } from "../preview/previewZoomStore";
 import { createToolbarNavigation } from "../social/toolbarNavigation";
-import { VehiclePicture } from "./VehicleLayers";
 import { VehicleActions } from "./VehicleActions";
-import { vehicleZones, visibleSelection } from "./vehicleMenuFlow";
+import { vehicleShortcuts, vehicleZones, visibleSelection } from "./vehicleMenuFlow";
 import { VehicleBrowser } from "./VehicleBrowser";
 import { buildOffers } from "./garageBuilds";
 import { GarageBuildOptions } from "./GarageBuildOptions";
@@ -239,9 +238,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  // Wait for the profile's main car before fixing the initial roster page.
  // After the first interaction, keep the player's own position and filters.
  const [emptyResults,setEmptyResults]=useState(false);
- const [actionId,setActionId]=useState<string|null>(null);
- const moreButton=useRef<HTMLButtonElement>(null);
- const returnToActions=useRef(false);
+ const [toolFocused,setToolFocused]=useState(false);
  const [position,setCatalogPosition]=useState<ReturnType<typeof initialCatalogPosition>>();
  const catalogPosition=useMemo(()=>position??initialCatalogPosition(fleetChoice?.id??hero,"all",entries),[position,fleetChoice,hero,entries]);
  const trial=page==="heroes"&&role!=="concepts"?fleetChoice:undefined;
@@ -252,17 +249,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const choosing=page==="heroes"&&role!=="concepts";
  const inspecting=useVehicleBrowsePreview(s=>s.inspecting);
  const refining=choosing&&!inspecting&&!!catalogPosition.layerOpen;
- const actionsOpen=choosing&&!refining&&!emptyResults&&actionId===selectedEntry?.id;
- const closeActions=()=>{
-  returnToActions.current=true;
-  setActionId(null);
- };
- useLayoutEffect(()=>{
-  if(!actionsOpen&&returnToActions.current){
-   returnToActions.current=false;
-   moreButton.current?.focus({preventScroll:true});
-  }
- },[actionsOpen]);
+ const pickerReady=choosing&&!refining&&!emptyResults&&!!selectedEntry;
  const builds=workshopBuilds(selectedEntry?.id,entries);
  const included=selectedEntry?offers.filter(o=>fleetFamilyId(o.base)===fleetFamilyId(selectedEntry.id)):[];
  const favoriteId=selectedEntry&&favoriteVehicleId(selectedEntry);
@@ -276,7 +263,6 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const inspectionView=useVehicleBrowsePreview(s=>s.inspectionView);
  const passengerStanding=useVehicleBrowsePreview(s=>s.busPassengerStanding);
  const detailFailed=useVehicleBrowsePreview(s=>Boolean(!trial&&s.detailFailure&&s.detailFailure===selectedEntry?.hero?.vehicle));
- const inspectButton=useRef<HTMLButtonElement>(null);
  const [trialShop,setTrialShop]=useState<false|"setup"|"kits">(false);
  const canFitTrial=trial?.id==="stage-supra-1998" && inspecting && !!owner && !referenceOnly && fleetPhase==="ready";
  const shopOpen=canFitTrial && !!trialShop;
@@ -284,24 +270,21 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const artAvailable=!!trial&&!!owner&&!referenceOnly&&supportsWorkPrint(trial.id);
  const equipmentAvailable=!!trial&&!referenceOnly&&supportsWorkEquipment(trial.id);
  const fleetOptions=!!trial&&(finishAvailable||artAvailable||equipmentAvailable||builds.length+included.length>1||canFitTrial||(!referenceOnly&&hasCargoFit(trial.id)));
- const customizing=inspecting&&fleetOptions&&!shopOpen&&!audit&&!actionsOpen;
+ const customizing=inspecting&&fleetOptions&&!shopOpen&&!audit;
  useLayoutEffect(()=>{
   useVehicleBrowsePreview.setState({customizing});
   return ()=>useVehicleBrowsePreview.setState({customizing:false});
  },[customizing]);
  const inspect=()=>{
-  setActionId(null);
   useVehicleBrowsePreview.setState({inspecting:true,busPassengerStanding:true,...(trial&&fleetPhase!=="ready"?{fleetPhase:"loading" as const}:{})});
  };
  const exitInspection=()=>{
-  setActionId(null);
   setTrialShop(false);
   useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
   setFocusRoster(true);
  };
  const setRole=(next:WorkshopFilter)=>{
   if(next===role||launchPending.current)return;
-  setActionId(null);
   setEmptyResults(false);
   setTrialShop(false);
   setLaunchError("");
@@ -330,7 +313,10 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   return ()=>useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
  },[page]);
  useLayoutEffect(()=>{
-  if(inspecting)inspectButton.current?.focus({preventScroll:true});
+  if(inspecting){
+   const first=root.current?.querySelector<HTMLElement>(".fleet-customizer summary,.fleet-customizer button:enabled,[data-inspection-view]");
+   (first??root.current)?.focus({preventScroll:true});
+  }
  },[inspecting]);
 
  const [focusRoster,setFocusRoster]=useState(false);
@@ -490,6 +476,12 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   setEmptyResults(!next);
   if(next)previewEntry(next);
  };
+ const activateVehicle=()=>{
+  if(!pickerReady||!selectedEntry||shopOpen||panelsHidden||launchPending.current)return;
+  if(inspecting)exitInspection();
+  else if(trial||audit)inspect();
+  else if(canCustomize)openHero(selectedEntry.id,true);
+ };
  const chooseEntry=(item:VehicleEntry)=>{
   if(item.craft||stationEntry||workshopBuilds(item.id,entries).length>1)previewEntry(item);
   else openHero(item.id);
@@ -522,7 +514,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
     offers={included} owner={owner} slot={characterSlot} disabled={launching}/>}
  </div>;
  const driveOut=async(project=false)=>{
-  if(!actionsOpen||launchPending.current||!owner||reviewHero||!connected||!selectedEntry||shopOpen||
+  if(!pickerReady||panelsHidden||launchPending.current||!owner||reviewHero||!connected||!selectedEntry||shopOpen||
     (trial?referenceOnly||!trialWorld||!hasFleetTrial(trial.id):!heroDrive||!profileReady))return;
   launchPending.current=true;setLaunching(true);setLaunchError("");
   const profile=useSocialStore.getState().view?.profile;
@@ -554,7 +546,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   }
  };
  const mainChoice=()=>{
-  if(refining||actionsOpen||emptyResults||panelsHidden||trial||viewingReference||characterOpen||!owner||!profileReady||!connected||!hero||!vehicle)return;
+  if(refining||emptyResults||panelsHidden||trial||viewingReference||characterOpen||!owner||!profileReady||!connected||!hero||!vehicle)return;
   if(useAlphaStore.getState().previewHero!==hero||useVehicleBrowsePreview.getState().fleetVehicle)return;
   queue.enqueue({hero,vehicle,appearance:queue.pending(vehicle)??appearance,makeDefault:true});
  };
@@ -583,7 +575,6 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   if(launchPending.current)return;
   if(useGarageDrive.getState().panelsHidden){useGarageDrive.setState({panelsHidden:false});return;}
   if(shopOpen){setTrialShop(trialShop==="kits"?"setup":false);return;}
-  if(actionsOpen){closeActions();return;}
   if(refining){root.current?.querySelector<HTMLElement>("[data-layer-back]")?.click();return;}
   if(inspecting){exitInspection();return;}
   if(page==="character"){
@@ -619,7 +610,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  useSelectionNavigation(root,{navigateOptionFields:Boolean(entry)||characterOpen||choosing||editing,confirm:()=>{
   if(useGarageDrive.getState().panelsHidden){useGarageDrive.setState({panelsHidden:false});return;}
   const active=document.activeElement as HTMLElement;
-  if(active===root.current&&choosing)root.current?.querySelector<HTMLButtonElement>(".fleet-inspect .garage-customize:enabled")?.click();
+  if(pickerReady&&!shopOpen&&!inspecting&&(active===root.current||active?.matches('[role=tab][aria-selected=true], [data-grid-item][aria-pressed=true]')))activateVehicle();
   else if(active&&active!==root.current&&root.current?.contains(active))active.click();
  },back:()=>void back(),direction:action=>{
   if(useGarageDrive.getState().panelsHidden)return;
@@ -638,23 +629,22 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   if(choosing&&root.current&&!shopOpen){
    const picker=root.current.querySelector<HTMLElement>("[data-vehicle-picker]");
    if(!picker)return;
-   if(!picker.contains(active)){
-    vehicleToolbars.cycle(root.current,1);
+   const world=active?.closest<HTMLElement>("[data-vehicle-zone=world]");
+   if(world&&(action==="left"||action==="right")){
+    const commands=Array.from(world.querySelectorAll<HTMLButtonElement>("button:enabled"));
+    const index=commands.indexOf(active as HTMLButtonElement);
+    commands[(index+commands.length+(action==="right"?1:-1))%commands.length]?.focus({preventScroll:true});
     return;
    }
-   if(action==="down"&&active?.closest(".vehicle-strip")){
-    const rows=Array.from(picker.querySelectorAll<HTMLElement>("[data-grid-item]"));
-    const index=rows.indexOf(active as HTMLElement);
-    const columns=Number(active.closest<HTMLElement>("[data-controller-columns]")?.dataset.controllerColumns)||1;
-    const lastRow=index>=0&&Math.floor(index/columns)===Math.floor((rows.length-1)/columns);
-    if(active.closest(".vehicle-pagination")||(lastRow&&!picker.querySelector(".vehicle-pagination"))){
-     picker.querySelector<HTMLElement>(".fleet-inspect button:enabled")?.focus();return;
-    }
+   if(!picker.contains(active)){
+    const card=picker.querySelector<HTMLElement>('[data-grid-item][aria-pressed=true]');
+    if(card)card.focus({preventScroll:true});
+    else vehicleToolbars.cycle(root.current,1);
+    return;
    }
-   if((action==="up"||action==="down")&&active?.closest(".fleet-inspect")){
-    const target=action==="up"?"[data-grid-item][aria-pressed=true]":"[data-vehicle-zone=zoom] .preview-zoom-slider, [data-vehicle-zone=zoom] .garage-hide-toggle";
-    const next=picker.querySelector<HTMLElement>(target);
-    if(next){next.focus();return;}
+   if(action==="up"&&active?.closest("[data-vehicle-zone=tools]")){
+    const command=root.current.querySelector<HTMLElement>("[data-vehicle-zone=world] button:enabled");
+    if(command){command.focus();return;}
    }
   }
   if((action==="left"||action==="right")&&active instanceof window.HTMLInputElement&&active.matches(".preview-zoom-slider")){
@@ -733,6 +723,14 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   (trial?!!trialWorld&&!referenceOnly:profileReady&&heroDrive);
  const launchText=referenceOnly?"Preview only":!trial||!trialWorld||trialWorld.regional_garage_fleet||trial.id==="review-tacoma-baja"?"Drive Out":
   trial.motion==="ground"?"Drive at marina":trial.motion==="boat"?"Sail at marina":"Fly at marina";
+ const showShortcut=pickerReady&&!shopOpen;
+ const primaryLabel=inspecting?"‹ Catalog":audit?"Inspect 3D":!trial||fleetOptions||reviewHero&&!referenceOnly?vehicleShortcuts.A:"View vehicle";
+ const showPrimary=showShortcut&&(inputDevice!=="controller"||(!toolFocused&&!inspecting));
+ const toggleFavorite=()=>{
+  if(!favoriteId||!pickerReady||panelsHidden||overlay!==null||launchPending.current)return;
+  usePreferencesStore.getState().toggleFavorite(favoriteId);
+  if(catalogPosition.favoritesOnly&&favorite&&!inspecting)setFocusRoster(true);
+ };
  const vehicleReference=referencePreview&&definition&&<figure className="vehicle-reference-preview" data-vehicle-reference={definition.vehicle} aria-label={`${headerVehicle?.name??definition.name} reference preview`}>
   <HeroPortrait hero={definition.id} appearance={appearance} cacheOnly showStyleStatus={false}/>
   <figcaption><strong>{headerVehicle?.name??definition.name}</strong><span>{noRenderer?"3D garage unavailable. Showing vehicle portrait.":editing?"Reference preview. Full detail appears here when available.":detailFailed?"Full model unavailable.":`Reference preview. Preparing 3D ${marine?"vessel":"vehicle"}…`}</span></figcaption>
@@ -749,7 +747,16 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
       settingsSourceFocus.current=event.target as HTMLElement;
       if(characterTab!=="emotes"&&characterTab!=="poses")motionReturnFocus.current=event.target as HTMLElement;
     }
-  }:choosing?event=>vehicleToolbars.remember(event.target):undefined}
+  }:choosing?event=>{
+    vehicleToolbars.remember(event.target);
+    setToolFocused(!!event.target.closest("[data-vehicle-zone=tools],[data-vehicle-zone=world],[data-vehicle-zone=zoom],.vehicle-pagination,[data-header-back]"));
+  }:undefined}
+  onKeyDown={choosing?event=>{
+   if(event.code==="KeyY"&&!event.repeat&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&
+    !(event.target as HTMLElement).closest('input:not([type=range]),textarea,select,[contenteditable=true]')){
+    event.currentTarget.querySelector<HTMLButtonElement>("[data-vehicle-favorite]:enabled")?.click();
+   }
+  }:undefined}
   onPointerUpCapture={event=>{
     pressOwner.onPointerUpCapture(event);
     if(choosing&&!event.defaultPrevented)vehicleToolbars.remember(event.target,true);
@@ -774,6 +781,23 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
         tabs={workshopTabs.map(item=>({...item,icon:<VehicleStudioTabIcon tab={item.id}/>}))}
       />
     : <SceneTabHeader station={Boolean(entry)} title={personal?"My garage":stationEntry?"Vehicles":"HEROES"} compact character={customizationHeader} backAction={{onClick:back}} tabs={garageTabs} activeTab={role}
+        actions={showShortcut&&selectedEntry&&!audit&&!panelsHidden&&<VehicleActions options={{
+      bay:stationEntry&&!reviewHero&&canLaunch&&(trial?trialWorld?.regional_garage_fleet&&deliveryModels.has(trial.id):systems==="road")&&{
+        "data-project-vehicle":selectedEntry.id,onClick:()=>void driveOut(true),
+        children:selectedEntry.id===bay?.id?"Return to platform":undefined,hint:"Display in your garage"},
+      bottle:trial&&!trialWorld?.regional_garage_fleet&&hasCargoFit(trial.id)&&!referenceOnly&&{
+        "data-trunk-nitrous":true,disabled:fleetPhase!=="ready","aria-pressed":trialBottle,
+        children:trialBottle?"Remove bottle":undefined,onClick:()=>setCabinLayout(trial.id,trialBottle?"empty":"bottle")},
+      posture:inspecting&&trial?.id===busId&&!illustrated&&fleetPhase==="ready"&&{
+        children:passengerStanding?"Sit down":undefined,onClick:()=>useVehicleBrowsePreview.setState(s=>({busPassengerStanding:!s.busPassengerStanding}))},
+      retry:trial&&fleetPhase==="failed"&&{onClick:()=>{useVehicleBrowsePreview.setState({fleetPhase:"loading"});}},
+      reset:inspecting&&{onClick:()=>{selectVehicleView("Exterior");}},
+      garage:!!reviewHero&&{"data-open-garage":selectedEntry.id,onClick:()=>window.location.assign("/?garage-vehicle="+encodeURIComponent(selectedEntry.id))},
+      drive:!reviewHero&&Boolean(trial||systems==="road"&&canLaunch)&&{
+        "data-fleet-launch":trial?.id,"data-vehicle-drive":selectedEntry.id,disabled:!canLaunch,children:launchText,onClick:()=>void driveOut(),
+        hint:!connected?"Reconnect to drive":referenceOnly?undefined:!canLaunch?"Unavailable in this world":
+          !trial||trialWorld?.regional_garage_fleet?"Enter the open world":undefined},
+        }}/>}
         tablistClassName="hero-pick-tabs" onTabChange={next=>setRole(next as WorkshopFilter)}
         idPrefix="hero-workshop-role" panelId="hero-workshop-role-panel"/>}
   <div className="hero-selection-stage hero-workshop-body">
@@ -785,7 +809,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
     </Suspense>
    </AssetBoundary>}
    {viewingConcepts&&<div className="hero-guide-scroll" id="hero-workshop-role-panel" role="tabpanel" aria-labelledby="hero-workshop-role-tab-concepts" tabIndex={0}><HeroConceptGallery/></div>}
-   {page==="heroes"&&role!=="concepts"&&<div className="hero-picker-stage hero-workshop-picker" data-vehicle-picker data-preview-ready={trial&&fleetPhase==="ready"?trial.id:undefined} data-catalog-first={(!inspecting||actionsOpen)&&catalogFirst||undefined} data-actions-open={actionsOpen||undefined} data-inspecting={inspecting||undefined} data-customizing={customizing||undefined} data-hero-filter={role} id="hero-workshop-role-panel" role="tabpanel" aria-labelledby={"hero-workshop-role-tab-"+role}>
+   {page==="heroes"&&role!=="concepts"&&<div className="hero-picker-stage hero-workshop-picker" data-vehicle-picker data-preview-ready={trial&&fleetPhase==="ready"?trial.id:undefined} data-catalog-first={!inspecting&&catalogFirst||undefined} data-inspecting={inspecting||undefined} data-customizing={customizing||undefined} data-hero-filter={role} id="hero-workshop-role-panel" role="tabpanel" aria-labelledby={"hero-workshop-role-tab-"+role}>
     <div className="hero-picker-scene hero-picker-preview">
      {emptyResults?<section className="vehicle-identity" aria-live="polite"><h2>No matching vehicles</h2></section>:selectedEntry&&<section className="vehicle-identity" aria-label="Selected vehicle" aria-live="polite">
       <div>{selectedEntry.type}<span>{ACCESS_LABELS[selectedEntry.access]}</span>
@@ -795,6 +819,9 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
        {!stationEntry&&!trial&&<span>{definition?.role.toUpperCase()}</span>}
       </div>
       <h2>{selectedEntry.name}</h2>
+      {!inspecting&&stock&&<p className="vehicle-quick-stats" aria-label="Stock specifications">
+       {Math.round(stock.max_speed*2.236936)} MPH · {Math.round(stock.mass*2.204623).toLocaleString("en-US")} lbs
+      </p>}
       {inspecting&&<p className="inspection-status" role="status">
        {trial?(fleetPhase==="ready"?illustrated?"Illustrated model":"Full 3D":fleetPhase==="failed"?"Model unavailable":"Loading model…")
          :detailedVehicleAvailable?"Full detail":detailFailed?"Full detail unavailable":"Loading full detail…"}
@@ -818,18 +845,6 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
       </div>:<SuspensionShop vehicle={trial.id} speedUnit="mph" trial
        view={angle=>selectVehicleView(angle==="arch"?"Rims":"Exterior")} close={()=>setTrialShop("setup")}/>}
      </div>}
-     {selectedEntry&&!shopOpen&&!emptyResults&&!refining&&!actionsOpen&&<div className="fleet-inspect" data-vehicle-zone="actions" data-controller-row>
-      {!inspecting&&stock&&<div className="vehicle-quick-stats" aria-label="Stock specifications">
-       <span><b>{Math.round(stock.max_speed*2.236936)} MPH</b>Top speed</span>
-       <span><b>{Math.round(stock.mass*2.204623).toLocaleString("en-US")} lbs</b>Weight</span>
-      </div>}
-      {!trial&&!inspecting&&!audit?<button type="button" className="menu-control garage-customize" data-vehicle-customize
-       disabled={!canCustomize} onClick={()=>openHero(selectedEntry.id,true)}>Customize</button>:
-       <button type="button" ref={inspectButton} className="menu-control garage-customize" aria-pressed={inspecting}
-        data-vehicle-inspect onClick={inspecting?exitInspection:inspect}>{inspecting?"‹ Catalog":fleetOptions||trial&&reviewHero&&!referenceOnly?"Customize":"Inspect 3D"}</button>}
-      {!audit&&<button type="button" className="menu-control" ref={moreButton} data-open-vehicle-actions
-       onClick={()=>setActionId(selectedEntry.id)}>Actions <span aria-hidden="true">›</span></button>}
-     </div>}
      {audit&&!shopOpen&&inspecting&&(trial?(canFitTrial||trial.id.startsWith("review-"))&&fleetPhase==="ready":detailedVehicleAvailable&&systems==="road")&&
       <div className="inspection-views" data-controller-row role="group" aria-label="Inspection cameras">
        {(["Exterior","Seats","Dashboard","Rims","Engine"] as const).filter(name=>!trial||name==="Exterior"||name==="Rims"||name==="Engine"&&trialEngine(trial.id)).map(name=>
@@ -850,33 +865,10 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
       {finishAvailable&&<TrialPaint id={trial.id} builds={builds} familyBuilds={familyBuilds}/>}
       {!trialWorld?.regional_garage_fleet&&hasCargoFit(trial.id)&&owner&&!referenceOnly&&<NitrousKit key={trial.id} id={trial.id} trial/>}
     </aside>}
-    {actionsOpen&&selectedEntry?<VehicleActions name={selectedEntry.name} back={closeActions}
-     portrait={<VehiclePicture item={selectedEntry} appearance={appearance}/>}
-     options={{
-      inspect:!inspecting&&!trial&&{"data-vehicle-inspect":true,"aria-pressed":false,onClick:inspect},
-      favorite:favoriteId&&{"data-vehicle-favorite":favoriteId,"aria-label":favorite?"Remove from favorites":"Add to favorites",
-        "aria-pressed":favorite,children:favorite?"★ Favorited":"☆ Favorite",
-        onClick:()=>{usePreferencesStore.getState().toggleFavorite(favoriteId);if(catalogPosition.favoritesOnly&&favorite)closeActions();}},
-      bay:stationEntry&&!reviewHero&&canLaunch&&(trial?trialWorld?.regional_garage_fleet&&deliveryModels.has(trial.id):systems==="road")&&{
-        "data-project-vehicle":selectedEntry.id,onClick:()=>void driveOut(true),
-        children:selectedEntry.id===bay?.id?"Return to platform":undefined,hint:"Display in your garage"},
-      bottle:trial&&!trialWorld?.regional_garage_fleet&&hasCargoFit(trial.id)&&!referenceOnly&&{
-        "data-trunk-nitrous":true,disabled:fleetPhase!=="ready","aria-pressed":trialBottle,
-        children:trialBottle?"Remove bottle":undefined,onClick:()=>setCabinLayout(trial.id,trialBottle?"empty":"bottle")},
-      posture:inspecting&&trial?.id===busId&&!illustrated&&fleetPhase==="ready"&&{
-        children:passengerStanding?"Sit down":undefined,onClick:()=>useVehicleBrowsePreview.setState(s=>({busPassengerStanding:!s.busPassengerStanding}))},
-      retry:trial&&fleetPhase==="failed"&&{onClick:()=>{useVehicleBrowsePreview.setState({fleetPhase:"loading"});closeActions();}},
-      reset:inspecting&&{onClick:()=>{selectVehicleView("Exterior");closeActions();}},
-      garage:!!reviewHero&&{"data-open-garage":selectedEntry.id,onClick:()=>window.location.assign("/?garage-vehicle="+encodeURIComponent(selectedEntry.id))},
-      drive:!reviewHero&&Boolean(trial||systems==="road")&&{
-        "data-fleet-launch":trial?.id,"data-vehicle-drive":selectedEntry.id,disabled:!canLaunch,children:launchText,onClick:()=>void driveOut(),
-        hint:!connected?"Reconnect to drive":referenceOnly?undefined:!canLaunch?"Unavailable in this world":
-          !trial||trialWorld?.regional_garage_fleet?"Enter the open world":undefined},
-     }}/>:
-     !inspecting&&<VehicleBrowser key={role} catalog={personal??undefined} offers={offers} category={role} looks={reviewHero?reviewLooks:activeSave?.drafts}
+    {!inspecting&&<VehicleBrowser key={role} catalog={personal??undefined} offers={offers} category={role} looks={reviewHero?reviewLooks:activeSave?.drafts}
       catalogFirst={catalogFirst} onSwap={()=>useVehicleBrowsePreview.setState({catalogLeft:!catalogFirst})} position={catalogPosition}
       onPosition={setCatalogPosition} selected={trial?.id??hero} main={main} onPageChange={syncPage} onPreview={previewEntry}
-      disabled={!owner&&!reviewHero} onChoose={chooseEntry} onInspect={item=>item.craft||audit?inspect():openHero(item.id,stationEntry||!!reviewHero)}/>}
+      disabled={!owner&&!reviewHero} onChoose={chooseEntry} onInspect={activateVehicle}/>}
    </div>}
    {editing&&definition&&<VehicleStudio name={definition.name} role={definition.role} note={definition.note} vehicleId={definition.vehicle} speedUnit="mph" stages={vehicleModStages[definition.vehicle]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} summary={studioSummary} tab={studioTab} changeTab={setStudioTab}
      appearanceHud={styled?<VehicleLookSummary vehicle={definition.vehicle} name={definition.name} preview={!!lookDraft} appearance={shownAppearance} presets={paintPresets} glass={glassStyle}/>:undefined} footer={currentFooter} preview={vehicleReference} controls={<GaragePreviewControls vehicle={definition.vehicle}/>}>
@@ -969,12 +961,21 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
     <SelectionFooter className="wardrobe-navigation-hints" backAction={{onClick:back}} tabs={characterReady}>
       <WardrobeToolbarHints onCycle={cycleWardrobeToolbar}/>
     </SelectionFooter>
-  ) : <SelectionFooter selectLabel={editing&&studioTab==="abilities"?"Toggle":"Select"} hasPrimaryAction={editing&&studioTab!=="abilities"} secondaryTabs={choosing?"Tools":false}>
-  <div className="hero-workshop-actions" data-controller-row={stationEntry||undefined}>
+  ) : <SelectionFooter className={choosing?"vehicle-shortcuts":undefined} selectLabel={editing&&studioTab==="abilities"?"Toggle":"Select"} hasPrimaryAction={showPrimary||editing&&studioTab!=="abilities"} secondaryTabs={choosing?"Tools":false}>
+  <div className="hero-workshop-actions" data-controller-row={stationEntry&&!choosing||undefined}>
+   {showPrimary&&<ControllerAction type="button" button="A" aria-label={primaryLabel} className="menu-control garage-customize" tabIndex={-1}
+    data-vehicle-customize={!trial&&!audit||undefined} data-vehicle-inspect={!!trial||audit||undefined}
+    aria-pressed={trial||audit?inspecting:undefined} disabled={!trial&&!audit&&!canCustomize}
+    onClick={activateVehicle}>{primaryLabel}</ControllerAction>}
    {editing&&!viewingReference&&<ControllerAction button="A" type="button" className="menu-control" disabled={!canCustomize} tabIndex={stationEntry?0:-1} onClick={()=>{setPage("heroes");setFocusRoster(true);}}>Done</ControllerAction>}
-   {!trial&&!viewingReference&&!refining&&!actionsOpen&&!emptyResults&&<HoldMainButton key={JSON.stringify([scope,hero,editing,viewingReference,main===hero,status==="error"])}
+   {!trial&&!viewingReference&&!refining&&!emptyResults&&<HoldMainButton directGamepad={choosing} key={JSON.stringify([scope,hero,editing,viewingReference,main===hero,status==="error"])}
     disabled={panelsHidden||overlay!==null||viewingReference||!owner||!profileReady||!connected||!hero||main===hero||status==="error"}
     selected={hero!==null&&main===hero} onComplete={mainChoice}/>}
+   {showShortcut&&!audit&&favoriteId&&<ControllerAction type="button" button="Y" keyboard="Y" className="menu-control vehicle-favorite"
+    data-vehicle-favorite={favoriteId} aria-label={favorite?"Remove from favorites":"Add to favorites"}
+    tabIndex={-1} aria-pressed={favorite} disabled={panelsHidden||overlay!==null||launching} onClick={toggleFavorite}>
+    {favorite?"★ Favorited":vehicleShortcuts.Y}
+   </ControllerAction>}
   </div></SelectionFooter>}
  </section>
  {characterOpen&&!overlay&&<WardrobeImmersion root={root} hiddenUI={panelsHidden}/>}

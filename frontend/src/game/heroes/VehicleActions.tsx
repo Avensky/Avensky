@@ -1,36 +1,31 @@
-import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import type { ButtonHTMLAttributes } from "react";
+import { MenuIcon } from "../../components/menus/MenuIcon";
 import { vehicleActions, vehicleActionOrder, type VehicleAction } from "./vehicleMenuFlow";
 
 type Action = ButtonHTMLAttributes<HTMLButtonElement> & {
   [attribute: `data-${string}`]: unknown;
   hint?: string;
 };
-type Props = {
-  name: string;
-  portrait: ReactNode;
-  back: () => void;
-  options: Record<VehicleAction, Action | false | undefined | null | "">;
-};
+type Props = { options: Record<VehicleAction, Action | false | undefined | null | ""> };
 
-/** Never put initial focus on a departure or account action. */
-export function VehicleActions({name, portrait, back, options}: Props) {
-  const opener = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => { opener.current?.focus({preventScroll:true}); }, []);
-  return <aside className="vehicle-browser vehicle-actions" aria-label="Vehicle actions"
-    data-vehicle-zone="catalog" data-controller-row data-controller-columns="1">
-    <button type="button" ref={opener} aria-label="Back to vehicle" data-actions-back onClick={back}>
-      <span aria-hidden="true">‹</span><strong>{name}</strong>{portrait}
-    </button>
-    <div className="vehicle-action-list">
-      {vehicleActionOrder.map(id => {
-        const option = options[id];
-        if (!option) return null;
-        const {children = vehicleActions[id], hint, ...attributes} = option;
-        return <button key={id} type="button" data-vehicle-action={id} {...attributes}
-          onFocus={e=>e.currentTarget.scrollIntoView?.({block:"nearest"})}>
-          <span>{children}</span>{hint && <small>{hint}</small>}
-        </button>;
-      })}
-    </div>
-  </aside>;
+const icons = {
+  bay:"parking", garage:"vehicles", drive:"play", bottle:"add",
+  posture:"profile", retry:"resume", reset:"back",
+} as const;
+
+/** Only explicit, context-specific commands live in the shared scene header. */
+export function VehicleActions({options}: Props) {
+  if (!vehicleActionOrder.some(id => options[id])) return null;
+  return <div className="vehicle-world-controls" role="group" aria-label="Garage controls" data-vehicle-zone="world">
+    {vehicleActionOrder.map(id => {
+      const option = options[id];
+      if (!option) return null;
+      const {children = vehicleActions[id], hint, ...attributes} = option;
+      const label = String(children);
+      return <button type="button" key={id} data-selection-action data-vehicle-action={id}
+        title={hint ? label + " · " + hint : label} aria-label={label} {...attributes}>
+        <MenuIcon name={icons[id]}/><span>{children}</span>
+      </button>;
+    })}
+  </div>;
 }

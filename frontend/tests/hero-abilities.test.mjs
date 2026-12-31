@@ -50,7 +50,8 @@ test('hero guide explains shipped actions and returns without equipping or repla
    await act(async()=>root.render(h(Host)));
    assert.equal(alpha.getState().previewHero,'brz');assert.equal(loadouts.getState().defaultHero,'brz');assert.equal(document.querySelector('.vehicle-studio'),null);
    assert.equal(document.querySelector('.hero-portrait-card[aria-pressed="true"]').dataset.hero,'brz');assert.equal(document.querySelector('.hero-main-hold').disabled,true);
-   assert.equal(document.querySelector('.hero-workshop-actions [data-controller-key="Y"]'),null);
+   assert.ok(document.querySelector('.hero-workshop-actions [data-vehicle-favorite="brz"] [data-controller-key=Y]'));
+   assert.ok(document.querySelector('.hero-workshop-actions [data-vehicle-customize] [data-controller-key=A]'));
    await act(async()=>route('activate'));assert(document.querySelector('.vehicle-studio'),'A opens customization for the shown favorite');
    assert.equal(document.getElementById('vehicle-studio-tab-paint').getAttribute('aria-selected'),'true');
    await act(async()=>route('next_tab'));
@@ -118,6 +119,7 @@ test('hero guide explains shipped actions and returns without equipping or repla
    assert.equal(loadouts.getState().defaultHero,'brz','filtering does not change the main vehicle');
    assert.ok(document.querySelector('[data-hero="enforcer"][data-role="support"]'),'body categories can include multiple team roles');
    await click('#hero-workshop-role-tab-trucks');await click('[data-hero="tank"]');
+   await click('#vehicle-studio-tab-performance');
    await click('.vehicle-studio-panel .vehicle-studio-panel-toggle');
    await click('#vehicle-studio-tab-abilities');
    assert.equal(document.querySelectorAll('.menu-frame-header').length,1);
@@ -135,7 +137,13 @@ test('hero guide explains shipped actions and returns without equipping or repla
    assert.equal(loadouts.getState().defaultHero,'brz');assert.equal(JSON.stringify(loadouts.getState().loadouts),before);assert.equal(sent.length,0,'help does not save a loadout or spawn a vehicle');
   });
   await t.test('world guide uses the active hero and portrait preview without touching physics, selection or return overlay',async()=>{
-   const entity={id:'me',kind:'vehicle',vehicle_id:'tank',room_id:4,team:'red',position:[9,2,17],rotation:[0,0,0,1]};network.setState({connected:true,playerId:'me'});network.getState().setSnapshot({tick:7,entities:[entity]},performance.now());social.setState({view:{...social.getState().view,alpha:{active:{hero:'tank'}}}});ui.setState({screen:'sandbox',overlay:'pause'});
+   const entity={id:'me',kind:'vehicle',vehicle_id:'tank',room_id:4,team:'red',position:[9,2,17],rotation:[0,0,0,1]};
+   await act(async()=>{
+    network.setState({connected:true,playerId:'me'});
+    network.getState().setSnapshot({tick:7,entities:[entity]},performance.now());
+    social.setState({view:{...social.getState().view,alpha:{active:{hero:'tank'}}}});
+    ui.setState({screen:'sandbox',overlay:'pause'});
+   });
    const snapshot=network.getState().snapshot,preview=alpha.getState().previewHero;await act(async()=>open());assert.equal(state.getState().selectedHero,'tank');assert.equal(ui.getState().screen,'sandbox');
    await act(async()=>route('next_tab'));assert.equal(state.getState().selectedHero,'tank');assert(document.querySelector('.hero-concept-gallery'));assert.equal(alpha.getState().previewHero,preview);assert.equal(network.getState().snapshot,snapshot);assert.equal(network.getState().getMe().vehicle_id,'tank');assert.equal(sent.length,0);
    await act(async()=>close());assert.equal(ui.getState().overlay,'pause');assert.equal(ui.getState().screen,'sandbox');assert.equal(network.getState().snapshot,snapshot);

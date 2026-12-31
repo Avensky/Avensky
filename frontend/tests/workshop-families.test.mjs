@@ -74,9 +74,9 @@ test("the workshop keeps one card per family and selects the exact build", async
       assert.equal(get("[data-family-build]"),null,"no second build picker on the catalog");
       const card = get('[data-grid-item][aria-pressed="true"]');
       assert.ok(card && !card.disabled && !card.closest("[hidden]"), "visible selection for " + id);
-      assert.equal(get("[data-fleet-launch],[data-open-garage]"), null, "no launch controls on the catalog");
-      await click("[data-open-vehicle-actions]");
-      assert.equal(get("[data-grid-item]"), null, "actions replace the catalog");
+      assert.ok(!get("[data-open-vehicle-actions], [data-actions-back]"), "no separate action layer");
+      assert.ok(!get(".vehicle-browser [data-fleet-launch], .vehicle-browser [data-open-garage]"));
+      assert.equal(get(".hero-workshop-actions [data-vehicle-favorite]").dataset.vehicleFavorite, id);
       if (id === "ae86") {
         assert.equal(card.dataset.hero, id);
         assert.equal(preview.getState().fleetVehicle, null);
@@ -85,13 +85,11 @@ test("the workshop keeps one card per family and selects the exact build", async
         assert.equal(card.dataset.fleetCraft, id);
         assert.equal(preview.getState().fleetVehicle.id, id);
         if (get("[data-open-garage]")) {
-          assert.ok(get("[data-vehicle-favorite]"));
-          assert.equal(get("[data-open-garage]").dataset.openGarage, id);
+          assert.equal(get(".menu-frame-header [data-open-garage]").dataset.openGarage, id);
           assert.equal(get("[data-fleet-launch]"),null);
-        } else assert.equal(get("[data-fleet-launch]").dataset.fleetLaunch, id);
+        } else assert.equal(get(".menu-frame-header [data-fleet-launch]").dataset.fleetLaunch, id);
       }
-      await click("[data-actions-back]");
-      assert.equal(document.activeElement, get("[data-open-vehicle-actions]"));
+      assert.ok(!document.activeElement.matches("[data-fleet-launch],[data-open-garage]"), "preview leaves departure unfocused");
     };
     root = createRoot(get("main"));
     await t.test("grouping retains the hero, filtered trial, and separate chassis generations", async () => {
@@ -312,8 +310,7 @@ test("the workshop keeps one card per family and selects the exact build", async
       await choose(realistic);
       await check(realistic);
       assert.deepEqual(requests, []);
-      await click("[data-open-vehicle-actions]");
-      await click("[data-fleet-launch]");
+      await click(".menu-frame-header [data-fleet-launch]");
       assert.deepEqual(requests.map(r => [r.action, r.world_id, r.vehicle]), [
         ["world_join", world.id, undefined], ["staging_fleet_select", world.id, realistic],
       ]);

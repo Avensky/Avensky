@@ -116,10 +116,10 @@ for(const row of rows){
     phase="catalog";
     await shot("browse");
     phase="enter-inspection";
-    // Playable trials and reference models share the same inspection toggle.
-    // Scope to this loaded trial and exclude the separate customization shortcut.
-    await picker.getByRole("button",{name:/^(?:Customize|Inspect 3D)$/,pressed:false}).click();
-    const catalog=picker.getByRole("button",{name:"‹ Catalog",exact:true,pressed:true});
+    // The ready preview and its single primary shortcut share a workshop.
+    const workshop=page.locator(".hero-workshop").filter({has:picker});
+    await workshop.locator('[data-vehicle-inspect][aria-pressed=false]').click();
+    const catalog=workshop.getByRole("button",{name:"‹ Catalog",exact:true,pressed:true});
     await catalog.waitFor({state:"visible",timeout:10000});
     phase="portrait-capture";
     // The software renderer shares its queue with the full exterior frame.
