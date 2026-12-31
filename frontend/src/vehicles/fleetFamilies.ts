@@ -87,9 +87,9 @@ const families: readonly Family[] = [
     ["review-wrangler-adventure-rubicon", "Adventure Rubicon"],
   ]],
 ];
-const byId = new Map<string, { head: string; name: string; label: string }>();
+const byId = new Map<string, { head: string; name: string; label: string; rank: number }>();
 for (const [name, builds] of families) {
-  for (const [id, label] of builds) byId.set(id, {head: builds[0][0], name, label});
+  builds.forEach(([id, label], rank) => byId.set(id, {head: builds[0][0], name, label, rank}));
 }
 // The workshop identifies these heroes by role. Saved vehicles use the
 // chassis ID. Both names refer to the same factory build, never a new row.
@@ -97,6 +97,9 @@ const buildId = (id: string) => id === "fortuner" ? "mechanic" : id === "landcru
 export const fleetFamilyId = (id: string) => byId.get(buildId(id))?.head ?? id;
 export const fleetFamilyLabel = (id: string) => byId.get(buildId(id))?.name;
 export const buildLabel = (id: string) => byId.get(buildId(id))?.label;
+// The declared lineup is the same order in the card and its complete-build
+// picker. Filtering cannot change the fallback to an arbitrary sibling.
+export const fleetBuildRank = (id: string) => byId.get(buildId(id))?.rank ?? 0;
 
 export function groupFleet<T extends {id: string}>(fleet: readonly T[], activeId?: string | null): T[] {
   const chosen = new Map<string, T>();
@@ -104,7 +107,8 @@ export function groupFleet<T extends {id: string}>(fleet: readonly T[], activeId
     const key = fleetFamilyId(row.id);
     const previous = chosen.get(key);
     if (!previous || row.id === activeId ||
-        (buildId(row.id) === key && previous.id !== activeId && previous.id !== key))
+        (previous.id !== activeId && (fleetBuildRank(row.id) < fleetBuildRank(previous.id) ||
+          (fleetBuildRank(row.id) === fleetBuildRank(previous.id) && row.id === key && previous.id !== key))))
       chosen.set(key, row);
   }
   return [...chosen.values()];
