@@ -139,8 +139,8 @@ function survey() {
     "freeway",true,{forward:4,backward:0,center:false},"i5CoronadoApproachNB","estimate");
   for(const dir of ["SB","NB"] as const) {
     const sb=dir==="SB";
-    add("i5"+dir,"Interstate 5",sb?"Palm":"Coronado",sb?"Coronado":"Palm",sb?trace.i5SB:trace.i5NB,"freeway",sb,
-      sb?{forward:4,backward:0,center:false}:null,"i5"+dir,"estimate");
+    add("i5"+dir,"Interstate 5",sb?"Palm":"Coronado",sb?"Coronado":"Palm",sb?trace.i5SB:trace.i5NB,"freeway",true,
+      {forward:4,backward:0,center:false},"i5"+dir,"estimate");
   }
   // The county Old Palm trace follows the opposite carriageway east of Delaware.
   const fork=trace.strandCurve.findIndex(p=>p[0]<4317), node=trace.strandCurve[fork];

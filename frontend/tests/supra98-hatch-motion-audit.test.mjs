@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import test from 'node:test';
 import {Group} from 'three';
 import {loadVehicleGeometry} from '../scripts/load-vehicle-geometry.mjs';
-import {auditSupra98HatchMotion} from '../scripts/supra98-hatch-motion-audit.mjs';
+import {auditSupra98HatchMotion,auditVarisSeatSupportFit} from '../scripts/supra98-hatch-motion-audit.mjs';
 const {SUPRA_BASE_GLB,SUPRA_KIT_GLB}=process.env;
 
 test('full assembly hatch audit rejects invalid sampling ranges before touching the model',()=>{
@@ -35,7 +35,8 @@ test('exact immutable A80 raised pivot removes opening contacts while keeping in
   assert.equal(outcome.stockOpenContactAngles,0);assert.equal(outcome.candidateOpenContactAngles,0);
   assert.equal(outcome.reverseCheckedPoses,4);
   assert.ok(outcome.maxSeatedSegmentIncreaseMm>1&&outcome.maxSeatedSegmentIncreaseMm<3);
-  assert.ok(outcome.seatedChanges.every(c=>c.fixed==='body002_5'&&c.moving==='boot_ok001_4'));
+  assert.ok(outcome.seatedChanges.every(c=>c.variant==='stock'&&c.fixed==='body002_5'&&c.moving==='boot_ok001_4'));
+  assert.ok(outcome.motion.every(r=>r.candidate.every(c=>c.moving!=='boot_ok001_4')));
   assert.equal(outcome.movingStockMeshes,7);assert.equal(outcome.movingCandidateMeshes,10);assert.equal(outcome.stationaryMeshes,57);
   assert.equal(outcome.newPairAngles,0);assert.equal(outcome.raisedSegmentAngles,0);
   assert.ok(outcome.rearGlassLiftMm>1524&&outcome.rearGlassLiftMm<1525);
@@ -55,5 +56,14 @@ test('exact immutable A80 raised pivot removes opening contacts while keeping in
   for(const r of rows){assert.equal(r.o.material,r.material);assert.equal(r.o.parent,r.parent);assert.equal(r.o.visible,r.visible);
     assert.equal(r.o.matrixAutoUpdate,r.auto);assert.ok(r.o.matrix.elements.every((v,i)=>Math.abs(v-r.matrix.elements[i])<1e-6));}
   assert.equal(factory.getObjectByName('varis-hatch-shell'),undefined);
+  const support=auditVarisSeatSupportFit(factory,parts);
+  assert.equal(support.status,'fitted-supports-surface-clear-review-only');
+  assert.equal(support.certified,80);assert.equal(support.intervals,80);assert.equal(support.unresolved.length,0);
+  assert.equal(support.movingContacts.length,0);
+  for(const a of support.attachment){assert.ok(a.shellContact.count>=10);assert.ok(a.bodyMm>.6&&a.bodyMm<1);assert.ok(a.outerMm>2.5);}
+  assert.ok(support.stockSeat.count>0);
+  assert.equal(factory.getObjectByName('varis-fitted-seat-supports'),undefined);
+  for(const r of rows){assert.equal(r.o.material,r.material);assert.equal(r.o.parent,r.parent);assert.equal(r.o.visible,r.visible);}
+  console.log('A80 fitted seat-support review',JSON.stringify(support));
   console.log('A80 full moving-assembly audit',JSON.stringify(Object.fromEntries(Object.entries(outcome).filter(([key])=>!['motion','pairChanges','seatedChanges'].includes(key)))));
 });

@@ -122,8 +122,9 @@ export function auditSupra98HatchMotion(factory,kit,{stepDegrees=1,maxDegrees=80
     for(const [i,m] of hood.entries())hoodFixed.push({id:stationary.length+i,name:m.name,geometry:geometryInRoot(factory,m)});
     const candidateFixed=[...stationary,...hoodFixed];
     const stock=source.map((m,i)=>[m,i===0?'outer':i===1?'stock-badge':m.name]);
-    const candidate=[...additions.map(m=>[m,'outer']),...source.slice(2).map(m=>[m,m.name])];
-    const all=[...source,...additions],rest=all.map(m=>local(factory,m)),hingeRest=rest[0].clone();
+    const fittedSupport=findMesh(factory,'varis-fitted-seat-supports');
+    const candidate=[...additions.map(m=>[m,'outer']),...source.slice(2,-1).map(m=>[m,m.name]),[fittedSupport,'boot_ok001_4']];
+    const all=[...source,...additions,fittedSupport],rest=all.map(m=>local(factory,m)),hingeRest=rest[0].clone();
     const restBounds=new Box3();
     for(const m of all){const g=geometryInRoot(factory,m);try{restBounds.union(g.boundingBox);}finally{g.dispose();}}
     const motion=[],reverseSamples=new Map(),glass=findMesh(factory,'stiv_r34_tailgateglass'),glassRest=geometryInRoot(factory,glass);
@@ -245,4 +246,72 @@ export function auditSupra98HatchMotion(factory,kit,{stepDegrees=1,maxDegrees=80
       movingStockMeshes:stock.length,movingCandidateMeshes:candidate.length,stationaryMeshes:stationary.length,
       rearGlassLiftMm:motion.at(-1).liftMm,pairChanges,motion};
   }finally{control?.dispose();for(const item of [...stationary,...hoodFixed])item.geometry.dispose();}
+}
+
+/** Independently certify the newly seated mirrored support pair, including
+ * closed position. This changes no source or candidate model bytes and
+ * does not waive the other inherited stock/interior seat overlaps. */
+export function auditVarisSeatSupportFit(factory,kit) {
+  factory.updateWorldMatrix(true,true);const stationary=[],extra=[],stockSet=new Set(stockNames.map(n=>findMesh(factory,n)));
+  const old=findMesh(factory,'boot_ok001_4');let control;
+  const record=(mesh,list)=>{const r={id:list.length,name:mesh.name,geometry:geometryInRoot(factory,mesh)};list.push(r);return r;};
+  try {
+    factory.traverse(o=>{if(o.isMesh&&!stockSet.has(o))record(o,stationary);});
+    const body=stationary.find(x=>x.name==='body002_5'),outer=stationary.find(x=>x.name==='body002_3');
+    if(!body||!outer)throw new Error('A80 seat surfaces missing');
+    const original=geometryInRoot(factory,old);
+    let stockSeat;
+    try{stockSeat=crossings(original,body);}finally{original.dispose();}
+    control=prepareSupra98VarisKitCandidate(factory,kit);control.select('varis-shallow-clean');
+    for(const name of hoodNames)record(findMesh(factory,name),stationary);
+    const fitted=findMesh(factory,'varis-fitted-seat-supports'),shell=record(findMesh(factory,'varis-hatch-shell'),extra);
+    const attachment=[],geometry=geometryInRoot(factory,fitted),bounds=geometry.boundingBox.clone();
+    try{
+      const p=geometry.attributes.position;
+      for(const side of [-1,1]){
+        const island=geometry.clone();
+        try {
+          const indices=[];for(let i=0;i<geometry.index.count;i+=3){const v=[0,1,2].map(j=>geometry.index.getX(i+j));
+            if(v.every(j=>Math.sign(p.getX(j))===side))indices.push(...v);}
+          if(indices.length!==57)throw new Error('A80 fitted support island changed');
+          island.setIndex(indices);island.computeBoundingBox();
+          const contact=crossings(island,shell);
+          const bodyMm=probeSeparation(island,body,.1)??125,outerMm=probeSeparation(island,outer,.1)??125;
+          attachment.push({side,shellContact:contact,bodyMm,outerMm});
+        }finally{island.dispose();}
+      }
+      // Apart from the fitted mounting shell, the stop pair must not add
+      // contacts to the retained moving cabin trim, lamp, glazing or tabs.
+      for(const name of [...shared.slice(0,-1),...fittedNames.slice(1)])record(findMesh(factory,name),extra);
+      const movingContacts=extra.slice(1).flatMap(f=>{
+        const h=crossings(geometry,f),near=probeSeparation(geometry,f,.1/MM);
+        return h.count||near!==undefined?[{fixed:f.name,...h,distanceMm:near}]:[];
+      });
+      const rest=local(factory,fitted);
+      control.setPreviewPose(0,5);
+      const transform=local(factory,fitted).multiply(rest.clone().invert()),a=5*Math.PI/180,c=1-Math.cos(a),s=Math.sin(a),den=c*c+s*s,
+        t=new Vector3().setFromMatrixPosition(transform),axis=new Vector3(0,(c*t.y-s*t.z)/den,(s*t.y+c*t.z)/den);
+      const radius=Math.hypot(Math.max(Math.abs(bounds.min.y-axis.y),Math.abs(bounds.max.y-axis.y)),
+        Math.max(Math.abs(bounds.min.z-axis.z),Math.abs(bounds.max.z-axis.z)));
+      let queries=0,subdivisions=0,certified=0;const unresolved=[];
+      function certify(lo,hi,depth){
+        const deg=(lo+hi)/2,rad=deg*Math.PI/180;
+        control.setPreviewPose(0,deg);
+        const observed=local(factory,fitted).multiply(rest.clone().invert()),expected=new Matrix4().makeTranslation(0,axis.y,axis.z)
+          .multiply(new Matrix4().makeRotationX(rad)).multiply(new Matrix4().makeTranslation(0,-axis.y,-axis.z));
+        if(!matrixNear(observed,expected))throw new Error('A80 support did not follow fixed hatch axis');
+        const probe={threshold:2*radius*Math.sin((hi-lo)*Math.PI/180/4)+.1/MM,near:[]};
+        queries++;surfaceRows(factory,[[fitted,'fitted-seat-supports']],stationary,probe,false);
+        if(!probe.near.length)return true;
+        if(depth===0||probe.near.some(x=>x.distanceMm<=.1)){unresolved.push({lo,hi,near:probe.near});return false;}
+        subdivisions++;const mid=(lo+hi)/2,left=certify(lo,mid,depth-1),right=certify(mid,hi,depth-1);
+        return left&&right;
+      }
+      for(let degree=0;degree<80;degree++)if(certify(degree,degree+1,7))certified++;
+      control.setPreviewPose(0,0);
+      if(!matrixNear(local(factory,fitted),rest))throw new Error('A80 support failed closed restoration');
+      return {stockSeat,attachment,movingContacts,certified,intervals:80,queries,subdivisions,unresolved,
+        status:attachment.every(x=>x.shellContact.count>0&&x.bodyMm>.1&&x.bodyMm<2&&x.outerMm>.1)&&!movingContacts.length&&certified===80?'fitted-supports-surface-clear-review-only':'held-seat-support-fit'};
+    }finally{geometry.dispose();}
+  }finally{control?.dispose();for(const item of [...stationary,...extra])item.geometry.dispose();}
 }

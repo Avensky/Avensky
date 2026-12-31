@@ -32,6 +32,28 @@ function rootPoints(root:Object3D,mesh:Mesh) {
   const a=mesh.geometry.attributes.position;
   return Array.from({length:a.count},(_,i)=>new Vector3().fromBufferAttribute(a,i).applyMatrix4(transform));
 }
+// The two stock seat-support islands attach to the stock skin, but are
+// detached from the fitted shell. Re-seat each whole island using the
+// reviewed mirrored physical offset, preserving the original local UV,
+// normal/tangent and index buffers and the factory geometry itself.
+function fitVarisSeatSupports(root:Object3D,mesh:Mesh) {
+  const points=rootPoints(root,mesh),index=mesh.geometry.index!.array,sides=points.map(p=>p.x<0?-1:1);
+  const triangles=[0,0];
+  for(let i=0;i<index.length;i+=3){
+    const side=sides[index[i]];
+    if(sides[index[i+1]]!==side||sides[index[i+2]]!==side)throw new Error("A80 mirrored seat support topology changed");
+    triangles[side<0?0:1]++;
+  }
+  if(triangles[0]!==19||triangles[1]!==19||sides.filter(s=>s<0).length!==37||sides.filter(s=>s>0).length!==37)
+    throw new Error("A80 seat support islands changed");
+  const into=mesh.matrixWorld.clone().invert().multiply(root.matrixWorld),geometry=mesh.geometry.clone(),position=geometry.attributes.position;
+  for(let i=0;i<points.length;i++){
+    const p=points[i].clone().add(new Vector3(sides[i]*12,14,-3).divideScalar(A80_SOURCE_PHYSICAL_MM)).applyMatrix4(into);
+    position.setXYZ(i,p.x,p.y,p.z);
+  }
+  position.needsUpdate=true;geometry.computeBoundingBox();geometry.computeBoundingSphere();
+  return geometry;
+}
 function hatchPivot(root:Object3D,mesh:Mesh) {
   // Match the exact stock center island used by the offline sweep, not the
   // variant's lip or the stock high wing. The roof-edge estimate alone
@@ -94,8 +116,9 @@ export function prepareSupra98VarisKitCandidate(root:Object3D,kit:Object3D) {
   let meshCount=0;kit.traverse(o=>{if(o instanceof Mesh)meshCount++;});if(meshCount!==inputs.length)throw new Error("Unexpected A80 candidate parts");
   const get=(name:string)=>source.get(name)!;
   const hood=get("bonnet_ok001_1"),hatch=get("boot_ok001_2"),badge=get("bonnet_ok001_2"),
-    hoodMaterial=hood.material as MeshStandardMaterial,hatchMaterial=hatch.material as MeshStandardMaterial,badgeVisible=badge.visible;
-  if(hoodMaterial.name!=="wigeon"||hatchMaterial.name!=="wigeon"||(badge.material as Material).name!=="Toyota_Supra_Badge")
+    hoodMaterial=hood.material as MeshStandardMaterial,hatchMaterial=hatch.material as MeshStandardMaterial,badgeVisible=badge.visible,
+    seatSupport=get("boot_ok001_4"),supportMaterial=seatSupport.material as MeshStandardMaterial;
+  if(hoodMaterial.name!=="wigeon"||hatchMaterial.name!=="wigeon"||supportMaterial.name!=="Toyota_Supra_Engine"||(badge.material as Material).name!=="Toyota_Supra_Badge")
     throw new Error("A80 factory paint/badge identity changed");
   const hoodObjects=[hood,get("bonnet_ok001"),get("bonnet_ok001_3")],hatchObjects=[hatch,get("boot_ok001"),get("stiv_r34_tailgateglass"),
     get("boot_ok001_1"),get("boot_ok001_3"),get("boot_ok001_4"),badge];
@@ -103,9 +126,13 @@ export function prepareSupra98VarisKitCandidate(root:Object3D,kit:Object3D) {
   const allHoodPoints=hoodObjects.flatMap(o=>rootPoints(root,o)),hb=new Box3().setFromPoints(allHoodPoints),rear=allHoodPoints.filter(p=>p.z<=hb.min.z+1e-5);
   if(!rear.length||hb.isEmpty())throw new Error("A80 stock hood hinge unavailable");
   const bonnetPivot=hb.getCenter(new Vector3());bonnetPivot.set(bonnetPivot.x,(Math.min(...rear.map(p=>p.y))+Math.max(...rear.map(p=>p.y)))/2,hb.min.z);
+  const fittedSupportGeometry=fitVarisSeatSupports(root,seatSupport);
+  const fittedSupport=new Mesh(fittedSupportGeometry,supportMaterial);
+  fittedSupport.name="varis-fitted-seat-supports";fittedSupport.castShadow=seatSupport.castShadow;fittedSupport.receiveShadow=seatSupport.receiveShadow;
   const paint=new MeshStandardMaterial({name:"wigeon",color:hoodMaterial.color,roughness:hoodMaterial.roughness,metalness:hoodMaterial.metalness});
-  const maskHood=hoodMaterial.clone(),maskHatch=hatchMaterial.clone();maskHood.visible=false;maskHatch.visible=false;
-  const owned=[paint,maskHood,maskHatch],hoodGroup=new Group(),hatchGroup=new Group();hoodGroup.name="A80 Varis shallow hood candidate";hatchGroup.name="A80 Varis clean hatch candidate";
+  const maskHood=hoodMaterial.clone(),maskHatch=hatchMaterial.clone(),maskSupport=supportMaterial.clone();
+  maskHood.visible=false;maskHatch.visible=false;maskSupport.visible=false;
+  const owned=[paint,maskHood,maskHatch,maskSupport],hoodGroup=new Group(),hatchGroup=new Group();hoodGroup.name="A80 Varis shallow hood candidate";hatchGroup.name="A80 Varis clean hatch candidate";
   const kitInverse=kit.matrixWorld.clone().invert(),rootFrame=root.matrixWorld.clone();
   const attachBasis=(target:Mesh,group:Group)=>{group.matrixAutoUpdate=false;group.matrix.copy(target.matrixWorld.clone().invert().multiply(rootFrame));};
   attachBasis(hood,hoodGroup);attachBasis(hatch,hatchGroup);
@@ -117,7 +144,7 @@ export function prepareSupra98VarisKitCandidate(root:Object3D,kit:Object3D) {
       part.matrix.copy(kitInverse).multiply(mesh.matrixWorld);part.castShadow=true;part.receiveShadow=true;
       if(name.startsWith("varis-hood-")){registerHoodHingeAccessory(part);hoodGroup.add(part);}else hatchGroup.add(part);
     }
-  }catch(e){for(const material of owned)material.dispose();throw e;}
+  }catch(e){for(const material of owned)material.dispose();fittedSupportGeometry.dispose();throw e;}
   leases.add(root);let choice:VarisKitChoice="factory",disposed=false;
   const alive=()=>{if(disposed)throw new Error("Disposed A80 candidate mount");};
   function select(next:VarisKitChoice){
@@ -125,12 +152,13 @@ export function prepareSupra98VarisKitCandidate(root:Object3D,kit:Object3D) {
     if(next===choice)return;
     hoodPose.restore();hatchPose.restore();
     if(next==="factory"){
-      hoodGroup.removeFromParent();hatchGroup.removeFromParent();hood.material=hoodMaterial;hatch.material=hatchMaterial;badge.visible=badgeVisible;
+      hoodGroup.removeFromParent();hatchGroup.removeFromParent();fittedSupport.removeFromParent();
+      hood.material=hoodMaterial;hatch.material=hatchMaterial;seatSupport.material=supportMaterial;badge.visible=badgeVisible;
     }else{
       // Keep the immutable source mesh in the scene and hide only its draw.
       // Child parts follow the factory hood transform, not a second pivot.
-      hood.material=maskHood;hatch.material=maskHatch;badge.visible=false;
-      hood.add(hoodGroup);hatch.add(hatchGroup);
+      hood.material=maskHood;hatch.material=maskHatch;seatSupport.material=maskSupport;badge.visible=false;
+      hood.add(hoodGroup);hatch.add(hatchGroup);seatSupport.add(fittedSupport);
     }
     choice=next;root.updateWorldMatrix(true,true);
   }
@@ -147,5 +175,5 @@ export function prepareSupra98VarisKitCandidate(root:Object3D,kit:Object3D) {
   }
   return {select,setPaint,setPreviewPose,get choice(){return choice;},
     status:"isolated-preview-only" as const,
-    dispose(){if(disposed)return;select("factory");disposed=true;leases.delete(root);for(const material of owned)material.dispose();}};
+    dispose(){if(disposed)return;select("factory");disposed=true;leases.delete(root);for(const material of owned)material.dispose();fittedSupportGeometry.dispose();}};
 }

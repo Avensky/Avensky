@@ -19,6 +19,9 @@ use std::{
 mod palm;
 mod crossing;
 mod teleport;
+mod street_ground;
+#[cfg(test)]
+mod logan_crossing;
 pub(crate) use teleport::drop_pose;
 mod work_fleet;
 pub(crate) use work_fleet::{palm_vehicle, palm_vehicle_config, work_fleet_configured};
@@ -345,6 +348,7 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
     if race && approved == POINT_LOMA_MANIFEST {
         palm::install(&mut catalog)?;
         crossing::install(&mut catalog, groups)?;
+        street_ground::install(&mut catalog, groups)?;
     }
     let tiles = catalog.tile_count();
     let mut world = PhysicsWorld::from_editor_document(file).map_err(|e| e.to_string())?;
@@ -445,6 +449,7 @@ impl MixedRoom {
             receipt["civic_stops"] = json!(self.stops);
             if self.manifest == POINT_LOMA_MANIFEST {
                 receipt["exit_5a"] = json!(true);
+                receipt["street_ground"] = json!(1);
                 receipt["palm_crossing"] = json!(1);
                 receipt["palm_avenue"] = json!(2);
                 receipt["palm_north"] = json!(1);
@@ -1005,6 +1010,7 @@ mod tests {
             crate::weather::pavement::PAVEMENT_TAG,
         ).unwrap();
         crossing::install(&mut catalog, groups).unwrap();
+        street_ground::install(&mut catalog, groups).unwrap();
         room.swap(&mut w, &Keys::new()).unwrap();
         room.ring = MixedRing::new(catalog);
         room.ring.enable_free_drive();

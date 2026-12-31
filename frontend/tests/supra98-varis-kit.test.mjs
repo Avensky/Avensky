@@ -14,9 +14,10 @@ import {bindSupra98Lights,fitSupra98Surfaces} from '../src/vehicles/tools/supra9
 import {createRoadParts} from '../src/vehicles/damage/roadParts.ts';
 const {SUPRA_BASE_GLB,SUPRA_VARIS_GLB,SUPRA_KIT_GLB,SUPRA_KIT_OUT}=process.env;
 const names=['varis-hatch-shell','factory-lamp-flange','factory-retained-trim','lamp-mount-left','lamp-mount-right','varis-hood-paint','varis-hood-carbon'];
+const values=a=>Array.from({length:a.count},(_,i)=>['getX','getY','getZ','getW'].slice(0,a.itemSize).map(k=>a[k](i))).flat();
 const sameMatrix=(a,b)=>a.elements.every((x,i)=>Math.abs(x-b.elements[i])<1e-6);
 function snapshot(root){const rows=[];root.traverse(o=>{if(o.isMesh)rows.push({o,parent:o.parent,matrix:o.matrix.clone(),auto:o.matrixAutoUpdate,material:o.material,visible:o.visible,geometry:o.geometry});});return rows;}
-function assertStock(root,rows){root.updateWorldMatrix(true,true);for(const r of rows){assert.equal(r.o.parent,r.parent);assert.ok(sameMatrix(r.o.matrix,r.matrix),r.o.name);assert.equal(r.o.matrixAutoUpdate,r.auto);assert.equal(r.o.material,r.material);assert.equal(r.o.geometry,r.geometry);assert.equal(r.o.visible,r.visible);}for(const name of names)assert.equal(root.getObjectByName(name),undefined);}
+function assertStock(root,rows){root.updateWorldMatrix(true,true);for(const r of rows){assert.equal(r.o.parent,r.parent);assert.ok(sameMatrix(r.o.matrix,r.matrix),r.o.name);assert.equal(r.o.matrixAutoUpdate,r.auto);assert.equal(r.o.material,r.material);assert.equal(r.o.geometry,r.geometry);assert.equal(r.o.visible,r.visible);}for(const name of [...names,'varis-fitted-seat-supports'])assert.equal(root.getObjectByName(name),undefined);}
 function power(mesh){const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <lights_physical_fragment>'};mesh.material.onBeforeCompile(shader);return shader.uniforms.a80Power?.value;}
 function local(root,object){root.updateWorldMatrix(true,true);return root.matrixWorld.clone().invert().multiply(object.matrixWorld);}
 function near(a,b){return a.distanceTo(b)<1e-6;}
@@ -66,6 +67,7 @@ test('actual private seven-piece kit is pinned, mounted atomically, isolated, pa
   assert.equal(power(stop),lamp.power);assert.equal(power(tail),lamp.power);assert.equal(overlay.drawRange.count,0);
   assert.equal(power(peer.getObjectByName('boot_ok001_3')),peerLamp.power);const before=snapshot(car),peerBefore=snapshot(peer),lampMat=stop.material,glassMat=glass.material,kitBefore=snapshot(kit);
   const bad=kit.clone(true);bad.getObjectByName('lamp-mount-left').removeFromParent();assert.throws(()=>prepareSupra98VarisKitCandidate(car,bad),/Incomplete A80 candidate part/);assertStock(car,before);
+  const originalSupportValues=values(car.getObjectByName('boot_ok001_4').geometry.attributes.position);
   const ctl=prepareSupra98VarisKitCandidate(car,kit),other=prepareSupra98VarisKitCandidate(peer,kit);
   try{
     assert.equal(ctl.status,'isolated-preview-only');assert.throws(()=>prepareSupra98VarisKitCandidate(car,kit),/already owned/);
@@ -73,6 +75,23 @@ test('actual private seven-piece kit is pinned, mounted atomically, isolated, pa
     for(const name of names){const mounted=car.getObjectByName(name),original=kit.getObjectByName(name);assert.ok(mounted);assert.equal(mounted.geometry,original.geometry);assert.ok(sameMatrix(local(car,mounted),local(kit,original)),name);}
     assert.equal(car.getObjectByName('bonnet_ok001_1').material.visible,false);assert.equal(car.getObjectByName('boot_ok001_2').material.visible,false);
     assert.equal(car.getObjectByName('bonnet_ok001_2').visible,false);assert.equal(stop.material,lampMat);assert.equal(glass.material,glassMat);
+    const supportSource=car.getObjectByName('boot_ok001_4'),peerSource=peer.getObjectByName('boot_ok001_4'),
+      fittedSupport=car.getObjectByName('varis-fitted-seat-supports'),peerSupport=peer.getObjectByName('varis-fitted-seat-supports');
+    assert.equal(supportSource.material.visible,false);assert.equal(peerSource.material.visible,false);
+    assert.equal(supportSource.geometry,before.find(r=>r.o===supportSource).geometry);
+    assert.notEqual(fittedSupport.geometry,supportSource.geometry);assert.notEqual(fittedSupport.geometry,peerSupport.geometry);
+    assert.deepEqual(Array.from(fittedSupport.geometry.index.array),Array.from(supportSource.geometry.index.array));
+    for(const attribute of ['normal','uv','tangent'])if(supportSource.geometry.attributes[attribute])
+      assert.deepEqual(values(fittedSupport.geometry.attributes[attribute]),values(supportSource.geometry.attributes[attribute]));
+    assert.deepEqual(values(supportSource.geometry.attributes.position),originalSupportValues);
+    const sourceFrame=local(car,supportSource),fittedFrame=local(car,fittedSupport),sourcePosition=supportSource.geometry.attributes.position,
+      fittedPosition=fittedSupport.geometry.attributes.position;
+    for(let i=0;i<sourcePosition.count;i++){
+      const a=new Vector3().fromBufferAttribute(sourcePosition,i).applyMatrix4(sourceFrame),
+        b=new Vector3().fromBufferAttribute(fittedPosition,i).applyMatrix4(fittedFrame);
+      assert.ok(b.sub(a).distanceTo(new Vector3(Math.sign(a.x)*12,14,-3).divideScalar(1250))<1e-6);
+    }
+
     const carbon=car.getObjectByName('varis-hood-carbon').material,color=carbon.color.clone(),mountMat=car.getObjectByName('lamp-mount-left').material,mountColor=mountMat.color.clone();
     ctl.setPaint({color:'#1565b2',roughness:.29,metalness:.67});other.setPaint({color:'#ff0000',roughness:.82,metalness:.05});
     for(const name of names.filter(n=>kit.getObjectByName(n).userData.partRole==='selected-body-paint')){const a=car.getObjectByName(name).material,b=peer.getObjectByName(name).material;assert.equal(a.color.getHexString(),'1565b2');assert.equal(b.color.getHexString(),'ff0000');assert.notEqual(a,b);}
@@ -107,7 +126,7 @@ test('actual private seven-piece kit is pinned, mounted atomically, isolated, pa
       assert.equal(car.getObjectByName('bonnet_ok001_1').visible,true);
       console.log('Private actual hood rig',JSON.stringify({hingeDeltaMm:hingeDelta,carriedParts:2,stockDrawHidden:true}));
     }finally{rig.dispose();baselineRig.dispose();}
-    ctl.select('factory');assertStock(car,before);
+    ctl.select('factory');assertStock(car,before);assert.deepEqual(values(car.getObjectByName('boot_ok001_4').geometry.attributes.position),originalSupportValues);
     ctl.select('varis-shallow-clean');ctl.setPreviewPose(25,15);ctl.dispose();assertStock(car,before);other.dispose();assertStock(peer,peerBefore);
     for(const row of kitBefore){assert.equal(row.o.material,row.material);assert.equal(row.o.geometry,row.geometry);assert.equal(row.o.parent,row.parent);assert.equal(row.o.visible,row.visible);}
     assert.deepEqual(lamp.power.toArray(),[2,0,2,2]);

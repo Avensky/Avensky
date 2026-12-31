@@ -14,7 +14,7 @@ test("The east shoulder matches the native blend and stops at 20 m",()=>{
 });
 
 test("The Outer Road and freeway banks climb back to the original sampled relief",()=>{
-  for(const [start,end,z,maxStep] of [[7718,7741,15430,.4],[7426.5,7454.5,15300,.6]]) {
+  for(const [start,end,z,maxStep] of [[7718,7741,15430,.4],[7426.5,7470.5,15300,.36]]) {
     let previous=exit4Earth(start,coastHeight(start,z),z);
     assert.ok(previous<coastHeight(start,z)-4);
     for(let x=start+1;x<=end;x++) {

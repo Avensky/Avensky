@@ -96,7 +96,17 @@ const concrete = `
 // common mineral tint softens the triangular color breaks where fill from
 // the hill meets the lower freeway bank. No extra texture or image requests.
 const soil = `
-  vec2 bank=abs(vPalm.xz-vec2(109.0,24.0))-vec2(240.0,311.0);
+  // One world-space finish across surveyed land, the freeway fill and
+  // the visual relief. Keep broad colour changes in aerial views while
+  // the smaller grains and normal perturbations fade with distance.
+  vec2 bank=abs(vPalm.xz-vec2(415.0,480.0))-vec2(555.0,710.0);
+  float overlap=1.0-smoothstep(0.0,74.0,max(bank.x,bank.y));
+  vec2 groundUV=vPalm.xz*.0026;
+  vec2 loam=texture2D(palmGrain,groundUV).ba-.5;
+  vec3 sand=mix(vec3(.31,.285,.144),vec3(.49,.369,.229),
+    clamp(.54+1.48*loam.x+.76*loam.y,0.,1.));
+  diffuseColor.rgb=mix(diffuseColor.rgb,sand*(1.+.23*weathering+.18*mineral),overlap);
+  palmWeight=max(palmWeight,overlap*(1.0-smoothstep(95.0,220.0,length(vViewPosition))));
   palmWeight*=1.0-smoothstep(0.0,35.0,max(bank.x,bank.y));
   vec2 bed=vPalm.xz+vPalm.y*vec2(.28,-.31);
   vec2 gravel=texture2D(palmGrain,bed*.205).rb-.5;
@@ -139,13 +149,15 @@ function detail(material: MeshStandardMaterial, tile: DataTexture, surface: "asp
       .replace("#include <map_fragment>", `#include <map_fragment>
         // Uniform branch avoids sampling textures while driving elsewhere.
         bool nearPalm=${surface==="soil"
-          ? "all(lessThan(abs(cameraPosition.xz-vec2(7009.0,14624.0)),vec2(500.0,575.0)))"
-          : "all(lessThan(abs(cameraPosition.xz-vec2(5790.0,14320.0)),vec2(1790.0,1430.0)))"};
+          ? "all(lessThan(abs(cameraPosition.xz-vec2(7315.0,15080.0)),vec2(900.0,1060.0)))"
+          : "all(lessThan(abs(cameraPosition.xz-vec2(6050.0,14480.0)),vec2(2050.0,1590.0)))"};
         float palmHeight=0.0, palmRoughness=0.0, palmWeight=0.0;
         if (nearPalm) {
           vec2 ave=abs(vPalm.xz-vec2(-1190.0,265.0))-vec2(1536.0,620.0);
           vec2 freeway=abs(vPalm.xz-vec2(157.0,-450.0))-vec2(186.0,951.0);
           float edgePalm=min(max(ave.x,ave.y),max(freeway.x,freeway.y));
+          vec2 connector=abs(vPalm.xz-vec2(570.0,577.0))-vec2(453.0,474.0);
+          edgePalm=min(edgePalm,max(connector.x,connector.y));
           palmWeight=(1.0-smoothstep(0.0,36.0,edgePalm))
             *(1.0-smoothstep(95.0,220.0,length(vViewPosition)));
           vec2 broad=(mat2(.917,.399,-.399,.917)*vPalm.xz+vPalm.y*vec2(.48,.84))*.048;
@@ -217,6 +229,7 @@ export function detailPalmMaterials(materials: readonly MeshStandardMaterial[]) 
   pavementDepth(materials);
   const tile=aggregateTile();
   detail(materials[1],tile,"asphalt");
+  detail(materials[0],tile,"soil");
   detail(materials[4],tile,"soil");
   detail(materials[6],tile,"concrete");
   detail(materials[9],tile,"soil");

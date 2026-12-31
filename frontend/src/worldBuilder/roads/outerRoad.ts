@@ -3,9 +3,9 @@ import station from "../../../../avenlab-server/src/world/palmStation.json" with
 import {coastHeight} from "../../world/regionalRelief.ts";
 import {avenueBrush,roadArrow} from "../../world/palmAvenue.ts";
 import {elevation} from "../../world/palmNorthGarden.ts";
-import {curbReturn} from "./curbReturn.ts";
+import {buildStreetCorner} from "./curbReturn.ts";
 import {ease} from "./exitApproach.ts";
-import {outerJunction} from "./splitRampIntersection.ts";
+import {outerCorners,outerJunction} from "./splitRampIntersection.ts";
 import {streetStandards} from "./streetSection.ts";
 
 type P=number[];
@@ -46,8 +46,8 @@ function sections(path:P[],endDirection:P) {
 // Hold the receiving lane tangent to the crossing. Fit a circular bend
 // back to the surveyed straight before widening the approach on its west.
 const {doubles:endX,approachWidth:west,receivingWidth:east,laneWidth,shoulder}=outerJunction;
-const endY=10.75,turn=5.55;
-function approach(path:P[],lip:number) {
+const endY=10.75,stop=5.55;
+function approach(path:P[],lip:number,turn:number) {
   const [x,z]=path.at(-1)!;
   const radius=25,u=endX-radius,v=lip-14;
   const angle=Math.atan2(v-z,u-x)-Math.asin(radius/Math.hypot(u-x,v-z));
@@ -64,14 +64,16 @@ function approach(path:P[],lip:number) {
 
 // The Palm block already owns the first part of Hollister. Only extend
 // its south lip and finish the northbound drive on the existing asphalt.
-export function buildOuterRoad(quad:Quad,walks:P[][],lip:number) {
+export function buildOuterRoad(quad:Quad,walks:P[][],lip:number,avenueZ:number) {
   const {x,half,south}=station.junctions[0],start=station.rail.z+south;
   const y=elevation(station.deck,x,start),fall=(y-elevation(station.deck,x+half,start))/half;
   const path=[[x,start]];
   for(const p of trace.hollisterOuter) {
     if(p[1]>start+22 && p[1]<lip-50 && distance(path.at(-1)!,p)>3)path.push(p);
   }
-  const rows=approach(path,lip),length=rows.at(-1)![0];
+  // The stop bar and the centreline grade stay fixed when the curb moves.
+  const turn=outerCorners.west.radius-(avenueZ-lip);
+  const rows=approach(path,lip,turn),length=rows.at(-1)![0]+turn-stop;
   const outerRoadNorth:P[]=[],outerLamps:P[]=[];
   // Survey grades blend into the two installed station heights. Keep
   // the last 35 m flat for the raised corner panels and the stop bar.
@@ -120,21 +122,16 @@ export function buildOuterRoad(quad:Quad,walks:P[][],lip:number) {
         b.at(-laneWidth+.07,.032),b.at(-laneWidth-.07,.032));
   }
   const last=frames.at(-1)!;
-  road(last.at(-west),last.at(east),point(endX+east,endY,lip),point(endX-west,endY,lip));
-  for(const [d,cap] of [[-west,7698],[east,7725]]){
-    const root=point(endX+d,endY,lip);
-    const {arc}=curbReturn(root,[cap,endY,lip],last.at(d),2.1,turn);
-    if(Math.abs(arc[0][0]-cap)>.001)arc.unshift(point(cap,endY,lip,cap,endY,lip-2.1));
-    const inner=([u,h,v]:P)=>point(u,h+.13,v);
-    for(let j=1;j<arc.length;j++){
-      const a=arc[j-1],b=arc[j];
-      if(a[2]!==b[2])road(root,a.slice(0,3),b.slice(0,3),root);
-      walk(inner(a),inner(b),inner(a.slice(3)),inner(b.slice(3)));
-    }
+  road(last.at(-west),last.at(east),point(endX+east,endY,avenueZ),point(endX-west,endY,avenueZ));
+  for(const corner of [outerCorners.west,outerCorners.east])
+    buildStreetCorner(quad,walks,corner,endY,avenueZ,6.1,-.38);
+  for(const [layer,d,w] of [[4,-.14,.066],[4,.14,.066],[3,-laneWidth,.07]]){
+    const at=(v:number)=>point(endX+v,endY+.032,lip-stop);
+    quad(layer,last.at(d-w,.032),last.at(d+w,.032),at(d+w),at(d-w));
   }
   // Facing south: right-only beside the curb and shared left/through
   // against the double yellow. Keep the northbound receiver unmarked.
-  const bar=(d:number,h:number)=>point(endX+d,endY+.035,lip-turn+h);
+  const bar=(d:number,h:number)=>point(endX+d,endY+.035,lip-stop+h);
   quad(3,bar(shoulder-west,0),bar(-.21,0),bar(-.21,.4),bar(shoulder-west,.4));
   const brush={...avenueBrush(),quad,tri:(k:number,a:P,b:P,c:P)=>quad(k,a,b,c,a)};
   const [rightOnly,shared]=outerJunction.approaching;

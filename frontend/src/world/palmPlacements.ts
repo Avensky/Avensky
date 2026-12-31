@@ -1,4 +1,4 @@
-import { BufferAttribute, DynamicDrawUsage, type BufferGeometry } from "three";
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage } from "three";
 
 export type PlantKind = "palm" | "tree" | "bush" | "flower" | "agave";
 // World-space root, height above it, horizontal reach and rotation in radians.
@@ -18,6 +18,31 @@ const tags = new WeakMap<BufferGeometry, Span[]>();
 // particular, hiding them must never replace the anchor's pavement index.
 const direct = new WeakMap<BufferGeometry, PlantPlacement[]>();
 
+function plantYaw(x:number,z:number) {
+  const hash = Math.imul(Math.round(x*1000), 73856093) ^ Math.imul(Math.round(z*1000), 19349663);
+  return (hash >>> 0) * (2*Math.PI/4294967296);
+}
+
+// Coastal fixtures already know the full crown dimensions. Record roots
+// directly and keep their lifetime on this page, never on a signed sector.
+export function coastalPalmSites() {
+  const sites:PlantPlacement[]=[];
+  return {
+    plant(x:number,y:number,z:number,height:number,radius:number) {
+      sites.push({kind:"palm",x,y,z,height,radius,yaw:plantYaw(x,z)});
+    },
+    bind(layers:{layer:number;geometry:BufferGeometry}[]) {
+      if(!sites.length)return layers;
+      // A short median can contain a palm without any nearby fixtures.
+      // An empty anchor owns metadata only, with no trunk or leaf faces.
+      if(!layers.length)layers.push({layer:12,geometry:new BufferGeometry()
+        .setAttribute("position",new BufferAttribute(new Float32Array(0),3))});
+      direct.set(layers[0].geometry,sites);
+      return layers;
+    },
+  };
+}
+
 export function plantRecorder(batches: Map<number, number[]>) {
   const sites: PlantPlacement[] = [];
   let measure: ((p: number[]) => void) | undefined;
@@ -35,8 +60,7 @@ export function plantRecorder(batches: Map<number, number[]>) {
   function draw(kind: PlantKind, [x,y,z]: number[], emit: () => void, instances = false) {
     // Size the replacement from the actual silhouette. Derive its orientation
     // independently so recording a plant never advances the brush's seed.
-    const hash = Math.imul(Math.round(x*1000), 73856093) ^ Math.imul(Math.round(z*1000), 19349663);
-    const plant = { kind, x, y, z, height: 0, radius: 0, yaw: (hash >>> 0) * (2*Math.PI/4294967296) };
+    const plant = { kind, x, y, z, height: 0, radius: 0, yaw: plantYaw(x,z) };
     let radiusSquared = 0;
     function include(u: number, h: number, v: number) {
       const dx = u - x, dz = v - z;

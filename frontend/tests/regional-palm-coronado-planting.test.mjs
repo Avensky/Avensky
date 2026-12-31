@@ -33,7 +33,7 @@ test("Coronado keeps the same mature plants in both ramp interiors across stream
   assert.equal(new Set(plants.map(p=>[p.x,p.z].join())).size,plants.length);
   for(const side of [plants.filter(p=>p.x<7500),plants.filter(p=>p.x>7600)]) {
     const kinds=new Set(side.map(gardenSpecies));
-    for(const id of ["datePalm","helios","sycamore","agave","laurel","oleander"])assert.ok(kinds.has(id),id);
+    assert.deepEqual(kinds,new Set(["datePalm","helios","sycamore","laurel","oleander","rose"]));
     assert.ok(side.some(p=>p.kind==="palm" && p.height>12));
     assert.ok(side.some(p=>p.kind==="tree" && p.height>7));
   }

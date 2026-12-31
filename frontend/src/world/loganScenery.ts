@@ -4,6 +4,7 @@ import { hortonBlockPlan } from "../worldBuilder/generation/cityPlanningBlocks.t
 import { sanDiegoDistricts } from "../worldBuilder/generation/sanDiegoDistricts.ts";
 import { bayLaneProfiles } from "../worldBuilder/roads/bayLaneProfiles.ts";
 import { groundAt, roadRows, type Band } from "./bayGround.ts";
+import { coastalPalmSites } from "./palmPlacements.ts";
 import { coastHeight } from "./regionalRelief.ts";
 
 type Layer = { layer: number; geometry: BufferGeometry };
@@ -153,21 +154,12 @@ export function loganScenery(x: number, z: number, sectors: readonly Layer[][], 
       box(16, cx, y + 3.15, cz, w*.32, .23, d+.5);
     }
   }
+  const palms=coastalPalmSites();
   function palm(cx: number, cz: number, h: number) {
     if (Math.hypot(cx-x, cz-z) > 640) return;
-    const y = lot(cx, cz, 4.6, 4.6);
-    if (y == null) return;
-    box(13, cx, y-2, cz, .36, h+2, .36);
-    for (let i = 0; i < 8; i++) {
-      const angle = i * Math.PI / 4, c = Math.cos(angle), s = Math.sin(angle);
-      const p = (u: number, v: number, up: number): Point => [cx + u*c - v*s, y+h+up, cz + u*s + v*c];
-      const base = p(0,0,0), tip = p(2.3,0,-.2 - i%2);
-      for (const side of [-1,1]) {
-        const a = p(1.2, side*.47, .48), b = p(1.2,0,.73);
-        quad(12,base,a,tip,b);
-        quad(12,base,b,tip,a);
-      }
-    }
+    if (lot(cx,cz,4.6,4.6)==null) return;
+    // Ground the roots at the center of the reserved lot on sloped land.
+    palms.plant(cx,height(cx,cz),cz,h+.73,2.3);
   }
   // binationalDistricts' paired Horton lots in the uncompressed frame.
   // Retain the catalog shell dimensions and the original shop selection.
@@ -219,11 +211,11 @@ export function loganScenery(x: number, z: number, sectors: readonly Layer[][], 
       box(17,cx+j-2,y+.4+Math.abs(j-2)*.62,cz,.98,.48,.74);
     }
   }
-  return [...batches].map(([layer, positions]) => {
+  return palms.bind([...batches].map(([layer, positions]) => {
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
     geometry.computeVertexNormals();
     geometry.computeBoundingSphere();
     return { layer, geometry };
-  });
+  }));
 }

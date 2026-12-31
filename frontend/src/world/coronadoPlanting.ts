@@ -34,16 +34,16 @@ export function coronadoPlanting() {
     [7644,15506,6.2],[7653,15512,7.5],[7668,15524,6.6],[7673,15535,5.9],
   ])plant(x,z,"tree",h);
 
-  // Loose drifts follow the bank contours. Taper to smaller agaves on
-  // their margins and clump the flowering shrubs among deeper evergreens.
+  // Taper the outer margins with low laurel and cluster flowers in the
+  // interior. Each root has its own approved species before loading starts.
   function drift(x:number,z:number,count:number) {
     const phase=random()*2*Math.PI;
     for(let i=0;i<count;i++) {
       const angle=phase+i*2.4, radius=1.32*Math.sqrt(i);
       const u=x+1.35*radius*Math.cos(angle), v=z+radius*Math.sin(angle);
-      const agave=i>count*.63 && random()<.72;
-      const kind=agave?"agave":random()<.38?"flower":"bush";
-      const size=agave ? .86+random()*.54 : 1.16+random()*.78;
+      const margin=i>count*.63 && random()<.72;
+      const kind=!margin && random()<.38 ? "flower":"bush";
+      const size=margin ? .74+random()*.46 : 1.16+random()*.78;
       if(sites.some(p=>(p.x-u)**2+(p.z-v)**2<1.6**2))continue;
       plant(u,v,kind,size);
     }
