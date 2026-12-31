@@ -1,23 +1,24 @@
 import {
   Color, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  OrthographicCamera, PlaneGeometry, Scene, WebGLRenderTarget, type Material, type WebGLRenderer,
+  OrthographicCamera, PlaneGeometry, Scene, Vector2, WebGLRenderTarget, type Material, type WebGLRenderer,
 } from "three";
 import type { PlantModel } from "./palmVegetation.ts";
 
 export type PlantBounds = { bottom:number; top:number; radius:number };
 
-// Bake the actual posed plant from eight directions. Keep the pivot under
+// Bake eight side views and one overhead crown. Keep the pivot under
 // the trunk and fit every angle to the same radius, even for leaning trees.
 // Only albedo and cutouts are baked. Lighting, fog and wind stay live.
 export function plantAtlas(gl:WebGLRenderer, model:PlantModel, bounds:PlantBounds, pixels:number) {
   const {bottom,top,radius} = bounds;
   const width=2*radius*1.12, height=(top-bottom)*1.12, center=(top+bottom)/2;
-  const tile = new WebGLRenderTarget(4*pixels,2*pixels,{
+  const tile = new WebGLRenderTarget(3*pixels,3*pixels,{
     generateMipmaps:true, minFilter:LinearMipmapLinearFilter,
   });
   const scene = new Scene();
-  const camera = new OrthographicCamera(-2*width,2*width,height,-height,.01,4*radius+1);
-  camera.position.z=2*radius+.5;
+  const depth=Math.max(width,height);
+  const camera = new OrthographicCamera(-1.5*width,1.5*width,1.5*height,-1.5*height,.01,2*depth+1);
+  camera.position.z=depth+.5;
   const paints:MeshBasicMaterial[]=[];
   function paint(source:Material) {
     const m = source as MeshStandardMaterial;
@@ -36,9 +37,16 @@ export function plantAtlas(gl:WebGLRenderer, model:PlantModel, bounds:PlantBound
       for(let i=0;i<8;i++) {
         const mesh=new Mesh(geometry,albedo);
         mesh.rotation.y=-i*Math.PI/4;
-        mesh.position.set((i%4-1.5)*width,(Math.floor(i/4)-.5)*height-center,0);
+        mesh.position.set((i%3-1)*width,(Math.floor(i/3)-1)*height-center,0);
         scene.add(mesh);
       }
+      // Fit a square footprint into the last cell, preserving the original
+      // yaw. The shader undoes the aspect correction on a horizontal plane.
+      const crown=new Mesh(geometry,albedo);
+      crown.rotation.x=Math.PI/2;
+      crown.scale.z=height/width;
+      crown.position.set(width,height,-center);
+      scene.add(crown);
     }
     gl.setRenderTarget(tile);
     gl.autoClear=false;
@@ -57,21 +65,26 @@ export function plantAtlas(gl:WebGLRenderer, model:PlantModel, bounds:PlantBound
 
   const geometry=new PlaneGeometry(width,height).translate(0,center,0);
   const material=new MeshStandardMaterial({map:tile.texture,alphaTest:.23,roughness:.92});
-  material.customProgramCacheKey=()=>"palm-avenue-atlas-v1";
+  material.customProgramCacheKey=()=>"palm-avenue-atlas-v2";
   material.onBeforeCompile=shader=>{
+    shader.uniforms.crownPlane={value:new Vector2(width/height,center)};
     // Select the angle relative to this plant's original yaw. Rotate only
     // the plane in local space so the instance still owns root, size and sway.
-    shader.vertexShader=shader.vertexShader.replace("#include <uv_vertex>", `#include <uv_vertex>
-      vec2 eyeXZ = cameraPosition.xz - instanceMatrix[3].xz;
+    shader.vertexShader="uniform vec2 crownPlane;\n"+shader.vertexShader.replace("#include <uv_vertex>", `#include <uv_vertex>
+      vec3 eye = isOrthographic ? vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2])
+                                : cameraPosition - instanceMatrix[3].xyz;
+      bool overhead = eye.y > 1.2*length(eye.xz);
+      vec2 eyeXZ = overhead ? vec2(0.,1.) : eye.xz;
       vec2 plantEye = vec2(dot(eyeXZ, instanceMatrix[0].xz), dot(eyeXZ, instanceMatrix[2].xz));
       float azimuth = atan(plantEye.x, plantEye.y);
-      float tileIndex = mod(floor(azimuth * (4.0 / PI) + .5), 8.);
-      vMapUv = (vMapUv + vec2(mod(tileIndex, 4.), floor(tileIndex / 4.))) / vec2(4., 2.);`)
+      float tileIndex = overhead ? 8. : mod(floor(azimuth * (4.0 / PI) + .5), 8.);
+      vMapUv = (vMapUv + vec2(mod(tileIndex, 3.), floor(tileIndex / 3.))) / 3.;`)
       .replace("#include <defaultnormal_vertex>", `
         vec2 toward = eyeXZ/max(.001,length(eyeXZ));
-        vec3 transformedNormal = mat3(viewMatrix) * vec3(.6*toward.x,.8,.6*toward.y);`)
+        vec3 transformedNormal = mat3(viewMatrix) * (overhead ? vec3(0.,1.,0.) : vec3(.6*toward.x,.8,.6*toward.y));`)
       .replace("#include <begin_vertex>", `
-        vec3 transformed = vec3(position.x*cos(azimuth), position.y, -position.x*sin(azimuth));`);
+        vec3 transformed = overhead ? vec3(position.x, crownPlane.y, -(position.y-crownPlane.y)*crownPlane.x)
+                                    : vec3(position.x*cos(azimuth), position.y, -position.x*sin(azimuth));`);
     // Cutout mipmaps average with a transparent black background.
     shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",
       "#include <map_fragment>\n diffuseColor.rgb /= max(diffuseColor.a, .23);");

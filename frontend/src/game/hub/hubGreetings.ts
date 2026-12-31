@@ -10,7 +10,7 @@ export type Greeting = { peer: string; kind: GreetingKind; progress?: number };
 export type PartnerContact = { kind: GreetingKind; progress: number; other: readonly [number, number, number] };
 
 function ready(a: HubActor) {
-  return a.grounded && Math.abs(a.speed) < .035 && !a.taxi && !a.transition && !a.dead &&
+  return a.grounded && Math.abs(a.speed) < .035 && !a.bench && !a.taxi && !a.transition && !a.dead &&
     !a.swimming && !a.climbing && !a.parkour && !a.vaulting;
 }
 

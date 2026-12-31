@@ -13,7 +13,7 @@ import "../../theme/suspensionShop.css";
 import { resetChassisPreview } from "../../vehicles/tuning/store";
 import { TireControls } from "./TireControls";
 import { supportsTires, stockTires } from "../../net/tireSetup";
-import { RideControls } from "./RideControls";
+import { installedGear } from "./buildRecipe";
 import { buildFor, saveBuild, subscribeRide, saveTires, saveRide, stockRide } from "../../net/rideSetup";
 import { garageSpec, subscribeGarageSpecs } from "../../net/garageSpecs";
 import { useContext, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Ref, type CSSProperties, type ReactNode } from "react";
@@ -122,6 +122,8 @@ export function VehicleMods({
 
   function back() {
     if (!group || page.current?.closest("[hidden]")) return false;
+    const gearBack = page.current?.querySelector<HTMLButtonElement>("[data-gear-back]");
+    if (gearBack) { gearBack.click(); return true; }
     if(shopping) {
       setShopping(null);
       useVehicleStudioStore.getState().focusDetail(group.detail ?? null, true);
@@ -228,7 +230,7 @@ export function VehicleMods({
 
   const restore = useCallback(() => { onStagesChange({}); saveBuild(vehicle, { gearbox: "stock" }); saveRide(vehicle, stockRide); if (supportsTires(vehicle)) { saveTires(vehicle,stockTires); resetChassisPreview(vehicle); } }, [onStagesChange, vehicle]);
   const exportBuild = useCallback(() => {
-    const blob = new Blob([JSON.stringify({ vehicle, tuning: { mod_stages: bottle ? stages : { ...stages, nitrous: 0 } } }, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ vehicle, ...(supportsTires(vehicle) && {running_gear: installedGear(vehicle)}), tuning: { mod_stages: bottle ? stages : { ...stages, nitrous: 0 } } }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -360,8 +362,8 @@ export function VehicleMods({
           {spec?.ratios && <span>2nd {(spec.ratios[1] * (gearbox === "sport" ? 1.08 : 1)).toFixed(2)} · 3rd {(spec.ratios[2] * (gearbox === "sport" ? 1.06 : 1)).toFixed(2)} · Final {finalDrive.toFixed(2)}</span>}
           {rpm > 0 && <span>{Math.round((spec?.shift ?? 0) * (gearbox === "sport" ? 550 : 1000))} ms shift · 6th at {speedUnit === "mph" ? "60 MPH" : "100 km/h"} ≈ {rpm} RPM</span>}
         </div>}
-        {group.id === "suspension" && supportsTires(vehicle) && <TireControls key={vehicle} vehicle={vehicle} stages={stages} onStagesChange={onStagesChange} />}
-        {group.id === "suspension" && <RideControls vehicle={vehicle} speedUnit={speedUnit} />}
+        {(group.id === "suspension" || group.id === "wheels") && supportsTires(vehicle) &&
+          <TireControls key={vehicle+group.id} vehicle={vehicle} speedUnit={speedUnit} stages={stages} onStagesChange={onStagesChange} />}
         {group.id === "drivetrain" && profile.transmissions.length > 0 && <div className="vehicle-gearbox-controls" data-controller-row role="group" aria-label="Gearbox configuration">
           <span><VehicleGarageIcon name="gearing" /> SHIFTER PREVIEW</span>
           <div className="vehicle-drivetrain-modes">

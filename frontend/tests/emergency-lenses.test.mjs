@@ -48,6 +48,7 @@ test('ambulance descriptor is dormant until installed; Utility service, not Law 
  const browse=(tab,query='',entries=directory)=>workshopResults(entries,tab,{mode:'Class',group:'',access:'',query,anchor:0}).results;
  assert.equal(browse('trucks','Chevy EMS emergency response')[0].id,AMBULANCE_ID);
  assert.equal(browse('trucks')[0].group,'Service');
+ assert.equal(browse('trucks')[0].name,'EMS Ambulance');
  assert.equal(browse('trucks')[0].access,'trial');
  assert.deepEqual(browse('cars'),[]);assert.deepEqual(browse('law'),[]);
  assert.deepEqual(browse('trucks','',garageCatalog(directory,['brz'])),[]);

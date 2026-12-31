@@ -21,7 +21,7 @@ export function inspectMirrorDraws(id, scene) {
     const named = /mirror/i.test(slot + " " + m.name);
     if (named) slots.add(JSON.stringify([...tag,m.name]));
     if (!g.boundingBox) g.computeBoundingBox();
-    const body = g.boundingBox.clone().applyMatrix4(m.matrixWorld);
+    const body = m.isSkinnedMesh ? new Box3().setFromObject(m,true) : g.boundingBox.clone().applyMatrix4(m.matrixWorld);
     const far = Math.max(Math.abs(body.min.x - mid.x),Math.abs(body.max.x - mid.x));
     if (!named && (far < wide*.32 || body.max.y < box.min.y+high*.36 ||
         body.min.y > box.min.y+high*.93 || body.min.z > mid.z+long*.34 || body.max.z < mid.z-long*.32)) return;
@@ -44,7 +44,7 @@ export function inspectMirrorDraws(id, scene) {
         item = { bounds:new Box3(), ranges:[], n:0 };
         islands.set(key,item);
       }
-      for (let j=i;j<i+3;j++) item.bounds.expandByPoint(point.fromBufferAttribute(p,vertex(j)).applyMatrix4(m.matrixWorld));
+      for (let j=i;j<i+3;j++) item.bounds.expandByPoint(m.getVertexPosition(vertex(j),point).applyMatrix4(m.matrixWorld));
       const end = item.ranges.at(-1);
       if (end && end[1]===i/3) end[1]++;
       else item.ranges.push([i/3, i/3+1]);

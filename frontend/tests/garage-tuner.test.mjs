@@ -90,11 +90,22 @@ for (const model of ["supra", "supra-1998"])
         parts.push(mesh);
       }
     car.updateMatrixWorld(true);
-    const orig = parts.map((m) => m.matrixWorld.clone());
+    // Installation applies the same stock offsets as the road rig once.
+    // Keep checking the full matrix, including the off-axis donor rotation.
+    const installed = parts.map((mesh, i) => {
+      const expected = mesh.matrixWorld.clone();
+      if (model === "supra-1998") {
+        expected.elements[12] += i < 2 ? -.017 : .017;
+        expected.elements[13] -= .050;
+      } else {
+        expected.elements[13] -= .028;
+      }
+      return expected;
+    });
     prepareWorkshopHubs(car, model);
     prepareWorkshopHubs(car, model);
     assert.equal(car.children.length, 5);
-    parts.forEach((m, i) => m.matrixWorld.elements.forEach((v, j) => near(v, orig[i].elements[j])));
+    parts.forEach((m, i) => m.matrixWorld.elements.forEach((v, j) => near(v, installed[i].elements[j])));
     const rig = suspensionRig(car);
     assert.ok(rig);
     const front = car.getObjectByName("WHEEL_FL"),

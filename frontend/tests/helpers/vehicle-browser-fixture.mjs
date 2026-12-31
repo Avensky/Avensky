@@ -126,7 +126,7 @@ export async function vehicleBrowserFixture({ baseline, release = null, width = 
             try { source = await readFile(resolve(sourceRoot, id.slice(repository.length + 1)), 'utf8'); }
             catch (error) { if (error.code !== 'ENOENT') throw error; }
           }
-          if (id.endsWith('/VehiclePreview.tsx')) {
+          if (id.endsWith('/VehiclePreview.tsx') || id.endsWith('/GarageDeviceActor.tsx')) {
             source = source.replace(/from ["']([^"']+)["']/g, (original, path) =>
               path === '@react-three/drei' || unrelated.includes(path.split('/').at(-1)) ? 'from "' + surfaces + '"' : original);
           }

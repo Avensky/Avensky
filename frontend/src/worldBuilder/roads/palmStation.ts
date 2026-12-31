@@ -3,7 +3,7 @@
 import { atGradeCrossings } from "../generation/railCrossings.ts";
 import { approachPlan } from "./approachPlan.ts";
 import { gradeStreet } from "./palmStreets.ts";
-import { stationParking } from "./stationParking.ts";
+import { fitTrolleyStop, palmAvenuePreset, palmDriveway } from "./trolleyStop.ts";
 import { intersectionMedians } from "./intersectionMedian.ts";
 import { fitStreetWalks } from "./sideStreetFit.ts";
 import { streetStandards } from "./streetSection.ts";
@@ -13,11 +13,12 @@ type P=number[];
 type Faces=P[][];
 const {walk}=streetStandards;
 // DOT 662042N. The signals, road grades and platform dimensions are fits.
+const [xPalm,yPalm,zPalm]=palmAvenuePreset.origin;
 export const palmStationSite={
-  rail:{x:7410.74,z:14661.51,y:12.4,spacing:4.6},
+  rail:{x:xPalm,z:zPalm,y:yPalm,spacing:4.6},
   streets:[
     {x:7383.3,half:6.6,north:106,south:94,northName:"HOLLISTER ST",southName:"HOLLISTER ST",westWalk:true},
-    {x:7458,half:5.6,north:44,south:85,northName:"STATION ACCESS",southName:"HARRIS AVE",westWalk:false},
+    {...palmDriveway,x:xPalm+palmDriveway.x,south:85,northName:"STATION ACCESS",southName:"HARRIS AVE",westWalk:false},
   ],
   end:7558,
 };
@@ -49,17 +50,16 @@ export function buildPalmStation(crossing:{stations:P[];bike:P[]},site=palmStati
     [end-20,z+.45,y+1.08,width,.012],[end,z+.6,y+1.08,width,.012],
   ],12);
   const link={rows,openings:junctions.map(j=>[j.x,j.half,1,1,1])};
-  const north=z-225,south=z+96;
+  const {rail:stop,north,ramps,parking}=fitTrolleyStop(site.rail,last,palmAvenuePreset);
+  if(!parking) throw Error("Missing installed Palm Avenue park and ride");
+  const south=z+96;
   // Use the editor's detector even when the survey stops exactly on rail.
   const hits=atGradeCrossings([[track,y,north],[track,y,south]],
     [{id:"Palm",width:2*width,elevated:false,points:rows.map(([x,v,h])=>[x,h,v])}],spacing/2);
   if(hits.length!==1 || Math.abs(hits[0].point[2]-z)>.001) throw Error("Missing level crossing");
-  const rail={...site.rail,north,south,offset:hits[0].offset,
-    opposite:[track-spacing/2-6.6,track-spacing/2-1.6,z-115,z-24,y+.4],
-    platform:[track+spacing/2+1.6,track+spacing/2+6.6,z-115,z-24,y+.4]};
-  const parking=stationParking(rail,last);
+  const rail={...site.rail,north,south,offset:hits[0].offset,opposite:stop.opposite,platform:stop.platform};
   const roads=junctions.flatMap(({x,north,south,half})=>[-1,1].map(d=>{
-    if(x===last.x && d<0) return parking.access;
+    if(x===last.x && d<0) return {rows:gradeStreet(parking.approach),openings:[]};
     const length=d<0?north:south;
     const controls=[[z+d*width,x,y,half,0],[z+d*24,x,y,half,0],[z+d*length,x,y-.45,half,.01]];
     return {rows:gradeStreet(d<0?controls.reverse():controls,12),openings:[]};
@@ -147,8 +147,7 @@ export function buildPalmStation(crossing:{stations:P[];bike:P[]},site=palmStati
     bank.push([w-10,e+10,a-10,b+10,y-.45]);
     cut.push([w,e,a,b]);
   }
-  for(const [left,right,top,bottom,high] of [rail.platform,rail.opposite])
-    strip([[left,high,top,right,high,top],[left,high,bottom,right,high,bottom],[left,y,z-edge,right,y,z-edge]]);
+  for(const run of ramps) strip(run);
   // Westbound drivers are already in the Hollister pocket at the first
   // gate. Keep both gate pads on the same alignment across the track gap.
   const from=first.x+first.half+6.4, to=last.x-last.half-6.4;

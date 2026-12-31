@@ -1,3 +1,4 @@
+import { validEmergencyReading } from "../vehicles/emergency/emergencySnapshot";
 import { validWorkPose } from "./workSnapshot";
 import { readRegionalSignals } from "../worldBuilder/roads/regionalSignals";
 import { applyRegionalLand, validRegionalAdmission } from "./regionalLand";
@@ -449,8 +450,11 @@ function pauseEntry(issue: EntryIssue) {
 
 /** Explicit retry also releases a live transport stuck waiting for its profile. */
 export function retryEntryConnection() {
+  // Capture the reason before teardown resets social state. This intent belongs
+  // to one user gesture, never to a background retry or a later tab load.
+  const takeOver = useSocialStore.getState().entryIssue?.kind === "other-tab";
   disconnectRustServer();
-  connectRustServer();
+  openRustConnection(takeOver);
 }
 
 function finiteTuple(value: unknown, length: number): boolean {
@@ -482,7 +486,7 @@ function isSnapshot(value: unknown): value is PhysicsSnapshot {
         (entity.driver == null || isDriverAppearance(entity.driver)) &&
         (entity.health?.road_parts === undefined || isRoadPartMask(entity.health.road_parts)) &&
         (entity.health?.hood === undefined || isHoodReading(entity.health.hood, entity.health.road_parts)) &&
-        validWorkPose(entity) && validSmallCraftFields(entity, passengerIds) && validBusFields(entity, passengerIds) &&
+        validEmergencyReading(entity,snap.tick) && validWorkPose(entity) && validSmallCraftFields(entity, passengerIds) && validBusFields(entity, passengerIds) &&
         (entity.wheels === undefined ||
           (Array.isArray(entity.wheels) &&
             entity.wheels.every(
@@ -502,6 +506,10 @@ function isSnapshot(value: unknown): value is PhysicsSnapshot {
 }
 
 export function connectRustServer(): WebSocket {
+  return openRustConnection(false);
+}
+
+function openRustConnection(takeOver: boolean): WebSocket {
   reconnectEnabled = true;
   if (
     socket &&
@@ -515,7 +523,11 @@ export function connectRustServer(): WebSocket {
   const decoder = new SnapshotDecoder();
   const url = getRustWsUrl();
   const usesStagingPortal = url === STAGING_PORTAL_SOCKET && window.location.origin === STAGING_PORTAL_ORIGIN;
-  const connection = new WebSocket(url);
+  // Keep the staging verifier's route unchanged. Only the explicit handoff
+  // negotiates a subprotocol and requires the game to acknowledge it.
+  const connection = usesStagingPortal && takeOver
+    ? new WebSocket(url, "avensky-reconnect-v1")
+    : new WebSocket(url);
   socket = connection;
   let pendingResult: unknown;
   // Old callbacks cannot clear or close the replacement session.

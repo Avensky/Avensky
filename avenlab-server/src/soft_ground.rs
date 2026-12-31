@@ -25,6 +25,8 @@ struct Rut {
 
 #[derive(Default)]
 pub struct Tires {
+    // Server-selected copy on this body. Reconnects keep it, chassis swaps clear it.
+    pub(crate) garage_copy: Option<u32>,
     pub aired_down: bool,
     pub depth: f32,
     pub sink: [f32; 4],

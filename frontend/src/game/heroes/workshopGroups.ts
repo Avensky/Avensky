@@ -1,6 +1,11 @@
+import { assetAvailable } from "../../assets/runtimeAssets.ts";
+import { crewEquipmentUrl } from "../../vehicles/cosmetics/crewEquipment.ts";
+import { crewPatrolId, pickupPatrol } from "../../vehicles/cosmetics/pickupPatrol.ts";
+import { isElectraGlide, touringElectra } from "../../vehicles/electraFleet.ts";
 import { AMBULANCE_ID } from "../../vehicles/emergency/emergencyLenses.ts";
 import { buildLabel, fleetFamilyLabel, groupFleet } from "../../vehicles/fleetFamilies.ts";
 import { roadMetadata, workshopMetadata } from "../../vehicles/stagingTestVehicles.ts";
+import { borderPatrolLabel, policeEquipmentLabel } from "./vehicleMenuFlow.ts";
 import { ACCESS_LABELS, filterVehicles, indexTerms, type CatalogFilters, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory.ts";
 
 // Role tabs belong to the workshop. Career and spawn filters stay independent.
@@ -46,9 +51,15 @@ const road: Record<string, [make: string, ...collections: string[]]> = {
   fortuner: ["Toyota", "Off-road", "Weekend trips"],
   sierra: ["GMC", "Off-road", "Weekend trips"],
   "review-tacoma-single-cab": ["Toyota", "Weekend trips"],
+  "review-cars3-ford-f-150-raptor": ["Ford", "American muscle", "Weekend trips"],
+  "review-colorado-z71": ["Chevrolet", "Off-road", "Weekend trips"],
+  "review-silverado-centennial": ["Chevrolet", "Off-road", "Weekend trips"],
+  "review-f150-raptor-crew": ["Ford", "Off-road", "Weekend trips"],
+  "review-f450-platinum": ["Ford", "Off-road", "Weekend trips"],
+  "review-cars3-2021-ram-1500-trx": ["Ram", "Off-road", "American muscle"],
   "review-tacoma-baja": ["Toyota", "Off-road"],
   "review-tacoma-baja-sprint": ["Toyota", "Off-road"],
-  [AMBULANCE_ID]: ["Chevrolet", "Emergency response", "City services"],
+  [AMBULANCE_ID]: ["Avensky", "Emergency response", "City services"],
   enforcer: ["Marussia", "Emergency response"],
   interceptor: ["Other", "Emergency response"],
   "stage-nissan-gt-r-black-edition": ["Nissan", "Emergency response"],
@@ -122,6 +133,11 @@ const collections: Record<string, string[]> = {
 // vehicle ID and family grouping, and leave reference-only previews unmarked.
 function patrolTerms(item: VehicleEntry) {
   if (item.access !== "trial") return "";
+  const pickup = pickupPatrol(item.id);
+  if (pickup) {
+    const police = item.id === crewPatrolId && assetAvailable(crewEquipmentUrl);
+    return borderPatrolLabel + " " + pickup.label + (police ? " " + policeEquipmentLabel + " push bar lightbar" : "");
+  }
   if (item.id === "review-camry-xv70-hybrid") return "Police city patrol sedan";
   if (item.id === "review-fortuner-sigma4") return "Police patrol SUV";
   return "";
@@ -131,7 +147,11 @@ function tags(item: VehicleEntry, mode: GroupMode): string[] {
   const details = road[favoriteVehicleId(item)];
   if (workshopMetadata.has(item.id)) {
     if (mode === "Make" && details) return [details[0]];
-    if (mode === "Collection") return ["City services", ...(details?.slice(1) ?? [])];
+    if (mode === "Collection") return ["City services", ...(details?.slice(1) ?? []), ...(patrolTerms(item) ? ["Emergency response"] : [])];
+  }
+  if (isElectraGlide(item.id)) {
+    if (mode === "Make") return ["Harley-Davidson"];
+    if (mode === "Collection") return item.id === touringElectra ? ["Weekend trips", "Touring"] : ["Emergency response"];
   }
   if(item.id.startsWith("review-")){
     if(mode==="Make")return [roadMetadata.get(item.id)?.make ?? item.name.split(" ")[0]];
@@ -179,7 +199,10 @@ export function workshopResults(entries: VehicleEntry[], category: WorkshopCateg
   const within = Object.entries(position.within ?? {}) as [GroupMode, string][];
   const section = entries.filter(item => (!saved || saved.has(favoriteVehicleId(item))) &&
     inSection(item, category) && within.every(([facet, value]) => labels(item, facet).includes(value)));
-  const matches = filterVehicles(section, "all", query, workshopTerms);
+  // “Sierra” is already a GMC family. Match the Ford by full unit name
+  // outside Law so a model search still opens the civilian GMC card.
+  const modelSearch = category !== "law" && query.trim().toLowerCase() === "sierra";
+  const matches = filterVehicles(section, "all", query, modelSearch ? undefined : workshopTerms);
   const values = new Map(section.map(item => [item, labels(item, mode)]));
   const options = [...new Set([...values.values()].flat())];
   if (mode === "Make") options.sort();

@@ -144,6 +144,7 @@ export interface PhysicsEntitySnapshot {
   paddle_crew?: import("../../net/smallCraftSnapshot").PaddleCrew;
   /** Server-confirmed equipment position, 0 (stowed) to 255 (fully deployed). */
   work_pose?: number;
+  emergency?: import("../../vehicles/emergency/emergencySnapshot").EmergencyReading;
   bus_riders?: import("../../net/busSnapshot").BusSeat[];
   sail_trim?: import("../../net/smallCraftSnapshot").SailTrim;
   /** Relative hitch yaw, pitch and roll in degrees, YXZ. Only on towing trucks. */

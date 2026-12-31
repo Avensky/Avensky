@@ -1,6 +1,6 @@
 // Additional materials for both regional cameras, starting at layer 7.
 // Keep the six surface, paint and coastal layers stable.
-// Keep the fixed signal aspects distinct from bike paint and sign faces.
+// Keep the signal aspects distinct from bike paint and sign faces.
 export const signalLayers={green:32,red:33} as const;
 export const stationLayers={aqua:34,solar:35} as const;
 const aqua=0x62f5ef;

@@ -1,5 +1,5 @@
 name: Palm Exit 5A native drive
-run-name: Drive Saturn, Palm, the I-5N flyover and Exit 5A at ${{ github.sha }}
+run-name: Drive Palm, Silver Strand, the I-5N flyover and Exit 5A at ${{ github.sha }}
 on:
   workflow_dispatch:
   push:
@@ -9,6 +9,9 @@ on:
       - 'avenlab-server/src/world/circuit_mixed.rs'
       - 'avenlab-server/src/server/tests/regional.rs'
       - 'avenlab-server/src/world/regional_mixed_room.rs'
+      - 'avenlab-server/src/world/regional_mixed_room/logan_crossing.rs'
+      - 'avenlab-server/src/world/regional_mixed_room/street_ground.rs'
+      - 'avenlab-server/src/world/streetGround.json'
       - 'avenlab-server/src/world/regional_mixed_room/crossing/tests.rs'
       - 'avenlab-server/src/world/regional_mixed_room/crossing/west.rs'
       - 'avenlab-server/src/world/regional_mixed_room/palm.rs'
@@ -32,6 +35,12 @@ on:
       - 'avenlab-server/src/world/regional_mixed_room/crossing/streets.rs'
       - 'avenlab-server/src/world/regional_mixed_room/crossing/main_street.rs'
       - 'frontend/src/world/palmFreeDrive.ts'
+      - 'frontend/src/world/strandAlignment.ts'
+      - 'frontend/src/worldBuilder/roads/palmFork.ts'
+      - 'frontend/src/worldBuilder/roads/streetSection.ts'
+      - 'frontend/src/worldBuilder/roads/curbParking.ts'
+      - 'frontend/src/worldBuilder/roads/strand*'
+      - 'avenlab-server/src/world/regional_mixed_room/palm/tests/corridor.rs'
 permissions: {}
 jobs:
   staging-role:
@@ -82,6 +91,7 @@ jobs:
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
         run: |
           node --input-type=module -e "import {palmLane} from './frontend/src/world/palmFreeDrive.ts'; console.log(JSON.stringify([palmLane('inside'),palmLane('outside')]))" > "$RUNNER_TEMP/exit5a-lanes.json"
+          node --input-type=module -e "import {buildStrandCorridor} from './frontend/src/worldBuilder/roads/strandCorridor.ts'; console.log(JSON.stringify(buildStrandCorridor()))" > "$RUNNER_TEMP/strand-north.json"
       - name: Build the locked server tests before reading private data
         env:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
@@ -169,6 +179,14 @@ jobs:
             echo '::error::Palm walking, cycling or median contact failed.'
             failed=1
           fi
+          status=0
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_logan_garage_crossing -- --ignored --nocapture --test-threads=1 >"$log" 2>&1 || status=$?
+          if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log" ||
+              ! LC_ALL=C grep -aEx 'Logan passes=2 outbound_ticks=[1-9][0-9]* inbound_ticks=[1-9][0-9]*' "$log"; then
+            echo '::error::The two-way Logan garage crossing failed or was skipped.'
+            LC_ALL=C grep -aoE 'src/world/regional_mixed_room/logan_crossing\.rs:[0-9]+:[0-9]+' "$log" || true
+            failed=1
+          fi
           # Match a fixed allowlist of drive summaries. Raw logs can contain
           # private geometry, so publish only the counters and assertion sites.
           check_routes() {
@@ -190,6 +208,14 @@ jobs:
           check_routes regional_palm_connector_drive_ saturnSouth saturnNorth donaxEast coronadoWest flyoverLeft flyoverRight southRamp
           check_routes regional_palm_avenue_drive_ avenue-west avenue-east
           check_routes regional_palm_parking_drive station-parking
+          status=0
+          AVENLAB_CORRIDOR_PATH="$RUNNER_TEMP/strand-north.json" cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_corridor_drive -- --ignored --nocapture --test-threads=1 >"$log" 2>&1 || status=$?
+          if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log" ||
+              ! LC_ALL=C grep -aEx 'Palm hold northbound peak_drift_m=0[.][0-9]{4}' "$log" ||
+              ! LC_ALL=C grep -aEx 'Corridor lane=northbound ticks=[1-9][0-9]* distance=126[0-9]{2}[.][0-9]+ progress=126[0-9]{2}[.][0-9]+ error=[0-9]+[.][0-9]+ airborne=0 offroad=0 speed=[0-9]+[.][0-9]+ stopped=true' "$log"; then
+            echo '::error::9th Street to Orange Avenue failed continuous wheel support, drive or stop.'
+            failed=1
+          fi
           status=0
           cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_palm_exit_drive -- --ignored --nocapture >"$log" 2>&1 || status=$?
           # On failure keep the same strict output filter. Never upload or dump the raw log.
@@ -223,4 +249,4 @@ jobs:
         env:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
-        run: rm -rf -- "$RUNNER_TEMP/palm-5a-native" "$RUNNER_TEMP/exit5a-lanes.json"
+        run: rm -rf -- "$RUNNER_TEMP/strand-north.json" "$RUNNER_TEMP/palm-5a-native" "$RUNNER_TEMP/exit5a-lanes.json"

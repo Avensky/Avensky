@@ -9,6 +9,7 @@ import { decodeHubTransition, finishHubTransitionPreparation, receiveHubTransiti
 import { decodeLongbed, type LongbedTrip } from "./longbed";
 import { decodeTaxiPickup, type TaxiPickup } from "./taxiPickup";
 import { greetingKinds, resolveGreetings, type Greeting, type PartnerContact } from "./hubGreetings";
+import { benchById } from "./hubBenches";
 
 export type HubParkour = {
   kind: "wall_run" | "wall_kick" | "ledge_leap"; side: 1 | -1;
@@ -16,6 +17,7 @@ export type HubParkour = {
 };
 
 export type HubActor = { id: string; feet: [number, number, number]; yaw: number; speed: number; grounded: boolean;
+  bench?: string;
   parkour?: HubParkour;
   greeting?: Greeting; partner?: PartnerContact;
   swimming?: boolean; climbing?: boolean; grip_seconds?: number;
@@ -73,6 +75,7 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
   if (previous.world === world && previous.tick > tick) return;
   const rows: Record<string, HubActor> = Object.create(null);
   const transitions: Record<string, HubVehicleTransition> = Object.create(null);
+  const occupied = new Set<string>();
   for (const entry of actors) {
     if (!entry || !hubActorId(entry.id) || !Array.isArray(entry.feet) || entry.feet.length !== 3 ||
       !entry.feet.every(Number.isFinite) || !Number.isFinite(entry.yaw) || !Number.isFinite(entry.speed) ||
@@ -134,11 +137,20 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
     const taxi = decodeTaxiPickup(entry.taxi);
     const delivery = decodeLongbed(entry.delivery);
     const greeting = entry.greeting;
+    if (entry.bench !== undefined) {
+      const seat = typeof entry.bench === "string" && benchById(entry.bench);
+      if (!seat || occupied.has(entry.bench) || !entry.grounded || entry.speed !== 0 ||
+          entry.dead || transition || entry.taxi || greeting || entry.vaulting || entry.parkour ||
+          Math.hypot(entry.feet[0] - seat.feet[0], entry.feet[2] - seat.feet[2]) > .01 ||
+          Math.abs(entry.feet[1] - seat.feet[1]) > .121) return;
+      occupied.add(entry.bench);
+    }
     if (greeting !== undefined && (!greeting || typeof greeting !== "object" || Array.isArray(greeting) ||
       !hubActorId(greeting.peer) || !greetingKinds.includes(greeting.kind) ||
       (greeting.progress !== undefined && (!Number.isFinite(greeting.progress) ||
         greeting.progress < 0 || greeting.progress > 1)))) return;
     rows[entry.id] = { id: entry.id, feet: [...entry.feet] as [number, number, number], yaw: entry.yaw,
+      ...(entry.bench ? { bench: entry.bench } : {}),
       ...(greeting ? { greeting: { peer: greeting.peer, kind: greeting.kind, progress: greeting.progress } } : {}),
       speed: entry.speed, grounded: entry.grounded, swimming: entry.swimming === true,
       parkour: entry.parkour && { kind: entry.parkour.kind, side: entry.parkour.side,

@@ -12,6 +12,7 @@ use tokio_tungstenite::{
 };
 
 const STAGING_ORIGIN: &str = "https://staging.avensky.com";
+pub(super) const RECONNECT_PROTOCOL: &str = "avensky-reconnect-v1";
 pub const PROOF_MAX_AGE_MS: u64 = 5_000;
 
 pub fn staging_now_ms() -> u64 {
@@ -32,6 +33,7 @@ pub enum Admission {
         expires: u64,
         issued: u64,
         session: Option<String>,
+        takeover: bool,
     },
 }
 
@@ -121,6 +123,9 @@ impl StagingGate {
             expires,
             issued,
             session: session.map(str::to_owned),
+            // A subprotocol expresses intent only. Keep the exact /ws/ and
+            // /socket URLs intact when the proxy forwards the authorization check.
+            takeover: header("sec-websocket-protocol") == RECONNECT_PROTOCOL,
         }
     }
 }
@@ -191,8 +196,19 @@ mod tests {
         let tag = format!("{:x}", mac.finalize().into_bytes());
         assert!(
             matches!(gate.admit(&request(&profile, now, &format!("{digest}.{tag}"))),
-            Admission::Player { session: Some(value), .. } if value == digest)
+            Admission::Player { session: Some(value), takeover: false, .. } if value == digest)
         );
+        let mut reconnect = request(&profile, now, &format!("{digest}.{tag}"));
+        *reconnect.uri_mut() = "/ws/?takeover=1".parse().unwrap();
+        assert!(matches!(gate.admit(&reconnect), Admission::Player { takeover: false, .. }));
+        *reconnect.uri_mut() = "/ws/".parse().unwrap();
+        reconnect.headers_mut().insert("sec-websocket-protocol", RECONNECT_PROTOCOL.parse().unwrap());
+        assert!(matches!(gate.admit(&reconnect), Admission::Player { takeover: true, .. }));
+        reconnect.headers_mut().insert("sec-websocket-protocol", "unknown".parse().unwrap());
+        assert!(matches!(gate.admit(&reconnect), Admission::Player { takeover: false, .. }));
+        let mut invalid = request(&"b".repeat(32), now, &signed(now));
+        invalid.headers_mut().insert("sec-websocket-protocol", RECONNECT_PROTOCOL.parse().unwrap());
+        assert!(matches!(gate.admit(&invalid), Admission::Denied));
         for proof in [
             format!("{}.{tag}", "e".repeat(64)),
             format!("{digest}.{}", signed(now)),

@@ -1,3 +1,4 @@
+import { fitSkylineLamps } from "./skylineLamps.ts";
 import { BufferAttribute, BufferGeometry } from "three";
 import profiles from "./roadLensGeometry.json" with { type: "json" };
 
@@ -18,6 +19,7 @@ function repairBakedPairs(profile: RoadLensProfile, mm: Int16Array, role: Uint8A
       const i = index[offset - offset % 3]; // Always keep or drop a whole triangle.
       return role[i] !== 4 || (mm[3*i+1] > 0 && Math.abs(mm[3*i]) > 350);
     });
+    if (!profile.uv && role.length === 722 && index.length === 3063) return fitSkylineLamps(mm, role, index);
   } else if (profile === lensProfiles.timecar && !role.some((r, i) => r === 7 && mm[3*i+2] > 0)) {
     const mirror = new Map<number, number>(), xyz: number[] = [], faces: number[] = [];
     for (let i = 0; i < index.length; i += 3) {

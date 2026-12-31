@@ -8,6 +8,7 @@ import { bajaDetail, isTrophyTruck, trophyFit } from "../../vehicles/tacomaBaja"
 import { fitBajaCoilovers } from "../../vehicles/tools/bajaWheels";
 import { normalizedWheels } from "../../vehicles/tools/normalizedWheels";
 import { prepareTrialSurfaces } from "../../vehicles/tools/trialSurfaces";
+import { useStreetPickup } from "../../vehicles/cosmetics/useStreetPickup";
 import { useTrialPaint } from "../../vehicles/cosmetics/useTrialPaint";
 import { useWorkPrint } from "../../vehicles/cosmetics/useWorkPrint";
 import { disposeVehicleAsset } from "./disposeVehicleAsset";
@@ -49,7 +50,8 @@ function PickupRig({vehicle,onFootprint,rig}:Props & {rig:Pickup}) {
   const invalidate=useThree(s=>s.invalidate);
   const {shell,axles,footprint}=rig;
   useLayoutEffect(()=>prepareTrialSurfaces(vehicle.id,shell,axles),[vehicle.id,shell,axles]);
-  useTrialPaint(shell,vehicle.id);
+  const paintKey = useTrialPaint(shell, vehicle.id);
+  useStreetPickup(shell, vehicle.id, paintKey, axles);
   useWorkPrint(shell,vehicle.id,true);
   useLayoutEffect(()=>{
     previous.current={...garageParkingPose};

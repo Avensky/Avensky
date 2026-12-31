@@ -12,6 +12,15 @@ export function hasStockProjectors(id: string) {
 }
 
 type Cleanup = () => void;
+type LampSource = { geometry: BufferGeometry; material: Material };
+const lampSources = new WeakMap<Mesh, () => LampSource | undefined>();
+
+// A fitted bowl or pane has a regrouped index. The signal reader needs the
+// original triangle order, but only while our exact split remains mounted.
+export function stockLampSource(mesh: Mesh): LampSource | undefined {
+  return lampSources.get(mesh)?.();
+}
+
 type Draw = [material: string, positions: number, indices: number];
 const missionLights: Draw = ["camry:Vehicle_Exterior_mm_lights1", 280, 1266];
 const gtLights: Draw = ["T:Toyota_SupraMKIVF1_1994LightA_Material1", 16550, 38112];
@@ -46,8 +55,8 @@ function headlamp(id: string, root: Object3D) {
   if (candidates.length !== 1) return;
   const mesh = candidates[0], matrix = vehicleMatrix(root, mesh);
   const p = mesh.geometry.getAttribute("position"), index = mesh.geometry.index!;
-  const bounds = new Box3(), v = new Vector3(), selected = new Uint8Array(p.count);
-  let left = 0, right = 0;
+  const bounds = new Box3(), rear = new Box3(), v = new Vector3(), selected = new Uint8Array(p.count);
+  let left = 0, right = 0, rearFaces = 0;
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).applyMatrix4(matrix);
     if (id === mission ? v.y > .50 : v.y > .53 && v.z > 1.8) {
@@ -55,43 +64,51 @@ function headlamp(id: string, root: Object3D) {
           v.z > 1.63 && v.z < 2.15 && v.y < .75)) return;
       bounds.expandByPoint(v);
       selected[i] = v.x > 0 ? 1 : 2;
+    } else if (id !== mission && v.z < -2 && v.y > .75) {
+      // The rear light buckets and center stop are on the same opaque
+      // atlas. Exclude the lower reflectors, plate lamps and underglow.
+      rear.expandByPoint(v);
+      selected[i] = 3;
     }
   }
   const expected = id === mission ? [-.8433,.5510,1.6397, .8443,.7387,2.1383] :
     id === gt ? [-.7051,.5401,1.8288, .7051,.6850,2.1276] : [-.7094,.5447,1.8306, .7094,.6936,2.1362];
   if ([...bounds.min.toArray(), ...bounds.max.toArray()].some((n, i) => Math.abs(n-expected[i]) > .001)) return;
+  if (id !== mission) {
+    const tail = id === gt ? [-.6323,.7657,-2.1945, .6323,.9537,-2.0226] :
+      [-.6477,.7723,-2.1897, .6477,.9790,-2.0412];
+    if ([...rear.min.toArray(), ...rear.max.toArray()].some((n, i) => Math.abs(n-tail[i]) > .001)) return;
+  }
   const faces: number[] = [];
   for (let i = 0; i < index.count; i += 3) {
     const a = index.getX(i), b = index.getX(i+1), c = index.getX(i+2);
     const side = selected[a];
     if (side === undefined || side !== selected[b] || side !== selected[c]) return;
     if (!side) continue;
-    if (side === 1) left++; else right++;
+    if (side === 1) left++;
+    else if (side === 2) right++;
+    else rearFaces++;
     if (id === mission) faces.push(a,b,c);
   }
   const each = id === mission ? 121 : id === gt ? 2991 : 3257;
-  if (left !== each || right !== each) return;
-  return { mesh, matrix, faces, selected, count: each * 6 };
+  if (left !== each || right !== each || rearFaces !== (id === mission ? 0 : id === gt ? 4190 : 7790)) return;
+  return { mesh, matrix, faces, selected, count: each * 6 + rearFaces * 3 };
 }
 
-// The two Solanas have a convex projector between the high beam and
-// running light. The Mission uses a new pair under its curved fascia.
+// Only Mission needs a generated projector pair under its curved fascia.
 export function measureStockProjectors(id: string, root: Object3D) {
-  if (!hasStockProjectors(id) || !headlamp(id, root)) return;
+  if (id !== mission || !headlamp(id, root)) return;
   const xyz: number[] = [], indices: number[] = [];
   for (const sign of [-1, 1]) {
     const start = xyz.length / 3;
-    const x = id === mission ? .700 : id === gt ? .532 : .533;
-    const y = id === mission ? .64 : id === gt ? .604 : .610;
-    const z = id === mission ? 1.937 : id === gt ? 1.967 : 1.971;
-    const radius = id === mission ? .034 : .039;
+    const x = .700, y = .64, z = 1.937, radius = .034;
     xyz.push(sign*x, y, z);
     for (let ring = 1; ring <= 3; ring++) {
       const r = radius * ring / 3;
       for (let j = 0; j < 32; j++) {
         const a = 2 * Math.PI * j / 32;
         const u = r * Math.cos(a), v = r * Math.sin(a);
-        const depth = id === mission ? .73*u + .95*v + 8*r*r : 10*r*r;
+        const depth = .73*u + .95*v + 8*r*r;
         xyz.push(sign*(x + u), y + v, z - depth);
         const i = start + 1 + (ring - 1) * 32 + j, next = j === 31 ? i - 31 : i + 1;
         if (ring === 1) indices.push(start, i, next);
@@ -117,13 +134,17 @@ function lens() {
 // Render just the selected triangles with a different finish. Retain
 // existing draw order within each group and never alter the cache.
 function separate(mesh: Mesh, test: (vertex: number) => boolean, count: number,
-    surface: MeshStandardMaterial, undo: Cleanup[]) {
+    surface: MeshStandardMaterial, undo: Cleanup[], rememberLamp = false) {
   const g = mesh.geometry, original = mesh.material as Material, index = g.index!;
+  const vertices = g.getAttribute("position").count;
   const rest: number[] = [], selected: number[] = [];
   for (let i = 0; i < index.count; i += 3) {
     const a = index.getX(i), b = index.getX(i+1), c = index.getX(i+2);
     const inside = test(a);
-    if (inside !== test(b) || inside !== test(c)) { surface.dispose(); return; }
+    if (a >= vertices || b >= vertices || c >= vertices || inside !== test(b) || inside !== test(c)) {
+      surface.dispose();
+      return;
+    }
     (inside ? selected : rest).push(a,b,c);
   }
   if (selected.length !== count) { surface.dispose(); return; }
@@ -132,8 +153,15 @@ function separate(mesh: Mesh, test: (vertex: number) => boolean, count: number,
   copy.addGroup(0, rest.length, 0);
   copy.addGroup(rest.length, selected.length, 1);
   mesh.geometry = copy;
-  mesh.material = [original, surface];
+  const pair = [original, surface];
+  mesh.material = pair;
+  if (rememberLamp) {
+    const source = { geometry: g, material: original }, splitIndex = copy.index;
+    lampSources.set(mesh, () => mesh.geometry === copy && copy.index === splitIndex && copy.groups.length === 2 &&
+      mesh.material === pair && pair[0] === original && pair[1] === surface ? source : undefined);
+  }
   undo.push(() => {
+    if (rememberLamp) lampSources.delete(mesh);
     mesh.geometry = g;
     mesh.material = original;
     copy.dispose();
@@ -171,9 +199,13 @@ function solanaTrim(id: string, root: Object3D, undo: Cleanup[]) {
       if (restore) undo.push(restore);
     }
     if (!s && match(mesh, ["T:Toyota_SupraMKIVF1_1994Window_Material1", 3036, 11520])) {
-      separate(mesh, v => v >= 1797, 4242, lens(), undo);
+      // High stop, plate/marker/bumper covers and both end clusters.
+      // The actual amber and red lenses use separate colored materials.
+      separate(mesh, v => (v >= 285 && v < 443) || (v >= 659 && v < 1241) || v >= 1407,
+        9216, lens(), undo, true);
     } else if (s && match(mesh, ["Glass_light", 1992, 8184])) {
-      separate(mesh, v => v >= 440 && v < 1872, 5394, lens(), undo);
+      // Keep the original plate lights between the headlights and high stop.
+      separate(mesh, v => v < 1872 || v >= 1944, 7836, lens(), undo, true);
     } else if (!s && match(mesh, ["T:Toyota_SupraMKIVF1_1994Grille1A_Material1", 388, 1224])) {
       separate(mesh, v => v < 268, 864, vents(), undo);
     } else if (s && match(mesh, ["supra:FnF_SupraMKIVF2_1994GrilleAlpha1A_Material1", 507, 1614])) {
@@ -227,7 +259,7 @@ export function fitStockRoadDetails(id: string, root: Object3D) {
       bowl.depthWrite = true;
       bowl.side = DoubleSide;
       bowl.userData.opticalInsert = true;
-      separate(mesh, v => !!selected[v], count, bowl, undo);
+      separate(mesh, v => !!selected[v], count, bowl, undo, true);
     }
   }
   if (id === mission) fitMissionCabin(root, undo);

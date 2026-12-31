@@ -306,6 +306,7 @@ impl Server {
         issued: u64,
         expires: u64,
         session: Option<&str>,
+        takeover: bool,
     ) -> Result<(), CloseReason> {
         let _op = self.operations.lock().await;
         let now = staging_now_ms();
@@ -341,6 +342,7 @@ impl Server {
                 .find(|(id, c)| id.as_str() != player && c.profile_id.as_deref() == Some(profile))
                 .map(|(id, c)| (id.clone(), c.staging_session.clone(), c.tx.clone()))
         };
+        let mut retire = None;
         let owned_digest = if let Some(digest) = session {
             let live = self
                 .portal_sessions(vec![profile.to_owned()])
@@ -348,26 +350,48 @@ impl Server {
                 .map_err(|_| CloseReason::Transport)?;
             session_status(&live, profile, digest)?;
             if let Some((old, previous, tx)) = existing {
-                // Shared cookies and still-valid pre-upgrade sessions cannot fight over one socket.
                 let Some(previous) = previous else {
                     return Err(CloseReason::DuplicateTab);
                 };
-                if session_status(&live, profile, &previous).is_ok() {
-                    return Err(CloseReason::DuplicateTab);
-                }
-                tx.close(CloseReason::Replaced);
-                self.disconnect_locked(&old).await;
+                let reason = if session_status(&live, profile, &previous).is_ok() {
+                    if !takeover || previous != digest {
+                        return Err(CloseReason::DuplicateTab);
+                    }
+                    // The grant stays valid. Pause the old tab instead of sending it to login.
+                    CloseReason::DuplicateTab
+                } else {
+                    CloseReason::Replaced
+                };
+                retire = Some((old, tx, reason));
             }
             digest.to_owned()
         } else {
             let digest = self.legacy_portal_session(profile, expires).await?;
-            if existing.is_some() {
-                return Err(CloseReason::DuplicateTab);
+            if let Some((old, previous, tx)) = existing {
+                // A legacy verifier binds the profile and expiry. Never move
+                // play unless they resolve to the same unique active grant.
+                if !takeover || previous.as_deref() != Some(digest.as_str()) {
+                    return Err(CloseReason::DuplicateTab);
+                }
+                retire = Some((old, tx, CloseReason::DuplicateTab));
             }
             digest
         };
         self.record_staging_visit(profile).await.map_err(|_| CloseReason::Transport)?;
         let reviewer = self.portal_garage_admin(profile, &owned_digest).await;
+        if let Some((old, tx, reason)) = retire {
+            // Portal writes run outside the game lock. Do not displace the
+            // incumbent if the grant changed during the checks above.
+            if session.is_some() {
+                let live = self.portal_sessions(vec![profile.to_owned()]).await
+                    .map_err(|_| CloseReason::Transport)?;
+                session_status(&live, profile, &owned_digest)?;
+            } else if self.legacy_portal_session(profile, expires).await? != owned_digest {
+                return Err(CloseReason::SessionEnded);
+            }
+            tx.close(reason);
+            self.disconnect_locked(&old).await;
+        }
         {
             let mut clients = self.connections.lock().await;
             let client = clients.get_mut(player).ok_or(CloseReason::Transport)?;

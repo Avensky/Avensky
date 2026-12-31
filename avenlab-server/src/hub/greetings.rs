@@ -58,6 +58,7 @@ fn ready(w: &Walker, tick: u64) -> bool {
         && w.dead_until.is_none()
         && w.transition.is_none()
         && w.taxi.is_none()
+        && w.bench.is_none()
         && w.speed.abs() < 0.035
         && !w.motion.climb
         && w.motion.x.hypot(w.motion.z) < 0.01
@@ -124,7 +125,10 @@ impl Greetings {
             }
             return;
         }
-        if request.peer == id || !walkers.contains_key(&request.peer) || self.0.contains_key(id) {
+        if request.peer == id
+            || walkers.get(&request.peer).is_none_or(|peer| peer.bench.is_some())
+            || self.0.contains_key(id)
+        {
             return;
         }
         // A third party may neither steal a contact nor queue a second one.

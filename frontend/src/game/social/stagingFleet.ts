@@ -1,10 +1,12 @@
+import { miataBaseId, miataBaseReady } from "../../vehicles/miataBase";
+import { electraReleaseReady, isPoliceElectra, touringElectraReady } from "../../vehicles/electraFleet";
 import { ae86Edition } from "../../vehicles/ae86Installed";
 import { bajaDetail } from "../../vehicles/tacomaBaja";
 import { WRX_STI, rallyDonor } from "../../vehicles/cosmetics/wrxRallyChoice";
 import { stagingCraftModels } from "../../vehicles/stagingCraftModels";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import type { SocialView } from "../../store/social/socialStore";
-import { isFleetGround, normalizedRoad, roadMetadata, stagingTestVehicles, workshopTrucks } from "../../vehicles/stagingTestVehicles";
+import { electraGlides, isFleetGround, normalizedRoad, roadMetadata, stagingTestVehicles, workshopTrucks } from "../../vehicles/stagingTestVehicles";
 
 export function currentStagingMarina(view?: SocialView | null) {
   if (!stagingAssetsEnabled) return undefined;
@@ -18,7 +20,7 @@ export function currentFleetWorld(view?: SocialView | null) {
 
 export function availableFleet() {
   return stagingAssetsEnabled
-    ? [...stagingTestVehicles,...normalizedRoad].filter(craft => !ae86Edition(craft.id) && (craft.motion !== "ground" || isFleetGround(craft)) && assetAvailable(craft.url))
+    ? [...stagingTestVehicles,...normalizedRoad].filter(craft => !ae86Edition(craft.id) && (craft.motion !== "ground" || isFleetGround(craft)) && assetAvailable(craft.url) && (craft.id !== miataBaseId || miataBaseReady(assetAvailable)))
     : [];
 }
 
@@ -26,7 +28,9 @@ export function availableFleet() {
 // Keep marina, flight and editor selectors on their own inventory.
 export function availableGarageFleet() {
   if (!stagingAssetsEnabled) return [];
-  return [...availableFleet(), ...workshopTrucks.filter(truck => assetAvailable(truck.url))];
+  return [...availableFleet(), ...workshopTrucks.filter(truck => assetAvailable(truck.url)),
+    ...electraGlides.filter(bike => isPoliceElectra(bike.id)
+      ? electraReleaseReady(assetAvailable) : touringElectraReady(assetAvailable))];
 }
 
 // Keep source IDs, portraits and saved references addressable. Only the

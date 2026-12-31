@@ -12,7 +12,7 @@ function garageTestServer() {
   return createServer({optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',
     plugins:[{name:'garage-surface',enforce:'pre',
       transform(source,id){
-        if(id.endsWith('/game/preview/VehiclePreview.tsx'))
+        if(id.endsWith('/game/preview/VehiclePreview.tsx') || id.endsWith('/game/preview/GarageDeviceActor.tsx'))
           return source.replace(/from "(?:@react-three\/(?:fiber|drei)|\.\/(?:StagedVehiclePreviewModel|GarageEnvironment|PreviewTurntable|PreviewLoadingSeal|PreviewContactShadow)|\.\.\/characters\/(?:GarageDriver|FittingCameraOrbit|FittingMirrorDisplay))"/g,'from "virtual:garage-surface"')
             .replace('import { Html, PerspectiveCamera }','import { Html, PerspectiveCamera, useCharacterActor, useMotionGroup }')
             .replace('const characterActor = useRef<Group>(null);','const characterActor = useCharacterActor();')
@@ -47,7 +47,7 @@ function garageTestServer() {
         export const useFrame = callback => useLayoutEffect(() => { renderFrame = callback; }, [callback]);
         let size = { width: 1000, height: 500 };
         export const resizeSurface = (width,height) => { size = {width,height}; };
-        export const useThree = selector => selector({ size, get: () => ({camera:entryCamera}), invalidate });
+        export const useThree = selector => selector({ size, events: {}, get: () => ({camera:entryCamera}), invalidate });
         export const Html = () => null, PreviewContactShadow = () => null;
         export const FittingCameraOrbit = () => null, FittingMirrorDisplay = () => null;
         export function PerspectiveCamera({ref, children}) {
@@ -158,7 +158,6 @@ test('a delayed vehicle swap retains the camera and mounted driver until a new s
     const mountedCamera = document.querySelector('[data-camera]');
     const driver = document.querySelector('[data-driver]');
     assert(driver);
-    const stance = driver.parentElement.getAttribute('position');
     const vehicle = document.querySelector('[data-model="brz"]');
     setGarageMotion(Math.PI / 3, 1, 2);
     await act(async()=>root.render(createElement(VehiclePreview,{awaitingHero:true,wardrobeOpen:true,characterOnly:true,fittingRoom:true})));
@@ -217,13 +216,16 @@ test('a delayed vehicle swap retains the camera and mounted driver until a new s
     await act(async()=>useAlphaStore.setState({previewHero:'mini'}));
     stepCamera();
     assert.equal(document.querySelector('[data-model]'),vehicle,'the last painted car stays visible while the selected car loads');
-    assert.equal(document.querySelector('[data-driver]'),driver);
+    const deviceActor = document.querySelector('[name="garage-device-actor"]');
+    assert.ok(deviceActor, 'selecting another car exits the driving station and restores the room actor');
+    const standingDriver = deviceActor.querySelector('[data-driver]');
+    assert.ok(standingDriver);
     assert(camera.position.distanceTo(position)<1e-8);
     await act(async()=>finish());
     for (let frame=0;frame<15;frame++) stepCamera();
     assert.equal(document.querySelector('[data-model="mini"]').dataset.materializes,'true');
-    assert.equal(document.querySelector('[data-driver]'),driver);
-    assert.equal(driver.parentElement.getAttribute('position'),stance);
+    assert.equal(document.querySelector('[data-driver]'),standingDriver);
+    assert.equal(document.querySelector('[name="garage-device-actor"]'),deviceActor);
     assert(camera.position.distanceTo(position)<1e-8);
     assert(camera.quaternion.angleTo(rotation)<1e-6);
     assert.equal(useGarageDrive.getState().camera,'Driver Door');
@@ -235,7 +237,7 @@ test('a delayed vehicle swap retains the camera and mounted driver until a new s
       useAlphaStore.setState({previewHero:'tank'});
     });
     assert.equal(document.querySelector('[data-model="tank"]').dataset.materializes,'false');
-    assert.equal(document.querySelector('[data-driver]'),driver);
+    assert.equal(document.querySelector('[data-driver]'),standingDriver);
 
     // Re-enter from the live station camera with a fresh fitting room, then return mid-gesture.
     await act(async()=>root.render(null));
