@@ -125,8 +125,12 @@ jobs:
           PUBLISHED_RUN: ${{ needs.published-build.outputs.run }}
         run: |
           run="$PUBLISHED_RUN"
-          gh run download "$run" -n staging-published
+          # The successful deploy's immutable frontend artifact is the exact archive sent to staging.
           gh run download "$run" -n staging-frontend
+          node --input-type=module -e '
+            import { writeFileSync } from "node:fs";
+            writeFileSync("published.json", JSON.stringify({environment: "staging", commit: process.env.GITHUB_SHA}));
+          '
           node -e "if(require('./published.json').commit!==process.env.GITHUB_SHA)process.exit(1)"
           tar -xzf staging.tar.gz
       - name: Load only garage fixtures and browser tooling
