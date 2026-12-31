@@ -123,6 +123,7 @@ export function recipePieces(vehicle:string, style:Required<HeroAppearance>, cur
     pieces.push({id:"trail",label:"Off-road equipment",patch:{trailKit}});
   }
   if (vehicle==="camaro") pieces.push({id:"roof",label:"Roof",patch:{roofStyle}});
+  if (vehicle==="sierra") pieces.push({id:"cab",label:"Cab",patch:{roofStyle}});
   if (vehicle==="brz") {
     pieces.push({id:"coast",label:"Base & widebody",patch:{coast_base,coast_kit}},
       {id:"trunk",label:"Trunk bottle",patch:{trunkProp}},{id:"seats",label:"Seats",patch:{seats}});

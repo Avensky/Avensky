@@ -560,6 +560,15 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
         {page==="kits" && ae86 && <Ae86PartsControls parts={current.ae86_parts} disabled={!canSave}
           onChange={ae86_parts=>{preview(ae86_parts?.hood==="mesa" ? {ae86_parts,trailKit:"factory"} : {ae86_parts});useVehicleStudioStore.getState().focusDetail(null,true);}}/>}
         {page==="kits" && coast && <CoastControls current={current} preview={preview} canSave={canSave}/>}
+        {page==="kits" && vehicle==="sierra" && <>
+          <div className="panel-color-title">Cab</div>
+          <div className="look-palette" role="group" aria-label="Sierra cab" data-controller-row>
+            {(["factory","single-cab"] as const).map(roofStyle =>
+              <GameButton key={roofStyle} variant="custom" disabled={!canSave} data-sierra-cab={roofStyle}
+                aria-pressed={(current.roofStyle ?? "factory")===roofStyle}
+                onPress={()=>preview({roofStyle})}>{roofStyle==="factory" ? "Crew cab" : "Single cab"}</GameButton>)}
+          </div>
+        </>}
         {page==="kits" && fitsHood(vehicle) && !mesaHood && <>
           <div className="panel-color-title">Off-road equipment</div>
           <div className="look-palette" data-controller-row>

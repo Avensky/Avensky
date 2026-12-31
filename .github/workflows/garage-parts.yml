@@ -38,6 +38,10 @@ on:
       - "frontend/tests/fixtures/headlight-toggle.html"
       - "frontend/tests/normalized-fleet.test.mjs"
       - "frontend/tests/workshop-wheels.test.mjs"
+      - "frontend/tests/sierra-geometry.test.mjs"
+      - "frontend/tests/sierra-fleet-cab.test.mjs"
+      - "frontend/src/vehicles/cosmetics/sierraCab.ts"
+      - "frontend/src/vehicles/tools/sierraFleetCab.ts"
       - "frontend/tests/pickup-*.test.mjs"
       - "frontend/tests/road-hub-marks.test.mjs"
       - "frontend/tests/fleet-sidewalls.test.mjs"
@@ -284,6 +288,7 @@ jobs:
         working-directory: frontend
         run: |
           node --test --test-concurrency=1 tests/garage-parts.test.mjs tests/ae86-surfaces.test.mjs \
+            tests/sierra-geometry.test.mjs tests/sierra-fleet-cab.test.mjs \
             tests/camaro-fenders.test.mjs tests/garage-panel*.test.mjs tests/garage-vehicle-paint.test.mjs \
             tests/garage-wrap.test.mjs tests/garage-print-preview.test.mjs tests/garage-loadout.test.mjs tests/garage-style-ui.test.mjs \
             tests/garage-plates.test.mjs tests/garage-mirrors.test.mjs tests/garage-diagnostics.test.mjs \
