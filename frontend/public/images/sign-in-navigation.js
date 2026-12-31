@@ -3,6 +3,17 @@
 (() => {
   if (window.avenskyPortalNavigation) return;
   const gameStyles = new Set();
+  function gameDocumentKey(page, base) {
+    const assetUrls = selector => [...page.querySelectorAll(selector)].map(node =>
+      new URL(node.getAttribute(node.tagName === "SCRIPT" ? "src" : "href"), base))
+      .filter(url => url.origin === location.origin && url.pathname.startsWith("/assets/"))
+      .map(url => url.href);
+    const modules = assetUrls('script[type="module"][src]');
+    return modules.length ? JSON.stringify([modules, assetUrls('link[rel="stylesheet"][href]')]) : null;
+  }
+  // A direct protected page has its original entry scripts in the DOM. A
+  // public sign-in document records the verified entry on its first mount.
+  let loadedGameKey = gameDocumentKey(document, location.href);
   let pending = false;
   let handoff;
   let finishLogout;
@@ -132,7 +143,7 @@
     document.documentElement.dataset.entryHandoff = "waiting";
     handoff = { layer, status, timer: undefined };
   }
-  function retryGame(room, header) {
+  function retryGame(room, header, destination) {
     finishHandoff();
     suspendGameStyles();
     document.body.append(room);
@@ -143,7 +154,8 @@
     const main = document.createElement("main");
     main.className = "garage-entry-body";
     main.innerHTML = '<section class="garage-entry-card" data-controller-rows data-controls-ready="true" aria-label="Game connection">' +
-      '<p role="alert">The game could not load. Try again to continue.</p><nav data-controller-row><a href="/">Retry game</a></nav></section>';
+      '<p role="alert">The game could not load. Try again to continue.</p><nav data-controller-row><a href="/" data-document-retry>Retry game</a></nav></section>';
+    main.querySelector("[data-document-retry]").setAttribute("href", destination);
     document.body.append(main);
     window.dispatchEvent(new Event("avensky:portal-form"));
   }
@@ -213,10 +225,39 @@
   }
   function includeLink(link, base) {
     const href = new URL(link.getAttribute("href"), base);
-    if (href.origin !== location.origin || Array.from(document.head.querySelectorAll("link")).some(
-      existing => existing.rel === link.rel && existing.href === href.href)) return;
+    if (href.origin !== location.origin) return;
+    const existing = Array.from(document.head.querySelectorAll("link")).find(
+      candidate => candidate.rel === link.rel && candidate.href === href.href);
+    if (existing) return existing;
     link.href = href.href;
     document.head.append(link);
+    return link;
+  }
+  async function prepareGameStyles(page, base) {
+    const links = [...page.querySelectorAll('link[rel="stylesheet"][href]')];
+    await Promise.all(links.map(source => {
+      const url = new URL(source.getAttribute("href"), base);
+      if (url.origin !== location.origin || !url.pathname.startsWith("/assets/")) return;
+      const link = includeLink(source, base);
+      if (!link) return;
+      link.disabled = false;
+      if (link.sheet) return;
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => finish(false), 8000);
+        function finish(ready) {
+          clearTimeout(timer);
+          link.removeEventListener("load", loaded);
+          link.removeEventListener("error", failed);
+          if (ready) resolve();
+          else reject(Error("The game stylesheet could not load."));
+        }
+        function loaded() { finish(true); }
+        function failed() { finish(false); }
+        link.addEventListener("load", loaded, { once: true });
+        link.addEventListener("error", failed, { once: true });
+        if (link.sheet) loaded();
+      });
+    }));
   }
   function suspendGameStyles() {
     for (const link of document.head.querySelectorAll('link[rel=stylesheet]')) {
@@ -387,7 +428,7 @@
         await showSignIn(true);
         return;
       }
-      const response = await fetch(url, { ...options, credentials: "same-origin", mode: "same-origin" });
+      const response = await fetch(url, { ...options, credentials: "same-origin", mode: "same-origin", cache: "no-store" });
       const next = new URL(response.url);
       if (!response.headers.get("content-type")?.includes("text/html")) throw Error();
       const page = new DOMParser().parseFromString(await response.text(), "text/html");
@@ -417,6 +458,15 @@
         field.removeAttribute("value");
         if (field.autocomplete?.includes("password")) field.type = "password";
       }
+      const destination = benchCheck ? "/?ib-loop-check#palm-benches" : "/";
+      const nextGameKey = gameDocumentKey(page, next);
+      if (loadedGameKey && loadedGameKey !== nextGameKey) {
+        // A new release cannot safely share old React modules, lazy chunks or
+        // stylesheet state. The successful POST already established the session.
+        // Navigate with a fresh GET; never replay login or MFA credentials.
+        location.replace(destination);
+        return;
+      }
       beginHandoff(outgoing, previousHeader);
       window.dispatchEvent(new Event("avensky:leave-portal-form"));
       const entering = handoff;
@@ -424,7 +474,7 @@
       outgoing.remove();
       previousHeader?.remove();
       document.body.classList.remove("garage-entry");
-      history.replaceState(null, "", benchCheck ? "/?ib-loop-check#palm-benches" : "/");
+      history.replaceState(null, "", destination);
       for (const link of gameStyles) link.disabled = false;
       gameStyles.clear();
       document.title = page.title;
@@ -437,16 +487,19 @@
       // These are the same module URLs as the public entry, so React and the
       // renderer retain their identity as the protected bundle starts.
       try {
+        // Finish the matching styles before the first roster or recovery paint.
+        // A module's load alone is not proof that its extracted CSS is available.
+        for (const link of page.querySelectorAll('link[rel=modulepreload]')) includeLink(link, next);
+        await prepareGameStyles(page, next);
         if (window.dispatchEvent(new Event("avensky:resume-game", { cancelable: true }))) {
-          for (const link of page.querySelectorAll('link[rel=stylesheet],link[rel=modulepreload]'))
-            includeLink(link, next);
           for (const module of modules) await import(module.href);
         }
+        loadedGameKey = nextGameKey;
         // A release can change underneath a warm page. Older game bundles
         // do not dispatch entry-view, so they must still receive the interface.
         if (handoff === entering && !entering.receivedView) entering.timer = setTimeout(fadeAfterPaint, 1600);
       } catch {
-        if (root.isConnected && !document.body.classList.contains("garage-entry")) retryGame(room, previousHeader);
+        if (root.isConnected && !document.body.classList.contains("garage-entry")) retryGame(room, previousHeader, destination);
       }
     } catch {
       endSubmission(true);
@@ -474,7 +527,7 @@
   });
   document.addEventListener("click", event => {
     const link = event.target.closest?.("a[href]");
-    if (!document.body.classList.contains("garage-entry") || !link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target) return;
+    if (!document.body.classList.contains("garage-entry") || !link || link.hasAttribute("data-document-retry") || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target) return;
     const url = new URL(link.href);
     if (!portalPath(url) && url.href !== location.origin + "/") return;
     event.preventDefault();
