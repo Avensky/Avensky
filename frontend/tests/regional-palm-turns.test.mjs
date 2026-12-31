@@ -28,7 +28,7 @@ test("The guide list respects Harris, the T junctions, right-only approaches and
       expected.push([name,side,main,1]);
     }
   }
-  expected.push(["Saturn","east","south",2]);
+  expected.push(["Saturn","east","south",2],["Saturn","north","east",2],["Saturn","south","west",2]);
   for(const name of ["15th","16th","Thermal","Alice","Betty","Claire"]) {
     expected.push([name+" North","east","north",1],[name+" North","north","west",1]);
   }

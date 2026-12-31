@@ -162,6 +162,41 @@ function detail(material: MeshStandardMaterial, tile: DataTexture, surface: "asp
   };
 }
 
+// These two batches also contain unrelated steelwork and dark trim across
+// the region. Keep their original finishes away from the Saturn intersection.
+// Use a single program and the road tile's filtered channels. The oblique
+// projection runs continuously around the shafts and along both curved arms.
+function signalFinish(material: MeshStandardMaterial, tile: DataTexture, mast: boolean) {
+  material.customProgramCacheKey=()=>"palm-signal-finish-v1";
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.palmGrain={value:tile};
+    shader.uniforms.palmGalvanized={value:mast?1:0};
+    shader.vertexShader="varying vec3 vPalm;\n"+shader.vertexShader.replace(
+      "#include <project_vertex>", "#include <project_vertex>\n"+position);
+    shader.fragmentShader=`
+      varying vec3 vPalm;
+      uniform sampler2D palmGrain;
+      uniform float palmGalvanized;
+    `+shader.fragmentShader.replace("#include <metalnessmap_fragment>", `
+      #include <metalnessmap_fragment>
+      if (all(lessThan(abs(cameraPosition.xz-vec2(6506.0,14664.75)),vec2(200.0)))) {
+        vec2 offsetSaturn=abs(vPalm.xz-vec2(-394.0,64.75));
+        float finishWeight=(1.0-smoothstep(34.0,46.0,max(offsetSaturn.x,offsetSaturn.y)))
+          *(1.0-smoothstep(90.0,150.0,length(vViewPosition)));
+        vec2 metalUV=vPalm.xz+vPalm.y*vec2(.73,-.89);
+        vec2 grain=texture2D(palmGrain,metalUV*1.7).bg-.5;
+        // Powder-coated graphite and satin zinc in linear light. Vary the
+        // highlight more than the tint and leave normals smooth at a distance.
+        vec3 finishTint=mix(vec3(.021,.026,.031),vec3(.47,.52,.56),palmGalvanized);
+        float fleck=mix(.05*grain.y,.095*grain.x+.04*grain.y,palmGalvanized);
+        diffuseColor.rgb=mix(diffuseColor.rgb,finishTint*(1.0+fleck),finishWeight);
+        roughnessFactor=mix(roughnessFactor,mix(.65,.44,palmGalvanized)+.08*grain.x,finishWeight);
+        metalnessFactor=mix(metalnessFactor,mix(.035,.32,palmGalvanized),finishWeight);
+      }
+    `);
+  };
+}
+
 // A slope offset of -1 can pull the asphalt an entire screen pixel toward
 // the driver. From a low camera that hides even the raised bike markings.
 // Separate coincident layers by fixed depth units instead. Recess the soil
@@ -185,6 +220,8 @@ export function detailPalmMaterials(materials: readonly MeshStandardMaterial[]) 
   detail(materials[4],tile,"soil");
   detail(materials[6],tile,"concrete");
   detail(materials[9],tile,"soil");
+  signalFinish(materials[7],tile,true);
+  signalFinish(materials[14],tile,false);
   for(let layer=bajaLayers.dirt;layer<=bajaLayers.sandTrack;layer++) {
     if(materials[layer-1]) detail(materials[layer-1],tile,"trail");
   }

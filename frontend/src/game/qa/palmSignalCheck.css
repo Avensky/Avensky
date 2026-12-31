@@ -11,13 +11,24 @@
 .palm-inspect section>div {display:flex;align-items:center;gap:8px;width:100%;justify-content:space-between}
 .palm-inspect input {width:100%;min-width:0;height:44px;margin:0;accent-color:#8fe4cc;cursor:pointer}
 .palm-inspect .palm-phase {justify-content:space-around;font-size:clamp(11px,3.3vw,14px)}
-.palm-phase i {display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:#64e9ac}
-.palm-phase i[data-light=red] {background:#ff695c}
-.palm-phase i[data-light=amber] {background:#ffbc46}
+.palm-phase [data-light] {color:#64e9ac}
+.palm-phase [data-light=red] {color:#ff766b}
+.palm-phase [data-light=amber] {color:#ffbc46}
+.palm-phase i {display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:currentColor}
+.palm-phase b {font-size:1.45em;line-height:1;vertical-align:middle}
 .palm-inspect .palm-options button {width:38%;font-size:14px}
 .palm-inspect section small {font-size:10px;letter-spacing:.08em;margin-top:5px}
+.palm-inspect[data-saturn=true] .palm-options button {flex:1;font-size:14px;padding:0 3px}
+.palm-headings {display:flex;gap:3px}
+.palm-inspect[data-saturn=true] .palm-phase {white-space:nowrap;gap:3px}
+@media (max-width:440px) {
+  .palm-inspect[data-saturn=true] .palm-options {flex-wrap:wrap;gap:6px}
+  .palm-headings {order:-1;width:100%;gap:6px}
+}
 @media (max-height:530px) and (orientation:landscape) {
   .palm-inspect section {left:auto;right:12px;bottom:10px;transform:none;width:310px;gap:2px;padding:8px}
   .palm-inspect header {padding-top:10px}
   .palm-inspect .palm-phase {font-size:12px}
+  .palm-inspect[data-saturn=true] section {left:50%;right:auto;transform:translateX(-50%);width:min(420px,94vw)}
+  .palm-inspect[data-saturn=true] section small {display:none}
 }
