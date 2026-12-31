@@ -63,5 +63,18 @@
     "url": "/models/staging-detail/trucks/strand-rescue-08.glb",
     "size": 17620568,
     "sha256": "19732fb18542910c87d27e58b797c15950090967060341fc6565ed5c8d2eb775"
+  },
+  {
+    "id": "review-cars3-ford-f-150-raptor",
+    "label": "Ford F-150 · Single Cab",
+    "kind": "Pickup",
+    "dimensions": [
+      2.45784,
+      1.93682,
+      5.2565
+    ],
+    "url": "/models/staging-detail/trucks/f150-single-cab.glb",
+    "size": 15375920,
+    "sha256": "988ea17b397113f1dc5d781e90ce82fcc08ab59d685d2a603b3caca56b79273e"
   }
 ]

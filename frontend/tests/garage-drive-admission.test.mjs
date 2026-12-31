@@ -57,6 +57,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       "/models/staging-evaluation/vehicles/normalized/miata-mx5-mx5.glb":true,
       "/models/staging-detail/tacoma-baja-27.glb":true,
       "/models/staging-detail/trucks/tacoma-single-cab.glb":true,
+      "/models/staging-detail/trucks/f150-single-cab.glb":true,
       "/models/vehicles/land/sports-cars/supra-1998/model.glb":true}}) },
     cacheDir: cache, optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, hmr: false, ws: false } });
@@ -181,7 +182,9 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       await assert.rejects(launchGarageFleet(miata,()=>true),/WebGL/);
       assert.equal(socket.sent.length,0);
     } finally { delete globalThis.location; }
-    for (const vehicle of ["stage-city-bus",pickup,baja,sheriffElectra,cityElectra,touringElectra,miata,"stage-medium-truck"]) {
+    const departures = ["stage-city-bus",pickup,"review-cars3-ford-f-150-raptor",baja,
+      sheriffElectra,cityElectra,touringElectra,miata,"stage-medium-truck"];
+    for (const vehicle of departures) {
       worldState.setState({map:null});
       network.setState({room_id:marina.id});
       const launch = launchGarageFleet(vehicle,()=>true);
@@ -210,7 +213,8 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       reply(finish,{});
       assert.equal(loadouts.getState().defaultHero,"sierra");
     }
-    for (const origin of [undefined,"palm", "logan_street"]) {
+    const invalidOrigins = [undefined,"palm", "logan_street"];
+    for (const origin of invalidOrigins) {
       const launch = launchGarageFleet(baja,()=>true);
       const join = await nextRequest();
       reply(join,{world_id:main.id,map:main.map,staging_marina:false,garage_departure:join.garage_departure});
@@ -222,7 +226,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       assert.equal(finish.entered,false);
       reply(finish,{});
     }
-    assert.deepEqual(warmed.splice(0),Array(11).fill(main.map));
+    assert.deepEqual(warmed.splice(0),Array(departures.length+invalidOrigins.length).fill(main.map));
     worldState.setState({map:null});
   });
 

@@ -103,6 +103,7 @@ for (const id of [tacoma,ford]) {
       const truck=scene.clone(true), steering=split ? new Group() : undefined;
       if (split) assert.equal(normalizedWheels(truck,vehicle,steering).length,4);
       const release=prepareTrialSurfaces(id,truck,...(split ? [steering] : []));
+      assert.equal(!!truck.getObjectByName("Street grille"),id===ford);
       const repaint=applyTrialPaint(truck,id,look.paint);
       const original=truck.position.clone(), before=bounds(truck);
       const tires=[];
@@ -137,6 +138,7 @@ for (const id of [tacoma,ford]) {
       assert.ok(truck.position.equals(original));
       assert.ok(bounds(truck).equals(before));
       repaint(); release();
+      assert.equal(truck.getObjectByName("Street grille"),undefined);
     }
   });
 }

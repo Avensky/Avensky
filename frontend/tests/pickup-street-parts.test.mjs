@@ -198,12 +198,17 @@ test("garage previews stay separate from installed parts, paint, portraits and o
     assert.deepEqual(readStreetParts(tacoma),stock);
     assert.equal(drive().disabled,false);
     await click("[data-vehicle-inspect]");
-    // The Ford fitter alone cannot make an unreleased base purchasable.
-    assert.ok(!Array.from(get(".garage-collection select").options).some(row=>row.value===ford));
+    assert.ok(Array.from(get(".garage-collection select").options).some(row=>row.value===ford));
     await act(async()=>root.render(null));
     await show({id:ford});
-    assert.equal(get("[data-street-set]"),null);
-    assert.deepEqual(readStreetParts(ford),stock);
+    await click("[data-street-set]");
+    assert.deepEqual(state.paint,streetPackage(ford).look.paint);
+    assert.equal(state.preview.rims,"bronze");
+    assert.equal(state.preview.aero,false);
+    assert.equal(get("[data-street-part=aero]"),null);
+    await click("[data-street-part=cover]");
+    await click("[data-street-apply]");
+    assert.equal(readStreetParts(ford).cover,true);
     assert.deepEqual(readStreetParts(tacoma),stock);
   } finally {
     if(root) await act(async()=>root.unmount());
