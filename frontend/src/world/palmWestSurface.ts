@@ -11,7 +11,7 @@ const routes=[...streets.roads,...streets.links].map(({rows},i)=>({
 
 function streetLevel(x:number,z:number,shoulder:number) {
   let level=Infinity;
-  if(x<4480 || x>6680 || z<14200 || z>15530) return level;
+  if(x<4480 || x>7371 || z<14200 || z>15530) return level;
   for (const {rows,east,min,max} of routes) {
     const s=east?x:z, d=east?z:x;
     if(d<min || d>max || s<rows[0][0]-.0005 || s>rows[rows.length-1][0]+.0005) continue;

@@ -36,7 +36,7 @@ pub(super) fn replace_road(x: f64, z: f64) -> bool {
 }
 
 pub(super) fn bank(x: f32, mut y: f32, z: f32) -> f32 {
-    if !(4480.0..=6680.).contains(&x) || !(14200.0..=15530.).contains(&z) { return y; }
+    if !(4480.0..=7371.).contains(&x) || !(14200.0..=15530.).contains(&z) { return y; }
     for (street, east) in plan().sections() {
         let (station, lateral) = if east { (x,z) } else { (z,x) };
         if let Some([_, center, h, half, _]) = at(&street.rows, station)

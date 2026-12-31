@@ -156,7 +156,7 @@ export function streamRoadSectors(
       }
       if (west) {
         stream("palm-west",x>=3780 && x<=6970 && z>=14150 && z<=15170,palmWest);
-        stream("palm-streets",x>=4140 && x<=7000 && z>=13900 && z<=15880,()=>palmStreets(trail));
+        stream("palm-streets",x>=4140 && x<=7790 && z>=13900 && z<=15880,()=>palmStreets(trail));
         if (trail) stream("baja-trail",x>=5440 && x<=6560 && z>=14200 && z<=15800,bajaTrail);
       }
       wanted = new Set<string>();

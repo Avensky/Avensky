@@ -23,11 +23,16 @@ export function curbReturn(origin:number[], along:number[], side:number[], width
     const u=reach-radius*Math.sin(phi),v=radius*(1-Math.cos(phi));
     const px=x+u*a.dx+v*nx,pz=z+u*a.dz+v*nz;
     const h=y+u*a.slope+v*slope;
-    // At Palm's tangent meet the Z-aligned cross-section exactly. Blend
-    // to a radial offset as the walk turns into the side street.
-    const du=width*Math.sin(phi),dv=width*Math.cos(phi),f=(1-t)**2;
-    const bx=px+a.dx*du+nx*(dv-width*f);
-    const bz=pz+a.dz*du+nz*(dv-width*f)+Math.sign(nz)*width*f;
+    // Start on Palm's Z-aligned edge. Release its correction uniformly
+    // around the arc. A front-loaded blend pinches the first inside
+    // panels on skewed landings and makes a small rise too steep.
+    const du=width*Math.sin(phi),dv=width*Math.cos(phi),f=1-t;
+    // On a skewed intersection the blend changes the offset's length.
+    // Preserve the walk width while turning its direction.
+    const dx=a.dx*du+nx*(dv-width*f);
+    const dz=a.dz*du+nz*(dv-width*f)+Math.sign(nz)*width*f;
+    const scale=width/Math.hypot(dx,dz);
+    const bx=px+dx*scale, bz=pz+dz*scale;
     if(i) length.push(length[i-1]+Math.hypot(bx-arc[i-1][3],bz-arc[i-1][5]));
     arc.push([px,h,pz,bx,h,bz]);
   }

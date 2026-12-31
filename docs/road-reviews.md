@@ -47,7 +47,7 @@ Check **Palm planted median** for spacing from both carriageways, then **Rainbow
 
 ## Real streets and repeatable builds
 
-In **World Editor → My world → Real streets · Barrio Logan**, choose the lane counts, street controls, bridge crest and starting point. Build editable streets creates a local update draft. Export road files saves the recipe, editable geometry, QA, lane inventory, ground, road triangles, surface and paint, plus a separate Silver Strand profile. In Free Drive open **M → Streets** to compare the dashed source lines to installed pavement. Select Silver Strand to inspect that corridor. A source line alone cannot carry traffic or routing.
+In **World Editor → My world → Real streets · Palm & Barrio Logan**, choose the lane counts, street controls, bridge crest and starting point. Build editable streets creates a local update draft. Export road files saves the recipe, editable geometry, QA, lane inventory, ground, road triangles, surface and paint, plus a separate Silver Strand profile. In Free Drive open **M → Streets** to compare the dashed source lines to installed pavement. Select Silver Strand to inspect that corridor. A source line alone cannot carry traffic or routing.
 
 For offline generation install the frontend dependencies once with Node 24 and `npm --prefix frontend ci`. From the repo root, give each run a new folder.
 
@@ -65,9 +65,47 @@ Eight street traces share 16 intersections. Local lanes and the district plane a
 
 Reproduce the public data from the [2025 Census TIGER/Line county archive](https://www2.census.gov/geo/tiger/TIGER2025/EDGES/tl_2025_06073_edges.zip). Pass the local ZIP to `python3 scripts/gis/logan-census.py` and redirect stdout. The default writes the Logan and bridge guides. Use `--strand` for the Strand, `--rivers` for named local reaches, or `--index` for county street edges in geographical coordinates. The index leaves unknown lane counts, levels and turn permissions blank. It excludes addresses, paths and roads outside the selected road classes. These county records do not include Mexican streets.
 
-## I-5 to Imperial Beach via Coronado
+## Palm to Coronado Avenue, I-5 exits 5A and 4
 
-In **World Editor → My world → Real streets · Barrio Logan**, expand **I-5 → Coronado → Imperial Beach**.
+Open **World Editor → My world → Real streets · Palm & Barrio Logan → Palm & Coronado Avenue grid**.
+Select a segment of Saturn Boulevard. The first count points toward the named destination.
+Set the reverse count separately. A shared left turn, parking and bike space are separate from through lanes.
+Apply lanes to suggest counts within the same street profile. A verified segment keeps its own count
+until you uncheck verification and apply or reset. Conflicting edits leave untouched blocks at baseline.
+The browser keeps choices locally. **Export lane choices** saves the inputs for the offline street builder.
+
+Run `node frontend/build-palm-blocks.mjs --grid Palm-Coronado-Lanes.json` for the edited plan,
+or omit the filename for defaults. The output contains ordered traces, lengths, nominal lane offsets,
+sources and the distinction between fitted roads and planned connections. These choices do not
+republish collision geometry. Fit and check any changed profile before replacing installed roads.
+
+The [Palm Avenue technical report](https://www.sandiego.gov/sites/default/files/final_palm_avenue_technical_report.pdf)
+describes a shared turn lane and one through lane each way on Saturn south of Palm. North toward
+Southland Plaza, use two each way. Check these older counts on site. [9th Street](https://imperialbeachca.gov/1717/9th-Street-Enhancement-Project)
+has a separate improvement project. Treat local profiles, merge lengths and grades as provisional.
+The [2026 Palm environmental filing](https://ceqanet.lci.ca.gov/2026050668) includes an existing
+aerial at Delaware. Follow [three westbound lanes at 9th](https://staging.avensky.com/?ib-loop-check#palm-ninth)
+to [the split](https://staging.avensky.com/?ib-loop-check#palm-fork) 231 m farther west.
+An additional pocket opens in the median. Two lefts feed Old Palm and two right lanes continue
+along SR 75 toward the Strand. The second left has about 38 m at full width before the stop line.
+Its length still needs a field check.
+
+Use `python3 scripts/gis/palm-grid.py tl_2025_06073_edges.zip` with the
+[2025 Census TIGER/Line edges](https://www2.census.gov/geo/tiger/TIGER2025/EDGES/tl_2025_06073_edges.zip)
+to reproduce the road traces. The planning map uses one line per arterial. Fitting matches
+existing Palm intersection positions, adjusts survey offsets and preserves the installed elevation
+at each join. Six more streets cross Donax, including Emory, 10th, Florida, 12th, Georgia and 18th.
+Florence and 16th stop at Donax in the fitted grid. Do not infer through connections from partial traces.
+
+Coronado Avenue extends east from Saturn on an estimated grade to 10 m west of the southbound
+Exit 4 junction center. The terminal, separate I-5 crossing, ramps and Hollister / Outer Road connection
+remain to be fitted and driven. The westbound BRZ test begins on the west approach, clear of the ramp.
+The fork tests drive one lane per destination and brake on the receiving road. These are independent
+of the separate bridge and island route below.
+
+## I-5 to Imperial Beach via Coronado Island
+
+In **World Editor → My world → Real streets · Palm & Barrio Logan**, expand **I-5 → Coronado → Imperial Beach**.
 Select either exit and generate the corridor. Inspect a transition to see the generated pavement,
 paint and retained test lane. The status records the last native review below. The browser does
 not run the server test, install collision or change a save.

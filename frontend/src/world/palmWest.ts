@@ -7,7 +7,8 @@ import { elevation } from "./palmNorthGarden.ts";
 import { palmExits, reserveExit } from "../worldBuilder/roads/lotExit.ts";
 import { palmDivider, palmPocket } from "../worldBuilder/roads/palmMedians.ts";
 import { palmStops } from "./palmStops.ts";
-import { avenueBrush, glyphs, guide, roadArrow } from "./palmAvenue.ts";
+import { avenueBrush, glyphs, guide, roadArrow, samplePalm } from "./palmAvenue.ts";
+import { forkApproach, palmFork } from "../worldBuilder/roads/palmFork.ts";
 import { gardenBrush } from "./palmGarden.ts";
 import { westSection } from "./palmWestSurface.ts";
 import { palmSection, streetStandards } from "../worldBuilder/roads/streetSection.ts";
@@ -54,15 +55,14 @@ function pavement(g:Brush) {
   }
 }
 
-// Two lanes continue onto the Strand. The inside westbound lane crosses
-// to the beach. No eastbound arrow leads back up the one-way spur.
+// Two lanes continue onto the Strand. Both westbound lefts cross to Beach.
 function markings(g:Brush) {
   const green=18, white=3, yellow=4;
   const ramp=(x:number)=>Math.min(1,Math.max(0,(x-4300)/80));
   for(let i=Math.floor(sections[0][0]/2)*2;i<6497;i+=2) {
     const x=Math.max(sections[0][0],i),u=Math.min(6497,i+2),a=westSection(x),b=westSection(u),m=(x+u)*.5;
     const cross=junctions.find(j=>Math.abs(m-j.x)<j.half+3);
-    const fork=m>4274 && m<4328;
+    const fork=m>palmFork.opening[0] && m<palmFork.opening[1];
     function band(layer:number,l:number,r:number,w:number,h=.034) {
       g.quad(layer,at(a,l-w/2,h),at(a,l+w/2,h),at(b,r+w/2,h),at(b,r-w/2,h));
     }
@@ -71,7 +71,7 @@ function markings(g:Brush) {
       const lane=(r:P,k:number)=>r[2]+d*(palmSection.edge(k)+shift(r));
       const mouth=cross && (d>0?cross.south:cross.north);
       // Keep the westbound bike lane against the outer curb through the
-      // Strand taper. The inside travel lane peels off toward the beach.
+      // Strand taper, outside the two continuing lanes.
       const cycle=(r:P)=>d<0 && r[0]<4400?r[3]+palmSection.shoulder:lane(r,2)+d*palmSection.laneWidth*ramp(r[0]);
       const split=d>0 && fork;
       const driveway=palmExits.some(e=>e.side===d && Math.abs(m-e.x)<e.width/2+e.radius);
@@ -90,13 +90,20 @@ function markings(g:Brush) {
         band(white,cycle(a)+d*palmSection.buffer,cycle(b)+d*palmSection.buffer,.095);
       } else if(x%4===0) band(green,cycle(a)+d*1.42,cycle(b)+d*1.42,streetStandards.bike,.047);
       if(cross || fork) continue;
-      if(x%10<3) {
+      if(d<0 && m<palmFork.taper) {
+        const start=forkApproach(a),end=forkApproach(b);
+        if(x%10<3) band(white,start.through,end.through,.14);
+        if(m>palmFork.opening[1]) {
+          band(white,start.split,end.split,.14);
+          if(m<palmFork.full) band(white,start.turn,end.turn,.14);
+        }
+      } else if(x%10<3) {
         band(white,lane(a,1),lane(b,1),.135);
         if(m>4315) band(white,lane(a,2),lane(b,2),.14);
       }
       // Turn bays open within the painted median, leaving all through
       // lanes at their approach width. Break the island at every mouth.
-      const pocket=(d<0 && m<4368 && m>4327) || palmPocket(m,d)>0;
+      const pocket=palmPocket(m,d)>0;
       if(pocket) band(white,lane(a,0),lane(b,0),.14);
       const yellowLine=(r:P)=>palmDivider(r[0],r[2],d)+d*.12;
       band(yellow,yellowLine(a),yellowLine(b),.135);
@@ -112,6 +119,13 @@ function markings(g:Brush) {
       }
     }
   }
+  for(const mark of palmFork.arrows) {
+    const {lanes}=forkApproach(westSection(mark));
+    lanes.forEach(({move},i)=>roadArrow(g,(s,d)=>{
+      const x=mark-s;
+      return point(x,forkApproach(westSection(x)).lanes[i].center-d,.052);
+    },move==="beach"?-1:0));
+  }
   // Eastbound right-only arrows follow the installed crossfall.
   for(const x of [5883,5910]) {
     const p=(a:number,b:number)=>point(x+a,westSection(x+a)[2]+westHalfWidth+1.65+b,.052);
@@ -125,6 +139,17 @@ function markings(g:Brush) {
     for(const d of [-1,1]) {
       const p=(r:P,j:number)=>[r[0],r[d<0?1:3]+.046,r[d<0?2:4]-d*.47+j];
       g.quad(d<0?4:3,p(a,-.075),p(a,.075),p(b,.075),p(b,-.075));
+    }
+    // The two lanes share a one-way deck after clearing the grass gore.
+    // Do not extend its divider across eastbound Palm.
+    if(b[0]<=palmFork.receiving) {
+      const p=([x,y,n,h,s]:P,d:number)=>[x,(y+h)/2+.046,(n+s)/2+d];
+      for(let x=Math.floor(a[0]/10)*10;x<b[0];x+=10) {
+        const lo=Math.max(a[0],x),hi=Math.min(b[0],x+3.35);
+        if(hi<=lo) continue;
+        const u=samplePalm([a,b],lo),v=samplePalm([a,b],hi);
+        g.quad(white,p(u,-.07),p(u,.07),p(v,.07),p(v,-.07));
+      }
     }
   }
   for(const {name,x,z,half,north,south,profile} of junctions) {
@@ -351,11 +376,15 @@ function streetLife(g:Brush) {
       else guide(g,u,y+7.55,r[2]+d*8.4,d,7.5,text,0);
     }
   }
-  const sign=westSection(4357);
+  const sign=westSection(palmFork.gantry);
   g.post(8,sign[0],sign[1]-.6,sign[3]-.65,.17,8.85);
   g.box(8,sign[0],sign[1]+7.93,sign[2]-9.3,.23,.2,18.7);
-  guide(g,sign[0]+.175,sign[1]+6.22,sign[2]-11.25,-1,8.04,"SILVER STRAND",2);
-  guide(g,sign[0]+.175,sign[1]+6.22,sign[2]-4.53,-1,5.04,"BEACH",1);
+  const {lanes}=forkApproach(sign);
+  for(const i of [0,2]) {
+    const a=lanes[i],b=lanes[i+1];
+    guide(g,sign[0]+.175,sign[1]+6.22,(a.center+b.center)/2,-1,
+      a.width+b.width-.16,a.move==="strand"?"SILVER STRAND":"BEACH",2);
+  }
   const stops=Object.values(palmStops).flatMap(route=>[...route.east,...route.west]);
   for(let x=4230,i=0;x<6486;x+=21,i++) {
     const d=i%2?1:-1;
@@ -365,7 +394,7 @@ function streetLife(g:Brush) {
       return d===e.side && u>=lo-pad && u<=hi+pad;
     });
     const r=westSection(x),z=edge(r,d),h=at(r,z)[1];
-    if(clear(x,.4) && Math.abs(x-4357)>3 && !stops.some(stop=>d===stop.direction && Math.abs(x-stop.x-4*d)<3))
+    if(clear(x,.4) && Math.abs(x-palmFork.gantry)>3 && !stops.some(stop=>d===stop.direction && Math.abs(x-stop.x-4*d)<3))
       g.lamp(x,h+.085,z+.64*d,0,-d);
     const wet=x>5510 && x<5890;
     if(!wet && clear(x,1)) garden.palm([x,h-.26,z+d*4.9],5.9+garden.random()*3.9);

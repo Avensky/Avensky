@@ -256,7 +256,7 @@ export function WorldProjectsPanel() {
                 <WorldButton onPress={() => newProject()} disabled={refreshing || !firstTemplate}>Create update draft</WorldButton></div>
               <WorldButton expanded={palmOpen} onPress={()=>setPalmOpen(open=>!open)}>I-5 South · Exit 5A to Palm</WorldButton>
               {palmOpen && <Suspense fallback={<p role="status">Opening Exit 5A…</p>}><PalmExit run={run}/></Suspense>}
-              <WorldButton expanded={streetTools} onPress={()=>setStreetTools(open=>!open)}>Real streets · Barrio Logan</WorldButton>
+              <WorldButton expanded={streetTools} onPress={()=>setStreetTools(open=>!open)}>Real streets · Palm & Barrio Logan</WorldButton>
               {streetTools && <Suspense fallback={<p role="status">Opening street tools…</p>}><RealStreets run={run}/></Suspense>}
               {overview.current.length > 0 ? projectRows(overview.current) : <div className="ww-project-empty">
                 <h3>Start a San Diego–Baja update</h3><p>Your update drafts will appear here.</p>
