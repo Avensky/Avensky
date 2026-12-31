@@ -89,8 +89,21 @@ const crew: Source[] = [
   ]],
 ];
 
+const lightbody: Source[] = [
+  ["LB85_Cab_Headlamp","Headlamp",26,66,[
+    {role:1, left:11, right:11, min:[.375,.7795,2.24069], max:[.66988,.9333,2.27651]},
+  ]],
+  ["LB85_Cab_Tail","Tail",28,72,[
+    {role:4, left:12, right:12, min:[.6929,.82149,-2.33246], max:[.80021,.97687,-2.22648]},
+  ]],
+  ["LB85_Cab_Reverse","Reverse",20,48,[
+    {role:11, left:8, right:8, min:[.6941,.97916,-2.33144], max:[.80222,1.03234,-2.22545]},
+  ]],
+];
+
 const projectors = /^(Headlamp_Projectors|Brake_Lights|Reverse_Insert|Center_Stop|Auxiliary_roofSpots|Auxiliary_brushSpots)$/;
 const plans = new Map<string,{cab:string; sources:Source[]; covers:RegExp; emitters:RegExp}>([
+  ["review-lightbody-85", {cab:"Lightbody_85", sources:lightbody, covers:/^$/, emitters:/^(Headlamp|Tail|Reverse)$/}],
   ["review-f450-platinum", {cab:"F450_Platinum", sources:heavy, covers:/^Clear_Optics$/, emitters:projectors}],
   ["review-cars3-2021-ram-1500-trx", {cab:"TRX_Crew_Cab", sources:nearRam,
     covers:/^(Lens|Ruby lens|Amber lens)$/, emitters:/^(Headlamp|Taillamp|Running light)$/}],

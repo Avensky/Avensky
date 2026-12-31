@@ -1,5 +1,5 @@
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES, type WindowTone } from "../../game/preview/windowTones.ts";
-import { validPickupPatrol, type PickupPatrol } from "./pickupPatrol.ts";
+import { pickupPatrol, validPickupPatrol, type PickupPatrol } from "./pickupPatrol.ts";
 import { validRemovedProps, type PickupProp } from "./pickupEquipment.ts";
 import { finishes, type TrialStyle } from "./trialFinish.ts";
 
@@ -47,7 +47,7 @@ export function parseStreetLook(raw:string | null, id?:string):StreetLook | unde
     const {parts,paint,tone} = JSON.parse(raw);
     // Existing per-copy saves have no patrol block. Only accept a complete block when present.
     const patrol = parts.patrol;
-    if (patrol !== undefined && !validPickupPatrol(patrol,id)) return;
+    if (patrol !== undefined && (!validPickupPatrol(patrol,id) || (id && !pickupPatrol(id)))) return;
     if (parts.removed !== undefined && !validRemovedProps(id,parts.removed)) return;
     if (Object.keys(parts).length !== streetSlots.length + 1 + Number(!!patrol) + Number(!!parts.removed) ||
         !streetSlots.every(slot => typeof parts[slot] === "boolean") || !streetRims.includes(parts.rims) ||

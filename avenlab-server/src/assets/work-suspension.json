@@ -89,5 +89,18 @@
     "loadFront": 0.22,
     "loadHeight": 0.85,
     "loadLength": 2.75
+  },
+  "review-lightbody-85": {
+    "front": 0.56,
+    "sagMm": 105,
+    "bumpMm": 118,
+    "damping": 0.93,
+    "cgHeight": 0.63,
+    "frontBar": 15800,
+    "rearBar": 9200,
+    "helper": 1.35,
+    "loadFront": 0.06,
+    "loadHeight": 1.1,
+    "loadLength": 1.2
   }
 }
