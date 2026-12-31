@@ -10,6 +10,7 @@ import { useSocialStore, type SocialView } from "../../store/social/socialStore"
 import { roadMetadata, workshopMetadata } from "../../vehicles/stagingTestVehicles";
 import { bajaDetail } from "../../vehicles/tacomaBaja";
 import workFleet from "../../../../avenlab-server/src/assets/regional-work-fleet.json" with { type: "json" };
+import roadFleet from "../../../../avenlab-server/src/assets/regional-road-fleet.json" with { type: "json" };
 import { useNetworkStore } from "../../store/session/networkStore";
 import { useWorldStore } from "../../store/world/worldStore";
 import { regionalGarageWorld } from "./openWorld";
@@ -29,7 +30,7 @@ export function enterStagingFleet(map: string) {
 // Never fall back to another room after a failed regional admission.
 export function garageTrialWorld(view: SocialView | null | undefined, id?: string) {
   const baja = id === "review-tacoma-baja";
-  if (baja || isElectraGlide(id) || (id && workFleet.includes(id) && view?.regional_world_id != null)) {
+  if (baja || isElectraGlide(id) || (id && roadFleet.includes(id)) || (id && workFleet.includes(id) && view?.regional_world_id != null)) {
     const main = regionalGarageWorld(view);
     if (!main) return;
     if (baja) {

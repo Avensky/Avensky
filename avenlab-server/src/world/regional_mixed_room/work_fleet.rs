@@ -8,6 +8,15 @@ static MODELS: LazyLock<Vec<String>> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../assets/regional-work-fleet.json")).expect("work fleet")
 });
 
+// Explicit stock road admissions are separate from the work/job vehicle list.
+static ROAD_PILOTS: LazyLock<Vec<String>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../assets/regional-road-fleet.json")).expect("road fleet")
+});
+
+fn road_pilot(model: &str) -> bool {
+    ROAD_PILOTS.iter().any(|id| id == model)
+}
+
 fn work_vehicle(model: &str) -> bool {
     MODELS.iter().any(|id| id == model)
 }
@@ -16,7 +25,7 @@ fn work_vehicle(model: &str) -> bool {
 pub(super) const BAJA: &str = "review-tacoma-baja";
 
 pub(crate) fn palm_vehicle(model: &str) -> bool {
-    model == BAJA || work_vehicle(model) || electra_glide::ids().any(|id| id == model)
+    model == BAJA || work_vehicle(model) || road_pilot(model) || electra_glide::ids().any(|id| id == model)
 }
 
 pub(crate) fn palm_vehicle_config(model: &str) -> Option<VehicleConfig> {
@@ -255,7 +264,7 @@ mod tests {
         room.ring.enable_free_drive();
         room.race = true;
         let pad = crossing::work_departure().unwrap();
-        for id in MODELS.iter().map(String::as_str).chain([BAJA]).chain(electra_glide::ids()) {
+        for id in MODELS.iter().map(String::as_str).chain([BAJA]).chain(electra_glide::ids()).chain(ROAD_PILOTS.iter().map(String::as_str)) {
             // The ordinary endpoint must reject an unpinned source.
             assert!(
                 room.spawn_palm_vehicle(&mut w, "driver", id, "red")
@@ -330,7 +339,7 @@ mod tests {
             .unwrap();
         let [x, y, z] = bay.position;
         let home = ([x, y - 0.003, z, bay.yaw.to_radians()], "family_garage");
-        for model in std::iter::once(BAJA).chain(MODELS.iter().map(String::as_str)).chain(electra_glide::ids()) {
+        for model in std::iter::once(BAJA).chain(MODELS.iter().map(String::as_str)).chain(electra_glide::ids()).chain(ROAD_PILOTS.iter().map(String::as_str)) {
             let (h, origin) = room
                 .spawn_garage_vehicle(&mut w, "driver", model, "red", Some(home))
                 .unwrap_or_else(|e| panic!("{model} garage: {e}"));
@@ -374,6 +383,9 @@ mod tests {
                 hub.interact("driver", Some("driver"), model, 46, &mut w).unwrap();
                 assert!(!hub.walking("driver"));
             }
+            if road_pilot(model) {
+                assert_drive_and_stop(&mut room, &mut w, "driver", model);
+            }
             eprintln!("{model}: {origin} to Palm, four tires down");
             w.despawn_vehicle_for_player("driver");
         }
@@ -412,6 +424,7 @@ mod tests {
             "review-tacoma-trd-pro-2024",
             "review-w09-wrecker",
             "review-w09-trx-recovery",
+            "review-civic-ek9-spoon",
             "brz",
             "",
         ] {
@@ -420,9 +433,16 @@ mod tests {
         }
         assert_eq!(MODELS.len(), 10);
         assert!(!work_vehicle(BAJA));
+        assert_eq!(ROAD_PILOTS.len(), 1);
+        let model = "review-miata-mx5-mx5";
+        assert!(road_pilot(model) && !work_vehicle(model));
+        assert!(!crate::hub::travel::WALKING_MODELS.contains(&model));
+        let miata = palm_vehicle_config(model).unwrap();
+        assert_eq!(miata.mass, 1060.);
+        assert!(!miata.motorcycle && miata.resources.nos_seconds == 0.);
         let [x, _, z, yaw] = crossing::work_departure().unwrap();
         assert!(yaw.sin() < -0.99);
-        for id in MODELS.iter().map(String::as_str).chain([BAJA]).chain(electra_glide::ids()) {
+        for id in MODELS.iter().map(String::as_str).chain([BAJA]).chain(electra_glide::ids()).chain(ROAD_PILOTS.iter().map(String::as_str)) {
             assert!(palm_vehicle(id));
             let c = palm_vehicle_config(id).unwrap();
             assert!(c.wheeled_ground() && c.resources.nos_seconds == 0.);
