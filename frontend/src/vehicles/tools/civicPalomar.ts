@@ -232,6 +232,7 @@ export function palomarMirrors(mesh: Mesh) {
   solid(face);
   face.roughness = Math.max(face.roughness, .22);
   face.userData.mirrorMask = "palomarFace";
+  face.userData.mirrorVertices = [lo, hi];
   face.customProgramCacheKey = () => "palomar-mirror-" + lo;
   face.onBeforeCompile = shader => {
     shader.vertexShader = "varying float palomarFace;\n" + shader.vertexShader.replace(

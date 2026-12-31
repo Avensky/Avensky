@@ -3,7 +3,7 @@ import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
 import { measuredWheelHub, restorePartTransform } from "./tools/vehicleVisualRig";
 import { camaroWheelScale, fitMovingHub, seatFactoryHub } from "./tools/factoryWheelFit";
-import { useLiveAppearance } from "./cosmetics/useLiveAppearance";
+import { useDriverPosePriority, useLiveAppearance } from "./cosmetics/useLiveAppearance";
 import { useVehicleVisualAlignment } from "../hooks/useVehicleVisualAlignment";
 // Camaro.tsx
 
@@ -78,6 +78,7 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
   );
 
   // Allow parent components to access the car group ref
+  const posePriority = useDriverPosePriority(entityId);
   useLiveAppearance(vehicleVisualGroupRef, "camaro", entityId);
   useImperativeHandle(ref, () => vehicleGroupRef.current, []);
 
@@ -348,7 +349,7 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
       );
       rig.spin.rotation.x = wheelSpinAngles.current[index];
     });
-  });
+  }, posePriority);
 
   {
     /* <Dust /> */

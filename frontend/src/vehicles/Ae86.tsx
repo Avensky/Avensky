@@ -5,7 +5,7 @@ import {popupAngle} from './tools/roadLamps';
 import { measuredAe86Hub, restorePartTransform } from "./tools/vehicleVisualRig";
 import { fitMovingHub } from "./tools/factoryWheelFit";
 import { DrivingAe86Parts } from "./Ae86Exterior";
-import { useLiveAppearance } from "./cosmetics/useLiveAppearance";
+import { useDriverPosePriority, useLiveAppearance } from "./cosmetics/useLiveAppearance";
 import { useVehicleVisualAlignment } from "../hooks/useVehicleVisualAlignment";
 import {
   forwardRef,
@@ -80,6 +80,7 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
   const headlightRef = useRef<Object3D | null>(null);
 
   // Allow parent components to access the car group ref
+  const posePriority = useDriverPosePriority(entityId);
   useLiveAppearance(vehicleVisualRef, "ae86", entityId);
   useImperativeHandle(ref, () => vehicleGroupRef.current, []);
 
@@ -253,7 +254,7 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
       headlightRef.current.rotation.x = headlightRotation.current;
     }
 
-  });
+  }, posePriority);
 
   return (
     <>
