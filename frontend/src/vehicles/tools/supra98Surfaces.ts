@@ -277,7 +277,7 @@ function shade(m: MeshStandardMaterial, role: Finish, c: Circuit, cluster: { val
     m.roughness = .71;
   } else if (role === "rubber") {
     m.roughnessMap = sharedFleetRoughness("rubber-micrograin");
-    m.color.setHex(0x494b4e);
+    m.color.setHex(0x36383b);
     m.metalness = 0;
   } else if (role === "exhaust" || role === "rim" || role === "rotor" || role === "lug") {
     m.roughnessMap = sharedFleetRoughness("brushed-alloy");

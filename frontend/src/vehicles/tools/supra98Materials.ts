@@ -46,7 +46,7 @@ function bake(role: SupraTexture): Maps {
         const blocks = r > 213 && r < 228 && Math.cos(a * 8) > .52 && Math.cos(a * 88 - .22 * r) > -.24;
         const bead = ring(r, 201, 3) + ring(r, 208, 2) + ring(r, 232, 2);
         height[i] = .33 * bead + (blocks ? .24 : 0) - (shoulder ? .28 : 0) + .06 * grain;
-        value = 184 + 27 * bead + (blocks ? 47 : 0) - (shoulder ? 47 : 0) + 13 * grain;
+        value = 210 + 21 * bead + (blocks ? 38 : 0) - (shoulder ? 56 : 0) + 13 * grain;
       }
     }
     const offset = i * 4;
