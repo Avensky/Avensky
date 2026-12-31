@@ -235,6 +235,7 @@ pub(super) fn baja_reaches(
 // tire on a crest can have zero load and still be touching pavement.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Landing {
+    pub(super) terrain: super::terrain_suspension::Response,
     free_s: f32,
     gain: f32,
 }

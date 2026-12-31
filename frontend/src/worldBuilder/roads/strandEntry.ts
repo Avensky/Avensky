@@ -54,8 +54,8 @@ function atZ(rows:number[][],z:number,axis:0|1) {
 export function strandEntry(lane:0|1):Point[] {
   const ninth=west.junctions.find(j=>j.name==="9th")!;
   const path=west.sections.filter(row=>row[0]<=ninth.x).reverse().map((row):Point=>{
-    const [x,y,c,,,,,fall]=row, {bike,through,split}=palmThrough(row);
-    const z=(through+(lane===0?bike:split))/2;
+    const [x,y,c,,,,,fall]=row, {outer,through,split}=palmThrough(row);
+    const z=(through+(lane===0?outer:split))/2;
     return [x,y-Math.abs(z-c)*fall,z];
   });
   const [,y0,z0]=path.at(-1)!, [,lip,north]=rainbow.edge[0];

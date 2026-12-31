@@ -23,7 +23,24 @@ to advance from Palm at 9th past Rainbow and Coronado Cays to the Orange Avenue
 approach. Zoom in to compare the fitted guide with nearby survey lines. The
 World Editor offers the same **9th → Orange** preset in corridor review.
 
-Both right-hand through lanes at Delaware follow SR 75. The two lefts feed
+Select **Inspect lanes** for the driver's view of each approach. West of
+9th the curb lane merges and serves the bus berth. Two more lanes open
+on the left. A separate right slip serves Delaware Street. Keep this
+one-in, one-out access off the signal and the protected left schedule.
+At Rainbow the northbound turn bay sits outside the bike lane.
+
+Use `strandStops` in `worldBuilder/roads/strandJunctions.ts` to adjust a
+stop line. Specify travel direction, local surface and motor-lane edges
+from the driver's left to right. Leave a gap for bike space. Paint and
+signal heads use these same points and the approach bearing. The grid
+exports the positions with each estimate flag. The Old Palm junction
+controls, 7th lane assignments, opposite driveway and taper lengths still
+need field confirmation. The fit uses the existing one-way Old Palm
+branch east of 7th. The [city review, pp. J-28–29](https://files.ceqanet.lci.ca.gov/334184-2/attachment/is7yNAdagQ-7Kl0I8iR2uOiwxzKtDk4Mexqs2NNzen5-SWACEl5-Sx7t0UQvs9efWOb59JFIC3t_5rjs0#page=29)
+describes the two Rainbow lefts, eastbound right at 7th and separate
+Delaware access. Proposed reconstruction is excluded.
+
+Both through lanes at Delaware follow SR 75. The two lefts feed
 Old Palm. The 12.62 km test takes the inside through lane and uses the eastern
 carriageway at Coronado Cays. It ends where the northbound Strand survey meets
 Orange. Lane positions and grades are estimates. The separate I-5 to IB study
@@ -176,6 +193,37 @@ existing Palm intersection positions, adjusts survey offsets and preserves the i
 at each join. Six more streets cross Donax, including Emory, 10th, Florida, 12th, Georgia and 18th.
 Florence and 16th stop at Donax in the fitted grid. Do not infer through connections from partial traces.
 
+### Saturn to the shore and back to Palm
+
+In the same grid choose **Review shore route**. Use **Next block** to go west from
+Saturn along Coronado Avenue and Imperial Beach Boulevard. Turn north at Seacoast
+Drive, then east at Palm Avenue. The last editable block ends at 7th. The return
+guide follows the existing movement north on 7th to eastbound SR 75 and ends at
+Palm and 9th. Confirm that movement and lane assignments on site. The inbound
+beach fork from Delaware ends at 7th and stays westbound only.
+
+Rebuild the centerlines and junction arms with
+`python3 scripts/gis/palm-shore.py tl_2025_06073_edges.zip > frontend/src/worldBuilder/roads/palmShoreTrace.json`.
+The same `--grid` export includes `shore.blocks` in travel order, junction distances
+from Saturn, approach names and sides, and a list of segments where a lane choice
+would block the route. The 69 source nodes count offset arms separately. Their
+shapes describe mapped branches, not signals, stop signs or turn permissions.
+Keep the paired mouths at Delaware, 7th and 4th separate. Keep Donax discontinuous
+and follow the two different Elm connections on 7th.
+
+Use the [completed boulevard project](https://www.savecaliforniastreets.org/wp-content/uploads/2021/01/2021-01-29_601482c28546b_IBBlvdAwardSubmittal_SupportDocs_2021SaveCAStreets.pdf)
+and [bikeway scope](https://catc.ca.gov/-/media/ctc-media/documents/ctc-meetings/2021/2021-10/79-4-16.pdf)
+as starting points. Check where the center lane ends, where the bike path separates,
+and how angled parking, crosswalks and curb extensions affect each approach.
+The [city circulation map](https://www.imperialbeachca.gov/DocumentCenter/View/2388/General-Plan-LCP-Updated-2024#page=24)
+provides historical context only. Lane suggestions stay within each profile.
+
+The route is a planning layer. Before driving, fit west from the existing boulevard
+lip at X 4515.635, extend the terrain and native surface, and resolve the 11.33 m
+offset from the mapped Seacoast junction to the installed Palm edge at X 2925.
+The first Palm block remains marked planned pending that join. Check curb returns,
+road contacts, grading and traffic movements in the installed room separately.
+
 ### Exit 4 southbound to Imperial Beach
 
 Open the [freeway sign](https://staging.avensky.com/?ib-loop-check#palm-exit4sign),
@@ -187,6 +235,17 @@ three arrows at the terminal. From the driver's left, the movements are left acr
 straight to Hollister and right onto westbound Coronado Avenue. The bridge carries the eastbound movement to Outer Road. Signals are static.
 At the [north crossing](https://staging.avensky.com/?ib-loop-check#palm-hollisterwalk)
 check the separate ramp crossings and refuge. The west zebra meets both sidewalk ramps.
+At [Hollister](https://staging.avensky.com/?ib-loop-check#palm-coronadoterminal)
+check that both south corners follow the pavement, end before the signal bases
+and leave the south arm open. The northwest walk turns beside the ramp.
+The northeast refuge keeps the two marked crossings connected.
+
+For a branch that ends in open ground, set `roundWalkAt` to its first or
+last station in metres. The builder rounds only the exposed tips, preserving
+the original boundary. An adjoining sidewalk takes precedence at a shared
+corner. Check the four branch ends at [Green Bay](https://staging.avensky.com/?ib-loop-check#palm-greenbay)
+and [Nestor](https://staging.avensky.com/?ib-loop-check#palm-nestor).
+Keep driveway cuts and crosswalk landings clear of end caps.
 
 Review the [bridge](https://staging.avensky.com/?ib-loop-check#palm-coronadoover),
 [westbound entrance](https://staging.avensky.com/?ib-loop-check#palm-coronadowest)

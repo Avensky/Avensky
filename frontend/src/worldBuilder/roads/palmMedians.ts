@@ -19,7 +19,7 @@ function openingsFor(streets:typeof west.junctions):MedianOpening[] {
   // Estimated from the long concrete separators by the car wash and
   // west of Saturn. Leave room for a planted bed before each eastbound bay.
   const crossings=streets.filter(j=>!keepsPalmMedian(j.name)).map(j=>({
-    ...j,turnBay:j.half>=7,earlyLeft:earlyPalmLeft(j.name),
+    ...j,turnBay:!j.rightOnly && j.half>=7,earlyLeft:earlyPalmLeft(j.name),
     forwardReach:j.name==="13th"?76:j.name==="Saturn"?90:undefined,
     backwardReach:j.name==="13th"?99:undefined,
     taper:j.name==="13th" || j.name==="Saturn"?36:undefined,

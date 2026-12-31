@@ -68,7 +68,11 @@ pub(crate) mod construction;
 #[path = "storm_works.rs"]
 pub(crate) mod storm_works;
 
+#[path = "semi.rs"]
+mod semi;
+
 pub struct PhysicsWorld {
+    pub(crate) semis: HashMap<RigidBodyHandle, RigidBodyHandle>,
     pub(crate) soil: crate::soft_ground::Soil,
     pub(crate) works: storm_works::Works,
     construction: Option<construction::Site>,
@@ -352,6 +356,7 @@ impl PhysicsWorld {
             v.player_flags=0;v.vehicle_flags=if v.powertrain.running { VehicleStateFlags::ENGINE_ON } else { VehicleStateFlags::empty() };v.steer_angle=0.0;v.steer_rate=0.0;v.steering=SteeringState::default();
             self.vehicle_health.insert(id,crate::vehicle_health::VehicleHealth::new(v.config.hull_hp));
             let (handle,config) = (v.body,v.config);
+            self.align_semi(handle, pose);
             self.register_vehicle(handle,config);
         }
         self.barrages.clear();self.guard_boosts.clear();self.guard_impact_directions.clear();self.support.reset();
@@ -736,6 +741,7 @@ impl PhysicsWorld {
         self.release_construction_machine(body_handle);
 
         if let Some(carrier) = vehicle.carried_by { self.detach_trailer(carrier); }
+        self.remove_semi(body_handle);
         self.detach_trailer(body_handle);
         self.wheels.remove(&body_handle);
         self.body_to_player.remove(&body_handle);
@@ -803,6 +809,7 @@ impl PhysicsWorld {
             ccd: CCDSolver::new(),
             query_pipeline: QueryPipeline::new(),
             wheels:  HashMap::new(),
+            semis: HashMap::new(),
             trailers: HashMap::new(),
             drafting: Default::default(),
             vehicles: HashMap::new(),
@@ -1155,6 +1162,7 @@ impl PhysicsWorld {
         }
         self.return_flatbed(player_id);
         self.drafting.cancel(handle);
+        self.align_semi(handle, pose);
         self.reset_construction_machine(handle);
         let body = self.bodies.get_mut(handle).unwrap();
         body.set_position(pose, true); body.set_linvel(Vector::zeros(), true);
@@ -1230,6 +1238,7 @@ impl PhysicsWorld {
     /// Keep the current vehicle, gauges and ordinary reset point intact.
     pub(crate) fn relocate_vehicle(&mut self, player_id: &str, pose: Isometry<Real>) {
         self.return_flatbed(player_id);
+        self.align_semi(self.vehicles[player_id].body, pose);
         self.drafting.cancel(self.vehicles[player_id].body);
         let body = &mut self.bodies[self.vehicles[player_id].body];
         body.set_position(pose, true);
@@ -1284,7 +1293,10 @@ impl PhysicsWorld {
         // convex test can report contact even with half a metre of air.
         // Discard only provably disjoint candidates, then test the real hull.
         let bounds = shape.compute_aabb(&centered);
-        let overlaps = |_: ColliderHandle, c: &Collider| bounds.intersects(&c.compute_aabb());
+        let own_trailer = self.semis.get(&handle).copied();
+        let overlaps = |_: ColliderHandle, c: &Collider| {
+            !(own_trailer.is_some() && c.parent() == own_trailer) && bounds.intersects(&c.compute_aabb())
+        };
         self.query_pipeline.intersection_with_shape(&self.bodies, &self.colliders,
             &centered, &*shape, filter.predicate(&overlaps)).is_none()
     }
@@ -1508,6 +1520,7 @@ impl PhysicsWorld {
         self.bodies[handle].recompute_mass_properties_from_colliders(&self.colliders);
         self.body_to_player.insert(handle, id.clone()); // map body to player ID
         self.vehicle_health.insert(id.clone(),crate::vehicle_health::VehicleHealth::new(config.hull_hp));
+        self.mount_semi(handle, config, false);
         self.register_vehicle(handle, config); // setup wheels
 
         self.vehicles.insert(
@@ -1654,6 +1667,7 @@ impl PhysicsWorld {
         let config = vehicle.config;
         let pose = base * Isometry::translation(0.0, config.spawn_height(0.0), bay.size[2] * 0.24);
         if !self.vehicle_pose_clear(handle, config, pose) || !self.vehicle_recovery_support(config, pose, bay.position[1]) { return; }
+        self.align_semi(handle, pose);
         let body = &mut self.bodies[handle];
         body.set_position(pose, true);
         body.set_linvel(Vector::zeros(), true);
@@ -1732,6 +1746,7 @@ impl PhysicsWorld {
         self.ctf_reset_players.insert(player_id.into());
         self.drafting.cancel(handle);
         let pallet = current.delivery_pallet;
+        self.remove_semi(handle);
         self.detach_trailer(handle);
         // All fallible validation is above: a rejected request leaves the old
         // vehicle intact. Reusing the handle also keeps ownership/team stable.
@@ -1794,10 +1809,12 @@ impl PhysicsWorld {
         vehicle.steer_angle = 0.0;
         vehicle.steer_rate = 0.0;
         vehicle.steering = SteeringState::default();
+        vehicle.rotors = Default::default();
         vehicle.rack_torque = 0.0;
         vehicle.rack_torque_filtered = 0.0;
         vehicle.balance = Default::default();
         vehicle.player_flags = 0;
+        self.mount_semi(handle, config, pallet);
         self.register_vehicle(handle, config);
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.query_pipeline.update(&self.colliders);
@@ -2215,6 +2232,7 @@ impl PhysicsWorld {
         // rack integrator or a second control pass here.
         // Apply suspension + traction + tire forces exactly once per substep.
         self.apply_vehicle_forces(dt);
+        if !self.semis.is_empty() { self.damp_hitches(dt); }
         if !self.trailers.is_empty() { self.apply_trailer_forces(dt); }
         // Each motion class contributes its forces before the same Rapier step.
         self.apply_watercraft_forces(dt);
@@ -2274,7 +2292,13 @@ impl PhysicsWorld {
             let mut impact_impulse = 0.0_f32;
             let mut impact_source = None;
             let mut impact_direction = Vector::zeros();
-            for collider in body.colliders() {
+            // A trailer impact belongs to the same rig. Measure its own local
+            // speed at contact and charge scrape work once against total mass.
+            let deck = self.semis.get(handle).and_then(|h| self.bodies.get(*h));
+            let rig_mass = body.mass() + deck.map_or(0., RigidBody::mass);
+            let mut struck_mass = body.mass();
+            for (body, collider) in std::iter::once(body).chain(deck)
+                .flat_map(|part| part.colliders().iter().map(move |collider| (part, collider))) {
                 for pair in self.narrow_phase.contact_pairs_with(*collider) {
                     if pair.has_any_active_contact { self.drafting.cancel(*handle); }
                     let impulse = pair.total_impulse_magnitude();
@@ -2303,6 +2327,7 @@ impl PhysicsWorld {
                     }
                     if impulse > impact_impulse {
                         impact_impulse = impulse;
+                        struck_mass = body.mass();
                         impact_source = other_body;
                         impact_direction = pair.manifolds.first().map(|m|if pair.collider1==*collider {m.data.normal}else{-m.data.normal}).unwrap_or(Vector::zeros());
                     }
@@ -2329,7 +2354,7 @@ impl PhysicsWorld {
             let frontal_shield=self.guard_boosts.get(victim_id).is_some_and(|g|g.active()&&g.shield_hp>0.0)
                 && toward.norm_squared()>0.0001 && forward.norm_squared()>0.0001
                 && toward.normalize().dot(&forward.normalize())>=crate::guard_boost::GUARD_FRONT_DOT;
-            let delta_v=(impact_impulse/body.mass().max(1.0)).max(scrape.landing(body.mass()));
+            let delta_v=(impact_impulse/struck_mass.max(1.0)).max(scrape.landing(rig_mass));
             let guarded_wear=frontal_shield&&self.guard_boosts.get(victim_id).is_some_and(|g|g.mobility_active());
             let dive=self.guard_boosts.get(victim_id).is_some_and(|g|g.dive_remaining>0.0);
             let damage = if dive {0.0} else {vehicle.powertrain.impact(if guarded_wear {crate::guard_boost::guarded_impact_delta_v(delta_v)}else{delta_v}, vehicle.config.resources, scale)};
@@ -2347,7 +2372,7 @@ impl PhysicsWorld {
             }
             if overturn && !dive {
                 let health = self.vehicle_health.get_mut(victim_id).unwrap();
-                let wear = scrape.wear(body.mass(), dt, scale * vehicle.config.resources.impact_damage_multiplier,
+                let wear = scrape.wear(rig_mass, dt, scale * vehicle.config.resources.impact_damage_multiplier,
                     &mut health.road_wear.scrape_pending);
                 if wear > 0.0 {
                     vehicle.powertrain.condition = (vehicle.powertrain.condition - wear).max(0.);
@@ -3241,49 +3266,6 @@ mod tests {
     }
 
     #[test]
-    fn regional_work_fleet_commercial_empty_and_loaded_braking() {
-        for id in ["stage-city-bus", "stage-garbage-truck", "stage-heavy-truck-01",
-            "stage-heavy-truck-02", "stage-heavy-truck-03", "stage-medium-truck",
-            "stage-van", "stage-semi-truck-white-trailer"] {
-            for loaded in [false, true] {
-                let mut world = flat_world();
-                let c = crate::vehicle_setup::staging_fleet_config(id).unwrap();
-                let h = world.spawn_vehicle_with_config("driver".into(), id, "red", c).unwrap();
-                if loaded { world.set_delivery_pallet("driver", true); }
-                let mass = world.bodies[h].mass();
-                assert_eq!(mass > c.mass + 1., loaded, "{id}");
-                for _ in 0..120 { world.step(SIMULATION_DT); }
-                assert!(world.wheels[&h].iter().all(|wheel| wheel.grounded), "{id}");
-                let v = world.vehicles.get_mut("driver").unwrap();
-                v.powertrain.engine_requested = true;
-                v.throttle = 0.8;
-                v.brake = 0.;
-                v.handbrake = 0.;
-                for _ in 0..200 { world.step(SIMULATION_DT); }
-                let speed = world.bodies[h].linvel().norm();
-                assert!(speed > 2., "{id} loaded={loaded} approach speed={speed}");
-                let start = *world.bodies[h].translation();
-                let v = world.vehicles.get_mut("driver").unwrap();
-                v.throttle = 0.;
-                v.brake = 1.;
-                let mut min_up = 1.0_f32;
-                for _ in 0..240 {
-                    world.step(SIMULATION_DT);
-                    min_up = min_up.min((world.bodies[h].rotation() * Vector::y()).y);
-                    if world.bodies[h].linvel().norm() < 0.20 { break; }
-                }
-                let b = &world.bodies[h];
-                let stop = (*b.translation() - start).norm();
-                eprintln!("{id} loaded={loaded} {mass:.0} kg, {speed:.2} m/s -> {stop:.2} m stopping distance, up={min_up:.3}");
-                assert!(b.linvel().norm() < 0.25 && min_up > 0.90, "{id} loaded={loaded}");
-                // Generous development gate, not a claim of real stopping performance.
-                assert!(stop > 0. && stop < speed*speed/4. + 3., "{id} loaded={loaded} stop={stop}");
-                assert!(world.wheels[&h].iter().all(|wheel| wheel.grounded), "{id}");
-            }
-        }
-    }
-
-    #[test]
     fn staging_test_vehicles_accelerate_steer_and_brake_on_an_editor_map() {
         let mut entries: Vec<serde_json::Value> = serde_json::from_str(
             include_str!("assets/staging-test-vehicles.json")
@@ -3837,7 +3819,7 @@ mod tests {
             for _ in 0..60 {
                 world.step(SIMULATION_DT);
                 let car = &world.vehicles["trail"];
-                for rotor in &car.rotors[2..] {
+                for rotor in &car.rotors[2..car.config.wheels] {
                     peak = peak.max(rotor.slip_speed(car.config.wheel_radius).abs());
                 }
             }

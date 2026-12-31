@@ -5,11 +5,41 @@ import trucks from "../scripts/staging-truck-previews.json" with {type:"json"};
 import { crewEquipmentUrl } from "../src/vehicles/cosmetics/crewEquipment.ts";
 import { JSDOM } from "jsdom";
 import { createServer } from "vite";
-import { pickupEquipment } from "../src/vehicles/cosmetics/pickupEquipment.ts";
+import { Group } from "three";
+import { hidePickupProps, pickupEquipment } from "../src/vehicles/cosmetics/pickupEquipment.ts";
 import { crewPatrolId as crew, fullPatrol, patrolSelected, pickupPatrol, togglePatrolPart } from "../src/vehicles/cosmetics/pickupPatrol.ts";
 import { factoryStreet, parseStreetLook, streetPackage, streetRims, streetSlotsFor } from "../src/vehicles/cosmetics/streetParts.ts";
 
 const tacoma="review-tacoma-single-cab", ford="review-cars3-ford-f-150-raptor";
+const lightbody="review-lightbody-85";
+test("Lightbody equipment uses the civilian truck without unlocking another pickup's kit",()=>{
+  const root=new Group();
+  const fittings=pickupEquipment(lightbody);
+  assert.deepEqual(fittings.map(({slot,node})=>[slot,node]),[
+    ["guard","LB85_Guard"],["bedBar","LB85_Bed_Bar"],["steps","LB85_Steps"],
+  ]);
+  for(const {node} of fittings){
+    const group=new Group();
+    group.name=node;
+    root.add(group);
+  }
+  const read=patch=>parseStreetLook(JSON.stringify({...factoryStreet,parts:{...factoryStreet.parts,...patch}}),lightbody);
+  for(let mask=0;mask<8;mask++){
+    const removed=fittings.flatMap(({slot},i)=>mask&(1<<i) ? [slot] : []);
+    assert.deepEqual(read(removed.length ? {removed} : {}).parts.removed,removed.length ? removed : undefined);
+    const copy=root.clone(true);
+    const restore=hidePickupProps(copy,lightbody,removed);
+    assert.ok(root.children.every(n=>n.visible));
+    for(const {slot,node} of fittings)assert.equal(copy.getObjectByName(node).visible,!removed.includes(slot));
+    restore();
+    assert.ok(copy.children.every(n=>n.visible));
+  }
+  for(const patch of [{patrol:fullPatrol},{removed:["spots"]},{removed:["guard","guard"]},{turbos:true},{rims:"polished"}])
+    assert.equal(read(patch),undefined);
+  assert.equal(streetPackage(lightbody),undefined);
+  assert.equal(pickupPatrol(lightbody),undefined);
+});
+
 test("the two street packages accept independent parts and reject corrupt device settings",()=>{
   assert.equal(streetPackage("review-tacoma-baja"),undefined);
   assert.equal(streetPackage("skyline34"),undefined);
@@ -282,6 +312,25 @@ test("garage previews stay separate from installed parts, paint, portraits and o
     assert.equal(crewDrive.disabled,false);
     assert.deepEqual(readStreetParts(crew),stock);
     await act(async()=>root.render(null));
+
+    window.history.replaceState({},"","/?garage-vehicle="+lightbody);
+    const lightbodyProgress={...progression,garage_vehicles:["brz",lightbody],
+      garage_collection:{...progression.garage_collection,counts:{[lightbody]:1}}};
+    useSocialStore.setState({view:{...view,profile:{...view.profile,progression:lightbodyProgress}}});
+    await act(async()=>root.render(h(HeroWorkshop)));
+    await click("[data-vehicle-inspect]");
+    assert.ok(get('[data-showroom-car="'+lightbody+'"] .vehicle-choice-art svg'));
+    const lightbodyDrive=get('[data-fleet-launch="'+lightbody+'"]');
+    assert.equal(lightbodyDrive.disabled,false);
+    await click(".street-kit summary");
+    await click("[data-pickup-prop=guard]");
+    await click("[data-header-back]");
+    assert.equal(get(".street-kit").open,false);
+    assert.equal(document.activeElement,get(".street-kit summary"));
+    assert.equal(lightbodyDrive.disabled,true);
+    await click("[data-street-discard]");
+    assert.equal(lightbodyDrive.disabled,false);
+    await act(async()=>root.render(null));
     await show({id:ford});
     await click("[data-street-set]");
     assert.deepEqual(state.paint,streetPackage(ford).look.paint);
@@ -351,6 +400,40 @@ test("garage previews stay separate from installed parts, paint, portraits and o
       await click("[data-street-apply]");
       assert.deepEqual(readStreetParts(id),stock);
     }
+    await show({id:lightbody,owned:false});
+    assert.equal(get("[data-pickup-prop]"),null);
+    await show({id:lightbody});
+    assert.equal(get("[data-border-set],[data-street-set],[data-police-part]"),null);
+    const ownEquipment=get('[aria-label="Off-road equipment"]');
+    assert.equal(ownEquipment.dataset.controllerColumns,"2");
+    assert.equal(ownEquipment.children.length,3);
+    assert.match(get(".garage-diagnostics").textContent,/Brake lights.*Reverse lights/);
+    await click(".street-kit summary");
+    const startingPortrait=state.portrait;
+    for(const {slot} of pickupEquipment(lightbody)){
+      const card="[data-pickup-prop="+slot+"]";
+      assert.ok(get(card).matches(".kit-card[aria-pressed=true]") && get(card).querySelector("svg"));
+      await click(card);
+      assert.equal(get(card).getAttribute("aria-pressed"),"false");
+    }
+    assert.deepEqual(state.preview.removed,["guard","bedBar","steps"]);
+    assert.deepEqual(state.applied,stock);
+    await click("[data-street-discard]");
+    assert.deepEqual(state.preview,stock);
+    await click("[data-pickup-prop=bedBar]");
+    await click("[data-street-apply]");
+    assert.deepEqual(readStreetParts(lightbody).removed,["bedBar"]);
+    assert.notEqual(state.portrait,startingPortrait);
+    for(const other of [{copy:2},{slot:"two"},{owner:"other"}]){
+      await show({id:lightbody,...other});
+      assert.deepEqual(state.preview,stock);
+    }
+    await show({id:lightbody});
+    assert.deepEqual(state.preview.removed,["bedBar"]);
+    await click("[data-pickup-prop=bedBar]");
+    await click("[data-street-apply]");
+    assert.deepEqual(readStreetParts(lightbody),stock);
+
     await show({id:crew});
     const policeGuard="[data-police-part=guard]",policeBar="[data-police-part=lightbar]";
     const grid=get('[aria-label="Police equipment"]');

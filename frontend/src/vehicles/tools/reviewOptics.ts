@@ -38,9 +38,25 @@ export function reviewOptic(id: string, mesh: Mesh) {
       const role = reviewLampRole(id, mesh, m.name);
       if (role === 1 || matches("Glass_Light", 19767, 54780) || matches("Glass_Light", 3092, 10596))
         return lampHardware(mesh, m.name, "clear");
-      if (matches("Red_glass", 3568, 15522)) return lampHardware(mesh, m.name, "rear");
+      // Keep the red boot cover transparent above the two separate LED strips.
+      if (matches("Red_glass", 3568, 15522) || (mesh.name === "Mesh085_3" && matches("Red_glass", 2012, 6942)))
+        return lampHardware(mesh, m.name, "rear");
+      if (matches("Glass_Light", 680, 2565) || matches("Glass_Light", 681, 2565) ||
+          matches("Light_Emiss", 1208, 3990) || matches("Light_Emiss", 218, 492) ||
+          matches("Light_Emiss", 557, 2274)) return lampHardware(mesh, m.name, "clear");
+      if (matches("Light_Reflector", 557, 2274)) return lampHardware(mesh, m.name, "reflector");
       if (matches("Light_Detail", 542, 2568)) return lampHardware(mesh, m.name, "reflector");
-      if (role === 4 || matches("Light_Reflector", 96, 276) || matches("Light_Emiss", 96, 276))
+      if (matches("Light_Reflector", 96, 276) || matches("Light_Emiss", 96, 276)) {
+        const insert = lampHardware(mesh, m.name, "tail");
+        const prisms = insert.onBeforeCompile;
+        insert.customProgramCacheKey = () => "xv70-reflector-v1";
+        insert.onBeforeCompile = function(shader, renderer) {
+          prisms.call(this, shader, renderer);
+          shader.fragmentShader = withReflector(shader.fragmentShader);
+        };
+        return insert;
+      }
+      if (role === 4 || matches("Light_Emiss", 172, 492) || matches("Checker_Emiss", 184, 528))
         return lampHardware(mesh, m.name, "tail");
       return;
     }

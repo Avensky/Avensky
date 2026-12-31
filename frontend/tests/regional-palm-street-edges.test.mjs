@@ -90,3 +90,24 @@ test("Sidewalks clear street pavement and the two active trail mouths without sh
     assert.ok(!onPalmStreet(u,v) && !onPalmWest(u,v) && !onBajaTrail(u,v),String([u,v]));
   }
 });
+
+test("The pavement reaches each rounded curb without a concrete wedge in the turn",t=>{
+  const layers=palmStreets(true);
+  t.after(()=>layers.forEach(l=>l.geometry.dispose()));
+  const key=face=>face.map(p=>p.map(Math.fround).join()).sort().join("/");
+  const fans=new Set();
+  for(const {origin,arc} of walks.side.corners)for(let i=1;i<arc.length;i++)
+    fans.add(key([origin,arc[i-1].slice(0,3),arc[i].slice(0,3)]));
+  const paved=new Set();
+  for(const {layer,geometry} of layers)if(layer===2 || layer===7){
+    const {array}=geometry.attributes.position;
+    for(let i=0;i<array.length;i+=9){
+      const face=key([0,3,6].map(k=>array.subarray(i+k,i+k+3)));
+      if(!fans.has(face))continue;
+      assert.equal(layer,2);
+      assert.ok(!paved.has(face));
+      paved.add(face);
+    }
+  }
+  assert.equal(paved.size,fans.size);
+});

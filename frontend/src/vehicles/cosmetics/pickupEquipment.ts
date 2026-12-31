@@ -1,10 +1,15 @@
 import type { Object3D } from "three";
-import { centennialPatrolId, coloradoPatrolId } from "./pickupPatrol.ts";
+import { centennialPatrolId, coloradoPatrolId, pickupPatrol } from "./pickupPatrol.ts";
 
 // Persist only slot names. Mesh and group names always come from this list.
-export type PickupProp = "steps" | "cargo" | "spots" | "rack" | "spare" | "winch";
+export type PickupProp = "guard" | "bedBar" | "steps" | "cargo" | "spots" | "rack" | "spare" | "winch";
 type Fit = { slot:PickupProp; title:string; node:string };
 const equipment = new Map<string, readonly Fit[]>([
+  ["review-lightbody-85", [
+    {slot:"guard", title:"Front guard", node:"LB85_Guard"},
+    {slot:"bedBar", title:"Bed bar + lights", node:"LB85_Bed_Bar"},
+    {slot:"steps", title:"Side steps", node:"LB85_Steps"},
+  ]],
   [coloradoPatrolId, [
     {slot:"spots", title:"Roof spots", node:"Colorado_Roof_Bar"},
     {slot:"cargo", title:"Bed gear", node:"Colorado_Bed_Kit"},
@@ -19,6 +24,11 @@ const equipment = new Map<string, readonly Fit[]>([
 ]);
 export function pickupEquipment(id:string) {
   return equipment.get(id) ?? [];
+}
+
+// Civilian equipment uses the same per-copy finish editor as patrol kits.
+export function hasPickupEditor(id:string) {
+  return equipment.has(id) || !!pickupPatrol(id);
 }
 
 export function validRemovedProps(id:string|undefined, removed:unknown) {

@@ -43,6 +43,8 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
     uniforms:{...(backup ? {reversePower:{value:0}} : {}),hinge:{value:new Vector3(...AE_HINGE)},redMask:{value:mask}},
     defines: { ...(backup ? { REVERSE_LAMPS:1 } : {}),
       ...(profile instanceof BufferGeometry ? { MEASURED_COVER:1 } : {}),
+      ...(profile instanceof BufferGeometry && profile.userData.camryLamps ? { CAMRY_LAMPS:1 } : {}),
+      ...(profile instanceof BufferGeometry && profile.userData.model3Lamps ? { MODEL3_LAMPS:1 } : {}),
       ...(profile instanceof BufferGeometry && profile.userData.moldedLenses ? { MOLDED_LENSES:1 } : {}),
       ...(mask ? { PROFILE_RED_MASK:1 } : {}), ...(ae86 ? { AE86_OPTICS:1 } : {}),
       ...(fitted ? { PROJECTOR_OPTICS:1 } : ae86 ? {} : { FITTED_LENSES:1 }),
@@ -53,6 +55,9 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3,toneMapped:false,
     vertexShader:`
       uniform vec3 hinge;
+      #ifdef SEMI_HITCH
+        uniform mat4 semiHitch;
+      #endif
       #ifdef REVERSE_LAMPS
         uniform float reversePower;
       #endif
@@ -117,6 +122,13 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         if(code==1. || code==2.) lightColor=vec4(warm,night>.5 ? .88 : 0.);
         bool hinged=code==2.;
         if(code==3.) lightColor=vec4(1.,.60,.19,night==1. ? .78 : 0.);
+        #if defined(MODEL3_LAMPS) || defined(CAMRY_LAMPS)
+          if(code==13.) lightColor=vec4(.84,.004,.008,night>.5 ? .76 : 0.);
+        #endif
+        #ifdef MODEL3_LAMPS
+          if(code==14.) lightColor=vec4(.77,.89,1.,night>.5 ? .9 : 0.);
+          if(code==3.) lightColor=vec4(.94,.97,1.,night==1. ? .86 : 0.);
+        #endif
         if(code==4.) lightColor=tail;
         if(code==5.) lightColor=vec4(1.,.018,.009,brake*.91);
         if(code==6. || code==7.) lightColor=vec4(amber,(code==6. ? l : r)>1.5 ? .92 : 0.);
@@ -130,6 +142,24 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
         if(code==10.) lightColor=vec4(.89,.81,.63,night>.5 ? .49 : 0.);
         #ifdef FITTED_LENSES
           optic = vec4(lensLocal, code, night);
+          #ifdef MODEL3_LAMPS
+            if (code==14. || code==6. || code==7.) optic.xy=vec2(abs(p.x),p.y);
+          #endif
+          #ifdef CAMRY_LAMPS
+            // The lower light guides switch from white to amber. Leave the
+            // selected side dark between flashes, including on high beam.
+            if (code==6. || code==7.) {
+              float signal=code==6. ? l : r;
+              bool running=p.z>2. && night>.5 && signal<.5;
+              if (running) lightColor=vec4(.81,.92,1.,.85);
+              optic.xy=vec2(abs(p.x-.00109),running ? 1. : 0.);
+            }
+            if (code==11.) optic.xy=vec2(abs(p.x-.00109)-.445,p.y-.874);
+            if (code==3.) {
+              optic.xy=vec2(abs(p.x-.00109)-.6925,p.y-.3195);
+              lightColor=vec4(.94,.97,1.,night==1. ? .88 : 0.);
+            }
+          #endif
           #ifdef SKYLINE_OPTICS
             // Low beams use the outer projectors. The inner pair adds high beam.
             if (code==1. && abs(p.x)<.54 && night<1.5) lightColor.a=0.;
@@ -181,6 +211,9 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           vec3 d=p-hinge;
           p=hinge+vec3(d.x,cos(lift)*d.y-sin(lift)*d.z,sin(lift)*d.y+cos(lift)*d.z);
         }
+        #ifdef SEMI_HITCH
+          if (position.z < 0.) p = (semiHitch * vec4(p, 1.)).xyz;
+        #endif
         gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);
       }`,
     fragmentShader:`
@@ -263,6 +296,50 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
               gl_FragColor=lit;
               #include <colorspace_fragment>
               return;
+            }
+          #endif
+          #if defined(MODEL3_LAMPS) || defined(CAMRY_LAMPS)
+            if(role==13.) role=4.;
+          #endif
+          #ifdef CAMRY_LAMPS
+            if(role==11.) {
+              // Let the backing show at the edge of the 85 mm clear cell.
+              // Fade the ridges before they become subpixel in a chase view.
+              float focus=1.-smoothstep(.004,.039,length(optic.xy*vec2(.89,1.91)));
+              float pitch=optic.x/.009;
+              float ridge=(1.-smoothstep(.16,.52,fwidth(pitch)))*cos(6.2831853*pitch);
+              lit.rgb=mix(vec3(.50,.63,.76),vec3(1.,.99,.94),focus);
+              lit.a*=.26+.62*focus+.11*ridge;
+            }
+            if(role==3.) {
+              float radius=length(optic.xy);
+              float core=1.-smoothstep(.010,.042,radius);
+              lit.a*=.10+.90*core;
+            }
+            if(role==6. || role==7.) {
+              float pitch=optic.x/.015;
+              float detail=1.-smoothstep(.16,.52,fwidth(pitch));
+              float cell=.5+.5*cos(pitch*6.2831853);
+              if(optic.y<.5) lit.rgb=vec3(1.,.25+.12*detail*cell,.007);
+              lit.a*=1.-.4*detail*(1.-cell);
+            }
+          #endif
+          #ifdef MODEL3_LAMPS
+            // Keep the body of the light guide visible around its bright
+            // lower edge. Fade the individual optics at driving distance.
+            if(role==14. || role==6. || role==7.) {
+              float pitch=optic.x/.011;
+              float detail=1.-smoothstep(.15,.58,fwidth(pitch));
+              float cell=.5+.5*cos(pitch*6.2831853);
+              if(role==14.) {
+                float edge=.696+max(0.,optic.x-.73)*.72;
+                float filament=1.-smoothstep(.003,.016+fwidth(optic.y),abs(optic.y-edge));
+                lit.rgb=mix(vec3(.36,.56,.79),vec3(.92,.97,1.),filament);
+                lit.a=.46+.48*filament+.06*detail*cell;
+              } else {
+                lit.rgb=vec3(1.,.237+.13*detail*cell,.008);
+                lit.a=.84+.13*detail*cell;
+              }
             }
           #endif
           if(role==1.){

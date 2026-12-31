@@ -12,7 +12,7 @@ import { keepsPalmMedian } from "./palmAccess.ts";
 import { palmEarlyBays, palmPocket } from "./palmMedians.ts";
 import { westShift } from "./palmWest.ts";
 import { northExits } from "./lotExit.ts";
-import { palmSection, streetStandards } from "./streetSection.ts";
+import { palmSection, palmThrough, streetStandards } from "./streetSection.ts";
 
 type Leg="north"|"south"|"east"|"west";
 type Point=[number,number,number];
@@ -50,6 +50,12 @@ function palmLane(j:Site,dir:number,left:boolean,entering:boolean,lane:number) {
   }
   if(j.name==="16th" && entering && dir===1 && !left)
     return j.z+palmSection.half+palmSection.laneWidth/2;
+  // Turning west from Ninth, join the surviving through lane before
+  // the bus stop instead of steering straight into the berth.
+  if(j.name==="9th" && !entering && !left && dir<0) {
+    const {outer,through}=palmThrough(samplePalm(west.sections,stop));
+    return (outer+through)/2;
+  }
   const pocket=left && entering && palmPocket(stop,dir)===1;
   const band=left?(pocket?-.5:lane-.5):2.5;
   return j.z+dir*(palmSection.edge(band)+(dir<0?westShift(stop):0));

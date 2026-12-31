@@ -25,6 +25,7 @@ fn rig(id: &str, count: usize) -> (PhysicsWorld, RigidBodyHandle, Vec<ColliderHa
         Isometry::translation(0., c.nominal_chassis_y(FLOOR), 0.),
         true,
     );
+    w.align_semi(h, *w.bodies[h].position());
     w.bodies
         .propagate_modified_body_positions_to_colliders(&mut w.colliders);
     assert_eq!(w.wheels[&h].len(), count, "{id}");
@@ -55,6 +56,7 @@ fn sample(
     }
     w.bodies[h].set_linvel(Vector::zeros(), true);
     w.bodies[h].set_angvel(Vector::zeros(), true);
+    w.align_semi(h, *w.bodies[h].position());
     w.query_pipeline.update(&w.colliders);
     w.apply_vehicle_forces(SIMULATION_DT / 2.);
     // Capture the loads before the snapshot pass can zero an airborne wheel.
@@ -119,63 +121,255 @@ fn physical_axles_keep_neighboring_rear_contacts_over_a_gap() {
     }
 }
 
-#[test]
-fn physical_axles_keep_one_grip_budget_per_output_on_split_surfaces() {
-    use super::axle_forces::{distribute, driveline};
-    use crate::aven_tire::{ContactPatch, Impulse, WheelId, state::TireState};
-    let patch = |z, load, long, lat| ContactPatch {
-        wheel: WheelId::RL,
-        grounded: load > 0.,
-        drive: true,
-        hit_point: [-1., 0., z],
-        apply_point: [-1., 0., z],
-        forward: [0., 0., 1.],
-        side: [1., 0., 0.],
-        v_long: 10.,
-        v_lat: 0.,
-        normal_force: load,
-        mu_long: long,
-        mu_lat: lat,
-        compression_ratio: 0.5,
-        vel_world: [0., 0., 10.],
-        brake_dir: [0., 0., -1.],
-        speed_planar: 10.,
-        roll_factor: 1.,
-        brake: 0.,
-        steer_angle: 0.,
-        yaw_rate: 0.,
-        relative_com: [0., 0., z],
-        tire_state: TireState::Grip,
+mod drive {
+    use super::super::axle_forces;
+    use crate::aven_tire::{
+        ContactPatch, ControlInput, SolveContext, WheelId, differential::Differential,
+        rotation::Rotor, state::TireState, v_dot,
     };
-    let mut tires = [
-        patch(1., 4000., 1., 0.5),
-        patch(-1., 0., 1., 1.),
-        patch(-2., 8000., 0.25, 0.5),
-        patch(-3., 2000., 1., 1.),
-    ];
-    let mut drive = Vec::new();
-    driveline(&tires, &mut drive);
-    assert_eq!(drive.len(), 1);
-    let shaft = drive[0];
-    assert_eq!(shaft.normal_force, 14000.);
-    assert!((shaft.mu_long * shaft.normal_force - 8000.).abs() < 0.01);
-    assert!((shaft.mu_lat * shaft.normal_force - 8000.).abs() < 0.01);
-    // 10 ms at a combined 60% lateral and 80% longitudinal demand.
-    for sign in [-1., 1.] {
-        let mut forces = vec![Impulse {
-            impulse: [48., 0., sign * 64.],
-            at_point: Some(shaft.hit_point),
-        }];
-        distribute(&drive, &mut forces, &mut tires);
-        assert_eq!(forces.len(), 3);
-        let mut total = Vector::zeros();
-        for (j, tire) in forces.iter().zip(tires.iter().filter(|t| t.grounded)) {
-            assert_eq!(j.at_point, Some(tire.hit_point));
-            let x = j.impulse[0] / (0.01 * tire.normal_force * tire.mu_lat);
-            let z = j.impulse[2] / (0.01 * tire.normal_force * tire.mu_long);
-            assert!((x.hypot(z) - 1.).abs() < 1e-5);
-            total += Vector::from(j.impulse);
+    use crate::trail_drive::Lock;
+    use crate::vehicle_setup::{physical_axles::MAX_WHEELS, staging_fleet_config};
+
+    const CTX: SolveContext = SolveContext {
+        dt: 0.01,
+        mass: 10000.,
+        engine_force: 10000.,
+        brake_force: 20000.,
+        abs_enabled: true,
+        tcs_enabled: false,
+        abs_limit: 0.9,
+        tcs_limit: 0.85,
+        driven_wheels: 2.,
+        base_front_bias: 0.48,
+        bias_gain: 0.25,
+        wheelbase: 7.,
+        mu_base: 1.,
+    };
+
+    fn tire(i: usize) -> ContactPatch {
+        let point = [
+            if i % 2 == 0 { -1. } else { 1. },
+            0.,
+            5. - (i / 2) as f32 * 1.5,
+        ];
+        ContactPatch {
+            wheel: match i {
+                0 => WheelId::FL,
+                1 => WheelId::FR,
+                _ if i % 2 == 0 => WheelId::RL,
+                _ => WheelId::RR,
+            },
+            grounded: true,
+            drive: i >= 2,
+            hit_point: point,
+            apply_point: point,
+            forward: [0., 0., 1.],
+            side: [1., 0., 0.],
+            v_long: 10.,
+            v_lat: 0.,
+            normal_force: 10000.,
+            mu_long: 1.,
+            mu_lat: 1.,
+            compression_ratio: 0.5,
+            vel_world: [0., 0., 10.],
+            brake_dir: [0., 0., -1.],
+            speed_planar: 10.,
+            roll_factor: 1.,
+            brake: 0.,
+            steer_angle: 0.,
+            yaw_rate: 0.,
+            relative_com: point,
+            tire_state: TireState::Grip,
         }
-        assert!((total - vector![48., 0., sign * 64.]).norm() < 1e-4);
+    }
+
+    #[test]
+    fn physical_axles_follow_split_grip_load_and_ray_misses_in_both_directions() {
+        let config = staging_fleet_config("stage-garbage-truck").unwrap();
+        for sign in [1., -1.] {
+            let input = ControlInput {
+                throttle: sign,
+                ..Default::default()
+            };
+            let mut tires: [ContactPatch; 6] = std::array::from_fn(tire);
+            for p in &mut tires[2..4] {
+                p.normal_force = 5000.;
+                p.mu_long = 0.5;
+            }
+            let mut rotors = [Rotor::default(); MAX_WHEELS];
+            let mut run = |patches: &mut [ContactPatch], mounts: &[usize]| {
+                axle_forces::solve(
+                    &config,
+                    &CTX,
+                    &input,
+                    0.,
+                    patches,
+                    mounts.iter().copied(),
+                    [0.5; 4],
+                    &mut rotors,
+                    Differential::Open,
+                    Lock::Off,
+                    0.,
+                )
+                .impulses
+                .into_iter()
+                .map(|j| j.impulse[2] * sign)
+                .collect::<Vec<_>>()
+            };
+            let split = run(&mut tires, &[0, 1, 2, 3, 4, 5]);
+            for (actual, expected) in split.iter().zip([0., 0., 10., 10., 40., 40.]) {
+                assert!((actual - expected).abs() < 1e-4);
+            }
+            // Missing both rays on the first rear row must not shift either
+            // of the remaining tires into that axle's rotor or brake slots.
+            let rear = run(&mut tires[4..], &[4, 5]);
+            assert!(rear.iter().all(|j| (*j - 50.).abs() < 1e-4));
+            for p in &mut tires {
+                p.mu_long = 0.;
+            }
+            let ice = run(&mut tires, &[0, 1, 2, 3, 4, 5]);
+            assert!(ice.iter().all(|j| j.abs() < 1e-5));
+        }
+    }
+
+    #[test]
+    fn physical_axles_retain_distinct_spin_and_opposing_lateral_slip() {
+        let config = staging_fleet_config("stage-garbage-truck").unwrap();
+        let input = ControlInput {
+            throttle: 1.,
+            ..Default::default()
+        };
+        let mut tires: [ContactPatch; 6] = std::array::from_fn(tire);
+        tires[2].mu_long = 0.02;
+        let mut state = [Rotor::default(); MAX_WHEELS];
+        axle_forces::solve(
+            &config,
+            &CTX,
+            &input,
+            0.,
+            &mut tires,
+            0..6,
+            [0.5; 4],
+            &mut state,
+            Differential::Open,
+            Lock::Off,
+            0.,
+        );
+        assert!(state[2].slip_speed(0.5) > 0.5);
+        assert_eq!(state[4].slip_speed(0.5), 0.);
+        tires[2].v_lat = 3.;
+        tires[4].v_lat = -3.;
+        let stop = axle_forces::solve(
+            &config,
+            &CTX,
+            &ControlInput::default(),
+            0.,
+            &mut tires,
+            0..6,
+            [0.5; 4],
+            &mut state,
+            Differential::Open,
+            Lock::Off,
+            0.,
+        );
+        assert!(stop.impulses[2].impulse[0] < 0.);
+        assert!(stop.impulses[4].impulse[0] > 0.);
+        assert!(stop.impulses[4].impulse[2].abs() < 1e-6);
+        axle_forces::solve(
+            &config,
+            &CTX,
+            &input,
+            0.,
+            &mut tires[4..],
+            4..6,
+            [0.5; 4],
+            &mut state,
+            Differential::Open,
+            Lock::Off,
+            0.,
+        );
+        assert_eq!(state[2].slip_speed(0.5), 0.);
+    }
+
+    #[test]
+    fn physical_axles_trailer_tracks_and_brakes_without_thrust_on_all_support_masks() {
+        for id in ["stage-heavy-truck-01", "stage-semi-truck-white-trailer"] {
+            let config = staging_fleet_config(id).unwrap();
+            for mask in 0..1024 {
+                let mounts: Vec<_> = (0..10).filter(|i| mask & (1 << i) != 0).collect();
+                for (throttle, brake, handbrake, corner) in [
+                    (1., 0., 0., false),
+                    (-1., 0., 0., false),
+                    (0., 1., 0., false),
+                    (0., 0., 1., false),
+                    (0., 1., 0., true),
+                ] {
+                    let mut patches: Vec<_> = mounts
+                        .iter()
+                        .map(|&i| {
+                            let mut p = tire(i);
+                            p.drive = true; // Even an AWD request cannot power a trailer.
+                            if corner && i >= 4 {
+                                p.v_lat = 0.15;
+                                p.forward = [0.6, 0., 0.8];
+                                p.side = [0.8, 0., -0.6];
+                            }
+                            if i % 3 == 0 {
+                                p.mu_long = 0.15;
+                            }
+                            p
+                        })
+                        .collect();
+                    let input = ControlInput {
+                        throttle,
+                        brake,
+                        handbrake,
+                        steer: 0.,
+                    };
+                    let result = axle_forces::solve(
+                        &config,
+                        &CTX,
+                        &input,
+                        brake,
+                        &mut patches,
+                        mounts.iter().copied(),
+                        [0.5; 4],
+                        &mut Default::default(),
+                        config.differential,
+                        Lock::Both,
+                        0.,
+                    );
+                    assert_eq!(result.impulses.len(), mounts.len());
+                    let mut total = 0.;
+                    for ((p, &i), j) in patches.iter().zip(&mounts).zip(&result.impulses) {
+                        let x = v_dot(j.impulse, p.forward);
+                        let y = v_dot(j.impulse, p.side);
+                        assert_eq!(j.at_point, Some(p.hit_point));
+                        assert!(
+                            (x / p.mu_long).hypot(y / p.mu_lat) <= p.normal_force * CTX.dt + 1e-4
+                        );
+                        if i >= 4 {
+                            assert!(!p.drive);
+                            if throttle != 0. {
+                                assert_eq!(x, 0.);
+                            }
+                            if brake > 0. {
+                                assert!(x < 0.);
+                            }
+                            if corner {
+                                assert!(y < 0.);
+                            }
+                        }
+                        total += x.abs();
+                    }
+                    let budget = if throttle != 0. {
+                        CTX.engine_force
+                    } else {
+                        CTX.brake_force
+                    };
+                    assert!(total <= budget * CTX.dt + 1e-3, "{id} mask {mask}: {total}");
+                }
+            }
+        }
     }
 }

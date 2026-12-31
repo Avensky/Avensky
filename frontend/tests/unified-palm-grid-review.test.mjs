@@ -99,6 +99,30 @@ test("Palm grid carries Saturn lane suggestions south and protects local field c
     await choose(1,"palm-18th");
     assert.match(panel.textContent,/raised median runs continuously/);
     assert.doesNotMatch(panel.textContent,/Shared left-turn lane/);
+    await press("Review shore route · 6.16 km");
+    assert.equal(input(1).value,"south-saturn");
+    await press("Next block");
+    assert.equal(input(1).value,"south-18th");
+    await choose(0,"Seacoast Dr");
+    assert.match(panel.textContent,/Planned street/);
+    await choose(1,"coast-dahlia-ave");
+    assert.match(panel.textContent,/Turn right onto Palm/);
+    await press("Next block");
+    assert.equal(input(1).value,"old-palm-seacoast-dr");
+    await verify();
+    await press("Apply lanes");
+    await press("Previous block");
+    assert.match(panel.textContent,/1 verified/);
+    await choose(0,"Palm Ave");
+    await choose(1,"old-palm-carolina-st");
+    assert.match(panel.textContent,/north on 7th/);
+    await press("Back to Saturn");
+    assert.equal(input(1).value,"south-saturn");
+    for(const line of panel.querySelectorAll("svg polyline"))
+      for(const pt of line.getAttribute("points").split(" ")) {
+        const [x,z]=pt.split(",").map(Number);
+        assert.ok(x>0 && x<334 && z>0 && z<177,pt);
+      }
   } finally {
     if(root) await act(async()=>root.unmount());
     await vite?.close();

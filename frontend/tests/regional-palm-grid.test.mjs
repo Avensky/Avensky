@@ -43,7 +43,12 @@ test("The two movements share the westbound Palm approach up to Delaware",()=>{
   const {segments}=buildPalmGrid(),g=grid();
   assert.equal(Object.keys(g).length,segments.length);
   for(const s of segments)assert.ok(s.lengthM>0 && s.points.length>1);
-  assert.equal(g["palm-ninth"].lanes.forward,3);
+  assert.deepEqual(g["palm-ninth"].lanes,{forward:2,backward:3,center:false});
+  assert.equal(g["palm-ninth"].source,"photo");
+  assert.deepEqual(grid({"palm-13th":choice})["palm-ninth"],g["palm-ninth"]);
+  const {approaches}=buildPalmGrid();
+  assert.ok(approaches.ninth.merge>approaches.fork.right.exit);
+  assert.deepEqual(approaches.stops.find(s=>s.junction==="Rainbow" && s.dir==="NB").lanes,["L","T","T","R"]);
   for(const branch of [g.beach,g.strand]){
     assert.deepEqual(branch.points[0],g["palm-ninth"].points.at(-1));
     assert.deepEqual(branch.lanes,{forward:2,backward:0,center:false});

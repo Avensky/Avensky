@@ -50,11 +50,16 @@ export function streetSection({lanes:input,bikes,left,right}:SectionOptions) {
 }
 export const palmSection=streetSection(palmOptions);
 
-// Westbound at Delaware. Share the curb-side through lanes with headless
-// drives without importing the median renderer or its game dependencies.
+// Westbound, in decreasing X. The right lane at Ninth drops into a stop.
+// Beyond the loading zone, ease both through lanes one lane toward the
+// curb to release a left lane beside the median. Share the fitted taper
+// with headless drives without importing the renderer or its dependencies.
+export const palmNinth={crossing:4548, merge:4526, shift:4468, full:4390} as const;
 export function palmThrough([x,,c,north]:number[]) {
-  // Parking widens the north curb farther east. It is outside the bike lane.
-  const bike=x<4400?north+palmSection.shoulder:c-palmSection.traffic;
-  const through=c-palmSection.edge(2), split=c-palmSection.edge(1);
-  return {bike,through,split};
+  const {crossing,shift,full}=palmNinth;
+  const t=x>crossing?0:Math.max(0,Math.min(1,(x-full)/(shift-full)));
+  const offset=palmSection.laneWidth*t*t*(3-2*t);
+  const outer=x<full?north+palmSection.shoulder:c-palmSection.traffic+offset;
+  const through=c-palmSection.edge(2)+offset, split=c-palmSection.edge(1)+offset;
+  return {outer,through,split};
 }

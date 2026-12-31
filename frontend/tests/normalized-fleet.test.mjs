@@ -140,7 +140,7 @@ test('only measured workshop pickups join the released garage fleet and stay out
   const fitted = availableGarageFleet();
   const ids = new Set(fitted.map(row=>row.id));
   assert.equal(availableFleet().length, 0);
-  assert.equal(fitted.length,9);
+  assert.equal(fitted.length,10);
   assert.deepEqual(previews.map(row=>row.id),['review-w09-wrecker','review-w09-trx-recovery']);
   for (const row of previews) {
     assert.equal(stagingTestVehicle(row.id),undefined);
@@ -154,12 +154,12 @@ test('only measured workshop pickups join the released garage fleet and stay out
     assert.ok(row.mass>0 && row.frontAxle>row.rearAxle);
   }
   const entries = [...vehicleDirectory([],fitted,ids),...previews];
-  assert.equal(new Set(entries.map(row=>row.id)).size,11);
+  assert.equal(new Set(entries.map(row=>row.id)).size,12);
   const filter={mode:'Class',group:'Work pickups',query:'work truck',access:'trial',anchor:0};
   const utility=workshopResults(entries,'trucks',filter);
   const ford = "review-cars3-ford-f-150-raptor";
-  assert.equal(utility.results.length,7);
-  assert.equal(utility.groups.find(row=>row.value===filter.group).count,7);
+  assert.equal(utility.results.length,8);
+  assert.equal(utility.groups.find(row=>row.value===filter.group).count,8);
   for(const id of ids) {
     const group = workshopResults(entries,'trucks',filter,id).results.map(row=>row.id);
     assert.ok(group.includes(id) && group.includes(ford));
@@ -178,6 +178,7 @@ test("work pickup paint follows the measured shell through restoration and leave
   for (const { id } of workshopTrucks) {
     const root = new Group();
     const material = new MeshStandardMaterial({name: id === "review-cars3-2021-ram-1500-trx" ? "TRX_Paint" :
+      id === "review-lightbody-85" ? "Lightbody Paint" :
       id === "review-silverado-centennial" ? "CEN_Paint" :
       ["review-colorado-z71","review-f150-raptor-crew","review-cars3-ford-f-150-raptor","review-f450-platinum"].includes(id) ? "Street_Paint" :
       (id === "review-strand-rescue-08" ? "Strand yellow" : "Deep Ocean Blue") + " | Metallic flake + clearcoat"});
