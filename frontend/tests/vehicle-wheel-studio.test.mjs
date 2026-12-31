@@ -76,6 +76,13 @@ test('standard and custom wheel mode toggles update the reversible preview draft
   assert.equal(safeDefault.wheels.front.face, '#dce2e6');
 });
 
+
+test('wheel mode buttons stay inert when preview saving is unavailable',()=>{
+  const source = readFileSync(new URL('../src/game/heroes/WheelAppearance.tsx', import.meta.url), 'utf8');
+  assert.match(source, /aria-pressed=\{!custom\} disabled=\{!canSave\} onPress=\{\(\)=>preview\(wheelModePatch\(vehicle, false, current\)\)\}/);
+  assert.match(source, /aria-pressed=\{custom\} disabled=\{!canSave\} onPress=\{\(\)=>preview\(wheelModePatch\(vehicle, true, current\)\)\}/);
+});
+
 function named(name) {
   const m = new MeshStandardMaterial();
   m.name = name;

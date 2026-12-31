@@ -100,8 +100,8 @@ export function WheelAppearance(props: Props) {
 
   return <>
     {standard && <div className="look-palette" role="group" aria-label="Wheel type" data-controller-row>
-      <GameButton variant="custom" aria-pressed={!custom} onPress={()=>preview(wheelModePatch(vehicle, false, current))}>Standard rims</GameButton>
-      <GameButton variant="custom" aria-pressed={custom} onPress={()=>preview(wheelModePatch(vehicle, true, current))}>Custom wheels</GameButton>
+      <GameButton variant="custom" aria-pressed={!custom} disabled={!canSave} onPress={()=>preview(wheelModePatch(vehicle, false, current))}>Standard rims</GameButton>
+      <GameButton variant="custom" aria-pressed={custom} disabled={!canSave} onPress={()=>preview(wheelModePatch(vehicle, true, current))}>Custom wheels</GameButton>
     </div>}
     {standard && !custom ? <StandardRims {...props}/> : <>
       <div className="look-palette" role="group" aria-label="Axle" data-controller-row>
