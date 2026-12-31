@@ -26,7 +26,7 @@ export function coronadoPlanting() {
   // Vary the skyline, with a shorter date palm beside each tall group.
   for(const [x,z,h] of [
     [7417,15445,10.8],[7422,15442,7.1],[7443,15449,12.7],[7450,15447,9.7],
-    [7631,15508,11.6],[7636,15511,7.2],[7654,15539,13.1],[7661,15542,10.3],
+    [7631,15508,11.6],[7636,15511,7.2],[7654,15539,13.1],[7665,15542,10.3],
     [7675,15515,12.2],[7681,15518,7.1],[7680,15525,9.8],
   ])plant(x,z,"palm",h);
   for(const [x,z,h] of [
@@ -54,11 +54,12 @@ export function coronadoPlanting() {
   drift(7448,15449,19);
   drift(7632,15505,17);
   drift(7645,15509,22);
-  drift(7659,15504,15);
+  // Leave the north–south line over the crest open to a car in both directions.
+  drift(7668,15504,15);
   drift(7674,15512,18);
   drift(7681,15524,17);
-  drift(7670,15534,24);
-  drift(7655,15539,16);
+  drift(7671,15534,24);
+  drift(7649,15536,16);
   drift(7645,15526,12);
   return sites;
 }

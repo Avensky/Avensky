@@ -1,4 +1,4 @@
-import {buildCoronadoOverpass} from "./coronadoOverpass.ts";
+import {buildCoronadoOverpass,southLoopThroat} from "./coronadoOverpass.ts";
 import {buildCoronadoNorth} from "./coronadoNorth.ts";
 import trace from "./palmGridTrace.json" with {type:"json"};
 import { coronadoCenter } from "./centerTurnLane.ts";
@@ -248,13 +248,81 @@ export function buildPalmExit4(crossing:{south:P[]},streets:{links:{rows:P[]}[];
   }
   guide.push(...streets.routes.coronadoApproach);
   const bridge=buildCoronadoOverpass(quad,arrow,motor,streets.links.at(-1)!.rows,grade);
+  northCrossing(quad,bridge.walks,exit.slice(finish),lip,eastStop);
   // Keep the poles in the walk, between the bicycle edge and rail.
   for(const [x,d] of [[7440,1],[7490,-1],[7550,1],[7590,-1],[7640,1],[7690,-1],[7750,1]]){
     const [[,y,z]]=bridge.walks.find(([a,,c])=>a[0]===x && Math.sign(c[2]-a[2])===d)!;
     lamps.push([x,round(y-.12),round(z+d*1.3),0,-d]);
   }
-  const north=buildCoronadoNorth();
+  const north=buildCoronadoNorth(bridge.routes.coronadoOverWest);
+  lamps.push(...bridge.outerLamps,...north.lamps);
   road.push(...north.road);soil.push(...north.soil);paint.push(...north.paint);
   return {road,soil,paint,lamps,arrowGroups,walls:bridge.walls,walks:bridge.walks,
     routes:{exit4West:guide,...bridge.routes,...north.routes}};
+}
+
+// The north walk crosses two independent ramps. Keep the bars on the
+// actual deck triangles and leave the straight bike conflict strip clear.
+function northCrossing(quad:(layer:number,a:P,b:P,c:P,d:P)=>void,walks:Face[],
+                       exit:Cross[],lip:number,east:number) {
+  const {rows,near,far}=southLoopThroat(exit[0].y);
+  const {z:corner,y:grade,left}=exit.at(-1)!;
+  const start=exit[0].z+.55,finish=corner-.35;
+  const at=(x:number,z:number,h=0)=>point(x,grade+h,z);
+  const mix=(a:P,b:P,t:number,h=0)=>point(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t+h,a[2]+(b[2]-a[2])*t);
+  const bars=(a:P,b:P,c:P,d:P,count:number)=>{
+    for(let i=0;i<count;i++){
+      const l=(i+.25)/count,r=(i+.75)/count;
+      quad(3,mix(a,b,l,.032),mix(c,d,l,.032),mix(c,d,r,.032),mix(a,b,r,.032));
+    }
+  };
+  // The same sections support the native surface and both concrete LODs.
+  const walk=(a:P,b:P,c:P,d:P)=>{
+    quad(5,b,d,c,a);
+    walks.push([a,b,c,d]);
+  };
+  const count=Math.round((left-exit[0].right)/1.12);
+  // The last edge segment returns to the very tip of the west sidewalk.
+  const bend=exit.at(-2)!.z;
+  const back=(z:number)=>at(lip,corner-2.15*(bend-z)/(bend-start));
+  for(let i=1;i<exit.length;i++){
+    const a=exit[i-1],b=exit[i],u=Math.max(a.z,start),v=Math.min(b.z,finish);
+    const west=(z:number)=>at(sample(a,b,z,"right"),z);
+    if(u<v)bars(west(u),at(left,u),west(v),at(left,v),count);
+    if(u<b.z && b.z<=bend)walk(back(b.z),west(b.z),back(u),west(u));
+  }
+  for(let i=near;i<far;i++)
+    bars(rows[i](-1),rows[i](1),rows[i+1](-1),rows[i+1](1),5);
+
+  // Carry the island around the flare, then follow the inside curb back
+  // to the bridge sidewalk. Split each landing at every ramp edge joint.
+  const landing=(side:number,a:P,b:P)=>{
+    for(let i=near;i<far;i++){
+      const from=mix(a,b,(i-near)/(far-near)),to=mix(a,b,(i+1-near)/(far-near));
+      const l=rows[i](side),r=rows[i+1](side);
+      if(side<0)walk(from,l,to,r);
+      else walk(l,from,r,to);
+    }
+  };
+  const a=at(east-2.1,corner,.1),b=at(east-2.1,start,.1);
+  const c=at(east,corner,.13),d=at(east-1.7,start-1,.13);
+  const e=at(east+3.6,15456.42,.1),f=at(east+1.8,15453.96,.1);
+  walk(at(left,corner),a,at(left,start),b);
+  walk(a,c,b,d);
+  walk(c,e,d,f);
+  landing(-1,e,f);
+  const inner=(i:number)=>rows[i](1,.13*Math.min(1,(near-i)/2));
+  const outer=(i:number)=>{
+    const [x,y,z]=inner(i);
+    return point(x+i*.27,y,z-2.1);
+  };
+  landing(1,inner(near-1),outer(near-1));
+  for(let i=near-1;i>0;i--)walk(inner(i),inner(i-1),outer(i),outer(i-1));
+
+  // Close the wedge between the exit shoulder, the widening avenue and
+  // the outside of the loop below the pedestrian refuge.
+  const tip=at(east-2.1,15458.5,-.22);
+  const bank=[at(east-2.1,corner,-.22),at(east,corner,-.22),at(7395,rows[0](-1)[2],-.22),
+    ...rows.slice(0,far+1).map(row=>row(-1,-.22)),at(east-2.1,15453,-.22)];
+  for(let i=1;i<bank.length;i++)quad(5,tip,bank[i-1],bank[i],tip);
 }

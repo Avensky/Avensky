@@ -1,3 +1,5 @@
+import {outerJunction as layout} from "./splitRampIntersection.ts";
+import {buildOuterRoad} from "./outerRoad.ts";
 import {ease} from "./exitApproach.ts";
 import {coronadoCenter} from "./centerTurnLane.ts";
 import {samplePalm} from "../../world/palmAvenue.ts";
@@ -32,8 +34,9 @@ export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approa
   const level=(x:number)=>grade+(12.35-grade)*ease(7420,7490,x)-1.60*ease(7590,7680,x);
   const at=(x:number,d:number,h=0)=>p(x,level(x)+h,centre+d);
   const face=(a:P,b:P,c:P,d:P)=>{walls.push([a,b,c],[a,c,d]);};
+  const corner=layout.entrance.lanes[0]-12;
   const xs=[westStop,7395,7400,7406,7412,7418,7420,7427,7443,7462,7488,7490,7590,7629,
-    7640,7667,7680,7687,7694,7702,7708,7725,7730,7778];
+    7640,7667,7680,corner,7694,7698,7702,7708,7725,7730,7778];
   for(let x=7430;x<7778;x+=10)if(!xs.includes(x))xs.push(x);
   xs.sort((a,b)=>a-b);
   for(let i=1;i<xs.length;i++){
@@ -43,8 +46,20 @@ export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approa
       quad(layer,at(a,-s.edge(-1),h(a)),at(a,s.edge(1),h(a)),at(b,t.edge(1),h(b)),at(b,-t.edge(-1),h(b)));
     }
     for(const d of [-1,1]){
-      const start=d*s.edge(d),end=d*t.edge(d);
-      if(d<0 && (a<7412 || (a>=7702 && b<=7725)) || d>0 && a>=7687 && b<=7725)continue;
+      // Match the ends of the returns at the two corners. The cap and
+      // the bridge sidewalk meet on a single transverse section.
+      const sidewalk=(x:number,q:typeof s)=>{
+        const extra=d<0?ease(7694,7698,x)*ease(7730,7725,x):x>=7725?ease(7730,7725,x):0;
+        return d*(q.edge(d)+(14-q.edge(d))*extra);
+      };
+      const start=sidewalk(a,s),end=sidewalk(b,t);
+      if(d<0 && (b===7698 || a===7725) || d>0 && a===7725) {
+        for(const k of [2,5]){
+          const h=k===2?0:-.42;
+          quad(k,at(a,d*s.edge(d),h),at(a,start,h),at(b,end,h),at(b,d*t.edge(d),h));
+        }
+      }
+      if(d<0 && (a<7412 || (a>=7698 && b<=7725)) || d>0 && a>=corner && b<=7725)continue;
       const side=(u:number,h:number)=>[at(a,start+d*u,h),at(b,end+d*u,h)];
       const [l,r]=side(0,.13),[u,v]=side(2.1,.13);
       quad(5,l,u,v,r);
@@ -113,34 +128,51 @@ export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approa
     arrow((left,f)=>paintAt(x+d*f,-left*d,.044),"left");
   for(const [x,d] of [[7420,-1],[7680,1]])arrow((left,f)=>paintAt(x+d*f,d*(12.28-left),.044),"right");
   // Keep the island between the two south openings, opposite Outer Rd.
-  const arm=[[7715.8,centre-14],[7714.31,15458.02],[7711.31,15450.48],[7707.85,15443.6],
-    [7704.39,15438.5],[7702.5,15433.18],[7696.12,15429.07],[7678,15425]];
-  for(let j=1;j<arm.length;j++) {
-    const end=(k:number,d:number,h=0)=>{
-      const [x,z]=arm[k],a=arm[Math.max(0,k-1)],b=arm[Math.min(k+1,arm.length-1)];
-      const angle=k?Math.atan2(a[0]-b[0],a[1]-b[1]):0;
-      return p(x+d*Math.cos(angle),10.75+h,z-d*Math.sin(angle));
-    };
-    const band=(layer:number,u:number,v:number,h:number)=>
-      quad(layer,end(j-1,u,h),end(j,u,h),end(j,v,h),end(j-1,v,h));
-    band(2,-5.5,5.5,0);band(5,-5.5,5.5,-.42);
-    for(const d of [-1,1]){
-      band(5,d*5.5,d*8,-.055);
-      if(j>1)band(4,d*.15-.06,d*.15+.06,.032);
-    }
-  }
+  const {outerRoadNorth,outerLamps}=buildOuterRoad(quad,walks,centre-14);
   for(const layer of [2,5]){
     const h=layer===2?0:-.42;
-    quad(layer,at(7702,-11.025,h),at(7725,-11.025,h),at(7725,-14,h),at(7702,-14,h));
+    quad(layer,at(7698,-11.025,h),at(7725,-11.025,h),at(7725,-14,h),at(7698,-14,h));
     quad(layer,at(7702,14,h),at(7708,11.025,h),at(7725,11.025,h),at(7725,14,h));
   }
   mark(7701.58,7702,4.68,4.68,3,11.87);
   mark(7730,7730.42,-4.68,-4.68,3,11.87);
   for(let d=-10.5;d<=10.5;d+=1.16)mark(7725.6,7729,d,d,3,.56);
-  for(const [x,n,d] of [[7709.7,11,-12.55],[7695.8,22,12.55]])
-    for(let i=0;i<n;i++)mark(x+i*1.13,x+i*1.13+.56,d,d,3,2.68);
-  for(const [x,u,d] of [[7702,7710,-1],[7721.6,7727,-1],[7702.3,7711.4,1],[7720.2,7727,1]])
-    quad(5,at(x,d*14,-.06),at(x,d*18,-.16),at(u,d*18,-.16),at(u,d*14,-.06));
+  // Keep the bars inside the curb returns, ahead of the raised nose.
+  for(const x of layout.streetCrossing)mark(x-.28,x+.28,-15.85,-15.85,3,2.95);
+  for(const x of layout.rampCrossing)mark(x-.28,x+.28,12.55,12.55,3,2.68);
+  for(const x of layout.entrance.lanes)arrow((left,f)=>at(x+left,26+f,.044),"through");
+  const {island,separator,exit}=layout;
+  const lip=(x:number,z:number,h:number)=>at(x,14+z,h);
+  // Round the end in short panels backed by the sidewalk collider.
+  const edge=(i:number,d:number)=>{
+    const t=Math.min(i,6)*Math.PI/12;
+    return lip(island+d*separator/2*Math.sin(t),i===7?18:1.2-Math.cos(t),.13);
+  };
+  for(let i=1;i<=7;i++){
+    const a=edge(i-1,-1),b=edge(i,-1),c=edge(i-1,1),d=edge(i,1);
+    quad(5,a,b,d,c);
+    walks.push([a,b,c,d]);
+  }
+  const l=layout.entrance.max,r=exit.min;
+  for(const [a,b] of [[0,1.2],[1.2,18],[18,30.385]]){
+    quad(5,lip(l,a,-.055),lip(r,a,-.055),lip(r,b,-.055),lip(l,b,-.055));
+  }
+  // The right-hand exit movement follows a rounded corner. End the
+  // sidewalk at the crossing rather than extending it down the ramp.
+  const radius=7725-exit.max;
+  const arc=(t:number,w:number,h:number)=>lip(7725-(radius-w)*Math.sin(t),radius-(radius-w)*Math.cos(t),h);
+  for(let i=0;i<10;i++){
+    const a=i*Math.PI/20,b=(i+1)*Math.PI/20;
+    for(const k of [2,5]){
+      const h=k===2?0:-.42,root=lip(exit.max,0,h);
+      quad(k,root,arc(a,0,h),arc(b,0,h),root);
+    }
+    const u=arc(a,0,.13),v=arc(b,0,.13),m=arc(a,2.1,.13),n=arc(b,2.1,.13);
+    walks.push([u,v,m,n]);
+    quad(5,u,v,n,m);
+  }
+  quad(5,lip(exit.max,radius,-.06),lip(exit.max,11,-.06),lip(7727,11,-.46),lip(7727,radius,-.06));
+  quad(5,lip(7725,0,-.06),lip(7725,radius,-.06),lip(7727,radius,-.06),lip(7727,0,-.06));
 
   // Cut the sampled ground between the depressed carriageways as well.
   for(let z=15285;z<15635;z+=14){
@@ -164,22 +196,27 @@ export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approa
     coronadoLoopSouth.push(at(x,-(inside+1.5*w+(12.28-inside-1.5*w)*ease(7460,7420,x))));
   }
   coronadoLoopSouth.push(...buildSouthLoop(quad,motor,grade));
-  return {walls,walks,routes:{coronadoOverWest,coronadoOverEast,coronadoUnderSouth,coronadoLoopSouth}};
+  return {walls,walks,outerLamps,routes:{outerRoadNorth,coronadoOverWest,coronadoOverEast,coronadoUnderSouth,coronadoLoopSouth}};
 }
 
 type Row=(offset:number,h?:number)=>P;
 // The small turn off the avenue and the larger return are tangent. Clip
 // every edge at the lip, then transition to the freeway's Z stations.
-function buildSouthLoop(quad:Quad,motor:Cross[],grade:number) {
-  const route:P[]=[],rows:Row[]=[];
-  const join=motor.find(r=>r.z>=15428)!;
-  const r=32.5,x=7431.05,z=15450;
-  route.push(p(7412,grade,z+13.45));
+export function southLoopThroat(grade:number) {
+  const rows:Row[]=[],z=15450;
   for(let k=0;k<=9;k++)rows.push((u,h=0)=>{
     const radius=13.45-(u>0?1.835+.965*k/9:2.8)*u;
     const t=Math.asin(Math.min(1,11.615/radius))*(1-k/9);
     return p(7412-radius*Math.cos(t),grade+h,z+radius*Math.sin(t));
   });
+  // Both curb cuts and the gap in the edge lines use these pavement joints.
+  return {rows,z,near:5,far:7};
+}
+function buildSouthLoop(quad:Quad,motor:Cross[],grade:number) {
+  const {rows,z,near,far}=southLoopThroat(grade);
+  const join=motor.find(r=>r.z>=15428)!;
+  const r=32.5,x=7431.05;
+  const route:P[]=[p(7412,grade,z+13.45)];
   for(let k=1;k<=23;k++)rows.push((u,h=0)=>{
     const radius=r-2.8*u;
     const t=(Math.PI-Math.asin((z-join.z)/radius))*k/23;
@@ -215,7 +252,7 @@ function buildSouthLoop(quad:Quad,motor:Cross[],grade:number) {
       const h=layer===2?0:-.42;
       quad(layer,a(-1,h),b(-1,h),b(1,h),a(1,h));
     }
-    if(v[2]<15468.3) {
+    if(v[2]<15468.3 && (i<=near || i>far)) {
       for(const u of [-.67,.67])
         quad(u<0?4:3,a(u-.025,.032),b(u-.025,.032),b(u+.025,.032),a(u+.025,.032));
     }

@@ -21,6 +21,7 @@ const palmSurfaces = new Set([
 const reliefSurveys = new Set([
   "../src/worldBuilder/generation/miniSanDiegoSurvey.json",
   "../src/worldBuilder/generation/binationalSurvey.json",
+  "../src/worldBuilder/roads/southBayRoadSections.json",
 ].map(path => fileURLToPath(new URL(path, import.meta.url)).replaceAll("\\", "/")));
 
 /** Native JSON transforms can round decimal collider measurements before

@@ -138,6 +138,9 @@ mod tests {
         CoronadoBridge,
         CoronadoLoop,
         CoronadoFreeway,
+        CoronadoExit,
+        OuterRoad,
+        OuterHill,
         Flyover { left: bool },
         SouthRamp,
         Exit4,
@@ -145,13 +148,20 @@ mod tests {
         Fork,
     }
 
-    const CROSSING_DRIVES: [(&str, Grid); 6] = [
+    const CROSSING_DRIVES: [(&str, Grid); 7] = [
         ("coronadoOverWest", Grid::CoronadoBridge),
         ("coronadoOverEast", Grid::CoronadoBridge),
         ("coronadoLoopSouth", Grid::CoronadoLoop),
         ("coronadoLoopNorth", Grid::CoronadoLoop),
+        ("outerToNorth", Grid::CoronadoLoop),
         ("coronadoUnderNorth", Grid::CoronadoFreeway),
         ("coronadoUnderSouth", Grid::CoronadoFreeway),
+    ];
+
+    const OUTER_DRIVES: [(&str, Grid); 3] = [
+        ("coronadoExitNorthWest", Grid::CoronadoExit),
+        ("coronadoExitNorthEast", Grid::CoronadoExit),
+        ("outerRoadNorth", Grid::OuterRoad),
     ];
 
     // Use the live guides. No transforms after spawn and no tire, engine,
@@ -164,8 +174,10 @@ mod tests {
         let h = match grid {
             Grid::Saturn | Grid::Boulevard | Grid::CoronadoTurn | Grid::SouthRamp | Grid::Station |
             Grid::PalmTurn | Grid::Parking | Grid::Corridor | Grid::Fork | Grid::Exit4 |
-            Grid::CoronadoBridge | Grid::CoronadoLoop | Grid::CoronadoFreeway => {
-                if matches!(grid, Grid::Exit4 | Grid::CoronadoBridge | Grid::CoronadoLoop | Grid::CoronadoFreeway) {
+            Grid::CoronadoBridge | Grid::CoronadoLoop | Grid::CoronadoFreeway |
+            Grid::CoronadoExit | Grid::OuterRoad | Grid::OuterHill => {
+                if matches!(grid, Grid::Exit4 | Grid::CoronadoBridge | Grid::CoronadoLoop |
+                    Grid::CoronadoFreeway | Grid::CoronadoExit | Grid::OuterRoad | Grid::OuterHill) {
                     assert_eq!(room.installation()["palm_exit4"], 1);
                 }
                 if matches!(grid, Grid::Fork) {
@@ -208,13 +220,16 @@ mod tests {
         let turn = matches!(grid, Grid::CoronadoTurn);
         let bridge = matches!(grid, Grid::CoronadoBridge);
         let return_loop = matches!(grid, Grid::CoronadoLoop);
+        let north_exit = matches!(grid, Grid::CoronadoExit);
+        let outer = matches!(grid, Grid::OuterRoad);
+        let hill = matches!(grid, Grid::OuterHill);
         let crossing = bridge || return_loop || matches!(grid, Grid::CoronadoFreeway);
         let exit4 = matches!(grid, Grid::Exit4);
         let ramp = matches!(grid, Grid::Flyover { .. } | Grid::SouthRamp);
         let local = matches!(grid, Grid::PalmTurn);
         let n = path.len();
-        assert!(n > if local { 50 } else if north || saturn || station || parking || turn { 120 }
-            else if crossing { 700 } else { 1000 });
+        assert!(n > if local { 50 } else if hill { 110 } else if north || saturn || station || parking || turn { 120 }
+            else if crossing || north_exit { 700 } else { 1000 });
         let direction = (path[n-1][0] - path[0][0]).signum();
         let mut stations = vec![0_f32];
         for pair in path.windows(2) {
@@ -236,7 +251,7 @@ mod tests {
         let mut previous = *w.bodies[h].translation();
         let corridor = matches!(grid, Grid::Corridor);
         let fork = matches!(grid, Grid::Fork);
-        let timeout = if corridor || fork { 60. + stations[n-1] / 4. }
+        let timeout = if corridor || fork || outer { 60. + stations[n-1] / 4. }
             else if avenue || boulevard || ramp || station || exit4 { 540. } else { 180. };
         for tick in 1..=(timeout / SIMULATION_DT) as usize {
             ticks = tick;
@@ -257,9 +272,11 @@ mod tests {
             let remaining = stations[n-1] - stations[index];
             let ending = remaining < 4.;
             let settle = tick < (2./SIMULATION_DT) as usize;
-            let cruise = if local { 3.8 } else if corridor || fork || return_loop { 5.5 } else if parking || turn { 4.5 }
+            // Cross the loose crest at a controlled crawl (about 8 mph).
+            let cruise = if local { 3.8 } else if hill { 3.5 } else if corridor || fork || return_loop || outer { 5.5 } else if parking || turn { 4.5 }
                 else if avenue || boulevard || ramp || station || crossing { 9. } else {
                 let bend = if exit4 { (p.x - 7379.97).hypot(p.z - 15475.71) }
+                    else if north_exit { (p.x - 7715.8).hypot(p.z - 15475.615) }
                     else if saturn { (p.x - 6506.).hypot(p.z - 14664.75) }
                     else if north { (p.x - 7160.).hypot(p.z - 14659.5) }
                     else { (p.x - 6919.3).hypot(p.z - 14646.5) };
@@ -277,6 +294,12 @@ mod tests {
             car.throttle = if settle || ending { 0. } else { (0.45*(goal-speed)).clamp(0., 1.) };
             car.brake = if settle || ending { 1. } else { (0.30*(speed-goal)).clamp(0., 1.) };
             car.handbrake = if ending && speed < 0.5 { 1. } else { 0. };
+            // Park on the loose slope once the service brake has slowed the car.
+            // The normal tire anchors must hold it without any body correction.
+            if hill && ending && speed < 0.25 {
+                car.cockpit.enabled = true;
+                car.cockpit.gear = 8;
+            }
             // Finish a short turn with the usual automatic Park request
             // after braking. Drive can creep on the graded approaches.
             if local && ending && speed < 0.15 && parked_at.is_none() {
@@ -310,7 +333,8 @@ mod tests {
                     }
                     airborne += 1;
                 }
-                if paved_wheels(&w, w.vehicles["pilot"].config, *w.bodies[h].position()) != 4 {
+                let paved = paved_wheels(&w, w.vehicles["pilot"].config, *w.bodies[h].position());
+                if paved != (if hill { 0 } else { 4 }) {
                     offroad += 1;
                 }
             }
@@ -340,8 +364,8 @@ mod tests {
         println!("\n{label} lane={lane} ticks={ticks} distance={distance:.2} progress={progress:.2} error={error:.2} airborne={airborne} offroad={offroad} speed={speed:.2} stopped={stopped}");
         stopped && !room.halted && airborne == 0 && offroad == 0 && distance >= progress - 5.
             && progress >= stations[n-1] - 4.5
-            && progress > if local { 20. } else if exit4 { 3000. } else if avenue { 2700. } else if boulevard { 1900. } else if north { 100. }
-                else if crossing { 350. }
+            && progress > if local { 20. } else if hill { 53. } else if exit4 { 3000. } else if avenue { 2700. } else if boulevard { 1900. } else if north { 100. }
+                else if crossing || north_exit { 350. }
                 else if station { 350. } else if parking { 105. } else if turn { 50. } else if saturn { 500. } else { 700. }
     }
 
@@ -408,7 +432,9 @@ mod tests {
         let (mut w, mut room) = palm_fixture();
         assert!(room.installation().get("palm_station").is_none());
         w.set_combat_allowed(false);
-        let grid = super::guide_grid(path);
+        let mut grid = super::guide_grid(path);
+        // Spawn level above the uphill bumper, then settle under gravity.
+        if matches!(kind, Grid::OuterHill) { grid[1] += 0.19; }
         let mut keys = room.pins.clone();
         keys.extend(race_pages(grid[0], grid[2], 0., 0.).unwrap());
         room.swap(&mut w, &keys).unwrap();
@@ -507,6 +533,42 @@ mod tests {
         }
     }
 
+    #[test]
+    fn regional_palm_exit4_outer_hill_both_directions() {
+        // Independent target heights across the soil crest. The car must
+        // stay on all four wheels without touching any pavement.
+        let mut line = [[7659.,10.74,15494.],[7659.,11.35,15504.],[7659.,11.99,15514.],
+            [7659.,12.15,15520.],[7659.,11.32,15530.],[7659.,9.63,15540.],[7659.,8.17,15552.]];
+        drive_fixture(&resample(&line), Grid::OuterHill, "outerHillSouth");
+        line.reverse();
+        drive_fixture(&resample(&line), Grid::OuterHill, "outerHillNorth");
+    }
+
+    #[test]
+    fn regional_palm_exit4_northbound_turns_and_outer_road() {
+        for (name, grid) in OUTER_DRIVES {
+            let guide = resample(&super::super::crossing::connector_guide(name));
+            let (start, end) = (guide[0], *guide.last().unwrap());
+            if matches!(grid, Grid::OuterRoad) {
+                assert!(start[2] > 15420. && start[2] < 15476. && end[2] < 14700.);
+                assert!((end[0] - 7384.).abs() < 5.);
+            } else {
+                // Follow the ramp from the lower freeway, across the stop
+                // line and into the correct side of the upper avenue.
+                assert!(start[2] > 15800. && end[1] - start[1] > 5.);
+                let west = name == "coronadoExitNorthWest";
+                assert!(guide.iter().any(|&[x, y, z]| {
+                    (15494.0..15504.).contains(&z) && y > 10.
+                        && (x - 7715.8).abs() < 4. && (x < 7715.8) == west
+                }));
+                let lateral = (end[2] - 15475.615) * if west { -1. } else { 1. };
+                assert!((1.7..8.4).contains(&lateral));
+                assert!(if west { end[0] < 7450. } else { end[0] > 7760. });
+            }
+            drive_fixture(&guide, grid, name);
+        }
+    }
+
     fn connector(name: &str, grid: Grid) {
         let dir = std::env::var("AVENLAB_PALM_TEST_DIR").unwrap();
         let path = resample(&super::super::crossing::connector_guide(name));
@@ -542,9 +604,9 @@ mod tests {
         // Each center-pocket departure gets its own stock BRZ start.
         connector("greenBayLeft", Grid::CoronadoTurn);
         connector("nestorLeft", Grid::CoronadoTurn);
-        // Exercise the installed road on both levels. Drive each loop
-        // continuously from the approach through its lower connection.
-        for (name, grid) in CROSSING_DRIVES {
+        // Exercise both decks, all four ramp movements and the frontage
+        // road. Each guide runs continuously from a single stock BRZ spawn.
+        for (name, grid) in CROSSING_DRIVES.into_iter().chain(OUTER_DRIVES) {
             connector(name, grid);
         }
     }

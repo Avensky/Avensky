@@ -1,5 +1,6 @@
+import {outerJunction} from "./splitRampIntersection.ts";
 import { coronadoCenter, coronadoLanes } from "./centerTurnLane.ts";
-import { coronadoExit } from "./exitApproach.ts";
+import { coronadoExit, coronadoNorthExit } from "./exitApproach.ts";
 import trace from "./palmGridTrace.json" with {type:"json"};
 import { gridCrossings, southAxis } from "./palmGridLinks.ts";
 import { streetFlow, streetSection, type DirectedLanes } from "./streetSection.ts";
@@ -11,6 +12,7 @@ type Segment={
   id:string; street:string; from:string; to:string; points:number[][];
   kind:Kind; installed:boolean; group:string; lanes:Counts|null;
   approach?:typeof coronadoExit;
+  splitRamp?:typeof outerJunction;
   stopLines?:Record<"westbound"|"eastbound"|"northbound"|"southbound",number>;
   bikes?:boolean;
   palmAccess?:"right-in-out";
@@ -116,17 +118,21 @@ function survey() {
       shared?"coronado-access":i===1?"interchange":isIB?"ib-west":"coronado",shared||i===1?"photo":"estimate");
     if(shared||i===1)list.at(-1)!.bikes=true;
   }
-  add("outer","Hollister / Outer Rd","Palm","Coronado",trace.hollisterOuter,"connector",false,pair(1),"outer","estimate");
+  add("outer","Hollister / Outer Rd","Palm","Coronado",trace.hollisterOuter,"connector",true,pair(1),"outer","estimate");
+  list.at(-1)!.splitRamp=outerJunction;
   for(const [r,street] of [["Palm","Palm"],["Coronado","Coronado"]] as const) {
     for(const dir of ["NB","SB"] as const) {
       const id=`exit${r}${dir}` as const;
-      if(id==="exitCoronadoSB") {
-        add(id,"I-5 exits","I-5 SB",street,trace[id],"ramp",true,
-          {forward:coronadoExit.entryLanes,backward:0,center:false},id,"photo");
-        list.at(-1)!.approach=coronadoExit;
-      } else add(id,"I-5 exits","I-5 "+dir,street,trace[id],"ramp",r==="Palm",null,id,"estimate");
+      if(r==="Coronado") {
+        const south=dir==="SB", approach=south?coronadoExit:coronadoNorthExit;
+        add(id,"I-5 exits","I-5 "+dir,street,trace[id],"ramp",true,
+          {forward:approach.entryLanes,backward:0,center:false},id,south?"photo":"estimate");
+        list.at(-1)!.approach=approach;
+      } else add(id,"I-5 exits","I-5 "+dir,street,trace[id],"ramp",true,null,id,"estimate");
     }
   }
+  add("i5CoronadoApproachNB","Interstate 5","South of Exit 4","Coronado",trace.i5CoronadoApproachNB,
+    "freeway",true,{forward:4,backward:0,center:false},"i5CoronadoApproachNB","estimate");
   for(const dir of ["SB","NB"] as const) {
     const sb=dir==="SB";
     add("i5"+dir,"Interstate 5",sb?"Palm":"Coronado",sb?"Coronado":"Palm",sb?trace.i5SB:trace.i5NB,"freeway",sb,

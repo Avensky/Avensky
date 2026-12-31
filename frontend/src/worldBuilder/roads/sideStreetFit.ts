@@ -1,11 +1,11 @@
 import plan from "../../../../avenlab-server/src/world/palmStreets.json" with { type:"json" };
 import trailPlan from "../../../../avenlab-server/src/world/bajaTrail.json" with { type:"json" };
 import { curbReturn } from "./curbReturn.ts";
-import { centerFactor, type CenterLane } from "./centerTurnLane.ts";
+import { centerFactor, terminalCrossing, type CenterLane } from "./centerTurnLane.ts";
 import { streetStandards } from "./streetSection.ts";
 
 type Row = number[];
-type Street = { rows: Row[]; openings: Row[] };
+type Street = { rows: Row[]; openings: Row[]; centerLane?:CenterLane };
 const {walk, rise, radius, bike, buffer} = streetStandards;
 
 // A side is one half of a crowned street. On a four-lane street the
@@ -28,7 +28,7 @@ export function fitStreetSide(half:number, lanes:number, opening:number, east:bo
 // The two Saturn tapers follow different turn pockets. Only start a
 // dedicated lane when there is a continuous run, not one wide sample
 // on the approach to a pinch point or a short seam on 9th Street.
-export function streetEdgeProfile(street:Street & {lanes:number;centerLane?:CenterLane}, east:boolean, side:number) {
+export function streetEdgeProfile(street:Street & {lanes:number}, east:boolean, side:number) {
   const start=east?5335:side<0?14352:14393;
   const section=([s,,,w]:Row)=>{
     const fit=fitStreetSide(w,street.lanes,(s-start)/(east?260:49),east);
@@ -70,6 +70,7 @@ export function streetOpening(street:Street, station:number, side:number) {
 // A driveway or a broken/grade-separated street gets a flush end instead.
 export function fitStreetWalks(roads:Street[], links:Street[], landings:{lip:Row; landing:Row}[]) {
   const runs:Row[][]=[], corners:ReturnType<typeof curbReturn>[]=[];
+  const aprons=new Map<Row[],Row[]>();
   const joins=new Map<string,{end:Row; next:Row}>();
   for(const group of [roads,links]) for(const street of group) for(const side of [-1,1]) {
     const east=group===links, rows=street.rows;
@@ -104,6 +105,18 @@ export function fitStreetWalks(roads:Street[], links:Street[], landings:{lip:Row
         if(landing) {
           if(first) run.unshift([...landing]);
           else run.push([...landing]);
+        }
+      }
+      // At the terminal zebra, finish the descent at its first edge.
+      // Preserve the remaining sampled curb at road height on both sides.
+      const lane=street.centerLane;
+      if(east && lane && run.at(-1)![0]===lane.end) {
+        const {from}=terminalCrossing(lane);
+        const i=run.findIndex(p=>p[0]>=from);
+        if(i>0) {
+          const a=run[i-1],b=run[i];
+          if(b[0]>from)run.splice(i,0,a.map((v,j)=>v+(b[j]-v)*(from-a[0])/(b[0]-a[0])));
+          aprons.set(run,run.splice(i+1));
         }
       }
       runs.push(run);
@@ -149,6 +162,8 @@ export function fitStreetWalks(roads:Street[], links:Street[], landings:{lip:Row
       p[1]+=Math.max(0,lift);
       p[4]+=Math.max(0,lift);
     }
+    const apron=aprons.get(run);
+    if(apron)run.push(...apron);
   }
   return {runs,corners};
 }
