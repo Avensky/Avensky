@@ -317,7 +317,7 @@ mod tests {
         println!("\n{label} lane={lane} ticks={ticks} distance={distance:.2} progress={progress:.2} error={error:.2} airborne={airborne} offroad={offroad} speed={speed:.2} stopped={stopped}");
         stopped && !room.halted && airborne == 0 && offroad == 0 && distance >= progress - 5.
             && progress >= stations[n-1] - 4.5
-            && progress > if hill { 59. } else if exit4 { 3000. } else if avenue { 2700. } else if boulevard { 1900. } else if north { 100. }
+            && progress > if hill { 53. } else if exit4 { 3000. } else if avenue { 2700. } else if boulevard { 1900. } else if north { 100. }
                 else if crossing || north_exit { 350. }
                 else if station { 350. } else if parking { 105. } else if turn { 50. } else if saturn { 500. } else { 700. }
     }
@@ -381,7 +381,9 @@ mod tests {
         let (mut w, mut room) = palm_fixture();
         assert!(room.installation().get("palm_station").is_none());
         w.set_combat_allowed(false);
-        let grid = super::guide_grid(path);
+        let mut grid = super::guide_grid(path);
+        // Spawn level above the uphill bumper, then settle under gravity.
+        if matches!(kind, Grid::OuterHill) { grid[1] += 0.19; }
         let mut keys = room.pins.clone();
         keys.extend(race_pages(grid[0], grid[2], 0., 0.).unwrap());
         room.swap(&mut w, &keys).unwrap();
@@ -483,11 +485,11 @@ mod tests {
     fn regional_palm_exit4_outer_hill_both_directions() {
         // Independent target heights across the soil crest. The car must
         // stay on all four wheels without touching any pavement.
-        let mut line = [[7627.,6.52,15520.],[7643.,10.03,15520.],[7651.,11.49,15520.],
-            [7659.,12.15,15520.],[7675.,11.64,15520.],[7691.,10.84,15520.]];
-        drive_fixture(&resample(&line), Grid::OuterHill, "outerHillEast");
+        let mut line = [[7659.,10.74,15494.],[7659.,11.35,15504.],[7659.,11.99,15514.],
+            [7659.,12.15,15520.],[7659.,11.32,15530.],[7659.,9.63,15540.],[7659.,8.17,15552.]];
+        drive_fixture(&resample(&line), Grid::OuterHill, "outerHillSouth");
         line.reverse();
-        drive_fixture(&resample(&line), Grid::OuterHill, "outerHillWest");
+        drive_fixture(&resample(&line), Grid::OuterHill, "outerHillNorth");
     }
 
     #[test]

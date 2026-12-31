@@ -87,3 +87,36 @@ test("Palm horizon surveys keep every elevation and save over 350 kB on staging"
 test("South Bay road sections retain every coordinate in the staging bundle",async t=>{
   await verifySurfaces(t,["southBayRoadSections"],80000,"../src/worldBuilder/roads");
 });
+
+test("The staging pavement worker keeps the same Exit 4 terrain and contact heights",async t=>{
+  const input="virtual:worker-test";
+  async function worker(pack){
+    const result=await build({mode:"staging",configFile:false,logLevel:"error",
+      plugins:[{name:"worker-entry",resolveId:id=>id===input?"\0"+input:undefined,
+        load:id=>id==="\0"+input?'import W from "/src/world/regionalPavement.worker.ts?worker"; globalThis.worker=W;':undefined}],
+      worker:{plugins:()=>pack?[exactRegionalCatalogs()]:[]},
+      build:{write:false,minify:true,rollupOptions:{input}}});
+    const asset=[result].flat().flatMap(r=>r.output).find(chunk=>chunk.fileName.includes("regionalPavement.worker"));
+    assert.ok(asset);
+    return Buffer.from(asset.source).toString("utf8");
+  }
+  function run(source){
+    let handler,reply;
+    const self={addEventListener:(name,callback)=>{if(name==="message")handler=callback;},
+      postMessage:message=>{reply=message;}};
+    runInNewContext(source,{self,TextDecoder,TextEncoder,atob});
+    const surface=new ArrayBuffer(72);
+    new Uint8Array(surface,0,8).set(new TextEncoder().encode("AVSURF01"));
+    new Uint32Array(surface,8,2).set([3,1]);
+    new Float32Array(surface,16,9).set([7705,22,15506,7705,22,15508,7716,22,15506]);
+    new Uint32Array(surface,52,3).set([0,1,2]);
+    handler({data:{id:1,surface,coastal:true,exit5a:true,crossing:true,west:true,station:true,exit4:true}});
+    assert.ok(reply.parts?.[0].positions[1]<11);
+    return JSON.stringify(reply.parts);
+  }
+  const original=await worker(false),packed=await worker(true);
+  assert.equal(run(packed),run(original));
+  const saved=Buffer.byteLength(original)-Buffer.byteLength(packed);
+  t.diagnostic("Pavement worker savings in bytes "+saved);
+  assert.ok(saved>500000);
+});
