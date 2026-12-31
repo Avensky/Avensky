@@ -17,7 +17,7 @@ flowchart TD
   Preview -->|A · Customize| Studio["Available parts and builds"]
   Studio -->|Body kits| Collection["My cars · select or buy a copy, spend Veyrite"]
   Studio -->|Body kits| Learned["Learn a build · preview parts or the set · apply"]
-  Studio -->|Single cab| Street["Mexican GTR · preview kit or individual parts"]
+  Studio -->|Single cab| Street["Mexican GTR or Border Patrol · preview kit or individual parts"]
   Street -->|Apply or discard| Studio
   Studio -->|Back| Cards
   Preview -->|View or eye| Hidden["Preview without interface"]
@@ -95,6 +95,8 @@ In **Road → Pickups**, the Tacoma starts with the Single Cab. TRD Pro, Baja Sp
 
 Search for **Mexican GTR** or open **Road → Pickups**. Each single cab includes its matching parts in **Customize → Mexican GTR**. The Tacoma gets **Black Cherry** and the F-150 gets **Canyon Copper**. Neither kit needs a separate purchase. Use **Full kit** as a starting point or choose individual parts. **Factory truck** previews a reset. Apply to keep your choices or discard to restore the last saved truck.
 
+Find the same single cabs in **Law → Patrol** or search for **Border Patrol**. Open **Customize → Border Patrol** for the Tacoma’s **Pacific 14** in gloss white and teal or the F-150’s **Dune 26** in satin sand and green. **Patrol kit** adds the paint and equipment to your current setup. You can also choose the paint, side graphics, roof lightbar and brush guard independently. **Remove gear** keeps the paint. For the original finish, use **Body paint → Restore factory**. Choose **Apply** to save or **Discard** to go back. The lightbar follows the headlights when driving and stays steady with reduced motion enabled. These fictional kits grant no police abilities.
+
 Paint, tint, rim finish and parts stay on this device for the selected character and numbered truck. The same copy keeps its paint and tint in Baja Sprint and No. 27. Switch back to the road truck to restore its street parts. Full-garage review fits last for the session. The twin turbos change the local engine sound. These visual and audio changes leave handling and power unchanged and do not replicate to other players.
 
 Open **Customize → Body kits** to switch between complete builds or use the existing bolt-on options. **Add to garage** is an explicit, free claim for the active character on private staging. Display only installed builds listed in `garage-builds.json` for a base the character already owns. Wait for the server to confirm the inventory change. Keep the current preview and main vehicle unchanged. Full-garage reviewers can compare builds without making claims. Each build retains its own driving eligibility.
@@ -111,15 +113,13 @@ Use **Save preset** to learn a setup on this device for this character and chass
 
 ## Open world
 
-Use the server garage list for players and preserve authorized full-garage access. Check the exact model, character, connection and destination again after saves flush. Place in bay is a display action. Only Drive Out requests entry from this panel. A regional assignment prevents falling back to a separate marina. Leave unsupported vehicles in preview. The stock road pilot list admits both the clean stock-style Base and the original Modified Miata to the normal regional home departure, with separate saved IDs. Base requires both released model pins. The Civic Marisma R also admits only its released garage source and reviewed selective driving derivative to the normal regional home departure. The clean WRX STI admits only the released garage source and its exact lossless driving transfer, with original-byte fallback on browsers without decompression support. The retired dirt donor does not enter the normal regional road pilot list. These stock road pilots do not grant work jobs, walking, vehicle transport, or custom tuning. Reuse the normal garage departure and fleet admission handlers. Keep direction, camera, tab and Back input inside the active menu.
+Use the server garage list for players and preserve authorized full-garage access. Check the exact model, character, connection and destination again after saves flush. Place in bay is a display action. Only Drive Out requests entry from this panel. A regional assignment prevents falling back to a separate marina. Leave unsupported vehicles in preview. The stock road pilot list admits both the clean stock-style Base and the original Modified Miata to the normal regional home departure, with separate saved IDs. Base requires both released model pins. The Civic Marisma R also admits only its released garage source and reviewed selective driving derivative to the normal regional home departure. The clean WRX STI admits only the released garage source and its exact lossless driving transfer, with original-byte fallback on browsers without decompression support. The retired dirt donor does not enter the normal regional road pilot list. These stock road pilots do not grant work jobs, walking, vehicle transport, or custom tuning. Private staging also offers the installed EMS Ambulance as a temporary Utility fleet trial when the server advertises the current regional capability for the registered active character. Drive Out reuses the existing home-departure admission; it never creates ownership, a job, or another world. Reuse the normal garage departure and fleet admission handlers. Keep direction, camera, tab and Back input inside the active menu.
 
 ## Changing this flow
 
 1. Identify the parent, Back destination, input mapping, access rule and side effects. Reuse an existing route for an equivalent option. Review new routes against [Menu design](MENU_DESIGN.md).
 2. Update [the menu registry](../frontend/src/game/heroes/vehicleMenuFlow.ts), the single owning component and its behavioral test together. From frontend run **node scripts/vehicle-menu-flow.mjs --write**. Review the chart and tables with the change.
 3. Run **node scripts/vehicle-menu-flow.mjs** and the vehicle navigation tests. The garage checks reject duplicate route labels, missing action outcomes and a stale generated section. Review portrait, landscape, controller and desktop captures before merging. Verify the station round trip and the return from an unsupported departure.
-
-
 ### 1998 Supra source registration (scale candidate)
 
 The existing `stage-supra-1998` donor measured 1.57801 × 1.01408 × 3.62148 m;
@@ -136,3 +136,13 @@ ratio. Stock vehicle ID, source asset, part saves, mass and speed are unchanged.
 This correction does not admit the 1998 Supra to the normal regional Road lane.
 Verify signed-in gauge readability, fitted material appearance, collision and
 stock/suspension/nitrous drive and return before adding normal-road admission.
+
+The measured fixed undertray has 165 samples spanning 186–264 mm above
+the fitted tire plane. The continuous collision floor is 195 mm; the
+39-section audit keeps the original error budgets (13 mm hull mean error,
+9 mm maximum floor gap, 69 mm maximum floor overlap). Actual source-local
+mirror and breakaway zones are scaled with the same ratio. The archive
+cockpit uses two original surface-projected analog mph/rpm faces, local
+live telemetry only; unknown or stale values display a dash. The parked
+garage face makes no claim of live telemetry. Versus, Bomex and Varis
+remain separate donor builds pending measured reversible-part fitting.

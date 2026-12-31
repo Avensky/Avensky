@@ -115,8 +115,8 @@ and [Outer Road](https://staging.avensky.com/?ib-loop-check#palm-outerroad).
 On the west approach to Hollister, look for one left, two through and one
 right into the I-5 South return. The right splits off before the other three
 reach the light. The reverse approach adds turn storage toward Outer Road.
-The crest carries two motor lanes each way. Two bicycle channels per side
-cross the turning paths in green. Entry radii, widths, tapers and elevations
+The crest carries two motor lanes and one bike lane each way. Each bike
+lane crosses the turning path in green. Entry radii, widths, tapers and elevations
 are fitted estimates. Check the six overpass and freeway guides with
 `regional_palm_exit4_bridge_loop_and_both_mainlines`.
 

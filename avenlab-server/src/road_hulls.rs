@@ -472,7 +472,7 @@ mod tests {
             ("gt86", 0.885, 0.0, 0.130),
             ("camaro", 0.905, 0.0, 0.200),
             ("supra", 0.920, -0.080, 0.115),
-            ("stage-supra-1998", 0.510 * supra_1998_model_scale(), 0.050 * supra_1998_model_scale(), 0.11296 * supra_1998_model_scale()),
+            ("stage-supra-1998", 0.510 * supra_1998_model_scale(), 0.050 * supra_1998_model_scale(), 0.195),
         ] {
             let c = pilot(id);
             assert!((c.nominal_chassis_y(0.) - ride).abs() < 1e-5);
@@ -587,14 +587,14 @@ mod tests {
                 let (z, expected) = (z * scale, expected * scale);
                 let ray = Ray::new(point![0., 2. - origin, z], -Vector::y());
                 let top = 2. - s.cast_local_ray(&ray, 2., true).unwrap();
-                assert!((top - expected).abs() < 0.04, "{id} top at z={z} was {top}");
+                assert!((top - expected).abs() < 0.04 * scale, "{id} top at z={z} was {top}");
             }
             let side = |sign: Real| {
                 let ray = Ray::new(point![sign * 2., 0.62 * scale - origin, rear_z * scale], -sign * Vector::x());
                 2. - s.cast_local_ray(&ray, 2., true).unwrap()
             };
             let width = (side(-1.) + side(1.)) * 0.5;
-            assert!((width - rear_width * scale).abs() < 0.04, "{id} rear half width was {width}");
+            assert!((width - rear_width * scale).abs() < 0.04 * scale, "{id} rear half width was {width}");
         }
     }
 }

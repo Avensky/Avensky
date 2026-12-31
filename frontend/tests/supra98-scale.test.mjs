@@ -21,7 +21,7 @@ test("A80 physical registration is isolated, preserves authored wheel centers, a
   assert.deepEqual(car.dimensions,[1.9725125,1.2676,4.52685]);
   near(car.frontAxle-car.rearAxle,2.56192625);
   near(car.wheelRadius,.25153*scale);
-  near(car.clearance,.12*scale);
+  near(car.clearance,.195);
   for (const w of car.wheels) {
     const center = new Vector3().fromArray(w.center);
     near(center.z*scale,w.steers?car.frontAxle:car.rearAxle);

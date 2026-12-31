@@ -393,6 +393,10 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
         // Match the source-local 50 mm body lift in factoryWheelFit.ts.
         // The imported shell and wheel plane scale together.
         config.chassis_com_offset[1] = 0.050 * supra_1998_model_scale();
+        // The registered undertray's 165 sampled heights span 186–264 mm.
+        // Keep the continuous collision floor at 195 mm (at most 9 mm
+        // overlap above the lowest undertray detail), not the old box floor.
+        config.chassis_half_extents[1] = entry.origin_y + config.chassis_com_offset[1] - entry.clearance;
         config.suspension_fit = Some(crate::vehicle_tuning::SuspensionFit {
             air_out_mm: 20, hydraulics: Some(crate::hydraulics::Travel::Compact),
         });

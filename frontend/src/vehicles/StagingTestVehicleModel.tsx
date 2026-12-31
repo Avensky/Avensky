@@ -1,3 +1,5 @@
+import { mountSupra98Instruments } from "./cockpit/supra98Instruments";
+import { startVehicleTelemetry, useVehicleTelemetryStore } from "../store/telemetry/vehicleTelemetryStore";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { ElectraGlidePresentation } from "./ElectraGlidePresentation";
 import { mountAmbulanceWheel, ambulanceTravelHeight } from "./emergency/ambulanceWheelRig";
@@ -209,6 +211,19 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     return ()=>{lenses?.dispose();emergency.current=undefined;};
   },[root,vehicle.id]);
   const local = useConnectionView(s=>!!s.playerId && s.playerId===entityId);
+  const instruments=useRef<ReturnType<typeof mountSupra98Instruments>>(undefined);
+  useLayoutEffect(()=>{
+    if (!archiveSupra || !local) return;
+    const mounted=mountSupra98Instruments(root);
+    if (!mounted) return;
+    instruments.current=mounted;
+    const stop=startVehicleTelemetry();
+    return ()=>{stop();mounted.dispose();instruments.current=undefined;};
+  },[archiveSupra,local,root]);
+  useFrame(({clock})=>{
+    const data=useVehicleTelemetryStore.getState().data;
+    instruments.current?.update(local && body.current?.visible ? data : undefined,clock.elapsedTime);
+  });
   const kitLights = useRef(false);
   const paintKey = useTrialPaint(root,local ? vehicle.id : "",kitLights,local ? undefined : {model:vehicle.id,entityId});
   const streetRide = useStreetPickup(root, local ? vehicle.id : "", paintKey, steering);

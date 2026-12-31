@@ -149,6 +149,17 @@ impl Server {
             let world = data.worlds.get(&world_id).ok_or("Fleet world closed.")?;
             let work = world.mode.is_none() && world.map == "binational_practice"
                 && data.authored.main_world == Some(world_id) && data.regional_entry() == Some(world_id);
+            // The EMS fleet trial is temporary access, not a
+            // title, reward, or client-selected role. Never route this trial
+            // through a fallback world or an unsigned/characterless session.
+            if requested == crate::emergency_vehicle::AMBULANCE_ID && work {
+                let profile = data.profile(&actor)?;
+                if !self.player_accounts_enabled() || profile.account.is_none()
+                    || profile.active_character.as_ref().is_none_or(|id| !profile.characters.contains_key(id))
+                {
+                    return Err("Choose a signed-in character for the ambulance trial.".into());
+                }
+            }
             if work && (connection.staging_session.as_deref().is_none_or(str::is_empty)
                 || request.get("garage_departure").is_some_and(|v| v.as_str().is_none_or(str::is_empty))
                 || connection.garage_departure.as_deref() != request["garage_departure"].as_str()
