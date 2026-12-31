@@ -13,13 +13,13 @@ render captures. Keep the last verified private candidate for rollback.
 Before enabling the actual vehicle in the normal staging world:
 
 - Verify the model license allows client delivery in the chosen game format.
-- Convert the model's imported root to the bottom-centered, +Z-forward
-  staging rig convention, without changing repaired wheel or door fits.
-  Derive named wheel centers and facing from the exact release candidate;
-  compare with A09's tested wheelbase, track and tire diameter.
-- Move the exact A09 test configuration into the admitted vehicle factory
-  rather than accepting default generic truck physics. Re-run its native
-  suspension, loaded/wet braking and one-side bump tests using the admitted ID.
+- A14 prepares the bottom-centered, +Z-forward rig by wrapping the original
+  hierarchy only. Private profile generation measures four named hubs, checks
+  tire floor, axle and track against A09, and outputs a held profile.
+- A14 connects the exact A09 tune to the staging vehicle factory behind the
+  Utility profile gate. Native factory tests exercise loaded/wet braking,
+  suspension and one-side bumps using the intended ID without adding the
+  profile to the active catalog. Hosted checks must pass before admission.
 - Add the admitted profile and licensed client asset manifest together;
   the existing garage admission gate must remain closed when either is absent.
 - Exercise select, inspect, plate personalization, spawn, brake, left/right

@@ -1,0 +1,58 @@
+name: EMS ambulance driving factory
+on:
+  pull_request:
+    paths:
+      - avenlab-server/src/ambulance_factory_test.rs
+      - avenlab-server/src/vehicle_setup.rs
+      - frontend/src/vehicles/emergency/ambulanceWheelRig.ts
+      - frontend/src/vehicles/StagingTestVehicleModel.tsx
+      - frontend/tests/ambulance-driving-rig.test.mjs
+      - frontend/scripts/measure-ambulance-driving-rig.mjs
+      - scripts/assets/*ambulance-driving-rig.py
+      - .github/workflows/ambulance-driving-factory.yml
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Identify Rust compiler
+        id: rust
+        run: echo "id=$(rustc -vV | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            avenlab-server/target/debug/deps
+            avenlab-server/target/debug/build
+            avenlab-server/target/debug/.fingerprint
+            !avenlab-server/target/debug/build/avenlab-server*
+            !avenlab-server/target/debug/deps/*avenlab*
+            !avenlab-server/target/debug/.fingerprint/avenlab-*
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-dev-opt2-checked-${{ steps.rust.outputs.id }}-${{ hashFiles('avenlab-server/Cargo.lock', 'avenlab-server/Cargo.toml') }}
+      - name: Run native factory regression tests
+        run: |
+          set -o pipefail
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ambulance_factory_test -- --nocapture | tee /tmp/a09-results.txt
+          grep -F '5 passed; 0 failed' /tmp/a09-results.txt
+  visual-rig:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --prefix frontend --no-audit --no-fund
+      - run: python3 scripts/assets/test-prepare-ambulance-driving-rig.py
+      - run: node --test frontend/tests/ambulance-driving-rig.test.mjs

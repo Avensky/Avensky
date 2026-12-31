@@ -1,3 +1,4 @@
+import { mountAmbulanceWheel, ambulanceTravelHeight } from "./emergency/ambulanceWheelRig";
 import { mountAmbulanceRoadLamps } from "./emergency/ambulanceRoadLamps";
 import { cargoView } from "../world/longbedCargo";
 import { bindLampFit } from "./tools/completeRoadLamps";
@@ -117,6 +118,10 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     if (mainRotor) rotors.push({ pivot: mainRotor, direction: 1 });
     const steering = new Group();
     const rolling = vehicle.wheels.flatMap(definition => {
+      if (vehicle.id === "stage-silverado-ambulance") {
+        const fitted=mountAmbulanceWheel(root,steering,definition);
+        return fitted?[fitted]:[];
+      }
       // GLTFLoader strips reserved characters from nodes such as wheel.001.
       const mesh = root.getObjectByName(definition.name) ?? root.getObjectByName(PropertyBinding.sanitizeNodeName(definition.name));
       if (!mesh) return [];
@@ -268,6 +273,10 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       if (archiveSupra) pivot.position.y = samples[best].y + bodyOrigin;
       else if (workHubs) {
         pivot.position.y = workHubHeight(definition.center[1], samples[best].y, bodyOrigin, vehicle.wheelRadius, vehicle.id);
+      } else if (vehicle.id === "stage-silverado-ambulance" && vehicle.motion === "ground") {
+        // Preserve the fitted hub centers, following only actual native travel.
+        const nominal = pose.collider?.nominal_wheel_center_y ?? vehicle.wheelRadius - bodyOrigin;
+        pivot.position.y=ambulanceTravelHeight(definition.center[1],samples[best].y,nominal);
       } else if (vehicle.id === "review-sierra-2500-hd-double-cab" && vehicle.motion === "ground") {
         // Apply only the change from the parked hub height.
         // Keep the slight offset of each authored tire relative to its axle.
