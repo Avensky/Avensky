@@ -1,4 +1,4 @@
-import { batchMetrics, expectsEngine } from "./garage-audit-metrics.mjs";
+import { batchMetrics, expectsEngine, pageFault } from "./garage-audit-metrics.mjs";
 import { textureReport } from "./fleet-textures.mjs";
 import { chromium } from 'playwright-core';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, symlinkSync, rmSync } from 'node:fs';
@@ -15,6 +15,20 @@ const atlas=release.assets[atlasPath];
 const sheet=readFileSync(join(process.env.RUNNER_TEMP,"fleet",atlas.sha256));
 if(sheet.length!==atlas.size || createHash("sha256").update(sheet).digest("hex")!==atlas.sha256)
   throw Error("Portrait sheet release mismatch");
+// Serve the default room through the same local staging gateway as the vehicle.
+// Never stub, bypass, or suppress failed model loads.
+if (hosted || existsSync("room.json")) {
+  for (const {url, size, sha256} of JSON.parse(readFileSync("room.json"))) {
+    const source=join(process.env.RUNNER_TEMP,"fleet",sha256);
+    const bytes=readFileSync(source);
+    if(bytes.length!==size || createHash("sha256").update(bytes).digest("hex")!==sha256 ||
+       release.assets[url]?.sha256!==sha256 || release.assets[url].size!==size)
+      throw Error("Garage fixture release mismatch");
+    const path=join("web","__staging-assets",release.id,url);
+    mkdirSync(dirname(path),{recursive:true});
+    symlinkSync(source,path);
+  }
+}
 const results=[];
 for(const row of rows){
   const result={id:row.id,release:release.id,shots:[],errors:[]};
@@ -50,7 +64,10 @@ for(const row of rows){
       return existsSync(path)?route.fulfill({path}):route.continue();
     });
     await page.route('**/__alpha/entry/logo.svg',route=>route.fulfill({path:'frontend/public/images/logo.svg'}));
-    page.on('pageerror',e=>result.errors.push(e.name));
+    page.on('pageerror',e=>{
+      result.errors.push(e.name);
+      (result.faults ??= []).push({type:pageFault(e),integration:phase==="fleet-integration"});
+    });
     page.on('console',m=>{if(/shader error|VALIDATE_STATUS|shader is not compiled|context lost/i.test(m.text()))result.errors.push("WebGL error");});
     page.on("console",m=>{
       if(/GLTFLoader.*couldn.t load texture|GLTFLoader.*could not load texture|texture.*failed to decode/i.test(m.text()))
