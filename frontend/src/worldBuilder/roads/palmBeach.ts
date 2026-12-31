@@ -8,8 +8,8 @@ const seventh = 4177.635, farLip = seventh + 12;
 
 // Old Palm, from Seacoast back to the one-way mouth of the beach turn.
 // X, estimated road grade, centre Z, pavement width in world metres.
-// Fit the regional coast relief between the IB stop pairs. Only 7th has
-// an installed side street here. Leave the other blocks uncut.
+// Fit the regional coast relief between the IB stop pairs. Rainbow joins
+// from the north. Only 7th continues through the southern walk here.
 const profile = [
   [2925,2,14649,11.1], [3025,3.08,14647,11.1], [3125,4.23,14645,11.1],
   [3200,5.08,14644,11.1], [3338,5.5,14642,11.1], [3450,5.78,14643,17.9],
@@ -40,14 +40,19 @@ export function buildPalmBeach() {
     }
   }
 
+  for(const x of [3929.15,3939.45,seventh-2.15,farLip+2.15]) {
+    const i=beach.findIndex(r=>r[0]>=x);
+    if(beach[i][0]!==x) beach.splice(i,0,samplePalm(beach,x).map(round));
+  }
   // Always sweep west to east, with each section ordered north to south.
   function strip(mesh:Mesh, a:Point, b:Point, c:Point, d:Point) {
     mesh.push([a,b,d], [a,d,c]);
   }
   function section([x,y,n,s,w]:Point) {
+    const rise=x>=seventh && x<=farLip?0:.13;
     return {
       north:[x,y,n], south:[x,y,s],
-      curb:[x,round(y+.13),s], walk:[x,round(y+.13),w],
+      curb:[x,round(y+rise),s], walk:[x,round(y+rise),w],
       bedN:[x,round(y-.62),n], bedS:[x,round(y-.62),w],
       bankN:[x,round(y-.4),round(n-8)], bankS:[x,round(y-.4),round(w+8)],
     };
@@ -57,7 +62,8 @@ export function buildPalmBeach() {
   for (let i=1; i<rows.length; i++) {
     const a = rows[i-1], b = rows[i];
     strip(street,a.north,a.south,b.north,b.south);
-    strip(deck,a.curb,a.walk,b.curb,b.walk);
+    if(a.curb[0]<seventh || b.curb[0]>farLip)
+      strip(deck,a.curb,a.walk,b.curb,b.walk);
     strip(soil,a.bedN,a.bedS,b.bedN,b.bedS);
     strip(soil,lower(a.walk,.24),a.bankS,lower(b.walk,.24),b.bankS);
     if (a.north[0]>=seventh && b.north[0]<=farLip) {

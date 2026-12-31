@@ -118,7 +118,7 @@ test("Palm uses a bare Saturn-width return, full turn lane and direction-specifi
   for(const j of west.junctions)for(const d of [-1,1]) {
     if(j.name==="Saturn" && d<0)continue; // Separate I-5 double left.
     const earlyWest=d===-1 && ["10th","12th"].includes(j.name);
-    const enabled=earlyWest || (j.name!=="Thermal" && j.half>=7 && (d<0?j.south:j.north)>0);
+    const enabled=earlyWest || (!j.rightOnly && j.name!=="Thermal" && j.half>=7 && (d<0?j.south:j.north)>0);
     const x=j.x-d*24, [,,c]=westSection(x);
     assert.equal(palmPocket(x,d),Number(enabled),j.name+" "+d);
     if(!enabled)continue;

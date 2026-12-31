@@ -3,9 +3,9 @@
 export const headings={east:[1,0],west:[-1,0],north:[0,-1],south:[0,1]} as const;
 type Site=[number,number,number];
 export type Face="left"|"through"|"right";
-type Socket={heading:keyof typeof headings; street:string; curb:Site};
+type Socket={heading:keyof typeof headings; street:string; curb:Site; axis?:number[]};
 type Lane={center:number;face:Face};
-export type CaliforniaApproach=Socket & ({lanes:Lane[]} | {
+export type CaliforniaApproach=Socket & ({lanes:(Lane|{center:Site;face:Face})[]} | {
   median?:Site; repeater?:Site;
   left:number[]; through:number[]; right:boolean;
 });
@@ -29,14 +29,19 @@ function checkOrder(centers:number[]) {
 
 export function californiaApproach(input:CaliforniaApproach) {
   const {heading,street,curb}=input;
-  const [fx,fz]=headings[heading];
+  // The signal phase is independent of the surveyed stop-line tangent.
+  const [dx,dz]=input.axis??headings[heading];
+  const length=Math.hypot(dx,dz);
+  if(!(length>0 && Number.isFinite(length)))throw Error("Missing approach bearing");
+  const fx=dx/length,fz=dz/length;
+  const bearing=input.axis?{axis:[fx,fz]}:{};
   const offset=([x,,z]:Site)=>-fz*(x-curb[0])+fx*(z-curb[2]);
   const pole=(site:Site,span=0,lamp=false):Mast=>({site,span,lamp,heads:[],plates:[]});
   if("lanes" in input) {
     // Project the inbound stop line onto the far arm. Offset entrances
     // and turn-only legs need not match the receiving lane count.
     const heads=input.lanes.map(({center,face})=>({
-      r:fx ? fx*(center-curb[2]) : -fz*(center-curb[0]),face,
+      r:Array.isArray(center)?offset(center):fx ? fx*(center-curb[2]) : -fz*(center-curb[0]),face,
     }));
     checkOrder(heads.map(h=>h.r));
     const mast=pole(curb,heads[0].r,true);
@@ -44,7 +49,7 @@ export function californiaApproach(input:CaliforniaApproach) {
     // remains its own continuous concrete surface when fixtures unload.
     mast.steelBase=true;
     mast.heads=heads;
-    return {heading,street,masts:[mast]};
+    return {heading,street,...bearing,masts:[mast]};
   }
   const {median,repeater,left,through,right}=input;
   const inner=through[0],outer=through.at(-1)!;
@@ -75,6 +80,6 @@ export function californiaApproach(input:CaliforniaApproach) {
       masts.push(opposite);
     }
   }
-  return {heading,street,masts};
+  return {heading,street,...bearing,masts};
 }
 export type CaliforniaPlan=ReturnType<typeof californiaApproach>;

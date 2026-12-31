@@ -1,3 +1,6 @@
+import { strandStops } from "./strandJunctions.ts";
+import { palmNinth } from "./streetSection.ts";
+import { palmFork } from "./palmFork.ts";
 import {saturnQueue,saturnSouth} from "./saturnApproach.ts";
 import {outerJunction} from "./splitRampIntersection.ts";
 import { coronadoCenter, coronadoLanes } from "./centerTurnLane.ts";
@@ -148,7 +151,8 @@ function survey() {
   }
   // The county Old Palm trace follows the opposite carriageway east of Delaware.
   const fork=trace.strandCurve.findIndex(p=>p[0]<4317), node=trace.strandCurve[fork];
-  add("palm-ninth","Palm Ave","9th","Delaware",trace.strandCurve.slice(0,fork+1),"arterial",true,pair(3),"palm-west");
+  add("palm-ninth","Palm Ave","9th","Delaware",trace.strandCurve.slice(0,fork+1),"arterial",true,
+    {forward:2,backward:3,center:false},"ninth-merge","photo");
   const movement={forward:2,backward:0,center:false};
   add("strand","Palm fork","Delaware","Silver Strand",trace.strandCurve.slice(fork),"fork",true,movement);
   add("beach","Palm fork","Delaware","Old Palm",[node,...trace.palmBeach.filter(p=>p[0]<node[0])],"fork",true,movement);
@@ -196,5 +200,8 @@ export function buildPalmGrid(edits:Record<string,GridEdit>={}) {
     }
     return {...s,lengthM,suggestedFrom,section:s.lanes?layout(s.lanes):null};
   });
-  return {segments};
+  // Keep turn storage and the bus berth out of the through count. Carry
+  // approach-specific observations separately from propagating road edits.
+  const stops=strandStops.map(({markings,...stop})=>({...stop,bounds:markings.cuts}));
+  return {segments,approaches:structuredClone({ninth:palmNinth,fork:palmFork,stops})};
 }
