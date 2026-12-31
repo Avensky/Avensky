@@ -84,6 +84,19 @@ test("hero rigs sit, reverse, stand and release all joints on each type of bench
       }
       assert.ok(at("pelvis").distanceTo(new Vector3(0,height+.10,-setback-.015))<1e-5);
       assert.equal(advance(true,1/60),0);
+      for (const side of ["l","r"]) {
+        const wrist=at("hand_"+side), knuckle=at("middle_01_"+side);
+        const forward=knuckle.clone().sub(wrist).normalize();
+        const across=at("index_01_"+side).sub(at("pinky_01_"+side));
+        const palm=forward.clone().cross(across).normalize().multiplyScalar(side==="l"?1:-1);
+        assert.ok(palm.y<-.94, "the resting palm faces the lap");
+        const curl=forward.angleTo(at("middle_03_"+side).sub(at("middle_02_"+side)));
+        assert.ok(curl>.1 && curl<.55, "fingers rest in a gentle curve");
+        const hip=at("thigh_"+side), knee=at("calf_"+side);
+        const thigh=hip.clone().lerp(knee,(knuckle.z-hip.z)/(knee.z-hip.z));
+        assert.ok(Math.abs(knuckle.x-thigh.x)<.035 && knuckle.y-thigh.y>.075 &&
+          knuckle.y-thigh.y<.125, "each hand stays just above its own thigh");
+      }
       for(let i=0;i<75;i++) advance(false,1/60);
       assert.equal(advance(false,0),1);
       assert.equal(actor.update(true,0,true),0);
