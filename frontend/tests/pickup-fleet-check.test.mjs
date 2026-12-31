@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
+import { checkRoadModel, reserveFleetPortrait } from "../src/game/preview/fleetCheck.ts";
+import { singleCabFordId, stagingTestVehicle, workshopMetadata, workshopTrucks } from "../src/vehicles/stagingTestVehicles.ts";
+import centers from "../src/game/preview/roadCenters.json" with {type:"json"};
+
+const tacoma = "review-tacoma-single-cab";
+test("the F-150 has its own measured fit and never borrows a Tacoma portrait", () => {
+  const slots = new Set();
+  const ford = reserveFleetPortrait(singleCabFordId, slots);
+  assert.equal(ford.id, "review-cars3-ford-f-150-raptor");
+  assert.equal(ford.index, -1);
+  assert.equal(slots.size, 0);
+  assert.deepEqual(centers[ford.sha256], [-.004252, .96841, -.001578]);
+  for (const {id} of workshopTrucks) reserveFleetPortrait(id, slots);
+  assert.equal(slots.size, workshopTrucks.length - 1);
+  assert.throws(() => reserveFleetPortrait(tacoma, slots), /Duplicate portrait/);
+  assert.throws(() => reserveFleetPortrait("unknown", slots), /Missing model metadata/);
+});
+
+test("the neutral Ford profile cannot excuse a broken sheet index on another truck", () => {
+  const truck = workshopMetadata.get(tacoma);
+  const saved = truck.index;
+  try {
+    for (const index of [-1, 5, NaN]) {
+      truck.index = index;
+      assert.throws(() => reserveFleetPortrait(tacoma, new Set()), /Missing portrait slot/);
+    }
+  } finally { truck.index = saved; }
+});
+
+for (const [id, file, windows, paintedParts, headlights, brakes] of [
+  [singleCabFordId, process.env.AVENSKY_STREET_F150_GLB, 1, 1, 222, 140],
+  [tacoma, process.env.AVENSKY_STREET_TACOMA_GLB, 5, 15, 2488, 1608],
+]) {
+  if (!file) continue;
+  test(id + " released model passes its own rig, finishes, headlight and brake checks", async () => {
+    const row = reserveFleetPortrait(id, new Set());
+    const bytes = await readFile(file);
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), row.sha256);
+    const {scene} = await loadVehicleGeometry(bytes);
+    const vehicle = stagingTestVehicle(id);
+    scene.position.x = .02;
+    assert.throws(() => checkRoadModel(scene, vehicle), /dimensions differ/);
+    scene.position.x = 0;
+    assert.deepEqual(checkRoadModel(scene, vehicle), {
+      wheels:4, windows, paintedParts, finishes:4, trophy:false, optics:{ok:true, headlights, brakes},
+    });
+  });
+}

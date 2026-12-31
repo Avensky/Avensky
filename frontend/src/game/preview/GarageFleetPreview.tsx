@@ -1,4 +1,3 @@
-import { mountSupra98Instruments } from "../../vehicles/cockpit/supra98Instruments";
 import { isElectraGlide } from "../../vehicles/electraFleet";
 import { bindKickstand } from "../../vehicles/tools/electraKickstand";
 import { mountAmbulanceRoadLamps } from "../../vehicles/emergency/ambulanceRoadLamps";
@@ -140,12 +139,6 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     offset.y = -bounds.min.y * scale;
     return { model, scale, framingScale, modelScale, offset, bounds, showroomBounds, archiveSupra, trophy };
   }, [scene, vehicle.id, illustrated]);
-  useLayoutEffect(()=>{
-    if (!illustrated && display.archiveSupra) {
-      const instruments=mountSupra98Instruments(display.model);
-      return ()=>instruments?.dispose();
-    }
-  },[display.model,display.archiveSupra,illustrated]);
   useLayoutEffect(() => {
     if (!painted) return;
     // A failed No. 27 download can still display the older donor. Keep its

@@ -54,6 +54,16 @@ Draw one continuous top edge across the joined right tabs and a single diagonal 
 
 Display character names with an initial capital for each part, as in **Vesper Vega** or **O’Neil**. Preserve intentionally mixed spelling such as **McKay**. Use the shared formatter when rendering a character name. Keep the original text for editing, saving and the exact-name deletion prompt. Profile’s **Display name** is the account name and keeps its owner’s spelling. [Character name formatter](../frontend/src/game/characters/characterName.ts)
 
+## Mobile-first picture cards
+
+**Show, don’t tell.** This is a required pattern for layered menus at every screen size. A phone in portrait keeps the live subject above the choices. In landscape the subject stays on the left. The inspector scrolls independently. Desktop keeps the same layers.
+
+Every body kit, trim, vehicle variant and interchangeable part uses the roster’s profile-picture card. Start with a cached portrait. For individual parts, crop to the affected area or draw the actual difference on a consistent silhouette. For example, the Rally thumbnail shows four lamps and the Baja thumbnail shows the guard. One live model shows the result. Use a short caption, one useful badge if needed, an accessible name, a theme-colored selection and an installed check. All tap targets must measure at least 44 × 44 CSS pixels. Preserve readable labels at larger text sizes.
+
+A category opens a single grid and replaces the previous choices. Back, Escape and controller B restore the originating card and keep pending edits within Body kits. A tap previews compatible equipment. Apply and Discard finish the edit. Keep claims, paid purchases and Drive Out separate. Put errors and availability feedback where a player needs them. Keep dropdowns, text-only choices, instructions and settings forms out of the grid. Additional background or a second 3D model per tile makes the garage harder to see and costs memory.
+
+Use `KitGrid` and `KitCard` in the workshop. Native transaction buttons reuse `KitFace`. Update the shared navigation registry and exercise both phone orientations, controller focus and Back when adding a route.
+
 ## From character creation to garage customization
 
 The creator took the fitting room’s visual choices and gave each decision its own tab. Both starter bodies go from Gender → Looks → Skin tone → Hairstyle → Hair color → Eyebrow color → Eyes → Makeup → Voice → Personality. The last step includes the player’s name. Personality changes starter clothing and gestures while retaining earlier appearance choices. After creation, Character → Style describes the character’s saved gender, personality, starter style and associated gestures. Wardrobe opens on Apparel and keeps Body and Accessories beside it in the left header. Keep outfit try-on and equip operations tied to the active character’s identity. Describe additional career or mission bonuses here when the game actually grants them.

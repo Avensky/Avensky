@@ -4,6 +4,7 @@ import { Group, SpotLight, Vector3 } from 'three';
 import { useFleetPoseReader } from '../hooks/usePhysicsInterpolator';
 import { VehicleFlags } from '../store/input/protocol/inputMasks';
 import type { RosterEntity } from './rosterSelector';
+import { setSupra98BeamOrigin } from './tools/supra98Beam';
 import { applyHeadlightBeam } from './tools/headlightBeam';
 import { supra98Ground } from './tools/factoryWheelFit';
 import { stagingModelScale } from './stagingModelScale';
@@ -42,7 +43,7 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
     return {root, lights, offset:new Vector3(),
       setShadows(enabled: boolean) { for (const light of lights) light.castShadow = enabled; },
     };
-  },[mounts, modelScale]);
+  },[mounts,modelScale]);
   useLayoutEffect(() => { rig.setShadows(shadows); }, [rig, shadows]);
   useEffect(() => () => rig.lights.forEach(light=>light.dispose()),[rig]);
   useFrame((_,dt) => {
@@ -68,6 +69,8 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
         const dy=y-AE_HINGE[1], dz=z-AE_HINGE[2], a=lift.current;
         lamp.position.setY(AE_HINGE[1]+dy*Math.cos(a)-dz*Math.sin(a));
         lamp.position.setZ(AE_HINGE[2]+dy*Math.sin(a)+dz*Math.cos(a));
+      } else if (model === "stage-supra-1998") {
+        setSupra98BeamOrigin(lamp, mounts[i], high);
       }
       applyHeadlightBeam(lamp,on,high);
     }

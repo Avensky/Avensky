@@ -1,4 +1,8 @@
 import { VEHICLE_PAINT_PRESETS } from "../../game/heroes/vehiclePaintPresets";
+import { KitCard, KitGrid } from "../../game/heroes/KitCard";
+import { FleetPortrait } from "../../game/heroes/FleetProfile";
+import { stagingTestVehicle } from "../stagingTestVehicles";
+import { KitThumb, TrialPart, TrialProfile } from "./TrialKitArt";
 import { usePatrolChoice } from "./usePatrolChoice";
 import { FamilyPaintChoices, type PaintBuild } from "./FamilyPaintChoices";
 import { useState, type ReactNode } from "react";
@@ -17,25 +21,24 @@ const rallyLabels = {
   lamps: "Light pods", flaps: "Mud flaps", wheels: "Wheels", spoiler: "Spoiler", livery: "Avensky livery",
 };
 
-function RallyControls() {
+function RallyControls({color}:{color:string}) {
   const { choice, change, key } = useWrxRallyChoice(WRX_STI);
   const [open, setOpen] = useState(false);
   if (!key) return null;
   const fitted = rallyParts.filter(part => choice[part]).length;
+  const full=<TrialProfile body="sedan" fit="rally" color={color}/>;
   return <details className="work-print" name="trial-finish" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary data-layer-back={open || undefined} style={{ minHeight: 44 }}>Rally</summary>
-    <div role="group" aria-label="Avensky Rally" data-controller-row data-controller-columns="2"
-      style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))", fontSize: 12, touchAction: "pan-y" }}>
-      <small style={{ gridColumn: "1 / -1" }}>Avensky Rally · This device</small>
-      <GameButton variant="menu" style={{ minHeight: 44 }} aria-pressed={fitted === rallyParts.length}
-        onPress={() => change(fullRally)}>Full kit</GameButton>
-      <GameButton variant="menu" style={{ minHeight: 44 }} aria-pressed={fitted === 0}
-        onPress={() => change(factoryRally)}>Factory</GameButton>
-      {rallyParts.map(part => <GameButton key={part} variant="menu" aria-pressed={choice[part]} data-rally-part={part}
-        style={{ minHeight: 44, gridColumn: part === "livery" ? "1 / -1" : undefined }}
-        onPress={() => change({ ...choice, [part]: !choice[part] })}>
-        {rallyLabels[part]}{choice[part] && <span aria-hidden="true"> ✓</span>}
-      </GameButton>)}
+    <summary data-layer-back={open || undefined} style={{minHeight:44}}><KitThumb>{full}</KitThumb>Rally</summary>
+    <div>
+      <KitGrid label="Avensky Rally">
+        <KitCard label="Full kit" picture={full} aria-pressed={fitted===rallyParts.length}
+          fitted={fitted===rallyParts.length} onPress={()=>change(fullRally)}/>
+        <KitCard label="Factory" picture={<TrialProfile body="sedan" fit="factory" color={color}/>}
+          aria-pressed={fitted===0} fitted={fitted===0} onPress={()=>change(factoryRally)}/>
+        {rallyParts.map(part=><KitCard key={part} data-rally-part={part} label={rallyLabels[part]}
+          picture={<TrialPart part={part} color={color}/>} fitted={choice[part]} aria-pressed={choice[part]}
+          onPress={()=>change({...choice,[part]:!choice[part]})}/>)}
+      </KitGrid>
     </div>
   </details>;
 }
@@ -52,25 +55,26 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
   const look=street ?? {parts:factoryStreet.parts,paint:choice,tone};
   const change=(paint:TrialStyle)=>editor ? editor.preview({...look,paint}) : savePaint(paint);
   const save=(tone:WindowTone)=>editor ? editor.preview({...look,tone}) : saveTone(tone);
+  const craft=stagingTestVehicle(id);
+  const body=id==="review-fortuner-sigma4" ? "suv" : "sedan";
   const bodyKits = (familyBuilds || (patrol.kit && patrol.key)) ? <details key={patrol.key || id} className="work-print" name="trial-finish">
-    <summary style={{minHeight:44}}>Body kits</summary>
+    <summary style={{minHeight:44}}>{craft && <KitThumb><FleetPortrait craft={craft}/></KitThumb>}Body kits</summary>
     <div className="look-menu">
       {familyBuilds}
-      {patrol.kit && patrol.key && <div role="group" aria-label="Patrol equipment" data-controller-row data-controller-columns="2"
-        style={{display:"grid",gap:6,gridTemplateColumns:"repeat(2, minmax(0, 1fr))",touchAction:"pan-y"}}>
-        <small style={{gridColumn:"1 / -1"}}>Patrol equipment · Saved on this device</small>
-        <GameButton variant="menu" style={{minHeight:44}} aria-pressed={!patrol.fitted}
-          onPress={()=>patrol.change(false)}>{familyBuilds ? "Civilian" : "Factory"}</GameButton>
-        <GameButton variant="menu" style={{minHeight:44}} aria-pressed={patrol.fitted}
-          onPress={()=>patrol.change(true)}>{patrol.kit.label}</GameButton>
-      </div>}
+      {patrol.kit && patrol.key && <KitGrid label="Patrol equipment">
+        <KitCard label={familyBuilds ? "Civilian" : "Factory"}
+          picture={<TrialProfile body={body} fit="factory" color={choice.color || "#a2b3c1"}/>}
+          fitted={!patrol.fitted} aria-pressed={!patrol.fitted} onPress={()=>patrol.change(false)}/>
+        <KitCard label={patrol.kit.label} picture={<TrialProfile body={body} fit="patrol" color={choice.color || "#f3f6ee"}/>}
+          fitted={patrol.fitted} aria-pressed={patrol.fitted} onPress={()=>patrol.change(true)}/>
+      </KitGrid>}
     </div>
   </details> : null;
   if (!key || (streetPickup(id) && !editor)) return bodyKits;
   return <>
   {bodyKits}
   {editor && <StreetControls id={id} editor={editor} look={look}/>}
-  {id === WRX_STI && <RallyControls key={key}/>}
+  {id === WRX_STI && <RallyControls key={key} color={tint}/>}
   <details className="work-print" open={paintOpen} onToggle={e=>setPaintOpen(e.currentTarget.open)} name="trial-finish">
     <summary>Body paint</summary>
     <div data-controller-row>
