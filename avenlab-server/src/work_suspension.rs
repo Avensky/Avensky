@@ -83,7 +83,13 @@ impl VehicleConfig {
     /// static load split before the tire solver applies weight transfer.
     pub(crate) fn work_response(&self, mass: f32) -> ([f32; 2], f32) {
         let Some(p) = self.pickup.and_then(|axle| axle.work) else {
-            return ([1., 1.], 0.66);
+            // The packed semi has a permanent dry box and no cargo contract.
+            // Use the same steer-load allowance as the delivery rig.
+            let bias = match (self.kingpin(), self.pickup) {
+                (Some(_), Some(axle)) => (axle.empty_front + 0.10).clamp(0.42, 0.69),
+                _ => 0.66,
+            };
+            return ([1., 1.], bias);
         };
         let extra = (mass / self.mass - 1.).clamp(0., 1.);
         let steer_share = if self.kingpin().is_some() { 0. } else { p.load_front };

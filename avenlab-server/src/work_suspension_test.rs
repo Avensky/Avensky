@@ -180,6 +180,34 @@ fn regional_work_fleet_loaded_split_bump_recovery() {
 }
 
 #[test]
+fn regional_work_fleet_semi_drive_axle_stays_loaded_under_service_braking() {
+    for id in ["stage-heavy-truck-01", "stage-semi-truck-white-trailer"] {
+        let (mut w, h) = platform(id, false);
+        let deck = w.semis[&h];
+        for _ in 0..120 { w.step(SIMULATION_DT); }
+        w.vehicles.get_mut("driver").unwrap().brake = 0.6;
+        w.simulation_time_s = 12.;
+        for body in [h, deck] { w.bodies[body].set_linvel(Vector::z() * 14., true); }
+        let start = w.bodies[h].translation().z;
+        let mut min_load = f32::INFINITY;
+        for _ in 0..420 {
+            w.step(SIMULATION_DT);
+            let drive = &w.wheels[&h][2..4];
+            for wheel in drive {
+                min_load = min_load.min(wheel.normal_force);
+                assert!(wheel.grounded && wheel.normal_force > 100., "{id} drive load {min_load}");
+            }
+            if [h, deck].iter().all(|&b| w.bodies[b].linvel().norm() < 0.3) { break; }
+        }
+        let distance = w.bodies[h].translation().z - start;
+        println!("Semi stop {id} min_drive_n={min_load:.1} stop_m={distance:.2}");
+        assert!((5.0..45.0).contains(&distance), "{id} {distance}");
+        assert!([h, deck].iter().all(|&b| w.bodies[b].linvel().norm() < 0.3), "{id}");
+        assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded), "{id}");
+    }
+}
+
+#[test]
 fn regional_work_fleet_articulated_semi_corners_backs_and_recovers() {
     for id in ["stage-heavy-truck-01", "stage-semi-truck-white-trailer"] {
         for speed in [6., -4.] {

@@ -125,6 +125,13 @@ fn balance(entry: &StagingTestVehicle, axles: &mut [Axle]) {
 pub(super) fn fit(id: &str, config: &mut VehicleConfig) {
     if let Some(axles) = LAYOUTS.get(id) {
         if id == PACKED_SEMI {
+            // A pickup's 54% steer load and high box centroid can lift
+            // the drive axle under braking once the box can pitch separately.
+            // Use a curb target for the tractor and unladen van together.
+            if let Some(p) = &mut config.pickup {
+                p.empty_front = 0.32;
+            }
+            config.center_of_mass_height = 1.20;
             config.front_axle_z = axles[0].z;
             config.front_track_width = 2. * axles[0].half_track;
             config.rear_track_width = 2. * axles[1].half_track;
