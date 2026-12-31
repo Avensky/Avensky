@@ -13,6 +13,7 @@ import { MathUtils, PerspectiveCamera, Vector3 } from "three";
 import { applyBrzFocus, closeBrzFocus, useBrzFocus } from "../vehicles/cockpit/brzFocus";
 import { applyCameraFraming } from "./camera/cameraPlacement";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
+import { GarageChase } from "../utils/garageChase";
 import { VehicleCameraFollower } from "../utils/cameraFollow";
 import { brzDriverFrameX, starterDriverModel, translateSourceCamera, type CameraPoint } from "../utils/starterDriverCamera";
 import { modelOffset } from "../vehicles/tools/roadLamps";
@@ -61,7 +62,9 @@ export function PlayerCameraControls({
   const reducedMotion=usePreferencesStore(s=>s.reducedMotion);
   const recoil=useRef({shot:-1,kick:0});
   const sensitivity = usePreferencesStore((s) => s.cameraSensitivity);
-  const { camera, gl } = useThree();
+  const { camera, gl, scene } = useThree();
+  const chase = useRef<GarageChase | null>(null);
+  if (chase.current === null) chase.current = new GarageChase();
   const { getInterpolated } = useVehiclePhysicsInterpolator(playerId);
   const follower = useRef<VehicleCameraFollower | null>(null);
   const modelTranslation = useRef(new Vector3());
@@ -75,6 +78,7 @@ export function PlayerCameraControls({
 
   useEffect(() => {
     follower.current!.reset();
+    chase.current!.reset();
     lastUprightRotation.current = null;
   }, [playerId, enabled, camera]);
   useEffect(() => () => {
@@ -140,6 +144,7 @@ export function PlayerCameraControls({
     const pose = getInterpolated(playerId);
     if (!pose) {
       follower.current!.reset();
+      chase.current!.reset();
       lastUprightRotation.current = null;
       return;
     }
@@ -189,6 +194,9 @@ export function PlayerCameraControls({
       const ground=cameraGround(useWorldStore.getState().map,camera.position.x,camera.position.z,camera.position.y);
       camera.position.y=Math.max(camera.position.y,ground);
     }
+    if (!firstPerson && !worldAligned && !pose.health?.defeated && useUIStore.getState().overlay !== "vehicle_select")
+      chase.current!.constrain(scene, cameraPose.position, camera.position, target, delta);
+    else chase.current!.reset();
     camera.lookAt(target);
     if (firstPerson && Number.isFinite(roll)) camera.rotateZ(MathUtils.degToRad(roll));
     if (camera instanceof PerspectiveCamera) {

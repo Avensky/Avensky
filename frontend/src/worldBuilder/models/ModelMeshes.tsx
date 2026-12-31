@@ -39,6 +39,7 @@ import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import { useRenderSettingsStore } from "../../store/presentation/renderSettingsStore";
 import type { LayoutObject } from "../document/layoutDocument";
 import { useEditorPreferences } from "../state/editorPreferences";
+import { registerGarageShell } from "../../utils/garageChase";
 import { GarageGLTFLoader } from "./garageLoader";
 import { roomModelUrl } from "./roomModels";
 import { RegionalModelContext, useRegionalModel } from "../../world/regionalModelContext";
@@ -94,7 +95,7 @@ export function PreparedModelDraws({ draws, item, ghost = false }: {
   draws: readonly ModelDraw[]; item: LayoutObject; ghost?: boolean;
 }) {
   return (
-    <group dispose={null}>
+    <group dispose={null} ref={!ghost && item.model?.asset === "logan-home-05" ? registerGarageShell : undefined}>
       {draws
         .filter((d) => modelVisible(d.role, item.model!))
         .map((d, i) => (
@@ -139,7 +140,10 @@ function RoomModelVisual({ item, url }: { item: LayoutObject; url: string }) {
   }, [scene, visible]);
   // Undo the parent's unit-box scaling without changing the authored root.
   const [x, y, z] = item.size;
-  return <group scale={[1 / x, 1 / y, 1 / z]} dispose={null}><primitive object={instance}/></group>;
+  return <group scale={[1 / x, 1 / y, 1 / z]} dispose={null}
+    ref={item.model?.asset === "logan-home-05" ? registerGarageShell : undefined}>
+    <primitive object={instance}/>
+  </group>;
 }
 export function ModelCollision({
   item,
