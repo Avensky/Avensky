@@ -1,15 +1,52 @@
 import {
-  Box3, DirectionalLight, HemisphereLight, OrthographicCamera, Scene, SRGBColorSpace,
-  Vector3, WebGLRenderTarget, type Object3D, type WebGLRenderer,
+  Box3, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, OrthographicCamera, Scene, SRGBColorSpace,
+  Vector3, WebGLRenderTarget, type Material, type Object3D, type WebGLRenderer,
 } from 'three';
-import { patrolId, usePatrolPortrait } from './patrolPortraitStore';
+import { patrolId, usePatrolPortrait } from './patrolPortraitStore.ts';
+import { AMBULANCE_ID } from '../../vehicles/emergency/emergencyLenses.ts';
+
+export function fleetPortraitReady({id,inspecting,painted,illustrated,view,existing}:{
+  id:string; inspecting:boolean; painted:boolean; illustrated:boolean; view:string; existing:boolean;
+}) {
+  return painted && !illustrated && view==="Exterior" &&
+    (id===AMBULANCE_ID || (inspecting && existing));
+}
+
+// On the ambulance, snapshot the loaded factory PBR materials instead of the
+// showroom hologram shader. Keep static lenses unpowered, share geometry and
+// textures, and dispose only the temporary materials.
+export function portraitModel(model:Object3D,id:string) {
+  const clone=model.clone(true), owned=new Map<Material,Material>();
+  if(id===AMBULANCE_ID)clone.traverse(node=>{
+    if(!(node instanceof Mesh))return;
+    const copy=(source:Material)=>{
+      let material=owned.get(source);
+      if(!material){
+        material=source.clone();
+        if(material instanceof MeshStandardMaterial){
+          if(/^Avensky(?:RoadLamp|EmergencyLens):/.test(material.name))material.emissiveIntensity=0;
+          // A shared fleet thumbnail must not retain another player's registration.
+          if(source.userData.ambulanceRegistration || material.name.startsWith("AvenskyPlayerPlate:")){
+            material.map=null;material.emissiveMap=null;material.emissiveIntensity=0;
+            material.alphaTest=0;material.color.setHex(0xe5e5e5);
+          }
+        }
+        owned.set(source,material);
+      }
+      return material;
+    };
+    node.material=Array.isArray(node.material)?node.material.map(copy):copy(node.material);
+  });
+  return {clone,dispose:()=>owned.forEach(material=>material.dispose())};
+}
+
 
 // Reuse the loaded, repaired inspection model. A roster tile never requests
 // a second private car or creates another WebGL context.
 export async function capturePatrolPortrait(renderer:WebGLRenderer, model:Object3D, environment:Scene['environment'], id:string=patrolId, keyId="", signal?:AbortSignal) {
   const cached=usePatrolPortrait.getState();
   if (signal?.aborted || (cached.fleet[id] && cached.keys[id]===keyId) || renderer.xr.isPresenting || renderer.getRenderTarget()) return;
-  const scene=new Scene(), clone=model.clone(true);
+  const scene=new Scene(), {clone,dispose}=portraitModel(model,id);
   const light=new DirectionalLight(0xfff5eb,2.4);
   light.position.set(4,7,5);
   scene.environment=environment;
@@ -46,6 +83,7 @@ export async function capturePatrolPortrait(renderer:WebGLRenderer, model:Object
     await pending;
   } finally {
     target.dispose();
+    dispose();
   }
   if(signal?.aborted)return;
   const canvas=document.createElement('canvas');
