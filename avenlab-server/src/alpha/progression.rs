@@ -219,6 +219,14 @@ impl Progression {
         }
         vehicles
     }
+    // A fitted Tacoma conversion belongs to the selected base truck's copy.
+    pub(crate) fn running_gear_copy(&self, vehicle: &str) -> u32 {
+        let base = if tacoma_upgrade(vehicle) && self.fitted_builds().get(TACOMA).copied() == Some(vehicle) {
+            TACOMA
+        } else { vehicle };
+        self.collection.active(base)
+    }
+
     pub(super) fn fitted_builds(&self) -> BTreeMap<&str, &str> {
         let mut selected = BTreeMap::new();
         let copy = self.collection.active(TACOMA);

@@ -147,6 +147,8 @@ export function applyRoadSetup(vehicle: string, key: RoadSetup) {
   const { compound, setting } = roadSetups[key];
   // Notify once, with both settings installed, including session-only changes.
   const persisted = storeTires(vehicle, { compound, front: 0, rear: 0 });
+  // Dry Sport adjusts the free rate controls without claiming a spring kit.
+  if (key === "sport") return saveRide(vehicle, suspensionSettings[setting].ride) && persisted;
   return installSuspension(vehicle, setting) && persisted;
 }
 

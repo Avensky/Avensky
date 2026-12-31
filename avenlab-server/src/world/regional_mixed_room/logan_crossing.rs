@@ -12,6 +12,8 @@ fn regional_logan_garage_crossing() {
     let installed = || open(dir, POINT_LOMA_MANIFEST).unwrap();
     let outbound = drive(installed(), 1621., 1673., 0.);
     let inbound = drive(installed(), 1673., 1621., std::f32::consts::PI);
+    drive_donax(installed(), false);
+    drive_donax(installed(), true);
     println!("\nLogan passes=2 outbound_ticks={outbound} inbound_ticks={inbound}");
 }
 
@@ -111,4 +113,77 @@ fn drive((mut w, mut room): (PhysicsWorld, MixedRoom), start: f32, end: f32, yaw
         }
     }
     panic!("BRZ did not complete the Logan crossing");
+}
+
+#[test]
+fn regional_donax_baja_pickup_over_dirt_and_sand_crests() {
+    drive_donax(super::tests::palm_fixture(), false);
+    drive_donax(super::tests::palm_fixture(), true);
+}
+
+// Opposite legs of the approved Donax ribbon. Exercise the actual tagged
+// triangles, streaming, spring forces and recovery logic with ordinary inputs.
+fn drive_donax((mut w, mut room): (PhysicsWorld, MixedRoom), sand: bool) {
+    use crate::loose_surface::Surface;
+    let (x, start, finish, yaw, tag) = if sand {
+        (6059.158, 15012., 14968., std::f32::consts::PI, Surface::Sand)
+    } else {
+        (5932., 14950., 15018., 0., Surface::Dirt)
+    };
+    w.set_combat_allowed(false);
+    let mut keys = room.pins.clone();
+    keys.extend(race_pages(x, start, 0., 0.).unwrap());
+    room.swap(&mut w, &keys).unwrap();
+    let ray = Ray::new(point![x, 12., start], -Vector::y());
+    let (ground, distance) = w.query_pipeline.cast_ray(
+        &w.bodies, &w.colliders, &ray, 8., true, QueryFilter::only_fixed().exclude_sensors(),
+    ).expect("missing Donax start");
+    assert_eq!(w.colliders[ground].user_data, tag as u128);
+    let id = work_fleet::BAJA;
+    let base = palm_vehicle_config(id).unwrap();
+    let ride = serde_json::json!({
+        "height":2, "spring":0, "compression":1, "rebound":1, "front":-1, "rear":-1,
+        "tire_setup":{"compound":"all-terrain","pressure":-2}
+    });
+    let config = crate::vehicle_tuning::regional_ride(base, Some(&ride)).unwrap();
+    let site = [x, 12. - distance, start, yaw];
+    let h = w.spawn_vehicle_at_site("driver".into(), id, "red", config, None, Some(site)).unwrap();
+    w.vehicles.get_mut("driver").unwrap().tires.aired_down = sand;
+    let dir = (finish - start).signum();
+    let settle = (2. / SIMULATION_DT) as usize;
+    let mut high = site[1];
+    let mut supported = 0;
+    for tick in 0..(26. / SIMULATION_DT) as usize {
+        let body = &w.bodies[h];
+        let prev = *body.translation();
+        let forward = body.rotation() * Vector::z();
+        let lateral = (x - prev.x) * forward.z - 5. * dir * forward.x;
+        let speed = dir * body.linvel().z;
+        let car = w.vehicles.get_mut("driver").unwrap();
+        car.powertrain.engine_requested = true;
+        car.handbrake = 0.;
+        car.steer = (-(2. * config.wheelbase() * lateral).atan2(25. + lateral * lateral)
+            / config.max_steer_angle).clamp(-0.35, 0.35);
+        car.throttle = if tick < settle { 0. } else { (0.55 * (6. - speed)).clamp(0., 1.) };
+        car.brake = if tick < settle { 1. } else { (0.25 * (speed - 6.)).clamp(0., 1.) };
+        assert!(room.before_step(&mut w));
+        w.step(SIMULATION_DT);
+        let driven = *w.bodies[h].position();
+        room.after_step(&mut w);
+        assert!(!room.halted);
+        assert_eq!(*w.bodies[h].position(), driven, "unexpected Donax recovery");
+        let pos = driven.translation.vector;
+        assert!((pos.x - x).abs() < 2. && (pos.z - prev.z).abs() < 0.5);
+        assert!((driven.rotation * Vector::y()).y > 0.85);
+        if tick < settle { continue; }
+        high = high.max(pos.y - config.nominal_chassis_y(0.));
+        if w.wheels[&h].iter().all(|wheel| wheel.grounded) { supported += 1; }
+        if (pos.z - finish) * dir >= 0. {
+            assert!(high > site[1] + 1.5, "missed the crest");
+            assert!(supported * 2 > tick - settle, "lost wheel contact");
+            assert_eq!(w.vehicles["driver"].config.tire_setup.cold_pressure_percent(), 80);
+            return;
+        }
+    }
+    panic!("Baja pickup did not clear the Donax crest, sand={sand}");
 }

@@ -127,7 +127,7 @@ export function requestSocial(
 }
 bindGearTransport(requestSocial, () => useSocialStore.setState({
   message: "Running gear is on this device. Reconnect and save again to sync."
-}));
+}), error => error instanceof SocialCommandDenied);
 export class SocialCommandDenied extends Error {}
 export function receiveSocialResult(value: Response) {
   if (typeof value.request_id !== "string") return;

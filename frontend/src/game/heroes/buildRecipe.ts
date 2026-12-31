@@ -46,9 +46,16 @@ export function validGear(vehicle:string, gear:RunningGear) {
   return true;
 }
 
+// Older Dry Sport presets included the paid spring marker. Restore just the
+// validated conventional rates for drivers without that kit.
+function ownedSetting(gear: RunningGear, unlocked: readonly string[]) {
+  const id = gear.suspension?.setting;
+  return id === "sport" && !unlocked.includes("springs") ? null : id;
+}
+
 export function gearIssue(vehicle:string, gear:RunningGear, unlocked:readonly string[]) {
   if (!validGear(vehicle,gear)) return "Setup unavailable";
-  const id = gear.suspension?.setting;
+  const id = ownedSetting(gear,unlocked);
   const kit = id && kits.find(k=>k.id===suspensionSettings[id].kit);
   return kit && !unlocked.includes(kit.id) ? "Unlock "+kit.title.toLowerCase()+" first" : "";
 }
@@ -71,7 +78,8 @@ export function commitGear(vehicle:string, gear:RunningGear, unlocked:readonly s
     stages.tires = tires.stage;
   }
   if (suspension) {
-    if (suspension.setting) installSuspension(vehicle,suspension.setting);
+    const setting = ownedSetting(gear,unlocked);
+    if (setting) installSuspension(vehicle,setting);
     else saveRide(vehicle,suspension.ride);
     stages.suspension = suspension.stage;
   }

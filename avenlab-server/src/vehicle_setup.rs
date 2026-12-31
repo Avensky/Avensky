@@ -91,6 +91,9 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
         _ => None,
     }?;
     if c.tracked || c.motion != MotionClass::Ground { return Some(c); }
+    if id == "sierra" {
+        fit_trail_struts(&mut c, false);
+    }
     // Resolve only after selecting the actual car. Several vehicles share
     // base constants or have no special road hull, but have different wells.
     use crate::vehicle_tuning::SuspensionFit;
@@ -323,7 +326,7 @@ fn ambulance_road_config() -> VehicleConfig {
         front_wheel_drive: false,
         differential: Differential::LimitedSlip { preload_nm: 100., power_lock: 0.42 },
         pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.47, helper_rate: 0.75,
-            independent_rear: false, landing_damper: false }),
+            independent_rear: false, landing_damper: false, droop_limit: None, droop_offset: 0. }),
         all_terrain_tires: false,
         front_axle_z: 2.738,
         rear_axle_z: -1.693,
@@ -359,6 +362,14 @@ fn ambulance_road_config() -> VehicleConfig {
 #[cfg(test)]
 #[path = "ambulance_factory_test.rs"]
 mod ambulance_factory_test;
+
+// Keep long struts within the existing softest-spring, full-lift sweep.
+// The three short rigs need a strap at their measured factory droop.
+fn fit_trail_struts(c: &mut VehicleConfig, strapped: bool) {
+    if let Some(pickup) = &mut c.pickup {
+        pickup.droop_limit = Some(if strapped { c.suspension_sag } else { c.suspension_sag / 0.8 + 0.020 });
+    }
+}
 
 fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
     // Dormant until a licensed release adds the exact Utility profile.
@@ -441,9 +452,13 @@ fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
         config.suspension_damping_ratio = 0.90;
         // The two Chevrolet wheel sweeps cover ±125 mm. Both TRX meshes
         // clear 125 mm, but the distance tire clips the liner at 145 mm.
-        if matches!(id, RAM_TRX | COLORADO_Z71 | SILVERADO_CENTENNIAL) {
+        let strapped = matches!(id, RAM_TRX | COLORADO_Z71 | SILVERADO_CENTENNIAL);
+        if strapped {
             config.suspension_rest_length = 0.110;
             config.suspension_max_length = 0.250;
+        }
+        if id == "review-tacoma-baja" || WORKSHOP_TRUCKS.iter().any(|row| row.id == id) {
+            fit_trail_struts(&mut config, strapped);
         }
         // Keep the measured shell centers independent of the hub locations.
         // Engine forces and anti-roll rates are gameplay targets.
@@ -523,7 +538,7 @@ impl PhysicsWorld {
         let (stiffness, damping) = suspension_from_sag(
             config.mass,
             config.wheels,
-            config.suspension_sag,
+            config.spring_compression(config.suspension_sag),
             config.suspension_damping_ratio,
         );
 
@@ -760,7 +775,8 @@ pub const SIERRA: VehicleConfig = VehicleConfig {
     differential: Differential::AllWheel { preload_nm: 100., power_lock: 0.42, center_lock: 0.5 },
     // Gameplay targets for the empty bed. Preserve the nominal mount height
     // while giving the chassis another 40 mm of travel over sharp crests.
-    pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.54, helper_rate: 0.65, independent_rear: false, landing_damper: false }),
+    pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.54, helper_rate: 0.65,
+        independent_rear: false, landing_damper: false, droop_limit: None, droop_offset: 0. }),
     suspension_rest_length: 0.140, suspension_max_length: 0.205,
     suspension_sag: 0.110, suspension_damping_ratio: 0.90,
     max_steer_angle: 0.66, ackermann: 0.92,

@@ -14,8 +14,12 @@ pub struct Pickup {
     pub helper_rate: f32,
     /// Independent wishbones instead of the Sierra rear beam.
     pub independent_rear: bool,
-    /// Optional high-speed compression circuit. Never set by player tuning.
+    /// Optional high-speed compression circuit resolved from the factory fit.
     pub landing_damper: bool,
+    /// Furthest supported drop below the factory hub, in body space.
+    pub(crate) droop_limit: Option<f32>,
+    /// Extra reach from the tender spring (+) or a limiting strap (-).
+    pub(crate) droop_offset: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
@@ -211,6 +215,15 @@ pub struct PhysicsWheelSnapshot {
 }
 
 impl VehicleConfig {
+    /// Keep the main spring's rate and static load even if full extension
+    /// changes. Blend out the offset over the last half of droop so there
+    /// is no load step as the tire leaves the surface.
+    pub(crate) fn spring_compression(&self, compression: f32) -> f32 {
+        let offset = self.pickup.map_or(0., |p| p.droop_offset);
+        if offset == 0. { return compression; }
+        compression - offset * (2. * compression / self.suspension_sag).clamp(0., 1.)
+    }
+
     pub(crate) fn wheeled_ground(&self) -> bool {
         self.motion == MotionClass::Ground && !self.tracked && self.wheels > 0
     }

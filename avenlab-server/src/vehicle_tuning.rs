@@ -336,7 +336,7 @@ fn apply_ride(mut c: VehicleConfig, r: Ride) -> Result<VehicleConfig, String> {
     let scale = |step: i8| 1. + 0.1 * f32::from(step);
     let height = r.road_height(&c)?;
     let original_floor = c.chassis_floor_y();
-    let sag = c.suspension_sag / scale(r.spring);
+    let mut sag = c.suspension_sag / scale(r.spring);
     // k = static load / sag. Compensate the resulting ride-height change
     // so spring rate and perch height remain independently adjustable.
     // A conventional spring changes static sag. A damper or anti-roll
@@ -344,6 +344,17 @@ fn apply_ride(mut c: VehicleConfig, r: Ride) -> Result<VehicleConfig, String> {
     // body-space position fixed so usable bump travel changes by exactly
     // the ride-height adjustment, on either side of any named preset.
     let conventional = r.air_preset.is_none() && r.hydraulic_preset.is_none();
+    if let Some(pickup) = c.pickup.as_mut().filter(|_| conventional) {
+        if let Some(limit) = pickup.droop_limit {
+            // Each raised perch step adds 5 mm of unladen reach, until
+            // the strap runs out. A lifted body already uses part of the
+            // shell's droop allowance. Damping edits never move either stop.
+            let droop = (sag + height.max(0.) * 0.5).min(limit - height);
+            pickup.droop_offset = droop - sag;
+            pickup.landing_damper |= height > 0.;
+            sag = droop;
+        }
+    }
     let compact = r.hydraulic_preset.is_some()
         && c.suspension_fit.and_then(|fit| fit.hydraulics) == Some(crate::hydraulics::Travel::Compact);
     let extension = height + (sag - c.suspension_sag);
