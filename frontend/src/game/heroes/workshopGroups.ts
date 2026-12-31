@@ -137,10 +137,10 @@ function workshopTerms(item: VehicleEntry) {
 export function workshopResults(entries: VehicleEntry[], category: WorkshopCategory, position: CatalogPosition,
   activeId?: string | null, favorites: readonly string[] = []) {
   const { query, mode, group, access } = position;
-  // Filter the authorized directory, never manufacture rows from saved IDs.
-  // In Favorites each saved build gets its own card, including siblings.
+  // Filter exact saved builds before grouping. A favorite sibling can
+  // represent the card even when the factory vehicle isn't favorited.
   const saved = position.favoritesOnly ? new Set(favorites) : null;
-  const cards = (items: VehicleEntry[]) => saved ? items : groupFleet(items, activeId);
+  const cards = (items: VehicleEntry[]) => groupFleet(items, activeId);
   const classify = (item: VehicleEntry) => category === "law" ? lawClass(item)! : classNameFor(item);
   const section = entries.filter(item => (!saved || saved.has(favoriteVehicleId(item))) &&
     inSection(item, category) &&

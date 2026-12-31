@@ -6,7 +6,8 @@ import type { HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
 import {allowFleetFiles, fleetRevision, openFleetFiles, subscribeFleetFiles} from "./normalizedFleet";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ACCESS_LABELS, type VehicleEntry } from "../alpha/vehicleDirectory";
-import { buildLabel, fleetFamilyLabel } from "../../vehicles/fleetFamilies";
+import { buildLabel, fleetFamilyId, fleetFamilyLabel } from "../../vehicles/fleetFamilies";
+import type { BuildOffer } from "./garageBuilds";
 import { ae86Installed } from "../../vehicles/ae86Installed";
 import { entries as allEntries, workshopBuilds } from "./workshopCatalog";
 import { FleetPortrait } from "./FleetProfile";
@@ -40,7 +41,8 @@ function CatalogFilter({ label, value, options, onChange }: {
   </label>;
 }
 
-export function VehicleBrowser({ catalog, category, onLayer, selected, main, looks, disabled, position, onPosition, catalogFirst, onSwap, onChoose, onInspect }: {
+export function VehicleBrowser({ catalog, offers=[], category, onLayer, selected, main, looks, disabled, position, onPosition, catalogFirst, onSwap, onChoose, onInspect }: {
+  offers?: readonly BuildOffer[];
   looks?: Readonly<Record<string,HeroAppearance>>;
   catalog?: typeof allEntries;
   category: WorkshopCategory;
@@ -109,9 +111,10 @@ export function VehicleBrowser({ catalog, category, onLayer, selected, main, loo
   const page = Math.min(Math.floor(anchor / pageSize), Math.max(0, pages - 1));
   const start = page * pageSize;
   const visible = results.slice(start, start + pageSize);
-  const counts = visible.map(item => workshopBuilds(item.id, entries).length);
+  const available = visible.map(item => offers.filter(o=>fleetFamilyId(o.base)===fleetFamilyId(item.id)).length);
+  const counts = visible.map((item,index) => workshopBuilds(item.id, entries).length + available[index]);
   const cardTitle = (item: VehicleEntry, index: number) =>
-    category === "all" && !favoritesOnly && counts[index] > 1 && !query && !access && !group && !position.vehicleClass
+    counts[index] > 1 && !query && !access && !group && !position.vehicleClass
       ? fleetFamilyLabel(item.id) ?? item.name : item.name;
   const grid = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -264,7 +267,7 @@ export function VehicleBrowser({ catalog, category, onLayer, selected, main, loo
         <span className="vehicle-choice-name">{cardTitle(item, index)}</span>
         <span className="vehicle-choice-caption" aria-hidden="true">
           <span>{category === "law" && lawClass(item) === "Patrol" && item.group !== "Patrol"
-            ? "Patrol kit" : ae86Installed && item.id === "ae86" ? "Body kits" : counts[index] > 1 ? counts[index] + " builds" : item.craft && item.name.toLowerCase().includes(item.type.toLowerCase())
+            ? "Patrol kit" : ae86Installed && item.id === "ae86" ? "Body kits" : available[index] ? "+" + available[index] + " included" : counts[index] > 1 ? counts[index] + " builds" : item.craft && item.name.toLowerCase().includes(item.type.toLowerCase())
             ? item.group + " · " + Math.round(item.craft.dimensions[2] * 3.28084) + " ft"
             : item.type}</span>
           <span className="vehicle-access" data-main={main === item.id}>

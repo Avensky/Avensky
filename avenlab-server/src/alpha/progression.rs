@@ -3,6 +3,14 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use super::character::CharacterChoice;
+
+// Vehicle IDs, not hero aliases. Only approved complete builds can be added
+// to an existing career. This catalog never grants a base vehicle.
+static GARAGE_BUILDS: std::sync::LazyLock<std::collections::BTreeMap<String, Vec<String>>> =
+    std::sync::LazyLock::new(|| {
+        serde_json::from_str(include_str!("../assets/garage-builds.json")).expect("garage build catalog")
+    });
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Progression {
@@ -35,6 +43,8 @@ pub struct Progression {
     // preview or a later change of favorite must never add or erase access.
     #[serde(skip_serializing_if = "Option::is_none")]
     garage_legacy_access: Option<BTreeSet<String>>,
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    garage_builds: BTreeSet<String>,
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub(crate) garage_suspension: std::collections::BTreeMap<String, BTreeSet<String>>,
     pub(crate) garage_revision: u64,
@@ -72,6 +82,7 @@ impl Default for Progression {
             uri_loan: None,
             rookie_cup_title: None,
             garage_legacy_access: None,
+            garage_builds: Default::default(),
             garage_suspension: Default::default(),
             garage_revision: 0,
             owned: BTreeSet::from(["factory".into()]),
@@ -169,7 +180,7 @@ impl Progression {
             self.garage_legacy_access = Some(self.previous_garage());
         }
     }
-    pub(crate) fn garage_vehicles(&self) -> BTreeSet<String> {
+    fn garage_bases(&self) -> BTreeSet<String> {
         let mut vehicles = self.garage_legacy_access.clone().unwrap_or_else(|| self.previous_garage());
         vehicles.insert(crate::rookie_cup::LOANER_ID.into());
         if let Some(title) = &self.rookie_cup_title {
@@ -178,6 +189,40 @@ impl Progression {
             }
         }
         vehicles
+    }
+    pub(crate) fn garage_vehicles(&self) -> BTreeSet<String> {
+        let bases = self.garage_bases();
+        if self.garage_builds.is_empty() {
+            return bases;
+        }
+        // A retired option remains in the save but cannot turn into a title
+        // for another family, or grant the next family in a chain.
+        let mut vehicles = bases.clone();
+        for base in &bases {
+            if let Some(options) = GARAGE_BUILDS.get(base) {
+                vehicles.extend(options.iter().filter(|id| self.garage_builds.contains(*id)).cloned());
+            }
+        }
+        vehicles
+    }
+    pub(crate) fn claim_garage_build(&mut self, base: &str, vehicle: &str, revision: u64) -> Result<(), String> {
+        if !self.garage_bases().contains(base)
+            || !GARAGE_BUILDS.get(base).is_some_and(|options| options.iter().any(|id| id == vehicle))
+        {
+            return Err("Choose a build for a vehicle you own.".into());
+        }
+        // A lost acknowledgement may be retried after another garage edit.
+        if self.garage_builds.contains(vehicle) && revision <= self.garage_revision {
+            return Ok(());
+        }
+        if revision != self.garage_revision {
+            return Err("Your garage changed. Review this build again.".into());
+        }
+        let next = revision.checked_add(1).ok_or("Garage revision limit reached.")?;
+        self.preserve_garage();
+        self.garage_builds.insert(vehicle.into());
+        self.garage_revision = next;
+        Ok(())
     }
     pub fn equipped_character(&self) -> Option<&CharacterChoice> {
         self.character.as_ref().filter(|choice| choice.is_equippable())
@@ -203,6 +248,26 @@ impl Progression {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn garage_builds_require_an_independent_title_and_survive_legacy_save_migration() {
+        use serde_json::json;
+        let mut ids = BTreeSet::new();
+        for (base, options) in GARAGE_BUILDS.iter() {
+            assert_ne!(base, "ae86");
+            assert!(!options.is_empty());
+            for id in options {
+                assert!(!GARAGE_BUILDS.contains_key(id) && ids.insert(id), "{id}");
+                assert!(Progression::default().claim_garage_build(base, id, 0).is_err());
+            }
+        }
+        let mut p: Progression = serde_json::from_value(json!({"default_hero":"mechanic"})).unwrap();
+        p.claim_garage_build("fortuner", "review-fortuner-sigma4", 0).unwrap();
+        p.default_hero = "supra".into();
+        let mut saved = json!(p);
+        saved["garage_builds"] = json!(["review-fortuner-sigma4", "review-gr-supra-a91-cf", "unknown"]);
+        let restored: Progression = serde_json::from_value(saved).unwrap();
+        assert_eq!(json!(restored.garage_vehicles()), json!(["brz", "fortuner", "review-fortuner-sigma4"]));
+    }
     #[test]
     fn garage_survives_old_saves_favorite_changes_and_developer_previews() {
         use serde_json::json;

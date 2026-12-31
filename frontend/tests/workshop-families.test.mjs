@@ -4,6 +4,7 @@ import { JSDOM } from "jsdom";
 import { act, createElement as h } from "react";
 import { createServer } from "vite";
 import catalog from "../scripts/pending-fleet.json" with { type: "json" };
+import trucks from "../scripts/staging-truck-previews.json" with { type: "json" };
 
 const pandem = "review-trueno-ae86-pandem-v1", stock = "review-trueno-ae86-1985";
 const project = "review-trueno-ae86-project-d";
@@ -26,7 +27,7 @@ test("the workshop keeps one card per family and selects the exact build", async
     }
     window.HTMLElement.prototype.scrollIntoView = () => {};
     const { createRoot } = await import("react-dom/client");
-    const paths = Object.fromEntries(catalog.map(row => [row.url, true]));
+    const paths = Object.fromEntries([...catalog,...trucks].map(row => [row.url, true]));
     server = await createServer({
       appType: "custom", logLevel: "error", cacheDir: "node_modules/.vite-workshop-families",
       define: { __STAGING_ASSET_RELEASE__: JSON.stringify({ id: "workshop", paths }) },
@@ -38,7 +39,7 @@ test("the workshop keeps one card per family and selects the exact build", async
     const { HEROES } = await load("store/alpha/alphaStore.ts");
     const { HeroWorkshop } = await load("game/heroes/HeroWorkshop.tsx");
     const { useVehicleBrowsePreview: preview } = await load("game/preview/vehicleBrowsePreviewStore.ts");
-    const { entries, initialCatalogPosition } = await load("game/heroes/workshopCatalog.ts");
+    const { entries, initialCatalogPosition, workshopBuilds, hasFleetTrial } = await load("game/heroes/workshopCatalog.ts");
     const { workshopResults } = await load("game/heroes/workshopGroups.ts");
     useUIStore.setState({ screen: "heroes", workshopEntry: "vehicle", overlay: null, isModeLoading: false });
     const get = selector => document.querySelector(selector);
@@ -96,12 +97,59 @@ test("the workshop keeps one card per family and selects the exact build", async
       }
       assert.notEqual(fleetFamilyId(pandem),fleetFamilyId("review-gr86-zn8-xeno-rz"));
       assert.notEqual(fleetFamilyId("review-supra-jza80-versus"),fleetFamilyId("review-gr-supra-lb-silhouette"));
+      for (const [a,b] of [
+        ["skyline34","stage-nissan-gt-r-black-edition"],
+        ["review-wrangler-unlimited-rubicon-2013","review-wrangler-rubicon-4xe-2024"],
+        ["review-corvette-grand-sport-1962","review-corvette-stingray-c8-2019"],
+        ["review-camry-stock-car-nascar-2015","review-camry-xv70-hybrid"],
+        ["review-tacoma-baja","review-tacoma-trd-pro-2024"],
+      ]) assert.notEqual(fleetFamilyId(a),fleetFamilyId(b));
       const position = {...initialCatalogPosition(), access:"trial", query:"Trueno"};
       const filtered = workshopResults(entries,"all",position,"ae86");
       assert.equal(filtered.results.length,1);
       assert.equal(filtered.results[0].access,"trial");
       assert.equal(filtered.groups[0].count,1);
       assert.equal(filtered.accessModes[0].count,1);
+    });
+
+    await t.test("the Ninja and W09 retain each exact build on a single card, including Favorites", async () => {
+      const { groupFleet, buildLabel, fleetFamilyLabel } = await load("vehicles/fleetFamilies.ts");
+      for (const [head,other,title,version,access] of [
+        ["review-kawasaki-ninja-zx-6r","review-kawasaki-ninja-cyberpunk","Kawasaki Ninja","Cyberpunk","trial"],
+        ["review-w09-wrecker","review-w09-trx-recovery","W09 Recovery","TRX Recovery","preview"],
+      ]) {
+        const rows = workshopBuilds(other);
+        assert.deepEqual(new Set(rows.map(row=>row.id)),new Set([head,other]));
+        assert.ok(rows.every(row=>row.access===access && hasFleetTrial(row.id)===(access==="trial")));
+        assert.equal(buildLabel(other),version);
+        assert.equal(fleetFamilyLabel(other),title);
+        for (const order of [rows,[...rows].reverse()]) assert.deepEqual(groupFleet(order).map(row=>row.id),[head]);
+        const favorites = (active, saved, query="") => workshopResults(entries,"all",
+          {...initialCatalogPosition(),favoritesOnly:true,query},active,saved).results.map(row=>row.id);
+        assert.deepEqual(favorites(other,[head,other]),[other]);
+        assert.deepEqual(favorites(head,[head,other],version),[other]);
+        assert.deepEqual(favorites(head,[other]),[other]);
+        assert.deepEqual(favorites(other,[head]),[head]);
+        assert.deepEqual(workshopBuilds(head,rows.filter(row=>row.id===other)).map(row=>row.id),[other]);
+      }
+    });
+
+    await t.test("the physical ID and career role select the same authorized SUV family", async () => {
+      const { groupFleet, buildLabel, fleetFamilyId } = await load("vehicles/fleetFamilies.ts");
+      for (const [role,vehicle,alternate] of [
+        ["mechanic","fortuner","review-fortuner-sigma4"],
+        ["logistics","landcruiser","review-land-cruiser-lc300-vxr"],
+      ]) {
+        assert.equal(fleetFamilyId(vehicle),role);
+        assert.equal(buildLabel(vehicle),"Factory");
+        assert.deepEqual(workshopBuilds(vehicle),workshopBuilds(role));
+        const rows = [{id:alternate},{id:vehicle}];
+        assert.deepEqual(groupFleet(rows),[rows[1]]);
+        assert.deepEqual(groupFleet(rows,alternate),[rows[0]]);
+        const favorites = workshopResults(entries,"all",
+          {...initialCatalogPosition(),favoritesOnly:true},alternate,[vehicle]);
+        assert.deepEqual(favorites.results.map(row=>row.id),[role]);
+      }
     });
 
     await t.test("police searches find the two installed donor builds without duplicating the Fortuner family", async () => {
