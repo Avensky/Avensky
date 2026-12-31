@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import {Group,Vector3} from 'three';
 import {loadVehicleGeometry} from '../scripts/load-vehicle-geometry.mjs';
-import {auditSupra98VarisHoodClearance,fitSupra98VarisHatch,fitSupra98VarisHood} from '../scripts/supra98-varis-fit.mjs';
+import {auditSupra98VarisHoodClearance,fitSupra98VarisHatch,fitSupra98VarisHood,fitSupra98VarisShallowHood} from '../scripts/supra98-varis-fit.mjs';
 
 test('Varis fit cannot admit missing or unrecognized donor geometry',()=>{
   assert.throws(()=>fitSupra98VarisHood(new Group(),new Group()),/mesh missing/);
@@ -106,4 +106,37 @@ test('actual private Varis hatch keeps its lip and excludes both widened quarter
   assert.ok(fitted.audit.apertureSamples>=50);
   console.log('Private hatch frame audit',JSON.stringify(fitted.audit));
   fitted.geometry.dispose();
+});
+
+
+test('shallow relief rejects a missing factory part',()=>{
+  assert.throws(()=>fitSupra98VarisShallowHood(new Group(),new Group()),/mesh missing/);
+});
+
+test('explicit shallow carbon insert clears all sampled factory hood hinge poses without folding or changing paint contacts', {
+  skip: !SUPRA_BASE_GLB || !SUPRA_VARIS_GLB ? 'requires both approved private objects' : false
+}, async()=>{
+  const [factory,donor]=await Promise.all([SUPRA_BASE_GLB,SUPRA_VARIS_GLB].map(async p=>
+    (await loadVehicleGeometry(await readFile(p))).scene));
+  const standard=fitSupra98VarisHood(factory,donor);
+  const shallow=fitSupra98VarisShallowHood(factory,donor);
+  try{
+    assert.equal(shallow.status,'shallow-candidate-sampled-clear');
+    assert.equal(shallow.clearance.samples.length,91);
+    assert.ok(shallow.clearance.samples.every(row=>!row.paint.length&&!row.carbon.length));
+    assert.ok(shallow.relief.rimVertices>0&&shallow.relief.relievedVertices>0);
+    assert.equal(shallow.relief.originalSelfCrossings,0);
+    assert.equal(shallow.relief.shallowSelfCrossings,0);
+    assert.equal(shallow.relief.originalPaintCrossings,shallow.relief.shallowPaintCrossings);
+    assert.ok(shallow.relief.outputTriangles>shallow.relief.sourceTriangles);
+    const a=standard.paint.attributes.position,b=shallow.paint.attributes.position;
+    assert.ok(a.count===b.count&&Array.from({length:a.count},(_,i)=>i).every(i=>
+      a.getX(i)===b.getX(i)&&a.getY(i)===b.getY(i)&&a.getZ(i)===b.getZ(i)),'paint is unmodified');
+    const n=new Vector3();
+    for(let i=0;i<shallow.carbon.attributes.normal.count;i++)
+      assert.ok(Math.abs(n.fromBufferAttribute(shallow.carbon.attributes.normal,i).length()-1)<1e-5);
+    console.log('Private shallow relief',JSON.stringify(shallow.relief));
+  }finally{
+    standard.paint.dispose();standard.carbon.dispose();shallow.paint.dispose();shallow.carbon.dispose();
+  }
 });

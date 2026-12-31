@@ -1,4 +1,4 @@
-import { Box3, BufferGeometry, Float32BufferAttribute, Line3, Matrix4, Vector3 } from 'three';
+import { Box3, BufferGeometry, DoubleSide, Float32BufferAttribute, Line3, Matrix4, Ray, Vector3 } from 'three';
 import { ExtendedTriangle, MeshBVH } from 'three-mesh-bvh';
 
 // Offline fit only. No model bytes, garage option, attachment, or save mapping.
@@ -218,9 +218,8 @@ function summarizeContacts(moving,fixed,pivot,degrees) {
  * A held fit must not be admitted; a clear result still requires continuous
  * motion, physical clearance, textured visual and reversible garage checks.
  * No fitted bytes, source geometry, or temporary scene are published. */
-export function auditSupra98VarisHoodClearance(factoryScene,donorScene) {
+function sweepFittedHood(factoryScene,fitted) {
   const stockParts=[HOOD_TRIM,STOCK,HOOD_LATCH].map(spec=>extract(factoryScene,spec));
-  const fitted=fitSupra98VarisHood(factoryScene,donorScene);
   const disposable=[];
   try {
     const fromStock=part=>{
@@ -255,9 +254,14 @@ export function auditSupra98VarisHoodClearance(factoryScene,donorScene) {
     return {status:reviewRequired?'held-intersection':'sampled-clear',samples,
       fixedMeshes:fixed.length, angularStepDeg:1, minimumSegmentMm:CONTACT_MM};
   } finally {
-    fitted.paint.dispose(); fitted.carbon.dispose();
     for(const geo of disposable) geo.dispose();
   }
+}
+
+export function auditSupra98VarisHoodClearance(factoryScene,donorScene) {
+  const fitted=fitSupra98VarisHood(factoryScene,donorScene);
+  try { return sweepFittedHood(factoryScene,fitted); }
+  finally { fitted.paint.dispose(); fitted.carbon.dispose(); }
 }
 
 
@@ -384,4 +388,170 @@ export function fitSupra98VarisHatch(factoryScene,donorScene) {
       audit.maxInnerWidthMm>15||audit.maxInnerHeightMm>7)throw new Error('Hatch window-frame aperture differs');
     return {geometry,audit,sourceVertices:[...B.vertices],status:'candidate-window-frame-only'};
   } catch(error){geometry.dispose();throw error;}
+}
+
+
+// Optional shallower insert, never an implicit replacement of the unmodified
+// Varis geometry. A continuous piecewise-affine compression is injective
+// because its vertical derivative stays positive. Split the original
+// triangles at the plane *before* transforming them, rather than clamping
+// vertices independently (which can create folded/crossing triangles).
+const SHALLOW_COMPRESSION=.02;
+const RIM_PROTECT_MM=5;
+function shallowPlane(stock,paint,carbon) {
+  const skin=stock.mesh.geometry.clone().applyMatrix4(stock.matrix);
+  try {
+    const stockBVH=new MeshBVH(skin,{indirect:true}),paintBVH=new MeshBVH(paint,{indirect:true});
+    const ray=new Ray(new Vector3(),new Vector3(0,-1,0));
+    const pos=carbon.attributes.position,rows=[];
+    for(let i=0;i<pos.count;i++){
+      const p=new Vector3().fromBufferAttribute(pos,i);
+      ray.origin.set(p.x,stock.bounds.max.y+1,p.z);
+      const surface=stockBVH.raycastFirst(ray,DoubleSide)?.point.y;
+      const rim=paintBVH.closestPointToPoint(p)?.distance*PHYSICAL_MM<=RIM_PROTECT_MM;
+      if(!Number.isFinite(surface))throw new Error('Cannot locate factory hood envelope');
+      rows.push({p,surface,rim});
+    }
+    const meanZ=rows.reduce((sum,r)=>sum+r.p.z,0)/rows.length;
+    const baseOffset=b=>Math.min(...rows.map(r=>Math.min(r.surface-.003,r.rim?r.p.y-.001:Infinity)-b*r.p.z));
+    const score=b=>baseOffset(b)+b*meanZ;
+    // Optimize the highest longitudinal plane below the factory upper
+    // envelope without touching the donor's measured paint-rim vertices.
+    let left=-.6,right=.2;
+    for(let i=0;i<70;i++){
+      const a=(2*left+right)/3,b=(left+2*right)/3;
+      if(score(a)<score(b))left=a;else right=b;
+    }
+    const pitch=(left+right)/2;
+    // Allow at most 2 mm source-local above the factory *surface* at the
+    // sampled points, retaining a margin below every protected donor rim.
+    // The 5 mm plane allowance is separately gated by the real sweep.
+    const offset=Math.min(baseOffset(pitch)+.005,
+      ...rows.map(r=>Math.min(r.surface+.002,r.rim?r.p.y-.001:Infinity)-pitch*r.p.z));
+    const depth=r=>r.p.y-offset-pitch*r.p.z;
+    if(rows.some(r=>r.rim&&depth(r)<0))throw new Error('Shallow insert would move the paint seal');
+    return {offset,pitch,rows,rimVertices:rows.filter(r=>r.rim).length,
+      relievedVertices:rows.filter(r=>depth(r)<0).length,
+      maxLiftMm:Math.max(...rows.map(r=>Math.max(0,-depth(r)*(1-SHALLOW_COMPRESSION)*PHYSICAL_MM)))};
+  } finally {skin.dispose();}
+}
+
+function splitCarbon(source,plane) {
+  const {position,normal,uv}=source.attributes;
+  const vertex=i=>({p:new Vector3().fromBufferAttribute(position,i),n:new Vector3().fromBufferAttribute(normal,i),
+    uv:[uv.getX(i),uv.getY(i)]});
+  const d=v=>v.p.y-plane.offset-plane.pitch*v.p.z;
+  const lerp=(a,b)=>{
+    const t=d(a)/(d(a)-d(b));
+    return {p:a.p.clone().lerp(b.p,t),n:a.n.clone().lerp(b.n,t).normalize(),
+      uv:a.uv.map((x,i)=>x+(b.uv[i]-x)*t)};
+  };
+  const clip=(poly,lower)=>{
+    const result=[];
+    for(let i=0;i<poly.length;i++){
+      const a=poly[i],b=poly[(i+1)%poly.length];
+      const ai=lower?d(a)<=0:d(a)>=0,bi=lower?d(b)<=0:d(b)>=0;
+      if(ai)result.push(a);
+      if(ai!==bi)result.push(lerp(a,b));
+    }
+    return result;
+  };
+  const p=[],n=[],u=[],indices=[];
+  function push(v,lower) {
+    const pos=v.p.clone(),normal=v.n.clone();
+    if(lower){
+      pos.y=plane.offset+plane.pitch*pos.z+SHALLOW_COMPRESSION*d(v);
+      // Inverse transpose of the exact affine lower-half transform;
+      // independently split UV and normal values rather than recalc seams.
+      const ny=normal.y/SHALLOW_COMPRESSION;
+      normal.set(normal.x,ny,normal.z-(1-SHALLOW_COMPRESSION)*plane.pitch*ny).normalize();
+    }
+    if(!finite(pos)||!finite(normal))throw new Error('Non-finite shallow carbon geometry');
+    p.push(...pos.toArray());n.push(...normal.toArray());u.push(...v.uv);
+    return p.length/3-1;
+  }
+  for(let i=0;i<source.index.count;i+=3){
+    const tri=[0,1,2].map(k=>vertex(source.index.getX(i+k)));
+    for(const lower of [false,true]){
+      const poly=clip(tri,lower);
+      for(let k=1;k<poly.length-1;k++){
+        const [a,b,c]=[poly[0],poly[k],poly[k+1]];
+        // A vertex exactly on the split can repeat; omit only zero-area
+        // clipping slivers, never delete an intact original triangle.
+        if(b.p.clone().sub(a.p).cross(c.p.clone().sub(a.p)).lengthSq()<1e-18)continue;
+        indices.push(...[a,b,c].map(v=>push(v,lower)));
+      }
+    }
+  }
+  const geometry=new BufferGeometry().setAttribute('position',new Float32BufferAttribute(p,3))
+    .setAttribute('normal',new Float32BufferAttribute(n,3)).setAttribute('uv',new Float32BufferAttribute(u,2))
+    .setIndex(indices);
+  geometry.computeBoundingBox();geometry.computeBoundingSphere();
+  const data=meshData(geometry,'shallow carbon');
+  for(let i=0;i<data.indices.length;i+=3){
+    const [a,b,c]=[0,1,2].map(k=>data.points[data.indices[i+k]]);
+    if(b.clone().sub(a).cross(c.clone().sub(a)).length()<1e-10){
+      geometry.dispose();throw new Error('Collapsed shallow carbon triangle');
+    }
+  }
+  return geometry;
+}
+
+function surfaceCrossings(a,b,self=false) {
+  const tree=new MeshBVH(b.geometry,{indirect:true}),tr=new ExtendedTriangle(),segment=new Line3(),bounds=new Box3();
+  const welded=p=>p.toArray().map(n=>Math.round(n*10000)).join(',');
+  const aw=self?a.points.map(welded):[],bw=self?b.points.map(welded):[];
+  let crossings=0,maxSegmentMm=0;
+  for(let i=0;i<a.indices.length;i+=3){
+    const ai=[a.indices[i],a.indices[i+1],a.indices[i+2]];
+    tr.a.copy(a.points[ai[0]]);tr.b.copy(a.points[ai[1]]);tr.c.copy(a.points[ai[2]]);
+    tr.needsUpdate=true;bounds.setFromPoints([tr.a,tr.b,tr.c]);
+    tree.shapecast({intersectsBounds:box=>box.intersectsBox(bounds),intersectsTriangle:(other,index)=>{
+      if(self){
+        if(index*3<=i)return false;
+        const bi=[b.indices[3*index],b.indices[3*index+1],b.indices[3*index+2]];
+        if(ai.some(x=>bi.some(y=>aw[x]===bw[y])))return false;
+      }
+      segment.start.set(0,0,0);segment.end.set(0,0,0);
+      if(tr.intersectsTriangle(other,segment,true)){
+        const mm=segment.distance()*PHYSICAL_MM;
+        if(mm>CONTACT_MM){crossings++;maxSegmentMm=Math.max(maxSegmentMm,mm);}
+      }
+      return false;
+    }});
+  }
+  return {crossings,maxSegmentMm};
+}
+
+/** Explicit shallower carbon candidate. Retains the painted hood and
+ * protected rim, splits and compresses recessed donor surfaces, validates
+ * the full sampled hinge sweep and checks for new internal/paint crossings.
+ * No runtime installation; texture, continuous clearance and device/garage
+ * evidence are still required. */
+export function fitSupra98VarisShallowHood(factoryScene,donorScene) {
+  const stock=extract(factoryScene,STOCK),fitted=fitSupra98VarisHood(factoryScene,donorScene);
+  let shallow,returned=false;
+  try {
+    const plane=shallowPlane(stock,fitted.paint,fitted.carbon);
+    if(!plane.rimVertices||!plane.relievedVertices)throw new Error('Shallow hood lacks measured relief or rim');
+    shallow=splitCarbon(fitted.carbon,plane);
+    const original=meshData(fitted.carbon,'original carbon'),candidate=meshData(shallow,'shallow carbon');
+    const paint=meshData(fitted.paint,'paint');
+    const before=surfaceCrossings(original,original,true),after=surfaceCrossings(candidate,candidate,true);
+    const priorPaint=surfaceCrossings(original,paint),nextPaint=surfaceCrossings(candidate,paint);
+    if(after.crossings>before.crossings||after.maxSegmentMm>before.maxSegmentMm+.01||
+       nextPaint.crossings>priorPaint.crossings||nextPaint.maxSegmentMm>priorPaint.maxSegmentMm+.01)
+      throw new Error('Shallow insert creates new internal or paint crossings');
+    const clearance=sweepFittedHood(factoryScene,{paint:fitted.paint,carbon:shallow});
+    if(clearance.status!=='sampled-clear')throw new Error('Shallow insert does not clear factory sampled sweep');
+    returned=true;
+    return {paint:fitted.paint,carbon:shallow,perimeter:fitted.audit,clearance,status:'shallow-candidate-sampled-clear',
+      relief:{rimVertices:plane.rimVertices,relievedVertices:plane.relievedVertices,maxLiftMm:plane.maxLiftMm,
+        sourceTriangles:fitted.carbon.index.count/3,outputTriangles:shallow.index.count/3,
+        originalSelfCrossings:before.crossings,shallowSelfCrossings:after.crossings,
+        originalPaintCrossings:priorPaint.crossings,shallowPaintCrossings:nextPaint.crossings}};
+  } finally {
+    fitted.carbon.dispose();
+    if(!returned){fitted.paint.dispose();shallow?.dispose();}
+  }
 }
