@@ -5,8 +5,10 @@ import { createRoot, extend } from "@react-three/fiber";
 import { JSDOM } from "jsdom";
 import * as THREE from "three";
 import { createServer } from "vite";
+import seats from "../../avenlab-server/src/world/palmBenches.json" with { type:"json" };
+import { palmStation } from "../src/world/palmStation.ts";
 
-test("mouse steering and same-world travel keep the camera behind the displayed local walker", async () => {
+test("walk, travel and Palm bench transitions keep the camera clear of the local hero", async () => {
   const dom = new JSDOM("<canvas></canvas>", { url: "http://localhost/", pretendToBeVisual: true });
   const previous = new Map();
   for (const [name, value] of Object.entries({ window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage,
@@ -35,8 +37,8 @@ test("mouse steering and same-world travel keep the camera behind the displayed 
     const { useUIStore: ui } = await load("store/menus/uiStore.ts");
     ui.setState({ screen: "sandbox", overlay: null, isModeLoading: false });
     network.setState({ connected: true, playerId: "me", room_id: 7, snapshot: { tick: 1, entities: [] } });
-    const pose = (tick, feet, yaw) => receiveHubActors({ world_id: 7, tick, actors: [
-      { id: "me", feet, yaw, speed: 0, grounded: true },
+    const pose = (tick, feet, yaw, bench) => receiveHubActors({ world_id: 7, tick, actors: [
+      { id: "me", feet, yaw, speed: 0, grounded: true, bench },
     ] }, 7);
     const packets = [], socket = { send: value => packets.push(JSON.parse(value)) };
     const send = now => { controls.sendHubMotion(socket, now, false); return packets.at(-1); };
@@ -60,7 +62,7 @@ test("mouse steering and same-world travel keep the camera behind the displayed 
     const checkBehind = (yaw, label) => {
       const offset = camera.position.clone().sub(avatar.position);
       const direction = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-      assert.ok(Math.abs(avatar.rotation.y - yaw) < 1e-6, label + " · visible body");
+      assert.ok(Math.abs(THREE.MathUtils.euclideanModulo(avatar.rotation.y - yaw + Math.PI,2*Math.PI) - Math.PI) < 1e-6, label + " · visible body");
       assert.ok(offset.distanceTo(direction.clone().multiplyScalar(-4.8).setY(3.04)) < 1e-6, label + " · eye");
       assert.ok(camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize().distanceTo(direction) < 1e-6, label + " · camera forward");
     };
@@ -100,6 +102,38 @@ test("mouse steering and same-world travel keep the camera behind the displayed 
     await frame();
     assert.ok(avatar.position.x > 7800 && avatar.position.x < 7800.5, "ordinary steps still interpolate");
     assert.ok(camera.position.x > 7795.2 && camera.position.x < 7795.7, "ordinary camera follow still interpolates");
+
+    // Use the installed backrests as real occluders. The old low aim put
+    // the eye only 12 cm from the target, inside both heroes' clothing.
+    const material = new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+    const station = palmStation().map(({geometry}) => new THREE.Mesh(geometry,material));
+    scene.add(...station);
+    controls.setHubMove("keyboard", 0, 0);
+    let tick = 4;
+    const { usePreferencesStore: prefs } = await load("store/preferences/preferencesStore.ts");
+    prefs.setState({ reducedMotion: true });
+    for (const seat of seats) {
+      pose(tick++,seat.feet,seat.yaw,seat.id);
+      for (let i=0;i<16;i++) await frame();
+      const direction = new THREE.Vector3(Math.sin(seat.yaw),0,Math.cos(seat.yaw));
+      const chest = new THREE.Vector3(...seat.feet).addScaledVector(direction,-.78);
+      chest.y += 1.04;
+      const eye = camera.position.clone().sub(chest);
+      assert.ok(eye.length()>2.8 && eye.dot(direction)>2, seat.id+" eye "+eye.toArray());
+    }
+    prefs.setState({ reducedMotion: false });
+    const seat = seats.find(s => s.id==="palm-b02-1-1");
+    for (const [sit,frames] of [[false,95],[true,34],[false,12],[true,80],[false,146]]) {
+      pose(tick++,seat.feet,seat.yaw,sit ? seat.id : undefined);
+      for (let i=0;i<frames;i++) {
+        await frame();
+        assert.ok(camera.position.distanceTo(avatar.position)>2, "camera stays outside the rider during reversal");
+      }
+    }
+    checkBehind(seat.yaw,"standing restores the walking view");
+    scene.remove(...station);
+    station.forEach(mesh => mesh.geometry.dispose());
+    material.dispose();
   } finally {
     if (renderer) await act(async () => renderer.unmount());
     await vite?.close();

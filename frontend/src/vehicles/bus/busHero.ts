@@ -1,6 +1,6 @@
 import { setback } from "../../worldBuilder/props/parkBench";
 import { Quaternion, Vector3, type Object3D } from "three";
-import { aimDriverJoint, aimLimb, driverArm, driverHand } from "../../game/characters/garageEmotes";
+import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../../game/characters/garageEmotes";
 import { cockpitWardrobe } from "../../game/characters/cockpitWardrobe";
 import { busDriverSpot, busSpot, standingSpots, type BusSpot } from "./busLayout";
 import { advanceBusMotion, benchStride, busStride } from "./busMotion";
@@ -104,12 +104,30 @@ function prepareRider(root: Object3D, initial: BusSpot, bench?: BusSpot) {
       const palm = new Vector3(...(sign > 0 ? cushion.left : cushion.right))
         .lerp(new Vector3(.19 * sign, .89, .11), rise).lerp(new Vector3(...standing.right), strap).add(offset);
       const pole = new Vector3(.48 * sign, -.9, -.55).lerp(new Vector3(.65, -.90, .3), strap);
-      aimLimb(arm.shoulder, arm.elbow, arm.hand, seat.localToWorld(palm).addScaledVector(direction, -grip * scale),
-        pole.applyQuaternion(rotation));
+      const wrist = seat.localToWorld(palm).addScaledVector(direction, -grip * scale);
+      if (bench && rise < 1) {
+        // Place the wrist above the posed thigh. The knee angle changes with
+        // both the character's leg length and the bench's seat height.
+        const hip = local(thigh), knee = local(calf);
+        const slope = (knee.y - hip.y) / Math.max(.1, knee.z - hip.z);
+        const lap = hip.lerp(knee, Math.max(.43, Math.min(.49, .55 + .4 * slope)));
+        lap.y += .113;
+        wrist.lerp(seat.localToWorld(lap), 1 - rise);
+        direction.lerp(new Vector3(-.05 * sign, Math.max(-.28, Math.min(0, slope - .07)), 1)
+          .normalize().applyQuaternion(rotation), 1 - rise).normalize();
+      }
+      aimLimb(arm.shoulder, arm.elbow, arm.hand, wrist, pole.applyQuaternion(rotation));
       aimDriverJoint(arm.hand, hand.middle, direction);
+      if (bench && rise < 1) {
+        const rest = arm.hand.quaternion.clone();
+        alignJointNormal(arm.hand, direction, hand.palm, new Vector3(0, -1, 0).applyQuaternion(rotation));
+        arm.hand.quaternion.slerp(rest, rise);
+      }
       for (const finger of hand.fingers) {
         const curl = finger.name === "thumb" ? .32 : finger.segment === 0 ? .54 : .79;
-        finger.joint.rotateOnAxis(finger.axis, .11 + (curl - .11) * (driving ? 1 : strap));
+        const angle = bench ? .11 - (finger.name === "thumb" ? .15 : .19) * (1 - rise)
+          : .11 + (curl - .11) * (driving ? 1 : strap);
+        finger.joint.rotateOnAxis(finger.axis, angle);
       }
     }
     if (rise < 1) {
