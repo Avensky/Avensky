@@ -14,21 +14,27 @@ export function KitThumb({children}:{children:ReactNode}) {
 
 // The current portrait can already include fitted hardware. Draw each alternative
 // independently so fitting a kit never changes the picture on the factory card.
-export function TrialProfile({body, fit, color, desert}:{
-  body:"pickup"|"sedan"|"suv"; fit:"factory"|"street"|"patrol"|"rally"; color:string; desert?:boolean;
+export function TrialProfile({body, fit, color, desert, cab}:{
+  cab?:"crew"|"rack"; body:"pickup"|"sedan"|"suv"; fit:"factory"|"street"|"patrol"|"rally"; color:string; desert?:boolean;
 }) {
   const truck=body==="pickup", suv=body==="suv", street=fit==="street", rally=fit==="rally";
   const rim=rally?"#edbc60":street?(desert?"#c58d52":"#eff5fc"):"#8d9caa";
   return <svg viewBox="0 0 160 74" width="100%" height="100%" aria-hidden="true">
     <ellipse fill="#0009" cx="80" cy="62" rx="74" ry="4"/>
     <g transform={street?"translate(0 5)":undefined}>
-      <path fill={color} stroke="#eee" strokeOpacity=".6" d={truck
+      <path fill={color} stroke="#eee" strokeOpacity=".6" d={cab ? "M7 50V34L15 30L43 28L58 14H104L107 29H153V48L143 51H18Z" : truck
         ?"M7 50V34L15 30L43 28L58 14H84L87 29H153V48L143 51H18Z"
         :suv?"M7 51V34L40 29L60 13H134L149 31L152 50H18Z"
         :"M6 53L8 38L37 32L63 18H101L128 31L148 33L153 52H18Z"}/>
-      <path fill="#162536" d={truck?"M49 28L60 17H81L82 28Z":suv
+      <path fill="#162536" d={cab?"M49 28L60 17H80V28ZM84 17H101L102 28H84Z":truck?"M49 28L60 17H81L82 28Z":suv
         ?"M47 29L61 16H84V29ZM88 16H113V29H88ZM117 16H132L142 29H117Z"
         :"M44 32L64 21H82L80 32ZM84 32L86 21H101L120 31Z"}/>
+      {cab && <path d="M82 30V47M105 30V47M72 32h6M96 32h6" stroke="#0d202d" fill="none"/>}
+      {cab==="rack" && <>
+        <path d="M60 12H102L116 29H108M107 29H139" stroke="#212733" strokeWidth="3" fill="none"/>
+        <circle cx="119" cy="21" r="8" fill="#212733" stroke="#485260"/>
+        <circle cx="119" cy="21" r="4" fill="#81909b"/>
+      </>}
       <path d="M10 36L146 33M46 39H85" stroke="#ffffff5e" strokeWidth="2"/>
       <path d="M9 48H149" stroke="#09172166" strokeWidth="5"/>
       <path d="M8 38H23L20 42H8Z" fill="#fff8d9"/><path d="M144 35H151V43H146Z" fill="#ff483b"/>
@@ -45,7 +51,7 @@ export function TrialProfile({body, fit, color, desert}:{
         <path d={truck?"M54 36H82L92 40L133 31H147L96 47H48Z":"M39 39H112V47H39Z"} fill={truck?desert?"#245742":"#00634f":"#092039"}/>
         <path d="M47 47H99L111 42" stroke={desert?"#e9b355":"#28c7b4"} strokeWidth="2" fill="none"/>
         <path fill="#ffdc85" d="M66 36L71 37V42L66 45L61 42V37Z"/>
-        <g transform={body==="sedan"?"translate(7 4)":undefined}>
+        <g transform={body==="sedan"?"translate(7 4)":cab==="rack"?"translate(0 -4)":undefined}>
           <path d="M60 11H72" stroke="#ff4058" strokeWidth="5"/><path d="M72 11H84" stroke="#329cff" strokeWidth="5"/>
         </g>
         {truck && <path d="M5 33V51H14" fill="none" stroke="#7e8993" strokeWidth="4"/>}

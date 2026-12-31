@@ -1,3 +1,4 @@
+import { hasPickupOptics, measurePickupOptics } from "./pickupRoadOptics.ts";
 import { miataFitId } from "../miataBase.ts";
 import { streetPickup } from "../cosmetics/streetParts.ts";
 import { grPane, isGrKit, measureGrKit } from "./grSupraLamps.ts";
@@ -312,6 +313,7 @@ function fordStopCells(mesh: Mesh, matrix: Matrix4) {
 
 /** Owns only the overlay. The GLTF scene, materials and geometry stay shared. */
 export function measureReviewLamps(id: string, root: Object3D) {
+  if (hasPickupOptics(id)) return measurePickupOptics(id, root);
   if (isGrKit(id)) return measureGrKit(id, root);
   if (hasStockProjectors(id)) return measureStockProjectors(id, root);
   const plan = lampPlan(id, root);
@@ -461,7 +463,7 @@ export function hasLampPlan(id: string, root: Object3D) {
     });
     return recognized;
   }
-  return hasStockProjectors(id) || !!lampPlan(id,root);
+  return hasPickupOptics(id) || hasStockProjectors(id) || !!lampPlan(id,root);
 }
 
 // Return only aggregate counts to the signed-in staging comparison.

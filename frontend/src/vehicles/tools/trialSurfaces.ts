@@ -219,6 +219,27 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   const saved = new Map<Mesh, Mesh["material"]>();
   for (const root of roots) root.traverse(mesh => {
     if (!(mesh instanceof Mesh) || saved.has(mesh)) return;
+    // Keep the authored optics and their maps. The moving road lamps own
+    // brightness, and the clear covers must not hide the emitting faces.
+    if ((id === "review-f450-platinum" || id === "review-cars3-2021-ram-1500-trx") &&
+        mesh.material instanceof MeshStandardMaterial) {
+      const source = mesh.material;
+      const ford = id === "review-f450-platinum";
+      const cover = ford ? source.name === "Clear_Optics" : /^(Lens|Ruby lens|Amber lens)$/.test(source.name);
+      const emitter = ford ? /^(Headlamp_Projectors|Brake_Lights|Reverse_Insert|Center_Stop)$/.test(source.name)
+        : /^(Headlamp|Taillamp|Running light)$/.test(source.name);
+      if (cover || emitter) {
+        let variants = owned.get(source);
+        if (!variants) { variants = new Map(); owned.set(source, variants); }
+        const material = variants.get("optics") ?? source.clone();
+        if (cover) material.depthWrite = false;
+        if (emitter && material instanceof MeshStandardMaterial) material.emissiveIntensity = 0;
+        variants.set("optics",material);
+        saved.set(mesh,source);
+        mesh.material = material;
+        return;
+      }
+    }
     const badge = fleetBadgeRole(id, mesh);
     if (badge && mesh.material instanceof MeshStandardMaterial) {
       const source = mesh.material;

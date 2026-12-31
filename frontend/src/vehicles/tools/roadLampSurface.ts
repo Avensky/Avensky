@@ -37,9 +37,11 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
   const fitted = brz || profile === lensProfiles.camaro;
   const gr = profile === lensProfiles.supra ? 0 :
     profile instanceof BufferGeometry ? profile.userData.grLensOffset : undefined;
+  const backup = profile instanceof BufferGeometry && profile.userData.pickupReverse;
   return new ShaderMaterial({
-    uniforms:{hinge:{value:new Vector3(...AE_HINGE)},redMask:{value:mask}},
-    defines: { ...(profile instanceof BufferGeometry ? { MEASURED_COVER:1 } : {}),
+    uniforms:{...(backup ? {reversePower:{value:0}} : {}),hinge:{value:new Vector3(...AE_HINGE)},redMask:{value:mask}},
+    defines: { ...(backup ? { PICKUP_REVERSE:1 } : {}),
+      ...(profile instanceof BufferGeometry ? { MEASURED_COVER:1 } : {}),
       ...(profile instanceof BufferGeometry && profile.userData.moldedLenses ? { MOLDED_LENSES:1 } : {}),
       ...(mask ? { PROFILE_RED_MASK:1 } : {}), ...(ae86 ? { AE86_OPTICS:1 } : {}),
       ...(fitted ? { PROJECTOR_OPTICS:1 } : ae86 ? {} : { FITTED_LENSES:1 }),
@@ -49,6 +51,9 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3,toneMapped:false,
     vertexShader:`
       uniform vec3 hinge;
+      #ifdef PICKUP_REVERSE
+        uniform float reversePower;
+      #endif
       attribute float lensRole;
       attribute vec4 lampState;
       attribute float lift;
@@ -113,6 +118,9 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           float turn=code==8. ? l : r;
           lightColor=turn<.5 ? tail : vec4(1.,.025,.009,turn>1.5 ? .94 : 0.);
         }
+        #ifdef PICKUP_REVERSE
+          if(code==11.) lightColor=vec4(.90,.94,1.,.92*reversePower);
+        #endif
         if(code==10.) lightColor=vec4(.89,.81,.63,night>.5 ? .49 : 0.);
         #ifdef FITTED_LENSES
           optic = vec4(lensLocal, code, night);

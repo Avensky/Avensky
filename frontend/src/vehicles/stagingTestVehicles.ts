@@ -45,6 +45,9 @@ export const roadMetadata = new Map(normalized.map(row=>[row.id,{...row,index:po
 // The single cab was released after the five-slot sheet. The menu shows
 // its neutral profile until the garage renders the player's own finish.
 export const singleCabFordId = "review-cars3-ford-f-150-raptor";
+export const platinumId = "review-f450-platinum";
+export const stockTrxId = "review-cars3-2021-ram-1500-trx";
+export const usesPickupProfile = (id:string) => id===singleCabFordId || id===platinumId || id===stockTrxId;
 
 // Fixed slots are independent of the garage sort and manifest order. The
 // private strip contains five 256 by 150 renders of the released trucks.
