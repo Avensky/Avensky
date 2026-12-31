@@ -16,6 +16,14 @@ const palmSurfaces = new Set([
   "palmStreets", "palmStation", "palmCrossing", "palmCycle", "bajaTrail",
 ].map(name => fileURLToPath(new URL(`../../avenlab-server/src/world/${name}.json`, import.meta.url)).replaceAll("\\", "/")));
 
+// The terrain sampler uses both surveys at the bridge approaches. Keep the
+// same lossless staging representation for these and the connected lane data.
+const streetInputs = new Set([
+  "../src/worldBuilder/generation/miniSanDiegoSurvey.json",
+  "../src/worldBuilder/generation/binationalSurvey.json",
+  "../src/worldBuilder/roads/southBayRoadSections.json",
+].map(path => fileURLToPath(new URL(path, import.meta.url)).replaceAll("\\", "/")));
+
 /** Native JSON transforms can round decimal collider measurements before
  * emitting JavaScript. An exact f32 halfway value then hashes to the adjacent
  * float. Preserve the source text for the same JSON.parse used by Node and
@@ -30,7 +38,7 @@ export function exactRegionalCatalogs(): Plugin {
     enforce: "post",
     transform(_code, id) {
       const path = id.replaceAll("\\", "/");
-      if (!catalogs.has(path) && !(staging && palmSurfaces.has(path))) return;
+      if (!catalogs.has(path) && !(staging && (palmSurfaces.has(path) || streetInputs.has(path)))) return;
       const source = readFileSync(id, "utf8");
       JSON.parse(source);
       // Preserve every numeric token. The receiver counts uncompressed JS

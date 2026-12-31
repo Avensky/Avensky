@@ -44,13 +44,14 @@ test("measured catalog fingerprints survive Vite dev and both staging and produc
   }
 });
 
-async function verifySurfaces(t, names, minimumSaved) {
-  const expected = await Promise.all(names.map(async name =>
-    (await import("../../avenlab-server/src/world/" + name + ".json", { with: { type: "json" } })).default));
+async function verifySurfaces(t, names, minimumSaved, root = "../../avenlab-server/src/world/") {
+  const paths = names.map(name => root + name + ".json");
+  const expected = await Promise.all(paths.map(async path =>
+    (await import(path, { with: { type: "json" } })).default));
   const entry = "virtual:palm-surface-parity";
-  const source = names.map(name =>
-    `import ${name} from "../../avenlab-server/src/world/${name}.json";`).join("\n")
-    + "\nglobalThis.palmSurfaces = [" + names.join(",") + "];";
+  const source = paths.map((path, i) =>
+    `import data${i} from ${JSON.stringify(path)};`).join("\n")
+    + "\nglobalThis.palmSurfaces = [" + paths.map((_, i) => "data" + i).join(",") + "];";
   async function bundle(mode) {
     const result = await build({ mode, configFile: false, logLevel: "error",
       plugins: [exactRegionalCatalogs(), {
@@ -67,7 +68,7 @@ async function verifySurfaces(t, names, minimumSaved) {
   runInNewContext(packed, context);
   assert.deepEqual(JSON.parse(JSON.stringify(context.palmSurfaces)), expected);
   const saved = Buffer.byteLength(original) - Buffer.byteLength(packed);
-  t.diagnostic("Staging Palm bundle saved " + saved + " bytes before transport compression");
+  t.diagnostic("Staging bundle saved " + saved + " bytes before transport compression");
   assert.ok(saved > minimumSaved);
 }
 
@@ -78,4 +79,9 @@ test("Palm staging surfaces reproduce every native coordinate in a smaller clien
 
 test("Exit 4 road, guides and paint round-trip exactly and save over 200 kB on staging", async t => {
   await verifySurfaces(t, ["palmExit4", "palmExit4Paint"], 200000);
+});
+
+test("Both terrain surveys and South Bay road sections retain all samples and save over 400 kB", async t => {
+  await verifySurfaces(t, ["generation/miniSanDiegoSurvey", "generation/binationalSurvey",
+    "roads/southBayRoadSections"], 400000, "../src/worldBuilder/");
 });
