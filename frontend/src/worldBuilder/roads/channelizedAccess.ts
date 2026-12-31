@@ -99,7 +99,10 @@ export function delawareAccess(sections:P[]) {
   const {x,half,north}=delaware;
   const lip=sections.filter(r=>Math.abs(r[0]-x)<=half).map(([u,y,z,n,,,,fall])=>[u,y-(z-n)*fall,n]);
   const [,,z]=sections.find(r=>r[0]===x)!;
-  return splitAccess(lip,[x,5.48,z-north]);
+  // The dry block slopes across Delaware. Fit the end crown above the
+  // high (west) edge, including the 45 mm fall to each gutter. The lip
+  // stays fixed and the shared grade carries through the whole approach.
+  return splitAccess(lip,[x,5.60,z-north]);
 }
 
 export const delawareIsland=(sections:P[])=>delawareAccess(sections).island;

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import west from "../../avenlab-server/src/world/palmWest.json" with {type:"json"};
 import rainbow from "../../avenlab-server/src/world/palmRainbow.json" with {type:"json"};
+import ground from "../../avenlab-server/src/world/streetGround.json" with {type:"json"};
 import { strandStops } from "../src/worldBuilder/roads/strandJunctions.ts";
 import { palmJunction } from "../src/worldBuilder/roads/approachPlan.ts";
 import { delawareAccess,splitAccess } from "../src/worldBuilder/roads/channelizedAccess.ts";
@@ -46,6 +47,20 @@ test("Delaware separates a right in and right out and keeps its island in the na
   assert.throws(()=>splitAccess(rows[0].toReversed(),point(length,0)),/Order the lip/);
 });
 
+// Use the installed SW–NE diagonal. A bilinear average can hide a high
+// corner under one wheel even when the road centre has enough clearance.
+function dryHeight(x,z) {
+  for(const p of ground.patches) {
+    const u=(x-p.x)/p.step,v=(z-p.z)/p.step;
+    const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
+    if(i<0||j<0||j+1>=p.rows.length||i+1>=p.rows[j].length)continue;
+    const [nw,ne]=p.rows[j].slice(i,i+2),[sw,se]=p.rows[j+1].slice(i,i+2);
+    if([nw,ne,sw,se].includes(-32768))continue;
+    return (a+b<=1?nw*(1-a-b)+ne*a+sw*b:se*(a+b-1)+sw*(1-a)+ne*(1-b))/100;
+  }
+  throw Error("No ground grid under the channelized approach");
+}
+
 test("Both Delaware turn guides keep four tires on grade around the island and curb returns",()=>{
   const {island}=delawareAccess(west.sections);
   const junction=west.junctions.find(j=>j.name==="Delaware");
@@ -72,6 +87,7 @@ test("Both Delaware turn guides keep four tires on grade around the island and c
       const [,h,c,n,,,,fall]=samplePalm(west.sections,u);
       const ground=v>=n?h-(c-v)*fall:elevation(west.deck,u,v);
       assert.ok(Math.abs(ground-y)<.09,"tire off pavement at "+[u,v]);
+      if(v<n)assert.ok(ground-dryHeight(u,v)>.025,"dirt reaches tire at "+[u,v]);
       assert.ok(!covers([u,y,v],island),"tire on island at "+[u,v]);
     }
   }
