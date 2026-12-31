@@ -289,6 +289,12 @@ mod tests {
             car.throttle = if settle || ending { 0. } else { (0.45*(goal-speed)).clamp(0., 1.) };
             car.brake = if settle || ending { 1. } else { (0.30*(speed-goal)).clamp(0., 1.) };
             car.handbrake = if ending && speed < 0.5 { 1. } else { 0. };
+            // Park on the loose slope once the service brake has slowed the car.
+            // The normal tire anchors must hold it without any body correction.
+            if hill && ending && speed < 0.25 {
+                car.cockpit.enabled = true;
+                car.cockpit.gear = 8;
+            }
             car.steer = if ending { 0. } else {
                 (-(2.*car.config.wheelbase()*lateral).atan2((lateral*lateral+forward*forward).max(0.25))
                     / car.config.max_steer_angle).clamp(-1., 1.)
