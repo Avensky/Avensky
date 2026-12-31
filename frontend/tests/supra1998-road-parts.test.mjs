@@ -7,6 +7,8 @@ import { mountLicensePlate } from "../src/vehicles/cosmetics/licensePlate.ts";
 import { mountPartPaint } from "../src/vehicles/cosmetics/partFinish.ts";
 import { pilotRoadParts } from "../src/vehicles/damage/pilotRoadParts.ts";
 import { fitSupra1998 } from "../src/vehicles/damage/supra1998Fits.ts";
+import { stagingModelScale } from "../src/vehicles/stagingModelScale.ts";
+import { supra98Ground } from "../src/vehicles/tools/factoryWheelFit.ts";
 import { stagingTestVehicle } from "../src/vehicles/stagingTestVehicles.ts";
 import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
 
@@ -24,7 +26,9 @@ function stagingCar(t) {
     steering.attach(wheel);
   }
   const body = new Group().add(root, steering);
-  body.position.y = -car.originY;
+  const scale = stagingModelScale(car.id);
+  body.scale.setScalar(scale);
+  body.position.y = -car.originY - supra98Ground * scale;
   const world = new Scene().add(body);
   t.after(prepareTrialSurfaces(car.id, root, steering));
   return { root, world };
