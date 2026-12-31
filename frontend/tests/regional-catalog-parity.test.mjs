@@ -44,9 +44,7 @@ test("measured catalog fingerprints survive Vite dev and both staging and produc
   }
 });
 
-test("Palm staging surfaces reproduce every native coordinate in a smaller client bundle", async t => {
-  const names = ["palmRainbow", "palmMain", "palmWalks", "palmLoop", "palmWest", "palmNorth", "palmMedians",
-    "palmStreets", "palmStation", "palmCrossing", "palmCycle", "bajaTrail"];
+async function verifySurfaces(t, names, minimumSaved) {
   const expected = await Promise.all(names.map(async name =>
     (await import("../../avenlab-server/src/world/" + name + ".json", { with: { type: "json" } })).default));
   const entry = "virtual:palm-surface-parity";
@@ -70,5 +68,14 @@ test("Palm staging surfaces reproduce every native coordinate in a smaller clien
   assert.deepEqual(JSON.parse(JSON.stringify(context.palmSurfaces)), expected);
   const saved = Buffer.byteLength(original) - Buffer.byteLength(packed);
   t.diagnostic("Staging Palm bundle saved " + saved + " bytes before transport compression");
-  assert.ok(saved > 500000);
+  assert.ok(saved > minimumSaved);
+}
+
+test("Palm staging surfaces reproduce every native coordinate in a smaller client bundle", async t => {
+  await verifySurfaces(t, ["palmRainbow", "palmMain", "palmWalks", "palmLoop", "palmWest", "palmNorth", "palmMedians",
+    "palmStreets", "palmStation", "palmCrossing", "palmCycle", "bajaTrail"], 500000);
+});
+
+test("Exit 4 road, guides and paint round-trip exactly and save over 200 kB on staging", async t => {
+  await verifySurfaces(t, ["palmExit4", "palmExit4Paint"], 200000);
 });
