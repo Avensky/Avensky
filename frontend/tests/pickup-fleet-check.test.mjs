@@ -33,6 +33,18 @@ test("the F-150 bed release remains independently reviewed", () => {
   assert.equal(ford.size, 15375836);
 });
 
+// Keep both Crew Cab tiers on the same reviewed bed even in CI without model access.
+test("Ridge 62 uses the repaired Crew Cab bed in the garage and at distance", () => {
+  const id = "review-f150-raptor-crew";
+  const near = reserveFleetPortrait(id, new Set());
+  const road = distance.find(row => row.id === id);
+  assert.equal(near.sha256, "1147a416863930689009ac2d6d82da1e8ad7812200c1b19f80182e2561e6c553");
+  assert.equal(near.size, 16235080);
+  assert.deepEqual(centers[near.sha256], [-.004252, .96841, -.001578]);
+  assert.equal(road.sha256, "ca3adcee1cf90b43746b3c9d91011f70ccf11f5098da4e09a3a919d62ebf71b4");
+  assert.equal(road.size, 9230412);
+});
+
 test("the neutral Ford profile cannot excuse a broken sheet index on another truck", () => {
   const truck = workshopMetadata.get(tacoma);
   const saved = truck.index;

@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { Box3, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from "three";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
+import { auditF150Bed } from "./helpers/f150-bed-clearance.mjs";
 import { crewFits } from "../src/vehicles/cosmetics/crewPatrolFit.ts";
 import { crewEquipment, needsCrewEquipment } from "../src/vehicles/cosmetics/crewEquipment.ts";
 import { hidePickupProps, pickupEquipment, togglePickupProp } from "../src/vehicles/cosmetics/pickupEquipment.ts";
@@ -70,6 +71,8 @@ function labelsFor(t) {
 function check(t,id,root,real=false) {
   const labels=labelsFor(t);
   const profile=pickupPatrol(id),fit=crewFits.get(id), equipment=pickupEquipment(id);
+  const bed=real && id===crew ? auditF150Bed(root,{crew:true}) : undefined;
+  if (bed) assert.equal(bed.cases.length,24);
   const materials=new Map();
   root.traverse(node=>{if(node.isMesh)materials.set(node,node.material);});
   const copy=root.clone(true);
@@ -91,6 +94,7 @@ function check(t,id,root,real=false) {
       assert.equal(!!root.getObjectByName("Patrol lightbar"),parts.lightbar);
       assert.equal(!!root.getObjectByName("Border brush guard"),parts.guard);
       assert.equal(labels.filter(label=>label==="BP "+profile.unit).length,parts.graphics?2:0);
+      if (bed && mask===7) assert.deepEqual(auditF150Bed(root,{crew:true}),bed,"Ridge 62 changed the stock bed");
       for(const name of Object.keys(fit.panels)){
         const mesh=root.getObjectByName(name);
         assert.equal(mesh.material!==paint.get(mesh),parts.graphics);
@@ -123,6 +127,7 @@ function check(t,id,root,real=false) {
     for(const {node} of equipment)assert.equal(root.getObjectByName(node).visible,true);
   }
   restore();
+  if (bed) assert.deepEqual(auditF150Bed(root,{crew:true}),bed,"Removing Ridge 62 changed the stock bed");
   for(const [node,m] of materials)assert.equal(node.material,m);
   if(fit.rack){
     root.getObjectByName(fit.rack.group).position.y+=.02;
