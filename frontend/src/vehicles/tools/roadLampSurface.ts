@@ -101,7 +101,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           bool frontCover = code == 3. || ((code == 6. || code == 7.) && p.z > 2.);
           bool rearCover = code == 5. && p.y < .6;
           #endif
-          if ((frontCover && mod(lostCovers, 2.) > .5) || (rearCover && lostCovers > 1.5)) {
+          if ((frontCover && mod(lostCovers, 2.) > .5) || (rearCover && mod(lostCovers, 4.) > 1.5)) {
             gl_Position = vec4(2., 2., 2., 1.);
             return;
           }
@@ -161,6 +161,8 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
           }
         #endif
         #ifdef AE86_OPTICS
+          // The fitted Mesa reflector takes over the factory fog circuit.
+          if(code == 3. && lostCovers >= 4.) lightColor.a = 0.;
           pane = code == 4. || code == 6. || code == 7. ? p : vec3(0.);
           // Keep both signals independent when the brakes or tails are on.
           intensity = vec2(tail.a, (p.x > -.029 ? l : r) > 1.5 ? .95 : 0.);

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { AdditiveBlending, Group, SpotLight, Vector3, type InstancedMesh, type Mesh } from "three";
+import type { Ae86Lighting } from "../../vehicles/tools/ae86Lighting";
 import { AE_HINGE, lensProfiles } from "../../vehicles/tools/roadLamps";
 import { setHeadlightOutput } from "../../vehicles/tools/headlightBeam";
 import { prepareRoadLampSurface } from "../../vehicles/tools/roadLampSurface";
@@ -10,7 +11,7 @@ import type { VehiclePartHinge } from "./vehiclePartRig";
 const xAxis = new Vector3(1, 0, 0);
 const popupPivot = new Vector3(...AE_HINGE);
 
-export function GarageVehicleDiagnosticsScene({ vehicle, popup, trunk }: { vehicle: string; popup?: VehiclePartHinge; trunk?: VehiclePartHinge }) {
+export function GarageVehicleDiagnosticsScene({ vehicle, popup, trunk, ae86Lights }: { vehicle: string; ae86Lights?: Ae86Lighting; popup?: VehiclePartHinge; trunk?: VehiclePartHinge }) {
   const invalidate = useThree(s => s.invalidate);
   const test = useGarageDiagnostics(state => state.tests[vehicle] ?? EMPTY_GARAGE_TEST);
   useEffect(() => { invalidate(); }, [test, invalidate]);
@@ -43,10 +44,12 @@ export function GarageVehicleDiagnosticsScene({ vehicle, popup, trunk }: { vehic
     const high = test.lights === "high";
     if (lens && overlay.current) {
       const [mode, brake, left, right] = garageLampState(test, elapsed);
+      const missing = ae86Lights?.updateFogs(mode === 1) ?? 0;
       overlay.current.count = mode || brake || left || right ? 1 : 0;
       if (lens.state.getX(0) !== mode || lens.state.getY(0) !== brake ||
           lens.state.getZ(0) !== left || lens.state.getW(0) !== right ||
-          lens.lift.getX(0) !== Math.fround(lift)) {
+          lens.lift.getX(0) !== Math.fround(lift) || (lens.covers && lens.covers.getX(0) !== missing)) {
+        lens.covers?.setX(0, missing);
         lens.state.setXYZW(0, mode, brake, left, right);
         lens.lift.setX(0, lift);
         lens.upload();

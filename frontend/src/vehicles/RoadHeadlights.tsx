@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Group, SpotLight, Vector3 } from 'three';
 import { useFleetPoseReader } from '../hooks/usePhysicsInterpolator';
@@ -11,14 +11,13 @@ import { stagingModelScale } from './stagingModelScale';
 import { fittedBeamHeight, fittedBeamMounts, subscribeLampFit } from './tools/completeRoadLamps';
 import { reviewBeamMounts } from './tools/reviewLamps';
 import { stagingTestVehicle } from './stagingTestVehicles';
-import { AE_HINGE, lensProfiles, placeModel, popupAngle } from './tools/roadLamps';
+import { AE_HINGE, lensProfiles, placeModel } from './tools/roadLamps';
 import { useRenderSettingsStore } from '../store/presentation/renderSettingsStore';
 
 // Two real road lights for the driver. Remote lenses are drawn by ExteriorMarkers.
 export function RoadHeadlights({car}: {car:RosterEntity}) {
   const read = useFleetPoseReader();
   const shadows = useRenderSettingsStore(s => s.shadows && !s.lowDetail);
-  const lift=useRef(0);
   const model = car.vehicle_id ?? '';
   const fitted = useSyncExternalStore(subscribeLampFit, () => fittedBeamMounts(car.id, model), () => undefined);
   const measured = reviewBeamMounts.get(model) ?? fitted;
@@ -46,7 +45,7 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
   },[mounts,modelScale]);
   useLayoutEffect(() => { rig.setShadows(shadows); }, [rig, shadows]);
   useEffect(() => () => rig.lights.forEach(light=>light.dispose()),[rig]);
-  useFrame((_,dt) => {
+  useFrame(({clock},dt) => {
     const pose = read(car.id);
     if (!pose || !mounts) {
       for (const lamp of rig.lights) applyHeadlightBeam(lamp, false, false);
@@ -62,11 +61,11 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
     else placeModel(rig.root,car,rig.offset);
     const high = Boolean((pose.cluster_mask ?? 0) & 8);
     const on = high || Boolean((pose.vehicle_mask ?? 0) & VehicleFlags.HEADLIGHTS);
-    lift.current=popupAngle(lift.current,on,high,dt);
+    const lift = car.ae86Lights?.lift(clock.elapsedTime,dt,on,high) ?? 0;
     for (const [i,lamp] of rig.lights.entries()) {
       if(car.vehicle_id==='ae86'){
         const [,y,z]=mounts[i];
-        const dy=y-AE_HINGE[1], dz=z-AE_HINGE[2], a=lift.current;
+        const dy=y-AE_HINGE[1], dz=z-AE_HINGE[2], a=lift;
         lamp.position.setY(AE_HINGE[1]+dy*Math.cos(a)-dz*Math.sin(a));
         lamp.position.setZ(AE_HINGE[2]+dy*Math.sin(a)+dz*Math.cos(a));
       } else if (model === "stage-supra-1998") {

@@ -11,10 +11,11 @@ import { useHeroLoadouts, type HeroAppearance } from "./cosmetics/heroLoadouts";
 import { normalizeAe86Parts } from "./cosmetics/ae86Parts";
 import { ae86Donors, ae86Installed, ae86Edition, ae86Preset, useAe86Status } from "./ae86Installed";
 import { loadAe86Parts, heroPaint } from "./loadAe86Parts";
+import type { Ae86Lighting } from "./tools/ae86Lighting";
 import { assembleAe86Parts } from "./tools/ae86Parts";
 
-type Road = { body: RefObject<Object3D | null>; entityId?: string; setup?: boolean };
-type Props = { style?: Partial<HeroAppearance>; studio?: boolean; stock?: Object3D; road?: Road };
+type Road = { lighting: Ae86Lighting; body: RefObject<Object3D | null>; entityId?: string; setup?: boolean };
+type Props = { lighting?: Ae86Lighting; style?: Partial<HeroAppearance>; studio?: boolean; stock?: Object3D; road?: Road };
 type Sources = Awaited<ReturnType<typeof loadAe86Parts>>;
 
 export function DrivingAe86Parts(road: Road) {
@@ -31,7 +32,7 @@ export function DrivingAe86Parts(road: Road) {
       finish:a.finish, metallic:a.metallic };
   }));
   const own = !road.entityId || local === road.entityId;
-  return <Ae86Exterior road={road} style={own && (changing || road.setup) ? preview : saved}/>;
+  return <Ae86Exterior road={road} lighting={road.lighting} style={own && (changing || road.setup) ? preview : saved}/>;
 }
 
 export function Ae86Exterior(props: Props) {
@@ -67,7 +68,7 @@ function followBody(root: Object3D, body: Object3D) {
   root.visible = body.visible;
 }
 
-function Mounted({sources, stock, studio, style, road, mask}: Props & { sources: Sources; mask: number }) {
+function Mounted({sources, lighting, stock, studio, style, road, mask}: Props & { sources: Sources; mask: number }) {
   const create = useCallback(() => assembleAe86Parts(sources), [sources]);
   const rig = useCommittedResource(create);
   const invalidate = useThree(s => s.invalidate);
@@ -79,6 +80,10 @@ function Mounted({sources, stock, studio, style, road, mask}: Props & { sources:
     invalidate();
     if (studio) useAe86Status.setState(mask);
   }, [rig, stock, studio, style, mask, invalidate]);
+  const mesaFogs = style?.ae86_parts?.fogs === "mesa";
+  useLayoutEffect(() => {
+    if (mesaFogs && rig?.setFogPower) return lighting?.mountFogs(rig.setFogPower);
+  }, [lighting, mesaFogs, rig]);
   useFrame(() => {
     if (!rig) return;
     const body = road?.body.current;
