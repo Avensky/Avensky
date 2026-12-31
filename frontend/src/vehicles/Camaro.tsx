@@ -348,7 +348,7 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
       );
       rig.spin.rotation.x = wheelSpinAngles.current[index];
     });
-  });
+  }, -20);
 
   {
     /* <Dust /> */

@@ -1,13 +1,36 @@
-import { Box3, Vector3, type Matrix4, type Mesh } from "three";
+import { AttachedBindMode, Box3, SkinnedMesh, Vector3, type Matrix4, type Mesh, type Object3D } from "three";
 
 export type MirrorSide = "left" | "center" | "right";
 export type Pane = { indices: number[]; bounds: Box3; triangles: number[] };
+
+// The wrecker exports its mirror glass in the skinned body draw. Support
+// only panes rigidly bound to a single cab bone in this instance. A mixed
+// skeleton or a flexing pane keeps its native reflective surface.
+export function paneMount(mesh: Mesh, root: Object3D) {
+  if (!(mesh instanceof SkinnedMesh)) return { anchor: mesh, bind: undefined };
+  const { mirrorPane, skinWeight, skinIndex } = mesh.geometry.attributes;
+  if (!mirrorPane || !skinWeight || !skinIndex || mesh.bindMode !== AttachedBindMode) return;
+  let joint: number | undefined;
+  for (let i=0; i<mirrorPane.count; i++) {
+    if (mirrorPane.getX(i)<=.99) continue;
+    joint ??= skinIndex.getX(i);
+    if (skinIndex.getX(i)!==joint || skinWeight.getX(i)!==1 ||
+        skinWeight.getY(i) || skinWeight.getZ(i) || skinWeight.getW(i)) return;
+  }
+  if (joint===undefined) return;
+  const anchor=mesh.skeleton.bones[joint], offset=mesh.skeleton.boneInverses[joint];
+  if (!anchor || !offset) return;
+  let parent: Object3D | null=anchor;
+  while (parent && parent!==root) parent=parent.parent;
+  if (!parent) return;
+  return { anchor, bind: offset.clone().multiply(mesh.bindMatrix) };
+}
 
 // Work in the chassis frame, after each imported model's scale and yaw.
 // A reflective chrome strip can share a draw with both side mirrors. Only
 // triangles entirely inside a registered glass mask are camera surfaces.
 export function cabinPanes(mesh: Mesh, local: Matrix4, dedicated = false) {
-  if (Array.isArray(mesh.material) || !mesh.material.visible || "isSkinnedMesh" in mesh) return;
+  if (Array.isArray(mesh.material) || !mesh.material.visible) return;
   const { mirrorFace, mirrorMask, mirrorVertices } = mesh.material.userData;
   const { attributes, index, drawRange } = mesh.geometry;
   const pos = attributes.position, mask = attributes.mirrorPane;
@@ -48,7 +71,10 @@ export function cabinPanes(mesh: Mesh, local: Matrix4, dedicated = false) {
     const size=pane.bounds.getSize(point);
     const span=Math.hypot(size.x,size.y,size.z);
     // Reject registration drift and surfaces with no projected area.
-    if (!(span>=.035 && span<=.58 && size.x>.015 && size.y>.01)) result.delete(key);
+    // A truck can stack a spot mirror below the main pane. Only surveyed
+    // mask triangles get the taller envelope, never an entire material.
+    const stacked = allowed && key!=="center" && size.y>size.x && Math.hypot(size.x,size.z)<=.58;
+    if (!(span>=.035 && span<=(stacked ? .85 : .58) && size.x>.015 && size.y>.01)) result.delete(key);
   }
   if (result.size) return result;
 }

@@ -66,7 +66,7 @@ export function SocketCar({ entityId, model }: { entityId: string; model: "enfor
       if (model === "enforcer") fitEnforcerSnapshot(corners[i], body.current, assembly.carrier);
       if (model === "timecar") fitTimecarSnapshot(corners[i], body.current, assembly.carrier);
     }
-  });
+  }, -20);
   return <group ref={assembly} visible={false} dispose={null}>
     <group ref={body}><group ref={visual}><primitive object={rig.root} /></group></group>
     {rig.wheels.map((wheel,i) => wheel && <primitive key={corners[i]} object={wheel.carrier} />)}

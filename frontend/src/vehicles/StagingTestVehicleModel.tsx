@@ -1,3 +1,4 @@
+import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { ElectraGlidePresentation } from "./ElectraGlidePresentation";
 import { cargoView } from "../world/longbedCargo";
 import { bindLampFit } from "./tools/completeRoadLamps";
@@ -95,7 +96,8 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     return { scale, position: new Vector3().fromArray(origin).negate().multiply(scale), yaw: MathUtils.degToRad(yaw) };
   }, [vehicle.transform]);
   const { root, steering, rolling, rotors, equipment, electra } = useMemo(() => {
-    const root = vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene.clone(true);
+    const root = vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene)
+      : vehicle.id === "review-w09-wrecker" ? cloneSkinned(scene) : scene.clone(true);
     if (trophy) fitBajaCoilovers(root);
     root.updateMatrixWorld(true);
     // Drone blade geometry may be offset from its local origin.

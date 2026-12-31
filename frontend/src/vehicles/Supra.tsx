@@ -130,7 +130,7 @@ export const Supra = forwardRef<Group, SupraProps>(function Supra(
     const isFirstPerson = isLocalPlayer && cameraMode === "FIRST_PERSON";
     const interpolation = Math.min(delta / 3, 1);
     updateVehicleGlass(rig.glassMaterials, isFirstPerson, interpolation);
-  });
+  }, -20);
 
   return (
     <>

@@ -6,7 +6,7 @@ import {mirrorParts} from './mirrorParts.ts';
 import {splitVehicleAssembly,splitGarageSteering} from '../../game/preview/splitGarageSteering.ts';
 import type {VehicleModelId} from '../tools/vehicleModelPaths';
 
-import {cabinPanes, type MirrorSide as Side} from "./cabinPanes.ts";
+import {cabinPanes, paneMount, type MirrorSide as Side} from "./cabinPanes.ts";
 import {fitVehicleMirrors} from "../tools/vehicleMirrors.ts";
 const degree = Math.PI / 180;
 
@@ -21,7 +21,11 @@ function glassTrim(root:Object3D, mesh:Mesh, model:string, budget:object, rearZ:
     /^(fortuner_mirror|landcruiser_mirror)$/i.test(slot));
   if (!dedicated && !mesh.material.userData.mirrorFace && !mesh.material.userData.mirrorMask) return;
   const original=mesh.geometry, pos=original.attributes.position;
-  const local=root.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
+  const mount=paneMount(mesh,root);
+  if(!mount) return;
+  const {anchor,bind}=mount;
+  const local=root.matrixWorld.clone().invert().multiply(anchor.matrixWorld);
+  if(bind) local.multiply(bind);
   const panes=cabinPanes(mesh,local,dedicated);
   if (!panes) return;
   for (const key of claimed) panes.delete(key);
@@ -52,6 +56,17 @@ function glassTrim(root:Object3D, mesh:Mesh, model:string, budget:object, rearZ:
     source.removeFromParent();
     face.dispose();
     if(!surface)return;
+    // Keep vehicles behind a tall commercial mirror in proportion. Preserve
+    // the normal side sensor's horizontal field without adding a spot camera.
+    if(!center && !Array.isArray(mesh.material) && mesh.material.userData.mirrorMask) {
+      const size=surface.mirror.geometry.boundingBox!.getSize(v);
+      if (size.y>size.x) {
+        const halfWidth=Math.tan(camera.fov*degree/2)*camera.aspect;
+        camera.aspect=Math.max(.32,size.x/size.y);
+        camera.fov=2*Math.atan(halfWidth/camera.aspect)/degree;
+        camera.updateProjectionMatrix();
+      }
+    }
     root.add(camera);
     surface.mirror.name='driver-'+side+'-mirror-display';
     // Right-hand panes can be exported with reversed winding.
@@ -70,8 +85,15 @@ function glassTrim(root:Object3D, mesh:Mesh, model:string, budget:object, rearZ:
       let node: Object3D | null=mesh;
       while (node && node!==root && node.visible) node=node.parent;
       // A detached door must not leave a floating image on the car.
-      mesh.updateWorldMatrix(true,false);
-      currentLocal.copy(root.matrixWorld).invert().multiply(mesh.matrixWorld);
+      anchor.updateWorldMatrix(true,false);
+      currentLocal.copy(root.matrixWorld).invert().multiply(anchor.matrixWorld);
+      if(bind) {
+        currentLocal.multiply(bind);
+        if(node===root) {
+          node=anchor;
+          while (node && node!==root && node.visible) node=node.parent;
+        }
+      }
       const aligned=node===root && mesh.geometry===(geometry??original) &&
         currentLocal.elements.every((e,i)=>Math.abs(e-local.elements[i])<.001);
       for(const surface of screens.values()) {

@@ -253,7 +253,7 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
       headlightRef.current.rotation.x = headlightRotation.current;
     }
 
-  });
+  }, -20);
 
   return (
     <>
