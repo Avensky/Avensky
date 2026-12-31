@@ -1,3 +1,4 @@
+import { miataBasePreview } from "./miataBase.ts";
 import manifest from "../../scripts/pending-fleet.json" with {type:"json"};
 
 // Display metadata only. The approved manifest, asset URLs and server IDs
@@ -12,8 +13,8 @@ const models: Record<string,string> = {
   "review-supra-jza80-versus": "Solana GT-S",
   "review-corvette-stingray-harlows": "Torrey V8",
 };
-export const roadCatalog = manifest.map(row => {
+export const roadCatalog = [...manifest.map(row => {
   const model = models[row.id];
   // Keep the make for catalog filters and portrait selection.
   return model ? { ...row, make: "Avensky", label: model } : row;
-});
+}), miataBasePreview()];

@@ -1,5 +1,7 @@
 import { mountEmergencySiren } from "./emergencySiren.ts";
 import { stagingRecordedSirenBank } from "./recordedSirenAssets.ts";
+import { AMBULANCE_ID } from "./emergencyLenses.ts";
+import { MAX_EMERGENCY_SNAPSHOT_AGE_MS } from "./emergencySignals.ts";
 import { worldEmergencyFrame } from "./emergencySnapshot.ts";
 import type { SharedVehicleAudio } from "../../audio/sharedAudio";
 import type { PhysicsSnapshot } from "../../store/session/networkStore";
@@ -8,7 +10,7 @@ type Point = [number,number,number];
 
 /** Called exclusively by the shared driving-audio owner. A parked ambulance
  * can sound even when there is no running engine. Bounded, disposable voices. */
-export function createWorldEmergencyAudio() {
+export function createWorldEmergencyAudio(bankFor = stagingRecordedSirenBank) {
   const voices = new Map<string,ReturnType<typeof mountEmergencySiren>>();
   let owner: SharedVehicleAudio | null = null;
   const silence = ()=>{
@@ -22,6 +24,15 @@ export function createWorldEmergencyAudio() {
       ear: Point, forward: Point, spatial: boolean, maxVoices: number) {
       if (!runtime || runtime.context.state!=="running") {silence();return;}
       if (owner!==runtime){silence();owner=runtime;}
+      // Prepare the released loops while a nearby ambulance is still silent.
+      // Otherwise every first activation starts the procedural fallback while
+      // the private recording downloads. No voice or autoplay is created here.
+      const age=now-(snapshot.received_at_ms??NaN);
+      const nearby=Number.isFinite(age)&&age>=0&&age<=MAX_EMERGENCY_SNAPSHOT_AGE_MS &&
+        snapshot.entities.some(entity=>entity.vehicle_id===AMBULANCE_ID&&!entity.health?.defeated&&
+          entity.position.every(Number.isFinite)&&Math.hypot(...entity.position.map((v,i)=>v-ear[i]))<=110);
+      const bank=nearby?bankFor(runtime.context):null;
+      if(bank)void bank.prepare();
       const active=snapshot.entities.flatMap(entity=>{
         if (!entity.emergency || !entity.position.every(Number.isFinite)) return [];
         const distance=Math.hypot(...entity.position.map((v,i)=>v-ear[i]));
@@ -32,8 +43,7 @@ export function createWorldEmergencyAudio() {
       const wanted=new Set(active.map(a=>a.entity.id));
       for(const [id,voice] of voices)if(!wanted.has(id)){voice.dispose();voices.delete(id);}
       if(!active.length)return;
-      const bank=stagingRecordedSirenBank(runtime.context);
-      void bank.prepare();
+      if(!bank)return;
       for(const {entity,distance,frame} of active){
         let voice=voices.get(entity.id);
         if(!voice){voice=mountEmergencySiren(runtime.context,runtime.output,bank);voices.set(entity.id,voice);}

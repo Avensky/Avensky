@@ -163,6 +163,9 @@ impl Server {
             if (work && request["garage_start"] != "home") || (!work && request.get("garage_start").is_some()) {
                 return Err("Choose Drive Out from the current Vehicle menu to start at home.".into());
             }
+            if !work && requested == "review-miata-mx5-base" {
+                return Err("Choose Drive Out from your normal regional home garage.".into());
+            }
             if !work && !world.is_staging_marina() && !world.regional_flight_practice() {
                 return Err("Choose Harbor Flight & Marina or the regional practice world.".into());
             }

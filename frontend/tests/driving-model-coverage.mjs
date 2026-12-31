@@ -15,6 +15,7 @@ const selective = new Set([
   "wrangler-sport-s-1941-2025",
 ]);
 const packed = new Set([
+  "miata-mx5-base",
   "miata-mx5-mx5",
   "model-3-realistic-graphics",
   "model-3-standard-source",
@@ -103,6 +104,7 @@ async function fixture(t, urls) {
     loader: await vite.ssrLoadModule("virtual:driving-loader"),
     metadata: (await vite.ssrLoadModule("/src/vehicles/stagingTestVehicles.ts")).roadMetadata,
     catalogs: [
+      (await vite.ssrLoadModule("/scripts/staging-miata-base.json")).default,
       (await vite.ssrLoadModule("/scripts/staging-fleet-geometry.json")).default,
       (await vite.ssrLoadModule("/scripts/staging-fleet-road.json")).default,
       (await vite.ssrLoadModule("/scripts/staging-fleet-driving.json")).default,

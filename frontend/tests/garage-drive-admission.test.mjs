@@ -1,3 +1,4 @@
+import miataBasePins from "../scripts/staging-miata-base.json" with { type: "json" };
 import electraPins from "../scripts/staging-electra-glide.json" with { type: "json" };
 import { sheriffElectra, cityElectra, touringElectra } from "../src/vehicles/electraFleet.ts";
 import assert from "node:assert/strict";
@@ -55,6 +56,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       "/models/staging-evaluation/vehicles/traffic/medium-truck.glb":true,
       "/models/staging-evaluation/vehicles/normalized/tacoma-baja.glb":true,
       "/models/staging-evaluation/vehicles/normalized/miata-mx5-mx5.glb":true,
+      ...Object.fromEntries(miataBasePins.map(pin=>[pin.url,true])),
       "/models/staging-detail/tacoma-baja-27.glb":true,
       "/models/staging-detail/trucks/tacoma-single-cab.glb":true,
       "/models/staging-detail/trucks/f150-single-cab.glb":true,
@@ -146,6 +148,11 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       assert.equal(garageTrialWorld({...view,worlds:[marina,{...main,regional_garage_fleet:false}]},motorcycle),undefined);
     }
     const miata = "review-miata-mx5-mx5";
+    const miataBase = "review-miata-mx5-base";
+    assert.equal(garageTrialWorld(view,miataBase),main);
+    assert.equal(garageTrialWorld({...view,regional_world_id:null},miataBase),undefined);
+    assert.equal(garageTrialWorld({...view,main_world_id:29},miataBase),undefined);
+    assert.equal(garageTrialWorld({...view,worlds:[marina,{...main,regional_garage_fleet:false}]},miataBase),undefined);
     assert.equal(garageTrialWorld(view,miata),main);
     assert.equal(garageTrialWorld({...view,regional_world_id:null},miata),undefined);
     assert.equal(garageTrialWorld({...view,main_world_id:29},miata),undefined);
@@ -180,10 +187,11 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       await assert.rejects(launchGarageFleet("stage-city-bus",()=>true),/WebGL/);
       await assert.rejects(launchGarageFleet(baja,()=>true),/WebGL/);
       await assert.rejects(launchGarageFleet(miata,()=>true),/WebGL/);
+      await assert.rejects(launchGarageFleet(miataBase,()=>true),/WebGL/);
       assert.equal(socket.sent.length,0);
     } finally { delete globalThis.location; }
     const departures = ["stage-city-bus",pickup,"review-cars3-ford-f-150-raptor",baja,
-      sheriffElectra,cityElectra,touringElectra,miata,"stage-medium-truck"];
+      sheriffElectra,cityElectra,touringElectra,miata,miataBase,"stage-medium-truck"];
     for (const vehicle of departures) {
       worldState.setState({map:null});
       network.setState({room_id:marina.id});
