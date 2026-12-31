@@ -1,3 +1,6 @@
+import { prepareReviewLampDraw } from "../src/vehicles/tools/reviewLampDraw.ts";
+import { VehicleFlags } from "../src/store/input/protocol/inputMasks.ts";
+import { SERVICE_BRAKE_LAMP } from "../src/vehicles/tools/roadLensData.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from "three";
@@ -195,4 +198,108 @@ test("Sport S applies clear glass only to both round covers without changing the
   position.setX(0, -30);
   unchanged(sport);
   geometry.dispose(); rear.geometry.dispose(); glass.dispose(); tail.dispose();
+});
+
+const palomar = "review-bmw-m3-e46-gtr-2005";
+
+// Stand-in triangles span each measured cell. The rest of the atlas is
+// intentionally empty to catch accidental use of the trim or reflectors.
+function palomarFixture() {
+  const model = new Group();
+  function atlas(vertices, indices) {
+    const g = new BufferGeometry(), p = new Float32BufferAttribute(vertices * 3, 3);
+    g.setAttribute("position", p).setIndex(new Array(indices).fill(0));
+    model.add(new Mesh(g, new MeshStandardMaterial({ name: "m:MAT_Lights_014" })));
+    let first = 0;
+    return (a, b, count, x, y, z, u, v, w) => {
+      for (const start of [a, b]) {
+        if (start === null) continue;
+        const side = start === a ? 1 : -1;
+        p.setXYZ(first, side*x, y, z);
+        p.setXYZ(first+1, side*u, y, w);
+        p.setXYZ(first+2, side*u, v, w);
+        for (let i = 0; i < count*3; i++) g.index.setX(start+i, first+i%3);
+        first += 3;
+      }
+    };
+  }
+  const front = atlas(3216, 9492), rear = atlas(1286, 3894), center = atlas(10, 18);
+  front(9312,9402,30, .546,.565,1.868, .608,.627,1.879);
+  front(8874,9030,52, .371,.526,1.857, .502,.644,1.878);
+  front(5112,5316,68, .627,.525,1.758, .777,.652,1.926);
+  front(1284,3210,14, .862,.487,.816, .864,.507,.925);
+  rear(2226,2613,40, .393,.732,-2.279, .499,.774,-2.246);
+  rear(3264,3459,65, .552,.786,-2.234, .681,.849,-2.196);
+  rear(2346,2733,50, .377,.669,-2.289, .482,.730,-2.259);
+  rear(3654,3774,40, .548,.680,-2.207, .676,.784,-2.195);
+  center(0,null,6, -.158,1.231,-1.275, .158,1.254,-1.275);
+  return model;
+}
+
+test("Palomar separates projectors, repeaters, red stops and white reverse cells", () => {
+  const model = palomarFixture(), stand = new Group();
+  stand.add(model);
+  stand.position.set(7,1,-3);
+  stand.rotation.y = .75;
+  assert.deepEqual(auditReviewLamps(palomar, model), { ok:true, headlights:164, brakes:186 });
+  const draw = prepareReviewLampDraw(palomar, model);
+  const {geometry, material} = draw.mesh;
+  const {position, lensRole, turnEdge, lampState} = geometry.attributes;
+  const counts = {};
+  for (let i=0; i<geometry.index.count; i+=3) {
+    const v = geometry.index.getX(i), role = lensRole.getX(v);
+    counts[role] = (counts[role] ?? 0) + 1;
+    if (role === 6 || role === 7) assert.equal(position.getX(v)>0, role === 6);
+  }
+  assert.deepEqual(counts, {1:60, 4:180, 5:6, 6:147, 7:147, 11:80, 12:104});
+  assert.ok(turnEdge.array.every(n => n === 0));
+  draw.update(VehicleFlags.BLINKER_LEFT, SERVICE_BRAKE_LAMP, 0, true);
+  assert.deepEqual([...lampState.array], [0,1,2,0]);
+  assert.equal(material.uniforms.reversePower.value, 1);
+  draw.update(VehicleFlags.BLINKER_LEFT, SERVICE_BRAKE_LAMP, .7, false);
+  assert.deepEqual([...lampState.array], [0,1,1,0]);
+  assert.equal(material.uniforms.reversePower.value, 0);
+  draw.update(VehicleFlags.HAZARDS, 8);
+  assert.deepEqual([...lampState.array], [2,0,2,2]);
+  draw.update(0,0,0,true);
+  assert.ok(draw.mesh.visible);
+  draw.update(0,0);
+  assert.equal(draw.mesh.visible, false);
+  draw.dispose();
+  const [front, rear, strip] = model.children;
+  strip.geometry.attributes.position.setY(0, NaN);
+  const fitted = measureReviewLamps(palomar,model);
+  assert.equal(fitted.brakes,180);
+  assert.ok(fitted.geometry.attributes.position.array.every(Number.isFinite));
+  fitted.geometry.dispose();
+  rear.position.x = .01;
+  assert.deepEqual(auditReviewLamps(palomar,model),invalid);
+  assert.equal(prepareReviewLampDraw(palomar,model),undefined);
+  rear.position.x = 0;
+  model.add(front.clone());
+  assert.deepEqual(auditReviewLamps(palomar,model),invalid);
+});
+
+test("Palomar rear clear panes ignore tint and restore the original shared mesh", () => {
+  const root = new Group(), glass = new MeshStandardMaterial({ name:"m:MAT_Glass_013", transparent:true });
+  const g = new BufferGeometry(), p = new Float32BufferAttribute(426*3,3);
+  p.setY(1,-2);
+  g.setAttribute("position",p).setIndex(Array.from({length:1452}, (_,i) =>
+    Number(i<138 || (i>=450 && i<600) || (i>=990 && i<1122))));
+  const shared = new Mesh(g,glass);
+  root.add(shared);
+  const undo = prepareTrialSurfaces(palomar,root);
+  const [window,lens] = shared.material;
+  assert.ok(window.userData.cabinWindow && lens.userData.opticalCover && !lens.userData.cabinWindow);
+  assert.deepEqual(shared.geometry.groups.map(group=>group.count),[1032,420]);
+  assert.ok(shared.geometry.index.array.every((v,i)=>v===Number(i>=1032)));
+  window.opacity=.85;
+  assert.ok(lens.opacity<.2);
+  undo();
+  assert.equal(shared.geometry,g);
+  assert.equal(shared.material,glass);
+  p.setY(1,0);
+  const reset = prepareTrialSurfaces(palomar,root);
+  assert.equal(shared.geometry,g);
+  reset();
 });

@@ -160,11 +160,11 @@ impl MixedRoom {
         );
         // A residential floor may use a different material than road pavement.
         let support = wheel_support(w, config, pose);
-        let result = if support.fixed == 4 && (!street || support.pavement == 4) {
+        let result = if support.fixed == config.wheels && (!street || support.pavement == config.wheels) {
             // Also tests the padded hull, occupancy and wheel support at spawn height.
             w.spawn_vehicle_at_site(id.into(), model, team, config, None, Some(grid))
         } else {
-            Err("All four tires need support at departure.".into())
+            Err("All tires need support at departure.".into())
         };
         match result {
             Ok(body) => {
@@ -223,7 +223,7 @@ pub(super) fn assert_drive_and_stop(
             peak_roll = peak_roll.max(roll);
             if tick == 90 {
                 assert!(distance.abs() < 0.1 && speed < 0.25, "{id} rolled at rest");
-                assert_eq!(w.wheels[&body].len(), 4);
+                assert_eq!(w.wheels[&body].len(), config.wheels);
                 for wheel in &w.wheels[&body] {
                     assert!(wheel.grounded, "{id}");
                     assert!(
@@ -244,7 +244,7 @@ pub(super) fn assert_drive_and_stop(
     let car = &w.bodies[body];
     let (distance, speed) = braking_at.unwrap_or_else(|| panic!("{id} failed to drive"));
     assert!(car.linvel().norm() < 0.25 && !room.halted, "{id}");
-    assert_eq!(paved_wheels(w, config, *car.position()), 4, "{id}");
+    assert_eq!(paved_wheels(w, config, *car.position()), config.wheels, "{id}");
     if pickup {
         let stop = start.x - car.translation().x - distance;
         eprintln!("{id} Palm speed {speed:.2} m/s, braking {stop:.2} m, roll {peak_roll:.2} deg");
@@ -259,6 +259,30 @@ pub(super) fn assert_drive_and_stop(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn regional_work_fleet_tandem_gap_blocks_departure_and_recovery() {
+        let (mut w, mut room) = super::super::tests::shoulder_room();
+        let id = "stage-garbage-truck";
+        // The cutout spans z=25.39..28.39 on one side of the road.
+        // Only the last right tire crosses it. The old rear midpoint is clear.
+        let gap = [5.5, 1.065, 29.7, 0.];
+        assert!(room.spawn_fleet_at(&mut w, "driver", id, "red", gap, true).is_err());
+        assert!(!w.vehicles.contains_key("driver"));
+        let safe = [5.5, 1.065, 30.5, 0.];
+        let h = room.spawn_fleet_at(&mut w, "driver", id, "red", safe, true).unwrap();
+        let c = w.vehicles["driver"].config;
+        let mut pose = *w.bodies[h].position();
+        pose.translation.y = c.nominal_chassis_y(safe[1]);
+        assert_eq!(paved_wheels(&w, c, pose), 6);
+        pose.translation.z = gap[2];
+        assert_eq!(paved_wheels(&w, c, pose), 5);
+        assert!(!w.vehicle_recovery_support(c, pose, gap[1]));
+        // Both tires of the trailing axle now hang over the void.
+        pose.translation.x = 6.7;
+        assert_eq!(paved_wheels(&w, c, pose), 4);
+        assert!(!w.vehicle_recovery_support(c, pose, gap[1]));
+    }
 
     #[test]
     fn regional_work_fleet_drives_and_stops_without_replacing_a_peer() {
@@ -324,7 +348,7 @@ mod tests {
             assert_eq!((actual.engine_force, actual.max_speed, actual.wheel_radius),
                 (base.engine_force, base.max_speed, base.wheel_radius), "{id}");
             assert_eq!(actual.resources.nos_seconds, 0., "{id}");
-            assert_eq!(w.wheels[&body].len(), 4, "{id}");
+            assert_eq!(w.wheels[&body].len(), base.wheels, "{id}");
             assert!(room.before_step(&mut w), "{id}");
             w.despawn_vehicle_for_player("driver");
         }
@@ -436,7 +460,7 @@ mod tests {
             if road_pilot(model) {
                 assert_drive_and_stop(&mut room, &mut w, "driver", model);
             }
-            eprintln!("{model}: {origin} to Palm, four tires down");
+            eprintln!("{model}: {origin} to Palm, {} contacts down", w.wheels[&h].len());
             w.despawn_vehicle_for_player("driver");
             if matches!(model, "review-miata-mx5-base" | "review-civic-ek9-spoon" | "review-wrx-sti-sti") {
                 assert_eq!(origin, "family_garage");

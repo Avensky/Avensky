@@ -45,7 +45,7 @@ test("Every Palm junction is named and only the 14 minor inbound arms have stop 
       const side=near.filter(o=>Math.sign(o.position[2]-j.z)===d);
       assert.equal(side.filter(o=>o.text==="PALM AVE").length,+open,j.name);
       const sign=side.find(o=>o.kind==="stop");
-      assert.equal(!!sign,open && j.half<7,j.name);
+      assert.equal(!!sign,open && palmJunction(j).profile.control==="minor-stop",j.name);
       if(!sign) continue;
       assert.equal(Math.cos(sign.yaw),d);
       const [x,,z]=side.find(o=>o.kind==="post").position;

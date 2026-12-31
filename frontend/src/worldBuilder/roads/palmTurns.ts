@@ -9,10 +9,10 @@ import { elevation } from "../../world/palmNorthGarden.ts";
 import { saturnStop, saturnQueue, saturnSouth } from "./saturnApproach.ts";
 import { palmJunction } from "./approachPlan.ts";
 import { keepsPalmMedian } from "./palmAccess.ts";
-import { palmPocket } from "./palmMedians.ts";
+import { palmEarlyBays, palmPocket } from "./palmMedians.ts";
 import { westShift } from "./palmWest.ts";
 import { northExits } from "./lotExit.ts";
-import { palmSection, streetStandards } from "./streetSection.ts";
+import { palmSection, palmThrough, streetStandards } from "./streetSection.ts";
 
 type Leg="north"|"south"|"east"|"west";
 type Point=[number,number,number];
@@ -50,6 +50,12 @@ function palmLane(j:Site,dir:number,left:boolean,entering:boolean,lane:number) {
   }
   if(j.name==="16th" && entering && dir===1 && !left)
     return j.z+palmSection.half+palmSection.laneWidth/2;
+  // Turning west from Ninth, join the surviving through lane before
+  // the bus stop instead of steering straight into the berth.
+  if(j.name==="9th" && !entering && !left && dir<0) {
+    const {outer,through}=palmThrough(samplePalm(west.sections,stop));
+    return (outer+through)/2;
+  }
   const pocket=left && entering && palmPocket(stop,dir)===1;
   const band=left?(pocket?-.5:lane-.5):2.5;
   return j.z+dir*(palmSection.edge(band)+(dir<0?westShift(stop):0));
@@ -60,14 +66,18 @@ function palmLane(j:Site,dir:number,left:boolean,entering:boolean,lane:number) {
 function guide(j:Site,main:number,side:number,entering:boolean,lane:number,step:number):PalmTurn {
   const left=(main===side)===entering, d=entering?1:-1;
   const arm:Leg=main<0?"west":"east",street:Leg=side<0?"north":"south";
-  const z0=palmLane(j,-main*d,left,entering,lane);
   const offset=j.name==="9th"?3.65:j.half/2;
   const index=entering?(left?3+lane:5):(left?4-lane:0);
   const x0=j.name==="Saturn"?j.x+saturnStop(side<0?saturnQueue:saturnSouth)[index]:j.x-side*d*offset;
   const radius=left?(lane===2?16:12):j.name==="16th" && entering?6.5:8;
+  // Start ten metres before the cut-in. Follow the actual crown and
+  // taper from the inside through lane into this direction's turn bay.
+  const early=left && entering?palmEarlyBays.find(b=>b.name===j.name && b.dir===-main):undefined;
+  const approachZ=(x:number)=>samplePalm(west.sections,x)[2]-main*palmSection.edge(.5-palmPocket(x,-main));
+  const z0=early?approachZ(x0+main*radius):palmLane(j,-main*d,left,entering,lane);
   // At Harris the station island bends across the centre lane. Start in
   // the full-width pocket beyond its taper, clear of the track crossing.
-  const reach=j.station?22:j.outlet?23:32;
+  const reach=early?early.reach+10:j.station?22:j.outlet?23:32;
   const end=Math.min(43,j[street]-3);
   const lead=reach-main*(x0-j.x)-radius;
   const tail=end-side*(z0-j.z)-radius;
@@ -82,10 +92,12 @@ function guide(j:Site,main:number,side:number,entering:boolean,lane:number,step:
   }
   // Allow for grade in the requested spacing. Include both tangency points.
   const count=(length:number)=>Math.ceil(length*1.01/step);
-  const a=count(lead),b=count(radius*Math.PI/2),c=count(tail);
+  // A cubic taper's peak lateral speed is 1.5 times its mean.
+  const scale=early?Math.hypot(1,1.5*palmSection.laneWidth/early.taper+.03):1;
+  const a=count(lead*scale),b=count(radius*Math.PI/2),c=count(tail);
   for(let i=0;i<a;i++) {
     const x=x0+main*(radius+lead*(1-i/a));
-    add(x,z0);
+    add(x,early?approachZ(x):z0);
   }
   for(let i=0;i<=b;i++) {
     const theta=Math.PI/2*i/b;

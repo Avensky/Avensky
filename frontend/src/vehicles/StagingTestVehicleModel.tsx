@@ -9,7 +9,7 @@ import { worldEmergencyFrame } from "./emergency/emergencySnapshot";
 import { cargoView } from "../world/longbedCargo";
 import { bindLampFit } from "./tools/completeRoadLamps";
 import { isTrophyTruck, trophyFit } from "./tacomaBaja";
-import { hasWorkHubs, workHubHeight } from "./tools/workTruckHubs";
+import { hasWorkHubs, hubSampleIndex, workHubHeight } from "./tools/workTruckHubs";
 import { bajaHubHeight, fitBajaCoilovers, updateBajaSuspension } from "./tools/bajaWheels";
 import { seatSupra98Hub, supra98Ground } from "./tools/factoryWheelFit";
 import { stagingModelScale, sourceHubHeight } from "./stagingModelScale";
@@ -20,7 +20,7 @@ import { bindElectraGlide, isElectraGlide } from "./tools/electraGlide";
 import { useRallyEquipment } from "./cosmetics/useRallyEquipment";
 import { useStreetPickup } from "./cosmetics/useStreetPickup";
 import { hasPickupOptics } from "./tools/pickupRoadOptics";
-import { TelemetryFields } from "../store/session/vehicleConfigStore";
+import { isReverseGear } from "../store/session/vehicleConfigStore";
 import { streetPickup } from "./cosmetics/streetParts";
 import { useTrialPaint } from "./cosmetics/useTrialPaint";
 import { hasCargoFit } from "./nitrousFits";
@@ -254,7 +254,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     // Follow the shell even on the first pose, before wheel samples arrive.
     if (lamps && pickupPosition) lamps.mesh.position.copy(pickupPosition);
     lamps?.update(pose.vehicle_mask ?? 0, pose.cluster_mask ?? 0, clock.elapsedTime,
-      pose.gear === -1 && Boolean((pose.telemetry_mask ?? 0) & TelemetryFields.GEAR));
+      isReverseGear(entityId, pose));
     kitLights.current = Boolean((pose.vehicle_mask & VehicleFlags.HEADLIGHTS) || ((pose.cluster_mask ?? 0) & 8));
     rally.current?.setLights(kitLights.current);
     patrol.current?.update(clock.elapsedTime,kitLights.current,steadyPatrolLights());
@@ -297,10 +297,9 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     if (!rolling.length && !electra) return;
     inverseRotation.copy(body.current.quaternion).invert();
 
-    // Select by physical side and axle position. The authored wheel names
-    // disagree with the coordinate-system side on several models.
     const wheels = pose.wheels;
     if (!wheels?.length) return;
+    samples.length = wheels.length;
     for (let i = 0; i < wheels.length; i++) {
       wheelPose.fromArray(wheels[i].position).sub(body.current!.position).applyQuaternion(inverseRotation);
       const sample = samples[i] ??= { left: false, y: 0, z: 0 };
@@ -314,12 +313,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
     }
     let bump = 0;
     for (const { definition, pivot, spin } of rolling) {
-      let best = -1, nearest = Infinity;
-      for (let i = 0; i < wheels.length; i++) {
-        if (samples[i].left !== definition.left) continue;
-        const distance = Math.abs(samples[i].z - definition.center[2] * modelScale);
-        if (distance < nearest) { nearest = distance; best = i; }
-      }
+      const best = hubSampleIndex(samples, definition, vehicle, modelScale);
       if (best < 0) continue;
       const wheel = wheels[best];
       // Steering is a sibling of the shell under the same origin shift.

@@ -8,6 +8,7 @@ import { palmViews, palmVistas, type CameraMode } from "./palmVistas";
 import type { PalmFrame } from "./PalmDriveView";
 const PalmSignalCheck = lazy(() => import("./PalmSignalCheck"));
 const PalmBenchCheck = lazy(() => import("./PalmBenchCheck"));
+const StrandNorthCheck = lazy(() => import("./StrandNorthCheck"));
 const Camera = lazy(async () => ({default:(await import("./PalmDriveView")).PalmDriveView}));
 
 const journalKey = "avensky.staging.brzLap.v1";
@@ -126,12 +127,12 @@ function RoomDetails({ room }: { room: StagingRoomStatus }) {
   </div>;
 }
 
-function signalPreview() {
-  return ["#palm-signals","#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south", "#palm-16th-saturn"].includes(location.hash) ? location.hash : "";
+function localPreview() {
+  return ["#palm-signals","#palm-saturn-west", "#palm-saturn-east", "#palm-saturn-north", "#palm-saturn-south", "#palm-16th-saturn", "#palm-early-lefts", "#strand-north"].includes(location.hash) ? location.hash : "";
 }
 
 export default function StagingLapCheck() {
-  const [preview,setPreview]=useState(signalPreview);
+  const [preview,setPreview]=useState(localPreview);
   const [failedSave, setFailedSave] = useState(false);
   const [guide, setGuide] = useState<File | null>(null);
   const [error, setError] = useState("");
@@ -179,7 +180,7 @@ export default function StagingLapCheck() {
   }
   const openLink = useEffectEvent(() => {
     if (owner.current) return;
-    const local=signalPreview();
+    const local=localPreview();
     setPreview(local);
     if(local)return;
     const view = palmViews.find(key => location.hash === "#palm-"+key);
@@ -265,6 +266,9 @@ export default function StagingLapCheck() {
     }
   }
 
+  if (preview === "#strand-north") return <Suspense fallback={<p role="status">Loading Silver Strand…</p>}>
+    <StrandNorthCheck/>
+  </Suspense>;
   if (preview) return <Suspense fallback={<p role="status">Loading Palm Avenue…</p>}>
     <PalmSignalCheck key={preview}/>
   </Suspense>;
@@ -277,6 +281,7 @@ export default function StagingLapCheck() {
       {failedSave && <p role="alert">Browser archive unavailable. Download this report before closing the tab.</p>}
       {location.origin === "https://staging.avensky.com" && <section aria-label="Palm Avenue cameras" className="palm-cameras">
         {!running && !roomTask && <a href="#palm-signals">Preview Palm intersections without joining Free Drive</a>}
+        {!running && !roomTask && <a href="#strand-north">Preview 9th Street to Orange Avenue via Silver Strand without joining Free Drive</a>}
         {mode === "benches" && <>
           <AssetBoundary fallback={<div role="alert">
             <p>The bench preview couldn’t start. Check staging access and WebGL, then reload this tab.</p>

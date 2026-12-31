@@ -243,7 +243,14 @@ fn regional_palm_fork_and_southbound_merge_share_their_edges() {
 #[ignore = "requires the pinned private mixed collision pack"]
 fn regional_palm_avenue_wheel_support() {
     let dir = std::env::var("AVENLAB_PALM_TEST_DIR").unwrap();
-    let (mut w, mut live) = open(std::path::Path::new(&dir), POINT_LOMA_MANIFEST).unwrap();
+    let installed = || open(std::path::Path::new(&dir), POINT_LOMA_MANIFEST).unwrap();
+    // Exercise both fitted jumps and the sand return on this same verified
+    // map. Keep the truck's tracks and weather clock out of the road survey.
+    let (trail, trail_room) = installed();
+    assert!(trail_room.race && !trail_room.halted);
+    baja_drive::fitted_trail(trail, trail_room);
+
+    let (mut w, mut live) = installed();
     let config = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
     let p = plan();
     assert!(live.race && live.valid_structures(&w) && live.road_overview().is_some());
@@ -259,7 +266,10 @@ fn regional_palm_avenue_wheel_support() {
             w.step(crate::physics::SIMULATION_DT);
             live.after_step(&mut w);
         }
-        assert_eq!(paved_wheels(&w,w.vehicles["operator"].config,*w.bodies[h].position()),4);
+        let rig = w.vehicles["operator"].config;
+        assert_eq!(w.wheels[&h].len(), rig.wheels, "{model} registered mounts");
+        assert_eq!(paved_wheels(&w, rig, *w.bodies[h].position()), rig.wheels,
+            "{model} needs pavement under every physical hub at Palm departure");
         super::super::work_fleet::assert_drive_and_stop(&mut live, &mut w, "operator", model);
         w.despawn_vehicle_for_player("operator");
     }

@@ -43,9 +43,10 @@ export function palmAspect(x:number,main:boolean,seconds:number) {
 }
 
 type Lens = { x:number; main:boolean; movement?:SaturnMovement; k:number; start:number; end:number };
-const lenses=new WeakMap<BufferGeometry,Lens[]>();
+type Schedule = { list:Lens[]; base:Color };
+const lenses=new WeakMap<BufferGeometry,Schedule>();
 export function signalLenses(geometry:BufferGeometry):readonly Readonly<Lens>[] {
-  return lenses.get(geometry)??[];
+  return lenses.get(geometry)?.list??[];
 }
 const aspects=["green","amber","red"] as const;
 const colors={green:new Color(0x32ff99),amber:new Color(0xffbb23),red:new Color(0xff3425)};
@@ -55,9 +56,9 @@ const off=new Color(0x1b2629);
 // the same palette slots without becoming controlled (notably Exit 4).
 export function signalSchedule(groups:Map<number,number[]>) {
   const entries=new Map<number,Lens[]>();
-  function lens(x:number,main:boolean,k:number,draw:(layer:number)=>void,movement?:SaturnMovement) {
-    // In still views the protected left must be red during Palm green.
-    const layer=main && movement!=="left"?signalLayers.green:signalLayers.red;
+  function lens(x:number,main:boolean,k:number,draw:(layer:number)=>void,movement?:SaturnMovement,
+      referenceGreen=main && movement!=="left") {
+    const layer=referenceGreen?signalLayers.green:signalLayers.red;
     let list=entries.get(layer);
     if(!list)entries.set(layer,list=[]);
     const start=(groups.get(layer)?.length??0)/3;
@@ -67,21 +68,38 @@ export function signalSchedule(groups:Map<number,number[]>) {
   function bind(layer:number,geometry:BufferGeometry) {
     const list=entries.get(layer);
     if(!list)return;
-    // Single-frame and software views use the Palm-green reference phase.
-    // The two real-time renderers show all lenses and color them separately.
+    // Hide inactive scheduled lenses in stills. Fixed faces may precede,
+    // follow or sit between them in the very same material batch.
     const index:number[]=[];
-    for(const {k,start,end} of list)if(k===(layer===signalLayers.green?0:2))
-      for(let i=start;i<end;i++)index.push(i);
+    const green=layer===signalLayers.green;
+    let cursor=0;
+    for(const {k,start,end} of list) {
+      const visibleEnd=k===(green?0:2)?end:start;
+      for(let i=cursor;i<visibleEnd;i++)index.push(i);
+      cursor=end;
+    }
+    const count=geometry.getAttribute("position").count;
+    for(let i=cursor;i<count;i++)index.push(i);
     geometry.setIndex(index);
-    lenses.set(geometry,list);
+    lenses.set(geometry,{list,base:green?colors.green:colors.red});
   }
   return {lens,bind};
 }
 
-function batch(geometry:BufferGeometry,list:Lens[]) {
+function batch(geometry:BufferGeometry,{list,base}:Schedule) {
   const attr=new Float32BufferAttribute(new Float32Array(geometry.getAttribute("position").count*3),3);
   geometry.setIndex(null);
   geometry.setAttribute("color",attr.setUsage(DynamicDrawUsage));
+  // The live material uses vertex colors. Paint each fixed span just once.
+  let cursor=0;
+  const fillTo=(limit:number)=>{
+    while(cursor<limit)attr.setXYZ(cursor++,base.r,base.g,base.b);
+  };
+  for(const {start,end} of list) {
+    fillTo(start);
+    cursor=end;
+  }
+  fillTo(attr.count);
   const states=list.map(lens=>({...lens,lit:undefined as boolean|undefined}));
   return (seconds:number)=>{
     let changed=false;
@@ -115,11 +133,11 @@ export function createPalmSignalCycle(signal:AbortSignal) {
       if(signal.aborted)return;
       sectors.delete(key);
       for(const {geometry} of layers) {
-        const list=lenses.get(geometry);
-        if(!list)continue;
+        const schedule=lenses.get(geometry);
+        if(!schedule)continue;
         let active=sectors.get(key);
         if(!active)sectors.set(key,active=[]);
-        active.push(batch(geometry,list));
+        active.push(batch(geometry,schedule));
         last=undefined;
       }
     },

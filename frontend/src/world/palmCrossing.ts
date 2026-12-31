@@ -66,7 +66,7 @@ export function onPalmDeck(x:number, z:number) {
 
 // Bounded, receipt-gated assets shared by the driving camera and map view.
 // The native provider cuts the same top faces into its 10 m cells.
-export function palmCrossing(): Layer[] {
+export function palmCrossing(exit4=false): Layer[] {
   const faces = new Map<number, number[]>();
   const tri = (layer:number,a:P,b:P,c:P) => {
     let list=faces.get(layer);
@@ -136,7 +136,7 @@ export function palmCrossing(): Layer[] {
     layers.push({layer, geometry});
   }
   layers.push(...palmSignals(), ...avenuePaint(), ...palmBridge(14647.5,14671.5),
-    ...palmGarden(), ...palmNorthGarden(), ...palmEmbankment(), ...palmNorth(), ...northBridge(),
+    ...palmGarden(), ...palmNorthGarden(), ...palmEmbankment(), ...palmNorth(), ...northBridge(exit4),
     ...palmLoop(), ...palmCycle());
   return layers;
 }

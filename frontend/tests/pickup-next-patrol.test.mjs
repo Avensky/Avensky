@@ -3,7 +3,9 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { Box3, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from "three";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
+import { auditF150Bed } from "./helpers/f150-bed-clearance.mjs";
 import { crewFits } from "../src/vehicles/cosmetics/crewPatrolFit.ts";
+import { crewEquipment, needsCrewEquipment } from "../src/vehicles/cosmetics/crewEquipment.ts";
 import { hidePickupProps, pickupEquipment, togglePickupProp } from "../src/vehicles/cosmetics/pickupEquipment.ts";
 import { coloradoPatrolId as z71, centennialPatrolId as silverado, crewPatrolId as crew,
   fullPatrol, pickupPatrol } from "../src/vehicles/cosmetics/pickupPatrol.ts";
@@ -58,12 +60,19 @@ function sockets(root,id,removed) {
   kit.dispose();
 }
 
-function check(t,id,root,real=false) {
+function labelsFor(t) {
   const original=globalThis.document, labels=[];
   globalThis.document={createElement:()=>({getContext:()=>new Proxy({fillText:text=>labels.push(text)},
     {get:(target,prop)=>target[prop]??(()=>{})})})};
   t.after(()=>{ if(original)globalThis.document=original;else delete globalThis.document; });
+  return labels;
+}
+
+function check(t,id,root,real=false) {
+  const labels=labelsFor(t);
   const profile=pickupPatrol(id),fit=crewFits.get(id), equipment=pickupEquipment(id);
+  const bed=real && id===crew ? auditF150Bed(root,{crew:true}) : undefined;
+  if (bed) assert.equal(bed.cases.length,24);
   const materials=new Map();
   root.traverse(node=>{if(node.isMesh)materials.set(node,node.material);});
   const copy=root.clone(true);
@@ -85,6 +94,7 @@ function check(t,id,root,real=false) {
       assert.equal(!!root.getObjectByName("Patrol lightbar"),parts.lightbar);
       assert.equal(!!root.getObjectByName("Border brush guard"),parts.guard);
       assert.equal(labels.filter(label=>label==="BP "+profile.unit).length,parts.graphics?2:0);
+      if (bed && mask===7) assert.deepEqual(auditF150Bed(root,{crew:true}),bed,"Ridge 62 changed the stock bed");
       for(const name of Object.keys(fit.panels)){
         const mesh=root.getObjectByName(name);
         assert.equal(mesh.material!==paint.get(mesh),parts.graphics);
@@ -117,10 +127,110 @@ function check(t,id,root,real=false) {
     for(const {node} of equipment)assert.equal(root.getObjectByName(node).visible,true);
   }
   restore();
+  if (bed) assert.deepEqual(auditF150Bed(root,{crew:true}),bed,"Removing Ridge 62 changed the stock bed");
   for(const [node,m] of materials)assert.equal(node.material,m);
   if(fit.rack){
     root.getObjectByName(fit.rack.group).position.y+=.02;
     assert.equal(mountPickupPatrol(root,id,fullPatrol),undefined);
+  }
+}
+
+function policeFixture() {
+  const source=new Group();
+  for (const [group,materials] of [["CrewPoliceGuard",["CrewGuardFrame"]],
+    ["CrewPoliceLightbar",["CrewBarHousing","CrewLensRed","CrewLensBlue"]]]) {
+    const part=new Group();
+    part.name=group;
+    for (const name of materials) part.add(new Mesh(undefined,new MeshStandardMaterial({name})));
+    source.add(part);
+  }
+  return source;
+}
+
+function lenses(root) {
+  const result={};
+  root.traverse(node=>{
+    if (node.isMesh && /^CrewLens(Red|Blue)$/.test(node.material.name)) result[node.material.name]=node.material;
+  });
+  return [result.CrewLensRed,result.CrewLensBlue];
+}
+
+function checkPolice(t,root,source) {
+  const labels=labelsFor(t), stock=root.getObjectByName("F150_Body").material;
+  const original=lenses(source), initial=original.map(m=>m.emissiveIntensity);
+  for (const graphics of [false,true]) for (const guard of [0,1,2]) for (const bar of [0,1,2]) {
+    const parts={graphics,guard:!!guard,lightbar:!!bar,
+      ...(guard===2 && {policeGuard:true}),...(bar===2 && {policeLightbar:true})};
+    assert.equal(needsCrewEquipment(crew,parts),guard===2 || bar===2);
+    labels.length=0;
+    const kit=mountPickupPatrol(root,crew,parts,source);
+    assert.equal(!!kit,!!(graphics || guard || bar));
+    if (!kit) continue;
+    assert.equal(mountPickupPatrol(root,crew,parts,source),undefined);
+    assert.equal(labels.includes("BP 62"),graphics);
+    for (const [name,enabled] of [["Border brush guard",guard===1],["Patrol lightbar",bar===1],
+      ["CrewPoliceGuard",guard===2],["CrewPoliceLightbar",bar===2]]) {
+      assert.equal(!!root.getObjectByName(name),enabled,name);
+    }
+    assert.equal(kit.update(0,true,false),!!bar);
+    let released=0;
+    if (bar===2) {
+      const [red,blue]=lenses(root);
+      assert.notEqual(red,original[0]);
+      assert.notEqual(blue,original[1]);
+      red.addEventListener("dispose",()=>released++);
+      blue.addEventListener("dispose",()=>released++);
+      assert.ok(red.emissiveIntensity>blue.emissiveIntensity);
+      kit.update(1/3,true,false);
+      assert.ok(red.emissiveIntensity<blue.emissiveIntensity);
+      assert.equal(kit.update(0,true,true),false);
+      assert.ok(red.emissiveIntensity>0 && red.emissiveIntensity===blue.emissiveIntensity);
+      assert.equal(kit.update(0,false,false),false);
+      assert.equal(red.emissiveIntensity+blue.emissiveIntensity,0);
+    }
+    kit.dispose();
+    kit.dispose();
+    assert.equal(released,bar===2?2:0);
+    assert.equal(kit.update(0,true,false),false);
+    assert.equal(root.getObjectByName("F150_Body").material,stock);
+    assert.equal(root.getObjectByName("Border Patrol"),undefined);
+    assert.deepEqual(original.map(m=>m.emissiveIntensity),initial);
+  }
+}
+
+test("Raptor crew fits donor or Ridge parts independently, preserving paint and parked copies",t=>{
+  const root=fixture(crew), source=policeFixture();
+  checkPolice(t,root,source);
+  const parts={graphics:false,guard:true,lightbar:true,policeGuard:true,policeLightbar:true};
+  assert.equal(mountPickupPatrol(root,crew,parts),undefined);
+  assert.equal(mountPickupPatrol(fixture(z71),z71,parts,source),undefined);
+  const pending=mountPickupPatrol(root,crew,{...parts,policeLightbar:undefined});
+  assert.ok(root.getObjectByName("Patrol lightbar"));
+  assert.equal(root.getObjectByName("Border brush guard"),undefined);
+  pending.dispose();
+  const parked=fixture(crew);
+  const first=mountPickupPatrol(root,crew,parts,source);
+  const second=mountPickupPatrol(parked,crew,parts,source);
+  first.update(0,true,false);
+  assert.ok(lenses(parked).every(m=>m.emissiveIntensity===0));
+  first.dispose();
+  second.update(0,true,true);
+  assert.ok(lenses(parked).every(m=>m.emissiveIntensity>0));
+  second.dispose();
+});
+
+if(process.env.AVENSKY_RAPTOR_EQUIPMENT_GLB) {
+  for (const key of ["AVENSKY_RAPTOR_CREW_GLB","AVENSKY_RAPTOR_CREW_DISTANCE_GLB"]) {
+    test(key+" shares the release police pack across all 18 choices",async t=>{
+      const bytes=await readFile(process.env.AVENSKY_RAPTOR_EQUIPMENT_GLB);
+      assert.equal(bytes.length,crewEquipment.size);
+      const digest=await crypto.subtle.digest("SHA-256",bytes);
+      assert.equal(Buffer.from(digest).toString("hex"),crewEquipment.sha256);
+      const {scene:source}=await loadVehicleGeometry(bytes);
+      const {scene}=await loadVehicleGeometry(await readFile(process.env[key]));
+      const restore=prepareTrialSurfaces(crew,scene);
+      try { checkPolice(t,scene,source); } finally { restore(); }
+    });
   }
 }
 

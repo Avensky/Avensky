@@ -3,6 +3,8 @@ import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import { streetBlockIndex, streetBlockWindow } from "../src/worldBuilder/roads/streetBlockStream.ts";
+import { signalLayers } from "../src/world/bayColors.ts";
+import { signalLenses } from "../src/world/palmSignalCycle.ts";
 import { palmLampSites } from "../src/world/palmAvenue.ts";
 import { plantPlacements, hidePlantProxies } from "../src/world/palmPlacements.ts";
 import { palmStreetBlocks, palmStreets } from "../src/world/palmStreets.ts";
@@ -53,21 +55,27 @@ function inventory() {
 
 function stream(blocks,full,instances) {
   const data=inventory(),keys=new Set();
-  let vertices=0;
+  let vertices=0,unlit=0;
   for(const block of [...blocks.values()].reverse()) {
     assert.ok(!keys.has(block.key),"Duplicate owner "+block.key);
     keys.add(block.key);
     const layers=block.build(full,instances);
     try {
       data.capture(layers);
-      for(const {geometry} of layers)vertices+=geometry.getAttribute("position").count;
+      for(const {geometry,layer} of layers) {
+        vertices+=geometry.getAttribute("position").count;
+        // Each timed signal has two inactive lenses in the still view.
+        // Only these ranges may remain allocated outside the draw list.
+        for(const lens of signalLenses(geometry))
+          if(lens.k!==(layer===signalLayers.green?0:2))unlit+=lens.end-lens.start;
+      }
     }
     finally {for(const {geometry} of layers)geometry.dispose();}
   }
   const result=data.summary();
   // A hidden proxy still occupies a vertex buffer. Instances should avoid
   // allocating those positions altogether.
-  if(instances)assert.ok(vertices<=3*result.triangles);
+  if(instances)assert.equal(vertices-unlit,3*result.triangles);
   return result;
 }
 
@@ -83,9 +91,9 @@ for(const trail of [false,true])test("Arterial blocks retain Palm geometry and p
   }
   const original=baseline.summary(), instanced=replaced.summary();
   // Whole-corridor baseline including both six-lane Saturn approaches.
-  assert.equal(original.triangles,trail?201941:201933);
-  assert.equal(instanced.triangles,trail?83037:83029);
-  assert.deepEqual([original.signs.length,original.lamps.length,original.plants.length],[104,517,1006]);
+  assert.equal(original.triangles,trail?206421:206413);
+  assert.equal(instanced.triangles,trail?87517:87509);
+  assert.deepEqual([original.signs.length,original.lamps.length,original.plants.length],[105,522,1006]);
 
   const {blocks}=palmStreetBlocks(trail);
   assert.ok(blocks.size>1);

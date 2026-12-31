@@ -144,7 +144,7 @@ impl Server {
             .filter(|id| Some(*id) == connection.world_id)
             .ok_or("Join your fleet world before choosing a craft.")?;
         let requested = request["vehicle"].as_str().ok_or("Choose a fleet craft.")?;
-        let (regional, work, claim) = {
+        let (regional, work, claim, copy) = {
             let data = self.data.lock().await;
             let world = data.worlds.get(&world_id).ok_or("Fleet world closed.")?;
             let work = world.mode.is_none() && world.map == "binational_practice"
@@ -197,7 +197,8 @@ impl Server {
             } else {
                 super::marina_hauling::active_claim(data.profile(&actor)?, player)
             };
-            (regional, work, claim)
+            let copy = if work { Some(data.profile(&actor)?.progression.running_gear_copy(requested)) } else { None };
+            (regional, work, claim, copy)
         };
         if !self.staging_craft_available(requested) {
             return Err("Choose an installed marina craft.".into());
@@ -255,8 +256,9 @@ impl Server {
             .get(player)
             .ok_or("Join the marina before spawning.")?;
         if runway.is_none() && entity.vehicle_id.as_deref() == Some(requested)
-            && room.physics.vehicles.contains_key(player)
+            && let Some(car) = room.physics.vehicles.get(player)
         {
+            if let Some(copy) = copy { car.confirm_running_gear(copy, &config)?; }
             if let Some(claim) = claim { room.physics.claim_haul(claim); }
             // Changing the mount on a retained car must not reset the vehicle
             // or refill its gauges. A reinstalled empty bottle needs service.
@@ -282,6 +284,7 @@ impl Server {
             let room = &mut *room;
             let (handle, origin) = room.mixed_live.as_mut().ok_or("Free Drive is unavailable.")?
                 .spawn_fitted_garage_vehicle(&mut room.physics, player, requested, team.as_str(), home, config)?;
+            if let Some(car) = room.physics.vehicles.get_mut(player) { car.tires.garage_copy = copy; }
             reply["garage_origin"] = json!(origin);
             handle
         } else {

@@ -1,4 +1,5 @@
 import { californiaSignals } from "./californiaSignals.ts";
+import { delawareMarkings } from "./delaware.ts";
 import { saturnApproaches } from "./palmSaturnSignals.ts";
 import west from "../../../avenlab-server/src/world/palmWest.json" with { type:"json" };
 import { saturnArm } from "./palmSaturnPaint.ts";
@@ -8,13 +9,13 @@ import { controlFixture } from "../worldBuilder/roads/roadProfiles.ts";
 import { elevation } from "./palmNorthGarden.ts";
 import { palmExits, reserveExit } from "../worldBuilder/roads/lotExit.ts";
 import { keepsPalmMedian } from "../worldBuilder/roads/palmAccess.ts";
-import { palmDivider, palmPocket } from "../worldBuilder/roads/palmMedians.ts";
+import { palmDivider, palmEarlyBays, palmPocket } from "../worldBuilder/roads/palmMedians.ts";
 import { palmStops } from "./palmStops.ts";
 import { avenueBrush, glyphs, guide, roadArrow, samplePalm } from "./palmAvenue.ts";
 import { forkApproach, palmFork } from "../worldBuilder/roads/palmFork.ts";
 import { gardenBrush } from "./palmGarden.ts";
 import { westSection } from "./palmWestSurface.ts";
-import { palmSection, streetStandards } from "../worldBuilder/roads/streetSection.ts";
+import { palmNinth, palmSection, streetStandards } from "../worldBuilder/roads/streetSection.ts";
 import { curbParking } from "../worldBuilder/roads/curbParking.ts";
 import { palmTurn, westBayWidth, westHalfWidth, westShift } from "../worldBuilder/roads/palmWest.ts";
 
@@ -74,7 +75,7 @@ function markings(g:Brush) {
   const ramp=(x:number)=>Math.min(1,Math.max(0,(x-4300)/80));
   for(let i=Math.floor(sections[0][0]/2)*2;i<6497;i+=2) {
     const x=Math.max(sections[0][0],i),u=Math.min(6497,i+2),a=westSection(x),b=westSection(u),m=(x+u)*.5;
-    const cross=junctions.find(j=>Math.abs(m-j.x)<j.half+3);
+    const cross=junctions.find(j=>j.name!=="Delaware" && Math.abs(m-j.x)<j.half+3);
     const fork=m>palmFork.opening[0] && m<palmFork.opening[1];
     function band(layer:number,l:number,r:number,w:number,h=.034) {
       g.quad(layer,at(a,l-w/2,h),at(a,l+w/2,h),at(b,r+w/2,h),at(b,r-w/2,h));
@@ -88,7 +89,16 @@ function markings(g:Brush) {
       const cycle=(r:P)=>d<0 && r[0]<4400?r[3]+palmSection.shoulder:lane(r,2)+d*palmSection.laneWidth*ramp(r[0]);
       const split=d>0 && fork;
       const driveway=palmExits.some(e=>e.side===d && Math.abs(m-e.x)<e.width/2+e.radius);
-      if(!mouth && !split && !driveway) {
+      const right=palmFork.right;
+      if(d<0 && m>right.rejoin && m<right.crossover) {
+        // The outer shoulder becomes a right-only slip at Delaware. Break
+        // the bike buffer for the crossover and leave the island clear.
+        if(m>right.exit) {
+          if(m<right.full || x%4===0) band(white,cycle(a),cycle(b),.14);
+          if(m>right.full && x%4===0)
+            band(green,cycle(a)-1.42,cycle(b)-1.42,streetStandards.bike,.047);
+        }
+      } else if(!mouth && !split && !driveway) {
         const turn=d>0 && m>=palmTurn.start && m<palmTurn.lip;
         const outside=(r:P)=>d<0 && r[0]>=4400 ? r[2]-shift(r)-palmSection.bikeOutside :
           turn ? r[2]+palmSection.bikeOutside : edge(r,d)-d*.42;
@@ -105,10 +115,17 @@ function markings(g:Brush) {
       // Continue the through-lane dashes past a right-in/right-out stop.
       // Keep the normal break at the Thermal signal.
       if(fork || (cross && (!keepsPalmMedian(cross.name) || cross.profile.control==="signal"))) continue;
-      if(d<0 && m<palmFork.taper) {
+      if(d<0 && m<palmNinth.crossing) {
         const start=forkApproach(a),end=forkApproach(b);
         if(x%10<3) band(white,start.through,end.through,.14);
-        if(m>palmFork.opening[1]) {
+        if(m>palmNinth.full) {
+          // The merged lane serves the bus and loading pads. Close it
+          // gradually as a new left opens on the opposite side of Palm.
+          if((m<=palmNinth.merge || x%4===0) && start.outer-cycle(a)>.15)
+            band(white,start.outer,end.outer,.14);
+          if(m<palmNinth.shift && x%4===0 && lane(b,0)-end.split>.2)
+            band(white,start.split,end.split,.14);
+        } else if(m>palmFork.opening[1]) {
           band(white,start.split,end.split,.14);
           if(m<palmFork.full) band(white,start.turn,end.turn,.14);
         }
@@ -118,8 +135,23 @@ function markings(g:Brush) {
       }
       // The unpainted concrete curb separates traffic. Delineate the
       // auxiliary lane only where there is room beside the through lane.
-      if(palmPocket(m,d)>0) band(white,lane(a,0),lane(b,0),.14);
+      if(palmPocket(m,d)>0 && !palmEarlyBays.some(j=>j.dir===d && (j.x-m)*d>=0 && (j.x-m)*d<=j.reach))
+        band(white,lane(a,0),lane(b,0),.14);
     }
+  }
+  // Dash the lane entry and draw a continuous white line from the exact
+  // full-width station up to the signal bar or unsignalized median nose.
+  for(const {x,dir,reach,taper,half} of palmEarlyBays) {
+    const site=junctions.find(j=>j.x===x)!;
+    const end=site.profile.control==="signal"?site.half+5.5:half;
+    const stripe=(s:number,w:number)=>{
+      const u=x-dir*s;
+      return point(u,westSection(u)[2]+dir*(palmSection.edge(0)+w),.034);
+    };
+    const draw=(a:number,b:number)=>g.quad(white,stripe(a,-.07),stripe(b,-.07),stripe(b,.07),stripe(a,.07));
+    const full=reach-taper;
+    for(let s=full+2;s<reach;s+=4)draw(s,Math.min(s+2,reach));
+    for(let s=end;s<full;s+=2)draw(s,Math.min(s+2,full));
   }
   for(const mark of palmFork.arrows) {
     const {lanes}=forkApproach(westSection(mark));
@@ -128,6 +160,15 @@ function markings(g:Brush) {
       return point(x,forkApproach(westSection(x)).lanes[i].center-d,.052);
     },move==="beach"?-1:0));
   }
+  // Aim the Ninth merge into the lane to its left before the bus berth.
+  roadArrow(g,(s,d)=>{
+    const x=palmNinth.merge+4-s;
+    return point(x,forkApproach(westSection(x)).curb!.center+.4*s-d,.052);
+  },0);
+  roadArrow(g,(s,d)=>{
+    const x=palmFork.right.arrow-s;
+    return point(x,forkApproach(westSection(x)).curb!.center-d,.052);
+  },1);
   // Eastbound right-only arrows follow the installed crossfall.
   for(const x of [5883,5910]) {
     const p=(a:number,b:number)=>point(x+a,westSection(x+a)[2]+westHalfWidth+1.65+b,.052);
@@ -155,6 +196,7 @@ function markings(g:Brush) {
     }
   }
   for(const {name,x,z,half,north,south,profile} of junctions) {
+    if(name==="Delaware") continue; // The slip, island and fork share a fitted approach.
     for(const dir of [-1,1]) {
       const length=dir>0?south:north;
       if(!length) continue;
@@ -171,7 +213,6 @@ function markings(g:Brush) {
         g.quad(yellow,line(.19,k-.065),line(.19,k+.065),line(1,k+.065),line(1,k-.065));
       }
     }
-    if(profile.control!=="signal") continue;
     for(const dir of [-1,1]) {
       if(name==="Saturn" && dir<0) continue; // existing westbound station
       const stop=x-dir*(half+5.5),c=westSection(stop)[2];
@@ -187,6 +228,7 @@ function markings(g:Brush) {
           return point(u,westSection(u)[2]+dir*(palmSection.edge(-.5)+d+(dir<0?westShift(u):0)),.05);
         });
       }
+      if(profile.control!=="signal") continue;
       const inside=left?palmSection.edge(-1):palmSection.edge(0);
       g.quad(white,p(-.36,inside),p(-.36,14),p(0,14),p(0,inside));
       const clear=keepsPalmMedian(name)?palmSection.edge(0):0;
@@ -235,6 +277,20 @@ function westParking(g:Brush) {
   }
 }
 
+function stopText(g:Brush,layer:number,text:string,face:(a:number,b:number)=>P) {
+  [...text].forEach((char,i)=>{
+    const left=6*i-(6*text.length-1)/2;
+    glyphs[char].forEach((bits,row)=>{
+      for(let k=0;k<5;k++) if(bits&(16>>k)) {
+        const a=left+k;
+        while(k<4 && bits&(16>>(k+1))) k++;
+        const b=left+k+1;
+        g.quad(layer,face(a,row),face(a,row+1),face(b,row+1),face(b,row));
+      }
+    });
+  });
+}
+
 // The signs, curb paint and practice controller all use the same stop.
 function stopSigns(g:Brush) {
   for(const route of Object.values(palmStops)) for(const stops of Object.values(route)) {
@@ -247,17 +303,12 @@ function stopSigns(g:Brush) {
         [u-d*.057,h+3.06,z+.73],[u-d*.057,h+2.29,z+.73]);
       const scale=.057;
       const face=(a:number,b:number)=>[u-.063*d,h+2.85-b*scale,z+d*a*scale];
-      [...text].forEach((char,i)=>{
-        const left=6*i-(6*text.length-1)/2;
-        glyphs[char].forEach((bits,row)=>{
-          for(let k=0;k<5;k++) if(bits&(16>>k)) {
-            const a=left+k;
-            while(k<4 && bits&(16>>(k+1))) k++;
-            const b=left+k+1;
-            g.quad(bus?17:15,face(a,row),face(a,row+1),face(b,row+1),face(b,row));
-          }
+      stopText(g,bus?17:15,text,face);
+      if(d<0 && forkApproach(westSection(x)).curb?.move==="stop")
+        stopText(g,3,text,(col,row)=>{
+          const station=x+(row-3.5)*.46;
+          return point(station,forkApproach(westSection(station)).curb!.center-col*.12,.052);
         });
-      });
       // Follow the sidewalk lip instead of painting over the bike buffer.
       const mark=(row:P,t:number)=>at(row,edge(row,d)+d*t,.15);
       let a=westSection(x-9);
@@ -331,6 +382,11 @@ function streetLife(g:Brush) {
   const garden=gardenBrush(75009,true);
   for(const j of junctions) {
     const {name,x,y,half}=j;
+    if(j.rightOnly) {
+      const u=x-half-.85,v=westSection(x-half)[3]-6;
+      stopAssembly(g.sign,[u,elevation(west.soil,u,v),v],Math.PI,"PALM AVE",name.toUpperCase()+" ST");
+      continue;
+    }
     if(j.masts) {
       for(const approach of j.masts)californiaSignals(g,x,approach);
       continue;
@@ -416,6 +472,7 @@ export function palmWest() {
   const g=avenueBrush();
   pavement(g);
   markings(g);
+  delawareMarkings(g);
   westParking(g);
   stopSigns(g);
   const plants=streetLife(g);

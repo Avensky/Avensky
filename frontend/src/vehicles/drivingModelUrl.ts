@@ -75,8 +75,8 @@ const pickupPairs = new Map([
   }],
   [raptorCrewId, {
     slug: "f150-raptor-crew",
-    sourceSize: 16248456, sourceSha: "f5863916a25914fd6d7404e00923a837bde524a2000f03b66d5a7e3c39d569b3",
-    driveSize: 9240348, driveSha: "67d31030b1301d1b9ebc1c728decaf739060ea6f638253ee13d2190763acb068",
+    sourceSize: 16235080, sourceSha: "1147a416863930689009ac2d6d82da1e8ad7812200c1b19f80182e2561e6c553",
+    driveSize: 9230412, driveSha: "ca3adcee1cf90b43746b3c9d91011f70ccf11f5098da4e09a3a919d62ebf71b4",
   }],
 ]);
 

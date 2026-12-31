@@ -22,7 +22,7 @@ pub struct Cockpit {
     pub assist: u8, // normal / VSC Sport / manual TRAC off / latched TRAC + VSC off
     pub traction_active: bool,
     // Duration of continuous scrub per wheel. Never fed back to the controller.
-    pub skid_seconds: [f32; 4],
+    pub skid_seconds: [f32; crate::vehicle_setup::physical_axles::MAX_WHEELS],
     traction_requested: bool, // Sport supports TRAC on or off independently
     cruise_enabled: bool,
     cruise_target: Option<f32>,
@@ -45,7 +45,7 @@ pub struct Cockpit {
 }
 impl Default for Cockpit {
     fn default() -> Self { Self { drift:Default::default(), enabled:false, automatic:true, gear:1, parking:false, parking_strength:0, parking_fraction:0.0, precise_parking:false,
-        lights:1, wipers:0, washer:false, assist:0, traction_active:false, skid_seconds:[0.;4], traction_requested:true,
+        lights:1, wipers:0, washer:false, assist:0, traction_active:false, skid_seconds:Default::default(), traction_requested:true,
         cruise_enabled:false, cruise_target:None, last_target:None, rearmed:false, traction_latched_off:false, launch_slip_seen:false, launch_clear_s:0.0,
         revision:0, rejected:0, last_request:None, rejected_gear:None,
         cabin_mask:4, key_override:false, key_position:2, key_inserted:true,

@@ -54,8 +54,10 @@ export function prepareAe86FleetTrim(geometry: BufferGeometry, showroom = false)
         (z > 1.77 && z < 1.98 && x > .65 && y > .56 && y < .63);
       if (lens && (tail || indicator)) lens[i] = 1;
       if (indicator || (tail && x >= .64)) color.setXYZ(i, .55, .115, .002);
-      else if (tail && x >= .336) color.setXYZ(i, .34, .004, .009);
-      else if (tail) color.setXYZ(i, .35, .38, .42);
+      // Simplified meshes sample the outer rim of the lower stacked cell.
+      // The powered footprint lies inside these vertices on the shared overlay.
+      else if (tail && x >= .431 && x <= .517 && y >= .614 && y <= .682) color.setXYZ(i, .35, .38, .42);
+      else if (tail) color.setXYZ(i, .34, .004, .009);
       continue;
     }
     if ((z > .66 && z < .89 && y > .81 && y < .94) ||

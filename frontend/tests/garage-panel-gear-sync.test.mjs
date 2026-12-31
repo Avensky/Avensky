@@ -92,3 +92,86 @@ test("numbered truck upgrades save under their fitted copy and serialize quick a
   assert.deepEqual(rideFor(id),ridePresets.Stock);
   assert.deepEqual(warnings,[]);
 });
+
+function career(t, slot) {
+  t.after(() => { receiveGearProfile(); setGarageCopyContext(null,null,{}); });
+  return (copy = 1, owner = "owner", records = {}) => {
+    setGarageCopyContext(owner,slot,{brz:copy});
+    receiveGearProfile({id:owner,active_character_id:slot,progression:{garage_gear:records}});
+  };
+}
+
+test("a lost receipt replays once before the latest pressure edit, preserving the copy revision", async t => {
+  const active = career(t,"lost-receipt");
+  active(2);
+  const writes = [], warnings = [];
+  let revision = 0, saved;
+  bindGearTransport(async (_,req) => {
+    writes.push(req);
+    if (saved !== req.setup) {
+      assert.equal(req.revision,revision);
+      revision++;
+      saved = req.setup;
+    }
+    if (writes.length === 1) throw Error("lost receipt");
+    return {key:"brz#2",character_slot_id:req.character_slot_id,revision};
+  },()=>warnings.push(1));
+  saveTires("brz",{...stockTires,pressure:1});
+  flushGearSaves();
+  saveTires("brz",{...stockTires,pressure:-1});
+  saveTires("brz",{...stockTires,pressure:-2});
+  await settle();
+  flushGearSaves();
+  await settle();
+  assert.deepEqual(writes.map(r=>[r.revision,r.setup.tires.pressure]),[[0,1],[0,1],[1,-2]]);
+  assert.equal(saved.tires.pressure,-2);
+  assert.deepEqual(warnings,[]);
+});
+
+test("retry is bounded, remains flushable, and stops on an explicit denial", async t => {
+  t.mock.timers.enable({apis:["setTimeout"]});
+  career(t,"retry")();
+  const refusal = Error("changed on another device");
+  let writes = 0, warnings = 0;
+  bindGearTransport(async () => {
+    if (++writes === 4) throw refusal;
+    throw Error("transport unavailable");
+  },()=>warnings++, error=>error===refusal);
+  saveRide("brz",ridePresets.Rally);
+  for (const delay of [450,750,1500,10000]) {
+    t.mock.timers.tick(delay);
+    await settle();
+  }
+  assert.deepEqual([writes,warnings],[3,1]);
+  flushGearSaves();
+  await settle();
+  t.mock.timers.tick(10000);
+  flushGearSaves();
+  await settle();
+  assert.deepEqual([writes,warnings],[4,2]);
+  assert.deepEqual(rideFor("brz"),ridePresets.Rally);
+});
+
+test("socket recovery resumes the original career and copy only, ignoring the old socket", async t => {
+  const active = career(t,"resume"), writes = [], warnings = [];
+  active();
+  bindGearTransport((_,req)=>new Promise(resolve=>writes.push({req,resolve})),()=>warnings.push(1));
+  saveRide("brz",ridePresets.Baja);
+  flushGearSaves();
+  receiveGearProfile();
+  active(2);
+  flushGearSaves();
+  assert.equal(writes.length,1);
+  active();
+  writes[0].resolve({key:"brz#1",character_slot_id:"resume",revision:20});
+  await settle();
+  flushGearSaves();
+  assert.equal(writes[1].req.revision,0);
+  assert.deepEqual(writes[1].req.setup.ride,ridePresets.Baja);
+  receiveGearProfile();
+  active(1,"other");
+  flushGearSaves();
+  assert.equal(writes.length,2);
+  assert.deepEqual(rideFor("brz"),ridePresets.Stock);
+  assert.deepEqual(warnings,[]);
+});

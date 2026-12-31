@@ -5,7 +5,9 @@ import {
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { mountF450Patrol } from "./sierra45.ts";
 import { mountTrxPatrol } from "./mesa38.ts";
-import { f450PatrolId, trxPatrolId, pickupPatrol, type PickupPatrol } from "../cosmetics/pickupPatrol.ts";
+import { crewPatrolId, f450PatrolId, trxPatrolId, patrolSelected, pickupPatrol, type PickupPatrol } from "../cosmetics/pickupPatrol.ts";
+import { needsCrewEquipment } from "../cosmetics/crewEquipment.ts";
+import { mountCrewPoliceHardware } from "./crewPoliceHardware.ts";
 import { crewFits, crewMounts, type CrewFit, type GuardFit, type RoofFit } from "../cosmetics/crewPatrolFit.ts";
 import { fitPatrolLightbar } from "./patrolKit.ts";
 
@@ -151,9 +153,10 @@ function brushGuard(frame:Object3D,tacoma:boolean,fit?:GuardFit) {
   return guard;
 }
 
-export function mountPickupPatrol(root:Object3D,id:string,parts:PickupPatrol) {
+export function mountPickupPatrol(root:Object3D,id:string,parts:PickupPatrol,equipment?:Object3D) {
   const kit=pickupPatrol(id);
   if (!kit || !(parts.guard || parts.graphics || parts.lightbar)) return;
+  if ((parts.policeGuard || parts.policeLightbar) && id!==crewPatrolId) return;
   if (id===f450PatrolId) return mountF450Patrol(root,parts,kit.unit);
   if (id===trxPatrolId) return mountTrxPatrol(root,parts,kit.unit);
   const tacoma=id==="review-tacoma-single-cab";
@@ -166,8 +169,12 @@ export function mountPickupPatrol(root:Object3D,id:string,parts:PickupPatrol) {
   if (crew && parts.graphics && !markings) return;
   const frame=new Group();
   frame.name="Border Patrol";
-  const guard=parts.guard ? brushGuard(frame,tacoma,mounts?.guard) : undefined;
-  const bar=parts.lightbar ? fitPatrolLightbar(frame,...roof) : undefined;
+  // Leave a requested police slot empty while its asset loads. Never briefly
+  // fit the Ridge bar over the donor, or mask a failed download with a swap.
+  const guard=patrolSelected(parts,"guard") ? brushGuard(frame,tacoma,mounts?.guard) : undefined;
+  const bar=patrolSelected(parts,"lightbar") ? fitPatrolLightbar(frame,...roof) : undefined;
+  const police=equipment && needsCrewEquipment(id,parts) ? mountCrewPoliceHardware(frame,equipment,parts) : undefined;
+  if (!frame.children.length && !markings) return;
   const lights=frame.getObjectByName("Patrol lightbar");
   shell.add(frame);
   let active=true;
@@ -176,12 +183,13 @@ export function mountPickupPatrol(root:Object3D,id:string,parts:PickupPatrol) {
       if (!active) return false;
       if (guard && mounts?.guardReady) guard.visible=mounts.guardReady();
       if (lights && mounts?.barReady) lights.visible=mounts.barReady();
-      return bar?.update(time,on && !!lights?.visible,reduced) ?? false;
+      return police?.update(time,on,reduced) ?? bar?.update(time,on && !!lights?.visible,reduced) ?? false;
     },
     dispose() {
       if (!active) return;
       active=false;
       frame.removeFromParent();
+      police?.dispose();
       bar?.dispose();
       guard?.geometry.dispose();
       guard?.material.dispose();

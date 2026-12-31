@@ -728,11 +728,11 @@ impl Server {
                 return Err("The staging grid requires a fresh solo Free Drive departure.".into());
             }
             room.spawn_for_departure(player, vehicle, site)?;
-        } else if matches!(start, GarageStart::Home) && initial && practice && room.mixed_live.is_some()
+        } else if matches!(start, GarageStart::Home) && practice && room.mixed_live.is_some()
             && current == Some(room.game.room_id) && room.game.clients.contains_key(player)
             && let Some(actor) = profile.as_deref()
         {
-            let site = {
+            let (site, copy) = {
                 let data = self.data.lock().await;
                 if data.regional_entry() == current && data.authored.main_world == current {
                     let driver = data.profile(actor)?;
@@ -748,10 +748,19 @@ impl Server {
                             }
                         }
                     }
-                    SpawnSite::Home(room.garage_departure_site(&data, actor))
-                } else { SpawnSite::Team }
+                    (SpawnSite::Home(room.garage_departure_site(&data, actor)), Some(driver.progression.running_gear_copy(vehicle)))
+                } else { (SpawnSite::Team, None) }
             };
+            if let Some(copy) = copy && let Some(car) = room.physics.vehicles.get(player)
+                && room.game.entities.get(player).and_then(|e| e.vehicle_id.as_deref()) == Some(vehicle)
+            {
+                let base = crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?;
+                car.confirm_running_gear(copy, &crate::vehicle_tuning::regional_ride(base, home_ride)?)?;
+            }
             room.spawn_with_home_ride(player, vehicle, site, home_ride)?;
+            if initial && let Some(car) = room.physics.vehicles.get_mut(player) {
+                car.tires.garage_copy = copy;
+            }
         } else {
             room.spawn(player, vehicle)?;
         }

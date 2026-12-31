@@ -49,6 +49,8 @@ import { prepareGaragePointLights } from "./garagePointLights";
 import { loadTrialPreview } from "./loadTrialPreview";
 import { disposeVehicleAsset } from "./disposeVehicleAsset";
 import { prepareHarborRib } from "../../vehicles/harborRibModel";
+import { useGarageDiagnostics } from "./garageDiagnosticsStore";
+import { SERVICE_BRAKE_LAMP } from "../../vehicles/tools/roadLensData";
 import { prepareReviewLampDraw } from "../../vehicles/tools/reviewLampDraw";
 import { VehicleFlags } from "../../store/input/protocol/inputMasks";
 import { prepareTrialSurfaces } from "../../vehicles/tools/trialSurfaces";
@@ -160,15 +162,22 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   // Keep the measured light overlay separate from the original showroom
   // meshes. Paint, inspection and disposal operate on the source alone.
   const lampMount = useRef<Group>(null);
+  const lampDraw = useRef<ReturnType<typeof prepareReviewLampDraw>>(undefined);
+  const test = useGarageDiagnostics(s => s.tests[vehicle.id]);
+  const signal = test?.signal === "left" ? VehicleFlags.BLINKER_LEFT :
+    test?.signal === "right" ? VehicleFlags.BLINKER_RIGHT : test?.signal === "hazards" ? VehicleFlags.HAZARDS : 0;
+  const mask = (test?.lights === "off" ? 0 : VehicleFlags.HEADLIGHTS) | signal;
+  const cluster = (test?.brake ? SERVICE_BRAKE_LAMP : 0) | (test?.lights === "high" ? 8 : 0);
   useLayoutEffect(() => {
     const mount = lampMount.current;
     if (illustrated || (!road && !pickup && !display.archiveSupra && vehicle.id !== patrolId) || !mount) return;
     const lights = prepareReviewLampDraw(vehicle.id, display.model);
     if (!lights) return;
-    lights.update(VehicleFlags.HEADLIGHTS, 0);
+    lampDraw.current = lights;
     mount.add(lights.mesh);
     invalidate();
     return () => {
+      lampDraw.current = undefined;
       mount.remove(lights.mesh);
       lights.dispose();
       invalidate();
@@ -247,9 +256,16 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const paintId = illustrated ? "" : vehicle.id;
   const portraitKey = useTrialPaint(display.model, paintId, undefined, undefined, true);
   useStreetPickup(display.model, paintId, portraitKey);
-  useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
+  const rally = useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
+  useLayoutEffect(() => {
+    lampDraw.current?.update(mask, cluster, 0, test?.reverse);
+    rally.current?.setLights(Boolean(mask & VehicleFlags.HEADLIGHTS));
+    invalidate();
+  }, [mask, cluster, test, rally, view, display, vehicle.id, illustrated, road, pickup, invalidate]);
   useEffect(()=>{
-    if(!fleetPortraitReady({id:vehicle.id,inspecting,painted,illustrated,view,
+    // A private add-on can finish after the base truck. Do not cache the
+    // intermediate frame as the player's completed equipment selection.
+    if(!portraitKey || !fleetPortraitReady({id:vehicle.id,inspecting,painted,illustrated,view,
       existing:!!road || display.archiveSupra || isElectraGlide(vehicle.id) || vehicle.id===patrolId ||
         truckPreviews.some(truck => truck.id===vehicle.id && truck.url===vehicle.url)})) return;
     const capture=new AbortController();
@@ -303,6 +319,10 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     return ()=>{lenses?.dispose();emergency.current=undefined;};
   },[display,vehicle.id,illustrated,invalidate]);
   useFrame(({clock}, delta)=>{
+    if (signal && view === "Exterior" && lampDraw.current) {
+      lampDraw.current.update(mask, cluster, clock.elapsedTime, test?.reverse);
+      invalidate();
+    }
     if (suspension.current?.step(delta)) invalidate();
     if(ambulanceRoad.current?.update(painted && inspecting && view==="Exterior" ? VehicleFlags.HEADLIGHTS : 0,0,clock.elapsedTime))invalidate();
     if(emergency.current){

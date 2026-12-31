@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Texture } from "three";
+import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, ShaderLib, Texture } from "three";
+import { wrxRallyOptic } from "../src/vehicles/tools/wrxRallyOptics.ts";
 import { cleanRallyFinish } from "../src/vehicles/tools/rallyFinish.ts";
 import { applyTrialPaint } from "../src/vehicles/cosmetics/trialFinish.ts";
 
@@ -46,7 +47,7 @@ function fixture() {
   return { root, other, panels, stock };
 }
 
-test("Spec C strips the printed paint while retaining all triangles, relief and separate lamp and trim slots", () => {
+test("Spec C removes printed paint and warped trunk relief while retaining panel triangles and independent trim", () => {
   const { root, panels, other, stock } = fixture();
   const restore = cleanRallyFinish(id, root);
   assert.equal(typeof restore, "function");
@@ -55,7 +56,7 @@ test("Spec C strips the printed paint while retaining all triangles, relief and 
   const reset = applyTrialPaint(root, id, { color: "#ac3712", finish: "Satin" });
   for (const { mesh, g, painted } of panels) {
     assert.equal(mesh.material.map, null);
-    assert.equal(mesh.material.normalMap, stock.normalMap);
+    assert.equal(mesh.material.normalMap, mesh.parent.name === "x0_boot" ? null : stock.normalMap);
     if (painted) {
       assert.equal(mesh.material.color.getHexString(), "ac3712");
       assert.equal(mesh.geometry.index.count, painted);
@@ -67,6 +68,10 @@ test("Spec C strips the printed paint while retaining all triangles, relief and 
     }
   }
   assert.ok(other.every(m => m.material.map === stock.map));
+  const shader = { ...ShaderLib.standard };
+  root.getObjectByName("x0_main_body").children[0].material.onBeforeCompile(shader);
+  assert.match(shader.vertexShader, /panelZ = position.z/);
+  assert.match(shader.fragmentShader, /mix\(panelNormal, normal,/);
   reset();
   assert.equal(panels[0].mesh.material, factory);
   let released = 0;
@@ -87,4 +92,71 @@ test("shared or mismatched rally geometry is never partially repainted", () => {
   panels[0].g.index.setX(1, 12);
   assert.equal(cleanRallyFinish(id, root), undefined);
   assert.ok(panels.every(({ mesh, g }) => mesh.material === stock && mesh.geometry === g));
+});
+
+test("Spec C retains both sections of the trunk lock without cutting another copy or an unknown layout", () => {
+  const { root, other } = fixture();
+  const g = new BufferGeometry();
+  const positions = new BufferAttribute(new Float32Array(3 * 466), 3);
+  const indices = [], lock = [];
+  for (const [start, count, length, keep] of [
+    [0,100,150,false], [100,12,24,true], [112,334,801,false], [446,20,60,true],
+  ]) {
+    for (let i = start; i < start + count; i++) positions.setXYZ(i, keep ? -.28 : .32, -.285, -.735);
+    for (let i = 0; i < length; i++) {
+      indices.push(start + i % count);
+      if (keep) lock.push(start + i % count);
+    }
+  }
+  g.setAttribute("position", positions);
+  g.setIndex(indices);
+  const mesh = new Mesh(g, other[0].material);
+  mesh.name = "x0_boot_1";
+  root.getObjectByName("x0_boot").add(mesh);
+  const copy = root.clone();
+  const restore = cleanRallyFinish(id, root);
+  assert.deepEqual([...mesh.geometry.index.array], lock);
+  assert.equal(new Set(lock).size, 32);
+  assert.equal(copy.getObjectByName("x0_boot_1").geometry, g);
+  assert.deepEqual([...g.index.array], indices);
+  let released = 0;
+  mesh.geometry.addEventListener("dispose", () => released++);
+  restore();
+  restore();
+  assert.equal(released, 1);
+  assert.equal(mesh.geometry, g);
+  g.index.setX(150, 1);
+  const reset = cleanRallyFinish(id, root);
+  assert.equal(mesh.geometry, g);
+  reset();
+});
+
+test("only the measured Spec C rear pods correct the lamp atlas and only the passive tile reflects", () => {
+  const map = new Texture({ width: 512, height: 512 });
+  map.flipY = false;
+  const source = new MeshStandardMaterial({ name: "mat_3", map });
+  for (const [part, vertices, indices] of [["pod",456,1251], ["rev_pod",135,366], ["combi_pod",94,276]]) {
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(new Float32Array(vertices * 3), 3));
+    g.setAttribute("uv", new BufferAttribute(new Float32Array(vertices * 2), 2));
+    g.setIndex(new BufferAttribute(new Uint16Array(indices),1));
+    const mesh = new Mesh(g, source);
+    for (const suffix of ["bl", "br"]) {
+      mesh.name = "x0_light_" + part + "_" + suffix;
+      const copy = wrxRallyOptic(mesh, source);
+      assert.notEqual(copy, source);
+      assert.equal(copy.map, map);
+      assert.equal(copy.emissiveIntensity, 0);
+      assert.equal(copy.transparent, false);
+      const shader = { ...ShaderLib.standard };
+      copy.onBeforeCompile(shader);
+      assert.match(shader.vertexShader, /vMapUv.y = 1. - vMapUv.y/);
+      assert.equal(shader.fragmentShader.includes("step(.795, vMapUv.y)"), part === "pod");
+      copy.dispose();
+    }
+    mesh.name = "x0_light_" + part + "_fl";
+    assert.equal(wrxRallyOptic(mesh, source), undefined);
+  }
+  assert.equal(map.flipY, false);
+  assert.equal(source.map, map);
 });

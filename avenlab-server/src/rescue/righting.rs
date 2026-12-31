@@ -13,7 +13,7 @@ fn stopped(body: &RigidBody) -> bool {
 impl WorldRuntime {
     pub(super) fn overturned(&self, id: &str) -> bool {
         self.physics.vehicles.get(id).is_some_and(|v| {
-            v.config.wheeled_ground() && v.config.wheels == 4
+            v.config.wheeled_ground()
                 && (self.physics.bodies[v.body].rotation() * Vector::y()).y < 0.20
         })
     }
@@ -234,7 +234,7 @@ impl WorldRuntime {
         vehicle.tires.request = None;
         vehicle.tires.road_return = None;
         vehicle.tires.depth = 0.;
-        vehicle.tires.sink = [0.; 4];
+        vehicle.tires.sink = Default::default();
         vehicle.rotors = Default::default();
         vehicle.throttle = 0.;
         vehicle.brake = 1.;

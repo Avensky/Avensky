@@ -117,7 +117,8 @@ test("Palm uses a bare Saturn-width return, full turn lane and direction-specifi
   let lefts=0;
   for(const j of west.junctions)for(const d of [-1,1]) {
     if(j.name==="Saturn" && d<0)continue; // Separate I-5 double left.
-    const enabled=j.name!=="Thermal" && j.half>=7 && (d<0?j.south:j.north)>0;
+    const earlyWest=d===-1 && ["10th","12th"].includes(j.name);
+    const enabled=earlyWest || (!j.rightOnly && j.name!=="Thermal" && j.half>=7 && (d<0?j.south:j.north)>0);
     const x=j.x-d*24, [,,c]=westSection(x);
     assert.equal(palmPocket(x,d),Number(enabled),j.name+" "+d);
     if(!enabled)continue;
@@ -138,7 +139,7 @@ test("Palm uses a bare Saturn-width return, full turn lane and direction-specifi
       if(dist>0)assert.ok(dist-p.radius>=reach,j.name+" vegetation in turn at "+p.x);
     }
   }
-  assert.equal(lefts,8);
+  assert.equal(lefts,10);
   assert.ok(medians.concrete[site(6540)].every(Boolean));
   assert.ok(plants.some(p=>p.kind==="palm" && p.x>4942 && p.x<4998));
   for(const [start,end] of [[5251.4,5282],[6383.4,6416]])
@@ -253,4 +254,43 @@ test("Palm has one uninterrupted island between the 16th and Saturn crossings",t
     joins++;
   }
   assert.equal(joins,2);
+});
+
+test("Early lefts respect the available arms, lane directions and opposite pocket",()=>{
+  const earlyLeft={dir:-1,reach:78,taper:26},both={forward:3,backward:3};
+  const a={x:0,half:5,north:35,south:35,turnBay:false,earlyLeft};
+  const b={...a,x:117,earlyLeft:{...earlyLeft,dir:1}};
+  const fit=(sites,flow=both)=>fitTurnPockets(sites,flow,47,6.4);
+  assert.deepEqual(fit([a,b]).map(j=>[j.forward,j.backward]),[[0,58.5],[58.5,0]]);
+  for(const street of [{...a,south:0},{...b,north:0}])assert.equal(fit([street])[0].pocket,0);
+  assert.equal(fit([a],{forward:3,backward:0})[0].pocket,0);
+  assert.equal(fit([a,{...b,x:48}])[0].pocket,0);
+});
+
+test("Palm opens three early left lanes and stays raised between 10th and 11th",()=>{
+  for(const [name,d,reach,taper] of [["12th",-1,76,32],["11th",1,58.5,26],["10th",-1,58.5,26]]) {
+    const {x}=west.junctions.find(j=>j.name===name);
+    const opening=palmOpenings.find(j=>j.x===x);
+    assert.equal(d>0?opening.forward:opening.backward,reach);
+    assert.equal(d>0?opening.backward:opening.forward,name==="11th"?47:0);
+    const start=x-d*reach;
+    const bed=medians.beds.find(rows=>rows[0][0]<start && rows.at(-1)[0]>start);
+    for(const [along,width] of [[0,6.08],[taper/2,3.415],[taper,.75],[reach-17,.75]]) {
+      const u=start+d*along;
+      const [,,n,,s]=samplePalm(bed,u);
+      assert.ok(Math.abs(s-n-width)<.002,name+" width at "+u);
+      assert.equal(palmPocket(u,-d),0);
+    }
+    const tip=d<0?bed[0]:bed.at(-1);
+    assert.ok(Math.abs(tip[4]-tip[2]-.15)<.001,name+" rounded nose");
+  }
+  const island=medians.beds.find(rows=>rows[0][0]===4789.4);
+  assert.equal(island.at(-1)[0],4881.6);
+  assert.ok(medians.concrete[medians.beds.indexOf(island)].every(Boolean));
+  for(let x=4790;x<=4881;x+=.1) {
+    assert.equal(palmPocket(x,1)*palmPocket(x,-1),0);
+    const [,,n,,s]=samplePalm(island,x);
+    assert.ok(s-n>=.749,"gap between queues at "+x);
+  }
+  assert.equal(palmPocket(4895+40.5,-1),.5);
 });

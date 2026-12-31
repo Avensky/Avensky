@@ -1,6 +1,7 @@
 // Rounded game alignment. The V52 road/ground profile supplies the rolling
 // grades. Seat both ends and the 9th Street outlet on the installed room.
 // Street sequence and approaches adapted from SanGIS via San Diego County.
+import { delaware, delawareAccess } from "./channelizedAccess.ts";
 import { northExits, throatStations } from "./lotExit.ts";
 import { saturnQueue } from "./saturnApproach.ts";
 import { palmSection } from "./streetSection.ts";
@@ -41,7 +42,7 @@ function curve(x:number,k:number) {
 // N/S are the lengths of the first connected blocks. A missing side stays
 // closed. A level-separated crossing in the wetland gets no turn pocket.
 const streets:[string,number,number,number,number][]=[
-  ["Delaware",4317,33,0,5],["8th",4432,30,0,5],["9th",4548,68,68,9],
+  ["Delaware",delaware.x,delaware.north,0,delaware.half],["8th",4432,30,0,5],["9th",4548,68,68,9],
   ["Emory",4663,32,32,5],["10th",4778,35,36,5],["11th",4895,51,64,7],
   ["Florida",5010,32,34,5],["12th",5126,36,35,5],["Florence",5240,35,35,5],
   ["13th",5358,56,72,7],["Georgia",5473,0,38,5],["16th",5937,0,58,7],
@@ -76,6 +77,7 @@ function quad(mesh:Mesh,a:Point,b:Point,c:Point,d:Point) {
 export function buildPalmWest(first:Point) {
   const junctions=streets.map(([name,x,north,south,half])=>({
     name,x,y:curve(x,1),z:curve(x,2),north,south,half,
+    ...(name==="Delaware"?{rightOnly:true}:{}),
   }));
   // Sample exactly at every side street lip. Match the same two diagonals
   // on the visual surface and in the native 10 m collision pages.
@@ -113,6 +115,19 @@ export function buildPalmWest(first:Point) {
       const edge=dir<0?3:4;
       const lip=sections.filter(p=>Math.abs(p[0]-x)<=half).map(p=>surface(p,p[edge]));
       const distance=Math.abs(end-z);
+      if(name==="Delaware") {
+        const {rows}=delawareAccess(sections);
+        for(let j=1;j<rows.length;j++) {
+          const a=rows[j-1],b=rows[j];
+          for(let i=1;i<a.length;i++)link(a[i-1],a[i],b[i],b[i-1]);
+          for(const d of [-1,1]) {
+            const k=d<0?0:a.length-1;
+            quad(soil,lower(a[k],.09),lower(b[k],.09),lower(b[k],.38,d*4),lower(a[k],.38,d*4));
+          }
+        }
+        armCuts.push([x-half-2,x+half+2,end-1,z+1,y-1.25]);
+        continue;
+      }
       const across=(k:number,t:number)=>{
         const p=lip[k], dx=(p[0]-x)/half;
         // Keep the Palm crosswalk endpoints. Saturn widens beyond the

@@ -104,6 +104,7 @@ fn regional_palm_width_and_ownership() {
 #[cfg(test)]
 mod tests {
     mod corridor;
+    mod divider;
     mod fork;
     mod turns;
 
@@ -171,6 +172,9 @@ mod tests {
         assert_eq!(room.installation()["exit_5a"], true);
         w.set_combat_allowed(false);
         assert_eq!(room.installation()["palm_streets"], 1);
+        if lane == "coronadoToPalm" {
+            divider::check(&mut w, &mut room);
+        }
         let h = match grid {
             Grid::Saturn | Grid::Boulevard | Grid::CoronadoTurn | Grid::SouthRamp | Grid::Station |
             Grid::PalmTurn | Grid::Parking | Grid::Corridor | Grid::Fork | Grid::Exit4 |
@@ -250,6 +254,7 @@ mod tests {
         let mut speed = 0_f32;
         let mut previous = *w.bodies[h].translation();
         let corridor = matches!(grid, Grid::Corridor);
+        let park_at_end = local || corridor;
         let fork = matches!(grid, Grid::Fork);
         let timeout = if corridor || fork || outer || return_loop { 60. + stations[n-1] / 4. }
             else if avenue || boulevard || ramp || station || exit4 { 540. } else { 180. };
@@ -300,9 +305,9 @@ mod tests {
                 car.cockpit.enabled = true;
                 car.cockpit.gear = 8;
             }
-            // Finish a short turn with the usual automatic Park request
-            // after braking. Drive can creep on the graded approaches.
-            if local && ending && speed < 0.15 && parked_at.is_none() {
+            // The Orange Avenue approach also creeps in Drive. Request Park
+            // through normal controls only after braking to a stop.
+            if park_at_end && ending && speed < 0.15 && parked_at.is_none() {
                 let park = (2 << 24) | (1 << 6) | (8 << 7);
                 car.cockpit.receive(Some(park), speed, true);
                 parked_at = Some((p.x, p.z));
@@ -349,7 +354,7 @@ mod tests {
                 drift = drift.max(moved);
                 if drift > 0.05 { break; }
             }
-            let holding = if local { parked_at.is_some() } else { speed < 0.15 };
+            let holding = if park_at_end { parked_at.is_some() } else { speed < 0.15 };
             if ending && holding {
                 rest += 1;
             } else {
@@ -359,7 +364,7 @@ mod tests {
         }
         let progress = stations[index];
         let stopped = rest >= (2./SIMULATION_DT) as usize;
-        if local { println!("Palm hold {lane} peak_drift_m={drift:.4}"); }
+        if park_at_end { println!("Palm hold {lane} peak_drift_m={drift:.4}"); }
         let label = if corridor { "Corridor" } else { "Exit5A" };
         println!("\n{label} lane={lane} ticks={ticks} distance={distance:.2} progress={progress:.2} error={error:.2} airborne={airborne} offroad={offroad} speed={speed:.2} stopped={stopped}");
         stopped && !room.halted && airborne == 0 && offroad == 0 && distance >= progress - 5.

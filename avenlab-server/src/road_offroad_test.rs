@@ -57,8 +57,7 @@ fn spring_rate_and_damper_edits_keep_the_mechanical_stop_across_chassis() {
     use serde_json::json;
     for id in ["brz", "camaro", "mini", "cx30", "fortuner", "landcruiser", "sierra",
         "supra", "skyline34", "interceptor", "enforcer", "charger70", "ae86", "timecar",
-        "stage-supra-1998", "review-tacoma-single-cab", "review-tacoma-baja-sprint",
-        "review-tacoma-baja", "review-cars3-ford-f-150-raptor"]
+        "stage-supra-1998", "review-tacoma-baja"].into_iter().chain(workshop_truck_ids())
     {
         let base = config_for_vehicle(id).or_else(|| workshop_truck_config(id))
             .or_else(|| staging_fleet_config(id)).unwrap();
@@ -76,13 +75,52 @@ fn spring_rate_and_damper_edits_keep_the_mechanical_stop_across_chassis() {
                     assert!((available - stock - lift).abs() < 1e-6, "{id} {ride}");
                     assert_eq!(c.suspension_rest_length, base.suspension_rest_length);
                     assert!((c.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) - lift).abs() < 1e-5);
-                    assert!((c.suspension_sag * (1. + spring as f32 * 0.1) - base.suspension_sag).abs() < 1e-6);
+                    let loaded = c.spring_compression(c.suspension_sag);
+                    assert!((loaded * (1. + spring as f32 * 0.1) - base.suspension_sag).abs() < 1e-6);
+                    assert_eq!(c.spring_compression(0.), 0.);
+                    assert!((c.spring_compression(c.suspension_sag + 0.01) - loaded - 0.01).abs() < 1e-6);
                     assert_eq!(c.mu_base, base.mu_base);
                     if height == 2 && spring == -2 && field == "rebound" {
                         eprintln!("{id} custom Rally compression {:.2} -> {:.2} mm", stock*1000., available*1000.);
                     }
                 }
             }
+        }
+    }
+}
+
+#[test]
+fn regional_work_fleet_trail_struts_keep_hub_limits_and_rate_through_damper_edits() {
+    use crate::vehicle_tuning::regional_ride;
+    use serde_json::json;
+    for id in ["sierra", "review-tacoma-baja"].into_iter().chain(workshop_truck_ids()) {
+        let base = config_for_vehicle(id).or_else(|| workshop_truck_config(id))
+            .or_else(|| staging_fleet_config(id)).unwrap();
+        let strapped = matches!(id, "review-cars3-2021-ram-1500-trx" | "review-colorado-z71" | "review-silverado-centennial");
+        for (spring, compression) in [(-2, -1), (0, 1)] {
+            let mut ride = json!({"height":2,"spring":spring,"compression":compression,
+                "rebound":1,"front":-1,"rear":-1});
+            let c = regional_ride(base, Some(&ride)).unwrap();
+            let full_drop = c.suspension_sag + 0.020;
+            if strapped {
+                assert!((full_drop - 0.125).abs() < 1e-6, "{id}");
+                assert!((c.suspension_max_length - 0.250).abs() < 1e-6, "{id}");
+            } else {
+                let expected = if spring == 0 { base.suspension_sag + 0.010 } else { base.suspension_sag / 0.8 };
+                assert!((c.suspension_sag - expected).abs() < 1e-6, "{id}");
+            }
+            assert!(c.pickup.unwrap().landing_damper, "{id}");
+            let mut last = 0.;
+            for step in 1..=20 {
+                let load = c.spring_compression(c.suspension_sag * step as f32 / 20.);
+                assert!(load > last, "{id} {ride}");
+                last = load;
+            }
+            ride["compression"] = json!(0);
+            let custom = regional_ride(base, Some(&ride)).unwrap();
+            assert_eq!(custom.suspension_max_length, c.suspension_max_length);
+            assert_eq!(custom.suspension_sag, c.suspension_sag);
+            assert_ne!(custom.damper_scale, c.damper_scale);
         }
     }
 }
@@ -258,12 +296,16 @@ fn regional_work_fleet_tacoma_builds_keep_their_installed_running_gear() {
 
 #[test]
 fn trucks_stay_upright_over_one_sided_bumps() {
-    fn run(id: &str, tag: u128, side: f32, speed: f32, rise: f32, legacy: bool) -> (f32, f32, usize) {
+    fn run(id: &str, tag: u128, side: f32, speed: f32, rise: f32,
+           legacy: bool, ride: Option<&serde_json::Value>) -> (f32, f32, usize) {
         let mut w: PhysicsWorld = crate::support::tests::blank_world();
         let mut c = staging_fleet_config(id)
             .or_else(|| workshop_truck_config(id))
             .or_else(|| config_for_vehicle(id))
             .unwrap();
+        if ride.is_some() {
+            c = crate::vehicle_tuning::regional_ride(c, ride).unwrap();
+        }
         if legacy {
             // Recreate the heavy fleet default before building the rigid body.
             c.center_of_mass_height = c.nominal_chassis_y(0.) * 0.85;
@@ -328,8 +370,8 @@ fn trucks_stay_upright_over_one_sided_bumps() {
     let mut new_roll = 0.;
     for (speed, rise) in [(16., 0.06), (22., 0.10)] {
         for side in [-1., 1.] {
-            let old = run(sierra_hd, paved, side, speed, rise, true);
-            let new = run(sierra_hd, paved, side, speed, rise, false);
+            let old = run(sierra_hd, paved, side, speed, rise, true, None);
+            let new = run(sierra_hd, paved, side, speed, rise, false, None);
             eprintln!(
                 "Sierra 2500 side={side:+} v={speed}m/s bump={rise}m roll={:.2}->{:.2}deg up={:.3}->{:.3} lift_ticks={}->{}",
                 old.0, new.0, old.1, new.1, old.2, new.2
@@ -337,15 +379,25 @@ fn trucks_stay_upright_over_one_sided_bumps() {
             old_roll += old.0;
             new_roll += new.0;
             for id in ["sierra", "review-tacoma-baja"].into_iter().chain(workshop_truck_ids()) {
-                let (roll, _, lift) = run(id, paved, side, speed, rise, false);
+                let (roll, _, lift) = run(id, paved, side, speed, rise, false, None);
                 eprintln!("{id} paved side={side:+} v={speed}m/s bump={rise}m roll={roll:.2}deg lift_ticks={lift}");
             }
             for id in [sierra_hd, "sierra", "review-tacoma-baja"].into_iter().chain(workshop_truck_ids()) {
-                let dirt = run(id, Surface::Dirt as u128, side, speed, rise, false);
+                let dirt = run(id, Surface::Dirt as u128, side, speed, rise, false, None);
                 eprintln!("{id} dirt side={side:+} v={speed}m/s bump={rise}m roll={:.2}deg up={:.3} lift_ticks={}",
                     dirt.0, dirt.1, dirt.2);
             }
         }
     }
     assert!(new_roll < old_roll, "summed peak roll {old_roll} -> {new_roll}");
+    for (name, spring, compression) in [("Baja", 0, 1), ("Rally", -2, -1)] {
+        let tune = serde_json::json!({"height":2, "spring":spring, "compression":compression,
+            "rebound":1, "front":-1, "rear":-1, "tire_setup":{"compound":"all-terrain"}});
+        for id in ["sierra", "review-tacoma-baja"].into_iter().chain(workshop_truck_ids()) {
+            for (side, tag) in [(-1., paved), (1., Surface::Dirt as u128)] {
+                let (roll, _, lift) = run(id, tag, side, 22., 0.10, false, Some(&tune));
+                eprintln!("{id} {name} surface={tag} roll={roll:.2}deg lift_ticks={lift}");
+            }
+        }
+    }
 }

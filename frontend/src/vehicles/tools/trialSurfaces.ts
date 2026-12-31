@@ -1,3 +1,4 @@
+import { prepareUtilityAlloys } from "./utilityAlloyFinish.ts";
 import { pickupOptics } from "./pickupRoadOptics.ts";
 import { fitStreetGrille } from "./streetGrille.ts";
 import { miataFitId } from "../miataBase.ts";
@@ -21,7 +22,7 @@ import { cleanFortunerMarks } from "./fortunerMarks.ts";
 import { cleanRoadHubMarks } from "./roadHubMarks.ts";
 import { cleanBadge, fleetBadgeRole } from "./fleetBadges.ts";
 import { finishReflection, reflectionRole } from "./fleetReflections.ts";
-import { civicPalomarSurface, fitPalomarExhaust, palomarCover, palomarMirrors } from "./civicPalomar.ts";
+import { civicHardware, civicPalomarSurface, fitPalomarExhaust, palomarCover, palomarMirrors } from "./civicPalomar.ts";
 import { fitStockRoadDetails } from "./stockRoadDetails.ts";
 import { usesMoldedLamps } from "./lampHardware.ts";
 import { model3Optic, model3VisualId } from "./model3Optics.ts";
@@ -176,11 +177,33 @@ function crewGlazing(mesh: Mesh) {
   return separateLampGlass(mesh, glass, middle, end, "Crew lamp cover", false);
 }
 
+// The rear quarter windows, windshields and clear signal/reverse panes
+// are interleaved on the Palomar. Keep the owner's tint off the rear lamps.
+function palomarGlazing(mesh: Mesh) {
+  const source = mesh.geometry, glass = mesh.material, p = source.attributes.position;
+  if (!(glass instanceof MeshStandardMaterial) || glass.name !== "m:MAT_Glass_013" ||
+      !glass.userData.cabinWindow || source.groups.length || p?.count !== 426 ||
+      source.index?.count !== 1452 || source.drawRange.start || source.drawRange.count < 1452) return;
+  const windows: number[] = [], lamps: number[] = [];
+  for (let i = 0; i < source.index.count; i++) {
+    const v = source.index.getX(i), y = p.getY(v);
+    const lamp = i < 138 || (i >= 450 && i < 600) || (i >= 990 && i < 1122);
+    if (lamp ? !(y > -2.06 && y < -1.89) : !(y > -1.69 && y < 1.15)) return;
+    (lamp ? lamps : windows).push(v);
+  }
+  return groupLampGlass(mesh, glass, windows, lamps, "Palomar rear lamp cover", false);
+}
+
 function separateLampGlass(mesh: Mesh, glass: MeshStandardMaterial, middle: number, end: number,
     name: string, windowInMiddle: boolean) {
-  const source = mesh.geometry, copy = source.clone();
-  const order = Array.from(source.index!.array as ArrayLike<number>);
+  const order = Array.from(mesh.geometry.index!.array as ArrayLike<number>);
   const range = order.splice(middle, end - middle);
+  return groupLampGlass(mesh, glass, order, range, name, windowInMiddle);
+}
+
+function groupLampGlass(mesh: Mesh, glass: MeshStandardMaterial, order: number[], range: number[],
+    name: string, windowInMiddle: boolean) {
+  const source = mesh.geometry, copy = source.clone();
   copy.setIndex(order.concat(range));
   copy.addGroup(0, order.length, 0);
   copy.addGroup(order.length, range.length, 1);
@@ -318,14 +341,16 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       const restore = plainGrille(mesh);
       if (restore) releaseTrim.push(restore);
     }
-    if (id === "review-bmw-m3-e46-gtr-2005") {
-      const lens = palomarCover(mesh) ?? palomarMirrors(mesh);
-      if (lens) {
+    if (id === "review-civic-ek9-spoon" || id === "review-bmw-m3-e46-gtr-2005") {
+      const trim = id === "review-civic-ek9-spoon" ? civicHardware(mesh) : palomarCover(mesh) ?? palomarMirrors(mesh);
+      if (trim) {
         saved.set(mesh, mesh.material);
-        mesh.material = lens;
-        releaseTrim.push(() => lens.dispose());
+        mesh.material = trim;
+        releaseTrim.push(() => trim.dispose());
         return;
       }
+    }
+    if (id === "review-bmw-m3-e46-gtr-2005") {
       const restore = fitPalomarExhaust(mesh);
       if (restore) releaseTrim.push(restore);
     }
@@ -505,6 +530,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
     }
     const releaseGlazing = id === "review-sierra-2500-hd-double-cab" ? sierraGlazing(mesh) :
       id === "review-f150-raptor-crew" ? crewGlazing(mesh) :
+      id === "review-bmw-m3-e46-gtr-2005" ? palomarGlazing(mesh) :
       id === "stage-city-bus" ? fitBusGlass(mesh) :
       id === "review-w09-trx-recovery" ? fitTrxWindshield(mesh) :
       id === "review-corvette-stingray-harlows" ? torreyOptics(mesh) :
@@ -540,7 +566,9 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   const identity = roots.map(root => cleanTouringIdentity(id, root));
   const mirrors = roots.map(root => fitVehicleMirrors(root, id));
   const external = roots.map(root => fitAdventureMirrors(id, root));
+  const releaseAlloys = prepareUtilityAlloys(id, ...roots);
   return () => {
+    releaseAlloys?.();
     for (const restore of external) restore?.();
     for (const restore of mirrors) restore?.();
     for (const restore of identity) restore?.();

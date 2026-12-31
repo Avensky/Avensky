@@ -63,7 +63,8 @@ export function buildNorthExit(seam:Row,westbound:P[],quad:Quad,tri:Tri,rim:P[])
     const s=stations[i-1],t=stations[i],a=main(s),b=main(t);
     const l=half+(s<split?0:bay(s)),r=half+(s<split?0:bay(t));
     slab(a,b,-half,l,-half,r);
-    bank(a,b,-half,-half,-1);
+    // The opposite carriageway owns the shared median through its last row.
+    if (s>=15592) bank(a,b,-half,-half,-1);
     edge(a,b,-7.3,-7.3,4);
     if(t-s===3)for(const d of [-3.65,0,3.65])edge(a,b,d);
     if(s<split||s>=15960||t-s===3)edge(a,b,7.3);
@@ -130,5 +131,5 @@ export function buildNorthExit(seam:Row,westbound:P[],quad:Quad,tri:Tri,rim:P[])
     return guide;
   }
   const under=stations.filter(s=>s>z+1&&s<=15630).reverse().map(s=>main(s)(-1.825));
-  return {lamps,under,routes:{coronadoExitNorthWest:turn(-1),coronadoExitNorthEast:turn(1)}};
+  return {lamps,under,inside:stations.map(s=>main(s)(-half)),routes:{coronadoExitNorthWest:turn(-1),coronadoExitNorthEast:turn(1)}};
 }
