@@ -17,7 +17,7 @@ export const palmStationSite={
   rail:{x:7410.74,z:14661.51,y:12.4,spacing:4.6},
   streets:[
     {x:7383.3,half:6.6,north:106,south:94,northName:"HOLLISTER ST",southName:"HOLLISTER ST",westWalk:true},
-    {x:7458,half:5.6,north:156,south:85,northName:"STATION ACCESS",southName:"HARRIS AVE",westWalk:false},
+    {x:7458,half:5.6,north:44,south:85,northName:"STATION ACCESS",southName:"HARRIS AVE",westWalk:false},
   ],
   end:7558,
 };
@@ -49,7 +49,7 @@ export function buildPalmStation(crossing:{stations:P[];bike:P[]},site=palmStati
     [end-20,z+.45,y+1.08,width,.012],[end,z+.6,y+1.08,width,.012],
   ],12);
   const link={rows,openings:junctions.map(j=>[j.x,j.half,1,1,1])};
-  const north=z-134,south=z+96;
+  const north=z-225,south=z+96;
   // Use the editor's detector even when the survey stops exactly on rail.
   const hits=atGradeCrossings([[track,y,north],[track,y,south]],
     [{id:"Palm",width:2*width,elevated:false,points:rows.map(([x,v,h])=>[x,h,v])}],spacing/2);
@@ -200,9 +200,9 @@ export function buildPalmStation(crossing:{stations:P[];bike:P[]},site=palmStati
     }
   };
   turn(entry,z-7.525-10.5,10.5,Math.PI/2,1);
-  const aisle=parking.lot.aisles[1]-1.4;
+  const aisle=z-55.4;
   turn(lane-12,aisle+12,12,0,-1);
-  drive.push([parking.lot.west+3.8,y,aisle]);
+  drive.push([rail.platform[1]+5.3,y,aisle]);
   const routes={east:guide(1),west:guide(-1).reverse(),parking:drive};
   return JSON.parse(JSON.stringify({junctions,rail,lanes,deck,soil,walks,bank,cut,beds,routes,lot:parking.lot},
     (_,v)=>typeof v==="number"?Math.round(v*10000)/10000:v));

@@ -10,15 +10,17 @@ test("the station fill clears the rails and walks before the signed ground secto
   t.after(() => layers.forEach(l => l.geometry.dispose()));
   assert.deepEqual(layers.filter(l => l.reliefGround).map(l => l.layer), [5]);
   const { rail, deck, walks, soil } = station;
-  // Include the near grid on both sides of a recenter and the 16 m
-  // lattice seen when looking east from the I-5 approach.
-  for (const [cx, distant] of [[7360, false], [7424, false], [7104, true]]) {
-    const background = buildBackdrop(cx, 14656, [layers], distant);
+  // Recenter the near grid across the crossing and over the north lot.
+  // Also test the 16 m lattice looking east from the I-5 approach.
+  for (const [cx, cz, distant] of [
+    [7360, 14656, false], [7424, 14656, false], [7424, 14528, false], [7104, 14656, true],
+  ]) {
+    const background = buildBackdrop(cx, cz, [layers], distant);
     t.after(() => background.forEach(l => l.geometry.dispose()));
     const surface = reliefSampler(background[0].geometry);
     function check(x, y, z) {
-      if (!distant && Math.abs(x - cx) > 160) return;
-      assert.ok(surface(x, z) < y - .11, `relief at ${x}, ${z} reaches ${y} from ${cx}`);
+      if (!distant && (Math.abs(x - cx) > 160 || Math.abs(z - cz) > 160)) return;
+      assert.ok(surface(x, z) < y - .11, `relief at ${x}, ${z} reaches ${y} from ${cx}, ${cz}`);
     }
     for (const triangles of [deck, walks, soil]) {
       for (const [a, b, c] of triangles) {
