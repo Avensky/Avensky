@@ -46,6 +46,15 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
     const get = selector => document.querySelector(selector);
     const apply = ".look-commit [role=button]:last-child";
     const discard = ".look-commit [role=button]:first-child";
+    const layer = async id => {
+      const active=get("[data-kit-back]")?.dataset.kitBack;
+      if (active===id) return;
+      if (active) {
+        await click("[data-look-back]");
+        assert.equal(document.activeElement.dataset.kitLayer,active);
+      }
+      if (id) await click('[data-kit-layer="'+id+'"]');
+    };
     const piece = id => click('[data-recipe-piece="'+id+'"]');
     let preview;
     function Workshop({copy, model = vehicle}) {
@@ -71,12 +80,15 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
     saveBuild(vehicle,{stages:{tires:3,suspension:2,engine:1}});
     await open(1);
     const originalGear = gear();
+    await layer('trail');
     await click('[data-trail-package="baja"]');
     assert.equal(preview.trailKit,"baja");
     assert.equal(preview.wheels.front.tread,"mud");
     assert.match(get("[data-pending-gear]").textContent,/Baja.*all-terrain tires/);
     assert.deepEqual(suspensionView(vehicle).road,ridePresets.Baja);
     assert.deepEqual(gear(),originalGear);
+    await layer("presets");
+    assert.equal(preview.trailKit,"baja");
     const input = get('[aria-label="Preset name"]');
     await act(async()=>{
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"value").set.call(input,"Dust");
@@ -93,6 +105,7 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
       saveBuild(vehicle,{stages:{tires:1,suspension:0,engine:3},gearbox:"sport"});
     });
     await open(2);
+    await layer("presets");
     const before = gear();
     await click('[data-preset-mix="Dust"]');
     await piece("tires");
@@ -144,6 +157,7 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
     const originalTruckGear = installedGear("sierra");
     await act(async()=>root.render(h(Workshop,{key:"sierra",copy:3,model:"sierra"})));
     await click('[data-look="kits"]');
+    await layer("cab");
     const single = '[data-sierra-cab="single-cab"]', factory = '[data-sierra-cab="factory"]';
     assert.equal(get(factory).getAttribute("aria-pressed"),"true");
     await click(single);
@@ -151,9 +165,11 @@ test("Named builds copy individual parts or a full off-road setup across cars wi
     await click(discard);
     assert.deepEqual(preview,crew);
     await click(single);
+    await layer('trail');
     await click('[data-trail-kit="rally"]');
     await click(apply);
     assert.deepEqual(garage[3],{...crew,roofStyle:"single-cab",trailKit:"rally"});
+    await layer('cab');
     await click(factory);
     await click(apply);
     assert.deepEqual(garage[3],{...crew,trailKit:"rally"});

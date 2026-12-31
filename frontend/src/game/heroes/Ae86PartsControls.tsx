@@ -1,4 +1,4 @@
-import { GameButton } from "../../components/GameButton";
+import { KitGrid, KitCard } from "./KitCard";
 import { ae86Preset, ae86Presets } from "../../vehicles/ae86Installed";
 import { ae86Choices, normalizeAe86Parts, type Ae86Parts, type Ae86Slot } from "../../vehicles/cosmetics/ae86Parts";
 
@@ -7,10 +7,10 @@ const options = [
   ["hood","Mesa carbon hood"], ["fogs","Mesa fog lamps"],
 ] as const satisfies ReadonlyArray<readonly [Ae86Slot,string]>;
 
-type Props = { parts?: Ae86Parts; onChange: (parts:Ae86Parts) => void; disabled?: boolean };
+type Props = { individual:boolean; fitted?:Ae86Parts; parts?: Ae86Parts; onChange: (parts:Ae86Parts) => void; disabled?: boolean };
 
 // Small, paint-independent profiles keep the kit differences legible without loading another car.
-function KitProfile({parts}: {parts:Ae86Parts}) {
+export function Ae86Profile({parts}: {parts:Ae86Parts}) {
   return <svg viewBox="0 0 220 80" width="150" height="54" aria-hidden="true">
     <ellipse cx="110" cy="68" rx="102" ry="6" fill="#000" opacity=".6"/>
     <path fill="#d2d9df" d="M9 56l3-20 50-24 55 1 39 22 48 6 7 9-2 12H10Z"/>
@@ -35,24 +35,20 @@ function KitProfile({parts}: {parts:Ae86Parts}) {
   </svg>;
 }
 
-export function Ae86PartsControls({parts, onChange, disabled}: Props) {
+export function Ae86PartsControls({individual, parts, fitted, onChange, disabled}: Props) {
   const current = normalizeAe86Parts(parts);
-  return <>
-    <div className="panel-color-title">AE86 parts · Builds</div>
-    <div className="look-palette" role="group" aria-label="AE86 presets" data-controller-row data-controller-columns="2">
-      {ae86Presets.map(([id, label]) =>
-        <GameButton key={id} variant="custom" disabled={disabled} data-ae86-preset={id}
-          aria-pressed={current === ae86Preset(id)} onPress={() => onChange(ae86Preset(id))}>
-          <KitProfile parts={ae86Preset(id)}/>{label}
-        </GameButton>)}
-    </div>
-    <div className="panel-color-title">Mix individual parts</div>
-    <div className="look-palette" role="group" aria-label="AE86 individual parts" data-controller-row data-controller-columns="2">
-      {options.map(([slot, label]) =>
-        <GameButton key={slot} variant="custom" disabled={disabled} data-ae86-part={slot}
-          aria-pressed={!!current[slot]} onPress={() => onChange(normalizeAe86Parts({
-            ...current, [slot]: current[slot] ? undefined : ae86Choices[slot][0],
-          }))}>{label}</GameButton>)}
-    </div>
-  </>;
+  if (!individual) return <KitGrid label="AE86 presets">
+    {ae86Presets.map(([id,label]) =>
+      <KitCard key={id} disabled={disabled} data-ae86-preset={id} label={label}
+        picture={<Ae86Profile parts={ae86Preset(id)}/>} fitted={normalizeAe86Parts(fitted) === ae86Preset(id)}
+        aria-pressed={current === ae86Preset(id)} onPress={() => onChange(ae86Preset(id))}/>)}
+  </KitGrid>;
+  return <KitGrid label="AE86 individual parts">
+    {options.map(([slot,label]) =>
+      <KitCard key={slot} disabled={disabled} data-ae86-part={slot} label={label}
+        picture={<Ae86Profile parts={normalizeAe86Parts({[slot]:ae86Choices[slot][0]})}/>}
+        fitted={!!fitted?.[slot]} aria-pressed={!!current[slot]} onPress={() => onChange(normalizeAe86Parts({
+          ...current, [slot]: current[slot] ? undefined : ae86Choices[slot][0],
+        }))}/>)}
+  </KitGrid>;
 }

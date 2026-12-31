@@ -9,11 +9,14 @@ import { vehicleFacets, type VehicleFacet } from "./vehicleMenuFlow";
 import { initialCatalogPosition } from "./workshopCatalog";
 import { activeFilters, focusGroup, workshopResults, type CatalogPosition, type WorkshopCategory } from "./workshopGroups";
 
-export function VehiclePicture({ item, appearance }: { item: VehicleEntry; appearance?: HeroAppearance }) {
-  return <span className="vehicle-choice-art" aria-hidden="true">
-    {item.craft ? <FleetPortrait craft={item.craft}/> :
-      <HeroPortrait hero={item.id} appearance={appearance} cacheOnly showStyleStatus={false}/>}
-  </span>;
+type Picture = { item: VehicleEntry; appearance?: HeroAppearance };
+export function VehiclePortrait({item, appearance}: Picture) {
+  return item.craft ? <FleetPortrait craft={item.craft}/> :
+    <HeroPortrait hero={item.id} appearance={appearance} cacheOnly showStyleStatus={false}/>;
+}
+
+export function VehiclePicture(props: Picture) {
+  return <span className="vehicle-choice-art" aria-hidden="true"><VehiclePortrait {...props}/></span>;
 }
 
 export function VehicleLayers({ entries, category, position, favorites, catalogFirst, onSwap, localPreview, commit, clear, close }: {

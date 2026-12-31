@@ -42,6 +42,10 @@ export const normalizedRoad: StagingTestVehicle[] = normalized.map(row => {
   return {...fit, motion:"ground" as const, label:row.label, url:row.url, wheels:[], transform:undefined};
 }).sort((a,b)=>a.label.localeCompare(b.label,"en",{numeric:true}));
 export const roadMetadata = new Map(normalized.map(row=>[row.id,{...row,index:portraits.indexOf(row.id)}]));
+// The single cab was released after the five-slot sheet. The menu shows
+// its neutral profile until the garage renders the player's own finish.
+export const singleCabFordId = "review-cars3-ford-f-150-raptor";
+
 // Fixed slots are independent of the garage sort and manifest order. The
 // private strip contains five 256 by 150 renders of the released trucks.
 export const workshopPortraits = [

@@ -84,6 +84,16 @@ export function isVehicleWindowMaterial(name: string, object?: Object3D, model?:
   if ((model === "sierra" && name === "glass") || (model === "mini" && name === "RoofGlass") ||
       (model === "landcruiser" && name === "roof_glass")) return true;
   if (model === "supra-1998" && name === "wigeon_glass") return true;
+  // The factory AE86 exports its cabin glazing in the exact Glass assembly.
+  // Keep the original slot identity through both the live rig and garage clone.
+  if (model === "ae86" && object) {
+    for (let part: Object3D | null = object; part; part = part.parent) {
+      if (part.name !== "Glass") continue;
+      if (nonWindowGlass.test(name) || /rubber|seal|trim|plastic|chrome|metal|opaque/i.test(name)) return false;
+      return /^glass(?:[._ -]?\d+)*$/i.test(name) ||
+        /window|windshield|windscreen|wind_screen/i.test(name) || object.name === "Glass";
+    }
+  }
   if (model === "camaro" && /^black_glass/i.test(name)) return false;
   if (model === "camaro" && object && isCamaroWindow(object)) return true;
   if (nonWindowGlass.test(name)) return false;

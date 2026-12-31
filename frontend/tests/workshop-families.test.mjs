@@ -55,13 +55,18 @@ test("the workshop keeps one card per family and selects the exact build", async
       const hero = get("[data-vehicle-customize]");
       if (hero) {
         await act(async()=>hero.click());
-        await act(async()=>get('[data-look="kits"]').click());
+        await click('[data-look="kits"]');
+        await click("[data-kit-layer=variants]");
       } else {
         await click("[data-vehicle-inspect][aria-pressed=false]");
         const summary = get(".family-builds").closest("details").querySelector("summary");
         await act(async()=>summary.click());
       }
       assert.ok(get('[data-family-build][aria-pressed=true]'));
+      for (const card of document.querySelectorAll("[data-family-build], [data-tacoma-fit]")) {
+        assert.ok(card.matches(".kit-grid .hero-portrait-card.vehicle-choice"));
+        assert.ok(card.querySelector(".vehicle-choice-art :is(img,svg,.hero-portrait-art,.fleet-portrait)"));
+      }
     };
     const choose = async id => {
       if (!build(id)) await openBuilds();

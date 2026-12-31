@@ -1,4 +1,5 @@
 import { miataFitId } from "../miataBase.ts";
+import { streetPickup } from "../cosmetics/streetParts.ts";
 import { grPane, isGrKit, measureGrKit } from "./grSupraLamps.ts";
 import { hasStockProjectors, measureStockProjectors } from "./stockRoadDetails.ts";
 import { usesMoldedLamps } from "./lampHardware.ts";
@@ -48,6 +49,7 @@ const sigmaFront: Part = ["TOYOTA_FORTUNER_EX_TAILLIGHTBULB_MAT", 1918, 10254, 1
 const c8Brakes: Part = ["Brake Lights", 108, 294, 4, -.802, .802, .742, .871, -2.164, -1.933];
 const patrolFront: Part = ["light", 7016, 21330, 1, -.916, .916, .384, 1.139, -2.300, 2.179];
 const patrolRear: Part = ["red_glass", 887, 2700, 4, -.881, .881, .745, 1.139, -2.222, -1.919];
+const fordTail: Part = ["Tail", 5469, 19341, 4, -.92862, .94117, .50626, 1.22530, -2.49552, 1.71612];
 
 const parts = new Map<string, Part[]>([
   ["stage-nissan-gt-r-black-edition", [patrolFront, patrolRear]],
@@ -106,6 +108,17 @@ const parts = new Map<string, Part[]>([
   ["review-tacoma-trd-pro-2024", [
     ["Clear polycarbonate lamp cover", 1440, 7464, 1, -.875, .877, .964, 1.173, 1.958, 2.355],
     ["Plastic_Red_R0.15_SphericalNormalMap", 874, 3144, 4, -.833, .835, .911, 1.240, -2.694, -2.529],
+  ]],
+  // The single cab moves the TRD nose and bed. Its roof stop stays
+  // independent of the white cargo lamps and the optional patrol bar.
+  ["review-tacoma-single-cab", [
+    ["Clear polycarbonate lamp cover", 1440, 7464, 1, -.87468, .87673, .96285, 1.17112, 2.11628, 2.51351],
+    ["Plastic_Red_R0.15_SphericalNormalMap", 874, 3144, 4, -.83252, .83457, .90931, 1.23905, -2.53540, -2.37081],
+    ["Plastic_Red_R0.15_SphericalNormalMap", 438, 1680, 5, -.15919, .16155, 1.73289, 1.77330, -.25948, -.22756],
+  ]],
+  ["review-cars3-ford-f-150-raptor", [
+    ["Projectors", 238, 666, 1, -.83036, .81886, .86295, 1.16891, 2.18768, 2.37127],
+    fordTail,
   ]],
   // The TT27 retains the TRD lamp assemblies on a raised, shifted body.
   ["review-tacoma-baja", [
@@ -273,6 +286,30 @@ function sigmaProjectors(mesh: Mesh, matrix: Matrix4) {
   if (negative === 811 && selected.length === 4854) return selected;
 }
 
+// The Ford's Tail material also covers front hardware, cabin trim and
+// reflectors. Use one outside face of each upper and lower red chamber.
+function fordStopCells(mesh: Mesh, matrix: Matrix4) {
+  const {attributes:{position},index} = mesh.geometry;
+  if (!index) return;
+  const point = new Vector3(), box = new Box3();
+  const faces: number[] = [];
+  for (const [start,end,left,right,bottom,top,back,front] of [
+    [0,144,.8576,.9321,1.0369,1.1670,-2.4822,-2.3902],
+    [744,888,-.9178,-.8429,1.0369,1.1670,-2.4862,-2.3946],
+    [1536,1602,.8878,.9395,.9254,1.0077,-2.4692,-2.3930],
+    [1602,1668,-.9242,-.8721,.9229,1.0072,-2.4744,-2.3968],
+  ]) {
+    box.makeEmpty();
+    for (let i=start; i<end; i++) {
+      const vertex=index.getX(i);
+      box.expandByPoint(point.fromBufferAttribute(position,vertex).applyMatrix4(matrix));
+      faces.push(vertex);
+    }
+    if (!matches(box,[left,right,bottom,top,back,front])) return;
+  }
+  return faces;
+}
+
 /** Owns only the overlay. The GLTF scene, materials and geometry stay shared. */
 export function measureReviewLamps(id: string, root: Object3D) {
   if (isGrKit(id)) return measureGrKit(id, root);
@@ -280,7 +317,10 @@ export function measureReviewLamps(id: string, root: Object3D) {
   const plan = lampPlan(id, root);
   if (!plan) return;
   root.updateWorldMatrix(true, true);
-  const local = root.parent ? root.parent.matrixWorld.clone().invert() : new Matrix4();
+  // Workshop axles shift the whole pickup from its authored sockets.
+  // Measure the stock shell once, then follow the live chassis translation.
+  const frame = streetPickup(id) ? root : root.parent;
+  const local = frame ? frame.matrixWorld.clone().invert() : new Matrix4();
   const found = new Map<Part, Mesh[]>();
   const matrix = new Matrix4(), box = new Box3(), point = new Vector3();
   root.traverseVisible(mesh => {
@@ -317,12 +357,13 @@ export function measureReviewLamps(id: string, root: Object3D) {
     matrix.multiplyMatrices(local, mesh.matrixWorld);
     const patrol = part === patrolFront || part === patrolRear;
     const selected = patrol ? patrolFaces(mesh, matrix, part === patrolFront) :
+      part === fordTail ? fordStopCells(mesh, matrix) :
       part === sigmaFront ? sigmaProjectors(mesh, matrix) :
       part === sportCover ? sportProjectors(mesh.geometry, matrix) :
       part === torreyCover ? torreyProjectors(mesh.geometry) :
       part === wrxStop ? wrxCap(mesh, matrix) : undefined;
     if (part === wrxStop && !selected) continue;
-    if ((patrol || part === sigmaFront || part === sportCover || part === torreyCover) && !selected) return;
+    if ((patrol || part === fordTail || part === sigmaFront || part === sportCover || part === torreyCover) && !selected) return;
     // A selection already lists vertex IDs in triangle order.
     const index = selected ? null : mesh.geometry.index;
     // Weld coincident vertices only within one primitive. In particular,

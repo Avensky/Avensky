@@ -84,7 +84,18 @@ test("garage previews stay separate from installed parts, paint, portraits and o
     await show();
     const portrait=state.portrait;
     await click(".street-kit summary");
+    for (const group of ["Mexican GTR", "Border Patrol", "Rim finish"]) {
+      const grid = get('.street-kit [aria-label="'+group+'"]');
+      assert.equal(grid.dataset.controllerColumns, "2");
+      assert.ok(grid.childElementCount >= 3);
+      for (const card of grid.children) {
+        assert.ok(card.matches(".hero-portrait-card.kit-card[aria-pressed]"));
+        assert.ok(card.querySelector(".vehicle-choice-art svg"));
+      }
+    }
+    assert.equal(get(".street-kit select"),null);
     await click("[data-street-set]");
+    assert.equal(get("[data-street-set]").getAttribute("aria-pressed"),"true");
     assert.deepEqual(state.preview,preset.parts);
     assert.deepEqual(state.applied,stock);
     assert.equal(state.portrait,portrait);
@@ -100,7 +111,9 @@ test("garage previews stay separate from installed parts, paint, portraits and o
     await click("[data-street-part=aero]");
     assert.equal(state.preview.aero,true);
     assert.equal(state.preview.lowered,false);
-    await select(".street-kit select","bronze");
+    await click("[data-street-rim=bronze]");
+    assert.equal(get("[data-street-rim=bronze]").getAttribute("aria-pressed"),"true");
+    assert.equal(get("[data-street-set]").getAttribute("aria-pressed"),"false");
     await select("[aria-label='Paint finish']","Satin");
     await select("[aria-label='Window tint']","ice-blue");
     await click("[data-street-apply]");
@@ -206,7 +219,7 @@ test("garage previews stay separate from installed parts, paint, portraits and o
     assert.deepEqual(readStreetParts(tacoma),stock);
     assert.equal(drive().disabled,false);
     await click("[data-vehicle-inspect]");
-    assert.ok(Array.from(get(".garage-collection select").options).some(row=>row.value===ford));
+    assert.ok(get('[data-showroom-car="'+ford+'"] .vehicle-choice-art'));
     await act(async()=>root.render(null));
     await show({id:ford});
     await click("[data-street-set]");

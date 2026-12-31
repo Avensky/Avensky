@@ -101,7 +101,7 @@ impl Server {
         Ok(Self {
             private_staging,
             marina_collection_enabled: staging_marina::collection_enabled()?,
-            staff: crate::social::authoring::Staff::load(),
+            staff: crate::social::authoring::Staff::load(private_staging),
             operations: Mutex::new(()),
             chat: Mutex::new(Default::default()),
             matches: Mutex::new(Default::default()),
