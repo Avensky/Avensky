@@ -9,15 +9,16 @@ function parseCsv(text) {
   const rows = text.trim().split(/\r?\n/);
   if (rows.length < 2) throw new Error("capture needs a header and at least one row");
   const headers = rows[0].split(",");
+  if (new Set(headers).size !== headers.length) throw new Error("duplicate telemetry header");
   return rows.slice(1).map((line, index) => {
     const values = line.split(",");
     if (values.length !== headers.length) throw new Error(`row ${index + 2} has a different column count`);
-    return Object.fromEntries(headers.map((header, column) => [header, Number(values[column])]));
+    return Object.fromEntries(headers.map((header, column) => [header, values[column].trim() === "" ? NaN : Number(values[column])]));
   });
 }
 
-function requireColumns(rows) {
-  const required = ["tick", "station", "speed", "cmd_throttle", "cmd_brake", "body_contact", "guard_reset", "room_clamp"];
+function requireColumns(rows, extraColumns = []) {
+  const required = ["tick", "station", "speed", "cmd_throttle", "cmd_brake", "body_contact", "guard_reset", "room_clamp", ...extraColumns];
   for (const wheel of WHEELS) required.push(`${wheel}_hit`, `${wheel}_load_N`, `${wheel}_travel`);
   for (const column of required) {
     if (!rows.every(row => Number.isFinite(row[column]))) throw new Error(`missing numeric column ${column}`);
@@ -39,7 +40,7 @@ function wheelState(row) {
 function isClamp(before, after) {
   return after.room_clamp === 1 && after.cmd_brake === 0 && after.cmd_throttle > 0 &&
     after.body_contact === 0 && after.guard_reset === 0 &&
-    WHEELS.every(wheel => after[`${wheel}_hit`] === 1) && mph(before.speed) - mph(after.speed) > 5;
+    WHEELS.every(wheel => after[`${wheel}_hit`] === 1 && after[`${wheel}_load_N`] > 0) && mph(before.speed) - mph(after.speed) > 5;
 }
 
 export function analyzeCapture(text, station = null) {
@@ -75,8 +76,8 @@ export function analyzeCapture(text, station = null) {
 export function compareCaptures(leftText, rightText) {
   const left = parseCsv(leftText);
   const right = parseCsv(rightText);
-  requireColumns(left);
-  requireColumns(right);
+  requireColumns(left, ["x", "z"]);
+  requireColumns(right, ["x", "z"]);
   let rightIndex = 0;
   let speedDifferences = 0;
   let positionDifferences = 0;
@@ -89,9 +90,7 @@ export function compareCaptures(leftText, rightText) {
     comparedRows++;
     if (leftRow.speed !== rightRow.speed) speedDifferences++;
     if (leftRow.x !== rightRow.x || leftRow.z !== rightRow.z) positionDifferences++;
-    if (Number.isFinite(leftRow.x) && Number.isFinite(rightRow.x) && Number.isFinite(leftRow.z) && Number.isFinite(rightRow.z)) {
-      maxHorizontalSeparationM = Math.max(maxHorizontalSeparationM, Math.hypot(leftRow.x - rightRow.x, leftRow.z - rightRow.z));
-    }
+    maxHorizontalSeparationM = Math.max(maxHorizontalSeparationM, Math.hypot(leftRow.x - rightRow.x, leftRow.z - rightRow.z));
   }
   return { leftRows: left.length, rightRows: right.length, comparedRows, speedDifferences, positionDifferences, maxHorizontalSeparationM };
 }

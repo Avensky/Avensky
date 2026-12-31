@@ -33,3 +33,42 @@ test("compares paired capture lines without requiring private files", () => {
   assert.equal(result.speedDifferences, 1);
   assert.equal(result.positionDifferences, 0);
 });
+
+function changeSample(column, value) {
+  const lines = capture.trimEnd().split("\n");
+  const values = lines[2].split(",");
+  values[columns.indexOf(column)] = value;
+  lines[2] = values.join(",");
+  return lines.join("\n");
+}
+
+test("requires a recorded brake, clamp and wheel sample before classification", () => {
+  for (const column of ["cmd_brake", "guard_reset", "body_contact", "FL_load_N", "RR_travel"]) {
+    for (const blank of ["", "   "]) {
+      assert.throws(() => analyzeCapture(changeSample(column, blank)), /missing numeric column/);
+    }
+  }
+  assert.equal(analyzeCapture(changeSample("cmd_brake", "0")).clampEvents.length, 1);
+});
+
+test("requires both position channels on both sides of a paired comparison", () => {
+  for (const column of ["x", "z"]) {
+    const missing = capture.trimEnd().split("\n").map(line =>
+      line.split(",").filter((_, i) => i !== columns.indexOf(column)).join(",")
+    ).join("\n");
+    assert.throws(() => compareCaptures(missing, capture), /missing numeric column/);
+    assert.throws(() => compareCaptures(capture, changeSample(column, " ")), /missing numeric column/);
+    assert.equal(analyzeCapture(missing).clampEvents.length, 1);
+  }
+});
+
+test("rejects duplicate telemetry headers so a second brake column cannot mask the first", () => {
+  const ambiguous = capture.trimEnd().split("\n").map((line, i) =>
+    line + (i === 0 ? ",cmd_brake" : ",0")
+  ).join("\n");
+  assert.throws(() => analyzeCapture(ambiguous), /duplicate.*header/);
+});
+
+test("a wheel hit with zero measured normal load cannot identify a supported clamp", () => {
+  assert.equal(analyzeCapture(changeSample("FL_load_N", "0")).clampEvents.length, 0);
+});
