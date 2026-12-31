@@ -157,6 +157,11 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
    await press(eye);
    await page.locator(eye+'[aria-pressed=true]').waitFor();
    assert.equal(await page.locator('.vehicle-browser').isVisible(),false);
+   const restore=await page.locator(eye).boundingBox();
+   assert(restore && restore.width>=44 && restore.height>=44 &&
+    restore.y>=0 && restore.y<=16 && restore.x>=width-restore.width-16 && restore.x+restore.width<=width,
+    name+' Show interface must clear the centered car '+JSON.stringify(restore));
+   await page.screenshot({path:output+'/'+name+'-hidden.png'});
    if(mobile)await press(eye);
    else await page.keyboard.press('Escape');
    await page.locator(eye+'[aria-pressed=false]').waitFor();
