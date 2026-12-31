@@ -9,20 +9,22 @@ type Quad=(layer:number,a:P,b:P,c:P,d:P)=>void;
 type Arrow=(at:(left:number,forward:number)=>P,move:string)=>void;
 const p=(...xyz:number[])=>xyz.map(x=>Math.round(x*10000)/10000);
 const w=coronadoCenter().width;
-const westStop=7391.47,centre=15475.615,bikeCount=2;
+const westStop=7391.47,centre=15475.615;
 
 // A single storage bay grows out of the divider at each end. Keep the
 // cycles on the through side of each entrance after the conflict zone.
 export function coronadoProfile(x:number) {
   const west=ease(7488,7443,x),east=ease(7590,7640,x);
   const inside=.20+(w/2-.20)*(west+east);
+  // One uninterrupted bicycle lane per side. Keep the extra paved width
+  // across the span, narrowing to meet the existing Hollister markings.
   const bicycle=2.65-.525*ease(7410,westStop,x);
   const south=ease(7462,7427,x)*ease(westStop,7395,x);
   const north=ease(7629,7667,x)*ease(7708,7702,x);
   const traffic=inside+2*w;
   const edge=(d:number)=>traffic+bicycle+(d<0?south:north)*(14-traffic-bicycle);
   return {inside,traffic,bicycle,west,east,south,north,edge,
-    yellow:(x>=7730?1:west-east)*w/2,cycleLanes:bikeCount};
+    yellow:(x>=7730?1:west-east)*w/2,cycleLanes:1};
 }
 
 export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approach:P[],grade:number) {
@@ -95,8 +97,6 @@ export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approa
       const conflict=d<0?a>=7427&&b<=7462:a>=7629&&b<=7667;
       if(conflict)dash(d*s.traffic,d*t.traffic,3,.14,4,2);
       else mark(a,b,d*s.traffic,d*t.traffic);
-      for(let k=1;k<bikeCount;k++)
-        dash(d*(s.traffic+k*s.bicycle/bikeCount),d*(t.traffic+k*t.bicycle/bikeCount),3,.085,4,1.8);
       if((d<0?s.south+t.south:s.north+t.north)>0){
         const bike=(q:typeof s,k:number)=>d*(q.traffic+k*q.bicycle);
         if(conflict)dash(bike(s,1)-.10*d,bike(t,1)-.10*d,3,.14,4,2);

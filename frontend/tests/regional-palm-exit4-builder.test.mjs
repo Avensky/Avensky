@@ -85,7 +85,7 @@ test("Before the return there are two through, a left and a right. The crest car
   const mid=15475.615;
   for(const [x,d] of [[7416,-1],[7684,1]]) {
     const s=coronadoProfile(x);
-    assert.equal(s.cycleLanes,2);
+    assert.equal(s.cycleLanes,1);
     assert.equal(s.edge(d),14);
     assert.ok(s.edge(d)-s.traffic-s.bicycle>2.9);
     assert.ok(Math.abs(s.edge(-d)-s.traffic-s.bicycle)<.001);
@@ -100,6 +100,20 @@ test("Before the return there are two through, a left and a right. The crest car
   for(const x of [7506,7520,7553,7566]){
     const levels=plan.road.map(face=>faceElevation(face,x,mid)).filter(Number.isFinite);
     assert.ok(Math.max(...levels)-Math.min(...levels)>7.6 && Math.min(...levels)>4);
+  }
+});
+
+test("Each side of the overpass has one undivided bicycle lane, including both green crossings",async()=>{
+  const {coronadoProfile}=await import("../src/worldBuilder/roads/coronadoOverpass.ts");
+  const mid=15475.615;
+  const white=detail.paint.filter(([layer])=>layer===3).map(([, ...face])=>face);
+  for(let x=7412;x<=7698;x++){
+    const s=coronadoProfile(x);
+    assert.equal(s.cycleLanes,1);
+    for(const d of [-1,1]){
+      const z=mid+d*(s.traffic+s.bicycle/2);
+      assert.ok(!white.some(face=>faceElevation(face,x,z)>9),"extra bicycle divider at "+[x,z]);
+    }
   }
 });
 
