@@ -127,7 +127,15 @@ export function fitStreetWalks(roads:Street[], links:Street[], landings:{lip:Row
       // half the ramp grade. Start rising earlier on that approach.
       const slope=(q[1]-p[1])/distance;
       const ramp=Math.max(2.4,rise/(.08-slope));
-      if(distance>ramp) run.splice(first?1:run.length-1,0,p.map((v,i)=>v+(q[i]-v)*ramp/distance));
+      if(distance>ramp) {
+        const seat=p.map((v,i)=>v+(q[i]-v)*ramp/distance);
+        // Where an angled curb straightens (Carol / Thermal), linear
+        // interpolation of the two edges shortens the offset.
+        const dx=seat[3]-seat[0],dz=seat[5]-seat[2],scale=walk/Math.hypot(dx,dz);
+        seat[3]=seat[0]+dx*scale;
+        seat[5]=seat[2]+dz*scale;
+        run.splice(first?1:run.length-1,0,seat);
+      }
     }
     for(let i=1;i<run.length-1;i++) {
       // A nearby corner can consume most of the first station. Start

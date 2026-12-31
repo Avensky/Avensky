@@ -15,14 +15,18 @@ flowchart TD
   Refine -->|Search or choose a picture| Results
   Cards -->|Focus or tap| Preview["Preview selected vehicle"]
   Preview -->|A · Customize| Studio["Available parts and builds"]
-  Studio -->|Body kits| Kits["Picture cards"]
+  Studio --> Visual["Visual"]
+  Studio --> Performance["Performance"]
+  Visual -->|Body kits| Kits["Picture cards"]
   Kits -->|Variants| Builds["Choose a complete build"]
   Kits -->|Off-road equipment or another part| Options["Preview one set or part"]
   Options -->|Back with preview| Kits
   Kits -->|My cars| Collection["Select or buy a copy, spend Veyrite"]
+  Visual -->|My cars · fleet| Collection
   Kits -->|Saved presets| Learned["Learn a build · preview parts or the set · apply"]
-  Studio -->|Single cab| Street["Mexican GTR or Border Patrol · preview kit or individual parts"]
-  Street -->|Apply or discard| Studio
+  Visual -->|Single cab| Street["Mexican GTR or Border Patrol · preview kit or individual parts"]
+  Street -->|Apply or discard| Visual
+  Performance --> Setup["Stock specifications and compatible upgrades"]
   Studio -->|Back| Cards
   Preview -->|View or eye| Hidden["Preview without interface"]
   Hidden -->|View, eye or Back| Preview
@@ -75,7 +79,7 @@ The secondary focus cycle is **catalog → zoom → tools → world**. It wraps 
 | Toggle favorite | Y | Y | Tap Favorite |
 | Hide or restore the interface | View | Activate the eye | Tap the eye |
 
-The left stick turns the vehicle on the platform. The right stick orbits the exterior camera. Both work with the interface hidden. Fixed detail and cockpit shots keep their camera constraints. The D-pad alone moves focus between cards. A on the selected vehicle opens customization when available. On an explicitly focused tool A activates that tool. The editor retains its hold to change the main vehicle.
+The left stick turns the vehicle on the platform. The right stick orbits the exterior camera. Both work with the interface hidden. Fixed detail and cockpit shots keep their camera constraints. The D-pad alone moves focus between cards. A on the selected vehicle opens the studio. Hero and fleet vehicles share Visual and Performance tabs; additional hero editors stay available for compatible vehicles. Visual owns finish, body kits and equipment; Performance owns stock specifications and supported setup or power upgrades. A reference model still gets both tabs, but never gains an editable part, an entitlement or world admission merely by opening them. On an explicitly focused tool A activates that tool. The editor retains its hold to change the main vehicle.
 
 The upper right is for commands that depend on the vehicle or its location. Use LT from the catalog to reach the last available group, then Left or Right to choose a command. Up or Down from the header returns to the catalog. A review link offers Open in Garage. Reference vehicles only expose supported previews.
 
@@ -107,7 +111,7 @@ Open **Customize → Body kits**. Tap **Variants** to switch complete builds on 
 
 ## Cars, presets and Veyrite
 
-In a registered character's personal garage, **Customize → Body kits → My cars** lists the numbered copies of the current road vehicle. The showroom also offers installed base cars missing from the garage. Confirming a price buys the displayed number. A duplicate starts parked. Select its number to edit or drive it. Switching cars is free. BRZ #1 stays a loaner. Earn the AE86 before buying more. Full-garage review access does not spend a career's resources.
+In a registered character's personal garage, **Customize → Visual → My cars** (fleet), or **Visual → Body kits → My cars** (hero), lists the numbered copies of the current road vehicle. The showroom also offers installed base cars missing from the garage. Confirming a price buys the displayed number. A duplicate starts parked. Select its number to edit or drive it. Switching cars is free. BRZ #1 stays a loaner. Earn the AE86 before buying more. Full-garage review access does not spend a career's resources.
 
 The server records registrations, the active number, hero appearances and finish unlocks per character. An order quotes both inventory and appearance revisions. A repeated confirmation cannot charge twice. Base prices follow `garage-market.json`. Another copy of an acquired road build outside that list costs 16,000 AVB. Existing family claims remain free.
 
@@ -124,3 +128,27 @@ Use the server garage list for players and preserve authorized full-garage acces
 1. Identify the parent, Back destination, input mapping, access rule and side effects. Reuse an existing route for an equivalent option. Review new routes against [Menu design](MENU_DESIGN.md).
 2. Update [the menu registry](../frontend/src/game/heroes/vehicleMenuFlow.ts), the single owning component and its behavioral test together. From frontend run **node scripts/vehicle-menu-flow.mjs --write**. Review the chart and tables with the change.
 3. Run **node scripts/vehicle-menu-flow.mjs** and the vehicle navigation tests. The garage checks reject duplicate route labels, missing action outcomes and a stale generated section. Review portrait, landscape, controller and desktop captures before merging. Verify the station round trip and the return from an unsupported departure.
+
+### 1998 Supra source registration (scale candidate)
+
+The existing `stage-supra-1998` donor measured 1.57801 × 1.01408 × 3.62148 m;
+the 1.25 source-to-world ratio registers it at approximately 1.97 × 1.27 × 4.53 m
+(14.85 ft long), matching the scale of the other JZA80 builds rather than claiming
+factory dimensions. The same catalog row supplies physical chassis dimensions,
+axles, tracks and wheel radius to native physics and the garage. Its four
+`wheels[].center` entries are intentionally still raw GLB coordinates. Keep
+mesh, material/shader, fitted part, wheel-well, and lamp anchors local; apply one
+common scale to their rendered frame and convert physical wheel samples back to
+that frame. The fitted shell collider and its body registration use the same
+ratio. Stock vehicle ID, source asset, part saves, mass and speed are unchanged.
+
+This correction does not admit the 1998 Supra to the normal regional Road lane.
+Verify signed-in gauge readability, fitted material appearance, collision and
+stock/suspension/nitrous drive and return before adding normal-road admission.
+
+The measured fixed undertray has 165 samples spanning 186–264 mm above
+the fitted tire plane. The continuous collision floor is 195 mm; the
+39-section audit keeps the original error budgets (13 mm hull mean error,
+9 mm maximum floor gap, 69 mm maximum floor overlap). Actual source-local
+mirror and breakaway zones are scaled with the same ratio. The archive cockpit retains the five authored unpowered printed faces in the parked garage. Local driving uses two surface-projected analog mph/rpm faces; unknown or stale values display a dash. The live faces intentionally supersede the static print only while present. Versus, Bomex and Varis
+remain separate donor builds pending measured reversible-part fitting.

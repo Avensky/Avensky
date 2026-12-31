@@ -202,8 +202,8 @@ function entryFixture(hash = "") {
     tick: () => new Promise(resolve => setImmediate(resolve)) };
 }
 
-test("the Palm bench link survives a failed sign-in and MFA before the game mounts", async () => {
-  const { window, document, answers, requests, mount, submit, tick } = entryFixture("#palm-benches");
+for (const preview of ["#palm-benches", "#palm-signals"]) test(preview + " survives a failed sign-in and MFA before the game mounts", async () => {
+  const { window, document, answers, requests, mount, submit, tick } = entryFixture(preview);
   try {
     const factor = '<main class="garage-entry-body"><section class="garage-entry-card">' +
       '<form method="post" action="/sign-in"><input type="hidden" name="challenge" value="fixture">' +
@@ -212,7 +212,7 @@ test("the Palm bench link survives a failed sign-in and MFA before the game moun
     for (let attempt = 0; attempt < 2; attempt++) {
       submit();
       await tick();
-      assert.equal(window.location.href, base + "/sign-in#palm-benches");
+      assert.equal(window.location.href, base + "/sign-in" + preview);
     }
     let atMount;
     window.addEventListener("avensky:resume-game", event => {
@@ -222,7 +222,7 @@ test("the Palm bench link survives a failed sign-in and MFA before the game moun
     document.querySelector("[name=code]").value = "123456";
     submit();
     await tick();
-    assert.equal(atMount, base + "/?ib-loop-check#palm-benches");
+    assert.equal(atMount, base + "/?ib-loop-check" + preview);
     assert.deepEqual(requests, Array(3).fill(["POST", "/sign-in"]));
     assert.equal(window.sessionStorage.length + window.localStorage.length, 0);
   } finally { window.close(); }

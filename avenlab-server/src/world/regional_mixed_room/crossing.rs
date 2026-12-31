@@ -343,22 +343,30 @@ fn ribbon<const N: usize>(
 
 // Both sides of Saturn use the same two panels and diagonals, so the
 // crossfall and tire normals agree with the client even through a taper.
-fn avenue(faces: &mut Faces, rows: &[[f32; 8]], split: Option<[f32; 4]>) {
+fn avenue(faces: &mut Faces, rows: &[[f32; 8]], split: Option<[f32; 4]>, north: &[Vertex]) {
     for w in rows.windows(2) {
         let [mut a, b] = [w[0], w[1]];
         // At the fork the outer three lanes continue on the two ramps.
         if let Some([x,_,z,half]) = split && a[0] == x { a[4] = z-half; }
         let point = |[x,y,center,_,_,_,_,fall]: [f32;8], z:f32| [x,y-(z-center).abs()*fall,z];
-        for (i,j) in [(3,2), (2,4)] {
-            quad(faces, point(a,a[i]), point(a,a[j]), point(b,b[j]), point(b,b[i]));
+        // Keep the usual diagonal. At a public crossing, share the walk's
+        // actual curb vertices so rounding cannot leave a gap for a tire ray.
+        let center = point(b, b[2]);
+        let mut curb = point(a, a[3]);
+        faces.push([curb, point(a, a[2]), center]);
+        for &p in north.iter().filter(|p| p[0] > a[0] && p[0] < b[0]) {
+            faces.push([curb, center, p]);
+            curb = p;
         }
+        faces.push([curb, center, point(b, b[3])]);
+        quad(faces, point(a, a[2]), point(a, a[4]), point(b, b[4]), center);
     }
 }
 
 fn decks(p: &Crossing, n: &North) -> Faces {
     let mut faces = loop_plan().deck.clone();
     faces.extend_from_slice(&cycle().paving);
-    avenue(&mut faces, &p.stations, Some(p.flyover[0]));
+    avenue(&mut faces, &p.stations, Some(p.flyover[0]), &[]);
     for branch in [&p.flyover, &p.low] {
         ribbon(&mut faces, branch, |[x,y,z,h]| [[x,y,z-h],[x,y,z+h]]);
     }

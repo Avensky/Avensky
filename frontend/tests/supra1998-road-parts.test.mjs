@@ -7,6 +7,8 @@ import { mountLicensePlate } from "../src/vehicles/cosmetics/licensePlate.ts";
 import { mountPartPaint } from "../src/vehicles/cosmetics/partFinish.ts";
 import { pilotRoadParts } from "../src/vehicles/damage/pilotRoadParts.ts";
 import { fitSupra1998 } from "../src/vehicles/damage/supra1998Fits.ts";
+import { stagingModelScale } from "../src/vehicles/stagingModelScale.ts";
+import { supra98Ground } from "../src/vehicles/tools/factoryWheelFit.ts";
 import { stagingTestVehicle } from "../src/vehicles/stagingTestVehicles.ts";
 import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
 
@@ -24,7 +26,9 @@ function stagingCar(t) {
     steering.attach(wheel);
   }
   const body = new Group().add(root, steering);
-  body.position.y = -car.originY;
+  const scale = stagingModelScale(car.id);
+  body.scale.setScalar(scale);
+  body.position.y = -car.originY - supra98Ground * scale;
   const world = new Scene().add(body);
   t.after(prepareTrialSurfaces(car.id, root, steering));
   return { root, world };
@@ -140,4 +144,31 @@ test("A80 releases seven assemblies, keeps fixed parts and restores the original
   parts.reset();
   assert.deepEqual(visible(root), before);
   assert.equal(world.children.length, 1);
+});
+
+
+import { supra98DialGeometry, supra98Readings } from "../src/vehicles/cockpit/supra98Instruments.ts";
+test("archive A80 dial faces follow the measured source dashboard and reject other geometry", {skip}, () => {
+  const root=asset.clone(true), dash=root.getObjectByName("int");
+  const original=dash.geometry, material=dash.material;
+  const faces=supra98DialGeometry(root);
+  assert.equal(faces?.length,2);
+  for (const [i,face] of faces.entries()) {
+    assert.equal(face.attributes.position.count,97);
+    assert.equal(face.index.count,480);
+    const p=face.attributes.position;
+    assert.ok(Math.abs(p.getX(0)-[-.3216,-.2104][i])<1e-6);
+    for(let j=0;j<p.count;j++) assert.ok(p.getZ(j)>.278&&p.getZ(j)<.40);
+    face.dispose();
+  }
+  assert.equal(dash.geometry,original);assert.equal(dash.material,material);
+  assert.equal(supra98DialGeometry(new Group()),undefined);
+});
+test("archive A80 gauges show actual mph and rpm, not stale or another vehicle's data",()=>{
+  const sample={signal:"live",vehicleId:"STAGE-SUPRA-1998",speedKph:100,rpm:5500};
+  assert.deepEqual(supra98Readings(sample),[62,5500]);
+  assert.deepEqual(supra98Readings({...sample,signal:"stale"}),[null,null]);
+  assert.deepEqual(supra98Readings({...sample,vehicleId:"BRZ"}),[null,null]);
+  assert.deepEqual(supra98Readings({...sample,rpm:null,speedKph:NaN}),[null,null]);
+  assert.deepEqual(supra98Readings({...sample,rpm:0,speedKph:0}),[0,0]);
 });

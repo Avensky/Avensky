@@ -89,7 +89,7 @@ test("Three westbound lanes and both bicycle boundaries stay aligned as curb spa
   const layers=palmWest();
   t.after(()=>layers.forEach(l=>l.geometry.dispose()));
   const p=layers.find(l=>l.layer===3).geometry.attributes.position;
-  for(const [x,shift,stall] of [[4800,0,true],[5520,0,false],[5800,0,false],[6440,1.2672,true]]) {
+  for(const [x,shift,stall] of [[4800,0,true],[5520,0,false],[5800,0,false],[6440,1.2672,false]]) {
     const c=westSection(x)[2],offsets=[];
     for(let i=0;i<p.count;i++) if(Math.abs(p.getX(i)-x)<.1) offsets.push(c-p.getZ(i)-shift);
     for(const [line,half] of [[6.85,.0675],[10.4,.07],[13.95,.07],[14.5,.0475],[17.18,.055]])

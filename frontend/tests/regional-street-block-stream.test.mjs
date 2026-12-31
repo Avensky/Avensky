@@ -27,6 +27,9 @@ test("Walks, islands and paths load on the same admitted block and unload outsid
   assert.ok(shown.get("palm-station").length);
   assert.ok(stream.ready(7411,14661) && stream.ready(7417,14592));
   assert.ok(!stream.ready(7411,14592),"rail bed is not road or platform");
+  stream.update(6392,14640);
+  assert.ok(stream.ready(6392,14641) && stream.ready(6392,14635) && stream.ready(6392,14627));
+  assert.ok(!stream.ready(6400,14635),"outside the north Thermal return");
   stream.update(5560,14666);
   assert.deepEqual(shown.get("palm-station"),[]);
   assert.ok(!stream.ready(7411,14661));

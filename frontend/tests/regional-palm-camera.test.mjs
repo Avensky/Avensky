@@ -14,6 +14,7 @@ import { westSection } from "../src/world/palmWestSurface.ts";
 import { palmVistas } from "../src/game/qa/palmVistas.ts";
 import trace from "../src/worldBuilder/roads/palmGridTrace.json" with {type:"json"};
 import { samplePalm } from "../src/world/palmAvenue.ts";
+import { createPalmSignalCycle } from "../src/world/palmSignalCycle.ts";
 import { sectorsNear } from "../src/world/regionalSurface.ts";
 import { onPalmDeck } from "../src/world/palmCrossing.ts";
 import { onPalmRainbow } from "../src/world/palmRainbow.ts";
@@ -183,7 +184,7 @@ test("Shared camera replaces and releases sector meshes without disposing stream
   t.after(()=>{life.abort();tile.dispose();replacement.dispose();material.dispose();});
   for(const g of [tile,replacement]) g.addEventListener("dispose",()=>disposed++);
   const props=()=>({replace(){},summary:()=>"loaded"});
-  const context={Mesh,stationCars:[],palmCrossings:new Set([manifest]),
+  const context={Mesh,createPalmSignalCycle,stationCars:[],palmCrossings:new Set([manifest]),
     createPalmStreetlights:props,createPalmSigns:props,createStationFleet:props,createPalmVegetation:props,
     detailPalmMaterials:()=>()=>released++,
     openRoadViewSurface:async(data,world,revision,signal,replace)=>{

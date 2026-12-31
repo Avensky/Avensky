@@ -1,4 +1,4 @@
-import { signalLayers } from "./bayColors.ts";
+import { palmSignalSites, signalSchedule } from "./palmSignalCycle.ts";
 import { signSchedule } from "./roadSigns.ts";
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import plan from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
@@ -77,6 +77,7 @@ export function avenueBrush() {
   const groups=new Map<number, number[]>();
   const sites:LampSite[]=[];
   const schedule=signSchedule();
+  const signals=signalSchedule(groups);
   function lamp(x:number,y:number,z:number,dx:number,dz:number) {
     const length=Math.hypot(dx,dz);
     sites.push({x,y,z,dx:dx/length,dz:dz/length});
@@ -126,10 +127,11 @@ export function avenueBrush() {
       geometry.setAttribute("position",new Float32BufferAttribute(positions,3));
       geometry.computeVertexNormals();
       geometry.computeBoundingSphere();
+      signals.bind(layer,geometry);
       return {geometry,layer};
     });
   }
-  return {tri,quad,box,post,lamp,mastLight,visor,sign:schedule.sign,finish};
+  return {tri,quad,box,post,lamp,mastLight,visor,sign:schedule.sign,lens:signals.lens,finish};
 }
 
 type Brush = ReturnType<typeof avenueBrush>;
@@ -316,7 +318,7 @@ function furniture(g:Brush) {
     g.mastLight(x,y+.45+height,z,0,Math.sign(end-z),y);
     g.box(steel,x,y+height,z*.5+end*.5,.19,.19,Math.abs(end-z));
   };
-  const head=(x:number,y:number,z:number,heading:1|-1,stop=false)=>{
+  const head=(site:number,x:number,y:number,z:number,heading:1|-1)=>{
     g.box(steel,x,y+6.95,z,.09,.52,.09);
     g.box(16,x,y+5.78,z,.12,1.47,.71);
     g.box(housing,x-heading*.16,y+5.82,z,.29,1.39,.63);
@@ -324,24 +326,26 @@ function furniture(g:Brush) {
       const cy=y+6.08+i*.44, face=x-heading*.315;
       g.visor(face,cy,z,-heading,0);
       const edge=(k:number)=>[face,cy+.149*Math.cos(k*Math.PI/6),z+.149*Math.sin(k*Math.PI/6)];
-      for(let j=0;j<12;j++) g.tri(stop ? (i===2?signalLayers.red:20) : (i===0?signalLayers.green:20),[face,cy,z],edge(j),edge(j+1));
+      g.lens(site,true,i,layer=>{
+        for(let j=0;j<12;j++) g.tri(layer,[face,cy,z],edge(j),edge(j+1));
+      });
     }
   };
   // The two directions have independent far-side signals and stop bars.
   // Keep the footing on the curb side of the westbound sidewalk.
   arm(6493.75,2.05,14635.85,14665);
-  for(const lane of avenueLanes(6524).wb) head(6493.75,2.05,lane.center,-1);
+  for(const lane of avenueLanes(6524).wb) head(palmSignalSites.saturn,6493.75,2.05,lane.center,-1);
   guide(g,6493.75,9.50,14654,-1,8.7,"SATURN BLVD",0);
   arm(6939.5,10.9,14645.1,14667);
   arm(6915.4,10.88,14646,14660);
-  for(const lane of avenueLanes(6942).wb.filter(l=>l.width>2.6)) head(6915.4,10.88,lane.center,-1);
-  for(const lane of avenueLanes(6914).eb) head(6939.5,10.9,lane.center,1);
+  for(const lane of avenueLanes(6942).wb.filter(l=>l.width>2.6)) head(palmSignalSites.south,6915.4,10.88,lane.center,-1);
+  for(const lane of avenueLanes(6914).eb) head(palmSignalSites.south,6939.5,10.9,lane.center,1);
   for(const [x,dir] of [[7137,-1],[7183,1]] as const) {
     const mastZ=14644.8;
     const base=avenueGrade(x,mastZ);
     arm(x,base,mastZ,14669);
     for(const lane of avenueLanes(x)[dir===1?"eb":"wb"]) {
-      if(lane.width>2.6) head(x,base,lane.center,dir,true);
+      if(lane.width>2.6) head(palmSignalSites.north,x,base,lane.center,dir);
     }
   }
   // Show the same four inbound lanes as the last arrow row. The

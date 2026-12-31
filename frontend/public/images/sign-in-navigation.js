@@ -434,10 +434,11 @@
       const page = new DOMParser().parseFromString(await response.text(), "text/html");
       const main = page.querySelector("main.garage-entry-body");
       // The sign-in redirect inherits the fragment but drops the query. Keep
-      // only this fixed camera destination through login, MFA and game retry.
-      const benchCheck = location.hash === "#palm-benches" && (url.pathname === "/sign-in" || url.pathname === "/");
+      // only these fixed camera destinations through login, MFA and game retry.
+      const preview = ["#palm-benches", "#palm-signals"].includes(location.hash)
+        && (url.pathname === "/sign-in" || url.pathname === "/") ? location.hash : "";
       if (main && portalPath(next)) {
-        const fragment = benchCheck && next.pathname === "/sign-in" ? "#palm-benches" : url.hash;
+        const fragment = preview && next.pathname === "/sign-in" ? preview : url.hash;
         showPortalForm(page, next.pathname + next.search + fragment, main);
         return;
       }
@@ -458,7 +459,7 @@
         field.removeAttribute("value");
         if (field.autocomplete?.includes("password")) field.type = "password";
       }
-      const destination = benchCheck ? "/?ib-loop-check#palm-benches" : "/";
+      const destination = preview ? "/?ib-loop-check" + preview : "/";
       const nextGameKey = gameDocumentKey(page, next);
       if (loadedGameKey && loadedGameKey !== nextGameKey) {
         // A new release cannot safely share old React modules, lazy chunks or

@@ -83,12 +83,15 @@ test("Palm bench preview coexists with a busy player session and survives a reje
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     esbuild: { jsx: "automatic" }, optimizeDeps: { noDiscovery: true },
     plugins: [{ name: "bench-receipt", enforce: "pre", load(id) {
+      if (id.endsWith("/game/qa/PalmSignalCheck.tsx"))
+        return 'export default function Signals() { return <output data-signals="local"/>; }';
       if (id.endsWith("/game/qa/PalmBenchCheck.tsx"))
         return 'export default function Bench({receipt}) { return <output data-bench={receipt === null ? "local" : "installed"} />; }';
     } }],
   });
   const { default: StagingLapCheck } = await vite.ssrLoadModule("/src/game/qa/StagingLapCheck.tsx");
   await vite.ssrLoadModule("/src/game/qa/PalmBenchCheck.tsx");
+  await vite.ssrLoadModule("/src/game/qa/PalmSignalCheck.tsx");
   root = createRoot(document.getElementById("root"));
   await act(async () => root.render(createElement(StagingLapCheck)));
   await act(async () => new Promise(resolve => window.setTimeout(resolve, 0)));
@@ -123,4 +126,10 @@ test("Palm bench preview coexists with a busy player session and survives a reje
   assert.ok(local());
   assert.equal(cameras.querySelector('[role="alert"]'), null);
   assert.equal(connections.length, 3, "return to seating without reconnecting");
+  await act(async () => {
+    location.hash = "#palm-signals";
+    await new Promise(resolve => window.setTimeout(resolve, 5));
+  });
+  assert.ok(document.querySelector('[data-signals="local"]'));
+  assert.equal(connections.length, 3, "signal preview must not request a player connection");
 });
