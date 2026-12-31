@@ -30,6 +30,7 @@ export type SocialWorld = {
   regional_flight?: boolean;
   regional_work_fleet?: boolean;
   regional_garage_fleet?: boolean;
+  regional_ems_trial?: boolean;
   regional_baja_trial?: boolean;
   can_edit?: boolean;
   walkable?: boolean;

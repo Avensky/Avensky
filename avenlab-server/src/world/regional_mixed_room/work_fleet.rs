@@ -25,7 +25,7 @@ fn work_vehicle(model: &str) -> bool {
 pub(super) const BAJA: &str = "review-tacoma-baja";
 
 pub(crate) fn palm_vehicle(model: &str) -> bool {
-    model == BAJA || work_vehicle(model) || road_pilot(model) || electra_glide::ids().any(|id| id == model)
+    model == BAJA || model == crate::emergency_vehicle::AMBULANCE_ID || work_vehicle(model) || road_pilot(model) || electra_glide::ids().any(|id| id == model)
 }
 
 pub(crate) fn palm_vehicle_config(model: &str) -> Option<VehicleConfig> {
@@ -264,7 +264,7 @@ mod tests {
         room.ring.enable_free_drive();
         room.race = true;
         let pad = crossing::work_departure().unwrap();
-        for id in MODELS.iter().map(String::as_str).chain([BAJA]).chain(electra_glide::ids()).chain(ROAD_PILOTS.iter().map(String::as_str)) {
+        for id in MODELS.iter().map(String::as_str).chain([BAJA, crate::emergency_vehicle::AMBULANCE_ID]).chain(electra_glide::ids()).chain(ROAD_PILOTS.iter().map(String::as_str)) {
             // The ordinary endpoint must reject an unpinned source.
             assert!(
                 room.spawn_palm_vehicle(&mut w, "driver", id, "red")
@@ -456,6 +456,11 @@ mod tests {
         assert_eq!(MODELS.len(), 11);
         assert!(work_vehicle("review-cars3-ford-f-150-raptor"));
         assert!(!work_vehicle(BAJA));
+        let ems = crate::emergency_vehicle::AMBULANCE_ID;
+        assert!(!work_vehicle(ems) && !road_pilot(ems));
+        let ambulance = palm_vehicle_config(ems).expect("admitted EMS chassis");
+        assert_eq!(ambulance.mass, 4200.);
+        assert_eq!(ambulance.resources.nos_seconds, 0.);
         assert_eq!(ROAD_PILOTS.len(), 2);
         let model = "review-miata-mx5-mx5";
         assert!(road_pilot(model) && !work_vehicle(model));
@@ -473,7 +478,7 @@ mod tests {
         assert!(!base.motorcycle && base.resources.nos_seconds == 0.);
         let [x, _, z, yaw] = crossing::work_departure().unwrap();
         assert!(yaw.sin() < -0.99);
-        for id in MODELS.iter().map(String::as_str).chain([BAJA]).chain(electra_glide::ids()).chain(ROAD_PILOTS.iter().map(String::as_str)) {
+        for id in MODELS.iter().map(String::as_str).chain([BAJA, ems]).chain(electra_glide::ids()).chain(ROAD_PILOTS.iter().map(String::as_str)) {
             assert!(palm_vehicle(id));
             let c = palm_vehicle_config(id).unwrap();
             assert!(c.wheeled_ground() && c.resources.nos_seconds == 0.);
