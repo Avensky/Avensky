@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { JSDOM } from "jsdom";
+import { returnToStagingSignIn } from "../src/net/stagingAccount.ts";
 import { garageBrandHeader, garageBackdrop, garageCredentials } from "../src/theme/garageEntry.ts";
 
 test("repeated portal and game handoffs carry one canvas and reuse the loaded game", async () => {
@@ -68,6 +69,38 @@ const credentials = '<main class="garage-entry-body"><section class="garage-entr
   '</form><div class="garage-recovery"><a href="/__alpha/forgot-password">Forgot password?</a></div></section></main>';
 const protectedPage = '<div id="root"></div><script type="module" src="/assets/game.js"></script>';
 const portalScript = await readFile(new URL("../public/images/sign-in-navigation.js", import.meta.url), "utf8");
+
+test("a blocked tab can open the public sign-in form without logging out the active tab", async () => {
+  const { window } = new JSDOM('<div id="root">' + garageBackdrop() + '</div>', { url: base, runScripts: "outside-only" });
+  const { document } = window;
+  const canvas = document.querySelector("[data-live-garage]").appendChild(document.createElement("canvas"));
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const requests = [];
+  try {
+    Object.defineProperty(globalThis, "window", { value: window, configurable: true });
+    window.eval(portalScript);
+    window.addEventListener("avensky:leave-game", () => document.querySelector("#root").remove());
+    window.fetch = async (url, options) => {
+      requests.push([options.method ?? "GET", new URL(url, base).href, options.credentials]);
+      // An authenticated request would redirect back to the blocked game.
+      return options.credentials === "omit"
+        ? { ok: true, url: base + "/sign-in", text: async () => garageBrandHeader("/__alpha/entry") + credentials }
+        : { ok: true, url: base + "/", text: async () => protectedPage };
+    };
+    await Promise.all([returnToStagingSignIn(false, "other-tab"), returnToStagingSignIn(false, "other-tab")]);
+    assert.deepEqual(requests, [["GET", base + "/sign-in", "omit"]], "two taps fetch one public form and never POST logout");
+    assert.equal(window.location.pathname, "/sign-in");
+    assert.equal(document.querySelector("#root"), null);
+    assert.equal(document.querySelectorAll('form.garage-credentials[action="/sign-in"]').length, 1);
+    assert.match(document.querySelector(".garage-notices [role=status]").textContent, /private window/i);
+    assert.equal(document.querySelectorAll("canvas").length, 1);
+    assert.equal(document.querySelector("[data-live-garage] canvas"), canvas);
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else delete globalThis.window;
+    window.close();
+  }
+});
 
 test("a fast sign-in interrupts the logout dissolve without retiring the next login", async () => {
   const { window, document, canvas } = entryFixture();
