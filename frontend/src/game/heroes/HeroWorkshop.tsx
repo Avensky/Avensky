@@ -63,6 +63,8 @@ import { GarageCollection, CrystalPreview } from "./GarageCollection";
 import { crystalPaints } from "./garageOrders";
 import { buildOffers } from "./garageBuilds";
 import { isTacomaConversion, tacomaBase, useTacomaBuild } from "./useTacomaBuild";
+import { KitCard, KitFace, KitGrid, kitCardClass } from "./KitCard";
+import { VehiclePortrait } from "./VehicleLayers";
 import { GarageBuildOptions } from "./GarageBuildOptions";
 import { buildLabel, fleetFamilyId, fleetFamilyLabel } from "../../vehicles/fleetFamilies";
 import { currentOpenWorld } from "../social/openWorld";
@@ -528,14 +530,14 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   setCatalogPosition(anchor<0||category!==role?initialCatalogPosition(id,category,entries):{...catalogPosition,anchor});
  };
  const buildChoices=selectedEntry && completeBuilds.length+included.length>(conversion?0:1) && <div className="family-builds">
-  <div className="panel-color-title">{fleetFamilyLabel(selectedEntry.id)??selectedEntry.name} · Complete builds</div>
-  <div className="look-grid" role="group" aria-label="Complete builds" data-controller-row data-controller-columns="2">
-   {completeBuilds.map(item=><button type="button" key={item.id} className="look-tile" data-family-build={item.id}
+  {conversion && <div className="panel-color-title">{fleetFamilyLabel(selectedEntry.id)??selectedEntry.name}</div>}
+  <KitGrid label="Complete builds">
+   {completeBuilds.map(item=><button type="button" key={item.id} className={kitCardClass} data-family-build={item.id}
     disabled={busy||(!owner&&!reviewHero)} aria-pressed={selectedEntry.id===item.id} onClick={()=>selectBuild(item.id)}>
-    {item.craft?<FleetPortrait craft={item.craft}/>:<HeroPortrait hero={item.id} cacheOnly showStyleStatus={false}/>}
-    <span>{buildLabel(item.id)??item.name}</span><small>{personal?"In garage":ACCESS_LABELS[item.access]}</small>
+    <KitFace picture={<VehiclePortrait item={item}/>} label={buildLabel(item.id)??item.name}
+     fitted={selectedEntry.id===item.id} badge={personal?undefined:ACCESS_LABELS[item.access]}/>
    </button>)}
-  </div>
+  </KitGrid>
   {personal&&owner&&characterSlot&&<GarageBuildOptions key={JSON.stringify([owner,characterSlot,selectedEntry.id])}
     offers={included} owner={owner} slot={characterSlot} disabled={busy}/>}
  </div>;
@@ -547,19 +549,19 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
     preview={previewPaint} flush={()=>queue.flush()}/> :
    reviewHero&&!trial&&systems==="road"?<CrystalPreview preview={previewPaint}/>:null;
  const conversionOptions=conversion&&<div>
-  <div className="panel-color-title">Off-road conversion</div>
-  <div className="look-palette" role="group" aria-label="Tacoma conversion" data-controller-row
-    data-controller-columns={tacoma.choices.length} aria-busy={tacoma.pending}>
-   {tacoma.choices.map(({id,label,claimed})=><GameButton variant="custom" key={id}
-    data-tacoma-fit={id} aria-pressed={!tacoma.unavailable&&trial.id===id} disabled={busy||streetPending||(!owner&&!reviewHero)}
-    style={{flexDirection:"column",gap:4}} onPress={()=>{setLaunchError("");tacoma.fit(id);}}>
-    {label}{!claimed&&<small>Fit free</small>}
-   </GameButton>)}
-  </div>
-  <p role="status">{tacoma.message||(tacoma.pending?"Fitting…":"Switch back to the road truck at any time.")}</p>
+  <KitGrid label="Tacoma conversion" busy={tacoma.pending}>
+   {tacoma.choices.map(({id,label,claimed})=>{
+    const item=vehicleEntry(id);
+    const fitted=!tacoma.unavailable&&trial.id===id;
+    return item && <KitCard key={id} label={label} picture={<VehiclePortrait item={item}/>}
+     data-tacoma-fit={id} aria-pressed={fitted} fitted={fitted} badge={claimed?undefined:"Fit free"}
+     disabled={busy||streetPending||(!owner&&!reviewHero)}
+     onPress={()=>{setLaunchError("");tacoma.fit(id);}}/>;
+   })}
+  </KitGrid>
+  {(tacoma.message||tacoma.pending)&&<p role="status">{tacoma.message||"Fitting…"}</p>}
  </div>;
- const familyBuilds=(conversionOptions||buildChoices||collectionOptions)?
-  <>{conversionOptions}{collectionOptions}{buildChoices}</>:null;
+ const familyBuilds=(conversionOptions||buildChoices)?<>{conversionOptions}{buildChoices}</>:null;
  const driveOut=async(project=false)=>{
   if(streetPending||!pickerReady||panelsHidden||launchPending.current||tacoma.pending||!owner||reviewHero||!connected||!selectedEntry||shopOpen||
     (trial?referenceOnly||!trialWorld||!hasFleetTrial(trial.id)||tacoma.unavailable:!heroDrive||!profileReady))return;
@@ -630,7 +632,16 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   if(useGarageDrive.getState().panelsHidden){useGarageDrive.setState({panelsHidden:false});return;}
   if(shopOpen){setTrialShop(trialShop==="kits"?"setup":false);return;}
   if(refining){root.current?.querySelector<HTMLElement>("[data-layer-back]")?.click();return;}
-  if(inspecting){exitInspection();return;}
+  if(inspecting){
+   const open=root.current?.querySelector<HTMLDetailsElement>(".fleet-customizer .work-print[open]:has(.kit-grid)");
+   if(open){
+    const trigger=open.querySelector("summary");
+    open.open=false;
+    trigger?.focus();
+    return;
+   }
+   exitInspection();return;
+  }
   if(page==="character"){
    if(wardrobeNavigation.current?.back())return;
    if(wardrobeEntry&&characterTab==="settings"){
@@ -912,7 +923,11 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
     {customizing&&trial&&<aside className="fleet-customizer" key={lookKey} aria-label="Customize vehicle">
       <h3>Customize</h3>
       {familyBuilds&&(conversion||!finishAvailable)&&<details className="work-print" name="trial-finish">
-       <summary>Body kits</summary><div className="look-menu" data-editor={conversion?"kits":undefined}>{familyBuilds}</div>
+       <summary className="kit-summary"><span className="vehicle-choice-art" aria-hidden="true"><FleetPortrait craft={trial}/></span>Body kits</summary><div className="look-menu" data-editor={conversion?"kits":undefined}>{familyBuilds}</div>
+      </details>}
+      {collectionOptions&&<details className="work-print" name="trial-finish">
+       <summary className="kit-summary"><span className="vehicle-choice-art" aria-hidden="true"><FleetPortrait craft={trial}/></span>My cars</summary>
+       <div className="look-menu">{collectionOptions}</div>
       </details>}
       {canFitTrial&&<button type="button" className="menu-control" onClick={()=>setTrialShop("setup")}>Tires &amp; suspension</button>}
       {equipmentAvailable&&<WorkEquipmentControls id={trial.id} reduced={reducedMotion}/>}
@@ -943,7 +958,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
     {studioTab==="performance"&&<VehicleMods navigation={upgradeNavigation}
       nitrous={{appearance,draft:lookDraft,tryLook,apply:edit,canSave:canCustomize,previewOnly:!!reviewHero}} key={`${owner}:${definition.vehicle}`} vehicle={definition.vehicle} stages={vehicleModStages[lookKey]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} onStagesChange={updateVehicleModStages} onSummaryChange={setPerformanceSummary} onFooterChange={setStudioFooterContent}/>}
     {styled&&<VehicleAppearance vehicle={definition.vehicle} onStagesChange={updateVehicleModStages} key={lookKey} navigation={lookNavigation} appearance={appearance}
-      draft={lookDraft} tryLook={tryLook} apply={edit} canSave={canCustomize} profile={reviewHero?null:owner} family={familyBuilds} presets={paintPresets} skins={unlocked} glass={glassStyle} builds={builds}
+      draft={lookDraft} tryLook={tryLook} apply={edit} canSave={canCustomize} profile={reviewHero?null:owner} family={familyBuilds} cars={collectionOptions}
+      variantPicture={selectedEntry && <VehiclePortrait item={selectedEntry} appearance={shownAppearance}/>} presets={paintPresets} skins={unlocked} glass={glassStyle} builds={builds}
       portrait={<HeroPortrait hero={definition.id} appearance={appearance} className="vehicle-studio-portrait" windowTone={glassStyle}/>}
       panels={<BodyworkControls available={availableParts} opened={openedParts} ready={detailedVehicleAvailable}
         disabled={drivingOut} wipers={BRZ_GARAGE_ENABLED && definition.vehicle==="brz" ? wipersReady : undefined}/>}

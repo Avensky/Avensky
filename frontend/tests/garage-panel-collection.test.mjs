@@ -55,9 +55,14 @@ test("a second car, its crystal paint and its receipts stay on the selected care
     const kits='[data-look="kits"]';
     await click("[data-vehicle-customize]");
     await click(kits);
-    const showroom = get(".garage-collection select");
-    assert.ok(Array.from(showroom.options).some(o=>o.value==="skyline34"));
-    assert.ok(!Array.from(showroom.options).some(o=>o.value==="ae86"));
+    await click("[data-kit-layer=cars]");
+    assert.equal(get(".garage-collection select"),null);
+    assert.ok(get("[data-showroom-car=skyline34] .vehicle-choice-art"));
+    assert.equal(get("[data-showroom-car=ae86]"),null);
+    await click("[data-showroom-car=skyline34]");
+    assert.equal(get("[data-showroom-car=skyline34]").getAttribute("aria-pressed"),"true");
+    await click("[data-showroom-car=supra]");
+    assert.equal(sent.length,0,"choosing a showroom portrait never buys a car");
     await click('[data-order="buy"]');
     assert.equal(sent.length,0);
     const confirm="[data-confirm-order]";
@@ -85,6 +90,7 @@ test("a second car, its crystal paint and its receipts stay on the selected care
     assert.equal(inventory().garage_collection.active.supra,2);
     assert.equal(useHeroLoadouts.getState().loadouts.supra,undefined);
     await click(kits);
+    await click("[data-kit-layer=cars]");
     await click('[data-crystal="tideglass"]');
     await click(confirm);
     const unlock=sent.at(-1).order;

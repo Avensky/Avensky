@@ -15,8 +15,12 @@ flowchart TD
   Refine -->|Search or choose a picture| Results
   Cards -->|Focus or tap| Preview["Preview selected vehicle"]
   Preview -->|A · Customize| Studio["Available parts and builds"]
-  Studio -->|Body kits| Collection["My cars · select or buy a copy, spend Veyrite"]
-  Studio -->|Body kits| Learned["Learn a build · preview parts or the set · apply"]
+  Studio -->|Body kits| Kits["Picture cards"]
+  Kits -->|Variants| Builds["Choose a complete build"]
+  Kits -->|Off-road equipment or another part| Options["Preview one set or part"]
+  Options -->|Back with preview| Kits
+  Kits -->|My cars| Collection["Select or buy a copy, spend Veyrite"]
+  Kits -->|Saved presets| Learned["Learn a build · preview parts or the set · apply"]
   Studio -->|Single cab| Street["Mexican GTR or Border Patrol · preview kit or individual parts"]
   Street -->|Apply or discard| Studio
   Studio -->|Back| Cards
@@ -99,7 +103,7 @@ Find the same single cabs in **Law → Patrol** or search for **Border Patrol**.
 
 Paint, tint, rim finish and parts stay on this device for the selected character and numbered truck. The same copy keeps its paint and tint in Baja Sprint and No. 27. Switch back to the road truck to restore its street parts. Full-garage review fits last for the session. The twin turbos change the local engine sound. These visual and audio changes leave handling and power unchanged and do not replicate to other players.
 
-Open **Customize → Body kits** to switch between complete builds or use the existing bolt-on options. **Add to garage** is an explicit, free claim for the active character on private staging. Display only installed builds listed in `garage-builds.json` for a base the character already owns. Wait for the server to confirm the inventory change. Keep the current preview and main vehicle unchanged. Full-garage reviewers can compare builds without making claims. Each build retains its own driving eligibility.
+Open **Customize → Body kits**. Tap **Variants** to switch complete builds on supported cars. On a truck or other fleet vehicle the complete builds appear directly under **Body kits**. Choose a picture to preview a part. Back returns to its card and keeps pending changes. The highlighted card shows the preview and a check marks the installed option. Use **Apply** or **Discard** before leaving Body kits. **Add to garage** is an explicit, free claim for the active character on private staging. Display only installed builds listed in `garage-builds.json` for a base the character already owns. Wait for the server to confirm the inventory change. Keep the current preview and main vehicle unchanged. Full-garage reviewers can compare builds without making claims. Each build retains its own driving eligibility.
 
 ## Cars, presets and Veyrite
 
@@ -109,7 +113,7 @@ The server records registrations, the active number, hero appearances and finish
 
 Veyrite is a material earned once per milestone. First Delivery and One More Lap each yield one. A Rookie Cup title yields two. Existing proof counts. Tideglass costs one for a finish. Nightfall costs three for a new car and its fitted finish. Both unlock for owned copies of the selected hero model. Preview a finish and use **Apply** to fit it to another copy. The loaner cannot equip rare paint.
 
-Use **Save preset** to learn a setup on this device for this character and chassis. Select the name for a full preview or **Choose parts** to mix compatible pieces. Apply or discard the result. Existing appearance-only presets leave running gear alone. A locked suspension kit still requires its normal unlock. Under **Body kits → Off-road equipment**, apply **Rally set** or **Baja set** to fit all-terrain tires and lifted suspension together. On the BRZ, FR-S and GT86, these settings take effect on a fresh Free Drive departure. To change just the compound, use **Performance → Suspension → All-terrain**. Equipment and tread artwork alone leave traction unchanged. Reapply a set to update an older road-tire preset. Installed tuning, trial finishes and presets stay on this device, with separate settings for each car.
+Under **Body kits → Saved presets**, use **Save preset** to learn a setup on this device for this character and chassis. Tap the portrait for a full preview or **Choose parts** to mix compatible pieces. Apply or discard the result. Existing appearance-only presets leave running gear alone. A locked suspension kit still requires its normal unlock. Under **Body kits → Off-road equipment**, apply **Rally set** or **Baja set** to fit all-terrain tires and lifted suspension together. On the BRZ, FR-S and GT86, these settings take effect on a fresh Free Drive departure. To change just the compound, use **Performance → Suspension → All-terrain**. Equipment and tread artwork alone leave traction unchanged. Reapply a set to update an older road-tire preset. Installed tuning, trial finishes and presets stay on this device, with separate settings for each car.
 
 ## Open world
 

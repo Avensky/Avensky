@@ -261,6 +261,44 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
    await press('[data-look-back]');
    await page.locator('[data-look=finish]').waitFor();
    await press('[data-look-back]');
+   const checkKitCards=async (selector,section)=>{
+    const choices=page.locator(selector);
+    await choices.first().waitFor();
+    const count=await choices.count();
+    assert.equal(await choices.and(page.getByRole('button',{name:/\S/})).count(),count,name+' '+section+' named buttons');
+    assert.equal(await page.locator('[data-editor=kits] .look-options :is(select,table,ul,ol):visible').count(),0,
+      name+' '+section+' keeps the chooser image-first');
+    const cards=await choices.evaluateAll(async items=>Promise.all(items.map(async item=>{
+     const grid=item.closest('.kit-grid'), panel=item.closest('.vehicle-studio-panel-content');
+     const art=item.querySelector('.vehicle-choice-art :is(svg,img)'),label=item.querySelector('.vehicle-choice-name');
+     if(art instanceof HTMLImageElement)await art.decode();
+     const box=item.getBoundingClientRect(),image=art?.getBoundingClientRect(),bounds=panel.getBoundingClientRect();
+     return {label:label?.innerText.trim(),width:box.width,height:box.height,
+      card:item.matches('.hero-portrait-card.vehicle-choice.kit-card') && grid && getComputedStyle(grid).gridTemplateColumns.split(' ').length===2,
+      visible:art?.checkVisibility({opacityProperty:true,visibilityProperty:true}) && image.width>=20 && image.height>=20 && label?.checkVisibility(),
+      fits:box.left>=Math.max(0,bounds.left)-1 && box.right<=Math.min(innerWidth,bounds.right)+1 &&
+        grid?.scrollWidth<=grid?.clientWidth+1 && panel.scrollWidth<=panel.clientWidth+1 && document.documentElement.scrollWidth<=innerWidth+1};
+    })));
+    views.push({name,section,cards});
+    assert(cards.every(c=>c.card && c.label && c.visible && c.fits && c.width>=44 && c.height>=44),
+      name+' '+section+' '+JSON.stringify(cards));
+    await page.screenshot({path:output+'/'+name+'-'+section+'.png'});
+   };
+   await press('[data-look=kits]');
+   const trail='[data-kit-layer=trail]';
+   await page.locator(trail).scrollIntoViewIfNeeded();
+   assert.equal(await page.locator('[data-trail-kit]:visible').count(),0);
+   await checkKitCards('[data-kit-layer]','body-kits');
+   await press(trail);
+   await page.locator('[data-trail-kit=rally]').scrollIntoViewIfNeeded();
+   assert.equal(await page.locator('[data-kit-layer]:visible').count(),0);
+   assert.deepEqual(await page.locator('[data-trail-kit]').evaluateAll(items=>items.map(i=>i.dataset.trailKit).sort()),
+     ['baja','factory','rally']);
+   await checkKitCards('[data-trail-kit]','off-road');
+   await press('[data-look-back]');
+   assert(await page.locator(trail).evaluate(el=>el===document.activeElement),name+' returns focus to off-road equipment');
+   await press('[data-look-back]');
+   assert(await page.locator('[data-look=kits]').evaluate(el=>el===document.activeElement),name+' returns focus to Body kits');
    await page.evaluate(()=>window.fixturePanels(true));
    await press('[data-look=panels]');
    await press('[data-bodywork=hood]');
