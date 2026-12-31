@@ -24,9 +24,10 @@ const MAX_PAGED_TILES: usize = 200_000;
 const MAX_FACES: usize = 800;
 const MAX_VERTICES: usize = 2_400;
 const MIN_RESERVE: usize = 4;
-// Coronado Avenue ends before the Exit 4 ramp. Use the same limits for
-// deck admission and the original ground pages that can underlie it.
+// Give the west approach and the southbound ramp separate limits, used
+// both for deck admission and the original ground pages beneath them.
 const CORONADO_APPROACH: [f32; 4] = [6550., 7371., 15408., 15493.];
+const EXIT4_SB: [f32; 4] = [7085., 7585., 14884., 15518.31];
 type Result<T> = std::result::Result<T, &'static str>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -287,8 +288,10 @@ impl Catalog {
             let interchange = (6490.0..=7240.0).contains(&x) && (14080.0..=15110.0).contains(&z);
             let avenue = (4130.0..=6550.0).contains(&x) && (14500.0..=14785.0).contains(&z);
             let streets = (4460.0..=6700.0).contains(&x) && (14180.0..=15550.0).contains(&z);
-            let [w, e, n, s] = CORONADO_APPROACH.map(f64::from);
-            let coronado = (w-20.0..=e+20.0).contains(&x) && (n-20.0..=s+20.0).contains(&z);
+            let coronado = [CORONADO_APPROACH, EXIT4_SB].into_iter().any(|bounds| {
+                let [w, e, n, s] = bounds.map(f64::from);
+                (w-20.0..=e+20.0).contains(&x) && (n-20.0..=s+20.0).contains(&z)
+            });
             let main = (6860.0..=7120.0).contains(&x) && (13180.0..=14130.0).contains(&z);
             let station = (7210.0..=7610.0).contains(&x) && (14390.0..=14820.0).contains(&z);
             if !interchange && !avenue && !streets && !coronado && !main && !station { continue; }
@@ -375,13 +378,12 @@ impl Catalog {
                 (min_x..=max_x).contains(&x) && (-5.0..=50.0).contains(&y)
                     && (min_z..=max_z).contains(&z)
             });
-            let [w, e, n, s] = CORONADO_APPROACH;
             if !inside(6515., 7240., 14100., 15100.)
                 && !inside(7238., 7580., 14410., 14790.) // East Palm to the station
                 && !inside(4150., 6530., 14520., 14765.)
                 && !inside(2600., 4270., 13300., 14700.) // Rainbow, beach and bay paths
                 && !inside(4480., 6680., 14200., 15530.)
-                && !inside(w, e, n, s)
+                && ![CORONADO_APPROACH, EXIT4_SB].into_iter().any(|[w,e,n,s]| inside(w,e,n,s))
                 && !inside(6880., 7100., 13200., 14110.)
             {
                 return Err("deck bounds");

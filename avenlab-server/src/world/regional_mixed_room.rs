@@ -451,6 +451,7 @@ impl MixedRoom {
                 receipt["palm_west"] = json!(1);
                 receipt["palm_rainbow"] = json!(1);
                 receipt["palm_streets"] = json!(1);
+                receipt["palm_exit4"] = json!(1);
                 receipt["palm_station"] = json!(1);
                 receipt["baja_trail"] = json!(1);
                 receipt["palm_teleports"] = teleport::points();

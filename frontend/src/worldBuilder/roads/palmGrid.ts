@@ -1,3 +1,4 @@
+import { coronadoExit } from "./exitApproach.ts";
 import trace from "./palmGridTrace.json" with {type:"json"};
 import { gridCrossings, southAxis } from "./palmGridLinks.ts";
 import { streetFlow, streetSection, type DirectedLanes } from "./streetSection.ts";
@@ -8,7 +9,8 @@ type Kind="arterial"|"connector"|"local"|"ramp"|"freeway"|"fork";
 type Segment={
   id:string; street:string; from:string; to:string; points:number[][];
   kind:Kind; installed:boolean; group:string; lanes:Counts|null;
-  source:"mapped"|"estimate"|"inherited"|"verified"|"selected";
+  approach?:typeof coronadoExit;
+  source:"photo"|"mapped"|"estimate"|"inherited"|"verified"|"selected";
 };
 const pair=(n:number,center=false):Counts=>({forward:n,backward:n,center});
 const key=(s:string)=>s.toLowerCase().replaceAll(/[^a-z0-9]+/g,"-");
@@ -69,7 +71,7 @@ function survey() {
     const a=nodes[i-1], b=nodes[i], isIB=a.p[0]<=boundary[0];
     const points=slice(southAxis,a.p,b.p);
     if(a.p===terminal) {
-      add("terminal","Coronado Ave","I-5 South","West approach",[terminal,end],"arterial",false,null,"terminal","estimate");
+      add("terminal","Coronado Ave","I-5 South","West approach",[terminal,end],"arterial",true,pair(2),"terminal","estimate");
       points.splice(0,points.findIndex(p=>p[0]<end[0]),end);
     }
     add("south-"+key(a.name),isIB?"Imperial Beach Blvd":"Coronado Ave",a.p===terminal?"West approach":a.name,b.name,
@@ -79,13 +81,17 @@ function survey() {
   for(const [r,street] of [["Palm","Palm"],["Coronado","Coronado"]] as const) {
     for(const dir of ["NB","SB"] as const) {
       const id=`exit${r}${dir}` as const;
-      add(id,"I-5 exits","I-5 "+dir,street,trace[id],"ramp",r==="Palm",null,id,"estimate");
+      if(id==="exitCoronadoSB") {
+        add(id,"I-5 exits","I-5 SB",street,trace[id],"ramp",true,
+          {forward:coronadoExit.entryLanes,backward:0,center:false},id,"photo");
+        list.at(-1)!.approach=coronadoExit;
+      } else add(id,"I-5 exits","I-5 "+dir,street,trace[id],"ramp",r==="Palm",null,id,"estimate");
     }
   }
   for(const dir of ["SB","NB"] as const) {
     const sb=dir==="SB";
-    add("i5"+dir,"Interstate 5",sb?"Palm":"Coronado",sb?"Coronado":"Palm",sb?trace.i5SB:trace.i5NB,"freeway",false,
-      null,"i5"+dir,"estimate");
+    add("i5"+dir,"Interstate 5",sb?"Palm":"Coronado",sb?"Coronado":"Palm",sb?trace.i5SB:trace.i5NB,"freeway",sb,
+      sb?{forward:4,backward:0,center:false}:null,"i5"+dir,"estimate");
   }
   // The county Old Palm trace follows the opposite carriageway east of Delaware.
   const fork=trace.strandCurve.findIndex(p=>p[0]<4317), node=trace.strandCurve[fork];

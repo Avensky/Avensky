@@ -134,6 +134,7 @@ mod tests {
         Boulevard,
         Flyover { left: bool },
         SouthRamp,
+        Exit4,
         Corridor,
         Fork,
     }
@@ -146,7 +147,10 @@ mod tests {
         w.set_combat_allowed(false);
         assert_eq!(room.installation()["palm_streets"], 1);
         let h = match grid {
-            Grid::Saturn | Grid::Boulevard | Grid::SouthRamp | Grid::Station | Grid::Parking | Grid::Corridor | Grid::Fork => {
+            Grid::Saturn | Grid::Boulevard | Grid::SouthRamp | Grid::Station | Grid::Parking | Grid::Corridor | Grid::Fork | Grid::Exit4 => {
+                if matches!(grid, Grid::Exit4) {
+                    assert_eq!(room.installation()["palm_exit4"], 1);
+                }
                 if matches!(grid, Grid::Fork) {
                     assert_eq!(room.installation()["palm_west"], 1);
                     assert_eq!(room.installation()["palm_rainbow"], 1);
@@ -184,6 +188,7 @@ mod tests {
         let parking = matches!(grid, Grid::Parking);
         let saturn = matches!(grid, Grid::Saturn);
         let boulevard = matches!(grid, Grid::Boulevard);
+        let exit4 = matches!(grid, Grid::Exit4);
         let ramp = matches!(grid, Grid::Flyover { .. } | Grid::SouthRamp);
         let n = path.len();
         assert!(n > if north || saturn || station || parking { 120 } else { 1000 });
@@ -207,7 +212,7 @@ mod tests {
         let corridor = matches!(grid, Grid::Corridor);
         let fork = matches!(grid, Grid::Fork);
         let timeout = if corridor || fork { 60. + stations[n-1] / 4. }
-            else if avenue || boulevard || ramp || station { 540. } else { 180. };
+            else if avenue || boulevard || ramp || station || exit4 { 540. } else { 180. };
         for tick in 1..=(timeout / SIMULATION_DT) as usize {
             ticks = tick;
             let p = *w.bodies[h].translation();
@@ -228,7 +233,8 @@ mod tests {
             let ending = remaining < 4.;
             let settle = tick < (2./SIMULATION_DT) as usize;
             let cruise = if corridor || fork { 5.5 } else if parking { 4.5 } else if avenue || boulevard || ramp || station { 9. } else {
-                let bend = if saturn { (p.x - 6506.).hypot(p.z - 14664.75) }
+                let bend = if exit4 { (p.x - 7379.97).hypot(p.z - 15475.71) }
+                    else if saturn { (p.x - 6506.).hypot(p.z - 14664.75) }
                     else if north { (p.x - 7160.).hypot(p.z - 14659.5) }
                     else { (p.x - 6919.3).hypot(p.z - 14646.5) };
                 (4.5_f32.powi(2) + 3. * (bend-29.).max(0.)).sqrt().min(9.)
@@ -273,7 +279,7 @@ mod tests {
         println!("\n{label} lane={lane} ticks={ticks} distance={distance:.2} progress={progress:.2} error={error:.2} airborne={airborne} offroad={offroad} speed={speed:.2} stopped={stopped}");
         stopped && !room.halted && airborne == 0 && offroad == 0 && distance >= progress - 5.
             && progress >= stations[n-1] - 4.5
-            && progress > if avenue { 2700. } else if boulevard { 1900. } else if north { 100. }
+            && progress > if exit4 { 3000. } else if avenue { 2700. } else if boulevard { 1900. } else if north { 100. }
                 else if station { 350. } else if parking { 105. } else if saturn { 500. } else { 700. }
     }
 
@@ -385,6 +391,17 @@ mod tests {
         drive_fixture(&path, Grid::Boulevard, "coronadoApproach");
     }
 
+    #[test]
+    fn regional_palm_exit4_turn_to_ninth() {
+        let guide = super::super::crossing::connector_guide("exit4West");
+        let approach = super::super::crossing::connector_guide("coronadoApproach");
+        assert!(guide[0][2] < 14884.);
+        assert!(guide.ends_with(&approach));
+        assert!(guide[..guide.len()-approach.len()].iter()
+            .any(|&[x,_,z]| x > 7370. && z > 15440.));
+        drive_fixture(&resample(&guide), Grid::Exit4, "exit4West");
+    }
+
     fn connector(name: &str, grid: Grid) {
         let dir = std::env::var("AVENLAB_PALM_TEST_DIR").unwrap();
         let path = resample(&super::super::crossing::connector_guide(name));
@@ -414,6 +431,9 @@ mod tests {
     fn regional_palm_connector_drive_coronado_west() {
         connector("coronadoWest", Grid::Boulevard);
         connector("coronadoApproach", Grid::Boulevard);
+        // Retain both older starts. Then drive the ramp, right turn and
+        // westbound approach through Saturn to 9th with no further spawn.
+        connector("exit4West", Grid::Exit4);
     }
 
     #[test]

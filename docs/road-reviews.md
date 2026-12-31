@@ -97,11 +97,32 @@ existing Palm intersection positions, adjusts survey offsets and preserves the i
 at each join. Six more streets cross Donax, including Emory, 10th, Florida, 12th, Georgia and 18th.
 Florence and 16th stop at Donax in the fitted grid. Do not infer through connections from partial traces.
 
-Coronado Avenue extends east from Saturn on an estimated grade to 10 m west of the southbound
-Exit 4 junction center. The terminal, separate I-5 crossing, ramps and Hollister / Outer Road connection
-remain to be fitted and driven. The westbound BRZ test begins on the west approach, clear of the ramp.
-The fork tests drive one lane per destination and brake on the receiving road. These are independent
-of the separate bridge and island route below.
+### Exit 4 southbound to Imperial Beach
+
+Open the [freeway sign](https://staging.avensky.com/?ib-loop-check#palm-exit4sign),
+[stop line](https://staging.avensky.com/?ib-loop-check#palm-exit4) or
+[west-facing overview](https://staging.avensky.com/?ib-loop-check#palm-exit4west).
+In the grid, select **I-5 exits → I-5 SB → Coronado**. The entry count is one.
+The owner's overhead reference shows two intervening lanes and two groups of
+three arrows at the terminal. From the driver's left, the movements are left across I-5,
+straight to Hollister and right onto westbound Coronado Avenue. Only the right turn
+connects to a receiving road here. The other signal heads show static red aspects.
+The separate return loop, the overpass, Hollister / Outer Road and northbound ramps
+remain to be fitted. The southbound mainline is fitted only to the end of the trace.
+
+The builder continues the four southbound lanes from the Palm deck through the split.
+The reference establishes the lane sequence. Widening 170–132 m and 78–43 m before the
+stop bar, the 15 m right turn and vertical profile are estimates. The working centerline
+moves up to roughly 26 m from the county ramp trace near the freeway to clear the
+existing paired decks, then aligns with the junction. Keep the through freeway below
+the avenue when adding the bridge. Do not join the outgoing loop to the off-ramp.
+
+Run `node frontend/build-palm-blocks.mjs --check` to check the deck, soil, paint and guides.
+The surface and lamp placement use the same generated stations. Older room manifests omit
+the exit until the server advertises `palm_exit4`. The native `regional_palm_exit4_turn_to_ninth`
+test starts on the Palm side of the seam. The signed `regional_palm_connector_drive_coronado_west`
+test retains both shorter starts and adds the continuous `exit4West` drive through Saturn to 9th.
+The two Delaware fork tests remain separate from this route and from the island route below.
 
 ### Moving through the fitted grid
 

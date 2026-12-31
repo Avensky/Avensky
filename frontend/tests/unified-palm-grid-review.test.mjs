@@ -80,6 +80,11 @@ test("Palm grid carries Saturn lane suggestions south and protects local field c
     await press("Reset segment");
     assert.equal(input(2).value,"1");
     assert.match(panel.querySelector('[role="status"]').textContent,/Suggested/);
+    await choose(0,"I-5 exits");
+    await choose(1,"exitCoronadoSB");
+    assert.match(panel.textContent,/one lane to two, then three/);
+    assert.match(panel.textContent,/straight to Hollister St/);
+    assert.equal(input(2).value,"1");
   } finally {
     if(root) await act(async()=>root.unmount());
     await vite?.close();

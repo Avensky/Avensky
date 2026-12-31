@@ -10,18 +10,22 @@ const tau = Math.PI*2;
 
 // Sample the actual triangles. A bilinear interpolation of two changing
 // slopes can put the roots well above a diagonal cut through a bank.
+export function faceElevation([a,b,c]: number[][], x: number, z: number) {
+  if (x<Math.min(a[0],b[0],c[0])-.001 || x>Math.max(a[0],b[0],c[0])+.001 ||
+      z<Math.min(a[2],b[2],c[2])-.001 || z>Math.max(a[2],b[2],c[2])+.001) return;
+  const u=b[0]-a[0], v=b[2]-a[2], s=c[0]-a[0], t=c[2]-a[2];
+  const det=u*t-v*s;
+  if (Math.abs(det)<1e-6) return;
+  const i=((x-a[0])*t-(z-a[2])*s)/det, j=((z-a[2])*u-(x-a[0])*v)/det;
+  if (i>=-.0001 && j>=-.0001 && i+j<=1.0001)
+    return a[1]+i*(b[1]-a[1])+j*(c[1]-a[1]);
+}
+
 export function elevation(faces: number[][][], x: number, z: number) {
   let y = -Infinity;
-  for (const [a,b,c] of faces) {
-    if (x<Math.min(a[0],b[0],c[0])-.001 || x>Math.max(a[0],b[0],c[0])+.001 ||
-        z<Math.min(a[2],b[2],c[2])-.001 || z>Math.max(a[2],b[2],c[2])+.001) continue;
-    const u=b[0]-a[0], v=b[2]-a[2], s=c[0]-a[0], t=c[2]-a[2];
-    const det=u*t-v*s;
-    if (Math.abs(det)<1e-6) continue;
-    const i=((x-a[0])*t-(z-a[2])*s)/det, j=((z-a[2])*u-(x-a[0])*v)/det;
-    if (i>=-.0001 && j>=-.0001 && i+j<=1.0001) {
-      y=Math.max(y,a[1]+i*(b[1]-a[1])+j*(c[1]-a[1]));
-    }
+  for (const face of faces) {
+    const h=faceElevation(face,x,z);
+    if(h!==undefined)y=Math.max(y,h);
   }
   return y;
 }

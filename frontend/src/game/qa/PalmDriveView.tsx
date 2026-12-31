@@ -16,6 +16,7 @@ import { createRegionalHorizon } from "../../world/regionalHorizon";
 import { palmCrossings, sectorsNear } from "../../world/regionalSurface";
 import { onPalmDeck } from "../../world/palmCrossing";
 import { onPalmWest } from "../../world/palmWest";
+import { exit4KeyAt } from "../../world/palmExit4Surface";
 import { palmStreetKeyAt } from "../../world/palmWestSurface";
 import { onPalmMain } from "../../world/palmMainSurface";
 import { openRoadViewSurface } from "../../world/roadViewSurface";
@@ -51,7 +52,7 @@ function staticView(
     return () => loaded.has("palm-medians") && loaded.has("palm-west") && (!sector || loaded.has(sector)) && view.ready(...focus);
   for (const [x,z] of [focus, [eye[0],eye[2]]]) {
     const key = onPalmDeck(x,z) ? "palm-crossing" : onPalmMain(x,z) ? "palm-main"
-      : onPalmWest(x,z) ? "palm-west" : palmStreetKeyAt(x,z);
+      : onPalmWest(x,z) ? "palm-west" : palmStreetKeyAt(x,z) ?? exit4KeyAt(x,z);
     if (key) return () => loaded.has(key) && (!sector || loaded.has(sector)) && view.ready(x,z);
   }
   return () => !!sector && loaded.has(sector) && view.ready(...focus);

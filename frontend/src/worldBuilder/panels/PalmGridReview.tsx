@@ -10,7 +10,7 @@ type Review = {build:Builder; grid:Grid; edits:Edits};
 const storage = "avensky.street-settings.palm-grid.v1";
 const saturn = "saturn-palm-donax";
 const confidence = {
-  mapped:"Mapped count", estimate:"Estimate", inherited:"Suggested from a nearby segment",
+  photo:"Counted from aerial", mapped:"Mapped count", estimate:"Estimate", inherited:"Suggested from a nearby segment",
   selected:"Your estimate", verified:"Verified in person",
 };
 
@@ -53,7 +53,10 @@ function Counts({road,save,reset}:{road:Segment; save:(v:Edits[string])=>void; r
   const options=[0,1,2,3,4].map(n=><option key={n} value={n}>{n}</option>);
   return <div className="ww-palm-counts">
     <p role="status">{road.installed?"Fitted street":"Planned street"} · {road.lanes?confidence[road.source]:"Needs a lane count"}</p>
-    <label>Through to {road.to}
+    {road.approach && <p>Exit 4 widens from one lane to two, then three. At the stop line, from the driver's left,
+      turn left across I-5, continue straight to Hollister St or turn right toward Imperial Beach.
+      The westbound turn is connected. Taper lengths and grade are estimated.</p>}
+    <label>{road.approach?"Entry lanes from I-5 South":"Through to "+road.to}
       <select value={forward} disabled={locked} onChange={e=>setForward(e.target.value)}>
         <option disabled value="">Set</option>{options}
       </select>
@@ -146,7 +149,7 @@ export function PalmGridReview() {
       {nearby.length>1 && <div className="ww-palm-nearby">
         <strong>Along {road.street}</strong>
         {nearby.map(s=><WorldButton key={s.id} selected={s.id===road.id} onPress={()=>choose(s.id)}>
-          {s.from} → {s.to} · {s.lanes?s.lanes.forward+" + "+s.lanes.backward+(s.lanes.center?" + turn":""):"Uncounted"}
+          {s.from} → {s.to} · {s.approach && s.source==="photo"?"1 → 2 → 3 lanes":s.lanes?s.lanes.forward+" + "+s.lanes.backward+(s.lanes.center?" + turn":""):"Uncounted"}
           {s.source==="inherited"?" · Suggested":s.source==="verified"?" · Verified":""}
         </WorldButton>)}
       </div>}

@@ -9,6 +9,7 @@ import { palmCorridor } from "./src/worldBuilder/roads/palmCorridor.ts";
 import { buildPalmRainbow } from "./src/worldBuilder/roads/palmRainbow.ts";
 import { buildPalmWalks } from "./src/worldBuilder/roads/palmWalks.ts";
 import { buildPalmStreets } from "./src/worldBuilder/roads/palmStreets.ts";
+import { buildPalmExit4 } from "./src/worldBuilder/roads/palmExit4.ts";
 import { buildPalmStation } from "./src/worldBuilder/roads/palmStation.ts";
 import { buildPalmWest } from "./src/worldBuilder/roads/palmWest.ts";
 import crossing from "../avenlab-server/src/world/palmCrossing.json" with {type:"json"};
@@ -58,9 +59,12 @@ if(arg==="--stream-grid") {
   const folder=check?fileURLToPath(new URL("../avenlab-server/src/world/",import.meta.url)):resolve(arg);
   const west=buildPalmWest(crossing.stations[0]);
   const streets=buildPalmStreets(west);
+  const {paint,lamps,arrowGroups,...palmExit4}=buildPalmExit4(crossing,streets);
   const blocks={
     palmStation:buildPalmStation(crossing),
     palmStreets:streets,
+    palmExit4,
+    palmExit4Paint:{paint,lamps,arrowGroups},
     palmWest:west,
     palmMedians:buildPalmMedians(west),
     palmWalks:buildPalmWalks(west,crossing,loop,streets),
