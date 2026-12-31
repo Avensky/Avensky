@@ -1,0 +1,38 @@
+name: Silverado handling candidate
+on:
+  pull_request:
+    paths:
+      - avenlab-server/src/silverado_handling_test.rs
+      - avenlab-server/src/server_modules.rs
+      - .github/workflows/silverado-handling-check.yml
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Identify Rust compiler
+        id: rust
+        run: echo "id=$(rustc -vV | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            avenlab-server/target/debug/deps
+            avenlab-server/target/debug/build
+            avenlab-server/target/debug/.fingerprint
+            !avenlab-server/target/debug/build/avenlab-server*
+            !avenlab-server/target/debug/deps/*avenlab*
+            !avenlab-server/target/debug/.fingerprint/avenlab-*
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-dev-opt2-checked-${{ steps.rust.outputs.id }}-${{ hashFiles('avenlab-server/Cargo.lock', 'avenlab-server/Cargo.toml') }}
+      - name: Run the four native candidate tests
+        run: |
+          set -o pipefail
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server silverado_handling_test -- --nocapture | tee /tmp/a09-results.txt
+          grep -F '4 passed; 0 failed' /tmp/a09-results.txt
