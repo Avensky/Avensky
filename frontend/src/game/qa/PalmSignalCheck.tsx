@@ -36,7 +36,7 @@ type Stop = typeof stops[number];
 
 // Use the same generated sectors as Free Drive without opening a game socket.
 function Intersection({stop,high,seconds}:{stop:Stop;high:boolean;seconds:number}) {
-  const {scene,camera,invalidate,size}=useThree();
+  const {scene,get,invalidate,size}=useThree();
   const tick=useRef<((seconds:number)=>boolean)|null>(null);
   const {x,y,z}=stop;
   const section=x>7238?"station":x>6600?"bridge":x>6200?"saturn":"west";
@@ -89,6 +89,7 @@ function Intersection({stop,high,seconds}:{stop:Stop;high:boolean;seconds:number
     };
   },[scene,section,x,y,z,invalidate]);
   useLayoutEffect(()=>{
+    const {camera}=get();
     if(!(camera instanceof PerspectiveCamera))return;
     const tall=size.width<size.height;
     camera.fov=high?53:tall?56:36;
@@ -97,7 +98,7 @@ function Intersection({stop,high,seconds}:{stop:Stop;high:boolean;seconds:number
     camera.lookAt(x-4,y+(high?-9:3.25),z-(high?0:5.5));
     camera.updateProjectionMatrix();
     invalidate();
-  },[camera,x,y,z,high,size,invalidate]);
+  },[get,x,y,z,high,size,invalidate]);
   useLayoutEffect(()=>{ if(tick.current?.(seconds))invalidate(); },[seconds,stop,invalidate]);
   return null;
 }
