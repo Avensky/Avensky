@@ -47,8 +47,12 @@ function markedSides(root, garage) {
     if (shader.fragmentShader.includes("floorHit") !== garage) return;
     if (mirrorFace && (material.transparent || material.metalness < .9 || material.roughness > .1)) return;
     const mask = geometry.attributes.mirrorPane;
-    // Palomar's separate gl_VertexID shader has its own island guards.
-    if (!mirrorFace && (!mask || mirrorMask !== "vMirrorPane")) {
+    // Read the active Palomar shader instead of duplicating its pane ranges.
+    const bounds = mirrorMask === "palomarFace" &&
+      shader.vertexShader.match(/gl_VertexID >= ([0-9]+) && gl_VertexID <= ([0-9]+)/);
+    const covered = bounds ? v => v >= +bounds[1] && v <= +bounds[2] :
+      mask && mirrorMask === "vMirrorPane" ? v => mask.getX(v) > .99 : undefined;
+    if (!mirrorFace && !covered) {
       sides.add("special shader");
       return;
     }
@@ -56,7 +60,7 @@ function markedSides(root, garage) {
     const vertex = i => geometry.index?.getX(i) ?? i;
     for (let i = 0; i < count; i += 3) {
       const a = vertex(i), b = vertex(i + 1), c = vertex(i + 2);
-      if (!mirrorFace && !(mask.getX(a) && mask.getX(b) && mask.getX(c))) continue;
+      if (!mirrorFace && !(covered(a) && covered(b) && covered(c))) continue;
       const x = point.fromBufferAttribute(geometry.attributes.position, a).applyMatrix4(mesh.matrixWorld).x;
       if (Math.abs(x - center.x) > outer) sides.add(x < center.x ? "-X" : "+X");
     }
@@ -71,6 +75,17 @@ export function auditMirrors({ id, hero }, scene) {
   let leave;
   try {
     const road = markedSides(root, false);
+    if (hero) {
+      const hubs = [];
+      root.traverse(part => {
+        if (!/^(?:wheel_(fl|fr|rl|rr)|(fl|fr|rl|rr)_wheel)$/i.test(part.name)) return;
+        const box = new Box3().setFromObject(part,true);
+        if (box.isEmpty()) return;
+        hubs.push([part.name,...[box.getCenter(new Vector3()),box.getSize(new Vector3())]
+          .flatMap(v => v.toArray().map(n=>+n.toFixed(4)))]);
+      });
+      if (hubs.length===4) console.log("Axle measurements",id,JSON.stringify(hubs));
+    }
     if (hero) prepareGarageMirrors(root, id, visual.materials);
     leave = prepareGaragePointLights(root, "vehicle");
     return { road, garage: markedSides(root, true) };
