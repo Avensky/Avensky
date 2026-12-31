@@ -390,11 +390,11 @@ mod tests {
             }
             eprintln!("{model}: {origin} to Palm, four tires down");
             w.despawn_vehicle_for_player("driver");
-            if model == "review-miata-mx5-base" {
+            if matches!(model, "review-miata-mx5-base" | "review-civic-ek9-spoon") {
                 assert_eq!(origin, "family_garage");
                 let (back, returned_origin) = room
                     .spawn_garage_vehicle(&mut w, "driver", model, "red", Some(home))
-                    .expect("Miata Base home re-entry");
+                    .unwrap_or_else(|e| panic!("{model} home re-entry: {e}"));
                 assert_eq!(returned_origin, "family_garage");
                 let pos = *w.bodies[back].translation();
                 assert!((pos.x - home.0[0]).hypot(pos.z - home.0[2]) < 0.02);
@@ -446,7 +446,6 @@ mod tests {
             "review-tacoma-trd-pro-2024",
             "review-w09-wrecker",
             "review-w09-trx-recovery",
-            "review-civic-ek9-spoon",
             "brz",
             "",
         ] {
@@ -455,7 +454,7 @@ mod tests {
         }
         assert_eq!(MODELS.len(), 10);
         assert!(!work_vehicle(BAJA));
-        assert_eq!(ROAD_PILOTS.len(), 2);
+        assert_eq!(ROAD_PILOTS.len(), 3);
         let model = "review-miata-mx5-mx5";
         assert!(road_pilot(model) && !work_vehicle(model));
         assert!(!crate::hub::travel::WALKING_MODELS.contains(&model));
@@ -470,6 +469,13 @@ mod tests {
         assert_eq!(base.chassis_half_extents, miata.chassis_half_extents);
         assert_eq!(base.max_speed, miata.max_speed);
         assert!(!base.motorcycle && base.resources.nos_seconds == 0.);
+        let civic_id = "review-civic-ek9-spoon";
+        assert!(road_pilot(civic_id) && !work_vehicle(civic_id));
+        assert!(!crate::hub::travel::WALKING_MODELS.contains(&civic_id));
+        let civic = palm_vehicle_config(civic_id).unwrap();
+        assert_eq!(civic.mass, 1050.);
+        assert_eq!(civic.max_speed, 49.);
+        assert!(!civic.motorcycle && civic.resources.nos_seconds == 0.);
         let [x, _, z, yaw] = crossing::work_departure().unwrap();
         assert!(yaw.sin() < -0.99);
         for id in MODELS.iter().map(String::as_str).chain([BAJA]).chain(electra_glide::ids()).chain(ROAD_PILOTS.iter().map(String::as_str)) {

@@ -9,6 +9,7 @@ import { useRenderSettingsStore } from "../../store/presentation/renderSettingsS
 import { useSocialStore, type SocialView } from "../../store/social/socialStore";
 import { roadMetadata, workshopMetadata } from "../../vehicles/stagingTestVehicles";
 import { bajaDetail } from "../../vehicles/tacomaBaja";
+import { drivingModelUrl } from "../../vehicles/drivingModelUrl";
 import workFleet from "../../../../avenlab-server/src/assets/regional-work-fleet.json" with { type: "json" };
 import roadFleet from "../../../../avenlab-server/src/assets/regional-road-fleet.json" with { type: "json" };
 import { useNetworkStore } from "../../store/session/networkStore";
@@ -37,6 +38,11 @@ export function garageTrialWorld(view: SocialView | null | undefined, id?: strin
       // The fallback model alone does not have the No. 27 rig.
       const truck = roadMetadata.get(id);
       if (!truck || !bajaDetail(truck)) return;
+    }
+    if (id === "review-civic-ek9-spoon") {
+      // Keep the garage preview, but never launch a trial using the source as a fallback.
+      const civic = roadMetadata.get(id);
+      if (!civic || drivingModelUrl(civic) === civic.url) return;
     }
     return main;
   }
