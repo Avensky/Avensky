@@ -20,6 +20,7 @@ const shells:Record<string,RegExp>={
   "review-tacoma-baja":/^(?:color_6383466|Midnight blue \| TRD metallic)$/,
   "review-tacoma-trd-pro-2024":/^Deep Ocean Blue/,
   "review-tacoma-single-cab":workshopBlue,
+  "review-cars3-ford-f-150-raptor":/^Street_Paint$/,
   "review-tacoma-baja-sprint":workshopBlue,
   "review-strand-rescue-08":/^Strand yellow \| Metallic flake \+ clearcoat$/,
 };

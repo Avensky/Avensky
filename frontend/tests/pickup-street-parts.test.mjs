@@ -1,0 +1,199 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { act, createElement as h } from "react";
+import trucks from "../scripts/staging-truck-previews.json" with {type:"json"};
+import { JSDOM } from "jsdom";
+import { createServer } from "vite";
+import { factoryStreet, parseStreetLook, streetPackage, streetRims, streetSlotsFor } from "../src/vehicles/cosmetics/streetParts.ts";
+
+const tacoma="review-tacoma-single-cab", ford="review-cars3-ford-f-150-raptor";
+test("the two street packages accept independent parts and reject corrupt device settings",()=>{
+  assert.equal(streetPackage("review-tacoma-baja"),undefined);
+  assert.equal(streetPackage("skyline34"),undefined);
+  for (const [id,rim,color] of [[tacoma,"polished","#750c21"],[ford,"bronze","#e16224"]]){
+    const {look}=streetPackage(id);
+    assert.equal(look.parts.rims,rim);
+    assert.equal(look.paint.color,color);
+    assert.equal(look.parts.aero,id===tacoma);
+    const slots=streetSlotsFor(id);
+    for (const rims of streetRims) for(let mask=0;mask<2**slots.length;mask++){
+      const parts={...factoryStreet.parts,rims,...Object.fromEntries(slots.map((slot,i)=>[slot,!!(mask & (1<<i))]))};
+      const custom={...look,parts};
+      assert.deepEqual(parseStreetLook(JSON.stringify(custom)),custom);
+    }
+    for (const bad of [{parts:{}},{parts:{...look.parts,lowered:"false"}},{parts:{...look.parts,rims:"other"}},
+      {paint:{color:"not paint",finish:"Gloss"}},{tone:"unknown"}])
+      assert.equal(parseStreetLook(JSON.stringify({...look,...bad})),undefined);
+    assert.equal(parseStreetLook("{"),undefined);
+  }
+});
+
+test("garage previews stay separate from installed parts, paint, portraits and other copies",async()=>{
+  const {window}=new JSDOM("<main></main>",{url:"http://localhost/",pretendToBeVisual:true});
+  const old=new Map();
+  let server,root;
+  try {
+    const globals={window,IS_REACT_ACT_ENVIRONMENT:true};
+    for(const key of ["document","navigator","HTMLElement","HTMLSelectElement","Event","CustomEvent",
+      "localStorage","requestAnimationFrame","cancelAnimationFrame"]) globals[key]=window[key];
+    for(const [key,value] of Object.entries(globals)){
+      old.set(key,Object.getOwnPropertyDescriptor(globalThis,key));
+      Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});
+    }
+    window.HTMLElement.prototype.scrollIntoView=()=>{};
+    const {createRoot}=await import("react-dom/client");
+    const paths=Object.fromEntries(trucks.map(t=>[t.url,true]));
+    server=await createServer({define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id:"trucks",paths})},appType:"custom",logLevel:"error",cacheDir:"node_modules/.vite-street-test",
+      optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false,ws:false,watch:null}});
+    const load=path=>server.ssrLoadModule("/src/"+path);
+    const {useSocialStore}=await load("store/social/socialStore.ts");
+    const {setGarageCopyContext}=await load("net/garageCopyContext.ts");
+    const {TrialPaint}=await load("vehicles/cosmetics/TrialPaint.tsx");
+    const {useStreetParts,readStreetParts}=await load("vehicles/cosmetics/useStreetParts.ts");
+    const {useTrialPortraitKey,useChoice}=await load("vehicles/cosmetics/useTrialPaint.ts");
+    const get=selector=>document.querySelector(selector);
+    const click=selector=>act(async()=>{assert.ok(get(selector),selector);get(selector).click();});
+    const select=(selector,value)=>act(async()=>{
+      const el=get(selector);
+      el.value=value;
+      el.dispatchEvent(new Event("change",{bubbles:true}));
+    });
+    let state;
+    function Inspector({id}){
+      state={preview:useStreetParts(id,true),applied:useStreetParts(id,false),portrait:useTrialPortraitKey(id),
+        paint:useChoice(id,true).choice,remote:useStreetParts("",false)};
+      return h(TrialPaint,{id});
+    }
+    root=createRoot(get("main"));
+    const show=({owner="driver",slot="one",id=tacoma,copy=1,owned=true,staff=false}={})=>act(async()=>{
+      useSocialStore.setState({registeredProfile:true,profileOwner:owner,view:{
+        full_garage:staff,profile:{id:owner,active_character_id:slot,progression:{
+          garage_vehicles:owned ? [id] : ["brz"],garage_collection:{active:{[id]:copy}},
+        }},
+      }});
+      root.render(h(Inspector,{id}));
+    });
+    const saveKeys=()=>Object.keys(localStorage).filter(k=>k.includes("avensky.street.1."));
+    const stock=factoryStreet.parts, preset=streetPackage(tacoma).look;
+    await show({owned:false});
+    assert.equal(get("[data-street-set]"),null);
+    await show();
+    const portrait=state.portrait;
+    await click(".street-kit summary");
+    await click("[data-street-set]");
+    assert.deepEqual(state.preview,preset.parts);
+    assert.deepEqual(state.applied,stock);
+    assert.equal(state.portrait,portrait);
+    assert.deepEqual(saveKeys(),[]);
+    await click("[data-street-discard]");
+    assert.deepEqual(state.preview,stock);
+    await click("[data-street-set]");
+    await click("[data-street-part=cover]");
+    await click("[data-street-part=aero]");
+    assert.equal(state.preview.lowered,true);
+    assert.equal(state.preview.aero,false);
+    await click("[data-street-part=lowered]");
+    await click("[data-street-part=aero]");
+    assert.equal(state.preview.aero,true);
+    assert.equal(state.preview.lowered,false);
+    await select(".street-kit select","bronze");
+    await select("[aria-label='Paint finish']","Satin");
+    await select("[aria-label='Window tint']","ice-blue");
+    await click("[data-street-apply]");
+    const installed={...preset.parts,rims:"bronze",cover:false,lowered:false};
+    assert.deepEqual(readStreetParts(tacoma),installed);
+    assert.deepEqual(state.remote,stock);
+    assert.notEqual(state.portrait,portrait);
+    assert.equal(saveKeys().length,1);
+    assert.deepEqual(parseStreetLook(localStorage.getItem(saveKeys()[0])),
+      {parts:installed,paint:{color:preset.paint.color,finish:"Satin"},tone:"ice-blue"});
+    const installedPortrait=state.portrait;
+    await act(async()=>setGarageCopyContext("driver","one",{[tacoma]:2}));
+    assert.deepEqual(state.applied,stock);
+    await act(async()=>setGarageCopyContext("driver","one",{}));
+    assert.deepEqual(state.applied,installed);
+    await click("[data-street-part=cooler]");
+    await click("[data-street-apply]");
+    assert.notEqual(state.portrait,installedPortrait,"parts alone invalidate the portrait");
+    await act(async()=>useSocialStore.setState({view:null}));
+    assert.equal(readStreetParts(tacoma).turbos,true,"preserve confirmed parts during reconnect");
+    for(const other of [{copy:2},{slot:"two"},{owner:"other"}]){
+      await show(other);
+      assert.deepEqual(state.preview,stock);
+      await click("[data-street-set]");
+    }
+    await show();
+    assert.deepEqual(state.preview,{...installed,cooler:false});
+    await click("[data-street-reset]");
+    await click("[data-street-apply]");
+    assert.deepEqual(state.applied,stock);
+    assert.equal(state.paint.color,"");
+    const saved=JSON.stringify(localStorage);
+    await show({staff:true,owned:false});
+    await click("[data-street-set]");
+    await click("[data-street-apply]");
+    assert.equal(readStreetParts(tacoma).turbos,true);
+    assert.equal(JSON.stringify(localStorage),saved);
+    await show();
+    assert.deepEqual(state.preview,stock);
+    window.history.replaceState({},"","/?vehicle-review="+tacoma);
+    await show();
+    await click("[data-street-set]");
+    assert.equal(get("[data-street-apply]"),null);
+    assert.deepEqual(state.applied,stock);
+    assert.equal(JSON.stringify(localStorage),saved);
+
+    // Open the actual owned truck through the Vehicle station and verify a
+    // draft cannot be driven out, purchased again or leaked past the inspector.
+    await act(async()=>root.render(null));
+    const {HeroWorkshop}=await load("game/heroes/HeroWorkshop.tsx");
+    const {useUIStore}=await load("store/menus/uiStore.ts");
+    const {useHeroLoadouts}=await load("vehicles/cosmetics/heroLoadouts.ts");
+    window.history.replaceState({},"","/?garage-vehicle="+tacoma);
+    useUIStore.setState({screen:"heroes",workshopEntry:"vehicle",overlay:null,isModeLoading:false});
+    useHeroLoadouts.getState().adopt("driver","brz",{});
+    useSocialStore.setState({registeredProfile:true,profileOwner:"driver",view:{
+      main_world_id:7,regional_world_id:7,
+      worlds:[{id:7,listed:true,map:"binational_practice",regional_garage_fleet:true}],
+      profile:{id:"driver",active_character_id:"one",progression:{
+        garage_vehicles:["brz",tacoma],garage_revision:1,cosmetics_revision:0,cash:64000,default_hero:"brz",
+        garage_suspension:{},hero_loadouts:{},garage_collection:{active:{},counts:{[tacoma]:1},finishes:{},veyrite:0},
+      }},
+    }});
+    await act(async()=>root.render(h(HeroWorkshop)));
+    await click("[data-vehicle-inspect]");
+    const drive=()=>get('[data-fleet-launch="'+tacoma+'"]');
+    assert.equal(drive().disabled,false);
+    await click(".street-kit summary");
+    await click("[data-street-set]");
+    assert.equal(drive().disabled,true);
+    assert.equal(get("[data-order=buy]").disabled,true);
+    await click("[data-street-discard]");
+    assert.equal(drive().disabled,false);
+    await click("[data-street-set]");
+    await click("[data-vehicle-inspect]");
+    assert.deepEqual(readStreetParts(tacoma),stock);
+    assert.equal(drive().disabled,false);
+    await click("[data-vehicle-inspect]");
+    assert.ok(get(".garage-collection select"));
+    await act(async()=>root.render(null));
+    await show({id:ford});
+    await click("[data-street-set]");
+    assert.deepEqual(state.paint,streetPackage(ford).look.paint);
+    assert.equal(state.preview.rims,"bronze");
+    assert.equal(state.preview.aero,false);
+    assert.equal(get("[data-street-part=aero]"),null);
+    await click("[data-street-part=cover]");
+    await click("[data-street-apply]");
+    assert.equal(readStreetParts(ford).cover,true);
+    assert.deepEqual(readStreetParts(tacoma),stock);
+  } finally {
+    if(root) await act(async()=>root.unmount());
+    await server?.close();
+    window.close();
+    for(const [key,value] of old){
+      if(value) Object.defineProperty(globalThis,key,value);
+      else delete globalThis[key];
+    }
+  }
+});

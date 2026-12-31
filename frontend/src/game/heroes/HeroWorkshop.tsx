@@ -7,6 +7,8 @@ import "../../theme/suspensionShop.css";
 import {storageFor} from "../preview/vehicleStorage";
 import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
 import { supportsWorkPrint } from "../../vehicles/cosmetics/workPanel";
+import { streetPickup } from "../../vehicles/cosmetics/streetParts";
+import { useStreetPending } from "../../vehicles/cosmetics/useStreetParts";
 import { TrialPaint } from "../../vehicles/cosmetics/TrialPaint";
 import { hasCargoFit } from "../../vehicles/nitrousFits";
 import { NitrousKit } from "./NitrousKit";
@@ -244,6 +246,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const [position,setCatalogPosition]=useState<ReturnType<typeof initialCatalogPosition>>();
  const catalogPosition=useMemo(()=>position??initialCatalogPosition(fleetChoice?.id??hero,"all",entries),[position,fleetChoice,hero,entries]);
  const trial=page==="heroes"&&role!=="concepts"?fleetChoice:undefined;
+ const streetPending=useStreetPending(trial?.id ?? "");
  const trialWorld=useSocialStore(s=>garageTrialWorld(s.view,trial?.id));
  const trialBottle = useCabinLayout(s => !!trial && s[trial.id] === "bottle");
  const referenceOnly=Boolean(trial&&(!hasFleetTrial(trial.id)||(!trialWorld&&workshopMetadata.has(trial.id))));
@@ -272,7 +275,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const [trialShop,setTrialShop]=useState<false|"setup"|"kits">(false);
  const canFitTrial=trial?.id==="stage-supra-1998" && inspecting && !!owner && !referenceOnly && fleetPhase==="ready";
  const shopOpen=canFitTrial && !!trialShop;
- const finishAvailable=!!trial&&(!!owner||!!reviewHero)&&!referenceOnly&&(roadMetadata.has(trial.id)||workshopMetadata.has(trial.id));
+ const streetReview=!!reviewHero&&!!trial&&streetPickup(trial.id)&&hasFleetTrial(trial.id);
+ const finishAvailable=!!trial&&(!!owner||!!reviewHero)&&(!referenceOnly||streetReview)&&(roadMetadata.has(trial.id)||workshopMetadata.has(trial.id));
  const artAvailable=!!trial&&!!owner&&!referenceOnly&&supportsWorkPrint(trial.id);
  const equipmentAvailable=!!trial&&!referenceOnly&&supportsWorkEquipment(trial.id);
  const fleetOptions=!!trial&&(personalRoad||finishAvailable||artAvailable||equipmentAvailable||builds.length+included.length>1||canFitTrial||(!referenceOnly&&hasCargoFit(trial.id)));
@@ -525,12 +529,12 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
    finish:"metallic",metallic:.56,...(p.id==="nightfall"?{rimColor:"#dba763"}:{})});
  const collectionOptions=personalRoad && owner && characterSlot && favoriteId && profileReady ?
    <GarageCollection key={lookKey} owner={owner} slot={characterSlot} vehicle={favoriteId}
-    disabled={launching||!!lookDraft||status==="saving"||status==="pending"||status==="error"}
+    disabled={launching||streetPending||!!lookDraft||status==="saving"||status==="pending"||status==="error"}
     preview={previewPaint} flush={()=>queue.flush()}/> :
    reviewHero&&!trial&&systems==="road"?<CrystalPreview preview={previewPaint}/>:null;
  const familyBuilds=(buildChoices||collectionOptions)?<>{collectionOptions}{buildChoices}</>:null;
  const driveOut=async(project=false)=>{
-  if(!pickerReady||panelsHidden||launchPending.current||!owner||reviewHero||!connected||!selectedEntry||shopOpen||
+  if(streetPending||!pickerReady||panelsHidden||launchPending.current||!owner||reviewHero||!connected||!selectedEntry||shopOpen||
     (trial?referenceOnly||!trialWorld||!hasFleetTrial(trial.id):!heroDrive||!profileReady))return;
   launchPending.current=true;setLaunching(true);setLaunchError("");
   const profile=useSocialStore.getState().view?.profile;
@@ -736,7 +740,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   <span className="hero-workshop-main-name">{fleetOptions?"Customize":headerVehicle?.name??"Vehicles"}</span>
  </button>;
  const customizationHeader=stationEntry||customizing?null:{onOpen:openCharacter,leadingAction:vehicleAction};
- const canLaunch=!!owner&&!reviewHero&&connected&&!launching&&!shopOpen&&
+ const canLaunch=!!owner&&!reviewHero&&connected&&!launching&&!shopOpen&&!streetPending&&
   (trial?!!trialWorld&&!referenceOnly:profileReady&&heroDrive);
  const launchText=referenceOnly?"Preview only":!trial||!trialWorld||trialWorld.regional_garage_fleet||trial.id==="review-tacoma-baja"?"Drive Out":
   trial.motion==="ground"?"Drive at marina":trial.motion==="boat"?"Sail at marina":"Fly at marina";

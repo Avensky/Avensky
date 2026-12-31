@@ -5,6 +5,8 @@ import { usePlayerPlate } from "./usePlayerPlate";
 import { mountPatrolKit } from "../tools/patrolKit";
 import { steadyPatrolLights } from "../tools/usePatrolBar";
 import { usePatrolChoice } from "./usePatrolChoice";
+import { useStreetLook } from "./useStreetParts";
+import { streetPickup, type StreetLook } from "./streetParts";
 import { Mesh } from "three";
 import { useWrxRallyChoice } from "./useWrxRally";
 import { rallyParts } from "./wrxRallyChoice";
@@ -28,7 +30,8 @@ function read(key:string) {
   } catch { /* Session-only if storage is unavailable. */ }
   return factory;
 }
-export function useChoice(id:string) {
+export function useChoice(id:string, preview=false) {
+  const street = useStreetLook(id,preview);
   const owner = useSocialStore(s=>s.view?.profile.id ?? s.profileOwner);
   const review = typeof window!=="undefined" && new URLSearchParams(window.location.search).has("vehicle-review");
   const key = useGarageCopyKey(review ? "" : id, !paintable(id) ? "" : review ? "avensky.trialPaint.preview."+id :
@@ -36,35 +39,36 @@ export function useChoice(id:string) {
   const initial = useMemo(()=>key ? read(key) : factory,[key]);
   const choice = usePaint(s=>s[key] ?? initial);
   function change(next:TrialStyle) {
-    if (!key) return;
+    if (!key || streetPickup(id)) return;
     usePaint.setState({[key]:next});
     try {
       if (next.color) localStorage.setItem(key,JSON.stringify(next));
       else clearGarageValue(key);
     } catch { /* Keep the session choice. */ }
   }
-  return {choice,change,key};
+  return {choice:street?.paint ?? choice,change,key,street};
 }
 
-function usePortraitKey(id:string, key:string, choice:TrialStyle, tone:string, patrol:boolean) {
+function usePortraitKey(id:string, key:string, choice:TrialStyle, tone:string, patrol:boolean, street?:StreetLook) {
   const rally = useWrxRallyChoice(id);
   const parts = rallyParts.filter(part => rally.choice[part]);
-  return JSON.stringify([key,choice.color,choice.finish,tone,...parts,...(patrol ? ["patrol"] : [])]);
+  return JSON.stringify([key,choice.color,choice.finish,tone,...parts,...(patrol ? ["patrol"] : []),...(street ? [street.parts] : [])]);
 }
 
 export function useTrialPortraitKey(id:string) {
-  const {choice,key}=useChoice(id);
+  const {choice,key,street}=useChoice(id);
   const {tone}=useWindowTint(id);
-  return usePortraitKey(id,key,choice,tone,usePatrolChoice(id).fitted);
+  return usePortraitKey(id,key,choice,street?.tone ?? tone,usePatrolChoice(id).fitted,street);
 }
 
 export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>,
-  remote?: { model: string; entityId: string }) {
+  remote?: { model: string; entityId: string }, preview=false) {
   const {fitted}=usePatrolChoice(id);
   const kit=useRef<ReturnType<typeof mountPatrolKit>>(undefined);
   const invalidate=useThree(s=>s.invalidate);
-  const {choice,key}=useChoice(id);
-  const {tone}=useWindowTint(id);
+  const {choice,key,street}=useChoice(id,preview);
+  const {tone:savedTone}=useWindowTint(id);
+  const tone=street?.tone ?? savedTone;
   const registration=usePlayerPlate(remote?.entityId);
   const model=remote?.model ?? id;
   const plate=useRef<ReturnType<typeof mountLicensePlate>>(undefined);
@@ -114,6 +118,6 @@ export function useTrialPaint(root:Object3D,id:string,lights?:RefObject<boolean>
     if (kit.current?.update(clock.elapsedTime,lights?.current ?? true,steadyPatrolLights()) && !lights)
       invalidate();
   });
-  return usePortraitKey(id,key,choice,tone,fitted);
+  return usePortraitKey(id,key,choice,tone,fitted,street);
 }
 

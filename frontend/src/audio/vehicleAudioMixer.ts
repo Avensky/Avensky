@@ -8,6 +8,9 @@ import {inputRef,useInputStore} from '../store/input/inputStore';
 import {useWorldStore} from '../store/world/worldStore';
 import {useSocialStore} from '../store/social/socialStore';
 import {useGarageParking} from '../game/preview/garageParkingStore';
+import {readStreetParts} from '../vehicles/cosmetics/useStreetParts';
+import {streetPickup} from '../vehicles/cosmetics/streetParts';
+import {pickupVoice} from './pickupVoice';
 import {installedEngine} from '../vehicles/engine/engineBuild';
 import {useVehicleAudioSettings} from './vehicleAudioSettings';
 import {peekVehicleAudio,unlockVehicleAudio} from './sharedAudio';
@@ -48,7 +51,9 @@ export function startVehicleAudioMixer(camera:Camera){
     if(localState?.running&&localState.vehicleId&&!localState.profile.marine&&!localState.profile.tracks){
       // Induction choice is device-local. Never borrow it for a nearby car of the same model.
       localState.cockpit=useGameStore.getState().camera==="FIRST_PERSON";
-      localState.engineSetup=installedEngine(localState.vehicleId);
+      if (streetPickup(localState.vehicleId)) {
+        Object.assign(localState, pickupVoice(localState.vehicleId, readStreetParts(localState.vehicleId)));
+      } else localState.engineSetup=installedEngine(localState.vehicleId);
       if(pedalPress)localState.pedalRev=true;
     }
     const recorded=updateRecordedVehicleEngine(local&&typeof local.vehicle_id==='string'&&localState&&profile&&net.room_id!==null?{

@@ -17,6 +17,8 @@ flowchart TD
   Preview -->|A · Customize| Studio["Available parts and builds"]
   Studio -->|Body kits| Collection["My cars · select or buy a copy, spend Veyrite"]
   Studio -->|Body kits| Learned["Learn a build · preview parts or the set · apply"]
+  Studio -->|Single cab| Street["Mexican GTR · preview kit or individual parts"]
+  Street -->|Apply or discard| Studio
   Studio -->|Back| Cards
   Preview -->|View or eye| Hidden["Preview without interface"]
   Hidden -->|View, eye or Back| Preview
@@ -90,6 +92,10 @@ Triggers move focus only. Remember usable controls, skip hidden groups and never
 Show one card per family after filtering the authorized vehicles, including Favorites. Keep the active build on the card when it matches. Otherwise prefer the factory model if present. Different chassis generations such as the JZA80 and GR Supra keep separate cards.
 
 In **Road → Pickups**, the Tacoma starts with the Single Cab. TRD Pro, Baja Sprint, Baja No. 27 and Strand Rescue use their own rigs, handling and saved favorites. The Sierra starts with the 1500 AT4X and keeps the 2500 HD Double Cab available for work. Searches and Utility filters can land directly on a matching build.
+
+Search for **Mexican GTR** or open **Road → Pickups**. The Tacoma Single Cab includes the **Black Cherry** parts in **Customize → Mexican GTR**. No separate purchase is required. Use **Full kit** as a starting point or choose individual parts. **Factory truck** previews a reset. Apply to keep your choices or discard to restore the last saved truck.
+
+Paint, tint, rim finish and parts stay on this device for the selected character and numbered truck. Full-garage review fits last for the session. The twin turbos change the local engine sound. These visual and audio changes leave handling and power unchanged and do not replicate to other players.
 
 Open **Customize → Body kits** to switch between complete builds or use the existing bolt-on options. **Add to garage** is an explicit, free claim for the active character on private staging. Display only installed builds listed in `garage-builds.json` for a base the character already owns. Wait for the server to confirm the inventory change. Keep the current preview and main vehicle unchanged. Full-garage reviewers can compare builds without making claims. Each build retains its own driving eligibility.
 
