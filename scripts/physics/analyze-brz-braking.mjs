@@ -36,14 +36,17 @@ function lbf(newtons) {
   return newtons / NEWTONS_PER_POUND_FORCE;
 }
 
-function horizontalDistance(start, end) {
-  if ([start.x, start.z, end.x, end.z].every(Number.isFinite)) return Math.hypot(end.x - start.x, end.z - start.z);
-  return Math.abs(end.station - start.station);
-}
-
-function summarizeInterval(rows, start, end, dtSeconds) {
+function summarizeInterval(rows, start, end, dtSeconds, hasPosition) {
   const first = rows[start];
   const last = rows[end];
+  let distance = 0;
+  for (let index = start + 1; index <= end; index++) {
+    const previous = rows[index - 1];
+    const current = rows[index];
+    distance += hasPosition
+      ? Math.hypot(current.x - previous.x, current.z - previous.z)
+      : Math.abs(current.station - previous.station);
+  }
   const minimumLoads = Object.fromEntries(WHEELS.map(wheel => [
     wheel,
     Math.min(...rows.slice(start, end + 1).map(row => lbf(row[wheel + "_load_N"]))),
@@ -54,12 +57,12 @@ function summarizeInterval(rows, start, end, dtSeconds) {
     first_tick: first.tick,
     last_tick: last.tick,
     elapsed_seconds: (last.tick - first.tick) * dtSeconds,
-    distance_m: horizontalDistance(first, last),
+    distance_m: distance,
+    distance_source: hasPosition ? "sampled_xz_path" : "guide_station_path",
     start_mph: mph(first.speed),
     end_mph: mph(last.speed),
     minimum_load_lbf: minimumLoads,
     minimum_loaded_wheels: minimumLoadedWheels,
-    stopped: mph(last.speed) <= 0.5,
   };
 }
 
@@ -70,6 +73,10 @@ export function analyzeBraking(text, options = {}) {
   const restartMph = options.restartMph === undefined ? 2 : options.restartMph;
   const rows = parseCsv(text);
   requireColumns(rows);
+  const hasPosition = "x" in rows[0] || "z" in rows[0];
+  if (hasPosition && !rows.every(row => Number.isFinite(row.x) && Number.isFinite(row.z))) {
+    throw new Error("capture needs paired numeric x and z coordinates");
+  }
   if (!rows.every((row, index) => index === 0 || row.tick === rows[index - 1].tick + 1)) {
     throw new Error("capture ticks must be consecutive");
   }
@@ -80,11 +87,12 @@ export function analyzeBraking(text, options = {}) {
     if (active && start === null) start = index;
     if (!active && start !== null) {
       const end = index - 1;
-      const interval = summarizeInterval(rows, start, end, dtSeconds);
-      interval.stopped = mph(rows[end].speed) <= stopMph;
+      const interval = summarizeInterval(rows, start, end, dtSeconds, hasPosition);
+      interval.stopped = Math.abs(mph(rows[end].speed)) <= stopMph;
       interval.restart_tick = null;
-      for (let next = end + 1; next < rows.length; next++) {
-        if (mph(rows[next].speed) > restartMph) {
+      for (let next = end + 1; interval.stopped && next < rows.length; next++) {
+        if (rows[next].cmd_brake >= brakeThreshold) break;
+        if (Math.abs(mph(rows[next].speed)) > restartMph) {
           interval.restart_tick = rows[next].tick;
           break;
         }
