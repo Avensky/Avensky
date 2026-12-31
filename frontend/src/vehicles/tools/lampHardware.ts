@@ -61,3 +61,41 @@ export function lampHardware(mesh: Mesh, name: string, role: keyof typeof insert
   if (role !== "projector") moldedPrisms(material);
   return material;
 }
+
+// The Marisma's silver reflector fills the whole housing, including the
+// area behind the red glass. Both share a vertical axis with the two
+// clear inserts (599–663 mm locally, 706–770 mm above the road). Use
+// that axis before any showroom transforms so the seams stay registered.
+export function marismaChamber(mesh: Mesh, name: string, pane = false) {
+  const material = lampHardware(mesh, name, pane ? "rear" : "tail");
+  if (pane) {
+    material.opacity = .84;
+    material.side = DoubleSide;
+    material.forceSinglePass = true;
+    moldedPrisms(material);
+  }
+  const prepare = material.onBeforeCompile;
+  material.customProgramCacheKey = () => "marisma-chamber-v1-" + (pane ? "pane" : "cup");
+  material.onBeforeCompile = function (shader, renderer) {
+    prepare.call(this, shader, renderer);
+    shader.vertexShader = "varying float marismaHeight;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>", `#include <begin_vertex>
+      marismaHeight = position.y * 1000.;`);
+    shader.fragmentShader = "varying float marismaHeight;\n" + shader.fragmentShader.replace(
+      "#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
+      {
+        float y = marismaHeight;
+        float aa = clamp(fwidth(y), .6, 5.);
+        float clearBand = smoothstep(599.-aa,599.+aa,y) * (1.-smoothstep(663.-aa,663.+aa,y));
+        float seam = min(abs(y-599.), abs(y-663.));
+        float rim = min(y-520., 830.-y);
+        float edge = 1.-smoothstep(1.6, 3.2+aa, min(seam, rim-3.));
+        vec3 ruby = mix(vec3(.30,.001,.007), vec3(.48,.002,.012), smoothstep(628.,644.,y));
+        diffuseColor.rgb = mix(mix(ruby, vec3(.57,.62,.65), clearBand), vec3(.022,.003,.006), edge);
+        metalnessFactor = mix(.24,.72,clearBand) * (1.-edge);
+        roughnessFactor = mix(.22,.34,edge);
+        ${pane ? "diffuseColor.a = mix(opacity, .065, clearBand*(1.-edge));" : ""}
+      }`);
+  };
+  return material;
+}

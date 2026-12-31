@@ -233,6 +233,15 @@ for (const [id, slot, materialId, panes] of [
       assert.equal(m.alphaMap, null);
     }
     assert.equal(cap.material, source);
+    const leave = prepareGaragePointLights(root, "vehicle");
+    for (const pane of doors) {
+      const { fragmentShader } = shader(pane.material);
+      assert.equal(fragmentShader.match(/vec2 reflectedRoof/g)?.length, 1);
+      assert.match(fragmentShader, /floorHit .*ray.xz/);
+      assert.doesNotMatch(fragmentShader, /vehicleNormal/);
+    }
+    leave();
+    for (const pane of doors) assert.doesNotMatch(shader(pane.material).fragmentShader, /reflectedRoof/);
     restore();
     assert.ok(doors.every(door => door.material === source));
     assert.equal(source.opacity, .2);
@@ -248,3 +257,34 @@ for (const [id, slot, materialId, panes] of [
     assert.equal(fitVehicleMirrors(right, id), undefined);
   });
 }
+
+test("ZX-6R uses only both surveyed glass islands, preserving the original shell and steering finish", () => {
+  const original = new MeshStandardMaterial({ name:"Mesh" });
+  const pair = fixture(original, 4645), controls = fixture(original, 4645);
+  pair.name = "Side_Mirror";
+  controls.name = "Steering_Wheel";
+  const indices = Array(21072).fill(0);
+  for (const [start, base] of [[1048,2873],[4560,3909]]) {
+    for (let i = 0; i < 96 * 3; i++) indices[start * 3 + i] = base + (i % 64);
+  }
+  pair.geometry.setIndex(indices);
+  const pos = pair.geometry.attributes.position;
+  pos.setXYZ(2873, .66017, .9414, 1.53322);
+  pos.setXYZ(3909, -.66017, .9414, 1.53322);
+  controls.geometry = pair.geometry;
+  const root = new Group().add(pair, controls);
+  const release = prepareTrialSurfaces("review-kawasaki-ninja-zx-6r", root);
+  assert.equal(controls.material, original);
+  assert.equal(controls.geometry.attributes.mirrorPane, undefined);
+  const mask = pair.geometry.attributes.mirrorPane;
+  assert.equal(mask.getX(2873), 1);
+  assert.equal(mask.getX(3909), 1);
+  assert.equal(mask.getX(0), 0);
+  assert.doesNotMatch(shader(pair.material).fragmentShader, /reflectedRoof/);
+  const leave = prepareGaragePointLights(root, "vehicle");
+  assert.match(shader(pair.material).fragmentShader, /vMirrorPane > .99[^]*reflectedRoof/);
+  leave();
+  release();
+  assert.equal(pair.material, original);
+  assert.equal(pair.geometry, controls.geometry);
+});

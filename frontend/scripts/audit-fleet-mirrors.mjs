@@ -61,7 +61,7 @@ function markedSides(root, garage) {
     for (let i = 0; i < count; i += 3) {
       const a = vertex(i), b = vertex(i + 1), c = vertex(i + 2);
       if (!mirrorFace && !(covered(a) && covered(b) && covered(c))) continue;
-      const x = point.fromBufferAttribute(geometry.attributes.position, a).applyMatrix4(mesh.matrixWorld).x;
+      const x = mesh.getVertexPosition(a, point).applyMatrix4(mesh.matrixWorld).x;
       if (Math.abs(x - center.x) > outer) sides.add(x < center.x ? "-X" : "+X");
     }
   });

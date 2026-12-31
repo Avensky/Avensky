@@ -123,7 +123,8 @@ export function fitVehicleMirrors(root: Object3D, id: string) {
     if (source.userData.mirrorFace || source.userData.mirrorMask || g.hasAttribute("mirrorPane")) return;
     const paneFit = dedicated?.some(face => matchesMirrorFace(mesh, face));
     if (!(source instanceof MeshStandardMaterial) && !(paneFit && source instanceof MeshBasicMaterial)) return;
-    const layout = layouts?.find(part => part.material === source.name && matches(g, part));
+    const layout = layouts?.find(part => part.material === source.name &&
+      (!part.mesh || mesh.name === part.mesh) && matches(g, part));
     const all = layout && layout.ranges.reduce((n, [a, b]) => n + 3 * (b - a), 0) ===
       (g.index?.count ?? g.attributes.position.count);
     if (layout && !all && source instanceof MeshStandardMaterial) {

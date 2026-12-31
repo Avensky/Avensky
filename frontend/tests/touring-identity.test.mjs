@@ -119,17 +119,27 @@ test("XV70 loses the grille and trunk marks while the plates, grille bars and wh
   };
   area(grille,11864,14842,7395,[.046529,1.425141,.024413]);
   area(hatch,0,2807,21,[.507133,-.252263,.159729]);
-  area(hatch,2807,5799,1643,[.511216,-.166522,-.00644]);
-  area(hatch,7006,7100,3930,[.483964,-.493055,-.400317]);
+  area(hatch,2807,5798,1643,[.511216,-.166522,-.00644]);
+  // The hatch emblem has one final interleaved face after the hybrid text.
+  area(hatch,10422,10423,1643,[.511216,-.166522,-.00644]);
+  area(hatch,7006,10422,3930,[.483964,-.493055,-.400317]);
+  // Two connected stretches of unbranded trim. Part of this chrome crosses
+  // the script area. Dropping only that part would leave a torn edge.
+  area(hatch,5798,6700,3100,[.507133,-.252263,.159729]);
+  area(hatch,6700,7006,3103,[.411,-.278,-.530]);
+  hatch.geometry.index.setX(6700*3,3100);
   area(front,223,343,138,[.051579,1.407018,.058239],81);
   area(rear,0,120,1,[.50686,-.178856,-.042425],81);
   area(axle,0,2822,4,[3.833,1.080,.875]);
   area(axle,2822,5644,7,[3.833,1.080,-.875]);
   assert.equal(cleanTouringIdentity("supra",root),undefined);
   const undo = cleanTouringIdentity(id,root);
-  for (const [mesh,faces] of [[grille,2978],[hatch,5893],[front,120],[rear,120],[axle,5644]]) {
+  for (const [mesh,faces] of [[grille,2978],[hatch,9215],[front,120],[rear,120],[axle,5644]]) {
     assert.equal(mesh.geometry.index.count, original[root.children.indexOf(mesh)].index.count - 3*faces);
-    assert.ok(mesh.geometry.index.array.every(i => i === 0));
+    if (mesh === hatch) {
+      assert.deepEqual(mesh.geometry.index.array.slice(0,1208*3),original[1].index.array.slice(5798*3,7006*3));
+      assert.ok(mesh.geometry.index.array.slice(1208*3).every(i => i === 0));
+    } else assert.ok(mesh.geometry.index.array.every(i => i === 0));
   }
   assert.deepEqual([cap,ring,color].map(m => m.visible), [false,true,false]);
   assert.equal(plate.geometry,original.at(-1));

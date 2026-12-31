@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BoxGeometry, Mesh, MeshStandardMaterial } from "three";
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from "three";
 import { mountHood } from "../src/vehicles/cosmetics/hoodFit.ts";
 import { heroAppearanceForSave, normalizeHeroAppearance } from "../src/vehicles/cosmetics/heroLoadouts.ts";
 import { sharedUpgrades } from "../src/vehicles/cosmetics/sharedUpgrades.ts";
-import { hoodModels } from "../src/vehicles/cosmetics/hoodOptions.ts";
+import { mountRoadFlaps } from "../src/vehicles/tools/wrxRally.ts";
+import { flapModels, hoodModels } from "../src/vehicles/cosmetics/hoodOptions.ts";
 import { ridePresets, rideFor, ridePayload, saveRide } from "../src/net/rideSetup.ts";
 
 test("an FR-S and Sierra can exchange supported gear without replacing a body kit or registration",()=>{
@@ -54,6 +55,25 @@ test("rail needs both supports, follows the hood, responds to lights and leaves 
   failed.update({trailKit:"baja"});
   assert.equal(half.children.length,0);
   failed.dispose();
+});
+
+test("measured chassis receive four guards in the neutral body frame and restore cleanly",()=>{
+  const root = new Group();
+  for (const id of flapModels) {
+    const fit = mountRoadFlaps(root,id);
+    const rubber = fit.group.getObjectByName("Rally rubber");
+    rubber.geometry.computeBoundingBox();
+    const {min,max} = rubber.geometry.boundingBox;
+    assert.ok(min.x < -.65 && max.x > .65 && min.z < -1.4 && max.z > .7,id);
+    if (id==="sierra") {
+      assert.ok(max.z < 1.54 && max.z > 1.48);
+      assert.ok(min.z < -2.17 && min.z > -2.28);
+      assert.ok(min.y > -1.04 && min.y < -.97);
+    }
+    fit.dispose();
+    assert.equal(root.children.length,0);
+  }
+  assert.equal(mountRoadFlaps(root,"tank"),undefined);
 });
 
 test("Rally and Baja use the ordinary ride protocol and revert without active suspension flags",()=>{
