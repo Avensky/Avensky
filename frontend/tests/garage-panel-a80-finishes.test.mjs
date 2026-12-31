@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial,
-  NoColorSpace, ShaderLib, SRGBColorSpace, Texture } from "three";
+  NoColorSpace, Raycaster, ShaderLib, SRGBColorSpace, Texture, Triangle } from "three";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { fitSupra98Surfaces } from "../src/vehicles/tools/supra98Surfaces.ts";
 import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
@@ -80,4 +80,39 @@ test("all four installed wheels and all interior surfaces use the matching maps"
   }
   assert.equal(scene.getObjectByName("int_2").material.map,null);
   release();
+});
+
+test("installed A80 hides both badges and script over intact paint and separates the exhaust from the glass", async t => {
+  const bytes = await readFile(new URL("../public/models/vehicles/land/sports-cars/supra-1998/model.glb", import.meta.url));
+  if (bytes.toString("ascii", 0, 4) !== "glTF" && process.env.REQUIRE_GARAGE_GLB !== "1") return t.skip("Install A80");
+  const {scene} = await loadVehicleGeometry(bytes);
+  t.after(prepareTrialSurfaces("stage-supra-1998", scene));
+  scene.updateMatrixWorld(true);
+
+  const ray = new Raycaster(), tri = new Triangle();
+  for (const [mark, panel] of [["bumper_f0001_5", "bumper_f0001_3"], ["bonnet_ok001_2", "boot_ok001_2"]]) {
+    const overlay = scene.getObjectByName(mark), paint = scene.getObjectByName(panel);
+    assert.ok(!overlay.visible || !overlay.material.visible);
+    assert.ok(paint.visible && paint.material.visible && !paint.material.transparent);
+    const {attributes, index} = overlay.geometry;
+    for (let i = 0; i < index.count; i += 3) {
+      tri.setFromAttributeAndIndices(attributes.position, index.getX(i), index.getX(i+1), index.getX(i+2));
+      tri.getMidpoint(ray.ray.origin).applyMatrix4(overlay.matrixWorld);
+      tri.getNormal(ray.ray.direction).transformDirection(overlay.matrixWorld).negate();
+      const hit = ray.intersectObject(paint, false)[0];
+      assert.ok(hit && hit.distance < .003, mark + " missing backing at triangle " + i / 3);
+    }
+  }
+
+  const tip = scene.getObjectByName("bumper_r0001_1");
+  assert.match(tip.material.roughnessMap.name, /brushed-alloy/);
+  assert.equal(tip.geometry.attributes.mirrorPane, undefined);
+  assert.ok(scene.getObjectByName("int_2").material.userData.mirrorFace);
+  for (const name of ["door_lf_ok001_2", "door_rf_ok001_2"]) {
+    const pane = scene.getObjectByName(name);
+    assert.notEqual(pane.material, tip.material);
+    assert.equal(pane.material.userData.mirrorMask, "vMirrorPane");
+    const mask = pane.geometry.attributes.mirrorPane.array;
+    assert.ok(mask.includes(0) && mask.includes(1));
+  }
 });

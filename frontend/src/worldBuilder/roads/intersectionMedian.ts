@@ -2,17 +2,27 @@ import { curbReturn } from "./curbReturn.ts";
 
 // Local station and transverse metres. The adapter supplies both edges
 // and pavement heights so a crowned street needs no flat datum.
-export type MedianOpening = { x:number; half:number; pocket?:number; forward?:number; backward?:number; taper?:number };
-type Crossing = { x:number; half:number; north:number; south:number; turnBay:boolean; forwardReach?:number; backwardReach?:number; taper?:number };
+export type EarlyLeft = Readonly<{dir:1|-1; reach:number; taper:number}>;
+export type MedianOpening = { x:number; half:number; pocket?:number; forward?:number; backward?:number; taper?:number; earlyLeft?:EarlyLeft };
+type Crossing = { x:number; half:number; north:number; south:number; turnBay:boolean; forwardReach?:number; backwardReach?:number; taper?:number; earlyLeft?:EarlyLeft };
 type Flow = { forward:number; backward:number };
 export const turnTaper=13;
 // X increases eastward in a corridor's local coordinates. A left turn from
 // +X needs the north branch (-Z). Never infer a U-turn from a missing arm.
 export function fitTurnPockets(crossings:Crossing[],flow:Flow,reach:number,clearance:number) {
   const sorted=[...crossings].sort((a,b)=>a.x-b.x);
-  return sorted.map(({x,half,north,south,turnBay,taper},i)=>{
-    function fit(next:Crossing|undefined,exists:boolean,requested:number|undefined,opposes:boolean) {
-      if(!exists)return 0;
+  // An early left can be added to a minor street independently of the
+  // ordinary signal pockets. Never mirror it to the opposite approach.
+  function enabled(j:Crossing|undefined,dir:number) {
+    return !!(j && (j.turnBay || j.earlyLeft?.dir===dir) &&
+      (dir>0 ? flow.forward && j.north : flow.backward && j.south));
+  }
+  return sorted.map((crossing,i)=>{
+    const {x,half,taper,earlyLeft}=crossing;
+    function fit(dir:1|-1) {
+      if(!enabled(crossing,dir))return 0;
+      const next=sorted[i-dir],opposes=enabled(next,-dir);
+      const requested=earlyLeft?.dir===dir?earlyLeft.reach:dir>0?crossing.forwardReach:crossing.backwardReach;
       // Split a short block between its two approaches. Keep room for the
       // full taper and at least one vehicle outside the pedestrian opening.
       // A surveyed or estimated longer bay may use the rest of the block
@@ -23,12 +33,8 @@ export function fitTurnPockets(crossings:Crossing[],flow:Flow,reach:number,clear
       const room=Math.min(target,limit);
       return room>=half+clearance+turnTaper+6 ? room : 0;
     }
-    const prev=sorted[i-1],next=sorted[i+1];
-    const forward=fit(prev,!!(flow.forward && north && turnBay),sorted[i].forwardReach,
-      !!(flow.backward && prev?.turnBay && prev.south));
-    const backward=fit(next,!!(flow.backward && south && turnBay),sorted[i].backwardReach,
-      !!(flow.forward && next?.turnBay && next.north));
-    return {x,half:half+clearance,forward,backward,pocket:Math.max(forward,backward),taper};
+    const forward=fit(1),backward=fit(-1);
+    return {x,half:half+clearance,forward,backward,pocket:Math.max(forward,backward),taper,earlyLeft};
   });
 }
 export type MedianBlock = {
@@ -43,8 +49,8 @@ export type MedianBlock = {
 const smooth=(s:number)=>s<=0?0:s>=1?1:s*s*(3-2*s);
 
 // Reserve at least one car length beyond a longer, photo-fitted taper.
-export function pocketTaper(j:MedianOpening,reach:number) {
-  const taper=j.taper??turnTaper;
+export function pocketTaper(j:MedianOpening,reach:number,dir:number) {
+  const taper=j.earlyLeft?.dir===dir?j.earlyLeft.taper:j.taper??turnTaper;
   return taper>turnTaper && reach>=j.half+taper+6 ? taper : turnTaper;
 }
 
@@ -55,7 +61,7 @@ export function pocketFactor(openings:MedianOpening[],x:number,dir:number) {
   for(const j of openings) {
     const ahead=(j.x-x)*dir;
     const reach=(dir>0?j.forward:j.backward)??j.pocket;
-    if(reach && ahead>=0) factor=Math.max(factor,smooth((reach-ahead)/pocketTaper(j,reach)));
+    if(reach && ahead>=0) factor=Math.max(factor,smooth((reach-ahead)/pocketTaper(j,reach,dir)));
   }
   return factor;
 }
