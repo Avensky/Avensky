@@ -5,6 +5,7 @@ import { act, createElement as h } from "react";
 import { createServer } from "vite";
 import catalog from "../scripts/pending-fleet.json" with { type: "json" };
 import trucks from "../scripts/staging-truck-previews.json" with { type: "json" };
+import baja from "../scripts/staging-baja-detail.json" with { type: "json" };
 
 const pandem = "review-trueno-ae86-pandem-v1", stock = "review-trueno-ae86-1985";
 const project = "review-trueno-ae86-project-d";
@@ -27,7 +28,7 @@ test("the workshop keeps one card per family and selects the exact build", async
     }
     window.HTMLElement.prototype.scrollIntoView = () => {};
     const { createRoot } = await import("react-dom/client");
-    const paths = Object.fromEntries([...catalog,...trucks].map(row => [row.url, true]));
+    const paths = Object.fromEntries([...catalog,...trucks,...baja].map(row => [row.url, true]));
     server = await createServer({
       appType: "custom", logLevel: "error", cacheDir: "node_modules/.vite-workshop-families",
       define: { __STAGING_ASSET_RELEASE__: JSON.stringify({ id: "workshop", paths }) },
@@ -227,6 +228,61 @@ test("the workshop keeps one card per family and selects the exact build", async
       assert.ok(get('[data-hero=sierra][aria-pressed=true]'));
       assert.equal(preview.getState().fleetVehicle, null);
       await act(async () => root.render(null));
+    });
+
+    await t.test("Tacoma fits both Baja rigs without leaving the single cab or resetting the camera", async () => {
+      const single = "review-tacoma-single-cab", sprint = "review-tacoma-baja-sprint", trophy = "review-tacoma-baja";
+      const fit = id => '[data-tacoma-fit="'+id+'"]';
+      window.history.replaceState({}, "", "/?vehicle-review="+single);
+      await act(async () => root.render(h(HeroWorkshop, { key:"pickup", reviewHero:HEROES[0].id, reviewTrial:single })));
+      await click("[data-vehicle-inspect][aria-pressed=false]");
+      const section = get(fit(single)).closest("details");
+      assert.equal(section.querySelector("summary").textContent,"Body kits");
+      if (!section.open) await act(async () => section.querySelector("summary").click());
+      assert.deepEqual(new Set(options()), new Set(["review-tacoma-trd-pro-2024","review-strand-rescue-08"]));
+      const reset = preview.getState().resetView;
+      for (const id of [sprint,trophy,single]) {
+        assert.equal(build(id),null);
+        await click(fit(id));
+        assert.equal(get(fit(id)).getAttribute("aria-pressed"),"true");
+        assert.ok(section.isConnected && section.open);
+        assert.equal(preview.getState().fleetVehicle.id,id);
+        assert.equal(preview.getState().resetView,reset);
+        assert.equal(preview.getState().inspecting,true);
+        assert.equal(get("[data-vehicle-favorite]").dataset.vehicleFavorite,single);
+        assert.equal(get("[data-open-garage]").dataset.openGarage,id);
+        assert.equal(get("[data-fleet-launch]"),null);
+      }
+      await act(async () => root.render(null));
+    });
+
+    await t.test("Tacoma targets the fitted chassis for Drive Out and Place in bay but keeps the same favorite", async () => {
+      const single = "review-tacoma-single-cab", sprint = "review-tacoma-baja-sprint", trophy = "review-tacoma-baja";
+      window.history.replaceState({}, "", "/?garage-vehicle="+single);
+      const { useSocialStore } = await load("store/social/socialStore.ts");
+      const { useHeroLoadouts } = await load("vehicles/cosmetics/heroLoadouts.ts");
+      const world = {id:21,map:"binational_practice",listed:true,regional_garage_fleet:true};
+      await act(async () => {
+        useSocialStore.setState({registeredProfile:true,view:{full_garage:true,
+          profile:{id:"pickup",active_character_id:"one",progression:{owned:[]}},
+          worlds:[world], main_world_id:world.id, regional_world_id:world.id, alpha:{skins:[]},
+        }});
+        useHeroLoadouts.getState().adopt("pickup","brz",{});
+        root.render(h(HeroWorkshop,{key:"pickup-drive"}));
+      });
+      await click("[data-vehicle-inspect][aria-pressed=false]");
+      const section = get("[data-tacoma-fit]").closest("details");
+      if (!section.open) await act(async () => section.querySelector("summary").click());
+      for (const id of [trophy,sprint,single]) {
+        await click('[data-tacoma-fit="'+id+'"]');
+        const drive = get("[data-fleet-launch]");
+        assert.ok(!drive.disabled);
+        assert.equal(drive.dataset.fleetLaunch,id);
+        assert.equal(get("[data-project-vehicle]").dataset.projectVehicle,id);
+        assert.equal(get("[data-vehicle-favorite]").dataset.vehicleFavorite,single);
+      }
+      await act(async () => root.render(null));
+      useSocialStore.setState({registeredProfile:false,view:null});
     });
 
     await t.test("Fortuner builds and patrol equipment share one Body kits section", async () => {

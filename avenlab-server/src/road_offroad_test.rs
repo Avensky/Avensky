@@ -62,11 +62,35 @@ fn trail_fitment_is_independent_of_donor_mass() {
     }
 }
 
+// Garage upgrades retain a single family identity but launch different rigs.
+// Pin the hub locations in each model's frame, including the Sprint's longer
+// overhang. Only the No. 27 has the wide, independently sprung rear end.
+#[test]
+fn regional_work_fleet_tacoma_builds_keep_their_installed_running_gear() {
+    for (id, front, radius, track, trophy) in [
+        ("review-tacoma-single-cab", 1.777136, 0.3954, 1.568085, false),
+        ("review-tacoma-baja-sprint", 1.711148, 0.3954, 1.568085, false),
+        ("review-tacoma-baja", 1.63444, 0.470, 1.980, true),
+    ] {
+        let c = crate::world::regional_mixed_room::palm_vehicle_config(id)
+            .unwrap_or_else(|| panic!("{id} missing from regional garage"));
+        assert!((c.wheelbase() - 3.26888).abs() < 1e-5, "{id}");
+        assert_eq!((c.front_axle_z, c.wheel_radius), (front, radius), "{id}");
+        assert_eq!((c.front_track_width, c.rear_track_width), (track, track), "{id}");
+        let suspension = c.pickup.unwrap();
+        assert_eq!(suspension.independent_rear, trophy, "{id}");
+        assert_eq!(suspension.landing_damper, trophy, "{id}");
+    }
+}
+
 #[test]
 fn trucks_stay_upright_over_one_sided_bumps() {
     fn run(id: &str, tag: u128, side: f32, speed: f32, rise: f32, legacy: bool) -> (f32, f32, usize) {
         let mut w: PhysicsWorld = crate::support::tests::blank_world();
-        let mut c = staging_fleet_config(id).or_else(|| workshop_truck_config(id)).unwrap();
+        let mut c = staging_fleet_config(id)
+            .or_else(|| workshop_truck_config(id))
+            .or_else(|| config_for_vehicle(id))
+            .unwrap();
         if legacy {
             // Recreate the heavy fleet default before building the rigid body.
             c.center_of_mass_height = c.nominal_chassis_y(0.) * 0.85;
@@ -125,25 +149,25 @@ fn trucks_stay_upright_over_one_sided_bumps() {
         (peak, min_up, lift_ticks)
     }
 
-    let sierra = "review-sierra-2500-hd-double-cab";
+    let sierra_hd = "review-sierra-2500-hd-double-cab";
     let paved = crate::weather::pavement::PAVEMENT_TAG;
     let mut old_roll = 0.;
     let mut new_roll = 0.;
     for (speed, rise) in [(16., 0.06), (22., 0.10)] {
         for side in [-1., 1.] {
-            let old = run(sierra, paved, side, speed, rise, true);
-            let new = run(sierra, paved, side, speed, rise, false);
+            let old = run(sierra_hd, paved, side, speed, rise, true);
+            let new = run(sierra_hd, paved, side, speed, rise, false);
             eprintln!(
                 "Sierra 2500 side={side:+} v={speed}m/s bump={rise}m roll={:.2}->{:.2}deg up={:.3}->{:.3} lift_ticks={}->{}",
                 old.0, new.0, old.1, new.1, old.2, new.2
             );
             old_roll += old.0;
             new_roll += new.0;
-            for id in workshop_truck_ids() {
+            for id in ["sierra", "review-tacoma-baja"].into_iter().chain(workshop_truck_ids()) {
                 let (roll, _, lift) = run(id, paved, side, speed, rise, false);
                 eprintln!("{id} paved side={side:+} v={speed}m/s bump={rise}m roll={roll:.2}deg lift_ticks={lift}");
             }
-            for id in [sierra, "review-tacoma-baja"].into_iter().chain(workshop_truck_ids()) {
+            for id in [sierra_hd, "sierra", "review-tacoma-baja"].into_iter().chain(workshop_truck_ids()) {
                 let dirt = run(id, Surface::Dirt as u128, side, speed, rise, false);
                 eprintln!("{id} dirt side={side:+} v={speed}m/s bump={rise}m roll={:.2}deg up={:.3} lift_ticks={}",
                     dirt.0, dirt.1, dirt.2);
