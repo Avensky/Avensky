@@ -47,6 +47,7 @@ const fits: Record<string, ReturnType<typeof holder>[]> = {
 
 // Device-local kits use measured mounts without expanding server save support.
 const kitFits: typeof fits = {
+  "review-wrx-sti-sti": [holder("Trunk", 2039, 11184, face(3.465, 940, -2245, 300, 148, .23))],
   "stage-nissan-gt-r-black-edition": [holder("Ultimatelod5", 308, 864,
     face(0, 638, -2295.5, 302, 150, .232), face(0, 444, 2317, 302, 151, -.022))],
   "review-camry-xv70-hybrid": [

@@ -1,3 +1,4 @@
+import { wrxRearLamps } from "./wrxRearLamps.ts";
 import { measureSolanaLamps } from "./solanaLamps.ts";
 import { measurePalomarLamps } from "./palomarLamps.ts";
 import { hasPickupOptics, measurePickupOptics } from "./pickupRoadOptics.ts";
@@ -454,6 +455,14 @@ export function measureReviewLamps(id: string, root: Object3D) {
     else brakes += used;
   }
   const geometry = new BufferGeometry();
+  const rear = wrxRearLamps(id, root, local);
+  if (rear) {
+    const start = roles.length;
+    for (const face of rear.faces) indices.push(start + face);
+    xyz.push(...rear.xyz);
+    roles.push(...rear.roles);
+    geometry.userData.reverseLamps = true;
+  }
   geometry.setAttribute("position", new BufferAttribute(new Float32Array(xyz), 3));
   geometry.setAttribute("lensRole", new BufferAttribute(new Uint8Array(roles), 1));
   geometry.setIndex(indices);
