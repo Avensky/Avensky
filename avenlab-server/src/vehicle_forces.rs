@@ -315,6 +315,7 @@ impl PhysicsWorld {
             contacts.clear();
             suspension_contacts.clear();
             let body_mass = body_ro.mass() as f32;
+            let (load_damping, brake_bias) = vehicle.config.work_response(body_mass);
             // N per wheel at the nominal equal-load state. Actual spring/ARB
             // loads below control grip; this reference is only a scaling basis.
             let wheel_mass = body_mass / wheels.len() as f32;
@@ -428,7 +429,8 @@ impl PhysicsWorld {
                 } else {
                     1.0
                 };
-                let scale = vehicle.config.damper_scale[usize::from(rebound)] * factory_rebound;
+                let scale = vehicle.config.damper_scale[usize::from(rebound)] * factory_rebound
+                    * load_damping[usize::from(!id.is_front())];
                 let spring = vehicle.config.spring_compression(contact.compression);
                 if scale != 1. || spring != contact.compression {
                     // Preserve the physical wheel position, road-normal velocity,
@@ -715,7 +717,7 @@ impl PhysicsWorld {
                 abs_limit: vehicle.config.abs_nx_limit,
                 tcs_limit: vehicle.config.tcs_nx_limit * if vehicle.cockpit.enabled && vehicle.cockpit.assist == 1 { 1.15 } else { 1.0 },
                 driven_wheels: wheels.iter().filter(|wheel| wheel.drive).count().max(1) as f32,
-                base_front_bias: 0.66, bias_gain: 0.25,
+                base_front_bias: brake_bias, bias_gain: 0.25,
                 wheelbase: vehicle.config.wheelbase(), mu_base: vehicle.config.mu_base,
             };
             let power = &mut vehicle.powertrain;

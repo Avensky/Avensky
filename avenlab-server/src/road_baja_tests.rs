@@ -21,11 +21,31 @@ fn bottomed_road_fleet_tacoma_baja_lands_with_stroke_in_reserve() {
     ] {
         assert!(!other.pickup.unwrap().landing_damper);
     }
+    drop_sweep(id, registered, false);
+}
+
+#[test]
+fn bottomed_road_fleet_baja_lifted_lands_on_level_and_angled_approaches() {
+    let id = "review-tacoma-baja";
+    let base = crate::world::regional_mixed_room::palm_vehicle_config(id).unwrap();
+    let ride = serde_json::json!({
+        "height":2, "spring":0, "compression":1, "rebound":1, "front":-1, "rear":-1,
+        "tire_setup":{"compound":"all-terrain"}
+    });
+    let fitted = crate::vehicle_tuning::regional_ride(base, Some(&ride)).unwrap();
+    assert!((fitted.suspension_sag - 0.135).abs() < 1e-6);
+    assert!((fitted.suspension_max_length - 0.310).abs() < 1e-6);
+    assert_eq!(fitted.tire_setup, crate::vehicle_tuning::TireSetup::ALL_TERRAIN);
+    drop_sweep(id, fitted, true);
+}
+
+fn drop_sweep(id: &str, registered: crate::vehicle_state::VehicleConfig, fitted: bool) {
     let shape = crate::road_hulls::shape(&registered);
     let ground = 30.;
     let rest = registered.nominal_chassis_y(ground);
     let mut failed = Vec::new();
-    let record = std::env::var_os("AVENSKY_BAJA_TRACE").is_some();
+    // Existing trace consumers expect only the stock truck.
+    let record = !fitted && std::env::var_os("AVENSKY_BAJA_TRACE").is_some();
     for (label, mph, height, pitch, roll, steer) in [
         ("level", 0., 0.45, 0., 0., 0.),
         ("running", 45., 0.75, 0., 0., 0.),
@@ -41,7 +61,17 @@ fn bottomed_road_fleet_tacoma_baja_lands_with_stroke_in_reserve() {
         ("back-r", 0., 0.75, -8., -8., 0.),
         ("turn-l", 30., 0.50, 3., 4., 0.25),
         ("turn-r", 30., 0.50, 3., -4., -0.25),
-    ] {
+        ("fast-l", 45., 0.50, 3., 4., 0.15),
+        ("fast-r", 45., 0.50, 3., -4., -0.15),
+    ].into_iter().chain([
+        ("launch", registered.max_speed * MPH, 0.20, 0., 0., 0.),
+        ("launch-l", registered.max_speed * MPH, 0.33, 3., 4., 0.),
+        ("launch-r", registered.max_speed * MPH, 0.33, 3., -4., 0.),
+    ].into_iter().filter(|_| fitted)) {
+        let launch = label.starts_with("launch");
+        if !fitted && matches!(label, "fast-l" | "fast-r") {
+            continue;
+        }
         // Compare at the usual 60 Hz, then sample every 120 Hz
         // step as well so an intervening hard stop cannot disappear.
         // The 480 Hz bank sweep catches a brief gap at full droop
@@ -50,14 +80,15 @@ fn bottomed_road_fleet_tacoma_baja_lands_with_stroke_in_reserve() {
             if rate == 8 && !matches!(label, "bank-l" | "bank-r") {
                 continue;
             }
-            if !valve && !matches!(label, "running" | "diag-l" | "diag-r") {
+            // Reproduce the original hard-stop control on the unmodified truck.
+            if !valve && (fitted || !matches!(label, "running" | "diag-l" | "diag-r")) {
                 continue;
             }
             let mut c = registered;
             c.pickup.as_mut().unwrap().landing_damper = valve;
             let mut w = PhysicsWorld::new();
             w.colliders.insert(
-                ColliderBuilder::cuboid(60., 0.25, 180.)
+                ColliderBuilder::cuboid(60., 0.25, if launch { 300. } else { 180. })
                     .translation(vector![0., ground - 0.25, 0.])
                     .user_data(crate::weather::pavement::PAVEMENT_TAG)
                     .collision_groups(InteractionGroups::new(Group::GROUP_1, Group::GROUP_2))
@@ -68,7 +99,10 @@ fn bottomed_road_fleet_tacoma_baja_lands_with_stroke_in_reserve() {
             let pose = Isometry::translation(0., rest + height, 0.)
                 * Rotation::from_euler_angles(f32::to_radians(pitch), 0., f32::to_radians(roll));
             w.bodies[h].set_position(pose, true);
-            w.bodies[h].set_linvel(Vector::z() * (mph / MPH), true);
+            // At the speed limiter launch clear of the tire rays with the
+            // takeoff impulse already applied. No correction after launch.
+            let takeoff = if launch { 2.3 } else { 0. };
+            w.bodies[h].set_linvel(vector![0., takeoff, mph / MPH], true);
             w.bodies[h].set_angvel(Vector::zeros(), true);
             let mut gap = f32::INFINITY;
             let mut first = None;
@@ -129,7 +163,7 @@ fn bottomed_road_fleet_tacoma_baja_lands_with_stroke_in_reserve() {
             let body = &w.bodies[h];
             let reserve = c.suspension_max_length - peak;
             println!(
-                "BAJA {label} {mph} MPH valve={valve} hz={} first={first:?} last_loss={last_loss} gap_mm={:.2} reserve_mm={:.2} wheel_lb={:.0} up_g={accel:.2} upright={up:.4}",
+                "BAJA {label} {mph} MPH valve={valve} hz={} first={first:?} last_loss={last_loss} gap_mm={:.2} reserve_mm={:.2} wheel_lb={:.0} up_g={accel:.2} upright={up:.4} fitted={fitted}",
                 rate * 60,
                 gap * 1000.,
                 reserve * 1000.,

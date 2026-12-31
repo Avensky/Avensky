@@ -20,6 +20,7 @@ pub struct Pickup {
     pub(crate) droop_limit: Option<f32>,
     /// Extra reach from the tender spring (+) or a limiting strap (-).
     pub(crate) droop_offset: f32,
+    pub(crate) work: Option<&'static crate::vehicle_setup::work_suspension::Profile>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
@@ -274,6 +275,9 @@ impl VehicleConfig {
     pub fn delivery_mass(self, loaded: bool) -> MassProperties {
         let empty = self.mass_properties();
         if !loaded || self.pickup.is_none() { return empty; }
+        if self.pickup.is_some_and(|axle| axle.work.is_some()) {
+            return self.work_load_mass(crate::harbor_delivery::PALLET_KG);
+        }
         // A fixed, centered load near the rear axle. Adding mass properties
         // combines inertia about the new COM without changing the spring tune.
         let kg = crate::harbor_delivery::PALLET_KG;

@@ -6,6 +6,7 @@ use rapier3d::prelude::{Collider, ColliderHandle, Point, QueryFilter, Ray, Rigid
 
 const BUS: &str = "stage-city-bus";
 const SLOTS: u8 = 6;
+const PASSENGER_KG: f32 = 75.0;
 const REACH: f32 = 7.5;
 
 fn stopped(body: &RigidBody) -> bool {
@@ -187,7 +188,36 @@ impl WorldRuntime {
                 standing,
             },
         );
+        self.sync_bus_load(driver);
         Ok(Some(slot))
+    }
+
+    // Rebuild from curb mass on membership changes only. A pose change keeps
+    // the same slot, and local practice passengers never enter this manifest.
+    fn sync_bus_load(&mut self, driver: &str) {
+        let Some(car) = self.physics.vehicles.get(driver) else {
+            return;
+        };
+        // Cleanup can follow a chassis swap that reused the same body handle.
+        if car.delivery_pallet
+            || car.freight.is_some()
+            || !self.game.entities.get(driver).is_some_and(|entity| {
+                entity.vehicle_id.as_deref() == Some(BUS) && entity.body_handle == car.body
+            })
+        {
+            return;
+        }
+        let passengers = self
+            .game
+            .bus_rides
+            .values()
+            .filter(|ride| ride.driver == driver)
+            .count();
+        if let Some(body) = self.physics.bodies.get_mut(car.body) {
+            let mass = car.config.work_load_mass(passengers as f32 * PASSENGER_KG);
+            body.set_additional_mass_properties(mass, true);
+            body.recompute_mass_properties_from_colliders(&self.physics.colliders);
+        }
     }
 
     pub(crate) fn release_bus_rides(&mut self, player: &str) {
@@ -195,16 +225,22 @@ impl WorldRuntime {
             return;
         }
         self.game.collect_input_packets();
+        // Drivers cannot ride another bus, so one release touches at most one bus.
+        let mut driver = None;
         self.game.bus_rides.retain(|guest, ride| {
             if guest != player && ride.driver != player {
                 return true;
             }
+            driver.get_or_insert_with(|| ride.driver.clone());
             if let Some(entity) = self.game.entities.get_mut(guest) {
                 entity.last_packet = None;
                 entity.awaiting_control_release = true;
             }
             false
         });
+        if let Some(driver) = driver {
+            self.sync_bus_load(&driver);
+        }
     }
 
     pub(crate) fn service_bus_rides(&mut self) {

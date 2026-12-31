@@ -21,6 +21,8 @@ on:
       - 'frontend/src/vehicles/tacomaBaja.ts'
       - 'frontend/src/vehicles/fleetFamilies.ts'
       - 'frontend/src/vehicles/tools/bajaWheels.ts'
+      - 'frontend/scripts/audit-baja-travel.mjs'
+      - 'frontend/tests/baja-wheels.test.mjs'
       - 'frontend/src/game/preview/GarageFleetPreview.tsx'
       - 'frontend/src/vehicles/engine/fleetBays.json'
       - 'frontend/src/vehicles/engine/engineHardware.ts'
@@ -126,11 +128,11 @@ jobs:
         run: |
           run="$PUBLISHED_RUN"
           # The successful deploy's immutable frontend artifact is the exact archive sent to staging.
-          gh run download "$run" -n staging-frontend
           node --input-type=module -e '
             import { writeFileSync } from "node:fs";
             writeFileSync("published.json", JSON.stringify({environment: "staging", commit: process.env.GITHUB_SHA}));
           '
+          gh run download "$run" -n staging-frontend
           node -e "if(require('./published.json').commit!==process.env.GITHUB_SHA)process.exit(1)"
           tar -xzf staging.tar.gz
       - name: Load only garage fixtures and browser tooling
@@ -166,10 +168,11 @@ jobs:
           batch=rows[int(os.environ['BATCH'])::8]
           [trophy]=json.load(open('frontend/scripts/staging-baja-detail.json'))
           for row in batch:
-              if row['id']=='review-tacoma-baja' and trophy['url'] in assets:
+              if row['id']=='review-tacoma-baja':
                   entry=assets[trophy['url']]
                   assert all(entry[k]==trophy[k] for k in ('size','sha256'))
                   row.update({k:trophy[k] for k in ('url','size','sha256')})
+                  print('baja='+trophy['sha256'],file=open(os.environ['GITHUB_OUTPUT'],'a'))
           assert len(batch) in (4,5)
           assert all(re.fullmatch('review-[a-z0-9-]+',r['id']) for r in batch)
           json.dump(batch,open('batch.json','w'))
@@ -189,6 +192,15 @@ jobs:
           print('policy='+json.dumps(policy,separators=(',',':')),file=open(os.environ['GITHUB_OUTPUT'],'a'))
           print(*ids,sep='\n',file=open(os.environ['RUNNER_TEMP']+'/survey-ids','w'))
           PY
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.scope.outputs.baja != ''
+        env: *isolated
+        with:
+          node-version: '24'
+      - name: Install the registered wheel rig test dependencies
+        if: steps.scope.outputs.baja != ''
+        env: *isolated
+        run: npm --prefix frontend ci --ignore-scripts --include=dev
       - id: reader
         uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
         with:
@@ -213,6 +225,11 @@ jobs:
           while read -r digest; do
             aws s3api get-object --region us-west-2 --bucket caring-vegan --key "staging/objects/$digest" "$RUNNER_TEMP/fleet/$digest" >/dev/null
           done < "$RUNNER_TEMP/survey-ids"
+      - name: Verify installed Baja tire clearance and shock motion
+        if: steps.scope.outputs.baja != ''
+        env: *isolated
+        run: |
+          AVENSKY_BAJA_DETAIL_GLB="$RUNNER_TEMP/fleet/${{ steps.scope.outputs.baja }}" node --test frontend/tests/baja-wheels.test.mjs
       - name: Render published garage and verify release digests
         env: *isolated
         run: |
