@@ -1,4 +1,4 @@
-import { signalLayers } from "./bayColors.ts";
+import { palmSignalSites } from "./palmSignalCycle.ts";
 import { palmDivider } from "../worldBuilder/roads/flyover.ts";
 import layout from "../../../avenlab-server/src/world/palmNorth.json" with { type:"json" };
 import { avenueBrush, avenueGrade, samplePalm, glyphs } from "./palmAvenue.ts";
@@ -193,7 +193,9 @@ function junction(g:Brush) {
       const cy=h-1.42+i*.45;
       g.visor(x,cy,z+.29,0,1);
       const ring=(t:number)=>[x+.147*Math.cos(t*Math.PI/6),cy+.147*Math.sin(t*Math.PI/6),z+.29];
-      for(let j=0;j<12;j++) g.tri(i===0?signalLayers.green:20,[x,cy,z+.29],ring(j),ring(j+1));
+      g.lens(palmSignalSites.north,false,i,layer=>{
+        for(let j=0;j<12;j++) g.tri(layer,[x,cy,z+.29],ring(j),ring(j+1));
+      });
     }
   }
   g.box(green,7151.25,h-1.08,z,5.22,1.06,.18);

@@ -1,3 +1,4 @@
+import { prepareBrzFactoryRims } from "./tools/brzRimFinish";
 import { cargoView } from "../world/longbedCargo";
 import { cleanRoadMarks } from "./tools/roadIdentity";
 import { DrivingCoast } from "./CoastExterior";
@@ -84,6 +85,10 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
     };
   }, [scene, isVehiclePreview]);
 
+  useLayoutEffect(() => {
+    const finish = prepareBrzFactoryRims([vehicleVisualRoot, ...wheels.filter(wheel => wheel !== null)]);
+    return () => finish.dispose();
+  }, [vehicleVisualRoot, wheels]);
   useLayoutEffect(() => cleanRoadMarks(vehicleVisualRoot, "brz", wheels), [vehicleVisualRoot, wheels]);
   useVehicleVisualAlignment(
     "brz",

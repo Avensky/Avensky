@@ -10,7 +10,7 @@ type Review = {build:Builder; grid:Grid; edits:Edits};
 const storage = "avensky.street-settings.palm-grid.v1";
 const saturn = "saturn-palm-donax";
 const confidence = {
-  mapped:"Mapped count", estimate:"Estimate", inherited:"Suggested from a nearby segment",
+  photo:"Photo reference", mapped:"Mapped count", estimate:"Estimate", inherited:"Suggested from a nearby segment",
   selected:"Your estimate", verified:"Verified in person",
 };
 
@@ -53,7 +53,26 @@ function Counts({road,save,reset}:{road:Segment; save:(v:Edits[string])=>void; r
   const options=[0,1,2,3,4].map(n=><option key={n} value={n}>{n}</option>);
   return <div className="ww-palm-counts">
     <p role="status">{road.installed?"Fitted street":"Planned street"} · {road.lanes?confidence[road.source]:"Needs a lane count"}</p>
-    <label>Through to {road.to}
+    {road.palmAccess==="right-in-out" && <p>Right turns only to and from {road.from==="Palm"?"eastbound":"westbound"} Palm Avenue.</p>}
+    {road.raisedMedian && <p>The raised median runs continuously between 16th Street and Saturn Boulevard.</p>}
+    {road.id==="south-outer-rd" && <p>Two through lanes each way. Approaching Hollister westbound or Outer Road eastbound,
+      a left pocket opens and a right lane crosses the bike markings to I-5. Three lanes reach the light.</p>}
+    {road.bikes && <p>Bike lanes run along both curbs. {center && shared && "The shared center lane becomes a left-turn pocket at each approach."}</p>}
+    {road.queue && <p>At Palm, Saturn has {road.queue.forward} southbound and {road.queue.backward} northbound lanes.
+      The four approaching lanes are modeled as two left turns, one through and one right turn.
+      The counts below apply beyond the turn pockets.</p>}
+    {road.stopLines && <p>At the fitted stop lines, Coronado has {road.stopLines.westbound} westbound
+      and {road.stopLines.eastbound} eastbound lanes, each including a left turn.
+      Hollister has {road.stopLines.northbound} northbound lanes and the I-5 exit has {road.stopLines.southbound} southbound lanes.
+      The counts below cover through lanes across the junction.</p>}
+    {road.splitRamp && <p>Coronado signal · {road.splitRamp.approaching.length} lanes approaching,
+      {" "}{road.splitRamp.receiving.length} returning. Across the avenue, {road.splitRamp.entrance.lanes.length} lanes
+      enter I-5 North beside {road.splitRamp.exit.lanes.length} exit lanes. The island and offset are estimated.</p>}
+    {road.id==="exitCoronadoNB" && <p>Exit 4 opens into a left onto westbound Coronado and a right onto eastbound Coronado. The upstream lane count and taper are estimates.</p>}
+    {road.id==="exitCoronadoSB" && <p>Exit 4 widens from one lane to two, then three. At the stop line, from the driver's left,
+      turn left across I-5, continue straight to Hollister St or turn right toward Imperial Beach.
+      The westbound route continues to Saturn. The eastbound route crosses the bridge to Outer Road. Taper lengths and grade are estimated.</p>}
+    <label>{road.approach?"Entry lanes from "+road.from:"Through to "+road.to}
       <select value={forward} disabled={locked} onChange={e=>setForward(e.target.value)}>
         <option disabled value="">Set</option>{options}
       </select>
@@ -64,9 +83,9 @@ function Counts({road,save,reset}:{road:Segment; save:(v:Edits[string])=>void; r
           <option disabled value="">Set</option>{options}
         </select>
       </label>
-      <label>Shared left-turn lane
+      {!road.raisedMedian && <label>Shared left-turn lane
         <input type="checkbox" disabled={locked || !shared} checked={center && shared} onChange={e=>setCenter(e.target.checked)}/>
-      </label>
+      </label>}
     </>}
     {valid && <p>{+forward + +backward} through {+forward + +backward===1?"lane":"lanes"}{center && shared?" + 1 shared turn lane":""}</p>}
     <label>Verified in person
@@ -146,7 +165,7 @@ export function PalmGridReview() {
       {nearby.length>1 && <div className="ww-palm-nearby">
         <strong>Along {road.street}</strong>
         {nearby.map(s=><WorldButton key={s.id} selected={s.id===road.id} onPress={()=>choose(s.id)}>
-          {s.from} → {s.to} · {s.lanes?s.lanes.forward+" + "+s.lanes.backward+(s.lanes.center?" + turn":""):"Uncounted"}
+          {s.from} → {s.to} · {s.approach && s.source==="photo"?"1 → 2 → 3 lanes":s.lanes?s.lanes.forward+" + "+s.lanes.backward+(s.lanes.center?" + turn":""):"Uncounted"}
           {s.source==="inherited"?" · Suggested":s.source==="verified"?" · Verified":""}
         </WorldButton>)}
       </div>}

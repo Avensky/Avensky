@@ -1,3 +1,4 @@
+import { cityElectra, sheriffElectra, touringElectra } from "../electraFleet.ts";
 import type { Mesh } from "three";
 
 // Only dedicated glass primitives. The Camaro interior shares int1.001, and
@@ -27,6 +28,11 @@ export const faces = new Map<string, Face[]>([
   ["review-wrx-sti-sti", [
     ["Plane065_2", "Mirror", 196, 864, "material_28"],
     ["Plane080_1", "Mirror", 246, 1248, "material_28"],
+  ]],
+  // The two original excavator faces have separate zero-specular slots.
+  ["stage-zbl-excavator", [
+    ["Rig0_M_Mirror_A_222073", "M_Mirror_A", 264, 264],
+    ["Rig0_M_Mirror_B_222188", "M_Mirror_B", 264, 264],
   ]],
   ["review-wrangler-adventure-rubicon", [["Object_429", "black.039", 28, 78]]],
   ["brz", [
@@ -71,7 +77,63 @@ const tacoma: readonly MirrorFit[] = [
     point: [3053,3612,6860], ranges: [[40,86],[94,99]] },
 ];
 
+// Both police liveries and the civilian touring fairing share the same
+// 32-vertex steering glass. Other trim changes the primitive ordinal.
+const electra: readonly MirrorFit[] = [
+  { material: "mirorglass__env_50_spec_", vertices: 32, count: 108, vertex: 0,
+    point: [-.51445293,.93501532,-.64434814], ranges: [[0,18],[18,36]] },
+];
+
 export const mirrorFits: Record<string, readonly MirrorFit[]> = {
+  [sheriffElectra]: electra,
+  [cityElectra]: electra,
+  [touringElectra]: electra,
+  // Measured rear-facing islands in the commercial body atlases. Preserve
+  // the separate angled spot mirrors on the split truck assemblies.
+  "stage-tatra-815": [
+    { material: "mirrors", mesh: "Object_12", vertices: 1254, count: 2736, vertex: 721,
+      point: [1.513583,2.360835,2.750104], ranges: [[429,437],[525,541],[637,645]] },
+  ],
+  // The cab panes tilt down toward the operator. Exclude the higher work lights.
+  "stage-forklift": [
+    { material: "Forklift1_01", mesh: "Mesh_1", vertices: 5020, count: 14016, vertex: 1119,
+      point: [-2585.920166,2743.675781,-438.331543],
+      ranges: [[1225,1227],[1234,1236],[1243,1247],[1255,1257],[1266,1268],[1275,1277],
+               [1310,1312],[1320,1323],[1329,1332],[1341,1344],[1353,1356]] },
+  ],
+  "stage-medium-truck": [
+    { material: "MediumTruck01", mesh: "MediumTruck01_MediumTruck01_0", vertices: 5190, count: 11469, vertex: 26,
+      point: [124.81339,-376.30542,203.40717], ranges: [[18,26],[68,76],[134,142],[184,192]] },
+  ],
+  "stage-van": [
+    { material: "Van01", mesh: "Van01_Van01_0", vertices: 3826, count: 9831, vertex: 179,
+      point: [-109.07971,-143.75241,145.7883], ranges: [[124,133],[169,178]] },
+  ],
+  "stage-city-bus": [
+    { material: "CityBus01", mesh: "CityBus01_CityBus01_0", vertices: 7403, count: 16344, vertex: 3603,
+      point: [-165.19029,-515.02802,178.87225], ranges: [[2967,2975],[3043,3051]] },
+  ],
+  "stage-garbage-truck": [
+    { material: "GarbageTruck01", mesh: "GarbageTruck01_GarbageTruck01_0", vertices: 6258, count: 13338, vertex: 465,
+      point: [142.26146,-284.88007,229.23213], ranges: [[338,350],[399,411],[2522,2524],[2958,2960]] },
+  ],
+  "stage-heavy-truck-01": [
+    { material: "BigTruck0101", mesh: "BigTruck0101Main_BigTruck0101_0", vertices: 4216, count: 9432, vertex: 142,
+      point: [125.29024,-120.89747,211.44934], ranges: [[108,118],[182,188],[228,238],[302,308]] },
+  ],
+  "stage-heavy-truck-02": [
+    { material: "BigTruck02", mesh: "BigTruck01_BigTruck02_0", vertices: 7800, count: 17181, vertex: 134,
+      point: [115.62845,-232.1888,208.75218], ranges: [[140,148],[188,194],[269,277],[317,323]] },
+  ],
+  "stage-heavy-truck-03": [
+    { material: "BigTruck03", mesh: "BigTruck002_BigTruck03_0", vertices: 6704, count: 15477, vertex: 2686,
+      point: [-129.52409,-206.9384,196.40105], ranges: [[2262,2268],[2490,2496]] },
+  ],
+  // Only the inside rear-facing surfaces, excluding both chrome rims.
+  "stage-semi-truck-white-trailer": [
+    { material: "TR2x_027_chrome", vertices: 34020, count: 122118, vertex: 10960,
+      point: [-1.30606,2.7128,6.9868], ranges: [[16826,16898],[16994,17066]] },
+  ],
   "stage-supra-1998": [
     { material: "mirror.001", vertices: 178, count: 522, vertex: 0,
       point: [0.784719,0.747126,0.226331], ranges: [[0,79],[94,101],[130,133],[139,146],[151,155]] },

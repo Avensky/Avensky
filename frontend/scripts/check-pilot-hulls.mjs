@@ -9,6 +9,7 @@ import { canonicalVehicleId } from '../src/vehicles/vehicleIdentity.ts';
 import { createSupraVisualRig } from '../src/vehicles/tools/supraVisualRig.ts';
 import { measureVisualReference, solveVisualAlignment } from '../src/vehicles/tools/visualAlignment.ts';
 import { loadVehicleGeometry } from './load-vehicle-geometry.mjs';
+import { supra98Ground } from "../src/vehicles/tools/factoryWheelFit.ts";
 import { meshIslands } from './audit-road-breakaways.mjs';
 
 const rust = name => readFileSync(new URL('../../avenlab-server/src/' + name + '.rs', import.meta.url), 'utf8')
@@ -94,7 +95,7 @@ function roadProfile(id) {
     return profile;
   }
   const name = id === 'supra' ? 'grsupra' : id.replace('-', '');
-  const match = [...profiles.matchAll(/Self::(\w+)\s*=>\s*Profile\s*\{([^}]+)\}/g)]
+  const match = [...profiles.matchAll(/Self::(\w+)\s*=>\s*(?:\{\s*let mut p\s*=\s*)?Profile\s*\{([^}]+)\}/g)]
     .find(([, key]) => key.toLowerCase() === name);
   assert(match, 'Missing road profile ' + id);
   function rows(key, fields) {
@@ -119,8 +120,13 @@ export function pilotHull(id) {
     assert.equal(mk4.url, vehicleModelUrl(id));
     assert(!mk4.modelYaw, 'Recheck staging model axes');
     const [w, h, l] = mk4.dimensions;
-    return { ...profile, half: [w * 0.46, (h - mk4.clearance) / 2, l * 0.49],
-      ride: mk4.originY, radius: mk4.wheelRadius, offsetY: 0, frontAxle: mk4.frontAxle, rearAxle: mk4.rearAxle };
+    const scale = mk4.modelScale;
+    assert(Number.isFinite(scale) && scale > 0);
+    // Rust multiplies the pinned source-space profile exactly once.
+    for (const row of [...profile.body,...profile.cabin]) for (let i=0;i<row.length;i++) row[i]*=scale;
+    profile.centerX*=scale;profile.belly=profile.belly.map(v=>v*scale);
+    return { ...profile, half: [w * 0.46, mk4.originY + .050 * scale - mk4.clearance, l * 0.49],
+      ride: mk4.originY, radius: mk4.wheelRadius, offsetY: .050 * scale, frontAxle: mk4.frontAxle, rearAxle: mk4.rearAxle };
   }
   return { ...profile, ...stockDimensions(id, id === 'supra' ? -0.08 : 0) };
 }
@@ -168,10 +174,11 @@ function registeredBody(scene, id, hull) {
       assert(root, 'Missing staging wheel ' + wheel.name);
       const center = new Box3().setFromObject(root, true).getCenter(new Vector3());
       assert(center.distanceTo(new Vector3(...wheel.center)) < 0.002, 'Staging wheel reference changed ' + wheel.name);
-      assert(Math.abs(center.z - (wheel.steers ? mk4.frontAxle : mk4.rearAxle)) < 0.002, 'Recheck A80 axle');
+      assert(Math.abs(center.z * mk4.modelScale - (wheel.steers ? mk4.frontAxle : mk4.rearAxle)) < 0.002, 'Recheck A80 axle');
       root.removeFromParent();
     }
-    return { scene, offsetY: -mk4.originY };
+    scene.scale.multiplyScalar(mk4.modelScale);
+    return { scene, offsetY: -mk4.originY - supra98Ground * mk4.modelScale };
   }
   const anchored = Object.hasOwn(stockBoxes, id);
   let wheels;
@@ -266,7 +273,7 @@ function sections(model, id, hull) {
         else far.lerpVectors(b, c, (z - b.z) / (c.z - b.z));
         if (floorSource && cut.floor && near.x !== far.x) {
           for (let j = 0; j < floorColumns.length; ++j) {
-            const t = (hull.centerX + floorColumns[j] - near.x) / (far.x - near.x);
+            const t = (hull.centerX + floorColumns[j] * (id === "supra-1998" ? mk4.modelScale : 1) - near.x) / (far.x - near.x);
             if (t >= 0 && t <= 1)
               cut.floor[j] = Math.min(cut.floor[j], near.y + t * (far.y - near.y));
           }
@@ -284,7 +291,7 @@ function sections(model, id, hull) {
         // These housings share paint primitives with the doors. Ignore the
         // mirror bands for width only and keep all glazing for height.
         if (id === 'supra' && z > 0.04 && z < 0.24 && low.y - offsetY > 0.80) continue;
-        if (id === 'supra-1998' && z > 0.20 && z < 0.37 && low.y - offsetY > 0.62) continue;
+        if (id === 'supra-1998' && z > 0.20 * mk4.modelScale && z < 0.37 * mk4.modelScale && low.y - offsetY > 0.62 * mk4.modelScale) continue;
         cut.left = Math.max(cut.left, near.x, far.x);
         cut.right = Math.max(cut.right, -near.x, -far.x);
       }
@@ -353,7 +360,7 @@ function measureFloor(id, hull, cuts, shell) {
     if (process.argv.includes('--details')) console.log(id, 'Floor Z', mm(cut.z), cut.floor.map(y => mm(y + hull.ride)).join(' '));
     const left = support(base, cut.z, 0), right = -support(base, cut.z, 0, -1);
     for (const [i, y] of cut.floor.entries()) {
-      const x = hull.centerX + floorColumns[i];
+      const x = hull.centerX + floorColumns[i] * (id === "supra-1998" ? mk4.modelScale : 1);
       assert(Number.isFinite(y) && x >= right && x <= left, id + ' missing floor at ' + x + ', ' + cut.z);
       gaps.push(floor - y);
       previous.push(hull.offsetY - half[1] - y);
@@ -411,3 +418,4 @@ if (import.meta.main) {
   for (const id of Object.keys(stockBoxes))
     console.log(JSON.stringify(await checkStockBox(id)));
 }
+

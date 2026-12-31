@@ -1,3 +1,4 @@
+import { TrolleyStopTool } from "./TrolleyStopTool";
 import { useMemo, useState } from "react";
 import { strToU8, zipSync } from "fflate";
 import { WorldButton } from "../components/WorldEditorChrome";
@@ -61,6 +62,7 @@ export default function RealStreets({run}:{run:(work:()=>Promise<unknown>, label
 
   return <section className="ww-real-streets" aria-label="Real street builder">
     <PalmGridReview/>
+    <TrolleyStopTool/>
     <CorridorReview/>
     <h3>Barrio Logan &amp; Coronado Bridge</h3>
     <p>1:1 · 2025 U.S. Census street lines. Adjust estimated lanes and grades before building. The bridge ends at the surveyed cuts. Its ramps are still separate.</p>

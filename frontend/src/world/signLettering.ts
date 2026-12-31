@@ -2,12 +2,12 @@ import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Mesh, MeshBasicM
 import type { RoadSign } from "./roadSigns.ts";
 
 type Panel=Exclude<RoadSign,{kind:"post"}>;
-const green="#006346", white="#fafbf3", ink="#171b1c";
+const green="#006346", blue="#1754a3", white="#fafbf3", ink="#171b1c";
 export const plateDepth=(site:Panel)=>site.kind==="street" || site.kind==="stop" ? .045 : .14;
 const key=(site:Panel)=>{
   switch(site.kind) {
     case "stop": return "stop";
-    case "street": return "street "+site.text;
+    case "street": return "street "+(site.color??"green")+" "+site.text;
     case "guide": return site.text+" "+site.arrows;
     case "exit": return site.number+" "+site.text+" "+(site.distance??"only");
     case "gore": return "gore "+site.number;
@@ -46,7 +46,7 @@ function paint(ctx:CanvasRenderingContext2D,site:Panel,w:number,h:number) {
     label("STOP",w/2,h*.53,h*.36,w*.83);
     return;
   }
-  ctx.fillStyle=green;
+  ctx.fillStyle=site.kind==="street" && site.color==="blue"?blue:green;
   ctx.fillRect(0,0,w,h);
   ctx.strokeStyle=white;
   ctx.lineWidth=4;

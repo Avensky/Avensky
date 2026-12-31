@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { buildLabel } from "../../vehicles/fleetFamilies";
-import { FleetPortrait } from "./FleetProfile";
+import { kitCardClass, KitFace, KitGrid } from "./KitCard";
+import { VehiclePortrait } from "./VehicleLayers";
 import { claimGarageBuild, type BuildOffer } from "./garageBuilds";
 
 export function GarageBuildOptions({offers,owner,slot,disabled}:{
@@ -27,15 +28,14 @@ export function GarageBuildOptions({offers,owner,slot,disabled}:{
   return <>
     {offers.length>0 && <>
       <div className="panel-color-title">Included with your vehicle</div>
-      <div className="look-grid" role="group" aria-label="Available builds" data-controller-row data-controller-columns="2">
-        {offers.map(({item})=><button key={item.id} type="button" className="look-tile" data-add-build={item.id}
+      <KitGrid label="Available builds">
+        {offers.map(({item})=><button key={item.id} type="button" className={kitCardClass} data-add-build={item.id}
           aria-label={"Add "+buildLabel(item.id)+" to garage for free"} disabled={disabled||!!pending}
           onClick={()=>void add(item.id)}>
-          {item.craft && <FleetPortrait craft={item.craft}/>}
-          <span>{buildLabel(item.id)}</span>
-          <small>{pending===item.id?"Adding…":"+ Add to garage"}</small>
+          <KitFace label={buildLabel(item.id) ?? item.name} picture={<VehiclePortrait item={item}/>}
+            badge={pending===item.id?"Adding…":"+ Add to garage"}/>
         </button>)}
-      </div>
+      </KitGrid>
     </>}
     {message && <p role="status">{message}</p>}
   </>;

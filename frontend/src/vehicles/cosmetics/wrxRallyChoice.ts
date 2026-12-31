@@ -1,3 +1,4 @@
+import { clearGarageValue, readGarageValue } from "../../net/garageCopyContext.ts";
 export const WRX_STI = "review-wrx-sti-sti";
 export const rallyParts = ["lamps", "flaps", "wheels", "spoiler", "livery"] as const;
 export type WrxRallyChoice = Readonly<Record<typeof rallyParts[number], boolean>>;
@@ -21,7 +22,7 @@ export function rallyKey(id: string, owner: string | null) {
 export function readRally(key: string): WrxRallyChoice {
   if (key) {
     try {
-      const value = JSON.parse(localStorage.getItem(key) ?? "null");
+      const value = JSON.parse(readGarageValue(key,true) ?? "null");
       if (rallyParts.every(part => typeof value?.[part] === "boolean")) {
         const { lamps, flaps, wheels, spoiler, livery } = value;
         return { lamps, flaps, wheels, spoiler, livery };
@@ -35,6 +36,6 @@ export function saveRally(key: string, choice: WrxRallyChoice) {
   if (!key) return;
   try {
     if (rallyParts.some(part => choice[part])) localStorage.setItem(key, JSON.stringify(choice));
-    else localStorage.removeItem(key);
+    else clearGarageValue(key);
   } catch { /* Keep the session choice in the workshop and on the road. */ }
 }

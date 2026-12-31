@@ -1,3 +1,4 @@
+import { useGarageCopyKey } from "./useGarageCopyKey";
 import { stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { useMemo } from "react";
 import { create } from "zustand";
@@ -10,7 +11,7 @@ const useRally = create<Record<string, WrxRallyChoice>>(() => ({}));
 export function useWrxRallyChoice(id: string) {
   const owner = useSocialStore(s => s.view?.profile.id ?? s.profileOwner);
   const donor = rallyDonor(id, roadMetadata.get(id)?.sha256);
-  const key = owner && donor ? rallyKey(id, owner) : "";
+  const key = useGarageCopyKey(id, owner && donor ? rallyKey(id, owner) : "");
   // A read-only staging review has no player. Preview the installed kit
   // without minting a storage key or overriding a player's saved setup.
   const preview = useMemo(() => {

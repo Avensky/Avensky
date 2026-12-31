@@ -56,9 +56,13 @@ test("Palm grid carries Saturn lane suggestions south and protects local field c
     assert.ok(panel.querySelectorAll("svg circle").length===2);
     const count=()=>[input(2).value,input(3).value,panel.querySelector("input").checked];
     await choose(1,north);
+    assert.match(panel.textContent,/4 southbound and 2 northbound/);
     const before=count();
     await choose(1,first);
-    await choose(2,"2");
+    assert.match(panel.textContent,/2 southbound and 4 northbound/);
+    assert.deepEqual(count(),["2","2",false]);
+    await choose(3,"1");
+    await act(async()=>panel.querySelector("input").click());
     await press("Apply lanes");
     await choose(1,second);
     assert.deepEqual(count(),["2","1",true]);
@@ -80,6 +84,21 @@ test("Palm grid carries Saturn lane suggestions south and protects local field c
     await press("Reset segment");
     assert.equal(input(2).value,"1");
     assert.match(panel.querySelector('[role="status"]').textContent,/Suggested/);
+    await choose(0,"I-5 exits");
+    await choose(1,"exitCoronadoSB");
+    assert.match(panel.textContent,/one lane to two, then three/);
+    assert.match(panel.textContent,/straight to Hollister St/);
+    assert.equal(input(2).value,"1");
+    await choose(0,"Thermal Ave");
+    assert.match(panel.textContent,/Right turns only to and from eastbound Palm/);
+    await choose(1,"thermal-ave-north");
+    assert.match(panel.textContent,/Right turns only to and from westbound Palm/);
+    await choose(0,"18th St");
+    assert.match(panel.textContent,/Right turns only to and from eastbound Palm/);
+    await choose(0,"Palm Ave");
+    await choose(1,"palm-18th");
+    assert.match(panel.textContent,/raised median runs continuously/);
+    assert.doesNotMatch(panel.textContent,/Shared left-turn lane/);
   } finally {
     if(root) await act(async()=>root.unmount());
     await vite?.close();

@@ -1,6 +1,6 @@
 import {vehicleModelUrl} from './assetCatalog.ts';
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
-import { useLiveAppearance } from "./cosmetics/useLiveAppearance";
+import { useDriverPosePriority, useLiveAppearance } from "./cosmetics/useLiveAppearance";
 import { useVehicleVisualAlignment } from "../hooks/useVehicleVisualAlignment";
 import {
   forwardRef,
@@ -41,6 +41,7 @@ export const Supra = forwardRef<Group, SupraProps>(function Supra(
   const { scene } = useAssetGLTF(MODEL_PATH);
   const vehicleGroupRef = useRef<Group>(null!);
   const vehicleVisualGroupRef = useRef<Group>(null!);
+  const posePriority = useDriverPosePriority(entityId);
   useLiveAppearance(vehicleVisualGroupRef, "supra", entityId);
   useImperativeHandle(ref, () => vehicleGroupRef.current, []);
 
@@ -130,7 +131,7 @@ export const Supra = forwardRef<Group, SupraProps>(function Supra(
     const isFirstPerson = isLocalPlayer && cameraMode === "FIRST_PERSON";
     const interpolation = Math.min(delta / 3, 1);
     updateVehicleGlass(rig.glassMaterials, isFirstPerson, interpolation);
-  });
+  }, posePriority);
 
   return (
     <>

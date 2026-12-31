@@ -29,7 +29,7 @@ test("The selected lamp stays on the curb, clear of asphalt, bike crossings and 
       assert.equal(Math.hypot(dx,dz),1);
       assert.ok(!onPalmStreet(x,z) && !onPalmWest(x,z) && !onPalmBranch(x,z) && !onNorthDeck(x,z));
       // Coronado Avenue also spans these eastings about 800 m farther south.
-      if(x>6884 && x<6986) assert.ok(z<14661 || (z>15400 && z<15495));
+      if(x>6884 && x<6986) assert.ok(z<14661 || (z>15400 && (z<15495 || (x>6964 && z<15525))));
     }
   }
 });

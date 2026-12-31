@@ -5,6 +5,8 @@ import { act, createElement as h } from "react";
 import { createServer } from "vite";
 import catalog from "../scripts/pending-fleet.json" with { type: "json" };
 import trucks from "../scripts/staging-truck-previews.json" with { type: "json" };
+import staging from "../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
+import baja from "../scripts/staging-baja-detail.json" with { type: "json" };
 
 const pandem = "review-trueno-ae86-pandem-v1", stock = "review-trueno-ae86-1985";
 const project = "review-trueno-ae86-project-d";
@@ -27,7 +29,9 @@ test("the workshop keeps one card per family and selects the exact build", async
     }
     window.HTMLElement.prototype.scrollIntoView = () => {};
     const { createRoot } = await import("react-dom/client");
-    const paths = Object.fromEntries([...catalog,...trucks].map(row => [row.url, true]));
+    const paths = Object.fromEntries([...catalog,...trucks,...baja].map(row => [row.url, true]));
+    const supra = staging.find(row => row.id === "stage-supra-1998");
+    paths[supra.url] = true;
     server = await createServer({
       appType: "custom", logLevel: "error", cacheDir: "node_modules/.vite-workshop-families",
       define: { __STAGING_ASSET_RELEASE__: JSON.stringify({ id: "workshop", paths }) },
@@ -54,13 +58,18 @@ test("the workshop keeps one card per family and selects the exact build", async
       const hero = get("[data-vehicle-customize]");
       if (hero) {
         await act(async()=>hero.click());
-        await act(async()=>get('[data-look="kits"]').click());
+        await click('[data-look="kits"]');
+        await click("[data-kit-layer=variants]");
       } else {
         await click("[data-vehicle-inspect][aria-pressed=false]");
         const summary = get(".family-builds").closest("details").querySelector("summary");
         await act(async()=>summary.click());
       }
       assert.ok(get('[data-family-build][aria-pressed=true]'));
+      for (const card of document.querySelectorAll("[data-family-build], [data-tacoma-fit]")) {
+        assert.ok(card.matches(".kit-grid .hero-portrait-card.vehicle-choice"));
+        assert.ok(card.querySelector(".vehicle-choice-art :is(img,svg,.hero-portrait-art,.fleet-portrait)"));
+      }
     };
     const choose = async id => {
       if (!build(id)) await openBuilds();
@@ -227,6 +236,163 @@ test("the workshop keeps one card per family and selects the exact build", async
       assert.ok(get('[data-hero=sierra][aria-pressed=true]'));
       assert.equal(preview.getState().fleetVehicle, null);
       await act(async () => root.render(null));
+    });
+
+    await t.test("Tacoma fits both Baja rigs without leaving the single cab or resetting the camera", async () => {
+      const single = "review-tacoma-single-cab", sprint = "review-tacoma-baja-sprint", trophy = "review-tacoma-baja";
+      const fit = id => '[data-tacoma-fit="'+id+'"]';
+      window.history.replaceState({}, "", "/?vehicle-review="+single);
+      await act(async () => root.render(h(HeroWorkshop, { key:"pickup", reviewHero:HEROES[0].id, reviewTrial:single })));
+      await click("[data-vehicle-inspect][aria-pressed=false]");
+      const section = get(fit(single)).closest("details");
+      assert.equal(section.querySelector("summary").textContent,"Body kits");
+      if (!section.open) await act(async () => section.querySelector("summary").click());
+      assert.deepEqual(new Set(options()), new Set(["review-tacoma-trd-pro-2024","review-strand-rescue-08"]));
+      const {settleFleetPreview} = await load("game/preview/vehicleBrowsePreviewStore.ts");
+      const {trophyFit} = await load("vehicles/tacomaBaja.ts");
+      const reset = preview.getState().resetView;
+      for (const id of [sprint,trophy,single]) {
+        assert.equal(build(id),null);
+        await click(fit(id));
+        assert.equal(get(fit(id)).getAttribute("aria-pressed"),"true");
+        assert.ok(section.isConnected && section.open);
+        assert.equal(preview.getState().fleetVehicle.id,id);
+        assert.equal(preview.getState().resetView,reset);
+        assert.equal(preview.getState().inspecting,true);
+        assert.equal(get("[data-vehicle-favorite]").dataset.vehicleFavorite,single);
+        assert.equal(get("[data-open-garage]").dataset.openGarage,id);
+        const model = preview.getState().fleetVehicle;
+        const name = "Toyota Tacoma · Baja No. 27";
+        await act(async()=>settleFleetPreview(model,"ready",id===trophy ?
+          {name,length:trophyFit.dimensions[2]} : undefined));
+        const header = get('[aria-label="Selected vehicle"]');
+        assert.equal(header.querySelector("h2").textContent===name,id===trophy);
+        assert.ok(header.textContent.includes((id===single ? "17.5" : "17.9")+" ft long"));
+        assert.equal(get("[data-fleet-launch]"),null);
+      }
+      await act(async () => root.render(null));
+    });
+
+    await t.test("Tacoma targets the fitted chassis for Drive Out and Place in bay but keeps the same favorite", async () => {
+      const single = "review-tacoma-single-cab", sprint = "review-tacoma-baja-sprint", trophy = "review-tacoma-baja";
+      window.history.replaceState({}, "", "/?garage-vehicle="+single);
+      const { useSocialStore } = await load("store/social/socialStore.ts");
+      const { useHeroLoadouts } = await load("vehicles/cosmetics/heroLoadouts.ts");
+      const world = {id:21,map:"binational_practice",listed:true,regional_garage_fleet:true};
+      await act(async () => {
+        useSocialStore.setState({registeredProfile:true,view:{full_garage:true,
+          profile:{id:"pickup",active_character_id:"one",progression:{owned:[]}},
+          worlds:[world], main_world_id:world.id, regional_world_id:world.id, alpha:{skins:[]},
+        }});
+        useHeroLoadouts.getState().adopt("pickup","brz",{});
+        root.render(h(HeroWorkshop,{key:"pickup-drive"}));
+      });
+      await click("[data-vehicle-inspect][aria-pressed=false]");
+      const section = get("[data-tacoma-fit]").closest("details");
+      if (!section.open) await act(async () => section.querySelector("summary").click());
+      const {placeInBay,currentGarageVehicle,projectedVehicle,useGarageProjection,eligibleProjection} = await load("game/preview/garageProjection.ts");
+      assert.equal(projectedVehicle(),null,"a disconnected preview never places a truck");
+      await act(async()=>{assert.ok(placeInBay(single,preview.getState().fleetVehicle));});
+      for (const id of [trophy,sprint,single]) {
+        await click('[data-tacoma-fit="'+id+'"]');
+        assert.equal(currentGarageVehicle().heroId,id);
+        assert.equal(projectedVehicle().craft,preview.getState().fleetVehicle);
+        const drive = get("[data-fleet-launch]");
+        assert.ok(!drive.disabled);
+        assert.equal(drive.dataset.fleetLaunch,id);
+        assert.equal(get("[data-project-vehicle]").dataset.projectVehicle,id);
+        assert.equal(get("[data-vehicle-favorite]").dataset.vehicleFavorite,single);
+      }
+      const {vehicleEntry} = await load("game/heroes/workshopCatalog.ts");
+      const rescue = "review-strand-rescue-08";
+      await act(async()=>{assert.ok(placeInBay(rescue,vehicleEntry(rescue).craft));});
+      const untouched = projectedVehicle();
+      await click('[data-tacoma-fit="'+sprint+'"]');
+      assert.equal(projectedVehicle(),untouched,"fitting a Tacoma cannot replace another parked vehicle");
+      await act(async()=>{assert.ok(placeInBay(sprint,vehicleEntry(sprint).craft));});
+      const staff = useSocialStore.getState().view;
+      const career = (titles,fitted={}) => ({view:{...staff,full_garage:false,
+        profile:{...staff.profile,progression:{...staff.profile.progression,garage_vehicles:titles,
+          garage_collection:{active:{},counts:{},finishes:{},veyrite:0,fitted}}}}});
+      assert.equal(eligibleProjection(projectedVehicle(),career([sprint]),"brz")?.id,sprint,
+        "a standalone title can still board its own truck");
+      await act(async()=>useSocialStore.setState(career([sprint,single])));
+      assert.equal(projectedVehicle(),null,"a tester selection cannot override the newly owned stock truck");
+      const {roadMetadata} = await load("vehicles/stagingTestVehicles.ts");
+      const pin = roadMetadata.get(trophy);
+      roadMetadata.set(trophy,{...pin,size:1});
+      try {
+        await act(async()=>useSocialStore.setState(career([single,sprint,trophy],{[single]:trophy})));
+        assert.equal(get("[data-fleet-launch]").disabled,true,"missing detail cannot silently launch stock");
+        assert.equal(get("[data-project-vehicle]"),null);
+        assert.equal(get('[data-tacoma-fit="'+single+'"]').getAttribute("aria-pressed"),"false");
+      } finally { roadMetadata.set(trophy,pin); }
+      await act(async()=>useGarageProjection.setState({selection:null}));
+      await act(async () => root.render(null));
+      useSocialStore.setState({registeredProfile:false,view:null});
+    });
+
+    await t.test("1998 Supra returns focus through setup layers without replacing the preview", async () => {
+      const { useSocialStore } = await load("store/social/socialStore.ts");
+      const { useHeroLoadouts } = await load("vehicles/cosmetics/heroLoadouts.ts");
+      const { settleFleetPreview } = await load("game/preview/vehicleBrowsePreviewStore.ts");
+      const world = {id:21,map:"binational_practice",listed:true,regional_garage_fleet:true};
+      const focused = selector => assert.ok(document.activeElement?.matches(selector), selector);
+      window.history.replaceState({}, "", "/?garage-vehicle="+supra.id);
+      try {
+        await act(async () => {
+          useSocialStore.setState({registeredProfile:true,view:{full_garage:true,
+            profile:{id:"supra",active_character_id:"one",progression:{owned:[]}},
+            worlds:[world], main_world_id:world.id, regional_world_id:world.id, alpha:{skins:[]},
+          }});
+          useHeroLoadouts.getState().adopt("supra","brz",{});
+          root.render(h(HeroWorkshop,{key:"supra-focus"}));
+        });
+        await click("[data-vehicle-inspect][aria-pressed=false]");
+        const craft = preview.getState().fleetVehicle;
+        assert.equal(craft.id, supra.id);
+        await act(async () => settleFleetPreview(craft,"ready"));
+        // Switching the two main categories must retain the exact loaded A80.
+        for (const tab of ["paint", "performance", "paint", "performance"]) {
+          const selector = "#vehicle-studio-tab-" + tab;
+          await click(selector);
+          assert.equal(get(selector).getAttribute("aria-selected"), "true");
+          assert.equal(get("#vehicle-studio-tab-panel").getAttribute("aria-labelledby"),
+            "vehicle-studio-tab-" + tab);
+          if (tab === "paint") {
+            assert.ok(get('[aria-label="1998 paint schemes"]'), "A80 visual options remain accessible");
+          } else {
+            assert.ok(get("[data-trial-setup]"), "A80 performance options remain accessible");
+          }
+          assert.equal(preview.getState().fleetVehicle, craft);
+          assert.equal(preview.getState().fleetPhase, "ready");
+          assert.equal(useHeroLoadouts.getState().defaultHero, "brz");
+        }
+        await act(async () => get("[data-trial-setup]").focus());
+        await controller("activate");
+        focused("[data-trial-back]");
+        await click("[data-gear-layer=tires]");
+        focused("[data-gear-back]");
+        await controller("back");
+        focused("[data-gear-layer=tires]");
+        await controller("back");
+        focused("[data-trial-setup]");
+        await controller("activate");
+        await click("[data-trial-kits]");
+        focused(".trial-suspension [data-ride-close]");
+        await click("[data-ride-close]");
+        focused("[data-trial-kits]");
+        await act(async () => {
+          document.activeElement.dispatchEvent(new window.KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
+        });
+        focused("[data-trial-setup]");
+        assert.ok(preview.getState().fleetVehicle === craft);
+        assert.equal(preview.getState().fleetPhase, "ready");
+        assert.equal(useHeroLoadouts.getState().defaultHero, "brz");
+      } finally {
+        await act(async () => root.render(null));
+        useSocialStore.setState({registeredProfile:false,view:null});
+      }
     });
 
     await t.test("Fortuner builds and patrol equipment share one Body kits section", async () => {

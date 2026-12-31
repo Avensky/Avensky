@@ -1,4 +1,5 @@
 import { signalLayers } from "./bayColors.ts";
+import { palmSignalSites } from "./palmSignalCycle.ts";
 import { avenueBrush } from "./palmAvenue.ts";
 import { rampStripe } from "./palmFreeDrive.ts";
 
@@ -16,7 +17,8 @@ function paint(x: number, z: number): Point {
 // One batch per existing regional material. These are visual fixtures only.
 // The admitted surface stream owns the returned geometries and their lifetime.
 export function palmSignals() {
-  const {quad,tri:triangle,box,mastLight,visor,finish}=avenueBrush();
+  const g=avenueBrush();
+  const {quad,tri:triangle}=g;
   function stripe(layer: number, x0: number, x1: number, z0: number, z1: number) {
     quad(layer, paint(x0,z0), paint(x0,z1), paint(x1,z1), paint(x1,z0));
   }
@@ -43,26 +45,41 @@ export function palmSignals() {
   }
 
   // A single cantilever lands beyond the south edge of Palm. Both heads
-  // face north and show a static turn aspect, with no traffic controller.
-  const base = 6935.25, z = 14668.08;
-  box(concrete, base, 10.9, z, .58, .42, .58);
-  box(steel, base, 11.32, z, .22, 6.74, .22);
-  mastLight(base,18.06,z,-1,0,10.9);
-  box(steel, (base+6926.95)/2, 17.86, z, base-6926.95, .16, .18);
-  for (const x of [6927.5, 6931.15]) {
-    box(steel, x, 17.56, z, .09, .30, .1);
-    box(amber, x, 16.18, z, .65, 1.42, .08);
-    box(housing, x, 16.22, z-.1, .57, 1.34, .2);
-    for (const y of [17.31, 16.89, 16.47]) {
+  // face north and share the phase of the Exit 5A off-ramp.
+  southboundMast(g,6935.25,10.9,14668.08,[6927.5,6931.15],[],palmSignalSites.south);
+  return g.finish();
+}
+
+// Reuse the same far-side assembly on each southbound ramp. Keep the
+// static red aspect over movements whose receiving road is unfinished.
+export function southboundMast(g:ReturnType<typeof avenueBrush>,base:number,ground:number,z:number,
+    turns:number[],closed:number[]=[],site?:number) {
+  const {box,mastLight,visor,quad,tri}=g;
+  const end=Math.min(...turns,...closed)-.55;
+  box(concrete, base, ground, z, .58, .42, .58);
+  box(steel, base, ground+.42, z, .22, 6.74, .22);
+  mastLight(base,ground+7.16,z,-1,0,ground);
+  box(steel, (base+end)/2, ground+6.96, z, base-end, .16, .18);
+  for (const x of [...turns,...closed]) {
+    box(steel, x, ground+6.66, z, .09, .30, .1);
+    box(amber, x, ground+5.28, z, .65, 1.42, .08);
+    box(housing, x, ground+5.32, z-.1, .57, 1.34, .2);
+    for (const height of [6.41,5.99,5.57]) {
+      const y=ground+height;
       visor(x,y,z-.205,0,-1);
       const edge = (i: number): Point => [
         x + .164*Math.cos(i*Math.PI/6), y + .164*Math.sin(i*Math.PI/6), z-.205,
       ];
-      for (let i=0; i<12; i++) triangle(lens, [x,y,z-.205], edge(i+1), edge(i));
+      const color=closed.includes(x) && height===6.41 ? signalLayers.red : lens;
+      for (let i=0; i<12; i++) tri(color, [x,y,z-.205], edge(i+1), edge(i));
     }
-    const f = z-.213;
-    quad(signalLayers.green,[x+.12,16.44,f],[x-.015,16.44,f],[x-.015,16.5,f],[x+.12,16.5,f]);
-    triangle(signalLayers.green,[x-.015,16.36,f],[x-.137,16.47,f],[x-.015,16.58,f]);
+    if(!turns.includes(x))continue;
+    const arrow=(k:number,layer:number)=>{
+      const f=z-.213, y=ground+5.57+k*.42;
+      quad(layer,[x+.12,y-.03,f],[x-.015,y-.03,f],[x-.015,y+.03,f],[x+.12,y+.03,f]);
+      tri(layer,[x-.015,y-.11,f],[x-.137,y,f],[x-.015,y+.11,f]);
+    };
+    if(site===undefined)arrow(0,signalLayers.green);
+    else for(let k=0;k<3;k++)g.lens(site,false,k,layer=>arrow(k,layer));
   }
-  return finish();
 }

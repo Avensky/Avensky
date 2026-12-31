@@ -101,6 +101,14 @@ impl Server {
                     entry["regional_garage_fleet"] = json!(true);
                     entry["regional_work_fleet"] = json!(true);
                     entry["regional_baja_trial"] = json!(true);
+                    // Only a server with the admitted service chassis and a
+                    // registered active character advertises the temporary trial.
+                    if self.player_accounts_enabled() && profile.account.is_some()
+                        && profile.active_character.as_ref().is_some_and(|id| profile.characters.contains_key(id))
+                        && crate::world::regional_mixed_room::palm_vehicle_config(crate::emergency_vehicle::AMBULANCE_ID).is_some()
+                    {
+                        entry["regional_ems_trial"] = json!(true);
+                    }
                 }
                 if staging && world.regional_flight_practice() { entry["regional_flight"] = json!(true); }
                 entry
@@ -114,7 +122,7 @@ impl Server {
             let walking_vehicles = if work_fleet && client.world_id.is_some()
                 && client.world_id == data.authored.main_world && client.world_id == data.regional_entry()
             {
-                &crate::hub::travel::VEHICLES[..]
+                &crate::hub::travel::WALKING_MODELS[..]
             } else {
                 &crate::hub::WALKING_VEHICLES[..]
             };

@@ -1,3 +1,4 @@
+import {createWorldEmergencyAudio} from "../vehicles/emergency/worldEmergencyAudio";
 import {type Camera,Vector3} from 'three';
 import {useNetworkStore} from '../store/session/networkStore';
 import {useUIStore} from '../store/menus/uiStore';
@@ -7,6 +8,9 @@ import {inputRef,useInputStore} from '../store/input/inputStore';
 import {useWorldStore} from '../store/world/worldStore';
 import {useSocialStore} from '../store/social/socialStore';
 import {useGarageParking} from '../game/preview/garageParkingStore';
+import {readStreetParts} from '../vehicles/cosmetics/useStreetParts';
+import {streetPickup} from '../vehicles/cosmetics/streetParts';
+import {pickupVoice} from './pickupVoice';
 import {installedEngine} from '../vehicles/engine/engineBuild';
 import {useVehicleAudioSettings} from './vehicleAudioSettings';
 import {peekVehicleAudio,unlockVehicleAudio} from './sharedAudio';
@@ -19,8 +23,9 @@ import {freshVehicleAudioReceipt,VEHICLE_AUDIO_INTERVAL_MS} from './vehicleAudio
 export function startVehicleAudioMixer(camera:Camera){
   const audio=createVehicleAudioEngine(),position=new Vector3(),forward=new Vector3(),up=new Vector3();
   const projector=createVehicleSoundProjector(),retained=new Set<string>();
+  const emergency=createWorldEmergencyAudio();
   let room:number|null=null,lastTick=0,timer:number|null=null;
-  const silence=()=>{audio.silence();silenceRecordedVehicleEngine();projector.clear();retained.clear();};
+  const silence=()=>{emergency.silence();audio.silence();silenceRecordedVehicleEngine();projector.clear();retained.clear();};
   const update=(pedalPress=false)=>{
     const net=useNetworkStore.getState(),settings=useVehicleAudioSettings.getState(),ui=useUIStore.getState();
     const snapshot=net.snapshot,now=performance.now(),received=snapshot?.received_at_ms;
@@ -46,7 +51,9 @@ export function startVehicleAudioMixer(camera:Camera){
     if(localState?.running&&localState.vehicleId&&!localState.profile.marine&&!localState.profile.tracks){
       // Induction choice is device-local. Never borrow it for a nearby car of the same model.
       localState.cockpit=useGameStore.getState().camera==="FIRST_PERSON";
-      localState.engineSetup=installedEngine(localState.vehicleId);
+      if (streetPickup(localState.vehicleId)) {
+        Object.assign(localState, pickupVoice(localState.vehicleId, readStreetParts(localState.vehicleId)));
+      } else localState.engineSetup=installedEngine(localState.vehicleId);
       if(pedalPress)localState.pedalRev=true;
     }
     const recorded=updateRecordedVehicleEngine(local&&typeof local.vehicle_id==='string'&&localState&&profile&&net.room_id!==null?{
@@ -55,6 +62,7 @@ export function startVehicleAudioMixer(camera:Camera){
     }:undefined,localState,settings);
     audio.update(states,{position:ear,forward:forward.toArray() as [number,number,number],up:up.toArray() as [number,number,number]},settings,
       (now-lastTick)/1000,tunnelReverbAt(useWorldStore.getState().map,ear),recorded&&local?{id:local.id,feed:recorded}:undefined);
+    emergency.update(peekVehicleAudio(),snapshot,now,ear,forward.toArray() as [number,number,number],settings.spatial,settings.maxVoices);
     lastTick=now;
   };
   // A press gets one immediate mix through all the normal eligibility gates.
@@ -75,6 +83,6 @@ export function startVehicleAudioMixer(camera:Camera){
     unsubscribe();
     if(timer!==null)window.clearInterval(timer);
     window.removeEventListener('pointerdown',unlock);window.removeEventListener('keydown',unlock);
-    document.removeEventListener('visibilitychange',visibility);audio.dispose();silenceRecordedVehicleEngine();
+    document.removeEventListener('visibilitychange',visibility);emergency.silence();audio.dispose();silenceRecordedVehicleEngine();
   };
 }

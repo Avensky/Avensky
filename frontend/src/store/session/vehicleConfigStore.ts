@@ -126,3 +126,13 @@ export const useVehicleConfigStore = create<{
   },
   reset: () => set({ byPlayer: {} }),
 }));
+
+// Compact snapshots carry the gear, with supported fields advertised separately
+// per driver. An explicit snapshot mask always takes precedence.
+export function isReverseGear(playerId: string, pose: { gear?: number; telemetry_mask?: number }) {
+  if (pose.gear !== -1) return false;
+  const mask = pose.telemetry_mask === undefined
+    ? useVehicleConfigStore.getState().byPlayer[playerId]?.telemetryMask ?? 0
+    : pose.telemetry_mask;
+  return Number.isSafeInteger(mask) && mask >= 0 && Boolean(mask & TelemetryFields.GEAR);
+}

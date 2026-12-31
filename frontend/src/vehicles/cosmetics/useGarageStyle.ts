@@ -39,12 +39,22 @@ export function useGarageStyle(root: Object3D | undefined, model: string,
     return release;
   }, [root, model, trunkProp, rig, invalidate, bottleStyle]);
   const panels = useRef<ReturnType<typeof mountWorkshopPaint>>(undefined);
+  // The side wrap borrows the current shell's UVs. Release it before
+  // replacing the underlying geometry, including during a rig teardown.
+  const wrapCleanup = useRef<(() => void) | undefined>(undefined);
+  const sierraShell = model === "sierra" ?
+    [appearance?.roofStyle, appearance?.hoodShell, appearance?.hoodVents, appearance?.trailKit].join("/") : "";
   const coat = model === "camaro" && !!appearance?.body && appearance.body !== "factory";
   useLayoutEffect(() => {
     if (!root) return;
     const next = mountWorkshopPaint(root, model, invalidate);
     panels.current = next;
-    return () => { next?.dispose(); panels.current = undefined; };
+    return () => {
+      wrapCleanup.current?.();
+      wrapCleanup.current = undefined;
+      next?.dispose();
+      panels.current = undefined;
+    };
   }, [root, model, invalidate, rig]);
   useLayoutEffect(() => {
     void panels.current?.update(appearance);
@@ -53,9 +63,13 @@ export function useGarageStyle(root: Object3D | undefined, model: string,
   useLayoutEffect(() => {
     if (!root) return;
     const layer = mountGarageWrap(root, model, wrap, { studio: true, invalidate, crop: wrapCrop });
+    wrapCleanup.current = layer?.dispose;
     invalidate();
-    return layer?.dispose;
-  }, [root, model, wrap, wrapCrop, invalidate, rig, coat]);
+    return () => {
+      wrapCleanup.current?.();
+      wrapCleanup.current = undefined;
+    };
+  }, [root, model, wrap, wrapCrop, invalidate, rig, coat, sierraShell]);
   useLayoutEffect(() => {
     if (!root) return;
     const cleanup = applyGarageRims(root, model, rimStyle, rimColor, root, wheels);

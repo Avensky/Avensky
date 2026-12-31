@@ -1,10 +1,12 @@
+import pickupDistance from "../../scripts/staging-pickup-distance.json" with {type:"json"};
+import miataBase from "../../scripts/staging-miata-base.json" with {type:"json"};
 import { bajaDetail } from "./tacomaBaja.ts";
 import packed from "../../scripts/staging-fleet-geometry.json" with { type: "json" };
 import road from "../../scripts/staging-fleet-road.json" with { type: "json" };
 import detail from "../../scripts/staging-fleet-detail.json" with { type: "json" };
 import approved from "../../scripts/staging-fleet-driving.json" with { type: "json" };
 import { assetAvailable, stagingAssetsEnabled } from "../assets/runtimeAssets.ts";
-import { roadMetadata, type StagingTestVehicle } from "./stagingTestVehicles.ts";
+import { roadMetadata, raptorCrewId, stockTrxId, workshopMetadata, type StagingTestVehicle } from "./stagingTestVehicles.ts";
 
 const source = "/models/staging-evaluation/vehicles/normalized/kawasaki-ninja-cyberpunk.glb";
 const driving = "/models/staging-driving/kawasaki-ninja-cyberpunk-2k.glb";
@@ -12,6 +14,9 @@ const driving = "/models/staging-driving/kawasaki-ninja-cyberpunk-2k.glb";
 // Only reviewed pairs may opt in. A new registry row or a changed source must
 // never switch a vehicle just because its basename matches a released file.
 const reviewed = [
+  { slug: "miata-mx5-base", packed: true,
+    sourceSize: 42611232, sourceSha: "cfa215fa1f557e0d5a335afac52eb9f93e558d27bad60e3b01fc03eefb55d825",
+    driveSize: 27829012, driveSha: "356d4eb9c68aa30dcbeec1c9d9ab9ddf7b5e06110f10deb45dcde652594d2b42" },
   { slug: "miata-mx5-mx5", packed: true,
     sourceSize: 42611340, sourceSha: "1f44d46be81b18078d6a8a3aac365be89c497e705ae4c988bef6ab33400ceb22",
     driveSize: 27829120, driveSha: "b07899b24c1fa80741006e02c1b019df82513ac30abb082f9bc1c61482dea6dd" },
@@ -62,10 +67,32 @@ const reviewed = [
     driveSize: 34903052, driveSha: "acf664e4480af2f11847e6183f7d79018eaea0155afa08eebe6c8e579fcf01f9" },
 ];
 
+const pickupPairs = new Map([
+  [stockTrxId, {
+    slug: "ram-1500-trx",
+    sourceSize: 7450516, sourceSha: "4e192a510fdb50c0160d315cb7e488955ceafa7e0c1b2beac09b99843ce0be8f",
+    driveSize: 3924992, driveSha: "eaba2acafc4a4fa481ca8e41c80bfadbfee28205a2b0645c4786f8249a81d459",
+  }],
+  [raptorCrewId, {
+    slug: "f150-raptor-crew",
+    sourceSize: 16235080, sourceSha: "1147a416863930689009ac2d6d82da1e8ad7812200c1b19f80182e2561e6c553",
+    driveSize: 9230412, driveSha: "ca3adcee1cf90b43746b3c9d91011f70ccf11f5098da4e09a3a919d62ebf71b4",
+  }],
+]);
+
 // The Baja upgrade also serves inspection. Other derivatives are driving only.
 // Admission and local imports keep the registered source and digest.
 export function drivingModelUrl(vehicle: Pick<StagingTestVehicle, "id" | "url">) {
   if (!stagingAssetsEnabled || !assetAvailable(vehicle.url)) return vehicle.url;
+  const pickup = pickupPairs.get(vehicle.id);
+  if (pickup) {
+    const near = workshopMetadata.get(vehicle.id);
+    const far = pickupDistance.find(row => row.id === vehicle.id);
+    return near?.url === vehicle.url && near.url === "/models/staging-detail/trucks/" + pickup.slug + ".glb" &&
+      near.sha256 === pickup.sourceSha && near.size === pickup.sourceSize &&
+      far?.url === "/models/staging-driving/trucks/" + pickup.slug + "-distance.glb" &&
+      far.sha256 === pickup.driveSha && far.size === pickup.driveSize && assetAvailable(far.url) ? far.url : vehicle.url;
+  }
   const baja = bajaDetail(vehicle);
   if (baja) return baja.url;
   if (vehicle.id === "review-kawasaki-ninja-cyberpunk" && vehicle.url === source)
@@ -79,7 +106,7 @@ export function drivingModelUrl(vehicle: Pick<StagingTestVehicle, "id" | "url">)
     return vehicle.url;
   const suffix = pair.packed ? "-packed.glb" : pair.selective ? "-1k.glb" : "-2k.glb";
   const url = "/models/staging-driving/" + pair.slug + suffix;
-  const candidate = pair.packed ? packed.find(row => row.url === url) :
+  const candidate = pair.slug === "miata-mx5-base" ? miataBase.find(row => row.url === url) : pair.packed ? packed.find(row => row.url === url) :
     pair.selective ? road.find(row => row.url === url) :
     approved.find(row => row.url === url) ?? detail.find(row => row.url === url);
   return candidate?.sha256 === pair.driveSha && candidate.size === pair.driveSize && assetAvailable(url)
