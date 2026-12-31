@@ -23,6 +23,6 @@ export function approachPlan(street:Street, lanes:StreetLanes, control:"stop"|"m
 
 // Retain the signal schedule at Palm's existing large openings. At
 // smaller openings the two directions on the arterial retain priority.
-export function palmJunction<T extends Street & {half:number}>(street:T) {
-  return {...street,...approachPlan(street,palmOptions.lanes,street.half>=7?"signal":"minor-stop",palmOptions.bikes)};
+export function palmJunction<T extends Street & {half:number;rightOnly?:boolean}>(street:T) {
+  return {...street,...approachPlan(street,palmOptions.lanes,!street.rightOnly && street.half>=7?"signal":"minor-stop",palmOptions.bikes)};
 }

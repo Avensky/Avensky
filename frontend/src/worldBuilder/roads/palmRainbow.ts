@@ -1,5 +1,8 @@
 import { buildPalmBeach } from "./palmBeach.ts";
 import { palmWalkWidth } from "./palmWalks.ts";
+import { buildStrandJunctions, rainbowBend } from "./strandJunctions.ts";
+import { delawareIsland } from "./channelizedAccess.ts";
+import west from "../../../../avenlab-server/src/world/palmWest.json" with {type:"json"};
 
 type Point=number[];
 const round=(v:number)=>Math.round(v*10000)/10000;
@@ -61,12 +64,14 @@ function frontage() {
       const [x,y,z]=mix(a,b,k/n);
       const p=curb[Math.max(0,i-2)],q=curb[Math.min(curb.length-1,i+1)];
       const angle=Math.atan((q[2]-p[2])/(q[0]-p[0]))*ramp(x,4177.635,4100);
-      const bay=3.35*ramp(x,3956,3938)*ramp(x,3900,3918);
+      // A separate right turn before the access, a boarding bay after it.
+      // Neither displaces the continuous northbound guides.
+      const bay=3.35*ramp(rainbowBend.station(x,z),-82,-42)*ramp(x,3900,3918);
       const seventh=Math.max(0,4177.635-x,x-4189.635);
-      const rise=.13*Math.min(1,seventh/2.15,Math.max(0,(Math.abs(x-3970)-5)/3));
+      const rise=.13*Math.min(1,seventh/2.15,Math.max(0,(x-3958)/3,(3942-x)/3));
       // Widen to route riders behind the boarding area at Rainbow.
       const width=(palmWalkWidth+2.85*ramp(x,3982,3966))*ramp(x,3908,3916);
-      const cycle=-1.76+4.96*ramp(x,3980,3956);
+      const cycle=-1.76+4.96*ramp(x,3952,3938);
       rows.push([x,y,z,Math.sin(angle),-Math.cos(angle),bay,rise,width,cycle].map(round));
     }
   }
@@ -89,7 +94,7 @@ function curve(points:Point[]) {
   return path;
 }
 
-export function buildPalmRainbow() {
+export function buildPalmRainbow(sections:number[][]=west.sections) {
   const {street,deck,soil,beach}=buildPalmBeach();
   const edge=frontage();
   function face(mesh:Point[][],a:Point,b:Point,c:Point) {
@@ -109,12 +114,15 @@ export function buildPalmRainbow() {
     const a=edge[i-1],b=edge[i];
     if(a[0]<=4189.635 && b[0]>=4177.635) continue;
     if(a[5] || b[5]) band(street,rainbowPoint(a,-.045),lip(a,0),rainbowPoint(b,-.045),lip(b,0));
+    if(a[0]<=3958 && b[0]>=3952) continue;
     if(a[7] || b[7]) band(deck,inner(a),outer(a),inner(b),outer(b));
     band(soil,rainbowPoint(a,-.2,-.38),lip(a,a[7],-.16),rainbowPoint(b,-.2,-.38),lip(b,b[7],-.16));
     if(i<start-2 || i>end+2)
       band(soil,lip(a,a[7],-.16),lip(a,a[7]+7,-.72),lip(b,b[7],-.16),lip(b,b[7]+7,-.72));
   }
 
+  buildStrandJunctions(street,deck,soil,beach,edge);
+  deck.push(...delawareIsland(sections));
   // Share the back edge of the stop and both lips at the T junction.
   const left=outer(edge[end]),right=outer(edge[start]);
   const dirt=curve([mix(left,right,.5),[3943,4,14322],[3980,3.76,14312],[4026,3.42,14296],

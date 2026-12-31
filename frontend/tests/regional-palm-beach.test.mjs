@@ -32,7 +32,7 @@ test("Old Palm carries the existing one-way beach turn and its south sidewalk in
   }
 });
 
-test("Continuous raised walk, dry support and upward collision faces to Seacoast",()=>{
+test("The raised walk descends only at the 7th crossing and has dry support to Seacoast",()=>{
   for (const mesh of [street,deck,soil]) for (const triangle of mesh) {
     assert.ok(triangle.flat().every(Number.isFinite));
     assert.ok(area(...triangle)>.001);
@@ -46,7 +46,9 @@ test("Continuous raised walk, dry support and upward collision faces to Seacoast
       for (const z of [n+.2,(n+s)/2,s-.2])
         assert.ok(Math.abs(top(street,u,z)-road)<.0001);
       for (const z of [s+.05,(s+w)/2,w-.05]) {
-        assert.ok(Math.abs(top(deck,u,z)-road-.13)<.0001);
+        const rise=.13*Math.min(1,Math.max(0,4177.635-u,u-4189.635)/2.15);
+        if(u>4177.635 && u<4189.635) assert.equal(top(deck,u,z),-Infinity);
+        else assert.ok(Math.abs(top(deck,u,z)-road-rise)<.0001);
         assert.ok(top(street,u,z)===-Infinity);
       }
       for (const z of [(n+s)/2,(s+w)/2,w+3]) {

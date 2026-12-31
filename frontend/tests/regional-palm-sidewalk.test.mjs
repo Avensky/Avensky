@@ -180,14 +180,14 @@ test("Curved returns are tangent to both road edges and leave every side street 
     const nx=(z-v)/run*Math.sign((u-x)*(r-z)),nz=(u-x)/run*Math.sign((u-x)*(r-z));
     const radius=((p-u)**2+(r-v)**2)/(2*((p-u)*nx+(r-v)*nz));
     if(Math.abs(radius-4.2672)<.001) full++;
-    else assert.ok((x===4312 || x===6515) && radius>2.15 && radius<4.2672);
+    else assert.ok(x===6515 && radius>2.15 && radius<4.2672);
     for(const [a,b,c,d,e,f] of arc) {
       assert.ok(Math.abs(Math.hypot(a-u-radius*nx,c-v-radius*nz)-radius)<.001);
       assert.ok(Math.hypot(a-d,c-f)>1.94);
       assert.ok(walkEarth((a+d)/2,99,(c+f)/2)<Math.max(b,e)-.3);
     }
   }
-  assert.equal(full,45);
+  assert.equal(full,46);
   for(const j of west.junctions) for(const north of [false,true]) for(const d of [-1,1]) {
     const x=j.x+j.half*d;
     assert.equal(seen.has(x+":"+north),Boolean(north?j.north:j.south) && (north || x<6515));
