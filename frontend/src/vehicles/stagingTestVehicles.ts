@@ -42,12 +42,16 @@ export const normalizedRoad: StagingTestVehicle[] = normalized.map(row => {
   return {...fit, motion:"ground" as const, label:row.label, url:row.url, wheels:[], transform:undefined};
 }).sort((a,b)=>a.label.localeCompare(b.label,"en",{numeric:true}));
 export const roadMetadata = new Map(normalized.map(row=>[row.id,{...row,index:portraits.indexOf(row.id)}]));
-// The single cab was released after the five-slot sheet. The menu shows
-// its neutral profile until the garage renders the player's own finish.
+// Trucks released after the five-slot sheet use a neutral profile until
+// the garage renders the player's own finish.
 export const singleCabFordId = "review-cars3-ford-f-150-raptor";
 export const platinumId = "review-f450-platinum";
 export const stockTrxId = "review-cars3-2021-ram-1500-trx";
-export const usesPickupProfile = (id:string) => id===singleCabFordId || id===platinumId || id===stockTrxId;
+export const coloradoId = "review-colorado-z71";
+export const centennialId = "review-silverado-centennial";
+export const raptorCrewId = "review-f150-raptor-crew";
+const pickupProfiles = new Set([singleCabFordId, platinumId, stockTrxId, coloradoId, centennialId, raptorCrewId]);
+export const usesPickupProfile = (id: string) => pickupProfiles.has(id);
 
 // Fixed slots are independent of the garage sort and manifest order. The
 // private strip contains five 256 by 150 renders of the released trucks.

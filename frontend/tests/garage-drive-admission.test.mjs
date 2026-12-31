@@ -65,6 +65,10 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       "/models/staging-detail/tacoma-baja-27.glb":true,
       "/models/staging-detail/trucks/tacoma-single-cab.glb":true,
       "/models/staging-detail/trucks/f150-single-cab.glb":true,
+      "/models/staging-detail/trucks/colorado-z71.glb":true,
+      "/models/staging-detail/trucks/silverado-centennial.glb":true,
+      "/models/staging-detail/trucks/f150-raptor-crew.glb":true,
+      "/models/staging-driving/trucks/f150-raptor-crew-distance.glb":true,
       "/models/staging-detail/trucks/f450-platinum.glb":true,
       "/models/staging-detail/trucks/ram-1500-trx.glb":true,
       "/models/staging-driving/trucks/ram-1500-trx-distance.glb":true,
@@ -325,7 +329,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     const view={...social.getState().view,worlds:[main],main_world_id:main.id,regional_world_id:main.id};
     social.setState({view});
     const reply=(request,data)=>receiveSocialResult({request_id:request.request_id,ok:true,data});
-    for (const vehicle of ["review-tacoma-single-cab","review-cars3-ford-f-150-raptor","review-f450-platinum","review-cars3-2021-ram-1500-trx"]) {
+    for (const vehicle of ["review-tacoma-single-cab","review-cars3-ford-f-150-raptor","review-f450-platinum","review-cars3-2021-ram-1500-trx","review-colorado-z71","review-silverado-centennial","review-f150-raptor-crew"]) {
       assert.equal(garageTrialWorld(view,vehicle),main);
       assert.equal(garageTrialWorld({...view,regional_world_id:null},vehicle),undefined);
       assert.equal(garageTrialWorld({...view,worlds:[{...main,regional_garage_fleet:false}]},vehicle),undefined);

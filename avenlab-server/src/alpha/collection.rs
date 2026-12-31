@@ -152,11 +152,15 @@ mod tests {
     #[test]
     fn regional_work_fleet_purchases_are_separate_base_titles() {
         let mut p = Progression::default();
-        p.cash = 44_000;
-        for (id, price) in [
+        let trucks = [
             ("review-f450-platinum", 16_000),
             ("review-cars3-2021-ram-1500-trx", 28_000),
-        ] {
+            ("review-colorado-z71", 8_000),
+            ("review-silverado-centennial", 16_000),
+            ("review-f150-raptor-crew", 28_000),
+        ];
+        p.cash = trucks.iter().map(|(_, price)| *price).sum();
+        for (id, price) in trucks {
             assert!(!p.garage_vehicles().contains(id));
             let mut buy = order(&p, Kind::Buy, 1, price, 0);
             buy.vehicle = id.into();
@@ -170,9 +174,10 @@ mod tests {
             assert!(p.garage_vehicles().contains(id));
         }
         assert_eq!(p.cash, 0);
-        assert_eq!(p.collection.counts.len(), 2);
+        assert_eq!(p.collection.counts.len(), trucks.len());
         assert!(!p.garage_vehicles().contains("review-w09-trx-recovery"));
         assert!(!p.garage_vehicles().contains("review-cars3-ford-f-150-raptor"));
+        assert!(!p.garage_vehicles().contains(crate::emergency_vehicle::AMBULANCE_ID));
     }
 
     #[test]

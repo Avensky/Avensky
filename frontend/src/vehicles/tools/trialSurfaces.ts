@@ -1,3 +1,4 @@
+import { pickupOptics } from "./pickupRoadOptics.ts";
 import { fitStreetGrille } from "./streetGrille.ts";
 import { miataFitId } from "../miataBase.ts";
 import { isGrKit } from "./grSupraLamps.ts";
@@ -157,16 +158,37 @@ function miataOptics(mesh: Mesh) {
     const y = position.getY(index.getX(i));
     if (i >= middle && i < end ? !(y > .92 && y < 1.37) : !(y < -.06 && y > -.22)) return;
   }
-  const copy = source.clone();
-  const order: number[] = Array.from(index.array as ArrayLike<number>);
-  const window = order.splice(middle, end - middle);
-  copy.setIndex(order.concat(window));
+  return separateLampGlass(mesh, glass, middle, end, "Miata pop-up lamp cover", true);
+}
+
+// The front lamp covers and the cabin share Smoke_Glass on both crew
+// exports. Changing the driver's tint must never darken the projectors.
+function crewGlazing(mesh: Mesh) {
+  const source = mesh.geometry, glass = mesh.material;
+  if (mesh.name !== "F150_Smoke_Glass" || !(glass instanceof MeshStandardMaterial) ||
+      glass.name !== "Smoke_Glass" || !glass.userData.cabinWindow || source.groups.length ||
+      source.index?.count !== 11238 || source.attributes.position?.count !== 3087) return;
+  const middle = 468, end = 6318;
+  for (let i = 0; i < source.index.count; i++) {
+    const z = source.attributes.position.getZ(source.index.getX(i));
+    if (i >= middle && i < end ? !(z > 2.46 && z < 2.78) : !(z > -1.05 && z < 1.66)) return;
+  }
+  return separateLampGlass(mesh, glass, middle, end, "Crew lamp cover", false);
+}
+
+function separateLampGlass(mesh: Mesh, glass: MeshStandardMaterial, middle: number, end: number,
+    name: string, windowInMiddle: boolean) {
+  const source = mesh.geometry, copy = source.clone();
+  const order = Array.from(source.index!.array as ArrayLike<number>);
+  const range = order.splice(middle, end - middle);
+  copy.setIndex(order.concat(range));
   copy.addGroup(0, order.length, 0);
-  copy.addGroup(order.length, window.length, 1);
-  const lens = new MeshStandardMaterial({ name: "Miata pop-up lamp cover" });
+  copy.addGroup(order.length, range.length, 1);
+  const lens = new MeshStandardMaterial({ name });
   clearLamp(lens);
+  lens.userData.opticalCover = true;
   mesh.geometry = copy;
-  mesh.material = [lens, glass];
+  mesh.material = windowInMiddle ? [lens, glass] : [glass, lens];
   return () => {
     if (mesh.geometry === copy) mesh.geometry = source;
     copy.dispose();
@@ -212,6 +234,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
     if (grille) releaseTrim.push(grille);
     if (gate) releaseTrim.push(gate);
   }
+  const pickup = pickupOptics(id);
   const molded = usesMoldedLamps(id);
   const trueno = id === "review-trueno-ae86-1985";
   const shells = trueno ? truenoShells : id === "review-trueno-ae86-pandem-v1" ? pandemShells : undefined;
@@ -221,18 +244,15 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
     if (!(mesh instanceof Mesh) || saved.has(mesh)) return;
     // Keep the authored optics and their maps. The moving road lamps own
     // brightness, and the clear covers must not hide the emitting faces.
-    if ((id === "review-f450-platinum" || id === "review-cars3-2021-ram-1500-trx") &&
-        mesh.material instanceof MeshStandardMaterial) {
+    if (pickup && mesh.material instanceof MeshStandardMaterial) {
       const source = mesh.material;
-      const ford = id === "review-f450-platinum";
-      const cover = ford ? source.name === "Clear_Optics" : /^(Lens|Ruby lens|Amber lens)$/.test(source.name);
-      const emitter = ford ? /^(Headlamp_Projectors|Brake_Lights|Reverse_Insert|Center_Stop)$/.test(source.name)
-        : /^(Headlamp|Taillamp|Running light)$/.test(source.name);
+      const cover = pickup.covers.test(source.name);
+      const emitter = pickup.emitters.test(source.name);
       if (cover || emitter) {
         let variants = owned.get(source);
         if (!variants) { variants = new Map(); owned.set(source, variants); }
         const material = variants.get("optics") ?? source.clone();
-        if (cover) material.depthWrite = false;
+        if (cover || source.transparent) material.depthWrite = false;
         if (emitter && material instanceof MeshStandardMaterial) material.emissiveIntensity = 0;
         variants.set("optics",material);
         saved.set(mesh,source);
@@ -484,6 +504,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       mesh.material = next;
     }
     const releaseGlazing = id === "review-sierra-2500-hd-double-cab" ? sierraGlazing(mesh) :
+      id === "review-f150-raptor-crew" ? crewGlazing(mesh) :
       id === "stage-city-bus" ? fitBusGlass(mesh) :
       id === "review-w09-trx-recovery" ? fitTrxWindshield(mesh) :
       id === "review-corvette-stingray-harlows" ? torreyOptics(mesh) :
