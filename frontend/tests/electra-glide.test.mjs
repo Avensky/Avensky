@@ -5,6 +5,7 @@ import { bindElectraGlide, isElectraGlide, mountElectraLights } from "../src/veh
 
 const hp = "review-cars3-harley-davidson-flhtp-electra-glide-police-hp";
 const la = "review-cars3-harley-davidson-flhtp-electra-glide-police-la";
+const touring = "review-electra-glide-touring";
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, actual + " vs " + expected);
 function add(parent, name, node = new Group()) {
   node.name = name;
@@ -23,7 +24,7 @@ function fixture() {
   return { root, steer, lower, front, arm, rear };
 }
 
-for (const id of [hp, la]) {
+for (const id of [hp, la, touring]) {
   test(id + " averages unordered contacts, steers about rake and spins only the hubs", () => {
     const { root, steer, lower, front, arm, rear } = fixture();
     const rig = bindElectraGlide(root, id);
@@ -143,6 +144,7 @@ test("patrol lenses follow their anchors and respect headlights and reduced moti
   assert.equal(mountElectraLights(root, la), undefined);
   const lenses = [add(steer, "PATROL_RED_FRONT", new Mesh()), add(steer, "PATROL_BLUE_FRONT", new Mesh()),
     add(root, "PATROL_RED_REAR", new Mesh()), add(root, "PATROL_BLUE_REAR", new Mesh())];
+  assert.equal(mountElectraLights(root, touring), undefined, "civilian never mounts police lights even with stray lens nodes");
   const lights = mountElectraLights(root, la);
   const [red, blue, tailRed, tailBlue] = lenses.map(lens => lens.children[0]);
   assert.equal(red.visible, false);
@@ -176,8 +178,8 @@ test("patrol lenses follow their anchors and respect headlights and reduced moti
 });
 
 // Optional geometry smoke tests for private, unregistered candidates.
-// Set ELECTRA_GLIDE_HP and/or ELECTRA_GLIDE_LA to local, self-contained GLBs.
-for (const [id, path] of [[hp, process.env.ELECTRA_GLIDE_HP], [la, process.env.ELECTRA_GLIDE_LA]]) {
+// Set ELECTRA_GLIDE_HP, ELECTRA_GLIDE_LA and/or ELECTRA_GLIDE_TOURING to local GLBs.
+for (const [id, path] of [[hp, process.env.ELECTRA_GLIDE_HP], [la, process.env.ELECTRA_GLIDE_LA], [touring, process.env.ELECTRA_GLIDE_TOURING]]) {
   if (!path) continue;
   test(id + " binds the decoded candidate and keeps both wheels attached", async () => {
     const { readFile } = await import("node:fs/promises");
@@ -192,8 +194,15 @@ for (const [id, path] of [[hp, process.env.ELECTRA_GLIDE_HP], [la, process.env.E
     const rig = bindElectraGlide(root, id);
     assert.ok(rig, "missing or invalid hierarchy");
     const lights = mountElectraLights(root, id);
-    assert.ok(lights, "no named patrol lenses");
-    assert.equal(lights.update(0, true, false), true);
+    if (id === touring) {
+      assert.equal(lights, undefined);
+      assert.ok(root.getObjectByName("TOUR_AUX_L"));
+      assert.ok(root.getObjectByName("TOUR_REFLECTOR_R"));
+      assert.equal(root.getObjectByName("MIC_LEAD"), undefined);
+    } else {
+      assert.ok(lights, "no named patrol lenses");
+      assert.equal(lights.update(0, true, false), true);
+    }
     const steer = root.getObjectByName("STEER"), arm = root.getObjectByName("SWINGARM");
     const front = root.getObjectByName("WHEEL_F"), rear = root.getObjectByName("WHEEL_R");
     const center = node => node.getWorldPosition(new Vector3());
@@ -256,7 +265,7 @@ for (const [id, path] of [[hp, process.env.ELECTRA_GLIDE_HP], [la, process.env.E
         }
       }
     }
-    lights.dispose();
+    lights?.dispose();
   });
 }
 

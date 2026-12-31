@@ -1,4 +1,4 @@
-//! Stock police Electra Glides use two paired ray contacts on each narrow tire.
+//! Stock touring and police Electra Glides use two paired ray contacts on each narrow tire.
 use super::{GT86, StagingTestVehicle, VehicleConfig};
 use rapier3d::prelude::*;
 use std::sync::LazyLock;

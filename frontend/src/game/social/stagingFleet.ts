@@ -1,4 +1,4 @@
-import { electraReleaseReady } from "../../vehicles/electraFleet";
+import { electraReleaseReady, isPoliceElectra, touringElectraReady } from "../../vehicles/electraFleet";
 import { ae86Edition } from "../../vehicles/ae86Installed";
 import { bajaDetail } from "../../vehicles/tacomaBaja";
 import { WRX_STI, rallyDonor } from "../../vehicles/cosmetics/wrxRallyChoice";
@@ -28,7 +28,8 @@ export function availableFleet() {
 export function availableGarageFleet() {
   if (!stagingAssetsEnabled) return [];
   return [...availableFleet(), ...workshopTrucks.filter(truck => assetAvailable(truck.url)),
-    ...(electraReleaseReady(assetAvailable) ? electraGlides : [])];
+    ...electraGlides.filter(bike => isPoliceElectra(bike.id)
+      ? electraReleaseReady(assetAvailable) : touringElectraReady(assetAvailable))];
 }
 
 // Keep source IDs, portraits and saved references addressable. Only the

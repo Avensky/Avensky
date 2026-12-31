@@ -18,5 +18,10 @@
     "url": "/models/staging-driving/electra-glide-vesper.glb",
     "size": 14914876,
     "sha256": "96dd3b9a9bc0eb4aaf00faef6ffe18143371c72c762679c4ea29d5776d5e48af"
+  },
+  {
+    "url": "/models/staging-driving/electra-glide-touring.glb",
+    "size": 9701224,
+    "sha256": "6eec28186ad0d00c34dfcdfc720e5172c159e78c15745300c65af16089d539a2"
   }
 ]

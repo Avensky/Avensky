@@ -1,4 +1,4 @@
-import policeProfiles from "../../../avenlab-server/src/assets/electra-glides.json" with { type: "json" };
+import electraProfiles from "../../../avenlab-server/src/assets/electra-glides.json" with { type: "json" };
 import portraits from "./roadPortraitIds.json" with {type:"json"};
 import workshopModels from "../../scripts/staging-truck-previews.json" with { type: "json" };
 import workshopProfiles from "../../../avenlab-server/src/assets/workshop-trucks.json" with { type: "json" };
@@ -60,7 +60,7 @@ export const workshopTrucks: StagingTestVehicle[] = workshopProfiles.map(fit => 
   const { label, url } = workshopMetadata.get(fit.id)!;
   return { ...fit, motion: "ground", label, url, wheels: [], transform: undefined };
 });
-export const electraGlides: StagingTestVehicle[] = policeProfiles.map(profile => ({
+export const electraGlides: StagingTestVehicle[] = electraProfiles.map(profile => ({
   ...profile, motion: "ground", wheels: [], transform: undefined,
 }));
 const byId = new Map([...stagingTestVehicles,...normalizedRoad,...workshopTrucks,...electraGlides].map(vehicle => [vehicle.id, vehicle]));
