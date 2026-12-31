@@ -10,15 +10,35 @@ struct Station {
     deck: Faces,
     soil: Faces,
     walks: Faces,
+    lot: Lot,
     cut: Vec<[f64; 4]>,
     bank: Vec<[f64; 5]>,
     #[cfg(test)]
     routes: std::collections::BTreeMap<String, Vec<super::Vertex>>,
 }
 
+#[derive(Deserialize)]
+struct Lot {
+    cars: Vec<Bay>,
+    #[cfg(test)]
+    vacant: Vec<Bay>,
+}
+
+#[derive(Deserialize)]
+struct Bay {
+    x: f32,
+    y: f32,
+    z: f32,
+    yaw: f32,
+}
+
 static STATION: LazyLock<Station> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../palmStation.json")).expect("Palm station approach")
 });
+
+pub(super) fn parked_cars() -> impl Iterator<Item = (super::Vertex, f32)> {
+    STATION.lot.cars.iter().map(|c| ([c.x, c.y, c.z], c.yaw))
+}
 
 // The old deck is selected by face centroid, using half-open bounds.
 // Earth is lowered by vertex instead, including shared cell edges.
@@ -94,9 +114,80 @@ pub(crate) fn guide(west: bool) -> Vec<super::Vertex> {
     }
 }
 
+#[cfg(test)]
+fn station_key(x: f32, z: f32) -> super::super::Key {
+    use crate::world::regional_mixed_room::FRAME;
+    (
+        ((FRAME[0] + f64::from(x)) / 10.).floor() as i32 * 10,
+        ((-FRAME[1] - f64::from(z)) / 10.).ceil() as i32 * 10,
+    )
+}
+
+#[test]
+fn regional_palm_station_parked_cars_block_only_occupied_bays() {
+    use crate::world::regional_mixed_room::{native_pavement, tests::palm_fixture};
+    use rapier3d::prelude::*;
+
+    let (mut world, mut room) = palm_fixture();
+    let groups = InteractionGroups::new(Group::GROUP_1, Group::GROUP_2);
+    // The public fixture installs the paged road, but omits fixed structures.
+    super::structures(&mut world, groups);
+    let lot = &STATION.lot;
+    assert!(!lot.cars.is_empty() && !lot.vacant.is_empty());
+    let config = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
+    let mut check = |[x, y, z]: super::Vertex, occupied: bool, yaw: Option<f32>| {
+        room.swap(&mut world, &[station_key(x, z)].into()).unwrap();
+        if let Some(yaw) = yaw {
+            let pose = Isometry::new(
+                vector![x, y + config.nominal_chassis_y(0.), z],
+                vector![0., yaw, 0.],
+            );
+            assert_eq!(
+                world.vehicle_pose_clear(RigidBodyHandle::invalid(), config, pose),
+                !occupied,
+                "BRZ clearance at {x} {z}"
+            );
+        }
+        let ray = Ray::new(point![x, y + 3., z], -Vector::y());
+        let (handle, distance) = world
+            .query_pipeline
+            .cast_ray(
+                &world.bodies,
+                &world.colliders,
+                &ray,
+                3.25,
+                true,
+                QueryFilter::only_fixed().exclude_sensors(),
+            )
+            .unwrap_or_else(|| panic!("missing parking surface at {x} {z}"));
+        let hit = &world.colliders[handle];
+        if occupied {
+            assert!(hit.parent().is_some() && !native_pavement(hit));
+            assert_eq!(hit.collision_groups(), groups);
+            assert_eq!(
+                hit.shape().as_cuboid().unwrap().half_extents,
+                vector![0.95, 0.725, 2.2]
+            );
+            assert!((distance - 1.55).abs() < 0.004, "car height at {x} {z}");
+        } else {
+            assert!(native_pavement(hit), "blocked access at {x} {z}");
+            assert!((distance - 3.).abs() < 0.03, "pavement at {x} {z}");
+        }
+    };
+    for car in &lot.cars {
+        check([car.x, car.y, car.z], true, Some(car.yaw));
+    }
+    for bay in &lot.vacant {
+        check([bay.x, bay.y, bay.z], false, Some(bay.yaw));
+    }
+    for &p in parking_guide() {
+        check(p, false, None);
+    }
+}
+
 #[test]
 fn regional_palm_station_protects_the_freeway_and_pedestrian_surfaces() {
-    use crate::world::regional_mixed_room::{FRAME, tests::palm_fixture};
+    use crate::world::regional_mixed_room::tests::palm_fixture;
     use rapier3d::prelude::*;
 
     let (mut world, mut room) = palm_fixture();
@@ -112,11 +203,7 @@ fn regional_palm_station_protects_the_freeway_and_pedestrian_surfaces() {
     // is firm footing and never contributes a tagged street or a jump.
     for &[a, b, c] in &STATION.walks {
         let [x, y, z] = std::array::from_fn(|i| (a[i] + b[i] + c[i]) / 3.);
-        let key = (
-            ((FRAME[0] + f64::from(x)) / 10.).floor() as i32 * 10,
-            ((-FRAME[1] - f64::from(z)) / 10.).ceil() as i32 * 10,
-        );
-        room.swap(&mut world, &[key].into()).unwrap();
+        room.swap(&mut world, &[station_key(x, z)].into()).unwrap();
         let ray = Ray::new(point![x, y + 0.5, z], -Vector::y());
         let (handle, distance) = world
             .query_pipeline

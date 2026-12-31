@@ -94,6 +94,32 @@ function fixture(){
   return {core,panels};
 }
 
+test("FR-S trail lights follow the panel and four guards remain on the body through damage and swaps",()=>{
+  const {core,panels}=fixture();
+  const hood=new Mesh(new BoxGeometry(1.3,.04,1.08),new MeshStandardMaterial({name:"Body"}));
+  hood.userData={coastPart:"Hood",coastMask:15};
+  hood.position.set(0,.72,1.3);
+  panels.add(hood);
+  const rig=assembleCoast(core,panels);
+  const style={coast_base:"frs",trailKit:"baja"};
+  for(const variant of [2,4,8,1]) {
+    rig.choose(variant,0,style);
+    const rail=rig.hood.getObjectByName("Rally optic");
+    assert.ok(rail?.visible && rail.parent.visible);
+    assert.equal(rig.root.children.filter(item=>item.name==="Avensky Rally hardware").length,1);
+    const flap=rig.root.getObjectByName("Rally rubber");
+    flap.geometry.computeBoundingBox();
+    const {min,max}=flap.geometry.boundingBox;
+    assert.ok(min.x<-.75 && max.x>.75 && min.z<-1.5 && max.z>.75 && min.y>.08);
+    rig.choose(variant,3<<12,style);
+    assert.equal(rail.parent.visible,false);
+  }
+  rig.choose(1,0,{trailKit:"factory"});
+  assert.equal(rig.root.getObjectByName("Avensky Rally hardware"),undefined);
+  assert.equal(panels.children.includes(hood),true);
+  rig.dispose();
+});
+
 test("four fits share one chassis, revert by base, and never include a second set of body panels",()=>{
   const {core,panels}=fixture(), fit=assembleCoast(core,panels);
   const same=fit.root.getObjectByName("DoorR");

@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { JSDOM } from "jsdom";
+import { act, createElement } from "react";
+import { createServer } from "vite";
+
+test("The street review generates each I-5 approach on request and clears stale results", async () => {
+  const {window} = new JSDOM('<div id="root"></div>', {url:"http://localhost/", pretendToBeVisual:true});
+  const {document, localStorage, HTMLElement, Element, Event, CustomEvent} = window;
+  const globals = {window, document, localStorage, HTMLElement, Element, Event, CustomEvent, IS_REACT_ACT_ENVIRONMENT:true};
+  const previous = new Map(Object.keys(globals).map(k=>[k, Object.getOwnPropertyDescriptor(globalThis,k)]));
+  for (const [k,value] of Object.entries(globals)) Object.defineProperty(globalThis,k,{value,configurable:true});
+  window.HTMLCanvasElement.prototype.getContext=()=>null;
+  let root, vite;
+  try {
+    const {createRoot}=await import("react-dom/client");
+    let loaded=false;
+    vite=await createServer({root:fileURLToPath(new URL("../",import.meta.url)), configFile:false,
+      esbuild:{jsx:"automatic"}, optimizeDeps:{noDiscovery:true}, appType:"custom", logLevel:"error",
+      plugins:[{name:"review-test", enforce:"pre", load(id){
+        if (id.endsWith(".css")) return "";
+        if (id.endsWith("/roads/coronadoCorridor.ts")) loaded=true;
+      }}], server:{middlewareMode:true,hmr:false,ws:false}});
+    const load=file=>vite.ssrLoadModule("/src/worldBuilder/"+file);
+    const {CorridorReview}=await load("panels/CorridorReview.tsx");
+    root=createRoot(document.getElementById("root"));
+    await act(async()=>root.render(createElement(CorridorReview)));
+    const review=document.querySelector(".ww-corridor");
+    review.querySelector("summary").click();
+    const click=label=>[...review.querySelectorAll('[role="button"],button')].find(b=>b.textContent===label).click();
+    const before=JSON.stringify(localStorage);
+    assert.equal(loaded,false);
+    for (const approach of ["northbound","southbound"]) {
+      if (approach==="southbound") await act(async()=>click("I-5 South"));
+      assert.equal(review.querySelector("svg"),null);
+      let route;
+      await act(async()=>{
+        click("Generate corridor");
+        const {buildCoronadoCorridor}=await load("roads/coronadoCorridor.ts");
+        route=buildCoronadoCorridor(approach);
+      });
+      assert.match(review.textContent,/Last native check failed · Drive blocked/);
+      assert.ok(review.textContent.includes((route.lengthM/1000).toFixed(2)+" km"));
+      assert.ok(review.textContent.includes(route.maxGradePct.toFixed(1)+"%"));
+      assert.equal(review.querySelectorAll(".ww-route-overview polyline").length,route.sections.filter(s=>s.guide.length).length);
+      assert.ok(review.querySelectorAll(".ww-joint-plan polygon").length>10);
+      const join=review.querySelector("select");
+      assert.equal(join.selectedOptions[0].textContent,"Orange Avenue");
+      const oldPlan=review.querySelector(".ww-joint-plan svg").innerHTML;
+      await act(async()=>{join.value="1";join.dispatchEvent(new Event("change",{bubbles:true}));});
+      assert.notEqual(review.querySelector(".ww-joint-plan svg").innerHTML,oldPlan);
+      assert.equal(review.querySelectorAll("svg path").length,route.holds.length);
+      assert.deepEqual([...review.querySelectorAll("li")].map(li=>li.textContent),route.holds.map(h=>h.name));
+      assert.deepEqual([...review.querySelectorAll("tbody tr")].map(tr=>[
+        tr.cells[0].firstChild.textContent,+tr.cells[1].textContent,+tr.cells[2].textContent
+      ]),route.sections.map(s=>[s.name,s.lanes,s.opposing]));
+    }
+    assert.equal(JSON.stringify(localStorage),before);
+  } finally {
+    if(root) await act(async()=>root.unmount());
+    await vite?.close();
+    window.close();
+    for(const [k,descriptor] of previous) {
+      if(descriptor) Object.defineProperty(globalThis,k,descriptor);
+      else delete globalThis[k];
+    }
+  }
+});

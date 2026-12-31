@@ -19,6 +19,7 @@ on:
       - 'frontend/scripts/staging-baja-detail.json'
       - 'frontend/scripts/staging-private-asset-catalogs.json'
       - 'frontend/src/vehicles/tacomaBaja.ts'
+      - 'frontend/src/vehicles/fleetFamilies.ts'
       - 'frontend/src/vehicles/tools/bajaWheels.ts'
       - 'frontend/src/game/preview/GarageFleetPreview.tsx'
       - 'frontend/src/vehicles/engine/fleetBays.json'
@@ -27,6 +28,9 @@ on:
       - 'frontend/src/game/preview/garageAlloy.ts'
       - 'frontend/src/game/preview/fleetCheck.ts'
       - 'frontend/src/game/preview/FleetCheckPage.tsx'
+      - 'frontend/src/game/preview/VehicleReview.tsx'
+      - 'frontend/src/game/preview/garageFixtureModels.ts'
+      - 'frontend/scripts/staging-garage-workshop-models.json'
       - 'frontend/src/game/preview/patrolPortrait.ts'
       - 'frontend/src/vehicles/cosmetics/trialFinish.ts'
       - 'frontend/src/vehicles/cosmetics/useTrialPaint.ts'
@@ -160,7 +164,15 @@ jobs:
           assert all(re.fullmatch('review-[a-z0-9-]+',r['id']) for r in batch)
           json.dump(batch,open('batch.json','w'))
           atlas=assets['/textures/vehicles/normalized-portraits.webp']
-          ids=[r['sha256'] for r in batch]+[atlas['sha256']]
+          # VehicleReview mounts the five standard workshop props in the same canvas.
+          workshop=json.load(open('frontend/scripts/staging-garage-workshop-models.json'))
+          room=[]
+          for bundle in ('furniture','wheel-service'):
+              url=f'/models/world/garage-workshop/{bundle}.glb'
+              assert all(assets[url][k]==workshop[url][k] for k in ('size','sha256'))
+              room.append(dict(url=url,size=assets[url]['size'],sha256=assets[url]['sha256']))
+          json.dump(room,open('room.json','w'))
+          ids=[r['sha256'] for r in batch+room]+[atlas['sha256']]
           assert all(re.fullmatch('[a-f0-9]{64}',i) for i in ids)
           prefix='arn:aws:s3:::caring-vegan/staging/objects/'
           policy=dict(Version='2012-10-17',Statement=[dict(Effect='Allow',Action='s3:GetObject',Resource=[prefix+i for i in ids])])

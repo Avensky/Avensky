@@ -40,6 +40,7 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
   return new ShaderMaterial({
     uniforms:{hinge:{value:new Vector3(...AE_HINGE)},redMask:{value:mask}},
     defines: { ...(profile instanceof BufferGeometry ? { MEASURED_COVER:1 } : {}),
+      ...(profile instanceof BufferGeometry && profile.userData.moldedLenses ? { MOLDED_LENSES:1 } : {}),
       ...(mask ? { PROFILE_RED_MASK:1 } : {}), ...(ae86 ? { AE86_OPTICS:1 } : {}),
       ...(fitted ? { PROJECTOR_OPTICS:1 } : ae86 ? {} : { FITTED_LENSES:1 }),
       ...(profile === lensProfiles.supra ? { SUPRA_PLATE:1 } : {}),
@@ -245,7 +246,14 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
               float gap=smoothstep(.017,.027,radius)*(1.-smoothstep(.027,.035,radius));
               float bezel=detail*gap*(optic.w>1.5 ? .35 : .82);
               lit.rgb=mix(lit.rgb,vec3(.025,.037,.051),bezel);
-              lit.a=edge*max(bezel,min(1.,.045+.98*core+.94*halo));
+              #ifdef MOLDED_LENSES
+                // Let the bowl read through the lens. A cooler rim surrounds
+                // the white projector, with a wider hot spot on high beam.
+                lit.rgb=mix(vec3(.62,.77,.97),vec3(1.,.99,.95),core);
+                lit.a=edge*min(1.,.055+.96*core+.46*halo)*(1.-.67*bezel);
+              #else
+                lit.a=edge*max(bezel,min(1.,.045+.98*core+.94*halo));
+              #endif
             #endif
           }
           if(role==5.){
@@ -270,7 +278,14 @@ function surfaceMaterial(profile: RoadLensProfile | BufferGeometry, mask?:DataTe
                 float detail=1.-smoothstep(.18,.55,max(span.x,span.y));
                 vec2 led=(fract(pitch+.5)-.5)*2.6;
                 float hot=mix(.12,1./(1.+5.*dot(led,led)),detail);
-                lit.rgb+=vec3(.28,.16,.055)*hot;
+                #ifdef MOLDED_LENSES
+                  // Keep red pigment between the diodes under braking;
+                  // a dim running lamp leaves the molded substrate visible.
+                  lit.rgb=mix(vec3(.87,.004,.001),vec3(1.,.074,.012),hot);
+                  lit.a*=.84+.16*hot;
+                #else
+                  lit.rgb+=vec3(.28,.16,.055)*hot;
+                #endif
               }
             #endif
             lit.rgb*=.95+prism;

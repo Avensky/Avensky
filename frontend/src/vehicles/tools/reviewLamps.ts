@@ -1,5 +1,6 @@
 import { grPane, isGrKit, measureGrKit } from "./grSupraLamps.ts";
 import { hasStockProjectors, measureStockProjectors } from "./stockRoadDetails.ts";
+import { usesMoldedLamps } from "./lampHardware.ts";
 import { model3VisualId } from "./model3Optics.ts";
 import { torreyProjectors } from "./torreyOptics.ts";
 import { Box3, BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, SkinnedMesh, Vector3, type Object3D } from "three";
@@ -29,6 +30,7 @@ function model3Lights(atlas = ""): Part[] {
     [atlas || "right_front_light", 170, 879, 1, -.676, -.497, .614, .683, 1.832, 1.917],
     [atlas || "left_front_light", 167, 858, 1, .497, .677, .614, .683, 1.832, 1.917],
     [atlas || "breaklight_l", 302, 1632, 4, -.740, .740, .869, .878, -2.284, -2.225],
+    [atlas || "breaklight_l", 413, 2436, 5, -.337, .337, 1.119, 1.131, -2.096, -2.020],
   ];
 }
 
@@ -135,6 +137,16 @@ const parts = new Map<string, Part[]>([
   ]],
 ]);
 
+function matchesDraw([name, vertices, indices]: Part, slot: string, g: BufferGeometry) {
+  return slot === name && g.getAttribute("position")?.count === vertices && (g.index?.count ?? 0) === indices;
+}
+
+// Reuse the exact dedicated draw signatures for the unlit hardware. A
+// shared glass, chrome or atlas name alone cannot identify a light.
+export function reviewLampRole(id: string, mesh: Mesh, slot: string) {
+  return parts.get(id)?.find(part => matchesDraw(part, slot, mesh.geometry))?.[3];
+}
+
 function matches({ min, max }: Box3, [left, right, bottom, top, back, front]: number[]) {
   return Math.max(Math.abs(min.x - left), Math.abs(max.x - right),
     Math.abs(min.y - bottom), Math.abs(max.y - top),
@@ -173,10 +185,20 @@ export function sportProjectors(geometry: BufferGeometry, matrix: Matrix4) {
   return selected;
 }
 
+// The rally car has a shared outer lens. Power only the combination
+// pods below the reverse chambers, and only with the measured pair fitted.
+const rallyStops: Part[] = [
+  ["mat_3", 94, 276, 4, .622, .730, .672, .791, -2.037, -1.963],
+  ["mat_3", 94, 276, 4, -.722, -.614, .672, .791, -2.037, -1.963],
+];
+
 function lampPlan(id: string, root: Object3D) {
   // The original Baja still loads when the optional truck is unavailable.
   if (id === "review-tacoma-baja" && !root.getObjectByName("TT27_Sprung")) return;
-  return parts.get(model3VisualId(id, root));
+  const plan = parts.get(model3VisualId(id, root));
+  if (plan && id === "review-wrx-sti-spec-c" && root.getObjectByName("x0_light_combi_pod_bl") &&
+      root.getObjectByName("x0_light_combi_pod_br")) return [...plan, ...rallyStops];
+  return plan;
 }
 
 // The STI's four high bulbs protrude up to 3.22 mm from their cover.
@@ -265,8 +287,7 @@ export function measureReviewLamps(id: string, root: Object3D) {
     const { geometry, material } = mesh, position = geometry.getAttribute("position");
     if (!position || position.itemSize !== 3 || geometry.drawRange.start !== 0 ||
         geometry.drawRange.count < (geometry.index?.count ?? position.count)) return;
-    const candidates = plan.filter(([name, vertices, indices]) => name === material.name &&
-      position.count === vertices && (geometry.index?.count ?? 0) === indices);
+    const candidates = plan.filter(part => matchesDraw(part, material.name, geometry));
     if (!candidates.length) return;
     matrix.multiplyMatrices(local, mesh.matrixWorld);
     box.makeEmpty();
@@ -280,13 +301,15 @@ export function measureReviewLamps(id: string, root: Object3D) {
       found.get(part)!.push(mesh);
     }
   });
-  if (plan.some(part => part[3] !== 5 && found.get(part)?.length !== 1)) return;
+  const missing = (part: Part) => found.get(part)?.length !== 1;
+  if (plan.some(part => part[3] !== 5 && !rallyStops.includes(part) && missing(part))) return;
+  const skipRallyStops = id === "review-wrx-sti-spec-c" && rallyStops.some(missing);
 
   const xyz: number[] = [], roles: number[] = [], indices: number[] = [];
   let headlights = 0, brakes = 0;
   for (const part of plan) {
     // A missing auxiliary stop must never disable the primary lamps.
-    if (part[3] === 5 && found.get(part)?.length !== 1) continue;
+    if ((part[3] === 5 && missing(part)) || (skipRallyStops && rallyStops.includes(part))) continue;
     const mesh = found.get(part)![0], role = part[3];
     const position = mesh.geometry.getAttribute("position");
     matrix.multiplyMatrices(local, mesh.matrixWorld);
@@ -381,6 +404,7 @@ export function measureReviewLamps(id: string, root: Object3D) {
   geometry.setAttribute("position", new BufferAttribute(new Float32Array(xyz), 3));
   geometry.setAttribute("lensRole", new BufferAttribute(new Uint8Array(roles), 1));
   geometry.setIndex(indices);
+  if (usesMoldedLamps(id)) geometry.userData.moldedLenses = true;
   return { geometry, headlights, brakes };
 }
 

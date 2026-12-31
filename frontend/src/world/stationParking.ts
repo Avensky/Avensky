@@ -2,10 +2,7 @@ import type { avenueBrush } from "./palmAvenue.ts";
 
 type Brush = ReturnType<typeof avenueBrush>;
 type Rail = { x:number; y:number; z:number };
-type Lot = {
-  west:number; east:number; aisles:number[]; aisleHalf:number;
-  depth:number; pitch:number; first:number; count:number;
-};
+type Lot = typeof import("../../../avenlab-server/src/world/palmStation.json").lot;
 const white=3, steel=8, blue=9, dark=15, silver=17, light=21, red=22;
 
 // Street-side shelter on the north walk. Keep the bench and posts at
@@ -39,21 +36,65 @@ function shelter(g:Brush,rail:Rail) {
 
 export function stationParking(g:Brush,rail:Rail,lot:Lot) {
   const {y,z}=rail;
-  const {east,aisles,aisleHalf,depth,pitch,first,count}=lot;
-  const stripe=(x:number,v:number,w:number,b:number)=>{
-    const l=x-w/2,r=x+w/2,a=v-b/2,c=v+b/2,h=y+.026;
-    g.quad(white,[l,h,a],[l,h,c],[r,h,c],[r,h,a]);
-  };
-  for(const v of aisles) {
-    for(const d of [-1,1]) {
-      const centre=v+d*(aisleHalf+depth/2);
-      for(let i=0;i<=count;i++) stripe(first+i*pitch,centre,.1,depth-.1);
-      stripe(first+count*pitch/2,v+d*(aisleHalf+depth),count*pitch+.1,.1);
+  const {plaza:{east},spine}=lot;
+  function paint(layer:number,x:number,v:number,w:number,b:number,yaw=0,h=y+.026) {
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    const p=(i:number,j:number)=>[x+w*i*c+b*j*s,h,v-w*i*s+b*j*c];
+    g.quad(layer,p(-.5,-.5),p(-.5,.5),p(.5,.5),p(.5,-.5));
+  }
+  for(const {x,z:v,yaw,count,depth,pitch,back} of lot.rows) {
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    for(let i=0;i<=count;i++) {
+      const u=(i-.5)*pitch;
+      paint(white,x+c*u,v-s*u,.094,depth-.06,yaw);
     }
-    // Exit bar behind the sidewalk. Never close off the west end of an
-    // aisle, which forms the return loop behind the parked vehicles.
-    stripe(east-.39,v+aisleHalf/2,.27,aisleHalf-.3);
-    for(let k=-4;k<=4;k++) stripe(east+1.075,v+k*.95,1.85,.34);
+    const d=back*(depth/2-.05), u=(count-1)*pitch/2;
+    paint(white,x+c*u+s*d,v-s*u+c*d,pitch*count,.1,yaw);
+  }
+
+  // A line of inset pavers connects each pair of ranks. Leave the
+  // crossings flush and keep the two branches clear of parked cars.
+  for(const v of [96,118,140,162,184,203]) {
+    const count=v===203?4:10;
+    for(let i=0;i<count;i++) {
+      const a=z-v+(i-(count-1)/2)*1.28;
+      paint(7,spine,a,3.22,1.24);
+      for(const d of [-1,1]) paint(14,spine+d*1.73,a,.14,1.24);
+    }
+    if(v!==203) for(let i=0;i<8;i++) paint(white,spine,z-v-7.4-i*1.12,2.45,.35);
+  }
+  for(const v of lot.links) {
+    for(let x=lot.plaza.west+6.56;x<spine-2.1;x+=.95) paint(white,x,v,.36,1.94);
+  }
+
+  // Short diagonal buffer marks along the exposed edge of each
+  // rounded end island distinguish it from a vacant stall.
+  for(const b of lot.beds) {
+    if(b.y!==y || b.d!==2.56) continue;
+    const d=b.x<rail.x+30?-1:1;
+    for(let a=1;a<b.w-.5;a+=.9)
+      paint(white,b.x+d*1.72,b.z-b.w/2+a,.084,.84,d*.75);
+  }
+  // Cut stone bands extend around the seating, with a brass guide
+  // down the centre of the approach from the bus shelter.
+  const p=lot.pavilions[0];
+  for(const d of [-1,1]) {
+    for(let i=0;i<5;i++)
+      paint(10,p.x,p.z+d*(2.82+i*.33),13.5,.23,0,p.y+.009);
+    paint(16,p.x+d*1.04,p.z+4.84,.06,4.08,0,p.y+.015);
+  }
+
+  // Sweep a continuous concrete curb along the outer drive. Extrude
+  // to the fill so there is no daylight under the asphalt at the bend.
+  function rim(i:number,w:number,h:number) {
+    const [x,v]=lot.edge[i], a=lot.edge[Math.max(0,i-1)], b=lot.edge[Math.min(i+1,lot.edge.length-1)];
+    const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+    return [x-dz*w/len,y+h,v+dx*w/len];
+  }
+  for(let i=1;i<lot.edge.length;i++) {
+    for(const [a,h,b,k] of [[0,-.42,0,.13],[0,.13,.25,.13],[.25,.13,.25,-.42]])
+      g.quad(7,rim(i-1,a,h),rim(i,a,h),rim(i,b,k),rim(i-1,b,k));
+    g.quad(white,rim(i-1,-.38,.025),rim(i,-.38,.025),rim(i,-.48,.025),rim(i-1,-.48,.025));
   }
   shelter(g,rail);
   // The low rail ends before the first access aisle.
@@ -61,7 +102,6 @@ export function stationParking(g:Brush,rail:Rail,lot:Lot) {
   for(let i=0;i<=10;i++) g.post(steel,railX,y-.42,z-23-i*2,.04,1.45);
   for(const h of [.5,1]) g.box(steel,railX,y+h,z-33,.065,.065,20);
   g.lamp(east+.35,y+.13,z-34,1,0);
-  g.lamp(east+.35,y+.13,z-65,1,0);
   const signX=railX-.65;
   g.post(steel,signX,y-.42,z-42,.061,2.94);
   g.sign({kind:"street",text:"PARKING",position:[signX,y+2.66,z-42],yaw:0,width:2.35,height:.58,both:true});

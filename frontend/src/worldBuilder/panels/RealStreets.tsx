@@ -6,6 +6,8 @@ import { estimateStrandGrade } from "../roads/strandGrade.ts";
 import { lakeMap } from "../generation/lakeAster.ts";
 import { checkLiveDistrict } from "../generation/liveDistrict.ts";
 import { createWorldProject } from "../state/builderActions";
+import { PalmGridReview } from "./PalmGridReview";
+import { CorridorReview } from "./CorridorReview";
 import "./realStreets.css";
 
 const caption = "Barrio Logan streets and the SR-75 deck · 1:1 update";
@@ -58,6 +60,8 @@ export default function RealStreets({run}:{run:(work:()=>Promise<unknown>, label
   };
 
   return <section className="ww-real-streets" aria-label="Real street builder">
+    <PalmGridReview/>
+    <CorridorReview/>
     <h3>Barrio Logan &amp; Coronado Bridge</h3>
     <p>1:1 · 2025 U.S. Census street lines. Adjust estimated lanes and grades before building. The bridge ends at the surveyed cuts. Its ramps are still separate.</p>
     <svg viewBox={district?"1130 1260 1200 1160":"-210 1210 2600 2180"} role="img" aria-label="Street grid in teal and five-lane bridge in gold">

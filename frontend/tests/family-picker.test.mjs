@@ -9,9 +9,10 @@ import bajaDetail from "../scripts/staging-baja-detail.json" with { type: "json"
 const standard = "review-model-3-standard-source", realistic = "review-model-3-realistic-graphics";
 const rz = "review-gr86-zn8-xeno-rz", wide = "review-gr86-zn8-xeno-wide";
 const trueno = "review-trueno-ae86-pandem-v1", specC = "review-wrx-sti-spec-c";
+const zx = "review-kawasaki-ninja-zx-6r", custom = "review-kawasaki-ninja-cyberpunk";
 
 test("the in-world picker groups installed builds and launches the exact photographed edition", async t => {
-  const installed = [standard, realistic, rz, wide, trueno, specC, "review-wrx-sti-sti", "review-tacoma-baja"];
+  const installed = [standard, realistic, rz, wide, zx, custom, trueno, specC, "review-wrx-sti-sti", "review-tacoma-baja"];
   const urls = installed.map(id => catalog.find(c => c.id === id).url);
   urls.push(bajaDetail[0].url, "/textures/vehicles/normalized-portraits.webp");
   const paths = Object.fromEntries(urls.map(url => [url, true]));
@@ -72,12 +73,12 @@ test("the in-world picker groups installed builds and launches the exact photogr
   const launch = () => [...document.querySelectorAll('[role="button"]')].find(el => el.textContent === "Switch vehicle");
   const portrait = () => document.querySelector(".fleet-portrait img").style.cssText;
 
-  for (const [current, next] of [[realistic, standard], [standard, realistic]]) {
+  for (const [current, next] of [[realistic, standard], [standard, realistic], [custom, zx], [zx, custom]]) {
     await open(current);
-    assert.deepEqual(values(vehicle()).filter(id => [realistic, standard].includes(id)), [current]);
+    assert.deepEqual(values(vehicle()).filter(id => [current, next].includes(id)), [current]);
     assert.equal(vehicle().selectedOptions[0].text, fleetFamilyLabel(current) + " (current)");
     assert.equal(build().value, current);
-    assert.deepEqual(values(build()).sort(), [realistic, standard].sort());
+    assert.deepEqual(values(build()).sort(), [current, next].sort());
     assert.equal(build().selectedOptions[0].text, buildLabel(current) + " (current)");
     assert.equal(launch().getAttribute("aria-disabled"), "true");
     const image = portrait();

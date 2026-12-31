@@ -77,7 +77,13 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
   const { useGameStore: game } = await load("store/presentation/gameStore");
   const { usePreferencesStore: preferences } = await load("store/preferences/preferencesStore");
   const { warmed, failPreload } = await vite.ssrLoadModule("virtual:garage-runtime");
-  const catalog = await readFile(new URL("../public/world-builder/catalog.json", import.meta.url), "utf8");
+  const catalog = await readFile(new URL("../public/world-builder/catalog.json", import.meta.url), "utf8").catch(async error => {
+    if (error.code !== "ENOENT") throw error;
+    // Source-only checkouts ship the map index without the public world assets.
+    // Feed the same map IDs through the live manifest parser and admission checks.
+    const index = JSON.parse(await readFile(new URL("../src/store/selection/generated/maps.json", import.meta.url), "utf8"));
+    return JSON.stringify({ maps: index.map(({ id, name, desc }) => ({ map_id:id, name, desc, file:`${id}_colliders.json` })) });
+  });
   t.mock.method(globalThis, "fetch", async url => {
     assert.match(String(url), /^\/world-builder\/catalog\.json\?/);
     return new Response(catalog);
@@ -128,7 +134,9 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     const view = {...social.getState().view, worlds:[marina,main], main_world_id:main.id, regional_world_id:main.id};
     social.setState({view});
     const reply = (request,data) => receiveSocialResult({request_id:request.request_id,ok:true,data});
-    assert.equal(garageTrialWorld(view,"stage-tatra-815"),marina);
+    assert.equal(garageTrialWorld(view,"stage-tatra-815"),undefined, "regional garage cannot switch the player to a separate marina");
+    await assert.rejects(launchGarageFleet("stage-tatra-815",()=>true),/unavailable/);
+    assert.equal(garageTrialWorld({...view,regional_world_id:null},"stage-tatra-815"),marina);
     for (const motorcycle of [sheriffElectra, cityElectra]) {
       assert.equal(garageTrialWorld(view,motorcycle),main);
       assert.equal(garageTrialWorld({...view,regional_world_id:null},motorcycle),undefined);

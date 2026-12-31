@@ -17,7 +17,11 @@ import loop from "../avenlab-server/src/world/palmLoop.json" with {type:"json"};
 const arg=process.argv[2]??"--check";
 // Read a single editor recipe or a list. Export reusable pieces and
 // traffic paths in block-local coordinates, never another playable map.
-if(arg==="--describe") {
+if(arg==="--grid") {
+  const {buildPalmGrid}=await import("./src/worldBuilder/roads/palmGrid.ts");
+  const edits=process.argv[3]?JSON.parse(await readFile(process.argv[3],"utf8")):{};
+  console.log(JSON.stringify(buildPalmGrid(edits),null,2));
+} else if(arg==="--describe") {
   const {describeStreet}=await import("./src/worldBuilder/generation/streetDescription.ts");
   const {recipe,yaw,template:{width,length,spaces}}=describeStreet(process.argv.slice(3).join(" "));
   console.log(JSON.stringify({recipe,yaw,width,length,spaces},null,2));
@@ -67,7 +71,7 @@ if(arg==="--describe") {
     if(check) assert.deepEqual(JSON.parse(await readFile(file,"utf8")),data,"Stale street geometry in "+name);
     else {
       const json=JSON.stringify(data);
-      await writeFile(file,(name==="palmWest"?json.replace(/([}\]]),(?=[{\[])/g,"$1,\n"):json)+"\n");
+      await writeFile(file,(name==="palmWest" || name==="palmStreets"?json.replace(/([}\]]),(?=[{\[])/g,"$1,\n"):json)+"\n");
     }
   }
   if(arg==="--palm-lanes") {

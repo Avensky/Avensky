@@ -1,6 +1,7 @@
 import { mountBodyKit } from "./mountBodyKit.ts";
 import { mountHood } from "./hoodFit.ts";
-import { fitsHood } from "./hoodOptions.ts";
+import { mountRoadFlaps } from "../tools/wrxRally.ts";
+import { fitsHood, trailFor } from "./hoodOptions.ts";
 import { mountWeave } from "./carbonWeave.ts";
 import { cropIndex, cropShader, printFrame } from "./printCrop.ts";
 import { mountPartPaint } from "./partFinish.ts";
@@ -272,9 +273,15 @@ export function mountWorkshopPaint(root: Object3D, model: string, invalidate?: (
   const parts = mountPartPaint(root, model);
   const roof = model === "camaro" ? mountCamaroRoof(root) : undefined;
   const weave = mountWeave(root,model);
+  let guards: ReturnType<typeof mountRoadFlaps>;
   return {
+    setLights(on: boolean) { for (const hood of hoods) hood.setLights(on); },
     update(appearance?: HeroAppearance) {
       hoods.forEach(hood => hood.update(appearance));
+      const flaps = hoods.length > 0 && trailFor(appearance?.trailKit,model) !== "factory" &&
+        !(model === "ae86" && appearance?.ae86_parts?.hood === "mesa");
+      if (flaps) guards ??= mountRoadFlaps(root,model);
+      else if (guards) { guards.dispose(); guards = undefined; }
       kit?.update(appearance);
       weave.update(appearance);
       parts?.update(appearance);
@@ -282,6 +289,7 @@ export function mountWorkshopPaint(root: Object3D, model: string, invalidate?: (
       return panels.update(appearance);
     },
     dispose() {
+      guards?.dispose();
       hoods.forEach(hood => hood.dispose());
       kit?.dispose();
       roof?.dispose();

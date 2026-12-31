@@ -50,7 +50,9 @@ test("Open streets share full-width flat lips with Donax, Southland and Imperial
   const deck=plan.links.flatMap(r=>r.rows.flatMap(([s,c,y,w])=>[-1,1].map(d=>[s,c+d*w,y])));
   // Donax ends in the west curb opening on Saturn.
   for(const [s,c,y,w] of plan.roads[1].rows) deck.push([c-w,s,y]);
-  for(const p of lips) assert.ok(deck.some(q=>p.every((v,k)=>Math.abs(v-q[k])<.001)),String(p));
+  // The seven narrow Palm arms have one flat span between two corners.
+  const palmLips=west.deck.flat().map(([x,y,z])=>[x,z,y]);
+  for(const p of lips) assert.ok([...deck,...palmLips].some(q=>p.every((v,k)=>Math.abs(v-q[k])<.001)),String(p));
   const [s,z,y,h]=plan.links[0].rows[0];
   for(const d of [-1,1]) assert.ok(plan.roads[0].rows.some(([v,c,u,w,g])=>s===c+w && v===z+d*h && y===u && g===0));
 });

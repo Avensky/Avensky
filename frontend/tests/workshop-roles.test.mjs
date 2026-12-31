@@ -41,10 +41,23 @@ test("pickup families preserve role, active model, title, search and favorites",
   assert.deepEqual(ids("trucks",sierra,"sierra"),[hd]);
   assert.deepEqual(ids("all",{query:"2500 HD"}),[hd]);
   assert.deepEqual(ids("all",sierra,"sierra",garageCatalog(directory,[hd])),[hd]);
-  assert.deepEqual(ids("all",{...sierra,favoritesOnly:true},null,directory,["sierra",hd]),["sierra",hd]);
+  const favorites = {...sierra,favoritesOnly:true};
+  assert.deepEqual(ids("all",favorites,null,directory,["sierra",hd]),["sierra"]);
+  assert.deepEqual(ids("all",favorites,hd,directory,["sierra",hd]),[hd]);
+  assert.deepEqual(ids("trucks",favorites,"sierra",directory,["sierra",hd]),[hd]);
+  assert.deepEqual(ids("all",favorites,hd,directory,["sierra"]),["sierra"]);
   assert.deepEqual(ids("trucks",{query:"Tacoma"},rescue),[rescue]);
   assert.deepEqual(ids("all",{query:"Baja Sprint"}),[sprint]);
-  assert.deepEqual(new Set(ids("all",{query:"Tacoma"})), new Set([trd,"review-tacoma-baja"]));
+  const cab="review-tacoma-single-cab", baja="review-tacoma-baja";
+  assert.deepEqual(ids("all",{query:"Tacoma"}),[cab]);
+  assert.deepEqual(ids("cars",{query:"Tacoma"}),[cab]);
+  for (const exact of [cab, trd, sprint, baja]) {
+    assert.deepEqual(ids("cars",{query:"Tacoma"},exact),[exact]);
+    assert.deepEqual(ids("cars",{favoritesOnly:true},null,directory,[exact]),[exact]);
+    assert.deepEqual(ids("cars",{query:"Tacoma"},cab,garageCatalog(directory,[exact])),[exact]);
+  }
+  assert.deepEqual(ids("cars",{query:"Baja No. 27"}),[baja]);
+  assert.ok(ids("trucks",{query:"parcel delivery"}).includes(cab));
   const {results,groups}=browse("trucks",{group:"Work pickups"});
   assert.equal(results.length,2);
   assert.equal(groups.find(g=>g.value==="Work pickups").count,2);

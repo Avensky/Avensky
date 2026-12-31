@@ -277,7 +277,7 @@ fn regional_palm_walks_page_across_the_seam_without_granting_road_access() {
             probes.push((point, tag));
         }
     }
-    assert_eq!(access.walks.side.corners.len(), 29);
+    assert_eq!(access.walks.side.corners.len(), 68);
     for run in access
         .walks
         .side

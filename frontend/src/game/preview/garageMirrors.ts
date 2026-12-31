@@ -1,5 +1,6 @@
-import { faces } from "../../vehicles/tools/mirrorFits.ts";
-import { Color, DoubleSide, Mesh, MeshStandardMaterial, ShaderChunk, type BufferGeometry, type Material, type Object3D } from "three";
+import { faces, matchesMirrorFace } from "../../vehicles/tools/mirrorFits.ts";
+import { mirrorGlass } from "../../vehicles/tools/fleetReflections.ts";
+import { Mesh, MeshStandardMaterial, ShaderChunk, type BufferGeometry, type Material, type Object3D } from "three";
 
 // The probe contains only luminous fixtures against black. Fill the dark
 // angles with a box projection of the bay, using garageDoorLayout's wall
@@ -22,12 +23,27 @@ const bayReflection = `
   bay += vec3(.91,.57,.24) * trim * panel;
   float ceiling = smoothstep(2.75, 3.7, hit.y);
   vec2 roof = origin.xz + ray.xz * (4.5 - origin.y) / max(.02, ray.y);
-  vec2 fixture = abs(mod(roof + 1.5, 3.) - 1.5);
+  // The polished floor reflects the same strip lights as the ceiling.
+  // Project their virtual image below the floor. A high orbit otherwise
+  // points both mirrors at a constant dark swatch outside the safety ring.
+  float down = max(.02, -ray.y);
+  vec2 floorHit = origin.xz + ray.xz * origin.y / down;
+  vec2 reflectedRoof = floorHit + ray.xz * (4.5 / down);
+  vec2 fixture = abs(mod((hit.y < 0. ? reflectedRoof : roof) + 1.5, 3.) - 1.5);
   float tube = (1. - smoothstep(.07,.16, fixture.x)) * (1. - smoothstep(1.,1.15,fixture.y));
-  bay = mix(bay, vec3(.055,.070,.089) + tube * vec3(2.3,2.1,1.75), ceiling);
-  vec2 floorHit = origin.xz + ray.xz * origin.y / max(.02, -ray.y);
+  float spill = (1. - smoothstep(.06,1.45,fixture.x)) * (1. - smoothstep(.65,1.50,fixture.y));
+  vec3 lamps = vec3(2.3,2.1,1.75) * tube + vec3(.32,.36,.40) * spill;
+  bay = mix(bay, vec3(.10,.13,.17) + lamps, ceiling);
+  // Resolve the turntable's staggered tread at the smaller mirror scale.
+  vec2 grid = .48 * vec2(1.,1.73205081);
+  vec2 a = mod(floorHit + .5*grid,grid) - .5*grid;
+  vec2 b = mod(floorHit,grid) - .5*grid;
+  vec2 cell = abs(dot(a,a) < dot(b,b) ? a : b);
+  float bevel = max(cell.x, dot(cell,vec2(.5,.8660254)));
+  float seam = smoothstep(.21,.24,bevel) * (1. - smoothstep(2.68,2.76,length(floorHit)));
   float line = 1. - smoothstep(.04, .12, abs(length(floorHit)-3.25));
-  vec3 concrete = vec3(.054,.064,.076) + vec3(.73,.50,.29) * line;
+  vec3 concrete = (vec3(.10,.125,.15) + .38*lamps) * (1. - .55*seam);
+  concrete += vec3(.73,.50,.29) * line;
   radiance += mix(concrete, bay, smoothstep(-.08, .08, hit.y));
 `;
 
@@ -46,17 +62,14 @@ export function reflectBay(fragment: string, mask: "" | "vGarageMirror" | "palom
 // fixture probe as the camera moves. No mirror camera or screen texture.
 export function prepareGarageMirrors(root: Object3D, model: string, materials: Set<Material>) {
   let mirror: MeshStandardMaterial | undefined;
-  for (const [name, slot, vertices, indices] of faces.get(model) ?? []) {
+  for (const face of faces.get(model) ?? []) {
+    const [name, slot] = face;
     const mesh = root.getObjectByName(name);
-    if (!(mesh instanceof Mesh) || !(mesh.material instanceof MeshStandardMaterial) ||
-        mesh.material.name !== slot || !mesh.material.visible ||
-        mesh.geometry.attributes.position?.count !== vertices || mesh.geometry.index?.count !== indices) continue;
+    if (!(mesh instanceof Mesh) || !matchesMirrorFace(mesh, face)) continue;
     if (!mirror) {
       // Preserve the slot name for the AE86 door split. The glass follows
       // its original door and the housing keeps its own paint material.
-      mirror = new MeshStandardMaterial({
-        name: slot, color: new Color(.72, .78, .84), metalness: .93, roughness: .06, side: DoubleSide,
-      });
+      mirror = mirrorGlass(slot, !mesh.geometry.hasAttribute("normal"));
       mirror.onBeforeCompile = shader => { shader.fragmentShader = reflectBay(shader.fragmentShader, ""); };
       materials.add(mirror);
     }

@@ -50,12 +50,18 @@ test("Favorites use the exact vehicle key across career, fleet trials and previe
     { id: sport, label: "Model 3 Sport", motion: "ground", fleetGroup: "car" },
   ],new Set([baja,model]));
   const saved = ["fortuner",baja,model,sport,"removed-from-release"];
-  const favorites = filters => workshopResults(directory,"all",
-    {mode:"Class",group:"",access:"",query:"",anchor:0,favoritesOnly:true,...filters},model,saved);
-  assert.deepEqual(favorites().results.map(item=>item.id),["mechanic",baja,model,sport]);
+  const favorites = (filters,selected=model) => workshopResults(directory,"all",
+    {mode:"Class",group:"",access:"",query:"",anchor:0,favoritesOnly:true,...filters},selected,saved);
+  assert.deepEqual(favorites().results.map(item=>item.id),["mechanic",baja,model]);
+  assert.deepEqual(favorites({},sport).results.map(item=>item.id),["mechanic",baja,sport]);
+  assert.equal(favorites().groups[0].count,3);
+  assert.equal(favorites().accessModes[0].count,3);
   assert.deepEqual(favorites({query:"Baja"}).results.map(item=>item.id),[baja]);
   assert.deepEqual(favorites({access:"preview"}).results.map(item=>item.id),[sport]);
   assert.equal(favorites().accessModes.find(option=>option.value==="trial").count,2);
-  assert.equal(favorites({favoritesOnly:false}).results.length,4);
-  assert.equal(favorites().results[3].access,"preview");
+  const sprint="review-tacoma-baja-sprint";
+  assert.equal(favorites({favoritesOnly:false}).results.length,3);
+  assert.deepEqual(favorites({favoritesOnly:false, query:"Baja Sprint"}).results.map(item=>item.id),[sprint]);
+  assert.deepEqual(favorites({query:"Baja Sprint"}).results,[]);
+  assert.equal(favorites({},sport).results[2].access,"preview");
 });

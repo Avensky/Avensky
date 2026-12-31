@@ -1,3 +1,4 @@
+import { vehicleTabs } from "./vehicleMenuFlow";
 import { ae86Edition, ae86Installed } from "../../vehicles/ae86Installed";
 import { fleetFamilyId } from "../../vehicles/fleetFamilies";
 import { installedPreviews, subscribeFleetFiles } from "./normalizedFleet";
@@ -25,7 +26,7 @@ const reviewId = typeof window === "undefined" ? null : new URLSearchParams(wind
 const visibleEntries = () => [...baseEntries, ...installedPreviews()].filter(item => showFleetChoice(item.id, reviewId)).sort(workshopOrder);
 export let entries = visibleEntries();
 subscribeFleetFiles(() => { entries = visibleEntries(); });
-export const WORKSHOP_TABS = [...vehicleHeaderTabs(["all", "cars", "trucks", "law", "air", "sea"]).map(tab =>
+export const WORKSHOP_TABS = [...vehicleHeaderTabs(vehicleTabs).map(tab =>
   tab.id === "cars" ? { ...tab, label: "ROAD" } : tab.id === "trucks" ? { ...tab, label: "UTILITY" } : tab), HERO_CONCEPT_TAB];
 export function vehicleEntry(id?: string | null) {
   const target = ae86Edition(id) ? "ae86" : id;
@@ -35,7 +36,9 @@ export function vehicleEntry(id?: string | null) {
 export function workshopBuilds(id?: string | null, catalog = entries) {
   if (!id) return [];
   const family = fleetFamilyId(id);
-  return catalog.filter(item => fleetFamilyId(item.id) === family);
+  const choices = catalog.filter(item => fleetFamilyId(item.id) === family);
+  // Put the base first even when the trophy truck is a featured search hit.
+  return choices.sort((a,b) => Number(b.id === family) - Number(a.id === family));
 }
 
 export function initialCatalogPosition(selected?: string | null, category: WorkshopCategory = "all", catalog = entries): CatalogPosition {

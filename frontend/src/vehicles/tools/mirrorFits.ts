@@ -1,7 +1,33 @@
+import type { Mesh } from "three";
+
 // Only dedicated glass primitives. The Camaro interior shares int1.001, and
 // one Supra bumper part actually uses mirror.001. Neither is a mirror face.
-type Face = [mesh: string, slot: string, vertices: number, indices: number];
+type Face = [mesh: string, slot: string, vertices: number, indices: number, materialId?: string];
+
+export function matchesMirrorFace(mesh: Mesh, [name, slot, vertices, indices, materialId]: Face) {
+  const material = mesh.material;
+  return !Array.isArray(material) && material.visible && mesh.name === name && material.name === slot &&
+    (!materialId || material.userData.avenlab?.id === materialId) &&
+    mesh.geometry.attributes.position?.count === vertices && mesh.geometry.index?.count === indices;
+}
+
 export const faces = new Map<string, Face[]>([
+  // Separate glass confirmed on both Marisma and Camry exports. Marisma's
+  // painted shells and rubber surrounds are distinct from material 44.
+  ["review-civic-ek9-spoon", [
+    ["MIRROR_R001", "mirrors", 57, 243, "material_44"],
+    ["MIRROR_L001", "mirrors", 57, 243, "material_44"],
+    ["MIRROR_C001", "mirrors", 37, 108, "material_44"],
+  ]],
+  ["review-camry-xv70-hybrid", [
+    ["Mesh073_5", "Mirror", 57, 258, "material_15"],
+    ["Mesh074_5", "Mirror", 57, 258, "material_15"],
+    ["Mesh002_5", "Mirror", 96, 480, "material_15"],
+  ]],
+  ["review-wrx-sti-sti", [
+    ["Plane065_2", "Mirror", 196, 864, "material_28"],
+    ["Plane080_1", "Mirror", 246, 1248, "material_28"],
+  ]],
   ["review-wrangler-adventure-rubicon", [["Object_429", "black.039", 28, 78]]],
   ["brz", [
     ["Mesh142_mirror_0", "mirror", 42, 42],
@@ -34,7 +60,7 @@ export const faces = new Map<string, Face[]>([
 // on the published full meshes. Require the first indexed point as well
 // as the slot and topology before applying any of these selections.
 export type MirrorFit = {
-  material: string; vertices?: number; count: number; vertex: number;
+  material: string; mesh?: string; vertices?: number; count: number; vertex: number;
   point: readonly number[]; ranges: readonly (readonly number[])[];
 };
 
@@ -69,6 +95,12 @@ export const mirrorFits: Record<string, readonly MirrorFit[]> = {
   "review-wrangler-rubicon-4xe-2024": [
     { material: "Gls", vertices: 276, count: 0, vertex: 0,
       point: [85.916405,128.618515,51.719204], ranges: [[0,46],[46,92]] },
+  ],
+  // Both ZX-6R resolutions keep these two isolated 96-triangle faces
+  // in one draw with the stalks and the surrounding shell.
+  "review-kawasaki-ninja-zx-6r": [
+    { material: "Mesh", mesh: "Side_Mirror", vertices: 4645, count: 21072, vertex: 2873,
+      point: [.66017,.9414,1.53322], ranges: [[1048,1144],[4560,4656]] },
   ],
   "review-wrx-sti-spec-c": [
     { material: "mat_0", vertices: 27, count: 57, vertex: 0,

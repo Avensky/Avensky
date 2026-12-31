@@ -131,6 +131,8 @@ pub struct HeroAppearance {
     pub trunk_art: String,
     #[serde(rename = "trunkProp", skip_serializing_if = "is_factory")]
     pub trunk_prop: String,
+    #[serde(rename = "trailKit", skip_serializing_if = "is_factory")]
+    pub trail_kit: String,
     #[serde(skip_serializing_if = "is_brz_base")]
     pub coast_base: String,
     #[serde(skip_serializing_if = "is_stock_kit")]
@@ -177,6 +179,7 @@ impl Default for HeroAppearance {
             hood_shell: "factory".into(), hood_vents: "factory".into(),
             hood_art: "factory".into(), trunk_art: "factory".into(),
             trunk_prop: "factory".into(),
+            trail_kit: "factory".into(),
             coast_base: "brz".into(),
             coast_kit: "stock".into(),
             ae86_parts: BTreeMap::new(),
@@ -206,6 +209,13 @@ impl HeroAppearance {
             ("wing" | "skirts" | "arches", "pandem") | ("fogs" | "hood", "mesa")
         )) {
             return Err("Choose parts that fit the AE86.".into());
+        }
+        if self.trail_kit != "factory"
+            && (!HOOD_MODELS.contains(&vehicle)
+                || !matches!(self.trail_kit.as_str(), "rally" | "baja")
+                || self.ae86_parts.contains_key("hood"))
+        {
+            return Err("Choose trail equipment that fits this hood.".into());
         }
         if !matches!((vehicle, self.coast_base.as_str()), (_, "brz") | ("brz", "gt86" | "frs"))
             || !matches!((vehicle, self.coast_kit.as_str()), (_, "stock") | ("brz", "v1" | "v2")) {
@@ -367,6 +377,25 @@ mod tests {
          let wire = json!(&style);
          assert_eq!(wire.get("ae86_parts").is_none(), mask == 0);
          assert_eq!(serde_json::from_value::<HeroAppearance>(wire).unwrap(), style);
+     }
+ }
+
+ #[test]
+ fn trail_hardware_checks_vehicle_and_survives_body_swaps() {
+     let owned = std::collections::BTreeSet::from(["factory".to_owned()]);
+     assert!(json!(HeroAppearance::default()).get("trailKit").is_none());
+     for kit in ["rally", "baja"] {
+         let mut look = HeroAppearance { trail_kit: kit.into(), ..Default::default() };
+         assert_eq!(json!(&look)["trailKit"], kit);
+         assert_eq!(serde_json::from_value::<HeroAppearance>(json!(&look)).unwrap(), look);
+         for &model in HOOD_MODELS {
+             assert!(look.validate(model, &owned).is_ok(), "{model}");
+         }
+         assert!(look.validate("timecar", &owned).is_err());
+         look.coast_base = "frs".into();
+         assert!(look.validate("brz", &owned).is_ok());
+         look.trail_kit = "unknown".into();
+         assert!(look.validate("brz", &owned).is_err());
      }
  }
 

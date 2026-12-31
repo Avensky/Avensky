@@ -1,6 +1,7 @@
 import type { PanelFrame, PanelMask } from "./fleetPanelTypes.ts";
 import { BufferGeometry, BoxGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from "three";
-import { normalizeHood, type HoodOptions } from "./hoodOptions.ts";
+import { mountTrailLights } from "../tools/wrxRally.ts";
+import { normalizeHood, trailFor, type TrailKit, type HoodOptions } from "./hoodOptions.ts";
 
 // Work in the original hood's local frame. The panel stays on its authored
 // hinge and carries the inserts when opened, damaged or detached.
@@ -47,7 +48,10 @@ export function mountHood(mesh: Mesh, model: string, frame: PanelFrame, mask: Ex
   const blade = new BoxGeometry();
   const trim = new MeshStandardMaterial({color:0x353a40,metalness:.68,roughness:.32});
   const recess = new MeshStandardMaterial({color:0x090b0e,roughness:.72,side:DoubleSide});
+  let lights: ReturnType<typeof mountTrailLights>;
   function reset() {
+    lights?.dispose();
+    lights = undefined;
     inserts.removeFromParent();
     inserts.clear();
     if (shell !== original) {
@@ -56,9 +60,10 @@ export function mountHood(mesh: Mesh, model: string, frame: PanelFrame, mask: Ex
       shell = original;
     }
   }
-  function update(style?: HoodOptions & {ae86_parts?: {hood?: string}}) {
+  function update(style?: HoodOptions & {trailKit?:TrailKit; ae86_parts?: {hood?: string}}) {
     const {hoodShell,hoodVents} = normalizeHood(model === "ae86" && style?.ae86_parts?.hood === "mesa" ? undefined : style,model);
-    const key = hoodShell + "/" + hoodVents;
+    const trail = model === "ae86" && style?.ae86_parts?.hood === "mesa" ? "factory" : trailFor(style?.trailKit,model);
+    const key = hoodShell + "/" + hoodVents + "/" + trail;
     if (key === previous) return;
     previous = key;
     reset();
@@ -96,7 +101,7 @@ export function mountHood(mesh: Mesh, model: string, frame: PanelFrame, mask: Ex
       shell.computeBoundingBox();
       mesh.geometry = shell;
     }
-    if (hoodVents === "factory") return;
+    if (hoodVents === "factory" && trail === "factory") return;
     // Sample both banks before installing any blades. Reject a missing
     // support point instead of leaving half a vent floating over a cutout.
     const surface = hoodSurface();
@@ -108,6 +113,12 @@ export function mountHood(mesh: Mesh, model: string, frame: PanelFrame, mask: Ex
       ray.ray.origin.set(x,3,z);
       return ray.intersectObject(surface,false)[0]?.point.y;
     };
+    if (trail !== "factory") {
+      if (rotated) inserts.rotation.x = -Math.PI/2;
+      lights = mountTrailLights(inserts,trail,center,zAt(0),frame[2],sign,height,hoodVents !== "factory");
+      if (lights) mesh.add(inserts);
+    }
+    if (hoodVents === "factory") { surface.geometry.dispose(); return; }
     function sample(span:number, offset:number, scale:number) {
       const pitch = .24*scale/count;
       const half = .068*scale;
@@ -157,5 +168,5 @@ export function mountHood(mesh: Mesh, model: string, frame: PanelFrame, mask: Ex
     }
     mesh.add(inserts);
   }
-  return {update,dispose() { reset(); blade.dispose(); trim.dispose(); recess.dispose(); }};
+  return {update,setLights(on:boolean) { lights?.setLights(on); },dispose() { reset(); blade.dispose(); trim.dispose(); recess.dispose(); }};
 }

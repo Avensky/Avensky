@@ -14,6 +14,16 @@ export function normalizeHood(style?: HoodOptions | null, model?: string): Requi
     hoodVents: fit && (vents === "louvers" || vents === "extractors") ? vents : "factory",
   };
 }
+// Equipment fits the same measured hood surfaces used by the vent installer.
+export const trailKits = { factory: "Stock", rally: "Rally", baja: "Baja" } as const;
+export type TrailKit = keyof typeof trailKits;
+export function trailFor(value: unknown, model?: string): TrailKit {
+  return (model === undefined || fitsHood(model)) && (value === "rally" || value === "baja") ? value : "factory";
+}
+export const flapModels = ["brz","camaro","skyline34","ae86","sierra","fortuner","landcruiser","cx30"] as const;
+export type FlapModel = typeof flapModels[number];
+export const fitsFlaps = (vehicle: string): vehicle is FlapModel => (flapModels as readonly string[]).includes(vehicle);
+
 export const whiteRally = {
   body:"#f6f5ef", skin:"factory", finish:"gloss", metallic:.12, wrap:"factory",
   hoodArt:"rally", trunkArt:"rally", hoodColor:"factory", trunkColor:"factory",

@@ -6,7 +6,29 @@ import { ACCESS_LABELS, filterVehicles, indexTerms, type CatalogFilters, type Ve
 // Role tabs belong to the workshop. Career and spawn filters stay independent.
 export type WorkshopCategory = VehicleFilter | "law";
 export type GroupMode = "Class" | "Make" | "Size" | "Collection";
-export type CatalogPosition = CatalogFilters & { anchor: number; mode: GroupMode; vehicleClass?: string; layerOpen?: boolean; ground?: boolean; favoritesOnly?: boolean };
+export type CatalogPosition = CatalogFilters & {
+  anchor: number;
+  mode: GroupMode;
+  within?: Partial<Record<GroupMode, string>>;
+  layerOpen?: boolean;
+  favoritesOnly?: boolean;
+};
+
+// Recount one facet without losing any of the other active constraints.
+// The focused facet uses group. Each remaining value lives only in within.
+export function focusGroup(position: CatalogPosition, mode: GroupMode): CatalogPosition {
+  if (mode === position.mode) return position;
+  const within = { ...position.within };
+  const group = within[mode] ?? "";
+  delete within[mode];
+  if (position.group) within[position.mode] = position.group;
+  return { ...position, mode, group, within };
+}
+
+export function activeFilters(position: CatalogPosition) {
+  return [position.query.trim(), ...Object.values(position.within ?? {}), position.group, ACCESS_LABELS[position.access as keyof typeof ACCESS_LABELS]]
+    .filter(Boolean);
+}
 
 // Display order and collections belong to this station. Do not reclassify career
 // roles, change vehicle IDs, or expose uninstalled trials to the spawn menu.
@@ -23,7 +45,9 @@ const road: Record<string, [make: string, ...collections: string[]]> = {
   landcruiser: ["Toyota", "Off-road", "Weekend trips"],
   fortuner: ["Toyota", "Off-road", "Weekend trips"],
   sierra: ["GMC", "Off-road", "Weekend trips"],
+  "review-tacoma-single-cab": ["Toyota", "Weekend trips"],
   "review-tacoma-baja": ["Toyota", "Off-road"],
+  "review-tacoma-baja-sprint": ["Toyota", "Off-road"],
   enforcer: ["Marussia", "Emergency response"],
   interceptor: ["Other", "Emergency response"],
   "stage-nissan-gt-r-black-edition": ["Nissan", "Emergency response"],
@@ -81,6 +105,8 @@ export const classNameFor = (item: VehicleEntry) =>
 
 export function inSection(item: VehicleEntry, category: WorkshopCategory) {
   if (category === "law") return !!lawClass(item);
+  // Keep the existing work route and its parcel jobs available in Utility.
+  if (category === "trucks" && workshopMetadata.has(item.id)) return true;
   return category === "all" || primarySection(item) === category;
 }
 const collections: Record<string, string[]> = {
@@ -102,7 +128,10 @@ function patrolTerms(item: VehicleEntry) {
 
 function tags(item: VehicleEntry, mode: GroupMode): string[] {
   const details = road[favoriteVehicleId(item)];
-  if (mode === "Collection" && workshopMetadata.has(item.id)) return ["City services"];
+  if (workshopMetadata.has(item.id)) {
+    if (mode === "Make" && details) return [details[0]];
+    if (mode === "Collection") return ["City services", ...(details?.slice(1) ?? [])];
+  }
   if (isElectraGlide(item.id)) {
     if (mode === "Make") return ["Harley-Davidson"];
     if (mode === "Collection") return ["Emergency response"];
@@ -142,31 +171,34 @@ function workshopTerms(item: VehicleEntry) {
 export function workshopResults(entries: VehicleEntry[], category: WorkshopCategory, position: CatalogPosition,
   activeId?: string | null, favorites: readonly string[] = []) {
   const { query, mode, group, access } = position;
-  // Filter the authorized directory, never manufacture rows from saved IDs.
-  // In Favorites each saved build gets its own card, including siblings.
+  // Filter exact saved builds before grouping. A favorite sibling can
+  // represent the card even when the factory vehicle isn't favorited.
   const saved = position.favoritesOnly ? new Set(favorites) : null;
-  const cards = (items: VehicleEntry[]) => saved ? items : groupFleet(items, activeId);
-  const classify = (item: VehicleEntry) => category === "law" ? lawClass(item)! : classNameFor(item);
+  const cards = (items: VehicleEntry[]) => groupFleet(items, activeId);
+  const classify = (item: VehicleEntry) => category === "law" ? lawClass(item)! :
+    category === "trucks" && workshopMetadata.has(item.id) && item.group === "Pickups" ? "Work pickups" : classNameFor(item);
+  const labels = (item: VehicleEntry, facet: GroupMode) =>
+    facet === "Class" ? [classify(item)] : tags(item, facet);
+  const within = Object.entries(position.within ?? {}) as [GroupMode, string][];
   const section = entries.filter(item => (!saved || saved.has(favoriteVehicleId(item))) &&
-    inSection(item, category) &&
-    (!position.ground || (item.category !== "air" && item.category !== "sea")) &&
-    (!position.vehicleClass || classify(item) === position.vehicleClass));
+    inSection(item, category) && within.every(([facet, value]) => labels(item, facet).includes(value)));
   const matches = filterVehicles(section, "all", query, workshopTerms);
-  const values = new Map(section.map(item => [item, mode === "Class" ? [classify(item)] : tags(item, mode)]));
+  const values = new Map(section.map(item => [item, labels(item, mode)]));
   const options = [...new Set([...values.values()].flat())];
   if (mode === "Make") options.sort();
   const inGroup = (item: VehicleEntry, value: string) => !value || values.get(item)!.includes(value);
   const byAccess = matches.filter(item => !access || item.access === access);
   const byGroup = matches.filter(item => inGroup(item, group));
   const all = category === "cars" ? "All road vehicles" : "All vehicles";
+  const option = (value: string, label: string, rows: VehicleEntry[]) => {
+    const items = cards(rows);
+    return { value, label, count: items.length, example: items[0] };
+  };
   return {
-    groups: ["", ...options].map(value => ({
-      value, label: value || all, count: cards(byAccess.filter(item => inGroup(item, value))).length,
-      example: value ? section.find(item => inGroup(item, value)) : undefined,
-    })),
-    accessModes: [["", "All access"], ...Object.entries(ACCESS_LABELS)].map(([value, label]) => ({
-      value, label, count: cards(byGroup.filter(item => !value || item.access === value)).length,
-    })),
+    groups: ["", ...options].map(value =>
+      option(value, value || all, byAccess.filter(item => inGroup(item, value)))),
+    accessModes: [["", "All access"], ...Object.entries(ACCESS_LABELS)].map(([value, label]) =>
+      option(value, label, byGroup.filter(item => !value || item.access === value))),
     // Filter first so a search or trial filter can still select an alternate build.
     results: cards(byGroup.filter(item => !access || item.access === access)),
   };

@@ -39,7 +39,9 @@ export function garageTrialWorld(view: SocialView | null | undefined, id?: strin
     }
     return main;
   }
-  if (id && workshopMetadata.has(id)) return undefined;
+  // An assigned open world owns this garage. Never silently launch into a
+  // different staging room when the chosen model has no regional spawn.
+  if (view?.regional_world_id != null || (id && workshopMetadata.has(id))) return undefined;
   return view?.worlds?.find(item => item.staging_marina);
 }
 

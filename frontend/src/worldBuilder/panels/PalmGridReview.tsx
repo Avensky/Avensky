@@ -1,0 +1,157 @@
+import { useState } from "react";
+import { WorldButton } from "../components/WorldEditorChrome";
+import "./palmGridReview.css";
+
+type Builder = typeof import("../roads/palmGrid.ts").buildPalmGrid;
+type Grid = ReturnType<Builder>;
+type Segment = Grid["segments"][number];
+type Edits = Record<string,{forward:number; backward:number; center:boolean; verified:boolean}>;
+type Review = {build:Builder; grid:Grid; edits:Edits};
+const storage = "avensky.street-settings.palm-grid.v1";
+const saturn = "saturn-palm-donax";
+const confidence = {
+  mapped:"Mapped count", estimate:"Estimate", inherited:"Suggested from a nearby segment",
+  selected:"Your estimate", verified:"Verified in person",
+};
+
+function GridPlan({segments,current,choose}:{segments:Segment[]; current:Segment; choose:(id:string)=>void}) {
+  // Keep both axes in metres. Labels sit clear of the traces on small screens.
+  const X=(x:number)=>12+(x-3800)*.075, Z=(z:number)=>19+(z-14000)*.075;
+  const points=(s:Segment)=>s.points.map(([x,z])=>X(x).toFixed(2)+","+Z(z).toFixed(2)).join(" ");
+  return <>
+    <svg viewBox="0 0 334 177" role="img" aria-label="Palm and Coronado Avenue street plan, north up">
+      <g fill="none" strokeLinejoin="round">
+        {segments.map(s=><polyline key={s.id} points={points(s)}
+          stroke={s.installed?"#6ad9c3":"#ffbd74"} strokeDasharray={s.installed?undefined:"4 2"}
+          strokeWidth={s.kind==="local"?1:2} onClick={()=>choose(s.id)}>
+          <title>{s.street} · {s.from} → {s.to}</title>
+        </polyline>)}
+        <polyline points={points(current)} stroke="#fff" strokeWidth="4" strokeLinecap="round"/>
+      </g>
+      {[current.points[0],current.points.at(-1)!].map(([x,z],i)=>
+        <circle key={i} cx={X(x)} cy={Z(z)} r="3.5" fill="#fff" stroke="#091623"/>)}
+      <g fill="#edf4fb" stroke="#091623" strokeWidth="3" paintOrder="stroke" fontSize="13" fontWeight="600">
+        <text x="9" y="19">Strand</text><text x="53" y="54">9th</text>
+        <text x="104" y="54">Palm Ave</text><text x="171" y="29">Saturn Blvd</text>
+        <text x="273" y="21">I-5</text><text x="9" y="154">Imperial Beach Blvd</text>
+        <text x="163" y="154">Coronado Ave</text>
+      </g>
+    </svg>
+    <div className="ww-palm-key"><span>Fitted</span><span>Planned</span><span>Selected</span></div>
+  </>;
+}
+
+function Counts({road,save,reset}:{road:Segment; save:(v:Edits[string])=>void; reset:()=>void}) {
+  const oneWay=["ramp","freeway","fork"].includes(road.kind);
+  const [forward,setForward]=useState(road.lanes?.forward.toString()??"");
+  const [backward,setBackward]=useState(road.lanes?.backward.toString()??(oneWay?"0":""));
+  const [center,setCenter]=useState(road.lanes?.center??false);
+  const [verified,setVerified]=useState(road.source==="verified");
+  const locked=road.source==="verified" && verified;
+  const shared=+forward>0 && +backward>0;
+  const valid=forward!=="" && backward!=="" && +forward + +backward>0;
+  const options=[0,1,2,3,4].map(n=><option key={n} value={n}>{n}</option>);
+  return <div className="ww-palm-counts">
+    <p role="status">{road.installed?"Fitted street":"Planned street"} · {road.lanes?confidence[road.source]:"Needs a lane count"}</p>
+    <label>Through to {road.to}
+      <select value={forward} disabled={locked} onChange={e=>setForward(e.target.value)}>
+        <option disabled value="">Set</option>{options}
+      </select>
+    </label>
+    {!oneWay && <>
+      <label>Through to {road.from}
+        <select value={backward} disabled={locked} onChange={e=>setBackward(e.target.value)}>
+          <option disabled value="">Set</option>{options}
+        </select>
+      </label>
+      <label>Shared left-turn lane
+        <input type="checkbox" disabled={locked || !shared} checked={center && shared} onChange={e=>setCenter(e.target.checked)}/>
+      </label>
+    </>}
+    {valid && <p>{+forward + +backward} through {+forward + +backward===1?"lane":"lanes"}{center && shared?" + 1 shared turn lane":""}</p>}
+    <label>Verified in person
+      <input type="checkbox" checked={verified} onChange={e=>setVerified(e.target.checked)}/>
+    </label>
+    <div className="ww-action-row">
+      <WorldButton className="ww-primary" disabled={locked || !valid}
+        onPress={()=>save({forward:+forward,backward:+backward,center:center && shared,verified})}>Apply lanes</WorldButton>
+      <WorldButton disabled={locked || !["selected","verified"].includes(road.source)} onPress={reset}>Reset segment</WorldButton>
+    </div>
+  </div>;
+}
+
+export function PalmGridReview() {
+  const [review,setReview]=useState<Review|null>(null);
+  const [active,choose]=useState(saturn);
+  const [error,setError]=useState("");
+  const [busy,setBusy]=useState(false);
+  async function load() {
+    if(review || busy)return;
+    setBusy(true);
+    setError("");
+    try {
+      const {buildPalmGrid:build}=await import("../roads/palmGrid.ts");
+      let edits:Edits={};
+      try {
+        const saved=JSON.parse(localStorage.getItem(storage)??"{}");
+        if(!saved || typeof saved!=="object" || Array.isArray(saved))throw Error();
+        build(saved);
+        edits=saved;
+      } catch {
+        setError("Could not read local lane choices. Showing the base plan.");
+      }
+      setReview({build,grid:build(edits),edits});
+    } catch {
+      setError("Could not load the grid. Close and reopen to retry.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const segments=review?.grid.segments??[];
+  const road=segments.find(s=>s.id===active)??segments[0];
+  const nearby=segments.filter(s=>s.street===road?.street);
+  function update(value?:Edits[string]) {
+    if(!review)return;
+    const edits={...review.edits};
+    if(value)edits[road.id]=value;else delete edits[road.id];
+    try {
+      const grid=review.build(edits);
+      setReview({...review,grid,edits});
+      setError("");
+    } catch(cause) {
+      setError(cause instanceof Error?cause.message:"Check the lane counts.");
+      return;
+    }
+    try {localStorage.setItem(storage,JSON.stringify(edits));}
+    catch {setError("Lane choices will last only for this session.");}
+  }
+  return <details className="ww-palm-grid" onToggle={e=>{if(e.currentTarget.open)void load();}}>
+    <summary>Palm &amp; Coronado Avenue grid</summary>
+    {busy && <p role="status">Loading street plan…</p>}
+    {error && <p role="alert">{error}</p>}
+    {road && <div className="ww-palm-tools">
+      <GridPlan segments={segments} current={road} choose={choose}/>
+      <label>Street
+        <select value={road.street} onChange={e=>choose(segments.find(s=>s.street===e.target.value)!.id)}>
+          {[...new Set(segments.map(s=>s.street))].map(name=><option key={name}>{name}</option>)}
+        </select>
+      </label>
+      <label>Segment
+        <select value={road.id} onChange={e=>choose(e.target.value)}>
+          {nearby.map(s=><option key={s.id} value={s.id}>{s.from} → {s.to}</option>)}
+        </select>
+      </label>
+      <p>{Math.round(road.lengthM)} m · {road.kind==="fork"?"Westbound movements only. Three lanes pass 9th. A fourth opens before Delaware.":"Through counts exclude intersection pockets and parking."}</p>
+      <Counts key={JSON.stringify([road.id,road.lanes,road.source])} road={road} save={update} reset={()=>update()}/>
+      {nearby.length>1 && <div className="ww-palm-nearby">
+        <strong>Along {road.street}</strong>
+        {nearby.map(s=><WorldButton key={s.id} selected={s.id===road.id} onPress={()=>choose(s.id)}>
+          {s.from} → {s.to} · {s.lanes?s.lanes.forward+" + "+s.lanes.backward+(s.lanes.center?" + turn":""):"Uncounted"}
+          {s.source==="inherited"?" · Suggested":s.source==="verified"?" · Verified":""}
+        </WorldButton>)}
+      </div>}
+      <a download="Palm-Coronado-Lanes.json" href={"data:application/json;charset=utf-8,"+encodeURIComponent(JSON.stringify(review?.edits,null,2))}>Export lane choices</a>
+      <p>Edits suggest counts for similar segments. Verified counts stay fixed. Choices are saved on this device and leave the playable world unchanged.</p>
+    </div>}
+  </details>;
+}
