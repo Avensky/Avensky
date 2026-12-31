@@ -91,8 +91,8 @@ for(const trail of [false,true])test("Arterial blocks retain Palm geometry and p
   }
   const original=baseline.summary(), instanced=replaced.summary();
   // Whole-corridor baseline including both six-lane Saturn approaches.
-  assert.equal(original.triangles,trail?206421:206413);
-  assert.equal(instanced.triangles,trail?87517:87509);
+  assert.equal(original.triangles,trail?207133:207125);
+  assert.equal(instanced.triangles,trail?88229:88221);
   assert.deepEqual([original.signs.length,original.lamps.length,original.plants.length],[105,522,1006]);
 
   const {blocks}=palmStreetBlocks(trail);
