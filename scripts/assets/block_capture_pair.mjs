@@ -48,6 +48,32 @@ function stationary(run, origin) {
   }
 }
 
+// Location samples export heading only. At the two recording endpoints the
+// recorder also keeps the vehicle quaternion, including pitch and roll.
+function checkVehicleOrientations(cold, warm) {
+  let reference;
+  let observations = 0;
+  for (const { settings } of [cold, warm]) {
+    for (const pose of [settings.playerPose, settings.endPlayerPose]) {
+      if (pose == null) continue;
+      const q = pose.rotation;
+      assert.ok(Array.isArray(q) && q.length === 4 && q.every(Number.isFinite),
+        "invalid recorded vehicle rotation");
+      const norm = Math.hypot(...q);
+      assert.ok(Number.isFinite(norm) && norm > 0, "invalid recorded vehicle rotation");
+      const unit = q.map(component => component / norm);
+      reference ??= unit;
+      // q and -q describe the same orientation. Use the existing one-degree
+      // heading tolerance for the shortest three-dimensional rotation.
+      const dot = unit.reduce((sum, component, i) => sum + component * reference[i], 0);
+      assert.ok(Math.abs(dot) + Number.EPSILON >= Math.cos(Math.PI / 360),
+        "vehicle orientation changed between capture endpoints");
+      observations++;
+    }
+  }
+  return observations;
+}
+
 function textureReceipt(texture, warm, startedAt) {
   assert.ok(Number.isFinite(texture?.navigationStartMs) && Number.isFinite(texture?.responseEndMs) &&
     texture.navigationStartMs <= texture.responseEndMs && texture.responseEndMs <= Date.parse(startedAt),
@@ -251,6 +277,7 @@ export function compareBlockCaptures(coldExport, warmExport, pair) {
   assert.ok(cold.startLocation?.chunk?.length === 2 && cold.startLocation.chunk.every(Number.isInteger), "unknown chunk");
   stationary(cold, cold.startLocation);
   stationary(warm, cold.startLocation);
+  const vehicleOrientationEndpoints = checkVehicleOrientations(cold, warm);
   const coldTexture = textureReceipt(pair.cold.texture, false, cold.startedAt);
   const warmTexture = textureReceipt(pair.warm.texture, true, warm.startedAt);
   assert.ok(pair.warm.texture.navigationStartMs >= Date.parse(cold.startedAt) + cold.durationMs,
@@ -262,6 +289,7 @@ export function compareBlockCaptures(coldExport, warmExport, pair) {
     assert.equal(coldTexture.decodedBodyBytes, warmTexture.decodedBodyBytes, "decoded texture response size changed");
   return { revision: pair.cold.revision, map, ...(room && { room }), block: pair.cold.block, position: cold.startLocation.position,
     device: pair.cold.device, view: pair.cold.view, weather: pair.cold.weather, durationMs: cold.durationMs,
+    vehicleOrientationEndpoints,
     verifiedCachedBodies: Number(coldTexture.cachedBodyVerified) + Number(warmTexture.cachedBodyVerified),
     textureSha256: pair.cold.texture.sha256, cold: { ...coldTexture, ...costs(cold) }, warm: { ...warmTexture, ...costs(warm) },
     frameWindow: "after recorder warm-up", visualQuality: "unassessed" };
