@@ -8,6 +8,9 @@ import { factoryRally, fullRally, rallyParts, WRX_STI } from "./wrxRallyChoice";
 import {useWindowTint} from "./useWindowTint";
 import {WINDOW_TONES,type WindowTone} from "../../game/preview/windowTones";
 import { finishes, type TrialStyle } from "./trialFinish";
+import { StreetActions, StreetControls } from "./StreetControls";
+import { factoryStreet, streetPickup } from "./streetParts";
+import { useStreetEditor } from "./useStreetParts";
 import { factory, useChoice } from "./useTrialPaint";
 
 const rallyLabels = {
@@ -39,9 +42,14 @@ function RallyControls() {
 
 export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly PaintBuild[]; familyBuilds?:ReactNode}) {
   const patrol=usePatrolChoice(id);
-  const [paintOpen,setPaintOpen]=useState(true);
-  const {choice,change,key}=useChoice(id);
-  const {tone,save}=useWindowTint(id);
+  const editor=useStreetEditor(id);
+  const [paintOpen,setPaintOpen]=useState(!streetPickup(id));
+  const {choice,change:savePaint,key,street}=useChoice(id,true);
+  const {tone:savedTone,save:saveTone}=useWindowTint(id);
+  const tone=street?.tone ?? savedTone;
+  const look=street ?? {parts:factoryStreet.parts,paint:choice,tone};
+  const change=(paint:TrialStyle)=>editor ? editor.preview({...look,paint}) : savePaint(paint);
+  const save=(tone:WindowTone)=>editor ? editor.preview({...look,tone}) : saveTone(tone);
   const bodyKits = (familyBuilds || (patrol.kit && patrol.key)) ? <details key={patrol.key || id} className="work-print" name="trial-finish">
     <summary style={{minHeight:44}}>Body kits</summary>
     <div className="look-menu">
@@ -56,9 +64,10 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
       </div>}
     </div>
   </details> : null;
-  if (!key) return bodyKits;
+  if (!key || (streetPickup(id) && !editor)) return bodyKits;
   return <>
   {bodyKits}
+  {editor && <StreetControls id={id} editor={editor} look={look}/>}
   {id === WRX_STI && <RallyControls key={key}/>}
   <details className="work-print" open={paintOpen} onToggle={e=>setPaintOpen(e.currentTarget.open)} name="trial-finish">
     <summary>Body paint</summary>
@@ -83,10 +92,11 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
         <option disabled value="">Factory</option>
         {Object.keys(finishes).map(name=><option key={name}>{name}</option>)}
       </select></label>
-      <small>Saved on this device</small>
+      {!editor && <small>Saved on this device</small>}
       {builds && <FamilyPaintChoices vehicle={id} builds={builds} apply={change}/>}
       <button type="button" className="menu-control" disabled={!choice.color} onClick={()=>change(factory)}>Restore factory</button>
     </div>
   </details>
+  {editor && <StreetActions editor={editor}/>}
   </>;
 }

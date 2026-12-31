@@ -1,5 +1,6 @@
 import { clearGarageValue, readGarageValue } from "../../net/garageCopyContext.ts";
 import { useFinishVehicle, useGarageCopyKey } from "./useGarageCopyKey";
+import { editStreetFinish, useStreetLook } from "./useStreetParts";
 import { useMemo } from "react";
 import { create } from "zustand";
 import { useSocialStore } from "../../store/social/socialStore";
@@ -12,6 +13,7 @@ export function useWindowTint(model?: string) {
   const owner = useSocialStore(s=>s.view?.profile.id ?? s.profileOwner);
   const review = typeof window!=="undefined" && new URLSearchParams(window.location.search).has("vehicle-review");
   const vehicle = useFinishVehicle(model ?? "",review);
+  const street = useStreetLook(vehicle,false);
   const key = useGarageCopyKey(review ? "" : vehicle, review && vehicle ? "avensky.tint.preview."+vehicle :
     owner && vehicle ? "avensky.tint.1."+JSON.stringify([owner,vehicle]) : "");
   const initial = useMemo(()=>{
@@ -23,12 +25,12 @@ export function useWindowTint(model?: string) {
   },[key]);
   const tone = useTints(s=>s[key] ?? initial);
   function save(next:WindowTone) {
-    if (!key || !Object.hasOwn(WINDOW_TONES,next)) return;
+    if (!key || !Object.hasOwn(WINDOW_TONES,next) || editStreetFinish(vehicle,{tone:next})) return;
     useTints.setState({[key]:next});
     try {
       if (next===DEFAULT_WINDOW_TONE) clearGarageValue(key);
       else localStorage.setItem(key,next);
     } catch { /* Session only. */ }
   }
-  return {tone,save,enabled:Boolean(key)};
+  return {tone:street?.tone ?? tone,save,enabled:Boolean(key)};
 }

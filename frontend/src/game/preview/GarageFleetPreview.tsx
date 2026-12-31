@@ -27,6 +27,7 @@ import {buildHardware} from "../../vehicles/engine/engineHardware";
 import {vehicleDetailViews} from "./vehicleDetailViews";
 import {storageFor} from "./vehicleStorage";
 import { useRallyEquipment } from "../../vehicles/cosmetics/useRallyEquipment";
+import { useStreetPickup } from "../../vehicles/cosmetics/useStreetPickup";
 import { useTrialPaint } from "../../vehicles/cosmetics/useTrialPaint";
 import { trialDisplayScale } from "./workshopFraming";
 import { hasCargoFit } from "../../vehicles/nitrousFits";
@@ -239,7 +240,9 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   },[display,road,pickup,vehicle]);
   const inspecting = useVehicleBrowsePreview(s=>s.inspecting);
   const passengerStanding = useVehicleBrowsePreview(s=>s.busPassengerStanding);
-  const portraitKey=useTrialPaint(display.model, illustrated ? "" : vehicle.id);
+  const paintId = illustrated ? "" : vehicle.id;
+  const portraitKey = useTrialPaint(display.model, paintId, undefined, undefined, true);
+  useStreetPickup(display.model, paintId, portraitKey);
   useRallyEquipment(display.model, illustrated ? "" : vehicle.id, undefined, view === "Engine");
   useEffect(()=>{
     if(!inspecting || !painted || illustrated || view!=="Exterior" || (!road && !isElectraGlide(vehicle.id) && vehicle.id!==patrolId &&

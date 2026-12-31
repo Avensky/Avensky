@@ -746,3 +746,19 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
   .hero-workshop:has([data-vehicle-picker]) > .garage-station-header { height:44px; margin-block:0; min-height:44px; }
   .hero-workshop .menu-footer.vehicle-shortcuts { height:44px; margin:0; }
 }
+
+.fleet-customizer :is(.street-kit,.street-actions) [role=group] {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px;
+}
+.fleet-customizer .street-kit [aria-pressed=true] {
+  border-color:var(--app-accent); color:var(--app-accent);
+}
+.fleet-customizer .street-kit i {
+  display:inline-block; width:16px; height:16px; margin-right:8px;
+  border-radius:50%; border:1px solid #ffffff80; vertical-align:middle;
+}
+.fleet-customizer .street-actions {
+  position:sticky; bottom:0; background:var(--app-background); padding:8px;
+}
+.fleet-customizer .street-actions small {display:block; margin-bottom:4px}
+.fleet-customizer .street-actions [data-street-apply] {color:var(--app-accent)}

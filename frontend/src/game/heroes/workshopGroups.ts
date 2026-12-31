@@ -47,6 +47,7 @@ const road: Record<string, [make: string, ...collections: string[]]> = {
   fortuner: ["Toyota", "Off-road", "Weekend trips"],
   sierra: ["GMC", "Off-road", "Weekend trips"],
   "review-tacoma-single-cab": ["Toyota", "Weekend trips"],
+  "review-cars3-ford-f-150-raptor": ["Ford", "American muscle", "Weekend trips"],
   "review-tacoma-baja": ["Toyota", "Off-road"],
   "review-tacoma-baja-sprint": ["Toyota", "Off-road"],
   [AMBULANCE_ID]: ["Avensky", "Emergency response", "City services"],

@@ -15,6 +15,7 @@ import { prepareReviewLampDraw } from "./tools/reviewLampDraw";
 import { normalizedWheels } from "./tools/normalizedWheels";
 import { bindElectraGlide, isElectraGlide } from "./tools/electraGlide";
 import { useRallyEquipment } from "./cosmetics/useRallyEquipment";
+import { useStreetPickup } from "./cosmetics/useStreetPickup";
 import { useTrialPaint } from "./cosmetics/useTrialPaint";
 import { hasCargoFit } from "./nitrousFits";
 import { useKits } from "./nitrousInventory.ts";
@@ -207,7 +208,8 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   },[root,vehicle.id]);
   const local = useConnectionView(s=>!!s.playerId && s.playerId===entityId);
   const kitLights = useRef(false);
-  useTrialPaint(root,local ? vehicle.id : "",kitLights,local ? undefined : {model:vehicle.id,entityId});
+  const paintKey = useTrialPaint(root,local ? vehicle.id : "",kitLights,local ? undefined : {model:vehicle.id,entityId});
+  const streetRide = useStreetPickup(root, local ? vehicle.id : "", paintKey, steering);
   const rally = useRallyEquipment(root, local ? vehicle.id : "", steering);
   useWorkPrint(root,local ? vehicle.id : "",false);
   useLayoutEffect(() => {
@@ -286,6 +288,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       electra.update(samples, wheels, pose.collider?.nominal_wheel_center_y ?? vehicle.wheelRadius - bodyOrigin, delta);
       return;
     }
+    let bump = 0;
     for (const { definition, pivot, spin } of rolling) {
       let best = -1, nearest = Infinity;
       for (let i = 0; i < wheels.length; i++) {
@@ -300,6 +303,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       if (archiveSupra) pivot.position.y = samples[best].y + bodyOrigin;
       else if (workHubs) {
         pivot.position.y = workHubHeight(definition.center[1], samples[best].y, bodyOrigin, vehicle.wheelRadius, vehicle.id);
+        if (streetRide.current) bump = Math.max(bump, pivot.position.y - definition.center[1]);
       } else if (vehicle.id === "stage-silverado-ambulance" && vehicle.motion === "ground") {
         // Preserve the fitted hub centers, following only actual native travel.
         const nominal = pose.collider?.nominal_wheel_center_y ?? vehicle.wheelRadius - bodyOrigin;
@@ -321,6 +325,11 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       } else pivot.rotation.set(0, definition.steers ? (wheel.steer_angle ?? 0) : 0, 0);
       const angle = MathUtils.euclideanModulo(spin.rotation.x + (wheel.wheel_speed ?? 0) * Math.min(delta, .05), 2*Math.PI);
       spin.rotation.set(angle, 0, 0);
+    }
+    // Give back the drop as the tires use the remaining wheel arch travel.
+    if (streetRide.current) {
+      const { stockY, drop } = streetRide.current;
+      root.position.y = stockY - Math.max(0, Math.min(drop, .125 - bump));
     }
   }, electra ? -.1 : 0);
   // Only the local driver needs live cameras. Read the already-fitted panes
