@@ -17,7 +17,8 @@ async function setup(t, { blocked = false, failure = null } = {}) {
   let resolve, reject, reloads = 0, root;
   const gate = new Promise((yes, no) => { resolve = yes; reject = no; });
   // A rejection is supplied only after the real dynamic import starts waiting.
-  const fixture = { gate, resolve, reject, calls: [], started: false, admissionError: null };
+  const imported = Promise.withResolvers();
+  const fixture = { gate, resolve, reject, calls: [], onImport: imported.resolve, admissionError: null };
   if (!blocked && !failure) resolve();
   const old = new Map();
   const location = { reload: () => { reloads++; } };
@@ -42,11 +43,12 @@ async function setup(t, { blocked = false, failure = null } = {}) {
       resolveId(id) { if (id.endsWith("/driveIntoOpenWorld")) return "\0virtual:garage-entry-chunk"; },
       load(id) { if (id === "\0virtual:garage-entry-chunk") return `
         const fixture = globalThis.__GARAGE_CHUNK_FIXTURE__;
-        fixture.started = true;
+        fixture.onImport();
         await fixture.gate;
         export async function driveIntoOpenWorld(hero, current) {
           fixture.calls.push({ hero, current });
           if (fixture.admissionError) throw fixture.admissionError;
+          return true;
         }
       `; },
     }] });
@@ -72,14 +74,20 @@ async function setup(t, { blocked = false, failure = null } = {}) {
   ui.setState({ screen: "main", overlay: null, isModeLoading: false, mainWorldJoining: false, mainWorldError: "", mainWorldReloadRequired: false });
   localStorage.setItem("saved-test-identity", "unchanged");
   const started = async () => {
-    for (let i = 0; i < 500 && !fixture.started; i++) await nextTurn();
-    assert.equal(fixture.started, true, "the actual dynamic import reached the delayed module");
+    // Vite can take more than hundreds of event-loop turns to compile a cold
+    // import. Wait on the module itself, retaining a bounded failure path.
+    let timeout;
+    try {
+      await Promise.race([imported.promise, new Promise((_, fail) => {
+        timeout = setTimeout(() => fail(Error("Entry module never reached the delayed import")), 10000);
+      })]);
+    } finally { clearTimeout(timeout); }
     if (failure) fixture.reject(new TypeError(failure));
   };
   const mount = async name => {
-    const module = await load(`game/menus/${name}.tsx`);
+    const Component = typeof name === "string" ? (await load(`game/menus/${name}.tsx`))[name] : name;
     root = createRoot(document.getElementById("root"));
-    await act(async () => root.render(h(module[name])));
+    await act(async () => root.render(h(Component)));
   };
   const preserved = () => {
     assert.equal(social.getState().view.profile, profile);
@@ -87,9 +95,54 @@ async function setup(t, { blocked = false, failure = null } = {}) {
     assert.equal(loadouts.getState().ownerId, "saved-account");
     assert.equal(localStorage.getItem("saved-test-identity"), "unchanged");
   };
-  return { parking, ui, social, loadouts, loading, profile, fixture, started, mount, preserved,
+  return { parking, ui, social, loadouts, loading, profile, fixture, started, load, mount, preserved,
     reloads: () => reloads, readParkingInput, setParkingInput };
 }
+
+test("Vehicle Drive Out boards the named car once and restores the main car on rejection", async t => {
+  const f = await setup(t, { blocked: true });
+  const { driveGarageHero, canDriveGarageHero } = await f.load("game/preview/driveGarageHero.ts");
+  const { useGarageParkingVehicle } = await f.load("game/preview/garageParkingVehicle.ts");
+  const world = { id: 14, map: "binational_practice", listed: true, locked: false, mode: null };
+  const view = { profile: f.profile, main_world_id: world.id, regional_world_id: world.id, worlds: [world] };
+  f.social.setState({ view });
+  f.ui.getState().setScreen("heroes", "vehicle");
+  assert.equal(canDriveGarageHero("brz", view), true);
+  assert.equal(canDriveGarageHero("sierra", view), true);
+  assert.equal(canDriveGarageHero("sierra", { ...view, main_world_id: 13 }), false);
+  for (const id of ["louisiana", "tank", "review-tacoma-baja", "unknown"]) {
+    assert.equal(canDriveGarageHero(id, view), false);
+    assert.throws(() => driveGarageHero(id), /cannot drive out/);
+  }
+  assert.equal(canDriveGarageHero("brz", { ...view, main_world_id: 13 }), false);
+  assert.equal(canDriveGarageHero("brz", { ...view, worlds: [{ ...world, locked: true }] }), false);
+  assert.equal(canDriveGarageHero("sierra", { ...view, regional_world_id: null, worlds: [{ ...world, map: "harbor_gate" }] }), true);
+  assert.equal(f.ui.getState().screen, "heroes");
+  await f.mount(function ParkedModel() { return h("span", null, useGarageParkingVehicle().model); });
+  const model = () => document.getElementById("root").textContent;
+  assert.equal(model(), "sierra");
+  f.ui.getState().setOverlay("settings");
+  driveGarageHero("brz");
+  assert.equal(f.parking.getState().departurePhase, null);
+  f.ui.getState().setOverlay(null);
+  await act(async () => { driveGarageHero("brz"); driveGarageHero("brz"); });
+  await f.started();
+  assert.equal(f.ui.getState().screen, "main");
+  assert.equal(f.ui.getState().mainWorldJoining, true);
+  assert.equal(f.parking.getState().departurePhase, "boarding");
+  assert.equal(model(), "brz");
+  f.preserved();
+  f.fixture.admissionError = Error("Driveway occupied");
+  await act(async () => {
+    f.fixture.resolve();
+    for (let i = 0; i < 500 && f.ui.getState().mainWorldJoining; ++i) await nextTurn();
+  });
+  assert.deepEqual(f.fixture.calls.map(call => call.hero), ["brz"]);
+  assert.match(f.ui.getState().mainWorldError, /Driveway occupied/);
+  assert.equal(f.parking.getState().departurePhase, null);
+  assert.equal(model(), "sierra");
+  f.preserved();
+});
 
 test("the reported missing chunk leaves manual Drive recoverable and reload is explicit", async t => {
   const f = await setup(t, { failure: reportedFailure });
@@ -189,6 +242,7 @@ test("cancel during code loading ends boarding immediately and a late module can
   f.parking.getState().cancelDeparture();
   await entry;
   assert.equal(f.parking.getState().departurePhase, null);
+  assert.equal(f.parking.getState().departureHeroId, null);
   f.fixture.resolve();
   await nextTurn();
   assert.deepEqual(f.fixture.calls, []);
@@ -234,6 +288,7 @@ test("a career or selected-car change while code loads invalidates that attempt"
     await entry;
     assert.deepEqual(f.fixture.calls, []);
     assert.equal(f.parking.getState().joining, false);
+    assert.equal(f.parking.getState().driving, false);
     assert.equal(f.parking.getState().error, "");
     assert.equal(f.ui.getState().screen, "main");
   });

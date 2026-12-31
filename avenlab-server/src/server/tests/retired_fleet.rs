@@ -49,5 +49,11 @@ async fn retired_fleet_preserves_saved_rooms_and_account_on_restart() {
     s.spawn(&player, CLASSIC_FLEET, "brz").await.unwrap();
     let room = s.runtime(&player).await.unwrap();
     assert_eq!(room.lock().await.game.entities[&player].vehicle_id.as_deref(), Some("brz"));
+    {
+        let runtime = room.lock().await;
+        let car = &runtime.physics.vehicles[&player];
+        assert_eq!(car.config.resources.nos_seconds, 0.0);
+        assert_eq!(car.powertrain.nos_remaining_s, 0.0);
+    }
     cleanup(s).await;
 }

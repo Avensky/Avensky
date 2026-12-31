@@ -71,7 +71,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Verify all ten assets and install the pinned Chromium
+      - name: Verify ten model assets and install locked frontend dependencies
         run: |
           test "$(git rev-parse HEAD)" = "$AUDIT_HEAD"
           IFS=, read -ra files <<< "$(git config --global --get lfs.fetchinclude)"
@@ -83,17 +83,6 @@ jobs:
             printf '%s  %s\n' "$oid" "$asset" | sha256sum --check --status
           done
           npm --prefix frontend ci --no-audit --no-fund
-          npm install --prefix "$RUNNER_TEMP/visual-tools" --no-save --package-lock=false --no-audit --no-fund --ignore-scripts playwright@1.62.1
-          playwright="$RUNNER_TEMP/visual-tools/node_modules/playwright"
-          node "$playwright/cli.js" install --with-deps chromium
-          if ! (for tool in xvfb-run xauth xdpyinfo xprop xwininfo; do command -v "$tool" > /dev/null || exit 1; done); then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends xvfb xauth x11-utils
-          fi
-          binary="$(node -e 'console.log(require(process.argv[1]).chromium.executablePath())' "$playwright")"
-          test -x "$binary"
-          "$binary" --version
-          printf 'CHROMIUM=%s\nPLAYWRIGHT=%s\n' "$binary" "$playwright" >> "$GITHUB_ENV"
 
       - name: Select the immutable baseline for the changed game feature
         env:
@@ -116,6 +105,15 @@ jobs:
             gauges=frontend/src/vehicles/cockpit/brzDisplayMaterial.ts
             console=frontend/src/vehicles/cockpit/nativeConsole.ts
             changed=$(git diff --name-only "$ref" "$AUDIT_HEAD" -- "$windshield" "$boxes" "$gauges" "$console")
+            # A radio/GPS-only edit changes the native screen but cannot affect
+            # the respawn needle renderer sampled by the gauge ABBA benchmark.
+            # Run the real installed-radio and navigation tests instead of
+            # claiming a comparable gauge-performance result.
+            if [[ "$changed" == "$console" ]]; then
+              test -z "$WINDSHIELD_REF$FORWARD_REF$GAUGES_REF"
+              printf 'RADIO_NAV_ONLY=1\n' >> "$GITHUB_ENV"
+              exit 0
+            fi
             if [[ "$changed" == *"$gauges"* || "$changed" == *"$console"* ]]; then
               # Physical cockpit displays share the renderer detector with the forward-box path.
               [[ "$changed" != *"$windshield"* && -z "$WINDSHIELD_REF$FORWARD_REF" ]]
@@ -131,6 +129,35 @@ jobs:
             printf 'PRODUCT_BASE=%s\nPRODUCT_FEATURE=%s\n' "$ref" "$feature" >> "$GITHUB_ENV"
           fi
 
+      - name: Check radio/GPS rendering and physical keys on the installed BRZ
+        if: env.RADIO_NAV_ONLY == '1'
+        working-directory: frontend
+        env:
+          AVENSKY_BRZ_GLB: public/models/vehicles/land/sports-cars/brz/model.glb
+        run: >-
+          node --test --test-concurrency=1
+          tests/brz-center-stack.test.mjs
+          tests/brz-station-tuning.test.mjs
+          tests/brz-map-range.test.mjs
+          tests/cockpit-canvas-gauges.test.mjs
+          tests/driver-cockpit.test.mjs
+
+      - name: Install Chromium only for genuine physical renderer comparisons
+        if: env.RADIO_NAV_ONLY != '1'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/visual-tools" --no-save --package-lock=false --no-audit --no-fund --ignore-scripts playwright@1.62.1
+          playwright="$RUNNER_TEMP/visual-tools/node_modules/playwright"
+          node "$playwright/cli.js" install --with-deps chromium
+          if ! (for tool in xvfb-run xauth xdpyinfo xprop xwininfo; do command -v "$tool" > /dev/null || exit 1; done); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends xvfb xauth x11-utils
+          fi
+          binary="$(node -e 'console.log(require(process.argv[1]).chromium.executablePath())' "$playwright")"
+          test -x "$binary"
+          "$binary" --version
+          printf 'CHROMIUM=%s\nPLAYWRIGHT=%s\n' "$binary" "$playwright" >> "$GITHUB_ENV"
+
+
       - name: Test display qualification
         run: node --test frontend/tests/harbor-linux-*.test.mjs
 
@@ -143,7 +170,7 @@ jobs:
         run: node --test frontend/tests/forward-scene-boxes.test.mjs frontend/tests/rear-scene-boxes.test.mjs frontend/tests/harbor-forward-pixels.test.mjs
 
       - name: Check the X server and mapped Chromium window before the replay
-        if: env.PRODUCT_BASE == ''
+        if: env.PRODUCT_BASE == '' && env.RADIO_NAV_ONLY != '1'
         continue-on-error: true
         run: |
           xvfb-run -a -s "$XVFB_ARGS" bash -ec '
@@ -169,6 +196,7 @@ jobs:
           NODE
 
       - name: Run fresh browsers against the verified game builds
+        if: env.RADIO_NAV_ONLY != '1'
         run: |
           root="$RUNNER_TEMP/harbor-linux-display"
           runner=(
@@ -222,7 +250,7 @@ jobs:
           exit "$result"
 
       - name: Score every arm including partial runs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.RADIO_NAV_ONLY != '1' }}
         run: |
           root="$RUNNER_TEMP/harbor-linux-display"
           mkdir -p "$root"

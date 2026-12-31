@@ -1,0 +1,132 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fixture from "./fixtures/compact-snapshot.json" with {type:"json"};
+import { decodeCompactSnapshot } from "../src/net/compactSnapshot.ts";
+import { SnapshotDecoder } from "../src/net/snapshotDecoder.ts";
+import { validWorkPose } from "../src/net/workSnapshot.ts";
+import { workBinding, workControls } from "../src/vehicles/workControls.ts";
+import { workTool } from "../src/vehicles/tools/workVehicles.ts";
+
+const id = "stage-medium-truck", parked = (1 << 26) | (1 << 11);
+const box = {id:"pilot", vehicle_id:id, room_id:9, rotation:[0,0,0,1], position:[0,0,0], speed:0,
+  cockpit_mask:parked, work_pose:0, wheels:Array.from({length:4},()=>({grounded:true}))};
+
+test("only authorized rows carry equipment, including zero and visibility changes",()=>{
+  const wire=structuredClone(fixture.compact);
+  wire.data[3][0][2]=id;
+  wire.data[3][1][2]="stage-garbage-truck";
+  const decode=rows=>{wire.data[6].work_poses=rows;return decodeCompactSnapshot(wire)};
+  const data=decode([[1,0],[0,158]]).data;
+  assert.deepEqual(data.entities.map(e=>e.work_pose),[158,0,undefined]);
+  assert.ok(!("work_poses" in data.server_timing));
+  assert.deepEqual(decode([]).data.entities.map(e=>e.work_pose),[undefined,undefined,undefined]);
+  for (const rows of [null,{},[null],[[0]],[[0,1,2]],[[0,undefined]],[[1,0],[1,0]],[[2,0]],
+    [[3,0]],[[-1,1]],[[.5,1]],[[0,-1]],[[0,256]],[[0,null]],[[0,.5]],[[0,"0"]]]) assert.equal(decode(rows),null);
+  assert.equal(validWorkPose({...box,vehicle_id:"brz"}),false);
+  assert.equal(validWorkPose({...box,work_pose:255}),true);
+  assert.equal(validWorkPose({vehicle_id:"brz"}),true);
+  const key=structuredClone(fixture.keyframe);
+  key.data[3][1][2]=id;
+  key.data[6].work_poses=[[1,0]];
+  const decoder=new SnapshotDecoder(), pose=msg=>decoder.decode(msg).data.entities[1].work_pose;
+  assert.equal(pose(key),0);
+  assert.equal(pose({...fixture.delta,patch:[1,64,0,[0,{...key.data[6],work_poses:[[1,255]]}]]}),255);
+  assert.equal(pose({...fixture.return_delta,patch:null}),0);
+  assert.deepEqual(key.data[6].work_poses,[[1,0]]);
+});
+
+test("normal driving keeps headlights and clients wait for parking confirmation",()=>{
+  for (const patch of [{work_pose:undefined},{cockpit_mask:0},{speed:1},{health:{defeated:true}},{vehicle_id:"sierra"}]) {
+    for(const code of ["KeyI","KeyK"])assert.equal(workBinding({...box,...patch},code),undefined);
+  }
+  const unsafe={...box,work_pose:158,wheels:box.wheels.slice(1)};
+  assert.equal(workBinding(unsafe,"KeyI"),undefined);
+  assert.equal(workBinding(unsafe,"KeyK").flag,128);
+  assert.equal(workControls({...box,rotation:[1,0,0,0]}).stable,false);
+  assert.equal(workBinding(box,"KeyI").flag,64);
+  assert.equal(workBinding(box,"KeyK"),undefined,"stowed equipment leaves the headlight key free");
+  assert.equal(workBinding({...box,work_pose:1},"KeyK").flag,128);
+  assert.equal(workBinding(box,"KeyJ"),undefined);
+  assert.equal(workTool(id,158).position,"Cargo floor");
+  assert.equal(workTool(id,255).position,"Ground");
+});
+
+test("work panel waits for confirmation, releases input on exit and blends replicated poses",async t=>{
+  const {JSDOM}=await import("jsdom");
+  const {createServer}=await import("vite");
+  const {act,createElement:h}=await import("react");
+  const {createRoot}=await import("react-dom/client");
+  const dom=new JSDOM("<main></main>",{url:"http://localhost/",pretendToBeVisual:true});
+  const values={window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,
+    localStorage:dom.window.localStorage,IS_REACT_ACT_ENVIRONMENT:true};
+  const old=new Map();
+  for(const [key,value] of Object.entries(values)) {
+    old.set(key,Object.getOwnPropertyDescriptor(globalThis,key));
+    Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});
+  }
+  let vite,root;
+  t.after(async()=>{
+    if(root) await act(async()=>root.unmount());
+    await vite?.close();
+    dom.window.close();
+    for(const [key,descriptor] of old) {
+      if(descriptor) Object.defineProperty(globalThis,key,descriptor);
+      else delete globalThis[key];
+    }
+  });
+  vite=await createServer({configFile:false,define:{__STAGING_ASSET_RELEASE__:"null"},server:{middlewareMode:true,hmr:false,ws:false},appType:"custom",
+    logLevel:"error",optimizeDeps:{noDiscovery:true,include:[]}});
+  const load=path=>vite.ssrLoadModule("/src/"+path);
+  const {ConstructionControls}=await load("vehicles/ConstructionControls.tsx");
+  const {useNetworkStore:net}=await load("store/session/networkStore.ts");
+  const {useInputStore:input}=await load("store/input/inputStore.ts");
+  const {PhysicsInterpolationBuffer}=await load("hooks/usePhysicsInterpolator.ts");
+  const buffer=new PhysicsInterpolationBuffer();
+  for(const [i,value] of [0,158].entries())buffer.setSnapshot(box.id,{...box,work_pose:value},
+    {tick:i+1,simulation_time_s:1+i*.1,received_at_ms:1000+i*100});
+  assert.equal(buffer.getInterpolated(box.id,50,1100).work_pose,79);
+  const main=document.querySelector("main");
+  const update=(patch,other=[])=>act(async()=>net.setState({playerId:box.id,room_id:9,connected:true,
+    snapshot:{entities:[{...box,...patch},...other]}}));
+  await update({work_pose:undefined});
+  root=createRoot(main);
+  await act(async()=>root.render(h(ConstructionControls)));
+  assert.equal(main.textContent,"");
+  await update({cockpit_mask:0});
+  assert.match(main.textContent,/Set parking brake/);
+  await act(async()=>main.querySelector("button").click());
+  assert.equal(input.getState().input.parking_brake,1);
+  assert.doesNotMatch(main.textContent,/Deploy/);
+  await update({});
+  assert.match(main.textContent,/Deploy to floor/);
+  const fire=type=>act(async()=>main.querySelector('button').dispatchEvent(new dom.window.KeyboardEvent(type,{bubbles:true,code:"Space"})));
+  await fire("keydown");
+  assert.equal(input.getState().input.playerMask & 64,64);
+  await update({work_pose:158});
+  assert.match(main.textContent,/Cargo floor/);
+  await fire("keyup");
+  assert.equal(input.getState().input.playerMask & 64,0);
+  await fire("keydown");
+  await update({work_pose:255});
+  assert.equal(input.getState().input.playerMask & 64,0,"release even when the last button becomes disabled");
+  await update({work_pose:158});
+  const button=main.querySelector("button");
+  button.setPointerCapture=()=>{};
+  const touch=type=>act(async()=>button.dispatchEvent(Object.assign(new dom.window.Event(type,{bubbles:true}),{pointerId:7,button:0})));
+  await touch("pointerdown");
+  assert.equal(input.getState().input.playerMask & 64,64);
+  await touch("pointercancel");
+  assert.equal(input.getState().input.playerMask & 64,0);
+  await touch("pointerdown");
+  await update({work_pose:158,cockpit_mask:0});
+  assert.match(main.textContent,/Stowing.*Release the accelerator/);
+  assert.equal(input.getState().input.playerMask & 64,0);
+  await update({},[{id:"bus",vehicle_id:"stage-city-bus",bus_riders:[[box.id,0,false]]}]);
+  assert.equal(main.textContent,"");
+  await update({vehicle_id:"review-sprinter-2006"});
+  assert.match(main.textContent,/Cargo doors/);
+  await fire("keydown");
+  await update({vehicle_id:"brz",work_pose:undefined});
+  assert.equal(input.getState().input.playerMask & 64,0);
+  assert.equal(main.textContent,"");
+});

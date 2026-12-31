@@ -7,7 +7,7 @@ test("leather jacket and harness are mutually exclusive in Rook's equipped slots
     server: { middlewareMode: true, hmr: false, ws: false },
     appType: "custom", logLevel: "error",
     define: { __ROOK_DORIAN_ENABLED__: "true",
-      __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(["dorian-original-06", "rook-leather-jacket"]) },
+      __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(["dorian-original-03", "dorian-original-06", "rook-leather-jacket"]) },
   });
   try {
     const { withRookLayer, rookLayersFor } =
@@ -46,8 +46,8 @@ test("leather jacket and harness are mutually exclusive in Rook's equipped slots
     assert.deepEqual(legacy, unchanged);
 
     const withOtherCoat = withRookLayer(original, "outer", "dorian-original-03:coat");
-    assert.equal(withOtherCoat.rookWardrobe.slots.harness, "dorian-original-06:harness",
-      "do not silently change unrelated coat compatibility until separately fitted");
+    assert.equal(withOtherCoat.rookWardrobe.slots.harness, undefined,
+      "current fitted torso policy suppresses an unverified harness under other coats too");
   } finally {
     await vite.close();
   }

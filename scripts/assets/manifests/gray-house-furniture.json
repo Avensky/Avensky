@@ -1,0 +1,82 @@
+[
+  {
+    "url": "/models/interiors/gray-house/Coffee-LOD0.glb",
+    "sha256": "c6c35139f6f69c9ab784d5335cbfce50dc8a2bf7812bccd7c67f799548f0d087",
+    "size": 1297108
+  },
+  {
+    "url": "/models/interiors/gray-house/Coffee-LOD1.glb",
+    "sha256": "91aac6ae7bd9bf6e574c5d33e68769fad4f785c5cfc1f4bd39da66c641f72ea0",
+    "size": 750772
+  },
+  {
+    "url": "/models/interiors/gray-house/Laptop-LOD0.glb",
+    "sha256": "106dc8cc5eea00cb587bc039f8aa51602108bb0e97c85751d4c1f4e6a26ee0bc",
+    "size": 872168
+  },
+  {
+    "url": "/models/interiors/gray-house/Laptop-LOD1.glb",
+    "sha256": "5d0b2dab887741d108c7e21de0623a23b94c405853c2f05d550f5b6bfef38a50",
+    "size": 394872
+  },
+  {
+    "url": "/models/interiors/gray-house/OfficeChair-LOD0.glb",
+    "sha256": "a3fc08c0cede1573371a90d84dc6128e9553afe2ed26aded7f4466c9b98ade93",
+    "size": 5989780
+  },
+  {
+    "url": "/models/interiors/gray-house/OfficeChair-LOD1.glb",
+    "sha256": "ba023bbc93d8f8516ff0f4b6a11dce3a754300b41c255c159c5c0c6c61ad20ca",
+    "size": 5386088
+  },
+  {
+    "url": "/models/interiors/gray-house/Seat-LOD0.glb",
+    "sha256": "c088476b6cfa7fda41d75be7dae605e8f21a6d204efb2515eedc0441aa60c56a",
+    "size": 1757524
+  },
+  {
+    "url": "/models/interiors/gray-house/Seat-LOD1.glb",
+    "sha256": "0c56f5da9ee39a34c4580253c56ae67f58fdc98bbed0652d50b337ef9a8fdb48",
+    "size": 1178104
+  },
+  {
+    "url": "/models/interiors/gray-house/Shower-LOD0.glb",
+    "sha256": "266c8126927b5ca34705340df8ff622be14470e314ec72eb8434e9db556bb903",
+    "size": 678316
+  },
+  {
+    "url": "/models/interiors/gray-house/Shower-LOD1.glb",
+    "sha256": "d2935cbbe114e5365a25893381886b87ee9b2f7c94d047b72562f059ca66f51f",
+    "size": 193588
+  },
+  {
+    "url": "/models/interiors/gray-house/Tap-LOD0.glb",
+    "sha256": "5e54a47f447f5d2f566b27547e5d64ab4c00ab3568c41bb0532d9f1680310813",
+    "size": 610380
+  },
+  {
+    "url": "/models/interiors/gray-house/Tap-LOD1.glb",
+    "sha256": "9143708ee7b7b8fa399ce37845f2ffb9e8eb40315427d6e9284f248ad769b513",
+    "size": 239784
+  },
+  {
+    "url": "/models/interiors/gray-house/Tub-LOD0.glb",
+    "sha256": "edbe344668d570d1bad159fa9ef257f2e1e964387598e7a0581e84d19f9f4e8c",
+    "size": 620876
+  },
+  {
+    "url": "/models/interiors/gray-house/Tub-LOD1.glb",
+    "sha256": "2c35c5f9978f2ad2008231e17aeedffeb053a862b1b8de235f368bd5ca35dd4c",
+    "size": 173612
+  },
+  {
+    "url": "/models/interiors/gray-house/TV-LOD0.glb",
+    "sha256": "253fbd3b7c59eba73f0a9b0f9bbe41d07a740e7f3f77d2ac70b4d0c6403287d4",
+    "size": 681448
+  },
+  {
+    "url": "/models/interiors/gray-house/TV-LOD1.glb",
+    "sha256": "6a1925008fef754eaeb142d155591a127c05c04bb486aef70b90764f4e062f83",
+    "size": 226580
+  }
+]

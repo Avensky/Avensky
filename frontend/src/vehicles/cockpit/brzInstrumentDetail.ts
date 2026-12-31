@@ -2,7 +2,7 @@ import { Box3, Frustum, Matrix4, type Camera, type Object3D, type Vector3 } from
 import { cockpitBlockerRevision, instrumentGlassSize, projectInstrumentGlass, type CockpitRect } from "./cockpitProjection";
 import { brzWheelLift } from "./brzWheelFit";
 
-type Face = { bounds?: Box3; canvas: HTMLCanvasElement; corners: Vector3[]; material: { color: { r: number } } };
+type Face = { projectWidth?: (pixels: number) => void; bounds?: Box3; canvas: HTMLCanvasElement; corners: Vector3[]; material: { color: { r: number } } };
 
 // Only the flat glass inside the bezels. Leave the physical pointer sweep,
 // wheel, dash trim and pod housings in the depth-tested scene.
@@ -132,7 +132,11 @@ export function prepareBrzInstrumentDetail(cluster: Face | undefined, gauges: Fa
         // mesh visible. Defer paint only when its full bounds miss the view.
         clusterInView = dial.panel.visible || inView(cluster?.bounds);
         // Hysteresis keeps road movement from switching the scale artwork.
-        if (dial.panel.transform) compact = dial.panel.width < (compact ? 320 : 290);
+        if (dial.panel.transform) {
+          compact = dial.panel.width < (compact ? 320 : 290);
+          const density = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+          cluster?.projectWidth?.(dial.panel.width * density);
+        }
       }
       if (stereo) {
         if (!showRadio) stereo.panel = undefined;

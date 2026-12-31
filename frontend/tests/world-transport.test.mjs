@@ -10,7 +10,7 @@ import { buildDrivingMap } from "../src/navigation/lanes/drivingLanes.ts";
 import { lakeMap } from "../src/worldBuilder/generation/lakeAster.ts";
 import { mapExport, parseMapText } from "../src/worldBuilder/document/mapDocument.ts";
 import { filterTunnels, tunnelDetail, tunnelFamilies } from "../src/worldBuilder/tunnels/tunnelFamilies.ts";
-import { addPiece, emptyLayout, parseLayout, PIECES } from "../src/worldBuilder/document/layoutDocument.ts";
+import { addPiece, emptyLayout, parseLayout, PIECES, MAX_LAYOUT_OBJECTS } from "../src/worldBuilder/document/layoutDocument.ts";
 
 import { parkingStructure } from "../src/worldBuilder/generation/parkingStructure.ts";
 import { parkingSites, attachParking } from "../src/worldBuilder/generation/parkingPlacement.ts";
@@ -204,6 +204,23 @@ test("a rotated street accepts a scoped garage while occupied land and buried en
   const wall=colliderBox("occupied","building",[0,0,0],[160,8,160]);
   assert.throws(()=>parkingSites({...original,objects:[road,wall]},recipe,0),/No clear/);
   assert.throws(()=>parkingSites({...original,repeat:true},recipe,0),/standalone/);
+});
+
+test("garage attachment shares the existing layout budget on large worlds", () => {
+  const road=colliderBox("budget-street","road",[0,-.3,0],[10,.3,100],"#445566",30);
+  const original={...emptyLayout("budget-test"),objects:[road],repeat:false};
+  const recipe={above:2,below:0};
+  const added=attachParking(original,recipe,0,1).doc.objects.length-1;
+  // Decorative pieces far from both road ends, so this exercises the count
+  // guard rather than the occupied-site or shape-budget guards.
+  const filler=colliderBox("filler","building",[10000,0,10000],[2,2,2]);
+  const atCount=count=>({...original,objects:[road,...Array.from({length:count-1},(_,i)=>({...filler,id:"budget-filler-"+i,solid:false}))]});
+  const base=atCount(MAX_LAYOUT_OBJECTS-added);
+  assert.ok(base.objects.length>2048,"fixture must exceed the retired local guard");
+  const joined=attachParking(base,recipe,0,1);
+  assert.equal(joined.doc.objects.length,MAX_LAYOUT_OBJECTS);
+  assert.equal(base.objects.length,MAX_LAYOUT_OBJECTS-added);
+  assert.throws(()=>attachParking(atCount(base.objects.length+1),recipe,0,1),/exceeds the live limit/);
 });
 
 import { liveDrivingMap, trailStops } from "../src/navigation/lanes/liveDrivingMap.ts";

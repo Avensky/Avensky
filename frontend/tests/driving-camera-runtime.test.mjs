@@ -435,6 +435,50 @@ test("production driving camera follows a translated and rotated vehicle across 
       close(localEye(), eye, "first available pose attaches a newly mounted driving camera");
     });
     await act(async () => alignment.setState({ reports: { driver: { model: "ae86", offset: [-.04, -.81, .07] } } }));
+    await t.test("1998 Supra first person and adjustment share the fitted eye and retain manual settings", async () => {
+      const id = "stage-supra-1998";
+      const { stagingTestVehicle } = await vite.ssrLoadModule("/src/vehicles/stagingTestVehicles.ts");
+      const { driverCameraProfile } = await vite.ssrLoadModule("/src/components/camera/driverCameraProfile.ts");
+      const row = stagingTestVehicle(id), scale = row.modelScale ?? 1;
+      const expected = [-.266*scale, .885304*scale-row.originY, -.158*scale];
+      await move({ vehicle_id: id, rotation: rotation(.04, -1.9, .02) });
+      close(localEye(), expected, "archive seat follows the rigid body at installed scale");
+      const snapshot = driverCameraProfile(entity, 75);
+      close(new THREE.Vector3(snapshot.x, snapshot.y, snapshot.z), expected, "adjustment uses the same seat");
+      const saved = vehicleEditor.getState().cameras;
+      const {innerWidth, innerHeight} = window;
+      const resize = async (width, height) => {
+        Object.assign(window, {innerWidth: width, innerHeight: height});
+        await act(async () => store.getState().setSize(width, height, 0, 0));
+        await frames();
+        return store.getState().camera;
+      };
+      try {
+        await act(async () => preferences.setState({fov:55}));
+        for (const [width, height] of [[390,844], [844,390], [360,800]]) {
+          const camera = await resize(width, height);
+          const factory = driverCameraProfile(entity, 55);
+          close(localEye(), expected, "rotation must not move the seat");
+          assert.equal(camera.fov, factory.fov);
+          if (width < height) assert.ok(camera.fov > 55);
+          else assert.equal(camera.fov, 55);
+          assert.ok(!camera.view?.enabled);
+        }
+        const manual = {...snapshot, x: snapshot.x + .07, fov: 55, frameX: 0};
+        await act(async () => vehicleEditor.setState({ cameras: {...saved, [id]: manual} }));
+        await frames();
+        close(localEye(), [manual.x, manual.y, manual.z], "saved seat takes precedence");
+        assert.equal(store.getState().camera.fov, 55);
+        assert.ok(!store.getState().camera.view?.enabled);
+      } finally {
+        await act(async () => {
+          vehicleEditor.setState({ cameras: saved });
+          preferences.setState({fov: ordinaryFov});
+        });
+        await resize(844, 390);
+        Object.assign(window, {innerWidth, innerHeight});
+      }
+    });
     await move({ vehicle_id: "ae86", position: [-1180, 51, 1392], rotation: rotation(-.08, -2.1, .04) });
     report("first-person immediately after changing vehicle model");
     const ae86Eye = starterDriverCameraPreset("FIRST_PERSON", "ae86").offset.map((value, index) => value + [-.04, -.81, .07][index]);
@@ -519,6 +563,70 @@ test("production driving camera follows a translated and rotated vehicle across 
     report("editor driver preview retains its unsaved profile beneath pause");
     await t.test("opening pause preserves the editor rig's exact unsaved driver eye while moving", () => {
       close(localEye(), editorEye, "pause must not hand an editor preview to a different authored driver-eye default");
+    });
+    await t.test("the bus rider's eye and posture share one reversible timeline across view changes", async () => {
+      const { busSpot } = await vite.ssrLoadModule("/src/vehicles/bus/busLayout.ts");
+      const { busMotionEye } = await vite.ssrLoadModule("/src/vehicles/bus/busMotion.ts");
+      const { localBusProgress } = await vite.ssrLoadModule("/src/vehicles/bus/busPassengerView.ts");
+      const { stagingTestVehicle } = await vite.ssrLoadModule("/src/vehicles/stagingTestVehicles.ts");
+      const { busId } = await vite.ssrLoadModule("/src/net/busSnapshot.ts");
+      const parked = { ...entity, id: "rider", speed: 0, position: [1, 0, 2] };
+      const progress = () => localBusProgress(store.getState().clock, parked.id, busSpot(0, true));
+      const expected = () => {
+        const [x, y, z] = busMotionEye(0, progress());
+        return [x, y - stagingTestVehicle(busId).originY, z];
+      };
+      await act(async () => {
+        ui.setState({ overlay: null });
+        game.setState({ camera: "DEFAULT" });
+        social.setState({ view: null });
+        vehicleEditor.setState({ view: "chase" });
+        preferences.setState({ reducedMotion: false });
+      });
+      const confirm = async (standing, distance) => {
+        entity = { ...entity, id: "coach", vehicle_id: busId, speed: distance ? 13 : 0,
+          position: [1200 + distance, 14, -506], rotation: rotation(.07, 1.4 + distance * .025, -.08),
+          bus_riders: standing === undefined ? undefined : [[parked.id, 0, standing]] };
+        await act(async () => network.setState({ connected: true, playerId: parked.id, room_id: 7,
+          snapshot: { tick: ++snapshotTick, entities: [parked, entity] } }));
+        await frames();
+      };
+      await confirm(false, 0);
+      assert.equal(game.getState().camera, "FIRST_PERSON");
+      assert.equal(progress(), 0);
+      close(localEye(), expected(), "start at the window");
+      await confirm(true, 10);
+      assert(progress() > 0 && progress() < .04, "no cut to the aisle");
+      await frames(39);
+      await confirm(true, 20);
+      const midway = progress();
+      assert(midway > .25 && midway < .55, "repeated manifests keep progress");
+      close(localEye(), expected(), "eye follows the hero on a pitched turn");
+      await act(async () => { pointer("pointerdown", 240, 180); pointer("pointermove", 360, 200); });
+      await confirm(false, 21);
+      assert(progress() < midway && progress() > midway - .03, "reverse at the current step");
+      close(localEye(), expected(), "look around from the moving eye");
+      assert(Math.abs(localLook().x) > .1);
+      await act(async () => { pointer("pointerup", 360, 200); game.setState({ camera: "DEFAULT" }); });
+      await frames(10);
+      await act(async () => game.setState({ camera: "FIRST_PERSON" }));
+      await frames();
+      assert(progress() > 0 && progress() < midway - .05);
+      close(localEye(), expected(), "camera returns to the current step");
+      await confirm(true, 33);
+      await frames(120);
+      assert.equal(progress(), 1);
+      close(localEye(), expected(), "at the handhold");
+      await act(async () => preferences.setState({ reducedMotion: true }));
+      await confirm(false, 44);
+      assert.equal(progress(), 0);
+      close(localEye(), expected(), "reduced motion settles in one frame");
+      await confirm(undefined, 0);
+      assert.equal(progress(), undefined);
+      assert.equal(game.getState().camera, "DEFAULT");
+      await act(async () => preferences.setState({ reducedMotion: false }));
+      await confirm(true, 0);
+      assert.equal(progress(), 1, "a standing arrival never replays an earlier pose");
     });
   } finally {
     releaseAdjustmentWatch?.();

@@ -76,10 +76,9 @@ export function bindCockpitTarget(target: CockpitTarget, element: HTMLDivElement
   else elements.delete(target);
 }
 
-// All three bottom tabs must offer at least a 44px target. Compact screens
-// use one large tap target and reserve the entire radio face for the readout.
+// Enable the separate rating controls only when both painted targets fit.
 export function detailedConsole(rect?: CockpitRect) {
-  return Boolean(rect?.visible && rect.width >= 132 && rect.height >= 44 / .24);
+  return Boolean(rect?.visible && rect.width * .21 >= 44 && rect.height * .29 >= 44);
 }
 
 /** Replacement ownership belongs to the prepared local rig, never its projected
@@ -145,15 +144,15 @@ function panelTransform(points: readonly { x: number; y: number }[], width: numb
  * move off the fascia to make a floating panel fit. A tiny face remains one
  * deliberate screen-tap; its existing expanded page provides full controls. */
 export function projectCockpitPanel(root: Object3D, camera: Camera, corners: readonly Vector3[],
-  viewport: { width: number; height: number }, blocked: readonly CockpitRect[] = []): CockpitRect {
-  return projectPanel(root.matrixWorld, camera, corners, viewport, blocked, false);
+  viewport: { width: number; height: number }, blocked: readonly CockpitRect[] = [], focused = false): CockpitRect {
+  return projectPanel(root.matrixWorld, camera, corners, viewport, blocked, false, undefined, focused);
 }
 
 /** Decorative glass shares a single model-to-clip matrix for a whole pose.
  * Only the cluster needs a valid scale measurement while hidden. */
 export function projectInstrumentGlass(clipFromModel: Matrix4, corners: readonly Vector3[],
   viewport: { width: number; height: number }, face: keyof typeof instrumentGlassSize) {
-  return projectPanel(clipFromModel, null, corners, viewport, noBlockers, face !== "cluster", instrumentGlassSize[face]);
+  return projectPanel(clipFromModel, null, corners, viewport, noBlockers, face !== "cluster", instrumentGlassSize[face], face === "radio");
 }
 
 // Only decorative layers use a stable local box. Input regions, blockers and
@@ -173,7 +172,7 @@ const cornerOrder = [1, 0, 3, 2];
 
 function projectPanel(matrix: Matrix4, camera: Camera | null, corners: readonly Vector3[],
   viewport: { width: number; height: number }, blocked: readonly CockpitRect[], visibleOnly: boolean,
-  local?: { width: number; height: number }): CockpitRect {
+  local?: { width: number; height: number }, focused = false): CockpitRect {
   if (corners.length !== 4) return { ...hiddenPanel };
   let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity, inFront = true;
   for (const i of cornerOrder) {
@@ -193,7 +192,9 @@ function projectPanel(matrix: Matrix4, camera: Camera | null, corners: readonly 
       width <= viewport.width && height <= viewport.height &&
       left >= 0 && top >= 0 && right <= viewport.width && bottom <= viewport.height };
   if (rect.visible && blocked.some(blocker => intersects(rect, blocker))) rect.visible = false;
-  if (rect.visible) {
+  // A zoomed face can extend behind the foreground pedal dock. Keep the
+  // uncovered surface interactive and let the higher dock own its own pixels.
+  if (rect.visible && !focused) {
     for (const group of obstacles.values()) {
       if (group.rects.some(blocker => intersects(rect, blocker))) { rect.visible = false; break; }
     }

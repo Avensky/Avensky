@@ -525,6 +525,21 @@ test("Mission Log routes controller, walking and freight actions through the cur
       assert.equal(shell().querySelector("h1").textContent,"Taxi");
       await panel("back");
       assert.equal(document.activeElement,tile("taxi"));
+      // Simulate the compact Travel layout after dispatch has disabled
+      // the focused action. The hidden Back control must not trap focus.
+      const backButton = shell().querySelector(".phone-back");
+      backButton.checkVisibility = () => false;
+      document.activeElement.blur();
+      await panel("right");
+      assert.equal(document.activeElement,tile("travel"));
+      delete backButton.checkVisibility;
+      await act(async()=>tile("map").click());
+      assert(shell().querySelector(".gps-map"));
+      assert.equal(shell().querySelector(".map-mission"),null);
+      await act(async()=>shell().querySelector(".phone-map-size").click());
+      assert.equal(shell().closest(".phone-overlay").dataset.mapSize,"full");
+      await panel("back");
+      assert.equal(document.activeElement,tile("map"));
       await act(async()=>tile("messages").click());
       assert.match(shell().textContent,/No messages yet/);
       await panel("back");

@@ -1,0 +1,21 @@
+{
+  "url": "/models/vehicles/land/compact-cars/mini/model.glb",
+  "source": {
+    "sha256": "b4bf7b1a364ce35d1f538b427bdb861935609afad01ac7704b00c6668098d93d",
+    "size": 15968192
+  },
+  "derived": {
+    "sha256": "94e73a3770b3b8b393d3d4014cb3b53c77d633ca4ed6ee61c8635f3056415013",
+    "size": 15579372
+  },
+  "imageSha256": "55a9b55306c40675fd99ed2d35aef88f89cadb63a604e80d1978611c33518145",
+  "sourceViews": 184,
+  "derivedViews": 183,
+  "removedBinBytes": 388764,
+  "canonicalImage": 2,
+  "duplicateImage": 4,
+  "dryRun": 52442503798,
+  "publishRun": 52442688431,
+  "published": true,
+  "readbackVerified": true
+}

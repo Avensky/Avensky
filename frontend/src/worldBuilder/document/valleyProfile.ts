@@ -1,9 +1,11 @@
 /** Fixed downstream stations keep the two banks ordered even when a bend moves. */
 export type ValleyPoint = { offset: number; width: number; bank: number; peak: number; pinned: boolean };
-export type ValleyRecipe = { version: 1; points: ValleyPoint[]; crossing: 0 | 2 | 4 | 6; seed: number };
+// Absent scenery identifies the original generator. Keep it reproducible so
+// reviewing an older draft can distinguish generated pieces from hand edits.
+export type ValleyRecipe = { version: 1; scenery?: 2; points: ValleyPoint[]; crossing: 0 | 2 | 4 | 6; seed: number };
 export const valleyLimits = { offset: [-52,52], width: [14,40], bank: [6,18], peak: [12,86] } as const;
 export const valleyDefault: ValleyRecipe = {
-  version: 1, crossing: 4, seed: 17,
+  version: 1, scenery: 2, crossing: 4, seed: 17,
   points: [-21,7,26,-6,-23,3,32,13,-16].map((offset,i) => ({
     offset, width: [20,24,32,24,28,36,26,22,24][i], bank: 10,
     peak: [24,53,72,34,26,56,81,51,28][i], pinned: false,
@@ -12,7 +14,7 @@ export const valleyDefault: ValleyRecipe = {
 
 export function validateValley(value: unknown): asserts value is ValleyRecipe {
   const v = value as ValleyRecipe;
-  if (!v || v.version !== 1 || ![0,2,4,6].includes(v.crossing) ||
+  if (!v || v.version !== 1 || (v.scenery !== undefined && v.scenery !== 2) || ![0,2,4,6].includes(v.crossing) ||
       !Number.isSafeInteger(v.seed) || v.seed < 0 || v.seed > 0xffffffff ||
       !Array.isArray(v.points) || v.points.length !== 9) throw Error("Invalid River Valley recipe");
   for (const p of v.points) {

@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from "react";
+import { addEffect } from "@react-three/fiber";
 import { Keyboard } from "./controls/Keyboard";
 import { GameController } from "./controls/GameController";
 import { useMobilePortrait } from "./controls/useMobilePortrait";
 import { releaseWeaponSource } from "./combat/turretControls";
-import { connectRustServer } from "./net/rustSocket";
+import { connectRustServer, publishSnapshotForRender } from "./net/rustSocket";
 import { startInputSender, stopInputSender } from "./net/inputSender";
 import { useInputStore } from "./store/input/inputStore";
 import "./App.css";
@@ -69,6 +70,12 @@ export default function App() {
     connectRustServer();
   }, []);
 
+  // Fiber often queues its next paint before a movement packet arrives.
+  // Publish that packet before camera, vehicle and instrument frame reads.
+  useEffect(() => {
+    if (screen === "sandbox") return addEffect(publishSnapshotForRender);
+  }, [screen]);
+
   // Onboarding needs the social socket, but has no driving input to send.
   useEffect(() => {
     if (welcome) return;
@@ -82,7 +89,8 @@ export default function App() {
     <div className="canvas-container">
       <SceneAmbience />
       <div className="game-viewport" inert={rotate}>
-        <GarageMenuBackdrop visible={holdingGarage || showGarageBackdrop} hold={holdingGarage} />
+        <GarageMenuBackdrop visible={holdingGarage || showGarageBackdrop} hold={holdingGarage}
+          previewCareer={welcome ? welcomeCharacter?.careerId ?? null : undefined} />
         {homeVisit ? <RosterGaragePreview mode="roster" choice={garageChoice ?? undefined} homeVisit />
           : (garageCharacter || screen === "main" || holdingGarage) && <RosterGaragePreview {...(garageCharacter ?? { mode: "main" })} />}
         {welcome ? <WelcomeScreen onGarageCharacter={setWelcomeCharacter} /> : <Suspense fallback={null}><GameUI /></Suspense>}

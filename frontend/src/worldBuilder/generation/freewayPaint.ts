@@ -6,7 +6,7 @@ import { excavationRun } from "./excavationProfile.ts";
 const stripeTemplate="#e7e6d5";
 const white="#e8e6d6";
 const concrete="#a9a69e";
-const finishColors=new Set([white,"#e9b949","#e3e3d9","#c5c0b5","#94928a","#a3a199","#83827b"]);
+const finishColors=new Set([white,"#f3f1db","#3a8976","#e9b949","#e3e3d9","#c5c0b5","#94928a","#a3a199","#83827b"]);
 export const isRoadFinish=(p:LayoutPart)=>!!p.color && finishColors.has(p.color);
 const period=16, stripeLength=4.8;
 

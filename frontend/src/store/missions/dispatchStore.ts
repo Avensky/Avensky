@@ -7,6 +7,7 @@ import { useSocialStore } from "../social/socialStore";
 import { useWorldStore } from "../world/worldStore";
 import { useNavigationStore, type NavigationDestination } from "../world/navigationStore";
 import { dispatchDestination, inTowYard } from "../../navigation/dispatchDestination";
+import { rideShareWorld } from "./regionalRideShareWorld";
 import { useMissionRadioStore } from "./missionRadioStore";
 import { taxiStopName, decodeDispatch, dispatchTarget, type DispatchBoard, type DispatchTarget, type DispatchCommand, type PatrolMarker } from "./dispatchModel";
 
@@ -27,9 +28,9 @@ function session() {
   const net = useNetworkStore.getState(), ui = useUIStore.getState(), map = useWorldStore.getState().map;
   const profile = useSocialStore.getState().view?.profile;
   if (!net.connected || !net.playerId || net.room_id == null || !net.snapshot || net.snapshot.match_state ||
-      ui.screen !== "sandbox" || ui.isModeLoading || map?.map_id !== "harbor_loop" || !map.land_tornado) return null;
+      ui.screen !== "sandbox" || ui.isModeLoading || !rideShareWorld(map)) return null;
   return JSON.stringify([net.room_id, net.playerId, profile?.id, profile?.active_character_id,
-    map.map_revision, socialConnectionGeneration()]);
+    map?.map_revision, socialConnectionGeneration()]);
 }
 
 let bound: string | null = null;
@@ -215,5 +216,10 @@ export function pollDispatch(force = false) {
     (board?.taxi?.active && board.taxi.active.stage !== "arrived") || board?.parking_tow?.active || board?.parking_tow?.warning || board?.transport?.active || board?.calling || board?.yard.abandon_in != null;
   const dock = board?.freight.active?.dock;
   const maneuvering = dock && Math.hypot(dock.lateral_m, dock.longitudinal_m) < 45;
-  if (force || Date.now() - lastPoll >= (maneuvering ? 800 : monitoring ? 1800 : 7800)) void requestDispatch("status");
+  const npc = board?.rideshare?.active?.npc;
+  const changingSeats = npc && ["approaching","boarding","exiting"].includes(npc.phase);
+  // Briefly increase polling only while an authoritative passenger handoff is
+  // underway. Normal cruising and other missions retain their low-rate board.
+  if (force || Date.now() - lastPoll >= (changingSeats ? 450 : maneuvering ? 800 : monitoring ? 1800 : 7800))
+    void requestDispatch("status");
 }

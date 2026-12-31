@@ -87,37 +87,38 @@ test("project UI waits for durable writes and keeps failed work recoverable", as
     const quota = () => new DOMException("Transaction aborted after the write request succeeded", "QuotaExceededError");
 
     await t.test("rename holds the details page through commit and preserves input after abort", async () => {
-      await click("Details");
+      await click("Archive");
+      await click("Details for Before rename");
       await typeName("Renamed after commit");
       const saved = layout.getState().saved;
       database.holdWrites();
       await click("Save Name");
       await database.waitForPendingWrite();
-      assert.equal(heading(), "World Details");
-      assert.equal(document.querySelector(".ww-panel").getAttribute("aria-busy"), "true");
-      assert.equal(document.querySelector(".ww-panel-scroll").hasAttribute("inert"), true);
+      assert.equal(heading(), "Draft details");
+      assert.equal(document.querySelector(".ww-project-panel").getAttribute("aria-busy"), "true");
+      assert.equal(document.querySelector(".ww-project-scroll").hasAttribute("inert"), true);
       assert.match(document.querySelector(".ww-panel-status").textContent, /Saving name/);
       assert.equal(persisted(initial.id).project.name, "Before rename");
       assert.equal(layout.getState().saved, saved, "a successful write request has not committed the snapshot yet");
       await click("Save Name");
       await release(quota());
-      assert.equal(heading(), "World Details");
+      assert.equal(heading(), "Draft details");
       assert.equal(document.querySelector(".ww-field input").value, "Renamed after commit");
-      assert.equal(document.querySelector(".ww-panel").getAttribute("aria-busy"), "false");
+      assert.equal(document.querySelector(".ww-project-panel").getAttribute("aria-busy"), "false");
       assert.match(document.querySelector(".ww-panel-status").textContent, /Device storage is full/);
       assert.equal((await readWorldProject(initial.id)).project.name, "Before rename", "repeated activation did not queue a second save after the abort");
       database.holdWrites();
       await click("Save Name");
       await database.waitForPendingWrite();
-      assert.equal(heading(), "World Details");
+      assert.equal(heading(), "Draft details");
       await release();
-      assert.equal(heading(), "World Projects");
+      assert.equal(heading(), "Archived maps");
       assert.equal((await readWorldProject(initial.id)).project.name, "Renamed after commit");
-      assert.ok(named("Renamed after commit"));
+      assert.ok(named("Open Renamed after commit"));
     });
 
     await t.test("delete stays on its confirmation until commit and a failed delete keeps the draft", async () => {
-      await click("Details");
+      await click("Details for Renamed after commit");
       await click("Delete Device Draft");
       database.holdWrites();
       await click("Delete Draft");
@@ -134,7 +135,7 @@ test("project UI waits for durable writes and keeps failed work recoverable", as
       await click("Delete Draft");
       await database.waitForPendingWrite();
       await release();
-      assert.equal(heading(), "World Projects");
+      assert.equal(heading(), "Archived maps");
       assert.equal(projects.getState().projects.length, 0);
       assert.equal(projects.getState().activeProjectId, null);
       await assert.rejects(readWorldProject(initial.id), /no longer saved/);
@@ -194,12 +195,13 @@ test("project UI waits for durable writes and keeps failed work recoverable", as
       await release();
       await flush();
       assert.equal(projects.getState().view, "projects");
-      assert.equal(heading(), "World Projects");
+      assert.equal(heading(), "My world");
       assert.equal((await readWorldProject(editing.id)).project.name, "Retained on Back");
     });
 
     await t.test("a template response after leaving the picker cannot start a fresh create", async () => {
-      await click("Templates");
+      await click("Archive");
+      await click("Map templates");
       await click("Async Test");
       await typeName("Late template");
       let finishTemplate;
@@ -207,7 +209,7 @@ test("project UI waits for durable writes and keeps failed work recoverable", as
       const before = projects.getState().projects.map(project => project.id);
       const selected = projects.getState().activeProjectId;
       await click(named("Create local draft", document.querySelector("form")));
-      assert.equal(document.querySelector(".ww-panel").getAttribute("aria-busy"), "true");
+      assert.equal(document.querySelector(".ww-project-panel").getAttribute("aria-busy"), "true");
       await act(async () => { root.render(null); ui.setState({ screen: "main", overlay: null }); });
       await act(async () => { finishTemplate(JSON.stringify(installedSource)); await tick(); });
       assert.deepEqual(projects.getState().projects.map(project => project.id), before);

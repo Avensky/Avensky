@@ -1,5 +1,22 @@
+import { prepareRegisteredAlloys } from "./factoryAlloyFinish.ts";
+import { isBrzFactoryRim } from "./brzRimFinish.ts";
+import { fitVehicleMirrors } from "./vehicleMirrors.ts";
+import { fitAdventureSurfaces } from "./adventureSurfaces.ts";
+import { fitCx30Surfaces } from "./cx30Surfaces.ts";
+import { fitCharger70Surfaces } from "./charger70Surfaces.ts";
+import { fitSupra98Surfaces } from "./supra98Surfaces.ts";
+import { cleanRoadMarks } from "./roadIdentity.ts";
+import { separateOpticalGlass } from "./sportsOptics.ts";
+import { finishReflection, reflectionRole } from "./fleetReflections.ts";
+import {garageSurfaces} from "./garageSurfaces.ts";
+import { WINDOW_TONES, DEFAULT_WINDOW_TONE, type WindowTone } from "../../game/preview/windowTones.ts";
+import { fitMarussiaSurfaces } from "./marussiaSurfaces.ts";
+import { fitWheelWells } from "./wheelWell.ts";
+import { fitFactoryWheels } from "./factoryWheelFit.ts";
+import { archiveLens, clearLamp, frontCover, finishBareRim, finishDarkAlloy, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
+import { ae86DetailSlot, applyAe86Details } from "./ae86Details.ts";
 import {prepareLampLenses} from "./lampLenses.ts";
-import { repairAe86Material, repairSupraHighlights } from "./assetMaterialRepairs.ts";
+import { repairArchiveSupra, repairAe86Material, repairSupraHighlights } from "./assetMaterialRepairs.ts";
 import { Color, DoubleSide, Group, Material, MathUtils, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
 import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
 
@@ -22,6 +39,14 @@ function isCamaroWindow(object: Object3D) {
   return false;
 }
 
+// Two low-resolution quads sit over intact painted front fenders. The grille
+// and rear badge share their atlas, so only hide this leaf on visual clones.
+export function isCamaroFenderDecal(mesh: Mesh) {
+  return mesh.name === "BODY_badges" && !mesh.children.length &&
+    !Array.isArray(mesh.material) && mesh.material.name === "badges.001" &&
+    mesh.geometry.index?.count === 12;
+}
+
 const camaroNonOpaqueNames = /window|windshield|windscreen|glass|mirror|head.?light|tail.?light|lamp|lens|indicator|turn.?signal|reflector|marker/i;
 const camaroBodyPaintName = /^ext(?:\.\d+)?$/i;
 const camaroSurfaceNames = /(?:^|[\s_.:/-])(body|wheel|wheels|tire|tires|tyre|tyres|rim|rims|alloy|hub|rubber|chassis)(?:$|[\s_.:/-])/i;
@@ -31,7 +56,8 @@ function isCamaroOpaqueSurface(source: Material, object: Object3D) {
     names.push(current.name, String(current.userData.name ?? ""));
   }
   const combined = names.join(" ");
-  if (camaroNonOpaqueNames.test(combined)) return false;
+  // The Camaro badge atlas and grille share a transparent cutout material with 75% empty texels.
+  if (camaroNonOpaqueNames.test(combined) || /badge|decal/i.test(source.name)) return false;
   const namedBodyOrWheel = camaroBodyPaintName.test(source.name) || camaroSurfaceNames.test(combined);
   const authoredAlpha = source.transparent || source.opacity < 1 || source.alphaTest > 0;
   return namedBodyOrWheel || authoredAlpha;
@@ -52,6 +78,25 @@ export function isVehicleWindowMaterial(name: string, object?: Object3D, model?:
   // WINDSHIELD_WIPERS is opaque hardware, even though its assembly name
   // contains "windshield". Do not tint the rubber into disappearing glass.
   if (/wiper/i.test(object?.name ?? "")) return false;
+  // Window assemblies can also contain black seals, opaque frames and adjacent trim.
+  if (model === "brz" && (/^black/i.test(name) || name === "window13" || /_FRAME$/.test(object?.name ?? ""))) return false;
+  // These exported slots are cabin windows. Adjacent glass_clear, lamps
+  // and the chrome in the same GLTF node must keep their own materials.
+  if (model === "cx30") return name === "windowglass" || name === "sunroof_glass";
+  if ((model === "sierra" && name === "glass") || (model === "mini" && name === "RoofGlass") ||
+      (model === "landcruiser" && name === "roof_glass")) return true;
+  if (model === "supra-1998" && name === "wigeon_glass") return true;
+  // The factory AE86 exports its cabin glazing in the exact Glass assembly.
+  // Keep the original slot identity through both the live rig and garage clone.
+  if (model === "ae86" && object) {
+    for (let part: Object3D | null = object; part; part = part.parent) {
+      if (part.name !== "Glass") continue;
+      if (nonWindowGlass.test(name) || /rubber|seal|trim|plastic|chrome|metal|opaque/i.test(name)) return false;
+      return /^glass(?:[._ -]?\d+)*$/i.test(name) ||
+        /window|windshield|windscreen|wind_screen/i.test(name) || object.name === "Glass";
+    }
+  }
+  if (model === "camaro" && /^black_glass/i.test(name)) return false;
   if (model === "camaro" && object && isCamaroWindow(object)) return true;
   if (nonWindowGlass.test(name)) return false;
   const candidates = [name, object?.name ?? ""];
@@ -75,9 +120,9 @@ function asPhysicalGlass(source: Material) {
     else return clone;
   }
   material.name = source.name;
-  material.color.set(0x556677);
+  material.color.set(WINDOW_TONES[DEFAULT_WINDOW_TONE].color);
   material.transparent = true;
-  material.opacity = 0.42;
+  material.opacity = WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity;
   material.depthWrite = false;
   material.alphaTest = 0;
   material.roughness = 0.12;
@@ -93,8 +138,13 @@ function asPhysicalGlass(source: Material) {
 // Used by both the complete-GLB preview and the runtime TSX rigs. Textures and
 // geometry remain shared; only materials belong to a particular vehicle instance.
 export function createVehicleMaterial(source: Material, glass: boolean, model: MaterialRepairModel): Material {
-  if (glass) return asPhysicalGlass(source);
+  if (glass) return separateOpticalGlass(asPhysicalGlass(source), model);
   const material = source.clone();
+  const reflection = reflectionRole(model, source);
+  if (reflection && material instanceof MeshStandardMaterial) {
+    finishReflection(material, reflection);
+    return material;
+  }
   if (material instanceof MeshStandardMaterial && model !== "ae86") {
     // GLBs contain widely varying HDR chrome defaults. Keep each model's
     // textures and color, but prevent mirror-sharp highlights in the shared
@@ -102,19 +152,42 @@ export function createVehicleMaterial(source: Material, glass: boolean, model: M
     material.roughness = Math.max(material.roughness, material.metalness >= 0.5 ? 0.24 : 0.16);
     material.metalness = Math.min(material.metalness, 0.88);
     if (material instanceof MeshPhysicalMaterial) {
+      // The CX-30 exporter gave its solid slots (including tires, seats and
+      // rims) full optical transmission. Its glass uses separate BLEND slots.
+      if (model === "cx30" && !material.transparent && !material.alphaTest &&
+          material.transmission === 1 && !/glass/i.test(material.name)) material.transmission = 0;
       material.specularIntensity = Math.min(material.specularIntensity, 1);
       material.specularColor.setRGB(Math.min(1, material.specularColor.r), Math.min(1, material.specularColor.g), Math.min(1, material.specularColor.b));
       material.clearcoatRoughness = Math.max(material.clearcoatRoughness, 0.2);
     }
   }
-  if(model === "supra" && !glass) repairSupraHighlights(material);
+  if (model === "brz" && isBrzFactoryRim(material)) finishDarkAlloy(material);
+  if (model === "supra") repairSupraHighlights(material);
+  if (model === "supra-1998") repairArchiveSupra(material);
   material.needsUpdate = true;
   return material;
+}
+
+// The BRZ exports a second tint sheet on each pane. Blending both at 50%
+// obscures 75% of the cabin.
+// Keep the double-sided base pane intact, including its unpaired edges.
+function redundantWindow(mesh: Mesh, model: string) {
+  if (!mesh.parent || mesh.children.length || Array.isArray(mesh.material)) return false;
+  const slot = mesh.material.name;
+  if (model === "brz" && /^(?:window|Color_B02_1)$/.test(slot) &&
+      /^(?:(?:REAR_)?WINDSHIELD|WINDOW_(?:FRONT_|REAR_)?(?:LEFT|RIGHT))_TINT$/.test(mesh.name)) {
+    const pane = mesh.name.slice(0, -5);
+    return mesh.parent.children.some(other => other instanceof Mesh && other.visible &&
+      other.name === pane && other.material.name === slot);
+  }
+  return false;
 }
 
 export function prepareVehicleVisual(scene: Group, model: string) {
   // Clone the complete scene, including wheel collections beside VEHICLE_ROOT.
   const root = cloneSkeleton(scene) as Group;
+  fitFactoryWheels(root, model);
+  const releaseWells=fitWheelWells(root,model);
   const materials = new Set<Material>();
   const glassMaterials = new Set<MeshPhysicalMaterial>();
   // Every vehicle receives instance-owned materials, one shared mapping for
@@ -122,34 +195,72 @@ export function prepareVehicleVisual(scene: Group, model: string) {
   const cache = new Map<Material, Map<string, Material>>();
   root.traverse(object => {
     if (!(object instanceof Mesh)) return;
+    if (redundantWindow(object, model)) object.visible = false;
+    if (model === "camaro" && isCamaroFenderDecal(object)) object.visible = false;
     const repair = (source: Material) => {
-      const glass = isVehicleWindowMaterial(source.name, object, model) || (model === "supra" && isSupraWindowMaterial(source.name));
+      const lens=frontCover(model, source, object.name, !Array.isArray(object.material)) || model==="supra-1998" && archiveLens(source.name,object.name);
+      // These two exports reuse roof paint and black body paint on the spokes.
+      // Split only the wheel variant, leaving the original trim and tire maps intact.
+      const spoke=/^SPIN_(?:FL|FR|RL|RR)_GEO/i.test(object.name) &&
+        ((model==="landcruiser" && source.name==="roof_secondary") ||
+         (model==="sierra" && source.name==="BlackPaint"));
+      const wheel=spoke ? "alloy" : model==="ae86" || model==="brz" && isBrzFactoryRim(source) ? undefined : missingWheelFinish(source,object.name);
+      const glass = !lens && isVehicleWindowMaterial(source.name, object, model) || (model === "supra" && isSupraWindowMaterial(source.name));
       const opaqueCamaroSurface = model === "camaro" && !glass && isCamaroOpaqueSurface(source, object);
-      const role = glass ? "glass" : opaqueCamaroSurface ? "camaro-opaque" : "surface";
+      const detail = model === "ae86" && !glass ? ae86DetailSlot(object, source) : undefined;
+      const role = detail ?? wheel ?? (lens ? "lens" : glass ? "glass" : opaqueCamaroSurface ? "camaro-opaque" : "surface");
       let variants = cache.get(source);
       if (!variants) { variants = new Map(); cache.set(source, variants); }
       let material = variants.get(role);
       if (!material) {
         material = createVehicleMaterial(source, glass, model);
+        if (lens) clearLamp(material);
+        if (wheel) finishWheel(material,wheel);
+        if (spoke && model==="sierra" && material instanceof MeshStandardMaterial)material.color.set("#626f7d");
+        if(!wheel && !lens && !glass && model!=="ae86")finishBareRim(material);
+        if(model==="charger70" && source.name==="Coloured" && material instanceof MeshStandardMaterial)
+          garageSurfaces(material,model,"blower");
         if (opaqueCamaroSurface) forceOpaqueCamaroSurface(material);
         if (!glass && model === "ae86") repairAe86Material(material);
         variants.set(role, material); materials.add(material);
         if (glass && material instanceof MeshPhysicalMaterial) glassMaterials.add(material);
       }
+      if (detail) applyAe86Details(object, detail, material);
       return material;
     };
     object.material = Array.isArray(object.material) ? object.material.map(repair) : repair(object.material);
   });
-  const releaseLenses=prepareLampLenses(root);
-  return { root, materials, glassMaterials, dispose: () => { releaseLenses(); for (const material of materials) material.dispose(); } };
+  const releaseMarks = cleanRoadMarks(root, model);
+  const releaseMarussia=fitMarussiaSurfaces(model,root);
+  const releaseLenses=prepareLampLenses(root, model);
+  const releaseSupra = model === "supra-1998" ? fitSupra98Surfaces(root) : undefined;
+  const releaseAdventure = fitAdventureSurfaces(model, root);
+  const releaseCx30 = fitCx30Surfaces(model, root);
+  const releaseCharger70 = fitCharger70Surfaces(model, root);
+  const releaseMirrors = fitVehicleMirrors(root, model);
+  const releaseAlloys = prepareRegisteredAlloys(model, [root]);
+  return { root, materials, glassMaterials, dispose: () => {
+    releaseAlloys?.();
+    releaseMirrors?.();
+    releaseCharger70?.();
+    releaseCx30?.();
+    releaseAdventure?.();
+    releaseSupra?.();
+    releaseLenses();
+    releaseMarussia?.();
+    releaseMarks?.();
+    releaseWells?.();
+    for (const material of materials) material.dispose();
+  } };
 }
 
 const interiorTint = new Color(0xffffff);
-const exteriorTint = new Color(0x556677);
+const tintColors = Object.fromEntries(Object.entries(WINDOW_TONES).map(([key,t])=>[key,new Color(t.color)]));
 export function updateVehicleGlass(materials: Iterable<MeshPhysicalMaterial>, firstPerson: boolean, alpha: number) {
   for (const material of materials) {
-    material.opacity = MathUtils.lerp(material.opacity, firstPerson ? 0.08 : 0.42, alpha);
-    material.ior = MathUtils.lerp(material.ior, firstPerson ? 1 : 1.45, alpha);
-    material.color.lerp(firstPerson ? interiorTint : exteriorTint, alpha);
+    const tone: WindowTone = material.userData.exteriorTone ?? DEFAULT_WINDOW_TONE;
+    material.opacity = MathUtils.lerp(material.opacity, firstPerson ? 0.08 : WINDOW_TONES[tone].opacity, alpha);
+    material.ior = MathUtils.lerp(material.ior, firstPerson ? 1 : WINDOW_TONES[tone].ior, alpha);
+    material.color.lerp(firstPerson ? interiorTint : tintColors[tone], alpha);
   }
 }

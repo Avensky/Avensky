@@ -1,0 +1,23 @@
+.staging-lap { position: fixed; inset: 0; overflow: auto; background: #10171a; color: #eff4f3; padding: 30px clamp(16px, 5vw, 80px); font: 16px/1.45 system-ui, sans-serif; box-sizing: border-box; }
+.staging-lap > section { max-width: 800px; margin: auto; }
+.staging-lap h1 { margin: 0 0 6px; font-size: clamp(27px, 4vw, 42px); font-weight: 650; }
+.staging-lap p { color: #c3d0d1; }
+.staging-lap label { display: block; margin-top: 24px; font-weight: 600; }
+.staging-lap input { display: block; max-width: 100%; margin: 6px 0 15px; }
+.staging-lap-actions, .staging-lap dl { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.staging-lap button { cursor: pointer; background: #183638; border: 1px solid #4d8582; border-radius: 6px; color: #f0ffff; font: inherit; padding: 8px 15px; }
+.staging-lap-actions button:first-child { background: #a6ded7; color: #112427; }
+.staging-lap button:disabled, .staging-lap a[aria-disabled=true] { opacity: .4; cursor: default; }
+.staging-lap a { color: #a6ded7; }
+.staging-lap dl { gap: 32px; }
+.staging-lap dt { color: #adbdbe; }
+.staging-lap dd { margin: 0; font-size: 23px; font-variant-numeric: tabular-nums; }
+.staging-lap pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #192226; border-radius: 6px; padding: 16px; font: 14px/1.5 monospace; }
+.staging-lap [role=alert] { color: #ffbead; }
+
+.palm-cameras { margin: 12px 0; }
+.palm-cameras .staging-lap-actions { gap: 6px; }
+.palm-cameras .staging-lap-actions button { background:#17262c; color:#b2d5d9; padding:8px 12px; }
+.palm-cameras .staging-lap-actions button[aria-pressed=true] { background:#a6ded7; color:#112427; }
+.staging-lap .palm-scrub { margin:8px 0; font-size:14px; color:#d5ecec; }
+.staging-lap .palm-scrub input { width:100%; accent-color:#a6ded7; cursor:ew-resize; }

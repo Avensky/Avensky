@@ -94,7 +94,7 @@ function beams(road:LayoutObject) {
   return {...road,id:road.id+"-beam",name:"Paired steel girders",piece:"bridge-girder",color:"#465868",parts};
 }
 
-export function buildSections(objects:LayoutObject[],roads:LayoutObject[],points:V3[],profile:Profile,before:Height,ground?:number) {
+export function buildSections(objects:LayoutObject[],roads:LayoutObject[],points:V3[],profile:Profile,before:Height,ground?:number,allowPier?:(x:number,z:number)=>boolean) {
   if (points.every(p=>p[1]===ground) && profile.sections.every(s=>s.kind==="Road")) return [];
   const after=landSurvey(objects),extras:LayoutObject[]=[];
   const extend=(p:V3,q:V3):V3=>[2*p[0]-q[0],p[1],2*p[2]-q[2]];
@@ -112,6 +112,7 @@ export function buildSections(objects:LayoutObject[],roads:LayoutObject[],points
       extras.push(terrainPatch(id+"-bank","Road embankment",rows,"#81795e","terrain-grid","dirt"));
       continue;
     }
+    let unsupported=0;
     for (let i=start;i<end;i++) {
       const road=roads[i],a=points[i],b=points[i+1];
       road.name=kind+" · "+(i-start+1);
@@ -127,8 +128,11 @@ export function buildSections(objects:LayoutObject[],roads:LayoutObject[],points
         continue;
       }
       extras.push(beams(road));
-      if (kind==="Bridge" || (i-start)%3!==Math.floor((end-start)/2)%3) continue;
+      if (kind==="Bridge") continue;
+      unsupported+=distance(a,b);
+      if (allowPier ? unsupported<24 && i+1<end : (i-start)%3!==Math.floor((end-start)/2)%3) continue;
       const x=(a[0]+b[0])/2,z=(a[2]+b[2])/2,land=after(x,z,ground);
+      if (allowPier && !allowPier(x,z)) continue;
       const level=waterSurfaceAt(objects,x,z);
       if (land===undefined || (level!==null && land<=level)) continue;
       const base=land-.45,h=(a[1]+b[1])/2-base-1.2;
@@ -138,8 +142,11 @@ export function buildSections(objects:LayoutObject[],roads:LayoutObject[],points
         {shape:"box",position:[0,1-.4/h,0],size:[1,.8/h,1],color:"#959891"}];
       const hits=passageObstructions(objects,[pier]);
       if (hits.length) throw Error("Viaduct support blocked by "+hits[0]+". Move a pin.");
+      if (allowPier && unsupported>72) throw Error("Trolley viaduct needs a shorter clear span.");
+      unsupported=0;
       extras.push(pier);
     }
+    if (allowPier && unsupported>72) throw Error("Trolley viaduct needs a shorter clear span.");
   }
   return extras;
 }

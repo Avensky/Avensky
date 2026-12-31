@@ -81,10 +81,10 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
       return;
     set({ overlay: fleet ? "staging_fleet" : "vehicle_select", vehicleSelectionParent: state.overlay });
   },
-  setOverlay: (overlay, tab: "log" | "taxi" | "jobs" = "log") => {
+  setOverlay: (overlay, tab: "log" | "taxi" | "jobs" | "map" = "log") => {
     if (overlay === "phone") {
       if (!isDrivingScreen(get().screen) || get().isModeLoading) return;
-      set({ overlay, phoneApp: tab === "taxi" || tab === "jobs" ? tab : "home", phoneParent: get().overlay === "pause" ? "pause" : null });
+      set({ overlay, phoneApp: tab === "map" || tab === "taxi" || tab === "jobs" ? tab : "home", phoneParent: get().overlay === "pause" ? "pause" : null });
       return;
     }
     if(overlay==="missions"){

@@ -40,7 +40,8 @@ test("the same character walks to their driver door, boards the seat, and moves 
         if (done) break;
         seconds += 1/25;
       }
-      assert(seconds < 25 && maxSwing > .98);
+      assert(seconds < 25);
+      assert.equal(maxSwing, .75, `${model} holds a partial opening while boarding`);
       const station = parkedDriverStation(model, boardingCar), sign = Math.sign(station.seat[0]);
       assert((lastOpenHip.x - initial.x) * sign > boardingCar.width/2, `${model} approaches its driver's side`);
       assert(lastOpenHip.distanceTo(home) > .7);

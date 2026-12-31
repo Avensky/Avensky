@@ -72,3 +72,27 @@ test('unarmed road arrivals ignore remembered battle protection and damage witho
   assert.equal(vehicleNoticeSignals({...car,vehicle_mask:VehicleFlags.BOOST},false,false,false).boosting,true,
     'normal nitrous remains a driving resource, not a remembered combat kit');
 });
+
+test('roadside prompts follow confirmed repair state, including a canceled hold and a temporary fix', () => {
+  const { ROADSIDE_AVAILABLE: ready, ROADSIDE_REPAIRING: fixing,
+    ROADSIDE_LIMP: limp, ROADSIDE_FAILED: failed } = ResourceFlags;
+  assert.deepEqual([ready, fixing, limp, failed], [4096, 8192, 16384, 32768]);
+  const driver = resource_mask => vehicleNoticeSignals({ vehicle_id:'brz', vehicle_mask:0, resource_mask }, false, false, false);
+  const change = (from, to) => vehicleNoticeTransitions(driver(from), driver(to));
+  const prompt = [{ text:'Stop, hold handbrake 4s, no gas', tone:'warning' }];
+  assert.deepEqual(vehicleNoticeTransitions(undefined, driver(ready)), []);
+  assert.deepEqual(change(0, ready), prompt);
+  assert.deepEqual(change(ready, ready | fixing), [{ text:'Repairing · Hold handbrake', tone:'warning' }]);
+  assert.deepEqual(change(ready | fixing, fixing), []);
+  assert.deepEqual(change(fixing, fixing | ResourceFlags.CAN_CHANGE_HERO), []);
+  assert.deepEqual(change(ready | fixing, ready), prompt);
+  assert.deepEqual(change(fixing, limp), [{ text:'Temp fix, ~18 mph to repair shop', tone:'warning' }]);
+  assert.deepEqual(change(limp, limp), []);
+  assert.deepEqual(change(limp, 0), []);
+  assert.deepEqual(change(fixing, failed), [{ text:'Fix failed · Use recovery', tone:'warning' }]);
+  assert.deepEqual(change(0, ready | ResourceFlags.STARVED), [{ text:'Fuel empty', tone:'warning' }]);
+  assert.deepEqual(change(0, ready | ResourceFlags.BRAKES_HOT),
+    [{ text:'Brakes hot · Pull over to cool', tone:'warning' }, ...prompt]);
+  assert.deepEqual(vehicleNoticeTransitions(signals(), signals({defeated:true}, {resource_mask:ready})),
+    [{ text:'VEHICLE DISABLED', tone:'debuff', channel:'system' }]);
+});

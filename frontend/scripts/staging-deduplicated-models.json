@@ -1,0 +1,312 @@
+[
+  {
+    "url": "/models/characters/female/wardrobe/Sleepwear/linen-nightgown.garage.glb",
+    "sha256": "9b271c3744846f51a6fa389c14e05aeb0e8110f5a9b0fba33fe65333d2b05ec7",
+    "size": 851964
+  },
+  {
+    "url": "/models/characters/female/wardrobe/Sleepwear/linen-nightgown.mobile.glb",
+    "sha256": "64c7847965dafe582744cdea5109a8311573ec6c6c6e8c18b2ab2430a70e7af1",
+    "size": 500096
+  },
+  {
+    "url": "/models/characters/female/wardrobe/Sleepwear/medieval-01.garage.glb",
+    "sha256": "a6906e5533cd21cb2435c4ab5becb03b976ae528de1b41ad8c6bbf49c21ea13e",
+    "size": 1074468
+  },
+  {
+    "url": "/models/characters/female/wardrobe/Sleepwear/medieval-01.mobile.glb",
+    "sha256": "30e44a040719466b7f1f66d55624d2870b10f6b44add5ffff33cb9d423bfe57d",
+    "size": 561688
+  },
+  {
+    "url": "/models/characters/female/wardrobe/Sleepwear/medieval-02.garage.glb",
+    "sha256": "97cd56282d0b5f67c6958461dca743f2b2eecf0ad029d5b381614c16fcb81dce",
+    "size": 1182880
+  },
+  {
+    "url": "/models/characters/female/wardrobe/Sleepwear/medieval-02.mobile.glb",
+    "sha256": "9a1aba1c8a4c44d458e0a122bd682cd05ff3ac2f880f740bce8cb8cde989f80e",
+    "size": 671628
+  },
+  {
+    "url": "/models/characters/female/wardrobe/Sleepwear/medieval-03.garage.glb",
+    "sha256": "b81ea0515e3e876c35b7350a4f5b33493b7801e0f1f8a4167bf83a7f2de4f6e5",
+    "size": 1153352
+  },
+  {
+    "url": "/models/characters/female/wardrobe/Sleepwear/medieval-03.mobile.glb",
+    "sha256": "439246548039c966b9b33df7a0af4eb4bfafe2a3bda4aae83bb6c5d856b222b5",
+    "size": 645612
+  },
+  {
+    "url": "/models/characters/female/wardrobe/Sleepwear/medieval-04.garage.glb",
+    "sha256": "10542c8f8a1a13f3da28569f1225c472dafe4a044b160042f85585cec7863df4",
+    "size": 1149956
+  },
+  {
+    "url": "/models/characters/female/wardrobe/Sleepwear/medieval-04.mobile.glb",
+    "sha256": "967a7eede296d598233e2a8fcf4eda3fd71b5eb641a082b78b2d417ef5a77b7e",
+    "size": 645304
+  },
+  {
+    "url": "/models/characters/female/wardrobe/Sleepwear/medieval-05.garage.glb",
+    "sha256": "e81474364f6c055fa3b7c99b56f77e382792ac117c88346399bb1fce59572c19",
+    "size": 1276404
+  },
+  {
+    "url": "/models/characters/female/wardrobe/Sleepwear/medieval-05.mobile.glb",
+    "sha256": "78fa44841c3624970cfab109f820616d39f45ae9d0be1c83c238fce7683fe157",
+    "size": 831576
+  },
+  {
+    "url": "/models/characters/female/wardrobe/Sleepwear/medieval-06.garage.glb",
+    "sha256": "459521398a85172829bfe23591990f826e1dd7e6c966c6ff912f8f321627d120",
+    "size": 1063268
+  },
+  {
+    "url": "/models/characters/female/wardrobe/Sleepwear/medieval-06.mobile.glb",
+    "sha256": "4f10243a9fbf07856a2408f4405e242c59355982fedd1f5bf8c134f1febbdfd2",
+    "size": 574804
+  },
+  {
+    "url": "/models/characters/female/wardrobe/Sleepwear/medieval-07.garage.glb",
+    "sha256": "8936546f9c72a43318634eb747bd02ed20346afcc623bbf6274458ecdd5d7595",
+    "size": 1433316
+  },
+  {
+    "url": "/models/characters/female/wardrobe/Sleepwear/medieval-07.mobile.glb",
+    "sha256": "91b07e9aa330cf94701857b46acf28d2f1ef3461fba7d75023b932ed8da98741",
+    "size": 925280
+  },
+  {
+    "url": "/models/characters/female/wardrobe/Sleepwear/medieval-08.garage.glb",
+    "sha256": "591830f4c207f556bc687e417dc8e18e0c53838d3058c650b2cb6e7af6502469",
+    "size": 1459588
+  },
+  {
+    "url": "/models/characters/female/wardrobe/Sleepwear/medieval-08.mobile.glb",
+    "sha256": "5f5526e73fa7a2dfcef42f2384f7c35c72568aede314f5ed854e0116eb8068b9",
+    "size": 958232
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/linen-nightgown.garage.glb",
+    "sha256": "9b271c3744846f51a6fa389c14e05aeb0e8110f5a9b0fba33fe65333d2b05ec7",
+    "size": 851964
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/linen-nightgown.mobile.glb",
+    "sha256": "64c7847965dafe582744cdea5109a8311573ec6c6c6e8c18b2ab2430a70e7af1",
+    "size": 500096
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/medieval-01.garage.glb",
+    "sha256": "a6906e5533cd21cb2435c4ab5becb03b976ae528de1b41ad8c6bbf49c21ea13e",
+    "size": 1074468
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/medieval-01.mobile.glb",
+    "sha256": "30e44a040719466b7f1f66d55624d2870b10f6b44add5ffff33cb9d423bfe57d",
+    "size": 561688
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/medieval-02.garage.glb",
+    "sha256": "97cd56282d0b5f67c6958461dca743f2b2eecf0ad029d5b381614c16fcb81dce",
+    "size": 1182880
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/medieval-02.mobile.glb",
+    "sha256": "9a1aba1c8a4c44d458e0a122bd682cd05ff3ac2f880f740bce8cb8cde989f80e",
+    "size": 671628
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/medieval-03.garage.glb",
+    "sha256": "b81ea0515e3e876c35b7350a4f5b33493b7801e0f1f8a4167bf83a7f2de4f6e5",
+    "size": 1153352
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/medieval-03.mobile.glb",
+    "sha256": "439246548039c966b9b33df7a0af4eb4bfafe2a3bda4aae83bb6c5d856b222b5",
+    "size": 645612
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/medieval-04.garage.glb",
+    "sha256": "10542c8f8a1a13f3da28569f1225c472dafe4a044b160042f85585cec7863df4",
+    "size": 1149956
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/medieval-04.mobile.glb",
+    "sha256": "967a7eede296d598233e2a8fcf4eda3fd71b5eb641a082b78b2d417ef5a77b7e",
+    "size": 645304
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/medieval-05.garage.glb",
+    "sha256": "e81474364f6c055fa3b7c99b56f77e382792ac117c88346399bb1fce59572c19",
+    "size": 1276404
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/medieval-05.mobile.glb",
+    "sha256": "78fa44841c3624970cfab109f820616d39f45ae9d0be1c83c238fce7683fe157",
+    "size": 831576
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/medieval-06.garage.glb",
+    "sha256": "459521398a85172829bfe23591990f826e1dd7e6c966c6ff912f8f321627d120",
+    "size": 1063268
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/medieval-06.mobile.glb",
+    "sha256": "4f10243a9fbf07856a2408f4405e242c59355982fedd1f5bf8c134f1febbdfd2",
+    "size": 574804
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/medieval-07.garage.glb",
+    "sha256": "8936546f9c72a43318634eb747bd02ed20346afcc623bbf6274458ecdd5d7595",
+    "size": 1433316
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/medieval-07.mobile.glb",
+    "sha256": "91b07e9aa330cf94701857b46acf28d2f1ef3461fba7d75023b932ed8da98741",
+    "size": 925280
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/medieval-08.garage.glb",
+    "sha256": "591830f4c207f556bc687e417dc8e18e0c53838d3058c650b2cb6e7af6502469",
+    "size": 1459588
+  },
+  {
+    "url": "/models/characters/female/wardrobe/dress/medieval-08.mobile.glb",
+    "sha256": "5f5526e73fa7a2dfcef42f2384f7c35c72568aede314f5ed854e0116eb8068b9",
+    "size": 958232
+  },
+  {
+    "url": "/models/fleet/arizona-lod0.glb",
+    "sha256": "9e882f1fb03208826163f858d736ff4e7f59c0364bcbe2a731786155eab8aefa",
+    "size": 27733504
+  },
+  {
+    "url": "/models/fleet/arizona-lod1.glb",
+    "sha256": "9556a4b9e4a33db05ef8fb90b1979c707bcf830c303c51f5578ee0baa9e2fdbe",
+    "size": 5403824
+  },
+  {
+    "url": "/models/fleet/burke-lod0.glb",
+    "sha256": "07694cc67ab0daaabc568702884b91eee7af01e658f9f8401f6c4457d1671239",
+    "size": 3622772
+  },
+  {
+    "url": "/models/fleet/burke-lod1.glb",
+    "sha256": "d7531cf8e1d515d545868b2025bb9aff73f9e7d5d9bbe138bbfc56d6f112a8d9",
+    "size": 2126132
+  },
+  {
+    "url": "/models/fleet/hawaii-rescue.glb",
+    "sha256": "bcce4a80eab6b66f396e995ab3d19f3206f9262aba5a8fc22ccc5093c700cd0a",
+    "size": 22400104
+  },
+  {
+    "url": "/models/fleet/louisiana-lod0.glb",
+    "sha256": "78cedddaace5d6727151c0024fa09bb7f31b6ed138b93961b02323b70d7914b3",
+    "size": 20346864
+  },
+  {
+    "url": "/models/fleet/louisiana-lod1.glb",
+    "sha256": "b9a954fd8773a64784b44c6054ee535f25a943b6ae47b24f6337cca0dc256d6f",
+    "size": 6194940
+  },
+  {
+    "url": "/models/roads/intersection.glb",
+    "sha256": "ef17643013cd34bd12d14ac86670ab01e9e0700b12b4b1c4eeb84d6803faf791",
+    "size": 982064
+  },
+  {
+    "url": "/models/roads/road_narrow.glb",
+    "sha256": "1b8a4dfc76cc6a3d174da8794f68ed859d0a1a637eae6d027fabfde6234072df",
+    "size": 1101552
+  },
+  {
+    "url": "/models/roads/road_wide.glb",
+    "sha256": "de2724893882dbc400dcc4534211b800400c87d0a6d3611e32631affcaef5256",
+    "size": 765536
+  },
+  {
+    "url": "/models/roads/stone/stone_bridge.lod0.glb",
+    "sha256": "1da600186b2b57956cb2a8e4d7cdc71ce2798c9bed8e4b312fc97111f053801f",
+    "size": 4886720
+  },
+  {
+    "url": "/models/roads/stone_bridge.lod0.glb",
+    "sha256": "1da600186b2b57956cb2a8e4d7cdc71ce2798c9bed8e4b312fc97111f053801f",
+    "size": 4886720
+  },
+  {
+    "url": "/models/vehicles/fleet/battleships/arizona/lod-medium.glb",
+    "sha256": "9556a4b9e4a33db05ef8fb90b1979c707bcf830c303c51f5578ee0baa9e2fdbe",
+    "size": 5403824
+  },
+  {
+    "url": "/models/vehicles/fleet/battleships/arizona/model.glb",
+    "sha256": "9e882f1fb03208826163f858d736ff4e7f59c0364bcbe2a731786155eab8aefa",
+    "size": 27733504
+  },
+  {
+    "url": "/models/vehicles/fleet/carriers/big-e/docked.glb",
+    "sha256": "9c70e6fad8cbe08c688eb034bd4a8c1f8b76b437a087b3169f1df63aa2b3769a",
+    "size": 4153836
+  },
+  {
+    "url": "/models/vehicles/fleet/carriers/louisiana/lod-medium.glb",
+    "sha256": "b9a954fd8773a64784b44c6054ee535f25a943b6ae47b24f6337cca0dc256d6f",
+    "size": 6194940
+  },
+  {
+    "url": "/models/vehicles/fleet/carriers/louisiana/model.glb",
+    "sha256": "78cedddaace5d6727151c0024fa09bb7f31b6ed138b93961b02323b70d7914b3",
+    "size": 20346864
+  },
+  {
+    "url": "/models/vehicles/fleet/destroyers/burke/lod-medium.glb",
+    "sha256": "d7531cf8e1d515d545868b2025bb9aff73f9e7d5d9bbe138bbfc56d6f112a8d9",
+    "size": 2126132
+  },
+  {
+    "url": "/models/vehicles/fleet/destroyers/burke/model.glb",
+    "sha256": "07694cc67ab0daaabc568702884b91eee7af01e658f9f8401f6c4457d1671239",
+    "size": 3622772
+  },
+  {
+    "url": "/models/vehicles/fleet/destroyers/hawaii-rescue/model.glb",
+    "sha256": "bcce4a80eab6b66f396e995ab3d19f3206f9262aba5a8fc22ccc5093c700cd0a",
+    "size": 22400104
+  },
+  {
+    "url": "/models/vehicles/flying/helicopters/rescue-helicopter/model.glb",
+    "sha256": "017d4d3e7a224e532e2912117f547cb90f7a1cf777d98cbd8d65bbf2c0149c5f",
+    "size": 144556
+  },
+  {
+    "url": "/models/world/big-e-docked.glb",
+    "sha256": "9c70e6fad8cbe08c688eb034bd4a8c1f8b76b437a087b3169f1df63aa2b3769a",
+    "size": 4153836
+  },
+  {
+    "url": "/models/world/rescue-helicopter.glb",
+    "sha256": "017d4d3e7a224e532e2912117f547cb90f7a1cf777d98cbd8d65bbf2c0149c5f",
+    "size": 144556
+  },
+  {
+    "url": "/models/world/road-kit/intersection.glb",
+    "sha256": "ef17643013cd34bd12d14ac86670ab01e9e0700b12b4b1c4eeb84d6803faf791",
+    "size": 982064
+  },
+  {
+    "url": "/models/world/road-kit/road_narrow.glb",
+    "sha256": "1b8a4dfc76cc6a3d174da8794f68ed859d0a1a637eae6d027fabfde6234072df",
+    "size": 1101552
+  },
+  {
+    "url": "/models/world/road-kit/road_wide.glb",
+    "sha256": "de2724893882dbc400dcc4534211b800400c87d0a6d3611e32631affcaef5256",
+    "size": 765536
+  }
+]

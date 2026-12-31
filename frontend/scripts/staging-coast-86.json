@@ -1,0 +1,12 @@
+[
+  {
+    "url": "/models/vehicles/land/sports-cars/coast-86-core/model.glb",
+    "sha256": "06ed82850ccfa244f7f3c12012f0e3b38cfe4756bead0d0b6659c9dcbb060e9f",
+    "size": 2782060
+  },
+  {
+    "url": "/models/vehicles/land/sports-cars/coast-86-panels/model.glb",
+    "sha256": "966c737978b7456f0b724079f8f5d9481d41129fc67b736486d5880ddb8bf5fe",
+    "size": 4259860
+  }
+]

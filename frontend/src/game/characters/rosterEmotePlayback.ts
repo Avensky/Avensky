@@ -10,6 +10,7 @@ export class RosterEmotePlayback {
   private requested?: Emote;
   private elapsed = 0;
   private startWeight = 0;
+  private fadeSeconds = EMOTE_FADE_SECONDS;
   active: AnimationAction | null = null;
 
   private readonly mixer: AnimationMixer;
@@ -22,11 +23,14 @@ export class RosterEmotePlayback {
     this.compile = compile;
   }
 
-  get blending() { return this.elapsed < EMOTE_FADE_SECONDS; }
+  get blending() { return this.elapsed < this.fadeSeconds; }
 
   select(emote: Emote) {
     if (this.requested === emote) return false;
     this.requested = emote;
+    // Paused clips here are distance-driven steps. Settle the last foot
+    // promptly on release without shortening personality gesture fades.
+    this.fadeSeconds = this.active?.paused ? .18 : EMOTE_FADE_SECONDS;
     if (this.active) this.outgoing.set(this.active, this.active.getEffectiveWeight());
     for (const action of this.outgoing.keys()) {
       const weight = action.getEffectiveWeight();
@@ -58,25 +62,32 @@ export class RosterEmotePlayback {
   }
 
   /** Returns true once when the chosen gesture has settled back to rest. */
-  update(step: number) {
+  update(step: number, walkPhase?: number) {
     const active = this.active;
     if (!active) return false;
     // Even a stalled GPU must present intermediate poses. Advance both sides
     // of a handoff by at most one fifth of its duration per rendered frame.
     // Once it settles, the clip uses real elapsed time again.
-    if (this.outgoing.size) step = Math.min(step, EMOTE_FADE_SECONDS / 5);
+    if (walkPhase !== undefined) this.fadeSeconds = .14;
+    if (this.outgoing.size) step = Math.min(step, this.fadeSeconds / 5);
     this.elapsed += step;
-    const blend = MathUtils.smoothstep(this.elapsed, 0, EMOTE_FADE_SECONDS);
+    const blend = MathUtils.smoothstep(this.elapsed, 0, this.fadeSeconds);
     let outgoingWeight = 0;
     for (const [action, start] of this.outgoing) {
       if (blend === 1) { action.stop(); this.outgoing.delete(action); }
       else {
+        // Keep the outgoing shoe in phase while the next gait takes over.
+        if (walkPhase !== undefined && action.paused) action.time = walkPhase * action.getClip().duration;
         const weight = start * (1 - blend);
         action.setEffectiveWeight(weight);
         outgoingWeight += weight;
       }
     }
-    const remaining = active.getClip().duration - active.time - step;
+    if (walkPhase !== undefined) {
+      active.paused = true;
+      active.time = walkPhase * active.getClip().duration;
+    }
+    const remaining = walkPhase === undefined ? active.getClip().duration - active.time - step : Infinity;
     const weight = Math.min(this.startWeight + (1 - this.startWeight) * blend,
       MathUtils.smoothstep(remaining, 0, EMOTE_FADE_SECONDS));
     active.setEffectiveWeight(weight);

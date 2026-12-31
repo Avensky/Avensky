@@ -1,0 +1,33 @@
+[
+  {
+    "url": "/models/staging-driving/miata-mx5-mx5-lossless.bin",
+    "size": 13651324,
+    "sha256": "62c1d771d9693f354d223a9191de57095605a4a83f4f52dd7739db7f6099b3da"
+  },
+  {
+    "url": "/models/staging-driving/wrx-sti-sti-lossless.bin",
+    "size": 12565524,
+    "sha256": "66e3b6c1c97781a7eaf0ad2a1b9ddac2894cc04f3ea1d8646c6e94f39c50a994"
+  },
+  {
+    "url": "/models/staging-driving/wrangler-adventure-rubicon-lossless.bin",
+    "size": 9140147,
+    "sha256": "f1f7d1578252517d63e9ada21f00d90e9807c5563a5cf221bef02618598c53f5"
+  },
+  {
+    "url": "/models/staging-driving/granvia-hybrid-lossless.bin",
+    "size": 12345349,
+    "sha256": "83c65402d6ffcb4e7b42fdf0f5a5e769a65b4acf56e669fe4c7d2b185f7c88ae"
+  },
+  {
+    "url": "/models/staging-driving/trueno-ae86-1985-lossless.bin",
+    "size": 8135754,
+    "sha256": "0ad5b8a3e58de74f221896f48622b0c46f866adffeaae9f2d7fe978ed24306f7"
+  },
+  {
+    "url": "/models/staging-driving/corvette-stingray-c8-2019-lossless.bin",
+    "size": 6659738,
+    "sha256": "dc03163f2e6b07e3de2840f7e81e6ee81297051851b693ade24485321ae28d95"
+  }
+]
+

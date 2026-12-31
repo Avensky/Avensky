@@ -1,10 +1,12 @@
 import { DoubleSide, Mesh, MeshStandardMaterial, type Object3D } from "three";
+import { garageFloorMaterial } from "../../assets/surfaceFinishCatalog.ts";
 
 export function setFloorFinish(material: MeshStandardMaterial, metal: boolean, reflectivity: number) {
-  material.color.set(metal ? "#868685" : "#646363");
-  material.roughness = 1 - reflectivity * (metal ? .69 : .60);
-  material.metalness = metal ? .75 * reflectivity : .025;
-  material.envMapIntensity = reflectivity;
+  const finish = garageFloorMaterial(metal ? "metal" : "concrete", reflectivity);
+  material.color.set(finish.color);
+  material.roughness = finish.roughness;
+  material.metalness = finish.metalness;
+  material.envMapIntensity = finish.envMapIntensity;
 }
 
 // BASE_Full contains the original two walls and the continuous slab underneath the black tile overlay.

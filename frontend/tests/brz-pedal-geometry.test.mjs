@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { BoxGeometry, Group, Mesh, Raycaster, Triangle, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshBVH } from "three-mesh-bvh";
 import { createServer } from "vite";
 import { BRZ_PEDAL_MESH, prepareBrzPedalGeometry } from "../src/vehicles/cockpit/brzPedalGeometry.ts";
 
@@ -202,6 +203,15 @@ async function checkSoleContacts(car, t) {
         const ray = new Raycaster(car.localToWorld(new Vector3(.55, .25, .55)), down);
         const floor = car.worldToLocal(ray.intersectObject(carpet, false)[0].point).y;
         assert.ok(Math.abs(floor - .163) < .001);
+        // The carpet also wraps up the side of the footwell. A height
+        // check misses the outer shoe cutting through that rising trim.
+        const trim = new MeshBVH(carpet.geometry, { indirect: true });
+        const toTrim = carpet.matrix.clone().invert();
+        const posed = shoe.geometry.clone();
+        const checkTrim = () => {
+          posed.computeBoundingBox();
+          assert.ok(!trim.intersectsGeometry(posed, toTrim), id + " shoes intersect the footwell trim");
+        };
         const toe = new Vector3(), closest = new Vector3();
         const input = { automatic: true, reducedMotion: false, gear: 2, throttle: 0, brake: 0, speedKph: 50, delta: 1 / 60 };
         const step = () => { seat.update(true, 0, input); frame.updateMatrixWorld(true); };
@@ -211,7 +221,9 @@ async function checkSoleContacts(car, t) {
           for (let i = 0; i < shoe.geometry.attributes.position.count; i++) {
             shoe.getVertexPosition(i, toe).applyMatrix4(shoe.matrixWorld);
             lowest = Math.min(lowest, frame.worldToLocal(toe).y);
+            posed.attributes.position.setXYZ(i, toe.x, toe.y, toe.z);
           }
+          checkTrim();
           assert.ok(lowest > floor, `${id} ${phase}: sole ${lowest.toFixed(4)} m, carpet ${floor.toFixed(4)} m`);
         };
         seat.update(false, 0);
@@ -234,12 +246,14 @@ async function checkSoleContacts(car, t) {
           let lowest = Infinity, gap = Infinity, forward = -Infinity, tipX;
           for (let i = 0; i < shoe.geometry.attributes.position.count; i++) {
             shoe.getVertexPosition(i, toe).applyMatrix4(shoe.matrixWorld);
+            posed.attributes.position.setXYZ(i, toe.x, toe.y, toe.z);
             if ((toe.x > .41) !== left) continue;
             lowest = Math.min(lowest, toe.y);
             if (!contact || toe.z < .55) continue;
             if (toe.z > forward) { forward = toe.z; tipX = toe.x; }
             for (const face of triangles) gap = Math.min(gap, face.closestPointToPoint(toe, closest).distanceTo(toe));
           }
+          checkTrim();
           assert.ok(Number.isFinite(lowest) && lowest > floor, "shoe stays above the carpet");
           if (pad === rest) assert.ok(lowest - floor < .012, "heel settles near the floor");
           if (contact) {

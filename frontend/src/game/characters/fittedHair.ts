@@ -1,3 +1,4 @@
+import { rookHairDensity } from "./fittedWardrobe/rookHairDensity.ts";
 import { Bone, type BufferGeometry, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, type Object3D } from "three";
 
 import { curlyLocksGeometry, isCurlyCut } from "./fittedWardrobe/curlyScalp.ts";
@@ -81,6 +82,7 @@ export function bindFittedHair(source: Object3D | undefined, actor: Skeleton, sc
     if (!Array.isArray(mesh.material)) {
       bound.geometry = scalpContactGeometry(source.name, mesh.geometry, mesh.material.name, scalpSurface)
         ?? settledHairGeometry(source.name, mesh.geometry, mesh.material.name) ?? mesh.geometry;
+      if (mesh.material.name === "Chestnut STRAIGHT") bound.geometry = rookHairDensity(source.name, bound.geometry);
     }
     if (isCurlyCut(source.name) && mesh.material instanceof MeshStandardMaterial && mesh.material.map?.channel === 3) {
       const locks = curlyLocksGeometry(source.name, mesh.geometry);

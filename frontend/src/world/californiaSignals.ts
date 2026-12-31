@@ -1,0 +1,84 @@
+import { sweep } from "../worldBuilder/props/californiaArm.ts";
+import { headings, type CaliforniaPlan, type Face } from "../worldBuilder/roads/californiaApproach.ts";
+import type { avenueBrush } from "./palmAvenue.ts";
+
+type Brush=ReturnType<typeof avenueBrush>;
+type Point=[number,number,number];
+const steel=8,graphite=15,trim=20,white=17;
+
+// Positive r is right in the driver's view, depth is toward the driver.
+// Bake the tubes, fittings, faces and panels into the existing road batches.
+export function californiaSignals(g:Brush,site:number,{heading,street,masts}:CaliforniaPlan,
+    {twoPhase=false,referenceGreen}:{twoPhase?:boolean;referenceGreen?:(face:Face)=>boolean}={}) {
+  const [fx,fz]=headings[heading];
+  for(const {site:[x,y,z],steelBase,span,lamp,heads,plates} of masts) {
+    const p=(r:number,h:number,depth=0):Point=>[x-fz*r-fx*depth,y+h,z+fx*r-fz*depth];
+    function box(layer:number,r:number,h:number,d:number,w:number,height:number,thickness:number) {
+      g.box(layer,...p(r,h,d),fx?thickness:w,height,fx?w:thickness);
+    }
+    const height=(r:number)=>5.37+2.12*(1-(1-r/span)**2)-.13*(r/span)**4;
+    const top=lamp?7.45:span?5.8:4.58;
+    g.post(steelBase?steel:7,x,y-.24,z,.25,.4);
+    g.post(steel,x,y+.12,z,.18,.46);
+    g.post(steel,x,y+.55,z,span?.126:.085,top-.55);
+    g.post(steel,x,y+top-.06,z,.14,.11);
+    if(lamp) {
+      g.mastLight(x,y+top,z,fz,-fx,y);
+      box(steel,0,4.61,.115,.13,.45,.23);
+      g.sign({kind:"street",color:"blue",text:street,position:p(0,4.85,.25),
+        width:street.length>8?3.18:2.63,height:.64,yaw:Math.atan2(-fx,-fz)});
+    }
+    if(span) {
+      const tube=sweep(span,height,.126,.06);
+      const a=tube.getAttribute("position"),indices=tube.index!;
+      const point=(i:number)=>{const k=indices.getX(i);return p(a.getX(k),a.getY(k),a.getZ(k));};
+      for(let i=0;i<indices.count;i+=3)g.tri(steel,point(i),point(i+1),point(i+2));
+      tube.dispose();
+      g.post(steel,x,y+5.14,z,.156,.46);
+    }
+    for(const {r,face,low} of heads) {
+      const movement=heading==="north" || heading==="south"?heading:face;
+      const center=low?3.43:Math.max(6.3,height(r)-.31);
+      box(steel,r,low?center-.24:height(r)-.15,.105,.135,low?.48:.3,.26);
+      box(trim,r,center-.845,.212,.74,1.69,.085);
+      box(graphite,r,center-.8,.362,.66,1.60,.258);
+      for(let k=0;k<3;k++) {
+        const cy=center+(k-1)*.49;
+        g.visor(...p(r,cy,.493),-fx,-fz);
+        const disc=(layer:number,depth:number,radius:number)=>{
+          const edge=(i:number)=>p(r+Math.cos(i*Math.PI/8)*radius,cy+Math.sin(i*Math.PI/8)*radius,depth);
+          for(let i=0;i<16;i++)g.tri(layer,p(r,cy,depth),edge(i),edge(i+1));
+        };
+        disc(trim,.498,.18);
+        g.lens(site,!!fx,k,layer=>{
+          if(face==="through")return disc(layer,.506,.162);
+          const tip=(u:number,v:number)=>p(r+u*(face==="left"?-1:1),cy+v,.506);
+          g.quad(layer,tip(-.151,-.045),tip(.01,-.045),tip(.01,.045),tip(-.151,.045));
+          g.tri(layer,tip(.009,-.137),tip(.17,0),tip(.009,.137));
+        },twoPhase?undefined:movement,referenceGreen?.(face));
+      }
+    }
+    for(const {r,arrows} of plates) {
+      const h=height(r)-.04;
+      box(graphite,r,h-.52,.126,1.22,1.04,.1);
+      box(white,r,h-.48,.18,1.14,.96,.022);
+      for(const [i,arrow] of arrows.entries()) {
+        const dir=arrow==="left"?-1:1;
+        const at=(a:number,b:number)=>p(r+(i-.5)*.53+dir*a,h+b,.2);
+        const stroke=(a:number,b:number,c:number,d:number)=>{
+          const k=.047/Math.hypot(c-a,d-b),u=(b-d)*k,v=(c-a)*k;
+          g.quad(graphite,at(a+u,b+v),at(c+u,d+v),at(c-u,d-v),at(a-u,b-v));
+        };
+        if(arrow==="through") {
+          stroke(0,-.33,0,.16);
+          g.tri(graphite,at(-.15,.12),at(0,.36),at(.15,.12));
+        } else {
+          stroke(-.136,-.33,-.136,.05);
+          stroke(-.136,.03,-.026,.18);
+          stroke(-.05,.165,.08,.165);
+          g.tri(graphite,at(.03,.32),at(.24,.165),at(.03,.01));
+        }
+      }
+    }
+  }
+}

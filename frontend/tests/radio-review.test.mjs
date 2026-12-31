@@ -66,6 +66,16 @@ test("Discovery resumes, votes never reshuffle, and obsolete requests cannot pla
     assert.equal(state().playing, false);
 
     const discovery = api.radioStations.find(s => s.id === "review-896");
+    const stations = api.radioStations.filter(s => s !== discovery);
+    assert.equal(stations.length,14);
+    for (const station of stations) {
+      assert.equal(station.tracks.filter(t => t.id.startsWith("review-")).length,64);
+      assert.ok([70,71].includes(station.tracks.length));
+    }
+    const {automaticTrack} = await server.ssrLoadModule("/src/store/radio/lineup.ts");
+    const spins = stations.flatMap(s=>s.tracks.filter(automaticTrack));
+    assert.equal(spins.length,984);
+    assert.equal(new Set(spins.map(t => [t.title,t.artist].join(" · "))).size,984);
     const last = discovery.tracks.at(-1);
     const direct = api.tuneRadioStation(discovery.id, last.id);
     assert.equal(state().powered, true);

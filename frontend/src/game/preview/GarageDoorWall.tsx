@@ -32,7 +32,11 @@ export function GarageDoorWall({ surface, detailed, cullOutsideShot = false }: {
     if (!wall) return;
     const matrix = new Matrix4();
     garageDoorWallPanels.forEach(({ center, size }, i) => {
-      matrix.makeScale(...size).setPosition(...center);
+      // Overlap the return at the roofline to keep the bright sky behind
+      // the wall even from a low chase camera looking up at the lintel.
+      const overlap = .48;
+      matrix.makeScale(size[0], size[1] + overlap, size[2])
+        .setPosition(center[0], center[1] + overlap / 2, center[2]);
       wall.setMatrixAt(i, matrix);
     });
     wall.instanceMatrix.needsUpdate = true;

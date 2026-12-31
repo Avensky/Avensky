@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Default)]
 pub struct Staff {
     pub master: String,
+    pub staging_masters: BTreeSet<String>,
     pub characters: BTreeSet<String>,
     pub worlds: BTreeSet<String>,
 }
@@ -17,7 +18,7 @@ pub struct Permissions {
     pub edit_main_world: bool,
 }
 impl Staff {
-    pub fn load() -> Self {
+    pub fn load(private_staging: bool) -> Self {
         let read = |name| std::env::var(name).unwrap_or_default();
         let team = |name| {
             read(name)
@@ -29,6 +30,7 @@ impl Staff {
         };
         Self {
             master: read("AVENSKY_GAME_MASTER_ID").trim().to_owned(),
+            staging_masters: if private_staging { team("AVENSKY_STAGING_GAME_MASTER_IDS") } else { BTreeSet::new() },
             characters: team("AVENSKY_CHARACTER_EDITOR_IDS"),
             worlds: team("AVENSKY_WORLD_EDITOR_IDS"),
         }
@@ -37,7 +39,7 @@ impl Staff {
         if profile.account.is_none() {
             return Permissions::default();
         }
-        let master = profile.id == self.master;
+        let master = profile.id == self.master || self.staging_masters.contains(&profile.id);
         Permissions {
             game_master: master,
             edit_characters: master || self.characters.contains(&profile.id),
@@ -61,6 +63,11 @@ pub struct Driver {
 pub struct Authored {
     pub drivers: BTreeMap<String, Driver>,
     pub main_world: Option<usize>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub residences: BTreeMap<usize, BTreeMap<super::residence::Residence, super::residence::ResidenceTitle>>,
+    // Older saves have no selection. An explicit removal must survive a restart.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub main_world_cleared: bool,
     pub documents: BTreeMap<usize, Value>,
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub classic_fleet_rooms: BTreeSet<usize>,
@@ -79,7 +86,7 @@ impl SocialData {
 
     pub fn can_edit_world(&self, world: &World, actor: &str, permissions: Permissions) -> bool {
         world.mode.is_none()
-            && if self.authored.main_world == Some(world.id) || world.is_garage_hub() {
+            && if self.authored.main_world == Some(world.id) || world.is_garage_hub() || world.is_regional_hub() {
                 permissions.edit_main_world
             } else {
                 world.owner_id.as_deref() == Some(actor)

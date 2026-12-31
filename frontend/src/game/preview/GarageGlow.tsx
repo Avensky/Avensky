@@ -1,3 +1,4 @@
+import { softwareGarage } from "./garageBudget";
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { CustomBlending, OneFactor, ZeroFactor, HalfFloatType, Vector2, WebGLRenderTarget } from "three";
@@ -19,7 +20,7 @@ export function GarageGlow() {
   const camera = useThree(s => s.camera);
   const size = useThree(s => s.size);
   const dpr = useThree(s => s.viewport.dpr);
-  const bloomEnabled = !isCompactPreview(size.width) && settings.bloom && settings.bloomStrength > 0 && !contrast;
+  const bloomEnabled = !softwareGarage(gl) && !isCompactPreview(size.width) && settings.bloom && settings.bloomStrength > 0 && !contrast;
   const effects = useMemo(() => {
     if (!bloomEnabled) return null;
     const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
@@ -41,9 +42,13 @@ export function GarageGlow() {
   useLayoutEffect(() => {
     if (effects) configureGarageBloom(effects.bloom, settings, contrast);
   }, [effects, settings, contrast]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     effects?.composer.setPixelRatio(Math.min(1, dpr));
     effects?.composer.setSize(size.width, size.height);
+    // Bloom is already a soft halo. Downsample only its pyramid, keeping
+    // the scene, dashboard lettering and output at their native resolution.
+    const scale = Math.min(1, dpr) * .6;
+    effects?.bloom.setSize(Math.round(size.width * scale), Math.round(size.height * scale));
   }, [effects, size.width, size.height, dpr]);
   useEffect(
     () => () => {

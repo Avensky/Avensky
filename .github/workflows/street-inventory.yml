@@ -1,0 +1,58 @@
+name: San Diego street inventory
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/gis/logan-census.py'
+      - 'frontend/src/worldBuilder/roads/strandNorth.json'
+      - 'scripts/gis/verify-street-index.py'
+      - 'scripts/gis/test_street_index.py'
+      - 'scripts/gis/south-bay-ground.mjs'
+      - '.github/workflows/street-inventory.yml'
+permissions:
+  contents: read
+jobs:
+  survey:
+    timeout-minutes: 8
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          lfs: false
+          sparse-checkout: |
+            scripts/gis
+            frontend/src/world
+            frontend/src/worldBuilder/generation
+            frontend/src/worldBuilder/roads
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: python3 scripts/gis/test_street_index.py
+      - name: Fetch the public Census county archive
+        run: |
+          curl -fsSL --retry 2 --max-time 100 'https://www2.census.gov/geo/tiger/TIGER2025/EDGES/tl_2025_06073_edges.zip' -o "$RUNNER_TEMP/roads.zip"
+      - name: Generate local review files using only the downloaded archive and repository
+        shell: bash
+        run: |
+          input="$RUNNER_TEMP/roads.zip"
+          out="$RUNNER_TEMP/street-inventory"
+          mkdir "$out"
+          python3 scripts/gis/logan-census.py "$input" --index > "$out/county.ndjson"
+          python3 scripts/gis/verify-street-index.py "$out/county.ndjson" --out-dir "$out/review" | tee "$out/coverage.json"
+          node scripts/gis/south-bay-ground.mjs "$out/county.ndjson" > "$out/south-bay.ndjson" 2> "$out/terrain.json" || { cat "$out/terrain.json"; exit 1; }
+          cat "$out/terrain.json"
+          test "$(wc -l < "$out/county.ndjson")" = 146203
+          test "$(wc -l < "$out/south-bay.ndjson")" = 17099
+          python3 scripts/gis/logan-census.py "$input" > "$out/loganGuides.json"
+          python3 scripts/gis/logan-census.py "$input" --strand > "$out/strandTrace.json"
+          python3 scripts/gis/logan-census.py "$input" --strand-north > "$out/strandNorth.json"
+          cmp "$out/strandNorth.json" frontend/src/worldBuilder/roads/strandNorth.json
+          python3 scripts/gis/logan-census.py "$input" --rivers > "$out/southBayChannels.json"
+          cp scripts/gis/street-inventory.md "$out/README.md"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: san-diego-streets
+          path: ${{ runner.temp }}/street-inventory/
+          if-no-files-found: error
+          retention-days: 30

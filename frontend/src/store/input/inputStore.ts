@@ -353,7 +353,7 @@ export const useInputStore = create<InputState>((set, get) => ({
     get().setInput(partial);
   },
   setAnalogFromSource(source, partial) {
-    const merged = updateDeviceAnalog(source, partial);
+    const merged = updateDeviceAnalog(source, partial, performance.now());
     // A legacy direct write can change the packet despite unchanged device
     // intent. Reassert the merged request in that case, respecting menu brake.
     const packet = inputRef.current;
@@ -503,6 +503,13 @@ export const useInputStore = create<InputState>((set, get) => ({
 
   toggleVehicleFlag(flag) {
     const current = inputRef.current.vehicleMask;
+    if (flag === VehicleFlags.BLINKER_LEFT || flag === VehicleFlags.BLINKER_RIGHT) {
+      // Move the turn stalk in one update. Hazards temporarily override either direction.
+      const turns = VehicleFlags.BLINKER_LEFT | VehicleFlags.BLINKER_RIGHT;
+      const next = (current & turns) === flag ? 0 : flag;
+      get().setInput({ vehicleMask: (current & ~turns) | next });
+      return;
+    }
     const mode = flag === VehicleFlags.HEADLIGHTS ? cockpitRequestBase(inputRef.current) : undefined;
     const lights = mode === undefined ? undefined : unpackCockpit(mode).lights;
     const on = lights === undefined ? hasFlag(current, flag)

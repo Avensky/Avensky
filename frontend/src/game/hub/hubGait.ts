@@ -2,13 +2,24 @@ import type { Emote } from "../characters/garageEmotes";
 
 type Pose = Emote["keys"][number][1];
 type Point = readonly [number, number, number];
-export type GaitKind = "walk" | "brisk" | "run";
+export type GaitKind = "walk" | "brisk" | "run" | "backWalk";
 export type GaitFootRig = { hip: Point; ankle: Point; length: number; toe: Point; heel: Point };
-export type GaitRig = { scale: number; feet: { l: GaitFootRig; r: GaitFootRig } };
+export type GaitRig = {
+  scale: number;
+  skirtRoom?: number;
+  feet: { l: GaitFootRig; r: GaitFootRig };
+  runner?: "Dorian" | "Vesper";
+  walk?: { distance: number; keys: Emote["keys"] };
+};
 export const HUB_GAITS = {
-  walk: { stroke: .62, contact: .62, lift: .095, arm: .35, elbow: .24, roll: .026, twist: .045 },
-  brisk: { stroke: .78, contact: .54, lift: .125, arm: .52, elbow: .32, roll: .035, twist: .065 },
-  run: { stroke: .82, contact: .32, lift: .31, arm: .72, elbow: 1.85, roll: .025, twist: .085 },
+  // Contact times and stride length stay consistent with resolved ground
+  // travel. Improving the gait should not re-introduce planted-foot skating.
+  walk: { stroke: .62, contact: .62, lift: .105, arm: .34, elbow: .28, roll: .023, twist: .050 },
+  brisk: { stroke: .78, contact: .54, lift: .145, arm: .49, elbow: .37, roll: .030, twist: .067 },
+  run: { stroke: .82, contact: .32, lift: .31, arm: .69, elbow: 1.66, roll: .025, twist: .085 },
+  // A short, cautious back step with a small arm counter-swing and foot
+  // clearance. The *cycle direction* reverses with actual backward travel.
+  backWalk: { stroke: .44, contact: .64, lift: .075, arm: .18, elbow: .34, roll: .014, twist: .026 },
 } as const;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -18,9 +29,10 @@ export const gaitPhase = (value: number) => ((value % 1) + 1) % 1;
 /** The complete cycle's represented travel distance, not just the visible
  * front/back stroke. During contact this makes foot speed cancel actor speed.
  */
-export function gaitCycleDistance(kind: GaitKind, scale = 1) {
+export function gaitCycleDistance(kind: GaitKind, rig: GaitRig = DEFAULT_GAIT_RIG) {
+  if (kind === "walk" && rig.walk) return rig.walk.distance;
   const gait = HUB_GAITS[kind];
-  return gait.stroke * scale / gait.contact;
+  return gait.stroke * rig.scale / gait.contact;
 }
 
 export function sampleGaitFoot(phase: number, kind: GaitKind, scale = 1) {
@@ -47,6 +59,11 @@ const genericFoot = (side: number): GaitFootRig => ({
   toe: [0, -.058, .112], heel: [0, -.088, -.07],
 });
 export const DEFAULT_GAIT_RIG: GaitRig = { scale: 1, feet: { l: genericFoot(1), r: genericFoot(-1) } };
+
+export function gaitWrists(phase: number): NonNullable<Pose["wrists"]> {
+  const roll = .060 * Math.sin(gaitPhase(phase) * Math.PI * 2);
+  return { l: [.018, .025, roll], r: [.018, -.025, -roll] };
+}
 
 export function sampleHubGait(phase: number, kind: GaitKind, rig: GaitRig = DEFAULT_GAIT_RIG, reverse = false): Pose {
   const gait = HUB_GAITS[kind], cycle = gaitPhase(phase), angle = cycle * Math.PI * 2;
@@ -78,19 +95,42 @@ export function sampleHubGait(phase: number, kind: GaitKind, rig: GaitRig = DEFA
     : -.065 + .03 * flight / gait.contact * Math.sin((half - gait.contact) / flight * Math.PI);
   const height = kind === "run" ? runHeight * rig.scale : -.012 * rig.scale;
   const swing = -Math.cos(angle) * gait.arm;
+  // Keep clearance through the backswing too. The general gesture fitter
+  // intentionally leaves rearward reaches alone, which would cause a jump
+  // as the forearm crosses the hip on every walking stride.
+  const across = (pitch: number) => {
+    if (rig.skirtRoom === undefined) return kind === "run" ? .44 : .32;
+    if (kind === "run") return .53;
+    return Math.max(.32, (.64 + 4 * rig.skirtRoom) * Math.cos(pitch + gait.elbow) / .96);
+  };
   const arm = (side: number, pitch: number): NonNullable<Pose["left"]> => [
     [side * .28, -Math.cos(pitch), Math.sin(pitch)],
-    // A nonzero outward forearm is essential: the old zero-X direction
-    // bypassed the shared stock-skirt clearance rule.
-    [side * (kind === "run" ? .44 : .32), -Math.cos(pitch + gait.elbow), Math.sin(pitch + gait.elbow)],
+    [side * across(pitch), -Math.cos(pitch + gait.elbow), Math.sin(pitch + gait.elbow)],
   ];
   return {
     rise: Math.min(height, reachCeiling),
     pelvis: [0, -Math.cos(angle) * gait.twist, Math.sin(angle) * gait.roll],
-    torso: [kind === "run" ? (reverse ? -.035 : .11) : .025, Math.cos(angle) * gait.twist * 1.35, -Math.sin(angle) * gait.roll * .8],
-    head: [kind === "run" ? (reverse ? .015 : -.045) : -.012, -Math.cos(angle) * gait.twist * .25, 0],
+    // Gentle forward weight transfer while walking, stronger counter-hip
+    // rotation when running; cautious backward stepping keeps the eyes up and
+    // weight over the support leg rather than moonwalking.
+    torso: [kind === "run" ? (reverse ? -.035 : .105) :
+      kind === "backWalk" ? -.035 : kind === "brisk" ? .055 : .022,
+      Math.cos(angle) * gait.twist * 1.35,-Math.sin(angle) * gait.roll * .8],
+    head: [kind === "run" ? (reverse ? .015 : -.040) :
+      kind === "backWalk" ? .040 : -.012,
+      -Math.cos(angle) * gait.twist * .25, 0],
     left: arm(1, swing), right: arm(-1, -swing),
-    ...(kind === "run" ? { fingers: ["fist", "fist"] as const } : {}),
-    knees: { l: [.08, 0, 1], r: [-.08, 0, 1] }, feet, toes,
+    // Relaxed hands, independently curled fingers and opposing wrist rolls
+    // keep walking/running from looking like rigid mannequin hands.
+    fingers: ["cup", "cup"] as const,
+    fingerCurls: {
+      l: kind === "run" ? [.29,.53,.57,.60,.63] as const
+        : [.18,.31,.34,.38,.41] as const,
+      r: kind === "run" ? [.29,.53,.57,.60,.63] as const
+        : [.18,.31,.34,.38,.41] as const,
+    },
+    wrists: gaitWrists(cycle),
+    knees: { l: [kind==="backWalk" ? .11 : .08, 0, 1],
+      r: [kind==="backWalk" ? -.11 : -.08, 0, 1] }, feet, toes,
   };
 }

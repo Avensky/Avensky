@@ -3,7 +3,9 @@ import { emptyLayout, parseLayout, type LayoutObject, type V3 } from "../documen
 import { terrainPatch } from "../document/terrainGrid.ts";
 import { geo } from "../generation/miniSanDiegoProjection.ts";
 import { colliderBox } from "../generation/excavation.ts";
-import { roadProfile } from "./roadProfiles.ts";
+import { bayLaneProfiles } from './bayLaneProfiles.ts';
+import { generateBayRoad } from "./bayRoadPieces.ts";
+import { regionalDimensions, roadProfile } from "./roadProfiles.ts";
 
 export const corridors = [
   ["5","I-5","Coastal north–south spine"],["805","I-805","Inland north–south spine"],
@@ -24,9 +26,46 @@ function chain(line:number[][]) {
   return {points,distances,length:distances.at(-1)!};
 }
 
+// The atlas has disconnected survey runs. Resolve a named study by its two
+// survey vertices, independent of run order. Never apply a district's section
+// to a whole highway, an interchange feeder or a neighboring alignment.
+export const freewayStudySites = [
+  { profile: "i5Through", route: "5", name: "South Bay through lanes", from: [-117.09158, 32.61821], to: [-117.10687, 32.6577] },
+  { profile: "i5Link", route: "5", name: "Palm Avenue connection", from: [-117.0872, 32.58336], to: [-117.09158, 32.61821] },
+  { profile: "sr54Through", route: "54", name: "After the merges", from: [-117.0815, 32.65781], to: [-117.04143, 32.67129] },
+] as const;
+export type FreewayStudySite = typeof freewayStudySites[number]["profile"];
+
+function siteFor(route: CorridorId, profile: FreewayStudySite) {
+  const site = freewayStudySites.find(s => s.profile === profile && s.route === route);
+  if (!site) throw Error("Choose a section on this corridor.");
+  return site;
+}
+
+function studyRun(route: CorridorId, profile?: FreewayStudySite) {
+  if (profile === undefined) return traces[route].map(chain).sort((a,b)=>b.length-a.length)[0];
+  const site = siteFor(route, profile);
+  for (const line of traces[route]) {
+    const station = ([x, y]: readonly [number, number]) => line.findIndex(([lon, lat]) => x === lon && y === lat);
+    const start = station(site.from), end = station(site.to);
+    if (start >= 0 && end > start) return chain(line.slice(start, end + 1));
+  }
+  throw Error("The named stretch no longer matches the survey.");
+}
+
+export function studyLaneCount(route: CorridorId, lanes: number | "reviewed", profile?: FreewayStudySite) {
+  if (profile !== undefined) siteFor(route, profile);
+  if (lanes === "reviewed") {
+    if (profile === undefined) throw Error("Choose a named section or set a custom lane count.");
+    return 2 * bayLaneProfiles[profile].forward;
+  }
+  if (!Number.isInteger(lanes) || lanes < 2 || lanes > 8) throw Error("Choose between two and eight total lanes.");
+  return lanes;
+}
+
 /** Work on one continuous surveyed alignment. A crossing or survey gap cannot become a turn. */
-export function sampledStretch(route:CorridorId,fraction:number) {
-  const run=traces[route].map(chain).sort((a,b)=>b.length-a.length)[0];
+export function sampledStretch(route: CorridorId, fraction: number, profile?: FreewayStudySite) {
+  const run = studyRun(route, profile);
   const length=Math.min(280,run.length),start=(run.length-length)*Math.max(0,Math.min(1,fraction));
   const end=start+length;
   function at(d:number) {
@@ -51,10 +90,12 @@ export function sampledStretch(route:CorridorId,fraction:number) {
 
 /** A standalone editable road study. Positions follow the compressed horizontal survey.
  * The deck is level so lane count and structure can be authored independently of topography. */
-export function freewayStudy(route:CorridorId,fraction:number,lanes:number,elevated:boolean,mapId="mini_san_diego") {
+export function freewayStudy(route: CorridorId, fraction: number, choice: number | "reviewed", elevated: boolean,
+  mapId = "mini_san_diego", profile?: FreewayStudySite) {
+  const lanes = studyLaneCount(route, choice, profile);
   const section=roadProfile(`section-${elevated?"viaduct":"freeway"}-${lanes}`);
   if(!section)throw Error("Choose between two and eight total lanes");
-  const {laneWidth,median,width,pavement}=section, {points}=sampledStretch(route,fraction);
+  const {laneWidth,median,width,pavement}=section, {points}=sampledStretch(route,fraction,profile);
   const origin=points[0], objects:LayoutObject[]=[];
   const headings=points.slice(1).map((b,i)=>{const a=points[i],d=gap(a,b);return {x:-(b.z-a.z)/d,z:(b.x-a.x)/d};});
   const cross=points.map((p,i)=>{
@@ -66,6 +107,9 @@ export function freewayStudy(route:CorridorId,fraction:number,lanes:number,eleva
     const p=cross[i];return [p.x+x*p.nx,y,p.z+x*p.nz];
   }
   const extra=lanes%2?-laneWidth/2:0;
+  const reviewed = choice === "reviewed" ? profile : undefined;
+  const widths = cross.map(() => width);
+  const spawnGuides: V3[][] = [];
   function ribbon(id:string,label:string,right:number,left:number,traffic:0|1|-1) {
     const rows=cross.map((_,i)=>[offset(i,right),offset(i,left)]);
     if(traffic===-1)rows.reverse().forEach(row=>row.reverse());
@@ -78,14 +122,44 @@ export function freewayStudy(route:CorridorId,fraction:number,lanes:number,eleva
     const angle=Math.atan2(b[0]-a[0],b[2]-a[2])*180/Math.PI;
     objects.push(colliderBox(id,piece,[(a[0]+b[0])/2,a[1],(a[2]+b[2])/2],[w,h,length],color,angle,solid));
   }
-  for(const side of [1,-1] as const){
-    const count=side>0?Math.ceil(lanes/2):Math.floor(lanes/2);
-    for(let i=0;i<count;i++){
-      const a=extra+side*(median/2+i*laneWidth),b=a+side*laneWidth;
-      ribbon(`lane-${side}-${i}`,`Travel lane ${i+1}`,Math.max(a,b),Math.min(a,b),side);
+  if (reviewed) {
+    // At Palm the three retained lanes meet the outer three mainline lanes.
+    // The extra space opens on the median side. Both directions use the same
+    // physical stations, in opposite orders, including both shoulder arrays.
+    const spec = bayLaneProfiles[reviewed];
+    const retained = regionalDimensions(section).shoulder;
+    const stations = cross.map((_, i) => {
+      const t = i / (cross.length - 1);
+      const link = reviewed === "i5Link";
+      const outer = spec.shoulder ?? retained + (bayLaneProfiles.i5Through.shoulder - retained) * t;
+      const start = spec.forward * spec.laneWidth + retained;
+      const paved = link ? start + (spec.width - start) * t : spec.width;
+      const inner = Math.max(0, paved - spec.forward * spec.laneWidth - outer);
+      widths[i] = median + 2 * paved;
+      return { i, paved, inner, outer };
+    });
+    for (const side of [1, -1] as const) {
+      const rows = side === 1 ? stations : [...stations].reverse();
+      const piece = generateBayRoad({
+        id: `study-${side === 1 ? "forward" : "return"}`,
+        profile: reviewed,
+        guide: rows.map(({ i, paved }) => offset(i, side * (median + paved) / 2)),
+        leftShoulders: rows.map(row => row.inner),
+        rightShoulders: rows.map(row => row.outer),
+      });
+      objects.push(...piece.objects);
+      spawnGuides.push(piece.lanes[0].points);
     }
-    const inner=extra+side*(median/2+count*laneWidth),outer=side*width/2;
-    ribbon(`shoulder-${side}`,"Paved shoulder",Math.max(inner,outer),Math.min(inner,outer),0);
+  } else {
+    for(const side of [1,-1] as const){
+      const count=side>0?Math.ceil(lanes/2):Math.floor(lanes/2);
+      for(let i=0;i<count;i++){
+        const a=extra+side*(median/2+i*laneWidth),b=a+side*laneWidth;
+        ribbon(`lane-${side}-${i}`,`Travel lane ${i+1}`,Math.max(a,b),Math.min(a,b),side);
+      }
+      const inner=extra+side*(median/2+count*laneWidth),outer=side*width/2;
+      ribbon(`shoulder-${side}`,"Paved shoulder",Math.max(inner,outer),Math.min(inner,outer),0);
+    }
   }
   ribbon("median-base","Median shoulder",extra+median/2,extra-median/2,0);
   for(let i=1;i<cross.length;i++){
@@ -93,7 +167,7 @@ export function freewayStudy(route:CorridorId,fraction:number,lanes:number,eleva
     const [a,b]=edges(extra,pavement);
     beam("barrier-foot-"+i,"concrete-divider",a,b,.84,.29,"#b4ae9e");
     beam("barrier-top-"+i,"concrete-divider",...edges(extra,pavement+.29),.50,.6,"#c4beae");
-    for(const side of [-1,1]){
+    if (!reviewed) for(const side of [-1,1]){
       const count=side>0?Math.ceil(lanes/2):Math.floor(lanes/2);
       for(const [k,x] of [extra+side*(median/2-.12),side*(width/2-section.shoulder+.12)].entries())
         beam(`edge-${i}-${side}-${k}`,"lane-paint",...edges(x,pavement+.012),.13,.025,k?"#eceae0":"#e4be56",false);
@@ -106,20 +180,22 @@ export function freewayStudy(route:CorridorId,fraction:number,lanes:number,eleva
       }
     }
     if(elevated) {
-      beam("deck-"+i,"viaduct-deck",...edges(0,pavement-.67),width,.63,"#a7a79c");
+      const span = Math.max(widths[i - 1], widths[i]);
+      beam("deck-"+i,"viaduct-deck",...edges(0,pavement-.67),span,.63,"#a7a79c");
       for(const side of [-1,1])
-        beam(`parapet-${i}-${side}`,"concrete-divider",...edges(side*(width/2-.2),pavement),.4,.86,"#b2ae9e");
+        beam(`parapet-${i}-${side}`,"concrete-divider",offset(i-1,side*(widths[i-1]/2-.2)),offset(i,side*(widths[i]/2-.2)),.4,.86,"#b2ae9e");
       if(i%2===1)for(const side of [-1,1]){
-        const p=offset(i-1,side*width*.24,0);
+        const p=offset(i-1,side*widths[i-1]*.24,0);
         objects.push(colliderBox(`support-${side}-${i}`,"viaduct-pier",p,[1.4,pavement-.6,2.05],"#a7a498"));
       }
     }
   }
   const name=corridors.find(c=>c[0]===route)![1];
+  const label = profile ? name + " · " + siteFor(route, profile).name : name;
   const spawns=(["red","blue"] as const).map((team,i)=>{
     const side=i?-1:1,k=i?cross.length-2:1, x=extra+side*(median/2+laneWidth/2);
-    const p=offset(k,x),q=offset(k+side,x);
+    const p=spawnGuides[i]?.[1] ?? offset(k,x), q=spawnGuides[i]?.[2] ?? offset(k+side,x);
     return {id:"spawn-"+team,team,position:p,yaw:Math.atan2(q[0]-p[0],q[2]-p[2])*180/Math.PI};
   });
-  return parseLayout({...emptyLayout(mapId),title:name+" · "+lanes+"-lane "+(elevated?"viaduct":"freeway"),base:"replace",repeat:false,ground:true,objects,spawns});
+  return parseLayout({...emptyLayout(mapId),title:label+" · "+lanes+"-lane "+(elevated?"viaduct":"freeway"),base:"replace",repeat:false,ground:true,objects,spawns});
 }

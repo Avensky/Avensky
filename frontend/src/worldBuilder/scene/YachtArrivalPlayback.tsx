@@ -12,8 +12,9 @@ import { PieceModel } from "./LayoutMeshes";
 export function YachtArrivalPlayback({site}:{site:YachtArrivalSite}) {
   const boats=useRef<(Group|null)[]>([]), people=useRef<(Group|null)[]>([]);
   const actors=useRef<(HubActor|undefined)[]>([]);
-  const [occupancy,setOccupancy]=useState({mask:0,detailed:false});
-  const requested=useRef({mask:0,detailed:false}), elapsed=useRef(0);
+  const [occupancy,setOccupancy]=useState(0);
+  const requested=useRef(0);
+  const scale=site.scale??1;
   const invalidate=useThree(s=>s.invalidate);
   const revision=useYachtArrivalPreview(s=>s.seekRevision);
   useEffect(()=>{invalidate();},[invalidate,revision]);
@@ -28,15 +29,10 @@ export function YachtArrivalPlayback({site}:{site:YachtArrivalSite}) {
       clock.seconds=Math.min(site.duration,clock.seconds+Math.min(delta,.25));
     lastRevision.current=preview.seekRevision;
     const frame=arrivalSampleAt(site,clock.seconds);
-    elapsed.current=clock.seconds;
-    const lead=frame.guests.find(g=>g.slot===0);
-    const camera=state.camera.position;
-    const detailed=Boolean(lead && Math.hypot(lead.position[0]-camera.x,lead.position[1]+1-camera.y,lead.position[2]-camera.z)
-      < (requested.current.detailed ? 12 : 9));
     const mask=frame.guests.reduce((bits,g)=>bits | (1<<g.slot),0);
-    if (mask!==requested.current.mask || detailed!==requested.current.detailed) {
-      requested.current={mask,detailed};
-      setOccupancy(requested.current);
+    if (mask!==requested.current) {
+      requested.current=mask;
+      setOccupancy(mask);
     }
     frame.boats.forEach((pose,i)=>{
       const group=boats.current[i];
@@ -48,8 +44,13 @@ export function YachtArrivalPlayback({site}:{site:YachtArrivalSite}) {
       if (!group) continue;
       const pose=frame.guests.find(guest=>guest.slot===slot);
       group.visible=Boolean(pose);
-      actors.current[slot]=pose ? {id:group.name,feet:pose.position,yaw:pose.yaw,speed:pose.speed,grounded:true} : undefined;
-      if (pose) { group.position.fromArray(pose.position); group.rotation.y=pose.yaw; }
+      if (!pose) { actors.current[slot]=undefined; continue; }
+      // HubCharacter measures stride in its parent's local metres. Apply
+      // reference-map scale to the group of walkers after sampling the gait.
+      group.position.fromArray(pose.position).divideScalar(scale);
+      group.rotation.y=pose.yaw;
+      actors.current[slot]={id:group.name,feet:group.position.toArray(),yaw:pose.yaw,
+        speed:pose.speed/scale,grounded:true};
     }
     if (preview.status!==frame.status) useYachtArrivalPreview.setState({status:frame.status});
     if (!frame.finished) state.invalidate();
@@ -59,13 +60,13 @@ export function YachtArrivalPlayback({site}:{site:YachtArrivalSite}) {
       ref={group=>{boats.current[i]=group;}} position={item.position} rotation={[0,item.yaw*Math.PI/180,0]} scale={item.size}>
       <PieceModel item={item}/>
     </group>)}
-    {[0,1,2,3].map(i=>{
-      if (!(occupancy.mask & (1<<i))) return null;
+    <group scale={scale}>{[0,1,2,3].map(i=>{
+      if (!(occupancy & (1<<i))) return null;
       const actorId="restaurant-guest-"+site.id+"-"+i;
-      return <group key={actorId} name={actorId} visible={false} ref={group=>{people.current[i]=group;}}>
-        <YachtArrivalGuest slot={i} id={actorId} detailed={i===0 && occupancy.detailed}
-          readActor={()=>actors.current[i]} time={()=>elapsed.current}/>
+      return <group key={actorId} name={actorId} visible={false}
+        ref={group=>{people.current[i]=group;}}>
+        <YachtArrivalGuest slot={i} id={actorId} readActor={()=>actors.current[i]}/>
       </group>;
-    })}
+    })}</group>
   </group>;
 }

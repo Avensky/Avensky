@@ -1,0 +1,39 @@
+.city-streets .map-recovery { margin-left: auto; }
+.city-streets > header > .map-recovery + button:not(.character-header-profile) { margin-left: 0; }
+.city-streets .map-recovery button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #d6bf8b;
+  color: #ffe2ac;
+  background: #26313a;
+  font: 600 14px/1.25 system-ui, sans-serif;
+}
+.city-streets .map-recovery button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.city-streets .map-recovery button:disabled { opacity: .55; }
+.city-streets .map-recovery-actions {
+  position: absolute;
+  z-index: 12;
+  top: 50%;
+  right: 4%;
+  transform: translateY(-50%);
+  box-sizing: border-box;
+  width: min(320px, 92%);
+  max-height: 90%;
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid #8a9aa7;
+  background: #0d1b28;
+  box-shadow: 0 8px 32px #0009;
+  text-transform: none;
+  font: 14px/1.4 system-ui, sans-serif;
+}
+.city-streets .map-recovery-actions button { width: 100%; }
+.city-streets .map-recovery-actions button + button {
+  margin-top: 8px;
+  color: #deebf4;
+  border-color: #829eaf;
+}
+@media (max-width: 640px) {
+  .city-streets > header:has(.map-recovery) { gap: 6px; }
+  .city-streets > header:has(.map-recovery) > span { display: none; }
+}

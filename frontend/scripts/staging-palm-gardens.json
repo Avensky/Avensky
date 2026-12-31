@@ -1,0 +1,32 @@
+[
+  {
+    "id": "helios",
+    "url": "/models/staging-detail/palm-gardens/helios.glb",
+    "size": 441232,
+    "sha256": "95e8fa371212efa2976edbf7b1b28c6b65673271849abf17b06dc31dea832f4e"
+  },
+  {
+    "id": "datePalm",
+    "url": "/models/staging-detail/palm-gardens/datePalm.glb",
+    "size": 370512,
+    "sha256": "eceae2ba376e527270f3ba16cde4bb336f6072755bd70e9ecfb1581c820e3fab"
+  },
+  {
+    "id": "oleander",
+    "url": "/models/staging-detail/palm-gardens/oleander.glb",
+    "size": 869852,
+    "sha256": "3e0688b69dd80954d137c94863e94aec55815c1afc78b8ffeee54d920d046e01"
+  },
+  {
+    "id": "rose",
+    "url": "/models/staging-detail/palm-gardens/rose.glb",
+    "size": 935936,
+    "sha256": "27ccf8f6856fc309d93894121f712c68f8b10f973fbe6a117f35a1551891d410"
+  },
+  {
+    "id": "laurel",
+    "url": "/models/staging-detail/palm-gardens/laurel.glb",
+    "size": 840712,
+    "sha256": "76a6d0daac90581d50bc11bbc7cd1c891dc1a828680c6b72c08eb03ac224e53c"
+  }
+]

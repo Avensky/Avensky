@@ -1,0 +1,53 @@
+name: Generate and verify real streets
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'frontend/src/worldBuilder/roads/**'
+      - 'frontend/build-real-streets.mjs'
+      - 'frontend/build-palm-blocks.mjs'
+      - 'frontend/src/world/palm*.ts'
+      - 'frontend/tests/regional-palm-*.test.mjs'
+      - 'frontend/tests/regional-street-block-stream.test.mjs'
+      - 'avenlab-server/src/world/palm*.json'
+      - 'scripts/gis/logan-census.py'
+      - '.github/workflows/real-streets.yml'
+permissions:
+  contents: read
+jobs:
+  streets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci --prefer-offline
+      - name: Build a local street update without game or network services
+        run: |
+          node frontend/build-real-streets.mjs "$RUNNER_TEMP/streets"
+          node frontend/build-real-streets.mjs "$RUNNER_TEMP/repeat" "$RUNNER_TEMP/streets/recipe.json"
+          diff -rq "$RUNNER_TEMP/streets" "$RUNNER_TEMP/repeat"
+      - name: Check Palm block regeneration, turn pockets and sidewalk joins
+        run: |
+          node frontend/build-palm-blocks.mjs --check
+          cd frontend
+          node --test tests/regional-palm-*.test.mjs tests/regional-baja-visual.test.mjs tests/regional-street-block-stream.test.mjs
+      - name: Check street joins and grade separation
+        run: node --test frontend/tests/regional-registered-streets.test.mjs frontend/tests/regional-bay-sector.test.mjs frontend/tests/regional-relief.test.mjs frontend/tests/regional-backdrop.test.mjs frontend/tests/regional-horizon.test.mjs frontend/tests/regional-strand-grade.test.mjs frontend/tests/regional-street-reference.test.mjs
+      - name: Keep the public street build for offline review
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-streets
+          path: ${{ runner.temp }}/streets/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Check types
+        if: always()
+        run: npm --prefix frontend run typecheck

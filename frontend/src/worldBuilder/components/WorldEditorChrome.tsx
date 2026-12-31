@@ -7,6 +7,7 @@ import { GarageBrandTab } from "../../game/welcome/GarageBrandTab";
 import { drawWorldPortrait, worldPreviewShapes } from "../../game/preview/worldPreviewGeometry";
 import type { LayoutObject } from "../document/layoutDocument";
 import { Icon } from "./EditorArtwork";
+import { worldTabId } from "./worldEditorIds";
 import "../../components/menus/sceneTabHeader.css";
 import "../../game/characters/characters.css";
 import "../../game/welcome/welcomeScreen.css";
@@ -21,7 +22,7 @@ export function WorldEditorHeader({ tabs, active, change, back, backLabel = "Bac
   return <header className="garage-entry-header angled-tab-header ww-header">
     <AngledHeaderLeft leading={<GarageBrandTab onPress={back} aria-label={backLabel} />}>
       <nav className="angled-header-tabs ww-tabs" role="tablist" aria-label="World editor sections">
-        {tabs.map(tab => <AngledGameTab key={tab} id={"world-tab-" + tab.toLowerCase()} aria-controls="world-work-panel"
+        {tabs.map(tab => <AngledGameTab key={tab} id={worldTabId(tab)} aria-controls="world-work-panel"
           selected={active === tab} onPress={() => change(tab)}>{tab}</AngledGameTab>)}
       </nav>
     </AngledHeaderLeft>

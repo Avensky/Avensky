@@ -1,3 +1,4 @@
+import { closeBrzFocus } from "../vehicles/cockpit/brzFocus";
 import { hubMode } from "../game/hub/hubControls";
 import { useCombatStore } from "../combat/combatStore";
 import { useGameStore } from "../store/presentation/gameStore";
@@ -16,6 +17,7 @@ export function canCycleDrivingCamera(): boolean {
 export function cycleDrivingCamera(): boolean {
   if (hasRecoveryCamera()) return recenterRecoveryCamera();
   if (!canCycleDrivingCamera()) return false;
+  if (closeBrzFocus()) return true;
   // Changing the view does not change who owns the held driving controls.
   useGameStore.getState().cycleCamera();
   return true;
@@ -34,5 +36,13 @@ export function activateWaterReturn(): boolean {
   const button = document.querySelector<HTMLButtonElement>('button[data-water-return]:enabled');
   if (!button) return false;
   button.click();
+  return true;
+}
+
+// Share the visible HUD action, pending state and moving-bus exit lock.
+export function activateBusAction(action: "pose" | "leave") {
+  const button = document.querySelector<HTMLElement>(`[data-bus-action="${action}"]`);
+  if (!button) return false;
+  if (button.getAttribute("aria-disabled") !== "true") button.click();
   return true;
 }

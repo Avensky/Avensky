@@ -1,5 +1,6 @@
 import { deckBreak, laneDeck, onDeck } from "./viaductLaneSurface.ts";
 import { distance, interpolate, laneTurn, type DrivingLane, type DrivingMap, type LanePoint, type Transport } from "./drivingLanes.ts";
+import {filletOffsetSockets, type OffsetSocketJoin} from './offsetSocketTurn.ts';
 
 export type LanePosition = {
   lane: number;
@@ -77,16 +78,20 @@ export function lanePath(map: DrivingMap, start: Pick<LanePosition, "lane" | "t"
   return null;
 }
 
-export function routePoints(map: DrivingMap, path: number[], start: LanePoint, end: LanePoint) {
-  const points = [start];
+export function routePoints(map: DrivingMap, path: number[], start: LanePoint, end: LanePoint,
+  pose?: {x:number;z:number;y?:number}) {
+  const points = [start], joins:OffsetSocketJoin[]=[];
   for (let i = 0; i < path.length - 1; i++) {
     const a = map.lanes[path[i]], b = map.lanes[path[i + 1]];
     const seam = deckBreak(a,points[points.length-1],a.end);
     if (seam) points.push(seam);
-    points.push(a.end, ...laneTurn(a, b));
+    points.push(a.end);
+    const before=points.length-1;
+    points.push(...laneTurn(a, b));
+    joins.push({from:path[i],to:path[i+1],pathIndex:i,before,after:points.length-1});
   }
   const seam = deckBreak(map.lanes[path[path.length-1]],points[points.length-1],end);
   if (seam) points.push(seam);
   points.push(end);
-  return points.filter((p, i) => !i || distance(p, points[i - 1]) > .005);
+  return filletOffsetSockets(map,path,points,joins,pose).filter((p,i,all)=>!i||distance(p,all[i-1])>.005);
 }

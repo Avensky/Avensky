@@ -8,7 +8,7 @@ import { createServer } from "vite";
 test("hub locomotion retargets the shipped male and female bone axes without moving the network frame", async t => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
   try {
-    const { createHubCharacterMotion, HUB_CHARACTER_EMOTES, hubMotionWeights } = await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
+    const { createHubCharacterMotion, createHubCharacterEmotes, measureHubGait, hubMotionWeights } = await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
     const { buildEmoteClips } = await vite.ssrLoadModule("/src/game/characters/garageEmotes.ts");
     const { prepareVillager } = await vite.ssrLoadModule("/src/game/characters/villagerModel.ts");
     for (const female of [false, true]) await t.test(female ? "Vesper" : "Rook", async () => {
@@ -19,7 +19,34 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
       const feet = ["foot_l", "foot_r"].map(name => root.getObjectByName(name));
       const hands = ["hand_l", "hand_r"].map(name => root.getObjectByName(name));
       assert.ok([...feet, ...hands].every(Boolean), "the fixture contains the shipped rig joints");
-      const clips = buildEmoteClips(root, HUB_CHARACTER_EMOTES);
+      const rig = measureHubGait(root);
+      assert.equal(!!rig.walk, female);
+      if (female) {
+        const incomplete = new Group();
+        incomplete.userData.animationRigName = "Vesper";
+        assert.equal(measureHubGait(incomplete).walk, undefined);
+        const flares = new Group();
+        flares.name = "wardrobe-pants-04";
+        root.add(flares);
+        const trousers = measureHubGait(root).walk;
+        assert.equal(trousers.distance, rig.walk.distance);
+        let widened = false;
+        trousers.keys.forEach(([, pose], i) => {
+          const original = rig.walk.keys[i][1];
+          assert.deepEqual(pose.wrists, original.wrists);
+          for (const side of ["l", "r"]) {
+            const foot = pose.feet[side], baseline = original.feet[side];
+            assert.deepEqual(foot.slice(1), baseline.slice(1));
+            if (foot[1] <= .065) assert.equal(foot[0], baseline[0]);
+            if (Math.abs(foot[0] - baseline[0]) > .01) widened = true;
+          }
+        });
+        assert.ok(widened, "visible Ribbon flares widen the raised foot only");
+        flares.visible = false;
+        assert.deepEqual(measureHubGait(root).walk, rig.walk);
+        root.remove(flares);
+      }
+      const clips = buildEmoteClips(root, createHubCharacterEmotes(rig));
       for (const clip of clips) {
         const positions = clip.tracks.find(track => track.name === `${root.uuid}.position`);
         assert.ok(positions);
@@ -27,7 +54,7 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
           assert.ok(Math.abs(positions.values[index] - base.x) < 1e-6);
           assert.ok(Math.abs(positions.values[index + 2] - base.z) < 1e-6, `${clip.name} has no horizontal root travel`);
         }
-        if (["idle", "walk", "brisk", "run", "backRun", "talk"].some(name => clip.name === `hub-${name} ${name}`)) {
+        if (["idle", "walk", "brisk", "run", "backWalk", "backRun", "tread", "swim", "talk"].some(name => clip.name === `hub-${name} ${name}`)) {
           for (const track of clip.tracks) {
             const size = track.getValueSize();
             for (let channel = 0; channel < size; ++channel) assert.ok(Math.abs(track.values[channel] - track.values.at(channel - size)) < 1e-6,
@@ -85,13 +112,31 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
       for (let index = 0; index < 80; ++index) motion.update(1 / 60, { speed: 0, grounded: true });
       feet.forEach((joint, side) => assert.ok(local(joint).distanceTo(restFeet[side]) < .002, "landing returns the shoes to their rest baseline"));
       hands.forEach((joint, side) => assert.ok(local(joint).distanceTo(restHands[side]) < .02));
-      for (const [speed, direction] of [[2.45, 1], [2.45, -1], [5.15, 1], [5.15, -1]]) {
+      const head = root.getObjectByName("head"), pelvis = root.getObjectByName("pelvis");
+      const relative = joint => outer.worldToLocal(joint.getWorldPosition(new Vector3()));
+      for (const speed of [0, 1.7, 0]) {
+        for (let i = 0; i < 120; ++i) {
+          motion.update(1 / 60, { speed, swimming: true, grounded: false });
+          const face = relative(head);
+          assert.ok(face.y > .79, "the head stays above water while the stroke blends");
+          if (i < 45) continue;
+          const hips = relative(pelvis);
+          assert.ok(hips.y < .79, "swimming keeps the hips below water");
+          if (speed) assert.ok(face.z > hips.z + .36 && feet.every(foot => relative(foot).z < hips.z - .45),
+            "the swimmer leads with the head and kicks behind the hips");
+          else assert.ok(Math.abs(face.z - hips.z) < .25, "the swimmer treads upright");
+        }
+      }
+      assert.deepEqual(outer.position.toArray(), [14, 6, -22], "floating never moves the network frame");
+      for (const [speed, direction] of [[1.05, 1], [2.45, 1], [5.15, 1], [1.35, -1], [2.45, -1], [2.8, -1], [5.15, -1]]) {
         outer.position.set(0, 0, 0); outer.rotation.y = 0; outer.updateMatrixWorld(true); motion.reset();
         const standing = feet.map(joint => joint.getWorldPosition(new Vector3()));
         const facing = feet.map(joint => joint.getWorldQuaternion(new Quaternion()).normalize());
         let previous;
         const velocities = [];
-        for (let frame = 0; frame < 360; ++frame) {
+        // Include at least three full strides after the fade at walking speed.
+        const frames = speed === 1.05 ? 600 : 360;
+        for (let frame = 0; frame < frames; ++frame) {
           const distance = direction * speed * frame / 120;
           outer.position.z = distance; outer.updateMatrixWorld(true);
           motion.update(1 / 120, { speed, grounded: true, feet: [0, 0, distance], yaw: 0 });
@@ -105,7 +150,7 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
           });
           previous = samples;
         }
-        assert.ok(velocities.length > 35, "both directions retain observable planted-foot intervals");
+        assert.ok(velocities.length > 35, `speed ${speed}, direction ${direction}: only ${velocities.length} consecutive planted samples`);
         velocities.sort((a, b) => a - b);
         const typicalSlip = velocities[Math.floor(velocities.length * .95)];
         assert.ok(typicalSlip < .18, `grounded ${speed} m/s direction ${direction} keeps95% of planted samples below0.18 m/s slip (${typicalSlip})`);

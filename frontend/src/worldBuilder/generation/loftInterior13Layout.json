@@ -1,0 +1,257 @@
+{
+  "format": "avensky-loft-interior-layout",
+  "version": 1,
+  "placements": [
+    {
+      "id": "loft13-shell",
+      "asset": "loft13-shell",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "yaw": 0
+    },
+    {
+      "id": "loft13-sofa-a",
+      "asset": "loft13-sofa",
+      "position": [
+        0.607461,
+        0.007902,
+        -2.703416
+      ],
+      "yaw": -89.999996
+    },
+    {
+      "id": "loft13-sofa-b",
+      "asset": "loft13-sofa",
+      "position": [
+        -0.902248,
+        0.007901,
+        -1.017532
+      ],
+      "yaw": 179.999995
+    },
+    {
+      "id": "loft13-armchair",
+      "asset": "loft13-armchair",
+      "position": [
+        0.507034,
+        -0.037296,
+        -4.559863
+      ],
+      "yaw": -60.000003
+    },
+    {
+      "id": "loft13-dining-table",
+      "asset": "loft13-dining-table",
+      "position": [
+        3.17969,
+        -0.002971,
+        1.578466
+      ],
+      "yaw": 0.0
+    },
+    {
+      "id": "loft13-coffee-table",
+      "asset": "loft13-coffee-table",
+      "position": [
+        -1.051558,
+        0.008399,
+        -2.921497
+      ],
+      "yaw": 0.0
+    },
+    {
+      "id": "loft13-bookshelf",
+      "asset": "loft13-bookshelf",
+      "position": [
+        0.132282,
+        3.298087,
+        12.035559
+      ],
+      "yaw": -89.999996
+    },
+    {
+      "id": "loft13-tv-console",
+      "asset": "loft13-tv-console",
+      "position": [
+        -4.430761,
+        -0.001186,
+        -2.926685
+      ],
+      "yaw": 0.0
+    },
+    {
+      "id": "loft13-cabinet",
+      "asset": "loft13-cabinet",
+      "position": [
+        -4.372514,
+        0.000333,
+        6.825709
+      ],
+      "yaw": 0.0
+    },
+    {
+      "id": "loft13-kitchen-island",
+      "asset": "loft13-kitchen-island",
+      "position": [
+        1.008173,
+        -0.001664,
+        9.635004
+      ],
+      "yaw": 179.999995
+    },
+    {
+      "id": "loft13-kitchen-stools",
+      "asset": "loft13-kitchen-stools",
+      "position": [
+        0.876488,
+        -0.005991,
+        8.944237
+      ],
+      "yaw": -1e-05
+    },
+    {
+      "id": "loft13-refrigerator",
+      "asset": "loft13-refrigerator",
+      "position": [
+        2.975355,
+        -0.001572,
+        12.005581
+      ],
+      "yaw": 0.0
+    },
+    {
+      "id": "loft13-robot-lamp",
+      "asset": "loft13-robot-lamp",
+      "position": [
+        -2.683965,
+        -0.00265,
+        0.95562
+      ],
+      "yaw": 179.999995
+    },
+    {
+      "id": "loft13-rug",
+      "asset": "loft13-rug",
+      "position": [
+        -0.534743,
+        -0.00191,
+        -2.650353
+      ],
+      "yaw": 0.0
+    },
+    {
+      "id": "loft13-dining-chair-1",
+      "asset": "loft13-dining-chair",
+      "position": [
+        2.529854,
+        -0.000529,
+        1.936202
+      ],
+      "yaw": -179.999995
+    },
+    {
+      "id": "loft13-dining-chair-2",
+      "asset": "loft13-dining-chair",
+      "position": [
+        2.529854,
+        -0.000529,
+        1.176202
+      ],
+      "yaw": 179.999995
+    },
+    {
+      "id": "loft13-dining-chair-3",
+      "asset": "loft13-dining-chair",
+      "position": [
+        3.171281,
+        -0.000529,
+        0.340927
+      ],
+      "yaw": 89.999996
+    },
+    {
+      "id": "loft13-dining-chair-4",
+      "asset": "loft13-dining-chair",
+      "position": [
+        3.171281,
+        -0.000529,
+        2.801095
+      ],
+      "yaw": -89.999996
+    },
+    {
+      "id": "loft13-dining-chair-5",
+      "asset": "loft13-dining-chair",
+      "position": [
+        3.828293,
+        -0.000529,
+        1.93183
+      ],
+      "yaw": 0.0
+    },
+    {
+      "id": "loft13-dining-chair-6",
+      "asset": "loft13-dining-chair",
+      "position": [
+        3.828293,
+        -0.000529,
+        1.147274
+      ],
+      "yaw": 0.0
+    }
+  ],
+  "bounds": {
+    "min": [
+      -5.000003,
+      -0.20042,
+      -12.73
+    ],
+    "max": [
+      5.006653,
+      6.626828,
+      12.730001
+    ]
+  },
+  "spawn": [
+    0,
+    0.05,
+    -10.4
+  ],
+  "entry": {
+    "center": [
+      0,
+      0,
+      -12.529999
+    ],
+    "width": 1.2,
+    "height": 2.3,
+    "open": true
+  },
+  "stairs": {
+    "treadCount": 18,
+    "width": 1.04,
+    "rise": 0.18,
+    "run": 0.27,
+    "deckHeight": 3.29979,
+    "rampColliderIndex": 93,
+    "landingColliderIndex": 94,
+    "rampStart": [
+      -3.885534,
+      0.0,
+      0.185346
+    ],
+    "rampEnd": [
+      -3.885534,
+      3.29979,
+      5.135034
+    ],
+    "landing": [
+      -3.885534,
+      3.29979,
+      5.85288
+    ]
+  }
+}

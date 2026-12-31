@@ -1,9 +1,11 @@
+import type { RegionalSignals } from "../../worldBuilder/roads/regionalSignals";
 //  worldStore.ts     ← map/render/block state
 import { create } from "zustand";
 import { useNavigationStore } from "./navigationStore";
 import type { WorldLayout } from "../../worldBuilder/document/layoutDocument";
 import type { Quaternion, Vec3 } from "../session/types";
 import { DebugFlags, toggleDebugFlag } from "./debugMasks";
+import type { RegionalManifest } from "../../world/regionalManifest";
 
 export type StructureState = "intact" | "damaged" | "destroyed" | "removed";
 export type ColliderKind = "box";
@@ -83,6 +85,8 @@ export type MapSnapshot = {
   combat_world_id?: number;
   /** Hash of the installed server bundle, used to bind shared quest anchors. */
   map_revision?: string;
+  /** Optional source contract already verified by authoritative map admission. */
+  regional_manifest?: RegionalManifest;
   /** Set by the server only for the installed off-road weather test route. */
   land_tornado?: boolean;
   /** Server-admitted World Builder track in world XZ metres and ground elevation. */
@@ -90,6 +94,7 @@ export type MapSnapshot = {
   sky?: WorldSkyPreset;
   team_spawns?: { red: MapSpawnPoint[]; blue: MapSpawnPoint[] };
   authored_layout?: WorldLayout;
+  regionalLand?: import("../../net/regionalLand").LandWindow;
   schema_version: number;
   map_id: string;
 
@@ -142,6 +147,7 @@ interface WorldState {
   setActiveBlock: (block: BlockColliderFile | null) => void;
 
   sectorChart:string;
+  regionalSignals: RegionalSignals | null;
   map: MapSnapshot | null;
   setMap: (map: MapSnapshot | null) => void;
 }
@@ -177,6 +183,7 @@ export const useWorldStore = create<WorldState>((set, get) => ({
   setActiveBlock: (block) => set({ activeBlock: block }),
 
   map: null,
+  regionalSignals: null,
   sectorChart:"0000000000000000",
   setMap: (map) => {
     const previous = get().map;
@@ -185,6 +192,8 @@ export const useWorldStore = create<WorldState>((set, get) => ({
       map.combat_world_id !== previous?.combat_world_id || map.map_id !== previous?.map_id)) {
       gps.setDestination(null);
     }
-    set({ map, sectorChart: map && map.map_id === previous?.map_id ? get().sectorChart : "0000000000000000" });
+    const same = map && previous && map.map_id===previous.map_id &&
+      map.map_revision===previous.map_revision && map.combat_world_id===previous.combat_world_id;
+    set({ map, regionalSignals:same ? get().regionalSignals : null, sectorChart: map && map.map_id === previous?.map_id ? get().sectorChart : "0000000000000000" });
   },
 }));

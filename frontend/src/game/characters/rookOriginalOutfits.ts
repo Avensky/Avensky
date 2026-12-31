@@ -76,7 +76,10 @@ export function prepareRookOriginalOutfit(root: Object3D, sources: WardrobeGarme
   // Outfit meshes are stored in the donor scene's local frame. Their placement
   // must follow the actor even when its root already has a world transform.
   const transform = new Matrix4().copy(source.scene.matrixWorld).invert();
-  const additions = parts(source).meshes.map(original => {
+  // Validate the complete donor above, then leave straps off the actor.
+  // The same original mesh remains available as a standalone layer.
+  const clothing = parts(source).meshes.filter(mesh => mesh.userData.clothingPiece !== "harness");
+  const additions = clothing.map(original => {
     const mesh = original.clone(false);
     let skeleton = palettes.get(original.skeleton);
     if (!skeleton) {

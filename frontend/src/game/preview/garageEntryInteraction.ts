@@ -4,7 +4,9 @@ import { isCharacterTap } from "../../../../packages/dialogue-catalog/poke.mjs";
 
 export type EntryMotion = {
   yaw: number; pitch: number; dragging: boolean; lastInput?: number; dragStarted?: number; targetYaw?: number; targetPitch?: number;
-  stickActive?: boolean;
+  stickActive?: boolean; onFoot?: boolean;
+  steer?: (angle: number, tilt: number) => void;
+  cancelSteering?: () => void;
   idle?: ReturnType<typeof createGarageOrbitIdle>;
   invalidate?: () => void;
 };
@@ -17,6 +19,7 @@ const STICK_RADIANS_PER_SECOND = 2;
 /** Input lives with the room, so grabbing during GLB loading cancels the entrance offset too. */
 export function installGarageEntryInteraction(motion: EntryMotion, interactivePreview: () => boolean, getActor?: () => ActorInput | undefined) {
   motion.idle = createGarageOrbitIdle(() => {
+    if (motion.onFoot) return;
     motion.targetYaw = undefined;
     motion.targetPitch = undefined;
     // An on-demand room may have drawn its previous frame before the entire hold.
@@ -57,20 +60,27 @@ export function installGarageEntryInteraction(motion: EntryMotion, interactivePr
     }
     if (login) wake();
     if (pointer && event.pointerId !== pointer.id) pointer.cancelled = true;
-    if (event.button !== 0 || !event.isPrimary || pointer || interactivePreview()) return;
+    // A thumb on the walk pad is usually the primary pointer. The other
+    // thumb can still turn the camera without releasing the stick.
+    const secondThumb = motion.onFoot && event.pointerType === "touch";
+    if (event.button !== 0 || (!event.isPrimary && !secondThumb) || pointer || interactivePreview()) return;
     const target = event.target as Element;
     if (login ? target.closest(".garage-entry-card,.garage-entry-header,.garage-notices,.text-keyboard-overlay")
         : !target.closest(".garage-orbit-surface")) return;
+    // The walk surface handles the mouse directly, including drags over
+    // the actor. A station, sign-in or character preview keeps its orbit.
+    if (motion.steer && event.pointerType === "mouse") return;
     const actor = getActor?.();
-    const hit = actor?.hit(event.clientX, event.clientY) ? actor : undefined;
+    const hit = event.isPrimary && actor?.hit(event.clientX, event.clientY) ? actor : undefined;
     pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, started: performance.now(), maxTravel: 0, cancelled: false, actor: hit };
     root.setPointerCapture(event.pointerId);
     event.preventDefault();
-    if (hit) return;
+    if (hit && !motion.steer) return;
     motion.idle?.cancel();
     motion.dragging = true;
     motion.dragStarted = performance.now();
     motion.lastInput = motion.dragStarted;
+    if (motion.steer) return;
     if (root.dataset.garageReady !== "true") {
       motion.yaw = motion.pitch = 0;
       motion.targetYaw = motion.targetPitch = 0;
@@ -82,6 +92,15 @@ export function installGarageEntryInteraction(motion: EntryMotion, interactivePr
     if (root.dataset.garageUiIdle === "true") wake();
     else if (idleTimer) lastActivity = performance.now();
     if (!pointer || pointer.id !== event.pointerId) return;
+    if (motion.steer) {
+      pointer.maxTravel = Math.max(pointer.maxTravel, Math.hypot(event.clientX-pointer.startX,event.clientY-pointer.startY));
+      if (pointer.maxTravel <= 8) return;
+      motion.steer((pointer.x - event.clientX) * DRAG_RADIANS_PER_PIXEL,
+        (event.clientY - pointer.y) * DRAG_RADIANS_PER_PIXEL);
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
+      return;
+    }
     if (pointer.actor) {
       pointer.maxTravel = Math.max(pointer.maxTravel, Math.hypot(event.clientX-pointer.startX,event.clientY-pointer.startY));
       if(pointer.maxTravel<=8)return; // Taps do not rotate the actor.
@@ -161,6 +180,11 @@ export function installGarageEntryInteraction(motion: EntryMotion, interactivePr
 export function moveGarageOrbitStick(motion: EntryMotion, x: number, y: number, elapsed: number) {
   const active = Boolean(x || y);
   if (motion.dragging || !active && !motion.stickActive) return;
+  if (motion.steer) {
+    motion.stickActive = active;
+    if (active) motion.steer(x * STICK_RADIANS_PER_SECOND * elapsed, y * STICK_RADIANS_PER_SECOND * elapsed);
+    return;
+  }
   if (active) {
     if (!motion.stickActive) {
       motion.lastInput = performance.now();
