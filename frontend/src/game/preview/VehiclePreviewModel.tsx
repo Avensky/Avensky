@@ -355,6 +355,16 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     }
   }, [rimPreview, prepared, rig, model, invalidate]);
 
+  // Install the base coat before a temporary wrap captures its shader callbacks.
+  // A rig can remount with the stripe preview already active.
+  useLayoutEffect(() => {
+    if (!rig) return;
+    const appearance = savedAppearance ?? FACTORY_APPEARANCE;
+    applyShowroomPaint(prepared.root, model, "factory", appearance.body === "factory" ? undefined : appearance.body);
+    applyShowroomHighlights(prepared.root, .45, appearance.finish, appearance.metallic, model);
+    invalidate();
+  }, [prepared, model, savedAppearance, invalidate, rig]);
+
   const wrapBinding = useRef<ReturnType<typeof bindGarageWrap>>(null);
   useLayoutEffect(()=>{
     if (!showWrap || !rig) return;
@@ -418,13 +428,6 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     prepared.headlightGlass.apply(garageOpen ? lensStyle : "factory");
     invalidate();
   }, [prepared, garageOpen, lensStyle, invalidate]);
-  useLayoutEffect(() => {
-    if (!rig) return;
-    const appearance = savedAppearance ?? FACTORY_APPEARANCE;
-    applyShowroomPaint(prepared.root, model, "factory", appearance.body === "factory" ? undefined : appearance.body);
-    applyShowroomHighlights(prepared.root, .45, appearance.finish, appearance.metallic, model);
-    invalidate();
-  }, [prepared, model, savedAppearance, invalidate, rig]);
   useLayoutEffect(() => useVehicleStudioStore.subscribe((next, prev) => {
     if (next.parts !== prev.parts || next.marineLights !== prev.marineLights) invalidate();
   }), [invalidate]);

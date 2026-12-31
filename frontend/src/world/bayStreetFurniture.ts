@@ -1,6 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import { bayLaneProfiles } from "../worldBuilder/roads/bayLaneProfiles.ts";
 import { groundAt, roadRows, type Layer, type Band } from "./bayGround.ts";
+import { coastalPalmSites } from "./palmPlacements.ts";
 import { onStrand, strandShoulder } from "./regionalPavement.ts";
 
 type P = [number, number, number];
@@ -9,6 +10,7 @@ const width = (b: Band) => b.hi - b.lo;
 
 function batches() {
   const faces = new Map<number, number[]>();
+  const palms = coastalPalmSites();
   function quad(color: number, a: P, b: P, c: P, d: P) {
     let list = faces.get(color);
     if (!list) faces.set(color, list = []);
@@ -38,23 +40,16 @@ function batches() {
     box(21,x+dx*1.9,t-.16,z+dz*1.9,.36,.07,.36);
   }
   function palm(x: number, y: number, z: number, seed: number) {
-    const h = 6.5 + (Math.abs(seed)%7)*.45, t = y+h;
-    box(13,x,y-.32,z,.33,h+.32,.33);
-    for (let j=0; j<10; j++) {
-      const angle = j*2.4 + seed;
-      const u=Math.sin(angle), v=Math.cos(angle), k=j%2;
-      const point = (r:number, dy:number, w=0):P => [x+u*r-v*w, t+dy, z+v*r+u*w];
-      quad(k ? 12 : 19, point(0,-.1), point(.9,.38+k*.48,.38), point(2.35-k*.5,-.8+k*1.27), point(.9,.38+k*.48,-.38));
-    }
+    palms.plant(x,y,z,6.5+(Math.abs(seed)%7)*.45+.86,2.35);
   }
   function finish() {
-    return [...faces].map(([layer, vertices]) => {
+    return palms.bind([...faces].map(([layer, vertices]) => {
       const geometry = new BufferGeometry();
       geometry.setAttribute("position", new Float32BufferAttribute(vertices,3));
       geometry.computeVertexNormals();
       geometry.computeBoundingSphere();
       return { layer, geometry };
-    });
+    }));
   }
   return { quad, box, lamp, palm, finish };
 }

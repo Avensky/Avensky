@@ -284,16 +284,20 @@ export function VehiclePreview({
   const emotePose = vehicleFit && (insideCar || fittingToCar || vehicleFit.clearance) ? vehicleFit : parkedDriverFit;
   // The fleet device is a camera/UI handoff, not a character visibility toggle.
   // Only an actual boarding or wardrobe session needs the vehicle-relative rig.
-  // The intro belongs to the first draft in this session. Allow that draft
-  // to arrive after mount, but never replay the cue after an edit or exit.
-  const [intro, setIntro] = useState(() =>
-    workshop && wardrobeOpen && fittingRoom ? { draft: characterDraft } : null);
+  const [wardrobeDeviceIntro, setWardrobeDeviceIntro] = useState(workshop && wardrobeOpen && fittingRoom);
   const wardrobeDeviceEligible = useCharacterPreviewStore(s => !s.insideCar && !s.emote && !s.playbackPaused && s.camera === "Full body");
-  const wardrobeIntro = intro !== null && wardrobeOpen && fittingRoom && characterOnly && wardrobeDeviceEligible &&
-    (intro.draft === null || intro.draft === characterDraft);
-  if (intro && !wardrobeIntro) setIntro(null);
-  else if (intro && !intro.draft && characterDraft) setIntro({ draft: characterDraft });
-  const finishWardrobeIntro = useCallback(() => setIntro(null), []);
+  const wardrobeIntro = wardrobeDeviceIntro && wardrobeOpen && fittingRoom && characterOnly && wardrobeDeviceEligible;
+  // The intro is one-shot. Cancel before rendering a different outfit
+  // or pose, while allowing the initial character to finish loading.
+  const [introDraft, setIntroDraft] = useState(characterDraft);
+  if (wardrobeDeviceIntro) {
+    if (!wardrobeIntro || (introDraft && introDraft !== characterDraft)) {
+      setWardrobeDeviceIntro(false);
+    } else if (!introDraft && characterDraft) {
+      setIntroDraft(characterDraft);
+    }
+  }
+  const finishWardrobeIntro = useCallback(() => setWardrobeDeviceIntro(false), []);
   const deviceDriver = workshop && !wardrobeOpen && !stationActive ? garageDriver : null;
   const activeDriver = wardrobeOpen ? driver : deviceDriver ? null : garageDriver;
   const driverPose = vehicleEmotes ? emotePose : garageDriverPose;

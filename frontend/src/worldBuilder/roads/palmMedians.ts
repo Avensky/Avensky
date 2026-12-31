@@ -1,14 +1,21 @@
 import { gradedStreet } from "./gradedStreet.ts";
 import { palmSection, palmOptions } from "./streetSection.ts";
-import { fitTurnPockets, intersectionMedians, pocketFactor, turnTaper, type MedianOpening } from "./intersectionMedian.ts";
+import { fitTurnPockets, intersectionMedians, pocketFactor, pocketTaper, type MedianOpening } from "./intersectionMedian.ts";
 import { westShift } from "./palmWest.ts";
 import { avenueGrade, avenueLanes } from "../../world/palmAvenue.ts";
 import west from "../../../../avenlab-server/src/world/palmWest.json" with { type:"json" };
 
 function openingsFor(streets:typeof west.junctions):MedianOpening[] {
+  // Estimated from the long concrete separators by the car wash and
+  // west of Saturn. Leave room for a planted bed before each eastbound bay.
+  const crossings=streets.map(j=>({
+    ...j,turnBay:j.half>=7,
+    forwardReach:j.name==="13th"?76:j.name==="Saturn"?90:undefined,
+    backwardReach:j.name==="13th"?99:undefined,
+    taper:j.name==="13th" || j.name==="Saturn"?36:undefined,
+  }));
   return [
-    ...fitTurnPockets(streets.map(j=>({...j,turnBay:j.half>=7,
-      backwardReach:j.name==="13th"?99:undefined})),palmSection,47,6.4),
+    ...fitTurnPockets(crossings,palmSection,47,6.4),
     // Inside lane departure for the beach crosses the opposite carriageway.
     {x:4301,half:29,pocket:0},
   ];
@@ -16,7 +23,7 @@ function openingsFor(streets:typeof west.junctions):MedianOpening[] {
 export const palmOpenings=openingsFor(west.junctions);
 export const palmPocket=(x:number,dir:number)=>pocketFactor(palmOpenings,x,dir);
 export const turnCurb=.75; // Match the existing Saturn double-left separator.
-const paint=.26;
+const clearance=.26;
 // Photo fit on the westbound 16th–13th run. These dimensions are
 // estimates. At 16th the departure holds the north edge straight and
 // only the south curb sweeps away from it. No eastbound left is added.
@@ -30,17 +37,17 @@ export function departureFactor(x:number) {
   return t*t*(3-2*t);
 }
 export function palmDivider(x:number,center:number,dir:number,openings=palmOpenings) {
-  const half=palmSection.median/2+(dir<0?westShift(x):0);
-  const width=half-paint;
+  // Follow the crown. The westbound departure fans outward at Saturn,
+  // independently of the eastbound left pocket and its straight return.
+  const width=palmSection.median/2-clearance;
   // A through lane peels off toward the beach without adding a lane.
   if(x>=4327 && x<4381 && dir<0)
     return center+dir*(width-(width-.14)*Math.min(1,(4381-x)/13));
   const own=pocketFactor(openings,x,dir),opposite=pocketFactor(openings,x,-dir);
   // Hold the through lanes fixed while both edges curve around the pocket.
-  const far=palmSection.median/2+(dir>0?westShift(x):0);
   if(dir>0 && departureFactor(x)>0)
-    return center+width-(width+far-paint-narrowCurb)*departureFactor(x);
-  const other=palmSection.laneWidth+paint+(slim(x,openings)?narrowCurb:turnCurb)-far;
+    return center+width-(width*2-narrowCurb)*departureFactor(x);
+  const other=palmSection.laneWidth+(slim(x,openings)?narrowCurb:turnCurb)-width;
   return center+dir*(width-palmSection.laneWidth*own+(other-width)*opposite);
 }
 export function palmGrade(deck:Pick<typeof west,"sections">=west) {
@@ -54,10 +61,11 @@ export function buildPalmMedians(deck:Pick<typeof west,"sections"|"junctions">=w
   const stations:number[]=Array.from({length:46},(_,i)=>5845+i);
   for(const j of openings) for(const d of [-1,1]) {
     const reach=d>0?j.forward:j.backward;
-    if(reach) for(let k=0;k<=turnTaper;k++)stations.push(j.x-d*(reach-k));
+    if(reach) for(let k=0;k<=pocketTaper(j,reach);k++)stations.push(j.x-d*(reach-k));
   }
   const beds=intersectionMedians({
     from:4216,to:6490,openings,stations,
+    roundTip:x=>openings.some(j=>j.taper && Math.abs(j.x-x)<=j.half+1),
     limits:x=>{const c=row(x).divider;return [palmDivider(x,c,-1,openings),palmDivider(x,c,1,openings)];},
     grade:(x,z)=>row(x).grade(z),
   });

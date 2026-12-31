@@ -17,7 +17,7 @@ const sample=(a:Cross,b:Cross,z:number,k:keyof Cross)=>a[k]+(z-a.z)/(b.z-a.z)*(b
 
 // Offsets widen with heading so a diagonal section keeps its width normal
 // to travel. One pavement owns all lanes until the gore.
-export function buildPalmExit4(crossing:{south:P[]},streets:{links:{rows:P[]}[];routes:{coronadoApproach:P[]}}) {
+export function buildPalmExit4(crossing:{south:P[];north:P[]},streets:{links:{rows:P[]}[];routes:{coronadoApproach:P[]}}) {
   const road:Face[]=[], soil:Face[]=[], paint:Paint[]=[], lamps:P[]=[], guide:P[]=[];
   const spec=coronadoExit, fan=exitApproach(spec);
   const [lip,mid,grade,half]=streets.links.at(-1)!.rows.at(-1)!;
@@ -254,7 +254,7 @@ export function buildPalmExit4(crossing:{south:P[]},streets:{links:{rows:P[]}[];
     const [[,y,z]]=bridge.walks.find(([a,,c])=>a[0]===x && Math.sign(c[2]-a[2])===d)!;
     lamps.push([x,round(y-.12),round(z+d*1.3),0,-d]);
   }
-  const north=buildCoronadoNorth(bridge.routes.coronadoOverWest);
+  const north=buildCoronadoNorth(bridge.routes.coronadoOverWest,crossing.north);
   lamps.push(...bridge.outerLamps,...north.lamps);
   road.push(...north.road);soil.push(...north.soil);paint.push(...north.paint);
   return {road,soil,paint,lamps,arrowGroups,walls:bridge.walls,walks:bridge.walks,

@@ -1,3 +1,4 @@
+import {northLink} from "./northLink.ts";
 import {outerJunction as layout} from "./splitRampIntersection.ts";
 import { buildNorthExit } from "./coronadoNorthExit.ts";
 import {coronadoProfile} from "./coronadoOverpass.ts";
@@ -12,7 +13,7 @@ const row=(x:number,y:number,z:number,dx:number,dz:number):Row=>
 
 // The Outer Rd ramp pair occupies the south side of the east bridge seat.
 // Offsets are measured normal to I-5, positive to the northbound driver's right.
-export function buildCoronadoNorth(westbound:Point[]) {
+export function buildCoronadoNorth(westbound:Point[],palm:Point[]) {
   const road:Point[][]=[],soil:Point[][]=[],paint:Paint[]=[];
   const coronadoUnderNorth:Point[]=[],coronadoLoopNorth:Point[]=[];
   function triangle(layer:number,a:Point,b:Point,c:Point) {
@@ -67,6 +68,20 @@ export function buildCoronadoNorth(westbound:Point[]) {
     // Continue the outside bank beyond the deck, including the merge taper.
     if(t>=20)quad(5,a(edge(t),-.05),b(edge(s),-.05),b(edge(s)+3,-.41),a(edge(t)+3,-.41));
   }
+
+  const link=northLink(palm,freeway(stop),slope,row);
+  for(let i=1;i<link.length;i++){
+    const {ring:a,dash}=link[i-1],b=link[i].ring;
+    slab(a,b,-half,half);
+    stripe(a,b,-7.3,4);
+    stripe(a,b,7.3);
+    if(dash)for(const d of [-3.65,0,3.65])stripe(a,b,d);
+    for(const sign of [-1,1]){
+      const d=sign*half,w=sign*3;
+      quad(5,a(d,-.05),b(d,-.05),b(d+w,-.41),a(d+w,-.41));
+    }
+  }
+  const northToPalm=link.map(({ring})=>ring(5.475)).reverse();
 
   // Start tangent to Outer Rd. Solve the arc radius from the required
   // lateral clearance, then close the last four metres on the straight.
@@ -157,5 +172,5 @@ export function buildCoronadoNorth(westbound:Point[]) {
 
   const exit=buildNorthExit(freeway(start),westbound,quad,triangle,rim);
   coronadoUnderNorth.unshift(...exit.under);
-  return {road,soil,paint,lamps:exit.lamps,routes:{coronadoUnderNorth,coronadoLoopNorth,outerToNorth,...exit.routes}};
+  return {road,soil,paint,lamps:exit.lamps,routes:{coronadoUnderNorth,coronadoLoopNorth,outerToNorth,northToPalm,...exit.routes}};
 }

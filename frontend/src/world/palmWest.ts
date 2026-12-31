@@ -1,4 +1,7 @@
+import { californiaSignals } from "./californiaSignals.ts";
+import { saturnApproaches } from "./palmSaturnSignals.ts";
 import west from "../../../avenlab-server/src/world/palmWest.json" with { type:"json" };
+import { saturnArm } from "./palmSaturnPaint.ts";
 import { stopAssembly } from "./roadSigns.ts";
 import { palmJunction } from "../worldBuilder/roads/approachPlan.ts";
 import { controlFixture } from "../worldBuilder/roads/roadProfiles.ts";
@@ -17,7 +20,9 @@ import { palmTurn, westBayWidth, westHalfWidth, westShift } from "../worldBuilde
 type P=number[];
 type Brush=ReturnType<typeof avenueBrush>;
 const {sections}=west;
-const junctions=west.junctions.map(palmJunction);
+const junctions=west.junctions.map(j=>palmJunction({...j,
+  california:j.name==="Saturn"?saturnApproaches(j.x):undefined,
+}));
 const at=(r:P,z:number,h=0)=>[r[0],r[1]-Math.abs(z-r[2])*r[7]+h,z];
 const edge=(r:P,d:number)=>d<0?r[3]:r[4];
 const move=([x,y,z]:P,dz:number,dy:number)=>[x,y+dy,z+dz];
@@ -108,22 +113,9 @@ function markings(g:Brush) {
         band(white,lane(a,1),lane(b,1),.135);
         if(m>4315) band(white,lane(a,2),lane(b,2),.14);
       }
-      // Turn bays open within the painted median, leaving all through
-      // lanes at their approach width. Break the island at every mouth.
-      const pocket=palmPocket(m,d)>0;
-      if(pocket) band(white,lane(a,0),lane(b,0),.14);
-      const yellowLine=(r:P)=>palmDivider(r[0],r[2],d)+d*.12;
-      band(yellow,yellowLine(a),yellowLine(b),.135);
-      // Stripe the wedge behind the curved return so the opposite through
-      // lane reads at its regular width even at the Saturn flare.
-      if(palmPocket(m,-d)>0 && !junctions.some(j=>Math.abs(m-j.x)<j.half+6.4)) {
-        const outer=(r:P)=>lane(r,0)-d*.14;
-        band(yellow,outer(a),outer(b),.135);
-        if(x%4===0 && (outer(a)-yellowLine(a))*d>.5 && (outer(b)-yellowLine(b))*d>.5) {
-          const z=yellowLine(a)+d*.14,v=outer(b)-d*.14;
-          g.quad(yellow,point(x,z),point(x+.24,z),point(u,v),point(u-.24,v));
-        }
-      }
+      // The unpainted concrete curb separates traffic. Delineate the
+      // auxiliary lane only where there is room beside the through lane.
+      if(palmPocket(m,d)>0) band(white,lane(a,0),lane(b,0),.14);
     }
   }
   for(const mark of palmFork.arrows) {
@@ -163,30 +155,17 @@ function markings(g:Brush) {
     for(const dir of [-1,1]) {
       const length=dir>0?south:north;
       if(!length) continue;
+      if(name==="Saturn") {
+        saturnArm(g,west.deck,x,dir);
+        continue;
+      }
       const origin=westSection(x),start=edge(origin,dir);
       const lip=at(origin,start)[1], end=name==="9th" && dir>0?14715.387:z+dir*length;
       const last=name==="9th" && dir>0?3.74:origin[1]-.14-.009*length;
       const line=(s:number,k:number)=>[x+k,lip+(last-lip)*s+.043,start+(end-start)*s];
       for(const d of [-1,1]) {
-        if(name==="Saturn") {
-          // Carry the divided north side and center turn lane on the
-          // south side up to the Palm crosswalk, following the crown.
-          const mark=(l:number,k:number,a:number,b:number,w:number)=>{
-            const p=(t:number,v:number)=>{
-              const q=line(t,d*(k+v));
-              q[1]-=.075*t*Math.abs(k)/8;
-              return q;
-            };
-            g.quad(l,p(a,-w),p(a,w),p(b,w),p(b,-w));
-          };
-          mark(yellow,dir>0?1.79:.63,.19,1,.07);
-          mark(white,dir>0?5.82:6.45,.19,1,.067);
-          for(let t=.27;t<1;t+=10/Math.abs(end-start))
-            mark(dir>0?yellow:white,dir>0?1.49:3.15,t,Math.min(1,t+3.35/Math.abs(end-start)),.066);
-        } else {
-          const k=d*(name==="9th"?1.6:.15);
-          g.quad(yellow,line(.19,k-.065),line(.19,k+.065),line(1,k+.065),line(1,k-.065));
-        }
+        const k=d*(name==="9th"?1.6:.15);
+        g.quad(yellow,line(.19,k-.065),line(.19,k+.065),line(1,k+.065),line(1,k-.065));
       }
     }
     if(profile.control!=="signal") continue;
@@ -301,7 +280,7 @@ function sideFixtures(g:Brush,j:typeof junctions[number],d:-1|1,stop:boolean,tex
     const u=x+d*distance,v=z+d*delta;
     return [u,elevation(west.deck,u,v)+.042,v];
   };
-  const inside=j.name==="Saturn" && d>0 ? 1.95 : .38;
+  const inside=.38;
   g.quad(3,bar(inside,-.35),bar(inside,.05),bar(width-.32,.05),bar(width-.32,-.35));
 
   const yaw=d<0?Math.PI:0;
@@ -344,7 +323,11 @@ function streetLife(g:Brush) {
   const garden=gardenBrush(75009,true);
   for(const j of junctions) {
     const {name,x,y,half}=j;
-    const text=name.toUpperCase()+(name==="Thermal"?" AVE":name==="Saturn"?" BLVD":" ST");
+    if(j.masts) {
+      for(const approach of j.masts)californiaSignals(g,x,approach);
+      continue;
+    }
+    const text=name.toUpperCase()+(name==="Thermal"?" AVE":" ST");
     for(const {axis,side,rule} of j.arms) {
       if(axis==="side") {
         sideFixtures(g,j,side,rule==="stop",text);
@@ -352,7 +335,6 @@ function streetLife(g:Brush) {
       }
       if(rule!=="signal") continue;
       const d=side===1 ? -1 : 1;
-      if(name==="Saturn" && d<0) continue;
       const divided=name==="16th" && d<0;
       const u=x+d*(half+(divided?10:3.25)),r=westSection(u),z=edge(r,d)+d*.85;
       const pole=(palmDivider(u,r[2],-1)+palmDivider(u,r[2],1))/2;
