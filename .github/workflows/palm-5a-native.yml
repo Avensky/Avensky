@@ -12,6 +12,7 @@ on:
       - 'avenlab-server/src/world/regional_mixed_room/crossing/tests.rs'
       - 'avenlab-server/src/world/regional_mixed_room/crossing/west.rs'
       - 'avenlab-server/src/world/regional_mixed_room/palm.rs'
+      - 'avenlab-server/src/world/regional_mixed_room/work_fleet.rs'
       - 'avenlab-server/src/world/regional_mixed_room/teleport.rs'
       - 'avenlab-server/src/world/palm.json'
       - 'avenlab-server/src/world/palmNorth.json'
@@ -217,6 +218,16 @@ jobs:
             exit 1
           fi
           echo 'Palm Avenue approaches and freeway slips have four-wheel support.'
+          status=0
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server regional_ambulance_palm_native_brake -- --ignored --nocapture >"$log" 2>&1 || status=$?
+          if [[ "$status" -ne 0 ]] || ! grep -aFq 'test result: ok. 1 passed; 0 failed;' "$log"; then
+            echo '::error::EMS native Palm braking test failed or was skipped.'
+            failed=1
+          fi
+          if ! LC_ALL=C grep -aEx 'EMS Palm speed_mph=[0-9]+[.][0-9]+ braking_m=[0-9]+[.][0-9]+ roll_deg=[0-9]+[.][0-9]+ compression_m=[0-9]+[.][0-9]+' "$log"; then
+            echo '::error::Missing EMS road-test metrics.'
+            failed=1
+          fi
           exit "${failed:-0}"
       - name: Remove private inputs and test log
         if: always()
