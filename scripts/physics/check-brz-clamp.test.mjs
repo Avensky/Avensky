@@ -72,3 +72,17 @@ test("rejects duplicate telemetry headers so a second brake column cannot mask t
 test("a wheel hit with zero measured normal load cannot identify a supported clamp", () => {
   assert.equal(analyzeCapture(changeSample("FL_load_N", "0")).clampEvents.length, 0);
 });
+
+test("counts contact flags separately from wheels bearing measured load", () => {
+  const lines = capture.trimEnd().split("\n");
+  const values = lines[2].split(",");
+  values[columns.indexOf("FR_load_N")] = "0";
+  values[columns.indexOf("RR_load_N")] = "0";
+  const result = analyzeCapture([lines[0], lines[1], values.join(",")].join("\n"));
+  assert.equal(result.contactContinuity, 4);
+  assert.equal(result.loadedSupport.minimumWheels, 2);
+  assert.deepEqual(result.loadedSupport.rowsByWheelCount, [0, 0, 1, 0, 1]);
+  assert.equal(result.loadedSupport.firstMinimum.tick, 1);
+  assert.deepEqual(result.loadedSupport.firstMinimum.supportedWheels, ["FL", "RL"]);
+  assert.deepEqual(analyzeCapture(changeSample("FL_hit", "0")).loadedSupport.rowsByWheelCount, [0, 0, 0, 1, 1]);
+});

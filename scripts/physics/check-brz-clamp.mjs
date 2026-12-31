@@ -37,10 +37,30 @@ function wheelState(row) {
   }]));
 }
 
+function hasLoadedContact(row, wheel) {
+  return row[`${wheel}_hit`] === 1 && row[`${wheel}_load_N`] > 0;
+}
+
+function summarizeLoadedSupport(rows) {
+  const rowsByWheelCount = [0, 0, 0, 0, 0];
+  let minimumWheels = WHEELS.length + 1;
+  let firstMinimum;
+  for (const row of rows) {
+    const supportedWheels = WHEELS.filter(wheel => hasLoadedContact(row, wheel));
+    const count = supportedWheels.length;
+    rowsByWheelCount[count]++;
+    if (count < minimumWheels) {
+      minimumWheels = count;
+      firstMinimum = { tick: row.tick, station_m: row.station, supportedWheels };
+    }
+  }
+  return { minimumWheels, rowsByWheelCount, firstMinimum };
+}
+
 function isClamp(before, after) {
   return after.room_clamp === 1 && after.cmd_brake === 0 && after.cmd_throttle > 0 &&
     after.body_contact === 0 && after.guard_reset === 0 &&
-    WHEELS.every(wheel => after[`${wheel}_hit`] === 1 && after[`${wheel}_load_N`] > 0) && mph(before.speed) - mph(after.speed) > 5;
+    WHEELS.every(wheel => hasLoadedContact(after, wheel)) && mph(before.speed) - mph(after.speed) > 5;
 }
 
 export function analyzeCapture(text, station = null) {
@@ -68,6 +88,7 @@ export function analyzeCapture(text, station = null) {
     selected: { tick: rows[index].tick, station_m: rows[index].station, wheels: wheelState(rows[index]) },
     clampEvents: events,
     contactContinuity: Math.min(...rows.map(row => WHEELS.reduce((count, wheel) => count + row[`${wheel}_hit`], 0))),
+    loadedSupport: summarizeLoadedSupport(rows),
     roomClampRows: rows.filter(row => row.room_clamp === 1).length,
     resetRows: rows.filter(row => row.guard_reset === 1 || row.body_contact === 1).length,
   };
