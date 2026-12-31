@@ -1,6 +1,7 @@
 import { Box3, BufferGeometry, DoubleSide, Float32BufferAttribute, Matrix4, Mesh, MeshStandardMaterial,
   Uint8BufferAttribute, Vector3, type Material, type Object3D } from "three";
 import { clearLamp } from "./fleetFinish.ts";
+import { removeMarkIslands, type MarkFit } from "./markIslands.ts";
 import { fitMissionCabin, missionReflectors } from "./missionRoadTrim.ts";
 
 const mission = "review-camry-stock-car-nascar-2015";
@@ -15,6 +16,11 @@ type Draw = [material: string, positions: number, indices: number];
 const missionLights: Draw = ["camry:Vehicle_Exterior_mm_lights1", 280, 1266];
 const gtLights: Draw = ["T:Toyota_SupraMKIVF1_1994LightA_Material1", 16550, 38112];
 const gtsLights: Draw = ["supra:FnF_SupraMKIVF2_1994LightA_Material1", 11538, 49506];
+// The GT hatch has continuous paint behind the raised oval. The second
+// mirror ends at triangle 4040 in this same trim draw. Keep its offsets.
+const gtHatchBadge: MarkFit = ["T:Toyota_SupraMKIVF1_1994Coloured_Material1", 24920, 82827, [
+  [4040,5354,4007,4893, -.047,.047, -2.151,-2.115, -.723,-.659],
+]];
 
 // Match a single indexed primitive. Neither the lamp atlas nor the tint
 // material uniquely identifies the surface that needs attention.
@@ -160,6 +166,10 @@ function solanaTrim(id: string, root: Object3D, undo: Cleanup[]) {
   const meshes: Mesh[] = [];
   root.traverse(node => { if (node instanceof Mesh) meshes.push(node); });
   for (const mesh of meshes) {
+    if (!s) {
+      const restore = removeMarkIslands(mesh, gtHatchBadge, "preserve");
+      if (restore) undo.push(restore);
+    }
     if (!s && match(mesh, ["T:Toyota_SupraMKIVF1_1994Window_Material1", 3036, 11520])) {
       separate(mesh, v => v >= 1797, 4242, lens(), undo);
     } else if (s && match(mesh, ["Glass_light", 1992, 8184])) {
