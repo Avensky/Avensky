@@ -24,7 +24,11 @@ test("Skyline removes the raised grille letter and headrest label only on the ma
     const clone = mesh.clone();
     const source = [...original.index.array];
     const release = cleanRoadMarks(clone,"skyline34");
-    assert.deepEqual([...clone.geometry.index.array], source.filter(v=>v<32));
+    assert.equal(clone.geometry.index.count,indices);
+    for (let i=0;i<indices;i++) {
+      const mark = ranges.some(([start,end]) => i>=start*3 && i<end*3);
+      assert.equal(clone.geometry.index.getX(i),mark ? source[0] : source[i]);
+    }
     assert.deepEqual([...original.index.array], source);
     assert.equal(clone.geometry.attributes.position,position);
     release();

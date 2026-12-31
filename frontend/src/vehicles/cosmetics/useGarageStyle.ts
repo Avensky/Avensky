@@ -25,7 +25,7 @@ export function useGarageStyle(root: Object3D | undefined, model: string,
   useLayoutEffect(() => {
     if (!root) return;
     const style = displayPlate({ plateText, plateColor, plateInk }, registration);
-    if (!plate.current) plate.current = mountLicensePlate(root, model, style);
+    if (!plate.current) plate.current = mountLicensePlate(root, model, style, false, "garage");
     else if (!plate.current.update(style)) {
       plate.current.dispose();
       plate.current = undefined;

@@ -1531,7 +1531,14 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
       const contentStart = document.activeElement;
       assert.ok(contentStart.closest('.hero-workshop-body, .hero-workshop-actions'), 'WASD enters the options');
       await key('KeyW');
-      assert.equal(document.activeElement, contentStart, 'up at the first content row stays in the body');
+      if (entry === 'vehicle') {
+        assert.ok(contentStart.matches('[data-grid-item][aria-pressed=true]'), 'enter on the selected vehicle');
+        assert.ok(document.activeElement.closest('[data-vehicle-zone=tools]'), 'up reaches catalog tools');
+        await key('KeyS');
+        assert.ok(document.activeElement === contentStart, 'down returns to the selected vehicle');
+      } else {
+        assert.ok(document.activeElement === contentStart, 'up at the first content row stays in the body');
+      }
       if (entry === 'wardrobe') {
         const bodyTiles = [...document.querySelectorAll('[data-body-section]')];
         assert.deepEqual(bodyTiles.map(tile => tile.getAttribute('aria-label')),

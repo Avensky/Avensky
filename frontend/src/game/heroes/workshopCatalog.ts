@@ -1,3 +1,4 @@
+import { vehicleTabs } from "./vehicleMenuFlow";
 import { ae86Edition, ae86Installed } from "../../vehicles/ae86Installed";
 import { fleetFamilyId } from "../../vehicles/fleetFamilies";
 import { installedPreviews, subscribeFleetFiles } from "./normalizedFleet";
@@ -25,7 +26,7 @@ const reviewId = typeof window === "undefined" ? null : new URLSearchParams(wind
 const visibleEntries = () => [...baseEntries, ...installedPreviews()].filter(item => showFleetChoice(item.id, reviewId)).sort(workshopOrder);
 export let entries = visibleEntries();
 subscribeFleetFiles(() => { entries = visibleEntries(); });
-export const WORKSHOP_TABS = [...vehicleHeaderTabs(["all", "cars", "trucks", "law", "air", "sea"]).map(tab =>
+export const WORKSHOP_TABS = [...vehicleHeaderTabs(vehicleTabs).map(tab =>
   tab.id === "cars" ? { ...tab, label: "ROAD" } : tab.id === "trucks" ? { ...tab, label: "UTILITY" } : tab), HERO_CONCEPT_TAB];
 export function vehicleEntry(id?: string | null) {
   const target = ae86Edition(id) ? "ae86" : id;

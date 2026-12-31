@@ -5,7 +5,25 @@ on:
       - "frontend/scripts/garage-*.mjs"
       - "frontend/scripts/benchmark-*.mjs"
       - "frontend/scripts/audit-wheel-clearance.mjs"
+      - "docs/VEHICLE_MENU.md"
+      - "frontend/scripts/vehicle-menu-flow.mjs"
       - "frontend/scripts/audit-vehicle-browse-ui.mjs"
+      - "frontend/src/game/heroes/HeroWorkshop.tsx"
+      - "frontend/src/game/heroes/heroWorkshop.css"
+      - "frontend/src/game/heroes/VehicleActions.tsx"
+      - "frontend/src/game/heroes/VehicleBrowser.tsx"
+      - "frontend/src/game/heroes/VehicleLayers.tsx"
+      - "frontend/src/game/heroes/vehicleFilters.css"
+      - "frontend/src/game/heroes/vehicleMenuFlow.ts"
+      - "frontend/src/game/heroes/workshop*.ts"
+      - "frontend/src/game/preview/PreviewZoom*.tsx"
+      - "frontend/src/game/preview/previewZoomSlider.css"
+      - "frontend/src/game/social/launchGarageFleet.ts"
+      - "frontend/src/game/social/toolbarNavigation.ts"
+      - "frontend/tests/vehicle-browse-ui.test.mjs"
+      - "frontend/tests/vehicle-preview-zoom.test.mjs"
+      - "frontend/tests/garage-drive-admission.test.mjs"
+      - "frontend/tests/garage-save-routing.test.mjs"
       - "frontend/src/theme/vehicleStudio.css"
       - "frontend/scripts/pending-fleet.json"
       - "frontend/tests/fixtures/headlight-toggle.html"
@@ -105,6 +123,27 @@ on:
 permissions:
   contents: read
 jobs:
+  vehicle-menu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Check the vehicle flowchart against the menu registry
+        run: node frontend/scripts/vehicle-menu-flow.mjs
+      - run: npm --prefix frontend ci --prefer-offline
+      - name: Verify navigation, previews, saves and open world departures
+        working-directory: frontend
+        run: |
+          node --test --test-concurrency=2 tests/vehicle-browse-ui.test.mjs tests/vehicle-preview-zoom.test.mjs \
+            tests/garage-drive-admission.test.mjs tests/garage-save-routing.test.mjs tests/workshop-families.test.mjs \
+            tests/hero-hold-ui.test.mjs tests/hero-abilities.test.mjs
   verify-parts:
     runs-on: ubuntu-latest
     timeout-minutes: 10

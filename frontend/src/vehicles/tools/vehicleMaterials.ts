@@ -155,8 +155,8 @@ export function createVehicleMaterial(source: Material, glass: boolean, model: M
   return material;
 }
 
-// The BRZ exports a second tint sheet on each pane. The Skyline exports the
-// inner faces separately. Blending both at 50% obscures 75% of the cabin.
+// The BRZ exports a second tint sheet on each pane. Blending both at 50%
+// obscures 75% of the cabin.
 // Keep the double-sided base pane intact, including its unpaired edges.
 function redundantWindow(mesh: Mesh, model: string) {
   if (!mesh.parent || mesh.children.length || Array.isArray(mesh.material)) return false;
@@ -166,11 +166,6 @@ function redundantWindow(mesh: Mesh, model: string) {
     const pane = mesh.name.slice(0, -5);
     return mesh.parent.children.some(other => other instanceof Mesh && other.visible &&
       other.name === pane && other.material.name === slot);
-  }
-  if (model === "skyline34" && slot === "rNissan_SkylineGTRR34F2_1999Window_Material1.001" &&
-      mesh.geometry.index?.count === 654) {
-    return mesh.parent.children.some(other => other instanceof Mesh && other.visible &&
-      other.material.name === slot.slice(0, -4) && other.geometry.index?.count === 1578);
   }
   return false;
 }
