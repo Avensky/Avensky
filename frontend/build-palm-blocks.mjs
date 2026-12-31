@@ -62,13 +62,13 @@ if(arg==="--trolley") {
   const folder=check?fileURLToPath(new URL("../avenlab-server/src/world/",import.meta.url)):resolve(arg);
   const west=buildPalmWest(crossing.stations[0]);
   const streets=buildPalmStreets(west);
-  const {paint,lamps,arrowGroups,...palmExit4}=buildPalmExit4(crossing,streets);
+  const {paint,lamps,arrowGroups,walks,...palmExit4}=buildPalmExit4(crossing,streets);
   const blocks={
     palmStation:buildPalmStation(crossing),
     palmBenches:buildTrolleyStop().benches,
     palmStreets:streets,
     palmExit4,
-    palmExit4Paint:{paint,lamps,arrowGroups},
+    palmExit4Paint:{paint,lamps,arrowGroups,walks},
     palmWest:west,
     palmMedians:buildPalmMedians(west),
     palmWalks:buildPalmWalks(west,crossing,loop,streets),

@@ -57,6 +57,19 @@ export function exit4KeyAt(x:number,z:number) {
   return null;
 }
 
+// Match the visible top of the bank, excluding every level of pavement.
+export function exit4PlantHeight(x:number,z:number) {
+  let y=-Infinity;
+  const nearby=candidates(x,z);
+  if(nearby)for(const {face,owner} of nearby) {
+    const level=faceElevation(face,x,z);
+    if(level===undefined)continue;
+    if(owner)return;
+    y=Math.max(y,level);
+  }
+  if(Number.isFinite(y))return y;
+}
+
 // Match the native earth-only trim, including where bank and asphalt meet.
 export function exit4Earth(x:number,y:number,z:number) {
   const nearby=candidates(x,z);

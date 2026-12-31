@@ -1,3 +1,5 @@
+import {buildCoronadoOverpass} from "./coronadoOverpass.ts";
+import {buildCoronadoNorth} from "./coronadoNorth.ts";
 import trace from "./palmGridTrace.json" with {type:"json"};
 import { coronadoCenter } from "./centerTurnLane.ts";
 import { gradeStreet } from "./palmStreets.ts";
@@ -28,7 +30,7 @@ export function buildPalmExit4(crossing:{south:P[]},streets:{links:{rows:P[]}[];
   const main=gradeStreet([section(z0,x0,y0),section(14950,7132.8,3.55),section(15010,7153.1,3.75),
     section(start,7162.9,3.83),section(15090,7184,3.99),section(split,7225,4.15),
     section(15206,7265.6,4.26),section(15275,7327.8,4.38),section(15338,7388,4.46),
-    section(15408,7458,4.54),section(15475,7520.19,4.58),section(15518.31,7556.01,4.59)],7);
+    section(15408,7458,4.54),section(15475,7520.19,4.58),section(15518.31,7556.01,4.59),section(15592,7616.95,4.62)],7);
   function profile(rows:P[],z:number) {
     const [,x,y]=samplePalm(rows,z);
     const a=samplePalm(rows,z-5),b=samplePalm(rows,z+5);
@@ -98,9 +100,8 @@ export function buildPalmExit4(crossing:{south:P[]},streets:{links:{rows:P[]}[];
   roadbed(motor.slice(0,gate+1));
   roadbed([diverge,...motor.slice(gate+1)]);
   roadbed(exit,true);
-  // Limit both receiving roads to the photographed approaches. Leave the
-  // future bridge and the separate freeway entrance outside the deck.
-  const east=cx+38, south=mid+42, edge=mid+half;
+  // The bridge begins at the westbound stop line.
+  const east=cx+11.5, south=mid+42, edge=mid+half;
   const westCurb=cx-6.9,eastCurb=cx+10.9;
   for(const layer of [2,5]){
     const y=layer===2?grade:grade-.42;
@@ -121,41 +122,30 @@ export function buildPalmExit4(crossing:{south:P[]},streets:{links:{rows:P[]}[];
     band(2,grade,a.west,a.east,b.west,b.east);
     band(5,grade-.42,a.west,a.east,b.west,b.east);
     band(5,grade-.08,lip,a.west,lip,b.west);
-    const outer=(z:number)=>z===south?eastCurb+4:east;
+    const outer=(z:number)=>z===south?eastCurb+4:east+7;
     band(5,grade-.08,a.east,outer(a.z),b.east,outer(b.z));
   }
   // Join the two inside shoulders with graded dirt. Split at every
   // edge station so there are no open seams in the triangular island.
   const lower=[diverge,...motor.slice(gate+1)];
-  const upper=[...exit,{...exit.at(-1)!,z:mid+half}];
-  const stations=[...new Set([...lower,...upper].map(r=>r.z).filter(z=>z<=mid+half))].sort((a,b)=>a-b);
+  const upper=exit;
+  const stations=[...new Set([...lower,...upper].map(r=>r.z).filter(z=>z<=15405.43))].sort((a,b)=>a-b);
   function bank(rows:Cross[],z:number,k:"left"|"right") {
     const j=Math.max(1,rows.findIndex(r=>r.z>=z));
     const a=rows[j-1],b=rows[j];
     return point(sample(a,b,z,k),sample(a,b,z,"y")-.065,z);
   }
   const lo=(z:number)=>bank(lower,z,"right");
-  const hi=(z:number)=>z>=corner?point(east,grade-.065,z):bank(upper,z,"left");
+  const hi=(z:number)=>bank(upper,z,"left");
   for(let i=1;i<stations.length;i++){
     const a=stations[i-1],b=stations[i];
     if(lo(b)[0]<hi(b)[0])throw Error("Exit ramp overlaps I-5.");
-    // Turn the dirt boundary at the north edge of the cross street.
-    // Keep the old ramp edge as a vertex to avoid clipping that corner.
-    if(b===corner)triangle(5,hi(a),bank(upper,b,"left"),hi(b));
     quad(5,hi(a),hi(b),lo(b),lo(a));
   }
-  // After the ramp ends, continue the freeway verge from the exact
-  // island slope. The first strip shares the island's transverse edge.
-  const last=stations.at(-1)!;
-  const slope=(lo(last)[1]-hi(last)[1])/(lo(last)[0]-hi(last)[0]);
-  const toe=(z:number)=>{
-    const [x,y]=lo(z);
-    return point(x-5,y-5*(slope+(.12-slope)*ease(last,last+25,z)),z);
-  };
-  let begin=last;
-  for(const {z} of lower)if(z>last){
-    quad(5,toe(begin),toe(z),lo(z),lo(begin));
-    begin=z;
+  for(let i=1;i<upper.length;i++){
+    const a=upper[i-1],b=upper[i];
+    if(a.z<15405.43)continue;
+    quad(5,hi(a.z),hi(b.z),pos(b,b.left+6,-.56),pos(a,a.left+6,-.56));
   }
   function stripe(a:Cross,b:Cross,left:number,right:number,color=3,dashed=false,w=.14) {
     const at=(z:number,d:number)=>point(left+(right-left)*(z-a.z)/(b.z-a.z)+d*w/2,sample(a,b,z,"y")+.032,z);
@@ -166,7 +156,7 @@ export function buildPalmExit4(crossing:{south:P[]},streets:{links:{rows:P[]}[];
   for(let i=1;i<motor.length;i++) {
     const a=i===gate+1?diverge:motor[i-1],b=motor[i];
     for(const d of [-7.3,-3.65,0,3.65,7.3]) stripe(a,b,a.x+d*a.scale,b.x+d*b.scale,d===7.3?4:3,
-      Math.abs(d)<7 || (d===-7.3 && b.z>14940 && a.z<start));
+      Math.abs(d)<7 || (d===-7.3 && ((b.z>14940 && a.z<start)|| a.z>=15468.3)));
     if(a.z>=14940 && b.z<=split)stripe(a,b,a.right+1.65*a.scale,b.right+1.65*b.scale);
     if(a.z>=start && b.z<=split)stripe(a,b,a.right+5.25*a.scale,b.right+5.25*b.scale,4);
   }
@@ -200,12 +190,6 @@ export function buildPalmExit4(crossing:{south:P[]},streets:{links:{rows:P[]}[];
   };
   const eastStop=cx+11.5;
   block(eastStop-.42,corner,eastStop,mid+w/2-.35);
-  for(const d of [-.5,-2.5,2.5])
-    block(eastStop,mid+w*d-.07,east,mid+w*d+.07);
-  for(const d of [-1.5,1.5])for(let x=eastStop+1;x<east;x+=8)
-    block(x,mid+d*w-.07,Math.min(x+3,east),mid+d*w+.07);
-  for(const d of [-.34,.34])block(eastStop,mid+w/2+d-.07,east,mid+w/2+d+.07,4);
-  arrow((u,v)=>point(eastStop+8-v,grade+.044,mid+u),"left");
   // Green conflict paint on the bike route across the ramp mouth.
   for(let x=lip+.4;x<eastStop-1.5;x+=2.2)
     block(x,corner+.16,x+1.1,mid-2.5*w-.16,18);
@@ -263,5 +247,9 @@ export function buildPalmExit4(crossing:{south:P[]},streets:{links:{rows:P[]}[];
     guide.push(point(turnX+radius*Math.cos(a),grade,turnZ+radius*Math.sin(a)));
   }
   guide.push(...streets.routes.coronadoApproach);
-  return {road,soil,paint,lamps,arrowGroups,routes:{exit4West:guide}};
+  const bridge=buildCoronadoOverpass(quad,arrow,motor,streets.links.at(-1)!.rows,grade);
+  const north=buildCoronadoNorth();
+  road.push(...north.road);soil.push(...north.soil);paint.push(...north.paint);
+  return {road,soil,paint,lamps,arrowGroups,walls:bridge.walls,walks:bridge.walks,
+    routes:{exit4West:guide,...bridge.routes,...north.routes}};
 }

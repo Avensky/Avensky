@@ -32,12 +32,12 @@ test("Both Exit 4 detail levels use the native lane and bank triangles exactly o
       assert.deepEqual(actual.sort(),source.map(face=>key(face.flat())).sort());
     }
     if(!full) {
-      assert.ok(layers.every(l=>l.layer===2 || l.layer===5));
+      assert.ok(layers.every(l=>[2,5,7,8].includes(l.layer)));
       continue;
     }
     const lamps=palmLampSites(layers),signs=roadSigns(layers);
     assert.equal(lamps.filter(l=>l.mastGround===undefined).length,details.lamps.length);
-    assert.equal(lamps.filter(l=>l.mastGround!==undefined).length,1);
+    assert.equal(lamps.filter(l=>l.mastGround!==undefined).length,4);
     for(const l of lamps) {
       assert.equal(exit4KeyAt(l.x,l.z),null);
       if(l.mastGround!==undefined) {
@@ -51,6 +51,8 @@ test("Both Exit 4 detail levels use the native lane and bank triangles exactly o
         assert.ok(fill>=l.mastGround && fill<l.mastGround+.42);
       }
     }
+    for(const text of ["OUTER RD","HOLLISTER ST","I-5 NORTH","I-5 SOUTH"])
+      assert.ok(signs.some(s=>s.text===text),text);
     const exit=signs.find(s=>s.kind==="exit" && s.number==="4");
     assert.ok(exit && exit.text==="Coronado Ave" && Math.cos(exit.yaw)<0);
     // The down arrow must point at the separate ramp, clear of all four through lanes.
@@ -74,7 +76,7 @@ test("An admitted Exit 4 lowers only the original earth directly under the ramp"
   for(const offset of [8,64]) {
     const h=offset===8 ? 25 : 31;
     new Uint32Array(bytes,offset,2).set([3,1]);
-    new Float32Array(bytes,offset+8,9).set([7380,h,15458,7380,h,15459,7600,h,15459]);
+    new Float32Array(bytes,offset+8,9).set([7380,h,15458,7380,h,15459,7800,h,15459]);
     new Uint32Array(bytes,offset+44,3).set([0,1,2]);
   }
   const controller=new AbortController();
