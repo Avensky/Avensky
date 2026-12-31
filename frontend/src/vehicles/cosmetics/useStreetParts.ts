@@ -42,6 +42,29 @@ function load(key:string) {
   return persisted.get(key);
 }
 
+function install(key:string,installed:StreetLook) {
+  let session = key.startsWith("session.");
+  // One write commits the paint, tint and fittings together. An explicit
+  // factory reset must shadow the previous standalone paint preference.
+  if (!session) {
+    try { localStorage.setItem(key,JSON.stringify(installed)); }
+    catch { session=true; }
+  }
+  useLooks.setState({[key]:{installed,session}});
+}
+
+// Other confirmed conversions on this copy can edit the shared finish.
+// Their chassis never inherits the street hardware or engine sound.
+export function editStreetFinish(id:string,patch:Partial<Pick<StreetLook,"paint"|"tone">>) {
+  const account=useSocialStore.getState();
+  const key=scope(id,account);
+  if (!account.view || !key || key.startsWith("preview.")) return false;
+  const installed=useLooks.getState()[key]?.installed ?? load(key);
+  if (!installed) return false;
+  install(key,{...installed,...patch});
+  return true;
+}
+
 export function readStreetParts(id:string):StreetParts {
   const key = scope(id,useSocialStore.getState());
   return (useLooks.getState()[key]?.installed ?? load(key) ?? factoryStreet).parts;
@@ -87,14 +110,7 @@ export function useStreetEditor(id:string) {
       const state = useSocialStore.getState();
       const installed = useLooks.getState()[key]?.draft;
       if (!installed || !state.view || !key || key.startsWith("preview.") || key !== scope(id,state)) return;
-      let session = key.startsWith("session.");
-      // One write commits the paint, tint and fittings together. An explicit
-      // factory reset must shadow the previous standalone paint preference.
-      if (!session) {
-        try { localStorage.setItem(key,JSON.stringify(installed)); }
-        catch { session=true; }
-      }
-      useLooks.setState({[key]:{installed,session}});
+      install(key,installed);
     }
     return {discard,preview,apply};
   },[id,key]);

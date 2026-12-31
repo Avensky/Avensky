@@ -2,17 +2,21 @@ import {ae86Edition} from "../../vehicles/ae86Installed";
 import {bajaDetail} from "../../vehicles/tacomaBaja";
 import {useEffect,useRef,useState} from "react";
 import {assetAvailable,assetReleaseId,assetUrl} from "../../assets/runtimeAssets";
-import {normalizedRoad,roadMetadata,workshopMetadata,workshopTrucks} from "../../vehicles/stagingTestVehicles";
+import {normalizedRoad,roadMetadata,workshopMetadata,workshopTrucks,stagingTestVehicles} from "../../vehicles/stagingTestVehicles";
 import {loadTrialPreview} from "./loadTrialPreview";
 import {disposeVehicleAsset} from "./disposeVehicleAsset";
 import {checkRoadModel} from "./fleetCheck";
+import {checkAmbulanceRelease} from "./ambulanceReleaseCheck";
+import {AMBULANCE_ID} from "../../vehicles/emergency/emergencyLenses";
+import ambulancePin from "../../../scripts/staging-ems-ambulance.json" with {type:"json"};
 
 export default function FleetCheckPage(){
   const id=new URLSearchParams(location.search).get("fleet-check");
-  const vehicles=id==="work-pickups" ? workshopTrucks
+  const ambulance=id===AMBULANCE_ID;
+  const vehicles=ambulance ? stagingTestVehicles.filter(v=>v.id===id) : id==="work-pickups" ? workshopTrucks
     : [...normalizedRoad,...workshopTrucks].filter(v=>!ae86Edition(v.id) && (!id || v.id===id));
   const controller=useRef<AbortController|null>(null);
-  const [results,setResults]=useState<{label:string;error?:string;time:number;report?:ReturnType<typeof checkRoadModel>}[]>([]);
+  const [results,setResults]=useState<{label:string;error?:string;time:number;report?:ReturnType<typeof checkRoadModel>|ReturnType<typeof checkAmbulanceRelease>}[]>([]);
   const [status,setStatus]=useState("Ready");
   const [atlas,setAtlas]=useState("Unchecked");
   const [running,setRunning]=useState(false);
@@ -24,7 +28,8 @@ export default function FleetCheckPage(){
     setRunning(true);setResults([]);
     try{
       try {
-        const sheets = new Set(vehicles.map(v=>workshopMetadata.has(v.id)));
+        const sheets = new Set(ambulance?[]:vehicles.map(v=>workshopMetadata.has(v.id)));
+        if(ambulance)setAtlas("Not applicable — separate neutral profile");
         for (const truck of sheets) {
           const image=new Image();
           image.src=assetUrl(truck ? "/textures/vehicles/workshop-trucks.webp" : "/textures/vehicles/normalized-portraits.webp");
@@ -39,16 +44,23 @@ export default function FleetCheckPage(){
         setStatus(vehicle.label);
         const start=performance.now();
         let error:string|undefined;
-        let report:ReturnType<typeof checkRoadModel>|undefined;
+        let report:ReturnType<typeof checkRoadModel>|ReturnType<typeof checkAmbulanceRelease>|undefined;
         try{
-          const pickup=workshopMetadata.get(vehicle.id);
-          const row=pickup ?? roadMetadata.get(vehicle.id)!;
-          const slot=(pickup?"pickup":"road")+row.index;
-          if(!assetAvailable(vehicle.url)||slots.has(slot)||row.index<0||row.index>=(pickup?5:42))throw Error("Missing model or duplicate portrait");
-          slots.add(slot);
-          const selected=bajaDetail(vehicle) ?? row;
-          const model=await loadTrialPreview(selected.url,task.signal,selected.sha256);
-          try{report=checkRoadModel(model,vehicle);}finally{disposeVehicleAsset(model);}
+          if(ambulance){
+            const pin=ambulancePin[vehicle.url as keyof typeof ambulancePin];
+            if(!pin||!assetAvailable(vehicle.url))throw Error("Missing admitted ambulance release");
+            const model=await loadTrialPreview(vehicle.url,task.signal,pin.sha256);
+            try{report=checkAmbulanceRelease(model,vehicle);}finally{disposeVehicleAsset(model);}
+          }else{
+            const pickup=workshopMetadata.get(vehicle.id);
+            const row=pickup ?? roadMetadata.get(vehicle.id)!;
+            const slot=(pickup?"pickup":"road")+row.index;
+            if(!assetAvailable(vehicle.url)||slots.has(slot)||row.index<0||row.index>=(pickup?5:42))throw Error("Missing model or duplicate portrait");
+            slots.add(slot);
+            const selected=bajaDetail(vehicle) ?? row;
+            const model=await loadTrialPreview(selected.url,task.signal,selected.sha256);
+            try{report=checkRoadModel(model,vehicle);}finally{disposeVehicleAsset(model);}
+          }
         }catch(e){if(task.signal.aborted)break;error=String(e);}
         const time=Math.round(performance.now()-start);
         setResults(prev=>[...prev,{label:vehicle.label,error,time,report}]);
@@ -60,13 +72,13 @@ export default function FleetCheckPage(){
   const passed=results.filter(r=>!r.error).length;
   return <main style={{position:"fixed",inset:0,overflow:"auto",background:"#0c141d",color:"white",padding:"5vh 8vw",font:"16px/1.65 system-ui",userSelect:"text",zIndex:10000}}>
     <h1 style={{fontSize:28}}>Avensky · Staging fleet</h1>
-    <p>Check the released files, portraits, platform fit, wheel hubs, window tint and four paint finishes. No driving or profile changes.</p>
-    <p>Downloads up to {Math.ceil(vehicles.reduce((n,v)=>n+(bajaDetail(v)?.size??workshopMetadata.get(v.id)?.size??roadMetadata.get(v.id)?.size??0),0)/1e6)} MB. One model at a time.</p>
+    <p>{ambulance?"Check the released EMS model, repaired doors, player plate and brand tags, mounted wheels and lamp phases. No driving, sound playback or profile changes.":"Check the released files, portraits, platform fit, wheel hubs, window tint and four paint finishes. No driving or profile changes."}</p>
+    <p>Downloads up to {ambulance?3:Math.ceil(vehicles.reduce((n,v)=>n+(bajaDetail(v)?.size??workshopMetadata.get(v.id)?.size??roadMetadata.get(v.id)?.size??0),0)/1e6)} MB. One model at a time.</p>
     <button type="button" style={{background:"#95efda",color:"#0c141d",padding:"8px 18px",borderRadius:6,cursor:"pointer"}} onClick={()=>running?controller.current?.abort():void run()}>{running?"Stop":"Run fleet check"}</button>
     <p role="status">{status} · {passed} of {vehicles.length} passed · {results.length-passed} failed</p>
     <p data-atlas={atlas}>Portrait sheet · {atlas}</p>
     <progress value={results.length} max={vehicles.length || 1}/>
     <p><small>Release {assetReleaseId}</small></p>
-    <ol>{results.map(r=><li data-fleet-report={JSON.stringify(r.report)} key={r.label} style={{color:r.error?"#ffab94":"#95efda"}}>{r.label}{r.report?.trophy && " No. 27"} · {r.error??"Passed"} · {r.time} ms{r.report && ` · ${r.report.wheels} wheels · ${r.report.windows} panes · ${r.report.paintedParts} paintable parts · ${r.report.finishes} finishes`}</li>)}</ol>
+    <ol>{results.map(r=><li data-fleet-report={JSON.stringify(r.report)} key={r.label} style={{color:r.error?"#ffab94":"#95efda"}}>{r.label}{r.report && "trophy" in r.report && r.report.trophy && " No. 27"} · {r.error??"Passed"} · {r.time} ms{r.report && ("doors" in r.report ? ` · ${r.report.wheels} wheels · ${r.report.doors} doors · ${r.report.plates} plate tags · ${r.report.roadLamps} road lamps · ${r.report.emergencyLamps} emergency lenses` : ` · ${r.report.wheels} wheels · ${r.report.windows} panes · ${r.report.paintedParts} paintable parts · ${r.report.finishes} finishes`)}</li>)}</ol>
   </main>;
 }

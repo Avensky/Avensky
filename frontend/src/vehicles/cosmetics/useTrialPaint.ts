@@ -1,12 +1,12 @@
 import { clearGarageValue, readGarageValue } from "../../net/garageCopyContext.ts";
-import { useGarageCopyKey } from "./useGarageCopyKey";
+import { useFinishVehicle, useGarageCopyKey } from "./useGarageCopyKey";
 import { mountLicensePlate } from "./licensePlate";
 import { usePlayerPlate } from "./usePlayerPlate";
 import { mountPatrolKit } from "../tools/patrolKit";
 import { steadyPatrolLights } from "../tools/usePatrolBar";
 import { usePatrolChoice } from "./usePatrolChoice";
-import { useStreetLook } from "./useStreetParts";
-import { streetPickup, type StreetLook } from "./streetParts";
+import { editStreetFinish, useStreetLook } from "./useStreetParts";
+import { type StreetLook } from "./streetParts";
 import { Mesh } from "three";
 import { useWrxRallyChoice } from "./useWrxRally";
 import { rallyParts } from "./wrxRallyChoice";
@@ -31,15 +31,16 @@ function read(key:string) {
   return factory;
 }
 export function useChoice(id:string, preview=false) {
-  const street = useStreetLook(id,preview);
   const owner = useSocialStore(s=>s.view?.profile.id ?? s.profileOwner);
   const review = typeof window!=="undefined" && new URLSearchParams(window.location.search).has("vehicle-review");
-  const key = useGarageCopyKey(review ? "" : id, !paintable(id) ? "" : review ? "avensky.trialPaint.preview."+id :
-    owner ? "avensky.trialPaint.1."+owner+"."+id : "");
+  const vehicle = useFinishVehicle(id,review);
+  const street = useStreetLook(vehicle,preview);
+  const key = useGarageCopyKey(review ? "" : vehicle, !paintable(id) ? "" : review ? "avensky.trialPaint.preview."+vehicle :
+    owner ? "avensky.trialPaint.1."+owner+"."+vehicle : "");
   const initial = useMemo(()=>key ? read(key) : factory,[key]);
   const choice = usePaint(s=>s[key] ?? initial);
   function change(next:TrialStyle) {
-    if (!key || streetPickup(id)) return;
+    if (!key || editStreetFinish(vehicle,{paint:next})) return;
     usePaint.setState({[key]:next});
     try {
       if (next.color) localStorage.setItem(key,JSON.stringify(next));

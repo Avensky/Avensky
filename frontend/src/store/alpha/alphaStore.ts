@@ -150,6 +150,7 @@ export type Progression = {
   garage_collection?: {
     counts: Record<string, number>;
     active: Record<string, number>;
+    fitted?: Record<string, string>;
     finishes: Record<string, string[]>;
     veyrite: number;
   };

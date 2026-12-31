@@ -107,6 +107,26 @@ test("garage previews stay separate from installed parts, paint, portraits and o
     assert.equal(saveKeys().length,1);
     assert.deepEqual(parseStreetLook(localStorage.getItem(saveKeys()[0])),
       {parts:installed,paint:{color:preset.paint.color,finish:"Satin"},tone:"ice-blue"});
+    // A server-confirmed conversion inherits the same numbered copy's finish.
+    // The road hardware returns only when the Single Cab is selected again.
+    const sprint="review-tacoma-baja-sprint";
+    await act(async()=>{
+      const view=useSocialStore.getState().view;
+      const progression={...view.profile.progression,garage_vehicles:[tacoma,sprint],
+        garage_collection:{active:{},fitted:{[tacoma]:sprint}}};
+      useSocialStore.setState({view:{...view,profile:{...view.profile,progression}}});
+      root.render(h(Inspector,{id:sprint}));
+    });
+    assert.equal(get("[data-street-set]"),null);
+    assert.deepEqual(state.applied,stock);
+    assert.equal(state.paint.color,preset.paint.color);
+    assert.equal(get("[aria-label='Window tint']").value,"ice-blue");
+    await select("[aria-label='Window tint']","bronze");
+    await select("[aria-label='Paint finish']","Gloss");
+    await show();
+    assert.equal(get("[aria-label='Window tint']").value,"bronze");
+    assert.equal(state.paint.finish,"Gloss");
+    assert.deepEqual(state.applied,installed);
     const installedPortrait=state.portrait;
     await act(async()=>setGarageCopyContext("driver","one",{[tacoma]:2}));
     assert.deepEqual(state.applied,stock);
@@ -168,7 +188,10 @@ test("garage previews stay separate from installed parts, paint, portraits and o
     await click("[data-street-set]");
     assert.equal(drive().disabled,true);
     assert.equal(get("[data-order=buy]").disabled,true);
+    const conversion = get('[data-tacoma-fit="review-tacoma-baja-sprint"]');
+    assert.equal(conversion.getAttribute("aria-disabled"),"true");
     await click("[data-street-discard]");
+    assert.equal(conversion.getAttribute("aria-disabled"),"false");
     assert.equal(drive().disabled,false);
     await click("[data-street-set]");
     await click("[data-vehicle-inspect]");
