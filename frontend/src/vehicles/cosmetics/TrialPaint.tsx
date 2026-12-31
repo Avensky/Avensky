@@ -133,7 +133,7 @@ export function TrialPaint({id,builds,familyBuilds}:{id:string; builds?:readonly
     </div>
   </details>
   {(id === WRX_STI || id === "review-wrx-sti-spec-c" ||
-    id === "review-model-3-standard-source" || id === "review-model-3-realistic-graphics") &&
+    id === "review-camry-xv70-hybrid" || id === "review-model-3-standard-source" || id === "review-model-3-realistic-graphics") &&
     <TrialLights key={JSON.stringify([id, owner, key])} id={id} color={tint}/>}
   {editor && <StreetActions editor={editor}/>}
   </>;
