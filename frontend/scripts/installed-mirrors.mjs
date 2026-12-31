@@ -17,7 +17,7 @@ import { collectApprovedPrivateAssets, sealStagingFleet } from "./staging-releas
 
 const rows = name => JSON.parse(readFileSync(new URL("./" + name + ".json", import.meta.url)));
 const catalogs = [
-  "pending-fleet", "staging-ae86-parts", "staging-migrated-vehicles", "staging-roster-models",
+  "staging-electra-glide", "pending-fleet", "staging-ae86-parts", "staging-migrated-vehicles", "staging-roster-models",
   "staging-truck-previews", "staging-world-models", "staging-baja-detail", "staging-ninja-drive",
   "staging-fleet-road", "staging-fleet-driving", "staging-fleet-detail", "staging-fleet-geometry",
   "staging-fleet-transfer",
@@ -50,11 +50,11 @@ export function mirrorBatch(index) {
     if (road) add("review-" + road[1], url, "driving");
   }
   add("review-tacoma-baja", rows("staging-baja-detail")[0].url, "Baja 27");
-  assert.equal(new Set(plan.map(p => p.sha256)).size, 84);
-  assert.equal(plan.length, 84);
+  assert.equal(new Set(plan.map(p => p.sha256)).size, 87);
+  assert.equal(plan.length, 87);
   const batch = plan.filter((_, i) => i % 7 === index);
   const ids = batch.map(p => p.sha256);
-  assert(ids.length === 12 && ids.every(id => /^[0-9a-f]{64}$/.test(id)));
+  assert(ids.length === (index < 3 ? 13 : 12) && ids.every(id => /^[0-9a-f]{64}$/.test(id)));
   const policy = JSON.stringify({ Version: "2012-10-17", Statement: [{
     Effect: "Allow", Action: "s3:GetObject",
     Resource: ids.map(id => "arn:aws:s3:::caring-vegan/staging/objects/" + id),

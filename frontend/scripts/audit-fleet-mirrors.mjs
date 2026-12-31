@@ -11,14 +11,14 @@ import { prepareGarageMirrors } from "../src/game/preview/garageMirrors.ts";
 import { prepareGaragePointLights } from "../src/game/preview/garagePointLights.ts";
 import { VEHICLE_ASSETS } from "../src/vehicles/assetCatalog.ts";
 import { mirrorParts } from "../src/vehicles/cockpit/mirrorParts.ts";
-import { normalizedRoad, stagingTestVehicles } from "../src/vehicles/stagingTestVehicles.ts";
+import { electraGlides, normalizedRoad, stagingTestVehicles } from "../src/vehicles/stagingTestVehicles.ts";
 import { faces, mirrorFits } from "../src/vehicles/tools/mirrorFits.ts";
 import { prepareTrialSurfaces } from "../src/vehicles/tools/trialSurfaces.ts";
 import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts";
 import trucks from "./staging-truck-previews.json" with { type: "json" };
 
 // The archive A80 is also registered as stage-supra-1998 at the same URL.
-const trial = [...stagingTestVehicles.filter(v => v.motion === "ground"), ...normalizedRoad, ...trucks];
+const trial = [...stagingTestVehicles.filter(v => v.motion === "ground"), ...normalizedRoad, ...trucks, ...electraGlides];
 const land = Object.entries(VEHICLE_ASSETS)
   .filter(([, v]) => v.group === "land" && !trial.some(t => t.url === v.model))
   .map(([id, v]) => ({ id, url: v.model, hero: true }));
