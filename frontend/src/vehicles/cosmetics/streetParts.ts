@@ -1,10 +1,12 @@
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES, type WindowTone } from "../../game/preview/windowTones.ts";
+import { patrolSlots, type PickupPatrol } from "./pickupPatrol.ts";
 import { finishes, type TrialStyle } from "./trialFinish.ts";
 
 export const streetSlots = ["cooler", "exhaust", "lowered", "wideRear", "cover", "turbos", "aero"] as const;
 export const streetRims = ["factory", "polished", "bronze"] as const;
 export type StreetParts = Readonly<Record<typeof streetSlots[number], boolean> & {
   rims: typeof streetRims[number];
+  patrol?: PickupPatrol;
 }>;
 export type StreetLook = { parts: StreetParts; paint: TrialStyle; tone: WindowTone };
 
@@ -41,7 +43,11 @@ export function parseStreetLook(raw:string | null):StreetLook | undefined {
   if (!raw) return;
   try {
     const {parts,paint,tone} = JSON.parse(raw);
-    if (Object.keys(parts).length !== streetSlots.length+1 ||
+    // Existing per-copy saves have no patrol block. Only accept a complete block when present.
+    const patrol = parts.patrol;
+    if (patrol !== undefined && (Object.keys(patrol).length !== patrolSlots.length ||
+        !patrolSlots.every(slot => typeof patrol[slot] === "boolean"))) return;
+    if (Object.keys(parts).length !== streetSlots.length + (patrol === undefined ? 1 : 2) ||
         !streetSlots.every(slot => typeof parts[slot] === "boolean") || !streetRims.includes(parts.rims) ||
         typeof paint.color !== "string" || !/^(?:#[0-9a-f]{6})?$/i.test(paint.color) ||
         typeof paint.finish !== "string" || !Object.hasOwn(finishes,paint.finish) ||

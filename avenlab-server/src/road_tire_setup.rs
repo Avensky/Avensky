@@ -6,6 +6,8 @@ pub(crate) enum Compound {
     Road,
     Rain,
     Track,
+    #[serde(rename = "all-terrain")]
+    AllTerrain,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Deserialize)]
@@ -18,6 +20,18 @@ pub(crate) struct TireSetup {
 
 impl TireSetup {
     pub(crate) const STOCK: Self = Self { compound: Compound::Road, front: 0, rear: 0 };
+
+    pub(crate) const ALL_TERRAIN: Self = Self { compound: Compound::AllTerrain, ..Self::STOCK };
+
+    // "road" is the original factory fit, including factory A/T trucks.
+    // Changing the tread never changes the chassis or grants a transfer case.
+    pub(crate) fn all_terrain(self, factory: bool) -> bool {
+        match self.compound {
+            Compound::Road => factory,
+            Compound::AllTerrain => true,
+            Compound::Rain | Compound::Track => false,
+        }
+    }
 
     pub(crate) fn valid(self) -> bool {
         (-2..=0).contains(&self.front) && (-2..=0).contains(&self.rear)
@@ -37,7 +51,7 @@ impl TireSetup {
     pub(crate) fn grip(self, front: bool, rain: f32, load: f32) -> (f32, f32) {
         let wet = rain.clamp(0., 1.);
         let rubber = match self.compound {
-            Compound::Road => 1.,
+            Compound::Road | Compound::AllTerrain => 1.,
             Compound::Rain => 0.96 + 0.115 * wet,
             Compound::Track => 1.055 - 0.20 * wet,
         };

@@ -367,6 +367,11 @@ impl WorldRuntime {
         self.spawn_for_departure(id, vehicle, SpawnSite::Team)
     }
     pub(crate) fn spawn_for_departure(&mut self, id: &str, vehicle: &str, site: SpawnSite) -> Result<(), String> {
+        self.spawn_with_home_ride(id, vehicle, site, None)
+    }
+
+    pub(crate) fn spawn_with_home_ride(&mut self, id: &str, vehicle: &str, site: SpawnSite,
+        home_ride: Option<&serde_json::Value>) -> Result<(), String> {
         let entity = self
             .game
             .entities
@@ -406,10 +411,18 @@ impl WorldRuntime {
             // synchronizes new bodies, checks the padded hull and checks all four
             // wheels before recording a recovery pose. Never move a live driver.
             let mut home_spawn = None;
+            let mut home_config = None;
             if let SpawnSite::Home(candidate) = site {
+                // Use the same validated geometry at the bay, street and
+                // regional fallback. Never refit a car after spawn_ready.
+                let config = if vehicle == "brz" && self.mixed_live.is_some() && self.round.is_none() {
+                    crate::vehicle_tuning::regional_brz_config(home_ride)?
+                } else {
+                    crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?
+                };
+                home_config = Some(config);
                 origin = Some("regional_start");
                 if let Some((pose, label)) = candidate {
-                    let config = crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?;
                     if let Ok(body) = self.physics.spawn_vehicle_at_site(
                         id.into(), vehicle, team.as_str(), config, None, Some(pose),
                     ) {
@@ -421,15 +434,16 @@ impl WorldRuntime {
                 // A moved-in player's other residence keeps its own fallback.
                 if home_spawn.is_none() && !matches!(candidate, Some((_, "imperial_beach")))
                     && let Some(live) = self.mixed_live.as_mut()
-                    && let Some(body) = live.logan_street(&mut self.physics, id, vehicle, team.as_str())
+                    && let Some(body) = live.logan_street(&mut self.physics, id, vehicle, team.as_str(), config)
                 {
                     home_spawn = Some(body);
                     origin = Some("logan_street");
                 }
             }
-            match home_spawn {
-                Some(body) => body,
-                None => self.physics.spawn_vehicle_for_player(id.into(), [0.0; 3], vehicle, team.as_str())?,
+            match (home_spawn, home_config) {
+                (Some(body), _) => body,
+                (None, Some(config)) => self.physics.spawn_vehicle_with_config(id.into(), vehicle, team.as_str(), config)?,
+                (None, None) => self.physics.spawn_vehicle_for_player(id.into(), [0.0; 3], vehicle, team.as_str())?,
             }
         };
         if newly_spawned {

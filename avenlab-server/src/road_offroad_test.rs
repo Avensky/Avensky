@@ -5,9 +5,13 @@ use crate::vehicle_setup::{config_for_vehicle, staging_fleet_config, workshop_tr
 use rapier3d::prelude::*;
 
 fn launch(id: &str, tag: u128, at: bool) -> (f32, f32) {
-    let mut w = crate::support::tests::blank_world();
     let mut c = staging_fleet_config(id).or_else(|| config_for_vehicle(id)).unwrap();
     c.all_terrain_tires = at;
+    launch_config(id, tag, c)
+}
+
+fn launch_config(id: &str, tag: u128, c: crate::vehicle_state::VehicleConfig) -> (f32, f32) {
+    let mut w = crate::support::tests::blank_world();
     let h = w.spawn_vehicle_with_config("driver".into(), id, "red", c).unwrap();
     crate::support::tests::place(&mut w, "driver", 0., 0.);
     for (_, collider) in w.colliders.iter_mut() {
@@ -44,6 +48,76 @@ fn dirt_launch_improves_on_the_same_truck_without_extra_pavement_speed() {
         eprintln!("{id} 4 s dirt street {street:?}, AT {trail:?}, paved street {paved:?}, AT {paved_at:?} (m, mph)");
         assert!(trail.0 > street.0 && trail.1 > street.1, "{id}");
         assert!((paved.0 - paved_at.0).abs() < 0.01 && (paved.1 - paved_at.1).abs() < 0.01, "{id}");
+    }
+}
+
+#[test]
+fn coast_trail_compound_works_under_both_suspensions_without_changing_power_or_pavement() {
+    use crate::vehicle_tuning::{practice_ride, regional_brz_config, TireSetup};
+    use serde_json::json;
+    let base = config_for_vehicle("brz").unwrap();
+    let pavement = crate::weather::pavement::PAVEMENT_TAG;
+    for (name, spring, compression) in [("Rally", -2, -1), ("Baja", 0, 1)] {
+        let mut request = json!({"height":2,"spring":spring,"compression":compression,
+            "rebound":1,"front":-1,"rear":-1,"gearbox":"stock"});
+        let road = regional_brz_config(Some(&request)).unwrap();
+        assert_eq!(road.tire_setup, TireSetup::STOCK);
+        request["tire_setup"] = json!({"compound":"all-terrain","front":0,"rear":0});
+        let fitted = regional_brz_config(Some(&request)).unwrap();
+        let practice = practice_ride("brz", base, &request).unwrap();
+        assert_eq!(fitted.tire_setup, TireSetup::ALL_TERRAIN);
+        assert_eq!(practice.tire_setup, fitted.tire_setup);
+        assert_eq!(practice.suspension_max_length, fitted.suspension_max_length);
+        assert_eq!(fitted.suspension_sag, road.suspension_sag);
+        assert_eq!(fitted.damper_scale, [if name == "Rally" { 0.9 } else { 1.1 }, 1.1]);
+        assert!((fitted.suspension_rest_length - base.suspension_rest_length).abs() < 1e-6);
+        assert!((fitted.suspension_max_length - fitted.suspension_sag - 0.075).abs() < 1e-6);
+        assert!((fitted.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) - 0.02).abs() < 1e-6);
+        assert!(!fitted.all_terrain_tires);
+        assert_eq!((fitted.engine_force, fitted.max_speed, fitted.mu_base, fitted.wheel_radius),
+            (base.engine_force, base.max_speed, base.mu_base, base.wheel_radius));
+        request["gearbox"] = json!("low");
+        assert!(practice_ride("brz", base, &request).is_err());
+        for (label, tag) in [("dirt", Surface::Dirt as u128), ("sand", Surface::Sand as u128),
+            ("mud", Surface::Mud as u128), ("grass", Surface::Grass as u128), ("paved", pavement)] {
+            let street = launch_config("brz", tag, road);
+            let trail = launch_config("brz", tag, fitted);
+            eprintln!("Coast {name} {label} 4s (m, mph) road={street:?} AT={trail:?}");
+            if tag == pavement {
+                assert_eq!(street, trail);
+            } else {
+                assert!(trail.0 > street.0 && trail.1 > street.1, "{name} {label}");
+            }
+        }
+    }
+}
+
+#[test]
+fn coast_tread_and_suspension_are_independent_and_factory_reset_is_neutral() {
+    use crate::vehicle_tuning::{garage_ride, regional_brz_config, TireSetup};
+    use serde_json::json;
+    let stock = regional_brz_config(None).unwrap();
+    let at = json!({"tire_setup":{"compound":"all-terrain"}});
+    let tires = regional_brz_config(Some(&at)).unwrap();
+    assert_eq!(tires.tire_setup, TireSetup::ALL_TERRAIN);
+    assert_eq!(tires.suspension_max_length, stock.suspension_max_length);
+    assert_eq!(tires.damper_scale, stock.damper_scale);
+    for bad in [json!({"height":2,"spring":-2}), json!({"trailKit":"baja"}),
+        json!({"tire_setup":{"compound":"all-terrain","front":-3}}),
+        json!({"tire_setup":{"compound":"all-terrain","grip":8}})] {
+        let untouched = regional_brz_config(Some(&bad)).unwrap();
+        assert_eq!(untouched.tire_setup, TireSetup::STOCK);
+        assert_eq!(untouched.suspension_max_length, stock.suspension_max_length);
+        assert_eq!(untouched.suspension_sag, stock.suspension_sag);
+    }
+    assert!(garage_ride(config_for_vehicle("tank").unwrap(), &at).is_err());
+    let sierra = config_for_vehicle("sierra").unwrap();
+    assert!(sierra.tire_setup.all_terrain(sierra.all_terrain_tires));
+    for compound in ["rain","track"] {
+        let swapped = garage_ride(sierra, &json!({"tire_setup":{"compound":compound}})).unwrap();
+        assert!(swapped.all_terrain_tires && !swapped.tire_setup.all_terrain(swapped.all_terrain_tires));
+        let reset = garage_ride(sierra, &json!({})).unwrap();
+        assert!(reset.tire_setup.all_terrain(reset.all_terrain_tires));
     }
 }
 

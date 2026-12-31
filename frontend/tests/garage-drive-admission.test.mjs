@@ -766,6 +766,11 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
       timers.push(ms);
       return nativeTimer(fn, ms, ...args);
     });
+    const { trailPackage, commitGear, installedGear } = await load("game/heroes/buildRecipe");
+    const original = installedGear("brz");
+    const bundle = trailPackage("brz", {coast_base:"frs"}, "baja");
+    assert.ok(commitGear("brz", bundle.gear, []));
+    t.after(() => { commitGear("brz", original, []); });
     const finished = enter("brz");
     const join = await nextRequest();
     assert.equal(join.world_id, regional.id);
@@ -780,6 +785,9 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     assert.equal(spawn.garage_departure, join.garage_departure);
     assert.equal(spawn.vehicle, "brz");
     assert.equal(target.roadView, true);
+    assert.deepEqual(spawn.ride.tire_setup, { compound:"all-terrain", front:0, rear:0 });
+    assert.equal(spawn.ride.height, 2);
+    assert.equal(spawn.ride.compression, 1);
     assert.equal(spawn.garage_start, "home");
     assert.deepEqual(transitions, []);
     socket.receive({ ...validSpawn("brz"), map: regional.map, newly_spawned: false, garage_origin: "family_garage" });

@@ -646,6 +646,65 @@ async fn regional_installation_reports_only_the_callers_admitted_runtime() {
     cleanup(s).await;
 }
 
+#[tokio::test]
+async fn coast_trail_home_departures_keep_the_selected_gear_and_the_regional_power_limit() {
+    use crate::vehicle_tuning::TireSetup;
+    let mut s = server(3, 8);
+    s.private_staging = true;
+    let entry = {
+        let mut data = s.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        let id = data.regional_entry().unwrap();
+        data.authored.main_world = Some(id);
+        id
+    };
+    let (a, _, _) = client(&s, "Rally coupe").await;
+    let (b, _, _) = client(&s, "Baja coupe").await;
+    for (id, base) in [(&a, "frs"), (&b, "gt86")] {
+        s.handle(id, json!({"action":"hero_loadout_save","hero":"brz","make_default":false,
+            "appearance":{"coast_base":base}})).await.unwrap();
+        s.handle(id, json!({"action":"world_join","world_id":entry,"garage_departure":"trail-test"})).await.unwrap();
+    }
+    let shared = s.runtime(&a).await.unwrap();
+    {
+        let mut room = shared.lock().await;
+        let (physics, mixed) = crate::world::regional_mixed_room::recovery_fixture();
+        room.strand_live = None;
+        room.mixed_live = Some(mixed);
+        room.physics = physics;
+    }
+    let stock = crate::vehicle_setup::config_for_vehicle("brz").unwrap();
+    for (id, base, spring, compression) in [(&a, "frs", -2, -1), (&b, "gt86", 0, 1)] {
+        let mut request = json!({"type":"spawn_request","map":"binational_practice","vehicle":"brz",
+            "mode":"sandbox","garage_start":"home","garage_departure":"trail-test",
+            "ride":{"height":2,"spring":spring,"compression":compression,"rebound":1,"front":-1,"rear":-1,
+                "tire_setup":{"compound":"all-terrain","front":-2,"rear":-1},
+                "stages":{"turbo":3,"tires":3},"nitrous_bottle":true,"gearbox":"low"}});
+        s.spawn_request(id, &request).await.unwrap();
+        let body = shared.lock().await.physics.vehicles[id].body;
+        // A replayed request cannot refit a running car or refill its bottle.
+        request["ride"] = json!({});
+        s.spawn_request(id, &request).await.unwrap();
+        let room = shared.lock().await;
+        let car = &room.physics.vehicles[id];
+        let c = car.config;
+        assert_eq!(car.body, body);
+        assert_eq!(room.game.entities[id].appearance.coast_base, base);
+        assert_eq!(c.tire_setup, TireSetup::ALL_TERRAIN);
+        assert_eq!(c.damper_scale, [if spring == 0 { 1.1 } else { 0.9 }, 1.1]);
+        assert_eq!(c.resources.nos_seconds, 0.);
+        assert_eq!(c.resources.reduction, stock.resources.reduction);
+        assert_eq!((c.engine_force, c.max_speed, c.mu_base), (stock.engine_force, stock.max_speed, stock.mu_base));
+    }
+    let mut room = shared.lock().await;
+    for _ in 0..120 { room.tick(0.); }
+    for id in [&a, &b] {
+        assert_trial_contacts_silent(&room.physics, room.physics.vehicles[id].body);
+    }
+    drop(room);
+    cleanup(s).await;
+}
+
 fn point_loma_request() -> Value {
     json!({"type":"spawn_request","map":"binational_practice","vehicle":"brz","mode":"sandbox",
         "garage_departure":"grid-test","staging_grid":"point-loma"})

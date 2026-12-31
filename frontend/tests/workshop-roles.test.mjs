@@ -19,7 +19,16 @@ const ids = (...args) => browse(...args).results.map(v=>v.id);
 
 test("Law shows eligible patrol builds and military vehicles and keeps civilian donors on Road",()=>{
   const patrol = ids("law",{group:"Patrol"});
-  assert.deepEqual(new Set(patrol),new Set(["enforcer","interceptor","stage-nissan-gt-r-black-edition",camry,suv]));
+  const pickups=["review-tacoma-single-cab","review-cars3-ford-f-150-raptor"];
+  assert.deepEqual(new Set(patrol),new Set(["enforcer","interceptor","stage-nissan-gt-r-black-edition",camry,suv,...pickups]));
+  for (const section of ["law","cars","trucks"]) {
+    assert.deepEqual(new Set(ids(section,{query:"Border Patrol"})),new Set(pickups));
+  }
+  for (const [index,query] of ["Pacific 14","Dune 26"].entries()) {
+    assert.deepEqual(ids("law",{query}),[pickups[index]]);
+    assert.deepEqual(ids("law",{},null,garageCatalog(directory,[pickups[index]])),[pickups[index]]);
+  }
+  assert.deepEqual(ids("law",{},null,vehicleDirectory([],fleet.filter(row=>pickups.includes(row.id)))),[]);
   const military=ids("law",{group:"Military"});
   for(const id of ["tank","stage-ah-64","stage-f-16","stage-uss-nimitz"])assert.ok(military.includes(id));
   assert.ok(!ids("law").includes("stage-rescue-helicopter"));

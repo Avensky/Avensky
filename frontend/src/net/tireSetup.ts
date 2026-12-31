@@ -1,8 +1,9 @@
 import { clearGarageValue, garageCopyKey, readGarageValue } from "./garageCopyContext.ts";
 import { chassisId, supportsActiveSuspension } from "./suspensionKits.ts";
-export const compounds = ["road", "rain", "track"] as const;
+export const compounds = ["road", "rain", "track", "all-terrain"] as const;
 export type TireSetup = {compound: typeof compounds[number]; front: number; rear: number};
 export const stockTires: TireSetup = Object.freeze({compound:"road", front:0, rear:0});
+export const allTerrainTires: TireSetup = Object.freeze({...stockTires,compound:"all-terrain"});
 export const supportsTires = supportsActiveSuspension;
 export const supportsCamber = (id: string) => ["brz","camaro"].includes(chassisId(id));
 
