@@ -97,7 +97,7 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
   }, [vehicle.transform]);
   const { root, steering, rolling, rotors, equipment, electra } = useMemo(() => {
     const root = vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene)
-      : vehicle.id === "review-w09-wrecker" ? cloneSkinned(scene) : scene.clone(true);
+      : vehicle.id === "review-w09-wrecker" ? cloneSkinned(scene) as Group : scene.clone(true);
     if (trophy) fitBajaCoilovers(root);
     root.updateMatrixWorld(true);
     // Drone blade geometry may be offset from its local origin.
