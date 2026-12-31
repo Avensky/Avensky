@@ -50,6 +50,7 @@ on:
       - "frontend/tests/fixtures/headlight-toggle.html"
       - "frontend/tests/normalized-fleet.test.mjs"
       - "frontend/tests/workshop-wheels.test.mjs"
+      - "frontend/tests/workshop-families.test.mjs"
       - "frontend/tests/sierra-geometry.test.mjs"
       - "frontend/tests/sierra-fleet-cab.test.mjs"
       - "frontend/src/vehicles/cosmetics/sierraCab.ts"

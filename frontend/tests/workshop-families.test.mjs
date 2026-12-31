@@ -352,7 +352,22 @@ test("the workshop keeps one card per family and selects the exact build", async
         const craft = preview.getState().fleetVehicle;
         assert.equal(craft.id, supra.id);
         await act(async () => settleFleetPreview(craft,"ready"));
-        await click("#vehicle-studio-tab-performance");
+        // Switching the two main categories must retain the exact loaded A80.
+        for (const tab of ["paint", "performance", "paint", "performance"]) {
+          const selector = "#vehicle-studio-tab-" + tab;
+          await click(selector);
+          assert.equal(get(selector).getAttribute("aria-selected"), "true");
+          assert.equal(get("#vehicle-studio-tab-panel").getAttribute("aria-labelledby"),
+            "vehicle-studio-tab-" + tab);
+          if (tab === "paint") {
+            assert.ok(get('[aria-label="1998 paint schemes"]'), "A80 visual options remain accessible");
+          } else {
+            assert.ok(get("[data-trial-setup]"), "A80 performance options remain accessible");
+          }
+          assert.equal(preview.getState().fleetVehicle, craft);
+          assert.equal(preview.getState().fleetPhase, "ready");
+          assert.equal(useHeroLoadouts.getState().defaultHero, "brz");
+        }
         await act(async () => get("[data-trial-setup]").focus());
         await controller("activate");
         focused("[data-trial-back]");
