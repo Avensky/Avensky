@@ -44,12 +44,12 @@ test("measured catalog fingerprints survive Vite dev and both staging and produc
   }
 });
 
-async function verifySurfaces(t, names, minimumSaved) {
+async function verifySurfaces(t, names, minimumSaved, directory = "../../avenlab-server/src/world") {
   const expected = await Promise.all(names.map(async name =>
-    (await import("../../avenlab-server/src/world/" + name + ".json", { with: { type: "json" } })).default));
+    (await import(directory + "/" + name + ".json", { with: { type: "json" } })).default));
   const entry = "virtual:palm-surface-parity";
   const source = names.map(name =>
-    `import ${name} from "../../avenlab-server/src/world/${name}.json";`).join("\n")
+    `import ${name} from "${directory}/${name}.json";`).join("\n")
     + "\nglobalThis.palmSurfaces = [" + names.join(",") + "];";
   async function bundle(mode) {
     const result = await build({ mode, configFile: false, logLevel: "error",
@@ -67,7 +67,7 @@ async function verifySurfaces(t, names, minimumSaved) {
   runInNewContext(packed, context);
   assert.deepEqual(JSON.parse(JSON.stringify(context.palmSurfaces)), expected);
   const saved = Buffer.byteLength(original) - Buffer.byteLength(packed);
-  t.diagnostic("Staging Palm bundle saved " + saved + " bytes before transport compression");
+  t.diagnostic("Staging surface bundle saved " + saved + " bytes before transport compression");
   assert.ok(saved > minimumSaved);
 }
 
@@ -78,4 +78,8 @@ test("Palm staging surfaces reproduce every native coordinate in a smaller clien
 
 test("Exit 4 road, guides and paint round-trip exactly and save over 200 kB on staging", async t => {
   await verifySurfaces(t, ["palmExit4", "palmExit4Paint"], 200000);
+});
+
+test("Palm horizon surveys keep every elevation and save over 350 kB on staging", async t => {
+  await verifySurfaces(t, ["miniSanDiegoSurvey", "binationalSurvey"], 350000, "../src/worldBuilder/generation");
 });
