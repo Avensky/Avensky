@@ -266,7 +266,10 @@ fn regional_palm_avenue_wheel_support() {
             w.step(crate::physics::SIMULATION_DT);
             live.after_step(&mut w);
         }
-        assert_eq!(paved_wheels(&w,w.vehicles["operator"].config,*w.bodies[h].position()),4);
+        let rig = w.vehicles["operator"].config;
+        assert_eq!(w.wheels[&h].len(), rig.wheels, "{model} registered mounts");
+        assert_eq!(paved_wheels(&w, rig, *w.bodies[h].position()), rig.wheels,
+            "{model} needs pavement under every physical hub at Palm departure");
         super::super::work_fleet::assert_drive_and_stop(&mut live, &mut w, "operator", model);
         w.despawn_vehicle_for_player("operator");
     }
