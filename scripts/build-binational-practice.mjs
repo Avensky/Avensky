@@ -13,6 +13,7 @@ import {colliderBox} from "../frontend/src/worldBuilder/generation/excavation.ts
 import {integrateSouthBayCorridors} from "../frontend/src/worldBuilder/generation/southBayCorridors.ts";
 import {southBayDestinationObjects, SOUTH_BAY_PRIVATE_MALL_SHAPES} from "../frontend/src/worldBuilder/generation/southBayDestinations.ts";
 import {southBaySource} from "../frontend/src/worldBuilder/generation/southBayCorridors.ts";
+import {checkSouthBayBlueLine} from './south-bay-blue-line.mjs';
 import {writeSouthBayNavigation} from "./build-south-bay-navigation.mjs";
 import {writeSouthBayVegetation} from "./build-south-bay-vegetation.mjs";
 
@@ -63,6 +64,7 @@ const baseline={...emptyLayout(id),title:"San Diego–Baja",base:"replace",repea
 const native=integrateSouthBayCorridors(baseline,network);
 native.layout.objects.push(...southBayDestinationObjects(southBaySource.landmarks));
 const layout=parseLayout(native.layout);
+checkSouthBayBlueLine(layout.objects);
 writeSouthBayNavigation(native,process.argv.includes("--check"));
 const doc=parseMapDocument(withLayoutMap({schema_version:2,map_id:id,sky:"foggy_day",
   coordinate_system:{units:"meters",up_axis:"y",forward_axis:"+z"},cell:[1000,1000],surface:{road_y:0},

@@ -28,11 +28,12 @@ function trimGuide(guides, boundary, start) {
 
 /** Convert the sealed source sections into a small, editable native lane catalog. */
 export function buildSouthBayNavigation(native) {
-  const sourceRoads = native.roads ?? southBaySource.roads;
+  const geometry = native.source ?? southBaySource;
+  const sourceRoads = native.roads ?? geometry.roads;
   const roads = new Map(sourceRoads.map(road => [road.id, road]));
   const objects = new Map(native.objects.map(object => [object.id, object]));
-  const sourceEdges = southBaySource.edges;
-  const originalRoads = new Set(southBaySource.roads.map(road => road.id));
+  const sourceEdges = geometry.edges;
+  const originalRoads = new Set(geometry.roads.map(road => road.id));
   const sections = {};
   const extraEdges = [];
   for (const road of sourceRoads) {
@@ -111,7 +112,7 @@ export function buildSouthBayNavigation(native) {
       forwardEdge:object.id+':forward',reverseEdge:object.id+':reverse',
       sourceSize:object.size.map(round),offsets,centers:[round(approach.width*.24)],externalRoadPrefixes:[]};
   }
-  const connections = southBaySource.connections.map(connection => [connection.fromEdge, connection.toEdge]);
+  const connections = geometry.connections.map(connection => [connection.fromEdge, connection.toEdge]);
   // Only the authored transition mouth joins a reviewed boundary. The two
   // opposing transition ribbons never create a U-turn at their shared old socket.
   for (const transition of extraEdges) for (const edge of sourceEdges) {
