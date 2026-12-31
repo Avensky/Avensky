@@ -53,6 +53,8 @@ function Counts({road,save,reset}:{road:Segment; save:(v:Edits[string])=>void; r
   const options=[0,1,2,3,4].map(n=><option key={n} value={n}>{n}</option>);
   return <div className="ww-palm-counts">
     <p role="status">{road.installed?"Fitted street":"Planned street"} · {road.lanes?confidence[road.source]:"Needs a lane count"}</p>
+    {road.palmAccess==="right-in-out" && <p>Right turns only to and from {road.from==="Palm"?"eastbound":"westbound"} Palm Avenue.</p>}
+    {road.raisedMedian && <p>The raised median runs continuously between 16th Street and Saturn Boulevard.</p>}
     {road.id==="south-outer-rd" && <p>Two through lanes each way. Approaching Hollister westbound or Outer Road eastbound,
       a left pocket opens and a right lane crosses the bike markings to I-5. Three lanes reach the light.</p>}
     {road.bikes && <p>Bike lanes run along both curbs. {center && shared && "The shared center lane becomes a left-turn pocket at each approach."}</p>}
@@ -81,9 +83,9 @@ function Counts({road,save,reset}:{road:Segment; save:(v:Edits[string])=>void; r
           <option disabled value="">Set</option>{options}
         </select>
       </label>
-      <label>Shared left-turn lane
+      {!road.raisedMedian && <label>Shared left-turn lane
         <input type="checkbox" disabled={locked || !shared} checked={center && shared} onChange={e=>setCenter(e.target.checked)}/>
-      </label>
+      </label>}
     </>}
     {valid && <p>{+forward + +backward} through {+forward + +backward===1?"lane":"lanes"}{center && shared?" + 1 shared turn lane":""}</p>}
     <label>Verified in person

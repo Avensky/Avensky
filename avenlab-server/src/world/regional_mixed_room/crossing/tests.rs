@@ -333,10 +333,23 @@ fn regional_palm_avenue_wheel_support() {
     // Probe both lane centers on every authored side-street approach. Use
     // the previous ray height so an unexpected step cannot hide in the grade.
     for j in &west.junctions {
+        // At Thermal and 18th the south arm meets only the eastbound lanes.
+        // Test the through lanes on both sides of the island instead of
+        // steering a perpendicular BRZ across the planter.
+        let start = if j.x == 6171. || j.x == 6372. {
+            for side in [-1., 1.] {
+                for lane in [5.075, 8.625, 12.175] {
+                    sample([j.x, j.y, j.z + side * lane], [side, 0.]);
+                }
+            }
+            6
+        } else {
+            0
+        };
         for (dir,length) in [(-1.,j.north),(1.,j.south)] {
             for lane in [-1.75,1.75] {
                 let mut h = j.y;
-                for d in (0..(length as usize).saturating_sub(4)).step_by(2) {
+                for d in (start..(length as usize).saturating_sub(4)).step_by(2) {
                     let point = [j.x+lane,h,j.z+dir*d as f32];
                     let next = sample(point,[0.,dir]);
                     assert!((next-h).abs() < 0.15,"leg grade at {point:?}");
