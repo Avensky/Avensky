@@ -105,15 +105,24 @@ Open the [freeway sign](https://staging.avensky.com/?ib-loop-check#palm-exit4sig
 In the grid, select **I-5 exits → I-5 SB → Coronado**. The entry count is one.
 The owner's overhead reference shows two intervening lanes and two groups of
 three arrows at the terminal. From the driver's left, the movements are left across I-5,
-straight to Hollister and right onto westbound Coronado Avenue. Only the right turn
-continues beyond the first block. Signals are static. The separate return loop,
-the overpass, the rest of Hollister / Outer Road and northbound ramps remain to
-be fitted. The southbound mainline is fitted only to the end of the trace.
+straight to Hollister and right onto westbound Coronado Avenue. The bridge carries the eastbound movement to Outer Road. Signals are static.
+The northbound exit and Outer Road arms end locally. Neither represents the
+entire route back to Palm.
+
+Review the [bridge](https://staging.avensky.com/?ib-loop-check#palm-coronadoover),
+[westbound entrance](https://staging.avensky.com/?ib-loop-check#palm-coronadowest)
+and [Outer Road](https://staging.avensky.com/?ib-loop-check#palm-outerroad).
+On the west approach to Hollister, look for one left, two through and one
+right into the I-5 South return. The right splits off before the other three
+reach the light. The reverse approach adds turn storage toward Outer Road.
+The crest carries two motor lanes each way. Two bicycle channels per side
+cross the turning paths in green. Entry radii, widths, tapers and elevations
+are fitted estimates. Check the six overpass and freeway guides with
+`regional_palm_exit4_bridge_loop_and_both_mainlines`.
 
 In the [north-up terminal view](https://staging.avensky.com/?ib-loop-check#palm-coronadoterminal),
 each Coronado approach has two through lanes and one left. Two lanes receive traffic
-on the opposite side. The east and south surfaces extend 38 m and 42 m from the
-center. Hollister has two lanes approaching from the south, including a left, and
+on the opposite side. The south surface extends 42 m from the center. Hollister has two lanes approaching from the south, including a left, and
 one southbound lane. Keep curb parking separate. See the existing improvements on
 [sheet 1, PDF page 28](https://www.sandiego.gov/sites/default/files/dsd_ho-21-043_hollister_gas_nup_cup.pdf).
 The narrow separator uses paint here. The street grid keeps stop-line counts separate
@@ -142,7 +151,7 @@ The reference establishes the lane sequence. Widening 170–132 m and 78–43 m 
 stop bar, the 12 m right turn and vertical profile are estimates. The working centerline
 moves up to roughly 26 m from the county ramp trace near the freeway to clear the
 existing paired decks, then aligns with the junction. Keep the through freeway below
-the avenue when adding the bridge. Do not join the outgoing loop to the off-ramp.
+the avenue. Do not join the outgoing loop to the off-ramp.
 
 Run `node frontend/build-palm-blocks.mjs --check` to check the deck, soil, paint and guides.
 The surface and lamp placement use the same generated stations. Older room manifests omit

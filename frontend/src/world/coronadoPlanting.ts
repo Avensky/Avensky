@@ -1,0 +1,64 @@
+import {gardenSequence} from "./palmGarden.ts";
+import {exit4PlantHeight} from "./palmExit4Surface.ts";
+import type {PlantKind} from "./palmPlacements.ts";
+import type {palmStreetSites} from "./palmStreetSites.ts";
+
+type Point = [number,number,number];
+
+// Mature crowns sit well inside the return curves. Keep both ramp mouths,
+// the sidewalks and the green bike crossings open all the way to the signals.
+export function coronadoPlanting() {
+  const sites: ReturnType<typeof palmStreetSites> = [];
+  const {random} = gardenSequence(415475);
+  function plant(x:number,z:number,kind:PlantKind,size:number) {
+    const seed=Math.floor(random()*2**32);
+    const y=exit4PlantHeight(x,z);
+    if(y===undefined)return;
+    const root:Point=[x,y,z];
+    sites.push({x,z,draw(_g,garden,instances) {
+      garden.replay(seed,instances,()=>{
+        if(kind==="flower" || kind==="bush")garden.bush(root,size,kind==="flower");
+        else garden[kind](root,size);
+      });
+    }});
+  }
+
+  // Vary the skyline, with a shorter date palm beside each tall group.
+  for(const [x,z,h] of [
+    [7417,15445,10.8],[7422,15442,7.1],[7443,15449,12.7],[7450,15447,9.7],
+    [7631,15508,11.6],[7636,15511,7.2],[7654,15539,13.1],[7661,15542,10.3],
+    [7675,15515,12.2],[7681,15518,7.1],[7680,15525,9.8],
+  ])plant(x,z,"palm",h);
+  for(const [x,z,h] of [
+    [7431,15447,6.6],[7442,15438,5.7],
+    [7644,15506,6.2],[7653,15512,7.5],[7668,15524,6.6],[7673,15535,5.9],
+  ])plant(x,z,"tree",h);
+
+  // Loose drifts follow the bank contours. Taper to smaller agaves on
+  // their margins and clump the flowering shrubs among deeper evergreens.
+  function drift(x:number,z:number,count:number) {
+    const phase=random()*2*Math.PI;
+    for(let i=0;i<count;i++) {
+      const angle=phase+i*2.4, radius=1.32*Math.sqrt(i);
+      const u=x+1.35*radius*Math.cos(angle), v=z+radius*Math.sin(angle);
+      const agave=i>count*.63 && random()<.72;
+      const kind=agave?"agave":random()<.38?"flower":"bush";
+      const size=agave ? .86+random()*.54 : 1.16+random()*.78;
+      if(sites.some(p=>(p.x-u)**2+(p.z-v)**2<1.6**2))continue;
+      plant(u,v,kind,size);
+    }
+  }
+  drift(7418,15447,15);
+  drift(7428,15451,14);
+  drift(7435,15442,18);
+  drift(7448,15449,19);
+  drift(7632,15505,17);
+  drift(7645,15509,22);
+  drift(7659,15504,15);
+  drift(7674,15512,18);
+  drift(7681,15524,17);
+  drift(7670,15534,24);
+  drift(7655,15539,16);
+  drift(7645,15526,12);
+  return sites;
+}

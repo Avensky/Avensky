@@ -133,12 +133,24 @@ mod tests {
         Saturn,
         Boulevard,
         CoronadoTurn,
+        CoronadoBridge,
+        CoronadoLoop,
+        CoronadoFreeway,
         Flyover { left: bool },
         SouthRamp,
         Exit4,
         Corridor,
         Fork,
     }
+
+    const CROSSING_DRIVES: [(&str, Grid); 6] = [
+        ("coronadoOverWest", Grid::CoronadoBridge),
+        ("coronadoOverEast", Grid::CoronadoBridge),
+        ("coronadoLoopSouth", Grid::CoronadoLoop),
+        ("coronadoLoopNorth", Grid::CoronadoLoop),
+        ("coronadoUnderNorth", Grid::CoronadoFreeway),
+        ("coronadoUnderSouth", Grid::CoronadoFreeway),
+    ];
 
     // Use the live guides. No transforms after spawn and no tire, engine,
     // traction, gravity or residency overrides. One run per empty room.
@@ -149,8 +161,9 @@ mod tests {
         assert_eq!(room.installation()["palm_streets"], 1);
         let h = match grid {
             Grid::Saturn | Grid::Boulevard | Grid::CoronadoTurn | Grid::SouthRamp | Grid::Station |
-            Grid::Parking | Grid::Corridor | Grid::Fork | Grid::Exit4 => {
-                if matches!(grid, Grid::Exit4) {
+            Grid::Parking | Grid::Corridor | Grid::Fork | Grid::Exit4 |
+            Grid::CoronadoBridge | Grid::CoronadoLoop | Grid::CoronadoFreeway => {
+                if matches!(grid, Grid::Exit4 | Grid::CoronadoBridge | Grid::CoronadoLoop | Grid::CoronadoFreeway) {
                     assert_eq!(room.installation()["palm_exit4"], 1);
                 }
                 if matches!(grid, Grid::Fork) {
@@ -191,10 +204,14 @@ mod tests {
         let saturn = matches!(grid, Grid::Saturn);
         let boulevard = matches!(grid, Grid::Boulevard);
         let turn = matches!(grid, Grid::CoronadoTurn);
+        let bridge = matches!(grid, Grid::CoronadoBridge);
+        let return_loop = matches!(grid, Grid::CoronadoLoop);
+        let crossing = bridge || return_loop || matches!(grid, Grid::CoronadoFreeway);
         let exit4 = matches!(grid, Grid::Exit4);
         let ramp = matches!(grid, Grid::Flyover { .. } | Grid::SouthRamp);
         let n = path.len();
-        assert!(n > if north || saturn || station || parking || turn { 120 } else { 1000 });
+        assert!(n > if north || saturn || station || parking || turn { 120 }
+            else if crossing { 700 } else { 1000 });
         let direction = (path[n-1][0] - path[0][0]).signum();
         let mut stations = vec![0_f32];
         for pair in path.windows(2) {
@@ -220,7 +237,7 @@ mod tests {
             ticks = tick;
             let p = *w.bodies[h].translation();
             let f = w.bodies[h].rotation() * Vector::z();
-            if (avenue || boulevard || station || fork) && (!f.x.is_finite() || f.x * direction <= 0.65) { break; }
+            if (avenue || boulevard || station || fork || bridge) && (!f.x.is_finite() || f.x * direction <= 0.65) { break; }
             speed = w.bodies[h].linvel().x.hypot(w.bodies[h].linvel().z);
             let step = (p.x - previous.x).hypot(p.z - previous.z);
             if !speed.is_finite() || !step.is_finite() || step > 0.5 { break; }
@@ -235,7 +252,8 @@ mod tests {
             let remaining = stations[n-1] - stations[index];
             let ending = remaining < 4.;
             let settle = tick < (2./SIMULATION_DT) as usize;
-            let cruise = if corridor || fork { 5.5 } else if parking || turn { 4.5 } else if avenue || boulevard || ramp || station { 9. } else {
+            let cruise = if corridor || fork || return_loop { 5.5 } else if parking || turn { 4.5 }
+                else if avenue || boulevard || ramp || station || crossing { 9. } else {
                 let bend = if exit4 { (p.x - 7379.97).hypot(p.z - 15475.71) }
                     else if saturn { (p.x - 6506.).hypot(p.z - 14664.75) }
                     else if north { (p.x - 7160.).hypot(p.z - 14659.5) }
@@ -283,6 +301,7 @@ mod tests {
         stopped && !room.halted && airborne == 0 && offroad == 0 && distance >= progress - 5.
             && progress >= stations[n-1] - 4.5
             && progress > if exit4 { 3000. } else if avenue { 2700. } else if boulevard { 1900. } else if north { 100. }
+                else if crossing { 350. }
                 else if station { 350. } else if parking { 105. } else if turn { 50. } else if saturn { 500. } else { 700. }
     }
 
@@ -424,6 +443,25 @@ mod tests {
         drive_fixture(&resample(&guide), Grid::Exit4, "exit4West");
     }
 
+    #[test]
+    fn regional_palm_exit4_bridge_loop_and_both_mainlines() {
+        for (name, grid) in CROSSING_DRIVES {
+            let guide = super::super::crossing::connector_guide(name);
+            let (start, end) = (guide[0], *guide.last().unwrap());
+            match name {
+                "coronadoOverWest" => assert!(start[0] > 7715. && end[0] < 7380.),
+                "coronadoOverEast" => assert!(start[0] < 7380. && end[0] > 7715.),
+                _ => {
+                    assert_eq!(end[2] < start[2], name.ends_with("North"));
+                    if matches!(grid, Grid::CoronadoLoop) {
+                        assert!(start[1] - end[1] > 5.);
+                    }
+                }
+            }
+            drive_fixture(&resample(&guide), grid, name);
+        }
+    }
+
     fn connector(name: &str, grid: Grid) {
         let dir = std::env::var("AVENLAB_PALM_TEST_DIR").unwrap();
         let path = resample(&super::super::crossing::connector_guide(name));
@@ -459,6 +497,11 @@ mod tests {
         // Each center-pocket departure gets its own stock BRZ start.
         connector("greenBayLeft", Grid::CoronadoTurn);
         connector("nestorLeft", Grid::CoronadoTurn);
+        // Exercise the installed road on both levels. Drive each loop
+        // continuously from the approach through its lower connection.
+        for (name, grid) in CROSSING_DRIVES {
+            connector(name, grid);
+        }
     }
 
     #[test]

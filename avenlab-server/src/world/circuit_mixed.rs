@@ -27,9 +27,10 @@ const MIN_RESERVE: usize = 4;
 // Match ground page preparation and deck admission. The short southern
 // arms include their shoulders and overlap the avenue at each curb lip.
 // Preserve the gaps between them for the unmodified neighborhood.
-const CORONADO_BOUNDS: [[f32; 4]; 4] = [
+const CORONADO_BOUNDS: [[f32; 4]; 5] = [
     [6550., 7371., 15408., 15493.], // Coronado Avenue
     [7085., 7585., 14884., 15518.31], // Exit 4 southbound
+    [7330., 7805., 15100., 15655.], // I-5 crossing, return ramp and Outer Road
     [6964., 6992., 15482., 15525.], // Green Bay Street
     [7240., 7267., 15482., 15522.], // Nestor Way
 ];
@@ -214,6 +215,14 @@ fn deck_area([a, b, c]: [[f32; 3]; 3]) -> f64 {
     delta(b, 2) * delta(c, 0) - delta(b, 0) * delta(c, 2)
 }
 
+// Vertical barriers have zero XZ area. Project onto both vertical planes
+// so diagonal segments survive the same clipping as axis-aligned ones.
+fn wall_area([a, b, c]: [[f32; 3]; 3]) -> f64 {
+    let delta = |p: [f32; 3], i: usize| f64::from(p[i]) - f64::from(a[i]);
+    let area = |i| delta(b, i) * delta(c, 1) - delta(c, i) * delta(b, 1);
+    area(0).hypot(area(2))
+}
+
 impl Catalog {
     /// AVMIX001: magic; x/z frame offsets (f64); tile and dependency counts;
     /// sorted or unsorted 10m keys (i32,i32), kind (u32: 1 ground, 2 deck,
@@ -372,6 +381,12 @@ impl Catalog {
     pub(crate) fn add_deck(
         &mut self, triangles: &[[[f32; 3]; 3]], groups: InteractionGroups, tag: u128,
     ) -> Result<()> {
+        self.add_clipped(triangles, groups, tag, false)
+    }
+
+    fn add_clipped(
+        &mut self, triangles: &[[[f32; 3]; 3]], groups: InteractionGroups, tag: u128, vertical: bool,
+    ) -> Result<()> {
         if triangles.is_empty() || triangles.len() > LIMIT { return Err("deck size"); }
         let [ox, oz] = self.frame;
         let mut pieces = Map::<Key, Vec<[[f32; 3]; 3]>>::new();
@@ -393,12 +408,20 @@ impl Catalog {
             {
                 return Err("deck bounds");
             }
-            // Choose the same fan root for reversed or cyclic duplicates.
             let mut tri = input;
-            tri.sort_by_key(|p| p.map(f32::to_bits));
-            let area = deck_area(tri);
-            if area.abs() <= 1e-7 { return Err("degenerate deck"); }
-            if area < 0. { tri.swap(1, 2); }
+            if vertical {
+                // Keep the authored traffic-facing winding. Never admit a
+                // sloped surface through the non-drivable barrier path.
+                if deck_area(tri).abs() > 1e-7 || wall_area(tri) <= 1e-7 {
+                    return Err("invalid wall");
+                }
+            } else {
+                // Choose the same fan root for reversed or cyclic duplicates.
+                tri.sort_by_key(|p| p.map(f32::to_bits));
+                let area = deck_area(tri);
+                if area.abs() <= 1e-7 { return Err("degenerate deck"); }
+                if area < 0. { tri.swap(1, 2); }
+            }
             let points = tri.map(|p| p.map(f64::from));
             let span = |axis: usize, offset: f64| {
                 let ids = points.map(|p| ((p[axis] + offset) / 10.).floor() as i32);
@@ -417,7 +440,7 @@ impl Catalog {
                     let poly = clip_deck(&poly, 2, z + 10., false);
                     for k in 2..poly.len() {
                         let mut face = [poly[0], poly[k-1], poly[k]].map(|p| p.map(|v| v as f32));
-                        let area = deck_area(face);
+                        let area = if vertical { wall_area(face) } else { deck_area(face) };
                         if area.abs() <= 1e-7 { continue; } // edge-only or collapsed by f32
                         if area < 0. { face.swap(1, 2); }
                         pieces.entry(key).or_default().push(face);
@@ -487,6 +510,20 @@ impl Catalog {
         Ok(())
     }
 
+    // Keep vertical barriers on their own non-drivable collider. They
+    // travel with the page and consume the normal live triangle budget.
+    pub(crate) fn add_walls(
+        &mut self, faces: &[[[f32; 3]; 3]], groups: InteractionGroups, tag: u128,
+    ) -> Result<()> {
+        if faces.is_empty() { return Ok(()); }
+        let mut patch = Self {
+            frame: self.frame, revision: self.revision, tiles: Map::new(),
+            owners: Map::new(), widened: Map::new(),
+        };
+        patch.add_clipped(faces, groups, tag, true)?;
+        self.append_layer(patch, false)
+    }
+
     // Clip the loose surface on the same ten-metre seams as a deck, but
     // keep it out of the street overview and frontage lookup. Run after
     // street replacement. Never retag the existing survey.
@@ -499,11 +536,15 @@ impl Catalog {
             owners: Map::new(), widened: Map::new(),
         };
         patch.add_deck(faces, groups, tag)?;
+        self.append_layer(patch, trail)
+    }
+
+    fn append_layer(&mut self, patch: Self, trail: bool) -> Result<()> {
         let added = patch.tiles.keys().filter(|k| !self.tiles.contains_key(*k)).count();
         if self.tiles.len() + added > MAX_PAGED_TILES { return Err("catalog cap"); }
         for (key, mut part) in patch.tiles {
             let TileMesh::Indexed(mut mesh) = part.colliders.remove(0) else {
-                return Err("expected clipped trail");
+                return Err("expected clipped layer");
             };
             mesh.trail = trail;
             let tile = self.tiles.entry(key).or_insert_with(|| Tile {
@@ -904,6 +945,52 @@ mod tests {
             assert_eq!(catalog.add_deck(&[face], groups, 1), Err("deck bounds"));
         }
     }
+    #[test]
+    fn regional_palm_exit4_pages_barriers_separately_from_both_driving_levels() {
+        let bytes = fixture();
+        let groups = InteractionGroups::all();
+        let mut catalog = Catalog::decode_paged(
+            &bytes, Sha256::digest(&bytes).into(), groups, 2, 1,
+        ).unwrap();
+        let quad = |a, b, c, d| [[a, b, c], [a, c, d]];
+        for y in [4., 11.] {
+            let road = quad([7751., y, 15471.], [7751., y, 15479.],
+                            [7769., y, 15479.], [7769., y, 15471.]);
+            catalog.add_deck(&road, groups, 1).unwrap();
+            assert!(catalog.add_walls(&road, groups, 0).is_err());
+        }
+        let overview = catalog.road_overview();
+        let wall = quad([7752., 11., 15472.], [7768., 11., 15476.],
+                        [7768., 12., 15476.], [7752., 12., 15472.]);
+        assert!(catalog.add_deck(&wall, groups, 1).is_err());
+        catalog.add_walls(&wall, groups, 0).unwrap();
+        assert_eq!(catalog.road_overview(), overview);
+        assert_eq!(catalog.street_stop([7759., 11.5, 15474.]).unwrap()[1], 11.);
+        let mut ring = MixedRing::new(catalog);
+        let mut scene = Scene {
+            colliders: &mut ColliderSet::new(), bodies: &mut RigidBodySet::new(),
+            islands: &mut IslandManager::new(), query: &mut QueryPipeline::new(),
+        };
+        // Only the requested half is resident at a time. The normal
+        // page swap must remove and restore the wall with the two decks.
+        for (key, x, z) in [(7750, 7756., 15473.), (7760, 7764., 15475.), (7750, 7756., 15473.)] {
+            ring.sync_room(&mut scene, &[(key, -15470)].into(), 4).unwrap();
+            assert_eq!(scene.colliders.len(), 2);
+            for (origin, direction, tag) in [
+                (point![x, 11.5, z + 2.], -Vector::z(), 0),
+                (point![x, 13., z + 2.], -Vector::y(), 1),
+                (point![x, 6., z + 2.], -Vector::y(), 1),
+            ] {
+                let ray = Ray::new(origin, direction);
+                let (handle, t) = scene.query.cast_ray(
+                    scene.bodies, scene.colliders, &ray, 3., true, QueryFilter::only_fixed(),
+                ).unwrap();
+                assert_eq!(scene.colliders[handle].user_data, tag);
+                assert!((t - 2.).abs() < 0.001);
+            }
+        }
+    }
+
     #[test]
     fn palm_deck_clips_welds_and_pages_without_replacing_lower_roads() {
         let mut b = b"AVMIX001".to_vec();

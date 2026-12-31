@@ -54,10 +54,10 @@ pub(super) fn connector_guide(name: &str) -> Vec<Vertex> {
         }
         return path;
     }
-    if name == "exit4West" { return exit4::guide(); }
     if let Some(route) = streets::plan().routes.get(name) {
         return route.clone();
     }
+    if let Some(route) = exit4::guide(name) { return route; }
     let mut path = north_plan().routes.remove(name).expect("unknown Palm connector");
     if name == "flyoverRight" {
         // Test the auxiliary lane across the original north tile seam,

@@ -95,7 +95,7 @@ test("Hollister to Saturn follows the mapped Coronado centerline independently o
   }
 });
 
-test("Exit 4 retains independent highway and ramp counts with only the westbound movement fitted",()=>{
+test("Exit 4 retains independent highway and ramp counts across both bridge approaches",()=>{
   const g=grid(),road=plan.links.find(s=>s.name==="Imperial Beach / Coronado");
   for(const r of ["Palm","Coronado"])for(const d of ["NB","SB"]) {
     const id="exit"+r+d;
@@ -114,7 +114,9 @@ test("Exit 4 retains independent highway and ramp counts with only the westbound
   assert.equal(g.exitCoronadoSB.source,"photo");
   assert.deepEqual(g.exitCoronadoSB.approach.turns,["left","through","right"]);
   assert.equal(g.outer.installed,false);
-  assert.equal(g["south-outer-rd"].installed,false);
+  const bridge=g["south-outer-rd"];
+  assert.ok(bridge.installed && bridge.bikes);
+  assert.deepEqual(bridge.lanes,{forward:2,backward:2,center:false});
   assert.equal(g["south-i-5-south"].points[0][0],x);
   assert.ok(plan.routes.coronadoApproach[0][0]>7350);
   assert.ok(plan.routes.coronadoApproach.at(-1)[0]<4547);

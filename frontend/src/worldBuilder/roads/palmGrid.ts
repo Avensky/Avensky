@@ -87,9 +87,9 @@ function survey() {
     }
     const shared=b.p[0]>=trace.saturn.at(-1)![0] && a.p[0]<=terminal[0];
     add("south-"+key(a.name),isIB?"Imperial Beach Blvd":"Coronado Ave",a.p===terminal?"West approach":a.name,b.name,
-      points,"arterial",i>1,shared?{...coronadoLanes}:pair(isIB?1:2),
-      shared?"coronado-access":i===1?"interchange":isIB?"ib-west":"coronado",shared?"photo":"estimate");
-    if(shared)list.at(-1)!.bikes=true;
+      points,"arterial",true,shared?{...coronadoLanes}:pair(isIB?1:2),
+      shared?"coronado-access":i===1?"interchange":isIB?"ib-west":"coronado",shared||i===1?"photo":"estimate");
+    if(shared||i===1)list.at(-1)!.bikes=true;
   }
   add("outer","Hollister / Outer Rd","Palm","Coronado",trace.hollisterOuter,"connector",false,pair(1),"outer","estimate");
   for(const [r,street] of [["Palm","Palm"],["Coronado","Coronado"]] as const) {

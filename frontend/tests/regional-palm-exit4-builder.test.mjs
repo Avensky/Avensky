@@ -32,12 +32,16 @@ test("The outside lane crosses both exact seams, separates below the avenue and 
   for(const d of [-8.95,0,8.95])assert.ok(Math.abs(elevation(plan.road,x+d,z)-y)<.001);
   const [lip,mid,h,half]=streets.links.at(-1).rows.at(-1);
   for(const d of [-half,0,half])assert.ok(Math.abs(elevation(plan.road,lip,mid+d)-h)<.001);
-  assert.ok(h-elevation(plan.road,7520.19,mid)>6);
-  assert.ok(!Number.isFinite(elevation(plan.road,7420,mid)));
-  assert.ok(!Number.isFinite(elevation(plan.road,7393,15465)));
+  const levels=(x,z)=>plan.road.map(f=>faceElevation(f,x,z)).filter(Number.isFinite);
+  assert.ok(h-Math.min(...levels(7520.19,mid))>6);
+  assert.ok(Math.max(...levels(7520.19,mid))>12);
+  assert.ok(elevation(plan.road,7420,mid)===h);
+  assert.ok(elevation(plan.road,7393,15465)===h);
   for(const [,a,b,c] of detail.paint)for(const [x,y,z] of [a,b,c]) {
-    const gap=y-elevation(plan.road,x,z);
-    assert.ok(gap>.02 && gap<.055);
+    assert.ok(plan.road.some(f=>{
+      const gap=y-faceElevation(f,x,z);
+      return gap>.02 && gap<.055;
+    }),"paint off either deck at "+[x,y,z]);
   }
   for(const [x,y,z] of detail.lamps) {
     const depth=elevation(plan.soil,x,z)-y;
@@ -51,8 +55,8 @@ test("The outside bank meets the split continuously and carries past the termina
     const before=ground(x,15154.11),after=ground(x,15154.13);
     assert.ok(Math.abs(before-after)<.02);
   }
-  assert.ok(Number.isFinite(ground(7542,15518)));
-  assert.ok(!Number.isFinite(elevation(plan.road,7542,15518)));
+  assert.ok(Number.isFinite(ground(7535,15518)));
+  assert.ok(Number.isFinite(elevation(plan.road,7542,15518)));
 });
 
 
@@ -74,4 +78,47 @@ test("Hollister has a backed five-lane east approach and a narrower two-in, one-
     assert.ok(Math.abs(elevation(plan.soil,x+u,mid+v)-(h-.42))<.001);
   }
   assert.ok(!Number.isFinite(elevation(plan.road,x,mid+46)));
+});
+
+test("Before the return there are two through, a left and a right. The crest carries only the through lanes",async()=>{
+  const {coronadoProfile}=await import("../src/worldBuilder/roads/coronadoOverpass.ts");
+  const mid=15475.615;
+  for(const [x,d] of [[7416,-1],[7684,1]]) {
+    const s=coronadoProfile(x);
+    assert.equal(s.cycleLanes,2);
+    assert.equal(s.edge(d),14);
+    assert.ok(s.edge(d)-s.traffic-s.bicycle>2.9);
+    assert.ok(Math.abs(s.edge(-d)-s.traffic-s.bicycle)<.001);
+    assert.equal(Math.sign(s.yellow),-d);
+    assert.ok(detail.paint.some(([k,...face])=>k===18 && faceElevation(face,x,mid+d*9.5)!==undefined));
+    for(const v of [-10,-6,-3,0,3,6,10,12.5])
+      assert.ok(elevation(plan.road,x,mid+d*v)>10);
+  }
+  const crest=coronadoProfile(7536);
+  assert.ok(crest.west===0 && crest.east===0 && crest.south===0 && crest.north===0);
+  assert.equal(crest.traffic-crest.inside,2*3.35);
+  for(const x of [7506,7520,7553,7566]){
+    const levels=plan.road.map(face=>faceElevation(face,x,mid)).filter(Number.isFinite);
+    assert.ok(Math.max(...levels)-Math.min(...levels)>7.6 && Math.min(...levels)>4);
+  }
+});
+
+test("Both entrance drives begin in an avenue through lane and sweep the entire right turn",()=>{
+  const mid=15475.615;
+  for(const [d,guide] of [[-1,plan.routes.coronadoLoopSouth],[1,plan.routes.coronadoLoopNorth]]) {
+    const [x,,z]=guide[0];
+    assert.ok(Math.abs(d*(z-mid)-5.225)<.001);
+    const mouth=guide.findIndex(q=>d*(q[2]-mid)>24);
+    assert.ok(mouth>0 && d*(guide[mouth][0]-x)>75);
+    // Move a 4.6 by 1.9 metre footprint through each turn. Sample along
+    // both sides so the rear quarter cannot cut across a planted corner.
+    for(let i=1;i<=mouth;i++){
+      const a=guide[i-1],b=guide[i],dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz);
+      for(let s=0;s<=length;s+=.45)for(const side of [-.95,.95])for(const end of [-2.3,0,2.3]){
+        const u=a[0]+((s+end)*dx-side*dz)/length;
+        const v=a[2]+((s+end)*dz+side*dx)/length;
+        assert.ok(elevation(plan.road,u,v)>10,"missing pavement at "+[u,v]);
+      }
+    }
+  }
 });

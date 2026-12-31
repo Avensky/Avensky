@@ -1,3 +1,6 @@
+import {coronadoPlanting} from "./coronadoPlanting.ts";
+import {gardenBrush} from "./palmGarden.ts";
+import {bridgeFixtures, bridgeWalk} from "./coronadoBridgeFixtures.ts";
 import details from "../../../avenlab-server/src/world/palmExit4Paint.json" with {type:"json"};
 import plan from "../../../avenlab-server/src/world/palmExit4.json" with {type:"json"};
 import {streetBlockIndex} from "../worldBuilder/roads/streetBlockStream.ts";
@@ -7,7 +10,7 @@ import {elevation} from "./palmNorthGarden.ts";
 import {southboundMast} from "./palmSignals.ts";
 
 type Brush=ReturnType<typeof avenueBrush>;
-type Part=(g:Brush,full:boolean)=>void;
+type Part=(g:Brush,full:boolean,plants:ReturnType<typeof gardenBrush>,instances:boolean)=>void;
 const paint=details.paint as [number,number[],number[],number[]][];
 
 // Turn the board toward approaching drivers and keep both steel rails
@@ -45,9 +48,9 @@ function terminal(g:Brush) {
   // Face the three pockets at the north stop bar. A green right arrow
   // leads to the installed westbound route, with other exits held red.
   const {centers,movements}=details.arrowGroups.at(-1)!;
-  const x=centers[movements.indexOf("through")][0],z=15486.975;
+  const x=centers[movements.indexOf("through")][0],z=15492.3;
   // Land outside the eastern parking lane and its curved return.
-  const base=x+13;
+  const base=x+15;
   const ground=elevation(plan.soil,base,z)-.06;
   const heads=(open:boolean)=>centers.filter((_,i)=>(movements[i]==="right")===open).map(p=>p[0]);
   southboundMast(g,base,ground,z,heads(true),heads(false));
@@ -58,10 +61,11 @@ function terminal(g:Brush) {
 // Registration is separate from the earlier Palm grid. An older signed
 // room must retain its original end of pavement and untouched terrain.
 export function exit4Blocks() {
-  const {blocks,add}=streetBlockIndex("palm-exit4",(parts:Part[],full)=>{
-    const g=avenueBrush();
-    for(const emit of parts)emit(g,full);
-    return g.finish();
+  const {blocks,add}=streetBlockIndex("palm-exit4",(parts:Part[],full,instances)=>{
+    const g=avenueBrush(),plants=gardenBrush(5154,true);
+    for(const emit of parts)emit(g,full,plants,instances);
+    const layers=g.finish();
+    return [...layers,...plants.finish(layers[0]?.geometry)];
   });
   for(const faces of [plan.road,plan.soil])for(const face of faces) {
     const [a,b,c]=face,layer=faces===plan.road ? 2 : 5;
@@ -71,6 +75,11 @@ export function exit4Blocks() {
     add(...exit4Center([a,b,c]),(g,full)=>{if(full)g.tri(layer,a,b,c);});
   for(const [x,y,z,dx,dz] of details.lamps)
     add(x,z,(g,full)=>{if(full)g.lamp(x,y,z,dx,dz);});
+  for(const walk of details.walks)add(...exit4Center(walk), (g,full)=>bridgeWalk(g,walk,full));
+  bridgeFixtures(add);
+  for(const site of coronadoPlanting())add(site.x,site.z,(g,full,plants,instances)=>{
+    if(full||instances)site.draw(g,plants,instances);
+  });
   exitSign(add);
   add(7379.97,15475.615,(g,full)=>{if(full)terminal(g);});
   return blocks;
