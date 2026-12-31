@@ -38,6 +38,7 @@ const angles = {
   "stage-supra-1998": [53,17,.73], "stage-nissan-gt-r-black-edition": [52,16,.71],
   "stage-marina-solo-wood-kayak": [60,31,.72], "stage-marina-tandem-wood-kayak": [58,33,.76],
   brz: [48,10,.77], mini: [48,10,.75], ae86: [48,10,.84], sierra: [48,10,1.04],
+  skyline34: [57,12,.69],
   camaro: [48,10,1.17], "hawaii-rescue": [63,18,.77], louisiana: [66,18,1.28],
 };
 const [{ output: [{ code }] }] = await build({ configFile: false, publicDir: false, logLevel: "error", build: {
