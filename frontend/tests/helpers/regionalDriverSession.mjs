@@ -4,7 +4,8 @@ import { regionalAssetsForObjects, regionalSourceHash, validateRegionalManifestS
 import { createRegionalPayloadTransport } from "../../src/world/regionalPayloadTransport.ts";
 import { createRegionalResidency } from "../../src/world/regionalResidency.ts";
 
-const binding = ({ world_id, map_revision, source_hash, epoch }) => ({ world_id, map_revision, source_hash, epoch });
+const binding = ({ world_id, map_revision, source_hash, collision_index_digest, epoch }) =>
+  ({ world_id, map_revision, source_hash, collision_index_digest, epoch });
 
 /** Live protocol/physics harness, with the production byte verifier and sector
  * residency controller. The presented flag is an explicit structural boundary:

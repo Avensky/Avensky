@@ -10,7 +10,8 @@ import { createProjectIndexedDB } from "./helpers/projectIndexedDB.mjs";
 import { deferred, regionalPayloadGateway } from "./helpers/regionalPayloadGateway.mjs";
 
 const WEST = "u4-west", EAST = "u4-east";
-const binding = ({ world_id, map_revision, source_hash, epoch }) => ({ world_id, map_revision, source_hash, epoch });
+const binding = ({ world_id, map_revision, source_hash, collision_index_digest, epoch }) =>
+  ({ world_id, map_revision, source_hash, collision_index_digest, epoch });
 
 function footprintMaxX(car) {
   const [qx, qy, qz, qw] = car.rotation;

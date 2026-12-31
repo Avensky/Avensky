@@ -33,6 +33,7 @@ The server sends a separate `regional_state` after the map snapshot. It is per c
   world_id: number,
   map_revision: string,
   source_hash: string,
+  collision_index_digest: string,
   epoch: string,
   accepted_seq: number,
   ready: string[],
@@ -46,7 +47,7 @@ The client replaces its ready set with:
 ```ts
 {
   type: "regional_ready",
-  world_id, map_revision, source_hash, epoch,
+  world_id, map_revision, source_hash, collision_index_digest, epoch,
   seq: number,
   ready: [{ id: string, source_hash: string }],
   suspended?: boolean

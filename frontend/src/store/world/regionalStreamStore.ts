@@ -8,6 +8,7 @@ export type RegionalStreamScope = {
   world_id: number;
   map_revision: string;
   source_hash: string;
+  collision_index_digest: string;
   epoch: string;
 };
 export type RegionalServerState = RegionalStreamScope & {
@@ -35,7 +36,8 @@ export const useRegionalStreamStore = create<RegionalStreamState>(() => empty);
 
 export function sameRegionalScope(a: RegionalStreamScope | null | undefined, b: RegionalStreamScope | null | undefined) {
   return Boolean(a && b && a.world_id === b.world_id && a.map_revision === b.map_revision &&
-    a.source_hash === b.source_hash && a.epoch === b.epoch);
+    a.source_hash === b.source_hash && a.collision_index_digest === b.collision_index_digest &&
+    a.epoch === b.epoch);
 }
 
 export function currentRegionalScope(scope: RegionalStreamScope) {

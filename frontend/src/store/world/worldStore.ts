@@ -95,6 +95,8 @@ export type MapSnapshot = {
   team_spawns?: { red: MapSpawnPoint[]; blue: MapSpawnPoint[] };
   authored_layout?: WorldLayout;
   regionalLand?: import("../../net/regionalLand").LandWindow;
+  /** Server-selected model placements active in the current spatial window. */
+  regionalModels?: import("../../net/regionalLand").ModelWindow;
   schema_version: number;
   map_id: string;
 

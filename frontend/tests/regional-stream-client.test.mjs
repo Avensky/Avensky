@@ -24,7 +24,9 @@ test("regional socket requests fence exact scopes, keep one owner, and stop afte
     const { useRegionalStreamStore: stream } = await load("store/world/regionalStreamStore.ts");
     const fixture = JSON.parse(await readFile(new URL("./fixtures/regional-contract.json", import.meta.url), "utf8"));
     const map = { ...fixture, map_revision: "wire-test", combat_world_id: 7, chunks: [] };
-    const scope = { world_id: 7, map_revision: map.map_revision, source_hash: fixture.regional_manifest.source_hash, epoch: "wire-epoch-a" };
+    const scope = { world_id: 7, map_revision: map.map_revision,
+      source_hash: fixture.regional_manifest.source_hash,
+      collision_index_digest: "c".repeat(64), epoch: "wire-epoch-a" };
     const sent = [];
     client.setRegionalConnection({ readyState: 1, send: data => sent.push(JSON.parse(data)) });
     network.setState({ connected: true, room_id: 7 });
@@ -50,6 +52,7 @@ test("regional socket requests fence exact scopes, keep one owner, and stop afte
     assert.equal(sent[0].ready[0].source_hash, fixture.regional_manifest.sectors[0].source_hash);
     receipt(sent[0], { request_epoch: "older-epoch" });
     receipt(sent[0], { map_revision: "wrong-revision" });
+    receipt(sent[0], { collision_index_digest: "d".repeat(64) });
     receipt(sent[0], { ready: ["u4-east"] });
     await Promise.resolve();
     assert.equal(settled, false, "stale or mismatched receipts cannot authorize a resource release");

@@ -4,6 +4,12 @@ import {
   type RegionalServerState, type RegionalStreamScope,
 } from "../store/world/regionalStreamStore";
 
+export type RegionalReadyPayload = RegionalStreamScope & {
+  type: "regional_ready";
+  seq: number;
+  ready: { id: string; source_hash: string }[];
+  suspended?: true;
+};
 type RegionalReceipt = RegionalServerState & { request_epoch: string; seq: number; ok: boolean; message?: string };
 let connection: WebSocket | null = null;
 let sequence = 0;
@@ -48,6 +54,8 @@ function decodeState(value: unknown): RegionalServerState | null {
     ids.every(id => typeof id === "string" && /^[A-Za-z0-9_-]{1,96}$/.test(id)) && new Set(ids).size === ids.length;
   if (!Number.isSafeInteger(item.world_id) || typeof item.map_revision !== "string" ||
       typeof item.source_hash !== "string" || !/^[a-f0-9]{64}$/.test(item.source_hash) ||
+      typeof item.collision_index_digest !== "string" ||
+      !/^[a-f0-9]{64}$/.test(item.collision_index_digest) ||
       typeof item.epoch !== "string" || !item.epoch || item.epoch.length > 128 ||
       !Number.isSafeInteger(item.accepted_seq) || item.accepted_seq! < 0 ||
       !validIds(item.ready) || !validIds(item.required) || typeof item.held !== "boolean") return null;
@@ -56,7 +64,8 @@ function decodeState(value: unknown): RegionalServerState | null {
   const sectors = new Set(useWorldStore.getState().map!.regional_manifest!.sectors.map(sector => sector.id));
   if ([...state.ready, ...state.required].some(id => !sectors.has(id))) return null;
   return { world_id: state.world_id, map_revision: state.map_revision, source_hash: state.source_hash,
-    epoch: state.epoch, accepted_seq: state.accepted_seq, ready: [...state.ready], required: [...state.required], held: state.held };
+    collision_index_digest: state.collision_index_digest, epoch: state.epoch,
+    accepted_seq: state.accepted_seq, ready: [...state.ready], required: [...state.required], held: state.held };
 }
 
 function installState(state: RegionalServerState) {
@@ -120,8 +129,16 @@ function sendAttempt(request: PendingRequest) {
   };
   request.timer = setTimeout(failed, 8000);
   try {
-    connection.send(JSON.stringify({ type: "regional_ready", ...request.scope, seq: request.seq,
-      ready: request.ready, ...(request.suspended ? { suspended: true } : {}) }));
+    const payload: RegionalReadyPayload = {
+      type: "regional_ready",
+      ...request.scope,
+      seq: request.seq,
+      ready: request.ready,
+      ...(request.suspended ? { suspended: true } : {}),
+    };
+    // Keep the accepted collision-index identity in every retry, rather than
+    // letting an adapter reconstruct it from a local collision snapshot.
+    connection.send(JSON.stringify(payload));
   } catch {
     clearTimeout(request.timer);
     failed();

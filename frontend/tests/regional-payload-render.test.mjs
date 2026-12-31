@@ -47,7 +47,9 @@ test("remote AuthoredWorld mounts fetched records, holds failed support, and fen
     const fixture = gateway.document;
     let map = { ...fixture, map_revision: "remote-render-test", combat_world_id: 17,
       chunks: [{ x: 0, z: 0, origin: [0, 0, 0] }], collider_chunks: [] };
-    let scope = { world_id: 17, map_revision: map.map_revision, source_hash: map.regional_manifest.source_hash, epoch: "remote-epoch-1" };
+    let scope = { world_id: 17, map_revision: map.map_revision,
+      source_hash: map.regional_manifest.source_hash,
+      collision_index_digest: "c".repeat(64), epoch: "remote-epoch-1" };
     const sent = [];
     client.setRegionalConnection({ readyState: 1, send: data => sent.push(JSON.parse(data)) });
     let tick = 1;

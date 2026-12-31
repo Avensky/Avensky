@@ -173,6 +173,103 @@ test("a lost receipt pins both possible server states until a newer successful r
   h.c.dispose();
 });
 
+test("a lost entering publication pins both placement resources until its replacement receipt", async () => {
+  const immutable = {}, released = [];
+  const h = setup(async sector => {
+    const wanted = new Set([...sector.object_ids, ...sector.dependencies]);
+    const placement = sector.id === WEST ? "u4-road-west" : "u4-road-east";
+    return { objects: source.authored_layout.objects.filter(object => wanted.has(object.id)),
+      resources: new Map([[placement, immutable]]), release: () => released.push(sector.id) };
+  }, { releaseDelayMs: 0 });
+
+  h.at(-80, 0, [WEST]); await flush(); acknowledge(h.c, h.publish());
+  h.at(80, 100, [EAST]); await flush();
+  const lost = h.publish();
+  h.at(80, 5000, [EAST]);
+  h.c.publicationFailed(lost.seq, "receipt transport closed");
+  assert.deepEqual(released, [], "transport failure cannot release either possible server state");
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-west"), immutable);
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-east"), immutable);
+
+  const replacement = h.publish();
+  assert.ok(replacement.seq > lost.seq);
+  assert.deepEqual(released, [], "both placement leases remain pinned through replacement publication");
+  assert.equal(h.c.acknowledge(lost.seq, [EAST]), false);
+  assert.deepEqual(released, [], "a late receipt for the failed transport cannot release support");
+  acknowledge(h.c, replacement);
+  assert.deepEqual(released, [WEST]);
+  assert.equal(h.c.snapshot().residentResources.has("u4-road-west"), false);
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-east"), immutable);
+  h.c.dispose();
+  assert.deepEqual(released, [WEST, EAST]);
+});
+
+test("two readers release their west placement leases only after their exact publications", async () => {
+  const immutable = {}, released = [], leases = new Map();
+  const prepareFor = reader => async sector => {
+    const wanted = new Set([...sector.object_ids, ...sector.dependencies]);
+    const placement = sector.id === WEST ? "u4-road-west" : "u4-road-east";
+    const lease = `${reader}:${sector.id}`;
+    leases.set(placement, (leases.get(placement) ?? 0) + 1);
+    return {
+      objects: source.authored_layout.objects.filter(object => wanted.has(object.id)),
+      resources: new Map([[placement, immutable]]),
+      release: () => {
+        released.push(lease);
+        leases.set(placement, leases.get(placement) - 1);
+      },
+    };
+  };
+  const first = setup(prepareFor("first"), { releaseDelayMs: 0 });
+  const second = setup(prepareFor("second"), { releaseDelayMs: 0 });
+
+  first.at(-80, 0, [WEST]); second.at(-80, 0, [WEST]);
+  await flush(); await flush();
+  acknowledge(first.c, first.publish()); acknowledge(second.c, second.publish());
+  assert.equal(leases.get("u4-road-west"), 2);
+
+  first.at(80, 100, [EAST]); await flush();
+  const lost = first.publish();
+  first.at(80, 5000, [EAST]);
+  first.c.publicationFailed(lost.seq, "receipt transport closed");
+  const replacement = first.publish();
+  assert.ok(replacement.seq > lost.seq);
+  assert.equal(first.c.acknowledge(lost.seq, [EAST]), false);
+  acknowledge(first.c, replacement);
+
+  assert.deepEqual(released, [`first:${WEST}`]);
+  assert.equal(leases.get("u4-road-west"), 1,
+    "the second reader keeps the departed west placement leased");
+  assert.equal(second.c.snapshot().residentResources.get("u4-road-west"), immutable);
+  assert.deepEqual(second.c.snapshot().acceptedSectorIds, [WEST]);
+  assert.equal(leases.get("u4-road-east"), 1);
+
+  first.c.dispose();
+  assert.deepEqual(released, [`first:${WEST}`, `first:${EAST}`]);
+  assert.equal(leases.get("u4-road-west"), 1);
+
+  second.at(80, 6000, [EAST]); await flush();
+  const secondTransition = second.publish();
+  second.at(80, 11000, [EAST]);
+  assert.equal(leases.get("u4-road-west"), 1,
+    "the final west lease stays pinned while the second publication is pending");
+  assert.equal(leases.get("u4-road-east"), 1);
+  assert.equal(second.c.acknowledge(secondTransition.seq, [WEST]), false);
+  assert.equal(leases.get("u4-road-west"), 1,
+    "a receipt with the wrong ready set cannot release the final west lease");
+  acknowledge(second.c, secondTransition);
+  assert.deepEqual(released, [`first:${WEST}`, `first:${EAST}`, `second:${WEST}`]);
+  assert.equal(leases.get("u4-road-west"), 0);
+  assert.equal(second.c.snapshot().residentResources.has("u4-road-west"), false);
+  assert.equal(second.c.snapshot().residentResources.get("u4-road-east"), immutable);
+
+  second.c.dispose();
+  assert.deepEqual(released,
+    [`first:${WEST}`, `first:${EAST}`, `second:${WEST}`, `second:${EAST}`]);
+  assert.equal(leases.get("u4-road-west"), 0);
+  assert.equal(leases.get("u4-road-east"), 0);
+});
+
 test("repeated round trips keep a bounded live union and dispose fences pending completion", async () => {
   const h = setup(async () => {}, { releaseDelayMs: 0 });
   for (let n = 0; n < 20; n++) {
@@ -267,6 +364,107 @@ test("owned preparation remains pinned through pending receipts and releases sha
   h.c.dispose(); h.c.dispose();
   assert.deepEqual(released, [WEST, EAST]);
   assert.equal(h.c.snapshot().residentResources.size, 0);
+});
+
+test("distinct placements hand off one immutable resource only after the entering receipt commits", async () => {
+  const immutable = {}, released = [];
+  const h = setup(async sector => {
+    const wanted = new Set([...sector.object_ids, ...sector.dependencies]);
+    const placement = sector.id === WEST ? "u4-road-west" : "u4-road-east";
+    return { objects: source.authored_layout.objects.filter(object => wanted.has(object.id)),
+      resources: new Map([[placement, immutable]]), release: () => released.push(sector.id) };
+  }, { releaseDelayMs: 0 });
+  h.at(-80, 0, [WEST]); await flush(); acknowledge(h.c, h.publish());
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-west"), immutable);
+
+  h.at(80, 100, [EAST]); await flush();
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-west"), immutable);
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-east"), immutable,
+    "the entering placement reuses the prepared immutable resource");
+  const entering = h.publish();
+  h.at(80, 5000, [EAST]);
+  assert.deepEqual(released, [], "the departed placement remains leased while the receipt is pending");
+
+  acknowledge(h.c, entering);
+  assert.deepEqual(released, [WEST]);
+  assert.equal(h.c.snapshot().residentResources.has("u4-road-west"), false);
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-east"), immutable,
+    "the entering placement keeps the shared resource after the old sector releases");
+  h.c.dispose();
+  assert.deepEqual(released, [WEST, EAST]);
+});
+
+test("failed entering placement retries before the departed placement releases its resource", async () => {
+  const immutable = {}, released = [];
+  let rejectEast = true;
+  const h = setup(async sector => {
+    if (sector.id === EAST && rejectEast) throw Error("east placement payload unavailable");
+    const wanted = new Set([...sector.object_ids, ...sector.dependencies]);
+    const placement = sector.id === WEST ? "u4-road-west" : "u4-road-east";
+    return { objects: source.authored_layout.objects.filter(object => wanted.has(object.id)),
+      resources: new Map([[placement, immutable]]), release: () => released.push(sector.id) };
+  }, { maxAttempts: 1, releaseDelayMs: 0 });
+
+  h.at(-80, 0, [WEST]); await flush(); acknowledge(h.c, h.publish());
+  h.at(80, 100, [EAST]); await flush();
+  assert.match(h.c.snapshot().error, /east placement payload unavailable/);
+  assert.deepEqual(h.c.snapshot().acceptedSectorIds, [WEST]);
+  assert.deepEqual(released, [], "the admitted west placement stays leased after east fails");
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-west"), immutable);
+  assert.equal(h.c.snapshot().residentResources.has("u4-road-east"), false);
+  assert.equal(h.c.nextPublication(), null);
+
+  rejectEast = false; h.c.retry(); await flush();
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-west"), immutable);
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-east"), immutable);
+  const entering = h.publish();
+  h.at(80, 5000, [EAST]);
+  assert.deepEqual(released, [], "the retry still creates before releasing the departed placement");
+  acknowledge(h.c, entering);
+  assert.deepEqual(released, [WEST]);
+  assert.equal(h.c.snapshot().residentResources.has("u4-road-west"), false);
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-east"), immutable);
+  h.c.dispose();
+  assert.deepEqual(released, [WEST, EAST]);
+});
+
+test("a prepared entering resource rolls back before publication and retries without releasing support", async () => {
+  const immutable = {}, released = [];
+  let corruptEast = true;
+  const h = setup(async sector => {
+    const wanted = new Set([...sector.object_ids, ...sector.dependencies]);
+    const objects = structuredClone(source.authored_layout.objects.filter(object => wanted.has(object.id)));
+    const placement = sector.id === WEST ? "u4-road-west" : "u4-road-east";
+    const attempt = sector.id === EAST && corruptEast ? "east-invalid" : sector.id;
+    if (attempt === "east-invalid") objects.find(object => object.id === "u4-bridge-deck").color = "#ff0000";
+    return { objects, resources: new Map([[placement, immutable]]), release: () => released.push(attempt) };
+  }, { maxAttempts: 1, releaseDelayMs: 0 });
+
+  h.at(-80, 0, [WEST]); await flush(); acknowledge(h.c, h.publish());
+  const mounted = h.c.snapshot().residentObjects;
+  const resources = h.c.snapshot().residentResources;
+  h.at(80, 100, [EAST]); await flush();
+  assert.match(h.c.snapshot().error, /shared regional object changed/);
+  assert.deepEqual(released, ["east-invalid"], "the rejected prepared lease is returned exactly once");
+  assert.equal(h.c.snapshot().residentObjects, mounted, "a failed install does not replace mounted support");
+  assert.equal(h.c.snapshot().residentResources, resources, "a failed install does not rebuild the resource union");
+  assert.deepEqual(h.c.snapshot().acceptedSectorIds, [WEST]);
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-west"), immutable);
+  assert.equal(h.c.snapshot().residentResources.has("u4-road-east"), false);
+  assert.equal(h.c.nextPublication(), null);
+
+  corruptEast = false; h.c.retry(); await flush();
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-west"), immutable);
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-east"), immutable);
+  const entering = h.publish();
+  h.at(80, 5000, [EAST]);
+  assert.deepEqual(released, ["east-invalid"], "retry mounts before the departed lease releases");
+  acknowledge(h.c, entering);
+  assert.deepEqual(released, ["east-invalid", WEST]);
+  assert.equal(h.c.snapshot().residentResources.has("u4-road-west"), false);
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-east"), immutable);
+  h.c.dispose();
+  assert.deepEqual(released, ["east-invalid", WEST, EAST]);
 });
 
 test("failed resource transfers and late cancelled preparation return their owned leases", async () => {
