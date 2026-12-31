@@ -77,6 +77,7 @@ on:
       - "frontend/tests/fleet-optics.test.mjs"
       - "frontend/tests/model3-optics.test.mjs"
       - "frontend/tests/fleet-mirror-inlays.test.mjs"
+      - "frontend/tests/commercial-mirrors.test.mjs"
       - "frontend/tests/civic-palomar.test.mjs"
       - "frontend/tests/patrol-road-lamps.test.mjs"
       - "frontend/tests/review-lamps.mjs"
@@ -258,7 +259,7 @@ jobs:
           node scripts/check-pilot-hulls.mjs
           node --test --test-concurrency=1 tests/road-parts.test.mjs tests/pilot-road-parts.test.mjs \
             tests/supra1998-road-parts.test.mjs tests/gr-supra-road-parts.test.mjs \
-            tests/fleet-optics.test.mjs tests/model3-optics.test.mjs tests/fleet-mirror-inlays.test.mjs \
+            tests/fleet-optics.test.mjs tests/model3-optics.test.mjs tests/fleet-mirror-inlays.test.mjs tests/commercial-mirrors.test.mjs \
             tests/civic-palomar.test.mjs tests/patrol-road-lamps.test.mjs tests/review-lamps.mjs tests/review-optics.mjs \
             tests/badge-repairs.test.mjs tests/touring-identity.test.mjs \
             tests/road-breakaway-audit.test.mjs tests/utility-collision-fits.test.mjs \

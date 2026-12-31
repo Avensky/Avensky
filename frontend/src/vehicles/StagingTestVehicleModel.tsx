@@ -34,6 +34,9 @@ import { BusCabin } from "./bus/BusCabin";
 import { busId } from "../net/busSnapshot";
 import { usePracticePassengers } from "../game/hub/palmPracticeStore";
 import { useHubStore } from "../game/hub/hubStore";
+import { isLocalDriverView } from "./cockpit/driverView";
+import { driverCabinProfile } from "./cockpit/brzWheelPosition";
+import { prepareCabinTrim } from "./cockpit/cabinTrim";
 import { DrivingModel } from "./DrivingModel";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
 import type { StagingTestVehicle } from "./stagingTestVehicles";
@@ -287,6 +290,23 @@ function VehicleBody({ entityId, vehicle, scene }: ModelProps & { scene: Group }
       spin.rotation.set(angle, 0, 0);
     }
   }, electra ? -.1 : 0);
+  // Only the local driver needs live cameras. Read the already-fitted panes
+  // in chassis space, after the driving LOD and wheel pivots are installed.
+  const cabin = useRef<ReturnType<typeof prepareCabinTrim>>(undefined);
+  useLayoutEffect(() => () => {
+    cabin.current?.dispose();
+    cabin.current=undefined;
+  }, [root, entityId, local, vehicle.id]);
+  useFrame(({camera, clock, size}) => {
+    const car=body.current;
+    if (!local || !car?.visible || vehicle.motion!=="ground" || !isLocalDriverView(entityId)) {
+      cabin.current?.apply();
+      return;
+    }
+    const trim=cabin.current ??= prepareCabinTrim(car,vehicle.id,true);
+    trim?.apply(driverCabinProfile(entityId),true);
+    trim?.tick(clock.elapsedTime,size.width<1000,camera);
+  });
   return <group ref={body} visible={false} dispose={null}>
     <group position={[0,-bodyOrigin,trophy ? -(trophyFit.frontAxle + trophyFit.rearAxle)/2 : 0]}>
       {fit ? <group rotation={[0, fit.yaw, 0]}>

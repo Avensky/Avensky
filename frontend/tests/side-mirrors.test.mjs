@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { Group, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3 } from "three";
+import { BufferGeometry, Float32BufferAttribute, DoubleSide, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3 } from "three";
 import { createServer } from "vite";
 
 let vite, prepareBrzSideMirrors, createRearCameraSurface, readSecondaryVehicleViews, readCockpitKeepouts;
@@ -325,4 +325,80 @@ test("Camaro trim activates only the aimed pane and restores the original geomet
   assert.ok(!root.getObjectByName("driver-left-mirror-display"));
   rig.dispose();
   assert.equal(left.geometry, original);
+});
+
+test("factory angles give the local driver both glass feeds and hide them when leaving the seat", async () => {
+  const { prepareCabinTrim } = await vite.ssrLoadModule("/src/vehicles/cockpit/cabinTrim.ts");
+  const root=new Group(), left=face("MIRROR_LEFT_GLASS",.87), right=face("MIRROR_RIGHT_GLASS",-.87);
+  root.add(left,right);
+  const rig=prepareCabinTrim(root,"camaro");
+  const eye=new PerspectiveCamera(55,1.5,.01,100);
+  eye.position.set(0,.88,-1);
+  const check=()=>{
+    rig.tick(1,true,eye);
+    return readSecondaryVehicleViews().map(view=>view.camera);
+  };
+  try {
+    rig.apply(undefined,true);
+    eye.lookAt(left.position);
+    assert.equal(check().length,1);
+    assert.ok(check()[0].rotation.y<0);
+    eye.lookAt(right.position);
+    assert.equal(check().length,1);
+    assert.ok(check()[0].rotation.y>0);
+    assert.equal(root.getObjectByName("driver-right-mirror-display").material.side,DoubleSide);
+    right.visible=false;
+    assert.equal(check().length,0);
+    right.visible=true;
+    right.position.x-=.12;
+    assert.equal(check().length,0);
+    right.position.x+=.12;
+    assert.equal(check().length,1);
+    rig.apply(undefined,false);
+    assert.equal(check().length,0);
+    assert.ok(!root.getObjectByName("driver-left-mirror-display"));
+  } finally { rig.dispose(); }
+});
+
+test("fleet feeds use only surveyed triangles in chassis space and never duplicate a pane",async()=>{
+  const { prepareCabinTrim }=await vite.ssrLoadModule("/src/vehicles/cockpit/cabinTrim.ts");
+  const root=new Group(), holder=new Group();
+  holder.scale.setScalar(.001);
+  holder.rotation.y=Math.PI;
+  const g=new BufferGeometry();
+  g.setAttribute("position",new Float32BufferAttribute([
+    -950,820,-310, -790,820,-310, -870,940,-310,
+    950,820,-310, 790,820,-310, 870,940,-310,
+    0,1300,0, -980,1300,-1000, 980,1300,1000,
+  ],3));
+  g.setIndex([0,1,2,3,4,5,6,7,8]);
+  g.setAttribute("mirrorPane",new Float32BufferAttribute([1,1,1,1,1,1,0,0,0],1));
+  const m=new MeshStandardMaterial({name:"trim"});
+  m.userData.mirrorMask="vMirrorPane";
+  holder.add(new Mesh(g,m),new Mesh(g,m),face("MIRROR_LEFT_GLASS",1));
+  root.add(holder);
+  const rig=prepareCabinTrim(root,"review-tacoma-baja",true);
+  const eye=new PerspectiveCamera(55,1.5,.01,100);
+  eye.position.set(0,.88,-1);
+  try {
+    assert.deepEqual(rig.sides.sort(),["left","right"]);
+    rig.apply(undefined,true);
+    assert.equal(root.children.filter(c=>c.isCamera).length,2);
+    for(const side of ["left","right"]){
+      const display=root.getObjectByName("driver-"+side+"-mirror-display");
+      assert.equal(display.geometry.attributes.position.count,3);
+      const position=display.getWorldPosition(new Vector3());
+      assert.ok(Math.abs(position.x-(side==="left"?.87:-.87))<.001);
+      eye.lookAt(position);
+      rig.tick(1,true,eye);
+      assert.equal(readSecondaryVehicleViews().length,1);
+      assert.ok(display.visible);
+    }
+    holder.removeFromParent();
+    rig.tick(1.3,true,eye);
+    assert.equal(readSecondaryVehicleViews().length,0);
+  } finally {rig.dispose();}
+  assert.equal(root.children.length,0);
+  assert.equal(holder.children[0].geometry,g);
+  assert.equal(holder.children[0].material,m);
 });

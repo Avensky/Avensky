@@ -32,6 +32,9 @@ function fit(id) {
 }
 
 function markedSides(root, garage) {
+  // SkeletonUtils.clone rebinds skinned meshes. Refresh the attached bind
+  // inverses before Box3 or getVertexPosition reads the W09 cab at 1:100.
+  root.updateMatrixWorld(true);
   const box = new Box3().setFromObject(root, true);
   const center = box.getCenter(new Vector3()), point = new Vector3();
   const outer = .25 * box.getSize(new Vector3()).x;
@@ -68,13 +71,14 @@ function markedSides(root, garage) {
   return [...sides].sort().join(" ") || "unconfirmed";
 }
 
-export function auditMirrors({ id, hero }, scene) {
+export function auditMirrors({ id, hero }, scene, checkCamera) {
   const visual = hero ? prepareVehicleVisual(scene, id) : { root: clone(scene) };
   const { root } = visual;
   const dispose = hero ? visual.dispose : prepareTrialSurfaces(id, root);
   let leave;
   try {
     const road = markedSides(root, false);
+    checkCamera?.(root);
     if (hero) {
       const hubs = [];
       root.traverse(part => {

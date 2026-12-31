@@ -1,3 +1,6 @@
+import { Group, MathUtils, PerspectiveCamera, Vector3 } from "three";
+import { prepareCabinTrim } from "../src/vehicles/cockpit/cabinTrim.ts";
+import { readSecondaryVehicleViews } from "../src/vehicles/drivers/secondaryVehicleViews.ts";
 // Run before and after the existing staging survey's tightly scoped S3
 // reads. Neither invocation gets credentials. Never print scene data.
 import assert from "node:assert/strict";
@@ -83,6 +86,53 @@ function checkRail(model, scene) {
   console.log("Trail fit", model, counts.rally, counts.baja);
 }
 
+// Run on the same prepared scene as the material survey. Exercise the
+// local driver at factory aim, restore the model before the garage pass,
+// and report only the directions that actually submitted a rear view.
+export function checkCameraFit(entry, model) {
+  if (entry.id==="brz") return "BRZ";
+  const chassis=new Group(), mount=new Group(), previous=model.parent;
+  chassis.add(mount);
+  if (entry.transform) {
+    const {size,rawSize,yaw,origin}=entry.transform;
+    mount.scale.fromArray(size).divide(new Vector3().fromArray(rawSize));
+    mount.position.fromArray(origin).multiply(mount.scale).negate();
+    chassis.rotation.y=MathUtils.degToRad(yaw);
+  }
+  mount.add(model);
+  const frame=new Group().add(chassis);
+  const rig=prepareCabinTrim(frame,entry.id,!entry.hero);
+  const camera=new PerspectiveCamera(46,1.6,.03,150);
+  const visible=[];
+  try {
+    rig?.apply(undefined,true);
+    for (const side of rig?.sides ?? []) {
+      const panel=frame.getObjectByName("driver-"+side+"-mirror-display");
+      if (!panel) continue;
+      const center=panel.getWorldPosition(new Vector3());
+      camera.position.set(0,center.y,center.z-1);
+      camera.lookAt(center);
+      rig.tick(1,true,camera);
+      if (!panel.visible) continue;
+      assert(readSecondaryVehicleViews().some(v=>v.camera===panel.camera));
+      const ray=panel.camera.getWorldDirection(new Vector3());
+      assert(ray.z<-.8 && (side==="center" || (side==="left" ? ray.x>0 : ray.x<0)));
+      camera.lookAt(0,center.y,center.z-3);
+      rig.tick(2,true,camera);
+      assert(!panel.visible);
+      visible.push(side);
+    }
+    rig?.apply();
+    assert.equal(readSecondaryVehicleViews().length,0);
+  } finally {
+    rig?.dispose();
+    model.removeFromParent();
+    previous?.add(model);
+    model.updateMatrixWorld(true);
+  }
+  return visible.sort().join(" ") || "none";
+}
+
 if (import.meta.main) {
   const { batch, editions, ids, policy } = mirrorBatch(Number(process.env.BATCH));
   const dir = process.env.RUNNER_TEMP;
@@ -98,7 +148,9 @@ if (import.meta.main) {
         if (bytes.length !== size || createHash("sha256").update(bytes).digest("hex") !== sha256)
           throw Error("Unexpected asset");
         const { scene } = await loadVehicleGeometry(bytes);
-        const { garage, road } = auditMirrors(entry, scene);
+        let active;
+        const { garage, road } = auditMirrors(entry, scene, root=>{active=checkCameraFit(entry,root);});
+        console.log("Camera fit",entry.id,kind,active);
         const ids = entry.id === "ae86" ? [entry.id, ...editions] : [entry.id];
         for (const id of ids) {
           console.log("Mirror fit", id, id === entry.id ? kind : "shared AE86", "garage", garage, "road", road);
