@@ -23,7 +23,24 @@ to advance from Palm at 9th past Rainbow and Coronado Cays to the Orange Avenue
 approach. Zoom in to compare the fitted guide with nearby survey lines. The
 World Editor offers the same **9th → Orange** preset in corridor review.
 
-Both right-hand through lanes at Delaware follow SR 75. The two lefts feed
+Select **Inspect lanes** for the driver's view of each approach. West of
+9th the curb lane merges and serves the bus berth. Two more lanes open
+on the left. A separate right slip serves Delaware Street. Keep this
+one-in, one-out access off the signal and the protected left schedule.
+At Rainbow the northbound turn bay sits outside the bike lane.
+
+Use `strandStops` in `worldBuilder/roads/strandJunctions.ts` to adjust a
+stop line. Specify travel direction, local surface and motor-lane edges
+from the driver's left to right. Leave a gap for bike space. Paint and
+signal heads use these same points and the approach bearing. The grid
+exports the positions with each estimate flag. The Old Palm junction
+controls, 7th lane assignments, opposite driveway and taper lengths still
+need field confirmation. The fit uses the existing one-way Old Palm
+branch east of 7th. The [city review, pp. J-28–29](https://files.ceqanet.lci.ca.gov/334184-2/attachment/is7yNAdagQ-7Kl0I8iR2uOiwxzKtDk4Mexqs2NNzen5-SWACEl5-Sx7t0UQvs9efWOb59JFIC3t_5rjs0#page=29)
+describes the two Rainbow lefts, eastbound right at 7th and separate
+Delaware access. Proposed reconstruction is excluded.
+
+Both through lanes at Delaware follow SR 75. The two lefts feed
 Old Palm. The 12.62 km test takes the inside through lane and uses the eastern
 carriageway at Coronado Cays. It ends where the northbound Strand survey meets
 Orange. Lane positions and grades are estimates. The separate I-5 to IB study

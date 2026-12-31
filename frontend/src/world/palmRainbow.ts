@@ -3,6 +3,8 @@ import plan from "../../../avenlab-server/src/world/palmRainbow.json" with {type
 import { rainbowPoint as at } from "../worldBuilder/roads/palmRainbow.ts";
 import { avenueBrush, glyphs } from "./palmAvenue.ts";
 import { paintBeach } from "./palmBeach.ts";
+import { paintStrandJunctions } from "./strandJunctions.ts";
+import { strandSignals } from "./strandSignals.ts";
 import { gardenBrush } from "./palmGarden.ts";
 
 type Row=number[];
@@ -10,7 +12,7 @@ type Brush=ReturnType<typeof avenueBrush>;
 const {street,deck,soil,beach,edge,path,lanes}=plan;
 const concrete=7,steel=8,white=3,green=18;
 export function onPalmRainbow(x:number,z:number) {
-  if(x<2925 || x>4261 || z<13698 || z>14665) return false;
+  if(x<2925 || x>4329 || z<13698 || z>14735) return false;
   const contains=([a,b,c]:Row[])=>{
     const side=(p:Row,q:Row)=>(q[2]-p[2])*(x-p[0])-(q[0]-p[0])*(z-p[2]);
     return side(a,b)>=-1e-5 && side(b,c)>=-1e-5 && side(c,a)>=-1e-5;
@@ -57,11 +59,13 @@ export function palmRainbow() {
   deck.forEach(([a,b,c],i)=>g.tri(i<plan.asphaltStart?concrete:2,a,b,c));
   soil.forEach(([a,b,c],i)=>g.tri(i>=plan.dirtStart && i<plan.dirtEnd?25:27,a,b,c));
   paintBeach(g,beach);
+  paintStrandJunctions(g,beach,edge);
+  strandSignals(g);
   stop(g);
   const lip=(r:Row,k:number,h=0)=>at(r,r[5]+k,h+r[6]);
   for(let i=1;i<edge.length;i++) {
     const a=edge[i-1],b=edge[i],x=a[0];
-    const cross=x<=4189.635 && b[0]>=4177.635;
+    const cross=(x<=4189.635 && b[0]>=4177.635) || (x<=3958 && b[0]>=3952);
     if(!cross && (a[7] || b[7])) {
       for(const k of [0,1]) {
         if(k && b[0]===3916) continue;
@@ -69,7 +73,7 @@ export function palmRainbow() {
         g.quad(concrete,side(a,0),side(b,0),side(b,-.33),side(a,-.33));
       }
     }
-    if((a[5] || b[5]) && i%2) {
+    if(x<=3942 && (a[5] || b[5]) && i%2) {
       g.quad(white,at(a,-.22,.045),at(b,-.22,.045),at(b,-.08,.045),at(a,-.08,.045));
     }
     if(b[0]>=3916) {
@@ -78,9 +82,9 @@ export function palmRainbow() {
       // existing flush ramp away from the bus bay onto the raised bypass.
       const section=(r:Row)=>{
         const taper=strandTaper(r[0]), bypass=(r[8]+1.76)/4.96;
-        const center=r[8]+.86*taper*(1-bypass);
+        const center=r[8]+(.86*taper-r[5])*(1-bypass);
         const half=1.34-.62*taper+.22*bypass;
-        const point=(d:number,h=.055)=>at(r,r[5]+d,h+(r[8]<0?0:r[6]));
+        const point=(d:number,h=.055)=>at(r,r[5]+d,h+(d<0?0:r[6]));
         return {point,center,half,buffer:-3.65+1.85*taper};
       };
       const l=section(a), r=section(b);
@@ -90,10 +94,10 @@ export function palmRainbow() {
       else if(x<3982) stripe(green,l.center,r.center,l.half-.08,r.half-.08,.045);
       if(!cross) {
         for(const sign of [-1,1]) stripe(white,l.center+l.half*sign,r.center+r.half*sign,.05);
-        if(x>=3982) stripe(white,l.buffer,r.buffer,.06);
+        if(x>=3982) stripe(white,l.buffer-a[5],r.buffer-b[5],.06);
       }
     }
-    if(!cross && (x>4195 || x<4172) && x>3924 && i%4===1) {
+    if(!cross && (x>4197 || x<4170) && (x>3968 || x<3944) && x>3924 && i%4===1) {
       const [u,h,v]=lip(a,a[7]+2.45,-a[6]-.36);
       if(i%16===1) plants.palm([u,h,v],7+plants.random()*2);
       else plants.bush([u,h,v],.68,i%3===0);

@@ -80,7 +80,7 @@ if(arg==="--turns") {
     palmWest:west,
     palmMedians:buildPalmMedians(west),
     palmWalks:buildPalmWalks(west,crossing,loop,streets),
-    palmRainbow:buildPalmRainbow(),
+    palmRainbow:buildPalmRainbow(west.sections),
   };
   const corridor=palmCorridor(west,blocks.palmStation);
   const lanes=corridor.blocks.flatMap(b=>b.lanes);

@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import west from "../../avenlab-server/src/world/palmWest.json" with {type:"json"};
+import rainbow from "../../avenlab-server/src/world/palmRainbow.json" with {type:"json"};
+import { strandStops } from "../src/worldBuilder/roads/strandJunctions.ts";
+import { palmJunction } from "../src/worldBuilder/roads/approachPlan.ts";
+import { delawareAccess,splitAccess } from "../src/worldBuilder/roads/channelizedAccess.ts";
+import { californiaApproach } from "../src/worldBuilder/roads/californiaApproach.ts";
+import { onPalmWest } from "../src/world/palmWest.ts";
+import { palmRainbow } from "../src/world/palmRainbow.ts";
+import { signalLenses } from "../src/world/palmSignalCycle.ts";
+import { strandSignalPlans } from "../src/world/strandSignals.ts";
+import { roadSigns } from "../src/world/roadSigns.ts";
+
+function covers([x,,z],triangles) {
+  const side=([u,,v],[a,,b])=>(b-v)*(x-u)-(a-u)*(z-v);
+  return triangles.some(([a,b,c])=>Math.min(side(a,b),side(b,c),side(c,a))>=-1e-6);
+}
+
+test("Delaware separates a right in and right out and keeps its island in the native deck",()=>{
+  const {rows,point,length,island}=delawareAccess(west.sections);
+  const j=west.junctions.find(j=>j.name==="Delaware");
+  assert.equal(j.south,0);
+  assert.ok(j.rightOnly);
+  assert.equal(palmJunction(j).profile.control,"minor-stop");
+  const [a,,b]=rows.at(-1)[0],[x,,z]=rows.at(-1).at(-1);
+  assert.ok(Math.abs(Math.hypot(x-a,z-b)-7.9)<1e-6);
+  for(const [u] of rows.flat())assert.ok(Math.abs(u-j.x)<=j.half);
+  const concrete=rainbow.deck.slice(0,rainbow.asphaltStart);
+  for(const p of rows[0])assert.ok(west.sections.some(r=>r[0]===p[0] && r[3]===p[2]));
+  for(const s of [2,3,5,7,10,13,16,18])assert.ok(covers(point(s,0),concrete));
+  for(let s=0;s<length;s+=.5) {
+    const [a,,b]=point(s,0),[x,,z]=point(s,1);
+    const half=Math.hypot(x-a,z-b);
+    for(const d of [-1,1]) {
+      const width=Math.min(half,4.15);
+      for(const tire of [-.92,.92]) {
+        const p=point(s,d*(1-(width/2+tire)/half));
+        assert.ok(covers(p,west.deck),String(p));
+        assert.ok(!covers(p,island),String(p));
+      }
+    }
+  }
+  assert.throws(()=>splitAccess(rows[0].toReversed(),point(length,0)),/Order the lip/);
+});
+
+test("California arms project each vehicle head in lane order and skip the bike buffer",t=>{
+  const plans=strandSignalPlans(),stops=strandStops.filter(s=>s.control==="signal");
+  assert.equal(stops.length,8);
+  for(const [i,{centers,lanes,heading:[dx,dz]}] of stops.entries()) {
+    const {plan}=plans[i],{site:[x,,z],heads}=plan.masts[0];
+    assert.deepEqual(heads.map(h=>h.face),lanes.map(l=>l==="R"?"right":l==="L"?"left":"through"));
+    for(const [k,[a,,b]] of centers.entries()) {
+      assert.ok((x-a)*dx+(z-b)*dz>6);
+      assert.ok(Math.abs((b-z)*dx-(a-x)*dz-heads[k].r)<.001);
+    }
+    assert.ok(!covers([x,0,z],rainbow.street),"pole in street "+i);
+  }
+  for(const {plan} of plans.slice(stops.length)){
+    const [x,,z]=plan.masts[0].site;
+    assert.ok(!onPalmWest(x,z));
+  }
+  const layers=palmRainbow();
+  t.after(()=>layers.forEach(({geometry})=>geometry.dispose()));
+  assert.equal(roadSigns(layers).filter(s=>s.kind==="street").length,plans.length);
+  const lenses=layers.flatMap(({geometry})=>signalLenses(geometry));
+  for(const site of [4301,4183.635,3948.55]) {
+    const heads=plans.filter(p=>p.site===site).flatMap(p=>p.plan.masts.flatMap(m=>m.heads));
+    const at=lenses.filter(l=>l.x===site);
+    assert.equal(at.length,3*heads.length);
+    assert.ok(at.every(l=>l.movement));
+  }
+  assert.throws(()=>californiaApproach({axis:[0,0],heading:"east",street:"",curb:[0,0,0],lanes:[]}),/bearing/);
+});

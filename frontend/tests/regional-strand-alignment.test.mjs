@@ -112,7 +112,10 @@ test("The narrowing cycle buffer fits the shoulder before the bus bypass",()=>{
       continue;
     }
     const buffer=-3.65+1.85*strandTaper(x);
-    assert.ok(Math.abs(Math.min(...samples)-buffer+.06)<.004);
+    // The same layer now owns the vehicle lanes in this cross-section.
+    // The two edges of the bike buffer must still be in the original place.
+    for(const sign of [-1,1])
+      assert.ok(samples.some(d=>Math.abs(d-buffer+sign*.06)<.004));
     assert.ok(Math.max(...samples)<0,"paint crossed the outer curb");
   }
 });
