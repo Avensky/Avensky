@@ -4,7 +4,7 @@ import { palmTurns } from "../src/worldBuilder/roads/palmTurns.ts";
 import { palmLampSites } from "../src/world/palmAvenue.ts";
 import { roadSigns } from "../src/world/roadSigns.ts";
 import { westSection } from "../src/world/palmWestSurface.ts";
-import { streetStandards } from "../src/worldBuilder/roads/streetSection.ts";
+import { palmSection, streetStandards } from "../src/worldBuilder/roads/streetSection.ts";
 import { palmWest } from "../src/world/palmWest.ts";
 import { palmCrossing } from "../src/world/palmCrossing.ts";
 import { palmStation } from "../src/world/palmStation.ts";
@@ -14,9 +14,12 @@ import { palmSidewalk } from "../src/world/palmSidewalk.ts";
 import { faceElevation } from "../src/world/palmNorthGarden.ts";
 import station from "../../avenlab-server/src/world/palmStation.json" with {type:"json"};
 import medians from "../../avenlab-server/src/world/palmMedians.json" with {type:"json"};
+import guides from "../../avenlab-server/tests/fixtures/palm-turns.json" with {type:"json"};
+import west from "../../avenlab-server/src/world/palmWest.json" with {type:"json"};
 
 const id=({name,from,to,lane})=>[name,from,to,lane].join("/");
 const directions={east:[1,0],west:[-1,0],north:[0,-1],south:[0,1]};
+const earlyLefts=["12th/east/south/1","11th/west/north/1","10th/east/south/1"];
 
 test("The guide list respects Harris, the T junctions, right-only approaches and Saturn's double left",()=>{
   const expected=[];
@@ -68,6 +71,39 @@ test("South connections at Thermal and 18th stay eastbound while Thermal north s
     }
   }
 });
+
+test("Only three early lefts shift from an inner through lane to a full turn lane before the opening",()=>{
+  const turns=palmTurns();
+  const ahead=(t,x)=>directions[t.from][0]*(x-west.junctions.find(j=>j.name===t.name).x);
+  const long=turns.filter(t=>["10th","11th","12th"].includes(t.name) && ahead(t,t.route[0][0])>50);
+  assert.deepEqual(long.map(id).sort(),[...earlyLefts].sort());
+  for(const t of long) {
+    const dir=-directions[t.from][0];
+    let last=palmSection.edge(.5),mid=false;
+    for(const [x,y,z] of t.route) {
+      const distance=ahead(t,x);
+      if(distance<20)break;
+      const [,grade,crown,,,,,slope]=westSection(x),offset=dir*(z-crown);
+      assert.ok(Math.abs(y-grade+Math.abs(offset)*slope)<.001,id(t));
+      if(x===t.route[0][0])assert.ok(Math.abs(offset-palmSection.edge(.5))<.001,id(t));
+      assert.ok(offset<=last+.001 && last-offset<.12,id(t)+" smooth lane change");
+      if(Math.abs(offset-palmSection.edge(0))<.1)mid=true;
+      if(distance<=24)assert.ok(Math.abs(offset-palmSection.edge(-.5))<.001,id(t));
+      last=offset;
+    }
+    assert.ok(mid,id(t));
+  }
+});
+
+// Native driving interpolates the compressed steering inputs every 0.5 m.
+function nativeRoute(turn) {
+  const points=guides[id(turn)],route=[points[0]];
+  for(let i=1;i<points.length;i++) {
+    const a=points[i-1],b=points[i],n=Math.ceil(2*Math.hypot(b[0]-a[0],b[2]-a[2]));
+    for(let k=1;k<=n;k++)route.push(a.map((v,j)=>v+(b[j]-v)*k/n));
+  }
+  return {...turn,route};
+}
 
 // Check the triangles delivered to the renderer independently of the
 // sampled guide. Bin them in the same ten-metre cells as native paging.
@@ -129,7 +165,8 @@ test("All BRZ turn guides keep four tires on the rendered deck and the body clea
     ...palmLampSites(layers).map(({x,y,z})=>[x,y,z])];
   const beds=[...medians.beds,...station.beds];
   const failures=[];
-  for(const turn of palmTurns()) {
+  const turns=palmTurns();
+  for(const turn of [...turns,...turns.filter(t=>earlyLefts.includes(id(t))).map(nativeRoute)]) {
     const {route}=turn;
     const before=failures.length;
     const nearby=posts.filter(([x,,z])=>Math.hypot(x-route[0][0],z-route[0][2])<100);
