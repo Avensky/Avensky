@@ -133,3 +133,26 @@ test('shared world siren owner caps nearby voices and releases on stale data or 
  assert.ok(first.panners.every(p=>p.disconnected));assert.equal(second.sources.length,2);
  world.silence();assert.ok(second.panners.every(p=>p.disconnected));
 });
+
+
+test('a nearby silent ambulance preloads the exact recorded bank without starting a voice',async()=>{
+ const {ctx,sources,panners,output}=fakeGraph(), {bytes,spec}=await fixture();
+ let loads=0;
+ const bank=createRecordedSirenBank(ctx,async()=>{loads++;return bytes;},{wail:spec,yelp:spec});
+ const world=createWorldEmergencyAudio(()=>bank);
+ const runtime={context:ctx,output};
+ const entity={id:'ems',vehicle_id:AMBULANCE_ID,position:[2,0,0]};
+ const tick=90, received_at_ms=1000;
+ const run=(entities,now=1000)=>world.update(runtime,{tick,tick_dt_s:1/60,received_at_ms,entities},now,[0,0,0],[0,0,1],true,2);
+ run([{...entity,position:[120,0,0]}]);
+ run([{...entity,health:{defeated:true}}]);
+ run([{...entity,vehicle_id:'brz'}]);
+ run([entity],2600);
+ assert.equal(loads,0);
+ run([entity]);run([entity]);
+ assert.equal(loads,2);assert.equal(sources.length,0);assert.equal(panners.length,0);
+ await bank.prepare();
+ run([{...entity,emergency:{mode:'wail',changed_at_tick:90}}]);
+ assert.equal(sources.length,1);assert.equal(sources[0].buffer,bank.get('wail'));
+ assert.equal(loads,2);world.silence();
+});
