@@ -2,6 +2,25 @@
 // arterial lip. The approach may be skewed and have unequal corner grades.
 type P = number[];
 export const delaware = {x:4317, half:11, north:76};
+
+// Match the distance between tire probes on straight and curved portions
+// without moving either endpoint. Use horizontal distance on the grade.
+function metreSamples(points:P[]) {
+  const distances=[0];
+  for(let i=1;i<points.length;i++) {
+    const [x,,z]=points[i-1],[u,,v]=points[i];
+    distances.push(distances[i-1]+Math.hypot(x-u,z-v));
+  }
+  const length=distances.at(-1)!, count=Math.ceil(length);
+  let j=1;
+  return Array.from({length:count+1},(_,i)=>{
+    const s=length*(i/count);
+    while(s>distances[j]) j++;
+    const t=(s-distances[j-1])/(distances[j]-distances[j-1]);
+    return points[j-1].map((v,k)=>v+t*(points[j][k]-v));
+  });
+}
+
 export function splitAccess(lip:P[], end:P, lane=3.95) {
   const a=lip[0],b=lip.at(-1)!;
   const origin=a.map((v,k)=>(v+b[k])/2);
@@ -44,7 +63,36 @@ export function splitAccess(lip:P[], end:P, lane=3.95) {
     const [s,w]=bed[i],d=i?.14:-.14;
     panel(point(s+d,-w,-.04),rim[i][1],rim[i][2],point(s+d,w,-.04));
   }
-  return {rows,island,point,length};
+  // The caller supplies graded arterial points at distance s past each
+  // corner. Both curves start at that shoulder and end on the side road.
+  // Reverse just the departing path so both arrays follow traffic.
+  function guides(shoulder:(side:-1|1,s:number)=>P, inbound=6, outbound=20):[P[],P[]] {
+    if(![inbound,outbound].every(s=>Number.isFinite(s) && s>=6))
+      throw Error("Keep six metres of shoulder for each turn");
+    function path(side:-1|1,reach:number) {
+      const points:P[]=[];
+      for(let s=reach;s>6;s--) points.push(shoulder(side,s));
+      // A cubic tangent to both roads. Project the skew onto the arm so
+      // the tighter corner rounds later, clear of the sidewalk lip.
+      const skew=right[0]*exit[0]+right[2]*exit[2];
+      const a=shoulder(side,6),b=shoulder(side,0);
+      const c=point(side*skew*lane,side*.65),d=point(6,side*.65);
+      for(let i=0;i<32;i++) {
+        const t=i/32,u=1-t;
+        points.push(a.map((v,k)=>u*u*u*v+3*u*u*t*b[k]+3*u*t*t*c[k]+t*t*t*d[k]));
+      }
+      // Follow the flare outside the raised nose, then return to the
+      // lane centre. Leave room for the front axle at the far end.
+      for(let s=6;s<length-3;s+=.5) {
+        const t=Math.min(1,(s-6)/16);
+        points.push(point(s,side*(.65-.15*t*t*(3-2*t))));
+      }
+      points.push(point(length-3,side*.5));
+      return metreSamples(points);
+    }
+    return [path(1,inbound),path(-1,outbound).reverse()];
+  }
+  return {rows,island,point,length,guides};
 }
 
 export function delawareAccess(sections:P[]) {
