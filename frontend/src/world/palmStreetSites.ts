@@ -52,7 +52,14 @@ export function palmStreetSites() {
       });
     }
   }
-  for (const road of plan.roads) schedule(road,false);
+  // Preserve the original survey's sequence at the two run boundaries.
+  // Extending Saturn or the south end of 18th must not move fixtures on
+  // the other cross streets or restart the boulevard at a different seed.
+  for (const road of plan.roads) {
+    schedule(road,false);
+    if(road.name==="Saturn" && road.lanes===3) sequence.reset(2197409405);
+  }
+  sequence.reset(781088612);
   for (const link of plan.links) schedule(link,true);
   return sites;
 }

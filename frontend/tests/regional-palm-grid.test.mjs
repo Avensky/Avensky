@@ -5,6 +5,7 @@ import {gridCrossings} from "../src/worldBuilder/roads/palmGridLinks.ts";
 import trace from "../src/worldBuilder/roads/palmGridTrace.json" with {type:"json"};
 import plan from "../../avenlab-server/src/world/palmStreets.json" with {type:"json"};
 import {onPalmStreet} from "../src/world/palmWestSurface.ts";
+import {samplePalm} from "../src/world/palmAvenue.ts";
 
 const grid=edits=>Object.fromEntries(buildPalmGrid(edits).segments.map(s=>[s.id,s]));
 const first="saturn-palm-donax", next="saturn-donax-coronado", north="saturn-plaza-palm";
@@ -67,6 +68,30 @@ test("Six additional links cross Donax on level corners. Partial streets end wit
       for(const d of [-1,1])
         assert.ok(axis.rows.some(([s,c,e,k,f])=>Math.abs(s-x-d*w)<.001 && Math.abs(c-k-z)<.001 && e===y && f===0));
     }
+  }
+});
+
+test("Hollister to Saturn follows the mapped Coronado centerline independently of grade",()=>{
+  const [x,z]=grid()[next].points.at(-1);
+  const road=plan.links.find(s=>s.name==="Imperial Beach / Coronado");
+  const saturn=plan.roads.find(s=>s.name==="Saturn" && s.lanes===3);
+  const [lip,cross,height,width,fall]=saturn.rows.at(-1);
+  const [,center,y,half]=samplePalm(road.rows,x);
+  assert.deepEqual([cross,center,lip,height,fall],[x,z,z-half,y,0]);
+  assert.ok(road.openings.some(([s,w,n,,signal])=>s===x && w===width && n && signal));
+  assert.equal(plan.routes.coronadoWest[0][0],x-1);
+  assert.equal(plan.routes.saturnSouth.at(-1)[2],lip-11.5);
+  assert.equal(plan.routes.saturnNorth[0][2],lip-12.5);
+
+  const source=trace.coronadoWest.toReversed();
+  const [end,last]=road.rows.at(-1);
+  // Check every breakpoint from either piecewise-linear centerline.
+  // The real avenue has a slight drift, well within a single lane.
+  for(const [s] of [...road.rows,...source]) {
+    if(s<x || s>end)continue;
+    const [,actual]=samplePalm(road.rows,s);
+    assert.ok(Math.abs(actual-samplePalm(source,s)[1])<.4,"off trace at "+s);
+    assert.ok(Math.abs(actual-(z+(last-z)*(s-x)/(end-x)))<1.5,"bend at "+s);
   }
 });
 

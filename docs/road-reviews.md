@@ -110,6 +110,14 @@ connects to a receiving road here. The other signal heads show static red aspect
 The separate return loop, the overpass, Hollister / Outer Road and northbound ramps
 remain to be fitted. The southbound mainline is fitted only to the end of the trace.
 
+The [Hollister to Saturn aerial](https://staging.avensky.com/?ib-loop-check#palm-hollistersaturn)
+frames both ends of Coronado Avenue in landscape. The ramp signal is at Hollister.
+The street builder uses the shared Saturn and Coronado node at the other end,
+about 810 m west. Through this section it samples the mapped centerline directly.
+Only the estimated elevation blends into the regional terrain over 470 m.
+The transition back to the installed Thermal alignment runs west of Saturn through
+18th. The test compares both sets of centerline breakpoints and both junction lips.
+
 The builder continues the four southbound lanes from the Palm deck through the split.
 The reference establishes the lane sequence. Widening 170–132 m and 78–43 m before the
 stop bar, the 15 m right turn and vertical profile are estimates. The working centerline
@@ -138,10 +146,10 @@ keeps 64 m of overlap on departure. Fixtures use the existing shared models and 
 The CPU view can still draw plant geometry. The server independently pages 10 m collision
 tiles. Leaving the camera window never removes another driver's contact surface.
 
-For the trail-enabled plan, 764 samples visit a maximum of 24 of 32 blocks at once, with
-up to 14 detailed. The original grid used 13,006,152 bytes of position and normal arrays.
-The largest settled sample uses 3,038,544 bytes. While swapping owners, old and new arrays
-can overlap, reaching 3,797,784 bytes here. A stationary focus makes no new builds. Leaving
+For the trail-enabled plan, 774 samples visit a maximum of 24 of 32 blocks at once, with
+up to 14 detailed. The whole grid uses 13,112,928 bytes of position and normal arrays.
+The largest settled sample uses 3,044,880 bytes. While swapping owners, old and new arrays
+can overlap, reaching 3,820,680 bytes here. A stationary focus makes no new builds. Leaving
 the area releases all grid layers. These numbers exclude the plan, temporary construction
 data, shared models, native collision and GPU memory.
 
