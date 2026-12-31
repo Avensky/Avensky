@@ -102,6 +102,9 @@ test('shared portrait selection opens settings; only a complete X hold sets main
   assert(document.querySelector('[aria-label="Increase Ride height"]').disabled);
   await act(async()=>document.querySelector('[aria-label="Decrease Rebound"]').click());
   assert.equal(ridePayload("camaro").ride.rebound,0);
+  await act(async()=>rideButton("Baja").click());
+  assert.equal(ridePayload("camaro").ride.compression,1);
+  assert.equal(ridePayload("camaro").ride.height,2);
   await act(async()=>rideButton("Circuit").click());
   assert.match(details(),/6\.57 in/);
   await act(async()=>rideButton("Stock").click());

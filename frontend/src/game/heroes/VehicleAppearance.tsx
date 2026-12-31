@@ -549,7 +549,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
                 onPress={()=>preview({trailKit})}>{trailKits[trailKit]}</GameButton>)}
           </div>
           <p>Rally adds four driving lights. Baja adds a reinforced guard.{coastBody && " Both include mudflaps."}
-            {" "}For the matching suspension, choose Rally or Baja under Tires.</p>
+            {" "}For the matching suspension, choose Rally or Baja under Upgrades → Suspension.</p>
         </>}
         {page==="kits" && !coastBody && <>
           {kitSlots.includes("spoiler") && <WingReadout vehicle={vehicle} current={current}/>}

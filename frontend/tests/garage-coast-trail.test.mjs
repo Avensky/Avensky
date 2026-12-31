@@ -5,8 +5,7 @@ import { mountHood } from "../src/vehicles/cosmetics/hoodFit.ts";
 import { heroAppearanceForSave, normalizeHeroAppearance } from "../src/vehicles/cosmetics/heroLoadouts.ts";
 import { sharedUpgrades } from "../src/vehicles/cosmetics/sharedUpgrades.ts";
 import { hoodModels } from "../src/vehicles/cosmetics/hoodOptions.ts";
-import { applyRoadSetup, checkRoadSetup, rideFor, ridePayload } from "../src/net/rideSetup.ts";
-import { tiresFor } from "../src/net/tireSetup.ts";
+import { ridePresets, rideFor, ridePayload, saveRide } from "../src/net/rideSetup.ts";
 
 test("an FR-S and Sierra can exchange supported gear without replacing a body kit or registration",()=>{
   const look=normalizeHeroAppearance({trailKit:"baja",coast_base:"frs",coast_kit:"v2"},"brz");
@@ -59,15 +58,15 @@ test("rail needs both supports, follows the hood, responds to lights and leaves 
 
 test("Rally and Baja use the ordinary ride protocol and revert without active suspension flags",()=>{
   for(const model of ["brz","sierra","camaro","ae86"]) {
-    for(const [name,lift] of [["rally",1],["baja",2]]) {
-      applyRoadSetup(model,name);
+    for(const name of ["Rally","Baja"]) {
+      saveRide(model,ridePresets[name]);
       const ride=rideFor(model);
-      assert.equal(ride.height,lift);
+      assert.equal(ride.height,2);
       assert.ok(ride.rebound>0 && ride.front<0 && ride.rear<0);
       assert.deepEqual(ridePayload(model),{ride});
-      assert.equal(checkRoadSetup(ride,tiresFor(model),{}).preset,name);
+      assert.equal(ride.compression, name==="Baja"?1:-1);
     }
-    applyRoadSetup(model,"factory");
+    saveRide(model,ridePresets.Stock);
     assert.deepEqual(ridePayload(model),{});
   }
 });

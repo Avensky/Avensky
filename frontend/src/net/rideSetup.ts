@@ -3,6 +3,12 @@ import { nitrousRequest } from "../game/heroes/cabinLayout.ts";
 import { airPresetFor, hydraulicPresetFor, isSetting, sameRide, suspensionSettings, type SettingId } from "./suspensionKits.ts";
 export const stockRide = Object.freeze({ height: 0, spring: 0, compression: 0, rebound: 0, front: 0, rear: 0 } as const);
 export type Ride = Record<keyof typeof stockRide, number>;
+export const ridePresets: Record<string, Ride> = {
+  Stock: stockRide,
+  Circuit: { height: -1, spring: 1, compression: 1, rebound: 1, front: 1, rear: 0 },
+  Rally: { height: 2, spring: -2, compression: -1, rebound: 1, front: -1, rear: -1 },
+  Baja: { height: 2, spring: 0, compression: 1, rebound: 1, front: -1, rear: -1 },
+};
 const entries = new Map<string, Ride>();
 const listeners = new Set<() => void>();
 const key = (vehicle: string) => "avensky.ride.v1." + vehicle;
@@ -101,8 +107,6 @@ export const roadSetups = {
   factory: { label: "Factory", compound: "road", setting: "stock" },
   wet: { label: "Wet road", compound: "rain", setting: "stock" },
   sport: { label: "Dry sport", compound: "track", setting: "sport" },
-  rally: { label: "Rally", compound: "road", setting: "gravel" },
-  baja: { label: "Baja", compound: "road", setting: "desert" },
 } as const;
 export type RoadSetup = keyof typeof roadSetups;
 
