@@ -238,7 +238,16 @@ async fn regional_bus_riders_change_pose_in_motion_and_return_to_parked_car() {
     assert!(!sim.physics.ctf_reset_players.contains(&guest));
     let frame: Value = serde_json::from_str(&legacy_rx.borrow().as_ref().unwrap().snapshot).unwrap();
     let entities = frame["data"]["entities"].as_array().unwrap();
-    assert_eq!(entities.len(), 2);
+    // A disconnected passenger can retain a parked body for reconnect.
+    // The snapshot must contain the room's exact roster, while only the
+    // still-boarded rider contributes to the bus manifest and mass.
+    let mut actual: Vec<_> = entities.iter().map(|e| e["id"].as_str().unwrap()).collect();
+    let mut expected: Vec<_> = sim.game.entities.keys().map(String::as_str).collect();
+    actual.sort_unstable();
+    expected.sort_unstable();
+    assert_eq!(actual, expected);
+    assert!(entities.iter().all(|e| e["id"] == driver || e.get("bus_riders").is_none()));
+    check_mass(&sim, 75.);
     let host = entities.iter().find(|e| e["id"] == driver).unwrap();
     assert_eq!(host["bus_riders"], json!([[guest, 0, true]]));
     assert_eq!(host["position"][2].as_f64().unwrap() as f32, end.z);
