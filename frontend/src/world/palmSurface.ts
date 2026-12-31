@@ -2,6 +2,8 @@ import { BufferAttribute, type BufferGeometry } from "three";
 import plan from "../../../avenlab-server/src/world/palmCrossing.json" with { type: "json" };
 import cycle from "../../../avenlab-server/src/world/palmCycle.json" with { type: "json" };
 import junction from "../../../avenlab-server/src/world/palmNorth.json" with { type: "json" };
+import { exit4Earth } from "./palmExit4Surface.ts";
+import { crossingY } from "./palmCrossing.ts";
 import { mainEarth, supersededMain } from "./palmMainSurface.ts";
 import { supersededStation } from "./palmStationSurface.ts";
 import { supersededWest } from "./palmWestSurface.ts";
@@ -50,6 +52,13 @@ function freewayBank(x:number,y:number,z:number) {
   const [s,west,east,l,r]=samplePalm(junction.exit,z);
   cut(s,west,east,Math.min(l,r));
   return floor;
+}
+
+// Shared street scenes without the installed Coronado exit never opt in.
+export function interchangeInfill(x:number,y:number,z:number) {
+  if(x<6900 || x>8052 || z<14500 || z>16172)return y;
+  if(x<=7260 && z<=15122)y=palmEarth(x,crossingY(x,y,z,false),z);
+  return exit4Earth(x,y,z);
 }
 
 export function palmEarth(x:number,y:number,z:number) {

@@ -63,3 +63,20 @@ test("The new northbound connector clears high terrain on both wheel paths throu
     }
   }
 });
+
+test("Infill outside signed tiles follows the interchange cuts and leaves distant survey alone",async()=>{
+  const {buildBackdrop}=await import("../src/world/regionalBackdrop.ts");
+  const {interchangeInfill}=await import("../src/world/palmSurface.ts");
+  for(const [x,z] of [[7264,15152],[7536,15424],[7152,14800]]){
+    const sample=lower=>buildBackdrop(x,z,[],false,false,lower)[0].geometry.getAttribute("position");
+    const base=sample(),fitted=sample(interchangeInfill);
+    let lowered=0;
+    for(let i=0;i<base.count;i++) {
+      const u=base.getX(i),v=base.getZ(i),y=base.getY(i);
+      assert.ok(Math.abs(fitted.getY(i)-interchangeInfill(u,y,v))<.001);
+      if(fitted.getY(i)<y-.1)lowered++;
+    }
+    assert.ok(lowered>15);
+  }
+  assert.equal(interchangeInfill(6980,14,9800),14);
+});

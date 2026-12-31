@@ -6,6 +6,7 @@ import {
 import { coastalScene } from "./coastalScene.ts";
 import { palmStation } from "./palmStation.ts";
 import { onPalmStation } from "./palmStationSurface.ts";
+import { interchangeInfill } from "./palmSurface.ts";
 import { onPalmDeck, palmCrossing } from "./palmCrossing.ts";
 import { onPalmWest, palmWest } from "./palmWest.ts";
 import { palmMain, nearPalmMain } from "./palmMain.ts";
@@ -80,7 +81,7 @@ export function streamRoadSectors(
   const pending = new Map<string, AbortController>();
   const retryAt = new Map<string, number>();
   const dispose = (layers: Layer[]) => layers.forEach(({ geometry }) => geometry.dispose());
-  const scene = usesCoastalFrame(manifest) ? coastalScene(signal, loaded, display) : undefined;
+  const scene = usesCoastalFrame(manifest) ? coastalScene(signal, loaded, display, undefined, exit4 ? interchangeInfill : undefined) : undefined;
   const clear = (key: string) => {
     const old = loaded.get(key);
     if (!old) return;

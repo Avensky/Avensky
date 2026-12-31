@@ -185,7 +185,7 @@ export function createPalmVegetation(root: Object3D, signal: AbortSignal, start 
       return Array.from(batches.values(),b=>b.summary()).join(" ");
     },
     replace(key: string, layers: Layer[]) {
-      if (signal.aborted || !key.startsWith("palm-")) return;
+      if (signal.aborted || !(key==="coastal-relief" || key.startsWith("palm-"))) return;
       const old = sectors.get(key);
       if (old) hidePlantProxies(old.layers,new Set());
       const plants = plantPlacements(layers);
