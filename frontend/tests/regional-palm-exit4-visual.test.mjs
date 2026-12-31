@@ -46,7 +46,9 @@ test("Both Exit 4 detail levels use the native lane and bank triangles exactly o
     }
     const lamps=palmLampSites(layers),signs=roadSigns(layers);
     assert.equal(lamps.filter(l=>l.mastGround===undefined).length,details.lamps.length);
-    assert.equal(lamps.filter(l=>l.mastGround!==undefined).length,5);
+    const masts=lamps.filter(l=>l.mastGround!==undefined);
+    assert.equal(masts.filter(l=>l.x<7500).length,4);
+    assert.equal(masts.filter(l=>l.x>=7500).length,3);
     for(const l of lamps) {
       if(exit4KeyAt(l.x,l.z)) {
         // One Coronado bridge lamp now projects over the paved median.

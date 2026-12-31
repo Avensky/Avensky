@@ -107,7 +107,7 @@ export function PalmDriveView({ receipt, frame, mode }: Props) {
           last = now;
           const choice = lens.current, pose = frame.current;
           const vista = palmVistas[choice === "chase" ? "overview" : choice];
-          const night = choice==="night" || choice==="palmlights";
+          const night = choice==="night" || choice==="palmlights" || choice==="hollisterlights";
           const moving = validPose(pose);
           const chase = choice === "chase" && moving;
           if (choice !== priorMode) {

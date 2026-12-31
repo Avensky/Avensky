@@ -2,7 +2,7 @@ import {freewayMedian} from "./freewayMedian.ts";
 import {buildCoronadoOverpass,southLoopThroat} from "./coronadoOverpass.ts";
 import {buildCoronadoNorth} from "./coronadoNorth.ts";
 import trace from "./palmGridTrace.json" with {type:"json"};
-import { coronadoCenter } from "./centerTurnLane.ts";
+import { coronadoCenter, hollisterNorth } from "./centerTurnLane.ts";
 import { gradeStreet } from "./palmStreets.ts";
 import { samplePalm } from "../../world/palmAvenue.ts";
 import { coronadoExit, ease, exitApproach } from "./exitApproach.ts";
@@ -196,12 +196,13 @@ export function buildPalmExit4(crossing:{south:P[];north:P[]},streets:{links:{ro
     block(x,corner+.16,x+1.1,mid-2.5*w-.16,18);
   const northStop=edge+4;
   for(const z of [edge+.5,northStop-.8])block(westCurb,z,eastCurb,z+.14);
-  block(cx+.5,northStop,cx+7.3,northStop+.42);
+  const {inside,split:laneSplit,outside}=hollisterNorth;
+  block(cx+inside,northStop,cx+outside,northStop+.42);
   for(const d of [-.43,.43])block(cx+d-.07,northStop,cx+d+.07,south,4);
-  for(const d of [3.9,7.3])block(cx+d-.07,northStop+.42,cx+d+.07,south);
+  for(const d of [laneSplit,outside])block(cx+d-.07,northStop+.42,cx+d+.07,south);
   for(let z=northStop+5;z<south-.1;z+=6.5)
-    block(cx+7.37,z,eastCurb-.12,z+.1);
-  arrow((u,v)=>point(cx+2.2-u,grade+.044,northStop+7-v),"left");
+    block(cx+outside+.07,z,eastCurb-.12,z+.1);
+  arrow((u,v)=>point(cx+(inside+laneSplit)/2-u,grade+.044,northStop+7-v),"left");
 
   // Stamp in driver coordinates. Left points toward positive X and
   // forward follows the ramp tangent. Each corner lies on the local grade.
