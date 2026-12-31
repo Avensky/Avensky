@@ -1,7 +1,7 @@
 import west from "../../../../avenlab-server/src/world/palmWest.json" with {type:"json"};
 import rainbow from "../../../../avenlab-server/src/world/palmRainbow.json" with {type:"json"};
 import { strandTaper } from "../../world/strandAlignment.ts";
-import { forkApproach } from "./palmFork.ts";
+import { palmThrough } from "./streetSection.ts";
 import strand from "./strandTrace.json" with {type:"json"};
 
 type Point=[number,number,number];
@@ -54,7 +54,8 @@ function atZ(rows:number[][],z:number,axis:0|1) {
 export function strandEntry(lane:0|1):Point[] {
   const ninth=west.junctions.find(j=>j.name==="9th")!;
   const path=west.sections.filter(row=>row[0]<=ninth.x).reverse().map((row):Point=>{
-    const [x,y,c,,,,,fall]=row, z=forkApproach(row).lanes[lane].center;
+    const [x,y,c,,,,,fall]=row, {bike,through,split}=palmThrough(row);
+    const z=(through+(lane===0?bike:split))/2;
     return [x,y-Math.abs(z-c)*fall,z];
   });
   const [,y0,z0]=path.at(-1)!, [,lip,north]=rainbow.edge[0];

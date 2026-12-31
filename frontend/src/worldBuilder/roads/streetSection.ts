@@ -49,3 +49,12 @@ export function streetSection({lanes:input,bikes,left,right}:SectionOptions) {
     width:sides[0].outside+sides[1].outside,side:(sign:StreetSide)=>sides[sign===-1?0:1]};
 }
 export const palmSection=streetSection(palmOptions);
+
+// Westbound at Delaware. Share the curb-side through lanes with headless
+// drives without importing the median renderer or its game dependencies.
+export function palmThrough([x,,c,north]:number[]) {
+  // Parking widens the north curb farther east. It is outside the bike lane.
+  const bike=x<4400?north+palmSection.shoulder:c-palmSection.traffic;
+  const through=c-palmSection.edge(2), split=c-palmSection.edge(1);
+  return {bike,through,split};
+}

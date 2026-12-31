@@ -37,6 +37,8 @@ on:
       - 'frontend/src/world/palmFreeDrive.ts'
       - 'frontend/src/world/strandAlignment.ts'
       - 'frontend/src/worldBuilder/roads/palmFork.ts'
+      - 'frontend/src/worldBuilder/roads/streetSection.ts'
+      - 'frontend/src/worldBuilder/roads/curbParking.ts'
       - 'frontend/src/worldBuilder/roads/strand*'
       - 'avenlab-server/src/world/regional_mixed_room/palm/tests/corridor.rs'
 permissions: {}
