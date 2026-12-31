@@ -1,23 +1,24 @@
 import { gradedStreet } from "./gradedStreet.ts";
 import { palmSection, palmOptions } from "./streetSection.ts";
 import { fitTurnPockets, intersectionMedians, pocketFactor, pocketTaper, type MedianOpening } from "./intersectionMedian.ts";
+import { keepsPalmMedian } from "./palmAccess.ts";
 import { westShift } from "./palmWest.ts";
 import { avenueGrade, avenueLanes } from "../../world/palmAvenue.ts";
 import west from "../../../../avenlab-server/src/world/palmWest.json" with { type:"json" };
 
-const crosswalkClearance=6.4;
+const crosswalkClearance=6.4,westEnd=6490;
 
-// Block reported as continuous. The offset Thermal north entrance on
-// the far side of 18th is a different, right-in/right-out connection.
+// The same raised bed passes the Thermal and 18th side roads all the
+// way to the Saturn signal footing. Turn lanes narrow it only at the ends.
 export function palmDividerBlock(streets=west.junctions) {
-  const start=streets.find(j=>j.name==="16th")!,end=streets.find(j=>j.name==="Thermal")!;
-  return {from:start.x+start.half+crosswalkClearance,to:end.x-end.half-crosswalkClearance};
+  const start=streets.find(j=>j.name==="16th")!,end=streets.find(j=>j.name==="Saturn")!;
+  return {from:start.x+start.half+crosswalkClearance,to:Math.min(westEnd,end.x-end.half-crosswalkClearance)};
 }
 
 function openingsFor(streets:typeof west.junctions):MedianOpening[] {
   // Estimated from the long concrete separators by the car wash and
   // west of Saturn. Leave room for a planted bed before each eastbound bay.
-  const crossings=streets.map(j=>({
+  const crossings=streets.filter(j=>!keepsPalmMedian(j.name)).map(j=>({
     ...j,turnBay:j.half>=7,
     forwardReach:j.name==="13th"?76:j.name==="Saturn"?90:undefined,
     backwardReach:j.name==="13th"?99:undefined,
@@ -73,7 +74,7 @@ export function buildPalmMedians(deck:Pick<typeof west,"sections"|"junctions">=w
     if(reach) for(let k=0;k<=pocketTaper(j,reach);k++)stations.push(j.x-d*(reach-k));
   }
   const beds=intersectionMedians({
-    from:4216,to:6490,openings,stations,
+    from:4216,to:westEnd,openings,stations,
     roundTip:x=>openings.some(j=>j.taper && Math.abs(j.x-x)<=j.half+1),
     limits:x=>{const c=row(x).divider;return [palmDivider(x,c,-1,openings),palmDivider(x,c,1,openings)];},
     grade:(x,z)=>row(x).grade(z),
@@ -82,7 +83,7 @@ export function buildPalmMedians(deck:Pick<typeof west,"sections"|"junctions">=w
   // Fail the bake instead of publishing a crossing through a confirmed curb.
   const {from,to}=palmDividerBlock(deck.junctions);
   if(!beds.some(b=>Math.abs(b[0][0]-from)<.001 && Math.abs(b.at(-1)![0]-to)<.001))
-    throw Error("Palm needs one continuous median between 16th and Thermal");
+    throw Error("Palm needs one continuous median between 16th and Saturn");
   // Use the actual turn-lane edges east of Saturn. Leave the narrow paint
   // separation, signal opening and structural bridge parapets alone.
   beds.push(...intersectionMedians({ from:6526,to:6740,openings:[],

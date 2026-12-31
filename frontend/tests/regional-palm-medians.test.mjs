@@ -43,6 +43,10 @@ test("The median bake matches road edges, crosswalk openings and both BRZ axles 
   const {beds}=medians;
   assert.ok(beds.some(b=>b[0][0]>6515));
   for(const {x,half} of [...west.junctions,{x:4301,half:22.6}]) {
+    if(x===6171 || x===6372) {
+      assert.ok(beds.some(b=>b[0][0]<x-half && b.at(-1)[0]>x+half));
+      continue;
+    }
     for(const bed of beds)
       assert.ok(bed.at(-1)[0]<=x-half-6.399 || bed[0][0]>=x+half+6.399);
   }
@@ -113,7 +117,7 @@ test("Palm uses a bare Saturn-width return, full turn lane and direction-specifi
   let lefts=0;
   for(const j of west.junctions)for(const d of [-1,1]) {
     if(j.name==="Saturn" && d<0)continue; // Separate I-5 double left.
-    const enabled=j.half>=7 && (d<0?j.south:j.north)>0;
+    const enabled=j.name!=="Thermal" && j.half>=7 && (d<0?j.south:j.north)>0;
     const x=j.x-d*24, [,,c]=westSection(x);
     assert.equal(palmPocket(x,d),Number(enabled),j.name+" "+d);
     if(!enabled)continue;
@@ -134,7 +138,7 @@ test("Palm uses a bare Saturn-width return, full turn lane and direction-specifi
       if(dist>0)assert.ok(dist-p.radius>=reach,j.name+" vegetation in turn at "+p.x);
     }
   }
-  assert.equal(lefts,9);
+  assert.equal(lefts,8);
   assert.ok(medians.concrete[site(6540)].every(Boolean));
   assert.ok(plants.some(p=>p.kind==="palm" && p.x>4942 && p.x<4998));
   for(const [start,end] of [[5251.4,5282],[6383.4,6416]])
@@ -205,12 +209,18 @@ test("West of 16th one edge stays straight as the planted bed narrows to bare co
   });
 });
 
-test("Palm has one uninterrupted island between the 16th and Thermal crossings",t=>{
-  const from=5950.4,to=6157.6;
+test("Palm has one uninterrupted island between the 16th and Saturn crossings",t=>{
+  const from=5950.4,to=6490;
   const index=medians.beds.findIndex(b=>b[0][0]===from && b.at(-1)[0]===to);
   assert.ok(index>=0);
   const rows=medians.beds[index],cap=medians.concrete[index];
   assert.equal(cap.length,rows.length-1);
+  for(const x of [6171,6372,6392]) {
+    assert.ok(!palmOpenings.some(o=>o.x===x));
+    for(const d of [-1,1])assert.equal(palmPocket(x-d*24,d),0);
+    const [,,n,,s]=samplePalm(rows,x);
+    assert.ok(Math.abs(s-n-6.08)<.002);
+  }
   const edited=structuredClone(west);
   edited.junctions.push({...west.junctions.find(j=>j.name==="16th"),name:"Inferred entrance",x:6050});
   assert.throws(()=>buildPalmMedians(edited),/continuous median/);

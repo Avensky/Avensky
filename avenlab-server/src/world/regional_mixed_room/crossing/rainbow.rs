@@ -340,19 +340,18 @@ fn regional_palm_walks_page_across_the_seam_without_granting_road_access() {
             );
         }
     }
-    let bed = access.medians.beds.iter().max_by_key(|b| b.len()).unwrap();
-    let [x, a, n, b, s] = bed[bed.len() / 2];
+    let [x, a, n, b, s] = access.medians.beds.iter().find_map(|bed| at(bed, 5700.)).unwrap();
     probes.push(([x, (a + b) * 0.5, (n + s) * 0.5], Surface::Dirt as u128));
-    // One raised strip between the 16th and Thermal crosswalks. Probe
+    // One raised strip between the 16th and Saturn crosswalks. Probe
     // every panel, both sides of material changes and every page seam.
     let (bed, panels) = access
         .medians
         .beds
         .iter()
         .zip(&access.medians.concrete)
-        .find(|(rows, _)| rows[0][0] <= 5950.5 && rows.last().unwrap()[0] >= 6157.5)
-        .expect("continuous Palm divider from 16th to Thermal");
-    assert!(bed[0][0] >= 5950. && bed.last().unwrap()[0] <= 6158.);
+        .find(|(rows, _)| rows[0][0] <= 5950.5 && rows.last().unwrap()[0] >= 6489.9)
+        .expect("continuous Palm divider from 16th to Saturn");
+    assert!(bed[0][0] >= 5950. && bed.last().unwrap()[0] <= 6490.6);
     assert!(panels[0] && *panels.last().unwrap() && panels.contains(&false));
     for (pair, &concrete) in bed.windows(2).zip(panels) {
         let west = pair[0][0];

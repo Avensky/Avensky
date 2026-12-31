@@ -4,6 +4,7 @@ import { coronadoCenter, coronadoLanes } from "./centerTurnLane.ts";
 import { coronadoExit, coronadoNorthExit } from "./exitApproach.ts";
 import trace from "./palmGridTrace.json" with {type:"json"};
 import { gridCrossings, southAxis } from "./palmGridLinks.ts";
+import { keepsPalmMedian } from "./palmAccess.ts";
 import { streetFlow, streetSection, type DirectedLanes } from "./streetSection.ts";
 
 type Counts=DirectedLanes & {center:boolean};
@@ -18,6 +19,7 @@ type Segment={
   stopLines?:Record<"westbound"|"eastbound"|"northbound"|"southbound",number>;
   bikes?:boolean;
   palmAccess?:"right-in-out";
+  raisedMedian?:boolean;
   source:"photo"|"mapped"|"estimate"|"inherited"|"verified"|"selected";
 };
 const pair=(n:number,center=false):Counts=>({forward:n,backward:n,center});
@@ -50,6 +52,7 @@ function survey() {
     const group=key(name)+"-south", source=kind==="connector"?"mapped":"estimate";
     add(key(name)+"-palm-donax",street,"Palm","Donax",slice(guide,saturn?north.at(-1)!:palm,donax),kind,true,saturn?pair(2):counts,group,saturn?"photo":source);
     if(saturn) list[list.length-1].queue=saturnSouth;
+    if(keepsPalmMedian(name))list.at(-1)!.palmAccess="right-in-out";
     if(south) {
       const dest=south[0]>=trace.coronadoWest.at(-1)![0]?"Coronado":"IB Blvd";
       add(key(name)+"-donax-"+key(dest),street,"Donax",dest,slice(guide,donax,south),kind,true,counts,group,source);
@@ -90,6 +93,7 @@ function survey() {
   for(const [i,a] of crossings.slice(0,-1).entries()) {
     const b=crossings[i+1];
     add("palm-"+key(b.name),"Palm Ave",b.name,a.name,slice(east,b.palm,a.palm),"arterial",true,pair(3),"palm-west");
+    if(keepsPalmMedian(a.name) || keepsPalmMedian(b.name))list.at(-1)!.raisedMedian=true;
     add("donax-"+key(a.name),"Donax Ave",a.name,b.name,slice(trace.donaxEast,a.donax,b.donax),"connector",true,pair(1),"donax");
   }
   const boundary=trace.coronadoWest.at(-1)!;
@@ -174,7 +178,8 @@ export function buildPalmGrid(edits:Record<string,GridEdit>={}) {
     const {forward,backward}=streetFlow(change);
     if(backward && ["ramp","freeway","fork"].includes(s.kind))throw Error("One-way movement at "+id);
     if(change.center && !(forward && backward))throw Error("A shared turn lane needs both directions.");
-    s.lanes={forward,backward,center:change.center};
+    // Preserve saved through counts when an old edit predates the divider.
+    s.lanes={forward,backward,center:!s.raisedMedian && change.center};
     s.source=change.verified?"verified":"selected";
     selected.push(s);
   }
@@ -186,7 +191,7 @@ export function buildPalmGrid(edits:Record<string,GridEdit>={}) {
     let suggestedFrom:string|undefined;
     if(!selected.includes(s) && peers.length && peers.every(p=>JSON.stringify(p.lanes)===JSON.stringify(peers[0].lanes))) {
       s.source="inherited";
-      s.lanes=peers[0].lanes;
+      s.lanes=s.raisedMedian && peers[0].lanes ? {...peers[0].lanes,center:false} : peers[0].lanes;
       suggestedFrom=peers[0].id;
     }
     return {...s,lengthM,suggestedFrom,section:s.lanes?layout(s.lanes):null};

@@ -22,8 +22,12 @@ test("The guide list respects Harris, the T junctions, right-only approaches and
   const expected=[];
   for(const name of ["Harris","Hollister","Saturn","18th","Thermal","16th","Georgia","13th",
     "Florence","12th","Florida","11th","10th","Emory","9th"]) {
+    if(name==="Thermal" || name==="18th") {
+      expected.push([name,"west","south",1],[name,"south","east",1]);
+      continue;
+    }
     for(const side of ["north","south"]) for(const main of ["east","west"]) {
-      if(side==="north" && ["18th","Thermal","16th","Georgia"].includes(name))continue;
+      if(side==="north" && ["16th","Georgia"].includes(name))continue;
       if(!(name==="Harris" && main==="east" && side==="south"))expected.push([name,main,side,1]);
       expected.push([name,side,main,1]);
     }
@@ -51,6 +55,18 @@ test("The guide list respects Harris, the T junctions, right-only approaches and
     assert.ok(length>32,id(t));
   }
   assert.throws(()=>palmTurns(0));
+});
+
+test("South connections at Thermal and 18th stay eastbound while Thermal north stays westbound",()=>{
+  const turns=palmTurns();
+  for(const name of ["Thermal","18th","Thermal North"]) {
+    const legs=turns.filter(t=>t.name===name);
+    assert.equal(legs.length,2);
+    for(const turn of legs)for(const [x,,z] of turn.route) {
+      const side=name==="Thermal North"?-1:1;
+      assert.ok(side*(z-westSection(x)[2])>3,id(turn));
+    }
+  }
 });
 
 // Check the triangles delivered to the renderer independently of the

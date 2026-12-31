@@ -23,18 +23,19 @@ Use `intersectionMedians` in `worldBuilder/roads/intersectionMedian.ts` for a di
 
 Compare [the left-turn divider at 11th](https://staging.avensky.com/?ib-loop-check#palm-pocket) with [the wider planted median](https://staging.avensky.com/?ib-loop-check#palm-median). On the regular 3+3 section the 6.08 m bed curves down to a bare 0.75 m concrete divider, taken from Saturn. The 3.55 m auxiliary lane opens 47 m from the center with a 13 m taper. At 11th this leaves 21.5 m of queue before the stop line. The entire taper stays free of planting. A panel flag drives both the visible concrete and native firm surface. At Thermal and 16th only westbound has a receiving street for a left turn. The crossing remains open, with no eastbound left or U-turn arrow inferred. Preserve Saturn’s separately fitted double left and the beach fork.
 
-### Palm from 16th to Thermal
+### Palm from 16th to Saturn
 
-[Inspect the whole median](https://staging.avensky.com/?ib-loop-check#palm-16th-thermal)
-or select **Close up** and drag along the curb. This road preview opens
+[Inspect the whole median](https://staging.avensky.com/?ib-loop-check#palm-16th-saturn)
+or select a street and drag along the curb. This road preview opens
 after sign-in without requesting a player connection.
 
-Keep one raised island between the 16th Street and Thermal Avenue
-crosswalks. The current fit leaves 207.2 m of continuous divider.
-The left pocket narrows the island near 16th. Concrete joins the
-planted bed without a driveway opening. The separate north entrance
-to Thermal past 18th remains right-in and right-out only. The geometry
-build checks for one continuous bed, and the native walking test checks
+Keep one raised island between the 16th Street and Saturn Boulevard
+turn openings. The current fit leaves 539.6 m of continuous divider.
+The left-turn pockets narrow the island near the ends. Concrete joins
+the planted bed without a driveway opening. Both Thermal entrances and
+18th Street allow right turns in and out only. Thermal's crosswalk stripes
+stop on each side of the island. The geometry build checks for one
+continuous bed, and the native walking test checks
 vehicle contact across its concrete, soil and 10 m loading boundaries.
 
 ### Palm westbound at 16th and 13th
@@ -724,8 +725,8 @@ Keep the yellow separation on open, undivided pavement.
 After regenerating the blocks, run `node frontend/build-palm-blocks.mjs --turns`
 to write steering guides for native tests. Then run the normal `--check` and
 `node --test frontend/tests/regional-palm-turns.test.mjs`. The inventory checks
-115 movements with a second left-turn path westbound on Palm and in both
-directions on Saturn for 118 paths in all. Tire checks sample the rendered pavement every half metre
+111 movements with a second left-turn path westbound on Palm and in both
+directions on Saturn for 114 paths in all. Tire checks sample the rendered pavement every half metre
 or less, independently of the compressed native guides.
 
 Run `cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_palm_turns_drive`

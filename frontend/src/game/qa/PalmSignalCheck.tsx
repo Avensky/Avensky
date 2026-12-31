@@ -40,7 +40,8 @@ type Stop = typeof stops[number];
 const {from,to}=palmDividerBlock();
 const midpoint=(from+to)/2;
 const [,level,axis]=samplePalm(west.sections,midpoint);
-const divider:Stop={x:midpoint,y:level,z:axis,name:"16th St – Thermal Ave",lights:false};
+const divider:Stop={x:midpoint,y:level,z:axis,name:"16th St – Saturn Blvd",lights:false};
+const dividerStops=west.junctions.filter(j=>["16th","Thermal","18th","Saturn"].includes(j.name));
 const saturnIndex=stops.findIndex(stop=>stop.x===saturn);
 const headings=["Northbound","Southbound","Eastbound","Westbound"] as const;
 type Heading=typeof headings[number];
@@ -59,11 +60,12 @@ const saturnViews={
 function Intersection({stop,high,heading,seconds,position=midpoint}:{
   stop:Stop;high:boolean;heading:Heading;seconds:number;position?:number;
 }) {
-  const {scene,get,invalidate,size}=useThree();
+  const {get,invalidate,size}=useThree();
   const tick=useRef<((seconds:number)=>boolean)|null>(null);
   const {x,y,z}=stop;
   const section=x>7238?"station":x>6600?"bridge":x>6200?"saturn":"west";
   useLayoutEffect(()=>{
+    const {scene}=get();
     const life=new AbortController();
     const lights=createPalmSignalCycle(life.signal);
     const lamps=createPalmStreetlights(scene,life.signal);
@@ -76,14 +78,14 @@ function Intersection({stop,high,heading,seconds,position=midpoint}:{
     ];
     if(section==="west" || section==="saturn") {
       for(const block of palmStreetBlocks(true).blocks.values()) {
-        if(Math.abs(block.x+160-x)<345 && Math.abs(block.z+160-z)<345)
+        if(Math.abs(block.x+160-x)<(stop===divider?510:345) && Math.abs(block.z+160-z)<345)
           layers.push(...block.build(true,false));
       }
     }
     // Fit regional relief to the cut around the featured approaches.
     if(x===saturn || stop===divider) {
       const earth=layers.map(l=>l.layer===5?{...l,reliefGround:true}:l);
-      layers.push(...buildBackdrop(Math.round(x/64)*64,Math.round(z/64)*64,[earth],false));
+      layers.push(...buildBackdrop(Math.round(x/64)*64,Math.round(z/64)*64,[earth],stop===divider));
     }
     lights.replace("preview",layers);
     // The signal pole ends at the socket. Free Drive instances its upper
@@ -108,6 +110,9 @@ function Intersection({stop,high,heading,seconds,position=midpoint}:{
     tick.current=lights.tick;
     const center=new Vector3(x,y,z);
     sky.update(center,center,0);
+    // A short phone screen needs a higher camera to see both crosswalks.
+    // Keep the far end of this inspection view out of the distance haze.
+    if(stop===divider)scene.fog=null;
     return ()=>{
       tick.current=null;
       life.abort();
@@ -120,27 +125,32 @@ function Intersection({stop,high,heading,seconds,position=midpoint}:{
       sky.dispose();
       scene.clear();
     };
-  },[scene,section,x,y,z,stop,invalidate]);
+  },[get,section,x,y,z,stop,invalidate]);
   useLayoutEffect(()=>{
     const {camera}=get();
     if(!(camera instanceof PerspectiveCamera))return;
     const tall=size.width<size.height;
     camera.clearViewOffset();
+    camera.up.set(0,1,0);
+    camera.near=stop===divider && high?10:.2;
     camera.fov=high?53:tall?56:36;
     if(stop===divider) {
       const {width:w,height:h}=size;
       const [,grade,crown]=samplePalm(west.sections,position);
       camera.fov=48;
       if(high) {
-        const target=new Vector3(x+(tall?18:12),y,z);
-        const eye=tall?new Vector3(214,270,46):new Vector3(67,221,151);
-        camera.position.copy(eye).multiplyScalar(tall?Math.max(1,800/h):1).add(target);
-        camera.lookAt(target);
+        // Fit the two crosswalks along the longer screen dimension.
+        const span=Math.max(160,tall?h-240:w-48);
+        const height=((to-from)/2+29)*h/(span*Math.tan(camera.fov*Math.PI/360));
+        if(tall)camera.up.set(-1,0,0);
+        else camera.up.set(0,0,-1);
+        camera.position.set(x,y+height,z);
+        camera.lookAt(x,y,z);
       } else {
         camera.position.set(position+17,grade+15,crown-9);
         camera.lookAt(position,grade,crown);
       }
-      camera.setViewOffset(w,h,0,28,w,h);
+      camera.setViewOffset(w,h,0,tall?34:high?28:50,w,h);
     } else if(high) {
       const dx=heading==="Westbound"?1:heading==="Eastbound"?-1:0;
       const dz=heading==="Northbound"?1:heading==="Southbound"?-1:0;
@@ -176,7 +186,7 @@ function Intersection({stop,high,heading,seconds,position=midpoint}:{
 }
 
 export default function PalmSignalCheck() {
-  const block=location.hash==="#palm-16th-thermal";
+  const block=location.hash==="#palm-16th-saturn";
   const [position,move]=useState(midpoint);
   const direct=headings.find(h=>location.hash==="#palm-saturn-"+h.replace("bound","").toLowerCase());
   const [index,select]=useState(direct?saturnIndex:0);
@@ -198,17 +208,20 @@ export default function PalmSignalCheck() {
     </Canvas>
     <header><div><small>{block?"Palm Avenue · Median":(travel?"Saturn Blvd":"Palm Avenue")+" · "+heading}</small><h1>{travel?"Palm Avenue":stop.name}</h1></div>
       <a href="#reviews" aria-label="Close preview">×</a></header>
-    {block?<section aria-label="Palm median">
+    {block?<section className="palm-divider" aria-label="Palm median">
       <div className="palm-options">
         <button aria-pressed={high} onClick={()=>setHigh(true)}>Full block</button>
         <button aria-pressed={!high} onClick={()=>setHigh(false)}>Close up</button>
       </div>
       {!high && <div className="palm-selector">
-        <span>16th</span>
         <input type="range" aria-label="Position along median" min={from} max={to} step={.1}
           value={position} onChange={e=>move(e.currentTarget.valueAsNumber)}/>
-        <span>Thermal</span>
       </div>}
+      <div className="palm-options">{dividerStops.map(({name,x})=>{
+        const target=Math.max(from,Math.min(to,x));
+        return <button key={name} aria-pressed={!high && Math.abs(target-position)<.05}
+          onClick={()=>{move(target);setHigh(false);}}>{name}</button>;
+      })}</div>
       <small>Road preview · No player session</small>
     </section>:<section aria-label="Intersection preview">
       <div className="palm-phase">
