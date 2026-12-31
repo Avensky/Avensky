@@ -14,6 +14,7 @@ import { useSelectionStore } from "../../store/selection/selectionStore";
 import type { VehiclePreviewDriverFit } from "./VehiclePreviewModel";
 import { GarageFleetPreview } from "./GarageFleetPreview";
 import { GarageDriver } from "../characters/GarageDriver";
+import { GarageDeviceActor } from "./GarageDeviceActor";
 import { PreviewContactShadow } from "./PreviewContactShadow";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { StagedVehiclePreviewModel } from "./StagedVehiclePreviewModel";
@@ -280,8 +281,10 @@ export function VehiclePreview({
   const vehicleFit = currentDriverFit?.model === vehicleId ? currentDriverFit : undefined;
   const garageDriverPose = garageStation && vehicleFit ? vehicleFit : parkedDriverFit;
   const emotePose = vehicleFit && (insideCar || fittingToCar || vehicleFit.clearance) ? vehicleFit : parkedDriverFit;
-  // Keep the standing actor out of the vehicle editor. The wardrobe and seated driver own their poses.
-  const activeDriver = wardrobeOpen ? driver : browsing || (garageOpen && !insideCar && !stationActive) ? null : garageDriver;
+  // The fleet device is a camera/UI handoff, not a character visibility toggle.
+  // Only an actual boarding or wardrobe session needs the vehicle-relative rig.
+  const deviceDriver = workshop && !wardrobeOpen && !stationActive ? garageDriver : null;
+  const activeDriver = wardrobeOpen ? driver : deviceDriver ? null : garageDriver;
   const driverPose = vehicleEmotes ? emotePose : garageDriverPose;
   const panel = garageDoorForEmote(panelEmote) ?? garagePanelForEmote(panelEmote);
   const panelPose = panel ? vehicleFit?.panels?.[panel] : undefined;
@@ -615,13 +618,14 @@ export function VehiclePreview({
         {fittingOrbitEnabled && <FittingCameraOrbit onDrag={orbitCamera} onDragEnd={finishOrbit} />}
       </PerspectiveCamera>
 
+      {deviceDriver && <GarageDeviceActor choice={deviceDriver} />}
       <group position={workshop && !wardrobeOpen ? bayCenter : undefined}>
       <PreviewTurntable onReady={setTurntable} inspectExterior={exteriorInspection} spin={showPlatform && !workshop && !wardrobeOpen && !stationary && !reducedMotion && garageView === "Showroom"}
         onStickOrbit={exteriorInspection && fittingOrbitEnabled && stageReady ? orbitBy : undefined}
         locked={inspectionView!=="Exterior" || detailActive || (!vehicleId && !fleetVehicle) || wardrobeOpen || stationActive && garageView !== "Showroom"} restoreAngle={wardrobeOpen}>
         <group rotation={[0, Math.PI / 2, 0]}>
           <group ref={motion}>
-            {activeDriver && (characterOnly || driverPose) && <group visible={!detailActive} ref={characterActor} matrixAutoUpdate={!characterOnly}
+            {activeDriver && (characterOnly || driverPose) && <group ref={characterActor} matrixAutoUpdate={!characterOnly}
               position={staticPanelPose?.position ?? driverPose?.position} scale={driverPose?.scale}
               rotation={[0, staticPanelPose?.yaw ?? driverPose?.yaw ?? 0, 0]}>
               <group name={wardrobeOpen ? "character-driver-shadow" : "garage-driver-shadow"}>
