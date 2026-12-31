@@ -145,8 +145,12 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
             };
             let mut admission = Admission::Legacy;
             let Ok(Ok(socket)) = tokio::time::timeout(Duration::from_secs(5),
-                accept_hdr_async_with_config(stream, |request: &Request, response: Response| {
+                accept_hdr_async_with_config(stream, |request: &Request, mut response: Response| {
                     if let Some(gate) = &gate { admission = gate.admit(request); }
+                    if matches!(&admission, Admission::Player { takeover: true, .. }) {
+                        response.headers_mut().insert("sec-websocket-protocol",
+                            staging_gate::RECONNECT_PROTOCOL.parse().unwrap());
+                    }
                     Ok(response)
                 }, Some(config))).await else {
                 return;
@@ -427,6 +431,16 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                             }
                         };
                         let _ = tx.send(response.to_string());
+                    }
+                    "emergency_mode" => {
+                        // Infrequent controls share the existing command rate limiter.
+                        // The sender cannot name another vehicle or supply an epoch.
+                        if text.len() > 256 { continue; }
+                        let Some(world) = value.get("world_id").and_then(Value::as_u64).and_then(|id| usize::try_from(id).ok()) else { continue; };
+                        let Some(mode) = value.get("mode").and_then(|mode| serde_json::from_value::<crate::emergency_vehicle::Mode>(mode.clone()).ok()) else { continue; };
+                        if let Ok(runtime) = server.runtime(&player).await {
+                            let _ = runtime.lock().await.emergency_mode(&player, world, mode);
+                        }
                     }
                     "spawn_request" => {
                         let map = value.get("map").and_then(Value::as_str).unwrap_or_default();

@@ -1,3 +1,4 @@
+import { unpackEmergencySignals } from "../vehicles/emergency/emergencySnapshot.ts";
 import { unpackWorkPoses } from "./workSnapshot.ts";
 import { unpackSmallCraft } from './smallCraftSnapshot.ts';
 import { unpackBus } from './busSnapshot.ts';
@@ -193,6 +194,8 @@ export function decodeCompactSnapshot(message: unknown) {
       data.server_timing = unpackBus(data.server_timing, entities);
     if (isWireObject(data.server_timing) && "work_poses" in data.server_timing)
       data.server_timing = unpackWorkPoses(data.server_timing, entities);
+    if (isWireObject(data.server_timing) && "emergency_signals" in data.server_timing)
+      data.server_timing = unpackEmergencySignals(data.server_timing, entities, data.tick);
     return {type:'snapshot',world_id:wire.world_id,data:{...data,entities}};
   } catch { return null; }
 }

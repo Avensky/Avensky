@@ -279,10 +279,75 @@ fn staging_craft_config(id: &str) -> Option<VehicleConfig> {
 /// The regular vehicle lookup intentionally excludes these World Editor prototypes.
 pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
     if let Some(craft) = staging_craft_config(id) { return Some(craft); }
-    STAGING_TEST_VEHICLES.iter().find(|entry| entry.id == id).map(staging_road_config)
+    STAGING_TEST_VEHICLES.iter().find(|entry| entry.id == id)
+        .filter(|entry| entry.id != "stage-silverado-ambulance" || ambulance_profile_matches(entry))
+        .map(staging_road_config)
 }
 
+fn ambulance_profile_matches(entry: &StagingTestVehicle) -> bool {
+    let close = |actual: f32, expected: f32, tolerance: f32| (actual - expected).abs() <= tolerance;
+    entry.id == "stage-silverado-ambulance" && entry.fleet_group.as_deref() == Some("utility")
+        && close(entry.mass, 4200., 0.1) && close(entry.max_speed, 38., 0.001)
+        && close(entry.origin_y, 1.403, 0.002) && close(entry.clearance, 0.18, 0.002)
+        && close(entry.front_axle, 2.738, 0.004) && close(entry.rear_axle, -1.693, 0.004)
+        && close(entry.front_track, 1.883, 0.004) && close(entry.rear_track, 2.004, 0.004)
+        && close(entry.wheel_radius, 0.470, 0.003)
+        && entry.dimensions.into_iter().zip([3.0433,2.8058,7.5616])
+            .all(|(actual, expected)| close(actual, expected, 0.01))
+}
+
+fn ambulance_road_config() -> VehicleConfig {
+    // Rounded fit-derived wheel dimensions; all load/handling values are
+    // gameplay estimates, not certified manufacturer specifications.
+    let mut c = VehicleConfig {
+        mass: 4200.,
+        engine_force: 13020.,
+        brake_force: 35280.,
+        max_speed: 38.,
+        front_wheel_drive: false,
+        differential: Differential::LimitedSlip { preload_nm: 100., power_lock: 0.42 },
+        pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.47, helper_rate: 0.75,
+            independent_rear: false, landing_damper: false }),
+        all_terrain_tires: false,
+        front_axle_z: 2.738,
+        rear_axle_z: -1.693,
+        front_track_width: 1.883,
+        rear_track_width: 2.004,
+        wheel_radius: 0.470,
+        wheel_y: 0.470 + 0.080 + 0.280 - 0.125 - 1.403,
+        chassis_half_extents: [1.22, 1.313, 3.72],
+        chassis_com_offset: [0., 0.09, 0.],
+        center_of_mass_height: 0.90,
+        suspension_rest_length: 0.080,
+        suspension_max_length: 0.280,
+        suspension_sag: 0.125,
+        suspension_damping_ratio: 1.0,
+        max_steer_angle: 0.50,
+        ackermann: 0.90,
+        arb_front: 35000.,
+        arb_rear: 22000.,
+        suspension_fit: None,
+        hydraulic_preset: None,
+        road_hull: None,
+        abs_enabled: true,
+        tcs_enabled: true,
+        ..SIERRA
+    };
+    c.resources.nos_seconds = 0.;
+    c.resources.utility = false;
+    c.resources.model.gear_ratios = [4.03, 2.36, 1.53, 1.15, 0.85, 0.67];
+    c.resources.model.final_drive = c.resources.model.effective_final_drive(c.wheel_radius, c.max_speed);
+    c
+}
+
+#[cfg(test)]
+#[path = "ambulance_factory_test.rs"]
+mod ambulance_factory_test;
+
 fn staging_road_config(entry: &StagingTestVehicle) -> VehicleConfig {
+    // Dormant until a licensed release adds the exact Utility profile.
+    // Never substitute the generic truck tune for this tall chassis.
+    if entry.id == "stage-silverado-ambulance" { return ambulance_road_config(); }
     let id = entry.id.as_str();
     let [width, height, length] = entry.dimensions;
     let light = entry.mass < 2000.0;

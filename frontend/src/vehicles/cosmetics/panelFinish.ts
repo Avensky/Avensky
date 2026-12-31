@@ -5,6 +5,8 @@ import { fitsHood, trailFor } from "./hoodOptions.ts";
 import { mountWeave } from "./carbonWeave.ts";
 import { cropIndex, cropShader, printFrame } from "./printCrop.ts";
 import { mountPartPaint } from "./partFinish.ts";
+import { fitSierraCab } from "./sierraCab.ts";
+import { usesSierraCab } from "../tools/sierraFleetCab.ts";
 import { mountCamaroRoof } from "./camaroRoof.ts";
 import { Color, Mesh, MeshStandardMaterial, type Object3D, type Texture } from "three";
 import { garageWrap } from "./garageStyles.ts";
@@ -261,7 +263,10 @@ export function mountWorkshopPaint(root: Object3D, model: string, invalidate?: (
   if (!panels) return;
   const hoods: ReturnType<typeof mountHood>[] = [];
   const fit = panelFit(model);
-  if (fitsHood(model) && fit?.hood) {
+  let singleCab = false, lights = false;
+  let restoreCab: ReturnType<typeof fitSierraCab>;
+  function mountHoods() {
+    if (!fitsHood(model) || !fit?.hood) return;
     const frame = fit.hood;
     root.traverse(child => {
       if (!(child instanceof Mesh)) return;
@@ -269,15 +274,29 @@ export function mountWorkshopPaint(root: Object3D, model: string, invalidate?: (
       if (mask && typeof mask !== "string") hoods.push(mountHood(child,model,frame,mask));
     });
   }
+  mountHoods();
   const kit = mountBodyKit(root,model);
   const parts = mountPartPaint(root, model);
   const roof = model === "camaro" ? mountCamaroRoof(root) : undefined;
   const weave = mountWeave(root,model);
   let guards: ReturnType<typeof mountRoadFlaps>;
   return {
-    setLights(on: boolean) { for (const hood of hoods) hood.setLights(on); },
+    setLights(on: boolean) { lights = on; for (const hood of hoods) hood.setLights(on); },
     update(appearance?: HeroAppearance) {
-      hoods.forEach(hood => hood.update(appearance));
+      // The hood captures its base geometry. Remove it before swapping
+      // cabs, then bind it to the new shell so a hood reset keeps the cab.
+      const nextCab = usesSierraCab(model, appearance?.roofStyle);
+      if (singleCab !== nextCab) {
+        for (const hood of hoods.splice(0)) hood.dispose();
+        restoreCab?.();
+        restoreCab = nextCab ? fitSierraCab(root) : undefined;
+        singleCab = nextCab;
+        mountHoods();
+      }
+      for (const hood of hoods) {
+        hood.update(appearance);
+        hood.setLights(lights);
+      }
       const flaps = hoods.length > 0 && trailFor(appearance?.trailKit,model) !== "factory" &&
         !(model === "ae86" && appearance?.ae86_parts?.hood === "mesa");
       if (flaps) guards ??= mountRoadFlaps(root,model);
@@ -290,7 +309,8 @@ export function mountWorkshopPaint(root: Object3D, model: string, invalidate?: (
     },
     dispose() {
       guards?.dispose();
-      hoods.forEach(hood => hood.dispose());
+      for (const hood of hoods.splice(0)) hood.dispose();
+      restoreCab?.();
       kit?.dispose();
       roof?.dispose();
       weave.dispose();

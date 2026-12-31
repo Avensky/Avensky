@@ -28,6 +28,15 @@ export function staticView(
 ) {
   const { focus, eye } = palmVistas[mode];
   const [sector] = sectorsNear(view.manifest, ...focus);
+  if (mode === "hollistersaturn") {
+    // The center of this view can load before either end of the avenue.
+    const ends = [focus, [6569.59,15471.48], palmVistas.exit4.focus];
+    const keys = ends.map(([x,z]) => palmStreetKeyAt(x,z) ?? exit4KeyAt(x,z));
+    return () => (!sector || loaded.has(sector)) && ends.every(([x,z],i) => {
+      const key = keys[i];
+      return !!key && loaded.has(key) && view.ready(x,z);
+    });
+  }
   if (mode === "parkride" || mode === "palmcourt" || mode === "benches" ||
       mode === "platforms" || mode === "palmlights" || mode === "station" || mode === "hollister" || mode === "harris" ||
       mode === "island" || mode === "eastgate" || mode === "turnwest" ||

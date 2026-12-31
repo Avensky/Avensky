@@ -368,6 +368,37 @@ async fn staging_reconnect_moves_the_same_live_session_only_on_request() {
 }
 
 #[tokio::test]
+async fn staging_legacy_reconnect_requires_the_exact_unique_live_grant() {
+    use crate::outbox::CloseReason::{DuplicateTab, SessionEnded};
+    let mut s = alpha_server();
+    s.accounts = Some(AccountAccess::default());
+    let account = s.staging_account(&json!({"action":"register","name":"Legacy driver",
+        "login":"legacy-driver","password":"a strong test-only passphrase"})).await.unwrap();
+    let profile = account["profile_id"].as_str().unwrap();
+    let db = portal_fixture(&s, profile);
+    let expires = timestamp() + 3600;
+    let grant = "a".repeat(64);
+    let other = "b".repeat(64);
+    db.execute("INSERT INTO sessions VALUES(?1,'tester',?2,1)", rusqlite::params![grant, expires]).unwrap();
+    let now = crate::net::staging_now_ms;
+    let (old, _, _messages) = test_socket(&s).await;
+    let (new, _, _messages2) = test_socket(&s).await;
+    let old_tx = s.connections.lock().await[&old].tx.clone();
+    s.attach_staging_profile(&old, profile, now(), expires, None, false).await.unwrap();
+    assert_eq!(s.attach_staging_profile(&new, profile, now(), expires, None, false).await, Err(DuplicateTab));
+    db.execute("INSERT INTO sessions VALUES(?1,'tester',?2,1)", rusqlite::params![other, expires + 1]).unwrap();
+    assert_eq!(s.attach_staging_profile(&new, profile, now(), expires + 1, None, true).await, Err(DuplicateTab));
+    db.execute("UPDATE sessions SET expires=?1", [expires]).unwrap();
+    assert_eq!(s.attach_staging_profile(&new, profile, now(), expires, None, true).await, Err(SessionEnded));
+    assert_eq!(*old_tx.failure().borrow(), None);
+    db.execute("DELETE FROM sessions WHERE digest=?1", [&other]).unwrap();
+    s.attach_staging_profile(&new, profile, now(), expires, None, true).await.unwrap();
+    assert_eq!(*old_tx.failure().borrow(), Some(DuplicateTab));
+    assert_eq!(s.connections.lock().await[&new].staging_session.as_deref(), Some(grant.as_str()));
+    cleanup(s).await;
+}
+
+#[tokio::test]
 async fn staging_session_handoff_checkpoints_and_fences_old_connections() {
     use crate::outbox::CloseReason::{DuplicateTab, Replaced, SessionEnded};
     let mut s = alpha_server();

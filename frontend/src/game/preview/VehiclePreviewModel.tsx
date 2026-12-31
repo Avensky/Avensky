@@ -219,6 +219,9 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
       protectedObjects: [...seats, ...partRig.flatMap(part => part.latch ? [part.pivot, part.latch] : [part.pivot]),
         ...(prepared.brzHardware?.objects ?? []), ...(prepared.brzCabin?.objects ?? [])],
       protectedNames: [...panelMeshNames(model), ...plateHolders(model).map(h => h.mesh), ...(station.kind === "wheel" ? station.steeringParts ?? [] : []),
+        // The Sierra cab changes after batching. Keep the measured parts
+        // under their export groups, including the bed liner in TRIM_GEO_3.
+        ...(model === "sierra" ? ["GLASS_GEO", "INTERIOR_GEO", "LAMPS_GEO", "TRIM_GEO"] : []),
         ...(station.kind === "wheel" && station.drivingSet ? [BRZ_PEDAL_MESH] : [])],
       animations,
     });

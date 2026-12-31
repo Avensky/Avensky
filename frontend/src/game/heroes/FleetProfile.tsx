@@ -72,7 +72,7 @@ export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {
   const [failed, setFailed] = useState<string>();
   const key=useTrialPortraitKey(craft.id);
   const portrait=usePatrolPortrait(s=>s.keys[craft.id]===key?s.fleet[craft.id]:undefined);
-  if (!portrait && (failed === craft.id || isElectraGlide(craft.id))) return <FleetProfile craft={craft} />;
+  if (!portrait && (failed === craft.id || isElectraGlide(craft.id) || craft.id === "stage-silverado-ambulance")) return <FleetProfile craft={craft} />;
   // The private atlas predates the six editions. Use the neutral profile
   // until this player's finish has been rendered by the garage.
   const row = roadMetadata.get(craft.id);

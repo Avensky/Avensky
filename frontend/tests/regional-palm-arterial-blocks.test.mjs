@@ -82,10 +82,10 @@ for(const trail of [false,true])test("Arterial blocks retain Palm geometry and p
     for(const {geometry} of layers)geometry.dispose();
   }
   const original=baseline.summary(), instanced=replaced.summary();
-  // Pre-streaming capture of the whole corridor. The trail has its own curb cut.
-  assert.equal(original.triangles,trail?180641:180633);
-  assert.equal(instanced.triangles,trail?72098:72090);
-  assert.deepEqual([original.signs.length,original.lamps.length,original.plants.length],[28,468,912]);
+  // Whole-corridor baseline with the relocated Saturn intersection.
+  assert.equal(original.triangles,trail?182124:182116);
+  assert.equal(instanced.triangles,trail?72416:72408);
+  assert.deepEqual([original.signs.length,original.lamps.length,original.plants.length],[28,472,920]);
 
   const {blocks}=palmStreetBlocks(trail);
   assert.ok(blocks.size>1);

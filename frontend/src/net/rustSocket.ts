@@ -1,3 +1,4 @@
+import { validEmergencyReading } from "../vehicles/emergency/emergencySnapshot";
 import { validWorkPose } from "./workSnapshot";
 import { readRegionalSignals } from "../worldBuilder/roads/regionalSignals";
 import { applyRegionalLand, validRegionalAdmission } from "./regionalLand";
@@ -485,7 +486,7 @@ function isSnapshot(value: unknown): value is PhysicsSnapshot {
         (entity.driver == null || isDriverAppearance(entity.driver)) &&
         (entity.health?.road_parts === undefined || isRoadPartMask(entity.health.road_parts)) &&
         (entity.health?.hood === undefined || isHoodReading(entity.health.hood, entity.health.road_parts)) &&
-        validWorkPose(entity) && validSmallCraftFields(entity, passengerIds) && validBusFields(entity, passengerIds) &&
+        validEmergencyReading(entity,snap.tick) && validWorkPose(entity) && validSmallCraftFields(entity, passengerIds) && validBusFields(entity, passengerIds) &&
         (entity.wheels === undefined ||
           (Array.isArray(entity.wheels) &&
             entity.wheels.every(
@@ -522,7 +523,11 @@ function openRustConnection(takeOver: boolean): WebSocket {
   const decoder = new SnapshotDecoder();
   const url = getRustWsUrl();
   const usesStagingPortal = url === STAGING_PORTAL_SOCKET && window.location.origin === STAGING_PORTAL_ORIGIN;
-  const connection = new WebSocket(usesStagingPortal && takeOver ? url + "?takeover=1" : url);
+  // Keep the staging verifier's route unchanged. Only the explicit handoff
+  // negotiates a subprotocol and requires the game to acknowledge it.
+  const connection = usesStagingPortal && takeOver
+    ? new WebSocket(url, "avensky-reconnect-v1")
+    : new WebSocket(url);
   socket = connection;
   let pendingResult: unknown;
   // Old callbacks cannot clear or close the replacement session.

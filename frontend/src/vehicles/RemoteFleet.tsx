@@ -1,3 +1,6 @@
+import { sierraFleetCab, usesSierraCab } from "./tools/sierraFleetCab.ts";
+import { useUIStore } from "../store/menus/uiStore";
+import { useHeroLoadouts } from "./cosmetics/heroLoadouts";
 import { passengerBus } from "../game/social/busSeat";
 import {writeInstanceMatrix as writeMatrix} from './writeInstanceMatrix';
 import {useEffect,useMemo,useRef,useState,useSyncExternalStore,type ComponentType} from 'react';
@@ -22,8 +25,9 @@ const metallicOf=(value:unknown)=>typeof value==='number'&&Number.isFinite(value
 const unit=new Vector3(1,1,1);
 const hidden=new Matrix4().makeScale(0,0,0);
 const up=new Vector3(0,1,0),axle=new Vector3(1,0,0);
-type BatchProps={model:string;tier:FleetDetail|'seed';cars:RosterEntity[];scene:Group;finish?:PaintFinish;metallic?:number;skin?:VeyriteSkin};
-function FleetBatch({model,tier,cars,scene,finish='gloss',metallic=.42,skin}:BatchProps){
+type BatchProps={model:string;tier:FleetDetail|'seed';cars:RosterEntity[];scene:Group;finish?:PaintFinish;metallic?:number;skin?:VeyriteSkin;singleCab:boolean};
+function FleetBatch({model,tier,cars,scene:source,finish='gloss',metallic=.42,skin,singleCab}:BatchProps){
+  const scene=singleCab ? sierraFleetCab(source) : source;
   const paintMaterials=useMemo(()=>scene.children.map(source=>{
     if(!(source instanceof Mesh)||source.name!=='paint')return null;
     const material=(source.material as MeshStandardMaterial).clone();
@@ -96,6 +100,16 @@ function FleetBatch({model,tier,cars,scene,finish='gloss',metallic=.42,skin}:Bat
     args={[p.geometry,paintMaterials[j]??p.material,cars.length]} count={0} frustumCulled={false}/>)}</group>;
 }
 
+// Vehicle selection substitutes the local model before the new driving rig
+// loads. Match useLiveAppearance and keep UI subscriptions off remote cars.
+function LocalSierraExterior(props: Omit<BatchProps, "singleCab">) {
+  const selecting = useUIStore(s => s.overlay === "vehicle_select");
+  const saved = useHeroLoadouts(s => selecting ? s.loadouts[props.model]?.roofStyle : undefined);
+  const equipped = useNetworkStore(s => selecting ? undefined :
+    snapshotEntity(s.snapshot, props.cars[0].id)?.appearance?.roofStyle);
+  return <FleetBatch {...props} singleCab={usesSierraCab(props.model, selecting ? saved : equipped)} />;
+}
+
 /** Keep the current exterior on screen while its full rig loads or fails. */
 export function VehicleExterior({entity,tier='medium'}:{entity:RosterEntity;tier?:FleetDetail}){
   const model=entity.vehicle_id??'';
@@ -104,23 +118,28 @@ export function VehicleExterior({entity,tier='medium'}:{entity:RosterEntity;tier
   const finish=useNetworkStore(s=>normalizePaintFinish(snapshotEntity(s.snapshot,entity.id)?.appearance?.finish));
   const metallic=useNetworkStore(s=>metallicOf(snapshotEntity(s.snapshot,entity.id)?.appearance?.metallic));
   const skin=useNetworkStore(s=>veyriteSkin(snapshotEntity(s.snapshot,entity.id)?.appearance));
+  const cab=useNetworkStore(s=>model==="sierra" && (s.playerId===entity.id ? "local" as const :
+    usesSierraCab(model,snapshotEntity(s.snapshot,entity.id)?.appearance?.roofStyle)));
   const art=fleetArt(model,tier);
-  return art?<FleetBatch model={model} cars={[entity]} finish={finish} metallic={metallic} skin={skin} {...art}/>:null;
+  if (!art) return null;
+  const props={model,cars:[entity],finish,metallic,skin,...art};
+  return cab==="local" ? <LocalSierraExterior {...props}/> : <FleetBatch {...props} singleCab={cab}/>;
 }
 
 // Pose packets usually leave every finish unchanged. Allocate one new
 // snapshot only on a material edit, and keep prior React snapshots immutable.
 function createFinishSelector(cars:RosterEntity[]){
-  let last:{finish:PaintFinish;metallic:number;skin?:VeyriteSkin}[]=[];
+  let last:{finish:PaintFinish;metallic:number;skin?:VeyriteSkin;singleCab:boolean}[]=[];
   return (s:ReturnType<typeof useNetworkStore.getState>)=>{
     let next=last;
     for(let i=0;i<cars.length;i++){
       const appearance=snapshotEntity(s.snapshot,cars[i].id)?.appearance;
       const finish=normalizePaintFinish(appearance?.finish),metallic=metallicOf(appearance?.metallic);
       const skin=veyriteSkin(appearance);
-      if(last[i]?.finish===finish && last[i].metallic===metallic && last[i].skin===skin)continue;
+      const singleCab=usesSierraCab(cars[i].vehicle_id,appearance?.roofStyle);
+      if(last[i]?.finish===finish && last[i].metallic===metallic && last[i].skin===skin && last[i].singleCab===singleCab)continue;
       if(next===last)next=last.slice();
-      next[i]={finish,metallic,skin};
+      next[i]={finish,metallic,skin,singleCab};
     }
     last=next;
     return last;
@@ -182,13 +201,13 @@ export function RemoteFleet({cars,DetailedVehicle}:{
       // The detailed rig owns its own Suspense/error exterior. Never draw
       // a second, intact instance underneath the missing panels.
       if(car===detailed)continue;
-      const {finish,metallic,skin}=finishes[index];
+      const {finish,metallic,skin,singleCab}=finishes[index];
       const tier=levels.get(car.id),model=car.vehicle_id;
       if(!tier||!model)continue;
       const art=fleetArt(model,tier,version);
       if(!art)continue;
-      const key=model+'-'+art.tier+'-'+finish+'-'+metallic+'-'+(skin??'');
-      const group=batches.get(key)??{model,...art,finish,metallic,skin,cars:[]};
+      const key=model+'-'+art.tier+'-'+finish+'-'+metallic+'-'+(skin??'')+(singleCab?'-single-cab':'');
+      const group=batches.get(key)??{model,...art,finish,metallic,skin,singleCab,cars:[]};
       group.cars.push(car);batches.set(key,group);
     }
     return [...batches];

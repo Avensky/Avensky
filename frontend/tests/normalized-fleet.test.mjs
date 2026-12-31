@@ -194,3 +194,23 @@ test("work pickup paint follows the measured shell through restoration and leave
     assert.ok(shell.every(mesh=>mesh.material===material));
   }
 });
+
+// The new base deliberately stays a preview until its own native admission.
+test('Miata base requires both verified release pins, keeps the old trial identity and shares its family',async t=>{
+  const pins = JSON.parse(await readFile(new URL('../scripts/staging-miata-base.json',import.meta.url),'utf8'));
+  const {assets} = stagingRelease();
+  for(const {url,sha256,size} of pins) assert.deepEqual(assets[url],{sha256,size});
+  const base = pins.find(row=>row.id==='review-miata-mx5-base');
+  const partial = await review(t,collectApprovedPrivateAssets([[base]]));
+  assert.deepEqual(partial.installedPreviews(),[]);
+  const api = await review(t,collectApprovedPrivateAssets([pins]));
+  const rows = api.installedPreviews();
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].id,base.id);
+  assert.equal(rows[0].access,'preview');
+  assert.equal(rows[0].craft.url,base.url);
+  const {fleetFamilyId,buildLabel} = await import('../src/vehicles/fleetFamilies.ts');
+  assert.equal(fleetFamilyId(base.id),fleetFamilyId('review-miata-mx5-mx5'));
+  assert.equal(buildLabel(base.id),'Base');
+  assert.equal(buildLabel('review-miata-mx5-mx5'),'Modified');
+});
