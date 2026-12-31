@@ -6,7 +6,7 @@ import { applyTrialPaint, finishes } from "../../vehicles/cosmetics/trialFinish.
 import { normalizedWheels } from "../../vehicles/tools/normalizedWheels.ts";
 import { splitRoadWheels } from "../../vehicles/tools/packedRoadWheels.ts";
 import { prepareTrialSurfaces } from "../../vehicles/tools/trialSurfaces.ts";
-import { roadMetadata, workshopMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
+import { roadMetadata, singleCabFordId, workshopMetadata, workshopPortraits, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
 import { bayFrame, trialDisplayScale } from "./workshopFraming.ts";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "./windowTones.ts";
 import centers from "./roadCenters.json" with {type:"json"};
@@ -31,14 +31,30 @@ function checkPickupTrim(root: Group, sparePair: boolean) {
   if (gate!==1) throw Error("Pickup tailgate mismatch");
 }
 
+// A neutral profile owns no cell. Keep rejecting missing slots on atlas
+// trucks and check duplicates within each sheet, even during a mixed run.
+export function reserveFleetPortrait(id:string, slots:Set<string>) {
+  const pickup = workshopMetadata.get(id);
+  const row = pickup ?? roadMetadata.get(id);
+  if (!row) throw Error("Missing model metadata");
+  if (id === singleCabFordId && pickup?.index === -1) return row;
+  const slot = (pickup ? "pickup" : "road") + row.index;
+  if (!Number.isInteger(row.index) || row.index < 0 || row.index >= (pickup ? workshopPortraits.length : 42))
+    throw Error("Missing portrait slot");
+  if (slots.has(slot)) throw Error("Duplicate portrait slot");
+  slots.add(slot);
+  return row;
+}
+
 // Destructive rigging check. Call only on a freshly loaded diagnostic model.
 export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
   const pickup=workshopMetadata.get(vehicle.id);
   const row=pickup ?? roadMetadata.get(vehicle.id);
-  if (!row || row.index<0) throw Error("Missing portrait slot");
+  if (!row) throw Error("Missing model metadata");
+  const ford = row.id === singleCabFordId;
   const trophy=isTrophyTruck(vehicle.id,root);
   if (bajaDetail(vehicle) && !trophy) throw Error("Missing No. 27 hierarchy");
-  const center=pickup ? [0, pickup.dimensions[1]/2 - .001386, pickup.id === "review-tacoma-baja-sprint" ? .081209 : .015221]
+  const center=pickup && !ford ? [0, pickup.dimensions[1]/2 - .001386, pickup.id === "review-tacoma-baja-sprint" ? .081209 : .015221]
     : trophy ? trophyFit.center : (centers as Record<string,number[]>)[row.sha256];
   const bounds=new Box3().setFromObject(root,true);
   const size=bounds.getSize(new Vector3());
@@ -59,8 +75,17 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
     throw Error("No. 27 spare tire placement");
   const release=prepareTrialSurfaces(row.id,root);
   try {
-    if (pickup || trophy || row.id==="review-tacoma-trd-pro-2024")
+    if (ford) {
+      const grille = root.getObjectByName("Street grille");
+      if (!(grille instanceof Mesh) || !grille.visible || grille.parent?.name !== "F150_Graphite")
+        throw Error("F-150 grille mismatch");
+    } else if (pickup || trophy || row.id==="review-tacoma-trd-pro-2024") {
       checkPickupTrim(root,trophy || row.id==="review-tacoma-baja-sprint");
+    }
+    const cab = ford || row.id === "review-tacoma-single-cab";
+    const optics = cab ? auditReviewLamps(row.id,root) : null;
+    if (cab && (!optics?.ok || optics.headlights !== (ford ? 222 : 2488) || optics.brakes !== (ford ? 140 : 1608)))
+      throw Error("Single-cab headlight or brake lens mismatch");
     if (row.id==="review-granvia-hybrid") {
       const grille=root.getObjectByName("BODY_84");
       if (!(grille instanceof Mesh) || !grille.visible || grille.material.name!=="Granvia grille insert" ||
@@ -94,6 +119,7 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
       const lamps=auditReviewLamps(row.id,root);
       if(!lamps?.ok || lamps.headlights!==2488 || lamps.brakes!==1048)throw Error("No. 27 lamp mismatch");
     }
+    if (cab && windows !== (ford ? 1 : 5)) throw Error("Single-cab glazing mismatch");
     if(!windows && row.kind!=="Motorcycle" && row.id!=="review-tacoma-baja")throw Error("Missing glazing");
     if(row.id==="review-gr-supra-a91-cf" && plainCenters!==4)throw Error("A91 wheel center mismatch");
     if(row.id==="review-model-3-standard-source" && opticalCovers!==4)throw Error("Missing optical covers");
@@ -104,13 +130,15 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
         const changed=[...original].filter(([m,v])=>m.material!==v);
         if(!changed.length)throw Error("No paintable panels");
         paintedParts=changed.length;
-        if((pickup || trophy) && changed.length!==15)throw Error("Pickup paint coverage");
+        if (ford) {
+          if (changed.length !== 1 || changed[0][0].name !== "F150_Body") throw Error("F-150 paint coverage");
+        } else if ((pickup || trophy) && changed.length!==15) throw Error("Pickup paint coverage");
         if(row.id==="review-wrx-sti-spec-c" && changed.length!==13)throw Error("Spec C paint coverage");
         if(row.id==="review-model-3-standard-source" && (changed.length!==9 ||
           changed.some(([m])=>Array.isArray(m.material) || m.material.vertexColors)))throw Error("Model 3 shell coverage");
       } finally { reset(); }
       if([...original].some(([m,v])=>m.material!==v))throw Error("Paint restore failed");
     }
-    return {wheels:wheels.length,windows,paintedParts,finishes:Object.keys(finishes).length, trophy};
+    return {wheels:wheels.length,windows,paintedParts,finishes:Object.keys(finishes).length, trophy, ...(optics && {optics})};
   } finally { release(); }
 }
