@@ -2,6 +2,10 @@ import { MeshPhysicalMaterial, type MeshStandardMaterial } from "three";
 
 const stock = new WeakMap<MeshStandardMaterial, {value: number}>();
 
+export function hasSkylineLivery(material: MeshStandardMaterial) {
+  return stock.get(material)?.value === 1;
+}
+
 // The original silver coat, sponsor placards and tire ads share one image.
 // Work in vehicle metres so UV seams and texture quality cannot bend the lines.
 export function skylinePaint(material: MeshStandardMaterial, factory: boolean) {
