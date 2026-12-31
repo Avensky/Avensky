@@ -102,3 +102,23 @@ test("Before the return there are two through, a left and a right. The crest car
     assert.ok(Math.max(...levels)-Math.min(...levels)>7.6 && Math.min(...levels)>4);
   }
 });
+
+test("Both entrance drives begin in an avenue through lane and sweep the entire right turn",()=>{
+  const mid=15475.615;
+  for(const [d,guide] of [[-1,plan.routes.coronadoLoopSouth],[1,plan.routes.coronadoLoopNorth]]) {
+    const [x,,z]=guide[0];
+    assert.ok(Math.abs(d*(z-mid)-5.225)<.001);
+    const mouth=guide.findIndex(q=>d*(q[2]-mid)>24);
+    assert.ok(mouth>0 && d*(guide[mouth][0]-x)>75);
+    // Move a 4.6 by 1.9 metre footprint through each turn. Sample along
+    // both sides so the rear quarter cannot cut across a planted corner.
+    for(let i=1;i<=mouth;i++){
+      const a=guide[i-1],b=guide[i],dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz);
+      for(let s=0;s<=length;s+=.45)for(const side of [-.95,.95])for(const end of [-2.3,0,2.3]){
+        const u=a[0]+((s+end)*dx-side*dz)/length;
+        const v=a[2]+((s+end)*dz+side*dx)/length;
+        assert.ok(elevation(plan.road,u,v)>10,"missing pavement at "+[u,v]);
+      }
+    }
+  }
+});

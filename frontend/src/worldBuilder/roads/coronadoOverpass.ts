@@ -31,7 +31,7 @@ export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approa
   const at=(x:number,d:number,h=0)=>p(x,level(x)+h,centre+d);
   const face=(a:P,b:P,c:P,d:P)=>{walls.push([a,b,c],[a,c,d]);};
   const xs=[westStop,7395,7400,7406,7412,7418,7420,7427,7443,7462,7488,7490,7590,7629,
-    7640,7667,7680,7694,7702,7708,7725,7730,7778];
+    7640,7667,7680,7687,7694,7702,7708,7725,7730,7778];
   for(let x=7430;x<7778;x+=10)if(!xs.includes(x))xs.push(x);
   xs.sort((a,b)=>a-b);
   for(let i=1;i<xs.length;i++){
@@ -42,7 +42,7 @@ export function buildCoronadoOverpass(quad:Quad,arrow:Arrow,motor:Cross[],approa
     }
     for(const d of [-1,1]){
       const start=d*s.edge(d),end=d*t.edge(d);
-      if(d<0 && (a<7412 || (a>=7702 && b<=7725)) || d>0 && a>=7694 && b<=7725)continue;
+      if(d<0 && (a<7412 || (a>=7702 && b<=7725)) || d>0 && a>=7687 && b<=7725)continue;
       const side=(u:number,h:number)=>[at(a,start+d*u,h),at(b,end+d*u,h)];
       const [l,r]=side(0,.13),[u,v]=side(2.1,.13);
       quad(5,l,u,v,r);

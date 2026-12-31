@@ -81,7 +81,7 @@ export function bridgeFixtures(add:Add) {
     const y=exit4PlantHeight(x,z);
     if(y!==undefined)add(x,z,(g,full)=>{if(full)signal(g,x,y-.04,z,d,name);});
   }
-  for(const [x,z,d] of [[7408,15457,-1],[7693,15493,1]]){
+  for(const [x,z,d] of [[7408,15457,-1],[7686,15493,1]]){
     const y=exit4PlantHeight(x,z);
     if(y===undefined)continue;
     add(x,z,(g,full)=>{

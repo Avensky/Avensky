@@ -1,3 +1,4 @@
+import {coronadoProfile} from "./coronadoOverpass.ts";
 import { ease } from "./exitApproach.ts";
 
 type Point=number[];
@@ -87,17 +88,36 @@ export function buildCoronadoNorth() {
     const width=3.2*(1-ease(arc,length,u));
     return r(-rampHalf-width,-.05-.25*width);
   };
-  const steps=Math.ceil(length/3),guide:Point[]=[];
-  for(let i=0;i<=steps;i++) {
-    const b=loop(length*i/steps);
-    guide.push(b(0));
-    if(!i)continue;
-    const a=loop(length*(i-1)/steps);
-    slab(a,b,-rampHalf,rampHalf);
-    stripe(a,b,-1.825,4);
-    stripe(a,b,1.825);
-    triangle(5,hub,a(rampHalf,-.05),b(rampHalf,-.05));
-    quad(5,a(-rampHalf,-.05),b(-rampHalf,-.05),bank(b,length*i/steps),bank(a,length*(i-1)/steps));
+  // Approach from eastbound Coronado. Sweep the inside curb around the
+  // corner so the back tire can clear it while the nose enters the ramp.
+  const turn=12,corner=turn-rampHalf,gate=mouth-turn;
+  const startZ=z0+12.28,turnEnd=startZ+turn-lip;
+  const guide:Point[]=[];
+  for(let x=7590;x<gate;x+=4) {
+    const {inside}=coronadoProfile(x);
+    const z=inside+1.5*3.35;
+    guide.push(point(x,high+1.6*ease(7680,7590,x),z0+z+(12.28-z)*ease(7629,7667,x)));
+  }
+  for(let j=0;j<=14;j++){
+    const t=j*Math.PI/28;
+    const u=startZ+turn*(1-Math.cos(t))-lip;
+    guide.push(point(gate+turn*Math.sin(t),loop(Math.max(u,0))(0)[1],lip+u));
+  }
+  const cuts=[0,turnEnd];
+  for(let i=1;i<=9;i++)cuts.push(corner*(1-Math.cos(i*Math.PI/18)));
+  const steps=Math.ceil((length-turnEnd)/3);
+  for(let i=1;i<=steps;i++)cuts.push(turnEnd+(length-turnEnd)*i/steps);
+  cuts.sort((a,b)=>a-b);
+  const inner=(u:number)=>u>=corner ? rampHalf : turn-Math.sqrt(u*(2*corner-u));
+  const white=(u:number)=>u>=turnEnd ? 1.825 : Math.min(inner(u)-.24,turn-Math.sqrt((turn-1.825)**2-(turnEnd-u)**2));
+  for(let i=1;i<cuts.length;i++) {
+    const s=cuts[i-1],t=cuts[i],a=loop(s),b=loop(t);
+    if(t>turnEnd)guide.push(b(0));
+    slab(a,b,-rampHalf,inner(s),inner(t));
+    if(s>=corner)stripe(a,b,-1.825,4);
+    if(s>=.12)stripe(a,b,white(s),3,white(t));
+    triangle(5,hub,a(inner(s),-.05),b(inner(t),-.05));
+    quad(5,a(-rampHalf,-.05),b(-rampHalf,-.05),bank(b,t),bank(a,s));
   }
   coronadoLoopNorth.unshift(...guide.slice(0,-1));
 
@@ -105,7 +125,7 @@ export function buildCoronadoNorth() {
   const gore=loop(length)(rampHalf,-.05),next=freeway(-30)(edge(-30));
   const toe=Math.ceil((gore[0]+(next[0]-gore[0])*(lip-gore[2])/(next[2]-gore[2]))*10000)/10000;
   let last=gore;
-  for(const x of [toe,7600,7610,7620,7630,7640,7650,7660,mouth-rampHalf]) {
+  for(const x of [toe,7600,7610,7620,7630,7640,7650,7660,gate]) {
     const p=point(x,low+(10.7-low)*ease(7600,7660,x),lip);
     triangle(5,hub,last,p);
     last=p;
