@@ -5,7 +5,11 @@ import plan from "../../avenlab-server/src/world/palmStation.json" with {type:"j
 import { createStationFleet } from "../src/world/stationFleet.ts";
 
 const slots=plan.lot.cars;
-const {x,z}=slots[0];
+// Keep the full lot within the 120 m streaming radius at the center.
+// Measure the two approach views from its southernmost occupied bay.
+const xs=slots.map(p=>p.x),zs=slots.map(p=>p.z);
+const south=Math.max(...zs);
+const x=(Math.min(...xs)+Math.max(...xs))/2,z=(Math.min(...zs)+south)/2;
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
 // Numeric bounds with a deliberately offset pivot exercise the traffic
@@ -95,12 +99,12 @@ test("Park-and-ride streams one copy per civilian exterior and caps detail acros
   assert.ok(root.children.length<=25);
   assert.ok(!fleet.tick(x+.1,z));
   fleet.replace("palm-station",slots.toReversed());
-  assert.ok(fleet.tick(x,z+165));
+  assert.ok(fleet.tick(x,south+165));
   assert.deepEqual(inspect(root),colors);
   assert.equal(art.users.size,0);
   assert.equal(root.children.length,13);
   assert.equal(fleet.summary(),"parked="+slots.length+" medium=0 far=0 seed="+slots.length);
-  assert.ok(fleet.tick(x,z+80));
+  assert.ok(fleet.tick(x,south+80));
   assert.equal(art.users.size,4);
   assert.deepEqual(inspect(root),colors);
   assert.match(fleet.summary(),/medium=0 far=[1-9]\d* seed=[1-9]\d*$/);

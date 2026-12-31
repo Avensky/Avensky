@@ -108,9 +108,9 @@ test('private recorded loop readback matches exact production pins and decodes',
   assert.ok(peak>.1&&peak<1);
  }
 });
-test('pending manifest matches runtime pins and stays outside active release catalogs',async()=>{
- const manifest=JSON.parse(await readFile(new URL('../scripts/pending-silverado-emergency-audio.json',import.meta.url),'utf8'));
+test('verified private manifest matches runtime pins and is registered in the release',async()=>{
+ const manifest=JSON.parse(await readFile(new URL('../scripts/staging-silverado-emergency-audio.json',import.meta.url),'utf8'));
  const active=JSON.parse(await readFile(new URL('../scripts/staging-private-asset-catalogs.json',import.meta.url),'utf8'));
  assert.deepEqual(manifest,Object.fromEntries(Object.values(SILVERADO_RECORDED_LOOPS).map(s=>[s.path,{sha256:s.sha256,size:s.bytes}])));
- assert.ok(!active.includes('frontend/scripts/pending-silverado-emergency-audio.json'));
+ assert.equal(active.filter(p=>p==='frontend/scripts/staging-silverado-emergency-audio.json').length,1);
 });

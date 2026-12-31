@@ -4,7 +4,7 @@ on:
     paths:
       - 'frontend/src/vehicles/emergency/**'
       - 'frontend/tests/emergency-siren.test.mjs'
-      - 'frontend/scripts/pending-silverado-emergency-audio.json'
+      - 'frontend/scripts/staging-silverado-emergency-audio.json'
       - '.github/workflows/emergency-signals-check.yml'
 permissions:
   contents: read
