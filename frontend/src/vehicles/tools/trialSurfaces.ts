@@ -21,7 +21,7 @@ import { cleanFortunerMarks } from "./fortunerMarks.ts";
 import { cleanRoadHubMarks } from "./roadHubMarks.ts";
 import { cleanBadge, fleetBadgeRole } from "./fleetBadges.ts";
 import { finishReflection, reflectionRole } from "./fleetReflections.ts";
-import { civicPalomarSurface, fitPalomarExhaust, palomarCover, palomarMirrors } from "./civicPalomar.ts";
+import { civicHardware, civicPalomarSurface, fitPalomarExhaust, palomarCover, palomarMirrors } from "./civicPalomar.ts";
 import { fitStockRoadDetails } from "./stockRoadDetails.ts";
 import { usesMoldedLamps } from "./lampHardware.ts";
 import { model3Optic, model3VisualId } from "./model3Optics.ts";
@@ -318,14 +318,16 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       const restore = plainGrille(mesh);
       if (restore) releaseTrim.push(restore);
     }
-    if (id === "review-bmw-m3-e46-gtr-2005") {
-      const lens = palomarCover(mesh) ?? palomarMirrors(mesh);
-      if (lens) {
+    if (id === "review-civic-ek9-spoon" || id === "review-bmw-m3-e46-gtr-2005") {
+      const trim = id === "review-civic-ek9-spoon" ? civicHardware(mesh) : palomarCover(mesh) ?? palomarMirrors(mesh);
+      if (trim) {
         saved.set(mesh, mesh.material);
-        mesh.material = lens;
-        releaseTrim.push(() => lens.dispose());
+        mesh.material = trim;
+        releaseTrim.push(() => trim.dispose());
         return;
       }
+    }
+    if (id === "review-bmw-m3-e46-gtr-2005") {
       const restore = fitPalomarExhaust(mesh);
       if (restore) releaseTrim.push(restore);
     }

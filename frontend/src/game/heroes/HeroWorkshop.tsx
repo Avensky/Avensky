@@ -410,6 +410,19 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const openedParts=useVehicleStudioStore(s=>s.parts);
  const wipersReady=useBrzCabinStudio(s=>s.wipersReady);
  const panelsHidden=useGarageDrive(s=>s.panelsHidden);
+ const setupVehicle=fleetStudioOpen&&fleetStudioTab==="performance"&&canFitTrial&&!panelsHidden&&overlay===null?trial?.id:undefined;
+ const previousSetup=useRef<{vehicle:string;shop:typeof trialShop}|null>(null);
+ useLayoutEffect(()=>{
+  const last=previousSetup.current;
+  previousSetup.current=setupVehicle?{vehicle:setupVehicle,shop:trialShop}:null;
+  if(!setupVehicle||last?.vehicle!==setupVehicle||last.shop===trialShop)return;
+  // Each layer replaces its opener. Return to that button only on the same vehicle.
+  const selector=trialShop==="kits"?".trial-suspension [data-ride-close]":
+   !trialShop?"[data-trial-setup]":last.shop==="kits"?"[data-trial-kits]":"[data-trial-back]";
+  const target=root.current?.querySelector<HTMLButtonElement>(selector);
+  target?.focus({preventScroll:true});
+  target?.scrollIntoView?.({block:"nearest"});
+ },[setupVehicle,trialShop]);
  const drivingOut=useGarageDrive(s=>s.stage!=="idle");
  const {tone:glassStyle,save:setGlassStyle}=useWindowTint(vehicle);
  const marineLights=useVehicleStudioStore(s=>s.marineLights);
@@ -921,8 +934,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
      {shopOpen && trial && <div className="trial-suspension">
       {trialShop==="setup"?<div className="trial-road-setup">
        <div className="ride-presets" data-controller-row>
-        <button type="button" className="menu-control" onClick={()=>setTrialShop(false)}>‹ Performance</button>
-        {supportsActiveSuspension(trial.id)&&<button type="button" className="menu-control" onClick={()=>setTrialShop("kits")}>Suspension shop</button>}
+        <button type="button" className="menu-control" data-trial-back onClick={()=>setTrialShop(false)}>‹ Performance</button>
+        {supportsActiveSuspension(trial.id)&&<button type="button" className="menu-control" data-trial-kits onClick={()=>setTrialShop("kits")}>Suspension shop</button>}
        </div>
        <TireControls key={trial.id} vehicle={trial.id}/>
       </div>:<SuspensionShop vehicle={trial.id} speedUnit="mph" trial
@@ -952,7 +965,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
        {!familyBuilds&&!collectionOptions&&!equipmentAvailable&&!artAvailable&&!finishAvailable&&<p>Factory appearance · Preview only</p>}
       </>:<>
        <p className="fleet-stock-stats" aria-label="Stock specifications">{Math.round(trial.maxSpeed*2.236936)} MPH · {Math.round(trial.mass*2.204623).toLocaleString("en-US")} lbs</p>
-       {canFitTrial&&<div data-controller-row><button type="button" className="menu-control" onClick={()=>setTrialShop("setup")}>Tires &amp; suspension</button></div>}
+       {canFitTrial&&<div data-controller-row><button type="button" className="menu-control" data-trial-setup onClick={()=>setTrialShop("setup")}>Tires &amp; suspension</button></div>}
        {nitrousAvailable&&<NitrousKit key={trial.id} id={trial.id} trial/>}
        {!canFitTrial&&!nitrousAvailable&&<p>{supportsFleetSetup(trial.id)&&!referenceOnly&&owner&&fleetPhase!=="ready"?"Load the 3D model to access setup.":"Stock setup · No compatible upgrades yet"}</p>}
       </>}

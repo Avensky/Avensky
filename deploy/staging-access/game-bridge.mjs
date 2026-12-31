@@ -75,6 +75,10 @@ export function gameBridge(key, url = "ws://127.0.0.1:9002/__alpha_bridge") {
     async supportsSessionTakeover() {
       return (await request("metadata")).session_takeover_version === 2;
     },
+    async supportsTabGrants() {
+      const metadata = await request("metadata");
+      return metadata.session_takeover_version === 2 && metadata.tab_grant_version === 1;
+    },
     sessionChanged: (profile_id, session_digest) => request("session_changed", { profile_id, session_digest }),
     disconnect: (profile_id, session_digest) => request("disconnect", { profile_id, session_digest }),
   };

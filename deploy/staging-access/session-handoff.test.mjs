@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,11 +15,69 @@ import { createPortal } from "./portal.mjs";
 
 const origin = "https://staging.avensky.com";
 const binary = process.env.AVENSKY_TEST_GAME_BIN;
+const caddyBinary = process.env.AVENSKY_TEST_CADDY_BIN;
 
 async function listen(server) {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   return server.address().port;
+}
+
+// Exercise the actual checked-in Caddy routes using only synthetic loopback
+// services. Replace listener addresses/root, not routing or auth directives.
+async function startProxy(dir, portalPort, gatePort, gamePort) {
+  const reservation = createServer();
+  const port = await listen(reservation);
+  await new Promise(resolve => reservation.close(resolve));
+  const frontend = join(dir, "frontend");
+  await mkdir(join(frontend, "assets"), { recursive: true });
+  await writeFile(join(frontend, "index.html"), "synthetic protected root");
+  await writeFile(join(frontend, "assets/game.js"), "synthetic protected module");
+  const asset = createHttpServer((req, res) => {
+    // Never forward account credentials to the private asset upstream.
+    if (req.headers.cookie || req.headers.authorization) return res.writeHead(500).end();
+    if (req.url !== "/__staging-assets/fixture/car.glb" || !["GET", "HEAD"].includes(req.method))
+      return res.writeHead(404).end();
+    res.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": 4 }).end("glTF");
+  });
+  const assetPort = await listen(asset);
+  let proxy, stopped;
+  try {
+    const template = await readFile(new URL("./staging-unified.Caddyfile", import.meta.url), "utf8");
+    const config = "{\n admin off\n auto_https off\n}\n" + template
+      .replace("staging.avensky.com {", "http://127.0.0.1:" + port + " {")
+      .replaceAll("127.0.0.1:9061", "127.0.0.1:" + portalPort)
+      .replaceAll("127.0.0.1:9062", "127.0.0.1:" + gatePort)
+      .replaceAll("127.0.0.1:9060", "127.0.0.1:" + assetPort)
+      .replaceAll("127.0.0.1:9002", "127.0.0.1:" + gamePort)
+      .replace("/srv/avensky-staging/frontend/current", frontend);
+    const configPath = join(dir, "Caddyfile");
+    await writeFile(configPath, config);
+    proxy = spawn(caddyBinary, ["run", "--config", configPath, "--adapter", "caddyfile"], {
+      env: { ...process.env, XDG_CONFIG_HOME: join(dir, "caddy-config"), XDG_DATA_HOME: join(dir, "caddy-data") },
+      stdio: "ignore",
+    });
+    stopped = once(proxy, "exit");
+    // Do not emit protocol admission proofs, cookie values or request logs.
+    const base = "http://127.0.0.1:" + port;
+    for (let i = 0; i < 100; i++) {
+      if (proxy.exitCode !== null || proxy.signalCode !== null) throw Error("Caddy exited during isolated startup");
+      const result = await fetch(base + "/__alpha/game-connection", { signal: AbortSignal.timeout(1000) }).catch(() => null);
+      if (result?.status === 204) {
+        return { base, async close() {
+          proxy.kill();
+          await stopped;
+          await new Promise(resolve => asset.close(resolve));
+        } };
+      }
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    throw Error("Caddy loopback proxy did not become ready");
+  } catch (error) {
+    if (proxy) { proxy.kill(); await stopped.catch(() => {}); }
+    await new Promise(resolve => asset.close(resolve));
+    throw error;
+  }
 }
 
 // Subscribe before handing the socket back. A single read may deliver welcome
@@ -51,7 +110,7 @@ function waitForSocket(socket, type, phase, milliseconds, accepts = () => true) 
 
 test("device sign-in and explicit same-session tab handoff preserve one active player", {
   skip: !binary && "Set AVENSKY_TEST_GAME_BIN to a built staging-capable game server",
-  timeout: 60_000,
+  timeout: 90_000,
 }, async () => {
   const dir = await mkdtemp(join(tmpdir(), "avensky-handoff-"));
   const key = randomBytes(32).toString("hex");
@@ -67,7 +126,7 @@ test("device sign-in and explicit same-session tab handoff preserve one active p
   });
   const stopped = once(game, "exit");
   const sockets = [];
-  let accounts, portal, gate;
+  let accounts, portal, gate, proxy;
   try {
     let ready = false;
     for await (const line of createInterface({ input: game.stdout })) {
@@ -76,11 +135,18 @@ test("device sign-in and explicit same-session tab handoff preserve one active p
     assert.ok(ready, "game started on loopback");
     const bridge = gameBridge(key, `ws://127.0.0.1:${port}/__alpha_bridge`);
     assert.equal(await bridge.supportsSessionTakeover(), true);
+    assert.equal(await bridge.supportsTabGrants(), true, "the installer must require matching scoped admission support");
     accounts = testerAccounts(join(staging, "social.sqlite3"), randomBytes(32), bridge);
     portal = createPortal({ origin, accounts, game: bridge });
     gate = gameSocketGate({ origin, accounts, key });
-    const portalUrl = "http://127.0.0.1:" + await listen(portal);
-    const gateUrl = "http://127.0.0.1:" + await listen(gate) + "/socket";
+    const portalPort = await listen(portal);
+    const gatePort = await listen(gate);
+    if (caddyBinary) {
+      proxy = await startProxy(dir, portalPort, gatePort, port);
+      console.log("Running the account and WebSocket fixture through the checked-in Caddy routes.");
+    }
+    const portalUrl = proxy?.base ?? "http://127.0.0.1:" + portalPort;
+    const gateUrl = "http://127.0.0.1:" + gatePort + "/socket";
     const email = "handoff@example.test";
     const password = "isolated game handoff test";
     const post = (path, fields, cookie = "", slot) => fetch(portalUrl + (slot ? "/__alpha/tab-session/" +
@@ -94,13 +160,21 @@ test("device sign-in and explicit same-session tab handoff preserve one active p
     async function connect(cookie, observe, protocol = "") {
       // The proxy rewrites the path to /socket, preserving the request query.
       // A query flag would fail admission before the game sees the upgrade.
-      const url = new URL(`ws://127.0.0.1:${port}/ws/`);
-      const admission = await verify(cookie, url.search, protocol);
-      assert.equal(admission.status, 204);
-      assert.equal(admission.headers.has("set-cookie"), false);
+      const url = new URL(proxy ? proxy.base.replace("http:", "ws:") + "/ws/" : `ws://127.0.0.1:${port}/ws/`);
       const headers = { Origin: origin };
-      for (const [key, value] of admission.headers)
-        if (key.startsWith("x-avensky-alpha-")) headers[key] = value;
+      if (proxy) {
+        // Caddy must select the actual cookie from the subprotocol, copy its
+        // signed proof, strip the cookie and ignore spoofed admission headers.
+        headers.Cookie = cookie;
+        headers["X-Avensky-Alpha-Profile"] = "0".repeat(32);
+        headers["X-Avensky-Alpha-Proof"] = "untrusted";
+      } else {
+        const admission = await verify(cookie, url.search, protocol);
+        assert.equal(admission.status, 204);
+        assert.equal(admission.headers.has("set-cookie"), false);
+        for (const [key, value] of admission.headers)
+          if (key.startsWith("x-avensky-alpha-")) headers[key] = value;
+      }
       const socket = new WebSocket(url, { headers, protocols: protocol ? [protocol] : [] });
       sockets.push(socket);
       const event = await observe(socket);
@@ -201,6 +275,38 @@ test("device sign-in and explicit same-session tab handoff preserve one active p
       tabs.push({ slot, profile: accounts.viewer(pair.split("=")[1]).game_profile });
     }
     const sharedCookies = jar.join("; ");
+    if (proxy) {
+      // Native GET/HEAD has no slot; only shared bytes may use a live scoped
+      // grant. Check Caddy supplies the original method and URI, including
+      // when an incoming client tries to forge those forwarded values.
+      const scopedOnly = jar.slice(1).join("; ");
+      const native = (path, method = "GET", cookie = scopedOnly, headers = {}) => fetch(proxy.base + path, {
+        method, redirect: "manual", headers: { cookie, ...headers },
+      });
+      assert.equal(await (await native("/")).text(), "synthetic protected root");
+      assert.equal(await (await native("/assets/game.js")).text(), "synthetic protected module");
+      assert.equal((await native("/assets/game.js", "HEAD")).status, 200);
+      assert.equal(await (await native("/__staging-assets/fixture/car.glb")).text(), "glTF");
+      assert.equal((await native("/__staging-assets/fixture/car.glb", "HEAD")).status, 200);
+      assert.equal((await native("/assets/game.js", "GET", "")).status, 401);
+      assert.equal((await native("/assets/game.js", "POST", scopedOnly, { "X-Forwarded-Method": "GET" })).status, 401);
+      assert.equal((await native("/assets/game.js", "GET", scopedOnly, { "X-Avensky-Tab-Slot": "4".repeat(32) })).status, 401);
+      assert.equal((await native("/__alpha/session", "GET", scopedOnly, { Accept: "application/json" })).status, 401);
+      for (const tab of tabs) {
+        const identity = await native("/__alpha/tab-session/session", "GET", scopedOnly, {
+          Accept: "application/json", "X-Avensky-Tab-Slot": tab.slot,
+        });
+        assert.equal(identity.status, 200);
+        assert.equal((await identity.json()).profileId, tab.profile);
+      }
+      const denied = (protocol, cookie = scopedOnly, path = "/ws/") => native(path, "GET", cookie, {
+        Origin: origin, "Sec-WebSocket-Protocol": protocol,
+        "X-Avensky-Alpha-Profile": "0".repeat(32), "X-Avensky-Alpha-Proof": "untrusted",
+      });
+      assert.equal((await denied("avensky-tab-v1." + "4".repeat(32), sharedCookies)).status, 401);
+      assert.equal((await denied("avensky-tab-v1.invalid", sharedCookies)).status, 403);
+      assert.equal((await denied("avensky-tab-v1." + tabs[0].slot, "")).status, 401);
+    }
     for (const tab of tabs) {
       tab.socket = await connectProfile(sharedCookies, "Independent tab profile", tab.profile, "avensky-tab-v1." + tab.slot);
     }
@@ -226,6 +332,7 @@ test("device sign-in and explicit same-session tab handoff preserve one active p
     assert.equal((await verify(sharedCookies, "", "avensky-tab-v1." + tabC.slot)).status, 204);
   } finally {
     for (const socket of sockets) socket.close();
+    if (proxy) await proxy.close();
     for (const server of [portal, gate]) {
       if (server?.listening) await new Promise(resolve => server.close(resolve));
     }
