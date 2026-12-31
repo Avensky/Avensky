@@ -38,7 +38,7 @@ pub(crate) enum SpawnSite {
     PalmNorth { left: bool },
     PalmAvenue { west: bool },
     PalmFlyover { left: bool },
-    Home(Option<([f32; 4], &'static str)>, Box<crate::vehicle_state::VehicleConfig>),
+    Home(Option<([f32; 4], &'static str)>),
 }
 
 pub struct WorldRuntime {
@@ -367,6 +367,11 @@ impl WorldRuntime {
         self.spawn_for_departure(id, vehicle, SpawnSite::Team)
     }
     pub(crate) fn spawn_for_departure(&mut self, id: &str, vehicle: &str, site: SpawnSite) -> Result<(), String> {
+        self.spawn_with_home_ride(id, vehicle, site, None)
+    }
+
+    pub(crate) fn spawn_with_home_ride(&mut self, id: &str, vehicle: &str, site: SpawnSite,
+        home_ride: Option<&serde_json::Value>) -> Result<(), String> {
         let entity = self
             .game
             .entities
@@ -407,10 +412,14 @@ impl WorldRuntime {
             // wheels before recording a recovery pose. Never move a live driver.
             let mut home_spawn = None;
             let mut home_config = None;
-            if let SpawnSite::Home(candidate, config) = site {
+            if let SpawnSite::Home(candidate) = site {
                 // Use the same validated geometry at the bay, street and
                 // regional fallback. Never refit a car after spawn_ready.
-                let config = *config;
+                let config = if vehicle == "brz" && self.mixed_live.is_some() && self.round.is_none() {
+                    crate::vehicle_tuning::regional_brz_config(home_ride)?
+                } else {
+                    crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?
+                };
                 home_config = Some(config);
                 origin = Some("regional_start");
                 if let Some((pose, label)) = candidate {

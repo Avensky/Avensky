@@ -729,11 +729,10 @@ impl Server {
             let site = {
                 let data = self.data.lock().await;
                 if data.regional_entry() == current && data.authored.main_world == current {
-                    let config = crate::vehicle_tuning::regional_brz_config(home_ride)?;
-                    SpawnSite::Home(room.garage_departure_site(&data, actor), Box::new(config))
+                    SpawnSite::Home(room.garage_departure_site(&data, actor))
                 } else { SpawnSite::Team }
             };
-            room.spawn_for_departure(player, vehicle, site)?;
+            room.spawn_with_home_ride(player, vehicle, site, home_ride)?;
         } else {
             room.spawn(player, vehicle)?;
         }

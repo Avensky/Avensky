@@ -18,7 +18,7 @@ export function RideControls({ vehicle, speedUnit }: { vehicle: string; speedUni
   const height = roadHeightMM(vehicle, fitted, ride);
   return <fieldset className="ride-setup">
     <legend>Suspension · {vehicle === "stage-supra-1998" ? "Fleet trial" : "Practice"}</legend>
-    <div className="ride-presets" data-controller-row>
+    <div className="ride-presets" data-controller-row data-controller-columns="2">
       {Object.entries(ridePresets).map(([title, setup]) => <button type="button" key={title}
         aria-pressed={fields.every(([k]) => setup[k] === ride[k])}
         onClick={() => saveRide(vehicle, setup)}>{title}</button>)}
@@ -43,6 +43,7 @@ export function RideControls({ vehicle, speedUnit }: { vehicle: string; speedUni
     {adjusting && air && <small>Ride height cycles through air settings. Changing a rate returns to manual suspension.</small>}
     {adjusting && hydraulic && <small>{suspensionSettings[hydraulic].label} at rest. Manual adjustments replace hydraulics.</small>}
     <small>Rally softens springs over rough roads. Baja keeps the same lift and adds compression damping for landings.</small>
-    <small>Relative to stock. Applies on your next fresh {vehicle === "stage-supra-1998" ? "fleet" : "practice"} spawn.</small>
+    <small>{vehicle === "brz" ? "Rally and Baja apply on your next fresh Free Drive departure. Select tires separately."
+      : "Relative to stock. Applies on your next fresh " + (vehicle === "stage-supra-1998" ? "fleet" : "practice") + " spawn."}</small>
   </fieldset>;
 }

@@ -60,10 +60,10 @@ export function TireControls({vehicle, stages = {}, onStagesChange}: Props) {
     </div>
     <small>Wet pairs rain tires with stock ride settings. Dry pairs track tires with Sport springs.
       {(!!stages.tires || !!stages.suspension || offsets) && " Factory also resets tire and suspension stages and chassis preview offsets."}</small>
-    <div className="ride-presets" data-controller-row>
+    <div className="ride-presets" data-controller-row data-controller-columns="2">
       {compounds.map(compound=><button type="button" key={compound}
         aria-pressed={tires.compound===compound} onClick={()=>change({...tires,compound})}>
-        {compound === "road" && spec?.at ? "Factory" : compound[0].toUpperCase()+compound.slice(1)}</button>)}
+        {compound === "road" && spec?.at ? "Factory A/T" : compound[0].toUpperCase()+compound.slice(1)}</button>)}
     </div>
     <small>{notes[tires.compound === "road" && spec?.at ? "all-terrain" : tires.compound]}</small>
     {camber && (["front","rear"] as const).map(axle=>
