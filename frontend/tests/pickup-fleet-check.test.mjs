@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
+import { auditF150Bed } from "./helpers/f150-bed-clearance.mjs";
 import { checkRoadModel, reserveFleetPortrait } from "../src/game/preview/fleetCheck.ts";
 import { singleCabFordId, stagingTestVehicle, workshopMetadata, workshopTrucks } from "../src/vehicles/stagingTestVehicles.ts";
 import distance from "../scripts/staging-pickup-distance.json" with {type:"json"};
@@ -22,6 +23,14 @@ test("the F-150 has its own measured fit and never borrows a Tacoma portrait", (
     [singleCabFordId,"review-f450-platinum","review-cars3-2021-ram-1500-trx","review-colorado-z71","review-silverado-centennial","review-f150-raptor-crew"].sort());
   assert.throws(() => reserveFleetPortrait(tacoma, slots), /Duplicate portrait/);
   assert.throws(() => reserveFleetPortrait("unknown", slots), /Missing model metadata/);
+});
+
+// Hosted jobs without the private GLB still gate any asset swap. Re-run the
+// actual bed audit before advancing this independently reviewed release pin.
+test("the F-150 bed release remains independently reviewed", () => {
+  const ford = reserveFleetPortrait(singleCabFordId, new Set());
+  assert.equal(ford.sha256, "49ff81ac53fb66616782af03f6c00ea4c105376134c1c93e449be03361240f77");
+  assert.equal(ford.size, 15375836);
 });
 
 test("the neutral Ford profile cannot excuse a broken sheet index on another truck", () => {
@@ -52,6 +61,10 @@ for (const [id, file, windows, paintedParts, headlights, brakes, far] of [
     const bytes = await readFile(file);
     assert.equal(createHash("sha256").update(bytes).digest("hex"), row.sha256);
     const {scene} = await loadVehicleGeometry(bytes);
+    if (id === singleCabFordId) {
+      const bed = auditF150Bed(scene);
+      assert.equal(bed.cases.length, 24);
+    }
     const vehicle = stagingTestVehicle(id);
     scene.position.x = .02;
     assert.throws(() => checkRoadModel(scene, vehicle), /dimensions differ/);
